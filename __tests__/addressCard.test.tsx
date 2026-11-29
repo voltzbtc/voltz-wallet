@@ -311,3 +311,18 @@ describe('the PNG the share sheet draws', () => {
   })
 })
 
+// The iOS share sheet offers Save Image for a PNG, and iOS ends an app that adds to the photo library
+// without saying why in Info.plist. The app itself never writes there.
+test('Info.plist says why the app may add to the photo library, for the Save Image the share sheet offers', () => {
+  const plist = fs.readFileSync(path.join(__dirname, '..', 'ios', 'VoltzWallet', 'Info.plist'), 'utf8')
+  expect(plist).toMatch(/<key>NSPhotoLibraryAddUsageDescription<\/key>\s*<string>[^<]+<\/string>/)
+  const src = path.join(__dirname, '..', 'src')
+  const files = (dir: string): string[] =>
+    fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry =>
+      entry.isDirectory() ? files(path.join(dir, entry.name)) : [path.join(dir, entry.name)],
+    )
+  const writers = files(src).filter(file =>
+    /CameraRoll|PHPhotoLibrary|saveToCameraRoll|photo-library|cameraroll/i.test(fs.readFileSync(file, 'utf8')),
+  )
+  expect(writers).toEqual([])
+})

@@ -59,7 +59,10 @@ The text that goes with the image carries the address, so an app that takes only
 ## What leaves the device
 
 Nothing goes through the network. The PNG is written to one file, `Caches/share/voltz-address.png`
-(`CARD_FILE`), and leaves only through the system share sheet, to the app the person picks.
+(`CARD_FILE`), and leaves only through the system share sheet, to the app the person picks. The app
+itself never writes to the photo library; the person may save the card from the system sheet, and on
+iOS that is Save Image, which is why `Info.plist` carries `NSPhotoLibraryAddUsageDescription`,
+localized in every `InfoPlist.strings`, since iOS ends an app that adds to the library without it.
 
 - iOS: React Native's `Share` takes the file URL and the text. The file is removed once the sheet
   closes, whether it shared or failed.
@@ -70,7 +73,7 @@ Nothing goes through the network. The PNG is written to one file, `Caches/share/
   exported, serves the cache's `share` folder and nothing else (`res/xml/share_paths.xml`), and the
   read grant rides on the intent with the URI in its `ClipData`, so only the chosen app can open the
   file. The chooser returns before that app reads it, so the file stays until the next share
-  overwrites it; it is never in a public folder or the photo library.
+  overwrites it; the app never puts it in a public folder.
 
 A failure to draw (no answer from `toDataURL` within 5 s) or to share shows one line in the sheet and
 leaves both buttons ready.
@@ -82,5 +85,6 @@ leaves both buttons ready.
   export size follows from react-native-svg's source (15.15.5, `RNSVGSvgView.mm` and
   `RNSVGSvgViewModule.mm`) and is held under Jest by the size of the Svg it exports; a PNG from a
   simulator, its side and its corners, is still to be read.
+- Save Image from the iOS share sheet with the prompt in place.
 - The Android chooser handing the image and the text to real apps, and which apps keep the text when
   an image is attached.

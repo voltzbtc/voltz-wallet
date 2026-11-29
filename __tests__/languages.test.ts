@@ -83,10 +83,14 @@ describe('iOS permission prompts', () => {
     return Object.fromEntries([...text.matchAll(/^"(\w+)" = "([^"]+)";$/gm)].map(m => [m[1], m[2]]))
   }
 
-  it('covers the four prompts Info.plist declares', () => {
-    expect(PROMPTS.sort()).toEqual(
-      ['NFCReaderUsageDescription', 'NSCameraUsageDescription', 'NSFaceIDUsageDescription', 'NSPhotoLibraryUsageDescription'],
-    )
+  it('covers the five prompts Info.plist declares', () => {
+    expect(PROMPTS.sort()).toEqual([
+      'NFCReaderUsageDescription',
+      'NSCameraUsageDescription',
+      'NSFaceIDUsageDescription',
+      'NSPhotoLibraryAddUsageDescription',
+      'NSPhotoLibraryUsageDescription',
+    ])
   })
 
   it('ships every one of the 24 languages, the RTL ones included', () => {
@@ -103,6 +107,7 @@ describe('iOS permission prompts', () => {
     expect(Object.keys(own).sort()).toEqual([...PROMPTS].sort())
     if (lprojOf(code) !== 'en' && !code.startsWith('en-')) {
       expect(own.NSCameraUsageDescription).not.toBe(strings('en').NSCameraUsageDescription)
+      expect(own.NSPhotoLibraryAddUsageDescription).not.toBe(strings('en').NSPhotoLibraryAddUsageDescription)
     }
     // A file on disk that the project does not list never reaches the bundle.
     expect(PBXPROJ).toContain(`VoltzWallet/${lprojOf(code)}.lproj/InfoPlist.strings`)
