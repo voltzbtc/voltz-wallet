@@ -37,7 +37,7 @@ OUT=$(cd "$OUT" && pwd)
 TAG=voltz-repro:$(cat "$HERE"/Dockerfile "$HERE"/build-in-container.sh "$HERE"/compare.py \
   "$HERE"/hbc-strings.py "$HERE"/extract-inputs.py | sha256sum | cut -c1-12)
 if ! docker image inspect "$TAG" > /dev/null 2>&1; then
-  docker build --platform linux/amd64 -t "$TAG" "$HERE"
+  docker build --load --platform linux/amd64 -t "$TAG" "$HERE"
 fi
 
 MOUNTS=(-v "$OUT:/out")

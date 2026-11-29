@@ -83,15 +83,17 @@ AAB=android/app/build/outputs/bundle/release/app-release.aab
 python3 -I "$R/compare.py" --strip "$APK" "$OUT/app-release-unsigned.apk"
 cp "$AAB" "$OUT/app-release.aab"
 cp android/app/build/outputs/mapping/release/mapping.txt "$OUT/mapping.txt"
-# The universal APK bundletool makes from the bundle, which is what Google Play's universal APK is
-# generated from. Signed with the throwaway key, then stripped of it like the release APK.
-java -jar "$TOOLS/bundletool.jar" build-apks --mode=universal --bundle="$AAB" \
-  --output=/tmp/universal.apks --ks=/tmp/throwaway.keystore --ks-key-alias=throwaway \
-  --ks-pass="pass:$PASS" > /dev/null
 unset PASS
+rm -f /tmp/throwaway.keystore /tmp/keystore.properties
+# The universal APK bundletool makes from the bundle, which is how Google Play makes the APK it
+# serves. With no keystore given, and none at ~/.android/debug.keystore, bundletool leaves it
+# unsigned.
+[ ! -e "$HOME/.android/debug.keystore" ] || fail "a debug keystore exists, and bundletool would sign with it"
+java -jar "$TOOLS/bundletool.jar" build-apks --mode=universal --bundle="$AAB" \
+  --output=/tmp/universal.apks
 unzip -q -o /tmp/universal.apks universal.apk -d /tmp
-python3 -I "$R/compare.py" --strip /tmp/universal.apk "$OUT/universal-from-aab-unsigned.apk"
-rm -f /tmp/throwaway.keystore /tmp/keystore.properties /tmp/universal.apks /tmp/universal.apk
+mv /tmp/universal.apk "$OUT/universal-from-aab-unsigned.apk"
+rm -f /tmp/universal.apks
 
 {
   echo "commit $SHA"
