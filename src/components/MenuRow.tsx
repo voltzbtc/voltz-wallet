@@ -1,5 +1,5 @@
 import React from 'react'
-import { StyleSheet, View } from 'react-native'
+import { StyleSheet, View, type AccessibilityRole } from 'react-native'
 import { Txt } from './Txt'
 import { TabIcon, type TabIconName } from './TabIcon'
 import { Touch } from './Touch'
@@ -25,6 +25,8 @@ type Props = {
   selected?: boolean
   // For a row whose action takes something away, such as removing a photo.
   danger?: boolean
+  // What assistive tech announces a pressable row as; a row that opens a web page is a link.
+  role?: AccessibilityRole
 }
 
 export function MenuRow({
@@ -39,6 +41,7 @@ export function MenuRow({
   divider = true,
   selected,
   danger = false,
+  role,
 }: Props): React.JSX.Element {
   const trailing =
     right !== undefined ? right : onPress ? <TabIcon name="chevron" color={colors.textSecondary} size={18} /> : null
@@ -72,6 +75,7 @@ export function MenuRow({
       onPress={onPress}
       disabled={disabled}
       feedback="row"
+      role={role}
       state={selected != null ? { selected } : undefined}
       style={style}>
       {lead}

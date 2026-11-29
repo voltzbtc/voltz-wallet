@@ -180,6 +180,15 @@ describe('what a name opens', () => {
     expect(opened).toHaveBeenCalledWith('https://github.com/somchai')
   })
 
+  test('is announced as a link, which is what a screen reader tells of a row that opens a page', async () => {
+    mockReviewers = { th: [SOMCHAI] }
+    const screen = await open()
+    const touches = creditSection(screen)?.findAllByType(Touch) ?? []
+    expect(touches.map(touch => touch.props.role)).toEqual(['link'])
+    const host = touches[0].findByProps({ accessibilityRole: 'link' })
+    expect(host).toBeDefined()
+  })
+
   test('a refused open is handled', async () => {
     const refusal = handledRefusal()
     jest.spyOn(Linking, 'openURL').mockReturnValue(refusal.answer as unknown as Promise<true>)

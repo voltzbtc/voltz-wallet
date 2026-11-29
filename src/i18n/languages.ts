@@ -15,7 +15,7 @@ export function languageMatches(language: AppLanguage, query: string): boolean {
   return bare(language.label).includes(wanted) || bare(language.code).includes(wanted)
 }
 
-export const LANGUAGES: AppLanguage[] = [
+export const LANGUAGES = [
   { code: 'pt-BR', label: 'Português', country: 'BR' },
   { code: 'pt-PT', label: 'Português (Portugal)', country: 'PT' },
   { code: 'en-US', label: 'English', country: 'US' },
@@ -40,7 +40,10 @@ export const LANGUAGES: AppLanguage[] = [
   { code: 'ar', label: 'العربية', country: 'SA' },
   { code: 'ur', label: 'اردو', country: 'PK' },
   { code: 'he', label: 'עברית', country: 'IL' },
-]
+] as const satisfies readonly AppLanguage[]
+
+// The code of a shipped language, for tables keyed by one, so a misspelt key is a type error.
+export type LanguageCode = (typeof LANGUAGES)[number]['code']
 
 // Drives layout mirroring through I18nManager. Matched on the base tag, so 'ar' covers 'ar-EG'.
 const RTL_BASE = new Set(['ar', 'he', 'ur', 'fa'])

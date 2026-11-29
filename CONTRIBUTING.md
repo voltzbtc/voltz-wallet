@@ -125,7 +125,8 @@ takes the before and after photos of the screens whose text changed.
 the site, under the name or handle they choose and, if they want one, a link to a public profile on
 GitHub, X, Telegram or Nostr (through njump.me). Nobody is named without consent in writing: tick the
 credit box in the translation template, or say so in the email, with the name to show. The list lives
-in `src/i18n/reviewers.ts`, and an entry comes out whenever its person asks.
+in `src/i18n/reviewers.ts`, and an entry comes out whenever its person asks. It then leaves the app and the
+site from the next release, but stays in the public git history and in versions already installed.
 
 ## Tests
 
