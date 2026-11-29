@@ -52,6 +52,8 @@
 	<string>Voltz uses the camera to scan payment QR codes and to take a wallet photo.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Voltz uses your photos to set a wallet avatar.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Voltz adds the address card to your photos when you choose to save it.</string>
 	<key>NFCReaderUsageDescription</key>
 	<string>Voltz reads NFC tags to load a payment destination.</string>
 	<key>RCTNewArchEnabled</key>

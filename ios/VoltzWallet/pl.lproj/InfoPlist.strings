@@ -1,4 +1,5 @@
 "NSFaceIDUsageDescription" = "Użyj Face ID, aby odblokować portfel Voltz.";
 "NSCameraUsageDescription" = "Voltz używa aparatu do skanowania kodów QR płatności i robienia zdjęcia portfela.";
 "NSPhotoLibraryUsageDescription" = "Voltz używa Twoich zdjęć, aby ustawić obraz portfela.";
+"NSPhotoLibraryAddUsageDescription" = "Voltz dodaje kartę adresu do Twoich zdjęć, gdy zdecydujesz się ją zapisać.";
 "NFCReaderUsageDescription" = "Voltz odczytuje tagi NFC, aby wczytać miejsce docelowe płatności.";
