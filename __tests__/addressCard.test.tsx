@@ -5,7 +5,11 @@ import ReactTestRenderer from 'react-test-renderer'
 import { PixelRatio, Platform, Share } from 'react-native'
 import RNFS from 'react-native-fs'
 import { create } from 'qrcode'
+import Svg from 'react-native-svg'
+import i18n from '../src/i18n'
 import { AddressCard } from '../src/components/AddressCard'
+import { AddressShareSheet } from '../src/components/AddressShareSheet'
+import { GradientButton } from '../src/components/GradientButton'
 import {
   CARD_FILE,
   CARD_SIZE,
@@ -231,3 +235,79 @@ test('the text share carries the message alone', async () => {
   await shareAddressText(`Pay me in bitcoin at ${ADDRESS}`)
   expect(share).toHaveBeenCalledWith({ message: `Pay me in bitcoin at ${ADDRESS}` })
 })
+
+// react-native-svg on iOS maps the viewBox onto the view's own bounds (RNSVGSvgView drawToContext),
+// whatever size toDataURL is asked for, and on Android onto the bitmap it is asked for (SvgView
+// drawChildren). So on iOS the Svg exported must be laid out at the export size, or the card lands in
+// the top left corner of a larger, partly transparent PNG.
+describe('the PNG the share sheet draws', () => {
+  type Drawn = { width: unknown; height: unknown; options: unknown }
+
+  async function sendCard(): Promise<{ drawn: Drawn[]; tree: ReactTestRenderer.ReactTestRenderer }> {
+    jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' } as never)
+    let tree!: ReactTestRenderer.ReactTestRenderer
+    await ReactTestRenderer.act(async () => {
+      tree = ReactTestRenderer.create(
+        <AddressShareSheet
+          card={{ address: ADDRESS, lnurl: LNURL }}
+          onClose={() => undefined}
+          mayShare={async () => true}
+        />,
+      )
+    })
+    const drawn: Drawn[] = []
+    for (const node of tree.root.findAllByType(Svg)) {
+      ;(node.instance as Svg).toDataURL = (done: (png: string) => void, options?: object) => {
+        drawn.push({ width: node.props.width, height: node.props.height, options })
+        done(PNG)
+      }
+    }
+    const send = tree.root
+      .findAllByType(GradientButton)
+      .find(found => found.props.label === i18n.t('receive.lnShareCard'))
+    await ReactTestRenderer.act(async () => send?.props.onPress())
+    await ReactTestRenderer.act(async () => {
+      for (let tick = 0; tick < 4; tick += 1) {
+        await new Promise<void>(resolve => setTimeout(resolve, 0))
+      }
+    })
+    return { drawn, tree }
+  }
+
+  test.each([3, 2])(
+    'on iOS at %dx comes from an Svg laid out at the export size, so the card fills the PNG',
+    async scale => {
+      jest.spyOn(PixelRatio, 'get').mockReturnValue(scale)
+      const { drawn, tree } = await sendCard()
+      const side = CARD_SIZE / scale
+      expect(cardExportSize()).toEqual({ width: side, height: side })
+      expect(drawn).toEqual([{ width: side, height: side, options: { width: side, height: side } }])
+      expect(Share.share).toHaveBeenCalledTimes(1)
+      ReactTestRenderer.act(() => tree.unmount())
+    },
+  )
+
+  test('on Android comes from the preview, drawn onto a bitmap of the export pixels', async () => {
+    onAndroid()
+    const { drawn, tree } = await sendCard()
+    expect(drawn).toHaveLength(1)
+    expect(drawn[0].options).toEqual({ width: CARD_SIZE, height: CARD_SIZE })
+    expect(drawn[0].width).toBeLessThanOrEqual(280)
+    expect(tree.root.findAll(node => node.props.testID === 'address-card-export')).toEqual([])
+    ReactTestRenderer.act(() => tree.unmount())
+  })
+
+  test('the copy iOS exports is out of sight, out of reach and out of the accessibility tree', async () => {
+    jest.spyOn(PixelRatio, 'get').mockReturnValue(3)
+    const { tree } = await sendCard()
+    const [copy] = tree.root.findAll(
+      node => node.props.testID === 'address-card-export' && typeof node.type === 'string',
+    )
+    expect(copy.props.pointerEvents).toBe('none')
+    expect(copy.props.accessibilityElementsHidden).toBe(true)
+    expect(copy.props.importantForAccessibility).toBe('no-hide-descendants')
+    expect(copy.props.style).toMatchObject({ position: 'absolute', opacity: 0 })
+    ReactTestRenderer.act(() => tree.unmount())
+  })
+})
+

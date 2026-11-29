@@ -14,6 +14,15 @@ to be paid in bitcoin, the QR on its white frame, and the address in the largest
 on one line. It is laid out as a 360 point screen drawn at 3x, so every measure comes from
 `src/theme.ts`, and it is square at 1080 pixels, so a status that crops to a square loses nothing.
 
+The two platforms draw the PNG differently. Android maps the viewBox onto the bitmap `toDataURL` is
+asked for (`SvgView.drawChildren`), so the preview the sheet shows is exported at 1080 pixels. iOS
+maps it onto the view's own bounds whatever size it is asked for (`RNSVGSvgView drawToContext`), and
+the size only sets the canvas, so a 280 point preview exported at 360 points leaves the card in the
+top left of the PNG over a transparent band. On iOS the sheet therefore draws a second card under the
+preview, at `cardExportSize()` in points (1080 divided by the screen scale), concealed
+(`alpha.concealed`), out of reach of touch and out of the accessibility tree, and exports that one;
+iOS renders it from its bounds, which take no account of the layer's opacity.
+
 The code is the screen's code. `LnAddressScreen` draws `lnAddr.lnurl` through react-native-qrcode-svg
 with no level, so at its default `M`, and `cardQrPath` in `src/wallet/addressCard.ts` draws the
 modules of `qrcode`'s symbol for the same text at the same level. The card is not a nested `Svg`
@@ -69,6 +78,9 @@ leaves both buttons ready.
 ## Not measured yet
 
 - The PNG itself on a device: `toDataURL` at 1080 pixels on iOS and Android, and how the system font
-  draws the invite line in Arabic, Hebrew, Urdu, Hindi and Thai inside an `Svg`.
+  draws the invite line in Arabic, Hebrew, Urdu, Hindi and Thai inside an `Svg`. The iOS copy at the
+  export size follows from react-native-svg's source (15.15.5, `RNSVGSvgView.mm` and
+  `RNSVGSvgViewModule.mm`) and is held under Jest by the size of the Svg it exports; a PNG from a
+  simulator, its side and its corners, is still to be read.
 - The Android chooser handing the image and the text to real apps, and which apps keep the text when
   an image is attached.

@@ -47,9 +47,11 @@ export function cardAddressFontSize(address: string, width: number, max: number)
 }
 
 // What toDataURL is asked to draw. Android counts pixels; iOS counts points and multiplies by the
-// screen's scale, so both hand back a PNG of CARD_SIZE pixels a side.
+// screen's scale, so both hand back a PNG of CARD_SIZE pixels a side. iOS also draws the viewBox onto
+// the Svg's own bounds, so the Svg it exports is laid out at this size too (AddressShareSheet). Whole
+// points, since iOS truncates the size it is given.
 export function cardExportSize(): { width: number; height: number } {
-  const side = Platform.OS === 'ios' ? CARD_SIZE / PixelRatio.get() : CARD_SIZE
+  const side = Platform.OS === 'ios' ? Math.round(CARD_SIZE / PixelRatio.get()) : CARD_SIZE
   return { width: side, height: side }
 }
 

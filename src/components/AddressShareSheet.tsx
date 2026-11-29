@@ -1,10 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { StyleSheet, useWindowDimensions, View } from 'react-native'
+import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native'
 import type Svg from 'react-native-svg'
 import { useTranslation } from 'react-i18next'
 import { answerWithin } from '../wallet/answerWithin'
 import { cardExportSize, shareAddressText, shareCardImage } from '../wallet/addressCard'
-import { colors, space } from '../theme'
+import { alpha, colors, space } from '../theme'
 import { AddressCard } from './AddressCard'
 import { ErrorBox } from './ErrorBox'
 import { GradientButton } from './GradientButton'
@@ -32,10 +32,17 @@ type Props = {
 export function AddressShareSheet({ card, onClose, mayShare }: Props): React.JSX.Element {
   const { t } = useTranslation()
   const window = useWindowDimensions()
-  const svg = useRef<Svg>(null)
+  const preview = useRef<Svg>(null)
+  const exportCopy = useRef<Svg>(null)
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
   const size = Math.min(window.width - space.lg * 2, PREVIEW_MAX)
+  const exportSize = cardExportSize()
+  // iOS draws an Svg's viewBox onto the view's own bounds whatever size toDataURL is asked for
+  // (RNSVGSvgView drawToContext), which would leave the card in the corner of a larger PNG, so the PNG
+  // comes from a copy laid out at the export size in points. Android maps the viewBox onto the bitmap
+  // it is asked for (SvgView drawChildren), so the preview serves there.
+  const fromCopy = Platform.OS === 'ios'
 
   // A sheet opened for another address starts clean.
   useEffect(() => {
@@ -52,12 +59,12 @@ export function AddressShareSheet({ card, onClose, mayShare }: Props): React.JSX
       await shareAddressText(message)
       return
     }
-    const drawn = svg.current
+    const drawn = (fromCopy ? exportCopy : preview).current
     if (!drawn) {
       throw new Error('card not drawn')
     }
     const png = await answerWithin(
-      new Promise<string>(resolve => drawn.toDataURL(resolve, cardExportSize())),
+      new Promise<string>(resolve => drawn.toDataURL(resolve, exportSize)),
       RENDER_WAIT_MS,
     )
     if (!png) {
@@ -87,8 +94,27 @@ export function AddressShareSheet({ card, onClose, mayShare }: Props): React.JSX
       <Txt role="subheading">{t('receive.lnShareTitle')}</Txt>
       {card && (
         <View style={styles.preview}>
+          {fromCopy && (
+            // Under the preview, unseen, untouchable and out of the accessibility tree. iOS renders it
+            // into the PNG from its own bounds, which takes no account of the layer's opacity.
+            <View
+              style={styles.exportCopy}
+              pointerEvents="none"
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+              testID="address-card-export">
+              <AddressCard
+                ref={exportCopy}
+                address={card.address}
+                qrValue={card.lnurl}
+                invite={t('receive.lnShareInvite')}
+                size={exportSize.width}
+                label={t('receive.lnShareCardLabel', { address: card.address })}
+              />
+            </View>
+          )}
           <AddressCard
-            ref={svg}
+            ref={preview}
             address={card.address}
             qrValue={card.lnurl}
             invite={t('receive.lnShareInvite')}
@@ -118,5 +144,11 @@ export function AddressShareSheet({ card, onClose, mayShare }: Props): React.JSX
 const styles = StyleSheet.create({
   preview: {
     alignItems: 'center',
+  },
+  exportCopy: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    opacity: alpha.concealed,
   },
 })
