@@ -146,8 +146,9 @@ python3 -I scripts/repro/compare.py download/voltz-wallet-1.0.3.apk out/v1.0.3/u
 
 `compare.py` excludes JAR signature files (`META-INF/*.SF`, `*.RSA`, `*.DSA`, `*.EC`), the digest
 sections of `META-INF/MANIFEST.MF` and the APK Signing Block, lists what it excluded, and reports
-every other entry that differs, is on one side only, or is compressed differently, with sizes and
-SHA-256, and whether the order of the entries differs. It exits 0 only when nothing but signature
+every other entry that differs, is on one side only, is compressed with another method, or has
+the same content stored differently (compressed bytes, extra fields, timestamp, file mode, flags),
+with sizes and SHA-256, and whether the order of the entries differs. It exits 0 only when nothing but signature
 data differs. It also says whether the two files are byte for byte equal once their APK Signing
 Blocks are taken out, the check `apksigcopier compare` makes.
 
@@ -183,7 +184,9 @@ makes from a rebuilt bundle, Play's APK differs only in:
   What those bytes are has not been traced, and Play's bundletool version is not published
 
 and in the signature itself. The other 1079 entries, the DEX, every native library, the JavaScript
-bundle and every resource file among them, are byte for byte the same.
+bundle and every resource file among them, have the same content and the same compressed bytes.
+How the ZIP stores them differs: Play gives every entry the file mode 0644 where bundletool 1.18.3
+writes 0666, and pads the local header of two entries differently.
 
 ## Measured
 
@@ -203,7 +206,7 @@ container copies, with the same JDK (Temurin 21.0.13+9), Node (22.23.4) and SDK 
 |---|---|---|
 | `app-release-unsigned.apk`, sha256 `5117f368ca21e3a824f684c5aedc73f42eacd37cc26075af59dbaaad3769d1c9` | the APK the release build made, signed with the upload key (not published), whose sha256 without its APK Signing Block is the same `5117f368...` | byte for byte identical once the signing block is taken out |
 | `app-release.aab`, sha256 `de2dedc3...` | the bundle uploaded to Google Play (not published), sha256 `ce255a31...` | one entry differs: `BUNDLE-METADATA/com.android.tools/r8.json`, 1595 bytes on both sides, whose `buildTimeNs` field records how long R8 ran. Nothing installs it: it is metadata for Play and never reaches an APK. Apart from it and the JAR signatures, the bundles are identical |
-| `universal-from-aab-unsigned.apk`, sha256 `bbcf5a62...` | the GitHub release APK `voltz-wallet-1.0.3.apk`, sha256 `c8648424...`, which Google Play generated | the three Play differences listed above, and nothing else |
+| `universal-from-aab-unsigned.apk`, sha256 `bbcf5a62...` | the GitHub release APK `voltz-wallet-1.0.3.apk`, sha256 `c8648424...`, which Google Play generated | the Play differences listed above, and nothing else |
 | `mapping.txt`, sha256 `a08b659f...` | the release's R8 mapping | identical |
 
 The `.env` values and the Firebase fields `extract-inputs.py` takes from the GitHub release APK

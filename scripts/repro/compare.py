@@ -11,7 +11,8 @@ Excluded from the comparison, and listed in the report as excluded:
   - the APK Signing Block (v2, v3 and later), which sits outside the ZIP entries
 
 Everything else is compared: each entry's bytes, entries present on one side only, each entry's
-compression method, and the order of the entries. Nothing is normalised. The exit status is 0 when
+compression method, how an entry with the same content is stored (its compressed bytes, extra
+fields, timestamp, file mode and flags), and the order of the entries. Nothing is normalised. The exit status is 0 when
 nothing but the excluded signature data differs, 1 when something else differs, 2 on bad input.
 
 Beyond the entries, the report says whether the two files are byte for byte the same once their
@@ -80,6 +81,24 @@ def read(path):
     return data, names, entries
 
 
+def stored(data, info):
+    """An entry as the file stores it: its ZIP metadata and its compressed bytes."""
+    off = info.header_offset
+    if data[off:off + 4] != b'PK\x03\x04':
+        raise ValueError(f'{info.filename} has no local header where the central directory points')
+    name_len, extra_len = struct.unpack_from('<HH', data, off + 26)
+    start = off + 30 + name_len + extra_len
+    return {
+        'local extra field': data[off + 30 + name_len:start],
+        'central extra field': info.extra,
+        'compressed bytes': data[start:start + info.compress_size],
+        'timestamp': info.date_time,
+        'external attributes': info.external_attr,
+        'creating system': info.create_system,
+        'flags': info.flag_bits,
+    }
+
+
 def compare(a_path, b_path):
     a_data, a_order, a = read(a_path)
     b_data, b_order, b = read(b_path)
@@ -91,6 +110,7 @@ def compare(a_path, b_path):
         'only_in_b': [],
         'content_differs': [],
         'compression_differs': [],
+        'stored_differs': [],
         'order_differs': False,
     }
 
@@ -137,6 +157,13 @@ def compare(a_path, b_path):
             if ia.compress_type != ib.compress_type:
                 report['compression_differs'].append(
                     {'name': name, 'a': ia.compress_type, 'b': ib.compress_type})
+            elif ra == rb:
+                # Same bytes once inflated can still be stored differently: another deflate
+                # level, alignment padding, a timestamp or file mode.
+                sa, sb = stored(a_data, ia), stored(b_data, ib)
+                fields = [k for k in sa if sa[k] != sb[k]]
+                if fields:
+                    report['stored_differs'].append({'name': name, 'fields': fields})
 
     common = set(a) & set(b)
     report['order_differs'] = [n for n in a_order if n in common] != [n for n in b_order if n in common]
@@ -149,7 +176,8 @@ def compare(a_path, b_path):
     report['b']['sha256_without_signing_block'] = sha256(b_stripped)
 
     differs = (report['only_in_a'] or report['only_in_b'] or report['content_differs']
-               or report['compression_differs'] or report['order_differs'])
+               or report['compression_differs'] or report['stored_differs']
+               or report['order_differs'])
     report['verdict'] = 'differs' if differs else 'identical apart from signatures'
     return report
 
@@ -185,6 +213,9 @@ def print_report(r):
     p(f"compression method differs: {len(r['compression_differs'])}")
     for e in r['compression_differs']:
         p(f"   {e['name']}  a {e['a']}  b {e['b']}")
+    p(f"stored differently with the same content: {len(r['stored_differs'])}")
+    for e in r['stored_differs']:
+        p(f"   {e['name']}  ({', '.join(e['fields'])})")
     p(f"entry order differs: {'yes' if r['order_differs'] else 'no'}")
     p(f"byte for byte equal once the APK Signing Blocks are taken out: "
       f"{'yes' if r['bytes_equal_without_signing_block'] else 'no'}")
