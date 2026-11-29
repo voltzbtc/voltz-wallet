@@ -21,8 +21,8 @@ import { ReceivedOverlay } from './ReceivedOverlay'
 import { IncomingBanner } from './IncomingBanner'
 
 type Props = {
-  // Called when a completed receive is announced, on the connection it arrived on.
-  onAnnounced?: () => void
+  // Called when a completed receive is announced, with the wallet of the subscription it arrived on.
+  onAnnounced?: (walletId: string | null) => void
   onDismiss?: () => void
 }
 
@@ -134,7 +134,7 @@ export function ReceivedOverlayHost({ onAnnounced, onDismiss }: Props): React.JS
     setIncoming(null)
   }, [])
 
-  const show = useCallback((update: ReceiveUpdate) => {
+  const show = useCallback((update: ReceiveUpdate, walletId: string | null = null) => {
     if (update.stage === 'failed') {
       if (pill.current === update.id) {
         dropPill()
@@ -173,7 +173,7 @@ export function ReceivedOverlayHost({ onAnnounced, onDismiss }: Props): React.JS
                 ...(item.asset ? { asset: item.asset } : {}),
                 ...(item.method ? { rail: item.method } : {}),
                 ...(item.zap ? { zap: item.zap } : {}),
-              })
+              }, walletId)
             } else {
               dropPill()
             }
@@ -193,7 +193,7 @@ export function ReceivedOverlayHost({ onAnnounced, onDismiss }: Props): React.JS
     }
     const { id } = update
     announced.current = id
-    announcedHook.current?.()
+    announcedHook.current?.(walletId)
     // A token's raw amount is its base units, which the sats rate would price as sats.
     const fiatOf = (at: Rates | null): string | undefined =>
       at?.fiat && !update.asset ? formatFiat(satsToFiat(update.sat, at.fiat.value), at.fiat.currency) : undefined

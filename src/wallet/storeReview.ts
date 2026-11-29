@@ -85,8 +85,10 @@ export type ReviewMoment = {
   appActive: boolean
   /** Modals open now, every sheet included. */
   modalsOpen: number
-  /** A send, a prepare or a conversion is running. */
+  /** A send or a prepare is running, or the stable balance switch. */
   spendInFlight: boolean
+  /** A return from the background is waiting for its relock decision, or the PIN it drew is up. */
+  relockPending: boolean
 }
 
 export function quietMoment(moment: ReviewMoment): boolean {
@@ -95,14 +97,16 @@ export function quietMoment(moment: ReviewMoment): boolean {
     !moment.locked &&
     moment.appActive &&
     moment.modalsOpen === 0 &&
-    !moment.spendInFlight
+    !moment.spendInFlight &&
+    !moment.relockPending
   )
 }
 
 // The wallet whose completed receive the overlay announced and whose close has not been decided yet.
 let armed: string | null = null
 
-// Called when the overlay announces a completed receive, with the wallet whose connection it came on.
+// Called when the overlay announces a completed receive, with the wallet of the subscription the event
+// arrived on, which is the wallet the receive belongs to whatever the registry points at by the close.
 export function noteAnnouncedReceive(walletId: string | null): void {
   armed = walletId
 }
@@ -134,6 +138,12 @@ export type ReviewOutcome =
   | 'alreadyAsked'
   | 'unprepared'
   | 'unrecorded'
+  | 'inFlight'
+
+// The wallets with a decision running. Play's round trip and the record's writes leave room for a second
+// announced receive to close meanwhile, and its prepare would drop the ReviewInfo the first is about to
+// launch, spending the wallet's one ask on a card that never shows.
+const considering = new Set<string>()
 
 // Decides the overlay's close: the armed receive is used up whatever the answer. `moment` is read
 // before each wait ends and once more right after the record is written, so a send or a sheet that
@@ -142,13 +152,30 @@ export type ReviewOutcome =
 // would land over whatever the person opened during the trip. A prepare that fails, or no native side,
 // records nothing and launches nothing, so a later announced receive can ask. Exactly one ask per
 // wallet: the record goes to disk before the card is launched, and a process killed between the two
-// leaves the wallet never asked.
+// leaves the wallet never asked. The stable balance conversion the SDK runs after a receive in dollar
+// mode is not part of the moment: the binding has no event or state that says one started (only
+// StableBalanceConversionFailed), so the moment cannot hold for it, and the card neither spends nor
+// holds anything that conversion needs.
 export async function considerReview(moment: () => ReviewMoment): Promise<ReviewOutcome> {
   const walletId = armed
   armed = null
   if (walletId === null) {
     return 'notArmed'
   }
+  // One decision at a time per wallet; the receive that finds one running is used up, as a close that
+  // is not quiet is.
+  if (considering.has(walletId)) {
+    return 'inFlight'
+  }
+  considering.add(walletId)
+  try {
+    return await decide(walletId, moment)
+  } finally {
+    considering.delete(walletId)
+  }
+}
+
+async function decide(walletId: string, moment: () => ReviewMoment): Promise<ReviewOutcome> {
   if (!quietMoment(moment())) {
     return 'notQuiet'
   }
@@ -205,4 +232,5 @@ async function launch(native: Native): Promise<void> {
 
 export function __resetStoreReviewForTests(): void {
   armed = null
+  considering.clear()
 }
