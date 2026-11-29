@@ -71,6 +71,9 @@ export function LnAddressScreen(): React.JSX.Element {
   const [moving, setMoving] = useState(false)
   const [activeId, setActiveId] = useState<string | null>(null)
   const [status, setStatus] = useState<DomainState | null>(null)
+  // Whether the newest status read reached an answer. A read in flight, or one that failed with nothing
+  // remembered, leaves `status` null as a wallet with no domain does, so Share waits on this instead.
+  const [statusAnswered, setStatusAnswered] = useState(false)
   // The deletion mark as this device holds it. Read on focus, and a held wallet shows the way back
   // instead of an address, since nothing makes one for it on its own (deletionMark.ts).
   const [held, setHeld] = useState<DeletionView | null>(null)
@@ -132,12 +135,20 @@ export function LnAddressScreen(): React.JSX.Element {
   // notification about this exact fact, and a year can run out while the screen sits in the stack.
   // The read costs nothing for a wallet on the shared domain, which is almost every wallet, because
   // readDomainState answers those without leaving the device.
-  const readState = useCallback(async (): Promise<DomainState | null> => {
+  const readState = useCallback(async (): Promise<{ state: DomainState | null; answered: boolean }> => {
     const walletId = await getActiveWalletId()
     if (!walletId) {
-      return null
+      return { state: null, answered: false }
     }
-    return readDomainState({ walletId, ...(await identitySigner()) })
+    let answered = true
+    const state = await readDomainState({
+      walletId,
+      ...(await identitySigner()),
+      unanswered: () => {
+        answered = false
+      },
+    })
+    return { state, answered }
   }, [])
 
   // Focus alone leaves this screen stale in the one case it must not: a domain comes back while the
@@ -148,7 +159,10 @@ export function LnAddressScreen(): React.JSX.Element {
     const sub = AppState.addEventListener('change', state => {
       if (state === 'active') {
         readState()
-          .then(setStatus)
+          .then(({ state: read, answered }) => {
+            setStatus(read)
+            setStatusAnswered(answered)
+          })
           .catch(() => undefined)
       }
     })
@@ -258,21 +272,21 @@ export function LnAddressScreen(): React.JSX.Element {
       activeDeletionView()
         .then(view => alive && setHeld(view))
         .catch(() => undefined)
-      ;(async () => {
-        const walletId = await getActiveWalletId()
-        if (!walletId) {
-          return null
-        }
-        return readDomainState({ walletId, ...(await identitySigner()) })
-      })()
-        .then(state => alive && setStatus(state))
+      setStatusAnswered(false)
+      readState()
+        .then(({ state, answered }) => {
+          if (alive) {
+            setStatus(state)
+            setStatusAnswered(answered)
+          }
+        })
         // The address is what this screen is for. A lifecycle notice that cannot be read leaves the
         // screen showing the address with no notice at all.
         .catch(() => alive && setStatus(null))
       return () => {
         alive = false
       }
-    }, []),
+    }, [readState]),
   )
 
   // The gateway's clock decides the phase, never the device's, so a phone running fast cannot
@@ -310,8 +324,10 @@ export function LnAddressScreen(): React.JSX.Element {
           throw err
         }
       }
-      // Cleared after, so the notice goes with the domain it was about.
+      // Cleared after, so the notice goes with the domain it was about. The shared domain has no year to
+      // run out, so there is nothing left to read.
       setStatus(null)
+      setStatusAnswered(true)
     } finally {
       ownMove.current = false
       loadAddress()
@@ -454,7 +470,7 @@ export function LnAddressScreen(): React.JSX.Element {
     lnAddr !== null &&
     fresh.walletId === sparkConnectedWalletId() &&
     sameAddress(fresh, lnAddr)
-  const shareable = showCard && shareHold === 'none' && confirmed
+  const shareable = showCard && shareHold === 'none' && confirmed && statusAnswered
 
   // What the screen draws as the address, for a hold read that answers after the address moved on.
   const shownAddr = useRef<SparkLnAddress | null>(null)

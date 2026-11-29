@@ -286,3 +286,45 @@ describe('a reply that is not whole', () => {
     expect(phaseOf(state!, NOW)).toBe('fine')
   })
 })
+
+// A null from a read that failed says nothing about the domain, and a screen that gates on the domain
+// not being frozen has to tell it from a null that is an answer.
+describe('whether a null answered', () => {
+  const unanswered = (): { deps: Partial<DomainStateDeps>; calls: () => number } => {
+    let count = 0
+    return { deps: { unanswered: () => (count += 1) }, calls: () => count }
+  }
+  const reset = (): void => (RNFS as unknown as { __reset: () => void }).__reset()
+
+  it.each([
+    ['a network failure', failing()],
+    ['a server error', answering(refused(500))],
+    ['a body that does not parse', answering(ok({ nonsense: true }))],
+  ])('reports %s with nothing remembered, for a named domain and for a restored wallet', async (_, answer) => {
+    await setDomainFor('primary', HOST)
+    const named = unanswered()
+    expect(await readDomainState(harness(answer, named.deps).deps)).toBeNull()
+    expect(named.calls()).toBe(1)
+
+    reset()
+    const restored = unanswered()
+    expect(await readDomainState(harness(answer, restored.deps).deps)).toBeNull()
+    expect(restored.calls()).toBe(1)
+  })
+
+  it('reports nothing for an answer: a wallet that holds no domain, a refused name, a remembered state', async () => {
+    const none = unanswered()
+    expect(await readDomainState(harness(answering(ok({ domains: [], serverNow: NOW })), none.deps).deps)).toBeNull()
+
+    reset()
+    await setDomainFor('primary', HOST)
+    const gone = unanswered()
+    expect(await readDomainState(harness(answering(refused(404)), gone.deps).deps)).toBeNull()
+
+    await readDomainState(harness(answering(ok(LIVE))).deps)
+    const remembered = unanswered()
+    expect(await readDomainState(harness(failing(), remembered.deps).deps)).toMatchObject({ host: HOST })
+
+    expect(none.calls() + gone.calls() + remembered.calls()).toBe(0)
+  })
+})

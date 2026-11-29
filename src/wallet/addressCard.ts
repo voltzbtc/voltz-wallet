@@ -1,4 +1,4 @@
-import { PixelRatio, Platform, Share } from 'react-native'
+import { AppState, PixelRatio, Platform, Share, type ShareContent, type ShareOptions } from 'react-native'
 import RNFS from 'react-native-fs'
 import { create } from 'qrcode'
 import NativeVoltzShare from '../../specs/NativeVoltzShare'
@@ -12,12 +12,37 @@ import NativeVoltzShare from '../../specs/NativeVoltzShare'
 // a square loses nothing.
 export const CARD_SIZE = 1080
 
-// The one file the card is written to, in the app's cache. A fixed name, so each share overwrites the
-// last one; iOS removes it once its sheet closes, and Android keeps it until the next share, since the
-// app picked in the chooser reads it after the chooser has returned. The Android provider serves this
+// The folder the cards are written to, in the app's cache, one file per share. A fresh name each time,
+// so an app still holding the grant for an earlier share never reads a later card, or one half written,
+// from the same URI; the earlier files are removed when the next share starts (pruneCards). iOS removes
+// its file once its sheet closes, and Android keeps the newest until the next share, since the app
+// picked in the chooser reads it after the chooser has returned. The Android provider serves this
 // folder and no other (android/app/src/main/res/xml/share_paths.xml).
 export const CARD_DIR = `${RNFS.CachesDirectoryPath}/share`
-export const CARD_FILE = `${CARD_DIR}/voltz-address.png`
+export const CARD_PREFIX = 'voltz-address-'
+
+let cardCount = 0
+
+// A name no earlier share used, in this run or a previous one.
+export function newCardFile(): string {
+  cardCount += 1
+  return `${CARD_DIR}/${CARD_PREFIX}${Date.now()}-${cardCount}.png`
+}
+
+// Removes every card an earlier share left, the newest included. A failure leaves them for the next
+// share, since an old card is only a file in the cache.
+async function pruneCards(): Promise<void> {
+  try {
+    const files = await RNFS.readDir(CARD_DIR)
+    await Promise.all(
+      files
+        .filter(file => file.name.startsWith(CARD_PREFIX))
+        .map(file => RNFS.unlink(file.path).catch(() => undefined)),
+    )
+  } catch {
+    // Nothing listed, nothing to remove.
+  }
+}
 
 // react-native-qrcode-svg draws the app's QR from the same library at this level when given none, so
 // the card's code is module for module the one on the screen for the same text.
@@ -55,27 +80,60 @@ export function cardExportSize(): { width: number; height: number } {
   return { width: side, height: side }
 }
 
+// Opens the system share sheet and resolves when it settles, or when the app comes back to the front
+// after having left it. On iOS the promise stays pending when an activity was picked and then
+// cancelled, which would keep the sheet's buttons off for good, so a return to the app ends the wait.
+// Says whether the sheet itself settled: a return that ended the wait leaves its file to the next
+// share's prune, since whatever the person picked may still be reading it.
+async function shareUntilBack(content: ShareContent, options?: ShareOptions): Promise<boolean> {
+  let left = false
+  let stop = (): void => undefined
+  const returned = new Promise<false>(resolve => {
+    const sub = AppState.addEventListener('change', state => {
+      if (state !== 'active') {
+        left = true
+      } else if (left) {
+        resolve(false)
+      }
+    })
+    stop = () => sub.remove()
+  })
+  const shared = options ? Share.share(content, options) : Share.share(content)
+  // A sheet that settles after the wait ended must not surface as an unhandled rejection.
+  shared.catch(() => undefined)
+  try {
+    return await Promise.race([shared.then(() => true as const), returned])
+  } finally {
+    stop()
+  }
+}
+
 // Writes the PNG and opens the system share sheet on it with `message` beside it, so an app that takes
 // only text still gets the address. Rejects when the file cannot be written or the sheet cannot open;
 // a sheet the person closes is not a failure.
 export async function shareCardImage(png: string, message: string, title: string): Promise<void> {
   await RNFS.mkdir(CARD_DIR)
-  await RNFS.writeFile(CARD_FILE, png, 'base64')
+  await pruneCards()
+  const file = newCardFile()
+  await RNFS.writeFile(file, png, 'base64')
   if (Platform.OS === 'android') {
     if (!NativeVoltzShare) {
       throw new Error('image share unavailable')
     }
-    await NativeVoltzShare.shareImage(CARD_FILE, message, title)
+    await NativeVoltzShare.shareImage(file, message, title)
     return
   }
+  let remove = true
   try {
-    await Share.share({ url: `file://${CARD_FILE}`, message }, { subject: title })
+    remove = await shareUntilBack({ url: `file://${file}`, message }, { subject: title })
   } finally {
-    await RNFS.unlink(CARD_FILE).catch(() => undefined)
+    if (remove) {
+      await RNFS.unlink(file).catch(() => undefined)
+    }
   }
 }
 
 // The address as text alone, for a bio or a chat that takes no image.
 export async function shareAddressText(message: string): Promise<void> {
-  await Share.share({ message })
+  await shareUntilBack({ message })
 }
