@@ -12,6 +12,7 @@ import {
   sparkConnectedWalletId,
   sparkGetIdentityPubkey,
   sparkGetLnAddress,
+  onSparkConnected,
   type SparkLnAddress,
 } from '../wallet/spark'
 import { exitHoldOnSend, type SendHold } from '../wallet/exitHold'
@@ -85,6 +86,16 @@ export function LnAddressScreen(): React.JSX.Element {
   const newestHold = useRef<Promise<SendHold> | null>(null)
   // The address the share sheet is open on, as drawn when Share was pressed.
   const [card, setCard] = useState<CardAddress | null>(null)
+  // The address last read for the connected wallet since the newest focus, connect or move began, and
+  // the only one Share may offer. Each of those clears it as it begins, and an answer counts only if
+  // nothing newer began before it landed and the same wallet is still connected.
+  const [fresh, setFresh] = useState<FreshRead | null>(null)
+  const freshRef = useRef<FreshRead | null>(null)
+  const readSeq = useRef(0)
+  // A move this screen runs reconnects up to three times on its own, and an ensure on the target
+  // between its legs could register a name over the one being moved, so the connect listener waits.
+  const ownMove = useRef(false)
+  const mounted = useRef(true)
   // Moves on every focus and after a move to another wallet, and the name purchases are read again.
   const [purchasesRead, setPurchasesRead] = useState(0)
   const prefs = useMemo(() => deviceDateTimePrefs(), [])
@@ -98,29 +109,9 @@ export function LnAddressScreen(): React.JSX.Element {
   }, [])
 
   useEffect(() => {
-    let alive = true
-    ensureLnAddressOrAdopt()
-      // Ensure can take seconds when it asks the gateway, and a name registered from the sheet
-      // meanwhile is the address. An empty or failed answer that lands after it never clears it.
-      .then(addr => alive && setLnAddr(current => addr ?? current))
-      .catch((cause: unknown) => {
-        if (!alive) {
-          return
-        }
-        if (cause instanceof ReceiveHeldByExit) {
-          setExitHold(cause.hold)
-          return
-        }
-        setAddressUnread(true)
-      })
-      // Read again once the ensure is over: a gateway that refused the key as deleted has had its
-      // status written as the mark by then, and the screen shows that instead of an empty address.
-      .then(() => activeDeletionView())
-      .then(view => alive && setHeld(view))
-      .catch(() => undefined)
-      .finally(() => alive && setLoaded(true))
+    mounted.current = true
     return () => {
-      alive = false
+      mounted.current = false
       if (copyTimer.current) {
         clearTimeout(copyTimer.current)
       }
@@ -185,16 +176,79 @@ export function LnAddressScreen(): React.JSX.Element {
     return read
   }, [])
 
-  const heldAtPress = useCallback(
-    async (): Promise<boolean> => (await readHold()) !== 'none',
-    [readHold],
-  )
+  // Share offers nothing from here until a read that begins after this one answers.
+  const forgetRead = useCallback((): void => {
+    readSeq.current += 1
+    freshRef.current = null
+    setFresh(null)
+  }, [])
 
+  const beginRead = useCallback(() => {
+    forgetRead()
+    const seq = readSeq.current
+    const walletId = sparkConnectedWalletId()
+    const current = (): boolean => mounted.current && seq === readSeq.current
+    return {
+      current,
+      // An empty answer is not an empty wallet (the SDK answers none while a domain is off the edge), so
+      // it leaves the address on screen and Share off.
+      take(addr: SparkLnAddress | null): void {
+        if (!current()) {
+          return
+        }
+        setLnAddr(shown => addr ?? shown)
+        if (addr && walletId !== null && sparkConnectedWalletId() === walletId) {
+          const read = { walletId, address: addr.address, lnurl: addr.lnurl }
+          freshRef.current = read
+          setFresh(read)
+        }
+      },
+    }
+  }, [forgetRead])
+
+  // The read every focus, connect and move ends with: the address through the same ensure as a first
+  // open, which claims the name again on a domain the wallet moved to, and the exit hold for the wallet
+  // now connected.
+  const loadAddress = useCallback((): void => {
+    const read = beginRead()
+    setShareHold(null)
+    readHold().catch(() => undefined)
+    ensureLnAddressOrAdopt()
+      .then(addr => read.take(addr))
+      .catch((cause: unknown) => {
+        if (!read.current()) {
+          return
+        }
+        if (cause instanceof ReceiveHeldByExit) {
+          setExitHold(cause.hold)
+          return
+        }
+        setAddressUnread(true)
+      })
+      // Read again once the ensure is over: a gateway that refused the key as deleted has had its
+      // status written as the mark by then, and the screen shows that instead of an empty address.
+      .then(() => activeDeletionView())
+      .then(view => mounted.current && setHeld(view))
+      .catch(() => undefined)
+      .finally(() => mounted.current && setLoaded(true))
+  }, [beginRead, readHold])
+
+  // A reconnect can move the wallet or its domain under the screen, a refund's taking a name back
+  // included (sparkRefreshTakenBackAddress), so each one landing while the screen is in front reads
+  // the address again.
   useFocusEffect(
     useCallback(() => {
-      setShareHold(null)
-      readHold().catch(() => undefined)
-    }, [readHold]),
+      loadAddress()
+      // The subscription answers at once for the connection already live, which the read above is for.
+      let subscribed = false
+      const off = onSparkConnected(() => {
+        if (subscribed && !ownMove.current) {
+          loadAddress()
+        }
+      })
+      subscribed = true
+      return off
+    }, [loadAddress]),
   )
 
   useFocusEffect(
@@ -231,28 +285,37 @@ export function LnAddressScreen(): React.JSX.Element {
   // works right away. Confirmed first, because the address on the frozen domain stops being served
   // the moment this happens, and somebody who is about to renew should not lose it by tapping here.
   const moveToShared = async (): Promise<void> => {
-    const id = (await getActiveWalletId()) ?? 'primary'
-    const own = await storedDomainFor(id)
-    await clearDomainFor(id)
-    // The SDK reads its domain once, at connect, so the addresses follow only after the session is
-    // rebuilt. A rebuild that fails puts the domain back, so the wallet is where it was and the line
-    // that it could not go back is true; otherwise the next connect would move it unannounced.
+    // The address on the frozen domain stops being served by this, so Share offers nothing until the
+    // address is read again on the domain the wallet ends on.
+    ownMove.current = true
+    forgetRead()
     try {
-      await reconnectActiveWallet()
-    } catch (err) {
-      // A connect a newer request cut loose is no failure of the move: the choice is already the
-      // shared domain, and the connect that cut it, or the next one, reads it. Putting the own domain
-      // back would move the wallet off the shared one unannounced, a second tap's move included.
-      // Matched by name, as HomeScreen does.
-      if ((err as Error | null)?.name !== 'SparkConnectSuperseded') {
-        if (own !== undefined) {
-          await setDomainFor(id, own).catch(() => undefined)
+      const id = (await getActiveWalletId()) ?? 'primary'
+      const own = await storedDomainFor(id)
+      await clearDomainFor(id)
+      // The SDK reads its domain once, at connect, so the addresses follow only after the session is
+      // rebuilt. A rebuild that fails puts the domain back, so the wallet is where it was and the line
+      // that it could not go back is true; otherwise the next connect would move it unannounced.
+      try {
+        await reconnectActiveWallet()
+      } catch (err) {
+        // A connect a newer request cut loose is no failure of the move: the choice is already the
+        // shared domain, and the connect that cut it, or the next one, reads it. Putting the own domain
+        // back would move the wallet off the shared one unannounced, a second tap's move included.
+        // Matched by name, as HomeScreen does.
+        if ((err as Error | null)?.name !== 'SparkConnectSuperseded') {
+          if (own !== undefined) {
+            await setDomainFor(id, own).catch(() => undefined)
+          }
+          throw err
         }
-        throw err
       }
+      // Cleared after, so the notice goes with the domain it was about.
+      setStatus(null)
+    } finally {
+      ownMove.current = false
+      loadAddress()
     }
-    // Cleared after, so the notice goes with the domain it was about.
-    setStatus(null)
   }
 
   const useShared = (): void => {
@@ -294,6 +357,8 @@ export function LnAddressScreen(): React.JSX.Element {
     }
     setFailure(null)
     setMoving(true)
+    ownMove.current = true
+    forgetRead()
     try {
       const moved = await transferLnAddress(
         {
@@ -307,7 +372,7 @@ export function LnAddressScreen(): React.JSX.Element {
       )
       // The address now belongs to the target wallet, which is the one still connected.
       setActiveId(targetWalletId)
-      setLnAddr(moved)
+      beginRead().take(moved)
       setPurchasesRead(n => n + 1)
     } catch (err) {
       // Moving is not creating, and the reason has to reach somewhere: swallowing it leaves a failed
@@ -323,7 +388,12 @@ export function LnAddressScreen(): React.JSX.Element {
           key ? t(key, { domain: lnAddr?.address.split('@')[1] }) : null,
         ]),
       )
+      // The walk switches back to the origin on a failure, which can fail too, so the address is read
+      // for whichever wallet it left connected.
+      ownMove.current = false
+      loadAddress()
     } finally {
+      ownMove.current = false
       setMoving(false)
     }
   }
@@ -339,6 +409,7 @@ export function LnAddressScreen(): React.JSX.Element {
       onConfirm: async () => {
         try {
           await sparkDeleteLnAddress()
+          forgetRead()
           setLnAddr(null)
           setHeld({ kind: 'removed' })
         } catch {
@@ -360,8 +431,8 @@ export function LnAddressScreen(): React.JSX.Element {
         return
       }
       setHeld({ kind: 'none' })
-      const addr = await sparkEnsureLnAddress()
-      setLnAddr(current => addr ?? current)
+      const read = beginRead()
+      read.take(await sparkEnsureLnAddress())
     } catch {
       setFailure(t('receive.lnRecreateFailed'))
     } finally {
@@ -375,9 +446,15 @@ export function LnAddressScreen(): React.JSX.Element {
   const holding = held !== null && held.kind !== 'none' && held.kind !== 'notArrived'
   const canRecreate = held?.kind === 'removed' || held?.kind === 'done'
   // The address card is drawn only for a current address the wallet may hand out, and Share only once
-  // this focus's hold read said nothing holds it.
+  // this focus's hold read said nothing holds it and the address shown is the one last read for the
+  // wallet still connected.
   const showCard = loaded && !holding && lnAddr !== null && !frozen && exitHold === null
-  const shareable = showCard && shareHold === 'none'
+  const confirmed =
+    fresh !== null &&
+    lnAddr !== null &&
+    fresh.walletId === sparkConnectedWalletId() &&
+    sameAddress(fresh, lnAddr)
+  const shareable = showCard && shareHold === 'none' && confirmed
 
   // What the screen draws as the address, for a hold read that answers after the address moved on.
   const shownAddr = useRef<SparkLnAddress | null>(null)
@@ -396,23 +473,40 @@ export function LnAddressScreen(): React.JSX.Element {
     }
   }, [card, lnAddr, shareable])
 
+  // Asked at every press that sends the address out, Share's included: no exit holds the connected
+  // wallet, and the card is still both the address on screen and the one last read for that wallet.
+  // Otherwise nothing leaves and the sheet closes.
+  const mayShare = useCallback(
+    async (offered: CardAddress): Promise<boolean> => {
+      const walletId = sparkConnectedWalletId()
+      const hold = await readHold()
+      const read = freshRef.current
+      const still = shownAddr.current
+      const ok =
+        hold === 'none' &&
+        walletId !== null &&
+        sparkConnectedWalletId() === walletId &&
+        read !== null &&
+        read.walletId === walletId &&
+        sameAddress(read, offered) &&
+        still !== null &&
+        sameAddress(still, offered)
+      if (!ok) {
+        setCard(null)
+      }
+      return ok
+    },
+    [readHold],
+  )
+
   function openShare(): void {
     const shown = lnAddr
     if (!shown || !shareable) {
       return
     }
-    heldAtPress().then(
-      isHeld => {
-        const still = shownAddr.current
-        if (
-          !isHeld &&
-          still !== null &&
-          still.address === shown.address &&
-          still.lnurl === shown.lnurl
-        ) {
-          setCard({ address: shown.address, lnurl: shown.lnurl })
-        }
-      },
+    const offered = { address: shown.address, lnurl: shown.lnurl }
+    mayShare(offered).then(
+      ok => ok && setCard(offered),
       () => undefined,
     )
   }
@@ -521,8 +615,8 @@ export function LnAddressScreen(): React.JSX.Element {
                 </Animated.View>
               </Touch>
             </Card>
-            {/* Off until this focus's hold read answers, so it holds its place and never offers a card
-              while an exit may hold the wallet. */}
+            {/* Off until this focus's hold and address reads answer, so it holds its place and never
+              offers a card while an exit may hold the wallet or the address may have moved. */}
             <GradientButton
               label={t('receive.share')}
               variant="secondary"
@@ -580,7 +674,7 @@ export function LnAddressScreen(): React.JSX.Element {
 
       <ConfirmSheet request={asking} onClose={() => setAsking(null)} />
 
-      <AddressShareSheet card={card} onClose={() => setCard(null)} heldAtPress={heldAtPress} />
+      <AddressShareSheet card={card} onClose={() => setCard(null)} mayShare={mayShare} />
 
       <WalletPickerSheet
         visible={pickerOpen}
@@ -614,11 +708,19 @@ export function LnAddressScreen(): React.JSX.Element {
         }}
         onRegistered={addr => {
           setSheetOpen(false)
-          setLnAddr(addr)
+          // The register answers on the live connection or not at all (sparkRegisterLnAddress), so its
+          // name is the newest read, and an ensure still in flight from before it no longer counts.
+          beginRead().take(addr)
         }}
       />
     </Screen>
   )
+}
+
+type FreshRead = CardAddress & { walletId: string }
+
+function sameAddress(a: CardAddress, b: CardAddress): boolean {
+  return a.address === b.address && a.lnurl === b.lnurl
 }
 
 const styles = StyleSheet.create({

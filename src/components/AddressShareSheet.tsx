@@ -24,12 +24,12 @@ const PREVIEW_MAX = 280
 type Props = {
   card: CardAddress | null
   onClose: () => void
-  // Asks again whether an emergency exit holds the wallet, before anything leaves the screen; true
-  // when it holds, and the screen then says why and closes this sheet.
-  heldAtPress: () => Promise<boolean>
+  // Asked before anything leaves the screen: false when an emergency exit holds the wallet or the card
+  // is no longer the address last read for the connected wallet, and the screen then closes this sheet.
+  mayShare: (card: CardAddress) => Promise<boolean>
 }
 
-export function AddressShareSheet({ card, onClose, heldAtPress }: Props): React.JSX.Element {
+export function AddressShareSheet({ card, onClose, mayShare }: Props): React.JSX.Element {
   const { t } = useTranslation()
   const window = useWindowDimensions()
   const svg = useRef<Svg>(null)
@@ -45,7 +45,7 @@ export function AddressShareSheet({ card, onClose, heldAtPress }: Props): React.
 
   async function send(shown: CardAddress, asImage: boolean): Promise<void> {
     const message = t('receive.lnShareMessage', { address: shown.address })
-    if (await heldAtPress()) {
+    if (!(await mayShare(shown))) {
       return
     }
     if (!asImage) {

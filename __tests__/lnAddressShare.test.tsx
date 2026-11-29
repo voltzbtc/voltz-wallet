@@ -11,18 +11,36 @@ import { LnAddressSheet } from '../src/components/LnAddressSheet'
 import { ReceiveHeldByExit } from '../src/wallet/errors'
 import { __setEmergencyExitLiveForTests } from '../src/wallet/emergencyExit'
 import { forgetExitPlan, saveExitPlan } from '../src/wallet/exitPlan'
-import { sparkEnsureLnAddress, type SparkLnAddress } from '../src/wallet/spark'
+import {
+  sparkClaimLnAddressTransfer,
+  sparkConnectedWalletId,
+  sparkEnsureLnAddress,
+  type SparkLnAddress,
+} from '../src/wallet/spark'
 import { CARD_FILE } from '../src/wallet/addressCard'
 import { getActiveWalletId } from '../src/wallet/walletRegistry'
+import { readDomainState, type DomainState } from '../src/wallet/domainTier'
+import { reconnectActiveWallet, switchWalletAndConnect } from '../src/wallet/wallet'
+import { DomainNoticeCard } from '../src/components/DomainNoticeCard'
+import { ConfirmSheet } from '../src/components/ConfirmSheet'
+import { WalletPickerSheet } from '../src/components/WalletPickerSheet'
 import { planOf } from './support/exitFixtures'
 
 // Share on the lightning address screen offers the address as a card with its code, and as text. It
 // shows only the address the screen shows as current, only while no exit holds the wallet, and a
 // failure leaves one line and a usable screen.
 
+// Like the real one, a listener hears the connection already live as it subscribes.
+const mockConnectListeners = new Set<() => void>()
 jest.mock('../src/wallet/spark', () => ({
   sparkConnectedWalletId: jest.fn(() => 'primary'),
-  onSparkConnected: () => () => undefined,
+  onSparkConnected: (listener: () => void) => {
+    mockConnectListeners.add(listener)
+    listener()
+    return () => {
+      mockConnectListeners.delete(listener)
+    }
+  },
   sparkEnsureLnAddress: jest.fn(async () => null),
   sparkGetLnAddress: jest.fn(async () => null),
   sparkCheckLnAddress: jest.fn(async () => true),
@@ -44,6 +62,11 @@ jest.mock('../src/config', () => ({
 jest.mock('../src/wallet/domainTier', () => ({
   ...jest.requireActual('../src/wallet/domainTier'),
   readDomainState: jest.fn(async () => null),
+}))
+jest.mock('../src/wallet/wallet', () => ({
+  ...jest.requireActual('../src/wallet/wallet'),
+  switchWalletAndConnect: jest.fn(async () => undefined),
+  reconnectActiveWallet: jest.fn(async () => undefined),
 }))
 jest.mock('../src/components/WalletPickerSheet', () => ({ WalletPickerSheet: () => null }))
 // Each focus effect the screen registers, newest last, so a test can focus the screen again.
@@ -143,12 +166,17 @@ async function startExit(): Promise<void> {
 beforeEach(async () => {
   mockFocus.length = 0
   mockCards.length = 0
+  mockConnectListeners.clear()
   mockDraw = done => done('iVBORw0KGgo=')
   jest.clearAllMocks()
   ;(RNFS as unknown as { __reset: () => void }).__reset()
   __setEmergencyExitLiveForTests(true)
   jest.mocked(sparkEnsureLnAddress).mockResolvedValue(ADDR)
   jest.mocked(getActiveWalletId).mockImplementation(async () => 'primary')
+  jest.mocked(sparkConnectedWalletId).mockImplementation(() => 'primary')
+  jest.mocked(readDomainState).mockResolvedValue(null)
+  jest.mocked(reconnectActiveWallet).mockResolvedValue(undefined)
+  jest.mocked(switchWalletAndConnect).mockResolvedValue(undefined)
   await forgetExitPlan('primary')
 })
 
@@ -422,5 +450,195 @@ describe('sending', () => {
     expect(JSON.stringify(share.mock.calls[0])).toContain(ADDR.address)
     expect(JSON.stringify(share.mock.calls[0])).not.toContain(OTHER.address)
     await ReactTestRenderer.act(async () => answerShare?.())
+  })
+})
+
+describe('Share offers only the address last read for the connected wallet', () => {
+  const NOW = 1_800_000_000
+  const DAY = 86_400
+  const FROZEN: SparkLnAddress = {
+    username: 'alice',
+    address: 'alice@pay.bakery.com.br',
+    lnurl: 'lnurl1alicefrozen',
+  }
+  const SHARED: SparkLnAddress = { username: 'alice', address: 'alice@usevoltz.app', lnurl: 'lnurl1alice' }
+  const FROZEN_STATE = {
+    host: 'pay.bakery.com.br',
+    role: 'owner',
+    kind: 'customer',
+    expiresAt: NOW - 3 * DAY,
+    frozenAt: NOW - 2 * DAY,
+    transferSeq: 0,
+    serverNow: NOW,
+  } as unknown as DomainState
+
+  // Every ensure from here answers when the test says, so a test can look at the screen while it is in
+  // flight, and those after it answer the same.
+  function heldEnsure(): (addr: SparkLnAddress | null) => void {
+    let answer!: (addr: SparkLnAddress | null) => void
+    const held = new Promise<SparkLnAddress | null>(resolve => {
+      answer = resolve
+    })
+    jest.mocked(sparkEnsureLnAddress).mockImplementation(() => held)
+    return addr => {
+      answer(addr)
+      jest.mocked(sparkEnsureLnAddress).mockResolvedValue(addr)
+    }
+  }
+
+  const cardsOf = (addr: SparkLnAddress) => mockCards.filter(drawn => drawn.address === addr.address)
+
+  async function focusAgain(): Promise<void> {
+    await ReactTestRenderer.act(async () => {
+      mockFocus.slice().forEach(effect => effect())
+    })
+  }
+
+  async function useSharedDomain(tree: ReactTestRenderer.ReactTestRenderer): Promise<void> {
+    await ReactTestRenderer.act(async () => tree.root.findByType(DomainNoticeCard).props.onUseShared())
+    await ReactTestRenderer.act(async () => tree.root.findByType(ConfirmSheet).props.request.onConfirm())
+  }
+
+  test('a frozen domain moved to the shared one offers the name read on the shared domain, never the frozen one', async () => {
+    jest.mocked(sparkEnsureLnAddress).mockResolvedValueOnce(FROZEN)
+    jest.mocked(readDomainState).mockResolvedValue(FROZEN_STATE)
+    const tree = await render()
+    expect(button(tree, i18n.t('receive.share'))).toBeUndefined()
+    const answer = heldEnsure()
+    await useSharedDomain(tree)
+    await flush()
+    expect(reconnectActiveWallet).toHaveBeenCalledTimes(1)
+    // The notice has gone with the domain and the old address is still drawn, but Share waits.
+    expect(button(tree, i18n.t('receive.share'))?.props.disabled).toBe(true)
+    await press(tree, i18n.t('receive.share'))
+    expect(sheetCard(tree)).toBeNull()
+    await ReactTestRenderer.act(async () => answer(SHARED))
+    await flush()
+    await press(tree, i18n.t('receive.share'))
+    expect(sheetCard(tree)).toEqual({ address: SHARED.address, lnurl: SHARED.lnurl })
+    expect(cardsOf(FROZEN)).toEqual([])
+  })
+
+  test('and when the shared domain answers no name, Share offers nothing', async () => {
+    jest.mocked(sparkEnsureLnAddress).mockResolvedValueOnce(FROZEN)
+    jest.mocked(readDomainState).mockResolvedValue(FROZEN_STATE)
+    const tree = await render()
+    jest.mocked(sparkEnsureLnAddress).mockResolvedValueOnce(null)
+    await useSharedDomain(tree)
+    await flush()
+    expect(button(tree, i18n.t('receive.share'))?.props.disabled).toBe(true)
+    await press(tree, i18n.t('receive.share'))
+    expect(sheetCard(tree)).toBeNull()
+    expect(cardsOf(FROZEN)).toEqual([])
+  })
+
+  test('a domain move that ended on another wallet offers that wallet name on the next focus, never the previous one', async () => {
+    const tree = await render()
+    expect(button(tree, i18n.t('receive.share'))?.props.disabled).toBe(false)
+    // The move ends on the wallet that now owns the domain (domainMove.ts), active and connected.
+    jest.mocked(getActiveWalletId).mockImplementation(async () => 'other')
+    jest.mocked(sparkConnectedWalletId).mockImplementation(() => 'other')
+    const answer = heldEnsure()
+    await focusAgain()
+    await flush()
+    expect(button(tree, i18n.t('receive.share'))?.props.disabled).toBe(true)
+    await press(tree, i18n.t('receive.share'))
+    expect(sheetCard(tree)).toBeNull()
+    await ReactTestRenderer.act(async () => answer(OTHER))
+    await flush()
+    await press(tree, i18n.t('receive.share'))
+    expect(sheetCard(tree)).toEqual({ address: OTHER.address, lnurl: OTHER.lnurl })
+    expect(cardsOf(ADDR)).toEqual([])
+  })
+
+  test('and when that wallet has no address yet, Share offers nothing', async () => {
+    const tree = await render()
+    jest.mocked(getActiveWalletId).mockImplementation(async () => 'other')
+    jest.mocked(sparkConnectedWalletId).mockImplementation(() => 'other')
+    jest.mocked(sparkEnsureLnAddress).mockResolvedValue(null)
+    await focusAgain()
+    await flush()
+    await press(tree, i18n.t('receive.share'))
+    expect(sheetCard(tree)).toBeNull()
+    expect(cardsOf(ADDR)).toEqual([])
+  })
+
+  test('a reconnect heard while the screen is in front closes the sheet at once and reads the address again', async () => {
+    const tree = await render()
+    await openSheet(tree)
+    const reads = jest.mocked(sparkEnsureLnAddress).mock.calls.length
+    const answer = heldEnsure()
+    await ReactTestRenderer.act(async () => mockConnectListeners.forEach(listener => listener()))
+    await flush()
+    expect(sparkEnsureLnAddress).toHaveBeenCalledTimes(reads + 1)
+    expect(sheetCard(tree)).toBeNull()
+    expect(button(tree, i18n.t('receive.share'))?.props.disabled).toBe(true)
+    await ReactTestRenderer.act(async () => answer(ADDR))
+    await flush()
+    expect(button(tree, i18n.t('receive.share'))?.props.disabled).toBe(false)
+  })
+
+  test('subscribing reads nothing twice: the focus read is the one for the connection already live', async () => {
+    await render()
+    expect(sparkEnsureLnAddress).toHaveBeenCalledTimes(1)
+  })
+
+  test('a press refuses a card once another wallet is connected, even before the screen heard of it', async () => {
+    const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' } as never)
+    const tree = await render()
+    await openSheet(tree)
+    jest.mocked(sparkConnectedWalletId).mockImplementation(() => 'other')
+    await press(tree, i18n.t('receive.lnShareCard'))
+    expect(share).not.toHaveBeenCalled()
+    expect(sheetCard(tree)).toBeNull()
+  })
+
+  test('a press of Share refuses too, and opens no card', async () => {
+    const tree = await render()
+    jest.mocked(sparkConnectedWalletId).mockImplementation(() => 'other')
+    await press(tree, i18n.t('receive.share'))
+    expect(sheetCard(tree)).toBeNull()
+    expect(mockCards).toEqual([])
+  })
+
+  test('a name chosen on the sheet is the one Share offers, and an ensure from before it no longer counts', async () => {
+    const answer = heldEnsure()
+    const tree = await render()
+    await ReactTestRenderer.act(async () => tree.root.findByType(LnAddressSheet).props.onRegistered(OTHER))
+    await flush()
+    await ReactTestRenderer.act(async () => answer(ADDR))
+    await flush()
+    await press(tree, i18n.t('receive.share'))
+    expect(sheetCard(tree)).toEqual({ address: OTHER.address, lnurl: OTHER.lnurl })
+    expect(cardsOf(ADDR)).toEqual([])
+  })
+
+  test('a transfer offers nothing while it runs, reads nothing between its legs, and then offers the moved name', async () => {
+    const tree = await render()
+    let legs = 0
+    let finish!: () => void
+    jest.mocked(switchWalletAndConnect).mockImplementation(async (walletId: string) => {
+      legs += 1
+      jest.mocked(sparkConnectedWalletId).mockImplementation(() => walletId)
+      mockConnectListeners.forEach(listener => listener())
+    })
+    jest.mocked(sparkClaimLnAddressTransfer).mockImplementation(
+      () =>
+        new Promise(resolve => {
+          finish = () => resolve(OTHER as never)
+        }),
+    )
+    const reads = jest.mocked(sparkEnsureLnAddress).mock.calls.length
+    await ReactTestRenderer.act(async () => {
+      tree.root.findByType(WalletPickerSheet).props.onPick('other')
+    })
+    await flush()
+    expect(legs).toBe(3)
+    expect(sparkEnsureLnAddress).toHaveBeenCalledTimes(reads)
+    expect(button(tree, i18n.t('receive.share'))?.props.disabled).toBe(true)
+    await ReactTestRenderer.act(async () => finish())
+    await flush()
+    await press(tree, i18n.t('receive.share'))
+    expect(sheetCard(tree)).toEqual({ address: OTHER.address, lnurl: OTHER.lnurl })
   })
 })

@@ -28,13 +28,24 @@ The text that goes with the image carries the address, so an app that takes only
 
 - Only beside an address the screen shows as current: not while the read is in flight, failed or
   empty, not while the domain is frozen or a deletion mark holds the address.
+- Only for the address last read for the wallet that is connected now, since the newest focus,
+  connect or move. The screen reads the address through the same ensure as a first open on every
+  focus, on every connect that lands while it is in front (a refund taking a name back reconnects,
+  `sparkRefreshTakenBackAddress`), and after the moves it runs itself: Use the shared domain, which
+  ends with the name claimed again on the shared domain or with no name, and Transfer, whose claim on
+  the target is the read. Each of these clears what Share can offer as it begins, and closes the sheet,
+  and an answer counts only if nothing newer began and the same wallet is still connected. An empty
+  answer leaves the address on screen, as it always has, and leaves Share off. A transfer's own
+  connects read nothing, since an ensure on the target between its legs could register a name over
+  the one being moved.
 - Not while an emergency exit holds the wallet. The hold is read on every focus, as Receive reads it,
   and Share stays off until that read answers; it is read again at the press of Share and at each
   press that sends. A hold also takes the address card itself off the screen, with the line that says
   why.
 - The sheet draws the address as it was when Share was pressed and sends that one. It closes when the
-  screen's address changes or may no longer be handed out, and a press whose hold read answers after
-  the address moved on opens nothing.
+  screen's address changes or may no longer be handed out. Every press, Share's included, asks again
+  that no exit holds the connected wallet and that the card is both the address on screen and the one
+  last read for that wallet, and a press that finds otherwise opens or sends nothing.
 
 ## What leaves the device
 
