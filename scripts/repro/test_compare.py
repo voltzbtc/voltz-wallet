@@ -191,6 +191,39 @@ class Compare(unittest.TestCase):
         signed[0]['data'] = signed[0]['data'].replace(b'Created-By', b'X-Hidden: 1\r\nCreated-By', 1)
         self.assertExit(1, make_zip(base()), make_zip(signed))
 
+    def test_manifest_digest_of_the_wrong_length(self):
+        first = base64.b64encode(hashlib.sha256(base()[0]['data']).digest())
+        payload = jar_signed(base())
+        payload[0]['data'] = payload[0]['data'].replace(first, base64.b64encode(b'y' * 600), 1)
+        self.assertExit(1, make_zip(jar_signed(base())), make_zip(payload))
+
+    def test_two_manifest_digests_of_one_algorithm(self):
+        twice = jar_signed(base(), extra_section_lines=b'SHA-256-Digest: '
+                           + base64.b64encode(b'z' * 32) + b'\r\n')
+        self.assertExit(1, make_zip(jar_signed(base())), make_zip(twice))
+
+    def test_manifest_digests_of_two_algorithms_are_both_left_out(self):
+        sha1 = b'SHA-1-Digest: ' + base64.b64encode(b'q' * 20) + b'\r\n'
+        self.assertExit(0, make_zip(jar_signed(base())),
+                        make_zip(jar_signed(base(), extra_section_lines=sha1)))
+
+    def test_signer_pair_whose_sf_names_no_manifest_digest(self):
+        pair = base() + [entry('META-INF/EVIL.SF', b'Signature-Version: 1.0\r\n\r\npayload'),
+                         entry('META-INF/EVIL.RSA', b'\x30payload')]
+        self.assertExit(1, make_zip(base()), make_zip(pair))
+
+    def test_signer_pair_whose_manifest_digest_has_the_wrong_length(self):
+        sf = b'Signature-Version: 1.0\r\nSHA-256-Digest-Manifest: ' + base64.b64encode(b'x' * 9) \
+            + b'\r\n\r\n'
+        pair = base() + [entry('META-INF/EVIL.SF', sf), entry('META-INF/EVIL.RSA', b'\x30payload')]
+        self.assertExit(1, make_zip(base()), make_zip(pair))
+
+    def test_entry_on_one_side_only_adds_no_gap_line(self):
+        out = self.assertExit(1, make_zip(base()),
+                              make_zip(base() + [entry('res/raw/extra.txt', b'extra\n')]))
+        self.assertIn('only in b: 1', out)
+        self.assertIn('other bytes of the ZIP differ: 0', out)
+
     def test_rsa_named_file_without_a_signature(self):
         out = self.assertExit(1, make_zip(base()),
                               make_zip(base() + [entry('META-INF/PAYLOAD.RSA', b'\x30payload')]))

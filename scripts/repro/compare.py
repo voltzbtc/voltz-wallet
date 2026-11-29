@@ -7,12 +7,15 @@ Usage: compare.py [--json REPORT] [--aapt2 PATH] <a.apk> <b.apk>
 Signature data is left out of the comparison, and the report lists each piece it left out with its
 size and SHA-256. Signature data is exactly this:
 
-  - JAR signature files: META-INF/<NAME>.SF when its first line is a Signature-Version attribute,
-    and META-INF/<NAME>.RSA, .DSA or .EC when an .SF of the same <NAME> is on the same side and the
-    file starts as a DER sequence. Neither their content nor how the ZIP stores them is compared.
+  - JAR signature files: META-INF/<NAME>.SF when its first line is a Signature-Version attribute
+    and its main section holds a digest of MANIFEST.MF (<ALGORITHM>-Digest-Manifest, with a base64
+    value of the length the algorithm gives), and META-INF/<NAME>.RSA, .DSA or .EC when such an .SF
+    of the same <NAME> is on the same side and the file starts as a DER sequence. Neither their
+    content nor how the ZIP stores them is compared.
   - In META-INF/MANIFEST.MF, the digest attributes (SHA-256-Digest, SHA-1-Digest, SHA1-Digest,
-    SHA-384-Digest, SHA-512-Digest or MD5-Digest, with a base64 value) of each per-entry section
-    whose Name is an entry of the same file, and such a section whole when nothing but its Name is
+    SHA-384-Digest, SHA-512-Digest or MD5-Digest) of each per-entry section whose Name is an entry
+    of the same file, when the value is base64 of the length the algorithm gives and the section
+    holds no other digest of that algorithm, and such a section whole when nothing but its Name is
     left. Every other byte of MANIFEST.MF and how the ZIP stores it are compared. A MANIFEST.MF on
     one side only is left out whole when that side carries a JAR signature, no per-entry section
     is left, and its main section holds only what a JAR signer writes (Manifest-Version,
@@ -39,6 +42,7 @@ Signing Blocks are taken out, which is the check apksigcopier makes for an unsig
 a signed release. It can only hold when neither side has JAR signature files.
 """
 import argparse
+import base64
 import difflib
 import glob
 import hashlib
@@ -65,7 +69,10 @@ SF_NAME = re.compile(r'^META-INF/([^/]+)\.SF$')
 BLOCK_NAME = re.compile(r'^META-INF/([^/]+)\.(RSA|DSA|EC)$')
 MANIFEST = 'META-INF/MANIFEST.MF'
 DIGEST_KEY = re.compile(rb'^(SHA-512|SHA-384|SHA-256|SHA-1|SHA1|MD5)-Digest$')
-BASE64 = re.compile(rb'^[A-Za-z0-9+/]+={0,2}$')
+SF_MANIFEST_KEY = re.compile(rb'^(SHA-512|SHA-384|SHA-256|SHA-1|SHA1|MD5)-Digest-Manifest$')
+# Digest length in bytes by algorithm; a value of any other length is payload, not a digest.
+DIGEST_SIZE = {b'SHA-512': 64, b'SHA-384': 48, b'SHA-256': 32, b'SHA-1': 20, b'SHA1': 20, b'MD5': 16}
+ALGORITHM = {b'SHA1': b'SHA-1'}
 SIGNER_ATTRIBUTES = {b'Manifest-Version', b'Created-By', b'Built-By'}
 
 # Fields that follow from an entry's content, masked for MANIFEST.MF, whose content is compared
@@ -214,10 +221,47 @@ def inflate(r):
     return out
 
 
+def digest_algorithm(name_match, value):
+    """The algorithm a Digest attribute names when its value is a digest of that algorithm's length."""
+    try:
+        raw = base64.b64decode(value, validate=True)
+    except ValueError:
+        return None
+    if len(raw) != DIGEST_SIZE[name_match.group(1)]:
+        return None
+    return ALGORITHM.get(name_match.group(1), name_match.group(1))
+
+
+def main_attributes(raw):
+    """(name, value) of each attribute of the first section of a manifest-style file."""
+    logical = []
+    for line in raw.splitlines():
+        if not line:
+            break
+        if line.startswith(b' ') and logical:
+            logical[-1] += line[1:]
+        else:
+            logical.append(line)
+    out = []
+    for line in logical:
+        key, _, value = line.partition(b':')
+        out.append((key, value.strip(b' ')))
+    return out
+
+
+def names_manifest_digest(sf):
+    """Whether the main section of a signature file carries a digest of MANIFEST.MF."""
+    for key, value in main_attributes(sf):
+        m = SF_MANIFEST_KEY.match(key)
+        if m and digest_algorithm(m, value):
+            return True
+    return False
+
+
 def signature_files(contents):
     """The JAR signature files of one side, by the definition in the docstring."""
     sf = {SF_NAME.match(n).group(1) for n, c in contents.items()
-          if SF_NAME.match(n) and c.startswith(b'Signature-Version:')}
+          if SF_NAME.match(n) and c.startswith(b'Signature-Version:') and names_manifest_digest(c)}
     out = set()
     for n, c in contents.items():
         m = SF_NAME.match(n)
@@ -260,7 +304,8 @@ def manifest_without_digests(raw, entry_names):
         return out
 
     def digest(key, value):
-        return DIGEST_KEY.match(key) and BASE64.match(value)
+        m = DIGEST_KEY.match(key)
+        return digest_algorithm(m, value) if m else None
 
     kept = []
     main_keys = set()
@@ -283,8 +328,12 @@ def manifest_without_digests(raw, entry_names):
             kept.append(section)
             kept_sections += 1
             continue
-        drop = {i for k, v, idx in attrs if digest(k, v) for i in idx}
-        rest = [k for k, v, _ in attrs if k != b'Name' and not digest(k, v)]
+        # One digest per algorithm; a second one is not a digest of this entry and stays compared.
+        algorithms = [digest(k, v) for k, v, _ in attrs]
+        droppable = {a for a in algorithms if a and algorithms.count(a) == 1}
+        drop = {i for (k, v, idx), a in zip(attrs, algorithms) if a in droppable for i in idx}
+        rest = [k for (k, v, idx), a in zip(attrs, algorithms)
+                if k != b'Name' and a not in droppable]
         if not rest:
             continue
         kept.append([line for i, line in enumerate(section) if i not in drop])
@@ -466,8 +515,10 @@ def compare(a_path, b_path):
     da = {k: v for k, v in pa if not k.startswith(('local record ', 'central record '))}
     db = {k: v for k, v in pb if not k.startswith(('local record ', 'central record '))}
     for k in list(da) + [k for k in db if k not in da]:
-        if da.get(k) != db.get(k):
-            report['zip_differs'].append({'where': k, 'a': described(da.get(k)), 'b': described(db.get(k))})
+        # The gap after an entry on one side only is empty on the other side, not absent.
+        if da.get(k, b'') != db.get(k, b''):
+            report['zip_differs'].append({'where': k, 'a': described(da.get(k, b'')),
+                                          'b': described(db.get(k, b''))})
 
     a_stripped, a_signed = without_signing_block(a['data'])
     b_stripped, b_signed = without_signing_block(b['data'])
