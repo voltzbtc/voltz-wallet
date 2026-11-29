@@ -172,6 +172,8 @@ CI runs the first three as `app-check`, and the secret scan and the dependency a
 - [docs/open-risks.md](docs/open-risks.md), the risks to keys and funds that remain open
 - [docs/supply-chain.md](docs/supply-chain.md), how dependencies are installed and changed
 - [docs/release-signing.md](docs/release-signing.md), how Android release builds are signed
+- [docs/reproducible-build.md](docs/reproducible-build.md), rebuilding the Android release from this
+  repository and comparing it with the published APK
 - [docs/testing.md](docs/testing.md), conventions and known traps of the suite
 
 ### Wallet
