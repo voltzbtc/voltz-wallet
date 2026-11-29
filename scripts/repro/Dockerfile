@@ -37,7 +37,8 @@ ENV ANDROID_HOME=${TOOLS}/android-sdk \
     ANDROID_SDK_ROOT=${TOOLS}/android-sdk \
     GRADLE_USER_HOME=/home/${BUILD_USER}/.gradle
 ENV PATH=${TOOLS}/node-22/bin:${ANDROID_HOME}/cmdline-tools/latest/bin:${PATH}
-# The release machine builds with no locale set, in UTC, with umask 022.
+# Fixed so the build does not depend on the caller's locale; the locale of the release machine's
+# build was not recorded.
 ENV LANG=C LC_ALL=C LANGUAGE= TZ=UTC
 
 RUN mkdir -p ${ANDROID_HOME}/cmdline-tools \
@@ -52,18 +53,21 @@ RUN mkdir -p ${ANDROID_HOME}/cmdline-tools \
 # Building this image accepts the Android SDK license, as installing these packages anywhere does.
 # sdkmanager checks each package against the checksum in Google's repository index; the revision
 # of each is checked below, so a later revision published under the same name stops the build
-# instead of entering it.
+# instead of entering it. Platform-tools has no versioned name, and the Android Gradle Plugin would
+# install the newest at build time when it is missing, so it is installed here at the revision the
+# builds used (37.0.3) and a newer one stops the image build until the revision is bumped here.
 RUN yes | sdkmanager --licenses > /dev/null \
  && sdkmanager --install \
       "platforms;android-36" "platforms;android-35" \
       "build-tools;36.0.0" "build-tools;35.0.0" \
-      "ndk;27.1.12297006" "cmake;3.22.1" > /dev/null \
+      "ndk;27.1.12297006" "cmake;3.22.1" "platform-tools" > /dev/null \
  && grep -qx 'Pkg.Revision=2' ${ANDROID_HOME}/platforms/android-36/source.properties \
  && grep -qx 'Pkg.Revision=2' ${ANDROID_HOME}/platforms/android-35/source.properties \
  && grep -qx 'Pkg.Revision=36.0.0' ${ANDROID_HOME}/build-tools/36.0.0/source.properties \
  && grep -qx 'Pkg.Revision=35.0.0' ${ANDROID_HOME}/build-tools/35.0.0/source.properties \
  && grep -qx 'Pkg.Revision = 27.1.12297006' ${ANDROID_HOME}/ndk/27.1.12297006/source.properties \
  && grep -qx 'Pkg.Revision = 3.22.1' ${ANDROID_HOME}/cmake/3.22.1/source.properties \
+ && grep -Eqx 'Pkg.Revision ?= ?37\.0\.3' ${ANDROID_HOME}/platform-tools/source.properties \
  && rm -rf ${HOME}/.android ${HOME}/.temp
 
 RUN cd /tmp \
