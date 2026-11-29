@@ -27,6 +27,8 @@ import subprocess
 import sys
 import zipfile
 
+# Loading hbc-strings.py would otherwise leave a __pycache__ next to the scripts.
+sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
 BASE64_DER = re.compile(r'^MI[A-Za-z0-9+/]{60,}={0,2}$')
 FIREBASE = ('gcm_defaultSenderId', 'google_api_key', 'google_app_id', 'google_crash_reporting_api_key',
