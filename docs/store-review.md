@@ -36,7 +36,7 @@ is the store's.
    reach it (`receiveUpdateFromEvent` in `spark.ts`), and the host only mounts once the wallet is open,
    so onboarding never asks.
 2. The overlay's close is the one chance for that receive. The close is the person's tap, so the
-   decision waits until that tap's interactions have ended and `REVIEW_SETTLE_MS` more, when the
+   decision waits a fixed `REVIEW_SETTLE_MS` after it, when the
    overlay's own Modal has unmounted and the leave from Receive has put Home in front, and reads the
    moment then. It asks only when Home's tab is in front with the drawer closed, no Modal or sheet is
    open, the PIN asked again is not up and no return from the background waits for its relock decision
