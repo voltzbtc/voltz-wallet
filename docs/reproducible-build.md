@@ -23,7 +23,7 @@ The scripts are in [scripts/repro](../scripts/repro):
 
 Docker on an x86_64 Linux machine, about 20 GB of free disk (the image is about 4 GB and a build
 grows its container to 7 GB or more), 8 GB of memory for the container, and network access to
-GitHub, npm, Google's Maven and SDK repositories and Maven Central. A build took 47 to 49 minutes
+GitHub, npm, nodejs.org, services.gradle.org, Google's Maven and SDK repositories and Maven Central. A build took 47 to 49 minutes
 on the 4 CPUs the container is given, most of it in the native builds of the four ABIs.
 
 ## The build environment
@@ -38,6 +38,7 @@ on the 4 CPUs the container is given, most of it in the native builds of the fou
 | Android build tools | 36.0.0 and 35.0.0 | revision checked after install |
 | NDK | 27.1.12297006 | revision checked after install |
 | CMake | 3.22.1 | revision checked after install |
+| Android platform-tools | 37.0.3 | revision checked after install; `sdkmanager` has no versioned name for it, so a newer revision stops the image build until the `Dockerfile` is bumped |
 | Node | 22.23.4 | SHA-256 from nodejs.org |
 | bundletool | 1.18.3 | SHA-256 |
 
@@ -51,9 +52,9 @@ SDK package's `package.json`. The apt packages in the image (git, curl, unzip an
 fetch and unpack sources, and are not pinned.
 
 The build runs as the user `admin` with its home at `/home/admin`, the project at
-`build/voltz-app` and the SDK at `build/tools/android-sdk` under that home, in UTC, with no locale
-set and umask 022. These are the paths and settings of the machine release 1.0.3 was built on,
-and they matter: the native libraries carry absolute paths of the C++ sources they were compiled
+`build/voltz-app` and the SDK at `build/tools/android-sdk` under that home, in UTC, with the locale
+set to `C` and umask 022. These are the paths of the machine release 1.0.3 was built on, which matter (the locale of that
+build was not recorded, so `C` is a choice that keeps the build from depending on yours): the native libraries carry absolute paths of the C++ sources they were compiled
 from, both under the project's `node_modules` and under the Gradle cache (`libappmodules.so` and
 several `libreact_codegen_*.so` hold them as strings), so a build from another path is expected to
 differ in those libraries. No build from another path has been measured.
@@ -61,15 +62,82 @@ differ in those libraries. No build from another path has been measured.
 Building the image accepts the Android SDK license (`sdkmanager --licenses`), as installing the
 same packages any other way does.
 
-## Build
+## Steps, in order
+
+1. Build the image (below).
+2. Download the release APK and extract the two build inputs from it.
+3. Build with the inputs.
+4. Compare.
+
+## Build the image
 
 ```bash
 git clone https://github.com/voltzbtc/voltz-wallet.git
 cd voltz-wallet
+docker build --load --platform linux/amd64 -t voltz-repro:local scripts/repro
+```
+
+This builds the environment above and nothing else. `build.sh` builds the same image when it
+finds none under its own tag (`voltz-repro:` and twelve hex digits taken from the scripts), and
+reuses every layer of this one, so building it first costs nothing twice. The steps below name the
+image `voltz-repro:local`.
+
+## The inputs the repository does not carry
+
+Two files are compiled into a release and are not in the repository:
+
+- `.env`, whose values react-native-dotenv inlines into the JavaScript bundle
+  (`src/config.ts` reads them)
+- `android/app/google-services.json`, which the google-services Gradle plugin turns into string
+  resources in `resources.arsc`
+
+A build without them uses no `.env` and the Firebase placeholder, so its
+`assets/index.android.bundle` and `resources.arsc` carry other values than the release's. Since
+both are in the published APK, `extract-inputs.py` takes them back out of it. Download the APK
+with its checksum first:
+
+```bash
+gh release download v1.0.3 -R voltzbtc/voltz-wallet -p 'voltz-wallet-1.0.3.apk' -p 'SHA256SUMS*' -D download
+(cd download && sha256sum -c SHA256SUMS)
+mkdir inputs && chmod 0777 inputs   # the container user is uid 1000; the files it writes are 0600
+docker run --rm -v "$PWD/download:/in:ro" -v "$PWD/inputs:/out" voltz-repro:local \
+  python3 -I tools/repro/extract-inputs.py --aapt2 tools/android-sdk/build-tools/36.0.0/aapt2 \
+  /in/voltz-wallet-1.0.3.apk /out
+```
+
+where `inputs` is an empty directory writable by uid 1000, the container user. It writes
+`inputs/env` and `inputs/google-services.json` with mode 0600 and prints only the names of what it
+found.
+
+- **.env.** The bundle is Hermes bytecode, and `hbc-strings.py` reads its string table entry by
+  entry (Hermes packs its string storage, so `strings` would glue entries together). The Breez API
+  key is the one entry that is a base64 DER structure. `BREEZ_LNURL_DOMAIN` is the domain of the
+  lightning addresses the app gives, `usevoltz.app`, which the script only checks to be an entry of
+  the table. The key names matter as much as the values, because `src/config.ts` falls back from
+  one key to another and an unset key compiles differently from a set one. Release 1.0.3 was built
+  with `BREEZ_API_KEY` and `BREEZ_LNURL_DOMAIN` set and `BREEZ_SPARK_API_KEY` and
+  `VOLTZ_DISTRIBUTION` unset, which is what the script writes. Two other keys in that `.env`
+  (`FALLBACK_BITCOIN_EXPLORER`, `FALLBACK_LIQUID_EXPLORER`) are imported by no module and reach no
+  output.
+- **google-services.json.** `aapt2 dump resources` prints the string resources the plugin
+  generated (`google_app_id`, `gcm_defaultSenderId`, `google_api_key`,
+  `google_crash_reporting_api_key`, `google_storage_bucket`, `project_id`), and the script writes
+  them back into the layout of `android/app/google-services.example.json`.
+
+A wrong `.env` value shows in the comparison, since `assets/index.android.bundle` is compared byte
+for byte and Google Play does not change it. A wrong Firebase field does not show that way against
+the GitHub release, because `resources.arsc` differs from Google Play's in 18 bytes whatever the
+fields are (see [What Google Play changes](#what-google-play-changes)). The check for it is aapt2's
+reading of `resources.arsc`, which `compare.py` makes when it finds aapt2 (see Compare with the GitHub release, below).
+
+## Build
+
+```bash
 scripts/repro/build.sh v1.0.3 out/v1.0.3 inputs
 ```
 
-The last argument is optional and is described in the next section. Each run starts from an empty
+The last argument is optional; without it the build uses no `.env` and the Firebase placeholder
+(see the previous section). Each run starts from an empty
 container: a fresh clone of the tag from GitHub, `npm run setup` (that is `npm ci`, the SDK's
 native artifacts and the Firebase placeholder), an empty Gradle cache, and
 `./gradlew assembleRelease bundleRelease`. `out/v1.0.3` receives:
@@ -92,62 +160,16 @@ keeps the throwaway JAR signature, which `compare.py` excludes.
 `build.sh` limits the container to 4 CPUs and 8 GB and runs Gradle with 2 workers and a 3 GB heap.
 `REPRO_DOCKER_ARGS`, `GRADLE_WORKERS` and `GRADLE_XMX` change that; see the top of the script.
 
-## The inputs the repository does not carry
-
-Two files are compiled into a release and are not in the repository:
-
-- `.env`, whose values react-native-dotenv inlines into the JavaScript bundle
-  (`src/config.ts` reads them)
-- `android/app/google-services.json`, which the google-services Gradle plugin turns into string
-  resources in `resources.arsc`
-
-A build without them uses no `.env` and the Firebase placeholder, so its
-`assets/index.android.bundle` and `resources.arsc` carry other values than the release's. Since
-both are in the published APK, `extract-inputs.py` takes them back out of it:
-
-```bash
-docker run --rm -v "$PWD/download:/in:ro" -v "$PWD/inputs:/out" <image> \
-  python3 -I tools/repro/extract-inputs.py --aapt2 tools/android-sdk/build-tools/36.0.0/aapt2 \
-  /in/voltz-wallet-1.0.3.apk /out
-```
-
-where `<image>` is the `voltz-repro:...` tag `build.sh` prints first, `download` holds the APK and
-`inputs` is an empty directory writable by uid 1000. It writes `inputs/env` and
-`inputs/google-services.json` with mode 0600 and prints only the names of what it found.
-
-- **.env.** The bundle is Hermes bytecode, and `hbc-strings.py` reads its string table entry by
-  entry (Hermes packs its string storage, so `strings` would glue entries together). The Breez API
-  key is the one entry that is a base64 DER structure. `BREEZ_LNURL_DOMAIN` is the domain of the
-  lightning addresses the app gives, `usevoltz.app`, which the script only checks to be an entry of
-  the table. The key names matter as much as the values, because `src/config.ts` falls back from
-  one key to another and an unset key compiles differently from a set one. Release 1.0.3 was built
-  with `BREEZ_API_KEY` and `BREEZ_LNURL_DOMAIN` set and `BREEZ_SPARK_API_KEY` and
-  `VOLTZ_DISTRIBUTION` unset, which is what the script writes. Two other keys in that `.env`
-  (`FALLBACK_BITCOIN_EXPLORER`, `FALLBACK_LIQUID_EXPLORER`) are imported by no module and reach no
-  output.
-- **google-services.json.** `aapt2 dump resources` prints the string resources the plugin
-  generated (`google_app_id`, `gcm_defaultSenderId`, `google_api_key`,
-  `google_crash_reporting_api_key`, `google_storage_bucket`, `project_id`), and the script writes
-  them back into the layout of `android/app/google-services.example.json`.
-
-A wrong `.env` value shows in the comparison, since `assets/index.android.bundle` is compared byte
-for byte and Google Play does not change it. A wrong Firebase field does not show that way against
-the GitHub release, because `resources.arsc` differs from Google Play's in 18 bytes whatever the
-fields are (see [What Google Play changes](#what-google-play-changes)). The check for it is aapt2's
-reading of `resources.arsc`, which `compare.py` makes when it finds aapt2 (next section).
-
 ## Compare with the GitHub release
 
 The APK on the GitHub release is the universal APK Google Play generates from the bundle, signed
 with the app signing key, so it is compared with the universal APK bundletool makes from the
-rebuilt bundle, not with the APK Gradle builds. The Gradle APK shortens resource paths
+rebuilt bundle (with `download` from the previous steps), not with the APK Gradle builds. The Gradle APK shortens resource paths
 (`res/-1.xml` and the like) and the bundle keeps the original ones, so those two differ in every
 resource file by design.
 
 ```bash
-gh release download v1.0.3 -R voltzbtc/voltz-wallet -p 'voltz-wallet-1.0.3.apk' -p 'SHA256SUMS*' -D download
-(cd download && sha256sum -c SHA256SUMS)
-docker run --rm -v "$PWD/download:/in:ro" -v "$PWD/out/v1.0.3:/out:ro" <image> \
+docker run --rm -v "$PWD/download:/in:ro" -v "$PWD/out/v1.0.3:/out:ro" voltz-repro:local \
   python3 -I tools/repro/compare.py --aapt2 tools/android-sdk/build-tools/36.0.0/aapt2 \
   /in/voltz-wallet-1.0.3.apk /out/universal-from-aab-unsigned.apk
 ```
@@ -160,11 +182,13 @@ Two things are signature data, and `compare.py` leaves only these out of the com
 each with its size and SHA-256:
 
 - **JAR signature files.** `META-INF/<NAME>.SF` when its first line is a `Signature-Version`
-  attribute, and `META-INF/<NAME>.RSA`, `.DSA` or `.EC` when an `.SF` of the same name is on the
-  same side and the file starts as a DER sequence. A file with such a name that fails these tests is
+  attribute and its main section holds a digest of `MANIFEST.MF` (`<ALGORITHM>-Digest-Manifest`,
+  a base64 value of the length the algorithm gives), and `META-INF/<NAME>.RSA`, `.DSA` or `.EC`
+  when such an `.SF` of the same name is on the same side and the file starts as a DER sequence. A file with such a name that fails these tests is
   compared like any other. In `META-INF/MANIFEST.MF`, the digest attributes (`SHA-256-Digest` and
-  the other digest names, with a base64 value) of each per-entry section whose `Name` is an entry
-  of the same file, and such a section whole once only its `Name` is left; every other byte of
+  the other digest names) of each per-entry section whose `Name` is an entry of the same file,
+  when the value is base64 of the length the algorithm gives and the section holds no other digest
+  of that algorithm, and such a section whole once only its `Name` is left; every other byte of
   `MANIFEST.MF` is compared. A `MANIFEST.MF` on one side only is left out when that side carries a
   JAR signature and the file holds nothing but those digests and a main section of
   `Manifest-Version`, `Created-By` and `Built-By`, which the report prints.
@@ -250,7 +274,9 @@ bytes, so the 18 bytes of `resources.arsc` stay unexplained.
 All three builds ran on 2026-11-29 on one x86_64 Linux machine, the machine release 1.0.3 was
 built on, in the container this page describes with the scripts at commit `f7e33fe` (later commits
 change comments, the comparison and `build.sh`'s output, not the build), each from an empty
-container, with `--cpus 4`, 8 GB of memory and 2 Gradle workers. No build on any other machine has
+container, with `--cpus 4`, 8 GB of memory and 2 Gradle workers. The image did not yet install
+platform-tools then: the Android Gradle Plugin installed 37.0.3 during each build (the Gradle log
+says so), which is the revision the image now installs. No build on any other machine has
 been measured.
 
 ### The 1.0.3 release, rebuilt

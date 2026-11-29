@@ -2,7 +2,7 @@
 # Builds the Android release of one commit inside the container from scripts/repro/Dockerfile and
 # writes the outputs to /out. Run it through scripts/repro/build.sh, which starts the container.
 #
-# Usage: build-in-container.sh <tag, branch or commit>
+# Run it as build-in-container.sh <tag, branch or commit>.
 #
 # The source is cloned from $REPO_URL, or from /source when a repository is mounted there. The
 # build inputs that are not in the repository are read from /inputs when it is mounted: `env`
@@ -23,6 +23,7 @@ OUT=/out
 step() { printf '\n-- %s  (%ss)\n' "$1" "$SECONDS"; }
 fail() { echo "FAILED: $*" >&2; exit 1; }
 
+[[ $REF =~ ^[A-Za-z0-9._/][A-Za-z0-9._/-]*$ ]] || fail "ref: letters, digits and ._/- only, not starting with -"
 [ -d "$OUT" ] && [ -w "$OUT" ] || fail "mount a writable directory at /out"
 [ ! -e "$P" ] || fail "$P exists; every build starts from an empty container"
 umask 022

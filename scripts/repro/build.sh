@@ -3,7 +3,7 @@
 # unsigned APK, the bundle, bundletool's universal APK and their checksums to <out-dir>.
 # docs/reproducible-build.md says how to compare them with a published APK.
 #
-# Usage: scripts/repro/build.sh <tag, branch or commit> <out-dir> [<inputs-dir>]
+# Run it as scripts/repro/build.sh <tag, branch or commit> <out-dir> [<inputs-dir>].
 #
 #   inputs-dir  optional; holds `env` and `google-services.json`, the two build inputs a release
 #               compiles in and the repository does not carry. extract-inputs.py writes both from a
@@ -25,14 +25,25 @@ set -euo pipefail
 REF=$1
 OUT=$2
 INPUTS=${3:-}
-[[ $REF =~ ^[A-Za-z0-9._/-]+$ ]] || { echo "ref: letters, digits and ._/- only" >&2; exit 64; }
+# No leading "-", so the ref can never reach git as an option.
+[[ $REF =~ ^[A-Za-z0-9._/][A-Za-z0-9._/-]*$ ]] || {
+  echo "ref: letters, digits and ._/- only, not starting with -" >&2; exit 64; }
 HERE=$(cd "$(dirname "$0")" && pwd)
 
 mkdir -p "$OUT"
 OUT=$(cd "$OUT" && pwd)
 [ -z "$(ls -A "$OUT")" ] || { echo "$OUT is not empty" >&2; exit 1; }
-# The container builds as uid 1000.
-[ "$(id -u)" = 1000 ] || chmod 0777 "$OUT"
+# The container builds as uid 1000. For any other host user it writes into a world-writable
+# directory inside a private one (0700), so no other local user can reach it, and the files are
+# moved to $OUT when the script ends, failed or not.
+MOUNT_OUT=$OUT
+if [ "$(id -u)" != 1000 ]; then
+  STAGE=$(mktemp -d "$OUT.stage.XXXXXX")
+  MOUNT_OUT=$STAGE/out
+  mkdir "$MOUNT_OUT"
+  chmod 0777 "$MOUNT_OUT"
+  trap 'mv "$MOUNT_OUT"/* "$OUT"/ 2>/dev/null; rm -rf "$STAGE"' EXIT
+fi
 
 TAG=voltz-repro:$(cat "$HERE"/Dockerfile "$HERE"/build-in-container.sh "$HERE"/compare.py \
   "$HERE"/hbc-strings.py "$HERE"/extract-inputs.py | sha256sum | cut -c1-12)
@@ -41,7 +52,7 @@ if ! docker image inspect "$TAG" > /dev/null 2>&1; then
   docker build --load --platform linux/amd64 -t "$TAG" "$HERE"
 fi
 
-MOUNTS=(-v "$OUT:/out")
+MOUNTS=(-v "$MOUNT_OUT:/out")
 if [ -n "$INPUTS" ]; then
   INPUTS=$(cd "$INPUTS" && pwd)
   for f in env google-services.json; do
