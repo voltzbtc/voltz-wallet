@@ -779,6 +779,49 @@ test.each(codes)('%s draws no rate for the USDB rewards', code => {
   expect(Object.values(strings).filter(value => value.includes('{{percent}}'))).toEqual([])
 })
 
+// The hour words the first rewards copy used, per locale (midnight, or 0:00 in ja). A rewards string
+// that carries one dates a payout Flashnet can move, which the digit and UTC guards alone miss because
+// the word is the hour.
+const REWARDS_HOUR_WORD: Record<string, string> = {
+  'en-US': 'midnight',
+  'en-GB': 'midnight',
+  'pt-BR': 'meia-noite',
+  'pt-PT': 'meia-noite',
+  es: 'medianoche',
+  'es-MX': 'medianoche',
+  fr: 'minuit',
+  'fr-CA': 'minuit',
+  de: 'Mitternacht',
+  it: 'mezzanotte',
+  pl: 'północy',
+  ru: 'полночь',
+  tr: 'gece yarısı',
+  id: 'tengah malam',
+  vi: 'nửa đêm',
+  ja: '0時',
+  ko: '자정',
+  zh: '午夜',
+  'zh-TW': '午夜',
+  th: 'เที่ยงคืน',
+  hi: 'आधी रात',
+  ur: 'آدھی رات',
+  ar: 'منتصف الليل',
+  he: 'חצות',
+}
+
+test('every locale has its rewards hour word', () => {
+  expect(Object.keys(REWARDS_HOUR_WORD).sort()).toEqual([...codes].sort())
+})
+
+test.each(codes)('%s names no hour of the day in a rewards string', code => {
+  const word = REWARDS_HOUR_WORD[code].toLowerCase()
+  const rewards = Object.entries(load(code)).filter(([key]) => key.startsWith('stable.rewards'))
+  expect(rewards.length).toBeGreaterThanOrEqual(5)
+  for (const [, value] of rewards) {
+    expect(value.toLowerCase()).not.toContain(word)
+  }
+})
+
 test.each(codes)('%s credits the USDB rewards to Flashnet, says they can change or end, and dates no payout', code => {
   const line = load(code)['stable.rewardsIssuer']
   const { says, volume } = REWARDS_NOTICE[code]

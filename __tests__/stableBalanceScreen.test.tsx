@@ -294,7 +294,6 @@ function rewardsSection(tree: ReactTestRenderer.ReactTestRenderer): ReactTestRen
 test('reported rewards show the estimate for today and the balance counted', async () => {
   jest.mocked(fetchUsdbRewards).mockResolvedValue({
     balance: '1250.5',
-    percent: 4.5,
     estimatedSatsToday: 137,
   })
   const tree = await render()
@@ -312,7 +311,6 @@ test('reported rewards show the estimate for today and the balance counted', asy
 test('the rewards show no rate, whatever the API reports', async () => {
   jest.mocked(fetchUsdbRewards).mockResolvedValue({
     balance: '1250.5',
-    percent: 4.75,
     estimatedSatsToday: 137,
   })
   const tree = await render()
@@ -340,7 +338,6 @@ test('while the rewards are read, the card holds the two rows it lands in and no
 test('the rewards are credited to their issuer, never presented as something Voltz pays', async () => {
   jest.mocked(fetchUsdbRewards).mockResolvedValue({
     balance: '1250.5',
-    percent: 4.5,
     estimatedSatsToday: 137,
   })
   const tree = await render()
@@ -397,7 +394,6 @@ test('a rewards outage never blocks the switch', async () => {
 test('the screen never frames the dollar balance as an investment', async () => {
   jest.mocked(fetchUsdbRewards).mockResolvedValue({
     balance: '1250.5',
-    percent: 4.5,
     estimatedSatsToday: 137,
   })
   jest.mocked(fetchUsdbPayouts).mockResolvedValue([{ day: '2026-08-05', sats: 137, paid: true }])
@@ -442,7 +438,7 @@ test('see all opens the history, where the full record lives', async () => {
 // A failed rewards read is not the end of the card: the same read can be asked for again.
 test('a rewards read that failed offers Try again, which reads again and shows the rewards', async () => {
   jest.mocked(sparkGetIdentityPubkey).mockRejectedValueOnce(new Error('spark not connected'))
-  jest.mocked(fetchUsdbRewards).mockResolvedValue({ balance: '1250.5', percent: 4.5, estimatedSatsToday: 137 })
+  jest.mocked(fetchUsdbRewards).mockResolvedValue({ balance: '1250.5', estimatedSatsToday: 137 })
   const tree = await render()
   expect(fetchUsdbRewards).not.toHaveBeenCalled()
   expect(texts(tree)).toContain(i18n.t('common.retry'))
@@ -468,7 +464,7 @@ test('the dollar switch is named once, by its row', async () => {
 // The rewards and payout figures share the rule of every label and figure, so at the largest text
 // size each goes under its label rather than being squeezed beside it.
 test('the rewards and each payout lay their figures out through FigureRow', async () => {
-  jest.mocked(fetchUsdbRewards).mockResolvedValue({ balance: '1250.5', percent: 4.5, estimatedSatsToday: 137 })
+  jest.mocked(fetchUsdbRewards).mockResolvedValue({ balance: '1250.5', estimatedSatsToday: 137 })
   jest.mocked(fetchUsdbPayouts).mockResolvedValue([
     { day: '2026-08-05', sats: 137, paid: true },
     { day: '2026-08-06', sats: 210, paid: false },

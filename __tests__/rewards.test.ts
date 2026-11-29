@@ -94,7 +94,6 @@ describe('parseUsdbRewards', () => {
   it('maps a valid payload', () => {
     expect(parseUsdbRewards(REWARDS_BODY)).toEqual({
       balance: '1250.5',
-      percent: 4.25,
       estimatedSatsToday: 137,
     })
   })
@@ -105,8 +104,8 @@ describe('parseUsdbRewards', () => {
       rewardsPercent: '5.5',
       estimatedSatsToday: '4200',
     })
-    expect(parsed).toEqual({ balance: '10.0', percent: 5.5, estimatedSatsToday: 4200 })
-    expect(typeof parsed?.percent).toBe('number')
+    expect(parsed).toEqual({ balance: '10.0', estimatedSatsToday: 4200 })
+    expect(parsed).not.toHaveProperty('percent')
     expect(typeof parsed?.estimatedSatsToday).toBe('number')
   })
 
@@ -130,7 +129,6 @@ describe('parseUsdbRewards', () => {
   it('accepts a numeric display (the API sends both shapes)', () => {
     expect(parseUsdbRewards({ usdbBalance: { display: 10000 }, rewardsPercent: 3.5 })).toEqual({
       balance: '10000',
-      percent: 3.5,
       estimatedSatsToday: 0,
     })
   })
@@ -148,7 +146,6 @@ describe('fetchUsdbRewards', () => {
     fetchMock.mockResolvedValue(okJson(REWARDS_BODY))
     await expect(fetchUsdbRewards(PUBKEY_66)).resolves.toEqual({
       balance: '1250.5',
-      percent: 4.25,
       estimatedSatsToday: 137,
     })
     expect(fetchMock).toHaveBeenCalledWith(

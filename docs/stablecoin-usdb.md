@@ -250,8 +250,8 @@ legs, which a device cannot be made to produce on demand.
 Flashnet pays **3.5% to 6% a year** in sats, daily at 01:00 UTC, **straight to the holder's wallet**.
 Minimum 10 USDB, cap 500,000, calculated by TWAB. The rate comes from the holder's own trading volume on
 Flashnet over a rolling 24 hours, 3.5% with none and up to 6% from $25,000; the balance sets the amount,
-not the rate (Flashnet's rewards page, read 26/11/2026). Flashnet pays it out of protocol fees, not out
-of the backing, and Brale's 1:1 redemption stands even if the rewards stop.
+not the rate (Flashnet's rewards page, read 26/11/2026). Flashnet funds it from protocol fees and other revenue (its USDB FAQ,
+docs.flashnet.xyz/usdb/faq, read 29/11/2026), and Brale's 1:1 redemption stands even if the rewards stop.
 
 Measured on 26/11/2026 against the public API, for a test wallet that used the dollar mode:
 `/v1/rewards/<pubkey>/payouts` at the wallet's identity key (`identityPubkey`, derived at
