@@ -216,14 +216,19 @@ been run; the two `.env` keys they leave out are imported by no module.
 
 ### Two builds of one commit
 
-Commit `6c58977c` of `main`, without `.env` or `google-services.json`, built twice.
+Commit `6c58977c` of `main`, without `.env` or `google-services.json`, built twice, each time in
+a new container with an empty Gradle cache.
 
-| output | first build sha256 | second build |
+| output | sha256, both builds | result |
 |---|---|---|
-| `app-release-unsigned.apk` | `7c38a264c5bca5536ad0d5f8b9aeaea9449842adc74ff017ed9ad8d2595f7713` | not yet compared |
-| `app-release.aab` | `d1493b7910ec18bd056c9a214dfe1dd99ebe379b2fcb1104c73cf82d6b787f9e` | not yet compared |
-| `universal-from-aab-unsigned.apk` | `41b77e12bd28e934c0e2aeeff3979e2072f5d35e47fabe46a81f9d478eff8f41` | not yet compared |
-| `mapping.txt` | `528b2b8e3cf305f2aa30db0def8f0196c0bd6a6032ec071c4f6fa8932b5c7c68` | not yet compared |
+| `app-release-unsigned.apk` | `7c38a264c5bca5536ad0d5f8b9aeaea9449842adc74ff017ed9ad8d2595f7713` | byte for byte identical |
+| `universal-from-aab-unsigned.apk` | `41b77e12bd28e934c0e2aeeff3979e2072f5d35e47fabe46a81f9d478eff8f41` | byte for byte identical |
+| `mapping.txt` | `528b2b8e3cf305f2aa30db0def8f0196c0bd6a6032ec071c4f6fa8932b5c7c68` | identical |
+| `app-release.aab` | `d1493b79...` and `f987738d...` | one entry differs, `BUNDLE-METADATA/com.android.tools/r8.json`, in its `buildTimeNs` field alone (164928334905 and 165486857018); the JAR signatures differ because each build signs with its own throwaway key |
+
+So the APK is deterministic in this container, and the bundle is deterministic except for the
+time R8 records having taken. That field is written by the Android Gradle Plugin and goes to Play
+only; no APK carries it.
 
 ### Not measured
 
