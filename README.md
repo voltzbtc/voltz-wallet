@@ -208,6 +208,12 @@ CI runs the first three as `app-check`, and the secret scan and the dependency a
 - [docs/price-chart.md](docs/price-chart.md), the bitcoin price and the asset screen
 - [docs/explorers.md](docs/explorers.md), where a transaction link opens
 
+## Releases
+
+The public history of this repository starts on 2026-11-20, when the source was published. Every
+release is tagged here, and from 1.0.2 on its GitHub release carries the Android APK, a `SHA256SUMS`
+file and that file's PGP signature (`SHA256SUMS.asc`).
+
 ## Contributing
 
 Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. It

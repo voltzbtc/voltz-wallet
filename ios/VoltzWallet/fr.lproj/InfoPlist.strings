@@ -1,4 +1,5 @@
 "NSFaceIDUsageDescription" = "Utilisez Face ID pour déverrouiller votre portefeuille Voltz.";
 "NSCameraUsageDescription" = "Voltz utilise la caméra pour scanner les QR codes de paiement et prendre la photo d'un portefeuille.";
 "NSPhotoLibraryUsageDescription" = "Voltz utilise vos photos pour définir l’image d’un portefeuille.";
+"NSPhotoLibraryAddUsageDescription" = "Voltz ajoute la carte de votre adresse à vos photos lorsque vous choisissez de l’enregistrer.";
 "NFCReaderUsageDescription" = "Voltz lit les tags NFC pour charger une destination de paiement.";
