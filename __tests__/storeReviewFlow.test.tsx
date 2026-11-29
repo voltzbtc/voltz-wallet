@@ -7,6 +7,8 @@ import { UnderLock } from '../src/components/UnderLock'
 import { Sheet } from '../src/components/Sheet'
 import { ReceivedOverlay } from '../src/components/ReceivedOverlay'
 import { __resetStoreReviewForTests } from '../src/wallet/storeReview'
+import { REVIEW_SETTLE_MS } from '../src/hooks/useStoreReview'
+import { holdDeeplinks, settleDeeplinkHold } from '../src/wallet/deeplink'
 import { notePendingSend } from '../src/wallet/pendingSends'
 import type { ReceiveUpdate } from '../src/wallet/spark'
 
@@ -82,7 +84,7 @@ const mockSpark = {
   wallet: 'w_a' as string | null,
   spending: false,
   connects: [] as Array<() => void>,
-  show: null as ((update: ReceiveUpdate) => void) | null,
+  show: null as ((update: ReceiveUpdate, walletId?: string | null) => void) | null,
 }
 jest.mock('../src/wallet/spark', () => ({
   ...jest.requireActual('../src/wallet/spark'),
@@ -92,7 +94,7 @@ jest.mock('../src/wallet/spark', () => ({
       mockSpark.connects = mockSpark.connects.filter(c => c !== cb)
     }
   },
-  sparkSubscribeToReceives: async (show: (update: ReceiveUpdate) => void) => {
+  sparkSubscribeToReceives: async (show: (update: ReceiveUpdate, walletId?: string | null) => void) => {
     mockSpark.show = show
     return () => undefined
   },
@@ -125,9 +127,18 @@ function OpenSheet(): React.JSX.Element {
 async function settle(): Promise<void> {
   for (let i = 0; i < 10; i++) {
     await ReactTestRenderer.act(async () => {
-      await new Promise<void>(resolve => setTimeout(resolve, 0))
+      await jest.advanceTimersByTimeAsync(1)
     })
   }
+}
+
+// The decision waits for the tap's interactions to end and for the settle delay, so the ask is never
+// the direct result of the tap that closed the overlay.
+async function afterSettleDelay(): Promise<void> {
+  await ReactTestRenderer.act(async () => {
+    await jest.advanceTimersByTimeAsync(REVIEW_SETTLE_MS + 100)
+  })
+  await settle()
 }
 
 let tree: ReactTestRenderer.ReactTestRenderer | null = null
@@ -162,10 +173,12 @@ async function redraw(options: { locked?: boolean; sheet?: boolean }): Promise<v
 }
 
 let payments = 0
+// The wallet the receive's own subscription reports, when a test wants it to differ from the connected one.
+let receiveWallet: string | null = null
 async function receive(stage: ReceiveUpdate['stage'] = 'received'): Promise<void> {
   payments += 1
   await ReactTestRenderer.act(async () => {
-    mockSpark.show!({ id: `pay-${payments}`, stage, sat: 2100 })
+    mockSpark.show!({ id: `pay-${payments}`, stage, sat: 2100 }, receiveWallet ?? mockSpark.wallet)
   })
   await settle()
 }
@@ -178,9 +191,13 @@ async function closeOverlay(): Promise<void> {
     overlay.props.onDone()
   })
   await settle()
+  await afterSettleDelay()
 }
 
 beforeEach(async () => {
+  jest.useFakeTimers()
+  receiveWallet = null
+  settleDeeplinkHold(false)
   ;(RNFS as unknown as { __reset: () => void }).__reset()
   __resetStoreReviewForTests()
   mockNav.route = 'Home'
@@ -195,6 +212,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   jest.restoreAllMocks()
+  jest.useRealTimers()
   if (tree) {
     await ReactTestRenderer.act(async () => tree!.unmount())
     tree = null
@@ -371,4 +389,61 @@ test('a store that fails is silent and the wallet is not asked again', async () 
 
   expect(reviewStore.calls).toBe(1)
   said.forEach(spy => expect(spy).not.toHaveBeenCalled())
+})
+
+test('never asks as the direct result of the tap that closes the overlay', async () => {
+  await mount()
+  await receive()
+  const overlay = tree!.root.findByType(ReceivedOverlay)
+  await ReactTestRenderer.act(async () => {
+    overlay.props.onDone()
+  })
+  await settle()
+  expect(reviewStore.prepares).toBe(0)
+  expect(reviewStore.calls).toBe(0)
+
+  await afterSettleDelay()
+  expect(reviewStore.calls).toBe(1)
+})
+
+test('asks nothing when a sheet opens in the moment between the tap and the ask', async () => {
+  await mount()
+  await receive()
+  const overlay = tree!.root.findByType(ReceivedOverlay)
+  await ReactTestRenderer.act(async () => {
+    overlay.props.onDone()
+  })
+  await settle()
+  await redraw({ sheet: true })
+  await afterSettleDelay()
+
+  expect(reviewStore.prepares).toBe(0)
+  expect(reviewStore.calls).toBe(0)
+})
+
+test('asks nothing while a return from the background waits for its relock decision', async () => {
+  await mount()
+  await receive()
+  holdDeeplinks()
+  await closeOverlay()
+  expect(reviewStore.calls).toBe(0)
+
+  settleDeeplinkHold(false)
+  await receive()
+  await closeOverlay()
+  expect(reviewStore.calls).toBe(1)
+})
+
+test('takes the wallet from the receive\'s own subscription, not from the connection read at announce', async () => {
+  await mount()
+  // The connection already reads w_a while the event came on w_b's subscription.
+  receiveWallet = 'w_b'
+  await receive()
+  await closeOverlay()
+  expect(reviewStore.calls).toBe(0)
+
+  receiveWallet = null
+  await receive()
+  await closeOverlay()
+  expect(reviewStore.calls).toBe(1)
 })

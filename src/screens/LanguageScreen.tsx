@@ -127,6 +127,7 @@ function ReviewerCredits({ credits: list, title }: { credits: Credit[]; title: s
             value={language.label}
             // A device with no browser refuses the open, and there is nothing else to open instead.
             onPress={link ? () => Linking.openURL(link).catch(() => undefined) : undefined}
+            role="link"
           />
         )
       })}

@@ -4020,7 +4020,7 @@ function announceAfterRecheck(
   walletId: string | null,
   payment: Payment,
   stopped: () => boolean,
-  onUpdate: (update: ReceiveUpdate) => void,
+  onUpdate: (update: ReceiveUpdate, walletId: string | null) => void,
 ): void {
   const here = () => !stopped() && live === connection
   const check = async () => {
@@ -4035,14 +4035,16 @@ function announceAfterRecheck(
       .catch(() => payment)
     const active = await getActiveWalletId()
     if (!isConversionLeg(current) && here() && (active ?? PRIMARY_ID) === walletId) {
-      onUpdate(receivedUpdate(current))
+      onUpdate(receivedUpdate(current), walletId)
     }
   }
   check().catch(() => undefined)
 }
 
+// Every update carries the id of the wallet whose connection this subscription was made on, which is
+// the wallet the receive belongs to even if the active wallet moves before the update is read.
 export async function sparkSubscribeToReceives(
-  onUpdate: (update: ReceiveUpdate) => void,
+  onUpdate: (update: ReceiveUpdate, walletId?: string | null) => void,
 ): Promise<() => void> {
   const connection = requireConnection()
   const walletId = connectedWalletId
@@ -4055,7 +4057,7 @@ export async function sparkSubscribeToReceives(
       return
     }
     if (event.tag !== SdkEvent_Tags.PaymentSucceeded) {
-      onUpdate(update)
+      onUpdate(update, walletId)
       return
     }
     const payment = event.inner.payment
@@ -4063,7 +4065,7 @@ export async function sparkSubscribeToReceives(
       return
     }
     if (!mayBeConversionDelivery(payment)) {
-      onUpdate(update)
+      onUpdate(update, walletId)
       return
     }
     const wait = setTimeout(() => {

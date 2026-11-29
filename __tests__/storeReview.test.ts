@@ -1,3 +1,5 @@
+import fs from 'fs'
+import nodePath from 'path'
 import RNFS from 'react-native-fs'
 import {
   __resetStoreReviewForTests,
@@ -29,6 +31,7 @@ const QUIET: ReviewMoment = {
   appActive: true,
   modalsOpen: 0,
   spendInFlight: false,
+  relockPending: false,
 }
 
 const listWallets = (ids: string[], active: string | null): Promise<void> =>
@@ -61,6 +64,7 @@ describe('quietMoment', () => {
     expect(quietMoment({ ...QUIET, appActive: false })).toBe(false)
     expect(quietMoment({ ...QUIET, modalsOpen: 1 })).toBe(false)
     expect(quietMoment({ ...QUIET, spendInFlight: true })).toBe(false)
+    expect(quietMoment({ ...QUIET, relockPending: true })).toBe(false)
   })
 })
 
@@ -126,6 +130,7 @@ describe('considerReview', () => {
     ['the PIN up', { locked: true }],
     ['the app away', { appActive: false }],
     ['a send in flight', { spendInFlight: true }],
+    ['a relock decision pending', { relockPending: true }],
     ['another screen in front', { homeInFront: false }],
   ])('asks nothing with %s', async (_, change) => {
     expect(await receiveThenClose('w_a', () => ({ ...QUIET, ...change }))).toBe('notQuiet')
@@ -207,6 +212,34 @@ describe('considerReview', () => {
     reviewStore.prepareAnswers(true)
     expect(await receiveThenClose('w_a')).toBe('asked')
     expect(reviewStore.calls).toBe(1)
+  })
+
+  test('runs one decision at a time per wallet, so a second receive cannot spend the ask on a card that never shows', async () => {
+    let second: Promise<string> | null = null
+    reviewStore.whilePreparing(() => {
+      noteAnnouncedReceive('w_a')
+      second = considerReview(() => QUIET)
+    })
+
+    expect(await receiveThenClose('w_a')).toBe('asked')
+
+    expect(await second).toBe('inFlight')
+    expect(reviewStore.prepares).toBe(1)
+    expect(reviewStore.calls).toBe(1)
+    // The decision is over, so the wallet is only ever asked the once, and another wallet is unaffected.
+    expect(await receiveThenClose('w_a')).toBe('alreadyAsked')
+  })
+
+  test('lets two wallets decide at the same time', async () => {
+    let other: Promise<string> | null = null
+    reviewStore.whilePreparing(() => {
+      noteAnnouncedReceive('w_b')
+      other = considerReview(() => QUIET)
+    })
+    await listWallets(['w_a', 'w_b'], 'w_a')
+
+    expect(await receiveThenClose('w_a')).toBe('asked')
+    expect(await other).not.toBe('inFlight')
   })
 
   test('asks nothing for a receive announced on a wallet that is no longer in front', async () => {
@@ -348,5 +381,42 @@ describe('forgetStoreReview', () => {
     await forgetStoreReview('w_a')
 
     expect(await RNFS.exists(FILE)).toBe(false)
+  })
+})
+
+// The card is the store's alone: one reader of the native module, and natives that log and keep nothing.
+describe('where the review goes', () => {
+  const ROOT = nodePath.join(__dirname, '..')
+  const read = (file: string): string => fs.readFileSync(nodePath.join(ROOT, file), 'utf8')
+  const NATIVE = [
+    'android/app/src/main/java/app/usevoltz/review/NativeVoltzReviewModule.kt',
+    'ios/VoltzWallet/Review/VoltzReviewCore.swift',
+    'ios/VoltzWallet/Review/RCTNativeVoltzReview.mm',
+  ]
+
+  function sources(dir: string): string[] {
+    return fs.readdirSync(nodePath.join(ROOT, dir), { withFileTypes: true }).flatMap(entry => {
+      const rel = nodePath.join(dir, entry.name)
+      if (entry.isDirectory()) {
+        return sources(rel)
+      }
+      return /\.tsx?$/.test(entry.name) ? [rel] : []
+    })
+  }
+
+  test('storeReview.ts is the only reader of the native module', () => {
+    const all = [...sources('src'), 'App.tsx']
+    const readers = all.filter(file => /specs\/NativeVoltzReview['"]/.test(read(file)))
+    expect(readers).toEqual(['src/wallet/storeReview.ts'])
+  })
+
+  test('the native modules log and keep nothing', () => {
+    for (const file of NATIVE) {
+      const code = read(file)
+      expect({
+        file,
+        hit: code.match(/\bLog\.|println|NSLog|\bprint\(|os_log|Logger\(|UserDefaults|SharedPreferences|NSUserDefaults|writeTo|FileManager/g),
+      }).toEqual({ file, hit: null })
+    }
   })
 })

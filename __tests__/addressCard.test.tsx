@@ -2,7 +2,7 @@ import React from 'react'
 import fs from 'fs'
 import path from 'path'
 import ReactTestRenderer from 'react-test-renderer'
-import { PixelRatio, Platform, Share } from 'react-native'
+import { AppState, PixelRatio, Platform, Share } from 'react-native'
 import RNFS from 'react-native-fs'
 import { create } from 'qrcode'
 import Svg from 'react-native-svg'
@@ -11,7 +11,8 @@ import { AddressCard } from '../src/components/AddressCard'
 import { AddressShareSheet } from '../src/components/AddressShareSheet'
 import { GradientButton } from '../src/components/GradientButton'
 import {
-  CARD_FILE,
+  CARD_DIR,
+  CARD_PREFIX,
   CARD_SIZE,
   cardAddressFontSize,
   cardExportSize,
@@ -153,41 +154,103 @@ describe('the PNG', () => {
     expect(cardExportSize()).toEqual({ width: CARD_SIZE, height: CARD_SIZE })
   })
 
-  test('lives in the app cache, never in Documents or a public folder', () => {
-    expect(CARD_FILE.startsWith(`${RNFS.CachesDirectoryPath}/share/`)).toBe(true)
-    expect(CARD_FILE.startsWith(RNFS.DocumentDirectoryPath)).toBe(false)
+  const cards = async (): Promise<string[]> =>
+    (await RNFS.readDir(CARD_DIR).catch(() => [])).filter(file => file.name.startsWith(CARD_PREFIX)).map(file => file.path)
+
+  test('lives in the app cache, never in Documents or a public folder', async () => {
+    jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' } as never)
+    onAndroid()
+    await shareCardImage(PNG, ADDRESS, 'title')
+    const [file] = await cards()
+    expect(file.startsWith(`${RNFS.CachesDirectoryPath}/share/`)).toBe(true)
+    expect(file.startsWith(RNFS.DocumentDirectoryPath)).toBe(false)
   })
 
   test('on iOS goes to the share sheet as a file URL with the text, and is removed once the sheet closes', async () => {
     const isFile = (RNFS as unknown as { __isFile: (p: string) => boolean }).__isFile
     let presentAtShare = false
-    const share = jest.spyOn(Share, 'share').mockImplementation(async () => {
-      presentAtShare = isFile(CARD_FILE)
+    let sent = ''
+    const share = jest.spyOn(Share, 'share').mockImplementation(async content => {
+      sent = (content as { url: string }).url.replace('file://', '')
+      presentAtShare = isFile(sent)
       return { action: 'sharedAction' } as never
     })
     await shareCardImage(PNG, `Pay me in bitcoin at ${ADDRESS}`, 'Share your address')
     expect(share).toHaveBeenCalledWith(
-      { url: `file://${CARD_FILE}`, message: `Pay me in bitcoin at ${ADDRESS}` },
+      { url: `file://${sent}`, message: `Pay me in bitcoin at ${ADDRESS}` },
       { subject: 'Share your address' },
     )
+    expect(sent.startsWith(`${CARD_DIR}/${CARD_PREFIX}`)).toBe(true)
     expect(presentAtShare).toBe(true)
-    expect(isFile(CARD_FILE)).toBe(false)
+    expect(isFile(sent)).toBe(false)
   })
 
   test('on iOS a sheet that fails still leaves no file, and the failure reaches the caller', async () => {
-    const isFile = (RNFS as unknown as { __isFile: (p: string) => boolean }).__isFile
     jest.spyOn(Share, 'share').mockRejectedValue(new Error('no presenter'))
     await expect(shareCardImage(PNG, ADDRESS, 'title')).rejects.toThrow('no presenter')
-    expect(isFile(CARD_FILE)).toBe(false)
+    expect(await cards()).toEqual([])
+  })
+
+  // iOS leaves Share.share pending when an activity is picked and then cancelled.
+  describe('on iOS a sheet that never settles', () => {
+    let listeners: ((state: string) => void)[]
+    beforeEach(() => {
+      listeners = []
+      jest.spyOn(AppState, 'addEventListener').mockImplementation(((_: string, cb: (state: string) => void) => {
+        listeners.push(cb)
+        return { remove: () => (listeners = listeners.filter(l => l !== cb)) }
+      }) as never)
+    })
+    const appStates = (...states: string[]): void => states.forEach(state => listeners.slice().forEach(l => l(state)))
+
+    test('ends once the app comes back to the front, and keeps its file for the next share to prune', async () => {
+      jest.spyOn(Share, 'share').mockReturnValue(new Promise(() => undefined))
+      let done = false
+      const sent = shareCardImage(PNG, ADDRESS, 'title').then(() => (done = true))
+      await ReactTestRenderer.act(async () => {
+        await Promise.resolve()
+      })
+      await new Promise(resolve => setTimeout(resolve, 0))
+      expect(done).toBe(false)
+
+      appStates('inactive')
+      await new Promise(resolve => setTimeout(resolve, 0))
+      expect(done).toBe(false)
+
+      appStates('active')
+      await sent
+      expect(done).toBe(true)
+      expect(await cards()).toHaveLength(1)
+      expect(listeners).toEqual([])
+    })
+
+    test('ends the text share the same way', async () => {
+      jest.spyOn(Share, 'share').mockReturnValue(new Promise(() => undefined))
+      const sent = shareAddressText(ADDRESS)
+      await new Promise(resolve => setTimeout(resolve, 0))
+      appStates('background', 'active')
+      await expect(sent).resolves.toBeUndefined()
+    })
+
+    test('does not end on an active that was never left', async () => {
+      jest.spyOn(Share, 'share').mockReturnValue(new Promise(() => undefined))
+      let done = false
+      shareAddressText(ADDRESS).then(() => (done = true))
+      await new Promise(resolve => setTimeout(resolve, 0))
+      appStates('active')
+      await new Promise(resolve => setTimeout(resolve, 0))
+      expect(done).toBe(false)
+    })
   })
 
   test('on Android goes to the native share by its cache path, and stays for the app that reads it later', async () => {
     onAndroid()
     const share = jest.spyOn(Share, 'share')
     await shareCardImage(PNG, `Pay me in bitcoin at ${ADDRESS}`, 'Share your address')
+    const [file] = await cards()
     expect(shareSheet.shared()).toEqual([
       {
-        path: CARD_FILE,
+        path: file,
         text: `Pay me in bitcoin at ${ADDRESS}`,
         title: 'Share your address',
         content: PNG,
@@ -195,16 +258,25 @@ describe('the PNG', () => {
     ])
     expect(share).not.toHaveBeenCalled()
     const isFile = (RNFS as unknown as { __isFile: (p: string) => boolean }).__isFile
-    expect(isFile(CARD_FILE)).toBe(true)
+    expect(isFile(file)).toBe(true)
   })
 
-  test('on Android a second share overwrites the one file rather than adding another', async () => {
+  test('on Android each share has a file and a URI of its own, and the earlier ones are removed', async () => {
     onAndroid()
     await shareCardImage(PNG, ADDRESS, 'title')
     await shareCardImage('AAAA', ADDRESS, 'title')
-    const listed = await RNFS.readDir(`${RNFS.CachesDirectoryPath}/share`)
-    expect(listed.map(file => file.path)).toEqual([CARD_FILE])
-    expect(await RNFS.readFile(CARD_FILE)).toBe('AAAA')
+    const [first, second] = shareSheet.shared().map(entry => entry.path)
+    expect(second).not.toBe(first)
+    expect(await cards()).toEqual([second])
+    expect(await RNFS.readFile(second)).toBe('AAAA')
+  })
+
+  test('removes nothing but its own cards', async () => {
+    onAndroid()
+    await RNFS.mkdir(CARD_DIR)
+    await RNFS.writeFile(`${CARD_DIR}/other.txt`, 'x', 'utf8')
+    await shareCardImage(PNG, ADDRESS, 'title')
+    expect(await RNFS.exists(`${CARD_DIR}/other.txt`)).toBe(true)
   })
 
   test('on Android a refused share reaches the caller', async () => {

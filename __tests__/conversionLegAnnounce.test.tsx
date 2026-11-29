@@ -126,6 +126,16 @@ describe('a bare receive that settled is read again before it is announced', () 
     expect(updates).toEqual([{ id: ID, stage: 'received', sat: 31_473, rail: 'spark' }])
   })
 
+  test('every announcement names the wallet the subscription was made on', async () => {
+    const seen: Array<string | null | undefined> = []
+    await sparkSubscribeToReceives((_update, walletId) => seen.push(walletId))
+    await listener.onEvent(succeeded(bareSats()))
+    await jest.advanceTimersByTimeAsync(CONVERSION_INFO_WAIT_MS)
+    const plain = { ...bareSats(), id: 'other-pay', details: { tag: 'Lightning', inner: {} } }
+    await listener.onEvent(succeeded(plain))
+    expect(seen).toEqual(['primary', 'primary'])
+  })
+
   test('a token that stays bare is announced in its own unit', async () => {
     sdk.getPayment.mockResolvedValue({ payment: bareToken() })
     const { updates } = await subscribe()

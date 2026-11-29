@@ -17,7 +17,6 @@ import {
   sparkEnsureLnAddress,
   type SparkLnAddress,
 } from '../src/wallet/spark'
-import { CARD_FILE } from '../src/wallet/addressCard'
 import { getActiveWalletId } from '../src/wallet/walletRegistry'
 import { readDomainState, type DomainState } from '../src/wallet/domainTier'
 import { reconnectActiveWallet, switchWalletAndConnect } from '../src/wallet/wallet'
@@ -209,6 +208,32 @@ describe('Share is offered only beside a current address', () => {
     expect(button(tree, i18n.t('receive.share'))).toBeUndefined()
   })
 
+  test('not while the domain status read is in flight, and offered once it answers', async () => {
+    let answer: (state: DomainState | null) => void = () => undefined
+    jest.mocked(readDomainState).mockReturnValue(new Promise(resolve => (answer = resolve)))
+    const tree = await render()
+    expect(button(tree, i18n.t('receive.share'))?.props.disabled).toBe(true)
+    await ReactTestRenderer.act(async () => button(tree, i18n.t('receive.share'))?.props.onPress())
+    await flush()
+    expect(sheetCard(tree)).toBeNull()
+
+    await ReactTestRenderer.act(async () => answer(null))
+    await flush()
+    expect(button(tree, i18n.t('receive.share'))?.props.disabled).toBe(false)
+  })
+
+  test('not when the domain status read failed with nothing remembered, since null then says nothing', async () => {
+    jest.mocked(readDomainState).mockImplementation(async deps => {
+      deps.unanswered?.()
+      return null
+    })
+    const tree = await render()
+    expect(button(tree, i18n.t('receive.share'))?.props.disabled).toBe(true)
+    await ReactTestRenderer.act(async () => button(tree, i18n.t('receive.share'))?.props.onPress())
+    await flush()
+    expect(sheetCard(tree)).toBeNull()
+  })
+
   test('beside the address, and the card it opens is that address with the code the screen draws', async () => {
     const tree = await render()
     expect(button(tree, i18n.t('receive.share'))?.props.disabled).toBe(false)
@@ -346,7 +371,7 @@ describe('sending', () => {
     await press(tree, i18n.t('receive.lnShareCard'))
     expect(share).toHaveBeenCalledWith(
       {
-        url: `file://${CARD_FILE}`,
+        url: expect.stringMatching(/^file:\/\/.*\/share\/voltz-address-.*\.png$/),
         message: i18n.t('receive.lnShareMessage', { address: ADDR.address }),
       },
       { subject: i18n.t('receive.lnShareTitle') },

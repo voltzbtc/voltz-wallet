@@ -37,6 +37,10 @@ The text that goes with the image carries the address, so an app that takes only
 
 - Only beside an address the screen shows as current: not while the read is in flight, failed or
   empty, not while the domain is frozen or a deletion mark holds the address.
+- Only once the domain status read of the newest focus has answered. A frozen domain's address is not
+  offered, and a read still in flight, or one that failed with nothing remembered (offline), leaves
+  the status empty exactly as a wallet with no domain does, so the read says whether it answered
+  (`unanswered` in `readDomainState`) and Share waits for that.
 - Only for the address last read for the wallet that is connected now, since the newest focus,
   connect or move. The screen reads the address through the same ensure as a first open on every
   focus, on every connect that lands while it is in front (a refund taking a name back reconnects,
@@ -58,14 +62,18 @@ The text that goes with the image carries the address, so an app that takes only
 
 ## What leaves the device
 
-Nothing goes through the network. The PNG is written to one file, `Caches/share/voltz-address.png`
-(`CARD_FILE`), and leaves only through the system share sheet, to the app the person picks. The app
+Nothing goes through the network. The PNG is written to a file of its own for each share, `Caches/share/voltz-address-<time>-<n>.png`,
+and leaves only through the system share sheet, to the app the person picks. Each share removes the
+cards the earlier ones left before it writes, so an app still holding the grant for an earlier URI
+never reads a later card from it. The app
 itself never writes to the photo library; the person may save the card from the system sheet, and on
 iOS that is Save Image, which is why `Info.plist` carries `NSPhotoLibraryAddUsageDescription`,
 localized in every `InfoPlist.strings`, since iOS ends an app that adds to the library without it.
 
 - iOS: React Native's `Share` takes the file URL and the text. The file is removed once the sheet
-  closes, whether it shared or failed.
+  closes, whether it shared or failed. The promise stays pending when an activity is picked and then
+  cancelled, so a return of the app to the front after it left also ends the wait, and the buttons come
+  back; the file is then left to the next share's prune, since the picked app may still be reading it.
 - Android: React Native's `Share` sends text alone, so `specs/NativeVoltzShare.ts`
   (`android/app/src/main/java/app/usevoltz/share/`) sends an `ACTION_SEND` of `image/png` with the text
   as `EXTRA_TEXT`, through a content URI from `ShareFileProvider`, following
@@ -73,7 +81,7 @@ localized in every `InfoPlist.strings`, since iOS ends an app that adds to the l
   exported, serves the cache's `share` folder and nothing else (`res/xml/share_paths.xml`), and the
   read grant rides on the intent with the URI in its `ClipData`, so only the chosen app can open the
   file. The chooser returns before that app reads it, so the file stays until the next share
-  overwrites it; the app never puts it in a public folder.
+  removes it; the app never puts it in a public folder.
 
 A failure to draw (no answer from `toDataURL` within 5 s) or to share shows one line in the sheet and
 leaves both buttons ready.

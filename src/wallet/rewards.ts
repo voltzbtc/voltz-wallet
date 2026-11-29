@@ -8,8 +8,6 @@ const TIMEOUT_MS = 8000
 export type UsdbRewards = {
   /** Display units (e.g. "1250.5"), not base units. */
   balance: string
-  /** Annual rate in percent, not a fraction. */
-  percent: number
   /** Sats projected for today at that rate, an estimate rather than a promise. */
   estimatedSatsToday: number
 }
@@ -44,14 +42,14 @@ export function parseUsdbRewards(json: unknown): UsdbRewards | null {
     return null
   }
   const balance = isRecord(json.usdbBalance) ? json.usdbBalance.display : undefined
-  // The value must be typed, not merely present, since a null or object `display` sails through a
+  // The rate is not read: a missing `rewardsPercent` marks a changed shape, but the app draws no rate
+  // (docs/stablecoin-usdb.md). The value must be typed, not merely present, since a null or object `display` sails through a
   // presence check and reaches the screen as the literal text "null" where a balance belongs.
   if ((typeof balance !== 'string' && typeof balance !== 'number') || json.rewardsPercent === undefined) {
     return null
   }
   return {
     balance: String(balance),
-    percent: toNumber(json.rewardsPercent),
     estimatedSatsToday: toNumber(json.estimatedSatsToday),
   }
 }

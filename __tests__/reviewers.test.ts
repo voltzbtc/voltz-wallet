@@ -66,7 +66,7 @@ describe('credits', () => {
 // What a new entry gets wrong, as `code: problem`. A link the guard refuses would draw a name with
 // nothing to tap and no word why, so it fails here instead.
 function listProblems(list: Readonly<Record<string, readonly Reviewer[]>>): string[] {
-  const codes = new Set(LANGUAGES.map(l => l.code))
+  const codes = new Set<string>(LANGUAGES.map(l => l.code))
   return Object.entries(list).flatMap(([code, reviewers]) => [
     ...(codes.has(code) ? [] : [`${code}: not a language the picker lists`]),
     ...(reviewers.length === 0 ? [`${code}: no reviewer`] : []),
@@ -123,4 +123,13 @@ describe('the section title', () => {
     expect(title).not.toContain('\u2014')
     expect(title === i18n.t('settings.languageReviewers', { lng: 'en-US' })).toBe(SAME_AS_ENGLISH.has(code))
   })
+})
+
+// REVIEWERS is keyed by the code of a shipped language, so a misspelt code is refused by the type
+// checker (scripts/typecheck.sh covers the tests), and not only found by listProblems afterwards.
+test('a key that is not a shipped language code is a type error', () => {
+  const ok: typeof REVIEWERS = { de: [{ name: 'Ana' }] }
+  // @ts-expect-error 'xx' is not a language code
+  const bad: typeof REVIEWERS = { xx: [{ name: 'Ana' }] }
+  expect([ok, bad]).toHaveLength(2)
 })

@@ -308,6 +308,19 @@ export type DomainStateDeps = {
   sign: (message: string) => Promise<string>
   now?: () => number
   request?: typeof fetch
+  // Called when the read could not reach an answer and holds nothing it remembered, so its null says
+  // nothing about the domain. A screen that gates something on the domain not being frozen reads the
+  // difference from this and not from the null.
+  unanswered?: () => void
+}
+
+// What a read that failed falls back to: the remembered state, aged, or nothing, which it reports.
+function fallback(deps: DomainStateDeps, held: CacheEntry | undefined, nowSecs: number): DomainState | null {
+  if (held) {
+    return aged(held, nowSecs)
+  }
+  deps.unanswered?.()
+  return null
 }
 
 // What the gateway says this wallet's key holds, for a wallet that cannot name a domain.
@@ -339,11 +352,11 @@ async function readOwnDomains(
       body: JSON.stringify({ pubkey: deps.pubkey, signature, timestamp: nowSecs }),
     })
     if (!response.ok) {
-      return stored ? aged(stored, nowSecs) : null
+      return fallback(deps, stored, nowSecs)
     }
     const mine = parseMine(await response.json())
     if (!mine) {
-      return stored ? aged(stored, nowSecs) : null
+      return fallback(deps, stored, nowSecs)
     }
     // Only a reply that arrived whole closes the question. A refusal or a body that did not parse
     // leaves it open, and a wallet that owns something must not wait out a day on a reply that
@@ -370,7 +383,7 @@ async function readOwnDomains(
     }
     return own
   } catch {
-    return stored ? aged(stored, nowSecs) : null
+    return fallback(deps, stored, nowSecs)
   }
 }
 
@@ -419,15 +432,15 @@ export async function readDomainState(deps: DomainStateDeps): Promise<DomainStat
       return null
     }
     if (!response.ok) {
-      return cached ? aged(cached, nowSecs) : null
+      return fallback(deps, cached, nowSecs)
     }
     const state = parseState(await response.json(), host)
     if (!state) {
-      return cached ? aged(cached, nowSecs) : null
+      return fallback(deps, cached, nowSecs)
     }
     await remember(deps.walletId, { host, readAt: nowSecs, state })
     return state
   } catch {
-    return cached ? aged(cached, nowSecs) : null
+    return fallback(deps, cached, nowSecs)
   }
 }
