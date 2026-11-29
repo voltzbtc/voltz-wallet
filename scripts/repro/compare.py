@@ -6,7 +6,8 @@ Usage: compare.py [--json REPORT] <a.apk> <b.apk>
 Excluded from the comparison, and listed in the report as excluded:
   - JAR signature files: META-INF/*.SF, *.RSA, *.DSA, *.EC
   - the per-entry digest sections of META-INF/MANIFEST.MF, which JAR signing writes; its main
-    section is still compared, and a MANIFEST.MF present on one side only is reported as one
+    section is still compared, and a MANIFEST.MF on one side only is excluded only when its main
+    section holds nothing but what a JAR signer writes (Manifest-Version, Created-By, Built-By)
   - the APK Signing Block (v2, v3 and later), which sits outside the ZIP entries
 
 Everything else is compared: each entry's bytes, entries present on one side only, each entry's
