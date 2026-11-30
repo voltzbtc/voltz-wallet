@@ -70,6 +70,14 @@ Neither `keystore.properties` nor the keystore enter the repository. In CI, writ
 before the build (the keystore base64 encoded in a secret, decoded on the runner) and delete them
 afterwards. There is no path in which the release key is committed.
 
+`.github/workflows/release-android.yml` does this. It runs by hand for one commit on main and one
+version code, in the `release` environment, which only `main` can use and which holds the upload
+keystore, its properties, `.env` and the real `google-services.json`. It uploads the bundle, the APK,
+the R8 mapping and their checksums as an artifact kept for one day. The key it holds is the upload
+key, which only authenticates an upload to Play; the APK people install is signed by Play App
+Signing. The files are checked again, signature and version included, before anything reaches
+Play, and the release's `SHA256SUMS` is signed with the maintainer's PGP key outside the workflow.
+
 ## What is left out
 
 **Gradle dependency verification** (`android/gradle/verification-metadata.xml`) pins only the three
