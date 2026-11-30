@@ -782,24 +782,16 @@ describe('following an exit', () => {
     await flush()
   })
 
-  test('a step waiting on a read of the chain says so', async () => {
+  test('a step waiting on a read of the chain says so, and asks for no new build', async () => {
     const waiting = recoveryOf({ transactions: [stepOf({ status: { tag: 'Unverified' } })] })
     await saveExitPlan(planOf({ recovery: waiting }))
-    mocked.prepare.mockResolvedValue(
-      quoteOf({
-        exitChainState: {
-          confirmedNodes: [],
-          refunds: [],
-          stoppedLeafIds: [],
-          unverifiedNodeIds: ['n'],
-          unverifiableConfirmedNodeIds: [],
-        },
-      }),
-    )
+    mocked.prepare.mockResolvedValue(quoteOf({ sweepFeeSats: 9_000n }))
     const root = await mount()
-    await until(() => mocked.prepare.mock.calls.length > 0)
+    await until(() => mocked.check.mock.calls.length > 0)
     await flush()
     expect(shown(root)).toContain(t('trackAwaitingRead'))
+    expect(shown(root)).not.toContain(t('askNeeded'))
+    expect(mocked.prepare).not.toHaveBeenCalled()
   })
 
   test('with the check failing it says the exit stays as it was', async () => {

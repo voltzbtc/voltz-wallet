@@ -31,7 +31,6 @@ import {
   sparkLeafUnverified,
   sparkMissingFunding,
   sparkPrepareRecoverFunds,
-  sparkQuoteReadChain,
   sparkRecoverFunds,
   sparkRecoveryFundingUtxos,
   sparkRecoveryPayouts,
@@ -357,12 +356,12 @@ export async function startExit(
 
 // Sends whatever the SDK calls ready. A step the chain could not be read for goes out only when it is
 // a cooperative recovery, which the network refuses harmlessly if it is too late. For any other step
-// the funding it spends may be gone, and only building again settles that.
+// the funding it spends may be gone, which the next check settles: from SDK 0.28.6 it reads the spend
+// of every input again and replaces the status, or answers redo (recover_funds.md:286).
 export const stepsToSend = (steps: SparkRecoveryStep[]): SparkRecoveryStep[] =>
   steps.filter(step => step.stage === 'ready' || (step.stage === 'unverified' && step.cooperative))
 
-// A step the check cannot settle and a pass will not send: only a new build moves it, or the chain
-// confirming it from outside.
+// A step a pass will not send until a later check reads the chain for it, which needs no new build.
 export const waitsOnChainRead = (step: SparkRecoveryStep): boolean => step.stage === 'unverified' && !step.cooperative
 
 const send = (step: SparkRecoveryStep): Promise<Broadcast> =>
@@ -496,10 +495,6 @@ async function buildOver(plan: ExitPlan, ask: ExitAsk, now: () => number): Promi
       ? { kind: 'stuck' }
       : { kind: 'closed', plan: await closePlan(plan, 'nothing', now) }
   }
-  // Built on a failed read of the chain, it could leave the plan no better off than this one.
-  if (sparkRecoverySteps(built.recovery).some(waitsOnChainRead)) {
-    return { kind: 'stuck' }
-  }
   const verdict = verdictOfBuild(built.recovery)
   if (!mayGoOn(verdict)) {
     const shown = { ...ask.quoted, quote: { ...quote, ...totalsOf(built.recovery) } }
@@ -525,7 +520,7 @@ type NewBuild =
   | ({ kind: 'short'; address: string } & Shortfall)
   | { kind: 'stuck' }
 
-async function buildAgain(plan: ExitPlan, now: () => number, chainRead: 'needed' | 'any'): Promise<NewBuild> {
+async function buildAgain(plan: ExitPlan, now: () => number): Promise<NewBuild> {
   const rate = await rateNow()
   if (rate === null) {
     return { kind: 'stuck' }
@@ -535,9 +530,6 @@ async function buildAgain(plan: ExitPlan, now: () => number, chainRead: 'needed'
     return answer
   }
   const { quoted } = answer
-  if (chainRead === 'needed' && !sparkQuoteReadChain(quoted.quote)) {
-    return { kind: 'stuck' }
-  }
   const ask = askOf(plan, quoted, 'medium', 'forced')
   if (!mayGoOn(ask.verdict) || worseThan(plan, quoted.quote)) {
     return { kind: 'ask', ask }
@@ -547,26 +539,11 @@ async function buildAgain(plan: ExitPlan, now: () => number, chainRead: 'needed'
 }
 
 async function startOver(plan: ExitPlan, now: () => number): Promise<PassOutcome> {
-  const next = await buildAgain(plan, now, 'any')
+  const next = await buildAgain(plan, now)
   if (next.kind === 'rebuilt') {
     return sendReady(next.plan, now)
   }
   return next.kind === 'closed' ? next : { ...next, plan }
-}
-
-// A step built on a failed read goes nowhere by itself, so a pass with a good read of the chain builds
-// again. The rest of the plan keeps moving meanwhile. Its Ready steps stay valid, though sending them
-// first would leave a child the new build at the same rate could not replace, so they go after.
-async function settleUnverified(plan: ExitPlan, now: () => number): Promise<PassOutcome> {
-  const next = await buildAgain(plan, now, 'needed')
-  if (next.kind === 'rebuilt') {
-    return sendReady(next.plan, now)
-  }
-  if (next.kind === 'closed') {
-    return next
-  }
-  const followed = await sendReady(plan, now)
-  return next.kind === 'stuck' ? followed : { ...next, plan: followed.plan }
 }
 
 async function onePass(walletId: string, now: () => number): Promise<PassOutcome> {
@@ -596,9 +573,8 @@ async function onePass(walletId: string, now: () => number): Promise<PassOutcome
   if (check.verdict === 'redo') {
     return startOver(checked, now)
   }
-  return sparkRecoverySteps(checked.recovery).some(waitsOnChainRead)
-    ? settleUnverified(checked, now)
-    : sendReady(checked, now)
+  // A tree step left unverified waits for the next check, which settles it without a new build.
+  return sendReady(checked, now)
 }
 
 const running = new Map<string, Promise<PassOutcome>>()

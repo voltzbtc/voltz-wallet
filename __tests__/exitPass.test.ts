@@ -832,7 +832,6 @@ describe('starting over', () => {
           }),
         }),
       )
-      mocked.check.mockImplementation(async recovery => verdict(recovery))
       mocked.prepare.mockResolvedValue(quoteOf({ leaves: [] }))
       expect((await runExitPass('primary', clock)).kind).toBe('closed')
       expect(mocked.pair).not.toHaveBeenCalled()
@@ -979,90 +978,98 @@ describe('starting over', () => {
   })
 })
 
-describe('a tree step built on a failed read', () => {
+// From SDK 0.28.6 a check marks a step Unverified when a chain read it needed failed, and the next check
+// with a good read replaces that status (unilateral_exit.rs status_after_check, recover_funds.md:286).
+describe('a tree step left unverified', () => {
   const UNVERIFIED = { tag: 'Unverified' }
-  const stuckStep = stepOf({ status: UNVERIFIED, txid: 'd'.repeat(64), txHex: 'dead' })
+  const LATER_TXID = 'd'.repeat(64)
   const readyStep = stepOf({ status: READY, txHex: 'aa11', cpfpTxHex: 'bb22' })
-  const planned = recoveryOf({ transactions: [readyStep, stuckStep] })
-  const clean = recoveryOf({
-    transactions: [stepOf({ status: READY, txid: 'e'.repeat(64), txHex: 'feed', cpfpTxHex: 'beef' })],
-  })
-  const chain = (over: object) => ({
-    exitChainState: {
-      confirmedNodes: [],
-      refunds: [],
-      stoppedLeafIds: [],
-      unverifiedNodeIds: [],
-      unverifiableConfirmedNodeIds: [],
-      ...over,
-    },
-  })
+  const laterStep = (status: unknown) => stepOf({ status, txid: LATER_TXID, txHex: 'dead', cpfpTxHex: 'd0d0' })
+  const planned = recoveryOf({ transactions: [readyStep, laterStep(UNVERIFIED)] })
+  const freshReady = stepOf({ status: READY, txid: 'e'.repeat(64), txHex: 'feed', cpfpTxHex: 'beef' })
+
+  const builtNothing = () => {
+    expect(mocked.rate).not.toHaveBeenCalled()
+    expect(mocked.prepare).not.toHaveBeenCalled()
+    expect(mocked.recover).not.toHaveBeenCalled()
+  }
 
   beforeEach(async () => {
     await saveExitPlan(planOf({ recovery: planned }))
     mocked.check.mockImplementation(async recovery => verdict(recovery))
     mocked.prepare.mockResolvedValue(quoteOf())
-    mocked.recover.mockResolvedValue(clean)
+    mocked.recover.mockResolvedValue(recoveryOf({ transactions: [freshReady] }))
   })
 
-  test('with a good read of the chain builds again and sends that, not the old steps', async () => {
+  test('waits for the next check, which settles it, and nothing is built meanwhile', async () => {
+    await saveExitPlan(planOf({ recovery: recoveryOf({ transactions: [readyStep, laterStep(READY)] }) }))
+    mocked.check
+      .mockResolvedValueOnce(verdict(recoveryOf({ transactions: [readyStep, laterStep(UNVERIFIED)] })))
+      .mockResolvedValueOnce(verdict(recoveryOf({ transactions: [stepOf({ status: CONFIRMED }), laterStep(READY)] })))
+
+    expect((await runExitPass('primary', clock)).kind).toBe('followed')
+    expect(mocked.pair.mock.calls).toEqual([['aa11', 'bb22', STEP_TXID]])
+    builtNothing()
+    expect((await loadExitPlan('primary'))?.recovery.transactions[1].status).toEqual(UNVERIFIED)
+
+    mocked.pair.mockClear()
+    expect((await runExitPass('primary', clock)).kind).toBe('followed')
+    expect(mocked.check.mock.calls[1][0].transactions[1].status).toEqual(UNVERIFIED)
+    expect(mocked.pair.mock.calls).toEqual([['dead', 'd0d0', LATER_TXID]])
+    builtNothing()
+  })
+
+  test('asks nothing of the person, whatever a new build would cost', async () => {
+    mocked.prepare.mockResolvedValue(quoteOf({ sweepFeeSats: 9_000n, recoverableValueSats: 10_000n, totalFeeSats: 25_000n }))
+    const answer = await runExitPass('primary', clock)
+    expect(answer.kind).toBe('followed')
+    expect(waitsOnPerson(answer)).toBe(false)
+    builtNothing()
+    expect((await loadExitPlan('primary'))?.recovery.transactions.map(tx => tx.txHex)).toEqual(['aa11', 'dead'])
+  })
+
+  test('a redo still starts over, naming the same leaves', async () => {
+    mocked.check.mockImplementation(async recovery => verdict(recovery, 'redo'))
     expect((await runExitPass('primary', clock)).kind).toBe('followed')
     expect(mocked.prepare.mock.calls[0][0].selection).toEqual({ leafIds: ['leaf-1', 'leaf-2'] })
     expect(mocked.pair.mock.calls).toEqual([['feed', 'beef', 'e'.repeat(64)]])
-    expect((await loadExitPlan('primary'))?.recovery.transactions[0].txHex).toBe('feed')
   })
 
-  test.each([
-    ['a node it could not verify', quoteOf(chain({ unverifiedNodeIds: ['n'] }))],
-    ['a confirmed node it could not place', quoteOf(chain({ unverifiableConfirmedNodeIds: ['n'] }))],
-    ['a leaf skipped as unverified', quoteOf({ skipped: [{ leafId: 'l', valueSats: 1n, reason: { tag: 'Unverified' } }] as never })],
-    ['a leaf skipped with the operators out of reach', quoteOf({ skipped: [{ leafId: 'l', valueSats: 1n, reason: { tag: 'OperatorsUnavailable' } }] as never })],
-  ])('with %s nothing is built, and the Ready steps still go', async (_name, quote) => {
-    mocked.prepare.mockResolvedValue(quote)
-    expect((await runExitPass('primary', clock)).kind).toBe('followed')
-    expect(mocked.recover).not.toHaveBeenCalled()
-    expect(mocked.pair.mock.calls).toEqual([['aa11', 'bb22', STEP_TXID]])
-    expect((await loadExitPlan('primary'))?.recovery.transactions[1].txHex).toBe('dead')
-  })
-
-  test('with no rate or no quote the Ready steps still go', async () => {
-    mocked.rate.mockResolvedValue(null)
-    expect((await runExitPass('primary', clock)).kind).toBe('followed')
-    expect(mocked.pair.mock.calls).toEqual([['aa11', 'bb22', STEP_TXID]])
-  })
-
-  test('a new build with a step like it does not replace the plan', async () => {
-    mocked.recover.mockResolvedValue(recoveryOf({ transactions: [stuckStep] }))
-    expect((await runExitPass('primary', clock)).kind).toBe('followed')
-    expect((await loadExitPlan('primary'))?.recovery.transactions).toHaveLength(2)
-    expect(mocked.pair.mock.calls).toEqual([['aa11', 'bb22', STEP_TXID]])
-  })
-
-  test('a worse build asks, and the Ready steps of the plan still go', async () => {
-    mocked.prepare.mockResolvedValue(quoteOf({ sweepFeeSats: 9_000n }))
-    expect((await runExitPass('primary', clock)).kind).toBe('ask')
-    expect(mocked.recover).not.toHaveBeenCalled()
-    expect(mocked.pair.mock.calls).toEqual([['aa11', 'bb22', STEP_TXID]])
-  })
-
-  test('a new build worth less than it costs goes through the same door, and nothing is built', async () => {
-    mocked.prepare.mockResolvedValue(quoteOf({ recoverableValueSats: 10_000n, totalFeeSats: 25_000n }))
-    expect(await runExitPass('primary', clock)).toMatchObject({ kind: 'ask', ask: { verdict: 'notWorth' } })
-    expect(mocked.recover).not.toHaveBeenCalled()
-  })
-
-  test('a new build short of funding says so, and the Ready steps still go', async () => {
-    mocked.recover.mockRejectedValue(insufficient(40_000n))
-    expect((await runExitPass('primary', clock)).kind).toBe('short')
-    expect(mocked.pair.mock.calls).toEqual([['aa11', 'bb22', STEP_TXID]])
-  })
-
-  test('a redo with a step like it in the build keeps the plan too', async () => {
+  test('a redo whose new build has a step like it replaces the plan, and sends only what is ready', async () => {
     mocked.check.mockImplementation(async recovery => verdict(recovery, 'redo'))
-    mocked.recover.mockResolvedValue(recoveryOf({ transactions: [stuckStep] }))
-    expect((await runExitPass('primary', clock)).kind).toBe('stuck')
-    expect((await loadExitPlan('primary'))?.recovery.transactions).toHaveLength(2)
+    mocked.recover.mockResolvedValue(recoveryOf({ transactions: [laterStep(UNVERIFIED), freshReady] }))
+    expect((await runExitPass('primary', clock)).kind).toBe('followed')
+    const kept = await loadExitPlan('primary')
+    expect(kept?.verdict).toBe('valid')
+    expect(kept?.recovery.transactions.map(tx => tx.txHex)).toEqual(['dead', 'feed'])
+    expect(mocked.pair.mock.calls).toEqual([['feed', 'beef', 'e'.repeat(64)]])
+  })
+
+  test('a redo whose new build has a step like it and came back past the quote still asks', async () => {
+    mocked.check.mockImplementation(async recovery => verdict(recovery, 'redo'))
+    mocked.recover.mockResolvedValue(
+      recoveryOf({ recoverableValueSats: 12_000n, totalFeeSats: 12_500n, transactions: [laterStep(UNVERIFIED)] }),
+    )
+    expect(await runExitPass('primary', clock)).toMatchObject({ kind: 'ask', ask: { verdict: 'notWorth' } })
     expect(mocked.pair).not.toHaveBeenCalled()
+    expect((await loadExitPlan('primary'))?.recovery.transactions.map(tx => tx.txHex)).toEqual(['aa11', 'dead'])
+  })
+
+  test('a redo whose new build has a step like it and costs more asks before any build', async () => {
+    mocked.check.mockImplementation(async recovery => verdict(recovery, 'redo'))
+    mocked.prepare.mockResolvedValue(quoteOf({ sweepFeeSats: 9_000n }))
+    expect(await runExitPass('primary', clock)).toMatchObject({ kind: 'ask', ask: { reason: 'forced' } })
+    expect(mocked.recover).not.toHaveBeenCalled()
+    expect(mocked.pair).not.toHaveBeenCalled()
+  })
+
+  test('a plan an earlier pass left marked redo with a step like it reads and goes on from its check', async () => {
+    await saveExitPlan(planOf({ recovery: planned, verdict: 'redo' }))
+    expect((await runExitPass('primary', clock)).kind).toBe('followed')
+    expect(mocked.check.mock.calls[0][0]).toEqual(planned)
+    expect(mocked.pair.mock.calls).toEqual([['aa11', 'bb22', STEP_TXID]])
+    builtNothing()
+    expect((await loadExitPlan('primary'))?.verdict).toBe('valid')
   })
 
   test('a cooperative step like it goes out and asks for no build', async () => {
@@ -1144,6 +1151,15 @@ describe('paying more', () => {
     expect(mocked.recover.mock.calls[0][0]).toBe(fast)
     expect(mocked.pair).toHaveBeenCalledWith('feed', 'beef', 'e'.repeat(64))
     expect((seen as unknown as ExitPlan).recovery.transactions[0].txHex).toBe('feed')
+  })
+
+  test('the confirm keeps a build with a tree step left unverified, and sends only what is ready', async () => {
+    const ask = await askedFor()
+    const unverified = stepOf({ status: { tag: 'Unverified' }, txid: 'd'.repeat(64), txHex: 'dead', cpfpTxHex: 'd0d0' })
+    mocked.recover.mockResolvedValue(recoveryOf({ ...after, transactions: [unverified, ...after.transactions] }))
+    expect((await confirmAsk('primary', ask, clock)).kind).toBe('paid')
+    expect((await loadExitPlan('primary'))?.recovery.transactions.map(tx => tx.txHex)).toEqual(['dead', 'feed'])
+    expect(mocked.pair.mock.calls).toEqual([['feed', 'beef', 'e'.repeat(64)]])
   })
 
   test('the plan a confirm answers is the one after the send, so a refusal reaches the screen', async () => {

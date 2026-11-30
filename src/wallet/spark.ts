@@ -2784,14 +2784,6 @@ export const sparkLeafUnverified = (quote: SparkRecoverQuote): boolean =>
       leaf.reason.tag === SkippedLeafReason_Tags.OperatorsUnavailable,
   )
 
-// Whether the chain was read whole for this quote, or its figures rest on a read that failed.
-export function sparkQuoteReadChain(quote: SparkRecoverQuote): boolean {
-  const { unverifiedNodeIds, unverifiableConfirmedNodeIds } = quote.exitChainState
-  return (
-    unverifiedNodeIds.length === 0 && unverifiableConfirmedNodeIds.length === 0 && !sparkLeafUnverified(quote)
-  )
-}
-
 export type SparkFundingStrategy = CpfpFundingStrategy
 
 // 'all' reaches the leaves still in the balance, which is for the day the operators are gone. A repeat
