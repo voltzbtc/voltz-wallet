@@ -1887,6 +1887,8 @@ export async function sparkReceiveStable(routeId: string, amount: string): Promi
       feeMode: undefined,
       maxSlippageBps: undefined,
       targetOverpayBps: undefined,
+      // No refund address, as before 0.28.6: the receiver cannot know the payer's address on the other chain.
+      refundAddress: undefined,
     }),
   })
   const info = res.crossChainInfo
