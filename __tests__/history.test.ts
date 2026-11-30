@@ -285,6 +285,17 @@ describe('how a conversion reads', () => {
     expect(historyStatusText(funded, t)).toBe('Completed')
   })
 
+  // The SDK stores it as a failed receive, so only its cross-chain info says the deposit went back.
+  it('a cross-chain receive the provider refunded reads as refunded, and one that failed as failed', () => {
+    const crossChain = { chain: 'tron', asset: 'USDT', txHash: 'trondeposit' }
+    const received = (refund?: { txHash?: string }) =>
+      entry({ direction: 'received', status: 'failed', crossChain: { ...crossChain, ...(refund ? { refund } : {}) } })
+    expect(historyStatusText(received({ txHash: 'tronrefund' }), t)).toBe('Refunded')
+    expect(historyStatusText(received({}), t)).toBe('Refunded')
+    expect(historyStatusText(received(), t)).toBe('Failed')
+    expect(historyStatusText(entry({ direction: 'received', status: 'complete', crossChain }), t)).toBe('Completed')
+  })
+
   it('a refund row, which is a receive, reads by its own status', () => {
     const refund = entry({ direction: 'received', conversion: { status: 'refunded', automatic: false } })
     expect(historyStatusText(refund, t)).toBe('Completed')

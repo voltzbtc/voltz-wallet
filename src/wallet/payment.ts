@@ -97,8 +97,9 @@ export type HistoryItem = {
   // (from the 9734), absent when the zap carried none. The screen shows a badge on presence alone.
   zap?: { comment?: string }
   // Present when a receive was paid in on another chain, carrying where from, how much was sent
-  // there (in that asset), and the funding transaction on that chain.
-  crossChain?: { chain: string; asset: string; amountIn?: string; txHash?: string }
+  // there (in that asset), and the funding transaction on that chain. `refund` is there once the
+  // provider sent the deposit back, with the transaction that did when the provider names one.
+  crossChain?: { chain: string; asset: string; amountIn?: string; txHash?: string; refund?: { txHash?: string } }
   crossChainSend?: HistoryCrossChainSend
   // Who ran the conversion or the cross-chain leg, as a proper name that is never translated.
   provider?: string

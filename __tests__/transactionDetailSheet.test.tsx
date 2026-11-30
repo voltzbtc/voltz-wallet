@@ -71,6 +71,47 @@ test('says Copied to a screen reader, which cannot see the value turn into it', 
   announce.mockRestore()
 })
 
+// What sparkListHistory makes of the SDK's failed_receive_payment (0.28.6) once the provider refunded
+// the deposit: a failed receive under the quote's id, whose token tx hash is empty.
+describe('a cross-chain receive the provider refunded', () => {
+  const REFUNDED: HistoryItem = {
+    ...RECEIVED,
+    id: 'quote-9',
+    status: 'failed',
+    transferRef: '',
+    crossChain: { ...RECEIVED.crossChain!, refund: { txHash: 'tronrefund1234567890abcdef' } },
+  }
+
+  test('says refunded, not failed, and copies the refund transaction', async () => {
+    const tree = await render(REFUNDED)
+    expect(shown(tree)).toContain(i18n.t('history.conversionRefunded'))
+    expect(shown(tree)).not.toContain(i18n.t('history.failedStatus'))
+    const row = tree.root
+      .findAll(n => typeof n.props.onPress === 'function')
+      .find(n => n.findAllByType(Text).some(t => t.props.children === i18n.t('history.detail.refundTxid')))
+    expect(row).toBeDefined()
+    await ReactTestRenderer.act(async () => {
+      row?.props.onPress()
+    })
+    expect(Clipboard.setString).toHaveBeenLastCalledWith('tronrefund1234567890abcdef')
+  })
+
+  test('with no refund transaction named, and an empty token hash, it has no row and no link for them', async () => {
+    const tree = await render({ ...REFUNDED, crossChain: { ...REFUNDED.crossChain!, refund: {} } })
+    await openDetails(tree)
+    expect(shown(tree)).toContain(i18n.t('history.conversionRefunded'))
+    expect(shown(tree)).not.toContain(i18n.t('history.detail.refundTxid'))
+    expect(shown(tree)).not.toContain(i18n.t('history.detail.paymentId'))
+    expect(shown(tree)).not.toContain(i18n.t('history.detail.viewExplorer'))
+  })
+
+  test('a failure with no refund still says failed and has no refund row', async () => {
+    const tree = await render({ ...REFUNDED, crossChain: RECEIVED.crossChain })
+    expect(shown(tree)).toContain(i18n.t('history.failedStatus'))
+    expect(shown(tree)).not.toContain(i18n.t('history.detail.refundTxid'))
+  })
+})
+
 test('an ordinary receive has no source rows', async () => {
   const tree = await render({ ...RECEIVED, crossChain: undefined })
   expect(shown(tree)).not.toContain('Transaction on')

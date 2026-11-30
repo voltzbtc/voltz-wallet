@@ -3531,7 +3531,9 @@ function detailAsset(p: Payment): HistoryAsset | null {
 }
 
 // A cross-chain receive arrives as a plain transfer the SDK later annotates with its source. On a send
-// the same info names the destination, so it is read on receives only.
+// the same info names the destination, so it is read on receives only. One the provider refunded never
+// arrived: from SDK 0.28.6 it is a Failed receive under the quote's id, whose info carries the status and
+// the refund's transaction (cross_chain/orchestra/mod.rs, failed_receive_payment).
 function detailCrossChain(p: Payment): Pick<HistoryItem, 'crossChain'> {
   if (p.paymentType !== PaymentType.Receive) {
     return {}
@@ -3542,12 +3544,17 @@ function detailCrossChain(p: Payment): Pick<HistoryItem, 'crossChain'> {
     return {}
   }
   const o = info.inner
+  // The binding has the field from 0.28.6 on; the `in` keeps this compiling against 0.28.0, which lacks it.
+  const refundTxHash =
+    'refundTxHash' in o && typeof o.refundTxHash === 'string' && o.refundTxHash !== '' ? o.refundTxHash : undefined
+  const refunded = o.status === ConversionStatus.Refunded
   return {
     crossChain: {
       chain: o.chain,
       asset: o.asset,
       amountIn: o.assetAmountIn === undefined ? undefined : formatBaseUnitsExact(o.assetAmountIn, o.assetDecimals),
       txHash: o.externalTxHash,
+      ...(refunded ? { refund: refundTxHash === undefined ? {} : { txHash: refundTxHash } } : {}),
     },
   }
 }
