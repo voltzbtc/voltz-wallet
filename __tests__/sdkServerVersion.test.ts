@@ -9,7 +9,7 @@ const LNURL_SERVER_VERSION = '0.28.6'
 
 // The one pair allowed past the rule, spelled in full so it covers neither a newer SDK nor a newer
 // server, and null while the server is level with or above the SDK, which the suite then asks for.
-const ACCEPTED_GAP: { sdk: string; server: string } | null = null
+const ACCEPTED_GAP = null as { sdk: string; server: string } | null
 
 const SDK = '@breeztech/breez-sdk-spark-react-native'
 const ROOT = join(__dirname, '..')
