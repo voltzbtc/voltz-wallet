@@ -56,7 +56,7 @@ jobs:
           [ -n "$VN" ]
           echo "VN=$VN" >> "$GITHUB_ENV"
 
-      # No dependency cache: a release installs from the lockfile alone.
+      # A release installs from the lockfile alone, so there is no dependency cache.
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22'
