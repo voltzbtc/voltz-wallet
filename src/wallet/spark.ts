@@ -1423,6 +1423,13 @@ function toRoute(address: string, pair: CrossChainRoutePair): SparkCrossChainRou
   }
 }
 
+// The assets a send goes out in. The SDK also lists coins with no dollar peg (ETH, SOL, cbBTC and
+// more), and for those it has no price, so a quote puts the provider's fee inside `amountIn` and
+// answers a `feeAmount` of 0 that the review would state as the delivery fee
+// (`send_prepared` in Breez's orchestra/mod.rs, 0.29.0). A route left out here is never kept, so it
+// cannot be prepared either.
+const SEND_ASSETS = new Set(['USDC', 'USDT', 'USDT0'])
+
 async function loadCrossChainRoutes(
   details: CrossChainAddressDetails,
 ): Promise<SparkCrossChainRoute[]> {
@@ -1432,6 +1439,10 @@ async function loadCrossChainRoutes(
   )
   const routes: SparkCrossChainRoute[] = []
   for (const pair of pairs) {
+    // Wire symbols carry no fixed case, and the SDK compares them ignoring it.
+    if (!SEND_ASSETS.has(pair.asset.toUpperCase())) {
+      continue
+    }
     crossChainRoutes.set(crossChainRouteId(details.address, pair), { address: details.address, pair })
     routes.push(toRoute(details.address, pair))
   }
