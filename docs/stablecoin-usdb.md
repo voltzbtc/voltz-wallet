@@ -416,10 +416,15 @@ wrong chain goes to a provider address nobody watches there, and whether it can 
 not measured.
 
 **What the app cannot see.** There is no "payment seen on Tron" state, since the first event is the
-Spark transfer arriving. A provider refusal or refund closes the order inside the SDK with no
-payment and no event, so the app has nothing to show. A refund goes to the source address only when that is
-safe, never to an exchange's address, so a failed exchange withdrawal becomes a manual case with the
-provider. Nothing in the UI promises otherwise.
+Spark transfer arriving. Up to SDK 0.28.0 a provider refusal or refund closed the order inside the SDK
+with no payment and no event. From 0.28.6 the SDK records it as a failed receive under the quote's id,
+for what the quote said would arrive, and emits `PaymentFailed` (the guide's `cross_chain.md`, Refunds
+and failures). History strikes its amount like any failed payment and reads "Refunded" when the info
+says the provider refunded the deposit, with the refund's transaction as a copy row when the provider
+names one (`refundTxHash`), since "Failed" alone would read as lost. The notice raises nothing for it,
+since nothing arrived. A refund goes to the source address only when that is safe, never to an
+exchange's address, so a failed exchange withdrawal becomes a manual case with the provider. Nothing in
+the UI promises otherwise.
 
 **On arrival** the received overlay shows the landed asset in its own unit, never its base units as
 sats, and the history detail shows a "From" row reading "USDT on Tron" and the funding transaction
@@ -436,8 +441,10 @@ on that chain, both read from `conversionInfo` (`Orchestra`).
   source;
 - a real cross-chain receive, with its arrival time, the real fee against the quote, and whether the
   overlay and the history source line show as tested. Two open questions ride on it, because the
-  provider's docs say a payer on Tron or BNB Chain needs a refund address, which the SDK does not
-  send, and that a route may return a deposit memo, which the SDK does not model.
+  provider's docs say a payer on Tron or BNB Chain needs a refund address, which the app does not
+  send, and that a route may return a deposit memo, which the SDK does not model;
+- a refunded or failed cross-chain receive as SDK 0.28.6 records it, read from its code and run only
+  against the double.
 
 The cross-chain send bounds are measured on the simulator against mainnet with SDK 0.26.0. They read
 live as "Between 1,200 sats and 190,176,396 sats" for USDC on Base, and an amount under the floor is

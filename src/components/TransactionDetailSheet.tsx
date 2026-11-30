@@ -285,6 +285,9 @@ function Detail({
               item.crossChain.txHash,
             )
           : null}
+        {item.crossChain?.refund?.txHash
+          ? copyRow('refundTx', t('history.detail.refundTxid'), item.crossChain.refund.txHash)
+          : null}
         {send?.txHash
           ? copyRow('sourceTx', t('history.detail.sourceTx', { chain: chainDisplayName(send.chain) }), send.txHash)
           : null}

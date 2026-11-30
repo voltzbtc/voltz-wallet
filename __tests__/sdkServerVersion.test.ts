@@ -5,13 +5,11 @@ import { join } from 'node:path'
 // is not compatible with an older server (`crates/breez-sdk/lnurl/README.md`). The server is deployed
 // apart from this repository, so nothing else here notices the app passing it. This pin is the server
 // version the app talks to, it moves only after the server does, and an SDK above it fails the suite.
-const LNURL_SERVER_VERSION = '0.25.0'
+const LNURL_SERVER_VERSION = '0.28.6'
 
 // The one pair allowed past the rule, spelled in full so it covers neither a newer SDK nor a newer
-// server. The app sends the description explicitly on every register and claim, so no name
-// registration depends on the newer server. Once the server reaches the SDK this goes back to null,
-// which the suite then asks for.
-const ACCEPTED_GAP: { sdk: string; server: string } | null = { sdk: '0.28.0', server: '0.25.0' }
+// server, and null while the server is level with or above the SDK, which the suite then asks for.
+const ACCEPTED_GAP = null as { sdk: string; server: string } | null
 
 const SDK = '@breeztech/breez-sdk-spark-react-native'
 const ROOT = join(__dirname, '..')

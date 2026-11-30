@@ -1887,6 +1887,8 @@ export async function sparkReceiveStable(routeId: string, amount: string): Promi
       feeMode: undefined,
       maxSlippageBps: undefined,
       targetOverpayBps: undefined,
+      // No refund address, as before 0.28.6: the receiver cannot know the payer's address on the other chain.
+      refundAddress: undefined,
     }),
   })
   const info = res.crossChainInfo
@@ -2784,14 +2786,6 @@ export const sparkLeafUnverified = (quote: SparkRecoverQuote): boolean =>
       leaf.reason.tag === SkippedLeafReason_Tags.OperatorsUnavailable,
   )
 
-// Whether the chain was read whole for this quote, or its figures rest on a read that failed.
-export function sparkQuoteReadChain(quote: SparkRecoverQuote): boolean {
-  const { unverifiedNodeIds, unverifiableConfirmedNodeIds } = quote.exitChainState
-  return (
-    unverifiedNodeIds.length === 0 && unverifiableConfirmedNodeIds.length === 0 && !sparkLeafUnverified(quote)
-  )
-}
-
 export type SparkFundingStrategy = CpfpFundingStrategy
 
 // 'all' reaches the leaves still in the balance, which is for the day the operators are gone. A repeat
@@ -3539,7 +3533,9 @@ function detailAsset(p: Payment): HistoryAsset | null {
 }
 
 // A cross-chain receive arrives as a plain transfer the SDK later annotates with its source. On a send
-// the same info names the destination, so it is read on receives only.
+// the same info names the destination, so it is read on receives only. One the provider refunded never
+// arrived: from SDK 0.28.6 it is a Failed receive under the quote's id, whose info carries the status and
+// the refund's transaction (cross_chain/orchestra/mod.rs, failed_receive_payment).
 function detailCrossChain(p: Payment): Pick<HistoryItem, 'crossChain'> {
   if (p.paymentType !== PaymentType.Receive) {
     return {}
@@ -3550,12 +3546,17 @@ function detailCrossChain(p: Payment): Pick<HistoryItem, 'crossChain'> {
     return {}
   }
   const o = info.inner
+  // The binding has the field from 0.28.6 on; the `in` keeps this compiling against 0.28.0, which lacks it.
+  const refundTxHash =
+    'refundTxHash' in o && typeof o.refundTxHash === 'string' && o.refundTxHash !== '' ? o.refundTxHash : undefined
+  const refunded = o.status === ConversionStatus.Refunded
   return {
     crossChain: {
       chain: o.chain,
       asset: o.asset,
       amountIn: o.assetAmountIn === undefined ? undefined : formatBaseUnitsExact(o.assetAmountIn, o.assetDecimals),
       txHash: o.externalTxHash,
+      ...(refunded ? { refund: refundTxHash === undefined ? {} : { txHash: refundTxHash } } : {}),
     },
   }
 }

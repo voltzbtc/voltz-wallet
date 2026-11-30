@@ -196,10 +196,14 @@ that after longer part of the fee can come out of what arrives (`introOpen`, `tr
 ## What goes out
 
 `ready` always. `unverified` only on a cooperative recovery: on a tree step the funding may be spent
-already, and only building again settles that, so a pass builds again once a quote shows a whole read
-of the chain, and sends the `ready` steps meanwhile. A build that still holds such a step never replaces
-a plan. A step with `cpfpTxHex` goes as a pair, any other alone. Sending twice is harmless, so a pass
-keeps no memory of what it sent.
+already. Up to SDK 0.28.0 only a new build settled such a step. From 0.28.6 a check marks a step
+`unverified` when a chain read it needed failed, and the next check reads the spend of every input again
+and replaces the status, or answers `redo` when an input went to another transaction in a block
+(`status_after_check` in `unilateral_exit.rs`; the guide's `recover_funds.md:286`: call
+`check_recover_funds` again once the chain service is healthy). So a pass sends the `ready` steps and
+leaves that step to the next check, with no new build and no question to the person, and a new build
+that holds such a step replaces a plan like any other. A step with `cpfpTxHex` goes as a pair, any other
+alone. Sending twice is harmless, so a pass keeps no memory of what it sent.
 
 `done` comes only from the SDK's verdict, however many steps read confirmed.
 
@@ -208,8 +212,11 @@ keeps no memory of what it sent.
 The fee address is the exit's working capital, not a place where money waits. A child has one output,
 its inputs less its fee, paid to the script of its first input, and the next child of the branch spends
 that change. The fan-out pays the same script, one output per branch. So with a plan alive what sits
-there is the input of a transaction still to come, and spending it elsewhere breaks that child: the
-check looks only at the first input and the anchor, so it answers `Valid` and the hosts refuse for good.
+there is the input of a transaction still to come, and spending it elsewhere breaks that child. Up to SDK
+0.28.0 the check looked only at the first input and the anchor, so it answered `Valid` and the hosts
+refused for good. From 0.28.6 it reads the spend of every input, the funding included, and answers
+`redo` once the spending transaction is in a block (Breez commit `b892ec21`), which is read in the SDK's
+code and not measured.
 The SDK hands back a child's hex and no txid, so no read of the address can tell change from a spare
 coin.
 
@@ -253,8 +260,9 @@ since a parser's limit is no reason to stop an exit.
 
 ## Starting over
 
-A pass builds again on a `redo`, on a kept recovery the SDK refuses as input, and on a tree step left
-`unverified`. Each prepares with `Specific`, naming the plan's leaves, at the higher of the plan's rate
+A pass builds again on a `redo` and on a kept recovery the SDK refuses as input. A tree step left
+`unverified` is no reason to since SDK 0.28.6, whose next check settles it (What goes out, above). Each
+prepares with `Specific`, naming the plan's leaves, at the higher of the plan's rate
 and the medium rate, since a lower one would lose the replacement on the network. The build takes the
 kept `fundingInputs` plus anything confirmed at the fee address, and the SDK follows spent funding to
 what it became, so a failed read of the address goes on with what is kept. `All` and `RecoverableOnly`
@@ -378,7 +386,9 @@ Not measured:
 - what the operators do with a leaf whose parent is already on the chain, and a payment from another
   device with the same words spending a leaf already on its way out;
 - a fee that falls short (`InsufficientCpfpFunds`, Pay more), a build the SDK asks to redo, and the
-  operators' own version of a step left waiting past its timelock.
+  operators' own version of a step left waiting past its timelock;
+- a tree step a check leaves `unverified` and the next check settles, handled as the 0.28.6 guide says
+  and run only against the double, on no device.
 
 The plan file was run once through the binding's real converters, with the generated module under Jest
 and only its string functions stubbed: a plan read back from disk lowers to the same size as the

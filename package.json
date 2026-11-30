@@ -1,6 +1,6 @@
 {
   "name": "VoltzWallet",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "private": true,
   "license": "SEE LICENSE IN LICENSE",
   "scripts": {
@@ -15,7 +15,7 @@
     "smoke": "node scripts/device-smoke.mjs"
   },
   "dependencies": {
-    "@breeztech/breez-sdk-spark-react-native": "^0.28.0",
+    "@breeztech/breez-sdk-spark-react-native": "^0.28.6",
     "@callstack/liquid-glass": "^0.8.0",
     "@noble/curves": "2.2.0",
     "@noble/hashes": "^1.8.0",

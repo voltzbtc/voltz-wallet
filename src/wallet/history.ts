@@ -340,6 +340,10 @@ export function conversionStatusText(status: HistoryConversionStatus, t: Transla
 // Shared by the History list, the asset screen and the detail, which must not name the same state
 // differently.
 export function historyStatusText(item: HistoryItem, t: Translate): string {
+  // A refunded cross-chain receive is stored as a failed one, which alone would read as lost.
+  if (item.direction === 'received' && item.crossChain?.refund) {
+    return conversionStatusText('refunded', t)
+  }
   const undelivered = item.direction === 'converted' ? item.conversion?.status : item.delivery
   const refund = undelivered === 'refundPending' || undelivered === 'refunded'
   return conversionStatusText(refund ? undelivered : item.status, t)

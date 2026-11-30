@@ -105,8 +105,8 @@ android {
         applicationId "app.usevoltz"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 25
-        versionName "1.0.4"
+        versionCode 26
+        versionName "1.0.5"
     }
     signingConfigs {
         debug {

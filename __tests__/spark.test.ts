@@ -104,7 +104,7 @@ import { ensureRegistered, getActiveWalletId } from '../src/wallet/walletRegistr
 import { loadPassphraseFor } from '../src/wallet/seed'
 import { fingerprintFromMnemonic, fingerprintFromMnemonicAsync } from '../src/wallet/fingerprint'
 import { DEPIX, STABLE_BALANCE_LABEL, USDB } from '../src/wallet/tokens'
-import { crossChainArrival } from '../src/wallet/history'
+import { crossChainArrival, historyStatusText } from '../src/wallet/history'
 import { effectiveConvertCostPct, fromBaseUnits, SPARK_BTC } from '../src/wallet/sparkConvert'
 
 jest.mock('../src/config', () => ({
@@ -4555,6 +4555,124 @@ describe('cross-chain receive', () => {
     expect(btcLanding.direction).toBe('received')
     expect(crossChain.crossChain).toEqual({ chain: 'tron', asset: 'USDT', amountIn: '50.21', txHash: 'tronhash123' })
     expect(amm.crossChain).toBeUndefined()
+  })
+
+  // Shaped after failed_receive_payment (cross_chain/orchestra/mod.rs, SDK 0.28.6): nothing arrived over
+  // Spark, so the record is a Failed receive under the quote's id, for what the quote said would arrive,
+  // a token landing with an empty tx hash, and the order's status and refund on the info.
+  describe('a cross-chain receive the provider did not deliver', () => {
+    const info = (status: number, refundTxHash: string | undefined) => ({
+      tag: 'Orchestra',
+      inner: {
+        orderId: 'o9', quoteId: 'quote-9', readToken: undefined, chain: 'tron', chainId: undefined, asset: 'USDT',
+        recipientAddress: 'spark1me', assetAmountIn: 50_210_000n, estimatedOut: 49_990_000n,
+        deliveredAmount: undefined, externalTxHash: 'trondeposit9', refundTxHash, status,
+        feeAmount: undefined, serviceFeeAmount: undefined, serviceFeeAsset: undefined,
+        serviceFeeAssetDecimals: undefined, assetDecimals: 6, assetContract: 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t',
+      },
+    })
+    const REFUNDED = 4
+    const FAILED = 2
+    const key = (name: string) => name
+    const tokenLanding = (conversionInfo: unknown) => ({
+      id: 'quote-9',
+      paymentType: PaymentType.Receive,
+      status: 2,
+      amount: 49_990_000n,
+      fees: 0n,
+      timestamp: 1_700_000_500n,
+      method: 2,
+      details: {
+        tag: 'Token',
+        inner: {
+          metadata: { identifier: USDB.identifier, ticker: 'USDB', decimals: 6 },
+          txHash: '',
+          txType: 0,
+          invoiceDetails: undefined,
+          conversionInfo,
+        },
+      },
+      conversionDetails: undefined,
+    })
+    const btcLanding = (conversionInfo: unknown) => ({
+      id: 'quote-10',
+      paymentType: PaymentType.Receive,
+      status: 2,
+      amount: 52_000n,
+      fees: 0n,
+      timestamp: 1_700_000_600n,
+      method: 1,
+      details: { tag: 'Spark', inner: { invoiceDetails: undefined, htlcDetails: undefined, conversionInfo } },
+      conversionDetails: undefined,
+    })
+
+    test('a refund reads as refunded on both landings, and carries its transaction', async () => {
+      sdk.listPayments.mockResolvedValue({
+        payments: [tokenLanding(info(REFUNDED, 'tronrefund9')), btcLanding(info(REFUNDED, 'tronrefund10'))],
+      })
+      const items = await sparkListHistory()
+      for (const item of items) {
+        expect(item).toMatchObject({ direction: 'received', status: 'failed' })
+        expect(historyStatusText(item, key)).toBe('history.conversionRefunded')
+        expect(item.conversion).toBeUndefined()
+        expect(item.txId).toBeUndefined()
+      }
+      expect(items.map(item => item.crossChain?.refund)).toEqual([{ txHash: 'tronrefund9' }, { txHash: 'tronrefund10' }])
+      expect(items[0].crossChain).toMatchObject({ chain: 'tron', asset: 'USDT', amountIn: '50.21', txHash: 'trondeposit9' })
+    })
+
+    test('a refund with no transaction named yet, or an empty one, still reads as refunded and names none', async () => {
+      sdk.listPayments.mockResolvedValue({
+        payments: [tokenLanding(info(REFUNDED, undefined)), btcLanding(info(REFUNDED, ''))],
+      })
+      const items = await sparkListHistory()
+      expect(items.map(item => item.crossChain?.refund)).toEqual([{}, {}])
+      expect(items.map(item => historyStatusText(item, key))).toEqual([
+        'history.conversionRefunded',
+        'history.conversionRefunded',
+      ])
+    })
+
+    test('a failure with no refund stays failed and carries no refund', async () => {
+      sdk.listPayments.mockResolvedValue({ payments: [tokenLanding(info(FAILED, undefined))] })
+      const [item] = await sparkListHistory()
+      expect(item.status).toBe('failed')
+      expect(item.crossChain?.refund).toBeUndefined()
+      expect(historyStatusText(item, key)).toBe('history.failedStatus')
+    })
+
+    // The SDK reads the record back with a cross-chain step rebuilt from the info, which is not the
+    // wallet converting its own balance.
+    test('the step the SDK rebuilds from the info changes none of it', async () => {
+      const step = {
+        provider: 1,
+        status: REFUNDED,
+        from: {
+          chain: { tag: 'External', inner: { name: 'tron', chainId: undefined } },
+          asset: { ticker: 'USDT', identifier: 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t', decimals: 6 },
+          amount: 50_210_000n,
+          fee: 0n,
+        },
+        to: { chain: { tag: 'Spark' }, asset: { ticker: 'USDB', identifier: USDB.identifier, decimals: 6 }, amount: 49_990_000n, fee: 0n },
+        amountAdjustment: undefined,
+      }
+      sdk.listPayments.mockResolvedValue({
+        payments: [{ ...tokenLanding(info(REFUNDED, 'tronrefund9')), conversionDetails: { status: REFUNDED, conversions: [step] } }],
+      })
+      const [item] = await sparkListHistory()
+      expect(item).toMatchObject({ direction: 'received', status: 'failed', crossChain: { refund: { txHash: 'tronrefund9' } } })
+      expect(item.conversion).toBeUndefined()
+    })
+
+    test.each([
+      ['refunded', REFUNDED],
+      ['failed', FAILED],
+    ])('the %s record raises no arriving notice, only takes its own pill down', (_name, status) => {
+      for (const payment of [tokenLanding(info(status, 'x')), btcLanding(info(status, 'x'))]) {
+        const update = receiveUpdateFromEvent({ tag: SdkEvent_Tags.PaymentFailed, inner: { payment } } as never)
+        expect(update).toEqual({ id: payment.id, stage: 'failed', sat: Number(payment.amount) })
+      }
+    })
   })
 
   // On a send the Orchestra info names the destination, which a "From" row would present as the source.
