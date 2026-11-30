@@ -6,8 +6,8 @@ on the device. The Spark network and the SDK have a trust model of their own, do
 <https://sdk-doc-spark.breez.technology/>. This page states what the optional server side that
 serves lightning addresses can and cannot do, and closes with the parts that sit outside it,
 namely passkey wallets, the update notice, the emergency exit relay, payment notices, the stable
-balance rewards, the transport to the gateway and iOS backups. Each of those names at its start the
-release it applies from.
+balance rewards, buying bitcoin, the transport to the gateway and iOS backups. Each of those names at
+its start the release it applies from.
 
 ## When there is a server side at all
 
@@ -251,6 +251,39 @@ Opening the stable balance screen reads the wallet's USDB rewards from Flashnet
 identity public key. Try again on the screen sends both again. Flashnet learns that key, the IP
 address of the device and the time, so it can tie the key to that address. The requests carry
 nothing that signs or spends, and the project receives nothing of them.
+
+## Buying bitcoin
+
+Applies from the first release built on Breez SDK 0.28.6.
+
+Buy (`BuyScreen`) asks the SDK for a Moonpay link (`sparkBuyBitcoinUrl` in `src/wallet/spark.ts`) and
+opens it in the system browser. The project runs nothing on this path and receives nothing of it.
+What the SDK sends was read in its code at the 0.28.6 tag (`common/src/buy/moonpay.rs`,
+`common/src/breez_server.rs`, `core/src/sdk/buy.rs`), not captured on the wire.
+
+- **Two address lookups.** The SDK sends a plain HTTPS GET to `wimi4.breez.technology` and another
+  to `wimi6.breez.technology`, in parallel and each with a five second limit, and they answer the
+  device's public IPv4 and IPv6 address. Breez learns those addresses and the time.
+- **One signing call to Breez.** The SDK then calls `SignUrl` on Breez's server
+  (`bs1.breez.technology`) with the app's Breez API key as a bearer `authorization` header, the
+  Moonpay query (the wallet's static Bitcoin deposit address, the currency, the colour, the theme,
+  the redirect address and, when an amount is given, which Buy does not do, the amount), the two IP
+  addresses, and the wallet's Spark identity public key. A lookup that failed goes as an empty
+  string. Breez can thus tie the wallet's identity key and deposit address to the device's
+  addresses and to the app's key.
+- **What the signed link carries.** According to Breez's commits (`18e685ad`, `bbfb5059`), since the
+  server's code is not in the SDK, the server adds `allowedIpAddress` from those addresses and an
+  `externalTransactionId` built from the API key's certificate serial and that public key. An id
+  built that way can let Moonpay link the purchases of one wallet.
+- **The browser.** The browser then sends the whole link to Moonpay with its own IP address, and what
+  the person enters on Moonpay's page goes to Moonpay, which the app never sees.
+
+No seed or private key is involved, and no card, bank or identity detail passes through the app or
+Breez. The bitcoin bought arrives at the wallet's own deposit address.
+
+From 0.28.6 the SDK also sends the API key as a bearer header on every call to Breez's server, the
+fiat rates the app reads included (Breez commit `1a10a657`), so Breez can tie those calls to this
+app's key as well as to the IP address they come from.
 
 ## Transport to the gateway
 
