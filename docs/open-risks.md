@@ -13,7 +13,7 @@ former operator does not spend rests on it having deleted its old share. Spark i
 operational promise" rather than a cryptographic guarantee
 (https://www.spark.money/research/statechains-bitcoin-scaling-deep-dive).
 
-The way out is the unilateral exit. The installed binding (0.28.6, with the same exit types as 0.28.0) exposes it as `prepareRecoverFunds`,
+The way out is the unilateral exit. The installed binding (0.29.0, with the same exit types as 0.28.0) exposes it as `prepareRecoverFunds`,
 `recoverFunds` and `checkRecoverFunds`, which replaced `prepareUnilateralExit`, and keeps
 `exportUnilateralExitState`.
 

@@ -136,7 +136,7 @@ without one.
 
 ## Only the first `Synced` says the wallet itself synced
 
-From 0.28.0, and unchanged at 0.28.6, the SDK holds back its first `SdkEvent::Synced` until the wallet part of a sync has
+From 0.28.0, and unchanged at 0.29.0, the SDK holds back its first `SdkEvent::Synced` until the wallet part of a sync has
 succeeded and, when real-time sync is on, until an incoming real-time sync has reported or failed
 (`crates/breez-sdk/core/src/events.rs`, lines 442 to 456, the condition at 447 to 451). Every later
 one is sent when any part of a sync succeeded, the wallet, the wallet state, the deposits or the
