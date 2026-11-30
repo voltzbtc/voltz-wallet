@@ -67,6 +67,14 @@ jobs:
           distribution: temurin
           java-version: '21'
 
+      # The hosted image leaves about 14 GB free, and four ABIs of native builds, the Gradle caches and
+      # node_modules outgrow it; toolchains this build never uses go first.
+      - name: room on the runner's disk
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/node_modules /opt/ghc /usr/local/.ghcup /usr/share/swift \
+            /usr/local/share/boost /usr/local/share/powershell /usr/local/share/chromium /opt/hostedtoolcache/CodeQL
+          df -h / | tail -1
+
       - name: Android SDK packages the build pins
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
@@ -103,7 +111,16 @@ jobs:
 
       - name: gradle bundleRelease assembleRelease
         working-directory: android
-        run: ./gradlew --no-daemon -Pkotlin.compiler.execution.strategy=in-process bundleRelease assembleRelease
+        # More heap than the 2 GB gradle.properties sets, for packaging the universal APK, and the stack
+        # trace, so a failed task names its cause in the log.
+        run: |
+          ./gradlew --no-daemon --stacktrace -Pkotlin.compiler.execution.strategy=in-process \
+            "-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -XX:+HeapDumpOnOutOfMemoryError" \
+            bundleRelease assembleRelease
+
+      - name: disk after the build
+        if: always()
+        run: df -h / | tail -1
 
       - name: outputs
         run: |
