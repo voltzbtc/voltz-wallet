@@ -1,6 +1,6 @@
 PODS:
   - boost (1.84.0)
-  - BreezSdkSparkReactNative (0.28.6):
+  - BreezSdkSparkReactNative (0.29.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -3621,7 +3621,7 @@ EXTERNAL SOURCES:
 
 SPEC CHECKSUMS:
   boost: 7e761d76ca2ce687f7cc98e698152abd03a18f90
-  BreezSdkSparkReactNative: 0f15ddce046deccfd4d329353cc35c8715d6c1bd
+  BreezSdkSparkReactNative: 801161a59e8c41452423e85bb76abff46f63db98
   BVLinearGradient: cb006ba232a1f3e4f341bb62c42d1098c284da70
   DoubleConversion: cb417026b2400c8f53ae97020b2be961b59470cb
   fast_float: b32c788ed9c6a8c584d114d0047beda9664e7cc6

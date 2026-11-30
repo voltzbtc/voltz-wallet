@@ -5,7 +5,7 @@ import { join } from 'node:path'
 // is not compatible with an older server (`crates/breez-sdk/lnurl/README.md`). The server is deployed
 // apart from this repository, so nothing else here notices the app passing it. This pin is the server
 // version the app talks to, it moves only after the server does, and an SDK above it fails the suite.
-const LNURL_SERVER_VERSION = '0.28.6'
+const LNURL_SERVER_VERSION = '0.29.0'
 
 // The one pair allowed past the rule, spelled in full so it covers neither a newer SDK nor a newer
 // server, and null while the server is level with or above the SDK, which the suite then asks for.

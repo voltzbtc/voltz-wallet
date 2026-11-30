@@ -2996,6 +2996,44 @@ describe('sparkInspectDestination', () => {
     expect(fieldsOf(filter)).toStrictEqual({ addressDetails: details, deliveryMethod: undefined })
   })
 
+  // The SDK lists only dollar stablecoins today, and quotes any other asset with a fee of 0 and the
+  // provider's fee inside amountIn, which the review would state as the delivery fee. The app's own
+  // list holds even if the SDK's widens.
+  test('a send offers no route whose asset is not USDC, USDT or USDT0', async () => {
+    sdk.parse.mockResolvedValue({ tag: 'CrossChainAddress', inner: [{ address: '0xPayee' }] })
+    sdk.getCrossChainRoutes.mockResolvedValue([
+      { ...orchestraPair, chain: 'ethereum', asset: 'ETH', decimals: 18, chainId: '1', contractAddress: undefined },
+      { ...orchestraPair, chain: 'base', asset: 'cbBTC', decimals: 8, chainId: '8453', contractAddress: '0xcbB7' },
+      orchestraPair,
+    ])
+
+    const routes = (await sparkInspectDestination('0xPayee')).routes ?? []
+
+    expect(routes).toHaveLength(1)
+    expect(routes[0]).toMatchObject({ chain: 'tron', asset: 'USDT', decimals: 6, provider: 'orchestra' })
+  })
+
+  test('USDC, USDT and USDT0 routes are offered as before, whatever case the provider spells them in', async () => {
+    sdk.parse.mockResolvedValue({ tag: 'CrossChainAddress', inner: [{ address: '0xPayee' }] })
+    sdk.getCrossChainRoutes.mockResolvedValue([
+      { ...orchestraPair, chain: 'base', asset: 'USDC', chainId: '8453' },
+      { ...orchestraPair, chain: 'tron', asset: 'usdt' },
+      { ...boltzPair, asset: 'USDT0' },
+    ])
+
+    const routes = (await sparkInspectDestination('0xPayee')).routes ?? []
+
+    expect(routes).toMatchObject([
+      { chain: 'base', asset: 'USDC', provider: 'orchestra', minSat: 1200 },
+      { chain: 'tron', asset: 'usdt', provider: 'orchestra', minSat: 1200 },
+      { chain: 'arbitrum', asset: 'USDT0', provider: 'boltz', minSat: undefined },
+    ])
+    sdk.prepareSendPayment.mockResolvedValue({ paymentMethod: { tag: 'CrossChainAddress', inner: {} }, amount: 1n })
+    for (const route of routes) {
+      await expect(sparkPrepareCrossChainSend(route.id, 1, 'sats')).resolves.toMatchObject({ asset: route.asset })
+    }
+  })
+
   test('an address whose routes cannot be fetched is still cross-chain, with none', async () => {
     sdk.parse.mockResolvedValue({ tag: 'CrossChainAddress', inner: [{ address: '0xdeadbeef' }] })
     sdk.getCrossChainRoutes.mockRejectedValue(new Error('provider unreachable'))
