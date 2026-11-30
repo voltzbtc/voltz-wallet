@@ -2996,8 +2996,9 @@ describe('sparkInspectDestination', () => {
     expect(fieldsOf(filter)).toStrictEqual({ addressDetails: details, deliveryMethod: undefined })
   })
 
-  // The SDK prices only dollar stablecoins, and on any other asset it answers a fee of 0 with the
-  // provider's fee inside amountIn, which the review would state as the delivery fee.
+  // The SDK lists only dollar stablecoins today, and quotes any other asset with a fee of 0 and the
+  // provider's fee inside amountIn, which the review would state as the delivery fee. The app's own
+  // list holds even if the SDK's widens.
   test('a send offers no route whose asset is not USDC, USDT or USDT0', async () => {
     sdk.parse.mockResolvedValue({ tag: 'CrossChainAddress', inner: [{ address: '0xPayee' }] })
     sdk.getCrossChainRoutes.mockResolvedValue([

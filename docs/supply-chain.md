@@ -154,6 +154,17 @@ Four checks stand in for the seven days. The figures below are from applying the
 A passing check here says the release is what Breez published. It says nothing about whether Breez's
 own accounts were compromised in the last day, which is the one thing only time answers.
 
+Skips so far:
+
+- **0.26.0**, one day after its release, with the four checks above.
+- **0.29.0**, three days after its release (27/11/2026), for its fixes to leaf handling on a cancel and
+  to iOS passkey ceremonies. The package differs from 0.28.6 only in its version, the two native
+  checksums, the generated bindings and `ios/PasskeyAssertionCore.swift`, which matches the source at
+  the tag; `postinstall.sh` and the podspec are unchanged. It has the same publisher as 0.28.6, both
+  native archives match their declared checksums against a negative control, and the lock's
+  integrity matches the tarball that was diffed. Its tag commit is unsigned and has no GitHub release,
+  which the diff read above stands in for.
+
 ## Incident response for a worm of this kind
 
 1. `grep` every lockfile for the affected `name-version` strings.
