@@ -271,10 +271,13 @@ What the SDK sends was read in its code at the 0.28.6 tag (`common/src/buy/moonp
   addresses, and the wallet's Spark identity public key. A lookup that failed goes as an empty
   string. Breez can thus tie the wallet's identity key and deposit address to the device's
   addresses and to the app's key.
-- **What the signed link carries.** According to Breez's commits (`18e685ad`, `bbfb5059`), since the
-  server's code is not in the SDK, the server adds `allowedIpAddress` from those addresses and an
-  `externalTransactionId` built from the API key's certificate serial and that public key. An id
-  built that way can let Moonpay link the purchases of one wallet.
+- **What the signed link carries.** The server's code is not in the SDK, so this part was measured on
+  30/11/2026 on a link signed for a throwaway wallet: Breez adds `allowedIpAddress`, an opaque
+  base64 value of 32 bytes that does not show the address in the clear, and `externalTransactionId`,
+  three values separated by commas of which the middle one is the wallet's Spark identity public key
+  in the clear. Moonpay, and anything that records the link (the browser's history included), can
+  therefore link every purchase of one wallet to its public identity key. Moonpay's page accepted
+  that link from the same public address it was signed for.
 - **The browser.** The browser then sends the whole link to Moonpay with its own IP address, and what
   the person enters on Moonpay's page goes to Moonpay, which the app never sees.
 
