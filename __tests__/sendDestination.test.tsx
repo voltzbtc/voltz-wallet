@@ -10,6 +10,7 @@ import { ChunkedAddress } from '../src/components/ChunkedAddress'
 import { GradientButton } from '../src/components/GradientButton'
 import { ReceivedOverlay } from '../src/components/ReceivedOverlay'
 import { SaveContactSheet } from '../src/components/SaveContactSheet'
+import { SparkNameReadTimeout } from '../src/wallet/errors'
 import { Skeleton } from '../src/components/Skeleton'
 import { Touch } from '../src/components/Touch'
 import {
@@ -832,6 +833,20 @@ describe('a BIP-353 name', () => {
     expect(texts(tree)).toContain(i18n.t(key))
     expect(sparkPrepareSend).not.toHaveBeenCalled()
     expect(sparkParseLnurlPay).not.toHaveBeenCalled()
+  })
+
+  // The read kept for the review can lapse before the LNURL step asks again, and that step's own limit
+  // is the same refusal, never a review that failed or a connection called down (B4).
+  test('a name read past its limit at the LNURL step is refused as at the review', async () => {
+    inspect.mockResolvedValue({ kind: 'lightningAddress' })
+    jest.mocked(sparkParseLnurlPay).mockRejectedValue(new SparkNameReadTimeout())
+    mockRouteParams = { destination: 'matt@twelve.cash', picked: 1 }
+    const tree = await render()
+
+    expect(texts(tree)).toContain(i18n.t('send.nameTimedOut'))
+    expect(texts(tree)).not.toContain(i18n.t('send.reviewFailed'))
+    expect(texts(tree)).not.toContain(offline)
+    expect(sparkPrepareLnurlPay).not.toHaveBeenCalled()
   })
 
   test('a name answered after the text moved on is dropped', async () => {

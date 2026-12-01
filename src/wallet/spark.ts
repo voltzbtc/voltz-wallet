@@ -128,7 +128,7 @@ import type {
   PaymentMethod,
 } from './payment'
 import { PRIMARY_ID, loadPassphraseFor, loadSeedFor } from './seed'
-import { ReceiveHeldByExit, SpendHeldByExit, errorKind, sdkWords } from './errors'
+import { ReceiveHeldByExit, SparkNameReadTimeout, SpendHeldByExit, errorKind, sdkWords } from './errors'
 import { exitHoldOnSigner } from './exitHold'
 import { couldBeAddress, defaultAddressDescription, lnurlText, randomUsername } from './lnaddress'
 import { ensureRegistered, getActiveWalletId } from './walletRegistry'
@@ -1400,13 +1400,6 @@ function kindOfRefusal(cause: unknown, input: string): SparkDestinationKind {
 // kept, so the next ask reads again. Other text parses offline, or as a URL whose answer is a handle.
 const NAME_READ_LIMIT_MS = 10_000
 const NAME_READ_KEPT_MS = 60_000
-
-export class SparkNameReadTimeout extends Error {
-  constructor() {
-    super('name read timed out')
-    this.name = 'SparkNameReadTimeout'
-  }
-}
 
 type NameRead = { sdk: BreezSdkInterface; at: number; read: Promise<InputType> }
 const nameReads = new Map<string, NameRead>()

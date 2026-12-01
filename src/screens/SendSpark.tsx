@@ -803,7 +803,9 @@ export function SendSpark(): React.JSX.Element {
       if (code === 'feeIncreased') {
         setRetryable({ dest, amount, comment, spendAll, amountToken, dollarBalance })
       }
-      setError(code === 'unknown' ? t('send.reviewFailed') : t(`errors.${code}`))
+      // A name read that ran out at the LNURL step is refused as one that ran out at the review.
+      const key = code === 'nameTimedOut' ? walletErrorKey(code) : `errors.${code}`
+      setError(code === 'unknown' ? t('send.reviewFailed') : t(key))
     } finally {
       if (!replaced()) {
         setPreparing(false)

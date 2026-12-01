@@ -21,6 +21,7 @@ export type WalletErrorCode =
   | 'receiveHeldUnread'
   | 'lnurlRefused'
   | 'balanceSettling'
+  | 'nameTimedOut'
   | 'unknown'
 
 // What spark.ts throws before it signs a spend while the signing wallet holds an emergency exit that is
@@ -47,6 +48,15 @@ export class ReceiveHeldByExit extends Error {
   }
 }
 
+// What spark.ts throws when a name read has not answered within its limit, which says nothing about
+// the name. Only the LNURL step reaches a screen with it, since Classify and the review catch it.
+export class SparkNameReadTimeout extends Error {
+  constructor() {
+    super('name read timed out')
+    this.name = 'SparkNameReadTimeout'
+  }
+}
+
 // The key a screen says a code with. The two exit holds speak of payments and conversions, since this
 // reaches Convert, the dollar switch and the purchases; Send draws its own lines for a hold and never
 // says one through here.
@@ -62,6 +72,10 @@ export function walletErrorKey(code: WalletErrorCode): string {
   }
   if (code === 'receiveHeldUnread') {
     return 'emergencyExit.receiveHeldUnread'
+  }
+  // Said as Send refuses a name read past its limit, at whichever step it ran out.
+  if (code === 'nameTimedOut') {
+    return 'send.nameTimedOut'
   }
   return `errors.${code}`
 }
@@ -138,6 +152,10 @@ export function classifyWalletError(cause: unknown): WalletErrorCode {
   }
   if (cause instanceof ReceiveHeldByExit) {
     return cause.hold === 'exit' ? 'receiveHeld' : 'receiveHeldUnread'
+  }
+  // Ahead of the text rules, whose 'timeout' would take the class name for a connection that is down.
+  if (cause instanceof SparkNameReadTimeout) {
+    return 'nameTimedOut'
   }
   if (isDeleted(cause)) {
     return 'deleted'
