@@ -197,8 +197,10 @@ from `Cargo.lock` with `--locked` and a pinned toolchain (`RUST_TOOLCHAIN`): the
 (device, and a simulator slice for arm64 and x86_64) and `libvoltz_dnssec.so` for the four ABIs of
 `reactNativeArchitectures` on Linux, with the NDK of `android/build.gradle`. It fails when an Android
 library is not aligned to 16 KB pages, which Google Play asks of apps targeting Android 15, or does
-not export its JNI entry points. Every run uploads the files with their SHA-256; only a push to `main`
-publishes them, as the release `dnssec-<crate version>-<short sha>`.
+not export the JNI entry point of every `external fun` in `VoltzDnssecLib.kt`, which the JVM looks up
+only at the first call. Every run uploads the files with their SHA-256; only a push to `main` that
+changes `native/dnssec` or the workflow publishes them, as the release
+`dnssec-<crate version>-<short sha>`.
 
 **Beside the SDK on iOS.** The Breez SDK's binding is a static Rust library too, with its own std, and
 two such archives in one binary both define `_rust_eh_personality`, so the app would not link.
@@ -207,8 +209,10 @@ are the functions of `voltz_dnssec.h`, which leaves everything else local to it.
 links `native/dnssec/ios/probe.c` against that xcframework and the SDK's, the version
 `package-lock.json` pins, fetched and checked by the lock's hash and the package's own, for the device
 and both simulator architectures in both orders, and runs it on a simulator; a failed link fails the
-run. Android needs none of this, since each `.so` is a shared library with its own symbols. A bump of
-the SDK runs the workflow by hand (`workflow_dispatch`), which builds and checks without publishing.
+run. Android needs none of this, since each `.so` is a shared library with its own symbols. A change
+of `package-lock.json` runs the workflow too, so a bump of the SDK checks the link before it merges;
+on `main` such a change alone publishes nothing. A run by hand (`workflow_dispatch`) builds and checks
+without publishing.
 
 **How they are checked.** `npm run setup` ends with `scripts/dnssec-artifacts.mjs`, which installs
 what `native/dnssec/artifacts.json` pins and nothing else:
@@ -231,8 +235,11 @@ A build without the files is a supported state. Android refuses every call with 
 reads names as it did before the verifier. Installing the pod adds `VoltzDnssec` to
 `ios/Podfile.lock`, so the commit that first pins a release runs `pod install` and carries that change.
 
-**Pinning a release.** After the workflow publishes a release from `main`, compare its `SHA256SUMS`
-with the hashes the same run printed and uploaded, write the tag and the five hashes into
+**Pinning a release.** After the workflow publishes a release from `main`, check that the commit it
+was built from is on `main`: read it with `gh release view <tag> --json targetCommitish` (the tag ends
+in its short sha) and run `git fetch origin main && git merge-base --is-ancestor <sha> origin/main`,
+since a release made from any other commit did not come from the reviewed source. Then compare its
+`SHA256SUMS` with the hashes the same run printed and uploaded, write the tag and the five hashes into
 `artifacts.json`, and run `npm run setup`. The pin is a reviewed commit like any other dependency
 change; a release nobody pinned reaches no build.
 
