@@ -9,6 +9,7 @@ import { fingerprintFromMnemonic } from '../src/wallet/fingerprint'
 import { formatFingerprint } from '../src/wallet/walletIdentity'
 import { saveWalletMeta } from '../src/wallet/walletMeta'
 import RNFS from 'react-native-fs'
+import * as Keychain from 'react-native-keychain'
 import { GradientButton } from '../src/components/GradientButton'
 import { isUnconfirmed, markUnconfirmed } from '../src/wallet/backupMark'
 import { answerQuiz, missQuiz, onQuiz } from './support/backupQuiz'
@@ -73,6 +74,12 @@ beforeEach(() => {
   jest.mocked(getActiveWalletId).mockResolvedValue('primary')
   jest.mocked(loadSeedFor).mockImplementation(async id => SEEDS[id] ?? null)
   jest.mocked(loadPassphraseFor).mockResolvedValue(undefined)
+  // The PIN the keypad double types, which the guard checks again; biometric unlock was never on.
+  jest
+    .mocked(Keychain.getGenericPassword)
+    .mockImplementation(async options =>
+      options?.service === 'com.voltz.wallet.pin' ? ({ username: 'pin', password: '123456' } as never) : (false as never),
+    )
 })
 
 async function startCheck(tree: ReactTestRenderer.ReactTestRenderer): Promise<void> {

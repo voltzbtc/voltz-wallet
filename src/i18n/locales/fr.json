@@ -292,7 +292,14 @@
     "biometric": "Biométrie",
     "biometricTitle": "Confirmez votre PIN",
     "lnAddress": "Adresse Lightning",
-    "stableBalance": "Portefeuille en dollars"
+    "stableBalance": "Portefeuille en dollars",
+    "biometricWaitHint": "Si la biométrie est désactivée, la réactiver demande une attente d'une heure. Changer votre PIN la désactive.",
+    "biometricOffTitle": "Désactiver la biométrie ?",
+    "biometricOffBody": "La réactiver demandera une attente d'une heure, tout comme voir votre phrase de récupération.",
+    "biometricOffConfirm": "Désactiver",
+    "changePinConfirmTitle": "Changer votre PIN ?",
+    "changePinBiometricBody": "Changer votre PIN désactive la biométrie. La réactiver demandera une attente d'une heure.",
+    "biometricOffFailed": "La biométrie n'a pas pu être désactivée sur ce téléphone. Réessayez."
   },
   "recovery": {
     "warning": "Ne partagez jamais votre phrase de récupération. Quiconque la possède contrôle vos fonds.",
@@ -1308,5 +1315,27 @@
     "restore": "Un portefeuille qui était déjà sur cet appareil revient avec sa phrase de récupération.",
     "contest": "Si votre âge est incorrect, corrigez-le dans votre compte de la boutique d'applications, puis rouvrez Voltz.",
     "purchase": "Les achats sont réservés aux 18 ans et plus. Si votre âge est incorrect, corrigez-le dans votre compte de la boutique d'applications, puis rouvrez Voltz."
+  },
+  "wordsGuard": {
+    "biometricPrompt": "Confirmez que c'est bien vous pour voir la phrase de récupération",
+    "notConfirmedTitle": "Impossible de confirmer que c'est vous",
+    "notConfirmedBody": "Rien n'a été affiché. Réessayez avec votre visage ou votre empreinte, ou utilisez une attente d'une heure puis votre PIN.",
+    "useWait": "Utiliser l'attente d'une heure"
+  },
+  "securityWait": {
+    "wordsTitle": "Votre phrase de récupération demande une attente d'une heure",
+    "wordsBody": "La biométrie est désactivée pour Voltz sur ce téléphone, donc la phrase de récupération s'ouvre une heure après votre demande, avec votre PIN. Si quelqu'un d'autre a votre téléphone et votre PIN, cette heure vous laisse le temps d'agir.",
+    "biometricTitle": "Réactiver la biométrie prend une heure",
+    "biometricBody": "La biométrie a déjà été activée pour Voltz sur ce téléphone, donc la réactiver demande une attente d'une heure et votre PIN. Un visage ou une empreinte qu'une autre personne ajoute à ce téléphone n'ouvre pas Voltz tout de suite.",
+    "start": "Commencer l'attente d'une heure",
+    "expired": "Votre dernière attente s'est refermée une heure après sa fin. Commencez-en une nouvelle pour continuer.",
+    "wordsRunningTitle": "Votre phrase de récupération s'ouvre à {{time}}",
+    "biometricRunningTitle": "Vous pourrez activer la biométrie à {{time}}",
+    "runningBody": "Revenez après cette heure et saisissez votre PIN. Cela reste ouvert pendant une heure. Redémarrer le téléphone impose d'attendre au moins une heure de plus.",
+    "restarted": "Le téléphone a redémarré, donc l'attente a recommencé.",
+    "cancel": "Annuler l'attente",
+    "wordsReadFailed": "Impossible de vérifier comment ce téléphone protège la phrase de récupération, donc rien n'a été affiché. Réessayez.",
+    "biometricReadFailed": "Impossible de vérifier comment ce téléphone protège la biométrie, donc rien n'a été activé. Réessayez.",
+    "writeFailed": "L'attente n'a pas pu être enregistrée sur ce téléphone. Réessayez."
   }
 }

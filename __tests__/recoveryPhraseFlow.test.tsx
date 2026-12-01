@@ -422,11 +422,10 @@ test('the gate of the recovery phrase offers no way out of a forgotten PIN', asy
   await unmount(tree)
 })
 
-// A biometric can be released by what the phone's passcode alone can do: enrolling another face or
-// finger on iOS, and on Android a key that opened for seconds after any unlock. The words are the
-// wallet, so the screen asks for the typed PIN even with biometric unlock on, and never raises the
-// prompt.
-test('the words need the typed PIN even with biometric unlock on', async () => {
+// The words are the wallet, so the keypad never takes a biometric in place of the typed PIN, and
+// nothing behind a biometric prompt is read before the PIN is typed. With biometric unlock on the
+// biometric comes after the PIN (__tests__/wordsGuardFlow.test.tsx).
+test('the words need the typed PIN first even with biometric unlock on', async () => {
   await addFirstWallet(FIRST, undefined, 'drawn')
   keychain.set(PIN_SERVICE, PIN)
   // The entry under both names: this version's, and the one every earlier version wrote.
@@ -438,7 +437,7 @@ test('the words need the typed PIN even with biometric unlock on', async () => {
   expect(wordsOn(tree)).toEqual([])
   const biometricReads = jest
     .mocked(Keychain.getGenericPassword)
-    .mock.calls.filter(([options]) => options?.service !== PIN_SERVICE)
+    .mock.calls.filter(([options]) => options !== undefined && 'authenticationPrompt' in options)
   expect(biometricReads).toEqual([])
   expect(tree.root.findAll(n => n.props.label === i18n.t('pin.biometricPrompt'))).toEqual([])
   await unmount(tree)

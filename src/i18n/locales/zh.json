@@ -290,7 +290,14 @@
     "biometric": "生物识别",
     "biometricTitle": "确认你的 PIN 码",
     "lnAddress": "Lightning 地址",
-    "stableBalance": "美元钱包"
+    "stableBalance": "美元钱包",
+    "biometricWaitHint": "如果关闭生物识别，重新开启需要等待一小时。更改 PIN 会将其关闭。",
+    "biometricOffTitle": "关闭生物识别？",
+    "biometricOffBody": "重新开启需要等待一小时，查看助记词也一样。",
+    "biometricOffConfirm": "关闭",
+    "changePinConfirmTitle": "更改 PIN？",
+    "changePinBiometricBody": "更改 PIN 会关闭生物识别。重新开启需要等待一小时。",
+    "biometricOffFailed": "无法在此手机上关闭生物识别。请重试。"
   },
   "recovery": {
     "warning": "切勿分享你的恢复短语。任何拥有它的人都能控制你的资金。",
@@ -1298,5 +1305,27 @@
     "restore": "之前在此设备上的钱包可以用它的恢复短语找回。",
     "contest": "如果年龄有误，请在应用商店账户中更正，然后重新打开 Voltz。",
     "purchase": "购买仅限 18 岁及以上人士。如果年龄有误，请在应用商店账户中更正，然后重新打开 Voltz。"
+  },
+  "wordsGuard": {
+    "biometricPrompt": "确认是你本人后查看助记词",
+    "notConfirmedTitle": "无法确认是你本人",
+    "notConfirmedBody": "未显示任何内容。请再用面容或指纹试一次，或者等待一小时后使用 PIN。",
+    "useWait": "使用一小时等待"
+  },
+  "securityWait": {
+    "wordsTitle": "查看助记词需要等待一小时",
+    "wordsBody": "此手机上 Voltz 的生物识别已关闭，因此助记词会在你请求一小时后凭 PIN 打开。如果别人拿着你的手机和 PIN，这一小时能让你有时间应对。",
+    "biometricTitle": "重新开启生物识别需要一小时",
+    "biometricBody": "此手机上 Voltz 的生物识别之前已开启，因此重新开启需要等待一小时并输入 PIN。别人添加到此手机的面容或指纹无法立即打开 Voltz。",
+    "start": "开始一小时等待",
+    "expired": "你上次的等待在结束一小时后关闭了。请开始新的等待以继续。",
+    "wordsRunningTitle": "助记词将于 {{time}} 打开",
+    "biometricRunningTitle": "你可以在 {{time}} 开启生物识别",
+    "runningBody": "请在该时间之后回来并输入 PIN。它会保持打开一小时。重启手机意味着至少要再等一小时。",
+    "restarted": "手机已重启，因此等待重新开始。",
+    "cancel": "取消等待",
+    "wordsReadFailed": "无法检查此手机如何保护助记词，因此未显示任何内容。请重试。",
+    "biometricReadFailed": "无法检查此手机如何保护生物识别，因此未开启任何内容。请重试。",
+    "writeFailed": "无法在此手机上保存等待。请重试。"
   }
 }

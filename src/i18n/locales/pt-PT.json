@@ -292,7 +292,14 @@
     "biometric": "Biometria",
     "biometricTitle": "Confirme o seu PIN",
     "lnAddress": "Endereço Lightning",
-    "stableBalance": "Carteira em dólar"
+    "stableBalance": "Carteira em dólar",
+    "biometricWaitHint": "Se a biometria for desligada, reativá-la demora uma hora de espera. Alterar o PIN desliga-a.",
+    "biometricOffTitle": "Desligar a biometria?",
+    "biometricOffBody": "Reativá-la vai demorar uma hora de espera, e ver a frase de recuperação também.",
+    "biometricOffConfirm": "Desligar",
+    "changePinConfirmTitle": "Alterar o PIN?",
+    "changePinBiometricBody": "Alterar o PIN desliga a biometria. Reativá-la vai demorar uma hora de espera.",
+    "biometricOffFailed": "Não foi possível desligar a biometria neste telemóvel. Tente de novo."
   },
   "recovery": {
     "warning": "Nunca partilhe a sua frase de recuperação. Quem tiver acesso a ela controla os seus fundos.",
@@ -1308,5 +1315,27 @@
     "restore": "Uma carteira que já esteve neste dispositivo volta com a respetiva frase de recuperação.",
     "contest": "Se a sua idade estiver errada, corrija-a na sua conta da loja de aplicações e abra a Voltz novamente.",
     "purchase": "As compras são para maiores de 18 anos. Se a sua idade estiver errada, corrija-a na sua conta da loja de aplicações e abra a Voltz novamente."
+  },
+  "wordsGuard": {
+    "biometricPrompt": "Confirme que é você para ver a frase de recuperação",
+    "notConfirmedTitle": "Não foi possível confirmar que é você",
+    "notConfirmedBody": "Nada foi mostrado. Tente de novo com o rosto ou a impressão digital, ou use uma espera de uma hora e depois o seu PIN.",
+    "useWait": "Usar a espera de uma hora"
+  },
+  "securityWait": {
+    "wordsTitle": "A sua frase de recuperação pede uma espera de uma hora",
+    "wordsBody": "A biometria está desligada para a Voltz neste telemóvel, por isso a frase de recuperação abre uma hora depois do pedido, com o seu PIN. Se outra pessoa tiver o seu telemóvel e o seu PIN, essa hora dá-lhe tempo para agir.",
+    "biometricTitle": "Reativar a biometria demora uma hora",
+    "biometricBody": "A biometria já esteve ativada para a Voltz neste telemóvel, por isso reativá-la pede uma espera de uma hora e o seu PIN. Um rosto ou uma impressão digital que outra pessoa adicione a este telemóvel não abre a Voltz de imediato.",
+    "start": "Começar a espera de uma hora",
+    "expired": "A sua última espera fechou uma hora depois de terminar. Comece outra para continuar.",
+    "wordsRunningTitle": "A sua frase de recuperação abre às {{time}}",
+    "biometricRunningTitle": "Poderá ativar a biometria às {{time}}",
+    "runningBody": "Volte depois dessa hora e introduza o seu PIN. Fica aberto durante uma hora. Reiniciar o telemóvel obriga a esperar pelo menos mais uma hora.",
+    "restarted": "O telemóvel reiniciou, por isso a espera recomeçou.",
+    "cancel": "Cancelar a espera",
+    "wordsReadFailed": "Não foi possível verificar como este telemóvel protege a frase de recuperação, por isso nada foi mostrado. Tente de novo.",
+    "biometricReadFailed": "Não foi possível verificar como este telemóvel protege a biometria, por isso nada foi ativado. Tente de novo.",
+    "writeFailed": "Não foi possível guardar a espera neste telemóvel. Tente de novo."
   }
 }

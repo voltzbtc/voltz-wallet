@@ -290,7 +290,14 @@
     "biometric": "Biometrik",
     "biometricTitle": "Konfirmasi PIN Anda",
     "lnAddress": "Alamat Lightning",
-    "stableBalance": "Dompet dolar"
+    "stableBalance": "Dompet dolar",
+    "biometricWaitHint": "Jika biometrik dinonaktifkan, mengaktifkannya kembali memerlukan waktu tunggu satu jam. Mengubah PIN akan menonaktifkannya.",
+    "biometricOffTitle": "Nonaktifkan biometrik?",
+    "biometricOffBody": "Mengaktifkannya kembali akan memerlukan waktu tunggu satu jam, begitu juga melihat frasa pemulihan Anda.",
+    "biometricOffConfirm": "Nonaktifkan",
+    "changePinConfirmTitle": "Ubah PIN Anda?",
+    "changePinBiometricBody": "Mengubah PIN akan menonaktifkan biometrik. Mengaktifkannya kembali akan memerlukan waktu tunggu satu jam.",
+    "biometricOffFailed": "Biometrik tidak dapat dinonaktifkan di ponsel ini. Coba lagi."
   },
   "recovery": {
     "warning": "Jangan pernah membagikan frasa pemulihan Anda. Siapa pun yang memilikinya mengendalikan dana Anda.",
@@ -1298,5 +1305,27 @@
     "restore": "Dompet yang pernah ada di perangkat ini bisa kembali dengan frasa pemulihannya.",
     "contest": "Jika usia Anda salah, perbaiki di akun toko aplikasi Anda lalu buka Voltz lagi.",
     "purchase": "Pembelian untuk usia 18 tahun ke atas. Jika usia Anda salah, perbaiki di akun toko aplikasi Anda lalu buka Voltz lagi."
+  },
+  "wordsGuard": {
+    "biometricPrompt": "Konfirmasi bahwa ini Anda untuk melihat frasa pemulihan",
+    "notConfirmedTitle": "Tidak dapat mengonfirmasi bahwa ini Anda",
+    "notConfirmedBody": "Tidak ada yang ditampilkan. Coba lagi dengan wajah atau sidik jari Anda, atau gunakan waktu tunggu satu jam lalu PIN Anda.",
+    "useWait": "Gunakan waktu tunggu satu jam"
+  },
+  "securityWait": {
+    "wordsTitle": "Frasa pemulihan Anda memerlukan waktu tunggu satu jam",
+    "wordsBody": "Biometrik nonaktif untuk Voltz di ponsel ini, jadi frasa pemulihan terbuka satu jam setelah Anda memintanya, dengan PIN Anda. Jika orang lain memegang ponsel dan PIN Anda, satu jam itu memberi Anda waktu untuk bertindak.",
+    "biometricTitle": "Mengaktifkan kembali biometrik memerlukan satu jam",
+    "biometricBody": "Biometrik pernah aktif untuk Voltz di ponsel ini, jadi mengaktifkannya kembali memerlukan waktu tunggu satu jam dan PIN Anda. Wajah atau sidik jari yang ditambahkan orang lain ke ponsel ini tidak bisa langsung membuka Voltz.",
+    "start": "Mulai waktu tunggu satu jam",
+    "expired": "Waktu tunggu terakhir Anda tertutup satu jam setelah berakhir. Mulai yang baru untuk melanjutkan.",
+    "wordsRunningTitle": "Frasa pemulihan Anda terbuka pukul {{time}}",
+    "biometricRunningTitle": "Anda dapat mengaktifkan biometrik pukul {{time}}",
+    "runningBody": "Kembali setelah waktu itu dan masukkan PIN Anda. Tetap terbuka selama satu jam. Memulai ulang ponsel berarti menunggu setidaknya satu jam lagi.",
+    "restarted": "Ponsel dimulai ulang, jadi waktu tunggu dimulai dari awal.",
+    "cancel": "Batalkan waktu tunggu",
+    "wordsReadFailed": "Tidak dapat memeriksa cara ponsel ini melindungi frasa pemulihan, jadi tidak ada yang ditampilkan. Coba lagi.",
+    "biometricReadFailed": "Tidak dapat memeriksa cara ponsel ini melindungi biometrik, jadi tidak ada yang diaktifkan. Coba lagi.",
+    "writeFailed": "Waktu tunggu tidak dapat disimpan di ponsel ini. Coba lagi."
   }
 }

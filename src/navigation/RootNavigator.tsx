@@ -60,7 +60,15 @@ import { AddWalletScreen } from '../screens/AddWalletScreen'
 import { PinScreen } from '../screens/PinScreen'
 import { PinSettingsScreen } from '../screens/PinSettingsScreen'
 import { savePin } from '../wallet/pin'
-import { disableBiometricUnlock, enableBiometricUnlock, getBiometryKind } from '../wallet/biometrics'
+import {
+  BiometricsWaitNeeded,
+  disableBiometricUnlock,
+  enableBiometricUnlock,
+  getBiometryKind,
+} from '../wallet/biometrics'
+import { readGuard } from '../wallet/wordsGuard'
+import type { WaitPhase } from '../wallet/securityWait'
+import { GuardSkeleton, GuardUnreadable, SecurityWait } from '../screens/SecurityWait'
 import { useAccent } from '../wallet/dollarMode'
 import { colors } from '../theme'
 
@@ -131,22 +139,75 @@ export function ChangePinFlow({ onDone }: { onDone: (pin: string) => void }): Re
 // write raises the system prompt, worded here as the first-run offer words it, or the library shows
 // its own English default. A cancelled or failed prompt stores nothing and leaves like a success: the
 // PIN settings read the switch again on focus, so it shows off.
-export function EnableBiometricsFlow({ onDone }: { onDone: () => void }): React.JSX.Element {
+//
+// Once biometric unlock has been on in this install, turning it on again goes through the security
+// wait first, and the write itself checks that the window is open (wallet/biometrics.ts). `onWaiting`
+// says when the wait, not the keypad, is on screen, so the header can name the step.
+type EnableGate = { step: 'checking' } | { step: 'unreadable' } | { step: 'pin' } | { step: 'wait'; wait: WaitPhase }
+
+export function EnableBiometricsFlow({
+  onDone,
+  onWaiting,
+}: {
+  onDone: () => void
+  onWaiting?: (waiting: boolean) => void
+}): React.JSX.Element {
   const { t } = useTranslation()
-  return (
-    <PinScreen
-      mode="enter"
-      biometrics={false}
-      onDone={async pin => {
-        const kind = await getBiometryKind().catch(() => null)
-        await enableBiometricUnlock(pin, {
-          title: t(kind === 'face' ? 'biometricOffer.confirmFace' : 'biometricOffer.confirmFingerprint'),
-          cancel: t('common.cancel'),
-        }).catch(() => undefined)
-        onDone()
-      }}
-    />
-  )
+  const [gate, setGate] = React.useState<EnableGate>({ step: 'checking' })
+  // Only the latest read of the guard lands.
+  const checks = React.useRef(0)
+  const check = React.useCallback(() => {
+    const read = ++checks.current
+    setGate({ step: 'checking' })
+    readGuard().then(
+      guard => {
+        if (read === checks.current) {
+          setGate(guard.kind === 'pin' || guard.wait.phase === 'open' ? { step: 'pin' } : { step: 'wait', wait: guard.wait })
+        }
+      },
+      (err: unknown) => {
+        console.warn(`biometric guard not read: ${(err as Error)?.message ?? String(err)}`)
+        if (read === checks.current) {
+          setGate({ step: 'unreadable' })
+        }
+      },
+    )
+  }, [])
+  React.useEffect(check, [check])
+  const waiting = gate.step === 'wait' || gate.step === 'unreadable'
+  React.useEffect(() => onWaiting?.(waiting), [onWaiting, waiting])
+
+  switch (gate.step) {
+    case 'checking':
+      return <GuardSkeleton />
+    case 'unreadable':
+      return <GuardUnreadable message={t('securityWait.biometricReadFailed')} onRetry={check} />
+    case 'wait':
+      return <SecurityWait purpose="biometric" wait={gate.wait} onOpen={check} onUnreadable={check} />
+    case 'pin':
+      return (
+        <PinScreen
+          mode="enter"
+          biometrics={false}
+          onDone={async pin => {
+            const kind = await getBiometryKind().catch(() => null)
+            try {
+              await enableBiometricUnlock(pin, {
+                title: t(kind === 'face' ? 'biometricOffer.confirmFace' : 'biometricOffer.confirmFingerprint'),
+                cancel: t('common.cancel'),
+              })
+            } catch (err) {
+              // The window closed between the read and the write: the wait shows again, and says so.
+              if (err instanceof BiometricsWaitNeeded) {
+                check()
+                return
+              }
+            }
+            onDone()
+          }}
+        />
+      )
+  }
 }
 
 const navTheme = {
@@ -461,7 +522,14 @@ export function RootNavigator(): React.JSX.Element {
         <Stack.Screen
           name="EnableBiometrics"
           options={{ ...pushedScreenOptions, title: t('settings.biometricTitle') }}>
-          {({ navigation }) => <EnableBiometricsFlow onDone={() => navigation.goBack()} />}
+          {({ navigation }) => (
+            <EnableBiometricsFlow
+              onDone={() => navigation.goBack()}
+              onWaiting={waiting =>
+                navigation.setOptions({ title: t(waiting ? 'settings.biometric' : 'settings.biometricTitle') })
+              }
+            />
+          )}
         </Stack.Screen>
       </Stack.Navigator>
     </NavigationContainer>

@@ -16,7 +16,11 @@ export type KeychainStore = {
   fail(service: string, ...ops: Array<'get' | 'set' | 'has' | 'reset'>): void
 }
 
-export function installKeychainStore(entries: Map<string, string> = new Map()): KeychainStore {
+// `keychain` is the module of the current registry, which a test that resets modules passes again.
+export function installKeychainStore(
+  entries: Map<string, string> = new Map(),
+  keychain: typeof Keychain = Keychain,
+): KeychainStore {
   const store: KeychainStore = {
     entries,
     failing: new Map(),
@@ -33,13 +37,13 @@ export function installKeychainStore(entries: Map<string, string> = new Map()): 
       throw new Error(`keychain ${op} failed for ${service}`)
     }
   }
-  jest.mocked(Keychain.setGenericPassword).mockImplementation(async (_u, password, options) => {
+  jest.mocked(keychain.setGenericPassword).mockImplementation(async (_u, password, options) => {
     const service = options?.service ?? ''
     check(service, 'set')
     entries.set(service, password)
     return false
   })
-  jest.mocked(Keychain.getGenericPassword).mockImplementation(async options => {
+  jest.mocked(keychain.getGenericPassword).mockImplementation(async options => {
     const service = options?.service ?? ''
     check(service, 'get')
     if (options && 'authenticationPrompt' in options && options.authenticationPrompt) {
@@ -51,16 +55,16 @@ export function installKeychainStore(entries: Map<string, string> = new Map()): 
     const password = entries.get(service)
     return password === undefined ? false : ({ username: 'u', password, service, storage: 'KC' } as never)
   })
-  jest.mocked(Keychain.hasGenericPassword).mockImplementation(async options => {
+  jest.mocked(keychain.hasGenericPassword).mockImplementation(async options => {
     const service = options?.service ?? ''
     check(service, 'has')
     return entries.has(service)
   })
-  jest.mocked(Keychain.resetGenericPassword).mockImplementation(async options => {
+  jest.mocked(keychain.resetGenericPassword).mockImplementation(async options => {
     const service = options?.service ?? ''
     check(service, 'reset')
     return entries.delete(service)
   })
-  jest.mocked(Keychain.getAllGenericPasswordServices).mockImplementation(async () => [...entries.keys()])
+  jest.mocked(keychain.getAllGenericPasswordServices).mockImplementation(async () => [...entries.keys()])
   return store
 }
