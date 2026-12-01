@@ -1,0 +1,27 @@
+[package]
+name = "voltz-dnssec"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.77"
+license = "LicenseRef-PolyForm-Strict-1.0.0"
+publish = false
+description = "Verifies a BIP-353 payment record's DNSSEC proof on the device, behind a C ABI."
+
+[lib]
+name = "voltz_dnssec"
+crate-type = ["rlib", "staticlib", "cdylib"]
+
+[dependencies]
+# The verifier the Breez SDK itself runs (its Cargo.lock pins 0.6.10). Moves with the SDK's pin, see
+# docs/supply-chain.md.
+dnssec-prover = { version = "=0.6.10", default-features = false, features = ["validation"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+# 0.3.0 declares the JNI types and nothing else; 0.3.1 and later pull a proc-macro crate.
+jni-sys = "=0.3.0"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
