@@ -2987,6 +2987,19 @@ describe('sparkInspectDestination', () => {
       expect(await sparkInspectDestination('alice@voltz.app')).toEqual({ kind: 'nameUnverified' })
       expect(await sparkClassify('bitcoin:?spark=x')).toBe('other')
     })
+
+    // A bitcoin: URI is read offline and reaches no record, whatever its query holds (B4).
+    test('a URI with an @ in its query that the SDK cannot read is no name', async () => {
+      sdk.parse.mockRejectedValue(
+        Object.assign(new Error('SdkError.InvalidInput'), {
+          tag: 'InvalidInput',
+          inner: ["Bip-21 error: bip21 contains invalid parameter value for 'spark'"],
+        }),
+      )
+
+      expect(await sparkClassify('bitcoin:?label=a@b.co&spark=x')).toBe('other')
+      expect(await sparkInspectDestination('bitcoin:?label=a@b.co&spark=x')).toEqual({ kind: 'other' })
+    })
   })
 
   // Every name read on a throwaway 0.29.0 wallet on 01/12, as the double answers it, read the way

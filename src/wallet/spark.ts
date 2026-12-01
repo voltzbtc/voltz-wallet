@@ -1385,7 +1385,7 @@ function kindOfRefusal(cause: unknown, input: string): SparkDestinationKind {
     return 'timedOut'
   }
   const words = sdkWords(cause)
-  if (input.includes('@') && BIP353_RECORD_UNREAD.test(words)) {
+  if (readsAsName(input) && BIP353_RECORD_UNREAD.test(words)) {
     return 'nameUnverified'
   }
   return LNURL_UNREAD.test(words) ? 'unread' : 'other'
