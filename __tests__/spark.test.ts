@@ -5708,3 +5708,103 @@ describe('a send left pending, followed to its end however late', () => {
     })
   })
 })
+
+// The SDK turns private mode on only at a wallet's first connect (private_enabled_default), so each
+// connect reads it and turns it on when off. Nothing waits for it and a failure stops nothing.
+describe('private mode at connect', () => {
+  const settle = () => new Promise(resolve => setImmediate(resolve))
+  const settingsWith = (on: boolean) => ({ sparkPrivateModeEnabled: on, stableBalanceActiveLabel: undefined })
+
+  beforeEach(async () => {
+    await disconnectSpark()
+    jest.clearAllMocks()
+  })
+  afterEach(() => {
+    sdk.getUserSettings.mockReset()
+    sdk.getUserSettings.mockResolvedValue(settingsWith(true))
+    sdk.updateUserSettings.mockReset()
+    sdk.updateUserSettings.mockResolvedValue(undefined)
+  })
+
+  // M1
+  test('a wallet with it off is turned on, every other setting left as it is', async () => {
+    sdk.getUserSettings.mockResolvedValue(settingsWith(false))
+
+    await connectSpark(MNEMONIC)
+    await settle()
+
+    expect(sdk.updateUserSettings).toHaveBeenCalledTimes(1)
+    expect(sdk.updateUserSettings).toHaveBeenCalledWith({
+      sparkPrivateModeEnabled: true,
+      stableBalanceActiveLabel: undefined,
+      sparkMasterIdentityPublicKey: undefined,
+    })
+  })
+
+  test('a wallet with it on is left alone', async () => {
+    sdk.getUserSettings.mockResolvedValue(settingsWith(true))
+
+    await connectSpark(MNEMONIC)
+    await settle()
+
+    expect(sdk.getUserSettings).toHaveBeenCalledTimes(1)
+    expect(sdk.updateUserSettings).not.toHaveBeenCalled()
+  })
+
+  // M2
+  test('a read that fails stops neither the connect nor the next try, and is logged by kind only', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    try {
+      sdk.getUserSettings.mockRejectedValueOnce(
+        Object.assign(new Error('SdkError.NetworkError'), { tag: 'NetworkError', inner: ['tcp connect to 10.0.0.1 failed'] }),
+      )
+      await expect(connectSpark(MNEMONIC)).resolves.toBe(sdk)
+      await settle()
+      expect(sdk.updateUserSettings).not.toHaveBeenCalled()
+      expect(warn).toHaveBeenCalledWith('private mode not checked: Error NetworkError')
+      expect(String(warn.mock.calls)).not.toContain('10.0.0.1')
+
+      sdk.getUserSettings.mockResolvedValue(settingsWith(false))
+      await disconnectSpark()
+      await connectSpark(MNEMONIC)
+      await settle()
+      expect(sdk.updateUserSettings).toHaveBeenCalledTimes(1)
+    } finally {
+      warn.mockRestore()
+    }
+  })
+
+  test('a write that fails stops nothing', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    try {
+      sdk.getUserSettings.mockResolvedValue(settingsWith(false))
+      sdk.updateUserSettings.mockRejectedValueOnce(new Error('boom'))
+
+      await expect(connectSpark(MNEMONIC)).resolves.toBe(sdk)
+      await settle()
+      expect(warn).toHaveBeenCalledWith('private mode not checked: Error')
+    } finally {
+      warn.mockRestore()
+    }
+  })
+
+  test('a read that never answers does not hold the connect', async () => {
+    sdk.getUserSettings.mockReturnValueOnce(new Promise(() => undefined))
+
+    await expect(connectSpark(MNEMONIC)).resolves.toBe(sdk)
+  })
+
+  test('a wallet an exit holds is left alone', async () => {
+    sdk.getUserSettings.mockResolvedValue(settingsWith(false))
+    const holdRead = jest.spyOn(exitHold, 'exitHoldOnSigner').mockResolvedValue('exit')
+    try {
+      await connectSpark(MNEMONIC)
+      await settle()
+      expect(sdk.getUserSettings).not.toHaveBeenCalled()
+      expect(sdk.updateUserSettings).not.toHaveBeenCalled()
+    } finally {
+      holdRead.mockRestore()
+      await disconnectSpark()
+    }
+  })
+})

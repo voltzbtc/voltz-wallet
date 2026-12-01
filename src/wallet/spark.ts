@@ -715,12 +715,38 @@ async function openInstance(
     lnurlDomainInUse = lnurlDomain
     connectListeners.forEach(cb => cb())
     sweepPendingSends(connection)
+    if (!exitHeld) {
+      keepPrivate(connection)
+    }
     return sdk
   } finally {
     if (opening.get(walletId) === done) {
       opening.delete(walletId)
     }
     landed()
+  }
+}
+
+// Private mode keeps the wallet's balance and payments out of what the Spark operators show the public
+// about it. The SDK turns it on once, at the first connect of a wallet's storage, and marks that done
+// (private_enabled_default, sdk/init.rs at 0.29.0), so a wallet first opened under an SDK that did not,
+// or switched off since, stays public. Each connect reads it and turns it on when off. A failure is
+// logged by kind and the next connect tries again, and nothing waits for it. A wallet an exit holds is
+// left alone, since the settings change is a request signed by the wallet in the middle of the exit.
+async function keepPrivate(connection: Connection): Promise<void> {
+  try {
+    const settings = await connection.sdk.getUserSettings()
+    if (settings.sparkPrivateModeEnabled || live !== connection || !connection.spendsOnItsOwn) {
+      return
+    }
+    await connection.sdk.updateUserSettings({
+      sparkPrivateModeEnabled: true,
+      // Undefined leaves each of these as it is.
+      stableBalanceActiveLabel: undefined,
+      sparkMasterIdentityPublicKey: undefined,
+    })
+  } catch (err) {
+    console.warn(`private mode not checked: ${errorKind(err)}`)
   }
 }
 

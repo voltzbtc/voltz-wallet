@@ -288,6 +288,12 @@ From 0.28.6 the SDK also sends the API key as a bearer header on every call to B
 fiat rates the app reads included (Breez commit `1a10a657`), so Breez can tie those calls to this
 app's key as well as to the IP address they come from.
 
+## Spark private mode
+
+Each connect turns Spark private mode on for a wallet where it is off, so the Spark operators do not
+show the public the wallet's balance and payments. It is a setting the operators hold for the
+wallet's key, written by a request the wallet signs on the device; no key leaves it.
+
 ## Transport to the gateway
 
 Applies from release 1.0.1.

@@ -120,6 +120,15 @@ with nothing, while the call in flight is left to settle, never abandoned, so tw
 run at once. The customer's own register is one call and is never cut.
 `__tests__/addressTurnLimit.test.ts` holds this.
 
+## Private mode is set once by the SDK and kept by the app
+
+`private_enabled_default` (true by default) turns Spark private mode on at the first connect of a
+wallet's storage and marks that done (`sdk/init.rs` at 0.29.0), so a wallet first opened under an SDK
+that did not, or switched off since, stays public. A throwaway 0.29.0 wallet read it on at once
+(01/12/2026). Each connect in `spark.ts` reads `getUserSettings()` and, when it is off, writes
+`sparkPrivateModeEnabled: true` with every other field undefined. Nothing waits for it, a failure is
+logged by its kind and tried again at the next connect, and a wallet an exit holds is left alone.
+
 ## A register or a claim names its own description
 
 Up to 0.27 the SDK wrote `Pay to name@domain` when `description` came undefined (`default_description`

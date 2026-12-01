@@ -146,8 +146,10 @@ export const __sdkInstance = {
   registerWebhook: jest.fn(async () => undefined),
   unregisterWebhook: jest.fn(async () => undefined),
   // An undefined stableBalanceActiveLabel means the stable balance is deactivated, not just unset.
+  // Private mode is on, as the SDK leaves a wallet's first connect (private_enabled_default) and as a
+  // throwaway wallet read on 0.29.0 (01/12), so a connect writes no settings unless a case says so.
   getUserSettings: jest.fn(async () => ({
-    sparkPrivateModeEnabled: false,
+    sparkPrivateModeEnabled: true,
     stableBalanceActiveLabel: undefined as string | undefined,
   })),
   updateUserSettings: jest.fn(async () => undefined),
