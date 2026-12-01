@@ -620,7 +620,12 @@
     "stageSending": "Sending",
     "openDollarWallet": "Open the dollar wallet",
     "invoiceRanOut": "This invoice has expired. Ask for a new one.",
-    "payOnchainInstead": "Pay on the slower Bitcoin network instead"
+    "payOnchainInstead": "Pay on the slower Bitcoin network instead",
+    "nameTimedOut": "Couldn't check this name. Check your connection and try again.",
+    "nameOffersOnly": "This name only accepts Lightning offers (BOLT12), which Voltz can't pay yet. Ask for an invoice or a Bitcoin address.",
+    "nameUnpayable": "This name lists no way to pay that Voltz supports. Ask for an invoice or a Bitcoin address.",
+    "nameUnverified": "Voltz couldn't verify how to pay this name, so it won't send to it.",
+    "nameOffersOnchain": "This name also accepts a Lightning offer (BOLT12), which Voltz can't pay yet, so this payment goes over the Bitcoin network."
   },
   "errors": {
     "insufficientFunds": "Not enough balance to complete.",

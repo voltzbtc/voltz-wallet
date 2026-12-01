@@ -616,7 +616,12 @@
     "stageSending": "보내는 중",
     "openDollarWallet": "달러 지갑 열기",
     "invoiceRanOut": "이 인보이스는 만료되었습니다. 새 인보이스를 요청하세요.",
-    "payOnchainInstead": "대신 더 느린 Bitcoin 네트워크로 결제"
+    "payOnchainInstead": "대신 더 느린 Bitcoin 네트워크로 결제",
+    "nameTimedOut": "이 이름을 확인하지 못했습니다. 연결을 확인하고 다시 시도하세요.",
+    "nameOffersOnly": "이 이름은 Lightning 오퍼(BOLT12)만 받으며, Voltz는 아직 이를 지불할 수 없습니다. 인보이스나 Bitcoin 주소를 요청하세요.",
+    "nameUnpayable": "이 이름에는 Voltz가 지원하는 결제 방법이 없습니다. 인보이스나 Bitcoin 주소를 요청하세요.",
+    "nameUnverified": "Voltz가 이 이름으로 결제하는 방법을 검증하지 못해 보내지 않습니다.",
+    "nameOffersOnchain": "이 이름은 Lightning 오퍼(BOLT12)도 받지만 Voltz는 아직 이를 지불할 수 없어, 이 결제는 Bitcoin 네트워크로 진행됩니다."
   },
   "errors": {
     "insufficientFunds": "완료하기에 잔액이 부족합니다.",

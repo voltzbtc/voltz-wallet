@@ -620,7 +620,12 @@
     "stageSending": "Wird gesendet",
     "openDollarWallet": "Dollar-Wallet öffnen",
     "invoiceRanOut": "Diese Rechnung ist abgelaufen. Frag nach einer neuen.",
-    "payOnchainInstead": "Stattdessen über das langsamere Bitcoin-Netzwerk zahlen"
+    "payOnchainInstead": "Stattdessen über das langsamere Bitcoin-Netzwerk zahlen",
+    "nameTimedOut": "Dieser Name konnte nicht geprüft werden. Prüfe deine Verbindung und versuche es noch einmal.",
+    "nameOffersOnly": "Dieser Name nimmt nur Lightning-Angebote (BOLT12) an, die Voltz noch nicht bezahlen kann. Frag nach einer Rechnung oder einer Bitcoin-Adresse.",
+    "nameUnpayable": "Dieser Name nennt keine Zahlungsart, die Voltz unterstützt. Frag nach einer Rechnung oder einer Bitcoin-Adresse.",
+    "nameUnverified": "Voltz konnte nicht prüfen, wie dieser Name bezahlt wird, und sendet deshalb nichts an ihn.",
+    "nameOffersOnchain": "Dieser Name nimmt auch ein Lightning-Angebot (BOLT12) an, das Voltz noch nicht bezahlen kann, deshalb läuft diese Zahlung über das Bitcoin-Netzwerk."
   },
   "errors": {
     "insufficientFunds": "Nicht genügend Guthaben, um abzuschließen.",

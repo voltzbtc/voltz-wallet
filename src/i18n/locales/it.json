@@ -624,7 +624,12 @@
     "stageSending": "Invio in corso",
     "openDollarWallet": "Apri il wallet in dollari",
     "invoiceRanOut": "Questa fattura è scaduta. Chiedine una nuova.",
-    "payOnchainInstead": "Paga invece sulla rete Bitcoin, più lenta"
+    "payOnchainInstead": "Paga invece sulla rete Bitcoin, più lenta",
+    "nameTimedOut": "Impossibile verificare questo nome. Controlla la connessione e riprova.",
+    "nameOffersOnly": "Questo nome accetta solo offerte Lightning (BOLT12), che Voltz non può ancora pagare. Chiedi una fattura o un indirizzo Bitcoin.",
+    "nameUnpayable": "Questo nome non indica alcun modo di pagamento supportato da Voltz. Chiedi una fattura o un indirizzo Bitcoin.",
+    "nameUnverified": "Voltz non è riuscita a verificare come pagare questo nome, quindi non gli invierà nulla.",
+    "nameOffersOnchain": "Questo nome accetta anche un'offerta Lightning (BOLT12), che Voltz non può ancora pagare, quindi questo pagamento passa dalla rete Bitcoin."
   },
   "errors": {
     "insufficientFunds": "Saldo insufficiente per completare.",
