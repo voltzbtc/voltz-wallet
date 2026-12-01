@@ -23,9 +23,20 @@ export type Trips = {
   own: number
 }
 
+// The boot clock now, for a wait that the wall clock must not shorten (src/wallet/securityWait.ts).
+export type BootClock = {
+  // Milliseconds on the same clock the leave is stamped on; zero when it could not be read.
+  ms: number
+  // What tells this boot from the one before it: kern.bootsessionuuid on iOS, Settings.Global.BOOT_COUNT
+  // on Android. Empty when it cannot be read.
+  boot: string
+}
+
 export interface Spec extends TurboModule {
   // What the native side recorded since the previous call, which it then forgets.
   takeAway(): Trips
+  // Read where it is asked, on the JS thread.
+  bootClock(): BootClock
   // Lowers the cover once the app is in front, and no sooner than a quarter of a second after it went
   // up. A hide that finds the app away again, or that was queued before a later leave, does nothing.
   hideCover(): void

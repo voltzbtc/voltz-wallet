@@ -9,12 +9,17 @@ import type { Spec } from '../NativeVoltzPrivacy'
 // test never sees.
 
 const START = 5_000_000
+const FIRST_BOOT = 'boot-1'
 
 export const device = {
   // The boot clock, which counts sleep and which nothing can set.
   clockMs: START,
   // A clock that reads zero, as one the platform could not read.
   clockFails: false,
+  // What tells this boot from the one before it; empty where the platform does not say.
+  bootId: FIRST_BOOT,
+  // A clock read that throws, as a binary without the method.
+  bootClockThrows: false,
   leftAt: null as number | null,
   ownLeftAt: null as number | null,
   ownDepth: 0,
@@ -40,6 +45,14 @@ export const device = {
   },
   read(): number {
     return device.clockFails ? 0 : device.clockMs
+  },
+  // A restart: the boot clock starts again near zero, and the boot has a new identity unless the
+  // platform gives none.
+  reboot(afterMs = 30_000): void {
+    device.clockMs = afterMs
+    if (device.bootId !== '') {
+      device.bootId = `${device.bootId}+`
+    }
   },
   // The commit removes the windows on screen, and their exits begin.
   removeWindows(): void {
@@ -79,6 +92,8 @@ export const device = {
   reset(): void {
     device.clockMs = START
     device.clockFails = false
+    device.bootId = FIRST_BOOT
+    device.bootClockThrows = false
     device.leftAt = null
     device.ownLeftAt = null
     device.ownDepth = 0
@@ -102,6 +117,12 @@ const NativeVoltzPrivacy: Spec = {
     device.leftAt = null
     device.ownLeftAt = null
     return trips
+  },
+  bootClock: () => {
+    if (device.bootClockThrows) {
+      throw new Error('bootClock is not a function')
+    }
+    return { ms: device.read(), boot: device.bootId }
   },
   // A hide that finds the app away does nothing, as both native sides drop it (PrivacyCover.hide on
   // Android, VoltzPrivacyCover.hide on iOS): it belongs to a return that is over.
