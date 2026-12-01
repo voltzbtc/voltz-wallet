@@ -170,13 +170,16 @@ async function ask(query: string, signal: AbortSignal): Promise<string> {
 type Bridge = NonNullable<typeof NativeVoltzDnssec>
 
 // The crate rebuilds its proof builder from every answer so far on each step, and names every query
-// asked so far, so the ones past those already sent are the next round, fetched together. An answer
-// that lands once the read is over goes no further.
+// asked so far, so the ones past those already sent are the next round, fetched together. Once the read
+// is over, no answer, step or query in flight leads to another call to the bridge or the resolver.
 async function prove(bridge: Bridge, { user, domain }: NameParts, signal: AbortSignal): Promise<ProvedRecord | null> {
   const answers: string[] = []
   for (;;) {
+    if (signal.aborted) {
+      return null
+    }
     const step = readStep(await bridge.step(user, domain, answers.join(',')))
-    if (!step) {
+    if (!step || signal.aborted) {
       return null
     }
     if (step.proof !== null) {
@@ -187,9 +190,6 @@ async function prove(bridge: Bridge, { user, domain }: NameParts, signal: AbortS
       return null
     }
     answers.push(...(await Promise.all(round.map(query => ask(query, signal)))))
-    if (signal.aborted) {
-      return null
-    }
   }
 }
 

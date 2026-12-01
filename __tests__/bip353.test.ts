@@ -249,6 +249,51 @@ describe('a proof', () => {
     }
   })
 
+  // The limit ends the read for whatever is still out: a step that answers late verifies nothing, and
+  // an answer that lands late steps nothing.
+  test('a step answered past the limit calls the bridge no more', async () => {
+    jest.useFakeTimers()
+    try {
+      dnssecDevice.linked(
+        () => JSON.stringify({ queries: [Q0], proof: PROOF }),
+        () => JSON.stringify({ record: RECORD, validFrom: 0, expires: 1, maxCacheTtl: 1 }),
+      )
+      dnssecDevice.holds()
+      const proved = proveName('alice@example.com')
+      await jest.advanceTimersByTimeAsync(NAME_DNS_LIMIT_MS)
+      expect(await proved).toBeNull()
+
+      dnssecDevice.release()
+      await jest.advanceTimersByTimeAsync(0)
+      expect(dnssecDevice.calls.map(call => call.method)).toEqual(['step'])
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
+  test('an answer that lands past the limit calls the bridge no more', async () => {
+    jest.useFakeTimers()
+    try {
+      linkProof()
+      let land!: () => void
+      global.fetch = jest.fn(
+        (url: string) =>
+          new Promise<Response>(resolve => {
+            land = () => resolve(new Response(Buffer.from(answerTo(fromUrl(url)), 'hex'), { status: 200 }))
+          }),
+      ) as unknown as typeof fetch
+      const proved = proveName('alice@example.com')
+      await jest.advanceTimersByTimeAsync(NAME_DNS_LIMIT_MS)
+      expect(await proved).toBeNull()
+
+      land()
+      await jest.advanceTimersByTimeAsync(0)
+      expect(dnssecDevice.calls.map(call => call.method)).toEqual(['step'])
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
   test('is nothing past its limit when the crate itself does not answer', async () => {
     jest.useFakeTimers()
     try {
