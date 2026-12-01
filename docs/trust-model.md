@@ -257,7 +257,9 @@ nothing that signs or spends, and the project receives nothing of them.
 Applies from the first release built on Breez SDK 0.28.6.
 
 Buy (`BuyScreen`) asks the SDK for a Moonpay link (`sparkBuyBitcoinUrl` in `src/wallet/spark.ts`) and
-opens it in the system browser. The project runs nothing on this path and receives nothing of it.
+opens it in the system browser. It is a tab of the Android app only. The iOS build leaves it out, as
+the App Store asked, so nothing below happens on an iPhone. The project runs nothing on this path and
+receives nothing of it.
 What the SDK sends was read in its code at the 0.28.6 tag (`common/src/buy/moonpay.rs`,
 `common/src/breez_server.rs`, `core/src/sdk/buy.rs`), not captured on the wire.
 

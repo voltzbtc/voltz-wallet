@@ -138,11 +138,15 @@ export function HomeTabs(): React.JSX.Element {
         component={HomeScreen}
         options={{ title: t('nav.home'), tabBarIcon: renderHomeIcon }}
       />
-      <Tab.Screen
-        name="Buy"
-        component={BuyScreen}
-        options={{ title: t('nav.buy'), tabBarIcon: renderBuyIcon }}
-      />
+      {/* The iOS build leaves out Buy, the card provider's checkout, as the App Store asked, and
+          Android keeps it. This is BuyScreen's one mount, so on iOS no route reaches it. */}
+      {Platform.OS !== 'ios' && (
+        <Tab.Screen
+          name="Buy"
+          component={BuyScreen}
+          options={{ title: t('nav.buy'), tabBarIcon: renderBuyIcon }}
+        />
+      )}
     </Tab.Navigator>
   )
 }

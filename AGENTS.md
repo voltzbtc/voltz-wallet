@@ -16,8 +16,8 @@ Three rules outrank convenience, UX and deadlines. They are set out in
    feature. A passkey wallet derives its mnemonic on the device from the user's passkey, which the
    user's own Apple or Google account may sync, end to end encrypted, and which the project never
    receives.
-2. The project takes custody of nothing, fiat included. Bitcoin bought through Moonpay (`BuyScreen`)
-   is delivered straight to the wallet's own address.
+2. The project takes custody of nothing, fiat included. Bitcoin bought through Moonpay (`BuyScreen`,
+   a tab on Android only) is delivered straight to the wallet's own address.
 3. The app adds no spread to a swap, a conversion or an exchange rate. What it sells has a fixed
    price.
 

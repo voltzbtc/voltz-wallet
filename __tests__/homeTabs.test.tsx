@@ -1,10 +1,11 @@
 import React from 'react'
-import { StyleSheet, Text } from 'react-native'
+import { Platform, StyleSheet, Text } from 'react-native'
 import ReactTestRenderer from 'react-test-renderer'
 import { DefaultTheme, NavigationContainer, createNavigationContainerRef } from '@react-navigation/native'
 import i18n from '../src/i18n'
 import { HomeTabs, type HomeTabsParamList } from '../src/navigation/HomeTabs'
 import { PriceStrip } from '../src/components/PriceStrip'
+import { TabIcon } from '../src/components/TabIcon'
 import { Touch } from '../src/components/Touch'
 import { colors, space } from '../src/theme'
 import type { PriceLine } from '../src/wallet/priceLine'
@@ -57,9 +58,19 @@ function wordmarkColor(tree: ReactTestRenderer.ReactTestRenderer): string | unde
   return marks[0]?.props.color
 }
 
+// The tabs differ by platform, and HomeTabs reads the platform as it renders.
+const originalOs = Platform.OS
+function onPlatform(os: typeof Platform.OS): void {
+  Object.defineProperty(Platform, 'OS', { value: os, configurable: true })
+}
+
 beforeEach(() => {
   mockDollarMode = false
   mockAccent = null
+})
+
+afterEach(() => {
+  onPlatform(originalOs)
 })
 
 afterAll(async () => {
@@ -103,8 +114,10 @@ test('the active tab turns green with the dollar wallet', async () => {
 })
 
 // What Android's back does inside the tabs: the navigator either takes the press or lets it leave.
-// Through History on the way, so back returning to the tab before it, History, would show.
+// Through History on the way, so back returning to the tab before it, History, would show. On
+// Android, the platform that has Buy and a back button.
 test('back from Buy returns to Home, even past History, and back on Home is not taken by the tabs', async () => {
+  onPlatform('android')
   await render()
   expect(navRef.getCurrentRoute()?.name).toBe('Home')
   expect(navRef.canGoBack()).toBe(false)
@@ -170,6 +183,7 @@ test('no line runs along the tab bar or between the tabs', async () => {
 // the labels' extra leading there and keeps the inset under it; iOS draws the labels at their own
 // size, so its bar is the same at every text size.
 test('no tab carries the price: the strip is part of Home, never of the tab bar', async () => {
+  onPlatform('android')
   const tree = await render()
   for (const tab of ['History', 'Buy', 'Home'] as const) {
     await ReactTestRenderer.act(async () => {
@@ -177,6 +191,92 @@ test('no tab carries the price: the strip is part of Home, never of the tab bar'
     })
     expect(tree.root.findAllByType(PriceStrip)).toHaveLength(0)
   }
+})
+
+// The App Store build leaves Buy out, so on iOS the bar holds History and Home and the navigator has
+// no Buy route for anything to open, while Android keeps all three. VoiceOver hears the position and
+// the count from the label the library composes on iOS, so a Buy left in the count would be heard.
+describe('the Buy tab, on Android only', () => {
+  async function renderRecording(unhandled: string[]): Promise<ReactTestRenderer.ReactTestRenderer> {
+    let tree!: ReactTestRenderer.ReactTestRenderer
+    await ReactTestRenderer.act(async () => {
+      tree = ReactTestRenderer.create(
+        <NavigationContainer
+          ref={navRef}
+          onUnhandledAction={action => unhandled.push(`${action.type} ${JSON.stringify(action.payload)}`)}>
+          <HomeTabs />
+        </NavigationContainer>,
+      )
+    })
+    return tree
+  }
+
+  // Each tab is the one host node in the tab list that says whether it is selected.
+  function tabs(tree: ReactTestRenderer.ReactTestRenderer): ReactTestRenderer.ReactTestInstance[] {
+    const list = tree.root.find(node => typeof node.type === 'string' && node.props.role === 'tablist')
+    return list.findAll(
+      node => typeof node.type === 'string' && typeof node.props.accessibilityState?.selected === 'boolean',
+    )
+  }
+
+  function labelOf(tab: ReactTestRenderer.ReactTestInstance): string[] {
+    return tab
+      .findAllByType(Text)
+      .map(node => node.props.children)
+      .filter((child): child is string => typeof child === 'string')
+  }
+
+  it('is absent on iOS: two tabs, no Buy route, no cart, and a navigate to Buy is handled by nothing', async () => {
+    onPlatform('ios')
+    const unhandled: string[] = []
+    const tree = await renderRecording(unhandled)
+
+    expect(navRef.getRootState()?.routeNames).toEqual(['History', 'Home'])
+    const bar = tabs(tree)
+    expect(bar.map(labelOf)).toEqual([[i18n.t('nav.history')], [i18n.t('nav.home')]])
+    expect(bar.map(tab => tab.props.accessibilityLabel)).toEqual([
+      `${i18n.t('nav.history')}, tab, 1 of 2`,
+      `${i18n.t('nav.home')}, tab, 2 of 2`,
+    ])
+    expect(tree.root.findAllByType(TabIcon).filter(icon => icon.props.name === 'cart')).toHaveLength(0)
+
+    await ReactTestRenderer.act(async () => {
+      navRef.navigate('Buy')
+    })
+    expect(unhandled).toEqual(['NAVIGATE {"name":"Buy"}'])
+    expect(navRef.getCurrentRoute()?.name).toBe('Home')
+  })
+
+  it('stays on Android, third in the bar with its cart, and opens', async () => {
+    onPlatform('android')
+    const unhandled: string[] = []
+    const tree = await renderRecording(unhandled)
+
+    expect(navRef.getRootState()?.routeNames).toEqual(['History', 'Home', 'Buy'])
+    expect(tabs(tree).map(labelOf)).toEqual([
+      [i18n.t('nav.history')],
+      [i18n.t('nav.home')],
+      [i18n.t('nav.buy')],
+    ])
+    // The library draws a tab's icon twice, focused and unfocused, so the cart is asked of Buy's tab.
+    const buyIcons = tabs(tree)[2].findAllByType(TabIcon).map(icon => icon.props.name)
+    expect(buyIcons.length).toBeGreaterThan(0)
+    expect(new Set(buyIcons)).toEqual(new Set(['cart']))
+
+    await ReactTestRenderer.act(async () => {
+      navRef.navigate('Buy')
+    })
+    expect(unhandled).toEqual([])
+    expect(navRef.getCurrentRoute()?.name).toBe('Buy')
+  })
+
+  // Two tabs take half the bar each, as three take a third, with nothing left where Buy stood.
+  it.each(['ios', 'android'] as const)('shares the bar equally among its tabs on %s', async os => {
+    onPlatform(os)
+    const bar = tabs(await renderRecording([]))
+    expect(bar).toHaveLength(os === 'ios' ? 2 : 3)
+    expect(bar.map(tab => StyleSheet.flatten(tab.props.style).flex)).toEqual(bar.map(() => 1))
+  })
 })
 
 describe('the tab bar at large text', () => {
