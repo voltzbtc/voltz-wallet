@@ -2,12 +2,12 @@
 // PSBT_OUT_DNSSEC_PROOF encoding. Their signatures date from August 2025, so every check runs at an
 // injected clock inside, or just outside, the window the proof itself reports.
 
-use std::ffi::{CStr, CString};
+use std::ffi::{c_char, CStr, CString};
 
 use voltz_dnssec::{
-    decode_answers, decode_hex, json_string, record_name, step, step_json, verify_at,
-    verify_json_at, voltz_dnssec_free, voltz_dnssec_step, voltz_dnssec_verify, Failure,
-    MAX_ANSWERS,
+    bitcoin_record, decode_answers, decode_hex, guarded, json_string, record_name, step, step_json,
+    verify_at, verify_json_at, voltz_dnssec_free, voltz_dnssec_step, voltz_dnssec_verify, Failure,
+    MAX_ANSWERS, MAX_RECORD_LEN,
 };
 
 const DOMAIN: &str = "dnssec_proof_tests.bitcoin.ninja";
@@ -259,7 +259,8 @@ fn the_json_entry_points_answer_records_and_errors() {
 }
 
 fn call(
-    f: unsafe extern "C" fn(*const i8, *const i8, *const i8) -> *mut i8,
+    // c_char is i8 on some targets and u8 on others (aarch64 Linux and Android among them).
+    f: unsafe extern "C" fn(*const c_char, *const c_char, *const c_char) -> *mut c_char,
     args: [&str; 3],
 ) -> String {
     let args = args.map(|a| CString::new(a).unwrap());
@@ -293,4 +294,51 @@ fn the_c_abi_reads_the_device_clock_and_refuses_null() {
         voltz_dnssec_free(out);
         voltz_dnssec_free(std::ptr::null_mut());
     }
+}
+
+// No example proof holds a record past the limit, one that is not UTF-8, or a TXT shorter than the
+// prefix, and no proof can be signed here, so these rules are held on the TXT data that verify_at hands
+// over once the signatures check.
+fn bytes(text: &str) -> Vec<u8> {
+    text.as_bytes().to_vec()
+}
+
+#[test]
+fn a_txt_shorter_than_the_prefix_is_skipped_rather_than_read_past_its_end() {
+    assert_eq!(
+        bitcoin_record([vec![], bytes("b"), bytes("bitcoin"), bytes("bitcoin:?a=1")]),
+        Ok("bitcoin:?a=1".to_owned())
+    );
+    assert_eq!(bitcoin_record([bytes("bitcoin")]), Err(Failure::NoRecord));
+}
+
+#[test]
+fn a_record_longer_than_the_sdk_reads_is_refused() {
+    let at_limit = format!("bitcoin:?a={}", "1".repeat(MAX_RECORD_LEN - 11));
+    assert_eq!(at_limit.len(), MAX_RECORD_LEN);
+    assert_eq!(bitcoin_record([bytes(&at_limit)]), Ok(at_limit.clone()));
+    assert_eq!(
+        bitcoin_record([bytes(&format!("{at_limit}1"))]),
+        Err(Failure::RecordTooLong)
+    );
+}
+
+#[test]
+fn a_record_that_is_not_utf8_is_refused_rather_than_mended() {
+    let mut record = bytes("bitcoin:?label=caf");
+    record.push(0xe9);
+    assert_eq!(bitcoin_record([record]), Err(Failure::NotUtf8));
+    assert_eq!(
+        bitcoin_record([bytes("bitcoin:?label=caf\u{e9}")]),
+        Ok("bitcoin:?label=caf\u{e9}".to_owned())
+    );
+}
+
+#[test]
+fn a_panic_inside_an_entry_point_answers_json_rather_than_unwinding() {
+    assert_eq!(
+        guarded(|| panic!("forced by the test")),
+        "{\"error\":\"panic\"}"
+    );
+    assert_eq!(guarded(|| "{}".to_owned()), "{}");
 }

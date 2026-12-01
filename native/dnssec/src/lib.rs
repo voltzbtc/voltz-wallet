@@ -179,29 +179,11 @@ fn has_bip21_prefix(bytes: &[u8]) -> bool {
         && bytes[..BIP21_PREFIX.len()].eq_ignore_ascii_case(BIP21_PREFIX)
 }
 
-/// Checks `proof` from the root anchors at the unix time `now` and returns the one `bitcoin:` record
-/// at `name`, following CNAME and DNAME records the proof signs.
-pub fn verify_at(name: &Name, proof: &[u8], now: u64) -> Result<Record, Failure> {
-    let rrs = parse_rr_stream(proof).map_err(|()| Failure::ProofParse)?;
-    let verified = verify_rr_stream(&rrs).map_err(validation)?;
-    if now < verified.valid_from {
-        return Err(Failure::NotYetValid);
-    }
-    if now > verified.expires {
-        return Err(Failure::Expired);
-    }
-    // Only the records at the name asked for count; a signed TXT elsewhere in the proof is not this
-    // name's record.
-    let records = verified
-        .resolve_name(name)
-        .into_iter()
-        .filter_map(|rr| match rr {
-            // The character-strings of one TXT record join in RDATA order with no separator (BIP-353).
-            RR::Txt(txt) => Some(txt.data.as_vec()),
-            _ => None,
-        });
+/// The one `bitcoin:` record among the TXT records of a name, each given as its joined bytes. Any
+/// other TXT is skipped, as BIP-353 asks; the signatures are checked before this is reached.
+pub fn bitcoin_record(txts: impl IntoIterator<Item = Vec<u8>>) -> Result<String, Failure> {
     let mut found = None;
-    for bytes in records {
+    for bytes in txts {
         if has_bip21_prefix(&bytes) {
             if found.is_some() {
                 return Err(Failure::MultipleRecords);
@@ -214,7 +196,31 @@ pub fn verify_at(name: &Name, proof: &[u8], now: u64) -> Result<Record, Failure>
         return Err(Failure::RecordTooLong);
     }
     // A lossy decode would pay a text other than the one signed.
-    let uri = String::from_utf8(bytes).map_err(|_| Failure::NotUtf8)?;
+    String::from_utf8(bytes).map_err(|_| Failure::NotUtf8)
+}
+
+/// Checks `proof` from the root anchors at the unix time `now` and returns the one `bitcoin:` record
+/// at `name`, following CNAME and DNAME records the proof signs.
+pub fn verify_at(name: &Name, proof: &[u8], now: u64) -> Result<Record, Failure> {
+    let rrs = parse_rr_stream(proof).map_err(|()| Failure::ProofParse)?;
+    let verified = verify_rr_stream(&rrs).map_err(validation)?;
+    if now < verified.valid_from {
+        return Err(Failure::NotYetValid);
+    }
+    if now > verified.expires {
+        return Err(Failure::Expired);
+    }
+    // Only the records at the name asked for count; a signed TXT elsewhere in the proof is not this
+    // name's record. The character-strings of one TXT record join in RDATA order with no separator
+    // (BIP-353).
+    let txts = verified
+        .resolve_name(name)
+        .into_iter()
+        .filter_map(|rr| match rr {
+            RR::Txt(txt) => Some(txt.data.as_vec()),
+            _ => None,
+        });
+    let uri = bitcoin_record(txts)?;
     Ok(Record {
         uri,
         valid_from: verified.valid_from,
@@ -348,8 +354,9 @@ pub fn verify_json_at(user: &str, domain: &str, proof_hex: &str, now: u64) -> St
     }
 }
 
-/// Runs `work` so that a panic answers `{"error":"panic"}` instead of unwinding into C.
-pub(crate) fn guarded(work: impl FnOnce() -> String) -> String {
+/// Runs `work` so that a panic answers `{"error":"panic"}` instead of unwinding into C or the JVM,
+/// which is undefined behaviour. Every entry point runs its work through this.
+pub fn guarded(work: impl FnOnce() -> String) -> String {
     catch_unwind(AssertUnwindSafe(work)).unwrap_or_else(|_| failure_json(Failure::Panic))
 }
 
