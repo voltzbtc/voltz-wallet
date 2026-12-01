@@ -207,11 +207,12 @@ it('keeps the unkeyed proof when the clear names another payment', async () => {
   expect(await loadPending('name')).toMatchObject({ reference: 'ref-old' })
 })
 
-// The treasury delivers on its invoice settling, so a charge never takes the Spark route.
-it('pays a charge with no route of its own, only the name that keeps it once', async () => {
+// The gateway delivers on its invoice's payment hash, which a Spark transfer never settles, so a
+// charge asks for Lightning whatever the invoice offers.
+it('pays a charge over Lightning, under the name that keeps it once', async () => {
   await payAndSettle(purchase, 'lnbc1', async () => true)
 
-  expect(sparkConfirmSend).toHaveBeenCalledWith('h-1', undefined, idempotencyKeyFor(purchase.reference))
+  expect(sparkConfirmSend).toHaveBeenCalledWith('h-1', undefined, idempotencyKeyFor(purchase.reference), false)
 })
 
 // A send that never left, for want of balance or a refused invoice, leaves a proof of a payment that

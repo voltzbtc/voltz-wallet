@@ -401,6 +401,7 @@ export const defaultConfig = jest.fn(() => ({
   maxDepositClaimFee: { onchain: new MaxOnchainFee.Rate({ satPerVbyte: 1n }), proportionalPpm: 1000 },
   // The SDK's defaults (LeafOptimizationConfig in the binding): on, multiplicity 1.
   leafOptimizationConfig: { autoEnabled: true, multiplicity: 1 },
+  preferSparkOverLightning: false,
 }))
 
 export const Network = { Mainnet: 0, Regtest: 1 } as const

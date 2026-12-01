@@ -782,7 +782,7 @@ describe('a fee that moved at the press is priced again and asks for a new press
     expect(confirmButton(tree)?.props.disabled).toBe(false)
 
     await press(tree, i18n.t('send.confirm'))
-    expect(sparkConfirmSend).toHaveBeenLastCalledWith('oc2', 'medium')
+    expect(sparkConfirmSend).toHaveBeenLastCalledWith('oc2', 'medium', undefined, false)
     expect(sparkConfirmSend).toHaveBeenCalledTimes(2)
   })
 

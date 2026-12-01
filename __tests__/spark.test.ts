@@ -964,6 +964,17 @@ describe('connect config', () => {
     await connectSpark(MNEMONIC, 'primary')
   })
 
+  // The config is the route of every send that names none, which an LNURL pay never does
+  // (sdk/lnurl/pay.rs): kept off, its success action has the preimage an encrypted one opens with, and
+  // the wallet's own invoices name no Spark address.
+  test('leaves the Spark route off for what names no route', async () => {
+    await connectSpark(MNEMONIC, 'config-probe')
+
+    expect(configOfLastConnect().preferSparkOverLightning).toBe(false)
+
+    await connectSpark(MNEMONIC, 'primary')
+  })
+
   test('opts into cross-chain sends and keeps the SDK slippage defaults', async () => {
     await connectSpark(MNEMONIC, 'config-probe')
 
@@ -1398,6 +1409,19 @@ describe('Try again on a send in doubt (SND-02)', () => {
     expect(first.idempotencyKey).toBe(KEY)
     expect(again.options).toBe(first.options)
     expect(sdk.prepareSendPayment.mock.calls.length).toBe(prepares)
+  })
+
+  test('an invoice sent over Spark goes again over Spark', async () => {
+    const quote = await sparkPrepareSend('lnbc1...', 1000)
+    sdk.sendPayment.mockRejectedValueOnce(new Error('transport error'))
+    await expect(sparkConfirmSendHeld(quote.handle, KEY, undefined, true)).rejects.toThrow('transport error')
+    sdk.getPayment.mockRejectedValueOnce(noRow())
+
+    await sparkRetryHeldSend(quote.handle, KEY)
+
+    const again = sdk.sendPayment.mock.calls[1][0]
+    expect(again.options).toBeInstanceOf(SendPaymentOptions.Bolt11Invoice)
+    expect(fieldsOf(again.options)).toEqual({ preferSpark: true, completionTimeoutSecs: undefined })
   })
 
   test('an on-chain send goes again at the speed it first went at', async () => {
@@ -3696,6 +3720,8 @@ describe('stable balance switch', () => {
 })
 
 describe('sparkPrepareSend / sparkConfirmSend', () => {
+  const KEY_OF_A_CHARGE = '6f1e2d3c-4b5a-4968-8776-655443322110'
+
   test('wraps the raw destination and reports the amount, and the two routes apart', async () => {
     const quote = await sparkPrepareSend('lnbc1...', 1000)
 
@@ -3725,15 +3751,42 @@ describe('sparkPrepareSend / sparkConfirmSend', () => {
     expect((await sparkPrepareSend('lnbc1...')).sparkRouteFeeSat).toBe(0)
   })
 
-  test('asks for the Spark route only when told to', async () => {
+  // With no options the SDK routes by its config (payments/send/bolt11.rs), which no quote priced.
+  test('an invoice always names its route, Lightning unless told Spark', async () => {
     const quiet = await sparkPrepareSend('lnbc1...')
     await sparkConfirmSend(quiet.handle)
-    expect(sdk.sendPayment.mock.calls[0][0].options).toBeUndefined()
+    const lightning = sdk.sendPayment.mock.calls[0][0].options
+    expect(lightning).toBeInstanceOf(SendPaymentOptions.Bolt11Invoice)
+    expect(fieldsOf(lightning)).toEqual({ preferSpark: false, completionTimeoutSecs: undefined })
 
     const routed = await sparkPrepareSend('lnbc1...')
     await sparkConfirmSend(routed.handle, undefined, undefined, true)
     const { options } = sdk.sendPayment.mock.calls[1][0]
-        expect(fieldsOf(options)).toEqual({ preferSpark: true, completionTimeoutSecs: undefined })
+    expect(options).toBeInstanceOf(SendPaymentOptions.Bolt11Invoice)
+    expect(fieldsOf(options)).toEqual({ preferSpark: true, completionTimeoutSecs: undefined })
+  })
+
+  // What a store or domain charge confirms with: the gateway settles it by the invoice's payment hash.
+  test('a charge asking for Lightning gets it even on an invoice that offers Spark', async () => {
+    const charge = await sparkPrepareSend('lnbc1...')
+    expect(charge.sparkRouteFeeSat).toBe(2)
+    await sparkConfirmSend(charge.handle, undefined, KEY_OF_A_CHARGE, false)
+
+    const { options, idempotencyKey } = sdk.sendPayment.mock.calls[0][0]
+    expect(options).toBeInstanceOf(SendPaymentOptions.Bolt11Invoice)
+    expect(fieldsOf(options)).toEqual({ preferSpark: false, completionTimeoutSecs: undefined })
+    expect(idempotencyKey).toBe(KEY_OF_A_CHARGE)
+  })
+
+  test('the route never reaches a send that is no invoice', async () => {
+    sdk.prepareSendPayment.mockResolvedValue({
+      paymentMethod: { tag: 'SparkAddress', inner: { address: 'spark1payee', fee: 0n, tokenIdentifier: undefined } },
+      amount: 1000n,
+    })
+    const quote = await sparkPrepareSend('spark1payee', 1000)
+    await sparkConfirmSend(quote.handle, undefined, undefined, true)
+
+    expect(sdk.sendPayment.mock.calls[0][0].options).toBeUndefined()
   })
 
   test('onchain send: no flat fee, but the tiered breakdown (miner + Spark) per speed', async () => {
@@ -3842,6 +3895,37 @@ describe('sparkListHistory', () => {
         asset: null,
       },
     ])
+  })
+
+  // As SDK 0.29 records an invoice paid over Spark, on both sides: a Spark transfer, with neither the
+  // invoice nor an HTLC on it.
+  test('an invoice paid over Spark reads as a Spark send, with no proof of payment', async () => {
+    sdk.listPayments.mockResolvedValue({
+      payments: [
+        {
+          id: 'transfer-1',
+          paymentType: 0,
+          status: 0,
+          method: 1,
+          amount: 100n,
+          fees: 0n,
+          timestamp: 1_700_000_300n,
+          details: {
+            tag: 'Spark',
+            inner: { invoiceDetails: undefined, htlcDetails: undefined, conversionInfo: undefined },
+          },
+        },
+      ],
+    })
+
+    const [item] = await sparkListHistory()
+
+    expect(item.method).toBe('spark')
+    expect(item.feesSat).toBe(0)
+    expect(item.preimage).toBeUndefined()
+    expect(item.paymentHash).toBeUndefined()
+    expect(item.invoice).toBeUndefined()
+    expect(item.transferRef).toBe('transfer-1')
   })
 
   // Conversion sides as the SDK reports them, with `identifier` undefined for sats.

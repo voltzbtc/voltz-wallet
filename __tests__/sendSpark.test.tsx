@@ -82,7 +82,8 @@ jest.mock('../src/wallet/dollarMode', () => {
 
 // The screen's first-sync listeners, called by a test to stand for the connection's first Synced.
 let mockRouteParams: { destination?: string; picked?: number } = {}
-const mockSparkRoute = { on: false }
+// What ships, unless a test turns it off.
+const mockSparkRoute = { on: true }
 jest.mock('../src/wallet/sendAll', () => ({
   ...jest.requireActual('../src/wallet/sendAll'),
   get PREFER_SPARK_ROUTE() {
@@ -359,7 +360,7 @@ describe('spending everything', () => {
     expect(texts(tree).join(' ')).toContain(`${formatSats(49_600)} sats`)
 
     await pressBtn(tree, 'Confirm send')
-    expect(sparkConfirmSend).toHaveBeenCalledWith('all', 'slow')
+    expect(sparkConfirmSend).toHaveBeenCalledWith('all', 'slow', undefined, false)
     expect(tree.root.findByType(ReceivedOverlay).props.amount.value).toBe(49_600)
   })
 
@@ -1288,7 +1289,7 @@ test('an on-chain send shows the fee split by speed and confirms with the picked
   expect(economy).toContain(formatSats(400))
   expect(economy).toContain(formatSats(1330))
   await pressBtn(tree, 'Confirm send')
-  expect(sparkConfirmSend).toHaveBeenCalledWith('oc1', 'slow')
+  expect(sparkConfirmSend).toHaveBeenCalledWith('oc1', 'slow', undefined, false)
 })
 
 test('an on-chain fee the SDK only estimated is said to be one', async () => {
@@ -1446,7 +1447,7 @@ describe('a silent payment address', () => {
 
     await pressBtn(tree, 'Confirm send')
 
-    expect(sparkConfirmSend).toHaveBeenCalledWith('sp1', 'fast')
+    expect(sparkConfirmSend).toHaveBeenCalledWith('sp1', 'fast', undefined, false)
     expect(sparkFollowSend).not.toHaveBeenCalled()
     expect(tree.root.findByType(ReceivedOverlay).props.label).toBe(i18n.t('send.onTheWay'))
   })
@@ -1508,41 +1509,127 @@ describe('a silent payment address', () => {
 
 describe('the fee follows the rail that runs', () => {
   afterEach(() => {
+    mockSparkRoute.on = true
+    jest.mocked(sparkSendTakesKey).mockReturnValue(false)
+  })
+
+  const shown = (tree: ReactTestRenderer.ReactTestRenderer) => texts(tree).join(' ')
+  const sats = (n: number) => i18n.t('send.sats', { amount: formatSats(n) })
+
+  test('with the route off, an invoice that allows Spark still pays and shows Lightning', async () => {
     mockSparkRoute.on = false
-  })
-
-  test('shipped off, an invoice that allows Spark still pays and shows Lightning', async () => {
     jest.mocked(sparkPrepareSend).mockResolvedValue({ handle: 'h1', amount: 1000, fee: 7, sparkRouteFeeSat: 0 })
     const tree = await render()
     await pasteDestination(tree, 'lnbc1invoice')
 
-    expect(texts(tree).join(' ')).toContain(formatSats(1007))
+    expect(shown(tree)).toContain(formatSats(1007))
     await pressBtn(tree, 'Confirm send')
-    expect(sparkConfirmSend).toHaveBeenCalledWith('h1', undefined)
+    expect(sparkConfirmSend).toHaveBeenCalledWith('h1', undefined, undefined, false)
   })
 
-  test('with the route on, the Spark fee is the one shown and the one asked for', async () => {
-    mockSparkRoute.on = true
+  // S1 and S2 on each invoice path: the fee, the total and what arrives read the route the SDK will
+  // take (payments/send/bolt11.rs), and the confirm asks for that very route.
+  describe.each([
+    ['a fixed amount', 'h1', undefined],
+    ['an amountless invoice', 'h2', 1000],
+  ] as const)('%s', (_name, handle, typed) => {
+    const toReview = async (quote: Awaited<ReturnType<typeof sparkPrepareSend>>) => {
+      const tree = await render()
+      if (typed !== undefined) {
+        jest.mocked(sparkPrepareSend).mockResolvedValueOnce({ handle: 'blank', amount: 0, fee: 0 })
+      }
+      jest.mocked(sparkPrepareSend).mockResolvedValue(quote)
+      await pasteDestination(tree, 'lnbc1invoice')
+      if (typed !== undefined) {
+        await enterAmount(tree, typed)
+        expect(sparkPrepareSend).toHaveBeenLastCalledWith('lnbc1invoice', typed, undefined)
+      }
+      return tree
+    }
+
+    test('offering Spark, it is priced and sent over Spark', async () => {
+      const tree = await toReview({ handle, amount: 1000, fee: 7, sparkRouteFeeSat: 0 })
+
+      expect(shown(tree)).toContain(sats(0))
+      expect(shown(tree)).not.toContain(formatSats(1007))
+      expect(shown(tree)).toContain(sats(1000))
+      await pressBtn(tree, 'Confirm send')
+      expect(sparkConfirmSend).toHaveBeenCalledWith(handle, undefined, undefined, true)
+    })
+
+    test('not offering it, it is priced and sent over Lightning', async () => {
+      const tree = await toReview({ handle, amount: 1000, fee: 7 })
+
+      expect(shown(tree)).toContain(sats(7))
+      expect(shown(tree)).toContain(sats(1007))
+      await pressBtn(tree, 'Confirm send')
+      expect(sparkConfirmSend).toHaveBeenCalledWith(handle, undefined, undefined, false)
+    })
+
+    test('a keyed send asks for the same route as its quote', async () => {
+      jest.mocked(sparkSendTakesKey).mockReturnValue(true)
+      jest.mocked(sparkConfirmSendHeld).mockResolvedValue('complete')
+      const tree = await toReview({ handle, amount: 1000, fee: 7, sparkRouteFeeSat: 0 })
+
+      await pressBtn(tree, 'Confirm send')
+      expect(sparkConfirmSendHeld).toHaveBeenCalledWith(handle, expect.any(String), undefined, true)
+      expect(sparkConfirmSend).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('everything, fees included', () => {
+    const toReview = async (quote: Awaited<ReturnType<typeof sparkPrepareSend>>) => {
+      jest.mocked(sparkGetWalletInfo).mockResolvedValue({ sync: 'synced', recoverableSat: 0, balanceSat: 50_000, tokens: [] })
+      const tree = await render()
+      jest.mocked(sparkPrepareSend).mockResolvedValueOnce({ handle: 'blank', amount: 0, fee: 0 })
+      await pasteDestination(tree, 'lnbc1amountless')
+      jest.mocked(sparkPrepareSend).mockResolvedValue(quote)
+      await ReactTestRenderer.act(async () => tree.root.findByType(AmountSheet).props.onUseAll())
+      await settle()
+      expect(sparkPrepareSend).toHaveBeenLastCalledWith('lnbc1amountless', 50_000, undefined, true)
+      return tree
+    }
+
+    test('over Spark the whole balance arrives, and Spark is asked for', async () => {
+      const tree = await toReview({
+        handle: 'all',
+        amount: 50_000,
+        fee: 100,
+        feesIncluded: true,
+        receives: 49_900,
+        sparkRouteFeeSat: 0,
+      })
+
+      expect(shown(tree)).toContain(sats(50_000))
+      expect(shown(tree)).not.toContain(formatSats(49_900))
+      await pressBtn(tree, 'Confirm send')
+      expect(sparkConfirmSend).toHaveBeenCalledWith('all', undefined, undefined, true)
+      expect(tree.root.findByType(ReceivedOverlay).props.amount.value).toBe(50_000)
+    })
+
+    test('over Lightning the fee comes out of it, and Lightning is asked for', async () => {
+      const tree = await toReview({ handle: 'all', amount: 50_000, fee: 100, feesIncluded: true, receives: 49_900 })
+
+      expect(shown(tree)).toContain(sats(49_900))
+      await pressBtn(tree, 'Confirm send')
+      expect(sparkConfirmSend).toHaveBeenCalledWith('all', undefined, undefined, false)
+      expect(tree.root.findByType(ReceivedOverlay).props.amount.value).toBe(49_900)
+    })
+  })
+
+  // spark-wallet/src/wallet.rs, pay_lightning_invoice: an invoice naming this wallet's own address.
+  test('an invoice that routes back to this wallet says so, not that the send failed', async () => {
     jest.mocked(sparkPrepareSend).mockResolvedValue({ handle: 'h1', amount: 1000, fee: 7, sparkRouteFeeSat: 0 })
+    jest.mocked(sparkConfirmSend).mockRejectedValue(
+      Object.assign(new Error('SdkError.SparkError'), { tag: 'SparkError', inner: Object.freeze(['Self payment not allowed']) }),
+    )
     const tree = await render()
     await pasteDestination(tree, 'lnbc1invoice')
-
-    const shown = texts(tree).join(' ')
-    expect(shown).not.toContain(formatSats(1007))
-    expect(shown).toContain(i18n.t('send.sats', { amount: formatSats(0) }))
     await pressBtn(tree, 'Confirm send')
+
     expect(sparkConfirmSend).toHaveBeenCalledWith('h1', undefined, undefined, true)
-  })
-
-  test('with the route on, an invoice without the field stays on Lightning, fee and options', async () => {
-    mockSparkRoute.on = true
-    jest.mocked(sparkPrepareSend).mockResolvedValue({ handle: 'h1', amount: 1000, fee: 7 })
-    const tree = await render()
-    await pasteDestination(tree, 'lnbc1invoice')
-
-    expect(texts(tree).join(' ')).toContain(formatSats(1007))
-    await pressBtn(tree, 'Confirm send')
-    expect(sparkConfirmSend).toHaveBeenCalledWith('h1', undefined)
+    expect(texts(tree)).toContain(i18n.t('errors.selfPayment'))
+    expect(texts(tree)).not.toContain(i18n.t('send.failed'))
   })
 })
 
@@ -1566,7 +1653,7 @@ test('confirming sends via the handle, then hands off to the success overlay', a
   await pressBtn(tree, 'Confirm send')
 
   // A non-onchain send has no confirmation-speed tier, so the second arg is undefined.
-  expect(sparkConfirmSend).toHaveBeenCalledWith('h1', undefined)
+  expect(sparkConfirmSend).toHaveBeenCalledWith('h1', undefined, undefined, false)
   // Only a failed send keeps the review, so the button's absence pins that it was not reported failed.
   const hasConfirm = tree.root
     .findAll(n => typeof n.props.onPress === 'function')
@@ -2111,7 +2198,7 @@ describe('Try again on a send in doubt (SND-02)', () => {
     jest.mocked(sparkConfirmSend).mockRejectedValue(new Error('Network request failed'))
     const tree = await inDoubt()
 
-    expect(sparkConfirmSend).toHaveBeenCalledWith('h1', undefined)
+    expect(sparkConfirmSend).toHaveBeenCalledWith('h1', undefined, undefined, false)
     expect(sparkConfirmSendHeld).not.toHaveBeenCalled()
     expect(texts(tree).join(' ')).toContain(i18n.t('send.checkHistory'))
     expect(tryAgain(tree)).toBeUndefined()
@@ -2748,7 +2835,7 @@ test('confirming a cross-chain send goes through the ordinary confirm', async ()
   await enterAmount(tree, 50_000)
   await pressBtn(tree, 'Confirm send')
 
-  expect(sparkConfirmSend).toHaveBeenCalledWith('xc1', undefined)
+  expect(sparkConfirmSend).toHaveBeenCalledWith('xc1', undefined, undefined, false)
 })
 
 // Shaped after a live Orchestra entry for BTC to USDT on Tron, with a sats floor and a dollar band.
@@ -4393,7 +4480,7 @@ describe('a quote that lapses on the review', () => {
     expect(texts(tree)).toContain(i18n.t('send.quoteUpdated'))
 
     await pressBtn(tree, 'Confirm send')
-    expect(sparkConfirmSend).toHaveBeenCalledWith('xc2', undefined)
+    expect(sparkConfirmSend).toHaveBeenCalledWith('xc2', undefined, undefined, false)
   })
 
   test('the ask repeats, not the amount the quote came back with', async () => {
@@ -4727,7 +4814,7 @@ describe('a quote that lapses on the review', () => {
     expect(sparkPrepareCrossChainSend).not.toHaveBeenCalled()
 
     await pressBtn(tree, 'Confirm send')
-    expect(sparkConfirmSend).toHaveBeenCalledWith('xc1', undefined)
+    expect(sparkConfirmSend).toHaveBeenCalledWith('xc1', undefined, undefined, false)
   })
 
   test('a plain send never asks about a quote', async () => {
@@ -5054,7 +5141,7 @@ describe('a destination handed back to this same screen', () => {
 
     expect(texts(tree).join(' ')).not.toContain(formatSats(7777))
     await pressBtn(tree, 'Confirm send')
-    expect(sparkConfirmSend).toHaveBeenCalledWith('second', undefined)
+    expect(sparkConfirmSend).toHaveBeenCalledWith('second', undefined, undefined, false)
   })
 })
 
@@ -5217,6 +5304,69 @@ describe('a dollar wallet sending', () => {
     expect(shown).toContain('≈ $12.30')
     expect(shown).toContain('12.4 USDB')
     expect(shown.join(' ')).not.toContain('≈ 12.4')
+  })
+
+  // The SDK sizes the conversion for the invoice plus the Lightning fee at prepare, and for the invoice
+  // plus the route's fee at send (payments/send/bolt11.rs, convert_token).
+  describe('over each route', () => {
+    const inSats = async (tree: ReactTestRenderer.ReactTestRenderer) => {
+      await ReactTestRenderer.act(async () => {
+        tree.root.findByType(SegmentedControl).props.onChange('sats')
+      })
+      await settle()
+      return texts(tree)
+    }
+
+    test('offering Spark, the fee is 0, what converts carries ≈, and Spark is asked for', async () => {
+      const tree = await toReview({ ...CONVERTED, sparkRouteFeeSat: 0 })
+      const shown = await inSats(tree)
+
+      expect(shown).toContain(`${formatSats(0)} sats`)
+      expect(shown).toContain(`${formatSats(12_300)} sats`)
+      expect(shown).not.toContain(`${formatSats(12_307)} sats`)
+      expect(shown).toContain('≈ 12.4 USDB')
+      expect(shown).not.toContain('12.4 USDB')
+      await pressBtn(tree, 'Confirm send')
+      expect(sparkConfirmSend).toHaveBeenCalledWith('c1', undefined, undefined, true)
+    })
+
+    test('not offering it, the Lightning fee, what converts as quoted, and Lightning is asked for', async () => {
+      const tree = await toReview(CONVERTED)
+      const shown = await inSats(tree)
+
+      expect(shown).toContain(`${formatSats(7)} sats`)
+      expect(shown).toContain(`${formatSats(12_307)} sats`)
+      expect(shown).toContain('12.4 USDB')
+      expect(shown.join(' ')).not.toContain('≈ 12.4')
+      await pressBtn(tree, 'Confirm send')
+      expect(sparkConfirmSend).toHaveBeenCalledWith('c1', undefined, undefined, false)
+    })
+
+    // The whole USDB balance is an exact input, so it converts the same on either route.
+    test('the whole balance offering Spark converts as quoted, and all of it arrives', async () => {
+      const tree = await toSheet()
+      jest.mocked(sparkPrepareSend).mockResolvedValue({
+        handle: 'sale',
+        amount: 12_307,
+        fee: 7,
+        feesIncluded: true,
+        receives: 12_300,
+        sparkRouteFeeSat: 0,
+        conversion: { ...CONVERTED.conversion, expectedOut: 12_350 },
+      })
+      await ReactTestRenderer.act(async () => {
+        sheet(tree).props.onUseAll()
+      })
+      await settle()
+      const shown = await inSats(tree)
+
+      expect(shown).toContain('12.4 USDB')
+      expect(shown.join(' ')).not.toContain('≈ 12.4')
+      expect(shown).toContain(`${formatSats(12_307)} sats`)
+      expect(shown).not.toContain(`${formatSats(12_300)} sats`)
+      await pressBtn(tree, 'Confirm send')
+      expect(sparkConfirmSend).toHaveBeenCalledWith('sale', undefined, undefined, true)
+    })
   })
 
   test('a balance equal to amountIn confirms, since the SDK covers a conversion with amountIn alone', async () => {

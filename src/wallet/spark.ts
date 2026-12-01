@@ -1790,6 +1790,9 @@ export type SparkSendConversion = {
   expectedOut?: number
   /** Conversion fee, in the token's base units, since the SDK denominates it on the input side. */
   fee: number
+  /** Set when the send will size the conversion for another sats figure than this estimate did, so
+   *  `amountIn` is near what converts rather than what converts: see routedQuote in sendAll.ts. */
+  approximate?: boolean
 }
 
 // Both prepare responses carry the same estimate, so the mapping is shared rather than duplicated:
@@ -2169,22 +2172,31 @@ const ONCHAIN_SPEED = {
 // which sends without a key.
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
-// Options are left out unless asked for, because an invoice from the treasury has to settle as that
-// invoice for the sale to be delivered, so the Spark route is opt-in per send and no charge opts in.
-function sendOptionsFor(onchainSpeed?: OnchainSpeed, preferSpark?: boolean): SendPaymentOptions | undefined {
+// An invoice's send always names its route. With no options the SDK takes the route from
+// `preferSparkOverLightning` in its config (payments/send/bolt11.rs), which no quote priced, so the
+// route the review priced is the one asked for, and anything that passes no preference asks for
+// Lightning. A charge of ours passes false on purpose: the gateway and the treasury settle it by its
+// invoice's payment hash, and a Spark transfer carries none. A timeout left unset is what the SDK
+// does with no options.
+function sendOptionsFor(
+  prepared: PrepareSendPaymentResponse,
+  onchainSpeed: OnchainSpeed | undefined,
+  preferSpark: boolean,
+): SendPaymentOptions | undefined {
+  if (prepared.paymentMethod.tag === SendPaymentMethod_Tags.Bolt11Invoice) {
+    return new SendPaymentOptions.Bolt11Invoice({ preferSpark, completionTimeoutSecs: undefined })
+  }
   if (onchainSpeed) {
     return new SendPaymentOptions.BitcoinAddress({ confirmationSpeed: ONCHAIN_SPEED[onchainSpeed] })
   }
-  return preferSpark
-    ? new SendPaymentOptions.Bolt11Invoice({ preferSpark: true, completionTimeoutSecs: undefined })
-    : undefined
+  return undefined
 }
 
 export async function sparkConfirmSend(
   handle: string,
   onchainSpeed?: OnchainSpeed,
   idempotencyKey?: string,
-  preferSpark?: boolean,
+  preferSpark = false,
 ): Promise<SparkSendStatus> {
   const prepared = preparedSends.get(handle)
   if (!prepared) {
@@ -2195,7 +2207,7 @@ export async function sparkConfirmSend(
   const res = await sending(async () =>
     (await signerFreeOfExit()).sendPayment({
       prepareResponse: prepared,
-      options: sendOptionsFor(onchainSpeed, preferSpark),
+      options: sendOptionsFor(prepared, onchainSpeed, preferSpark),
       idempotencyKey: idempotencyKey && UUID.test(idempotencyKey) ? idempotencyKey : undefined,
     }),
   )
@@ -2257,7 +2269,7 @@ export async function sparkConfirmSendHeld(
   handle: string,
   key: string,
   onchainSpeed?: OnchainSpeed,
-  preferSpark?: boolean,
+  preferSpark = false,
 ): Promise<SparkSendStatus> {
   const prepared = preparedSends.get(handle)
   if (!prepared) {
@@ -2268,7 +2280,8 @@ export async function sparkConfirmSendHeld(
   }
   preparedSends.delete(handle)
   const walletId = connectedWalletId
-  const options = sendOptionsFor(onchainSpeed, preferSpark)
+  // Built once and closed over, so Try again asks for the route the first attempt asked for.
+  const options = sendOptionsFor(prepared, onchainSpeed, preferSpark)
   const res = await sendHeld(handle, key, walletId, async sdk => ({
     payment: (await sdk.sendPayment({ prepareResponse: prepared, options, idempotencyKey: key })).payment,
   }))

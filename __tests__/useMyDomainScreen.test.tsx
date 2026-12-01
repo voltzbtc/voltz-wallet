@@ -293,7 +293,7 @@ it('quotes, pays and only then shows the steps', async () => {
   })
   await settle(tree)
   expect(sparkPrepareSend).toHaveBeenCalledWith('lnbc1')
-  expect(sparkConfirmSend).toHaveBeenCalledWith('h-1', undefined, undefined)
+  expect(sparkConfirmSend).toHaveBeenCalledWith('h-1', undefined, undefined, false)
   expect(texts(tree).join(' ')).toContain('Type: CNAME')
 })
 
@@ -1067,7 +1067,7 @@ describe('money already sent', () => {
       press(tree, 'Pay')
     })
     await settle(tree)
-    expect(sparkConfirmSend).toHaveBeenCalledWith('h-1', undefined, undefined)
+    expect(sparkConfirmSend).toHaveBeenCalledWith('h-1', undefined, undefined, false)
     expect(texts(tree).join(' ')).toContain('Type: CNAME')
   })
 

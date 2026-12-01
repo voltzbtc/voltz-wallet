@@ -624,7 +624,9 @@ export async function payAndSettle(
   }
   let sent
   try {
-    sent = await sparkConfirmSend(prepared.handle, undefined, idempotencyKeyFor(purchase.reference))
+    // Over Lightning whatever the invoice offers: the gateway delivers on its invoice's payment hash,
+    // and a Spark transfer pays the address without settling the invoice.
+    sent = await sparkConfirmSend(prepared.handle, undefined, idempotencyKeyFor(purchase.reference), false)
   } catch (err) {
     // An exit's hold refuses before the SDK is called, so this one throw is knowably unpaid.
     if (err instanceof SpendHeldByExit) {

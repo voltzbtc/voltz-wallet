@@ -1335,13 +1335,12 @@ export function SendSpark(): React.JSX.Element {
       const paid = lnurlPay
         ? await (key === undefined ? sparkConfirmLnurlPay(handle) : sparkConfirmLnurlPay(handle, key))
         : null
+      // The route goes with every send, so the one the review priced is the one taken.
       const status =
         paid?.status ??
         (key !== undefined
           ? await sparkConfirmSendHeld(handle, key, speed, overSpark)
-          : overSpark
-          ? await sparkConfirmSend(handle, undefined, undefined, true)
-          : await sparkConfirmSend(handle, speed))
+          : await sparkConfirmSend(handle, speed, undefined, overSpark))
       await settle(handle, status, paid?.successAction, leaving, converts, quote.kind === 'plain')
     } catch (cause) {
       const code = classifyWalletError(cause)
@@ -2694,6 +2693,10 @@ function ConversionRows({
           USD: usdRate,
         })
       : null
+  const converts = t('send.tokenFee', {
+    amount: localizeAmount(fromBaseUnits(conversion.amountIn, asset.decimals)),
+    ticker: asset.ticker,
+  })
   return (
     <>
       <FigureRow
@@ -2702,10 +2705,7 @@ function ConversionRows({
         align="baseline"
         style={[styles.drowPad, styles.drowBorder]}>
         <Figure role="caption" tabular>
-          {t('send.tokenFee', {
-            amount: localizeAmount(fromBaseUnits(conversion.amountIn, asset.decimals)),
-            ticker: asset.ticker,
-          })}
+          {conversion.approximate ? t('send.approxAmount', { amount: converts }) : converts}
         </Figure>
       </FigureRow>
       <FigureRow
