@@ -1,31 +1,31 @@
 {
   "repository": "voltzbtc/voltz-wallet",
-  "release": null,
+  "release": "dnssec-0.1.0-f028789",
   "files": [
     {
       "name": "VoltzDnssec.xcframework.tar.gz",
-      "sha256": null,
+      "sha256": "3ca446f75114149f5374b61cd71875bfe0c840f12ece21cefe3169a258255149",
       "install": "ios/VoltzDnssec",
       "unpack": "VoltzDnssec.xcframework"
     },
     {
       "name": "libvoltz_dnssec-arm64-v8a.so",
-      "sha256": null,
+      "sha256": "917f4c036211c9ff72a504d87bbf7b0550392833b39a404294b80b805d2e7ab5",
       "install": "android/app/src/main/jniLibs/arm64-v8a/libvoltz_dnssec.so"
     },
     {
       "name": "libvoltz_dnssec-armeabi-v7a.so",
-      "sha256": null,
+      "sha256": "103b3410bc4cd7a6a9752b133cb4c6876f5a3e6d80bf1b3cd027597116b5c543",
       "install": "android/app/src/main/jniLibs/armeabi-v7a/libvoltz_dnssec.so"
     },
     {
       "name": "libvoltz_dnssec-x86.so",
-      "sha256": null,
+      "sha256": "26e866edaef12570b8c4a4cd85255f4da479290294bff259a7b174949a693fff",
       "install": "android/app/src/main/jniLibs/x86/libvoltz_dnssec.so"
     },
     {
       "name": "libvoltz_dnssec-x86_64.so",
-      "sha256": null,
+      "sha256": "09ad0f844887ff54f79081e82dccda18754ec65cade6d70db5ade2a006fae974",
       "install": "android/app/src/main/jniLibs/x86_64/libvoltz_dnssec.so"
     }
   ]

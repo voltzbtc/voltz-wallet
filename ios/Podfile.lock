@@ -3297,6 +3297,7 @@ PODS:
   - VisionCamera/Core (4.7.3)
   - VisionCamera/React (4.7.3):
     - React-Core
+  - VoltzDnssec (0.1.0)
   - Yoga (0.0.0)
 
 DEPENDENCIES:
@@ -3401,6 +3402,7 @@ DEPENDENCIES:
   - RNWorklets (from `../node_modules/react-native-worklets`)
   - SocketRocket (~> 0.7.1)
   - VisionCamera (from `../node_modules/react-native-vision-camera`)
+  - VoltzDnssec (from `./VoltzDnssec`)
   - Yoga (from `../node_modules/react-native/ReactCommon/yoga`)
 
 SPEC REPOS:
@@ -3616,6 +3618,8 @@ EXTERNAL SOURCES:
     :path: "../node_modules/react-native-worklets"
   VisionCamera:
     :path: "../node_modules/react-native-vision-camera"
+  VoltzDnssec:
+    :path: "./VoltzDnssec"
   Yoga:
     :path: "../node_modules/react-native/ReactCommon/yoga"
 
@@ -3714,7 +3718,7 @@ SPEC CHECKSUMS:
   React-viewtransitionnativemodule: 61bf0655a3944ef7c8814bf05f499f1d275d8343
   React-webperformancenativemodule: 899afa9e6939c78ad22171991fd1583a86a577f7
   ReactAppDependencyProvider: dcdd0e1b9559a6d8d8aea05286f4ed085091978e
-  ReactCodegen: e62016d00d4e771aa358f67dd503f55394560d30
+  ReactCodegen: 836512c53244bacd11f4c8316616b0d5fb9363ed
   ReactCommon: 00abba14a8d9028ee0d36efddcb8e13406af6845
   RNCClipboard: 4b58c780f63676367640f23c8e114e9bd0cf86ac
   RNFBApp: a1ca618568adc7c1d3bfebaaecdf9627a4c724ed
@@ -3730,8 +3734,9 @@ SPEC CHECKSUMS:
   SocketRocket: d4aabe649be1e368d1318fdf28a022d714d65748
   uniffi-bindgen-react-native: 125eae9e3a0cf34bf8f3d4b0ceed517df7cc0733
   VisionCamera: b51af005669c6642dd1b4fca434eda4c1778de87
+  VoltzDnssec: 9865c869ea1e6cf52b85651a3bebd7300005a312
   Yoga: 18b7c3b4ad4df70f7c1f90871213fd001e6c3528
 
-PODFILE CHECKSUM: fe5d0cd00dbb8ce999e65e262e72325c19e90a4f
+PODFILE CHECKSUM: 50d662aed95677dfff63f3d06d124d05c3ca9cb2
 
 COCOAPODS: 1.17.0
