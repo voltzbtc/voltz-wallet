@@ -91,8 +91,8 @@ describe('nothingArrives', () => {
 describe('the Spark route', () => {
   const invoice: SparkSendQuote = { handle: 'h', amount: 1000, fee: 7, sparkRouteFeeSat: 0 }
 
-  test('ships on, since an invoice that offers it is paid in full at fee 0', () => {
-    expect(PREFER_SPARK_ROUTE).toBe(true)
+  test('ships off, until an invoice paid over it cannot be paid again', () => {
+    expect(PREFER_SPARK_ROUTE).toBe(false)
   })
 
   test('is taken only when asked for and the invoice allows it', () => {

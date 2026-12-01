@@ -5,10 +5,18 @@ import type { OnchainSpeed, SparkDestinationInfo, SparkDestinationKind, SparkSen
 // it does only when its issuer asked for it (`preferSparkOverLightning` in a Breez SDK wallet's config,
 // off by default, as in this app). The payment is then a plain transfer to that address at fee 0, and
 // on SDK 0.29 both sides record it as a Spark payment, not as the invoice's. It carries no preimage, so
-// nothing proves it was paid, and the receiver cannot link it to the invoice it issued
-// (guide/send_payment.html). Only Send reads this: a charge of ours is settled by its invoice's
-// payment hash, so it never takes the route.
-export const PREFER_SPARK_ROUTE = true
+// nothing proves it was paid (guide/send_payment.html), and the receiver cannot link it back to the
+// invoice it issued (guide/config.html, "Prefer Spark over Lightning").
+//
+// Off because nothing keeps an invoice paid this way from being paid again. Over Lightning the
+// operators refuse a second payment of an invoice (`isUsedInvoiceRefusal` in errors.ts); a transfer to
+// an address is never refused for that, and neither record keeps the invoice, so the app cannot tell
+// that a send repeats an earlier one. An idempotency key derived from the invoice does not cover it:
+// the SDK refuses a key on a send with a token leg, which every dollar-mode send has, and a key whose
+// payment failed answers with that failed payment from then on (`orchestrate_send` in
+// payments/send/mod.rs, SDK 0.29.0). Only Send reads this: a charge of ours is settled by its
+// invoice's payment hash, so it never takes the route.
+export const PREFER_SPARK_ROUTE = false
 
 export function takesSparkRoute(quote: SparkSendQuote, prefer: boolean): boolean {
   return prefer && quote.sparkRouteFeeSat !== undefined

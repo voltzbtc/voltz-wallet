@@ -82,14 +82,17 @@ jest.mock('../src/wallet/dollarMode', () => {
 
 // The screen's first-sync listeners, called by a test to stand for the connection's first Synced.
 let mockRouteParams: { destination?: string; picked?: number } = {}
-// What ships, unless a test turns it off.
-const mockSparkRoute = { on: true }
-jest.mock('../src/wallet/sendAll', () => ({
-  ...jest.requireActual('../src/wallet/sendAll'),
-  get PREFER_SPARK_ROUTE() {
-    return mockSparkRoute.on
-  },
-}))
+// Unset, the screen reads the flag that ships; a test of the Spark route itself sets it.
+const mockSparkRoute: { on: boolean | undefined } = { on: undefined }
+jest.mock('../src/wallet/sendAll', () => {
+  const actual = jest.requireActual('../src/wallet/sendAll')
+  return {
+    ...actual,
+    get PREFER_SPARK_ROUTE() {
+      return mockSparkRoute.on ?? actual.PREFER_SPARK_ROUTE
+    },
+  }
+})
 
 const mockSyncState = { current: 'synced' }
 // The wallet the SDK signs with, which an exit under way holds.
@@ -1507,9 +1510,29 @@ describe('a silent payment address', () => {
   })
 })
 
+// S6, read with the flag that ships. Over Spark an invoice is paid as a plain transfer to an address,
+// which nothing refuses a second time, so until the route has a guard against paying an invoice twice
+// Send prices and asks for Lightning even when the invoice offers Spark.
+test('as shipped, an invoice that offers Spark is priced and sent over Lightning', async () => {
+  jest.mocked(sparkPrepareSend).mockResolvedValue({ handle: 'h1', amount: 1000, fee: 7, sparkRouteFeeSat: 0 })
+  const tree = await render()
+  await pasteDestination(tree, 'lnbc1invoice')
+
+  const shown = texts(tree).join(' ')
+  expect(shown).toContain(i18n.t('send.sats', { amount: formatSats(7) }))
+  expect(shown).toContain(i18n.t('send.sats', { amount: formatSats(1007) }))
+  await pressBtn(tree, 'Confirm send')
+  expect(sparkConfirmSend).toHaveBeenCalledWith('h1', undefined, undefined, false)
+})
+
+// The route itself, as it runs when turned on.
 describe('the fee follows the rail that runs', () => {
-  afterEach(() => {
+  beforeEach(() => {
     mockSparkRoute.on = true
+  })
+
+  afterEach(() => {
+    mockSparkRoute.on = undefined
     jest.mocked(sparkSendTakesKey).mockReturnValue(false)
   })
 
@@ -5309,6 +5332,14 @@ describe('a dollar wallet sending', () => {
   // The SDK sizes the conversion for the invoice plus the Lightning fee at prepare, and for the invoice
   // plus the route's fee at send (payments/send/bolt11.rs, convert_token).
   describe('over each route', () => {
+    beforeEach(() => {
+      mockSparkRoute.on = true
+    })
+
+    afterEach(() => {
+      mockSparkRoute.on = undefined
+    })
+
     const inSats = async (tree: ReactTestRenderer.ReactTestRenderer) => {
       await ReactTestRenderer.act(async () => {
         tree.root.findByType(SegmentedControl).props.onChange('sats')
