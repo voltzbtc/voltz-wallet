@@ -48,6 +48,20 @@ const ALLOW = {
     until: '2026-12-01',
     why: 'picomatch extglob ReDoS via metro and jest tooling (build/test-only, no patched release)',
   },
+  // websocket-driver enters only through faye-websocket, which @firebase/database requires in its
+  // Node build alone (dist/index.node.cjs.js); Metro resolves the browser build and the app imports
+  // no Firebase JS, and the 1.0.7 release bundle carries none of its code. The fix, 0.8.1, is still
+  // inside the seven-day quarantine of .npmrc, so the clearance lapses the day after it leaves it.
+  'GHSA-7487-9gcw-9w8w': {
+    package: 'websocket-driver',
+    until: '2026-12-04',
+    why: 'websocket-driver zero-length fragment buffering via @firebase/database Node build (not shipped, fix in quarantine)',
+  },
+  'GHSA-v674-7268-hvqh': {
+    package: 'websocket-driver',
+    until: '2026-12-04',
+    why: 'websocket-driver buffering after close via @firebase/database Node build (not shipped, fix in quarantine)',
+  },
 }
 
 // npm audit exits non-zero when advisories exist; the JSON still lands on stdout.
