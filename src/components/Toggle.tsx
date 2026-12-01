@@ -24,7 +24,7 @@ export function Toggle({ value, onValueChange, disabled, accessibilityLabel }: P
       onValueChange={onValueChange}
       disabled={disabled}
       accessibilityLabel={accessibilityLabel}
-      thumbColor={colors.onPrimary}
+      thumbColor={colors.toggleThumb}
       trackColor={{ true: accent, false: colors.surfaceRaised }}
       ios_backgroundColor={colors.surfaceRaised}
     />

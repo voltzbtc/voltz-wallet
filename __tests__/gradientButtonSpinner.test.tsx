@@ -17,7 +17,7 @@ it('draws the secondary spinner on a neutral track under the accent head', () =>
     )
   })
   const rings = tree.root.findAllByType(Ring)
-  expect(rings.map(ring => ring.props.color)).toEqual([colors.onPrimaryTrack, colors.dollar])
+  expect(rings.map(ring => ring.props.color)).toEqual([colors.spinnerTrack, colors.dollar])
   // Under a quarter arc the head reads as turning; a whole ring would read as stopped.
   expect(rings[1]!.props.arc).toBeLessThan(1)
   ReactTestRenderer.act(() => tree.unmount())

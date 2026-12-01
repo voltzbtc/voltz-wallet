@@ -323,7 +323,7 @@ export function ReceivedOverlay({
                 <AnimatedPath
                   d="M14 27 L23 36 L39 17"
                   fill="none"
-                  stroke={colors.text}
+                  stroke={colors.onPrimary}
                   strokeWidth={7}
                   strokeLinecap="round"
                   strokeLinejoin="round"

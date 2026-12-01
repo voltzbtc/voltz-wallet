@@ -262,7 +262,7 @@ function ExplorerSection({
                     hitSlop={space.md}
                     label={t('common.remove')}
                     style={styles.remove}>
-                    <TabIcon name="minus" color={colors.onPrimary} size={16} strokeWidth={3} />
+                    <TabIcon name="minus" color={colors.onDanger} size={16} strokeWidth={3} />
                   </Touch>
                 )}
               </Animated.View>
