@@ -2989,6 +2989,36 @@ describe('sparkInspectDestination', () => {
     })
   })
 
+  // Every name read on a throwaway 0.29.0 wallet on 01/12, as the double answers it, read the way
+  // Send reads it.
+  describe('a measured name', () => {
+    const measured = (
+      jest.requireMock('@breeztech/breez-sdk-spark-react-native') as { __measuredParses: Record<string, unknown> }
+    ).__measuredParses
+    beforeEach(() => {
+      sdk.parse.mockImplementation(async (text: string) => {
+        const answer = measured[text]
+        if (answer instanceof Error) {
+          throw answer
+        }
+        return answer
+      })
+    })
+
+    test.each([
+      ['matt@mattcorallo.com', { kind: 'bitcoinAddress', bip353Name: 'matt@mattcorallo.com', skippedOffer: true }],
+      ['₿matt@mattcorallo.com', { kind: 'bitcoinAddress', bip353Name: '₿matt@mattcorallo.com', skippedOffer: true }],
+      ['send.some@satsto.me', { kind: 'bitcoinAddress', bip353Name: 'send.some@satsto.me', skippedOffer: true }],
+      ['matt@twelve.cash', { kind: 'offerOnly', bip353Name: 'matt@twelve.cash' }],
+      ['rosecow@breez.fun', { kind: 'offerOnly', bip353Name: 'rosecow@breez.fun' }],
+      ['voltzmercearia@usevoltz.app', { kind: 'lightningAddress' }],
+      ['zz-nobody-q7x3@usevoltz.app', { kind: 'other' }],
+    ])('%s reads as %j', async (name, expected) => {
+      expect(await sparkInspectDestination(name)).toMatchObject(expected)
+      expect(await sparkClassify(name)).toBe(expected.kind)
+    })
+  })
+
   // A name reads a lightning address and then a DNS proof, so Classify, the review and the LNURL step
   // share one parse of it, and a read past NAME_READ_LIMIT_MS counts as unread.
   describe('a name read', () => {
