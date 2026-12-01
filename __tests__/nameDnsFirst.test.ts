@@ -73,10 +73,13 @@ function methodOf(leg: Leg): unknown {
   }
 }
 
-const recordText = (legs: Leg[]) => `bitcoin:?${legs.join('&')}`
-const bip21Of = (text: string, legs: Leg[]) => ({
+// A record that names an amount carries it as BIP-21's `amount=` in bitcoin, which the SDK's parse
+// answers in sats.
+const recordText = (legs: Leg[], amountSat?: bigint) =>
+  `bitcoin:?${[...legs, ...(amountSat === undefined ? [] : [`amount=${Number(amountSat) / 1e8}`])].join('&')}`
+const bip21Of = (text: string, legs: Leg[], amountSat?: bigint) => ({
   tag: 'Bip21',
-  inner: [{ uri: text, amountSat: undefined, assetId: undefined, extras: [], label: undefined, message: undefined, paymentMethods: legs.map(methodOf) }],
+  inner: [{ uri: text, amountSat, assetId: undefined, extras: [], label: undefined, message: undefined, paymentMethods: legs.map(methodOf) }],
 })
 
 const lnurl = {
@@ -127,10 +130,10 @@ function sdkReads(records: Record<string, unknown>, name: () => Promise<unknown>
   })
 }
 
-function recordPaysWith(legs: Leg[], name: () => Promise<unknown>) {
-  const text = recordText(legs)
+function recordPaysWith(legs: Leg[], name: () => Promise<unknown>, amountSat?: bigint) {
+  const text = recordText(legs, amountSat)
   verifierProves(text)
-  sdkReads({ [text]: bip21Of(text, legs) }, name)
+  sdkReads({ [text]: bip21Of(text, legs, amountSat) }, name)
   return text
 }
 
@@ -261,6 +264,24 @@ describe('the order of the legs', () => {
       throw offline
     })
     expect(await sparkInspectDestination(NAME)).toMatchObject({ kind: 'bitcoinAddress', skippedOffer: true, bip353Name: NAME })
+  })
+})
+
+// A record's amount pays with the keypad skipped, so the leg chosen carries exactly that many sats.
+describe('an amount the record names', () => {
+  const fails = async () => {
+    throw offline
+  }
+
+  test.each<[Leg[], object]>([
+    [['spark', 'silent', 'onchain'], { kind: 'sparkAddress', resolved: SPARK, paysRecordSpark: true }],
+    [['silent', 'onchain'], { kind: 'silentPaymentAddress', resolved: SILENT }],
+    [['onchain'], { kind: 'bitcoinAddress', resolved: ADDRESS }],
+  ])('%j carries it as the requested amount', async (legs, leg) => {
+    const text = recordPaysWith(legs, fails, 12_345n)
+    expect(text).toContain('amount=0.00012345')
+
+    expect(await sparkInspectDestination(NAME)).toEqual({ ...leg, requestedAmount: 12_345, bip353Name: NAME })
   })
 })
 
