@@ -51,7 +51,11 @@ export function SecurityWait({ purpose, wait, onOpen, onUnreadable }: Props): Re
       if (next.phase === 'running') {
         setOpensAt(Date.now() + next.leftMs)
       }
-      setPhase(next)
+      // The read that finds a wait expired removes it, so the reads after it say only that none runs;
+      // the note stays until something else happens.
+      setPhase(prev =>
+        next.phase === 'none' && !next.expired && prev.phase === 'none' && prev.expired ? prev : next,
+      )
     },
     [onOpen],
   )
