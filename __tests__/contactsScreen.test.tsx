@@ -719,8 +719,8 @@ describe('an address new to the list is checked before it is saved', () => {
     expect(sheetOpen(tree)).toBe(false)
   })
 
-  // B4: bob@x.com can also name a BIP-353 record, whose DNS proof may have met a network that is down,
-  // so a server's denial of the lightning address does not make the name wrong.
+  // bob@x.com can also name a BIP-353 record, whose DNS proof may have met a network that is down, so
+  // a server's denial of the lightning address does not make the name wrong (invariant B4).
   test('a server saying there is no such address keeps the sheet, saves nothing, and calls nothing wrong', async () => {
     jest.mocked(sparkInspectDestination).mockResolvedValue({ kind: 'other' })
     fetching.mockResolvedValue({ status: 404 })

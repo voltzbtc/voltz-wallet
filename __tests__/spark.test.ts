@@ -3063,7 +3063,7 @@ describe('sparkInspectDestination', () => {
       }
     })
 
-    // B1: a read that never answers never resolves to a destination, and the read goes on for the next ask.
+    // A read that never answers never resolves to a destination, and goes on for the next ask (B1).
     test('past its limit is timed out, with nothing resolved, and the next ask waits on the same read', async () => {
       jest.useFakeTimers()
       try {
@@ -5946,7 +5946,7 @@ describe('private mode at connect', () => {
     sdk.updateUserSettings.mockResolvedValue(undefined)
   })
 
-  // M1
+  // Invariant M1.
   test('a wallet with it off is turned on, every other setting left as it is', async () => {
     sdk.getUserSettings.mockResolvedValue(settingsWith(false))
 
@@ -5971,7 +5971,7 @@ describe('private mode at connect', () => {
     expect(sdk.updateUserSettings).not.toHaveBeenCalled()
   })
 
-  // M2
+  // Invariant M2, with the three tests below.
   test('a read that fails stops neither the connect nor the next try, and is logged by kind only', async () => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
     try {

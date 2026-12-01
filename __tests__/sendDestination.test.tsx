@@ -553,8 +553,8 @@ describe('typing a destination', () => {
   })
 
   describe('with a server to ask', () => {
-    // B4: a name of BIP-353's shape goes on to a DNS proof once its lightning address is denied, and
-    // that proof may have met a network that is down, so the denial does not make the name wrong.
+    // A name of BIP-353's shape goes on to a DNS proof once its lightning address is denied, and that
+    // proof may have met a network that is down, so the denial does not make the name wrong (B4).
     test('a name whose lightning address its server denies is one Voltz could not verify, with the field up', async () => {
       const tree = await render()
 
@@ -752,7 +752,7 @@ describe('a BIP-353 name', () => {
   const heading = i18n.t('send.payAddress', { name: '₿matt@mattcorallo.com' })
   const prepared = () => jest.mocked(sparkPrepareSend).mock.calls
 
-  // B3, B1: the review heads with the name the leg's source carried, and pays the address parse gave.
+  // The review heads with the name the leg's source carried, and pays the address parse gave (B3, B1).
   test('heads the review with the name, under the bitcoin sign and in lower case, and pays what parse resolved', async () => {
     const tree = await reviewOf(named())
 
@@ -774,7 +774,7 @@ describe('a BIP-353 name', () => {
     expect(texts(tree)).not.toContain(i18n.t('send.payTo', { name: 'Matt' }))
   })
 
-  // B2: an offer passed over is said on the review, before anything is confirmed.
+  // An offer passed over is said on the review, before anything is confirmed (B2).
   test('an on-chain leg chosen over an offer says why on the review', async () => {
     const tree = await reviewOf(named({ skippedOffer: true }))
 
@@ -799,7 +799,7 @@ describe('a BIP-353 name', () => {
     expect(texts(tree)).not.toContain(i18n.t('send.nameOffersOnchain'))
   })
 
-  // B1, B4: nothing is prepared on a refusal, and none says the name is not there.
+  // Nothing is prepared on a refusal, and none says the name is not there (B1, B4).
   test.each([
     ['timedOut', 'send.nameTimedOut'],
     ['offerOnly', 'send.nameOffersOnly'],
