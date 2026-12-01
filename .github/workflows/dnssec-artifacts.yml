@@ -1,0 +1,167 @@
+name: dnssec-artifacts
+
+# Tests native/dnssec and builds its artifacts from Cargo.lock on GitHub's runners: the xcframework
+# (device, and simulator for arm64 and x86_64) on macOS, and libvoltz_dnssec.so for the four ABIs of
+# android/gradle.properties on Linux with the NDK the app builds with. No machine that builds the app
+# needs Rust. See docs/supply-chain.md.
+#
+# Every run uploads the artifacts with their SHA-256 for inspection. Only a push to main publishes
+# them as a GitHub release, named after the crate version and the commit, and nothing installs a
+# release until a reviewed commit pins its hashes in native/dnssec/artifacts.json.
+on:
+  push:
+    paths:
+      - native/dnssec/**
+      - .github/workflows/dnssec-artifacts.yml
+  pull_request:
+    paths:
+      - native/dnssec/**
+      - .github/workflows/dnssec-artifacts.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # The toolchain the artifacts are built with; a change here is a change of artifact.
+  RUST_TOOLCHAIN: 1.97.1
+  CARGO_TERM_COLOR: never
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: native/dnssec
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --component rustfmt && rustup default "$RUST_TOOLCHAIN"
+      - run: cargo fmt --check
+      - run: cargo test --locked
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: the NDK the app builds with (android/build.gradle)
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;27.1.12297006" > /dev/null
+      - name: toolchain and targets
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal \
+            --target aarch64-linux-android --target armv7-linux-androideabi \
+            --target i686-linux-android --target x86_64-linux-android
+          rustup default "$RUST_TOOLCHAIN"
+      - name: build the four ABIs
+        working-directory: native/dnssec
+        run: |
+          set -euo pipefail
+          # Paths of the runner stay out of the binaries.
+          REMAP="--remap-path-prefix=$GITHUB_WORKSPACE=. --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=cargo"
+          BIN="$ANDROID_HOME/ndk/27.1.12297006/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          # minSdkVersion of android/build.gradle.
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$BIN/aarch64-linux-android24-clang"
+          export CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_LINKER="$BIN/armv7a-linux-androideabi24-clang"
+          export CARGO_TARGET_I686_LINUX_ANDROID_LINKER="$BIN/i686-linux-android24-clang"
+          export CARGO_TARGET_X86_64_LINUX_ANDROID_LINKER="$BIN/x86_64-linux-android24-clang"
+          OUT="$RUNNER_TEMP/out"
+          mkdir -p "$OUT"
+          for pair in aarch64-linux-android:arm64-v8a armv7-linux-androideabi:armeabi-v7a \
+                      i686-linux-android:x86 x86_64-linux-android:x86_64; do
+            target="${pair%%:*}"
+            abi="${pair##*:}"
+            RUSTFLAGS="$REMAP -C link-arg=-Wl,-z,max-page-size=16384" \
+              cargo build --locked --release --lib --target "$target"
+            cp "target/$target/release/libvoltz_dnssec.so" "$OUT/libvoltz_dnssec-$abi.so"
+            # Every load segment aligned to 16 KB pages, as Google Play asks.
+            "$BIN/llvm-readelf" -lW "$OUT/libvoltz_dnssec-$abi.so" | awk '$1 == "LOAD" && $NF != "0x4000" { bad = 1 } END { exit bad }'
+            "$BIN/llvm-nm" -D --defined-only "$OUT/libvoltz_dnssec-$abi.so" | grep -q Java_app_usevoltz_dnssec_VoltzDnssecLib_verify
+          done
+          (cd "$OUT" && sha256sum *.so | tee SHA256SUMS-android && ls -l)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dnssec-android
+          path: ${{ runner.temp }}/out/
+          retention-days: 14
+          if-no-files-found: error
+
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: toolchain and targets
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal \
+            --target aarch64-apple-ios --target aarch64-apple-ios-sim --target x86_64-apple-ios
+          rustup default "$RUST_TOOLCHAIN"
+      - name: build the xcframework
+        working-directory: native/dnssec
+        env:
+          # The app's deployment target (ios/VoltzWallet.xcodeproj).
+          IPHONEOS_DEPLOYMENT_TARGET: '15.1'
+        run: |
+          set -euo pipefail
+          REMAP="--remap-path-prefix=$GITHUB_WORKSPACE=. --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=cargo"
+          for target in aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios; do
+            RUSTFLAGS="$REMAP" cargo build --locked --release --lib --target "$target"
+          done
+          mkdir -p sim
+          lipo -create target/aarch64-apple-ios-sim/release/libvoltz_dnssec.a \
+            target/x86_64-apple-ios/release/libvoltz_dnssec.a -output sim/libvoltz_dnssec.a
+          OUT="$RUNNER_TEMP/out"
+          mkdir -p "$OUT"
+          xcodebuild -create-xcframework \
+            -library target/aarch64-apple-ios/release/libvoltz_dnssec.a -headers include \
+            -library sim/libvoltz_dnssec.a -headers include \
+            -output "$OUT/VoltzDnssec.xcframework"
+          (cd "$OUT" && tar -czf VoltzDnssec.xcframework.tar.gz VoltzDnssec.xcframework \
+            && rm -rf VoltzDnssec.xcframework \
+            && shasum -a 256 VoltzDnssec.xcframework.tar.gz | tee SHA256SUMS-ios && ls -l)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dnssec-ios
+          path: ${{ runner.temp }}/out/
+          retention-days: 14
+          if-no-files-found: error
+
+  publish:
+    # Releases come from main alone; a branch or a pull request only builds.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [test, android, ios]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          VERSION=$(sed -n 's/^version = "\(.*\)"$/\1/p' native/dnssec/Cargo.toml | head -1)
+          TAG="dnssec-$VERSION-${GITHUB_SHA::7}"
+          mkdir dist
+          gh run download "$GITHUB_RUN_ID" -n dnssec-android -D dist
+          gh run download "$GITHUB_RUN_ID" -n dnssec-ios -D dist
+          (cd dist && cat SHA256SUMS-android SHA256SUMS-ios > SHA256SUMS && sha256sum -c SHA256SUMS)
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" \
+            --notes "native/dnssec $VERSION built from $GITHUB_SHA by run $GITHUB_RUN_ID. Pin the hashes in SHA256SUMS in native/dnssec/artifacts.json to use it." \
+            dist/*.so dist/VoltzDnssec.xcframework.tar.gz dist/SHA256SUMS
