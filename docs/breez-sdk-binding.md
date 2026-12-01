@@ -120,7 +120,7 @@ with nothing, while the call in flight is left to settle, never abandoned, so tw
 run at once. The customer's own register is one call and is never cut.
 `__tests__/addressTurnLimit.test.ts` holds this.
 
-## A name is a lightning address first and a BIP-353 record second
+## The SDK reads a name as a lightning address first and a BIP-353 record second
 
 `parse` reads text with an `@` as a lightning address first: a GET to
 `https://<domain>/.well-known/lnurlp/<user>` under the 60 s timeout above. Only when that yields
@@ -147,23 +147,45 @@ proof that the leg came from a record; a BOLT11 keeps it under `invoice.source` 
 | a usevoltz.app name | `LightningAddress` | |
 | a made-up usevoltz.app name | `InvalidInput("invalid input")` | |
 
-What the app does with it (`src/wallet/spark.ts`, `SendSpark`, `ContactsScreen`):
+What the app does with it (`src/wallet/bip353.ts`, `src/wallet/spark.ts`, `SendSpark`, `ContactsScreen`):
 
-- **One parse per name.** Classify, the review and the LNURL step share one parse of the same text for
-  60 s, so a name costs one LNURL request and one proof. A failed parse is never kept.
-- **A time limit of 10 s.** A name whose parse has not answered counts as `timedOut`, and Send says it
-  could not check the name and asks for the connection. The parse keeps running for the next ask. A
-  timeout never resolves to a destination.
-- **The leg.** `spark=`, then a BOLT11 still valid, then a silent payment address, then the on-chain
-  address. An offer is never chosen: 0.29.0 has no BOLT12 send. When a record lists an offer beside
-  the on-chain leg chosen, the review says why the payment goes on-chain.
+- **The record first.** Before the SDK sees a name, `bip353.ts` proves its record on the device. It
+  sends the DNS wire queries `native/dnssec` builds to `https://cloudflare-dns.com/dns-query` as
+  RFC 8484 GETs, and hands the answers back to the crate, which checks the chain from the root anchors
+  with the `dnssec-prover` the SDK runs and answers the one `bitcoin:` record or nothing. The
+  resolver's AD bit is never taken as proof (BIP-353). The SDK then parses exactly the text the crate
+  proved, offline; a bare `bitcoin:` sets no `bip353Address`, so `spark.ts` carries the name beside
+  it. The proof takes at most 4 s (`NAME_DNS_LIMIT_MS`). A name outside the SDK's label rule never
+  reaches the bridge, since iOS ends a string at its first NUL on the way to a native module.
+- **Then the name.** The SDK parses the name only once the record's read has ended, and not at all
+  when the record lists a live invoice. No record, a proof that fails, a resolver out of reach and a
+  build without the verifier's artifacts all hand the SDK the name, as before, and none refuses a name
+  on its own. `BIP353_DNS_FIRST` in `bip353.ts` turns the record's read off.
+- **One read per name.** Classify, the review and the LNURL step share the proof and the name's parse
+  for 60 s, or until the lowest TTL in the record's chain or its proof's expiry, whichever comes first
+  (BIP-353 allows no caching past that TTL). Nothing of it is written to storage. A failed parse of the
+  name is never kept, and a proof that lands after its limit is dropped.
+- **A time limit of 10 s** for the whole read. When the name's parse has not answered, what the record
+  offers after the lightning address still pays; with nothing there it counts as `timedOut`, and Send
+  says it could not check the name and asks for the connection. The parse keeps running for the next
+  ask. A timeout never resolves to a destination.
+- **The leg of a name's record**, proved on the device or by the SDK: a BOLT11 still valid, then the
+  lightning address, then the Spark address, then a silent payment address, then the on-chain address.
+  Spark comes after both Lightning legs because a Spark transfer shows the receiver the paying
+  wallet's Spark address, and when it pays the review says so (`send.nameSparkOnly`). Only mainnet legs
+  count. A Spark invoice, an offer (0.29.0 has no BOLT12 send) and an invoice that ran out are passed
+  over, the last without the expired invoice prompt, which is for an invoice someone pasted. When a
+  record lists an offer beside the on-chain leg chosen, the review says why the payment goes on-chain.
+  A `bitcoin:` URI pasted or scanned keeps its own order: `spark=`, a BOLT11 still valid, a silent
+  payment address, the on-chain address.
 - **The refusals.** A record with only an offer is `offerOnly`, one with nothing the SDK pays
-  `nameUnpayable`, and a record that answered and does not read `nameUnverified`. A parse that failed
-  after a name whose lightning address its server denied is also `nameUnverified`, never "not found",
-  since the DNS proof behind it may have met a network that is down.
+  `nameUnpayable`, and a record that answered and does not read `nameUnverified`, whoever proved it. A
+  parse that failed after a name whose lightning address its server denied is also `nameUnverified`,
+  never "not found", since the DNS proof behind it may have met a network that is down.
 - **The heading.** The review reads "Pay ₿name@domain", in lower case for show only, exactly when the
-  leg paid carries `bip353Address`. The address drawn below it is what the SDK resolved, and nothing
-  in the app resolves a name of its own.
+  leg paid came from a proved record: it carries `bip353Address`, or the name the device proved,
+  carried by `spark.ts` and never read from the field. A payment through the lightning address shows
+  the address without the `₿`. The address drawn below it is what the SDK parsed.
 - **Contacts** keep the name as typed, without the `₿` (the SDK's contact rule refuses it), so a record
   that changes is followed at the next send.
 

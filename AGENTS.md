@@ -35,7 +35,8 @@ to a list for its language.
 ## Commands
 
 ```bash
-npm run setup                 # npm ci, the SDK's native artifacts, Firebase placeholders. Never npm install
+npm run setup                 # npm ci, the SDK's native artifacts, Firebase placeholders, the record verifier's
+                              # artifacts when native/dnssec/artifacts.json pins them. Never npm install
 cp .env.example .env          # then fill in BREEZ_SPARK_API_KEY
 bundle install && (cd ios && bundle exec pod install)   # iOS, after native dependency changes
 
@@ -48,6 +49,7 @@ npx jest                      # the whole suite, or npx jest <files> for a subse
 npx eslint .
 node scripts/check-secrets.mjs  # no seed, key, filled API key or home path in tracked files
 npm run mutate                # Stryker over src/wallet, slow
+(cd native/dnssec && cargo test)  # the record verifier crate; CI builds its artifacts, so the app needs no Rust
 ```
 
 CI runs `./scripts/typecheck.sh`, `npx eslint .` and `npx jest --ci` (`app-check`), and
@@ -76,6 +78,7 @@ src/
     paymentNotice.ts    what an in-app payment notice says: the record's rail, the asset, the amount
     conversionNotes.ts      what the SDK quoted for a Convert, read only where it gives nothing else
     lnaddress.ts        lightning address rules (LUD-16)
+    bip353.ts           the DNSSEC bridge's one reader: a name's record over DNS-over-HTTPS, proved by native/dnssec
     addressCard.ts      the shared address card's code and PNG, and the Android image share's one reader
     price.ts            bitcoin price series for the asset screen
     errors.ts           raw SDK errors mapped to stable codes that screens translate
@@ -100,6 +103,7 @@ src/
     storeReview.ts      the store's review card, asked once per wallet after an announced receive
   hooks/  navigation/  components/  screens/
   assets/               bundled flags, asset and network marks, logos
+native/dnssec/          the Rust crate that proves a BIP-353 record on the device, behind a C interface and JNI
 __tests__/              the suite
 __mocks__/              native and ESM-only modules replaced under Jest
 scripts/                typecheck.sh, audit-gate.mjs, check-secrets.mjs, design-metrics.mjs, design-pending.json, device-smoke.mjs
