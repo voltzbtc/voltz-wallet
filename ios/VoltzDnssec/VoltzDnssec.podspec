@@ -1,9 +1,8 @@
 # native/dnssec, the BIP-353 record verifier, as the static library xcframework that
 # scripts/dnssec-artifacts.mjs installs here once its hash matches native/dnssec/artifacts.json. Its
 # only global symbols are the C interface (native/dnssec/ios/prelink.sh), so its Rust std links beside
-# the Breez SDK's own. The
-# Podfile names this pod only when that xcframework exists, and the define below is what lets
-# ios/VoltzWallet/Dnssec call into it.
+# the Breez SDK's own. The Podfile names this pod only when that xcframework exists, and the define
+# below is what lets ios/VoltzWallet/Dnssec call into it.
 Pod::Spec.new do |s|
   s.name = 'VoltzDnssec'
   s.version = '0.1.0'

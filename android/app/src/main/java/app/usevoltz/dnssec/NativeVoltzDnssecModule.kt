@@ -20,7 +20,9 @@ class NativeVoltzDnssecModule(reactContext: ReactApplicationContext) : NativeVol
       promise.reject("E_UNAVAILABLE", "The DNSSEC verifier is not in this build.")
       return
     }
-    // A null answer means the JVM could not allocate the result string.
+    // When NewStringUTF cannot allocate the answer it returns null with an OutOfMemoryError pending,
+    // which the JVM throws from work() here, so that case never arrives as null. A null comes only
+    // when src/jni.rs could not hand an answer over, and is refused all the same.
     val answer = work()
     if (answer == null) {
       promise.reject("E_DNSSEC", "The DNSSEC verifier gave no answer.")
