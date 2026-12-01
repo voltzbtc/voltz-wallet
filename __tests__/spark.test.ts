@@ -23,6 +23,7 @@ import {
   type SdkEvent,
 } from '@breeztech/breez-sdk-spark-react-native'
 import { forgetLnAddress, lastLnAddress, rememberLnAddress } from '../src/wallet/lnAddressMemory'
+import { verifyLightningAddress } from '../src/wallet/lnaddress'
 import { clearDeletionMark } from '../src/wallet/deletionMark'
 import RNFS from 'react-native-fs'
 import { forgetPendingSends, readPendingSends } from '../src/wallet/pendingSends'
@@ -2988,7 +2989,7 @@ describe('sparkInspectDestination', () => {
       expect(await sparkClassify('bitcoin:?spark=x')).toBe('other')
     })
 
-    // A bitcoin: URI is read offline and reaches no record, whatever its query holds (B4).
+    // The SDK reads a URI offline, so it reaches no record whatever its query holds (B4).
     test('a URI with an @ in its query that the SDK cannot read is no name', async () => {
       sdk.parse.mockRejectedValue(
         Object.assign(new Error('SdkError.InvalidInput'), {
@@ -3126,6 +3127,29 @@ describe('sparkInspectDestination', () => {
         answer(lnurl)
         expect(await classified).toBe('lightningAddress')
         expect(sdk.parse).toHaveBeenCalledTimes(1)
+      } finally {
+        jest.useRealTimers()
+      }
+    })
+
+    // Contacts asks through the same read, so a name Send pays saves, and one past the limit is
+    // refused as Send refuses it (C1).
+    test('a contact waits on the same limit Send does', async () => {
+      jest.useFakeTimers()
+      try {
+        sdk.parse.mockImplementationOnce(() => new Promise(resolve => setTimeout(() => resolve(lnurl), 7_000)))
+        const saved = verifyLightningAddress('alice@voltz.app', sparkInspectDestination)
+        await jest.advanceTimersByTimeAsync(7_000)
+        expect(await saved).toBe('ok')
+
+        __forgetNameReadsForTests()
+        sdk.parse.mockReturnValueOnce(new Promise(() => undefined))
+        const refused = jest.fn()
+        verifyLightningAddress('alice@voltz.app', sparkInspectDestination).then(refused)
+        await jest.advanceTimersByTimeAsync(9_999)
+        expect(refused).not.toHaveBeenCalled()
+        await jest.advanceTimersByTimeAsync(1)
+        expect(refused).toHaveBeenCalledWith('timedOut')
       } finally {
         jest.useRealTimers()
       }

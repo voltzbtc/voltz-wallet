@@ -60,6 +60,7 @@ const CHECK_KEY: Record<Exclude<AddressCheck, 'ok'>, string> = {
   offerOnly: 'send.nameOffersOnly',
   nameUnpayable: 'send.nameUnpayable',
   unverified: 'send.nameUnverified',
+  timedOut: 'send.nameTimedOut',
 }
 
 // Doubles as a picker for Send, where `pick` fills the destination instead of opening the editor.

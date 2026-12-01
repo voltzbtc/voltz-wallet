@@ -292,13 +292,11 @@ describe('verifyLightningAddress', () => {
     expect(await verifyLightningAddress('ana@x.com', inspect)).toBe('unverified')
   })
 
-  test('a record found and unreadable is unverified, and a name read past its limit is unreachable', async () => {
+  test('a record found and unreadable is unverified, and a name read past its limit is timed out', async () => {
     expect(await verifyLightningAddress('ana@x.com', async () => ({ kind: 'nameUnverified' as const }))).toBe(
       'unverified',
     )
-    expect(await verifyLightningAddress('ana@x.com', async () => ({ kind: 'timedOut' as const }))).toBe(
-      'unreachable',
-    )
+    expect(await verifyLightningAddress('ana@x.com', async () => ({ kind: 'timedOut' as const }))).toBe('timedOut')
     expect(fetching).not.toHaveBeenCalled()
   })
 
@@ -380,18 +378,28 @@ describe('verifyLightningAddress', () => {
     expect(fetching).toHaveBeenCalledWith('http://abc.onion/.well-known/lnurlp/maria')
   })
 
-  test.each([
-    ['a probe', () => verifyLightningAddress('maria@usevoltz.app', refused)],
-    ['a classification', () => verifyLightningAddress('maria@usevoltz.app', () => new Promise(() => undefined))],
-  ])('%s with no answer ends at the limit', async (_name, check) => {
+  test('a probe with no answer ends at the limit', async () => {
     jest.useFakeTimers()
     fetching.mockReturnValue(new Promise(() => undefined))
     const settled = jest.fn()
-    check().then(settled)
+    verifyLightningAddress('maria@usevoltz.app', refused).then(settled)
     await jest.advanceTimersByTimeAsync(4_999)
     expect(settled).not.toHaveBeenCalled()
     await jest.advanceTimersByTimeAsync(1)
     expect(settled).toHaveBeenCalledWith('unreachable')
+  })
+
+  // The name read keeps its own limit, the one Send waits on, so no shorter clock here refuses a name
+  // Send would pay (spark.test.ts drives the real read to that limit).
+  test('a name read that answers after the probe would have given up is still taken', async () => {
+    jest.useFakeTimers()
+    const slow = () =>
+      new Promise<{ kind: 'lightningAddress' }>(resolve => setTimeout(() => resolve({ kind: 'lightningAddress' }), 7_000))
+    const settled = jest.fn()
+    verifyLightningAddress('maria@usevoltz.app', slow).then(settled)
+    await jest.advanceTimersByTimeAsync(7_000)
+    expect(settled).toHaveBeenCalledWith('ok')
+    expect(fetching).not.toHaveBeenCalled()
   })
 })
 

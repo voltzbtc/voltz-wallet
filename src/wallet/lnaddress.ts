@@ -186,8 +186,16 @@ export function contactAddressOf(value: string): string {
 
 // 'offerOnly', 'nameUnpayable' and 'unverified' are about a BIP-353 name: its record lists only a
 // BOLT12 offer, or nothing Send pays, or the name could not be verified as payable and may still exist,
-// so none says it is wrong.
-export type AddressCheck = 'ok' | 'wrong' | 'unreachable' | 'offerOnly' | 'nameUnpayable' | 'unverified'
+// so none says it is wrong. 'timedOut' is a read that ran past the name read's limit, which says nothing
+// about the name.
+export type AddressCheck =
+  | 'ok'
+  | 'wrong'
+  | 'unreachable'
+  | 'offerOnly'
+  | 'nameUnpayable'
+  | 'unverified'
+  | 'timedOut'
 
 const CHECK_LIMIT_MS = 5_000
 
@@ -253,7 +261,8 @@ const PAYABLE_NAME_KINDS: readonly SparkDestinationKind[] = [
 
 // Whether an address can be paid, as far as anyone can tell before paying: a lightning address, or a
 // BIP-353 name whose record the SDK proved and that lists a leg Send pays. `inspect` comes in because
-// spark.ts imports this module.
+// spark.ts imports this module, and it answers a name within the limit Send's read of it has
+// (NAME_READ_LIMIT_MS), so a name Send pays is one a contact can hold and no clock here cuts it shorter.
 export async function verifyLightningAddress(
   address: string,
   inspect: (destination: string) => Promise<{ kind: SparkDestinationKind; bip353Name?: string }>,
@@ -263,7 +272,7 @@ export async function verifyLightningAddress(
     return 'wrong'
   }
   try {
-    const info = await withinLimit(inspect(address.trim()))
+    const info = await inspect(address.trim())
     if (info.kind === 'lightningAddress') {
       return 'ok'
     }
@@ -277,7 +286,7 @@ export async function verifyLightningAddress(
       return 'unverified'
     }
     if (info.kind === 'timedOut') {
-      return 'unreachable'
+      return 'timedOut'
     }
     // Short of either, the SDK read the text as nothing, after a LNURL read and a DNS proof that may
     // each have met a network that is down.
