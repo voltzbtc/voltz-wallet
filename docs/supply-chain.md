@@ -164,6 +164,13 @@ Skips so far:
   native archives match their declared checksums against a negative control, and the lock's
   integrity matches the tarball that was diffed. Its tag commit is unsigned and has no GitHub release,
   which the diff read above stands in for.
+- **cross-spawn 7.1.2**, three days after 7.1.0 (28/11/2026), for GHSA-ghv9-86vm-4v8m and the two Windows advisories
+  published with it (GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f). It reaches the tree only through Node tooling
+  (`@react-native/debugger-shell`, `execa`, `eslint`), nothing that ships in the app. Against 7.0.6 the code differs only in
+  how arguments are escaped for `cmd.exe`, which runs behind `process.platform === 'win32'`, plus a file descriptor now closed
+  in `finally` and `PATHEXT` passed to `which`. Its dependencies are unchanged, and the one new script (`prepare: husky`) runs
+  only from a git checkout of the package. Same npm publisher as 7.0.6; the `gitHead` of 7.1.0 and 7.1.2 are the release commits
+  in `moxystudio/node-cross-spawn`, which also published the three advisories. Pinned through `overrides`.
 
 ## Incident response for a worm of this kind
 
