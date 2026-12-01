@@ -3,6 +3,8 @@ import {
   USERNAME_ANIMALS,
   isLightningAddress,
   couldBeAddress,
+  couldBeBip353Name,
+  contactAddressOf,
   couldBeWholeAddress,
   probeLightningAddress,
   verifyLightningAddress,
@@ -247,7 +249,7 @@ describe('couldBeWholeAddress', () => {
 describe('verifyLightningAddress', () => {
   const realFetch = global.fetch
   const fetching = jest.fn()
-  const refused = jest.fn(async () => 'other' as const)
+  const refused = jest.fn(async (_text: string) => ({ kind: 'other' as const }))
 
   beforeEach(() => {
     fetching.mockReset()
@@ -260,22 +262,69 @@ describe('verifyLightningAddress', () => {
   })
 
   test('an address the SDK can read is good, with nothing more asked', async () => {
-    expect(await verifyLightningAddress('maria@usevoltz.app', async () => 'lightningAddress')).toBe('ok')
+    expect(await verifyLightningAddress('maria@usevoltz.app', async () => ({ kind: 'lightningAddress' as const }))).toBe('ok')
     expect(fetching).not.toHaveBeenCalled()
   })
 
-  // The SDK reads the name's BIP-353 record only after the LNURL read failed, which may be a server that
-  // is down, so a payment found there is asked of the server like a refusal.
+  // A BIP-353 record the SDK proved carries the name in the source of the leg it chose, and a contact
+  // keeps the name, so a record that lists a leg Send pays is as good as a lightning address.
+  test.each(['bitcoinAddress', 'sparkAddress', 'bolt11', 'silentPaymentAddress'] as const)(
+    'a proved name whose record pays by %s is good, with nothing more asked',
+    async kind => {
+      const inspect = async () => ({ kind, bip353Name: 'matt@mattcorallo.com' })
+      expect(await verifyLightningAddress('matt@mattcorallo.com', inspect)).toBe('ok')
+      expect(fetching).not.toHaveBeenCalled()
+    },
+  )
+
+  test('a proved name whose record offers only BOLT12 is refused as such, never as wrong', async () => {
+    const inspect = async () => ({ kind: 'offerOnly' as const, bip353Name: 'matt@twelve.cash' })
+    expect(await verifyLightningAddress('matt@twelve.cash', inspect)).toBe('offerOnly')
+    expect(fetching).not.toHaveBeenCalled()
+  })
+
+  test.each(['nameUnpayable', 'wrongNetwork'] as const)(
+    'a proved name whose record is %s cannot be verified as payable',
+    async kind => {
+      const inspect = async () => ({ kind, bip353Name: 'ana@x.com' })
+      expect(await verifyLightningAddress('ana@x.com', inspect)).toBe('unverified')
+    },
+  )
+
+  test('a record found and unreadable is unverified, and a name read past its limit is unreachable', async () => {
+    expect(await verifyLightningAddress('ana@x.com', async () => ({ kind: 'nameUnverified' as const }))).toBe(
+      'unverified',
+    )
+    expect(await verifyLightningAddress('ana@x.com', async () => ({ kind: 'timedOut' as const }))).toBe(
+      'unreachable',
+    )
+    expect(fetching).not.toHaveBeenCalled()
+  })
+
+  // A leg with no name in its source came from no record, and the text then reads as nothing, so its
+  // server says whether a lightning address is there. A denial still leaves the DNS proof, which may
+  // have met a network that is down, so a name of BIP-353's shape is never called wrong.
   test.each(['bitcoinAddress', 'sparkAddress', 'bolt11', 'wrongNetwork'] as const)(
-    'a %s found under the name is no lightning address, and its server says whether one is there',
+    'a %s found with no name is asked of the server',
     async kind => {
       fetching.mockResolvedValueOnce({ status: 404 })
-      expect(await verifyLightningAddress('maria@usevoltz.app', async () => kind)).toBe('wrong')
+      expect(await verifyLightningAddress('maria@usevoltz.app', async () => ({ kind }))).toBe('unverified')
       fetching.mockRejectedValueOnce(new TypeError('Network request failed'))
-      expect(await verifyLightningAddress('maria@usevoltz.app', async () => kind)).toBe('unreachable')
+      expect(await verifyLightningAddress('maria@usevoltz.app', async () => ({ kind }))).toBe('unreachable')
       expect(fetching).toHaveBeenCalledTimes(2)
     },
   )
+
+  test('a denial of a name BIP-353 cannot hold is wrong', async () => {
+    fetching.mockResolvedValueOnce({ status: 404 })
+    expect(await verifyLightningAddress(`${'a'.repeat(64)}@usevoltz.app`, refused)).toBe('wrong')
+  })
+
+  test('a name typed with the bitcoin sign is checked, and asked of the SDK as typed', async () => {
+    const inspect = jest.fn(async (_text: string) => ({ kind: 'bitcoinAddress' as const, bip353Name: '₿Matt@mattcorallo.com' }))
+    expect(await verifyLightningAddress(' ₿Matt@mattcorallo.com ', inspect)).toBe('ok')
+    expect(inspect).toHaveBeenCalledWith('₿Matt@mattcorallo.com')
+  })
 
   test('text that cannot be an address reaches neither the SDK nor the network', async () => {
     expect(await verifyLightningAddress('maria@usevoltz', refused)).toBe('wrong')
@@ -286,9 +335,9 @@ describe('verifyLightningAddress', () => {
   test.each([
     [200, 'unreachable'],
     [204, 'unreachable'],
-    [400, 'wrong'],
-    [404, 'wrong'],
-    [410, 'wrong'],
+    [400, 'unverified'],
+    [404, 'unverified'],
+    [410, 'unverified'],
     [429, 'unreachable'],
     [499, 'unreachable'],
     [500, 'unreachable'],
@@ -305,12 +354,12 @@ describe('verifyLightningAddress', () => {
 
   test('a parse that names a server it could not read is asked of the server all the same', async () => {
     fetching.mockRejectedValue(new TypeError('Network request failed'))
-    expect(await verifyLightningAddress('maria@usevoltz.app', async () => 'unread')).toBe('unreachable')
+    expect(await verifyLightningAddress('maria@usevoltz.app', async () => ({ kind: 'unread' as const }))).toBe('unreachable')
     expect(fetching).toHaveBeenCalledTimes(1)
   })
 
   test('a classification that rejects is no verdict either', async () => {
-    const broken = async (): Promise<'other'> => {
+    const broken = async (): Promise<{ kind: 'other' }> => {
       throw new Error('spark not connected')
     }
     expect(await verifyLightningAddress('maria@usevoltz.app', broken)).toBe('unreachable')
@@ -342,6 +391,29 @@ describe('verifyLightningAddress', () => {
     expect(settled).not.toHaveBeenCalled()
     await jest.advanceTimersByTimeAsync(1)
     expect(settled).toHaveBeenCalledWith('unreachable')
+  })
+})
+
+describe('couldBeBip353Name', () => {
+  test.each(['matt@mattcorallo.com', '₿matt@mattcorallo.com', 'send.some@satsto.me', 'Ana_1@x-y.app', `${'a'.repeat(63)}@x.co`])(
+    '%s can name a record, so a denial of its lightning address does not make it wrong',
+    text => {
+      expect(couldBeBip353Name(text)).toBe(true)
+    },
+  )
+
+  test.each(['ana+1@voltz.co', 'josé@usevoltz.app', `${'a'.repeat(64)}@x.co`, 'ana@x..co', 'ana@', 'a@b@c.co'])(
+    '%s cannot, by the SDK rule',
+    text => {
+      expect(couldBeBip353Name(text)).toBe(false)
+    },
+  )
+})
+
+describe('contactAddressOf', () => {
+  test('keeps a name as typed, case included, without the bitcoin sign the SDK contact rule refuses', () => {
+    expect(contactAddressOf(' ₿Matt@MattCorallo.com ')).toBe('Matt@MattCorallo.com')
+    expect(contactAddressOf('ana@usevoltz.app')).toBe('ana@usevoltz.app')
   })
 })
 

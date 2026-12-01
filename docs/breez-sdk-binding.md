@@ -120,6 +120,53 @@ with nothing, while the call in flight is left to settle, never abandoned, so tw
 run at once. The customer's own register is one call and is never cut.
 `__tests__/addressTurnLimit.test.ts` holds this.
 
+## A name is a lightning address first and a BIP-353 record second
+
+`parse` reads text with an `@` as a lightning address first: a GET to
+`https://<domain>/.well-known/lnurlp/<user>` under the 60 s timeout above. Only when that yields
+nothing does it look up the BIP-353 record `<user>.user._bitcoin-payment.<domain>` (`parse_core` and
+`parse_bip_353` in `common/src/input/parser/mod.rs` at 0.29.0). A leading `₿` is stripped for the
+lookup only, and each label must be letters, digits, `-` or `_`, at most 63 long. The SDK proves the
+record with DNSSEC itself, over plain TCP to 1.1.1.1 on port 53, with no timeout of its own. A
+missing record, a proof that fails and a DNS server out of reach all answer `None`, so the parse
+ends in `InvalidInput("invalid input")`, the same words as text that is no destination. A record that
+answered and is no BIP-21 fails the whole parse with `Bip-21 error: ...` instead.
+
+A proved record comes back as `InputType.Bip21`, and every payment method in it carries
+`source.bip353Address`, the input as typed, `₿` and capitals kept. Nothing else sets it, so it is the
+proof that the leg came from a record; a BOLT11 keeps it under `invoice.source` and an offer under
+`offer.source`. What `parse` answered on a throwaway 0.29.0 wallet on 01/12/2026:
+
+| input | answer | methods |
+| --- | --- | --- |
+| `matt@mattcorallo.com` | `Bip21` in 3.0 s | `BitcoinAddress`, `Bolt12Offer` |
+| `₿matt@mattcorallo.com` | `Bip21` in 0.5 s | the same, `bip353Address` with the `₿` |
+| `send.some@satsto.me` | `Bip21` (a CNAME to the record above) | `BitcoinAddress`, `Bolt12Offer` |
+| `matt@twelve.cash` | `Bip21` | `Bolt12Offer` |
+| `rosecow@breez.fun` | `Bip21` in 2.9 s, after its LNURL answered a 200 `{"status":"ERROR"}` | `Bolt12Offer` |
+| a usevoltz.app name | `LightningAddress` | |
+| a made-up usevoltz.app name | `InvalidInput("invalid input")` | |
+
+What the app does with it (`src/wallet/spark.ts`, `SendSpark`, `ContactsScreen`):
+
+- **One parse per name.** Classify, the review and the LNURL step share one parse of the same text for
+  60 s, so a name costs one LNURL request and one proof. A failed parse is never kept.
+- **A time limit of 10 s.** A name whose parse has not answered counts as `timedOut`, and Send says it
+  could not check the name and asks for the connection. The parse keeps running for the next ask. A
+  timeout never resolves to a destination.
+- **The leg.** `spark=`, then a BOLT11 still valid, then a silent payment address, then the on-chain
+  address. An offer is never chosen: 0.29.0 has no BOLT12 send. When a record lists an offer beside
+  the on-chain leg chosen, the review says why the payment goes on-chain.
+- **The refusals.** A record with only an offer is `offerOnly`, one with nothing the SDK pays
+  `nameUnpayable`, and a record that answered and does not read `nameUnverified`. A parse that failed
+  after a name whose lightning address its server denied is also `nameUnverified`, never "not found",
+  since the DNS proof behind it may have met a network that is down.
+- **The heading.** The review reads "Pay ₿name@domain", in lower case for show only, exactly when the
+  leg paid carries `bip353Address`. The address drawn below it is what the SDK resolved, and nothing
+  in the app resolves a name of its own.
+- **Contacts** keep the name as typed, without the `₿` (the SDK's contact rule refuses it), so a record
+  that changes is followed at the next send.
+
 ## Private mode is set once by the SDK and kept by the app
 
 `private_enabled_default` (true by default) turns Spark private mode on at the first connect of a

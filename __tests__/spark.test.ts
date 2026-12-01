@@ -29,6 +29,7 @@ import { forgetPendingSends, readPendingSends } from '../src/wallet/pendingSends
 import * as exitHold from '../src/wallet/exitHold'
 import { onSendSettled } from '../src/wallet/sendNotice'
 import {
+  __forgetNameReadsForTests,
   connectSpark,
   connectActiveSpark,
   disconnectSpark,
@@ -185,6 +186,7 @@ const fieldsOf = (value: unknown): Record<string, unknown> =>
 
 beforeEach(async () => {
   jest.clearAllMocks()
+  __forgetNameReadsForTests()
   // The address memory is a file, so it survives clearAllMocks and follows one case into the next.
   // A case about minting a first address must not inherit one remembered by the case before it.
   await forgetLnAddress('primary')
@@ -2866,18 +2868,236 @@ describe('sparkInspectDestination', () => {
         kind: 'bitcoinAddress',
         resolved: 'bc1qalice',
         requestedAmount: undefined,
+        bip353Name: 'alice@voltz.app',
       })
     })
 
-    // SendPaymentMethod has no BOLT12 variant at 0.26.0, so an offer is not payable and nothing on
-    // screen may offer to pay it.
-    test('carrying only a BOLT12 offer is not payable', async () => {
+    // SendPaymentMethod has no BOLT12 variant at 0.29.0, so an offer is not payable and nothing on
+    // screen may offer to pay it. The refusal says so in its own words.
+    test('carrying only a BOLT12 offer is refused as such', async () => {
       const uri = 'bitcoin:?lno=lno1alice'
       sdk.parse.mockResolvedValue(
         fromName(uri, [{ tag: 'Bolt12Offer', inner: [{ offer: { offer: 'lno1alice', source: source(uri) } }] }]),
       )
 
-      expect(await sparkInspectDestination('₿alice@voltz.app')).toEqual({ kind: 'other' })
+      expect(await sparkInspectDestination('₿alice@voltz.app')).toEqual({
+        kind: 'offerOnly',
+        bip353Name: 'alice@voltz.app',
+      })
+      expect(await sparkClassify('₿alice@voltz.app')).toBe('offerOnly')
+    })
+
+    // The shape parse gave for matt@mattcorallo.com on a throwaway 0.29.0 wallet (01/12): the record's
+    // address and its offer, each with the name in its source. The values stand in for the record's.
+    const MATT = 'bitcoin:bc1qmattrecordaddress?lno=lno1mattoffer'
+    const methodsOf = (name: string) => [
+      { tag: 'BitcoinAddress', inner: [{ address: 'bc1qmattrecordaddress', network: BitcoinNetwork.Bitcoin, source: { bip21Uri: MATT, bip353Address: name } }] },
+      { tag: 'Bolt12Offer', inner: [{ offer: { offer: 'lno1mattoffer', source: { bip21Uri: MATT, bip353Address: name } } }] },
+    ]
+
+    test('with an address beside an offer pays on-chain and says the offer was passed over', async () => {
+      sdk.parse.mockResolvedValue(fromName(MATT, methodsOf('matt@mattcorallo.com')))
+
+      expect(await sparkInspectDestination('matt@mattcorallo.com')).toEqual({
+        kind: 'bitcoinAddress',
+        resolved: 'bc1qmattrecordaddress',
+        requestedAmount: undefined,
+        bip353Name: 'matt@mattcorallo.com',
+        skippedOffer: true,
+      })
+    })
+
+    test('keeps the name as typed, bitcoin sign and case included, from the leg it paid', async () => {
+      sdk.parse.mockResolvedValue(fromName(MATT, methodsOf('₿Matt@MattCorallo.com')))
+
+      expect((await sparkInspectDestination('₿Matt@MattCorallo.com')).bip353Name).toBe('₿Matt@MattCorallo.com')
+      expect(sdk.parse).toHaveBeenCalledWith('₿Matt@MattCorallo.com')
+    })
+
+    test('a BIP-21 with an offer that no record proved passes it over in silence, as before', async () => {
+      const uri = 'bitcoin:bc1qaddr?lno=lno1x'
+      sdk.parse.mockResolvedValue(
+        fromName(uri, [
+          { tag: 'BitcoinAddress', inner: [{ address: 'bc1qaddr', network: BitcoinNetwork.Bitcoin, source: { bip21Uri: uri } }] },
+          { tag: 'Bolt12Offer', inner: [{ offer: { offer: 'lno1x', source: { bip21Uri: uri } } }] },
+        ]),
+      )
+
+      expect(await sparkInspectDestination(uri)).toEqual({
+        kind: 'bitcoinAddress',
+        resolved: 'bc1qaddr',
+        requestedAmount: undefined,
+      })
+    })
+
+    test('names the Spark leg from its own method, and the invoice leg from its invoice', async () => {
+      const uri = 'bitcoin:?spark=spark1alice'
+      sdk.parse.mockResolvedValueOnce(
+        fromName(uri, [{ tag: 'SparkAddress', inner: [{ address: 'spark1alice', source: source(uri) }] }]),
+      )
+      expect(await sparkInspectDestination('alice@voltz.app')).toEqual({
+        kind: 'sparkAddress',
+        resolved: 'spark1alice',
+        requestedAmount: undefined,
+        bip353Name: 'alice@voltz.app',
+      })
+
+      __forgetNameReadsForTests()
+      const invoiceUri = 'bitcoin:?lightning=lnbc1alice'
+      sdk.parse.mockResolvedValueOnce(
+        fromName(invoiceUri, [
+          {
+            tag: 'Bolt11Invoice',
+            inner: [{ invoice: { bolt11: 'lnbc1alice', source: source(invoiceUri) }, timestamp: 0n, expiry: 99_999_999_999n }],
+          },
+        ]),
+      )
+      expect(await sparkInspectDestination('alice@voltz.app')).toEqual({
+        kind: 'bolt11',
+        resolved: 'lnbc1alice',
+        bip353Name: 'alice@voltz.app',
+      })
+    })
+
+    test('a record that lists only what the SDK names but cannot pay is unpayable, with the name', async () => {
+      const uri = 'bitcoin:?lightning=lnbc1old'
+      sdk.parse.mockResolvedValue(
+        fromName(uri, [
+          { tag: 'Bolt11Invoice', inner: [{ invoice: { bolt11: 'lnbc1old', source: source(uri) }, timestamp: 0n, expiry: 1n }] },
+        ]),
+      )
+
+      expect(await sparkInspectDestination('alice@voltz.app')).toEqual({
+        kind: 'nameUnpayable',
+        bip353Name: 'alice@voltz.app',
+      })
+    })
+
+    // The SDK's words for a record that answered and is no BIP-21 (input/error.rs), and the same words
+    // for text with no @, which no record can be behind.
+    test('a record found and unreadable is unverified, and only after a name', async () => {
+      sdk.parse.mockRejectedValue(
+        Object.assign(new Error('SdkError.InvalidInput'), {
+          tag: 'InvalidInput',
+          inner: ["Bip-21 error: bip21 contains invalid parameter value for 'spark'"],
+        }),
+      )
+
+      expect(await sparkClassify('alice@voltz.app')).toBe('nameUnverified')
+      expect(await sparkInspectDestination('alice@voltz.app')).toEqual({ kind: 'nameUnverified' })
+      expect(await sparkClassify('bitcoin:?spark=x')).toBe('other')
+    })
+  })
+
+  // A name reads a lightning address and then a DNS proof, so Classify, the review and the LNURL step
+  // share one parse of it, and a read past NAME_READ_LIMIT_MS counts as unread.
+  describe('a name read', () => {
+    const lnurl = {
+      tag: 'LightningAddress',
+      inner: [
+        {
+          address: 'alice@voltz.app',
+          payRequest: {
+            callback: 'https://voltz.app/cb',
+            minSendable: 1000n,
+            maxSendable: 1_000_000n,
+            metadataStr: '[]',
+            commentAllowed: 0,
+            domain: 'voltz.app',
+            address: 'alice@voltz.app',
+          },
+        },
+      ],
+    }
+
+    test('is parsed once for Classify, the review and the LNURL step', async () => {
+      sdk.parse.mockResolvedValue(lnurl)
+
+      expect(await sparkClassify('alice@voltz.app')).toBe('lightningAddress')
+      expect((await sparkInspectDestination(' alice@voltz.app ')).kind).toBe('lightningAddress')
+      expect((await sparkParseLnurlPay('alice@voltz.app')).payee).toBe('alice@voltz.app')
+      expect(sdk.parse).toHaveBeenCalledTimes(1)
+    })
+
+    test('two asks while the first is out share it', async () => {
+      let answer!: (value: unknown) => void
+      sdk.parse.mockReturnValueOnce(new Promise(resolve => (answer = resolve)))
+
+      const first = sparkClassify('alice@voltz.app')
+      const second = sparkInspectDestination('alice@voltz.app')
+      answer(lnurl)
+
+      expect(await first).toBe('lightningAddress')
+      expect((await second).kind).toBe('lightningAddress')
+      expect(sdk.parse).toHaveBeenCalledTimes(1)
+    })
+
+    test('a failed read is not kept, so the next ask reads again', async () => {
+      sdk.parse
+        .mockRejectedValueOnce(Object.assign(new Error('SdkError.InvalidInput'), { tag: 'InvalidInput', inner: ['invalid input'] }))
+        .mockResolvedValueOnce(lnurl)
+
+      expect(await sparkClassify('alice@voltz.app')).toBe('other')
+      expect(await sparkClassify('alice@voltz.app')).toBe('lightningAddress')
+      expect(sdk.parse).toHaveBeenCalledTimes(2)
+    })
+
+    test('other text is parsed on each ask, since it reads offline', async () => {
+      sdk.parse.mockResolvedValue({ tag: 'Bolt11Invoice' })
+
+      await sparkClassify('lnbc1x')
+      await sparkClassify('lnbc1x')
+      expect(sdk.parse).toHaveBeenCalledTimes(2)
+    })
+
+    test('a read kept past its time is read again', async () => {
+      jest.useFakeTimers()
+      try {
+        sdk.parse.mockResolvedValue(lnurl)
+        await sparkClassify('alice@voltz.app')
+        jest.setSystemTime(Date.now() + 60_000)
+        await sparkClassify('alice@voltz.app')
+        expect(sdk.parse).toHaveBeenCalledTimes(2)
+      } finally {
+        jest.useRealTimers()
+      }
+    })
+
+    // B1: a read that never answers never resolves to a destination, and the read goes on for the next ask.
+    test('past its limit is timed out, with nothing resolved, and the next ask waits on the same read', async () => {
+      jest.useFakeTimers()
+      try {
+        let answer!: (value: unknown) => void
+        sdk.parse.mockReturnValueOnce(new Promise(resolve => (answer = resolve)))
+
+        const inspected = sparkInspectDestination('matt@mattcorallo.com')
+        await jest.advanceTimersByTimeAsync(9_999)
+        const early = jest.fn()
+        inspected.then(early)
+        await Promise.resolve()
+        expect(early).not.toHaveBeenCalled()
+        await jest.advanceTimersByTimeAsync(1)
+        expect(await inspected).toEqual({ kind: 'timedOut' })
+
+        const classified = sparkClassify('matt@mattcorallo.com')
+        answer(lnurl)
+        expect(await classified).toBe('lightningAddress')
+        expect(sdk.parse).toHaveBeenCalledTimes(1)
+      } finally {
+        jest.useRealTimers()
+      }
+    })
+
+    test('the LNURL step past its limit rejects, so nothing is prepared', async () => {
+      jest.useFakeTimers()
+      try {
+        sdk.parse.mockReturnValueOnce(new Promise(() => undefined))
+        const outcome = sparkParseLnurlPay('alice@voltz.app').catch((e: unknown) => e)
+        await jest.advanceTimersByTimeAsync(10_000)
+        expect(String(await outcome)).toContain('name read timed out')
+      } finally {
+        jest.useRealTimers()
+      }
     })
   })
 

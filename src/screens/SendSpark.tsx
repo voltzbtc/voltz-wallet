@@ -118,7 +118,7 @@ import { colors, dividerTop, font, radius, rhythm, space, touch } from '../theme
 import { useAccent, useDollarMode } from '../wallet/dollarMode'
 import { dollarsOfSats, formatSmallFiat } from '../wallet/assets'
 import { contactKey, matchContacts } from '../wallet/history'
-import { couldBeAddress, probeLightningAddress } from '../wallet/lnaddress'
+import { couldBeAddress, couldBeBip353Name, probeLightningAddress } from '../wallet/lnaddress'
 import { isBitcoinUri } from '../wallet/paymentInput'
 import { exitHoldOnSend, type SendHold } from '../wallet/exitHold'
 import { onActiveWalletChanged } from '../wallet/wallet'
@@ -179,13 +179,46 @@ const USDB_DOLLARS_UNIT = 'usdb-dollars'
 // Why a destination is not paid. Text the parser could not read is said the way Scan and errors.ts say
 // it, an address its own server denies the way Contacts does, and another network's address as the
 // wallet's limit, since it was read whole.
-type Refusal = 'unsupported' | 'unrecognized' | 'notFound' | 'offline' | 'connecting'
+// A BIP-353 name is refused in its own words: a read past its limit speaks of the connection, a record
+// with nothing Voltz pays says what it lists, and a name whose DNS proof may have met a network that is
+// down is one Voltz could not verify, never one that is not there.
+type Refusal =
+  | 'unsupported'
+  | 'unrecognized'
+  | 'notFound'
+  | 'offline'
+  | 'connecting'
+  | 'nameTimedOut'
+  | 'offerOnly'
+  | 'nameUnpayable'
+  | 'nameUnverified'
 const REFUSAL_KEY: Record<Refusal, string> = {
   unsupported: 'send.unsupported',
   unrecognized: 'errors.invalidInput',
   notFound: 'contacts.addressNotFound',
   offline: 'errors.offline',
   connecting: 'send.stillConnecting',
+  nameTimedOut: 'send.nameTimedOut',
+  offerOnly: 'send.nameOffersOnly',
+  nameUnpayable: 'send.nameUnpayable',
+  nameUnverified: 'send.nameUnverified',
+}
+
+// The kinds Send never prepares, each of which says why through refusalOf.
+const REFUSED_KINDS: ReadonlySet<SparkDestinationKind> = new Set<SparkDestinationKind>([
+  'other',
+  'unread',
+  'wrongNetwork',
+  'timedOut',
+  'offerOnly',
+  'nameUnpayable',
+  'nameUnverified',
+])
+
+// The name a BIP-353 payment goes to, as the review heads it: with the bitcoin sign, and in lower case,
+// since DNS names hold no case. Only for show; the text typed is what the SDK parsed.
+function bip353Heading(name: string): string {
+  return `₿${name.replace(/^₿/, '').toLowerCase()}`
 }
 
 export function SendSpark(): React.JSX.Element {
@@ -233,6 +266,10 @@ export function SendSpark(): React.JSX.Element {
   const onchainAsked = useRef<string | null>(null)
   // Why the text is not a destination, apart from `error`, since a contact it matches answers instead.
   const [refusal, setRefusal] = useState<Refusal | null>(null)
+  // The BIP-353 name the chosen leg came from, from that leg's own source, and whether its record also
+  // offered BOLT12, which this wallet cannot pay, beside the on-chain leg chosen.
+  const [bip353Name, setBip353Name] = useState<string | null>(null)
+  const [skippedOffer, setSkippedOffer] = useState(false)
   const [preparing, setPreparing] = useState(false)
   // A prepare started by a pause in typing, which keeps the field and its keyboard on screen.
   const [fieldHeld, setFieldHeld] = useState(false)
@@ -423,6 +460,8 @@ export function SendSpark(): React.JSX.Element {
     setDoubtLeft(false)
     setFeeMoved(false)
     setKind(null)
+    setBip353Name(null)
+    setSkippedOffer(false)
     lnurlRef.current = null
     setLnurlPay(null)
     setAsset(fromAssetScreen.current ?? SPARK_BTC)
@@ -498,6 +537,13 @@ export function SendSpark(): React.JSX.Element {
     if (read === 'unread') {
       return 'offline'
     }
+    if (read === 'timedOut') {
+      return 'nameTimedOut'
+    }
+    // What a proved record lists, or a record that answered and does not read, is a fact about the name.
+    if (read === 'offerOnly' || read === 'nameUnpayable' || read === 'nameUnverified') {
+      return read
+    }
     const sync = sparkSyncState()
     if (sync !== 'synced') {
       return sync === 'waiting' ? 'connecting' : 'offline'
@@ -505,7 +551,11 @@ export function SendSpark(): React.JSX.Element {
     if (isBitcoinUri(text) || !couldBeAddress(text)) {
       return 'unrecognized'
     }
-    return (await probeLightningAddress(text)) === 'wrong' ? 'notFound' : 'offline'
+    if ((await probeLightningAddress(text)) !== 'wrong') {
+      return 'offline'
+    }
+    // The lightning address is denied, and the name's DNS proof may still have met a network that is down.
+    return couldBeBip353Name(text) ? 'nameUnverified' : 'notFound'
   }
 
   // The amount arrives in the destination's own unit, sats for Bitcoin and base units for a token, and
@@ -573,7 +623,7 @@ export function SendSpark(): React.JSX.Element {
       if (replaced()) {
         return
       }
-      if (info.kind === 'other' || info.kind === 'unread' || info.kind === 'wrongNetwork') {
+      if (REFUSED_KINDS.has(info.kind)) {
         const why = await refusalOf(trimmed, info.kind)
         if (!replaced()) {
           setRefusal(why)
@@ -618,6 +668,8 @@ export function SendSpark(): React.JSX.Element {
       }
       setKind(info.kind)
       setResolvedDest(info.resolved ?? trimmed)
+      setBip353Name(info.bip353Name ?? null)
+      setSkippedOffer(info.skippedOffer === true)
       // Parsing the endpoint costs a network round-trip, so it is reused when re-preparing with an amount.
       if (info.kind === 'lnurlPay' || info.kind === 'lightningAddress') {
         // It takes its amount from the person whatever the endpoint answers, so a read that fails
@@ -1000,7 +1052,7 @@ export function SendSpark(): React.JSX.Element {
     if (seq !== classifySeq.current) {
       return
     }
-    if (typedKind === 'other' || typedKind === 'unread' || typedKind === 'wrongNetwork') {
+    if (REFUSED_KINDS.has(typedKind)) {
       const why = await refusalOf(text, typedKind)
       if (seq === classifySeq.current) {
         setClassifying(false)
@@ -1672,8 +1724,12 @@ export function SendSpark(): React.JSX.Element {
   // A bare lnurl1 string names nobody, so the review leads with who it pays and folds the string away.
   // A lightning address already reads as who it pays.
   const folded = kind === 'lnurlPay'
+  // A BIP-353 name heads the review whenever the leg paid came from its record, a contact's included,
+  // since the name is what the SDK proved and the address drawn is only what it resolved to.
   const payHeading =
-    contactName !== undefined
+    bip353Name !== null
+      ? t('send.payAddress', { name: bip353Heading(bip353Name) })
+      : contactName !== undefined
       ? t('send.payTo', { name: contactName })
       : folded && lnurlName
       ? t('send.payAddress', { name: lnurlName })
@@ -1814,6 +1870,11 @@ export function SendSpark(): React.JSX.Element {
         {assetMoved !== null && (
           <Txt role="caption" tone="muted" style={styles.error}>
             {t('send.assetMoved', { ticker: assetMoved })}
+          </Txt>
+        )}
+        {skippedOffer && (
+          <Txt role="caption" tone="muted" style={styles.error}>
+            {t('send.nameOffersOnchain')}
           </Txt>
         )}
         {/* A step of a money operation named beside its spinner, not a loading placeholder. */}

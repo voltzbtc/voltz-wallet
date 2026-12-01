@@ -164,7 +164,29 @@ export function couldBeWholeAddress(value: string): boolean {
   return couldBeAddress(value) && /\.[^.]{2,}$/.test(value.trim())
 }
 
-export type AddressCheck = 'ok' | 'wrong' | 'unreachable'
+// Whether text can name a BIP-353 record, by the SDK's own rule (parse_bip_353, input/parser/mod.rs at
+// 0.29.0): an optional ₿, labels of letters, digits, hyphens and underscores, each at most 63 long. Text
+// of this shape goes on to a DNS proof after its lightning address answers nothing, and that proof can
+// fail because the network is down, so a refusal of it never says the name is not there.
+const BIP353_LABEL = /^[A-Za-z0-9_-]{1,63}$/
+
+export function couldBeBip353Name(value: string): boolean {
+  const [user, domain, ...rest] = withoutBitcoinSign(value).split('@')
+  if (rest.length > 0 || domain === undefined) {
+    return false
+  }
+  return user.length <= 63 && [...user.split('.'), ...domain.split('.')].every(label => BIP353_LABEL.test(label))
+}
+
+// A name as a contact keeps it, as typed and without the ₿, which the SDK's contact rule refuses
+// (validate_lightning_address_format). The letters keep their case, since only the payer reads them.
+export function contactAddressOf(value: string): string {
+  return withoutBitcoinSign(value)
+}
+
+// 'offerOnly' and 'unverified' are about a BIP-353 name: its record lists only a BOLT12 offer, or the
+// name could not be verified as payable and may still exist, so neither says it is wrong.
+export type AddressCheck = 'ok' | 'wrong' | 'unreachable' | 'offerOnly' | 'unverified'
 
 const CHECK_LIMIT_MS = 5_000
 
@@ -220,24 +242,43 @@ export async function probeLightningAddress(address: string): Promise<'wrong' | 
   }
 }
 
-// Whether an address can be paid, as far as anyone can tell before paying. `classify` comes in because
+// The kinds a BIP-353 record resolves to that Send pays. A record's own Lightning invoice is one.
+const PAYABLE_NAME_KINDS: readonly SparkDestinationKind[] = [
+  'sparkAddress',
+  'bolt11',
+  'silentPaymentAddress',
+  'bitcoinAddress',
+]
+
+// Whether an address can be paid, as far as anyone can tell before paying: a lightning address, or a
+// BIP-353 name whose record the SDK proved and that lists a leg Send pays. `inspect` comes in because
 // spark.ts imports this module.
 export async function verifyLightningAddress(
   address: string,
-  classify: (destination: string) => Promise<SparkDestinationKind>,
+  inspect: (destination: string) => Promise<{ kind: SparkDestinationKind; bip353Name?: string }>,
 ): Promise<AddressCheck> {
-  const trimmed = address.trim()
+  const trimmed = contactAddressOf(address)
   if (!isLightningAddress(trimmed)) {
     return 'wrong'
   }
   try {
-    const kind = await withinLimit(classify(trimmed))
-    if (kind === 'lightningAddress') {
+    const info = await withinLimit(inspect(address.trim()))
+    if (info.kind === 'lightningAddress') {
       return 'ok'
     }
-    // Short of a lightning address, the SDK reads text of this shape as nothing, or as the BIP-353 record
-    // it looks up once the LNURL read failed. Either way that read may have met a server that is down.
-    return await probeLightningAddress(trimmed)
+    if (info.bip353Name !== undefined) {
+      return PAYABLE_NAME_KINDS.includes(info.kind) ? 'ok' : info.kind === 'offerOnly' ? 'offerOnly' : 'unverified'
+    }
+    if (info.kind === 'nameUnverified') {
+      return 'unverified'
+    }
+    if (info.kind === 'timedOut') {
+      return 'unreachable'
+    }
+    // Short of either, the SDK read the text as nothing, after a LNURL read and a DNS proof that may
+    // each have met a network that is down.
+    const probed = await probeLightningAddress(trimmed)
+    return probed === 'wrong' && couldBeBip353Name(trimmed) ? 'unverified' : probed
   } catch {
     return 'unreachable'
   }

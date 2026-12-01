@@ -33,6 +33,7 @@ import {
   sparkTakeLnAddress,
   sparkStopSpendsOnItsOwn,
   sparkConnectedWalletId,
+  __forgetNameReadsForTests,
 } from '../src/wallet/spark'
 import { getActiveWalletId } from '../src/wallet/walletRegistry'
 import { domainFor } from '../src/wallet/lnurlDomainPref'
@@ -131,6 +132,8 @@ beforeEach(async () => {
   __setEmergencyExitLiveForTests(true)
   await disconnectSpark()
   jest.clearAllMocks()
+  // A name's parse is kept across asks, so one a case read would answer the next case's queued parse.
+  __forgetNameReadsForTests()
   ;(RNFS as unknown as { __reset: () => void }).__reset()
   jest.mocked(getActiveWalletId).mockResolvedValue('primary')
   jest.mocked(connect).mockResolvedValue(sdk as never)
@@ -145,6 +148,8 @@ afterEach(() => {
 })
 
 async function lnurlQuote(): Promise<string> {
+  // A name's parse is kept across asks, and a case may quote twice, each time with its own parse.
+  __forgetNameReadsForTests()
   sdk.parse.mockResolvedValueOnce({
     tag: 'LightningAddress',
     inner: [{ payRequest: { minSendable: 1000n, maxSendable: 1_000_000n, commentAllowed: 0, domain: 'x.io' } }],
