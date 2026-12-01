@@ -4,7 +4,7 @@ import { FlatList, StyleSheet, Text, TextInput } from 'react-native'
 import i18n from '../src/i18n'
 import { ContactsScreen } from '../src/screens/ContactsScreen'
 import {
-  sparkClassify,
+  sparkInspectDestination,
   sparkListContacts,
   sparkAddContact,
   sparkDeleteContact,
@@ -31,7 +31,7 @@ let mockRouteParams: { pick?: boolean } = {}
 const mockConnected = new Set<() => void>()
 const mockSynced = new Set<() => void>()
 jest.mock('../src/wallet/spark', () => ({
-  sparkClassify: jest.fn(),
+  sparkInspectDestination: jest.fn(),
   sparkListContacts: jest.fn(),
   sparkAddContact: jest.fn(),
   sparkUpdateContact: jest.fn(),
@@ -134,14 +134,14 @@ beforeEach(() => {
     sparkAddContact,
     sparkUpdateContact,
     sparkDeleteContact,
-    sparkClassify,
+    sparkInspectDestination,
     sparkSubscribeToPayments,
   ]) {
     jest.mocked(fn).mockReset()
   }
   mockConnected.clear()
   mockSynced.clear()
-  jest.mocked(sparkClassify).mockResolvedValue('lightningAddress')
+  jest.mocked(sparkInspectDestination).mockResolvedValue({ kind: 'lightningAddress' })
   jest.mocked(sparkSubscribeToPayments).mockResolvedValue(() => undefined)
   jest.mocked(sparkSyncState).mockReturnValue('synced')
   jest
@@ -714,23 +714,26 @@ describe('an address new to the list is checked before it is saved', () => {
 
   test('an address the SDK can read saves', async () => {
     const tree = await addBob()
-    expect(sparkClassify).toHaveBeenCalledWith('bob@x.com')
+    expect(sparkInspectDestination).toHaveBeenCalledWith('bob@x.com')
     expect(sparkAddContact).toHaveBeenCalledWith('Bob', 'bob@x.com')
     expect(sheetOpen(tree)).toBe(false)
   })
 
-  test('a server saying there is no such name keeps the sheet and saves nothing', async () => {
-    jest.mocked(sparkClassify).mockResolvedValue('other')
+  // bob@x.com can also name a BIP-353 record, whose DNS proof may have met a network that is down, so
+  // a server's denial of the lightning address does not make the name wrong (invariant B4).
+  test('a server saying there is no such address keeps the sheet, saves nothing, and calls nothing wrong', async () => {
+    jest.mocked(sparkInspectDestination).mockResolvedValue({ kind: 'other' })
     fetching.mockResolvedValue({ status: 404 })
     const tree = await addBob()
 
-    expect(texts(tree)).toContain(i18n.t('contacts.addressNotFound'))
+    expect(texts(tree)).toContain(i18n.t('send.nameUnverified'))
+    expect(texts(tree)).not.toContain(i18n.t('contacts.addressNotFound'))
     expect(sparkAddContact).not.toHaveBeenCalled()
     expect(sheetOpen(tree)).toBe(true)
   })
 
   test('no connection never calls the address wrong, and saves nothing', async () => {
-    jest.mocked(sparkClassify).mockResolvedValue('other')
+    jest.mocked(sparkInspectDestination).mockResolvedValue({ kind: 'other' })
     fetching.mockRejectedValue(new TypeError('Network request failed'))
     const tree = await addBob()
 
@@ -741,13 +744,59 @@ describe('an address new to the list is checked before it is saved', () => {
   })
 
   test('a save that follows a refusal starts clean', async () => {
-    jest.mocked(sparkClassify).mockResolvedValueOnce('other')
+    jest.mocked(sparkInspectDestination).mockResolvedValueOnce({ kind: 'other' })
     fetching.mockRejectedValue(new TypeError('Network request failed'))
     const tree = await addBob()
     await pressBtn(tree, 'Save')
 
     expect(texts(tree)).not.toContain(i18n.t('contacts.addressUnreachable'))
     expect(sparkAddContact).toHaveBeenCalledTimes(1)
+  })
+
+  const addName = async (name: string) => {
+    const tree = await render()
+    await pressBtn(tree, 'Add contact')
+    await type(tree, 0, 'Matt')
+    await type(tree, 1, name)
+    await pressBtn(tree, 'Save')
+    return tree
+  }
+
+  // A contact keeps the name, so a record that changes is followed at the next send.
+  test('a proved BIP-353 name saves as typed, case kept, without the bitcoin sign', async () => {
+    jest.mocked(sparkInspectDestination).mockResolvedValue({
+      kind: 'bitcoinAddress',
+      resolved: 'bc1qmattrecordaddress',
+      bip353Name: '₿Matt@MattCorallo.com',
+      skippedOffer: true,
+    })
+    const tree = await addName('₿Matt@MattCorallo.com')
+
+    expect(sparkInspectDestination).toHaveBeenCalledWith('₿Matt@MattCorallo.com')
+    expect(sparkAddContact).toHaveBeenCalledWith('Matt', 'Matt@MattCorallo.com')
+    expect(sheetOpen(tree)).toBe(false)
+    expect(fetching).not.toHaveBeenCalled()
+  })
+
+  test.each([
+    ['offerOnly', 'send.nameOffersOnly'],
+    ['nameUnpayable', 'send.nameUnpayable'],
+  ] as const)('a name whose record is %s is refused in the words Send uses', async (kind, key) => {
+    jest.mocked(sparkInspectDestination).mockResolvedValue({ kind, bip353Name: 'matt@twelve.cash' })
+    const tree = await addName('matt@twelve.cash')
+
+    expect(texts(tree)).toContain(i18n.t(key))
+    expect(texts(tree)).not.toContain(i18n.t('send.nameUnverified'))
+    expect(sparkAddContact).not.toHaveBeenCalled()
+  })
+
+  test('an address resolved with no name behind it is not saved as a name', async () => {
+    jest.mocked(sparkInspectDestination).mockResolvedValue({ kind: 'bitcoinAddress', resolved: 'bc1qx' })
+    fetching.mockRejectedValue(new TypeError('Network request failed'))
+    const tree = await addName('matt@mattcorallo.com')
+
+    expect(texts(tree)).toContain(i18n.t('contacts.addressUnreachable'))
+    expect(sparkAddContact).not.toHaveBeenCalled()
   })
 
   const editAlice = async (newName: string, newAddress: string) => {
@@ -761,39 +810,39 @@ describe('an address new to the list is checked before it is saved', () => {
 
   test('a new name on the same address consults nothing', async () => {
     await editAlice('Alicia', 'alice@breez.tips')
-    expect(sparkClassify).not.toHaveBeenCalled()
+    expect(sparkInspectDestination).not.toHaveBeenCalled()
     expect(fetching).not.toHaveBeenCalled()
     expect(sparkUpdateContact).toHaveBeenCalledWith('c1', 'Alicia', 'alice@breez.tips')
   })
 
   test('the same address in other capitals is the same address', async () => {
     await editAlice('Alice', 'Alice@Breez.Tips')
-    expect(sparkClassify).not.toHaveBeenCalled()
+    expect(sparkInspectDestination).not.toHaveBeenCalled()
   })
 
   test('a changed address is checked, and a wrong one keeps the contact as it was', async () => {
-    jest.mocked(sparkClassify).mockResolvedValue('other')
+    jest.mocked(sparkInspectDestination).mockResolvedValue({ kind: 'other' })
     fetching.mockResolvedValue({ status: 404 })
     const tree = await editAlice('Alice', 'alice2@breez.tips')
 
-    expect(sparkClassify).toHaveBeenCalledWith('alice2@breez.tips')
+    expect(sparkInspectDestination).toHaveBeenCalledWith('alice2@breez.tips')
     expect(sparkUpdateContact).not.toHaveBeenCalled()
-    expect(texts(tree)).toContain(i18n.t('contacts.addressNotFound'))
+    expect(texts(tree)).toContain(i18n.t('send.nameUnverified'))
   })
 
   describe('while the check is out', () => {
-    let answer!: (kind: SparkDestinationKind) => void
+    let answer!: (info: { kind: SparkDestinationKind }) => void
     const checking = async () => {
-      jest.mocked(sparkClassify).mockReturnValue(new Promise(resolve => (answer = resolve)))
+      jest.mocked(sparkInspectDestination).mockReturnValue(new Promise(resolve => (answer = resolve)))
       return addBob()
     }
 
     test('a second tap saves once', async () => {
       const tree = await checking()
       await pressBtn(tree, 'Save')
-      expect(sparkClassify).toHaveBeenCalledTimes(1)
+      expect(sparkInspectDestination).toHaveBeenCalledTimes(1)
 
-      await ReactTestRenderer.act(async () => answer('lightningAddress'))
+      await ReactTestRenderer.act(async () => answer({ kind: 'lightningAddress' }))
       await settle()
       expect(sparkAddContact).toHaveBeenCalledTimes(1)
     })
@@ -806,7 +855,7 @@ describe('an address new to the list is checked before it is saved', () => {
     test('an answer after the sheet closed saves nothing and says nothing', async () => {
       const tree = await checking()
       await ReactTestRenderer.act(async () => tree.root.findByType(Sheet).props.onClose())
-      await ReactTestRenderer.act(async () => answer('lightningAddress'))
+      await ReactTestRenderer.act(async () => answer({ kind: 'lightningAddress' }))
       await settle()
 
       expect(sparkAddContact).not.toHaveBeenCalled()
@@ -814,17 +863,17 @@ describe('an address new to the list is checked before it is saved', () => {
     })
 
     test('a sheet opened after the close is not touched by that answer', async () => {
-      jest.mocked(sparkClassify).mockResolvedValue('other')
+      jest.mocked(sparkInspectDestination).mockResolvedValue({ kind: 'other' })
       fetching.mockResolvedValue({ status: 404 })
       const tree = await checking()
-      jest.mocked(sparkClassify).mockReturnValue(new Promise(resolve => (answer = resolve)))
+      jest.mocked(sparkInspectDestination).mockReturnValue(new Promise(resolve => (answer = resolve)))
       await ReactTestRenderer.act(async () => tree.root.findByType(Sheet).props.onClose())
       await pressBtn(tree, 'Add contact')
-      await ReactTestRenderer.act(async () => answer('other'))
+      await ReactTestRenderer.act(async () => answer({ kind: 'other' }))
       await settle()
 
       expect(sheetOpen(tree)).toBe(true)
-      expect(texts(tree)).not.toContain(i18n.t('contacts.addressNotFound'))
+      expect(texts(tree)).not.toContain(i18n.t('send.nameUnverified'))
       expect(tree.root.findAllByType(TextInput)[0].props.editable).toBe(true)
     })
   })

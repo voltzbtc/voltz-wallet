@@ -120,6 +120,62 @@ with nothing, while the call in flight is left to settle, never abandoned, so tw
 run at once. The customer's own register is one call and is never cut.
 `__tests__/addressTurnLimit.test.ts` holds this.
 
+## A name is a lightning address first and a BIP-353 record second
+
+`parse` reads text with an `@` as a lightning address first: a GET to
+`https://<domain>/.well-known/lnurlp/<user>` under the 60 s timeout above. Only when that yields
+nothing does it look up the BIP-353 record `<user>.user._bitcoin-payment.<domain>` (`parse_core` and
+`parse_bip_353` in `common/src/input/parser/mod.rs` at 0.29.0). A leading `₿` is stripped for the
+lookup only, and each label must be letters, digits, `-` or `_`, at most 63 long. The SDK proves the
+record with DNSSEC itself, over plain TCP to 1.1.1.1 on port 53, with no timeout of its own. A
+missing record, a proof that fails and a DNS server out of reach all answer `None`, so the parse
+ends in `InvalidInput("invalid input")`, the same words as text that is no destination. A record that
+answered and is no BIP-21 fails the whole parse with `Bip-21 error: ...` instead.
+
+A proved record comes back as `InputType.Bip21`, and every payment method in it carries
+`source.bip353Address`, the input as typed, `₿` and capitals kept. Nothing else sets it, so it is the
+proof that the leg came from a record; a BOLT11 keeps it under `invoice.source` and an offer under
+`offer.source`. What `parse` answered on a throwaway 0.29.0 wallet on 01/12/2026:
+
+| input | answer | methods |
+| --- | --- | --- |
+| `matt@mattcorallo.com` | `Bip21` in 3.0 s | `BitcoinAddress`, `Bolt12Offer` |
+| `₿matt@mattcorallo.com` | `Bip21` in 0.5 s | the same, `bip353Address` with the `₿` |
+| `send.some@satsto.me` | `Bip21` (a CNAME to the record above) | `BitcoinAddress`, `Bolt12Offer` |
+| `matt@twelve.cash` | `Bip21` | `Bolt12Offer` |
+| `rosecow@breez.fun` | `Bip21` in 2.9 s, after its LNURL answered a 200 `{"status":"ERROR"}` | `Bolt12Offer` |
+| a usevoltz.app name | `LightningAddress` | |
+| a made-up usevoltz.app name | `InvalidInput("invalid input")` | |
+
+What the app does with it (`src/wallet/spark.ts`, `SendSpark`, `ContactsScreen`):
+
+- **One parse per name.** Classify, the review and the LNURL step share one parse of the same text for
+  60 s, so a name costs one LNURL request and one proof. A failed parse is never kept.
+- **A time limit of 10 s.** A name whose parse has not answered counts as `timedOut`, and Send says it
+  could not check the name and asks for the connection. The parse keeps running for the next ask. A
+  timeout never resolves to a destination.
+- **The leg.** `spark=`, then a BOLT11 still valid, then a silent payment address, then the on-chain
+  address. An offer is never chosen: 0.29.0 has no BOLT12 send. When a record lists an offer beside
+  the on-chain leg chosen, the review says why the payment goes on-chain.
+- **The refusals.** A record with only an offer is `offerOnly`, one with nothing the SDK pays
+  `nameUnpayable`, and a record that answered and does not read `nameUnverified`. A parse that failed
+  after a name whose lightning address its server denied is also `nameUnverified`, never "not found",
+  since the DNS proof behind it may have met a network that is down.
+- **The heading.** The review reads "Pay ₿name@domain", in lower case for show only, exactly when the
+  leg paid carries `bip353Address`. The address drawn below it is what the SDK resolved, and nothing
+  in the app resolves a name of its own.
+- **Contacts** keep the name as typed, without the `₿` (the SDK's contact rule refuses it), so a record
+  that changes is followed at the next send.
+
+## Private mode is set once by the SDK and kept by the app
+
+`private_enabled_default` (true by default) turns Spark private mode on at the first connect of a
+wallet's storage and marks that done (`sdk/init.rs` at 0.29.0), so a wallet first opened under an SDK
+that did not, or switched off since, stays public. A throwaway 0.29.0 wallet read it on at once
+(01/12/2026). Each connect in `spark.ts` reads `getUserSettings()` and, when it is off, writes
+`sparkPrivateModeEnabled: true` with every other field undefined. Nothing waits for it, a failure is
+logged by its kind and tried again at the next connect, and a wallet an exit holds is left alone.
+
 ## A register or a claim names its own description
 
 Up to 0.27 the SDK wrote `Pay to name@domain` when `description` came undefined (`default_description`
@@ -362,14 +418,51 @@ declares. If they match, the defect is upstream, and the fix is a different SDK 
 `SendPaymentMethod.Bolt11Invoice` carries two alternative fees, not two parts of one. The SDK pays one
 route (`send/bolt11.rs`), so `sendFeeSat` reads the Lightning fee alone and the Spark fee reaches the
 quote as `sparkRouteFeeSat`. `sparkTransferFeeSats` is `Some(0)` when the invoice names a Spark address
-and `None` otherwise (`prepare/bolt11.rs`), and the route runs only with
-`SendPaymentOptions.Bolt11Invoice { preferSpark: true }`.
+in its route hints and `None` otherwise (`prepare/bolt11.rs`). An invoice names one only when its
+issuer asked for it (`preferSparkOverLightning` in a Breez SDK config, off by default), so the
+treasury's invoices, the LNURL server's and this wallet's own name none.
 
-`PREFER_SPARK_ROUTE` in `sendAll.ts` holds it off, because it is unknown whether a third party's
-invoice paid this way shows as paid to whoever charged. Turning it on is that one line, and the review
-and the confirm follow it together. `purchase.ts` and `UseMyDomainScreen` never ask for the route
-whatever the constant says: the gateway delivers when its invoice settles. An LNURL pay has no
-options, so it never takes it either.
+The route is chosen at send, not at prepare. With `SendPaymentOptions.Bolt11Invoice` the SDK reads its
+`preferSpark`; with no options at all it falls back to `preferSparkOverLightning` in the config
+(`send/bolt11.rs`, and the same in `client_signing.rs`), which no quote priced. So every invoice send
+from `spark.ts` names its route (`sendOptionsFor`), and anything that passes no preference asks for
+Lightning. The Spark route runs only when `preferSpark` is true and the invoice names an address
+(`validate_payment` in `spark/src/services/lightning.rs`), and it is a plain transfer to that address
+(`pay_lightning_invoice` in `spark-wallet/src/wallet.rs`), which refuses with `SelfPaymentNotAllowed`
+when the address is the wallet's own; `classifyWalletError` reads that as `selfPayment`.
+
+`PREFER_SPARK_ROUTE` in `sendAll.ts` turns the route on for Send, and `routedQuote` prices the fee,
+the total and what arrives on it. The route ships off, for the reason below. Measured on SDK 0.29.0
+between two wallets: an invoice of 100 sats quoted 2 sats over Lightning and 0 over Spark, the send
+went over Spark at fee 0, and both sides record it as a Spark payment, not with the invoice's
+Lightning details. What that costs: from the send payment guide, the send has no preimage, so nothing
+proves it was paid, and `fetch_lightning_send_status` does not find it; from the configuration guide
+("Prefer Spark over Lightning"), the receiver cannot link it back to the invoice it issued. A Spark
+transfer also names its sender's identity public key (`spark/src/services/models.rs`), so the
+receiver learns the payer's key, which a Lightning payment does not carry; this is read from the
+source, not measured.
+
+The route ships off because nothing keeps an invoice paid over it from being paid again. Over
+Lightning the operators refuse a second payment of the same invoice, which `isUsedInvoiceRefusal` in
+`errors.ts` reads and Send shows as `errors.invoiceUsed`. A transfer to an address is never refused
+for that, and neither side's record keeps the invoice, so neither Send nor History can tell that a
+send repeats an earlier one. An idempotency key derived from the invoice does not cover it:
+`orchestrate_send` (`payments/send/mod.rs`) refuses a key on any send with a token leg, which every
+send from a dollar wallet has, and a key whose payment failed answers with that failed payment from
+then on. The route stays off until it has a guard of its own against paying an invoice twice, and the
+explicit route on every invoice send, the charges kept on Lightning and the approximate mark below
+hold with it off.
+
+A send funded by a conversion is sized twice. At prepare the SDK sizes the conversion for the invoice
+plus the Lightning fee (`prepare/bolt11.rs`); at send it sizes it again for the invoice plus the fee of
+the route taken (`convert_token` in `send/bolt11.rs`). On the Spark route the quoted token amount is
+then only near what converts, and the review marks it so. An exact token input, the whole dollar
+balance, converts the same amount on either route.
+
+`purchase.ts` and `UseMyDomainScreen` ask for Lightning explicitly: the gateway and the treasury
+settle a charge by its invoice's payment hash, which a Spark transfer never settles. An LNURL pay
+passes no options and prices no Spark fee (`lnurl/pay.rs`), so it follows the config, which stays off,
+and its success action keeps the preimage an encrypted one needs.
 
 ## A cross-chain quote's `expiresAt` has two formats
 

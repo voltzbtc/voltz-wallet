@@ -7,7 +7,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import { Skeleton } from '../components/Skeleton'
 import {
   onSparkConnected,
-  sparkClassify,
+  sparkInspectDestination,
   sparkListContacts,
   sparkAddContact,
   sparkSubscribeToPayments,
@@ -18,7 +18,13 @@ import {
   type SparkContact,
 } from '../wallet/spark'
 import { contactKey } from '../wallet/history'
-import { couldBeWholeAddress, isLightningAddress, verifyLightningAddress } from '../wallet/lnaddress'
+import {
+  contactAddressOf,
+  couldBeWholeAddress,
+  isLightningAddress,
+  verifyLightningAddress,
+  type AddressCheck,
+} from '../wallet/lnaddress'
 import { useSyncRefresh } from '../hooks/useSyncRefresh'
 import { AddRow } from '../components/AddRow'
 import { Card } from '../components/Card'
@@ -45,6 +51,17 @@ type ListState =
   | { status: 'loading' }
   | { status: 'ready'; contacts: SparkContact[]; sync: BalanceSync }
   | { status: 'failed' }
+
+// Why a contact's address is not saved. A BIP-353 name is refused in the words Send uses, and none
+// says the name is not there, since its DNS proof may have met a network that is down.
+const CHECK_KEY: Record<Exclude<AddressCheck, 'ok'>, string> = {
+  wrong: 'contacts.addressNotFound',
+  unreachable: 'contacts.addressUnreachable',
+  offerOnly: 'send.nameOffersOnly',
+  nameUnpayable: 'send.nameUnpayable',
+  unverified: 'send.nameUnverified',
+  timedOut: 'send.nameTimedOut',
+}
 
 // Doubles as a picker for Send, where `pick` fills the destination instead of opening the editor.
 export function ContactsScreen(): React.JSX.Element {
@@ -161,7 +178,10 @@ export function ContactsScreen(): React.JSX.Element {
   const addRow = <AddRow label={t('contacts.add')} onPress={openAdd} style={styles.add} />
   const trimmedName = name.trim()
   const trimmedAddr = address.trim()
-  const addressValid = isLightningAddress(trimmedAddr)
+  // What the contact keeps: a lightning address, or a BIP-353 name as typed, so a record that changes is
+  // followed at the next send rather than an address it once resolved to.
+  const savedAddr = contactAddressOf(address)
+  const addressValid = isLightningAddress(savedAddr)
   const valid = trimmedName.length > 0 && addressValid
   // An address under the keyboard is unfinished rather than wrong, so it is judged once the field is
   // left or once the text is as long as a whole address gets.
@@ -185,20 +205,20 @@ export function ContactsScreen(): React.JSX.Element {
     setError(null)
     try {
       // A new name on the same address has nothing to check, and that address needs no network.
-      if (editing === 'new' || contactKey(editing.address) !== contactKey(trimmedAddr)) {
-        const check = await verifyLightningAddress(trimmedAddr, sparkClassify)
+      if (editing === 'new' || contactKey(editing.address) !== contactKey(savedAddr)) {
+        const check = await verifyLightningAddress(trimmedAddr, sparkInspectDestination)
         if (mine !== saveTurn.current) {
           return
         }
         if (check !== 'ok') {
-          setError(t(check === 'wrong' ? 'contacts.addressNotFound' : 'contacts.addressUnreachable'))
+          setError(t(CHECK_KEY[check]))
           return
         }
       }
       if (editing === 'new') {
-        await sparkAddContact(trimmedName, trimmedAddr)
+        await sparkAddContact(trimmedName, savedAddr)
       } else {
-        await sparkUpdateContact(editing.id, trimmedName, trimmedAddr)
+        await sparkUpdateContact(editing.id, trimmedName, savedAddr)
       }
       if (mine === saveTurn.current) {
         setEditing(null)

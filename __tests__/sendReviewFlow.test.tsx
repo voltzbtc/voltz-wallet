@@ -7,6 +7,7 @@ import { SendSpark } from '../src/screens/SendSpark'
 import { AmountSheet } from '../src/components/AmountSheet'
 import { GradientButton } from '../src/components/GradientButton'
 import { ReceivedOverlay } from '../src/components/ReceivedOverlay'
+import { ReviewNote } from '../src/components/ReviewNote'
 import { formatSats } from '../src/wallet/amount'
 import { USDB } from '../src/wallet/tokens'
 import { carriesToken } from '../src/wallet/sendAll'
@@ -782,7 +783,7 @@ describe('a fee that moved at the press is priced again and asks for a new press
     expect(confirmButton(tree)?.props.disabled).toBe(false)
 
     await press(tree, i18n.t('send.confirm'))
-    expect(sparkConfirmSend).toHaveBeenLastCalledWith('oc2', 'medium')
+    expect(sparkConfirmSend).toHaveBeenLastCalledWith('oc2', 'medium', undefined, false)
     expect(sparkConfirmSend).toHaveBeenCalledTimes(2)
   })
 
@@ -1107,5 +1108,53 @@ describe('carriesToken', () => {
     [{ kind: 'lightningAddress' as const }, false],
   ])('%o carries USDB: %s', (info, expected) => {
     expect(carriesToken(info, USDB.identifier)).toBe(expected)
+  })
+})
+
+describe("the review's notes are ReviewNote lines in the footer's order", () => {
+  const notes = (tree: ReactTestRenderer.ReactTestRenderer): string[] =>
+    tree.root.findAllByType(ReviewNote).map(node => node.props.children)
+  const moved = i18n.t('send.assetMoved', { ticker: USDB.ticker })
+
+  async function toMovedReview(): Promise<ReactTestRenderer.ReactTestRenderer> {
+    jest.mocked(sparkGetWalletInfo).mockResolvedValue({
+      sync: 'synced',
+      recoverableSat: 0,
+      balanceSat: 100_000,
+      tokens: [
+        { identifier: USDB.identifier, ticker: USDB.ticker, name: USDB.name, decimals: USDB.decimals, balanceBaseUnits: 25_000_000 },
+      ],
+    })
+    mockRouteParams = { assetId: USDB.identifier }
+    const tree = await render()
+    await paste(tree, ADDRESS)
+    await typeAmount(tree, 20_000, 'sats')
+    expect(confirmButton(tree)).toBeDefined()
+    return tree
+  }
+
+  test('a review whose asset moved says so in its one note', async () => {
+    const tree = await toMovedReview()
+
+    expect(notes(tree)).toEqual([moved])
+  })
+
+  test('a send in doubt puts its History line ahead of the asset that moved', async () => {
+    jest.mocked(sparkConfirmSend).mockRejectedValue(new Error('Network request failed'))
+    const tree = await toMovedReview()
+
+    await press(tree, i18n.t('send.confirm'))
+
+    expect(notes(tree)).toEqual([i18n.t('send.checkHistory'), moved])
+  })
+
+  test('a fee priced again puts its line ahead of the asset that moved', async () => {
+    jest.mocked(sparkConfirmSend).mockRejectedValueOnce(new Error('Fee increased since prepare. Please retry.'))
+    jest.mocked(sparkPrepareSend).mockResolvedValueOnce(onchainQuote(20_000, 'oc2'))
+    const tree = await toMovedReview()
+
+    await press(tree, i18n.t('send.confirm'))
+
+    expect(notes(tree)).toEqual([i18n.t('send.feeMovedReview'), moved])
   })
 })

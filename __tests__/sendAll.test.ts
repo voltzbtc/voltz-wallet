@@ -91,7 +91,7 @@ describe('nothingArrives', () => {
 describe('the Spark route', () => {
   const invoice: SparkSendQuote = { handle: 'h', amount: 1000, fee: 7, sparkRouteFeeSat: 0 }
 
-  test('ships off, until a third party is seen paid over it', () => {
+  test('ships off, until an invoice paid over it cannot be paid again', () => {
     expect(PREFER_SPARK_ROUTE).toBe(false)
   })
 
@@ -116,6 +116,32 @@ describe('the Spark route', () => {
     const all: SparkSendQuote = { ...invoice, sparkRouteFeeSat: 3, feesIncluded: true, receives: 993 }
     expect(sendReceives(routedQuote(all, true), 'medium')).toBe(997)
     expect(sendTotal(routedQuote(all, true), 'medium')).toBe(1000)
+  })
+
+  // The SDK sizes a conversion for a sats figure as the invoice plus the Lightning fee at prepare, and
+  // as the invoice plus the route's fee at send (payments/send/bolt11.rs, convert_token).
+  const converted: SparkSendQuote = {
+    ...invoice,
+    conversion: { tokenIdentifier: 'usdb', amountIn: 1_010_000, amountOut: 1007, fee: 0 },
+  }
+
+  test('marks a conversion sized for a sats figure as near what converts on that route', () => {
+    expect(routedQuote(converted, true).conversion).toEqual({ ...converted.conversion, approximate: true })
+    expect(routedQuote(converted, true).fee).toBe(0)
+  })
+
+  test('leaves the conversion as quoted on Lightning, and an exact token input on either route', () => {
+    expect(routedQuote(converted, false).conversion).toEqual(converted.conversion)
+    const lightningOnly: SparkSendQuote = { ...converted, sparkRouteFeeSat: undefined }
+    expect(routedQuote(lightningOnly, true).conversion).toEqual(converted.conversion)
+    const exact: SparkSendQuote = {
+      ...converted,
+      feesIncluded: true,
+      receives: 993,
+      conversion: { ...converted.conversion!, expectedOut: 1010 },
+    }
+    expect(routedQuote(exact, true).conversion).toEqual(exact.conversion)
+    expect(sendReceives(routedQuote(exact, true), 'medium')).toBe(1000)
   })
 })
 

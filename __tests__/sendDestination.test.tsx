@@ -10,6 +10,7 @@ import { ChunkedAddress } from '../src/components/ChunkedAddress'
 import { GradientButton } from '../src/components/GradientButton'
 import { ReceivedOverlay } from '../src/components/ReceivedOverlay'
 import { SaveContactSheet } from '../src/components/SaveContactSheet'
+import { SparkNameReadTimeout } from '../src/wallet/errors'
 import { Skeleton } from '../src/components/Skeleton'
 import { Touch } from '../src/components/Touch'
 import {
@@ -553,24 +554,36 @@ describe('typing a destination', () => {
   })
 
   describe('with a server to ask', () => {
-    test('an address its server denies is refused as Contacts refuses it, with the field up', async () => {
+    // A name of BIP-353's shape goes on to a DNS proof once its lightning address is denied, and that
+    // proof may have met a network that is down, so the denial does not make the name wrong (B4).
+    test('a name whose lightning address its server denies is one Voltz could not verify, with the field up', async () => {
       const tree = await render()
 
       await write(tree, 'nobody@usevoltz.app')
       await pause()
 
-      expect(texts(tree)).toContain(notFound)
-      expect(texts(tree)).not.toContain(refusal)
+      expect(texts(tree)).toContain(i18n.t('send.nameUnverified'))
+      expect(calledWrong(tree)).toBe(false)
       expect(texts(tree)).not.toContain(offline)
       expect(field(tree).props.value).toBe('nobody@usevoltz.app')
     })
 
-    test('an address its server denies reads the same pasted', async () => {
+    test('a name whose lightning address is denied reads the same pasted', async () => {
       inspect.mockResolvedValue({ kind: 'other' })
       const tree = await render()
       jest.mocked(Clipboard.getString).mockResolvedValue('nobody@usevoltz.app')
 
       await press(tree, 'Paste')
+
+      expect(texts(tree)).toContain(i18n.t('send.nameUnverified'))
+      expect(calledWrong(tree)).toBe(false)
+    })
+
+    test('an address no record can be behind, denied by its server, is refused as Contacts refuses it', async () => {
+      const tree = await render()
+
+      await write(tree, 'ana+1@usevoltz.app')
+      await pause()
 
       expect(texts(tree)).toContain(notFound)
       expect(texts(tree)).not.toContain(offline)
@@ -718,6 +731,136 @@ describe('typing a destination', () => {
 
     expect(tree.root.findAllByType(AssetPickerSheet).some(node => node.props.visible)).toBe(true)
     expect(Keyboard.dismiss).toHaveBeenCalled()
+  })
+})
+
+// The shapes parse gave on a throwaway 0.29.0 wallet (01/12): matt@mattcorallo.com lists an address and
+// a BOLT12 offer, matt@twelve.cash and rosecow@breez.fun only an offer.
+describe('a BIP-353 name', () => {
+  const MATT_ADDRESS = 'bc1qmattrecordaddress'
+  const named = (extra: Partial<Awaited<ReturnType<typeof sparkInspectDestination>>> = {}) => ({
+    kind: 'bitcoinAddress' as const,
+    resolved: MATT_ADDRESS,
+    requestedAmount: 5000,
+    bip353Name: 'Matt@MattCorallo.com',
+    ...extra,
+  })
+  const reviewOf = async (info: Awaited<ReturnType<typeof sparkInspectDestination>>, contactName?: string) => {
+    inspect.mockResolvedValue(info)
+    mockRouteParams = { destination: 'Matt@MattCorallo.com', contactName, picked: 1 }
+    return render()
+  }
+  const heading = i18n.t('send.payAddress', { name: '₿matt@mattcorallo.com' })
+  const prepared = () => jest.mocked(sparkPrepareSend).mock.calls
+
+  // The review heads with the name the leg's source carried, and pays the address parse gave (B3, B1).
+  test('heads the review with the name, under the bitcoin sign and in lower case, and pays what parse resolved', async () => {
+    const tree = await reviewOf(named())
+
+    expect(texts(tree)).toContain(heading)
+    expect(tree.root.findByType(ChunkedAddress).props.value).toBe(MATT_ADDRESS)
+    expect(prepared()).toEqual([[MATT_ADDRESS, 5000, undefined]])
+  })
+
+  test('a leg with no name in its source heads with no name', async () => {
+    const tree = await reviewOf(named({ bip353Name: undefined }))
+
+    expect(texts(tree).some(line => line.includes('₿'))).toBe(false)
+  })
+
+  test('the name heads the review over a contact picked for it', async () => {
+    const tree = await reviewOf(named(), 'Matt')
+
+    expect(texts(tree)).toContain(heading)
+    expect(texts(tree)).not.toContain(i18n.t('send.payTo', { name: 'Matt' }))
+  })
+
+  // An offer passed over is said on the review, before anything is confirmed (B2).
+  test('an on-chain leg chosen over an offer says why on the review', async () => {
+    const tree = await reviewOf(named({ skippedOffer: true }))
+
+    expect(texts(tree)).toContain(i18n.t('send.nameOffersOnchain'))
+    expect(tree.root.findByType(ChunkedAddress).props.value).toBe(MATT_ADDRESS)
+  })
+
+  test('with no offer passed over the line is absent', async () => {
+    const tree = await reviewOf(named())
+
+    expect(texts(tree)).not.toContain(i18n.t('send.nameOffersOnchain'))
+  })
+
+  test('another destination takes the name and the line away', async () => {
+    const tree = await reviewOf(named({ skippedOffer: true }))
+    inspect.mockResolvedValue({ kind: 'bolt11', resolved: 'lnbc1x' })
+    mockRouteParams = { destination: 'lnbc1x', picked: 2 }
+    await ReactTestRenderer.act(async () => tree.update(<SendSpark />))
+    await settle()
+
+    expect(texts(tree)).not.toContain(heading)
+    expect(texts(tree)).not.toContain(i18n.t('send.nameOffersOnchain'))
+  })
+
+  // Nothing is prepared on a refusal, and none says the name is not there (B1, B4).
+  test.each([
+    ['timedOut', 'send.nameTimedOut'],
+    ['offerOnly', 'send.nameOffersOnly'],
+    ['nameUnpayable', 'send.nameUnpayable'],
+    ['nameUnverified', 'send.nameUnverified'],
+  ] as const)('a name read as %s is refused in its own words, typed', async (kind, key) => {
+    classify.mockResolvedValue(kind)
+    const tree = await render()
+
+    await write(tree, 'matt@twelve.cash')
+    await pause()
+
+    expect(texts(tree)).toContain(i18n.t(key))
+    expect(calledWrong(tree)).toBe(false)
+    expect(inspect).not.toHaveBeenCalled()
+    expect(sparkPrepareSend).not.toHaveBeenCalled()
+    expect(fetching).not.toHaveBeenCalled()
+  })
+
+  test.each([
+    ['timedOut', 'send.nameTimedOut'],
+    ['offerOnly', 'send.nameOffersOnly'],
+  ] as const)('a name read as %s is refused the same pasted', async (kind, key) => {
+    inspect.mockResolvedValue({ kind })
+    const tree = await render()
+    jest.mocked(Clipboard.getString).mockResolvedValue('matt@twelve.cash')
+
+    await press(tree, 'Paste')
+
+    expect(texts(tree)).toContain(i18n.t(key))
+    expect(sparkPrepareSend).not.toHaveBeenCalled()
+    expect(sparkParseLnurlPay).not.toHaveBeenCalled()
+  })
+
+  // The read kept for the review can lapse before the LNURL step asks again, and that step's own limit
+  // is the same refusal, never a review that failed or a connection called down (B4).
+  test('a name read past its limit at the LNURL step is refused as at the review', async () => {
+    inspect.mockResolvedValue({ kind: 'lightningAddress' })
+    jest.mocked(sparkParseLnurlPay).mockRejectedValue(new SparkNameReadTimeout())
+    mockRouteParams = { destination: 'matt@twelve.cash', picked: 1 }
+    const tree = await render()
+
+    expect(texts(tree)).toContain(i18n.t('send.nameTimedOut'))
+    expect(texts(tree)).not.toContain(i18n.t('send.reviewFailed'))
+    expect(texts(tree)).not.toContain(offline)
+    expect(sparkPrepareLnurlPay).not.toHaveBeenCalled()
+  })
+
+  test('a name answered after the text moved on is dropped', async () => {
+    const late = deferred<SparkDestinationKind>()
+    classify.mockReturnValueOnce(late.promise)
+    const tree = await render()
+    await write(tree, 'matt@twelve.cash')
+    await pause()
+    await write(tree, 'lnbc1x')
+
+    await ReactTestRenderer.act(async () => late.answer('offerOnly'))
+    await settle()
+
+    expect(texts(tree)).not.toContain(i18n.t('send.nameOffersOnly'))
   })
 })
 

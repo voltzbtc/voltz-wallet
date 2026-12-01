@@ -288,6 +288,24 @@ From 0.28.6 the SDK also sends the API key as a bearer header on every call to B
 fiat rates the app reads included (Breez commit `1a10a657`), so Breez can tie those calls to this
 app's key as well as to the IP address they come from.
 
+## Paying a BIP-353 name
+
+Paying a name such as `₿ana@example.com`, or saving it as a contact, makes the SDK ask the name's own
+domain first, with an HTTPS GET to `https://example.com/.well-known/lnurlp/ana` that tells that
+server the device's IP address and the name being asked about. When that answers nothing, the SDK
+looks up `ana.user._bitcoin-payment.example.com` itself, and proves it with DNSSEC, by DNS queries to
+1.1.1.1 (Cloudflare) over plain TCP on port 53. That traffic is not encrypted: Cloudflare, the
+network the device is on and anyone on the path between see which name is being paid, and when,
+from the device's IP address. The domain's own DNS servers may see the lookup too, through
+Cloudflare. The project runs nothing on this path and receives nothing of it. What the record lists
+is public, and the address the SDK resolves it to is what the review shows before anything is sent.
+
+## Spark private mode
+
+Each connect turns Spark private mode on for a wallet where it is off, so the Spark operators do not
+show the public the wallet's balance and payments. It is a setting the operators hold for the
+wallet's key, written by a request the wallet signs on the device; no key leaves it.
+
 ## Transport to the gateway
 
 Applies from release 1.0.1.

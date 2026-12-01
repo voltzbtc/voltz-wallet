@@ -925,10 +925,13 @@ export function UseMyDomainScreen(): React.JSX.Element {
         await askAbout(promoted, pressed)
         return
       }
+      // Over Lightning whatever the invoice offers: the gateway delivers on its invoice's payment hash,
+      // and a Spark transfer pays the address without settling the invoice.
       const sent = await sparkConfirmSend(
         prepared.handle,
         undefined,
         idempotencyKeyFor(purchase.reference),
+        false,
       )
       // The send's own status decides: a failed send charges nothing, and treating it as paid sends
       // the buyer to the DNS step for a purchase that never happened.

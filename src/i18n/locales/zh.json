@@ -616,7 +616,12 @@
     "stageSending": "正在发送",
     "openDollarWallet": "打开美元钱包",
     "invoiceRanOut": "此发票已过期。请索取新的发票。",
-    "payOnchainInstead": "改用较慢的 Bitcoin 网络付款"
+    "payOnchainInstead": "改用较慢的 Bitcoin 网络付款",
+    "nameTimedOut": "无法验证此名称。请检查网络连接后重试。",
+    "nameOffersOnly": "此名称只接受 Lightning Offer（BOLT12），Voltz 暂时无法支付。请索取发票或 Bitcoin 地址。",
+    "nameUnpayable": "此名称没有列出 Voltz 支持的付款方式。请索取发票或 Bitcoin 地址。",
+    "nameUnverified": "Voltz 无法验证如何向此名称付款，因此不会发送。",
+    "nameOffersOnchain": "此名称也接受 Lightning Offer（BOLT12），但 Voltz 暂时无法支付，因此这笔付款将通过 Bitcoin 网络发送。"
   },
   "errors": {
     "insufficientFunds": "余额不足，无法完成。",

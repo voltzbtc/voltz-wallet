@@ -120,12 +120,13 @@ test('a read that fails at connect is corrected by a later SDK event', async () 
     .mockRejectedValueOnce(new Error('network'))
     .mockResolvedValue(LABEL_ON)
 
+  // Two reads at connect, the mode's and private mode's, and both fail.
   const { flag, listeners } = await mountThenConnect()
-  expect(mocked.getUserSettings).toHaveBeenCalledTimes(1)
+  expect(mocked.getUserSettings).toHaveBeenCalledTimes(2)
   expect(flag()).toBe('false')
 
   await fire(listeners)
-  expect(mocked.getUserSettings.mock.calls.length).toBeGreaterThanOrEqual(2)
+  expect(mocked.getUserSettings.mock.calls.length).toBeGreaterThanOrEqual(3)
 
   await fire(listeners)
   expect(flag()).toBe('true')

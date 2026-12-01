@@ -616,7 +616,12 @@
     "stageSending": "กำลังส่ง",
     "openDollarWallet": "เปิดกระเป๋าเงินดอลลาร์",
     "invoiceRanOut": "ใบแจ้งหนี้นี้หมดอายุแล้ว ขอใบใหม่",
-    "payOnchainInstead": "ชำระผ่านเครือข่าย Bitcoin ที่ช้ากว่าแทน"
+    "payOnchainInstead": "ชำระผ่านเครือข่าย Bitcoin ที่ช้ากว่าแทน",
+    "nameTimedOut": "ตรวจสอบชื่อนี้ไม่ได้ ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง",
+    "nameOffersOnly": "ชื่อนี้รับเฉพาะ Lightning offer (BOLT12) ซึ่ง Voltz ยังจ่ายไม่ได้ ขอใบแจ้งหนี้หรือที่อยู่ Bitcoin แทน",
+    "nameUnpayable": "ชื่อนี้ไม่มีวิธีชำระเงินที่ Voltz รองรับ ขอใบแจ้งหนี้หรือที่อยู่ Bitcoin แทน",
+    "nameUnverified": "Voltz ยืนยันไม่ได้ว่าจะจ่ายให้ชื่อนี้อย่างไร จึงจะไม่ส่งให้",
+    "nameOffersOnchain": "ชื่อนี้รับ Lightning offer (BOLT12) ด้วย ซึ่ง Voltz ยังจ่ายไม่ได้ การชำระเงินนี้จึงส่งผ่านเครือข่าย Bitcoin"
   },
   "errors": {
     "insufficientFunds": "ยอดคงเหลือไม่พอสำหรับดำเนินการ",

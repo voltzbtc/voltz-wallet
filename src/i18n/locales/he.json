@@ -624,7 +624,12 @@
     "stageSending": "שולח",
     "openDollarWallet": "פתיחת ארנק הדולרים",
     "invoiceRanOut": "תוקף החשבונית פג. בקש חשבונית חדשה.",
-    "payOnchainInstead": "לשלם במקום זאת ברשת Bitcoin האיטית יותר"
+    "payOnchainInstead": "לשלם במקום זאת ברשת Bitcoin האיטית יותר",
+    "nameTimedOut": "לא ניתן לבדוק את השם הזה. כדאי לבדוק את החיבור ולנסות שוב.",
+    "nameOffersOnly": "השם הזה מקבל רק הצעות Lightning ‏(BOLT12), ש-Voltz עדיין לא יכולה לשלם. בקש חשבונית או כתובת Bitcoin.",
+    "nameUnpayable": "השם הזה לא מציין אף דרך תשלום ש-Voltz תומכת בה. בקש חשבונית או כתובת Bitcoin.",
+    "nameUnverified": "Voltz לא הצליחה לאמת איך לשלם לשם הזה, ולכן היא לא תשלח אליו.",
+    "nameOffersOnchain": "השם הזה מקבל גם הצעת Lightning ‏(BOLT12), ש-Voltz עדיין לא יכולה לשלם, ולכן התשלום הזה עובר ברשת Bitcoin."
   },
   "errors": {
     "insufficientFunds": "אין מספיק יתרה להשלמה.",

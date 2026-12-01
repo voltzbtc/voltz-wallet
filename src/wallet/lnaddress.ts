@@ -164,7 +164,38 @@ export function couldBeWholeAddress(value: string): boolean {
   return couldBeAddress(value) && /\.[^.]{2,}$/.test(value.trim())
 }
 
-export type AddressCheck = 'ok' | 'wrong' | 'unreachable'
+// Whether text can name a BIP-353 record, by the SDK's own rule (parse_bip_353, input/parser/mod.rs at
+// 0.29.0): an optional ₿, labels of letters, digits, hyphens and underscores, each at most 63 long. Text
+// of this shape goes on to a DNS proof after its lightning address answers nothing, and that proof can
+// fail because the network is down, so a refusal of it never says the name is not there.
+const BIP353_LABEL = /^[A-Za-z0-9_-]{1,63}$/
+
+export function couldBeBip353Name(value: string): boolean {
+  const [user, domain, ...rest] = withoutBitcoinSign(value).split('@')
+  if (rest.length > 0 || domain === undefined) {
+    return false
+  }
+  return user.length <= 63 && [...user.split('.'), ...domain.split('.')].every(label => BIP353_LABEL.test(label))
+}
+
+// A name as a contact keeps it, as typed and without the ₿, which the SDK's contact rule refuses
+// (validate_lightning_address_format). The letters keep their case, since only the payer reads them.
+export function contactAddressOf(value: string): string {
+  return withoutBitcoinSign(value)
+}
+
+// 'offerOnly', 'nameUnpayable' and 'unverified' are about a BIP-353 name: its record lists only a
+// BOLT12 offer, or nothing Send pays, or the name could not be verified as payable and may still exist,
+// so none says it is wrong. 'timedOut' is a read that ran past the name read's limit, which says nothing
+// about the name.
+export type AddressCheck =
+  | 'ok'
+  | 'wrong'
+  | 'unreachable'
+  | 'offerOnly'
+  | 'nameUnpayable'
+  | 'unverified'
+  | 'timedOut'
 
 const CHECK_LIMIT_MS = 5_000
 
@@ -182,6 +213,25 @@ function withinLimit<T>(work: Promise<T>): Promise<T> {
 // rate limit or a server error says nothing about it.
 const NO_SUCH_ADDRESS = [400, 404, 410]
 
+// A 200 whose body is LUD-06's error answer, {"status":"ERROR"}, is the server saying it holds no pay
+// request there, as a 404 says (breez.fun answers an unknown name this way). Any other body, or none
+// that reads as JSON, says nothing.
+async function deniesInBody(answer: Response): Promise<boolean> {
+  if (answer.status !== 200) {
+    return false
+  }
+  try {
+    const body: unknown = await withinLimit(answer.json())
+    return (
+      typeof body === 'object' &&
+      body !== null &&
+      String((body as { status?: unknown }).status).toUpperCase() === 'ERROR'
+    )
+  } catch {
+    return false
+  }
+}
+
 // What an address's own server says of it, at the URL the SDK itself asks (LUD-16). The SDK's parse
 // answers the same for an address that does not exist and for a network that is down, so a refusal is
 // taken there, and only a server that denies the address calls it wrong.
@@ -192,30 +242,56 @@ export async function probeLightningAddress(address: string): Promise<'wrong' | 
     const answer = await withinLimit(
       fetch(`${scheme}://${domain}/.well-known/lnurlp/${encodeURIComponent(user)}`),
     )
-    return NO_SUCH_ADDRESS.includes(answer.status) ? 'wrong' : 'unreachable'
+    if (NO_SUCH_ADDRESS.includes(answer.status) || (await deniesInBody(answer))) {
+      return 'wrong'
+    }
+    return 'unreachable'
   } catch {
     return 'unreachable'
   }
 }
 
-// Whether an address can be paid, as far as anyone can tell before paying. `classify` comes in because
-// spark.ts imports this module.
+// The kinds a BIP-353 record resolves to that Send pays. A record's own Lightning invoice is one.
+const PAYABLE_NAME_KINDS: readonly SparkDestinationKind[] = [
+  'sparkAddress',
+  'bolt11',
+  'silentPaymentAddress',
+  'bitcoinAddress',
+]
+
+// Whether an address can be paid, as far as anyone can tell before paying: a lightning address, or a
+// BIP-353 name whose record the SDK proved and that lists a leg Send pays. `inspect` comes in because
+// spark.ts imports this module, and it answers a name within the limit Send's read of it has
+// (NAME_READ_LIMIT_MS), so a name Send pays is one a contact can hold and no clock here cuts it shorter.
 export async function verifyLightningAddress(
   address: string,
-  classify: (destination: string) => Promise<SparkDestinationKind>,
+  inspect: (destination: string) => Promise<{ kind: SparkDestinationKind; bip353Name?: string }>,
 ): Promise<AddressCheck> {
-  const trimmed = address.trim()
+  const trimmed = contactAddressOf(address)
   if (!isLightningAddress(trimmed)) {
     return 'wrong'
   }
   try {
-    const kind = await withinLimit(classify(trimmed))
-    if (kind === 'lightningAddress') {
+    const info = await inspect(address.trim())
+    if (info.kind === 'lightningAddress') {
       return 'ok'
     }
-    // Short of a lightning address, the SDK reads text of this shape as nothing, or as the BIP-353 record
-    // it looks up once the LNURL read failed. Either way that read may have met a server that is down.
-    return await probeLightningAddress(trimmed)
+    if (info.bip353Name !== undefined) {
+      if (PAYABLE_NAME_KINDS.includes(info.kind)) {
+        return 'ok'
+      }
+      return info.kind === 'offerOnly' || info.kind === 'nameUnpayable' ? info.kind : 'unverified'
+    }
+    if (info.kind === 'nameUnverified') {
+      return 'unverified'
+    }
+    if (info.kind === 'timedOut') {
+      return 'timedOut'
+    }
+    // Short of either, the SDK read the text as nothing, after a LNURL read and a DNS proof that may
+    // each have met a network that is down.
+    const probed = await probeLightningAddress(trimmed)
+    return probed === 'wrong' && couldBeBip353Name(trimmed) ? 'unverified' : probed
   } catch {
     return 'unreachable'
   }

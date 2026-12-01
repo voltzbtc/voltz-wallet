@@ -636,7 +636,12 @@
     "stageSending": "جارٍ الإرسال",
     "openDollarWallet": "فتح محفظة الدولار",
     "invoiceRanOut": "انتهت صلاحية هذه الفاتورة. اطلب فاتورة جديدة.",
-    "payOnchainInstead": "ادفع عبر شبكة Bitcoin الأبطأ بدلًا من ذلك"
+    "payOnchainInstead": "ادفع عبر شبكة Bitcoin الأبطأ بدلًا من ذلك",
+    "nameTimedOut": "تعذر التحقق من هذا الاسم. تحقق من اتصالك وحاول مجددًا.",
+    "nameOffersOnly": "هذا الاسم يقبل عروض Lightning ‏(BOLT12) فقط، ولا تستطيع Voltz دفعها بعد. اطلب فاتورة أو عنوان Bitcoin.",
+    "nameUnpayable": "هذا الاسم لا يذكر أي طريقة دفع تدعمها Voltz. اطلب فاتورة أو عنوان Bitcoin.",
+    "nameUnverified": "تعذر على Voltz التحقق من طريقة الدفع لهذا الاسم، لذا لن ترسل إليه.",
+    "nameOffersOnchain": "هذا الاسم يقبل أيضًا عرض Lightning ‏(BOLT12)، ولا تستطيع Voltz دفعه بعد، لذا يمر هذا الدفع عبر شبكة Bitcoin."
   },
   "errors": {
     "insufficientFunds": "الرصيد غير كافٍ لإتمام العملية.",

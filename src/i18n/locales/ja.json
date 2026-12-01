@@ -616,7 +616,12 @@
     "stageSending": "送信中",
     "openDollarWallet": "ドルウォレットを開く",
     "invoiceRanOut": "このインボイスは期限切れです。新しいインボイスを依頼してください。",
-    "payOnchainInstead": "代わりに低速なBitcoinネットワークで支払う"
+    "payOnchainInstead": "代わりに低速なBitcoinネットワークで支払う",
+    "nameTimedOut": "この名前を確認できませんでした。接続を確認してもう一度お試しください。",
+    "nameOffersOnly": "この名前はLightningオファー（BOLT12）しか受け付けておらず、Voltzはまだ支払えません。インボイスかBitcoinアドレスを依頼してください。",
+    "nameUnpayable": "この名前にはVoltzが対応している支払い方法がありません。インボイスかBitcoinアドレスを依頼してください。",
+    "nameUnverified": "この名前への支払い方法を検証できなかったため、Voltzは送金しません。",
+    "nameOffersOnchain": "この名前はLightningオファー（BOLT12）も受け付けていますが、Voltzはまだ支払えないため、この支払いはBitcoinネットワークで送られます。"
   },
   "errors": {
     "insufficientFunds": "残高が不足しています。",

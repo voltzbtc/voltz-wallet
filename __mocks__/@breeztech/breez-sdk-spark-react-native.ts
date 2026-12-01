@@ -146,8 +146,10 @@ export const __sdkInstance = {
   registerWebhook: jest.fn(async () => undefined),
   unregisterWebhook: jest.fn(async () => undefined),
   // An undefined stableBalanceActiveLabel means the stable balance is deactivated, not just unset.
+  // Private mode is on, as the SDK leaves a wallet's first connect (private_enabled_default) and as a
+  // throwaway wallet read on 0.29.0 (01/12), so a connect writes no settings unless a case says so.
   getUserSettings: jest.fn(async () => ({
-    sparkPrivateModeEnabled: false,
+    sparkPrivateModeEnabled: true,
     stableBalanceActiveLabel: undefined as string | undefined,
   })),
   updateUserSettings: jest.fn(async () => undefined),
@@ -399,6 +401,7 @@ export const defaultConfig = jest.fn(() => ({
   maxDepositClaimFee: { onchain: new MaxOnchainFee.Rate({ satPerVbyte: 1n }), proportionalPpm: 1000 },
   // The SDK's defaults (LeafOptimizationConfig in the binding): on, multiplicity 1.
   leafOptimizationConfig: { autoEnabled: true, multiplicity: 1 },
+  preferSparkOverLightning: false,
 }))
 
 export const Network = { Mainnet: 0, Regtest: 1 } as const
@@ -735,3 +738,45 @@ export enum Seed_Tags {
 
 export const PasskeyProviderOptions = { create: (fields: object) => Object.freeze({ ...fields }) }
 export const PasskeyConfig = { create: (fields: object) => Object.freeze({ proxy: undefined, ...fields }) }
+
+// What parse answered on a throwaway 0.29.0 wallet on 01/12/2026, in this binding's shape: each answer's
+// type, its payment methods and their bip353Address. Addresses, offers and URIs stand in for the
+// record's; the shape is what was measured. A name that failed answers the binding's error.
+const recordOf = (name: string, methods: ('onchain' | 'offer')[]) => {
+  const uri = methods.includes('onchain') ? 'bitcoin:bc1qrecordaddress?lno=lno1recordoffer' : 'bitcoin:?lno=lno1recordoffer'
+  const source = { bip21Uri: uri, bip353Address: name }
+  return {
+    tag: 'Bip21',
+    inner: [
+      {
+        amountSat: undefined,
+        assetId: undefined,
+        uri,
+        extras: [],
+        label: undefined,
+        message: undefined,
+        paymentMethods: methods.map(method =>
+          method === 'onchain'
+            ? { tag: 'BitcoinAddress', inner: [{ address: 'bc1qrecordaddress', network: BitcoinNetwork.Bitcoin, source }] }
+            : { tag: 'Bolt12Offer', inner: [{ offer: { offer: 'lno1recordoffer', source } }] },
+        ),
+      },
+    ],
+  }
+}
+
+export const __measuredParses: Record<string, unknown> = {
+  'matt@mattcorallo.com': recordOf('matt@mattcorallo.com', ['onchain', 'offer']),
+  '₿matt@mattcorallo.com': recordOf('₿matt@mattcorallo.com', ['onchain', 'offer']),
+  'send.some@satsto.me': recordOf('send.some@satsto.me', ['onchain', 'offer']),
+  'matt@twelve.cash': recordOf('matt@twelve.cash', ['offer']),
+  'rosecow@breez.fun': recordOf('rosecow@breez.fun', ['offer']),
+  'voltzmercearia@usevoltz.app': {
+    tag: 'LightningAddress',
+    inner: [{ address: 'voltzmercearia@usevoltz.app', payRequest: {} }],
+  },
+  'zz-nobody-q7x3@usevoltz.app': Object.assign(new Error('SdkError.InvalidInput'), {
+    tag: 'InvalidInput',
+    inner: ['invalid input'],
+  }),
+}

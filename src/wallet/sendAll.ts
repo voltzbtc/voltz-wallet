@@ -1,9 +1,21 @@
 import type { HistorySuccessAction } from './payment'
 import type { OnchainSpeed, SparkDestinationInfo, SparkDestinationKind, SparkSendQuote } from './spark'
 
-// Whether a send pays an invoice over Spark when the invoice allows it. Off while it is unknown that a
-// third party's invoice paid this way shows as paid to whoever charged. Only Send reads this: a
-// charge of ours has to settle as its invoice, so it never takes the route.
+// Whether Send pays an invoice over Spark when the invoice names the receiver's Spark address, which
+// it does only when its issuer asked for it (`preferSparkOverLightning` in a Breez SDK wallet's config,
+// off by default, as in this app). The payment is then a plain transfer to that address at fee 0, and
+// on SDK 0.29 both sides record it as a Spark payment, not as the invoice's. It carries no preimage, so
+// nothing proves it was paid (guide/send_payment.html), and the receiver cannot link it back to the
+// invoice it issued (guide/config.html, "Prefer Spark over Lightning").
+//
+// Off because nothing keeps an invoice paid this way from being paid again. Over Lightning the
+// operators refuse a second payment of an invoice (`isUsedInvoiceRefusal` in errors.ts); a transfer to
+// an address is never refused for that, and neither record keeps the invoice, so the app cannot tell
+// that a send repeats an earlier one. An idempotency key derived from the invoice does not cover it:
+// the SDK refuses a key on a send with a token leg, which every dollar-mode send has, and a key whose
+// payment failed answers with that failed payment from then on (`orchestrate_send` in
+// payments/send/mod.rs, SDK 0.29.0). Only Send reads this: a charge of ours is settled by its
+// invoice's payment hash, so it never takes the route.
 export const PREFER_SPARK_ROUTE = false
 
 export function takesSparkRoute(quote: SparkSendQuote, prefer: boolean): boolean {
@@ -11,13 +23,24 @@ export function takesSparkRoute(quote: SparkSendQuote, prefer: boolean): boolean
 }
 
 // The quote priced on the route the send will take, so the fee, the total and what arrives all read
-// the same rail.
+// the same rail. A conversion the SDK sized for a sats figure (no `expectedOut`) was sized for the
+// invoice plus the Lightning fee at prepare, and is sized again for the invoice plus the route's fee
+// when the send runs (payments/send/bolt11.rs, convert_token), so on this route its figure is only
+// near what converts. A conversion of an exact token amount converts that amount on either route.
 export function routedQuote(quote: SparkSendQuote, prefer: boolean): SparkSendQuote {
   const fee = quote.sparkRouteFeeSat
   if (!takesSparkRoute(quote, prefer) || fee === undefined) {
     return quote
   }
-  return { ...quote, fee, ...(quote.feesIncluded ? { receives: quote.amount - fee } : {}) }
+  const { conversion } = quote
+  return {
+    ...quote,
+    fee,
+    ...(quote.feesIncluded ? { receives: quote.amount - fee } : {}),
+    ...(conversion && conversion.expectedOut === undefined
+      ? { conversion: { ...conversion, approximate: true } }
+      : {}),
+  }
 }
 
 // What a send takes from the wallet at this speed. With fees included `amount` already holds them.

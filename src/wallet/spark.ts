@@ -6,7 +6,7 @@ import {
   noteNotTakenBack,
   rememberLnAddress,
 } from './lnAddressMemory'
-import { paymentInput } from './paymentInput'
+import { isBitcoinUri, paymentInput } from './paymentInput'
 import {
   deletedError,
   deletionHolds,
@@ -75,6 +75,8 @@ import {
   WebhookEventType,
   WebhookEventType_Tags,
   type Bip21Details,
+  type InputType,
+  type PaymentRequestSource,
   type BitcoinAddressDetails,
   type ConversionEstimate,
   type LightningAddressDetails,
@@ -126,9 +128,9 @@ import type {
   PaymentMethod,
 } from './payment'
 import { PRIMARY_ID, loadPassphraseFor, loadSeedFor } from './seed'
-import { ReceiveHeldByExit, SpendHeldByExit, errorKind, sdkWords } from './errors'
+import { ReceiveHeldByExit, SparkNameReadTimeout, SpendHeldByExit, errorKind, sdkWords } from './errors'
 import { exitHoldOnSigner } from './exitHold'
-import { defaultAddressDescription, lnurlText, randomUsername } from './lnaddress'
+import { couldBeAddress, defaultAddressDescription, lnurlText, randomUsername } from './lnaddress'
 import { ensureRegistered, getActiveWalletId } from './walletRegistry'
 import { fingerprintFromMnemonicAsync } from './fingerprint'
 import { STABLE_BALANCE_LABEL, USDB } from './tokens'
@@ -634,6 +636,7 @@ function dropLive(): Promise<void> {
   live = null
   connectedWalletId = null
   lnurlDomainInUse = undefined
+  nameReads.clear()
   const disconnecting = disconnectInstance(connection.sdk)
   closing = disconnecting.then(
     () => undefined,
@@ -715,12 +718,38 @@ async function openInstance(
     lnurlDomainInUse = lnurlDomain
     connectListeners.forEach(cb => cb())
     sweepPendingSends(connection)
+    if (!exitHeld) {
+      keepPrivate(connection)
+    }
     return sdk
   } finally {
     if (opening.get(walletId) === done) {
       opening.delete(walletId)
     }
     landed()
+  }
+}
+
+// Private mode keeps the wallet's balance and payments out of what the Spark operators show the public
+// about it. The SDK turns it on once, at the first connect of a wallet's storage, and marks that done
+// (private_enabled_default, sdk/init.rs at 0.29.0), so a wallet first opened under an SDK that did not,
+// or switched off since, stays public. Each connect reads it and turns it on when off. A failure is
+// logged by kind and the next connect tries again, and nothing waits for it. A wallet an exit holds is
+// left alone, since the settings change is a request signed by the wallet in the middle of the exit.
+async function keepPrivate(connection: Connection): Promise<void> {
+  try {
+    const settings = await connection.sdk.getUserSettings()
+    if (settings.sparkPrivateModeEnabled || live !== connection || !connection.spendsOnItsOwn) {
+      return
+    }
+    await connection.sdk.updateUserSettings({
+      sparkPrivateModeEnabled: true,
+      // Undefined leaves each of these as it is.
+      stableBalanceActiveLabel: undefined,
+      sparkMasterIdentityPublicKey: undefined,
+    })
+  } catch (err) {
+    console.warn(`private mode not checked: ${errorKind(err)}`)
   }
 }
 
@@ -1293,6 +1322,14 @@ export type SparkDestinationKind =
   | 'unread'
   // Read whole and for another network, which is a fact about the text whatever the connection is.
   | 'wrongNetwork'
+  // A name whose read did not answer within NAME_READ_LIMIT_MS, which says nothing about the name.
+  | 'timedOut'
+  // A BIP-353 name whose record lists a BOLT12 offer and nothing else this SDK pays.
+  | 'offerOnly'
+  // A BIP-353 name whose record lists nothing this SDK pays, an offer neither.
+  | 'nameUnpayable'
+  // A BIP-353 record the SDK found and could not read as a payment request.
+  | 'nameUnverified'
 
 function kindOfTag(tag: string): SparkDestinationKind {
   switch (tag) {
@@ -1337,18 +1374,119 @@ function kindOfInput(parsed: { tag: string; inner?: unknown }): SparkDestination
 // (probeLightningAddress).
 const LNURL_UNREAD = /error calling lnurl endpoint: (?:timeout|request|connect|body|other) error/
 
-function kindOfRefusal(cause: unknown): SparkDestinationKind {
-  return LNURL_UNREAD.test(sdkWords(cause)) ? 'unread' : 'other'
+// A BIP-353 record that is found and does not read as a BIP-21 URI fails the whole parse with the
+// SDK's Display of ParseError::Bip21Error (input/error.rs). Only a record that answered says this, so
+// it is a fact about the name. A missing record, a DNSSEC proof that failed and a DNS server out of
+// reach all end in the same "invalid input" (parse_bip_353 answers None for each).
+const BIP353_RECORD_UNREAD = /^bip-21 error: /
+
+function kindOfRefusal(cause: unknown, input: string): SparkDestinationKind {
+  if (cause instanceof SparkNameReadTimeout) {
+    return 'timedOut'
+  }
+  const words = sdkWords(cause)
+  if (readsAsName(input) && BIP353_RECORD_UNREAD.test(words)) {
+    return 'nameUnverified'
+  }
+  return LNURL_UNREAD.test(words) ? 'unread' : 'other'
+}
+
+// A name reads the lightning address at its domain first, which waits up to 60 s, and only when that
+// answers nothing the BIP-353 record, through a DNSSEC proof over plain TCP to 1.1.1.1 with no time
+// limit of its own (parse_core and parse_bip_353, input/parser/mod.rs at 0.29.0). So the reads of one
+// name share one parse for NAME_READ_KEPT_MS: Classify, the review and the LNURL step each ask, and the
+// name costs one LNURL request and one proof. A read that has not answered within NAME_READ_LIMIT_MS
+// counts as unread for the one who asked, and keeps running for the next ask; a failed read is never
+// kept, so the next ask reads again. Other text parses offline, or as a URL whose answer is a handle.
+const NAME_READ_LIMIT_MS = 10_000
+const NAME_READ_KEPT_MS = 60_000
+// Every text typed with an @ that can be an address is a read, so the kept ones are capped. Send asks
+// at most once per typing pause (400 ms), which holds at most 25 reads awaited within NAME_READ_LIMIT_MS.
+const NAME_READS_KEPT_MAX = 32
+
+// `waiting` counts the asks still awaiting the read, each for at most NAME_READ_LIMIT_MS.
+type NameRead = { sdk: BreezSdkInterface; at: number; read: Promise<InputType>; waiting: number }
+const nameReads = new Map<string, NameRead>()
+
+// Jest keeps one module and one SDK double across a file's cases, so a case starts with no read kept.
+export function __forgetNameReadsForTests(): void {
+  nameReads.clear()
+}
+
+export function __nameReadsKeptForTests(): number {
+  return nameReads.size
+}
+
+// Room for one more kept read, made on each new read. A read past NAME_READ_KEPT_MS that nobody awaits
+// goes, since the next ask would read again anyway, then the oldest that nobody awaits. A read someone
+// awaits stays, or the next ask for its text would start a second parse, so with every kept read
+// awaited there is no room and the new read answers its own ask unkept.
+function roomForNameRead(now: number): boolean {
+  for (const [text, kept] of nameReads) {
+    if (kept.waiting === 0 && now - kept.at >= NAME_READ_KEPT_MS) {
+      nameReads.delete(text)
+    }
+  }
+  for (const [text, kept] of nameReads) {
+    if (nameReads.size < NAME_READS_KEPT_MAX) {
+      break
+    }
+    if (kept.waiting === 0) {
+      nameReads.delete(text)
+    }
+  }
+  return nameReads.size < NAME_READS_KEPT_MAX
+}
+
+function readsAsName(input: string): boolean {
+  return input.includes('@') && !isBitcoinUri(input) && couldBeAddress(input)
+}
+
+function parseDestination(destination: string): Promise<InputType> {
+  const sdk = requireSdk()
+  const input = paymentInput(destination)
+  if (!readsAsName(input)) {
+    return sdk.parse(input)
+  }
+  const now = Date.now()
+  let kept = nameReads.get(input)
+  if (!kept || kept.sdk !== sdk || now - kept.at >= NAME_READ_KEPT_MS) {
+    nameReads.delete(input)
+    const read = sdk.parse(input)
+    const entry: NameRead = { sdk, at: now, read, waiting: 0 }
+    if (roomForNameRead(now)) {
+      nameReads.set(input, entry)
+    }
+    read.catch(() => {
+      if (nameReads.get(input) === entry) {
+        nameReads.delete(input)
+      }
+    })
+    kept = entry
+  }
+  const asked = kept
+  asked.waiting += 1
+  return withinNameLimit(asked.read).finally(() => {
+    asked.waiting -= 1
+  })
+}
+
+async function withinNameLimit(read: Promise<InputType>): Promise<InputType> {
+  const answer = await answerWithin(read, NAME_READ_LIMIT_MS)
+  if (answer === null) {
+    throw new SparkNameReadTimeout()
+  }
+  return answer
 }
 
 // Any `bitcoin:` text parses as Bip21, an address alone included, and so does a BIP-353 name, so the
 // kind of one is the kind of the leg Send would pay, and a code the scanner hands on is the one Send pays.
 export async function sparkClassify(destination: string): Promise<SparkDestinationKind> {
   try {
-    const parsed = await requireSdk().parse(paymentInput(destination))
+    const parsed = await parseDestination(destination)
     return parsed.tag === 'Bip21' ? bip21Leg(parsed).kind : kindOfInput(parsed)
   } catch (cause) {
-    return kindOfRefusal(cause)
+    return kindOfRefusal(cause, paymentInput(destination))
   }
 }
 
@@ -1463,21 +1601,57 @@ export type SparkDestinationInfo = {
   /** A unified URI's Lightning invoice ran out and `resolved` is the on-chain leg beside it, which is
    *  slower and may belong to the request that expired, so the screen pays it only when asked to. */
   expiredInvoice?: true
+  /** The BIP-353 name the chosen leg came from, as typed, read from that leg's own source. Set only
+   *  when the SDK proved the record, since it sets the source only then. */
+  bip353Name?: string
+  /** A BIP-353 record that also lists a BOLT12 offer, which this SDK cannot pay, beside the on-chain
+   *  leg chosen, so the review says why the payment goes on-chain. */
+  skippedOffer?: true
   routes?: SparkCrossChainRoute[]
 }
 
+// The source the SDK wrote on a payment method of a BIP-21, where a BIP-353 name is kept
+// (PaymentRequestSource). An invoice and an offer keep it one level down.
+function sourceOf(method: { tag: string; inner?: unknown }): PaymentRequestSource | undefined {
+  const details = (method.inner as readonly [Record<string, unknown>] | undefined)?.[0]
+  if (!details) {
+    return undefined
+  }
+  const nested = method.tag === 'Bolt11Invoice' ? details.invoice : method.tag === 'Bolt12Offer' ? details.offer : details
+  return (nested as { source?: PaymentRequestSource } | undefined)?.source
+}
+
+function bip353NameOf(method: { tag: string; inner?: unknown } | undefined): string | undefined {
+  const name = method ? sourceOf(method)?.bip353Address : undefined
+  return name ? name : undefined
+}
+
 // A unified BIP-21 carries several rails. They are tried cheapest and most instant first, Spark before a
-// still-valid bolt11, bolt11 before the on-chain address.
+// still-valid bolt11, bolt11 before the on-chain address. A BIP-353 record is one of these, and its
+// name travels with the leg chosen, read from that leg's source. A BOLT12 offer is never chosen, since
+// this SDK has no BOLT12 send (0.29.0).
 function bip21Leg(parsed: { inner?: unknown }): SparkDestinationInfo {
   const details = (parsed.inner as readonly [Bip21Details])[0]
   const amount = details.amountSat === undefined ? undefined : Number(details.amountSat)
+  const methods = details.paymentMethods
+  const offer = methods.find(m => m.tag === 'Bolt12Offer')
+  const named = (method: { tag: string; inner?: unknown } | undefined) => {
+    const bip353Name = bip353NameOf(method)
+    return bip353Name ? { bip353Name } : {}
+  }
 
   // The Spark leg is read from the raw URI, so it wins whatever the SDK lists beside it. A BIP-21 key
   // matches in any case, as the SDK's parser matches it (input/parser/mod.rs, parse_bip_21), and a
   // Spark address is bech32m, which is one case, so an all-caps QR's address is taken in lower case.
   const sparkParam = details.uri.match(/[?&]spark=([^&]+)/i)
   if (sparkParam) {
-    return { kind: 'sparkAddress', resolved: sparkParam[1].toLowerCase(), requestedAmount: amount }
+    const spark = methods.find(m => m.tag === 'SparkAddress' || m.tag === 'SparkInvoice')
+    return {
+      kind: 'sparkAddress',
+      resolved: sparkParam[1].toLowerCase(),
+      requestedAmount: amount,
+      ...named(spark),
+    }
   }
 
   // An expired bolt11 never shadows a still-payable on-chain leg in a stale link, and the leg carries
@@ -1488,7 +1662,7 @@ function bip21Leg(parsed: { inner?: unknown }): SparkDestinationInfo {
     const inv = (bolt11.inner as readonly [Bolt11InvoiceDetails])[0]
     const expiresAtMs = (Number(inv.timestamp) + Number(inv.expiry)) * 1000
     if (Date.now() < expiresAtMs) {
-      return { kind: 'bolt11', resolved: inv.invoice.bolt11 }
+      return { kind: 'bolt11', resolved: inv.invoice.bolt11, ...named(bolt11) }
     }
     expired = true
   }
@@ -1498,34 +1672,42 @@ function bip21Leg(parsed: { inner?: unknown }): SparkDestinationInfo {
   const silent = details.paymentMethods.find(
     m => m.tag === 'SilentPaymentAddress' && kindOfInput(m) === 'silentPaymentAddress',
   )
-  if (silent) {
+  const onchain = silent ?? details.paymentMethods.find(m => m.tag === 'BitcoinAddress')
+  if (onchain) {
+    const name = named(onchain)
+    // An offer beside the address of a name would be paid over Lightning by a wallet with BOLT12, so
+    // the review says why this one goes on-chain.
+    const skipped = offer && name.bip353Name ? { skippedOffer: true as const } : {}
     return {
-      kind: 'silentPaymentAddress',
-      resolved: silentPaymentDetails(silent).address,
+      kind: onchain === silent ? 'silentPaymentAddress' : 'bitcoinAddress',
+      resolved:
+        onchain === silent
+          ? silentPaymentDetails(silent).address
+          : (onchain.inner as readonly [BitcoinAddressDetails])[0].address,
       requestedAmount: amount,
       ...ranOut,
+      ...name,
+      ...skipped,
     }
   }
-
-  const onchain = details.paymentMethods.find(m => m.tag === 'BitcoinAddress')
-  if (onchain) {
-    return {
-      kind: 'bitcoinAddress',
-      resolved: (onchain.inner as readonly [BitcoinAddressDetails])[0].address,
-      requestedAmount: amount,
-      ...ranOut,
-    }
+  // Nothing left to pay. A name says why in its own words: its record is real, the SDK proved it.
+  const nameOfRecord = methods.map(m => bip353NameOf(m)).find(Boolean)
+  if (nameOfRecord && offer) {
+    return { kind: 'offerOnly', bip353Name: nameOfRecord }
   }
   const foreign = details.paymentMethods.some(m => m.tag === 'SilentPaymentAddress')
-  return { kind: foreign ? 'wrongNetwork' : 'other' }
+  if (foreign) {
+    return { kind: 'wrongNetwork' }
+  }
+  return nameOfRecord ? { kind: 'nameUnpayable', bip353Name: nameOfRecord } : { kind: 'other' }
 }
 
 export async function sparkInspectDestination(destination: string): Promise<SparkDestinationInfo> {
   let parsed
   try {
-    parsed = await requireSdk().parse(paymentInput(destination))
+    parsed = await parseDestination(destination)
   } catch (cause) {
-    return { kind: kindOfRefusal(cause) }
+    return { kind: kindOfRefusal(cause, paymentInput(destination)) }
   }
   const kind = kindOfInput(parsed)
   if (parsed.tag === 'SilentPaymentAddress' && kind === 'silentPaymentAddress') {
@@ -1608,6 +1790,9 @@ export type SparkSendConversion = {
   expectedOut?: number
   /** Conversion fee, in the token's base units, since the SDK denominates it on the input side. */
   fee: number
+  /** Set when the send will size the conversion for another sats figure than this estimate did, so
+   *  `amountIn` is near what converts rather than what converts: see routedQuote in sendAll.ts. */
+  approximate?: boolean
 }
 
 // Both prepare responses carry the same estimate, so the mapping is shared rather than duplicated:
@@ -1987,22 +2172,31 @@ const ONCHAIN_SPEED = {
 // which sends without a key.
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
-// Options are left out unless asked for, because an invoice from the treasury has to settle as that
-// invoice for the sale to be delivered, so the Spark route is opt-in per send and no charge opts in.
-function sendOptionsFor(onchainSpeed?: OnchainSpeed, preferSpark?: boolean): SendPaymentOptions | undefined {
+// An invoice's send always names its route. With no options the SDK takes the route from
+// `preferSparkOverLightning` in its config (payments/send/bolt11.rs), which no quote priced, so the
+// route the review priced is the one asked for, and anything that passes no preference asks for
+// Lightning. A charge of ours passes false on purpose: the gateway and the treasury settle it by its
+// invoice's payment hash, and a Spark transfer carries none. A timeout left unset is what the SDK
+// does with no options.
+function sendOptionsFor(
+  prepared: PrepareSendPaymentResponse,
+  onchainSpeed: OnchainSpeed | undefined,
+  preferSpark: boolean,
+): SendPaymentOptions | undefined {
+  if (prepared.paymentMethod.tag === SendPaymentMethod_Tags.Bolt11Invoice) {
+    return new SendPaymentOptions.Bolt11Invoice({ preferSpark, completionTimeoutSecs: undefined })
+  }
   if (onchainSpeed) {
     return new SendPaymentOptions.BitcoinAddress({ confirmationSpeed: ONCHAIN_SPEED[onchainSpeed] })
   }
-  return preferSpark
-    ? new SendPaymentOptions.Bolt11Invoice({ preferSpark: true, completionTimeoutSecs: undefined })
-    : undefined
+  return undefined
 }
 
 export async function sparkConfirmSend(
   handle: string,
   onchainSpeed?: OnchainSpeed,
   idempotencyKey?: string,
-  preferSpark?: boolean,
+  preferSpark = false,
 ): Promise<SparkSendStatus> {
   const prepared = preparedSends.get(handle)
   if (!prepared) {
@@ -2013,7 +2207,7 @@ export async function sparkConfirmSend(
   const res = await sending(async () =>
     (await signerFreeOfExit()).sendPayment({
       prepareResponse: prepared,
-      options: sendOptionsFor(onchainSpeed, preferSpark),
+      options: sendOptionsFor(prepared, onchainSpeed, preferSpark),
       idempotencyKey: idempotencyKey && UUID.test(idempotencyKey) ? idempotencyKey : undefined,
     }),
   )
@@ -2075,7 +2269,7 @@ export async function sparkConfirmSendHeld(
   handle: string,
   key: string,
   onchainSpeed?: OnchainSpeed,
-  preferSpark?: boolean,
+  preferSpark = false,
 ): Promise<SparkSendStatus> {
   const prepared = preparedSends.get(handle)
   if (!prepared) {
@@ -2086,7 +2280,8 @@ export async function sparkConfirmSendHeld(
   }
   preparedSends.delete(handle)
   const walletId = connectedWalletId
-  const options = sendOptionsFor(onchainSpeed, preferSpark)
+  // Built once and closed over, so Try again asks for the route the first attempt asked for.
+  const options = sendOptionsFor(prepared, onchainSpeed, preferSpark)
   const res = await sendHeld(handle, key, walletId, async sdk => ({
     payment: (await sdk.sendPayment({ prepareResponse: prepared, options, idempotencyKey: key })).payment,
   }))
@@ -2118,7 +2313,7 @@ const lnurlPayPrepared = new Map<string, PrepareLnurlPayResponse>()
 let lnurlHandleSeq = 0
 
 export async function sparkParseLnurlPay(destination: string): Promise<SparkLnurlPay> {
-  const parsed = await requireSdk().parse(paymentInput(destination))
+  const parsed = await parseDestination(destination)
   // A lightning address parses as `LightningAddress` and nests its pay request under `.payRequest`,
   // not as `LnurlPay`. Both kinds reach here, so both must be accepted.
   let details: LnurlPayRequestDetails
