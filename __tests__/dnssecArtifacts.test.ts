@@ -74,12 +74,13 @@ const pin = (
     }),
   )
 
-const run = (): Promise<{ code: number | null; out: string }> =>
+const run = (env: NodeJS.ProcessEnv = {}): Promise<{ code: number | null; out: string }> =>
   new Promise(resolve => {
     const child = spawn(process.execPath, [join(checkout, SCRIPT)], {
       env: {
         ...process.env,
         DNSSEC_ARTIFACTS_BASE: `http://127.0.0.1:${(server.address() as AddressInfo).port}/release`,
+        ...env,
       },
     })
     let out = ''
@@ -207,6 +208,123 @@ test('a manifest that pins a release without hashes is refused before any downlo
   expect(requests).toEqual([])
 })
 
+// The manifest names the places it writes and the release it reads, so each is held to its shape
+// before anything is fetched.
+const edit = (
+  change: (manifest: { release: string | null; files: Record<string, unknown>[] }) => void,
+) => {
+  const manifest = JSON.parse(readFileSync(at(MANIFEST), 'utf8'))
+  change(manifest)
+  writeFileSync(at(MANIFEST), JSON.stringify(manifest))
+}
+
+test.each([
+  ['a parent directory', '../outside/libvoltz_dnssec.so'],
+  ['a parent directory inside the path', 'android/../../outside/libvoltz_dnssec.so'],
+  ['an absolute path', '/tmp/outside/libvoltz_dnssec.so'],
+  ['an empty path', ''],
+  ['no path', null],
+])('an install place with %s is refused before any download', async (_why, install) => {
+  pin()
+  edit(manifest => {
+    manifest.files[1].install = install
+  })
+  const { code, out } = await run()
+  expect(code).toBe(1)
+  expect(out).toContain('malformed')
+  expect(requests).toEqual([])
+})
+
+test.each([
+  ['a tag of another release', 'v0.1.0'],
+  ['a path', 'dnssec-0.1.0/../../other'],
+  ['a query', 'dnssec-0.1.0?x=1'],
+])('a release that is %s is refused before any download', async (_why, release) => {
+  pin()
+  edit(manifest => {
+    manifest.release = release
+  })
+  const { code, out } = await run()
+  expect(code).toBe(1)
+  expect(out).toContain('is not a dnssec release tag')
+  expect(requests).toEqual([])
+})
+
+test.each([
+  ['a parent directory', '../VoltzDnssec.xcframework'],
+  ['a path', 'nested/VoltzDnssec.xcframework'],
+])('an unpack name that is %s is refused before any download', async (_why, unpack) => {
+  pin()
+  edit(manifest => {
+    manifest.files[0].unpack = unpack
+  })
+  const { code, out } = await run()
+  expect(code).toBe(1)
+  expect(out).toContain('malformed')
+  expect(requests).toEqual([])
+})
+
+// A manifest that cannot be read vouches for nothing, so no build may link a copy an earlier pin left.
+test.each([
+  ['is not JSON', () => writeFileSync(at(MANIFEST), '{')],
+  [
+    'pins a release without hashes',
+    () =>
+      edit(manifest => {
+        manifest.files[2].sha256 = null
+      }),
+  ],
+])('a manifest that %s removes every copy already in place', async (_why, spoil) => {
+  pin()
+  expect((await run()).code).toBe(0)
+  spoil()
+  requests = []
+  const { code, out } = await run()
+  expect(code).toBe(1)
+  expect(out).toContain('every copy of the verifier is removed')
+  expect(requests).toEqual([])
+  expect(existsSync(at(ARM64))).toBe(false)
+  expect(existsSync(at(X86))).toBe(false)
+  expect(existsSync(at(XCFRAMEWORK))).toBe(false)
+  expect(existsSync(at('ios/VoltzDnssec/VoltzDnssec.xcframework.tar.gz'))).toBe(false)
+})
+
+test('an xcframework gone from beside its archive is installed again', async () => {
+  pin()
+  expect((await run()).code).toBe(0)
+  rmSync(at(XCFRAMEWORK), { recursive: true, force: true })
+  requests = []
+  const { code } = await run()
+  expect(code).toBe(0)
+  expect(requests).toEqual(['/release/VoltzDnssec.xcframework.tar.gz'])
+  expect(readFileSync(at(`${XCFRAMEWORK}/Info.plist`), 'utf8')).toBe('<plist/>')
+})
+
+// A tar that makes the framework's directory and dies with the run before filling it, as a setup
+// interrupted mid unpack does. What it leaves must not pass for an installed framework.
+test('an unpack cut short by the run dying is installed whole on the next run', async () => {
+  pin()
+  const bin = mkdtempSync(join(tmpdir(), 'dnssec-tar-'))
+  writeFileSync(
+    join(bin, 'tar'),
+    '#!/bin/sh\nmkdir -p "$4/VoltzDnssec.xcframework"\nkill -9 $PPID\n',
+    { mode: 0o755 },
+  )
+  try {
+    const cut = await run({ PATH: `${bin}:${process.env.PATH}` })
+    expect(cut.code).toBeNull()
+  } finally {
+    rmSync(bin, { recursive: true, force: true })
+  }
+  requests = []
+  const { code } = await run()
+  expect(code).toBe(0)
+  expect(requests).toContain('/release/VoltzDnssec.xcframework.tar.gz')
+  expect(readFileSync(at(`${XCFRAMEWORK}/Info.plist`), 'utf8')).toBe('<plist/>')
+  expect(existsSync(at('ios/VoltzDnssec/VoltzDnssec.xcframework.tar.gz.download'))).toBe(false)
+  expect(existsSync(at('ios/VoltzDnssec/VoltzDnssec.xcframework.tar.gz.unpack'))).toBe(false)
+})
+
 test('the workflow publishes to the repository the manifest downloads from, and to no other', () => {
   const workflow = readFileSync(join(ROOT, '.github/workflows/dnssec-artifacts.yml'), 'utf8')
   const publish = workflow.slice(workflow.indexOf('\n  publish:'))
@@ -217,7 +335,8 @@ test('the workflow publishes to the repository the manifest downloads from, and 
   expect(publish).toContain(`GH_REPO=$(jq -r .repository ${MANIFEST})`)
   expect(publish).toMatch(/if \[ "\$GH_REPO" != "\$GITHUB_REPOSITORY" \]; then\n.*\n\s*exit 1\n/)
   expect(publish.indexOf('export GH_REPO')).toBeLessThan(publish.indexOf('gh release create'))
-  expect(workflow).not.toMatch(/(-R|--repo)\s/)
+  // gh takes the repository as `-R x`, `--repo x` and `--repo=x`.
+  expect(workflow).not.toMatch(/(?:-R|--repo)[\s=]/)
 })
 
 test('the repository manifest is well formed and every place it installs to stays out of git', () => {
@@ -226,9 +345,15 @@ test('the repository manifest is well formed and every place it installs to stay
   const pinned = manifest.release !== null
   for (const file of manifest.files) {
     expect(file.sha256 === null ? !pinned : /^[0-9a-f]{64}$/.test(file.sha256)).toBe(true)
+    // The copies a run downloads and unpacks aside, which a run cut short leaves, stay out too.
     const placed = file.unpack
-      ? [`${file.install}/${file.unpack}/`, `${file.install}/${file.name}`]
-      : [file.install]
+      ? [
+          `${file.install}/${file.unpack}/`,
+          `${file.install}/${file.name}`,
+          `${file.install}/${file.name}.download`,
+          `${file.install}/${file.name}.unpack/`,
+        ]
+      : [file.install, `${file.install}.download`]
     for (const path of placed) {
       expect(() =>
         execFileSync('git', ['check-ignore', '-q', '--no-index', path], { cwd: ROOT }),

@@ -101,3 +101,7 @@ ios/VoltzWallet/GoogleService-Info.plist
 /ios/VoltzDnssec/VoltzDnssec.xcframework/
 /ios/VoltzDnssec/*.tar.gz
 /android/app/src/main/jniLibs/*/libvoltz_dnssec.so
+# What a setup cut short leaves aside, which the next run clears.
+/ios/VoltzDnssec/*.tar.gz.download
+/ios/VoltzDnssec/*.tar.gz.unpack/
+/android/app/src/main/jniLibs/*/libvoltz_dnssec.so.download

@@ -216,8 +216,13 @@ what `native/dnssec/artifacts.json` pins and nothing else:
 - each file is downloaded beside its place, hashed, and moved in only when the SHA-256 matches;
 - a copy already in place is hashed again on every run and replaced when the pin moves, so the trap of
   the SDK's fetch, a directory that exists skipping the download, does not apply here;
-- a mismatch, a release that is not there or a malformed manifest installs nothing for that file,
-  removes any older copy and fails setup;
+- the xcframework is unpacked aside and moved in whole, and only then is its archive kept, so a setup
+  cut short leaves no archive and the next run installs it again rather than keep a partial framework;
+- a mismatch or a release that is not there installs nothing for that file, removes any older copy and
+  fails setup;
+- a manifest that cannot be read, or that names a place outside the checkout or a release that is no
+  `dnssec-` tag, removes every copy where a build would find one (the xcframework, its archive and
+  `libvoltz_dnssec.so` in every ABI directory) and fails setup, since it vouches for none of them;
 - with `release` set to `null`, the artifacts are removed and setup goes on.
 
 A build without the files is a supported state. Android refuses every call with `E_UNAVAILABLE` when

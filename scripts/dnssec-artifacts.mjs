@@ -4,17 +4,20 @@
 // only by .github/workflows/dnssec-artifacts.yml on main, and a commit moves the pin after review.
 //
 // Fails closed. Every file is downloaded beside its place, hashed, and moved in only when the SHA-256
-// matches the pin; a mismatch, a missing release or an unreadable manifest installs nothing for that
-// file, removes any copy already there, and exits 1. A copy already in place is hashed again on every
-// run, so a pin that moves replaces it, which the Breez SDK's own fetch does not do. With no release
-// pinned, the artifacts are removed and the build goes without the verifier, as the app expects.
+// matches the pin; a mismatch or a missing release installs nothing for that file, removes any copy
+// already there, and exits 1. A manifest that cannot be read names no place to trust, so every place a
+// build looks for the verifier is cleared and the script exits 1. A copy already in place is hashed
+// again on every run, so a pin that moves replaces it, which the Breez SDK's own fetch does not do. An
+// archive is unpacked aside and moved in whole before the archive itself is kept, so a run cut short
+// leaves nothing the next run keeps. With no release pinned, the artifacts are removed and the build
+// goes without the verifier, as the app expects.
 //
 // DNSSEC_ARTIFACTS_BASE replaces the release URL, for the tests. The hashes still come from the
 // manifest, so it cannot change what gets installed.
 import { Buffer } from 'node:buffer'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, isAbsolute, join, normalize } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -68,6 +71,30 @@ const remove = file => {
   rmSync(kept, { force: true })
 }
 
+// Where a build finds the verifier, whatever a manifest says: the Podfile names the pod only when the
+// xcframework is there, and Android loads libvoltz_dnssec.so from any ABI directory of jniLibs. These
+// are the places .gitignore keeps out of git.
+const IOS_DIR = 'ios/VoltzDnssec'
+const JNI_LIBS = 'android/app/src/main/jniLibs'
+
+const listed = dir => {
+  try {
+    return readdirSync(join(ROOT, dir))
+  } catch {
+    return []
+  }
+}
+
+const removeEveryCopy = () => {
+  rmSync(join(ROOT, IOS_DIR, 'VoltzDnssec.xcframework'), { recursive: true, force: true })
+  for (const name of listed(IOS_DIR).filter(entry => entry.endsWith('.tar.gz'))) {
+    rmSync(join(ROOT, IOS_DIR, name), { force: true })
+  }
+  for (const abi of listed(JNI_LIBS)) {
+    rmSync(join(ROOT, JNI_LIBS, abi, 'libvoltz_dnssec.so'), { force: true })
+  }
+}
+
 const download = async (url, to) => {
   const response = await fetch(url, { redirect: 'follow' })
   if (!response.ok) {
@@ -84,23 +111,33 @@ const install = async (file, base) => {
   remove(file)
   mkdirSync(dirname(kept), { recursive: true })
   const partial = `${kept}.download`
-  rmSync(partial, { force: true })
+  // The kept archive is what the check above reads as a whole tree, so it is moved in last: an unpack
+  // cut short, by a failure or by the process dying, leaves no archive to keep.
+  const unpacking = `${kept}.unpack`
+  const clearAside = () => {
+    rmSync(partial, { force: true })
+    rmSync(unpacking, { recursive: true, force: true })
+  }
+  clearAside()
   try {
     await download(`${base}/${file.name}`, partial)
     const actual = sha256(partial)
     if (actual !== file.sha256) {
       throw new Error(`${file.name} hashes to ${actual}, the manifest pins ${file.sha256}`)
     }
-    renameSync(partial, kept)
     if (file.unpack) {
-      execFileSync('tar', ['-xzf', kept, '-C', dirname(kept)], { stdio: 'ignore' })
-      if (!existsSync(installed)) {
+      mkdirSync(unpacking)
+      execFileSync('tar', ['-xzf', partial, '-C', unpacking], { stdio: 'ignore' })
+      if (!existsSync(join(unpacking, file.unpack))) {
         throw new Error(`${file.name} holds no ${file.unpack}`)
       }
+      renameSync(join(unpacking, file.unpack), installed)
+      rmSync(unpacking, { recursive: true, force: true })
     }
+    renameSync(partial, kept)
     return 'installed'
   } catch (error) {
-    rmSync(partial, { force: true })
+    clearAside()
     remove(file)
     throw error
   }
@@ -111,7 +148,8 @@ const main = async () => {
   try {
     manifest = readManifest()
   } catch (error) {
-    fail(`${MANIFEST}: ${error.message}`)
+    removeEveryCopy()
+    fail(`${MANIFEST}: ${error.message}; every copy of the verifier is removed`)
     return
   }
   if (manifest.release === null) {
