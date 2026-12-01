@@ -372,6 +372,21 @@ describe('what reaches the SDK', () => {
     expect(await sparkClassify(NAME)).toBe('lightningAddress')
   })
 
+  test('an SDK that fails to read the record for another reason leaves the name read as with no record', async () => {
+    const text = recordText(['spark'])
+    verifierProves(text)
+    const torn = Object.assign(new Error('SdkError.Generic'), { tag: 'Generic', inner: ['SDK is not connected'] })
+    sdkReads({ [text]: torn }, async () => {
+      throw offline
+    })
+    const kind = await sparkClassify(NAME)
+    expect(kind).not.toBe('nameUnverified')
+
+    __forgetNameReadsForTests()
+    dnssecDevice.reset()
+    expect(await sparkClassify(NAME)).toBe(kind)
+  })
+
   test('the switch off proves nothing and hands the SDK the name', async () => {
     __setBip353DnsFirstForTests(false)
     recordPaysWith(['bolt11'], async () => lnurl)
@@ -447,6 +462,32 @@ describe('a kept record', () => {
       jest.setSystemTime(Date.now() + 2_000)
       await sparkClassify(NAME)
       expect(dnssecDevice.calls.filter(call => call.method === 'verify')).toHaveLength(2)
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
+  // The ask that started the read waits for the name's own read, which can outlast the record's TTL, and
+  // a second ask can join just before the limit; neither pays by the record once the limit has passed.
+  test.each([
+    ['past its chain TTL, is not paid by any ask', 5, { kind: 'other' }],
+    ['within its chain TTL, is paid', 10, { kind: 'sparkAddress', resolved: SPARK, paysRecordSpark: true }],
+  ])('a record whose name read ends %s', async (_when, ttl, expected) => {
+    jest.useFakeTimers()
+    try {
+      const text = recordText(['spark'])
+      verifierProves(text, { maxCacheTtl: ttl })
+      sdkReads(
+        { [text]: bip21Of(text, ['spark']) },
+        () => new Promise((_resolve, reject) => setTimeout(() => reject(offline), 7_000)),
+      )
+      const first = sparkInspectDestination(NAME)
+      await jest.advanceTimersByTimeAsync(4_900)
+      const second = sparkInspectDestination(NAME)
+      await jest.advanceTimersByTimeAsync(2_100)
+      expect(await first).toMatchObject(expected)
+      expect(await second).toMatchObject(expected)
+      expect(dnssecDevice.calls.filter(call => call.method === 'verify')).toHaveLength(1)
     } finally {
       jest.useRealTimers()
     }

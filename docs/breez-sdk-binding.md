@@ -163,8 +163,9 @@ What the app does with it (`src/wallet/bip353.ts`, `src/wallet/spark.ts`, `SendS
   on its own. `BIP353_DNS_FIRST` in `bip353.ts` turns the record's read off.
 - **One read per name.** Classify, the review and the LNURL step share the proof and the name's parse
   for 60 s, or until the lowest TTL in the record's chain or its proof's expiry, whichever comes first
-  (BIP-353 allows no caching past that TTL). Nothing of it is written to storage. A failed parse of the
-  name is never kept, and a proof that lands after its limit is dropped.
+  (BIP-353 allows no caching past that TTL). That limit also binds an ask still waiting on the name's
+  parse, so a record is never paid past it, whoever asked. Nothing of it is written to storage. A failed
+  parse of the name is never kept, and a proof that lands after its limit is dropped.
 - **A time limit of 10 s** for the whole read. When the name's parse has not answered, what the record
   offers after the lightning address still pays; with nothing there it counts as `timedOut`, and Send
   says it could not check the name and asks for the connection. The parse keeps running for the next
@@ -180,9 +181,11 @@ What the app does with it (`src/wallet/bip353.ts`, `src/wallet/spark.ts`, `SendS
   A `bitcoin:` URI pasted or scanned keeps its own order: `spark=`, a BOLT11 still valid, a silent
   payment address, the on-chain address.
 - **The refusals.** A record with only an offer is `offerOnly`, one with nothing the SDK pays
-  `nameUnpayable`, and a record that answered and does not read `nameUnverified`, whoever proved it. A
-  parse that failed after a name whose lightning address its server denied is also `nameUnverified`,
-  never "not found", since the DNS proof behind it may have met a network that is down.
+  `nameUnpayable`, and a record that answered and does not read as a BIP-21 `nameUnverified`, whoever
+  proved it; any other failure of the SDK while it parses a proved record leaves the name read as with
+  no record. A parse that failed after a name whose lightning address its server denied is also
+  `nameUnverified`, never "not found", since the DNS proof behind it may have met a network that is
+  down.
 - **The heading.** The review reads "Pay ₿name@domain", in lower case for show only, exactly when the
   leg paid came from a proved record: it carries `bip353Address`, or the name the device proved,
   carried by `spark.ts` and never read from the field. A payment through the lightning address shows

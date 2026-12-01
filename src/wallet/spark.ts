@@ -1428,8 +1428,9 @@ const NAME_READ_KEPT_MS = 60_000
 const NAME_READS_KEPT_MAX = 32
 
 // The name and the SDK's parse of the record proved for it, null when the SDK does not read the record
-// as a BIP-21.
-type ProvedName = { name: string; parsed: InputType | null }
+// as a BIP-21. `until` is when the record stops being usable, by the cache limit of its chain or its
+// proof's window, which binds every ask, the one that waited longest included.
+type ProvedName = { name: string; parsed: InputType | null; until: number }
 
 // `until` is when the read stops being kept. `name` is the SDK's parse of the name, started on the
 // first ask that needs it. `waiting` counts the asks still awaiting the read, each for at most
@@ -1491,12 +1492,15 @@ async function proveRecord(sdk: BreezSdkInterface, input: string, read: NameRead
     return null
   }
   // BIP-353 keeps a record no longer than the lowest TTL in its chain, nor past its proof's window.
-  read.until = Math.min(read.until, read.at + record.maxCacheTtl * 1000, record.expires * 1000)
+  const until = Math.min(read.until, read.at + record.maxCacheTtl * 1000, record.expires * 1000)
+  read.until = until
   try {
     const parsed = await sdk.parse(record.uri)
-    return { name: input, parsed: parsed.tag === 'Bip21' ? parsed : null }
-  } catch {
-    return { name: input, parsed: null }
+    return { name: input, parsed: parsed.tag === 'Bip21' ? parsed : null, until }
+  } catch (cause) {
+    // Only the SDK's refusal of the text as a BIP-21 is a fact about the record. Any other failure, an
+    // SDK torn down mid read among them, says nothing of it, so the name is read as with no record.
+    return BIP353_RECORD_UNREAD.test(sdkWords(cause)) ? { name: input, parsed: null, until } : null
   }
 }
 
@@ -1552,7 +1556,10 @@ async function readName(sdk: BreezSdkInterface, input: string): Promise<Destinat
   const read = keptNameRead(sdk, input)
   read.waiting += 1
   try {
-    const proved = await answerWithin(read.proved, deadline - Date.now())
+    const answered = await answerWithin(read.proved, deadline - Date.now())
+    // Read at each use, since the name's own read can outlast the record's limit.
+    const usable = () => (answered && Date.now() < answered.until ? answered : null)
+    const proved = usable()
     if (proved?.parsed && liveBolt11Of(bip21DetailsOf(proved.parsed).paymentMethods)) {
       return { parsed: proved.parsed, recordOf: proved.name }
     }
@@ -1560,9 +1567,9 @@ async function readName(sdk: BreezSdkInterface, input: string): Promise<Destinat
     try {
       answer = await answerWithin(parseOfName(read, input), deadline - Date.now())
     } catch (cause) {
-      return recordAfterLnurl(proved, cause)
+      return recordAfterLnurl(usable(), cause)
     }
-    return answer === null ? recordAfterLnurl(proved, new SparkNameReadTimeout()) : { parsed: answer }
+    return answer === null ? recordAfterLnurl(usable(), new SparkNameReadTimeout()) : { parsed: answer }
   } finally {
     read.waiting -= 1
   }
