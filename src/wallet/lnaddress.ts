@@ -182,6 +182,25 @@ function withinLimit<T>(work: Promise<T>): Promise<T> {
 // rate limit or a server error says nothing about it.
 const NO_SUCH_ADDRESS = [400, 404, 410]
 
+// A 200 whose body is LUD-06's error answer, {"status":"ERROR"}, is the server saying it holds no pay
+// request there, as a 404 says (breez.fun answers an unknown name this way). Any other body, or none
+// that reads as JSON, says nothing.
+async function deniesInBody(answer: Response): Promise<boolean> {
+  if (answer.status !== 200) {
+    return false
+  }
+  try {
+    const body: unknown = await withinLimit(answer.json())
+    return (
+      typeof body === 'object' &&
+      body !== null &&
+      String((body as { status?: unknown }).status).toUpperCase() === 'ERROR'
+    )
+  } catch {
+    return false
+  }
+}
+
 // What an address's own server says of it, at the URL the SDK itself asks (LUD-16). The SDK's parse
 // answers the same for an address that does not exist and for a network that is down, so a refusal is
 // taken there, and only a server that denies the address calls it wrong.
@@ -192,7 +211,10 @@ export async function probeLightningAddress(address: string): Promise<'wrong' | 
     const answer = await withinLimit(
       fetch(`${scheme}://${domain}/.well-known/lnurlp/${encodeURIComponent(user)}`),
     )
-    return NO_SUCH_ADDRESS.includes(answer.status) ? 'wrong' : 'unreachable'
+    if (NO_SUCH_ADDRESS.includes(answer.status) || (await deniesInBody(answer))) {
+      return 'wrong'
+    }
+    return 'unreachable'
   } catch {
     return 'unreachable'
   }

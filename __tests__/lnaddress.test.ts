@@ -400,6 +400,38 @@ describe('probeLightningAddress', () => {
     expect(await probeLightningAddress('maria@usevoltz.app')).toBe('unreachable')
   })
 
+  // LUD-06's error answer in a 200, as breez.fun gives for a name it does not hold (measured 01/12).
+  test.each([{ status: 'ERROR' }, { status: 'ERROR', reason: 'not found' }, { status: 'error' }])(
+    'a 200 whose body is %j denies the address',
+    async body => {
+      fetching.mockResolvedValue({ status: 200, json: async () => body })
+
+      expect(await probeLightningAddress('rosecow@breez.fun')).toBe('wrong')
+    },
+  )
+
+  test.each([
+    ['a pay request', { tag: 'payRequest', callback: 'https://x' }],
+    ['an OK status', { status: 'OK' }],
+    ['a JSON null', null],
+  ])('a 200 with %s says nothing against it', async (_name, body) => {
+    fetching.mockResolvedValue({ status: 200, json: async () => body })
+
+    expect(await probeLightningAddress('maria@usevoltz.app')).toBe('unreachable')
+  })
+
+  test('a 200 whose body is not JSON says nothing against it', async () => {
+    fetching.mockResolvedValue({ status: 200, json: async () => Promise.reject(new SyntaxError('bad json')) })
+
+    expect(await probeLightningAddress('maria@usevoltz.app')).toBe('unreachable')
+  })
+
+  test('an error body under another status is read by the status alone', async () => {
+    fetching.mockResolvedValue({ status: 503, json: async () => ({ status: 'ERROR' }) })
+
+    expect(await probeLightningAddress('maria@usevoltz.app')).toBe('unreachable')
+  })
+
   test('silence past the limit is no verdict', async () => {
     jest.useFakeTimers()
     fetching.mockReturnValue(new Promise(() => undefined))
