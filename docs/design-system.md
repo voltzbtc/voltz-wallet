@@ -553,6 +553,10 @@ go in `CenterStack` (from `Screen.tsx`), which holds them across the screen, as 
 otherwise sizes each to its own content. A list edited in place says a failed change under its
 card, as Home's assets do for a hide, so the rows stay under the finger that edits them.
 
+**A note above a review's confirm is `ReviewNote`**, a muted caption with `space.md` below it and no
+fill, such as a quote that moved or the step a send is on; it takes no style, and a failure stays an
+`ErrorBox`.
+
 **A list in a card is one card.** Its rows carry the lines between them, and the first and last carry
 its corners when the rows are list items, as History and Contacts do. The padding sits on the rows, so
 a highlight reaches the card's edges.

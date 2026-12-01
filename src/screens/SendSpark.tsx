@@ -112,6 +112,7 @@ import { SendBalance } from '../components/SendBalance'
 import { useContacts } from '../hooks/useContacts'
 import { useSyncRefresh } from '../hooks/useSyncRefresh'
 import { ErrorBox } from '../components/ErrorBox'
+import { ReviewNote } from '../components/ReviewNote'
 import { ChunkedAddress } from '../components/ChunkedAddress'
 import type { RootStackParamList } from '../navigation/RootNavigator'
 import { colors, dividerTop, font, radius, rhythm, space, touch } from '../theme'
@@ -1858,31 +1859,21 @@ export function SendSpark(): React.JSX.Element {
           }
           style={styles.error}
         />
-        {(spentQuote?.uncertain || doubtLeft) && (
-          <Txt role="caption" tone="muted" style={styles.error}>
-            {t('send.checkHistory')}
-          </Txt>
-        )}
+        {(spentQuote?.uncertain || doubtLeft) && <ReviewNote>{t('send.checkHistory')}</ReviewNote>}
         {(feeMoved || quoteUpdated || quoteStale) && (
-          <Txt role="caption" tone="muted" style={styles.error}>
+          <ReviewNote>
             {t(quoteStale ? 'send.quoteStale' : feeMoved ? 'send.feeMovedReview' : 'send.quoteUpdated')}
-          </Txt>
+          </ReviewNote>
         )}
         {assetMoved !== null && (
-          <Txt role="caption" tone="muted" style={styles.error}>
-            {t('send.assetMoved', { ticker: assetMoved })}
-          </Txt>
+          <ReviewNote>{t('send.assetMoved', { ticker: assetMoved })}</ReviewNote>
         )}
-        {skippedOffer && (
-          <Txt role="caption" tone="muted" style={styles.error}>
-            {t('send.nameOffersOnchain')}
-          </Txt>
-        )}
+        {skippedOffer && <ReviewNote>{t('send.nameOffersOnchain')}</ReviewNote>}
         {/* A step of a money operation named beside its spinner, not a loading placeholder. */}
         {sendStage !== null && (
-          <Txt role="caption" tone="muted" style={styles.error}>
+          <ReviewNote>
             {t(sendStage === 'converting' ? 'send.stageConverting' : 'send.stageSending')}
-          </Txt>
+          </ReviewNote>
         )}
         {holdLine !== null ? (
           <GradientButton label={t('emergencyExit.sendHeldOpen')} onPress={openExit} />
