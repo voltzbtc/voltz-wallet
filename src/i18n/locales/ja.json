@@ -628,7 +628,8 @@
     "nameOffersOnly": "この名前はLightningオファー（BOLT12）しか受け付けておらず、Voltzはまだ支払えません。インボイスかBitcoinアドレスを依頼してください。",
     "nameUnpayable": "この名前にはVoltzが対応している支払い方法がありません。インボイスかBitcoinアドレスを依頼してください。",
     "nameUnverified": "この名前への支払い方法を検証できなかったため、Voltzは送金しません。",
-    "nameOffersOnchain": "この名前はLightningオファー（BOLT12）も受け付けていますが、Voltzはまだ支払えないため、この支払いはBitcoinネットワークで送られます。"
+    "nameOffersOnchain": "この名前はLightningオファー（BOLT12）も受け付けていますが、Voltzはまだ支払えないため、この支払いはBitcoinネットワークで送られます。",
+    "nameSparkOnly": "この名前はSparkしか受け付けないため、受取人にはあなたのウォレットのSparkアドレスが見えます。"
   },
   "errors": {
     "insufficientFunds": "残高が不足しています。",

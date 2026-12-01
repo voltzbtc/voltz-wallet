@@ -628,7 +628,8 @@
     "nameOffersOnly": "這個名稱只接受 Lightning Offer（BOLT12），Voltz 目前還無法支付。請索取發票或 Bitcoin 地址。",
     "nameUnpayable": "這個名稱沒有列出 Voltz 支援的付款方式。請索取發票或 Bitcoin 地址。",
     "nameUnverified": "Voltz 無法驗證如何付款給這個名稱，因此不會送出。",
-    "nameOffersOnchain": "這個名稱也接受 Lightning Offer（BOLT12），但 Voltz 目前還無法支付，因此這筆付款會透過 Bitcoin 網路送出。"
+    "nameOffersOnchain": "這個名稱也接受 Lightning Offer（BOLT12），但 Voltz 目前還無法支付，因此這筆付款會透過 Bitcoin 網路送出。",
+    "nameSparkOnly": "這個名稱只接受 Spark，因此收款方會看到你錢包的 Spark 地址。"
   },
   "errors": {
     "insufficientFunds": "餘額不足，無法完成。",

@@ -789,6 +789,33 @@ describe('a BIP-353 name', () => {
     expect(texts(tree)).not.toContain(i18n.t('send.nameOffersOnchain'))
   })
 
+  // The record's Spark address hands the receiver this wallet's Spark address, which the review says
+  // before anything is confirmed, and pays the address the record listed.
+  test('a name paid by its Spark address says what the receiver will see', async () => {
+    const spark = 'spark1mattrecord'
+    const tree = await reviewOf(named({ kind: 'sparkAddress', resolved: spark, sparkOnlyName: true }))
+
+    expect(texts(tree)).toContain(heading)
+    expect(texts(tree)).toContain(i18n.t('send.nameSparkOnly'))
+    expect(tree.root.findByType(ChunkedAddress).props.value).toBe(spark)
+  })
+
+  test('with no Spark address chosen the Spark line is absent', async () => {
+    const tree = await reviewOf(named({ skippedOffer: true }))
+
+    expect(texts(tree)).not.toContain(i18n.t('send.nameSparkOnly'))
+  })
+
+  test('another destination takes the Spark line away', async () => {
+    const tree = await reviewOf(named({ kind: 'sparkAddress', resolved: 'spark1mattrecord', sparkOnlyName: true }))
+    inspect.mockResolvedValue({ kind: 'bolt11', resolved: 'lnbc1x' })
+    mockRouteParams = { destination: 'lnbc1x', picked: 2 }
+    await ReactTestRenderer.act(async () => tree.update(<SendSpark />))
+    await settle()
+
+    expect(texts(tree)).not.toContain(i18n.t('send.nameSparkOnly'))
+  })
+
   test('another destination takes the name and the line away', async () => {
     const tree = await reviewOf(named({ skippedOffer: true }))
     inspect.mockResolvedValue({ kind: 'bolt11', resolved: 'lnbc1x' })

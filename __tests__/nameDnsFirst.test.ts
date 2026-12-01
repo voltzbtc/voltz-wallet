@@ -160,7 +160,7 @@ afterEach(() => {
 const parsedTexts = () => sdk.parse.mock.calls.map(([text]) => text as string)
 
 describe('the order of the reads', () => {
-  // B5: the lightning address is never asked before the record's read has ended.
+  // The lightning address is never asked before the record's read has ended (B5).
   test('the SDK reads the name only after the record is proved and read', async () => {
     recordPaysWith(['spark'], async () => lnurl)
 
@@ -253,7 +253,7 @@ describe('the order of the legs', () => {
     })
   })
 
-  // B2: on-chain beside an offer is paid only with the line that says why.
+  // On-chain beside an offer is paid only with the line that says why (B2).
   test('on-chain beside an offer says the offer was passed over', async () => {
     recordPaysWith(['onchain', 'offer'], async () => {
       throw offline
@@ -262,7 +262,7 @@ describe('the order of the legs', () => {
   })
 })
 
-// B11: what a record lists that this wallet must not pay is never chosen from it.
+// What a record lists that this wallet must not pay is never chosen from it (B11).
 describe('a leg the record lists and the wallet passes over', () => {
   const fails = async () => {
     throw offline
@@ -291,7 +291,7 @@ describe('a leg the record lists and the wallet passes over', () => {
   })
 })
 
-// B1, B6, B7: the SDK is handed the name, or exactly the text the verifier proved for it.
+// The SDK is handed the name, or exactly the text the verifier proved for it (B1, B6, B7).
 describe('what reaches the SDK', () => {
   const onlyNameOr = (proved?: string) =>
     expect(parsedTexts().every(text => text === NAME || text === proved)).toBe(true)
@@ -359,8 +359,8 @@ describe('what reaches the SDK', () => {
   })
 })
 
-// B3: the name a leg is paid to is the read's own text, ₿ and case included, and only a proved record
-// carries it.
+// The name a leg is paid to is the read's own text, ₿ and case included, and only a proved record
+// carries it (B3).
 describe('the name a leg carries', () => {
   test('is the text read, as typed', async () => {
     recordPaysWith(['bolt11'], async () => lnurl)
@@ -373,7 +373,7 @@ describe('the name a leg carries', () => {
   })
 })
 
-// B4: no proof, a missing record or a resolver out of reach never refuses a name on its own.
+// No proof, a missing record or a resolver out of reach never refuses a name on its own (B4).
 test('a missing record with the network down refuses as a build without the verifier does', async () => {
   sdkReads({}, async () => {
     throw offline
@@ -385,7 +385,7 @@ test('a missing record with the network down refuses as a build without the veri
   expect(await sparkClassify(NAME)).toBe(without)
 })
 
-// B8: a proved record lives in memory alone, and no longer than its chain allows or 60 s.
+// A proved record lives in memory alone, and no longer than its chain allows or 60 s (B8).
 describe('a kept record', () => {
   test('goes once its chain TTL passes', async () => {
     jest.useFakeTimers()
@@ -443,7 +443,7 @@ describe('a kept record', () => {
   })
 })
 
-// B10: a proof that lands after its limit changes no leg already chosen.
+// A proof that lands after its limit changes no leg already chosen (B10).
 test('a proof past its limit is dropped, and the lightning address it waited for stays chosen', async () => {
   jest.useFakeTimers()
   try {
