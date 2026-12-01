@@ -200,6 +200,16 @@ library is not aligned to 16 KB pages, which Google Play asks of apps targeting 
 not export its JNI entry points. Every run uploads the files with their SHA-256; only a push to `main`
 publishes them, as the release `dnssec-<crate version>-<short sha>`.
 
+**Beside the SDK on iOS.** The Breez SDK's binding is a static Rust library too, with its own std, and
+two such archives in one binary both define `_rust_eh_personality`, so the app would not link.
+`native/dnssec/ios/prelink.sh` relinks each architecture into one object whose only global symbols
+are the functions of `voltz_dnssec.h`, which leaves everything else local to it. The workflow then
+links `native/dnssec/ios/probe.c` against that xcframework and the SDK's, the version
+`package-lock.json` pins, fetched and checked by the lock's hash and the package's own, for the device
+and both simulator architectures in both orders, and runs it on a simulator; a failed link fails the
+run. Android needs none of this, since each `.so` is a shared library with its own symbols. A bump of
+the SDK runs the workflow by hand (`workflow_dispatch`), which builds and checks without publishing.
+
 **How they are checked.** `npm run setup` ends with `scripts/dnssec-artifacts.mjs`, which installs
 what `native/dnssec/artifacts.json` pins and nothing else:
 
