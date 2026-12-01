@@ -1,0 +1,129 @@
+import { hasPin, verifyPin } from './pin'
+import { ensureMarkFromEntry, isBiometricUnlockEnabled, unlockWithBiometrics } from './biometrics'
+import { hasMark, readWait, type WaitPhase } from './securityWait'
+import { loadPassphraseFor, loadSeedFor } from './seed'
+
+// The one way a screen reads a wallet's words. Once biometric unlock has been on in this install, the
+// typed PIN alone does not show them: whoever watched the PIN may hold the phone and know its passcode,
+// so the words also need the biometric the entry was written under, or a security wait that has run.
+// An install where biometric unlock was never on keeps the typed PIN alone.
+
+// The words were asked for and this guard refused them.
+export class WordsGuarded extends Error {
+  constructor() {
+    super('words guarded')
+    this.name = 'WordsGuarded'
+  }
+}
+
+// What stands between the person and the words now.
+export type Guard =
+  // Biometric unlock was never on: the typed PIN.
+  | { kind: 'pin' }
+  // It is on: the typed PIN and the biometric, or the typed PIN alone while a wait is open.
+  | { kind: 'biometric'; wait: WaitPhase }
+  // It was on and is off or gone: the typed PIN once a wait has run.
+  | { kind: 'wait'; wait: WaitPhase }
+
+// Rejects when any of the reads does, and the screen then shows nothing.
+export async function readGuard(): Promise<Guard> {
+  await ensureMarkFromEntry()
+  if (!(await hasMark())) {
+    return { kind: 'pin' }
+  }
+  const entry = await isBiometricUnlockEnabled()
+  const wait = await readWait()
+  return entry ? { kind: 'biometric', wait } : { kind: 'wait', wait }
+}
+
+// What the screen holding a pass has proved. Only this module makes one, and only these fields grant.
+export type WordsPass = { readonly words: 'pass' }
+
+type Proof = {
+  typedPin: boolean
+  biometric: boolean
+  // The one wallet this process created, whose words were never shown before.
+  created?: string
+  // The first run, before any PIN was set.
+  noPin: boolean
+}
+
+const proofs = new WeakMap<WordsPass, Proof>()
+
+function issue(proof: Proof): WordsPass {
+  const pass: WordsPass = Object.freeze({ words: 'pass' as const })
+  proofs.set(pass, proof)
+  return pass
+}
+
+// Wallets this process created from a passkey, whose words it may show once without the guard. A sign
+// in that lands on a wallet already here is not one of them.
+const created = new Set<string>()
+
+export function noteCreatedWallet(id: string): void {
+  created.add(id)
+}
+
+// A PIN the keypad has just checked and counted. The empty PIN a biometric unlock hands back is none.
+export async function passFromTypedPin(pin: string): Promise<WordsPass | null> {
+  if (!pin || !(await verifyPin(pin))) {
+    return null
+  }
+  return issue({ typedPin: true, biometric: false, noPin: false })
+}
+
+// The biometric on top of a typed PIN: the entry releases its copy of the PIN only for the biometric it
+// was written under. False for a cancel, a failure, or an entry that cannot be read.
+export async function addBiometric(pass: WordsPass, prompt: string, cancel: string): Promise<boolean> {
+  const proof = proofs.get(pass)
+  if (!proof?.typedPin) {
+    return false
+  }
+  if (!(await unlockWithBiometrics(prompt, cancel))) {
+    return false
+  }
+  proof.biometric = true
+  return true
+}
+
+export function passForCreated(id: string): WordsPass | null {
+  return created.has(id) ? issue({ typedPin: false, biometric: false, created: id, noPin: false }) : null
+}
+
+// Only a first run cut before its PIN, which the read below checks again.
+export function passWithoutPin(): WordsPass {
+  return issue({ typedPin: false, biometric: false, noPin: true })
+}
+
+async function allows(id: string, proof: Proof): Promise<boolean> {
+  if (proof.created !== undefined) {
+    return proof.created === id && created.has(id)
+  }
+  await ensureMarkFromEntry()
+  const marked = await hasMark()
+  if (proof.noPin) {
+    return !marked && !(await hasPin())
+  }
+  if (!proof.typedPin) {
+    return false
+  }
+  if (!marked || proof.biometric) {
+    return true
+  }
+  return (await readWait()).phase === 'open'
+}
+
+// The words and passphrase of `id`, decided again at the read with the mark, the entry and the wait read
+// afresh. Throws WordsGuarded before any seed is read when the pass does not reach, and rejects when any
+// read does.
+export async function readWordsFor(
+  id: string,
+  pass: WordsPass,
+): Promise<{ words: string | null; passphrase: string | undefined }> {
+  const proof = proofs.get(pass)
+  if (!proof || !(await allows(id, proof))) {
+    throw new WordsGuarded()
+  }
+  const [words, passphrase] = await Promise.all([loadSeedFor(id), loadPassphraseFor(id)])
+  return { words, passphrase }
+}

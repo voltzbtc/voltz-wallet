@@ -4,6 +4,7 @@ import RNFS from 'react-native-fs'
 import NativeBiometric from '../../specs/NativeVoltzBiometric'
 import { verifyPin } from './pin'
 import { asOwnActivity } from './relock'
+import { endWait, hasMark, noteBiometricsOn, readWait } from './securityWait'
 
 // Biometric unlock stores a copy of the app PIN that only a biometric releases; on success the
 // released PIN is verified against the canonical one. The PIN is gated rather than the seed because
@@ -54,14 +55,43 @@ export async function isBiometricUnlockEnabled(): Promise<boolean> {
   return Keychain.hasGenericPassword({ service: SERVICE })
 }
 
+// Biometric unlock was on before, so turning it on again waits for the security wait to run: whoever
+// holds the phone with its passcode can enrol a face of their own, which leaves the entry unreadable,
+// and the PIN alone must not let them make that face the app's.
+export class BiometricsWaitNeeded extends Error {
+  constructor() {
+    super('biometric unlock was on before; the security wait has not run')
+    this.name = 'BiometricsWaitNeeded'
+  }
+}
+
 // On Android the write itself raises the system prompt, since the entry's key works only for an
 // operation a strong biometric authorized, so a cancelled prompt rejects and nothing is stored. The
 // prompt's wording comes from the caller, which Android needs. iOS stores without asking.
+//
+// The first time, the mark goes down before the entry, so an entry never exists without it. Every time
+// after, the entry is written only while the security wait is open, read here at the write, and the
+// write closes it. Any read that fails rejects with nothing written.
 export async function enableBiometricUnlock(
   pin: string,
   prompt?: { title: string; cancel: string },
 ): Promise<void> {
   await retireLegacyEntry()
+  const again = await hasMark()
+  if (again) {
+    if ((await readWait()).phase !== 'open') {
+      throw new BiometricsWaitNeeded()
+    }
+  } else {
+    await noteBiometricsOn()
+  }
+  await writeEntry(pin, prompt)
+  if (again) {
+    await endWait()
+  }
+}
+
+async function writeEntry(pin: string, prompt?: { title: string; cancel: string }): Promise<void> {
   if (android()) {
     if (!NativeBiometric || !prompt) {
       throw new Error('biometric unlock unavailable')
@@ -84,8 +114,10 @@ export async function enableBiometricUnlock(
   )
 }
 
+// The mark is made sure of first, so an entry taken away always leaves the guard behind it.
 export async function disableBiometricUnlock(): Promise<void> {
   await retireLegacyEntry()
+  await ensureMarkFromEntry()
   if (android()) {
     await NativeBiometric?.remove()
     return
@@ -93,19 +125,36 @@ export async function disableBiometricUnlock(): Promise<void> {
   await Keychain.resetGenericPassword({ service: SERVICE })
 }
 
-// Whether an entry from an earlier version was there, which this removes.
+// Whether an entry from an earlier version was there, which this removes. That entry means biometric
+// unlock was on, so the mark is written before it goes, and a mark that cannot be written removes
+// nothing.
 async function retireLegacyEntry(): Promise<boolean> {
   if (!(await Keychain.hasGenericPassword({ service: LEGACY_SERVICE }))) {
     return false
   }
+  await noteBiometricsOn()
   await Keychain.resetGenericPassword({ service: LEGACY_SERVICE })
   return true
 }
 
+// Writes the mark when an entry, current or from an earlier version, is on the device and the mark is
+// not, as on the first boot of a version that has the mark. Rejects when any read or the write fails.
+export async function ensureMarkFromEntry(): Promise<void> {
+  if (await hasMark()) {
+    return
+  }
+  const legacy = await Keychain.hasGenericPassword({ service: LEGACY_SERVICE })
+  if (legacy || (await isBiometricUnlockEnabled())) {
+    await noteBiometricsOn()
+  }
+}
+
 // Re-verifying the released PIN guards against a stale copy left by a PIN change.
-// Cancel or failure resolves to false rather than throwing.
+// Cancel or failure resolves to false rather than throwing. The mark is made sure of before the prompt,
+// since an entry found unreadable is removed on the way; a mark that cannot be made asks nothing.
 export async function unlockWithBiometrics(prompt: string, cancel?: string): Promise<boolean> {
   try {
+    await ensureMarkFromEntry()
     // The prompt over the lock is the app's own, so a pause under it is timed against ten minutes
     // instead of two, and one answered within that does not lock again under the unlock it is
     // completing.
@@ -181,15 +230,14 @@ export async function markBiometricOffered(): Promise<void> {
 }
 
 // What to offer after a keypad unlock, which is how an install whose PIN came before the offer meets
-// it, and how one whose entry an earlier version wrote gets it back: null once offered on this
-// device, while biometric unlock is on, or without enrolled biometry. The offer is marked as made
-// before it is returned, and any failure answers null, so the unlock never waits on more than these
-// reads.
+// it: null once offered on this device, while biometric unlock is on, once it has ever been on (turning
+// it on again goes through the security wait, from the PIN settings), or without enrolled biometry. The
+// offer is marked as made before it is returned, and any failure answers null, so the unlock never
+// waits on more than these reads.
 export async function biometricOfferAfterUnlock(): Promise<NonNullable<BiometryKind> | null> {
   try {
-    // A wallet that had the earlier entry chose biometric unlock already, so it is asked again.
-    const retired = await retireLegacyEntry()
-    if ((!retired && (await RNFS.exists(OFFERED))) || (await isBiometricUnlockEnabled())) {
+    await retireLegacyEntry()
+    if ((await hasMark()) || (await RNFS.exists(OFFERED)) || (await isBiometricUnlockEnabled())) {
       return null
     }
     const kind = await getBiometryKind()

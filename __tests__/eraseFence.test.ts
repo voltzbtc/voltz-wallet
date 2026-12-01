@@ -155,3 +155,57 @@ test('a connect after the erase ended is not refused', async () => {
   await expect(connectActiveSpark()).resolves.toBeUndefined()
   expect(sparkConnectedWalletId()).toBe('primary')
 })
+
+describe('the guard goes only with the seeds (W6)', () => {
+  const MARK = 'com.voltz.wallet.guard.biometricOn'
+  const WAIT = 'com.voltz.wallet.guard.wait'
+  const ENTRY = 'com.voltz.wallet.biometric.currentSet'
+
+  beforeEach(() => {
+    keychain.set(MARK, '1')
+    keychain.set(WAIT, '{"v":1,"boot":"boot-1","at":1}')
+    keychain.set(ENTRY, '123456')
+  })
+
+  test('removes the seeds, the entry, the wait, the mark and the PIN, in that order', async () => {
+    await eraseAllWallets()
+    const order = jest
+      .mocked(Keychain.resetGenericPassword)
+      .mock.calls.map(([options]) => options?.service)
+      .filter(service => [SEED, ENTRY, WAIT, MARK, 'com.voltz.wallet.pin'].includes(service ?? ''))
+    expect(order).toEqual([SEED, ENTRY, WAIT, MARK, 'com.voltz.wallet.pin'])
+    expect(keychain.has(MARK)).toBe(false)
+    expect(keychain.has(WAIT)).toBe(false)
+  })
+
+  test('keeps the mark and the wait while a seed is still listed', async () => {
+    // A seed whose removal the Keychain answers without doing it.
+    const reset = jest.mocked(Keychain.resetGenericPassword).getMockImplementation()!
+    jest
+      .mocked(Keychain.resetGenericPassword)
+      .mockImplementation(async options => (options?.service === SEED ? true : reset(options)))
+    await expect(eraseAllWallets()).rejects.toThrow(/still listed/)
+    expect(keychain.get(MARK)).toBe('1')
+    expect(keychain.has(WAIT)).toBe(true)
+    expect(keychain.has('com.voltz.wallet.pin')).toBe(true)
+  })
+
+  test('only securityWait.ts names the two services, and only wallet.ts forgets them', () => {
+    const { readFileSync, readdirSync, statSync } = require('fs')
+    const { join, relative } = require('path')
+    const root = join(__dirname, '..')
+    const sources = (dir: string): string[] =>
+      readdirSync(join(root, dir)).flatMap((name: string) => {
+        const path = join(dir, name)
+        return statSync(join(root, path)).isDirectory() ? sources(path) : /\.tsx?$/.test(name) ? [path] : []
+      })
+    const files = [...sources('src'), 'App.tsx']
+    const naming = files.filter(path => /guard\.(biometricOn|wait)'/.test(readFileSync(join(root, path), 'utf8')))
+    expect(naming.map((p: string) => relative('.', p))).toEqual(['src/wallet/securityWait.ts'])
+    const forgetting = files.filter(path => /\bforgetGuard\(/.test(readFileSync(join(root, path), 'utf8')))
+    expect(forgetting.map((p: string) => relative('.', p)).sort()).toEqual([
+      'src/wallet/securityWait.ts',
+      'src/wallet/wallet.ts',
+    ])
+  })
+})
