@@ -37,6 +37,8 @@ import { forgetDomainAsk, forgetDomainCache } from './domainTier'
 import { clearUnconfirmed, countUnconfirmed, markUnconfirmed } from './backupMark'
 import { deletePin } from './pin'
 import { disableBiometricUnlock } from './biometrics'
+import { forgetGuard } from './securityWait'
+import { forgetCreatedWallet, noteCreatedWallet } from './wordsGuard'
 import { isUnreadableFile } from './durableFile'
 import { emergencyExitLive } from './emergencyExit'
 import { forgetTokenPrefs } from './tokenPrefs'
@@ -300,6 +302,7 @@ const passkeyOrigin = (wallet: PasskeyWallet): WalletOrigin =>
 // before the seed is stored, which is what leaves no passkey wallet the app has shown but cannot reopen.
 export async function addFirstPasskeyWallet(wallet: PasskeyWallet): Promise<string> {
   const id = await addFirstWallet(wallet.mnemonic, undefined, passkeyOrigin(wallet), wallet.note)
+  noteCreatedWallet(id)
   passkeyWalletStored(wallet.note)
   return id
 }
@@ -310,12 +313,15 @@ export async function addFirstPasskeyWallet(wallet: PasskeyWallet): Promise<stri
 export async function addPasskeyWallet(wallet: PasskeyWallet): Promise<string> {
   try {
     const id = await addAndActivateWallet(wallet.mnemonic, undefined, passkeyOrigin(wallet), wallet.note)
+    // Only a wallet this add wrote may show its words without the guard; one already here may not.
+    noteCreatedWallet(id)
     passkeyWalletStored(wallet.note)
     return id
   } catch (err) {
     if (!isWalletAlreadyAdded(err)) {
       throw err
     }
+    forgetCreatedWallet(err.walletId)
     await notePasskeyWallet(err.walletId, err.fingerprint, wallet.note).catch((noted: unknown) => {
       console.warn(`passkey note not kept: ${(noted as Error)?.message ?? String(noted)}`)
     })
@@ -590,7 +596,8 @@ export async function removeActiveWallet(): Promise<void> {
 // The PIN goes last and only once the Keychain lists no seed. A seed with no PIN opens at the PIN step at
 // boot, so taking the PIN first would let a kill in the middle hand a wallet to whoever sets a new PIN.
 // Any failure propagates and leaves the PIN. The biometric copy of the PIN goes before it, since a copy
-// left after the PIN is one a later PIN would never match.
+// left after the PIN is one a later PIN would never match, and so do the security wait and the mark,
+// which hold no words once no seed is left.
 export function eraseAllWallets(): Promise<void> {
   // Every connect is refused while it runs: the next first wallet takes the same primary id, and
   // connectActiveSpark keeps a connection already on it, so one landing on the erased seed mid erase
@@ -619,6 +626,7 @@ async function eraseEverything(): Promise<void> {
     console.warn(`SDK folder not erased: ${(err as Error)?.message ?? String(err)}`)
   })
   await disableBiometricUnlock()
+  await forgetGuard()
   await deletePin()
 }
 

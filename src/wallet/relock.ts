@@ -86,6 +86,32 @@ export function mustLock(away: Away, left: boolean): boolean {
   }
 }
 
+// The boot clock now and the identity of this boot, for a wait that only time on that clock may end.
+// null for a binary without the method, a read that threw, or a reading that is zero, negative or not a
+// number: none of those may be taken for time that has passed. An identity the platform does not give
+// reads as ''.
+export type BootClock = { ms: number; boot: string }
+
+export function readBootClock(): BootClock | null {
+  let read: unknown
+  try {
+    if (!NativeVoltzPrivacy) {
+      return null
+    }
+    read = NativeVoltzPrivacy.bootClock()
+  } catch {
+    return null
+  }
+  if (typeof read !== 'object' || read === null) {
+    return null
+  }
+  const { ms, boot } = read as { ms?: unknown; boot?: unknown }
+  if (typeof ms !== 'number' || !Number.isFinite(ms) || ms <= 0) {
+    return null
+  }
+  return { ms, boot: typeof boot === 'string' ? boot : '' }
+}
+
 // Lowers the native cover. The native side keeps it up for its quarter of a second and ignores a hide
 // that finds the app away again.
 export function liftCover(): void {

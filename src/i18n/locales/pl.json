@@ -293,7 +293,14 @@
     "biometric": "Biometria",
     "biometricTitle": "Potwierdź swój PIN",
     "lnAddress": "Adres Lightning",
-    "stableBalance": "Portfel dolarowy"
+    "stableBalance": "Portfel dolarowy",
+    "biometricWaitHint": "Jeśli biometria zostanie wyłączona, ponowne włączenie wymaga godziny oczekiwania. Zmiana PIN-u ją wyłącza.",
+    "biometricOffTitle": "Wyłączyć biometrię?",
+    "biometricOffBody": "Ponowne włączenie będzie wymagać godziny oczekiwania, tak samo jak zobaczenie frazy odzyskiwania.",
+    "biometricOffConfirm": "Wyłącz",
+    "changePinConfirmTitle": "Zmienić PIN?",
+    "changePinBiometricBody": "Zmiana PIN-u wyłącza biometrię. Ponowne włączenie będzie wymagać godziny oczekiwania.",
+    "biometricOffFailed": "Nie udało się wyłączyć biometrii na tym telefonie. Spróbuj ponownie."
   },
   "recovery": {
     "warning": "Nigdy nie udostępniaj swojej frazy odzyskiwania. Każdy, kto ją posiada, kontroluje Twoje środki.",
@@ -1313,5 +1320,27 @@
     "restore": "Portfel, który był już na tym urządzeniu, wraca dzięki swojej frazie odzyskiwania.",
     "contest": "Jeśli twój wiek jest błędny, popraw go na swoim koncie w sklepie z aplikacjami i otwórz Voltz ponownie.",
     "purchase": "Zakupy są dla osób od 18 lat. Jeśli twój wiek jest błędny, popraw go na swoim koncie w sklepie z aplikacjami i otwórz Voltz ponownie."
+  },
+  "wordsGuard": {
+    "biometricPrompt": "Potwierdź, że to Ty, aby zobaczyć frazę odzyskiwania",
+    "notConfirmedTitle": "Nie udało się potwierdzić, że to Ty",
+    "notConfirmedBody": "Nic nie zostało pokazane. Spróbuj ponownie twarzą lub odciskiem palca albo użyj godzinnego oczekiwania, a potem swojego PIN-u.",
+    "useWait": "Użyj godzinnego oczekiwania"
+  },
+  "securityWait": {
+    "wordsTitle": "Twoja fraza odzyskiwania wymaga godziny oczekiwania",
+    "wordsBody": "Biometria jest wyłączona dla Voltz na tym telefonie, więc fraza odzyskiwania otworzy się godzinę po prośbie, z Twoim PIN-em. Jeśli ktoś inny ma Twój telefon i PIN, ta godzina daje Ci czas na reakcję.",
+    "biometricTitle": "Ponowne włączenie biometrii trwa godzinę",
+    "biometricBody": "Biometria była już włączona dla Voltz na tym telefonie, więc ponowne włączenie wymaga godziny oczekiwania i Twojego PIN-u. Twarz lub odcisk palca dodany do tego telefonu przez kogoś innego nie otworzy Voltz od razu.",
+    "start": "Rozpocznij godzinne oczekiwanie",
+    "expired": "Twoje ostatnie oczekiwanie zamknęło się godzinę po zakończeniu. Rozpocznij nowe, aby kontynuować.",
+    "wordsRunningTitle": "Twoja fraza odzyskiwania otworzy się o {{time}}",
+    "biometricRunningTitle": "Biometrię możesz włączyć o {{time}}",
+    "runningBody": "Wróć po tej godzinie i wpisz PIN. Pozostanie otwarte przez godzinę. Ponowne uruchomienie telefonu oznacza czekanie co najmniej kolejnej godziny.",
+    "restarted": "Telefon został uruchomiony ponownie, więc oczekiwanie zaczęło się od nowa.",
+    "cancel": "Anuluj oczekiwanie",
+    "wordsReadFailed": "Nie udało się sprawdzić, jak ten telefon chroni frazę odzyskiwania, więc nic nie zostało pokazane. Spróbuj ponownie.",
+    "biometricReadFailed": "Nie udało się sprawdzić, jak ten telefon chroni biometrię, więc nic nie zostało włączone. Spróbuj ponownie.",
+    "writeFailed": "Nie udało się zapisać oczekiwania na tym telefonie. Spróbuj ponownie."
   }
 }

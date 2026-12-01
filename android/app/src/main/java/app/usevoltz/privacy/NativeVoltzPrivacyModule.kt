@@ -1,5 +1,7 @@
 package app.usevoltz.privacy
 
+import android.os.SystemClock
+import android.provider.Settings
 import app.usevoltz.store.NativeVoltzPrivacySpec
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.Promise
@@ -18,6 +20,22 @@ class NativeVoltzPrivacyModule(reactContext: ReactApplicationContext) : NativeVo
     return Arguments.createMap().apply {
       putDouble("left", left)
       putDouble("own", own)
+    }
+  }
+
+  // The clock PrivacyCover stamps the leave on (elapsedRealtime: counts deep sleep, nothing sets it),
+  // and the count of boots, so a record from an earlier boot is told apart. BOOT_COUNT is API 24, the
+  // app's minimum; a count that cannot be read answers an empty identity.
+  override fun bootClock(): WritableMap {
+    val boot =
+      try {
+        Settings.Global.getInt(reactApplicationContext.contentResolver, Settings.Global.BOOT_COUNT).toString()
+      } catch (e: Exception) {
+        ""
+      }
+    return Arguments.createMap().apply {
+      putDouble("ms", SystemClock.elapsedRealtime().toDouble())
+      putString("boot", boot)
     }
   }
 

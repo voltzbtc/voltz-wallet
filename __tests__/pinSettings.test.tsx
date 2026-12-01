@@ -7,7 +7,9 @@ import i18n from '../src/i18n'
 import { PinSettingsScreen } from '../src/screens/PinSettingsScreen'
 import RNFS from 'react-native-fs'
 import { biometricOfferAfterUnlock, enableBiometricUnlock } from '../src/wallet/biometrics'
+import { GradientButton } from '../src/components/GradientButton'
 import { alpha } from '../src/theme'
+import { installKeychainStore, type KeychainStore } from './support/keychainStore'
 
 const mockNavigate = jest.fn()
 // Bumped to stand for the screen gaining focus again, as it does when EnableBiometrics goes back.
@@ -22,25 +24,18 @@ jest.mock('@react-navigation/native', () => {
   }
 })
 
-const BIO_SERVICE = 'com.voltz.wallet.biometric'
-const keychain = new Map<string, string>()
+// The entry biometric unlock writes, and the mark that says it has been on in this install.
+const BIO_SERVICE = 'com.voltz.wallet.biometric.currentSet'
+const MARK = 'com.voltz.wallet.guard.biometricOn'
+let store: KeychainStore
+let keychain: Map<string, string>
 
 beforeEach(async () => {
   jest.clearAllMocks()
-  keychain.clear()
+  store = installKeychainStore()
+  keychain = store.entries
   mockFocusKey = 0
   await i18n.changeLanguage('en-US')
-  jest.mocked(Keychain.setGenericPassword).mockImplementation(async (_user, password, options) => {
-    keychain.set(options?.service ?? '', password)
-    return { service: options?.service ?? '', storage: 'test' } as never
-  })
-  jest.mocked(Keychain.hasGenericPassword).mockImplementation(async options =>
-    keychain.has(options?.service ?? ''),
-  )
-  jest.mocked(Keychain.resetGenericPassword).mockImplementation(async options => {
-    keychain.delete(options?.service ?? '')
-    return true
-  })
   jest.mocked(Keychain.getSupportedBiometryType).mockResolvedValue(Keychain.BIOMETRY_TYPE.FINGERPRINT)
 })
 afterAll(async () => {
@@ -95,6 +90,29 @@ function biometricSwitch(tree: ReactTestRenderer.ReactTestRenderer): ReactTestRe
   return tree.root.findByType(Switch)
 }
 
+const texts = (tree: ReactTestRenderer.ReactTestRenderer): string[] =>
+  tree.root.findAllByType(Text).flatMap(node => (typeof node.props.children === 'string' ? [node.props.children] : []))
+
+async function press(tree: ReactTestRenderer.ReactTestRenderer, label: string): Promise<void> {
+  const button =
+    tree.root.findAllByType(GradientButton).find(node => node.props.label === label) ??
+    tree.root.findAll(node => typeof node.props.onPress === 'function' && node.props.label === label)[0]
+  if (!button) {
+    throw new Error(`nothing to press labelled ${label}: ${texts(tree).join(' | ')}`)
+  }
+  await ReactTestRenderer.act(async () => {
+    button.props.onPress()
+  })
+  await settle()
+}
+
+async function flip(tree: ReactTestRenderer.ReactTestRenderer, value: boolean): Promise<void> {
+  await ReactTestRenderer.act(async () => {
+    biometricSwitch(tree).props.onValueChange(value)
+  })
+  await settle()
+}
+
 test('the biometric row draws at full strength, and nothing around its switch refuses a touch', async () => {
   const tree = await render()
 
@@ -122,10 +140,8 @@ test('the switch turns biometric unlock on through EnableBiometrics, and off aga
   await refocus(tree)
   expect(biometricSwitch(tree).props.value).toBe(true)
 
-  await ReactTestRenderer.act(async () => {
-    biometricSwitch(tree).props.onValueChange(false)
-  })
-  await settle()
+  await flip(tree, false)
+  await press(tree, i18n.t('settings.biometricOffConfirm'))
   expect(keychain.has(BIO_SERVICE)).toBe(false)
   expect(biometricSwitch(tree).props.value).toBe(false)
   expect(mockNavigate).toHaveBeenCalledTimes(1)
@@ -143,19 +159,13 @@ describe('touching the switch marks the offer as made', () => {
     jest.restoreAllMocks()
   })
 
-  async function flip(tree: ReactTestRenderer.ReactTestRenderer, value: boolean): Promise<void> {
-    await ReactTestRenderer.act(async () => {
-      biometricSwitch(tree).props.onValueChange(value)
-    })
-    await settle()
-  }
-
   test('turning biometrics off leaves no offer for the next unlock', async () => {
     await enableBiometricUnlock('135790')
     const tree = await render()
     expect(await RNFS.exists(OFFERED)).toBe(false)
 
     await flip(tree, false)
+    await press(tree, i18n.t('settings.biometricOffConfirm'))
 
     expect(keychain.has(BIO_SERVICE)).toBe(false)
     expect(await RNFS.exists(OFFERED)).toBe(true)
@@ -183,6 +193,7 @@ describe('touching the switch marks the offer as made', () => {
     })
 
     await flip(tree, false)
+    await press(tree, i18n.t('settings.biometricOffConfirm'))
 
     expect(keychain.has(BIO_SERVICE)).toBe(false)
     expect(biometricSwitch(tree).props.value).toBe(false)
@@ -200,4 +211,110 @@ test('without enrolled biometry there is no biometric row', async () => {
   const tree = await render()
 
   expect(tree.root.findAllByType(Switch)).toHaveLength(0)
+})
+
+// Once biometric unlock has been on, turning it off or changing the PIN costs a security wait to turn it
+// on again, which the screen says before either (S10 to S13 of the design).
+describe('once biometric unlock has been on', () => {
+  test('a line under the switch says what turning it off and changing the PIN cost (S10)', async () => {
+    const before = await render()
+    expect(texts(before)).not.toContain(i18n.t('settings.biometricWaitHint'))
+
+    keychain.set(MARK, '1')
+    const tree = await render()
+    expect(biometricSwitch(tree).props.value).toBe(false)
+    expect(texts(tree)).toContain(i18n.t('settings.biometricWaitHint'))
+  })
+
+  test('a mark that cannot be read still shows the line', async () => {
+    store.fail(MARK, 'get')
+    const tree = await render()
+    expect(texts(tree)).toContain(i18n.t('settings.biometricWaitHint'))
+  })
+
+  test('turning it off asks first, and Cancel keeps it on (S11)', async () => {
+    await enableBiometricUnlock('135790')
+    const tree = await render()
+    expect(texts(tree)).toContain(i18n.t('settings.biometricWaitHint'))
+
+    await flip(tree, false)
+    expect(texts(tree)).toEqual(
+      expect.arrayContaining([i18n.t('settings.biometricOffTitle'), i18n.t('settings.biometricOffBody')]),
+    )
+    expect(keychain.has(BIO_SERVICE)).toBe(true)
+
+    await press(tree, i18n.t('common.cancel'))
+    expect(keychain.has(BIO_SERVICE)).toBe(true)
+    expect(biometricSwitch(tree).props.value).toBe(true)
+
+    await flip(tree, false)
+    await press(tree, i18n.t('settings.biometricOffConfirm'))
+    expect(keychain.has(BIO_SERVICE)).toBe(false)
+    expect(keychain.get(MARK)).toBe('1')
+    expect(biometricSwitch(tree).props.value).toBe(false)
+  })
+
+  test('changing the PIN with it on asks first, and goes on only from the confirm (S12)', async () => {
+    await enableBiometricUnlock('135790')
+    const tree = await render()
+
+    await press(tree, i18n.t('settings.changePin'))
+    expect(mockNavigate).not.toHaveBeenCalled()
+    expect(texts(tree)).toEqual(
+      expect.arrayContaining([i18n.t('settings.changePinConfirmTitle'), i18n.t('settings.changePinBiometricBody')]),
+    )
+
+    await press(tree, i18n.t('common.cancel'))
+    expect(mockNavigate).not.toHaveBeenCalled()
+
+    await press(tree, i18n.t('settings.changePin'))
+    const confirm = tree.root
+      .findAllByType(GradientButton)
+      .find(node => node.props.label === i18n.t('settings.changePin'))
+    await ReactTestRenderer.act(async () => {
+      confirm!.props.onPress()
+    })
+    await settle()
+    expect(mockNavigate).toHaveBeenCalledWith('ChangePin')
+  })
+
+  test('changing the PIN with it off goes straight on', async () => {
+    keychain.set(MARK, '1')
+    const tree = await render()
+    await press(tree, i18n.t('settings.changePin'))
+    expect(mockNavigate).toHaveBeenCalledWith('ChangePin')
+    expect(texts(tree)).not.toContain(i18n.t('settings.changePinConfirmTitle'))
+  })
+
+  test('a removal that fails says so under the row, keeps the switch on, and Try again turns it off (S13)', async () => {
+    await enableBiometricUnlock('135790')
+    const tree = await render()
+    store.fail(BIO_SERVICE, 'reset')
+
+    await flip(tree, false)
+    await press(tree, i18n.t('settings.biometricOffConfirm'))
+    expect(texts(tree)).toContain(i18n.t('settings.biometricOffFailed'))
+    expect(keychain.has(BIO_SERVICE)).toBe(true)
+    expect(biometricSwitch(tree).props.value).toBe(true)
+
+    store.failing.clear()
+    await flip(tree, false)
+    expect(texts(tree)).not.toContain(i18n.t('settings.biometricOffFailed'))
+    await press(tree, i18n.t('settings.biometricOffConfirm'))
+    expect(keychain.has(BIO_SERVICE)).toBe(false)
+    expect(biometricSwitch(tree).props.value).toBe(false)
+  })
+
+  test('a mark that cannot be written turns nothing off and says so', async () => {
+    // An entry from a version before the mark, on a Keychain that refuses to write it.
+    keychain.set(BIO_SERVICE, '135790')
+    store.fail(MARK, 'set')
+    const tree = await render()
+
+    await flip(tree, false)
+    await press(tree, i18n.t('settings.biometricOffConfirm'))
+    expect(texts(tree)).toContain(i18n.t('settings.biometricOffFailed'))
+    expect(keychain.has(BIO_SERVICE)).toBe(true)
+    expect(biometricSwitch(tree).props.value).toBe(true)
+  })
 })

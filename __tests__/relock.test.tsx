@@ -898,13 +898,16 @@ describe("the app's own activities", () => {
     await away(RELOCK_AFTER_MS)
     await drawLock(tree)
     let answer!: () => void
-    jest.mocked(Keychain.getGenericPassword).mockImplementationOnce(
-      () =>
-        new Promise(resolve => {
-          // Android pauses the app under the system prompt.
-          device.leave()
-          answer = () => resolve({ username: 'pin', password: '123456' } as never)
-        }),
+    // Only the read behind the prompt waits; the guard's own reads before it answer from the store.
+    const read = jest.mocked(Keychain.getGenericPassword).getMockImplementation()!
+    jest.mocked(Keychain.getGenericPassword).mockImplementation(options =>
+      options && 'authenticationPrompt' in options
+        ? new Promise(resolve => {
+            // Android pauses the app under the system prompt.
+            device.leave()
+            answer = () => resolve({ username: 'pin', password: '123456' } as never)
+          })
+        : read(options),
     )
     const { unlockWithBiometrics } = require('../src/wallet/biometrics')
     const dismissals = device.dismissals

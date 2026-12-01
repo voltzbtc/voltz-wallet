@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { clearUnconfirmed } from '../wallet/backupMark'
-import { loadSeedFor } from '../wallet/seed'
+import { readWordsFor, type WordsPass } from '../wallet/wordsGuard'
 import { ErrorBox } from '../components/ErrorBox'
 import { GradientButton } from '../components/GradientButton'
 import { Screen } from '../components/Screen'
@@ -12,6 +12,9 @@ import { VerifyBackupScreen } from './VerifyBackupScreen'
 
 type Props = {
   walletId: string
+  // What the parent proved for these words: the wallet it just created, a first run with no PIN yet, or
+  // a typed PIN where biometric unlock was never on (wallet/wordsGuard.ts).
+  pass: WordsPass
   // Which of the two steps is on screen. Kept by the parent, whose back is what steps from the check
   // to the words: a person who did not note a word sees them again, and cannot leave them.
   verifying: boolean
@@ -24,11 +27,12 @@ type Props = {
 }
 
 // The words of a passkey the device does not say syncs, which may be the only way back to the wallet,
-// so the step ends only at a confirmation. They are read from the Keychain for this step and go with
-// it, and a boot cut in the middle comes back here, since what asks for this step is the mark a
+// so the step ends only at a confirmation. They are read through the words guard for this step and go
+// with it, and a boot cut in the middle comes back here, since what asks for this step is the mark a
 // confirmation clears.
 export function PasskeyWordsScreen({
   walletId,
+  pass,
   verifying,
   onVerifying,
   onDone,
@@ -45,8 +49,8 @@ export function PasskeyWordsScreen({
       return
     }
     let current = true
-    loadSeedFor(walletId).then(
-      words => {
+    readWordsFor(walletId, pass).then(
+      ({ words }) => {
         if (current) {
           if (words) {
             setMnemonic(words)
@@ -64,7 +68,7 @@ export function PasskeyWordsScreen({
     return () => {
       current = false
     }
-  }, [walletId, failed])
+  }, [walletId, pass, failed])
 
   async function keep() {
     setNotKept(false)

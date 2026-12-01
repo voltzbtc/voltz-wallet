@@ -11,6 +11,7 @@ import {
 import RNFS from 'react-native-fs'
 import { Platform } from 'react-native'
 import NativeBiometric from '../specs/NativeVoltzBiometric'
+import { installKeychainStore } from './support/keychainStore'
 
 // The Android module, held in memory: an entry exists after an enroll the prompt allowed, and a
 // reveal answers what the prompt allows.
@@ -29,6 +30,11 @@ const LEGACY = 'com.voltz.wallet.biometric'
 
 beforeEach(() => {
   jest.clearAllMocks()
+  // An implementation one test sets would otherwise answer the next test's mark read.
+  jest.mocked(Keychain.getGenericPassword).mockImplementation(async () => false as never)
+  jest.mocked(Keychain.hasGenericPassword).mockImplementation(async () => false)
+  jest.mocked(Keychain.setGenericPassword).mockImplementation(async () => false as never)
+  jest.mocked(Keychain.resetGenericPassword).mockImplementation(async () => true)
   ;(RNFS as unknown as { __reset: () => void }).__reset()
 })
 
@@ -244,7 +250,9 @@ describe('on Android', () => {
   it('keeps the PIN with the app module and never in the Keychain', async () => {
     await enableBiometricUnlock('123456', prompt)
     expect(native.enroll).toHaveBeenCalledWith('123456', prompt.title, prompt.cancel)
-    expect(Keychain.setGenericPassword).not.toHaveBeenCalled()
+    for (const [, password] of jest.mocked(Keychain.setGenericPassword).mock.calls) {
+      expect(password).not.toBe('123456')
+    }
   })
 
   it('unlocks with the PIN the prompt released, checked against the canonical one', async () => {
@@ -296,19 +304,15 @@ describe('an entry an earlier version wrote', () => {
     }
   })
 
-  it('is removed at the next keypad unlock, which offers biometric unlock again though it was offered', async () => {
-    await RNFS.writeFile(`${RNFS.DocumentDirectoryPath}/biometric-offer.json`, '{"offered":true}', 'utf8')
-    let legacy = true
-    jest.mocked(Keychain.hasGenericPassword).mockImplementation(async options => options?.service === LEGACY && legacy)
-    jest.mocked(Keychain.resetGenericPassword).mockImplementation(async options => {
-      if (options?.service === LEGACY) {
-        legacy = false
-      }
-      return true
-    })
-    expect(await biometricOfferAfterUnlock()).toBe('face')
-    expect(legacy).toBe(false)
+  // It means biometric unlock was on, so it leaves the mark behind and turning it on again waits.
+  it('is removed at the next keypad unlock after the mark is written, and offers nothing', async () => {
+    const store = installKeychainStore(new Map([[LEGACY, '123456']]))
     expect(await biometricOfferAfterUnlock()).toBeNull()
+    expect(store.entries.has(LEGACY)).toBe(false)
+    expect(store.entries.get('com.voltz.wallet.guard.biometricOn')).toBe('1')
+    expect(jest.mocked(Keychain.setGenericPassword).mock.invocationCallOrder[0]).toBeLessThan(
+      jest.mocked(Keychain.resetGenericPassword).mock.invocationCallOrder[0],
+    )
   })
 })
 

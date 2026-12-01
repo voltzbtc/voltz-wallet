@@ -291,7 +291,14 @@
     "biometric": "Biometrie",
     "biometricTitle": "Bestätige deine PIN",
     "lnAddress": "Lightning-Adresse",
-    "stableBalance": "Dollar-Wallet"
+    "stableBalance": "Dollar-Wallet",
+    "biometricWaitHint": "Wird Biometrie ausgeschaltet, dauert das Wiedereinschalten eine Stunde Wartezeit. Eine PIN-Änderung schaltet sie aus.",
+    "biometricOffTitle": "Biometrie ausschalten?",
+    "biometricOffBody": "Das Wiedereinschalten braucht dann eine Stunde Wartezeit, ebenso das Ansehen deiner Wiederherstellungsphrase.",
+    "biometricOffConfirm": "Ausschalten",
+    "changePinConfirmTitle": "PIN ändern?",
+    "changePinBiometricBody": "Eine PIN-Änderung schaltet die Biometrie aus. Das Wiedereinschalten braucht dann eine Stunde Wartezeit.",
+    "biometricOffFailed": "Biometrie konnte auf diesem Telefon nicht ausgeschaltet werden. Versuche es noch einmal."
   },
   "recovery": {
     "warning": "Teile deine Wiederherstellungsphrase niemals. Wer sie hat, kontrolliert dein Guthaben.",
@@ -1303,5 +1310,27 @@
     "restore": "Eine Wallet, die schon auf diesem Gerät war, kommt mit ihrer Wiederherstellungsphrase zurück.",
     "contest": "Wenn dein Alter falsch ist, korrigiere es in deinem App-Store-Konto und öffne Voltz noch einmal.",
     "purchase": "Käufe sind erst ab 18 Jahren möglich. Wenn dein Alter falsch ist, korrigiere es in deinem App-Store-Konto und öffne Voltz noch einmal."
+  },
+  "wordsGuard": {
+    "biometricPrompt": "Bestätige, dass du es bist, um die Wiederherstellungsphrase zu sehen",
+    "notConfirmedTitle": "Konnte nicht bestätigen, dass du es bist",
+    "notConfirmedBody": "Es wurde nichts angezeigt. Versuche es noch einmal mit Gesicht oder Fingerabdruck, oder nutze eine Wartezeit von einer Stunde und dann deine PIN.",
+    "useWait": "Die einstündige Wartezeit nutzen"
+  },
+  "securityWait": {
+    "wordsTitle": "Deine Wiederherstellungsphrase braucht eine Stunde Wartezeit",
+    "wordsBody": "Biometrie ist für Voltz auf diesem Telefon aus, daher öffnet sich die Wiederherstellungsphrase eine Stunde nach deiner Anfrage, mit deiner PIN. Hat jemand anderes dein Telefon und deine PIN, gibt dir diese Stunde Zeit zu handeln.",
+    "biometricTitle": "Biometrie wieder einzuschalten dauert eine Stunde",
+    "biometricBody": "Biometrie war für Voltz auf diesem Telefon schon an, daher braucht das Wiedereinschalten eine Stunde Wartezeit und deine PIN. Ein Gesicht oder Fingerabdruck, den jemand anderes auf diesem Telefon hinzufügt, öffnet Voltz nicht sofort.",
+    "start": "Einstündige Wartezeit starten",
+    "expired": "Deine letzte Wartezeit wurde eine Stunde nach ihrem Ende geschlossen. Starte eine neue, um fortzufahren.",
+    "wordsRunningTitle": "Deine Wiederherstellungsphrase öffnet sich um {{time}}",
+    "biometricRunningTitle": "Du kannst Biometrie um {{time}} einschalten",
+    "runningBody": "Komm nach dieser Uhrzeit zurück und gib deine PIN ein. Es bleibt eine Stunde lang offen. Ein Neustart des Telefons bedeutet mindestens eine weitere Stunde Warten.",
+    "restarted": "Das Telefon wurde neu gestartet, daher hat die Wartezeit neu begonnen.",
+    "cancel": "Wartezeit abbrechen",
+    "wordsReadFailed": "Konnte nicht prüfen, wie dieses Telefon die Wiederherstellungsphrase schützt, daher wurde nichts angezeigt. Versuche es noch einmal.",
+    "biometricReadFailed": "Konnte nicht prüfen, wie dieses Telefon die Biometrie schützt, daher wurde nichts eingeschaltet. Versuche es noch einmal.",
+    "writeFailed": "Die Wartezeit konnte auf diesem Telefon nicht gespeichert werden. Versuche es noch einmal."
   }
 }

@@ -14,6 +14,7 @@ import { PasskeyChoice } from '../src/components/PasskeyAction'
 import { PasskeyCard } from '../src/components/PasskeyCard'
 import { Skeleton } from '../src/components/Skeleton'
 import { PassphraseScreen } from '../src/screens/PassphraseScreen'
+import { RootNavigator } from '../src/navigation/RootNavigator'
 import { addAndActivateWallet, addFirstPasskeyWallet, addFirstWallet, addPasskeyWallet } from '../src/wallet/wallet'
 import { __setPasskeyLiveForTests, passkeyAttempt, passkeyAvailable, passkeyEntryFor } from '../src/wallet/passkey'
 import { connectActiveSpark, connectSpark } from '../src/wallet/spark'
@@ -82,6 +83,7 @@ jest.mock('react-native-safe-area-context', () => ({
 const keychain = new Map<string, string>()
 const TYPED = 'zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo wrong'
 const PIN_SERVICE = 'com.voltz.wallet.pin'
+const MARK_SERVICE = 'com.voltz.wallet.guard.biometricOn'
 
 type Tree = ReactTestRenderer.ReactTestRenderer
 
@@ -786,6 +788,49 @@ describe('without sync the words are not optional', () => {
     await settle()
     expect(allText(tree)).toContain(i18n.t('passkey.wordsOwed'))
     expect(await getActiveWalletId()).toBe(id)
+  })
+
+  // W10. Once biometric unlock has been on, the PIN alone shows no words, so the boot goes on to Home,
+  // whose backup card leads to the recovery phrase and its guard.
+  test('with biometric unlock once on, the typed PIN opens Home and draws none of the words owed', async () => {
+    auth.backupEligible = false
+    await addFirstWallet(TYPED, undefined, 'typed')
+    const id = await addPasskeyWallet(await passkeyAttempt('register')())
+    keychain.set(PIN_SERVICE, '123456')
+    keychain.set(MARK_SERVICE, '1')
+    const tree = await mount(<App />)
+    for (const digit of '123456') {
+      const [key] = tree.root.findAll(n => n.props.label === digit && typeof n.props.onPress === 'function')
+      await ReactTestRenderer.act(async () => {
+        key.props.onPress()
+      })
+    }
+    await settle()
+
+    const words = (await loadSeedFor(id))!.split(' ')
+    expect(shownWords(tree, words)).toEqual([])
+    expect(allText(tree)).not.toContain(i18n.t('passkey.wordsOwed'))
+    // Home, not a keypad asking for the PIN again, nor a words step that the guard then refuses.
+    expect(tree.root.findAll(n => n.props.testID === 'lock')).toHaveLength(0)
+    expect(tree.root.findAllByType(RootNavigator)).toHaveLength(1)
+    expect(await isUnconfirmed(id)).toBe(true)
+  })
+
+  test('a sign-in in Add wallet that lands on a wallet here owing its words draws none of them', async () => {
+    auth.backupEligible = false
+    await addFirstWallet(TYPED, undefined, 'typed')
+    const id = await addPasskeyWallet(await passkeyAttempt('register')())
+    await addAndActivateWallet('abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about')
+    const tree = await mount(<AddWalletScreen />)
+    await press(tree, i18n.t('addWallet.import'))
+    await press(tree, i18n.t('passkey.restore'))
+
+    expect(await getActiveWalletId()).toBe(id)
+    expect(await isUnconfirmed(id)).toBe(true)
+    const words = (await loadSeedFor(id))!.split(' ')
+    expect(shownWords(tree, words)).toEqual([])
+    expect(allText(tree)).not.toContain(i18n.t('passkey.wordsOwed'))
+    expect(mockNavigate).toHaveBeenCalledWith('Main')
   })
 })
 

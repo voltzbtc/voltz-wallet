@@ -42,14 +42,22 @@ beforeEach(() => {
   jest.clearAllMocks()
 })
 
+// The biometric entry's service: its read and its write are the prompts. The words guard's mark is read
+// and written around them with no prompt, outside the bracket, and answers here as absent.
+const ENTRY = 'com.voltz.wallet.biometric.currentSet'
+
 test('the biometric prompt that unlocks, the one that enables and the device check each run inside it', async () => {
   const read = seen({ username: 'pin', password: '123456' } as never)
-  jest.mocked(Keychain.getGenericPassword).mockImplementation(read.call)
+  jest
+    .mocked(Keychain.getGenericPassword)
+    .mockImplementation(async options => (options?.service === ENTRY ? read.call() : (false as never)))
   await unlockWithBiometrics('Unlock')
-  expect(read.depths[0]).toBe(1)
+  expect(read.depths).toEqual([1])
 
   const write = seen(false as never)
-  jest.mocked(Keychain.setGenericPassword).mockImplementation(write.call)
+  jest
+    .mocked(Keychain.setGenericPassword)
+    .mockImplementation(async (_user, _password, options) => (options?.service === ENTRY ? write.call() : (false as never)))
   await enableBiometricUnlock('123456', { title: 'Use Face ID', cancel: 'Cancel' })
   expect(write.depths).toEqual([1])
 

@@ -290,7 +290,14 @@
     "biometric": "Sinh trắc học",
     "biometricTitle": "Xác nhận mã PIN của bạn",
     "lnAddress": "Địa chỉ Lightning",
-    "stableBalance": "Ví đô la"
+    "stableBalance": "Ví đô la",
+    "biometricWaitHint": "Nếu sinh trắc học bị tắt, bật lại cần chờ một giờ. Đổi mã PIN sẽ tắt nó.",
+    "biometricOffTitle": "Tắt sinh trắc học?",
+    "biometricOffBody": "Bật lại sẽ cần chờ một giờ, xem cụm từ khôi phục cũng vậy.",
+    "biometricOffConfirm": "Tắt",
+    "changePinConfirmTitle": "Đổi mã PIN?",
+    "changePinBiometricBody": "Đổi mã PIN sẽ tắt sinh trắc học. Bật lại sẽ cần chờ một giờ.",
+    "biometricOffFailed": "Không thể tắt sinh trắc học trên điện thoại này. Hãy thử lại."
   },
   "recovery": {
     "warning": "Không bao giờ chia sẻ cụm từ khôi phục của bạn. Bất kỳ ai có nó đều kiểm soát được số tiền của bạn.",
@@ -1298,5 +1305,27 @@
     "restore": "Ví từng có trên thiết bị này sẽ quay lại bằng cụm từ khôi phục của nó.",
     "contest": "Nếu tuổi của bạn không đúng, hãy sửa trong tài khoản cửa hàng ứng dụng rồi mở lại Voltz.",
     "purchase": "Việc mua dành cho người từ 18 tuổi trở lên. Nếu tuổi của bạn không đúng, hãy sửa trong tài khoản cửa hàng ứng dụng rồi mở lại Voltz."
+  },
+  "wordsGuard": {
+    "biometricPrompt": "Xác nhận là bạn để xem cụm từ khôi phục",
+    "notConfirmedTitle": "Không thể xác nhận là bạn",
+    "notConfirmedBody": "Không có gì được hiển thị. Hãy thử lại bằng khuôn mặt hoặc vân tay, hoặc dùng thời gian chờ một giờ rồi nhập mã PIN.",
+    "useWait": "Dùng thời gian chờ một giờ"
+  },
+  "securityWait": {
+    "wordsTitle": "Cụm từ khôi phục của bạn cần chờ một giờ",
+    "wordsBody": "Sinh trắc học đang tắt cho Voltz trên điện thoại này, nên cụm từ khôi phục sẽ mở một giờ sau khi bạn yêu cầu, bằng mã PIN của bạn. Nếu người khác giữ điện thoại và mã PIN của bạn, một giờ đó cho bạn thời gian để hành động.",
+    "biometricTitle": "Bật lại sinh trắc học mất một giờ",
+    "biometricBody": "Sinh trắc học đã từng bật cho Voltz trên điện thoại này, nên bật lại cần chờ một giờ và mã PIN của bạn. Khuôn mặt hoặc vân tay do người khác thêm vào điện thoại này không mở được Voltz ngay.",
+    "start": "Bắt đầu chờ một giờ",
+    "expired": "Lần chờ trước của bạn đã đóng một giờ sau khi kết thúc. Hãy bắt đầu lần mới để tiếp tục.",
+    "wordsRunningTitle": "Cụm từ khôi phục của bạn mở lúc {{time}}",
+    "biometricRunningTitle": "Bạn có thể bật sinh trắc học lúc {{time}}",
+    "runningBody": "Hãy quay lại sau thời điểm đó và nhập mã PIN. Nó mở trong một giờ. Khởi động lại điện thoại nghĩa là phải chờ thêm ít nhất một giờ nữa.",
+    "restarted": "Điện thoại đã khởi động lại, nên thời gian chờ bắt đầu lại từ đầu.",
+    "cancel": "Hủy thời gian chờ",
+    "wordsReadFailed": "Không thể kiểm tra cách điện thoại này bảo vệ cụm từ khôi phục, nên không có gì được hiển thị. Hãy thử lại.",
+    "biometricReadFailed": "Không thể kiểm tra cách điện thoại này bảo vệ sinh trắc học, nên không có gì được bật. Hãy thử lại.",
+    "writeFailed": "Không thể lưu thời gian chờ trên điện thoại này. Hãy thử lại."
   }
 }

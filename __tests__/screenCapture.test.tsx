@@ -12,6 +12,7 @@ import { BackSlot } from '../src/components/BackHeader'
 import { loadPassphraseFor, loadSeedFor } from '../src/wallet/seed'
 import { getActiveWalletId } from '../src/wallet/walletRegistry'
 import RNFS from 'react-native-fs'
+import * as Keychain from 'react-native-keychain'
 
 jest.mock('../specs/NativeVoltzCapture')
 jest.mock('../src/wallet/seed', () => ({
@@ -194,6 +195,16 @@ describe('the backup grid', () => {
 })
 
 describe('the recovery phrase screen', () => {
+  // The PIN the keypad double hands over, which the words guard checks again; biometric unlock was never
+  // on.
+  beforeEach(() => {
+    jest
+      .mocked(Keychain.getGenericPassword)
+      .mockImplementation(async options =>
+        options?.service === 'com.voltz.wallet.pin' ? ({ username: 'pin', password: '123456' } as never) : (false as never),
+      )
+  })
+
   async function reveal(): Promise<ReactTestRenderer.ReactTestRenderer> {
     const tree = await renderOf(<RecoveryPhraseScreen />)
     await act(() => tree.root.findByProps({ children: 'pin gate' }).props.onPress())

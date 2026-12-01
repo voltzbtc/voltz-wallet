@@ -1,10 +1,22 @@
-import React, { useLayoutEffect, useState } from 'react'
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { useNavigation, usePreventRemove } from '@react-navigation/native'
 import { useTranslation } from 'react-i18next'
 import { PinScreen } from './PinScreen'
 import { VerifyBackupScreen } from './VerifyBackupScreen'
-import { PRIMARY_ID, loadPassphraseFor, loadSeedFor } from '../wallet/seed'
+import { PRIMARY_ID } from '../wallet/seed'
+import {
+  WordsGuarded,
+  addBiometric,
+  passFromTypedPin,
+  readGuard,
+  readWordsFor,
+  type Guard,
+  type WordsPass,
+} from '../wallet/wordsGuard'
+import { isBiometricUnlockEnabled } from '../wallet/biometrics'
+import { startWait, type WaitPhase } from '../wallet/securityWait'
+import { GuardSkeleton, GuardUnreadable, SecurityWait } from './SecurityWait'
 import { getActiveWalletId } from '../wallet/walletRegistry'
 import { walletIdentityOf } from '../wallet/wallet'
 import { formatFingerprint, resolveWalletDisplay, type WalletDisplay } from '../wallet/walletIdentity'
@@ -37,8 +49,18 @@ type Revealed = {
   wallet: { display: WalletDisplay; fingerprint: string }
 }
 
-// The Keychain read happens only after the PIN gate resolves, so revealing the phrase always
-// costs a re-authentication.
+// What stands before the words, read when the screen opens and again after any refusal.
+type Gate =
+  | { step: 'checking' }
+  | { step: 'unreadable' }
+  | { step: 'pin'; guard: Guard }
+  | { step: 'notConfirmed'; pass: WordsPass; writeFailed: boolean }
+  | { step: 'wait'; wait: WaitPhase }
+
+// The Keychain read happens only after the gate resolves, so revealing the phrase always costs a typed
+// PIN. Once biometric unlock has been on in this install it also costs the biometric, or a security
+// wait that has run when the biometric is off or cannot be read (wallet/wordsGuard.ts), and the read
+// itself decides again.
 //
 // The words are the active wallet's, read by its id. The drawer opens this screen under the active
 // wallet's name, and a backup of another wallet's words reads as done while the funds stay
@@ -50,12 +72,13 @@ type Revealed = {
 export function RecoveryPhraseScreen(): React.JSX.Element {
   const { t } = useTranslation()
   const navigation = useNavigation()
-  const [state, setState] = useState<'gate' | 'failed' | Revealed>('gate')
+  const [state, setState] = useState<Gate | 'failed' | Revealed>({ step: 'checking' })
   const [verifying, setVerifying] = useState(false)
   const [notKept, setNotKept] = useState(false)
   // Set once the confirmation is kept, which the screen says before it is left.
   const [confirmed, setConfirmed] = useState(false)
-  const capture = useScreenCapture(typeof state === 'object' && !verifying && !confirmed)
+  const revealed = typeof state === 'object' && !('step' in state)
+  const capture = useScreenCapture(revealed && !verifying && !confirmed)
   const drawn = capture.phase === 'shown'
 
   // The check asks its own question on screen, so the header keeps the short name in every step and
@@ -70,10 +93,79 @@ export function RecoveryPhraseScreen(): React.JSX.Element {
   // The tap that brings it lands on an option the screen no longer has, so the outcome is said.
   useAnnounced(confirmed ? t('backup.confirmedTitle') : null)
 
-  async function reveal() {
+  // Only the latest read of the guard lands.
+  const checks = useRef(0)
+  const check = useCallback(() => {
+    const read = ++checks.current
+    setState({ step: 'checking' })
+    readGuard().then(
+      guard => {
+        if (read !== checks.current) {
+          return
+        }
+        setState(
+          guard.kind === 'wait' && guard.wait.phase !== 'open'
+            ? { step: 'wait', wait: guard.wait }
+            : { step: 'pin', guard },
+        )
+      },
+      (err: unknown) => {
+        console.warn(`words guard not read: ${(err as Error)?.message ?? String(err)}`)
+        if (read === checks.current) {
+          setState({ step: 'unreadable' })
+        }
+      },
+    )
+  }, [])
+
+  useEffect(check, [check])
+
+  async function typed(pin: string, guard: Guard) {
+    const pass = await passFromTypedPin(pin).catch(() => null)
+    if (!pass) {
+      setState({ step: 'unreadable' })
+      return
+    }
+    // With the window open the typed PIN is enough, and no prompt shows.
+    if (guard.kind === 'biometric' && guard.wait.phase !== 'open') {
+      await confirm(pass)
+      return
+    }
+    await reveal(pass)
+  }
+
+  // The prompt over the keypad. A biometric that fails never falls back to the PIN alone: while the
+  // entry is there the person may try again or take the wait, and once it is gone the guard is the wait.
+  async function confirm(pass: WordsPass) {
+    if (await addBiometric(pass, t('wordsGuard.biometricPrompt'), t('common.cancel'))) {
+      await reveal(pass)
+      return
+    }
+    if (await isBiometricUnlockEnabled().catch(() => true)) {
+      setState({ step: 'notConfirmed', pass, writeFailed: false })
+      return
+    }
+    check()
+  }
+
+  async function takeWait(pass: WordsPass) {
+    try {
+      const wait = await startWait()
+      if (wait.phase === 'open') {
+        await reveal(pass)
+        return
+      }
+      setState({ step: 'wait', wait })
+    } catch (err) {
+      console.warn(`security wait not saved: ${(err as Error)?.message ?? String(err)}`)
+      setState({ step: 'notConfirmed', pass, writeFailed: true })
+    }
+  }
+
+  async function reveal(pass: WordsPass) {
     try {
       const id = (await getActiveWalletId()) ?? PRIMARY_ID
-      const [mnemonic, secret] = await Promise.all([loadSeedFor(id), loadPassphraseFor(id)])
+      const { words: mnemonic, passphrase: secret } = await readWordsFor(id, pass)
       // The active wallet always has words, so none read is a read that failed, and a passphrase
       // never shows without the words it belongs to.
       if (!mnemonic) {
@@ -91,15 +183,14 @@ export function RecoveryPhraseScreen(): React.JSX.Element {
         passphrase: secret || undefined,
         wallet: { display: resolveWalletDisplay(fingerprint, meta, t('drawer.walletName')), fingerprint },
       })
-    } catch {
+    } catch (err) {
+      // A window that closed between the PIN and the read: the guard is read again, and says so.
+      if (err instanceof WordsGuarded) {
+        check()
+        return
+      }
       setState('failed')
     }
-  }
-
-  // The typed PIN, never a biometric: the words are the wallet, and the app's PIN is what proves the
-  // person knows more than the phone's passcode, whatever a biometric can be made to release.
-  if (state === 'gate') {
-    return <PinScreen mode="enter" biometrics={false} onDone={reveal} />
   }
 
   if (state === 'failed') {
@@ -107,10 +198,45 @@ export function RecoveryPhraseScreen(): React.JSX.Element {
       <Screen layout="padded">
         <ErrorBox message={t('recovery.readFailed')} style={styles.error} />
         <View style={styles.retry}>
-          <GradientButton label={t('common.retry')} onPress={() => setState('gate')} />
+          <GradientButton label={t('common.retry')} onPress={check} />
         </View>
       </Screen>
     )
+  }
+
+  if ('step' in state) {
+    switch (state.step) {
+      case 'checking':
+        return <GuardSkeleton />
+      case 'unreadable':
+        return <GuardUnreadable message={t('securityWait.wordsReadFailed')} onRetry={check} />
+      case 'wait':
+        return <SecurityWait purpose="words" wait={state.wait} onOpen={check} onUnreadable={check} />
+      case 'pin': {
+        // The typed PIN, never a biometric in its place: the keypad's own prompt stays off.
+        const { guard } = state
+        return <PinScreen mode="enter" biometrics={false} onDone={pin => typed(pin, guard)} />
+      }
+      case 'notConfirmed': {
+        const { pass, writeFailed } = state
+        return (
+          <Screen layout="center">
+            <ScreenTitle
+              centered
+              title={t('wordsGuard.notConfirmedTitle')}
+              subtitle={t('wordsGuard.notConfirmedBody')}
+            />
+            <CenterStack>
+              {writeFailed && <ErrorBox message={t('securityWait.writeFailed')} style={styles.error} />}
+              <View style={styles.choices}>
+                <GradientButton label={t('common.retry')} onPress={() => confirm(pass)} />
+                <GradientButton label={t('wordsGuard.useWait')} variant="secondary" onPress={() => takeWait(pass)} />
+              </View>
+            </CenterStack>
+          </Screen>
+        )
+      }
+    }
   }
 
   const { id, unconfirmed, words, passphrase, wallet } = state
@@ -266,6 +392,9 @@ const styles = StyleSheet.create({
   },
   error: {
     marginBottom: space.md,
+  },
+  choices: {
+    gap: space.md,
   },
   mark: {
     marginBottom: space.xl,

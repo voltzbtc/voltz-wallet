@@ -7,6 +7,9 @@
 
 #import "VoltzWallet-Swift.h"
 
+#include <sys/sysctl.h>
+#include <time.h>
+
 @implementation RCTNativeVoltzPrivacy
 
 + (NSString *)moduleName
@@ -25,6 +28,21 @@
 - (NSDictionary *)takeAway
 {
   return @{@"left" : @([VoltzPrivacyCover.shared takeAway]), @"own" : @(VoltzPrivacyCover.noLeave)};
+}
+
+// The clock VoltzPrivacyCover stamps the leave on (CLOCK_MONOTONIC_RAW: counts sleep, nothing sets
+// it), and the boot session's identity, so a record from an earlier boot is told apart. A read that
+// fails answers zero and an empty identity, which the JS side treats as a clock it cannot trust.
+- (NSDictionary *)bootClock
+{
+  uint64_t ns = clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW);
+  NSString *boot = @"";
+  char session[64] = {0};
+  size_t size = sizeof(session) - 1;
+  if (sysctlbyname("kern.bootsessionuuid", session, &size, NULL, 0) == 0 && size > 0) {
+    boot = [NSString stringWithUTF8String:session] ?: @"";
+  }
+  return @{@"ms" : @((double)(ns / 1000000ULL)), @"boot" : boot};
 }
 
 - (void)hideCover
