@@ -30,7 +30,16 @@ export type WaitPhase =
   | { phase: 'running'; leftMs: number; restarted: boolean }
   | { phase: 'open'; closesInMs: number }
 
-type Record = { boot: string; at: number; restarted: boolean }
+// `at` is on the boot clock and decides; `wall` is Date.now() at the start and only lets a record from
+// another boot be thrown away, never kept.
+type Record = { boot: string; at: number; wall: number; restarted: boolean }
+
+// How far apart two readings of the boot instant (wall clock minus boot clock) may be and still name the
+// same boot, where the platform gives no boot identity. The two clocks are read back to back on the JS
+// thread, the boot clock drifts from the wall by tens of parts per million (well under a second over the
+// two hours a record matters), and a network time correction moves the wall by a few seconds. A larger
+// move only makes the boot read as another one, which never opens a window.
+const SAME_BOOT_MS = 10_000
 
 // Every read and write of both records, one at a time, because the read that restarts a wait writes.
 let turns: Promise<unknown> = Promise.resolve()
@@ -63,25 +72,46 @@ function parse(text: string): Record | null {
     if (typeof value !== 'object' || value === null) {
       return null
     }
-    const { v, boot, at, r } = value as { v?: unknown; boot?: unknown; at?: unknown; r?: unknown }
+    const { v, boot, at, wall, r } = value as { v?: unknown; boot?: unknown; at?: unknown; wall?: unknown; r?: unknown }
     if (v !== 1 || typeof boot !== 'string' || typeof at !== 'number' || !Number.isFinite(at) || at <= 0) {
       return null
     }
-    return { boot, at, restarted: r === 1 }
+    if (typeof wall !== 'number' || !Number.isFinite(wall)) {
+      return null
+    }
+    return { boot, at, wall, restarted: r === 1 }
   } catch {
     return null
   }
 }
 
 async function write(record: Record): Promise<void> {
-  const text = JSON.stringify({ v: 1, boot: record.boot, at: record.at, ...(record.restarted ? { r: 1 } : {}) })
+  const text = JSON.stringify({
+    v: 1,
+    boot: record.boot,
+    at: record.at,
+    wall: record.wall,
+    ...(record.restarted ? { r: 1 } : {}),
+  })
   await Keychain.setGenericPassword('wait', text, { service: WAIT, ...STORE })
 }
 
-// Decided on the boot clock alone, which counts sleep and which nothing can set; the wall clock decides
-// nothing. A record from another boot, or one ahead of the clock, begins again from now, so a restart
-// never shortens a wait: with no identity on either side, a clock that restarts near zero reads behind
-// the record or runs the whole hour from wherever the record sits.
+// Whether `record` was written in the boot the clock reads now. Where the platform names its boots the
+// names decide. Where it names neither, the boot is told by its instant, the wall clock minus the boot
+// clock, so a moved wall clock can only make this boot read as another one, or, set to the exact instant
+// of the record's boot, as that boot, where the boot clock still has to run the whole wait.
+function sameBoot(record: Record, clock: { ms: number; boot: string }, wall: number): boolean {
+  if (record.boot !== '' || clock.boot !== '') {
+    return record.boot === clock.boot
+  }
+  return Math.abs(record.wall - record.at - (wall - clock.ms)) <= SAME_BOOT_MS
+}
+
+// Decided on the boot clock alone, which counts sleep and which nothing can set. A record from another
+// boot, or one ahead of the clock, begins again from now, so a restart never shortens a wait; one the
+// wall clock dates past its window is thrown away instead, so a restart never brings back a wait nobody
+// still asks for. The wall clock can only choose between those two, neither of which opens. A record
+// read past its window is removed, so no later boot finds it.
 async function phaseNow(): Promise<WaitPhase> {
   const stored = await Keychain.getGenericPassword({ service: WAIT })
   const record = stored === false ? null : parse(stored.password)
@@ -92,8 +122,13 @@ async function phaseNow(): Promise<WaitPhase> {
   if (clock === null) {
     throw new ClockUnreadable()
   }
-  if (record.boot !== clock.boot || clock.ms < record.at) {
-    await write({ boot: clock.boot, at: clock.ms, restarted: true })
+  const wall = Date.now()
+  if (!sameBoot(record, clock, wall) || clock.ms < record.at) {
+    if (wall - record.wall >= WAIT_MS + WINDOW_MS) {
+      await Keychain.resetGenericPassword({ service: WAIT })
+      return { phase: 'none', expired: true }
+    }
+    await write({ boot: clock.boot, at: clock.ms, wall, restarted: true })
     return { phase: 'running', leftMs: WAIT_MS, restarted: true }
   }
   const ran = clock.ms - record.at
@@ -103,6 +138,7 @@ async function phaseNow(): Promise<WaitPhase> {
   if (ran < WAIT_MS + WINDOW_MS) {
     return { phase: 'open', closesInMs: WAIT_MS + WINDOW_MS - ran }
   }
+  await Keychain.resetGenericPassword({ service: WAIT })
   return { phase: 'none', expired: true }
 }
 
@@ -121,7 +157,7 @@ export function startWait(): Promise<WaitPhase> {
     if (clock === null) {
       throw new ClockUnreadable()
     }
-    await write({ boot: clock.boot, at: clock.ms, restarted: false })
+    await write({ boot: clock.boot, at: clock.ms, wall: Date.now(), restarted: false })
     return { phase: 'running', leftMs: WAIT_MS, restarted: false }
   })
 }
