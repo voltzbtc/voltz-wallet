@@ -41,7 +41,7 @@ describe.each([
   })
 })
 
-// The control: the white the buttons drew before fails this line, so the check above can fail.
+// White, which the buttons drew before, fails the same line, so the check above is one that can fail.
 it('would refuse the white the orange used to carry', () => {
   expect(contrast('#ffffff', gradients.primary[1])).toBeLessThan(4.5)
 })
