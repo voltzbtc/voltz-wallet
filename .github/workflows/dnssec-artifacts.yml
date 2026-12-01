@@ -1,0 +1,259 @@
+name: dnssec-artifacts
+
+# Tests native/dnssec and builds its artifacts from Cargo.lock on GitHub's runners: the xcframework
+# (device, and simulator for arm64 and x86_64) on macOS, and libvoltz_dnssec.so for the four ABIs of
+# android/gradle.properties on Linux with the NDK the app builds with. No machine that builds the app
+# needs Rust. See docs/supply-chain.md.
+#
+# Every run uploads the artifacts with their SHA-256 for inspection. Only a push to main publishes
+# them as a GitHub release, named after the crate version and the commit, and nothing installs a
+# release until a reviewed commit pins its hashes in native/dnssec/artifacts.json.
+#
+# The iOS job links against the Breez SDK that package-lock.json pins, so a change of the lock runs it
+# too, to check the link beside a new SDK; such a change alone publishes nothing.
+on:
+  push:
+    paths:
+      - native/dnssec/**
+      - .github/workflows/dnssec-artifacts.yml
+      - package-lock.json
+  pull_request:
+    paths:
+      - native/dnssec/**
+      - .github/workflows/dnssec-artifacts.yml
+      - package-lock.json
+  # A manual run builds and checks, and never publishes.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # The toolchain the artifacts are built with; a change here is a change of artifact.
+  RUST_TOOLCHAIN: 1.97.1
+  CARGO_TERM_COLOR: never
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: native/dnssec
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --component rustfmt && rustup default "$RUST_TOOLCHAIN"
+      - run: cargo fmt --check
+      - run: cargo test --locked
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: the NDK the app builds with (android/build.gradle)
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;27.1.12297006" > /dev/null
+      - name: toolchain and targets
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal \
+            --target aarch64-linux-android --target armv7-linux-androideabi \
+            --target i686-linux-android --target x86_64-linux-android
+          rustup default "$RUST_TOOLCHAIN"
+      - name: build the four ABIs
+        working-directory: native/dnssec
+        # Each ABI is a shared library loaded on its own, so the crate's std stays inside it, and the
+        # Breez SDK's libraries keep theirs; nothing here needs the prelink the iOS job does.
+        run: |
+          set -euo pipefail
+          # Paths of the runner stay out of the binaries.
+          REMAP="--remap-path-prefix=$GITHUB_WORKSPACE=. --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=cargo"
+          BIN="$ANDROID_HOME/ndk/27.1.12297006/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          # minSdkVersion of android/build.gradle.
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$BIN/aarch64-linux-android24-clang"
+          export CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_LINKER="$BIN/armv7a-linux-androideabi24-clang"
+          export CARGO_TARGET_I686_LINUX_ANDROID_LINKER="$BIN/i686-linux-android24-clang"
+          export CARGO_TARGET_X86_64_LINUX_ANDROID_LINKER="$BIN/x86_64-linux-android24-clang"
+          OUT="$RUNNER_TEMP/out"
+          mkdir -p "$OUT"
+          # The JVM finds each external fun of VoltzDnssecLib by this name only at its first call, so a
+          # library that lacks one loads and then fails that call; every one is checked here.
+          JNI_SYMBOLS=$(sed -n 's/^ *external fun \([A-Za-z0-9_]*\)(.*/Java_app_usevoltz_dnssec_VoltzDnssecLib_\1/p' \
+            "$GITHUB_WORKSPACE/android/app/src/main/java/app/usevoltz/dnssec/VoltzDnssecLib.kt")
+          test "$(echo "$JNI_SYMBOLS" | wc -w)" -ge 2
+          echo "$JNI_SYMBOLS"
+          for pair in aarch64-linux-android:arm64-v8a armv7-linux-androideabi:armeabi-v7a \
+                      i686-linux-android:x86 x86_64-linux-android:x86_64; do
+            target="${pair%%:*}"
+            abi="${pair##*:}"
+            RUSTFLAGS="$REMAP -C link-arg=-Wl,-z,max-page-size=16384" \
+              cargo build --locked --release --lib --target "$target"
+            cp "target/$target/release/libvoltz_dnssec.so" "$OUT/libvoltz_dnssec-$abi.so"
+            # Every load segment aligned to 16 KB pages, as Google Play asks.
+            "$BIN/llvm-readelf" -lW "$OUT/libvoltz_dnssec-$abi.so" | awk '$1 == "LOAD" && $NF != "0x4000" { bad = 1 } END { exit bad }'
+            "$BIN/llvm-nm" -D --defined-only -j "$OUT/libvoltz_dnssec-$abi.so" > "$RUNNER_TEMP/symbols-$abi"
+            for symbol in $JNI_SYMBOLS; do
+              grep -qx "$symbol" "$RUNNER_TEMP/symbols-$abi" || { echo "$abi exports no $symbol" >&2; exit 1; }
+            done
+          done
+          (cd "$OUT" && sha256sum *.so | tee SHA256SUMS-android && ls -l)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dnssec-android
+          path: ${{ runner.temp }}/out/
+          retention-days: 14
+          if-no-files-found: error
+
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: toolchain and targets
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal \
+            --target aarch64-apple-ios --target aarch64-apple-ios-sim --target x86_64-apple-ios
+          rustup default "$RUST_TOOLCHAIN"
+      - name: build the xcframework
+        working-directory: native/dnssec
+        env:
+          # The app's deployment target (ios/VoltzWallet.xcodeproj).
+          IPHONEOS_DEPLOYMENT_TARGET: '15.1'
+        run: |
+          set -euo pipefail
+          REMAP="--remap-path-prefix=$GITHUB_WORKSPACE=. --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=cargo"
+          for target in aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios; do
+            RUSTFLAGS="$REMAP" cargo build --locked --release --lib --target "$target"
+          done
+          # The app links this next to the Breez SDK's own static Rust library, and the two std copies
+          # collide unless the crate's is made local to it (ios/prelink.sh).
+          mkdir -p prelinked/device prelinked/sim
+          ios/prelink.sh target/aarch64-apple-ios/release/libvoltz_dnssec.a ios \
+            prelinked/device/libvoltz_dnssec.a
+          ios/prelink.sh target/aarch64-apple-ios-sim/release/libvoltz_dnssec.a ios-simulator \
+            prelinked/sim-arm64.a
+          ios/prelink.sh target/x86_64-apple-ios/release/libvoltz_dnssec.a ios-simulator \
+            prelinked/sim-x86_64.a
+          lipo -create prelinked/sim-arm64.a prelinked/sim-x86_64.a \
+            -output prelinked/sim/libvoltz_dnssec.a
+          mkdir -p "$RUNNER_TEMP/out"
+          xcodebuild -create-xcframework \
+            -library prelinked/device/libvoltz_dnssec.a -headers include \
+            -library prelinked/sim/libvoltz_dnssec.a -headers include \
+            -output "$RUNNER_TEMP/out/VoltzDnssec.xcframework"
+      - name: the Breez SDK's xcframework, at the version package-lock.json pins
+        run: |
+          set -euo pipefail
+          read -r VERSION RESOLVED INTEGRITY < <(node -e '
+            const sdk = require("./package-lock.json").packages[process.argv[1]]
+            console.log(sdk.version, sdk.resolved, sdk.integrity)
+          ' node_modules/@breeztech/breez-sdk-spark-react-native)
+          mkdir -p "$RUNNER_TEMP/breez"
+          cd "$RUNNER_TEMP/breez"
+          curl -fsSL "$RESOLVED" -o package.tgz
+          ACTUAL="sha512-$(openssl dgst -sha512 -binary package.tgz | base64 | tr -d '\n')"
+          if [ "$ACTUAL" != "$INTEGRITY" ]; then
+            echo "the package hashes to $ACTUAL, package-lock.json pins $INTEGRITY" >&2
+            exit 1
+          fi
+          # The hash the package's own postinstall checks its iOS artifacts against.
+          tar -xzf package.tgz package/package.json
+          IOS_SHA=$(node -p 'require("./package/package.json").checksums.ios')
+          curl -fsSL -o ios-artifacts.zip \
+            "https://github.com/breez/breez-sdk-spark-react-native/releases/download/$VERSION/ios-artifacts.zip"
+          echo "$IOS_SHA  ios-artifacts.zip" | shasum -a 256 -c
+          unzip -q ios-artifacts.zip
+          echo "Breez SDK $VERSION"
+          ls build/RnBreezSdkSpark.xcframework
+      - name: link a probe with the Breez SDK, for the device and the simulator
+        working-directory: native/dnssec
+        env:
+          IPHONEOS_DEPLOYMENT_TARGET: '15.1'
+        run: |
+          ios/link-check.sh "$RUNNER_TEMP/out/VoltzDnssec.xcframework" \
+            "$RUNNER_TEMP/breez/build/RnBreezSdkSpark.xcframework" "$RUNNER_TEMP/probe"
+      - name: run the probe on a simulator
+        working-directory: native/dnssec
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          UDID=$(xcrun simctl list devices available -j \
+            | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b > /dev/null
+          xcrun simctl spawn "$UDID" "$RUNNER_TEMP/probe/probe-ios-arm64_x86_64-simulator-arm64" \
+            simple dnssec_proof_tests.bitcoin.ninja "$PWD/tests/vectors/simple.hex" | tee "$RUNNER_TEMP/run.txt"
+          xcrun simctl shutdown "$UDID"
+          # The BIP's proof expired in 2025, and verify answers so only after every signature checks.
+          grep -qx 'verify {"error":"expired"}' "$RUNNER_TEMP/run.txt"
+          grep -q '^breez contract [1-9]' "$RUNNER_TEMP/run.txt"
+      - name: archive the xcframework
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/out"
+          tar -czf VoltzDnssec.xcframework.tar.gz VoltzDnssec.xcframework
+          rm -rf VoltzDnssec.xcframework
+          shasum -a 256 VoltzDnssec.xcframework.tar.gz | tee SHA256SUMS-ios
+          ls -l
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dnssec-ios
+          path: ${{ runner.temp }}/out/
+          retention-days: 14
+          if-no-files-found: error
+
+  publish:
+    # Releases come from main alone; a branch or a pull request only builds.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [test, android, ios]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          # A push that moves only package-lock.json ran to check the link beside the SDK it pins; the
+          # crate built is the one already released, so it adds no release. A before commit that is not
+          # there, as after a forced push, compares as a change.
+          if git diff --quiet "$BEFORE" "$GITHUB_SHA" -- native/dnssec .github/workflows/dnssec-artifacts.yml; then
+            echo "nothing in native/dnssec or this workflow changed since $BEFORE, so no release"
+            exit 0
+          fi
+          # Setup downloads from the repository the manifest names, so the release goes there or
+          # nowhere; __tests__/dnssecArtifacts.test.ts holds this line.
+          GH_REPO=$(jq -r .repository native/dnssec/artifacts.json)
+          if [ "$GH_REPO" != "$GITHUB_REPOSITORY" ]; then
+            echo "native/dnssec/artifacts.json names $GH_REPO, this run is in $GITHUB_REPOSITORY" >&2
+            exit 1
+          fi
+          export GH_REPO
+          VERSION=$(sed -n 's/^version = "\(.*\)"$/\1/p' native/dnssec/Cargo.toml | head -1)
+          TAG="dnssec-$VERSION-${GITHUB_SHA::7}"
+          mkdir dist
+          gh run download "$GITHUB_RUN_ID" -n dnssec-android -D dist
+          gh run download "$GITHUB_RUN_ID" -n dnssec-ios -D dist
+          (cd dist && cat SHA256SUMS-android SHA256SUMS-ios > SHA256SUMS && sha256sum -c SHA256SUMS)
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" \
+            --notes "native/dnssec $VERSION built from $GITHUB_SHA by run $GITHUB_RUN_ID. Pin the hashes in SHA256SUMS in native/dnssec/artifacts.json to use it." \
+            dist/*.so dist/VoltzDnssec.xcframework.tar.gz dist/SHA256SUMS

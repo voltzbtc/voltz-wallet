@@ -78,6 +78,7 @@ import {
   type InputType,
   type PaymentRequestSource,
   type BitcoinAddressDetails,
+  type SparkAddressDetails,
   type ConversionEstimate,
   type LightningAddressDetails,
   type Bolt11InvoiceDetails,
@@ -131,6 +132,7 @@ import { PRIMARY_ID, loadPassphraseFor, loadSeedFor } from './seed'
 import { ReceiveHeldByExit, SparkNameReadTimeout, SpendHeldByExit, errorKind, sdkWords } from './errors'
 import { exitHoldOnSigner } from './exitHold'
 import { couldBeAddress, defaultAddressDescription, lnurlText, randomUsername } from './lnaddress'
+import { bip353DnsFirst, proveName } from './bip353'
 import { ensureRegistered, getActiveWalletId } from './walletRegistry'
 import { fingerprintFromMnemonicAsync } from './fingerprint'
 import { STABLE_BALANCE_LABEL, USDB } from './tokens'
@@ -1380,9 +1382,21 @@ const LNURL_UNREAD = /error calling lnurl endpoint: (?:timeout|request|connect|b
 // reach all end in the same "invalid input" (parse_bip_353 answers None for each).
 const BIP353_RECORD_UNREAD = /^bip-21 error: /
 
+// A record this device proved and the SDK could not read as a payment request, which is a fact about
+// the name whatever the connection is.
+class NameRecordUnread extends Error {
+  constructor() {
+    super('name record unread')
+    this.name = 'NameRecordUnread'
+  }
+}
+
 function kindOfRefusal(cause: unknown, input: string): SparkDestinationKind {
   if (cause instanceof SparkNameReadTimeout) {
     return 'timedOut'
+  }
+  if (cause instanceof NameRecordUnread) {
+    return 'nameUnverified'
   }
   const words = sdkWords(cause)
   if (readsAsName(input) && BIP353_RECORD_UNREAD.test(words)) {
@@ -1391,21 +1405,44 @@ function kindOfRefusal(cause: unknown, input: string): SparkDestinationKind {
   return LNURL_UNREAD.test(words) ? 'unread' : 'other'
 }
 
-// A name reads the lightning address at its domain first, which waits up to 60 s, and only when that
-// answers nothing the BIP-353 record, through a DNSSEC proof over plain TCP to 1.1.1.1 with no time
-// limit of its own (parse_core and parse_bip_353, input/parser/mod.rs at 0.29.0). So the reads of one
-// name share one parse for NAME_READ_KEPT_MS: Classify, the review and the LNURL step each ask, and the
-// name costs one LNURL request and one proof. A read that has not answered within NAME_READ_LIMIT_MS
-// counts as unread for the one who asked, and keeps running for the next ask; a failed read is never
-// kept, so the next ask reads again. Other text parses offline, or as a URL whose answer is a handle.
+// A name is read in two parts. First its BIP-353 record, proved on the device within NAME_DNS_LIMIT_MS
+// (bip353.ts), and the SDK's parse of exactly the text proved, which reads offline. A live invoice
+// there pays before the lightning address is asked. Otherwise the SDK parses the name itself, which
+// asks the lightning address at its domain first, waiting up to 60 s, and only when that answers
+// nothing reads the record again, through its own DNSSEC proof over plain TCP to 1.1.1.1 with no time
+// limit (parse_core and parse_bip_353, input/parser/mod.rs at 0.29.0). That parse never starts before
+// the record's read ends, and what the record offers after the lightning address still pays when the
+// parse fails or runs past NAME_READ_LIMIT_MS. A record that is absent or not proved is never read:
+// the SDK is handed the name, as every read was before the device proved records.
+//
+// The reads of one name are kept together for NAME_READ_KEPT_MS, or less when a proved record's chain
+// allows less: Classify, the review and the LNURL step each ask, and the name costs one proof, one
+// LNURL request and one SDK proof. Which leg pays is chosen on each ask, since an invoice runs out. A
+// read past NAME_READ_LIMIT_MS counts as unread for the one who asked and keeps running for the next
+// ask; a parse of the name that fails is never kept, so the next ask reads again. Other text parses
+// offline, or as a URL whose answer is a handle.
 const NAME_READ_LIMIT_MS = 10_000
 const NAME_READ_KEPT_MS = 60_000
 // Every text typed with an @ that can be an address is a read, so the kept ones are capped. Send asks
 // at most once per typing pause (400 ms), which holds at most 25 reads awaited within NAME_READ_LIMIT_MS.
 const NAME_READS_KEPT_MAX = 32
 
-// `waiting` counts the asks still awaiting the read, each for at most NAME_READ_LIMIT_MS.
-type NameRead = { sdk: BreezSdkInterface; at: number; read: Promise<InputType>; waiting: number }
+// The name and the SDK's parse of the record proved for it, null when the SDK does not read the record
+// as a BIP-21. `until` is when the record stops being usable, by the cache limit of its chain or its
+// proof's window, which binds every ask, the one that waited longest included.
+type ProvedName = { name: string; parsed: InputType | null; until: number }
+
+// `until` is when the read stops being kept. `name` is the SDK's parse of the name, started on the
+// first ask that needs it. `waiting` counts the asks still awaiting the read, each for at most
+// NAME_READ_LIMIT_MS.
+type NameRead = {
+  sdk: BreezSdkInterface
+  at: number
+  until: number
+  proved: Promise<ProvedName | null>
+  name: Promise<InputType> | null
+  waiting: number
+}
 const nameReads = new Map<string, NameRead>()
 
 // Jest keeps one module and one SDK double across a file's cases, so a case starts with no read kept.
@@ -1417,13 +1454,13 @@ export function __nameReadsKeptForTests(): number {
   return nameReads.size
 }
 
-// Room for one more kept read, made on each new read. A read past NAME_READ_KEPT_MS that nobody awaits
-// goes, since the next ask would read again anyway, then the oldest that nobody awaits. A read someone
+// Room for one more kept read, made on each new read. A read past its time that nobody awaits goes,
+// since the next ask would read again anyway, then the oldest that nobody awaits. A read someone
 // awaits stays, or the next ask for its text would start a second parse, so with every kept read
 // awaited there is no room and the new read answers its own ask unkept.
 function roomForNameRead(now: number): boolean {
   for (const [text, kept] of nameReads) {
-    if (kept.waiting === 0 && now - kept.at >= NAME_READ_KEPT_MS) {
+    if (kept.waiting === 0 && now >= kept.until) {
       nameReads.delete(text)
     }
   }
@@ -1442,49 +1479,129 @@ function readsAsName(input: string): boolean {
   return input.includes('@') && !isBitcoinUri(input) && couldBeAddress(input)
 }
 
-function parseDestination(destination: string): Promise<InputType> {
-  const sdk = requireSdk()
-  const input = paymentInput(destination)
-  if (!readsAsName(input)) {
-    return sdk.parse(input)
+// What a destination reads as. `recordOf` names the name whose record this device proved when `parsed`
+// is the SDK's parse of that record, which carries no name of its own (parse_bip_21 sets none).
+type DestinationRead = { parsed: InputType; recordOf?: string }
+
+async function proveRecord(sdk: BreezSdkInterface, input: string, read: NameRead): Promise<ProvedName | null> {
+  if (!bip353DnsFirst()) {
+    return null
   }
+  const record = await proveName(input)
+  if (!record) {
+    return null
+  }
+  // BIP-353 keeps a record no longer than the lowest TTL in its chain, nor past its proof's window.
+  const until = Math.min(read.until, read.at + record.maxCacheTtl * 1000, record.expires * 1000)
+  read.until = until
+  try {
+    const parsed = await sdk.parse(record.uri)
+    return { name: input, parsed: parsed.tag === 'Bip21' ? parsed : null, until }
+  } catch (cause) {
+    // Only the SDK's refusal of the text as a BIP-21 is a fact about the record. Any other failure, an
+    // SDK torn down mid read among them, says nothing of it, so the name is read as with no record.
+    return BIP353_RECORD_UNREAD.test(sdkWords(cause)) ? { name: input, parsed: null, until } : null
+  }
+}
+
+function keptNameRead(sdk: BreezSdkInterface, input: string): NameRead {
   const now = Date.now()
-  let kept = nameReads.get(input)
-  if (!kept || kept.sdk !== sdk || now - kept.at >= NAME_READ_KEPT_MS) {
-    nameReads.delete(input)
-    const read = sdk.parse(input)
-    const entry: NameRead = { sdk, at: now, read, waiting: 0 }
-    if (roomForNameRead(now)) {
-      nameReads.set(input, entry)
-    }
-    read.catch(() => {
-      if (nameReads.get(input) === entry) {
+  const kept = nameReads.get(input)
+  if (kept && kept.sdk === sdk && now < kept.until) {
+    return kept
+  }
+  nameReads.delete(input)
+  const read: NameRead = {
+    sdk,
+    at: now,
+    until: now + NAME_READ_KEPT_MS,
+    proved: Promise.resolve(null),
+    name: null,
+    waiting: 0,
+  }
+  read.proved = proveRecord(sdk, input, read)
+  if (roomForNameRead(now)) {
+    nameReads.set(input, read)
+  }
+  return read
+}
+
+function parseOfName(read: NameRead, input: string): Promise<InputType> {
+  if (!read.name) {
+    const parse = read.sdk.parse(input)
+    read.name = parse
+    parse.catch(() => {
+      if (nameReads.get(input) === read) {
         nameReads.delete(input)
       }
     })
-    kept = entry
   }
-  const asked = kept
-  asked.waiting += 1
-  return withinNameLimit(asked.read).finally(() => {
-    asked.waiting -= 1
-  })
+  return read.name
 }
 
-async function withinNameLimit(read: Promise<InputType>): Promise<InputType> {
-  const answer = await answerWithin(read, NAME_READ_LIMIT_MS)
-  if (answer === null) {
-    throw new SparkNameReadTimeout()
+// After the lightning address, a proved record still pays with what it offers, and one the SDK could not
+// read refuses the name in its own words. Without one, the parse's own failure stands.
+function recordAfterLnurl(proved: ProvedName | null, cause: unknown): DestinationRead {
+  if (!proved) {
+    throw cause
   }
-  return answer
+  if (!proved.parsed) {
+    throw new NameRecordUnread()
+  }
+  return { parsed: proved.parsed, recordOf: proved.name }
 }
 
-// Any `bitcoin:` text parses as Bip21, an address alone included, and so does a BIP-353 name, so the
-// kind of one is the kind of the leg Send would pay, and a code the scanner hands on is the one Send pays.
+async function readName(sdk: BreezSdkInterface, input: string): Promise<DestinationRead> {
+  const deadline = Date.now() + NAME_READ_LIMIT_MS
+  const read = keptNameRead(sdk, input)
+  read.waiting += 1
+  try {
+    const answered = await answerWithin(read.proved, deadline - Date.now())
+    // Read at each use, since the name's own read can outlast the record's limit.
+    const usable = () => (answered && Date.now() < answered.until ? answered : null)
+    const proved = usable()
+    if (proved?.parsed && liveBolt11Of(bip21DetailsOf(proved.parsed).paymentMethods)) {
+      return { parsed: proved.parsed, recordOf: proved.name }
+    }
+    let answer: InputType | null
+    try {
+      answer = await answerWithin(parseOfName(read, input), deadline - Date.now())
+    } catch (cause) {
+      return recordAfterLnurl(usable(), cause)
+    }
+    return answer === null ? recordAfterLnurl(usable(), new SparkNameReadTimeout()) : { parsed: answer }
+  } finally {
+    read.waiting -= 1
+  }
+}
+
+async function parseDestination(destination: string): Promise<DestinationRead> {
+  const sdk = requireSdk()
+  const input = paymentInput(destination)
+  if (!readsAsName(input)) {
+    return { parsed: await sdk.parse(input) }
+  }
+  return readName(sdk, input)
+}
+
+// The leg Send would pay for what a destination reads as, or null for a kind that is no BIP-21. Any
+// `bitcoin:` text parses as Bip21, an address alone included, and so does a name's record, so the kind
+// of one is the kind of the leg Send would pay, and a code the scanner hands on is the one Send pays.
+function legOfRead(read: DestinationRead, input: string): SparkDestinationInfo | null {
+  const { parsed, recordOf } = read
+  if (parsed.tag !== 'Bip21') {
+    return null
+  }
+  if (recordOf !== undefined) {
+    return recordLeg(parsed, () => recordOf)
+  }
+  return readsAsName(input) ? recordLeg(parsed, bip353NameOf) : bip21Leg(parsed)
+}
+
 export async function sparkClassify(destination: string): Promise<SparkDestinationKind> {
   try {
-    const parsed = await parseDestination(destination)
-    return parsed.tag === 'Bip21' ? bip21Leg(parsed).kind : kindOfInput(parsed)
+    const read = await parseDestination(destination)
+    return legOfRead(read, paymentInput(destination))?.kind ?? kindOfInput(read.parsed)
   } catch (cause) {
     return kindOfRefusal(cause, paymentInput(destination))
   }
@@ -1601,12 +1718,16 @@ export type SparkDestinationInfo = {
   /** A unified URI's Lightning invoice ran out and `resolved` is the on-chain leg beside it, which is
    *  slower and may belong to the request that expired, so the screen pays it only when asked to. */
   expiredInvoice?: true
-  /** The BIP-353 name the chosen leg came from, as typed, read from that leg's own source. Set only
-   *  when the SDK proved the record, since it sets the source only then. */
+  /** The BIP-353 name the chosen leg came from, as typed. Set only when its record was proved: by the
+   *  SDK, read from that leg's own source, or on the device, carried beside the record's parse. */
   bip353Name?: string
   /** A BIP-353 record that also lists a BOLT12 offer, which this SDK cannot pay, beside the on-chain
    *  leg chosen, so the review says why the payment goes on-chain. */
   skippedOffer?: true
+  /** The leg is the Spark address of a name's record, chosen since neither an invoice nor the lightning
+   *  address pays, whatever else the record lists, so the review says the receiver will see this
+   *  wallet's Spark address. */
+  paysRecordSpark?: true
   routes?: SparkCrossChainRoute[]
 }
 
@@ -1624,6 +1745,87 @@ function sourceOf(method: { tag: string; inner?: unknown }): PaymentRequestSourc
 function bip353NameOf(method: { tag: string; inner?: unknown } | undefined): string | undefined {
   const name = method ? sourceOf(method)?.bip353Address : undefined
   return name ? name : undefined
+}
+
+const bip21DetailsOf = (parsed: { inner?: unknown }): Bip21Details => (parsed.inner as readonly [Bip21Details])[0]
+
+type Method = { tag: string; inner?: unknown }
+
+function onMainnet(method: Method): boolean {
+  const details = (method.inner as readonly [{ network?: BitcoinNetwork }] | undefined)?.[0]
+  return details?.network === BitcoinNetwork.Bitcoin
+}
+
+// A mainnet invoice that has not run out.
+function liveBolt11Of(methods: readonly Method[]): Bolt11InvoiceDetails | undefined {
+  for (const method of methods) {
+    if (method.tag !== 'Bolt11Invoice' || !onMainnet(method)) {
+      continue
+    }
+    const invoice = (method.inner as readonly [Bolt11InvoiceDetails])[0]
+    if (Date.now() < (Number(invoice.timestamp) + Number(invoice.expiry)) * 1000) {
+      return invoice
+    }
+  }
+  return undefined
+}
+
+// A name's record pays by the first of these it lists on mainnet: a live invoice, the lightning address
+// (asked apart, between the two, by readName), the Spark address, a silent payment address, an address
+// on-chain. Paying by Spark hands the receiver this wallet's Spark identity, so it comes after both
+// Lightning legs. A Spark invoice is passed over, since what it bills a static record cannot carry,
+// an offer since this SDK has no BOLT12 send (0.29.0), and an invoice that ran out in silence, since
+// the warning that one expired is for someone who pasted it. `nameOf` says whose record a leg is of.
+function recordLeg(parsed: { inner?: unknown }, nameOf: (method: Method) => string | undefined): SparkDestinationInfo {
+  const details = bip21DetailsOf(parsed)
+  const methods = details.paymentMethods
+  const amount = details.amountSat === undefined ? undefined : Number(details.amountSat)
+  const named = (method: Method) => {
+    const bip353Name = nameOf(method)
+    return bip353Name ? { bip353Name } : {}
+  }
+
+  const bolt11 = liveBolt11Of(methods)
+  if (bolt11) {
+    const method = methods.find(m => m.tag === 'Bolt11Invoice' && (m.inner as readonly [Bolt11InvoiceDetails])[0] === bolt11)
+    return { kind: 'bolt11', resolved: bolt11.invoice.bolt11, ...(method ? named(method) : {}) }
+  }
+
+  const spark = methods.find(m => m.tag === 'SparkAddress' && onMainnet(m))
+  if (spark) {
+    return {
+      kind: 'sparkAddress',
+      // Bech32m is one case, so an address in capitals is taken in lower case, as from a QR code.
+      resolved: (spark.inner as readonly [SparkAddressDetails])[0].address.toLowerCase(),
+      requestedAmount: amount,
+      ...named(spark),
+      paysRecordSpark: true,
+    }
+  }
+
+  const silent = methods.find(m => m.tag === 'SilentPaymentAddress' && onMainnet(m))
+  const onchain = silent ?? methods.find(m => m.tag === 'BitcoinAddress' && onMainnet(m))
+  const offer = methods.find(m => m.tag === 'Bolt12Offer')
+  if (onchain) {
+    const name = named(onchain)
+    const skipped = offer && name.bip353Name ? { skippedOffer: true as const } : {}
+    return {
+      kind: onchain === silent ? 'silentPaymentAddress' : 'bitcoinAddress',
+      resolved: (onchain.inner as readonly [BitcoinAddressDetails])[0].address,
+      requestedAmount: amount,
+      ...name,
+      ...skipped,
+    }
+  }
+  const nameOfRecord = methods.map(nameOf).find(Boolean)
+  if (nameOfRecord && offer) {
+    return { kind: 'offerOnly', bip353Name: nameOfRecord }
+  }
+  const foreign = methods.some(m => m.tag !== 'Bolt12Offer' && m.tag !== 'SparkInvoice' && !onMainnet(m))
+  if (foreign) {
+    return { kind: 'wrongNetwork' }
+  }
+  return nameOfRecord ? { kind: 'nameUnpayable', bip353Name: nameOfRecord } : { kind: 'other' }
 }
 
 // A unified BIP-21 carries several rails. They are tried cheapest and most instant first, Spark before a
@@ -1703,19 +1905,21 @@ function bip21Leg(parsed: { inner?: unknown }): SparkDestinationInfo {
 }
 
 export async function sparkInspectDestination(destination: string): Promise<SparkDestinationInfo> {
-  let parsed
+  let read
   try {
-    parsed = await parseDestination(destination)
+    read = await parseDestination(destination)
   } catch (cause) {
     return { kind: kindOfRefusal(cause, paymentInput(destination)) }
   }
+  const leg = legOfRead(read, paymentInput(destination))
+  if (leg) {
+    return leg
+  }
+  const { parsed } = read
   const kind = kindOfInput(parsed)
   if (parsed.tag === 'SilentPaymentAddress' && kind === 'silentPaymentAddress') {
     // The SDK's lowercase form, since a QR code carries these in capitals and the review groups them.
     return { kind, resolved: silentPaymentDetails(parsed).address }
-  }
-  if (parsed.tag === 'Bip21') {
-    return bip21Leg(parsed)
   }
   if (parsed.tag === 'SparkInvoice') {
     // The SDK rejects a send whose tokenIdentifier disagrees with the invoice, so the asset comes from here.
@@ -2313,7 +2517,7 @@ const lnurlPayPrepared = new Map<string, PrepareLnurlPayResponse>()
 let lnurlHandleSeq = 0
 
 export async function sparkParseLnurlPay(destination: string): Promise<SparkLnurlPay> {
-  const parsed = await parseDestination(destination)
+  const { parsed } = await parseDestination(destination)
   // A lightning address parses as `LightningAddress` and nests its pay request under `.payRequest`,
   // not as `LnurlPay`. Both kinds reach here, so both must be accepted.
   let details: LnurlPayRequestDetails

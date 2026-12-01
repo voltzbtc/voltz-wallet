@@ -292,15 +292,30 @@ app's key as well as to the IP address they come from.
 
 ## Paying a BIP-353 name
 
-Paying a name such as `₿ana@example.com`, or saving it as a contact, makes the SDK ask the name's own
-domain first, with an HTTPS GET to `https://example.com/.well-known/lnurlp/ana` that tells that
-server the device's IP address and the name being asked about. When that answers nothing, the SDK
-looks up `ana.user._bitcoin-payment.example.com` itself, and proves it with DNSSEC, by DNS queries to
-1.1.1.1 (Cloudflare) over plain TCP on port 53. That traffic is not encrypted: Cloudflare, the
-network the device is on and anyone on the path between see which name is being paid, and when,
-from the device's IP address. The domain's own DNS servers may see the lookup too, through
-Cloudflare. The project runs nothing on this path and receives nothing of it. What the record lists
-is public, and the address the SDK resolves it to is what the review shows before anything is sent.
+Paying a name such as `₿ana@example.com`, or saving it as a contact, first asks Cloudflare's
+DNS-over-HTTPS resolver (`cloudflare-dns.com`) for the record at `ana.user._bitcoin-payment.example.com`
+and the DNSSEC chain above it. That traffic is encrypted to Cloudflare, which sees which name is being
+paid, when, and from which IP address; the network the device is on sees only that it talks to
+Cloudflare. The device proves the chain itself, from the root zone's keys, with the verifier the SDK
+runs (`native/dnssec`), and takes nothing on the resolver's word, so the resolver can withhold a
+record but not make the device pay one the name's owner did not sign. A record that is withheld or
+fails its proof sends the payment down the path below, as if the name had none. A build without the
+verifier asks no resolver.
+
+When the record lists a Lightning invoice still valid, the payment goes to it and nothing else is
+asked. Otherwise the SDK asks the name's own domain, with an HTTPS GET to
+`https://example.com/.well-known/lnurlp/ana` that tells that server the device's IP address and the
+name being asked about. When that answers nothing, the SDK looks up the record again itself and
+proves it with DNSSEC, by DNS queries to 1.1.1.1 (Cloudflare) over plain TCP on port 53. That traffic
+is not encrypted: Cloudflare, the network the device is on and anyone on the path between see which
+name is being paid, and when, from the device's IP address. The domain's own DNS servers may see the
+lookups too, through Cloudflare.
+
+The record's Spark address is paid only when neither the invoice nor the lightning address pays. A
+Spark transfer shows the receiver the paying wallet's Spark identity, the key its Spark address is
+made from, and with it whatever Spark shows publicly for that key; the review says so before anything
+is sent. The project runs nothing on this path and receives nothing of it. What the record lists is
+public, and the address the app pays is what the review shows before anything is sent.
 
 ## Spark private mode
 

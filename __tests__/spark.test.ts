@@ -2725,7 +2725,7 @@ describe('sparkInspectDestination', () => {
   // Expiry far in the future so the validity check never flakes against wall-clock time.
   const liveBolt11 = (bolt11: string) => ({
     tag: 'Bolt11Invoice',
-    inner: [{ invoice: { bolt11 }, timestamp: 0n, expiry: 99_999_999_999n }],
+    inner: [{ invoice: { bolt11 }, network: BitcoinNetwork.Bitcoin, timestamp: 0n, expiry: 99_999_999_999n }],
   })
 
   test('a unified BIP21 prefers the Spark leg (free, instant) over Lightning and on-chain', async () => {
@@ -2873,21 +2873,28 @@ describe('sparkInspectDestination', () => {
     })
     const source = (bip21Uri: string) => ({ bip21Uri, bip353Address: 'alice@voltz.app' })
 
-    test('carrying a Spark address resolves to it', async () => {
+    // Neither an invoice nor the lightning address pays, so the review says what Spark shows the receiver.
+    test('carrying only a Spark address resolves to it, saying what it shows', async () => {
       const uri = 'bitcoin:?spark=spark1alice'
-      sdk.parse.mockResolvedValue(fromName(uri, []))
+      sdk.parse.mockResolvedValue(
+        fromName(uri, [
+          { tag: 'SparkAddress', inner: [{ address: 'spark1alice', network: BitcoinNetwork.Bitcoin, source: source(uri) }] },
+        ]),
+      )
 
       expect(await sparkInspectDestination('₿alice@voltz.app')).toEqual({
         kind: 'sparkAddress',
         resolved: 'spark1alice',
         requestedAmount: undefined,
+        bip353Name: 'alice@voltz.app',
+        paysRecordSpark: true,
       })
     })
 
     test('carrying only an on-chain address resolves to it', async () => {
       const uri = 'bitcoin:bc1qalice'
       sdk.parse.mockResolvedValue(
-        fromName(uri, [{ tag: 'BitcoinAddress', inner: [{ address: 'bc1qalice', source: source(uri) }] }]),
+        fromName(uri, [{ tag: 'BitcoinAddress', inner: [{ address: 'bc1qalice', network: BitcoinNetwork.Bitcoin, source: source(uri) }] }]),
       )
 
       expect(await sparkInspectDestination('₿alice@voltz.app')).toEqual({
@@ -2959,13 +2966,14 @@ describe('sparkInspectDestination', () => {
     test('names the Spark leg from its own method, and the invoice leg from its invoice', async () => {
       const uri = 'bitcoin:?spark=spark1alice'
       sdk.parse.mockResolvedValueOnce(
-        fromName(uri, [{ tag: 'SparkAddress', inner: [{ address: 'spark1alice', source: source(uri) }] }]),
+        fromName(uri, [{ tag: 'SparkAddress', inner: [{ address: 'spark1alice', network: BitcoinNetwork.Bitcoin, source: source(uri) }] }]),
       )
       expect(await sparkInspectDestination('alice@voltz.app')).toEqual({
         kind: 'sparkAddress',
         resolved: 'spark1alice',
         requestedAmount: undefined,
         bip353Name: 'alice@voltz.app',
+        paysRecordSpark: true,
       })
 
       __forgetNameReadsForTests()
@@ -2974,7 +2982,14 @@ describe('sparkInspectDestination', () => {
         fromName(invoiceUri, [
           {
             tag: 'Bolt11Invoice',
-            inner: [{ invoice: { bolt11: 'lnbc1alice', source: source(invoiceUri) }, timestamp: 0n, expiry: 99_999_999_999n }],
+            inner: [
+              {
+                invoice: { bolt11: 'lnbc1alice', source: source(invoiceUri) },
+                network: BitcoinNetwork.Bitcoin,
+                timestamp: 0n,
+                expiry: 99_999_999_999n,
+              },
+            ],
           },
         ]),
       )
@@ -2989,7 +3004,10 @@ describe('sparkInspectDestination', () => {
       const uri = 'bitcoin:?lightning=lnbc1old'
       sdk.parse.mockResolvedValue(
         fromName(uri, [
-          { tag: 'Bolt11Invoice', inner: [{ invoice: { bolt11: 'lnbc1old', source: source(uri) }, timestamp: 0n, expiry: 1n }] },
+          {
+            tag: 'Bolt11Invoice',
+            inner: [{ invoice: { bolt11: 'lnbc1old', source: source(uri) }, network: BitcoinNetwork.Bitcoin, timestamp: 0n, expiry: 1n }],
+          },
         ]),
       )
 

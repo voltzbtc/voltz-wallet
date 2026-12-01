@@ -632,7 +632,8 @@
     "nameOffersOnly": "Bu ad yalnızca Lightning tekliflerini (BOLT12) kabul ediyor ve Voltz bunları henüz ödeyemiyor. Bir fatura ya da Bitcoin adresi iste.",
     "nameUnpayable": "Bu ad, Voltz'un desteklediği bir ödeme yolu sunmuyor. Bir fatura ya da Bitcoin adresi iste.",
     "nameUnverified": "Voltz bu ada nasıl ödeme yapılacağını doğrulayamadı, bu yüzden gönderim yapmayacak.",
-    "nameOffersOnchain": "Bu ad bir Lightning teklifi (BOLT12) de kabul ediyor, ancak Voltz bunu henüz ödeyemiyor; bu yüzden bu ödeme Bitcoin ağı üzerinden gidecek."
+    "nameOffersOnchain": "Bu ad bir Lightning teklifi (BOLT12) de kabul ediyor, ancak Voltz bunu henüz ödeyemiyor; bu yüzden bu ödeme Bitcoin ağı üzerinden gidecek.",
+    "namePaysSpark": "Bu ödeme Spark üzerinden gidecek, bu yüzden alan kişi cüzdanınızın Spark adresini görecek."
   },
   "errors": {
     "insufficientFunds": "Tamamlamak için yeterli bakiye yok.",

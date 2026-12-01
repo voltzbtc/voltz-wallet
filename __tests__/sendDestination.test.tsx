@@ -789,6 +789,60 @@ describe('a BIP-353 name', () => {
     expect(texts(tree)).not.toContain(i18n.t('send.nameOffersOnchain'))
   })
 
+  // The record's Spark address hands the receiver this wallet's Spark address, which the review says
+  // before anything is confirmed, and pays the address the record listed.
+  test('a name paid by its Spark address says what the receiver will see', async () => {
+    const spark = 'spark1mattrecord'
+    const tree = await reviewOf(named({ kind: 'sparkAddress', resolved: spark, paysRecordSpark: true }))
+
+    expect(texts(tree)).toContain(heading)
+    expect(texts(tree)).toContain(i18n.t('send.namePaysSpark'))
+    expect(tree.root.findByType(ChunkedAddress).props.value).toBe(spark)
+  })
+
+  test('with no Spark address chosen the Spark line is absent', async () => {
+    const tree = await reviewOf(named({ skippedOffer: true }))
+
+    expect(texts(tree)).not.toContain(i18n.t('send.namePaysSpark'))
+  })
+
+  test('another destination takes the Spark line away', async () => {
+    const tree = await reviewOf(named({ kind: 'sparkAddress', resolved: 'spark1mattrecord', paysRecordSpark: true }))
+    inspect.mockResolvedValue({ kind: 'bolt11', resolved: 'lnbc1x' })
+    mockRouteParams = { destination: 'lnbc1x', picked: 2 }
+    await ReactTestRenderer.act(async () => tree.update(<SendSpark />))
+    await settle()
+
+    expect(texts(tree)).not.toContain(i18n.t('send.namePaysSpark'))
+  })
+
+  // A record's amount pays as named: the keypad never opens, and what is prepared and then confirmed
+  // is the leg's requested amount, on the Spark leg and on-chain alike.
+  const onchainQuote: SparkSendQuote = {
+    handle: 'record',
+    amount: 12_345,
+    fee: undefined,
+    onchainFees: {
+      fast: { minerSat: 1200, sparkSat: 930, totalSat: 2130 },
+      medium: { minerSat: 780, sparkSat: 930, totalSat: 1710 },
+      slow: { minerSat: 400, sparkSat: 930, totalSat: 1330 },
+      estimate: false,
+    },
+  }
+  test.each<[string, Partial<SparkDestinationInfo>, SparkSendQuote]>([
+    ['Spark', { kind: 'sparkAddress', resolved: 'spark1mattrecord', paysRecordSpark: true }, { handle: 'record', amount: 12_345, fee: 0 }],
+    ['on-chain', { kind: 'bitcoinAddress', resolved: MATT_ADDRESS }, onchainQuote],
+  ])('the %s leg pays the amount the record names, with the keypad skipped', async (_leg, leg, quote) => {
+    jest.mocked(sparkPrepareSend).mockResolvedValue(quote)
+    jest.mocked(sparkConfirmSend).mockResolvedValue('complete')
+    const tree = await reviewOf(named({ ...leg, requestedAmount: 12_345 }))
+
+    expect(prepared()).toEqual([[leg.resolved, 12_345, undefined]])
+    expect(tree.root.findByType(AmountSheet).props.visible).toBe(false)
+    await press(tree, i18n.t('send.confirm'))
+    expect(jest.mocked(sparkConfirmSend).mock.calls.map(([handle]) => handle)).toEqual(['record'])
+  })
+
   test('another destination takes the name and the line away', async () => {
     const tree = await reviewOf(named({ skippedOffer: true }))
     inspect.mockResolvedValue({ kind: 'bolt11', resolved: 'lnbc1x' })

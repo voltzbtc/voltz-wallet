@@ -628,7 +628,8 @@
     "nameOffersOnly": "Nama ini hanya menerima penawaran Lightning (BOLT12), yang belum bisa dibayar Voltz. Minta invoice atau alamat Bitcoin.",
     "nameUnpayable": "Nama ini tidak mencantumkan cara bayar yang didukung Voltz. Minta invoice atau alamat Bitcoin.",
     "nameUnverified": "Voltz tidak bisa memverifikasi cara membayar nama ini, jadi tidak akan mengirim ke sana.",
-    "nameOffersOnchain": "Nama ini juga menerima penawaran Lightning (BOLT12), yang belum bisa dibayar Voltz, jadi pembayaran ini lewat jaringan Bitcoin."
+    "nameOffersOnchain": "Nama ini juga menerima penawaran Lightning (BOLT12), yang belum bisa dibayar Voltz, jadi pembayaran ini lewat jaringan Bitcoin.",
+    "namePaysSpark": "Pembayaran ini lewat Spark, jadi penerima akan melihat alamat Spark dompet Anda."
   },
   "errors": {
     "insufficientFunds": "Saldo tidak cukup untuk menyelesaikan.",

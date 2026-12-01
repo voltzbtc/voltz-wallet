@@ -636,7 +636,8 @@
     "nameOffersOnly": "Ce nom n'accepte que les offres Lightning (BOLT12), que Voltz ne peut pas encore payer. Demande une facture ou une adresse Bitcoin.",
     "nameUnpayable": "Ce nom n'indique aucun moyen de paiement que Voltz prend en charge. Demande une facture ou une adresse Bitcoin.",
     "nameUnverified": "Voltz n'a pas pu vérifier comment payer ce nom, donc elle ne lui enverra rien.",
-    "nameOffersOnchain": "Ce nom accepte aussi une offre Lightning (BOLT12), que Voltz ne peut pas encore payer, donc ce paiement passe par le réseau Bitcoin."
+    "nameOffersOnchain": "Ce nom accepte aussi une offre Lightning (BOLT12), que Voltz ne peut pas encore payer, donc ce paiement passe par le réseau Bitcoin.",
+    "namePaysSpark": "Ce paiement passe par Spark, donc la personne qui reçoit verra l'adresse Spark de votre portefeuille."
   },
   "errors": {
     "insufficientFunds": "Solde insuffisant pour finaliser.",

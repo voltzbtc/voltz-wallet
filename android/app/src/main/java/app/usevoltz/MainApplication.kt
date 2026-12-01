@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import app.usevoltz.age.NativeVoltzAgePackage
 import app.usevoltz.biometric.NativeVoltzBiometricPackage
+import app.usevoltz.dnssec.NativeVoltzDnssecPackage
 import app.usevoltz.durable.NativeVoltzDurablePackage
 import app.usevoltz.privacy.NativeVoltzPrivacyPackage
 import app.usevoltz.review.NativeVoltzReviewPackage
@@ -35,6 +36,7 @@ class MainApplication : Application(), ReactApplication {
           add(NativeVoltzAgePackage())
           add(NativeVoltzReviewPackage())
           add(NativeVoltzSharePackage())
+          add(NativeVoltzDnssecPackage())
         },
     )
   }

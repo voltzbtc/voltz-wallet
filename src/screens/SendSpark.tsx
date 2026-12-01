@@ -271,6 +271,7 @@ export function SendSpark(): React.JSX.Element {
   // offered BOLT12, which this wallet cannot pay, beside the on-chain leg chosen.
   const [bip353Name, setBip353Name] = useState<string | null>(null)
   const [skippedOffer, setSkippedOffer] = useState(false)
+  const [paysRecordSpark, setPaysRecordSpark] = useState(false)
   const [preparing, setPreparing] = useState(false)
   // A prepare started by a pause in typing, which keeps the field and its keyboard on screen.
   const [fieldHeld, setFieldHeld] = useState(false)
@@ -463,6 +464,7 @@ export function SendSpark(): React.JSX.Element {
     setKind(null)
     setBip353Name(null)
     setSkippedOffer(false)
+    setPaysRecordSpark(false)
     lnurlRef.current = null
     setLnurlPay(null)
     setAsset(fromAssetScreen.current ?? SPARK_BTC)
@@ -671,6 +673,7 @@ export function SendSpark(): React.JSX.Element {
       setResolvedDest(info.resolved ?? trimmed)
       setBip353Name(info.bip353Name ?? null)
       setSkippedOffer(info.skippedOffer === true)
+      setPaysRecordSpark(info.paysRecordSpark === true)
       // Parsing the endpoint costs a network round-trip, so it is reused when re-preparing with an amount.
       if (info.kind === 'lnurlPay' || info.kind === 'lightningAddress') {
         // It takes its amount from the person whatever the endpoint answers, so a read that fails
@@ -1869,6 +1872,7 @@ export function SendSpark(): React.JSX.Element {
           <ReviewNote>{t('send.assetMoved', { ticker: assetMoved })}</ReviewNote>
         )}
         {skippedOffer && <ReviewNote>{t('send.nameOffersOnchain')}</ReviewNote>}
+        {paysRecordSpark && <ReviewNote>{t('send.namePaysSpark')}</ReviewNote>}
         {/* A step of a money operation named beside its spinner, not a loading placeholder. */}
         {sendStage !== null && (
           <ReviewNote>

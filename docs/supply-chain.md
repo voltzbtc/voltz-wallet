@@ -75,6 +75,7 @@ The npm lockfile covers nothing CocoaPods or Gradle downloads.
 | Artifact | How it is verified |
 |----------|--------------------|
 | Spark (`RnBreezSdkSpark.xcframework`, `jniLibs`) | SHA-256 in the package's own `postinstall.sh`, with `exit 1` on a mismatch |
+| The record verifier (`VoltzDnssec.xcframework`, `libvoltz_dnssec.so`) | SHA-256 pinned in `native/dnssec/artifacts.json`, checked by `scripts/dnssec-artifacts.mjs` on every setup. See below |
 | The Gradle distribution | `distributionSha256Sum` in `gradle-wrapper.properties` |
 | Play Billing and the two modules it brings (`billing`, `play-services-location`, `play-services-places-placereport`), Play's `age-signals` and `review` | SHA-256 of each POM and AAR in `android/gradle/verification-metadata.xml` |
 | Every other Maven dependency | **nothing.** The same file trusts every other component |
@@ -183,6 +184,76 @@ Skips so far:
    workflow runs dated after the compromise.
 4. If anything is found, rotate npm, GitHub and cloud credentials **before** cleaning up, since the
    payload's purpose is credential theft.
+
+## The record verifier, native/dnssec
+
+`native/dnssec` is a Rust crate that proves a BIP-353 payment record on the device with
+`dnssec-prover`, the verifier the Breez SDK runs, behind a C interface
+(`native/dnssec/include/voltz_dnssec.h`) and the JNI names `VoltzDnssecLib` calls. It reaches the
+app as prebuilt files, and no machine that builds the app needs Rust.
+
+**Where the files come from.** `.github/workflows/dnssec-artifacts.yml` runs `cargo test` and builds
+from `Cargo.lock` with `--locked` and a pinned toolchain (`RUST_TOOLCHAIN`): the xcframework on macOS
+(device, and a simulator slice for arm64 and x86_64) and `libvoltz_dnssec.so` for the four ABIs of
+`reactNativeArchitectures` on Linux, with the NDK of `android/build.gradle`. It fails when an Android
+library is not aligned to 16 KB pages, which Google Play asks of apps targeting Android 15, or does
+not export the JNI entry point of every `external fun` in `VoltzDnssecLib.kt`, which the JVM looks up
+only at the first call. Every run uploads the files with their SHA-256; only a push to `main` that
+changes `native/dnssec` or the workflow publishes them, as the release
+`dnssec-<crate version>-<short sha>`.
+
+**Beside the SDK on iOS.** The Breez SDK's binding is a static Rust library too, with its own std, and
+two such archives in one binary both define `_rust_eh_personality`, so the app would not link.
+`native/dnssec/ios/prelink.sh` relinks each architecture into one object whose only global symbols
+are the functions of `voltz_dnssec.h`, which leaves everything else local to it. The workflow then
+links `native/dnssec/ios/probe.c` against that xcframework and the SDK's, the version
+`package-lock.json` pins, fetched and checked by the lock's hash and the package's own, for the device
+and both simulator architectures in both orders, and runs it on a simulator; a failed link fails the
+run. Android needs none of this, since each `.so` is a shared library with its own symbols. A change
+of `package-lock.json` runs the workflow too, so a bump of the SDK checks the link before it merges;
+on `main` such a change alone publishes nothing. A run by hand (`workflow_dispatch`) builds and checks
+without publishing.
+
+**How they are checked.** `npm run setup` ends with `scripts/dnssec-artifacts.mjs`, which installs
+what `native/dnssec/artifacts.json` pins and nothing else:
+
+- each file is downloaded beside its place, hashed, and moved in only when the SHA-256 matches;
+- a copy already in place is hashed again on every run and replaced when the pin moves, so the trap of
+  the SDK's fetch, a directory that exists skipping the download, does not apply here;
+- the xcframework is unpacked aside and moved in whole, and only then is its archive kept, so a setup
+  cut short leaves no archive and the next run installs it again rather than keep a partial framework;
+- a mismatch or a release that is not there installs nothing for that file, removes any older copy and
+  fails setup;
+- a manifest that cannot be read, or that names a place outside the checkout or a release that is no
+  `dnssec-` tag, removes every copy where a build would find one (the xcframework, its archive and
+  `libvoltz_dnssec.so` in every ABI directory) and fails setup, since it vouches for none of them;
+- with `release` set to `null`, the artifacts are removed and setup goes on.
+
+A build without the files is a supported state. Android refuses every call with `E_UNAVAILABLE` when
+`System.loadLibrary` finds no library, and iOS compiles the calls in only when the local pod
+`ios/VoltzDnssec` is installed, which the Podfile does only when the xcframework is there. The app then
+reads names as it did before the verifier. Installing the pod adds `VoltzDnssec` to
+`ios/Podfile.lock`, so the commit that first pins a release runs `pod install` and carries that change.
+
+**Pinning a release.** After the workflow publishes a release from `main`, check that the commit it
+was built from is on `main`: read it with `gh release view <tag> --json targetCommitish` (the tag ends
+in its short sha) and run `git fetch origin main && git merge-base --is-ancestor <sha> origin/main`,
+since a release made from any other commit did not come from the reviewed source. Then compare its
+`SHA256SUMS` with the hashes the same run printed and uploaded, write the tag and the five hashes into
+`artifacts.json`, and run `npm run setup`. The pin is a reviewed commit like any other dependency
+change; a release nobody pinned reaches no build.
+
+**Moving with the SDK.** The crate runs the `dnssec-prover` the Breez SDK pins, so the two accept the
+same records, trust anchors and algorithms. On a bump of the SDK, read `dnssec-prover` in the
+`Cargo.lock` of the SDK's tag; if it moved, set the same version in `native/dnssec/Cargo.toml` (pinned
+with `=`), run `cargo update -p dnssec-prover --precise <version>`, and check that the checksum
+`Cargo.lock` records equals the SDK's, as for its dependencies (`bitcoin_hashes`,
+`hex-conservative`, `arrayvec`, also pinned to the SDK's versions). Then `cargo test`, the release from
+`main`, and the new pin. A change of the root's key-signing key reaches the app the same way, since
+the trust anchors live in `dnssec-prover`.
+
+On Android the crate also depends on `jni-sys` 0.3.0, pinned with `=`: it declares the JNI types and
+nothing else, while 0.3.1 and later bring a proc-macro crate and its dependencies into the build.
 
 ## The SDK and its LNURL server
 

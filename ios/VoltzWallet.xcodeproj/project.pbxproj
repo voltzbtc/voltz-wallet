@@ -24,6 +24,7 @@
 		B7E2B7E2B7E2B7E2B7E2B001 /* RCTNativeVoltzReview.mm in Sources */ = {isa = PBXBuildFile; fileRef = B7E2B7E2B7E2B7E2B7E2B004 /* RCTNativeVoltzReview.mm */; };
 		B7E2B7E2B7E2B7E2B7E2B002 /* VoltzReviewCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7E2B7E2B7E2B7E2B7E2B005 /* VoltzReviewCore.swift */; };
 		D1B8E2C3F4A5B6C7D8E9F101 /* RCTNativeVoltzDurable.mm in Sources */ = {isa = PBXBuildFile; fileRef = D1B8E2C3F4A5B6C7D8E9F103 /* RCTNativeVoltzDurable.mm */; };
+		D5EC0D5EC0D5EC0D5EC0D001 /* RCTNativeVoltzDnssec.mm in Sources */ = {isa = PBXBuildFile; fileRef = D5EC0D5EC0D5EC0D5EC0D003 /* RCTNativeVoltzDnssec.mm */; };
 		D7F04EE1EBA714E9167E30F1 /* RCTNativeVoltzStore.mm in Sources */ = {isa = PBXBuildFile; fileRef = EB2AE05E81B5A48DBBD91C52 /* RCTNativeVoltzStore.mm */; };
 		E2C9F3D4A5B6C7D8E9F0A101 /* RCTNativeVoltzPrivacy.mm in Sources */ = {isa = PBXBuildFile; fileRef = E2C9F3D4A5B6C7D8E9F0A103 /* RCTNativeVoltzPrivacy.mm */; };
 		E2C9F3D4A5B6C7D8E9F0A106 /* VoltzPrivacyCover.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2C9F3D4A5B6C7D8E9F0A105 /* VoltzPrivacyCover.swift */; };
@@ -91,6 +92,8 @@
 		B7E2B7E2B7E2B7E2B7E2B005 /* VoltzReviewCore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = VoltzReviewCore.swift; sourceTree = "<group>"; };
 		D1B8E2C3F4A5B6C7D8E9F102 /* RCTNativeVoltzDurable.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = RCTNativeVoltzDurable.h; sourceTree = "<group>"; };
 		D1B8E2C3F4A5B6C7D8E9F103 /* RCTNativeVoltzDurable.mm */ = {isa = PBXFileReference; includeInIndex = 1; path = RCTNativeVoltzDurable.mm; sourceTree = "<group>"; };
+		D5EC0D5EC0D5EC0D5EC0D002 /* RCTNativeVoltzDnssec.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = RCTNativeVoltzDnssec.h; sourceTree = "<group>"; };
+		D5EC0D5EC0D5EC0D5EC0D003 /* RCTNativeVoltzDnssec.mm */ = {isa = PBXFileReference; includeInIndex = 1; path = RCTNativeVoltzDnssec.mm; sourceTree = "<group>"; };
 		D28215BB436DFFE7A983ABE2 /* RCTNativeVoltzStore.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = RCTNativeVoltzStore.h; sourceTree = "<group>"; };
 		D308D30BFAC5BB3CA9CF21E2 /* ru */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = ru; path = VoltzWallet/ru.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		DA72BB19F2375C076684DFAC /* en */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = en; path = VoltzWallet/en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
@@ -141,6 +144,7 @@
 				A6E1A6E1A6E1A6E1A6E1A006 /* Age */,
 				B7E2B7E2B7E2B7E2B7E2B006 /* Review */,
 				D1B8E2C3F4A5B6C7D8E9F104 /* Durable */,
+				D5EC0D5EC0D5EC0D5EC0D004 /* Dnssec */,
 				E2C9F3D4A5B6C7D8E9F0A104 /* Privacy */,
 				1F206ED51455E488D32F6ADD /* InfoPlist.strings */,
 			);
@@ -287,6 +291,16 @@
 			);
 			name = Durable;
 			path = VoltzWallet/Durable;
+			sourceTree = "<group>";
+		};
+		D5EC0D5EC0D5EC0D5EC0D004 /* Dnssec */ = {
+			isa = PBXGroup;
+			children = (
+				D5EC0D5EC0D5EC0D5EC0D002 /* RCTNativeVoltzDnssec.h */,
+				D5EC0D5EC0D5EC0D5EC0D003 /* RCTNativeVoltzDnssec.mm */,
+			);
+			name = Dnssec;
+			path = VoltzWallet/Dnssec;
 			sourceTree = "<group>";
 		};
 		E2C9F3D4A5B6C7D8E9F0A104 /* Privacy */ = {
@@ -526,6 +540,7 @@
 				B7E2B7E2B7E2B7E2B7E2B002 /* VoltzReviewCore.swift in Sources */,
 				B7E2B7E2B7E2B7E2B7E2B001 /* RCTNativeVoltzReview.mm in Sources */,
 				D1B8E2C3F4A5B6C7D8E9F101 /* RCTNativeVoltzDurable.mm in Sources */,
+				D5EC0D5EC0D5EC0D5EC0D001 /* RCTNativeVoltzDnssec.mm in Sources */,
 				E2C9F3D4A5B6C7D8E9F0A101 /* RCTNativeVoltzPrivacy.mm in Sources */,
 				E2C9F3D4A5B6C7D8E9F0A106 /* VoltzPrivacyCover.swift in Sources */,
 			);

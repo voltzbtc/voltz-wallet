@@ -92,3 +92,16 @@ reports/mutation/
 # notifications off. See docs/firebase.md.
 android/app/google-services.json
 ios/VoltzWallet/GoogleService-Info.plist
+
+# The native/dnssec crate builds here; its artifacts reach the app through npm run setup.
+/native/dnssec/target/
+
+# The native/dnssec artifacts, installed by npm run setup from the release native/dnssec/artifacts.json
+# pins, after their hashes match.
+/ios/VoltzDnssec/VoltzDnssec.xcframework/
+/ios/VoltzDnssec/*.tar.gz
+/android/app/src/main/jniLibs/*/libvoltz_dnssec.so
+# What a setup cut short leaves aside, which the next run clears.
+/ios/VoltzDnssec/*.tar.gz.download
+/ios/VoltzDnssec/*.tar.gz.unpack/
+/android/app/src/main/jniLibs/*/libvoltz_dnssec.so.download

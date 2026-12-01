@@ -57,8 +57,8 @@ describe('ReviewNote', () => {
   })
 })
 
-// The five notes of Send's review sit between its ErrorBox and its first button, in this order. Read
-// from the source because no single state of the screen shows all five at once.
+// The six notes of Send's review sit between its ErrorBox and its first button, in this order. Read
+// from the source because no single state of the screen shows all six at once.
 describe("Send's review footer", () => {
   const source = fs.readFileSync(path.join(__dirname, '../src/screens/SendSpark.tsx'), 'utf8')
   const start = source.indexOf('const reviewAction =')
@@ -86,8 +86,9 @@ describe("Send's review footer", () => {
       ],
       ['assetMoved !== null', "'send.assetMoved', { ticker: assetMoved }"],
       ['skippedOffer', "'send.nameOffersOnchain'"],
+      ['paysRecordSpark', "'send.namePaysSpark'"],
       ['sendStage !== null', "sendStage === 'converting' ? 'send.stageConverting' : 'send.stageSending'"],
     ])
-    expect(footer.match(/<ReviewNote>/g)).toHaveLength(5)
+    expect(footer.match(/<ReviewNote>/g)).toHaveLength(6)
   })
 })

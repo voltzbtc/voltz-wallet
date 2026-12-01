@@ -636,7 +636,8 @@
     "nameOffersOnly": "Este nombre solo acepta ofertas Lightning (BOLT12), que Voltz aún no puede pagar. Pide una factura o una dirección Bitcoin.",
     "nameUnpayable": "Este nombre no indica ninguna forma de pago que Voltz admita. Pide una factura o una dirección Bitcoin.",
     "nameUnverified": "Voltz no pudo verificar cómo pagar a este nombre, así que no le enviará nada.",
-    "nameOffersOnchain": "Este nombre también acepta una oferta Lightning (BOLT12), que Voltz aún no puede pagar, así que este pago va por la red Bitcoin."
+    "nameOffersOnchain": "Este nombre también acepta una oferta Lightning (BOLT12), que Voltz aún no puede pagar, así que este pago va por la red Bitcoin.",
+    "namePaysSpark": "Este pago va por Spark, así que quien recibe verá la dirección Spark de tu billetera."
   },
   "errors": {
     "insufficientFunds": "Saldo insuficiente para completar.",

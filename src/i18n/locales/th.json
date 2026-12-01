@@ -628,7 +628,8 @@
     "nameOffersOnly": "ชื่อนี้รับเฉพาะ Lightning offer (BOLT12) ซึ่ง Voltz ยังจ่ายไม่ได้ ขอใบแจ้งหนี้หรือที่อยู่ Bitcoin แทน",
     "nameUnpayable": "ชื่อนี้ไม่มีวิธีชำระเงินที่ Voltz รองรับ ขอใบแจ้งหนี้หรือที่อยู่ Bitcoin แทน",
     "nameUnverified": "Voltz ยืนยันไม่ได้ว่าจะจ่ายให้ชื่อนี้อย่างไร จึงจะไม่ส่งให้",
-    "nameOffersOnchain": "ชื่อนี้รับ Lightning offer (BOLT12) ด้วย ซึ่ง Voltz ยังจ่ายไม่ได้ การชำระเงินนี้จึงส่งผ่านเครือข่าย Bitcoin"
+    "nameOffersOnchain": "ชื่อนี้รับ Lightning offer (BOLT12) ด้วย ซึ่ง Voltz ยังจ่ายไม่ได้ การชำระเงินนี้จึงส่งผ่านเครือข่าย Bitcoin",
+    "namePaysSpark": "การชำระเงินนี้ส่งผ่าน Spark ผู้รับจึงจะเห็นที่อยู่ Spark ของกระเป๋าเงินคุณ"
   },
   "errors": {
     "insufficientFunds": "ยอดคงเหลือไม่พอสำหรับดำเนินการ",
