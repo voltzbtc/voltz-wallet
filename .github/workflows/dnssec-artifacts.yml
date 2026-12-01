@@ -254,6 +254,7 @@ jobs:
           gh run download "$GITHUB_RUN_ID" -n dnssec-android -D dist
           gh run download "$GITHUB_RUN_ID" -n dnssec-ios -D dist
           (cd dist && cat SHA256SUMS-android SHA256SUMS-ios > SHA256SUMS && sha256sum -c SHA256SUMS)
-          gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" \
+          # --latest=false: the repository's latest release is the app's, the one a person downloads.
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" --latest=false \
             --notes "native/dnssec $VERSION built from $GITHUB_SHA by run $GITHUB_RUN_ID. Pin the hashes in SHA256SUMS in native/dnssec/artifacts.json to use it." \
             dist/*.so dist/VoltzDnssec.xcframework.tar.gz dist/SHA256SUMS

@@ -339,6 +339,17 @@ test('the workflow publishes to the repository the manifest downloads from, and 
   expect(workflow).not.toMatch(/(?:-R|--repo)[\s=]/)
 })
 
+// A release created without --latest=false becomes the repository's latest release, ahead of the app's own,
+// and the releases page then offers a native library where a person looks for the app.
+test('the verifier release never takes the latest release from the app', () => {
+  const workflow = readFileSync(join(ROOT, '.github/workflows/dnssec-artifacts.yml'), 'utf8')
+  const creates = workflow.match(/gh release create[^\n]*/g) ?? []
+  expect(creates.length).toBeGreaterThan(0)
+  for (const line of creates) {
+    expect(line).toContain('--latest=false')
+  }
+})
+
 test('the repository manifest is well formed and every place it installs to stays out of git', () => {
   const manifest = JSON.parse(readFileSync(join(ROOT, MANIFEST), 'utf8'))
   expect(manifest.repository).toBe('voltzbtc/voltz-wallet')
