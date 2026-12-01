@@ -10,7 +10,7 @@
     "start": "react-native start",
     "test": "jest",
     "native:fetch": "cd node_modules/@breeztech/breez-sdk-spark-react-native && sh scripts/postinstall.sh",
-    "setup": "npm ci --ignore-scripts && npm run native:fetch && node scripts/firebase-config.mjs",
+    "setup": "npm ci --ignore-scripts && npm run native:fetch && node scripts/firebase-config.mjs && node scripts/dnssec-artifacts.mjs",
     "mutate": "stryker run",
     "smoke": "node scripts/device-smoke.mjs"
   },
