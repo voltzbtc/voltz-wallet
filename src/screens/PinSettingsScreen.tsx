@@ -6,7 +6,11 @@ import { useTranslation } from 'react-i18next'
 import { MenuRow } from '../components/MenuRow'
 import { Toggle } from '../components/Toggle'
 import { Skeleton } from '../components/Skeleton'
+import { Txt } from '../components/Txt'
+import { ErrorBox } from '../components/ErrorBox'
+import { ConfirmSheet, type ConfirmRequest } from '../components/ConfirmSheet'
 import {
+  biometricsWasOn,
   disableBiometricUnlock,
   getBiometryKind,
   isBiometricUnlockEnabled,
@@ -26,16 +30,26 @@ export function PinSettingsScreen(): React.JSX.Element {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>()
   const [biometryKind, setBiometryKind] = useState<BiometryKind>(null)
   const [bioEnabled, setBioEnabled] = useState(false)
+  // Biometric unlock has been on in this install, so turning it off or changing the PIN costs a security
+  // wait to turn it on again. A read that fails counts as yes, which only adds a warning.
+  const [wasOn, setWasOn] = useState(false)
   const [loaded, setLoaded] = useState(false)
+  const [asking, setAsking] = useState<ConfirmRequest | null>(null)
+  const [offFailed, setOffFailed] = useState(false)
 
   useFocusEffect(
     useCallback(() => {
       let active = true
       ;(async () => {
-        const [kind, enabled] = await Promise.all([getBiometryKind(), isBiometricUnlockEnabled()])
+        const [kind, enabled, was] = await Promise.all([
+          getBiometryKind(),
+          isBiometricUnlockEnabled(),
+          biometricsWasOn().catch(() => true),
+        ])
         if (active) {
           setBiometryKind(kind)
           setBioEnabled(enabled)
+          setWasOn(was || enabled)
           setLoaded(true)
         }
       })()
@@ -45,18 +59,56 @@ export function PinSettingsScreen(): React.JSX.Element {
     }, []),
   )
 
-  // Enabling captures the PIN behind the biometric gate, and disabling drops that copy.
+  // Enabling captures the PIN behind the biometric gate, and disabling drops that copy. Once biometric
+  // unlock has been on, turning it off asks first, since turning it on again takes the security wait.
   //
   // Either direction is an answer to the offer, so the offer is marked as made and the next keypad
   // unlock does not ask again what was just decided here. The mark is not waited on, and a mark that
   // fails costs at most one offer later, so it never holds the switch.
   function toggleBiometric(value: boolean) {
     markBiometricOffered().catch(() => undefined)
+    setOffFailed(false)
     if (value) {
       navigation.navigate('EnableBiometrics')
+    } else if (wasOn) {
+      setAsking({
+        title: t('settings.biometricOffTitle'),
+        body: t('settings.biometricOffBody'),
+        confirm: t('settings.biometricOffConfirm'),
+        cancel: t('common.cancel'),
+        onConfirm: turnOff,
+      })
     } else {
-      disableBiometricUnlock().then(() => setBioEnabled(false))
+      turnOff()
     }
+  }
+
+  // A removal that fails says so under the row, and the switch shows what the Keychain holds.
+  function turnOff() {
+    disableBiometricUnlock().then(
+      () => setBioEnabled(false),
+      (err: unknown) => {
+        console.warn(`biometric unlock not turned off: ${(err as Error)?.message ?? String(err)}`)
+        setOffFailed(true)
+        isBiometricUnlockEnabled().then(setBioEnabled, () => undefined)
+      },
+    )
+  }
+
+  // Changing the PIN turns biometric unlock off (wallet/biometrics.ts, replacePin), which is said first.
+  function changePin() {
+    setOffFailed(false)
+    if (!bioEnabled || !wasOn) {
+      navigation.navigate('ChangePin')
+      return
+    }
+    setAsking({
+      title: t('settings.changePinConfirmTitle'),
+      body: t('settings.changePinBiometricBody'),
+      confirm: t('settings.changePin'),
+      cancel: t('common.cancel'),
+      onConfirm: () => navigation.navigate('ChangePin'),
+    })
   }
 
   return (
@@ -66,7 +118,7 @@ export function PinSettingsScreen(): React.JSX.Element {
         divider={!loaded || biometryKind != null}
         icon="lock"
         label={t('settings.changePin')}
-        onPress={() => navigation.navigate('ChangePin')}
+        onPress={changePin}
       />
       {!loaded ? (
         // Reserved while the keychain read resolves, so the row does not pop in a frame later.
@@ -75,20 +127,29 @@ export function PinSettingsScreen(): React.JSX.Element {
           <Skeleton width={ROW_LABEL} height={font.leading.base} />
         </View>
       ) : biometryKind ? (
-        <MenuRow
-          bleed
-          divider={false}
-          icon={biometryKind === 'face' ? 'faceid' : 'fingerprint'}
-          label={t('settings.biometric')}
-          right={
-            <Toggle
-              value={bioEnabled}
-              onValueChange={toggleBiometric}
-              accessibilityLabel={t('settings.biometric')}
-            />
-          }
-        />
+        <>
+          <MenuRow
+            bleed
+            divider={false}
+            icon={biometryKind === 'face' ? 'faceid' : 'fingerprint'}
+            label={t('settings.biometric')}
+            right={
+              <Toggle
+                value={bioEnabled}
+                onValueChange={toggleBiometric}
+                accessibilityLabel={t('settings.biometric')}
+              />
+            }
+          />
+          {wasOn && (
+            <Txt role="caption" tone="muted">
+              {t('settings.biometricWaitHint')}
+            </Txt>
+          )}
+          {offFailed && <ErrorBox message={t('settings.biometricOffFailed')} style={styles.error} />}
+        </>
       ) : null}
+      <ConfirmSheet request={asking} onClose={() => setAsking(null)} />
     </Screen>
   )
 }
@@ -97,6 +158,9 @@ const styles = StyleSheet.create({
   // A row's own 16 of padding makes up the 24 under the header.
   container: {
     paddingTop: rhythm.headerToContent - space.lg,
+  },
+  error: {
+    marginTop: space.md,
   },
   // Matches a MenuRow's height (leading icon + label, paddingVertical space.lg) so nothing jumps.
   skelRow: {

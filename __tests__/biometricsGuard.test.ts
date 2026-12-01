@@ -7,8 +7,10 @@ import {
   biometricOfferAfterUnlock,
   disableBiometricUnlock,
   enableBiometricUnlock,
+  replacePin,
   unlockWithBiometrics,
 } from '../src/wallet/biometrics'
+import { verifyPin } from '../src/wallet/pin'
 import { WAIT_MS, readWait, startWait } from '../src/wallet/securityWait'
 import { installKeychainStore, type KeychainStore } from './support/keychainStore'
 
@@ -163,5 +165,48 @@ describe('the offer after an unlock (W7)', () => {
 
   it('still offers on an install where it never was', async () => {
     expect(await biometricOfferAfterUnlock()).toBe('face')
+  })
+})
+
+// SetPin and ChangePin store a new PIN through replacePin, so a removal that fails is the keypad's
+// failure to save, which is then true, and Try again repeats both.
+describe('a new PIN takes the biometric copy of the old one away first', () => {
+  beforeEach(() => {
+    store.entries.set(MARK, '1')
+    store.entries.set(ENTRY, '123456')
+  })
+
+  it('removes the entry, then stores the PIN', async () => {
+    await replacePin('654321')
+    expect(store.entries.has(ENTRY)).toBe(false)
+    expect(await verifyPin('654321')).toBe(true)
+    const resets = jest.mocked(Keychain.resetGenericPassword).mock.invocationCallOrder[0]
+    const pinWrite = jest
+      .mocked(Keychain.setGenericPassword)
+      .mock.calls.findIndex(([, , options]) => options?.service === PIN)
+    expect(resets).toBeLessThan(jest.mocked(Keychain.setGenericPassword).mock.invocationCallOrder[pinWrite])
+  })
+
+  it.each([
+    ['the entry cannot be removed', ENTRY, 'reset'],
+    ['the mark cannot be read', MARK, 'get'],
+  ] as const)('changes nothing when %s', async (_name, service, op) => {
+    store.fail(service, op)
+    await expect(replacePin('654321')).rejects.toThrow()
+    expect(await verifyPin('123456')).toBe(true)
+    expect(store.entries.get(ENTRY)).toBe('123456')
+    store.failing.clear()
+    await replacePin('654321')
+    expect(await verifyPin('654321')).toBe(true)
+    expect(store.entries.has(ENTRY)).toBe(false)
+  })
+
+  it('is the only way the settings routes store a PIN', () => {
+    const source: string = require('fs').readFileSync(
+      require('path').join(__dirname, '../src/navigation/RootNavigator.tsx'),
+      'utf8',
+    )
+    expect(source.match(/await replacePin\(pin\)/g)).toHaveLength(2)
+    expect(source).not.toMatch(/\bsavePin\b|\bdisableBiometricUnlock\b/)
   })
 })

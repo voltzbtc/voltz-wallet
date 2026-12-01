@@ -59,12 +59,11 @@ import { WalletsScreen } from '../screens/WalletsScreen'
 import { AddWalletScreen } from '../screens/AddWalletScreen'
 import { PinScreen } from '../screens/PinScreen'
 import { PinSettingsScreen } from '../screens/PinSettingsScreen'
-import { savePin } from '../wallet/pin'
 import {
   BiometricsWaitNeeded,
-  disableBiometricUnlock,
   enableBiometricUnlock,
   getBiometryKind,
+  replacePin,
 } from '../wallet/biometrics'
 import { readGuard } from '../wallet/wordsGuard'
 import type { WaitPhase } from '../wallet/securityWait'
@@ -500,9 +499,7 @@ export function RootNavigator(): React.JSX.Element {
             <PinScreen
               mode="set"
               onDone={async pin => {
-                await savePin(pin)
-                // The biometric entry holds a copy of the old PIN, which would still unlock.
-                await disableBiometricUnlock()
+                await replacePin(pin)
                 navigation.goBack()
               }}
             />
@@ -512,8 +509,7 @@ export function RootNavigator(): React.JSX.Element {
           {({ navigation }) => (
             <ChangePinFlow
               onDone={async pin => {
-                await savePin(pin)
-                await disableBiometricUnlock()
+                await replacePin(pin)
                 navigation.goBack()
               }}
             />

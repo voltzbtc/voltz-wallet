@@ -2,7 +2,7 @@ import { Platform } from 'react-native'
 import * as Keychain from 'react-native-keychain'
 import RNFS from 'react-native-fs'
 import NativeBiometric from '../../specs/NativeVoltzBiometric'
-import { verifyPin } from './pin'
+import { savePin, verifyPin } from './pin'
 import { asOwnActivity } from './relock'
 import { endWait, hasMark, noteBiometricsOn, readWait } from './securityWait'
 
@@ -123,6 +123,22 @@ export async function disableBiometricUnlock(): Promise<void> {
     return
   }
   await Keychain.resetGenericPassword({ service: SERVICE })
+}
+
+// A new PIN, set or changed in the settings. The biometric entry holds a copy of the old one, so it goes
+// first: a removal that fails leaves the old PIN and the entry as they were, and the keypad's word that
+// the PIN was not saved is then true. Turning biometric unlock on again goes through the security wait.
+export async function replacePin(pin: string): Promise<void> {
+  await disableBiometricUnlock()
+  await savePin(pin)
+}
+
+// Whether biometric unlock has been on in this install, which is when turning it off or changing the PIN
+// costs a security wait to turn it on again. An entry without the mark writes the mark, as every reader
+// of the guard does.
+export async function biometricsWasOn(): Promise<boolean> {
+  await ensureMarkFromEntry()
+  return hasMark()
 }
 
 // Whether an entry from an earlier version was there, which this removes. That entry means biometric
