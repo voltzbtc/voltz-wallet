@@ -432,13 +432,26 @@ Lightning. The Spark route runs only when `preferSpark` is true and the invoice 
 when the address is the wallet's own; `classifyWalletError` reads that as `selfPayment`.
 
 `PREFER_SPARK_ROUTE` in `sendAll.ts` turns the route on for Send, and `routedQuote` prices the fee,
-the total and what arrives on it. Measured on SDK 0.29.0 between two wallets: an invoice of 100 sats
-quoted 2 sats over Lightning and 0 over Spark, the send went over Spark at fee 0, and both sides
-record it as a Spark payment, not with the invoice's Lightning details. What that costs, from the
-send payment guide: the send has no preimage, so nothing proves it was paid, the receiver cannot link
-it to the invoice it issued, and `fetch_lightning_send_status` does not find it. A Spark transfer also
-names its sender's identity public key (`spark/src/services/models.rs`), so the receiver learns the
-payer's key, which a Lightning payment does not carry; this is read from the source, not measured.
+the total and what arrives on it. The route ships off, for the reason below. Measured on SDK 0.29.0
+between two wallets: an invoice of 100 sats quoted 2 sats over Lightning and 0 over Spark, the send
+went over Spark at fee 0, and both sides record it as a Spark payment, not with the invoice's
+Lightning details. What that costs: from the send payment guide, the send has no preimage, so nothing
+proves it was paid, and `fetch_lightning_send_status` does not find it; from the configuration guide
+("Prefer Spark over Lightning"), the receiver cannot link it back to the invoice it issued. A Spark
+transfer also names its sender's identity public key (`spark/src/services/models.rs`), so the
+receiver learns the payer's key, which a Lightning payment does not carry; this is read from the
+source, not measured.
+
+The route ships off because nothing keeps an invoice paid over it from being paid again. Over
+Lightning the operators refuse a second payment of the same invoice, which `isUsedInvoiceRefusal` in
+`errors.ts` reads and Send shows as `errors.invoiceUsed`. A transfer to an address is never refused
+for that, and neither side's record keeps the invoice, so neither Send nor History can tell that a
+send repeats an earlier one. An idempotency key derived from the invoice does not cover it:
+`orchestrate_send` (`payments/send/mod.rs`) refuses a key on any send with a token leg, which every
+send from a dollar wallet has, and a key whose payment failed answers with that failed payment from
+then on. The route stays off until it has a guard of its own against paying an invoice twice, and the
+explicit route on every invoice send, the charges kept on Lightning and the approximate mark below
+hold with it off.
 
 A send funded by a conversion is sized twice. At prepare the SDK sizes the conversion for the invoice
 plus the Lightning fee (`prepare/bolt11.rs`); at send it sizes it again for the invoice plus the fee of
