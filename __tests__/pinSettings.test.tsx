@@ -213,8 +213,8 @@ test('without enrolled biometry there is no biometric row', async () => {
   expect(tree.root.findAllByType(Switch)).toHaveLength(0)
 })
 
-// S10 to S13: once biometric unlock has been on, turning it off or changing the PIN costs a security wait
-// to turn it on again, which the screen says before either.
+// Once biometric unlock has been on, turning it off or changing the PIN costs a security wait to turn it
+// on again, which the screen says before either (S10 to S13 of the design).
 describe('once biometric unlock has been on', () => {
   test('a line under the switch says what turning it off and changing the PIN cost (S10)', async () => {
     const before = await render()

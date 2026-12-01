@@ -361,6 +361,13 @@ Each of these breaks something without breaking the suite.
   over the network as soon as it reaches `parse`, so the send field holds it back until
   `couldBeAddress` passes, which is as wide as the SDK's parser rather than the rule for a name the
   app registers.
+- **Words reach a screen only through `readWordsFor`.** Once biometric unlock has been on, a watched
+  PIN must not show them, so `src/wallet/wordsGuard.ts` decides at the read of the seed from a pass the
+  screen proved, with the mark, the entry and the security wait read again, and a read that fails shows
+  nothing. A screen that imports `loadSeedFor` or `loadPassphraseFor` fails
+  `__tests__/wordsGuardSource.test.ts`. The wait ends only on the boot clock (`securityWait.ts`), and the
+  wall clock may only throw a record from another boot away, never open one. See
+  [docs/app-lock.md](docs/app-lock.md).
 - **An empty contact list is proof of nothing until the read answered.** The SDK refuses no duplicate,
   so a read that failed must not look like an address that is new; `useContacts` says whether the
   newest read answered. A contact made on another device lands on a later `Synced`, which

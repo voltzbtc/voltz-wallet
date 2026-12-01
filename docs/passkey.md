@@ -146,7 +146,12 @@ stands before the PIN in the first run and before the end of Add wallet, and it 
 header in Add wallet and Android back in both, and it is the only back there is: the words themselves
 stay held. The parent keeps which of the two is up, since its back is what moves between them. That is computed from the entry and the mark (`passkeyWordsOwed`), not stored, so
 a confirmation from the recovery phrase screen settles it, and a boot cut in the middle comes back to it
-(`activeWalletOwingWords`).
+(`activeWalletOwingWords`). The screen reads the words through `readWordsFor` with a pass its parent
+holds: the wallet the first run or Add wallet just created, once; a first run cut before its PIN; or,
+at a later boot, the typed PIN where biometric unlock was never on. Once it has been on, a boot that
+finds words owed goes on to Home, and a sign-in in Add wallet that lands on a wallet already here never
+shows its words; both leave them to the recovery phrase screen and its guard
+([app-lock.md](app-lock.md)).
 
 ## Text
 

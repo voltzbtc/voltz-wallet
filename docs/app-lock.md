@@ -157,15 +157,26 @@ then on:
   closes it. The offer after a keypad unlock does not come back. Changing the PIN still turns biometric
   unlock off, so turning it on after a change goes through the wait.
 - **The wait** runs on the boot clock the leave is stamped on, read with the boot's identity
-  (`bootClock` in `specs/NativeVoltzPrivacy.ts`). The wall clock decides nothing. A record from another
-  boot, or one ahead of the clock, begins the wait again, so a restart never shortens it.
+  (`bootClock` in `specs/NativeVoltzPrivacy.ts`). Where the platform gives no identity, the boot is told
+  by its instant, the wall clock minus the boot clock, compared within ten seconds. A record from
+  another boot, or one ahead of the clock, begins the wait again, so a restart never shortens it, unless
+  the wall clock dates it past its window, when it is thrown away. A record read past its window is
+  removed. The wall clock only chooses between beginning again and throwing away, so it never opens
+  one, and only the boot clock ends a wait.
 - **The mark** is written before the entry, and before anything removes one, the entry earlier versions
   wrote included, which counts as biometric unlock having been on. It goes only with the erase behind
   Forgot PIN, after the seeds and before the PIN.
 
 An install where biometric unlock was never on keeps the words behind the typed PIN alone. A wallet
 created from a passkey in this run of the app shows its words once without the guard, since they were
-never shown before.
+never shown before: the first read that hands them over removes that right, and a sign-in that lands on
+a wallet already here never has it. Passkey words still owed at a later boot show after the typed PIN
+only where biometric unlock was never on; otherwise the boot goes on to Home, whose backup card leads to
+the recovery phrase and its guard.
+
+The PIN settings say under the biometric switch what turning it off and changing the PIN cost, and ask
+before either. Changing or setting the PIN removes the biometric entry before it stores the new PIN, so
+a removal that fails leaves the old PIN in place.
 
 ## Wrong PINs
 
