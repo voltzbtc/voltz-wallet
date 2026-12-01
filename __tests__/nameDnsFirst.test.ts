@@ -45,7 +45,7 @@ const SILENT = 'sp1qalicerecord'
 const OFFER = 'lno1alicerecord'
 const noSource = { bip21Uri: undefined, bip353Address: undefined }
 
-type Leg = 'spark' | 'bolt11' | 'expiredBolt11' | 'onchain' | 'silent' | 'offer' | 'testnetSpark' | 'testnetOnchain' | 'sparkInvoice'
+type Leg = 'spark' | 'bolt11' | 'expiredBolt11' | 'onchain' | 'silent' | 'offer' | 'testnetSpark' | 'testnetOnchain' | 'testnetBolt11' | 'testnetSilent' | 'sparkInvoice'
 
 // The SDK's parse of a record's text, as parse_bip_21 answers it: each method with its network and a
 // source that names no name, since the text is a bare URI.
@@ -60,6 +60,8 @@ function methodOf(leg: Leg): unknown {
       return { tag: 'SparkInvoice', inner: [{ invoice: 'spark1invoice', identityPublicKey: '02', network: BitcoinNetwork.Bitcoin }] }
     case 'bolt11':
       return { tag: 'Bolt11Invoice', inner: [{ invoice: { bolt11: INVOICE, source: noSource }, network: BitcoinNetwork.Bitcoin, ...live }] }
+    case 'testnetBolt11':
+      return { tag: 'Bolt11Invoice', inner: [{ invoice: { bolt11: 'lntb1alicerecord', source: noSource }, network: BitcoinNetwork.Testnet3, ...live }] }
     case 'expiredBolt11':
       return { tag: 'Bolt11Invoice', inner: [{ invoice: { bolt11: 'lnbc1old', source: noSource }, network: BitcoinNetwork.Bitcoin, timestamp: 0n, expiry: 1n }] }
     case 'onchain':
@@ -68,6 +70,8 @@ function methodOf(leg: Leg): unknown {
       return { tag: 'BitcoinAddress', inner: [{ address: 'tb1qx', network: BitcoinNetwork.Testnet3, source: noSource }] }
     case 'silent':
       return { tag: 'SilentPaymentAddress', inner: [{ address: SILENT, network: BitcoinNetwork.Bitcoin, source: noSource }] }
+    case 'testnetSilent':
+      return { tag: 'SilentPaymentAddress', inner: [{ address: 'tsp1qalicerecord', network: BitcoinNetwork.Testnet3, source: noSource }] }
     case 'offer':
       return { tag: 'Bolt12Offer', inner: [{ offer: { offer: OFFER, source: noSource } }] }
   }
@@ -224,6 +228,19 @@ describe('the order of the legs', () => {
     expect(await sparkClassify(NAME)).toBe('sparkAddress')
   })
 
+  // Bech32m is one case, so a record that lists its Spark address in capitals pays it in lower case.
+  test('a Spark address the record lists in capitals is paid in lower case', async () => {
+    const text = `bitcoin:?spark=${SPARK.toUpperCase()}`
+    const upper = bip21Of(text, ['spark'])
+    const listed = upper.inner[0].paymentMethods[0] as { inner: [{ address: string }] }
+    listed.inner[0].address = SPARK.toUpperCase()
+    verifierProves(text)
+    sdkReads({ [text]: upper }, async () => {
+      throw offline
+    })
+    expect(await sparkInspectDestination(NAME)).toMatchObject({ kind: 'sparkAddress', resolved: SPARK })
+  })
+
   test('the Spark address pays when the name read runs past its limit', async () => {
     jest.useFakeTimers()
     try {
@@ -267,6 +284,50 @@ describe('the order of the legs', () => {
   })
 })
 
+// A build without the verifier reads a name through the SDK alone, which asks the lightning address
+// first and answers the name's record only when it does not pay. The legs of that record go in the
+// same order, and each carries the name from its own source.
+describe('the order of the legs of the record the SDK read for a name', () => {
+  const fromName = (leg: Leg) => {
+    const method = methodOf(leg) as { tag: string; inner: [Record<string, { source?: unknown } | unknown>] }
+    const details = method.inner[0]
+    const holder = (method.tag === 'Bolt11Invoice' ? details.invoice : details) as { source: unknown }
+    holder.source = { bip21Uri: undefined, bip353Address: NAME }
+    return method
+  }
+  // The URI names its Spark address first, which a pasted BIP-21 would pay before its invoice.
+  const sdkRecord = (legs: Leg[]) => ({
+    tag: 'Bip21',
+    inner: [
+      {
+        uri: `bitcoin:?spark=${SPARK}&lightning=${INVOICE}&sp=${SILENT}`,
+        amountSat: undefined,
+        assetId: undefined,
+        extras: [],
+        label: undefined,
+        message: undefined,
+        paymentMethods: legs.map(fromName),
+      },
+    ],
+  })
+
+  test.each<[Leg[], object]>([
+    [['spark', 'bolt11', 'silent', 'onchain'], { kind: 'bolt11', resolved: INVOICE, bip353Name: NAME }],
+    [['spark', 'silent', 'onchain'], { kind: 'sparkAddress', resolved: SPARK, bip353Name: NAME, paysRecordSpark: true }],
+    [['silent', 'onchain'], { kind: 'silentPaymentAddress', resolved: SILENT, bip353Name: NAME }],
+    [['onchain'], { kind: 'bitcoinAddress', resolved: ADDRESS, bip353Name: NAME }],
+  ])('%j pays as %j', async (legs, leg) => {
+    sdkReads({}, async () => sdkRecord(legs))
+    expect(await sparkInspectDestination(NAME)).toMatchObject(leg)
+    expect(parsedTexts()).toEqual([NAME])
+  })
+
+  test('the lightning address the SDK answers pays before anything its record lists', async () => {
+    sdkReads({}, async () => lnurl)
+    expect(await sparkInspectDestination(NAME)).toEqual({ kind: 'lightningAddress' })
+  })
+})
+
 // A record's amount pays with the keypad skipped, so the leg chosen carries exactly that many sats.
 describe('an amount the record names', () => {
   const fails = async () => {
@@ -293,6 +354,8 @@ describe('a leg the record lists and the wallet passes over', () => {
 
   test.each<[Leg[], object]>([
     [['testnetSpark', 'onchain'], { kind: 'bitcoinAddress', resolved: ADDRESS }],
+    [['testnetBolt11', 'onchain'], { kind: 'bitcoinAddress', resolved: ADDRESS }],
+    [['testnetSilent', 'onchain'], { kind: 'bitcoinAddress', resolved: ADDRESS }],
     [['sparkInvoice', 'onchain'], { kind: 'bitcoinAddress', resolved: ADDRESS }],
     [['testnetOnchain'], { kind: 'wrongNetwork' }],
     [['testnetSpark'], { kind: 'wrongNetwork' }],
