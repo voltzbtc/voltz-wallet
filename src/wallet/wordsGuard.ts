@@ -57,11 +57,16 @@ function issue(proof: Proof): WordsPass {
 }
 
 // Wallets this process created from a passkey, whose words it may show once without the guard. A sign
-// in that lands on a wallet already here is not one of them.
+// in that lands on a wallet already here is not one of them, and takes back an entry left for it. The
+// first read that hands the words over removes the entry, so no later pass reaches them.
 const created = new Set<string>()
 
 export function noteCreatedWallet(id: string): void {
   created.add(id)
+}
+
+export function forgetCreatedWallet(id: string): void {
+  created.delete(id)
 }
 
 // A PIN the keypad has just checked and counted. The empty PIN a biometric unlock hands back is none.
@@ -96,9 +101,6 @@ export function passWithoutPin(): WordsPass {
 }
 
 async function allows(id: string, proof: Proof): Promise<boolean> {
-  if (proof.created !== undefined) {
-    return proof.created === id && created.has(id)
-  }
   await ensureMarkFromEntry()
   const marked = await hasMark()
   if (proof.noPin) {
@@ -114,16 +116,47 @@ async function allows(id: string, proof: Proof): Promise<boolean> {
 }
 
 // The words and passphrase of `id`, decided again at the read with the mark, the entry and the wait read
-// afresh. Throws WordsGuarded before any seed is read when the pass does not reach, and rejects when any
-// read does.
+// afresh, except for a wallet this process created, whose words go out once. Throws WordsGuarded before
+// any seed is read when the pass does not reach, and rejects when any read does.
 export async function readWordsFor(
   id: string,
   pass: WordsPass,
 ): Promise<{ words: string | null; passphrase: string | undefined }> {
   const proof = proofs.get(pass)
-  if (!proof || !(await allows(id, proof))) {
+  if (!proof) {
     throw new WordsGuarded()
   }
+  if (proof.created !== undefined) {
+    return readCreated(id, proof.created)
+  }
+  if (!(await allows(id, proof))) {
+    throw new WordsGuarded()
+  }
+  return readSeed(id)
+}
+
+async function readSeed(id: string): Promise<{ words: string | null; passphrase: string | undefined }> {
   const [words, passphrase] = await Promise.all([loadSeedFor(id), loadPassphraseFor(id)])
   return { words, passphrase }
+}
+
+// The entry is taken before the read, in the same turn as the check, so two reads never both pass; a read
+// that fails or finds no words has shown nothing and gives it back.
+async function readCreated(
+  id: string,
+  createdId: string,
+): Promise<{ words: string | null; passphrase: string | undefined }> {
+  if (createdId !== id || !created.delete(id)) {
+    throw new WordsGuarded()
+  }
+  let shown = false
+  try {
+    const read = await readSeed(id)
+    shown = read.words !== null
+    return read
+  } finally {
+    if (!shown) {
+      created.add(id)
+    }
+  }
 }

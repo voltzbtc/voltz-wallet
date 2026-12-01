@@ -2,6 +2,7 @@ import * as seed from '../src/wallet/seed'
 import {
   WordsGuarded,
   addBiometric,
+  forgetCreatedWallet,
   noteCreatedWallet,
   passForCreated,
   passFromTypedPin,
@@ -154,6 +155,49 @@ describe('readWordsFor over every combination (W1)', () => {
     const pass = await passFromTypedPin('123456')
     expect(await addBiometric(pass!, 'Confirm', 'Cancel')).toBe(false)
     await expect(readWordsFor(ID, pass!)).rejects.toBeInstanceOf(WordsGuarded)
+  })
+})
+
+describe('a wallet this process created shows its words once (W10)', () => {
+  const ONCE = 'wallet-once'
+
+  beforeEach(() => {
+    store.entries.set(PIN, '123456')
+    store.entries.set(MARK, '1')
+  })
+
+  it('hands them over to the first read, and to no read or pass after it', async () => {
+    noteCreatedWallet(ONCE)
+    const pass = passForCreated(ONCE)!
+    await expect(readWordsFor(ONCE, pass)).resolves.toEqual({ words: 'abandon about', passphrase: undefined })
+    await expect(readWordsFor(ONCE, pass)).rejects.toBeInstanceOf(WordsGuarded)
+    expect(passForCreated(ONCE)).toBeNull()
+    expect(loadSeed).toHaveBeenCalledTimes(1)
+  })
+
+  it('lets only one of two reads at once through', async () => {
+    noteCreatedWallet(ONCE)
+    const pass = passForCreated(ONCE)!
+    const reads = await Promise.allSettled([readWordsFor(ONCE, pass), readWordsFor(ONCE, pass)])
+    expect(reads.map(read => read.status).sort()).toEqual(['fulfilled', 'rejected'])
+    expect(loadSeed).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the once for a read that failed or found no words, since nothing was shown', async () => {
+    noteCreatedWallet(ONCE)
+    const pass = passForCreated(ONCE)!
+    loadSeed.mockRejectedValueOnce(new Error('keychain busy'))
+    await expect(readWordsFor(ONCE, pass)).rejects.toThrow('keychain busy')
+    loadSeed.mockResolvedValueOnce(null)
+    await expect(readWordsFor(ONCE, pass)).resolves.toEqual({ words: null, passphrase: undefined })
+    await expect(readWordsFor(ONCE, pass)).resolves.toEqual({ words: 'abandon about', passphrase: undefined })
+    await expect(readWordsFor(ONCE, pass)).rejects.toBeInstanceOf(WordsGuarded)
+  })
+
+  it('gives no pass for a wallet a sign-in landed on', async () => {
+    noteCreatedWallet(ONCE)
+    forgetCreatedWallet(ONCE)
+    expect(passForCreated(ONCE)).toBeNull()
   })
 })
 

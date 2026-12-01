@@ -8,6 +8,7 @@ import { useSeedPair } from '../hooks/useSeedPair'
 import { useFingerprint } from '../hooks/useFingerprint'
 import { addAndActivateWallet, addPasskeyWallet, isWalletAlreadyAdded } from '../wallet/wallet'
 import { passkeyOffered, passkeyWordsOwed, type PasskeyWallet } from '../wallet/passkey'
+import { passForCreated, type WordsPass } from '../wallet/wordsGuard'
 import { loadWalletMeta } from '../wallet/walletMeta'
 import { formatFingerprint, resolveWalletDisplay } from '../wallet/walletIdentity'
 import { BackupScreen } from './BackupScreen'
@@ -96,8 +97,9 @@ export function AddWalletScreen(): React.JSX.Element {
   const adding = useRef(false)
   // A passkey sheet open, which holds the screen until it answers.
   const [passkeyBusy, setPasskeyBusy] = useState(false)
-  // The passkey wallet whose words are owed before the flow ends. Only its id, as in App.tsx.
-  const [owedId, setOwedId] = useState<string | null>(null)
+  // The passkey wallet whose words are owed before the flow ends, with the pass this add holds for them.
+  // Only its id, as in App.tsx.
+  const [owed, setOwed] = useState<{ id: string; pass: WordsPass } | null>(null)
   // Caching the dice fingerprint keeps a length toggle or a step back off a fresh PBKDF2.
   const diceFingerprint = useFingerprint(diceSeed?.mnemonic ?? '')
   const fingerprint = diceSeed ? diceFingerprint : seed.fingerprint
@@ -206,16 +208,18 @@ export function AddWalletScreen(): React.JSX.Element {
   }
 
   // No passphrase step and no seed pair: a passkey's words carry none and were never drawn here. A
-  // sign-in that lands on a wallet already here switches to it (addPasskeyWallet). Nothing connects
-  // here, as for any other add, since Home connects on focus.
+  // sign-in that lands on a wallet already here switches to it (addPasskeyWallet) and never shows its
+  // words, which only the recovery phrase screen does, behind its guard: only a wallet this add wrote
+  // has a pass for them. Nothing connects here, as for any other add, since Home connects on focus.
   //
   // A failure takes the same way out as `finish`, for the same reason: the write runs in steps.
   async function finishPasskey(wallet: PasskeyWallet): Promise<void> {
     setStage('busy')
     try {
       const id = await addPasskeyWallet(wallet)
-      if (await passkeyWordsOwed(id)) {
-        setOwedId(id)
+      const pass = passForCreated(id)
+      if (pass && (await passkeyWordsOwed(id))) {
+        setOwed({ id, pass })
         setStage('passkeyWords')
         return
       }
@@ -230,11 +234,12 @@ export function AddWalletScreen(): React.JSX.Element {
     }
   }
 
-  if ((stage === 'passkeyWords' || stage === 'passkeyVerify') && owedId) {
+  if ((stage === 'passkeyWords' || stage === 'passkeyVerify') && owed) {
     return (
       <PasskeyWordsScreen
         headerTitled
-        walletId={owedId}
+        walletId={owed.id}
+        pass={owed.pass}
         verifying={stage === 'passkeyVerify'}
         onVerifying={verifying => setStage(verifying ? 'passkeyVerify' : 'passkeyWords')}
         onDone={() => setStage('leaving')}

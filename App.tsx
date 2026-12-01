@@ -40,6 +40,13 @@ import { pinBundleLanguage } from './src/i18n/bundleLanguage'
 import { BackupScreen } from './src/screens/BackupScreen'
 import { ImportScreen } from './src/screens/ImportScreen'
 import { PasskeyWordsScreen } from './src/screens/PasskeyWordsScreen'
+import {
+  passForCreated,
+  passFromTypedPin,
+  passWithoutPin,
+  readGuard,
+  type WordsPass,
+} from './src/wallet/wordsGuard'
 import { PinScreen } from './src/screens/PinScreen'
 import { BiometricOfferScreen } from './src/screens/BiometricOfferScreen'
 import { ForgotPinSheet } from './src/components/ForgotPinSheet'
@@ -134,9 +141,10 @@ function App(): React.JSX.Element {
   // The lock takes only a typed PIN: a biometric unlock landed on words the wallet still owes, which
   // show only behind the typed PIN, as on the recovery phrase screen.
   const [typedOnly, setTypedOnly] = useState(false)
-  // The wallet whose words are owed before the step after them. Only its id: the words stay in the
-  // Keychain, and their screen reads them for as long as it is up.
-  const [owed, setOwed] = useState<{ id: string; next: 'setPin' | 'ready' } | null>(null)
+  // The wallet whose words are owed before the step after them, with what the boot proved for them. Only
+  // its id: the words stay in the Keychain, and their screen reads them through the guard for as long
+  // as it is up.
+  const [owed, setOwed] = useState<{ id: string; next: 'setPin' | 'ready'; pass: WordsPass } | null>(null)
   // A passkey sheet open over the first run, which holds the ways out of the step.
   const [passkeyBusy, setPasskeyBusy] = useState(false)
   const seed = useSeedPair()
@@ -364,7 +372,7 @@ function App(): React.JSX.Element {
       const pinned = await hasPin()
       const owing = pinned ? null : await activeWalletOwingWords()
       if (owing) {
-        setOwed({ id: owing, next: 'setPin' })
+        setOwed({ id: owing, next: 'setPin', pass: passWithoutPin() })
         setStage('passkeyWords')
         return
       }
@@ -460,7 +468,7 @@ function App(): React.JSX.Element {
       const id = await addFirstPasskeyWallet(wallet)
       if (await passkeyWordsOwed(id)) {
         seed.clear()
-        setOwed({ id, next: 'setPin' })
+        setOwed({ id, next: 'setPin', pass: passForCreated(id) ?? passWithoutPin() })
         setStage('passkeyWords')
         return
       }
@@ -513,12 +521,15 @@ function App(): React.JSX.Element {
       return
     }
     setUnlockedOnce(true)
-    // A wallet added after the first run and cut before its words were proved.
+    // A wallet added after the first run and cut before its words were proved. Once biometric unlock has
+    // been on, a typed PIN does not show words, so the boot goes on to Home, whose backup card leads to
+    // the recovery phrase and its whole guard; a guard that cannot be read counts as more than the PIN.
     const owing = await activeWalletOwingWords()
+    const pinShows = owing !== null && (await readGuard().then(guard => guard.kind === 'pin', () => false))
     if (gen !== lockGen.current) {
       return
     }
-    if (owing && !pin) {
+    if (owing && pinShows && !pin) {
       // After a biometric unlock the words wait for a typed PIN, on a fresh keypad with no biometric.
       lockGen.current += 1
       setLockSeq(lockGen.current)
@@ -526,8 +537,12 @@ function App(): React.JSX.Element {
       return
     }
     setTypedOnly(false)
-    if (owing) {
-      setOwed({ id: owing, next: 'ready' })
+    const pass = owing && pinShows ? await passFromTypedPin(pin).catch(() => null) : null
+    if (gen !== lockGen.current) {
+      return
+    }
+    if (owing && pass) {
+      setOwed({ id: owing, next: 'ready', pass })
       setStage('passkeyWords')
       return
     }
@@ -628,6 +643,7 @@ function App(): React.JSX.Element {
               <SafeAreaView style={styles.safeArea}>
                 <PasskeyWordsScreen
                   walletId={owed.id}
+                  pass={owed.pass}
                   verifying={stage === 'passkeyVerify'}
                   onVerifying={verifying =>
                     onWords() && setStage(verifying ? 'passkeyVerify' : 'passkeyWords')

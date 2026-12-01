@@ -38,7 +38,7 @@ import { clearUnconfirmed, countUnconfirmed, markUnconfirmed } from './backupMar
 import { deletePin } from './pin'
 import { disableBiometricUnlock } from './biometrics'
 import { forgetGuard } from './securityWait'
-import { noteCreatedWallet } from './wordsGuard'
+import { forgetCreatedWallet, noteCreatedWallet } from './wordsGuard'
 import { isUnreadableFile } from './durableFile'
 import { emergencyExitLive } from './emergencyExit'
 import { forgetTokenPrefs } from './tokenPrefs'
@@ -321,6 +321,7 @@ export async function addPasskeyWallet(wallet: PasskeyWallet): Promise<string> {
     if (!isWalletAlreadyAdded(err)) {
       throw err
     }
+    forgetCreatedWallet(err.walletId)
     await notePasskeyWallet(err.walletId, err.fingerprint, wallet.note).catch((noted: unknown) => {
       console.warn(`passkey note not kept: ${(noted as Error)?.message ?? String(noted)}`)
     })
