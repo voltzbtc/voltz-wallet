@@ -1400,13 +1400,42 @@ function kindOfRefusal(cause: unknown, input: string): SparkDestinationKind {
 // kept, so the next ask reads again. Other text parses offline, or as a URL whose answer is a handle.
 const NAME_READ_LIMIT_MS = 10_000
 const NAME_READ_KEPT_MS = 60_000
+// Every text typed with an @ that can be an address is a read, so the kept ones are capped. Send asks
+// at most once per typing pause (400 ms), which holds at most 25 reads awaited within NAME_READ_LIMIT_MS.
+const NAME_READS_KEPT_MAX = 32
 
-type NameRead = { sdk: BreezSdkInterface; at: number; read: Promise<InputType> }
+// `waiting` counts the asks still awaiting the read, each for at most NAME_READ_LIMIT_MS.
+type NameRead = { sdk: BreezSdkInterface; at: number; read: Promise<InputType>; waiting: number }
 const nameReads = new Map<string, NameRead>()
 
 // Jest keeps one module and one SDK double across a file's cases, so a case starts with no read kept.
 export function __forgetNameReadsForTests(): void {
   nameReads.clear()
+}
+
+export function __nameReadsKeptForTests(): number {
+  return nameReads.size
+}
+
+// Room for one more kept read, made on each new read. A read past NAME_READ_KEPT_MS that nobody awaits
+// goes, since the next ask would read again anyway, then the oldest that nobody awaits. A read someone
+// awaits stays, or the next ask for its text would start a second parse, so with every kept read
+// awaited there is no room and the new read answers its own ask unkept.
+function roomForNameRead(now: number): boolean {
+  for (const [text, kept] of nameReads) {
+    if (kept.waiting === 0 && now - kept.at >= NAME_READ_KEPT_MS) {
+      nameReads.delete(text)
+    }
+  }
+  for (const [text, kept] of nameReads) {
+    if (nameReads.size < NAME_READS_KEPT_MAX) {
+      break
+    }
+    if (kept.waiting === 0) {
+      nameReads.delete(text)
+    }
+  }
+  return nameReads.size < NAME_READS_KEPT_MAX
 }
 
 function readsAsName(input: string): boolean {
@@ -1422,9 +1451,12 @@ function parseDestination(destination: string): Promise<InputType> {
   const now = Date.now()
   let kept = nameReads.get(input)
   if (!kept || kept.sdk !== sdk || now - kept.at >= NAME_READ_KEPT_MS) {
+    nameReads.delete(input)
     const read = sdk.parse(input)
-    const entry: NameRead = { sdk, at: now, read }
-    nameReads.set(input, entry)
+    const entry: NameRead = { sdk, at: now, read, waiting: 0 }
+    if (roomForNameRead(now)) {
+      nameReads.set(input, entry)
+    }
     read.catch(() => {
       if (nameReads.get(input) === entry) {
         nameReads.delete(input)
@@ -1432,7 +1464,11 @@ function parseDestination(destination: string): Promise<InputType> {
     })
     kept = entry
   }
-  return withinNameLimit(kept.read)
+  const asked = kept
+  asked.waiting += 1
+  return withinNameLimit(asked.read).finally(() => {
+    asked.waiting -= 1
+  })
 }
 
 async function withinNameLimit(read: Promise<InputType>): Promise<InputType> {

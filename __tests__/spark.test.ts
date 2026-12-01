@@ -31,6 +31,7 @@ import * as exitHold from '../src/wallet/exitHold'
 import { onSendSettled } from '../src/wallet/sendNotice'
 import {
   __forgetNameReadsForTests,
+  __nameReadsKeptForTests,
   connectSpark,
   connectActiveSpark,
   disconnectSpark,
@@ -3102,6 +3103,64 @@ describe('sparkInspectDestination', () => {
         jest.setSystemTime(Date.now() + 60_000)
         await sparkClassify('alice@voltz.app')
         expect(sdk.parse).toHaveBeenCalledTimes(2)
+      } finally {
+        jest.useRealTimers()
+      }
+    })
+
+    test('a read past its time that nobody awaits goes when another name is read', async () => {
+      jest.useFakeTimers()
+      try {
+        sdk.parse.mockResolvedValue(lnurl)
+        await sparkClassify('alice@voltz.app')
+        jest.setSystemTime(Date.now() + 60_000)
+        await sparkClassify('bob@voltz.app')
+        expect(__nameReadsKeptForTests()).toBe(1)
+      } finally {
+        jest.useRealTimers()
+      }
+    })
+
+    // Making room never takes a read someone awaits, so its text still costs one parse (C2).
+    test('two asks for one name share one parse while room is made around it', async () => {
+      const answers: ((value: unknown) => void)[] = []
+      sdk.parse.mockImplementation((text: string) =>
+        text === 'alice@voltz.app' ? new Promise(resolve => answers.push(resolve)) : Promise.resolve(lnurl),
+      )
+
+      const first = sparkClassify('alice@voltz.app')
+      for (let i = 0; i < 40; i++) {
+        await sparkClassify(`bob${i}@voltz.app`)
+      }
+      const second = sparkInspectDestination('alice@voltz.app')
+      answers.forEach(answer => answer(lnurl))
+
+      expect(await first).toBe('lightningAddress')
+      expect((await second).kind).toBe('lightningAddress')
+      expect(sdk.parse.mock.calls.filter(([text]) => text === 'alice@voltz.app')).toHaveLength(1)
+    })
+
+    // Each text typed with an @ that can be an address is a read, so typing holds the kept ones to a
+    // bound whether the reads answer or hang, and the newest text typed is still kept (C3).
+    test('typing many partial names keeps the reads bounded', async () => {
+      jest.useFakeTimers()
+      try {
+        const typed = (n: number) => `ana@x.${'a'.repeat(n)}`
+        sdk.parse.mockReturnValue(new Promise(() => undefined))
+        const hanging = Array.from({ length: 100 }, (_, i) => sparkClassify(typed(i + 1)))
+        expect(__nameReadsKeptForTests()).toBeLessThanOrEqual(32)
+        await jest.advanceTimersByTimeAsync(10_000)
+        expect(await hanging[99]).toBe('timedOut')
+
+        __forgetNameReadsForTests()
+        sdk.parse.mockReset()
+        sdk.parse.mockResolvedValue(lnurl)
+        for (let i = 1; i <= 100; i++) {
+          await sparkClassify(typed(i))
+        }
+        expect(__nameReadsKeptForTests()).toBeLessThanOrEqual(32)
+        await sparkInspectDestination(typed(100))
+        expect(sdk.parse.mock.calls.filter(([text]) => text === typed(100))).toHaveLength(1)
       } finally {
         jest.useRealTimers()
       }
