@@ -65,7 +65,7 @@ const pin = (
   writeFileSync(
     join(checkout, MANIFEST),
     JSON.stringify({
-      repository: 'voltzbtc/voltz-app',
+      repository: 'voltzbtc/voltz-wallet',
       release,
       files: entries.map(entry => ({
         ...entry,
@@ -207,9 +207,22 @@ test('a manifest that pins a release without hashes is refused before any downlo
   expect(requests).toEqual([])
 })
 
+test('the workflow publishes to the repository the manifest downloads from, and to no other', () => {
+  const workflow = readFileSync(join(ROOT, '.github/workflows/dnssec-artifacts.yml'), 'utf8')
+  const publish = workflow.slice(workflow.indexOf('\n  publish:'))
+  expect(publish).toContain('gh release create')
+  // gh publishes to GH_REPO, and the one place it is set reads the manifest and refuses a run in
+  // any other repository.
+  expect(workflow.match(/GH_REPO\s*[:=]/g)).toEqual(['GH_REPO='])
+  expect(publish).toContain(`GH_REPO=$(jq -r .repository ${MANIFEST})`)
+  expect(publish).toMatch(/if \[ "\$GH_REPO" != "\$GITHUB_REPOSITORY" \]; then\n.*\n\s*exit 1\n/)
+  expect(publish.indexOf('export GH_REPO')).toBeLessThan(publish.indexOf('gh release create'))
+  expect(workflow).not.toMatch(/(-R|--repo)\s/)
+})
+
 test('the repository manifest is well formed and every place it installs to stays out of git', () => {
   const manifest = JSON.parse(readFileSync(join(ROOT, MANIFEST), 'utf8'))
-  expect(manifest.repository).toBe('voltzbtc/voltz-app')
+  expect(manifest.repository).toBe('voltzbtc/voltz-wallet')
   const pinned = manifest.release !== null
   for (const file of manifest.files) {
     expect(file.sha256 === null ? !pinned : /^[0-9a-f]{64}$/.test(file.sha256)).toBe(true)

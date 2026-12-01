@@ -216,9 +216,16 @@ jobs:
       - name: publish the release
         env:
           GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
+          # Setup downloads from the repository the manifest names, so the release goes there or
+          # nowhere; __tests__/dnssecArtifacts.test.ts holds this line.
+          GH_REPO=$(jq -r .repository native/dnssec/artifacts.json)
+          if [ "$GH_REPO" != "$GITHUB_REPOSITORY" ]; then
+            echo "native/dnssec/artifacts.json names $GH_REPO, this run is in $GITHUB_REPOSITORY" >&2
+            exit 1
+          fi
+          export GH_REPO
           VERSION=$(sed -n 's/^version = "\(.*\)"$/\1/p' native/dnssec/Cargo.toml | head -1)
           TAG="dnssec-$VERSION-${GITHUB_SHA::7}"
           mkdir dist
