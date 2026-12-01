@@ -22,8 +22,18 @@ export const colors = {
   pressedOverlay: 'rgba(255, 255, 255, 0.14)',
   text: '#ffffff',
   textSecondary: '#a0a0a0',
-  onPrimary: '#ffffff',
-  onPrimaryTrack: 'rgba(255, 255, 255, 0.35)',
+  // Content drawn on the primary orange, or on the accent that stands in for it in dollar mode: a
+  // filled button's label, icon and spinner, a checked box, a success badge. Black, because white on
+  // the orange gradient stands 2.36 to 3.56:1 and fails WCAG 1.4.3 and 1.4.11, while black stands 5.90
+  // to 8.90:1. __tests__/onPrimary.test.tsx holds the figures and keeps every user on such a fill.
+  onPrimary: '#000000',
+  onPrimaryTrack: 'rgba(0, 0, 0, 0.35)',
+  // White content on fills that are not the primary, each named for its place so that a change to
+  // onPrimary does not repaint them: the switch's thumb on either track, the minus on the red remove
+  // badge, and the spinner track of a secondary or danger button.
+  toggleThumb: '#ffffff',
+  onDanger: '#ffffff',
+  spinnerTrack: 'rgba(255, 255, 255, 0.35)',
   danger: '#ff5a5a',
   success: '#22c55e',
   // USDB brand green, taken from the token's own SVG fill so the app matches the coin.

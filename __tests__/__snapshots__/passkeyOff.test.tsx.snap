@@ -1880,7 +1880,7 @@ exports[`what the screens draw Add wallet, the choice 1`] = `
                   "textAlign": "left",
                 },
                 {
-                  "color": "#ffffff",
+                  "color": "#000000",
                   "flexShrink": 1,
                   "fontSize": 16,
                   "fontWeight": "600",
@@ -3489,7 +3489,7 @@ exports[`what the screens draw Recovery phrase, past its gate 1`] = `
                     "textAlign": "left",
                   },
                   {
-                    "color": "#ffffff",
+                    "color": "#000000",
                     "flexShrink": 1,
                     "fontSize": 16,
                     "fontWeight": "600",
@@ -5654,7 +5654,7 @@ exports[`what the screens draw first run, the welcome 1`] = `
                           "textAlign": "left",
                         },
                         {
-                          "color": "#ffffff",
+                          "color": "#000000",
                           "flexShrink": 1,
                           "fontSize": 16,
                           "fontWeight": "600",

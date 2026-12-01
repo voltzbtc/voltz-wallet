@@ -277,6 +277,18 @@ colour from the hook and never from `colors.primary` directly. Warnings and chos
 orange `primarySoftSurface` in both modes, since a warning tinted green would read as news about the
 balance.
 
+**Content on the orange is black.** `onPrimary` is what sits on the primary orange, or on the green
+that takes its place in dollar mode: a filled button's label, icon and spinner (`onPrimaryTrack` for
+the spinner's track), a checked box, a success badge, the received payment's check. White is the
+usual look for an orange button and does not hold here: it stands 2.36:1 to 3.56:1 on the orange
+gradient, under the 4.5:1 WCAG 1.4.3 asks of text, and at its lightest stop under the 3:1 1.4.11
+asks of an icon. Black stands 5.90:1 to 8.90:1 on the orange and 4.61:1 to 5.95:1 on the green, so
+the black is a decision, not something to put back to white. `__tests__/onPrimary.test.tsx` holds
+the figures and lists every place that draws `onPrimary`. White that sits on any other fill has a
+token named for its place, so it keeps its look: `toggleThumb` on either track of the switch,
+`onDanger` for the minus on a red remove badge, and `spinnerTrack` under the spinner of a secondary
+or danger button.
+
 **Colour is never the only sign of the mode.** Home names dollar mode by what it does, in the line
 under the balance: "Bitcoin you receive turns into dollars", or, while sats sit under the conversion
 minimum, how many are waiting to turn into dollars. The line opens the dollar wallet screen. It
@@ -590,9 +602,9 @@ clear on every list. It takes no style: on a screen it keeps the gutter while th
 edges, and in a sheet it passes `inSheet` and leaves the space to the sheet. It stays up while a list
 loads, and a search that finds nothing says so with `EmptyState`.
 
-**One switch.** On and off is `Toggle`, on the platform `Switch`, with a white thumb in both states and
-the track in the wallet's accent, or `surfaceRaised` when off. It takes the accent itself, so a screen
-passes only the value and the handler.
+**One switch.** On and off is `Toggle`, on the platform `Switch`, with a white thumb (`toggleThumb`)
+in both states and the track in the wallet's accent, or `surfaceRaised` when off. It takes the accent
+itself, so a screen passes only the value and the handler.
 
 **A filled button that cannot act yet is absent, not faded.** `GradientButton` draws a disabled
 primary button at `alpha.concealed` (zero), out of touch, focus and screen readers, and keeps its
