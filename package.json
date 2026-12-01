@@ -121,7 +121,8 @@
         "NativeVoltzPrivacy": "RCTNativeVoltzPrivacy",
         "NativeVoltzDurable": "RCTNativeVoltzDurable",
         "NativeVoltzAge": "RCTNativeVoltzAge",
-        "NativeVoltzReview": "RCTNativeVoltzReview"
+        "NativeVoltzReview": "RCTNativeVoltzReview",
+        "NativeVoltzDnssec": "RCTNativeVoltzDnssec"
       }
     }
   }

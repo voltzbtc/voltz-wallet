@@ -60,6 +60,13 @@ target 'VoltzWallet' do
   # to satisfy one transitive dependency.
   pod 'GoogleUtilities', :modular_headers => true
 
+  # The BIP-353 record verifier links only when `npm run setup` installed its xcframework after checking
+  # its hash. Without it ios/VoltzWallet/Dnssec refuses every call and names are read as before, so a
+  # checkout without the artifact still builds.
+  if File.exist?(File.join(__dir__, 'VoltzDnssec', 'VoltzDnssec.xcframework'))
+    pod 'VoltzDnssec', :path => './VoltzDnssec'
+  end
+
   use_react_native!(
     :path => config[:reactNativePath],
     # An absolute path to your application root.

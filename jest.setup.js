@@ -73,6 +73,12 @@ beforeEach(() => {
   jest.requireMock('./specs/NativeVoltzReview').reviewStore.reset()
 })
 
+// The DNSSEC verifier, absent as in a build without its artifacts unless a test links it.
+jest.mock('./specs/NativeVoltzDnssec')
+beforeEach(() => {
+  jest.requireMock('./specs/NativeVoltzDnssec').dnssecDevice.reset()
+})
+
 // Home reads the update notice over the network once it is drawn, and every suite that renders it
 // stays off the network with no notice to show. __tests__/updateNotice.test.ts uses the real reader.
 jest.mock('./src/wallet/updateNotice', () => ({
