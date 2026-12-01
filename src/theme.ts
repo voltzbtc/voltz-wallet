@@ -25,7 +25,7 @@ export const colors = {
   // Content drawn on the primary orange, or on the accent that stands in for it in dollar mode: a
   // filled button's label, icon and spinner, a checked box, a success badge. Black, because white on
   // the orange gradient stands 2.36 to 3.56:1 and fails WCAG 1.4.3 and 1.4.11, while black stands 5.90
-  // to 8.90:1. __tests__/onPrimary.test.ts holds the figures and keeps every user on such a fill.
+  // to 8.90:1. __tests__/onPrimary.test.tsx holds the figures and keeps every user on such a fill.
   onPrimary: '#000000',
   onPrimaryTrack: 'rgba(0, 0, 0, 0.35)',
   // White content on fills that are not the primary, each named for its place so that a change to
