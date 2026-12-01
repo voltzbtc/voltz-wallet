@@ -30,8 +30,9 @@ The key itself never leaves. What the optional server side can and cannot do is 
 The project never receives, holds or forwards the holder's money, in bitcoin, in tokens or in fiat,
 not even for a moment in transit.
 
-- Buying bitcoin opens the provider's own checkout (`BuyScreen`), and the bitcoin lands at the
-  wallet's own address. Fiat goes from the buyer to the provider and never touches the project.
+- Buying bitcoin, on Android, opens the provider's own checkout (`BuyScreen`), and the bitcoin lands
+  at the wallet's own address. Fiat goes from the buyer to the provider and never touches the project.
+  The iOS app has no Buy tab, as the App Store asked.
 - A conversion between bitcoin and a token runs between the wallet and the pool the SDK selects.
 - A cross-chain receive is paid by the provider straight to the wallet's Spark address.
 

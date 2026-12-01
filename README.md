@@ -36,8 +36,8 @@ move the funds. The app and its support pages are at [usevoltz.app](https://www.
 - **Leaves Spark on its own when it has to.** When the Spark operators stop serving the wallet, the
   emergency exit moves its bitcoin onto the Bitcoin chain, with the network fees paid from another
   wallet. Tokens do not leave this way.
-- **Buys bitcoin by card** through a third-party provider, delivered straight to the wallet's own
-  address.
+- **Buys bitcoin by card** on Android, through a third-party provider, delivered straight to the
+  wallet's own address. The iOS app leaves this out, as the App Store asked.
 - **Locks behind a PIN** or biometrics, asks again after two minutes away, covers the app in the app
   switcher, and hides the recovery words while the screen is recorded or mirrored.
 - **Speaks 24 languages** and shows values in the currency the person chooses.
