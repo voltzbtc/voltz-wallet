@@ -1,7 +1,7 @@
 // Links the C interface of native/dnssec into one binary with the Breez SDK's binding, as the app
 // does, and runs it: one step and one verification of the proof in the file it is given.
 //
-// Usage: probe <user> <domain> <file with the proof in hex>
+// probe <user> <domain> <file with the proof in hex>
 
 #include <stdint.h>
 #include <stdio.h>

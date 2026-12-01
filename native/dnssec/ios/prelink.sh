@@ -1,5 +1,5 @@
 #!/bin/sh
-# Usage: prelink.sh <libvoltz_dnssec.a of one architecture> <ios|ios-simulator> <output .a>
+# prelink.sh <libvoltz_dnssec.a of one architecture> <ios|ios-simulator> <output .a>
 #
 # Relinks one architecture of the crate's static library, its std included, into a single object whose
 # only global symbols are the functions of include/voltz_dnssec.h, and archives that object.

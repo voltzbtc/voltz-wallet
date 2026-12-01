@@ -1,5 +1,5 @@
 #!/bin/sh
-# Usage: link-check.sh <VoltzDnssec.xcframework> <RnBreezSdkSpark.xcframework> <output directory>
+# link-check.sh <VoltzDnssec.xcframework> <RnBreezSdkSpark.xcframework> <output directory>
 #
 # Links probe.c against both static libraries for the device and for each simulator architecture, in
 # both orders, the way the app links them, and fails on the first link that fails. Each library links
