@@ -778,11 +778,15 @@ describe('an address new to the list is checked before it is saved', () => {
     expect(fetching).not.toHaveBeenCalled()
   })
 
-  test('a name whose record offers only BOLT12 is refused in its own words', async () => {
-    jest.mocked(sparkInspectDestination).mockResolvedValue({ kind: 'offerOnly', bip353Name: 'matt@twelve.cash' })
+  test.each([
+    ['offerOnly', 'send.nameOffersOnly'],
+    ['nameUnpayable', 'send.nameUnpayable'],
+  ] as const)('a name whose record is %s is refused in the words Send uses', async (kind, key) => {
+    jest.mocked(sparkInspectDestination).mockResolvedValue({ kind, bip353Name: 'matt@twelve.cash' })
     const tree = await addName('matt@twelve.cash')
 
-    expect(texts(tree)).toContain(i18n.t('send.nameOffersOnly'))
+    expect(texts(tree)).toContain(i18n.t(key))
+    expect(texts(tree)).not.toContain(i18n.t('send.nameUnverified'))
     expect(sparkAddContact).not.toHaveBeenCalled()
   })
 

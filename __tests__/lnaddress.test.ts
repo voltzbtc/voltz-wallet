@@ -277,19 +277,20 @@ describe('verifyLightningAddress', () => {
     },
   )
 
-  test('a proved name whose record offers only BOLT12 is refused as such, never as wrong', async () => {
-    const inspect = async () => ({ kind: 'offerOnly' as const, bip353Name: 'matt@twelve.cash' })
-    expect(await verifyLightningAddress('matt@twelve.cash', inspect)).toBe('offerOnly')
-    expect(fetching).not.toHaveBeenCalled()
-  })
-
-  test.each(['nameUnpayable', 'wrongNetwork'] as const)(
-    'a proved name whose record is %s cannot be verified as payable',
+  // What a proved record lists is a fact about the name, said as Send says it.
+  test.each(['offerOnly', 'nameUnpayable'] as const)(
+    'a proved name whose record is %s is refused as such, never as wrong',
     async kind => {
-      const inspect = async () => ({ kind, bip353Name: 'ana@x.com' })
-      expect(await verifyLightningAddress('ana@x.com', inspect)).toBe('unverified')
+      const inspect = async () => ({ kind, bip353Name: 'matt@twelve.cash' })
+      expect(await verifyLightningAddress('matt@twelve.cash', inspect)).toBe(kind)
+      expect(fetching).not.toHaveBeenCalled()
     },
   )
+
+  test('a proved name whose record is for another network cannot be verified as payable', async () => {
+    const inspect = async () => ({ kind: 'wrongNetwork' as const, bip353Name: 'ana@x.com' })
+    expect(await verifyLightningAddress('ana@x.com', inspect)).toBe('unverified')
+  })
 
   test('a record found and unreadable is unverified, and a name read past its limit is unreachable', async () => {
     expect(await verifyLightningAddress('ana@x.com', async () => ({ kind: 'nameUnverified' as const }))).toBe(

@@ -184,9 +184,10 @@ export function contactAddressOf(value: string): string {
   return withoutBitcoinSign(value)
 }
 
-// 'offerOnly' and 'unverified' are about a BIP-353 name: its record lists only a BOLT12 offer, or the
-// name could not be verified as payable and may still exist, so neither says it is wrong.
-export type AddressCheck = 'ok' | 'wrong' | 'unreachable' | 'offerOnly' | 'unverified'
+// 'offerOnly', 'nameUnpayable' and 'unverified' are about a BIP-353 name: its record lists only a
+// BOLT12 offer, or nothing Send pays, or the name could not be verified as payable and may still exist,
+// so none says it is wrong.
+export type AddressCheck = 'ok' | 'wrong' | 'unreachable' | 'offerOnly' | 'nameUnpayable' | 'unverified'
 
 const CHECK_LIMIT_MS = 5_000
 
@@ -267,7 +268,10 @@ export async function verifyLightningAddress(
       return 'ok'
     }
     if (info.bip353Name !== undefined) {
-      return PAYABLE_NAME_KINDS.includes(info.kind) ? 'ok' : info.kind === 'offerOnly' ? 'offerOnly' : 'unverified'
+      if (PAYABLE_NAME_KINDS.includes(info.kind)) {
+        return 'ok'
+      }
+      return info.kind === 'offerOnly' || info.kind === 'nameUnpayable' ? info.kind : 'unverified'
     }
     if (info.kind === 'nameUnverified') {
       return 'unverified'

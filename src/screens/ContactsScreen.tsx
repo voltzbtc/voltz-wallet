@@ -52,16 +52,17 @@ type ListState =
   | { status: 'ready'; contacts: SparkContact[]; sync: BalanceSync }
   | { status: 'failed' }
 
-// Doubles as a picker for Send, where `pick` fills the destination instead of opening the editor.
-// Why a contact's address is not saved. A BIP-353 name is refused in its own words, and neither says
-// the name is not there, since its DNS proof may have met a network that is down.
+// Why a contact's address is not saved. A BIP-353 name is refused in the words Send uses, and none
+// says the name is not there, since its DNS proof may have met a network that is down.
 const CHECK_KEY: Record<Exclude<AddressCheck, 'ok'>, string> = {
   wrong: 'contacts.addressNotFound',
   unreachable: 'contacts.addressUnreachable',
   offerOnly: 'send.nameOffersOnly',
+  nameUnpayable: 'send.nameUnpayable',
   unverified: 'send.nameUnverified',
 }
 
+// Doubles as a picker for Send, where `pick` fills the destination instead of opening the editor.
 export function ContactsScreen(): React.JSX.Element {
   const { t } = useTranslation()
   const navigation = useNavigation<Nav>()
