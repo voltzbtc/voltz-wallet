@@ -333,9 +333,10 @@ Applies from release 1.0.3.
 iOS puts the files of an app's Documents folder into iCloud backups and into computer backups. The
 SDK's own folder, `Documents/spark`, which holds the payments, the contacts and the lightning
 address in the clear, is flagged out of backups at every connect (`connectInTurn` in
-`src/wallet/spark.ts`), and the network gives its content back. The seeds, the passphrases and the
-PIN are in the Keychain, stored `WHEN_UNLOCKED_THIS_DEVICE_ONLY`, which Apple says does not move to
-another device.
+`src/wallet/spark.ts`), and the network gives its content back. The seeds, the passphrases, the
+PIN, and the mark and security wait that hold the words once biometric unlock has been on
+(`docs/app-lock.md`) are in the Keychain, stored `WHEN_UNLOCKED_THIS_DEVICE_ONLY`, which Apple says
+does not move to another device.
 
 Every other file the app keeps in Documents still crosses, and none holds a key that can sign or
 spend. They are the following, grouped by what they hold.

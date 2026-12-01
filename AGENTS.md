@@ -89,7 +89,9 @@ src/
     exitPass.ts         prepare, build, and the pass that checks, writes, sends and writes again
     exitHold.ts         whether an exit holds Send and Receive, asked of the active and the connected wallet
     updateNotice.ts appVersion.ts   the signed update file's one reader, and the version it compares
-    relock.ts           the native cover's and leave stamp's one reader, and the rule that asks the PIN again
+    relock.ts           the native cover's, leave stamp's and boot clock's one reader, and the rule that asks the PIN again
+    securityWait.ts     the mark that biometric unlock was on, and the security wait on the boot clock, their one writer
+    wordsGuard.ts       the one reader of words for a screen: typed PIN, then the biometric or an open wait
     webhook.ts webhookSecret.ts paymentWebhook.ts   the provider's payment webhook: what it should be,
                         the secret kept in the Keychain per wallet, the removal marker kept per key
                         until the provider confirms, and the pass each connect runs

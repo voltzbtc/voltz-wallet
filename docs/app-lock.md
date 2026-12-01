@@ -138,8 +138,34 @@ wallet. A biometric stands in for the PIN only where the passcode cannot release
   app has left is refused at once as unavailable, since `BiometricPrompt` would never show it or
   answer.
 - **The recovery words** always ask for the typed PIN, as Phoenix asks its own PIN before showing them
-  (`DisplaySeedView.kt`). The words are the wallet, and no platform rule about biometrics should
-  decide whether they show.
+  (`DisplaySeedView.kt`), and the keypad never takes a biometric in its place. The words are the
+  wallet, and no platform rule about biometrics should decide whether they show.
+
+## The words and biometric unlock once biometric unlock has been on
+
+A typed PIN can be watched, and a person who also knows the phone's passcode can enrol a face or
+finger of their own, which leaves the app's entry unreadable. So once biometric unlock has been on in
+an install, a mark in the Keychain (`src/wallet/securityWait.ts`, this device only) says so, and from
+then on:
+
+- **The words** (`src/wallet/wordsGuard.ts`, the one reader of words for a screen) open with the typed
+  PIN and then the biometric the entry was written under. When the entry is gone or cannot be read, or
+  the prompt fails, they open with the typed PIN only after a security wait of one hour has run, and
+  for one hour after that. The read of the seed decides again, with the mark, the entry and the wait
+  read afresh; any read that fails shows nothing.
+- **Turning biometric unlock on again** needs the same open window, checked at the write, and the write
+  closes it. The offer after a keypad unlock does not come back. Changing the PIN still turns biometric
+  unlock off, so turning it on after a change goes through the wait.
+- **The wait** runs on the boot clock the leave is stamped on, read with the boot's identity
+  (`bootClock` in `specs/NativeVoltzPrivacy.ts`). The wall clock decides nothing. A record from another
+  boot, or one ahead of the clock, begins the wait again, so a restart never shortens it.
+- **The mark** is written before the entry, and before anything removes one, the entry earlier versions
+  wrote included, which counts as biometric unlock having been on. It goes only with the erase behind
+  Forgot PIN, after the seeds and before the PIN.
+
+An install where biometric unlock was never on keeps the words behind the typed PIN alone. A wallet
+created from a passkey in this run of the app shows its words once without the guard, since they were
+never shown before.
 
 ## Wrong PINs
 
