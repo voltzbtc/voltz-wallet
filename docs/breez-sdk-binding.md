@@ -418,14 +418,38 @@ declares. If they match, the defect is upstream, and the fix is a different SDK 
 `SendPaymentMethod.Bolt11Invoice` carries two alternative fees, not two parts of one. The SDK pays one
 route (`send/bolt11.rs`), so `sendFeeSat` reads the Lightning fee alone and the Spark fee reaches the
 quote as `sparkRouteFeeSat`. `sparkTransferFeeSats` is `Some(0)` when the invoice names a Spark address
-and `None` otherwise (`prepare/bolt11.rs`), and the route runs only with
-`SendPaymentOptions.Bolt11Invoice { preferSpark: true }`.
+in its route hints and `None` otherwise (`prepare/bolt11.rs`). An invoice names one only when its
+issuer asked for it (`preferSparkOverLightning` in a Breez SDK config, off by default), so the
+treasury's invoices, the LNURL server's and this wallet's own name none.
 
-`PREFER_SPARK_ROUTE` in `sendAll.ts` holds it off, because it is unknown whether a third party's
-invoice paid this way shows as paid to whoever charged. Turning it on is that one line, and the review
-and the confirm follow it together. `purchase.ts` and `UseMyDomainScreen` never ask for the route
-whatever the constant says: the gateway delivers when its invoice settles. An LNURL pay has no
-options, so it never takes it either.
+The route is chosen at send, not at prepare. With `SendPaymentOptions.Bolt11Invoice` the SDK reads its
+`preferSpark`; with no options at all it falls back to `preferSparkOverLightning` in the config
+(`send/bolt11.rs`, and the same in `client_signing.rs`), which no quote priced. So every invoice send
+from `spark.ts` names its route (`sendOptionsFor`), and anything that passes no preference asks for
+Lightning. The Spark route runs only when `preferSpark` is true and the invoice names an address
+(`validate_payment` in `spark/src/services/lightning.rs`), and it is a plain transfer to that address
+(`pay_lightning_invoice` in `spark-wallet/src/wallet.rs`), which refuses with `SelfPaymentNotAllowed`
+when the address is the wallet's own; `classifyWalletError` reads that as `selfPayment`.
+
+`PREFER_SPARK_ROUTE` in `sendAll.ts` turns the route on for Send, and `routedQuote` prices the fee,
+the total and what arrives on it. Measured on SDK 0.29.0 between two wallets: an invoice of 100 sats
+quoted 2 sats over Lightning and 0 over Spark, the send went over Spark at fee 0, and both sides
+record it as a Spark payment, not with the invoice's Lightning details. What that costs, from the
+send payment guide: the send has no preimage, so nothing proves it was paid, the receiver cannot link
+it to the invoice it issued, and `fetch_lightning_send_status` does not find it. A Spark transfer also
+names its sender's identity public key (`spark/src/services/models.rs`), so the receiver learns the
+payer's key, which a Lightning payment does not carry; this is read from the source, not measured.
+
+A send funded by a conversion is sized twice. At prepare the SDK sizes the conversion for the invoice
+plus the Lightning fee (`prepare/bolt11.rs`); at send it sizes it again for the invoice plus the fee of
+the route taken (`convert_token` in `send/bolt11.rs`). On the Spark route the quoted token amount is
+then only near what converts, and the review marks it so. An exact token input, the whole dollar
+balance, converts the same amount on either route.
+
+`purchase.ts` and `UseMyDomainScreen` ask for Lightning explicitly: the gateway and the treasury
+settle a charge by its invoice's payment hash, which a Spark transfer never settles. An LNURL pay
+passes no options and prices no Spark fee (`lnurl/pay.rs`), so it follows the config, which stays off,
+and its success action keeps the preimage an encrypted one needs.
 
 ## A cross-chain quote's `expiresAt` has two formats
 
