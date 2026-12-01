@@ -205,7 +205,9 @@ describe('the order of the legs', () => {
     expect((await sparkInspectDestination(NAME)).kind).toBe('bolt11')
   })
 
-  test('the Spark address pays when neither Lightning leg does, and the review says what it shows', async () => {
+  // The review's line says the payment goes over Spark and claims nothing of what else the record lists,
+  // so it holds here, where a silent payment and an on-chain address sit beside the Spark address.
+  test('the Spark address pays when neither Lightning leg does, and the review says it goes over Spark', async () => {
     recordPaysWith(['spark', 'silent', 'onchain'], async () => {
       throw offline
     })
@@ -214,7 +216,7 @@ describe('the order of the legs', () => {
       resolved: SPARK,
       requestedAmount: undefined,
       bip353Name: NAME,
-      sparkOnlyName: true,
+      paysRecordSpark: true,
     })
     expect(await sparkClassify(NAME)).toBe('sparkAddress')
   })
@@ -225,7 +227,7 @@ describe('the order of the legs', () => {
       recordPaysWith(['spark'], () => new Promise(() => undefined))
       const inspected = sparkInspectDestination(NAME)
       await jest.advanceTimersByTimeAsync(10_000)
-      expect(await inspected).toMatchObject({ kind: 'sparkAddress', resolved: SPARK, sparkOnlyName: true })
+      expect(await inspected).toMatchObject({ kind: 'sparkAddress', resolved: SPARK, paysRecordSpark: true })
     } finally {
       jest.useRealTimers()
     }
@@ -279,7 +281,7 @@ describe('a leg the record lists and the wallet passes over', () => {
     recordPaysWith(legs, fails)
     const info = await sparkInspectDestination(NAME)
     expect(info).toMatchObject(expected)
-    expect(info.sparkOnlyName).toBeUndefined()
+    expect(info.paysRecordSpark).toBeUndefined()
   })
 
   test('an invoice that ran out is passed over in silence, never as an expired invoice', async () => {

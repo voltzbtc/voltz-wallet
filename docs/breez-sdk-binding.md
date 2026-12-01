@@ -172,10 +172,11 @@ What the app does with it (`src/wallet/bip353.ts`, `src/wallet/spark.ts`, `SendS
 - **The leg of a name's record**, proved on the device or by the SDK: a BOLT11 still valid, then the
   lightning address, then the Spark address, then a silent payment address, then the on-chain address.
   Spark comes after both Lightning legs because a Spark transfer shows the receiver the paying
-  wallet's Spark address, and when it pays the review says so (`send.nameSparkOnly`). Only mainnet legs
-  count. A Spark invoice, an offer (0.29.0 has no BOLT12 send) and an invoice that ran out are passed
-  over, the last without the expired invoice prompt, which is for an invoice someone pasted. When a
-  record lists an offer beside the on-chain leg chosen, the review says why the payment goes on-chain.
+  wallet's Spark address, and whenever it pays, whatever else the record lists, the review says so
+  (`send.namePaysSpark`). Only mainnet legs count. A Spark invoice, an offer (0.29.0 has no BOLT12
+  send) and an invoice that ran out are passed over, the last without the expired invoice prompt,
+  which is for an invoice someone pasted. When a record lists an offer beside the on-chain leg
+  chosen, the review says why the payment goes on-chain.
   A `bitcoin:` URI pasted or scanned keeps its own order: `spark=`, a BOLT11 still valid, a silent
   payment address, the on-chain address.
 - **The refusals.** A record with only an offer is `offerOnly`, one with nothing the SDK pays

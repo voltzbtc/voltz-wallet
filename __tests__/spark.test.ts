@@ -2887,7 +2887,7 @@ describe('sparkInspectDestination', () => {
         resolved: 'spark1alice',
         requestedAmount: undefined,
         bip353Name: 'alice@voltz.app',
-        sparkOnlyName: true,
+        paysRecordSpark: true,
       })
     })
 
@@ -2973,7 +2973,7 @@ describe('sparkInspectDestination', () => {
         resolved: 'spark1alice',
         requestedAmount: undefined,
         bip353Name: 'alice@voltz.app',
-        sparkOnlyName: true,
+        paysRecordSpark: true,
       })
 
       __forgetNameReadsForTests()

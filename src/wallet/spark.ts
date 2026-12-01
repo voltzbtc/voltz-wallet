@@ -1718,8 +1718,9 @@ export type SparkDestinationInfo = {
    *  leg chosen, so the review says why the payment goes on-chain. */
   skippedOffer?: true
   /** The leg is the Spark address of a name's record, chosen since neither an invoice nor the lightning
-   *  address pays, so the review says the receiver will see this wallet's Spark address. */
-  sparkOnlyName?: true
+   *  address pays, whatever else the record lists, so the review says the receiver will see this
+   *  wallet's Spark address. */
+  paysRecordSpark?: true
   routes?: SparkCrossChainRoute[]
 }
 
@@ -1791,7 +1792,7 @@ function recordLeg(parsed: { inner?: unknown }, nameOf: (method: Method) => stri
       resolved: (spark.inner as readonly [SparkAddressDetails])[0].address.toLowerCase(),
       requestedAmount: amount,
       ...named(spark),
-      sparkOnlyName: true,
+      paysRecordSpark: true,
     }
   }
 

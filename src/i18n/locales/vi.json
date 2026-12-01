@@ -629,7 +629,7 @@
     "nameUnpayable": "Tên này không có cách thanh toán nào mà Voltz hỗ trợ. Hãy yêu cầu hóa đơn hoặc địa chỉ Bitcoin.",
     "nameUnverified": "Voltz không xác minh được cách thanh toán cho tên này, nên sẽ không gửi.",
     "nameOffersOnchain": "Tên này cũng nhận offer Lightning (BOLT12), loại mà Voltz chưa thanh toán được, nên khoản thanh toán này đi qua mạng Bitcoin.",
-    "nameSparkOnly": "Tên này chỉ nhận Spark, nên người nhận sẽ thấy địa chỉ Spark của ví bạn."
+    "namePaysSpark": "Khoản thanh toán này đi qua Spark, nên người nhận sẽ thấy địa chỉ Spark của ví bạn."
   },
   "errors": {
     "insufficientFunds": "Số dư không đủ để hoàn tất.",

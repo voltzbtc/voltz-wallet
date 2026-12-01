@@ -637,7 +637,7 @@
     "nameUnpayable": "השם הזה לא מציין אף דרך תשלום ש-Voltz תומכת בה. בקש חשבונית או כתובת Bitcoin.",
     "nameUnverified": "Voltz לא הצליחה לאמת איך לשלם לשם הזה, ולכן היא לא תשלח אליו.",
     "nameOffersOnchain": "השם הזה מקבל גם הצעת Lightning ‏(BOLT12), ש-Voltz עדיין לא יכולה לשלם, ולכן התשלום הזה עובר ברשת Bitcoin.",
-    "nameSparkOnly": "השם הזה מקבל רק Spark, ולכן מי שמקבל יראה את כתובת ה-Spark של הארנק שלך."
+    "namePaysSpark": "התשלום הזה עובר ב-Spark, ולכן מי שמקבל יראה את כתובת ה-Spark של הארנק שלך."
   },
   "errors": {
     "insufficientFunds": "אין מספיק יתרה להשלמה.",

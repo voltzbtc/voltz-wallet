@@ -649,7 +649,7 @@
     "nameUnpayable": "هذا الاسم لا يذكر أي طريقة دفع تدعمها Voltz. اطلب فاتورة أو عنوان Bitcoin.",
     "nameUnverified": "تعذر على Voltz التحقق من طريقة الدفع لهذا الاسم، لذا لن ترسل إليه.",
     "nameOffersOnchain": "هذا الاسم يقبل أيضًا عرض Lightning ‏(BOLT12)، ولا تستطيع Voltz دفعه بعد، لذا يمر هذا الدفع عبر شبكة Bitcoin.",
-    "nameSparkOnly": "هذا الاسم لا يقبل إلا Spark، لذا سيرى المستلم عنوان Spark الخاص بمحفظتك."
+    "namePaysSpark": "يمر هذا الدفع عبر Spark، لذا سيرى المستلم عنوان Spark الخاص بمحفظتك."
   },
   "errors": {
     "insufficientFunds": "الرصيد غير كافٍ لإتمام العملية.",
