@@ -208,6 +208,28 @@ describe('a biometric that fails never falls back to the PIN alone (W9)', () => 
     await unmount(tree)
   })
 
+  // S9 over the choices: the stack's gap alone separates the error from them, as in the Figma frame.
+  it('a wait that cannot be saved shows the error with no margin of its own', async () => {
+    jest.mocked(keychain().getGenericPassword).mockImplementation(async options => {
+      if (options && 'authenticationPrompt' in options) {
+        throw new Error('code: -128, user canceled')
+      }
+      const password = entries.get(options?.service ?? '')
+      return password === undefined ? false : ({ username: 'u', password } as never)
+    })
+    store.fail('com.voltz.wallet.guard.wait', 'set')
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const { RecoveryPhraseScreen } = require('../src/screens/RecoveryPhraseScreen')
+    const tree = await mount(create(RecoveryPhraseScreen))
+    await press(tree, 'pin gate')
+    await press(tree, i18n.t('wordsGuard.useWait'))
+    const error = tree.root.findByType(require('../src/components/ErrorBox').ErrorBox)
+    expect(error.props.message).toBe(i18n.t('securityWait.writeFailed'))
+    expect(require('react-native').StyleSheet.flatten(error.props.style)?.marginBottom).toBeUndefined()
+    expect(showsWords(tree)).toBe(false)
+    await unmount(tree)
+  })
+
   it('with a face the entry was not written under, the guard becomes the wait', async () => {
     store.unreadable.add(ENTRY)
     const { RecoveryPhraseScreen } = require('../src/screens/RecoveryPhraseScreen')

@@ -229,7 +229,7 @@ export function RecoveryPhraseScreen(): React.JSX.Element {
               subtitle={t('wordsGuard.notConfirmedBody')}
             />
             <CenterStack>
-              {writeFailed && <ErrorBox message={t('securityWait.writeFailed')} style={styles.error} />}
+              {writeFailed && <ErrorBox message={t('securityWait.writeFailed')} />}
               <View style={styles.choices}>
                 <GradientButton label={t('common.retry')} onPress={() => confirm(pass)} />
                 <GradientButton label={t('wordsGuard.useWait')} variant="secondary" onPress={() => takeWait(pass)} />

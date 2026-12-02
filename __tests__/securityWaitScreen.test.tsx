@@ -1,9 +1,12 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
-import { Text } from 'react-native'
+import { StyleSheet, Text } from 'react-native'
 import { NavigationContext } from '@react-navigation/native'
 import i18n from '../src/i18n'
-import { SecurityWait } from '../src/screens/SecurityWait'
+import { GuardUnreadable, SecurityWait } from '../src/screens/SecurityWait'
+import { ErrorBox } from '../src/components/ErrorBox'
+import { GradientButton } from '../src/components/GradientButton'
+import { space } from '../src/theme'
 import { WAIT_MS, WINDOW_MS, readWait, startWait } from '../src/wallet/securityWait'
 import { installKeychainStore } from './support/keychainStore'
 
@@ -23,8 +26,10 @@ const navigation = {
   },
 }
 
+let store: ReturnType<typeof installKeychainStore>
+
 beforeEach(async () => {
-  installKeychainStore()
+  store = installKeychainStore()
   await i18n.changeLanguage('en-US')
 })
 
@@ -92,4 +97,46 @@ test('a wait thrown away across a restart shows no note that it closed', async (
   expect(texts(tree)).toContain(i18n.t('securityWait.wordsTitle'))
   expect(texts(tree)).not.toContain(i18n.t('securityWait.expired'))
   now.mockRestore()
+})
+
+// The spacing of the Figma frames in "Security · words and biometrics": S8 puts the retry 12 + 16 below
+// the error, as the recovery phrase's own read failure does, and S9 puts it the stack's gap below.
+describe('spacing', () => {
+  const margin = (node: ReactTestRenderer.ReactTestInstance, side: 'marginTop' | 'marginBottom') =>
+    (StyleSheet.flatten(node.props.style) as Record<string, unknown> | undefined)?.[side]
+
+  test('S8 sets the retry a large step below the error', async () => {
+    let tree!: ReactTestRenderer.ReactTestRenderer
+    await ReactTestRenderer.act(async () => {
+      tree = ReactTestRenderer.create(<GuardUnreadable message="unreadable" onRetry={jest.fn()} />)
+    })
+    expect(margin(tree.root.findByType(ErrorBox), 'marginBottom')).toBe(space.md)
+    expect(margin(tree.root.findByType(GradientButton).parent!, 'marginTop')).toBe(space.lg)
+  })
+
+  test("S9 leaves the space between the error and the button to the stack's gap", async () => {
+    store.fail('com.voltz.wallet.guard.wait', 'set')
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    let tree!: ReactTestRenderer.ReactTestRenderer
+    await ReactTestRenderer.act(async () => {
+      tree = ReactTestRenderer.create(
+        <NavigationContext.Provider value={navigation as never}>
+          <SecurityWait
+            purpose="words"
+            wait={{ phase: 'none', expired: false }}
+            onOpen={jest.fn()}
+            onUnreadable={jest.fn()}
+          />
+        </NavigationContext.Provider>,
+      )
+    })
+    await ReactTestRenderer.act(async () => {
+      tree.root.findByType(GradientButton).props.onPress()
+    })
+    await settle()
+    const error = tree.root.findByType(ErrorBox)
+    expect(error.props.message).toBe(i18n.t('securityWait.writeFailed'))
+    expect(margin(error, 'marginBottom')).toBeUndefined()
+    jest.restoreAllMocks()
+  })
 })
