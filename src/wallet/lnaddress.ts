@@ -19,6 +19,25 @@ export function validateUsername(username: string): boolean {
   )
 }
 
+// The payment page the site serves for a name on the shared domain. It lives on www, since the apex
+// belongs to the LNURL server. A name on any other domain, a customer's own included, has no page.
+const PAY_LINK_DOMAIN = 'usevoltz.app'
+const PAY_LINK_BASE = 'https://www.usevoltz.app/p/'
+
+// The link to an address's payment page, or null when the address has none. "." and ".." pass the
+// username rule, and a browser resolves them as path segments to another page, so they get no link.
+export function payLinkFor(address: string): string | null {
+  const [user, domain, ...rest] = address.split('@')
+  if (rest.length > 0 || domain === undefined || domain.toLowerCase() !== PAY_LINK_DOMAIN) {
+    return null
+  }
+  const name = user.toLowerCase()
+  if (!validateUsername(name) || name !== normalizeUsername(name) || /^\.{1,2}$/.test(name)) {
+    return null
+  }
+  return `${PAY_LINK_BASE}${name}`
+}
+
 // The authority the SDK names for a configured domain (signed_domain in its lnurl.rs): no scheme, path,
 // query or userinfo, in lower case, a non-ASCII host in punycode as its URL parser writes it, and no
 // port the scheme already implies.

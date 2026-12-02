@@ -60,6 +60,21 @@ The text that goes with the image carries the address, so an app that takes only
   that no exit holds the connected wallet and that the card is both the address on screen and the one
   last read for that wallet, and a press that finds otherwise opens or sends nothing.
 
+## Payment link
+
+A name on the shared domain, `usevoltz.app`, also has a payment page on the site at
+`https://www.usevoltz.app/p/<name>`, on www because the apex belongs to the LNURL server.
+`payLinkFor` in `src/wallet/lnaddress.ts` builds it only for that exact domain and a name the username
+rule takes, and never for `.` or `..`, which a browser resolves to another path. A name on any other
+domain, a customer's own included, has no link.
+
+- The screen offers it as the first row of the address group, where a press copies it. The row
+  shows only where the card does, is off while Share is, and asks Share's gate (`mayShare`) at the
+  press, so a press it refuses copies nothing.
+- The text that goes with the card, or alone, carries the link beside the address when there is one
+  (`receive.lnShareMessageLink`), and the address alone otherwise.
+- The app builds the link and never requests it.
+
 ## What leaves the device
 
 Nothing goes through the network. The PNG is written to a file of its own for each share, `Caches/share/voltz-address-<time>-<n>.png`,

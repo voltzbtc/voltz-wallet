@@ -14,6 +14,7 @@ import {
   buildRegistrationMessage,
   buildRegistrationBody,
   defaultAddressDescription,
+  payLinkFor,
 } from '../src/wallet/lnaddress'
 
 describe('normalizeUsername', () => {
@@ -210,6 +211,51 @@ describe('generated names stay inside the shape the gateway calls free', () => {
     for (let i = 0; i < 200; i++) {
       expect(randomUsername()).toMatch(GATEWAY_SHAPE)
     }
+  })
+})
+
+// Only a name on the shared domain has a page on the site, and the link is built from the name alone,
+// so nothing an address carries can point it at another host or another path.
+describe('payLinkFor', () => {
+  test.each([
+    ['swiftotter42@usevoltz.app', 'https://www.usevoltz.app/p/swiftotter42'],
+    ['Maria@UseVoltz.App', 'https://www.usevoltz.app/p/maria'],
+    ['a.b-c_d@usevoltz.app', 'https://www.usevoltz.app/p/a.b-c_d'],
+    ['...@usevoltz.app', 'https://www.usevoltz.app/p/...'],
+    [`${'a'.repeat(64)}@usevoltz.app`, `https://www.usevoltz.app/p/${'a'.repeat(64)}`],
+  ])('%s links to its page', (address, link) => {
+    expect(payLinkFor(address)).toBe(link)
+  })
+
+  test.each([
+    '',
+    'maria',
+    'maria@',
+    '@usevoltz.app',
+    'maria@padariadoze.com.br',
+    'maria@x.usevoltz.app',
+    'maria@www.usevoltz.app',
+    'maria@usevoltz.app.evil.com',
+    'maria@usevoltz.application',
+    'maria@usevoltz.app.',
+    'maria@usevoltz.app/p/other',
+    'maria@usevoltz.app ',
+    ' maria@usevoltz.app',
+    'ma ria@usevoltz.app',
+    'a/b@usevoltz.app',
+    '..%2fadmin@usevoltz.app',
+    'maria%2f..@usevoltz.app',
+    'maria?x=1@usevoltz.app',
+    'maria#x@usevoltz.app',
+    'ana+1@usevoltz.app',
+    'josé@usevoltz.app',
+    'a@b@usevoltz.app',
+    'evil.com@usevoltz.app@x',
+    '.@usevoltz.app',
+    '..@usevoltz.app',
+    `${'a'.repeat(65)}@usevoltz.app`,
+  ])('%p has no link', address => {
+    expect(payLinkFor(address)).toBeNull()
   })
 })
 

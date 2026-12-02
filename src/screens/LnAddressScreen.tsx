@@ -25,6 +25,7 @@ import {
   type DeletionView,
 } from '../wallet/deletion'
 import { transferLnAddress } from '../wallet/lnTransfer'
+import { payLinkFor } from '../wallet/lnaddress'
 import { gatewayRefusal, moveRefusalKey } from '../wallet/lnRefusal'
 import { ReceiveHeldByExit, errorKind } from '../wallet/errors'
 import { phaseOf, readDomainState, type DomainState } from '../wallet/domainTier'
@@ -63,6 +64,8 @@ export function LnAddressScreen(): React.JSX.Element {
   const [loaded, setLoaded] = useState(false)
   const [addressUnread, setAddressUnread] = useState(false)
   const [copied, setCopied] = useState(false)
+  // The payment link last copied, which the row shows as copied only while it is still the link.
+  const [copiedLink, setCopiedLink] = useState<string | null>(null)
   // Sent here to choose a name, as from the recovery card's Choose a name, the screen opens on the
   // sheet that picks one, which saves the press on Change.
   const choose = useRoute<RouteProp<RootStackParamList, 'LnAddress'>>().params?.choose === true
@@ -103,6 +106,7 @@ export function LnAddressScreen(): React.JSX.Element {
   const [purchasesRead, setPurchasesRead] = useState(0)
   const prefs = useMemo(() => deviceDateTimePrefs(), [])
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const linkTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const hintOpacity = useRef(new Animated.Value(1)).current
 
   useEffect(() => {
@@ -117,6 +121,9 @@ export function LnAddressScreen(): React.JSX.Element {
       mounted.current = false
       if (copyTimer.current) {
         clearTimeout(copyTimer.current)
+      }
+      if (linkTimer.current) {
+        clearTimeout(linkTimer.current)
       }
     }
   }, [])
@@ -527,6 +534,36 @@ export function LnAddressScreen(): React.JSX.Element {
     )
   }
 
+  // The link names the address, so it leaves the screen only through the gate Share asks.
+  const payLink = showCard && lnAddr ? payLinkFor(lnAddr.address) : null
+
+  function copyPayLink(): void {
+    const shown = lnAddr
+    if (!shown || !shareable) {
+      return
+    }
+    const link = payLinkFor(shown.address)
+    if (!link) {
+      return
+    }
+    mayShare({ address: shown.address, lnurl: shown.lnurl }).then(
+      ok => {
+        if (!ok || !mounted.current) {
+          return
+        }
+        Clipboard.setString(link)
+        setCopiedLink(link)
+        AccessibilityInfo.announceForAccessibility(t('receive.copied'))
+        if (linkTimer.current) {
+          clearTimeout(linkTimer.current)
+        }
+        linkTimer.current = setTimeout(() => setCopiedLink(null), 2000)
+      },
+      () => undefined,
+    )
+  }
+  const linkCopied = payLink !== null && copiedLink === payLink
+
   return (
     <Screen scroll layout="padded" contentStyle={styles.container}>
       <View style={styles.top}>
@@ -651,6 +688,30 @@ export function LnAddressScreen(): React.JSX.Element {
           {/* One group of rows, so each divider meets the row under it. The container's gap is for
               the blocks around the group, never between its rows. */}
           <View style={styles.rows}>
+            {/* Under the same conditions as the card, and off with Share until its reads answer. */}
+            {payLink !== null && (
+              <MenuRow
+                bleed
+                leading={
+                  <TabIcon
+                    name={linkCopied ? 'check' : 'copy'}
+                    color={linkCopied ? accent : colors.textSecondary}
+                    size={22}
+                  />
+                }
+                label={t('receive.lnPayLink')}
+                value={linkCopied ? undefined : payLink.replace(/^https:\/\//, '')}
+                right={
+                  linkCopied ? (
+                    <Txt role="body" tone="accent">
+                      {t('receive.copied')}
+                    </Txt>
+                  ) : null
+                }
+                disabled={!shareable}
+                onPress={copyPayLink}
+              />
+            )}
             <MenuRow
               bleed
               icon="edit"
