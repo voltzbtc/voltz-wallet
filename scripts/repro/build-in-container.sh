@@ -70,10 +70,14 @@ printf 'storeFile=/tmp/throwaway.keystore\nstorePassword=%s\nkeyAlias=throwaway\
 ln -s /tmp/keystore.properties android/keystore.properties
 
 step "gradle assembleRelease bundleRelease"
-# Kotlin compiles inside Gradle's process, so no compile daemon outlives the build.
+# Kotlin compiles inside Gradle's process, so no compile daemon outlives the build. A commit whose
+# gradle.properties names releaseArchitectures is released with only those ABIs, as the release
+# workflow builds it; releases up to 1.0.8 have no such line and were built with all four.
+ABIS=$(sed -nE 's/^releaseArchitectures=([a-z0-9_,-]+)$/\1/p' android/gradle.properties)
 (cd android && ./gradlew --no-daemon --max-workers="${GRADLE_WORKERS:-2}" \
    -Dorg.gradle.jvmargs="-Xmx${GRADLE_XMX:-3g} -XX:MaxMetaspaceSize=512m" \
    -Pkotlin.compiler.execution.strategy=in-process \
+   ${ABIS:+"-PreactNativeArchitectures=$ABIS"} \
    assembleRelease bundleRelease) > "$OUT/gradle.log" 2>&1 \
   || { grep -E 'FAILURE|What went wrong|error:' -A3 "$OUT/gradle.log" | head -40; fail "gradle"; }
 grep -E '^BUILD SUCCESSFUL' "$OUT/gradle.log"

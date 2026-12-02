@@ -195,7 +195,10 @@ app as prebuilt files, and no machine that builds the app needs Rust.
 **Where the files come from.** `.github/workflows/dnssec-artifacts.yml` runs `cargo test` and builds
 from `Cargo.lock` with `--locked` and a pinned toolchain (`RUST_TOOLCHAIN`): the xcframework on macOS
 (device, and a simulator slice for arm64 and x86_64) and `libvoltz_dnssec.so` for the four ABIs of
-`reactNativeArchitectures` on Linux, with the NDK of `android/build.gradle`. It fails when an Android
+`reactNativeArchitectures` on Linux, with the NDK of `android/build.gradle`. A release ships two of
+them, arm64-v8a and armeabi-v7a (`releaseArchitectures`), and leaves the x86 libraries out of the
+bundle; debug builds and the x86_64 emulator of `device-smoke` still load them, so the workflow keeps
+building four. It fails when an Android
 library is not aligned to 16 KB pages, which Google Play asks of apps targeting Android 15, or does
 not export the JNI entry point of every `external fun` in `VoltzDnssecLib.kt`, which the JVM looks up
 only at the first call. Every run uploads the files with their SHA-256; only a push to `main` that

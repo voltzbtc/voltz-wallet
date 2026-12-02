@@ -72,8 +72,11 @@ afterwards. There is no path in which the release key is committed.
 
 `.github/workflows/release-android.yml` does this. It runs by hand for one commit on main and one
 version code, in the `release` environment, which only `main` can use and which holds the upload
-keystore, its properties, `.env` and the real `google-services.json`. It uploads the bundle, the APK,
-the R8 mapping and their checksums as an artifact kept for one day. The key it holds is the upload
+keystore, its properties, `.env` and the real `google-services.json`. It builds the ABIs of
+`releaseArchitectures` in `android/gradle.properties`, arm64-v8a and armeabi-v7a, and `build.gradle`
+fails a release build given any other `reactNativeArchitectures`. It uploads the bundle, the APK,
+the R8 mapping and their checksums as an artifact kept for one day, and Gradle's `--profile` report,
+which times every task, as a separate artifact kept for a week. The key it holds is the upload
 key, which only authenticates an upload to Play; the APK people install is signed by Play App
 Signing. The files are checked again, signature and version included, before anything reaches
 Play, and the release's `SHA256SUMS` is signed with the maintainer's PGP key outside the workflow.
