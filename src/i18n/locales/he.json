@@ -1349,6 +1349,12 @@
     "shareText": "שיתוף כטקסט",
     "failed": "לא ניתן ליצור את הקבלה. נסה שוב.",
     "checkFailed": "לא ניתן לבדוק את התשלום כרגע. נסה שוב.",
-    "cardLabel": "קבלה. {{title}}, {{amount}}"
+    "cardLabel": "קבלה. {{title}}, {{amount}}",
+    "output": "פלט",
+    "tokenTx": "גיבוב העסקה",
+    "checkAt": "בדיקה ב",
+    "qrProof": "קוד ה-QR כולל את החשבונית ואת הוכחת התשלום.",
+    "qrMempool": "קוד ה-QR פותח את העסקה ב-mempool.space.",
+    "qrSparkscan": "קוד ה-QR פותח את העסקה ב-Sparkscan."
   }
 }

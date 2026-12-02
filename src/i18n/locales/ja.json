@@ -1339,6 +1339,12 @@
     "shareText": "テキストで共有",
     "failed": "受領書を作成できませんでした。もう一度お試しください。",
     "checkFailed": "今は支払いを確認できませんでした。もう一度お試しください。",
-    "cardLabel": "受領書。{{title}}、{{amount}}"
+    "cardLabel": "受領書。{{title}}、{{amount}}",
+    "output": "出力",
+    "tokenTx": "トランザクションハッシュ",
+    "checkAt": "確認先",
+    "qrProof": "QRコードには請求書と支払いの証明が含まれます。",
+    "qrMempool": "QRコードで mempool.space の取引を開きます。",
+    "qrSparkscan": "QRコードで Sparkscan の取引を開きます。"
   }
 }

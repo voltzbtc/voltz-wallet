@@ -1349,6 +1349,12 @@
     "shareText": "Partager en texte",
     "failed": "Impossible de créer le reçu. Réessayez.",
     "checkFailed": "Impossible de vérifier ce paiement pour le moment. Réessayez.",
-    "cardLabel": "Reçu. {{title}}, {{amount}}"
+    "cardLabel": "Reçu. {{title}}, {{amount}}",
+    "output": "Sortie",
+    "tokenTx": "Hash de la transaction",
+    "checkAt": "Vérifier sur",
+    "qrProof": "Le QR contient la facture et la preuve de paiement.",
+    "qrMempool": "Le QR ouvre la transaction sur mempool.space.",
+    "qrSparkscan": "Le QR ouvre la transaction sur Sparkscan."
   }
 }

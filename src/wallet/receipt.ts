@@ -17,33 +17,41 @@ type Translate = (key: string, opts?: Record<string, unknown>) => string
 
 export type ReceiptDirection = 'sent' | 'received'
 
+// The shared PNG is RECEIPT_WIDTH pixels wide, a 360 point layout drawn at 3x, and at least
+// RECEIPT_MIN_HEIGHT high (4:5, which a chat shows whole); a receipt with its proof and QR runs taller.
+export const RECEIPT_WIDTH = 1080
+export const RECEIPT_MIN_HEIGHT = 1350
+
 // The label of each line, as the history detail already words it, except the date, which names the
 // moment the payment was made (`Payment.timestamp` is its creation), never a confirmation.
-export type ReceiptRowKey = 'fee' | 'madeOn' | 'network' | 'destination' | 'paymentId' | 'transactionId'
+export type ReceiptRowKey = 'fee' | 'madeOn' | 'network' | 'destination'
 export type ReceiptRow = { key: ReceiptRowKey; value: string }
 
-// What goes to the text only, in full: the payment hash and the preimage of a Lightning payment, the
-// txid of an on-chain send, the id of a Spark transfer.
-export type ReceiptProofKey = 'paymentHash' | 'preimage' | 'txid' | 'paymentId'
-export type ReceiptProof = { key: ReceiptProofKey; value: string }
+// An identifier printed in full, on the image and in the text. Only a preimage that hashes to the
+// payment hash is called proof; a Spark transfer's id is the record's id and nothing more, since
+// private mode leaves no public record of it.
+export type ReceiptIdKey = 'preimage' | 'paymentHash' | 'txid' | 'output' | 'tokenTx' | 'paymentId'
+export type ReceiptId = { key: ReceiptIdKey; value: string }
+
+// What the QR on the image carries, only on a send that has something to check: the invoice with its
+// preimage for Lightning, the explorer page of the transaction for an on-chain or a token send. The
+// app prints these links and never opens or fetches them.
+export type ReceiptQrKind = 'proof' | 'mempool' | 'sparkscan'
+export type ReceiptQr = { kind: ReceiptQrKind; payload: string }
 
 export type Receipt = {
   direction: ReceiptDirection
   // In the asset's own unit: sats, or a known token by its own ticker.
   amount: string
-  // The image's lines, in order.
   rows: ReceiptRow[]
-  proof: ReceiptProof[]
+  ids: ReceiptId[]
+  // The signed invoice a Lightning send paid, which ties the hash to the payee and the amount. Text
+  // and QR only, since it is too long to print.
+  invoice: string | null
+  // The public page of the transaction, for an on-chain or a token send.
+  link: string | null
+  qr: ReceiptQr | null
 }
-
-// The shared PNG in pixels, and the card's viewBox: portrait 4:5, a 360 by 450 point layout drawn at
-// 3x, which a chat shows whole.
-export const RECEIPT_WIDTH = 1080
-export const RECEIPT_HEIGHT = 1350
-
-// The image names a payment by the first characters of its identifier, enough to match it against a
-// full one and short enough to stay on one line.
-export const SHORT_ID_LENGTH = 8
 
 const HEX_64 = /^[0-9a-f]{64}$/i
 
@@ -54,6 +62,16 @@ export function preimageProves(paymentHash: string, preimage: string): boolean {
     return false
   }
   return bytesToHex(sha256(hexToBytes(preimage))) === paymentHash.toLowerCase()
+}
+
+// Fixed public explorers, never the one the person chose in settings, which may be a host of their
+// own that a receipt sent to someone else must not name.
+export function mempoolTxUrl(txid: string): string {
+  return `https://mempool.space/tx/${txid.toLowerCase()}`
+}
+
+export function sparkscanTxUrl(hash: string): string {
+  return `https://sparkscan.io/tx/${hash.toLowerCase()}?network=mainnet`
 }
 
 // The amount in the asset's unit. A token is named only when the app recognises it by its identifier,
@@ -94,32 +112,72 @@ function destinationOf(item: HistoryItem): string | null {
   return null
 }
 
-// The identifier the image shortens and the proof the text carries in full. A receive keeps only a
-// Lightning payment hash, which no explorer resolves to the receiving wallet.
-function identify(item: HistoryItem): { id: ReceiptRow | null; proof: ReceiptProof[] } {
-  const short = (value: string) => value.slice(0, SHORT_ID_LENGTH)
+type Proof = Pick<Receipt, 'ids' | 'invoice' | 'link'>
+
+const NO_PROOF: Proof = { ids: [], invoice: null, link: null }
+
+// The identifiers and what can be checked. A receive keeps only a Lightning payment hash, which no
+// explorer resolves to the receiving wallet; its own invoice, a Spark transfer id and a deposit txid
+// would each lead there.
+function proofOf(item: HistoryItem): Proof {
   const sent = item.direction === 'sent'
-  if (item.method === 'lightning' && item.paymentHash) {
+  if (item.method === 'lightning') {
     const hash = item.paymentHash
-    const proof: ReceiptProof[] = [{ key: 'paymentHash', value: hash }]
-    if (sent && item.preimage && preimageProves(hash, item.preimage)) {
-      proof.push({ key: 'preimage', value: item.preimage })
+    if (!hash) {
+      return NO_PROOF
     }
-    return { id: { key: 'paymentId', value: short(hash) }, proof }
+    const proven = sent && item.preimage !== undefined && preimageProves(hash, item.preimage)
+    if (!proven || !item.preimage) {
+      return { ...NO_PROOF, ids: [{ key: 'paymentHash', value: hash }] }
+    }
+    return {
+      ids: [
+        { key: 'preimage', value: item.preimage },
+        { key: 'paymentHash', value: hash },
+      ],
+      invoice: item.invoice ?? null,
+      link: null,
+    }
   }
   if (!sent) {
-    return { id: null, proof: [] }
+    return NO_PROOF
   }
   if (item.method === 'bitcoin' && item.txId) {
-    return { id: { key: 'transactionId', value: short(item.txId) }, proof: [{ key: 'txid', value: item.txId }] }
+    const ids: ReceiptId[] = [{ key: 'txid', value: item.txId }]
+    if (item.vout !== undefined) {
+      ids.push({ key: 'output', value: String(item.vout) })
+    }
+    return { ids, invoice: null, link: HEX_64.test(item.txId) ? mempoolTxUrl(item.txId) : null }
   }
   if (item.method === 'spark' && item.transferRef) {
-    return {
-      id: { key: 'paymentId', value: short(item.transferRef) },
-      proof: [{ key: 'paymentId', value: item.transferRef }],
+    if (item.asset) {
+      const hash = item.transferRef
+      return {
+        ids: [{ key: 'tokenTx', value: hash }],
+        invoice: null,
+        link: HEX_64.test(hash) ? sparkscanTxUrl(hash) : null,
+      }
     }
+    return { ...NO_PROOF, ids: [{ key: 'paymentId', value: item.transferRef }] }
   }
-  return { id: null, proof: [] }
+  return NO_PROOF
+}
+
+// The QR carries what the image cannot print: a Lightning send's invoice with its preimage, or the
+// explorer page. Nothing that is not checkable gets one.
+function qrOf(proof: Proof, t: Translate): ReceiptQr | null {
+  const preimage = proof.ids.find(id => id.key === 'preimage')
+  if (preimage && proof.invoice) {
+    const payload = [
+      line(t('history.detail.invoice'), proof.invoice, t),
+      line(t('history.detail.preimage'), preimage.value, t),
+    ].join('\n')
+    return { kind: 'proof', payload }
+  }
+  if (proof.link) {
+    return { kind: proof.link.startsWith('https://mempool.space/') ? 'mempool' : 'sparkscan', payload: proof.link }
+  }
+  return null
 }
 
 // Whether the payment has a receipt: completed, to or from someone, on a rail this module words. A
@@ -151,11 +209,8 @@ export function receiptFor(item: HistoryItem, t: Translate, prefs: DateTimePrefs
   if (destination) {
     rows.push({ key: 'destination', value: destination })
   }
-  const { id, proof } = identify(item)
-  if (id) {
-    rows.push(id)
-  }
-  return { direction: item.direction, amount, rows, proof }
+  const proof = proofOf(item)
+  return { direction: item.direction, amount, rows, ...proof, qr: qrOf(proof, t) }
 }
 
 const ROW_LABEL: Record<ReceiptRowKey, string> = {
@@ -163,15 +218,25 @@ const ROW_LABEL: Record<ReceiptRowKey, string> = {
   madeOn: 'receipt.madeOn',
   network: 'history.detail.network',
   destination: 'history.detail.destination',
-  paymentId: 'history.detail.paymentId',
-  transactionId: 'history.detail.txid',
 }
 
-const PROOF_LABEL: Record<ReceiptProofKey, string> = {
-  paymentHash: 'history.detail.paymentHash',
+const ID_LABEL: Record<ReceiptIdKey, string> = {
   preimage: 'history.detail.preimage',
+  paymentHash: 'history.detail.paymentHash',
   txid: 'history.detail.txid',
+  output: 'receipt.output',
+  tokenTx: 'receipt.tokenTx',
   paymentId: 'history.detail.paymentId',
+}
+
+const QR_NOTE: Record<ReceiptQrKind, string> = {
+  proof: 'receipt.qrProof',
+  mempool: 'receipt.qrMempool',
+  sparkscan: 'receipt.qrSparkscan',
+}
+
+function line(label: string, value: string, t: Translate): string {
+  return t('receipt.line', { label, value })
 }
 
 export function receiptTitle(receipt: Receipt, t: Translate): string {
@@ -182,18 +247,29 @@ export function receiptRowLabel(key: ReceiptRowKey, t: Translate): string {
   return t(ROW_LABEL[key])
 }
 
-// The text that goes beside the image, or alone: the same lines, with the full identifiers in place of
-// the short one, so whoever receives it can check the payment.
+export function receiptIdLabel(key: ReceiptIdKey, t: Translate): string {
+  return t(ID_LABEL[key])
+}
+
+export function receiptQrNote(kind: ReceiptQrKind, t: Translate): string {
+  return t(QR_NOTE[kind])
+}
+
+// The text that goes beside the image, or alone: the same lines, then the invoice and the page to
+// check, so whoever receives it can verify the payment.
 export function receiptText(receipt: Receipt, t: Translate): string {
   const lines = [receiptTitle(receipt, t), receipt.amount]
   for (const row of receipt.rows) {
-    if (row.key === 'paymentId' || row.key === 'transactionId') {
-      continue
-    }
-    lines.push(t('receipt.line', { label: receiptRowLabel(row.key, t), value: row.value }))
+    lines.push(line(receiptRowLabel(row.key, t), row.value, t))
   }
-  for (const item of receipt.proof) {
-    lines.push(t('receipt.line', { label: t(PROOF_LABEL[item.key]), value: item.value }))
+  for (const id of receipt.ids) {
+    lines.push(line(receiptIdLabel(id.key, t), id.value, t))
+  }
+  if (receipt.invoice && receipt.qr?.kind === 'proof') {
+    lines.push(line(t('history.detail.invoice'), receipt.invoice, t))
+  }
+  if (receipt.link) {
+    lines.push(line(t('receipt.checkAt'), receipt.link, t))
   }
   return lines.join('\n')
 }

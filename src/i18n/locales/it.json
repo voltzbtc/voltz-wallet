@@ -1349,6 +1349,12 @@
     "shareText": "Condividi come testo",
     "failed": "Impossibile creare la ricevuta. Riprova.",
     "checkFailed": "Impossibile verificare il pagamento ora. Riprova.",
-    "cardLabel": "Ricevuta. {{title}}, {{amount}}"
+    "cardLabel": "Ricevuta. {{title}}, {{amount}}",
+    "output": "Output",
+    "tokenTx": "Hash della transazione",
+    "checkAt": "Verifica su",
+    "qrProof": "Il QR contiene la fattura e la prova di pagamento.",
+    "qrMempool": "Il QR apre la transazione su mempool.space.",
+    "qrSparkscan": "Il QR apre la transazione su Sparkscan."
   }
 }

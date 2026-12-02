@@ -1364,6 +1364,12 @@
     "shareText": "مشاركة كنص",
     "failed": "تعذّر إنشاء الإيصال. حاول مرة أخرى.",
     "checkFailed": "تعذّر التحقق من الدفعة الآن. حاول مرة أخرى.",
-    "cardLabel": "إيصال. {{title}}، {{amount}}"
+    "cardLabel": "إيصال. {{title}}، {{amount}}",
+    "output": "المُخرَج",
+    "tokenTx": "تجزئة المعاملة",
+    "checkAt": "تحقق على",
+    "qrProof": "يحتوي رمز QR على الفاتورة وإثبات الدفع.",
+    "qrMempool": "يفتح رمز QR المعاملة على mempool.space.",
+    "qrSparkscan": "يفتح رمز QR المعاملة على Sparkscan."
   }
 }

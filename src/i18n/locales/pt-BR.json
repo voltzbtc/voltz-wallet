@@ -1349,6 +1349,12 @@
     "shareText": "Compartilhar como texto",
     "failed": "Não foi possível gerar o comprovante. Tente de novo.",
     "checkFailed": "Não deu para conferir o pagamento agora. Tente de novo.",
-    "cardLabel": "Comprovante. {{title}}, {{amount}}"
+    "cardLabel": "Comprovante. {{title}}, {{amount}}",
+    "output": "Saída",
+    "tokenTx": "Hash da transação",
+    "checkAt": "Conferir em",
+    "qrProof": "O QR traz a fatura e a prova de pagamento.",
+    "qrMempool": "O QR abre a transação no mempool.space.",
+    "qrSparkscan": "O QR abre a transação no Sparkscan."
   }
 }

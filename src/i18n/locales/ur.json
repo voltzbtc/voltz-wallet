@@ -1344,6 +1344,12 @@
     "shareText": "متن کے طور پر شیئر کریں",
     "failed": "رسید نہیں بن سکی۔ دوبارہ کوشش کریں۔",
     "checkFailed": "ابھی ادائیگی کی جانچ نہیں ہو سکی۔ دوبارہ کوشش کریں۔",
-    "cardLabel": "رسید۔ {{title}}، {{amount}}"
+    "cardLabel": "رسید۔ {{title}}، {{amount}}",
+    "output": "آؤٹ پٹ",
+    "tokenTx": "ٹرانزیکشن ہیش",
+    "checkAt": "یہاں دیکھیں",
+    "qrProof": "QR میں انوائس اور ادائیگی کا ثبوت ہے۔",
+    "qrMempool": "QR سے mempool.space پر ٹرانزیکشن کھلتی ہے۔",
+    "qrSparkscan": "QR سے Sparkscan پر ٹرانزیکشن کھلتی ہے۔"
   }
 }

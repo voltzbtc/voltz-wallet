@@ -1339,6 +1339,12 @@
     "shareText": "Chia sẻ dạng văn bản",
     "failed": "Không thể tạo biên nhận. Hãy thử lại.",
     "checkFailed": "Không thể kiểm tra khoản thanh toán lúc này. Hãy thử lại.",
-    "cardLabel": "Biên nhận. {{title}}, {{amount}}"
+    "cardLabel": "Biên nhận. {{title}}, {{amount}}",
+    "output": "Đầu ra",
+    "tokenTx": "Mã băm giao dịch",
+    "checkAt": "Kiểm tra tại",
+    "qrProof": "Mã QR chứa hóa đơn và bằng chứng thanh toán.",
+    "qrMempool": "Mã QR mở giao dịch trên mempool.space.",
+    "qrSparkscan": "Mã QR mở giao dịch trên Sparkscan."
   }
 }

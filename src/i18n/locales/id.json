@@ -1339,6 +1339,12 @@
     "shareText": "Bagikan sebagai teks",
     "failed": "Tidak dapat membuat bukti pembayaran. Coba lagi.",
     "checkFailed": "Tidak dapat memeriksa pembayaran sekarang. Coba lagi.",
-    "cardLabel": "Bukti pembayaran. {{title}}, {{amount}}"
+    "cardLabel": "Bukti pembayaran. {{title}}, {{amount}}",
+    "output": "Output",
+    "tokenTx": "Hash transaksi",
+    "checkAt": "Periksa di",
+    "qrProof": "QR berisi invoice dan bukti pembayaran.",
+    "qrMempool": "QR membuka transaksi di mempool.space.",
+    "qrSparkscan": "QR membuka transaksi di Sparkscan."
   }
 }

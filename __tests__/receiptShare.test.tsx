@@ -6,9 +6,9 @@ import RNFS from 'react-native-fs'
 import i18n from '../src/i18n'
 import { TransactionDetailSheet } from '../src/components/TransactionDetailSheet'
 import { GradientButton } from '../src/components/GradientButton'
-import { ReceiptCard } from '../src/components/ReceiptCard'
+import { ReceiptCard, receiptCardLayout } from '../src/components/ReceiptCard'
 import { CARD_DIR, RECEIPT_PREFIX } from '../src/wallet/addressCard'
-import { RECEIPT_HEIGHT, RECEIPT_WIDTH } from '../src/wallet/receipt'
+import { RECEIPT_WIDTH } from '../src/wallet/receipt'
 import type { HistoryItem } from '../src/wallet/payment'
 
 // Share receipt on a payment's detail: read the payment again, draw the receipt in place of the
@@ -186,7 +186,7 @@ describe('the read before the receipt', () => {
     const tree = await render(SENT, async () => ({ ...SENT, feesSat: 42 }))
     await press(tree, 'receipt.share')
     const [card] = tree.root.findAllByType(ReceiptCard)
-    expect(card.props.rows[0]).toEqual({ label: 'Fee', value: '42 sats' })
+    expect(card.props.view.rows[0]).toEqual({ label: 'Fee', value: '42 sats' })
   })
 })
 
@@ -203,12 +203,19 @@ describe('the preview and what leaves', () => {
   test('draws the receipt without the note, the invoice or any local currency', async () => {
     const tree = await opened()
     const [card] = tree.root.findAllByType(ReceiptCard)
-    expect(card.props.title).toBe('Payment sent')
-    expect(card.props.amount).toBe('21 000 sats')
-    const { title, amount, rows, label } = card.props
-    const drawn = JSON.stringify({ title, amount, rows, label })
-    for (const absent of ['private note', 'lnbc210u1ptheirinvoice', PREIMAGE, '$']) {
-      expect(drawn).not.toContain(absent)
+    expect(card.props.view.title).toBe('Payment sent')
+    expect(card.props.view.amount).toBe('21 000 sats')
+    expect(card.props.view.ids).toEqual([
+      { label: 'Proof of payment', value: PREIMAGE },
+      { label: 'Payment hash', value: HASH },
+    ])
+    // The invoice is too long to print: it rides in the QR alone.
+    expect(card.props.view.qr.payload).toContain('lnbc210u1ptheirinvoice')
+    expect(card.props.view.qr.level).toBe('L')
+    const { title, amount, rows, ids, qr } = card.props.view
+    const printed = JSON.stringify({ title, amount, rows, ids, note: qr.note, label: card.props.label })
+    for (const absent of ['private note', 'lnbc210u1ptheirinvoice', '$']) {
+      expect(printed).not.toContain(absent)
     }
   })
 
@@ -220,11 +227,12 @@ describe('the preview and what leaves', () => {
     expect(sent.path.startsWith(`${CARD_DIR}/${RECEIPT_PREFIX}`)).toBe(true)
     expect(sent.text).toContain(`Payment hash: ${HASH}`)
     expect(sent.text).toContain(`Proof of payment: ${PREIMAGE}`)
+    expect(sent.text).toContain('Invoice: lnbc210u1ptheirinvoice')
     expect(sent.text).not.toContain('private note')
     expect(sent.title).toBe(i18n.t('receipt.share'))
   })
 
-  test('on iOS exports the copy laid out at the export size, a 4:5 PNG', async () => {
+  test('on iOS exports the copy laid out at the export size, as tall as the proof needs', async () => {
     jest.spyOn(PixelRatio, 'get').mockReturnValue(3)
     const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' } as never)
     const tree = await render(SENT, async () => SENT)
@@ -237,7 +245,10 @@ describe('the preview and what leaves', () => {
       }
     }
     await press(tree, 'receipt.shareImage')
-    const size = { width: RECEIPT_WIDTH / 3, height: RECEIPT_HEIGHT / 3 }
+    const [card] = tree.root.findAllByType(ReceiptCard)
+    const height = receiptCardLayout(card.props.view).height
+    expect(height).toBeGreaterThan(1350)
+    const size = { width: RECEIPT_WIDTH / 3, height: Math.round(height / 3) }
     expect(drawn).toEqual([{ ...size, options: size }])
     expect(share).toHaveBeenCalledTimes(1)
     const copy = tree.root.findAll(node => node.props.testID === 'receipt-card-export' && typeof node.type === 'string')
@@ -262,6 +273,20 @@ describe('the preview and what leaves', () => {
     expect(texts(tree)).toContain(i18n.t('receipt.failed'))
     expect(button(tree, 'receipt.shareImage')?.props.disabled).toBe(false)
     expect(shareSheet.shared()).toEqual([])
+  })
+
+  test('opens no link and calls no network on the way out', async () => {
+    onAndroid()
+    const fetched = jest.fn()
+    const realFetch = global.fetch
+    global.fetch = fetched as never
+    try {
+      const tree = await opened()
+      await press(tree, 'receipt.shareImage')
+    } finally {
+      global.fetch = realFetch
+    }
+    expect(fetched).not.toHaveBeenCalled()
   })
 
   test('the text alone carries the same lines', async () => {

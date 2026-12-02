@@ -1344,6 +1344,12 @@
     "shareText": "Als Text teilen",
     "failed": "Der Beleg konnte nicht erstellt werden. Versuch es noch einmal.",
     "checkFailed": "Die Zahlung konnte gerade nicht geprüft werden. Versuch es noch einmal.",
-    "cardLabel": "Beleg. {{title}}, {{amount}}"
+    "cardLabel": "Beleg. {{title}}, {{amount}}",
+    "output": "Ausgang",
+    "tokenTx": "Transaktions-Hash",
+    "checkAt": "Prüfen auf",
+    "qrProof": "Der QR-Code enthält die Rechnung und den Zahlungsnachweis.",
+    "qrMempool": "Der QR-Code öffnet die Transaktion auf mempool.space.",
+    "qrSparkscan": "Der QR-Code öffnet die Transaktion auf Sparkscan."
   }
 }

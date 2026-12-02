@@ -4,24 +4,27 @@ import type { HistoryItem } from '../src/wallet/payment'
 import {
   fitRowValue,
   hasReceipt,
+  mempoolTxUrl,
   preimageProves,
   receiptFor,
   receiptText,
   receiptTitle,
-  SHORT_ID_LENGTH,
+  sparkscanTxUrl,
   textWidth,
   type Receipt,
 } from '../src/wallet/receipt'
 
 const t = i18n.t.bind(i18n)
 const prefs = { locale: 'en-US', use24Hour: false }
-const NB = ' '
+const NB = '\u00a0'
 
 // sha256 of PREIMAGE, computed apart with node:crypto.
 const PREIMAGE = '21'.repeat(32)
 const HASH = 'de1349c105ffe29ab10b68492986aa6c081672d045b02d474570fbf5bda3a40d'
+const INVOICE = 'lnbc210u1p5theirsignedinvoice'
 const TXID = '21e8c0a5'.padEnd(64, 'b')
-const TRANSFER = '0c21d9e8-4f1a-4c4e-9b2a-6d21d21d21d2'
+const TOKEN_TX = '0c21d9e8'.padEnd(64, 'a')
+const TRANSFER = '019adc21-7e5b-7c21-9f21-21a5c4e8d021'
 // 01/12/2026 21:21 UTC
 const TS = Date.UTC(2026, 11, 1, 21, 21) / 1000
 
@@ -38,9 +41,9 @@ const base: HistoryItem = {
 
 const lightningSend: HistoryItem = {
   ...base,
-  destination: 'seunome@usevoltz.app',
-  lnAddress: 'seunome@usevoltz.app',
-  invoice: 'lnbc210u1pexampleinvoice',
+  destination: 'yourname@usevoltz.app',
+  lnAddress: 'yourname@usevoltz.app',
+  invoice: INVOICE,
   paymentHash: HASH,
   preimage: PREIMAGE,
   description: 'rent for march',
@@ -63,6 +66,7 @@ const onchainSend: HistoryItem = {
   method: 'bitcoin',
   feesSat: 210,
   txId: TXID,
+  vout: 1,
   destination: 'bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4',
 }
 
@@ -72,11 +76,14 @@ const usdbSend: HistoryItem = {
   amountSat: 21_000_000,
   feesSat: 0,
   asset: { assetId: USDB.identifier, ticker: 'USDB', amount: '21' },
-  transferRef: TRANSFER,
+  transferRef: TOKEN_TX,
 }
+
+const sparkSend: HistoryItem = { ...base, method: 'spark', feesSat: 0, transferRef: TRANSFER }
 
 const text = (r: Receipt | null) => (r ? receiptText(r, t) : '')
 const rowKeys = (r: Receipt | null) => r?.rows.map(row => row.key)
+const idKeys = (r: Receipt | null) => r?.ids.map(id => id.key)
 
 beforeAll(async () => {
   await i18n.changeLanguage('en-US')
@@ -109,7 +116,7 @@ describe('receiptFor eligibility (I1)', () => {
 })
 
 describe('what a receipt states', () => {
-  it('states a Lightning send with its fee, date, network, address and short id', () => {
+  it('states a Lightning send with its lines, its proof and the invoice that ties them', () => {
     const r = receiptFor(lightningSend, t, prefs)
     expect(r?.direction).toBe('sent')
     expect(r?.amount).toBe(`21${NB}000 sats`)
@@ -117,13 +124,16 @@ describe('what a receipt states', () => {
       { key: 'fee', value: '21 sats' },
       { key: 'madeOn', value: expect.stringContaining('12/01/2026') },
       { key: 'network', value: 'Lightning' },
-      { key: 'destination', value: 'seunome@usevoltz.app' },
-      { key: 'paymentId', value: HASH.slice(0, SHORT_ID_LENGTH) },
+      { key: 'destination', value: 'yourname@usevoltz.app' },
     ])
-    expect(r?.proof).toEqual([
-      { key: 'paymentHash', value: HASH },
+    expect(r?.ids).toEqual([
       { key: 'preimage', value: PREIMAGE },
+      { key: 'paymentHash', value: HASH },
     ])
+    expect(r?.invoice).toBe(INVOICE)
+    expect(r?.link).toBeNull()
+    expect(r?.qr?.kind).toBe('proof')
+    expect(r?.qr?.payload).toBe(`Invoice: ${INVOICE}\nProof of payment: ${PREIMAGE}`)
   })
 
   it('leaves the fee out when the send paid none', () => {
@@ -136,13 +146,23 @@ describe('what a receipt states', () => {
     expect(text(r)).not.toContain('02aaaa')
   })
 
-  it('states an on-chain send with the address it paid and its txid, never as confirmed', () => {
+  it('states an on-chain send with the address it paid, its txid and output, and the page to check', () => {
     const r = receiptFor(onchainSend, t, prefs)
     expect(r?.rows.find(row => row.key === 'destination')?.value).toBe(onchainSend.destination)
-    expect(r?.rows.find(row => row.key === 'transactionId')?.value).toBe(TXID.slice(0, SHORT_ID_LENGTH))
-    expect(r?.proof).toEqual([{ key: 'txid', value: TXID }])
+    expect(r?.ids).toEqual([
+      { key: 'txid', value: TXID },
+      { key: 'output', value: '1' },
+    ])
+    expect(r?.link).toBe(`https://mempool.space/tx/${TXID}`)
+    expect(r?.qr).toEqual({ kind: 'mempool', payload: `https://mempool.space/tx/${TXID}` })
     expect(receiptTitle(r!, t)).toBe('Payment sent')
     expect(text(r).toLowerCase()).not.toContain('confirm')
+  })
+
+  it('links no page for a txid that is not one', () => {
+    const r = receiptFor({ ...onchainSend, txId: 'not-a-txid' }, t, prefs)
+    expect(r?.link).toBeNull()
+    expect(r?.qr).toBeNull()
   })
 
   it('labels the date as when the payment was made, never confirmed (I8)', () => {
@@ -150,13 +170,23 @@ describe('what a receipt states', () => {
     expect(text(r)).toContain('Made on: 12/01/2026')
     expect(i18n.t('receipt.madeOn', { lng: 'pt-BR' })).toBe('Feito em')
   })
+
+  it('prints a Spark transfer’s id as the record’s id, never as proof, with nothing to scan', () => {
+    const r = receiptFor(sparkSend, t, prefs)
+    expect(r?.ids).toEqual([{ key: 'paymentId', value: TRANSFER }])
+    expect(r?.qr).toBeNull()
+    expect(r?.link).toBeNull()
+    expect(text(r)).toContain(`Payment ID: ${TRANSFER}`)
+    expect(text(r)).not.toContain('Proof')
+  })
 })
 
 describe('a receive gives away nothing of the receiving wallet (I3)', () => {
-  it('keeps a Lightning receive to its hash, without its own invoice or the preimage', () => {
+  it('keeps a Lightning receive to its hash, without its own invoice, the preimage or a QR', () => {
     const r = receiptFor(lightningReceive, t, prefs)
-    expect(rowKeys(r)).toEqual(['madeOn', 'network', 'paymentId'])
-    expect(r?.proof).toEqual([{ key: 'paymentHash', value: HASH }])
+    expect(rowKeys(r)).toEqual(['madeOn', 'network'])
+    expect(r?.ids).toEqual([{ key: 'paymentHash', value: HASH }])
+    expect(r?.qr).toBeNull()
     expect(text(r)).not.toContain(lightningReceive.invoice)
     expect(text(r)).not.toContain(PREIMAGE)
   })
@@ -168,15 +198,29 @@ describe('a receive gives away nothing of the receiving wallet (I3)', () => {
       prefs,
     )
     expect(rowKeys(r)).toEqual(['madeOn', 'network'])
-    expect(r?.proof).toEqual([])
+    expect(r?.ids).toEqual([])
     expect(text(r)).not.toContain('spark1myowninvoice')
     expect(text(r)).not.toContain(TRANSFER)
   })
 
   it('names no deposit txid, which an explorer resolves to the wallet’s own address', () => {
-    const r = receiptFor({ ...base, direction: 'received', method: 'bitcoin', txId: TXID }, t, prefs)
-    expect(r?.proof).toEqual([])
-    expect(text(r)).not.toContain(TXID.slice(0, SHORT_ID_LENGTH))
+    const r = receiptFor({ ...base, direction: 'received', method: 'bitcoin', txId: TXID, vout: 0 }, t, prefs)
+    expect(r?.ids).toEqual([])
+    expect(r?.link).toBeNull()
+    expect(text(r)).not.toContain(TXID.slice(0, 8))
+  })
+
+  it('names no token transaction on a token receive', () => {
+    const r = receiptFor({ ...usdbSend, direction: 'received' }, t, prefs)
+    expect(r?.ids).toEqual([])
+    expect(r?.qr).toBeNull()
+    expect(text(r)).not.toContain(TOKEN_TX.slice(0, 8))
+  })
+
+  it('takes no destination from a receive, whatever its record carries', () => {
+    const r = receiptFor({ ...lightningReceive, lnAddress: 'mine@usevoltz.app', destination: 'mine@usevoltz.app' }, t, prefs)
+    expect(rowKeys(r)).not.toContain('destination')
+    expect(text(r)).not.toContain('mine@usevoltz.app')
   })
 })
 
@@ -202,10 +246,11 @@ describe('tokens in their own unit (I4)', () => {
     expect(receiptFor(fake, t, prefs)).toBeNull()
   })
 
-  it('shortens the Spark transfer id in the image and carries it whole in the text', () => {
+  it('prints the token transaction and links it on Sparkscan', () => {
     const r = receiptFor(usdbSend, t, prefs)
-    expect(r?.rows.at(-1)).toEqual({ key: 'paymentId', value: TRANSFER.slice(0, SHORT_ID_LENGTH) })
-    expect(text(r)).toContain(TRANSFER)
+    expect(r?.ids).toEqual([{ key: 'tokenTx', value: TOKEN_TX }])
+    expect(r?.qr).toEqual({ kind: 'sparkscan', payload: `https://sparkscan.io/tx/${TOKEN_TX}?network=mainnet` })
+    expect(text(r)).toContain(`Check at: https://sparkscan.io/tx/${TOKEN_TX}?network=mainnet`)
   })
 })
 
@@ -222,7 +267,7 @@ describe('destination only from the record (I5)', () => {
 })
 
 describe('no local currency and nothing personal (I2)', () => {
-  it('has no figure in a local currency, no note, no comment and no zap message', async () => {
+  it('has no figure in a local currency, no note, no comment and no zap message', () => {
     const r = receiptFor({ ...lightningSend, successAction: { kind: 'message', text: 'order 21' } }, t, prefs)
     const all = `${text(r)}\n${JSON.stringify(r)}`
     for (const absent of ['$', 'R$', '€', 'USD ', 'rent for march', 'thanks Alice', 'order 21']) {
@@ -244,24 +289,27 @@ describe('preimage as proof (I6)', () => {
     expect(preimageProves('zz'.repeat(32), PREIMAGE)).toBe(false)
   })
 
-  it('leaves a preimage that does not prove the payment out of the receipt', () => {
+  it('leaves a preimage that does not prove the payment out, with its invoice and QR', () => {
     const r = receiptFor({ ...lightningSend, preimage: '22'.repeat(32) }, t, prefs)
-    expect(r?.proof).toEqual([{ key: 'paymentHash', value: HASH }])
+    expect(idKeys(r)).toEqual(['paymentHash'])
+    expect(r?.qr).toBeNull()
     expect(text(r)).not.toContain('22'.repeat(32))
+    expect(text(r)).not.toContain(INVOICE)
   })
 })
 
 describe('the text', () => {
-  it('reads title, amount, the lines and the full proof, without the short id', () => {
+  it('reads title, amount, the lines, the identifiers and the invoice', () => {
     expect(text(receiptFor(lightningSend, t, prefs)).split('\n')).toEqual([
       'Payment sent',
       `21${NB}000 sats`,
       'Fee: 21 sats',
       expect.stringMatching(/^Made on: 12\/01\/2026 · \d{1,2}:21/),
       'Network: Lightning',
-      'Destination: seunome@usevoltz.app',
-      `Payment hash: ${HASH}`,
+      'Destination: yourname@usevoltz.app',
       `Proof of payment: ${PREIMAGE}`,
+      `Payment hash: ${HASH}`,
+      `Invoice: ${INVOICE}`,
     ])
   })
 
@@ -270,9 +318,15 @@ describe('the text', () => {
     try {
       const r = receiptFor(lightningSend, t, { locale: 'pt-BR', use24Hour: true })
       expect(text(r).split('\n').slice(0, 3)).toEqual(['Pagamento enviado', `21${NB}000 sats`, 'Taxa: 21 sats'])
+      expect(r?.qr?.payload.startsWith('Fatura: ')).toBe(true)
     } finally {
       await i18n.changeLanguage('en-US')
     }
+  })
+
+  it('names public explorers only, in lowercase', () => {
+    expect(mempoolTxUrl('AB'.repeat(32))).toBe(`https://mempool.space/tx/${'ab'.repeat(32)}`)
+    expect(sparkscanTxUrl('CD'.repeat(32))).toBe(`https://sparkscan.io/tx/${'cd'.repeat(32)}?network=mainnet`)
   })
 })
 

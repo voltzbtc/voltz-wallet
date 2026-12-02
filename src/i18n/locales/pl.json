@@ -1354,6 +1354,12 @@
     "shareText": "Udostępnij jako tekst",
     "failed": "Nie udało się utworzyć potwierdzenia. Spróbuj ponownie.",
     "checkFailed": "Nie udało się teraz sprawdzić płatności. Spróbuj ponownie.",
-    "cardLabel": "Potwierdzenie. {{title}}, {{amount}}"
+    "cardLabel": "Potwierdzenie. {{title}}, {{amount}}",
+    "output": "Wyjście",
+    "tokenTx": "Hash transakcji",
+    "checkAt": "Sprawdź na",
+    "qrProof": "Kod QR zawiera fakturę i dowód płatności.",
+    "qrMempool": "Kod QR otwiera transakcję na mempool.space.",
+    "qrSparkscan": "Kod QR otwiera transakcję na Sparkscan."
   }
 }

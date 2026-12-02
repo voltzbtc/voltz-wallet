@@ -1344,6 +1344,12 @@
     "shareText": "Share as text",
     "failed": "Couldn't create the receipt. Try again.",
     "checkFailed": "Couldn't check this payment right now. Try again.",
-    "cardLabel": "Receipt. {{title}}, {{amount}}"
+    "cardLabel": "Receipt. {{title}}, {{amount}}",
+    "output": "Output",
+    "tokenTx": "Transaction hash",
+    "checkAt": "Check at",
+    "qrProof": "The QR holds the invoice and the proof of payment.",
+    "qrMempool": "The QR opens the transaction on mempool.space.",
+    "qrSparkscan": "The QR opens the transaction on Sparkscan."
   }
 }

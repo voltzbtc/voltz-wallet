@@ -1339,6 +1339,12 @@
     "shareText": "แชร์เป็นข้อความ",
     "failed": "สร้างใบเสร็จไม่ได้ ลองอีกครั้ง",
     "checkFailed": "ตรวจสอบการชำระเงินไม่ได้ในตอนนี้ ลองอีกครั้ง",
-    "cardLabel": "ใบเสร็จ {{title}} {{amount}}"
+    "cardLabel": "ใบเสร็จ {{title}} {{amount}}",
+    "output": "เอาต์พุต",
+    "tokenTx": "แฮชธุรกรรม",
+    "checkAt": "ตรวจสอบที่",
+    "qrProof": "QR มีใบแจ้งหนี้และหลักฐานการชำระเงิน",
+    "qrMempool": "QR จะเปิดธุรกรรมบน mempool.space",
+    "qrSparkscan": "QR จะเปิดธุรกรรมบน Sparkscan"
   }
 }

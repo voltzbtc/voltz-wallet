@@ -1344,6 +1344,12 @@
     "shareText": "टेक्स्ट के रूप में साझा करें",
     "failed": "रसीद नहीं बन सकी। फिर से कोशिश करें।",
     "checkFailed": "अभी भुगतान की जाँच नहीं हो सकी। फिर से कोशिश करें।",
-    "cardLabel": "रसीद। {{title}}, {{amount}}"
+    "cardLabel": "रसीद। {{title}}, {{amount}}",
+    "output": "आउटपुट",
+    "tokenTx": "ट्रांज़ैक्शन हैश",
+    "checkAt": "यहाँ जाँचें",
+    "qrProof": "QR में इनवॉइस और भुगतान का प्रमाण है।",
+    "qrMempool": "QR से mempool.space पर ट्रांज़ैक्शन खुलता है।",
+    "qrSparkscan": "QR से Sparkscan पर ट्रांज़ैक्शन खुलता है।"
   }
 }

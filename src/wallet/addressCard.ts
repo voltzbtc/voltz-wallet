@@ -20,7 +20,7 @@ export const CARD_SIZE = 1080
 // folder and no other (android/app/src/main/res/xml/share_paths.xml).
 export const CARD_DIR = `${RNFS.CachesDirectoryPath}/share`
 export const CARD_PREFIX = 'voltz-address-'
-// A payment receipt (ReceiptShareSheet) shares through the same folder and the same path.
+// A payment receipt (ReceiptShare) shares through the same folder and the same path.
 export const RECEIPT_PREFIX = 'voltz-receipt-'
 const SHARE_PREFIXES = [CARD_PREFIX, RECEIPT_PREFIX]
 
@@ -50,11 +50,17 @@ async function pruneCards(): Promise<void> {
 
 // react-native-qrcode-svg draws the app's QR from the same library at this level when given none, so
 // the card's code is module for module the one on the screen for the same text.
-const QR_LEVEL = 'M'
+const QR_LEVEL = 'M' as const
+
+// How many modules a side the QR for `value` has at `level`, so a caller can size it.
+export function qrModuleCount(value: string, level: 'L' | 'M' = QR_LEVEL): number {
+  return create(value, { errorCorrectionLevel: level }).modules.size
+}
 
 // The dark modules of the QR for `value`, as one path in a square of `side` units with no quiet zone.
-export function cardQrPath(value: string, side: number): string {
-  const modules = create(value, { errorCorrectionLevel: QR_LEVEL }).modules
+// `level` is the address card's own unless a caller needs the room a lower one leaves.
+export function cardQrPath(value: string, side: number, level: 'L' | 'M' = QR_LEVEL): string {
+  const modules = create(value, { errorCorrectionLevel: level }).modules
   const count = modules.size
   const cell = side / count
   const parts: string[] = []
