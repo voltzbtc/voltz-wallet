@@ -1328,5 +1328,23 @@
     "wordsReadFailed": "Tidak dapat memeriksa cara ponsel ini melindungi frasa pemulihan, jadi tidak ada yang ditampilkan. Coba lagi.",
     "biometricReadFailed": "Tidak dapat memeriksa cara ponsel ini melindungi biometrik, jadi tidak ada yang diaktifkan. Coba lagi.",
     "writeFailed": "Waktu tunggu tidak dapat disimpan di ponsel ini. Coba lagi."
+  },
+  "receipt": {
+    "share": "Bagikan bukti pembayaran",
+    "sent": "Pembayaran terkirim",
+    "received": "Pembayaran diterima",
+    "madeOn": "Dibuat pada",
+    "line": "{{label}}: {{value}}",
+    "shareImage": "Bagikan gambar",
+    "shareText": "Bagikan sebagai teks",
+    "failed": "Tidak dapat membuat bukti pembayaran. Coba lagi.",
+    "checkFailed": "Tidak dapat memeriksa pembayaran sekarang. Coba lagi.",
+    "cardLabel": "Bukti pembayaran. {{title}}, {{amount}}",
+    "output": "Output",
+    "tokenTx": "Hash transaksi",
+    "checkAt": "Periksa di",
+    "qrProof": "QR berisi invoice dan bukti pembayaran.",
+    "qrMempool": "QR membuka transaksi di mempool.space.",
+    "qrSparkscan": "QR membuka transaksi di Sparkscan."
   }
 }

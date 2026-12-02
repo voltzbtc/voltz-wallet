@@ -1328,5 +1328,23 @@
     "wordsReadFailed": "无法检查此手机如何保护助记词，因此未显示任何内容。请重试。",
     "biometricReadFailed": "无法检查此手机如何保护生物识别，因此未开启任何内容。请重试。",
     "writeFailed": "无法在此手机上保存等待。请重试。"
+  },
+  "receipt": {
+    "share": "分享收据",
+    "sent": "付款已发送",
+    "received": "已收到付款",
+    "madeOn": "创建时间",
+    "line": "{{label}}：{{value}}",
+    "shareImage": "分享图片",
+    "shareText": "以文本分享",
+    "failed": "无法生成收据，请重试。",
+    "checkFailed": "暂时无法核对这笔付款，请重试。",
+    "cardLabel": "收据。{{title}}，{{amount}}",
+    "output": "输出",
+    "tokenTx": "交易哈希",
+    "checkAt": "查看地址",
+    "qrProof": "二维码包含发票和付款证明。",
+    "qrMempool": "二维码会在 mempool.space 打开这笔交易。",
+    "qrSparkscan": "二维码会在 Sparkscan 打开这笔交易。"
   }
 }

@@ -82,6 +82,8 @@ export type HistoryItem = {
   // The BOLT11 invoice of a Lightning payment, or the Spark invoice a receive answered.
   invoice?: string
   txId?: string
+  // The output of an on-chain send's transaction that pays the destination.
+  vout?: number
   // The Spark transfer id, or a token's txHash. Neither is a Bitcoin txid, so it stays out of `txId`,
   // which is what an explorer link is built from.
   transferRef?: string
