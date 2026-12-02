@@ -4,7 +4,9 @@
 #
 # Links probe.m and probe-cxx.cpp, which carry the ObjC and C++ personality routines as the app does,
 # with the whole of the Breez SDK's static library (-force_load) and the VoltzDnssec framework, for the
-# device and for each simulator architecture, and fails on the first link that fails.
+# device and for each simulator architecture, and fails on the first link that fails. The probe's call
+# into the SDK already brings in the SDK's Rust personality; -force_load adds every other member of the
+# library to the link, as the app's use of the SDK does.
 #
 # The control links the same probe, for the same three, with the crate's staticlib from the same build,
 # relinked into one object whose only global symbols are the interface. That is the static form the app
