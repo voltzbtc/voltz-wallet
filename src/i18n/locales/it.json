@@ -479,6 +479,7 @@
     "lnMoveNotAllowed": "Quel portafoglio non è consentito su questo dominio.",
     "lnChange": "Cambia indirizzo",
     "lnPayLink": "Link di pagamento",
+    "lnNewLink": "Nuovo link",
     "lnManageHint": "Il tuo indirizzo Lightning fisso. Condividilo una volta, ricevi in qualsiasi momento. Puoi cambiare il nome utente.",
     "amountToken": "Importo in {{ticker}}",
     "asset": "Asset",
@@ -534,7 +535,8 @@
     "dollarMinimum": "Sotto {{amount}} sats resta in bitcoin.",
     "lnChangeTitle": "Cambiare il tuo indirizzo?",
     "lnChangeWarning": "{{address}} smette di ricevere appena lo cambi. Il nome resta riservato a questo portafoglio e l'indirizzo si può cambiare solo una volta al giorno.",
-    "lnChangeWarningUnread": "Il tuo indirizzo attuale smette di ricevere appena lo cambi. Il nome resta riservato a questo portafoglio e l'indirizzo si può cambiare solo una volta al giorno.",
+    "lnChangeWarningLink": "{{address}} e il suo link smettono di ricevere appena lo cambi. Aggiornali ovunque li hai condivisi. Il nome resta riservato a questo portafoglio e l'indirizzo si può cambiare solo una volta al giorno.",
+    "lnChangeWarningUnread": "Il tuo indirizzo attuale e ogni link che porta a esso smettono di ricevere appena lo cambi. Aggiornali ovunque li hai condivisi. Il nome resta riservato a questo portafoglio e l'indirizzo si può cambiare solo una volta al giorno.",
     "lnChangeConfirm": "Continua"
   },
   "send": {

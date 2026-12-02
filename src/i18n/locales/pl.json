@@ -483,6 +483,7 @@
     "lnMoveNotAllowed": "Ten portfel nie ma dostępu do tej domeny.",
     "lnChange": "Zmień adres",
     "lnPayLink": "Link do płatności",
+    "lnNewLink": "Nowy link",
     "lnManageHint": "Twój stały adres Lightning. Udostępnij raz, odbieraj kiedykolwiek. Możesz zmienić nazwę użytkownika.",
     "amountToken": "Kwota w {{ticker}}",
     "asset": "Aktywo",
@@ -538,7 +539,8 @@
     "dollarMinimum": "Poniżej {{amount}} sats kwota zostaje w bitcoinie.",
     "lnChangeTitle": "Zmienić adres?",
     "lnChangeWarning": "{{address}} przestanie odbierać zaraz po zmianie. Nazwa pozostaje zarezerwowana dla tego portfela, a adres można zmienić tylko raz dziennie.",
-    "lnChangeWarningUnread": "Obecny adres przestanie odbierać zaraz po zmianie. Nazwa pozostaje zarezerwowana dla tego portfela, a adres można zmienić tylko raz dziennie.",
+    "lnChangeWarningLink": "{{address}} i jego link przestaną odbierać zaraz po zmianie. Zaktualizuj je wszędzie, gdzie zostały udostępnione. Nazwa pozostaje zarezerwowana dla tego portfela, a adres można zmienić tylko raz dziennie.",
+    "lnChangeWarningUnread": "Obecny adres i każdy link do niego przestaną odbierać zaraz po zmianie. Zaktualizuj je wszędzie, gdzie zostały udostępnione. Nazwa pozostaje zarezerwowana dla tego portfela, a adres można zmienić tylko raz dziennie.",
     "lnChangeConfirm": "Dalej"
   },
   "send": {

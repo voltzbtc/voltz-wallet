@@ -22,20 +22,25 @@ export function validateUsername(username: string): boolean {
 // The payment page the site serves for a name on the shared domain. It lives on www, since the apex
 // belongs to the LNURL server. A name on any other domain, a customer's own included, has no page.
 const PAY_LINK_DOMAIN = 'usevoltz.app'
-const PAY_LINK_BASE = 'https://www.usevoltz.app/p/'
+const PAY_LINK_BASE = 'https://www.usevoltz.app/@'
 
-// The link to an address's payment page, or null when the address has none. "." and ".." pass the
-// username rule, and a browser resolves them as path segments to another page, so they get no link.
+// The link to an address's payment page, or null when the address has none. The segment always opens
+// with @, so a name of dots is never read as a dot segment that moves the link to another path.
 export function payLinkFor(address: string): string | null {
   const [user, domain, ...rest] = address.split('@')
   if (rest.length > 0 || domain === undefined || domain.toLowerCase() !== PAY_LINK_DOMAIN) {
     return null
   }
   const name = user.toLowerCase()
-  if (!validateUsername(name) || name !== normalizeUsername(name) || /^\.{1,2}$/.test(name)) {
+  if (!validateUsername(name) || name !== normalizeUsername(name)) {
     return null
   }
   return `${PAY_LINK_BASE}${name}`
+}
+
+// A link as a row shows it, without its scheme.
+export function shownLink(link: string): string {
+  return link.replace(/^https:\/\//, '')
 }
 
 // The authority the SDK names for a configured domain (signed_domain in its lnurl.rs): no scheme, path,

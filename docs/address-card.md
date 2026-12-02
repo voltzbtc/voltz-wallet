@@ -63,16 +63,21 @@ The text that goes with the image carries the address, so an app that takes only
 ## Payment link
 
 A name on the shared domain, `usevoltz.app`, also has a payment page on the site at
-`https://www.usevoltz.app/p/<name>`, on www because the apex belongs to the LNURL server.
+`https://www.usevoltz.app/@<name>`, on www because the apex belongs to the LNURL server.
 `payLinkFor` in `src/wallet/lnaddress.ts` builds it only for that exact domain and a name the username
-rule takes, and never for `.` or `..`, which a browser resolves to another path. A name on any other
-domain, a customer's own included, has no link.
+rule takes. The segment opens with `@`, so a name of dots is never a dot segment a browser resolves
+to another path. A name on any other domain, a customer's own included, has no link.
 
 - The screen offers it as the first row of the address group, where a press copies it. The row
   shows only where the card does, is off while Share is, and asks Share's gate (`mayShare`) at the
   press, so a press it refuses copies nothing.
 - The text that goes with the card, or alone, carries the link beside the address when there is one
   (`receive.lnShareMessageLink`), and the address alone otherwise.
+- A change of name stops the old link with the old address. When the address has a link, the question
+  before the change says so and asks to update both wherever they were shared
+  (`receive.lnChangeWarningLink`), and when the new name will have one, a row in the question
+  (`copy` on `ConfirmRequest`) copies it. An address the screen could not read is warned about with
+  any link it may have; a name on another domain keeps the text it had, with no row.
 - The app builds the link and never requests it.
 
 ## What leaves the device

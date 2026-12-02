@@ -25,7 +25,7 @@ import {
   type DeletionView,
 } from '../wallet/deletion'
 import { transferLnAddress } from '../wallet/lnTransfer'
-import { payLinkFor } from '../wallet/lnaddress'
+import { payLinkFor, shownLink } from '../wallet/lnaddress'
 import { gatewayRefusal, moveRefusalKey } from '../wallet/lnRefusal'
 import { ReceiveHeldByExit, errorKind } from '../wallet/errors'
 import { phaseOf, readDomainState, type DomainState } from '../wallet/domainTier'
@@ -700,7 +700,7 @@ export function LnAddressScreen(): React.JSX.Element {
                   />
                 }
                 label={t('receive.lnPayLink')}
-                value={linkCopied ? undefined : payLink.replace(/^https:\/\//, '')}
+                value={linkCopied ? undefined : shownLink(payLink)}
                 right={
                   linkCopied ? (
                     <Txt role="body" tone="accent">

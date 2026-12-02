@@ -471,6 +471,7 @@
     "lnMoveNotAllowed": "그 지갑은 이 도메인에서 허용되지 않습니다.",
     "lnChange": "주소 변경",
     "lnPayLink": "결제 링크",
+    "lnNewLink": "새 링크",
     "lnManageHint": "고정 Lightning 주소입니다. 한 번 공유하면 언제든지 받을 수 있습니다. 사용자 이름은 변경할 수 있습니다.",
     "amountToken": "{{ticker}} 금액",
     "asset": "자산",
@@ -526,7 +527,8 @@
     "dollarMinimum": "{{amount}} sats 미만은 비트코인으로 유지됩니다.",
     "lnChangeTitle": "주소를 변경할까요?",
     "lnChangeWarning": "변경하는 즉시 {{address}}(으)로는 받을 수 없습니다. 이름은 이 지갑에 예약되며 주소는 하루에 한 번만 변경할 수 있습니다.",
-    "lnChangeWarningUnread": "변경하는 즉시 현재 주소로는 받을 수 없습니다. 이름은 이 지갑에 예약되며 주소는 하루에 한 번만 변경할 수 있습니다.",
+    "lnChangeWarningLink": "변경하는 즉시 {{address}}와(과) 그 링크로는 받을 수 없습니다. 공유한 모든 곳에서 업데이트하세요. 이름은 이 지갑에 예약되며 주소는 하루에 한 번만 변경할 수 있습니다.",
+    "lnChangeWarningUnread": "변경하는 즉시 현재 주소와 그 주소의 링크로는 받을 수 없습니다. 공유한 모든 곳에서 업데이트하세요. 이름은 이 지갑에 예약되며 주소는 하루에 한 번만 변경할 수 있습니다.",
     "lnChangeConfirm": "계속"
   },
   "send": {

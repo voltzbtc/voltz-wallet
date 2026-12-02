@@ -15,6 +15,7 @@ import {
   buildRegistrationBody,
   defaultAddressDescription,
   payLinkFor,
+  shownLink,
 } from '../src/wallet/lnaddress'
 
 describe('normalizeUsername', () => {
@@ -218,11 +219,14 @@ describe('generated names stay inside the shape the gateway calls free', () => {
 // so nothing an address carries can point it at another host or another path.
 describe('payLinkFor', () => {
   test.each([
-    ['swiftotter42@usevoltz.app', 'https://www.usevoltz.app/p/swiftotter42'],
-    ['Maria@UseVoltz.App', 'https://www.usevoltz.app/p/maria'],
-    ['a.b-c_d@usevoltz.app', 'https://www.usevoltz.app/p/a.b-c_d'],
-    ['...@usevoltz.app', 'https://www.usevoltz.app/p/...'],
-    [`${'a'.repeat(64)}@usevoltz.app`, `https://www.usevoltz.app/p/${'a'.repeat(64)}`],
+    ['swiftotter42@usevoltz.app', 'https://www.usevoltz.app/@swiftotter42'],
+    ['Maria@UseVoltz.App', 'https://www.usevoltz.app/@maria'],
+    ['a.b-c_d@usevoltz.app', 'https://www.usevoltz.app/@a.b-c_d'],
+    // The segment opens with @, so a name of dots is never a dot segment a browser would resolve away.
+    ['.@usevoltz.app', 'https://www.usevoltz.app/@.'],
+    ['..@usevoltz.app', 'https://www.usevoltz.app/@..'],
+    ['...@usevoltz.app', 'https://www.usevoltz.app/@...'],
+    [`${'a'.repeat(64)}@usevoltz.app`, `https://www.usevoltz.app/@${'a'.repeat(64)}`],
   ])('%s links to its page', (address, link) => {
     expect(payLinkFor(address)).toBe(link)
   })
@@ -251,11 +255,21 @@ describe('payLinkFor', () => {
     'josé@usevoltz.app',
     'a@b@usevoltz.app',
     'evil.com@usevoltz.app@x',
-    '.@usevoltz.app',
-    '..@usevoltz.app',
     `${'a'.repeat(65)}@usevoltz.app`,
   ])('%p has no link', address => {
     expect(payLinkFor(address)).toBeNull()
+  })
+
+  test('a link resolves to its own page on www, whatever the name', () => {
+    for (const name of ['swiftotter42', '.', '..', 'a.b-c_d']) {
+      const url = new URL(payLinkFor(`${name}@usevoltz.app`)!)
+      expect(url.host).toBe('www.usevoltz.app')
+      expect(url.pathname).toBe(`/@${name}`)
+    }
+  })
+
+  test('a row shows it without its scheme', () => {
+    expect(shownLink('https://www.usevoltz.app/@maria')).toBe('www.usevoltz.app/@maria')
   })
 })
 

@@ -15,7 +15,9 @@ import { formatDate, formatTime } from '../src/wallet/history'
 import { deviceDateTimePrefs } from '../src/wallet/deviceLocale'
 import fs from 'fs'
 import { join } from 'path'
+import Clipboard from '@react-native-clipboard/clipboard'
 import { ConfirmBody } from '../src/components/ConfirmSheet'
+import { MenuRow } from '../src/components/MenuRow'
 import { Sheet } from '../src/components/Sheet'
 import { answerQuestion, question } from './support/question'
 import { ReceiveHeldByExit, SpendHeldByExit, walletErrorKey } from '../src/wallet/errors'
@@ -4186,7 +4188,7 @@ describe('a free name after the session moved to another wallet', () => {
 describe('the warning before a change', () => {
   const OLD = 'old@usevoltz.app'
 
-  async function sheet(props: { currentAddress?: string; addressUnread?: boolean }) {
+  async function sheet(props: { currentAddress?: string; addressUnread?: boolean; domain?: string }) {
     let tree!: ReactTestRenderer.ReactTestRenderer
     await ReactTestRenderer.act(async () => {
       tree = ReactTestRenderer.create(
@@ -4244,11 +4246,61 @@ describe('the warning before a change', () => {
     expect(body).not.toMatch(/free|sats|price|pay/i)
   })
 
+  // A name on the shared domain has a payment page, which stops with the address, and the new name's
+  // link is at hand in the question.
+  test('on the shared domain, says the link stops too and offers the new name link, which a press copies', async () => {
+    const tree = await sheet({ currentAddress: OLD, domain: 'usevoltz.app' })
+    await press(tree, 'See the price')
+
+    const asked = question(tree)!
+    expect(asked.body).toBe(i18n.t('receive.lnChangeWarningLink', { address: OLD }))
+    expect(asked.body).toContain('link')
+    expect(asked.body).toContain('Update them')
+    expect(asked.body).not.toMatch(/free|sats|price|pay|someone|anyone/i)
+    expect(asked.copy).toEqual({
+      label: i18n.t('receive.lnNewLink'),
+      value: 'www.usevoltz.app/@alice',
+      text: 'https://www.usevoltz.app/@alice',
+    })
+
+    jest.mocked(Clipboard.setString).mockClear()
+    const row = tree.root
+      .findByType(ConfirmBody)
+      .findAllByType(MenuRow)
+      .find(node => node.props.label === i18n.t('receive.lnNewLink'))!
+    await ReactTestRenderer.act(async () => row.props.onPress())
+    expect(Clipboard.setString).toHaveBeenCalledWith('https://www.usevoltz.app/@alice')
+    expect(question(tree)).not.toBeNull()
+    expect(quote).not.toHaveBeenCalled()
+  })
+
+  test('a name on a domain of its own keeps the text it had and offers no link', async () => {
+    const own = 'old@pay.bakery.com.br'
+    const tree = await sheet({ currentAddress: own, domain: 'pay.bakery.com.br' })
+    await press(tree, 'See the price')
+
+    const asked = question(tree)!
+    expect(asked.body).toBe(i18n.t('receive.lnChangeWarning', { address: own }))
+    expect(asked.body).not.toContain('link')
+    expect(asked.copy).toBeUndefined()
+    expect(tree.root.findByType(ConfirmBody).findAllByType(MenuRow)).toHaveLength(0)
+  })
+
+  test('with the sheet told no domain, the old link is still named and no new link is offered', async () => {
+    const tree = await sheet({ currentAddress: OLD })
+    await press(tree, 'See the price')
+
+    expect(question(tree)?.body).toBe(i18n.t('receive.lnChangeWarningLink', { address: OLD }))
+    expect(question(tree)?.copy).toBeUndefined()
+  })
+
   test('an address that could not be read counts as one, with no address named', async () => {
     const tree = await sheet({ addressUnread: true })
     await press(tree, 'See the price')
 
     expect(question(tree)?.body).toContain('current address')
+    expect(question(tree)?.body).toContain('any link to it')
+    expect(question(tree)?.copy).toBeUndefined()
     expect(quote).not.toHaveBeenCalled()
   })
 

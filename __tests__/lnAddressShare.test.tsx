@@ -366,7 +366,7 @@ describe('an exit holds the card', () => {
 })
 
 describe('sending', () => {
-  const LINK = 'https://www.usevoltz.app/p/satoshi'
+  const LINK = 'https://www.usevoltz.app/@satoshi'
 
   test('the card goes out with the address drawn and a text that carries it and its payment link', async () => {
     const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' } as never)
@@ -411,7 +411,7 @@ describe('sending', () => {
     expect(share).toHaveBeenCalledTimes(1)
     const sent = share.mock.calls[0][0] as { message: string }
     expect(sent.message).toBe(i18n.t('receive.lnShareMessage', { address: own.address }))
-    expect(sent.message).not.toContain('usevoltz.app/p/')
+    expect(sent.message).not.toContain('usevoltz.app/@')
   })
 
   test('a share that fails says so in one line and leaves both buttons ready', async () => {
@@ -700,7 +700,7 @@ describe('the payment link row', () => {
     address: 'swiftotter42@usevoltz.app',
     lnurl: 'lnurl1swiftotter42',
   }
-  const LINK = 'https://www.usevoltz.app/p/swiftotter42'
+  const LINK = 'https://www.usevoltz.app/@swiftotter42'
 
   const linkRow = (tree: ReactTestRenderer.ReactTestRenderer) =>
     tree.root.findAllByType(MenuRow).find(row => row.props.label === i18n.t('receive.lnPayLink'))
@@ -723,7 +723,7 @@ describe('the payment link row', () => {
     const rows = tree.root.findAllByType(MenuRow)
     expect(rows[0].props.label).toBe(i18n.t('receive.lnPayLink'))
     expect(rows[1].props.label).toBe(i18n.t('receive.lnChange'))
-    expect(rows[0].props.value).toBe('www.usevoltz.app/p/swiftotter42')
+    expect(rows[0].props.value).toBe('www.usevoltz.app/@swiftotter42')
     expect(rows[0].props.right).toBeNull()
     expect(rows[0].props.disabled).toBe(false)
   })
@@ -737,7 +737,7 @@ describe('the payment link row', () => {
     expect(announce).toHaveBeenCalledWith(i18n.t('receive.copied'))
     expect(linkRow(tree)?.props.value).toBeUndefined()
     expect(shown(tree)).toContain(i18n.t('receive.copied'))
-    expect(shown(tree)).not.toContain('www.usevoltz.app/p/swiftotter42')
+    expect(shown(tree)).not.toContain('www.usevoltz.app/@swiftotter42')
   })
 
   test('the copied mark goes back to the link after two seconds', async () => {
@@ -764,7 +764,7 @@ describe('the payment link row', () => {
       await ReactTestRenderer.act(async () => {
         jest.advanceTimersByTime(2_000)
       })
-      expect(linkRow(tree)?.props.value).toBe('www.usevoltz.app/p/swiftotter42')
+      expect(linkRow(tree)?.props.value).toBe('www.usevoltz.app/@swiftotter42')
     } finally {
       jest.useRealTimers()
     }
@@ -835,6 +835,6 @@ describe('the payment link row', () => {
     await ReactTestRenderer.act(async () => release?.('primary'))
     await flush()
     expect(Clipboard.setString).not.toHaveBeenCalled()
-    expect(linkRow(tree)?.props.value).toBe('www.usevoltz.app/p/hal')
+    expect(linkRow(tree)?.props.value).toBe('www.usevoltz.app/@hal')
   })
 })

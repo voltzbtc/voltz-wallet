@@ -475,6 +475,7 @@
     "lnMoveNotAllowed": "That wallet is not allowed on this domain.",
     "lnChange": "Change address",
     "lnPayLink": "Payment link",
+    "lnNewLink": "New link",
     "lnManageHint": "Your fixed Lightning address. Share it once, receive anytime. You can change the username.",
     "asset": "Asset",
     "chooseAsset": "Choose asset",
@@ -530,7 +531,8 @@
     "dollarMinimum": "Below {{amount}} sats it stays in bitcoin.",
     "lnChangeTitle": "Change your address?",
     "lnChangeWarning": "{{address}} stops receiving as soon as you change. The name stays reserved for this wallet, and the address can change only once a day.",
-    "lnChangeWarningUnread": "Your current address stops receiving as soon as you change. The name stays reserved for this wallet, and the address can change only once a day.",
+    "lnChangeWarningLink": "{{address}} and its link stop receiving as soon as you change. Update them wherever you shared them. The name stays reserved for this wallet, and the address can change only once a day.",
+    "lnChangeWarningUnread": "Your current address and any link to it stop receiving as soon as you change. Update them wherever you shared them. The name stays reserved for this wallet, and the address can change only once a day.",
     "lnChangeConfirm": "Continue"
   },
   "send": {

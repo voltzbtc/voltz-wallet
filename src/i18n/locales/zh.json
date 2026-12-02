@@ -471,6 +471,7 @@
     "lnMoveNotAllowed": "那个钱包没有被允许使用这个域名。",
     "lnChange": "更改地址",
     "lnPayLink": "付款链接",
+    "lnNewLink": "新链接",
     "lnManageHint": "你的固定 Lightning 地址。分享一次，随时接收。你可以更改用户名。",
     "amountToken": "金额（{{ticker}}）",
     "asset": "资产",
@@ -526,7 +527,8 @@
     "dollarMinimum": "低于 {{amount}} sats 时保持为比特币。",
     "lnChangeTitle": "更改您的地址?",
     "lnChangeWarning": "更改后 {{address}} 将立即停止收款。该名称仍为此钱包保留，地址每天只能更改一次。",
-    "lnChangeWarningUnread": "更改后您当前的地址将立即停止收款。该名称仍为此钱包保留，地址每天只能更改一次。",
+    "lnChangeWarningLink": "更改后 {{address}} 及其链接将立即停止收款。请在所有分享过的地方更新。该名称仍为此钱包保留，地址每天只能更改一次。",
+    "lnChangeWarningUnread": "更改后您当前的地址及其任何链接将立即停止收款。请在所有分享过的地方更新。该名称仍为此钱包保留，地址每天只能更改一次。",
     "lnChangeConfirm": "继续"
   },
   "send": {
