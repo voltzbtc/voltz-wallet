@@ -169,8 +169,10 @@ then on:
   open with less than an hour left from the read, and a window that closed unread in the earlier boot
   can open again.
 - **The mark** is written before the entry, and before anything removes one, the entry earlier versions
-  wrote included, which counts as biometric unlock having been on. It goes only with the erase behind
-  Forgot PIN, after the seeds and before the PIN.
+  wrote included, which counts as biometric unlock having been on. A boot that finds a PIN writes it
+  from an entry already on the phone before it draws the lock, so an install that had biometric unlock
+  on before the mark existed is guarded from its first boot. It goes only with the erase behind Forgot
+  PIN, after the seeds and before the PIN.
 
 An install where biometric unlock was never on keeps the words behind the typed PIN alone. A wallet
 created from a passkey in this run of the app shows its words once without the guard, since they were
