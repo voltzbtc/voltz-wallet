@@ -414,6 +414,18 @@ describe('sending', () => {
     expect(sent.message).not.toContain('usevoltz.app/@')
   })
 
+  // A linkifier would end the link before the final dot, on another name's page.
+  test('a name ending in a dot goes out as text with the address alone', async () => {
+    const dotted: SparkLnAddress = { username: 'alice.', address: 'alice.@usevoltz.app', lnurl: 'lnurl1alicedot' }
+    jest.mocked(sparkEnsureLnAddress).mockResolvedValue(dotted)
+    const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' } as never)
+    const tree = await render()
+    await press(tree, i18n.t('receive.share'))
+    await press(tree, i18n.t('receive.lnShareText'))
+    expect(share).toHaveBeenCalledWith({ message: i18n.t('receive.lnShareMessage', { address: dotted.address }) })
+    expect(JSON.stringify(share.mock.calls)).not.toContain('usevoltz.app/@')
+  })
+
   test('a share that fails says so in one line and leaves both buttons ready', async () => {
     jest.spyOn(Share, 'share').mockRejectedValue(new Error('no presenter'))
     jest.spyOn(console, 'warn').mockImplementation(() => undefined)
@@ -775,6 +787,17 @@ describe('the payment link row', () => {
       username: 'maria',
       address: 'maria@padariadoze.com.br',
       lnurl: 'lnurl1maria',
+    })
+    const tree = await render()
+    expect(button(tree, i18n.t('receive.share'))?.props.disabled).toBe(false)
+    expect(linkRow(tree)).toBeUndefined()
+  })
+
+  test('a name ending in a dot shows no row', async () => {
+    jest.mocked(sparkEnsureLnAddress).mockResolvedValue({
+      username: 'alice.',
+      address: 'alice.@usevoltz.app',
+      lnurl: 'lnurl1alicedot',
     })
     const tree = await render()
     expect(button(tree, i18n.t('receive.share'))?.props.disabled).toBe(false)

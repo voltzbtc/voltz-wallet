@@ -222,7 +222,7 @@ describe('payLinkFor', () => {
     ['swiftotter42@usevoltz.app', 'https://www.usevoltz.app/@swiftotter42'],
     ['Maria@UseVoltz.App', 'https://www.usevoltz.app/@maria'],
     ['a.b-c_d@usevoltz.app', 'https://www.usevoltz.app/@a.b-c_d'],
-    ['...@usevoltz.app', 'https://www.usevoltz.app/@...'],
+    ['a.b@usevoltz.app', 'https://www.usevoltz.app/@a.b'],
     ['a..b@usevoltz.app', 'https://www.usevoltz.app/@a..b'],
     [`${'a'.repeat(64)}@usevoltz.app`, `https://www.usevoltz.app/@${'a'.repeat(64)}`],
   ])('%s links to its page', (address, link) => {
@@ -253,15 +253,19 @@ describe('payLinkFor', () => {
     'josé@usevoltz.app',
     'a@b@usevoltz.app',
     'evil.com@usevoltz.app@x',
+    // A linkifier ends the link before a final dot, which then opens another name's page.
     '.@usevoltz.app',
     '..@usevoltz.app',
+    '...@usevoltz.app',
+    'alice.@usevoltz.app',
+    'a...@usevoltz.app',
     `${'a'.repeat(65)}@usevoltz.app`,
   ])('%p has no link', address => {
     expect(payLinkFor(address)).toBeNull()
   })
 
   // The page reads a name's pay request at its LUD-16 URL, which for these names is parsed to another path.
-  test('the names refused are the ones whose LUD-16 URL loses them', () => {
+  test('"." and ".." lose the name in their LUD-16 URL, and other names with dots keep it', () => {
     const lud16 = (name: string) => new URL(`https://usevoltz.app/.well-known/lnurlp/${name}`).pathname
     expect(lud16('.')).toBe('/.well-known/lnurlp/')
     expect(lud16('..')).toBe('/.well-known/')
@@ -269,7 +273,7 @@ describe('payLinkFor', () => {
   })
 
   test('a link resolves to its own page on www, whatever the name', () => {
-    for (const name of ['swiftotter42', '...', 'a.b-c_d']) {
+    for (const name of ['swiftotter42', 'a..b', 'a.b-c_d']) {
       const url = new URL(payLinkFor(`${name}@usevoltz.app`)!)
       expect(url.host).toBe('www.usevoltz.app')
       expect(url.pathname).toBe(`/@${name}`)

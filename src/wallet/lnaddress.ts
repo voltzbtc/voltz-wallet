@@ -31,8 +31,9 @@ export function payLinkFor(address: string): string | null {
     return null
   }
   const name = user.toLowerCase()
-  // "." and ".." make the LUD-16 URL a dot segment that URL parsers drop, so no page can read them.
-  if (!validateUsername(name) || name !== normalizeUsername(name) || name === '.' || name === '..') {
+  // Linkifiers end a link before a final dot, so a name ending in one would open another name's page.
+  // That covers "." and "..", whose LUD-16 URL is also a dot segment URL parsers drop.
+  if (!validateUsername(name) || name !== normalizeUsername(name) || name.endsWith('.')) {
     return null
   }
   return `${PAY_LINK_BASE}${name}`
