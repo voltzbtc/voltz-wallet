@@ -19,6 +19,47 @@ export function validateUsername(username: string): boolean {
   )
 }
 
+// A name the gateway registers: the LUD-16 shape with no dot at either end and no two in a row, which
+// it refuses as malformed (names.ts there). Another server's addresses keep the wider shape above.
+export function validateNewUsername(username: string): boolean {
+  const normalized = normalizeUsername(username)
+  return (
+    validateUsername(normalized) &&
+    !normalized.startsWith('.') &&
+    !normalized.endsWith('.') &&
+    !normalized.includes('..')
+  )
+}
+
+// The payment page the site serves for a name on the shared domain. It lives on www, since the apex
+// belongs to the LNURL server. A name on any other domain, a customer's own included, has no page.
+const PAY_LINK_DOMAIN = 'usevoltz.app'
+const PAY_LINK_BASE = 'https://www.usevoltz.app/@'
+
+// The link to an address's payment page, or null when the address has none.
+export function payLinkFor(address: string): string | null {
+  const [user, domain, ...rest] = address.split('@')
+  if (rest.length > 0 || domain === undefined || domain.toLowerCase() !== PAY_LINK_DOMAIN) {
+    return null
+  }
+  // Checked before lowercasing, since a non-ASCII letter can lowercase to an ASCII one (U+212A to k).
+  if (!/^[A-Za-z0-9._-]+$/.test(user)) {
+    return null
+  }
+  const name = user.toLowerCase()
+  // Linkifiers end a link before a final dot, so a name ending in one would open another name's page.
+  // That covers "." and "..", whose LUD-16 URL is also a dot segment URL parsers drop.
+  if (!validateUsername(name) || name !== normalizeUsername(name) || name.endsWith('.')) {
+    return null
+  }
+  return `${PAY_LINK_BASE}${name}`
+}
+
+// A link as a row shows it, without its scheme.
+export function shownLink(link: string): string {
+  return link.replace(/^https:\/\//, '')
+}
+
 // The authority the SDK names for a configured domain (signed_domain in its lnurl.rs): no scheme, path,
 // query or userinfo, in lower case, a non-ASCII host in punycode as its URL parser writes it, and no
 // port the scheme already implies.

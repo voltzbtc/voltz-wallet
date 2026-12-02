@@ -474,6 +474,8 @@
     "lnMoveFailed": "Die Adresse konnte nicht verschoben werden.",
     "lnMoveNotAllowed": "Diese Wallet hat keinen Zugriff auf diese Domain.",
     "lnChange": "Adresse ändern",
+    "lnPayLink": "Zahlungslink",
+    "lnChangedLink": "Adresse geändert. Kopiere unten den neuen Link und aktualisiere ihn überall, wo du den alten geteilt hast.",
     "lnManageHint": "Deine feste Lightning-Adresse. Einmal teilen, jederzeit empfangen. Du kannst den Benutzernamen ändern.",
     "amountToken": "Betrag in {{ticker}}",
     "asset": "Asset",
@@ -493,6 +495,7 @@
     "lnShareText": "Als Text teilen",
     "lnShareInvite": "Bezahl mich in Bitcoin",
     "lnShareMessage": "Bezahl mich in Bitcoin an {{address}}",
+    "lnShareMessageLink": "Bezahl mich in Bitcoin an {{address}} oder über den Link {{link}}",
     "lnShareCardLabel": "Karte mit {{address}} und ihrem QR-Code",
     "lnShareFailed": "Die Karte konnte nicht geteilt werden. Versuch es noch einmal.",
     "lnSeePrice": "Preis ansehen",
@@ -528,7 +531,8 @@
     "dollarMinimum": "Unter {{amount}} sats bleibt es in Bitcoin.",
     "lnChangeTitle": "Adresse ändern?",
     "lnChangeWarning": "{{address}} empfängt nach dem Wechsel nichts mehr. Der Name bleibt für diese Wallet reserviert, und die Adresse lässt sich nur einmal am Tag ändern.",
-    "lnChangeWarningUnread": "Deine aktuelle Adresse empfängt nach dem Wechsel nichts mehr. Der Name bleibt für diese Wallet reserviert, und die Adresse lässt sich nur einmal am Tag ändern.",
+    "lnChangeWarningLink": "{{address}} und der zugehörige Link empfangen nach dem Wechsel nichts mehr. Aktualisiere sie überall, wo du sie geteilt hast. Der Name bleibt für diese Wallet reserviert, und die Adresse lässt sich nur einmal am Tag ändern.",
+    "lnChangeWarningUnread": "Deine aktuelle Adresse und jeder Link darauf empfangen nach dem Wechsel nichts mehr. Aktualisiere sie überall, wo du sie geteilt hast. Der Name bleibt für diese Wallet reserviert, und die Adresse lässt sich nur einmal am Tag ändern.",
     "lnChangeConfirm": "Weiter"
   },
   "send": {

@@ -482,6 +482,8 @@
     "lnMoveFailed": "Nie udało się przenieść adresu.",
     "lnMoveNotAllowed": "Ten portfel nie ma dostępu do tej domeny.",
     "lnChange": "Zmień adres",
+    "lnPayLink": "Link do płatności",
+    "lnChangedLink": "Adres zmieniony. Skopiuj nowy link poniżej i zaktualizuj go wszędzie, gdzie udostępniono stary.",
     "lnManageHint": "Twój stały adres Lightning. Udostępnij raz, odbieraj kiedykolwiek. Możesz zmienić nazwę użytkownika.",
     "amountToken": "Kwota w {{ticker}}",
     "asset": "Aktywo",
@@ -501,6 +503,7 @@
     "lnShareText": "Udostępnij jako tekst",
     "lnShareInvite": "Zapłać mi w bitcoinie",
     "lnShareMessage": "Zapłać mi w bitcoinie na adres {{address}}",
+    "lnShareMessageLink": "Zapłać mi w bitcoinie na adres {{address}} lub przez link {{link}}",
     "lnShareCardLabel": "Karta z adresem {{address}} i jego kodem QR",
     "lnShareFailed": "Nie udało się udostępnić karty. Spróbuj ponownie.",
     "lnSeePrice": "Zobacz cenę",
@@ -536,7 +539,8 @@
     "dollarMinimum": "Poniżej {{amount}} sats kwota zostaje w bitcoinie.",
     "lnChangeTitle": "Zmienić adres?",
     "lnChangeWarning": "{{address}} przestanie odbierać zaraz po zmianie. Nazwa pozostaje zarezerwowana dla tego portfela, a adres można zmienić tylko raz dziennie.",
-    "lnChangeWarningUnread": "Obecny adres przestanie odbierać zaraz po zmianie. Nazwa pozostaje zarezerwowana dla tego portfela, a adres można zmienić tylko raz dziennie.",
+    "lnChangeWarningLink": "{{address}} i jego link przestaną odbierać zaraz po zmianie. Zaktualizuj je wszędzie, gdzie zostały udostępnione. Nazwa pozostaje zarezerwowana dla tego portfela, a adres można zmienić tylko raz dziennie.",
+    "lnChangeWarningUnread": "Obecny adres i każdy link do niego przestaną odbierać zaraz po zmianie. Zaktualizuj je wszędzie, gdzie zostały udostępnione. Nazwa pozostaje zarezerwowana dla tego portfela, a adres można zmienić tylko raz dziennie.",
     "lnChangeConfirm": "Dalej"
   },
   "send": {

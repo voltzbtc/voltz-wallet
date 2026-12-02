@@ -470,6 +470,8 @@
     "lnMoveFailed": "Không thể chuyển địa chỉ.",
     "lnMoveNotAllowed": "Ví đó không được phép dùng tên miền này.",
     "lnChange": "Đổi địa chỉ",
+    "lnPayLink": "Liên kết thanh toán",
+    "lnChangedLink": "Đã đổi địa chỉ. Hãy sao chép liên kết mới bên dưới và cập nhật ở mọi nơi bạn đã chia sẻ liên kết cũ.",
     "lnManageHint": "Địa chỉ Lightning cố định của bạn. Chia sẻ một lần, nhận bất cứ lúc nào. Bạn có thể đổi tên người dùng.",
     "amountToken": "Số tiền bằng {{ticker}}",
     "asset": "Tài sản",
@@ -489,6 +491,7 @@
     "lnShareText": "Chia sẻ dạng văn bản",
     "lnShareInvite": "Trả cho tôi bằng bitcoin",
     "lnShareMessage": "Trả cho tôi bằng bitcoin tại {{address}}",
+    "lnShareMessageLink": "Trả cho tôi bằng bitcoin tại {{address}} hoặc qua liên kết {{link}}",
     "lnShareCardLabel": "Thẻ có {{address}} và mã QR của nó",
     "lnShareFailed": "Không thể chia sẻ thẻ. Hãy thử lại.",
     "lnSeePrice": "Xem giá",
@@ -524,7 +527,8 @@
     "dollarMinimum": "Dưới {{amount}} sats sẽ giữ ở dạng bitcoin.",
     "lnChangeTitle": "Đổi địa chỉ của bạn?",
     "lnChangeWarning": "{{address}} sẽ ngừng nhận ngay khi bạn đổi. Tên vẫn được giữ cho ví này, và mỗi ngày chỉ đổi được địa chỉ một lần.",
-    "lnChangeWarningUnread": "Địa chỉ hiện tại sẽ ngừng nhận ngay khi bạn đổi. Tên vẫn được giữ cho ví này, và mỗi ngày chỉ đổi được địa chỉ một lần.",
+    "lnChangeWarningLink": "{{address}} và liên kết của nó sẽ ngừng nhận ngay khi bạn đổi. Hãy cập nhật chúng ở mọi nơi bạn đã chia sẻ. Tên vẫn được giữ cho ví này, và mỗi ngày chỉ đổi được địa chỉ một lần.",
+    "lnChangeWarningUnread": "Địa chỉ hiện tại và mọi liên kết tới nó sẽ ngừng nhận ngay khi bạn đổi. Hãy cập nhật chúng ở mọi nơi bạn đã chia sẻ. Tên vẫn được giữ cho ví này, và mỗi ngày chỉ đổi được địa chỉ một lần.",
     "lnChangeConfirm": "Tiếp tục"
   },
   "send": {

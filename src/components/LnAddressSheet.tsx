@@ -9,7 +9,7 @@ import {
   sparkRegisterLnAddress,
   type SparkLnAddress,
 } from '../wallet/spark'
-import { normalizeUsername, validateUsername } from '../wallet/lnaddress'
+import { normalizeUsername, payLinkFor, validateNewUsername } from '../wallet/lnaddress'
 import { confirmName, currentDeps, currentDomain, quoteName, type NameQuote, type RefusalError } from '../wallet/namePurchase'
 import { formatSats } from '../wallet/amount'
 import { clearsAt } from '../wallet/history'
@@ -713,7 +713,7 @@ export function LnAddressSheet({
   }
 
   const normalized = normalizeUsername(username)
-  const valid = validateUsername(normalized)
+  const valid = validateNewUsername(normalized)
   // The name the field shows now. An answer to See the price for any other lands nowhere, since a price
   // left on screen for a name the field no longer shows would charge for it.
   const shown = useRef(normalized)
@@ -759,10 +759,13 @@ export function LnAddressSheet({
     }
     warning.current = true
     Keyboard.dismiss()
+    // An address with a payment page loses it too. The new name's link is offered only on the address
+    // screen once the wallet owns the name, behind the gate Share asks.
+    const oldLink = currentAddress ? payLinkFor(currentAddress) : null
     setAsking({
       title: t('receive.lnChangeTitle'),
       body: currentAddress
-        ? t('receive.lnChangeWarning', { address: currentAddress })
+        ? t(oldLink ? 'receive.lnChangeWarningLink' : 'receive.lnChangeWarning', { address: currentAddress })
         : t('receive.lnChangeWarningUnread'),
       confirm: t('receive.lnChangeConfirm'),
       cancel: t('common.cancel'),
