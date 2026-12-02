@@ -1,0 +1,274 @@
+import React from 'react'
+import ReactTestRenderer from 'react-test-renderer'
+import { PixelRatio, Platform, Share, Text } from 'react-native'
+import Svg from 'react-native-svg'
+import RNFS from 'react-native-fs'
+import i18n from '../src/i18n'
+import { TransactionDetailSheet } from '../src/components/TransactionDetailSheet'
+import { GradientButton } from '../src/components/GradientButton'
+import { ReceiptCard } from '../src/components/ReceiptCard'
+import { CARD_DIR, RECEIPT_PREFIX } from '../src/wallet/addressCard'
+import { RECEIPT_HEIGHT, RECEIPT_WIDTH } from '../src/wallet/receipt'
+import type { HistoryItem } from '../src/wallet/payment'
+
+// Share receipt on a payment's detail: read the payment again, draw the receipt in place of the
+// detail, and send the PNG and the text only through the system share sheet.
+
+jest.mock('../specs/NativeVoltzShare')
+
+const { shareSheet } = jest.requireMock('../specs/NativeVoltzShare') as {
+  shareSheet: {
+    shared: () => { path: string; text: string; title: string; content: string }[]
+    reset: () => void
+  }
+}
+
+const PREIMAGE = '21'.repeat(32)
+const HASH = 'de1349c105ffe29ab10b68492986aa6c081672d045b02d474570fbf5bda3a40d'
+const PNG = 'iVBORw0KGgo='
+
+const SENT: HistoryItem = {
+  id: 'p21',
+  direction: 'sent',
+  status: 'complete',
+  amountSat: 21_000,
+  feesSat: 21,
+  timestamp: 1_764_624_060,
+  method: 'lightning',
+  asset: null,
+  destination: 'seunome@usevoltz.app',
+  lnAddress: 'seunome@usevoltz.app',
+  invoice: 'lnbc210u1ptheirinvoice',
+  paymentHash: HASH,
+  preimage: PREIMAGE,
+  description: 'private note',
+}
+
+const originalOs = Platform.OS
+const onAndroid = () => Object.defineProperty(Platform, 'OS', { value: 'android', configurable: true })
+
+beforeAll(async () => {
+  await i18n.changeLanguage('en-US')
+})
+
+beforeEach(() => {
+  ;(RNFS as unknown as { __reset: () => void }).__reset()
+  shareSheet.reset()
+})
+
+afterEach(() => {
+  Object.defineProperty(Platform, 'OS', { value: originalOs, configurable: true })
+  jest.restoreAllMocks()
+  jest.useRealTimers()
+})
+
+type Tree = ReactTestRenderer.ReactTestRenderer
+
+async function render(item: HistoryItem | null, readPayment: (id: string) => Promise<HistoryItem>): Promise<Tree> {
+  let tree!: Tree
+  await ReactTestRenderer.act(async () => {
+    tree = ReactTestRenderer.create(
+      <TransactionDetailSheet item={item} onClose={() => undefined} readPayment={readPayment} />,
+    )
+  })
+  return tree
+}
+
+const button = (tree: Tree, key: string) =>
+  tree.root.findAllByType(GradientButton).find(node => node.props.label === i18n.t(key))
+
+const texts = (tree: Tree) =>
+  tree.root
+    .findAllByType(Text)
+    .map(node => (typeof node.props.children === 'string' ? node.props.children : ''))
+    .join(' ')
+
+async function flush(): Promise<void> {
+  await ReactTestRenderer.act(async () => {
+    for (let tick = 0; tick < 4; tick += 1) {
+      await new Promise<void>(resolve => setTimeout(resolve, 0))
+    }
+  })
+}
+
+async function press(tree: Tree, key: string): Promise<void> {
+  await ReactTestRenderer.act(async () => button(tree, key)?.props.onPress())
+  await flush()
+}
+
+describe('Share receipt on the detail (I1)', () => {
+  test('is offered on a completed payment to someone', async () => {
+    const tree = await render(SENT, async () => SENT)
+    expect(button(tree, 'receipt.share')).toBeDefined()
+  })
+
+  test.each(['pending', 'failed'] as const)('is not offered on a %s payment', async status => {
+    const tree = await render({ ...SENT, status }, async () => SENT)
+    expect(button(tree, 'receipt.share')).toBeUndefined()
+  })
+
+  test('is not offered on a conversion between the wallet’s own assets', async () => {
+    const tree = await render({ ...SENT, direction: 'converted' }, async () => SENT)
+    expect(button(tree, 'receipt.share')).toBeUndefined()
+  })
+})
+
+describe('the read before the receipt', () => {
+  test('reads the payment again, and the button waits for it', async () => {
+    let answer!: (item: HistoryItem) => void
+    const read = jest.fn(() => new Promise<HistoryItem>(resolve => (answer = resolve)))
+    const tree = await render(SENT, read)
+    await press(tree, 'receipt.share')
+    expect(read).toHaveBeenCalledWith('p21')
+    expect(button(tree, 'receipt.share')?.props.loading).toBe(true)
+    expect(tree.root.findAllByType(ReceiptCard).length).toBe(0)
+    await ReactTestRenderer.act(async () => answer(SENT))
+    await flush()
+    expect(tree.root.findAllByType(ReceiptCard).length).toBeGreaterThan(0)
+  })
+
+  test('draws nothing and says so when the read fails', async () => {
+    const tree = await render(SENT, () => Promise.reject(new Error('offline')))
+    await press(tree, 'receipt.share')
+    expect(tree.root.findAllByType(ReceiptCard).length).toBe(0)
+    expect(texts(tree)).toContain(i18n.t('receipt.checkFailed'))
+  })
+
+  test('draws nothing when the read no longer finds it completed', async () => {
+    const tree = await render(SENT, async () => ({ ...SENT, status: 'pending' }))
+    await press(tree, 'receipt.share')
+    expect(tree.root.findAllByType(ReceiptCard).length).toBe(0)
+    expect(texts(tree)).toContain(i18n.t('receipt.checkFailed'))
+  })
+
+  test('says it could not check when the read never answers', async () => {
+    jest.useFakeTimers()
+    const tree = await render(SENT, () => new Promise<HistoryItem>(() => undefined))
+    await ReactTestRenderer.act(async () => button(tree, 'receipt.share')?.props.onPress())
+    await ReactTestRenderer.act(async () => {
+      jest.advanceTimersByTime(10_000)
+    })
+    expect(texts(tree)).toContain(i18n.t('receipt.checkFailed'))
+    expect(tree.root.findAllByType(ReceiptCard).length).toBe(0)
+  })
+
+  test('drops a read that answers after the sheet closed', async () => {
+    let answer!: (item: HistoryItem) => void
+    const read = () => new Promise<HistoryItem>(resolve => (answer = resolve))
+    const tree = await render(SENT, read)
+    await press(tree, 'receipt.share')
+    await ReactTestRenderer.act(async () => {
+      tree.update(<TransactionDetailSheet item={null} onClose={() => undefined} readPayment={read} />)
+    })
+    await ReactTestRenderer.act(async () => answer(SENT))
+    await ReactTestRenderer.act(async () => {
+      tree.update(<TransactionDetailSheet item={SENT} onClose={() => undefined} readPayment={read} />)
+    })
+    expect(tree.root.findAllByType(ReceiptCard).length).toBe(0)
+    expect(button(tree, 'receipt.share')?.props.loading).toBeFalsy()
+  })
+
+  test('drops a read for a payment the sheet no longer shows', async () => {
+    let answer!: (item: HistoryItem) => void
+    const read = () => new Promise<HistoryItem>(resolve => (answer = resolve))
+    const other: HistoryItem = { ...SENT, id: 'p42', amountSat: 42_000 }
+    const tree = await render(SENT, read)
+    await press(tree, 'receipt.share')
+    await ReactTestRenderer.act(async () => {
+      tree.update(<TransactionDetailSheet item={other} onClose={() => undefined} readPayment={read} />)
+    })
+    await ReactTestRenderer.act(async () => answer(SENT))
+    await flush()
+    expect(tree.root.findAllByType(ReceiptCard).length).toBe(0)
+  })
+
+  test('states the payment as the read has it, not as the list did', async () => {
+    const tree = await render(SENT, async () => ({ ...SENT, feesSat: 42 }))
+    await press(tree, 'receipt.share')
+    const [card] = tree.root.findAllByType(ReceiptCard)
+    expect(card.props.rows[0]).toEqual({ label: 'Fee', value: '42 sats' })
+  })
+})
+
+describe('the preview and what leaves', () => {
+  async function opened(): Promise<Tree> {
+    const tree = await render(SENT, async () => SENT)
+    await press(tree, 'receipt.share')
+    for (const node of tree.root.findAllByType(Svg)) {
+      ;(node.instance as Svg).toDataURL = (done: (png: string) => void) => done(PNG)
+    }
+    return tree
+  }
+
+  test('draws the receipt without the note, the invoice or any local currency', async () => {
+    const tree = await opened()
+    const [card] = tree.root.findAllByType(ReceiptCard)
+    expect(card.props.title).toBe('Payment sent')
+    expect(card.props.amount).toBe('21 000 sats')
+    const { title, amount, rows, label } = card.props
+    const drawn = JSON.stringify({ title, amount, rows, label })
+    for (const absent of ['private note', 'lnbc210u1ptheirinvoice', PREIMAGE, '$']) {
+      expect(drawn).not.toContain(absent)
+    }
+  })
+
+  test('on Android sends the PNG from the share folder with the text and its full proof', async () => {
+    onAndroid()
+    const tree = await opened()
+    await press(tree, 'receipt.shareImage')
+    const [sent] = shareSheet.shared()
+    expect(sent.path.startsWith(`${CARD_DIR}/${RECEIPT_PREFIX}`)).toBe(true)
+    expect(sent.text).toContain(`Payment hash: ${HASH}`)
+    expect(sent.text).toContain(`Proof of payment: ${PREIMAGE}`)
+    expect(sent.text).not.toContain('private note')
+    expect(sent.title).toBe(i18n.t('receipt.share'))
+  })
+
+  test('on iOS exports the copy laid out at the export size, a 4:5 PNG', async () => {
+    jest.spyOn(PixelRatio, 'get').mockReturnValue(3)
+    const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' } as never)
+    const tree = await render(SENT, async () => SENT)
+    await press(tree, 'receipt.share')
+    const drawn: unknown[] = []
+    for (const node of tree.root.findAllByType(Svg)) {
+      ;(node.instance as Svg).toDataURL = (done: (png: string) => void, options?: object) => {
+        drawn.push({ width: node.props.width, height: node.props.height, options })
+        done(PNG)
+      }
+    }
+    await press(tree, 'receipt.shareImage')
+    const size = { width: RECEIPT_WIDTH / 3, height: RECEIPT_HEIGHT / 3 }
+    expect(drawn).toEqual([{ ...size, options: size }])
+    expect(share).toHaveBeenCalledTimes(1)
+    const copy = tree.root.findAll(node => node.props.testID === 'receipt-card-export' && typeof node.type === 'string')
+    expect(copy[0].props.importantForAccessibility).toBe('no-hide-descendants')
+  })
+
+  test('a drawing that never answers leaves one line and both buttons ready', async () => {
+    onAndroid()
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const tree = await render(SENT, async () => SENT)
+    await press(tree, 'receipt.share')
+    for (const node of tree.root.findAllByType(Svg)) {
+      ;(node.instance as Svg).toDataURL = () => undefined
+    }
+    jest.useFakeTimers()
+    await ReactTestRenderer.act(async () => button(tree, 'receipt.shareImage')?.props.onPress())
+    await ReactTestRenderer.act(async () => {
+      jest.advanceTimersByTime(5_000)
+    })
+    jest.useRealTimers()
+    await flush()
+    expect(texts(tree)).toContain(i18n.t('receipt.failed'))
+    expect(button(tree, 'receipt.shareImage')?.props.disabled).toBe(false)
+    expect(shareSheet.shared()).toEqual([])
+  })
+
+  test('the text alone carries the same lines', async () => {
+    const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' } as never)
+    const tree = await opened()
+    await press(tree, 'receipt.shareText')
+    const message = (share.mock.calls[0][0] as { message: string }).message
+    expect(message.split('\n').slice(0, 3)).toEqual(['Payment sent', '21 000 sats', 'Fee: 21 sats'])
+  })
+})

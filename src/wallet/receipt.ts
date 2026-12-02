@@ -36,6 +36,11 @@ export type Receipt = {
   proof: ReceiptProof[]
 }
 
+// The shared PNG in pixels, and the card's viewBox: portrait 4:5, a 360 by 450 point layout drawn at
+// 3x, which a chat shows whole.
+export const RECEIPT_WIDTH = 1080
+export const RECEIPT_HEIGHT = 1350
+
 // The image names a payment by the first characters of its identifier, enough to match it against a
 // full one and short enough to stay on one line.
 export const SHORT_ID_LENGTH = 8

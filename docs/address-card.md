@@ -64,7 +64,7 @@ The text that goes with the image carries the address, so an app that takes only
 
 Nothing goes through the network. The PNG is written to a file of its own for each share, `Caches/share/voltz-address-<time>-<n>.png`,
 and leaves only through the system share sheet, to the app the person picks. Each share removes the
-cards the earlier ones left before it writes, so an app still holding the grant for an earlier URI
+cards, and the payment receipts that share the folder ([receipt.md](receipt.md)), the earlier ones left before it writes, so an app still holding the grant for an earlier URI
 never reads a later card from it. The app
 itself never writes to the photo library; the person may save the card from the system sheet, and on
 iOS that is Save Image, which is why `Info.plist` carries `NSPhotoLibraryAddUsageDescription`,
