@@ -208,9 +208,11 @@
     "menu": "Menu"
   },
   "buy": {
-    "title": "Comprar Bitcoin",
-    "subtitle": "Pague com cartão. O Bitcoin cai direto na sua carteira, sem custódia.",
-    "cta": "Continuar com cartão",
+    "title": "Comprar",
+    "subtitle": "Escolha como pagar. Cai direto na sua carteira, e a Voltz não cobra nada.",
+    "methodPix": "Pix · Brasil",
+    "methodCard": "Cartão · vários países",
+    "leaving": "A compra é com a {{provider}}, na página dela, e o suporte também.",
     "failed": "Não foi possível abrir a compra."
   },
   "history": {

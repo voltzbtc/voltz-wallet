@@ -206,9 +206,11 @@
     "menu": "メニュー"
   },
   "buy": {
-    "title": "Bitcoinを購入",
-    "subtitle": "カードで支払い。Bitcoinはノンカストディアルで直接ウォレットに届きます。",
-    "cta": "カードで続ける",
+    "title": "購入",
+    "subtitle": "支払い方法を選んでください。ウォレットに直接届き、Voltzは手数料を取りません。",
+    "methodPix": "Pix · ブラジル",
+    "methodCard": "カード · 多くの国",
+    "leaving": "購入は{{provider}}のページで行い、サポートも同社が担当します。",
     "failed": "購入を開けませんでした。"
   },
   "history": {

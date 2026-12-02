@@ -206,9 +206,11 @@
     "menu": "Menu"
   },
   "buy": {
-    "title": "Beli Bitcoin",
-    "subtitle": "Bayar dengan kartu. Bitcoin langsung masuk ke dompet Anda, non-kustodial.",
-    "cta": "Lanjutkan dengan kartu",
+    "title": "Beli",
+    "subtitle": "Pilih cara bayar. Langsung masuk ke dompet Anda, dan Voltz tidak memungut apa pun.",
+    "methodPix": "Pix · Brasil",
+    "methodCard": "Kartu · banyak negara",
+    "leaving": "Pembelian dilakukan dengan {{provider}}, di halamannya, begitu pula dukungannya.",
     "failed": "Tidak dapat membuka pembelian."
   },
   "history": {

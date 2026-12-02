@@ -1,31 +1,48 @@
-import React, { useState } from 'react'
+import React, { useMemo, useState } from 'react'
 import { Linking, StyleSheet, View } from 'react-native'
 import { useTranslation } from 'react-i18next'
-import { sparkBuyBitcoinUrl } from '../wallet/spark'
+import { sparkBuyBitcoinUrl, sparkSatsfactionLink } from '../wallet/spark'
 import { ReceiveHeldByExit } from '../wallet/errors'
-import { GradientButton } from '../components/GradientButton'
-import BitcoinLogo from '../assets/asset-icons/bitcoin.svg'
-import { space } from '../theme'
+import { openInTab } from '../wallet/browserTab'
+import { deviceCountry } from '../wallet/deviceLocale'
+import { onRampsFor, type OnRamp } from '../wallet/onRamps'
+import { widgetLang } from '../wallet/satsfactionWidget'
 import { ErrorBox } from '../components/ErrorBox'
-import { CenterStack, Screen } from '../components/Screen'
+import { OnRampCard } from '../components/OnRampCard'
+import { Screen } from '../components/Screen'
 import { ScreenTitle } from '../components/ScreenTitle'
+import type { TabIconName } from '../components/TabIcon'
+import { space } from '../theme'
 
-// Moonpay hosts the purchase and the BTC lands at the wallet's own address, so neither fiat nor
-// BTC passes through Voltz and there is no spread.
+// Each provider hosts its purchase and the money lands at the wallet's own address, so neither fiat
+// nor coins pass through Voltz and there is no spread. The app only opens the provider's page: it
+// never asks a provider about an order, and only the wallet's own receive says money arrived.
+const PROVIDERS: Record<OnRamp, { name: string; method: string; icon: TabIconName }> = {
+  satsfaction: { name: 'Satsfaction', method: 'buy.methodPix', icon: 'pix' },
+  moonpay: { name: 'MoonPay', method: 'buy.methodCard', icon: 'card' },
+}
+
 export function BuyScreen(): React.JSX.Element {
-  const { t } = useTranslation()
-  const [busy, setBusy] = useState(false)
-  // The line under the button: the purchase failed, or it waits out the wallet's emergency exit.
+  const { t, i18n } = useTranslation()
+  const providers = useMemo(() => onRampsFor(deviceCountry()), [])
+  const [busy, setBusy] = useState<OnRamp | null>(null)
+  // The line under the cards: the page did not open, or it waits out the wallet's emergency exit.
   const [failure, setFailure] = useState<string | null>(null)
 
-  async function buy() {
+  async function open(provider: OnRamp) {
     if (busy) {
       return
     }
-    setBusy(true)
+    setBusy(provider)
     setFailure(null)
     try {
-      await Linking.openURL(await sparkBuyBitcoinUrl())
+      if (provider === 'satsfaction') {
+        // No asset in the link: the page offers what Satsfaction sells right now, which the app cannot
+        // know without asking Satsfaction.
+        await openInTab(await sparkSatsfactionLink(undefined, widgetLang(i18n.language)))
+      } else {
+        await Linking.openURL(await sparkBuyBitcoinUrl())
+      }
     } catch (cause) {
       setFailure(
         cause instanceof ReceiveHeldByExit
@@ -33,24 +50,40 @@ export function BuyScreen(): React.JSX.Element {
           : t('buy.failed'),
       )
     } finally {
-      setBusy(false)
+      setBusy(null)
     }
   }
 
   return (
-    <Screen layout="center">
-      <View style={styles.logo}>
-        <BitcoinLogo width={72} height={72} />
+    <Screen layout="padded" scroll>
+      <ScreenTitle title={t('buy.title')} subtitle={t('buy.subtitle')} />
+      <View style={styles.list}>
+        {providers.map(provider => {
+          const { name, method, icon } = PROVIDERS[provider]
+          return (
+            <OnRampCard
+              key={provider}
+              name={name}
+              method={t(method)}
+              line={t('buy.leaving', { provider: name })}
+              icon={icon}
+              busy={busy === provider}
+              disabled={busy !== null && busy !== provider}
+              onPress={() => open(provider)}
+            />
+          )
+        })}
       </View>
-      <ScreenTitle centered title={t('buy.title')} subtitle={t('buy.subtitle')} />
-      <CenterStack>
-        {failure !== null && <ErrorBox message={failure} />}
-        <GradientButton label={t('buy.cta')} onPress={buy} loading={busy} />
-      </CenterStack>
+      {failure !== null && (
+        <View style={styles.failure}>
+          <ErrorBox message={failure} />
+        </View>
+      )}
     </Screen>
   )
 }
 
 const styles = StyleSheet.create({
-  logo: { marginBottom: space.lg },
+  list: { gap: space.md },
+  failure: { marginTop: space.md },
 })

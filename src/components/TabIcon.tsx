@@ -30,6 +30,7 @@ export type TabIconName =
   | 'key'
   | 'currency'
   | 'banknote'
+  | 'card'
   | 'dollar'
   | 'help'
   | 'document'
@@ -221,6 +222,9 @@ export function TabIcon({ name, color, size = 24, strokeWidth = 2 }: Props): Rea
           <Path {...stroke} d="M12 1v22" />
           <Path {...stroke} d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
         </>
+      )}
+      {name === 'card' && (
+        <Path {...stroke} d="M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM2 10h20" />
       )}
       {name === 'banknote' && (
         <>

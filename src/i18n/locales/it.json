@@ -208,9 +208,11 @@
     "menu": "Menu"
   },
   "buy": {
-    "title": "Compra Bitcoin",
-    "subtitle": "Paga con carta. I Bitcoin arrivano direttamente nel tuo wallet, non-custodial.",
-    "cta": "Continua con carta",
+    "title": "Compra",
+    "subtitle": "Scegli come pagare. Arriva direttamente nel tuo wallet, e Voltz non chiede nulla.",
+    "methodPix": "Pix · Brasile",
+    "methodCard": "Carta · molti paesi",
+    "leaving": "L'acquisto è con {{provider}}, sulla sua pagina, e anche l'assistenza.",
     "failed": "Impossibile aprire l'acquisto."
   },
   "history": {

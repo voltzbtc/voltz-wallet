@@ -207,9 +207,11 @@
     "menu": "Menü"
   },
   "buy": {
-    "title": "Bitcoin kaufen",
-    "subtitle": "Zahle mit Karte. Bitcoin landet direkt in deiner Wallet, nicht-verwahrend.",
-    "cta": "Weiter mit Karte",
+    "title": "Kaufen",
+    "subtitle": "Wähle, wie du zahlst. Es landet direkt in deiner Wallet, und Voltz berechnet nichts.",
+    "methodPix": "Pix · Brasilien",
+    "methodCard": "Karte · viele Länder",
+    "leaving": "Der Kauf läuft über {{provider}}, auf deren Seite, und auch der Support.",
     "failed": "Kauf konnte nicht geöffnet werden."
   },
   "history": {

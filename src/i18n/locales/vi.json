@@ -206,9 +206,11 @@
     "menu": "Menu"
   },
   "buy": {
-    "title": "Mua Bitcoin",
-    "subtitle": "Thanh toán bằng thẻ. Bitcoin về thẳng ví của bạn, không lưu ký.",
-    "cta": "Tiếp tục bằng thẻ",
+    "title": "Mua",
+    "subtitle": "Chọn cách thanh toán. Tiền về thẳng ví của bạn, và Voltz không thu gì.",
+    "methodPix": "Pix · Brazil",
+    "methodCard": "Thẻ · nhiều quốc gia",
+    "leaving": "Giao dịch mua được thực hiện với {{provider}}, trên trang của họ, và hỗ trợ cũng do họ đảm nhận.",
     "failed": "Không thể mở giao dịch mua."
   },
   "history": {
