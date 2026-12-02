@@ -1,10 +1,10 @@
 {
   "repository": "voltzbtc/voltz-wallet",
-  "release": "dnssec-0.1.0-f028789",
+  "release": "dnssec-0.1.0-a30498d",
   "files": [
     {
       "name": "VoltzDnssec.xcframework.tar.gz",
-      "sha256": "3ca446f75114149f5374b61cd71875bfe0c840f12ece21cefe3169a258255149",
+      "sha256": "6caac48cdc2bb816d8add80f962a30fb89eb7e38e2fe6998b1ff18739136b138",
       "install": "ios/VoltzDnssec",
       "unpack": "VoltzDnssec.xcframework"
     },
