@@ -1,4 +1,4 @@
-"NSFaceIDUsageDescription" = "Use Face ID to unlock your Voltz wallet.";
+"NSFaceIDUsageDescription" = "Use Face ID to unlock your Voltz wallet and to confirm it's you before viewing your recovery phrase.";
 "NSCameraUsageDescription" = "Voltz uses the camera to scan payment QR codes and to take a wallet photo.";
 "NSPhotoLibraryUsageDescription" = "Voltz uses your photos to set a wallet avatar.";
 "NSPhotoLibraryAddUsageDescription" = "Voltz adds the address card to your photos when you choose to save it.";
