@@ -1320,7 +1320,7 @@
   },
   "securityWait": {
     "wordsTitle": "Your recovery phrase needs a one-hour wait",
-    "wordsBody": "Biometrics is off for Voltz on this phone, so the recovery phrase opens one hour after you ask, with your PIN. If someone else has your phone and your PIN, that hour gives you time to act.",
+    "wordsBody": "Biometrics for Voltz is off or has changed on this phone, so the recovery phrase opens one hour after you ask, with your PIN. If someone else has your phone and your PIN, that hour gives you time to act.",
     "biometricTitle": "Turning biometrics back on takes one hour",
     "biometricBody": "Biometrics was on for Voltz on this phone before, so turning it back on needs a one-hour wait and your PIN. A face or fingerprint someone else adds to this phone can't open Voltz right away.",
     "start": "Start the one-hour wait",

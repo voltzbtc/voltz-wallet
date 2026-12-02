@@ -1,7 +1,7 @@
 name: dnssec-artifacts
 
-# Tests native/dnssec and builds its artifacts from Cargo.lock on GitHub's runners: the xcframework
-# (device, and simulator for arm64 and x86_64) on macOS, and libvoltz_dnssec.so for the four ABIs of
+# Tests native/dnssec and builds its artifacts from Cargo.lock on GitHub's runners: the dynamic
+# xcframework (device, and simulator for arm64 and x86_64) on macOS, and libvoltz_dnssec.so for the four ABIs of
 # android/gradle.properties on Linux with the NDK the app builds with. No machine that builds the app
 # needs Rust. See docs/supply-chain.md.
 #
@@ -71,8 +71,8 @@ jobs:
           rustup default "$RUST_TOOLCHAIN"
       - name: build the four ABIs
         working-directory: native/dnssec
-        # Each ABI is a shared library loaded on its own, so the crate's std stays inside it, and the
-        # Breez SDK's libraries keep theirs; nothing here needs the prelink the iOS job does.
+        # Each ABI is a shared library loaded on its own, as the iOS framework is, so the crate's std
+        # stays inside it and the Breez SDK's libraries keep theirs.
         run: |
           set -euo pipefail
           # Paths of the runner stay out of the binaries.
@@ -114,14 +114,19 @@ jobs:
           if-no-files-found: error
 
   ios:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 30
+    env:
+      # The Xcode the app is built with. Its linker refuses a fourth personality routine in one image,
+      # where Xcode 16's links it, so the link check and its control mean something only with it.
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
       - name: toolchain and targets
         run: |
+          xcodebuild -version
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal \
             --target aarch64-apple-ios --target aarch64-apple-ios-sim --target x86_64-apple-ios
           rustup default "$RUST_TOOLCHAIN"
@@ -130,28 +135,13 @@ jobs:
         env:
           # The app's deployment target (ios/VoltzWallet.xcodeproj).
           IPHONEOS_DEPLOYMENT_TARGET: '15.1'
+        # A dynamic framework per slice, since the app cannot link a second static Rust library beside
+        # the Breez SDK's (ios/build-xcframework.sh says why). The staticlib of the same build stays in
+        # target/ for the control of the link check.
         run: |
           set -euo pipefail
           REMAP="--remap-path-prefix=$GITHUB_WORKSPACE=. --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=cargo"
-          for target in aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios; do
-            RUSTFLAGS="$REMAP" cargo build --locked --release --lib --target "$target"
-          done
-          # The app links this next to the Breez SDK's own static Rust library, and the two std copies
-          # collide unless the crate's is made local to it (ios/prelink.sh).
-          mkdir -p prelinked/device prelinked/sim
-          ios/prelink.sh target/aarch64-apple-ios/release/libvoltz_dnssec.a ios \
-            prelinked/device/libvoltz_dnssec.a
-          ios/prelink.sh target/aarch64-apple-ios-sim/release/libvoltz_dnssec.a ios-simulator \
-            prelinked/sim-arm64.a
-          ios/prelink.sh target/x86_64-apple-ios/release/libvoltz_dnssec.a ios-simulator \
-            prelinked/sim-x86_64.a
-          lipo -create prelinked/sim-arm64.a prelinked/sim-x86_64.a \
-            -output prelinked/sim/libvoltz_dnssec.a
-          mkdir -p "$RUNNER_TEMP/out"
-          xcodebuild -create-xcframework \
-            -library prelinked/device/libvoltz_dnssec.a -headers include \
-            -library prelinked/sim/libvoltz_dnssec.a -headers include \
-            -output "$RUNNER_TEMP/out/VoltzDnssec.xcframework"
+          RUSTFLAGS="$REMAP" ios/build-xcframework.sh "$RUNNER_TEMP/out"
       - name: the Breez SDK's xcframework, at the version package-lock.json pins
         run: |
           set -euo pipefail
@@ -176,13 +166,13 @@ jobs:
           unzip -q ios-artifacts.zip
           echo "Breez SDK $VERSION"
           ls build/RnBreezSdkSpark.xcframework
-      - name: link a probe with the Breez SDK, for the device and the simulator
+      - name: link a probe with the Breez SDK, for the device and the simulator, and the staticlib control
         working-directory: native/dnssec
         env:
           IPHONEOS_DEPLOYMENT_TARGET: '15.1'
         run: |
           ios/link-check.sh "$RUNNER_TEMP/out/VoltzDnssec.xcframework" \
-            "$RUNNER_TEMP/breez/build/RnBreezSdkSpark.xcframework" "$RUNNER_TEMP/probe"
+            "$RUNNER_TEMP/breez/build/RnBreezSdkSpark.xcframework" target "$RUNNER_TEMP/probe"
       - name: run the probe on a simulator
         working-directory: native/dnssec
         timeout-minutes: 10
@@ -198,6 +188,7 @@ jobs:
           # The BIP's proof expired in 2025, and verify answers so only after every signature checks.
           grep -qx 'verify {"error":"expired"}' "$RUNNER_TEMP/run.txt"
           grep -q '^breez contract [1-9]' "$RUNNER_TEMP/run.txt"
+          grep -qx 'c++ unwinds 1' "$RUNNER_TEMP/run.txt"
       - name: archive the xcframework
         run: |
           set -euo pipefail

@@ -53,6 +53,7 @@ import { ForgotPinSheet } from './src/components/ForgotPinSheet'
 import {
   biometricOfferAfterUnlock,
   enableBiometricUnlock,
+  ensureMarkFromEntry,
   getBiometryKind,
   markBiometricOffered,
   type BiometryKind,
@@ -138,9 +139,6 @@ function App(): React.JSX.Element {
   const [unreadable, setUnreadable] = useState(false)
   // Kept from the press that opened the sheet, since the erase moves the stage while the sheet is up.
   const [forgotReason, setForgotReason] = useState<'forgot' | 'unreadable'>('forgot')
-  // The lock takes only a typed PIN: a biometric unlock landed on words the wallet still owes, which
-  // show only behind the typed PIN, as on the recovery phrase screen.
-  const [typedOnly, setTypedOnly] = useState(false)
   // The wallet whose words are owed before the step after them, with what the boot proved for them. Only
   // its id: the words stay in the Keychain, and their screen reads them through the guard for as long
   // as it is up.
@@ -370,6 +368,14 @@ function App(): React.JSX.Element {
       // and the PIN, so the boot resumes at the PIN step it was on, where back does nothing. A first run
       // cut before its passkey words were proved resumes at those, which come before the PIN.
       const pinned = await hasPin()
+      // The first boot of a version with the mark writes it from a biometric entry already here, before
+      // the lock. A failure only warns: every reader of the guard makes sure of the mark again and fails
+      // closed. Never without a PIN, since the mark only stands behind one.
+      if (pinned) {
+        await ensureMarkFromEntry().catch((err: unknown) =>
+          console.warn(`biometric mark not written at boot: ${(err as Error)?.message ?? String(err)}`),
+        )
+      }
       const owing = pinned ? null : await activeWalletOwingWords()
       if (owing) {
         setOwed({ id: owing, next: 'setPin', pass: passWithoutPin() })
@@ -524,19 +530,13 @@ function App(): React.JSX.Element {
     // A wallet added after the first run and cut before its words were proved. Once biometric unlock has
     // been on, a typed PIN does not show words, so the boot goes on to Home, whose backup card leads to
     // the recovery phrase and its whole guard; a guard that cannot be read counts as more than the PIN.
+    // A biometric unlock hands back no PIN, and it never finds the guard at the PIN alone: the unlock
+    // writes the mark before it prompts, and only the erase removes it.
     const owing = await activeWalletOwingWords()
     const pinShows = owing !== null && (await readGuard().then(guard => guard.kind === 'pin', () => false))
     if (gen !== lockGen.current) {
       return
     }
-    if (owing && pinShows && !pin) {
-      // After a biometric unlock the words wait for a typed PIN, on a fresh keypad with no biometric.
-      lockGen.current += 1
-      setLockSeq(lockGen.current)
-      setTypedOnly(true)
-      return
-    }
-    setTypedOnly(false)
     const pass = owing && pinShows ? await passFromTypedPin(pin).catch(() => null) : null
     if (gen !== lockGen.current) {
       return
@@ -606,7 +606,6 @@ function App(): React.JSX.Element {
           <PinScreen
             key={gen}
             mode="enter"
-            biometrics={!typedOnly}
             onDone={pin => onDone(gen, pin)}
             onForgot={() => {
               setForgotReason('forgot')

@@ -107,8 +107,10 @@ and the traps that break things without breaking the tests.
 - For Android, Android Studio with the Android SDK and JDK 17
 - A Breez SDK API key, requested from Breez at <https://breez.technology/request-api-key/>
 
-The app runs on iOS 15.1 or later and Android 7.0 (API 24) or later. The React Native environment
-guide covers the platform tooling: <https://reactnative.dev/docs/set-up-your-environment>.
+The app runs on iOS 15.1 or later and Android 7.0 (API 24) or later. The Android release ships the
+ARM ABIs only, arm64-v8a and armeabi-v7a; a debug build also compiles x86 and x86_64 for emulators.
+The React Native environment guide covers the platform tooling:
+<https://reactnative.dev/docs/set-up-your-environment>.
 
 ### Setup
 

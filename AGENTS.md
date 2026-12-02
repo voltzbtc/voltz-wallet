@@ -156,6 +156,13 @@ Each of these breaks something without breaking the suite.
   skips itself when the artifact directories exist, whatever version put them there. An Android
   crash with `checksum mismatch` at startup has its own diagnosis. Both are in
   [docs/breez-sdk-binding.md](docs/breez-sdk-binding.md).
+- **A second Rust library beside the Breez SDK is a dynamic framework on iOS.** The SDK's binding is
+  a static Rust library, so with the C++ and ObjC the app carries, its image already holds three
+  personality routines, the most compact unwind encodes. A static library with its own Rust std makes
+  four and the app does not link, which a probe in C alone never shows. `native/dnssec` ships as
+  `VoltzDnssec.framework` for that reason, and its CI link check links an ObjC and C++ probe with the
+  whole SDK, beside a staticlib control that must fail. See
+  [docs/supply-chain.md](docs/supply-chain.md).
 - **Dependencies install with `npm run setup`.** `.npmrc` sets `ignore-scripts=true` and
   `min-release-age=7`, so a plain install never fetches the SDK's native artifacts, and the iOS and
   Android builds fail while the JavaScript tests still pass. Changing a dependency follows
@@ -165,6 +172,12 @@ Each of these breaks something without breaking the suite.
   APK signed with it installs as an update of the app and inherits its Keystore. `assembleRelease`
   and `bundleRelease` fail when `android/keystore.properties` is missing, on purpose. See
   [docs/release-signing.md](docs/release-signing.md).
+- **A release ships arm64-v8a and armeabi-v7a only.** `releaseArchitectures` in
+  `android/gradle.properties` names them, and a release build passes them as
+  `-PreactNativeArchitectures`, which every library reads while it is configured, too early for
+  `app/build.gradle` to narrow. So `app/build.gradle` fails a release build given any other list.
+  Debug builds keep the four ABIs of `reactNativeArchitectures`, and so do the DNSSEC artifacts they
+  load.
 - **Storage and entropy hardening needs a real device.** Requiring `SECURE_HARDWARE` from the Android
   Keystore makes wallet creation fail on devices without a TEE. `seed.ts` refuses to generate a seed
   when `crypto.getRandomValues` is missing or when the draw falls back to `Math.random`, and any
@@ -370,9 +383,11 @@ Each of these breaks something without breaking the suite.
   PIN must not show them, so `src/wallet/wordsGuard.ts` decides at the read of the seed from a pass the
   screen proved, with the mark, the entry and the security wait read again, and a read that fails shows
   nothing. A screen that imports `loadSeedFor` or `loadPassphraseFor` fails
-  `__tests__/wordsGuardSource.test.ts`. The wait ends only on the boot clock (`securityWait.ts`), and the
-  wall clock may only throw a record from another boot away, never open one. See
-  [docs/app-lock.md](docs/app-lock.md).
+  `__tests__/wordsGuardSource.test.ts`. The wait ends only on the boot clock (`securityWait.ts`). Where
+  the platform names its boots, the wall clock may only throw a record from another boot away. Where it
+  names none, a wall clock set to within ten seconds of an earlier boot's instant keeps that boot's
+  record, which opens no sooner than an hour after the restart and can reopen a window that closed
+  unread. See [docs/app-lock.md](docs/app-lock.md).
 - **An empty contact list is proof of nothing until the read answered.** The SDK refuses no duplicate,
   so a read that failed must not look like an address that is new; `useContacts` says whether the
   newest read answered. A contact made on another device lands on a later `Synced`, which

@@ -9,6 +9,8 @@ import i18n from '../src/i18n'
 import { loadDirectionRestart, loadDisplayLanguage, loadDollarMode } from '../src/wallet/settings'
 import { getActiveWalletId } from '../src/wallet/walletRegistry'
 import { disconnectSpark } from '../src/wallet/spark'
+import { PinScreen } from '../src/screens/PinScreen'
+import { installKeychainStore } from './support/keychainStore'
 
 // The read happens during boot and carries the active wallet's own id, so a dollar-mode wallet
 // never opens orange and corrects itself a second later.
@@ -276,6 +278,64 @@ describe('a boot whose Keychain entries no key here can open', () => {
 
     expect(texts(tree)).toContain(i18n.t('welcome.bootFailed'))
     expect(texts(tree)).not.toContain(i18n.t('welcome.bootRestore'))
+    warn.mockRestore()
+  })
+})
+
+// The first boot of a version with the mark, on a phone where biometric unlock is on: the mark is written
+// before the lock, so the guard stands even before anything else reads it. The Keychain keeps what it is
+// given here, so this block stays last in the file.
+describe('the mark at boot', () => {
+  const ENTRY = 'com.voltz.wallet.biometric.currentSet'
+  const LEGACY = 'com.voltz.wallet.biometric'
+  const MARK = 'com.voltz.wallet.guard.biometricOn'
+
+  async function bootToRest(): Promise<ReactTestRenderer.ReactTestRenderer> {
+    const tree = await boot()
+    for (let i = 0; i < 6; i++) {
+      await ReactTestRenderer.act(async () => {
+        await new Promise(resolve => setTimeout(resolve, 0))
+      })
+    }
+    return tree
+  }
+
+  beforeEach(() => {
+    jest.mocked(hasPin).mockResolvedValue(true)
+  })
+
+  test('is written from the biometric entry before the lock', async () => {
+    const store = installKeychainStore(new Map([[ENTRY, '123456']]))
+    const tree = await bootToRest()
+    expect(store.entries.get(MARK)).toBe('1')
+    expect(tree.root.findAllByType(PinScreen)).toHaveLength(1)
+  })
+
+  test('is written from an entry an earlier version wrote', async () => {
+    const store = installKeychainStore(new Map([[LEGACY, '123456']]))
+    await bootToRest()
+    expect(store.entries.get(MARK)).toBe('1')
+  })
+
+  test('is not written where biometric unlock was never on, nor without a PIN', async () => {
+    const store = installKeychainStore()
+    await bootToRest()
+    expect(store.entries.has(MARK)).toBe(false)
+
+    jest.mocked(hasPin).mockResolvedValue(false)
+    store.entries.set(ENTRY, '123456')
+    await bootToRest()
+    expect(store.entries.has(MARK)).toBe(false)
+  })
+
+  test('a mark that cannot be written warns and still draws the lock', async () => {
+    const store = installKeychainStore(new Map([[ENTRY, '123456']]))
+    store.fail(MARK, 'set')
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const tree = await bootToRest()
+    expect(store.entries.has(MARK)).toBe(false)
+    expect(tree.root.findAllByType(PinScreen)).toHaveLength(1)
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('biometric mark not written at boot'))
     warn.mockRestore()
   })
 })

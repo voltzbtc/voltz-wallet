@@ -1320,7 +1320,7 @@
   },
   "securityWait": {
     "wordsTitle": "Deine Wiederherstellungsphrase braucht eine Stunde Wartezeit",
-    "wordsBody": "Biometrie ist für Voltz auf diesem Telefon aus, daher öffnet sich die Wiederherstellungsphrase eine Stunde nach deiner Anfrage, mit deiner PIN. Hat jemand anderes dein Telefon und deine PIN, gibt dir diese Stunde Zeit zu handeln.",
+    "wordsBody": "Biometrie für Voltz ist auf diesem Telefon aus oder hat sich geändert, daher öffnet sich die Wiederherstellungsphrase eine Stunde nach deiner Anfrage, mit deiner PIN. Hat jemand anderes dein Telefon und deine PIN, gibt dir diese Stunde Zeit zu handeln.",
     "biometricTitle": "Biometrie wieder einzuschalten dauert eine Stunde",
     "biometricBody": "Biometrie war für Voltz auf diesem Telefon schon an, daher braucht das Wiedereinschalten eine Stunde Wartezeit und deine PIN. Ein Gesicht oder Fingerabdruck, den jemand anderes auf diesem Telefon hinzufügt, öffnet Voltz nicht sofort.",
     "start": "Einstündige Wartezeit starten",

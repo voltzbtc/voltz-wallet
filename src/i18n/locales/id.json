@@ -1315,7 +1315,7 @@
   },
   "securityWait": {
     "wordsTitle": "Frasa pemulihan Anda memerlukan waktu tunggu satu jam",
-    "wordsBody": "Biometrik nonaktif untuk Voltz di ponsel ini, jadi frasa pemulihan terbuka satu jam setelah Anda memintanya, dengan PIN Anda. Jika orang lain memegang ponsel dan PIN Anda, satu jam itu memberi Anda waktu untuk bertindak.",
+    "wordsBody": "Biometrik untuk Voltz nonaktif atau berubah di ponsel ini, jadi frasa pemulihan terbuka satu jam setelah Anda memintanya, dengan PIN Anda. Jika orang lain memegang ponsel dan PIN Anda, satu jam itu memberi Anda waktu untuk bertindak.",
     "biometricTitle": "Mengaktifkan kembali biometrik memerlukan satu jam",
     "biometricBody": "Biometrik pernah aktif untuk Voltz di ponsel ini, jadi mengaktifkannya kembali memerlukan waktu tunggu satu jam dan PIN Anda. Wajah atau sidik jari yang ditambahkan orang lain ke ponsel ini tidak bisa langsung membuka Voltz.",
     "start": "Mulai waktu tunggu satu jam",

@@ -161,11 +161,18 @@ then on:
   by its instant, the wall clock minus the boot clock, compared within ten seconds. A record from
   another boot, or one ahead of the clock, begins the wait again, so a restart never shortens it, unless
   the wall clock dates it past its window, when it is thrown away. A record read past its window is
-  removed. The wall clock only chooses between beginning again and throwing away, so it never opens
-  one, and only the boot clock ends a wait.
+  removed. Where the platform names its boots, the wall clock only chooses between beginning again and
+  throwing away, so it never opens one, and only the boot clock ends a wait. Where it names none, one
+  residual stays: a wall clock set to within ten seconds of an earlier boot's instant makes a record
+  from that boot read as this boot's, on this boot's clock against its old start. It then opens no
+  sooner than an hour after the restart, so never sooner than a wait begun at the restart, but it can
+  open with less than an hour left from the read, and a window that closed unread in the earlier boot
+  can open again.
 - **The mark** is written before the entry, and before anything removes one, the entry earlier versions
-  wrote included, which counts as biometric unlock having been on. It goes only with the erase behind
-  Forgot PIN, after the seeds and before the PIN.
+  wrote included, which counts as biometric unlock having been on. A boot that finds a PIN writes it
+  from an entry already on the phone before it draws the lock, so an install that had biometric unlock
+  on before the mark existed is guarded from its first boot. It goes only with the erase behind Forgot
+  PIN, after the seeds and before the PIN.
 
 An install where biometric unlock was never on keeps the words behind the typed PIN alone. A wallet
 created from a passkey in this run of the app shows its words once without the guard, since they were

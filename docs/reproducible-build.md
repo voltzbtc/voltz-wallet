@@ -24,7 +24,10 @@ The scripts are in [scripts/repro](../scripts/repro):
 Docker on an x86_64 Linux machine, about 20 GB of free disk (the image is about 4 GB and a build
 grows its container to 7 GB or more), 8 GB of memory for the container, and network access to
 GitHub, npm, nodejs.org, services.gradle.org, Google's Maven and SDK repositories and Maven Central. A build took 47 to 49 minutes
-on the 4 CPUs the container is given, most of it in the native builds of the four ABIs.
+on the 4 CPUs the container is given, most of it in the native builds of the four ABIs. Releases
+after 1.0.8 ship two ABIs, arm64-v8a and armeabi-v7a, which a rebuild of one of them reads from
+`releaseArchitectures` in that commit's `android/gradle.properties`; their rebuild time has not
+been measured.
 
 ## The build environment
 
@@ -140,7 +143,9 @@ The last argument is optional; without it the build uses no `.env` and the Fireb
 (see the previous section). Each run starts from an empty
 container: a fresh clone of the tag from GitHub, `npm run setup` (that is `npm ci`, the SDK's
 native artifacts and the Firebase placeholder), an empty Gradle cache, and
-`./gradlew assembleRelease bundleRelease`. `out/v1.0.3` receives:
+`./gradlew assembleRelease bundleRelease`, with `-PreactNativeArchitectures` set to
+`releaseArchitectures` when the commit's `android/gradle.properties` names it. `out/v1.0.3`
+receives:
 
 | file | what it is |
 |---|---|

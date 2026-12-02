@@ -1315,7 +1315,7 @@
   },
   "securityWait": {
     "wordsTitle": "Cụm từ khôi phục của bạn cần chờ một giờ",
-    "wordsBody": "Sinh trắc học đang tắt cho Voltz trên điện thoại này, nên cụm từ khôi phục sẽ mở một giờ sau khi bạn yêu cầu, bằng mã PIN của bạn. Nếu người khác giữ điện thoại và mã PIN của bạn, một giờ đó cho bạn thời gian để hành động.",
+    "wordsBody": "Sinh trắc học cho Voltz trên điện thoại này đang tắt hoặc đã thay đổi, nên cụm từ khôi phục sẽ mở một giờ sau khi bạn yêu cầu, bằng mã PIN của bạn. Nếu người khác giữ điện thoại và mã PIN của bạn, một giờ đó cho bạn thời gian để hành động.",
     "biometricTitle": "Bật lại sinh trắc học mất một giờ",
     "biometricBody": "Sinh trắc học đã từng bật cho Voltz trên điện thoại này, nên bật lại cần chờ một giờ và mã PIN của bạn. Khuôn mặt hoặc vân tay do người khác thêm vào điện thoại này không mở được Voltz ngay.",
     "start": "Bắt đầu chờ một giờ",

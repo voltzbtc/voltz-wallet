@@ -1320,7 +1320,7 @@
   },
   "securityWait": {
     "wordsTitle": "Kurtarma ifadeniz için bir saat beklemek gerekiyor",
-    "wordsBody": "Bu telefonda Voltz için biyometri kapalı, bu yüzden kurtarma ifadesi istediğinizden bir saat sonra PIN'inizle açılır. Telefonunuz ve PIN'iniz başka birindeyse bu bir saat size harekete geçmek için zaman verir.",
+    "wordsBody": "Bu telefonda Voltz için biyometri kapalı ya da değişti, bu yüzden kurtarma ifadesi istediğinizden bir saat sonra PIN'inizle açılır. Telefonunuz ve PIN'iniz başka birindeyse bu bir saat size harekete geçmek için zaman verir.",
     "biometricTitle": "Biyometriyi yeniden açmak bir saat sürer",
     "biometricBody": "Bu telefonda Voltz için biyometri daha önce açıktı, bu yüzden yeniden açmak bir saatlik bekleme ve PIN'inizi gerektirir. Başka birinin bu telefona eklediği bir yüz veya parmak izi Voltz'u hemen açamaz.",
     "start": "Bir saatlik beklemeyi başlat",
