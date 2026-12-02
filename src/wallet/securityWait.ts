@@ -30,8 +30,9 @@ export type WaitPhase =
   | { phase: 'running'; leftMs: number; restarted: boolean }
   | { phase: 'open'; closesInMs: number }
 
-// `at` is on the boot clock and decides; `wall` is Date.now() at the start and only lets a record from
-// another boot be thrown away, never kept.
+// `at` is on the boot clock and decides when a wait opens. `wall` is Date.now() at the start. Where the
+// platform names its boots, `wall` only lets a record from another boot be thrown away. Where it names
+// none, `wall` also tells the boot (sameBoot), so it can keep a record from another boot as this one's.
 type Record = { boot: string; at: number; wall: number; restarted: boolean }
 
 // How far apart two readings of the boot instant (wall clock minus boot clock) may be and still name the
@@ -98,8 +99,11 @@ async function write(record: Record): Promise<void> {
 
 // Whether `record` was written in the boot the clock reads now. Where the platform names its boots the
 // names decide. Where it names neither, the boot is told by its instant, the wall clock minus the boot
-// clock, so a moved wall clock can only make this boot read as another one, or, set to the exact instant
-// of the record's boot, as that boot, where the boot clock still has to run the whole wait.
+// clock, so a moved wall clock makes this boot read as another one, or, set to within SAME_BOOT_MS of an
+// earlier boot's instant, as that boot. A record from that boot is then read on this boot's clock against
+// its old `at`: it opens once this clock passes `at + WAIT_MS`, never sooner than an hour after this boot
+// began, so never sooner than a wait begun at the restart. That is the residual: it can open with less
+// than an hour left from the read, and a window that closed unread in the earlier boot can open again.
 function sameBoot(record: Record, clock: { ms: number; boot: string }, wall: number): boolean {
   if (record.boot !== '' || clock.boot !== '') {
     return record.boot === clock.boot
@@ -110,8 +114,9 @@ function sameBoot(record: Record, clock: { ms: number; boot: string }, wall: num
 // Decided on the boot clock alone, which counts sleep and which nothing can set. A record from another
 // boot, or one ahead of the clock, begins again from now, so a restart never shortens a wait; one the
 // wall clock dates past its window is thrown away instead, so a restart never brings back a wait nobody
-// still asks for. The wall clock can only choose between those two, neither of which opens. A record
-// read past its window is removed, so no later boot finds it.
+// still asks for. Where the platform names its boots, the wall clock can only choose between those two,
+// neither of which opens; where it names none, it can also keep the record (sameBoot). A record read past
+// its window is removed, so no later boot finds it.
 async function phaseNow(): Promise<WaitPhase> {
   const stored = await Keychain.getGenericPassword({ service: WAIT })
   const record = stored === false ? null : parse(stored.password)
