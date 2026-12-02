@@ -17,6 +17,15 @@ import {
   type DeletionMark,
 } from './deletionMark'
 import { answerWithin } from './answerWithin'
+import {
+  SATSFACTION_PARTNER_ID,
+  isWidgetStatement,
+  startsAsWidgetStatement,
+  widgetLink,
+  widgetStatement,
+  type WidgetAsset,
+  type WidgetLang,
+} from './satsfactionWidget'
 import { gatewayRefusal } from './lnRefusal'
 import { keyStep, nextStep, readKeyState, readNameState, type NameState } from './nameState'
 import { domainFor } from './lnurlDomainPref'
@@ -1182,6 +1191,11 @@ export async function sparkConnectedIdentity(): Promise<{ walletId: string; pubk
 // with, and a signature it says another key made is refused the same way, so the pubkey sent is the
 // signer's whatever path the identity read and the signing key take.
 export async function sparkSignMessage(message: string, as: string): Promise<string> {
+  // Satsfaction's prefix is signed in its one template and only by sparkSatsfactionLink, compact, so
+  // no request signed here can pass for a link to the purchase page.
+  if (startsAsWidgetStatement(message)) {
+    throw new Error('not signed here')
+  }
   const signer = requireConnection()
   const identity = signer.identity ?? (await identityOf(signer))
   if (identity !== as) {
@@ -4506,6 +4520,39 @@ export async function sparkBuyBitcoinUrl(amountSat?: number): Promise<string> {
     }),
   )
   return res.url
+}
+
+// Satsfaction's purchase page, opened with a link the wallet signs: the connected wallet's own Spark
+// address, through the gate every receive meets, and the statement of satsfactionWidget.ts signed by
+// its identity key, compact, which is what Satsfaction checks the address against. One connection
+// answers the address, the identity and the signature, so a switch landing meanwhile signs nothing
+// for another wallet. The statement is checked against the template before the SDK is asked, and the
+// key the SDK answers must be the identity the address carries.
+export async function sparkSatsfactionLink(
+  asset: WidgetAsset | undefined,
+  lang: WidgetLang | undefined,
+  nowMs: number = Date.now(),
+): Promise<string> {
+  if (SATSFACTION_PARTNER_ID === null) {
+    throw new Error('satsfaction is not configured')
+  }
+  const connection = requireConnection()
+  const sdk = await receiverFreeOfExit()
+  if (sdk !== connection.sdk) {
+    throw new Error('spark not connected')
+  }
+  const identity = connection.identity ?? (await identityOf(connection))
+  const to = (await sdk.receivePayment({ paymentMethod: new ReceivePaymentMethod.SparkAddress() })).paymentRequest
+  const statement = { partnerId: SATSFACTION_PARTNER_ID, asset, to, ts: Math.floor(nowMs / 1000) }
+  const message = widgetStatement(statement)
+  if (!isWidgetStatement(message)) {
+    throw new Error('not the widget statement')
+  }
+  const signed = await sdk.signMessage({ message, compact: true })
+  if (typeof signed.pubkey !== 'string' || signed.pubkey.toLowerCase() !== identity.toLowerCase()) {
+    throw new Error('spark connected as another identity')
+  }
+  return widgetLink(statement, signed.signature.toLowerCase(), lang)
 }
 
 // Non-custodial, as the server holds only a username -> node map and the device mints each invoice.
