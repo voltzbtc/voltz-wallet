@@ -372,11 +372,16 @@ test('the repository manifest is well formed and every place it installs to stay
     }
   }
   // The four ABIs the Android build compiles for (reactNativeArchitectures).
-  const abis = readFileSync(join(ROOT, 'android/gradle.properties'), 'utf8')
-    .match(/^reactNativeArchitectures=(.*)$/m)?.[1]
-    .split(',')
+  const gradleProperties = readFileSync(join(ROOT, 'android/gradle.properties'), 'utf8')
+  const abis = gradleProperties.match(/^reactNativeArchitectures=(.*)$/m)?.[1].split(',')
   const installed = manifest.files
     .filter((file: { unpack?: string }) => !file.unpack)
     .map((file: { install: string }) => file.install.split('/')[5])
   expect(installed.sort()).toEqual(abis?.sort())
+  // A release ships fewer (releaseArchitectures), and each of them needs its library.
+  const releaseAbis = gradleProperties.match(/^releaseArchitectures=(.*)$/m)?.[1].split(',') ?? []
+  expect(releaseAbis.length).toBeGreaterThan(0)
+  for (const abi of releaseAbis) {
+    expect(installed).toContain(abi)
+  }
 })

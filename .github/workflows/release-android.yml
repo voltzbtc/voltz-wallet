@@ -112,10 +112,15 @@ jobs:
       - name: gradle bundleRelease assembleRelease
         working-directory: android
         # More heap than the 2 GB gradle.properties sets, for packaging the universal APK, and the stack
-        # trace, so a failed task names its cause in the log.
+        # trace, so a failed task names its cause in the log. The native builds of each ABI are most of
+        # the build's time, and a release compiles only the ABIs it ships, releaseArchitectures in
+        # gradle.properties, which app/build.gradle holds every release build to.
         run: |
+          ABIS=$(sed -nE 's/^releaseArchitectures=([a-z0-9_,-]+)$/\1/p' gradle.properties)
+          [ -n "$ABIS" ]
           ./gradlew --no-daemon --stacktrace -Pkotlin.compiler.execution.strategy=in-process \
             "-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -XX:+HeapDumpOnOutOfMemoryError" \
+            "-PreactNativeArchitectures=$ABIS" \
             bundleRelease assembleRelease
 
       - name: disk after the build
