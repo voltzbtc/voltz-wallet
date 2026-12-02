@@ -53,6 +53,7 @@ import { ForgotPinSheet } from './src/components/ForgotPinSheet'
 import {
   biometricOfferAfterUnlock,
   enableBiometricUnlock,
+  ensureMarkFromEntry,
   getBiometryKind,
   markBiometricOffered,
   type BiometryKind,
@@ -367,6 +368,14 @@ function App(): React.JSX.Element {
       // and the PIN, so the boot resumes at the PIN step it was on, where back does nothing. A first run
       // cut before its passkey words were proved resumes at those, which come before the PIN.
       const pinned = await hasPin()
+      // The first boot of a version with the mark writes it from a biometric entry already here, before
+      // the lock. A failure only warns: every reader of the guard makes sure of the mark again and fails
+      // closed. Never without a PIN, since the mark only stands behind one.
+      if (pinned) {
+        await ensureMarkFromEntry().catch((err: unknown) =>
+          console.warn(`biometric mark not written at boot: ${(err as Error)?.message ?? String(err)}`),
+        )
+      }
       const owing = pinned ? null : await activeWalletOwingWords()
       if (owing) {
         setOwed({ id: owing, next: 'setPin', pass: passWithoutPin() })
