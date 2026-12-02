@@ -251,6 +251,8 @@ describe('payLinkFor', () => {
     'maria#x@usevoltz.app',
     'ana+1@usevoltz.app',
     'josé@usevoltz.app',
+    // KELVIN SIGN, which lowercases to an ASCII k.
+    '\u212Aalice@usevoltz.app',
     'a@b@usevoltz.app',
     'evil.com@usevoltz.app@x',
     // A linkifier ends the link before a final dot, which then opens another name's page.

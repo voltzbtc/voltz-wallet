@@ -30,6 +30,10 @@ export function payLinkFor(address: string): string | null {
   if (rest.length > 0 || domain === undefined || domain.toLowerCase() !== PAY_LINK_DOMAIN) {
     return null
   }
+  // Checked before lowercasing, since a non-ASCII letter can lowercase to an ASCII one (U+212A to k).
+  if (!/^[A-Za-z0-9._-]+$/.test(user)) {
+    return null
+  }
   const name = user.toLowerCase()
   // Linkifiers end a link before a final dot, so a name ending in one would open another name's page.
   // That covers "." and "..", whose LUD-16 URL is also a dot segment URL parsers drop.

@@ -491,7 +491,7 @@
     "lnShareText": "텍스트로 공유",
     "lnShareInvite": "비트코인으로 보내 주세요",
     "lnShareMessage": "{{address}}(으)로 비트코인을 보내 주세요",
-    "lnShareMessageLink": "{{address}}(으)로 또는 링크 {{link}}에서 비트코인을 보내 주세요",
+    "lnShareMessageLink": "{{address}}(으)로 비트코인을 보내 주세요. 링크로도 보낼 수 있어요 {{link}}",
     "lnShareCardLabel": "{{address}}와 QR 코드가 담긴 카드",
     "lnShareFailed": "카드를 공유할 수 없습니다. 다시 시도해 주세요.",
     "lnSeePrice": "가격 보기",

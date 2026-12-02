@@ -793,6 +793,8 @@ export function LnAddressScreen(): React.JSX.Element {
         domainFrozen={frozen}
         onClose={() => {
           setSheetOpen(false)
+          // A read begins here outside beginRead, and the line after a change goes with it.
+          setChangedTo(null)
           // A store credit can be spent on a name while the address could not be read, and the sheet
           // then closes without one, so the address is read again rather than left as it was.
           sparkGetLnAddress()

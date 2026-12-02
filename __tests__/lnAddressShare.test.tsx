@@ -919,18 +919,28 @@ describe('the line right after a change of name', () => {
     expect(changedLine(tree)).toBe(false)
   })
 
+  // The sheet's close reads the address on its own, and a read begun before a change can land after it.
   test('gone once the address on screen moves on from the one the change registered', async () => {
+    const tree = await render()
+    let answer!: (addr: SparkLnAddress | null) => void
+    jest.mocked(sparkGetLnAddress).mockReturnValue(new Promise(resolve => (answer = resolve)))
+    await ReactTestRenderer.act(async () => tree.root.findByType(LnAddressSheet).props.onClose())
+    await register(tree, RENAMED)
+    expect(changedLine(tree)).toBe(true)
+    await ReactTestRenderer.act(async () => answer(BEFORE))
+    await flush()
+    expect(linkRow(tree)?.props.value).toBe('www.usevoltz.app/@swiftotter42')
+    expect(changedLine(tree)).toBe(false)
+  })
+
+  test('gone once the sheet closes and reads the address again, even when it reads the same one', async () => {
     const tree = await render()
     await register(tree, RENAMED)
     expect(changedLine(tree)).toBe(true)
-    jest.mocked(sparkGetLnAddress).mockResolvedValue({
-      username: 'seunome',
-      address: 'seunome@usevoltz.app',
-      lnurl: 'lnurl1seunome',
-    })
+    jest.mocked(sparkGetLnAddress).mockResolvedValue(RENAMED)
     await ReactTestRenderer.act(async () => tree.root.findByType(LnAddressSheet).props.onClose())
     await flush()
-    expect(linkRow(tree)?.props.value).toBe('www.usevoltz.app/@seunome')
+    expect(linkRow(tree)?.props.value).toBe('www.usevoltz.app/@yourname')
     expect(changedLine(tree)).toBe(false)
   })
 
