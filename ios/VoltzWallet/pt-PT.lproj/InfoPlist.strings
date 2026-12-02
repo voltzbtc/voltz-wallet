@@ -1,4 +1,4 @@
-"NSFaceIDUsageDescription" = "Utilize o Face ID para desbloquear a sua carteira Voltz.";
+"NSFaceIDUsageDescription" = "Utilize o Face ID para desbloquear a sua carteira Voltz e confirmar que é você antes de ver a frase de recuperação.";
 "NSCameraUsageDescription" = "A Voltz utiliza a câmara para digitalizar QR codes de pagamento e tirar a foto de uma carteira.";
 "NSPhotoLibraryUsageDescription" = "A Voltz utiliza as suas fotografias para definir a imagem de uma carteira.";
 "NSPhotoLibraryAddUsageDescription" = "A Voltz adiciona o cartão do endereço às suas fotografias quando escolhe guardá-lo.";

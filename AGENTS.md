@@ -375,9 +375,11 @@ Each of these breaks something without breaking the suite.
   PIN must not show them, so `src/wallet/wordsGuard.ts` decides at the read of the seed from a pass the
   screen proved, with the mark, the entry and the security wait read again, and a read that fails shows
   nothing. A screen that imports `loadSeedFor` or `loadPassphraseFor` fails
-  `__tests__/wordsGuardSource.test.ts`. The wait ends only on the boot clock (`securityWait.ts`), and the
-  wall clock may only throw a record from another boot away, never open one. See
-  [docs/app-lock.md](docs/app-lock.md).
+  `__tests__/wordsGuardSource.test.ts`. The wait ends only on the boot clock (`securityWait.ts`). Where
+  the platform names its boots, the wall clock may only throw a record from another boot away. Where it
+  names none, a wall clock set to within ten seconds of an earlier boot's instant keeps that boot's
+  record, which opens no sooner than an hour after the restart and can reopen a window that closed
+  unread. See [docs/app-lock.md](docs/app-lock.md).
 - **An empty contact list is proof of nothing until the read answered.** The SDK refuses no duplicate,
   so a read that failed must not look like an address that is new; `useContacts` says whether the
   newest read answered. A contact made on another device lands on a later `Synced`, which

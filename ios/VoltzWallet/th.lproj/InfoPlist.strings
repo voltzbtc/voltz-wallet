@@ -1,4 +1,4 @@
-"NSFaceIDUsageDescription" = "ใช้ Face ID เพื่อปลดล็อกกระเป๋าเงิน Voltz ของคุณ";
+"NSFaceIDUsageDescription" = "ใช้ Face ID เพื่อปลดล็อกกระเป๋าเงิน Voltz ของคุณ และยืนยันว่าเป็นคุณก่อนดูวลีกู้คืน";
 "NSCameraUsageDescription" = "Voltz ใช้กล้องเพื่อสแกน QR code สำหรับการชำระเงินและถ่ายรูปกระเป๋าเงิน";
 "NSPhotoLibraryUsageDescription" = "Voltz ใช้รูปภาพของคุณเพื่อตั้งรูปให้กระเป๋าเงิน";
 "NSPhotoLibraryAddUsageDescription" = "Voltz เพิ่มการ์ดที่อยู่ลงในรูปภาพของคุณเมื่อคุณเลือกบันทึก";

@@ -99,6 +99,8 @@ jest.mock('../src/screens/PasskeyWordsScreen', () => {
 
 const PIN = 'com.voltz.wallet.pin'
 const SEED = 'com.voltz.wallet.seed'
+const ENTRY = 'com.voltz.wallet.biometric.currentSet'
+const MARK = 'com.voltz.wallet.guard.biometricOn'
 const WORDS = 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about'
 
 type Tree = ReactTestRenderer.ReactTestRenderer
@@ -208,6 +210,9 @@ async function drawLock(tree: Tree): Promise<void> {
 }
 
 const pins = (tree: Tree) => tree.root.findAllByType(PinScreen)
+// Reads of the biometric entry, each behind its own prompt.
+const promptReads = (): number =>
+  jest.mocked(Keychain.getGenericPassword).mock.calls.filter(([options]) => options?.service === ENTRY).length
 const underLock = (tree: Tree) => tree.root.findByProps({ testID: 'under-lock' }).findByType(View)
 const relockLayer = (tree: Tree) =>
   tree.root.findAll(node => node.type === View && node.props.testID === 'relock')
@@ -995,33 +1000,79 @@ describe('the steps past the unlock with no navigator', () => {
     expect(allText(tree)).not.toContain('NAVIGATOR')
   })
 
-  // The words show only behind a typed PIN, as on the recovery phrase screen, so a biometric unlock
-  // that lands on owed words asks for the PIN on a keypad that offers no biometric.
-  test('a biometric unlock that lands on owed words asks for the typed PIN first', async () => {
-    jest.mocked(activeWalletOwingWords).mockResolvedValue('primary')
+  // A biometric unlock means biometric unlock is on, so the mark is down and the words wait behind the
+  // recovery phrase's whole guard: the boot goes on to Home, whose backup card leads there.
+  async function biometricUnlock(): Promise<Tree> {
     jest.mocked(Keychain.getSupportedBiometryType).mockResolvedValue(Keychain.BIOMETRY_TYPE.FACE_ID)
-    keychain.set('com.voltz.wallet.biometric.currentSet', '123456')
+    keychain.set(ENTRY, '123456')
     const tree = await boot()
     // The six dots fill before the biometric unlock hands over.
     await ReactTestRenderer.act(async () => {
       await new Promise(resolve => setTimeout(resolve, 1_000))
     })
     await settle()
-    expect(allText(tree)).not.toContain('WORDS')
-    expect(pins(tree)).toHaveLength(1)
-    const reads = jest.mocked(Keychain.getGenericPassword).mock.calls.filter(
-      ([options]) => options?.service === 'com.voltz.wallet.biometric.currentSet',
-    ).length
-    expect(reads).toBe(1)
+    return tree
+  }
 
+  test('a biometric unlock with the mark that lands on owed words goes on to Home, with no keypad after it', async () => {
+    jest.mocked(activeWalletOwingWords).mockResolvedValue('primary')
+    keychain.set(MARK, '1')
+    const tree = await biometricUnlock()
+    expect(allText(tree)).toContain('NAVIGATOR')
+    expect(allText(tree)).not.toContain('WORDS')
+    expect(pins(tree)).toHaveLength(0)
+    expect(promptReads()).toBe(1)
+  })
+
+  // An entry from before the mark existed, whose mark the boot could not write: the unlock writes the mark
+  // before it asks for the biometric, so a biometric unlock never finds the guard at the typed PIN alone.
+  test('a biometric unlock on an entry without the mark writes the mark before its prompt, and goes on to Home', async () => {
+    jest.mocked(activeWalletOwingWords).mockResolvedValue('primary')
+    const order: string[] = []
+    let bootRefused = false
+    jest.mocked(Keychain.setGenericPassword).mockImplementation(async (_user, password, options) => {
+      const service = options?.service ?? ''
+      if (service === MARK && !bootRefused) {
+        bootRefused = true
+        throw new Error('locked')
+      }
+      if (service === MARK) {
+        order.push('mark')
+      }
+      keychain.set(service, password)
+      return false
+    })
+    const read = jest.mocked(Keychain.getGenericPassword).getMockImplementation()!
+    jest.mocked(Keychain.getGenericPassword).mockImplementation(async options => {
+      if (options?.service === ENTRY) {
+        order.push('prompt')
+      }
+      return read(options)
+    })
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const tree = await biometricUnlock()
+    expect(bootRefused).toBe(true)
+    expect(order.indexOf('mark')).toBeGreaterThanOrEqual(0)
+    expect(order.indexOf('mark')).toBeLessThan(order.indexOf('prompt'))
+    expect(keychain.get(MARK)).toBe('1')
+    expect(allText(tree)).toContain('NAVIGATOR')
+    expect(allText(tree)).not.toContain('WORDS')
+    expect(pins(tree)).toHaveLength(0)
+    expect(promptReads()).toBe(1)
+  })
+
+  // A guard that cannot be read counts as more than the PIN, so a typed PIN does not show owed words.
+  test('a typed PIN over owed words whose guard cannot be read goes on to Home and shows no words', async () => {
+    jest.mocked(activeWalletOwingWords).mockResolvedValue('primary')
+    const base = jest.mocked(Keychain.getGenericPassword).getMockImplementation()!
+    jest.mocked(Keychain.getGenericPassword).mockImplementation(async options =>
+      options?.service === MARK ? Promise.reject(new Error('locked')) : base(options),
+    )
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const tree = await boot()
     await typePin(tree, '123456')
-    expect(allText(tree)).toContain('WORDS')
-    // The fresh keypad raised no second prompt.
-    expect(
-      jest.mocked(Keychain.getGenericPassword).mock.calls.filter(
-        ([options]) => options?.service === 'com.voltz.wallet.biometric.currentSet',
-      ),
-    ).toHaveLength(1)
+    expect(allText(tree)).toContain('NAVIGATOR')
+    expect(allText(tree)).not.toContain('WORDS')
   })
 
   test('the owed passkey words relock to the PIN, a late answer from them moves nothing, and the PIN leads back to them', async () => {

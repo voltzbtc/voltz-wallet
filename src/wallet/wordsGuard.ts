@@ -8,11 +8,16 @@ import { loadPassphraseFor, loadSeedFor } from './seed'
 // so the words also need the biometric the entry was written under, or a security wait that has run.
 // An install where biometric unlock was never on keeps the typed PIN alone.
 
-// The words were asked for and this guard refused them.
+// The words were asked for and this guard refused them. `wait` is the read of the wait that refused,
+// when one did: a window that closed between the PIN and the read answers expired there, and that read
+// removed the record, so the guard read after it no longer says the wait closed.
 export class WordsGuarded extends Error {
-  constructor() {
+  readonly wait: WaitPhase | undefined
+
+  constructor(wait?: WaitPhase) {
     super('words guarded')
     this.name = 'WordsGuarded'
+    this.wait = wait
   }
 }
 
@@ -100,6 +105,7 @@ export function passWithoutPin(): WordsPass {
   return issue({ typedPin: false, biometric: false, noPin: true })
 }
 
+// False when the pass does not reach; a wait that is not open throws WordsGuarded with its read instead.
 async function allows(id: string, proof: Proof): Promise<boolean> {
   await ensureMarkFromEntry()
   const marked = await hasMark()
@@ -112,7 +118,11 @@ async function allows(id: string, proof: Proof): Promise<boolean> {
   if (!marked || proof.biometric) {
     return true
   }
-  return (await readWait()).phase === 'open'
+  const wait = await readWait()
+  if (wait.phase !== 'open') {
+    throw new WordsGuarded(wait)
+  }
+  return true
 }
 
 // The words and passphrase of `id`, decided again at the read with the mark, the entry and the wait read

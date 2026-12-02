@@ -1,4 +1,4 @@
-"NSFaceIDUsageDescription" = "Gunakan Face ID untuk membuka kunci dompet Voltz Anda.";
+"NSFaceIDUsageDescription" = "Gunakan Face ID untuk membuka kunci dompet Voltz Anda dan memastikan ini Anda sebelum melihat frasa pemulihan.";
 "NSCameraUsageDescription" = "Voltz menggunakan kamera untuk memindai kode QR pembayaran dan mengambil foto dompet.";
 "NSPhotoLibraryUsageDescription" = "Voltz menggunakan foto Anda untuk mengatur gambar dompet.";
 "NSPhotoLibraryAddUsageDescription" = "Voltz menambahkan kartu alamat Anda ke foto Anda saat Anda memilih untuk menyimpannya.";

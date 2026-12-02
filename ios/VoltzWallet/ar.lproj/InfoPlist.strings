@@ -1,4 +1,4 @@
-"NSFaceIDUsageDescription" = "استخدم Face ID لفتح قفل محفظة Voltz الخاصة بك.";
+"NSFaceIDUsageDescription" = "استخدم Face ID لفتح قفل محفظة Voltz الخاصة بك وللتأكد من هويتك قبل عرض عبارة الاسترداد.";
 "NSCameraUsageDescription" = "تُستخدم الكاميرا لمسح رموز QR الخاصة بالدفع ولالتقاط صورة للمحفظة.";
 "NSPhotoLibraryUsageDescription" = "تُستخدم صورك لتعيين صورة للمحفظة.";
 "NSPhotoLibraryAddUsageDescription" = "تُضاف بطاقة العنوان إلى صورك عندما تختار حفظها.";

@@ -119,7 +119,7 @@ export function SecurityWait({ purpose, wait, onOpen, onUnreadable }: Props): Re
         />
         <CenterStack>
           {phase.restarted && <ReviewNote>{t('securityWait.restarted')}</ReviewNote>}
-          {writeFailed && <ErrorBox message={t('securityWait.writeFailed')} style={styles.error} />}
+          {writeFailed && <ErrorBox message={t('securityWait.writeFailed')} />}
           <GradientButton
             label={writeFailed ? t('common.retry') : t('securityWait.cancel')}
             variant={writeFailed ? 'primary' : 'secondary'}
@@ -140,7 +140,7 @@ export function SecurityWait({ purpose, wait, onOpen, onUnreadable }: Props): Re
       />
       <CenterStack>
         {phase.phase === 'none' && phase.expired && <ReviewNote>{t('securityWait.expired')}</ReviewNote>}
-        {writeFailed && <ErrorBox message={t('securityWait.writeFailed')} style={styles.error} />}
+        {writeFailed && <ErrorBox message={t('securityWait.writeFailed')} />}
         <GradientButton
           label={writeFailed ? t('common.retry') : t('securityWait.start')}
           loading={busy}
@@ -163,7 +163,7 @@ export function GuardSkeleton(): React.JSX.Element {
   )
 }
 
-// The guard could not be read, so nothing was shown.
+// The guard could not be read, so nothing was shown. Spaced as the recovery phrase's own read failure.
 export function GuardUnreadable({
   message,
   onRetry,
@@ -175,14 +175,20 @@ export function GuardUnreadable({
   return (
     <Screen layout="padded">
       <ErrorBox message={message} style={styles.error} />
-      <GradientButton label={t('common.retry')} onPress={onRetry} />
+      <View style={styles.retry}>
+        <GradientButton label={t('common.retry')} onPress={onRetry} />
+      </View>
     </Screen>
   )
 }
 
+// An error inside a CenterStack takes no margin, since the stack's gap is the whole space to the button.
 const styles = StyleSheet.create({
   error: {
     marginBottom: space.md,
+  },
+  retry: {
+    marginTop: space.lg,
   },
   skeleton: {
     alignSelf: 'stretch',

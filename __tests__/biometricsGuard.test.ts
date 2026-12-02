@@ -7,11 +7,13 @@ import {
   biometricOfferAfterUnlock,
   disableBiometricUnlock,
   enableBiometricUnlock,
+  ensureMarkFromEntry,
   replacePin,
   unlockWithBiometrics,
 } from '../src/wallet/biometrics'
 import { verifyPin } from '../src/wallet/pin'
 import { WAIT_MS, readWait, startWait } from '../src/wallet/securityWait'
+import { readGuard } from '../src/wallet/wordsGuard'
 import { installKeychainStore, type KeychainStore } from './support/keychainStore'
 
 // The biometric entry and the mark, written and removed in the order that keeps the mark first, and
@@ -90,6 +92,16 @@ describe('the mark comes before the entry (W2)', () => {
     await disableBiometricUnlock()
     expect(store.entries.has(LEGACY)).toBe(false)
     expect(store.entries.get(MARK)).toBe('1')
+  })
+
+  // The first boot of a version with the mark, on a phone whose only entry an earlier version wrote: the
+  // words then wait for the guard, as for any install where biometric unlock was on.
+  it('an entry an earlier version wrote, alone, writes the mark at the first read and stays', async () => {
+    store.entries.set(LEGACY, '123456')
+    await ensureMarkFromEntry()
+    expect(store.entries.get(MARK)).toBe('1')
+    expect(store.entries.get(LEGACY)).toBe('123456')
+    expect(await readGuard()).toEqual({ kind: 'wait', wait: { phase: 'none', expired: false } })
   })
 })
 

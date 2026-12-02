@@ -137,6 +137,15 @@ describe('the wait on the boot clock (W4)', () => {
 })
 
 describe('a wait past its window is gone for good', () => {
+  // A restart in the middle of the wait with the phone off past its window: the wait never ran.
+  it('does not call a wait expired when the phone restarted in the middle of it and stayed off', async () => {
+    await startWait()
+    pass(20 * MIN)
+    restart(MIN, 3 * HOUR)
+    expect(await readWait()).toEqual({ phase: 'none', expired: false, discarded: true })
+    expect(store.entries.has(WAIT)).toBe(false)
+  })
+
   it('removes the record it reads as expired, so a restart after it begins nothing', async () => {
     await startWait()
     pass(WAIT_MS + WINDOW_MS)
@@ -150,11 +159,13 @@ describe('a wait past its window is gone for good', () => {
     expect((await readWait()).phase).toBe('none')
   })
 
-  it('throws away a record from another boot that the wall clock dates past its window', async () => {
+  // The wall clock cannot say the wait ran: the phone may have stayed off past it, or the clock moved. So
+  // the answer is not the one the screen reads as a wait that closed.
+  it('throws away a record from another boot that the wall clock dates past its window, never as expired', async () => {
     await startWait()
     pass(WAIT_MS + 10 * MIN)
     restart(WINDOW_MS)
-    expect(await readWait()).toEqual({ phase: 'none', expired: true })
+    expect(await readWait()).toEqual({ phase: 'none', expired: false, discarded: true })
     expect(store.entries.has(WAIT)).toBe(false)
     pass(WAIT_MS)
     expect((await readWait()).phase).toBe('none')
@@ -165,7 +176,7 @@ describe('a wait past its window is gone for good', () => {
     pass(10 * MIN)
     wall += 5 * HOUR
     restart(30_000)
-    expect((await readWait()).phase).toBe('none')
+    expect(await readWait()).toEqual({ phase: 'none', expired: false, discarded: true })
     expect((await startWait()).phase).toBe('running')
   })
 
