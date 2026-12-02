@@ -219,7 +219,9 @@ of the SDK's library, the version `package-lock.json` pins, fetched and checked 
 the package's own, and with the framework, for the device and both simulator architectures. As its
 control it links the same probe with the crate's staticlib from the same build, and fails unless each
 of those links fails on the personality routines, so a probe that stops looking like the app fails the
-run instead of passing it. The probe then runs on a simulator. Android needs none of this, since each
+run instead of passing it. The job runs with the Xcode the app is built with (`DEVELOPER_DIR`), since
+Xcode 16's linker links the static form that Xcode 26's refuses, and on it the control would link. The
+probe then runs on a simulator. Android needs none of this, since each
 `.so` is a shared library with its own symbols. A change of `package-lock.json` runs the workflow too,
 so a bump of the SDK checks the link before it merges; on `main` such a change alone publishes
 nothing. A run by hand (`workflow_dispatch`) builds and checks without publishing.
