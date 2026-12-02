@@ -343,6 +343,23 @@ describe('a code that does not read', () => {
   })
 })
 
+// Should new params reach an open sign-in, the flow starts over for the new site: nothing of the first
+// site's tap, handle or answer carries onto it.
+test('new params start the flow over for the new site', async () => {
+  const tree = await render()
+  await press(tree, 'Sign in')
+  expect(texts(tree)).toContain("You're signed in")
+  mockParams = { destination: 'keyauth://other.site/a?tag=login&k1=11' }
+  jest.mocked(sparkParseLnurlAuth).mockResolvedValueOnce(read({ handle: 'auth2', domain: 'other.site' }))
+  await ReactTestRenderer.act(async () => tree.update(<LoginScreen />))
+  await settle()
+  expect(texts(tree)).toEqual(expect.arrayContaining(['Sign in to', 'other.site']))
+  expect(texts(tree)).not.toContain("You're signed in")
+  await press(tree, 'Sign in')
+  expect(sparkLnurlAuth).toHaveBeenLastCalledWith('auth2')
+  expect(texts(tree)).toContain('Go back to other.site to continue.')
+})
+
 test('a read the screen leaves untapped is forgotten', async () => {
   const tree = await render()
   await ReactTestRenderer.act(async () => tree.unmount())

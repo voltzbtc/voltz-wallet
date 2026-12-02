@@ -64,3 +64,10 @@ export function isLnurlAuthText(text: string): boolean {
   const url = lnurlUrl(input)
   return url !== null && asksLogin(url)
 }
+
+// One route per code, so a second sign-in link opens its own screen instead of handing new params to
+// one that already signed, or is signing, another site.
+// The shape React Navigation's getId is called with.
+export function loginRouteId({ params }: { params?: { destination?: string } }): string | undefined {
+  return params?.destination
+}

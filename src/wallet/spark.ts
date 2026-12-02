@@ -2983,6 +2983,12 @@ export async function sparkParseLnurlAuth(destination: string): Promise<SparkLnu
     throw new Error('not an lnurl-auth request')
   }
   const details = (parsed.inner as [LnurlAuthRequestDetails])[0]
+  // A URL without tag=login is fetched, and a body that only has k1 deserializes as a sign-in whose
+  // domain and url the SDK never fills (input/models.rs at 0.29.0). Such a request names no site and
+  // cannot be signed, so it is no sign-in at all.
+  if (details.domain === '' || details.url === '') {
+    throw new Error('not an lnurl-auth request')
+  }
   const handle = `lnurl_auth_${++lnurlHandleSeq}`
   lnurlAuthRequests.set(handle, { details, connection })
   return { handle, domain: details.domain, action: authActionOf(details.action), walletId: connection.walletId }

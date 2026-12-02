@@ -1,5 +1,6 @@
 import { bech32 } from '@scure/base'
-import { authActionOf, hasPunycodeLabel, isLnurlAuthText } from '../src/wallet/lnurlAuth'
+import { CommonActions, StackRouter } from '@react-navigation/routers'
+import { authActionOf, hasPunycodeLabel, isLnurlAuthText, loginRouteId } from '../src/wallet/lnurlAuth'
 
 const K1 = 'e2af6254a8df433264fa23f67eb8188635d15ce883e8fc020989d5f82ae6f11e'
 
@@ -78,5 +79,50 @@ describe('isLnurlAuthText', () => {
   test('refuses an LNURL whose bytes are not UTF-8', () => {
     const bytes = new Uint8Array([...new TextEncoder().encode('https://a.com/?tag=login&k1=00'), 0xff])
     expect(isLnurlAuthText(bech32.encode('lnurl', bech32.toWords(bytes), false))).toBe(false)
+  })
+})
+
+// The real router with the id RootNavigator gives the route: a second code opens a screen of its own
+// over the first, which keeps its own answer, and the same code again goes back to its screen.
+describe('one sign-in screen per code', () => {
+  const routeNames = ['Main', 'Login']
+  const options = { routeNames, routeParamList: {}, routeGetIdList: { Login: loginRouteId } }
+  const open = (destination: string) => ({
+    stale: false as const,
+    type: 'stack' as const,
+    key: 'root',
+    index: 1,
+    routeNames,
+    preloadedRoutes: [],
+    routes: [
+      { key: 'Main-key', name: 'Main', params: undefined },
+      { key: 'Login-a', name: 'Login', params: { destination } },
+    ],
+  })
+  function navigate(destination: string) {
+    const next = StackRouter({}).getStateForAction(
+      open('keyauth://a.com/x?tag=login&k1=00'),
+      CommonActions.navigate('Login', { destination }),
+      options,
+    )
+    if (!next || next.stale) {
+      throw new Error('router refused')
+    }
+    return next.routes.map(route => [route.name, (route.params as { destination?: string } | undefined)?.destination])
+  }
+
+  test("another site's code opens a new screen and leaves the first as it was", () => {
+    expect(navigate('keyauth://b.com/x?tag=login&k1=11')).toEqual([
+      ['Main', undefined],
+      ['Login', 'keyauth://a.com/x?tag=login&k1=00'],
+      ['Login', 'keyauth://b.com/x?tag=login&k1=11'],
+    ])
+  })
+
+  test('the same code goes back to its own screen', () => {
+    expect(navigate('keyauth://a.com/x?tag=login&k1=00')).toEqual([
+      ['Main', undefined],
+      ['Login', 'keyauth://a.com/x?tag=login&k1=00'],
+    ])
   })
 })

@@ -102,6 +102,16 @@ test('refuses text the SDK reads as anything else', async () => {
   await expect(sparkParseLnurlAuth('lnurl1pay')).rejects.toThrow('not an lnurl-auth request')
 })
 
+// A URL without tag=login is fetched, and a body with only k1 reads as a sign-in with no domain or url.
+test.each([
+  ['no domain', { domain: '' }],
+  ['no url', { url: '' }],
+])('refuses a sign-in with %s, which names no site and cannot be signed', async (_name, gap) => {
+  sdk.parse.mockResolvedValueOnce({ tag: 'LnurlAuth', inner: [{ ...details(), ...gap }] })
+  await expect(sparkParseLnurlAuth('lnurl1fetched')).rejects.toThrow('not an lnurl-auth request')
+  expect(sdk.lnurlAuth).not.toHaveBeenCalled()
+})
+
 test('signs with the details the read kept and says Ok only on the site Ok', async () => {
   authRead()
   const { handle } = await sparkParseLnurlAuth(CODE)

@@ -61,10 +61,16 @@ async function signerDisplay(walletId: string, fallbackName: string): Promise<Si
 // key the SDK derives for its domain, and the call goes from the device to the site, past no server of
 // Voltz. Nothing is kept: no list of sites, no remembered consent.
 export function LoginScreen(): React.JSX.Element {
-  const { t } = useTranslation()
-  const navigation = useNavigation<Nav>()
   const route = useRoute<RouteProp<RootStackParamList, 'Login'>>()
   const destination = route.params?.destination
+  // Each code is its own route (loginRouteId), and should new params ever reach this one, the flow
+  // starts over rather than carry one site's tap, handle or answer onto another.
+  return <LoginFlow key={destination ?? ''} destination={destination} />
+}
+
+function LoginFlow({ destination }: { destination: string | undefined }): React.JSX.Element {
+  const { t } = useTranslation()
+  const navigation = useNavigation<Nav>()
 
   const [phase, setPhase] = useState<Phase>('reading')
   const [request, setRequest] = useState<SparkLnurlAuth | null>(null)

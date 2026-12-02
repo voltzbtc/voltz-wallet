@@ -11,7 +11,7 @@ import { AppDrawer } from './AppDrawer'
 import { backToHomeTab } from './backToHomeTab'
 import type { HomeTabsParamList } from './HomeTabs'
 import { releaseDeeplinksAfterUnlock, setDeeplinkHandler } from '../wallet/deeplink'
-import { isLnurlAuthText } from '../wallet/lnurlAuth'
+import { isLnurlAuthText, loginRouteId } from '../wallet/lnurlAuth'
 import {
   setForegroundNoticeHandler,
   setPushHandler,
@@ -364,6 +364,7 @@ export function RootNavigator(): React.JSX.Element {
         <Stack.Screen
           name="Login"
           component={LoginScreen}
+          getId={loginRouteId}
           options={{ ...pushedScreenOptions, title: t('login.title') }}
         />
         <Stack.Screen
