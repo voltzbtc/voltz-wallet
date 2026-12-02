@@ -2,7 +2,7 @@ import fs from 'fs'
 import path from 'path'
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
-import { Text } from 'react-native'
+import { DeviceEventEmitter, Text } from 'react-native'
 import '../src/i18n'
 import { LoginScreen } from '../src/screens/LoginScreen'
 import { Notice } from '../src/components/Notice'
@@ -18,6 +18,11 @@ import { loadRegistry } from '../src/wallet/walletRegistry'
 
 // The sign-in screen (LUD-04): it names the site whole, signs only on the tap, once, with the wallet it
 // named, and says signed in only on the site's Ok.
+
+// The Android BackHandler, as in onboardingBack.test, so a hardware back press reaches the screen.
+jest.mock('react-native/Libraries/Utilities/BackHandler', () =>
+  jest.requireActual('react-native/Libraries/Utilities/BackHandler.android'),
+)
 
 const mockConnectListeners: (() => void)[] = []
 jest.mock('../src/wallet/spark', () => {
@@ -251,6 +256,14 @@ describe('the wallet that signs (I3, D2)', () => {
     expect(sparkLnurlAuth).toHaveBeenCalledWith('auth2')
   })
 
+  test('a signer that moved during the read reads again on the connection that replaced it', async () => {
+    jest.mocked(sparkParseLnurlAuth).mockRejectedValueOnce(new SparkSignerMoved())
+    const tree = await render()
+    expect(sparkParseLnurlAuth).toHaveBeenCalledTimes(2)
+    expect(texts(tree)).toContain('stacker.news')
+    expect(texts(tree)).not.toContain("Couldn't read this sign-in code.")
+  })
+
   test('with no connection yet, it reads once one lands', async () => {
     jest.mocked(sparkParseLnurlAuth).mockRejectedValueOnce(new Error('spark not connected'))
     const tree = await render()
@@ -314,15 +327,49 @@ describe('signed in only on Ok (I4)', () => {
     expect(texts(tree)).toContain('other.site refused the sign-in. Ask the site for a new code and try again.')
   })
 
-  test('once the call is out, Done is the one way out', async () => {
+  test('a call that did not settle is said at once, floor or not', async () => {
+    mockSettle = 60_000
     jest.mocked(sparkLnurlAuth).mockResolvedValue('unconfirmed')
     const tree = await render()
-    expect(mockSetOptions).toHaveBeenLastCalledWith({ gestureEnabled: true, headerBackVisible: true })
     await press(tree, 'Sign in')
-    expect(mockSetOptions).toHaveBeenLastCalledWith({ gestureEnabled: false, headerBackVisible: false })
-    expect(mockPreventing).toBe(false)
-    await press(tree, 'Done')
-    expect(mockPopToTop).toHaveBeenCalledTimes(1)
+    expect(texts(tree).join(' ')).toContain("Couldn't confirm with stacker.news.")
+  })
+
+  test.each(['ok', 'refused', 'unconfirmed'] as const)(
+    'once the call is out (%s), Done is the one way out, Android back included',
+    async outcome => {
+      jest.mocked(sparkLnurlAuth).mockResolvedValue(outcome)
+      const tree = await render()
+      expect(mockSetOptions).toHaveBeenLastCalledWith({ gestureEnabled: true, headerBackVisible: true })
+      await press(tree, 'Sign in')
+      expect(mockSetOptions).toHaveBeenLastCalledWith({ gestureEnabled: false, headerBackVisible: false })
+      expect(mockPreventing).toBe(false)
+      await ReactTestRenderer.act(async () => {
+        DeviceEventEmitter.emit('hardwareBackPress', {})
+      })
+      expect(mockPopToTop).toHaveBeenCalledTimes(1)
+      await press(tree, 'Done')
+      expect(mockPopToTop).toHaveBeenCalledTimes(2)
+    },
+  )
+
+  test('before the tap, Android back is left to the navigator', async () => {
+    await render()
+    await ReactTestRenderer.act(async () => {
+      DeviceEventEmitter.emit('hardwareBackPress', {})
+    })
+    expect(mockPopToTop).not.toHaveBeenCalled()
+  })
+
+  // The request is over once the site answered no: the badge, the site and the answer, nothing that
+  // still asks.
+  test('a refusal drops the request and the check under the domain', async () => {
+    jest.mocked(sparkLnurlAuth).mockResolvedValue('refused')
+    const tree = await render()
+    await press(tree, 'Sign in')
+    expect(texts(tree)).toContain('stacker.news')
+    expect(texts(tree)).not.toContain('wants you to sign in')
+    expect(texts(tree)).not.toContain('Check this is the site open in your browser.')
   })
 
   test('the screen cannot be left while the call is out', async () => {

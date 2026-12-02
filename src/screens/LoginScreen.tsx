@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { BackHandler, StyleSheet, View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { usePreventRemove, useNavigation, useRoute, type RouteProp } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
@@ -195,15 +195,27 @@ function LoginFlow({ destination }: { destination: string | undefined }): React.
   }
 
   // The call cannot be taken back once out, so the screen stays until it answers, and from then on
-  // Done is the one way out.
+  // Done is the one way out: the header's back and the swipe go, and Android's back does what Done does
+  // rather than step back to the camera or the field the code came from.
   const signing = phase === 'signing'
-  const sent = signing || phase === 'done' || phase === 'refused' || phase === 'unconfirmed'
+  const answered = phase === 'done' || phase === 'refused' || phase === 'unconfirmed'
+  const sent = signing || answered
   usePreventRemove(signing, () => undefined)
   useLayoutEffect(() => {
     navigation.setOptions({ gestureEnabled: !sent, headerBackVisible: !sent })
   }, [navigation, sent])
 
-  const finish = () => navigation.popToTop()
+  const finish = useCallback(() => navigation.popToTop(), [navigation])
+  useEffect(() => {
+    if (!answered) {
+      return
+    }
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      finish()
+      return true
+    })
+    return () => sub.remove()
+  }, [answered, finish])
   const footer = (action: React.ReactNode) => <View style={styles.footer}>{action}</View>
   const doneButton = footer(<GradientButton label={t('login.done')} onPress={finish} />)
 
@@ -237,7 +249,7 @@ function LoginFlow({ destination }: { destination: string | undefined }): React.
     return (
       <Screen scroll layout="center" footer={doneButton}>
         <View style={styles.stack}>
-          <SignInHead action={request.action} domain={request.domain} check={false} tone="danger" />
+          <SignInHead action={request.action} domain={request.domain} asking={false} tone="danger" />
           <ErrorBox message={t(`login.${phase}`, { domain: request.domain })} />
         </View>
       </Screen>

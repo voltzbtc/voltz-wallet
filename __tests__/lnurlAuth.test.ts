@@ -1,6 +1,14 @@
 import { bech32 } from '@scure/base'
 import { CommonActions, StackRouter } from '@react-navigation/routers'
-import { authActionOf, hasPunycodeLabel, isLnurlAuthText, loginRouteId } from '../src/wallet/lnurlAuth'
+import fs from 'fs'
+import path from 'path'
+import {
+  SIGNED_IN_SETTLE_MS,
+  authActionOf,
+  hasPunycodeLabel,
+  isLnurlAuthText,
+  loginRouteId,
+} from '../src/wallet/lnurlAuth'
 
 const K1 = 'e2af6254a8df433264fa23f67eb8188635d15ce883e8fc020989d5f82ae6f11e'
 
@@ -125,4 +133,16 @@ describe('one sign-in screen per code', () => {
       ['Login', 'keyauth://a.com/x?tag=login&k1=00'],
     ])
   })
+})
+
+// The navigator gives the route this id; without it a second code would reach the first one's screen.
+test('the Login route takes its id from the code', () => {
+  const navigator = fs.readFileSync(path.join(__dirname, '..', 'src/navigation/RootNavigator.tsx'), 'utf8')
+  const login = navigator.slice(navigator.indexOf('name="Login"'))
+  expect(login.slice(0, login.indexOf('/>'))).toContain('getId={loginRouteId}')
+})
+
+// Phoenix's 1.6 s, long enough for a site to update its page before the wallet says signed in.
+test('signed in waits 1.6 s from the tap', () => {
+  expect(SIGNED_IN_SETTLE_MS).toBe(1600)
 })

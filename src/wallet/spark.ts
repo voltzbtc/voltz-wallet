@@ -956,7 +956,8 @@ export async function disconnectSpark(): Promise<void> {
 // already left then reads as failed, so a reconnect nobody asked for (the refresh after a refund, the
 // domain move after a deletion) is skipped while one runs and left for the next sweep or focus, never
 // queued to fire mid-send. Every path that prepares or sends money enters through `sending`, and so
-// does the stable balance switch, which converts the balance either way.
+// does the stable balance switch, which converts the balance either way, and a site's sign-in, whose
+// call would otherwise be cut and read as unconfirmed.
 let sendsInFlight = 0
 // Address changes asked for and not settled, counted from the moment they queue for the address turn,
 // since each holds the connection it was asked on (inAddressTurn). Such a reconnect skips for them too.

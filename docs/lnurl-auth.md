@@ -55,7 +55,8 @@ the site.
   site updates its own page a moment after it answers, so the browser shows the person signed in by the
   time the wallet says so. A refusal or an unconfirmed call is said at once.
 - **Once the call is out, Done is the one way out.** The back button and the swipe are gone from then
-  on, and the screen cannot be removed at all while the call is out.
+  on, Android's back does what Done does, and the screen cannot be removed at all while the call is
+  out. An answer that is not a sign-in drops the request line and the check under the domain.
 - **Each code is its own screen** (`loginRouteId` as the route's `getId`), and the screen keys its flow
   on the code, so a second link never inherits the first site's tap, handle or answer.
 - Nothing is stored: no list of sites, no remembered consent.

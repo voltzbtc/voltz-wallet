@@ -5830,6 +5830,16 @@ describe('an emergency exit under way', () => {
     expect(mockNavigate).toHaveBeenCalledWith('EmergencyExit', { selection: 'all' })
   })
 
+  // A sign-in moves no funds, so a held wallet hands it on to its own screen.
+  test("a site's sign-in code handed in on open still reaches Login", async () => {
+    await saveExitPlan(planOf())
+    const code = 'keyauth://stacker.news/api/lnauth?tag=login&k1=00'
+    mockRouteParams = { destination: code }
+    await render()
+    expect(mockReplace).toHaveBeenCalledWith('Login', { destination: code })
+    expect(sparkInspectDestination).not.toHaveBeenCalled()
+  })
+
   test('a destination handed in on open prepares nothing', async () => {
     await saveExitPlan(planOf())
     mockRouteParams = { destination: 'lnbc1invoice' }

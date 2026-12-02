@@ -262,7 +262,7 @@ export function RootNavigator(): React.JSX.Element {
     },
     [navRef],
   )
-  const goToSend = React.useCallback(
+  const goToLink = React.useCallback(
     (destination: string) => {
       if (navRef.isReady()) {
         openDeeplink(destination)
@@ -272,18 +272,18 @@ export function RootNavigator(): React.JSX.Element {
     },
     [navRef, openDeeplink],
   )
-  // Send reads the destination over the network as it opens, so a link that arrives under the PIN, or
-  // on a return whose lock is still being decided, waits in deeplink.ts and reaches Send once, after
-  // the unlock.
+  // Send reads the destination over the network as it opens, and Login names a site to sign in to, so a
+  // link that arrives under the PIN, or on a return whose lock is still being decided, waits in
+  // deeplink.ts and reaches Send or Login once, after the unlock.
   const underLock = useUnderLock()
   React.useEffect(() => {
     if (underLock) {
       return
     }
-    setDeeplinkHandler(goToSend)
+    setDeeplinkHandler(goToLink)
     releaseDeeplinksAfterUnlock()
     return () => setDeeplinkHandler(null)
-  }, [goToSend, underLock])
+  }, [goToLink, underLock])
 
   // A tapped notification needs the same stash for the same reason. The destination is one of the
   // words in the pushRoute table, never a field off the wire, which is what keeps navigate() out of

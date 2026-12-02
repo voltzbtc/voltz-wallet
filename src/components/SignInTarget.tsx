@@ -37,17 +37,17 @@ const ROW_ICON = 20
 const AVATAR = 44
 
 // The disc at the top of a sign-in (Figma: Components, "Sign in v2", SignInBadge): a key on the soft
-// accent while the site waits, an alert on the soft danger once it could not be confirmed. Decorative,
-// since the domain and the message under it say what it means.
+// primary while the site waits, an alert on the soft danger once it could not be confirmed. The soft
+// fills follow no mode, so the key keeps the primary on its own fill as the Notice's icon does.
+// Decorative, since the domain and the message under it say what it means.
 export function SignInBadge({ tone = 'accent' }: { tone?: 'accent' | 'danger' }): React.JSX.Element {
-  const { accent } = useAccent()
   const danger = tone === 'danger'
   return (
     <View
       importantForAccessibility="no-hide-descendants"
       accessibilityElementsHidden
       style={[styles.badge, danger ? dangerSoftSurface : primarySoftSurface]}>
-      <TabIcon name={danger ? 'alert' : 'key'} color={danger ? colors.danger : accent} size={BADGE_ICON} />
+      <TabIcon name={danger ? 'alert' : 'key'} color={danger ? colors.danger : colors.primary} size={BADGE_ICON} />
     </View>
   )
 }
@@ -57,14 +57,14 @@ type HeadProps = {
   action?: LnurlAuthAction
   /** The SDK's domain, drawn whole: it is what the person compares with the browser's address bar. */
   domain?: string
-  /** Off once the site answered, when there is nothing left to compare. */
-  check?: boolean
+  /** Off once the site answered: the request is over, and there is nothing left to compare. */
+  asking?: boolean
   tone?: 'accent' | 'danger'
 }
 
 // The site as the subject of the request, as Breez's Glow says it ("wants you to log in"): the domain
 // whole and wrapping, never cut, since a cut name is the one an imitation hides behind.
-export function SignInHead({ action, domain, check = true, tone = 'accent' }: HeadProps): React.JSX.Element {
+export function SignInHead({ action, domain, asking = true, tone = 'accent' }: HeadProps): React.JSX.Element {
   const { t } = useTranslation()
   return (
     <View style={styles.head}>
@@ -74,13 +74,15 @@ export function SignInHead({ action, domain, check = true, tone = 'accent' }: He
           <Txt role="title" testID="sign-in-domain" style={styles.center}>
             {domain}
           </Txt>
-          <Txt role="body" tone="muted" style={styles.center}>
-            {t(WANTS[action])}
-          </Txt>
-          {check && (
-            <Txt role="caption" tone="muted" style={styles.center}>
-              {t('login.check')}
-            </Txt>
+          {asking && (
+            <>
+              <Txt role="body" tone="muted" style={styles.center}>
+                {t(WANTS[action])}
+              </Txt>
+              <Txt role="caption" tone="muted" style={styles.center}>
+                {t('login.check')}
+              </Txt>
+            </>
           )}
         </View>
       )}
