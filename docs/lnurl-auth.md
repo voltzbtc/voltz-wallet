@@ -41,13 +41,23 @@ the site.
   several, since each is another account on the site.
 - **Signed in only on `Ok`.** `ErrorStatus` reads as refused. Any exception from the SDK's call, a
   network error included, reads as `unconfirmed`: the request may have reached the site, so the screen
-  says it may or may not have signed the person in and asks for a new code. The site's own reason is
-  never shown.
+  says it could not confirm and sends the person to check the site or ask for a new code. The site's
+  own reason is never shown.
+- **A request that names no site is no request.** A URL without `tag=login` is fetched, and a body
+  holding only `k1` deserializes as a sign-in whose `domain` and `url` the SDK never fills; the read
+  refuses it, and the screen says the code could not be read.
 - **One read signs once.** The handle is spent before the call, and the screen latches the first tap,
   since two taps can land before the render that disables the button.
 - **An emergency exit does not hold a sign-in.** The SDK's `lnurl_auth` uses only its signer and one
   call to the site (`sdk/lnurl/mod.rs` at 0.29.0), and moves nothing, so neither the spend nor the
   receive hold applies. Send, which an exit shuts, hands a sign-in on before its own hold.
+- **Success waits out a short floor** (`SIGNED_IN_SETTLE_MS`, 1.6 s from the tap, as Phoenix does): a
+  site updates its own page a moment after it answers, so the browser shows the person signed in by the
+  time the wallet says so. A refusal or an unconfirmed call is said at once.
+- **Once the call is out, Done is the one way out.** The back button and the swipe are gone from then
+  on, and the screen cannot be removed at all while the call is out.
+- **Each code is its own screen** (`loginRouteId` as the route's `getId`), and the screen keys its flow
+  on the code, so a second link never inherits the first site's tap, handle or answer.
 - Nothing is stored: no list of sites, no remembered consent.
 
 ## The key

@@ -11,14 +11,14 @@ import {
   sparkParseLnurlAuth,
   type SparkLnurlAuth,
 } from '../wallet/spark'
-import type { LnurlAuthAction } from '../wallet/lnurlAuth'
+import { SIGNED_IN_SETTLE_MS, type LnurlAuthAction } from '../wallet/lnurlAuth'
 import { loadRegistry } from '../wallet/walletRegistry'
 import { loadWalletMeta } from '../wallet/walletMeta'
 import { resolveWalletDisplay } from '../wallet/walletIdentity'
 import type { RootStackParamList } from '../navigation/RootNavigator'
 import { Screen } from '../components/Screen'
 import { ScreenTitle } from '../components/ScreenTitle'
-import { SignInTarget, SignInTargetSkeleton, type SignInWalletDisplay } from '../components/SignInTarget'
+import { SignInFacts, SignInHead, SignInSkeleton, type SignInWalletDisplay } from '../components/SignInTarget'
 import { SuccessMark } from '../components/SuccessMark'
 import { GradientButton } from '../components/GradientButton'
 import { ErrorBox } from '../components/ErrorBox'
@@ -169,6 +169,7 @@ function LoginFlow({ destination }: { destination: string | undefined }): React.
     tapped.current = true
     setPhase('signing')
     handle.current = null
+    const started = Date.now()
     let outcome: 'ok' | 'refused' | 'unconfirmed'
     try {
       outcome = await sparkLnurlAuth(request.handle)
@@ -181,29 +182,34 @@ function LoginFlow({ destination }: { destination: string | undefined }): React.
       }
       return
     }
+    // A site updates its own page a moment after it answers, so success waits out a short floor, as
+    // Phoenix does, and the browser already shows the person signed in when the wallet says so.
+    const left = SIGNED_IN_SETTLE_MS - (Date.now() - started)
+    if (outcome === 'ok' && left > 0) {
+      await new Promise(resolve => setTimeout(resolve, left))
+    }
     if (!mounted.current) {
       return
     }
     setPhase(outcome === 'ok' ? 'done' : outcome)
   }
 
-  // The call cannot be taken back once out, so the screen stays until it answers.
+  // The call cannot be taken back once out, so the screen stays until it answers, and from then on
+  // Done is the one way out.
   const signing = phase === 'signing'
+  const sent = signing || phase === 'done' || phase === 'refused' || phase === 'unconfirmed'
   usePreventRemove(signing, () => undefined)
   useLayoutEffect(() => {
-    navigation.setOptions({ gestureEnabled: !signing, headerBackVisible: !signing })
-  }, [navigation, signing])
+    navigation.setOptions({ gestureEnabled: !sent, headerBackVisible: !sent })
+  }, [navigation, sent])
 
   const finish = () => navigation.popToTop()
-  const doneButton = (
-    <View style={styles.footer}>
-      <GradientButton label={t('login.done')} onPress={finish} />
-    </View>
-  )
+  const footer = (action: React.ReactNode) => <View style={styles.footer}>{action}</View>
+  const doneButton = footer(<GradientButton label={t('login.done')} onPress={finish} />)
 
   if (phase === 'done' && request) {
     return (
-      <Screen layout="center" footer={doneButton}>
+      <Screen scroll layout="center" footer={doneButton}>
         <View style={styles.done}>
           <SuccessMark />
           <ScreenTitle
@@ -218,53 +224,59 @@ function LoginFlow({ destination }: { destination: string | undefined }): React.
 
   if (phase === 'unreadable') {
     return (
-      <Screen scroll layout="padded">
-        <View style={styles.unreadable}>
+      <Screen scroll layout="center" footer={doneButton}>
+        <View style={styles.stack}>
+          <SignInHead tone="danger" />
           <ErrorBox message={t('login.unreadable')} />
-          <GradientButton label={t('login.done')} onPress={finish} />
         </View>
       </Screen>
     )
   }
 
-  const answered = phase === 'refused' || phase === 'unconfirmed'
-  const footer = answered ? (
-    <View style={styles.footer}>
-      <ErrorBox message={t(phase === 'refused' ? 'login.refused' : 'login.unconfirmed')} style={styles.error} />
-      <GradientButton label={t('login.done')} onPress={finish} />
-    </View>
-  ) : (
-    <View style={styles.footer}>
-      {request ? (
-        <GradientButton label={t(ACTION[request.action])} onPress={signIn} loading={signing} />
-      ) : (
-        <Skeleton height={touch.min} borderRadius={radius.md} />
-      )}
-    </View>
-  )
+  if ((phase === 'refused' || phase === 'unconfirmed') && request) {
+    return (
+      <Screen scroll layout="center" footer={doneButton}>
+        <View style={styles.stack}>
+          <SignInHead action={request.action} domain={request.domain} check={false} tone="danger" />
+          <ErrorBox message={t(`login.${phase}`, { domain: request.domain })} />
+        </View>
+      </Screen>
+    )
+  }
 
   return (
-    <Screen scroll layout="padded" footer={footer}>
+    <Screen
+      scroll
+      layout="center"
+      footer={footer(
+        request ? (
+          <GradientButton label={t(ACTION[request.action])} onPress={signIn} loading={signing} />
+        ) : (
+          <Skeleton height={touch.min} borderRadius={radius.md} />
+        ),
+      )}>
       {request ? (
-        <SignInTarget action={request.action} domain={request.domain} hint={!answered} wallet={wallet} />
+        <View style={styles.stack}>
+          <SignInHead action={request.action} domain={request.domain} />
+          <SignInFacts domain={request.domain} wallet={wallet} />
+        </View>
       ) : (
-        <SignInTargetSkeleton />
+        <SignInSkeleton />
       )}
     </Screen>
   )
 }
 
 const styles = StyleSheet.create({
-  unreadable: {
-    gap: space.md,
+  // The site and what it gets, at the space between two sections.
+  stack: {
+    alignSelf: 'stretch',
+    gap: rhythm.section,
   },
   // The mark above the title, at the space a title keeps from what follows it.
   done: {
     alignItems: 'center',
     gap: rhythm.titleToContent,
-  },
-  error: {
-    marginBottom: space.md,
   },
   footer: {
     padding: space.xl,

@@ -21,6 +21,10 @@ export function hasPunycodeLabel(domain: string): boolean {
   return domain.split('.').some(label => label.toLowerCase().startsWith('xn--'))
 }
 
+// The least time between the tap and "signed in". A site updates its page a moment after it answers,
+// and Phoenix waits 1.6 s for the same reason, so the browser shows the person signed in by then.
+export const SIGNED_IN_SETTLE_MS = 1600
+
 // LUD-17's scheme, with or without the slashes, as the SDK's parser takes both.
 const KEYAUTH_SCHEME = /^keyauth:/i
 

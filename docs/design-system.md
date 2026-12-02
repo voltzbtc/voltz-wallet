@@ -681,11 +681,14 @@ sheet's take the sheet's width and shrink with it, since the sheet shares the sc
 pays. On the PIN screen the error line and the rows under the keypad are held whether they show or
 not, so a reject never moves a key from under the finger.
 
-**A name the person must compare is drawn whole and large.** The sign-in screen's `SignInTarget` (Figma:
-Components, "Sign in") puts the action's verb as a section label, then the site's domain in `title`,
-wrapping and never cut, then the muted check to compare it with the browser's address bar. A domain
-with an `xn--` label adds a `Notice`, and `SignInWallet` names the wallet that signs only when there is
-more than one. Once the site answered, the check goes and the answer stands above Done in the footer.
+**A name the person must compare is drawn whole and large.** A site's sign-in (Figma: Components,
+"Sign in v2") opens on `SignInBadge`, a key on the soft accent at SuccessMark's size, then the site's
+domain in `title`, wrapping and never cut, with the site as the subject of the muted line under it
+("wants you to sign in") and the check to compare it with the browser's address bar. One card of
+`SignInRow`s says what the site does not get (no email or password, no sight of the balance) and,
+only when there are several wallets, which one signs; an `xn--` domain adds a `Notice` under it. The
+action alone is in the footer. Once the call is out, the badge turns to the alert on the soft danger for
+an answer that is not a sign-in, the success replaces it with `SuccessMark`, and Done is the one way out.
 
 ## Voice and tone
 

@@ -4,12 +4,13 @@ import { useTranslation } from 'react-i18next'
 import type { LnurlAuthAction } from '../wallet/lnurlAuth'
 import { hasPunycodeLabel } from '../wallet/lnurlAuth'
 import type { PhotoCrop } from '../wallet/photoCrop'
-import { font, space } from '../theme'
+import { useAccent } from '../wallet/dollarMode'
+import { colors, dangerSoftSurface, font, primarySoftSurface, radius, space } from '../theme'
 import { Card } from './Card'
 import { Notice } from './Notice'
 import { Row } from './Row'
-import { SectionLabel } from './SectionLabel'
 import { Skeleton } from './Skeleton'
+import { TabIcon } from './TabIcon'
 import { Txt } from './Txt'
 import { WalletAvatar } from './WalletAvatar'
 
@@ -21,42 +22,121 @@ export type SignInWalletDisplay = {
   monogram: string
 }
 
-const VERB: Record<LnurlAuthAction, string> = {
-  login: 'login.verbLogin',
-  register: 'login.verbRegister',
-  link: 'login.verbLink',
-  auth: 'login.verbAuth',
+const WANTS: Record<LnurlAuthAction, string> = {
+  login: 'login.wantsLogin',
+  register: 'login.wantsRegister',
+  link: 'login.wantsLink',
+  auth: 'login.wantsAuth',
 }
 
-type Props = {
-  action: LnurlAuthAction
+// SuccessMark's disc, a 48 mark with 24 around it, so the badge and the mark that replaces it on success
+// are one shape.
+const BADGE_ICON = 48
+const BADGE = BADGE_ICON + space.xl * 2
+const ROW_ICON = 20
+const AVATAR = 44
+
+// The disc at the top of a sign-in (Figma: Components, "Sign in v2", SignInBadge): a key on the soft
+// accent while the site waits, an alert on the soft danger once it could not be confirmed. Decorative,
+// since the domain and the message under it say what it means.
+export function SignInBadge({ tone = 'accent' }: { tone?: 'accent' | 'danger' }): React.JSX.Element {
+  const { accent } = useAccent()
+  const danger = tone === 'danger'
+  return (
+    <View
+      importantForAccessibility="no-hide-descendants"
+      accessibilityElementsHidden
+      style={[styles.badge, danger ? dangerSoftSurface : primarySoftSurface]}>
+      <TabIcon name={danger ? 'alert' : 'key'} color={danger ? colors.danger : accent} size={BADGE_ICON} />
+    </View>
+  )
+}
+
+type HeadProps = {
+  /** Absent when there is no site to name, as for a code that does not read. */
+  action?: LnurlAuthAction
   /** The SDK's domain, drawn whole: it is what the person compares with the browser's address bar. */
-  domain: string
+  domain?: string
   /** Off once the site answered, when there is nothing left to compare. */
-  hint?: boolean
+  check?: boolean
+  tone?: 'accent' | 'danger'
+}
+
+// The site as the subject of the request, as Breez's Glow says it ("wants you to log in"): the domain
+// whole and wrapping, never cut, since a cut name is the one an imitation hides behind.
+export function SignInHead({ action, domain, check = true, tone = 'accent' }: HeadProps): React.JSX.Element {
+  const { t } = useTranslation()
+  return (
+    <View style={styles.head}>
+      <SignInBadge tone={tone} />
+      {domain !== undefined && action !== undefined && (
+        <View style={styles.names}>
+          <Txt role="title" testID="sign-in-domain" style={styles.center}>
+            {domain}
+          </Txt>
+          <Txt role="body" tone="muted" style={styles.center}>
+            {t(WANTS[action])}
+          </Txt>
+          {check && (
+            <Txt role="caption" tone="muted" style={styles.center}>
+              {t('login.check')}
+            </Txt>
+          )}
+        </View>
+      )}
+    </View>
+  )
+}
+
+type FactsProps = {
+  domain: string
   /** The wallet that signs, given only when there is more than one, since each is another account. */
   wallet?: SignInWalletDisplay | null
 }
 
-// What a site's sign-in names (Figma: Components, "Sign in", SignInTarget): the verb of its action,
-// the domain and the check to make, then the wallet that signs and the warning for an encoded name.
-// The domain wraps and is never cut, since a cut name is the one an imitation would hide behind.
-export function SignInTarget({ action, domain, hint = true, wallet = null }: Props): React.JSX.Element {
+// What a person needs before the tap (Figma: SignInRow): no password is asked, the site learns nothing
+// of the funds, and, with several wallets, which one the site will meet. Then the warning for an
+// encoded name.
+export function SignInFacts({ domain, wallet = null }: FactsProps): React.JSX.Element {
   const { t } = useTranslation()
+  const { accent } = useAccent()
   return (
-    <View style={styles.stack}>
-      <View style={styles.head}>
-        <SectionLabel style={styles.center}>{t(VERB[action])}</SectionLabel>
-        <Txt role="title" testID="sign-in-domain" style={styles.center}>
-          {domain}
-        </Txt>
-        {hint && (
-          <Txt role="caption" tone="muted" style={styles.center}>
-            {t('login.check')}
+    <View style={styles.stretch}>
+      <Card padding="inset">
+        <Row pad="default" gap="md" divider>
+          <TabIcon name="key" color={accent} size={ROW_ICON} />
+          <Txt role="body" style={styles.fill}>
+            {t('login.noPassword')}
           </Txt>
+        </Row>
+        <Row pad="default" gap="md" divider={wallet !== null}>
+          <TabIcon name="shield" color={accent} size={ROW_ICON} />
+          <Txt role="body" style={styles.fill}>
+            {t('login.private')}
+          </Txt>
+        </Row>
+        {wallet && (
+          <View accessible accessibilityLabel={t('common.twoLabels', { first: t('login.with'), second: wallet.name })}>
+            <Row pad="default" spread gap="md">
+              <Txt role="body" tone="muted">
+                {t('login.with')}
+              </Txt>
+              <Row style={styles.fill}>
+                <WalletAvatar
+                  color={wallet.color}
+                  imagePath={wallet.imagePath}
+                  crop={wallet.imageCrop}
+                  monogram={wallet.monogram}
+                  size={AVATAR}
+                />
+                <Txt role="bodyStrong" style={styles.fill}>
+                  {wallet.name}
+                </Txt>
+              </Row>
+            </Row>
+          </View>
         )}
-      </View>
-      {wallet && <SignInWallet wallet={wallet} />}
+      </Card>
       {hasPunycodeLabel(domain) && (
         <Notice>
           <Txt role="caption">{t('login.punycode')}</Txt>
@@ -66,66 +146,48 @@ export function SignInTarget({ action, domain, hint = true, wallet = null }: Pro
   )
 }
 
-// The head's shape while the read is out, so nothing moves when it answers (Figma: Sign in · loading).
-export function SignInTargetSkeleton(): React.JSX.Element {
+// The head's and the card's shape while the read is out, so nothing moves when it answers.
+export function SignInSkeleton(): React.JSX.Element {
   return (
-    <View style={styles.head} testID="sign-in-reading">
-      <Skeleton width="25%" height={font.leading.sm} style={styles.bar} />
-      <Skeleton width="50%" height={font.leading.xxl} style={styles.bar} />
-      <Skeleton width="70%" height={font.leading.sm} style={styles.bar} />
+    <View style={styles.stretch} testID="sign-in-reading">
+      <View style={styles.head}>
+        <Skeleton width={BADGE} height={BADGE} borderRadius={radius.full} />
+        <View style={styles.names}>
+          <Skeleton width="50%" height={font.leading.xxl} style={styles.bar} />
+          <Skeleton width="40%" height={font.leading.base} style={styles.bar} />
+          <Skeleton width="70%" height={font.leading.sm} style={styles.bar} />
+        </View>
+      </View>
+      <Skeleton height={font.leading.base * 2 + space.md * 4} borderRadius={radius.lg} />
     </View>
   )
 }
 
-const AVATAR = 44
-
-// The wallet whose key signs (Figma: SignInWallet). Not a control: switching wallets happens where it
-// always does, and this only says which one the site will meet.
-export function SignInWallet({ wallet }: { wallet: SignInWalletDisplay }): React.JSX.Element {
-  const { t } = useTranslation()
-  return (
-    <Card padding="default" style={styles.walletCard}>
-      <View accessible accessibilityLabel={t('common.twoLabels', { first: t('login.with'), second: wallet.name })}>
-        <Row spread gap="md">
-          <Txt role="body" tone="muted">
-            {t('login.with')}
-          </Txt>
-          <Row style={styles.name}>
-          <WalletAvatar
-            color={wallet.color}
-            imagePath={wallet.imagePath}
-            crop={wallet.imageCrop}
-            monogram={wallet.monogram}
-            size={AVATAR}
-          />
-            <Txt role="bodyStrong" style={styles.name}>
-              {wallet.name}
-            </Txt>
-          </Row>
-        </Row>
-      </View>
-    </Card>
-  )
-}
-
 const styles = StyleSheet.create({
-  stack: {
+  badge: {
+    padding: space.xl,
+    borderRadius: radius.full,
+  },
+  head: {
+    alignItems: 'center',
     gap: space.xl,
   },
   // Each text spans the width and centres itself, so a long domain wraps across the whole line.
-  head: {
+  names: {
+    alignSelf: 'stretch',
     gap: space.sm,
-  },
-  bar: {
-    alignSelf: 'center',
   },
   center: {
     textAlign: 'center',
   },
-  walletCard: {
-    paddingVertical: space.md,
+  bar: {
+    alignSelf: 'center',
   },
-  name: {
+  stretch: {
+    alignSelf: 'stretch',
+    gap: space.lg,
+  },
+  fill: {
     flexShrink: 1,
   },
 })

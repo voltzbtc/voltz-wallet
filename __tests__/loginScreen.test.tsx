@@ -36,6 +36,17 @@ jest.mock('../src/wallet/spark', () => {
     }),
   }
 })
+// The floor before "signed in" is a getter, so a case can set it and the rest run without waiting.
+let mockSettle = 0
+jest.mock('../src/wallet/lnurlAuth', () => {
+  const actual = jest.requireActual('../src/wallet/lnurlAuth')
+  return {
+    ...actual,
+    get SIGNED_IN_SETTLE_MS() {
+      return mockSettle
+    },
+  }
+})
 jest.mock('../src/wallet/walletRegistry', () => ({
   loadRegistry: jest.fn(async () => ({ wallets: [{ id: 'primary', fingerprint: 'aaaa1111' }], active: 'primary' })),
 }))
@@ -112,6 +123,7 @@ beforeEach(() => {
   jest.clearAllMocks()
   mockConnectListeners.length = 0
   mockPreventing = false
+  mockSettle = 0
   mockParams = { destination: CODE }
   jest.mocked(sparkParseLnurlAuth).mockResolvedValue(read())
   jest.mocked(sparkLnurlAuth).mockResolvedValue('ok')
@@ -122,7 +134,10 @@ describe('nothing is signed before the tap (I1)', () => {
     const tree = await render()
     expect(sparkParseLnurlAuth).toHaveBeenCalledTimes(1)
     expect(sparkParseLnurlAuth).toHaveBeenCalledWith(CODE)
-    expect(texts(tree)).toEqual(expect.arrayContaining(['Sign in to', 'stacker.news']))
+    expect(texts(tree)).toEqual(expect.arrayContaining(['stacker.news', 'wants you to sign in']))
+    expect(texts(tree)).toEqual(
+      expect.arrayContaining(['No email and no password', "The site can't see your balance or payments"]),
+    )
     expect(sparkLnurlAuth).not.toHaveBeenCalled()
   })
 
@@ -132,7 +147,9 @@ describe('nothing is signed before the tap (I1)', () => {
     expect(sparkLnurlAuth).toHaveBeenCalledTimes(1)
     expect(sparkLnurlAuth).toHaveBeenCalledWith('auth1')
     expect(tree.root.findAllByType(SuccessMark)).toHaveLength(1)
-    expect(texts(tree)).toEqual(expect.arrayContaining(["You're signed in", 'Go back to stacker.news to continue.']))
+    expect(texts(tree)).toEqual(
+      expect.arrayContaining(["You're signed in", "stacker.news confirmed it's you. Go back to the site to continue."]),
+    )
     await press(tree, 'Done')
     expect(mockPopToTop).toHaveBeenCalledTimes(1)
   })
@@ -170,9 +187,9 @@ describe('the domain is the SDK one, whole (I2)', () => {
 
 describe('the verb and the button follow the action', () => {
   test.each([
-    ['register', 'Create an account on', 'Create account', 'Your account is created'],
-    ['link', 'Link your wallet to', 'Link', 'Your wallet is linked'],
-    ['auth', 'Authorize on', 'Authorize', 'Authorized'],
+    ['register', 'wants you to create an account', 'Create account', 'Your account is created'],
+    ['link', 'wants to link your wallet', 'Link wallet', 'Your wallet is linked'],
+    ['auth', 'wants your authorization', 'Authorize', 'Authorized'],
   ] as const)('%s', async (action, verb, label, done) => {
     jest.mocked(sparkParseLnurlAuth).mockResolvedValue(read({ action }))
     const tree = await render()
@@ -250,7 +267,7 @@ describe('signed in only on Ok (I4)', () => {
     jest.mocked(sparkLnurlAuth).mockResolvedValue('refused')
     const tree = await render()
     await press(tree, 'Sign in')
-    expect(texts(tree)).toContain('The site refused the sign-in. Ask it for a new code and try again.')
+    expect(texts(tree)).toContain('stacker.news refused the sign-in. Ask the site for a new code and try again.')
     expect(tree.root.findAllByType(SuccessMark)).toHaveLength(0)
     expect(texts(tree)).not.toContain('Check this is the site open in your browser.')
   })
@@ -260,7 +277,7 @@ describe('signed in only on Ok (I4)', () => {
     const tree = await render()
     await press(tree, 'Sign in')
     expect(texts(tree)).toContain(
-      "The site didn't answer. It may or may not have signed you in. Ask it for a new code.",
+      "Couldn't confirm with stacker.news. Check the site to see if you're signed in, or ask it for a new code.",
     )
     expect(tree.root.findAllByType(SuccessMark)).toHaveLength(0)
   })
@@ -273,6 +290,39 @@ describe('signed in only on Ok (I4)', () => {
     await ReactTestRenderer.act(async () => tree.unmount())
     await ReactTestRenderer.act(async () => answer('ok'))
     expect(mockPopToTop).not.toHaveBeenCalled()
+  })
+
+  // A site updates its page a moment after it answers, so the wallet says signed in only after a
+  // short floor, and a refusal is said at once.
+  test('says signed in only after the floor, and a refusal at once', async () => {
+    mockSettle = 250
+    const tree = await render()
+    await press(tree, 'Sign in')
+    expect(texts(tree)).not.toContain("You're signed in")
+    await ReactTestRenderer.act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 300))
+    })
+    await settle()
+    expect(texts(tree)).toContain("You're signed in")
+
+    jest.mocked(sparkLnurlAuth).mockResolvedValueOnce('refused')
+    mockParams = { destination: 'keyauth://other.site/a?tag=login&k1=11' }
+    jest.mocked(sparkParseLnurlAuth).mockResolvedValueOnce(read({ handle: 'auth2', domain: 'other.site' }))
+    await ReactTestRenderer.act(async () => tree.update(<LoginScreen />))
+    await settle()
+    await press(tree, 'Sign in')
+    expect(texts(tree)).toContain('other.site refused the sign-in. Ask the site for a new code and try again.')
+  })
+
+  test('once the call is out, Done is the one way out', async () => {
+    jest.mocked(sparkLnurlAuth).mockResolvedValue('unconfirmed')
+    const tree = await render()
+    expect(mockSetOptions).toHaveBeenLastCalledWith({ gestureEnabled: true, headerBackVisible: true })
+    await press(tree, 'Sign in')
+    expect(mockSetOptions).toHaveBeenLastCalledWith({ gestureEnabled: false, headerBackVisible: false })
+    expect(mockPreventing).toBe(false)
+    await press(tree, 'Done')
+    expect(mockPopToTop).toHaveBeenCalledTimes(1)
   })
 
   test('the screen cannot be left while the call is out', async () => {
@@ -353,11 +403,11 @@ test('new params start the flow over for the new site', async () => {
   jest.mocked(sparkParseLnurlAuth).mockResolvedValueOnce(read({ handle: 'auth2', domain: 'other.site' }))
   await ReactTestRenderer.act(async () => tree.update(<LoginScreen />))
   await settle()
-  expect(texts(tree)).toEqual(expect.arrayContaining(['Sign in to', 'other.site']))
+  expect(texts(tree)).toEqual(expect.arrayContaining(['other.site', 'wants you to sign in']))
   expect(texts(tree)).not.toContain("You're signed in")
   await press(tree, 'Sign in')
   expect(sparkLnurlAuth).toHaveBeenLastCalledWith('auth2')
-  expect(texts(tree)).toContain('Go back to other.site to continue.')
+  expect(texts(tree)).toContain("other.site confirmed it's you. Go back to the site to continue.")
 })
 
 test('a read the screen leaves untapped is forgotten', async () => {
