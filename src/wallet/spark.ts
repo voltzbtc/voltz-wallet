@@ -95,6 +95,7 @@ import {
   type CrossChainAddressDetails,
   type CrossChainRoutePair,
   type LightningAddressInfo,
+  type LnurlAuthRequestDetails,
   type LnurlPayRequestDetails,
   type LnurlWithdrawRequestDetails,
   type Payment,
@@ -131,6 +132,7 @@ import type {
 import { PRIMARY_ID, loadPassphraseFor, loadSeedFor } from './seed'
 import { ReceiveHeldByExit, SparkNameReadTimeout, SpendHeldByExit, errorKind, sdkWords } from './errors'
 import { exitHoldOnSigner } from './exitHold'
+import { authActionOf, type LnurlAuthAction } from './lnurlAuth'
 import { couldBeAddress, defaultAddressDescription, lnurlText, randomUsername } from './lnaddress'
 import { bip353DnsFirst, proveName } from './bip353'
 import { ensureRegistered, getActiveWalletId } from './walletRegistry'
@@ -1318,6 +1320,8 @@ export type SparkDestinationKind =
   | 'lightningAddress'
   | 'lnurlPay'
   | 'lnurlWithdraw'
+  // A site's sign-in request (LUD-04), which neither pays nor receives.
+  | 'lnurlAuth'
   | 'crossChainAddress'
   | 'other'
   // A destination that names a server the wallet could not read, which says nothing about it.
@@ -1350,6 +1354,8 @@ function kindOfTag(tag: string): SparkDestinationKind {
       return 'lnurlPay'
     case 'LnurlWithdraw':
       return 'lnurlWithdraw'
+    case 'LnurlAuth':
+      return 'lnurlAuth'
     case 'CrossChainAddress':
       return 'crossChainAddress'
     default:
@@ -2934,6 +2940,80 @@ export async function sparkConfirmLnurlWithdraw(
     }),
   )
   return res.payment === undefined ? 'pending' : toSendStatus(res.payment.status)
+}
+
+// LNURL-auth per LUD-04 and LUD-05: the SDK derives a key for the site's domain from the wallet's
+// words, signs the site's challenge with it and calls the site once. Nothing is spent or received, so
+// the emergency exit's holds, which guard funds, do not apply: the SDK's lnurl_auth reaches only its
+// signer and that one call (sdk/lnurl/mod.rs at 0.29.0).
+export type SparkLnurlAuth = {
+  handle: string
+  /** The site's host as the SDK read it, lower case and in its ASCII form, which LUD-04 says to show. */
+  domain: string
+  action: LnurlAuthAction
+  /** The wallet whose key signs, the one connected at the read. */
+  walletId: string
+}
+
+// What the site said. `unconfirmed` is a call that failed or an answer that did not read, after which
+// the site may or may not hold the signature, so nothing may say the person is signed in.
+export type SparkLnurlAuthOutcome = 'ok' | 'refused' | 'unconfirmed'
+
+// The connection the read came from signs or nothing does: another one is another wallet, whose key is
+// another account on the site, and the screen named the first. Nothing was signed or sent.
+export class SparkSignerMoved extends Error {
+  constructor() {
+    super('spark signer moved between the read and the sign-in')
+    this.name = 'SparkSignerMoved'
+  }
+}
+
+const lnurlAuthRequests = new Map<string, { details: LnurlAuthRequestDetails; connection: Connection }>()
+
+// The SDK reads a sign-in request from its URL alone and asks the site nothing (resolve_lnurl), so this
+// sends nothing anywhere.
+export async function sparkParseLnurlAuth(destination: string): Promise<SparkLnurlAuth> {
+  const connection = requireConnection()
+  const parsed = await connection.sdk.parse(paymentInput(destination))
+  if (live !== connection) {
+    throw new SparkSignerMoved()
+  }
+  const tag: string = parsed.tag
+  if (tag !== 'LnurlAuth') {
+    throw new Error('not an lnurl-auth request')
+  }
+  const details = (parsed.inner as [LnurlAuthRequestDetails])[0]
+  const handle = `lnurl_auth_${++lnurlHandleSeq}`
+  lnurlAuthRequests.set(handle, { details, connection })
+  return { handle, domain: details.domain, action: authActionOf(details.action), walletId: connection.walletId }
+}
+
+// A read the screen no longer shows, so its request is not kept for a tap that cannot come.
+export function sparkForgetLnurlAuth(handle: string): void {
+  lnurlAuthRequests.delete(handle)
+}
+
+// One read signs once: the handle is spent before the call, so a second tap finds nothing. The site's
+// k1 is single use anyway, and a second signature would only meet its refusal.
+export async function sparkLnurlAuth(handle: string): Promise<SparkLnurlAuthOutcome> {
+  const request = lnurlAuthRequests.get(handle)
+  if (!request) {
+    throw new Error('lnurl-auth not parsed')
+  }
+  lnurlAuthRequests.delete(handle)
+  if (live !== request.connection) {
+    throw new SparkSignerMoved()
+  }
+  let tag: string
+  try {
+    tag = (await sending(() => request.connection.sdk.lnurlAuth(request.details))).tag
+  } catch {
+    return 'unconfirmed'
+  }
+  if (tag === 'Ok') {
+    return 'ok'
+  }
+  return tag === 'ErrorStatus' ? 'refused' : 'unconfirmed'
 }
 
 // --- On-chain deposits, claiming or refunding what the deposit address received ---
