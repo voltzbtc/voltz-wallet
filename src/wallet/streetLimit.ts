@@ -117,8 +117,8 @@ export type OutgoingRecord = {
   spend: Spend | null
 }
 
-// The history read: the newest sends first, and whether it reached past the window or the end of the
-// list. A page that is full of sends inside the window has not said what came before them.
+// A read of the history lists the newest sends first and says whether it reached past the window or
+// the end of the list. A page full of sends inside the window has not said what came before them.
 export type HistoryRead = { records: readonly OutgoingRecord[]; reachedPastWindow: boolean }
 
 // The sends of the window that the history lists, or null when the read cannot say. The history's
