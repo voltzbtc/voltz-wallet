@@ -10,7 +10,8 @@ import { installKeychainStore } from './support/keychainStore'
 // The read that finds a wait past its window removes the record, so every read after it says only that
 // none runs. The note that the last wait closed stays on screen until something else happens.
 
-const device: { advance(ms: number): void } = jest.requireMock('../specs/NativeVoltzPrivacy').device
+const device: { advance(ms: number): void; reboot(afterMs?: number): void } =
+  jest.requireMock('../specs/NativeVoltzPrivacy').device
 
 let focus: () => void = () => undefined
 const navigation = {
@@ -66,4 +67,29 @@ test('the note that the last wait closed survives the reads after it', async () 
   expect(await readWait()).toEqual({ phase: 'none', expired: false })
   expect(texts(tree)).toContain(i18n.t('securityWait.expired'))
   expect(texts(tree)).toContain(i18n.t('securityWait.start'))
+})
+
+// The phone restarted in the middle of the wait and stayed off past its window, so the record is thrown
+// away by the wall clock. The wait never ran, and the screen does not say it closed.
+test('a wait thrown away across a restart shows no note that it closed', async () => {
+  const wall = Date.now()
+  await startWait()
+  device.advance(20 * 60_000)
+  device.reboot(60_000)
+  const now = jest.spyOn(Date, 'now').mockReturnValue(wall + 3 * 60 * 60_000)
+  const wait = await readWait()
+  expect(wait).toEqual({ phase: 'none', expired: false, discarded: true })
+
+  let tree!: ReactTestRenderer.ReactTestRenderer
+  await ReactTestRenderer.act(async () => {
+    tree = ReactTestRenderer.create(
+      <NavigationContext.Provider value={navigation as never}>
+        <SecurityWait purpose="words" wait={wait} onOpen={jest.fn()} onUnreadable={jest.fn()} />
+      </NavigationContext.Provider>,
+    )
+  })
+  await settle()
+  expect(texts(tree)).toContain(i18n.t('securityWait.wordsTitle'))
+  expect(texts(tree)).not.toContain(i18n.t('securityWait.expired'))
+  now.mockRestore()
 })
