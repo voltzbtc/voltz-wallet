@@ -58,6 +58,16 @@
             <category android:name="android.intent.category.BROWSABLE" />
             <data android:scheme="lightning" />
         </intent-filter>
+        <!-- The return a partner's purchase page offers (src/wallet/satsfactionWidget.ts): an App Link on
+             www, verified by www.usevoltz.app/.well-known/assetlinks.json, never the apex, which is
+             the LNURL server's. One fixed path with no data, so it only brings the app forward:
+             routeLightningUrl takes nothing but lightning:. -->
+        <intent-filter android:autoVerify="true">
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" android:host="www.usevoltz.app" android:path="/open" />
+        </intent-filter>
       </activity>
       <!-- Serves the address card to the app picked in the share chooser. Not exported: a reader gets
            the file only through the read grant on the share intent. -->

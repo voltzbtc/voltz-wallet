@@ -5,4 +5,5 @@ declare module '@env' {
   export const BREEZ_SPARK_API_KEY: string | undefined
   export const BREEZ_LNURL_DOMAIN: string | undefined
   export const VOLTZ_DISTRIBUTION: string | undefined
+  export const SATSFACTION_PARTNER_ID_DEV: string | undefined
 }

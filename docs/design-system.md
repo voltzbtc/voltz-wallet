@@ -511,6 +511,12 @@ the button's body size, so a chip keeps the label role, and Send's shrink it to 
 secondary button (Copy, Share) is one action at half or full width, on `surfaceRaised`, with the
 body label (16). The two do not share a row, so their sizes are never read side by side.
 
+**A provider on Buy is an `OnRampCard`.** The method's icon at 22 in the text colour, the provider's
+name (`bodyBold`) over how it is paid and where (`caption`, muted), a chevron, and under them the line
+that says the purchase and its support are the provider's (`caption`, muted). The whole card is one
+target announced as a link, 8 between the head and the line, 12 between the head's pieces and 12
+between two cards. The card being opened draws raised and the others are disabled until it opens.
+
 **Words leave the tree under capture.** iOS can report a recording or a mirrored screen but not stop
 it, so `useScreenCapture` takes the grid, the passphrase, the check's options and the restore fields
 off the tree, and `CaptureNotice` says why. Hiding by opacity would still record them.
