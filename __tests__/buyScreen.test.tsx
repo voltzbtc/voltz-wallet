@@ -114,6 +114,7 @@ describe('the providers', () => {
     const tree = await render()
     expect(names(tree)).toEqual(['MoonPay'])
     expect(texts(tree).join(' ')).not.toContain('Satsfaction')
+    expect(texts(tree).join(' ')).not.toMatch(/(?<![a-z])pix/i)
   })
 
   // The line is on screen before the tap that leaves the app: who sells, and whose support answers.

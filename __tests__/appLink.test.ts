@@ -7,10 +7,8 @@ import { WIDGET_RETURN_URL } from '../src/wallet/satsfactionWidget'
 // www, never on the apex, which is the LNURL server's, and it carries nothing, so all it can do is bring
 // the app forward.
 
-const manifest = readFileSync(join(__dirname, '../android/app/src/main/AndroidManifest.xml'), 'utf8').replace(
-  /<!--[\s\S]*?-->/g,
-  '',
-)
+// Read as it is: no comment in the manifest carries an attribute these checks match.
+const manifest = readFileSync(join(__dirname, '../android/app/src/main/AndroidManifest.xml'), 'utf8')
 const filters = [...manifest.matchAll(/<intent-filter([^>]*)>([\s\S]*?)<\/intent-filter>/g)].map(m => ({
   attrs: m[1],
   body: m[2],
@@ -26,8 +24,8 @@ test('one https filter, verified, on www and the one fixed path', () => {
   expect(filter.body).toMatch(/android\.intent\.category\.BROWSABLE/)
   const data = [...filter.body.matchAll(/<data([^>]*)\/>/g)].map(m => m[1])
   expect(data).toHaveLength(1)
-  expect(data[0]).toMatch(new RegExp(`android:host="${url.host.replace(/\./g, '\\.')}"`))
-  expect(data[0]).toMatch(new RegExp(`android:path="${url.pathname}"`))
+  expect(data[0]).toContain(`android:host="${url.host}"`)
+  expect(data[0]).toContain(`android:path="${url.pathname}"`)
   expect(data[0]).not.toMatch(/pathPrefix|pathPattern|pathAdvancedPattern/)
 })
 
