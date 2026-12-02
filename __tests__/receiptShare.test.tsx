@@ -336,7 +336,7 @@ describe('the card’s spacing', () => {
     for (let i = 1; i < l.entries.length; i += 1) {
       expect(l.entries[i].top).toBe(l.entries[i - 1].top + l.entries[i - 1].height)
     }
-    // An identifier row: padding, label, the group's space, two lines of the hash, padding.
+    // An identifier row holds its padding, the label, the group's space, two lines of hash and padding again.
     expect(l.entries[2].height).toBe((space.md * 2 + 20 + space.sm + 2 * 14) * U)
     const lastEntry = l.entries[l.entries.length - 1]
     expect(l.qrTop - (lastEntry.top + lastEntry.height)).toBe(rhythm.section * U)

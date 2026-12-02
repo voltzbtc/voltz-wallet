@@ -5,6 +5,7 @@ import { formatSats } from './amount'
 import { localizeAmount } from './fiat'
 import { formatDate, formatTime, type DateTimePrefs } from './history'
 import type { HistoryItem } from './payment'
+import { TX_EXPLORER_PRESETS } from './settings'
 import { knownToken } from './tokens'
 
 // The receipt of a payment to or from someone: what the image and the text say, built only from the
@@ -65,9 +66,10 @@ export function preimageProves(paymentHash: string, preimage: string): boolean {
 }
 
 // Fixed public explorers, never the one the person chose in settings, which may be a host of their
-// own that a receipt sent to someone else must not name.
+// own that a receipt sent to someone else must not name. The Bitcoin one is the first preset, so the
+// chain hosts stay named in settings.ts alone (__tests__/chainRelay.test.ts).
 export function mempoolTxUrl(txid: string): string {
-  return `https://mempool.space/tx/${txid.toLowerCase()}`
+  return `${TX_EXPLORER_PRESETS[0].url}/tx/${txid.toLowerCase()}`
 }
 
 export function sparkscanTxUrl(hash: string): string {
@@ -112,7 +114,7 @@ function destinationOf(item: HistoryItem): string | null {
   return null
 }
 
-type Proof = Pick<Receipt, 'ids' | 'invoice' | 'link'>
+type Proof = Pick<Receipt, 'ids' | 'invoice' | 'link'> & { linkKind?: Exclude<ReceiptQrKind, 'proof'> }
 
 const NO_PROOF: Proof = { ids: [], invoice: null, link: null }
 
@@ -147,6 +149,7 @@ function proofOf(item: HistoryItem): Proof {
       ids: [{ key: 'txid', value: item.txId }],
       invoice: null,
       link: HEX_64.test(item.txId) ? mempoolTxUrl(item.txId) : null,
+      linkKind: 'mempool',
     }
   }
   if (item.method === 'spark' && item.transferRef) {
@@ -156,6 +159,7 @@ function proofOf(item: HistoryItem): Proof {
         ids: [{ key: 'tokenTx', value: hash }],
         invoice: null,
         link: HEX_64.test(hash) ? sparkscanTxUrl(hash) : null,
+        linkKind: 'sparkscan',
       }
     }
     return { ...NO_PROOF, ids: [{ key: 'paymentId', value: item.transferRef }] }
@@ -191,8 +195,8 @@ function qrOf(proof: Proof, t: Translate): ReceiptQr | null {
     ].join('\n')
     return fitsQr(payload, 'proof') ? { kind: 'proof', payload } : null
   }
-  if (proof.link) {
-    return { kind: proof.link.startsWith('https://mempool.space/') ? 'mempool' : 'sparkscan', payload: proof.link }
+  if (proof.link && proof.linkKind) {
+    return { kind: proof.linkKind, payload: proof.link }
   }
   return null
 }
@@ -231,7 +235,15 @@ export function receiptFor(item: HistoryItem, t: Translate, prefs: DateTimePrefs
     rows.push({ key: 'output', value: String(item.vout) })
   }
   const proof = proofOf(item)
-  return { direction: item.direction, amount, rows, ...proof, qr: qrOf(proof, t) }
+  return {
+    direction: item.direction,
+    amount,
+    rows,
+    ids: proof.ids,
+    invoice: proof.invoice,
+    link: proof.link,
+    qr: qrOf(proof, t),
+  }
 }
 
 const ROW_LABEL: Record<ReceiptRowKey, string> = {
