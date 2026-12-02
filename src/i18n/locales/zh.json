@@ -210,7 +210,8 @@
     "subtitle": "选择付款方式。直接到达你的钱包，Voltz 不收取任何费用。",
     "methodPix": "Pix · 巴西",
     "methodCard": "卡片 · 多个国家",
-    "leaving": "购买在 {{provider}} 的页面上完成，支持也由其提供。",
+    "leaving": "购买和支持均由 {{provider}} 负责。",
+    "leavingAt": "购买和支持均由 {{provider}} 负责，联系 {{support}}。",
     "failed": "无法打开购买页面。"
   },
   "history": {

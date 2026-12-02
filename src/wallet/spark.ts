@@ -18,7 +18,6 @@ import {
 } from './deletionMark'
 import { answerWithin } from './answerWithin'
 import {
-  SATSFACTION_PARTNER_ID,
   isWidgetStatement,
   startsAsWidgetStatement,
   widgetLink,
@@ -115,7 +114,7 @@ import {
   SuccessActionProcessed_Tags,
   type SuccessActionProcessed,
 } from '@breeztech/breez-sdk-spark-react-native'
-import { getBreezSparkApiKey } from '../config'
+import { getBreezSparkApiKey, getSatsfactionPartnerId } from '../config'
 import { formatAssetAmount } from './assets'
 import {
   pickReceiveLanding,
@@ -4533,7 +4532,8 @@ export async function sparkSatsfactionLink(
   lang: WidgetLang | undefined,
   nowMs: number = Date.now(),
 ): Promise<string> {
-  if (SATSFACTION_PARTNER_ID === null) {
+  const partnerId = getSatsfactionPartnerId()
+  if (partnerId === null) {
     throw new Error('satsfaction is not configured')
   }
   const connection = requireConnection()
@@ -4543,7 +4543,7 @@ export async function sparkSatsfactionLink(
   }
   const identity = connection.identity ?? (await identityOf(connection))
   const to = (await sdk.receivePayment({ paymentMethod: new ReceivePaymentMethod.SparkAddress() })).paymentRequest
-  const statement = { partnerId: SATSFACTION_PARTNER_ID, asset, to, ts: Math.floor(nowMs / 1000) }
+  const statement = { partnerId, asset, to, ts: Math.floor(nowMs / 1000) }
   const message = widgetStatement(statement)
   if (!isWidgetStatement(message)) {
     throw new Error('not the widget statement')

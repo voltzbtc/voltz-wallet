@@ -211,7 +211,8 @@
     "subtitle": "Nasıl ödeyeceğinizi seçin. Doğrudan cüzdanınıza gelir ve Voltz hiçbir ücret almaz.",
     "methodPix": "Pix · Brezilya",
     "methodCard": "Kart · birçok ülke",
-    "leaving": "Satın alma {{provider}} ile, onun sayfasında yapılır; destek de ondan gelir.",
+    "leaving": "Satın alma ve destek {{provider}} ile.",
+    "leavingAt": "Satın alma ve destek {{provider}} ile, {{support}} üzerinden.",
     "failed": "Satın alma açılamadı."
   },
   "history": {

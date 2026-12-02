@@ -12,9 +12,8 @@ export const WIDGET_ORIGIN = 'https://compra.satsfaction.app/'
 // The prefix is Satsfaction's, the same for every wallet, so it carries no partner's name.
 export const WIDGET_PREFIX = 'satsfaction-widget:'
 
-// The public id Satsfaction gives the Voltz when it writes the Voltz's widget configuration. Until it
-// exists the page has nothing to open, so Buy does not offer Satsfaction while this is null.
-export const SATSFACTION_PARTNER_ID: string | null = null
+// Satsfaction's support, which the line before leaving names, since the purchase is Satsfaction's.
+export const SATSFACTION_SUPPORT = 'suporte@satsfaction.app'
 
 // The only way back the page offers in carteira mode is the partner's configured return, never one
 // from the link. The app registers it as an App Link on www (never the apex, which is the LNURL

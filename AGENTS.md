@@ -417,7 +417,7 @@ Each of these breaks something without breaking the suite.
 - **The wallet signs one statement under `satsfaction-widget:`, compact, and nothing else under it.**
   Satsfaction's purchase page checks a link against the identity key its Spark address carries, so
   `sparkSatsfactionLink` signs only the template of `satsfactionWidget.ts` and `sparkSignMessage`
-  refuses the prefix. Buy lists Satsfaction only once `SATSFACTION_PARTNER_ID` is set, and the app
+  refuses the prefix. Buy lists Satsfaction only once `SATSFACTION_PARTNER_ID` in `src/config.ts` is set, and the app
   never calls Satsfaction's API. See [docs/satsfaction-widget.md](docs/satsfaction-widget.md).
 - **The SDK refuses to sign a message that starts with `breez-lnurl:`.** That namespace is reserved,
   and `signMessage` fails with `InvalidInput` before any request is made. Every statement the app

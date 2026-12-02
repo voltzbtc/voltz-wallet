@@ -210,7 +210,8 @@
     "subtitle": "Pilih cara bayar. Langsung masuk ke dompet Anda, dan Voltz tidak memungut apa pun.",
     "methodPix": "Pix · Brasil",
     "methodCard": "Kartu · banyak negara",
-    "leaving": "Pembelian dilakukan dengan {{provider}}, di halamannya, begitu pula dukungannya.",
+    "leaving": "Pembelian dan dukungannya ada di {{provider}}.",
+    "leavingAt": "Pembelian dan dukungannya ada di {{provider}}, di {{support}}.",
     "failed": "Tidak dapat membuka pembelian."
   },
   "history": {

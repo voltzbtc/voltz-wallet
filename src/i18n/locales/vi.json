@@ -210,7 +210,8 @@
     "subtitle": "Chọn cách thanh toán. Tiền về thẳng ví của bạn, và Voltz không thu gì.",
     "methodPix": "Pix · Brazil",
     "methodCard": "Thẻ · nhiều quốc gia",
-    "leaving": "Giao dịch mua được thực hiện với {{provider}}, trên trang của họ, và hỗ trợ cũng do họ đảm nhận.",
+    "leaving": "Giao dịch mua và hỗ trợ do {{provider}} đảm nhận.",
+    "leavingAt": "Giao dịch mua và hỗ trợ do {{provider}} đảm nhận, tại {{support}}.",
     "failed": "Không thể mở giao dịch mua."
   },
   "history": {

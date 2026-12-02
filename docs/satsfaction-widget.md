@@ -2,8 +2,7 @@
 
 Buy, on Android only, lists two providers: Satsfaction, which takes Pix in Brazil, and MoonPay, which
 takes cards. A phone whose region is Brazil sees Satsfaction first, and both stay listed anywhere. Each
-card says that the purchase is with that provider, on its page, and so is its support, before the tap
-that leaves the app. The Figma frames are Screens > "Buy · Satsfaction variations" (variation A) and the
+card says that the purchase and its support are that provider's, before the tap that leaves the app. The Figma frames are Screens > "Buy · Satsfaction variations" (variation A) and the
 card is Components > OnRampCard.
 
 ## What the wallet does
@@ -38,5 +37,14 @@ LNURL server), on one fixed path with no data, so it brings the app forward and 
 
 ## Switch
 
-`SATSFACTION_PARTNER_ID` is null until Satsfaction assigns the Voltz its public partner id, and Buy
-lists MoonPay alone meanwhile.
+`SATSFACTION_PARTNER_ID` in `src/config.ts` is null until Satsfaction assigns the Voltz its public partner
+id, and Buy lists MoonPay alone meanwhile; turning it on is that one line. A debug build may take a
+stand-in from `SATSFACTION_PARTNER_ID_DEV` in `.env`, to walk the flow on a device before the real id
+exists, and a release build never reads it.
+
+## The line before leaving
+
+Satsfaction's card names its support, `suporte@satsfaction.app` (`buy.leavingAt`), and MoonPay's card says
+the purchase and its support are MoonPay's (`buy.leaving`). With the address the line stays on the card's
+two lines in all 24 languages, measured in Figma at 322 and 280 wide; Italian, Russian, Turkish, Japanese
+and Korean took a shorter wording for it.

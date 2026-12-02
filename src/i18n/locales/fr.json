@@ -212,7 +212,8 @@
     "subtitle": "Choisissez comment payer. Ça arrive directement dans votre portefeuille, et Voltz ne prend rien.",
     "methodPix": "Pix · Brésil",
     "methodCard": "Carte · nombreux pays",
-    "leaving": "L'achat se fait avec {{provider}}, sur sa page, et son assistance aussi.",
+    "leaving": "L'achat et son assistance sont chez {{provider}}.",
+    "leavingAt": "L'achat et son assistance sont chez {{provider}}, à {{support}}.",
     "failed": "Impossible d'ouvrir l'achat."
   },
   "history": {

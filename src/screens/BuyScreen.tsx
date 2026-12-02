@@ -6,7 +6,7 @@ import { ReceiveHeldByExit } from '../wallet/errors'
 import { openInTab } from '../wallet/browserTab'
 import { deviceCountry } from '../wallet/deviceLocale'
 import { onRampsFor, type OnRamp } from '../wallet/onRamps'
-import { widgetLang } from '../wallet/satsfactionWidget'
+import { SATSFACTION_SUPPORT, widgetLang } from '../wallet/satsfactionWidget'
 import { ErrorBox } from '../components/ErrorBox'
 import { OnRampCard } from '../components/OnRampCard'
 import { Screen } from '../components/Screen'
@@ -17,8 +17,10 @@ import { space } from '../theme'
 // Each provider hosts its purchase and the money lands at the wallet's own address, so neither fiat
 // nor coins pass through Voltz and there is no spread. The app only opens the provider's page: it
 // never asks a provider about an order, and only the wallet's own receive says money arrived.
-const PROVIDERS: Record<OnRamp, { name: string; method: string; icon: TabIconName }> = {
-  satsfaction: { name: 'Satsfaction', method: 'buy.methodPix', icon: 'pix' },
+// `support` is the provider's contact, named on its card when it fits the card's two lines in every
+// language (measured in Figma at 280 and 322 wide).
+const PROVIDERS: Record<OnRamp, { name: string; method: string; icon: TabIconName; support?: string }> = {
+  satsfaction: { name: 'Satsfaction', method: 'buy.methodPix', icon: 'pix', support: SATSFACTION_SUPPORT },
   moonpay: { name: 'MoonPay', method: 'buy.methodCard', icon: 'card' },
 }
 
@@ -59,13 +61,13 @@ export function BuyScreen(): React.JSX.Element {
       <ScreenTitle title={t('buy.title')} subtitle={t('buy.subtitle')} />
       <View style={styles.list}>
         {providers.map(provider => {
-          const { name, method, icon } = PROVIDERS[provider]
+          const { name, method, icon, support } = PROVIDERS[provider]
           return (
             <OnRampCard
               key={provider}
               name={name}
               method={t(method)}
-              line={t('buy.leaving', { provider: name })}
+              line={support ? t('buy.leavingAt', { provider: name, support }) : t('buy.leaving', { provider: name })}
               icon={icon}
               busy={busy === provider}
               disabled={busy !== null && busy !== provider}

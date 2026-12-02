@@ -210,7 +210,8 @@
     "subtitle": "支払い方法を選んでください。ウォレットに直接届き、Voltzは手数料を取りません。",
     "methodPix": "Pix · ブラジル",
     "methodCard": "カード · 多くの国",
-    "leaving": "購入は{{provider}}のページで行い、サポートも同社が担当します。",
+    "leaving": "購入とサポートは{{provider}}です。",
+    "leavingAt": "購入とサポートは{{provider}}です。{{support}}",
     "failed": "購入を開けませんでした。"
   },
   "history": {

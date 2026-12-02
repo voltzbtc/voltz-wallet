@@ -211,7 +211,8 @@
     "subtitle": "Pick how to pay. It lands straight in your wallet, and Voltz charges nothing.",
     "methodPix": "Pix · Brazil",
     "methodCard": "Card · many countries",
-    "leaving": "The purchase is with {{provider}}, on its page, and so is its support.",
+    "leaving": "The purchase and its support are with {{provider}}.",
+    "leavingAt": "The purchase and its support are with {{provider}}, at {{support}}.",
     "failed": "Could not open the purchase."
   },
   "history": {

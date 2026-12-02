@@ -211,7 +211,8 @@
     "subtitle": "Wähle, wie du zahlst. Es landet direkt in deiner Wallet, und Voltz berechnet nichts.",
     "methodPix": "Pix · Brasilien",
     "methodCard": "Karte · viele Länder",
-    "leaving": "Der Kauf läuft über {{provider}}, auf deren Seite, und auch der Support.",
+    "leaving": "Kauf und Support laufen über {{provider}}.",
+    "leavingAt": "Kauf und Support laufen über {{provider}}, unter {{support}}.",
     "failed": "Kauf konnte nicht geöffnet werden."
   },
   "history": {

@@ -6,6 +6,7 @@ import { connect, ReceivePaymentMethod } from '@breeztech/breez-sdk-spark-react-
 import { __setEmergencyExitLiveForTests } from '../src/wallet/emergencyExit'
 import { ReceiveHeldByExit } from '../src/wallet/errors'
 import { forgetExitPlan, saveExitPlan } from '../src/wallet/exitPlan'
+import { getSatsfactionPartnerId, satsfactionPartnerIdFor } from '../src/config'
 import { connectSpark, disconnectSpark, sparkSatsfactionLink, sparkSignMessage } from '../src/wallet/spark'
 import {
   isWidgetStatement,
@@ -24,6 +25,7 @@ import { planOf } from './support/exitFixtures'
 jest.mock('../src/config', () => ({
   getBreezSparkApiKey: () => 'test-spark-api-key',
   getBreezLnurlDomain: () => 'usevoltz.app',
+  getSatsfactionPartnerId: jest.fn(() => 'wp_p1vector'),
 }))
 jest.mock('../src/wallet/seed', () => ({
   loadSeedFor: jest.fn(async () => 'abandon '.repeat(11) + 'about'),
@@ -41,10 +43,6 @@ jest.mock('../src/wallet/fingerprint', () => ({
 jest.mock('../src/wallet/lnurlDomainPref', () => ({
   ...jest.requireActual('../src/wallet/lnurlDomainPref'),
   domainFor: jest.fn(async () => undefined),
-}))
-jest.mock('../src/wallet/satsfactionWidget', () => ({
-  ...jest.requireActual('../src/wallet/satsfactionWidget'),
-  SATSFACTION_PARTNER_ID: 'wp_p1vector',
 }))
 
 // The format was measured on Breez SDK Spark 0.29.0 on 02/12/2026 (docs/satsfaction-widget.md): the
@@ -228,6 +226,13 @@ describe('signing on the connected wallet', () => {
     expect(sdk.signMessage).not.toHaveBeenCalled()
   })
 
+  test('signs nothing and reads no address while no partner id is set', async () => {
+    jest.mocked(getSatsfactionPartnerId).mockReturnValueOnce(null)
+    await expect(sparkSatsfactionLink('btc', undefined, P1.ts * 1000)).rejects.toThrow('not configured')
+    expect(sdk.receivePayment).not.toHaveBeenCalled()
+    expect(sdk.signMessage).not.toHaveBeenCalled()
+  })
+
   test('is held by a live exit, before the address is read or anything signed', async () => {
     await saveExitPlan(planOf({ walletId: 'primary' }))
     const refusal = await sparkSatsfactionLink('btc', undefined, P1.ts * 1000).catch((e: unknown) => e)
@@ -252,5 +257,19 @@ describe('signing on the connected wallet', () => {
   test('the generic signer still signs the gateway statement', async () => {
     await sparkSignMessage('voltz-push:v4:x', P1.pubkey)
     expect(sdk.signMessage).toHaveBeenCalledWith({ message: 'voltz-push:v4:x', compact: false })
+  })
+})
+
+// The stand-in id a development .env may name never reaches a release build.
+describe('the partner id', () => {
+  const actual = jest.requireActual('../src/config') as { satsfactionPartnerIdFor: typeof satsfactionPartnerIdFor }
+  test.each([
+    ['a release build ignores the stand-in', null, 'wp_dev', false, null],
+    ['a release build ships the id it carries', 'wp_live', 'wp_dev', false, 'wp_live'],
+    ['a development build takes the stand-in', null, 'wp_dev', true, 'wp_dev'],
+    ['a development build without one keeps the shipped id', 'wp_live', undefined, true, 'wp_live'],
+    ['an empty stand-in is none', null, '', true, null],
+  ] as const)('%s', (_name, shipped, dev, isDev, expected) => {
+    expect(actual.satsfactionPartnerIdFor(shipped, dev, isDev)).toBe(expected)
   })
 })

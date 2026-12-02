@@ -10,13 +10,14 @@ import { HomeTabs, type HomeTabsParamList } from '../src/navigation/HomeTabs'
 import { BuyScreen } from '../src/screens/BuyScreen'
 import { sparkBuyBitcoinUrl, sparkSatsfactionLink } from '../src/wallet/spark'
 import { deviceCountry } from '../src/wallet/deviceLocale'
+import { getSatsfactionPartnerId } from '../src/config'
 import { ReceiveHeldByExit } from '../src/wallet/errors'
 
 jest.mock('../src/wallet/spark', () => ({ sparkBuyBitcoinUrl: jest.fn(), sparkSatsfactionLink: jest.fn() }))
 jest.mock('../src/wallet/deviceLocale', () => ({ deviceCountry: jest.fn(() => 'BR') }))
-jest.mock('../src/wallet/satsfactionWidget', () => ({
-  ...jest.requireActual('../src/wallet/satsfactionWidget'),
-  SATSFACTION_PARTNER_ID: 'wp_test',
+jest.mock('../src/config', () => ({
+  ...jest.requireActual('../src/config'),
+  getSatsfactionPartnerId: jest.fn(() => 'wp_test'),
 }))
 jest.mock('../specs/NativeVoltzBrowser')
 // The tabs host Home and History, which pull the SDK and the asset pipeline. Buy's screen is the
@@ -78,6 +79,7 @@ beforeEach(() => {
   browserTab.reset()
   onPlatform('android')
   jest.mocked(deviceCountry).mockReturnValue('BR')
+  jest.mocked(getSatsfactionPartnerId).mockReturnValue('wp_test')
   jest.mocked(sparkBuyBitcoinUrl).mockResolvedValue('https://buy.moonpay/session')
   jest.mocked(sparkSatsfactionLink).mockResolvedValue(LINK)
   jest.spyOn(Linking, 'openURL').mockResolvedValue(true)
@@ -108,17 +110,22 @@ describe('the providers', () => {
 
   // Satsfaction's page opens nothing before it gives the Voltz its partner id.
   test('without the partner id only the card provider is listed', async () => {
-    jest.replaceProperty(jest.requireMock('../src/wallet/satsfactionWidget'), 'SATSFACTION_PARTNER_ID', null)
+    jest.mocked(getSatsfactionPartnerId).mockReturnValue(null)
     const tree = await render()
     expect(names(tree)).toEqual(['MoonPay'])
     expect(texts(tree).join(' ')).not.toContain('Satsfaction')
   })
 
   // The line is on screen before the tap that leaves the app: who sells, and whose support answers.
+  // Satsfaction's line names its support, which fits the card's two lines in every language.
   test('each card says the purchase and its support are the provider\'s', async () => {
     const tree = await render()
-    expect(texts(tree)).toContain(i18n.t('buy.leaving', { provider: 'Satsfaction' }))
+    expect(texts(tree)).toContain(
+      i18n.t('buy.leavingAt', { provider: 'Satsfaction', support: 'suporte@satsfaction.app' }),
+    )
     expect(texts(tree)).toContain(i18n.t('buy.leaving', { provider: 'MoonPay' }))
+    expect(texts(tree).join(' ')).toContain('suporte@satsfaction.app')
+    expect(texts(tree).filter(line => line.includes('suporte@'))).toHaveLength(1)
     expect(texts(tree)).toContain(i18n.t('buy.methodPix'))
     expect(texts(tree)).toContain(i18n.t('buy.methodCard'))
   })

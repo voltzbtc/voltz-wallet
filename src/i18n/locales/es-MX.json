@@ -212,7 +212,8 @@
     "subtitle": "Elige cómo pagar. Llega directo a tu billetera, y Voltz no cobra nada.",
     "methodPix": "Pix · Brasil",
     "methodCard": "Tarjeta · muchos países",
-    "leaving": "La compra es con {{provider}}, en su página, y el soporte también.",
+    "leaving": "La compra y el soporte son con {{provider}}.",
+    "leavingAt": "La compra y el soporte son con {{provider}}, en {{support}}.",
     "failed": "No se pudo abrir la compra."
   },
   "history": {
