@@ -164,6 +164,12 @@ Each of these breaks something without breaking the suite.
   APK signed with it installs as an update of the app and inherits its Keystore. `assembleRelease`
   and `bundleRelease` fail when `android/keystore.properties` is missing, on purpose. See
   [docs/release-signing.md](docs/release-signing.md).
+- **A release ships arm64-v8a and armeabi-v7a only.** `releaseArchitectures` in
+  `android/gradle.properties` names them, and a release build passes them as
+  `-PreactNativeArchitectures`, which every library reads while it is configured, too early for
+  `app/build.gradle` to narrow. So `app/build.gradle` fails a release build given any other list.
+  Debug builds keep the four ABIs of `reactNativeArchitectures`, and so do the DNSSEC artifacts they
+  load.
 - **Storage and entropy hardening needs a real device.** Requiring `SECURE_HARDWARE` from the Android
   Keystore makes wallet creation fail on devices without a TEE. `seed.ts` refuses to generate a seed
   when `crypto.getRandomValues` is missing or when the draw falls back to `Math.random`, and any
