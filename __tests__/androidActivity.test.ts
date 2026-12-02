@@ -96,4 +96,6 @@ test('the one activity has no task affinity and keeps singleTask and its lightni
   expect(main).toMatch(/android:launchMode="singleTask"/)
   expect(main).toMatch(/android:taskAffinity=""/)
   expect(main).toMatch(/<data android:scheme="lightning" \/>/)
+  // A site's sign-in button opens keyauth: (LUD-17), which reaches the same running instance.
+  expect(main).toMatch(/<data android:scheme="keyauth" \/>/)
 })

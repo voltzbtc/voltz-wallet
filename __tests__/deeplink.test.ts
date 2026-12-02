@@ -24,7 +24,16 @@ describe('parseLightningDeeplink', () => {
     expect(parseLightningDeeplink('lightning:lnbc1')).toContain('lightning:')
   })
 
+  it("takes a site's keyauth: sign-in link, with or without slashes", () => {
+    expect(parseLightningDeeplink('keyauth://example.com/auth?tag=login&k1=ab')).toBe(
+      'keyauth://example.com/auth?tag=login&k1=ab',
+    )
+    expect(parseLightningDeeplink('KEYAUTH:example.com/auth?tag=login')).toBe('KEYAUTH:example.com/auth?tag=login')
+  })
+
   it('rejects other schemes and non-URIs', () => {
+    expect(parseLightningDeeplink('keyauthx:example.com')).toBeNull()
+    expect(parseLightningDeeplink('lnurlw://example.com/w')).toBeNull()
     expect(parseLightningDeeplink('bitcoin:bc1qxyz')).toBeNull()
     expect(parseLightningDeeplink('https://example.com')).toBeNull()
     expect(parseLightningDeeplink('lightningfoo:bar')).toBeNull()
