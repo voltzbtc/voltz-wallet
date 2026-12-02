@@ -475,7 +475,6 @@
     "lnMoveNotAllowed": "O cüzdanın bu alan adında izni yok.",
     "lnChange": "Adresi değiştir",
     "lnPayLink": "Ödeme bağlantısı",
-    "lnNewLink": "Yeni bağlantı",
     "lnManageHint": "Sabit Lightning adresiniz. Bir kez paylaşın, istediğiniz zaman alın. Kullanıcı adını değiştirebilirsiniz.",
     "amountToken": "{{ticker}} cinsinden tutar",
     "asset": "Varlık",

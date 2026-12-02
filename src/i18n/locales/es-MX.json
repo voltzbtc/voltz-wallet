@@ -479,7 +479,6 @@
     "lnMoveNotAllowed": "Esa billetera no está permitida en este dominio.",
     "lnChange": "Cambiar dirección",
     "lnPayLink": "Enlace de pago",
-    "lnNewLink": "Nuevo enlace",
     "lnManageHint": "Tu dirección Lightning fija. Compártela una vez, recibe siempre. Puedes cambiar el nombre de usuario.",
     "asset": "Activo",
     "chooseAsset": "Elegir activo",

@@ -77,9 +77,9 @@ domain, a customer's own included, has no link.
   (`receive.lnShareMessageLink`), and the address alone otherwise.
 - A change of name stops the old link with the old address. When the address has a link, the question
   before the change says so and asks to update both wherever they were shared
-  (`receive.lnChangeWarningLink`), and when the new name will have one, a row in the question
-  (`copy` on `ConfirmRequest`) copies it. An address the screen could not read is warned about with
-  any link it may have; a name on another domain keeps the text it had, with no row.
+  (`receive.lnChangeWarningLink`); an address the screen could not read is warned about with any link
+  it may have, and an address with no link keeps the text it had. The question offers no link for the
+  new name, which the wallet does not own yet; once the change lands, the row above offers it.
 - The app builds the link and never requests it.
 
 ## What leaves the device

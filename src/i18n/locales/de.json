@@ -475,7 +475,6 @@
     "lnMoveNotAllowed": "Diese Wallet hat keinen Zugriff auf diese Domain.",
     "lnChange": "Adresse ändern",
     "lnPayLink": "Zahlungslink",
-    "lnNewLink": "Neuer Link",
     "lnManageHint": "Deine feste Lightning-Adresse. Einmal teilen, jederzeit empfangen. Du kannst den Benutzernamen ändern.",
     "amountToken": "Betrag in {{ticker}}",
     "asset": "Asset",

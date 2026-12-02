@@ -479,7 +479,6 @@
     "lnMoveNotAllowed": "Quel portafoglio non è consentito su questo dominio.",
     "lnChange": "Cambia indirizzo",
     "lnPayLink": "Link di pagamento",
-    "lnNewLink": "Nuovo link",
     "lnManageHint": "Il tuo indirizzo Lightning fisso. Condividilo una volta, ricevi in qualsiasi momento. Puoi cambiare il nome utente.",
     "amountToken": "Importo in {{ticker}}",
     "asset": "Asset",

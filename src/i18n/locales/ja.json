@@ -471,7 +471,6 @@
     "lnMoveNotAllowed": "そのウォレットはこのドメインで許可されていません。",
     "lnChange": "アドレスを変更",
     "lnPayLink": "支払いリンク",
-    "lnNewLink": "新しいリンク",
     "lnManageHint": "固定のLightningアドレス。一度共有すれば、いつでも受け取れます。ユーザー名は変更できます。",
     "amountToken": "{{ticker}}での金額",
     "asset": "資産",

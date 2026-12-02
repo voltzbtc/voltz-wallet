@@ -9,7 +9,7 @@ import {
   sparkRegisterLnAddress,
   type SparkLnAddress,
 } from '../wallet/spark'
-import { normalizeUsername, payLinkFor, shownLink, validateUsername } from '../wallet/lnaddress'
+import { normalizeUsername, payLinkFor, validateUsername } from '../wallet/lnaddress'
 import { confirmName, currentDeps, currentDomain, quoteName, type NameQuote, type RefusalError } from '../wallet/namePurchase'
 import { formatSats } from '../wallet/amount'
 import { clearsAt } from '../wallet/history'
@@ -759,16 +759,14 @@ export function LnAddressSheet({
     }
     warning.current = true
     Keyboard.dismiss()
-    // A name on the shared domain has a payment page, which stops with the address, and the new name's
-    // link is offered at hand. A name on another domain has neither.
+    // An address with a payment page loses it too. The new name's link is offered only on the address
+    // screen once the wallet owns the name, behind the gate Share asks.
     const oldLink = currentAddress ? payLinkFor(currentAddress) : null
-    const newLink = domain && valid ? payLinkFor(`${normalized}@${domain}`) : null
     setAsking({
       title: t('receive.lnChangeTitle'),
       body: currentAddress
         ? t(oldLink ? 'receive.lnChangeWarningLink' : 'receive.lnChangeWarning', { address: currentAddress })
         : t('receive.lnChangeWarningUnread'),
-      ...(newLink && { copy: { label: t('receive.lnNewLink'), value: shownLink(newLink), text: newLink } }),
       confirm: t('receive.lnChangeConfirm'),
       cancel: t('common.cancel'),
       onConfirm: go,

@@ -471,7 +471,6 @@
     "lnMoveNotAllowed": "那個錢包沒有被允許使用這個網域。",
     "lnChange": "更改地址",
     "lnPayLink": "付款連結",
-    "lnNewLink": "新連結",
     "lnManageHint": "你的固定 Lightning 地址。分享一次，隨時接收。你可以更改使用者名稱。",
     "amountToken": "金額（{{ticker}}）",
     "asset": "資產",

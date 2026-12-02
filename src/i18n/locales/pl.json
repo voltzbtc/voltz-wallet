@@ -483,7 +483,6 @@
     "lnMoveNotAllowed": "Ten portfel nie ma dostępu do tej domeny.",
     "lnChange": "Zmień adres",
     "lnPayLink": "Link do płatności",
-    "lnNewLink": "Nowy link",
     "lnManageHint": "Twój stały adres Lightning. Udostępnij raz, odbieraj kiedykolwiek. Możesz zmienić nazwę użytkownika.",
     "amountToken": "Kwota w {{ticker}}",
     "asset": "Aktywo",

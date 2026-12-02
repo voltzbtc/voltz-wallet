@@ -621,12 +621,10 @@ thing in a black app and follows the phone's theme rather than the app's. What a
 do is an `ErrorBox` on the screen, not a dialog. A sheet opened from a sheet would be a modal over a
 modal, and one opened just after a sheet closes is refused on iOS while the first is still leaving,
 so a sheet that has to ask does it in its own panel with `ConfirmBody`, as Lightning address, a
-contact and the wallet picker do. A question may carry one row under its body that copies something
-the answer may want at hand (`copy`), a `MenuRow` with the copy icon and the same copied mark as a
-copy elsewhere, as the new link on a change of name. A question closes before it acts, so a refusal
-that comes back afterwards lands in an `ErrorBox`, never in another sheet. A sheet's choice that
-opens a system picker or the camera waits for `Sheet`'s `onDismiss`, since iOS refuses the present
-while the sheet is still leaving, as Edit wallet's photo sheet does.
+contact and the wallet picker do. A question closes before it acts, so a refusal that comes back
+afterwards lands in an `ErrorBox`, never in another sheet. A sheet's choice that opens a system
+picker or the camera waits for `Sheet`'s `onDismiss`, since iOS refuses the present while the sheet
+is still leaving, as Edit wallet's photo sheet does.
 
 **An action that can cost what cannot come back is `variant="danger"`**, the red on its soft fill,
 and that is its one look: erasing a wallet, deleting a wallet's data at Voltz, removing a contact, and
