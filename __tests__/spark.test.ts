@@ -4659,17 +4659,20 @@ describe('payment detail enrichment (mapper walks the details union)', () => {
     expect(item.method).toBe('bitcoin')
     expect(item.txId).toBe('dtx456')
     expect(item.destination).toBeUndefined()
+    expect(item.vout).toBeUndefined()
   })
 
   test('an on-chain send names the address it paid as its destination', async () => {
     const item = await sent({ tag: 'Withdraw', inner: { txId: 'wtx123', vout: 1, destinationAddress: 'bc1qpaid' } })
     expect(item.destination).toBe('bc1qpaid')
+    expect(item.vout).toBe(1)
     expect(item.txId).toBe('wtx123')
   })
 
   test('a received on-chain record never takes an address as a destination', async () => {
     const item = await only({ tag: 'Withdraw', inner: { txId: 'wtx123', vout: 1, destinationAddress: 'bc1qown' } })
     expect(item.destination).toBeUndefined()
+    expect(item.vout).toBeUndefined()
   })
 
   test('Spark send: method spark + description/destination from the spark invoice, no txId', async () => {

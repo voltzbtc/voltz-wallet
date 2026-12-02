@@ -21,7 +21,7 @@ What proves the payment, printed on the image in the monospace face and repeated
   hash, and the payment hash. A hash and a preimage alone prove nothing, since anyone can hash a
   random preimage; the signed BOLT11 invoice ties that hash to the payee and the amount. The invoice
   is too long to print, so it goes in the text and in the QR, together with the preimage.
-- **On-chain send.** The txid and the output that pays the destination, with the address, and a
+- **On-chain send.** The txid, with the address and the output that pays it as rows, and a
   mempool.space link in the text and the QR.
 - **Token send.** The token transaction hash and a Sparkscan link
   (`https://sparkscan.io/tx/<hash>?network=mainnet`, the site's own link format). Tokens stay visible
@@ -52,14 +52,21 @@ the person's own. The app prints the links and never opens or fetches them.
 
 ## How it is drawn and shared
 
-`ReceiptCard` is one `Svg`, laid out as a 360 point wide screen drawn at 3x: 1080 pixels wide, at
-least 1350 high (4:5) and taller when the identifiers and the QR need it (`receiptCardLayout`). It
-draws the Voltz wordmark in the brand orange, the direction, the amount, the rows, the identifiers
-split into lines of equal length, and the QR on its white frame with a line saying what it holds. The
-QR is at least 160 points and gives each module two points, so a long invoice still scans; the proof
-QR uses level L to leave it room. A row value too long for its line shrinks to the caption size and is
-then cut in the middle (`fitRowValue`). Labels and values swap sides for a right to left language. The
-preview is at most 280 points wide and 45% of the window high, so both buttons stay in view.
+`ReceiptCard` is one `Svg`, laid out as a 360 point wide screen drawn at 3x: 1080 pixels wide and as
+tall as what it holds (`receiptCardLayout`). It draws the Voltz wordmark in the brand orange, the
+direction and the amount, one list of rows (the side by side rows, then the identifiers, a label over
+the value split into lines of equal length in the monospace face, with the app's row padding and
+hairline), and the QR on its white frame with a line saying what it holds. Every space between two
+parts is a step of `space` or `rhythm` (`RECEIPT_GAPS`): the content margin `space.xl` on every side,
+the mark as the header (`headerToContent`), the direction and amount as a title group
+(`titleToSubtitle`, then `titleToContent`), a label and its value as one group (`space.sm`), the QR a
+section after the list (`rhythm.section`), its frame padded like the app's `qrFrame` (`space.md`).
+`__tests__/receiptShare.test.tsx` holds every one. The QR is at least 160 points and gives each module
+two points, so a long invoice still scans; the proof QR uses level L to leave it room, and an invoice
+too long for any QR goes in the text alone. A row value too long for its line shrinks to the caption
+size and is then cut in the middle (`fitRowValue`). Labels and values swap sides for a right to left
+language. The preview is at most 280 points wide and 45% of the window high, so both buttons stay in
+view.
 
 The preview replaces the detail inside the same sheet, so no second Modal opens over the first, which
 iOS refuses while one is still dismissing. Share receipt reads the payment again first

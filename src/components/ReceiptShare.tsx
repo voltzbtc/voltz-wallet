@@ -7,6 +7,7 @@ import { exportSizeFor, RECEIPT_PREFIX, shareAddressText, shareCardImage } from 
 import {
   RECEIPT_WIDTH,
   receiptIdLabel,
+  receiptQrLevel,
   receiptQrNote,
   receiptRowLabel,
   receiptText,
@@ -51,7 +52,7 @@ export function ReceiptShare({ receipt }: { receipt: Receipt }): React.JSX.Eleme
       rows: receipt.rows.map(row => ({ label: receiptRowLabel(row.key, t), value: row.value })),
       ids: receipt.ids.map(id => ({ label: receiptIdLabel(id.key, t), value: id.value })),
       qr: receipt.qr
-        ? { payload: receipt.qr.payload, level: receipt.qr.kind === 'proof' ? 'L' : 'M', note: receiptQrNote(receipt.qr.kind, t) }
+        ? { payload: receipt.qr.payload, level: receiptQrLevel(receipt.qr.kind), note: receiptQrNote(receipt.qr.kind, t) }
         : null,
     }),
     [receipt, t],

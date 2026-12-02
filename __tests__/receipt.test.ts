@@ -148,11 +148,11 @@ describe('what a receipt states', () => {
 
   it('states an on-chain send with the address it paid, its txid and output, and the page to check', () => {
     const r = receiptFor(onchainSend, t, prefs)
-    expect(r?.rows.find(row => row.key === 'destination')?.value).toBe(onchainSend.destination)
-    expect(r?.ids).toEqual([
-      { key: 'txid', value: TXID },
+    expect(r?.rows.slice(-2)).toEqual([
+      { key: 'destination', value: onchainSend.destination },
       { key: 'output', value: '1' },
     ])
+    expect(r?.ids).toEqual([{ key: 'txid', value: TXID }])
     expect(r?.link).toBe(`https://mempool.space/tx/${TXID}`)
     expect(r?.qr).toEqual({ kind: 'mempool', payload: `https://mempool.space/tx/${TXID}` })
     expect(receiptTitle(r!, t)).toBe('Payment sent')
@@ -295,6 +295,16 @@ describe('preimage as proof (I6)', () => {
     expect(r?.qr).toBeNull()
     expect(text(r)).not.toContain('22'.repeat(32))
     expect(text(r)).not.toContain(INVOICE)
+  })
+})
+
+describe('a QR that cannot hold the proof', () => {
+  it('leaves the QR off and keeps the invoice in the text', () => {
+    const long = `lnbc${'q'.repeat(3000)}`
+    const r = receiptFor({ ...lightningSend, invoice: long }, t, prefs)
+    expect(r?.qr).toBeNull()
+    expect(idKeys(r)).toEqual(['preimage', 'paymentHash'])
+    expect(text(r)).toContain(`Invoice: ${long}`)
   })
 })
 

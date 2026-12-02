@@ -1,4 +1,5 @@
 import { sha256 } from '@noble/hashes/sha2.js'
+import { create } from 'qrcode'
 import { bytesToHex, hexToBytes } from '@noble/hashes/utils.js'
 import { formatSats } from './amount'
 import { localizeAmount } from './fiat'
@@ -17,20 +18,19 @@ type Translate = (key: string, opts?: Record<string, unknown>) => string
 
 export type ReceiptDirection = 'sent' | 'received'
 
-// The shared PNG is RECEIPT_WIDTH pixels wide, a 360 point layout drawn at 3x, and at least
-// RECEIPT_MIN_HEIGHT high (4:5, which a chat shows whole); a receipt with its proof and QR runs taller.
+// The shared PNG is RECEIPT_WIDTH pixels wide, a 360 point layout drawn at 3x, and as tall as what
+// it holds.
 export const RECEIPT_WIDTH = 1080
-export const RECEIPT_MIN_HEIGHT = 1350
 
 // The label of each line, as the history detail already words it, except the date, which names the
 // moment the payment was made (`Payment.timestamp` is its creation), never a confirmation.
-export type ReceiptRowKey = 'fee' | 'madeOn' | 'network' | 'destination'
+export type ReceiptRowKey = 'fee' | 'madeOn' | 'network' | 'destination' | 'output'
 export type ReceiptRow = { key: ReceiptRowKey; value: string }
 
 // An identifier printed in full, on the image and in the text. Only a preimage that hashes to the
 // payment hash is called proof; a Spark transfer's id is the record's id and nothing more, since
 // private mode leaves no public record of it.
-export type ReceiptIdKey = 'preimage' | 'paymentHash' | 'txid' | 'output' | 'tokenTx' | 'paymentId'
+export type ReceiptIdKey = 'preimage' | 'paymentHash' | 'txid' | 'tokenTx' | 'paymentId'
 export type ReceiptId = { key: ReceiptIdKey; value: string }
 
 // What the QR on the image carries, only on a send that has something to check: the invoice with its
@@ -143,11 +143,11 @@ function proofOf(item: HistoryItem): Proof {
     return NO_PROOF
   }
   if (item.method === 'bitcoin' && item.txId) {
-    const ids: ReceiptId[] = [{ key: 'txid', value: item.txId }]
-    if (item.vout !== undefined) {
-      ids.push({ key: 'output', value: String(item.vout) })
+    return {
+      ids: [{ key: 'txid', value: item.txId }],
+      invoice: null,
+      link: HEX_64.test(item.txId) ? mempoolTxUrl(item.txId) : null,
     }
-    return { ids, invoice: null, link: HEX_64.test(item.txId) ? mempoolTxUrl(item.txId) : null }
   }
   if (item.method === 'spark' && item.transferRef) {
     if (item.asset) {
@@ -163,8 +163,25 @@ function proofOf(item: HistoryItem): Proof {
   return NO_PROOF
 }
 
+// The level a receipt's QR is drawn at: L for the invoice, which leaves it the most room, and M, the
+// address card's, for a link.
+export function receiptQrLevel(kind: ReceiptQrKind): 'L' | 'M' {
+  return kind === 'proof' ? 'L' : 'M'
+}
+
+// Whether `payload` fits in a QR at all; past about 2.9 KB at level L the encoder refuses it.
+function fitsQr(payload: string, kind: ReceiptQrKind): boolean {
+  try {
+    create(payload, { errorCorrectionLevel: receiptQrLevel(kind) })
+    return true
+  } catch {
+    return false
+  }
+}
+
 // The QR carries what the image cannot print: a Lightning send's invoice with its preimage, or the
-// explorer page. Nothing that is not checkable gets one.
+// explorer page. Nothing that is not checkable gets one, and an invoice too long for a QR goes in the
+// text alone.
 function qrOf(proof: Proof, t: Translate): ReceiptQr | null {
   const preimage = proof.ids.find(id => id.key === 'preimage')
   if (preimage && proof.invoice) {
@@ -172,7 +189,7 @@ function qrOf(proof: Proof, t: Translate): ReceiptQr | null {
       line(t('history.detail.invoice'), proof.invoice, t),
       line(t('history.detail.preimage'), preimage.value, t),
     ].join('\n')
-    return { kind: 'proof', payload }
+    return fitsQr(payload, 'proof') ? { kind: 'proof', payload } : null
   }
   if (proof.link) {
     return { kind: proof.link.startsWith('https://mempool.space/') ? 'mempool' : 'sparkscan', payload: proof.link }
@@ -209,6 +226,10 @@ export function receiptFor(item: HistoryItem, t: Translate, prefs: DateTimePrefs
   if (destination) {
     rows.push({ key: 'destination', value: destination })
   }
+  // The output of an on-chain send that pays that address, short enough to sit beside its label.
+  if (item.direction === 'sent' && item.method === 'bitcoin' && item.txId && item.vout !== undefined) {
+    rows.push({ key: 'output', value: String(item.vout) })
+  }
   const proof = proofOf(item)
   return { direction: item.direction, amount, rows, ...proof, qr: qrOf(proof, t) }
 }
@@ -218,13 +239,13 @@ const ROW_LABEL: Record<ReceiptRowKey, string> = {
   madeOn: 'receipt.madeOn',
   network: 'history.detail.network',
   destination: 'history.detail.destination',
+  output: 'receipt.output',
 }
 
 const ID_LABEL: Record<ReceiptIdKey, string> = {
   preimage: 'history.detail.preimage',
   paymentHash: 'history.detail.paymentHash',
   txid: 'history.detail.txid',
-  output: 'receipt.output',
   tokenTx: 'receipt.tokenTx',
   paymentId: 'history.detail.paymentId',
 }
@@ -265,7 +286,7 @@ export function receiptText(receipt: Receipt, t: Translate): string {
   for (const id of receipt.ids) {
     lines.push(line(receiptIdLabel(id.key, t), id.value, t))
   }
-  if (receipt.invoice && receipt.qr?.kind === 'proof') {
+  if (receipt.invoice && receipt.ids.some(id => id.key === 'preimage')) {
     lines.push(line(t('history.detail.invoice'), receipt.invoice, t))
   }
   if (receipt.link) {

@@ -6,7 +6,8 @@ import RNFS from 'react-native-fs'
 import i18n from '../src/i18n'
 import { TransactionDetailSheet } from '../src/components/TransactionDetailSheet'
 import { GradientButton } from '../src/components/GradientButton'
-import { ReceiptCard, receiptCardLayout } from '../src/components/ReceiptCard'
+import { RECEIPT_GAPS, ReceiptCard, receiptCardLayout } from '../src/components/ReceiptCard'
+import { rhythm, space } from '../src/theme'
 import { CARD_DIR, RECEIPT_PREFIX } from '../src/wallet/addressCard'
 import { RECEIPT_WIDTH } from '../src/wallet/receipt'
 import type { HistoryItem } from '../src/wallet/payment'
@@ -295,5 +296,57 @@ describe('the preview and what leaves', () => {
     await press(tree, 'receipt.shareText')
     const message = (share.mock.calls[0][0] as { message: string }).message
     expect(message.split('\n').slice(0, 3)).toEqual(['Payment sent', '21 000 sats', 'Fee: 21 sats'])
+  })
+})
+
+// Every space on the card is a step of the design system, and the drawing keeps exactly those spaces.
+describe('the card’s spacing', () => {
+  const U = RECEIPT_WIDTH / 360
+  const view = {
+    title: 'Payment sent',
+    amount: '21\u00a0000 sats',
+    rows: [
+      { label: 'Fee', value: '21 sats' },
+      { label: 'Network', value: 'Lightning' },
+    ],
+    ids: [
+      { label: 'Proof of payment', value: PREIMAGE },
+      { label: 'Payment hash', value: HASH },
+    ],
+    qr: { payload: `Invoice: lnbc21\nProof of payment: ${PREIMAGE}`, level: 'L' as const, note: 'The QR holds the invoice.' },
+  }
+
+  test('takes each space from space or rhythm', () => {
+    const tokens = new Set<number>([...Object.values(space), ...Object.values(rhythm)])
+    for (const [name, value] of Object.entries(RECEIPT_GAPS)) {
+      expect([name, tokens.has(value)]).toEqual([name, true])
+    }
+    expect(RECEIPT_GAPS.markToTitle).toBe(rhythm.headerToContent)
+    expect(RECEIPT_GAPS.titleToAmount).toBe(rhythm.titleToSubtitle)
+    expect(RECEIPT_GAPS.amountToList).toBe(rhythm.titleToContent)
+    expect(RECEIPT_GAPS.listToQr).toBe(rhythm.section)
+    expect(RECEIPT_GAPS.labelToValue).toBeLessThan(RECEIPT_GAPS.rowPadding * 2)
+  })
+
+  test('draws the parts exactly those spaces apart, with one list and no gap inside it', () => {
+    const l = receiptCardLayout(view)
+    expect(l.markTop).toBe(space.xl * U)
+    expect(l.amountTop - l.titleTop).toBe((24 + rhythm.titleToSubtitle) * U)
+    expect(l.entries[0].top - l.amountTop).toBe((48 + rhythm.titleToContent) * U)
+    for (let i = 1; i < l.entries.length; i += 1) {
+      expect(l.entries[i].top).toBe(l.entries[i - 1].top + l.entries[i - 1].height)
+    }
+    // An identifier row: padding, label, the group's space, two lines of the hash, padding.
+    expect(l.entries[2].height).toBe((space.md * 2 + 20 + space.sm + 2 * 14) * U)
+    const lastEntry = l.entries[l.entries.length - 1]
+    expect(l.qrTop - (lastEntry.top + lastEntry.height)).toBe(rhythm.section * U)
+    expect(l.noteTop - (l.qrTop + l.qrFrame)).toBe(space.sm * U)
+    expect(l.height - (l.noteTop + l.noteLines.length * 16 * U)).toBe(space.xl * U)
+  })
+
+  test('ends a card with no QR one margin under its list', () => {
+    const l = receiptCardLayout({ ...view, qr: null })
+    const lastEntry = l.entries[l.entries.length - 1]
+    expect(l.height - (lastEntry.top + lastEntry.height)).toBe(space.xl * U)
   })
 })
