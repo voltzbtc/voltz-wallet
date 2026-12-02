@@ -62,9 +62,15 @@ jest.mock('../src/wallet/walletMeta', () => ({
 const mockPopToTop = jest.fn()
 const mockSetOptions = jest.fn()
 let mockPreventing = false
+let mockFocused = true
 let mockParams: { destination?: string } | undefined
 jest.mock('@react-navigation/native', () => ({
-  useNavigation: () => ({ popToTop: mockPopToTop, setOptions: mockSetOptions, goBack: jest.fn() }),
+  useNavigation: () => ({
+    popToTop: mockPopToTop,
+    setOptions: mockSetOptions,
+    goBack: jest.fn(),
+    isFocused: () => mockFocused,
+  }),
   useRoute: () => ({ params: mockParams }),
   usePreventRemove: (prevent: boolean) => {
     mockPreventing = prevent
@@ -128,6 +134,7 @@ beforeEach(() => {
   jest.clearAllMocks()
   mockConnectListeners.length = 0
   mockPreventing = false
+  mockFocused = true
   mockSettle = 0
   mockParams = { destination: CODE }
   jest.mocked(sparkParseLnurlAuth).mockResolvedValue(read())
@@ -352,6 +359,28 @@ describe('signed in only on Ok (I4)', () => {
       expect(mockPopToTop).toHaveBeenCalledTimes(2)
     },
   )
+
+  // Another screen pushed over an answered sign-in, such as the next site's, owns the press.
+  test('an answered screen under another one leaves Android back to the navigator', async () => {
+    const tree = await render()
+    await press(tree, 'Sign in')
+    mockFocused = false
+    await ReactTestRenderer.act(async () => {
+      DeviceEventEmitter.emit('hardwareBackPress', {})
+    })
+    expect(mockPopToTop).not.toHaveBeenCalled()
+  })
+
+  test('while the call is out, Android back takes no one anywhere', async () => {
+    jest.mocked(sparkLnurlAuth).mockReturnValueOnce(new Promise(() => undefined))
+    const tree = await render()
+    await press(tree, 'Sign in')
+    await ReactTestRenderer.act(async () => {
+      DeviceEventEmitter.emit('hardwareBackPress', {})
+    })
+    expect(mockPopToTop).not.toHaveBeenCalled()
+    expect(mockPreventing).toBe(true)
+  })
 
   test('before the tap, Android back is left to the navigator', async () => {
     await render()

@@ -206,16 +206,22 @@ function LoginFlow({ destination }: { destination: string | undefined }): React.
   }, [navigation, sent])
 
   const finish = useCallback(() => navigation.popToTop(), [navigation])
+  // BackHandler's listeners are global and the last one added answers first, ahead of the navigator's,
+  // which already serves whichever screen is in front. So the press is this screen's only while it is in
+  // front; under a second sign-in, or a Send opened by a link, it is left to the navigator.
   useEffect(() => {
     if (!answered) {
       return
     }
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (!navigation.isFocused()) {
+        return false
+      }
       finish()
       return true
     })
     return () => sub.remove()
-  }, [answered, finish])
+  }, [answered, finish, navigation])
   const footer = (action: React.ReactNode) => <View style={styles.footer}>{action}</View>
   const doneButton = footer(<GradientButton label={t('login.done')} onPress={finish} />)
 
