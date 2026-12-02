@@ -97,6 +97,8 @@ src/
     relock.ts           the native cover's, leave stamp's and boot clock's one reader, and the rule that asks the PIN again
     securityWait.ts     the mark that biometric unlock was on, and the security wait on the boot clock, their one writer
     wordsGuard.ts       the one reader of words for a screen: typed PIN, then the biometric or an open wait
+    streetLimit.ts streetGuard.ts   street protection: the rules (the 24 h sum, a send's value, the wait on
+                        the boot clock), and the setting, ledger and one-send approvals, their one writer
     webhook.ts webhookSecret.ts paymentWebhook.ts   the provider's payment webhook: what it should be,
                         the secret kept in the Keychain per wallet, the removal marker kept per key
                         until the provider confirms, and the pass each connect runs
