@@ -155,6 +155,13 @@ Each of these breaks something without breaking the suite.
   skips itself when the artifact directories exist, whatever version put them there. An Android
   crash with `checksum mismatch` at startup has its own diagnosis. Both are in
   [docs/breez-sdk-binding.md](docs/breez-sdk-binding.md).
+- **A second Rust library beside the Breez SDK is a dynamic framework on iOS.** The SDK's binding is
+  a static Rust library, so with the C++ and ObjC the app carries, its image already holds three
+  personality routines, the most compact unwind encodes. A static library with its own Rust std makes
+  four and the app does not link, which a probe in C alone never shows. `native/dnssec` ships as
+  `VoltzDnssec.framework` for that reason, and its CI link check links an ObjC and C++ probe with the
+  whole SDK, beside a staticlib control that must fail. See
+  [docs/supply-chain.md](docs/supply-chain.md).
 - **Dependencies install with `npm run setup`.** `.npmrc` sets `ignore-scripts=true` and
   `min-release-age=7`, so a plain install never fetches the SDK's native artifacts, and the iOS and
   Android builds fail while the JavaScript tests still pass. Changing a dependency follows

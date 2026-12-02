@@ -194,7 +194,7 @@ app as prebuilt files, and no machine that builds the app needs Rust.
 
 **Where the files come from.** `.github/workflows/dnssec-artifacts.yml` runs `cargo test` and builds
 from `Cargo.lock` with `--locked` and a pinned toolchain (`RUST_TOOLCHAIN`): the xcframework on macOS
-(device, and a simulator slice for arm64 and x86_64) and `libvoltz_dnssec.so` for the four ABIs of
+(device, and a simulator slice for arm64 and x86_64, each a dynamic framework) and `libvoltz_dnssec.so` for the four ABIs of
 `reactNativeArchitectures` on Linux, with the NDK of `android/build.gradle`. A release ships two of
 them, arm64-v8a and armeabi-v7a (`releaseArchitectures`), and leaves the x86 libraries out of the
 bundle; debug builds and the x86_64 emulator of `device-smoke` still load them, so the workflow keeps
@@ -205,17 +205,24 @@ only at the first call. Every run uploads the files with their SHA-256; only a p
 changes `native/dnssec` or the workflow publishes them, as the release
 `dnssec-<crate version>-<short sha>`.
 
-**Beside the SDK on iOS.** The Breez SDK's binding is a static Rust library too, with its own std, and
-two such archives in one binary both define `_rust_eh_personality`, so the app would not link.
-`native/dnssec/ios/prelink.sh` relinks each architecture into one object whose only global symbols
-are the functions of `voltz_dnssec.h`, which leaves everything else local to it. The workflow then
-links `native/dnssec/ios/probe.c` against that xcframework and the SDK's, the version
-`package-lock.json` pins, fetched and checked by the lock's hash and the package's own, for the device
-and both simulator architectures in both orders, and runs it on a simulator; a failed link fails the
-run. Android needs none of this, since each `.so` is a shared library with its own symbols. A change
-of `package-lock.json` runs the workflow too, so a bump of the SDK checks the link before it merges;
-on `main` such a change alone publishes nothing. A run by hand (`workflow_dispatch`) builds and checks
-without publishing.
+**Beside the SDK on iOS.** The Breez SDK's binding is a static Rust library, so the app's image
+already holds its personality routine (`_rust_eh_personality`) beside the C++ and ObjC ones, and
+compact unwind encodes at most three per image. A second static Rust library makes four, and the app
+does not link, whatever its symbols are made. So `native/dnssec/ios/build-xcframework.sh` builds the
+crate's `cdylib` into `VoltzDnssec.framework` for the device and for the simulator (arm64 and x86_64),
+an image of its own with the install name `@rpath/VoltzDnssec.framework/VoltzDnssec`, whose only
+exported symbols are the functions of `voltz_dnssec.h`, or the build fails. The pod's
+`[CP] Embed Pods Frameworks` phase copies it into the app's `Frameworks` and signs it, and the app
+loads it at launch. The workflow then runs `native/dnssec/ios/link-check.sh`: it links
+`native/dnssec/ios/probe.m`, which holds an ObjC `@try` and a C++ `try` as the app does, with the whole
+of the SDK's library, the version `package-lock.json` pins, fetched and checked by the lock's hash and
+the package's own, and with the framework, for the device and both simulator architectures. As its
+control it links the same probe with the crate's staticlib from the same build, and fails unless each
+of those links fails on the personality routines, so a probe that stops looking like the app fails the
+run instead of passing it. The probe then runs on a simulator. Android needs none of this, since each
+`.so` is a shared library with its own symbols. A change of `package-lock.json` runs the workflow too,
+so a bump of the SDK checks the link before it merges; on `main` such a change alone publishes
+nothing. A run by hand (`workflow_dispatch`) builds and checks without publishing.
 
 **How they are checked.** `npm run setup` ends with `scripts/dnssec-artifacts.mjs`, which installs
 what `native/dnssec/artifacts.json` pins and nothing else:
