@@ -15,6 +15,9 @@ type Props = {
   // Dims the row and refuses the press, for a target that is locked for now.
   disabled?: boolean
   value?: string
+  // The value is an address or a link, which has no words to wrap at: one line, cut in the middle so
+  // both its start and its end stay in sight.
+  valueIsAddress?: boolean
   // Defaults to a chevron when the row navigates. Pass null to drop it.
   right?: React.ReactNode
   // Only for a container padded by space.xl, since a row inside a card must not overflow it.
@@ -36,6 +39,7 @@ export function MenuRow({
   onPress,
   disabled = false,
   value,
+  valueIsAddress = false,
   right,
   bleed = false,
   divider = true,
@@ -48,11 +52,17 @@ export function MenuRow({
   const style = [styles.row, bleed && styles.bleed, divider && styles.divider]
   const lead =
     leading ?? (icon && <TabIcon name={icon} color={danger ? colors.danger : colors.textSecondary} size={22} />)
-  const shown = value != null && (
-    <Txt role="body" tone="muted" wholeWords style={styles.value}>
-      {value}
-    </Txt>
-  )
+  const shown =
+    value != null &&
+    (valueIsAddress ? (
+      <Txt role="body" tone="muted" lines={1} ellipsizeMode="middle" style={styles.value}>
+        {value}
+      </Txt>
+    ) : (
+      <Txt role="body" tone="muted" wholeWords style={styles.value}>
+        {value}
+      </Txt>
+    ))
   // The label fills the row, so where it sits inside that width is its alignment.
   const name = (
     <Txt role="body" tone={danger ? 'danger' : undefined} wholeWords style={styles.label}>

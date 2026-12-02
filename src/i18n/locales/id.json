@@ -471,6 +471,7 @@
     "lnMoveNotAllowed": "Dompet itu tidak diizinkan di domain ini.",
     "lnChange": "Ubah alamat",
     "lnPayLink": "Tautan pembayaran",
+    "lnChangedLink": "Alamat diubah. Salin tautan baru di bawah dan perbarui di mana pun Anda membagikan yang lama.",
     "lnManageHint": "Alamat Lightning tetap Anda. Bagikan sekali, terima kapan saja. Anda dapat mengubah nama penggunanya.",
     "amountToken": "Jumlah dalam {{ticker}}",
     "asset": "Aset",

@@ -471,6 +471,7 @@
     "lnMoveNotAllowed": "Ví đó không được phép dùng tên miền này.",
     "lnChange": "Đổi địa chỉ",
     "lnPayLink": "Liên kết thanh toán",
+    "lnChangedLink": "Đã đổi địa chỉ. Hãy sao chép liên kết mới bên dưới và cập nhật ở mọi nơi bạn đã chia sẻ liên kết cũ.",
     "lnManageHint": "Địa chỉ Lightning cố định của bạn. Chia sẻ một lần, nhận bất cứ lúc nào. Bạn có thể đổi tên người dùng.",
     "amountToken": "Số tiền bằng {{ticker}}",
     "asset": "Tài sản",

@@ -66,6 +66,9 @@ export function LnAddressScreen(): React.JSX.Element {
   const [copied, setCopied] = useState(false)
   // The payment link last copied, which the row shows as copied only while it is still the link.
   const [copiedLink, setCopiedLink] = useState<string | null>(null)
+  // The address a change of name just registered, which a line over the rows points at until any read
+  // begins after it. Kept on this screen only.
+  const [changedTo, setChangedTo] = useState<string | null>(null)
   // Sent here to choose a name, as from the recovery card's Choose a name, the screen opens on the
   // sheet that picks one, which saves the press on Change.
   const choose = useRoute<RouteProp<RootStackParamList, 'LnAddress'>>().params?.choose === true
@@ -202,6 +205,7 @@ export function LnAddressScreen(): React.JSX.Element {
     readSeq.current += 1
     freshRef.current = null
     setFresh(null)
+    setChangedTo(null)
   }, [])
 
   const beginRead = useCallback(() => {
@@ -563,6 +567,9 @@ export function LnAddressScreen(): React.JSX.Element {
     )
   }
   const linkCopied = payLink !== null && copiedLink === payLink
+  // After a change of name the old link stops, so the line says where the new one is: the row under it.
+  const showChanged =
+    changedTo !== null && lnAddr?.address === changedTo && showCard && payLinkFor(changedTo) !== null
 
   return (
     <Screen scroll layout="padded" contentStyle={styles.container}>
@@ -685,60 +692,69 @@ export function LnAddressScreen(): React.JSX.Element {
       {/* Offered even with no address, so the rare missing case is not a blank dead-end. */}
       {loaded && !holding && (
         <>
-          {/* One group of rows, so each divider meets the row under it. The container's gap is for
-              the blocks around the group, never between its rows. */}
-          <View style={styles.rows}>
-            {/* Under the same conditions as the card, and off with Share until its reads answer. */}
-            {payLink !== null && (
-              <MenuRow
-                bleed
-                leading={
-                  <TabIcon
-                    name={linkCopied ? 'check' : 'copy'}
-                    color={linkCopied ? accent : colors.textSecondary}
-                    size={22}
-                  />
-                }
-                label={t('receive.lnPayLink')}
-                value={linkCopied ? undefined : shownLink(payLink)}
-                right={
-                  linkCopied ? (
-                    <Txt role="body" tone="accent">
-                      {t('receive.copied')}
-                    </Txt>
-                  ) : null
-                }
-                disabled={!shareable}
-                onPress={copyPayLink}
-              />
+          {/* The line after a change sits over the rows as a label over its list. */}
+          <View style={styles.rowsGroup}>
+            {showChanged && (
+              <Txt role="caption" tone="muted" testID="ln-changed-link">
+                {t('receive.lnChangedLink')}
+              </Txt>
             )}
-            <MenuRow
-              bleed
-              icon="edit"
-              label={t('receive.lnChange')}
-              onPress={() => setSheetOpen(true)}
-            />
-            {lnAddr && (
-              <>
+            {/* One group of rows, so each divider meets the row under it. The gaps around it are for
+                the blocks around the group, never between its rows. */}
+            <View>
+              {/* Under the same conditions as the card, and off with Share until its reads answer. */}
+              {payLink !== null && (
                 <MenuRow
                   bleed
-                  icon="move"
-                  label={t('receive.lnTransfer')}
-                  right={moving ? <Spinner head={accent} track={colors.surfaceRaised} /> : undefined}
-                  onPress={() => !moving && setPickerOpen(true)}
+                  leading={
+                    <TabIcon
+                      name={linkCopied ? 'check' : 'copy'}
+                      color={linkCopied ? accent : colors.textSecondary}
+                      size={22}
+                    />
+                  }
+                  label={t('receive.lnPayLink')}
+                  value={linkCopied ? undefined : shownLink(payLink)}
+                  valueIsAddress
+                  right={
+                    linkCopied ? (
+                      <Txt role="body" tone="accent">
+                        {t('receive.copied')}
+                      </Txt>
+                    ) : null
+                  }
+                  disabled={!shareable}
+                  onPress={copyPayLink}
                 />
-              </>
-            )}
+              )}
+              <MenuRow
+                bleed
+                icon="edit"
+                label={t('receive.lnChange')}
+                onPress={() => setSheetOpen(true)}
+              />
+              {lnAddr && (
+                <>
+                  <MenuRow
+                    bleed
+                    icon="move"
+                    label={t('receive.lnTransfer')}
+                    right={moving ? <Spinner head={accent} track={colors.surfaceRaised} /> : undefined}
+                    onPress={() => !moving && setPickerOpen(true)}
+                  />
+                </>
+              )}
 
-            {/* One row for everything about domains, so actions on the address stay separate from
-                actions on the domain. */}
-            <MenuRow
-              bleed
-              divider={false}
-              icon="globe"
-              label={t('domain.hub')}
-              onPress={() => navigation.navigate('Domain')}
-            />
+              {/* One row for everything about domains, so actions on the address stay separate from
+                  actions on the domain. */}
+              <MenuRow
+                bleed
+                divider={false}
+                icon="globe"
+                label={t('domain.hub')}
+                onPress={() => navigation.navigate('Domain')}
+              />
+            </View>
           </View>
 
           {lnAddr && (
@@ -785,9 +801,14 @@ export function LnAddressScreen(): React.JSX.Element {
         }}
         onRegistered={addr => {
           setSheetOpen(false)
+          const before = lnAddr?.address
           // The register answers on the live connection or not at all (sparkRegisterLnAddress), so its
           // name is the newest read, and an ensure still in flight from before it no longer counts.
           beginRead().take(addr)
+          // A first name replaces nothing, so only a change points at the new link.
+          if (before !== undefined && before !== addr.address) {
+            setChangedTo(addr.address)
+          }
         }}
       />
     </Screen>
@@ -811,9 +832,11 @@ const styles = StyleSheet.create({
   codeGroup: {
     gap: space.sm,
   },
-  // A row's own 16 of padding is part of the 32 above it.
-  rows: {
-    marginTop: -space.lg,
+  // The rows, and the line over them after a change, 16 under the code: a row's own 16 of padding is
+  // part of the 32 above it.
+  rowsGroup: {
+    marginTop: rhythm.hintToContent - rhythm.section,
+    gap: rhythm.sectionLabelToList,
   },
   qrWrap: qrFrame,
 })

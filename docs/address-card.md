@@ -72,14 +72,19 @@ domain, a customer's own included, has no link.
 
 - The screen offers it as the first row of the address group, where a press copies it. The row
   shows only where the card does, is off while Share is, and asks Share's gate (`mayShare`) at the
-  press, so a press it refuses copies nothing.
+  press, so a press it refuses copies nothing. Its value is the link without the scheme, on one line
+  and cut in the middle, and keeps the www, since the apex answers 404 for it.
 - The text that goes with the card, or alone, carries the link beside the address when there is one
   (`receive.lnShareMessageLink`), and the address alone otherwise.
 - A change of name stops the old link with the old address. When the address has a link, the question
   before the change says so and asks to update both wherever they were shared
   (`receive.lnChangeWarningLink`); an address the screen could not read is warned about with any link
   it may have, and an address with no link keeps the text it had. The question offers no link for the
-  new name, which the wallet does not own yet; once the change lands, the row above offers it.
+  new name, which the wallet does not own yet. Once the change lands, a line over the rows
+  (`receive.lnChangedLink`) points at the row, which now carries the new link. The line shows only
+  while the address on screen is the one the change registered, the card is offered and that address
+  has a link; it is screen state, and any read that begins after it (a return to the screen, a
+  reconnect, a move) drops it. A first name replaces nothing and draws no line.
 - The app builds the link and never requests it.
 
 ## What leaves the device

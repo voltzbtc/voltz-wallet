@@ -223,7 +223,8 @@ and 2 times on Android, and every screen is checked at both.
   History and the asset activity, Home's asset rows, the asset picker, the Send balance, the price
   card, Home's price band, the Convert fields and confirm sheet, a stable quote's rows, the incoming banner and the
   stable rewards and payouts. A menu row's value is a setting, not a figure, and keeps its own 50%
-  cap. An asset row's name takes up to two lines when stacked, all asset rows growing alike since
+  cap. A value that is an address or a link has no words to wrap at, so a row passes
+  `valueIsAddress` and it stays on one line, cut in the middle, as the payment link row does. An asset row's name takes up to two lines when stacked, all asset rows growing alike since
   the drag moves them by whole slots.
 - **Other rows regroup at the same width.** Home stacks Send, Receive and Scan across the screen
   below it, and the company domain request stacks Copy key and Share, each across the screen. A

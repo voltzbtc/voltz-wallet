@@ -479,6 +479,7 @@
     "lnMoveNotAllowed": "Essa carteira não está autorizada neste domínio.",
     "lnChange": "Trocar endereço",
     "lnPayLink": "Link de pagamento",
+    "lnChangedLink": "Endereço trocado. Copie o novo link abaixo e atualize-o onde partilhou o antigo.",
     "lnManageHint": "O seu endereço Lightning fixo. Partilhe uma vez, receba sempre. Pode trocar o nome de utilizador.",
     "asset": "Ativo",
     "chooseAsset": "Escolher ativo",
