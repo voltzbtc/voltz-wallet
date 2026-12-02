@@ -93,9 +93,10 @@ export function RecoveryPhraseScreen(): React.JSX.Element {
   // The tap that brings it lands on an option the screen no longer has, so the outcome is said.
   useAnnounced(confirmed ? t('backup.confirmedTitle') : null)
 
-  // Only the latest read of the guard lands.
+  // Only the latest read of the guard lands. `refused` is the wait read that refused the words, whose
+  // note that the window closed the guard read after it no longer has.
   const checks = useRef(0)
-  const check = useCallback(() => {
+  const readGate = useCallback((refused?: WaitPhase) => {
     const read = ++checks.current
     setState({ step: 'checking' })
     readGuard().then(
@@ -105,7 +106,7 @@ export function RecoveryPhraseScreen(): React.JSX.Element {
         }
         setState(
           guard.kind === 'wait' && guard.wait.phase !== 'open'
-            ? { step: 'wait', wait: guard.wait }
+            ? { step: 'wait', wait: keepClosedNote(guard.wait, refused) }
             : { step: 'pin', guard },
         )
       },
@@ -117,6 +118,7 @@ export function RecoveryPhraseScreen(): React.JSX.Element {
       },
     )
   }, [])
+  const check = useCallback(() => readGate(), [readGate])
 
   useEffect(check, [check])
 
@@ -186,7 +188,7 @@ export function RecoveryPhraseScreen(): React.JSX.Element {
     } catch (err) {
       // A window that closed between the PIN and the read: the guard is read again, and says so.
       if (err instanceof WordsGuarded) {
-        check()
+        readGate(err.wait)
         return
       }
       setState('failed')
@@ -346,6 +348,12 @@ export function RecoveryPhraseScreen(): React.JSX.Element {
       )}
     </Screen>
   )
+}
+
+// The read that refused the words removed the record it found past its window, so the guard read after
+// it finds none; the note that the window closed comes from the refusal, as SecurityWait keeps it.
+function keepClosedNote(wait: WaitPhase, refused: WaitPhase | undefined): WaitPhase {
+  return wait.phase === 'none' && !wait.expired && refused?.phase === 'none' && refused.expired ? refused : wait
 }
 
 // An edge space is invisible on screen and part of the secret all the same, so the warning says at

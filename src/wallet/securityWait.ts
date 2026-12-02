@@ -25,8 +25,8 @@ export class ClockUnreadable extends Error {
 export type WaitPhase =
   // No wait runs. `expired` when the last one ran and its window closed on the boot clock.
   | { phase: 'none'; expired: boolean }
-  // No wait runs: a record from another boot that the wall clock dates past its window was thrown away.
-  // The phone may have stayed off past it or the wall clock moved, so nothing is known of how it ended.
+  // A record from another boot that the wall clock dates past its window, thrown away. The phone may have
+  // stayed off past it or the wall clock moved, so nothing is known of how that wait ended.
   | { phase: 'none'; expired: false; discarded: true }
   // `restarted` when the phone restarted (or its clock ran back) since the wait began, which begins it
   // again.

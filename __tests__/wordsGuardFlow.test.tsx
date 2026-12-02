@@ -322,6 +322,24 @@ describe('turning biometrics on again (W3)', () => {
   })
 })
 
+describe('a window that closes between the PIN and the read', () => {
+  it('shows the wait again with the note that the last one closed', async () => {
+    entries.delete(ENTRY)
+    await require('../src/wallet/securityWait').startWait()
+    device.advance(HOUR)
+    const { RecoveryPhraseScreen } = require('../src/screens/RecoveryPhraseScreen')
+    const tree = await mount(create(RecoveryPhraseScreen))
+    expect(hasPinGate(tree)).toBe(true)
+    // The window closes while the keypad is up, so the read after the PIN finds it closed.
+    device.advance(HOUR)
+    await press(tree, 'pin gate')
+    expect(showsWords(tree)).toBe(false)
+    expect(texts(tree)).toContain(i18n.t('securityWait.wordsTitle'))
+    expect(texts(tree)).toContain(i18n.t('securityWait.expired'))
+    await unmount(tree)
+  })
+})
+
 describe('the recovery phrase when the guard cannot be read (W5)', () => {
   it('shows the failure and no keypad', async () => {
     store.fail(MARK, 'get')
