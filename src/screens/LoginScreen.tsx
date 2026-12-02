@@ -27,8 +27,8 @@ import { radius, rhythm, space, touch } from '../theme'
 
 type Nav = NativeStackNavigationProp<RootStackParamList, 'Login'>
 
-// reading: waiting for the connection and the SDK's read. ready: the site named, nothing signed.
-// signing: the one call in flight. The last four end the screen, and only `done` says signed in.
+// The screen waits for a connection and the read, names the site with nothing signed, holds the one
+// call while it is out, and ends on one of four answers, of which only `done` says signed in.
 type Phase = 'reading' | 'ready' | 'signing' | 'done' | 'refused' | 'unconfirmed' | 'unreadable'
 
 const ACTION: Record<LnurlAuthAction, string> = {
