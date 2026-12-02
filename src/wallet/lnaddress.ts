@@ -24,15 +24,15 @@ export function validateUsername(username: string): boolean {
 const PAY_LINK_DOMAIN = 'usevoltz.app'
 const PAY_LINK_BASE = 'https://www.usevoltz.app/@'
 
-// The link to an address's payment page, or null when the address has none. The segment always opens
-// with @, so a name of dots is never read as a dot segment that moves the link to another path.
+// The link to an address's payment page, or null when the address has none.
 export function payLinkFor(address: string): string | null {
   const [user, domain, ...rest] = address.split('@')
   if (rest.length > 0 || domain === undefined || domain.toLowerCase() !== PAY_LINK_DOMAIN) {
     return null
   }
   const name = user.toLowerCase()
-  if (!validateUsername(name) || name !== normalizeUsername(name)) {
+  // "." and ".." make the LUD-16 URL a dot segment that URL parsers drop, so no page can read them.
+  if (!validateUsername(name) || name !== normalizeUsername(name) || name === '.' || name === '..') {
     return null
   }
   return `${PAY_LINK_BASE}${name}`

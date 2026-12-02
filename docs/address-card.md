@@ -65,8 +65,8 @@ The text that goes with the image carries the address, so an app that takes only
 A name on the shared domain, `usevoltz.app`, also has a payment page on the site at
 `https://www.usevoltz.app/@<name>`, on www because the apex belongs to the LNURL server.
 `payLinkFor` in `src/wallet/lnaddress.ts` builds it only for that exact domain and a name the username
-rule takes. The segment opens with `@`, so a name of dots is never a dot segment a browser resolves
-to another path. A name on any other domain, a customer's own included, has no link.
+rule takes, never for `.` or `..`, whose LUD-16 URL every URL parser turns into another path, so no
+page can read their pay request. A name on any other domain, a customer's own included, has no link.
 
 - The screen offers it as the first row of the address group, where a press copies it. The row
   shows only where the card does, is off while Share is, and asks Share's gate (`mayShare`) at the
