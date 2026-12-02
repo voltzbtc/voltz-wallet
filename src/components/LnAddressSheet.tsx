@@ -9,7 +9,7 @@ import {
   sparkRegisterLnAddress,
   type SparkLnAddress,
 } from '../wallet/spark'
-import { normalizeUsername, payLinkFor, validateUsername } from '../wallet/lnaddress'
+import { normalizeUsername, payLinkFor, validateNewUsername } from '../wallet/lnaddress'
 import { confirmName, currentDeps, currentDomain, quoteName, type NameQuote, type RefusalError } from '../wallet/namePurchase'
 import { formatSats } from '../wallet/amount'
 import { clearsAt } from '../wallet/history'
@@ -713,7 +713,7 @@ export function LnAddressSheet({
   }
 
   const normalized = normalizeUsername(username)
-  const valid = validateUsername(normalized)
+  const valid = validateNewUsername(normalized)
   // The name the field shows now. An answer to See the price for any other lands nowhere, since a price
   // left on screen for a name the field no longer shows would charge for it.
   const shown = useRef(normalized)

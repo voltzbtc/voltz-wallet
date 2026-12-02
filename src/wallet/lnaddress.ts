@@ -19,6 +19,18 @@ export function validateUsername(username: string): boolean {
   )
 }
 
+// A name the gateway registers: the LUD-16 shape with no dot at either end and no two in a row, which
+// it refuses as malformed (names.ts there). Another server's addresses keep the wider shape above.
+export function validateNewUsername(username: string): boolean {
+  const normalized = normalizeUsername(username)
+  return (
+    validateUsername(normalized) &&
+    !normalized.startsWith('.') &&
+    !normalized.endsWith('.') &&
+    !normalized.includes('..')
+  )
+}
+
 // The payment page the site serves for a name on the shared domain. It lives on www, since the apex
 // belongs to the LNURL server. A name on any other domain, a customer's own included, has no page.
 const PAY_LINK_DOMAIN = 'usevoltz.app'

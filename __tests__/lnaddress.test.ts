@@ -9,6 +9,7 @@ import {
   probeLightningAddress,
   verifyLightningAddress,
   normalizeUsername,
+  validateNewUsername,
   validateUsername,
   randomUsername,
   buildRegistrationMessage,
@@ -112,6 +113,30 @@ describe('validateUsername', () => {
     expect(validateUsername('cafe')).toBe(true)
     expect(validateUsername('café')).toBe(false)
     expect(validateUsername('джондо')).toBe(false)
+  })
+
+  it('keeps a stray dot valid in another server\'s address', () => {
+    for (const name of ['.x', 'x.', 'x..y']) expect(validateUsername(name)).toBe(true)
+  })
+})
+
+describe('validateNewUsername', () => {
+  it('accepts a name the gateway registers', () => {
+    for (const name of ['a.b', 'a.b.c', 'a-b', 'a_b', 'a', 'Alice.Bob', ' alice ']) {
+      expect(validateNewUsername(name)).toBe(true)
+    }
+  })
+
+  it('refuses a dot at either end and two in a row, as the gateway does', () => {
+    for (const name of ['.x', 'x.', 'x..y', '.', '..', '...', '.x.', ' x. ', 'X..Y']) {
+      expect(validateNewUsername(name)).toBe(false)
+    }
+  })
+
+  it('refuses what the LUD-16 shape refuses', () => {
+    for (const name of ['', 'a b', 'café', 'a'.repeat(65)]) {
+      expect(validateNewUsername(name)).toBe(false)
+    }
   })
 })
 

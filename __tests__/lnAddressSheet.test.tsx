@@ -370,6 +370,30 @@ test('rejects an invalid username without hitting the server', async () => {
   expect(texts(tree).join(' ')).toContain('Use letters')
 })
 
+test.each(['.alice', 'alice.', 'ali..ce'])(
+  'gives %s the format hint and asks nothing, since the gateway refuses a stray dot',
+  async (name) => {
+    const tree = await render()
+
+    await type(tree, name)
+    await settle()
+
+    expect(sparkCheckLnAddress).not.toHaveBeenCalled()
+    const shown = texts(tree).join(' ')
+    expect(shown).toContain('Use letters')
+    expect(shown).not.toContain('Could not check')
+  },
+)
+
+test('still asks about a name with one dot inside', async () => {
+  const tree = await render()
+
+  await type(tree, 'ali.ce')
+  await settle()
+
+  expect(sparkCheckLnAddress).toHaveBeenCalledWith('ali.ce')
+})
+
 test('does not call a name taken when the domain is what is paused', async () => {
   // A frozen domain refuses every name, and the refusal reaches the app as the same boolean a taken
   // name produces. Calling a free name taken there sends the customer off to invent worse names
