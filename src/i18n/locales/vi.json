@@ -1328,5 +1328,17 @@
     "wordsReadFailed": "Không thể kiểm tra cách điện thoại này bảo vệ cụm từ khôi phục, nên không có gì được hiển thị. Hãy thử lại.",
     "biometricReadFailed": "Không thể kiểm tra cách điện thoại này bảo vệ sinh trắc học, nên không có gì được bật. Hãy thử lại.",
     "writeFailed": "Không thể lưu thời gian chờ trên điện thoại này. Hãy thử lại."
+  },
+  "receipt": {
+    "share": "Chia sẻ biên nhận",
+    "sent": "Đã gửi thanh toán",
+    "received": "Đã nhận thanh toán",
+    "madeOn": "Thực hiện lúc",
+    "line": "{{label}}: {{value}}",
+    "shareImage": "Chia sẻ hình ảnh",
+    "shareText": "Chia sẻ dạng văn bản",
+    "failed": "Không thể tạo biên nhận. Hãy thử lại.",
+    "checkFailed": "Không thể kiểm tra khoản thanh toán lúc này. Hãy thử lại.",
+    "cardLabel": "Biên nhận. {{title}}, {{amount}}"
   }
 }

@@ -1338,5 +1338,17 @@
     "wordsReadFailed": "Não foi possível verificar como este telemóvel protege a frase de recuperação, por isso nada foi mostrado. Tente de novo.",
     "biometricReadFailed": "Não foi possível verificar como este telemóvel protege a biometria, por isso nada foi ativado. Tente de novo.",
     "writeFailed": "Não foi possível guardar a espera neste telemóvel. Tente de novo."
+  },
+  "receipt": {
+    "share": "Partilhar comprovativo",
+    "sent": "Pagamento enviado",
+    "received": "Pagamento recebido",
+    "madeOn": "Feito em",
+    "line": "{{label}}: {{value}}",
+    "shareImage": "Partilhar imagem",
+    "shareText": "Partilhar como texto",
+    "failed": "Não foi possível criar o comprovativo. Tente novamente.",
+    "checkFailed": "Não foi possível verificar o pagamento agora. Tente novamente.",
+    "cardLabel": "Comprovativo. {{title}}, {{amount}}"
   }
 }

@@ -1338,5 +1338,17 @@
     "wordsReadFailed": "Não deu para conferir como este aparelho protege a frase de recuperação, então nada foi mostrado. Tente de novo.",
     "biometricReadFailed": "Não deu para conferir como este aparelho protege a biometria, então nada foi ativado. Tente de novo.",
     "writeFailed": "Não deu para guardar a espera neste aparelho. Tente de novo."
+  },
+  "receipt": {
+    "share": "Compartilhar comprovante",
+    "sent": "Pagamento enviado",
+    "received": "Pagamento recebido",
+    "madeOn": "Feito em",
+    "line": "{{label}}: {{value}}",
+    "shareImage": "Compartilhar imagem",
+    "shareText": "Compartilhar como texto",
+    "failed": "Não foi possível gerar o comprovante. Tente de novo.",
+    "checkFailed": "Não deu para conferir o pagamento agora. Tente de novo.",
+    "cardLabel": "Comprovante. {{title}}, {{amount}}"
   }
 }
