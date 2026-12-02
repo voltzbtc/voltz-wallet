@@ -121,6 +121,7 @@ import { dollarsOfSats, formatSmallFiat } from '../wallet/assets'
 import { contactKey, matchContacts } from '../wallet/history'
 import { couldBeAddress, couldBeBip353Name, probeLightningAddress } from '../wallet/lnaddress'
 import { isBitcoinUri } from '../wallet/paymentInput'
+import { isLnurlAuthText } from '../wallet/lnurlAuth'
 import { exitHoldOnSend, type SendHold } from '../wallet/exitHold'
 import { onActiveWalletChanged } from '../wallet/wallet'
 import { Txt } from '../components/Txt'
@@ -614,6 +615,12 @@ export function SendSpark(): React.JSX.Element {
     const all = dollarBalance ? ([true, true] as const) : spendAll ? ([true] as const) : ([] as const)
     let offered: SparkCrossChainRoute[] = []
     try {
+      // A site's sign-in moves no funds, so it leaves for its own screen before the exit's hold, which
+      // guards them.
+      if (isLnurlAuthText(trimmed)) {
+        navigation.replace('Login', { destination: trimmed })
+        return
+      }
       const hold = await (exitRead.current ?? readExitHold())
       if (replaced()) {
         return
@@ -636,6 +643,10 @@ export function SendSpark(): React.JSX.Element {
       // A withdraw voucher is a receive, so it routes to Redeem instead of reaching prepareSendPayment.
       if (info.kind === 'lnurlWithdraw') {
         navigation.replace('Redeem', { destination: trimmed })
+        return
+      }
+      if (info.kind === 'lnurlAuth') {
+        navigation.replace('Login', { destination: trimmed })
         return
       }
       // The asset Send was opened on holds through the first destination read. One that cannot carry it

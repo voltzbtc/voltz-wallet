@@ -1,9 +1,10 @@
 // Inbound `lightning:` deep links, as opened by a nostr client (Damus, Amethyst) handing off a zap
-// invoice. Recognition is the only job here, because the raw URI goes to the Send flow, and spark.ts
-// takes the scheme off (paymentInput) before any SDK call, exactly as for the NFC and Scan paths.
+// invoice, and `keyauth:` ones (LUD-17), as a site's sign-in button opens. Recognition is the only job
+// here, because the raw URI goes to Send or to the sign-in screen, and spark.ts takes the scheme off
+// (paymentInput) before any SDK call, exactly as for the NFC and Scan paths.
 export function parseLightningDeeplink(url: string): string | null {
   const trimmed = url.trim()
-  return /^lightning:/i.test(trimmed) ? trimmed : null
+  return /^(?:lightning|keyauth):/i.test(trimmed) ? trimmed : null
 }
 
 // URL capture is decoupled from navigation because the OS can deliver a URL while the app is

@@ -11,6 +11,7 @@ import { AppDrawer } from './AppDrawer'
 import { backToHomeTab } from './backToHomeTab'
 import type { HomeTabsParamList } from './HomeTabs'
 import { releaseDeeplinksAfterUnlock, setDeeplinkHandler } from '../wallet/deeplink'
+import { isLnurlAuthText } from '../wallet/lnurlAuth'
 import {
   setForegroundNoticeHandler,
   setPushHandler,
@@ -27,6 +28,7 @@ import { ReceiveScreen } from '../screens/ReceiveScreen'
 import { SendScreen } from '../screens/SendScreen'
 import { ScanScreen } from '../screens/ScanScreen'
 import { RedeemScreen } from '../screens/RedeemScreen'
+import { LoginScreen } from '../screens/LoginScreen'
 import { ConvertScreen } from '../screens/ConvertScreen'
 import { AssetDetailScreen } from '../screens/AssetDetailScreen'
 import { AssetHistoryScreen } from '../screens/AssetHistoryScreen'
@@ -79,6 +81,8 @@ export type RootStackParamList = {
   // one each time.
   Send: { destination?: string; contactName?: string; assetId?: string; picked?: number } | undefined
   Redeem: { destination?: string } | undefined
+  // A site's sign-in request (LUD-04), as scanned, pasted or opened.
+  Login: { destination?: string } | undefined
   // `mode` diverts the result instead of routing a payment: 'token' returns the id to Add asset,
   // 'wallet' returns a wallet key to the authorise screen.
   Scan: { mode?: 'token' | 'wallet'; domain?: string } | undefined
@@ -247,15 +251,26 @@ export function RootNavigator(): React.JSX.Element {
 
   // This lives only while the navigator is mounted, so App.tsx replays earlier URLs into it.
   const pendingDeeplink = React.useRef<string | null>(null)
+  // A site's sign-in code goes to its own screen, not through Send, whose checks are about funds.
+  const openDeeplink = React.useCallback(
+    (destination: string) => {
+      if (isLnurlAuthText(destination)) {
+        navRef.navigate('Login', { destination })
+      } else {
+        navRef.navigate('Send', { destination })
+      }
+    },
+    [navRef],
+  )
   const goToSend = React.useCallback(
     (destination: string) => {
       if (navRef.isReady()) {
-        navRef.navigate('Send', { destination })
+        openDeeplink(destination)
       } else {
         pendingDeeplink.current = destination
       }
     },
-    [navRef],
+    [navRef, openDeeplink],
   )
   // Send reads the destination over the network as it opens, so a link that arrives under the PIN, or
   // on a return whose lock is still being decided, waits in deeplink.ts and reaches Send once, after
@@ -317,7 +332,7 @@ export function RootNavigator(): React.JSX.Element {
       theme={theme}
       onReady={() => {
         if (pendingDeeplink.current !== null) {
-          navRef.navigate('Send', { destination: pendingDeeplink.current })
+          openDeeplink(pendingDeeplink.current)
           pendingDeeplink.current = null
         }
         if (pendingPush.current !== null) {
@@ -345,6 +360,11 @@ export function RootNavigator(): React.JSX.Element {
           name="Redeem"
           component={RedeemScreen}
           options={{ ...pushedScreenOptions, title: t('redeem.title') }}
+        />
+        <Stack.Screen
+          name="Login"
+          component={LoginScreen}
+          options={{ ...pushedScreenOptions, title: t('login.title') }}
         />
         <Stack.Screen
           name="Scan"

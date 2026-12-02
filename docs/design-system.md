@@ -681,6 +681,12 @@ sheet's take the sheet's width and shrink with it, since the sheet shares the sc
 pays. On the PIN screen the error line and the rows under the keypad are held whether they show or
 not, so a reject never moves a key from under the finger.
 
+**A name the person must compare is drawn whole and large.** The sign-in screen's `SignInTarget` (Figma:
+Components, "Sign in") puts the action's verb as a section label, then the site's domain in `title`,
+wrapping and never cut, then the muted check to compare it with the browser's address bar. A domain
+with an `xn--` label adds a `Notice`, and `SignInWallet` names the wallet that signs only when there is
+more than one. Once the site answered, the check goes and the answer stands above Done in the footer.
+
 ## Voice and tone
 
 The copy is part of the design system, and it holds to the same standard in every locale. Examples
