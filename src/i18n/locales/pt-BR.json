@@ -1325,7 +1325,7 @@
   },
   "securityWait": {
     "wordsTitle": "Sua frase de recuperação pede uma espera de uma hora",
-    "wordsBody": "A biometria está desligada para a Voltz neste aparelho, então a frase de recuperação abre uma hora depois do pedido, com o seu PIN. Se outra pessoa estiver com o seu aparelho e o seu PIN, essa hora dá tempo para você agir.",
+    "wordsBody": "A biometria para a Voltz está desligada ou mudou neste aparelho, então a frase de recuperação abre uma hora depois do pedido, com o seu PIN. Se outra pessoa estiver com o seu aparelho e o seu PIN, essa hora dá tempo para você agir.",
     "biometricTitle": "Reativar a biometria leva uma hora",
     "biometricBody": "A biometria já esteve ativada para a Voltz neste aparelho, então reativar pede uma espera de uma hora e o seu PIN. Um rosto ou uma digital que outra pessoa cadastrar neste aparelho não abre a Voltz na hora.",
     "start": "Começar a espera de uma hora",

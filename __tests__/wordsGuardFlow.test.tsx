@@ -214,6 +214,9 @@ describe('a biometric that fails never falls back to the PIN alone (W9)', () => 
     const tree = await mount(create(RecoveryPhraseScreen))
     await press(tree, 'pin gate')
     expect(texts(tree)).toContain(i18n.t('securityWait.wordsTitle'))
+    // A new face or finger changed biometrics rather than turning it off, and the body says either.
+    expect(texts(tree)).toContain(i18n.t('securityWait.wordsBody'))
+    expect(i18n.t('securityWait.wordsBody')).toMatch(/ is off or has changed /)
     expect(showsWords(tree)).toBe(false)
     await unmount(tree)
   })

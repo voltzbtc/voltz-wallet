@@ -1330,7 +1330,7 @@
   },
   "securityWait": {
     "wordsTitle": "Twoja fraza odzyskiwania wymaga godziny oczekiwania",
-    "wordsBody": "Biometria jest wyłączona dla Voltz na tym telefonie, więc fraza odzyskiwania otworzy się godzinę po prośbie, z Twoim PIN-em. Jeśli ktoś inny ma Twój telefon i PIN, ta godzina daje Ci czas na reakcję.",
+    "wordsBody": "Biometria dla Voltz jest wyłączona lub zmieniła się na tym telefonie, więc fraza odzyskiwania otworzy się godzinę po prośbie, z Twoim PIN-em. Jeśli ktoś inny ma Twój telefon i PIN, ta godzina daje Ci czas na reakcję.",
     "biometricTitle": "Ponowne włączenie biometrii trwa godzinę",
     "biometricBody": "Biometria była już włączona dla Voltz na tym telefonie, więc ponowne włączenie wymaga godziny oczekiwania i Twojego PIN-u. Twarz lub odcisk palca dodany do tego telefonu przez kogoś innego nie otworzy Voltz od razu.",
     "start": "Rozpocznij godzinne oczekiwanie",

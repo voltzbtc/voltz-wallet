@@ -1325,7 +1325,7 @@
   },
   "securityWait": {
     "wordsTitle": "Votre phrase de récupération demande une attente d'une heure",
-    "wordsBody": "La biométrie est désactivée pour Voltz sur ce téléphone, donc la phrase de récupération s'ouvre une heure après votre demande, avec votre PIN. Si quelqu'un d'autre a votre téléphone et votre PIN, cette heure vous laisse le temps d'agir.",
+    "wordsBody": "La biométrie pour Voltz est désactivée ou a changé sur ce téléphone, donc la phrase de récupération s'ouvre une heure après votre demande, avec votre PIN. Si quelqu'un d'autre a votre téléphone et votre PIN, cette heure vous laisse le temps d'agir.",
     "biometricTitle": "Réactiver la biométrie prend une heure",
     "biometricBody": "La biométrie a déjà été activée pour Voltz sur ce téléphone, donc la réactiver demande une attente d'une heure et votre PIN. Un visage ou une empreinte qu'une autre personne ajoute à ce téléphone n'ouvre pas Voltz tout de suite.",
     "start": "Commencer l'attente d'une heure",
