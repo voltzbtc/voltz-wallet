@@ -1,7 +1,7 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
 import { PixelRatio, Platform, Share, Text } from 'react-native'
-import Svg from 'react-native-svg'
+import Svg, { Text as SvgText } from 'react-native-svg'
 import RNFS from 'react-native-fs'
 import i18n from '../src/i18n'
 import { TransactionDetailSheet } from '../src/components/TransactionDetailSheet'
@@ -348,5 +348,60 @@ describe('the card’s spacing', () => {
     const l = receiptCardLayout({ ...view, qr: null })
     const lastEntry = l.entries[l.entries.length - 1]
     expect(l.height - (lastEntry.top + lastEntry.height)).toBe(space.xl * U)
+  })
+})
+
+// A receipt never cuts what it states: a value too long to sit beside its label goes under it whole.
+describe('a long row value', () => {
+  const U = RECEIPT_WIDTH / 360
+  const TAPROOT = 'bc1p5d7rjq7g6rdk2yhzks9smlaqtedr4dekq08ge8ztwac72sfr9rusxg3297'
+  const LONG_NAME = 'mellowpanda55@usevoltz.app'
+  const viewWith = (rows: { label: string; value: string }[]) => ({
+    title: 'Payment sent',
+    amount: '21 sats',
+    rows,
+    ids: [],
+    qr: null,
+  })
+
+  async function drawn(rows: { label: string; value: string }[]): Promise<{ id: string | undefined; text: string }[]> {
+    let tree!: Tree
+    await ReactTestRenderer.act(async () => {
+      tree = ReactTestRenderer.create(<ReceiptCard view={viewWith(rows)} width={300} label="receipt" />)
+    })
+    return tree.root
+      .findAllByType(SvgText)
+      .map(node => ({ id: node.props.testID as string | undefined, text: String(node.props.children) }))
+  }
+
+  test('states an on-chain address and a long lightning address in full, under their label', async () => {
+    for (const value of [TAPROOT, LONG_NAME]) {
+      const drawnTexts = await drawn([
+        { label: 'Network', value: 'Bitcoin' },
+        { label: 'Destination', value },
+      ])
+      expect(drawnTexts.filter(t => t.id === 'receipt-card-id').map(t => t.text).join('')).toBe(value)
+      expect(drawnTexts.filter(t => t.id === 'receipt-card-value').map(t => t.text)).toEqual(['Bitcoin'])
+      expect(drawnTexts.map(t => t.text)).toContain('Destination')
+      expect(drawnTexts.filter(t => t.text.includes('\u2026')).length).toBe(0)
+    }
+  })
+
+  test('keeps a value that fits beside its label on its line', async () => {
+    const drawnTexts = await drawn([{ label: 'Destination', value: 'seunome@usevoltz.app' }])
+    expect(drawnTexts.filter(t => t.id === 'receipt-card-value').map(t => t.text)).toEqual(['seunome@usevoltz.app'])
+    expect(drawnTexts.filter(t => t.id === 'receipt-card-id').length).toBe(0)
+  })
+
+  test('gives a value under its label the place of an identifier, in its own order', () => {
+    const l = receiptCardLayout(
+      viewWith([
+        { label: 'Destination', value: TAPROOT },
+        { label: 'Output', value: '1' },
+      ]),
+    )
+    expect(l.entries.map(entry => entry.kind)).toEqual(['id', 'row'])
+    expect(l.entries[0].height).toBe((space.md * 2 + 20 + space.sm + 2 * 14) * U)
+    expect(l.entries[1].top).toBe(l.entries[0].top + l.entries[0].height)
   })
 })

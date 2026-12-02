@@ -107,8 +107,15 @@ function qrSide(view: ReceiptCardView): number {
 }
 
 type ListEntry =
-  | { kind: 'row'; label: string; value: string; top: number; height: number }
+  | { kind: 'row'; label: string; value: string; size: number; top: number; height: number }
   | { kind: 'id'; label: string; lines: string[]; top: number; height: number }
+
+// The size a row's value takes beside its label, shrunk at most to the caption size, or null when it
+// does not fit there whole. A receipt never cuts what it states, so such a value goes under its label.
+function sizeBeside(row: { label: string; value: string }): number | null {
+  const fit = fitRowValue(row.value, INNER - textWidth(row.label, ROW_SIZE) - LABEL_GAP, ROW_SIZE, ROW_MIN)
+  return fit.text === row.value ? fit.size : null
+}
 
 // Where every part of the card starts and how tall the card is, from the view alone, so the sheet
 // knows the size of the PNG before it draws it. Each space between two parts is one of RECEIPT_GAPS.
@@ -121,17 +128,23 @@ export function receiptCardLayout(view: ReceiptCardView) {
   const pad = g.rowPadding * UNIT
   const entries: ListEntry[] = []
   let cursor = listTop
-  for (const row of view.rows) {
-    const height = pad * 2 + ROW_LINE
-    entries.push({ kind: 'row', ...row, top: cursor, height })
-    cursor += height
-  }
-  for (const id of view.ids) {
-    const lines = monoLines(id.value)
+  const under = ({ label, value }: { label: string; value: string }) => {
+    const lines = monoLines(value)
     const height = pad * 2 + ID_LABEL_LINE + g.labelToValue * UNIT + lines.length * MONO_LINE
-    entries.push({ kind: 'id', label: id.label, lines, top: cursor, height })
+    entries.push({ kind: 'id', label, lines, top: cursor, height })
     cursor += height
   }
+  for (const row of view.rows) {
+    const size = sizeBeside(row)
+    if (size === null) {
+      under(row)
+      continue
+    }
+    const height = pad * 2 + ROW_LINE
+    entries.push({ kind: 'row', ...row, size, top: cursor, height })
+    cursor += height
+  }
+  view.ids.forEach(under)
   const side = qrSide(view)
   const noteLines = view.qr ? wrapWords(view.qr.note, INNER, NOTE_SIZE) : []
   const qrTop = cursor + g.listToQr * UNIT
@@ -265,7 +278,7 @@ export const ReceiptCard = forwardRef<Svg, Props>(function DrawnReceipt({ view, 
 
 type Anchor = 'start' | 'end'
 
-// A label and its value on one line, the value shrunk and then cut in the middle to fit beside it.
+// A label and its whole value on one line, the value at the size receiptCardLayout found for it.
 function RowText({
   entry,
   startX,
@@ -279,8 +292,6 @@ function RowText({
   startAnchor: Anchor
   endAnchor: Anchor
 }): React.JSX.Element {
-  const labelWidth = textWidth(entry.label, ROW_SIZE)
-  const fit = fitRowValue(entry.value, INNER - labelWidth - LABEL_GAP, ROW_SIZE, ROW_MIN)
   const top = entry.top + RECEIPT_GAPS.rowPadding * UNIT
   return (
     <>
@@ -295,19 +306,19 @@ function RowText({
       </SvgText>
       <SvgText
         x={endX}
-        y={baseline(top, ROW_LINE, fit.size)}
-        fontSize={fit.size}
+        y={baseline(top, ROW_LINE, entry.size)}
+        fontSize={entry.size}
         fontWeight={font.weight.medium}
         fill={colors.text}
         textAnchor={endAnchor}
         testID="receipt-card-value">
-        {fit.text}
+        {entry.value}
       </SvgText>
     </>
   )
 }
 
-// A label over a full identifier in the monospace face.
+// A label over a full identifier, or a row value too long to sit beside its label, in the monospace face.
 function IdText({
   entry,
   startX,

@@ -64,9 +64,10 @@ section after the list (`rhythm.section`), its frame padded like the app's `qrFr
 `__tests__/receiptShare.test.tsx` holds every one. The QR is at least 160 points and gives each module
 two points, so a long invoice still scans; the proof QR uses level L to leave it room, and an invoice
 too long for any QR goes in the text alone. A row value too long for its line shrinks to the caption
-size and is then cut in the middle (`fitRowValue`). Labels and values swap sides for a right to left
-language. The preview is at most 280 points wide and 45% of the window high, so both buttons stay in
-view.
+size, and one that still does not fit beside its label, such as an on-chain address, goes under the
+label in full in the monospace face, like an identifier, so the receipt never cuts what it states.
+Labels and values swap sides for a right to left language. The preview is at most 280 points wide and
+45% of the window high, so both buttons stay in view.
 
 The preview replaces the detail inside the same sheet, so no second Modal opens over the first, which
 iOS refuses while one is still dismissing. Share receipt reads the payment again first
