@@ -1024,15 +1024,36 @@ describe('the steps past the unlock with no navigator', () => {
     expect(promptReads()).toBe(1)
   })
 
-  // An entry from before the mark existed: the unlock writes the mark before it asks for the biometric
-  // (as the Keychain keeps a write), so a biometric unlock never finds the guard at the typed PIN alone.
-  test('a biometric unlock on an entry without the mark writes the mark first, and goes on to Home', async () => {
+  // An entry from before the mark existed, whose mark the boot could not write: the unlock writes the mark
+  // before it asks for the biometric, so a biometric unlock never finds the guard at the typed PIN alone.
+  test('a biometric unlock on an entry without the mark writes the mark before its prompt, and goes on to Home', async () => {
     jest.mocked(activeWalletOwingWords).mockResolvedValue('primary')
+    const order: string[] = []
+    let bootRefused = false
     jest.mocked(Keychain.setGenericPassword).mockImplementation(async (_user, password, options) => {
-      keychain.set(options?.service ?? '', password)
+      const service = options?.service ?? ''
+      if (service === MARK && !bootRefused) {
+        bootRefused = true
+        throw new Error('locked')
+      }
+      if (service === MARK) {
+        order.push('mark')
+      }
+      keychain.set(service, password)
       return false
     })
+    const read = jest.mocked(Keychain.getGenericPassword).getMockImplementation()!
+    jest.mocked(Keychain.getGenericPassword).mockImplementation(async options => {
+      if (options?.service === ENTRY) {
+        order.push('prompt')
+      }
+      return read(options)
+    })
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined)
     const tree = await biometricUnlock()
+    expect(bootRefused).toBe(true)
+    expect(order.indexOf('mark')).toBeGreaterThanOrEqual(0)
+    expect(order.indexOf('mark')).toBeLessThan(order.indexOf('prompt'))
     expect(keychain.get(MARK)).toBe('1')
     expect(allText(tree)).toContain('NAVIGATOR')
     expect(allText(tree)).not.toContain('WORDS')

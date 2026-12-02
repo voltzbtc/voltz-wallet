@@ -117,9 +117,10 @@ function sameBoot(record: Record, clock: { ms: number; boot: string }, wall: num
 // Decided on the boot clock alone, which counts sleep and which nothing can set. A record from another
 // boot, or one ahead of the clock, begins again from now, so a restart never shortens a wait; one the
 // wall clock dates past its window is thrown away instead, so a restart never brings back a wait nobody
-// still asks for, and answers as discarded, never expired, since the wall clock cannot say it ran. Where the platform names its boots, the wall clock can only choose between those two,
-// neither of which opens; where it names none, it can also keep the record (sameBoot). A record read past
-// its window is removed, so no later boot finds it.
+// still asks for, and answers as discarded, never expired, since the wall clock cannot say it ran. Where
+// the platform names its boots, the wall clock can only choose between those two, neither of which
+// opens; where it names none, it can also keep the record (sameBoot). A record read past its window is
+// removed, so no later boot finds it.
 async function phaseNow(): Promise<WaitPhase> {
   const stored = await Keychain.getGenericPassword({ service: WAIT })
   const record = stored === false ? null : parse(stored.password)
