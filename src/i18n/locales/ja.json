@@ -1328,5 +1328,23 @@
     "wordsReadFailed": "この端末がリカバリーフレーズをどう保護しているか確認できなかったため、何も表示していません。もう一度お試しください。",
     "biometricReadFailed": "この端末が生体認証をどう保護しているか確認できなかったため、何もオンにしていません。もう一度お試しください。",
     "writeFailed": "この端末に待機を保存できませんでした。もう一度お試しください。"
+  },
+  "receipt": {
+    "share": "受領書を共有",
+    "sent": "支払いを送信しました",
+    "received": "支払いを受け取りました",
+    "madeOn": "作成日時",
+    "line": "{{label}}：{{value}}",
+    "shareImage": "画像を共有",
+    "shareText": "テキストで共有",
+    "failed": "受領書を作成できませんでした。もう一度お試しください。",
+    "checkFailed": "今は支払いを確認できませんでした。もう一度お試しください。",
+    "cardLabel": "受領書。{{title}}、{{amount}}",
+    "output": "出力",
+    "tokenTx": "トランザクションハッシュ",
+    "checkAt": "確認先",
+    "qrProof": "QRコードには請求書と支払いの証明が含まれます。",
+    "qrMempool": "QRコードで mempool.space の取引を開きます。",
+    "qrSparkscan": "QRコードで Sparkscan の取引を開きます。"
   }
 }

@@ -76,6 +76,7 @@ src/
     tokens.ts assets.ts known Spark tokens, the Home asset list and its order
     history.ts payment.ts   history model, grouping, date and time formatting
     paymentNotice.ts    what an in-app payment notice says: the record's rail, the asset, the amount
+    receipt.ts          what a payment's receipt may state, from the record alone, and how its lines fit
     conversionNotes.ts      what the SDK quoted for a Convert, read only where it gives nothing else
     lnaddress.ts        lightning address rules (LUD-16)
     bip353.ts           the DNSSEC bridge's one reader: a name's record over DNS-over-HTTPS, proved by native/dnssec
@@ -473,6 +474,7 @@ Checks to run before a pull request are in [CONTRIBUTING.md](CONTRIBUTING.md).
   and the provider's payment webhook
 - [docs/nfc.md](docs/nfc.md), reading a destination from an NFC tag on Send
 - [docs/address-card.md](docs/address-card.md), sharing the lightning address as an image card and as text
+- [docs/receipt.md](docs/receipt.md), the receipt of a completed payment, what it states and what it never does
 - [docs/store-bridge.md](docs/store-bridge.md), the App Store and Google Play bridge and its tests
 - [docs/data-deletion.md](docs/data-deletion.md), deleting a wallet's data at Voltz and the mark that holds it
 - [docs/emergency-exit.md](docs/emergency-exit.md), moving funds on-chain without the operators

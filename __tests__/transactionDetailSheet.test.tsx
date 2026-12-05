@@ -500,7 +500,8 @@ describe('technical details', () => {
   test('a Bitcoin payment keeps the explorer on the first level, outside the fold', async () => {
     const tree = await render({ ...PAID, method: 'bitcoin', txId: 'c'.repeat(64) })
 
-    expect(tree.root.findAllByType(GradientButton).map(n => n.props.label)).toEqual(['View in explorer'])
+    // Share receipt sits beside it, since a completed payment has a receipt.
+    expect(tree.root.findAllByType(GradientButton).map(n => n.props.label)).toEqual(['Share receipt', 'View in explorer'])
     expect(shown(tree)).not.toContain('Transaction ID')
   })
 

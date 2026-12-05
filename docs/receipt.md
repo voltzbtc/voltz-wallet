@@ -1,0 +1,92 @@
+# Payment receipt
+
+Share receipt on the detail of a completed payment turns what the SDK recorded into a portrait PNG
+and a text, for a chat. Android draws the whole window with `FLAG_SECURE`, so no screenshot of a
+payment exists there; the receipt is the one way to show one as an image.
+
+## What it states
+
+`src/wallet/receipt.ts` builds the receipt from a `HistoryItem` and nothing else: the direction, the
+amount in the asset's own unit (sats, or a token the app knows by identifier, under its own ticker),
+the fee of a send above zero, the date the payment was made, the network, the destination of a send
+when the record holds a readable one (a lightning address, or the address an on-chain send paid), and
+the identifiers in full.
+
+It never states a figure in a local currency, since the record keeps no rate of the hour, nor a
+balance, a note, a comment, a success message or a contact name.
+
+What proves the payment, printed on the image in the monospace face and repeated in the text:
+
+- **Lightning send.** The preimage, labelled Proof of payment, only when it hashes to the payment
+  hash, and the payment hash. A hash and a preimage alone prove nothing, since anyone can hash a
+  random preimage; the signed BOLT11 invoice ties that hash to the payee and the amount. The invoice
+  is too long to print, so it goes in the text and in the QR, together with the preimage.
+- **On-chain send.** The txid, with the address and the output that pays it as rows, and a
+  mempool.space link in the text and the QR.
+- **Token send.** The token transaction hash and a Sparkscan link
+  (`https://sparkscan.io/tx/<hash>?network=mainnet`, the site's own link format). Tokens stay visible
+  there with private mode on.
+- **Spark BTC send.** No public proof exists: private mode hides BTC transfers from Sparkscan. The
+  transfer's id is printed as Payment ID, never called proof, and there is no QR or link.
+
+The explorers are fixed public ones, never the explorer chosen in settings, which may be a host of
+the person's own. The app prints the links and never opens or fetches them.
+
+- **Pending, failed, conversions.** No receipt. Neither for a leg a pool sent back, a payment that
+  crossed to or from another chain (the provider reports its delivery, not the SDK), nor a token whose
+  identifier the app does not know, since a ticker proves nothing.
+- **A receive** names nothing that leads to the receiving wallet: no invoice of its own, no Spark
+  transfer id, no token transaction and no deposit txid, which an explorer resolves to the wallet's
+  Spark or static deposit address. Only a Lightning payment hash stays, which no explorer resolves,
+  and there is no QR.
+- **The date** is `Payment.timestamp`, which the binding documents as when the payment was created.
+  It reads "Made on", never as a confirmation.
+- **On-chain sends** read "Payment sent". In the SDK (0.29.0, `models/adaptors.rs`) a withdrawal is
+  `Completed` once its transfer completed and the provider accepted the payout
+  (`CoopExitAcceptance::Accepted`), which starts at `CompleteRequestReceived`, before the transaction
+  is broadcast. So `Completed` says neither broadcast nor confirmed, and the receipt says neither.
+  `detailEnrichment` maps the withdrawal's `destinationAddress` and `vout` on sends only.
+- **A send's own identifiers lead to the sender.** A Spark transfer id or a token hash shows the
+  sender's Spark address on an explorer, and a txid shows the transaction's change; the person sees
+  them in the preview before choosing to share.
+
+## How it is drawn and shared
+
+`ReceiptCard` is one `Svg`, laid out as a 360 point wide screen drawn at 3x: 1080 pixels wide and as
+tall as what it holds (`receiptCardLayout`). It draws the Voltz wordmark in the brand orange, the
+direction and the amount, one list of rows (the side by side rows, then the identifiers, a label over
+the value split into lines of equal length in the monospace face, with the app's row padding and
+hairline), and the QR on its white frame with a line saying what it holds. Every space between two
+parts is a step of `space` or `rhythm` (`RECEIPT_GAPS`): the content margin `space.xl` on every side,
+the mark as the header (`headerToContent`), the direction and amount as a title group
+(`titleToSubtitle`, then `titleToContent`), a label and its value as one group (`space.sm`), the QR a
+section after the list (`rhythm.section`), its frame padded like the app's `qrFrame` (`space.md`).
+`__tests__/receiptShare.test.tsx` holds every one. The QR is at least 160 points and gives each module
+two points, so a long invoice still scans; the proof QR uses level L to leave it room, and an invoice
+too long for any QR goes in the text alone. A row value too long for its line shrinks to the caption
+size, and one that still does not fit beside its label, such as an on-chain address, goes under the
+label in full in the monospace face, like an identifier, so the receipt never cuts what it states.
+Labels and values swap sides for a right to left language. The preview is at most 280 points wide and
+45% of the window high, so both buttons stay in view.
+
+The preview replaces the detail inside the same sheet, so no second Modal opens over the first, which
+iOS refuses while one is still dismissing. Share receipt reads the payment again first
+(`sparkGetPayment`) and draws only a payment that is still completed; a read that fails, or does not
+answer within 10 s, draws nothing and says so, and an answer that arrives after the sheet moved to
+another payment or closed is dropped.
+
+The PNG goes through the address card's path (`shareCardImage` in `src/wallet/addressCard.ts`, with
+the `voltz-receipt-` prefix): a file of its own in `Caches/share`, the system share sheet on iOS and
+`NativeVoltzShare` on Android, the iOS copy at the export size, a 5 s limit on the drawing. Each share
+removes every image an earlier one left, receipts and address cards alike. Nothing goes through the
+network. See [address-card.md](address-card.md).
+
+## Not measured yet
+
+- The PNG on a device, on both platforms, and Arabic, Hebrew, Urdu, Hindi and Thai inside the `Svg`,
+  the same open point as the address card.
+- `fitRowValue` and the identifier lines estimate glyph widths (0.6 em, a full em for wide scripts);
+  a real font can run wider, which the device run checks.
+- A phone scanning the QR from another phone's screen, for a long invoice.
+- That a Spark transfer's `Payment.id` is the same on the sender's and the receiver's record. The SDK
+  sets it from the transfer's own id (`adaptors.rs`, `id: transfer.id`), which is read, not measured.

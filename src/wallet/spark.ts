@@ -3882,6 +3882,7 @@ export function successActionOf(action: SuccessActionProcessed | undefined): His
 function detailEnrichment(p: Payment): Pick<
   HistoryItem,
   | 'txId'
+  | 'vout'
   | 'description'
   | 'destination'
   | 'lnAddress'
@@ -3912,8 +3913,11 @@ function detailEnrichment(p: Payment): Pick<
       successAction: successActionOf(pay?.processedSuccessAction),
     }
   }
+  // An on-chain send names the address it paid; a deposit's details have no address, and the one it
+  // reached is the wallet's own.
   if ('txId' in inner) {
-    return { txId: inner.txId }
+    const paid = sent && 'destinationAddress' in inner ? inner.destinationAddress || undefined : undefined
+    return { txId: inner.txId, ...(paid ? { destination: paid, vout: inner.vout } : {}) }
   }
   if ('invoiceDetails' in inner) {
     const invoice = inner.invoiceDetails?.invoice

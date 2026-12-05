@@ -13,6 +13,7 @@ import { GradientButton } from '../src/components/GradientButton'
 import {
   CARD_DIR,
   CARD_PREFIX,
+  RECEIPT_PREFIX,
   CARD_SIZE,
   cardAddressFontSize,
   cardExportSize,
@@ -269,6 +270,17 @@ describe('the PNG', () => {
     expect(second).not.toBe(first)
     expect(await cards()).toEqual([second])
     expect(await RNFS.readFile(second)).toBe('AAAA')
+  })
+
+  test('a receipt shares from the same folder, and each share removes the image the other kind left', async () => {
+    onAndroid()
+    await shareCardImage(PNG, ADDRESS, 'title')
+    await shareCardImage('AAAA', 'receipt', 'title', RECEIPT_PREFIX)
+    const [card, receipt] = shareSheet.shared().map(entry => entry.path)
+    expect(receipt.startsWith(`${CARD_DIR}/${RECEIPT_PREFIX}`)).toBe(true)
+    expect(await RNFS.exists(card)).toBe(false)
+    await shareCardImage(PNG, ADDRESS, 'title')
+    expect(await RNFS.exists(receipt)).toBe(false)
   })
 
   test('removes nothing but its own cards', async () => {
