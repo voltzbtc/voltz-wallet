@@ -478,6 +478,8 @@
     "lnMoveFailed": "No se pudo mover la dirección.",
     "lnMoveNotAllowed": "Esa billetera no está permitida en este dominio.",
     "lnChange": "Cambiar dirección",
+    "lnPayLink": "Enlace de pago",
+    "lnChangedLink": "Dirección cambiada. Copia el nuevo enlace de abajo y actualízalo donde compartiste el anterior.",
     "lnManageHint": "Tu dirección Lightning fija. Compártela una vez, recibe siempre. Puedes cambiar el nombre de usuario.",
     "asset": "Activo",
     "chooseAsset": "Elegir activo",
@@ -497,6 +499,7 @@
     "lnShareText": "Compartir como texto",
     "lnShareInvite": "Págame en bitcoin",
     "lnShareMessage": "Págame en bitcoin a {{address}}",
+    "lnShareMessageLink": "Págame en bitcoin a {{address}} o con el enlace {{link}}",
     "lnShareCardLabel": "Tarjeta con {{address}} y su código QR",
     "lnShareFailed": "No se ha podido compartir la tarjeta. Inténtalo de nuevo.",
     "lnSeePrice": "Ver el precio",
@@ -532,7 +535,8 @@
     "dollarMinimum": "Por debajo de {{amount}} sats se queda en bitcoin.",
     "lnChangeTitle": "¿Cambiar tu dirección?",
     "lnChangeWarning": "{{address}} deja de recibir en cuanto cambies. El nombre queda reservado para esta billetera, y la dirección solo se puede cambiar una vez al día.",
-    "lnChangeWarningUnread": "Tu dirección actual deja de recibir en cuanto cambies. El nombre queda reservado para esta billetera, y la dirección solo se puede cambiar una vez al día.",
+    "lnChangeWarningLink": "{{address}} y su enlace dejan de recibir en cuanto cambies. Actualízalos donde los hayas compartido. El nombre queda reservado para esta billetera, y la dirección solo se puede cambiar una vez al día.",
+    "lnChangeWarningUnread": "Tu dirección actual y cualquier enlace a ella dejan de recibir en cuanto cambies. Actualízalos donde los hayas compartido. El nombre queda reservado para esta billetera, y la dirección solo se puede cambiar una vez al día.",
     "lnChangeConfirm": "Continuar"
   },
   "send": {

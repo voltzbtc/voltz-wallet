@@ -474,6 +474,8 @@
     "lnMoveFailed": "The address could not be moved.",
     "lnMoveNotAllowed": "That wallet is not allowed on this domain.",
     "lnChange": "Change address",
+    "lnPayLink": "Payment link",
+    "lnChangedLink": "Address changed. Copy the new link below and update it wherever you shared the old one.",
     "lnManageHint": "Your fixed Lightning address. Share it once, receive anytime. You can change the username.",
     "asset": "Asset",
     "chooseAsset": "Choose asset",
@@ -493,6 +495,7 @@
     "lnShareText": "Share as text",
     "lnShareInvite": "Pay me in bitcoin",
     "lnShareMessage": "Pay me in bitcoin at {{address}}",
+    "lnShareMessageLink": "Pay me in bitcoin at {{address}} or through {{link}}",
     "lnShareCardLabel": "Card with {{address}} and its QR code",
     "lnShareFailed": "Could not share the card. Try again.",
     "lnSeePrice": "See the price",
@@ -528,7 +531,8 @@
     "dollarMinimum": "Below {{amount}} sats it stays in bitcoin.",
     "lnChangeTitle": "Change your address?",
     "lnChangeWarning": "{{address}} stops receiving as soon as you change. The name stays reserved for this wallet, and the address can change only once a day.",
-    "lnChangeWarningUnread": "Your current address stops receiving as soon as you change. The name stays reserved for this wallet, and the address can change only once a day.",
+    "lnChangeWarningLink": "{{address}} and its link stop receiving as soon as you change. Update them wherever you shared them. The name stays reserved for this wallet, and the address can change only once a day.",
+    "lnChangeWarningUnread": "Your current address and any link to it stop receiving as soon as you change. Update them wherever you shared them. The name stays reserved for this wallet, and the address can change only once a day.",
     "lnChangeConfirm": "Continue"
   },
   "send": {

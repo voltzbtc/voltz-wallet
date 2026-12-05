@@ -9,11 +9,14 @@ import {
   probeLightningAddress,
   verifyLightningAddress,
   normalizeUsername,
+  validateNewUsername,
   validateUsername,
   randomUsername,
   buildRegistrationMessage,
   buildRegistrationBody,
   defaultAddressDescription,
+  payLinkFor,
+  shownLink,
 } from '../src/wallet/lnaddress'
 
 describe('normalizeUsername', () => {
@@ -110,6 +113,30 @@ describe('validateUsername', () => {
     expect(validateUsername('cafe')).toBe(true)
     expect(validateUsername('café')).toBe(false)
     expect(validateUsername('джондо')).toBe(false)
+  })
+
+  it('keeps a stray dot valid in another server\'s address', () => {
+    for (const name of ['.x', 'x.', 'x..y']) expect(validateUsername(name)).toBe(true)
+  })
+})
+
+describe('validateNewUsername', () => {
+  it('accepts a name the gateway registers', () => {
+    for (const name of ['a.b', 'a.b.c', 'a-b', 'a_b', 'a', 'Alice.Bob', ' alice ']) {
+      expect(validateNewUsername(name)).toBe(true)
+    }
+  })
+
+  it('refuses a dot at either end and two in a row, as the gateway does', () => {
+    for (const name of ['.x', 'x.', 'x..y', '.', '..', '...', '.x.', ' x. ', 'X..Y']) {
+      expect(validateNewUsername(name)).toBe(false)
+    }
+  })
+
+  it('refuses what the LUD-16 shape refuses', () => {
+    for (const name of ['', 'a b', 'café', 'a'.repeat(65)]) {
+      expect(validateNewUsername(name)).toBe(false)
+    }
   })
 })
 
@@ -210,6 +237,78 @@ describe('generated names stay inside the shape the gateway calls free', () => {
     for (let i = 0; i < 200; i++) {
       expect(randomUsername()).toMatch(GATEWAY_SHAPE)
     }
+  })
+})
+
+// Only a name on the shared domain has a page on the site, and the link is built from the name alone,
+// so nothing an address carries can point it at another host or another path.
+describe('payLinkFor', () => {
+  test.each([
+    ['swiftotter42@usevoltz.app', 'https://www.usevoltz.app/@swiftotter42'],
+    ['Maria@UseVoltz.App', 'https://www.usevoltz.app/@maria'],
+    ['a.b-c_d@usevoltz.app', 'https://www.usevoltz.app/@a.b-c_d'],
+    ['a.b@usevoltz.app', 'https://www.usevoltz.app/@a.b'],
+    ['a..b@usevoltz.app', 'https://www.usevoltz.app/@a..b'],
+    [`${'a'.repeat(64)}@usevoltz.app`, `https://www.usevoltz.app/@${'a'.repeat(64)}`],
+  ])('%s links to its page', (address, link) => {
+    expect(payLinkFor(address)).toBe(link)
+  })
+
+  test.each([
+    '',
+    'maria',
+    'maria@',
+    '@usevoltz.app',
+    'maria@padariadoze.com.br',
+    'maria@x.usevoltz.app',
+    'maria@www.usevoltz.app',
+    'maria@usevoltz.app.evil.com',
+    'maria@usevoltz.application',
+    'maria@usevoltz.app.',
+    'maria@usevoltz.app/p/other',
+    'maria@usevoltz.app ',
+    ' maria@usevoltz.app',
+    'ma ria@usevoltz.app',
+    'a/b@usevoltz.app',
+    '..%2fadmin@usevoltz.app',
+    'maria%2f..@usevoltz.app',
+    'maria?x=1@usevoltz.app',
+    'maria#x@usevoltz.app',
+    'ana+1@usevoltz.app',
+    'josé@usevoltz.app',
+    // KELVIN SIGN, which lowercases to an ASCII k.
+    '\u212Aalice@usevoltz.app',
+    'a@b@usevoltz.app',
+    'evil.com@usevoltz.app@x',
+    // A linkifier ends the link before a final dot, which then opens another name's page.
+    '.@usevoltz.app',
+    '..@usevoltz.app',
+    '...@usevoltz.app',
+    'alice.@usevoltz.app',
+    'a...@usevoltz.app',
+    `${'a'.repeat(65)}@usevoltz.app`,
+  ])('%p has no link', address => {
+    expect(payLinkFor(address)).toBeNull()
+  })
+
+  // The page reads a name's pay request at its LUD-16 URL, which for these names is parsed to another path.
+  test('"." and ".." lose the name in their LUD-16 URL, and other names with dots keep it', () => {
+    const lud16 = (name: string) => new URL(`https://usevoltz.app/.well-known/lnurlp/${name}`).pathname
+    expect(lud16('.')).toBe('/.well-known/lnurlp/')
+    expect(lud16('..')).toBe('/.well-known/')
+    expect(lud16('...')).toBe('/.well-known/lnurlp/...')
+  })
+
+  test('a link resolves to its own page on www, whatever the name', () => {
+    for (const name of ['swiftotter42', 'a..b', 'a.b-c_d']) {
+      const url = new URL(payLinkFor(`${name}@usevoltz.app`)!)
+      expect(url.host).toBe('www.usevoltz.app')
+      expect(url.pathname).toBe(`/@${name}`)
+    }
+  })
+
+  test('a row shows it without its scheme', () => {
+    expect(shownLink('https://www.usevoltz.app/@maria')).toBe('www.usevoltz.app/@maria')
   })
 })
 
