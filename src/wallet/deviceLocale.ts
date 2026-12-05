@@ -21,3 +21,8 @@ export function deviceDateTimePrefs(): DateTimePrefs {
     use24Hour: RNLocalize.uses24HourClock(),
   }
 }
+
+// The phone's region, which orders the providers on Buy. An empty answer orders them as anywhere else.
+export function deviceCountry(): string {
+  return RNLocalize.getCountry() ?? ''
+}

@@ -206,9 +206,12 @@
     "menu": "選單"
   },
   "buy": {
-    "title": "購買比特幣",
-    "subtitle": "以卡片支付。比特幣直接到達你的錢包，非託管。",
-    "cta": "以卡片繼續",
+    "title": "購買",
+    "subtitle": "選擇付款方式。直接到達你的錢包，Voltz 不收取任何費用。",
+    "methodPix": "Pix · 巴西",
+    "methodCard": "卡片 · 多個國家",
+    "leaving": "購買與支援皆由 {{provider}} 負責。",
+    "leavingAt": "購買與支援皆由 {{provider}} 負責，聯絡 {{support}}。",
     "failed": "無法打開購買頁面。"
   },
   "history": {

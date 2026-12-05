@@ -207,9 +207,12 @@
     "menu": "Menu"
   },
   "buy": {
-    "title": "Buy Bitcoin",
-    "subtitle": "Pay with card. Bitcoin lands straight in your wallet, non-custodial.",
-    "cta": "Continue with card",
+    "title": "Buy",
+    "subtitle": "Pick how to pay. It lands straight in your wallet, and Voltz charges nothing.",
+    "methodPix": "Pix · Brazil",
+    "methodCard": "Card · many countries",
+    "leaving": "The purchase and its support are with {{provider}}.",
+    "leavingAt": "The purchase and its support are with {{provider}}, at {{support}}.",
     "failed": "Could not open the purchase."
   },
   "history": {

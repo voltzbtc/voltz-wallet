@@ -208,9 +208,12 @@
     "menu": "Menú"
   },
   "buy": {
-    "title": "Comprar Bitcoin",
-    "subtitle": "Paga con tarjeta. El Bitcoin llega directo a tu billetera, sin custodia.",
-    "cta": "Continuar con tarjeta",
+    "title": "Comprar",
+    "subtitle": "Elige cómo pagar. Llega directo a tu billetera, y Voltz no cobra nada.",
+    "methodPix": "Pix · Brasil",
+    "methodCard": "Tarjeta · muchos países",
+    "leaving": "La compra y la asistencia son con {{provider}}.",
+    "leavingAt": "La compra y la asistencia son con {{provider}}, en {{support}}.",
     "failed": "No se pudo abrir la compra."
   },
   "history": {
