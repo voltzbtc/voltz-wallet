@@ -154,6 +154,8 @@ export function ScanScreen(): React.JSX.Element {
         handled.current = false
       } else if (kind === 'lnurlWithdraw') {
         navigation.replace('Redeem', { destination: raw })
+      } else if (kind === 'lnurlAuth') {
+        navigation.replace('Login', { destination: raw })
       } else {
         // Back to a Send that opened the camera, or into this screen's place when none did, so a
         // finished send lands where it started and never on a second Send.
