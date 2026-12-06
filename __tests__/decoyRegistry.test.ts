@@ -12,7 +12,7 @@ import {
 } from '../src/wallet/walletRegistry'
 import { isDecoySessionRefuses, setSession } from '../src/wallet/session'
 
-// R1: the list as the session sees it. The file is the same in both sessions, and nothing done in the
+// The list as the session sees it (R1). The file is the same in both sessions, and nothing done in the
 // decoy session writes another wallet into or out of it, or moves its pointer (I2).
 
 const FILE = `${RNFS.DocumentDirectoryPath}/wallets.json`
@@ -47,7 +47,7 @@ describe('the full session', () => {
 describe('the decoy session', () => {
   beforeEach(() => setSession({ kind: 'decoy', wallet: 'w_d' }))
 
-  // I1 at the list: every screen reads loadRegistry.
+  // Every screen reads loadRegistry, which holds I1 at the list.
   it('sees the decoy wallet alone, as the active one, while the file stays whole', async () => {
     expect(await loadRegistry()).toEqual({ wallets: [D], active: 'w_d' })
     expect(await getActiveWalletId()).toBe('w_d')
@@ -57,7 +57,7 @@ describe('the decoy session', () => {
   it('sees no wallet once the list no longer names the decoy, and still never another as active', async () => {
     await RNFS.writeFile(FILE, JSON.stringify({ wallets: [A, B], active: 'w_a' }), 'utf8')
     expect(await loadRegistry()).toEqual({ wallets: [], active: null })
-    // Never null: callers fall back to the primary id, which may be another wallet.
+    // Never null, since callers fall back to the primary id, which may be another wallet.
     expect(await getActiveWalletId()).toBe('w_d')
   })
 
@@ -67,7 +67,7 @@ describe('the decoy session', () => {
     await expect(getActiveWalletId()).rejects.toThrow()
   })
 
-  // I2: the pointer on disk.
+  // The pointer on disk stays where it was (I2).
   it('makes the decoy wallet active without writing, and refuses any other', async () => {
     await setActiveWallet('w_d')
     expect(await fileNow()).toEqual(onDisk)

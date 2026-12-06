@@ -2,7 +2,8 @@ import React, { useEffect, useRef, useState } from 'react'
 import { Animated, Pressable, StyleSheet, View } from 'react-native'
 import { Text } from '../components/Text'
 import { useTranslation } from 'react-i18next'
-import { clearPinFailures, enterPin, pinWaitLeft, type PinEntry } from '../wallet/pin'
+import { clearPinFailures, enterPin, pinWaitLeft, type PinAccept, type PinEntry } from '../wallet/pin'
+import type { Session } from '../wallet/session'
 import { formatClock } from '../wallet/clock'
 import {
   getBiometryKind,
@@ -38,9 +39,17 @@ type Props =
   // `setup` picks the first-step title, where 'change' reads "new PIN" after the current one verifies.
   // A rejected onDone is the write failing: the screen says so and Try again repeats the same PIN.
   | { mode: 'set'; setup?: 'create' | 'change'; onDone: (pin: string) => void | Promise<void> }
-  // `enter` hands back the PIN typed on the keypad, or '' after a biometric unlock. `onForgot` draws
-  // the way out, for the boot lock alone: past it the app is open, and every other gate has a way back.
-  | { mode: 'enter'; biometrics?: boolean; onDone: (pin: string) => void | Promise<void>; onForgot?: () => void }
+  // `enter` hands back the PIN typed on the keypad, or '' after a biometric unlock, and for a typed PIN
+  // the session it opens. `accept` says which PINs open (wallet/pin.ts, enterPin), either by default.
+  // `onForgot` draws the way out, for the boot lock alone: past it the app is open, and every other gate
+  // has a way back.
+  | {
+      mode: 'enter'
+      biometrics?: boolean
+      accept?: PinAccept
+      onDone: (pin: string, opens?: Session) => void | Promise<void>
+      onForgot?: () => void
+    }
 
 function PinKey({
   label,
@@ -259,7 +268,7 @@ export function PinScreen(props: Props): React.JSX.Element {
     }
 
     checking.current = true
-    const entry: PinEntry | null = await enterPin(pin).catch((err: unknown) => {
+    const entry: PinEntry | null = await enterPin(pin, props.accept).catch((err: unknown) => {
       console.warn(`pin not checked: ${(err as Error)?.message ?? String(err)}`)
       return null
     })
@@ -279,7 +288,7 @@ export function PinScreen(props: Props): React.JSX.Element {
     // Dropped once the wait the answer started is set, so no digit lands between the two.
     checking.current = false
     if (entry?.ok) {
-      props.onDone(pin)
+      props.onDone(pin, entry.opens)
     }
   }
 
