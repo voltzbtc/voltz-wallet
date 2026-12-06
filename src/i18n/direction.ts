@@ -61,7 +61,19 @@ export function holdDirection(text: string): string {
 // site remembering to. By name rather than for every value: a DNS value, a key or a payment reference
 // also leaves through Share and mail, where an invisible isolate would break a paste. A value already
 // held by its caller is left as it is.
-const MONEY_PLACEHOLDERS: ReadonlySet<string> = new Set(['amount', 'price', 'min', 'max', 'fee', 'sats', 'change', 'fiat'])
+const MONEY_PLACEHOLDERS: ReadonlySet<string> = new Set([
+  'amount',
+  'price',
+  'min',
+  'max',
+  'fee',
+  'sats',
+  'change',
+  'fiat',
+  'limit',
+  'limitNow',
+  'sent',
+])
 
 export function holdMoneyPlaceholder(value: unknown, placeholder: string | undefined, rtl: boolean): unknown {
   if (!rtl || typeof value !== 'string' || placeholder === undefined || !MONEY_PLACEHOLDERS.has(placeholder)) {
