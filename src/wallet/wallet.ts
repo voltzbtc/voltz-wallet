@@ -38,6 +38,7 @@ import { clearUnconfirmed, countUnconfirmed, markUnconfirmed } from './backupMar
 import { deletePin } from './pin'
 import { disableBiometricUnlock } from './biometrics'
 import { forgetGuard } from './securityWait'
+import { forgetStreet } from './streetGuard'
 import { forgetCreatedWallet, noteCreatedWallet } from './wordsGuard'
 import { isUnreadableFile } from './durableFile'
 import { emergencyExitLive } from './emergencyExit'
@@ -627,6 +628,9 @@ async function eraseEverything(): Promise<void> {
   })
   await disableBiometricUnlock()
   await forgetGuard()
+  // The setting goes before the ledger inside forgetStreet, so a cut erase never leaves the protection
+  // on over a ledger that no longer counts what was sent.
+  await forgetStreet()
   await deletePin()
 }
 

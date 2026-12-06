@@ -66,8 +66,8 @@ function parseSetting(text: string): Street | null {
   return null
 }
 
-// Never rejects: a Keychain that refuses the read and an entry that does not parse both answer
-// `unreadable`, which every reader takes as on.
+// A Keychain that refuses the read and an entry that does not parse both answer `unreadable`, never a
+// rejection, and every reader takes that as on.
 export async function readStreetSetting(): Promise<Street> {
   let stored: false | { password: string }
   try {

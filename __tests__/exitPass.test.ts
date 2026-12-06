@@ -243,7 +243,7 @@ describe('building an exit', () => {
     mocked.recover.mockResolvedValue(recoveryOf({ fundingInputs: [] }))
     const answer = await startExit('primary', DESTINATION, quoted(plain), clock)
     expect(answer.kind).toBe('started')
-    expect(mocked.recover).toHaveBeenCalledWith(plain)
+    expect(mocked.recover).toHaveBeenCalledWith(plain, undefined, { approval: undefined })
     expect(chainRelay.readFunding).not.toHaveBeenCalled()
     expect(withExitFeeSecret).not.toHaveBeenCalled()
     expect(exitFeeAddress).not.toHaveBeenCalled()
