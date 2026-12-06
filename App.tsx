@@ -32,7 +32,7 @@ import { addFirstPasskeyWallet, addFirstWallet, settleActiveWallet } from './src
 import { activeWalletOwingWords, passkeyOffered, passkeyWordsOwed, type PasskeyWallet } from './src/wallet/passkey'
 import { getActiveWalletId } from './src/wallet/walletRegistry'
 import { SUPPORT_EMAIL } from './src/wallet/recover'
-import { hasDecoyPin, hasPin, savePin } from './src/wallet/pin'
+import { deleteDecoyPin, hasDecoyPin, hasPin, savePin } from './src/wallet/pin'
 import { currentSession, setSession, type Session } from './src/wallet/session'
 import { onDecoyChanged } from './src/wallet/decoy'
 import { routeLightningUrl } from './src/wallet/deeplink'
@@ -562,7 +562,13 @@ function App(): React.JSX.Element {
     setStage(next)
   }
 
+  // No decoy PIN stands without the real PIN this step creates, so any decoy entry here is one an earlier
+  // install left behind, which the iOS Keychain keeps after the app is deleted. Left, it would turn the
+  // lock's biometric off, show the decoy as on, and refuse a first PIN equal to it on every Try again.
+  // It goes before the PIN is saved, and a delete that fails saves nothing: the step says the PIN was not
+  // saved, and Try again deletes again before it saves.
   async function persistPin(pin: string) {
+    await deleteDecoyPin()
     await savePin(pin)
     setUnlockedOnce(true)
     const gen = lockGen.current
