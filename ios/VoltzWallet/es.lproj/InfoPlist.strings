@@ -1,4 +1,4 @@
-"NSFaceIDUsageDescription" = "Usa Face ID para desbloquear tu billetera Voltz y para confirmar que eres tú antes de ver tu frase de recuperación.";
+"NSFaceIDUsageDescription" = "Usa Face ID para desbloquear tu billetera Voltz, para confirmar que eres tú antes de ver tu frase de recuperación y para aprobar envíos por encima de tu límite de protección en la calle.";
 "NSCameraUsageDescription" = "Voltz usa la cámara para escanear códigos QR de pago y para hacer una foto de una cartera.";
 "NSPhotoLibraryUsageDescription" = "Voltz usa tus fotos para poner una imagen a una billetera.";
 "NSPhotoLibraryAddUsageDescription" = "Voltz añade la tarjeta de tu dirección a tus fotos cuando eliges guardarla.";
