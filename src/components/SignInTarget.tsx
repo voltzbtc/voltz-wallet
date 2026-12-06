@@ -103,7 +103,7 @@ export function SignInFacts({ domain, wallet = null }: FactsProps): React.JSX.El
   const { t } = useTranslation()
   const { accent } = useAccent()
   return (
-    <View style={styles.stretch}>
+    <View style={styles.column}>
       <Card padding="inset">
         <Row pad="default" gap="md" divider>
           <TabIcon name="key" color={accent} size={ROW_ICON} />
@@ -151,7 +151,7 @@ export function SignInFacts({ domain, wallet = null }: FactsProps): React.JSX.El
 // The head's and the card's shape while the read is out, so nothing moves when it answers.
 export function SignInSkeleton(): React.JSX.Element {
   return (
-    <View style={styles.stretch} testID="sign-in-reading">
+    <View style={styles.column} testID="sign-in-reading">
       <View style={styles.head}>
         <Skeleton width={BADGE} height={BADGE} borderRadius={radius.full} />
         <View style={styles.names}>
@@ -185,8 +185,8 @@ const styles = StyleSheet.create({
   bar: {
     alignSelf: 'center',
   },
-  stretch: {
-    alignSelf: 'stretch',
+  // Width comes from the screen's stack, which stretches what it holds.
+  column: {
     gap: space.lg,
   },
   fill: {

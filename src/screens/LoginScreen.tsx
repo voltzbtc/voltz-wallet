@@ -279,7 +279,9 @@ function LoginFlow({ destination }: { destination: string | undefined }): React.
           <SignInFacts domain={request.domain} wallet={wallet} />
         </View>
       ) : (
-        <SignInSkeleton />
+        <View style={styles.stack}>
+          <SignInSkeleton />
+        </View>
       )}
     </Screen>
   )
