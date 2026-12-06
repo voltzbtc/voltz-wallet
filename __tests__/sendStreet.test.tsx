@@ -193,7 +193,7 @@ describe('over the limit (A6, A7)', () => {
   test('the review says why the biometric is asked, and Confirm carries its mark', async () => {
     const tree = await toReview()
     expect(texts(tree)).toContain(caption())
-    expect(button(tree, i18n.t('send.confirm'))?.props.icon).toBeTruthy()
+    expect(button(tree, i18n.t('send.confirm'))?.props.icon?.props.name).toBe('faceid')
     expect(sparkStreetCheck).toHaveBeenCalledWith('oc1', 'medium')
   })
 
@@ -363,6 +363,7 @@ describe('the biometric word', () => {
     jest.mocked(approveSend).mockResolvedValue(null)
     const tree = await toReview()
     expect(texts(tree)).toContain(i18n.t(STREET_CAPTION.fingerprint))
+    expect(button(tree, i18n.t('send.confirm'))?.props.icon?.props.name).toBe('fingerprint')
     await press(tree, i18n.t('send.confirm'))
     expect(texts(tree)).toContain(i18n.t(STREET_NOT_SENT.fingerprint))
   })

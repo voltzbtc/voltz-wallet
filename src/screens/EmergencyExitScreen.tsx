@@ -816,7 +816,7 @@ export function EmergencyExitScreen(): React.JSX.Element {
                 label={t(
                   needed > 0 ? 'emergencyExit.continue' : streetRetry ? 'common.retry' : 'emergencyExit.start',
                 )}
-                icon={needed === 0 && streetRetry ? streetBiometry.icon : undefined}
+                icon={needed === 0 && streetRetry ? <TabIcon name={streetBiometry.icon} color={colors.onPrimary} size={18} /> : undefined}
                 loading={busy}
                 onPress={() => (needed > 0 ? toFunding(quoted) : start(quoted))}
               />
@@ -867,7 +867,7 @@ export function EmergencyExitScreen(): React.JSX.Element {
             <ErrorBox message={error} style={styles.error} />
             <GradientButton
               label={t(streetRetry ? 'common.retry' : 'emergencyExit.start')}
-              icon={streetRetry ? streetBiometry.icon : undefined}
+              icon={streetRetry ? <TabIcon name={streetBiometry.icon} color={colors.onPrimary} size={18} /> : undefined}
               loading={busy}
               disabled={!enough}
               onPress={() => start(quoted)}

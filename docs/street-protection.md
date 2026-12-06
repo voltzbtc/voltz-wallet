@@ -49,6 +49,22 @@ The screens read the same decision before the tap, through `sparkStreetCheck(han
 answering `{ ask: false } | { ask: true; reason; key }`. The precheck decides when to ask; the confirm
 is the guarantee. Each confirm takes the approval in its last argument, `{ approval }`.
 
+## The screens
+
+Send's review and the refund's review read the precheck only to show a line above Confirm saying why
+the biometric is asked, and to mark the button with it; in flight or failed they show nothing. The
+press runs its own precheck, asks `approveSend` with that key and hands the approval to the confirm,
+with the same on-chain tier, since the fee is part of the key. A precheck that fails at the press asks
+nothing and leaves the decision to the confirm's gate, which refuses without an approval. A cancelled
+or failed biometric, or a confirm the gate refused (`streetCheck`), says nothing was sent and turns the
+button into Try again on the same handle; no other failure says so. The exit asks through `startExit`'s
+`approve` and says nothing was moved. No refusal leads to the PIN. The copy names Face ID only on an
+iPhone that unlocks with a face, the fingerprint by name, and biometrics otherwise
+(`hooks/useStreetBiometry.ts`).
+
+A store purchase paid in sats, which only a development build with `direct` makes (`purchase.ts`), does
+not ask yet, so over the limit its confirm is refused with `StreetCheckNeeded`.
+
 ## What a send counts
 
 - A send in sats counts its amount and fee; with fees included the amount already holds the fee.

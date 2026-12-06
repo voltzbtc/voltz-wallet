@@ -1,8 +1,6 @@
-import React, { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Platform } from 'react-native'
-import { TabIcon } from '../components/TabIcon'
 import { getBiometryKind, type BiometryKind } from '../wallet/biometrics'
-import { colors } from '../theme'
 
 // The word street protection's copy names the biometric with. Face ID is Apple's name, so a face on
 // Android takes the plain word, as does a kind that is not read yet or could not be read.
@@ -36,8 +34,9 @@ export const STREET_NOT_MOVED: Record<StreetWord, string> = {
 }
 
 // The biometric's word and the icon a street protection action carries: the face where the phone
-// unlocks with one, the fingerprint otherwise, as PinSettingsScreen picks it.
-export function useStreetBiometry(): { word: StreetWord; icon: React.ReactNode } {
+// unlocks with one, the fingerprint otherwise, as PinSettingsScreen picks it. The screen draws the icon
+// inside its primary button, where onPrimary is the colour content takes.
+export function useStreetBiometry(): { word: StreetWord; icon: 'faceid' | 'fingerprint' } {
   const [kind, setKind] = useState<BiometryKind>(null)
   useEffect(() => {
     let live = true
@@ -55,6 +54,6 @@ export function useStreetBiometry(): { word: StreetWord; icon: React.ReactNode }
   }, [])
   return {
     word: streetWord(kind),
-    icon: <TabIcon name={kind === 'face' ? 'faceid' : 'fingerprint'} color={colors.onPrimary} size={18} />,
+    icon: kind === 'face' ? 'faceid' : 'fingerprint',
   }
 }

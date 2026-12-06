@@ -475,7 +475,7 @@ export function RefundDepositScreen(): React.JSX.Element {
             )}
             <GradientButton
               label={t(streetRetry ? 'common.retry' : 'send.confirm')}
-              icon={streetLine || streetRetry ? streetBiometry.icon : undefined}
+              icon={streetLine || streetRetry ? <TabIcon name={streetBiometry.icon} color={colors.onPrimary} size={18} /> : undefined}
               onPress={confirm}
               loading={busy}
             />
