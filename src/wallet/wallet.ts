@@ -57,6 +57,7 @@ import {
 import {
   ensureRegistered,
   getActiveWalletId,
+  loadAllWallets,
   loadRegistry,
   newWalletId,
   removeWalletEntry,
@@ -238,7 +239,8 @@ export async function addAndActivateWallet(
 ): Promise<string> {
   // The fingerprint covers mnemonic+passphrase, so the entry matches what the SDK connects to.
   const fingerprint = await fingerprintFromMnemonicAsync(mnemonic, passphrase)
-  const { wallets } = await loadRegistry()
+  // The whole list, so words already here under any wallet are found whatever the session shows.
+  const { wallets } = await loadAllWallets()
   const twin = await presentTwinOf(wallets, fingerprint, mnemonic, passphrase)
   if (twin) {
     throw new WalletAlreadyAdded(twin.id, twin.fingerprint)
@@ -278,7 +280,7 @@ export async function addFirstWallet(
   note?: PasskeyNote,
 ): Promise<string> {
   const fingerprint = await fingerprintFromMnemonicAsync(mnemonic, passphrase)
-  const { wallets } = await loadRegistry()
+  const { wallets } = await loadAllWallets()
   const twin = await presentTwinOf(wallets, fingerprint, mnemonic, passphrase)
   await refuseNewForMinor(wallets, fingerprint)
   const id =
@@ -420,7 +422,7 @@ async function repairRegistry(): Promise<Registry> {
 // is written before a seed answers present, so a read that throws leaves the registry as it was and
 // the boot fails closed.
 export async function settleActiveWallet(): Promise<boolean> {
-  const reg = await loadRegistry().then(
+  const reg = await loadAllWallets().then(
     async found => (found.wallets.length === 0 && (await registryRepairPending()) ? repairRegistry() : found),
     (err: unknown) => {
       if (!isUnreadableFile(err)) {
@@ -609,7 +611,7 @@ export function eraseAllWallets(): Promise<void> {
 async function eraseEverything(): Promise<void> {
   // The lock over a running wallet offers the erase too, so the live connection goes first.
   await disconnectSpark().catch(() => undefined)
-  const { wallets } = await loadRegistry()
+  const { wallets } = await loadAllWallets()
   const ids = new Set([
     PRIMARY_ID,
     ...wallets.map(w => w.id),

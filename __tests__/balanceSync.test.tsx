@@ -53,14 +53,19 @@ jest.mock('../src/wallet/seed', () => {
     PRIMARY_ID: 'primary',
   }
 })
-jest.mock('../src/wallet/walletRegistry', () => ({
-  getActiveWalletId: jest.fn(async () => 'wallet-a'),
-  ensureRegistered: jest.fn(async () => undefined),
-  setActiveWallet: jest.fn(async () => undefined),
-  loadRegistry: jest.fn(async () => ({ wallets: [], active: null })),
-  removeWalletEntry: jest.fn(async () => undefined),
-  newWalletId: jest.fn(() => 'wallet-new'),
-}))
+// In the full session the session's view is the whole list, so one mock answers both reads.
+jest.mock('../src/wallet/walletRegistry', () => {
+  const wholeList = jest.fn(async () => ({ wallets: [], active: null }))
+  return {
+    getActiveWalletId: jest.fn(async () => 'wallet-a'),
+    ensureRegistered: jest.fn(async () => undefined),
+    setActiveWallet: jest.fn(async () => undefined),
+    loadRegistry: wholeList,
+    loadAllWallets: jest.fn(() => wholeList()),
+    removeWalletEntry: jest.fn(async () => undefined),
+    newWalletId: jest.fn(() => 'wallet-new'),
+  }
+})
 jest.mock('../src/wallet/deletionMark', () => ({
   clearDeletionMark: jest.fn(async () => undefined),
   clearImportCheck: jest.fn(async () => undefined),

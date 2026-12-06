@@ -49,14 +49,19 @@ jest.mock('../src/wallet/seed', () => ({
   deletePassphraseFor: jest.fn(),
   PRIMARY_ID: 'primary',
 }))
-jest.mock('../src/wallet/walletRegistry', () => ({
-  ensureRegistered: jest.fn(),
-  setActiveWallet: jest.fn(),
-  getActiveWalletId: jest.fn(),
-  loadRegistry: jest.fn().mockResolvedValue({ wallets: [], active: null }),
-  newWalletId: jest.fn(() => 'w_new'),
-  removeWalletEntry: jest.fn(),
-}))
+// One list for both reads: in the full session the session's view is the whole list.
+jest.mock('../src/wallet/walletRegistry', () => {
+  const wholeList = jest.fn().mockResolvedValue({ wallets: [], active: null })
+  return {
+    ensureRegistered: jest.fn(),
+    setActiveWallet: jest.fn(),
+    getActiveWalletId: jest.fn(),
+    loadRegistry: wholeList,
+    loadAllWallets: jest.fn(() => wholeList()),
+    newWalletId: jest.fn(() => 'w_new'),
+    removeWalletEntry: jest.fn(),
+  }
+})
 // Both derivations answer the same id, so only the call record tells which one a flow ran.
 jest.mock('../src/wallet/fingerprint', () => ({
   fingerprintFromMnemonic: jest.fn(() => 'fp123'),

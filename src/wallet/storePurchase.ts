@@ -16,7 +16,7 @@ import {
   type StoreErrorCode,
   type StorePurchase,
 } from './store'
-import { loadRegistry } from './walletRegistry'
+import { loadAllWallets } from './walletRegistry'
 import { retryAtOf } from './lnRefusal'
 import { minorBySignal } from './ageSignal'
 import { deletionRefusal, noteGatewayDeleted } from './deletionMark'
@@ -774,7 +774,7 @@ export function liveStoreContext(): StoreContext {
   return {
     walletId: sparkConnectedWalletId,
     gateway: currentDeps,
-    wallets: async () => (await loadRegistry()).wallets.map(w => w.id),
+    wallets: async () => (await loadAllWallets()).wallets.map(w => w.id),
   }
 }
 

@@ -14,10 +14,18 @@ jest.mock('../src/wallet/seed', () => ({
   listSeedIds: jest.fn(async () => []),
   listPassphraseIds: jest.fn(async () => []),
 }))
+// In the full session the session's view is the whole list, so one mock answers both reads.
 jest.mock('../src/wallet/walletRegistry', () => ({
   ...jest.requireActual('../src/wallet/walletRegistry'),
   getActiveWalletId: jest.fn(async () => 'active'),
   loadRegistry: jest.fn(async () => ({
+    active: 'active',
+    wallets: [
+      { id: 'active', fingerprint: 'aa' },
+      { id: 'other', fingerprint: 'bb' },
+    ],
+  })),
+  loadAllWallets: jest.fn(async () => ({
     active: 'active',
     wallets: [
       { id: 'active', fingerprint: 'aa' },

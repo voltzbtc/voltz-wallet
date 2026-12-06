@@ -29,7 +29,7 @@ import { fingerprintFromMnemonicAsync } from './fingerprint'
 import { asOwnActivity } from './relock'
 import { secureBytes, toHex } from './secureRandom'
 import { PRIMARY_ID } from './seed'
-import { getActiveWalletId, loadRegistry } from './walletRegistry'
+import { getActiveWalletId, loadAllWallets } from './walletRegistry'
 
 type ProviderModule = typeof import('@breeztech/breez-sdk-spark-react-native/passkey-prf-provider')
 
@@ -536,7 +536,7 @@ export async function passkeyEntryFor(id: string): Promise<PasskeyEntry | null> 
   if (!entry) {
     return null
   }
-  const { wallets } = await loadRegistry()
+  const { wallets } = await loadAllWallets()
   return wallets.find(wallet => wallet.id === id)?.fingerprint === entry.fingerprint ? entry : null
 }
 
