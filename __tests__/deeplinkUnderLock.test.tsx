@@ -74,6 +74,30 @@ it('opens nothing for a link that arrives under the PIN, and opens it once after
   expect(mockNavigate).toHaveBeenCalledTimes(1)
 })
 
+// A site's sign-in button opens keyauth: (LUD-17), which goes to its own screen and waits for the PIN
+// as every link does (I7).
+const KEYAUTH = 'keyauth://stacker.news/api/lnauth?tag=login&k1=00'
+
+it("opens Login for a site's sign-in link, and Send for anything else", () => {
+  mount(false)
+  ReactTestRenderer.act(() => routeLightningUrl(KEYAUTH))
+  ReactTestRenderer.act(() => routeLightningUrl('keyauth://stacker.news/api/lnauth?k1=00'))
+  expect(mockNavigate.mock.calls).toEqual([
+    ['Login', { destination: KEYAUTH }],
+    ['Send', { destination: 'keyauth://stacker.news/api/lnauth?k1=00' }],
+  ])
+})
+
+it('opens nothing for a sign-in link that arrives under the PIN, and opens Login once after the unlock', () => {
+  mount(false)
+  lock(true)
+  ReactTestRenderer.act(() => routeLightningUrl(KEYAUTH))
+  expect(mockNavigate).not.toHaveBeenCalled()
+
+  lock(false)
+  expect(mockNavigate.mock.calls).toEqual([['Login', { destination: KEYAUTH }]])
+})
+
 it('holds a link through a navigator mounted under the PIN', () => {
   mount(true)
   ReactTestRenderer.act(() => routeLightningUrl('lightning:lnbc1early'))

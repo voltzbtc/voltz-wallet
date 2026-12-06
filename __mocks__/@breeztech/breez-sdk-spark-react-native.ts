@@ -78,6 +78,8 @@ export const __sdkInstance = {
   })),
   lnurlPay: jest.fn(async () => ({ payment: { status: 0 }, successAction: undefined })),
   lnurlWithdraw: jest.fn(async () => ({ paymentRequest: 'lnbc0', payment: { status: 0 } })),
+  // LnurlCallbackStatus, read through its tag as the binding's tagged union.
+  lnurlAuth: jest.fn(async () => ({ tag: 'Ok' })),
   listUnclaimedDeposits: jest.fn(async () => ({ deposits: [] })),
   claimDeposit: jest.fn(async () => ({ outcome: { tag: 'Settled', inner: { payment: { status: 0 } } } })),
   refundDeposit: jest.fn(async () => ({ txId: 'refundtx', txHex: '00' })),
