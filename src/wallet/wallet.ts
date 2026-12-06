@@ -35,7 +35,9 @@ import { forgetDollarInviteSeen, forgetDollarMode } from './settings'
 import { clearDomainFor } from './lnurlDomainPref'
 import { forgetDomainAsk, forgetDomainCache } from './domainTier'
 import { clearUnconfirmed, countUnconfirmed, markUnconfirmed } from './backupMark'
-import { deletePin } from './pin'
+import { deleteDecoyPin, deletePin } from './pin'
+import { forgetDecoyOf } from './decoy'
+import { DecoySessionRefuses, currentSession, refuseInDecoy, setSession } from './session'
 import { disableBiometricUnlock } from './biometrics'
 import { forgetGuard } from './securityWait'
 import { forgetStreet } from './streetGuard'
@@ -237,6 +239,7 @@ export async function addAndActivateWallet(
   origin: WalletOrigin = 'drawn',
   note?: PasskeyNote,
 ): Promise<string> {
+  refuseInDecoy('adding a wallet')
   // The fingerprint covers mnemonic+passphrase, so the entry matches what the SDK connects to.
   const fingerprint = await fingerprintFromMnemonicAsync(mnemonic, passphrase)
   // The whole list, so words already here under any wallet are found whatever the session shows.
@@ -279,6 +282,7 @@ export async function addFirstWallet(
   origin: WalletOrigin,
   note?: PasskeyNote,
 ): Promise<string> {
+  refuseInDecoy('adding a wallet')
   const fingerprint = await fingerprintFromMnemonicAsync(mnemonic, passphrase)
   const { wallets } = await loadAllWallets()
   const twin = await presentTwinOf(wallets, fingerprint, mnemonic, passphrase)
@@ -314,6 +318,7 @@ export async function addFirstPasskeyWallet(wallet: PasskeyWallet): Promise<stri
 // its records, so the person is taken to that wallet instead. The note only adds what the entry lacks,
 // and it cannot stop the switch, since the wallet is here either way.
 export async function addPasskeyWallet(wallet: PasskeyWallet): Promise<string> {
+  refuseInDecoy('adding a wallet')
   try {
     const id = await addAndActivateWallet(wallet.mnemonic, undefined, passkeyOrigin(wallet), wallet.note)
     // Only a wallet this add wrote may show its words without the guard; one already here may not.
@@ -350,8 +355,13 @@ export function onActiveWalletChanged(cb: (id: string) => void): () => void {
 // unmarked. The boot's repair of an unreadable list (repairRegistry) writes the pointer with the
 // rebuilt list instead, which no screen hears since none listens before the boot ends. The seed is
 // asked for first: only an answer of absent refuses, and a read that throws propagates, so the
-// pointer never moves on a failed read.
+// pointer never moves on a failed read. In the decoy session only the decoy wallet can be made active,
+// and only in memory (setActiveWallet).
 async function activate(id: string): Promise<void> {
+  const session = currentSession()
+  if (session.kind === 'decoy' && session.wallet !== id) {
+    throw new DecoySessionRefuses('switching to another wallet')
+  }
   if (!(await hasSeedFor(id))) {
     throw new WalletSeedAbsent(id)
   }
@@ -472,7 +482,12 @@ export async function settleActiveWallet(): Promise<boolean> {
 // from the gateway only when they own it and it is not frozen; a member's place on one is chosen again.
 // Its purchase proofs are kept, since they stand for money paid. Its unconfirmed mark goes after the
 // seed: a removal that fails before that leaves the wallet here, and a wallet still here keeps its mark.
+//
+// Refused in the decoy session, whatever the wallet. The decoy PIN goes first when this wallet is the
+// decoy, and a decoy that cannot be read or deleted removes nothing.
 export async function removeWallet(id: string, fingerprint: string): Promise<void> {
+  refuseInDecoy('removing a wallet')
+  await forgetDecoyOf(id)
   // Before the seed goes, so a removal cut in the middle leaves the words able to come back past the
   // age gate. A note that fails costs only that, and never stops the removal.
   await noteHeld(fingerprint).catch((err: unknown) => {
@@ -549,6 +564,7 @@ export async function holdsLiveExit(id: string): Promise<boolean> {
 }
 
 export async function removeWalletById(id: string, fingerprint: string): Promise<void> {
+  refuseInDecoy('removing a wallet')
   // The words open the fee key, and the plan follows only from this wallet, so removing it would strand
   // an exit halfway. An erase takes the plan with everything else, since preparing again on the restored
   // wallet picks the funds up wherever they are.
@@ -566,6 +582,7 @@ export async function removeWalletById(id: string, fingerprint: string): Promise
 // it lands on is the first other one whose seed is on this device. With none, the removal is refused
 // before anything is touched, since the device would be left with no wallet that opens.
 export async function removeActiveWallet(): Promise<void> {
+  refuseInDecoy('removing a wallet')
   const reg = await loadRegistry()
   const activeId = reg.active
   const others = reg.wallets.filter(w => w.id !== activeId)
@@ -608,9 +625,15 @@ export function eraseAllWallets(): Promise<void> {
   return whileSparkErasing(eraseEverything)
 }
 
+// The erase takes every wallet, so it runs in the full session: the decoy session's refusals would stop
+// the way out, and once it has run no wallet is left to hide. The decoy PIN goes before any wallet, so a
+// cut erase leaves the decoy wallet an ordinary one rather than a decoy whose wallet may be gone, and
+// long before the PIN, which goes last.
 async function eraseEverything(): Promise<void> {
+  setSession({ kind: 'full' })
   // The lock over a running wallet offers the erase too, so the live connection goes first.
   await disconnectSpark().catch(() => undefined)
+  await deleteDecoyPin()
   const { wallets } = await loadAllWallets()
   const ids = new Set([
     PRIMARY_ID,
