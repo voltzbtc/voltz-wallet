@@ -871,6 +871,7 @@
   "push": {
     "receivedTitle": "התקבל תשלום",
     "receivedBody": "קיבלת {amount} סאטס",
+    "receivedBodyPlain": "קיבלת תשלום",
     "domainMonthTitle": "נשאר חודש ל־{domain}",
     "domainMonthBody": "חדש באפליקציה כדי שהכתובות שלך ימשיכו לעבוד.",
     "domainWeekTitle": "נשאר שבוע ל־{domain}",
@@ -885,14 +886,18 @@
     "domainReadyBody": "הכתובת שלך יכולה לקבל. הקישו כדי לראות.",
     "lnReceivedTitle": "התקבל תשלום",
     "lnReceivedBody": "קיבלת {amount} סאטס ב-Lightning",
+    "lnReceivedBodyPlain": "קיבלת תשלום ב-Lightning",
     "lnSentTitle": "התשלום נשלח",
     "lnSentBody": "התשלום שלך על סך {amount} סאטס ב-Lightning הושלם",
+    "lnSentBodyPlain": "התשלום שלך ב-Lightning הושלם",
     "lnSendFailedTitle": "התשלום לא עבר",
     "lnSendFailedBody": "תשלום Lightning על סך {amount} סאטס לא הושלם. אפשר לפתוח את Voltz כדי לראות מה מצבו.",
+    "lnSendFailedBodyPlain": "תשלום Lightning לא הושלם. אפשר לפתוח את Voltz כדי לראות מה מצבו.",
     "onchainSentTitle": "התשלום נשלח",
     "onchainSentBody": "התשלום שלך ברשת Bitcoin נשלח",
     "onchainReceivedTitle": "התקבל תשלום",
-    "onchainReceivedBody": "קיבלת {amount} סאטס ברשת Bitcoin"
+    "onchainReceivedBody": "קיבלת {amount} סאטס ברשת Bitcoin",
+    "onchainReceivedBodyPlain": "קיבלת תשלום ברשת Bitcoin"
   },
   "domain": {
     "title": "הדומיין שלי",

@@ -863,6 +863,7 @@
   "push": {
     "receivedTitle": "ได้รับการชำระเงิน",
     "receivedBody": "คุณได้รับ {amount} sats",
+    "receivedBodyPlain": "คุณได้รับการชำระเงิน",
     "domainMonthTitle": "เหลืออีกหนึ่งเดือนสำหรับ {domain}",
     "domainMonthBody": "ต่ออายุในแอปเพื่อให้ที่อยู่ของคุณใช้งานได้ต่อ",
     "domainWeekTitle": "เหลืออีกหนึ่งสัปดาห์สำหรับ {domain}",
@@ -877,14 +878,18 @@
     "domainReadyBody": "ที่อยู่ของคุณรับเงินได้แล้ว แตะเพื่อดู",
     "lnReceivedTitle": "ได้รับการชำระเงิน",
     "lnReceivedBody": "คุณได้รับ {amount} sats ผ่าน Lightning",
+    "lnReceivedBodyPlain": "คุณได้รับการชำระเงินผ่าน Lightning",
     "lnSentTitle": "ส่งการชำระเงินแล้ว",
     "lnSentBody": "การชำระเงิน {amount} sats ผ่าน Lightning ของคุณสำเร็จแล้ว",
+    "lnSentBodyPlain": "การชำระเงินผ่าน Lightning ของคุณสำเร็จแล้ว",
     "lnSendFailedTitle": "การชำระเงินไม่สำเร็จ",
     "lnSendFailedBody": "การชำระเงิน {amount} sats ผ่าน Lightning ยังไม่เสร็จสมบูรณ์ เปิด Voltz เพื่อดูสถานะ",
+    "lnSendFailedBodyPlain": "การชำระเงินผ่าน Lightning ยังไม่เสร็จสมบูรณ์ เปิด Voltz เพื่อดูสถานะ",
     "onchainSentTitle": "ส่งการชำระเงินแล้ว",
     "onchainSentBody": "ส่งการชำระเงินของคุณบนเครือข่าย Bitcoin แล้ว",
     "onchainReceivedTitle": "ได้รับการชำระเงิน",
-    "onchainReceivedBody": "คุณได้รับ {amount} sats ผ่านเครือข่าย Bitcoin"
+    "onchainReceivedBody": "คุณได้รับ {amount} sats ผ่านเครือข่าย Bitcoin",
+    "onchainReceivedBodyPlain": "คุณได้รับการชำระเงินผ่านเครือข่าย Bitcoin"
   },
   "domain": {
     "title": "โดเมนของฉัน",

@@ -867,6 +867,7 @@
   "push": {
     "receivedTitle": "Payment received",
     "receivedBody": "You received {amount} sats",
+    "receivedBodyPlain": "You received a payment",
     "domainMonthTitle": "One month left on {domain}",
     "domainMonthBody": "Renew in the app to keep your addresses working.",
     "domainWeekTitle": "One week left on {domain}",
@@ -881,14 +882,18 @@
     "domainReadyBody": "Your address can receive now. Tap to see it.",
     "lnReceivedTitle": "Payment received",
     "lnReceivedBody": "You received {amount} sats over Lightning",
+    "lnReceivedBodyPlain": "You received a payment over Lightning",
     "lnSentTitle": "Payment sent",
     "lnSentBody": "Your Lightning payment of {amount} sats went through",
+    "lnSentBodyPlain": "Your Lightning payment went through",
     "lnSendFailedTitle": "Payment did not go through",
     "lnSendFailedBody": "A Lightning payment of {amount} sats did not complete. Open Voltz to see where it stands.",
+    "lnSendFailedBodyPlain": "A Lightning payment did not complete. Open Voltz to see where it stands.",
     "onchainSentTitle": "Payment sent",
     "onchainSentBody": "Your payment on the Bitcoin network was sent",
     "onchainReceivedTitle": "Payment received",
-    "onchainReceivedBody": "You received {amount} sats on the Bitcoin network"
+    "onchainReceivedBody": "You received {amount} sats on the Bitcoin network",
+    "onchainReceivedBodyPlain": "You received a payment on the Bitcoin network"
   },
   "domain": {
     "title": "My domain",

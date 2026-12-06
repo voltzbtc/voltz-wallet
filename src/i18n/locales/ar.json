@@ -883,6 +883,7 @@
   "push": {
     "receivedTitle": "تم استلام الدفعة",
     "receivedBody": "لقد استلمت {amount} ساتوشي",
+    "receivedBodyPlain": "لقد استلمت دفعة",
     "domainMonthTitle": "بقي شهر على {domain}",
     "domainMonthBody": "جدّد من التطبيق لتبقى عناوينك تعمل.",
     "domainWeekTitle": "بقي أسبوع على {domain}",
@@ -897,14 +898,18 @@
     "domainReadyBody": "عنوانك يمكنه الاستلام الآن. اضغط للعرض.",
     "lnReceivedTitle": "تم استلام الدفعة",
     "lnReceivedBody": "لقد استلمت {amount} ساتوشي عبر Lightning",
+    "lnReceivedBodyPlain": "لقد استلمت دفعة عبر Lightning",
     "lnSentTitle": "تم إرسال الدفعة",
     "lnSentBody": "اكتملت دفعتك البالغة {amount} ساتوشي عبر Lightning",
+    "lnSentBodyPlain": "اكتملت دفعتك عبر Lightning",
     "lnSendFailedTitle": "لم تتم عملية الدفع",
     "lnSendFailedBody": "لم تكتمل دفعة Lightning بقيمة {amount} ساتوشي. افتح Voltz لمعرفة حالتها.",
+    "lnSendFailedBodyPlain": "لم تكتمل دفعة عبر Lightning. افتح Voltz لمعرفة حالتها.",
     "onchainSentTitle": "تم إرسال الدفعة",
     "onchainSentBody": "تم إرسال دفعتك على شبكة Bitcoin",
     "onchainReceivedTitle": "تم استلام الدفعة",
-    "onchainReceivedBody": "لقد استلمت {amount} ساتوشي عبر شبكة Bitcoin"
+    "onchainReceivedBody": "لقد استلمت {amount} ساتوشي عبر شبكة Bitcoin",
+    "onchainReceivedBodyPlain": "لقد استلمت دفعة عبر شبكة Bitcoin"
   },
   "domain": {
     "title": "نطاقي",

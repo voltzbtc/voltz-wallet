@@ -863,6 +863,7 @@
   "push": {
     "receivedTitle": "支払いを受け取りました",
     "receivedBody": "{amount} sats を受け取りました",
+    "receivedBodyPlain": "支払いを受け取りました",
     "domainMonthTitle": "{domain} は残り1か月です",
     "domainMonthBody": "アプリで更新すると、アドレスをそのまま使えます。",
     "domainWeekTitle": "{domain} は残り1週間です",
@@ -877,14 +878,18 @@
     "domainReadyBody": "アドレスで受け取れます。タップして確認。",
     "lnReceivedTitle": "支払いを受け取りました",
     "lnReceivedBody": "Lightningで {amount} sats を受け取りました",
+    "lnReceivedBodyPlain": "Lightningで支払いを受け取りました",
     "lnSentTitle": "送金が完了しました",
     "lnSentBody": "Lightningでの {amount} sats の送金が完了しました",
+    "lnSentBodyPlain": "Lightningでの送金が完了しました",
     "lnSendFailedTitle": "送金できませんでした",
     "lnSendFailedBody": "Lightningでの {amount} sats の送金が完了しませんでした。Voltz を開いて状況を確認してください。",
+    "lnSendFailedBodyPlain": "Lightningでの送金が完了しませんでした。Voltz を開いて状況を確認してください。",
     "onchainSentTitle": "送金しました",
     "onchainSentBody": "Bitcoinネットワークでの送金を送信しました",
     "onchainReceivedTitle": "支払いを受け取りました",
-    "onchainReceivedBody": "Bitcoinネットワークで {amount} sats を受け取りました"
+    "onchainReceivedBody": "Bitcoinネットワークで {amount} sats を受け取りました",
+    "onchainReceivedBodyPlain": "Bitcoinネットワークで支払いを受け取りました"
   },
   "domain": {
     "title": "自分のドメイン",

@@ -344,3 +344,22 @@ describe('the mark at boot', () => {
     warn.mockRestore()
   })
 })
+
+// The notices' wording depends on whether a decoy PIN exists, so a decoy set or taken away registers
+// again with the wording that now applies.
+test('a decoy PIN set or taken away registers the push wording again, without asking', async () => {
+  const pushToken = require('../src/wallet/pushToken') as typeof import('../src/wallet/pushToken')
+  const register = jest.spyOn(pushToken, 'ensurePushRegistered').mockResolvedValue(false)
+  const { noteDecoyChanged } = require('../src/wallet/decoy') as typeof import('../src/wallet/decoy')
+  const tree = await boot()
+  register.mockClear()
+  await ReactTestRenderer.act(async () => {
+    noteDecoyChanged()
+  })
+  expect(register).toHaveBeenCalledTimes(1)
+  expect(register).toHaveBeenCalledWith(false)
+  ReactTestRenderer.act(() => tree.unmount())
+  noteDecoyChanged()
+  expect(register).toHaveBeenCalledTimes(1)
+  register.mockRestore()
+})

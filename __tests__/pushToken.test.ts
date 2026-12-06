@@ -107,6 +107,42 @@ test('a granted permission leads to a signed registration', async () => {
   expect((await loadRegistration())?.token).toBe('fcm-token-from-device')
 })
 
+// While a decoy PIN exists, or when that cannot be read, no notice this registration words states an
+// amount, for any wallet; the titles stay (D3).
+describe('the wording beside a decoy PIN', () => {
+  const DECOY = 'com.voltz.wallet.pin.decoy'
+  const signed = (): string => (sparkSignMessage as unknown as jest.Mock).mock.calls[0][0] as string
+
+  test('carries no amount while a decoy PIN exists', async () => {
+    keychain.set(DECOY, '246810')
+    expect(await ensurePushRegistered()).toBe(true)
+    expect(signed()).toContain('Payment received')
+    expect(signed()).toContain('You received a payment over Lightning')
+    expect(signed()).not.toContain('{amount}')
+  })
+
+  test('carries no amount when whether one exists cannot be read', async () => {
+    const read = jest.mocked(Keychain.getGenericPassword).getMockImplementation()!
+    jest.mocked(Keychain.getGenericPassword).mockImplementation(async options => {
+      if (options?.service === DECOY) {
+        throw new Error('keychain')
+      }
+      return read(options)
+    })
+    expect(await ensurePushRegistered()).toBe(true)
+    expect(signed()).not.toContain('{amount}')
+  })
+
+  test('a decoy that comes changes the wording, which registers again', async () => {
+    jest.mocked(hasPermission).mockResolvedValue(AuthorizationStatus.AUTHORIZED)
+    expect(await ensurePushRegistered(false)).toBe(true)
+    expect(await ensurePushRegistered(false)).toBe(false)
+    keychain.set(DECOY, '246810')
+    expect(await ensurePushRegistered(false)).toBe(true)
+    expect((await loadRegistration())?.text?.bodyTemplate).toBe('You received a payment')
+  })
+})
+
 test('a refused permission registers nothing', async () => {
   ;(PermissionsAndroid.request as unknown as jest.Mock).mockResolvedValue('denied')
   expect(await ensurePushRegistered()).toBe(false)

@@ -863,6 +863,7 @@
   "push": {
     "receivedTitle": "收到付款",
     "receivedBody": "你收到了 {amount} 聪",
+    "receivedBodyPlain": "你收到了一笔付款",
     "domainMonthTitle": "{domain} 还剩一个月",
     "domainMonthBody": "在应用里续费，地址就能继续用。",
     "domainWeekTitle": "{domain} 还剩一周",
@@ -877,14 +878,18 @@
     "domainReadyBody": "你的地址可以收款了。点击查看。",
     "lnReceivedTitle": "收到付款",
     "lnReceivedBody": "你通过 Lightning 收到了 {amount} 聪",
+    "lnReceivedBodyPlain": "你通过 Lightning 收到了一笔付款",
     "lnSentTitle": "付款已发送",
     "lnSentBody": "你通过 Lightning 的 {amount} 聪付款已完成",
+    "lnSentBodyPlain": "你通过 Lightning 的付款已完成",
     "lnSendFailedTitle": "付款没有成功",
     "lnSendFailedBody": "一笔通过 Lightning 的 {amount} 聪付款没有完成。打开 Voltz 查看当前状态。",
+    "lnSendFailedBodyPlain": "一笔通过 Lightning 的付款没有完成。打开 Voltz 查看当前状态。",
     "onchainSentTitle": "付款已发送",
     "onchainSentBody": "你通过 Bitcoin 网络的付款已发送",
     "onchainReceivedTitle": "收到付款",
-    "onchainReceivedBody": "你通过 Bitcoin 网络收到了 {amount} 聪"
+    "onchainReceivedBody": "你通过 Bitcoin 网络收到了 {amount} 聪",
+    "onchainReceivedBodyPlain": "你通过 Bitcoin 网络收到了一笔付款"
   },
   "domain": {
     "title": "我的域名",

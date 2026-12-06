@@ -863,6 +863,7 @@
   "push": {
     "receivedTitle": "Pembayaran diterima",
     "receivedBody": "Anda menerima {amount} sats",
+    "receivedBodyPlain": "Anda menerima pembayaran",
     "domainMonthTitle": "Tersisa satu bulan di {domain}",
     "domainMonthBody": "Perpanjang di aplikasi agar alamat Anda tetap berfungsi.",
     "domainWeekTitle": "Tersisa satu minggu di {domain}",
@@ -877,14 +878,18 @@
     "domainReadyBody": "Alamat Anda sudah bisa menerima. Ketuk untuk melihat.",
     "lnReceivedTitle": "Pembayaran diterima",
     "lnReceivedBody": "Anda menerima {amount} sats lewat Lightning",
+    "lnReceivedBodyPlain": "Anda menerima pembayaran lewat Lightning",
     "lnSentTitle": "Pembayaran terkirim",
     "lnSentBody": "Pembayaran Lightning Anda sebesar {amount} sats berhasil",
+    "lnSentBodyPlain": "Pembayaran Lightning Anda berhasil",
     "lnSendFailedTitle": "Pembayaran tidak berhasil",
     "lnSendFailedBody": "Pembayaran Lightning sebesar {amount} sats tidak selesai. Buka Voltz untuk melihat statusnya.",
+    "lnSendFailedBodyPlain": "Sebuah pembayaran Lightning tidak selesai. Buka Voltz untuk melihat statusnya.",
     "onchainSentTitle": "Pembayaran terkirim",
     "onchainSentBody": "Pembayaran Anda di jaringan Bitcoin telah terkirim",
     "onchainReceivedTitle": "Pembayaran diterima",
-    "onchainReceivedBody": "Anda menerima {amount} sats lewat jaringan Bitcoin"
+    "onchainReceivedBody": "Anda menerima {amount} sats lewat jaringan Bitcoin",
+    "onchainReceivedBodyPlain": "Anda menerima pembayaran lewat jaringan Bitcoin"
   },
   "domain": {
     "title": "Domain saya",

@@ -863,6 +863,7 @@
   "push": {
     "receivedTitle": "결제를 받았습니다",
     "receivedBody": "{amount} sats를 받았습니다",
+    "receivedBodyPlain": "결제를 받았습니다",
     "domainMonthTitle": "{domain} 한 달 남았습니다",
     "domainMonthBody": "주소를 계속 쓰려면 앱에서 갱신하세요.",
     "domainWeekTitle": "{domain} 일주일 남았습니다",
@@ -877,14 +878,18 @@
     "domainReadyBody": "주소로 받을 수 있습니다. 탭해서 확인하세요.",
     "lnReceivedTitle": "결제를 받았습니다",
     "lnReceivedBody": "Lightning으로 {amount} sats를 받았습니다",
+    "lnReceivedBodyPlain": "Lightning으로 결제를 받았습니다",
     "lnSentTitle": "전송이 완료되었습니다",
     "lnSentBody": "Lightning으로 보낸 {amount} sats 결제가 완료되었습니다",
+    "lnSentBodyPlain": "Lightning 결제가 완료되었습니다",
     "lnSendFailedTitle": "결제가 되지 않았습니다",
     "lnSendFailedBody": "Lightning으로 보낸 {amount} sats 결제가 완료되지 않았습니다. Voltz를 열어 상태를 확인하세요.",
+    "lnSendFailedBodyPlain": "Lightning 결제가 완료되지 않았습니다. Voltz를 열어 상태를 확인하세요.",
     "onchainSentTitle": "결제를 보냈습니다",
     "onchainSentBody": "Bitcoin 네트워크로 결제를 보냈습니다",
     "onchainReceivedTitle": "결제를 받았습니다",
-    "onchainReceivedBody": "Bitcoin 네트워크로 {amount} sats를 받았습니다"
+    "onchainReceivedBody": "Bitcoin 네트워크로 {amount} sats를 받았습니다",
+    "onchainReceivedBodyPlain": "Bitcoin 네트워크로 결제를 받았습니다"
   },
   "domain": {
     "title": "내 도메인",

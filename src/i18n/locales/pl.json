@@ -875,6 +875,7 @@
   "push": {
     "receivedTitle": "Otrzymano płatność",
     "receivedBody": "Otrzymałeś {amount} satoshi",
+    "receivedBodyPlain": "Otrzymałeś płatność",
     "domainMonthTitle": "Został miesiąc na {domain}",
     "domainMonthBody": "Odnów w aplikacji, żeby twoje adresy dalej działały.",
     "domainWeekTitle": "Został tydzień na {domain}",
@@ -889,14 +890,18 @@
     "domainReadyBody": "Twój adres może już odbierać. Dotknij, aby zobaczyć.",
     "lnReceivedTitle": "Otrzymano płatność",
     "lnReceivedBody": "Otrzymałeś {amount} satoshi przez Lightning",
+    "lnReceivedBodyPlain": "Otrzymałeś płatność przez Lightning",
     "lnSentTitle": "Płatność wysłana",
     "lnSentBody": "Twoja płatność {amount} satoshi przez Lightning została zrealizowana",
+    "lnSentBodyPlain": "Twoja płatność przez Lightning została zrealizowana",
     "lnSendFailedTitle": "Płatność nie przeszła",
     "lnSendFailedBody": "Płatność {amount} satoshi przez Lightning nie została zakończona. Otwórz Voltz, aby sprawdzić jej stan.",
+    "lnSendFailedBodyPlain": "Płatność przez Lightning nie została zakończona. Otwórz Voltz, aby sprawdzić jej stan.",
     "onchainSentTitle": "Płatność wysłana",
     "onchainSentBody": "Twoja płatność w sieci Bitcoin została wysłana",
     "onchainReceivedTitle": "Otrzymano płatność",
-    "onchainReceivedBody": "Otrzymałeś {amount} satoshi w sieci Bitcoin"
+    "onchainReceivedBody": "Otrzymałeś {amount} satoshi w sieci Bitcoin",
+    "onchainReceivedBodyPlain": "Otrzymałeś płatność w sieci Bitcoin"
   },
   "domain": {
     "title": "Moja domena",

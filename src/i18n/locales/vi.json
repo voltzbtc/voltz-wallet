@@ -863,6 +863,7 @@
   "push": {
     "receivedTitle": "Đã nhận thanh toán",
     "receivedBody": "Bạn đã nhận {amount} sats",
+    "receivedBodyPlain": "Bạn đã nhận một khoản thanh toán",
     "domainMonthTitle": "Còn một tháng cho {domain}",
     "domainMonthBody": "Gia hạn trong ứng dụng để các địa chỉ của bạn tiếp tục hoạt động.",
     "domainWeekTitle": "Còn một tuần cho {domain}",
@@ -877,14 +878,18 @@
     "domainReadyBody": "Địa chỉ của bạn đã nhận được. Chạm để xem.",
     "lnReceivedTitle": "Đã nhận thanh toán",
     "lnReceivedBody": "Bạn đã nhận {amount} sats qua Lightning",
+    "lnReceivedBodyPlain": "Bạn đã nhận một khoản thanh toán qua Lightning",
     "lnSentTitle": "Đã gửi thanh toán",
     "lnSentBody": "Khoản thanh toán {amount} sats qua Lightning của bạn đã hoàn tất",
+    "lnSentBodyPlain": "Khoản thanh toán qua Lightning của bạn đã hoàn tất",
     "lnSendFailedTitle": "Thanh toán không thành công",
     "lnSendFailedBody": "Một khoản thanh toán {amount} sats qua Lightning chưa hoàn tất. Mở Voltz để xem tình trạng.",
+    "lnSendFailedBodyPlain": "Một khoản thanh toán qua Lightning chưa hoàn tất. Mở Voltz để xem tình trạng.",
     "onchainSentTitle": "Đã gửi thanh toán",
     "onchainSentBody": "Khoản thanh toán của bạn trên mạng Bitcoin đã được gửi",
     "onchainReceivedTitle": "Đã nhận thanh toán",
-    "onchainReceivedBody": "Bạn đã nhận {amount} sats trên mạng Bitcoin"
+    "onchainReceivedBody": "Bạn đã nhận {amount} sats trên mạng Bitcoin",
+    "onchainReceivedBodyPlain": "Bạn đã nhận một khoản thanh toán trên mạng Bitcoin"
   },
   "domain": {
     "title": "Tên miền của tôi",

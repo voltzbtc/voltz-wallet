@@ -867,6 +867,7 @@
   "push": {
     "receivedTitle": "ادائیگی موصول ہوئی",
     "receivedBody": "آپ کو {amount} ساتس موصول ہوئے",
+    "receivedBodyPlain": "آپ کو ایک ادائیگی موصول ہوئی",
     "domainMonthTitle": "{domain} میں ایک مہینہ باقی ہے",
     "domainMonthBody": "اپنے پتے چلتے رکھنے کے لیے ایپ میں تجدید کریں۔",
     "domainWeekTitle": "{domain} میں ایک ہفتہ باقی ہے",
@@ -881,14 +882,18 @@
     "domainReadyBody": "آپ کا پتہ اب وصول کر سکتا ہے۔ دیکھنے کے لیے ٹیپ کریں۔",
     "lnReceivedTitle": "ادائیگی موصول ہوئی",
     "lnReceivedBody": "آپ کو Lightning پر {amount} ساتس موصول ہوئے",
+    "lnReceivedBodyPlain": "آپ کو Lightning پر ایک ادائیگی موصول ہوئی",
     "lnSentTitle": "ادائیگی بھیج دی گئی",
     "lnSentBody": "Lightning پر آپ کی {amount} ساتس کی ادائیگی مکمل ہو گئی",
+    "lnSentBodyPlain": "Lightning پر آپ کی ادائیگی مکمل ہو گئی",
     "lnSendFailedTitle": "ادائیگی نہیں ہوئی",
     "lnSendFailedBody": "{amount} ساتس کی ایک Lightning ادائیگی مکمل نہیں ہوئی۔ اس کی صورتحال دیکھنے کے لیے Voltz کھولیں۔",
+    "lnSendFailedBodyPlain": "ایک Lightning ادائیگی مکمل نہیں ہوئی۔ اس کی صورتحال دیکھنے کے لیے Voltz کھولیں۔",
     "onchainSentTitle": "ادائیگی بھیج دی گئی",
     "onchainSentBody": "Bitcoin نیٹ ورک پر آپ کی ادائیگی بھیج دی گئی",
     "onchainReceivedTitle": "ادائیگی موصول ہوئی",
-    "onchainReceivedBody": "آپ کو Bitcoin نیٹ ورک پر {amount} ساتس موصول ہوئے"
+    "onchainReceivedBody": "آپ کو Bitcoin نیٹ ورک پر {amount} ساتس موصول ہوئے",
+    "onchainReceivedBodyPlain": "آپ کو Bitcoin نیٹ ورک پر ایک ادائیگی موصول ہوئی"
   },
   "domain": {
     "title": "میرا ڈومین",

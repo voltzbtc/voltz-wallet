@@ -867,6 +867,7 @@
   "push": {
     "receivedTitle": "भुगतान प्राप्त हुआ",
     "receivedBody": "आपको {amount} सैट्स मिले",
+    "receivedBodyPlain": "आपको एक भुगतान मिला",
     "domainMonthTitle": "{domain} में एक महीना बचा है",
     "domainMonthBody": "अपने पते चलते रखने के लिए ऐप में नवीनीकरण करें।",
     "domainWeekTitle": "{domain} में एक हफ्ता बचा है",
@@ -881,14 +882,18 @@
     "domainReadyBody": "आपका पता अब पैसे ले सकता है। देखने के लिए टैप करें।",
     "lnReceivedTitle": "भुगतान प्राप्त हुआ",
     "lnReceivedBody": "आपको Lightning से {amount} सैट्स मिले",
+    "lnReceivedBodyPlain": "आपको Lightning से एक भुगतान मिला",
     "lnSentTitle": "भुगतान भेजा गया",
     "lnSentBody": "Lightning से आपका {amount} सैट्स का भुगतान पूरा हुआ",
+    "lnSentBodyPlain": "Lightning से आपका भुगतान पूरा हुआ",
     "lnSendFailedTitle": "भुगतान नहीं हुआ",
     "lnSendFailedBody": "{amount} सैट्स का एक Lightning भुगतान पूरा नहीं हुआ। उसकी स्थिति देखने के लिए Voltz खोलें।",
+    "lnSendFailedBodyPlain": "एक Lightning भुगतान पूरा नहीं हुआ। उसकी स्थिति देखने के लिए Voltz खोलें।",
     "onchainSentTitle": "भुगतान भेजा गया",
     "onchainSentBody": "Bitcoin नेटवर्क पर आपका भुगतान भेज दिया गया",
     "onchainReceivedTitle": "भुगतान प्राप्त हुआ",
-    "onchainReceivedBody": "आपको Bitcoin नेटवर्क पर {amount} सैट्स मिले"
+    "onchainReceivedBody": "आपको Bitcoin नेटवर्क पर {amount} सैट्स मिले",
+    "onchainReceivedBodyPlain": "आपको Bitcoin नेटवर्क पर एक भुगतान मिला"
   },
   "domain": {
     "title": "मेरा डोमेन",

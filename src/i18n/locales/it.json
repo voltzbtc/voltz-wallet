@@ -871,6 +871,7 @@
   "push": {
     "receivedTitle": "Pagamento ricevuto",
     "receivedBody": "Hai ricevuto {amount} sats",
+    "receivedBodyPlain": "Hai ricevuto un pagamento",
     "domainMonthTitle": "Manca un mese su {domain}",
     "domainMonthBody": "Rinnova nell'app per tenere attivi i tuoi indirizzi.",
     "domainWeekTitle": "Manca una settimana su {domain}",
@@ -885,14 +886,18 @@
     "domainReadyBody": "Il tuo indirizzo può ricevere. Tocca per vederlo.",
     "lnReceivedTitle": "Pagamento ricevuto",
     "lnReceivedBody": "Hai ricevuto {amount} sats in Lightning",
+    "lnReceivedBodyPlain": "Hai ricevuto un pagamento in Lightning",
     "lnSentTitle": "Pagamento inviato",
     "lnSentBody": "Il tuo pagamento di {amount} sats in Lightning è riuscito",
+    "lnSentBodyPlain": "Il tuo pagamento in Lightning è riuscito",
     "lnSendFailedTitle": "Il pagamento non è riuscito",
     "lnSendFailedBody": "Un pagamento Lightning di {amount} sats non è stato completato. Apri Voltz per vedere a che punto è.",
+    "lnSendFailedBodyPlain": "Un pagamento Lightning non è stato completato. Apri Voltz per vedere a che punto è.",
     "onchainSentTitle": "Pagamento inviato",
     "onchainSentBody": "Il tuo pagamento sulla rete Bitcoin è stato inviato",
     "onchainReceivedTitle": "Pagamento ricevuto",
-    "onchainReceivedBody": "Hai ricevuto {amount} sats sulla rete Bitcoin"
+    "onchainReceivedBody": "Hai ricevuto {amount} sats sulla rete Bitcoin",
+    "onchainReceivedBodyPlain": "Hai ricevuto un pagamento sulla rete Bitcoin"
   },
   "domain": {
     "title": "Il mio dominio",

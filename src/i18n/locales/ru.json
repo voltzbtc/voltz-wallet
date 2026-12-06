@@ -875,6 +875,7 @@
   "push": {
     "receivedTitle": "Платёж получен",
     "receivedBody": "Вы получили {amount} сат",
+    "receivedBodyPlain": "Вы получили платёж",
     "domainMonthTitle": "На {domain} остался месяц",
     "domainMonthBody": "Продлите в приложении, чтобы адреса продолжали работать.",
     "domainWeekTitle": "На {domain} осталась неделя",
@@ -889,14 +890,18 @@
     "domainReadyBody": "Ваш адрес готов принимать. Нажмите, чтобы посмотреть.",
     "lnReceivedTitle": "Платёж получен",
     "lnReceivedBody": "Вы получили {amount} сат через Lightning",
+    "lnReceivedBodyPlain": "Вы получили платёж через Lightning",
     "lnSentTitle": "Платёж отправлен",
     "lnSentBody": "Ваш платёж на {amount} сат через Lightning прошёл",
+    "lnSentBodyPlain": "Ваш платёж через Lightning прошёл",
     "lnSendFailedTitle": "Платёж не прошёл",
     "lnSendFailedBody": "Платёж на {amount} сат через Lightning не завершён. Откройте Voltz, чтобы узнать его статус.",
+    "lnSendFailedBodyPlain": "Платёж через Lightning не завершён. Откройте Voltz, чтобы узнать его статус.",
     "onchainSentTitle": "Платёж отправлен",
     "onchainSentBody": "Ваш платёж в сети Bitcoin отправлен",
     "onchainReceivedTitle": "Платёж получен",
-    "onchainReceivedBody": "Вы получили {amount} сат в сети Bitcoin"
+    "onchainReceivedBody": "Вы получили {amount} сат в сети Bitcoin",
+    "onchainReceivedBodyPlain": "Вы получили платёж в сети Bitcoin"
   },
   "domain": {
     "title": "Мой домен",

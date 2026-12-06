@@ -871,6 +871,7 @@
   "push": {
     "receivedTitle": "Pago recibido",
     "receivedBody": "Recibiste {amount} sats",
+    "receivedBodyPlain": "Recibiste un pago",
     "domainMonthTitle": "Queda un mes en {domain}",
     "domainMonthBody": "Renueva en la app para que tus direcciones sigan funcionando.",
     "domainWeekTitle": "Queda una semana en {domain}",
@@ -885,14 +886,18 @@
     "domainReadyBody": "Tu dirección ya puede recibir. Toca para verla.",
     "lnReceivedTitle": "Pago recibido",
     "lnReceivedBody": "Recibiste {amount} sats por Lightning",
+    "lnReceivedBodyPlain": "Recibiste un pago por Lightning",
     "lnSentTitle": "Pago enviado",
     "lnSentBody": "Tu pago de {amount} sats por Lightning se completó",
+    "lnSentBodyPlain": "Tu pago por Lightning se completó",
     "lnSendFailedTitle": "El pago no se realizó",
     "lnSendFailedBody": "Un pago Lightning de {amount} sats no se completó. Abre Voltz para ver en qué estado está.",
+    "lnSendFailedBodyPlain": "Un pago Lightning no se completó. Abre Voltz para ver en qué estado está.",
     "onchainSentTitle": "Pago enviado",
     "onchainSentBody": "Tu pago en la red Bitcoin se envió",
     "onchainReceivedTitle": "Pago recibido",
-    "onchainReceivedBody": "Recibiste {amount} sats por la red Bitcoin"
+    "onchainReceivedBody": "Recibiste {amount} sats por la red Bitcoin",
+    "onchainReceivedBodyPlain": "Recibiste un pago por la red Bitcoin"
   },
   "domain": {
     "title": "Mi dominio",

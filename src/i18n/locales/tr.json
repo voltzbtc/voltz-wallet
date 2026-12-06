@@ -867,6 +867,7 @@
   "push": {
     "receivedTitle": "Ödeme alındı",
     "receivedBody": "{amount} sat aldınız",
+    "receivedBodyPlain": "Bir ödeme aldınız",
     "domainMonthTitle": "{domain} için bir ay kaldı",
     "domainMonthBody": "Adresleriniz çalışmaya devam etsin diye uygulamadan yenileyin.",
     "domainWeekTitle": "{domain} için bir hafta kaldı",
@@ -881,14 +882,18 @@
     "domainReadyBody": "Adresiniz artık alabilir. Görmek için dokunun.",
     "lnReceivedTitle": "Ödeme alındı",
     "lnReceivedBody": "Lightning ile {amount} sat aldınız",
+    "lnReceivedBodyPlain": "Lightning ile bir ödeme aldınız",
     "lnSentTitle": "Ödeme gönderildi",
     "lnSentBody": "{amount} sat tutarındaki Lightning ödemeniz tamamlandı",
+    "lnSentBodyPlain": "Lightning ödemeniz tamamlandı",
     "lnSendFailedTitle": "Ödeme geçmedi",
     "lnSendFailedBody": "{amount} sat tutarındaki bir Lightning ödemesi tamamlanmadı. Durumunu görmek için Voltz'u açın.",
+    "lnSendFailedBodyPlain": "Bir Lightning ödemesi tamamlanmadı. Durumunu görmek için Voltz'u açın.",
     "onchainSentTitle": "Ödeme gönderildi",
     "onchainSentBody": "Bitcoin ağı üzerindeki ödemeniz gönderildi",
     "onchainReceivedTitle": "Ödeme alındı",
-    "onchainReceivedBody": "Bitcoin ağı üzerinden {amount} sat aldınız"
+    "onchainReceivedBody": "Bitcoin ağı üzerinden {amount} sat aldınız",
+    "onchainReceivedBodyPlain": "Bitcoin ağı üzerinden bir ödeme aldınız"
   },
   "domain": {
     "title": "Alan adım",

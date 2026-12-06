@@ -9,7 +9,8 @@ import {
   setAutoInitEnabled,
 } from '@react-native-firebase/messaging'
 import NativeVoltzNotifications from '../../specs/NativeVoltzNotifications'
-import { expiryTemplates, paymentTemplates, readyTemplates, registerPushDevice } from './push'
+import { expiryTemplates, paymentTemplates, readyTemplates, receivedTemplates, registerPushDevice } from './push'
+import { hasDecoyPin } from './pin'
 import { identitySigner, walletSigner } from './identitySigner'
 import { deletionHolds } from './deletionMark'
 import { syncPaymentWebhook } from './paymentWebhook'
@@ -29,15 +30,26 @@ import type { PushText } from './push'
 // The domain reminders are rendered at registration and not at send time because the gateway keeps
 // them for a year and fires them while the app is closed, with no way to ask what language this
 // owner reads.
-function notificationText(): PushText {
+//
+// While a decoy PIN exists, or when that cannot be read, the payment notices carry no amount, for
+// every wallet (push.ts). The gateway keeps the wording until the next registration, so a decoy that
+// comes, moves or goes registers again (App, onDecoyChanged).
+async function notificationText(): Promise<PushText> {
   const locale = i18n.language
+  const render = (key: string, lng: string): string => i18n.t(key, { lng })
+  const plain = await hasDecoyPin().catch(() => true)
+  const payments = paymentTemplates(locale, render, plain)
+  // Without its own wording the gateway words a payment with its defaults, which state the amount, so a
+  // plain registration that cannot word them sends nothing.
+  if (plain && payments === null) {
+    throw new Error('payment notices could not be worded without the amount')
+  }
   return {
     locale,
-    titleTemplate: i18n.t('push.receivedTitle'),
-    bodyTemplate: i18n.t('push.receivedBody'),
-    ...(expiryTemplates(locale, (key, lng) => i18n.t(key, { lng })) ?? {}),
-    ...(readyTemplates(locale, (key, lng) => i18n.t(key, { lng })) ?? {}),
-    ...(paymentTemplates(locale, (key, lng) => i18n.t(key, { lng })) ?? {}),
+    ...receivedTemplates(locale, render, plain),
+    ...(expiryTemplates(locale, render) ?? {}),
+    ...(readyTemplates(locale, render) ?? {}),
+    ...(payments ?? {}),
   }
 }
 
@@ -259,7 +271,7 @@ export async function ensurePushRegistered(prompt = true): Promise<boolean> {
       token,
       identity: async () => signer.pubkey,
       sign: signer.sign,
-      text: notificationText(),
+      text: await notificationText(),
       webhook: {
         secret: hook.secret,
         held: hook.webhookId !== undefined,
