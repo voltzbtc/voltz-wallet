@@ -9,6 +9,8 @@ import {
   sentInWindow,
   spendValue,
   suggestedLimit,
+  parseLimitInput,
+  limitInputText,
   tightens,
   totalValue,
   waitPhase,
@@ -253,5 +255,34 @@ describe('waitPhase (I5)', () => {
   it('is the 24 hours of D1', () => {
     expect(LOOSEN_WAIT_MS).toBe(24 * HOUR)
     expect(WINDOW_MS).toBe(24 * HOUR)
+  })
+})
+
+describe('the limit as typed', () => {
+  it('reads digits with the language decimal mark', () => {
+    expect(parseLimitInput('100', '.', 2)).toBe(100)
+    expect(parseLimitInput(' 21,5 ', ',', 2)).toBe(21.5)
+    expect(parseLimitInput('0', '.', 2)).toBe(0)
+  })
+
+  it('refuses what it would have to guess', () => {
+    expect(parseLimitInput('', '.', 2)).toBeNull()
+    expect(parseLimitInput('1.000', ',', 2)).toBeNull()
+    expect(parseLimitInput('1,000.5', '.', 2)).toBeNull()
+    expect(parseLimitInput('1.5', '.', 0)).toBeNull()
+    expect(parseLimitInput('1.234', '.', 2)).toBeNull()
+    expect(parseLimitInput('-5', '.', 2)).toBeNull()
+    expect(parseLimitInput('1e3', '.', 2)).toBeNull()
+    expect(parseLimitInput('5.', '.', 2)).toBeNull()
+  })
+
+  it('shows a limit so that it reads back as the same amount', () => {
+    expect(limitInputText(540, ',', 2)).toBe('540')
+    expect(limitInputText(21.5, ',', 2)).toBe('21,5')
+    expect(limitInputText(15_000, '.', 0)).toBe('15000')
+    expect(limitInputText(3.7000000000000002, '.', 2)).toBe('3.7')
+    for (const [amount, mark] of [[92, '.'], [0.25, ','], [1_000_000, '.']] as const) {
+      expect(parseLimitInput(limitInputText(amount, mark, 2), mark, 2)).toBe(amount)
+    }
   })
 })

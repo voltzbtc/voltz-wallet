@@ -215,3 +215,27 @@ export function waitPhase(requested: BootStamp, clock: BootClock): WaitPhase {
   }
   return { phase: 'running', leftMs: LOOSEN_WAIT_MS - ms, restarted: otherBoot }
 }
+
+// A limit as typed: digits with at most one `decimal` mark and no more than `fraction` decimals, read
+// as a number, or null for anything else. Group separators are refused rather than guessed, since the
+// same mark groups in one language and divides in another.
+export function parseLimitInput(text: string, decimal: string, fraction: number): number | null {
+  const trimmed = text.trim()
+  const [whole, part, extra] = trimmed.split(decimal)
+  if (extra !== undefined || !/^\d+$/.test(whole ?? '') || (part !== undefined && !/^\d+$/.test(part))) {
+    return null
+  }
+  if (part !== undefined && part.length > fraction) {
+    return null
+  }
+  const value = Number(part === undefined ? whole : `${whole}.${part}`)
+  return Number.isFinite(value) ? value : null
+}
+
+// A limit as the field shows it: no grouping, the language's decimal mark, and no trailing zeros, so
+// the text reads back through parseLimitInput as the same amount.
+export function limitInputText(amount: number, decimal: string, fraction: number): string {
+  const fixed = amount.toFixed(fraction)
+  const trimmed = fixed.includes('.') ? fixed.replace(/\.?0+$/, '') : fixed
+  return trimmed.replace('.', decimal)
+}
