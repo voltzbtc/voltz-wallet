@@ -10,7 +10,6 @@ import { decoyWalletId } from '../wallet/pin'
 import { changeDecoyPin, changeDecoyWallet, turnOffDecoy, turnOnDecoy } from '../wallet/decoy'
 import type { RootStackParamList } from '../navigation/RootNavigator'
 import { fullSessionOnly } from '../navigation/fullSessionOnly'
-import { useAnnounced } from '../hooks/useAnnounced'
 import { PinScreen } from './PinScreen'
 import { Screen } from '../components/Screen'
 import { ScreenTitle } from '../components/ScreenTitle'
@@ -42,44 +41,27 @@ const ROW_ICON = 22
 const ROW_LABEL = 150
 
 // The keypad that sets a PIN. A PIN the rules refuse for being the other PIN starts the keypad over with
-// `refusal` said above it, rather than offer Try again on a PIN that can never be saved; any other
+// `refusal` in its error line, rather than offer Try again on a PIN that can never be saved; any other
 // rejection is a write that failed, which the keypad itself says.
 export function SetPinPad({
   setup,
+  title,
   refusal,
   onDone,
 }: {
   setup: 'create' | 'change'
+  title?: string
   refusal: string
   onDone: (pin: string) => Promise<void>
 }): React.JSX.Element {
-  const [round, setRound] = useState(0)
-  const [refused, setRefused] = useState<string | null>(null)
-  useAnnounced(refused)
   return (
-    <View style={styles.pad}>
-      {refused !== null && (
-        <Txt role="caption" tone="danger" accessibilityRole="alert" style={styles.refused}>
-          {refused}
-        </Txt>
-      )}
-      <PinScreen
-        key={round}
-        mode="set"
-        setup={setup}
-        onDone={async pin => {
-          try {
-            await onDone(pin)
-          } catch (err) {
-            if (!isPinsMustDiffer(err)) {
-              throw err
-            }
-            setRefused(refusal)
-            setRound(n => n + 1)
-          }
-        }}
-      />
-    </View>
+    <PinScreen
+      mode="set"
+      setup={setup}
+      title={title}
+      refusal={err => (isPinsMustDiffer(err) ? refusal : null)}
+      onDone={onDone}
+    />
   )
 }
 
@@ -203,6 +185,7 @@ function DecoyTurnOn(): React.JSX.Element {
         <SetPinPad
           key="create"
           setup="create"
+          title={t('decoy.create')}
           refusal={t('decoy.sameAsPin')}
           onDone={async pin => {
             await turnOnDecoy(state.wallet.id, state.realPin, pin)
@@ -408,6 +391,7 @@ function DecoyChangePin(): React.JSX.Element {
     <SetPinPad
       key="create"
       setup="create"
+      title={t('decoy.create')}
       refusal={t('decoy.sameAsPin')}
       onDone={async pin => {
         try {
@@ -451,15 +435,6 @@ export const DecoyChangePinScreen = fullSessionOnly(DecoyChangePin)
 export const DecoyTurnOffScreen = fullSessionOnly(DecoyTurnOff)
 
 const styles = StyleSheet.create({
-  pad: {
-    flex: 1,
-  },
-  // Above the keypad's own title, in its gutter.
-  refused: {
-    textAlign: 'center',
-    paddingHorizontal: space.xl,
-    paddingTop: space.xl,
-  },
   // The list keeps a card's gap under its last card, which with this makes space.lg.
   pickHint: {
     marginTop: space.lg - space.sm,

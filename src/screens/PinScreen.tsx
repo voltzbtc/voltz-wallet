@@ -38,8 +38,16 @@ const ERROR_SLOT = font.leading.sm * 2
 
 type Props =
   // `setup` picks the first-step title, where 'change' reads "new PIN" after the current one verifies.
-  // A rejected onDone is the write failing: the screen says so and Try again repeats the same PIN.
-  | { mode: 'set'; setup?: 'create' | 'change'; onDone: (pin: string) => void | Promise<void> }
+  // A rejected onDone is the write failing: the screen says so and Try again repeats the same PIN, unless
+  // `refusal` names the rejection a rule that no retry passes, which starts the keypad over and says why.
+  // `title` replaces the first step's title.
+  | {
+      mode: 'set'
+      setup?: 'create' | 'change'
+      title?: string
+      refusal?: (err: unknown) => string | null
+      onDone: (pin: string) => void | Promise<void>
+    }
   // `enter` hands back the PIN typed on the keypad, or '' after a biometric unlock, and for a typed PIN
   // the session it opens. `accept` says which PINs open (wallet/pin.ts, enterPin): 'session' by default,
   // so a gate inside an open session takes only that session's PIN without its caller asking, and the
@@ -216,7 +224,8 @@ export function PinScreen(props: Props): React.JSX.Element {
   const [biometryKind, setBiometryKind] = useState<BiometryKind>(null)
 
   const confirming = props.mode === 'set' && firstPin !== null
-  const setTitle = props.mode === 'set' && props.setup === 'change' ? t('pin.new') : t('pin.create')
+  const setTitle =
+    props.mode !== 'set' ? t('pin.create') : props.title ?? (props.setup === 'change' ? t('pin.new') : t('pin.create'))
   const title = props.mode === 'enter' ? t('pin.enter') : confirming ? t('pin.confirm') : setTitle
 
   function reject(message: string) {
@@ -246,6 +255,12 @@ export function PinScreen(props: Props): React.JSX.Element {
     try {
       await props.onDone(pin)
     } catch (err) {
+      const refused = props.refusal?.(err) ?? null
+      if (refused !== null) {
+        setFirstPin(null)
+        reject(refused)
+        return
+      }
       console.warn(`pin not saved: ${(err as Error)?.message ?? String(err)}`)
       setUnsaved(pin)
     } finally {
