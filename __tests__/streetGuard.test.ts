@@ -15,6 +15,7 @@ import {
   noteSpend,
   noteUnknownSpend,
   pendingPhase,
+  readSent,
   readStreet,
   requestOff,
   requestRaise,
@@ -343,6 +344,45 @@ describe('checking a send', () => {
     expect(await check('everything')).toEqual({ ask: false })
     await on({ currency: 'USD', amount: 1_000_000 })
     expect(await check('everything')).toEqual({ ask: true, reason: 'everything' })
+  })
+})
+
+describe('reading what was sent, for the settings screen', () => {
+  const sent = (history = noHistory, rates: Record<string, number> | null = RATES) => readSent({ rates, history })
+
+  it('says nothing while off, never zero', async () => {
+    expect(await sent()).toBeNull()
+  })
+
+  it('answers zero only when the window was read and holds nothing', async () => {
+    await on()
+    expect(await sent()).toBe(0)
+  })
+
+  it('sums the window in the limit currency, the larger of the ledger and the history', async () => {
+    await on()
+    await noteSpend(sats(21_000))
+    expect(await sent()).toBeCloseTo(21)
+    const history = async (): Promise<HistoryRead> => ({
+      records: [{ timestampSec: Date.now() / 1000 - 60, status: 'complete', spend: sats(50_000) }],
+      reachedPastWindow: true,
+    })
+    expect(await sent(history)).toBeCloseTo(50)
+  })
+
+  it('is unknown, never zero, when the rates, the history or the ledger cannot say', async () => {
+    await on()
+    await noteSpend(sats(21_000))
+    expect(await sent(noHistory, null)).toBeNull()
+    expect(await sent(async () => Promise.reject(new Error('offline')))).toBeNull()
+    expect(await sent(async () => ({ records: [], reachedPastWindow: false }))).toBeNull()
+    await noteUnknownSpend()
+    expect(await sent()).toBeNull()
+  })
+
+  it('is unknown when the setting cannot be read', async () => {
+    store.entries.set(SETTING, '{"v":1,')
+    expect(await sent()).toBeNull()
   })
 })
 

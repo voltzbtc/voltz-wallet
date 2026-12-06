@@ -145,6 +145,7 @@ import {
   checkSend,
   noteSpend,
   noteUnknownSpend,
+  readSent,
   readStreet,
   takeApproval,
   type StreetApproval,
@@ -2541,6 +2542,19 @@ async function streetDecision(spend: StreetSpend): Promise<Decision> {
   }
   const sdk = requireSdk()
   return checkSend({ spend, rates: await streetRates(sdk), history: () => streetHistory(sdk) })
+}
+
+// What left in street protection's window, in its limit's currency, for the settings screen. Null with
+// the protection off, with no wallet connected, or when the rates or the history do not answer: a sum
+// that cannot be known is never shown as zero.
+export async function sparkStreetSent(): Promise<number | null> {
+  let sdk: BreezSdkInterface
+  try {
+    sdk = requireSdk()
+  } catch {
+    return null
+  }
+  return readSent({ rates: await streetRates(sdk), history: () => streetHistory(sdk) })
 }
 
 async function streetPrecheck(spend: StreetSpend, handle: string): Promise<StreetPrecheck> {

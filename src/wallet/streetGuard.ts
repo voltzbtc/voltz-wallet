@@ -376,14 +376,36 @@ export function checkSend(input: {
     }
     const rates = input.rates ?? {}
     const value = spendValue(input.spend, street.limit.currency, rates)
-    const ledger = await ledgerSpends()
-    let history: Spend[] | null
-    try {
-      history = historyInWindow(await input.history(), Date.now())
-    } catch {
-      history = null
+    return decide({ limit: street.limit, value, sent: await windowSent(street.limit.currency, rates, input.history) })
+  })
+}
+
+// What left in the window in `currency`, from the ledger and the history, or null when either cannot say.
+async function windowSent(
+  currency: string,
+  rates: Rates,
+  readHistory: () => Promise<HistoryRead>,
+): Promise<number | null> {
+  const ledger = await ledgerSpends()
+  let history: Spend[] | null
+  try {
+    history = historyInWindow(await readHistory(), Date.now())
+  } catch {
+    history = null
+  }
+  return sentInWindow(ledger, history, currency, rates)
+}
+
+// What left in the window, in the limit's currency, summed as checkSend sums it. Null while the
+// protection is not on, or when the sum cannot be known, which a screen leaves unsaid rather than show
+// as nothing sent.
+export function readSent(input: { rates: Rates | null; history: () => Promise<HistoryRead> }): Promise<number | null> {
+  return inTurn(async () => {
+    const street = await readSetting()
+    if (street.state !== 'on') {
+      return null
     }
-    return decide({ limit: street.limit, value, sent: sentInWindow(ledger, history, street.limit.currency, rates) })
+    return windowSent(street.limit.currency, input.rates ?? {}, input.history)
   })
 }
 

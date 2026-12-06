@@ -20,6 +20,7 @@ import {
   sparkStreetCheck,
   sparkStreetCheckExit,
   sparkStreetCheckRefund,
+  sparkStreetSent,
   __forgetNameReadsForTests,
 } from '../src/wallet/spark'
 import { approveSend, type StreetApproval } from '../src/wallet/streetGuard'
@@ -145,6 +146,25 @@ beforeEach(async () => {
 afterEach(() => {
   jest.restoreAllMocks()
   __setEmergencyExitLiveForTests(null)
+})
+
+describe('the sum the settings screen shows', () => {
+  it('answers the window in the limit currency from the history', async () => {
+    turnOn()
+    sdk.listPayments.mockResolvedValue({ payments: [payment({ amount: 20_000n, fees: 1_000n })] })
+    expect(await sparkStreetSent()).toBeCloseTo(21)
+  })
+
+  it('is unknown, never zero, when the history or the rates do not answer, or nothing is connected', async () => {
+    turnOn()
+    sdk.listPayments.mockRejectedValueOnce(new Error('offline'))
+    expect(await sparkStreetSent()).toBeNull()
+    sdk.listFiatRates.mockRejectedValueOnce(new Error('offline'))
+    sdk.listPayments.mockResolvedValueOnce({ payments: [payment({ amount: 20_000n })] })
+    expect(await sparkStreetSent()).toBeNull()
+    await disconnectSpark()
+    expect(await sparkStreetSent()).toBeNull()
+  })
 })
 
 describe('a send (I1)', () => {
