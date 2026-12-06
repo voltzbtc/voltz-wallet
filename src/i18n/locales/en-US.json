@@ -1349,7 +1349,9 @@
     "biometricPrompt": "Confirm it's you to see the recovery phrase",
     "notConfirmedTitle": "Couldn't confirm it's you",
     "notConfirmedBody": "Nothing was shown. Try your face or fingerprint again, or use a one-hour wait and then your PIN.",
-    "useWait": "Use the one-hour wait"
+    "notConfirmedBodyDay": "Nothing was shown. Try your face or fingerprint again, or use a 24-hour wait and then your PIN.",
+    "useWait": "Use the one-hour wait",
+    "useWaitDay": "Use the 24-hour wait"
   },
   "securityWait": {
     "wordsTitle": "Your recovery phrase needs a one-hour wait",

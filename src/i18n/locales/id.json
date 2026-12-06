@@ -1344,7 +1344,9 @@
     "biometricPrompt": "Konfirmasi bahwa ini Anda untuk melihat frasa pemulihan",
     "notConfirmedTitle": "Tidak dapat mengonfirmasi bahwa ini Anda",
     "notConfirmedBody": "Tidak ada yang ditampilkan. Coba lagi dengan wajah atau sidik jari Anda, atau gunakan waktu tunggu satu jam lalu PIN Anda.",
-    "useWait": "Gunakan waktu tunggu satu jam"
+    "notConfirmedBodyDay": "Tidak ada yang ditampilkan. Coba lagi dengan wajah atau sidik jari Anda, atau gunakan waktu tunggu 24 jam lalu PIN Anda.",
+    "useWait": "Gunakan waktu tunggu satu jam",
+    "useWaitDay": "Gunakan waktu tunggu 24 jam"
   },
   "securityWait": {
     "wordsTitle": "Frasa pemulihan Anda memerlukan waktu tunggu satu jam",

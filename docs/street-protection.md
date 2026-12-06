@@ -158,7 +158,10 @@ nothing when its note fails.
 ## The security wait
 
 While the protection is on or its setting cannot be read, the security wait before the words and
-before biometric unlock comes back runs 24 hours instead of one. See [app-lock.md](app-lock.md).
+before biometric unlock comes back runs 24 hours instead of one. See [app-lock.md](app-lock.md). Every
+screen that names the wait's length reads it with its own reads (`securityWaitMs()`), and a read that
+fails counts as 24 hours: `SecurityWait`, `PinSettingsScreen`, and the recovery phrase's choice after a
+biometric that failed (`wordsGuard.*Day`).
 
 ## Unmeasured on a device
 

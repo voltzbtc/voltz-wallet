@@ -1344,7 +1344,9 @@
     "biometricPrompt": "リカバリーフレーズを表示するには本人確認をしてください",
     "notConfirmedTitle": "本人確認ができませんでした",
     "notConfirmedBody": "何も表示していません。顔または指紋でもう一度試すか、1時間の待機のあとPINを使ってください。",
-    "useWait": "1時間の待機を使う"
+    "notConfirmedBodyDay": "何も表示していません。顔または指紋でもう一度試すか、24時間の待機のあとPINを使ってください。",
+    "useWait": "1時間の待機を使う",
+    "useWaitDay": "24時間の待機を使う"
   },
   "securityWait": {
     "wordsTitle": "リカバリーフレーズの表示には1時間の待機が必要です",

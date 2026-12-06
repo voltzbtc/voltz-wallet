@@ -1359,7 +1359,9 @@
     "biometricPrompt": "Potwierdź, że to Ty, aby zobaczyć frazę odzyskiwania",
     "notConfirmedTitle": "Nie udało się potwierdzić, że to Ty",
     "notConfirmedBody": "Nic nie zostało pokazane. Spróbuj ponownie twarzą lub odciskiem palca albo użyj godzinnego oczekiwania, a potem swojego PIN-u.",
-    "useWait": "Użyj godzinnego oczekiwania"
+    "notConfirmedBodyDay": "Nic nie zostało pokazane. Spróbuj ponownie twarzą lub odciskiem palca albo użyj 24-godzinnego oczekiwania, a potem swojego PIN-u.",
+    "useWait": "Użyj godzinnego oczekiwania",
+    "useWaitDay": "Użyj 24-godzinnego oczekiwania"
   },
   "securityWait": {
     "wordsTitle": "Twoja fraza odzyskiwania wymaga godziny oczekiwania",

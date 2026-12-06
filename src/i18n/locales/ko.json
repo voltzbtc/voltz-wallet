@@ -1344,7 +1344,9 @@
     "biometricPrompt": "복구 문구를 보려면 본인임을 확인하세요",
     "notConfirmedTitle": "본인임을 확인하지 못했습니다",
     "notConfirmedBody": "아무것도 표시하지 않았습니다. 얼굴이나 지문으로 다시 시도하거나, 1시간 대기 후 PIN을 사용하세요.",
-    "useWait": "1시간 대기 사용"
+    "notConfirmedBodyDay": "아무것도 표시하지 않았습니다. 얼굴이나 지문으로 다시 시도하거나, 24시간 대기 후 PIN을 사용하세요.",
+    "useWait": "1시간 대기 사용",
+    "useWaitDay": "24시간 대기 사용"
   },
   "securityWait": {
     "wordsTitle": "복구 문구를 보려면 1시간을 기다려야 합니다",

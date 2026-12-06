@@ -1349,7 +1349,9 @@
     "biometricPrompt": "Bestätige, dass du es bist, um die Wiederherstellungsphrase zu sehen",
     "notConfirmedTitle": "Konnte nicht bestätigen, dass du es bist",
     "notConfirmedBody": "Es wurde nichts angezeigt. Versuche es noch einmal mit Gesicht oder Fingerabdruck, oder nutze eine Wartezeit von einer Stunde und dann deine PIN.",
-    "useWait": "Die einstündige Wartezeit nutzen"
+    "notConfirmedBodyDay": "Es wurde nichts angezeigt. Versuche es noch einmal mit Gesicht oder Fingerabdruck, oder nutze eine Wartezeit von 24 Stunden und dann deine PIN.",
+    "useWait": "Die einstündige Wartezeit nutzen",
+    "useWaitDay": "Die 24-stündige Wartezeit nutzen"
   },
   "securityWait": {
     "wordsTitle": "Deine Wiederherstellungsphrase braucht eine Stunde Wartezeit",

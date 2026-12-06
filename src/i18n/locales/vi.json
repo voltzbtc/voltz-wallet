@@ -1344,7 +1344,9 @@
     "biometricPrompt": "Xác nhận là bạn để xem cụm từ khôi phục",
     "notConfirmedTitle": "Không thể xác nhận là bạn",
     "notConfirmedBody": "Không có gì được hiển thị. Hãy thử lại bằng khuôn mặt hoặc vân tay, hoặc dùng thời gian chờ một giờ rồi nhập mã PIN.",
-    "useWait": "Dùng thời gian chờ một giờ"
+    "notConfirmedBodyDay": "Không có gì được hiển thị. Hãy thử lại bằng khuôn mặt hoặc vân tay, hoặc dùng thời gian chờ 24 giờ rồi nhập mã PIN.",
+    "useWait": "Dùng thời gian chờ một giờ",
+    "useWaitDay": "Dùng thời gian chờ 24 giờ"
   },
   "securityWait": {
     "wordsTitle": "Cụm từ khôi phục của bạn cần chờ một giờ",

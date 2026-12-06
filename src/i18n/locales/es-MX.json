@@ -1354,7 +1354,9 @@
     "biometricPrompt": "Confirma que eres tú para ver la frase de recuperación",
     "notConfirmedTitle": "No se pudo confirmar que eres tú",
     "notConfirmedBody": "No se mostró nada. Vuelve a intentarlo con tu cara o tu huella, o usa una espera de una hora y después tu PIN.",
-    "useWait": "Usar la espera de una hora"
+    "notConfirmedBodyDay": "No se mostró nada. Vuelve a intentarlo con tu cara o tu huella, o usa una espera de 24 horas y después tu PIN.",
+    "useWait": "Usar la espera de una hora",
+    "useWaitDay": "Usar la espera de 24 horas"
   },
   "securityWait": {
     "wordsTitle": "Tu frase de recuperación requiere una espera de una hora",

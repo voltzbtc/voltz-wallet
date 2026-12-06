@@ -1344,7 +1344,9 @@
     "biometricPrompt": "確認是你本人後查看助記詞",
     "notConfirmedTitle": "無法確認是你本人",
     "notConfirmedBody": "未顯示任何內容。請再用臉孔或指紋試一次，或等待一小時後使用 PIN。",
-    "useWait": "使用一小時等待"
+    "notConfirmedBodyDay": "未顯示任何內容。請再用臉孔或指紋試一次，或等待 24 小時後使用 PIN。",
+    "useWait": "使用一小時等待",
+    "useWaitDay": "使用 24 小時等待"
   },
   "securityWait": {
     "wordsTitle": "查看助記詞需要等待一小時",

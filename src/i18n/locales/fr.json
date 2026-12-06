@@ -1354,7 +1354,9 @@
     "biometricPrompt": "Confirmez que c'est bien vous pour voir la phrase de récupération",
     "notConfirmedTitle": "Impossible de confirmer que c'est vous",
     "notConfirmedBody": "Rien n'a été affiché. Réessayez avec votre visage ou votre empreinte, ou utilisez une attente d'une heure puis votre PIN.",
-    "useWait": "Utiliser l'attente d'une heure"
+    "notConfirmedBodyDay": "Rien n'a été affiché. Réessayez avec votre visage ou votre empreinte, ou utilisez une attente de 24 heures puis votre PIN.",
+    "useWait": "Utiliser l'attente d'une heure",
+    "useWaitDay": "Utiliser l'attente de 24 heures"
   },
   "securityWait": {
     "wordsTitle": "Votre phrase de récupération demande une attente d'une heure",

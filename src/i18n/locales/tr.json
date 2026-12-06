@@ -1349,7 +1349,9 @@
     "biometricPrompt": "Kurtarma ifadesini görmek için siz olduğunuzu doğrulayın",
     "notConfirmedTitle": "Siz olduğunuz doğrulanamadı",
     "notConfirmedBody": "Hiçbir şey gösterilmedi. Yüzünüzle veya parmak izinizle tekrar deneyin ya da bir saatlik bekleme süresini ve ardından PIN'inizi kullanın.",
-    "useWait": "Bir saatlik beklemeyi kullan"
+    "notConfirmedBodyDay": "Hiçbir şey gösterilmedi. Yüzünüzle veya parmak izinizle tekrar deneyin ya da 24 saatlik bekleme süresini ve ardından PIN'inizi kullanın.",
+    "useWait": "Bir saatlik beklemeyi kullan",
+    "useWaitDay": "24 saatlik beklemeyi kullan"
   },
   "securityWait": {
     "wordsTitle": "Kurtarma ifadeniz için bir saat beklemek gerekiyor",
