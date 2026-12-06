@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import {
+  AppState,
   BackHandler,
   I18nManager,
   Image,
@@ -62,7 +63,7 @@ import {
 } from './src/wallet/biometrics'
 import { RootNavigator } from './src/navigation/RootNavigator'
 import { DollarModeProvider } from './src/wallet/dollarMode'
-import { disconnectSpark, onSparkConnected } from './src/wallet/spark'
+import { disconnectSpark, onSparkConnected, onSparkSynced } from './src/wallet/spark'
 import { startStoreSync } from './src/wallet/storePurchase'
 import { getDistribution } from './src/config'
 import { ensurePushRegistered } from './src/wallet/pushToken'
@@ -226,10 +227,53 @@ function App(): React.JSX.Element {
   }), [])
 
   // The notices' wording follows whether a decoy PIN exists (push.ts), so a decoy turned on, moved or
-  // turned off registers this device again with the wording that goes with it.
-  useEffect(() => onDecoyChanged(() => {
-    ensurePushRegistered(false).catch(() => undefined)
-  }), [])
+  // turned off registers this device again with the wording that goes with it. That registration stays
+  // owed until one answers, and is tried again on each return to the foreground and each Synced, so a
+  // phone offline at the change does not keep the gateway on the wording from before it. A registration
+  // that started before a later change pays nothing of that change, and one already in flight for the
+  // debt is not started again.
+  useEffect(() => {
+    let changes = 0
+    let debtOwed = 0
+    let flying = 0
+    const pay = (): void => {
+      const debt = debtOwed
+      if (debt === 0 || flying === debt) {
+        return
+      }
+      flying = debt
+      ensurePushRegistered(false)
+        .then(
+          () => {
+            if (debtOwed === debt) {
+              debtOwed = 0
+            }
+          },
+          () => undefined,
+        )
+        .finally(() => {
+          if (flying === debt) {
+            flying = 0
+          }
+        })
+    }
+    const stopDecoy = onDecoyChanged(() => {
+      changes += 1
+      debtOwed = changes
+      pay()
+    })
+    const stopSynced = onSparkSynced(pay)
+    const foreground = AppState.addEventListener('change', state => {
+      if (state === 'active') {
+        pay()
+      }
+    })
+    return () => {
+      stopDecoy()
+      stopSynced()
+      foreground.remove()
+    }
+  }, [])
 
   // The store hands a purchase approved later, or one a killed app left unfinished, to a listener
   // that has to be up for as long as the app is. Settling one means signing for it, so the sync waits
