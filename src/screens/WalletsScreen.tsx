@@ -25,6 +25,8 @@ import { ConfirmSheet, type ConfirmRequest } from '../components/ConfirmSheet'
 import { ErrorBox } from '../components/ErrorBox'
 import { AddRow } from '../components/AddRow'
 import { GradientButton } from '../components/GradientButton'
+import { decoyRemovalNote } from '../wallet/decoyRemoval'
+import { useSession } from '../hooks/useSession'
 
 export function WalletsScreen(): React.JSX.Element {
   const { t } = useTranslation()
@@ -41,6 +43,8 @@ export function WalletsScreen(): React.JSX.Element {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [asking, setAsking] = useState<ConfirmRequest | null>(null)
+  // The decoy session holds its one wallet and adds none (wallet/decoy.ts), so it offers no Add wallet.
+  const full = useSession().kind === 'full'
 
   const buildRows = useCallback(async (): Promise<WalletRow[]> => {
     const reg = await loadRegistry()
@@ -154,9 +158,12 @@ export function WalletsScreen(): React.JSX.Element {
     })
   }
 
-  // Warned before confirming, since removing deletes the seed from the device.
+  // Warned before confirming, since removing deletes the seed from the device. A removal that takes the
+  // decoy PIN with it says so in place of the warning, which its words repeat.
   async function confirmRemove(row: WalletRow) {
-    const warning = (await isUnconfirmed(row.id)) ? 'backup.removeUnconfirmed' : 'editWallet.removeWarning'
+    const decoy = await decoyRemovalNote(row.id, rows.length)
+    const warning =
+      decoy ?? ((await isUnconfirmed(row.id)) ? 'backup.removeUnconfirmed' : 'editWallet.removeWarning')
     const passkey = await passkeyRemovalNote(row.id)
     setAsking({
       title: t('editWallet.removeTitle'),
@@ -258,7 +265,7 @@ export function WalletsScreen(): React.JSX.Element {
         onRemove={confirmRemove}
       />
 
-      {!editing && (
+      {!editing && full && (
         <AddRow
           label={t('wallets.add')}
           onPress={() => navigation.navigate('AddWallet')}
