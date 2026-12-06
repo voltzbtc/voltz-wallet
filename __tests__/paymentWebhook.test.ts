@@ -20,6 +20,7 @@ import {
 } from '../src/wallet/webhookSecret'
 import { clearDeletionMark, writeDeletionMark } from '../src/wallet/deletionMark'
 import i18n from '../src/i18n'
+import { setSession } from '../src/wallet/session'
 import { consoleLines } from './support/consoleLines'
 
 // The connect path end to end: the push registration a connect runs, the gateway's answer, and the
@@ -594,6 +595,29 @@ describe('the gateway forgets every registration made with each secret that goes
     expect(rowOf(PK2)).toBe(false)
     expect(await loadWebhookState('w2')).toBeNull()
     expect(await loadDeviceForgets()).toEqual([])
+  })
+
+  // In the decoy session the list is the decoy wallet alone, so turning notifications off there retires
+  // its secret and leaves every hidden wallet's as it was (R3).
+  it('notifications turned off in the decoy session: only the decoy wallet goes', async () => {
+    jest.mocked(Keychain.hasGenericPassword).mockResolvedValue(true)
+    await ensureRegistered('w1', 'fp1')
+    await ensureRegistered('w2', 'fp2')
+    jest.mocked(Keychain.hasGenericPassword).mockResolvedValue(false)
+    await connect(wallets.w1)
+    await connect(wallets.w2)
+    setSession({ kind: 'decoy', wallet: 'w2' })
+    try {
+      off()
+      await connect(wallets.w2)
+    } finally {
+      setSession({ kind: 'full' })
+    }
+    expect(gateway.forgets.map(body => body.pubkey)).toEqual([PK2])
+    expect(rowOf(PK2)).toBe(false)
+    expect(rowOf(PK1)).toBe(true)
+    expect(await loadWebhookState('w2')).toBeNull()
+    expect(await loadWebhookState('w1')).not.toBeNull()
   })
 
   it('a token the device held earlier goes with the current one, since both were registered with the secret', async () => {
