@@ -1358,5 +1358,23 @@
     "wordsReadFailed": "Couldn't check how this phone protects the recovery phrase, so nothing was shown. Try again.",
     "biometricReadFailed": "Couldn't check how this phone protects biometrics, so nothing was turned on. Try again.",
     "writeFailed": "The wait couldn't be saved on this phone. Try again."
+  },
+  "receipt": {
+    "share": "Share receipt",
+    "sent": "Payment sent",
+    "received": "Payment received",
+    "madeOn": "Made on",
+    "line": "{{label}}: {{value}}",
+    "shareImage": "Share image",
+    "shareText": "Share as text",
+    "failed": "Couldn't create the receipt. Try again.",
+    "checkFailed": "Couldn't check this payment right now. Try again.",
+    "cardLabel": "Receipt. {{title}}, {{amount}}",
+    "output": "Output",
+    "tokenTx": "Transaction hash",
+    "checkAt": "Check at",
+    "qrProof": "The QR holds the invoice and the proof of payment.",
+    "qrMempool": "The QR opens the transaction on mempool.space.",
+    "qrSparkscan": "The QR opens the transaction on Sparkscan."
   }
 }

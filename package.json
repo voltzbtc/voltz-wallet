@@ -100,7 +100,8 @@
     "cross-spawn": "7.1.2",
     "ws@6": "6.2.7",
     "ws@7": "7.5.14",
-    "websocket-driver": "0.8.0"
+    "terser": "5.51.3",
+    "websocket-driver": "0.8.2"
   },
   "engines": {
     "node": ">= 22.11.0"

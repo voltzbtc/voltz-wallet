@@ -1353,5 +1353,23 @@
     "wordsReadFailed": "無法檢查這支手機如何保護助記詞，因此未顯示任何內容。請再試一次。",
     "biometricReadFailed": "無法檢查這支手機如何保護生物辨識，因此未開啟任何內容。請再試一次。",
     "writeFailed": "無法在這支手機上儲存等待。請再試一次。"
+  },
+  "receipt": {
+    "share": "分享收據",
+    "sent": "付款已送出",
+    "received": "已收到付款",
+    "madeOn": "建立時間",
+    "line": "{{label}}：{{value}}",
+    "shareImage": "分享圖片",
+    "shareText": "以文字分享",
+    "failed": "無法產生收據，請再試一次。",
+    "checkFailed": "目前無法核對這筆付款，請再試一次。",
+    "cardLabel": "收據。{{title}}，{{amount}}",
+    "output": "輸出",
+    "tokenTx": "交易雜湊",
+    "checkAt": "查看網址",
+    "qrProof": "QR 碼包含發票和付款證明。",
+    "qrMempool": "QR 碼會在 mempool.space 開啟這筆交易。",
+    "qrSparkscan": "QR 碼會在 Sparkscan 開啟這筆交易。"
   }
 }

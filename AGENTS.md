@@ -76,6 +76,7 @@ src/
     tokens.ts assets.ts known Spark tokens, the Home asset list and its order
     history.ts payment.ts   history model, grouping, date and time formatting
     paymentNotice.ts    what an in-app payment notice says: the record's rail, the asset, the amount
+    receipt.ts          what a payment's receipt may state, from the record alone, and how its lines fit
     conversionNotes.ts      what the SDK quoted for a Convert, read only where it gives nothing else
     lnaddress.ts        lightning address rules (LUD-16)
     lnurlAuth.ts        a site's sign-in (LUD-04): the action's verb, the xn-- warning, and the device's read of a sign-in code
@@ -156,6 +157,13 @@ Each of these breaks something without breaking the suite.
   skips itself when the artifact directories exist, whatever version put them there. An Android
   crash with `checksum mismatch` at startup has its own diagnosis. Both are in
   [docs/breez-sdk-binding.md](docs/breez-sdk-binding.md).
+- **A second Rust library beside the Breez SDK is a dynamic framework on iOS.** The SDK's binding is
+  a static Rust library, so with the C++ and ObjC the app carries, its image already holds three
+  personality routines, the most compact unwind encodes. A static library with its own Rust std makes
+  four and the app does not link, which a probe in C alone never shows. `native/dnssec` ships as
+  `VoltzDnssec.framework` for that reason, and its CI link check links an ObjC and C++ probe with the
+  whole SDK, beside a staticlib control that must fail. See
+  [docs/supply-chain.md](docs/supply-chain.md).
 - **Dependencies install with `npm run setup`.** `.npmrc` sets `ignore-scripts=true` and
   `min-release-age=7`, so a plain install never fetches the SDK's native artifacts, and the iOS and
   Android builds fail while the JavaScript tests still pass. Changing a dependency follows
@@ -467,6 +475,7 @@ Checks to run before a pull request are in [CONTRIBUTING.md](CONTRIBUTING.md).
   and the provider's payment webhook
 - [docs/nfc.md](docs/nfc.md), reading a destination from an NFC tag on Send
 - [docs/address-card.md](docs/address-card.md), sharing the lightning address as an image card and as text
+- [docs/receipt.md](docs/receipt.md), the receipt of a completed payment, what it states and what it never does
 - [docs/store-bridge.md](docs/store-bridge.md), the App Store and Google Play bridge and its tests
 - [docs/data-deletion.md](docs/data-deletion.md), deleting a wallet's data at Voltz and the mark that holds it
 - [docs/emergency-exit.md](docs/emergency-exit.md), moving funds on-chain without the operators

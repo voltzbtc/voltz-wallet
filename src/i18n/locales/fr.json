@@ -1363,5 +1363,23 @@
     "wordsReadFailed": "Impossible de vérifier comment ce téléphone protège la phrase de récupération, donc rien n'a été affiché. Réessayez.",
     "biometricReadFailed": "Impossible de vérifier comment ce téléphone protège la biométrie, donc rien n'a été activé. Réessayez.",
     "writeFailed": "L'attente n'a pas pu être enregistrée sur ce téléphone. Réessayez."
+  },
+  "receipt": {
+    "share": "Partager le reçu",
+    "sent": "Paiement envoyé",
+    "received": "Paiement reçu",
+    "madeOn": "Effectué le",
+    "line": "{{label}} : {{value}}",
+    "shareImage": "Partager l'image",
+    "shareText": "Partager en texte",
+    "failed": "Impossible de créer le reçu. Réessayez.",
+    "checkFailed": "Impossible de vérifier ce paiement pour le moment. Réessayez.",
+    "cardLabel": "Reçu. {{title}}, {{amount}}",
+    "output": "Sortie",
+    "tokenTx": "Hash de la transaction",
+    "checkAt": "Vérifier sur",
+    "qrProof": "Le QR contient la facture et la preuve de paiement.",
+    "qrMempool": "Le QR ouvre la transaction sur mempool.space.",
+    "qrSparkscan": "Le QR ouvre la transaction sur Sparkscan."
   }
 }

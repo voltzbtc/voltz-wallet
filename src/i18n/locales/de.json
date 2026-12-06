@@ -1358,5 +1358,23 @@
     "wordsReadFailed": "Konnte nicht prüfen, wie dieses Telefon die Wiederherstellungsphrase schützt, daher wurde nichts angezeigt. Versuche es noch einmal.",
     "biometricReadFailed": "Konnte nicht prüfen, wie dieses Telefon die Biometrie schützt, daher wurde nichts eingeschaltet. Versuche es noch einmal.",
     "writeFailed": "Die Wartezeit konnte auf diesem Telefon nicht gespeichert werden. Versuche es noch einmal."
+  },
+  "receipt": {
+    "share": "Beleg teilen",
+    "sent": "Zahlung gesendet",
+    "received": "Zahlung erhalten",
+    "madeOn": "Erstellt am",
+    "line": "{{label}}: {{value}}",
+    "shareImage": "Bild teilen",
+    "shareText": "Als Text teilen",
+    "failed": "Der Beleg konnte nicht erstellt werden. Versuch es noch einmal.",
+    "checkFailed": "Die Zahlung konnte gerade nicht geprüft werden. Versuch es noch einmal.",
+    "cardLabel": "Beleg. {{title}}, {{amount}}",
+    "output": "Ausgang",
+    "tokenTx": "Transaktions-Hash",
+    "checkAt": "Prüfen auf",
+    "qrProof": "Der QR-Code enthält die Rechnung und den Zahlungsnachweis.",
+    "qrMempool": "Der QR-Code öffnet die Transaktion auf mempool.space.",
+    "qrSparkscan": "Der QR-Code öffnet die Transaktion auf Sparkscan."
   }
 }
