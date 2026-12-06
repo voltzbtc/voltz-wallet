@@ -1,6 +1,7 @@
 import * as Keychain from 'react-native-keychain'
 import { isBiometricUnlockEnabled, unlockWithBiometrics } from './biometrics'
 import { readBootClock } from './relock'
+import { SETTING, isStamp, readStreetSetting, type Pending, type Street } from './streetSetting'
 import {
   blindInWindow,
   decide,
@@ -20,6 +21,8 @@ import {
   type WaitPhase,
 } from './streetLimit'
 
+export type { Pending, Street } from './streetSetting'
+
 // Street protection's state and the one writer of it. The setting and the ledger of this phone's sends
 // live in the Keychain on this device only, as the PIN and the biometric entry do, so they never travel
 // in a backup and nothing but the app reads them. The protection belongs to the phone, not to a wallet:
@@ -30,20 +33,11 @@ import {
 // fallback. Every way to loosen the protection waits LOOSEN_WAIT_MS on the boot clock and asks the
 // biometric again; tightening applies at once.
 
-const SETTING = 'com.voltz.wallet.street'
 const LEDGER = 'com.voltz.wallet.street.ledger'
 const STORE = { accessible: Keychain.ACCESSIBLE.WHEN_UNLOCKED_THIS_DEVICE_ONLY }
 
 // How long a biometric approval of one send stays good.
 export const APPROVAL_MS = 60_000
-
-export type Pending = { kind: 'raise'; limit: Limit; requested: BootStamp } | { kind: 'off'; requested: BootStamp }
-
-export type Street =
-  | { state: 'off' }
-  | { state: 'on'; limit: Limit; pending?: Pending }
-  // A setting that cannot be read counts as on with every send asking, never as off.
-  | { state: 'unreadable' }
 
 export type Prompt = { title: string; cancel: string }
 
@@ -97,69 +91,7 @@ function inTurn<T>(step: () => Promise<T>): Promise<T> {
   return turn
 }
 
-function isLimit(value: unknown): value is { c: string; a: number } {
-  if (typeof value !== 'object' || value === null) {
-    return false
-  }
-  const { c, a } = value as { c?: unknown; a?: unknown }
-  return typeof c === 'string' && c !== '' && typeof a === 'number' && Number.isFinite(a) && a >= 0
-}
-
-function isStamp(value: unknown): value is { b: string; t: number } {
-  if (typeof value !== 'object' || value === null) {
-    return false
-  }
-  const { b, t } = value as { b?: unknown; t?: unknown }
-  return typeof b === 'string' && typeof t === 'number' && Number.isFinite(t) && t > 0
-}
-
-function parseSetting(text: string): Street | null {
-  let value: unknown
-  try {
-    value = JSON.parse(text)
-  } catch {
-    return null
-  }
-  if (typeof value !== 'object' || value === null) {
-    return null
-  }
-  const { v, l, p } = value as { v?: unknown; l?: unknown; p?: unknown }
-  if (v !== 1 || !isLimit(l)) {
-    return null
-  }
-  const limit = { currency: l.c, amount: l.a }
-  if (p === undefined) {
-    return { state: 'on', limit }
-  }
-  if (typeof p !== 'object' || p === null) {
-    return null
-  }
-  const { k, s, l: next } = p as { k?: unknown; s?: unknown; l?: unknown }
-  if (!isStamp(s)) {
-    return null
-  }
-  const requested = { boot: s.b, at: s.t }
-  if (k === 'off') {
-    return { state: 'on', limit, pending: { kind: 'off', requested } }
-  }
-  if (k === 'raise' && isLimit(next)) {
-    return { state: 'on', limit, pending: { kind: 'raise', limit: { currency: next.c, amount: next.a }, requested } }
-  }
-  return null
-}
-
-async function readSetting(): Promise<Street> {
-  let stored: false | { password: string }
-  try {
-    stored = await Keychain.getGenericPassword({ service: SETTING })
-  } catch {
-    return { state: 'unreadable' }
-  }
-  if (stored === false) {
-    return { state: 'off' }
-  }
-  return parseSetting(stored.password) ?? { state: 'unreadable' }
-}
+const readSetting = readStreetSetting
 
 async function writeSetting(limit: Limit, pending?: Pending): Promise<void> {
   const p =
@@ -384,6 +316,24 @@ export function noteSpend(spend: Spend): Promise<void> {
       entries: [...ledgerInWindow(ledger.entries, clock), { ...now, spend }],
       ...(blind === undefined ? {} : { blind }),
     })
+  })
+}
+
+// Notes a send whose value no unit here can state, while the protection is on or cannot be read. The
+// ledger turns blind from now, so every send of the window after it asks; a rejection stops the send,
+// as noteSpend's does.
+export function noteUnknownSpend(): Promise<void> {
+  return inTurn(async () => {
+    if ((await readSetting()).state === 'off') {
+      return
+    }
+    const clock = readBootClock()
+    if (clock === null) {
+      throw new StreetClockUnreadable()
+    }
+    const now = { boot: clock.boot, at: clock.ms }
+    const read = await readLedger()
+    await writeLedger({ entries: read === null ? [] : ledgerInWindow(read.entries, clock), blind: now })
   })
 }
 

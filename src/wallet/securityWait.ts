@@ -1,5 +1,6 @@
 import * as Keychain from 'react-native-keychain'
 import { readBootClock } from './relock'
+import { readStreetSetting } from './streetSetting'
 
 // Two records that hold the words and biometric unlock once biometric unlock has been on in this
 // install: the mark that says it was, and the start of the security wait that stands in for the
@@ -13,6 +14,18 @@ const WAIT = 'com.voltz.wallet.guard.wait'
 // would be found open by anyone who took the phone months later.
 export const WAIT_MS = 60 * 60_000
 export const WINDOW_MS = 60 * 60_000
+
+// How long the wait runs while street protection is on or its setting cannot be read. The wait is what
+// stands in for the biometric, so under the protection it lasts as long as loosening the protection
+// does; a shorter one would hand over the words, and with them every limit, sooner than the limit can
+// be raised. The length is read at every phase, so a wait already running lengthens when the protection
+// turns on, and the window it opens into stays WINDOW_MS.
+export const STREET_WAIT_MS = 24 * 60 * 60_000
+
+// The length a wait runs for now, which the screens show.
+export async function securityWaitMs(): Promise<number> {
+  return (await readStreetSetting()).state === 'off' ? WAIT_MS : STREET_WAIT_MS
+}
 
 // The boot clock could not be read, so nothing about the wait can be decided.
 export class ClockUnreadable extends Error {
@@ -122,6 +135,7 @@ function sameBoot(record: Record, clock: { ms: number; boot: string }, wall: num
 // opens; where it names none, it can also keep the record (sameBoot). A record read past its window is
 // removed, so no later boot finds it.
 async function phaseNow(): Promise<WaitPhase> {
+  const waitMs = await securityWaitMs()
   const stored = await Keychain.getGenericPassword({ service: WAIT })
   const record = stored === false ? null : parse(stored.password)
   if (record === null) {
@@ -133,19 +147,19 @@ async function phaseNow(): Promise<WaitPhase> {
   }
   const wall = Date.now()
   if (!sameBoot(record, clock, wall) || clock.ms < record.at) {
-    if (wall - record.wall >= WAIT_MS + WINDOW_MS) {
+    if (wall - record.wall >= waitMs + WINDOW_MS) {
       await Keychain.resetGenericPassword({ service: WAIT })
       return { phase: 'none', expired: false, discarded: true }
     }
     await write({ boot: clock.boot, at: clock.ms, wall, restarted: true })
-    return { phase: 'running', leftMs: WAIT_MS, restarted: true }
+    return { phase: 'running', leftMs: waitMs, restarted: true }
   }
   const ran = clock.ms - record.at
-  if (ran < WAIT_MS) {
-    return { phase: 'running', leftMs: WAIT_MS - ran, restarted: record.restarted }
+  if (ran < waitMs) {
+    return { phase: 'running', leftMs: waitMs - ran, restarted: record.restarted }
   }
-  if (ran < WAIT_MS + WINDOW_MS) {
-    return { phase: 'open', closesInMs: WAIT_MS + WINDOW_MS - ran }
+  if (ran < waitMs + WINDOW_MS) {
+    return { phase: 'open', closesInMs: waitMs + WINDOW_MS - ran }
   }
   await Keychain.resetGenericPassword({ service: WAIT })
   return { phase: 'none', expired: true }
@@ -167,7 +181,7 @@ export function startWait(): Promise<WaitPhase> {
       throw new ClockUnreadable()
     }
     await write({ boot: clock.boot, at: clock.ms, wall: Date.now(), restarted: false })
-    return { phase: 'running', leftMs: WAIT_MS, restarted: false }
+    return { phase: 'running', leftMs: await securityWaitMs(), restarted: false }
   })
 }
 
