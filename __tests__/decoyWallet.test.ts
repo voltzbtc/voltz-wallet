@@ -15,6 +15,7 @@ import {
 } from '../src/wallet/wallet'
 import { disconnectSpark } from '../src/wallet/spark'
 import { currentSession, isDecoySessionRefuses, setSession } from '../src/wallet/session'
+import { onDecoyChanged } from '../src/wallet/decoy'
 import type { PasskeyWallet } from '../src/wallet/passkey'
 import { installKeychainStore, type KeychainStore } from './support/keychainStore'
 
@@ -135,6 +136,61 @@ describe('the full session', () => {
     await expect(removeWallet('w_d', 'fp-d')).rejects.toThrow()
     expect(store.entries).toEqual(keychain)
     expect(await fileNow()).toEqual(onDisk)
+  })
+})
+
+// A decoy stands only over two listed wallets, so a removal that leaves fewer turns it off first, and a
+// decoy that cannot be taken away removes nothing.
+describe('a removal that leaves fewer than two wallets', () => {
+  const two = (active: string) => ({ wallets: [onDisk.wallets[0], onDisk.wallets[2]], active })
+
+  beforeEach(async () => {
+    store.entries.delete(`${SEED}.w_b`)
+  })
+
+  it('turns the decoy off, and says so, before the wallet goes', async () => {
+    await RNFS.writeFile(REGISTRY, JSON.stringify(two('w_d')), 'utf8')
+    const heard = jest.fn()
+    const stop = onDecoyChanged(heard)
+    await removeWallet('w_a', 'fp-a')
+    stop()
+    expect(store.entries.has(DECOY)).toBe(false)
+    expect(store.entries.get(PIN)).toBe('123456')
+    expect(heard).toHaveBeenCalledTimes(1)
+    const resets = jest.mocked(Keychain.resetGenericPassword).mock.calls.map(([options]) => options?.service)
+    expect(resets.indexOf(DECOY)).toBeLessThan(resets.indexOf(`${SEED}.w_a`))
+    expect(await fileNow()).toEqual({ wallets: [onDisk.wallets[2]], active: 'w_d' })
+  })
+
+  it('turns the decoy off before the active wallet is switched away from', async () => {
+    await RNFS.writeFile(REGISTRY, JSON.stringify(two('w_a')), 'utf8')
+    let decoyAtSwitch: boolean | undefined
+    const stop = onActiveWalletChanged(() => (decoyAtSwitch = store.entries.has(DECOY)))
+    await removeActiveWallet()
+    stop()
+    expect(decoyAtSwitch).toBe(false)
+    expect(store.entries.has(DECOY)).toBe(false)
+    expect(await fileNow()).toEqual({ wallets: [onDisk.wallets[2]], active: 'w_d' })
+  })
+
+  it.each([
+    ['another wallet', 'reset', () => removeWallet('w_a', 'fp-a'), 'w_d'],
+    ['the active wallet', 'reset', () => removeActiveWallet(), 'w_a'],
+    ['another wallet', 'get', () => removeWallet('w_a', 'fp-a'), 'w_d'],
+    ['the active wallet', 'get', () => removeActiveWallet(), 'w_a'],
+  ] as const)('removing %s, touches nothing when the decoy PIN fails to %s', async (_name, op, act, active) => {
+    await RNFS.writeFile(REGISTRY, JSON.stringify(two(active)), 'utf8')
+    store.fail(DECOY, op)
+    const keychain = keychainNow()
+    await expect(act()).rejects.toThrow()
+    expect(store.entries).toEqual(keychain)
+    expect(await fileNow()).toEqual(two(active))
+  })
+
+  it('keeps the decoy when two wallets are left', async () => {
+    store.entries.set(`${SEED}.w_b`, WORDS)
+    await removeWallet('w_b', 'fp-b')
+    expect(store.entries.get(DECOY)).toBe('246810')
   })
 })
 

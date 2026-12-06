@@ -35,8 +35,8 @@ import { forgetDollarInviteSeen, forgetDollarMode } from './settings'
 import { clearDomainFor } from './lnurlDomainPref'
 import { forgetDomainAsk, forgetDomainCache } from './domainTier'
 import { clearUnconfirmed, countUnconfirmed, markUnconfirmed } from './backupMark'
-import { deleteDecoyPin, deletePin } from './pin'
-import { forgetDecoyOf } from './decoy'
+import { deleteDecoyPin, deletePin, hasDecoyPin } from './pin'
+import { forgetDecoyOf, noteDecoyChanged } from './decoy'
 import { DecoySessionRefuses, currentSession, refuseInDecoy, setSession } from './session'
 import { disableBiometricUnlock } from './biometrics'
 import { forgetGuard } from './securityWait'
@@ -484,10 +484,12 @@ export async function settleActiveWallet(): Promise<boolean> {
 // seed: a removal that fails before that leaves the wallet here, and a wallet still here keeps its mark.
 //
 // Refused in the decoy session, whatever the wallet. The decoy PIN goes first when this wallet is the
-// decoy, and a decoy that cannot be read or deleted removes nothing.
+// decoy, or when the removal leaves fewer than two listed wallets, and a decoy that cannot be read or
+// deleted removes nothing.
 export async function removeWallet(id: string, fingerprint: string): Promise<void> {
   refuseInDecoy('removing a wallet')
   await forgetDecoyOf(id)
+  await turnOffDecoyBelowTwo(id)
   // Before the seed goes, so a removal cut in the middle leaves the words able to come back past the
   // age gate. A note that fails costs only that, and never stops the removal.
   await noteHeld(fingerprint).catch((err: unknown) => {
@@ -554,6 +556,21 @@ export async function removeWallet(id: string, fingerprint: string): Promise<voi
   await forgetLnAddress(id)
 }
 
+// A decoy stands only over two listed wallets, as turning one on requires (DecoyNeedsTwoWallets), so a
+// removal that leaves fewer takes the decoy PIN away before anything of the wallet goes. Either read
+// failing throws, and the removal touches nothing.
+async function turnOffDecoyBelowTwo(removing: string): Promise<void> {
+  if (!(await hasDecoyPin())) {
+    return
+  }
+  const { wallets } = await loadAllWallets()
+  if (wallets.filter(w => w.id !== removing).length >= 2) {
+    return
+  }
+  await deleteDecoyPin()
+  noteDecoyChanged()
+}
+
 // A plan the platform will not read may stand for a live exit, so it holds the wallet too.
 // Exported for a removal that waits on something else first, which asks before it starts.
 export async function holdsLiveExit(id: string): Promise<boolean> {
@@ -594,6 +611,8 @@ export async function removeActiveWallet(): Promise<void> {
     throw new WalletSeedAbsent(others[0].id)
   }
   const removed = reg.wallets.find(w => w.id === activeId)
+  // Before the switch, so a decoy that cannot be taken away leaves the active wallet where it was.
+  await turnOffDecoyBelowTwo(activeId)
   // The connection is this wallet's last, so its webhook comes off the provider now. One the provider
   // does not confirm in time stays in the removal marker.
   await retirePaymentWebhook(activeId).catch((err: unknown) => {
