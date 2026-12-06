@@ -659,7 +659,8 @@
     "deleted": "Bu cüzdan için şu an yeni adres oluşturulmuyor. Nedenini Lightning adresi ekranı gösterir.",
     "feeIncreased": "Hazırlanırken ücret değişti. Tekrar dene.",
     "quoteExpired": "Bu teklifin süresi doldu. Devam etmek için yenisini alın.",
-    "updateApp": "Uygulamanın bu sürümü bu işlemi tamamlayamıyor. Cihazının mağazasından güncelle ve tekrar dene."
+    "updateApp": "Uygulamanın bu sürümü bu işlemi tamamlayamıyor. Cihazının mağazasından güncelle ve tekrar dene.",
+    "streetCheck": "Sokak koruması limitinizin üzerinde biyometri gerekiyor, bu yüzden hiçbir şey gönderilmedi."
   },
   "scan": {
     "title": "Tara",
@@ -1380,5 +1381,18 @@
     "qrProof": "QR kodu faturayı ve ödeme kanıtını içerir.",
     "qrMempool": "QR kodu işlemi mempool.space’te açar.",
     "qrSparkscan": "QR kodu işlemi Sparkscan’de açar."
+  },
+  "street": {
+    "promptSend": "Limitinizin üzerinde göndermek için siz olduğunuzu doğrulayın",
+    "promptExit": "Acil çıkışı başlatmak için siz olduğunuzu doğrulayın",
+    "captionFace": "Sokak koruması limitinizin üzerinde, bu yüzden Face ID isteniyor.",
+    "captionFingerprint": "Sokak koruması limitinizin üzerinde, bu yüzden parmak iziniz isteniyor.",
+    "captionBiometric": "Sokak koruması limitinizin üzerinde, bu yüzden biyometri isteniyor.",
+    "notSentFace": "Face ID doğrulamadı, bu yüzden hiçbir şey gönderilmedi.",
+    "notSentFingerprint": "Parmak iziniz doğrulanmadı, bu yüzden hiçbir şey gönderilmedi.",
+    "notSentBiometric": "Biyometri doğrulamadı, bu yüzden hiçbir şey gönderilmedi.",
+    "notMovedFace": "Face ID doğrulamadı, bu yüzden hiçbir şey taşınmadı.",
+    "notMovedFingerprint": "Parmak iziniz doğrulanmadı, bu yüzden hiçbir şey taşınmadı.",
+    "notMovedBiometric": "Biyometri doğrulamadı, bu yüzden hiçbir şey taşınmadı."
   }
 }

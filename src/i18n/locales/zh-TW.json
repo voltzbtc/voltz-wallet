@@ -655,7 +655,8 @@
     "deleted": "目前不會為此錢包建立新地址。原因請見「Lightning 地址」頁面。",
     "feeIncreased": "準備期間手續費發生變化，請重試。",
     "quoteExpired": "此報價已過期。請取得新報價以繼續。",
-    "updateApp": "此版本的應用程式無法完成此操作。請透過裝置的商店更新後再試一次。"
+    "updateApp": "此版本的應用程式無法完成此操作。請透過裝置的商店更新後再試一次。",
+    "streetCheck": "超出外出保護限額需要生物辨識，因此沒有傳送任何內容。"
   },
   "scan": {
     "title": "掃描",
@@ -1375,5 +1376,18 @@
     "qrProof": "QR 碼包含發票和付款證明。",
     "qrMempool": "QR 碼會在 mempool.space 開啟這筆交易。",
     "qrSparkscan": "QR 碼會在 Sparkscan 開啟這筆交易。"
+  },
+  "street": {
+    "promptSend": "確認是你本人，以超出限額傳送",
+    "promptExit": "確認是你本人，以開始緊急退出",
+    "captionFace": "超出外出保護限額，因此需要 Face ID。",
+    "captionFingerprint": "超出外出保護限額，因此需要驗證指紋。",
+    "captionBiometric": "超出外出保護限額，因此需要生物辨識。",
+    "notSentFace": "Face ID 未能確認，因此沒有傳送任何內容。",
+    "notSentFingerprint": "指紋未能確認，因此沒有傳送任何內容。",
+    "notSentBiometric": "生物辨識未能確認，因此沒有傳送任何內容。",
+    "notMovedFace": "Face ID 未能確認，因此沒有移動任何內容。",
+    "notMovedFingerprint": "指紋未能確認，因此沒有移動任何內容。",
+    "notMovedBiometric": "生物辨識未能確認，因此沒有移動任何內容。"
   }
 }

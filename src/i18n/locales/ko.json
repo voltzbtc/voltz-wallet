@@ -655,7 +655,8 @@
     "deleted": "지금은 이 지갑에 새 주소가 만들어지지 않습니다. 이유는 Lightning 주소 화면에서 확인할 수 있습니다.",
     "feeIncreased": "준비하는 동안 수수료가 변경되었습니다. 다시 시도하세요.",
     "quoteExpired": "이 견적은 만료되었습니다. 계속하려면 새 견적을 받으세요.",
-    "updateApp": "이 버전의 앱으로는 완료할 수 없습니다. 기기의 스토어에서 업데이트한 후 다시 시도하세요."
+    "updateApp": "이 버전의 앱으로는 완료할 수 없습니다. 기기의 스토어에서 업데이트한 후 다시 시도하세요.",
+    "streetCheck": "외출 보호 한도를 넘어 생체 인증이 필요하므로 아무것도 전송되지 않았습니다."
   },
   "scan": {
     "title": "스캔",
@@ -1375,5 +1376,18 @@
     "qrProof": "QR 코드에 인보이스와 결제 증명이 들어 있습니다.",
     "qrMempool": "QR 코드는 mempool.space에서 거래를 엽니다.",
     "qrSparkscan": "QR 코드는 Sparkscan에서 거래를 엽니다."
+  },
+  "street": {
+    "promptSend": "한도를 넘는 전송을 위해 본인임을 확인하세요",
+    "promptExit": "긴급 탈출을 시작하려면 본인임을 확인하세요",
+    "captionFace": "외출 보호 한도를 넘어서 Face ID를 요청합니다.",
+    "captionFingerprint": "외출 보호 한도를 넘어서 지문을 요청합니다.",
+    "captionBiometric": "외출 보호 한도를 넘어서 생체 인증을 요청합니다.",
+    "notSentFace": "Face ID로 확인되지 않아 아무것도 전송되지 않았습니다.",
+    "notSentFingerprint": "지문으로 확인되지 않아 아무것도 전송되지 않았습니다.",
+    "notSentBiometric": "생체 인증으로 확인되지 않아 아무것도 전송되지 않았습니다.",
+    "notMovedFace": "Face ID로 확인되지 않아 아무것도 옮겨지지 않았습니다.",
+    "notMovedFingerprint": "지문으로 확인되지 않아 아무것도 옮겨지지 않았습니다.",
+    "notMovedBiometric": "생체 인증으로 확인되지 않아 아무것도 옮겨지지 않았습니다."
   }
 }

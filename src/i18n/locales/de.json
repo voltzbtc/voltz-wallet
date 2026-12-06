@@ -659,7 +659,8 @@
     "deleted": "Für dieses Wallet wird gerade keine neue Adresse angelegt. Der Bildschirm Lightning-Adresse zeigt, warum.",
     "feeIncreased": "Die Gebühr hat sich während der Vorbereitung geändert. Versuche es erneut.",
     "quoteExpired": "Dieser Kurs ist abgelaufen. Hole einen neuen, um fortzufahren.",
-    "updateApp": "Diese Version der App kann das nicht abschließen. Aktualisiere sie über den Store deines Geräts und versuche es erneut."
+    "updateApp": "Diese Version der App kann das nicht abschließen. Aktualisiere sie über den Store deines Geräts und versuche es erneut.",
+    "streetCheck": "Über deinem Limit für den Straßenschutz ist Biometrie nötig, daher wurde nichts gesendet."
   },
   "scan": {
     "title": "Scannen",
@@ -1380,5 +1381,18 @@
     "qrProof": "Der QR-Code enthält die Rechnung und den Zahlungsnachweis.",
     "qrMempool": "Der QR-Code öffnet die Transaktion auf mempool.space.",
     "qrSparkscan": "Der QR-Code öffnet die Transaktion auf Sparkscan."
+  },
+  "street": {
+    "promptSend": "Bestätige, dass du es bist, um über deinem Limit zu senden",
+    "promptExit": "Bestätige, dass du es bist, um den Notausgang zu starten",
+    "captionFace": "Über deinem Limit für den Straßenschutz, daher wird Face ID abgefragt.",
+    "captionFingerprint": "Über deinem Limit für den Straßenschutz, daher wird dein Fingerabdruck abgefragt.",
+    "captionBiometric": "Über deinem Limit für den Straßenschutz, daher wird die Biometrie abgefragt.",
+    "notSentFace": "Face ID hat nicht bestätigt, daher wurde nichts gesendet.",
+    "notSentFingerprint": "Dein Fingerabdruck hat nicht bestätigt, daher wurde nichts gesendet.",
+    "notSentBiometric": "Die Biometrie hat nicht bestätigt, daher wurde nichts gesendet.",
+    "notMovedFace": "Face ID hat nicht bestätigt, daher wurde nichts verschoben.",
+    "notMovedFingerprint": "Dein Fingerabdruck hat nicht bestätigt, daher wurde nichts verschoben.",
+    "notMovedBiometric": "Die Biometrie hat nicht bestätigt, daher wurde nichts verschoben."
   }
 }

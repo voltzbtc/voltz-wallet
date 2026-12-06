@@ -667,7 +667,8 @@
     "deleted": "Dla tego portfela nie powstaje teraz żaden nowy adres. Ekran Adres Lightning wyjaśnia dlaczego.",
     "feeIncreased": "Opłata zmieniła się podczas przygotowania. Spróbuj ponownie.",
     "quoteExpired": "Ta wycena wygasła. Pobierz nową, aby kontynuować.",
-    "updateApp": "Ta wersja aplikacji nie może tego dokończyć. Zaktualizuj ją w sklepie na swoim urządzeniu i spróbuj ponownie."
+    "updateApp": "Ta wersja aplikacji nie może tego dokończyć. Zaktualizuj ją w sklepie na swoim urządzeniu i spróbuj ponownie.",
+    "streetCheck": "Powyżej limitu ochrony na ulicy potrzebna jest biometria, więc nic nie wysłano."
   },
   "scan": {
     "title": "Skanuj",
@@ -1390,5 +1391,18 @@
     "qrProof": "Kod QR zawiera fakturę i dowód płatności.",
     "qrMempool": "Kod QR otwiera transakcję na mempool.space.",
     "qrSparkscan": "Kod QR otwiera transakcję na Sparkscan."
+  },
+  "street": {
+    "promptSend": "Potwierdź, że to ty, aby wysłać ponad limit",
+    "promptExit": "Potwierdź, że to ty, aby rozpocząć wyjście awaryjne",
+    "captionFace": "Powyżej limitu ochrony na ulicy, więc wymagany jest Face ID.",
+    "captionFingerprint": "Powyżej limitu ochrony na ulicy, więc wymagany jest odcisk palca.",
+    "captionBiometric": "Powyżej limitu ochrony na ulicy, więc wymagana jest biometria.",
+    "notSentFace": "Face ID nie potwierdził, więc nic nie wysłano.",
+    "notSentFingerprint": "Odcisk palca nie został potwierdzony, więc nic nie wysłano.",
+    "notSentBiometric": "Biometria nie potwierdziła, więc nic nie wysłano.",
+    "notMovedFace": "Face ID nie potwierdził, więc nic nie zostało przeniesione.",
+    "notMovedFingerprint": "Odcisk palca nie został potwierdzony, więc nic nie zostało przeniesione.",
+    "notMovedBiometric": "Biometria nie potwierdziła, więc nic nie zostało przeniesione."
   }
 }

@@ -663,7 +663,8 @@
     "deleted": "Per ora non viene creato nessun nuovo indirizzo per questo portafoglio. La schermata Indirizzo Lightning spiega il motivo.",
     "feeIncreased": "La commissione è cambiata durante la preparazione. Riprova.",
     "quoteExpired": "Questa quotazione è scaduta. Richiedine un'altra per continuare.",
-    "updateApp": "Questa versione dell'app non può completare l'operazione. Aggiornala dallo store del tuo dispositivo e riprova."
+    "updateApp": "Questa versione dell'app non può completare l'operazione. Aggiornala dallo store del tuo dispositivo e riprova.",
+    "streetCheck": "Oltre il tuo limite di protezione in strada serve la biometria, quindi non è stato inviato nulla."
   },
   "scan": {
     "title": "Scansiona",
@@ -1385,5 +1386,18 @@
     "qrProof": "Il QR contiene la fattura e la prova di pagamento.",
     "qrMempool": "Il QR apre la transazione su mempool.space.",
     "qrSparkscan": "Il QR apre la transazione su Sparkscan."
+  },
+  "street": {
+    "promptSend": "Conferma che sei tu per inviare oltre il tuo limite",
+    "promptExit": "Conferma che sei tu per avviare l'uscita di emergenza",
+    "captionFace": "Oltre il tuo limite di protezione in strada, quindi viene chiesto Face ID.",
+    "captionFingerprint": "Oltre il tuo limite di protezione in strada, quindi viene chiesta la tua impronta.",
+    "captionBiometric": "Oltre il tuo limite di protezione in strada, quindi viene chiesta la biometria.",
+    "notSentFace": "Face ID non ha confermato, quindi non è stato inviato nulla.",
+    "notSentFingerprint": "La tua impronta non ha confermato, quindi non è stato inviato nulla.",
+    "notSentBiometric": "La biometria non ha confermato, quindi non è stato inviato nulla.",
+    "notMovedFace": "Face ID non ha confermato, quindi non è stato spostato nulla.",
+    "notMovedFingerprint": "La tua impronta non ha confermato, quindi non è stato spostato nulla.",
+    "notMovedBiometric": "La biometria non ha confermato, quindi non è stato spostato nulla."
   }
 }

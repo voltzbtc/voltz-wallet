@@ -655,7 +655,8 @@
     "deleted": "Hiện không có địa chỉ mới nào được tạo cho ví này. Màn hình Địa chỉ Lightning cho biết lý do.",
     "feeIncreased": "Phí đã thay đổi trong lúc chuẩn bị. Hãy thử lại.",
     "quoteExpired": "Báo giá này đã hết hạn. Hãy lấy báo giá mới để tiếp tục.",
-    "updateApp": "Phiên bản ứng dụng này không thể hoàn tất việc này. Hãy cập nhật qua cửa hàng trên thiết bị của bạn rồi thử lại."
+    "updateApp": "Phiên bản ứng dụng này không thể hoàn tất việc này. Hãy cập nhật qua cửa hàng trên thiết bị của bạn rồi thử lại.",
+    "streetCheck": "Vượt hạn mức bảo vệ khi ra đường cần sinh trắc học, nên chưa có gì được gửi."
   },
   "scan": {
     "title": "Quét",
@@ -1375,5 +1376,18 @@
     "qrProof": "Mã QR chứa hóa đơn và bằng chứng thanh toán.",
     "qrMempool": "Mã QR mở giao dịch trên mempool.space.",
     "qrSparkscan": "Mã QR mở giao dịch trên Sparkscan."
+  },
+  "street": {
+    "promptSend": "Xác nhận là bạn để gửi vượt hạn mức",
+    "promptExit": "Xác nhận là bạn để bắt đầu lối thoát khẩn cấp",
+    "captionFace": "Vượt hạn mức bảo vệ khi ra đường, nên cần Face ID.",
+    "captionFingerprint": "Vượt hạn mức bảo vệ khi ra đường, nên cần vân tay của bạn.",
+    "captionBiometric": "Vượt hạn mức bảo vệ khi ra đường, nên cần sinh trắc học.",
+    "notSentFace": "Face ID chưa xác nhận, nên chưa có gì được gửi.",
+    "notSentFingerprint": "Vân tay của bạn chưa được xác nhận, nên chưa có gì được gửi.",
+    "notSentBiometric": "Sinh trắc học chưa xác nhận, nên chưa có gì được gửi.",
+    "notMovedFace": "Face ID chưa xác nhận, nên chưa có gì được chuyển đi.",
+    "notMovedFingerprint": "Vân tay của bạn chưa được xác nhận, nên chưa có gì được chuyển đi.",
+    "notMovedBiometric": "Sinh trắc học chưa xác nhận, nên chưa có gì được chuyển đi."
   }
 }

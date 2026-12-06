@@ -655,7 +655,8 @@
     "deleted": "Saat ini tidak ada alamat baru yang dibuat untuk dompet ini. Layar Alamat Lightning menjelaskan alasannya.",
     "feeIncreased": "Biaya berubah saat disiapkan. Coba lagi.",
     "quoteExpired": "Penawaran ini sudah kedaluwarsa. Minta yang baru untuk melanjutkan.",
-    "updateApp": "Versi aplikasi ini tidak bisa menyelesaikan hal ini. Perbarui lewat toko di perangkatmu, lalu coba lagi."
+    "updateApp": "Versi aplikasi ini tidak bisa menyelesaikan hal ini. Perbarui lewat toko di perangkatmu, lalu coba lagi.",
+    "streetCheck": "Di atas batas perlindungan di jalan Anda perlu biometrik, jadi tidak ada yang terkirim."
   },
   "scan": {
     "title": "Pindai",
@@ -1375,5 +1376,18 @@
     "qrProof": "QR berisi invoice dan bukti pembayaran.",
     "qrMempool": "QR membuka transaksi di mempool.space.",
     "qrSparkscan": "QR membuka transaksi di Sparkscan."
+  },
+  "street": {
+    "promptSend": "Konfirmasi bahwa ini Anda untuk mengirim di atas batas Anda",
+    "promptExit": "Konfirmasi bahwa ini Anda untuk memulai jalur darurat",
+    "captionFace": "Di atas batas perlindungan di jalan Anda, jadi Face ID diminta.",
+    "captionFingerprint": "Di atas batas perlindungan di jalan Anda, jadi sidik jari Anda diminta.",
+    "captionBiometric": "Di atas batas perlindungan di jalan Anda, jadi biometrik diminta.",
+    "notSentFace": "Face ID tidak mengonfirmasi, jadi tidak ada yang terkirim.",
+    "notSentFingerprint": "Sidik jari Anda tidak terkonfirmasi, jadi tidak ada yang terkirim.",
+    "notSentBiometric": "Biometrik tidak mengonfirmasi, jadi tidak ada yang terkirim.",
+    "notMovedFace": "Face ID tidak mengonfirmasi, jadi tidak ada yang dipindahkan.",
+    "notMovedFingerprint": "Sidik jari Anda tidak terkonfirmasi, jadi tidak ada yang dipindahkan.",
+    "notMovedBiometric": "Biometrik tidak mengonfirmasi, jadi tidak ada yang dipindahkan."
   }
 }

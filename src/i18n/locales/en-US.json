@@ -659,7 +659,8 @@
     "deleted": "No new address is made for this wallet right now. The Lightning address screen says why.",
     "feeIncreased": "The fee changed while this was being prepared. Try again.",
     "quoteExpired": "This quote expired. Get a new one to continue.",
-    "updateApp": "This version of the app can't finish this. Update it through your device's store, then try again."
+    "updateApp": "This version of the app can't finish this. Update it through your device's store, then try again.",
+    "streetCheck": "Above your street protection limit this needs biometrics, so nothing was sent."
   },
   "scan": {
     "title": "Scan",
@@ -1380,5 +1381,18 @@
     "qrProof": "The QR holds the invoice and the proof of payment.",
     "qrMempool": "The QR opens the transaction on mempool.space.",
     "qrSparkscan": "The QR opens the transaction on Sparkscan."
+  },
+  "street": {
+    "promptSend": "Confirm it's you to send above your limit",
+    "promptExit": "Confirm it's you to start the emergency exit",
+    "captionFace": "Above your street protection limit, so Face ID is asked.",
+    "captionFingerprint": "Above your street protection limit, so your fingerprint is asked.",
+    "captionBiometric": "Above your street protection limit, so biometrics is asked.",
+    "notSentFace": "Face ID didn't confirm, so nothing was sent.",
+    "notSentFingerprint": "Your fingerprint didn't confirm, so nothing was sent.",
+    "notSentBiometric": "Biometrics didn't confirm, so nothing was sent.",
+    "notMovedFace": "Face ID didn't confirm, so nothing was moved.",
+    "notMovedFingerprint": "Your fingerprint didn't confirm, so nothing was moved.",
+    "notMovedBiometric": "Biometrics didn't confirm, so nothing was moved."
   }
 }

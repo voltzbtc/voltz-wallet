@@ -663,7 +663,8 @@
     "deleted": "Aucune nouvelle adresse n'est créée pour ce portefeuille pour l'instant. L'écran Adresse Lightning explique pourquoi.",
     "feeIncreased": "Les frais ont changé pendant la préparation. Réessayez.",
     "quoteExpired": "Cette cotation a expiré. Demandez-en une autre pour continuer.",
-    "updateApp": "Cette version de l'application ne peut pas terminer cette opération. Mettez-la à jour à partir du magasin de votre appareil, puis réessayez."
+    "updateApp": "Cette version de l'application ne peut pas terminer cette opération. Mettez-la à jour à partir du magasin de votre appareil, puis réessayez.",
+    "streetCheck": "Au-delà de votre limite de protection dans la rue, la biométrie est requise, donc rien n'a été envoyé."
   },
   "scan": {
     "title": "Scanner",
@@ -1385,5 +1386,18 @@
     "qrProof": "Le QR contient la facture et la preuve de paiement.",
     "qrMempool": "Le QR ouvre la transaction sur mempool.space.",
     "qrSparkscan": "Le QR ouvre la transaction sur Sparkscan."
+  },
+  "street": {
+    "promptSend": "Confirmez que c'est bien vous pour envoyer au-delà de votre limite",
+    "promptExit": "Confirmez que c'est bien vous pour lancer la sortie d'urgence",
+    "captionFace": "Au-delà de votre limite de protection dans la rue, Face ID est donc demandé.",
+    "captionFingerprint": "Au-delà de votre limite de protection dans la rue, votre empreinte digitale est donc demandée.",
+    "captionBiometric": "Au-delà de votre limite de protection dans la rue, la biométrie est donc demandée.",
+    "notSentFace": "Face ID n'a pas confirmé, donc rien n'a été envoyé.",
+    "notSentFingerprint": "Votre empreinte digitale n'a pas confirmé, donc rien n'a été envoyé.",
+    "notSentBiometric": "La biométrie n'a pas confirmé, donc rien n'a été envoyé.",
+    "notMovedFace": "Face ID n'a pas confirmé, donc rien n'a été déplacé.",
+    "notMovedFingerprint": "Votre empreinte digitale n'a pas confirmé, donc rien n'a été déplacé.",
+    "notMovedBiometric": "La biométrie n'a pas confirmé, donc rien n'a été déplacé."
   }
 }
