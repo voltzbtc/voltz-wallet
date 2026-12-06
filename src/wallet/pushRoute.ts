@@ -1,3 +1,5 @@
+import { onSessionChanged } from './session'
+
 // Where a tapped notification is allowed to land. The payload names a `type` and never a screen, a
 // path or params, and this table is the only thing that turns one into the other, so whoever can
 // deliver a message to this device still cannot choose where the app goes.
@@ -100,6 +102,13 @@ export function setForegroundNoticeHandler(next: NoticeHandler | null): void {
 type PushHandler = (destination: PushDestination) => void
 let handler: PushHandler | null = null
 let pending: PushDestination | null = null
+
+// A held tap came for the session that was open when it arrived, and may be about a wallet the next
+// session does not show, so an unlock into the other session drops it. A link held at the lock stays,
+// since it names no wallet and belongs to whoever unlocks.
+onSessionChanged(() => {
+  pending = null
+})
 
 export function routePushNotification(data: unknown): void {
   const destination = pushDestination(data)

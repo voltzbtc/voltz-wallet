@@ -18,6 +18,11 @@ import {
   readAway,
 } from '../src/wallet/relock'
 import { LIFT_FALLBACK_MS } from '../src/hooks/useRelock'
+import * as sdk from '@breeztech/breez-sdk-spark-react-native'
+import { DollarModeProvider } from '../src/wallet/dollarMode'
+import { currentSession, setSession } from '../src/wallet/session'
+import { connectActiveSpark, disconnectSpark, sparkConnectedWalletId } from '../src/wallet/spark'
+import { routePushNotification, setPushHandler } from '../src/wallet/pushRoute'
 
 // The Android module, which calls listeners newest first, so a back press goes through the code a
 // phone runs.
@@ -27,7 +32,7 @@ jest.mock('react-native/Libraries/Utilities/BackHandler', () =>
 
 // What the navigator mock exposes, so a test can type under the lock, count its mounts and see which
 // sheet was asked to close.
-const mockNav = { mounts: 0, closes: 0, keptAsks: 0, say: (_line: string | null) => undefined as void }
+const mockNav = { mounts: 0, live: 0, closes: 0, keptAsks: 0, say: (_line: string | null) => undefined as void }
 
 // A navigator with state of its own, two open sheets and a line it says to a screen reader, which is
 // what a review, a typed amount and a send in flight look like to the lock. One sheet closes when
@@ -43,6 +48,10 @@ jest.mock('../src/navigation/RootNavigator', () => {
     const [open, setOpen] = react.useState(true)
     react.useEffect(() => {
       mockNav.mounts += 1
+      mockNav.live += 1
+      return () => {
+        mockNav.live -= 1
+      }
     }, [])
     mockNav.say = setLine
     useAnnounced(line)
@@ -134,6 +143,8 @@ const native: {
 } = jest.requireMock('../specs/NativeVoltzPrivacy').default
 
 const keychain = new Map<string, string>()
+// The account an entry was written under, which the decoy PIN's entry carries its wallet in.
+const accounts = new Map<string, string>()
 let appListeners: ((state: string) => void)[] = []
 // The two JS clocks, which the lock must not read: the wall clock, and performance.now, which on
 // Android is CLOCK_MONOTONIC and stands still while the phone sleeps.
@@ -256,6 +267,7 @@ beforeEach(async () => {
   ;(RNFS as unknown as { __reset: () => void }).__reset()
   jest.clearAllMocks()
   keychain.clear()
+  accounts.clear()
   keychain.set(SEED, WORDS)
   keychain.set(PIN, '123456')
   await RNFS.writeFile(
@@ -264,6 +276,7 @@ beforeEach(async () => {
     'utf8',
   )
   mockNav.mounts = 0
+  mockNav.live = 0
   mockNav.closes = 0
   mockNav.keptAsks = 0
   appListeners = []
@@ -276,7 +289,8 @@ beforeEach(async () => {
   jest.spyOn(performance, 'now').mockImplementation(() => mono)
   jest.mocked(Keychain.getGenericPassword).mockImplementation(async options => {
     const password = keychain.get(options?.service ?? '')
-    return password === undefined ? false : ({ username: 'u', password } as never)
+    const username = accounts.get(options?.service ?? '') ?? 'u'
+    return password === undefined ? false : ({ username, password } as never)
   })
   jest.mocked(Keychain.hasGenericPassword).mockImplementation(async options => keychain.has(options?.service ?? ''))
   jest.mocked(Keychain.getAllGenericPasswordServices).mockImplementation(async () => [...keychain.keys()])
@@ -305,6 +319,9 @@ afterEach(async () => {
     trees.forEach(tree => tree.unmount())
   })
   trees = []
+  setSession({ kind: 'full' })
+  setPushHandler(null)
+  await disconnectSpark()
   jest.restoreAllMocks()
 })
 
@@ -1286,7 +1303,7 @@ describe('Forgot PIN over a running wallet', () => {
     expect(allText(tree)).not.toContain('NAVIGATOR')
     expect(relockLayer(tree)).toHaveLength(0)
     expect(pins(tree)).toHaveLength(0)
-    const { SparkConnectSuperseded, connectActiveSpark } = require('../src/wallet/spark')
+    const { SparkConnectSuperseded } = require('../src/wallet/spark')
     await expect(connectActiveSpark()).rejects.toBeInstanceOf(SparkConnectSuperseded)
 
     await ReactTestRenderer.act(async () => {
@@ -1316,6 +1333,148 @@ describe('Forgot PIN over a running wallet', () => {
     expect(allText(tree)).toContain(i18n.t('pin.forgotFailed'))
     expect(allText(tree)).not.toContain('NAVIGATOR')
     expect(pins(tree)).toHaveLength(1)
+  })
+})
+
+// The lock opens the session its PIN names (I8), and the biometric never opens the full one while a decoy
+// PIN may exist (I5). The list holds the primary wallet and the decoy D, the primary active.
+describe('the session the PIN opens', () => {
+  const DECOY = 'com.voltz.wallet.pin.decoy'
+  const FAKE = '246810'
+  const SETTINGS = `${RNFS.DocumentDirectoryPath}/settings.json`
+
+  beforeEach(async () => {
+    keychain.set(`${SEED}.w_d`, WORDS)
+    keychain.set(DECOY, FAKE)
+    accounts.set(DECOY, 'w_d')
+    await RNFS.writeFile(
+      `${RNFS.DocumentDirectoryPath}/wallets.json`,
+      JSON.stringify({ active: 'primary', wallets: [{ id: 'primary', fingerprint: 'fp' }, { id: 'w_d', fingerprint: 'fp-d' }] }),
+      'utf8',
+    )
+    await RNFS.writeFile(SETTINGS, JSON.stringify({ dollarMode: { primary: false, w_d: true } }), 'utf8')
+  })
+
+  const dollarInit = (tree: Tree): boolean => tree.root.findByType(DollarModeProvider).props.initial
+  // A tap held for the navigator, which the mocked one never takes: a handler set now gets it.
+  const heldTap = (): boolean => {
+    const taken = jest.fn()
+    setPushHandler(taken)
+    setPushHandler(null)
+    return taken.mock.calls.length > 0
+  }
+
+  test('the decoy PIN over a running wallet disconnects it, changes the session, drops what carried across, reads the dollar mode again and remounts the navigator', async () => {
+    const tree = await bootAndUnlock()
+    expect(currentSession()).toEqual({ kind: 'full' })
+    expect(dollarInit(tree)).toBe(false)
+    await connectActiveSpark()
+    expect(sparkConnectedWalletId()).toBe('primary')
+    expect(mockNav.mounts).toBe(1)
+
+    await away(RELOCK_AFTER_MS)
+    await drawLock(tree)
+    routePushNotification({ type: 'domain' })
+    const instance = (sdk as unknown as { __sdkInstance: { disconnect: jest.Mock } }).__sdkInstance
+    // What was mounted and which session was in front when the old connection went.
+    let atDrop: { navigators: number; session: unknown } | null = null
+    instance.disconnect.mockImplementationOnce(async () => {
+      atDrop = { navigators: mockNav.live, session: currentSession() }
+    })
+    await typePin(tree, FAKE)
+
+    expect(atDrop).toEqual({ navigators: 0, session: { kind: 'full' } })
+    expect(relockLayer(tree)).toHaveLength(0)
+    expect(allText(tree)).toContain('NAVIGATOR')
+    expect(currentSession()).toEqual({ kind: 'decoy', wallet: 'w_d' })
+    expect(sparkConnectedWalletId()).toBeNull()
+    expect(mockNav.mounts).toBe(2)
+    expect(dollarInit(tree)).toBe(true)
+    expect(heldTap()).toBe(false)
+
+    // The new session's first connect is the decoy wallet's, after the old one went.
+    await connectActiveSpark()
+    expect(sparkConnectedWalletId()).toBe('w_d')
+    const dropped = Math.min(...instance.disconnect.mock.invocationCallOrder)
+    const connects = jest.mocked(sdk.connect).mock.invocationCallOrder
+    expect(dropped).toBeLessThan(connects[connects.length - 1])
+    expect(connects.filter(at => at > dropped)).toHaveLength(1)
+  })
+
+  test('the real PIN over the wallet it opened leaves it as it was: same session, same navigator, the tap kept', async () => {
+    const tree = await bootAndUnlock()
+    await connectActiveSpark()
+    await away(RELOCK_AFTER_MS)
+    await drawLock(tree)
+    routePushNotification({ type: 'domain' })
+    await typePin(tree, '123456')
+
+    expect(relockLayer(tree)).toHaveLength(0)
+    expect(currentSession()).toEqual({ kind: 'full' })
+    expect(sparkConnectedWalletId()).toBe('primary')
+    expect(mockNav.mounts).toBe(1)
+    expect(dollarInit(tree)).toBe(false)
+    expect(heldTap()).toBe(true)
+  })
+
+  test('the decoy PIN at the boot opens the decoy session, with its dollar mode, and the real PIN at the next lock opens the full one again', async () => {
+    const tree = await boot()
+    await typePin(tree, FAKE)
+    expect(allText(tree)).toContain('NAVIGATOR')
+    expect(currentSession()).toEqual({ kind: 'decoy', wallet: 'w_d' })
+    expect(dollarInit(tree)).toBe(true)
+    expect(mockNav.mounts).toBe(1)
+
+    await away(RELOCK_AFTER_MS)
+    await drawLock(tree)
+    await typePin(tree, '123456')
+    expect(relockLayer(tree)).toHaveLength(0)
+    expect(currentSession()).toEqual({ kind: 'full' })
+    expect(dollarInit(tree)).toBe(false)
+    expect(mockNav.mounts).toBe(2)
+  })
+
+  // The keypad draws no biometric key while a decoy PIN exists (PinScreen); the lock itself refuses one
+  // that answers anyway, and the keypad stays.
+  describe('a biometric answer at the lock', () => {
+    const biometric = async (tree: Tree): Promise<unknown> => {
+      let outcome: unknown = 'opened'
+      await ReactTestRenderer.act(async () => {
+        await Promise.resolve(pins(tree)[0].props.onDone('')).catch((err: unknown) => (outcome = err))
+      })
+      await settle()
+      return outcome
+    }
+
+    test('opens nothing at the boot while a decoy PIN exists', async () => {
+      const tree = await boot()
+      expect(await biometric(tree)).toBeInstanceOf(Error)
+      expect(allText(tree)).not.toContain('NAVIGATOR')
+      expect(pins(tree)).toHaveLength(1)
+    })
+
+    test('opens nothing over a running wallet when whether a decoy PIN exists cannot be read', async () => {
+      const tree = await bootAndUnlock()
+      await away(RELOCK_AFTER_MS)
+      await drawLock(tree)
+      const read = jest.mocked(Keychain.getGenericPassword).getMockImplementation()!
+      jest.mocked(Keychain.getGenericPassword).mockImplementation(async options => {
+        if (options?.service === DECOY) {
+          throw new Error('keychain')
+        }
+        return read(options)
+      })
+      expect(await biometric(tree)).toBeInstanceOf(Error)
+      expect(relockLayer(tree)).toHaveLength(1)
+    })
+
+    test('opens the full session with no decoy PIN', async () => {
+      keychain.delete(DECOY)
+      const tree = await boot()
+      expect(await biometric(tree)).toBe('opened')
+      expect(allText(tree)).toContain('NAVIGATOR')
+      expect(currentSession()).toEqual({ kind: 'full' })
+    })
   })
 })
 

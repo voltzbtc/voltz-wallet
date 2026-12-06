@@ -14,6 +14,7 @@ import { getActiveWalletId, loadRegistry } from '../src/wallet/walletRegistry'
 import { loadWalletMeta } from '../src/wallet/walletMeta'
 import { type ConfirmRequest } from '../src/components/ConfirmSheet'
 import { ErrorBox } from '../src/components/ErrorBox'
+import { setSession } from '../src/wallet/session'
 
 const mockNavigate = jest.fn()
 // The screen's read, kept so a case can bring the screen into focus again.
@@ -407,6 +408,31 @@ it('a handover refused after the screen closed tells its reason on the next open
 
   const after = await render()
   expect(texts(after).join(' ')).not.toContain(i18n.t('domain.moveStale'))
+})
+
+// The refusal was about a domain of the session it came in, so an unlock into the other session drops it.
+it('a handover refused after the screen closed is not told in the other session', async () => {
+  jest.mocked(sparkEnsureLnAddress).mockResolvedValue({ username: 'bakery', address: `bakery@${HOST}`, lnurl: '' } as never)
+  jest.mocked(readDomainState).mockResolvedValue(state())
+  let refuse!: (err: Error) => void
+  jest.mocked(moveDomain).mockReturnValue(new Promise((_, reject) => (refuse = reject)))
+  const tree = await render()
+
+  await pick(tree)
+  await confirmHandover()
+  await ReactTestRenderer.act(async () => tree.unmount())
+  await ReactTestRenderer.act(async () => {
+    refuse(new Error('stale_transfer_seq'))
+    for (let tick = 0; tick < 8; tick += 1) {
+      await Promise.resolve()
+    }
+  })
+
+  setSession({ kind: 'decoy', wallet: 'w_d' })
+  setSession({ kind: 'full' })
+  jest.mocked(moveDomain).mockReset()
+  const next = await render()
+  expect(texts(next).join(' ')).not.toContain(i18n.t('domain.moveStale'))
 })
 
 it('moves nothing when the question is left, and the next open starts on the list', async () => {

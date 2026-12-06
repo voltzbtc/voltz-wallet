@@ -21,7 +21,12 @@ jest.mock('../src/wallet/wallet', () => ({
   countUnconfirmedWallets: jest.fn(async () => 0),
   eraseAllWallets: jest.fn(async () => undefined),
 }))
-jest.mock('../src/wallet/pin', () => ({ hasPin: jest.fn(), savePin: jest.fn(), pinWaitLeft: jest.fn(async () => 0) }))
+jest.mock('../src/wallet/pin', () => ({
+  hasPin: jest.fn(),
+  savePin: jest.fn(),
+  pinWaitLeft: jest.fn(async () => 0),
+  hasDecoyPin: jest.fn(async () => false),
+}))
 jest.mock('../src/wallet/walletRegistry', () => ({ getActiveWalletId: jest.fn() }))
 jest.mock('../src/wallet/settings', () => ({
   loadDisplayLanguage: jest.fn().mockResolvedValue(null),

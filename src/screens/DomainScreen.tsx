@@ -21,6 +21,7 @@ import { WithdrawalSection } from '../components/WithdrawalSection'
 import { rhythm } from '../theme'
 import { Screen } from '../components/Screen'
 import { Txt } from '../components/Txt'
+import { onSessionChanged } from '../wallet/session'
 
 // Each leg reconnects the SDK, which takes seconds, so the row says which one is running instead of
 // sitting there looking stuck.
@@ -46,6 +47,11 @@ const MOVE_REFUSALS = new Map<string, string>([
 // A handover can be refused after the person left the screen, and the reason still has to reach them,
 // so it waits here for the next open.
 let refusalOffScreen: string | null = null
+
+// The refusal was about a domain of the session it came in, so an unlock into the other session drops it.
+onSessionChanged(() => {
+  refusalOffScreen = null
+})
 
 export function DomainScreen(): React.JSX.Element {
   const { t } = useTranslation()

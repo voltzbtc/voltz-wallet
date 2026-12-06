@@ -22,8 +22,10 @@ jest.mock('../src/wallet/wallet', () => ({
 jest.mock('../src/wallet/pin', () => {
   const compare = jest.fn()
   return {
-    hasPin: jest.fn(), savePin: jest.fn(), verifyPin: compare,
-    enterPin: jest.fn(async (pin: string) => ((await compare(pin)) ? { ok: true } : { ok: false, waitMs: 0 })),
+    hasPin: jest.fn(), savePin: jest.fn(), verifyPin: compare, hasDecoyPin: jest.fn(async () => false),
+    enterPin: jest.fn(async (pin: string) =>
+      (await compare(pin)) ? { ok: true, opens: { kind: 'full' } } : { ok: false, waitMs: 0 },
+    ),
     pinWaitLeft: jest.fn(async () => 0),
     clearPinFailures: jest.fn(async () => undefined),
   }

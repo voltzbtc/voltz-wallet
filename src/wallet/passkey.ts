@@ -29,6 +29,7 @@ import { fingerprintFromMnemonicAsync } from './fingerprint'
 import { asOwnActivity } from './relock'
 import { secureBytes, toHex } from './secureRandom'
 import { PRIMARY_ID } from './seed'
+import { onSessionChanged } from './session'
 import { getActiveWalletId, loadAllWallets } from './walletRegistry'
 
 type ProviderModule = typeof import('@breeztech/breez-sdk-spark-react-native/passkey-prf-provider')
@@ -59,6 +60,11 @@ const FILE = `${RNFS.DocumentDirectoryPath}/passkey-wallets.json`
 let forcedLive: boolean | null = null
 let availability: Promise<boolean> | null = null
 let unclaimed: Unclaimed | null = null
+
+// A passkey made in one session is not offered to the other, which an unlock into it may be.
+onSessionChanged(() => {
+  unclaimed = null
+})
 
 export function passkeyLive(): boolean {
   return forcedLive ?? PASSKEY_LIVE

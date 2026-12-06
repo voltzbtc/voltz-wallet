@@ -31,7 +31,9 @@ import { addFirstPasskeyWallet, addFirstWallet, settleActiveWallet } from './src
 import { activeWalletOwingWords, passkeyOffered, passkeyWordsOwed, type PasskeyWallet } from './src/wallet/passkey'
 import { getActiveWalletId } from './src/wallet/walletRegistry'
 import { SUPPORT_EMAIL } from './src/wallet/recover'
-import { hasPin, savePin } from './src/wallet/pin'
+import { hasDecoyPin, hasPin, savePin } from './src/wallet/pin'
+import { currentSession, setSession, type Session } from './src/wallet/session'
+import { onDecoyChanged } from './src/wallet/decoy'
 import { routeLightningUrl } from './src/wallet/deeplink'
 import { routeForegroundMessage, routePushNotification } from './src/wallet/pushRoute'
 import { loadDisplayLanguage, loadDollarMode } from './src/wallet/settings'
@@ -60,7 +62,7 @@ import {
 } from './src/wallet/biometrics'
 import { RootNavigator } from './src/navigation/RootNavigator'
 import { DollarModeProvider } from './src/wallet/dollarMode'
-import { onSparkConnected } from './src/wallet/spark'
+import { disconnectSpark, onSparkConnected } from './src/wallet/spark'
 import { startStoreSync } from './src/wallet/storePurchase'
 import { getDistribution } from './src/config'
 import { ensurePushRegistered } from './src/wallet/pushToken'
@@ -165,6 +167,19 @@ function App(): React.JSX.Element {
   // The lock asked again over the navigator, drawn over it rather than in place of it, so nothing
   // under it unmounts.
   const [relocked, setRelocked] = useState(false)
+  // Moved by every unlock that opens the other session, so the navigator and the dollar mode under it
+  // mount again with nothing of the session before. `switching` counts the switches under way, during
+  // which the navigator stays down, and `switchMark` moves at each one's start so that the commit taking
+  // the navigator down is heard (Committed): a switch disconnects only once no screen of the old session
+  // is mounted.
+  const [sessionKey, setSessionKey] = useState(0)
+  const [switching, setSwitching] = useState(0)
+  const [switchMark, setSwitchMark] = useState(0)
+  const navigatorDown = useRef(new Set<() => void>())
+  const heardDown = useCallback(() => {
+    navigatorDown.current.forEach(resolve => resolve())
+    navigatorDown.current.clear()
+  }, [])
   const lockDrawn = useRelock(unlockedOnce, stage === 'locked' || relocked, async () => {
     // iOS presents these over the app's whole view, above the lock; the native cover hides them until
     // they are gone.
@@ -207,6 +222,12 @@ function App(): React.JSX.Element {
   // wallet switch never raises a dialog. The dialog belongs on the receive screen, where the user
   // just asked to be paid.
   useEffect(() => onSparkConnected(() => {
+    ensurePushRegistered(false).catch(() => undefined)
+  }), [])
+
+  // The notices' wording follows whether a decoy PIN exists (push.ts), so a decoy turned on, moved or
+  // turned off registers this device again with the wording that goes with it.
+  useEffect(() => onDecoyChanged(() => {
     ensurePushRegistered(false).catch(() => undefined)
   }), [])
 
@@ -520,10 +541,68 @@ function App(): React.JSX.Element {
     setStage('ready')
   }
 
+  // Both locks open through here, the boot's and the one over a running wallet, and answer whether the
+  // lock `gen` still stands to be lifted. A typed PIN names the session it opens. A biometric names none
+  // and opens the full session, so while a decoy PIN exists, or when that cannot be read, it opens
+  // nothing and rejects, which leaves the keypad up (PinScreen). Every keypad unlock sets the session,
+  // which changes nothing when it is the one in front.
+  //
+  // A PIN that opens the other session takes the running one down first: the navigator unmounts, the
+  // SDK disconnects, the session changes (each module that carries state across drops it on
+  // onSessionChanged), the dollar mode is read for the wallet the new session makes active, and the
+  // navigator mounts again under a new key. A newer lock or an erase that starts meanwhile moves the
+  // generation, and the switch then sets no session: the erase has set the full one, and a newer lock
+  // asks again.
+  async function passLock(gen: number, pin: string, opens: Session | undefined): Promise<boolean> {
+    if (gen !== lockGen.current) {
+      return false
+    }
+    if (pin === '') {
+      if (await hasDecoyPin().catch(() => true)) {
+        throw new Error('the biometric opens nothing while a decoy PIN may exist')
+      }
+      opens = { kind: 'full' }
+    }
+    if (!opens) {
+      throw new Error('the unlock named no session')
+    }
+    if (gen !== lockGen.current) {
+      return false
+    }
+    const before = currentSession()
+    const same = before.kind === 'full' ? opens.kind === 'full' : opens.kind === 'decoy' && opens.wallet === before.wallet
+    if (same) {
+      setSession(opens)
+      return true
+    }
+    const down = new Promise<void>(resolve => navigatorDown.current.add(resolve))
+    setSwitching(count => count + 1)
+    setSwitchMark(mark => mark + 1)
+    try {
+      await down
+      await disconnectSpark().catch((err: unknown) =>
+        console.warn(`spark not disconnected on a session switch: ${(err as Error)?.message ?? String(err)}`),
+      )
+      if (gen !== lockGen.current) {
+        return false
+      }
+      setSession(opens)
+      setDollarModeInit(
+        await getActiveWalletId()
+          .then(id => loadDollarMode(id ?? PRIMARY_ID))
+          .catch(() => false),
+      )
+      setSessionKey(key => key + 1)
+    } finally {
+      setSwitching(count => count - 1)
+    }
+    return gen === lockGen.current
+  }
+
   // A biometric unlock hands back no PIN, so only a keypad unlock, which has just verified one, leads
   // to the offer, and enabling stores that PIN. `gen` is the lock the answer was given to.
-  async function unlocked(gen: number, pin: string) {
-    if (gen !== lockGen.current) {
+  async function unlocked(gen: number, pin: string, opens?: Session) {
+    if (!(await passLock(gen, pin, opens))) {
       return
     }
     setUnlockedOnce(true)
@@ -598,7 +677,7 @@ function App(): React.JSX.Element {
   // cover come down after a relock, so the return shows the PIN and never the wallet under it. The
   // keypad is keyed by the generation, so a newer lock draws a fresh one and the answer of the one
   // before goes to the generation it was given under.
-  function lock(onDone: (gen: number, pin: string) => void | Promise<void>) {
+  function lock(onDone: (gen: number, pin: string, opens?: Session) => void | Promise<void>) {
     const gen = lockSeq
     return (
       <SafeAreaView testID="lock" style={styles.safeArea} onLayout={lockDrawn}>
@@ -606,7 +685,8 @@ function App(): React.JSX.Element {
           <PinScreen
             key={gen}
             mode="enter"
-            onDone={pin => onDone(gen, pin)}
+            accept="either"
+            onDone={(pin, opens) => onDone(gen, pin, opens)}
             onForgot={() => {
               setForgotReason('forgot')
               setForgot(true)
@@ -623,14 +703,17 @@ function App(): React.JSX.Element {
         <ErrorBoundary>
           <SafeAreaProvider>
             <StatusBar barStyle="light-content" backgroundColor={colors.background} />
+            <Committed mark={switchMark} onCommit={heardDown} />
 
             {stage === 'ready' ? (
               <UnderLock locked={relocked}>
                 {/* NavigationContainer handles safe areas itself, so a SafeAreaView would double
                     the insets. */}
-                <DollarModeProvider initial={dollarModeInit}>
-                  <RootNavigator />
-                </DollarModeProvider>
+                {switching === 0 && (
+                  <DollarModeProvider key={sessionKey} initial={dollarModeInit}>
+                    <RootNavigator />
+                  </DollarModeProvider>
+                )}
               </UnderLock>
             ) : stage === 'locked' ? (
               lock(unlocked)
@@ -793,8 +876,8 @@ function App(): React.JSX.Element {
                 navigator, and the wallet under it has been open since that boot. */}
             {relocked && stage === 'ready' && (
               <View testID="relock" style={styles.relock} accessibilityViewIsModal>
-                {lock(gen => {
-                  if (gen === lockGen.current) {
+                {lock(async (gen, pin, opens) => {
+                  if (await passLock(gen, pin, opens)) {
                     setRelocked(false)
                   }
                 })}
@@ -829,6 +912,13 @@ function App(): React.JSX.Element {
       </FontScaleProvider>
     </GestureHandlerRootView>
   )
+}
+
+// Calls back after each commit that moves `mark`. Passive effects run after the commit has unmounted
+// what it took away and run those cleanups first, so the callback hears a navigator that is gone.
+function Committed({ mark, onCommit }: { mark: number; onCommit: () => void }): null {
+  useEffect(() => onCommit(), [mark, onCommit])
+  return null
 }
 
 const styles = StyleSheet.create({
