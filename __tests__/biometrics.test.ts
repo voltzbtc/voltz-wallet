@@ -67,6 +67,9 @@ describe('getBiometryKind', () => {
 
 describe('enableBiometricUnlock', () => {
   it('stores the PIN behind the biometrics enrolled now, which one enrolled later with the passcode does not open', async () => {
+    jest.mocked(Keychain.getGenericPassword).mockImplementation(async options =>
+      options?.service === 'com.voltz.wallet.pin' ? ({ username: 'pin', password: '123456' } as never) : (false as never),
+    )
     await enableBiometricUnlock('123456')
     expect(Keychain.setGenericPassword).toHaveBeenCalledWith(
       'pin',
