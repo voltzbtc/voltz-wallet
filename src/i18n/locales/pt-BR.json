@@ -478,6 +478,8 @@
     "lnMoveFailed": "Não foi possível mover o endereço.",
     "lnMoveNotAllowed": "Essa carteira não está liberada neste domínio.",
     "lnChange": "Trocar endereço",
+    "lnPayLink": "Link de pagamento",
+    "lnChangedLink": "Endereço trocado. Copie o novo link abaixo e atualize onde você compartilhou o antigo.",
     "lnManageHint": "Seu endereço Lightning fixo. Compartilhe uma vez, receba sempre. Você pode trocar o nome de usuário.",
     "asset": "Ativo",
     "chooseAsset": "Escolher ativo",
@@ -497,6 +499,7 @@
     "lnShareText": "Compartilhar como texto",
     "lnShareInvite": "Me pague em bitcoin",
     "lnShareMessage": "Me pague em bitcoin pelo endereço {{address}}",
+    "lnShareMessageLink": "Me pague em bitcoin pelo endereço {{address}} ou pelo link {{link}}",
     "lnShareCardLabel": "Cartão com {{address}} e o QR code dele",
     "lnShareFailed": "Não foi possível compartilhar o cartão. Tente de novo.",
     "lnSeePrice": "Ver o preço",
@@ -532,7 +535,8 @@
     "dollarMinimum": "Abaixo de {{amount}} sats fica em bitcoin.",
     "lnChangeTitle": "Trocar seu endereço?",
     "lnChangeWarning": "{{address}} para de receber assim que você trocar. O nome fica reservado para esta carteira, e só dá para trocar o endereço uma vez por dia.",
-    "lnChangeWarningUnread": "Seu endereço atual para de receber assim que você trocar. O nome fica reservado para esta carteira, e só dá para trocar o endereço uma vez por dia.",
+    "lnChangeWarningLink": "{{address}} e o link dele param de receber assim que você trocar. Atualize onde você compartilhou. O nome fica reservado para esta carteira, e só dá para trocar o endereço uma vez por dia.",
+    "lnChangeWarningUnread": "Seu endereço atual e qualquer link dele param de receber assim que você trocar. Atualize onde você compartilhou. O nome fica reservado para esta carteira, e só dá para trocar o endereço uma vez por dia.",
     "lnChangeConfirm": "Continuar"
   },
   "send": {

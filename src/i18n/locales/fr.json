@@ -478,6 +478,8 @@
     "lnMoveFailed": "Impossible de déplacer l'adresse.",
     "lnMoveNotAllowed": "Ce portefeuille n'est pas autorisé sur ce domaine.",
     "lnChange": "Changer d'adresse",
+    "lnPayLink": "Lien de paiement",
+    "lnChangedLink": "Adresse changée. Copiez le nouveau lien ci-dessous et mettez-le à jour partout où vous aviez partagé l'ancien.",
     "lnManageHint": "Votre adresse Lightning fixe. Partagez-la une fois, recevez à tout moment. Vous pouvez changer le nom d'utilisateur.",
     "amountToken": "Montant en {{ticker}}",
     "asset": "Actif",
@@ -497,6 +499,7 @@
     "lnShareText": "Partager en texte",
     "lnShareInvite": "Payez-moi en bitcoin",
     "lnShareMessage": "Payez-moi en bitcoin à {{address}}",
+    "lnShareMessageLink": "Payez-moi en bitcoin à {{address}} ou via le lien {{link}}",
     "lnShareCardLabel": "Carte avec {{address}} et son code QR",
     "lnShareFailed": "Impossible de partager la carte. Réessayez.",
     "lnSeePrice": "Voir le prix",
@@ -532,7 +535,8 @@
     "dollarMinimum": "Sous {{amount}} sats, le montant reste en bitcoin.",
     "lnChangeTitle": "Changer votre adresse ?",
     "lnChangeWarning": "{{address}} cesse de recevoir dès le changement. Le nom reste réservé à ce portefeuille, et l'adresse ne peut changer qu'une fois par jour.",
-    "lnChangeWarningUnread": "Votre adresse actuelle cesse de recevoir dès le changement. Le nom reste réservé à ce portefeuille, et l'adresse ne peut changer qu'une fois par jour.",
+    "lnChangeWarningLink": "{{address}} et son lien cessent de recevoir dès le changement. Mettez-les à jour partout où vous les avez partagés. Le nom reste réservé à ce portefeuille, et l'adresse ne peut changer qu'une fois par jour.",
+    "lnChangeWarningUnread": "Votre adresse actuelle et tout lien vers elle cessent de recevoir dès le changement. Mettez-les à jour partout où vous les avez partagés. Le nom reste réservé à ce portefeuille, et l'adresse ne peut changer qu'une fois par jour.",
     "lnChangeConfirm": "Continuer"
   },
   "send": {

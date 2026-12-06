@@ -16,6 +16,7 @@ import { deviceDateTimePrefs } from '../src/wallet/deviceLocale'
 import fs from 'fs'
 import { join } from 'path'
 import { ConfirmBody } from '../src/components/ConfirmSheet'
+import { MenuRow } from '../src/components/MenuRow'
 import { Sheet } from '../src/components/Sheet'
 import { answerQuestion, question } from './support/question'
 import { ReceiveHeldByExit, SpendHeldByExit, walletErrorKey } from '../src/wallet/errors'
@@ -367,6 +368,30 @@ test('rejects an invalid username without hitting the server', async () => {
 
   expect(sparkCheckLnAddress).not.toHaveBeenCalled()
   expect(texts(tree).join(' ')).toContain('Use letters')
+})
+
+test.each(['.alice', 'alice.', 'ali..ce'])(
+  'gives %s the format hint and asks nothing, since the gateway refuses a stray dot',
+  async (name) => {
+    const tree = await render()
+
+    await type(tree, name)
+    await settle()
+
+    expect(sparkCheckLnAddress).not.toHaveBeenCalled()
+    const shown = texts(tree).join(' ')
+    expect(shown).toContain('Use letters')
+    expect(shown).not.toContain('Could not check')
+  },
+)
+
+test('still asks about a name with one dot inside', async () => {
+  const tree = await render()
+
+  await type(tree, 'ali.ce')
+  await settle()
+
+  expect(sparkCheckLnAddress).toHaveBeenCalledWith('ali.ce')
 })
 
 test('does not call a name taken when the domain is what is paused', async () => {
@@ -4186,7 +4211,7 @@ describe('a free name after the session moved to another wallet', () => {
 describe('the warning before a change', () => {
   const OLD = 'old@usevoltz.app'
 
-  async function sheet(props: { currentAddress?: string; addressUnread?: boolean }) {
+  async function sheet(props: { currentAddress?: string; addressUnread?: boolean; domain?: string }) {
     let tree!: ReactTestRenderer.ReactTestRenderer
     await ReactTestRenderer.act(async () => {
       tree = ReactTestRenderer.create(
@@ -4244,11 +4269,40 @@ describe('the warning before a change', () => {
     expect(body).not.toMatch(/free|sats|price|pay/i)
   })
 
+  // A name on the shared domain has a payment page, which stops with the address. The new name's link is
+  // offered only on the address screen once the wallet owns the name, so the question holds no row.
+  test('on the shared domain, says the link stops too, and offers no new link', async () => {
+    const tree = await sheet({ currentAddress: OLD, domain: 'usevoltz.app' })
+    await press(tree, 'See the price')
+
+    const asked = question(tree)!
+    expect(asked.body).toBe(i18n.t('receive.lnChangeWarningLink', { address: OLD }))
+    expect(asked.body).toContain('link')
+    expect(asked.body).toContain('Update them')
+    expect(asked.body).not.toMatch(/free|sats|price|pay|someone|anyone|alice/i)
+    expect(tree.root.findByType(ConfirmBody).findAllByType(MenuRow)).toHaveLength(0)
+    expect(quote).not.toHaveBeenCalled()
+  })
+
+  test.each([
+    ['a domain of its own', 'old@pay.bakery.com.br', 'pay.bakery.com.br'],
+    ['a name ending in a dot', 'old.@usevoltz.app', 'usevoltz.app'],
+  ])('an address with no link (%s) keeps the text it had', async (_kind, own, domain) => {
+    const tree = await sheet({ currentAddress: own, domain })
+    await press(tree, 'See the price')
+
+    const asked = question(tree)!
+    expect(asked.body).toBe(i18n.t('receive.lnChangeWarning', { address: own }))
+    expect(asked.body).not.toContain('link')
+    expect(tree.root.findByType(ConfirmBody).findAllByType(MenuRow)).toHaveLength(0)
+  })
+
   test('an address that could not be read counts as one, with no address named', async () => {
     const tree = await sheet({ addressUnread: true })
     await press(tree, 'See the price')
 
     expect(question(tree)?.body).toContain('current address')
+    expect(question(tree)?.body).toContain('any link to it')
     expect(quote).not.toHaveBeenCalled()
   })
 

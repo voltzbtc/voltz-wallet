@@ -474,6 +474,8 @@
     "lnMoveFailed": "Adres taşınamadı.",
     "lnMoveNotAllowed": "O cüzdanın bu alan adında izni yok.",
     "lnChange": "Adresi değiştir",
+    "lnPayLink": "Ödeme bağlantısı",
+    "lnChangedLink": "Adres değişti. Aşağıdaki yeni bağlantıyı kopyala ve eskisini paylaştığın her yerde güncelle.",
     "lnManageHint": "Sabit Lightning adresiniz. Bir kez paylaşın, istediğiniz zaman alın. Kullanıcı adını değiştirebilirsiniz.",
     "amountToken": "{{ticker}} cinsinden tutar",
     "asset": "Varlık",
@@ -493,6 +495,7 @@
     "lnShareText": "Metin olarak paylaş",
     "lnShareInvite": "Bana bitcoin ile ödeyin",
     "lnShareMessage": "Bana {{address}} adresinden bitcoin ile ödeyin",
+    "lnShareMessageLink": "Bana {{address}} adresinden ya da {{link}} bağlantısından bitcoin ile ödeyin",
     "lnShareCardLabel": "{{address}} adresini ve QR kodunu gösteren kart",
     "lnShareFailed": "Kart paylaşılamadı. Tekrar deneyin.",
     "lnSeePrice": "Fiyatı gör",
@@ -528,7 +531,8 @@
     "dollarMinimum": "{{amount}} sats altı bitcoin olarak kalır.",
     "lnChangeTitle": "Adresin değişsin mi?",
     "lnChangeWarning": "{{address}} değiştirdiğin anda ödeme almayı bırakır. Ad bu cüzdan için ayrılmış kalır ve adres günde yalnızca bir kez değişebilir.",
-    "lnChangeWarningUnread": "Mevcut adresin değiştirdiğin anda ödeme almayı bırakır. Ad bu cüzdan için ayrılmış kalır ve adres günde yalnızca bir kez değişebilir.",
+    "lnChangeWarningLink": "{{address}} ve bağlantısı değiştirdiğin anda ödeme almayı bırakır. Onları paylaştığın her yerde güncelle. Ad bu cüzdan için ayrılmış kalır ve adres günde yalnızca bir kez değişebilir.",
+    "lnChangeWarningUnread": "Mevcut adresin ve ona giden her bağlantı değiştirdiğin anda ödeme almayı bırakır. Onları paylaştığın her yerde güncelle. Ad bu cüzdan için ayrılmış kalır ve adres günde yalnızca bir kez değişebilir.",
     "lnChangeConfirm": "Devam et"
   },
   "send": {

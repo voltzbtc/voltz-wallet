@@ -470,6 +470,8 @@
     "lnMoveFailed": "Alamat tidak bisa dipindahkan.",
     "lnMoveNotAllowed": "Dompet itu tidak diizinkan di domain ini.",
     "lnChange": "Ubah alamat",
+    "lnPayLink": "Tautan pembayaran",
+    "lnChangedLink": "Alamat diubah. Salin tautan baru di bawah dan perbarui di mana pun Anda membagikan yang lama.",
     "lnManageHint": "Alamat Lightning tetap Anda. Bagikan sekali, terima kapan saja. Anda dapat mengubah nama penggunanya.",
     "amountToken": "Jumlah dalam {{ticker}}",
     "asset": "Aset",
@@ -489,6 +491,7 @@
     "lnShareText": "Bagikan sebagai teks",
     "lnShareInvite": "Bayar saya dengan bitcoin",
     "lnShareMessage": "Bayar saya dengan bitcoin ke {{address}}",
+    "lnShareMessageLink": "Bayar saya dengan bitcoin ke {{address}} atau lewat tautan {{link}}",
     "lnShareCardLabel": "Kartu berisi {{address}} dan kode QR-nya",
     "lnShareFailed": "Tidak dapat membagikan kartu. Coba lagi.",
     "lnSeePrice": "Lihat harga",
@@ -524,7 +527,8 @@
     "dollarMinimum": "Di bawah {{amount}} sats tetap dalam bitcoin.",
     "lnChangeTitle": "Ubah alamat Anda?",
     "lnChangeWarning": "{{address}} berhenti menerima begitu Anda mengubahnya. Nama tetap dicadangkan untuk dompet ini, dan alamat hanya bisa diubah sekali sehari.",
-    "lnChangeWarningUnread": "Alamat Anda saat ini berhenti menerima begitu Anda mengubahnya. Nama tetap dicadangkan untuk dompet ini, dan alamat hanya bisa diubah sekali sehari.",
+    "lnChangeWarningLink": "{{address}} dan tautannya berhenti menerima begitu Anda mengubahnya. Perbarui keduanya di mana pun Anda membagikannya. Nama tetap dicadangkan untuk dompet ini, dan alamat hanya bisa diubah sekali sehari.",
+    "lnChangeWarningUnread": "Alamat Anda saat ini dan tautan apa pun ke alamat itu berhenti menerima begitu Anda mengubahnya. Perbarui di mana pun Anda membagikannya. Nama tetap dicadangkan untuk dompet ini, dan alamat hanya bisa diubah sekali sehari.",
     "lnChangeConfirm": "Lanjutkan"
   },
   "send": {

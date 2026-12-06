@@ -60,6 +60,33 @@ The text that goes with the image carries the address, so an app that takes only
   that no exit holds the connected wallet and that the card is both the address on screen and the one
   last read for that wallet, and a press that finds otherwise opens or sends nothing.
 
+## Payment link
+
+A name on the shared domain, `usevoltz.app`, also has a payment page on the site at
+`https://www.usevoltz.app/@<name>`, on www because the apex belongs to the LNURL server.
+`payLinkFor` in `src/wallet/lnaddress.ts` builds it only for that exact domain and a name the username
+rule takes, and never for a name that ends in a dot: linkifiers (Apple's data detector among them)
+end a link before a final dot, so `/@alice.` would open `/@alice`, another name's page. That also
+covers `.` and `..`, whose LUD-16 URL every URL parser turns into another path. A name on any other
+domain, a customer's own included, has no link.
+
+- The screen offers it as the first row of the address group, where a press copies it. The row
+  shows only where the card does, is off while Share is, and asks Share's gate (`mayShare`) at the
+  press, so a press it refuses copies nothing. Its value is the link without the scheme, on one line
+  and cut in the middle, and keeps the www, since the apex answers 404 for it.
+- The text that goes with the card, or alone, carries the link beside the address when there is one
+  (`receive.lnShareMessageLink`), and the address alone otherwise.
+- A change of name stops the old link with the old address. When the address has a link, the question
+  before the change says so and asks to update both wherever they were shared
+  (`receive.lnChangeWarningLink`); an address the screen could not read is warned about with any link
+  it may have, and an address with no link keeps the text it had. The question offers no link for the
+  new name, which the wallet does not own yet. Once the change lands, a line over the rows
+  (`receive.lnChangedLink`) points at the row, which now carries the new link. The line shows only
+  while the address on screen is the one the change registered, the card is offered and that address
+  has a link; it is screen state, and any read that begins after it (a return to the screen, a
+  reconnect, a move) drops it. A first name replaces nothing and draws no line.
+- The app builds the link and never requests it.
+
 ## What leaves the device
 
 Nothing goes through the network. The PNG is written to a file of its own for each share, `Caches/share/voltz-address-<time>-<n>.png`,
