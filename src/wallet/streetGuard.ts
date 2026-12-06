@@ -1,6 +1,7 @@
 import * as Keychain from 'react-native-keychain'
 import { isBiometricUnlockEnabled, unlockWithBiometrics } from './biometrics'
 import { readBootClock } from './relock'
+import { inDecoy } from './session'
 import { SETTING, isStamp, readStreetSetting, type Pending, type Street } from './streetSetting'
 import {
   blindInWindow,
@@ -10,6 +11,7 @@ import {
   sentInWindow,
   spendValue,
   tightens,
+  totalValue,
   waitPhase,
   type AskReason,
   type BootStamp,
@@ -451,16 +453,35 @@ async function windowSent(
   return sentInWindow(ledger, history, currency, rates)
 }
 
+// What the connected wallet's own history lists as sent in the window, or null when it cannot say.
+async function historySent(
+  currency: string,
+  rates: Rates,
+  readHistory: () => Promise<HistoryRead>,
+): Promise<number | null> {
+  let history: Spend[] | null
+  try {
+    history = historyInWindow(await readHistory(), Date.now())
+  } catch {
+    return null
+  }
+  return history === null ? null : totalValue(history, currency, rates)
+}
+
 // What left in the window, in the limit's currency, summed as checkSend sums it. Null while the
 // protection is not on, or when the sum cannot be known, which a screen leaves unsaid rather than show
-// as nothing sent.
+// as nothing sent. The decoy session is shown its own wallet's history alone, since the ledger counts
+// every wallet on this phone and would tell it that others spent; the gate still sums the ledger.
 export function readSent(input: { rates: Rates | null; history: () => Promise<HistoryRead> }): Promise<number | null> {
   return inTurn(async () => {
     const street = await readSetting()
     if (street.state !== 'on') {
       return null
     }
-    return windowSent(street.limit.currency, input.rates ?? {}, input.history)
+    const rates = input.rates ?? {}
+    return inDecoy()
+      ? historySent(street.limit.currency, rates, input.history)
+      : windowSent(street.limit.currency, rates, input.history)
   })
 }
 
