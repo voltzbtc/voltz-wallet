@@ -1,0 +1,106 @@
+# Street protection
+
+Above a limit the person sets, anything that takes money out of the wallets on this phone asks for the
+app's biometric entry, never the PIN, so a phone taken unlocked from someone whose PIN was watched
+cannot be emptied past that limit. The limit is a sum over a rolling 24 hours. Tightening it applies at
+once; raising it or turning the protection off waits 24 hours on the boot clock and asks the biometric
+again. Converting is outside the protection, since the money stays in the wallet.
+
+## Where each part lives
+
+- `src/wallet/streetLimit.ts` holds the rules, free of storage and the SDK: the value of a spend, the
+  window, the wait to loosen, and the decision.
+- `src/wallet/streetSetting.ts` is the read of the setting, apart from its writer so that
+  `securityWait.ts` can read it without importing `biometrics.ts`.
+- `src/wallet/streetGuard.ts` is the one writer of the setting and of the ledger (Keychain services
+  `com.voltz.wallet.street` and `com.voltz.wallet.street.ledger`, this device only), and the one maker
+  of approvals. `forgetStreet` is called only by the erase in `wallet.ts`, after the seeds, and removes
+  the setting before the ledger, so a cut erase never leaves the protection on over a ledger already
+  gone.
+- `src/wallet/spark.ts` holds the gate, since it is the only importer of the SDK and the place every
+  spend passes.
+
+## The gate
+
+Each SDK call that takes money out runs inside a function of `spark.ts` that first calls `passStreet`
+(or `passExit`) and then `noteStreet`:
+
+| SDK call | Function | Spend |
+|---|---|---|
+| `sendPayment` | `sparkConfirmSend`, `sparkConfirmSendHeld` (also cross-chain sends) | the prepared send |
+| `lnurlPay` | `sparkConfirmLnurlPay` | `amountSats`, plus `feeSats` unless fees are included |
+| `refundDeposit` | `sparkRefundDeposit` | the deposit's `amountSats`, read from `listUnclaimedDeposits` |
+| `recoverFunds` | `sparkRecoverFunds` | everything |
+
+`passStreet` reads the setting first, so a send with the protection off waits on nothing. Otherwise it
+asks `checkSend` with the SDK's current rates (`listFiatRates`, five seconds at most) and the history
+read below. When the send asks, only an approval from `approveSend` made for the same key passes: the
+key is the handle and the exact spend (`approvalKey`), good once and for 60 seconds on the boot clock.
+A refusal throws `StreetCheckNeeded` (code `streetCheck` in `errors.ts`) before anything is noted and
+keeps the prepared send under its handle, so the screen asks the biometric and confirms the same
+handle again. The handle is taken only after the check, so two confirms of one handle never both send.
+
+`noteStreet` writes the ledger entry before the SDK is called, and a write that fails sends nothing. A
+spend whose value no unit here can state (`null`) blinds the ledger instead (`noteUnknownSpend`), so
+every send in the window after it asks.
+
+The screens read the same decision before the tap, through `sparkStreetCheck(handle, onchainSpeed?)`,
+`sparkStreetCheckRefund(txid, vout, destination, feeSat)` and `sparkStreetCheckExit(quote)`, each
+answering `{ ask: false } | { ask: true; reason; key }`. The precheck decides when to ask; the confirm
+is the guarantee. Each confirm takes the approval in its last argument, `{ approval }`.
+
+## What a send counts
+
+- A send in sats counts its amount and fee; with fees included the amount already holds the fee.
+- Lightning counts the dearer of its Lightning and Spark route fees, and on-chain the tier the confirm
+  names, or the dearest tier when none is named, so the figure never falls below the cost.
+- A token send counts the token's base units, its fee included (`SparkAddress.fee` and
+  `SparkInvoice.fee` are in the token's base units when `tokenIdentifier` is set).
+- A send funded by selling a token (`conversionEstimate` with `ToBitcoin`) counts the sats it sends,
+  which is how its record lists it. Any other conversion ahead of a send is unknown.
+- A cross-chain send counts `amountIn` in its source's unit, plus `sourceTransferFeeSats` when the
+  source is sats. From a token the binding documents `amountIn` as the wallet's whole token debit.
+- An LNURL pay is always in sats, a token sale ahead of it included.
+
+## The history read
+
+`checkSend` sums the ledger (every wallet on this phone, on the boot clock) and the history (the active
+wallet on any device, on the wall clock), and takes the larger. The history comes from the SDK's
+`Payment` records, `typeFilter: [Send]` and `fromTimestamp` 24 hours back, never from `HistoryItem`,
+where a token payment without metadata carries base units in `amountSat`. Such a record is unknown,
+which asks. A conversion's own leg is left out (`isConversionLeg`); a send an automatic conversion
+funded is a send. Pages of 100, five at most: a read that stops on a full page does not claim to have
+reached past the window, so it asks. The SDK's store answers before the first sync, so right after a
+restart the read counts what the wallet last synced, and the ledger covers this phone's own sends.
+
+## Exemptions
+
+- `sparkConfirmConvertLeg` and `sparkConfirmConvert`: a send to the wallet's own address carrying a
+  conversion. The money stays in the wallet.
+- `sparkRetryHeldSend`: it sends only what `sendHeld` kept, and `sendHeld` is reached only after the
+  confirm passed, and notes the spend before it holds anything. The retry sends the same request under
+  the same key, which the SDK answers with the first payment if that one went out.
+- A rebuild of an exit under way (`exitContinues`): a live plan of the connected wallet, read from disk,
+  that pays where the quote pays. Only an approved first build writes a plan, so its rebuilds for a fee
+  or a redo move the same funds to the same place.
+- Claiming a deposit and LNURL withdraw bring money in.
+
+`__tests__/streetGateSource.test.ts` fails on a new SDK spend call in `spark.ts` outside these.
+
+## The exit
+
+While the protection is on, an exit always asks, whatever the limit. `startExit` takes an
+`approve(key)` callback and calls it after every network read and right before the build that signs,
+so the approval is made within its 60 seconds of `recoverFunds`. Without an approval it answers
+`{ kind: 'street', reason }` and writes no plan. The approved first build is noted at
+`recoverableValueSats`.
+
+## The security wait
+
+While the protection is on or its setting cannot be read, the security wait before the words and
+before biometric unlock comes back runs 24 hours instead of one. See [app-lock.md](app-lock.md).
+
+## Unmeasured on a device
+
+The biometric prompt, the boot clock across a restart, the ledger in the real Keychain, and how long
+`listFiatRates` and `listPayments` take offline have been exercised only under Jest.
