@@ -36,11 +36,15 @@ const BIOMETRIC_ROW = BIOMETRIC_ICON + 2 * space.sm
 // Two lines hold the longest error in every locale, so a reject never moves the keypad under the finger.
 const ERROR_SLOT = font.leading.sm * 2
 
+// wallet/pin.ts's PinWaitRunning, read by name, which survives any transpilation of the class.
+const isPinWait = (err: unknown): err is { waitMs: number } => (err as Error | null)?.name === 'PinWaitRunning'
+
 type Props =
   // `setup` picks the first-step title, where 'change' reads "new PIN" after the current one verifies.
   // A rejected onDone is the write failing: the screen says so and Try again repeats the same PIN, unless
-  // `refusal` names the rejection a rule that no retry passes, which starts the keypad over and says why.
-  // `title` replaces the first step's title.
+  // `refusal` names the rejection a rule that no retry passes, which starts the keypad over and says why,
+  // or the rejection is PinWaitRunning (the decoy session's Change PIN, a counted attempt), which starts
+  // the keypad over under the wait as the enter mode draws it. `title` replaces the first step's title.
   | {
       mode: 'set'
       setup?: 'create' | 'change'
@@ -255,6 +259,12 @@ export function PinScreen(props: Props): React.JSX.Element {
     try {
       await props.onDone(pin)
     } catch (err) {
+      // Refused unread, so neither a wrong PIN nor a failed write: no shake and no Try again.
+      if (isPinWait(err)) {
+        setFirstPin(null)
+        startWait(err.waitMs)
+        return
+      }
       const refused = props.refusal?.(err) ?? null
       if (refused !== null) {
         setFirstPin(null)

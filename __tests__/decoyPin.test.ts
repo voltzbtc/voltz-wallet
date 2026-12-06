@@ -109,13 +109,14 @@ describe('a gate inside a session takes only that session’s PIN', () => {
     expect(await pin.enterPin(REAL, 'session')).toEqual({ ok: true, opens: { kind: 'full' } })
   })
 
+  // The decoy PIN that opens the gate leaves the count where the real PIN left it (C1).
   it('counts the real PIN as wrong in the decoy session', async () => {
     withDecoy()
     session.setSession({ kind: 'decoy', wallet: 'w_d' })
     expect(await pin.enterPin(REAL, 'session')).toEqual({ ok: false, waitMs: 0 })
     expect(store.entries.get(FAILURES)).toBe('1')
     expect(await pin.enterPin(FAKE, 'session')).toEqual({ ok: true, opens: { kind: 'decoy', wallet: 'w_d' } })
-    expect(store.entries.has(FAILURES)).toBe(false)
+    expect(store.entries.get(FAILURES)).toBe('1')
   })
 
   it('compares the PIN of the session in front without counting, for a PIN already counted', async () => {
@@ -182,8 +183,224 @@ describe('every check reads both entries, and with a decoy the decoy wallet, whi
     expect(await pin.enterPin(FAKE)).toEqual({ ok: false, waitMs: 30_000, waiting: true })
     expect(await pin.enterPin(REAL)).toEqual({ ok: false, waitMs: 30_000, waiting: true })
     steady += 30_000
+    // The decoy PIN opens and leaves the five behind it, so the next wrong PIN waits the next wait (C1).
     expect(await pin.enterPin(FAKE)).toEqual({ ok: true, opens: { kind: 'decoy', wallet: 'w_d' } })
+    expect(store.entries.get(FAILURES)).toBe('5')
+    expect(await pin.enterPin('000004')).toEqual({ ok: false, waitMs: 60_000 })
+  })
+})
+
+// The decoy PIN is known to whoever was made to give it, so nothing it opens may take a wrong PIN's wait
+// away or try a guess at the real PIN for free (round 2, C1 to C3).
+describe('only the real PIN clears the count', () => {
+  // The attempt after which a wait first runs, for guesses typed at the lock, with the decoy PIN typed
+  // after every FREE_ATTEMPTS - 1 of them when `decoyBetween`. Advances the steady clock past the wait
+  // and opens with the real PIN, so the count is clear again for the next run.
+  const firstWaitAt = async (decoyBetween: boolean): Promise<number> => {
+    let attempt = 0
+    for (let i = 0; i < 40; i++) {
+      if (decoyBetween && i > 0 && i % (pin.FREE_ATTEMPTS - 1) === 0) {
+        expect(await pin.enterPin(FAKE)).toEqual({ ok: true, opens: { kind: 'decoy', wallet: 'w_d' } })
+      }
+      attempt += 1
+      await pin.enterPin(String(100000 + i))
+      if ((await pin.pinWaitLeft()) > 0) {
+        break
+      }
+    }
+    steady += 60 * 60_000
+    expect(await pin.enterPin(REAL)).toEqual({ ok: true, opens: { kind: 'full' } })
+    return attempt
+  }
+
+  it('waits at the same wrong guess whether or not the decoy PIN is typed between them', async () => {
+    withDecoy()
+    const control = await firstWaitAt(false)
+    expect(control).toBe(pin.FREE_ATTEMPTS)
+    expect(await firstWaitAt(true)).toBe(control)
+  })
+
+  it('neither counts nor clears the decoy PIN at the lock, and clears with the real PIN', async () => {
+    withDecoy()
+    for (const typed of ['000000', '000001', '000002']) {
+      await pin.enterPin(typed)
+    }
+    expect(await pin.enterPin(FAKE)).toEqual({ ok: true, opens: { kind: 'decoy', wallet: 'w_d' } })
+    expect(store.entries.get(FAILURES)).toBe('3')
+    expect(await pin.enterPin(REAL)).toEqual({ ok: true, opens: { kind: 'full' } })
     expect(store.entries.has(FAILURES)).toBe(false)
+  })
+
+  // A new process starts the whole wait for the count again, so the decoy PIN left no gap to restart into.
+  it('keeps the count across a restart after the decoy PIN', async () => {
+    withDecoy()
+    for (const typed of ['000000', '000001', '000002', '000003']) {
+      await pin.enterPin(typed)
+    }
+    await pin.enterPin(FAKE)
+    // A new process over the same Keychain.
+    const usernames = new Map(store.usernames)
+    jest.resetModules()
+    keychain = require('react-native-keychain')
+    store = installKeychainStore(store.entries, keychain)
+    usernames.forEach((name, service) => store.usernames.set(service, name))
+    jest.doMock('../src/wallet/walletRegistry', () => ({ loadAllWallets }))
+    pin = require('../src/wallet/pin')
+    expect(await pin.enterPin('000004')).toEqual({ ok: false, waitMs: 30_000 })
+  })
+
+  // A biometric unlock in the full session proves the owner; nothing in the decoy session does.
+  it('clears nothing for a biometric unlock in the decoy session, and clears in the full one', async () => {
+    withDecoy()
+    for (const typed of ['000000', '000001', '000002']) {
+      await pin.enterPin(typed)
+    }
+    session.setSession({ kind: 'decoy', wallet: 'w_d' })
+    await pin.clearPinFailures()
+    expect(store.entries.get(FAILURES)).toBe('3')
+    session.setSession({ kind: 'full' })
+    await pin.clearPinFailures()
+    expect(store.entries.has(FAILURES)).toBe(false)
+  })
+})
+
+describe("the decoy session's Change PIN is one attempt at the lock's count", () => {
+  let decoy: typeof import('../src/wallet/decoy')
+
+  beforeEach(() => {
+    decoy = require('../src/wallet/decoy')
+    withDecoy()
+    session.setSession({ kind: 'decoy', wallet: 'w_d' })
+  })
+
+  it('counts each change and starts its wait, whether or not the new PIN is the real one', async () => {
+    await decoy.changeSessionPin('135790')
+    expect(store.entries.get(DECOY)).toBe('135790')
+    expect(store.entries.get(FAILURES)).toBe('1')
+    await decoy.changeSessionPin(REAL)
+    // The real PIN answers as done and writes nothing of either PIN.
+    expect(store.entries.get(DECOY)).toBe('135790')
+    expect(store.entries.get(PIN)).toBe(REAL)
+    expect(store.entries.get(FAILURES)).toBe('2')
+    for (const typed of ['111111', '222222']) {
+      await decoy.changeSessionPin(typed)
+    }
+    expect(await pin.pinWaitLeft()).toBe(0)
+    await decoy.changeSessionPin('333333')
+    expect(store.entries.get(FAILURES)).toBe('5')
+    expect(await pin.pinWaitLeft()).toBe(30_000)
+  })
+
+  it('is refused while a wait runs, unread and uncounted, and the lock meets the same wait', async () => {
+    for (const typed of ['000000', '000001', '000002', '000003', '000004']) {
+      await pin.enterPin(typed)
+    }
+    const reads = (): number =>
+      jest.mocked(keychain.getGenericPassword).mock.calls.filter(([options]) => options?.service === PIN).length
+    const before = reads()
+    await expect(decoy.changeSessionPin(REAL)).rejects.toMatchObject({ name: 'PinWaitRunning', waitMs: 30_000 })
+    await expect(decoy.changeSessionPin('135790')).rejects.toMatchObject({ name: 'PinWaitRunning' })
+    expect(reads()).toBe(before)
+    expect(store.entries.get(DECOY)).toBe(FAKE)
+    expect(store.entries.get(FAILURES)).toBe('5')
+    steady += 30_000
+    await decoy.changeSessionPin('135790')
+    expect(store.entries.get(FAILURES)).toBe('6')
+    expect(await pin.enterPin('135790')).toEqual({ ok: false, waitMs: 60_000, waiting: true })
+  })
+
+  // The reviewer's shape: a guess written as the decoy PIN, then typed at the lock, where a miss opens the
+  // decoy and the real PIN opens everything. The wait comes at the same attempt as at the lock alone.
+  it('reaches a wait at the same guess as the lock alone, with the decoy PIN typed between guesses', async () => {
+    const guesses = ['111111', '222222', '333333', '444444', '555555', REAL]
+    let attempt = 0
+    let found: string | null = null
+    for (const guess of guesses) {
+      attempt += 1
+      await decoy.changeSessionPin(guess)
+      if ((await pin.pinWaitLeft()) > 0) {
+        break
+      }
+      const entry = await pin.enterPin(guess, 'either')
+      if (entry.ok && entry.opens.kind === 'full') {
+        found = guess
+        break
+      }
+      expect(entry).toEqual({ ok: true, opens: { kind: 'decoy', wallet: 'w_d' } })
+    }
+    expect(found).toBeNull()
+    expect(attempt).toBe(pin.FREE_ATTEMPTS)
+    await expect(decoy.changeSessionPin(REAL)).rejects.toMatchObject({ name: 'PinWaitRunning' })
+    expect(await pin.enterPin('555555', 'either')).toEqual({ ok: false, waitMs: 30_000, waiting: true })
+  })
+
+  // A change and a lock check never read the same count, whichever starts first.
+  it('takes its turn with the keypad checks, so neither gets past the wait the other starts', async () => {
+    const slow = jest.mocked(keychain.getGenericPassword).getMockImplementation()!
+    jest
+      .mocked(keychain.getGenericPassword)
+      .mockImplementation(options => new Promise(resolve => setTimeout(() => resolve(slow(options)), 1)))
+    for (const typed of ['000000', '000001', '000002', '000003']) {
+      await pin.enterPin(typed)
+    }
+    const [changed, checked] = await Promise.allSettled([
+      decoy.changeSessionPin('135790'),
+      pin.enterPin('000004', 'either'),
+    ])
+    expect(changed.status).toBe('fulfilled')
+    expect(checked).toEqual({ status: 'fulfilled', value: { ok: false, waitMs: 30_000, waiting: true } })
+    steady += 60 * 60_000
+    expect(await pin.enterPin(REAL)).toEqual({ ok: true, opens: { kind: 'full' } })
+    session.setSession({ kind: 'decoy', wallet: 'w_d' })
+    for (const typed of ['000000', '000001', '000002', '000003']) {
+      await pin.enterPin(typed)
+    }
+    const [first, second] = await Promise.allSettled([
+      pin.enterPin('000004', 'either'),
+      decoy.changeSessionPin('246802'),
+    ])
+    expect(first).toEqual({ status: 'fulfilled', value: { ok: false, waitMs: 30_000 } })
+    expect(second).toMatchObject({ status: 'rejected', reason: { name: 'PinWaitRunning' } })
+    expect(store.entries.get(DECOY)).toBe('135790')
+  })
+
+  // Nothing the decoy session can reach writes the decoy entry after a comparison with the real PIN that
+  // the count does not hold.
+  it('refuses the uncounted decoy write in the decoy session before reading the real PIN', async () => {
+    const reads = (): number =>
+      jest.mocked(keychain.getGenericPassword).mock.calls.filter(([options]) => options?.service === PIN).length
+    const before = reads()
+    await expect(pin.saveDecoyPin('w_d', REAL)).rejects.toThrow('refused in the decoy session')
+    await expect(pin.moveDecoyPin('w_d')).rejects.toThrow('refused in the decoy session')
+    expect(reads()).toBe(before)
+    expect(store.entries.get(FAILURES)).toBeUndefined()
+  })
+})
+
+// Every caller of the uncounted comparison with the real PIN, by file and count. Each refuses in the
+// decoy session before it compares (decoy.ts fullWithRealPin, enableBiometricUnlock), compares only in
+// the full session (verifyPinForSession), or compares the copy the biometric entry releases, which no
+// typed PIN reaches (unlockWithBiometrics). A new caller is checked against that before it joins.
+it('holds the callers of verifyPin to a closed list', () => {
+  const fs = jest.requireActual('fs') as typeof import('fs')
+  const path = jest.requireActual('path') as typeof import('path')
+  const root = path.join(__dirname, '..')
+  const files = (dir: string): string[] =>
+    fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
+      const full = path.join(dir, entry.name)
+      return entry.isDirectory() ? files(full) : /\.tsx?$/.test(entry.name) ? [full] : []
+    })
+  const calls: Record<string, number> = {}
+  for (const file of [...files(path.join(root, 'src')), path.join(root, 'App.tsx')]) {
+    const found = fs.readFileSync(file, 'utf8').match(/\bverifyPin\(/g)?.length ?? 0
+    if (found > 0) {
+      calls[path.relative(root, file)] = found
+    }
+  }
+  expect(calls).toEqual({
+    'src/wallet/biometrics.ts': 2,
+    'src/wallet/decoy.ts': 1,
+    'src/wallet/pin.ts': 2,
   })
 })
 

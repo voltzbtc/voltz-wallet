@@ -25,6 +25,7 @@ const PIN = 'com.voltz.wallet.pin'
 const DECOY = 'com.voltz.wallet.pin.decoy'
 const BIOMETRIC = 'com.voltz.wallet.biometric.currentSet'
 const MARK = 'com.voltz.wallet.guard.biometricOn'
+const FAILURES = 'com.voltz.wallet.pin.failures'
 const seedOf = (id: string): string => `com.voltz.wallet.seed.${id}`
 const REAL = '123456'
 const FAKE = '246810'
@@ -189,13 +190,16 @@ describe('Change PIN in each session', () => {
     expect(heard).toBe(1)
   })
 
-  // A refusal there would say the real PIN was guessed, with no counted wait between guesses.
-  it('answers the real PIN as done in the decoy session and writes nothing', async () => {
+  // A refusal there would say the real PIN was guessed. The change is still one counted attempt, and it
+  // is announced as any change is, so nothing it sets off tells the real PIN apart (C2).
+  it('answers the real PIN as done in the decoy session, writing only the count', async () => {
     setSession({ kind: 'decoy', wallet: 'w_d' })
-    const writes = jest.mocked(Keychain.setGenericPassword).mock.calls.length
+    jest.mocked(Keychain.setGenericPassword).mockClear()
     await expect(changeSessionPin(REAL)).resolves.toBeUndefined()
     expect(pins()).toEqual({ real: REAL, decoy: FAKE, decoyWallet: 'w_d', biometric: REAL })
-    expect(jest.mocked(Keychain.setGenericPassword).mock.calls.length).toBe(writes)
+    const written = jest.mocked(Keychain.setGenericPassword).mock.calls.map(([, , options]) => options?.service)
+    expect(written).toEqual([FAILURES])
+    expect(heard).toBe(1)
   })
 
   it('refuses a PIN that is not six digits in either session', async () => {

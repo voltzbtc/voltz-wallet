@@ -3,6 +3,7 @@ import {
   InvalidPin,
   NoDecoyPin,
   PinsMustDiffer,
+  changePinInDecoySession,
   decoyWalletId,
   deleteDecoyPin,
   isDecoyPin,
@@ -110,16 +111,16 @@ export async function turnOffDecoy(realPin: string): Promise<void> {
 
 // Change PIN, in whichever session is in front. The full session changes the real PIN as before
 // (replacePin, which turns biometric unlock off), refusing the decoy PIN. The decoy session rewrites the
-// decoy entry alone and never touches the real PIN or the biometric entry. There a new PIN equal to the
-// real one answers as a success and writes nothing, the decoy PIN staying as it was: a refusal would tell
-// whoever holds the decoy session that they had typed the real PIN, with no wait between guesses, which
-// the lock's counted keypad exists to impose.
+// decoy entry alone and never touches the real PIN or the biometric entry. There each change is one
+// counted attempt under the keypad's wait, and a new PIN equal to the real one answers as a success and
+// writes nothing (pin.ts, changePinInDecoySession), so the change tells no guess at the real PIN apart
+// and tries guesses no faster than the lock. The change is announced whether or not it wrote, so nothing
+// it sets off tells the two apart either.
 export async function changeSessionPin(newPin: string): Promise<void> {
   if (!validatePinFormat(newPin)) {
     throw new InvalidPin()
   }
-  const session = currentSession()
-  if (session.kind === 'full') {
+  if (currentSession().kind === 'full') {
     // Asked before replacePin, which turns biometric unlock off first and would do so for a PIN refused.
     if (await isDecoyPin(newPin)) {
       throw new PinsMustDiffer()
@@ -127,10 +128,7 @@ export async function changeSessionPin(newPin: string): Promise<void> {
     await replacePin(newPin)
     return
   }
-  if (await verifyPin(newPin)) {
-    return
-  }
-  await saveDecoyPin(session.wallet, newPin)
+  await changePinInDecoySession(newPin)
   noteDecoyChanged()
 }
 
