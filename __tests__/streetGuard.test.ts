@@ -388,8 +388,8 @@ describe('reading what was sent, for the settings screen', () => {
     expect(await sent()).toBeNull()
   })
 
-  // R2: the ledger counts every wallet on this phone, so in the decoy session the figure is the decoy
-  // wallet's own history, while the gate goes on summing the ledger.
+  // The ledger counts every wallet on this phone, so in the decoy session the figure is the decoy
+  // wallet's own history, while the gate goes on summing the ledger (R2).
   describe('in the decoy session', () => {
     beforeEach(() => setSession({ kind: 'decoy', wallet: 'w_d' }))
     afterEach(() => setSession({ kind: 'full' }))

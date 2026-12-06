@@ -39,7 +39,8 @@ import { PRIMARY_ID } from './seed'
 import { getActiveWalletId } from './walletRegistry'
 import { SparkReconnectBusy, sparkRefreshTakenBackAddress, sparkTakeLnAddress } from './spark'
 import { StoreError, openPurchases, storeAvailable, type StorePurchase } from './store'
-import { storeBookEvidence, storeCredits, type StoreCredit } from './storePurchase'
+import { storeBookEvidence, storeCredits, storeOrdersOpenedBy, type StoreCredit } from './storePurchase'
+import { currentSession } from './session'
 
 // What this wallet paid for and never received, asked of the gateway instead of of this device.
 //
@@ -798,7 +799,9 @@ type Evidence = { references: string[]; unread: boolean }
 
 // What the store itself still holds open, which on a reinstall is the only trace of a store purchase
 // the gateway never delivered. A purchase that carries no order reference is named by its store key.
-async function storeListEvidence(): Promise<Evidence> {
+// The list belongs to the store account, not to a wallet, so given `only` it keeps the purchases of
+// orders the book says that wallet opened, and none with no reference.
+async function storeListEvidence(only?: string): Promise<Evidence> {
   if (!storeAvailable()) {
     return { references: [], unread: false }
   }
@@ -813,13 +816,19 @@ async function storeListEvidence(): Promise<Evidence> {
     }
     throw err
   }
+  if (only !== undefined) {
+    const opened = await storeOrdersOpenedBy(only)
+    const own = open.flatMap(({ reference }) => (reference !== null && opened.has(reference) ? [reference] : []))
+    return { references: own, unread: false }
+  }
   return { references: open.map(purchase => purchase.reference ?? purchase.key), unread: false }
 }
 
 // Every place on the device that can hold a payment: the sats proofs of every wallet and kind, the
 // older per-kind files, the domain year records, the store book and a copy of it set aside, and the
-// store's list of open purchases.
-const SOURCES: readonly (() => Promise<Evidence>)[] = [
+// store's list of open purchases. Given a wallet, each keeps that wallet's own and leaves out what
+// names no wallet.
+const SOURCES: readonly ((only?: string) => Promise<Evidence>)[] = [
   allPendingReferences,
   allPendingPurchaseReferences,
   storeBookEvidence,
@@ -830,13 +839,16 @@ const SOURCES: readonly (() => Promise<Evidence>)[] = [
 // on this device" is then not known. Every reference that did read is carried, from any wallet, since
 // a torn file beside a good proof must not hide the good one, and the references find the payment
 // without the key. The key is the active wallet's; one that cannot be read is left empty, since an
-// empty line claims nothing about money.
+// empty line claims nothing about money. The decoy session carries its own wallet's references
+// alone, since the mail would otherwise show whoever holds the phone that other wallets paid.
 export async function paymentEvidence(pubkey: () => Promise<string>): Promise<PaymentEvidence> {
+  const session = currentSession()
+  const only = session.kind === 'decoy' ? session.wallet : undefined
   const key = await pubkey().catch(() => '')
   const references: string[] = []
   let unread = false
   for (const source of SOURCES) {
-    const read = await source().catch((): Evidence => ({ references: [], unread: true }))
+    const read = await source(only).catch((): Evidence => ({ references: [], unread: true }))
     references.push(...read.references)
     unread = unread || read.unread
   }

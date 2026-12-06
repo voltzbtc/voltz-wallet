@@ -321,8 +321,10 @@ export function loadPendingPurchase(walletId?: string): Promise<PendingPurchase 
 /**
  * Every reference the record holds, of any wallet, leaving out records that stand for no payment,
  * and whether the file or any record in it could not be read. What did read is carried either way.
+ * Given `only`, that one wallet's record alone is read, and an unkeyed record, which names no wallet
+ * and may be another's payment, is left out.
  */
-export function allPendingPurchaseReferences(): Promise<{ references: string[]; unread: boolean }> {
+export function allPendingPurchaseReferences(only?: string): Promise<{ references: string[]; unread: boolean }> {
   return serial(async () => {
     let parsed: unknown
     try {
@@ -330,7 +332,13 @@ export function allPendingPurchaseReferences(): Promise<{ references: string[]; 
     } catch {
       return { references: [], unread: true }
     }
-    const records = parsed === null ? [] : isPurchase(parsed) ? [parsed] : Object.values(parsed as Stored)
+    let records: unknown[]
+    if (only === undefined) {
+      records = parsed === null ? [] : isPurchase(parsed) ? [parsed] : Object.values(parsed as Stored)
+    } else {
+      const own = parsed === null || isPurchase(parsed) ? undefined : (parsed as Stored)[only]
+      records = own === undefined ? [] : [own]
+    }
     const references: string[] = []
     let unread = false
     for (const record of records) {

@@ -686,21 +686,34 @@ function dropSupport(book: Book, reference: string): void {
   }
 }
 
+// The orders the book says `wallet` opened. Throws when the book cannot be read, since which orders
+// are that wallet's is then not known.
+export function storeOrdersOpenedBy(wallet: string): Promise<Set<string>> {
+  return serial(async () => {
+    const book = await readBookStrict()
+    return new Set(Object.keys(book.orders).filter(reference => book.orders[reference] === wallet))
+  })
+}
+
 /**
  * The references the book keeps for money the store may hold, for Support: an order the store was
  * paid for or asked to charge, an order whose answer needs a person or was a refusal, and the store
  * key of a purchase that came back with no reference. `unread` when the book cannot be read or one was
- * set aside, since what it held is then not known.
+ * set aside, since what it held is then not known. Given `only`, just the orders that wallet opened.
  */
-export function storeBookEvidence(): Promise<{ references: string[]; unread: boolean }> {
+export function storeBookEvidence(only?: string): Promise<{ references: string[]; unread: boolean }> {
   return serial(async () => {
     const unread = await asideExists(BOOK)
     const book = await readBookStrict().catch(() => null)
     if (book === null) {
       return { references: [], unread: true }
     }
-    const references = Object.keys(book.bought)
+    const opened = (reference: string): boolean => only === undefined || book.orders[reference] === only
+    const references = Object.keys(book.bought).filter(opened)
     for (const [reference, outcome] of Object.entries(book.outcomes)) {
+      if (!opened(reference)) {
+        continue
+      }
       if (outcome?.kind === 'support' || outcome?.kind === 'refused') {
         references.push(reference)
         if (outcome.kind === 'support' && typeof outcome.key === 'string') {
