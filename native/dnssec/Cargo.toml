@@ -9,6 +9,9 @@ description = "Verifies a BIP-353 payment record's DNSSEC proof on the device, b
 
 [lib]
 name = "voltz_dnssec"
+# The cdylib is what both platforms load: libvoltz_dnssec.so on Android, and the binary of
+# VoltzDnssec.framework on iOS (ios/build-xcframework.sh). The staticlib ships nowhere; it is the
+# control of ios/link-check.sh, the static form the app cannot link beside the Breez SDK.
 crate-type = ["rlib", "staticlib", "cdylib"]
 
 [dependencies]

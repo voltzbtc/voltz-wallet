@@ -1,8 +1,13 @@
 // Links the C interface of native/dnssec into one binary with the Breez SDK's binding, as the app
 // does, and runs it: one step and one verification of the proof in the file it is given.
 //
+// The calls sit in an ObjC @try and the binary carries a C++ try (probe-cxx.cpp), so its image holds
+// the ObjC and C++ personality routines beside the SDK's Rust one, as the app's does. A fourth in the
+// same image is past what compact unwind encodes, and the link fails as the app's would.
+//
 // probe <user> <domain> <file with the proof in hex>
 
+#import <Foundation/Foundation.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -13,6 +18,9 @@
 // A function of the SDK's uniffi binding that needs no setup. Calling it makes the linker take the
 // SDK's code, its std included, into the same binary.
 extern uint32_t ffi_breez_sdk_spark_uniffi_contract_version(void);
+
+// probe-cxx.cpp: throws and catches a C++ exception, and answers 1 when the catch ran.
+extern int probe_cxx_unwinds(void);
 
 static char *read_hex(const char *path) {
   FILE *file = fopen(path, "rb");
@@ -57,8 +65,15 @@ int main(int argc, char **argv) {
     return 2;
   }
   printf("breez contract %u\n", ffi_breez_sdk_spark_uniffi_contract_version());
-  char *steps = voltz_dnssec_step(argv[1], argv[2], "");
-  char *verdict = voltz_dnssec_verify(argv[1], argv[2], proof);
+  printf("c++ unwinds %d\n", probe_cxx_unwinds());
+  char *steps = NULL;
+  char *verdict = NULL;
+  @try {
+    steps = voltz_dnssec_step(argv[1], argv[2], "");
+    verdict = voltz_dnssec_verify(argv[1], argv[2], proof);
+  } @catch (NSException *exception) {
+    printf("objc exception %s\n", exception.name.UTF8String);
+  }
   printf("step %s\nverify %s\n", steps ? steps : "(null)", verdict ? verdict : "(null)");
   int ok = steps != NULL && verdict != NULL;
   voltz_dnssec_free(steps);

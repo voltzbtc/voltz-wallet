@@ -39,28 +39,20 @@ const ALLOW = {
     package: '@grpc/grpc-js',
     why: '@grpc/grpc-js auth context flaw via @firebase/firestore (Node build only, pinned ~1.9.0)',
   },
-  // picomatch enters through micromatch, anymatch, fdir, tinyglobby and jest-util, all run under Node
-  // by metro and jest over globs this repository writes; nothing in src imports a glob matcher. The
-  // advisory covers every release up to 4.0.7, the latest, so no patched version exists to move to.
-  // Dated, so the clearance is decided again if no fix has landed by then. Not shipped.
-  'GHSA-fc5q-39xc-vjpf': {
-    package: 'picomatch',
-    until: '2026-12-01',
-    why: 'picomatch extglob ReDoS via metro and jest tooling (build/test-only, no patched release)',
-  },
   // websocket-driver enters only through faye-websocket, which @firebase/database requires in its
   // Node build alone (dist/index.node.cjs.js); Metro resolves the browser build and the app imports
-  // no Firebase JS, and the 1.0.7 release bundle carries none of its code. The fix, 0.8.1, is still
-  // inside the seven-day quarantine of .npmrc, so the clearance lapses the day after it leaves it.
-  'GHSA-7487-9gcw-9w8w': {
+  // no Firebase JS; the 1.0.8 bundle holds neither faye-websocket nor the driver's handshake. 0.8.2
+  // fixes the earlier advisories; these two are fixed in 0.8.3, which leaves the seven-day quarantine
+  // of .npmrc on 2026-12-08, so the clearance lapses the day after.
+  'GHSA-mxfr-rg9v-vp3c': {
     package: 'websocket-driver',
-    until: '2026-12-04',
-    why: 'websocket-driver zero-length fragment buffering via @firebase/database Node build (not shipped, fix in quarantine)',
+    until: '2026-12-09',
+    why: 'websocket-driver crash on message data in the header chunk via @firebase/database Node build (not shipped, fix in quarantine)',
   },
-  'GHSA-v674-7268-hvqh': {
+  'GHSA-pgmr-8h6h-x8vv': {
     package: 'websocket-driver',
-    until: '2026-12-04',
-    why: 'websocket-driver buffering after close via @firebase/database Node build (not shipped, fix in quarantine)',
+    until: '2026-12-09',
+    why: 'websocket-driver buffering after the server Close via @firebase/database Node build (not shipped, fix in quarantine)',
   },
 }
 

@@ -5,9 +5,10 @@ import { useTranslation } from 'react-i18next'
 import { answerWithin } from '../wallet/answerWithin'
 import { cardExportSize, shareAddressText, shareCardImage } from '../wallet/addressCard'
 import { payLinkFor } from '../wallet/lnaddress'
-import { alpha, colors, space } from '../theme'
+import { colors, space } from '../theme'
 import { AddressCard } from './AddressCard'
 import { ErrorBox } from './ErrorBox'
+import { ExportCopy } from './ExportCopy'
 import { GradientButton } from './GradientButton'
 import { Sheet } from './Sheet'
 import { TabIcon } from './TabIcon'
@@ -100,14 +101,7 @@ export function AddressShareSheet({ card, onClose, mayShare }: Props): React.JSX
       {card && (
         <View style={styles.preview}>
           {fromCopy && (
-            // Under the preview, unseen, untouchable and out of the accessibility tree. iOS renders it
-            // into the PNG from its own bounds, which takes no account of the layer's opacity.
-            <View
-              style={styles.exportCopy}
-              pointerEvents="none"
-              accessibilityElementsHidden
-              importantForAccessibility="no-hide-descendants"
-              testID="address-card-export">
+            <ExportCopy testID="address-card-export">
               <AddressCard
                 ref={exportCopy}
                 address={card.address}
@@ -116,7 +110,7 @@ export function AddressShareSheet({ card, onClose, mayShare }: Props): React.JSX
                 size={exportSize.width}
                 label={t('receive.lnShareCardLabel', { address: card.address })}
               />
-            </View>
+            </ExportCopy>
           )}
           <AddressCard
             ref={preview}
@@ -149,11 +143,5 @@ export function AddressShareSheet({ card, onClose, mayShare }: Props): React.JSX
 const styles = StyleSheet.create({
   preview: {
     alignItems: 'center',
-  },
-  exportCopy: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    opacity: alpha.concealed,
   },
 })

@@ -29,7 +29,11 @@ import {
 import { deviceDateTimePrefs } from '../wallet/deviceLocale'
 import { loadTxExplorers, resolveTxExplorerUrl, TX_EXPLORER_PRESETS } from '../wallet/settings'
 import { formatSats } from '../wallet/amount'
-import type { SparkDeposit } from '../wallet/spark'
+import { sparkGetPayment, type SparkDeposit } from '../wallet/spark'
+import { answerWithin } from '../wallet/answerWithin'
+import { hasReceipt, receiptFor, type Receipt } from '../wallet/receipt'
+import { ErrorBox } from './ErrorBox'
+import { ReceiptShare } from './ReceiptShare'
 import { depositStatusKey } from './PendingDepositRows'
 import { refundNeedsHigherFee } from '../wallet/refund'
 import { localizeAmount } from '../wallet/fiat'
@@ -46,7 +50,18 @@ import { DetailsFold } from './DetailsFold'
 import { FigureRow } from './FigureRow'
 import { useSideBySide } from '../hooks/useSideBySide'
 
-type Props = { item: HistoryItem | null; onClose: () => void; names?: ContactNames }
+type Props = {
+  item: HistoryItem | null
+  onClose: () => void
+  names?: ContactNames
+  // The read of one payment that Share receipt asks before it draws anything. The SDK's by default.
+  readPayment?: (id: string) => Promise<HistoryItem>
+}
+
+// How long Share receipt waits for the payment's own read before saying it could not check it.
+const RECEIPT_READ_MS = 10_000
+
+type ReceiptState = { phase: 'idle' } | { phase: 'checking' } | { phase: 'failed' } | { phase: 'ready'; receipt: Receipt }
 
 // The separator is an ellipsis, never an em-dash, which is banned in user-facing text.
 function truncateMiddle(value: string, head = 12, tail = 8): string {
@@ -123,19 +138,48 @@ function useDetailActions(t: (key: string) => string, open: boolean) {
   return { copied, copy, reset, explorerBase, explore }
 }
 
-export function TransactionDetailSheet({ item, onClose, names }: Props): React.JSX.Element {
+export function TransactionDetailSheet({ item, onClose, names, readPayment = sparkGetPayment }: Props): React.JSX.Element {
   const { t } = useTranslation()
   const prefs = useMemo(() => deviceDateTimePrefs(), [])
   const { copied, copy, reset, explorerBase, explore } = useDetailActions(t, item != null)
+  const [receipt, setReceipt] = useState<ReceiptState>({ phase: 'idle' })
+  // Counts openings and closings, so a read that answers after the sheet moved on is dropped.
+  const receiptTurn = useRef(0)
+
+  // Another payment, or none, starts with its detail and no receipt.
+  useEffect(() => {
+    receiptTurn.current += 1
+    setReceipt({ phase: 'idle' })
+  }, [item?.id])
 
   function close() {
+    receiptTurn.current += 1
     reset()
     onClose()
   }
 
+  // The receipt states the payment as the SDK has it now, not as the list read it, so a press reads it
+  // again and draws only a payment that is still completed. A read that fails or does not answer draws
+  // nothing and says so.
+  function shareReceipt(shown: HistoryItem) {
+    if (receipt.phase === 'checking') {
+      return
+    }
+    const turn = ++receiptTurn.current
+    setReceipt({ phase: 'checking' })
+    answerWithin(readPayment(shown.id).catch(() => null), RECEIPT_READ_MS).then(fresh => {
+      if (turn !== receiptTurn.current) {
+        return
+      }
+      const made = fresh && fresh.id === shown.id ? receiptFor(fresh, t, prefs) : null
+      setReceipt(made ? { phase: 'ready', receipt: made } : { phase: 'failed' })
+    })
+  }
+
   return (
     <Sheet visible={item != null} onClose={close} closeLabel={t('history.detail.close')}>
-        {item && (
+        {item && receipt.phase === 'ready' ? <ReceiptShare receipt={receipt.receipt} /> : null}
+        {item && receipt.phase !== 'ready' && (
           <Detail
             // A new payment starts with its technical details closed.
             key={item.id}
@@ -147,6 +191,8 @@ export function TransactionDetailSheet({ item, onClose, names }: Props): React.J
             prefs={prefs}
             explorerBase={explorerBase}
             onExplore={explore}
+            receipt={hasReceipt(item) ? receipt.phase : null}
+            onShareReceipt={() => shareReceipt(item)}
           />
         )}
     </Sheet>
@@ -162,6 +208,8 @@ function Detail({
   prefs,
   explorerBase,
   onExplore,
+  receipt,
+  onShareReceipt,
 }: {
   item: HistoryItem
   names: ContactNames | undefined
@@ -171,6 +219,9 @@ function Detail({
   prefs: DateTimePrefs
   explorerBase: string | null
   onExplore: (urlFor: (base: string) => string | null) => void
+  // Where Share receipt stands, or null for a payment that has no receipt.
+  receipt: Exclude<ReceiptState['phase'], 'ready'> | null
+  onShareReceipt: () => void
 }): React.JSX.Element {
   const received = item.direction === 'received'
   const left = exactAmountText(item, t)
@@ -307,6 +358,19 @@ function Detail({
         </View>
       </View>
 
+      {receipt !== null ? (
+        <View style={styles.actions}>
+          <GradientButton
+            label={t('receipt.share')}
+            variant="secondary"
+            loading={receipt === 'checking'}
+            disabled={receipt === 'checking'}
+            icon={<TabIcon name="share" color={colors.text} size={18} />}
+            onPress={onShareReceipt}
+          />
+          <ErrorBox message={receipt === 'failed' ? t('receipt.checkFailed') : null} />
+        </View>
+      ) : null}
       {txUrl ? (
         <GradientButton
           label={t('history.detail.viewExplorer')}
@@ -635,6 +699,10 @@ const styles = StyleSheet.create({
   },
   value: {
     flexShrink: 1,
+  },
+  actions: {
+    alignSelf: 'stretch',
+    gap: space.lg,
   },
   statusLine: {
     textAlign: 'center',

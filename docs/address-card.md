@@ -90,8 +90,8 @@ domain, a customer's own included, has no link.
 ## What leaves the device
 
 Nothing goes through the network. The PNG is written to a file of its own for each share, `Caches/share/voltz-address-<time>-<n>.png`,
-and leaves only through the system share sheet, to the app the person picks. Each share removes the
-cards the earlier ones left before it writes, so an app still holding the grant for an earlier URI
+and leaves only through the system share sheet, to the app the person picks. Each share removes every
+image the earlier ones left before it writes, address cards and payment receipts alike ([receipt.md](receipt.md)), so an app still holding the grant for an earlier URI
 never reads a later card from it. The app
 itself never writes to the photo library; the person may save the card from the system sheet, and on
 iOS that is Save Image, which is why `Info.plist` carries `NSPhotoLibraryAddUsageDescription`,

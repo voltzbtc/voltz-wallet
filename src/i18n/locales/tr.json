@@ -1337,5 +1337,23 @@
     "wordsReadFailed": "Bu telefonun kurtarma ifadesini nasıl koruduğu kontrol edilemedi, bu yüzden hiçbir şey gösterilmedi. Tekrar deneyin.",
     "biometricReadFailed": "Bu telefonun biyometriyi nasıl koruduğu kontrol edilemedi, bu yüzden hiçbir şey açılmadı. Tekrar deneyin.",
     "writeFailed": "Bekleme bu telefona kaydedilemedi. Tekrar deneyin."
+  },
+  "receipt": {
+    "share": "Makbuzu paylaş",
+    "sent": "Ödeme gönderildi",
+    "received": "Ödeme alındı",
+    "madeOn": "Oluşturulma",
+    "line": "{{label}}: {{value}}",
+    "shareImage": "Görseli paylaş",
+    "shareText": "Metin olarak paylaş",
+    "failed": "Makbuz oluşturulamadı. Tekrar deneyin.",
+    "checkFailed": "Ödeme şu anda kontrol edilemedi. Tekrar deneyin.",
+    "cardLabel": "Makbuz. {{title}}, {{amount}}",
+    "output": "Çıktı",
+    "tokenTx": "İşlem hash’i",
+    "checkAt": "Kontrol et",
+    "qrProof": "QR kodu faturayı ve ödeme kanıtını içerir.",
+    "qrMempool": "QR kodu işlemi mempool.space’te açar.",
+    "qrSparkscan": "QR kodu işlemi Sparkscan’de açar."
   }
 }
