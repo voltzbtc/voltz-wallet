@@ -141,8 +141,8 @@ describe('spacing', () => {
   })
 })
 
-// A13: while street protection is on, or its setting cannot be read, the wait runs 24 hours and every
-// line that names its length says so; with the protection off it says one hour.
+// While street protection is on, or its setting cannot be read, the wait runs 24 hours and every line
+// that names its length says so; with the protection off it says one hour (frame A13).
 describe('the length the screen names', () => {
   const STREET = 'com.voltz.wallet.street'
 

@@ -65,6 +65,41 @@ iPhone that unlocks with a face, the fingerprint by name, and biometrics otherwi
 A store purchase paid in sats, which only a development build with `direct` makes (`purchase.ts`), does
 not ask yet, so over the limit its confirm is refused with `StreetCheckNeeded`.
 
+## The settings screen
+
+`StreetProtectionScreen`, opened from a row on the PIN settings whose value says On or Off (an
+unreadable setting counts as On), and `StreetLimitScreen`, which edits the limit. Neither writes the
+Keychain: every change goes through `streetGuard.ts`.
+
+The screen moves only on a read, on focus, on a return to the front and on a timer while a change waits
+(as `SecurityWait` does). Each read takes the setting (`readStreet`), the phase of a pending change
+(`pendingPhase`, on the boot clock), the biometric entry (`isBiometricUnlockEnabled`) and the biometry
+kind (`getBiometryKind`); the display currency and the rates are read once, for the suggested limit,
+and while on, the window's sum (`sparkStreetSent`, the same sum `checkSend` decides with). Times are
+shown on the wall clock, today or tomorrow, for reading only.
+
+- Until the first read answers, a skeleton; an unread setting is never drawn as off. An unreadable
+  setting, or a pending change the boot clock cannot date, shows an error saying the protection counts
+  as on, with Try again.
+- Off with biometric unlock on: the limit field, prefilled with `suggestedLimit` in the display
+  currency (empty without rates), and Turn on (`turnOn`, after the biometric). Off with biometric
+  unlock off or unreadable: the screen asks for it first and never calls `turnOn`; a phone with no
+  biometry enrolled is sent to its settings.
+- On: the switch and the limit, and a caption whose first sentence, the window's sum, shows only when
+  `readSent` answered; an unknown sum is left out, never shown as zero.
+- Lowering (`lowerLimit`, same currency, no more than the limit) applies at once and asks nothing.
+  Any other amount, or another currency, is a raise (`requestRaise`), and turning the switch off asks a
+  confirm sheet first (`requestOff`); both ask the biometric now. While the wait runs the screen offers
+  only Cancel the change (`cancelPending`, no biometric); once it is ready, Apply asks the biometric
+  again (`applyPending`).
+- On with biometric unlock off or unreadable: a danger notice says sends above the limit cannot go out,
+  and the button opens Enable biometrics, which runs the 24-hour security wait.
+- A cancelled biometric says nothing was changed; a write the guard refuses says it was not saved, and
+  the screen keeps the state as read.
+
+The security wait names its length as `securityWaitMs()` reads it, 24 hours under the protection, and
+shows the guard's skeleton until that read answers.
+
 ## What a send counts
 
 - A send in sats counts its amount and fee; with fees included the amount already holds the fee.
@@ -121,4 +156,5 @@ before biometric unlock comes back runs 24 hours instead of one. See [app-lock.m
 ## Unmeasured on a device
 
 The biometric prompt, the boot clock across a restart, the ledger in the real Keychain, and how long
-`listFiatRates` and `listPayments` take offline have been exercised only under Jest.
+`listFiatRates` and `listPayments` take offline have been exercised only under Jest, and so have
+the settings screens, which no simulator or phone has drawn yet.
