@@ -3,7 +3,7 @@ import { join, relative } from 'path'
 
 // In the decoy session (R1) loadRegistry answers the decoy wallet alone, and the whole list is read only
 // through loadAllWallets, by the modules below: each keeps per wallet records whole or decides what
-// exists (adding, the boot, the erase, the PIN check). A screen that read the whole
+// exists (adding, the boot, the erase, the PIN check, the decoy's own rules). A screen that read the whole
 // list would show the other wallets (I1), and a module that pruned per wallet records from the session's
 // view would drop the other wallets' records (I2), so any other importer fails here.
 
@@ -18,6 +18,7 @@ const ALLOWED = new Set([
   'src/wallet/walletRemoval.ts',
   'src/wallet/wallet.ts',
   'src/wallet/pin.ts',
+  'src/wallet/decoy.ts',
 ])
 const NAMES = /\bloadAllWallets\b/
 // The registry taken whole reaches loadAllWallets by another name.
