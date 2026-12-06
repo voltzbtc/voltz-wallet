@@ -13,6 +13,7 @@ import {
   forgetStreet,
   lowerLimit,
   noteSpend,
+  noteUnknownSpend,
   pendingPhase,
   readStreet,
   requestOff,
@@ -445,6 +446,30 @@ describe('forgetStreet', () => {
     await noteSpend(sats(1))
     await forgetStreet()
     expect(store.entries.has(SETTING)).toBe(false)
+    expect(store.entries.has(LEDGER)).toBe(false)
+  })
+
+  // A cut erase may leave a ledger behind an absent setting, which counts nothing, but never a setting
+  // that is on over a ledger already gone.
+  it('removes the setting before the ledger', async () => {
+    await on()
+    await noteSpend(sats(1))
+    store.fail(LEDGER, 'reset')
+    await expect(forgetStreet()).rejects.toThrow()
+    expect(store.entries.has(SETTING)).toBe(false)
+    expect(store.entries.has(LEDGER)).toBe(true)
+  })
+})
+
+describe('noteUnknownSpend', () => {
+  it('blinds the window, so every later send of it asks', async () => {
+    await on()
+    await noteUnknownSpend()
+    expect(await check(sats(1))).toEqual({ ask: true, reason: 'unknown' })
+  })
+
+  it('writes nothing with the protection off', async () => {
+    await noteUnknownSpend()
     expect(store.entries.has(LEDGER)).toBe(false)
   })
 })
