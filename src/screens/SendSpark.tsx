@@ -42,10 +42,9 @@ import {
   type OnchainSpeed,
   type SparkSendStatus,
   type SparkLnurlPay,
-  type StreetOptions,
 } from '../wallet/spark'
-import { approveSend } from '../wallet/streetGuard'
-import { STREET_CAPTION, STREET_NOT_SENT, useStreetBiometry } from '../hooks/useStreetBiometry'
+import { STREET_NOT_SENT, useStreetBiometry } from '../hooks/useStreetBiometry'
+import { StreetCaption, streetOptionsFor, useStreetAsk } from '../hooks/useStreetReview'
 import { mintSendKey } from '../wallet/sendKey'
 import {
   assetOfToken,
@@ -263,9 +262,6 @@ export function SendSpark(): React.JSX.Element {
   // A QR wrapped in a bitcoin URI but routed over Spark must review as the spark address.
   const [resolvedDest, setResolvedDest] = useState('')
   const [error, setError] = useState<string | null>(null)
-  // The review whose precheck asked for street protection's biometric, as `handle|speed`, so an answer
-  // for another quote or tier never shows its line.
-  const [streetAsk, setStreetAsk] = useState<string | null>(null)
   // The handle whose confirm street protection refused: the biometric was cancelled or failed, or the
   // confirm's own gate turned it away. Nothing reached the SDK, so the same handle is confirmed again.
   const [streetRefused, setStreetRefused] = useState<string | null>(null)
@@ -1320,24 +1316,6 @@ export function SendSpark(): React.JSX.Element {
     [],
   )
 
-  // Street protection at the press. The precheck decides whether to ask the biometric; one that fails
-  // asks nothing here and leaves the decision to the confirm's own gate, which refuses a send it asks
-  // for without an approval, so a failed read never lets a send skip the check. Null when the biometric
-  // was cancelled or failed, and the send then never reaches the confirm.
-  async function streetFor(handle: string, speed: OnchainSpeed | undefined): Promise<[] | [StreetOptions] | null> {
-    let check: Awaited<ReturnType<typeof sparkStreetCheck>>
-    try {
-      check = await sparkStreetCheck(handle, speed)
-    } catch {
-      return []
-    }
-    if (!check.ask) {
-      return []
-    }
-    const approval = await approveSend(check.key, { title: t('street.promptSend'), cancel: t('common.cancel') })
-    return approval === null ? null : [{ approval }]
-  }
-
   // Only a refusal of street protection says nothing was sent: the gate turns a send away before the
   // SDK is called, which no other failure here can claim.
   function refuseStreet(handle: string) {
@@ -1377,7 +1355,10 @@ export function SendSpark(): React.JSX.Element {
     setFeeMoved(false)
     const speed = network === 'onchain' ? onchainSpeed : undefined
     // The same tier goes to the precheck and to the confirm, since the fee is part of what is approved.
-    const street = await streetFor(handle, speed)
+    const street = await streetOptionsFor(() => sparkStreetCheck(handle, speed), {
+      title: t('street.promptSend'),
+      cancel: t('common.cancel'),
+    })
     if (!mounted.current) {
       return
     }
@@ -1734,32 +1715,13 @@ export function SendSpark(): React.JSX.Element {
   const network: 'lightning' | 'onchain' | 'spark' =
     isOnchainKind(kind) ? 'onchain' : kind === 'sparkAddress' ? 'spark' : 'lightning'
 
-  // Street protection's precheck for the review in front, which only says whether the line shows. In
-  // flight or failed it shows nothing, and the press runs its own check either way.
+  // Street protection's precheck for the review in front, by `handle|speed`, so an answer for another
+  // quote or tier never shows its line.
   const reviewSpeed = network === 'onchain' ? onchainSpeed : undefined
   const reviewHandle = quote && !preparing ? quote.value.handle : undefined
-  const reviewStreetId = reviewHandle === undefined ? null : `${reviewHandle}|${reviewSpeed ?? ''}`
-  useEffect(() => {
-    if (reviewHandle === undefined || reviewStreetId === null) {
-      return
-    }
-    let live = true
-    const answer = (asks: boolean) => {
-      if (live) {
-        setStreetAsk(current => (asks ? reviewStreetId : current === reviewStreetId ? null : current))
-      }
-    }
-    // A promise from the start, so a precheck that throws as it is called counts as one that failed.
-    Promise.resolve()
-      .then(() => sparkStreetCheck(reviewHandle, reviewSpeed))
-      .then(
-        check => answer(check.ask),
-        () => answer(false),
-      )
-    return () => {
-      live = false
-    }
-  }, [reviewHandle, reviewSpeed, reviewStreetId])
+  const streetAsks = useStreetAsk(reviewHandle === undefined ? null : `${reviewHandle}|${reviewSpeed ?? ''}`, () =>
+    sparkStreetCheck(reviewHandle ?? '', reviewSpeed),
+  )
   // The SDK exposes no per-tier ETA, so these are the usual mempool estimates.
   const etaLabel = t(
     network !== 'onchain'
@@ -1934,7 +1896,7 @@ export function SendSpark(): React.JSX.Element {
   // Over the limit the button carries the biometric's mark and a line says why; after a refusal it
   // becomes Try again, which asks the biometric and confirms the same handle.
   const streetRetry = quote !== null && streetRefused === quote.value.handle
-  const streetLine = !streetRetry && reviewStreetId !== null && streetAsk === reviewStreetId
+  const streetLine = !streetRetry && streetAsks
 
   const reviewAction =
     quote && !preparing ? (
@@ -1994,11 +1956,7 @@ export function SendSpark(): React.JSX.Element {
           <GradientButton label={t('send.refreshQuote')} onPress={() => refreshQuote.current()} />
         ) : (
           <>
-            {streetLine && (
-              <Txt role="caption" tone="muted" style={styles.streetLine}>
-                {t(STREET_CAPTION[streetBiometry.word])}
-              </Txt>
-            )}
+            {streetLine && <StreetCaption word={streetBiometry.word} />}
             <GradientButton
               label={t(streetRetry ? 'common.retry' : 'send.confirm')}
               icon={streetLine || streetRetry ? <TabIcon name={streetBiometry.icon} color={colors.onPrimary} size={18} /> : undefined}
@@ -3221,10 +3179,6 @@ const styles = StyleSheet.create({
   },
   footer: {
     padding: space.xl,
-  },
-  streetLine: {
-    textAlign: 'center',
-    marginBottom: space.md,
   },
   secondAction: {
     marginTop: space.md,

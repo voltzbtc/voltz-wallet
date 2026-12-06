@@ -12,11 +12,10 @@ import {
   type OnchainSpeed,
   type SparkDeposit,
   type SparkFeeRates,
-  type StreetOptions,
 } from '../wallet/spark'
 import { classifyWalletError } from '../wallet/errors'
-import { approveSend } from '../wallet/streetGuard'
-import { STREET_CAPTION, STREET_NOT_SENT, useStreetBiometry } from '../hooks/useStreetBiometry'
+import { STREET_NOT_SENT, useStreetBiometry } from '../hooks/useStreetBiometry'
+import { StreetCaption, streetOptionsFor, useStreetAsk } from '../hooks/useStreetReview'
 import {
   canSendBack,
   noteRefundFee,
@@ -92,9 +91,8 @@ export function RefundDepositScreen(): React.JSX.Element {
   const [busy, setBusy] = useState(false)
   const [copied, setCopied] = useState(false)
   const [explorerBase, setExplorerBase] = useState(TX_EXPLORER_PRESETS[0].url)
-  // Street protection for the review in front, both by `address|fee`: whether its precheck asked, and
-  // whether its last confirm was refused before the SDK, which leaves the deposit where it was.
-  const [streetAsk, setStreetAsk] = useState<string | null>(null)
+  // The review in front, by `address|fee`, whose last confirm street protection refused before the SDK,
+  // which leaves the deposit where it was.
   const [streetRefused, setStreetRefused] = useState<string | null>(null)
   const streetBiometry = useStreetBiometry()
   // Set before the first await, since a second tap lands before a render.
@@ -202,23 +200,6 @@ export function RefundDepositScreen(): React.JSX.Element {
     setPhase({ name: 'review', address: resolved, tier })
   }
 
-  // The precheck at the press decides whether to ask the biometric; one that fails asks nothing here
-  // and leaves the decision to the refund's own gate, which refuses without an approval. Null when the
-  // biometric was cancelled or failed.
-  async function streetFor(destination: string, feeSat: number): Promise<[] | [StreetOptions] | null> {
-    let check: Awaited<ReturnType<typeof sparkStreetCheckRefund>>
-    try {
-      check = await sparkStreetCheckRefund(txid, vout, destination, feeSat)
-    } catch {
-      return []
-    }
-    if (!check.ask) {
-      return []
-    }
-    const approval = await approveSend(check.key, { title: t('street.promptSend'), cancel: t('common.cancel') })
-    return approval === null ? null : [{ approval }]
-  }
-
   async function confirm() {
     if (sending.current || phase.name !== 'review') {
       return
@@ -266,7 +247,10 @@ export function RefundDepositScreen(): React.JSX.Element {
       return
     }
     // Asked before the fee goes on record, so a cancelled biometric leaves no trace of a refund.
-    const street = await streetFor(phase.address, phase.tier.feeSat)
+    const street = await streetOptionsFor(() => sparkStreetCheckRefund(txid, vout, phase.address, phase.tier.feeSat), {
+      title: t('street.promptSend'),
+      cancel: t('common.cancel'),
+    })
     if (street === null) {
       refuseStreet()
       finish()
@@ -331,32 +315,14 @@ export function RefundDepositScreen(): React.JSX.Element {
 
   const back = () => navigation.goBack()
 
-  // Street protection's precheck for the review in front, which only says whether the line shows. In
-  // flight or failed it shows nothing, and the press runs its own check either way.
+  // Street protection's precheck for the review in front. The deposit is part of the id, so an answer
+  // for another one never shows its line.
   const reviewDest = phase.name === 'review' ? phase.address : null
   const reviewFee = phase.name === 'review' ? phase.tier.feeSat : null
   const reviewStreetId = reviewDest === null ? null : `${reviewDest}|${reviewFee}`
-  useEffect(() => {
-    if (reviewDest === null || reviewFee === null || reviewStreetId === null) {
-      return
-    }
-    let live = true
-    const answer = (asks: boolean) => {
-      if (live) {
-        setStreetAsk(current => (asks ? reviewStreetId : current === reviewStreetId ? null : current))
-      }
-    }
-    // A promise from the start, so a precheck that throws as it is called counts as one that failed.
-    Promise.resolve()
-      .then(() => sparkStreetCheckRefund(txid, vout, reviewDest, reviewFee))
-      .then(
-        check => answer(check.ask),
-        () => answer(false),
-      )
-    return () => {
-      live = false
-    }
-  }, [txid, vout, reviewDest, reviewFee, reviewStreetId])
+  const streetAsks = useStreetAsk(reviewStreetId === null ? null : `${txid}:${vout}|${reviewStreetId}`, () =>
+    sparkStreetCheckRefund(txid, vout, reviewDest ?? '', reviewFee ?? 0),
+  )
 
   function copyTxId(txId: string) {
     Clipboard.setString(txId)
@@ -459,7 +425,7 @@ export function RefundDepositScreen(): React.JSX.Element {
     // Over the limit the button carries the biometric's mark and a line says why; after a refusal it
     // becomes Try again, which asks the biometric and confirms the same refund.
     const streetRetry = streetRefused === reviewStreetId
-    const streetLine = !streetRetry && streetAsk === reviewStreetId
+    const streetLine = !streetRetry && streetAsks
     return (
       <Screen
         scroll
@@ -468,11 +434,7 @@ export function RefundDepositScreen(): React.JSX.Element {
         footer={
           <View style={styles.footer}>
             <ErrorBox message={error} style={styles.error} />
-            {streetLine && (
-              <Txt role="caption" tone="muted" style={styles.streetLine}>
-                {t(STREET_CAPTION[streetBiometry.word])}
-              </Txt>
-            )}
+            {streetLine && <StreetCaption word={streetBiometry.word} />}
             <GradientButton
               label={t(streetRetry ? 'common.retry' : 'send.confirm')}
               icon={streetLine || streetRetry ? <TabIcon name={streetBiometry.icon} color={colors.onPrimary} size={18} /> : undefined}
@@ -609,10 +571,6 @@ const styles = StyleSheet.create({
   },
   footer: {
     padding: space.xl,
-  },
-  streetLine: {
-    textAlign: 'center',
-    marginBottom: space.md,
   },
   body: {
     gap: rhythm.section,
