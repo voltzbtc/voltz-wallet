@@ -378,6 +378,37 @@ describe('the other spends (I1)', () => {
     expect(sdk.recoverFunds).toHaveBeenCalledTimes(1)
   })
 
+  it('an approved exit goes on when its ledger note cannot be written, and a send does not', async () => {
+    turnOn()
+    store.fail(LEDGER, 'set')
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    try {
+      const quote = quoteOf()
+      const check = await sparkStreetCheckExit(quote)
+      await sparkRecoverFunds(quote, undefined, { approval: await approvalFor(check.ask ? check.key : '') })
+      expect(sdk.recoverFunds).toHaveBeenCalledTimes(1)
+      expect(store.entries.has(LEDGER)).toBe(false)
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('exit not noted'))
+
+      const handle = await prepared(150_000n)
+      const send = await sparkStreetCheck(handle)
+      const approval = await approvalFor(send.ask ? send.key : '')
+      expect(await refusal(sparkConfirmSend(handle, undefined, undefined, false, { approval }))).toEqual(
+        new Error(`keychain set failed for ${LEDGER}`),
+      )
+      expect(sdk.sendPayment).not.toHaveBeenCalled()
+    } finally {
+      warn.mockRestore()
+    }
+  })
+
+  it('an exit without an approval is refused before any ledger write is tried', async () => {
+    turnOn()
+    store.fail(LEDGER, 'set')
+    expect(await refusal(sparkRecoverFunds(quoteOf()))).toBeInstanceOf(StreetCheckNeeded)
+    expect(sdk.recoverFunds).not.toHaveBeenCalled()
+  })
+
   it('an exit goes on with the protection off', async () => {
     await sparkRecoverFunds(quoteOf())
     expect(sdk.recoverFunds).toHaveBeenCalledTimes(1)

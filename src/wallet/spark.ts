@@ -3666,13 +3666,18 @@ async function exitContinues(quote: SparkRecoverQuote): Promise<boolean> {
 
 // While street protection is on, an exit always asks, whatever the limit: it moves everything. The
 // approved first build is noted at the value it recovers; its continuations are not noted again.
+// Unlike a send's, that note is best effort: the exit is the way out when nothing else works, the
+// biometric has just approved moving everything, and a Keychain that refuses the entry must not keep
+// the funds in. Every other spend still sends nothing when its note fails.
 async function passExit(quote: SparkRecoverQuote, approval: StreetApproval | undefined): Promise<void> {
   const decision = await streetDecision('everything')
   if (!decision.ask) {
     return
   }
   if (takeApproval(approval, streetKey(exitHandle(quote), 'everything'))) {
-    await noteStreet({ kind: 'sats', sats: Number(quote.recoverableValueSats) })
+    await noteStreet({ kind: 'sats', sats: Number(quote.recoverableValueSats) }).catch((err: unknown) =>
+      console.warn(`exit not noted for street protection: ${errorKind(err)}`),
+    )
     return
   }
   if (!(await exitContinues(quote))) {

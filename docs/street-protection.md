@@ -93,7 +93,9 @@ While the protection is on, an exit always asks, whatever the limit. `startExit`
 `approve(key)` callback and calls it after every network read and right before the build that signs,
 so the approval is made within its 60 seconds of `recoverFunds`. Without an approval it answers
 `{ kind: 'street', reason }` and writes no plan. The approved first build is noted at
-`recoverableValueSats`.
+`recoverableValueSats`, on a best effort: a Keychain that refuses the entry is logged and the exit goes
+on, since it is the way out and the biometric has just approved it. Every other spend still sends
+nothing when its note fails.
 
 ## The security wait
 
