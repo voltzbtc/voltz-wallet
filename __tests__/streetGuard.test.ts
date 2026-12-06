@@ -5,6 +5,7 @@ import {
   StreetNotConfirmed,
   StreetRefused,
   StreetUnreadable,
+  admitSend,
   applyPending,
   approvalKey,
   approveSend,
@@ -21,6 +22,7 @@ import {
   requestRaise,
   takeApproval,
   turnOn,
+  type StreetApproval,
 } from '../src/wallet/streetGuard'
 import { LOOSEN_WAIT_MS, WINDOW_MS, type HistoryRead, type Spend } from '../src/wallet/streetLimit'
 import { isBiometricUnlockEnabled, unlockWithBiometrics } from '../src/wallet/biometrics'
@@ -383,6 +385,78 @@ describe('reading what was sent, for the settings screen', () => {
   it('is unknown when the setting cannot be read', async () => {
     store.entries.set(SETTING, '{"v":1,')
     expect(await sent()).toBeNull()
+  })
+})
+
+describe('admitting a send: the decision, the approval and the note in one turn (I3)', () => {
+  const admit = (spend: Spend, more: { key?: string; approval?: StreetApproval; claim?: () => void } = {}) =>
+    admitSend({
+      spend,
+      rates: RATES,
+      history: noHistory,
+      key: () => more.key ?? 'send',
+      approval: more.approval,
+      claim: more.claim,
+    })
+  const ledgerSats = () =>
+    (JSON.parse(store.entries.get(LEDGER) ?? '{"e":[]}') as { e: { x: { sats: number } }[] }).e.map(e => e.x.sats)
+
+  it('counts a send admitted at the same time, so splitting does not get under the limit', async () => {
+    await on()
+    expect(await Promise.all([admit(sats(60_000)), admit(sats(60_000))])).toEqual([
+      { admitted: true },
+      { admitted: false, reason: 'over' },
+    ])
+    expect(ledgerSats()).toEqual([60_000])
+  })
+
+  it('notes nothing and leaves the approval unspent when it refuses', async () => {
+    await on()
+    const approval = (await approveSend('other', PROMPT)) ?? undefined
+    expect(await admit(sats(150_000), { key: 'mine', approval })).toEqual({ admitted: false, reason: 'over' })
+    expect(store.entries.has(LEDGER)).toBe(false)
+    expect(takeApproval(approval, 'other')).toBe(true)
+  })
+
+  it('spends the approval and notes the send it lets through over the limit', async () => {
+    await on()
+    const approval = (await approveSend('mine', PROMPT)) ?? undefined
+    expect(await admit(sats(150_000), { key: 'mine', approval })).toEqual({ admitted: true })
+    expect(ledgerSats()).toEqual([150_000])
+    expect(takeApproval(approval, 'mine')).toBe(false)
+  })
+
+  it('notes nothing when the claim throws', async () => {
+    await on()
+    const claim = () => {
+      throw new Error('spark send not prepared')
+    }
+    await expect(admit(sats(1_000), { claim })).rejects.toThrow('spark send not prepared')
+    expect(store.entries.has(LEDGER)).toBe(false)
+  })
+
+  it('stops the send when its note cannot be written, unless the caller takes the failure', async () => {
+    await on()
+    store.fail(LEDGER, 'set')
+    await expect(admit(sats(1_000))).rejects.toThrow()
+    const failures: unknown[] = []
+    expect(
+      await admitSend({
+        spend: 'everything',
+        rates: null,
+        history: noHistory,
+        key: () => 'exit',
+        approval: (await approveSend('exit', PROMPT)) ?? undefined,
+        note: sats(1_000),
+        noteFailed: cause => failures.push(cause),
+      }),
+    ).toEqual({ admitted: true })
+    expect(failures).toHaveLength(1)
+  })
+
+  it('lets everything through and notes nothing while off', async () => {
+    expect(await admit(sats(10_000_000))).toEqual({ admitted: true })
+    expect(store.entries.has(LEDGER)).toBe(false)
   })
 })
 

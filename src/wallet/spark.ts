@@ -140,20 +140,10 @@ import {
 } from './errors'
 import { exitHoldOnSigner } from './exitHold'
 import { isLivePlan, loadExitPlan } from './exitPlan'
-import {
-  approvalKey,
-  checkSend,
-  noteSpend,
-  noteUnknownSpend,
-  readSent,
-  readStreet,
-  takeApproval,
-  type StreetApproval,
-} from './streetGuard'
+import { admitSend, approvalKey, checkSend, readSent, readStreet, type StreetApproval } from './streetGuard'
 import {
   WINDOW_MS as STREET_WINDOW_MS,
   type AskReason,
-  type Decision,
   type HistoryRead,
   type OutgoingRecord,
   type Rates,
@@ -2432,9 +2422,10 @@ function sendOptionsFor(
 
 // --- Street protection ---
 // Above the limit the person set, a spend goes to the SDK only with a biometric approval made for that
-// very send (streetGuard.ts). Every SDK call that takes money out of the wallet passes `passStreet` and
-// then `noteStreet` first, inside the function that makes the call; the screen's precheck only decides
-// when to ask, and the confirm is what holds. A conversion is not gated: the money stays in the wallet.
+// very send (streetGuard.ts). Every SDK call that takes money out of the wallet passes `passStreet` (or
+// `passExit`) first, inside the function that makes the call, which decides and notes the spend in one
+// turn of the guard; the screen's precheck only decides when to ask, and the confirm is what holds. A
+// conversion is not gated: the money stays in the wallet.
 //
 // For the screens (shapes kept stable):
 // - `sparkStreetCheck(handle, onchainSpeed?)` for a prepared send, cross-chain send or LNURL pay,
@@ -2528,20 +2519,27 @@ async function streetHistory(sdk: BreezSdkInterface): Promise<HistoryRead> {
   return answer
 }
 
-// The setting is read first, so a send with the protection off never waits on the rates.
-async function streetDecision(spend: StreetSpend): Promise<Decision> {
-  const street = await readStreet()
-  if (street.state === 'off') {
-    return { ask: false }
-  }
-  if (spend === null) {
-    return { ask: true, reason: street.state === 'unreadable' ? 'unreadable' : 'unknown' }
-  }
-  if (spend === 'everything') {
-    return checkSend({ spend, rates: null, history: async () => ({ records: [], reachedPastWindow: false }) })
+// A history that says nothing, so a sum taken from it is unknown and asks.
+const noHistory = async (): Promise<HistoryRead> => ({ records: [], reachedPastWindow: false })
+
+// The rates and the history a decision values a spend with, read before the guard's turn so that its
+// queue never waits on the network. The history adds only what other devices sent, and the rates only
+// value it; this phone's own sends are in the ledger, which the turn reads. Nothing is read while the
+// protection is off or for a spend that asks whatever the sum, so a send with the protection off never
+// waits on the rates, and one turned on in between finds no rates in the turn and asks.
+async function streetReads(spend: StreetSpend): Promise<{ rates: Rates | null; history: () => Promise<HistoryRead> }> {
+  if (spend === null || spend === 'everything' || (await readStreet()).state !== 'on') {
+    return { rates: null, history: noHistory }
   }
   const sdk = requireSdk()
-  return checkSend({ spend, rates: await streetRates(sdk), history: () => streetHistory(sdk) })
+  const [rates, history] = await Promise.all([
+    streetRates(sdk),
+    streetHistory(sdk).then(
+      read => () => Promise.resolve(read),
+      (cause: unknown) => () => Promise.reject(cause),
+    ),
+  ])
+  return { rates, history }
 }
 
 // What left in street protection's window, in its limit's currency, for the settings screen. Null with
@@ -2558,23 +2556,31 @@ export async function sparkStreetSent(): Promise<number | null> {
 }
 
 async function streetPrecheck(spend: StreetSpend, handle: string): Promise<StreetPrecheck> {
-  const decision = await streetDecision(spend)
+  const decision = await checkSend({ spend, ...(await streetReads(spend)) })
   return decision.ask ? { ask: true, reason: decision.reason, key: streetKey(handle, spend) } : { ask: false }
 }
 
-// Throws StreetCheckNeeded, with nothing noted, when the send asks and `approval` is not good for this
-// handle and spend now. A good approval is spent here, so it never approves a second send.
-async function passStreet(handle: string, spend: StreetSpend, approval: StreetApproval | undefined): Promise<void> {
-  const decision = await streetDecision(spend)
-  if (decision.ask && !takeApproval(approval, streetKey(handle, spend))) {
-    throw new StreetCheckNeeded(decision.reason)
+// Lets a send through street protection and notes it in the ledger, in one turn of the guard
+// (admitSend), before the SDK is called. Throws StreetCheckNeeded, with nothing noted and the approval
+// unspent, when the send asks and `approval` is not good for this handle and spend now; a good approval
+// is spent here, so it never approves a second send. A note that cannot be written rejects, and the
+// send never reaches the SDK. `take` runs in the same turn, once the send may go and before the note.
+async function passStreet(
+  handle: string,
+  spend: Spend | null,
+  approval: StreetApproval | undefined,
+  take?: () => void,
+): Promise<void> {
+  const admission = await admitSend({
+    spend,
+    ...(await streetReads(spend)),
+    key: () => streetKey(handle, spend),
+    approval,
+    claim: take,
+  })
+  if (!admission.admitted) {
+    throw new StreetCheckNeeded(admission.reason)
   }
-}
-
-// The ledger entry of a send about to go out, written before the SDK is called. A rejection stops the
-// send, since a send missing from the ledger would let the next ones through under the limit.
-function noteStreet(spend: Spend | null): Promise<void> {
-  return spend === null ? noteUnknownSpend() : noteSpend(spend)
 }
 
 function bigMax(...values: bigint[]): bigint {
@@ -2651,26 +2657,30 @@ export async function sparkStreetCheck(handle: string, onchainSpeed?: OnchainSpe
   throw new Error('spark send not prepared')
 }
 
-// Takes the prepared send out of its handle once street protection lets it through, so a refusal
-// keeps it for the confirm that brings the approval, and two confirms of one handle never both send.
+// Takes the prepared send out of its handle in the turn of street protection that lets it through and
+// notes it, so a refusal keeps it for the confirm that brings the approval, and two confirms of one
+// handle never both send nor both note.
 async function takePrepared(
   handle: string,
   onchainSpeed: OnchainSpeed | undefined,
   street: StreetOptions,
   admit: (prepared: PrepareSendPaymentResponse) => void = () => undefined,
-): Promise<{ prepared: PrepareSendPaymentResponse; spend: Spend | null }> {
+): Promise<PrepareSendPaymentResponse> {
   const prepared = preparedSends.get(handle)
   if (!prepared) {
     throw new Error('spark send not prepared')
   }
   admit(prepared)
   const spend = spendOfPrepared(prepared, onchainSpeed)
-  await sending(() => passStreet(handle, spend, street.approval))
-  if (preparedSends.get(handle) !== prepared) {
-    throw new Error('spark send not prepared')
-  }
-  preparedSends.delete(handle)
-  return { prepared, spend }
+  await sending(() =>
+    passStreet(handle, spend, street.approval, () => {
+      if (preparedSends.get(handle) !== prepared) {
+        throw new Error('spark send not prepared')
+      }
+      preparedSends.delete(handle)
+    }),
+  )
+  return prepared
 }
 
 export async function sparkConfirmSend(
@@ -2680,16 +2690,15 @@ export async function sparkConfirmSend(
   preferSpark = false,
   street: StreetOptions = {},
 ): Promise<SparkSendStatus> {
-  const { prepared, spend } = await takePrepared(handle, onchainSpeed, street)
+  const prepared = await takePrepared(handle, onchainSpeed, street)
   const walletId = connectedWalletId
-  const res = await sending(async () => {
-    await noteStreet(spend)
-    return (await signerFreeOfExit()).sendPayment({
+  const res = await sending(async () =>
+    (await signerFreeOfExit()).sendPayment({
       prepareResponse: prepared,
       options: sendOptionsFor(prepared, onchainSpeed, preferSpark),
       idempotencyKey: idempotencyKey && UUID.test(idempotencyKey) ? idempotencyKey : undefined,
-    })
-  })
+    }),
+  )
   return sentStatus(handle, res.payment, walletId)
 }
 
@@ -2727,19 +2736,17 @@ type HeldSend = {
 }
 const heldSends = new Map<string, HeldSend>()
 
-// Reached only after the caller passed street protection, and the first attempt notes the spend before
-// it signs. A held send is therefore always one that passed, which is why a retry of it is not asked
-// again: it sends the same request under the same key, which the SDK answers with the first payment if
-// that one went out.
+// Reached only after the caller passed street protection, which noted the spend before anything is
+// held, and a note that fails throws there, so no retry can send what the ledger never saw. A held send
+// is therefore always one that passed and was noted, which is why a retry of it is not asked again: it
+// sends the same request under the same key, which the SDK answers with the first payment if that one
+// went out.
 async function sendHeld(
   handle: string,
   key: string,
   walletId: string | null,
-  spend: Spend | null,
   resend: (sdk: BreezSdkInterface) => Promise<HeldAnswer>,
 ): Promise<HeldAnswer> {
-  // A ledger write that fails holds nothing, so no retry can send what the ledger never saw.
-  await sending(() => noteStreet(spend))
   try {
     return await sending(async () => resend(await signerFreeOfExit()))
   } catch (cause) {
@@ -2758,7 +2765,7 @@ export async function sparkConfirmSendHeld(
   preferSpark = false,
   street: StreetOptions = {},
 ): Promise<SparkSendStatus> {
-  const { prepared, spend } = await takePrepared(handle, onchainSpeed, street, () => {
+  const prepared = await takePrepared(handle, onchainSpeed, street, () => {
     if (!sparkSendTakesKey(handle) || !UUID.test(key)) {
       throw new Error('spark send takes no key')
     }
@@ -2766,7 +2773,7 @@ export async function sparkConfirmSendHeld(
   const walletId = connectedWalletId
   // Built once and closed over, so Try again asks for the route the first attempt asked for.
   const options = sendOptionsFor(prepared, onchainSpeed, preferSpark)
-  const res = await sendHeld(handle, key, walletId, spend, async sdk => ({
+  const res = await sendHeld(handle, key, walletId, async sdk => ({
     payment: (await sdk.sendPayment({ prepareResponse: prepared, options, idempotencyKey: key })).payment,
   }))
   return sentStatus(handle, res.payment, walletId)
@@ -2882,12 +2889,14 @@ export async function sparkConfirmLnurlPay(
   if (key !== undefined && (!sparkSendTakesKey(handle) || !UUID.test(key))) {
     throw new Error('lnurl-pay takes no key')
   }
-  const spend = spendOfLnurl(prepared)
-  await sending(() => passStreet(handle, spend, street.approval))
-  if (lnurlPayPrepared.get(handle) !== prepared) {
-    throw new Error('lnurl-pay not prepared')
-  }
-  lnurlPayPrepared.delete(handle)
+  await sending(() =>
+    passStreet(handle, spendOfLnurl(prepared), street.approval, () => {
+      if (lnurlPayPrepared.get(handle) !== prepared) {
+        throw new Error('lnurl-pay not prepared')
+      }
+      lnurlPayPrepared.delete(handle)
+    }),
+  )
   const walletId = connectedWalletId
   const pay = async (sdk: BreezSdkInterface): Promise<HeldAnswer> => {
     const res = await sdk.lnurlPay({ prepareResponse: prepared, idempotencyKey: key })
@@ -2895,11 +2904,8 @@ export async function sparkConfirmLnurlPay(
   }
   const res =
     key === undefined
-      ? await sending(async () => {
-          await noteStreet(spend)
-          return pay(await signerFreeOfExit())
-        })
-      : await sendHeld(handle, key, walletId, spend, pay)
+      ? await sending(async () => pay(await signerFreeOfExit()))
+      : await sendHeld(handle, key, walletId, pay)
   return { status: sentStatus(handle, res.payment, walletId), successAction: res.successAction }
 }
 
@@ -3474,9 +3480,7 @@ export async function sparkRefundDeposit(
   street: StreetOptions = {},
 ): Promise<string> {
   const res = await sending(async () => {
-    const spend = await refundSpend(txid, vout)
-    await passStreet(refundHandle(txid, vout, destinationAddress, feeSat), spend, street.approval)
-    await noteStreet(spend)
+    await passStreet(refundHandle(txid, vout, destinationAddress, feeSat), await refundSpend(txid, vout), street.approval)
     return requireSdk().refundDeposit({
       txid,
       vout,
@@ -3679,23 +3683,23 @@ async function exitContinues(quote: SparkRecoverQuote): Promise<boolean> {
 }
 
 // While street protection is on, an exit always asks, whatever the limit: it moves everything. The
-// approved first build is noted at the value it recovers; its continuations are not noted again.
-// Unlike a send's, that note is best effort: the exit is the way out when nothing else works, the
-// biometric has just approved moving everything, and a Keychain that refuses the entry must not keep
-// the funds in. Every other spend still sends nothing when its note fails.
+// approved first build is noted at the value it recovers, in the same turn of the guard as its
+// decision (admitSend); its continuations are not noted again. Unlike a send's, that note is best
+// effort: the exit is the way out when nothing else works, the biometric has just approved moving
+// everything, and a Keychain that refuses the entry must not keep the funds in. Every other spend
+// still sends nothing when its note fails.
 async function passExit(quote: SparkRecoverQuote, approval: StreetApproval | undefined): Promise<void> {
-  const decision = await streetDecision('everything')
-  if (!decision.ask) {
-    return
-  }
-  if (takeApproval(approval, streetKey(exitHandle(quote), 'everything'))) {
-    await noteStreet({ kind: 'sats', sats: Number(quote.recoverableValueSats) }).catch((err: unknown) =>
-      console.warn(`exit not noted for street protection: ${errorKind(err)}`),
-    )
-    return
-  }
-  if (!(await exitContinues(quote))) {
-    throw new StreetCheckNeeded(decision.reason)
+  const admission = await admitSend({
+    spend: 'everything',
+    rates: null,
+    history: noHistory,
+    key: () => streetKey(exitHandle(quote), 'everything'),
+    approval,
+    note: { kind: 'sats', sats: Number(quote.recoverableValueSats) },
+    noteFailed: (err: unknown) => console.warn(`exit not noted for street protection: ${errorKind(err)}`),
+  })
+  if (!admission.admitted && !(await exitContinues(quote))) {
+    throw new StreetCheckNeeded(admission.reason)
   }
 }
 

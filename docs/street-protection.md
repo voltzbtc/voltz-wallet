@@ -23,7 +23,7 @@ again. Converting is outside the protection, since the money stays in the wallet
 ## The gate
 
 Each SDK call that takes money out runs inside a function of `spark.ts` that first calls `passStreet`
-(or `passExit`) and then `noteStreet`:
+(or `passExit`), which decides and notes the spend in one turn of the guard's queue (`admitSend`):
 
 | SDK call | Function | Spend |
 |---|---|---|
@@ -33,16 +33,22 @@ Each SDK call that takes money out runs inside a function of `spark.ts` that fir
 | `recoverFunds` | `sparkRecoverFunds` | everything |
 
 `passStreet` reads the setting first, so a send with the protection off waits on nothing. Otherwise it
-asks `checkSend` with the SDK's current rates (`listFiatRates`, five seconds at most) and the history
-read below. When the send asks, only an approval from `approveSend` made for the same key passes: the
-key is the handle and the exact spend (`approvalKey`), good once and for 60 seconds on the boot clock.
-A refusal throws `StreetCheckNeeded` (code `streetCheck` in `errors.ts`) before anything is noted and
-keeps the prepared send under its handle, so the screen asks the biometric and confirms the same
-handle again. The handle is taken only after the check, so two confirms of one handle never both send.
+reads the SDK's current rates (`listFiatRates`, five seconds at most) and the history below, before the
+turn, so the queue never waits on the network: the history only adds what other devices sent, and this
+phone's own sends are in the ledger. In one turn `admitSend` then sums the ledger and that history,
+decides, takes the approval when the send asks, takes the prepared send out of its handle and writes
+the ledger entry. No other spend's decision can fall between a send's decision and its note, so two
+sends confirmed at once are summed as if one followed the other. When the send asks, only an approval
+from `approveSend` made for the same key passes: the key is the handle and the exact spend
+(`approvalKey`), good once and for 60 seconds on the boot clock. A refusal throws `StreetCheckNeeded`
+(code `streetCheck` in `errors.ts`) with nothing noted and the approval unspent, and keeps the prepared
+send under its handle, so the screen asks the biometric and confirms the same handle again. The handle
+is taken in the same turn, once the send may go, so two confirms of one handle never both send nor
+both note.
 
-`noteStreet` writes the ledger entry before the SDK is called, and a write that fails sends nothing. A
-spend whose value no unit here can state (`null`) blinds the ledger instead (`noteUnknownSpend`), so
-every send in the window after it asks.
+The ledger entry is written before the SDK is called, and a write that fails sends nothing. A spend
+whose value no unit here can state (`null`) blinds the ledger instead, so every send in the window
+after it asks.
 
 The screens read the same decision before the tap, through `sparkStreetCheck(handle, onchainSpeed?)`,
 `sparkStreetCheckRefund(txid, vout, destination, feeSat)` and `sparkStreetCheckExit(quote)`, each
@@ -129,8 +135,9 @@ restart the read counts what the wallet last synced, and the ledger covers this 
 - `sparkConfirmConvertLeg` and `sparkConfirmConvert`: a send to the wallet's own address carrying a
   conversion. The money stays in the wallet.
 - `sparkRetryHeldSend`: it sends only what `sendHeld` kept, and `sendHeld` is reached only after the
-  confirm passed, and notes the spend before it holds anything. The retry sends the same request under
-  the same key, which the SDK answers with the first payment if that one went out.
+  confirm passed and noted the spend, so nothing is held that the ledger did not see. The retry sends
+  the same request under the same key, which the SDK answers with the first payment if that one went
+  out.
 - A rebuild of an exit under way (`exitContinues`): a live plan of the connected wallet, read from disk,
   that pays where the quote pays. Only an approved first build writes a plan, so its rebuilds for a fee
   or a redo move the same funds to the same place.
@@ -144,7 +151,7 @@ While the protection is on, an exit always asks, whatever the limit. `startExit`
 `approve(key)` callback and calls it after every network read and right before the build that signs,
 so the approval is made within its 60 seconds of `recoverFunds`. Without an approval it answers
 `{ kind: 'street', reason }` and writes no plan. The approved first build is noted at
-`recoverableValueSats`, on a best effort: a Keychain that refuses the entry is logged and the exit goes
+`recoverableValueSats`, in the same turn as its decision and on a best effort: a Keychain that refuses the entry is logged and the exit goes
 on, since it is the way out and the biometric has just approved it. Every other spend still sends
 nothing when its note fails.
 

@@ -11,6 +11,7 @@ import {
   spendValue,
   tightens,
   waitPhase,
+  type AskReason,
   type BootStamp,
   type Decision,
   type HistoryRead,
@@ -295,45 +296,46 @@ async function writeLedger(ledger: Ledger): Promise<void> {
   await Keychain.setGenericPassword('street', text, { service: LEDGER, ...STORE })
 }
 
-// Notes a send before it goes out, while the protection is on or cannot be read. Rejects when the entry
-// cannot be written, and the caller then sends nothing: a send left out of the ledger would let the next
-// ones through under the limit. A torn ledger starts again blind, so the window it may have held still
-// asks for the biometric.
-export function noteSpend(spend: Spend): Promise<void> {
-  return inTurn(async () => {
-    if ((await readSetting()).state === 'off') {
-      return
-    }
-    const clock = readBootClock()
-    if (clock === null) {
-      throw new StreetClockUnreadable()
-    }
-    const now = { boot: clock.boot, at: clock.ms }
-    const read = await readLedger()
-    const ledger: Ledger = read ?? { entries: [], blind: now }
-    const blind = ledger.blind !== undefined && blindInWindow(ledger.blind, clock) ? ledger.blind : undefined
-    await writeLedger({
-      entries: [...ledgerInWindow(ledger.entries, clock), { ...now, spend }],
-      ...(blind === undefined ? {} : { blind }),
-    })
+// The ledger entry of a send, written inside a turn. A known spend is added to the window; a spend whose
+// value no unit here can state (null) turns the ledger blind from now, so every send of the window after
+// it asks. A torn ledger starts again blind, so the window it may have held still asks. Rejects when the
+// entry cannot be written, and the caller then sends nothing: a send left out of the ledger would let
+// the next ones through under the limit.
+async function writeNote(spend: Spend | null): Promise<void> {
+  const clock = readBootClock()
+  if (clock === null) {
+    throw new StreetClockUnreadable()
+  }
+  const now = { boot: clock.boot, at: clock.ms }
+  const read = await readLedger()
+  if (spend === null) {
+    await writeLedger({ entries: read === null ? [] : ledgerInWindow(read.entries, clock), blind: now })
+    return
+  }
+  const ledger: Ledger = read ?? { entries: [], blind: now }
+  const blind = ledger.blind !== undefined && blindInWindow(ledger.blind, clock) ? ledger.blind : undefined
+  await writeLedger({
+    entries: [...ledgerInWindow(ledger.entries, clock), { ...now, spend }],
+    ...(blind === undefined ? {} : { blind }),
   })
 }
 
-// Notes a send whose value no unit here can state, while the protection is on or cannot be read. The
-// ledger turns blind from now, so every send of the window after it asks; a rejection stops the send,
-// as noteSpend's does.
+// Notes a send while the protection is on or cannot be read, apart from any decision. A send that goes
+// out goes through admitSend, which decides and notes in one turn.
+export function noteSpend(spend: Spend): Promise<void> {
+  return inTurn(async () => {
+    if ((await readSetting()).state !== 'off') {
+      await writeNote(spend)
+    }
+  })
+}
+
+// noteSpend for a send whose value no unit here can state.
 export function noteUnknownSpend(): Promise<void> {
   return inTurn(async () => {
-    if ((await readSetting()).state === 'off') {
-      return
+    if ((await readSetting()).state !== 'off') {
+      await writeNote(null)
     }
-    const clock = readBootClock()
-    if (clock === null) {
-      throw new StreetClockUnreadable()
-    }
-    const now = { boot: clock.boot, at: clock.ms }
-    const read = await readLedger()
-    await writeLedger({ entries: read === null ? [] : ledgerInWindow(read.entries, clock), blind: now })
   })
 }
 
@@ -355,28 +357,81 @@ async function ledgerSpends(): Promise<Spend[] | null> {
   return ledgerInWindow(ledger.entries, clock).map(entry => entry.spend)
 }
 
-// Whether a send asks for the biometric before it goes out. `everything` is the emergency exit, which
-// always asks while the protection is on. Rates that are missing, a history that fails or cannot reach
-// past the window, and a ledger that cannot be read all ask, never let a send through.
-export function checkSend(input: {
-  spend: Spend | 'everything'
+// What a decision values a send with. `spend` is null when no unit here can state it, and `everything`
+// is the emergency exit. The rates and the history are read by the caller, before the turn, so the
+// queue never waits on the network.
+type SendInput = {
+  spend: Spend | 'everything' | null
   rates: Rates | null
   history: () => Promise<HistoryRead>
-}): Promise<Decision> {
-  return inTurn(async () => {
+}
+
+// The decision on a send, inside a turn. The exit always asks while the protection is on; an unknown
+// value, missing rates, a history that fails or cannot reach past the window, and a ledger that cannot
+// be read all ask, never let a send through.
+async function decideSend(street: Street, input: SendInput): Promise<Decision> {
+  if (street.state === 'off') {
+    return { ask: false }
+  }
+  if (street.state === 'unreadable') {
+    return { ask: true, reason: 'unreadable' }
+  }
+  if (input.spend === 'everything') {
+    return { ask: true, reason: 'everything' }
+  }
+  if (input.spend === null) {
+    return { ask: true, reason: 'unknown' }
+  }
+  const rates = input.rates ?? {}
+  const value = spendValue(input.spend, street.limit.currency, rates)
+  return decide({ limit: street.limit, value, sent: await windowSent(street.limit.currency, rates, input.history) })
+}
+
+// Whether a send would ask for the biometric now, for a screen's precheck. It notes nothing, so it
+// guarantees nothing: the send itself goes through admitSend.
+export function checkSend(input: SendInput): Promise<Decision> {
+  return inTurn(async () => decideSend(await readSetting(), input))
+}
+
+export type Admission = { admitted: true } | { admitted: false; reason: AskReason }
+
+// One send's whole pass through the protection, in one turn: the decision on the window's sum, the
+// approval it may need, and the ledger entry. No other send's decision can fall between this one's
+// and its note, so sends that each fit under the limit never pass together past it. A refusal notes
+// nothing and leaves the approval unspent. `key` names what the approval must be for, and is asked
+// only when the send asks. `claim` runs once the send may go and before the note, and a throw from it
+// stops the send with nothing noted. `note` is what the ledger keeps, the spend unless given.
+// `noteFailed`, given, takes a note that could not be written and lets the send go; without it the
+// rejection stops the send.
+export function admitSend(
+  input: SendInput & {
+    key: () => string
+    approval: StreetApproval | undefined
+    note?: Spend
+    claim?: () => void
+    noteFailed?: (cause: unknown) => void
+  },
+): Promise<Admission> {
+  return inTurn(async (): Promise<Admission> => {
     const street = await readSetting()
+    const decision = await decideSend(street, input)
+    if (decision.ask && !takeApproval(input.approval, input.key())) {
+      return { admitted: false, reason: decision.reason }
+    }
+    input.claim?.()
     if (street.state === 'off') {
-      return { ask: false }
+      return { admitted: true }
     }
-    if (street.state === 'unreadable') {
-      return { ask: true, reason: 'unreadable' }
+    const note = input.note ?? (input.spend === 'everything' ? null : input.spend)
+    try {
+      await writeNote(note)
+    } catch (cause) {
+      if (input.noteFailed === undefined) {
+        throw cause
+      }
+      input.noteFailed(cause)
     }
-    if (input.spend === 'everything') {
-      return { ask: true, reason: 'everything' }
-    }
-    const rates = input.rates ?? {}
-    const value = spendValue(input.spend, street.limit.currency, rates)
-    return decide({ limit: street.limit, value, sent: await windowSent(street.limit.currency, rates, input.history) })
+    return { admitted: true }
   })
 }
 
