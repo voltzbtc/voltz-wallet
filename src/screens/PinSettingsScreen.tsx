@@ -17,6 +17,7 @@ import {
   markBiometricOffered,
   type BiometryKind,
 } from '../wallet/biometrics'
+import { readStreet } from '../wallet/streetGuard'
 import type { RootStackParamList } from '../navigation/RootNavigator'
 import { font, radius, rhythm, space } from '../theme'
 import { Screen } from '../components/Screen'
@@ -36,17 +37,21 @@ export function PinSettingsScreen(): React.JSX.Element {
   const [loaded, setLoaded] = useState(false)
   const [asking, setAsking] = useState<ConfirmRequest | null>(null)
   const [offFailed, setOffFailed] = useState(false)
+  // Street protection's state for its row's value. One that cannot be read counts as on.
+  const [streetOn, setStreetOn] = useState<boolean | null>(null)
 
   useFocusEffect(
     useCallback(() => {
       let active = true
       ;(async () => {
-        const [kind, enabled, was] = await Promise.all([
+        const [kind, enabled, was, street] = await Promise.all([
           getBiometryKind(),
           isBiometricUnlockEnabled(),
           biometricsWasOn().catch(() => true),
+          readStreet().catch(() => ({ state: 'unreadable' }) as const),
         ])
         if (active) {
+          setStreetOn(street.state !== 'off')
           setBiometryKind(kind)
           setBioEnabled(enabled)
           setWasOn(was || enabled)
@@ -149,6 +154,19 @@ export function PinSettingsScreen(): React.JSX.Element {
           {offFailed && <ErrorBox message={t('settings.biometricOffFailed')} style={styles.error} />}
         </>
       ) : null}
+      {loaded && (
+        <MenuRow
+          bleed
+          divider={false}
+          icon="shield"
+          label={t('street.title')}
+          value={streetOn === null ? undefined : t(streetOn ? 'street.on' : 'street.off')}
+          onPress={() => {
+            setOffFailed(false)
+            navigation.navigate('StreetProtection')
+          }}
+        />
+      )}
       <ConfirmSheet request={asking} onClose={() => setAsking(null)} />
     </Screen>
   )
