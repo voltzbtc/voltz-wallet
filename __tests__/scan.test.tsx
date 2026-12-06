@@ -135,6 +135,17 @@ test('a withdraw voucher routes to Redeem, not Send', async () => {
   expect(mockPopTo).not.toHaveBeenCalled()
 })
 
+// A site's sign-in neither pays nor receives, so it goes to its own screen.
+test("a site's sign-in code routes to Login, not Send", async () => {
+  jest.mocked(sparkClassify).mockResolvedValue('lnurlAuth')
+  const tree = await render()
+
+  await typeAndSubmit(tree, 'lnurl1auth')
+
+  expect(mockReplace).toHaveBeenCalledWith('Login', { destination: 'lnurl1auth' })
+  expect(mockPopTo).not.toHaveBeenCalled()
+})
+
 test('an unrecognised code navigates nowhere and shows a hint', async () => {
   jest.mocked(sparkClassify).mockResolvedValue('other')
   const tree = await render()

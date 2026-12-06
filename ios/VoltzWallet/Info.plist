@@ -32,6 +32,7 @@
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>lightning</string>
+				<string>keyauth</string>
 			</array>
 		</dict>
 	</array>

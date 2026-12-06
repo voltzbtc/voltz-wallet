@@ -79,6 +79,7 @@ src/
     receipt.ts          what a payment's receipt may state, from the record alone, and how its lines fit
     conversionNotes.ts      what the SDK quoted for a Convert, read only where it gives nothing else
     lnaddress.ts        lightning address rules (LUD-16)
+    lnurlAuth.ts        a site's sign-in (LUD-04): the action's verb, the xn-- warning, and the device's read of a sign-in code
     bip353.ts           the DNSSEC bridge's one reader: a name's record over DNS-over-HTTPS, proved by native/dnssec
     addressCard.ts      the shared address card's code and PNG, and the Android image share's one reader
     price.ts            bitcoin price series for the asset screen
@@ -478,6 +479,8 @@ Checks to run before a pull request are in [CONTRIBUTING.md](CONTRIBUTING.md).
 - [docs/store-bridge.md](docs/store-bridge.md), the App Store and Google Play bridge and its tests
 - [docs/data-deletion.md](docs/data-deletion.md), deleting a wallet's data at Voltz and the mark that holds it
 - [docs/emergency-exit.md](docs/emergency-exit.md), moving funds on-chain without the operators
+- [docs/lnurl-auth.md](docs/lnurl-auth.md), signing in to a site with the wallet, and why a restored
+  wallet meets the same account while another wallet does not
 - [docs/app-lock.md](docs/app-lock.md), the PIN asked again after time away, and the native cover before it
 - [docs/age-signal.md](docs/age-signal.md), the stores' age signal and the two things a minor's verdict stops
 - [docs/store-review.md](docs/store-review.md), the store's review card and the quiet moment it waits for
