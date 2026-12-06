@@ -405,6 +405,14 @@ describe('the decoy settings', () => {
     expect(settings.root.findAllByType(ErrorBox).map(box => box.props.message)).toEqual([null])
   })
 
+  test('the decoy PIN does not pass for the real PIN where a change asks for it', async () => {
+    const t = await render(<DecoyTurnOffScreen />)
+    await typePin(t, FAKE)
+    expect(texts(t)).toContain(i18n.t('pin.wrong'))
+    expect(decoyNow()).toEqual({ pin: FAKE, wallet: D.id })
+    expect(mockPopTo).not.toHaveBeenCalled()
+  })
+
   test('turning off that fails comes back to the settings with the failure', async () => {
     store.fail(DECOY, 'reset')
     const t = await render(<DecoyTurnOffScreen />)
