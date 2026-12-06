@@ -17,6 +17,8 @@ import {
   markBiometricOffered,
   type BiometryKind,
 } from '../wallet/biometrics'
+import { readStreet } from '../wallet/streetGuard'
+import { STREET_WAIT_MS, securityWaitMs } from '../wallet/securityWait'
 import type { RootStackParamList } from '../navigation/RootNavigator'
 import { font, radius, rhythm, space } from '../theme'
 import { Screen } from '../components/Screen'
@@ -36,17 +38,26 @@ export function PinSettingsScreen(): React.JSX.Element {
   const [loaded, setLoaded] = useState(false)
   const [asking, setAsking] = useState<ConfirmRequest | null>(null)
   const [offFailed, setOffFailed] = useState(false)
+  // Street protection's state for its row's value. One that cannot be read counts as on.
+  const [streetOn, setStreetOn] = useState<boolean | null>(null)
+  // Whether the security wait runs street protection's 24 hours. A read that fails counts as the longer
+  // wait, as an unreadable setting does, so the hint never promises less than the wait takes.
+  const [day, setDay] = useState(false)
 
   useFocusEffect(
     useCallback(() => {
       let active = true
       ;(async () => {
-        const [kind, enabled, was] = await Promise.all([
+        const [kind, enabled, was, street, waitMs] = await Promise.all([
           getBiometryKind(),
           isBiometricUnlockEnabled(),
           biometricsWasOn().catch(() => true),
+          readStreet().catch(() => ({ state: 'unreadable' }) as const),
+          securityWaitMs().catch(() => STREET_WAIT_MS),
         ])
         if (active) {
+          setStreetOn(street.state !== 'off')
+          setDay(waitMs === STREET_WAIT_MS)
           setBiometryKind(kind)
           setBioEnabled(enabled)
           setWasOn(was || enabled)
@@ -73,7 +84,7 @@ export function PinSettingsScreen(): React.JSX.Element {
     } else if (wasOn) {
       setAsking({
         title: t('settings.biometricOffTitle'),
-        body: t('settings.biometricOffBody'),
+        body: t(day ? 'settings.biometricOffBodyDay' : 'settings.biometricOffBody'),
         confirm: t('settings.biometricOffConfirm'),
         cancel: t('common.cancel'),
         onConfirm: turnOff,
@@ -104,7 +115,7 @@ export function PinSettingsScreen(): React.JSX.Element {
     }
     setAsking({
       title: t('settings.changePinConfirmTitle'),
-      body: t('settings.changePinBiometricBody'),
+      body: t(day ? 'settings.changePinBiometricBodyDay' : 'settings.changePinBiometricBody'),
       confirm: t('settings.changePin'),
       cancel: t('common.cancel'),
       onConfirm: () => navigation.navigate('ChangePin'),
@@ -143,12 +154,25 @@ export function PinSettingsScreen(): React.JSX.Element {
           />
           {wasOn && (
             <Txt role="caption" tone="muted">
-              {t('settings.biometricWaitHint')}
+              {t(day ? 'settings.biometricWaitHintDay' : 'settings.biometricWaitHint')}
             </Txt>
           )}
           {offFailed && <ErrorBox message={t('settings.biometricOffFailed')} style={styles.error} />}
         </>
       ) : null}
+      {loaded && (
+        <MenuRow
+          bleed
+          divider={false}
+          icon="shield"
+          label={t('street.title')}
+          value={streetOn === null ? undefined : t(streetOn ? 'street.on' : 'street.off')}
+          onPress={() => {
+            setOffFailed(false)
+            navigation.navigate('StreetProtection')
+          }}
+        />
+      )}
       <ConfirmSheet request={asking} onClose={() => setAsking(null)} />
     </Screen>
   )

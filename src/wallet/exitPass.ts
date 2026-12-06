@@ -38,11 +38,15 @@ import {
   sparkRecoverySteps,
   sparkStopSpendsOnItsOwn,
   sparkSkippedReasons,
+  sparkStreetCheckExit,
   type SparkExitFunding,
   type SparkRecoverQuote,
   type SparkRecovery,
   type SparkRecoveryStep,
 } from './spark'
+import { StreetCheckNeeded } from './errors'
+import type { StreetApproval } from './streetGuard'
+import type { AskReason } from './streetLimit'
 
 // Everything that moves an emergency exit forward: the quote, the build, and the pass that follows a
 // plan. One wallet at a time, the connected one, whose words alone open the fee key.
@@ -84,7 +88,14 @@ export type StartOutcome =
   | { kind: 'noRate' }
   // The build ended with nothing to send, every leaf of it refused by the operators.
   | { kind: 'empty' }
+  // Street protection asked for the biometric and no approval came: cancelled, failed, or no `approve`.
+  | { kind: 'street'; reason: AskReason }
   | { kind: 'failed' }
+
+// Asks the biometric for the street protection key given and answers the approval, or null when it was
+// cancelled or failed (streetGuard.approveSend). startExit calls it after every read of the network and
+// right before the build that signs, so the approval is made within its APPROVAL_MS of the SDK call.
+export type ExitApprove = (key: string) => Promise<StreetApproval | null>
 
 // What the fee address lacks. A figure only when what is confirmed there was read and nothing is on its
 // way, since the SDK counts a coin a pending child spent and the address no longer lists it. `oneCoin`
@@ -210,17 +221,24 @@ type Build =
   | { kind: 'short'; requiredSat: number }
   // A child came back over the size the network relays, and the build was discarded.
   | { kind: 'crowded' }
+  // Street protection refused the build: no good approval and no exit of this wallet under way.
+  | { kind: 'street'; reason: AskReason }
   | { kind: 'failed' }
 
 // The key lives only inside this call: derived from this wallet's words and passphrase, handed to the
 // SDK and wiped. A wallet switched to while the words were read loses the race here, never signs.
-async function build(walletId: string, quote: SparkRecoverQuote, utxos: ChainUtxo[]): Promise<Build> {
+async function build(
+  walletId: string,
+  quote: SparkRecoverQuote,
+  utxos: ChainUtxo[],
+  approval?: StreetApproval,
+): Promise<Build> {
   try {
     if (quote.funding === undefined) {
       if (!connectedAs(walletId)) {
         return { kind: 'failed' }
       }
-      return { kind: 'built', recovery: await sparkRecoverFunds(quote), feeKey: null }
+      return { kind: 'built', recovery: await sparkRecoverFunds(quote, undefined, { approval }), feeKey: null }
     }
     const coins = fundingCoins(utxos, quote.feeRateSatPerVbyte)
     if (coins.length === 0) {
@@ -233,13 +251,16 @@ async function build(walletId: string, quote: SparkRecoverQuote, utxos: ChainUtx
         throw new WalletMoved()
       }
       const funding: SparkExitFunding = { utxos: coins, publicKey: feeKey.publicKey, secretKey }
-      return sparkRecoverFunds(quote, funding)
+      return sparkRecoverFunds(quote, funding, { approval })
     })
     // The SDK follows spent funding to what it became, which can hand a child more coins than it was
     // given, so the size is read on what came back. A build only signs, so discarding it costs nothing.
     const fits = sparkRecoverySteps(recovery).every(step => step.cpfpTxHex === undefined || childFits(step.cpfpTxHex))
     return fits ? { kind: 'built', recovery, feeKey } : { kind: 'crowded' }
   } catch (cause) {
+    if (cause instanceof StreetCheckNeeded) {
+      return { kind: 'street', reason: cause.reason }
+    }
     const requiredSat = sparkMissingFunding(cause)
     return requiredSat === null ? { kind: 'failed' } : { kind: 'short', requiredSat }
   }
@@ -289,6 +310,7 @@ export async function startExit(
   destination: string,
   quoted: ExitQuote,
   now: () => number = Date.now,
+  approve?: ExitApprove,
 ): Promise<StartOutcome> {
   if (!emergencyExitLive() || !connectedAs(walletId)) {
     return { kind: 'failed' }
@@ -320,7 +342,18 @@ export async function startExit(
     }
     utxos = read.confirmed
   }
-  const built = await build(walletId, quoted.quote, utxos)
+  let approval: StreetApproval | undefined
+  const street = await sparkStreetCheckExit(quoted.quote)
+  if (street.ask) {
+    approval = (await approve?.(street.key)) ?? undefined
+    if (approval === undefined) {
+      return { kind: 'street', reason: street.reason }
+    }
+  }
+  const built = await build(walletId, quoted.quote, utxos, approval)
+  if (built.kind === 'street') {
+    return { kind: 'street', reason: built.reason }
+  }
   if (built.kind === 'short') {
     const address = (await feeKeyOf(walletId)).address
     return { kind: 'short', ...(await shortfall(address, built.requiredSat, quoted.quote)) }

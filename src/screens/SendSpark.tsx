@@ -30,6 +30,7 @@ import {
   sparkGetWalletInfo,
   sparkRetryHeldSend,
   sparkSendTakesKey,
+  sparkStreetCheck,
   sparkSyncState,
   type BalanceSync,
   type SparkWalletInfo,
@@ -42,6 +43,8 @@ import {
   type SparkSendStatus,
   type SparkLnurlPay,
 } from '../wallet/spark'
+import { STREET_NOT_SENT, useStreetBiometry } from '../hooks/useStreetBiometry'
+import { StreetCaption, streetOptionsFor, useStreetAsk } from '../hooks/useStreetReview'
 import { mintSendKey } from '../wallet/sendKey'
 import {
   assetOfToken,
@@ -259,6 +262,10 @@ export function SendSpark(): React.JSX.Element {
   // A QR wrapped in a bitcoin URI but routed over Spark must review as the spark address.
   const [resolvedDest, setResolvedDest] = useState('')
   const [error, setError] = useState<string | null>(null)
+  // The handle whose confirm street protection refused: the biometric was cancelled or failed, or the
+  // confirm's own gate turned it away. Nothing reached the SDK, so the same handle is confirmed again.
+  const [streetRefused, setStreetRefused] = useState<string | null>(null)
+  const streetBiometry = useStreetBiometry()
   // The bitcoin address the dollar wallet cannot pay yet. Apart from `error`, since it comes with a way
   // out and goes when the mode does.
   const [needsBitcoinMode, setNeedsBitcoinMode] = useState(false)
@@ -1309,6 +1316,13 @@ export function SendSpark(): React.JSX.Element {
     [],
   )
 
+  // Only a refusal of street protection says nothing was sent: the gate turns a send away before the
+  // SDK is called, which no other failure here can claim.
+  function refuseStreet(handle: string) {
+    setStreetRefused(handle)
+    setError(t(STREET_NOT_SENT[streetBiometry.word]))
+  }
+
   async function confirm() {
     if (!quote || busy || refreshing) {
       return
@@ -1336,8 +1350,23 @@ export function SendSpark(): React.JSX.Element {
     const converts = quote.value.conversion !== undefined
     setBusy(true)
     setError(null)
+    setStreetRefused(null)
     setQuoteUpdated(false)
     setFeeMoved(false)
+    const speed = network === 'onchain' ? onchainSpeed : undefined
+    // The same tier goes to the precheck and to the confirm, since the fee is part of what is approved.
+    const street = await streetOptionsFor(() => sparkStreetCheck(handle, speed), {
+      title: t('street.promptSend'),
+      cancel: t('common.cancel'),
+    })
+    if (!mounted.current) {
+      return
+    }
+    if (street === null) {
+      refuseStreet(handle)
+      setBusy(false)
+      return
+    }
     setPressedRates({ dollar: reviewDollar, fiat: fiatRate })
     if (converts) {
       setSendStage('converting')
@@ -1345,17 +1374,14 @@ export function SendSpark(): React.JSX.Element {
     // A send that takes a key goes out under one drawn for this request alone, so that if it throws,
     // Try again can ask for it by that key and send this same request again under it.
     const key = quote.kind === 'plain' && sparkSendTakesKey(handle) ? mintSendKey() : undefined
-    const speed = network === 'onchain' ? onchainSpeed : undefined
     try {
-      const paid = lnurlPay
-        ? await (key === undefined ? sparkConfirmLnurlPay(handle) : sparkConfirmLnurlPay(handle, key))
-        : null
+      const paid = lnurlPay ? await sparkConfirmLnurlPay(handle, key, ...street) : null
       // The route goes with every send, so the one the review priced is the one taken.
       const status =
         paid?.status ??
         (key !== undefined
-          ? await sparkConfirmSendHeld(handle, key, speed, overSpark)
-          : await sparkConfirmSend(handle, speed, undefined, overSpark))
+          ? await sparkConfirmSendHeld(handle, key, speed, overSpark, ...street)
+          : await sparkConfirmSend(handle, speed, undefined, overSpark, ...street))
       await settle(handle, status, paid?.successAction, leaving, converts, quote.kind === 'plain')
     } catch (cause) {
       const code = classifyWalletError(cause)
@@ -1365,6 +1391,13 @@ export function SendSpark(): React.JSX.Element {
         if (key !== undefined) {
           sparkDropHeldSend(handle)
         }
+      }
+      // The gate refuses before the SDK is called and keeps the prepared send under its handle, so
+      // nothing left and Try again asks the biometric and confirms this same handle.
+      if (code === 'streetCheck') {
+        letGo()
+        refuseStreet(handle)
+        return
       }
       // The provider checks a quote's age before its send starts, so this send never left, whatever the
       // device's clock made of it, and the quote is replaced rather than marked as in doubt. A send the
@@ -1681,6 +1714,14 @@ export function SendSpark(): React.JSX.Element {
   // A cross-chain address falls into the lightning branch harmlessly, since the label reaches only PlainReview.
   const network: 'lightning' | 'onchain' | 'spark' =
     isOnchainKind(kind) ? 'onchain' : kind === 'sparkAddress' ? 'spark' : 'lightning'
+
+  // Street protection's precheck for the review in front, by `handle|speed`, so an answer for another
+  // quote or tier never shows its line.
+  const reviewSpeed = network === 'onchain' ? onchainSpeed : undefined
+  const reviewHandle = quote && !preparing ? quote.value.handle : undefined
+  const streetAsks = useStreetAsk(reviewHandle === undefined ? null : `${reviewHandle}|${reviewSpeed ?? ''}`, () =>
+    sparkStreetCheck(reviewHandle ?? '', reviewSpeed),
+  )
   // The SDK exposes no per-tier ETA, so these are the usual mempool estimates.
   const etaLabel = t(
     network !== 'onchain'
@@ -1852,6 +1893,11 @@ export function SendSpark(): React.JSX.Element {
   const openExit = () => navigation.navigate('EmergencyExit', { selection: 'all' })
   const fieldShown = !quote && (!preparing || fieldHeld) && holdLine === null
 
+  // Over the limit the button carries the biometric's mark and a line says why; after a refusal it
+  // becomes Try again, which asks the biometric and confirms the same handle.
+  const streetRetry = quote !== null && streetRefused === quote.value.handle
+  const streetLine = !streetRetry && streetAsks
+
   const reviewAction =
     quote && !preparing ? (
       <View style={styles.footer}>
@@ -1909,12 +1955,16 @@ export function SendSpark(): React.JSX.Element {
         ) : quoteStale ? (
           <GradientButton label={t('send.refreshQuote')} onPress={() => refreshQuote.current()} />
         ) : (
-          <GradientButton
-            label={t('send.confirm')}
-            onPress={confirm}
-            loading={busy}
-            disabled={insufficient || nothingLeft || belowDust || refreshing || unnamed}
-          />
+          <>
+            {streetLine && <StreetCaption word={streetBiometry.word} />}
+            <GradientButton
+              label={t(streetRetry ? 'common.retry' : 'send.confirm')}
+              icon={streetLine || streetRetry ? <TabIcon name={streetBiometry.icon} color={colors.onPrimary} size={18} /> : undefined}
+              onPress={confirm}
+              loading={busy}
+              disabled={insufficient || nothingLeft || belowDust || refreshing || unnamed}
+            />
+          </>
         )}
       </View>
     ) : undefined

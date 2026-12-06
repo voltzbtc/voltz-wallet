@@ -207,5 +207,15 @@ describe('the guard goes only with the seeds (W6)', () => {
       'src/wallet/securityWait.ts',
       'src/wallet/wallet.ts',
     ])
+    // Street protection's setting and ledger go only with the erase, after the seeds it guarded.
+    const street = files.filter(path => /\bforgetStreet\(/.test(readFileSync(join(root, path), 'utf8')))
+    expect(street.map((p: string) => relative('.', p)).sort()).toEqual([
+      'src/wallet/streetGuard.ts',
+      'src/wallet/wallet.ts',
+    ])
+    const erase = readFileSync(join(root, 'src/wallet/wallet.ts'), 'utf8')
+    const body = erase.slice(erase.indexOf('async function eraseEverything('))
+    expect(body.indexOf('forgetStreet()')).toBeGreaterThan(body.indexOf('listSeedIds()'))
+    expect(body.indexOf('forgetStreet()')).toBeLessThan(body.indexOf('deletePin()'))
   })
 })

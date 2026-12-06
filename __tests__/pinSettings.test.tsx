@@ -27,6 +27,7 @@ jest.mock('@react-navigation/native', () => {
 // The entry biometric unlock writes, and the mark that says it has been on in this install.
 const BIO_SERVICE = 'com.voltz.wallet.biometric.currentSet'
 const MARK = 'com.voltz.wallet.guard.biometricOn'
+const STREET = 'com.voltz.wallet.street'
 let store: KeychainStore
 let keychain: Map<string, string>
 
@@ -224,6 +225,50 @@ describe('once biometric unlock has been on', () => {
     const tree = await render()
     expect(biometricSwitch(tree).props.value).toBe(false)
     expect(texts(tree)).toContain(i18n.t('settings.biometricWaitHint'))
+  })
+
+  // The three lines that name the wait say its real length: one hour, or 24 hours while street
+  // protection is on or its setting cannot be read.
+  describe('the length the lines name', () => {
+    const lines = ['biometricWaitHint', 'biometricOffBody', 'changePinBiometricBody'] as const
+
+    async function seenWith(setup: () => void) {
+      await enableBiometricUnlock('135790')
+      setup()
+      const tree = await render()
+      const seen: Record<string, string[]> = {}
+      seen.hint = texts(tree)
+      await flip(tree, false)
+      seen.off = texts(tree)
+      await press(tree, i18n.t('common.cancel'))
+      await press(tree, i18n.t('settings.changePin'))
+      seen.pin = texts(tree)
+      return seen
+    }
+
+    test('with protection off they say one hour', async () => {
+      const seen = await seenWith(() => undefined)
+      expect(seen.hint).toContain(i18n.t('settings.biometricWaitHint'))
+      expect(seen.off).toContain(i18n.t('settings.biometricOffBody'))
+      expect(seen.pin).toContain(i18n.t('settings.changePinBiometricBody'))
+      expect(i18n.t('settings.biometricWaitHint')).toContain('one-hour')
+    })
+
+    test.each([
+      ['on', () => keychain.set(STREET, JSON.stringify({ v: 1, l: { c: 'USD', a: 100 } }))],
+      ['unreadable', () => keychain.set(STREET, 'torn')],
+    ])('with protection %s they say 24 hours', async (_name, setup) => {
+      const seen = await seenWith(setup)
+      for (const [where, key] of [
+        ['hint', lines[0]],
+        ['off', lines[1]],
+        ['pin', lines[2]],
+      ] as const) {
+        expect(seen[where]).toContain(i18n.t(`settings.${key}Day`))
+        expect(seen[where]).not.toContain(i18n.t(`settings.${key}`))
+      }
+      expect(i18n.t('settings.biometricWaitHintDay')).toContain('24-hour')
+    })
   })
 
   test('a mark that cannot be read still shows the line', async () => {

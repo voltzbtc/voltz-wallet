@@ -140,3 +140,47 @@ describe('spacing', () => {
     jest.restoreAllMocks()
   })
 })
+
+// While street protection is on, or its setting cannot be read, the wait runs 24 hours and every line
+// that names its length says so; with the protection off it says one hour (frame A13).
+describe('the length the screen names', () => {
+  const STREET = 'com.voltz.wallet.street'
+
+  async function shown(purpose: 'words' | 'biometric', wait = { phase: 'none', expired: false } as const) {
+    let tree!: ReactTestRenderer.ReactTestRenderer
+    await ReactTestRenderer.act(async () => {
+      tree = ReactTestRenderer.create(
+        <NavigationContext.Provider value={navigation as never}>
+          <SecurityWait purpose={purpose} wait={wait} onOpen={jest.fn()} onUnreadable={jest.fn()} />
+        </NavigationContext.Provider>,
+      )
+    })
+    await settle()
+    return texts(tree)
+  }
+
+  test('one hour while the protection is off', async () => {
+    const lines = await shown('words')
+    expect(lines).toContain(i18n.t('securityWait.wordsTitle'))
+    expect(lines).toContain(i18n.t('securityWait.start'))
+    expect(lines).not.toContain(i18n.t('securityWait.wordsTitleDay'))
+  })
+
+  test('24 hours while the protection is on, for the words and for biometrics', async () => {
+    store.entries.set(STREET, JSON.stringify({ v: 1, l: { c: 'USD', a: 100 } }))
+    const words = await shown('words')
+    expect(words).toContain(i18n.t('securityWait.wordsTitleDay'))
+    expect(words).toContain(i18n.t('securityWait.wordsBodyDay'))
+    expect(words).toContain(i18n.t('securityWait.startDay'))
+    const biometric = await shown('biometric')
+    expect(biometric).toContain(i18n.t('securityWait.biometricTitleDay'))
+    expect(biometric).toContain(i18n.t('securityWait.biometricBodyDay'))
+  })
+
+  test('24 hours while the setting cannot be read, and the running wait says the day', async () => {
+    store.entries.set(STREET, '{"v":1,')
+    const running = await shown('words', { phase: 'running', leftMs: 23 * 60 * 60_000, restarted: false } as never)
+    expect(running).toContain(i18n.t('securityWait.runningBodyDay'))
+    expect(running.some(line => line.startsWith('Your recovery phrase opens '))).toBe(true)
+  })
+})

@@ -130,8 +130,25 @@ import type {
   PaymentMethod,
 } from './payment'
 import { PRIMARY_ID, loadPassphraseFor, loadSeedFor } from './seed'
-import { ReceiveHeldByExit, SparkNameReadTimeout, SpendHeldByExit, errorKind, sdkWords } from './errors'
+import {
+  ReceiveHeldByExit,
+  SparkNameReadTimeout,
+  SpendHeldByExit,
+  StreetCheckNeeded,
+  errorKind,
+  sdkWords,
+} from './errors'
 import { exitHoldOnSigner } from './exitHold'
+import { isLivePlan, loadExitPlan } from './exitPlan'
+import { admitSend, approvalKey, checkSend, readSent, readStreet, type StreetApproval } from './streetGuard'
+import {
+  WINDOW_MS as STREET_WINDOW_MS,
+  type AskReason,
+  type HistoryRead,
+  type OutgoingRecord,
+  type Rates,
+  type Spend,
+} from './streetLimit'
 import { authActionOf, type LnurlAuthAction } from './lnurlAuth'
 import { couldBeAddress, defaultAddressDescription, lnurlText, randomUsername } from './lnaddress'
 import { bip353DnsFirst, proveName } from './bip353'
@@ -2403,17 +2420,277 @@ function sendOptionsFor(
   return undefined
 }
 
+// --- Street protection ---
+// Above the limit the person set, a spend goes to the SDK only with a biometric approval made for that
+// very send (streetGuard.ts). Every SDK call that takes money out of the wallet passes `passStreet` (or
+// `passExit`) first, inside the function that makes the call, which decides and notes the spend in one
+// turn of the guard; the screen's precheck only decides when to ask, and the confirm is what holds. A
+// conversion is not gated: the money stays in the wallet.
+//
+// For the screens (shapes kept stable):
+// - `sparkStreetCheck(handle, onchainSpeed?)` for a prepared send, cross-chain send or LNURL pay,
+//   `sparkStreetCheckRefund(txid, vout, destination, feeSat)` and `sparkStreetCheckExit(quote)` answer
+//   StreetPrecheck. With `ask`, the screen calls `approveSend(key, prompt)` from streetGuard and hands
+//   the approval to the confirm in its last argument, `{ approval }`, within APPROVAL_MS.
+// - A confirm without a good approval throws StreetCheckNeeded, keeps the prepared send under its
+//   handle, and has noted and sent nothing.
+export type StreetPrecheck = { ask: false } | { ask: true; reason: AskReason; key: string }
+
+export type StreetOptions = { approval?: StreetApproval }
+
+// What a send takes out, or null when the prepared response does not say in a unit the protection
+// reads, which asks while the protection is on and leaves the ledger blind once sent.
+type StreetSpend = Spend | 'everything' | null
+
+const STREET_READ_MS = 5_000
+const STREET_PAGE = 100
+const STREET_PAGES = 5
+
+function streetKey(handle: string, spend: StreetSpend): string {
+  return spend === null ? `${handle}|unknown` : approvalKey(handle, spend)
+}
+
+// The SDK's current rates, or null when they cannot be had now, which values every send as unknown.
+function streetRates(sdk: BreezSdkInterface): Promise<Rates | null> {
+  const read = Promise.resolve()
+    .then(() => sdk.listFiatRates())
+    .then(
+      res => Object.fromEntries(res.rates.map(rate => [rate.coin, rate.value])) as Rates,
+      () => null,
+    )
+  return answerWithin(read, STREET_READ_MS)
+}
+
+// A send's amount and fee in the unit its record names. A token payment whose record lacks the token's
+// metadata carries base units nothing here can tell from sats, so it is unknown, as is a record whose
+// method says nothing.
+function spendOfPayment(p: Payment): Spend | null {
+  const out = Number(p.amount + p.fees)
+  const details = p.details
+  if (details && details.tag === 'Token') {
+    return 'metadata' in details.inner
+      ? { kind: 'token', tokenIdentifier: details.inner.metadata.identifier, baseUnits: out }
+      : null
+  }
+  if (p.method === SdkPaymentMethod.Token || p.method === SdkPaymentMethod.Unknown) {
+    return null
+  }
+  return { kind: 'sats', sats: out }
+}
+
+function outgoingOf(p: Payment): OutgoingRecord {
+  const status =
+    p.status === PaymentStatus.Completed ? 'complete' : p.status === PaymentStatus.Failed ? 'failed' : 'pending'
+  return { timestampSec: Number(p.timestamp), status, spend: spendOfPayment(p) }
+}
+
+// The sends of the last window that the SDK's store lists, newest first. A conversion's own leg is not
+// a send (the money stayed), while a send an automatic conversion funded is one. The store answers
+// before the first sync too, so a read right after a restart counts what this wallet last synced; the
+// ledger covers this phone's own sends. A page that comes back full has not said what lies past it,
+// so a read that stops on one never claims to have reached past the window.
+async function streetHistory(sdk: BreezSdkInterface): Promise<HistoryRead> {
+  const read = async (): Promise<HistoryRead> => {
+    const fromTimestamp = BigInt(Math.floor((Date.now() - STREET_WINDOW_MS) / 1000))
+    const records: OutgoingRecord[] = []
+    for (let page = 0; page < STREET_PAGES; page++) {
+      const { payments } = await sdk.listPayments({
+        typeFilter: [PaymentType.Send],
+        statusFilter: undefined,
+        assetFilter: undefined,
+        paymentDetailsFilter: undefined,
+        fromTimestamp,
+        toTimestamp: undefined,
+        offset: page * STREET_PAGE,
+        limit: STREET_PAGE,
+        sortAscending: undefined,
+      })
+      records.push(...payments.filter(p => !isConversionLeg(p)).map(outgoingOf))
+      if (payments.length < STREET_PAGE) {
+        return { records, reachedPastWindow: true }
+      }
+    }
+    return { records, reachedPastWindow: false }
+  }
+  const answer = await answerWithin(read(), STREET_READ_MS)
+  if (answer === null) {
+    throw new Error('history read timed out')
+  }
+  return answer
+}
+
+// A history that says nothing, so a sum taken from it is unknown and asks.
+const noHistory = async (): Promise<HistoryRead> => ({ records: [], reachedPastWindow: false })
+
+// The rates and the history a decision values a spend with, read before the guard's turn so that its
+// queue never waits on the network. The history adds only what other devices sent, and the rates only
+// value it; this phone's own sends are in the ledger, which the turn reads. Nothing is read while the
+// protection is off or for a spend that asks whatever the sum, so a send with the protection off never
+// waits on the rates, and one turned on in between finds no rates in the turn and asks.
+async function streetReads(spend: StreetSpend): Promise<{ rates: Rates | null; history: () => Promise<HistoryRead> }> {
+  if (spend === null || spend === 'everything' || (await readStreet()).state !== 'on') {
+    return { rates: null, history: noHistory }
+  }
+  const sdk = requireSdk()
+  const [rates, history] = await Promise.all([
+    streetRates(sdk),
+    streetHistory(sdk).then(
+      read => () => Promise.resolve(read),
+      (cause: unknown) => () => Promise.reject(cause),
+    ),
+  ])
+  return { rates, history }
+}
+
+// What left in street protection's window, in its limit's currency, for the settings screen. Null with
+// the protection off, with no wallet connected, or when the rates or the history do not answer: a sum
+// that cannot be known is never shown as zero.
+export async function sparkStreetSent(): Promise<number | null> {
+  let sdk: BreezSdkInterface
+  try {
+    sdk = requireSdk()
+  } catch {
+    return null
+  }
+  return readSent({ rates: await streetRates(sdk), history: () => streetHistory(sdk) })
+}
+
+async function streetPrecheck(spend: StreetSpend, handle: string): Promise<StreetPrecheck> {
+  const decision = await checkSend({ spend, ...(await streetReads(spend)) })
+  return decision.ask ? { ask: true, reason: decision.reason, key: streetKey(handle, spend) } : { ask: false }
+}
+
+// Lets a send through street protection and notes it in the ledger, in one turn of the guard
+// (admitSend), before the SDK is called. Throws StreetCheckNeeded, with nothing noted and the approval
+// unspent, when the send asks and `approval` is not good for this handle and spend now; a good approval
+// is spent here, so it never approves a second send. A note that cannot be written rejects, and the
+// send never reaches the SDK. `take` runs in the same turn, once the send may go and before the note.
+async function passStreet(
+  handle: string,
+  spend: Spend | null,
+  approval: StreetApproval | undefined,
+  take?: () => void,
+): Promise<void> {
+  const admission = await admitSend({
+    spend,
+    ...(await streetReads(spend)),
+    key: () => streetKey(handle, spend),
+    approval,
+    claim: take,
+  })
+  if (!admission.admitted) {
+    throw new StreetCheckNeeded(admission.reason)
+  }
+}
+
+function bigMax(...values: bigint[]): bigint {
+  return values.reduce((a, b) => (b > a ? b : a))
+}
+
+// The fee a prepared method charges in sats, or in the token's base units on a token send. Lightning
+// counts the dearer of its two routes and on-chain the tier asked for, or the dearest when none is, so
+// the figure never falls below what the send can cost.
+function feeOfMethod(method: SendPaymentMethod, onchainSpeed: OnchainSpeed | undefined): bigint | null {
+  const inner = method.inner as Record<string, unknown>
+  if ('lightningFeeSats' in inner) {
+    const route = typeof inner.sparkTransferFeeSats === 'bigint' ? inner.sparkTransferFeeSats : 0n
+    return bigMax(inner.lightningFeeSats as bigint, route)
+  }
+  if ('feeQuote' in method.inner) {
+    const q = method.inner.feeQuote
+    const tier = (t: { l1BroadcastFeeSat: bigint; userFeeSat: bigint }) => t.l1BroadcastFeeSat + t.userFeeSat
+    const tiers = { fast: tier(q.speedFast), medium: tier(q.speedMedium), slow: tier(q.speedSlow) }
+    return onchainSpeed ? tiers[onchainSpeed] : bigMax(tiers.fast, tiers.medium, tiers.slow)
+  }
+  if ('fee' in inner && typeof inner.fee === 'bigint') {
+    return inner.fee
+  }
+  return null
+}
+
+// What a prepared send takes out of the wallet. A send funded by selling a token is counted as the sats
+// it sends, which is how its record lists it; with fees included the amount already holds the fee. A
+// cross-chain send moves `amountIn` in its source's unit, plus the transfer to the provider in sats when
+// the source is sats; from a token the SDK reports the wallet's whole token debit as `amountIn`.
+function spendOfPrepared(prepared: PrepareSendPaymentResponse, onchainSpeed?: OnchainSpeed): Spend | null {
+  const method = prepared.paymentMethod
+  const estimate = prepared.conversionEstimate
+  if (estimate && estimate.options.conversionType.tag !== ConversionType_Tags.ToBitcoin) {
+    return null
+  }
+  if ('estimatedOut' in method.inner) {
+    const x = method.inner
+    if (prepared.tokenIdentifier !== undefined && !estimate) {
+      return { kind: 'token', tokenIdentifier: prepared.tokenIdentifier, baseUnits: Number(x.amountIn) }
+    }
+    return { kind: 'sats', sats: Number(x.amountIn + x.sourceTransferFeeSats) }
+  }
+  const fee = feeOfMethod(method, onchainSpeed)
+  if (fee === null) {
+    return null
+  }
+  const out = prepared.feePolicy === FeePolicy.FeesIncluded ? prepared.amount : prepared.amount + fee
+  if (prepared.tokenIdentifier !== undefined && !estimate) {
+    return { kind: 'token', tokenIdentifier: prepared.tokenIdentifier, baseUnits: Number(out) }
+  }
+  return { kind: 'sats', sats: Number(out) }
+}
+
+// An LNURL pay is always in sats, a token sale ahead of it included.
+function spendOfLnurl(prepared: PrepareLnurlPayResponse): Spend {
+  const out =
+    prepared.feePolicy === FeePolicy.FeesIncluded ? prepared.amountSats : prepared.amountSats + prepared.feeSats
+  return { kind: 'sats', sats: Number(out) }
+}
+
+// The precheck of a prepared send, cross-chain send or LNURL pay, by its handle. `onchainSpeed` is the
+// tier the confirm will name, which a bitcoin address prices.
+export async function sparkStreetCheck(handle: string, onchainSpeed?: OnchainSpeed): Promise<StreetPrecheck> {
+  const prepared = preparedSends.get(handle)
+  if (prepared) {
+    return streetPrecheck(spendOfPrepared(prepared, onchainSpeed), handle)
+  }
+  const lnurl = lnurlPayPrepared.get(handle)
+  if (lnurl) {
+    return streetPrecheck(spendOfLnurl(lnurl), handle)
+  }
+  throw new Error('spark send not prepared')
+}
+
+// Takes the prepared send out of its handle in the turn of street protection that lets it through and
+// notes it, so a refusal keeps it for the confirm that brings the approval, and two confirms of one
+// handle never both send nor both note.
+async function takePrepared(
+  handle: string,
+  onchainSpeed: OnchainSpeed | undefined,
+  street: StreetOptions,
+  admit: (prepared: PrepareSendPaymentResponse) => void = () => undefined,
+): Promise<PrepareSendPaymentResponse> {
+  const prepared = preparedSends.get(handle)
+  if (!prepared) {
+    throw new Error('spark send not prepared')
+  }
+  admit(prepared)
+  const spend = spendOfPrepared(prepared, onchainSpeed)
+  await sending(() =>
+    passStreet(handle, spend, street.approval, () => {
+      if (preparedSends.get(handle) !== prepared) {
+        throw new Error('spark send not prepared')
+      }
+      preparedSends.delete(handle)
+    }),
+  )
+  return prepared
+}
+
 export async function sparkConfirmSend(
   handle: string,
   onchainSpeed?: OnchainSpeed,
   idempotencyKey?: string,
   preferSpark = false,
+  street: StreetOptions = {},
 ): Promise<SparkSendStatus> {
-  const prepared = preparedSends.get(handle)
-  if (!prepared) {
-    throw new Error('spark send not prepared')
-  }
-  preparedSends.delete(handle)
+  const prepared = await takePrepared(handle, onchainSpeed, street)
   const walletId = connectedWalletId
   const res = await sending(async () =>
     (await signerFreeOfExit()).sendPayment({
@@ -2459,6 +2736,11 @@ type HeldSend = {
 }
 const heldSends = new Map<string, HeldSend>()
 
+// Reached only after the caller passed street protection, which noted the spend before anything is
+// held, and a note that fails throws there, so no retry can send what the ledger never saw. A held send
+// is therefore always one that passed and was noted, which is why a retry of it is not asked again: it
+// sends the same request under the same key, which the SDK answers with the first payment if that one
+// went out.
 async function sendHeld(
   handle: string,
   key: string,
@@ -2481,15 +2763,13 @@ export async function sparkConfirmSendHeld(
   key: string,
   onchainSpeed?: OnchainSpeed,
   preferSpark = false,
+  street: StreetOptions = {},
 ): Promise<SparkSendStatus> {
-  const prepared = preparedSends.get(handle)
-  if (!prepared) {
-    throw new Error('spark send not prepared')
-  }
-  if (!sparkSendTakesKey(handle) || !UUID.test(key)) {
-    throw new Error('spark send takes no key')
-  }
-  preparedSends.delete(handle)
+  const prepared = await takePrepared(handle, onchainSpeed, street, () => {
+    if (!sparkSendTakesKey(handle) || !UUID.test(key)) {
+      throw new Error('spark send takes no key')
+    }
+  })
   const walletId = connectedWalletId
   // Built once and closed over, so Try again asks for the route the first attempt asked for.
   const options = sendOptionsFor(prepared, onchainSpeed, preferSpark)
@@ -2597,7 +2877,11 @@ export type SparkLnurlPaid = { status: SparkSendStatus; successAction?: HistoryS
 // `key` as in sparkConfirmSendHeld: the SDK pays an LNURL through the same send, under the invoice this
 // prepare minted, so the key guards it the same way (lnurl/pay.rs, send). Given one, a pay that throws
 // stays held for sparkRetryHeldSend; refused, with the handle left prepared, when the pay takes no key.
-export async function sparkConfirmLnurlPay(handle: string, key?: string): Promise<SparkLnurlPaid> {
+export async function sparkConfirmLnurlPay(
+  handle: string,
+  key?: string,
+  street: StreetOptions = {},
+): Promise<SparkLnurlPaid> {
   const prepared = lnurlPayPrepared.get(handle)
   if (!prepared) {
     throw new Error('lnurl-pay not prepared')
@@ -2605,7 +2889,14 @@ export async function sparkConfirmLnurlPay(handle: string, key?: string): Promis
   if (key !== undefined && (!sparkSendTakesKey(handle) || !UUID.test(key))) {
     throw new Error('lnurl-pay takes no key')
   }
-  lnurlPayPrepared.delete(handle)
+  await sending(() =>
+    passStreet(handle, spendOfLnurl(prepared), street.approval, () => {
+      if (lnurlPayPrepared.get(handle) !== prepared) {
+        throw new Error('lnurl-pay not prepared')
+      }
+      lnurlPayPrepared.delete(handle)
+    }),
+  )
   const walletId = connectedWalletId
   const pay = async (sdk: BreezSdkInterface): Promise<HeldAnswer> => {
     const res = await sdk.lnurlPay({ prepareResponse: prepared, idempotencyKey: key })
@@ -3156,20 +3447,47 @@ export async function sparkClaimDeposit(
 // Fixed rather than a rate, so what arrives is exactly the amount less feeSat, the figure the person
 // confirmed. The SDK stores the signed refund before it broadcasts and throws if the network refuses,
 // so a throw here does not mean nothing happened: read the deposit again to see where it stands.
+// A refund pays the whole deposit away, its fee out of it, so what leaves is the deposit's value as the
+// SDK lists it. A deposit the list does not answer for is unknown.
+async function refundSpend(txid: string, vout: number): Promise<Spend | null> {
+  try {
+    const { deposits } = await requireSdk().listUnclaimedDeposits({})
+    const deposit = deposits.find(d => d.txid === txid && d.vout === vout)
+    return deposit ? { kind: 'sats', sats: Number(deposit.amountSats) } : null
+  } catch {
+    return null
+  }
+}
+
+function refundHandle(txid: string, vout: number, destinationAddress: string, feeSat: number): string {
+  return `refund|${txid}:${vout}|${destinationAddress}|${feeSat}`
+}
+
+export async function sparkStreetCheckRefund(
+  txid: string,
+  vout: number,
+  destinationAddress: string,
+  feeSat: number,
+): Promise<StreetPrecheck> {
+  return streetPrecheck(await refundSpend(txid, vout), refundHandle(txid, vout, destinationAddress, feeSat))
+}
+
 export async function sparkRefundDeposit(
   txid: string,
   vout: number,
   destinationAddress: string,
   feeSat: number,
+  street: StreetOptions = {},
 ): Promise<string> {
-  const res = await sending(() =>
-    requireSdk().refundDeposit({
+  const res = await sending(async () => {
+    await passStreet(refundHandle(txid, vout, destinationAddress, feeSat), await refundSpend(txid, vout), street.approval)
+    return requireSdk().refundDeposit({
       txid,
       vout,
       destinationAddress,
       fee: new Fee.Fixed({ amount: BigInt(feeSat) }),
-    }),
-  )
+    })
+  })
   return res.txId
 }
 
@@ -3338,11 +3656,60 @@ export type SparkExitFunding = {
 
 // A quote with no `funding` takes neither inputs nor a signer, as the doc says. The bytes the signer
 // is built from are a copy, wiped once the call ends.
+// What an exit's approval is bound to: the leaves it moves, where to and at what rate.
+function exitHandle(quote: SparkRecoverQuote): string {
+  const leaves = quote.leaves.map(leaf => leaf.leafId).sort()
+  return `exit|${quote.destination}|${quote.feeRateSatPerVbyte}|${leaves.join(',')}`
+}
+
+export function sparkStreetCheckExit(quote: SparkRecoverQuote): Promise<StreetPrecheck> {
+  return streetPrecheck('everything', exitHandle(quote))
+}
+
+// A build for an exit already under way: a live plan of the connected wallet, read from disk, that pays
+// where this quote pays. Only an approved first build writes a plan (exitPass.ts, startExit), so its
+// rebuilds, for a fee or a redo, move the same funds to the same place and are not asked again.
+async function exitContinues(quote: SparkRecoverQuote): Promise<boolean> {
+  const walletId = connectedWalletId
+  if (walletId === null) {
+    return false
+  }
+  try {
+    const plan = await loadExitPlan(walletId)
+    return isLivePlan(plan) && plan.walletId === walletId && plan.recovery.destination === quote.destination
+  } catch {
+    return false
+  }
+}
+
+// While street protection is on, an exit always asks, whatever the limit: it moves everything. The
+// approved first build is noted at the value it recovers, in the same turn of the guard as its
+// decision (admitSend); its continuations are not noted again. Unlike a send's, that note is best
+// effort: the exit is the way out when nothing else works, the biometric has just approved moving
+// everything, and a Keychain that refuses the entry must not keep the funds in. Every other spend
+// still sends nothing when its note fails.
+async function passExit(quote: SparkRecoverQuote, approval: StreetApproval | undefined): Promise<void> {
+  const admission = await admitSend({
+    spend: 'everything',
+    rates: null,
+    history: noHistory,
+    key: () => streetKey(exitHandle(quote), 'everything'),
+    approval,
+    note: { kind: 'sats', sats: Number(quote.recoverableValueSats) },
+    noteFailed: (err: unknown) => console.warn(`exit not noted for street protection: ${errorKind(err)}`),
+  })
+  if (!admission.admitted && !(await exitContinues(quote))) {
+    throw new StreetCheckNeeded(admission.reason)
+  }
+}
+
 export async function sparkRecoverFunds(
   quote: SparkRecoverQuote,
   funding?: SparkExitFunding,
+  street: StreetOptions = {},
 ): Promise<SparkRecovery> {
   const sdk = requireSdk()
+  await sending(() => passExit(quote, street.approval))
   if (quote.funding === undefined || funding === undefined) {
     return sending(() => sdk.recoverFunds({ prepared: quote, fundingInputs: [] }, undefined))
   }

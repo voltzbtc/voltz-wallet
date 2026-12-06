@@ -1,4 +1,4 @@
-"NSFaceIDUsageDescription" = "Face IDを使ってVoltzウォレットのロックを解除し、リカバリーフレーズを表示する前に本人であることを確認します。";
+"NSFaceIDUsageDescription" = "Face IDを使ってVoltzウォレットのロックを解除し、リカバリーフレーズを表示する前に本人であることを確認し、外出時の保護の上限を超える送金を承認します。";
 "NSCameraUsageDescription" = "支払い用のQRコードのスキャンと、ウォレットの写真の撮影にカメラを使用します。";
 "NSPhotoLibraryUsageDescription" = "ウォレットの画像を設定するために写真を使用します。";
 "NSPhotoLibraryAddUsageDescription" = "保存を選んだときに、アドレスカードを写真に追加します。";

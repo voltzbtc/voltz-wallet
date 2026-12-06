@@ -8,13 +8,30 @@ import { ReviewNote } from '../components/ReviewNote'
 import { ErrorBox } from '../components/ErrorBox'
 import { GradientButton } from '../components/GradientButton'
 import { Skeleton } from '../components/Skeleton'
-import { cancelWait, readWait, startWait, type WaitPhase } from '../wallet/securityWait'
+import {
+  STREET_WAIT_MS,
+  cancelWait,
+  readWait,
+  securityWaitMs,
+  startWait,
+  type WaitPhase,
+} from '../wallet/securityWait'
 import { deviceDateTimePrefs } from '../wallet/deviceLocale'
 import { formatTime } from '../wallet/history'
 import { font, space } from '../theme'
 
 // The longest the screen goes between two reads of the wait while it runs.
 const REREAD_MS = 60_000
+
+// Literal keys by what the wait opens and how long it runs, so the locale test sees each one.
+const TITLE = {
+  words: { hour: 'securityWait.wordsTitle', day: 'securityWait.wordsTitleDay' },
+  biometric: { hour: 'securityWait.biometricTitle', day: 'securityWait.biometricTitleDay' },
+} as const
+const BODY = {
+  words: { hour: 'securityWait.wordsBody', day: 'securityWait.wordsBodyDay' },
+  biometric: { hour: 'securityWait.biometricBody', day: 'securityWait.biometricBodyDay' },
+} as const
 
 type Props = {
   // What the wait opens, which names it.
@@ -36,11 +53,26 @@ export function SecurityWait({ purpose, wait, onOpen, onUnreadable }: Props): Re
   const navigation = useContext(NavigationContext)
   const prefs = useMemo(() => deviceDateTimePrefs(), [])
   const [phase, setPhase] = useState<WaitPhase>(wait)
-  const [opensAt, setOpensAt] = useState(() => (wait.phase === 'running' ? Date.now() + wait.leftMs : 0))
+  const [opensAt, setOpensAt] = useState(() =>
+    wait.phase === 'running' ? Date.now() + wait.leftMs : 0,
+  )
   const [writeFailed, setWriteFailed] = useState(false)
   const [busy, setBusy] = useState(false)
+  // Whether the wait runs street protection's 24 hours, read with each phase; null until the first
+  // read, while the screen shows no length at all. A read that fails counts as the longer wait, as an
+  // unreadable setting does.
+  const [day, setDay] = useState<boolean | null>(null)
   // Only the latest read lands.
   const reads = useRef(0)
+  const lengths = useRef(0)
+
+  const readLength = useCallback(() => {
+    const read = ++lengths.current
+    securityWaitMs().then(
+      ms => read === lengths.current && setDay(ms === STREET_WAIT_MS),
+      () => read === lengths.current && setDay(true),
+    )
+  }, [])
 
   const land = useCallback(
     (next: WaitPhase) => {
@@ -54,7 +86,9 @@ export function SecurityWait({ purpose, wait, onOpen, onUnreadable }: Props): Re
       // The read that finds a wait expired removes it, so the reads after it say only that none runs;
       // the note stays until something else happens.
       setPhase(prev =>
-        next.phase === 'none' && !next.expired && prev.phase === 'none' && prev.expired ? prev : next,
+        next.phase === 'none' && !next.expired && prev.phase === 'none' && prev.expired
+          ? prev
+          : next,
       )
     },
     [onOpen],
@@ -62,11 +96,14 @@ export function SecurityWait({ purpose, wait, onOpen, onUnreadable }: Props): Re
 
   const reread = useCallback(() => {
     const read = ++reads.current
+    readLength()
     readWait().then(
       next => read === reads.current && land(next),
       () => read === reads.current && onUnreadable(),
     )
-  }, [land, onUnreadable])
+  }, [land, onUnreadable, readLength])
+
+  useEffect(readLength, [readLength])
 
   useEffect(() => {
     const state = AppState.addEventListener('change', next => next === 'active' && reread())
@@ -106,16 +143,40 @@ export function SecurityWait({ purpose, wait, onOpen, onUnreadable }: Props): Re
       return { phase: 'none', expired: false }
     })
 
+  if (day === null) {
+    return <GuardSkeleton />
+  }
+
   if (phase.phase === 'running') {
     const time = formatTime(opensAt / 1000, prefs)
+    // A day's wait ends today or tomorrow, so its time says which.
+    const when = t(
+      new Date(opensAt).toDateString() === new Date().toDateString()
+        ? 'street.todayAt'
+        : 'street.tomorrowAt',
+      {
+        time,
+      },
+    )
+    const title = day
+      ? t(
+          purpose === 'words'
+            ? 'securityWait.wordsRunningTitleDay'
+            : 'securityWait.biometricRunningTitleDay',
+          { when },
+        )
+      : t(
+          purpose === 'words'
+            ? 'securityWait.wordsRunningTitle'
+            : 'securityWait.biometricRunningTitle',
+          { time },
+        )
     return (
       <Screen layout="center">
         <ScreenTitle
           centered
-          title={t(purpose === 'words' ? 'securityWait.wordsRunningTitle' : 'securityWait.biometricRunningTitle', {
-            time,
-          })}
-          subtitle={t('securityWait.runningBody')}
+          title={title}
+          subtitle={t(day ? 'securityWait.runningBodyDay' : 'securityWait.runningBody')}
         />
         <CenterStack>
           {phase.restarted && <ReviewNote>{t('securityWait.restarted')}</ReviewNote>}
@@ -135,14 +196,20 @@ export function SecurityWait({ purpose, wait, onOpen, onUnreadable }: Props): Re
     <Screen layout="center">
       <ScreenTitle
         centered
-        title={t(purpose === 'words' ? 'securityWait.wordsTitle' : 'securityWait.biometricTitle')}
-        subtitle={t(purpose === 'words' ? 'securityWait.wordsBody' : 'securityWait.biometricBody')}
+        title={t(TITLE[purpose][day ? 'day' : 'hour'])}
+        subtitle={t(BODY[purpose][day ? 'day' : 'hour'])}
       />
       <CenterStack>
-        {phase.phase === 'none' && phase.expired && <ReviewNote>{t('securityWait.expired')}</ReviewNote>}
+        {phase.phase === 'none' && phase.expired && (
+          <ReviewNote>{t('securityWait.expired')}</ReviewNote>
+        )}
         {writeFailed && <ErrorBox message={t('securityWait.writeFailed')} />}
         <GradientButton
-          label={writeFailed ? t('common.retry') : t('securityWait.start')}
+          label={
+            writeFailed
+              ? t('common.retry')
+              : t(day ? 'securityWait.startDay' : 'securityWait.start')
+          }
           loading={busy}
           onPress={start}
         />

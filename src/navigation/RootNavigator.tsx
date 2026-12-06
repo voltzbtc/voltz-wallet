@@ -61,6 +61,8 @@ import { WalletsScreen } from '../screens/WalletsScreen'
 import { AddWalletScreen } from '../screens/AddWalletScreen'
 import { PinScreen } from '../screens/PinScreen'
 import { PinSettingsScreen } from '../screens/PinSettingsScreen'
+import { StreetProtectionScreen } from '../screens/StreetProtectionScreen'
+import { StreetLimitScreen } from '../screens/StreetLimitScreen'
 import {
   BiometricsWaitNeeded,
   enableBiometricUnlock,
@@ -102,6 +104,8 @@ export type RootStackParamList = {
   Support: undefined
   Legal: undefined
   PinSettings: undefined
+  StreetProtection: undefined
+  StreetLimit: undefined
   SetPin: undefined
   ChangePin: undefined
   EnableBiometrics: undefined
@@ -514,6 +518,16 @@ export function RootNavigator(): React.JSX.Element {
           name="PinSettings"
           component={PinSettingsScreen}
           options={{ ...pushedScreenOptions, title: t('settings.pin') }}
+        />
+        <Stack.Screen
+          name="StreetProtection"
+          component={StreetProtectionScreen}
+          options={{ ...pushedScreenOptions, title: t('street.title') }}
+        />
+        <Stack.Screen
+          name="StreetLimit"
+          component={StreetLimitScreen}
+          options={{ ...pushedScreenOptions, title: t('street.limitLabel') }}
         />
         <Stack.Screen name="SetPin" options={{ ...pushedScreenOptions, title: t('settings.setPin') }}>
           {({ navigation }) => (

@@ -22,6 +22,7 @@ export type WalletErrorCode =
   | 'lnurlRefused'
   | 'balanceSettling'
   | 'nameTimedOut'
+  | 'streetCheck'
   | 'unknown'
 
 // What spark.ts throws before it signs a spend while the signing wallet holds an emergency exit that is
@@ -33,6 +34,20 @@ export class SpendHeldByExit extends Error {
     super(`spend held by an emergency exit: ${hold}`)
     this.name = 'SpendHeldByExit'
     this.hold = hold
+  }
+}
+
+// What spark.ts throws before a spend that street protection asks the biometric for, when no approval
+// good for that send came with it. Nothing reached the SDK and nothing was noted, and the prepared send
+// is kept, so the screen asks the biometric and confirms the same handle again. `reason` is the
+// protection's (streetLimit.ts, AskReason).
+export class StreetCheckNeeded extends Error {
+  readonly reason: 'over' | 'unknown' | 'unreadable' | 'everything'
+
+  constructor(reason: 'over' | 'unknown' | 'unreadable' | 'everything') {
+    super(`street protection asks for the biometric: ${reason}`)
+    this.name = 'StreetCheckNeeded'
+    this.reason = reason
   }
 }
 
@@ -152,6 +167,9 @@ export function classifyWalletError(cause: unknown): WalletErrorCode {
   }
   if (cause instanceof ReceiveHeldByExit) {
     return cause.hold === 'exit' ? 'receiveHeld' : 'receiveHeldUnread'
+  }
+  if (cause instanceof StreetCheckNeeded) {
+    return 'streetCheck'
   }
   // Ahead of the text rules, whose 'timeout' would take the class name for a connection that is down.
   if (cause instanceof SparkNameReadTimeout) {

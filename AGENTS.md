@@ -97,6 +97,9 @@ src/
     relock.ts           the native cover's, leave stamp's and boot clock's one reader, and the rule that asks the PIN again
     securityWait.ts     the mark that biometric unlock was on, and the security wait on the boot clock, their one writer
     wordsGuard.ts       the one reader of words for a screen: typed PIN, then the biometric or an open wait
+    streetLimit.ts streetGuard.ts   street protection: the rules (the 24 h sum, a send's value, the wait on
+                        the boot clock), and the setting, ledger and one-send approvals, their one writer
+    streetSetting.ts    the street setting's read, apart from its writer so securityWait.ts can read it
     webhook.ts webhookSecret.ts paymentWebhook.ts   the provider's payment webhook: what it should be,
                         the secret kept in the Keychain per wallet, the removal marker kept per key
                         until the provider confirms, and the pass each connect runs
@@ -380,6 +383,11 @@ Each of these breaks something without breaking the suite.
   over the network as soon as it reaches `parse`, so the send field holds it back until
   `couldBeAddress` passes, which is as wide as the SDK's parser rather than the rule for a name the
   app registers.
+- **A spend above the street limit goes out only with an approval made for it.** Every SDK call in
+  `spark.ts` that takes money out passes `passStreet` and notes the spend in the ledger before the call,
+  and a refusal throws `StreetCheckNeeded` with the prepared send kept. A new spend call outside that
+  fails `__tests__/streetGateSource.test.ts`. Under the protection the security wait runs 24 hours. See
+  [docs/street-protection.md](docs/street-protection.md).
 - **Words reach a screen only through `readWordsFor`.** Once biometric unlock has been on, a watched
   PIN must not show them, so `src/wallet/wordsGuard.ts` decides at the read of the seed from a pass the
   screen proved, with the mark, the entry and the security wait read again, and a read that fails shows
@@ -484,6 +492,8 @@ Checks to run before a pull request are in [CONTRIBUTING.md](CONTRIBUTING.md).
 - [docs/app-lock.md](docs/app-lock.md), the PIN asked again after time away, and the native cover before it
 - [docs/age-signal.md](docs/age-signal.md), the stores' age signal and the two things a minor's verdict stops
 - [docs/store-review.md](docs/store-review.md), the store's review card and the quiet moment it waits for
+- [docs/street-protection.md](docs/street-protection.md), the limit above which a spend asks the
+  biometric, the gate in spark.ts and its ledger
 - [docs/breez-sdk-binding.md](docs/breez-sdk-binding.md), [docs/i18n.md](docs/i18n.md),
   [docs/testing.md](docs/testing.md)
 - [docs/design-system.md](docs/design-system.md), [docs/supply-chain.md](docs/supply-chain.md),

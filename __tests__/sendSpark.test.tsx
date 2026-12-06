@@ -1196,7 +1196,7 @@ test('paying a lightning address routes through the LNURL-pay flow, not the plai
   expect(sparkPrepareSend).not.toHaveBeenCalled()
 
   await pressBtn(tree, 'Confirm send')
-  expect(sparkConfirmLnurlPay).toHaveBeenCalledWith('prep_1')
+  expect(sparkConfirmLnurlPay).toHaveBeenCalledWith('prep_1', undefined)
   expect(sparkConfirmSend).not.toHaveBeenCalled()
 })
 

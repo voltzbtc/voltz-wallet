@@ -230,6 +230,71 @@ describe('a biometric that fails never falls back to the PIN alone (W9)', () => 
     await unmount(tree)
   })
 
+  // Street protection runs the wait 24 hours, so the choice names the length it will take; a setting
+  // that cannot be read counts as on, as it does for the wait itself.
+  describe('names the wait by the length it takes (I7, I8)', () => {
+    const STREET = 'com.voltz.wallet.street'
+    const ON = JSON.stringify({ v: 1, l: { c: 'USD', a: 100 } })
+
+    async function refused(setup: () => void, failWait = false): Promise<string[]> {
+      jest.mocked(keychain().getGenericPassword).mockImplementation(async options => {
+        if (options && 'authenticationPrompt' in options) {
+          throw new Error('code: -128, user canceled')
+        }
+        if (options?.service === STREET && entries.get(STREET) === 'refused') {
+          throw new Error('keychain refused')
+        }
+        const password = entries.get(options?.service ?? '')
+        return password === undefined ? false : ({ username: 'u', password } as never)
+      })
+      setup()
+      if (failWait) {
+        store.fail('com.voltz.wallet.guard.wait', 'set')
+        jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+      }
+      const { RecoveryPhraseScreen } = require('../src/screens/RecoveryPhraseScreen')
+      const tree = await mount(create(RecoveryPhraseScreen))
+      await press(tree, 'pin gate')
+      if (failWait) {
+        const label = texts(tree).find(line => line.startsWith('Use the '))
+        await press(tree, label ?? '')
+        expect(texts(tree)).toContain(i18n.t('securityWait.writeFailed'))
+      }
+      const lines = texts(tree)
+      expect(showsWords(tree)).toBe(false)
+      await unmount(tree)
+      return lines
+    }
+
+    it('one hour while the protection is off', async () => {
+      const lines = await refused(() => undefined)
+      expect(lines).toContain(i18n.t('wordsGuard.notConfirmedBody'))
+      expect(lines).toContain(i18n.t('wordsGuard.useWait'))
+      expect(lines).not.toContain(i18n.t('wordsGuard.notConfirmedBodyDay'))
+      expect(lines).not.toContain(i18n.t('wordsGuard.useWaitDay'))
+      expect(i18n.t('wordsGuard.useWait')).toContain('one-hour')
+    })
+
+    it.each([
+      ['on', ON],
+      ['torn', '{"v":1,'],
+      ['refused by the Keychain', 'refused'],
+    ])('24 hours while the setting is %s', async (_name, stored) => {
+      const lines = await refused(() => entries.set(STREET, stored))
+      expect(lines).toContain(i18n.t('wordsGuard.notConfirmedBodyDay'))
+      expect(lines).toContain(i18n.t('wordsGuard.useWaitDay'))
+      expect(lines).not.toContain(i18n.t('wordsGuard.notConfirmedBody'))
+      expect(lines).not.toContain(i18n.t('wordsGuard.useWait'))
+      expect(i18n.t('wordsGuard.useWaitDay')).toContain('24-hour')
+    })
+
+    it('24 hours again after a wait that could not be saved', async () => {
+      const lines = await refused(() => entries.set(STREET, ON), true)
+      expect(lines).toContain(i18n.t('wordsGuard.notConfirmedBodyDay'))
+      expect(lines).toContain(i18n.t('wordsGuard.useWaitDay'))
+    })
+  })
+
   it('with a face the entry was not written under, the guard becomes the wait', async () => {
     store.unreadable.add(ENTRY)
     const { RecoveryPhraseScreen } = require('../src/screens/RecoveryPhraseScreen')
