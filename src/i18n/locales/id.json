@@ -292,11 +292,14 @@
     "lnAddress": "Alamat Lightning",
     "stableBalance": "Dompet dolar",
     "biometricWaitHint": "Jika biometrik dinonaktifkan, mengaktifkannya kembali memerlukan waktu tunggu satu jam. Mengubah PIN akan menonaktifkannya.",
+    "biometricWaitHintDay": "Jika biometrik dinonaktifkan, mengaktifkannya kembali memerlukan waktu tunggu 24 jam. Mengubah PIN akan menonaktifkannya.",
     "biometricOffTitle": "Nonaktifkan biometrik?",
     "biometricOffBody": "Mengaktifkannya kembali akan memerlukan waktu tunggu satu jam, begitu juga melihat frasa pemulihan Anda.",
+    "biometricOffBodyDay": "Mengaktifkannya kembali akan memerlukan waktu tunggu 24 jam, begitu juga melihat frasa pemulihan Anda.",
     "biometricOffConfirm": "Nonaktifkan",
     "changePinConfirmTitle": "Ubah PIN Anda?",
     "changePinBiometricBody": "Mengubah PIN akan menonaktifkan biometrik. Mengaktifkannya kembali akan memerlukan waktu tunggu satu jam.",
+    "changePinBiometricBodyDay": "Mengubah PIN akan menonaktifkan biometrik. Mengaktifkannya kembali akan memerlukan waktu tunggu 24 jam.",
     "biometricOffFailed": "Biometrik tidak dapat dinonaktifkan di ponsel ini. Coba lagi."
   },
   "recovery": {

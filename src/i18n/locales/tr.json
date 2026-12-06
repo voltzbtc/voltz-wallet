@@ -293,11 +293,14 @@
     "lnAddress": "Lightning adresi",
     "stableBalance": "Dolar cüzdanı",
     "biometricWaitHint": "Biyometri kapanırsa, yeniden açmak bir saatlik bekleme gerektirir. PIN'inizi değiştirmek onu kapatır.",
+    "biometricWaitHintDay": "Biyometri kapanırsa, yeniden açmak 24 saatlik bekleme gerektirir. PIN'inizi değiştirmek onu kapatır.",
     "biometricOffTitle": "Biyometri kapatılsın mı?",
     "biometricOffBody": "Yeniden açmak bir saatlik bekleme gerektirecek, kurtarma ifadenizi görmek de öyle.",
+    "biometricOffBodyDay": "Yeniden açmak 24 saatlik bekleme gerektirecek, kurtarma ifadenizi görmek de öyle.",
     "biometricOffConfirm": "Kapat",
     "changePinConfirmTitle": "PIN'iniz değiştirilsin mi?",
     "changePinBiometricBody": "PIN'inizi değiştirmek biyometriyi kapatır. Yeniden açmak bir saatlik bekleme gerektirecek.",
+    "changePinBiometricBodyDay": "PIN'inizi değiştirmek biyometriyi kapatır. Yeniden açmak 24 saatlik bekleme gerektirecek.",
     "biometricOffFailed": "Biyometri bu telefonda kapatılamadı. Tekrar deneyin."
   },
   "recovery": {

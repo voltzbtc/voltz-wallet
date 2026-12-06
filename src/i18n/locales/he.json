@@ -294,11 +294,14 @@
     "lnAddress": "כתובת Lightning",
     "stableBalance": "ארנק דולרים",
     "biometricWaitHint": "אם הביומטריה כבויה, הפעלה מחדש דורשת המתנה של שעה. שינוי קוד ה-PIN מכבה אותה.",
+    "biometricWaitHintDay": "אם הביומטריה כבויה, הפעלה מחדש דורשת המתנה של 24 שעות. שינוי קוד ה-PIN מכבה אותה.",
     "biometricOffTitle": "לכבות את הביומטריה?",
     "biometricOffBody": "הפעלה מחדש תדרוש המתנה של שעה, וכך גם צפייה בביטוי השחזור.",
+    "biometricOffBodyDay": "הפעלה מחדש תדרוש המתנה של 24 שעות, וכך גם צפייה בביטוי השחזור.",
     "biometricOffConfirm": "כיבוי",
     "changePinConfirmTitle": "לשנות את קוד ה-PIN?",
     "changePinBiometricBody": "שינוי קוד ה-PIN מכבה את הביומטריה. הפעלה מחדש תדרוש המתנה של שעה.",
+    "changePinBiometricBodyDay": "שינוי קוד ה-PIN מכבה את הביומטריה. הפעלה מחדש תדרוש המתנה של 24 שעות.",
     "biometricOffFailed": "לא הצלחנו לכבות את הביומטריה בטלפון הזה. נסו שוב."
   },
   "recovery": {

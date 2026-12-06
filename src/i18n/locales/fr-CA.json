@@ -294,11 +294,14 @@
     "lnAddress": "Adresse Lightning",
     "stableBalance": "Portefeuille en dollars",
     "biometricWaitHint": "Si la biométrie est désactivée, la réactiver demande une attente d'une heure. Changer votre PIN la désactive.",
+    "biometricWaitHintDay": "Si la biométrie est désactivée, la réactiver demande une attente de 24 heures. Changer votre PIN la désactive.",
     "biometricOffTitle": "Désactiver la biométrie ?",
     "biometricOffBody": "La réactiver demandera une attente d'une heure, tout comme voir votre phrase de récupération.",
+    "biometricOffBodyDay": "La réactiver demandera une attente de 24 heures, tout comme voir votre phrase de récupération.",
     "biometricOffConfirm": "Désactiver",
     "changePinConfirmTitle": "Changer votre PIN ?",
     "changePinBiometricBody": "Changer votre PIN désactive la biométrie. La réactiver demandera une attente d'une heure.",
+    "changePinBiometricBodyDay": "Changer votre PIN désactive la biométrie. La réactiver demandera une attente de 24 heures.",
     "biometricOffFailed": "La biométrie n'a pas pu être désactivée sur ce téléphone. Réessayez."
   },
   "recovery": {

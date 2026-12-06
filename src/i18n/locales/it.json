@@ -294,11 +294,14 @@
     "lnAddress": "Indirizzo Lightning",
     "stableBalance": "Wallet in dollari",
     "biometricWaitHint": "Se la biometria viene disattivata, riattivarla richiede un'attesa di un'ora. Cambiare il PIN la disattiva.",
+    "biometricWaitHintDay": "Se la biometria viene disattivata, riattivarla richiede un'attesa di 24 ore. Cambiare il PIN la disattiva.",
     "biometricOffTitle": "Disattivare la biometria?",
     "biometricOffBody": "Riattivarla richiederà un'attesa di un'ora, e lo stesso vale per vedere la frase di recupero.",
+    "biometricOffBodyDay": "Riattivarla richiederà un'attesa di 24 ore, e lo stesso vale per vedere la frase di recupero.",
     "biometricOffConfirm": "Disattiva",
     "changePinConfirmTitle": "Cambiare il PIN?",
     "changePinBiometricBody": "Cambiare il PIN disattiva la biometria. Riattivarla richiederà un'attesa di un'ora.",
+    "changePinBiometricBodyDay": "Cambiare il PIN disattiva la biometria. Riattivarla richiederà un'attesa di 24 ore.",
     "biometricOffFailed": "Non è stato possibile disattivare la biometria su questo telefono. Riprova."
   },
   "recovery": {

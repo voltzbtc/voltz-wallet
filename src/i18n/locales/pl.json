@@ -295,11 +295,14 @@
     "lnAddress": "Adres Lightning",
     "stableBalance": "Portfel dolarowy",
     "biometricWaitHint": "Jeśli biometria zostanie wyłączona, ponowne włączenie wymaga godziny oczekiwania. Zmiana PIN-u ją wyłącza.",
+    "biometricWaitHintDay": "Jeśli biometria zostanie wyłączona, ponowne włączenie wymaga 24 godzin oczekiwania. Zmiana PIN-u ją wyłącza.",
     "biometricOffTitle": "Wyłączyć biometrię?",
     "biometricOffBody": "Ponowne włączenie będzie wymagać godziny oczekiwania, tak samo jak zobaczenie frazy odzyskiwania.",
+    "biometricOffBodyDay": "Ponowne włączenie będzie wymagać 24 godzin oczekiwania, tak samo jak zobaczenie frazy odzyskiwania.",
     "biometricOffConfirm": "Wyłącz",
     "changePinConfirmTitle": "Zmienić PIN?",
     "changePinBiometricBody": "Zmiana PIN-u wyłącza biometrię. Ponowne włączenie będzie wymagać godziny oczekiwania.",
+    "changePinBiometricBodyDay": "Zmiana PIN-u wyłącza biometrię. Ponowne włączenie będzie wymagać 24 godzin oczekiwania.",
     "biometricOffFailed": "Nie udało się wyłączyć biometrii na tym telefonie. Spróbuj ponownie."
   },
   "recovery": {

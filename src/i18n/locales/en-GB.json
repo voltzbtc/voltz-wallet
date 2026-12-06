@@ -293,11 +293,14 @@
     "lnAddress": "Lightning address",
     "stableBalance": "Dollar wallet",
     "biometricWaitHint": "If biometrics goes off, turning it back on takes a one-hour wait. Changing your PIN turns it off.",
+    "biometricWaitHintDay": "If biometrics goes off, turning it back on takes a 24-hour wait. Changing your PIN turns it off.",
     "biometricOffTitle": "Turn off biometrics?",
     "biometricOffBody": "Turning it back on will take a one-hour wait, and so will seeing your recovery phrase.",
+    "biometricOffBodyDay": "Turning it back on will take a 24-hour wait, and so will seeing your recovery phrase.",
     "biometricOffConfirm": "Turn off",
     "changePinConfirmTitle": "Change your PIN?",
     "changePinBiometricBody": "Changing your PIN turns off biometrics. Turning it back on will take a one-hour wait.",
+    "changePinBiometricBodyDay": "Changing your PIN turns off biometrics. Turning it back on will take a 24-hour wait.",
     "biometricOffFailed": "Biometrics couldn't be turned off on this phone. Try again."
   },
   "recovery": {

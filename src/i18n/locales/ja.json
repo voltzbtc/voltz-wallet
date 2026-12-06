@@ -292,11 +292,14 @@
     "lnAddress": "Lightningアドレス",
     "stableBalance": "ドルウォレット",
     "biometricWaitHint": "生体認証をオフにすると、もう一度オンにするには1時間の待機が必要です。PINを変更するとオフになります。",
+    "biometricWaitHintDay": "生体認証をオフにすると、もう一度オンにするには24時間の待機が必要です。PINを変更するとオフになります。",
     "biometricOffTitle": "生体認証をオフにしますか？",
     "biometricOffBody": "もう一度オンにするには1時間の待機が必要になり、リカバリーフレーズの表示も同様です。",
+    "biometricOffBodyDay": "もう一度オンにするには24時間の待機が必要になり、リカバリーフレーズの表示も同様です。",
     "biometricOffConfirm": "オフにする",
     "changePinConfirmTitle": "PINを変更しますか？",
     "changePinBiometricBody": "PINを変更すると生体認証がオフになります。もう一度オンにするには1時間の待機が必要です。",
+    "changePinBiometricBodyDay": "PINを変更すると生体認証がオフになります。もう一度オンにするには24時間の待機が必要です。",
     "biometricOffFailed": "この端末で生体認証をオフにできませんでした。もう一度お試しください。"
   },
   "recovery": {

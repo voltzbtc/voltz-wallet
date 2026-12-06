@@ -292,11 +292,14 @@
     "lnAddress": "Lightning 주소",
     "stableBalance": "달러 지갑",
     "biometricWaitHint": "생체 인증이 꺼지면 다시 켜는 데 1시간 대기가 필요합니다. PIN을 변경하면 꺼집니다.",
+    "biometricWaitHintDay": "생체 인증이 꺼지면 다시 켜는 데 24시간 대기가 필요합니다. PIN을 변경하면 꺼집니다.",
     "biometricOffTitle": "생체 인증을 끌까요?",
     "biometricOffBody": "다시 켜려면 1시간 대기가 필요하며, 복구 문구를 보는 것도 마찬가지입니다.",
+    "biometricOffBodyDay": "다시 켜려면 24시간 대기가 필요하며, 복구 문구를 보는 것도 마찬가지입니다.",
     "biometricOffConfirm": "끄기",
     "changePinConfirmTitle": "PIN을 변경할까요?",
     "changePinBiometricBody": "PIN을 변경하면 생체 인증이 꺼집니다. 다시 켜려면 1시간 대기가 필요합니다.",
+    "changePinBiometricBodyDay": "PIN을 변경하면 생체 인증이 꺼집니다. 다시 켜려면 24시간 대기가 필요합니다.",
     "biometricOffFailed": "이 휴대폰에서 생체 인증을 끄지 못했습니다. 다시 시도하세요."
   },
   "recovery": {

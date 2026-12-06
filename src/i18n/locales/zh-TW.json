@@ -292,11 +292,14 @@
     "lnAddress": "Lightning 地址",
     "stableBalance": "美元錢包",
     "biometricWaitHint": "如果關閉生物辨識，重新開啟需要等待一小時。變更 PIN 會將其關閉。",
+    "biometricWaitHintDay": "如果關閉生物辨識，重新開啟需要等待 24 小時。變更 PIN 會將其關閉。",
     "biometricOffTitle": "關閉生物辨識？",
     "biometricOffBody": "重新開啟需要等待一小時，查看助記詞也一樣。",
+    "biometricOffBodyDay": "重新開啟需要等待 24 小時，查看助記詞也一樣。",
     "biometricOffConfirm": "關閉",
     "changePinConfirmTitle": "變更 PIN？",
     "changePinBiometricBody": "變更 PIN 會關閉生物辨識。重新開啟需要等待一小時。",
+    "changePinBiometricBodyDay": "變更 PIN 會關閉生物辨識。重新開啟需要等待 24 小時。",
     "biometricOffFailed": "無法在這支手機上關閉生物辨識。請再試一次。"
   },
   "recovery": {

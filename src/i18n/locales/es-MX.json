@@ -294,11 +294,14 @@
     "lnAddress": "Dirección Lightning",
     "stableBalance": "Cartera en dólares",
     "biometricWaitHint": "Si la biometría se desactiva, volver a activarla lleva una espera de una hora. Cambiar tu PIN la desactiva.",
+    "biometricWaitHintDay": "Si la biometría se desactiva, volver a activarla lleva una espera de 24 horas. Cambiar tu PIN la desactiva.",
     "biometricOffTitle": "¿Desactivar la biometría?",
     "biometricOffBody": "Volver a activarla llevará una espera de una hora, y ver tu frase de recuperación también.",
+    "biometricOffBodyDay": "Volver a activarla llevará una espera de 24 horas, y ver tu frase de recuperación también.",
     "biometricOffConfirm": "Desactivar",
     "changePinConfirmTitle": "¿Cambiar tu PIN?",
     "changePinBiometricBody": "Cambiar tu PIN desactiva la biometría. Volver a activarla llevará una espera de una hora.",
+    "changePinBiometricBodyDay": "Cambiar tu PIN desactiva la biometría. Volver a activarla llevará una espera de 24 horas.",
     "biometricOffFailed": "No se pudo desactivar la biometría en este teléfono. Inténtalo de nuevo."
   },
   "recovery": {

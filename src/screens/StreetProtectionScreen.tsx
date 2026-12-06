@@ -398,7 +398,13 @@ export function StreetProtectionScreen(): React.JSX.Element {
         <Txt role="body">{t(BIO_OFF[word], { limit: limitText })}</Txt>
       </Notice>
     )
-    action = bioButton(t(TURN_ON_BIO[word]), () => navigation.navigate('EnableBiometrics'))
+    // A phone with nothing enrolled cannot enroll anything from the app, so its settings are the way.
+    action =
+      bio.kind === null
+        ? bioButton(t('street.openSettings'), () => {
+            Linking.openSettings().catch(() => undefined)
+          })
+        : bioButton(t(TURN_ON_BIO[word]), () => navigation.navigate('EnableBiometrics'))
   } else if (pending !== undefined && ready) {
     note = (
       <ReviewNote>

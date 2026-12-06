@@ -293,11 +293,14 @@
     "lnAddress": "Lightning-Adresse",
     "stableBalance": "Dollar-Wallet",
     "biometricWaitHint": "Wird Biometrie ausgeschaltet, dauert das Wiedereinschalten eine Stunde Wartezeit. Eine PIN-Änderung schaltet sie aus.",
+    "biometricWaitHintDay": "Wird Biometrie ausgeschaltet, dauert das Wiedereinschalten 24 Stunden Wartezeit. Eine PIN-Änderung schaltet sie aus.",
     "biometricOffTitle": "Biometrie ausschalten?",
     "biometricOffBody": "Das Wiedereinschalten braucht dann eine Stunde Wartezeit, ebenso das Ansehen deiner Wiederherstellungsphrase.",
+    "biometricOffBodyDay": "Das Wiedereinschalten braucht dann 24 Stunden Wartezeit, ebenso das Ansehen deiner Wiederherstellungsphrase.",
     "biometricOffConfirm": "Ausschalten",
     "changePinConfirmTitle": "PIN ändern?",
     "changePinBiometricBody": "Eine PIN-Änderung schaltet die Biometrie aus. Das Wiedereinschalten braucht dann eine Stunde Wartezeit.",
+    "changePinBiometricBodyDay": "Eine PIN-Änderung schaltet die Biometrie aus. Das Wiedereinschalten braucht dann 24 Stunden Wartezeit.",
     "biometricOffFailed": "Biometrie konnte auf diesem Telefon nicht ausgeschaltet werden. Versuche es noch einmal."
   },
   "recovery": {

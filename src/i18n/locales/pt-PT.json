@@ -294,11 +294,14 @@
     "lnAddress": "Endereço Lightning",
     "stableBalance": "Carteira em dólar",
     "biometricWaitHint": "Se a biometria for desligada, reativá-la demora uma hora de espera. Alterar o PIN desliga-a.",
+    "biometricWaitHintDay": "Se a biometria for desligada, reativá-la demora 24 horas de espera. Alterar o PIN desliga-a.",
     "biometricOffTitle": "Desligar a biometria?",
     "biometricOffBody": "Reativá-la vai demorar uma hora de espera, e ver a frase de recuperação também.",
+    "biometricOffBodyDay": "Reativá-la vai demorar 24 horas de espera, e ver a frase de recuperação também.",
     "biometricOffConfirm": "Desligar",
     "changePinConfirmTitle": "Alterar o PIN?",
     "changePinBiometricBody": "Alterar o PIN desliga a biometria. Reativá-la vai demorar uma hora de espera.",
+    "changePinBiometricBodyDay": "Alterar o PIN desliga a biometria. Reativá-la vai demorar 24 horas de espera.",
     "biometricOffFailed": "Não foi possível desligar a biometria neste telemóvel. Tente de novo."
   },
   "recovery": {

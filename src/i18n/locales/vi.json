@@ -292,11 +292,14 @@
     "lnAddress": "Địa chỉ Lightning",
     "stableBalance": "Ví đô la",
     "biometricWaitHint": "Nếu sinh trắc học bị tắt, bật lại cần chờ một giờ. Đổi mã PIN sẽ tắt nó.",
+    "biometricWaitHintDay": "Nếu sinh trắc học bị tắt, bật lại cần chờ 24 giờ. Đổi mã PIN sẽ tắt nó.",
     "biometricOffTitle": "Tắt sinh trắc học?",
     "biometricOffBody": "Bật lại sẽ cần chờ một giờ, xem cụm từ khôi phục cũng vậy.",
+    "biometricOffBodyDay": "Bật lại sẽ cần chờ 24 giờ, xem cụm từ khôi phục cũng vậy.",
     "biometricOffConfirm": "Tắt",
     "changePinConfirmTitle": "Đổi mã PIN?",
     "changePinBiometricBody": "Đổi mã PIN sẽ tắt sinh trắc học. Bật lại sẽ cần chờ một giờ.",
+    "changePinBiometricBodyDay": "Đổi mã PIN sẽ tắt sinh trắc học. Bật lại sẽ cần chờ 24 giờ.",
     "biometricOffFailed": "Không thể tắt sinh trắc học trên điện thoại này. Hãy thử lại."
   },
   "recovery": {

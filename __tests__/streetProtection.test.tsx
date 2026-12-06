@@ -1,6 +1,6 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
-import { Text } from 'react-native'
+import { Linking, Text } from 'react-native'
 import '../src/i18n'
 import i18n from '../src/i18n'
 import { StreetProtectionScreen } from '../src/screens/StreetProtectionScreen'
@@ -265,6 +265,21 @@ describe('while on', () => {
     expect(shown(root)).toContain(i18n.t('street.bioOffFace', { limit: '$100.00' }))
     await press(root, i18n.t('street.turnOnBioFace'))
     expect(mockNavigate).toHaveBeenCalledWith('EnableBiometrics')
+  })
+})
+
+describe('protection on with biometric unlock gone and nothing enrolled', () => {
+  it('opens the system settings, since EnableBiometrics cannot enroll anything', async () => {
+    jest.mocked(readStreet).mockResolvedValue(ON)
+    jest.mocked(getBiometryKind).mockResolvedValue(null)
+    jest.mocked(isBiometricUnlockEnabled).mockResolvedValue(false)
+    const spy = jest.spyOn(Linking, 'openSettings').mockResolvedValue(undefined)
+    const root = await render()
+    expect(button(root, i18n.t('street.turnOnBioFace'))).toBeUndefined()
+    await press(root, i18n.t('street.openSettings'))
+    expect(spy).toHaveBeenCalledTimes(1)
+    expect(mockNavigate).not.toHaveBeenCalled()
+    spy.mockRestore()
   })
 })
 
