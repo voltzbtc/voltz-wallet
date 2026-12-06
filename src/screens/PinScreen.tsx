@@ -8,6 +8,7 @@ import { formatClock } from '../wallet/clock'
 import {
   getBiometryKind,
   isBiometricUnlockEnabled,
+  lockBiometricsAllowed,
   unlockWithBiometrics,
   type BiometryKind,
 } from '../wallet/biometrics'
@@ -40,9 +41,10 @@ type Props =
   // A rejected onDone is the write failing: the screen says so and Try again repeats the same PIN.
   | { mode: 'set'; setup?: 'create' | 'change'; onDone: (pin: string) => void | Promise<void> }
   // `enter` hands back the PIN typed on the keypad, or '' after a biometric unlock, and for a typed PIN
-  // the session it opens. `accept` says which PINs open (wallet/pin.ts, enterPin), either by default.
-  // `onForgot` draws the way out, for the boot lock alone: past it the app is open, and every other gate
-  // has a way back.
+  // the session it opens. `accept` says which PINs open (wallet/pin.ts, enterPin): 'session' by default,
+  // so a gate inside an open session takes only that session's PIN without its caller asking, and the
+  // lock alone passes 'either'. `onForgot` draws the way out, for the boot lock alone: past it the app is
+  // open, and every other gate has a way back.
   | {
       mode: 'enter'
       biometrics?: boolean
@@ -268,7 +270,7 @@ export function PinScreen(props: Props): React.JSX.Element {
     }
 
     checking.current = true
-    const entry: PinEntry | null = await enterPin(pin, props.accept).catch((err: unknown) => {
+    const entry: PinEntry | null = await enterPin(pin, props.accept ?? 'session').catch((err: unknown) => {
       console.warn(`pin not checked: ${(err as Error)?.message ?? String(err)}`)
       return null
     })
@@ -334,14 +336,15 @@ export function PinScreen(props: Props): React.JSX.Element {
     fill(entered.length + 1)
   }
 
-  // Prompts once so unlocking needs no tap, falling back to the keypad if it is cancelled.
+  // Prompts once so unlocking needs no tap, falling back to the keypad if it is cancelled. Neither the
+  // key nor the prompt while a decoy PIN exists, or when that cannot be read (lockBiometricsAllowed).
   useEffect(() => {
     if (!biometricsAllowed) {
       return
     }
     let active = true
     ;(async () => {
-      if (!(await isBiometricUnlockEnabled())) {
+      if (!(await lockBiometricsAllowed())) {
         return
       }
       const kind = await getBiometryKind()
