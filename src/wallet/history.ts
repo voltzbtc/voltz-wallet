@@ -1,3 +1,4 @@
+import { joinLabels } from '../i18n/join'
 import { formatSats } from './amount'
 import { BITCOIN_ASSET_ID, cutToTwoPlaces, isBelowCent } from './assets'
 import { formatFiat, localizeAmount } from './fiat'
@@ -286,6 +287,32 @@ function sentTitle(item: HistoryItem, t: Translate, names: ContactNames | undefi
     return t('history.sent')
   }
   return t('history.sentTo', { name: names?.get(contactKey(item.lnAddress)) ?? item.lnAddress })
+}
+
+/**
+ * A row's title in History and on the asset screen: the person's own note when the payment has one,
+ * else what the payment is (a zap, or its direction). With a note the direction stays in the badge and
+ * the amount's sign, so `label` is what a screen reader hears instead: the direction and the note.
+ */
+export function rowTitle(
+  item: HistoryItem,
+  t: Translate,
+  names?: ContactNames,
+): { title: string; label?: string } {
+  const kind = item.zap ? t('history.zap') : directionLabel(item, t, names)
+  return item.note ? { title: item.note, label: joinLabels(t, [kind, item.note]) } : { title: kind }
+}
+
+/** The rows with one payment's note as just saved, so its title follows without another read. */
+export function withSavedNote(items: HistoryItem[], id: string, note: string | null): HistoryItem[] {
+  return items.map(item => {
+    if (item.id !== id) {
+      return item
+    }
+    const next = { ...item }
+    delete next.note
+    return note ? { ...next, note } : next
+  })
 }
 
 // Shared by the rows and the detail. A conversion is named by the side it landed on, and the asset

@@ -302,6 +302,37 @@ test('a non-zap payment reads "Received", never "Zap", and has no badge', async 
   expect(bolts(tree)).toHaveLength(0)
 })
 
+// The person's own note names the payment in the list, as the invoice's description would in Phoenix.
+// The direction stays in the badge and the sign, and a screen reader hears it with the note.
+describe('a payment with a note', () => {
+  test('is titled by the note, and a screen reader hears the direction with it', async () => {
+    jest.mocked(sparkListHistory).mockResolvedValue([btcReceive, { ...btcSend, note: 'Pizza with Alice' }])
+    const tree = await render()
+
+    const list = texts(tree)
+    expect(list).toContain('Pizza with Alice')
+    expect(list).not.toContain('Sent')
+    const title = tree.root.findAllByType(Txt).find(n => n.props.children === 'Pizza with Alice')!
+    expect(title.props.accessibilityLabel).toBe('Sent, Pizza with Alice')
+    expect(title.props.lines).toBe(2)
+    // A row with no note keeps its direction and no label of its own.
+    const plain = tree.root.findAllByType(Txt).find(n => n.props.children === 'Received')!
+    expect(plain.props.accessibilityLabel).toBeUndefined()
+  })
+
+  test('takes the title the detail saved, and loses it when the note is removed', async () => {
+    const tree = await render()
+
+    await ReactTestRenderer.act(async () => sheetOf(tree).props.onNoteSaved('tx-btc-2', 'Rent'))
+    expect(texts(tree)).toContain('Rent')
+    expect(texts(tree)).not.toContain('Sent')
+
+    await ReactTestRenderer.act(async () => sheetOf(tree).props.onNoteSaved('tx-btc-2', null))
+    expect(texts(tree)).not.toContain('Rent')
+    expect(texts(tree)).toContain('Sent')
+  })
+})
+
 test('a conversion row is titled by where it landed, draws what arrived and what left, and no sign', async () => {
   const conversion: HistoryItem = {
     id: 'c1',

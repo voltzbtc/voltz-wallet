@@ -36,7 +36,8 @@ import {
   formatTime,
   formatDate,
   conversionLeft,
-  directionLabel,
+  rowTitle,
+  withSavedNote,
   historyStatusText,
   rowAmountText,
   type HistoryGroup,
@@ -536,6 +537,7 @@ export function HistoryScreen({ assetId }: { assetId?: string }): React.JSX.Elem
     }
     const { item } = row
     const left = conversionLeft(item, t)
+    const title = rowTitle(item, t, names)
     return (
       <FadeInLine
         fresh={fresh.has(item.id)}
@@ -558,8 +560,13 @@ export function HistoryScreen({ assetId }: { assetId?: string }): React.JSX.Elem
                 <View style={styles.rowText}>
                   <View style={styles.directionRow}>
                     {item.zap ? <TabIcon name="bolt" color={colors.textSecondary} size={14} /> : null}
-                    <Txt role="bodyStrong" wholeWords style={styles.label}>
-                      {item.zap ? t('history.zap') : directionLabel(item, t, names)}
+                    <Txt
+                      role="bodyStrong"
+                      wholeWords
+                      lines={2}
+                      accessibilityLabel={title.label}
+                      style={styles.label}>
+                      {title.title}
                     </Txt>
                   </View>
                   <Txt role="caption" tone="muted" wholeWords>
@@ -630,7 +637,14 @@ export function HistoryScreen({ assetId }: { assetId?: string }): React.JSX.Elem
           }
         />
 
-        <TransactionDetailSheet item={selected} names={names} onClose={() => select(null)} />
+        <TransactionDetailSheet
+          item={selected}
+          names={names}
+          onClose={() => select(null)}
+          onNoteSaved={(id, note) =>
+            setState(prev => (prev.status === 'ready' ? { ...prev, items: withSavedNote(prev.items, id, note) } : prev))
+          }
+        />
       </Screen>
       {depositSheet}
     </>

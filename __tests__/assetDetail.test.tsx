@@ -755,6 +755,20 @@ describe('a movement', () => {
     expect(clearsAt(march, deviceDateTimePrefs())).toContain('2026')
   })
 
+  // As in History: the note names the movement, and a screen reader hears the direction with it.
+  it('is titled by its note, and takes the title the detail saved', async () => {
+    jest.mocked(sparkListHistory).mockResolvedValue([{ ...btcReceive, note: 'Salary' }])
+    const tree = await render()
+
+    const title = tree.root.findAllByType(Txt).find(n => n.props.children === 'Salary')!
+    expect(title.props.accessibilityLabel).toBe('Received, Salary')
+    expect(texts(tree)).not.toContain('Received')
+
+    await ReactTestRenderer.act(async () => sheet(tree).props.onNoteSaved('btc-1', 'Bonus'))
+    expect(texts(tree)).toContain('Bonus')
+    expect(texts(tree)).not.toContain('Salary')
+  })
+
   it('opens the same detail as History on one tap', async () => {
     const tree = await render()
     expect(sheet(tree).props.item).toBeNull()
