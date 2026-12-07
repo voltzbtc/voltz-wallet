@@ -13,6 +13,7 @@ import {
   sparkSubscribeToPayments,
 } from '../wallet/spark'
 import { exitOnItsWay } from '../wallet/exitQuote'
+import { readBatchInDoubt } from '../wallet/batchInDoubt'
 import { useSyncRefresh } from '../hooks/useSyncRefresh'
 import { useContactNames } from '../hooks/useContactNames'
 import { useSelectedItem } from '../hooks/useSelectedItem'
@@ -94,7 +95,8 @@ type State =
       movements: HistoryItem[] | null
       // There is more than the movements shown, for the list that has them all.
       hasMore: boolean
-      // A token with a balance, which is what a batch pays from; bitcoin never has one.
+      // A token with a balance, which is what a batch pays from, or one with a batch in doubt, which
+      // has to stay reachable at zero balance to be seen and resolved; bitcoin never has one.
       paysBatch: boolean
     }
   // A stable code the screen translates, never the SDK's own text.
@@ -110,6 +112,18 @@ function movementTone(item: HistoryItem): 'danger' | 'muted' | 'success' | 'defa
     return 'muted'
   }
   return item.direction === 'received' ? 'success' : 'default'
+}
+
+// Whether the connected wallet holds a batch in doubt of this token, or a record that cannot be read.
+// A read the platform refuses may hide one, so it counts as one.
+function hasBatchInDoubt(walletId: string | null, assetId: string): Promise<boolean> {
+  if (walletId === null) {
+    return Promise.resolve(false)
+  }
+  return readBatchInDoubt(walletId).then(
+    read => read.kind === 'torn' || (read.kind === 'doubt' && read.record.tokenIdentifier === assetId),
+    () => true,
+  )
 }
 
 export function AssetDetailScreen(): React.JSX.Element {
@@ -140,7 +154,7 @@ export function AssetDetailScreen(): React.JSX.Element {
       // The token's own peg rides along so it can be crossed into another display currency, the
       // dollar for USDB and the real for DePix.
       const peg = knownToken(assetId)?.fiatId
-      const [info, rates, history, catalog, exit] = await Promise.all([
+      const [info, rates, history, catalog, exit, batchDoubt] = await Promise.all([
         sparkGetWalletInfo(),
         sparkGetFiatRates(Array.from(new Set([currency, peg ?? 'USD']))).catch(
           () => ({} as Record<string, number>),
@@ -151,6 +165,7 @@ export function AssetDetailScreen(): React.JSX.Element {
         loadCatalog(),
         // Home's own read, so the two screens hold the same wallets.
         isBitcoin ? exitOnItsWay(sparkConnectedWalletId()).catch(() => 'unread' as const) : Promise.resolve(null),
+        isBitcoin ? Promise.resolve(false) : hasBatchInDoubt(sparkConnectedWalletId(), assetId),
       ])
       // The SDK's own figure, as Home draws it: nothing is taken off for an exit.
       const balanceSat = info.balanceSat
@@ -207,7 +222,7 @@ export function AssetDetailScreen(): React.JSX.Element {
         exitHeld: exit !== null,
         movements: own ? own.slice(0, MOVEMENT_LIMIT) : kept(prev),
         hasMore: own ? own.length > MOVEMENT_LIMIT : prev.status === 'ready' && prev.hasMore,
-        paysBatch: !isBitcoin && token !== undefined && token.balanceBaseUnits > 0,
+        paysBatch: !isBitcoin && ((token !== undefined && token.balanceBaseUnits > 0) || batchDoubt),
       }))
       loadedOnce.current = true
     } catch (error) {
