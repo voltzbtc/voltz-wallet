@@ -38,6 +38,7 @@ import { NotificationSettingsScreen } from '../screens/NotificationSettingsScree
 import { LanguageScreen } from '../screens/LanguageScreen'
 import { CurrencyScreen } from '../screens/CurrencyScreen'
 import { StableBalanceScreen } from '../screens/StableBalanceScreen'
+import { BatchScreen } from '../screens/BatchScreen'
 import { UseMyDomainScreen } from '../screens/UseMyDomainScreen'
 import { DomainScreen } from '../screens/DomainScreen'
 import { DomainWalletsScreen } from '../screens/DomainWalletsScreen'
@@ -99,6 +100,7 @@ export type RootStackParamList = {
   Language: undefined
   Currency: undefined
   StableBalance: undefined
+  Batch: { assetId: string }
   // `choose` opens the sheet that picks a name, for a screen that sends the owner here to choose one.
   LnAddress: { choose?: boolean } | undefined
   Contacts: { pick?: boolean } | undefined
@@ -446,6 +448,11 @@ export function RootNavigator(): React.JSX.Element {
           name="StableBalance"
           component={StableBalanceScreen}
           options={{ ...pushedScreenOptions, title: t('stable.title') }}
+        />
+        <Stack.Screen
+          name="Batch"
+          component={BatchScreen}
+          options={{ ...pushedScreenOptions, title: t('batch.title') }}
         />
         <Stack.Screen
           name="LnAddress"

@@ -94,6 +94,8 @@ type State =
       movements: HistoryItem[] | null
       // There is more than the movements shown, for the list that has them all.
       hasMore: boolean
+      // A token with a balance, which is what a batch pays from; bitcoin never has one.
+      paysBatch: boolean
     }
   // A stable code the screen translates, never the SDK's own text.
   | { status: 'error'; code: WalletErrorCode }
@@ -205,6 +207,7 @@ export function AssetDetailScreen(): React.JSX.Element {
         exitHeld: exit !== null,
         movements: own ? own.slice(0, MOVEMENT_LIMIT) : kept(prev),
         hasMore: own ? own.length > MOVEMENT_LIMIT : prev.status === 'ready' && prev.hasMore,
+        paysBatch: !isBitcoin && token !== undefined && token.balanceBaseUnits > 0,
       }))
       loadedOnce.current = true
     } catch (error) {
@@ -432,14 +435,24 @@ export function AssetDetailScreen(): React.JSX.Element {
         </View>
       </Row>
 
-      {assetId === USDB.identifier && (
+      {(assetId === USDB.identifier || state.paysBatch) && (
         <GlassCard style={styles.linkCard}>
-          <MenuRow
-            label={t('stable.title')}
-            icon="dollar"
-            onPress={() => navigation.navigate('StableBalance')}
-            divider={false}
-          />
+          {assetId === USDB.identifier && (
+            <MenuRow
+              label={t('stable.title')}
+              icon="dollar"
+              onPress={() => navigation.navigate('StableBalance')}
+              divider={state.paysBatch}
+            />
+          )}
+          {state.paysBatch && (
+            <MenuRow
+              label={t('batch.title')}
+              icon="contacts"
+              onPress={() => navigation.navigate('Batch', { assetId })}
+              divider={false}
+            />
+          )}
         </GlassCard>
       )}
 

@@ -23,6 +23,7 @@ import { loadDisplayCurrency } from '../src/wallet/settings'
 import { Skeleton } from '../src/components/Skeleton'
 import { DirectionBadge } from '../src/components/DirectionBadge'
 import { SectionLabel } from '../src/components/SectionLabel'
+import { MenuRow } from '../src/components/MenuRow'
 import { TransactionDetailSheet } from '../src/components/TransactionDetailSheet'
 import { colors } from '../src/theme'
 import {
@@ -914,5 +915,37 @@ describe('while an exit is alive', () => {
     const shown = texts(tree).join(' ')
     expect(shown).toContain(formatSats(24_575))
     expect(shown).toContain(i18n.t('emergencyExit.balanceHeld'))
+  })
+})
+
+describe('pay several at once (M1)', () => {
+  const entries = (tree: ReactTestRenderer.ReactTestRenderer) =>
+    tree.root.findAllByType(MenuRow).filter(node => node.props.label === i18n.t('batch.title'))
+
+  it('a token with a balance offers it, in the dollar wallet card, and opens it on that token', async () => {
+    mockParams = { assetId: USDB.identifier, name: USDB.name }
+    const tree = await render()
+
+    expect(entries(tree)).toHaveLength(1)
+    const card = tree.root.findAllByType(MenuRow).find(node => node.props.label === i18n.t('stable.title'))
+    expect(card?.props.divider).toBe(true)
+    ReactTestRenderer.act(() => entries(tree)[0].props.onPress())
+    expect(mockNavigate).toHaveBeenCalledWith('Batch', { assetId: USDB.identifier })
+  })
+
+  it('a token with nothing to pay from does not offer it', async () => {
+    mockParams = { assetId: USDB.identifier, name: USDB.name }
+    jest.mocked(sparkGetWalletInfo).mockResolvedValue({
+      sync: 'synced',
+      recoverableSat: 0,
+      balanceSat: 1_243_500,
+      tokens: [{ ...usdbToken, balanceBaseUnits: 0 }],
+    })
+    expect(entries(await render())).toHaveLength(0)
+  })
+
+  it('bitcoin never offers it', async () => {
+    mockParams = { assetId: BITCOIN_ASSET_ID, name: 'Bitcoin' }
+    expect(entries(await render())).toHaveLength(0)
   })
 })
