@@ -1020,7 +1020,7 @@ function LineRow({
 }
 
 const styles = StyleSheet.create({
-  footer: { gap: space.md },
+  footer: { padding: space.xl, gap: space.md },
   hintActions: { marginTop: rhythm.hintToContent },
   grow: { flex: 1 },
   section: { marginTop: rhythm.section },
