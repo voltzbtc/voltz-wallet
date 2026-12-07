@@ -114,6 +114,7 @@ export function HistoryExportSheet({ visible, onClose }: Props): React.JSX.Eleme
       const text = historyCsv(rows, {
         quotedOutgoing: t('history.export.quotedOutgoing'),
         unknownOutgoing: t('history.export.unknownOutgoing'),
+        conversionInPayment: t('history.export.conversionInPayment'),
       })
       await shareCsvFile(text, historyCsvName(Date.now()), t('history.export.title'))
     } catch (err) {

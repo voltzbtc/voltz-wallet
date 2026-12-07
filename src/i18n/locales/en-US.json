@@ -298,6 +298,7 @@
       "empty": "No completed payments to export yet.",
       "quotedOutgoing": "Amount sent as quoted",
       "unknownOutgoing": "Amount sent not known",
+      "conversionInPayment": "Conversion within this payment",
       "shareFailed": "The file could not be shared. Try again."
     }
   },

@@ -298,6 +298,7 @@
       "empty": "Henüz dışa aktarılacak tamamlanmış ödeme yok.",
       "quotedOutgoing": "Gönderilen tutar fiyat teklifine göre",
       "unknownOutgoing": "Gönderilen tutar bilinmiyor",
+      "conversionInPayment": "Bu ödeme içindeki dönüştürme",
       "shareFailed": "Dosya paylaşılamadı. Tekrar dene."
     }
   },

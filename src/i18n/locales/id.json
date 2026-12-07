@@ -296,6 +296,7 @@
       "empty": "Belum ada pembayaran selesai untuk diekspor.",
       "quotedOutgoing": "Jumlah terkirim sesuai kuotasi",
       "unknownOutgoing": "Jumlah terkirim tidak diketahui",
+      "conversionInPayment": "Konversi dalam pembayaran ini",
       "shareFailed": "File tidak dapat dibagikan. Coba lagi."
     }
   },

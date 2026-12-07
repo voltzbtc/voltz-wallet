@@ -300,6 +300,7 @@
       "empty": "Todavía no hay pagos completados para exportar.",
       "quotedOutgoing": "Importe enviado según la cotización",
       "unknownOutgoing": "Importe enviado desconocido",
+      "conversionInPayment": "Conversión dentro de este pago",
       "shareFailed": "No se pudo compartir el archivo. Inténtalo de nuevo."
     }
   },

@@ -302,6 +302,7 @@
       "empty": "Nie ma jeszcze zakończonych płatności do eksportu.",
       "quotedOutgoing": "Wysłana kwota według wyceny",
       "unknownOutgoing": "Wysłana kwota nieznana",
+      "conversionInPayment": "Przeliczenie w ramach tej płatności",
       "shareFailed": "Nie udało się udostępnić pliku. Spróbuj ponownie."
     }
   },

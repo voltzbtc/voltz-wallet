@@ -296,6 +296,7 @@
       "empty": "Chưa có thanh toán hoàn tất nào để xuất.",
       "quotedOutgoing": "Số tiền gửi theo báo giá",
       "unknownOutgoing": "Không rõ số tiền gửi",
+      "conversionInPayment": "Chuyển đổi trong khoản thanh toán này",
       "shareFailed": "Không chia sẻ được tệp. Hãy thử lại."
     }
   },

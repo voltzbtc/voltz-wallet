@@ -296,6 +296,7 @@
       "empty": "暂无可导出的已完成付款。",
       "quotedOutgoing": "发送金额按报价计",
       "unknownOutgoing": "发送金额未知",
+      "conversionInPayment": "此付款中的转换",
       "shareFailed": "无法分享文件。请重试。"
     }
   },

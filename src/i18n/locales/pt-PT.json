@@ -300,6 +300,7 @@
       "empty": "Ainda não há pagamentos concluídos para exportar.",
       "quotedOutgoing": "Valor enviado conforme a cotação",
       "unknownOutgoing": "Valor enviado desconhecido",
+      "conversionInPayment": "Conversão dentro deste pagamento",
       "shareFailed": "Não foi possível partilhar o ficheiro. Tente novamente."
     }
   },

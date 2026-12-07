@@ -11,6 +11,7 @@ import {
   sparkReadHistoryForExport,
 } from '../src/wallet/spark'
 import { getActiveWalletId } from '../src/wallet/walletRegistry'
+import { USDB } from '../src/wallet/tokens'
 
 jest.mock('../src/config', () => ({
   getBreezSparkApiKey: () => 'test-spark-api-key',
@@ -38,7 +39,16 @@ const sdk = (
   }
 ).__sdkInstance
 
-type Stored = { id: string; paymentType: number; status: number; amount: bigint; fees: bigint; timestamp: bigint; details?: unknown }
+type Stored = {
+  id: string
+  paymentType: number
+  status: number
+  amount: bigint
+  fees: bigint
+  timestamp: bigint
+  details?: unknown
+  conversionDetails?: unknown
+}
 type Page = { toTimestamp?: bigint; offset?: number; limit?: number; sortAscending?: boolean; statusFilter?: unknown }
 
 const T0 = 1_765_000_000
@@ -200,8 +210,41 @@ test('pending and failed rows, an SDK Completed leg among them, never reach the 
   }
   const statuses = read.items.map(exportStatus)
   expect(statuses).toEqual(['complete', 'pending', 'left', 'left', 'pending'])
-  const file = historyCsv(read.items, { quotedOutgoing: 'q', unknownOutgoing: 'u' })
+  const file = historyCsv(read.items, { quotedOutgoing: 'q', unknownOutgoing: 'u', conversionInPayment: 'c' })
   expect(file.split('\r\n').filter(Boolean)).toHaveLength(2)
+})
+
+// The SDK lists a conversion that funded a send, or converted a receive, only as the step of that
+// payment, so the mapped row has to carry both sides for the file to state it.
+test('a send funded by a conversion and a receive stable balance converted each write their step', async () => {
+  const btc = (amount: bigint, fee = 0n) => ({ chain: 0, asset: { ticker: 'BTC', identifier: undefined, decimals: 0 }, amount, fee })
+  const usdb = (amount: bigint, fee = 0n) => ({
+    chain: 0,
+    asset: { ticker: 'USDB', identifier: USDB.identifier, decimals: 6 },
+    amount,
+    fee,
+  })
+  const step = (from: unknown, to: unknown) => ({ status: 1, conversions: [{ provider: 0, from, to, status: 1 }] })
+  store = [
+    pay(1, { amount: 1000n, fees: 3n, conversionDetails: step(usdb(1_265_000n, 10_000n), btc(1003n)) }),
+    pay(2, { paymentType: PaymentType.Receive, amount: 1000n, conversionDetails: step(btc(1000n), usdb(790_000n, 10_000n)) }),
+  ]
+  await synced()
+  const read = await sparkReadHistoryForExport()
+  if (read.state !== 'read') {
+    throw new Error(read.state)
+  }
+  const file = historyCsv(read.items, { quotedOutgoing: 'q', unknownOutgoing: 'u', conversionInPayment: 'c' })
+  const amounts = file
+    .split('\r\n')
+    .slice(1, -1)
+    .map(line => line.split(',').slice(1, 7).concat(line.split(',')[10]))
+  expect(amounts).toEqual([
+    ['1.265', 'USDB', '0.00001003', 'BTC', '', '', 'c'],
+    ['0.00001000', 'BTC', '', '', '0.00000003', 'BTC', ''],
+    ['', '', '0.00001000', 'BTC', '', '', ''],
+    ['0.00001000', 'BTC', '0.79', 'USDB', '', '', 'c'],
+  ])
 })
 
 test("the rows carry the wallet's own notes", async () => {

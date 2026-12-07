@@ -296,6 +296,7 @@
       "empty": "目前沒有可匯出的已完成付款。",
       "quotedOutgoing": "送出金額依報價計",
       "unknownOutgoing": "送出金額不明",
+      "conversionInPayment": "此付款中的轉換",
       "shareFailed": "無法分享檔案。請再試一次。"
     }
   },

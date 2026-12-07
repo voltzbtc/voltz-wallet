@@ -296,6 +296,7 @@
       "empty": "아직 내보낼 완료된 결제가 없습니다.",
       "quotedOutgoing": "보낸 금액은 견적 기준",
       "unknownOutgoing": "보낸 금액 알 수 없음",
+      "conversionInPayment": "이 결제 안의 전환",
       "shareFailed": "파일을 공유할 수 없습니다. 다시 시도하세요."
     }
   },

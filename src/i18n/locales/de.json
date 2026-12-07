@@ -298,6 +298,7 @@
       "empty": "Noch keine abgeschlossenen Zahlungen zum Exportieren.",
       "quotedOutgoing": "Gesendeter Betrag laut Angebot",
       "unknownOutgoing": "Gesendeter Betrag unbekannt",
+      "conversionInPayment": "Umwandlung innerhalb dieser Zahlung",
       "shareFailed": "Die Datei konnte nicht geteilt werden. Versuch es noch einmal."
     }
   },

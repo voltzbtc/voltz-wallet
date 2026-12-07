@@ -1,8 +1,13 @@
 import { CSV_HEADER, csvField, exportStatus, historyCsv, historyCsvName } from '../src/wallet/historyCsv'
-import type { HistoryItem } from '../src/wallet/payment'
+import type { HistoryConversionSide, HistoryItem } from '../src/wallet/payment'
+import { formatBaseUnitsExact } from '../src/wallet/sparkConvert'
 import { DEPIX, USDB } from '../src/wallet/tokens'
 
-const MARKERS = { quotedOutgoing: 'outgoing as quoted', unknownOutgoing: 'outgoing unknown' }
+const MARKERS = {
+  quotedOutgoing: 'outgoing as quoted',
+  unknownOutgoing: 'outgoing unknown',
+  conversionInPayment: 'conversion within',
+}
 const HEADER =
   'Date,Sent Amount,Sent Currency,Received Amount,Received Currency,Fee Amount,Fee Currency,Net Worth Amount,Net Worth Currency,Tag,Description,TxHash'
 
@@ -119,17 +124,18 @@ describe('a conversion', () => {
     conversion: { status: 'complete', automatic: false, to: arrived },
   }
 
-  test('with its quote is one row with both pairs, its fee, and a description that the outgoing side is quoted', () => {
+  // The 0.05 USDB on the side that arrived is the pool's fee, inside the rate between the two transfers.
+  test('with its quote is one row with both pairs, no pool fee, and a description that the outgoing side is quoted', () => {
     const [row] = rows([
       { ...converted, note: 'Savings', conversion: { ...converted.conversion!, from: { ticker: null, amount: '26000', quoted: true } } },
     ])
-    expect(row.slice(1, 7)).toEqual(['0.00026000', 'BTC', '25.337999', 'USDB', '0.05', 'USDB'])
+    expect(row.slice(1, 7)).toEqual(['0.00026000', 'BTC', '25.337999', 'USDB', '', ''])
     expect(field(row, 'Description')).toBe('Savings; outgoing as quoted')
   })
 
   test('without its quote carries only the received pair and says the outgoing side is unknown', () => {
     const [row] = rows([converted])
-    expect(row.slice(1, 5)).toEqual(['', '', '25.337999', 'USDB'])
+    expect(row.slice(1, 7)).toEqual(['', '', '25.337999', 'USDB', '', ''])
     expect(field(row, 'Description')).toBe('outgoing unknown')
   })
 
@@ -162,6 +168,333 @@ describe('a conversion', () => {
       conversion: { status: 'complete', automatic: true, from: { ticker: null, amount: '26000' }, to: arrived },
     }
     expect(rows([left, converted])).toHaveLength(1)
+  })
+})
+
+// One transfer as the SDK reports it, in base units: sats for bitcoin, 6 places for USDB.
+type Currency = 'BTC' | 'USDB'
+type Transfer = { leg: 'send' | 'receive'; currency: Currency; amount: bigint; fees: bigint }
+const sendLeg = (currency: Currency, amount: bigint, fees = 0n): Transfer => ({ leg: 'send', currency, amount, fees })
+const receiveLeg = (currency: Currency, amount: bigint): Transfer => ({ leg: 'receive', currency, amount, fees: 0n })
+
+// A side of a step as the SDK's build_amm_conversion writes it: the transfer's amount, and the
+// transfer's fee plus the pool's fee when the pool's fee sits on that side.
+function side(transfer: Transfer, poolFee = 0n): HistoryConversionSide {
+  const fee = transfer.fees + poolFee
+  const decimals = transfer.currency === 'BTC' ? 0 : 6
+  return {
+    ticker: transfer.currency === 'BTC' ? null : 'USDB',
+    ...(transfer.currency === 'BTC' ? {} : { assetId: USDB.identifier }),
+    amount: formatBaseUnitsExact(transfer.amount, decimals),
+    ...(fee > 0n ? { fee: formatBaseUnitsExact(fee, decimals) } : {}),
+  }
+}
+
+const POOL_FEE = 50_000n
+const DOLLAR_OUT = sendLeg('USDB', 1_265_000n)
+const DOLLAR_IN = receiveLeg('BTC', 1_003n)
+const PAID = sendLeg('BTC', 1_000n, 3n)
+// A send of sats the wallet funded by converting USDB (dollar mode): the parent is the send, and the
+// AMM step rides on it.
+const dollarSend: HistoryItem = {
+  ...base,
+  id: 'dollar-send',
+  amountSat: 1_000,
+  feesSat: 3,
+  paymentHash: 'ph',
+  conversion: { status: 'complete', automatic: false, from: side(DOLLAR_OUT, 10_000n), to: side(DOLLAR_IN) },
+}
+const STABLE_IN = receiveLeg('BTC', 1_000n)
+const STABLE_OUT = sendLeg('BTC', 1_000n)
+const STABLE_USDB = receiveLeg('USDB', 790_000n)
+// A receive of sats that stable balance then converted to USDB.
+const stableReceive: HistoryItem = {
+  ...base,
+  id: 'stable-receive',
+  direction: 'received',
+  amountSat: 1_000,
+  feesSat: 0,
+  txId: 'tx-in',
+  conversion: { status: 'complete', automatic: false, from: side(STABLE_OUT), to: side(STABLE_USDB, 10_000n) },
+}
+
+describe('a payment that ran a conversion', () => {
+  test('a send funded by a conversion is the conversion first, then the send, at the same time', () => {
+    const [step, send] = rows([{ ...dollarSend, note: 'Pizza' }])
+    expect(step.slice(1, 7)).toEqual(['1.265', 'USDB', '0.00001003', 'BTC', '', ''])
+    expect([field(step, 'Description'), field(step, 'TxHash')]).toEqual(['Pizza; conversion within', ''])
+    expect(send.slice(1, 7)).toEqual(['0.00001000', 'BTC', '', '', '0.00000003', 'BTC'])
+    expect([field(send, 'Description'), field(send, 'TxHash')]).toEqual(['Pizza', 'ph'])
+    expect(field(step, 'Date')).toBe(field(send, 'Date'))
+  })
+
+  test('a receive stable balance converted is the receive first, then the conversion', () => {
+    const [receive, step] = rows([{ ...stableReceive, description: 'Invoice 7' }])
+    expect(receive.slice(1, 7)).toEqual(['', '', '0.00001000', 'BTC', '', ''])
+    expect([field(receive, 'Description'), field(receive, 'TxHash')]).toEqual(['Invoice 7', 'tx-in'])
+    expect(step.slice(1, 7)).toEqual(['0.00001000', 'BTC', '0.79', 'USDB', '', ''])
+    expect([field(step, 'Description'), field(step, 'TxHash')]).toEqual(['Invoice 7; conversion within', ''])
+    expect(field(step, 'Date')).toBe(field(receive, 'Date'))
+    const [, bare] = rows([stableReceive])
+    expect(field(bare, 'Description')).toBe('conversion within')
+  })
+
+  test('a step that did not deliver writes nothing, and the payment keeps its own row', () => {
+    for (const status of ['pending', 'failed', 'refundPending', 'refunded'] as const) {
+      for (const item of [dollarSend, stableReceive]) {
+        const held = { ...item, conversion: { ...item.conversion!, status } }
+        expect(exportStatus(held)).toBe('complete')
+        expect(rows([held])).toHaveLength(1)
+        expect(field(rows([held])[0], 'Description')).toBe('')
+      }
+    }
+  })
+
+  test('a payment still pending writes neither row and counts once as pending', () => {
+    const items = [
+      { ...dollarSend, status: 'pending' as const },
+      { ...stableReceive, status: 'pending' as const, conversion: { ...stableReceive.conversion!, status: 'pending' as const } },
+    ]
+    expect(items.map(exportStatus)).toEqual(['pending', 'pending'])
+    expect(rows(items)).toEqual([])
+  })
+
+  test('a send that failed after its conversion delivered writes the conversion alone', () => {
+    const failed: HistoryItem = { ...dollarSend, status: 'failed' }
+    expect(exportStatus(failed)).toBe('complete')
+    const written = rows([failed])
+    expect(written).toHaveLength(1)
+    expect(written[0].slice(1, 5)).toEqual(['1.265', 'USDB', '0.00001003', 'BTC'])
+    const undelivered = { ...failed, conversion: { ...failed.conversion!, status: 'refunded' as const } }
+    expect(exportStatus(undelivered)).toBe('left')
+  })
+})
+
+// RFC 4180, read back as a spreadsheet or a tax tool reads the file, quotes and line breaks included.
+function parseCsv(text: string): string[][] {
+  const records: string[][] = []
+  let record: string[] = []
+  let value = ''
+  let quoted = false
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]
+    if (quoted) {
+      if (c === '"' && text[i + 1] === '"') {
+        value += '"'
+        i++
+      } else if (c === '"') {
+        quoted = false
+      } else {
+        value += c
+      }
+    } else if (c === '"') {
+      quoted = true
+    } else if (c === ',') {
+      record.push(value)
+      value = ''
+    } else if (c === '\r' && text[i + 1] === '\n') {
+      records.push([...record, value])
+      record = []
+      value = ''
+      i++
+    } else {
+      value += c
+    }
+  }
+  if (quoted || value !== '' || record.length > 0) {
+    throw new Error('the file does not end on a whole record')
+  }
+  return records
+}
+
+const PLACES: Record<string, number> = { BTC: 8, USDB: 6 }
+
+function unitsOf(amount: string, currency: string): bigint {
+  const places = PLACES[currency]
+  const match = /^(\d+)(?:\.(\d+))?$/.exec(amount)
+  if (places === undefined || !match || (match[2] ?? '').length > places) {
+    throw new Error(`not an amount Koinly can book: ${amount} ${currency}`)
+  }
+  return BigInt(match[1] + (match[2] ?? '').padEnd(places, '0'))
+}
+
+// What Koinly books per currency: Received minus Sent minus Fee, row by row, from the file's text.
+function koinlyBalance(text: string): Map<string, bigint> {
+  const [header, ...records] = parseCsv(text)
+  expect(header).toEqual([...CSV_HEADER])
+  const balance = new Map<string, bigint>()
+  const book = (record: string[], amount: string, currency: string, sign: bigint) => {
+    const value = record[header.indexOf(amount)]
+    if (value !== '') {
+      const name = record[header.indexOf(currency)]
+      balance.set(name, (balance.get(name) ?? 0n) + sign * unitsOf(value, name))
+    }
+  }
+  for (const record of records) {
+    expect(record).toHaveLength(CSV_HEADER.length)
+    book(record, 'Received Amount', 'Received Currency', 1n)
+    book(record, 'Sent Amount', 'Sent Currency', -1n)
+    book(record, 'Fee Amount', 'Fee Currency', -1n)
+  }
+  return balance
+}
+
+// What the transfers moved, apart from the file: a send leg debits its amount and fees, a receive leg
+// credits its amount, and the pool's fee moves nothing on top of either.
+function moved(transfers: Transfer[]): Map<string, bigint> {
+  const balance = new Map<string, bigint>()
+  for (const { leg, currency, amount, fees } of transfers) {
+    const change = leg === 'send' ? -(amount + fees) : amount
+    balance.set(currency, (balance.get(currency) ?? 0n) + change)
+  }
+  return balance
+}
+
+// For every currency, the file's Received minus Sent minus Fee is what the transfers moved (I12).
+describe('the balance Koinly reads back from the file', () => {
+  type Shape = { items: HistoryItem[]; transfers: Transfer[]; only?: Currency[] }
+
+  const btcToUsdb = (sendFees: bigint): Shape => {
+    const out = sendLeg('BTC', 60_557n, sendFees)
+    const arrived = receiveLeg('USDB', 47_493_695n)
+    return {
+      items: [
+        {
+          ...base,
+          direction: 'converted',
+          amountSat: 47_493_695,
+          feesSat: 0,
+          asset: usdb('47493695'),
+          conversion: { status: 'complete', automatic: false, from: side(out), to: side(arrived, POOL_FEE) },
+        },
+      ],
+      transfers: [out, arrived],
+    }
+  }
+
+  const usdbToBtc = (): Shape => {
+    const out = sendLeg('USDB', 47_493_695n)
+    const arrived = receiveLeg('BTC', 60_557n)
+    return {
+      items: [
+        {
+          ...base,
+          direction: 'converted',
+          amountSat: 60_557,
+          feesSat: 0,
+          conversion: { status: 'complete', automatic: false, from: side(out, POOL_FEE), to: side(arrived) },
+        },
+      ],
+      transfers: [out, arrived],
+    }
+  }
+
+  const quotedFromBtc = (): Shape => {
+    const out = sendLeg('BTC', 26_000n)
+    const arrived = receiveLeg('USDB', 25_337_999n)
+    return {
+      items: [
+        {
+          ...base,
+          direction: 'converted',
+          amountSat: 25_337_999,
+          feesSat: 0,
+          asset: usdb('25337999'),
+          conversion: {
+            status: 'complete',
+            automatic: false,
+            from: { ticker: null, amount: '26000', quoted: true },
+            to: side(arrived, POOL_FEE),
+          },
+        },
+      ],
+      transfers: [out, arrived],
+    }
+  }
+
+  const quotedFromUsdb = (): Shape => {
+    const out = sendLeg('USDB', 25_000_000n)
+    const arrived = receiveLeg('BTC', 26_000n)
+    return {
+      items: [
+        {
+          ...base,
+          direction: 'converted',
+          amountSat: 26_000,
+          feesSat: 0,
+          conversion: {
+            status: 'complete',
+            automatic: false,
+            from: { ticker: 'USDB', assetId: USDB.identifier, amount: '25', quoted: true },
+            to: side(arrived),
+            quotedFee: { ticker: 'USDB', amount: '0.05' },
+          },
+        },
+      ],
+      transfers: [out, arrived],
+    }
+  }
+
+  const unknownOutgoing = (): Shape => {
+    const arrived = receiveLeg('USDB', 25_337_999n)
+    return {
+      items: [
+        {
+          ...base,
+          direction: 'converted',
+          amountSat: 25_337_999,
+          feesSat: 0,
+          asset: usdb('25337999'),
+          conversion: { status: 'complete', automatic: false, from: { ticker: null }, to: side(arrived, POOL_FEE) },
+        },
+      ],
+      transfers: [arrived],
+      only: ['USDB'],
+    }
+  }
+
+  const shapes: [string, Shape][] = [
+    ['a plain send with a fee', { items: [base], transfers: [sendLeg('BTC', 21_000n, 3n)] }],
+    [
+      'a plain receive',
+      { items: [{ ...base, direction: 'received', amountSat: 50_000, feesSat: 2 }], transfers: [receiveLeg('BTC', 50_000n)] },
+    ],
+    ['Convert BTC to USDB, the pool fee on the USDB side', btcToUsdb(0n)],
+    ['Convert BTC to USDB with a fee on the sats transfer too', btcToUsdb(2n)],
+    ['Convert USDB to BTC, the pool fee on the USDB side', usdbToBtc()],
+    ['a dollar-mode send of sats funded by USDB', { items: [dollarSend], transfers: [DOLLAR_OUT, DOLLAR_IN, PAID] }],
+    [
+      'a stable-balance receive of sats converted to USDB',
+      { items: [stableReceive], transfers: [STABLE_IN, STABLE_OUT, STABLE_USDB] },
+    ],
+    [
+      'a dollar-mode send that failed after its conversion delivered',
+      { items: [{ ...dollarSend, status: 'failed' }], transfers: [DOLLAR_OUT, DOLLAR_IN] },
+    ],
+    ['an old Convert from BTC with a quoted outgoing side', quotedFromBtc()],
+    ['an old Convert from USDB with a quoted outgoing side and a quoted fee', quotedFromUsdb()],
+    ['an old Convert with an unknown outgoing side, the side that arrived only', unknownOutgoing()],
+    [
+      'a send whose step is still pending, its own row only',
+      { items: [{ ...dollarSend, conversion: { ...dollarSend.conversion!, status: 'pending' } }], transfers: [PAID] },
+    ],
+    [
+      'a send whose step was refunded, its own row only',
+      { items: [{ ...dollarSend, conversion: { ...dollarSend.conversion!, status: 'refunded' } }], transfers: [PAID] },
+    ],
+  ]
+
+  test.each(shapes)('%s', (_, { items, transfers, only }) => {
+    const file = koinlyBalance(historyCsv(items, MARKERS))
+    const want = moved(transfers)
+    const currencies = only ?? [...new Set([...file.keys(), ...want.keys()])]
+    const read = (balance: Map<string, bigint>) => Object.fromEntries(currencies.map(c => [c, balance.get(c) ?? 0n]))
+    expect(read(file)).toEqual(read(want))
+  })
+
+  test('the reader books a fee and a quoted field the way Koinly does', () => {
+    const text = `${HEADER}\r\n2026-12-07 12:34:56,1,USDB,0.00000005,BTC,0.1,USDB,,,,"a, ""b""\r\nc",\r\n`
+    expect(koinlyBalance(text)).toEqual(new Map([['BTC', 5n], ['USDB', -1_100_000n]]))
   })
 })
 

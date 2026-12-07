@@ -27,25 +27,46 @@ export const CSV_HEADER = [
   'TxHash',
 ] as const
 
-// What the file says, in the person's language, where the SDK gave less than a whole trade.
+// What the file says in the person's language beside the figures: where the SDK gave less than a whole
+// trade, and which row is a conversion inside a payment.
 export type CsvMarkers = {
   // The outgoing side of a conversion is the quote the SDK made for it, not a reported figure.
   quotedOutgoing: string
   // The outgoing side of a conversion is not known at all.
   unknownOutgoing: string
+  // The row is the conversion a send or a receive ran inside it, apart from the payment's own row.
+  conversionInPayment: string
 }
 
 export type ExportStatus = 'complete' | 'pending' | 'left'
 
+// The conversion a send or a receive ran inside it, once it delivered: the step of a send the wallet
+// funded by converting, or of a receive stable balance converted. Both of its sides are the two
+// transfers themselves (`build_amm_conversion` in the SDK), so the step is a trade of its own.
+type Step = { from: HistoryConversionSide; to: HistoryConversionSide }
+
+function deliveredStep(item: HistoryItem): Step | null {
+  const conversion = item.conversion
+  if (item.direction === 'converted' || item.poolRefund || conversion?.status !== 'complete') {
+    return null
+  }
+  const { from, to } = conversion
+  return from && to ? { from, to } : null
+}
+
 // Whether a row goes in the file, is counted as pending, or stays out. A conversion still running reads
 // as pending even when its leg settled, and a pool's refund stays out with the failed leg it returns,
-// so neither side of a conversion that did not happen reaches the file.
+// so neither side of a conversion that did not happen reaches the file. A send that failed after the
+// conversion funding it delivered still goes in, since the wallet holds what that conversion brought.
 export function exportStatus(item: HistoryItem): ExportStatus {
   if (item.status === 'pending') {
     return 'pending'
   }
-  if (item.status !== 'complete' || item.poolRefund) {
+  if (item.poolRefund) {
     return 'left'
+  }
+  if (item.status !== 'complete') {
+    return deliveredStep(item) ? 'complete' : 'left'
   }
   const conversion = item.conversion?.status
   if (item.direction === 'converted' && (conversion === 'pending' || conversion === 'refundPending')) {
@@ -133,40 +154,75 @@ function ownPair(item: HistoryItem): { value: Pair; fee: Pair | null } | null {
   }
 }
 
-type Row = { sent?: Pair; received?: Pair; fee?: Pair | null; marker?: string }
+type Row = {
+  sent?: Pair
+  received?: Pair
+  fee?: Pair | null
+  markers: string[]
+  // A step's row names no transfer, so Koinly never meets one transfer id on two rows.
+  txHash: boolean
+}
+
+// A trade from its two sides. Koinly books each row as Received minus Sent minus Fee, so a fee goes in
+// only where it leaves the wallet on top of a side: the bitcoin transfer that went in. A token side's
+// fee is the pool's, already inside the rate between the two transfers, and the side that arrived is
+// what arrived. A quoted fee is the pool's too, and never goes in.
+function tradeRow(from: HistoryConversionSide | undefined, to: HistoryConversionSide, markers: CsvMarkers): Row | null {
+  const received = sidePair(to)
+  if (!received) {
+    return null
+  }
+  const sent = sidePair(from)
+  if (!from || !sent) {
+    return { received, markers: [markers.unknownOutgoing], txHash: true }
+  }
+  const fee = from.ticker === null ? sideFee(from) : null
+  return { sent, received, fee, markers: from.quoted ? [markers.quotedOutgoing] : [], txHash: true }
+}
 
 // A conversion is one row, on the leg that arrived. The leg that left is listed only until the SDK
 // links it away, so a row whose own asset is not the side that arrived is that leg, and the trade is
 // stated once, on the other.
 function conversionRow(item: HistoryItem, markers: CsvMarkers): Row | null {
-  const conversion = item.conversion
-  const from = conversion?.from
-  const received = sidePair(conversion?.to)
+  const to = item.conversion?.to
+  const received = sidePair(to)
   const own = ownPair(item)
-  if (!received || (own && own.value.currency !== received.currency)) {
+  if (!to || !received || (own && own.value.currency !== received.currency)) {
     return null
   }
-  const sent = sidePair(from)
-  if (!from || !sent) {
-    return { received, fee: sideFee(conversion?.to), marker: markers.unknownOutgoing }
-  }
-  const quoted = conversion?.quotedFee
-  // A quoted fee names its asset by ticker alone, so it is stated only on the side that ticker names.
-  const quotedFee = quoted && quoted.ticker === from.ticker ? sideFee({ ...from, fee: quoted.amount }) : null
-  const fee = sideFee(from) ?? sideFee(conversion?.to) ?? quotedFee
-  return { sent, received, fee, ...(from.quoted ? { marker: markers.quotedOutgoing } : {}) }
+  return tradeRow(item.conversion?.from, to, markers)
 }
 
-function rowOf(item: HistoryItem, markers: CsvMarkers): Row | null {
-  if (item.direction === 'converted') {
-    return conversionRow(item, markers)
-  }
-  const own = ownPair(item)
+// The payment's own transfer, when it completed.
+function paymentRow(item: HistoryItem): Row | null {
+  const own = item.status === 'complete' ? ownPair(item) : null
   if (!own) {
     return null
   }
   // A receive's amount is what arrived, and Koinly would take a fee off it again.
-  return item.direction === 'sent' ? { sent: own.value, fee: own.fee } : { received: own.value }
+  return item.direction === 'sent'
+    ? { sent: own.value, fee: own.fee, markers: [], txHash: true }
+    : { received: own.value, markers: [], txHash: true }
+}
+
+// A send funded by a conversion is the conversion and then the send; a receive stable balance
+// converted is the receive and then the conversion. Each step row is a trade of its own, so the file
+// balances per currency the way the transfers did.
+function rowsOf(item: HistoryItem, markers: CsvMarkers): Row[] {
+  if (item.direction === 'converted') {
+    const row = conversionRow(item, markers)
+    return row ? [row] : []
+  }
+  const step = deliveredStep(item)
+  const traded = step ? tradeRow(step.from, step.to, markers) : null
+  const stepRow = traded && {
+    ...traded,
+    markers: [...traded.markers, markers.conversionInPayment],
+    txHash: false,
+  }
+  const own = paymentRow(item)
+  const rows = item.direction === 'sent' ? [stepRow, own] : [own, stepRow]
+  return rows.filter((row): row is Row => row !== null)
 }
 
 // UTC, as Koinly reads it: YYYY-MM-DD HH:mm:ss.
@@ -184,13 +240,9 @@ export function csvField(value: string): string {
   return quote ? `"${guarded.replace(/"/g, '""')}"` : guarded
 }
 
-function description(item: HistoryItem, marker: string | undefined): string {
-  const own = item.note ?? item.description ?? ''
-  const base = own.trim()
-  if (!marker) {
-    return base
-  }
-  return base ? `${base}; ${marker}` : marker
+function description(item: HistoryItem, markers: string[]): string {
+  const own = (item.note ?? item.description ?? '').trim()
+  return [own, ...markers].filter(Boolean).join('; ')
 }
 
 function line(fields: string[]): string {
@@ -202,26 +254,24 @@ export function historyCsv(items: HistoryItem[], markers: CsvMarkers): string {
   const lines = [CSV_HEADER.join(',')]
   const kept = items.filter(item => exportStatus(item) === 'complete').sort((a, b) => a.timestamp - b.timestamp)
   for (const item of kept) {
-    const row = rowOf(item, markers)
-    if (!row || (!row.sent && !row.received)) {
-      continue
+    for (const row of rowsOf(item, markers)) {
+      lines.push(
+        line([
+          utc(item.timestamp),
+          row.sent?.amount ?? '',
+          row.sent?.currency ?? '',
+          row.received?.amount ?? '',
+          row.received?.currency ?? '',
+          row.fee?.amount ?? '',
+          row.fee?.currency ?? '',
+          '',
+          '',
+          '',
+          description(item, row.markers),
+          row.txHash ? item.txId ?? item.paymentHash ?? item.transferRef ?? '' : '',
+        ]),
+      )
     }
-    lines.push(
-      line([
-        utc(item.timestamp),
-        row.sent?.amount ?? '',
-        row.sent?.currency ?? '',
-        row.received?.amount ?? '',
-        row.received?.currency ?? '',
-        row.fee?.amount ?? '',
-        row.fee?.currency ?? '',
-        '',
-        '',
-        '',
-        description(item, row.marker),
-        item.txId ?? item.paymentHash ?? item.transferRef ?? '',
-      ]),
-    )
   }
   return `${lines.join('\r\n')}\r\n`
 }

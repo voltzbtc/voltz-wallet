@@ -296,6 +296,7 @@
       "empty": "エクスポートできる完了済みの支払いはまだありません。",
       "quotedOutgoing": "送った額は見積もりの値",
       "unknownOutgoing": "送った額は不明",
+      "conversionInPayment": "この支払いの中の変換",
       "shareFailed": "ファイルを共有できませんでした。もう一度お試しください。"
     }
   },
