@@ -2997,7 +2997,15 @@ export async function sparkSendBatch(handle: string, street: StreetOptions = {})
     lines: batch.orders,
   }
   const payments = await sending(async () => {
-    await noteBatchInFlight(record)
+    try {
+      await noteBatchInFlight(record)
+    } catch (cause) {
+      // A write can land and then fail its sync; nothing is sent, so its record must not show a doubt.
+      if (!(cause instanceof BatchInDoubt)) {
+        await clearBatch(walletId, record).catch(() => false)
+      }
+      throw cause
+    }
     let reached = false
     try {
       const sdk = await signerFreeOfExit()

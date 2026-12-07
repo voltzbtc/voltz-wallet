@@ -39,6 +39,7 @@ import { getActiveWalletId } from '../src/wallet/walletRegistry'
 import { USDB } from '../src/wallet/tokens'
 import { installKeychainStore, type KeychainStore } from './support/keychainStore'
 import { planOf } from './support/exitFixtures'
+import NativeVoltzDurable from '../specs/NativeVoltzDurable'
 
 // The batch path in spark.ts, over the SDK mock: what reaches prepareSendBatch and sendBatch, what is
 // written before, and what the answer is called.
@@ -82,6 +83,7 @@ const sdk = (jest.requireMock('@breeztech/breez-sdk-spark-react-native') as { __
   .__sdkInstance
 
 const MNEMONIC = `${'abandon '.repeat(11)}about`
+const Durable = NativeVoltzDurable as NonNullable<typeof NativeVoltzDurable>
 const TOKEN = USDB.identifier
 const SETTING = 'com.voltz.wallet.street'
 const LEDGER = 'com.voltz.wallet.street.ledger'
@@ -302,6 +304,14 @@ describe('the send', () => {
       )
     await expect(sparkSendBatch(handle)).rejects.toThrow('ENOSPC')
     expect(sdk.sendBatch).not.toHaveBeenCalled()
+  })
+
+  it('leaves no doubt behind a record that landed and then failed its sync (I2)', async () => {
+    const handle = await prepared()
+    jest.spyOn(Durable, 'syncDirectory').mockRejectedValueOnce(new Error('EIO'))
+    await expect(sparkSendBatch(handle)).rejects.toThrow('EIO')
+    expect(sdk.sendBatch).not.toHaveBeenCalled()
+    expect(await readBatchInDoubt('primary')).toEqual({ kind: 'none' })
   })
 
   it('calls sendBatch once, and keeps the batch in doubt after an error that proves nothing (I1, I2)', async () => {
