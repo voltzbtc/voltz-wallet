@@ -63,6 +63,68 @@ export class ReceiveHeldByExit extends Error {
   }
 }
 
+// A batch of the wallet was sent and its outcome is not known, so no other batch is prepared or paid
+// from it until the person resolves that one (batchInDoubt.ts). Nothing reached the SDK.
+export class BatchInDoubt extends Error {
+  constructor() {
+    super('a batch of this wallet is in doubt')
+    this.name = 'BatchInDoubt'
+  }
+}
+
+// What spark.ts throws when `sendBatch` failed in any way that does not prove nothing went out. A token
+// transfer has no idempotency key, so the same list sent again may pay everyone twice; the record of
+// the batch stays until its payments are found or the person starts over. `underlying` is the SDK's
+// error, for logs by its kind only (errorKind), never for a screen.
+export class BatchOutcomeUnknown extends Error {
+  readonly underlying: unknown
+
+  constructor(underlying: unknown) {
+    super('batch outcome unknown')
+    this.name = 'BatchOutcomeUnknown'
+    this.underlying = underlying
+  }
+}
+
+// What spark.ts throws when the SDK's prepare resolved something other than the list. `lines` are the
+// indices the difference names, empty for a count or a total. An `invoice` is a line a batch cannot
+// pay. Nothing was sent.
+export class BatchMismatch extends Error {
+  readonly kind: 'count' | 'invoice' | 'destination' | 'amount' | 'token' | 'total'
+  readonly lines: number[]
+
+  constructor(kind: BatchMismatch['kind'], lines: number[]) {
+    super(`batch prepare differs from the list: ${kind}`)
+    this.name = 'BatchMismatch'
+    this.kind = kind
+    this.lines = lines
+  }
+}
+
+// What spark.ts throws when the SDK's prepare refused lines by their text. Nothing was sent.
+export class BatchLinesRefused extends Error {
+  readonly lines: number[]
+
+  constructor(lines: number[]) {
+    super('batch lines refused by the prepare')
+    this.name = 'BatchLinesRefused'
+    this.lines = lines
+  }
+}
+
+// What spark.ts throws before a batch's street pass when the balance it would be paid from is not a
+// synced figure (`notSynced`) or is below the total (`over`). Nothing was noted or sent, and the
+// prepared batch is kept.
+export class BatchNotReady extends Error {
+  readonly reason: 'notSynced' | 'over'
+
+  constructor(reason: 'notSynced' | 'over') {
+    super(`batch cannot be paid now: ${reason}`)
+    this.name = 'BatchNotReady'
+    this.reason = reason
+  }
+}
+
 // What spark.ts throws when a name read has not answered within its limit, which says nothing about
 // the name. Only the LNURL step reaches a screen with it, since Classify and the review catch it.
 export class SparkNameReadTimeout extends Error {

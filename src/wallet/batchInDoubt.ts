@@ -1,0 +1,164 @@
+import RNFS from 'react-native-fs'
+import {
+  isUnreadableFile,
+  readDurable,
+  removeDurable,
+  serialQueue,
+  setAside,
+  writeDurable,
+} from './durableFile'
+import { BatchInDoubt } from './errors'
+
+/**
+ * The batch a wallet sent without learning how it ended, one file per wallet. This module is its only
+ * writer.
+ *
+ * A token transfer has no idempotency key (the binding's own note on `sendBatch`), so a batch whose
+ * send failed in any way but a proven refusal may have gone out, and paying the list again may pay
+ * everyone twice. The record goes to disk before `sendBatch` is called and leaves only when the
+ * outcome is known or the person starts over, so a process killed mid send still finds it, and while
+ * it stands no new batch is prepared or paid from that wallet.
+ */
+
+const VERSION = 1
+
+export type BatchInDoubtLine = { address: string; amount: bigint }
+
+export type BatchInDoubtRecord = {
+  walletId: string
+  /** Unix seconds, taken just before the send. */
+  at: number
+  tokenIdentifier: string
+  total: bigint
+  lines: BatchInDoubtLine[]
+}
+
+type Stored = {
+  version: number
+  walletId: string
+  at: number
+  tokenIdentifier: string
+  total: string
+  lines: { address: string; amount: string }[]
+}
+
+const DECIMAL = /^[0-9]+$/
+
+const isStored = (value: unknown): boolean => {
+  const v = value as Partial<Stored> | null
+  return (
+    typeof v === 'object' &&
+    v !== null &&
+    v.version === VERSION &&
+    typeof v.walletId === 'string' &&
+    typeof v.at === 'number' &&
+    Number.isFinite(v.at) &&
+    typeof v.tokenIdentifier === 'string' &&
+    v.tokenIdentifier !== '' &&
+    typeof v.total === 'string' &&
+    DECIMAL.test(v.total) &&
+    Array.isArray(v.lines) &&
+    v.lines.length > 0 &&
+    v.lines.every(
+      line =>
+        typeof line === 'object' &&
+        line !== null &&
+        typeof line.address === 'string' &&
+        typeof line.amount === 'string' &&
+        DECIMAL.test(line.amount),
+    )
+  )
+}
+
+const pathOf = (walletId: string): string =>
+  `${RNFS.DocumentDirectoryPath}/batch-in-doubt-${encodeURIComponent(walletId)}.json`
+
+const serial = serialQueue()
+
+const toStored = (record: BatchInDoubtRecord): Stored => ({
+  version: VERSION,
+  walletId: record.walletId,
+  at: record.at,
+  tokenIdentifier: record.tokenIdentifier,
+  total: record.total.toString(),
+  lines: record.lines.map(line => ({ address: line.address, amount: line.amount.toString() })),
+})
+
+const fromStored = (stored: Stored): BatchInDoubtRecord => ({
+  walletId: stored.walletId,
+  at: stored.at,
+  tokenIdentifier: stored.tokenIdentifier,
+  total: BigInt(stored.total),
+  lines: stored.lines.map(line => ({ address: line.address, amount: BigInt(line.amount) })),
+})
+
+/**
+ * `torn` when the file's bytes cannot be read, or name another wallet, which no caller may take for no
+ * batch in doubt; a read the platform refuses rejects with its own error, which is no answer either.
+ */
+export type BatchInDoubtRead =
+  | { kind: 'none' }
+  | { kind: 'doubt'; record: BatchInDoubtRecord }
+  | { kind: 'torn' }
+
+async function readIn(walletId: string): Promise<BatchInDoubtRead> {
+  let stored: Stored | null
+  try {
+    stored = (await readDurable(pathOf(walletId), isStored)) as Stored | null
+  } catch (cause) {
+    if (isUnreadableFile(cause)) {
+      return { kind: 'torn' }
+    }
+    throw cause
+  }
+  if (stored === null) {
+    return { kind: 'none' }
+  }
+  return stored.walletId === walletId
+    ? { kind: 'doubt', record: fromStored(stored) }
+    : { kind: 'torn' }
+}
+
+export function readBatchInDoubt(walletId: string): Promise<BatchInDoubtRead> {
+  return serial(() => readIn(walletId))
+}
+
+/**
+ * Writes the record of a batch about to be sent. Throws `BatchInDoubt` when a record already stands,
+ * readable or not, and rejects when the read or the write fails; either way the caller sends nothing.
+ * The check and the write are one turn of the queue, so two sends never both write.
+ */
+export function noteBatchInFlight(record: BatchInDoubtRecord): Promise<void> {
+  return serial(async () => {
+    const current = await readIn(record.walletId)
+    if (current.kind !== 'none') {
+      throw new BatchInDoubt()
+    }
+    await writeDurable(pathOf(record.walletId), JSON.stringify(toStored(record)), isStored)
+  })
+}
+
+/**
+ * Takes the record away once the batch's outcome is known, or the person starts over. A file that
+ * cannot be read is set aside rather than deleted, so its bytes stay.
+ */
+export function clearBatch(walletId: string): Promise<void> {
+  return serial(async () => {
+    const path = pathOf(walletId)
+    try {
+      await readDurable(path, isStored)
+    } catch (cause) {
+      if (isUnreadableFile(cause)) {
+        await setAside(path)
+        return
+      }
+      throw cause
+    }
+    await removeDurable(path)
+  })
+}
+
+/** Drops the wallet's record, for a wallet being removed. */
+export function forgetBatchInDoubt(walletId: string): Promise<void> {
+  return serial(() => removeDurable(pathOf(walletId)))
+}

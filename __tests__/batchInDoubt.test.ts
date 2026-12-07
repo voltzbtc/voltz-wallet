@@ -1,0 +1,134 @@
+import RNFS from 'react-native-fs'
+import {
+  clearBatch,
+  forgetBatchInDoubt,
+  noteBatchInFlight,
+  readBatchInDoubt,
+  type BatchInDoubtRecord,
+} from '../src/wallet/batchInDoubt'
+import { BatchInDoubt } from '../src/wallet/errors'
+
+const PATH = '/mock/Documents/batch-in-doubt-primary.json'
+
+const record = (walletId = 'primary'): BatchInDoubtRecord => ({
+  walletId,
+  at: 1_765_000_000,
+  tokenIdentifier: 'btkn1usdb',
+  // Past 2^53, so a Number anywhere on the way would change it.
+  total: 18_000_000_000_000_000_001n,
+  lines: [
+    { address: 'spark1aaa', amount: 9_000_000_000_000_000_000n },
+    { address: 'spark1bbb', amount: 9_000_000_000_000_000_001n },
+  ],
+})
+
+beforeEach(() => {
+  ;(RNFS as unknown as { __reset: () => void }).__reset()
+  jest.restoreAllMocks()
+})
+
+test('nothing is in doubt for a wallet that never sent a batch', async () => {
+  expect(await readBatchInDoubt('primary')).toEqual({ kind: 'none' })
+})
+
+test('a batch noted in flight is read back exactly, per wallet', async () => {
+  await noteBatchInFlight(record())
+
+  expect(await readBatchInDoubt('primary')).toEqual({ kind: 'doubt', record: record() })
+  expect(await readBatchInDoubt('other')).toEqual({ kind: 'none' })
+  expect(JSON.parse(await RNFS.readFile(PATH, 'utf8')).total).toBe('18000000000000000001')
+})
+
+// I2: the record is on disk, so a new process (fresh modules over the same files) still finds it.
+test('a batch in doubt survives a restart', async () => {
+  await noteBatchInFlight(record())
+
+  await jest.isolateModulesAsync(async () => {
+    jest.doMock('react-native-fs', () => ({ __esModule: true, default: RNFS }))
+    const fresh =
+      require('../src/wallet/batchInDoubt') as typeof import('../src/wallet/batchInDoubt')
+    expect(await fresh.readBatchInDoubt('primary')).toEqual({ kind: 'doubt', record: record() })
+  })
+})
+
+test('a second batch cannot be noted while one is in doubt, nor over a torn record', async () => {
+  await noteBatchInFlight(record())
+  await expect(noteBatchInFlight({ ...record(), at: 1_765_000_100 })).rejects.toBeInstanceOf(
+    BatchInDoubt,
+  )
+  expect(await readBatchInDoubt('primary')).toEqual({ kind: 'doubt', record: record() })
+
+  await RNFS.writeFile(
+    '/mock/Documents/batch-in-doubt-torn.json',
+    '{"version":1,"walletId":"torn","li',
+    'utf8',
+  )
+  await expect(noteBatchInFlight(record('torn'))).rejects.toBeInstanceOf(BatchInDoubt)
+})
+
+test('two batches noted at once: one is written and the other refused', async () => {
+  const results = await Promise.allSettled([
+    noteBatchInFlight(record()),
+    noteBatchInFlight({ ...record(), at: 1 }),
+  ])
+
+  expect(results.map(r => r.status).sort()).toEqual(['fulfilled', 'rejected'])
+  expect(await readBatchInDoubt('primary')).toEqual({ kind: 'doubt', record: record() })
+})
+
+test('a write the disk refuses rejects and leaves nothing noted', async () => {
+  jest.spyOn(RNFS, 'writeFile').mockRejectedValueOnce(new Error('ENOSPC'))
+
+  await expect(noteBatchInFlight(record())).rejects.toThrow('ENOSPC')
+  jest.restoreAllMocks()
+  expect(await readBatchInDoubt('primary')).toEqual({ kind: 'none' })
+})
+
+test('a torn record reads as torn, never as nothing in doubt', async () => {
+  await RNFS.writeFile(PATH, '{"version":1,"walletId":"primary","at":1765', 'utf8')
+  expect(await readBatchInDoubt('primary')).toEqual({ kind: 'torn' })
+})
+
+test('a record that names another wallet reads as torn', async () => {
+  const stored = {
+    version: 1,
+    walletId: 'other',
+    at: 1,
+    tokenIdentifier: 't',
+    total: '1',
+    lines: [{ address: 'a', amount: '1' }],
+  }
+  await RNFS.writeFile(PATH, JSON.stringify(stored), 'utf8')
+  expect(await readBatchInDoubt('primary')).toEqual({ kind: 'torn' })
+})
+
+test('a read the platform refuses rejects rather than answering', async () => {
+  await noteBatchInFlight(record())
+  jest.spyOn(RNFS, 'readFile').mockRejectedValue(new Error('EACCES'))
+
+  await expect(readBatchInDoubt('primary')).rejects.toThrow('EACCES')
+  await expect(noteBatchInFlight(record())).rejects.toThrow('EACCES')
+})
+
+test('clearing takes the record away, and a torn one goes aside with its bytes', async () => {
+  await noteBatchInFlight(record())
+  await clearBatch('primary')
+  expect(await readBatchInDoubt('primary')).toEqual({ kind: 'none' })
+
+  const torn = '{"version":1,"walletId":"primary","li'
+  await RNFS.writeFile(PATH, torn, 'utf8')
+  await clearBatch('primary')
+  expect(await readBatchInDoubt('primary')).toEqual({ kind: 'none' })
+  expect(await RNFS.readFile(`${PATH}.unreadable`, 'utf8')).toBe(torn)
+})
+
+test("forgetting a wallet's record leaves every other wallet's", async () => {
+  await noteBatchInFlight(record('primary'))
+  await noteBatchInFlight(record('other'))
+
+  await forgetBatchInDoubt('primary')
+
+  expect(await RNFS.exists(PATH)).toBe(false)
+  expect(await readBatchInDoubt('primary')).toEqual({ kind: 'none' })
+  expect(await readBatchInDoubt('other')).toEqual({ kind: 'doubt', record: record('other') })
+})

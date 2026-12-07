@@ -332,7 +332,7 @@ describe('the review matches what the SDK resolved (I5)', () => {
       },
       [],
     ],
-    // Two lines swapped: each address meets the other's line.
+    // With two lines swapped, each address meets the other's line.
     [
       'destination',
       r => {
