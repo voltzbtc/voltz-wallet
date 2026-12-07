@@ -293,6 +293,23 @@ describe('the note module reaches only the disk (I4)', () => {
   })
 })
 
+// The export's text goes only into the file the person shares, so the module that writes it is pure:
+// no disk, no network, no gateway, no spend (I4).
+describe('the CSV module reaches nothing (I4)', () => {
+  const source = readFileSync(join(__dirname, '..', 'src', 'wallet', 'historyCsv.ts'), 'utf8')
+
+  test('imports only the history types and the known tokens', () => {
+    const imports = [...source.matchAll(/from '([^']+)'/g)].map(match => match[1]).sort()
+    expect(imports).toEqual(['./payment', './tokens'])
+    expect(source).toMatch(/import type \{[^}]*\} from '\.\/payment'/)
+  })
+
+  test('calls no network and no SDK, gateway or spend function', () => {
+    expect(source).not.toMatch(/\bfetch\(|XMLHttpRequest|WebSocket|require\(|import\(/)
+    expect(source).not.toMatch(/\bspark[A-Z]\w*\(|gateway|Gateway/)
+  })
+})
+
 // The receipt goes to another person and the note is private text, so neither the receipt's model
 // nor its drawing reads it.
 describe('the receipt never reads a note', () => {

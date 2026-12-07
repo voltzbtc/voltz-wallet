@@ -26,8 +26,9 @@ const FILE = `${RNFS.DocumentDirectoryPath}/conversion-notes.json`
 export const MAX_NOTES_PER_WALLET = 200
 
 // `ticker` null is Bitcoin. Amounts stay in base units with their decimals, so each side converts by
-// its own asset when it is drawn.
-type NoteAsset = { ticker: string | null; decimals: number }
+// its own asset when it is drawn. `identifier` names a token, the one thing that says which token a
+// ticker is; notes kept before it existed have none.
+type NoteAsset = { ticker: string | null; decimals: number; identifier?: string }
 type NoteAmount = NoteAsset & { baseUnits: string }
 
 export type ConversionNote = { from: NoteAmount; to: NoteAsset; fee: NoteAmount }
@@ -49,7 +50,8 @@ const isAsset = (value: unknown): value is NoteAsset => {
     asset !== null &&
     (asset.ticker === null || typeof asset.ticker === 'string') &&
     Number.isInteger(asset.decimals) &&
-    asset.decimals >= 0
+    asset.decimals >= 0 &&
+    (asset.identifier === undefined || typeof asset.identifier === 'string')
   )
 }
 
@@ -124,6 +126,10 @@ async function notesFor(walletId: string): Promise<Record<string, unknown>> {
   }
 }
 
+// A token side takes the identifier the note kept, so a reader that names tokens by identifier can.
+const idOf = (asset: NoteAsset): { assetId?: string } =>
+  asset.ticker !== null && asset.identifier !== undefined ? { assetId: asset.identifier } : {}
+
 const figure = (amount: NoteAmount): string => formatBaseUnitsExact(BigInt(amount.baseUnits), amount.decimals)
 
 // The note fills only what the SDK left out, field by field, and a row that names another asset than
@@ -138,14 +144,16 @@ export function withConversionNote(item: HistoryItem, note: ConversionNote | und
     return item
   }
   const left: HistoryConversionSide =
-    from?.amount !== undefined ? from : { ...from, ticker: note.from.ticker, amount: figure(note.from), quoted: true }
+    from?.amount !== undefined
+      ? from
+      : { ...idOf(note.from), ...from, ticker: note.from.ticker, amount: figure(note.from), quoted: true }
   const feeKnown = from?.fee !== undefined || to?.fee !== undefined || BigInt(note.fee.baseUnits) === 0n
   return {
     ...item,
     conversion: {
       ...conversion,
       from: left,
-      to: to ?? { ticker: note.to.ticker },
+      to: to ?? { ...idOf(note.to), ticker: note.to.ticker },
       ...(feeKnown ? {} : { quotedFee: { ticker: note.fee.ticker, amount: figure(note.fee) } }),
     },
   }

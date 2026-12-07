@@ -4150,7 +4150,7 @@ function noteConversion(
     if (!meta) {
       throw new Error('token not known')
     }
-    const token = { ticker: meta.ticker, decimals: meta.decimals }
+    const token = { ticker: meta.ticker, decimals: meta.decimals, identifier: tokenId }
     const bitcoin = { ticker: null, decimals: 0 }
     const [from, to] = fromBitcoin ? [bitcoin, token] : [token, bitcoin]
     await keepConversionNote(
