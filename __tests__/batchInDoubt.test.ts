@@ -164,6 +164,24 @@ test('while a send is under way only its own ticket clears the record', async ()
   endBatchSend(second)
 })
 
+// The mark lives in memory and dies with the process: a killed app leaves its record standing, never a
+// lock that refuses every clear for good.
+test('a send under way when the process dies leaves the record, and a new process clears it', async () => {
+  const ticket = await noteBatchInFlight(record())
+  expect(await clearBatch('primary', record())).toBe(false)
+
+  await jest.isolateModulesAsync(async () => {
+    jest.doMock('react-native-fs', () => ({ __esModule: true, default: RNFS }))
+    const fresh =
+      require('../src/wallet/batchInDoubt') as typeof import('../src/wallet/batchInDoubt')
+    expect(fresh.batchSendUnderWay('primary')).toBe(false)
+    expect(await fresh.readBatchInDoubt('primary')).toEqual({ kind: 'doubt', record: record() })
+    expect(await fresh.clearBatch('primary', record())).toBe(true)
+    expect(await fresh.readBatchInDoubt('primary')).toEqual({ kind: 'none' })
+  })
+  endBatchSend(ticket)
+})
+
 test('a note that fails leaves no send under way', async () => {
   jest.spyOn(RNFS, 'writeFile').mockRejectedValueOnce(new Error('ENOSPC'))
   await expect(noteBatchInFlight(record())).rejects.toThrow('ENOSPC')
