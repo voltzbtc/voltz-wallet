@@ -117,6 +117,7 @@ import {
   type ReceiveLanding,
 } from './crossChain'
 import { conversionNotesEra, keepConversionNote, withConversionNotes } from './conversionNotes'
+import { withPaymentNotes } from './paymentNotes'
 import { formatBaseUnitsExact, toBaseUnitsExact } from './sparkConvert'
 import { parseZap } from './history'
 import type {
@@ -4694,8 +4695,35 @@ function sparkPaymentToHistory(p: Payment): HistoryItem {
 export async function sparkGetPayment(paymentId: string): Promise<HistoryItem> {
   const walletId = connectedWalletId
   const res = await requireSdk().getPayment({ paymentId })
-  const [item] = await withConversionNotes([sparkPaymentToHistory(res.payment)], walletId)
+  const items = await withConversionNotes([sparkPaymentToHistory(res.payment)], walletId)
+  const [item] = await withNotesOf(items, walletId)
   return item
+}
+
+/**
+ * The wallet whose payment notes may be read or written now: the connected one, and only while it is
+ * the session's active wallet. Null otherwise, so the decoy session, with the SDK still on the wallet
+ * before it, never reaches another wallet's notes.
+ */
+export async function sparkNotesWalletId(): Promise<string | null> {
+  const walletId = connectedWalletId
+  if (walletId === null) {
+    return null
+  }
+  return (await getActiveWalletId()) === walletId ? walletId : null
+}
+
+// The notes of the wallet the rows were read from, when it is still the session's active one. A read
+// that fails leaves the rows without notes and never fails the list.
+async function withNotesOf(items: HistoryItem[], walletId: string | null): Promise<HistoryItem[]> {
+  if (walletId === null) {
+    return items
+  }
+  try {
+    return (await getActiveWalletId()) === walletId ? await withPaymentNotes(items, walletId) : items
+  } catch {
+    return items
+  }
 }
 
 export type HistoryAssetFilter = 'bitcoin' | { tokenIdentifier: string }
@@ -4727,7 +4755,7 @@ export async function sparkListHistory(
     limit,
     sortAscending: undefined,
   })
-  return withConversionNotes(res.payments.map(sparkPaymentToHistory), walletId)
+  return withNotesOf(await withConversionNotes(res.payments.map(sparkPaymentToHistory), walletId), walletId)
 }
 
 export async function sparkSyncWallet(): Promise<void> {

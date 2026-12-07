@@ -24,6 +24,7 @@ import {
 } from '../src/wallet/wallet'
 import { saveDollarMode } from '../src/wallet/settings'
 import { keepConversionNote } from '../src/wallet/conversionNotes'
+import { readNote, setNote } from '../src/wallet/paymentNotes'
 import { notePendingSend, readPendingSends } from '../src/wallet/pendingSends'
 import { lastLnAddress, rememberLnAddress } from '../src/wallet/lnAddressMemory'
 import { saveSeedFor, deleteSeedFor, hasSeedFor, savePassphraseFor } from '../src/wallet/seed'
@@ -597,6 +598,22 @@ describe('removeWallet', () => {
     await removeWallet('w_gone', 'fp')
 
     expect(JSON.parse(await RNFS.readFile(`${DOCS}/conversion-notes.json`, 'utf8'))).toEqual({ w_kept: { c2: note } })
+  })
+
+  // I3 of the payment notes: the note is personal text, so nothing of it outlives its wallet.
+  test("drops the removed wallet's payment notes and every copy set aside, and keeps every other wallet's", async () => {
+    const dir = `${DOCS}/payment-notes`
+    await setNote('w_gone', 'pay', 'Pizza with Alice')
+    await setNote('w_kept', 'pay', 'Rent')
+    await RNFS.writeFile(`${dir}/w_gone.json.tmp`, 'partial', 'utf8')
+    await RNFS.writeFile(`${dir}/w_gone.json.unreadable`, 'torn', 'utf8')
+    await RNFS.writeFile(`${dir}/w_gone.json.tmp.unreadable-1`, 'torn copy', 'utf8')
+
+    await removeWallet('w_gone', 'fp')
+
+    expect((await RNFS.readDir(dir)).map(entry => entry.name)).toEqual(['w_kept.json'])
+    expect(await readNote('w_gone', 'pay')).toBeNull()
+    expect(await readNote('w_kept', 'pay')).toBe('Rent')
   })
 
   test('conversion notes that cannot be cleared are logged, and the removal goes on', async () => {

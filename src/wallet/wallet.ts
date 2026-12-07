@@ -30,6 +30,7 @@ import { clearDeletionMark, clearImportCheck, noteImportCheck } from './deletion
 import { forgetPurchaseAsk } from './recover'
 import { forgetWalletLines } from './releasedLines'
 import { forgetConversionNotes } from './conversionNotes'
+import { forgetPaymentNotes } from './paymentNotes'
 import { forgetLnAddress } from './lnAddressMemory'
 import { forgetDollarInviteSeen, forgetDollarMode } from './settings'
 import { clearDomainFor } from './lnurlDomainPref'
@@ -530,6 +531,9 @@ export async function removeWallet(id: string, fingerprint: string): Promise<voi
   })
   await forgetConversionNotes(id).catch((err: unknown) => {
     console.warn(`conversion notes not cleared on removal: ${(err as Error)?.message ?? String(err)}`)
+  })
+  await forgetPaymentNotes(id).catch((err: unknown) => {
+    console.warn(`payment notes not cleared on removal: ${(err as Error)?.message ?? String(err)}`)
   })
   await clearDomainFor(id).catch((err: unknown) => {
     console.warn(`domain choice not cleared on removal: ${(err as Error)?.message ?? String(err)}`)

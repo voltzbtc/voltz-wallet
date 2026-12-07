@@ -1,0 +1,209 @@
+import RNFS from 'react-native-fs'
+import { isUnreadableFile, readDurable, removeDurable, serialQueue, setAside, writeDurable } from './durableFile'
+import type { HistoryItem } from './payment'
+
+/**
+ * The note a person writes on a payment, kept on this device only, one file per wallet. This module is
+ * its only writer, and nothing here sends a note anywhere: it leaves the device only in a file the
+ * person shares.
+ *
+ * The SDK keeps no note of its own, so the note lives beside the payment, keyed by the payment's id in
+ * the wallet it was written in, and only ever reaches that payment in that wallet.
+ *
+ * The text exists nowhere else, so a torn file is never written over nor read as empty for the next
+ * write: it goes aside, bytes kept, and the wallet starts again with no notes. A read the platform
+ * refuses says nothing about the notes, so it rejects and nothing is written.
+ *
+ * The folder is out of iCloud and computer backups, as the SDK's is (spark.ts): the note is personal
+ * text in the clear. Android backs up nothing (`allowBackup="false"`).
+ */
+
+const VERSION = 1
+
+/** The longest note, in code points. */
+export const NOTE_MAX = 280
+
+type Entry = { text: string; updatedAt: number }
+
+type Stored = { version: number; walletId: string; notes: Record<string, Entry> }
+
+const DIR = `${RNFS.DocumentDirectoryPath}/payment-notes`
+
+const nameOf = (walletId: string): string => `${encodeURIComponent(walletId)}.json`
+
+const pathOf = (walletId: string): string => `${DIR}/${nameOf(walletId)}`
+
+const isEntry = (value: unknown): boolean => {
+  const entry = value as Partial<Entry> | null
+  return (
+    typeof entry === 'object' &&
+    entry !== null &&
+    typeof entry.text === 'string' &&
+    entry.text.length > 0 &&
+    typeof entry.updatedAt === 'number'
+  )
+}
+
+// A file that names another wallet is not this wallet's notes, and reads as torn.
+const validFor =
+  (walletId: string) =>
+  (value: unknown): boolean => {
+    const file = value as Partial<Stored> | null
+    return (
+      typeof file === 'object' &&
+      file !== null &&
+      file.version === VERSION &&
+      file.walletId === walletId &&
+      typeof file.notes === 'object' &&
+      file.notes !== null &&
+      !Array.isArray(file.notes) &&
+      Object.values(file.notes).every(isEntry)
+    )
+  }
+
+const serial = serialQueue()
+
+// How many times a wallet's notes were forgotten this run. A save begun for a wallet that has since
+// been removed belongs to the wallet that left, and written after it would come back to life under
+// whichever wallet takes the id next.
+const forgotten = new Map<string, number>()
+
+export function paymentNotesEra(walletId: string): number {
+  return forgotten.get(walletId) ?? 0
+}
+
+// The wallet's notes, an empty set when none was ever written. A torn file goes aside here, at the read
+// that finds it. A read the platform refuses rejects.
+async function stored(walletId: string): Promise<Record<string, Entry>> {
+  const path = pathOf(walletId)
+  try {
+    const value = (await readDurable(path, validFor(walletId))) as Stored | null
+    return value?.notes ?? {}
+  } catch (err) {
+    if (!isUnreadableFile(err)) {
+      throw err
+    }
+    await setAside(path)
+    return {}
+  }
+}
+
+function textIn(notes: Record<string, Entry>, paymentId: string): string | null {
+  return Object.prototype.hasOwnProperty.call(notes, paymentId) ? notes[paymentId].text : null
+}
+
+/** The text a note is kept as: trimmed, and empty when there is nothing to keep. */
+export function noteText(text: string): string {
+  return text.trim()
+}
+
+/** A note's length as the limit counts it, in code points, so an emoji counts once. */
+export function noteLength(text: string): number {
+  return Array.from(text).length
+}
+
+/** The text cut to the limit, for a field that must never hold more than can be kept. */
+export function capNote(text: string): string {
+  const points = Array.from(text)
+  return points.length <= NOTE_MAX ? text : points.slice(0, NOTE_MAX).join('')
+}
+
+export class NoteTooLong extends Error {
+  constructor() {
+    super(`a note holds at most ${NOTE_MAX} characters`)
+    this.name = 'NoteTooLong'
+  }
+}
+
+/** The note on the payment, or null for none. Rejects when the platform refuses the read. */
+export function readNote(walletId: string, paymentId: string): Promise<string | null> {
+  return serial(async () => textIn(await stored(walletId), paymentId))
+}
+
+/** Every note of the wallet, for a list. Any failure answers none, so a list never fails over a note. */
+export async function notesFor(walletId: string): Promise<Record<string, string>> {
+  try {
+    const notes = await serial(() => stored(walletId))
+    return Object.fromEntries(Object.entries(notes).map(([id, entry]) => [id, entry.text]))
+  } catch {
+    return {}
+  }
+}
+
+/**
+ * Keeps the text as the payment's note, or removes the note when the text is empty once trimmed.
+ * Rejects when it could not be kept, which includes a read the platform refuses, so nothing is written
+ * over notes it could not read. `era` is the wallet's when the editing began; a save for a wallet
+ * removed since then writes nothing.
+ */
+export function setNote(
+  walletId: string,
+  paymentId: string,
+  text: string,
+  era = paymentNotesEra(walletId),
+): Promise<void> {
+  const kept = noteText(text)
+  if (noteLength(kept) > NOTE_MAX) {
+    return Promise.reject(new NoteTooLong())
+  }
+  return serial(async () => {
+    if (era !== paymentNotesEra(walletId)) {
+      return
+    }
+    const path = pathOf(walletId)
+    const notes = { ...(await stored(walletId)) }
+    if (kept.length === 0) {
+      if (textIn(notes, paymentId) === null) {
+        return
+      }
+      delete notes[paymentId]
+    } else {
+      notes[paymentId] = { text: kept, updatedAt: Date.now() }
+    }
+    if (Object.keys(notes).length === 0) {
+      await removeDurable(path)
+      return
+    }
+    // On every write, so a folder an earlier version made is taken out of backups too.
+    await RNFS.mkdir(DIR, { NSURLIsExcludedFromBackupKey: true })
+    const file: Stored = { version: VERSION, walletId, notes }
+    await writeDurable(path, JSON.stringify(file), validFor(walletId))
+  })
+}
+
+const escaped = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/**
+ * Drops the wallet's notes, for a wallet being removed: the file, its temporary copy, and every copy
+ * set aside for it, and nothing of any other wallet.
+ */
+export function forgetPaymentNotes(walletId: string): Promise<void> {
+  forgotten.set(walletId, paymentNotesEra(walletId) + 1)
+  return serial(async () => {
+    // No folder is no note ever written, and a directory that is not there cannot be synced.
+    if (!(await RNFS.exists(DIR))) {
+      return
+    }
+    await removeDurable(pathOf(walletId))
+    // The names `setAside` gives: `<file>.unreadable` and `<file>.tmp.unreadable`, each with `-<ms>`
+    // when the plain name was taken.
+    const aside = new RegExp(`^${escaped(nameOf(walletId))}(\\.tmp)?\\.unreadable(-\\d+)?$`)
+    for (const entry of await RNFS.readDir(DIR)) {
+      if (aside.test(entry.name)) {
+        await removeDurable(`${DIR}/${entry.name}`)
+      }
+    }
+  })
+}
+
+/** The rows with their notes, read from the wallet they were listed from. Null names no wallet. */
+export async function withPaymentNotes(items: HistoryItem[], walletId: string | null): Promise<HistoryItem[]> {
+  if (walletId === null || items.length === 0) {
+    return items
+  }
+  const notes = await notesFor(walletId)
+  return items.map(item => {
+    const note = Object.prototype.hasOwnProperty.call(notes, item.id) ? notes[item.id] : undefined
+    return note ? { ...item, note } : item
+  })
+}

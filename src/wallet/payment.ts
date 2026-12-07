@@ -114,4 +114,7 @@ export type HistoryItem = {
   // Present on a cross-chain send: where the leg past Spark stands, which the send's own status does
   // not say. The Spark side can be final while this is still pending or was refunded.
   delivery?: HistoryConversionStatus
+  // What the person wrote on this payment, kept on this device only (paymentNotes.ts). Private text,
+  // so it never reaches a receipt.
+  note?: string
 }
