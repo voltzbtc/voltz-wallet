@@ -697,7 +697,7 @@
     "paid_other": "Dibayarkan ke {{count}} orang",
     "onItsWay_other": "Dalam perjalanan ke {{count}} orang",
     "unknownTitle": "Kami tidak tahu apakah pembayaran ini terkirim",
-    "unknownSubtitle_other": "Koneksi terputus saat membayar {{amount}} ke {{count}} orang.",
+    "unknownSubtitle_other": "Pembayaran {{amount}} ke {{count}} orang tidak dapat dikonfirmasi.",
     "unknownNotice_other": "Membayar daftar ini lagi bisa membayar orang-orang ini dua kali. Cek Riwayat dulu: jika {{count}} pembayaran ada di sana, berarti sudah terkirim.",
     "unknownTorn": "Pembayaran dari dompet ini mungkin sudah terkirim, dan daftarnya tidak bisa dibaca. Membayar lagi bisa membayar dua kali. Cek Riwayat dulu.",
     "seeHistory": "Lihat Riwayat",

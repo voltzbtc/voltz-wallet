@@ -697,7 +697,7 @@
     "paid_other": "{{count}}人に支払いました",
     "onItsWay_other": "{{count}}人へ送信中",
     "unknownTitle": "この支払いが送られたかわかりません",
-    "unknownSubtitle_other": "{{count}}人に{{amount}}を支払う途中で、接続が切れました。",
+    "unknownSubtitle_other": "{{count}}人への{{amount}}の支払いを確認できませんでした。",
     "unknownNotice_other": "このリストをもう一度支払うと、同じ人に二重に支払うおそれがあります。先に履歴を見てください。{{count}}件の支払いがそこにあれば、送られています。",
     "unknownTorn": "このウォレットからの支払いが送られた可能性があり、そのリストは読み取れませんでした。もう一度支払うと二重払いになるおそれがあります。先に履歴を見てください。",
     "seeHistory": "履歴を見る",
