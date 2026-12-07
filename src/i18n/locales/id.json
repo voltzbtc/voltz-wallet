@@ -704,7 +704,8 @@
     "startOver": "Mulai ulang",
     "startOverTitle": "Mulai ulang?",
     "startOverBody_other": "Jika pembayaran pertama terkirim, {{count}} orang ini dibayar dua kali. Mulai ulang hanya jika Riwayat tidak punya satu pun dari {{count}} pembayaran itu.",
-    "startOverTorn": "Jika pembayaran pertama terkirim, membayar lagi berarti membayar dua kali. Mulai ulang hanya jika Riwayat tidak memilikinya."
+    "startOverTorn": "Jika pembayaran pertama terkirim, membayar lagi berarti membayar dua kali. Mulai ulang hanya jika Riwayat tidak memilikinya.",
+    "balanceFailed": "Saldo tidak dapat dibaca. Coba lagi."
   },
   "errors": {
     "insufficientFunds": "Saldo tidak cukup untuk menyelesaikan.",

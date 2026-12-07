@@ -738,7 +738,8 @@
     "startOverBody_one": "Se il primo pagamento è partito, {{count}} persona viene pagata due volte. Ricomincia solo se la Cronologia non ha il {{count}} pagamento.",
     "startOverBody_many": "Se il primo pagamento è partito, queste {{count}} persone vengono pagate due volte. Ricomincia solo se la Cronologia non ha nessuno dei {{count}} pagamenti.",
     "startOverBody_other": "Se il primo pagamento è partito, queste {{count}} persone vengono pagate due volte. Ricomincia solo se la Cronologia non ha nessuno dei {{count}} pagamenti.",
-    "startOverTorn": "Se il primo pagamento è partito, pagare di nuovo paga due volte. Ricomincia solo se la Cronologia non lo ha."
+    "startOverTorn": "Se il primo pagamento è partito, pagare di nuovo paga due volte. Ricomincia solo se la Cronologia non lo ha.",
+    "balanceFailed": "Impossibile leggere il saldo. Riprova."
   },
   "errors": {
     "insufficientFunds": "Saldo insufficiente per completare.",

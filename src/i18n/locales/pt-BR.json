@@ -738,7 +738,8 @@
     "startOverBody_one": "Se o primeiro pagamento saiu, {{count}} pessoa é paga duas vezes. Só comece de novo se o Histórico não tiver o {{count}} pagamento.",
     "startOverBody_many": "Se o primeiro pagamento saiu, estas {{count}} pessoas são pagas duas vezes. Só comece de novo se o Histórico não tiver nenhum dos {{count}} pagamentos.",
     "startOverBody_other": "Se o primeiro pagamento saiu, estas {{count}} pessoas são pagas duas vezes. Só comece de novo se o Histórico não tiver nenhum dos {{count}} pagamentos.",
-    "startOverTorn": "Se o primeiro pagamento saiu, pagar de novo paga duas vezes. Só comece de novo se o Histórico não o tiver."
+    "startOverTorn": "Se o primeiro pagamento saiu, pagar de novo paga duas vezes. Só comece de novo se o Histórico não o tiver.",
+    "balanceFailed": "Não foi possível ler o saldo. Tente de novo."
   },
   "errors": {
     "insufficientFunds": "Saldo insuficiente para concluir.",

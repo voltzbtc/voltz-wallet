@@ -738,7 +738,8 @@
     "startOverBody_one": "Si le premier paiement est parti, {{count}} personne est payée deux fois. Ne recommencez que si l'Historique n'a pas le {{count}} paiement.",
     "startOverBody_many": "Si le premier paiement est parti, ces {{count}} personnes sont payées deux fois. Ne recommencez que si l'Historique n'a aucun des {{count}} paiements.",
     "startOverBody_other": "Si le premier paiement est parti, ces {{count}} personnes sont payées deux fois. Ne recommencez que si l'Historique n'a aucun des {{count}} paiements.",
-    "startOverTorn": "Si le premier paiement est parti, payer de nouveau paie deux fois. Ne recommencez que si l'Historique ne l'a pas."
+    "startOverTorn": "Si le premier paiement est parti, payer de nouveau paie deux fois. Ne recommencez que si l'Historique ne l'a pas.",
+    "balanceFailed": "Impossible de lire le solde. Réessayez."
   },
   "errors": {
     "insufficientFunds": "Solde insuffisant pour finaliser.",

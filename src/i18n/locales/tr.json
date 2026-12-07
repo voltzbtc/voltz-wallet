@@ -721,7 +721,8 @@
     "startOverTitle": "Baştan başlansın mı?",
     "startOverBody_one": "İlk ödeme gittiyse {{count}} kişiye iki kez ödenir. Yalnızca Geçmiş'te {{count}} ödemenin hiçbiri yoksa baştan başla.",
     "startOverBody_other": "İlk ödeme gittiyse {{count}} kişiye iki kez ödenir. Yalnızca Geçmiş'te {{count}} ödemenin hiçbiri yoksa baştan başla.",
-    "startOverTorn": "İlk ödeme gittiyse yeniden ödemek iki kez öder. Yalnızca Geçmiş'te yoksa baştan başla."
+    "startOverTorn": "İlk ödeme gittiyse yeniden ödemek iki kez öder. Yalnızca Geçmiş'te yoksa baştan başla.",
+    "balanceFailed": "Bakiye okunamadı. Tekrar deneyin."
   },
   "errors": {
     "insufficientFunds": "Tamamlamak için yeterli bakiye yok.",

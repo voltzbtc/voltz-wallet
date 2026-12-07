@@ -755,7 +755,8 @@
     "startOverBody_few": "Jeśli pierwsza płatność wyszła, te {{count}} osoby dostaną pieniądze dwa razy. Zacznij od nowa tylko wtedy, gdy w Historii nie ma żadnej z {{count}} płatności.",
     "startOverBody_many": "Jeśli pierwsza płatność wyszła, tych {{count}} osób dostanie pieniądze dwa razy. Zacznij od nowa tylko wtedy, gdy w Historii nie ma żadnej z {{count}} płatności.",
     "startOverBody_other": "Jeśli pierwsza płatność wyszła, te {{count}} osoby dostaną pieniądze dwa razy. Zacznij od nowa tylko wtedy, gdy w Historii nie ma żadnej z {{count}} płatności.",
-    "startOverTorn": "Jeśli pierwsza płatność wyszła, ponowna zapłata zapłaci dwa razy. Zacznij od nowa tylko wtedy, gdy nie ma jej w Historii."
+    "startOverTorn": "Jeśli pierwsza płatność wyszła, ponowna zapłata zapłaci dwa razy. Zacznij od nowa tylko wtedy, gdy nie ma jej w Historii.",
+    "balanceFailed": "Nie udało się odczytać salda. Spróbuj ponownie."
   },
   "errors": {
     "insufficientFunds": "Za mało środków, aby ukończyć.",

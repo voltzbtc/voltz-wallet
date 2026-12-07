@@ -721,7 +721,8 @@
     "startOverTitle": "Neu beginnen?",
     "startOverBody_one": "Ging die erste Zahlung raus, wird {{count}} Person doppelt bezahlt. Beginne nur neu, wenn die {{count}} Zahlung nicht im Verlauf ist.",
     "startOverBody_other": "Ging die erste Zahlung raus, werden diese {{count}} Personen doppelt bezahlt. Beginne nur neu, wenn keine der {{count}} Zahlungen im Verlauf ist.",
-    "startOverTorn": "Ging die erste Zahlung raus, bezahlt eine erneute Zahlung doppelt. Beginne nur neu, wenn sie nicht im Verlauf ist."
+    "startOverTorn": "Ging die erste Zahlung raus, bezahlt eine erneute Zahlung doppelt. Beginne nur neu, wenn sie nicht im Verlauf ist.",
+    "balanceFailed": "Der Kontostand konnte nicht gelesen werden. Versuche es erneut."
   },
   "errors": {
     "insufficientFunds": "Nicht genügend Guthaben, um abzuschließen.",

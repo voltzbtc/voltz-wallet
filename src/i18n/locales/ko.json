@@ -704,7 +704,8 @@
     "startOver": "처음부터 다시",
     "startOverTitle": "처음부터 다시 할까요?",
     "startOverBody_other": "첫 결제가 나갔다면 {{count}}명이 두 번 결제됩니다. 내역에 {{count}}건의 결제가 하나도 없을 때만 처음부터 다시 하세요.",
-    "startOverTorn": "첫 결제가 나갔다면 다시 결제할 때 두 번 결제됩니다. 내역에 없을 때만 처음부터 다시 하세요."
+    "startOverTorn": "첫 결제가 나갔다면 다시 결제할 때 두 번 결제됩니다. 내역에 없을 때만 처음부터 다시 하세요.",
+    "balanceFailed": "잔액을 읽을 수 없습니다. 다시 시도하세요."
   },
   "errors": {
     "insufficientFunds": "완료하기에 잔액이 부족합니다.",

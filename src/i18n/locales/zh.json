@@ -704,7 +704,8 @@
     "startOver": "重新开始",
     "startOverTitle": "重新开始？",
     "startOverBody_other": "如果第一笔付款已发出，这 {{count}} 人会被重复付款。只有历史里没有这 {{count}} 笔付款时才重新开始。",
-    "startOverTorn": "如果第一笔付款已发出，再次付款会重复支付。只有历史里没有它时才重新开始。"
+    "startOverTorn": "如果第一笔付款已发出，再次付款会重复支付。只有历史里没有它时才重新开始。",
+    "balanceFailed": "无法读取余额。请重试。"
   },
   "errors": {
     "insufficientFunds": "余额不足，无法完成。",

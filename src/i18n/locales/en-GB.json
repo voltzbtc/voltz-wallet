@@ -721,7 +721,8 @@
     "startOverTitle": "Start over?",
     "startOverBody_one": "If the first payment went out, {{count}} person gets paid twice. Start over only if History does not have the {{count}} payment.",
     "startOverBody_other": "If the first payment went out, these {{count}} people get paid twice. Start over only if History has none of the {{count}} payments.",
-    "startOverTorn": "If the first payment went out, paying again pays twice. Start over only if History does not have it."
+    "startOverTorn": "If the first payment went out, paying again pays twice. Start over only if History does not have it.",
+    "balanceFailed": "Couldn't read the balance. Try again."
   },
   "errors": {
     "insufficientFunds": "Not enough balance to complete.",

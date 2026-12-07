@@ -196,7 +196,8 @@ export function BatchScreen(): React.JSX.Element {
   const load = useCallback(async () => {
     const fail = (cause: unknown) => {
       if (mounted.current) {
-        setLoadError(t(walletErrorKey(classifyWalletError(cause))))
+        const code = classifyWalletError(cause)
+        setLoadError(code === 'unknown' ? t('batch.balanceFailed') : t(walletErrorKey(code)))
       }
     }
     const tokens = sparkGetWalletInfo().then(info => {
@@ -252,9 +253,7 @@ export function BatchScreen(): React.JSX.Element {
       } else if (found.state === 'found') {
         const shown = recordToFind ? unitOfRef.current(recordToFind.tokenIdentifier) : null
         setDoubt({ state: 'none' })
-        if (found.status === 'failed' || recordToFind === null || shown === null) {
-          setError(found.status === 'failed' ? t('send.failed') : null)
-        } else {
+        if (recordToFind !== null && shown !== null) {
           setResult({
             status: found.status,
             count: found.count,
@@ -267,7 +266,7 @@ export function BatchScreen(): React.JSX.Element {
     return () => {
       live = false
     }
-  }, [synced, doubt.state, recordToFind, t])
+  }, [synced, doubt.state, recordToFind])
 
   function unitOf(identifier: string): Unit | null {
     return identifier === unit?.identifier
@@ -445,7 +444,8 @@ export function BatchScreen(): React.JSX.Element {
     } else if (failure !== null && classifyWalletError(failure).startsWith('exitHeld')) {
       readExitHold()
     } else {
-      setError(t(walletErrorKey(failure === null ? 'unknown' : classifyWalletError(failure))))
+      const code = failure === null ? 'unknown' : classifyWalletError(failure)
+      setError(code === 'unknown' ? t('send.reviewFailed') : t(walletErrorKey(code)))
     }
   }
 
@@ -541,7 +541,7 @@ export function BatchScreen(): React.JSX.Element {
         if (code === 'exitHeld' || code === 'exitHeldUnread') {
           setExitHold(code === 'exitHeld' ? 'exit' : 'unread')
         }
-        setError(t(walletErrorKey(code)))
+        setError(code === 'unknown' ? t('send.failed') : t(walletErrorKey(code)))
       }
     } finally {
       if (mounted.current) {
@@ -564,9 +564,14 @@ export function BatchScreen(): React.JSX.Element {
         if (id === null) {
           return
         }
+        // Only the record on screen is cleared; when another stands, or none, the screen reads again.
+        let cleared: boolean
         try {
-          await clearBatch(id)
+          cleared = await clearBatch(id, record ?? 'torn')
         } catch {
+          cleared = false
+        }
+        if (!cleared) {
           readDoubt()
           return
         }

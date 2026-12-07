@@ -20,7 +20,7 @@ import {
   sparkStreetCheckBatch,
   sparkTokenBalance,
 } from '../src/wallet/spark'
-import { noteBatchInFlight, readBatchInDoubt } from '../src/wallet/batchInDoubt'
+import { clearBatch, noteBatchInFlight, readBatchInDoubt } from '../src/wallet/batchInDoubt'
 import { exitHoldOnSend } from '../src/wallet/exitHold'
 import { approveSend } from '../src/wallet/streetGuard'
 import { USDB } from '../src/wallet/tokens'
@@ -380,14 +380,15 @@ describe('the exit hold (I3)', () => {
   })
 })
 
+const record = (walletId: string) => ({
+  walletId,
+  at: 1_765_000_000,
+  tokenIdentifier: USDB.identifier,
+  total: TOTAL,
+  lines: ORDERS,
+})
+
 describe('a batch in doubt (I2, I12)', () => {
-  const record = (walletId: string) => ({
-    walletId,
-    at: 1_765_000_000,
-    tokenIdentifier: USDB.identifier,
-    total: TOTAL,
-    lines: ORDERS,
-  })
 
   test('a record on disk opens the screen in doubt, and Start over rebuilds the list', async () => {
     await noteBatchInFlight(record('primary'))
@@ -431,6 +432,50 @@ describe('a batch in doubt (I2, I12)', () => {
     jest.mocked(sparkTokenBalance).mockResolvedValue({ balance: 210_000_000n, sync: 'waiting' })
     const tree = await render()
     expect(sparkFindBatch).not.toHaveBeenCalled()
+    expect(texts(tree)).toContain(tr('batch.unknownTitle'))
+  })
+})
+
+describe('errors with no name of their own', () => {
+  test('a review, a payment and a balance that fail unnamed each say so in words', async () => {
+    jest.mocked(sparkPrepareSendBatch).mockRejectedValueOnce(new Error('spark connected as another wallet'))
+    const tree = await render()
+    await paste(tree, LIST)
+    await press(tree, tr('batch.review'))
+    expect(texts(tree)).toContain(tr('send.reviewFailed'))
+    expect(texts(tree)).not.toContain('errors.unknown')
+
+    await press(tree, tr('batch.review'))
+    jest.mocked(sparkSendBatch).mockRejectedValueOnce(new Error('spark batch not prepared'))
+    await press(tree, tr('batch.pay', { count: 2 }))
+    expect(texts(tree)).toContain(tr('send.failed'))
+    expect(texts(tree)).not.toContain('errors.unknown')
+  })
+
+  test('a balance read that fails unnamed says the balance could not be read', async () => {
+    jest.mocked(sparkTokenBalance).mockRejectedValue(new Error('read failed'))
+    const tree = await render()
+    expect(texts(tree)).toContain(tr('batch.balanceFailed'))
+    expect(texts(tree)).not.toContain('errors.unknown')
+  })
+})
+
+describe('starting over', () => {
+  test('clears only the record on screen, and a batch noted since stays in doubt', async () => {
+    await noteBatchInFlight(record('primary'))
+    const tree = await render()
+    await press(tree, tr('batch.startOver'))
+    const request = tree.root.findByType(ConfirmSheet).props.request
+
+    const later = { ...record('primary'), at: record('primary').at + 60 }
+    await clearBatch('primary', record('primary'))
+    await noteBatchInFlight(later)
+    await ReactTestRenderer.act(async () => {
+      await request.onConfirm(false)
+    })
+    await settle()
+
+    expect(await readBatchInDoubt('primary')).toEqual({ kind: 'doubt', record: later })
     expect(texts(tree)).toContain(tr('batch.unknownTitle'))
   })
 })

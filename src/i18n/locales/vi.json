@@ -704,7 +704,8 @@
     "startOver": "Bắt đầu lại",
     "startOverTitle": "Bắt đầu lại?",
     "startOverBody_other": "Nếu khoản trả đầu đã đi, {{count}} người này được trả hai lần. Chỉ bắt đầu lại khi Lịch sử không có khoản nào trong {{count}} khoản trả.",
-    "startOverTorn": "Nếu khoản trả đầu đã đi, trả lại sẽ trả hai lần. Chỉ bắt đầu lại khi Lịch sử không có nó."
+    "startOverTorn": "Nếu khoản trả đầu đã đi, trả lại sẽ trả hai lần. Chỉ bắt đầu lại khi Lịch sử không có nó.",
+    "balanceFailed": "Không đọc được số dư. Hãy thử lại."
   },
   "errors": {
     "insufficientFunds": "Số dư không đủ để hoàn tất.",
