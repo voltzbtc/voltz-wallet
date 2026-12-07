@@ -75,7 +75,7 @@ const usdbSend: HistoryItem = {
   method: 'spark',
   amountSat: 21_000_000,
   feesSat: 0,
-  asset: { assetId: USDB.identifier, ticker: 'USDB', amount: '21' },
+  asset: { assetId: USDB.identifier, ticker: 'USDB', amount: '21', baseUnits: '21000000', decimals: 6 },
   transferRef: TOKEN_TX,
 }
 
@@ -233,7 +233,7 @@ describe('tokens in their own unit (I4)', () => {
 
   it('states DePix with its fee in DePix', () => {
     const r = receiptFor(
-      { ...usdbSend, asset: { assetId: DEPIX.identifier, ticker: 'DePix', amount: '210.5', fee: '0.21' } },
+      { ...usdbSend, asset: { assetId: DEPIX.identifier, ticker: 'DePix', amount: '210.5', fee: '0.21', baseUnits: '21050000000', decimals: 8 } },
       t,
       prefs,
     )
@@ -242,7 +242,7 @@ describe('tokens in their own unit (I4)', () => {
   })
 
   it('gives no receipt for a token the app does not recognise, whatever its ticker says', () => {
-    const fake = { ...usdbSend, asset: { assetId: 'btkn1lookalike', ticker: 'USDB', amount: '21' } }
+    const fake = { ...usdbSend, asset: { assetId: 'btkn1lookalike', ticker: 'USDB', amount: '21', baseUnits: '21000000', decimals: 6 } }
     expect(receiptFor(fake, t, prefs)).toBeNull()
   })
 

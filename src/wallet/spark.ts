@@ -4396,6 +4396,8 @@ function detailAsset(p: Payment): HistoryAsset | null {
       ticker: meta.ticker,
       amount: formatAssetAmount(Number(p.amount), meta.decimals),
       fee: positiveBaseUnits(p.fees, meta.decimals),
+      baseUnits: p.amount.toString(),
+      decimals: meta.decimals,
     }
   }
   return null

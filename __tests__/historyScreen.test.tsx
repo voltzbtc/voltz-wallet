@@ -207,7 +207,7 @@ test('a token amount takes the comma in Portuguese', async () => {
   const tokenReceive: HistoryItem = {
     ...btcReceive,
     id: 'tx-depix',
-    asset: { assetId: 'btkn1depix', ticker: 'DePix', amount: '0.5' },
+    asset: { assetId: 'btkn1depix', ticker: 'DePix', amount: '0.5', baseUnits: '50000000', decimals: 8 },
   }
   jest.mocked(sparkListHistory).mockResolvedValue([tokenReceive])
   await ReactTestRenderer.act(async () => {
@@ -368,7 +368,7 @@ const usdbArrived = (from: HistoryConversionSide | undefined): HistoryItem => ({
   feesSat: 0,
   timestamp: NOW,
   method: 'spark',
-  asset: { assetId: 'btkn1usdb', ticker: 'USDB', amount: '25.337999' },
+  asset: { assetId: 'btkn1usdb', ticker: 'USDB', amount: '25.337999', baseUnits: '25337999', decimals: 6 },
   conversion: { status: 'complete', automatic: false, from, to: { ticker: 'USDB', amount: '25.337999' } },
 })
 
@@ -696,7 +696,7 @@ describe('the bottom of the list', () => {
   test("the asset's own list, with no tab bar under it, keeps the inset", async () => {
     jest
       .mocked(sparkListHistory)
-      .mockResolvedValue([{ ...btcReceive, asset: { assetId: USDB.identifier, ticker: 'USDB', amount: '10' } }])
+      .mockResolvedValue([{ ...btcReceive, asset: { assetId: USDB.identifier, ticker: 'USDB', amount: '10', baseUnits: '10000000', decimals: 6 } }])
     expect(listBottom(await renderWithInset(<HistoryScreen assetId={USDB.identifier} />))).toBe(space.xl + INSET)
   })
 })
@@ -2047,7 +2047,7 @@ describe('the list of one asset', () => {
   const movement = (id: string, assetId: string): HistoryItem => ({
     ...btcReceive,
     id,
-    asset: { assetId, ticker: 'USDB', amount: '10' },
+    asset: { assetId, ticker: 'USDB', amount: '10', baseUnits: '10000000', decimals: 6 },
   })
   const assetPage = (from: number, count: number, assetId: string = USDB.identifier) =>
     Array.from({ length: count }, (_, index) => movement(`m${from + index}`, assetId))

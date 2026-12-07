@@ -114,7 +114,7 @@ const tokenSend: HistoryItem = {
   amountSat: 0,
   feesSat: 0,
   timestamp: 1_786_100_000,
-  asset: { assetId: USDB.identifier, ticker: 'USDB', amount: '10' },
+  asset: { assetId: USDB.identifier, ticker: 'USDB', amount: '10', baseUnits: '10000000', decimals: 6 },
 }
 
 const series = [
@@ -414,7 +414,7 @@ describe('movement rows', () => {
       ...tokenSend,
       id: 'usdb-conv',
       direction: 'converted',
-      asset: { assetId: USDB.identifier, ticker: 'USDB', amount: '25' },
+      asset: { assetId: USDB.identifier, ticker: 'USDB', amount: '25', baseUnits: '25000000', decimals: 6 },
     }
     jest.mocked(sparkListHistory).mockResolvedValue([converted, tokenSend])
     const shown = texts(await render()).join('|')
@@ -432,7 +432,7 @@ describe('movement rows', () => {
       ...tokenSend,
       id: 'usdb-conv',
       direction: 'converted',
-      asset: { assetId: USDB.identifier, ticker: 'USDB', amount: '25.337999' },
+      asset: { assetId: USDB.identifier, ticker: 'USDB', amount: '25.337999', baseUnits: '25337999', decimals: 6 },
       conversion: {
         status: 'complete',
         automatic: true,
