@@ -2842,8 +2842,8 @@ async function refuseWhileInDoubt(walletId: string): Promise<void> {
 }
 
 /**
- * Start over: clears the record a screen shows, `expected` as `clearBatch` takes it. Refused, answering
- * false, while a batch send of that wallet is still under way.
+ * Clears the record a screen shows when the person starts over, `expected` as `clearBatch` takes it.
+ * Refused, answering false, while a batch send of that wallet is still under way.
  */
 export async function sparkClearBatch(walletId: string, expected: BatchInDoubtRecord | 'torn'): Promise<boolean> {
   if (batchSendsUnderWay.has(walletId)) {
