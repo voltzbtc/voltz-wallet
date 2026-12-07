@@ -65,6 +65,13 @@ parses the file text back and checks the sum against the transfers for every con
   was), the row carries the received pair alone, with no fee, and the description says the outgoing
   side is unknown. A row whose own asset is not the side that arrived is the leg that left, which the
   SDK lists until it links it away, and is not written a second time.
+- The SDK (0.29.0) gives no figure for a Convert's outgoing side. It nests the leg that left under the
+  leg that arrived (`pre_link_conversion_children`), lists only payments with no parent, and attaches
+  children only to a payment with a stored conversion status, which a Convert's arriving leg never
+  gets; the link travels with real-time sync, so a restored wallet hides the leg too. The outgoing side
+  is therefore the quote kept on the device that ran the Convert, or unknown. A restored wallet keeps
+  no quote, so each of its Converts reads unknown, and the balance Koinly sums per asset differs from
+  the wallet's by those sides until the person fills them in.
 - A send the wallet funded by converting (dollar mode) and a receive stable balance converted are one
   payment in the SDK's list, which lists only payments with no parent, with the conversion as its step.
   Each writes the step as a conversion row of its own, at the payment's time: before the send, after
