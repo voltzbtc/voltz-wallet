@@ -20,6 +20,7 @@ import {
 } from '../src/wallet/errors'
 import {
   sparkConnectedWalletId,
+  sparkDiscardBatch,
   sparkFindBatch,
   sparkGetWalletInfo,
   sparkPrepareSendBatch,
@@ -397,6 +398,35 @@ describe('paying', () => {
     expect(texts(tree)).toContain(tr(STREET_NOT_SENT.face))
     expect(texts(tree)).not.toContain(tr('batch.unknownTitle'))
     expect(button(tree, tr('common.retry'))).toBeDefined()
+  })
+})
+
+describe('a review the screen drops', () => {
+  test('a pay that fails before the handle is spent lets the handle go', async () => {
+    jest.mocked(sparkSendBatch).mockRejectedValueOnce(new Error('spark connected as another wallet'))
+    const tree = await toReview()
+    await press(tree, tr('batch.pay', { count: 2 }))
+    expect(sparkDiscardBatch).toHaveBeenCalledWith('spark_batch_1')
+    expect(button(tree, tr('batch.review'))).toBeDefined()
+  })
+
+  test('back from the review lets the handle go', async () => {
+    const tree = await toReview()
+    await ReactTestRenderer.act(async () => {
+      mockPrevent.back()
+    })
+    expect(sparkDiscardBatch).toHaveBeenCalledWith('spark_batch_1')
+    expect(button(tree, tr('batch.review'))).toBeDefined()
+  })
+
+  test('a screen that goes away with a review lets the handle go', async () => {
+    const tree = await toReview()
+    expect(sparkDiscardBatch).not.toHaveBeenCalled()
+    ReactTestRenderer.act(() => {
+      tree.unmount()
+    })
+    mounted = null
+    expect(sparkDiscardBatch).toHaveBeenCalledWith('spark_batch_1')
   })
 })
 

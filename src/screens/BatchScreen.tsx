@@ -150,6 +150,18 @@ export function BatchScreen(): React.JSX.Element {
   const [draftIssue, setDraftIssue] = useState<string | null>(null)
   const [confirm, setConfirm] = useState<ConfirmRequest | null>(null)
 
+  // A review still held when the screen goes is let go, so its prepare never lingers in spark.ts.
+  const heldQuote = useRef<Quote | null>(null)
+  heldQuote.current = quote
+  useEffect(
+    () => () => {
+      if (heldQuote.current) {
+        sparkDiscardBatch(heldQuote.current.handle)
+      }
+    },
+    [],
+  )
+
   // Only the newest prepare answers: an edit of the list, a back from the review or a second tap moves
   // this on, and an older answer that lands later is let go.
   const prepareSeq = useRef(0)
@@ -550,7 +562,9 @@ export function BatchScreen(): React.JSX.Element {
         setError(t(STREET_NOT_SENT[streetBiometry.word]))
       } else {
         // A proven refusal, an exit hold or a spent handle: nothing left and the prepare is gone, so
-        // the list stays and Review prepares it again.
+        // the list stays and Review prepares it again. A failure before the handle was spent leaves it
+        // held in spark.ts, so it is let go here.
+        sparkDiscardBatch(handle)
         setQuote(null)
         const code = classifyWalletError(cause)
         if (code === 'exitHeld' || code === 'exitHeldUnread') {
