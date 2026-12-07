@@ -19,6 +19,7 @@ import {
   sparkSendBatch,
   sparkStreetCheckBatch,
   sparkTokenBalance,
+  type SparkBatchQuote,
   type BalanceSync,
 } from '../wallet/spark'
 import {
@@ -98,7 +99,8 @@ type Doubt =
   | { state: 'none' }
   | { state: 'doubt'; record: BatchInDoubtRecord | null }
 
-type Quote = { handle: string; total: bigint; count: number }
+// What the review shows is the handle's own orders, total and count, never the list as it now stands.
+type Quote = SparkBatchQuote
 
 type Result = { status: 'complete' | 'pending'; count: number; total: bigint; unit: Unit }
 
@@ -168,6 +170,29 @@ export function BatchScreen(): React.JSX.Element {
   // The connected wallet when the screen read its doubt; every doubt call is keyed by it.
   const walletId = useRef<string | null>(null)
 
+  // Lets the review go, and any prepare still on its way, so its handle is never paid.
+  const dropReview = useCallback(() => {
+    prepareSeq.current += 1
+    setPreparing(false)
+    setQuote(current => {
+      if (current) {
+        sparkDiscardBatch(current.handle)
+      }
+      return null
+    })
+    setStreetRefused(null)
+  }, [])
+
+  // The one writer of a shown doubt. No review is held beside a doubt, so whatever ends the doubt,
+  // Pay pays only a list reviewed after it.
+  const showDoubt = useCallback(
+    (record: BatchInDoubtRecord | null) => {
+      dropReview()
+      setDoubt({ state: 'doubt', record })
+    },
+    [dropReview],
+  )
+
   // Send is held while an emergency exit is under way. Read on each focus and again at the press of
   // Pay; only the newest read lands.
   const [exitHold, setExitHold] = useState<SendHold | 'reading'>('reading')
@@ -200,12 +225,12 @@ export function BatchScreen(): React.JSX.Element {
     if (!mounted.current) {
       return
     }
-    setDoubt(
-      read.kind === 'none'
-        ? { state: 'none' }
-        : { state: 'doubt', record: read.kind === 'doubt' ? read.record : null },
-    )
-  }, [])
+    if (read.kind === 'none') {
+      setDoubt({ state: 'none' })
+    } else {
+      showDoubt(read.kind === 'doubt' ? read.record : null)
+    }
+  }, [showDoubt])
 
   // The token's units and the balance are two reads, so a list can be checked while the balance is
   // still on its way; only the balance decides Review and Pay.
@@ -315,17 +340,9 @@ export function BatchScreen(): React.JSX.Element {
 
   // Leaving the review drops its prepare, and any answer still on its way.
   const backToList = useCallback(() => {
-    prepareSeq.current += 1
-    setPreparing(false)
-    setQuote(current => {
-      if (current) {
-        sparkDiscardBatch(current.handle)
-      }
-      return null
-    })
-    setStreetRefused(null)
+    dropReview()
     setError(null)
-  }, [])
+  }, [dropReview])
 
   // While Pay is in flight the batch may be on its way, so back does nothing; on the review it returns
   // to the list. The interception ends with a result, so the overlay can leave.
@@ -530,21 +547,8 @@ export function BatchScreen(): React.JSX.Element {
         return
       }
       if (cause instanceof BatchOutcomeUnknown) {
-        // The record stays on disk; the screen shows it and never offers this batch again.
-        setQuote(null)
-        setDoubt({
-          state: 'doubt',
-          record: {
-            walletId: walletId.current ?? '',
-            at: Math.floor(Date.now() / 1000),
-            tokenIdentifier: unit.identifier,
-            total: quote.total,
-            lines: list.lines.map(line => ({
-              address: line.address,
-              amount: line.amount as bigint,
-            })),
-          },
-        })
+        // The record spark.ts kept is the one shown and cleared; this batch is never offered again.
+        showDoubt(cause.record)
       } else if (cause instanceof BatchInDoubt) {
         readDoubt()
       } else if (cause instanceof BatchNotReady) {
@@ -751,12 +755,12 @@ export function BatchScreen(): React.JSX.Element {
             {t('batch.toPeople', { count: q.count })}
           </Txt>
           <GlassCard style={styles.card}>
-            {list.lines.map((line, i) => (
+            {q.lines.map((line, i) => (
               <LineRow
                 key={i}
                 index={i}
                 address={line.address}
-                amount={unit && line.amount !== null ? amountOf(line.amount, unit) : ''}
+                amount={unit ? amountOf(line.amount, unit) : ''}
               />
             ))}
           </GlassCard>

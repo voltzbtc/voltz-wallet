@@ -13,6 +13,7 @@ import { Field } from '../src/components/Field'
 import { MenuRow } from '../src/components/MenuRow'
 import { Skeleton } from '../src/components/Skeleton'
 import {
+  BatchInDoubt,
   BatchOutcomeUnknown,
   BatchLinesRefused,
   BatchNotReady,
@@ -102,7 +103,7 @@ const ORDERS = [
   { address: MAINNET_2, amount: 10_500_000n },
 ]
 const TOTAL = 31_500_000n
-const QUOTE = { handle: 'spark_batch_1', total: TOTAL, count: 2 }
+const QUOTE = { handle: 'spark_batch_1', total: TOTAL, count: 2, lines: ORDERS }
 
 const tr = (key: string, options?: Record<string, unknown>) => i18n.t(key, options)
 
@@ -261,6 +262,23 @@ describe('the review (M3, I5, I11)', () => {
     expect(button(tree, tr('batch.review'))?.props.disabled).toBe(true)
   })
 
+  // The rows are the handle's own orders, so the review never shows a list Pay would not pay (I14).
+  test("the review's rows, count and total are the handle's, whatever the list holds", async () => {
+    const other = { address: MAINNET_2, amount: 5_000_000n }
+    jest
+      .mocked(sparkPrepareSendBatch)
+      .mockResolvedValueOnce({ handle: 'spark_batch_9', total: 5_000_000n, count: 1, lines: [other] })
+    const tree = await render()
+    await paste(tree, LIST)
+    await press(tree, tr('batch.review'))
+
+    const shown = texts(tree)
+    expect(shown).toContain(tr('batch.toPeople', { count: 1 }))
+    expect(shown).toContain('5.00 USDB')
+    expect(shown).not.toContain('21.00 USDB')
+    expect(shown).not.toContain('10.50 USDB')
+  })
+
   test('the review shows what the prepare answered, for the exact lines of the list', async () => {
     const tree = await toReview()
     expect(sparkPrepareSendBatch).toHaveBeenCalledTimes(1)
@@ -331,6 +349,28 @@ describe('paying', () => {
     expect(overlay.props.amount.unit).toBe('USDB')
   })
 
+  // The record spark.ts kept is the one shown, at its own time, so one Start over clears it (I16).
+  test('an unknown outcome shows the record spark.ts kept, and one Start over clears it', async () => {
+    const kept = record('primary')
+    const tree = await toReview()
+    // spark.ts writes the record before sendBatch; the screen did not read it.
+    await noteBatchInFlight(kept)
+    jest.mocked(sparkSendBatch).mockRejectedValueOnce(new BatchOutcomeUnknown(new Error('timeout'), kept))
+    await press(tree, tr('batch.pay', { count: 2 }))
+    expect(texts(tree)).toContain(tr('batch.unknownTitle'))
+
+    await press(tree, tr('batch.startOver'))
+    const request = tree.root.findByType(ConfirmSheet).props.request
+    await ReactTestRenderer.act(async () => {
+      await request.onConfirm(false)
+    })
+    await settle()
+
+    expect(await readBatchInDoubt('primary')).toEqual({ kind: 'none' })
+    expect(texts(tree)).not.toContain(tr('batch.unknownTitle'))
+    expect(button(tree, tr('batch.review'))).toBeDefined()
+  })
+
   test('pending says on its way, never paid (I6)', async () => {
     jest.mocked(sparkSendBatch).mockResolvedValue({ status: 'pending', count: 2 })
     const tree = await toReview()
@@ -349,7 +389,9 @@ describe('paying', () => {
   })
 
   test('an unknown outcome shows the doubt, with no way to pay the list again (I1)', async () => {
-    jest.mocked(sparkSendBatch).mockRejectedValue(new BatchOutcomeUnknown(new Error('timeout')))
+    jest
+      .mocked(sparkSendBatch)
+      .mockRejectedValue(new BatchOutcomeUnknown(new Error('timeout'), record('primary')))
     const tree = await toReview()
     await press(tree, tr('batch.pay', { count: 2 }))
 
@@ -529,6 +571,35 @@ describe('errors with no name of their own', () => {
 })
 
 describe('starting over', () => {
+  // A second screen can leave a record behind this one's review (I15): the doubt lets the review go, so
+  // Start over lands on the record's list and Pay can never pay the handle reviewed before it.
+  test('a doubt shown over a held review lets the review go, so the older handle is never paid', async () => {
+    const tree = await toReview()
+    const other = {
+      ...record('primary'),
+      total: 5_000_000n,
+      lines: [{ address: MAINNET_2, amount: 5_000_000n }],
+    }
+    await noteBatchInFlight(other)
+    jest.mocked(sparkSendBatch).mockRejectedValueOnce(new BatchInDoubt())
+    await press(tree, tr('batch.pay', { count: 2 }))
+    expect(texts(tree)).toContain(tr('batch.unknownTitle'))
+    expect(sparkDiscardBatch).toHaveBeenCalledWith(QUOTE.handle)
+
+    await press(tree, tr('batch.startOver'))
+    const request = tree.root.findByType(ConfirmSheet).props.request
+    await ReactTestRenderer.act(async () => {
+      await request.onConfirm(false)
+    })
+    await settle()
+
+    expect(await readBatchInDoubt('primary')).toEqual({ kind: 'none' })
+    expect(texts(tree)).toContain(tr('batch.people', { count: 1 }))
+    expect(button(tree, tr('batch.pay', { count: 2 }))).toBeUndefined()
+    expect(button(tree, tr('batch.review'))).toBeDefined()
+    expect(sparkSendBatch).toHaveBeenCalledTimes(1)
+  })
+
   test('clears only the record on screen, and a batch noted since stays in doubt', async () => {
     await noteBatchInFlight(record('primary'))
     const tree = await render()

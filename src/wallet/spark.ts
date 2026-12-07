@@ -2812,7 +2812,8 @@ type PreparedBatch = {
 }
 const preparedBatches = new Map<string, PreparedBatch>()
 
-export type SparkBatchQuote = { handle: string; total: bigint; count: number }
+// `lines` are the orders the handle pays, which is what a review shows.
+export type SparkBatchQuote = { handle: string; total: bigint; count: number; lines: BatchOrder[] }
 
 export type SparkBatchStatus = 'complete' | 'pending' | 'failed'
 
@@ -2882,7 +2883,7 @@ export async function sparkPrepareSendBatch(
     const total = list.reduce((sum, order) => sum + order.amount, 0n)
     const handle = `spark_batch_${++sendHandleSeq}`
     preparedBatches.set(handle, { prepared, walletId: connection.walletId, tokenIdentifier, orders: list, total })
-    return { handle, total, count: list.length }
+    return { handle, total, count: list.length, lines: list.map(order => ({ ...order })) }
   })
 }
 
@@ -3020,13 +3021,13 @@ export async function sparkSendBatch(handle: string, street: StreetOptions = {})
         await clearBatch(walletId, record).catch(() => false)
         throw cause
       }
-      throw new BatchOutcomeUnknown(cause)
+      throw new BatchOutcomeUnknown(cause, record)
     }
   })
   await notePendingBatch(walletId, payments)
   // The SDK answers one payment per line; an answer short of that says nothing of the rest.
   if (payments.length !== count) {
-    throw new BatchOutcomeUnknown(new Error('batch answered another count'))
+    throw new BatchOutcomeUnknown(new Error('batch answered another count'), record)
   }
   await clearBatch(walletId, record).catch(() => false)
   return { status: batchStatus(payments), count }

@@ -24,6 +24,8 @@ record it cannot read, so the doubt can be seen and resolved.
 - Review runs `prepareSendBatch` and opens only when its answer matches the list: the same count and
   order, each destination the line's own Spark address, each amount and token the line's, and one total
   equal to the local sum. A line the prepare refuses by its text is marked "Can't be paid in a batch".
+  The review draws its rows, count and total from the prepared batch itself, the orders its handle pays,
+  never from the list as it stands on screen.
 - Pay needs the token balance from a synced read, at least the total. A stale or waiting balance allows
   the review and keeps Pay off; a balance read that fails counts as stale and keeps its error line. The
   review's "left" figure carries the not-updated mark whenever the balance is not synced.
@@ -43,6 +45,13 @@ state: what was being paid, a warning to check History first, See History and St
 asks first, then clears the record, and gives the list back to be reviewed again only when the
 record's token is the screen's; otherwise, or for a record that could not be read, the list starts
 empty. The screen never offers to pay the same batch again on its own.
+
+The doubt the screen shows is always the record on disk: one it read, or the one spark.ts wrote and
+hands back with `BatchOutcomeUnknown`, never one the screen builds, so one Start over clears it. Showing
+a doubt lets any review the screen holds go, and the prepare under it, in the same turn. A second
+batch screen can leave a record behind a first one's review (a link opens Send over the first, and a
+route from there reaches another batch screen); once that doubt shows, the first can only pay a list
+reviewed after it.
 
 The record goes away by itself only when `sparkFindBatch`, on a synced connection of the same wallet,
 reads the whole window from 10 minutes before the send and finds one transaction of that token with the

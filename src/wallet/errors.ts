@@ -1,3 +1,5 @@
+import type { BatchInDoubtRecord } from './batchInDoubt'
+
 // Maps a caught error (often a raw Breez/UniFFI string) to a stable, user-safe code.
 // Screens translate the code; the raw cause is never shown on screen.
 export type WalletErrorCode =
@@ -75,14 +77,17 @@ export class BatchInDoubt extends Error {
 // What spark.ts throws when `sendBatch` failed in any way that does not prove nothing went out. A token
 // transfer has no idempotency key, so the same list sent again may pay everyone twice; the record of
 // the batch stays until its payments are found or the person starts over. `underlying` is the SDK's
-// error, for logs by its kind only (errorKind), never for a screen.
+// error, for logs by its kind only (errorKind), never for a screen. `record` is the record spark.ts
+// wrote and kept, so a screen shows and clears that record, never one of its own making.
 export class BatchOutcomeUnknown extends Error {
   readonly underlying: unknown
+  readonly record: BatchInDoubtRecord
 
-  constructor(underlying: unknown) {
+  constructor(underlying: unknown, record: BatchInDoubtRecord) {
     super('batch outcome unknown')
     this.name = 'BatchOutcomeUnknown'
     this.underlying = underlying
+    this.record = record
   }
 }
 

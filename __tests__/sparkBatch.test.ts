@@ -199,6 +199,8 @@ describe('the prepare', () => {
       handle: expect.stringMatching(/^spark_batch_/),
       total: TOTAL,
       count: 2,
+      // The orders the handle pays, which is all a review may show (I14).
+      lines: ORDERS,
     })
     expect(sdk.prepareSendBatch).toHaveBeenCalledWith({
       recipients: [
@@ -322,7 +324,11 @@ describe('the send', () => {
 
     expect(refused).toBeInstanceOf(BatchOutcomeUnknown)
     expect(sdk.sendBatch).toHaveBeenCalledTimes(1)
-    expect(await readBatchInDoubt('primary')).toMatchObject({ kind: 'doubt' })
+    // The error carries the record on disk itself, so a screen clears it with one Start over (I16).
+    expect(await readBatchInDoubt('primary')).toEqual({
+      kind: 'doubt',
+      record: (refused as BatchOutcomeUnknown).record,
+    })
     // The handle is spent and the wallet holds a batch in doubt: nothing sends it again, nor anything new.
     expect(await refusal(sparkSendBatch(handle))).toEqual(new Error('spark batch not prepared'))
     expect(await refusal(sparkPrepareSendBatch(TOKEN, ORDERS))).toBeInstanceOf(BatchInDoubt)
@@ -410,8 +416,12 @@ describe('the send', () => {
 
   it('keeps the batch in doubt when the answer holds fewer payments than lines (I6)', async () => {
     sdk.sendBatch.mockResolvedValueOnce({ payments: [tokenPayment('tx1:0', 'tx1', 1_500_000n)] })
-    expect(await refusal(sparkSendBatch(await prepared()))).toBeInstanceOf(BatchOutcomeUnknown)
-    expect(await readBatchInDoubt('primary')).toMatchObject({ kind: 'doubt' })
+    const refused = await refusal(sparkSendBatch(await prepared()))
+    expect(refused).toBeInstanceOf(BatchOutcomeUnknown)
+    expect(await readBatchInDoubt('primary')).toEqual({
+      kind: 'doubt',
+      record: (refused as BatchOutcomeUnknown).record,
+    })
   })
 })
 
