@@ -5,6 +5,8 @@ people, one per line, each a Spark address and an amount of that token. The list
 device, reviewed against what the SDK resolved, and paid in one token transaction through the SDK's
 `sendBatch` ([Breez guide, sending to multiple recipients](https://sdk-doc-spark.breez.technology/guide/batch_send.html)).
 The SDK records one payment per line, all sharing one transaction hash, and History lists each one.
+At zero balance the entry stays while the connected wallet has a batch of that token in doubt, or a
+record it cannot read, so the doubt can be seen and resolved.
 
 ## The rules
 
@@ -23,7 +25,8 @@ The SDK records one payment per line, all sharing one transaction hash, and Hist
   order, each destination the line's own Spark address, each amount and token the line's, and one total
   equal to the local sum. A line the prepare refuses by its text is marked "Can't be paid in a batch".
 - Pay needs the token balance from a synced read, at least the total. A stale or waiting balance allows
-  the review and keeps Pay off.
+  the review and keeps Pay off; a balance read that fails counts as stale and keeps its error line. The
+  review's "left" figure carries the not-updated mark whenever the balance is not synced.
 - Pay reads the emergency exit hold again at the press, runs street protection's check and biometric
   as Send does (`street-protection.md`), and spark.ts holds both again before the SDK.
 - Only a payment the SDK answers `Completed` is called paid. Any `Pending` line says "On its way", and
@@ -37,22 +40,28 @@ twice. `src/wallet/batchInDoubt.ts` writes a record of the batch, one file per w
 `sendBatch` is called, and clears it only when the outcome is known or the person starts over. While it
 stands, no other batch is prepared or paid from that wallet, and the screen opens on the not-known
 state: what was being paid, a warning to check History first, See History and Start over. Start over
-asks first, then clears the record and gives the list back to be reviewed again. The screen never
-offers to pay the same batch again on its own.
+asks first, then clears the record, and gives the list back to be reviewed again only when the
+record's token is the screen's; otherwise, or for a record that could not be read, the list starts
+empty. The screen never offers to pay the same batch again on its own.
 
 The record goes away by itself only when `sparkFindBatch`, on a synced connection of the same wallet,
 reads the whole window from 10 minutes before the send and finds one transaction of that token with the
 same count and the same amounts in line order, none of them failed. A failed transaction paid no one,
-so it never stands for the batch in doubt. A read that does not reach the window's end, two such
-transactions, or no answer leave the doubt as it was. Every clear names the record it read or wrote,
-and a record noted after that read stays: a slow search never ends the doubt of a batch sent while it
-waited, and Start over clears only the record on screen.
+so it never stands for the batch in doubt, and when only failed ones match, the batch is not found.
+A failed one still counts beside one that did not fail, since the doubtful batch may be the failed
+one (the SDK reads a cancelled token transaction as Failed) and the other an earlier batch of the
+same list. A read that does not reach the window's end, two such transactions, or no answer leave
+the doubt as it was. Every clear names the record it read or wrote, and a record noted after that
+read stays: a slow search never ends the doubt of a batch sent while it waited, and Start over clears
+only the record on screen. A search whose record was already taken by another search still answers
+found; only another record standing keeps it in doubt.
 
-A refusal clears the record only when it proves nothing went out: anything thrown before the SDK was
-reached, or an `SdkError.InvalidInput` whose words are exactly one of `to_token_recipients`'s two
-sentences ("Invalid spark address", or one starting "A batch cannot send sats yet, so address "). Other
-`InvalidInput`s reach the binding from the wallet library and from a storage `NotFound` while the sent
-payments are saved, the second after the transaction left (`error.rs`, `From<StorageError>` and
+A record whose write landed and then failed its sync is cleared before the error goes on, since nothing
+was sent. A refusal clears the record only when it proves nothing went out: anything thrown before the
+SDK was reached, or an `SdkError.InvalidInput` whose words are exactly one of `to_token_recipients`'s
+two sentences ("Invalid spark address", or one starting "A batch cannot send sats yet, so address ").
+Other `InvalidInput`s reach the binding from the wallet library and from a storage `NotFound` while the
+sent payments are saved, the second after the transaction left (`error.rs`, `From<StorageError>` and
 `From<SparkWalletError>` at SDK 0.29.0), so they leave the batch in doubt like every other error.
 
 The record of a wallet is read with the connected wallet's id, so a decoy session sees and pays from
@@ -60,9 +69,11 @@ its own wallet alone, and removing a wallet forgets its record.
 
 ## Known residue
 
-- An identical batch paid in the 10 minutes before a doubtful one that never went out is taken for it.
+- Any batch of the same amounts in the same order, paid in the 10 minutes before a doubtful one that
+  never went out, is taken for it, whatever its addresses, not only an identical one.
 - A line paying the wallet's own address keeps the batch in doubt, since that payment is not a send.
-- A clear that fails after a proven refusal shows a doubt that is not one.
+- A clear that fails after a proven refusal, or after a record write that landed and then failed,
+  shows a doubt that is not one.
 - The street spend of a batch is `Number(total)`, as for every token send.
 
 ## Files
