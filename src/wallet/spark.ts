@@ -2799,7 +2799,7 @@ export function sparkDropHeldSend(handle: string): void {
 // is called at most once per prepare, and only once the batch's record is on disk (batchInDoubt.ts);
 // while a wallet's record stands, nothing new is prepared or paid from it.
 //
-// For the screen: `sparkPrepareSendBatch` answers a handle, `sparkStreetCheckBatch` and
+// The screen holds the handle `sparkPrepareSendBatch` answers; `sparkStreetCheckBatch` and
 // `sparkSendBatch` take it as a prepared send's are taken, and `sparkFindBatch` looks for a batch in
 // doubt among the wallet's payments.
 

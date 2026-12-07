@@ -83,8 +83,8 @@ const LEDGER = 'com.voltz.wallet.street.ledger'
 const PROMPT = { title: 'Confirm', cancel: 'Cancel' }
 const RECORD = '/mock/Documents/batch-in-doubt-primary.json'
 
-// Real-shaped mainnet addresses: the SDK's regtest fixture (address/mod.rs) under the mainnet prefix,
-// and a second key.
+// Mainnet addresses shaped as real ones, from the SDK's regtest fixture (address/mod.rs) under the
+// mainnet prefix and from a second key.
 const REGTEST = 'sparkrt1pgssyuuuhnrrdjswal5c3s3rafw9w3y5dd4cjy3duxlf7hjzkp0rqx6dc0nltx'
 const A1 = bech32m.encode('spark', bech32m.decode(REGTEST, false).words, false)
 const A2 = bech32m.encode(
