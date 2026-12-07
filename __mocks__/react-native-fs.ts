@@ -67,13 +67,31 @@ export default {
   // The files directly inside a directory, as the native readDir lists them. A directory that does not
   // exist rejects, as both native modules do (contentsOfDirectoryAtPath on iOS, "Folder does not
   // exist" on Android).
-  readDir: async (dir: string): Promise<{ name: string; path: string }[]> => {
+  // Directories directly inside are listed too, as the native readDir lists them, after the files.
+  readDir: async (dir: string): Promise<{ name: string; path: string; isFile: () => boolean; isDirectory: () => boolean }[]> => {
     if (!dirExists(dir)) {
       throw new Error(`ENOENT: ${dir}`)
     }
-    return Object.keys(files)
-      .filter(path => path.startsWith(`${dir}/`) && !path.slice(dir.length + 1).includes('/'))
-      .map(path => ({ name: path.slice(dir.length + 1), path }))
+    const inside = (path: string): boolean => path.startsWith(`${dir}/`) && !path.slice(dir.length + 1).includes('/')
+    const entry = (path: string, isDir: boolean) => ({
+      name: path.slice(dir.length + 1),
+      path,
+      isFile: () => !isDir,
+      isDirectory: () => isDir,
+    })
+    const subdirs = new Set<string>()
+    for (const path of [...dirs, ...Object.keys(files)]) {
+      if (path.startsWith(`${dir}/`)) {
+        const child = `${dir}/${path.slice(dir.length + 1).split('/')[0]}`
+        if (child !== path || dirs.has(path)) {
+          subdirs.add(child)
+        }
+      }
+    }
+    return [
+      ...Object.keys(files).filter(inside).map(path => entry(path, false)),
+      ...[...subdirs].filter(path => !(path in files)).map(path => entry(path, true)),
+    ]
   },
   // Refuses a destination that exists, as iOS does (NSFileManager copyItemAtPath).
   copyFile: async (from: string, to: string): Promise<void> => {

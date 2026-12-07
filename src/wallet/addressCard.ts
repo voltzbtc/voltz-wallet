@@ -5,8 +5,9 @@ import NativeVoltzShare from '../../specs/NativeVoltzShare'
 
 // The card a lightning address is shared as: a square PNG with the address, its QR and the mark, and
 // a line of text beside it. This module draws the QR's modules, writes the PNG, and is the one reader
-// of specs/NativeVoltzShare.ts. Nothing here calls the network: the image and the text leave the
-// device only through the system share sheet, to the app the person picks there.
+// of specs/NativeVoltzShare.ts, which the history export's CSV goes through too (shareCsvFile).
+// Nothing here calls the network: the image, the file and the text leave the device only through the
+// system share sheet, to the app the person picks there.
 
 // The side of the shared PNG in pixels, and of the card's viewBox: square, so a status that crops to
 // a square loses nothing.
@@ -23,6 +24,9 @@ export const CARD_PREFIX = 'voltz-address-'
 // A payment receipt (ReceiptShare) shares through the same folder and the same path.
 export const RECEIPT_PREFIX = 'voltz-receipt-'
 const SHARE_PREFIXES = [CARD_PREFIX, RECEIPT_PREFIX]
+// A shared file whose name the other app shows (the history CSV) goes in a folder of its own, named
+// like this, so the name stays clean while the path stays new.
+const SHARE_FOLDER = /^\d+-\d+$/
 
 let cardCount = 0
 
@@ -32,15 +36,23 @@ export function newCardFile(prefix: string = CARD_PREFIX): string {
   return `${CARD_DIR}/${prefix}${Date.now()}-${cardCount}.png`
 }
 
-// Removes every image an earlier share left, of either kind and the newest included, so a grant an
-// app still holds never reaches a later share. A failure leaves them for the next share, since an old
-// image is only a file in the cache.
+// A folder no earlier share used, for a file that keeps its own name.
+export function newShareFolder(): string {
+  cardCount += 1
+  return `${CARD_DIR}/${Date.now()}-${cardCount}`
+}
+
+// Removes everything an earlier share left, images of either kind and the folders of shared files,
+// the newest included, so a grant an app still holds never reaches a later share. A failure leaves
+// them for the next share, since an old file is only a file in the cache.
 async function pruneCards(): Promise<void> {
   try {
     const files = await RNFS.readDir(CARD_DIR)
     await Promise.all(
       files
-        .filter(file => SHARE_PREFIXES.some(prefix => file.name.startsWith(prefix)))
+        .filter(
+          file => SHARE_PREFIXES.some(prefix => file.name.startsWith(prefix)) || SHARE_FOLDER.test(file.name),
+        )
         .map(file => RNFS.unlink(file.path).catch(() => undefined)),
     )
   } catch {
@@ -143,7 +155,7 @@ export async function shareCardImage(
     if (!NativeVoltzShare) {
       throw new Error('image share unavailable')
     }
-    await NativeVoltzShare.shareImage(file, message, title)
+    await NativeVoltzShare.shareFile(file, 'image/png', message, title)
     return
   }
   let remove = true
@@ -152,6 +164,34 @@ export async function shareCardImage(
   } finally {
     if (remove) {
       await RNFS.unlink(file).catch(() => undefined)
+    }
+  }
+}
+
+// Writes `text` as a CSV named `name` in a folder of its own and opens the system share sheet on it,
+// with no message beside it. Rejects when the file cannot be written or the sheet cannot open; a sheet
+// the person closes is not a failure. iOS removes the folder once its sheet closes, and Android keeps
+// it until the next share, as the card's file.
+export async function shareCsvFile(text: string, name: string, title: string): Promise<void> {
+  await RNFS.mkdir(CARD_DIR)
+  await pruneCards()
+  const folder = newShareFolder()
+  await RNFS.mkdir(folder)
+  const file = `${folder}/${name}`
+  await RNFS.writeFile(file, text, 'utf8')
+  if (Platform.OS === 'android') {
+    if (!NativeVoltzShare) {
+      throw new Error('file share unavailable')
+    }
+    await NativeVoltzShare.shareFile(file, 'text/csv', '', title)
+    return
+  }
+  let remove = true
+  try {
+    remove = await shareUntilBack({ url: `file://${file}` }, { subject: title })
+  } finally {
+    if (remove) {
+      await RNFS.unlink(folder).catch(() => undefined)
     }
   }
 }
