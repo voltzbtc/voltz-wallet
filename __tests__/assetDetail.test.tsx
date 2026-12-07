@@ -114,7 +114,7 @@ const tokenSend: HistoryItem = {
   amountSat: 0,
   feesSat: 0,
   timestamp: 1_786_100_000,
-  asset: { assetId: USDB.identifier, ticker: 'USDB', amount: '10' },
+  asset: { assetId: USDB.identifier, ticker: 'USDB', amount: '10', baseUnits: '10000000', decimals: 6 },
 }
 
 const series = [
@@ -414,7 +414,7 @@ describe('movement rows', () => {
       ...tokenSend,
       id: 'usdb-conv',
       direction: 'converted',
-      asset: { assetId: USDB.identifier, ticker: 'USDB', amount: '25' },
+      asset: { assetId: USDB.identifier, ticker: 'USDB', amount: '25', baseUnits: '25000000', decimals: 6 },
     }
     jest.mocked(sparkListHistory).mockResolvedValue([converted, tokenSend])
     const shown = texts(await render()).join('|')
@@ -432,7 +432,7 @@ describe('movement rows', () => {
       ...tokenSend,
       id: 'usdb-conv',
       direction: 'converted',
-      asset: { assetId: USDB.identifier, ticker: 'USDB', amount: '25.337999' },
+      asset: { assetId: USDB.identifier, ticker: 'USDB', amount: '25.337999', baseUnits: '25337999', decimals: 6 },
       conversion: {
         status: 'complete',
         automatic: true,
@@ -753,6 +753,20 @@ describe('a movement', () => {
 
     expect(line).toContain(clearsAt(march, deviceDateTimePrefs()))
     expect(clearsAt(march, deviceDateTimePrefs())).toContain('2026')
+  })
+
+  // The note names the movement, as in History, and a screen reader hears the direction with it.
+  it('is titled by its note, and takes the title the detail saved', async () => {
+    jest.mocked(sparkListHistory).mockResolvedValue([{ ...btcReceive, note: 'Salary' }])
+    const tree = await render()
+
+    const title = tree.root.findAllByType(Txt).find(n => n.props.children === 'Salary')!
+    expect(title.props.accessibilityLabel).toBe('Received, Salary')
+    expect(texts(tree)).not.toContain('Received')
+
+    await ReactTestRenderer.act(async () => sheet(tree).props.onNoteSaved('btc-1', 'Bonus'))
+    expect(texts(tree)).toContain('Bonus')
+    expect(texts(tree)).not.toContain('Salary')
   })
 
   it('opens the same detail as History on one tap', async () => {

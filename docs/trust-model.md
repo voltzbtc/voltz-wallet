@@ -348,7 +348,9 @@ Applies from release 1.0.3.
 iOS puts the files of an app's Documents folder into iCloud backups and into computer backups. The
 SDK's own folder, `Documents/spark`, which holds the payments, the contacts and the lightning
 address in the clear, is flagged out of backups at every connect (`connectInTurn` in
-`src/wallet/spark.ts`), and the network gives its content back. The seeds, the passphrases, the
+`src/wallet/spark.ts`), and the network gives its content back. The `payment-notes` folder, one
+file per wallet with the notes the person wrote on payments, is flagged out of backups before every
+write (`src/wallet/paymentNotes.ts`), and nothing gives it back. The seeds, the passphrases, the
 PIN, and the mark and security wait that hold the words once biometric unlock has been on
 (`docs/app-lock.md`) are in the Keychain, stored `WHEN_UNLOCKED_THIS_DEVICE_ONLY`, which Apple says
 does not move to another device.

@@ -1,0 +1,282 @@
+import type { HistoryConversionSide, HistoryItem } from './payment'
+import { knownToken } from './tokens'
+
+/**
+ * A wallet's history as Koinly's Universal CSV (intercom.help/koinly/en/articles/9489976), from the
+ * rows the export read. Pure: no file, no network, no clock. The file leaves the device only through
+ * the system share sheet, to wherever the person sends it.
+ *
+ * It states only what the SDK gave. A token amount is its exact base units over its own decimals, and
+ * bitcoin is BTC with 8 places, never sats. A token the app does not know by identifier goes under its
+ * identifier, never under a name it could have borrowed. Numbers take a dot and no grouping in every
+ * language (docs/i18n.md), since a tax tool reads them, not a person.
+ */
+
+export const CSV_HEADER = [
+  'Date',
+  'Sent Amount',
+  'Sent Currency',
+  'Received Amount',
+  'Received Currency',
+  'Fee Amount',
+  'Fee Currency',
+  'Net Worth Amount',
+  'Net Worth Currency',
+  'Tag',
+  'Description',
+  'TxHash',
+] as const
+
+// What the file says in the person's language beside the figures: where the SDK gave less than a whole
+// trade, and which row is a conversion inside a payment.
+export type CsvMarkers = {
+  // The outgoing side of a conversion is the quote the SDK made for it, not a reported figure.
+  quotedOutgoing: string
+  // The outgoing side of a conversion is not known at all.
+  unknownOutgoing: string
+  // The row is the conversion a send or a receive ran inside it, apart from the payment's own row.
+  conversionInPayment: string
+}
+
+export type ExportStatus = 'complete' | 'pending' | 'left'
+
+// The conversion a send or a receive ran inside it, once it delivered: the step of a send the wallet
+// funded by converting, or of a receive stable balance converted. Both of its sides are the two
+// transfers themselves (`build_amm_conversion` in the SDK), so the step is a trade of its own.
+type Step = { from: HistoryConversionSide; to: HistoryConversionSide }
+
+function deliveredStep(item: HistoryItem): Step | null {
+  const conversion = item.conversion
+  if (item.direction === 'converted' || item.poolRefund || conversion?.status !== 'complete') {
+    return null
+  }
+  const { from, to } = conversion
+  return from && to ? { from, to } : null
+}
+
+// Whether a row goes in the file, is counted as pending, or stays out. A conversion still running reads
+// as pending even when its leg settled, and a pool's refund stays out with the failed leg it returns,
+// so neither side of a conversion that did not happen reaches the file. A send that failed after the
+// conversion funding it delivered still goes in, since the wallet holds what that conversion brought.
+export function exportStatus(item: HistoryItem): ExportStatus {
+  if (item.status === 'pending') {
+    return 'pending'
+  }
+  if (item.poolRefund) {
+    return 'left'
+  }
+  if (item.status !== 'complete') {
+    return deliveredStep(item) ? 'complete' : 'left'
+  }
+  const conversion = item.conversion?.status
+  if (item.direction === 'converted' && (conversion === 'pending' || conversion === 'refundPending')) {
+    return 'pending'
+  }
+  return item.direction === 'converted' && conversion !== undefined && conversion !== 'complete' ? 'left' : 'complete'
+}
+
+const BTC = 'BTC'
+const BTC_DECIMALS = 8
+
+// Base units over `decimals` places, with no float in between and the trailing zeros kept to `keep`.
+function decimal(base: bigint, decimals: number, keep: number): string {
+  const digits = base.toString().padStart(decimals + 1, '0')
+  const whole = digits.slice(0, digits.length - decimals)
+  let fraction = digits.slice(digits.length - decimals)
+  while (fraction.length > keep && fraction.endsWith('0')) {
+    fraction = fraction.slice(0, -1)
+  }
+  return fraction ? `${whole}.${fraction}` : whole
+}
+
+const btc = (sats: bigint): string => decimal(sats, BTC_DECIMALS, BTC_DECIMALS)
+
+// A whole, non-negative integer, or null for anything that is not one.
+function integer(text: string | undefined): bigint | null {
+  return text !== undefined && /^\d+$/.test(text) ? BigInt(text) : null
+}
+
+// A non-negative decimal as the SDK's exact formatting writes it, or null.
+function plainDecimal(text: string | undefined): string | null {
+  return text !== undefined && /^\d+(\.\d+)?$/.test(text) ? text : null
+}
+
+// A token's column name: the ticker of a token the app knows by identifier, else the identifier.
+function tokenCurrency(assetId: string): string {
+  return knownToken(assetId)?.ticker ?? assetId
+}
+
+type Pair = { amount: string; currency: string }
+
+// One side of a conversion, or null when the side says too little to state: no amount, or a token
+// with no identifier to name it by.
+function sidePair(side: HistoryConversionSide | undefined): Pair | null {
+  if (!side) {
+    return null
+  }
+  if (side.ticker === null) {
+    const sats = integer(side.amount)
+    return sats === null ? null : { amount: btc(sats), currency: BTC }
+  }
+  const amount = plainDecimal(side.amount)
+  return amount === null || side.assetId === undefined ? null : { amount, currency: tokenCurrency(side.assetId) }
+}
+
+function sideFee(side: HistoryConversionSide | undefined): Pair | null {
+  if (!side || side.fee === undefined) {
+    return null
+  }
+  return sidePair({ ...side, amount: side.fee })
+}
+
+// The row's own amount and fee, in its own asset.
+function ownPair(item: HistoryItem): { value: Pair; fee: Pair | null } | null {
+  if (item.asset === null) {
+    if (!Number.isSafeInteger(item.amountSat) || item.amountSat < 0) {
+      return null
+    }
+    const fee = Number.isSafeInteger(item.feesSat) && item.feesSat > 0 ? btc(BigInt(item.feesSat)) : null
+    return {
+      value: { amount: btc(BigInt(item.amountSat)), currency: BTC },
+      fee: fee === null ? null : { amount: fee, currency: BTC },
+    }
+  }
+  const { assetId, baseUnits, decimals, fee } = item.asset
+  const base = integer(baseUnits)
+  if (base === null || !Number.isInteger(decimals) || decimals < 0) {
+    return null
+  }
+  const currency = tokenCurrency(assetId)
+  const feeAmount = plainDecimal(fee)
+  return {
+    value: { amount: decimal(base, decimals, 0), currency },
+    fee: feeAmount === null ? null : { amount: feeAmount, currency },
+  }
+}
+
+type Row = {
+  sent?: Pair
+  received?: Pair
+  fee?: Pair | null
+  markers: string[]
+  // A step's row names no transfer, so Koinly never meets one transfer id on two rows.
+  txHash: boolean
+}
+
+// A trade from its two sides. Koinly books each row as Received minus Sent minus Fee, so a fee goes in
+// only where it leaves the wallet on top of a side: the bitcoin transfer that went in. A token side's
+// fee is the pool's, already inside the rate between the two transfers, and the side that arrived is
+// what arrived. A quoted fee is the pool's too, and never goes in.
+function tradeRow(from: HistoryConversionSide | undefined, to: HistoryConversionSide, markers: CsvMarkers): Row | null {
+  const received = sidePair(to)
+  if (!received) {
+    return null
+  }
+  const sent = sidePair(from)
+  if (!from || !sent) {
+    return { received, markers: [markers.unknownOutgoing], txHash: true }
+  }
+  const fee = from.ticker === null ? sideFee(from) : null
+  return { sent, received, fee, markers: from.quoted ? [markers.quotedOutgoing] : [], txHash: true }
+}
+
+// A conversion is one row, on the leg that arrived. The leg that left is listed only until the SDK
+// links it away, so a row whose own asset is not the side that arrived is that leg, and the trade is
+// stated once, on the other.
+function conversionRow(item: HistoryItem, markers: CsvMarkers): Row | null {
+  const to = item.conversion?.to
+  const received = sidePair(to)
+  const own = ownPair(item)
+  if (!to || !received || (own && own.value.currency !== received.currency)) {
+    return null
+  }
+  return tradeRow(item.conversion?.from, to, markers)
+}
+
+// The payment's own transfer, when it completed.
+function paymentRow(item: HistoryItem): Row | null {
+  const own = item.status === 'complete' ? ownPair(item) : null
+  if (!own) {
+    return null
+  }
+  // A receive's amount is what arrived, and Koinly would take a fee off it again.
+  return item.direction === 'sent'
+    ? { sent: own.value, fee: own.fee, markers: [], txHash: true }
+    : { received: own.value, markers: [], txHash: true }
+}
+
+// A send funded by a conversion is the conversion and then the send; a receive stable balance
+// converted is the receive and then the conversion. Each step row is a trade of its own, so the file
+// balances per currency the way the transfers did.
+function rowsOf(item: HistoryItem, markers: CsvMarkers): Row[] {
+  if (item.direction === 'converted') {
+    const row = conversionRow(item, markers)
+    return row ? [row] : []
+  }
+  const step = deliveredStep(item)
+  const traded = step ? tradeRow(step.from, step.to, markers) : null
+  const stepRow = traded && {
+    ...traded,
+    markers: [...traded.markers, markers.conversionInPayment],
+    txHash: false,
+  }
+  const own = paymentRow(item)
+  const rows = item.direction === 'sent' ? [stepRow, own] : [own, stepRow]
+  return rows.filter((row): row is Row => row !== null)
+}
+
+// UTC, as Koinly reads it: YYYY-MM-DD HH:mm:ss.
+function utc(seconds: number): string {
+  return new Date(seconds * 1000).toISOString().slice(0, 19).replace('T', ' ')
+}
+
+// OWASP's list of what a spreadsheet takes for the start of a formula.
+const FORMULA_START = /^[=+\-@\t\r]/
+
+// RFC 4180 quoting, with the OWASP prefix on text a spreadsheet would run.
+export function csvField(value: string): string {
+  const guarded = FORMULA_START.test(value) ? `'${value}` : value
+  const quote = guarded !== value || /[",\r\n]/.test(guarded)
+  return quote ? `"${guarded.replace(/"/g, '""')}"` : guarded
+}
+
+function description(item: HistoryItem, markers: string[]): string {
+  const own = (item.note ?? item.description ?? '').trim()
+  return [own, ...markers].filter(Boolean).join('; ')
+}
+
+function line(fields: string[]): string {
+  return fields.map(csvField).join(',')
+}
+
+// The file's text. Only rows whose status is complete go in; the caller counts the pending ones.
+export function historyCsv(items: HistoryItem[], markers: CsvMarkers): string {
+  const lines = [CSV_HEADER.join(',')]
+  const kept = items.filter(item => exportStatus(item) === 'complete').sort((a, b) => a.timestamp - b.timestamp)
+  for (const item of kept) {
+    for (const row of rowsOf(item, markers)) {
+      lines.push(
+        line([
+          utc(item.timestamp),
+          row.sent?.amount ?? '',
+          row.sent?.currency ?? '',
+          row.received?.amount ?? '',
+          row.received?.currency ?? '',
+          row.fee?.amount ?? '',
+          row.fee?.currency ?? '',
+          '',
+          '',
+          '',
+          description(item, row.markers),
+          row.txHash ? item.txId ?? item.paymentHash ?? item.transferRef ?? '' : '',
+        ]),
+      )
+    }
+  }
+  return `${lines.join('\r\n')}\r\n`
+}
+
+// The name the file goes out under, with no personal data: the day it was made, in UTC.
+export function historyCsvName(nowMs: number): string {
+  return `voltz-history-${new Date(nowMs).toISOString().slice(0, 10)}.csv`
+}

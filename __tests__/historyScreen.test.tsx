@@ -72,6 +72,7 @@ jest.mock('../src/wallet/wallet', () => ({
 // History tab stays mounted underneath.
 const mockFocus: { set?: (on: boolean) => void } = {}
 const mockNavigate = jest.fn()
+const mockSetOptions = jest.fn()
 // The rest is the real module, which the tab navigator's entry reads when HistoryScreen imports the
 // tab bar's height from it.
 jest.mock('@react-navigation/native', () => {
@@ -83,7 +84,7 @@ jest.mock('@react-navigation/native', () => {
       mockFocus.set = setOn
       react.useEffect(() => (on ? cb() : undefined), [cb, on])
     },
-    useNavigation: () => ({ navigate: mockNavigate }),
+    useNavigation: () => ({ navigate: mockNavigate, setOptions: mockSetOptions }),
   }
 })
 
@@ -207,7 +208,7 @@ test('a token amount takes the comma in Portuguese', async () => {
   const tokenReceive: HistoryItem = {
     ...btcReceive,
     id: 'tx-depix',
-    asset: { assetId: 'btkn1depix', ticker: 'DePix', amount: '0.5' },
+    asset: { assetId: 'btkn1depix', ticker: 'DePix', amount: '0.5', baseUnits: '50000000', decimals: 8 },
   }
   jest.mocked(sparkListHistory).mockResolvedValue([tokenReceive])
   await ReactTestRenderer.act(async () => {
@@ -302,6 +303,37 @@ test('a non-zap payment reads "Received", never "Zap", and has no badge', async 
   expect(bolts(tree)).toHaveLength(0)
 })
 
+// The person's own note names the payment in the list, as the invoice's description would in Phoenix.
+// The direction stays in the badge and the sign, and a screen reader hears it with the note.
+describe('a payment with a note', () => {
+  test('is titled by the note, and a screen reader hears the direction with it', async () => {
+    jest.mocked(sparkListHistory).mockResolvedValue([btcReceive, { ...btcSend, note: 'Pizza with Alice' }])
+    const tree = await render()
+
+    const list = texts(tree)
+    expect(list).toContain('Pizza with Alice')
+    expect(list).not.toContain('Sent')
+    const title = tree.root.findAllByType(Txt).find(n => n.props.children === 'Pizza with Alice')!
+    expect(title.props.accessibilityLabel).toBe('Sent, Pizza with Alice')
+    expect(title.props.lines).toBe(2)
+    // A row with no note keeps its direction and no label of its own.
+    const plain = tree.root.findAllByType(Txt).find(n => n.props.children === 'Received')!
+    expect(plain.props.accessibilityLabel).toBeUndefined()
+  })
+
+  test('takes the title the detail saved, and loses it when the note is removed', async () => {
+    const tree = await render()
+
+    await ReactTestRenderer.act(async () => sheetOf(tree).props.onNoteSaved('tx-btc-2', 'Rent'))
+    expect(texts(tree)).toContain('Rent')
+    expect(texts(tree)).not.toContain('Sent')
+
+    await ReactTestRenderer.act(async () => sheetOf(tree).props.onNoteSaved('tx-btc-2', null))
+    expect(texts(tree)).not.toContain('Rent')
+    expect(texts(tree)).toContain('Sent')
+  })
+})
+
 test('a conversion row is titled by where it landed, draws what arrived and what left, and no sign', async () => {
   const conversion: HistoryItem = {
     id: 'c1',
@@ -337,7 +369,7 @@ const usdbArrived = (from: HistoryConversionSide | undefined): HistoryItem => ({
   feesSat: 0,
   timestamp: NOW,
   method: 'spark',
-  asset: { assetId: 'btkn1usdb', ticker: 'USDB', amount: '25.337999' },
+  asset: { assetId: 'btkn1usdb', ticker: 'USDB', amount: '25.337999', baseUnits: '25337999', decimals: 6 },
   conversion: { status: 'complete', automatic: false, from, to: { ticker: 'USDB', amount: '25.337999' } },
 })
 
@@ -665,7 +697,7 @@ describe('the bottom of the list', () => {
   test("the asset's own list, with no tab bar under it, keeps the inset", async () => {
     jest
       .mocked(sparkListHistory)
-      .mockResolvedValue([{ ...btcReceive, asset: { assetId: USDB.identifier, ticker: 'USDB', amount: '10' } }])
+      .mockResolvedValue([{ ...btcReceive, asset: { assetId: USDB.identifier, ticker: 'USDB', amount: '10', baseUnits: '10000000', decimals: 6 } }])
     expect(listBottom(await renderWithInset(<HistoryScreen assetId={USDB.identifier} />))).toBe(space.xl + INSET)
   })
 })
@@ -2016,7 +2048,7 @@ describe('the list of one asset', () => {
   const movement = (id: string, assetId: string): HistoryItem => ({
     ...btcReceive,
     id,
-    asset: { assetId, ticker: 'USDB', amount: '10' },
+    asset: { assetId, ticker: 'USDB', amount: '10', baseUnits: '10000000', decimals: 6 },
   })
   const assetPage = (from: number, count: number, assetId: string = USDB.identifier) =>
     Array.from({ length: count }, (_, index) => movement(`m${from + index}`, assetId))
@@ -2418,5 +2450,34 @@ describe('money pending above the list', () => {
     const tree = await render()
 
     expect(tree.root.findAllByType(DirectionBadge).length).toBeGreaterThan(0)
+  })
+})
+
+describe('the header', () => {
+  const { HistoryExportSheet } = jest.requireActual('../src/components/HistoryExportSheet') as typeof import('../src/components/HistoryExportSheet')
+  const { BellButton } = jest.requireActual('../src/components/BellButton') as typeof import('../src/components/BellButton')
+
+  test('the tab puts the export beside the bell, and the export opens its sheet', async () => {
+    mockSetOptions.mockClear()
+    await render()
+    const options = mockSetOptions.mock.calls.at(-1)?.[0] as { headerRight: () => React.JSX.Element }
+    let header!: ReactTestRenderer.ReactTestRenderer
+    await ReactTestRenderer.act(async () => {
+      header = ReactTestRenderer.create(options.headerRight())
+    })
+    expect(header.root.findAllByType(BellButton)).toHaveLength(1)
+    const share = header.root.find(node => node.props.label === 'Export history' && typeof node.props.onPress === 'function')
+    expect(header.root.findByType(HistoryExportSheet).props.visible).toBe(false)
+    await ReactTestRenderer.act(async () => share.props.onPress())
+    expect(header.root.findByType(HistoryExportSheet).props.visible).toBe(true)
+  })
+
+  test("the asset's own list leaves its screen's header alone", async () => {
+    mockSetOptions.mockClear()
+    await ReactTestRenderer.act(async () => {
+      ReactTestRenderer.create(<HistoryScreen assetId={USDB.identifier} />)
+    })
+    await drain()
+    expect(mockSetOptions).not.toHaveBeenCalled()
   })
 })

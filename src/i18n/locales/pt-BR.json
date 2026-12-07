@@ -238,7 +238,8 @@
       "date": "Data",
       "network": "Rede",
       "fee": "Taxa",
-      "note": "Descrição",
+      "description": "Descrição",
+      "userNote": "Sua nota",
       "comment": "Comentário",
       "destination": "Destino",
       "from": "Origem",
@@ -268,6 +269,14 @@
       "arrivalEstimate": "Previsão de chegada",
       "destinationNetwork": "Rede de destino"
     },
+    "note": {
+      "add": "Adicionar",
+      "unreadable": "Não foi possível ler",
+      "save": "Salvar",
+      "cancel": "Cancelar",
+      "count": "{{used}}/{{max}} · Só neste aparelho",
+      "saveFailed": "A nota não foi salva. Tente de novo."
+    },
     "convertedTo": "Conversão para {{to}}",
     "convertedToBitcoin": "Conversão para bitcoin",
     "conversionRefundPending": "Devolução em andamento",
@@ -275,7 +284,25 @@
     "loadFailed": "Não foi possível carregar o histórico.",
     "sentTo": "Para {{name}}",
     "returned": "Devolvido",
-    "rowFrom": "de {{amount}}"
+    "rowFrom": "de {{amount}}",
+    "export": {
+      "title": "Exportar histórico",
+      "wallet": "Carteira",
+      "completed": "Pagamentos concluídos",
+      "leftOut": "Ficaram de fora",
+      "pending_one": "{{count}} pendente",
+      "pending_many": "{{count}} pendentes",
+      "pending_other": "{{count}} pendentes",
+      "body": "Um arquivo CSV que abre em qualquer planilha e entra no Koinly. Ele só vai para onde você enviar.",
+      "action": "Exportar CSV",
+      "stale": "A carteira ainda não sincronizou, então o histórico pode estar incompleto. Nenhum arquivo foi criado.",
+      "failed": "Não foi possível ler o histórico. Nenhum arquivo foi criado.",
+      "empty": "Ainda não há pagamentos concluídos para exportar.",
+      "quotedOutgoing": "Valor enviado conforme a cotação",
+      "unknownOutgoing": "Valor enviado desconhecido",
+      "conversionInPayment": "Conversão dentro deste pagamento",
+      "shareFailed": "Não foi possível compartilhar o arquivo. Tente de novo."
+    }
   },
   "settings": {
     "language": "Idioma",

@@ -237,7 +237,8 @@
       "date": "Datum",
       "network": "Netzwerk",
       "fee": "Gebühr",
-      "note": "Notiz",
+      "description": "Beschreibung",
+      "userNote": "Deine Notiz",
       "comment": "Kommentar",
       "destination": "Ziel",
       "from": "Herkunft",
@@ -267,6 +268,14 @@
       "arrivalEstimate": "Kommt voraussichtlich an",
       "destinationNetwork": "Zielnetzwerk"
     },
+    "note": {
+      "add": "Hinzufügen",
+      "unreadable": "Konnte nicht gelesen werden",
+      "save": "Speichern",
+      "cancel": "Abbrechen",
+      "count": "{{used}}/{{max}} · Nur auf diesem Gerät",
+      "saveFailed": "Die Notiz wurde nicht gespeichert. Versuch es noch einmal."
+    },
     "convertedTo": "Umwandlung in {{to}}",
     "convertedToBitcoin": "Umwandlung in Bitcoin",
     "conversionRefundPending": "Rückerstattung läuft",
@@ -274,7 +283,24 @@
     "loadFailed": "Der Verlauf konnte nicht geladen werden.",
     "sentTo": "An {{name}}",
     "returned": "Zurückerstattet",
-    "rowFrom": "von {{amount}}"
+    "rowFrom": "von {{amount}}",
+    "export": {
+      "title": "Verlauf exportieren",
+      "wallet": "Wallet",
+      "completed": "Abgeschlossene Zahlungen",
+      "leftOut": "Nicht enthalten",
+      "pending_one": "{{count}} ausstehend",
+      "pending_other": "{{count}} ausstehend",
+      "body": "Eine CSV-Datei, die sich in jeder Tabellenkalkulation öffnen und in Koinly importieren lässt. Sie geht nur dorthin, wohin du sie schickst.",
+      "action": "CSV exportieren",
+      "stale": "Das Wallet ist noch nicht synchronisiert, daher kann der Verlauf unvollständig sein. Es wurde keine Datei erstellt.",
+      "failed": "Der Verlauf konnte nicht gelesen werden. Es wurde keine Datei erstellt.",
+      "empty": "Noch keine abgeschlossenen Zahlungen zum Exportieren.",
+      "quotedOutgoing": "Gesendeter Betrag laut Angebot",
+      "unknownOutgoing": "Gesendeter Betrag unbekannt",
+      "conversionInPayment": "Umwandlung innerhalb dieser Zahlung",
+      "shareFailed": "Die Datei konnte nicht geteilt werden. Versuch es noch einmal."
+    }
   },
   "settings": {
     "language": "Sprache",

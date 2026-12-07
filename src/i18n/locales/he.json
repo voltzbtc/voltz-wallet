@@ -238,7 +238,8 @@
       "date": "תאריך",
       "network": "רשת",
       "fee": "עמלה",
-      "note": "הערה",
+      "description": "תיאור",
+      "userNote": "ההערה שלך",
       "comment": "הערה",
       "destination": "יעד",
       "from": "מקור",
@@ -268,6 +269,14 @@
       "arrivalEstimate": "צפוי להגיע",
       "destinationNetwork": "רשת היעד"
     },
+    "note": {
+      "add": "הוספה",
+      "unreadable": "לא ניתן לקרוא",
+      "save": "שמירה",
+      "cancel": "ביטול",
+      "count": "{{used}}/{{max}} · רק במכשיר הזה",
+      "saveFailed": "ההערה לא נשמרה. נסה שוב."
+    },
     "convertedTo": "המרה ל-{{to}}",
     "convertedToBitcoin": "המרה לביטקוין",
     "conversionRefundPending": "ההחזר בתהליך",
@@ -275,7 +284,25 @@
     "loadFailed": "לא ניתן לטעון את ההיסטוריה.",
     "sentTo": "אל ⁨{{name}}⁩",
     "returned": "הוחזר",
-    "rowFrom": "מתוך ⁨{{amount}}⁩"
+    "rowFrom": "מתוך ⁨{{amount}}⁩",
+    "export": {
+      "title": "ייצוא ההיסטוריה",
+      "wallet": "ארנק",
+      "completed": "תשלומים שהושלמו",
+      "leftOut": "לא נכללו",
+      "pending_one": "{{count}} ממתין",
+      "pending_two": "{{count}} ממתינים",
+      "pending_other": "{{count}} ממתינים",
+      "body": "קובץ CSV שנפתח בכל גיליון אלקטרוני ומיובא ל-Koinly. הוא מגיע רק לאן שתשלחו אותו.",
+      "action": "ייצוא CSV",
+      "stale": "הארנק עדיין לא סונכרן, ולכן ההיסטוריה עשויה להיות חלקית. לא נוצר קובץ.",
+      "failed": "לא ניתן היה לקרוא את ההיסטוריה. לא נוצר קובץ.",
+      "empty": "עדיין אין תשלומים שהושלמו לייצוא.",
+      "quotedOutgoing": "הסכום שנשלח לפי הצעת המחיר",
+      "unknownOutgoing": "הסכום שנשלח אינו ידוע",
+      "conversionInPayment": "המרה בתוך התשלום הזה",
+      "shareFailed": "לא ניתן היה לשתף את הקובץ. נסו שוב."
+    }
   },
   "settings": {
     "language": "שפה",

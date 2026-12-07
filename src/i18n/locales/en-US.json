@@ -237,7 +237,8 @@
       "date": "Date",
       "network": "Network",
       "fee": "Fee",
-      "note": "Note",
+      "description": "Description",
+      "userNote": "Your note",
       "comment": "Comment",
       "destination": "Destination",
       "from": "From",
@@ -267,6 +268,14 @@
       "arrivalEstimate": "Expected to arrive",
       "destinationNetwork": "Destination network"
     },
+    "note": {
+      "add": "Add",
+      "unreadable": "Could not be read",
+      "save": "Save",
+      "cancel": "Cancel",
+      "count": "{{used}}/{{max}} · Only on this device",
+      "saveFailed": "The note was not saved. Try again."
+    },
     "convertedTo": "Conversion to {{to}}",
     "convertedToBitcoin": "Conversion to bitcoin",
     "conversionRefundPending": "Refund in progress",
@@ -274,7 +283,24 @@
     "loadFailed": "Could not load the history.",
     "sentTo": "To {{name}}",
     "returned": "Returned",
-    "rowFrom": "from {{amount}}"
+    "rowFrom": "from {{amount}}",
+    "export": {
+      "title": "Export history",
+      "wallet": "Wallet",
+      "completed": "Completed payments",
+      "leftOut": "Left out",
+      "pending_one": "{{count}} pending",
+      "pending_other": "{{count}} pending",
+      "body": "A CSV file that opens in any spreadsheet and imports into Koinly. It goes only where you send it.",
+      "action": "Export CSV",
+      "stale": "The wallet has not synced yet, so the history may be incomplete. No file was made.",
+      "failed": "The history could not be read. No file was made.",
+      "empty": "No completed payments to export yet.",
+      "quotedOutgoing": "Amount sent as quoted",
+      "unknownOutgoing": "Amount sent not known",
+      "conversionInPayment": "Conversion within this payment",
+      "shareFailed": "The file could not be shared. Try again."
+    }
   },
   "settings": {
     "language": "Language",

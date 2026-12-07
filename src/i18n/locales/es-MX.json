@@ -238,7 +238,8 @@
       "date": "Fecha",
       "network": "Red",
       "fee": "Comisión",
-      "note": "Nota",
+      "description": "Descripción",
+      "userNote": "Tu nota",
       "comment": "Comentario",
       "destination": "Destino",
       "from": "Origen",
@@ -268,6 +269,14 @@
       "arrivalEstimate": "Llegada estimada",
       "destinationNetwork": "Red de destino"
     },
+    "note": {
+      "add": "Agregar",
+      "unreadable": "No se pudo leer",
+      "save": "Guardar",
+      "cancel": "Cancelar",
+      "count": "{{used}}/{{max}} · Solo en este dispositivo",
+      "saveFailed": "La nota no se guardó. Inténtalo de nuevo."
+    },
     "convertedTo": "Conversión a {{to}}",
     "convertedToBitcoin": "Conversión a bitcoin",
     "conversionRefundPending": "Reembolso en curso",
@@ -275,7 +284,25 @@
     "loadFailed": "No se pudo cargar el historial.",
     "sentTo": "Para {{name}}",
     "returned": "Devuelto",
-    "rowFrom": "de {{amount}}"
+    "rowFrom": "de {{amount}}",
+    "export": {
+      "title": "Exportar historial",
+      "wallet": "Billetera",
+      "completed": "Pagos completados",
+      "leftOut": "Quedan fuera",
+      "pending_one": "{{count}} pendiente",
+      "pending_many": "{{count}} pendientes",
+      "pending_other": "{{count}} pendientes",
+      "body": "Un archivo CSV que se abre en cualquier hoja de cálculo y se importa en Koinly. Solo va a donde lo envíes.",
+      "action": "Exportar CSV",
+      "stale": "La billetera todavía no se sincroniza, así que el historial puede estar incompleto. No se creó ningún archivo.",
+      "failed": "No se pudo leer el historial. No se creó ningún archivo.",
+      "empty": "Todavía no hay pagos completados para exportar.",
+      "quotedOutgoing": "Importe enviado según la cotización",
+      "unknownOutgoing": "Importe enviado desconocido",
+      "conversionInPayment": "Conversión dentro de este pago",
+      "shareFailed": "No se pudo compartir el archivo. Inténtalo de nuevo."
+    }
   },
   "settings": {
     "language": "Idioma",

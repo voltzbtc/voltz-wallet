@@ -236,7 +236,8 @@
       "date": "Ngày",
       "network": "Mạng",
       "fee": "Phí",
-      "note": "Ghi chú",
+      "description": "Mô tả",
+      "userNote": "Ghi chú của bạn",
       "comment": "Bình luận",
       "destination": "Điểm đến",
       "from": "Từ",
@@ -266,6 +267,14 @@
       "arrivalEstimate": "Dự kiến nhận được",
       "destinationNetwork": "Mạng đích"
     },
+    "note": {
+      "add": "Thêm",
+      "unreadable": "Không đọc được",
+      "save": "Lưu",
+      "cancel": "Hủy",
+      "count": "{{used}}/{{max}} · Chỉ trên thiết bị này",
+      "saveFailed": "Chưa lưu được ghi chú. Hãy thử lại."
+    },
     "convertedTo": "Chuyển đổi sang {{to}}",
     "convertedToBitcoin": "Chuyển đổi sang bitcoin",
     "conversionRefundPending": "Đang hoàn tiền",
@@ -273,7 +282,23 @@
     "loadFailed": "Không thể tải lịch sử.",
     "sentTo": "Đến {{name}}",
     "returned": "Đã trả lại",
-    "rowFrom": "từ {{amount}}"
+    "rowFrom": "từ {{amount}}",
+    "export": {
+      "title": "Xuất lịch sử",
+      "wallet": "Ví",
+      "completed": "Thanh toán đã hoàn tất",
+      "leftOut": "Không bao gồm",
+      "pending_other": "{{count}} đang chờ",
+      "body": "Một tệp CSV mở được trong mọi bảng tính và nhập được vào Koinly. Tệp chỉ đến nơi bạn gửi.",
+      "action": "Xuất CSV",
+      "stale": "Ví chưa đồng bộ nên lịch sử có thể chưa đầy đủ. Chưa tạo tệp nào.",
+      "failed": "Không đọc được lịch sử. Chưa tạo tệp nào.",
+      "empty": "Chưa có thanh toán hoàn tất nào để xuất.",
+      "quotedOutgoing": "Số tiền gửi theo báo giá",
+      "unknownOutgoing": "Không rõ số tiền gửi",
+      "conversionInPayment": "Chuyển đổi trong khoản thanh toán này",
+      "shareFailed": "Không chia sẻ được tệp. Hãy thử lại."
+    }
   },
   "settings": {
     "language": "Ngôn ngữ",

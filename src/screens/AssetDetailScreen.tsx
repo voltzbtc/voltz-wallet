@@ -31,7 +31,8 @@ import {
   assetHistoryFilter,
   clearsAt,
   conversionLeft,
-  directionLabel,
+  rowTitle,
+  withSavedNote,
   historyStatusText,
   isAssetMovement,
   rowAmountText,
@@ -452,6 +453,7 @@ export function AssetDetailScreen(): React.JSX.Element {
           ) : (
             movements.map((item, index) => {
               const left = conversionLeft(item, t)
+              const title = rowTitle(item, t, names)
               // Four states, as in History, so money that never moved cannot look like it did. A
               // conversion carries no sign, as in History: it is the wallet moving its own value
               // between assets, and on the asset it lands in a minus would read as money gone.
@@ -468,8 +470,13 @@ export function AssetDetailScreen(): React.JSX.Element {
                             {item.zap ? (
                               <TabIcon name="bolt" color={colors.textSecondary} size={14} />
                             ) : null}
-                            <Txt role="bodyStrong" wholeWords style={styles.movementLabel}>
-                              {item.zap ? t('history.zap') : directionLabel(item, t, names)}
+                            <Txt
+                              role="bodyStrong"
+                              wholeWords
+                              lines={2}
+                              accessibilityLabel={title.label}
+                              style={styles.movementLabel}>
+                              {title.title}
                             </Txt>
                           </Row>
                           <Txt role="caption" tone="muted" wholeWords>
@@ -510,7 +517,18 @@ export function AssetDetailScreen(): React.JSX.Element {
         </GlassCard>
       </View>
 
-      <TransactionDetailSheet item={selected} names={names} onClose={() => select(null)} />
+      <TransactionDetailSheet
+        item={selected}
+        names={names}
+        onClose={() => select(null)}
+        onNoteSaved={(id, note) =>
+          setState(prev =>
+            prev.status === 'ready' && prev.movements
+              ? { ...prev, movements: withSavedNote(prev.movements, id, note) }
+              : prev,
+          )
+        }
+      />
     </Screen>
   )
 }

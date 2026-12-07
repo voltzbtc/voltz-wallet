@@ -4,15 +4,14 @@ import { createBottomTabNavigator, type BottomTabNavigationProp } from '@react-n
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { DrawerActions, useNavigation } from '@react-navigation/native'
 import { useDrawerStatus } from '@react-navigation/drawer'
-import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import { useTranslation } from 'react-i18next'
 import { HomeScreen } from '../screens/HomeScreen'
 import { HistoryScreen } from '../screens/HistoryScreen'
 import { BuyScreen } from '../screens/BuyScreen'
 import { TabIcon } from '../components/TabIcon'
 import { Touch } from '../components/Touch'
+import { BellButton } from '../components/BellButton'
 import VoltzWordmark from '../assets/voltz-text.svg'
-import type { RootStackParamList } from './RootNavigator'
 import { useAccent } from '../wallet/dollarMode'
 import { colors, font, noTopEdge, space } from '../theme'
 
@@ -57,21 +56,6 @@ function MenuButton(): React.JSX.Element {
       label={t('nav.menu')}
       style={styles.headerButton}>
       <TabIcon name="menu" color={colors.text} />
-    </Touch>
-  )
-}
-
-function BellButton(): React.JSX.Element {
-  const { t } = useTranslation()
-  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>()
-  return (
-    <Touch
-      onPress={() => navigation.navigate('Notifications')}
-      feedback="link"
-      hitSlop={space.md}
-      label={t('notifications.title')}
-      style={styles.headerButton}>
-      <TabIcon name="bell" color={colors.text} />
     </Touch>
   )
 }

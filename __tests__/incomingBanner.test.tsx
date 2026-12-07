@@ -53,7 +53,7 @@ it('with dollars it leads with them and says the same figures it shows', () => {
 
 // Anyone can issue a token called USDB, so a token is named only by its identifier.
 it('names no unknown token, not even by the ticker it claims, and tells a screen reader why', () => {
-  const asset = { assetId: 'btkn1somebodyelse', ticker: 'USDB', amount: '10' }
+  const asset = { assetId: 'btkn1somebodyelse', ticker: 'USDB', amount: '10', baseUnits: '10000000', decimals: 6 }
   ReactTestRenderer.act(() => {
     tree = ReactTestRenderer.create(<IncomingBanner visible amountSat={10_000_000} asset={asset} />)
   })

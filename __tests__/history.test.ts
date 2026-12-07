@@ -333,7 +333,7 @@ describe('feeText', () => {
   })
 
   test('a token reads its own fee and never the base units in feesSat', () => {
-    const asset = { assetId: 'a', ticker: 'USDB', amount: '1' }
+    const asset = { assetId: 'a', ticker: 'USDB', amount: '1', baseUnits: '1000000', decimals: 6 }
     expect(feeText({ ...SENT, feesSat: 50_000, asset: { ...asset, fee: '0.05' } }, t)).toBe('0.05 USDB')
     expect(feeText({ ...SENT, feesSat: 50_000, asset }, t)).toBeNull()
   })
@@ -500,14 +500,17 @@ describe('the figure on a list row', () => {
     timestamp: 1,
     asset: null,
   }
-  const usdb = (amount: string) => ({ assetId: USDB_TOKEN.identifier, ticker: 'USDB', amount })
+  const usdb = (amount: string) => {
+    const [whole, frac = ''] = amount.split('.')
+    return { assetId: USDB_TOKEN.identifier, ticker: 'USDB', amount, baseUnits: BigInt(whole + frac.padEnd(6, '0')).toString(), decimals: 6 }
+  }
 
   test('a known pegged token reads as the money it tracks', () => {
     expect(rowAmountText({ ...row, asset: usdb('10.5') }, t)).toBe('$10.50')
   })
 
   test('each by its own peg', () => {
-    expect(rowAmountText({ ...row, asset: { assetId: DEPIX.identifier, ticker: 'DePix', amount: '25' } }, t)).toBe(
+    expect(rowAmountText({ ...row, asset: { assetId: DEPIX.identifier, ticker: 'DePix', amount: '25', baseUnits: '2500000000', decimals: 8 } }, t)).toBe(
       'R$25.00',
     )
   })
@@ -517,12 +520,12 @@ describe('the figure on a list row', () => {
   })
 
   test('a token that only calls itself USDB keeps its ticker', () => {
-    const fake = { assetId: 'btkn1fake', ticker: 'USDB', amount: '10' }
+    const fake = { assetId: 'btkn1fake', ticker: 'USDB', amount: '10', baseUnits: '10000000', decimals: 6 }
     expect(rowAmountText({ ...row, asset: fake }, t)).toBe('10 USDB')
   })
 
   test('a known token with no peg in the table would keep its ticker', () => {
-    expect(rowAmountText({ ...row, asset: { assetId: 'btkn1meme', ticker: 'MEME', amount: '10' } }, t)).toBe('10 MEME')
+    expect(rowAmountText({ ...row, asset: { assetId: 'btkn1meme', ticker: 'MEME', amount: '10', baseUnits: '10', decimals: 0 } }, t)).toBe('10 MEME')
   })
 
   test.each(['0.009999', '0.000001'])('under a cent, %s stays exact rather than reading as zero', amount => {

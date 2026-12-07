@@ -71,6 +71,14 @@ const satsToDepix: ConversionNote = {
   fee: { ticker: null, decimals: 0, baseUnits: '63' },
 }
 
+// What a Convert keeps today: each token side with the identifier that names it.
+const usdbToSatsKept: ConversionNote = {
+  ...usdbToSats,
+  from: { ...usdbToSats.from, identifier: USDB_ID },
+  fee: { ...usdbToSats.fee, identifier: USDB_ID },
+}
+const satsToDepixKept: ConversionNote = { ...satsToDepix, to: { ...satsToDepix.to, identifier: DEPIX_ID } }
+
 function row(id: string, conversion: HistoryConversion | undefined, direction: HistoryItem['direction'] = 'converted'): HistoryItem {
   return {
     id,
@@ -374,7 +382,7 @@ describe('at Convert\'s send', () => {
     const { handle } = await quoteIntoSats()
     await sparkConfirmConvertLeg(handle)
     await flush()
-    expect(await stored()).toEqual({ w_a: { [RECEIVED_ID]: usdbToSats } })
+    expect(await stored()).toEqual({ w_a: { [RECEIVED_ID]: usdbToSatsKept } })
   })
 
   test('sats into a token notes the sats that left, with the fee in sats', async () => {
@@ -387,7 +395,7 @@ describe('at Convert\'s send', () => {
     const { handle } = await sparkPrepareConvert(undefined, DEPIX_ID, 10_000_000_000)
     await sparkConfirmConvertLeg(handle)
     await flush()
-    expect(await stored()).toEqual({ w_a: { [RECEIVED_ID]: satsToDepix } })
+    expect(await stored()).toEqual({ w_a: { [RECEIVED_ID]: satsToDepixKept } })
   })
 
   test('a token into sats by exact output notes the same sides', async () => {
@@ -399,7 +407,7 @@ describe('at Convert\'s send', () => {
     const { handle } = await sparkPrepareConvert(USDB_ID, undefined, 31_000)
     await sparkConfirmConvertLeg(handle)
     await flush()
-    expect((await stored()).w_a[RECEIVED_ID]).toEqual(usdbToSats)
+    expect((await stored()).w_a[RECEIVED_ID]).toEqual(usdbToSatsKept)
   })
 
   test('the list shows the note on the row the send named, through the real boundary', async () => {
@@ -422,7 +430,7 @@ describe('at Convert\'s send', () => {
     sdk.getPayment.mockResolvedValue({ payment: leg })
 
     const [noted, other] = await sparkListHistory()
-    expect(noted.conversion?.from).toEqual({ ticker: 'USDB', amount: '25.388955', quoted: true })
+    expect(noted.conversion?.from).toEqual({ ticker: 'USDB', assetId: USDB_ID, amount: '25.388955', quoted: true })
     expect(noted.conversion?.quotedFee).toEqual({ ticker: 'USDB', amount: '0.050956' })
     expect(other.conversion?.from).toBeUndefined()
     expect((await sparkGetPayment(RECEIVED_ID)).conversion?.from?.ticker).toBe('USDB')

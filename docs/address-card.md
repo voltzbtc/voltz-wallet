@@ -102,8 +102,11 @@ localized in every `InfoPlist.strings`, since iOS ends an app that adds to the l
   cancelled, so a return of the app to the front after it left also ends the wait, and the buttons come
   back; the file is then left to the next share's prune, since the picked app may still be reading it.
 - Android: React Native's `Share` sends text alone, so `specs/NativeVoltzShare.ts`
-  (`android/app/src/main/java/app/usevoltz/share/`) sends an `ACTION_SEND` of `image/png` with the text
-  as `EXTRA_TEXT`, through a content URI from `ShareFileProvider`, following
+  (`android/app/src/main/java/app/usevoltz/share/`) sends an `ACTION_SEND` through `shareFile(path,
+  mime, text, title)`, here with `image/png` and the text as `EXTRA_TEXT`. The module shares
+  `image/png` and `text/csv` (the history export) and refuses any other type, since the intent's type
+  picks the apps the chooser offers, and it adds `EXTRA_TEXT` only when the text is not empty. The
+  file goes through a content URI from `ShareFileProvider`, following
   [Sharing files](https://developer.android.com/training/secure-file-sharing). The provider is not
   exported, serves the cache's `share` folder and nothing else (`res/xml/share_paths.xml`), and the
   read grant rides on the intent with the URI in its `ClipData`, so only the chosen app can open the

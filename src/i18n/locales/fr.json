@@ -238,7 +238,8 @@
       "date": "Date",
       "network": "Réseau",
       "fee": "Frais",
-      "note": "Note",
+      "description": "Description",
+      "userNote": "Votre note",
       "comment": "Commentaire",
       "destination": "Destination",
       "from": "Origine",
@@ -268,6 +269,14 @@
       "arrivalEstimate": "Arrivée estimée",
       "destinationNetwork": "Réseau de destination"
     },
+    "note": {
+      "add": "Ajouter",
+      "unreadable": "Lecture impossible",
+      "save": "Enregistrer",
+      "cancel": "Annuler",
+      "count": "{{used}}/{{max}} · Uniquement sur cet appareil",
+      "saveFailed": "La note n’a pas été enregistrée. Réessayez."
+    },
     "convertedTo": "Conversion vers {{to}}",
     "convertedToBitcoin": "Conversion en bitcoin",
     "conversionRefundPending": "Remboursement en cours",
@@ -275,7 +284,25 @@
     "loadFailed": "Impossible de charger l'historique.",
     "sentTo": "À {{name}}",
     "returned": "Retourné",
-    "rowFrom": "depuis {{amount}}"
+    "rowFrom": "depuis {{amount}}",
+    "export": {
+      "title": "Exporter l'historique",
+      "wallet": "Portefeuille",
+      "completed": "Paiements terminés",
+      "leftOut": "Laissés de côté",
+      "pending_one": "{{count}} en attente",
+      "pending_many": "{{count}} en attente",
+      "pending_other": "{{count}} en attente",
+      "body": "Un fichier CSV qui s'ouvre dans n'importe quel tableur et s'importe dans Koinly. Il ne va que là où vous l'envoyez.",
+      "action": "Exporter en CSV",
+      "stale": "Le portefeuille n'est pas encore synchronisé, l'historique peut donc être incomplet. Aucun fichier n'a été créé.",
+      "failed": "Impossible de lire l'historique. Aucun fichier n'a été créé.",
+      "empty": "Aucun paiement terminé à exporter pour le moment.",
+      "quotedOutgoing": "Montant envoyé selon la cotation",
+      "unknownOutgoing": "Montant envoyé inconnu",
+      "conversionInPayment": "Conversion au sein de ce paiement",
+      "shareFailed": "Le fichier n'a pas pu être partagé. Réessayez."
+    }
   },
   "settings": {
     "language": "Langue",
