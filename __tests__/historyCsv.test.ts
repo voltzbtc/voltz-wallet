@@ -66,7 +66,7 @@ describe('the file', () => {
   })
 })
 
-// I6: bitcoin in BTC with 8 places, a token in its own decimals from exact base units.
+// Bitcoin in BTC with 8 places, a token in its own decimals from exact base units (I6).
 describe('amounts', () => {
   test('a bitcoin send is BTC with 8 places, its fee beside it, never sats', () => {
     const [row] = rows([{ ...base, txId: 'tx1' }])
@@ -107,7 +107,7 @@ describe('amounts', () => {
   })
 })
 
-// I5: what the SDK gave and nothing more on a conversion.
+// What the SDK gave on a conversion, and nothing more (I5).
 describe('a conversion', () => {
   const arrived = { ticker: 'USDB', assetId: USDB.identifier, amount: '25.337999', fee: '0.05' }
   const converted: HistoryItem = {
@@ -165,7 +165,7 @@ describe('a conversion', () => {
   })
 })
 
-// I10: pending and failed never enter as completed.
+// Pending and failed never enter as completed (I10).
 describe('status', () => {
   test('only complete rows go in, and the caller can count the pending ones', () => {
     const items: HistoryItem[] = [
@@ -197,7 +197,7 @@ describe('status', () => {
   })
 })
 
-// I7: no formula runs and no character breaks a column.
+// No formula runs and no character breaks a column (I7).
 describe('text fields', () => {
   test.each([
     ['=HYPERLINK("http://x","y")', `"'=HYPERLINK(""http://x"",""y"")"`],

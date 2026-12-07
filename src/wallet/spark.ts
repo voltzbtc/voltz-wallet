@@ -4760,6 +4760,80 @@ export async function sparkListHistory(
   return withNotesOf(await withConversionNotes(res.payments.map(sparkPaymentToHistory), walletId), walletId)
 }
 
+// What the history export may claim. Only a synced connection reads: a history read before the sync
+// can lack payments the network holds, and a file says nothing of what it lacks.
+export type HistoryExportRead =
+  | { state: 'waiting' }
+  | { state: 'stale' }
+  | { state: 'read'; walletId: string; items: HistoryItem[] }
+
+export const EXPORT_PAGE_SIZE = 100
+
+// The connection is not the session's active wallet, so its history is not this session's to export.
+export class ExportWalletNotActive extends Error {
+  constructor() {
+    super('the connected wallet is not the active one')
+    this.name = 'ExportWalletNotActive'
+  }
+}
+
+/**
+ * Every payment of the connected wallet, oldest first, for the history export, with the same rows the
+ * list shows (conversion notes and payment notes included) and every status, since `legStatus` can
+ * make an SDK `Completed` leg failed or pending. Refuses unless the connection is the session's active
+ * wallet, so the decoy session never exports the wallet the SDK was left on. One read over pages in
+ * ascending order under an upper bound fixed at the start: a payment landing meanwhile is newer than
+ * every page already read, or past the bound, so it moves no page, and the ids are deduplicated anyway.
+ * A page that fails rejects the whole read.
+ */
+export async function sparkReadHistoryForExport(): Promise<HistoryExportRead> {
+  const connection = requireConnection()
+  const walletId = connectedWalletId
+  if (walletId === null || (await getActiveWalletId()) !== walletId) {
+    throw new ExportWalletNotActive()
+  }
+  const sync = syncOf(connection)
+  if (sync !== 'synced') {
+    return { state: sync }
+  }
+  if (await syncReportsFailure(connection)) {
+    return { state: 'stale' }
+  }
+  // Seconds, and exclusive in the SDK, so the bound takes in every payment of the current second.
+  const toTimestamp = BigInt(Math.floor(Date.now() / 1000) + 1)
+  const seen = new Set<string>()
+  const payments: Payment[] = []
+  for (let offset = 0; ; ) {
+    const page = await connection.sdk.listPayments({
+      typeFilter: undefined,
+      statusFilter: undefined,
+      assetFilter: undefined,
+      paymentDetailsFilter: undefined,
+      fromTimestamp: undefined,
+      toTimestamp,
+      offset,
+      limit: EXPORT_PAGE_SIZE,
+      sortAscending: true,
+    })
+    for (const p of page.payments) {
+      if (!seen.has(p.id)) {
+        seen.add(p.id)
+        payments.push(p)
+      }
+    }
+    if (page.payments.length < EXPORT_PAGE_SIZE) {
+      break
+    }
+    offset += page.payments.length
+  }
+  // A switch or a disconnect while the pages were read leaves rows of a wallet no longer in front.
+  if (live !== connection || connectedWalletId !== walletId) {
+    throw new ExportWalletNotActive()
+  }
+  const items = await withConversionNotes(payments.map(sparkPaymentToHistory), walletId)
+  return { state: 'read', walletId, items: await withNotesOf(items, walletId) }
+}
+
 export async function sparkSyncWallet(): Promise<void> {
   const connection = requireConnection()
   const answer = await connection.sdk.syncWallet({})
