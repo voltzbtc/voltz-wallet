@@ -75,6 +75,12 @@ const pathOf = (walletId: string): string =>
 
 const serial = serialQueue()
 
+// A batch send under way in this process, from its record's note to the SDK's answer. A send the SDK has
+// not answered may still go out, and a list paid again beside it would pay everyone twice, so while one
+// stands only the send itself clears its record. The identity of the ticket is the proof.
+export type SendTicket = { readonly walletId: string }
+const underWay = new Map<string, SendTicket>()
+
 const toStored = (record: BatchInDoubtRecord): Stored => ({
   version: VERSION,
   walletId: record.walletId,
@@ -128,14 +134,29 @@ export function readBatchInDoubt(walletId: string): Promise<BatchInDoubtRead> {
  * readable or not, and rejects when the read or the write fails; either way the caller sends nothing.
  * The check and the write are one turn of the queue, so two sends never both write.
  */
-export function noteBatchInFlight(record: BatchInDoubtRecord): Promise<void> {
+export function noteBatchInFlight(record: BatchInDoubtRecord): Promise<SendTicket> {
   return serial(async () => {
     const current = await readIn(record.walletId)
     if (current.kind !== 'none') {
       throw new BatchInDoubt()
     }
     await writeDurable(pathOf(record.walletId), JSON.stringify(toStored(record)), isStored)
+    const ticket: SendTicket = { walletId: record.walletId }
+    underWay.set(record.walletId, ticket)
+    return ticket
   })
+}
+
+/** Ends the send a ticket stands for, once the SDK has answered it, so its record may be cleared. */
+export function endBatchSend(ticket: SendTicket): void {
+  if (underWay.get(ticket.walletId) === ticket) {
+    underWay.delete(ticket.walletId)
+  }
+}
+
+/** Whether a batch send of the wallet is under way in this process. */
+export function batchSendUnderWay(walletId: string): boolean {
+  return underWay.has(walletId)
 }
 
 const sameRecord = (a: BatchInDoubtRecord, b: BatchInDoubtRecord): boolean =>
@@ -151,10 +172,20 @@ const sameRecord = (a: BatchInDoubtRecord, b: BatchInDoubtRecord): boolean =>
  * over. `expected` names that record, or `torn` for a file that could not be read. Any other record
  * standing at this turn belongs to a later batch and stays, since a slow history search must never
  * clear the doubt of a batch sent after it began. Answers whether the record was taken away. A file
- * that cannot be read is set aside rather than deleted, so its bytes stay.
+ * that cannot be read is set aside rather than deleted, so its bytes stay. While a send of the wallet is
+ * under way only its own `ticket` clears, so neither Start over nor a history search can clear the
+ * record of a send the SDK has not answered.
  */
-export function clearBatch(walletId: string, expected: BatchInDoubtRecord | 'torn'): Promise<boolean> {
+export function clearBatch(
+  walletId: string,
+  expected: BatchInDoubtRecord | 'torn',
+  ticket?: SendTicket,
+): Promise<boolean> {
   return serial(async () => {
+    const send = underWay.get(walletId)
+    if (send !== undefined && send !== ticket) {
+      return false
+    }
     const path = pathOf(walletId)
     const current = await readIn(walletId)
     if (current.kind === 'none') {

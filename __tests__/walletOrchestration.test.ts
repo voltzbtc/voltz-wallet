@@ -26,7 +26,8 @@ import { saveDollarMode } from '../src/wallet/settings'
 import { keepConversionNote } from '../src/wallet/conversionNotes'
 import { readNote, setNote } from '../src/wallet/paymentNotes'
 import { notePendingSend, readPendingSends } from '../src/wallet/pendingSends'
-import { noteBatchInFlight, readBatchInDoubt } from '../src/wallet/batchInDoubt'
+import { readBatchInDoubt } from '../src/wallet/batchInDoubt'
+import { leftOnDisk } from './support/batchRecord'
 import { lastLnAddress, rememberLnAddress } from '../src/wallet/lnAddressMemory'
 import { saveSeedFor, deleteSeedFor, hasSeedFor, savePassphraseFor } from '../src/wallet/seed'
 import {
@@ -596,8 +597,8 @@ describe('removeWallet', () => {
       total: 1n,
       lines: [{ address: 'spark1aaa', amount: 1n }],
     })
-    await noteBatchInFlight(batch('w_gone'))
-    await noteBatchInFlight(batch('w_kept'))
+    await leftOnDisk(batch('w_gone'))
+    await leftOnDisk(batch('w_kept'))
 
     await removeWallet('w_gone', 'fp')
 

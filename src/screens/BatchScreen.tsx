@@ -19,7 +19,6 @@ import {
   sparkSendBatch,
   sparkStreetCheckBatch,
   sparkTokenBalance,
-  sparkClearBatch,
   type SparkBatchQuote,
   type BalanceSync,
 } from '../wallet/spark'
@@ -32,7 +31,7 @@ import {
   type BatchToken,
   type LineIssue,
 } from '../wallet/batch'
-import { readBatchInDoubt, type BatchInDoubtRecord } from '../wallet/batchInDoubt'
+import { clearBatch, readBatchInDoubt, type BatchInDoubtRecord } from '../wallet/batchInDoubt'
 import {
   BatchInDoubt,
   BatchLinesRefused,
@@ -610,7 +609,7 @@ export function BatchScreen(): React.JSX.Element {
         // Only the record on screen is cleared; when another stands, or none, the screen reads again.
         let cleared: boolean
         try {
-          cleared = await sparkClearBatch(id, record ?? 'torn')
+          cleared = await clearBatch(id, record ?? 'torn')
         } catch {
           cleared = false
         }

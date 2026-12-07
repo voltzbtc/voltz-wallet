@@ -13,7 +13,7 @@ import RNFS from 'react-native-fs'
 import { RecoveryMethod } from '@breeztech/breez-sdk-spark-react-native'
 import { __setEmergencyExitLiveForTests } from '../src/wallet/emergencyExit'
 import { forgetExitPlan, saveExitPlan } from '../src/wallet/exitPlan'
-import { noteBatchInFlight } from '../src/wallet/batchInDoubt'
+import { leftOnDisk } from './support/batchRecord'
 import { planOf, recoveryOf } from './support/exitFixtures'
 import { formatSats } from '../src/wallet/amount'
 import { DEPIX, USDB } from '../src/wallet/tokens'
@@ -952,7 +952,7 @@ describe('pay several at once (M1)', () => {
 
   describe('a token at zero balance with a batch in doubt', () => {
     const doubt = (tokenIdentifier: string) =>
-      noteBatchInFlight({
+      leftOnDisk({
         walletId: 'primary',
         at: 1_765_000_000,
         tokenIdentifier,

@@ -20,14 +20,13 @@ import { forgetExitPlan, saveExitPlan } from '../src/wallet/exitPlan'
 import {
   clearBatch,
   forgetBatchInDoubt,
-  noteBatchInFlight,
   readBatchInDoubt,
 } from '../src/wallet/batchInDoubt'
+import { leftOnDisk } from './support/batchRecord'
 import { forgetPendingSends, readPendingSends } from '../src/wallet/pendingSends'
 import {
   connectSpark,
   disconnectSpark,
-  sparkClearBatch,
   sparkFindBatch,
   sparkPrepareSendBatch,
   sparkSendBatch,
@@ -415,8 +414,9 @@ describe('the send', () => {
     })
   })
 
-  // A send the SDK has not answered may still go out, so its record stays and nothing else is paid
-  // beside it, even once the record is gone from disk (I17).
+  // A send the SDK has not answered may still go out, so its record stays, through Start over and through
+  // a search that finds an earlier batch of the same list, and nothing else is paid beside it, even once
+  // the record is gone from disk (I17).
   it('refuses to clear the record or prepare again while the send is under way', async () => {
     const handle = await prepared()
     let answer!: (value: { payments: ReturnType<typeof sent> }) => void
@@ -432,7 +432,10 @@ describe('the send', () => {
     }
 
     try {
-      expect(await sparkClearBatch('primary', held.record)).toBe(false)
+      expect(await clearBatch('primary', held.record)).toBe(false)
+      // The send is not in the history yet; an earlier batch of the same list is.
+      sdk.listPayments.mockResolvedValueOnce({ payments: sent([0, 0], 'txEarlier') })
+      expect(await sparkFindBatch('primary')).toEqual({ state: 'unknown' })
       expect(await readBatchInDoubt('primary')).toEqual(held)
       await forgetBatchInDoubt('primary')
       expect(await refusal(sparkPrepareSendBatch(TOKEN, ORDERS))).toBeInstanceOf(BatchInDoubt)
@@ -444,8 +447,8 @@ describe('the send', () => {
     expect(await send).toEqual({ status: 'complete', count: 2 })
     sdk.prepareSendBatch.mockResolvedValueOnce(resolved())
     await expect(sparkPrepareSendBatch(TOKEN, ORDERS)).resolves.toMatchObject({ count: 2 })
-    await noteBatchInFlight({ ...held.record, at: held.record.at + 1 })
-    expect(await sparkClearBatch('primary', { ...held.record, at: held.record.at + 1 })).toBe(true)
+    await leftOnDisk({ ...held.record, at: held.record.at + 1 })
+    expect(await clearBatch('primary', { ...held.record, at: held.record.at + 1 })).toBe(true)
   })
 
   it('keeps the batch in doubt when the answer holds fewer payments than lines (I6)', async () => {
@@ -530,7 +533,7 @@ describe('street protection (I10)', () => {
 
 describe('the wallet it belongs to (I12)', () => {
   it("keys the record by the connected wallet and never reads another wallet's", async () => {
-    await noteBatchInFlight({
+    await leftOnDisk({
       walletId: 'w_a',
       at: 1,
       tokenIdentifier: TOKEN,
@@ -664,7 +667,7 @@ describe('resolving a batch in doubt', () => {
     sdk.listPayments.mockImplementationOnce(async () => {
       // Start over, then a new batch's record, while the search waits on the history.
       expect(await clearBatch('primary', older.record)).toBe(true)
-      await noteBatchInFlight(later)
+      await leftOnDisk(later)
       return { payments: sent([PaymentStatus.Completed, PaymentStatus.Completed], 'txB') }
     })
 

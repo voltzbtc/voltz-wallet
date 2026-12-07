@@ -147,7 +147,15 @@ import {
 } from './errors'
 import { exitHoldOnSigner } from './exitHold'
 import { BATCH_MAX_LINES, addressIssue, batchPayGate, matchResolved, type BatchOrder } from './batch'
-import { clearBatch, noteBatchInFlight, readBatchInDoubt, type BatchInDoubtRecord } from './batchInDoubt'
+import {
+  batchSendUnderWay,
+  clearBatch,
+  endBatchSend,
+  noteBatchInFlight,
+  readBatchInDoubt,
+  type BatchInDoubtRecord,
+  type SendTicket,
+} from './batchInDoubt'
 import { isLivePlan, loadExitPlan } from './exitPlan'
 import { admitSend, approvalKey, checkSend, readSent, readStreet, type StreetApproval } from './streetGuard'
 import {
@@ -2830,26 +2838,11 @@ function batchOrdersValid(tokenIdentifier: string, orders: readonly BatchOrder[]
   )
 }
 
-// Wallets with a batch send under way in this process. Until the send itself ends, its record is never
-// cleared and nothing else is prepared or paid from the wallet: a send the SDK has not answered may
-// still go out, and a list paid again beside it would pay everyone twice.
-const batchSendsUnderWay = new Set<string>()
-
+// A send under way holds the wallet even once its record is gone from disk (batchInDoubt.ts).
 async function refuseWhileInDoubt(walletId: string): Promise<void> {
-  if (batchSendsUnderWay.has(walletId) || (await readBatchInDoubt(walletId)).kind !== 'none') {
+  if (batchSendUnderWay(walletId) || (await readBatchInDoubt(walletId)).kind !== 'none') {
     throw new BatchInDoubt()
   }
-}
-
-/**
- * Clears the record a screen shows when the person starts over, `expected` as `clearBatch` takes it.
- * Refused, answering false, while a batch send of that wallet is still under way.
- */
-export async function sparkClearBatch(walletId: string, expected: BatchInDoubtRecord | 'torn'): Promise<boolean> {
-  if (batchSendsUnderWay.has(walletId)) {
-    return false
-  }
-  return clearBatch(walletId, expected)
 }
 
 // The lines a prepare's InvalidInput names: its sentences end with the payment request as given
@@ -3013,43 +3006,48 @@ export async function sparkSendBatch(handle: string, street: StreetOptions = {})
     total: batch.total,
     lines: batch.orders,
   }
-  const payments = await sending(async () => {
-    try {
-      await noteBatchInFlight(record)
-    } catch (cause) {
-      // A write can land and then fail its sync; nothing is sent, so its record must not show a doubt.
-      if (!(cause instanceof BatchInDoubt)) {
-        await clearBatch(walletId, record).catch(() => false)
-      }
-      throw cause
-    }
-    batchSendsUnderWay.add(walletId)
-    let reached = false
-    try {
-      const sdk = await signerFreeOfExit()
-      const connection = requireConnection()
-      if (connection.sdk !== sdk || connection.walletId !== walletId) {
-        throw new Error('spark connected as another wallet')
-      }
-      reached = true
-      return (await sdk.sendBatch({ prepareResponse: batch.prepared })).payments
-    } catch (cause) {
-      if (!reached || isBatchRefusal(cause)) {
-        await clearBatch(walletId, record).catch(() => false)
+  // The ticket of this send, held until its end is decided, so nothing else clears its record meanwhile.
+  const held: { ticket: SendTicket | undefined } = { ticket: undefined }
+  try {
+    const payments = await sending(async () => {
+      try {
+        held.ticket = await noteBatchInFlight(record)
+      } catch (cause) {
+        // A write can land and then fail its sync; nothing is sent, so its record must not show a doubt.
+        if (!(cause instanceof BatchInDoubt)) {
+          await clearBatch(walletId, record).catch(() => false)
+        }
         throw cause
       }
-      throw new BatchOutcomeUnknown(cause, record)
-    } finally {
-      batchSendsUnderWay.delete(walletId)
+      let reached = false
+      try {
+        const sdk = await signerFreeOfExit()
+        const connection = requireConnection()
+        if (connection.sdk !== sdk || connection.walletId !== walletId) {
+          throw new Error('spark connected as another wallet')
+        }
+        reached = true
+        return (await sdk.sendBatch({ prepareResponse: batch.prepared })).payments
+      } catch (cause) {
+        if (!reached || isBatchRefusal(cause)) {
+          await clearBatch(walletId, record, held.ticket).catch(() => false)
+          throw cause
+        }
+        throw new BatchOutcomeUnknown(cause, record)
+      }
+    })
+    await notePendingBatch(walletId, payments)
+    // The SDK answers one payment per line; an answer short of that says nothing of the rest.
+    if (payments.length !== count) {
+      throw new BatchOutcomeUnknown(new Error('batch answered another count'), record)
     }
-  })
-  await notePendingBatch(walletId, payments)
-  // The SDK answers one payment per line; an answer short of that says nothing of the rest.
-  if (payments.length !== count) {
-    throw new BatchOutcomeUnknown(new Error('batch answered another count'), record)
+    await clearBatch(walletId, record, held.ticket).catch(() => false)
+    return { status: batchStatus(payments), count }
+  } finally {
+    if (held.ticket) {
+      endBatchSend(held.ticket)
+    }
   }
-  await clearBatch(walletId, record).catch(() => false)
-  return { status: batchStatus(payments), count }
 }
 
 export type SparkBatchFound =

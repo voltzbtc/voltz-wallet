@@ -1,11 +1,14 @@
 import RNFS from 'react-native-fs'
 import {
+  batchSendUnderWay,
   clearBatch,
+  endBatchSend,
   forgetBatchInDoubt,
   noteBatchInFlight,
   readBatchInDoubt,
   type BatchInDoubtRecord,
 } from '../src/wallet/batchInDoubt'
+import { leftOnDisk } from './support/batchRecord'
 import { BatchInDoubt } from '../src/wallet/errors'
 
 const PATH = '/mock/Documents/batch-in-doubt-primary.json'
@@ -32,7 +35,7 @@ test('nothing is in doubt for a wallet that never sent a batch', async () => {
 })
 
 test('a batch noted in flight is read back exactly, per wallet', async () => {
-  await noteBatchInFlight(record())
+  await leftOnDisk(record())
 
   expect(await readBatchInDoubt('primary')).toEqual({ kind: 'doubt', record: record() })
   expect(await readBatchInDoubt('other')).toEqual({ kind: 'none' })
@@ -41,7 +44,7 @@ test('a batch noted in flight is read back exactly, per wallet', async () => {
 
 // The record is on disk, so a new process, fresh modules over the same files, still finds it (I2).
 test('a batch in doubt survives a restart', async () => {
-  await noteBatchInFlight(record())
+  await leftOnDisk(record())
 
   await jest.isolateModulesAsync(async () => {
     jest.doMock('react-native-fs', () => ({ __esModule: true, default: RNFS }))
@@ -52,7 +55,7 @@ test('a batch in doubt survives a restart', async () => {
 })
 
 test('a second batch cannot be noted while one is in doubt, nor over a torn record', async () => {
-  await noteBatchInFlight(record())
+  await leftOnDisk(record())
   await expect(noteBatchInFlight({ ...record(), at: 1_765_000_100 })).rejects.toBeInstanceOf(
     BatchInDoubt,
   )
@@ -73,6 +76,7 @@ test('two batches noted at once: one is written and the other refused', async ()
   ])
 
   expect(results.map(r => r.status).sort()).toEqual(['fulfilled', 'rejected'])
+  results.forEach(r => r.status === 'fulfilled' && endBatchSend(r.value))
   expect(await readBatchInDoubt('primary')).toEqual({ kind: 'doubt', record: record() })
 })
 
@@ -103,7 +107,7 @@ test('a record that names another wallet reads as torn', async () => {
 })
 
 test('a read the platform refuses rejects rather than answering', async () => {
-  await noteBatchInFlight(record())
+  await leftOnDisk(record())
   jest.spyOn(RNFS, 'readFile').mockRejectedValue(new Error('EACCES'))
 
   await expect(readBatchInDoubt('primary')).rejects.toThrow('EACCES')
@@ -111,7 +115,7 @@ test('a read the platform refuses rejects rather than answering', async () => {
 })
 
 test('clearing takes the record away, and a torn one goes aside with its bytes', async () => {
-  await noteBatchInFlight(record())
+  await leftOnDisk(record())
   expect(await clearBatch('primary', record())).toBe(true)
   expect(await readBatchInDoubt('primary')).toEqual({ kind: 'none' })
 
@@ -124,7 +128,7 @@ test('clearing takes the record away, and a torn one goes aside with its bytes',
 
 test('clearing leaves any record but the one it names', async () => {
   const later = { ...record(), at: record().at + 60 }
-  await noteBatchInFlight(later)
+  await leftOnDisk(later)
 
   expect(await clearBatch('primary', record())).toBe(false)
   expect(await clearBatch('primary', { ...later, lines: later.lines.slice(1) })).toBe(false)
@@ -139,9 +143,36 @@ test('clearing leaves any record but the one it names', async () => {
   expect(await clearBatch('primary', later)).toBe(false)
 })
 
+// Only the send itself clears its record while the SDK has not answered it (I17); its end lifts that.
+test('while a send is under way only its own ticket clears the record', async () => {
+  const ticket = await noteBatchInFlight(record())
+  expect(batchSendUnderWay('primary')).toBe(true)
+  expect(batchSendUnderWay('other')).toBe(false)
+
+  expect(await clearBatch('primary', record())).toBe(false)
+  expect(await clearBatch('primary', record(), { walletId: 'primary' })).toBe(false)
+  expect(await readBatchInDoubt('primary')).toEqual({ kind: 'doubt', record: record() })
+
+  endBatchSend({ walletId: 'primary' })
+  expect(batchSendUnderWay('primary')).toBe(true)
+  endBatchSend(ticket)
+  expect(batchSendUnderWay('primary')).toBe(false)
+  expect(await clearBatch('primary', record())).toBe(true)
+
+  const second = await noteBatchInFlight(record())
+  expect(await clearBatch('primary', record(), second)).toBe(true)
+  endBatchSend(second)
+})
+
+test('a note that fails leaves no send under way', async () => {
+  jest.spyOn(RNFS, 'writeFile').mockRejectedValueOnce(new Error('ENOSPC'))
+  await expect(noteBatchInFlight(record())).rejects.toThrow('ENOSPC')
+  expect(batchSendUnderWay('primary')).toBe(false)
+})
+
 test("forgetting a wallet's record leaves every other wallet's", async () => {
-  await noteBatchInFlight(record('primary'))
-  await noteBatchInFlight(record('other'))
+  await leftOnDisk(record('primary'))
+  await leftOnDisk(record('other'))
 
   await forgetBatchInDoubt('primary')
 

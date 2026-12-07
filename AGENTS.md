@@ -395,8 +395,8 @@ Each of these breaks something without breaking the suite.
   the error is an `SdkError.InvalidInput` with exactly one of `to_token_recipients`'s two sentences.
   Every other error, other `InvalidInput`s included (a storage `NotFound` maps to one after the
   transaction left), throws `BatchOutcomeUnknown` and keeps the record, and `BatchScreen` shows the doubt
-  with See History and Start over, never a retry. While the send has not answered, nothing clears its
-  record and nothing else is prepared or paid from the wallet (`sparkClearBatch`). See
+  with See History and Start over, never a retry. While the send has not answered, only the send clears its
+  record (`clearBatch` takes its ticket) and nothing else is prepared or paid from the wallet. See
   [docs/batch-send.md](docs/batch-send.md).
 - **A spend above the street limit goes out only with an approval made for it.** Every SDK call in
   `spark.ts` that takes money out passes `passStreet` and notes the spend in the ledger before the call,

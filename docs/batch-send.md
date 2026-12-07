@@ -53,10 +53,13 @@ batch screen can leave a record behind a first one's review (a link opens Send o
 route from there reaches another batch screen); once that doubt shows, the first can only pay a list
 reviewed after it.
 
-While a batch send of the wallet is under way in this process, the SDK not having answered yet, its
-record is never cleared, Start over included, and nothing else is prepared or paid from the wallet, even
-if the record is gone from disk (`sparkClearBatch`, `refuseWhileInDoubt`): a send that has not answered
-may still go out, and the same list paid beside it would pay everyone twice. The screen that pressed Pay
+While a batch send of the wallet is under way in this process, from its record's note to the end of the
+send, the SDK not having answered yet, only the send itself clears its record: `noteBatchInFlight`
+hands it a ticket, and `clearBatch` refuses everyone else, Start over and the history search included
+(a search can take an earlier batch of the same list for one not in the history yet). Nothing else is
+prepared or paid from the wallet meanwhile, even if the record is gone from disk (`refuseWhileInDoubt`):
+a send that has not answered may still go out, and the same list paid beside it would pay everyone
+twice. The screen that pressed Pay
 owns itself until its send ends, so a doubt read on a focus meanwhile does not land, and the send's own
 end shows the result, the error or the record it kept.
 

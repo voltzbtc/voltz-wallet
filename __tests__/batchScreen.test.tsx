@@ -29,7 +29,13 @@ import {
   sparkStreetCheckBatch,
   sparkTokenBalance,
 } from '../src/wallet/spark'
-import { clearBatch, noteBatchInFlight, readBatchInDoubt } from '../src/wallet/batchInDoubt'
+import {
+  clearBatch,
+  endBatchSend,
+  noteBatchInFlight,
+  readBatchInDoubt,
+} from '../src/wallet/batchInDoubt'
+import { leftOnDisk } from './support/batchRecord'
 import { exitHoldOnSend } from '../src/wallet/exitHold'
 import { approveSend } from '../src/wallet/streetGuard'
 import { USDB } from '../src/wallet/tokens'
@@ -59,9 +65,6 @@ jest.mock('../src/wallet/spark', () => ({
   sparkStreetCheckBatch: jest.fn(),
   sparkSendBatch: jest.fn(),
   sparkFindBatch: jest.fn(),
-  sparkClearBatch: jest.fn((id: string, expected: unknown) =>
-    require('../src/wallet/batchInDoubt').clearBatch(id, expected),
-  ),
 }))
 jest.mock('../src/wallet/exitHold', () => ({
   exitHoldOnSend: jest.fn(async () => 'none'),
@@ -360,7 +363,7 @@ describe('paying', () => {
     const kept = record('primary')
     const tree = await toReview()
     // spark.ts writes the record before sendBatch; the screen did not read it.
-    await noteBatchInFlight(kept)
+    await leftOnDisk(kept)
     jest.mocked(sparkSendBatch).mockRejectedValueOnce(new BatchOutcomeUnknown(new Error('timeout'), kept))
     await press(tree, tr('batch.pay', { count: 2 }))
     expect(texts(tree)).toContain(tr('batch.unknownTitle'))
@@ -507,7 +510,7 @@ const record = (walletId: string) => ({
 describe('a batch in doubt (I2, I12)', () => {
 
   test('a record on disk opens the screen in doubt, and Start over rebuilds the list', async () => {
-    await noteBatchInFlight(record('primary'))
+    await leftOnDisk(record('primary'))
     const tree = await render()
     expect(texts(tree)).toContain(tr('batch.unknownTitle'))
     expect(texts(tree)).toContain(tr('batch.unknownSubtitle', { count: 2, amount: '31.50 USDB' }))
@@ -528,7 +531,7 @@ describe('a batch in doubt (I2, I12)', () => {
   })
 
   test("another wallet's record is not this session's doubt", async () => {
-    await noteBatchInFlight(record('A'))
+    await leftOnDisk(record('A'))
     jest.mocked(sparkConnectedWalletId).mockReturnValue('D')
     const tree = await render()
     expect(texts(tree)).not.toContain(tr('batch.unknownTitle'))
@@ -536,7 +539,7 @@ describe('a batch in doubt (I2, I12)', () => {
   })
 
   test('a batch found in the history clears the doubt and says how it ended', async () => {
-    await noteBatchInFlight(record('primary'))
+    await leftOnDisk(record('primary'))
     jest.mocked(sparkFindBatch).mockResolvedValue({ state: 'found', status: 'pending', count: 2 })
     const tree = await render()
     const overlay = tree.root.findByType(ReceivedOverlay)
@@ -544,7 +547,7 @@ describe('a batch in doubt (I2, I12)', () => {
   })
 
   test('no search runs on a balance that is not synced', async () => {
-    await noteBatchInFlight(record('primary'))
+    await leftOnDisk(record('primary'))
     jest.mocked(sparkTokenBalance).mockResolvedValue({ balance: 210_000_000n, sync: 'waiting' })
     const tree = await render()
     expect(sparkFindBatch).not.toHaveBeenCalled()
@@ -588,7 +591,7 @@ describe('starting over', () => {
     const tree = await toReview()
     await press(tree, tr('batch.pay', { count: 2 }))
     // spark.ts writes the record before sendBatch, which has not answered.
-    await noteBatchInFlight(kept)
+    const ticket = await noteBatchInFlight(kept)
     await ReactTestRenderer.act(async () => {
       mockFocus.run()
     })
@@ -598,6 +601,7 @@ describe('starting over', () => {
     expect(button(tree, tr('batch.startOver'))).toBeUndefined()
     expect(button(tree, tr('batch.pay', { count: 2 }))?.props.loading).toBe(true)
 
+    endBatchSend(ticket)
     await ReactTestRenderer.act(async () => {
       fail(new BatchOutcomeUnknown(new Error('timeout'), kept))
     })
@@ -615,7 +619,7 @@ describe('starting over', () => {
       total: 5_000_000n,
       lines: [{ address: MAINNET_2, amount: 5_000_000n }],
     }
-    await noteBatchInFlight(other)
+    await leftOnDisk(other)
     jest.mocked(sparkSendBatch).mockRejectedValueOnce(new BatchInDoubt())
     await press(tree, tr('batch.pay', { count: 2 }))
     expect(texts(tree)).toContain(tr('batch.unknownTitle'))
@@ -636,14 +640,14 @@ describe('starting over', () => {
   })
 
   test('clears only the record on screen, and a batch noted since stays in doubt', async () => {
-    await noteBatchInFlight(record('primary'))
+    await leftOnDisk(record('primary'))
     const tree = await render()
     await press(tree, tr('batch.startOver'))
     const request = tree.root.findByType(ConfirmSheet).props.request
 
     const later = { ...record('primary'), at: record('primary').at + 60 }
     await clearBatch('primary', record('primary'))
-    await noteBatchInFlight(later)
+    await leftOnDisk(later)
     await ReactTestRenderer.act(async () => {
       await request.onConfirm(false)
     })
