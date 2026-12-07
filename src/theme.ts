@@ -358,6 +358,13 @@ export const dividerTop = {
   borderTopColor: colors.divider,
 } as const
 
+// A footer that holds more than its action, such as a summary or an error above it: every footer's
+// padding, and the gap between what it stacks.
+export const stackedFooter = {
+  padding: space.xl,
+  gap: space.md,
+} as const
+
 // For a library view that draws its own top edge, such as the bottom tab bar's hairline, so the
 // edge is gone whatever border colour the navigation theme hands it.
 export const noTopEdge = {

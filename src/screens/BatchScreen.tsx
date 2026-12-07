@@ -69,7 +69,7 @@ import { Touch } from '../components/Touch'
 import { Txt } from '../components/Txt'
 import { Row } from '../components/Row'
 import { TabIcon } from '../components/TabIcon'
-import { colors, dividerTop, rhythm, space } from '../theme'
+import { colors, dividerTop, rhythm, space, stackedFooter } from '../theme'
 import type { RootStackParamList } from '../navigation/RootNavigator'
 
 // Pay several at once: a list of people paid in one token transaction (docs/batch-send.md). The rules
@@ -1020,7 +1020,7 @@ function LineRow({
 }
 
 const styles = StyleSheet.create({
-  footer: { padding: space.xl, gap: space.md },
+  footer: stackedFooter,
   hintActions: { marginTop: rhythm.hintToContent },
   grow: { flex: 1 },
   section: { marginTop: rhythm.section },
