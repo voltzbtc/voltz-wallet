@@ -755,7 +755,7 @@ describe('a movement', () => {
     expect(clearsAt(march, deviceDateTimePrefs())).toContain('2026')
   })
 
-  // As in History: the note names the movement, and a screen reader hears the direction with it.
+  // The note names the movement, as in History, and a screen reader hears the direction with it.
   it('is titled by its note, and takes the title the detail saved', async () => {
     jest.mocked(sparkListHistory).mockResolvedValue([{ ...btcReceive, note: 'Salary' }])
     const tree = await render()
