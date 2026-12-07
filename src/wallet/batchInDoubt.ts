@@ -138,23 +138,40 @@ export function noteBatchInFlight(record: BatchInDoubtRecord): Promise<void> {
   })
 }
 
+const sameRecord = (a: BatchInDoubtRecord, b: BatchInDoubtRecord): boolean =>
+  a.walletId === b.walletId &&
+  a.at === b.at &&
+  a.tokenIdentifier === b.tokenIdentifier &&
+  a.total === b.total &&
+  a.lines.length === b.lines.length &&
+  a.lines.every((line, i) => line.address === b.lines[i].address && line.amount === b.lines[i].amount)
+
 /**
- * Takes the record away once the batch's outcome is known, or the person starts over. A file that
- * cannot be read is set aside rather than deleted, so its bytes stay.
+ * Takes away the record a caller read or wrote, once its batch's outcome is known or the person starts
+ * over. `expected` names that record, or `torn` for a file that could not be read. Any other record
+ * standing at this turn belongs to a later batch and stays, since a slow history search must never
+ * clear the doubt of a batch sent after it began. Answers whether the record was taken away. A file
+ * that cannot be read is set aside rather than deleted, so its bytes stay.
  */
-export function clearBatch(walletId: string): Promise<void> {
+export function clearBatch(walletId: string, expected: BatchInDoubtRecord | 'torn'): Promise<boolean> {
   return serial(async () => {
     const path = pathOf(walletId)
-    try {
-      await readDurable(path, isStored)
-    } catch (cause) {
-      if (isUnreadableFile(cause)) {
-        await setAside(path)
-        return
+    const current = await readIn(walletId)
+    if (current.kind === 'none') {
+      return false
+    }
+    if (current.kind === 'torn') {
+      if (expected !== 'torn') {
+        return false
       }
-      throw cause
+      await setAside(path)
+      return true
+    }
+    if (expected === 'torn' || !sameRecord(current.record, expected)) {
+      return false
     }
     await removeDurable(path)
+    return true
   })
 }
 

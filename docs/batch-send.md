@@ -42,8 +42,11 @@ offers to pay the same batch again on its own.
 
 The record goes away by itself only when `sparkFindBatch`, on a synced connection of the same wallet,
 reads the whole window from 10 minutes before the send and finds one transaction of that token with the
-same count and the same amounts in line order. A read that does not reach the window's end, two such
-transactions, or no answer leave the doubt as it was.
+same count and the same amounts in line order, none of them failed. A failed transaction paid no one,
+so it never stands for the batch in doubt. A read that does not reach the window's end, two such
+transactions, or no answer leave the doubt as it was. Every clear names the record it read or wrote,
+and a record noted after that read stays: a slow search never ends the doubt of a batch sent while it
+waited, and Start over clears only the record on screen.
 
 A refusal clears the record only when it proves nothing went out: anything thrown before the SDK was
 reached, or an `SdkError.InvalidInput` whose words are exactly one of `to_token_recipients`'s two

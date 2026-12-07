@@ -17,7 +17,12 @@ import {
   StreetCheckNeeded,
 } from '../src/wallet/errors'
 import { forgetExitPlan, saveExitPlan } from '../src/wallet/exitPlan'
-import { clearBatch, noteBatchInFlight, readBatchInDoubt } from '../src/wallet/batchInDoubt'
+import {
+  clearBatch,
+  forgetBatchInDoubt,
+  noteBatchInFlight,
+  readBatchInDoubt,
+} from '../src/wallet/batchInDoubt'
 import { forgetPendingSends, readPendingSends } from '../src/wallet/pendingSends'
 import {
   connectSpark,
@@ -317,7 +322,7 @@ describe('the send', () => {
 
   it('takes an InvalidInput for a refusal only in the words of the send itself (I1)', async () => {
     for (const words of ['Not found', 'Invalid amount', 'insufficient funds']) {
-      await clearBatch('primary')
+      await forgetBatchInDoubt('primary')
       const handle = await prepared()
       sdk.sendBatch.mockRejectedValueOnce(new SdkError.InvalidInput(words))
       expect([words, await refusal(sparkSendBatch(handle))]).toEqual([
@@ -327,7 +332,7 @@ describe('the send', () => {
       expect(await readBatchInDoubt('primary')).toMatchObject({ kind: 'doubt' })
     }
     // A plain object with the tag is not the SDK's error.
-    await clearBatch('primary')
+    await forgetBatchInDoubt('primary')
     const plain = await prepared()
     sdk.sendBatch.mockRejectedValueOnce({ tag: 'InvalidInput', inner: ['Invalid spark address'] })
     expect(await refusal(sparkSendBatch(plain))).toBeInstanceOf(BatchOutcomeUnknown)
@@ -336,7 +341,7 @@ describe('the send', () => {
       'Invalid spark address',
       `A batch cannot send sats yet, so address ${A1} needs a token identifier`,
     ]) {
-      await clearBatch('primary')
+      await forgetBatchInDoubt('primary')
       const handle = await prepared()
       const proven = new SdkError.InvalidInput(words)
       sdk.sendBatch.mockRejectedValueOnce(proven)
@@ -550,6 +555,42 @@ describe('resolving a batch in doubt', () => {
     })
     expect(await sparkFindBatch('primary')).toEqual({ state: 'unknown' })
     expect(await readBatchInDoubt('primary')).toMatchObject({ kind: 'doubt' })
+  })
+
+  it('never takes a failed transaction of the same amounts for the batch in doubt', async () => {
+    await inDoubt()
+    sdk.listPayments.mockResolvedValueOnce({
+      payments: sent([PaymentStatus.Failed, PaymentStatus.Failed], 'txF'),
+    })
+    expect(await sparkFindBatch('primary')).toEqual({ state: 'notFound' })
+    expect(await readBatchInDoubt('primary')).toMatchObject({ kind: 'doubt' })
+
+    sdk.listPayments.mockResolvedValueOnce({
+      payments: [
+        ...sent([PaymentStatus.Failed, PaymentStatus.Failed], 'txF'),
+        ...sent([PaymentStatus.Completed, PaymentStatus.Completed], 'txB'),
+      ],
+    })
+    expect(await sparkFindBatch('primary')).toEqual({ state: 'found', status: 'complete', count: 2 })
+    expect(await readBatchInDoubt('primary')).toEqual({ kind: 'none' })
+  })
+
+  it('leaves in doubt a batch noted while an older search was reading the history', async () => {
+    await inDoubt()
+    const older = await readBatchInDoubt('primary')
+    if (older.kind !== 'doubt') {
+      throw new Error('no record')
+    }
+    const later = { ...older.record, at: older.record.at + 30 }
+    sdk.listPayments.mockImplementationOnce(async () => {
+      // Start over, then a new batch's record, while the search waits on the history.
+      expect(await clearBatch('primary', older.record)).toBe(true)
+      await noteBatchInFlight(later)
+      return { payments: sent([PaymentStatus.Completed, PaymentStatus.Completed], 'txB') }
+    })
+
+    expect(await sparkFindBatch('primary')).toEqual({ state: 'unknown' })
+    expect(await readBatchInDoubt('primary')).toEqual({ kind: 'doubt', record: later })
   })
 
   it('reads nothing before a sync, and says unknown for a read that failed or never ended', async () => {

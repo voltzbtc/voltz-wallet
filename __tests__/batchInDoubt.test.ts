@@ -112,14 +112,31 @@ test('a read the platform refuses rejects rather than answering', async () => {
 
 test('clearing takes the record away, and a torn one goes aside with its bytes', async () => {
   await noteBatchInFlight(record())
-  await clearBatch('primary')
+  expect(await clearBatch('primary', record())).toBe(true)
   expect(await readBatchInDoubt('primary')).toEqual({ kind: 'none' })
 
   const torn = '{"version":1,"walletId":"primary","li'
   await RNFS.writeFile(PATH, torn, 'utf8')
-  await clearBatch('primary')
+  expect(await clearBatch('primary', 'torn')).toBe(true)
   expect(await readBatchInDoubt('primary')).toEqual({ kind: 'none' })
   expect(await RNFS.readFile(`${PATH}.unreadable`, 'utf8')).toBe(torn)
+})
+
+test('clearing leaves any record but the one it names', async () => {
+  const later = { ...record(), at: record().at + 60 }
+  await noteBatchInFlight(later)
+
+  expect(await clearBatch('primary', record())).toBe(false)
+  expect(await clearBatch('primary', { ...later, lines: later.lines.slice(1) })).toBe(false)
+  expect(await clearBatch('primary', 'torn')).toBe(false)
+  expect(await readBatchInDoubt('primary')).toEqual({ kind: 'doubt', record: later })
+
+  await RNFS.writeFile(PATH, '{"version":1,"walletId":"primary","li', 'utf8')
+  expect(await clearBatch('primary', later)).toBe(false)
+  expect(await readBatchInDoubt('primary')).toEqual({ kind: 'torn' })
+
+  await forgetBatchInDoubt('primary')
+  expect(await clearBatch('primary', later)).toBe(false)
 })
 
 test("forgetting a wallet's record leaves every other wallet's", async () => {
