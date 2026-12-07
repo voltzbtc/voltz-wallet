@@ -697,7 +697,7 @@
     "paid_other": "Đã trả cho {{count}} người",
     "onItsWay_other": "Đang đến {{count}} người",
     "unknownTitle": "Chúng tôi không biết khoản trả này đã đi chưa",
-    "unknownSubtitle_other": "Kết nối bị ngắt khi đang trả {{amount}} cho {{count}} người.",
+    "unknownSubtitle_other": "Không thể xác nhận khoản trả {{amount}} cho {{count}} người.",
     "unknownNotice_other": "Trả lại danh sách này có thể trả hai lần cho những người này. Hãy xem Lịch sử trước: nếu có {{count}} khoản trả ở đó thì chúng đã đi.",
     "unknownTorn": "Một khoản trả từ ví này có thể đã đi, và danh sách của nó không đọc được. Trả lại có thể trả hai lần. Hãy xem Lịch sử trước.",
     "seeHistory": "Xem Lịch sử",

@@ -697,7 +697,7 @@
     "paid_other": "已付给 {{count}} 人",
     "onItsWay_other": "正在发往 {{count}} 人",
     "unknownTitle": "我们不知道这笔付款是否已发出",
-    "unknownSubtitle_other": "向 {{count}} 人支付 {{amount}} 时连接中断了。",
+    "unknownSubtitle_other": "无法确认向 {{count}} 人支付 {{amount}} 的这笔付款。",
     "unknownNotice_other": "再次支付这份列表，可能会重复付给这些人。请先查看历史：如果那里有这 {{count}} 笔付款，就说明已发出。",
     "unknownTorn": "这个钱包可能有一笔付款已发出，但它的列表无法读取。再次付款可能会重复支付。请先查看历史。",
     "seeHistory": "查看历史",
