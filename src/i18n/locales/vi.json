@@ -282,7 +282,22 @@
     "loadFailed": "Không thể tải lịch sử.",
     "sentTo": "Đến {{name}}",
     "returned": "Đã trả lại",
-    "rowFrom": "từ {{amount}}"
+    "rowFrom": "từ {{amount}}",
+    "export": {
+      "title": "Xuất lịch sử",
+      "wallet": "Ví",
+      "completed": "Thanh toán đã hoàn tất",
+      "leftOut": "Không bao gồm",
+      "pending_other": "{{count}} đang chờ",
+      "body": "Một tệp CSV mở được trong mọi bảng tính và nhập được vào Koinly. Tệp chỉ đến nơi bạn gửi.",
+      "action": "Xuất CSV",
+      "stale": "Ví chưa đồng bộ nên lịch sử có thể chưa đầy đủ. Chưa tạo tệp nào.",
+      "failed": "Không đọc được lịch sử. Chưa tạo tệp nào.",
+      "empty": "Chưa có thanh toán hoàn tất nào để xuất.",
+      "quotedOutgoing": "Số tiền gửi theo báo giá",
+      "unknownOutgoing": "Không rõ số tiền gửi",
+      "shareFailed": "Không chia sẻ được tệp. Hãy thử lại."
+    }
   },
   "settings": {
     "language": "Ngôn ngữ",

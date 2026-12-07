@@ -72,6 +72,7 @@ jest.mock('../src/wallet/wallet', () => ({
 // History tab stays mounted underneath.
 const mockFocus: { set?: (on: boolean) => void } = {}
 const mockNavigate = jest.fn()
+const mockSetOptions = jest.fn()
 // The rest is the real module, which the tab navigator's entry reads when HistoryScreen imports the
 // tab bar's height from it.
 jest.mock('@react-navigation/native', () => {
@@ -83,7 +84,7 @@ jest.mock('@react-navigation/native', () => {
       mockFocus.set = setOn
       react.useEffect(() => (on ? cb() : undefined), [cb, on])
     },
-    useNavigation: () => ({ navigate: mockNavigate }),
+    useNavigation: () => ({ navigate: mockNavigate, setOptions: mockSetOptions }),
   }
 })
 
@@ -2449,5 +2450,34 @@ describe('money pending above the list', () => {
     const tree = await render()
 
     expect(tree.root.findAllByType(DirectionBadge).length).toBeGreaterThan(0)
+  })
+})
+
+describe('the header', () => {
+  const { HistoryExportSheet } = jest.requireActual('../src/components/HistoryExportSheet') as typeof import('../src/components/HistoryExportSheet')
+  const { BellButton } = jest.requireActual('../src/components/BellButton') as typeof import('../src/components/BellButton')
+
+  test('the tab puts the export beside the bell, and the export opens its sheet', async () => {
+    mockSetOptions.mockClear()
+    await render()
+    const options = mockSetOptions.mock.calls.at(-1)?.[0] as { headerRight: () => React.JSX.Element }
+    let header!: ReactTestRenderer.ReactTestRenderer
+    await ReactTestRenderer.act(async () => {
+      header = ReactTestRenderer.create(options.headerRight())
+    })
+    expect(header.root.findAllByType(BellButton)).toHaveLength(1)
+    const share = header.root.find(node => node.props.label === 'Export history' && typeof node.props.onPress === 'function')
+    expect(header.root.findByType(HistoryExportSheet).props.visible).toBe(false)
+    await ReactTestRenderer.act(async () => share.props.onPress())
+    expect(header.root.findByType(HistoryExportSheet).props.visible).toBe(true)
+  })
+
+  test("the asset's own list leaves its screen's header alone", async () => {
+    mockSetOptions.mockClear()
+    await ReactTestRenderer.act(async () => {
+      ReactTestRenderer.create(<HistoryScreen assetId={USDB.identifier} />)
+    })
+    await drain()
+    expect(mockSetOptions).not.toHaveBeenCalled()
   })
 })

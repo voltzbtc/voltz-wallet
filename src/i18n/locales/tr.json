@@ -283,7 +283,23 @@
     "loadFailed": "Geçmiş yüklenemedi.",
     "sentTo": "Alıcı: {{name}}",
     "returned": "İade edildi",
-    "rowFrom": "{{amount}} tutarından"
+    "rowFrom": "{{amount}} tutarından",
+    "export": {
+      "title": "Geçmişi dışa aktar",
+      "wallet": "Cüzdan",
+      "completed": "Tamamlanan ödemeler",
+      "leftOut": "Dahil edilmeyen",
+      "pending_one": "{{count}} beklemede",
+      "pending_other": "{{count}} beklemede",
+      "body": "Her tablo programında açılan ve Koinly'ye aktarılan bir CSV dosyası. Yalnızca senin gönderdiğin yere gider.",
+      "action": "CSV olarak dışa aktar",
+      "stale": "Cüzdan henüz eşitlenmedi, bu yüzden geçmiş eksik olabilir. Dosya oluşturulmadı.",
+      "failed": "Geçmiş okunamadı. Dosya oluşturulmadı.",
+      "empty": "Henüz dışa aktarılacak tamamlanmış ödeme yok.",
+      "quotedOutgoing": "Gönderilen tutar fiyat teklifine göre",
+      "unknownOutgoing": "Gönderilen tutar bilinmiyor",
+      "shareFailed": "Dosya paylaşılamadı. Tekrar dene."
+    }
   },
   "settings": {
     "language": "Dil",

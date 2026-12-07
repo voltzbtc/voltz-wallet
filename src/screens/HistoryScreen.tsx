@@ -1,4 +1,4 @@
-import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { FlatList, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs'
@@ -48,6 +48,8 @@ import { deviceDateTimePrefs } from '../wallet/deviceLocale'
 import { DirectionBadge } from '../components/DirectionBadge'
 import { Skeleton } from '../components/Skeleton'
 import { TabIcon } from '../components/TabIcon'
+import { BellButton } from '../components/BellButton'
+import { HistoryExportSheet } from '../components/HistoryExportSheet'
 import { PendingDepositRows } from '../components/PendingDepositRows'
 import { DepositDetailSheet, TransactionDetailSheet } from '../components/TransactionDetailSheet'
 import { colors, dividerBottom, font, radius, rhythm, space } from '../theme'
@@ -127,6 +129,24 @@ function RowSkeleton(): React.JSX.Element {
   )
 }
 
+// The History tab's header actions: the export of the wallet in front, beside the bell, which keeps its
+// place and behaviour. The sheet lives here so that it opens from any state of the list below.
+function HistoryHeaderActions(): React.JSX.Element {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+  return (
+    <View style={styles.headerActions}>
+      <Touch onPress={() => setOpen(true)} feedback="link" hitSlop={space.md} label={t('history.export.title')}>
+        <TabIcon name="share" color={colors.text} />
+      </Touch>
+      <BellButton grouped />
+      <HistoryExportSheet visible={open} onClose={() => setOpen(false)} />
+    </View>
+  )
+}
+
+const renderHistoryHeaderActions = (): React.JSX.Element => <HistoryHeaderActions />
+
 // `assetId` narrows it to one asset, for the list the asset screen opens. Without it, every payment.
 export function HistoryScreen({ assetId }: { assetId?: string }): React.JSX.Element {
   const { t } = useTranslation()
@@ -155,6 +175,12 @@ export function HistoryScreen({ assetId }: { assetId?: string }): React.JSX.Elem
   }, [openDeposit, openListed])
   const showDeposit = (deposit: SparkDeposit) => setOpenDeposit(`${deposit.txid}:${deposit.vout}`)
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>()
+  // Only the tab exports; the asset's own list keeps the header its screen gives it.
+  useLayoutEffect(() => {
+    if (assetId === undefined) {
+      navigation.setOptions({ headerRight: renderHistoryHeaderActions })
+    }
+  }, [navigation, assetId])
   const refundDeposit = (deposit: SparkDeposit) =>
     navigation.navigate('RefundDeposit', { txid: deposit.txid, vout: deposit.vout })
   const filter = useMemo(() => (assetId === undefined ? undefined : assetHistoryFilter(assetId)), [assetId])
@@ -656,6 +682,13 @@ const SKELETON_ROWS = 6
 const styles = StyleSheet.create({
   container: {
     padding: space.xl,
+  },
+  // On the content's gutter, as the bell alone is, with the system's gap between the two marks.
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.lg,
+    paddingHorizontal: space.xl,
   },
   // Nothing at all, because the FlatList below is the scrolling surface and pads its own content, so
   // any padding here would stop the list short of the screen edge and leave background under it.

@@ -59,6 +59,7 @@ const SITES: Record<string, { uses: number; on: 'button' | 'accent' | 'self' }> 
   'src/components/GradientButton.tsx': { uses: 3, on: 'self' },
   'src/components/AddressShareSheet.tsx': { uses: 1, on: 'button' },
   'src/components/ReceiptShare.tsx': { uses: 1, on: 'button' },
+  'src/components/HistoryExportSheet.tsx': { uses: 1, on: 'button' },
   'src/screens/HomeScreen.tsx': { uses: 2, on: 'button' },
   'src/screens/AssetDetailScreen.tsx': { uses: 2, on: 'button' },
   'src/screens/HistoryScreen.tsx': { uses: 1, on: 'button' },

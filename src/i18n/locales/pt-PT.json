@@ -284,7 +284,24 @@
     "loadFailed": "Não foi possível carregar o histórico.",
     "sentTo": "Para {{name}}",
     "returned": "Devolvido",
-    "rowFrom": "de {{amount}}"
+    "rowFrom": "de {{amount}}",
+    "export": {
+      "title": "Exportar histórico",
+      "wallet": "Carteira",
+      "completed": "Pagamentos concluídos",
+      "leftOut": "Ficaram de fora",
+      "pending_one": "{{count}} pendente",
+      "pending_many": "{{count}} pendentes",
+      "pending_other": "{{count}} pendentes",
+      "body": "Um ficheiro CSV que abre em qualquer folha de cálculo e entra no Koinly. Só vai para onde o enviar.",
+      "action": "Exportar CSV",
+      "stale": "A carteira ainda não sincronizou, por isso o histórico pode estar incompleto. Nenhum ficheiro foi criado.",
+      "failed": "Não foi possível ler o histórico. Nenhum ficheiro foi criado.",
+      "empty": "Ainda não há pagamentos concluídos para exportar.",
+      "quotedOutgoing": "Valor enviado conforme a cotação",
+      "unknownOutgoing": "Valor enviado desconhecido",
+      "shareFailed": "Não foi possível partilhar o ficheiro. Tente novamente."
+    }
   },
   "settings": {
     "language": "Idioma",

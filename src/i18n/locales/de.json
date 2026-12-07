@@ -283,7 +283,23 @@
     "loadFailed": "Der Verlauf konnte nicht geladen werden.",
     "sentTo": "An {{name}}",
     "returned": "Zurückerstattet",
-    "rowFrom": "von {{amount}}"
+    "rowFrom": "von {{amount}}",
+    "export": {
+      "title": "Verlauf exportieren",
+      "wallet": "Wallet",
+      "completed": "Abgeschlossene Zahlungen",
+      "leftOut": "Nicht enthalten",
+      "pending_one": "{{count}} ausstehend",
+      "pending_other": "{{count}} ausstehend",
+      "body": "Eine CSV-Datei, die sich in jeder Tabellenkalkulation öffnen und in Koinly importieren lässt. Sie geht nur dorthin, wohin du sie schickst.",
+      "action": "CSV exportieren",
+      "stale": "Das Wallet ist noch nicht synchronisiert, daher kann der Verlauf unvollständig sein. Es wurde keine Datei erstellt.",
+      "failed": "Der Verlauf konnte nicht gelesen werden. Es wurde keine Datei erstellt.",
+      "empty": "Noch keine abgeschlossenen Zahlungen zum Exportieren.",
+      "quotedOutgoing": "Gesendeter Betrag laut Angebot",
+      "unknownOutgoing": "Gesendeter Betrag unbekannt",
+      "shareFailed": "Die Datei konnte nicht geteilt werden. Versuch es noch einmal."
+    }
   },
   "settings": {
     "language": "Sprache",

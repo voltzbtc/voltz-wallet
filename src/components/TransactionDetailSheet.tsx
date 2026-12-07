@@ -42,7 +42,7 @@ import { GradientButton } from './GradientButton'
 import { Field } from './Field'
 import { Skeleton } from './Skeleton'
 import { TabIcon } from './TabIcon'
-import { colors, dividerBottom, font, radius, space, stroke } from '../theme'
+import { colors, font, radius, space, stroke } from '../theme'
 import { Sheet } from './Sheet'
 import { joinLabels } from '../i18n/join'
 import { Row } from './Row'
@@ -50,7 +50,7 @@ import { Touch } from './Touch'
 import { Txt } from './Txt'
 import { Figure } from './Amount'
 import { DetailsFold } from './DetailsFold'
-import { FigureRow } from './FigureRow'
+import { FigureRow, listRow } from './FigureRow'
 import { useSideBySide } from '../hooks/useSideBySide'
 
 type Props = {
@@ -710,7 +710,7 @@ function InfoRow(
 ): React.JSX.Element {
   const sideBySide = useSideBySide()
   return (
-    <FigureRow label={props.label} style={styles.infoRow}>
+    <FigureRow label={props.label} style={listRow}>
       {props.figure !== undefined ? (
         <Figure role="bodyStrong" tabular>
           {props.figure}
@@ -739,7 +739,7 @@ function NoteRow({
   const label = t('history.detail.userNote')
   if (note.phase !== 'ready') {
     return (
-      <FigureRow label={label} style={styles.infoRow}>
+      <FigureRow label={label} style={listRow}>
         {note.phase === 'loading' ? (
           <Skeleton width={120} height={font.leading.base} borderRadius={radius.full} />
         ) : (
@@ -753,7 +753,7 @@ function NoteRow({
   const value = note.text ?? t('history.note.add')
   return (
     <Touch onPress={onPress} feedback="row" label={joinLabels(t, [label, value])}>
-      <FigureRow label={label} style={styles.infoRow}>
+      <FigureRow label={label} style={listRow}>
         {/* User text, so it never goes through t(). */}
         <Txt
           role="bodyStrong"
@@ -781,7 +781,7 @@ function NoteEditor({
   t: (key: string, opts?: Record<string, unknown>) => string
 }): React.JSX.Element {
   return (
-    <View style={styles.editor}>
+    <View style={styles.actions}>
       <Txt role="bodyStrong">{t('history.detail.userNote')}</Txt>
       <Field
         value={editing.text}
@@ -891,11 +891,8 @@ const styles = StyleSheet.create({
   value: {
     flexShrink: 1,
   },
+  // The detail's actions and the note editor stack the same way, across the sheet with its gap.
   actions: {
-    alignSelf: 'stretch',
-    gap: space.lg,
-  },
-  editor: {
     alignSelf: 'stretch',
     gap: space.lg,
   },
@@ -909,8 +906,4 @@ const styles = StyleSheet.create({
     gap: space.lg,
   },
   // The padding and hairline of the app's list rows.
-  infoRow: {
-    paddingVertical: space.md,
-    ...dividerBottom,
-  },
 })

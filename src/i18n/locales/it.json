@@ -284,7 +284,24 @@
     "loadFailed": "Impossibile caricare la cronologia.",
     "sentTo": "A {{name}}",
     "returned": "Restituito",
-    "rowFrom": "da {{amount}}"
+    "rowFrom": "da {{amount}}",
+    "export": {
+      "title": "Esporta cronologia",
+      "wallet": "Wallet",
+      "completed": "Pagamenti completati",
+      "leftOut": "Esclusi",
+      "pending_one": "{{count}} in sospeso",
+      "pending_many": "{{count}} in sospeso",
+      "pending_other": "{{count}} in sospeso",
+      "body": "Un file CSV che si apre in qualsiasi foglio di calcolo e si importa in Koinly. Va solo dove lo invii.",
+      "action": "Esporta CSV",
+      "stale": "Il wallet non è ancora sincronizzato, quindi la cronologia potrebbe essere incompleta. Nessun file è stato creato.",
+      "failed": "Impossibile leggere la cronologia. Nessun file è stato creato.",
+      "empty": "Ancora nessun pagamento completato da esportare.",
+      "quotedOutgoing": "Importo inviato secondo la quotazione",
+      "unknownOutgoing": "Importo inviato sconosciuto",
+      "shareFailed": "Impossibile condividere il file. Riprova."
+    }
   },
   "settings": {
     "language": "Lingua",

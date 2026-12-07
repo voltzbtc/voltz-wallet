@@ -287,7 +287,27 @@
     "loadFailed": "تعذّر تحميل السجل.",
     "sentTo": "إلى ⁨{{name}}⁩",
     "returned": "مُعاد",
-    "rowFrom": "من ⁨{{amount}}⁩"
+    "rowFrom": "من ⁨{{amount}}⁩",
+    "export": {
+      "title": "تصدير السجل",
+      "wallet": "المحفظة",
+      "completed": "المدفوعات المكتملة",
+      "leftOut": "لم تُضمَّن",
+      "pending_zero": "{{count}} قيد الانتظار",
+      "pending_one": "{{count}} قيد الانتظار",
+      "pending_two": "{{count}} قيد الانتظار",
+      "pending_few": "{{count}} قيد الانتظار",
+      "pending_many": "{{count}} قيد الانتظار",
+      "pending_other": "{{count}} قيد الانتظار",
+      "body": "ملف CSV يُفتح في أي جدول بيانات ويُستورد إلى Koinly. لا يذهب إلا إلى حيث ترسله.",
+      "action": "تصدير CSV",
+      "stale": "لم تتم مزامنة المحفظة بعد، لذا قد يكون السجل ناقصًا. لم يُنشأ أي ملف.",
+      "failed": "تعذّرت قراءة السجل. لم يُنشأ أي ملف.",
+      "empty": "لا توجد مدفوعات مكتملة للتصدير بعد.",
+      "quotedOutgoing": "المبلغ المُرسَل حسب التسعير",
+      "unknownOutgoing": "المبلغ المُرسَل غير معروف",
+      "shareFailed": "تعذّرت مشاركة الملف. حاول مرة أخرى."
+    }
   },
   "settings": {
     "language": "اللغة",

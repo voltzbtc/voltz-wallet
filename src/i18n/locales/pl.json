@@ -285,7 +285,25 @@
     "loadFailed": "Nie udało się wczytać historii.",
     "sentTo": "Do {{name}}",
     "returned": "Zwrócono",
-    "rowFrom": "z {{amount}}"
+    "rowFrom": "z {{amount}}",
+    "export": {
+      "title": "Eksportuj historię",
+      "wallet": "Portfel",
+      "completed": "Zakończone płatności",
+      "leftOut": "Pominięte",
+      "pending_one": "{{count}} oczekująca",
+      "pending_few": "{{count}} oczekujące",
+      "pending_many": "{{count}} oczekujących",
+      "pending_other": "{{count}} oczekującej",
+      "body": "Plik CSV, który otworzysz w dowolnym arkuszu kalkulacyjnym i zaimportujesz do Koinly. Trafia tylko tam, gdzie go wyślesz.",
+      "action": "Eksportuj CSV",
+      "stale": "Portfel nie jest jeszcze zsynchronizowany, więc historia może być niepełna. Nie utworzono pliku.",
+      "failed": "Nie udało się odczytać historii. Nie utworzono pliku.",
+      "empty": "Nie ma jeszcze zakończonych płatności do eksportu.",
+      "quotedOutgoing": "Wysłana kwota według wyceny",
+      "unknownOutgoing": "Wysłana kwota nieznana",
+      "shareFailed": "Nie udało się udostępnić pliku. Spróbuj ponownie."
+    }
   },
   "settings": {
     "language": "Język",
