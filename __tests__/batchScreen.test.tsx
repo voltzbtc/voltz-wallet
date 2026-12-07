@@ -59,6 +59,9 @@ jest.mock('../src/wallet/spark', () => ({
   sparkStreetCheckBatch: jest.fn(),
   sparkSendBatch: jest.fn(),
   sparkFindBatch: jest.fn(),
+  sparkClearBatch: jest.fn((id: string, expected: unknown) =>
+    require('../src/wallet/batchInDoubt').clearBatch(id, expected),
+  ),
 }))
 jest.mock('../src/wallet/exitHold', () => ({
   exitHoldOnSend: jest.fn(async () => 'none'),
@@ -73,9 +76,12 @@ jest.mock('../src/wallet/biometrics', () => ({
 const mockNavigate = jest.fn()
 const mockGoBack = jest.fn()
 const mockPrevent: { on: boolean; back: () => void } = { on: false, back: () => undefined }
+// The newest focus callback, so a test can bring the screen back into focus.
+const mockFocus: { run: () => unknown } = { run: () => undefined }
 jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (callback: () => unknown) =>
     require('react').useEffect(() => {
+      mockFocus.run = callback
       const cleanup = callback()
       return typeof cleanup === 'function' ? cleanup : undefined
     }, [callback]),
@@ -571,6 +577,35 @@ describe('errors with no name of their own', () => {
 })
 
 describe('starting over', () => {
+  // The pay owns the screen until it ends: a focus mid-send shows no doubt, so Start over cannot clear
+  // the record of a send still under way, and the send's own end decides (I15, I17).
+  test('a focus while Pay is in flight shows no doubt, and the send ends it', async () => {
+    const kept = record('primary')
+    let fail!: (cause: unknown) => void
+    jest.mocked(sparkSendBatch).mockImplementationOnce(
+      () => new Promise((_, reject) => (fail = reject)),
+    )
+    const tree = await toReview()
+    await press(tree, tr('batch.pay', { count: 2 }))
+    // spark.ts writes the record before sendBatch, which has not answered.
+    await noteBatchInFlight(kept)
+    await ReactTestRenderer.act(async () => {
+      mockFocus.run()
+    })
+    await settle()
+
+    expect(texts(tree)).not.toContain(tr('batch.unknownTitle'))
+    expect(button(tree, tr('batch.startOver'))).toBeUndefined()
+    expect(button(tree, tr('batch.pay', { count: 2 }))?.props.loading).toBe(true)
+
+    await ReactTestRenderer.act(async () => {
+      fail(new BatchOutcomeUnknown(new Error('timeout'), kept))
+    })
+    await settle()
+    expect(texts(tree)).toContain(tr('batch.unknownTitle'))
+    expect(button(tree, tr('batch.startOver'))).toBeDefined()
+  })
+
   // A second screen can leave a record behind this one's review (I15): the doubt lets the review go, so
   // Start over lands on the record's list and Pay can never pay the handle reviewed before it.
   test('a doubt shown over a held review lets the review go, so the older handle is never paid', async () => {

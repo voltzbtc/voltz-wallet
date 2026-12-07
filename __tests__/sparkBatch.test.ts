@@ -27,6 +27,7 @@ import { forgetPendingSends, readPendingSends } from '../src/wallet/pendingSends
 import {
   connectSpark,
   disconnectSpark,
+  sparkClearBatch,
   sparkFindBatch,
   sparkPrepareSendBatch,
   sparkSendBatch,
@@ -412,6 +413,39 @@ describe('the send', () => {
       kind: 'ok',
       ids: ['tx1:1', 'tx2:0', 'tx2:1'],
     })
+  })
+
+  // A send the SDK has not answered may still go out, so its record stays and nothing else is paid
+  // beside it, even once the record is gone from disk (I17).
+  it('refuses to clear the record or prepare again while the send is under way', async () => {
+    const handle = await prepared()
+    let answer!: (value: { payments: ReturnType<typeof sent> }) => void
+    sdk.sendBatch.mockImplementationOnce(() => new Promise(resolve => (answer = resolve)))
+    const send = sparkSendBatch(handle)
+    for (let i = 0; i < 50 && sdk.sendBatch.mock.calls.length === 0; i++) {
+      await new Promise(resolve => setImmediate(resolve))
+    }
+    expect(sdk.sendBatch).toHaveBeenCalledTimes(1)
+    const held = await readBatchInDoubt('primary')
+    if (held.kind !== 'doubt') {
+      throw new Error('no record under the send')
+    }
+
+    try {
+      expect(await sparkClearBatch('primary', held.record)).toBe(false)
+      expect(await readBatchInDoubt('primary')).toEqual(held)
+      await forgetBatchInDoubt('primary')
+      expect(await refusal(sparkPrepareSendBatch(TOKEN, ORDERS))).toBeInstanceOf(BatchInDoubt)
+      expect(sdk.prepareSendBatch).toHaveBeenCalledTimes(1)
+    } finally {
+      // The send ends either way, so no later test starts beside it.
+      answer({ payments: sent([0, 0]) })
+    }
+    expect(await send).toEqual({ status: 'complete', count: 2 })
+    sdk.prepareSendBatch.mockResolvedValueOnce(resolved())
+    await expect(sparkPrepareSendBatch(TOKEN, ORDERS)).resolves.toMatchObject({ count: 2 })
+    await noteBatchInFlight({ ...held.record, at: held.record.at + 1 })
+    expect(await sparkClearBatch('primary', { ...held.record, at: held.record.at + 1 })).toBe(true)
   })
 
   it('keeps the batch in doubt when the answer holds fewer payments than lines (I6)', async () => {

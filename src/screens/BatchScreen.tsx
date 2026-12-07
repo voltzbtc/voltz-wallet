@@ -19,6 +19,7 @@ import {
   sparkSendBatch,
   sparkStreetCheckBatch,
   sparkTokenBalance,
+  sparkClearBatch,
   type SparkBatchQuote,
   type BalanceSync,
 } from '../wallet/spark'
@@ -31,7 +32,7 @@ import {
   type BatchToken,
   type LineIssue,
 } from '../wallet/batch'
-import { clearBatch, readBatchInDoubt, type BatchInDoubtRecord } from '../wallet/batchInDoubt'
+import { readBatchInDoubt, type BatchInDoubtRecord } from '../wallet/batchInDoubt'
 import {
   BatchInDoubt,
   BatchLinesRefused,
@@ -169,6 +170,9 @@ export function BatchScreen(): React.JSX.Element {
   const prepareSeq = useRef(0)
   // The connected wallet when the screen read its doubt; every doubt call is keyed by it.
   const walletId = useRef<string | null>(null)
+  // While Pay is in flight the pay owns the screen: a doubt read lands only once it has ended, and its
+  // own end (a result, an error, or the record spark.ts kept) decides what shows.
+  const payInFlight = useRef(false)
 
   // Lets the review go, and any prepare still on its way, so its handle is never paid.
   const dropReview = useCallback(() => {
@@ -222,7 +226,7 @@ export function BatchScreen(): React.JSX.Element {
       // A read the platform refused is no answer, so the doubt stands.
       read = { kind: 'torn' }
     }
-    if (!mounted.current) {
+    if (!mounted.current || payInFlight.current) {
       return
     }
     if (read.kind === 'none') {
@@ -505,17 +509,28 @@ export function BatchScreen(): React.JSX.Element {
     if (!quote || !unit || paying || gate !== 'ok') {
       return
     }
-    const { handle } = quote
     // Busy before the reads, so a second press cannot pass while they are out.
+    payInFlight.current = true
     setPaying(true)
     setError(null)
+    try {
+      await payReviewed(quote, unit)
+    } finally {
+      payInFlight.current = false
+      if (mounted.current) {
+        setPaying(false)
+      }
+    }
+  }
+
+  async function payReviewed(reviewed: Quote, shown: Unit) {
+    const { handle } = reviewed
     const hold = await readExitHold()
     if (!mounted.current) {
       return
     }
     if (hold !== 'none') {
       setExitHold(hold)
-      setPaying(false)
       return
     }
     const street = await streetOptionsFor(() => sparkStreetCheckBatch(handle), {
@@ -528,7 +543,6 @@ export function BatchScreen(): React.JSX.Element {
     if (street === null) {
       setStreetRefused(handle)
       setError(t(STREET_NOT_SENT[streetBiometry.word]))
-      setPaying(false)
       return
     }
     try {
@@ -540,7 +554,7 @@ export function BatchScreen(): React.JSX.Element {
       if (sent.status === 'failed') {
         setError(t('send.failed'))
       } else {
-        setResult({ status: sent.status, count: sent.count, total: quote.total, unit })
+        setResult({ status: sent.status, count: sent.count, total: reviewed.total, unit: shown })
       }
     } catch (cause) {
       if (!mounted.current) {
@@ -556,7 +570,7 @@ export function BatchScreen(): React.JSX.Element {
         setError(
           cause.reason === 'over'
             ? t('batch.moreThanYouHave', {
-                amount: `${figure(balance?.balance ?? 0n, unit.decimals)} ${unit.ticker}`,
+                amount: `${figure(balance?.balance ?? 0n, shown.decimals)} ${shown.ticker}`,
               })
             : t('batch.notUpdated'),
         )
@@ -575,10 +589,6 @@ export function BatchScreen(): React.JSX.Element {
           setExitHold(code === 'exitHeld' ? 'exit' : 'unread')
         }
         setError(code === 'unknown' ? t('send.failed') : t(walletErrorKey(code)))
-      }
-    } finally {
-      if (mounted.current) {
-        setPaying(false)
       }
     }
   }
@@ -600,7 +610,7 @@ export function BatchScreen(): React.JSX.Element {
         // Only the record on screen is cleared; when another stands, or none, the screen reads again.
         let cleared: boolean
         try {
-          cleared = await clearBatch(id, record ?? 'torn')
+          cleared = await sparkClearBatch(id, record ?? 'torn')
         } catch {
           cleared = false
         }

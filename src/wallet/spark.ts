@@ -2830,10 +2830,26 @@ function batchOrdersValid(tokenIdentifier: string, orders: readonly BatchOrder[]
   )
 }
 
+// Wallets with a batch send under way in this process. Until the send itself ends, its record is never
+// cleared and nothing else is prepared or paid from the wallet: a send the SDK has not answered may
+// still go out, and a list paid again beside it would pay everyone twice.
+const batchSendsUnderWay = new Set<string>()
+
 async function refuseWhileInDoubt(walletId: string): Promise<void> {
-  if ((await readBatchInDoubt(walletId)).kind !== 'none') {
+  if (batchSendsUnderWay.has(walletId) || (await readBatchInDoubt(walletId)).kind !== 'none') {
     throw new BatchInDoubt()
   }
+}
+
+/**
+ * Start over: clears the record a screen shows, `expected` as `clearBatch` takes it. Refused, answering
+ * false, while a batch send of that wallet is still under way.
+ */
+export async function sparkClearBatch(walletId: string, expected: BatchInDoubtRecord | 'torn'): Promise<boolean> {
+  if (batchSendsUnderWay.has(walletId)) {
+    return false
+  }
+  return clearBatch(walletId, expected)
 }
 
 // The lines a prepare's InvalidInput names: its sentences end with the payment request as given
@@ -3007,6 +3023,7 @@ export async function sparkSendBatch(handle: string, street: StreetOptions = {})
       }
       throw cause
     }
+    batchSendsUnderWay.add(walletId)
     let reached = false
     try {
       const sdk = await signerFreeOfExit()
@@ -3022,6 +3039,8 @@ export async function sparkSendBatch(handle: string, street: StreetOptions = {})
         throw cause
       }
       throw new BatchOutcomeUnknown(cause, record)
+    } finally {
+      batchSendsUnderWay.delete(walletId)
     }
   })
   await notePendingBatch(walletId, payments)
