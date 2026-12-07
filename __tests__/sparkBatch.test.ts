@@ -568,11 +568,36 @@ describe('resolving a batch in doubt', () => {
     sdk.listPayments.mockResolvedValueOnce({
       payments: [
         ...sent([PaymentStatus.Failed, PaymentStatus.Failed], 'txF'),
+        ...sent([PaymentStatus.Failed, PaymentStatus.Failed], 'txG'),
+      ],
+    })
+    expect(await sparkFindBatch('primary')).toEqual({ state: 'notFound' })
+
+    // The failed one may be the doubtful batch, cancelled, and the other an earlier batch of the list.
+    sdk.listPayments.mockResolvedValueOnce({
+      payments: [
+        ...sent([PaymentStatus.Failed, PaymentStatus.Failed], 'txF'),
         ...sent([PaymentStatus.Completed, PaymentStatus.Completed], 'txB'),
       ],
     })
-    expect(await sparkFindBatch('primary')).toEqual({ state: 'found', status: 'complete', count: 2 })
+    expect(await sparkFindBatch('primary')).toEqual({ state: 'unknown' })
+    expect(await readBatchInDoubt('primary')).toMatchObject({ kind: 'doubt' })
+  })
+
+  it('answers found when another search cleared the same record first', async () => {
+    await inDoubt()
+    const read = await readBatchInDoubt('primary')
+    if (read.kind !== 'doubt') {
+      throw new Error('no record')
+    }
+    sdk.listPayments.mockImplementationOnce(async () => {
+      expect(await clearBatch('primary', read.record)).toBe(true)
+      return { payments: sent([PaymentStatus.Completed, PaymentStatus.Pending], 'txB') }
+    })
+
+    expect(await sparkFindBatch('primary')).toEqual({ state: 'found', status: 'pending', count: 2 })
     expect(await readBatchInDoubt('primary')).toEqual({ kind: 'none' })
+    expect(await readPendingSends('primary')).toEqual({ kind: 'ok', ids: ['txB:1'] })
   })
 
   it('leaves in doubt a batch noted while an older search was reading the history', async () => {

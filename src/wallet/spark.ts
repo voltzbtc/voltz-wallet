@@ -3029,9 +3029,10 @@ export type SparkBatchFound =
   | { state: 'none' }
   // The batch's payments are in the wallet's history, none failed, and its record is cleared.
   | { state: 'found'; status: 'complete' | 'pending'; count: number }
-  // A complete read of the window, synced, holds none of them, or only a failed transaction of them.
+  // A complete read of the window, synced, holds none of them, or only failed transactions of them.
   | { state: 'notFound' }
-  // Anything less than a complete synced read of this wallet's own record and history.
+  // Anything less than a complete synced read of this wallet's own record and history, or more than
+  // one transaction of the same amounts, failed ones included.
   | { state: 'unknown' }
 
 // Seconds before the record's time that the search starts, for a payment stamped by another clock.
@@ -3101,13 +3102,13 @@ export async function sparkFindBatch(walletId: string): Promise<SparkBatchFound>
       return { state: 'unknown' }
     }
     const amounts = record.lines.map(line => line.amount)
-    // A failed transaction paid no one, so it never stands for the batch in doubt: an earlier batch of
-    // the same amounts that failed would otherwise end the doubt while the doubtful one is not stored yet.
     const matching = groups
       .map(group => [...group].sort((a, b) => voutOf(a.id) - voutOf(b.id)))
       .filter(group => group.length === amounts.length && group.every((p, i) => p.amount === amounts[i]))
-      .filter(group => batchStatus(group) !== 'failed')
-    if (matching.length === 0) {
+    // A failed transaction paid no one, so it never stands for the batch in doubt. It still counts as a
+    // second candidate: the doubtful batch itself may be the failed one (a cancelled token transaction
+    // reads as Failed, adaptors.rs), and an earlier batch of the same list must not be taken for it.
+    if (matching.every(group => batchStatus(group) === 'failed')) {
       return { state: 'notFound' }
     }
     if (matching.length > 1) {
@@ -3115,8 +3116,10 @@ export async function sparkFindBatch(walletId: string): Promise<SparkBatchFound>
     }
     const [payments] = matching
     await notePendingBatch(walletId, payments)
-    // Only the record this search read is cleared; one written by a later batch meanwhile stays.
-    if (!(await clearBatch(walletId, record))) {
+    // Only the record this search read is cleared; one written by a later batch meanwhile stays. A
+    // record already gone was taken by another search or by Start over, so only a record standing
+    // after the clear belongs to another batch.
+    if (!(await clearBatch(walletId, record)) && (await readBatchInDoubt(walletId)).kind !== 'none') {
       return { state: 'unknown' }
     }
     const status = batchStatus(payments) === 'complete' ? 'complete' : 'pending'
