@@ -237,7 +237,8 @@
       "date": "Tarih",
       "network": "Ağ",
       "fee": "Ücret",
-      "note": "Not",
+      "description": "Açıklama",
+      "userNote": "Notunuz",
       "comment": "Yorum",
       "destination": "Hedef",
       "from": "Kaynak",
@@ -266,6 +267,14 @@
       "message": "Alıcının mesajı",
       "arrivalEstimate": "Tahmini varış",
       "destinationNetwork": "Hedef ağ"
+    },
+    "note": {
+      "add": "Ekle",
+      "unreadable": "Okunamadı",
+      "save": "Kaydet",
+      "cancel": "İptal",
+      "count": "{{used}}/{{max}} · Yalnızca bu cihazda",
+      "saveFailed": "Not kaydedilmedi. Tekrar deneyin."
     },
     "convertedTo": "{{to}} varlığına dönüştürme",
     "convertedToBitcoin": "Bitcoine dönüştürme",

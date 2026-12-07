@@ -236,7 +236,8 @@
       "date": "日期",
       "network": "網路",
       "fee": "手續費",
-      "note": "備註",
+      "description": "描述",
+      "userNote": "我的備註",
       "comment": "留言",
       "destination": "目標地址",
       "from": "來源",
@@ -265,6 +266,14 @@
       "message": "收款方留言",
       "arrivalEstimate": "預計到達",
       "destinationNetwork": "目標網路"
+    },
+    "note": {
+      "add": "新增",
+      "unreadable": "無法讀取",
+      "save": "儲存",
+      "cancel": "取消",
+      "count": "{{used}}/{{max}} · 僅存於此裝置",
+      "saveFailed": "備註未儲存，請再試一次。"
     },
     "convertedTo": "轉換為 {{to}}",
     "convertedToBitcoin": "轉換為比特幣",

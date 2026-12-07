@@ -236,7 +236,8 @@
       "date": "Tanggal",
       "network": "Jaringan",
       "fee": "Biaya",
-      "note": "Catatan",
+      "description": "Deskripsi",
+      "userNote": "Catatan Anda",
       "comment": "Komentar",
       "destination": "Tujuan",
       "from": "Dari",
@@ -265,6 +266,14 @@
       "message": "Pesan dari penerima",
       "arrivalEstimate": "Perkiraan tiba",
       "destinationNetwork": "Jaringan tujuan"
+    },
+    "note": {
+      "add": "Tambah",
+      "unreadable": "Tidak dapat dibaca",
+      "save": "Simpan",
+      "cancel": "Batal",
+      "count": "{{used}}/{{max}} · Hanya di perangkat ini",
+      "saveFailed": "Catatan tidak tersimpan. Coba lagi."
     },
     "convertedTo": "Konversi ke {{to}}",
     "convertedToBitcoin": "Konversi ke bitcoin",

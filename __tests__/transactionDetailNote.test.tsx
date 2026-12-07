@@ -1,0 +1,244 @@
+import React from 'react'
+import ReactTestRenderer from 'react-test-renderer'
+import { Modal, Text } from 'react-native'
+import RNFS from 'react-native-fs'
+import '../src/i18n'
+import { TransactionDetailSheet } from '../src/components/TransactionDetailSheet'
+import { ErrorBox } from '../src/components/ErrorBox'
+import { Field } from '../src/components/Field'
+import { GradientButton } from '../src/components/GradientButton'
+import { Sheet } from '../src/components/Sheet'
+import { Skeleton } from '../src/components/Skeleton'
+import { Touch } from '../src/components/Touch'
+import type { HistoryItem } from '../src/wallet/payment'
+import { readNote, setNote } from '../src/wallet/paymentNotes'
+import { sparkNotesWalletId } from '../src/wallet/spark'
+
+// The wallet whose notes the sheet may reach. Null is no such wallet, as in the decoy session with the
+// SDK still on the wallet before it.
+jest.mock('../src/wallet/spark', () => ({
+  ...jest.requireActual('../src/wallet/spark'),
+  sparkNotesWalletId: jest.fn(),
+}))
+
+type Tree = ReactTestRenderer.ReactTestRenderer
+
+const fs = RNFS as unknown as { __reset: () => void }
+
+const PAY: HistoryItem = {
+  id: 'pay-1',
+  direction: 'sent',
+  status: 'complete',
+  amountSat: 21_000,
+  feesSat: 21,
+  timestamp: 1_700_000_300,
+  method: 'spark',
+  asset: null,
+}
+const OTHER: HistoryItem = { ...PAY, id: 'pay-2' }
+
+beforeEach(() => {
+  fs.__reset()
+  jest.restoreAllMocks()
+  jest.mocked(sparkNotesWalletId).mockReset()
+  jest.mocked(sparkNotesWalletId).mockResolvedValue('w_a')
+})
+
+async function render(
+  item: HistoryItem,
+  onNoteSaved: (id: string, note: string | null) => void = () => undefined,
+): Promise<Tree> {
+  let tree!: Tree
+  await ReactTestRenderer.act(async () => {
+    tree = ReactTestRenderer.create(
+      <TransactionDetailSheet item={item} onClose={() => undefined} onNoteSaved={onNoteSaved} />,
+    )
+  })
+  return tree
+}
+
+function shown(tree: Tree): string {
+  return tree.root
+    .findAllByType(Text)
+    .map(node => (typeof node.props.children === 'string' ? node.props.children : ''))
+    .join(' ')
+}
+
+const noteRow = (tree: Tree) => tree.root.findAllByType(Touch).find(n => String(n.props.label).startsWith('Your note'))
+
+async function press(onPress: () => unknown): Promise<void> {
+  await ReactTestRenderer.act(async () => {
+    onPress()
+  })
+}
+
+async function type(tree: Tree, text: string): Promise<void> {
+  await ReactTestRenderer.act(async () => tree.root.findByType(Field).props.onChangeText(text))
+}
+
+const button = (tree: Tree, label: string) =>
+  tree.root.findAllByType(GradientButton).find(n => n.props.label === label)!
+
+describe('the note row', () => {
+  test('offers Add on a payment with no note, and the editor takes the sheet body', async () => {
+    const tree = await render(PAY)
+
+    expect(noteRow(tree)?.props.label).toBe('Your note, Add')
+    await press(noteRow(tree)!.props.onPress)
+
+    expect(tree.root.findAllByType(Field)).toHaveLength(1)
+    expect(shown(tree)).not.toContain('Date')
+    // One sheet, never a second Modal over it, and it rises with the keyboard.
+    expect(tree.root.findAllByType(Modal)).toHaveLength(1)
+    expect(tree.root.findByType(Sheet).props.keyboard).toBe(true)
+  })
+
+  test('shows the note written on the payment', async () => {
+    await setNote('w_a', PAY.id, 'Pizza with Alice')
+
+    const tree = await render(PAY)
+
+    expect(shown(tree)).toContain('Pizza with Alice')
+    expect(noteRow(tree)?.props.label).toBe('Your note, Pizza with Alice')
+  })
+
+  // The same payment id in two wallets reads only the session wallet's note (I1).
+  test('reads the note of the wallet the session is on, never another wallet with the same id', async () => {
+    await setNote('w_a', PAY.id, 'From wallet A')
+    await setNote('w_b', PAY.id, 'From wallet B')
+    jest.mocked(sparkNotesWalletId).mockResolvedValue('w_b')
+
+    const tree = await render(PAY)
+
+    expect(shown(tree)).toContain('From wallet B')
+    expect(shown(tree)).not.toContain('From wallet A')
+  })
+
+  test('draws a skeleton while the note is read, with nothing to tap', async () => {
+    jest.mocked(sparkNotesWalletId).mockReturnValue(new Promise(() => undefined))
+
+    const tree = await render(PAY)
+
+    expect(tree.root.findAllByType(Skeleton).length).toBeGreaterThan(0)
+    expect(noteRow(tree)).toBeUndefined()
+    expect(shown(tree)).not.toContain('Add')
+  })
+
+  // A refused read offers no Add, since a save could then only write over unread notes (I2).
+  test('says the note could not be read, and offers no Add, when the platform refuses the read', async () => {
+    await setNote('w_a', PAY.id, 'Kept')
+    const real = RNFS.readFile.bind(RNFS)
+    jest.spyOn(RNFS, 'readFile').mockImplementation((async (at: string, encoding?: string) => {
+      if (at.includes('payment-notes')) {
+        throw new Error('EACCES')
+      }
+      return real(at, encoding)
+    }) as never)
+
+    const tree = await render(PAY)
+
+    expect(shown(tree)).toContain('Could not be read')
+    expect(noteRow(tree)).toBeUndefined()
+    expect(shown(tree)).not.toContain('Add')
+  })
+
+  // With no wallet whose notes the session may read, nothing is read or written (I11).
+  test('reads nothing when no wallet may be read, as in the decoy session on another connection', async () => {
+    await setNote('w_a', PAY.id, 'Not for the decoy')
+    jest.mocked(sparkNotesWalletId).mockResolvedValue(null)
+
+    const tree = await render(PAY)
+
+    expect(shown(tree)).toContain('Could not be read')
+    expect(shown(tree)).not.toContain('Not for the decoy')
+    expect(noteRow(tree)).toBeUndefined()
+  })
+
+  test('a read that answers after the sheet moved to another payment is dropped', async () => {
+    await setNote('w_a', PAY.id, 'Note of the first payment')
+    let answerFirst!: (id: string) => void
+    jest
+      .mocked(sparkNotesWalletId)
+      .mockReturnValueOnce(new Promise(resolve => (answerFirst = resolve)))
+      .mockResolvedValue('w_a')
+    const tree = await render(PAY)
+
+    await ReactTestRenderer.act(async () => {
+      tree.update(<TransactionDetailSheet item={OTHER} onClose={() => undefined} />)
+    })
+    await ReactTestRenderer.act(async () => answerFirst('w_a'))
+
+    expect(shown(tree)).not.toContain('Note of the first payment')
+    expect(noteRow(tree)?.props.label).toBe('Your note, Add')
+  })
+})
+
+describe('the editor', () => {
+  test('saves the note, returns to the detail and tells the list', async () => {
+    const saved = jest.fn()
+    const tree = await render(PAY, saved)
+    await press(noteRow(tree)!.props.onPress)
+
+    await type(tree, '  Pizza with Alice ')
+    await press(button(tree, 'Save').props.onPress)
+
+    expect(await readNote('w_a', PAY.id)).toBe('Pizza with Alice')
+    expect(tree.root.findAllByType(Field)).toHaveLength(0)
+    expect(shown(tree)).toContain('Pizza with Alice')
+    expect(saved).toHaveBeenCalledWith(PAY.id, 'Pizza with Alice')
+  })
+
+  test('an emptied note is removed and the row offers Add again', async () => {
+    await setNote('w_a', PAY.id, 'Old')
+    const saved = jest.fn()
+    const tree = await render(PAY, saved)
+    await press(noteRow(tree)!.props.onPress)
+    expect(tree.root.findByType(Field).props.value).toBe('Old')
+
+    await type(tree, '')
+    await press(button(tree, 'Save').props.onPress)
+
+    expect(await readNote('w_a', PAY.id)).toBeNull()
+    expect(noteRow(tree)?.props.label).toBe('Your note, Add')
+    expect(saved).toHaveBeenCalledWith(PAY.id, null)
+  })
+
+  test('a save that fails keeps the editor and its text, and says so', async () => {
+    const saved = jest.fn()
+    const tree = await render(PAY, saved)
+    await press(noteRow(tree)!.props.onPress)
+    await type(tree, 'Rent')
+    jest.spyOn(RNFS, 'writeFile').mockRejectedValueOnce(new Error('ENOSPC'))
+
+    await press(button(tree, 'Save').props.onPress)
+
+    expect(tree.root.findByType(Field).props.value).toBe('Rent')
+    expect(tree.root.findByType(ErrorBox).props.message).toBe('The note was not saved. Try again.')
+    expect(saved).not.toHaveBeenCalled()
+    expect(await readNote('w_a', PAY.id)).toBeNull()
+  })
+
+  test('Cancel returns to the detail and keeps the note as it was', async () => {
+    await setNote('w_a', PAY.id, 'Kept')
+    const tree = await render(PAY)
+    await press(noteRow(tree)!.props.onPress)
+    await type(tree, 'Changed')
+
+    await press(button(tree, 'Cancel').props.onPress)
+
+    expect(tree.root.findAllByType(Field)).toHaveLength(0)
+    expect(shown(tree)).toContain('Kept')
+    expect(await readNote('w_a', PAY.id)).toBe('Kept')
+  })
+
+  test('counts in code points and never holds more than the limit', async () => {
+    const tree = await render(PAY)
+    await press(noteRow(tree)!.props.onPress)
+
+    await type(tree, '\u{1F355}'.repeat(3))
+    expect(tree.root.findByType(Field).props.hint).toBe('3/280 · Only on this device')
+
+    await type(tree, 'a'.repeat(300))
+    expect(tree.root.findByType(Field).props.value).toBe('a'.repeat(280))
+  })
+})

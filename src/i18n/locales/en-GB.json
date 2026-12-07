@@ -237,7 +237,8 @@
       "date": "Date",
       "network": "Network",
       "fee": "Fee",
-      "note": "Note",
+      "description": "Description",
+      "userNote": "Your note",
       "comment": "Comment",
       "destination": "Destination",
       "from": "From",
@@ -266,6 +267,14 @@
       "message": "Message from the recipient",
       "arrivalEstimate": "Expected to arrive",
       "destinationNetwork": "Destination network"
+    },
+    "note": {
+      "add": "Add",
+      "unreadable": "Could not be read",
+      "save": "Save",
+      "cancel": "Cancel",
+      "count": "{{used}}/{{max}} · Only on this device",
+      "saveFailed": "The note was not saved. Try again."
     },
     "convertedTo": "Conversion to {{to}}",
     "convertedToBitcoin": "Conversion to bitcoin",

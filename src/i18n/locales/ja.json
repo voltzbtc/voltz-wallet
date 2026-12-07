@@ -236,7 +236,8 @@
       "date": "日付",
       "network": "ネットワーク",
       "fee": "手数料",
-      "note": "メモ",
+      "description": "説明",
+      "userNote": "自分のメモ",
       "comment": "コメント",
       "destination": "送金先",
       "from": "送金元",
@@ -265,6 +266,14 @@
       "message": "受取人からのメッセージ",
       "arrivalEstimate": "到着見込み",
       "destinationNetwork": "送金先ネットワーク"
+    },
+    "note": {
+      "add": "追加",
+      "unreadable": "読み込めませんでした",
+      "save": "保存",
+      "cancel": "キャンセル",
+      "count": "{{used}}/{{max}} · この端末内のみ",
+      "saveFailed": "メモを保存できませんでした。もう一度お試しください。"
     },
     "convertedTo": "{{to}}へ変換",
     "convertedToBitcoin": "ビットコインへ変換",

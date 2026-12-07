@@ -236,7 +236,8 @@
       "date": "日期",
       "network": "网络",
       "fee": "手续费",
-      "note": "备注",
+      "description": "描述",
+      "userNote": "我的备注",
       "comment": "留言",
       "destination": "目标地址",
       "from": "来源",
@@ -265,6 +266,14 @@
       "message": "收款方留言",
       "arrivalEstimate": "预计到账",
       "destinationNetwork": "目标网络"
+    },
+    "note": {
+      "add": "添加",
+      "unreadable": "无法读取",
+      "save": "保存",
+      "cancel": "取消",
+      "count": "{{used}}/{{max}} · 仅保存在此设备上",
+      "saveFailed": "备注未保存，请重试。"
     },
     "convertedTo": "转换为 {{to}}",
     "convertedToBitcoin": "转换为比特币",

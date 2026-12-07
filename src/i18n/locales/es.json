@@ -238,7 +238,8 @@
       "date": "Fecha",
       "network": "Red",
       "fee": "Comisión",
-      "note": "Nota",
+      "description": "Descripción",
+      "userNote": "Tu nota",
       "comment": "Comentario",
       "destination": "Destino",
       "from": "Origen",
@@ -267,6 +268,14 @@
       "message": "Mensaje del destinatario",
       "arrivalEstimate": "Llegada estimada",
       "destinationNetwork": "Red de destino"
+    },
+    "note": {
+      "add": "Añadir",
+      "unreadable": "No se ha podido leer",
+      "save": "Guardar",
+      "cancel": "Cancelar",
+      "count": "{{used}}/{{max}} · Solo en este dispositivo",
+      "saveFailed": "La nota no se ha guardado. Inténtalo de nuevo."
     },
     "convertedTo": "Conversión a {{to}}",
     "convertedToBitcoin": "Conversión a bitcoin",

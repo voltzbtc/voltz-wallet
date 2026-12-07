@@ -802,9 +802,10 @@ describe('built on the shared pieces', () => {
 
   test('lays every detail out on a divided row, and a copy row reads its label and value', async () => {
     const tree = await render(RECEIVED)
-    // Date and from through FigureRow; the source transaction as a copy row. The token's 0 is no fee.
+    // Date, from and the person's note through FigureRow; the source transaction as a copy row. The
+    // token's 0 is no fee.
     const valueRows = tree.root.findAllByType(FigureRow)
-    expect(valueRows.map(n => n.props.label)).toEqual(['Date', 'From'])
+    expect(valueRows.map(n => n.props.label)).toEqual(['Date', 'From', 'Your note'])
     for (const row of valueRows) {
       expect(StyleSheet.flatten(row.props.style)).toMatchObject({ borderBottomColor: colors.divider })
     }

@@ -236,7 +236,8 @@
       "date": "วันที่",
       "network": "เครือข่าย",
       "fee": "ค่าธรรมเนียม",
-      "note": "บันทึก",
+      "description": "คำอธิบาย",
+      "userNote": "โน้ตของคุณ",
       "comment": "ความคิดเห็น",
       "destination": "ปลายทาง",
       "from": "จาก",
@@ -265,6 +266,14 @@
       "message": "ข้อความจากผู้รับ",
       "arrivalEstimate": "คาดว่าจะได้รับ",
       "destinationNetwork": "เครือข่ายปลายทาง"
+    },
+    "note": {
+      "add": "เพิ่ม",
+      "unreadable": "อ่านไม่ได้",
+      "save": "บันทึก",
+      "cancel": "ยกเลิก",
+      "count": "{{used}}/{{max}} · อยู่ในอุปกรณ์นี้เท่านั้น",
+      "saveFailed": "บันทึกโน้ตไม่สำเร็จ ลองอีกครั้ง"
     },
     "convertedTo": "แปลงเป็น {{to}}",
     "convertedToBitcoin": "แปลงเป็นบิตคอยน์",

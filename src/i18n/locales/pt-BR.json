@@ -238,7 +238,8 @@
       "date": "Data",
       "network": "Rede",
       "fee": "Taxa",
-      "note": "Descrição",
+      "description": "Descrição",
+      "userNote": "Sua nota",
       "comment": "Comentário",
       "destination": "Destino",
       "from": "Origem",
@@ -267,6 +268,14 @@
       "message": "Mensagem do destinatário",
       "arrivalEstimate": "Previsão de chegada",
       "destinationNetwork": "Rede de destino"
+    },
+    "note": {
+      "add": "Adicionar",
+      "unreadable": "Não foi possível ler",
+      "save": "Salvar",
+      "cancel": "Cancelar",
+      "count": "{{used}}/{{max}} · Só neste aparelho",
+      "saveFailed": "A nota não foi salva. Tente de novo."
     },
     "convertedTo": "Conversão para {{to}}",
     "convertedToBitcoin": "Conversão para bitcoin",

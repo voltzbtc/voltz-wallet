@@ -236,7 +236,8 @@
       "date": "Ngày",
       "network": "Mạng",
       "fee": "Phí",
-      "note": "Ghi chú",
+      "description": "Mô tả",
+      "userNote": "Ghi chú của bạn",
       "comment": "Bình luận",
       "destination": "Điểm đến",
       "from": "Từ",
@@ -265,6 +266,14 @@
       "message": "Tin nhắn từ người nhận",
       "arrivalEstimate": "Dự kiến nhận được",
       "destinationNetwork": "Mạng đích"
+    },
+    "note": {
+      "add": "Thêm",
+      "unreadable": "Không đọc được",
+      "save": "Lưu",
+      "cancel": "Hủy",
+      "count": "{{used}}/{{max}} · Chỉ trên thiết bị này",
+      "saveFailed": "Chưa lưu được ghi chú. Hãy thử lại."
     },
     "convertedTo": "Chuyển đổi sang {{to}}",
     "convertedToBitcoin": "Chuyển đổi sang bitcoin",

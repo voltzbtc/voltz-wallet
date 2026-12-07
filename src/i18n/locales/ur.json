@@ -237,7 +237,8 @@
       "date": "تاریخ",
       "network": "نیٹ ورک",
       "fee": "فیس",
-      "note": "نوٹ",
+      "description": "تفصیل",
+      "userNote": "آپ کا نوٹ",
       "comment": "تبصرہ",
       "destination": "منزل",
       "from": "ماخذ",
@@ -266,6 +267,14 @@
       "message": "وصول کنندہ کا پیغام",
       "arrivalEstimate": "متوقع آمد",
       "destinationNetwork": "منزل کا نیٹ ورک"
+    },
+    "note": {
+      "add": "شامل کریں",
+      "unreadable": "پڑھا نہیں جا سکا",
+      "save": "محفوظ کریں",
+      "cancel": "منسوخ کریں",
+      "count": "{{used}}/{{max}} · صرف اس ڈیوائس پر",
+      "saveFailed": "نوٹ محفوظ نہیں ہوا۔ دوبارہ کوشش کریں۔"
     },
     "convertedTo": "{{to}} میں تبدیلی",
     "convertedToBitcoin": "bitcoin میں تبدیلی",

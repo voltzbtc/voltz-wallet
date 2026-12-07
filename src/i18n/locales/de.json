@@ -237,7 +237,8 @@
       "date": "Datum",
       "network": "Netzwerk",
       "fee": "Gebühr",
-      "note": "Notiz",
+      "description": "Beschreibung",
+      "userNote": "Deine Notiz",
       "comment": "Kommentar",
       "destination": "Ziel",
       "from": "Herkunft",
@@ -266,6 +267,14 @@
       "message": "Nachricht des Empfängers",
       "arrivalEstimate": "Kommt voraussichtlich an",
       "destinationNetwork": "Zielnetzwerk"
+    },
+    "note": {
+      "add": "Hinzufügen",
+      "unreadable": "Konnte nicht gelesen werden",
+      "save": "Speichern",
+      "cancel": "Abbrechen",
+      "count": "{{used}}/{{max}} · Nur auf diesem Gerät",
+      "saveFailed": "Die Notiz wurde nicht gespeichert. Versuch es noch einmal."
     },
     "convertedTo": "Umwandlung in {{to}}",
     "convertedToBitcoin": "Umwandlung in Bitcoin",

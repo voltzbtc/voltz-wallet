@@ -239,7 +239,8 @@
       "date": "Data",
       "network": "Sieć",
       "fee": "Opłata",
-      "note": "Notatka",
+      "description": "Opis",
+      "userNote": "Twoja notatka",
       "comment": "Komentarz",
       "destination": "Odbiorca",
       "from": "Źródło",
@@ -268,6 +269,14 @@
       "message": "Wiadomość od odbiorcy",
       "arrivalEstimate": "Przewidywana kwota",
       "destinationNetwork": "Sieć docelowa"
+    },
+    "note": {
+      "add": "Dodaj",
+      "unreadable": "Nie udało się odczytać",
+      "save": "Zapisz",
+      "cancel": "Anuluj",
+      "count": "{{used}}/{{max}} · Tylko na tym urządzeniu",
+      "saveFailed": "Notatka nie została zapisana. Spróbuj ponownie."
     },
     "convertedTo": "Przeliczenie na {{to}}",
     "convertedToBitcoin": "Przeliczenie na bitcoina",

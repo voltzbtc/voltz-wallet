@@ -67,7 +67,7 @@ test("the list and one payment's read carry the connected wallet's note", async 
   expect(await sparkNotesWalletId()).toBe('w_a')
 })
 
-// I11: the decoy session with the SDK still on the wallet before it reaches no note of that wallet.
+// The decoy session, with the SDK still on the wallet before it, reaches no note of that wallet (I11).
 test('a connection that is not the session active wallet reads no note', async () => {
   jest.mocked(getActiveWalletId).mockResolvedValue('w_decoy')
 

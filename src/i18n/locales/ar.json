@@ -241,7 +241,8 @@
       "date": "التاريخ",
       "network": "الشبكة",
       "fee": "الرسوم",
-      "note": "ملاحظة",
+      "description": "الوصف",
+      "userNote": "ملاحظتك",
       "comment": "تعليق",
       "destination": "الوجهة",
       "from": "المصدر",
@@ -270,6 +271,14 @@
       "message": "رسالة من المستلم",
       "arrivalEstimate": "المتوقع وصوله",
       "destinationNetwork": "شبكة الوجهة"
+    },
+    "note": {
+      "add": "إضافة",
+      "unreadable": "تعذّرت القراءة",
+      "save": "حفظ",
+      "cancel": "إلغاء",
+      "count": "{{used}}/{{max}} · على هذا الجهاز فقط",
+      "saveFailed": "لم تُحفظ الملاحظة. حاول مرة أخرى."
     },
     "convertedTo": "تحويل إلى {{to}}",
     "convertedToBitcoin": "تحويل إلى البيتكوين",

@@ -237,7 +237,8 @@
       "date": "तारीख",
       "network": "नेटवर्क",
       "fee": "शुल्क",
-      "note": "नोट",
+      "description": "विवरण",
+      "userNote": "आपका नोट",
       "comment": "टिप्पणी",
       "destination": "गंतव्य",
       "from": "स्रोत",
@@ -266,6 +267,14 @@
       "message": "प्राप्तकर्ता का संदेश",
       "arrivalEstimate": "अनुमानित प्राप्ति",
       "destinationNetwork": "गंतव्य नेटवर्क"
+    },
+    "note": {
+      "add": "जोड़ें",
+      "unreadable": "पढ़ा नहीं जा सका",
+      "save": "सहेजें",
+      "cancel": "रद्द करें",
+      "count": "{{used}}/{{max}} · सिर्फ़ इस डिवाइस पर",
+      "saveFailed": "नोट सहेजा नहीं गया। फिर से प्रयास करें।"
     },
     "convertedTo": "{{to}} में कन्वर्ज़न",
     "convertedToBitcoin": "bitcoin में कन्वर्ज़न",

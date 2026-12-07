@@ -236,7 +236,8 @@
       "date": "날짜",
       "network": "네트워크",
       "fee": "수수료",
-      "note": "메모",
+      "description": "설명",
+      "userNote": "내 메모",
       "comment": "댓글",
       "destination": "받는 곳",
       "from": "보낸 곳",
@@ -265,6 +266,14 @@
       "message": "받는 사람의 메시지",
       "arrivalEstimate": "도착 예상 금액",
       "destinationNetwork": "받는 네트워크"
+    },
+    "note": {
+      "add": "추가",
+      "unreadable": "읽을 수 없음",
+      "save": "저장",
+      "cancel": "취소",
+      "count": "{{used}}/{{max}} · 이 기기에만 저장",
+      "saveFailed": "메모를 저장하지 못했습니다. 다시 시도해 주세요."
     },
     "convertedTo": "{{to}}(으)로 전환",
     "convertedToBitcoin": "비트코인으로 전환",
