@@ -16,7 +16,7 @@ function functions(): { name: string; body: string }[] {
   }))
 }
 
-const SPENDS = /\.(sendPayment|lnurlPay|refundDeposit|recoverFunds)\(/
+const SPENDS = /\.(sendPayment|sendBatch|lnurlPay|refundDeposit|recoverFunds)\(/
 
 // Where a spend call may stand without passStreet before it, and why.
 const EXEMPT: Record<string, string> = {
@@ -35,6 +35,7 @@ describe('street protection in spark.ts (I1)', () => {
       'sparkConfirmSendHeld',
       'sparkRecoverFunds',
       'sparkRefundDeposit',
+      'sparkSendBatch',
     ])
   })
 
@@ -67,6 +68,7 @@ describe('street protection in spark.ts (I1)', () => {
     for (const [name, map] of [
       ['takePrepared', 'preparedSends'],
       ['sparkConfirmLnurlPay', 'lnurlPayPrepared'],
+      ['sparkSendBatch', 'preparedBatches'],
     ]) {
       const body = functions().find(fn => fn.name === name)?.body ?? ''
       expect(body.search(/passStreet\(/)).toBeGreaterThan(-1)

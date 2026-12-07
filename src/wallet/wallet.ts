@@ -48,6 +48,7 @@ import { emergencyExitLive } from './emergencyExit'
 import { forgetTokenPrefs } from './tokenPrefs'
 import { forgetExitPlan, isLivePlan, loadExitPlan, WalletHasLiveExit } from './exitPlan'
 import { forgetPendingSends } from './pendingSends'
+import { forgetBatchInDoubt } from './batchInDoubt'
 import { forgetStoreReview } from './storeReview'
 import { retirePaymentWebhook } from './paymentWebhook'
 import {
@@ -552,6 +553,9 @@ export async function removeWallet(id: string, fingerprint: string): Promise<voi
   })
   await forgetPendingSends(id).catch((err: unknown) => {
     console.warn(`pending sends not cleared on removal: ${(err as Error)?.message ?? String(err)}`)
+  })
+  await forgetBatchInDoubt(id).catch((err: unknown) => {
+    console.warn(`batch in doubt not cleared on removal: ${(err as Error)?.message ?? String(err)}`)
   })
   await forgetStoreReview(id).catch((err: unknown) => {
     console.warn(`review ask not cleared on removal: ${(err as Error)?.message ?? String(err)}`)

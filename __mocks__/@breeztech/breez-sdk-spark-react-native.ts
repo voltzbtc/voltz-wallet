@@ -35,6 +35,8 @@ export const __sdkInstance = {
     amount: 0n,
   })),
   sendPayment: jest.fn(async () => ({ payment: { status: 0 } })),
+  prepareSendBatch: jest.fn(async () => ({ recipients: [], totals: [] })),
+  sendBatch: jest.fn(async () => ({ payments: [] })),
   getTokensMetadata: jest.fn(async () => ({ tokensMetadata: [] })),
   fetchConversionLimits: jest.fn(async () => ({ minFromAmount: undefined, minToAmount: undefined })),
   listPayments: jest.fn(async () => ({ payments: [] })),
@@ -645,6 +647,9 @@ export const SdkError = {
   } as unknown as new (text: string) => Error,
   Generic: function (text: string) {
     return taggedError('SdkError', SdkError_Tags.Generic, [text])
+  } as unknown as new (text: string) => Error,
+  InvalidInput: function (text: string) {
+    return taggedError('SdkError', SdkError_Tags.InvalidInput, [text])
   } as unknown as new (text: string) => Error,
 }
 

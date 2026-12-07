@@ -80,6 +80,8 @@ src/
     conversionNotes.ts      what the SDK quoted for a Convert, read only where it gives nothing else
     paymentNotes.ts     the note a person writes on a payment, one file per wallet, on the device only
     historyCsv.ts       the history export as Koinly's Universal CSV, pure, from the rows the export read
+    batch.ts            a token batch's list: the parse, each line's check, the match of the prepare, the Pay gate
+    batchInDoubt.ts     the record of a batch whose outcome is unknown, one file per wallet, its only writer
     lnaddress.ts        lightning address rules (LUD-16)
     lnurlAuth.ts        a site's sign-in (LUD-04): the action's verb, the xn-- warning, and the device's read of a sign-in code
     bip353.ts           the DNSSEC bridge's one reader: a name's record over DNS-over-HTTPS, proved by native/dnssec
@@ -387,6 +389,15 @@ Each of these breaks something without breaking the suite.
   over the network as soon as it reaches `parse`, so the send field holds it back until
   `couldBeAddress` passes, which is as wide as the SDK's parser rather than the rule for a name the
   app registers.
+- **A token batch has no idempotency key, so only a proven refusal clears it.** Paying the same list
+  again after an unknown outcome may pay everyone twice. `sparkSendBatch` writes the record in
+  `batchInDoubt.ts` before `sendBatch`, and clears it on a failure only when nothing reached the SDK or
+  the error is an `SdkError.InvalidInput` with exactly one of `to_token_recipients`'s two sentences.
+  Every other error, other `InvalidInput`s included (a storage `NotFound` maps to one after the
+  transaction left), throws `BatchOutcomeUnknown` and keeps the record, and `BatchScreen` shows the doubt
+  with See History and Start over, never a retry. While the send has not answered, only the send clears its
+  record (`clearBatch` takes its ticket) and nothing else is prepared or paid from the wallet. See
+  [docs/batch-send.md](docs/batch-send.md).
 - **A spend above the street limit goes out only with an approval made for it.** Every SDK call in
   `spark.ts` that takes money out passes `passStreet` and notes the spend in the ledger before the call,
   and a refusal throws `StreetCheckNeeded` with the prepared send kept. A new spend call outside that
@@ -498,6 +509,8 @@ Checks to run before a pull request are in [CONTRIBUTING.md](CONTRIBUTING.md).
   what never reaches it
 - [docs/history-export.md](docs/history-export.md), the wallet's history as a CSV for a tax tool, its
   columns and what never happens
+- [docs/batch-send.md](docs/batch-send.md), paying several people in one token payment, its rules and
+  the doubt that is never retried
 - [docs/store-bridge.md](docs/store-bridge.md), the App Store and Google Play bridge and its tests
 - [docs/data-deletion.md](docs/data-deletion.md), deleting a wallet's data at Voltz and the mark that holds it
 - [docs/emergency-exit.md](docs/emergency-exit.md), moving funds on-chain without the operators

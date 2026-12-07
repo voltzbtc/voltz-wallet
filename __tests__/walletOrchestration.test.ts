@@ -26,6 +26,8 @@ import { saveDollarMode } from '../src/wallet/settings'
 import { keepConversionNote } from '../src/wallet/conversionNotes'
 import { readNote, setNote } from '../src/wallet/paymentNotes'
 import { notePendingSend, readPendingSends } from '../src/wallet/pendingSends'
+import { readBatchInDoubt } from '../src/wallet/batchInDoubt'
+import { leftOnDisk } from './support/batchRecord'
 import { lastLnAddress, rememberLnAddress } from '../src/wallet/lnAddressMemory'
 import { saveSeedFor, deleteSeedFor, hasSeedFor, savePassphraseFor } from '../src/wallet/seed'
 import {
@@ -584,6 +586,25 @@ describe('removeWallet', () => {
     expect(await RNFS.exists(`${DOCS}/pending-sends-w_gone.json`)).toBe(false)
     expect(await readPendingSends('w_gone')).toEqual({ kind: 'ok', ids: [] })
     expect(await readPendingSends('w_kept')).toEqual({ kind: 'ok', ids: ['pay-kept'] })
+  })
+
+  // A batch in doubt belongs to its wallet, and a wallet added again later starts with none (I13).
+  test("drops the removed wallet's batch in doubt and keeps every other wallet's", async () => {
+    const batch = (walletId: string) => ({
+      walletId,
+      at: 1_765_000_000,
+      tokenIdentifier: 'btkn1usdb',
+      total: 1n,
+      lines: [{ address: 'spark1aaa', amount: 1n }],
+    })
+    await leftOnDisk(batch('w_gone'))
+    await leftOnDisk(batch('w_kept'))
+
+    await removeWallet('w_gone', 'fp')
+
+    expect(await RNFS.exists(`${DOCS}/batch-in-doubt-w_gone.json`)).toBe(false)
+    expect(await readBatchInDoubt('w_gone')).toEqual({ kind: 'none' })
+    expect(await readBatchInDoubt('w_kept')).toEqual({ kind: 'doubt', record: batch('w_kept') })
   })
 
   test("drops the removed wallet's conversion notes and keeps every other wallet's", async () => {

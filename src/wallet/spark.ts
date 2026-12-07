@@ -101,6 +101,7 @@ import {
   type Payment,
   type PrepareLnurlPayResponse,
   type PrepareSendPaymentResponse,
+  type PrepareSendBatchResponse,
   type SdkEvent,
   type SendPaymentMethod,
   type SparkInvoiceDetails,
@@ -132,6 +133,11 @@ import type {
 } from './payment'
 import { PRIMARY_ID, loadPassphraseFor, loadSeedFor } from './seed'
 import {
+  BatchInDoubt,
+  BatchLinesRefused,
+  BatchMismatch,
+  BatchNotReady,
+  BatchOutcomeUnknown,
   ReceiveHeldByExit,
   SparkNameReadTimeout,
   SpendHeldByExit,
@@ -140,6 +146,16 @@ import {
   sdkWords,
 } from './errors'
 import { exitHoldOnSigner } from './exitHold'
+import { BATCH_MAX_LINES, addressIssue, batchPayGate, matchResolved, type BatchOrder } from './batch'
+import {
+  batchSendUnderWay,
+  clearBatch,
+  endBatchSend,
+  noteBatchInFlight,
+  readBatchInDoubt,
+  type BatchInDoubtRecord,
+  type SendTicket,
+} from './batchInDoubt'
 import { isLivePlan, loadExitPlan } from './exitPlan'
 import { admitSend, approvalKey, checkSend, readSent, readStreet, type StreetApproval } from './streetGuard'
 import {
@@ -2782,6 +2798,361 @@ export async function sparkConfirmSendHeld(
 
 export function sparkDropHeldSend(handle: string): void {
   heldSends.delete(handle)
+}
+
+// --- A batch: one token transaction paying several Spark addresses ---
+// The SDK's prepare resolves each line and checks neither the balance nor the address's network
+// (payments/send/prepare_batch.rs), so the lines are checked here again before it, and its answer is
+// matched to the list before a handle exists. A token transfer has no idempotency key, so `sendBatch`
+// is called at most once per prepare, and only once the batch's record is on disk (batchInDoubt.ts);
+// while a wallet's record stands, nothing new is prepared or paid from it.
+//
+// The screen holds the handle `sparkPrepareSendBatch` answers; `sparkStreetCheckBatch` and
+// `sparkSendBatch` take it as a prepared send's are taken, and `sparkFindBatch` looks for a batch in
+// doubt among the wallet's payments.
+
+type PreparedBatch = {
+  prepared: PrepareSendBatchResponse
+  walletId: string
+  tokenIdentifier: string
+  orders: BatchOrder[]
+  total: bigint
+}
+const preparedBatches = new Map<string, PreparedBatch>()
+
+// `lines` are the orders the handle pays, which is what a review shows.
+export type SparkBatchQuote = { handle: string; total: bigint; count: number; lines: BatchOrder[] }
+
+export type SparkBatchStatus = 'complete' | 'pending' | 'failed'
+
+export type SparkBatchSent = { status: SparkBatchStatus; count: number }
+
+// Every line valid on its own, so a caller that skipped the list's check still sends no sats, no other
+// network and no invoice (batch.ts).
+function batchOrdersValid(tokenIdentifier: string, orders: readonly BatchOrder[]): boolean {
+  return (
+    tokenIdentifier !== '' &&
+    orders.length > 0 &&
+    orders.length <= BATCH_MAX_LINES &&
+    orders.every(order => addressIssue(order.address) === null && order.amount > 0n && order.amount < 2n ** 128n)
+  )
+}
+
+// A send under way holds the wallet even once its record is gone from disk (batchInDoubt.ts).
+async function refuseWhileInDoubt(walletId: string): Promise<void> {
+  if (batchSendUnderWay(walletId) || (await readBatchInDoubt(walletId)).kind !== 'none') {
+    throw new BatchInDoubt()
+  }
+}
+
+// The lines a prepare's InvalidInput names: its sentences end with the payment request as given
+// (prepare_batch.rs, resolve), which is the line's address.
+function batchLinesNamed(cause: unknown, orders: readonly BatchOrder[]): number[] {
+  if ((cause as { tag?: unknown } | null)?.tag !== SdkError_Tags.InvalidInput) {
+    return []
+  }
+  const words = sdkWords(cause)
+  return orders.map((order, i) => (words.includes(order.address) ? i : -1)).filter(i => i >= 0)
+}
+
+/**
+ * Step 1 of a batch, which moves nothing: the token and its lines, each amount in the token's base
+ * units. Refused before the SDK while the connected wallet has a batch in doubt (`BatchInDoubt`) or an
+ * exit alive or unread (`SpendHeldByExit`). A prepare that refuses lines by their text throws
+ * `BatchLinesRefused`, and an answer that differs from the list `BatchMismatch`.
+ */
+export async function sparkPrepareSendBatch(
+  tokenIdentifier: string,
+  orders: readonly BatchOrder[],
+): Promise<SparkBatchQuote> {
+  if (!batchOrdersValid(tokenIdentifier, orders)) {
+    throw new Error('batch list not valid')
+  }
+  const list = orders.map(order => ({ address: order.address, amount: order.amount }))
+  return sending(async () => {
+    const connection = requireConnection()
+    await refuseWhileInDoubt(connection.walletId)
+    const sdk = await signerFreeOfExit()
+    if (sdk !== connection.sdk) {
+      throw new Error('spark not connected')
+    }
+    let prepared: PrepareSendBatchResponse
+    try {
+      prepared = await sdk.prepareSendBatch({
+        recipients: list.map(order => ({ paymentRequest: order.address, amount: order.amount, tokenIdentifier })),
+      })
+    } catch (cause) {
+      const lines = batchLinesNamed(cause, list)
+      throw lines.length > 0 ? new BatchLinesRefused(lines) : cause
+    }
+    const mismatch = matchResolved(prepared, tokenIdentifier, list)
+    if (mismatch) {
+      throw new BatchMismatch(mismatch.kind, mismatch.lines)
+    }
+    const total = list.reduce((sum, order) => sum + order.amount, 0n)
+    const handle = `spark_batch_${++sendHandleSeq}`
+    preparedBatches.set(handle, { prepared, walletId: connection.walletId, tokenIdentifier, orders: list, total })
+    return { handle, total, count: list.length, lines: list.map(order => ({ ...order })) }
+  })
+}
+
+/** Lets a reviewed batch go without paying it. */
+export function sparkDiscardBatch(handle: string): void {
+  preparedBatches.delete(handle)
+}
+
+function spendOfBatch(batch: PreparedBatch): Spend {
+  return { kind: 'token', tokenIdentifier: batch.tokenIdentifier, baseUnits: Number(batch.total) }
+}
+
+export async function sparkStreetCheckBatch(handle: string): Promise<StreetPrecheck> {
+  const batch = preparedBatches.get(handle)
+  if (!batch) {
+    throw new Error('spark batch not prepared')
+  }
+  return streetPrecheck(spendOfBatch(batch), handle)
+}
+
+/**
+ * The token balance a batch may be decided on, read on the live connection, with the sync it carries.
+ * The figure is exact, which a Number is not past 2^53 base units.
+ */
+export async function sparkTokenBalance(tokenIdentifier: string): Promise<{ balance: bigint; sync: BalanceSync }> {
+  const connection = requireConnection()
+  const sync = syncOf(connection)
+  const info = await connection.sdk.getInfo({ ensureSynced: false })
+  return {
+    balance: info.tokenBalances.get(tokenIdentifier)?.balance ?? 0n,
+    sync: noteSyncFailure(connection, info.lastSyncError) ? 'stale' : sync,
+  }
+}
+
+// A batch is paid only from a synced balance that covers it, read on the connection of the wallet that
+// prepared it; the SDK's send would refuse a short balance only after the record is written, as an
+// outcome it cannot prove.
+async function batchMayGo(batch: PreparedBatch): Promise<void> {
+  const connection = requireConnection()
+  if (connection.walletId !== batch.walletId) {
+    throw new Error('spark connected as another wallet')
+  }
+  const { balance, sync } = await sparkTokenBalance(batch.tokenIdentifier)
+  const gate = batchPayGate(batch.total, balance, live === connection ? sync : 'stale')
+  if (gate !== 'ok') {
+    throw new BatchNotReady(gate)
+  }
+}
+
+// The only refusals of sendBatch that prove nothing left: the two of to_token_recipients, made before
+// the transfer is built (payments/send/batch.rs). Other InvalidInputs reach the binding from the wallet
+// library's ServiceError and from a storage NotFound while the sent payments are persisted
+// (error.rs, From<SparkWalletError> and From<persist::StorageError>), the second after the transaction
+// left, so neither clears a batch of doubt.
+function isBatchRefusal(cause: unknown): boolean {
+  if (!SdkError.instanceOf(cause) || (cause as { tag?: unknown }).tag !== SdkError_Tags.InvalidInput) {
+    return false
+  }
+  const words = sdkWords(cause)
+  return words === 'invalid spark address' || words.startsWith('a batch cannot send sats yet, so address ')
+}
+
+// One transaction, so the lines share one end. Any Failed is failed, never paid, and a batch is
+// complete only when every line is.
+function batchStatus(payments: readonly Payment[]): SparkBatchStatus {
+  if (payments.some(p => p.status === PaymentStatus.Failed)) {
+    return 'failed'
+  }
+  return payments.every(p => p.status === PaymentStatus.Completed) ? 'complete' : 'pending'
+}
+
+// A pending line goes to the wallet's record of pending sends, which follows it to its end.
+async function notePendingBatch(walletId: string, payments: readonly Payment[]): Promise<void> {
+  for (const p of payments) {
+    if (p.status === PaymentStatus.Pending) {
+      await notePendingSend(walletId, p.id)
+    }
+  }
+}
+
+/**
+ * Step 2 of a batch, signed on the device and consuming the handle. Refused with nothing noted or sent
+ * when the balance is not a synced figure that covers the total (`BatchNotReady`), when a batch of
+ * the wallet is in doubt (`BatchInDoubt`), and above the street limit without an approval made for it
+ * (`StreetCheckNeeded`, the handle kept). The record of the batch is written before `sendBatch`; a write
+ * that fails sends nothing. A refusal that proves nothing left (before the SDK was reached, or the
+ * send's own InvalidInput) clears the record and is rethrown; any other failure keeps it and throws
+ * `BatchOutcomeUnknown`, and the screen never offers to send it again.
+ */
+export async function sparkSendBatch(handle: string, street: StreetOptions = {}): Promise<SparkBatchSent> {
+  const batch = preparedBatches.get(handle)
+  if (!batch) {
+    throw new Error('spark batch not prepared')
+  }
+  await batchMayGo(batch)
+  await refuseWhileInDoubt(batch.walletId)
+  await sending(() =>
+    passStreet(handle, spendOfBatch(batch), street.approval, () => {
+      if (preparedBatches.get(handle) !== batch) {
+        throw new Error('spark batch not prepared')
+      }
+      preparedBatches.delete(handle)
+    }),
+  )
+  const walletId = batch.walletId
+  const count = batch.orders.length
+  const record: BatchInDoubtRecord = {
+    walletId,
+    at: Math.floor(Date.now() / 1000),
+    tokenIdentifier: batch.tokenIdentifier,
+    total: batch.total,
+    lines: batch.orders,
+  }
+  // The ticket of this send, held until its end is decided, so nothing else clears its record meanwhile.
+  const held: { ticket: SendTicket | undefined } = { ticket: undefined }
+  try {
+    const payments = await sending(async () => {
+      try {
+        held.ticket = await noteBatchInFlight(record)
+      } catch (cause) {
+        // A write can land and then fail its sync; nothing is sent, so its record must not show a doubt.
+        if (!(cause instanceof BatchInDoubt)) {
+          await clearBatch(walletId, record).catch(() => false)
+        }
+        throw cause
+      }
+      let reached = false
+      try {
+        const sdk = await signerFreeOfExit()
+        const connection = requireConnection()
+        if (connection.sdk !== sdk || connection.walletId !== walletId) {
+          throw new Error('spark connected as another wallet')
+        }
+        reached = true
+        return (await sdk.sendBatch({ prepareResponse: batch.prepared })).payments
+      } catch (cause) {
+        if (!reached || isBatchRefusal(cause)) {
+          await clearBatch(walletId, record, held.ticket).catch(() => false)
+          throw cause
+        }
+        throw new BatchOutcomeUnknown(cause, record)
+      }
+    })
+    await notePendingBatch(walletId, payments)
+    // The SDK answers one payment per line; an answer short of that says nothing of the rest.
+    if (payments.length !== count) {
+      throw new BatchOutcomeUnknown(new Error('batch answered another count'), record)
+    }
+    await clearBatch(walletId, record, held.ticket).catch(() => false)
+    return { status: batchStatus(payments), count }
+  } finally {
+    if (held.ticket) {
+      endBatchSend(held.ticket)
+    }
+  }
+}
+
+export type SparkBatchFound =
+  // No batch of this wallet is in doubt.
+  | { state: 'none' }
+  // The batch's payments are in the wallet's history, none failed, and its record is cleared.
+  | { state: 'found'; status: 'complete' | 'pending'; count: number }
+  // A complete read of the window, synced, holds none of them, or only failed transactions of them.
+  | { state: 'notFound' }
+  // Anything less than a complete synced read of this wallet's own record and history, or more than
+  // one transaction of the same amounts, failed ones included.
+  | { state: 'unknown' }
+
+// Seconds before the record's time that the search starts, for a payment stamped by another clock.
+const BATCH_LOOKBACK_SEC = 600
+
+// The vout a token payment id ends with (`<txHash>:<vout>`), which is the line's place in the batch.
+function voutOf(id: string): number {
+  const vout = Number(id.slice(id.lastIndexOf(':') + 1))
+  return Number.isInteger(vout) ? vout : Number.MAX_SAFE_INTEGER
+}
+
+// The token sends of the window grouped by transaction, or null when the pages did not reach its end.
+async function batchGroups(sdk: BreezSdkInterface, record: BatchInDoubtRecord): Promise<Payment[][] | null> {
+  const groups = new Map<string, Payment[]>()
+  for (let page = 0; page < STREET_PAGES; page++) {
+    const { payments } = await sdk.listPayments({
+      typeFilter: [PaymentType.Send],
+      statusFilter: undefined,
+      assetFilter: undefined,
+      paymentDetailsFilter: undefined,
+      fromTimestamp: BigInt(Math.max(0, record.at - BATCH_LOOKBACK_SEC)),
+      toTimestamp: undefined,
+      offset: page * STREET_PAGE,
+      limit: STREET_PAGE,
+      sortAscending: undefined,
+    })
+    for (const p of payments) {
+      const details = p.details
+      if (
+        details?.tag === 'Token' &&
+        details.inner.metadata.identifier === record.tokenIdentifier &&
+        details.inner.conversionInfo === undefined
+      ) {
+        groups.set(details.inner.txHash, [...(groups.get(details.inner.txHash) ?? []), p])
+      }
+    }
+    if (payments.length < STREET_PAGE) {
+      return [...groups.values()]
+    }
+  }
+  return null
+}
+
+/**
+ * Looks for the connected wallet's batch in doubt among its payments: one transaction of this token
+ * with as many payments as lines and the same amounts in line order. Read only on a synced connection
+ * of that same wallet, and only a complete read says it is not there. More than one such transaction
+ * leaves it unknown, since an earlier batch of the same list would match as well. Found clears the
+ * record and notes pending lines; nothing here ever sends.
+ */
+export async function sparkFindBatch(walletId: string): Promise<SparkBatchFound> {
+  try {
+    const connection = requireConnection()
+    if (connection.walletId !== walletId) {
+      return { state: 'unknown' }
+    }
+    const read = await readBatchInDoubt(walletId)
+    if (read.kind === 'none') {
+      return { state: 'none' }
+    }
+    if (read.kind === 'torn' || syncOf(connection) !== 'synced' || (await syncReportsFailure(connection))) {
+      return { state: 'unknown' }
+    }
+    const record = read.record
+    const groups = await answerWithin(batchGroups(connection.sdk, record).catch(() => null), STREET_READ_MS)
+    if (groups === null || live !== connection) {
+      return { state: 'unknown' }
+    }
+    const amounts = record.lines.map(line => line.amount)
+    const matching = groups
+      .map(group => [...group].sort((a, b) => voutOf(a.id) - voutOf(b.id)))
+      .filter(group => group.length === amounts.length && group.every((p, i) => p.amount === amounts[i]))
+    // A failed transaction paid no one, so it never stands for the batch in doubt. It still counts as a
+    // second candidate: the doubtful batch itself may be the failed one (a cancelled token transaction
+    // reads as Failed, adaptors.rs), and an earlier batch of the same list must not be taken for it.
+    if (matching.every(group => batchStatus(group) === 'failed')) {
+      return { state: 'notFound' }
+    }
+    if (matching.length > 1) {
+      return { state: 'unknown' }
+    }
+    const [payments] = matching
+    await notePendingBatch(walletId, payments)
+    // Only the record this search read is cleared; one written by a later batch meanwhile stays. A
+    // record already gone was taken by another search or by Start over, so only a record standing
+    // after the clear belongs to another batch.
+    if (!(await clearBatch(walletId, record)) && (await readBatchInDoubt(walletId)).kind !== 'none') {
+      return { state: 'unknown' }
+    }
+    const status = batchStatus(payments) === 'complete' ? 'complete' : 'pending'
+    return { state: 'found', status, count: payments.length }
+  } catch {
+    return { state: 'unknown' }
+  }
 }
 
 // --- LNURL-pay, paying a Lightning address or LNURL ---

@@ -2,7 +2,7 @@ import React, { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { GradientButton } from '../components/GradientButton'
-import { space } from '../theme'
+import { space, stackedFooter } from '../theme'
 import { Screen } from '../components/Screen'
 import { Notice } from '../components/Notice'
 import { Txt } from '../components/Txt'
@@ -90,10 +90,7 @@ const styles = StyleSheet.create({
   captureNotice: {
     marginBottom: space.lg,
   },
-  footer: {
-    padding: space.xl,
-    gap: space.md,
-  },
+  footer: stackedFooter,
   secondary: {
     alignSelf: 'center',
   },
