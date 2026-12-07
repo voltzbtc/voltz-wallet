@@ -34,24 +34,51 @@ tokens, which `__tests__/paymentNotes.test.ts` holds.
 | Date | UTC, `YYYY-MM-DD HH:mm:ss` |
 | Sent Amount, Sent Currency | a send's amount; a conversion's outgoing side |
 | Received Amount, Received Currency | a receive's amount; a conversion's side that arrived |
-| Fee Amount, Fee Currency | a send's fee, or a conversion's, in the asset it was charged in; never on a receive |
+| Fee Amount, Fee Currency | a send's fee in the asset it was charged in; on a conversion, only the fee of a bitcoin side that went in; never on a receive, never a pool's fee |
 | Net Worth Amount, Net Worth Currency, Tag | empty |
-| Description | the person's note, else the invoice's description, then a marker for a conversion's outgoing side |
-| TxHash | the txid, else the payment hash, else the Spark transfer or the token's txHash |
+| Description | the person's note, else the invoice's description, then the markers: a conversion's outgoing side quoted or unknown, a conversion inside a payment |
+| TxHash | the txid, else the payment hash, else the Spark transfer or the token's txHash; empty on the row of a conversion inside a payment |
 
 - Bitcoin is `BTC` with 8 places (`0.00021000`), never sats. A token is its exact base units over its
   own decimals (`HistoryAsset.baseUnits`, never the display amount, so a figure past 2^53 stays exact),
   named by the `KNOWN_TOKENS` ticker of its identifier, and by its identifier when the app does not know
   it, never by the name it carries.
 - A receive's amount is what arrived, so it carries no fee; Koinly would take the fee off it again.
-- A conversion is one row, on the leg that arrived. Its outgoing side is the SDK's figure, or the quote
-  the Convert kept (`conversionNotes.ts`), and then the description says the amount is as quoted. With
+
+### Fees and conversions
+
+Koinly books each row as Received minus Sent minus Fee, per currency, with a fee taken in its own
+currency on either side. So over the file, that sum equals what the wallet's transfers moved: a send
+leg takes its amount and its fees, a receive leg brings its amount. `__tests__/historyCsv.test.ts`
+parses the file text back and checks the sum against the transfers for every conversion shape.
+
+- A conversion's two sides are the two transfers themselves (`build_amm_conversion` in the SDK). The
+  pool's fee is in token units on the token side and sits inside the rate between those transfers, so
+  it never leaves the wallet on top of either and is never written. A token transfer's own fee is
+  always 0 in the SDK.
+- A conversion row is Sent the side that went in, Received the side that arrived, and Fee only when
+  the side that went in is bitcoin, which is that transfer's own fee. The side that arrived carries no
+  fee, as a receive does, and a quoted fee is the pool's, so it is never written either.
+- A Convert is one row, on the leg that arrived. Its outgoing side is the SDK's figure, or the quote the
+  Convert kept (`conversionNotes.ts`), and then the description says the amount is as quoted. With
   neither, or with a token side the quote cannot name by identifier (quotes kept before the identifier
-  was), the row carries the received pair and the description says the outgoing side is unknown. A row
-  whose own asset is not the side that arrived is the leg that left, which the SDK lists until it links
-  it away, and is not written a second time.
-- Only rows whose status is complete go in. Pending rows, and a conversion still running, are counted
-  on the sheet as left out. Failed rows, a conversion that did not deliver and a pool's refund of one
+  was), the row carries the received pair alone, with no fee, and the description says the outgoing
+  side is unknown. A row whose own asset is not the side that arrived is the leg that left, which the
+  SDK lists until it links it away, and is not written a second time.
+- A send the wallet funded by converting (dollar mode) and a receive stable balance converted are one
+  payment in the SDK's list, which lists only payments with no parent, with the conversion as its step.
+  Each writes the step as a conversion row of its own, at the payment's time: before the send, after
+  the receive. The step row carries the payment's description followed by the marker for a conversion
+  inside a payment, and an empty TxHash, so Koinly never meets one transfer id on two rows.
+- A step that did not complete writes nothing, and the payment's own row follows its own status. A
+  send that failed after its step delivered writes the step alone, since the wallet holds what that
+  conversion brought. A payment still pending writes neither row and counts once as pending.
+
+### Status and text
+
+- Only what completed goes in: a payment whose status is complete, and the step of a payment whose
+  conversion delivered. Pending rows, and a conversion still running, are counted on the sheet as left
+  out. Failed rows, a conversion that did not deliver and a pool's refund of one
   stay out.
 - RFC 4180: CRLF line ends, a field with a comma, a quote or a line break is quoted, quotes doubled. A
   text field that starts with `=`, `+`, `-`, `@`, a tab or a CR gets a `'` in front and is quoted
