@@ -35,8 +35,8 @@ async function walletInFront(defaultName: string): Promise<{ id: string; name: s
   return { id: entry.id, name: resolveWalletDisplay(entry.fingerprint, meta, defaultName).name }
 }
 
-// The history export: the wallet in front, how many completed payments go in the file and how many
-// pending ones stay out, then the system share sheet on the CSV. It reads only on a synced connection,
+// Shows the wallet in front, how many completed payments go in the file and how many pending ones
+// stay out, then the system share sheet on the CSV. It reads only on a synced connection,
 // waits while the sync is under way, and makes no file from a history that may be incomplete or that
 // failed to read.
 export function HistoryExportSheet({ visible, onClose }: Props): React.JSX.Element {

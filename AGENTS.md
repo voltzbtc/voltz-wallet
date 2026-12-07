@@ -79,6 +79,7 @@ src/
     receipt.ts          what a payment's receipt may state, from the record alone, and how its lines fit
     conversionNotes.ts      what the SDK quoted for a Convert, read only where it gives nothing else
     paymentNotes.ts     the note a person writes on a payment, one file per wallet, on the device only
+    historyCsv.ts       the history export as Koinly's Universal CSV, pure, from the rows the export read
     lnaddress.ts        lightning address rules (LUD-16)
     lnurlAuth.ts        a site's sign-in (LUD-04): the action's verb, the xn-- warning, and the device's read of a sign-in code
     bip353.ts           the DNSSEC bridge's one reader: a name's record over DNS-over-HTTPS, proved by native/dnssec
@@ -495,6 +496,8 @@ Checks to run before a pull request are in [CONTRIBUTING.md](CONTRIBUTING.md).
 - [docs/receipt.md](docs/receipt.md), the receipt of a completed payment, what it states and what it never does
 - [docs/payment-notes.md](docs/payment-notes.md), the private note on a payment, where it is kept and
   what never reaches it
+- [docs/history-export.md](docs/history-export.md), the wallet's history as a CSV for a tax tool, its
+  columns and what never happens
 - [docs/store-bridge.md](docs/store-bridge.md), the App Store and Google Play bridge and its tests
 - [docs/data-deletion.md](docs/data-deletion.md), deleting a wallet's data at Voltz and the mark that holds it
 - [docs/emergency-exit.md](docs/emergency-exit.md), moving funds on-chain without the operators
