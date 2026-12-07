@@ -587,7 +587,7 @@ describe('removeWallet', () => {
     expect(await readPendingSends('w_kept')).toEqual({ kind: 'ok', ids: ['pay-kept'] })
   })
 
-  // I13: a batch in doubt belongs to its wallet, and a wallet re-added later starts with none.
+  // A batch in doubt belongs to its wallet, and a wallet added again later starts with none (I13).
   test("drops the removed wallet's batch in doubt and keeps every other wallet's", async () => {
     const batch = (walletId: string) => ({
       walletId,

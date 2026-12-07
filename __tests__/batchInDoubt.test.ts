@@ -39,7 +39,7 @@ test('a batch noted in flight is read back exactly, per wallet', async () => {
   expect(JSON.parse(await RNFS.readFile(PATH, 'utf8')).total).toBe('18000000000000000001')
 })
 
-// I2: the record is on disk, so a new process (fresh modules over the same files) still finds it.
+// The record is on disk, so a new process, fresh modules over the same files, still finds it (I2).
 test('a batch in doubt survives a restart', async () => {
   await noteBatchInFlight(record())
 
