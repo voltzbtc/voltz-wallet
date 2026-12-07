@@ -132,7 +132,11 @@ export function BatchScreen(): React.JSX.Element {
   // Every token the wallet lists, so a doubt about another token's batch is drawn in that token's units.
   const [units, setUnits] = useState<Unit[]>([])
   const [balance, setBalance] = useState<Balance | null>(null)
-  const [loadError, setLoadError] = useState<string | null>(null)
+  // The token's units and its balance fail apart: units the screen cannot read keep Review off, while
+  // a balance it cannot read counts as stale, so the review opens and Pay stays off.
+  const [unitsError, setUnitsError] = useState<string | null>(null)
+  const [balanceError, setBalanceError] = useState<string | null>(null)
+  const loadError = unitsError ?? balanceError
   const [lines, setLines] = useState<BatchLine[]>([])
   const [doubt, setDoubt] = useState<Doubt>({ state: 'reading' })
   const [quote, setQuote] = useState<Quote | null>(null)
@@ -194,16 +198,15 @@ export function BatchScreen(): React.JSX.Element {
   // The token's units and the balance are two reads, so a list can be checked while the balance is
   // still on its way; only the balance decides Review and Pay.
   const load = useCallback(async () => {
-    const fail = (cause: unknown) => {
-      if (mounted.current) {
-        const code = classifyWalletError(cause)
-        setLoadError(code === 'unknown' ? t('batch.balanceFailed') : t(walletErrorKey(code)))
-      }
+    const said = (cause: unknown) => {
+      const code = classifyWalletError(cause)
+      return code === 'unknown' ? t('batch.balanceFailed') : t(walletErrorKey(code))
     }
     const tokens = sparkGetWalletInfo().then(info => {
       if (!mounted.current) {
         return
       }
+      setUnitsError(null)
       const listed = info.tokens.map(token => ({
         identifier: token.identifier,
         decimals: token.decimals,
@@ -211,13 +214,25 @@ export function BatchScreen(): React.JSX.Element {
       }))
       setUnits(listed)
       setUnit(current => listed.find(token => token.identifier === assetId) ?? current)
-    }, fail)
-    const read = sparkTokenBalance(assetId).then(answer => {
+    }, cause => {
       if (mounted.current) {
-        setBalance(answer)
-        setLoadError(null)
+        setUnitsError(said(cause))
       }
-    }, fail)
+    })
+    const read = sparkTokenBalance(assetId).then(
+      answer => {
+        if (mounted.current) {
+          setBalance(answer)
+          setBalanceError(null)
+        }
+      },
+      cause => {
+        if (mounted.current) {
+          setBalance(current => (current ? { ...current, sync: 'stale' } : current))
+          setBalanceError(said(cause))
+        }
+      },
+    )
     await Promise.all([tokens, read])
   }, [assetId, t])
 
@@ -387,7 +402,7 @@ export function BatchScreen(): React.JSX.Element {
     )
   }
 
-  const balanceRead = balance !== null && exitHold !== 'reading'
+  const balanceRead = (balance !== null || balanceError !== null) && exitHold !== 'reading'
   const mayReview =
     unit !== null &&
     list.ready &&
@@ -395,7 +410,7 @@ export function BatchScreen(): React.JSX.Element {
     balanceRead &&
     doubt.state === 'none' &&
     !preparing &&
-    loadError === null
+    unitsError === null
 
   async function review() {
     if (!unit || !mayReview) {
@@ -684,7 +699,7 @@ export function BatchScreen(): React.JSX.Element {
         layout="padded"
         footer={
           <View style={styles.footer}>
-            <ErrorBox message={holdLine ?? error ?? gateLine} />
+            <ErrorBox message={holdLine ?? error ?? balanceError ?? gateLine} />
             {streetAsks && !streetRetry && holdLine === null && (
               <StreetCaption word={streetBiometry.word} />
             )}
@@ -743,7 +758,11 @@ export function BatchScreen(): React.JSX.Element {
             {left !== null && unit && (
               <MenuRow
                 label={t('batch.left', { token: unit.ticker })}
-                value={amountOf(left, unit)}
+                value={
+                  balance?.sync === 'synced'
+                    ? amountOf(left, unit)
+                    : `${amountOf(left, unit)} ${t('home.notUpdated')}`
+                }
                 divider={false}
               />
             )}
@@ -775,7 +794,7 @@ export function BatchScreen(): React.JSX.Element {
                 </Figure>
               </FigureRow>
               {balance === null ? (
-                <Skeleton width="50%" height={space.lg} />
+                balanceError === null && <Skeleton width="50%" height={space.lg} />
               ) : (
                 <Txt role="caption" tone={over ? 'danger' : 'muted'}>
                   {t(over ? 'batch.moreThanYouHave' : 'batch.youHave', {

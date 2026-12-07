@@ -10,7 +10,14 @@ import { GradientButton } from '../src/components/GradientButton'
 import { ConfirmSheet } from '../src/components/ConfirmSheet'
 import { ReceivedOverlay } from '../src/components/ReceivedOverlay'
 import { Field } from '../src/components/Field'
-import { BatchOutcomeUnknown, BatchLinesRefused, StreetCheckNeeded } from '../src/wallet/errors'
+import { MenuRow } from '../src/components/MenuRow'
+import { Skeleton } from '../src/components/Skeleton'
+import {
+  BatchOutcomeUnknown,
+  BatchLinesRefused,
+  BatchNotReady,
+  StreetCheckNeeded,
+} from '../src/wallet/errors'
 import {
   sparkConnectedWalletId,
   sparkFindBatch,
@@ -139,6 +146,9 @@ function texts(tree: ReactTestRenderer.ReactTestRenderer): string {
 const button = (tree: ReactTestRenderer.ReactTestRenderer, label: string) =>
   tree.root.findAllByType(GradientButton).find(node => node.props.label === label)
 
+const leftRow = (tree: ReactTestRenderer.ReactTestRenderer) =>
+  tree.root.findAllByType(MenuRow).find(node => node.props.label === tr('batch.left', { token: 'USDB' }))
+
 async function press(tree: ReactTestRenderer.ReactTestRenderer, label: string): Promise<void> {
   const target = button(tree, label)
   if (!target) {
@@ -260,7 +270,7 @@ describe('the review (M3, I5, I11)', () => {
     expect(shown).toContain('21.00 USDB')
     expect(shown).toContain('10.50 USDB')
     // 210 less 31.50, left after the batch.
-    expect(shown).toContain('178.50 USDB')
+    expect(leftRow(tree)?.props.value).toBe('178.50 USDB')
   })
 
   test('a stale balance allows the review and keeps Pay off', async () => {
@@ -268,8 +278,36 @@ describe('the review (M3, I5, I11)', () => {
     const tree = await toReview()
     expect(button(tree, tr('batch.pay', { count: 2 }))?.props.disabled).toBe(true)
     expect(texts(tree)).toContain(tr('batch.notUpdated'))
+    expect(leftRow(tree)?.props.value).toBe(`178.50 USDB ${tr('home.notUpdated')}`)
     await press(tree, tr('batch.pay', { count: 2 }))
     expect(sparkSendBatch).not.toHaveBeenCalled()
+  })
+
+  test('a balance read that fails counts as stale: the review opens, Pay stays off, the error stays', async () => {
+    jest.mocked(sparkTokenBalance).mockRejectedValue(new Error('read failed'))
+    const tree = await render()
+    await paste(tree, LIST)
+    expect(texts(tree)).toContain(tr('batch.balanceFailed'))
+    // No figure was ever read, so nothing stands in for one as if it were on its way.
+    expect(tree.root.findAllByType(Skeleton)).toHaveLength(0)
+    expect(button(tree, tr('batch.review'))?.props.disabled).toBe(false)
+
+    await press(tree, tr('batch.review'))
+    expect(button(tree, tr('batch.pay', { count: 2 }))?.props.disabled).toBe(true)
+    expect(texts(tree)).toContain(tr('batch.balanceFailed'))
+    await press(tree, tr('batch.pay', { count: 2 }))
+    expect(sparkSendBatch).not.toHaveBeenCalled()
+  })
+
+  test('a figure whose next read fails is marked not updated and keeps Pay off', async () => {
+    const tree = await toReview()
+    jest.mocked(sparkTokenBalance).mockRejectedValue(new Error('read failed'))
+    jest.mocked(sparkSendBatch).mockRejectedValueOnce(new BatchNotReady('notSynced'))
+    await press(tree, tr('batch.pay', { count: 2 }))
+
+    expect(sparkTokenBalance).toHaveBeenCalledTimes(2)
+    expect(button(tree, tr('batch.pay', { count: 2 }))?.props.disabled).toBe(true)
+    expect(leftRow(tree)?.props.value).toBe(`178.50 USDB ${tr('home.notUpdated')}`)
   })
 
   test('a total above the synced balance keeps Pay off', async () => {
