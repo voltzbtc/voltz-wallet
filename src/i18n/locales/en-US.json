@@ -867,6 +867,7 @@
   "push": {
     "receivedTitle": "Payment received",
     "receivedBody": "You received {amount} sats",
+    "receivedBodyPlain": "You received a payment",
     "domainMonthTitle": "One month left on {domain}",
     "domainMonthBody": "Renew in the app to keep your addresses working.",
     "domainWeekTitle": "One week left on {domain}",
@@ -881,14 +882,18 @@
     "domainReadyBody": "Your address can receive now. Tap to see it.",
     "lnReceivedTitle": "Payment received",
     "lnReceivedBody": "You received {amount} sats over Lightning",
+    "lnReceivedBodyPlain": "You received a payment over Lightning",
     "lnSentTitle": "Payment sent",
     "lnSentBody": "Your Lightning payment of {amount} sats went through",
+    "lnSentBodyPlain": "Your Lightning payment went through",
     "lnSendFailedTitle": "Payment did not go through",
     "lnSendFailedBody": "A Lightning payment of {amount} sats did not complete. Open Voltz to see where it stands.",
+    "lnSendFailedBodyPlain": "A Lightning payment did not complete. Open Voltz to see where it stands.",
     "onchainSentTitle": "Payment sent",
     "onchainSentBody": "Your payment on the Bitcoin network was sent",
     "onchainReceivedTitle": "Payment received",
-    "onchainReceivedBody": "You received {amount} sats on the Bitcoin network"
+    "onchainReceivedBody": "You received {amount} sats on the Bitcoin network",
+    "onchainReceivedBodyPlain": "You received a payment on the Bitcoin network"
   },
   "domain": {
     "title": "My domain",
@@ -1471,5 +1476,35 @@
     "promptRaise": "Confirm it's you to raise your limit",
     "promptOff": "Confirm it's you to turn off street protection",
     "promptApply": "Confirm it's you to apply the change"
+  },
+  "decoy": {
+    "title": "Decoy PIN",
+    "on": "On",
+    "off": "Off",
+    "biometricNote": "While the decoy PIN is on, a PIN opens the app. Biometrics still confirm the recovery phrase and street protection.",
+    "pickTitle": "Pick the wallet it opens",
+    "pickSubtitle": "At the lock, the decoy PIN opens Voltz showing only this wallet. Your PIN still opens everything.",
+    "pickHint": "Pick one with a small balance. You keep using it as usual, and biometrics stop opening the app while the decoy PIN is on.",
+    "needsTwo": "Add a second wallet first. The decoy PIN opens one wallet and keeps the others out of sight.",
+    "create": "Create the decoy PIN",
+    "sameAsPin": "Use a PIN different from your app PIN.",
+    "sameAsDecoy": "Use a PIN different from your decoy PIN.",
+    "onTitle": "Decoy PIN is on",
+    "onSubtitle": "At the lock, it opens Voltz with only {{wallet}}. Your PIN opens everything, as before.",
+    "factBiometrics": "Biometrics no longer open the app. Type a PIN at the lock.",
+    "factNotifications": "Notifications stop showing amounts, for every wallet.",
+    "factForgot": "Forgot PIN still erases every wallet on this phone.",
+    "done": "Done",
+    "walletRow": "Wallet it opens",
+    "changePin": "Change decoy PIN",
+    "turnOff": "Turn off decoy PIN",
+    "turnOffTitle": "Turn off the decoy PIN?",
+    "turnOffBody": "It stops opening the app, and biometrics can open Voltz again. Your PIN is asked next.",
+    "turnOffConfirm": "Turn off",
+    "manageCaption": "At the lock, the decoy PIN opens Voltz with only {{wallet}}. Changing anything here asks for your PIN.",
+    "saveFailed": "Couldn't save this on the phone. Nothing changed. Try again.",
+    "readFailed": "Couldn't read the decoy PIN on this phone. Try again.",
+    "removeDecoyWallet": "This wallet opens with the decoy PIN, so the decoy PIN turns off too. Without its recovery phrase saved, its funds are lost for good.",
+    "removeLeavesOne": "Only one wallet would be left, so the decoy PIN turns off too. Without its recovery phrase saved, its funds are lost for good."
   }
 }

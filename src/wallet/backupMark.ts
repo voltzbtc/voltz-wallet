@@ -1,6 +1,6 @@
 import RNFS from 'react-native-fs'
 import { isUnreadableFile, readDurable, serialQueue, writeDurable } from './durableFile'
-import { loadRegistry } from './walletRegistry'
+import { loadAllWallets } from './walletRegistry'
 
 /**
  * The wallets whose recovery phrase was shown and not yet confirmed. A wallet is stored at I wrote them
@@ -37,7 +37,7 @@ async function forWriting(): Promise<string[]> {
     if (!isUnreadableFile(err)) {
       throw err
     }
-    return (await loadRegistry()).wallets.map(wallet => wallet.id)
+    return (await loadAllWallets()).wallets.map(wallet => wallet.id)
   }
 }
 

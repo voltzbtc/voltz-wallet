@@ -2,7 +2,8 @@ import { Platform } from 'react-native'
 import * as Keychain from 'react-native-keychain'
 import RNFS from 'react-native-fs'
 import NativeBiometric from '../../specs/NativeVoltzBiometric'
-import { savePin, verifyPin } from './pin'
+import { hasDecoyPin, savePin, verifyPin } from './pin'
+import { refuseInDecoy } from './session'
 import { asOwnActivity } from './relock'
 import { endWait, hasMark, noteBiometricsOn, readWait } from './securityWait'
 
@@ -55,6 +56,27 @@ export async function isBiometricUnlockEnabled(): Promise<boolean> {
   return Keychain.hasGenericPassword({ service: SERVICE })
 }
 
+// Whether the lock may offer the biometric. Never while a decoy PIN exists: the biometric opens the full
+// session, and whoever is made to unlock the phone with a face or finger would open it. The entry itself
+// stays, since street protection and the words guard confirm with it inside an open session. Any read
+// that fails answers false, and the keypad stays.
+export async function lockBiometricsAllowed(): Promise<boolean> {
+  try {
+    const [enabled, decoy] = await Promise.all([isBiometricUnlockEnabled(), hasDecoyPin()])
+    return enabled && !decoy
+  } catch {
+    return false
+  }
+}
+
+// The PIN the entry copies has to be the real one, which is what a released copy is checked against.
+export class NotThePin extends Error {
+  constructor() {
+    super('biometric unlock takes the real PIN only')
+    this.name = 'NotThePin'
+  }
+}
+
 // Biometric unlock was on before, so turning it on again waits for the security wait to run: whoever
 // holds the phone with its passcode can enrol a face of their own, which leaves the entry unreadable,
 // and the PIN alone must not let them make that face the app's.
@@ -76,6 +98,10 @@ export async function enableBiometricUnlock(
   pin: string,
   prompt?: { title: string; cancel: string },
 ): Promise<void> {
+  refuseInDecoy('turning biometric unlock on')
+  if (!(await verifyPin(pin))) {
+    throw new NotThePin()
+  }
   await retireLegacyEntry()
   const again = await hasMark()
   if (again) {
@@ -114,8 +140,10 @@ async function writeEntry(pin: string, prompt?: { title: string; cancel: string 
   )
 }
 
-// The mark is made sure of first, so an entry taken away always leaves the guard behind it.
+// The mark is made sure of first, so an entry taken away always leaves the guard behind it. Refused in the
+// decoy session, whose Change PIN never reaches the real PIN or this entry.
 export async function disableBiometricUnlock(): Promise<void> {
+  refuseInDecoy('turning biometric unlock off')
   await retireLegacyEntry()
   await ensureMarkFromEntry()
   if (android()) {
@@ -247,11 +275,14 @@ export async function markBiometricOffered(): Promise<void> {
 
 // What to offer after a keypad unlock, which is how an install whose PIN came before the offer meets
 // it: null once offered on this device, while biometric unlock is on, once it has ever been on (turning
-// it on again goes through the security wait, from the PIN settings), or without enrolled biometry. The
-// offer is marked as made before it is returned, and any failure answers null, so the unlock never
-// waits on more than these reads.
+// it on again goes through the security wait, from the PIN settings), without enrolled biometry, or while
+// a decoy PIN exists, whose lock offers no biometric. The offer is marked as made before it is returned,
+// and any failure answers null, so the unlock never waits on more than these reads.
 export async function biometricOfferAfterUnlock(): Promise<NonNullable<BiometryKind> | null> {
   try {
+    if (await hasDecoyPin()) {
+      return null
+    }
     await retireLegacyEntry()
     if ((await hasMark()) || (await RNFS.exists(OFFERED)) || (await isBiometricUnlockEnabled())) {
       return null

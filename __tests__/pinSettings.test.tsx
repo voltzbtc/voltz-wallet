@@ -35,6 +35,8 @@ beforeEach(async () => {
   jest.clearAllMocks()
   store = installKeychainStore()
   keychain = store.entries
+  // The PIN biometric unlock copies, which it checks before it writes.
+  keychain.set('com.voltz.wallet.pin', '135790')
   mockFocusKey = 0
   await i18n.changeLanguage('en-US')
   jest.mocked(Keychain.getSupportedBiometryType).mockResolvedValue(Keychain.BIOMETRY_TYPE.FINGERPRINT)

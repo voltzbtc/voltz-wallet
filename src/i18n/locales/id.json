@@ -863,6 +863,7 @@
   "push": {
     "receivedTitle": "Pembayaran diterima",
     "receivedBody": "Anda menerima {amount} sats",
+    "receivedBodyPlain": "Anda menerima pembayaran",
     "domainMonthTitle": "Tersisa satu bulan di {domain}",
     "domainMonthBody": "Perpanjang di aplikasi agar alamat Anda tetap berfungsi.",
     "domainWeekTitle": "Tersisa satu minggu di {domain}",
@@ -877,14 +878,18 @@
     "domainReadyBody": "Alamat Anda sudah bisa menerima. Ketuk untuk melihat.",
     "lnReceivedTitle": "Pembayaran diterima",
     "lnReceivedBody": "Anda menerima {amount} sats lewat Lightning",
+    "lnReceivedBodyPlain": "Anda menerima pembayaran lewat Lightning",
     "lnSentTitle": "Pembayaran terkirim",
     "lnSentBody": "Pembayaran Lightning Anda sebesar {amount} sats berhasil",
+    "lnSentBodyPlain": "Pembayaran Lightning Anda berhasil",
     "lnSendFailedTitle": "Pembayaran tidak berhasil",
     "lnSendFailedBody": "Pembayaran Lightning sebesar {amount} sats tidak selesai. Buka Voltz untuk melihat statusnya.",
+    "lnSendFailedBodyPlain": "Sebuah pembayaran Lightning tidak selesai. Buka Voltz untuk melihat statusnya.",
     "onchainSentTitle": "Pembayaran terkirim",
     "onchainSentBody": "Pembayaran Anda di jaringan Bitcoin telah terkirim",
     "onchainReceivedTitle": "Pembayaran diterima",
-    "onchainReceivedBody": "Anda menerima {amount} sats lewat jaringan Bitcoin"
+    "onchainReceivedBody": "Anda menerima {amount} sats lewat jaringan Bitcoin",
+    "onchainReceivedBodyPlain": "Anda menerima pembayaran lewat jaringan Bitcoin"
   },
   "domain": {
     "title": "Domain saya",
@@ -1466,5 +1471,35 @@
     "promptRaise": "Konfirmasi bahwa ini Anda untuk menaikkan batas Anda",
     "promptOff": "Konfirmasi bahwa ini Anda untuk menonaktifkan perlindungan di jalan",
     "promptApply": "Konfirmasi bahwa ini Anda untuk menerapkan perubahan"
+  },
+  "decoy": {
+    "title": "PIN umpan",
+    "on": "Aktif",
+    "off": "Nonaktif",
+    "biometricNote": "Selama PIN umpan aktif, aplikasi dibuka dengan PIN. Biometrik tetap mengonfirmasi frasa pemulihan dan perlindungan di jalan.",
+    "pickTitle": "Pilih dompet yang dibukanya",
+    "pickSubtitle": "Di layar kunci, PIN umpan membuka Voltz dengan hanya menampilkan dompet ini. PIN Anda tetap membuka semuanya.",
+    "pickHint": "Pilih yang saldonya kecil. Anda tetap memakainya seperti biasa, dan biometrik berhenti membuka aplikasi selama PIN umpan aktif.",
+    "needsTwo": "Tambahkan dompet kedua terlebih dahulu. PIN umpan membuka satu dompet dan menyembunyikan yang lain.",
+    "create": "Buat PIN umpan",
+    "sameAsPin": "Gunakan PIN yang berbeda dari PIN aplikasi Anda.",
+    "sameAsDecoy": "Gunakan PIN yang berbeda dari PIN umpan Anda.",
+    "onTitle": "PIN umpan aktif",
+    "onSubtitle": "Di layar kunci, PIN ini membuka Voltz hanya dengan {{wallet}}. PIN Anda membuka semuanya, seperti sebelumnya.",
+    "factBiometrics": "Biometrik tidak lagi membuka aplikasi. Ketik PIN di layar kunci.",
+    "factNotifications": "Notifikasi berhenti menampilkan jumlah, untuk setiap dompet.",
+    "factForgot": "Lupa PIN tetap menghapus setiap dompet di ponsel ini.",
+    "done": "Selesai",
+    "walletRow": "Dompet yang dibukanya",
+    "changePin": "Ubah PIN umpan",
+    "turnOff": "Nonaktifkan PIN umpan",
+    "turnOffTitle": "Nonaktifkan PIN umpan?",
+    "turnOffBody": "PIN ini berhenti membuka aplikasi, dan biometrik bisa membuka Voltz lagi. PIN Anda diminta setelah ini.",
+    "turnOffConfirm": "Nonaktifkan",
+    "manageCaption": "Di layar kunci, PIN umpan membuka Voltz hanya dengan {{wallet}}. Setiap perubahan di sini meminta PIN Anda.",
+    "saveFailed": "Ini tidak dapat disimpan di ponsel. Tidak ada yang berubah. Coba lagi.",
+    "readFailed": "PIN umpan tidak dapat dibaca di ponsel ini. Coba lagi.",
+    "removeDecoyWallet": "Dompet ini terbuka dengan PIN umpan, jadi PIN umpan juga dinonaktifkan. Tanpa frasa pemulihannya tersimpan, dananya hilang selamanya.",
+    "removeLeavesOne": "Hanya satu dompet yang akan tersisa, jadi PIN umpan juga dinonaktifkan. Tanpa frasa pemulihannya tersimpan, dananya hilang selamanya."
   }
 }

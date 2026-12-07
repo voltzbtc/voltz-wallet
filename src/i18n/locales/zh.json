@@ -863,6 +863,7 @@
   "push": {
     "receivedTitle": "收到付款",
     "receivedBody": "你收到了 {amount} 聪",
+    "receivedBodyPlain": "你收到了一笔付款",
     "domainMonthTitle": "{domain} 还剩一个月",
     "domainMonthBody": "在应用里续费，地址就能继续用。",
     "domainWeekTitle": "{domain} 还剩一周",
@@ -877,14 +878,18 @@
     "domainReadyBody": "你的地址可以收款了。点击查看。",
     "lnReceivedTitle": "收到付款",
     "lnReceivedBody": "你通过 Lightning 收到了 {amount} 聪",
+    "lnReceivedBodyPlain": "你通过 Lightning 收到了一笔付款",
     "lnSentTitle": "付款已发送",
     "lnSentBody": "你通过 Lightning 的 {amount} 聪付款已完成",
+    "lnSentBodyPlain": "你通过 Lightning 的付款已完成",
     "lnSendFailedTitle": "付款没有成功",
     "lnSendFailedBody": "一笔通过 Lightning 的 {amount} 聪付款没有完成。打开 Voltz 查看当前状态。",
+    "lnSendFailedBodyPlain": "一笔通过 Lightning 的付款没有完成。打开 Voltz 查看当前状态。",
     "onchainSentTitle": "付款已发送",
     "onchainSentBody": "你通过 Bitcoin 网络的付款已发送",
     "onchainReceivedTitle": "收到付款",
-    "onchainReceivedBody": "你通过 Bitcoin 网络收到了 {amount} 聪"
+    "onchainReceivedBody": "你通过 Bitcoin 网络收到了 {amount} 聪",
+    "onchainReceivedBodyPlain": "你通过 Bitcoin 网络收到了一笔付款"
   },
   "domain": {
     "title": "我的域名",
@@ -1466,5 +1471,35 @@
     "promptRaise": "确认是你本人，以调高限额",
     "promptOff": "确认是你本人，以关闭外出保护",
     "promptApply": "确认是你本人，以应用更改"
+  },
+  "decoy": {
+    "title": "诱饵 PIN 码",
+    "on": "已开启",
+    "off": "已关闭",
+    "biometricNote": "诱饵 PIN 码开启期间，需要输入 PIN 码才能打开应用。生物识别仍用于确认恢复短语和外出保护。",
+    "pickTitle": "选择它打开的钱包",
+    "pickSubtitle": "在锁定界面输入诱饵 PIN 码，Voltz 只显示这个钱包。你的 PIN 码仍然打开全部内容。",
+    "pickHint": "选一个余额较少的钱包。你可以照常使用它；诱饵 PIN 码开启期间，生物识别不再能打开应用。",
+    "needsTwo": "请先添加第二个钱包。诱饵 PIN 码只打开一个钱包，其余钱包不会显示。",
+    "create": "创建诱饵 PIN 码",
+    "sameAsPin": "请使用与应用 PIN 码不同的 PIN 码。",
+    "sameAsDecoy": "请使用与诱饵 PIN 码不同的 PIN 码。",
+    "onTitle": "诱饵 PIN 码已开启",
+    "onSubtitle": "在锁定界面，它打开的 Voltz 只有 {{wallet}}。你的 PIN 码和以前一样打开全部内容。",
+    "factBiometrics": "生物识别不再能打开应用。请在锁定界面输入 PIN 码。",
+    "factNotifications": "所有钱包的通知都不再显示金额。",
+    "factForgot": "“忘记 PIN”仍会清除这部手机上的所有钱包。",
+    "done": "完成",
+    "walletRow": "它打开的钱包",
+    "changePin": "更改诱饵 PIN 码",
+    "turnOff": "关闭诱饵 PIN 码",
+    "turnOffTitle": "关闭诱饵 PIN 码？",
+    "turnOffBody": "它将不再打开应用，生物识别可以再次打开 Voltz。接下来需要输入你的 PIN 码。",
+    "turnOffConfirm": "关闭",
+    "manageCaption": "在锁定界面，诱饵 PIN 码打开的 Voltz 只有 {{wallet}}。在这里做任何更改都需要你的 PIN 码。",
+    "saveFailed": "无法保存到手机上。没有任何更改。请重试。",
+    "readFailed": "无法读取这部手机上的诱饵 PIN 码。请重试。",
+    "removeDecoyWallet": "这个钱包用诱饵 PIN 码打开，因此诱饵 PIN 码也会关闭。如果没有保存它的恢复短语，其中的资金将永久丢失。",
+    "removeLeavesOne": "只会剩下一个钱包，因此诱饵 PIN 码也会关闭。如果没有保存它的恢复短语，其中的资金将永久丢失。"
   }
 }

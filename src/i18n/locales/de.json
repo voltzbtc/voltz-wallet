@@ -867,6 +867,7 @@
   "push": {
     "receivedTitle": "Zahlung erhalten",
     "receivedBody": "Du hast {amount} Sats erhalten",
+    "receivedBodyPlain": "Du hast eine Zahlung erhalten",
     "domainMonthTitle": "Noch ein Monat auf {domain}",
     "domainMonthBody": "Verlängere in der App, damit deine Adressen weiter funktionieren.",
     "domainWeekTitle": "Noch eine Woche auf {domain}",
@@ -881,14 +882,18 @@
     "domainReadyBody": "Deine Adresse kann empfangen. Tippe zum Ansehen.",
     "lnReceivedTitle": "Zahlung erhalten",
     "lnReceivedBody": "Du hast {amount} Sats per Lightning erhalten",
+    "lnReceivedBodyPlain": "Du hast eine Zahlung per Lightning erhalten",
     "lnSentTitle": "Zahlung gesendet",
     "lnSentBody": "Deine Lightning-Zahlung über {amount} Sats ist abgeschlossen",
+    "lnSentBodyPlain": "Deine Lightning-Zahlung ist abgeschlossen",
     "lnSendFailedTitle": "Zahlung ging nicht durch",
     "lnSendFailedBody": "Eine Lightning-Zahlung über {amount} Sats wurde nicht abgeschlossen. Öffne Voltz, um zu sehen, wie es um sie steht.",
+    "lnSendFailedBodyPlain": "Eine Lightning-Zahlung wurde nicht abgeschlossen. Öffne Voltz, um zu sehen, wie es um sie steht.",
     "onchainSentTitle": "Zahlung gesendet",
     "onchainSentBody": "Deine Zahlung im Bitcoin-Netzwerk wurde gesendet",
     "onchainReceivedTitle": "Zahlung erhalten",
-    "onchainReceivedBody": "Du hast {amount} Sats über das Bitcoin-Netzwerk erhalten"
+    "onchainReceivedBody": "Du hast {amount} Sats über das Bitcoin-Netzwerk erhalten",
+    "onchainReceivedBodyPlain": "Du hast eine Zahlung über das Bitcoin-Netzwerk erhalten"
   },
   "domain": {
     "title": "Meine Domain",
@@ -1471,5 +1476,35 @@
     "promptRaise": "Bestätige, dass du es bist, um dein Limit zu erhöhen",
     "promptOff": "Bestätige, dass du es bist, um den Straßenschutz auszuschalten",
     "promptApply": "Bestätige, dass du es bist, um die Änderung zu übernehmen"
+  },
+  "decoy": {
+    "title": "Tarn-PIN",
+    "on": "An",
+    "off": "Aus",
+    "biometricNote": "Solange die Tarn-PIN an ist, öffnet eine PIN die App. Die Biometrie bestätigt weiterhin die Wiederherstellungsphrase und den Straßenschutz.",
+    "pickTitle": "Wähle die Wallet, die sie öffnet",
+    "pickSubtitle": "Bei der Sperre öffnet die Tarn-PIN Voltz und zeigt nur diese Wallet. Deine PIN öffnet weiterhin alles.",
+    "pickHint": "Wähle eine mit kleinem Guthaben. Du nutzt sie weiter wie gewohnt, und die Biometrie öffnet die App nicht mehr, solange die Tarn-PIN an ist.",
+    "needsTwo": "Füge zuerst eine zweite Wallet hinzu. Die Tarn-PIN öffnet eine Wallet und hält die anderen außer Sicht.",
+    "create": "Tarn-PIN erstellen",
+    "sameAsPin": "Nimm eine andere PIN als deine App-PIN.",
+    "sameAsDecoy": "Nimm eine andere PIN als deine Tarn-PIN.",
+    "onTitle": "Die Tarn-PIN ist an",
+    "onSubtitle": "Bei der Sperre öffnet sie Voltz nur mit {{wallet}}. Deine PIN öffnet alles, wie bisher.",
+    "factBiometrics": "Die Biometrie öffnet die App nicht mehr. Gib bei der Sperre eine PIN ein.",
+    "factNotifications": "Benachrichtigungen zeigen keine Beträge mehr, für jede Wallet.",
+    "factForgot": "PIN vergessen löscht weiterhin jede Wallet auf diesem Handy.",
+    "done": "Fertig",
+    "walletRow": "Wallet, die sie öffnet",
+    "changePin": "Tarn-PIN ändern",
+    "turnOff": "Tarn-PIN ausschalten",
+    "turnOffTitle": "Tarn-PIN ausschalten?",
+    "turnOffBody": "Sie öffnet die App nicht mehr, und die Biometrie kann Voltz wieder öffnen. Als Nächstes wird deine PIN abgefragt.",
+    "turnOffConfirm": "Ausschalten",
+    "manageCaption": "Bei der Sperre öffnet die Tarn-PIN Voltz nur mit {{wallet}}. Jede Änderung hier fragt nach deiner PIN.",
+    "saveFailed": "Das ließ sich auf dem Handy nicht speichern. Nichts hat sich geändert. Versuch es noch einmal.",
+    "readFailed": "Die Tarn-PIN ließ sich auf diesem Handy nicht lesen. Versuch es noch einmal.",
+    "removeDecoyWallet": "Diese Wallet öffnet sich mit der Tarn-PIN, also wird die Tarn-PIN auch ausgeschaltet. Ohne gespeicherte Wiederherstellungsphrase ist ihr Guthaben für immer verloren.",
+    "removeLeavesOne": "Es bliebe nur eine Wallet übrig, also wird die Tarn-PIN auch ausgeschaltet. Ohne gespeicherte Wiederherstellungsphrase ist ihr Guthaben für immer verloren."
   }
 }

@@ -27,6 +27,7 @@ import {
 import { LOOSEN_WAIT_MS, WINDOW_MS, type HistoryRead, type Spend } from '../src/wallet/streetLimit'
 import { isBiometricUnlockEnabled, unlockWithBiometrics } from '../src/wallet/biometrics'
 import { USDB } from '../src/wallet/tokens'
+import { setSession } from '../src/wallet/session'
 import { installKeychainStore, type KeychainStore } from './support/keychainStore'
 
 // The app's biometric entry, answered by hand: whether it exists, and what the next prompt answers.
@@ -385,6 +386,40 @@ describe('reading what was sent, for the settings screen', () => {
   it('is unknown when the setting cannot be read', async () => {
     store.entries.set(SETTING, '{"v":1,')
     expect(await sent()).toBeNull()
+  })
+
+  // The ledger counts every wallet on this phone, so in the decoy session the figure is the decoy
+  // wallet's own history, while the gate goes on summing the ledger (R2).
+  describe('in the decoy session', () => {
+    beforeEach(() => setSession({ kind: 'decoy', wallet: 'w_d' }))
+    afterEach(() => setSession({ kind: 'full' }))
+    const decoyHistory = async (): Promise<HistoryRead> => ({
+      records: [{ timestampSec: Date.now() / 1000 - 60, status: 'complete', spend: sats(5_000) }],
+      reachedPastWindow: true,
+    })
+
+    it("shows the wallet's own history alone, never what the ledger holds from other wallets", async () => {
+      await on()
+      await noteSpend(sats(21_000))
+      expect(await sent()).toBe(0)
+      expect(await sent(decoyHistory)).toBeCloseTo(5)
+      setSession({ kind: 'full' })
+      expect(await sent(decoyHistory)).toBeCloseTo(21)
+    })
+
+    it('is unknown when the history cannot say, whatever the ledger holds', async () => {
+      await on()
+      expect(await sent(async () => Promise.reject(new Error('offline')))).toBeNull()
+      expect(await sent(async () => ({ records: [], reachedPastWindow: false }))).toBeNull()
+      expect(await sent(decoyHistory, null)).toBeNull()
+    })
+
+    it('still gates a send on the ledger of every wallet', async () => {
+      await on()
+      await noteSpend(sats(90_000))
+      expect(await sent()).toBe(0)
+      expect(await check(sats(20_000))).toEqual({ ask: true, reason: 'over' })
+    })
   })
 })
 

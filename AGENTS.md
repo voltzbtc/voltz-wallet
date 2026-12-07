@@ -100,6 +100,8 @@ src/
     streetLimit.ts streetGuard.ts   street protection: the rules (the 24 h sum, a send's value, the wait on
                         the boot clock), and the setting, ledger and one-send approvals, their one writer
     streetSetting.ts    the street setting's read, apart from its writer so securityWait.ts can read it
+    session.ts decoy.ts decoyRemoval.ts   the decoy PIN: the session the last unlock opened, held in memory,
+                        the decoy settings behind the real PIN, and what a removal does to the decoy
     webhook.ts webhookSecret.ts paymentWebhook.ts   the provider's payment webhook: what it should be,
                         the secret kept in the Keychain per wallet, the removal marker kept per key
                         until the provider confirms, and the pass each connect runs
@@ -388,6 +390,12 @@ Each of these breaks something without breaking the suite.
   and a refusal throws `StreetCheckNeeded` with the prepared send kept. A new spend call outside that
   fails `__tests__/streetGateSource.test.ts`. Under the protection the security wait runs 24 hours. See
   [docs/street-protection.md](docs/street-protection.md).
+- **The wallet list a screen reads is the session's.** While the decoy PIN's session is open,
+  `loadRegistry` and `getActiveWalletId` answer the decoy wallet alone, and everything that adds,
+  removes, reorders or switches wallets refuses. `loadAllWallets` reads every wallet and has a closed
+  list of importers, which `__tests__/decoyRegistrySource.test.ts` holds; a screen never imports it.
+  Only the real PIN, or a biometric unlock in the full session, clears the PIN failure count, which
+  both PINs share. See [docs/decoy-pin.md](docs/decoy-pin.md).
 - **Words reach a screen only through `readWordsFor`.** Once biometric unlock has been on, a watched
   PIN must not show them, so `src/wallet/wordsGuard.ts` decides at the read of the seed from a pass the
   screen proved, with the mark, the entry and the security wait read again, and a read that fails shows
@@ -494,6 +502,8 @@ Checks to run before a pull request are in [CONTRIBUTING.md](CONTRIBUTING.md).
 - [docs/store-review.md](docs/store-review.md), the store's review card and the quiet moment it waits for
 - [docs/street-protection.md](docs/street-protection.md), the limit above which a spend asks the
   biometric, the gate in spark.ts and its ledger
+- [docs/decoy-pin.md](docs/decoy-pin.md), the second PIN that opens one wallet, its session and its
+  shared failure count
 - [docs/breez-sdk-binding.md](docs/breez-sdk-binding.md), [docs/i18n.md](docs/i18n.md),
   [docs/testing.md](docs/testing.md)
 - [docs/design-system.md](docs/design-system.md), [docs/supply-chain.md](docs/supply-chain.md),

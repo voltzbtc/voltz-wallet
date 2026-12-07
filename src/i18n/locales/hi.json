@@ -867,6 +867,7 @@
   "push": {
     "receivedTitle": "भुगतान प्राप्त हुआ",
     "receivedBody": "आपको {amount} सैट्स मिले",
+    "receivedBodyPlain": "आपको एक भुगतान मिला",
     "domainMonthTitle": "{domain} में एक महीना बचा है",
     "domainMonthBody": "अपने पते चलते रखने के लिए ऐप में नवीनीकरण करें।",
     "domainWeekTitle": "{domain} में एक हफ्ता बचा है",
@@ -881,14 +882,18 @@
     "domainReadyBody": "आपका पता अब पैसे ले सकता है। देखने के लिए टैप करें।",
     "lnReceivedTitle": "भुगतान प्राप्त हुआ",
     "lnReceivedBody": "आपको Lightning से {amount} सैट्स मिले",
+    "lnReceivedBodyPlain": "आपको Lightning से एक भुगतान मिला",
     "lnSentTitle": "भुगतान भेजा गया",
     "lnSentBody": "Lightning से आपका {amount} सैट्स का भुगतान पूरा हुआ",
+    "lnSentBodyPlain": "Lightning से आपका भुगतान पूरा हुआ",
     "lnSendFailedTitle": "भुगतान नहीं हुआ",
     "lnSendFailedBody": "{amount} सैट्स का एक Lightning भुगतान पूरा नहीं हुआ। उसकी स्थिति देखने के लिए Voltz खोलें।",
+    "lnSendFailedBodyPlain": "एक Lightning भुगतान पूरा नहीं हुआ। उसकी स्थिति देखने के लिए Voltz खोलें।",
     "onchainSentTitle": "भुगतान भेजा गया",
     "onchainSentBody": "Bitcoin नेटवर्क पर आपका भुगतान भेज दिया गया",
     "onchainReceivedTitle": "भुगतान प्राप्त हुआ",
-    "onchainReceivedBody": "आपको Bitcoin नेटवर्क पर {amount} सैट्स मिले"
+    "onchainReceivedBody": "आपको Bitcoin नेटवर्क पर {amount} सैट्स मिले",
+    "onchainReceivedBodyPlain": "आपको Bitcoin नेटवर्क पर एक भुगतान मिला"
   },
   "domain": {
     "title": "मेरा डोमेन",
@@ -1471,5 +1476,35 @@
     "promptRaise": "अपनी सीमा बढ़ाने के लिए पुष्टि करें कि यह आप हैं",
     "promptOff": "बाहर की सुरक्षा बंद करने के लिए पुष्टि करें कि यह आप हैं",
     "promptApply": "बदलाव लागू करने के लिए पुष्टि करें कि यह आप हैं"
+  },
+  "decoy": {
+    "title": "छद्म PIN",
+    "on": "चालू",
+    "off": "बंद",
+    "biometricNote": "जब तक छद्म PIN चालू है, ऐप PIN से खुलता है। बायोमेट्रिक्स अब भी रिकवरी वाक्यांश और बाहर की सुरक्षा की पुष्टि करते हैं।",
+    "pickTitle": "वह वॉलेट चुनें जिसे यह खोलेगा",
+    "pickSubtitle": "लॉक पर, छद्म PIN Voltz को सिर्फ़ यह वॉलेट दिखाते हुए खोलता है। आपका PIN अब भी सब कुछ खोलता है।",
+    "pickHint": "कम बैलेंस वाला वॉलेट चुनें। आप इसे पहले की तरह इस्तेमाल करते रहेंगे, और छद्म PIN चालू रहने तक बायोमेट्रिक्स ऐप नहीं खोलेंगे।",
+    "needsTwo": "पहले एक दूसरा वॉलेट जोड़ें। छद्म PIN एक वॉलेट खोलता है और बाकी को नज़रों से दूर रखता है।",
+    "create": "छद्म PIN बनाएँ",
+    "sameAsPin": "अपने ऐप PIN से अलग PIN इस्तेमाल करें।",
+    "sameAsDecoy": "अपने छद्म PIN से अलग PIN इस्तेमाल करें।",
+    "onTitle": "छद्म PIN चालू है",
+    "onSubtitle": "लॉक पर, यह Voltz को सिर्फ़ {{wallet}} के साथ खोलता है। आपका PIN पहले की तरह सब कुछ खोलता है।",
+    "factBiometrics": "बायोमेट्रिक्स अब ऐप नहीं खोलते। लॉक पर PIN टाइप करें।",
+    "factNotifications": "सूचनाएँ हर वॉलेट के लिए राशि दिखाना बंद कर देती हैं।",
+    "factForgot": "PIN भूल जाने का विकल्प अब भी इस फ़ोन के हर वॉलेट को मिटा देता है।",
+    "done": "हो गया",
+    "walletRow": "यह जो वॉलेट खोलता है",
+    "changePin": "छद्म PIN बदलें",
+    "turnOff": "छद्म PIN बंद करें",
+    "turnOffTitle": "छद्म PIN बंद करें?",
+    "turnOffBody": "यह ऐप खोलना बंद कर देता है, और बायोमेट्रिक्स फिर से Voltz खोल सकते हैं। इसके बाद आपका PIN पूछा जाएगा।",
+    "turnOffConfirm": "बंद करें",
+    "manageCaption": "लॉक पर, छद्म PIN Voltz को सिर्फ़ {{wallet}} के साथ खोलता है। यहाँ कुछ भी बदलने के लिए आपका PIN पूछा जाता है।",
+    "saveFailed": "इसे फ़ोन पर सहेजा नहीं जा सका। कुछ नहीं बदला। फिर से कोशिश करें।",
+    "readFailed": "इस फ़ोन पर छद्म PIN पढ़ा नहीं जा सका। फिर से कोशिश करें।",
+    "removeDecoyWallet": "यह वॉलेट छद्म PIN से खुलता है, इसलिए छद्म PIN भी बंद हो जाएगा। इसका रिकवरी वाक्यांश सहेजा न हो तो इसके फंड हमेशा के लिए खो जाएँगे।",
+    "removeLeavesOne": "सिर्फ़ एक वॉलेट बचेगा, इसलिए छद्म PIN भी बंद हो जाएगा। इसका रिकवरी वाक्यांश सहेजा न हो तो इसके फंड हमेशा के लिए खो जाएँगे।"
   }
 }

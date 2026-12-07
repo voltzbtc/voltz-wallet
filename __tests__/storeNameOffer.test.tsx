@@ -52,6 +52,7 @@ jest.mock('../src/wallet/spark', () => ({
 
 jest.mock('../src/wallet/walletRegistry', () => ({
   loadRegistry: jest.fn(async () => ({ wallets: [{ id: 'w_a' }], activeId: 'w_a' })),
+  loadAllWallets: jest.fn(async () => ({ wallets: [{ id: 'w_a' }], activeId: 'w_a' })),
   getActiveWalletId: jest.fn(async () => mockWallet),
 }))
 

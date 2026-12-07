@@ -867,6 +867,7 @@
   "push": {
     "receivedTitle": "Ödeme alındı",
     "receivedBody": "{amount} sat aldınız",
+    "receivedBodyPlain": "Bir ödeme aldınız",
     "domainMonthTitle": "{domain} için bir ay kaldı",
     "domainMonthBody": "Adresleriniz çalışmaya devam etsin diye uygulamadan yenileyin.",
     "domainWeekTitle": "{domain} için bir hafta kaldı",
@@ -881,14 +882,18 @@
     "domainReadyBody": "Adresiniz artık alabilir. Görmek için dokunun.",
     "lnReceivedTitle": "Ödeme alındı",
     "lnReceivedBody": "Lightning ile {amount} sat aldınız",
+    "lnReceivedBodyPlain": "Lightning ile bir ödeme aldınız",
     "lnSentTitle": "Ödeme gönderildi",
     "lnSentBody": "{amount} sat tutarındaki Lightning ödemeniz tamamlandı",
+    "lnSentBodyPlain": "Lightning ödemeniz tamamlandı",
     "lnSendFailedTitle": "Ödeme geçmedi",
     "lnSendFailedBody": "{amount} sat tutarındaki bir Lightning ödemesi tamamlanmadı. Durumunu görmek için Voltz'u açın.",
+    "lnSendFailedBodyPlain": "Bir Lightning ödemesi tamamlanmadı. Durumunu görmek için Voltz'u açın.",
     "onchainSentTitle": "Ödeme gönderildi",
     "onchainSentBody": "Bitcoin ağı üzerindeki ödemeniz gönderildi",
     "onchainReceivedTitle": "Ödeme alındı",
-    "onchainReceivedBody": "Bitcoin ağı üzerinden {amount} sat aldınız"
+    "onchainReceivedBody": "Bitcoin ağı üzerinden {amount} sat aldınız",
+    "onchainReceivedBodyPlain": "Bitcoin ağı üzerinden bir ödeme aldınız"
   },
   "domain": {
     "title": "Alan adım",
@@ -1471,5 +1476,35 @@
     "promptRaise": "Limitinizi yükseltmek için siz olduğunuzu doğrulayın",
     "promptOff": "Sokak korumasını kapatmak için siz olduğunuzu doğrulayın",
     "promptApply": "Değişikliği uygulamak için siz olduğunuzu doğrulayın"
+  },
+  "decoy": {
+    "title": "Sahte PIN",
+    "on": "Açık",
+    "off": "Kapalı",
+    "biometricNote": "Sahte PIN açıkken uygulamayı bir PIN açar. Biyometri, kurtarma ifadesini ve sokak korumasını onaylamaya devam eder.",
+    "pickTitle": "Açacağı cüzdanı seçin",
+    "pickSubtitle": "Kilit ekranında sahte PIN, Voltz'u yalnızca bu cüzdanı göstererek açar. Kendi PIN'iniz her şeyi açmaya devam eder.",
+    "pickHint": "Bakiyesi az olan birini seçin. Onu her zamanki gibi kullanmaya devam edersiniz, ve sahte PIN açık olduğu sürece biyometri uygulamayı açmaz.",
+    "needsTwo": "Önce ikinci bir cüzdan ekleyin. Sahte PIN bir cüzdanı açar ve diğerlerini gözden uzak tutar.",
+    "create": "Sahte PIN oluşturun",
+    "sameAsPin": "Uygulama PIN'inizden farklı bir PIN kullanın.",
+    "sameAsDecoy": "Sahte PIN'inizden farklı bir PIN kullanın.",
+    "onTitle": "Sahte PIN açık",
+    "onSubtitle": "Kilit ekranında Voltz'u yalnızca {{wallet}} ile açar. Kendi PIN'iniz, eskisi gibi her şeyi açar.",
+    "factBiometrics": "Biyometri artık uygulamayı açmaz. Kilit ekranında bir PIN girin.",
+    "factNotifications": "Bildirimler, tüm cüzdanlar için tutarları göstermez.",
+    "factForgot": "PIN'i unuttum seçeneği bu telefondaki tüm cüzdanları silmeye devam eder.",
+    "done": "Tamam",
+    "walletRow": "Açtığı cüzdan",
+    "changePin": "Sahte PIN'i değiştir",
+    "turnOff": "Sahte PIN'i kapat",
+    "turnOffTitle": "Sahte PIN kapatılsın mı?",
+    "turnOffBody": "Artık uygulamayı açmaz, ve biyometri Voltz'u yeniden açabilir. Ardından PIN'iniz istenir.",
+    "turnOffConfirm": "Kapat",
+    "manageCaption": "Kilit ekranında sahte PIN, Voltz'u yalnızca {{wallet}} ile açar. Buradaki her değişiklik PIN'inizi ister.",
+    "saveFailed": "Bu, telefona kaydedilemedi. Hiçbir şey değişmedi. Tekrar deneyin.",
+    "readFailed": "Sahte PIN bu telefonda okunamadı. Tekrar deneyin.",
+    "removeDecoyWallet": "Bu cüzdan sahte PIN ile açılıyor, bu yüzden sahte PIN de kapanır. Kurtarma ifadesi kayıtlı değilse fonları sonsuza dek kaybolur.",
+    "removeLeavesOne": "Geriye tek bir cüzdan kalır, bu yüzden sahte PIN de kapanır. Kurtarma ifadesi kayıtlı değilse fonları sonsuza dek kaybolur."
   }
 }

@@ -871,6 +871,7 @@
   "push": {
     "receivedTitle": "Pagamento ricevuto",
     "receivedBody": "Hai ricevuto {amount} sats",
+    "receivedBodyPlain": "Hai ricevuto un pagamento",
     "domainMonthTitle": "Manca un mese su {domain}",
     "domainMonthBody": "Rinnova nell'app per tenere attivi i tuoi indirizzi.",
     "domainWeekTitle": "Manca una settimana su {domain}",
@@ -885,14 +886,18 @@
     "domainReadyBody": "Il tuo indirizzo può ricevere. Tocca per vederlo.",
     "lnReceivedTitle": "Pagamento ricevuto",
     "lnReceivedBody": "Hai ricevuto {amount} sats in Lightning",
+    "lnReceivedBodyPlain": "Hai ricevuto un pagamento in Lightning",
     "lnSentTitle": "Pagamento inviato",
     "lnSentBody": "Il tuo pagamento di {amount} sats in Lightning è riuscito",
+    "lnSentBodyPlain": "Il tuo pagamento in Lightning è riuscito",
     "lnSendFailedTitle": "Il pagamento non è riuscito",
     "lnSendFailedBody": "Un pagamento Lightning di {amount} sats non è stato completato. Apri Voltz per vedere a che punto è.",
+    "lnSendFailedBodyPlain": "Un pagamento Lightning non è stato completato. Apri Voltz per vedere a che punto è.",
     "onchainSentTitle": "Pagamento inviato",
     "onchainSentBody": "Il tuo pagamento sulla rete Bitcoin è stato inviato",
     "onchainReceivedTitle": "Pagamento ricevuto",
-    "onchainReceivedBody": "Hai ricevuto {amount} sats sulla rete Bitcoin"
+    "onchainReceivedBody": "Hai ricevuto {amount} sats sulla rete Bitcoin",
+    "onchainReceivedBodyPlain": "Hai ricevuto un pagamento sulla rete Bitcoin"
   },
   "domain": {
     "title": "Il mio dominio",
@@ -1476,5 +1481,35 @@
     "promptRaise": "Conferma che sei tu per alzare il tuo limite",
     "promptOff": "Conferma che sei tu per disattivare la protezione in strada",
     "promptApply": "Conferma che sei tu per applicare la modifica"
+  },
+  "decoy": {
+    "title": "PIN civetta",
+    "on": "Attivo",
+    "off": "Disattivo",
+    "biometricNote": "Finché il PIN civetta è attivo, l'app si apre con un PIN. La biometria conferma ancora la frase di recupero e la protezione in strada.",
+    "pickTitle": "Scegli il wallet che apre",
+    "pickSubtitle": "Al blocco, il PIN civetta apre Voltz mostrando solo questo wallet. Il tuo PIN apre ancora tutto.",
+    "pickHint": "Scegline uno con un saldo piccolo. Continui a usarlo come sempre, e la biometria smette di aprire l'app finché il PIN civetta è attivo.",
+    "needsTwo": "Prima aggiungi un secondo wallet. Il PIN civetta apre un wallet e tiene gli altri fuori vista.",
+    "create": "Crea il PIN civetta",
+    "sameAsPin": "Usa un PIN diverso dal PIN dell'app.",
+    "sameAsDecoy": "Usa un PIN diverso dal tuo PIN civetta.",
+    "onTitle": "Il PIN civetta è attivo",
+    "onSubtitle": "Al blocco, apre Voltz solo con {{wallet}}. Il tuo PIN apre tutto, come prima.",
+    "factBiometrics": "La biometria non apre più l'app. Digita un PIN al blocco.",
+    "factNotifications": "Le notifiche smettono di mostrare gli importi, per ogni wallet.",
+    "factForgot": "PIN dimenticato cancella ancora ogni wallet su questo telefono.",
+    "done": "Fatto",
+    "walletRow": "Wallet che apre",
+    "changePin": "Cambia PIN civetta",
+    "turnOff": "Disattiva PIN civetta",
+    "turnOffTitle": "Disattivare il PIN civetta?",
+    "turnOffBody": "Smette di aprire l'app, e la biometria può di nuovo aprire Voltz. Subito dopo viene chiesto il tuo PIN.",
+    "turnOffConfirm": "Disattiva",
+    "manageCaption": "Al blocco, il PIN civetta apre Voltz solo con {{wallet}}. Ogni modifica qui chiede il tuo PIN.",
+    "saveFailed": "Non è stato possibile salvare questo sul telefono. Non è cambiato nulla. Riprova.",
+    "readFailed": "Non è stato possibile leggere il PIN civetta su questo telefono. Riprova.",
+    "removeDecoyWallet": "Questo wallet si apre con il PIN civetta, quindi anche il PIN civetta viene disattivato. Senza la sua frase di recupero salvata, i suoi fondi sono persi per sempre.",
+    "removeLeavesOne": "Resterebbe un solo wallet, quindi anche il PIN civetta viene disattivato. Senza la sua frase di recupero salvata, i suoi fondi sono persi per sempre."
   }
 }

@@ -8,6 +8,8 @@ import * as Keychain from 'react-native-keychain'
 
 export type KeychainStore = {
   entries: Map<string, string>
+  // The account each entry was written under, which the decoy PIN's entry carries its wallet in.
+  usernames: Map<string, string>
   failing: Map<string, Set<'get' | 'set' | 'has' | 'reset'>>
   // Services whose read behind a biometric prompt answers false, entry left in place.
   unreadable: Set<string>
@@ -23,6 +25,7 @@ export function installKeychainStore(
 ): KeychainStore {
   const store: KeychainStore = {
     entries,
+    usernames: new Map(),
     failing: new Map(),
     unreadable: new Set(),
     prompts: [],
@@ -37,10 +40,11 @@ export function installKeychainStore(
       throw new Error(`keychain ${op} failed for ${service}`)
     }
   }
-  jest.mocked(keychain.setGenericPassword).mockImplementation(async (_u, password, options) => {
+  jest.mocked(keychain.setGenericPassword).mockImplementation(async (username, password, options) => {
     const service = options?.service ?? ''
     check(service, 'set')
     entries.set(service, password)
+    store.usernames.set(service, username)
     return false
   })
   jest.mocked(keychain.getGenericPassword).mockImplementation(async options => {
@@ -53,7 +57,8 @@ export function installKeychainStore(
       }
     }
     const password = entries.get(service)
-    return password === undefined ? false : ({ username: 'u', password, service, storage: 'KC' } as never)
+    const username = store.usernames.get(service) ?? 'u'
+    return password === undefined ? false : ({ username, password, service, storage: 'KC' } as never)
   })
   jest.mocked(keychain.hasGenericPassword).mockImplementation(async options => {
     const service = options?.service ?? ''
@@ -63,6 +68,7 @@ export function installKeychainStore(
   jest.mocked(keychain.resetGenericPassword).mockImplementation(async options => {
     const service = options?.service ?? ''
     check(service, 'reset')
+    store.usernames.delete(service)
     return entries.delete(service)
   })
   jest.mocked(keychain.getAllGenericPasswordServices).mockImplementation(async () => [...entries.keys()])

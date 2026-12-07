@@ -2,6 +2,7 @@ import RNFS from 'react-native-fs'
 import { hasSeedFor } from './seed'
 import { secureBytes, toHex } from './secureRandom'
 import { asideExists, isUnreadableFile, readDurable, serialQueue, setAside, writeDurable } from './durableFile'
+import { DecoySessionRefuses, currentSession, refuseInDecoy } from './session'
 
 // Which wallets exist on this device and which is active. Nothing sensitive lives here, only a
 // wallet id (the seed's Keychain key) and its fingerprint, while the seeds stay in the Keychain.
@@ -78,11 +79,30 @@ async function write(reg: Registry): Promise<void> {
 // Every writer reads, changes and writes the whole file, so two writers interleaved across their
 // awaits would each write back a copy without the other's change. Reads run in the same queue, since
 // one sent between a write's unlink and its move would find no file at all. Nothing inside a turn calls
-// loadRegistry or getActiveWalletId, which would wait on the turn itself.
+// loadRegistry, loadAllWallets or getActiveWalletId, which would wait on the turn itself.
 const serialised = serialQueue()
 
+// The list as the session in front sees it, for every screen and for anything that acts on what the
+// person sees: the whole list in the full session, and in the decoy session the decoy wallet alone, as
+// the active one, or nothing when the list no longer names it. The file is the same in both.
 export async function loadRegistry(): Promise<Registry> {
+  return viewOf(await serialised(read))
+}
+
+// Every wallet on the device, whatever the session, for the few readers that keep per wallet records
+// whole or decide what exists (adding, the boot, the erase, the PIN check). A closed list of modules
+// imports it, held by __tests__/decoyRegistrySource.test.ts, and no screen is among them.
+export async function loadAllWallets(): Promise<Registry> {
   return serialised(read)
+}
+
+function viewOf(reg: Registry): Registry {
+  const session = currentSession()
+  if (session.kind === 'full') {
+    return reg
+  }
+  const entry = reg.wallets.find(w => w.id === session.wallet)
+  return entry ? { wallets: [entry], active: entry.id } : EMPTY
 }
 
 // Idempotent, so it is safe on every connect and adopts a pre-existing wallet as "primary".
@@ -92,22 +112,42 @@ export async function loadRegistry(): Promise<Registry> {
 // and one that lands after finds no seed: a connect that derived its fingerprint while the wallet was
 // being removed never lists it again. A presence read that throws propagates and writes nothing. The
 // list is read first, so one that cannot be read refuses whether or not the seed is here.
+//
+// In the decoy session only the decoy wallet registers, and the pointer on disk stays where it was.
 export async function ensureRegistered(id: string, fingerprint: string): Promise<void> {
+  const session = currentSession()
+  if (session.kind === 'decoy' && session.wallet !== id) {
+    throw new DecoySessionRefuses('registering another wallet')
+  }
   await serialised(async () => {
     const reg = await read()
     if (!(await hasSeedFor(id))) {
       return
     }
-    await write(registerWallet(reg, id, fingerprint))
+    const next = registerWallet(reg, id, fingerprint)
+    await write(session.kind === 'decoy' ? { ...next, active: reg.active } : next)
   })
 }
 
+// The decoy wallet in the decoy session, even when the list no longer names it, and never null there:
+// every caller falls back to the primary id on null, which may be another wallet. The file is still read,
+// so one that cannot be read fails here as in the full session.
 export async function getActiveWalletId(): Promise<string | null> {
-  return (await serialised(read)).active
+  const active = (await serialised(read)).active
+  const session = currentSession()
+  return session.kind === 'decoy' ? session.wallet : active
 }
 
-// Reconnecting to the newly active wallet is left to the caller.
+// Reconnecting to the newly active wallet is left to the caller. In the decoy session the decoy wallet is
+// already the active one there, so nothing is written, and any other wallet is refused.
 export async function setActiveWallet(id: string): Promise<void> {
+  const session = currentSession()
+  if (session.kind === 'decoy') {
+    if (session.wallet !== id) {
+      throw new DecoySessionRefuses('switching to another wallet')
+    }
+    return
+  }
   await serialised(async () => {
     const reg = await read()
     if (reg.wallets.some(w => w.id === id)) {
@@ -118,6 +158,7 @@ export async function setActiveWallet(id: string): Promise<void> {
 
 // Defensive fallback to the first remaining wallet, as the UI only removes non-active ones.
 export async function removeWalletEntry(id: string): Promise<void> {
+  refuseInDecoy('removing a wallet from the list')
   await serialised(async () => {
     const reg = await read()
     const wallets = reg.wallets.filter(w => w.id !== id)
@@ -144,6 +185,7 @@ export function reorder(reg: Registry, ids: string[]): Registry {
 }
 
 export async function reorderWallets(ids: string[]): Promise<void> {
+  refuseInDecoy('reordering the list')
   await serialised(async () => {
     await write(reorder(await read(), ids))
   })
@@ -167,6 +209,8 @@ export async function registryRepairPending(): Promise<boolean> {
 // so the ids of wallets whose seeds are not on this device stay on the device for support, and the
 // rebuilt list is written. With no entries nothing is written, and the list reads as empty from then.
 export async function replaceUnreadableRegistry(entries: WalletEntry[], active: string | null): Promise<Registry> {
+  // The repair lists every seed on the device, so it never runs where only the decoy wallet may show.
+  refuseInDecoy('rebuilding the list')
   return serialised(async () => {
     let unreadable = false
     let raw: unknown = null

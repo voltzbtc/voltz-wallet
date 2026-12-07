@@ -262,7 +262,7 @@ describe('what is never written', () => {
   it('keeps the old lists on disk and answers with them while the wallet list cannot be read', async () => {
     const old = JSON.stringify({ added: [OTHER], hidden: [] })
     await RNFS.writeFile(TOKEN_FILE, old, 'utf8')
-    jest.spyOn(registry, 'loadRegistry').mockRejectedValue(new Error('registry unreadable'))
+    jest.spyOn(registry, 'loadAllWallets').mockRejectedValue(new Error('registry unreadable'))
 
     expect((await loadCatalog()).map(t => t.identifier)).toContain(OTHER.identifier)
     await expect(addToken({ ...OTHER, identifier: DEPIX.identifier })).rejects.toThrow()

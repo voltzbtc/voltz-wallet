@@ -1,4 +1,5 @@
-import { hasPin, verifyPin } from './pin'
+import { hasPin, verifyPinForSession } from './pin'
+import { currentSession } from './session'
 import { ensureMarkFromEntry, isBiometricUnlockEnabled, unlockWithBiometrics } from './biometrics'
 import { hasMark, readWait, type WaitPhase } from './securityWait'
 import { loadPassphraseFor, loadSeedFor } from './seed'
@@ -74,9 +75,10 @@ export function forgetCreatedWallet(id: string): void {
   created.delete(id)
 }
 
-// A PIN the keypad has just checked and counted. The empty PIN a biometric unlock hands back is none.
+// A PIN the keypad has just checked and counted, the PIN of the session in front. The empty PIN a
+// biometric unlock hands back is none.
 export async function passFromTypedPin(pin: string): Promise<WordsPass | null> {
-  if (!pin || !(await verifyPin(pin))) {
+  if (!pin || !(await verifyPinForSession(pin))) {
     return null
   }
   return issue({ typedPin: true, biometric: false, noPin: false })
@@ -127,11 +129,16 @@ async function allows(id: string, proof: Proof): Promise<boolean> {
 
 // The words and passphrase of `id`, decided again at the read with the mark, the entry and the wait read
 // afresh, except for a wallet this process created, whose words go out once. Throws WordsGuarded before
-// any seed is read when the pass does not reach, and rejects when any read does.
+// any seed is read when the pass does not reach, and rejects when any read does. In the decoy session only
+// the decoy wallet's words are read, whatever the pass.
 export async function readWordsFor(
   id: string,
   pass: WordsPass,
 ): Promise<{ words: string | null; passphrase: string | undefined }> {
+  const session = currentSession()
+  if (session.kind === 'decoy' && session.wallet !== id) {
+    throw new WordsGuarded()
+  }
   const proof = proofs.get(pass)
   if (!proof) {
     throw new WordsGuarded()

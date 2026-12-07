@@ -48,9 +48,16 @@ const ENTRY = 'com.voltz.wallet.biometric.currentSet'
 
 test('the biometric prompt that unlocks, the one that enables and the device check each run inside it', async () => {
   const read = seen({ username: 'pin', password: '123456' } as never)
+  // The PIN itself answers too, since enabling checks the PIN it copies.
   jest
     .mocked(Keychain.getGenericPassword)
-    .mockImplementation(async options => (options?.service === ENTRY ? read.call() : (false as never)))
+    .mockImplementation(async options =>
+      options?.service === ENTRY
+        ? read.call()
+        : options?.service === 'com.voltz.wallet.pin'
+          ? ({ username: 'pin', password: '123456' } as never)
+          : (false as never),
+    )
   await unlockWithBiometrics('Unlock')
   expect(read.depths).toEqual([1])
 

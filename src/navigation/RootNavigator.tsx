@@ -64,11 +64,16 @@ import { PinSettingsScreen } from '../screens/PinSettingsScreen'
 import { StreetProtectionScreen } from '../screens/StreetProtectionScreen'
 import { StreetLimitScreen } from '../screens/StreetLimitScreen'
 import {
-  BiometricsWaitNeeded,
-  enableBiometricUnlock,
-  getBiometryKind,
-  replacePin,
-} from '../wallet/biometrics'
+  DecoyChangePinScreen,
+  DecoyPinScreen,
+  DecoyTurnOffScreen,
+  DecoyTurnOnScreen,
+  DecoyWalletScreen,
+  SetPinPad,
+} from '../screens/DecoyPinScreens'
+import { FullSessionOnly, fullSessionOnly } from './fullSessionOnly'
+import { BiometricsWaitNeeded, enableBiometricUnlock, getBiometryKind } from '../wallet/biometrics'
+import { changeSessionPin } from '../wallet/decoy'
 import { readGuard } from '../wallet/wordsGuard'
 import type { WaitPhase } from '../wallet/securityWait'
 import { GuardSkeleton, GuardUnreadable, SecurityWait } from '../screens/SecurityWait'
@@ -109,6 +114,12 @@ export type RootStackParamList = {
   SetPin: undefined
   ChangePin: undefined
   EnableBiometrics: undefined
+  // The decoy PIN's settings once it is on. `failed` is when a change made from them could not be saved.
+  DecoyPin: { failed?: number } | undefined
+  DecoyTurnOn: undefined
+  DecoyWallet: undefined
+  DecoyChangePin: undefined
+  DecoyTurnOff: undefined
   // `photo` is a photo the adjust step returns, with the square of it the avatar shows.
   EditWallet: { photo?: { uri: string; crop: PhotoCrop } } | undefined
   // The picker's copy, with the size it reported for it.
@@ -133,13 +144,28 @@ export type RootStackParamList = {
 
 const Stack = createNativeStackNavigator<RootStackParamList>()
 
-// Distinct keys force a fresh mount, since a reused instance carries the six filled dots over.
-export function ChangePinFlow({ onDone }: { onDone: (pin: string) => void }): React.JSX.Element {
+// Adding a wallet would bring another wallet into the decoy session, so only the full session opens it.
+export const AddWalletRoute = fullSessionOnly(AddWalletScreen)
+
+// Distinct keys force a fresh mount, since a reused instance carries the six filled dots over. The current
+// PIN is the session's own: the real one in the full session, the decoy one in the decoy session, whose
+// Change PIN changes the decoy PIN alone (wallet/decoy.ts, changeSessionPin).
+export function ChangePinFlow({ onDone }: { onDone: (pin: string) => void | Promise<void> }): React.JSX.Element {
+  const { t } = useTranslation()
   const [verified, setVerified] = React.useState(false)
   if (!verified) {
-    return <PinScreen key="verify" mode="enter" biometrics={false} onDone={() => setVerified(true)} />
+    return <PinScreen key="verify" mode="enter" biometrics={false} accept="session" onDone={() => setVerified(true)} />
   }
-  return <PinScreen key="set" mode="set" setup="change" onDone={onDone} />
+  return (
+    <SetPinPad
+      key="set"
+      setup="change"
+      refusal={t('decoy.sameAsDecoy')}
+      onDone={async pin => {
+        await onDone(pin)
+      }}
+    />
+  )
 }
 
 // The typed PIN is what gets stored behind the biometric gate, so the keypad is forced. On Android the
@@ -510,7 +536,7 @@ export function RootNavigator(): React.JSX.Element {
         />
         <Stack.Screen
           name="AddWallet"
-          component={AddWalletScreen}
+          component={AddWalletRoute}
           // The iOS long-press back menu would jump past the stage interception in usePreventRemove.
           options={{ ...pushedScreenOptions, title: t('addWallet.title'), headerBackButtonMenuEnabled: false }}
         />
@@ -531,10 +557,11 @@ export function RootNavigator(): React.JSX.Element {
         />
         <Stack.Screen name="SetPin" options={{ ...pushedScreenOptions, title: t('settings.setPin') }}>
           {({ navigation }) => (
-            <PinScreen
-              mode="set"
+            <SetPinPad
+              setup="create"
+              refusal={t('decoy.sameAsDecoy')}
               onDone={async pin => {
-                await replacePin(pin)
+                await changeSessionPin(pin)
                 navigation.goBack()
               }}
             />
@@ -544,7 +571,7 @@ export function RootNavigator(): React.JSX.Element {
           {({ navigation }) => (
             <ChangePinFlow
               onDone={async pin => {
-                await replacePin(pin)
+                await changeSessionPin(pin)
                 navigation.goBack()
               }}
             />
@@ -554,14 +581,41 @@ export function RootNavigator(): React.JSX.Element {
           name="EnableBiometrics"
           options={{ ...pushedScreenOptions, title: t('settings.biometricTitle') }}>
           {({ navigation }) => (
-            <EnableBiometricsFlow
-              onDone={() => navigation.goBack()}
-              onWaiting={waiting =>
-                navigation.setOptions({ title: t(waiting ? 'settings.biometric' : 'settings.biometricTitle') })
-              }
-            />
+            <FullSessionOnly>
+              <EnableBiometricsFlow
+                onDone={() => navigation.goBack()}
+                onWaiting={waiting =>
+                  navigation.setOptions({ title: t(waiting ? 'settings.biometric' : 'settings.biometricTitle') })
+                }
+              />
+            </FullSessionOnly>
           )}
         </Stack.Screen>
+        <Stack.Screen
+          name="DecoyPin"
+          component={DecoyPinScreen}
+          options={{ ...pushedScreenOptions, title: t('decoy.title') }}
+        />
+        <Stack.Screen
+          name="DecoyTurnOn"
+          component={DecoyTurnOnScreen}
+          options={{ ...pushedScreenOptions, title: t('decoy.title') }}
+        />
+        <Stack.Screen
+          name="DecoyWallet"
+          component={DecoyWalletScreen}
+          options={{ ...pushedScreenOptions, title: t('decoy.title') }}
+        />
+        <Stack.Screen
+          name="DecoyChangePin"
+          component={DecoyChangePinScreen}
+          options={{ ...pushedScreenOptions, title: t('decoy.title') }}
+        />
+        <Stack.Screen
+          name="DecoyTurnOff"
+          component={DecoyTurnOffScreen}
+          options={{ ...pushedScreenOptions, title: t('decoy.title') }}
+        />
       </Stack.Navigator>
     </NavigationContainer>
     <ReceivedOverlayHost onAnnounced={storeReview.announced} onDismiss={receivedClosed} />

@@ -180,8 +180,8 @@ describe('the offer after an unlock (W7)', () => {
   })
 })
 
-// SetPin and ChangePin store a new PIN through replacePin, so a removal that fails is the keypad's
-// failure to save, which is then true, and Try again repeats both.
+// SetPin and ChangePin store a new PIN through changeSessionPin, which in the full session is replacePin,
+// so a removal that fails is the keypad's failure to save, which is then true, and Try again repeats both.
 describe('a new PIN takes the biometric copy of the old one away first', () => {
   beforeEach(() => {
     store.entries.set(MARK, '1')
@@ -218,7 +218,7 @@ describe('a new PIN takes the biometric copy of the old one away first', () => {
       require('path').join(__dirname, '../src/navigation/RootNavigator.tsx'),
       'utf8',
     )
-    expect(source.match(/await replacePin\(pin\)/g)).toHaveLength(2)
-    expect(source).not.toMatch(/\bsavePin\b|\bdisableBiometricUnlock\b/)
+    expect(source.match(/await changeSessionPin\(pin\)/g)).toHaveLength(2)
+    expect(source).not.toMatch(/\breplacePin\b|\bsavePin\b|\bsaveDecoyPin\b|\bdisableBiometricUnlock\b/)
   })
 })

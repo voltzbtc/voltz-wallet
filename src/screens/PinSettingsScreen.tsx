@@ -18,6 +18,8 @@ import {
   type BiometryKind,
 } from '../wallet/biometrics'
 import { readStreet } from '../wallet/streetGuard'
+import { hasDecoyPin } from '../wallet/pin'
+import { useSession } from '../hooks/useSession'
 import { STREET_WAIT_MS, securityWaitMs } from '../wallet/securityWait'
 import type { RootStackParamList } from '../navigation/RootNavigator'
 import { font, radius, rhythm, space } from '../theme'
@@ -43,19 +45,27 @@ export function PinSettingsScreen(): React.JSX.Element {
   // Whether the security wait runs street protection's 24 hours. A read that fails counts as the longer
   // wait, as an unreadable setting does, so the hint never promises less than the wait takes.
   const [day, setDay] = useState(false)
+  // Whether a decoy PIN exists, for its row's value and the note on biometrics. One that cannot be read
+  // counts as on, as the street setting does.
+  const [decoyOn, setDecoyOn] = useState(false)
+  // The decoy session sees neither the biometric row nor the decoy's: biometrics there would confirm
+  // with the owner's face, and the decoy's setting would say that a decoy exists.
+  const full = useSession().kind === 'full'
 
   useFocusEffect(
     useCallback(() => {
       let active = true
       ;(async () => {
-        const [kind, enabled, was, street, waitMs] = await Promise.all([
+        const [kind, enabled, was, street, waitMs, decoy] = await Promise.all([
           getBiometryKind(),
           isBiometricUnlockEnabled(),
           biometricsWasOn().catch(() => true),
           readStreet().catch(() => ({ state: 'unreadable' }) as const),
           securityWaitMs().catch(() => STREET_WAIT_MS),
+          hasDecoyPin().catch(() => true),
         ])
         if (active) {
+          setDecoyOn(decoy)
           setStreetOn(street.state !== 'off')
           setDay(waitMs === STREET_WAIT_MS)
           setBiometryKind(kind)
@@ -107,9 +117,10 @@ export function PinSettingsScreen(): React.JSX.Element {
   }
 
   // Changing the PIN turns biometric unlock off (wallet/biometrics.ts, replacePin), which is said first.
+  // The decoy session's Change PIN changes the decoy PIN alone and leaves biometrics as they are.
   function changePin() {
     setOffFailed(false)
-    if (!bioEnabled || !wasOn) {
+    if (!full || !bioEnabled || !wasOn) {
       navigation.navigate('ChangePin')
       return
     }
@@ -126,12 +137,12 @@ export function PinSettingsScreen(): React.JSX.Element {
     <Screen layout="padded" contentStyle={styles.container}>
       <MenuRow
         bleed
-        divider={!loaded || biometryKind != null}
+        divider={full && (!loaded || biometryKind != null)}
         icon="lock"
         label={t('settings.changePin')}
         onPress={changePin}
       />
-      {!loaded ? (
+      {!full ? null : !loaded ? (
         // Reserved while the keychain read resolves, so the row does not pop in a frame later.
         <View style={styles.skelRow}>
           <Skeleton width={ROW_ICON} height={ROW_ICON} borderRadius={radius.full} />
@@ -157,6 +168,11 @@ export function PinSettingsScreen(): React.JSX.Element {
               {t(day ? 'settings.biometricWaitHintDay' : 'settings.biometricWaitHint')}
             </Txt>
           )}
+          {decoyOn && (
+            <Txt role="caption" tone="muted" style={wasOn && styles.captionAfter}>
+              {t('decoy.biometricNote')}
+            </Txt>
+          )}
           {offFailed && <ErrorBox message={t('settings.biometricOffFailed')} style={styles.error} />}
         </>
       ) : null}
@@ -173,6 +189,19 @@ export function PinSettingsScreen(): React.JSX.Element {
           }}
         />
       )}
+      {loaded && full && (
+        <MenuRow
+          bleed
+          divider={false}
+          icon="eye-off"
+          label={t('decoy.title')}
+          value={t(decoyOn ? 'decoy.on' : 'decoy.off')}
+          onPress={() => {
+            setOffFailed(false)
+            navigation.navigate(decoyOn ? 'DecoyPin' : 'DecoyTurnOn')
+          }}
+        />
+      )}
       <ConfirmSheet request={asking} onClose={() => setAsking(null)} />
     </Screen>
   )
@@ -185,6 +214,9 @@ const styles = StyleSheet.create({
   },
   error: {
     marginTop: space.md,
+  },
+  captionAfter: {
+    marginTop: space.sm,
   },
   // Matches a MenuRow's height (leading icon + label, paddingVertical space.lg) so nothing jumps.
   skelRow: {

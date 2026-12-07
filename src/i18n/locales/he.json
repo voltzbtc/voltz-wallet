@@ -871,6 +871,7 @@
   "push": {
     "receivedTitle": "התקבל תשלום",
     "receivedBody": "קיבלת {amount} סאטס",
+    "receivedBodyPlain": "קיבלת תשלום",
     "domainMonthTitle": "נשאר חודש ל־{domain}",
     "domainMonthBody": "חדש באפליקציה כדי שהכתובות שלך ימשיכו לעבוד.",
     "domainWeekTitle": "נשאר שבוע ל־{domain}",
@@ -885,14 +886,18 @@
     "domainReadyBody": "הכתובת שלך יכולה לקבל. הקישו כדי לראות.",
     "lnReceivedTitle": "התקבל תשלום",
     "lnReceivedBody": "קיבלת {amount} סאטס ב-Lightning",
+    "lnReceivedBodyPlain": "קיבלת תשלום ב-Lightning",
     "lnSentTitle": "התשלום נשלח",
     "lnSentBody": "התשלום שלך על סך {amount} סאטס ב-Lightning הושלם",
+    "lnSentBodyPlain": "התשלום שלך ב-Lightning הושלם",
     "lnSendFailedTitle": "התשלום לא עבר",
     "lnSendFailedBody": "תשלום Lightning על סך {amount} סאטס לא הושלם. אפשר לפתוח את Voltz כדי לראות מה מצבו.",
+    "lnSendFailedBodyPlain": "תשלום Lightning לא הושלם. אפשר לפתוח את Voltz כדי לראות מה מצבו.",
     "onchainSentTitle": "התשלום נשלח",
     "onchainSentBody": "התשלום שלך ברשת Bitcoin נשלח",
     "onchainReceivedTitle": "התקבל תשלום",
-    "onchainReceivedBody": "קיבלת {amount} סאטס ברשת Bitcoin"
+    "onchainReceivedBody": "קיבלת {amount} סאטס ברשת Bitcoin",
+    "onchainReceivedBodyPlain": "קיבלת תשלום ברשת Bitcoin"
   },
   "domain": {
     "title": "הדומיין שלי",
@@ -1476,5 +1481,35 @@
     "promptRaise": "אשר שזה אתה כדי להעלות את המגבלה שלך",
     "promptOff": "אשר שזה אתה כדי לכבות את הגנת הרחוב",
     "promptApply": "אשר שזה אתה כדי להחיל את השינוי"
+  },
+  "decoy": {
+    "title": "PIN הסוואה",
+    "on": "מופעל",
+    "off": "כבוי",
+    "biometricNote": "כל עוד PIN ההסוואה מופעל, האפליקציה נפתחת עם PIN. הביומטריה עדיין מאשרת את ביטוי השחזור ואת הגנת הרחוב.",
+    "pickTitle": "בחר את הארנק שהוא פותח",
+    "pickSubtitle": "במסך הנעילה, PIN ההסוואה פותח את Voltz ומציג רק את הארנק הזה. ה-PIN שלך עדיין פותח הכול.",
+    "pickHint": "בחר ארנק עם יתרה קטנה. אתה ממשיך להשתמש בו כרגיל, והביומטריה מפסיקה לפתוח את האפליקציה כל עוד PIN ההסוואה מופעל.",
+    "needsTwo": "קודם הוסף ארנק שני. PIN ההסוואה פותח ארנק אחד ומשאיר את האחרים מחוץ לטווח הראייה.",
+    "create": "צור PIN הסוואה",
+    "sameAsPin": "השתמש ב-PIN שונה מה-PIN של האפליקציה.",
+    "sameAsDecoy": "השתמש ב-PIN שונה מ-PIN ההסוואה.",
+    "onTitle": "PIN ההסוואה מופעל",
+    "onSubtitle": "במסך הנעילה, הוא פותח את Voltz רק עם {{wallet}}. ה-PIN שלך פותח הכול, כמו קודם.",
+    "factBiometrics": "הביומטריה כבר לא פותחת את האפליקציה. הקלד PIN במסך הנעילה.",
+    "factNotifications": "ההתראות מפסיקות להציג סכומים, בכל הארנקים.",
+    "factForgot": "האפשרות של שכחת ה-PIN עדיין מוחקת כל ארנק בטלפון הזה.",
+    "done": "סיום",
+    "walletRow": "הארנק שהוא פותח",
+    "changePin": "שינוי PIN ההסוואה",
+    "turnOff": "כיבוי PIN ההסוואה",
+    "turnOffTitle": "לכבות את PIN ההסוואה?",
+    "turnOffBody": "הוא מפסיק לפתוח את האפליקציה, והביומטריה יכולה שוב לפתוח את Voltz. אחר כך יתבקש ה-PIN שלך.",
+    "turnOffConfirm": "כיבוי",
+    "manageCaption": "במסך הנעילה, PIN ההסוואה פותח את Voltz רק עם {{wallet}}. כל שינוי כאן מבקש את ה-PIN שלך.",
+    "saveFailed": "לא ניתן היה לשמור את זה בטלפון. שום דבר לא השתנה. נסה שוב.",
+    "readFailed": "לא ניתן היה לקרוא את PIN ההסוואה בטלפון הזה. נסה שוב.",
+    "removeDecoyWallet": "הארנק הזה נפתח עם PIN ההסוואה, ולכן גם PIN ההסוואה יכבה. בלי ביטוי השחזור שלו שמור, הכספים שבו יאבדו לצמיתות.",
+    "removeLeavesOne": "יישאר רק ארנק אחד, ולכן גם PIN ההסוואה יכבה. בלי ביטוי השחזור שלו שמור, הכספים שבו יאבדו לצמיתות."
   }
 }

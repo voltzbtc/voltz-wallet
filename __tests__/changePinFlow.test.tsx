@@ -79,3 +79,45 @@ test('changing the PIN offers no way out of a forgotten one, since the app is al
   })
   expect(tree.root.findAllByType(Text).some(node => node.props.children === i18n.t('pin.forgot'))).toBe(false)
 })
+
+// The decoy session's Change PIN is a counted attempt (wallet/pin.ts, changePinInDecoySession), refused
+// while a wait runs. The new-PIN step then draws the wait as the lock's keypad does, takes no digit until
+// it ends, and offers no Try again, since nothing failed to write.
+test('the new-PIN step draws a wait the change was refused for, and takes digits again once it has run', async () => {
+  const { PinWaitRunning } = jest.requireActual('../src/wallet/pin') as typeof import('../src/wallet/pin')
+  let steady = 5_000
+  jest.spyOn(performance, 'now').mockImplementation(() => steady)
+  jest.useFakeTimers({ doNotFake: ['performance'] })
+  try {
+    jest.mocked(verifyPin).mockResolvedValue(true)
+    const onDone = jest.fn(async (_pin: string): Promise<void> => {
+      throw new PinWaitRunning(30_000)
+    })
+    let tree!: ReactTestRenderer.ReactTestRenderer
+    await ReactTestRenderer.act(async () => {
+      tree = ReactTestRenderer.create(<ChangePinFlow onDone={onDone} />)
+    })
+    await flush()
+    await pressMany(tree, '1', 6)
+    await pressMany(tree, '9', 6)
+    await pressMany(tree, '9', 6)
+    expect(onDone).toHaveBeenCalledTimes(1)
+    expect(titles(tree)).toContain(i18n.t('pin.wait', { time: '0:30' }))
+    expect(titles(tree)).not.toContain(i18n.t('pin.saveFailed'))
+
+    await pressMany(tree, '8', 12)
+    expect(onDone).toHaveBeenCalledTimes(1)
+
+    steady += 30_000
+    await ReactTestRenderer.act(async () => {
+      jest.advanceTimersByTime(1_000)
+    })
+    expect(titles(tree)).toContain('Enter new PIN')
+    onDone.mockResolvedValueOnce(undefined)
+    await pressMany(tree, '8', 12)
+    expect(onDone).toHaveBeenLastCalledWith('888888')
+  } finally {
+    jest.useRealTimers()
+    jest.restoreAllMocks()
+  }
+})

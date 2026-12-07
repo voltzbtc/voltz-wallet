@@ -251,3 +251,51 @@ test('a seed read that throws at boot shows neither Welcome nor a wallet, and mo
   warn.mockRestore()
   await close(tree)
 })
+
+// The iOS Keychain keeps an app's items after the app is deleted, so a reinstall can start its first run
+// beside a decoy PIN the earlier install set. No decoy stands without the real PIN the first run creates,
+// so it goes before that PIN is saved, which may then be the same six digits.
+describe('a decoy PIN an earlier install left in the Keychain', () => {
+  const DECOY = 'com.voltz.wallet.pin.decoy'
+
+  test('is gone before the first PIN is saved, which may equal it', async () => {
+    keychain.set(DECOY, '123456')
+    const first = await open()
+    expect(onWelcome(first)).toBe(true)
+    await createWallet(first)
+    await typePin(first, '123456')
+    await typePin(first, '123456')
+    expect(keychain.has(DECOY)).toBe(false)
+    expect(keychain.get(PIN)).toBe('123456')
+    expect(allText(first)).not.toContain(i18n.t('pin.saveFailed'))
+    await close(first)
+  })
+
+  // A delete that fails is not taken for done: no PIN is saved beside a decoy that may still be there.
+  test('when it cannot be deleted, saves no PIN and says so, and Try again deletes it before it saves', async () => {
+    keychain.set(DECOY, '654321')
+    const reset = jest.mocked(Keychain.resetGenericPassword).getMockImplementation()!
+    let failing = true
+    jest.mocked(Keychain.resetGenericPassword).mockImplementation(async options => {
+      if (options?.service === DECOY && failing) {
+        failing = false
+        throw new Error('keychain unavailable')
+      }
+      return reset(options)
+    })
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const first = await open()
+    await createWallet(first)
+    await typePin(first, '123456')
+    await typePin(first, '123456')
+    expect(keychain.has(PIN)).toBe(false)
+    expect(keychain.has(DECOY)).toBe(true)
+    expect(allText(first)).toContain(i18n.t('pin.saveFailed'))
+
+    await press(first, i18n.t('common.retry'))
+    expect(keychain.has(DECOY)).toBe(false)
+    expect(keychain.get(PIN)).toBe('123456')
+    await close(first)
+    jest.restoreAllMocks()
+  })
+})

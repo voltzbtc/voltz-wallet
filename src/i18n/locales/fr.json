@@ -871,6 +871,7 @@
   "push": {
     "receivedTitle": "Paiement reçu",
     "receivedBody": "Vous avez reçu {amount} sats",
+    "receivedBodyPlain": "Vous avez reçu un paiement",
     "domainMonthTitle": "Il reste un mois sur {domain}",
     "domainMonthBody": "Renouvelez dans l'application pour que vos adresses continuent de fonctionner.",
     "domainWeekTitle": "Il reste une semaine sur {domain}",
@@ -885,14 +886,18 @@
     "domainReadyBody": "Votre adresse peut recevoir. Touchez pour la voir.",
     "lnReceivedTitle": "Paiement reçu",
     "lnReceivedBody": "Vous avez reçu {amount} sats en Lightning",
+    "lnReceivedBodyPlain": "Vous avez reçu un paiement en Lightning",
     "lnSentTitle": "Paiement envoyé",
     "lnSentBody": "Votre paiement de {amount} sats en Lightning a abouti",
+    "lnSentBodyPlain": "Votre paiement en Lightning a abouti",
     "lnSendFailedTitle": "Le paiement n'est pas passé",
     "lnSendFailedBody": "Un paiement Lightning de {amount} sats n'a pas abouti. Ouvrez Voltz pour voir où il en est.",
+    "lnSendFailedBodyPlain": "Un paiement Lightning n'a pas abouti. Ouvrez Voltz pour voir où il en est.",
     "onchainSentTitle": "Paiement envoyé",
     "onchainSentBody": "Votre paiement sur le réseau Bitcoin a été envoyé",
     "onchainReceivedTitle": "Paiement reçu",
-    "onchainReceivedBody": "Vous avez reçu {amount} sats sur le réseau Bitcoin"
+    "onchainReceivedBody": "Vous avez reçu {amount} sats sur le réseau Bitcoin",
+    "onchainReceivedBodyPlain": "Vous avez reçu un paiement sur le réseau Bitcoin"
   },
   "domain": {
     "title": "Mon domaine",
@@ -1476,5 +1481,35 @@
     "promptRaise": "Confirmez que c'est bien vous pour relever votre limite",
     "promptOff": "Confirmez que c'est bien vous pour désactiver la protection dans la rue",
     "promptApply": "Confirmez que c'est bien vous pour appliquer le changement"
+  },
+  "decoy": {
+    "title": "PIN leurre",
+    "on": "Activé",
+    "off": "Désactivé",
+    "biometricNote": "Tant que le PIN leurre est activé, l'app s'ouvre avec un PIN. La biométrie confirme toujours la phrase de récupération et la protection dans la rue.",
+    "pickTitle": "Choisissez le portefeuille qu'il ouvre",
+    "pickSubtitle": "Au verrouillage, le PIN leurre ouvre Voltz en ne montrant que ce portefeuille. Votre PIN ouvre toujours tout.",
+    "pickHint": "Choisissez-en un avec un petit solde. Vous continuez à l'utiliser comme d'habitude, et la biométrie n'ouvre plus l'app tant que le PIN leurre est activé.",
+    "needsTwo": "Ajoutez d'abord un deuxième portefeuille. Le PIN leurre ouvre un portefeuille et garde les autres hors de vue.",
+    "create": "Créez le PIN leurre",
+    "sameAsPin": "Utilisez un PIN différent du PIN de l'app.",
+    "sameAsDecoy": "Utilisez un PIN différent de votre PIN leurre.",
+    "onTitle": "Le PIN leurre est activé",
+    "onSubtitle": "Au verrouillage, il ouvre Voltz avec seulement {{wallet}}. Votre PIN ouvre tout, comme avant.",
+    "factBiometrics": "La biométrie n'ouvre plus l'app. Saisissez un PIN au verrouillage.",
+    "factNotifications": "Les notifications n'affichent plus les montants, pour tous les portefeuilles.",
+    "factForgot": "PIN oublié efface toujours tous les portefeuilles de ce téléphone.",
+    "done": "Terminé",
+    "walletRow": "Portefeuille qu'il ouvre",
+    "changePin": "Modifier le PIN leurre",
+    "turnOff": "Désactiver le PIN leurre",
+    "turnOffTitle": "Désactiver le PIN leurre ?",
+    "turnOffBody": "Il n'ouvre plus l'app, et la biométrie peut de nouveau ouvrir Voltz. Votre PIN est demandé ensuite.",
+    "turnOffConfirm": "Désactiver",
+    "manageCaption": "Au verrouillage, le PIN leurre ouvre Voltz avec seulement {{wallet}}. Tout changement ici demande votre PIN.",
+    "saveFailed": "Impossible d'enregistrer ceci sur le téléphone. Rien n'a changé. Réessayez.",
+    "readFailed": "Impossible de lire le PIN leurre sur ce téléphone. Réessayez.",
+    "removeDecoyWallet": "Ce portefeuille s'ouvre avec le PIN leurre, donc le PIN leurre est aussi désactivé. Sans sa phrase de récupération sauvegardée, ses fonds sont perdus pour de bon.",
+    "removeLeavesOne": "Il ne resterait qu'un portefeuille, donc le PIN leurre est aussi désactivé. Sans sa phrase de récupération sauvegardée, ses fonds sont perdus pour de bon."
   }
 }

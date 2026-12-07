@@ -871,6 +871,7 @@
   "push": {
     "receivedTitle": "Pagamento recebido",
     "receivedBody": "Recebeu {amount} sats",
+    "receivedBodyPlain": "Recebeu um pagamento",
     "domainMonthTitle": "Falta um mês em {domain}",
     "domainMonthBody": "Renove na aplicação para os seus endereços continuarem a funcionar.",
     "domainWeekTitle": "Falta uma semana em {domain}",
@@ -885,14 +886,18 @@
     "domainReadyBody": "O seu endereço já pode receber. Toque para ver.",
     "lnReceivedTitle": "Pagamento recebido",
     "lnReceivedBody": "Recebeu {amount} sats por Lightning",
+    "lnReceivedBodyPlain": "Recebeu um pagamento por Lightning",
     "lnSentTitle": "Pagamento enviado",
     "lnSentBody": "O seu pagamento de {amount} sats por Lightning foi concluído",
+    "lnSentBodyPlain": "O seu pagamento por Lightning foi concluído",
     "lnSendFailedTitle": "O pagamento não passou",
     "lnSendFailedBody": "Um pagamento de {amount} sats por Lightning não foi concluído. Abra a Voltz para ver em que ponto está.",
+    "lnSendFailedBodyPlain": "Um pagamento por Lightning não foi concluído. Abra a Voltz para ver em que ponto está.",
     "onchainSentTitle": "Pagamento enviado",
     "onchainSentBody": "O seu pagamento na rede Bitcoin foi enviado",
     "onchainReceivedTitle": "Pagamento recebido",
-    "onchainReceivedBody": "Recebeu {amount} sats pela rede Bitcoin"
+    "onchainReceivedBody": "Recebeu {amount} sats pela rede Bitcoin",
+    "onchainReceivedBodyPlain": "Recebeu um pagamento pela rede Bitcoin"
   },
   "domain": {
     "title": "O meu domínio",
@@ -1476,5 +1481,35 @@
     "promptRaise": "Confirme que é você para subir o seu limite",
     "promptOff": "Confirme que é você para desligar a proteção de rua",
     "promptApply": "Confirme que é você para aplicar a alteração"
+  },
+  "decoy": {
+    "title": "PIN de fachada",
+    "on": "Ligado",
+    "off": "Desligado",
+    "biometricNote": "Com o PIN de fachada ligado, a app abre com um PIN. A biometria continua a confirmar a frase de recuperação e a proteção de rua.",
+    "pickTitle": "Escolha a carteira que ele abre",
+    "pickSubtitle": "No ecrã de bloqueio, o PIN de fachada abre a Voltz a mostrar só esta carteira. O seu PIN continua a abrir tudo.",
+    "pickHint": "Escolha uma com saldo pequeno. Continua a usá-la como sempre, e a biometria deixa de abrir a app enquanto o PIN de fachada estiver ligado.",
+    "needsTwo": "Adicione primeiro uma segunda carteira. O PIN de fachada abre uma carteira e mantém as outras fora de vista.",
+    "create": "Crie o PIN de fachada",
+    "sameAsPin": "Use um PIN diferente do PIN da app.",
+    "sameAsDecoy": "Use um PIN diferente do PIN de fachada.",
+    "onTitle": "PIN de fachada ligado",
+    "onSubtitle": "No ecrã de bloqueio, ele abre a Voltz só com {{wallet}}. O seu PIN abre tudo, como antes.",
+    "factBiometrics": "A biometria já não abre a app. Introduza um PIN no ecrã de bloqueio.",
+    "factNotifications": "As notificações deixam de mostrar valores, em todas as carteiras.",
+    "factForgot": "O Esqueceu-se do PIN continua a apagar todas as carteiras deste telemóvel.",
+    "done": "Concluído",
+    "walletRow": "Carteira que ele abre",
+    "changePin": "Alterar PIN de fachada",
+    "turnOff": "Desligar PIN de fachada",
+    "turnOffTitle": "Desligar o PIN de fachada?",
+    "turnOffBody": "Deixa de abrir a app, e a biometria volta a poder abrir a Voltz. O seu PIN é pedido a seguir.",
+    "turnOffConfirm": "Desligar",
+    "manageCaption": "No ecrã de bloqueio, o PIN de fachada abre a Voltz só com {{wallet}}. Qualquer alteração aqui pede o seu PIN.",
+    "saveFailed": "Não foi possível guardar isto no telemóvel. Nada mudou. Tente de novo.",
+    "readFailed": "Não foi possível ler o PIN de fachada neste telemóvel. Tente de novo.",
+    "removeDecoyWallet": "Esta carteira abre com o PIN de fachada, por isso o PIN de fachada também é desligado. Sem a frase de recuperação dela guardada, os fundos perdem-se para sempre.",
+    "removeLeavesOne": "Ficaria só uma carteira, por isso o PIN de fachada também é desligado. Sem a frase de recuperação dela guardada, os fundos perdem-se para sempre."
   }
 }

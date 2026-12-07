@@ -883,6 +883,7 @@
   "push": {
     "receivedTitle": "تم استلام الدفعة",
     "receivedBody": "لقد استلمت {amount} ساتوشي",
+    "receivedBodyPlain": "لقد استلمت دفعة",
     "domainMonthTitle": "بقي شهر على {domain}",
     "domainMonthBody": "جدّد من التطبيق لتبقى عناوينك تعمل.",
     "domainWeekTitle": "بقي أسبوع على {domain}",
@@ -897,14 +898,18 @@
     "domainReadyBody": "عنوانك يمكنه الاستلام الآن. اضغط للعرض.",
     "lnReceivedTitle": "تم استلام الدفعة",
     "lnReceivedBody": "لقد استلمت {amount} ساتوشي عبر Lightning",
+    "lnReceivedBodyPlain": "لقد استلمت دفعة عبر Lightning",
     "lnSentTitle": "تم إرسال الدفعة",
     "lnSentBody": "اكتملت دفعتك البالغة {amount} ساتوشي عبر Lightning",
+    "lnSentBodyPlain": "اكتملت دفعتك عبر Lightning",
     "lnSendFailedTitle": "لم تتم عملية الدفع",
     "lnSendFailedBody": "لم تكتمل دفعة Lightning بقيمة {amount} ساتوشي. افتح Voltz لمعرفة حالتها.",
+    "lnSendFailedBodyPlain": "لم تكتمل دفعة عبر Lightning. افتح Voltz لمعرفة حالتها.",
     "onchainSentTitle": "تم إرسال الدفعة",
     "onchainSentBody": "تم إرسال دفعتك على شبكة Bitcoin",
     "onchainReceivedTitle": "تم استلام الدفعة",
-    "onchainReceivedBody": "لقد استلمت {amount} ساتوشي عبر شبكة Bitcoin"
+    "onchainReceivedBody": "لقد استلمت {amount} ساتوشي عبر شبكة Bitcoin",
+    "onchainReceivedBodyPlain": "لقد استلمت دفعة عبر شبكة Bitcoin"
   },
   "domain": {
     "title": "نطاقي",
@@ -1491,5 +1496,35 @@
     "promptRaise": "أكّد أنك أنت لرفع حدّك",
     "promptOff": "أكّد أنك أنت لإيقاف حماية الشارع",
     "promptApply": "أكّد أنك أنت لتطبيق التغيير"
+  },
+  "decoy": {
+    "title": "رمز PIN التمويهي",
+    "on": "مفعّل",
+    "off": "متوقف",
+    "biometricNote": "ما دام رمز PIN التمويهي مفعّلاً، يُفتح التطبيق برمز PIN. وتبقى القياسات الحيوية لتأكيد عبارة الاسترداد وحماية الشارع.",
+    "pickTitle": "اختر المحفظة التي يفتحها",
+    "pickSubtitle": "عند القفل، يفتح رمز PIN التمويهي Voltz ولا يعرض إلا هذه المحفظة. ويبقى رمزك يفتح كل شيء.",
+    "pickHint": "اختر محفظة رصيدها صغير. تستمر في استخدامها كالمعتاد، ولا تعود القياسات الحيوية تفتح التطبيق ما دام رمز PIN التمويهي مفعّلاً.",
+    "needsTwo": "أضف محفظة ثانية أولاً. رمز PIN التمويهي يفتح محفظة واحدة ويُبقي الأخرى بعيدة عن الأنظار.",
+    "create": "أنشئ رمز PIN التمويهي",
+    "sameAsPin": "استخدم رمز PIN مختلفاً عن رمز PIN التطبيق.",
+    "sameAsDecoy": "استخدم رمز PIN مختلفاً عن رمز PIN التمويهي.",
+    "onTitle": "رمز PIN التمويهي مفعّل",
+    "onSubtitle": "عند القفل، يفتح Voltz مع {{wallet}} وحدها. ورمزك يفتح كل شيء، كما كان.",
+    "factBiometrics": "لم تعد القياسات الحيوية تفتح التطبيق. اكتب رمز PIN عند القفل.",
+    "factNotifications": "تتوقف الإشعارات عن عرض المبالغ، في كل المحافظ.",
+    "factForgot": "ما زال خيار نسيان رمز PIN يمحو كل المحافظ على هذا الهاتف.",
+    "done": "تم",
+    "walletRow": "المحفظة التي يفتحها",
+    "changePin": "تغيير رمز PIN التمويهي",
+    "turnOff": "إيقاف رمز PIN التمويهي",
+    "turnOffTitle": "هل تريد إيقاف رمز PIN التمويهي؟",
+    "turnOffBody": "لن يفتح التطبيق بعد الآن، ويمكن للقياسات الحيوية أن تفتح Voltz من جديد. سيُطلب رمزك بعد ذلك.",
+    "turnOffConfirm": "إيقاف",
+    "manageCaption": "عند القفل، يفتح رمز PIN التمويهي Voltz مع {{wallet}} وحدها. أي تغيير هنا يطلب رمزك.",
+    "saveFailed": "تعذّر حفظ هذا على الهاتف. لم يتغير شيء. حاول مرة أخرى.",
+    "readFailed": "تعذّرت قراءة رمز PIN التمويهي على هذا الهاتف. حاول مرة أخرى.",
+    "removeDecoyWallet": "هذه المحفظة تُفتح برمز PIN التمويهي، لذلك سيتوقف رمز PIN التمويهي أيضاً. إن لم تكن عبارة الاسترداد الخاصة بها محفوظة، ستضيع أموالها نهائياً.",
+    "removeLeavesOne": "لن تبقى إلا محفظة واحدة، لذلك سيتوقف رمز PIN التمويهي أيضاً. إن لم تكن عبارة الاسترداد الخاصة بها محفوظة، ستضيع أموالها نهائياً."
   }
 }

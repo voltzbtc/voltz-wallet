@@ -1,6 +1,6 @@
 import { isWalletHasLiveExit } from './exitPlan'
 import { removeWalletById } from './wallet'
-import { loadRegistry } from './walletRegistry'
+import { loadAllWallets } from './walletRegistry'
 
 // How a removal a screen asked for ended. `gone` covers a removal that threw after the wallet had
 // already left the registry, since the screen then has nothing left to show and moves on as on
@@ -27,7 +27,7 @@ export async function removeWalletAndCheck(id: string, fingerprint: string): Pro
     if (isWalletHasLiveExit(err)) {
       return 'liveExit'
     }
-    const stillHere = await loadRegistry().then(
+    const stillHere = await loadAllWallets().then(
       reg => reg.wallets.some(w => w.id === id),
       () => true,
     )
@@ -43,7 +43,7 @@ export async function removeWalletAndCheck(id: string, fingerprint: string): Pro
  * know; a wallet it no longer lists is already gone.
  */
 export async function removeListedWallet(id: string): Promise<RemovalOutcome> {
-  const reg = await loadRegistry().catch(() => null)
+  const reg = await loadAllWallets().catch(() => null)
   if (!reg) {
     return 'failed'
   }

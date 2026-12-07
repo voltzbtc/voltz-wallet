@@ -21,7 +21,12 @@ jest.mock('../src/wallet/wallet', () => ({
   countUnconfirmedWallets: jest.fn(async () => 0),
   eraseAllWallets: jest.fn(async () => undefined),
 }))
-jest.mock('../src/wallet/pin', () => ({ hasPin: jest.fn(), savePin: jest.fn(), pinWaitLeft: jest.fn(async () => 0) }))
+jest.mock('../src/wallet/pin', () => ({
+  hasPin: jest.fn(),
+  savePin: jest.fn(),
+  pinWaitLeft: jest.fn(async () => 0),
+  hasDecoyPin: jest.fn(async () => false),
+}))
 jest.mock('../src/wallet/walletRegistry', () => ({ getActiveWalletId: jest.fn() }))
 jest.mock('../src/wallet/settings', () => ({
   loadDisplayLanguage: jest.fn().mockResolvedValue(null),
@@ -337,5 +342,147 @@ describe('the mark at boot', () => {
     expect(tree.root.findAllByType(PinScreen)).toHaveLength(1)
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('biometric mark not written at boot'))
     warn.mockRestore()
+  })
+})
+
+// The notices' wording depends on whether a decoy PIN exists, so a decoy set or taken away registers
+// again with the wording that now applies.
+test('a decoy PIN set or taken away registers the push wording again, without asking', async () => {
+  const pushToken = require('../src/wallet/pushToken') as typeof import('../src/wallet/pushToken')
+  const register = jest.spyOn(pushToken, 'ensurePushRegistered').mockResolvedValue(false)
+  const { noteDecoyChanged } = require('../src/wallet/decoy') as typeof import('../src/wallet/decoy')
+  const tree = await boot()
+  register.mockClear()
+  await ReactTestRenderer.act(async () => {
+    noteDecoyChanged()
+  })
+  expect(register).toHaveBeenCalledTimes(1)
+  expect(register).toHaveBeenCalledWith(false)
+  ReactTestRenderer.act(() => tree.unmount())
+  noteDecoyChanged()
+  expect(register).toHaveBeenCalledTimes(1)
+  register.mockRestore()
+})
+
+// A registration that fails (offline, the gateway down) leaves the gateway on the wording from before
+// the change, which states amounts while a decoy PIN exists. It stays owed until one answers.
+describe('the registration a decoy change owes', () => {
+  const { AppState } = require('react-native') as typeof import('react-native')
+  const spark = require('../src/wallet/spark') as typeof import('../src/wallet/spark')
+  const pushToken = require('../src/wallet/pushToken') as typeof import('../src/wallet/pushToken')
+  const { noteDecoyChanged } = require('../src/wallet/decoy') as typeof import('../src/wallet/decoy')
+  let synced: Array<() => void>
+  let register: jest.SpyInstance<Promise<boolean>, [prompt?: boolean]>
+
+  const flush = async (): Promise<void> => {
+    for (let i = 0; i < 4; i++) {
+      await ReactTestRenderer.act(async () => {
+        await Promise.resolve()
+      })
+    }
+  }
+  const fire = async (what: 'synced' | 'active'): Promise<void> => {
+    await ReactTestRenderer.act(async () => {
+      if (what === 'synced') {
+        synced.forEach(cb => cb())
+      } else {
+        jest
+          .mocked(AppState.addEventListener)
+          .mock.calls.filter(([type]) => type === 'change')
+          .forEach(([, handler]) => (handler as (state: string) => void)('active'))
+      }
+    })
+    await flush()
+  }
+  const changed = async (): Promise<void> => {
+    await ReactTestRenderer.act(async () => {
+      noteDecoyChanged()
+    })
+    await flush()
+  }
+
+  beforeEach(() => {
+    synced = []
+    jest.spyOn(spark, 'onSparkSynced').mockImplementation(cb => {
+      synced.push(cb)
+      return () => {
+        synced = synced.filter(other => other !== cb)
+      }
+    })
+    jest.spyOn(spark, 'sparkSyncWallet').mockRejectedValue(new Error('no wallet connected'))
+    register = jest.spyOn(pushToken, 'ensurePushRegistered').mockResolvedValue(false)
+  })
+
+  afterEach(() => {
+    jest.restoreAllMocks()
+  })
+
+  test('is tried again on the next Synced after a failure, and not once it has answered', async () => {
+    const tree = await boot()
+    register.mockClear()
+    register.mockRejectedValueOnce(new Error('offline'))
+    await changed()
+    expect(register).toHaveBeenCalledTimes(1)
+    await fire('synced')
+    expect(register).toHaveBeenCalledTimes(2)
+    expect(register).toHaveBeenLastCalledWith(false)
+    await fire('synced')
+    await fire('active')
+    expect(register).toHaveBeenCalledTimes(2)
+    ReactTestRenderer.act(() => tree.unmount())
+  })
+
+  test('is tried again on each return to the foreground until one answers', async () => {
+    const tree = await boot()
+    register.mockClear()
+    register.mockRejectedValueOnce(new Error('offline')).mockRejectedValueOnce(new Error('offline'))
+    await changed()
+    await fire('active')
+    expect(register).toHaveBeenCalledTimes(2)
+    await fire('active')
+    expect(register).toHaveBeenCalledTimes(3)
+    await fire('active')
+    expect(register).toHaveBeenCalledTimes(3)
+    ReactTestRenderer.act(() => tree.unmount())
+  })
+
+  // The first may have read the decoy before the second change, so its answer pays only its own.
+  test('is not paid by a registration that started before a later change', async () => {
+    const tree = await boot()
+    register.mockClear()
+    let answerFirst!: (registered: boolean) => void
+    register
+      .mockImplementationOnce(() => new Promise<boolean>(resolve => (answerFirst = resolve)))
+      .mockRejectedValueOnce(new Error('offline'))
+    await changed()
+    await changed()
+    expect(register).toHaveBeenCalledTimes(2)
+    await ReactTestRenderer.act(async () => {
+      answerFirst(true)
+    })
+    await flush()
+    await fire('synced')
+    expect(register).toHaveBeenCalledTimes(3)
+    await fire('synced')
+    expect(register).toHaveBeenCalledTimes(3)
+    ReactTestRenderer.act(() => tree.unmount())
+  })
+
+  test('starts no second registration while one for the same change is in flight', async () => {
+    const tree = await boot()
+    register.mockClear()
+    let fail!: (err: Error) => void
+    register.mockImplementationOnce(() => new Promise<boolean>((_, reject) => (fail = reject)))
+    await changed()
+    await fire('synced')
+    await fire('active')
+    expect(register).toHaveBeenCalledTimes(1)
+    await ReactTestRenderer.act(async () => {
+      fail(new Error('offline'))
+    })
+    await flush()
+    await fire('synced')
+    expect(register).toHaveBeenCalledTimes(2)
+    ReactTestRenderer.act(() => tree.unmount())
   })
 })

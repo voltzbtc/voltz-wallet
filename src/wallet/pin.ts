@@ -1,4 +1,7 @@
 import * as Keychain from 'react-native-keychain'
+import { currentSession, refuseInDecoy, type Session } from './session'
+import { hasSeedFor } from './seed'
+import { loadAllWallets } from './walletRegistry'
 
 // App access PIN, a second barrier on top of device unlock, so an already-unlocked
 // phone does not grant wallet access. Stored unhashed in the Keychain (already
@@ -7,18 +10,124 @@ import * as Keychain from 'react-native-keychain'
 const SERVICE = 'com.voltz.wallet.pin'
 const PIN_LENGTH = 6
 
+// The decoy PIN, stored as the PIN is and for the same reason, with the decoy wallet's id as the item's
+// account, so the wallet and the PIN are one item and always change together.
+const DECOY_SERVICE = 'com.voltz.wallet.pin.decoy'
+
 export function validatePinFormat(pin: string): boolean {
   return new RegExp(`^\\d{${PIN_LENGTH}}$`).test(pin)
 }
 
+export class InvalidPin extends Error {
+  constructor() {
+    super('invalid pin')
+    this.name = 'InvalidPin'
+  }
+}
+
+// The real PIN and the decoy PIN are never the same, or the decoy PIN would open the full session.
+export class PinsMustDiffer extends Error {
+  constructor() {
+    super('the real PIN and the decoy PIN must differ')
+    this.name = 'PinsMustDiffer'
+  }
+}
+
+type DecoyEntry = { wallet: string; pin: string }
+
+// Rejects when the Keychain cannot be read, which no caller may take for no decoy.
+async function readDecoy(): Promise<DecoyEntry | null> {
+  const stored = await Keychain.getGenericPassword({ service: DECOY_SERVICE })
+  return stored === false ? null : { wallet: stored.username, pin: stored.password }
+}
+
+// Refuses a PIN equal to the decoy PIN while one exists, and a decoy that cannot be read, since that
+// read is what would tell the two apart. Refused in the decoy session, which never reaches the real PIN.
 export async function savePin(pin: string): Promise<void> {
+  refuseInDecoy('changing the PIN')
   if (!validatePinFormat(pin)) {
-    throw new Error('invalid pin')
+    throw new InvalidPin()
+  }
+  if ((await readDecoy())?.pin === pin) {
+    throw new PinsMustDiffer()
   }
   await Keychain.setGenericPassword('pin', pin, {
     service: SERVICE,
     accessible: Keychain.ACCESSIBLE.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
   })
+}
+
+// Whether a decoy PIN is set. Rejects when the read fails; a caller deciding what to show or offer
+// counts that as yes.
+export async function hasDecoyPin(): Promise<boolean> {
+  return (await readDecoy()) !== null
+}
+
+// The wallet the decoy PIN opens, or null with no decoy. Rejects when the read fails.
+export async function decoyWalletId(): Promise<string | null> {
+  return (await readDecoy())?.wallet ?? null
+}
+
+// The rules that need the wallet list and the session (full session, real PIN typed) are decoy.ts's,
+// the only caller. This holds the ones that belong to the PINs alone. Refused in the decoy session before
+// the real PIN is read, since its refusal of a PIN equal to the real one would name the real PIN there;
+// that session changes its PIN through `changePinInDecoySession`, which counts the attempt.
+export async function saveDecoyPin(walletId: string, pin: string): Promise<void> {
+  refuseInDecoy('setting the decoy PIN')
+  if (!validatePinFormat(pin)) {
+    throw new InvalidPin()
+  }
+  if (!walletId) {
+    throw new Error('a decoy PIN needs a wallet')
+  }
+  if ((await readRealPin()) === pin) {
+    throw new PinsMustDiffer()
+  }
+  await writeDecoy(walletId, pin)
+}
+
+// The real PIN, for a rule that compares against it. Rejects with no PIN, which a decoy never stands
+// without, and when the read fails.
+async function readRealPin(): Promise<string> {
+  const real = await Keychain.getGenericPassword({ service: SERVICE })
+  if (real === false) {
+    throw new Error('a decoy PIN needs a PIN beside it')
+  }
+  return real.password
+}
+
+async function writeDecoy(walletId: string, pin: string): Promise<void> {
+  await Keychain.setGenericPassword(walletId, pin, {
+    service: DECOY_SERVICE,
+    accessible: Keychain.ACCESSIBLE.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+  })
+}
+
+// A change to a decoy that is not set.
+export class NoDecoyPin extends Error {
+  constructor() {
+    super('no decoy PIN is set')
+    this.name = 'NoDecoyPin'
+  }
+}
+
+// The decoy PIN kept, now opening another wallet, so the PIN never leaves this module.
+export async function moveDecoyPin(walletId: string): Promise<void> {
+  const decoy = await readDecoy()
+  if (decoy === null) {
+    throw new NoDecoyPin()
+  }
+  await saveDecoyPin(walletId, decoy.pin)
+}
+
+// Whether this is the decoy PIN, for a new real PIN that must differ from it. False with no decoy, and
+// rejects when the read fails.
+export async function isDecoyPin(pin: string): Promise<boolean> {
+  return (await readDecoy())?.pin === pin
+}
+
+export async function deleteDecoyPin(): Promise<void> {
+  await Keychain.resetGenericPassword({ service: DECOY_SERVICE })
 }
 
 export async function hasPin(): Promise<boolean> {
@@ -35,10 +144,23 @@ export async function deletePin(): Promise<void> {
 }
 
 // A comparison alone, for a PIN the app holds (the copy biometric unlock releases). A PIN typed on the
-// keypad goes through `enterPin`, which counts it.
+// keypad goes through `enterPin`, which counts it. The real PIN only, in either session. Uncounted, so
+// every caller reached in the decoy session with a PIN a person gave refuses before it gets here; the
+// callers are held by __tests__/decoyPin.test.ts.
 export async function verifyPin(pin: string): Promise<boolean> {
   const stored = await Keychain.getGenericPassword({ service: SERVICE })
   return stored !== false && stored.password === pin
+}
+
+// The PIN of the session in front, for a PIN the keypad has already checked and counted: the real one in
+// the full session, the decoy one in the decoy session.
+export async function verifyPinForSession(pin: string): Promise<boolean> {
+  const session = currentSession()
+  if (session.kind === 'full') {
+    return verifyPin(pin)
+  }
+  const decoy = await readDecoy()
+  return decoy !== null && decoy.wallet === session.wallet && decoy.pin === pin
 }
 
 // Wrong PINs typed in a row, kept beside the PIN so that closing the app forgets none of them. Six
@@ -101,9 +223,15 @@ async function resetFailures(): Promise<void> {
 }
 
 // For an unlock that did not go through the keypad. Waits for any check under way, which would
-// otherwise write its count over this clear.
+// otherwise write its count over this clear. Only a biometric in the full session proves the owner, so
+// the decoy session clears nothing.
 export function clearPinFailures(): Promise<void> {
-  return inTurn(resetFailures)
+  return inTurn(async () => {
+    if (currentSession().kind !== 'full') {
+      return
+    }
+    await resetFailures()
+  })
 }
 
 // The wait runs on the steady clock of this process, which Settings cannot move, never on the wall
@@ -127,8 +255,13 @@ export async function pinWaitLeft(): Promise<number> {
   return waitEnds === null ? 0 : Math.max(0, waitEnds - steadyNow())
 }
 
-// `waiting` marks a PIN refused unread because a wait runs, which says nothing about the PIN.
-export type PinEntry = { ok: true } | { ok: false; waitMs: number; waiting?: true }
+// `waiting` marks a PIN refused unread because a wait runs, which says nothing about the PIN. `opens` is
+// the session the PIN opens.
+export type PinEntry = { ok: true; opens: Session } | { ok: false; waitMs: number; waiting?: true }
+
+// 'either' takes the real PIN and the decoy PIN, as the lock does. 'session' takes only the PIN of the
+// session in front, and the other one counts as wrong, as any gate inside an open session does.
+export type PinAccept = 'either' | 'session'
 
 // The keypad's check. Refuses without comparing while a wait runs. Counts the attempt before it
 // compares, so a process ended between the two has still counted it, and clears the count on a match.
@@ -143,23 +276,104 @@ function inTurn<T>(step: () => Promise<T>): Promise<T> {
   return turn
 }
 
-export function enterPin(pin: string): Promise<PinEntry> {
-  return inTurn(() => checkPin(pin))
+export function enterPin(pin: string, accept: PinAccept = 'either'): Promise<PinEntry> {
+  return inTurn(() => checkPin(pin, accept))
 }
 
-async function checkPin(pin: string): Promise<PinEntry> {
+const sameSession = (a: Session, b: Session): boolean =>
+  a.kind === 'full' ? b.kind === 'full' : b.kind === 'decoy' && a.wallet === b.wallet
+
+// Only the real PIN proves the owner, so only it clears the count. The decoy PIN is known to whoever was
+// made to give it, and clearing on it would let them guess the real PIN between decoy unlocks with no
+// wait ever coming; it neither counts nor clears, the count going back to where it stood. A PIN the gate
+// refuses counts, whichever entry it matches.
+async function checkPin(pin: string, accept: PinAccept): Promise<PinEntry> {
   const left = await pinWaitLeft()
   if (left > 0) {
     return { ok: false, waitMs: left, waiting: true }
   }
-  const failures = (await readFailures()) + 1
+  const before = await readFailures()
+  const failures = before + 1
   await writeFailures(failures)
-  if (await verifyPin(pin)) {
-    // The process holds the cleared count whether or not the Keychain takes it.
-    await resetFailures().catch((err: unknown) => console.warn(`pin failures not cleared: ${reason(err)}`))
-    return { ok: true }
+  const opens = await sessionOf(pin)
+  if (opens !== null && (accept === 'either' || sameSession(opens, currentSession()))) {
+    if (opens.kind === 'decoy') {
+      await writeFailures(before)
+    } else {
+      // The process holds the cleared count whether or not the Keychain takes it.
+      await resetFailures().catch((err: unknown) => console.warn(`pin failures not cleared: ${reason(err)}`))
+    }
+    return { ok: true, opens }
   }
   const wait = waitAfter(failures)
   startWait(wait)
   return { ok: false, waitMs: wait }
+}
+
+// An act refused unread because a wait runs, which says nothing about the PIN it was given. PinScreen
+// reads it by name and draws the wait.
+export class PinWaitRunning extends Error {
+  constructor(readonly waitMs: number) {
+    super('a wait after wrong PINs runs')
+    this.name = 'PinWaitRunning'
+  }
+}
+
+// Change PIN in the decoy session, which rewrites the decoy entry alone. A new PIN equal to the real one
+// must not be told apart from any other, or each change would test one guess at the real PIN: it
+// resolves false and writes nothing, any other is written and resolves true. Either way it is one
+// attempt on the keypad's count, refused with PinWaitRunning while a wait runs, counted and its wait
+// started before the real PIN is read, in the same turn as every keypad check.
+export function changePinInDecoySession(pin: string): Promise<boolean> {
+  return inTurn(async () => {
+    const session = currentSession()
+    if (session.kind !== 'decoy') {
+      throw new Error('a change for the decoy session alone')
+    }
+    if (!validatePinFormat(pin)) {
+      throw new InvalidPin()
+    }
+    const left = await pinWaitLeft()
+    if (left > 0) {
+      throw new PinWaitRunning(left)
+    }
+    const failures = (await readFailures()) + 1
+    await writeFailures(failures)
+    startWait(waitAfter(failures))
+    if ((await readRealPin()) === pin) {
+      return false
+    }
+    await writeDecoy(session.wallet, pin)
+    return true
+  })
+}
+
+// The session a typed PIN opens, or null. Whoever watches the phone must not tell the decoy PIN from the
+// real one by what the check does, so every check reads both entries and compares both, and with a decoy
+// set it also asks whether the decoy wallet is listed and has its seed, whichever PIN was typed. A decoy
+// whose wallet is gone opens nothing. A real entry that cannot be read rejects, as before the decoy; a
+// decoy read that fails never stops the real PIN, and leaves any other PIN wrong.
+async function sessionOf(pin: string): Promise<Session | null> {
+  const [real, decoy] = await Promise.allSettled([Keychain.getGenericPassword({ service: SERVICE }), readDecoy()])
+  let decoyOpens: Session | null = null
+  if (decoy.status === 'rejected') {
+    console.warn(`decoy pin not read: ${reason(decoy.reason)}`)
+  } else if (decoy.value !== null) {
+    const typed = decoy.value.pin === pin
+    const usable = await decoyWalletUsable(decoy.value.wallet)
+    decoyOpens = typed && usable ? { kind: 'decoy', wallet: decoy.value.wallet } : null
+  }
+  if (real.status === 'rejected') {
+    throw real.reason
+  }
+  return real.value !== false && real.value.password === pin ? { kind: 'full' } : decoyOpens
+}
+
+// Both reads run every time and a failure of either answers no.
+async function decoyWalletUsable(wallet: string): Promise<boolean> {
+  const [listed, seed] = await Promise.allSettled([
+    loadAllWallets().then(reg => reg.wallets.some(w => w.id === wallet)),
+    hasSeedFor(wallet),
+  ])
+  return listed.status === 'fulfilled' && listed.value && seed.status === 'fulfilled' && seed.value
 }
