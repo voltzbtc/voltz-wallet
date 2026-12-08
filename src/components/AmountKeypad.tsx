@@ -3,7 +3,7 @@ import { View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { PadKey, padStyles } from './PadKey'
 import { TabIcon } from './TabIcon'
-import { colors } from '../theme'
+import { useColors } from '../hooks/useTheme'
 import { decimalMark } from '../wallet/fiat'
 import type { KeypadKey } from '../wallet/merchant'
 
@@ -20,6 +20,7 @@ type Props = {
 // and backspace. What a key does to the amount is merchant.ts's pressKey.
 export function AmountKeypad({ onKey, decimals, disabled = false }: Props): React.JSX.Element {
   const { t } = useTranslation()
+  const colors = useColors()
   return (
     <View
       style={padStyles.grid}

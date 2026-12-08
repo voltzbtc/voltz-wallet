@@ -9,7 +9,10 @@ import {
 } from '../src/wallet/spark'
 import { loadDollarMode, saveDollarMode } from '../src/wallet/settings'
 import { getActiveWalletId } from '../src/wallet/walletRegistry'
-import { colors } from '../src/theme'
+import { palettes } from '../src/theme'
+
+// The suite reads the dark palette, which every install opens in.
+const colors = palettes.dark
 
 // The callbacks are captured so each test drives reconnect and wallet switch. A connect callback
 // fires on registration when a wallet is connected, as the real onSparkConnected does.

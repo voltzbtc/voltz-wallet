@@ -2,7 +2,10 @@ import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
 import { AccessibilityInfo, Text } from 'react-native'
 import { Touch } from '../src/components/Touch'
-import { alpha, press, space, touch } from '../src/theme'
+import { alpha, palettes, press, space, touch } from '../src/theme'
+
+// The suite reads the dark palette, which every install opens in.
+const colors = palettes.dark
 
 // Answers both ways, and starts off. A double stuck on "not reduced" would let the reduced-motion
 // case pass against a component that never asked.
@@ -71,7 +74,7 @@ describe('what a finger changes', () => {
     // And a line that shrinks drags its neighbours visually, reading as the list moving rather than
     // as this one being pressed.
     const style = held(await render(base({ feedback: 'row' })))
-    expect(style.backgroundColor).toBe(press.row)
+    expect(style.backgroundColor).toBe(colors.surfaceVariant)
     expect(style.opacity).toBeUndefined()
     expect(style.transform).toBeUndefined()
   })
@@ -163,7 +166,7 @@ describe('what every target inherits without asking', () => {
   // shrink a list row, which its own comment says never to do.
   it('defaults to row, since most targets are a line in a list', async () => {
     const style = held(await render(base()))
-    expect(style.backgroundColor).toBe(press.row)
+    expect(style.backgroundColor).toBe(colors.surfaceVariant)
     expect(style.transform).toBeUndefined()
   })
 
@@ -175,7 +178,7 @@ describe('what every target inherits without asking', () => {
       base({ feedback: 'row', style: { backgroundColor: 'rebeccapurple' } }),
     )
     expect(resting(tree).backgroundColor).toBe('rebeccapurple')
-    expect(held(tree).backgroundColor).toBe(press.row)
+    expect(held(tree).backgroundColor).toBe(colors.surfaceVariant)
   })
 
   it('is 44 on both axes, since the rule is 44 by 44', async () => {

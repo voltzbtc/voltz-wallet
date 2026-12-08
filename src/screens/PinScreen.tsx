@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Animated, StyleSheet, View } from 'react-native'
+import { Animated, View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { clearPinFailures, enterPin, pinWaitLeft, type PinAccept, type PinEntry } from '../wallet/pin'
 import type { Session } from '../wallet/session'
@@ -18,9 +18,10 @@ import { GradientButton } from '../components/GradientButton'
 import { Touch } from '../components/Touch'
 import { Txt } from '../components/Txt'
 import { useAccent } from '../wallet/dollarMode'
-import { colors, font, motion, radius, space, touch } from '../theme'
+import { font, motion, radius, space, touch } from '../theme'
 import { useAnnounced } from '../hooks/useAnnounced'
 import { useReduceMotion } from '../hooks/useReduceMotion'
+import { makeStyles, useColors } from '../hooks/useTheme'
 
 const PIN_LENGTH = 6
 // One dot's turn after a biometric success, so the six and the step after them take motion.fast.
@@ -62,7 +63,10 @@ type Props =
       onForgot?: () => void
     }
 
+// Format and storage logic lives in wallet/pin.ts.
 export function PinScreen(props: Props): React.JSX.Element {
+  const styles = useStyles()
+  const colors = useColors()
   const { t, i18n } = useTranslation()
   // Orange outside DollarModeProvider, which is where the boot lock and onboarding draw this screen.
   const { accent } = useAccent()
@@ -408,7 +412,7 @@ export function PinScreen(props: Props): React.JSX.Element {
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   container: {
     flex: 1,
     backgroundColor: colors.background,
@@ -458,4 +462,4 @@ const styles = StyleSheet.create({
     marginTop: space.md,
     minHeight: touch.min,
   },
-})
+}))

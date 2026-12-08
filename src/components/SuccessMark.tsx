@@ -2,9 +2,10 @@ import React, { useEffect, useRef } from 'react'
 import { Animated, StyleSheet } from 'react-native'
 import { useAccent } from '../wallet/dollarMode'
 import { useReduceMotion } from '../hooks/useReduceMotion'
-import { colors, motion, radius, space } from '../theme'
+import { motion, radius, space } from '../theme'
 import { animateTo } from './animateTo'
 import { TabIcon } from './TabIcon'
+import { useColors } from '../hooks/useTheme'
 
 // The disc and the mark of the received overlay's badge, so a step that ends well says it in the
 // look a payment already taught: a 48 mark with 24 around it is the badge's 96.
@@ -15,7 +16,8 @@ const FROM_SCALE = 0.6
 // A done step's mark: a check on a disc of the accent, grown in as it arrives. With reduced motion
 // it only fades. Decorative, since the title beside it says what happened.
 export function SuccessMark(): React.JSX.Element {
-  const { accent } = useAccent()
+  const colors = useColors()
+  const { fill } = useAccent()
   const reduced = useReduceMotion()
   const opacity = useRef(new Animated.Value(0)).current
   const scale = useRef(new Animated.Value(FROM_SCALE)).current
@@ -32,7 +34,7 @@ export function SuccessMark(): React.JSX.Element {
       accessibilityElementsHidden
       style={[
         styles.disc,
-        { backgroundColor: accent, opacity },
+        { backgroundColor: fill, opacity },
         !reduced && { transform: [{ scale }] },
       ]}>
       <TabIcon name="check" color={colors.onPrimary} size={MARK} strokeWidth={MARK_STROKE} />

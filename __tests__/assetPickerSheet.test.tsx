@@ -182,10 +182,10 @@ function markedRows(tree: ReactTestRenderer.ReactTestRenderer): { checked: strin
 test('marks the current choice, and only that row, with the check and the selected state', () => {
   const tree = render(jest.fn(), 'b'.repeat(64))
   expect(markedRows(tree)).toEqual({ checked: ['USDB'], selected: ['USDB'] })
-  // Drawn in the accent, which outside dollar mode is the orange.
+  // Drawn in the accent's ink, which outside dollar mode is the orange.
   const { TabIcon } = require('../src/components/TabIcon')
   const check = tree.root.findAllByType(TabIcon).find(icon => icon.props.name === 'check')
-  expect(check?.props.color).toBe(require('../src/theme').colors.primary)
+  expect(check?.props.color).toBe(require('../src/theme').palettes.dark.primaryInk)
 })
 
 test('marks nothing while nothing is chosen, or when the choice is not in the list', () => {

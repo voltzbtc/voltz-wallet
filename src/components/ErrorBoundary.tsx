@@ -1,9 +1,10 @@
 import React from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import { Text } from './Text'
 import i18n from 'i18next'
-import { colors, font, radius, space, touch } from '../theme'
+import { font, radius, space, touch } from '../theme'
 import { leadingText } from '../i18n/direction'
+import { makeStyles } from '../hooks/useTheme'
 
 type Props = { children: React.ReactNode }
 type State = { failed: boolean }
@@ -40,28 +41,34 @@ export class ErrorBoundary extends React.Component<Props, State> {
     if (!this.state.failed) {
       return this.props.children
     }
-    return (
-      <View style={styles.screen} accessibilityRole="alert">
-        <Text style={[leadingText(), styles.title]}>
-          {say('errors.crashTitle', 'Something broke')}
-        </Text>
-        <Text style={[leadingText(), styles.body]}>
-          {say(
-            'errors.crashBody',
-            'Your wallet and your money are untouched. Your recovery phrase never leaves this device.',
-          )}
-        </Text>
-        <Pressable
-          onPress={() => this.setState({ failed: false })}
-          accessibilityRole="button"
-          style={({ pressed }) => [styles.retry, pressed && styles.retryPressed]}>
-          <Text style={[leadingText(), styles.retryText]}>
-            {say('errors.crashRetry', 'Try again')}
-          </Text>
-        </Pressable>
-      </View>
-    )
+    return <CrashScreen onRetry={() => this.setState({ failed: false })} />
   }
+}
+
+// A function component, so the recovery screen reads the theme in front like every other screen.
+function CrashScreen({ onRetry }: { onRetry: () => void }): React.JSX.Element {
+  const styles = useStyles()
+  return (
+    <View style={styles.screen} accessibilityRole="alert">
+      <Text style={[leadingText(), styles.title]}>
+        {say('errors.crashTitle', 'Something broke')}
+      </Text>
+      <Text style={[leadingText(), styles.body]}>
+        {say(
+          'errors.crashBody',
+          'Your wallet and your money are untouched. Your recovery phrase never leaves this device.',
+        )}
+      </Text>
+      <Pressable
+        onPress={onRetry}
+        accessibilityRole="button"
+        style={({ pressed }) => [styles.retry, pressed && styles.retryPressed]}>
+        <Text style={[leadingText(), styles.retryText]}>
+          {say('errors.crashRetry', 'Try again')}
+        </Text>
+      </Pressable>
+    </View>
+  )
 }
 
 // Translated, but never dependent on translation working. A boundary that throws while rendering its
@@ -76,7 +83,7 @@ function say(key: string, fallback: string): string {
   }
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   screen: {
     flex: 1,
     backgroundColor: colors.background,
@@ -113,4 +120,4 @@ const styles = StyleSheet.create({
     ...font.family.semibold,
     textAlign: 'center',
   },
-})
+}))

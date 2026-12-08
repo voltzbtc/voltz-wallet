@@ -22,7 +22,10 @@ import { Sheet } from '../src/components/Sheet'
 import { answerQuestion, question } from './support/question'
 import { Card } from '../src/components/Card'
 import { Skeleton } from '../src/components/Skeleton'
-import { colors, font, radius } from '../src/theme'
+import { font, palettes, radius } from '../src/theme'
+
+// The suite reads the dark palette, which every install opens in.
+const colors = palettes.dark
 
 const mockNavigate = jest.fn()
 const mockPopTo = jest.fn()

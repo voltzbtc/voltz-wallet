@@ -37,7 +37,8 @@ import { resolveDefaultFiat, deviceDateTimePrefs } from '../wallet/deviceLocale'
 import { decimalMark, fiatAffixes, fiatFractionSize, formatFiat, type FiatCurrency } from '../wallet/fiat'
 import { formatTime } from '../wallet/history'
 import type { RootStackParamList } from '../navigation/RootNavigator'
-import { colors, font, radius, rhythm, space } from '../theme'
+import { font, radius, rhythm, space } from '../theme'
+import { useColors } from '../hooks/useTheme'
 
 // The longest the screen goes between two reads while a change waits.
 const REREAD_MS = 60_000
@@ -148,6 +149,7 @@ async function readShown(): Promise<Shown> {
 // focus, on a return to the front, and on a timer while a change waits; the times it shows are the
 // wall clock's, for reading only, while the wait itself runs on the boot clock (streetGuard.ts).
 export function StreetProtectionScreen(): React.JSX.Element {
+  const colors = useColors()
   const { t, i18n } = useTranslation()
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>()
   const prefs = useMemo(() => deviceDateTimePrefs(), [])

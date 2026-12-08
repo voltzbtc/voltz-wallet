@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { AccessibilityInfo, Modal, Pressable, StyleSheet, View } from 'react-native'
+import { AccessibilityInfo, Modal, Pressable, View } from 'react-native'
 import { Text, useFontScale } from './Text'
 import { Txt } from './Txt'
 import { Figure } from './Amount'
@@ -17,11 +17,12 @@ import Animated, {
 import Svg, { G, Path } from 'react-native-svg'
 import { useTranslation } from 'react-i18next'
 import { useAccent } from '../wallet/dollarMode'
-import { colors, font, radius, space } from '../theme'
+import { font, radius, space } from '../theme'
 import { useReduceMotion } from '../hooks/useReduceMotion'
 import { useCloseOnLock } from './UnderLock'
 import { Ring } from './Ring'
 import { leadingText } from '../i18n/direction'
+import { makeStyles, useColors } from '../hooks/useTheme'
 
 const AnimatedPath = Animated.createAnimatedComponent(Path)
 
@@ -72,9 +73,11 @@ export function ReceivedOverlay({
   pending,
   onDone,
 }: Props): React.JSX.Element {
+  const styles = useStyles()
+  const colors = useColors()
   const { t } = useTranslation()
   const fontScale = useFontScale()
-  const { accent } = useAccent()
+  const { accent, fill } = useAccent()
   // With reduced motion the same pieces only fade, on the same timing: the ring keeps its size, the
   // badge and the amount do not grow or rise, and the bolt and the check are drawn whole. A style sets
   // the same keys either way, since a key it stops setting keeps its last value on the view.
@@ -287,11 +290,11 @@ export function ReceivedOverlay({
           <Animated.View style={[styles.icon, boltStyle]}>
             <Svg width={72} height={92} viewBox="235.9 -4 251.5 359.2">
               <G transform="translate(-9.4604788,-703.98137)">
-                <AnimatedPath d={BOLT_D} fill={accent} animatedProps={boltFillProps} />
+                <AnimatedPath d={BOLT_D} fill={fill} animatedProps={boltFillProps} />
                 <AnimatedPath
                   d={BOLT_D}
                   fill="none"
-                  stroke={accent}
+                  stroke={fill}
                   strokeWidth={8}
                   strokeLinejoin="round"
                   strokeLinecap="round"
@@ -318,7 +321,7 @@ export function ReceivedOverlay({
           ) : (
             <Animated.View
               testID="overlay-check"
-              style={[styles.icon, styles.badge, badgeStyle, { backgroundColor: accent }]}>
+              style={[styles.icon, styles.badge, badgeStyle, { backgroundColor: fill }]}>
               <Svg width={52} height={52} viewBox="0 0 52 52">
                 <AnimatedPath
                   d="M14 27 L23 36 L39 17"
@@ -392,7 +395,7 @@ const RING_SIZE = 120
 const ICON_SLOT = 96
 const RING_WIDTH = 2
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   scrim: {
     position: 'absolute',
     top: 0,
@@ -479,4 +482,4 @@ const styles = StyleSheet.create({
   pendingText: {
     textAlign: 'center',
   },
-})
+}))

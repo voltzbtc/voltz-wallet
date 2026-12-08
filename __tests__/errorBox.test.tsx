@@ -3,7 +3,10 @@ import ReactTestRenderer from 'react-test-renderer'
 import { AccessibilityInfo, StyleSheet, Text, View, type ViewStyle } from 'react-native'
 import { ErrorBox } from '../src/components/ErrorBox'
 import { Txt } from '../src/components/Txt'
-import { colors, font, space } from '../src/theme'
+import { font, palettes, space } from '../src/theme'
+
+// The suite reads the dark palette, which every install opens in.
+const colors = palettes.dark
 
 function render(message: string | null, style?: ViewStyle): ReactTestRenderer.ReactTestRenderer {
   let tree!: ReactTestRenderer.ReactTestRenderer

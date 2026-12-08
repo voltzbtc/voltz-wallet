@@ -4,7 +4,10 @@ import { StyleSheet, Text, View } from 'react-native'
 import { LiquidGlassView } from '@callstack/liquid-glass'
 import { Card } from '../src/components/Card'
 import { GlassCard } from '../src/components/GlassCard'
-import { colors, space } from '../src/theme'
+import { palettes, space } from '../src/theme'
+
+// The suite reads the dark palette, which every install opens in.
+const colors = palettes.dark
 
 // Reported as supported, as on iOS 26, where the material would show if the card took it.
 jest.mock('@callstack/liquid-glass', () => ({

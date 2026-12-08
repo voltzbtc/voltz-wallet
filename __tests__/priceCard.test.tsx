@@ -7,9 +7,12 @@ import { Path } from 'react-native-svg'
 import '../src/i18n'
 import { PriceCard } from '../src/components/PriceCard'
 import type { PricePoint } from '../src/wallet/price'
-import { colors } from '../src/theme'
+import { palettes } from '../src/theme'
 import { getCurrencies } from 'react-native-localize'
 import { setLocalCurrency } from '../src/wallet/fiat'
+
+// The suite reads the dark palette, which every install opens in.
+const colors = palettes.dark
 
 // Labels come from the app fallback locale (en-US) while dates follow the prefs passed in.
 const prefs = { locale: 'pt-BR', use24Hour: true }

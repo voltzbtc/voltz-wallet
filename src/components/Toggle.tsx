@@ -3,7 +3,7 @@ import React from 'react'
 // eslint-disable-next-line no-restricted-imports
 import { Switch } from 'react-native'
 import { useAccent } from '../wallet/dollarMode'
-import { colors } from '../theme'
+import { useColors } from '../hooks/useTheme'
 
 type Props = {
   value: boolean
@@ -17,6 +17,7 @@ type Props = {
 // paints it the theme's teal when on. The track takes the wallet's accent when on, and when off the
 // raised fill, the step that stays visible on a card.
 export function Toggle({ value, onValueChange, disabled, accessibilityLabel }: Props): React.JSX.Element {
+  const colors = useColors()
   const { accent } = useAccent()
   return (
     <Switch

@@ -4,13 +4,14 @@ import { TabIcon } from './TabIcon'
 import { Touch } from './Touch'
 import { Row } from './Row'
 import { Txt } from './Txt'
-import { colors } from '../theme'
+import { useColors } from '../hooks/useTheme'
 
 type Props = { label: string; children: React.ReactNode }
 
 // Closed by default, so what only some readers need stays one tap away instead of in everyone's way.
 // The state lives here, and a parent resets it by keying the fold to what it shows.
 export function DetailsFold({ label, children }: Props): React.JSX.Element {
+  const colors = useColors()
   const [open, setOpen] = useState(false)
   return (
     <View>

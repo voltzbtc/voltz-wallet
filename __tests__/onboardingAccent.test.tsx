@@ -4,13 +4,16 @@ import { View } from 'react-native'
 import '../src/i18n'
 import { DiceScreen } from '../src/screens/DiceScreen'
 import { ImportScreen } from '../src/screens/ImportScreen'
-import { colors } from '../src/theme'
+import { palettes } from '../src/theme'
+
+// The suite reads the dark palette, which every install opens in.
+const colors = palettes.dark
 
 // Add wallet draws these steps inside the navigator, where the accent is green while the dollar
 // wallet is on.
 jest.mock('../src/wallet/dollarMode', () => {
   const theme = jest.requireActual('../src/theme')
-  return { useAccent: () => ({ accent: theme.colors.dollar, gradient: theme.gradients.dollar }) }
+  return { useAccent: () => ({ accent: theme.palettes.dark.dollar, fill: theme.palettes.dark.dollar, gradient: theme.gradients.dollar }) }
 })
 
 const flat = (style: unknown): Record<string, unknown> =>

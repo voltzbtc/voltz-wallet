@@ -2,7 +2,7 @@ import React from 'react'
 import { StyleSheet, View } from 'react-native'
 import type { SvgProps } from 'react-native-svg'
 import { TabIcon } from './TabIcon'
-import { colors, radius } from '../theme'
+import { radius } from '../theme'
 
 // Bundled SVGs from flag-icons, because Android has no flag-emoji glyph and renders one as two
 // letters. Every ISO 3166-1 alpha-2 country ships so any currency the SDK returns has a flag.
@@ -263,6 +263,7 @@ import YT from '../assets/flags/yt.svg'
 import ZA from '../assets/flags/za.svg'
 import ZM from '../assets/flags/zm.svg'
 import ZW from '../assets/flags/zw.svg'
+import { useTheme } from '../hooks/useTheme'
 
 const FLAGS: Record<string, React.FC<SvgProps>> = {
   AD, AE, AF, AG, AI, AL, AM, AO, AQ, AR, AS, AT, 
@@ -294,14 +295,26 @@ type Props = { country?: string | null; size?: number }
 // A single flag can run to hundreds of react-native-svg nodes, and every keystroke in the currency
 // picker re-renders the list, so without memo each visible flag rebuilds its whole tree.
 export const Flag = React.memo(function FlagBadge({ country, size = 22 }: Props): React.JSX.Element {
+  const { colors, imageWellInset: inset } = useTheme()
   const Svg = country ? FLAGS[country.toUpperCase()] : undefined
   if (!Svg) {
     return <TabIcon name="globe" color={colors.textSecondary} size={size} />
   }
   const height = Math.round(size * 0.75)
+  if (inset === 0) {
+    return (
+      <View style={[styles.frame, { width: size, height }]}>
+        <Svg width={size} height={height} />
+      </View>
+    )
+  }
+  // On a light ground a white stripe at the edge of a flag melts into the page, so the flag sits in a
+  // grey well the same size, inset all round, with the corner of the art concentric with the well's.
   return (
-    <View style={[styles.frame, { width: size, height }]}>
-      <Svg width={size} height={height} />
+    <View style={[styles.frame, { width: size, height, padding: inset, backgroundColor: colors.imageWell }]}>
+      <View style={[styles.art, { borderRadius: radius.sm - inset }]}>
+        <Svg width={size - 2 * inset} height={height - 2 * inset} />
+      </View>
     </View>
   )
 })
@@ -309,6 +322,10 @@ export const Flag = React.memo(function FlagBadge({ country, size = 22 }: Props)
 const styles = StyleSheet.create({
   frame: {
     borderRadius: radius.sm,
+    borderCurve: 'continuous',
+    overflow: 'hidden',
+  },
+  art: {
     borderCurve: 'continuous',
     overflow: 'hidden',
   },

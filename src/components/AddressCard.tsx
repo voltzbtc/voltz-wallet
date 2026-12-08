@@ -1,6 +1,6 @@
 import React, { forwardRef } from 'react'
 import Svg, { G, Path, Rect, Text as SvgText } from 'react-native-svg'
-import { colors, font, radius, space } from '../theme'
+import { font, palettes, radius, space } from '../theme'
 import { CARD_SIZE, cardAddressFontSize, cardQrPath } from '../wallet/addressCard'
 import { BOLT_D, GROUP_TRANSLATE, LETTERS_D, VB_H, VB_W } from './wordmark'
 
@@ -37,6 +37,8 @@ export const AddressCard = forwardRef<Svg, Props>(function DrawnCard(
   { address, qrValue, invite, size, label },
   ref,
 ) {
+  // An image that leaves the app, drawn the same whatever the theme of the phone that made it.
+  const colors = palettes.dark
   const addressSize = cardAddressFontSize(address, CARD_SIZE - PAD * 2, ADDRESS_MAX)
   return (
     <Svg

@@ -1,11 +1,13 @@
 import React from 'react'
-import { StyleSheet, View } from 'react-native'
+import { View } from 'react-native'
 import { Skeleton } from './Skeleton'
 import { CARD_HEIGHT } from './WalletList'
-import { colors, font, radius, space } from '../theme'
+import { font, radius, space } from '../theme'
+import { makeStyles } from '../hooks/useTheme'
 
 // The design system bans ActivityIndicator, so even these short waits use a skeleton.
 export function WalletRowsSkeleton({ count = 3 }: { count?: number }): React.JSX.Element {
+  const styles = useStyles()
   return (
     <View style={styles.wrap}>
       {Array.from({ length: count }, (_, i) => (
@@ -21,7 +23,7 @@ export function WalletRowsSkeleton({ count = 3 }: { count?: number }): React.JSX
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   wrap: {
     flex: 1,
     backgroundColor: colors.background,
@@ -42,4 +44,4 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: space.xs,
   },
-})
+}))

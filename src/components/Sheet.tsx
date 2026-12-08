@@ -7,7 +7,6 @@ import {
   PanResponder,
   Platform,
   Pressable,
-  StyleSheet,
   View,
   type StyleProp,
   type ViewStyle,
@@ -15,7 +14,8 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useReduceMotion } from '../hooks/useReduceMotion'
 import { useCloseOnLock } from './UnderLock'
-import { colors, radius, space } from '../theme'
+import { radius, space } from '../theme'
+import { makeStyles } from '../hooks/useTheme'
 
 type Props = {
   visible: boolean
@@ -97,6 +97,7 @@ export function Sheet({
   onDismiss,
   style,
 }: Props): React.JSX.Element {
+  const styles = useStyles()
   const insets = useSafeAreaInsets()
   const keyboardHidAt = useRef(0)
   // The keyboard's top edge while it is up in a sheet with a field, and null while it is down.
@@ -257,7 +258,7 @@ export function Sheet({
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   fill: { flex: 1 },
   backdrop: { flex: 1, backgroundColor: colors.scrim },
   sheet: {
@@ -284,4 +285,4 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     backgroundColor: colors.surfaceRaised,
   },
-})
+}))

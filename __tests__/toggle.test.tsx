@@ -2,7 +2,10 @@ import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
 import { Switch } from 'react-native'
 import { Toggle } from '../src/components/Toggle'
-import { colors } from '../src/theme'
+import { palettes } from '../src/theme'
+
+// The suite reads the dark palette, which every install opens in.
+const colors = palettes.dark
 
 let mockAccent: string = colors.primary
 jest.mock('../src/wallet/dollarMode', () => ({ useAccent: () => ({ accent: mockAccent }) }))

@@ -5,11 +5,14 @@ import { StyleSheet } from 'react-native'
 import ReactTestRenderer from 'react-test-renderer'
 import { GradientButton } from '../src/components/GradientButton'
 import { Ring } from '../src/components/Ring'
-import { colors, gradients } from '../src/theme'
+import { gradients, palettes } from '../src/theme'
+
+// The suite reads the dark palette, which every install opens in.
+const colors = palettes.dark
 
 jest.mock('../src/wallet/dollarMode', () => {
   const theme = require('../src/theme')
-  return { useAccent: () => ({ accent: theme.colors.primary, gradient: theme.gradients.primary }) }
+  return { useAccent: () => ({ accent: theme.palettes.dark.primary, fill: theme.palettes.dark.primary, gradient: theme.gradients.primary }) }
 })
 
 // WCAG 2.2 relative luminance and contrast ratio, as softPairs.test.ts computes them.
@@ -52,10 +55,11 @@ it('would refuse the white the orange used to carry', () => {
 // onDanger, spinnerTrack), which keeps the switch's thumb and the red badges white.
 //
 // `button` is an icon handed to a primary GradientButton, which the scan below checks it is.
-// `accent` is a mark on a view filled with the accent, the nearest fill written before it.
+// `fill` is a mark on a view filled with the accent's fill (useAccent), the nearest fill written
+// before it. The accent's ink is for text and marks on the page, and darkens in the light theme.
 // `self` is GradientButton, which gates its own uses to the primary variant, held by the render
 // tests at the end.
-const SITES: Record<string, { uses: number; on: 'button' | 'accent' | 'self' }> = {
+const SITES: Record<string, { uses: number; on: 'button' | 'fill' | 'self' }> = {
   'src/components/GradientButton.tsx': { uses: 3, on: 'self' },
   'src/components/AddressShareSheet.tsx': { uses: 1, on: 'button' },
   'src/components/ReceiptShare.tsx': { uses: 1, on: 'button' },
@@ -68,9 +72,9 @@ const SITES: Record<string, { uses: number; on: 'button' | 'accent' | 'self' }> 
   'src/screens/RefundDepositScreen.tsx': { uses: 1, on: 'button' },
   'src/screens/EmergencyExitScreen.tsx': { uses: 2, on: 'button' },
   'src/screens/StreetProtectionScreen.tsx': { uses: 1, on: 'button' },
-  'src/components/CheckBox.tsx': { uses: 1, on: 'accent' },
-  'src/components/SuccessMark.tsx': { uses: 1, on: 'accent' },
-  'src/components/ReceivedOverlay.tsx': { uses: 1, on: 'accent' },
+  'src/components/CheckBox.tsx': { uses: 1, on: 'fill' },
+  'src/components/SuccessMark.tsx': { uses: 1, on: 'fill' },
+  'src/components/ReceivedOverlay.tsx': { uses: 1, on: 'fill' },
 }
 
 const ROOT = join(__dirname, '..')
@@ -117,14 +121,14 @@ it.each(Object.keys(SITES).filter(file => SITES[file]!.on === 'button'))(
   },
 )
 
-it.each(Object.keys(SITES).filter(file => SITES[file]!.on === 'accent'))(
+it.each(Object.keys(SITES).filter(file => SITES[file]!.on === 'fill'))(
   'draws each onPrimary mark in %s on a view filled with the accent',
   file => {
     const text = read(file)
     for (const at of offsets(text)) {
       const before = text.slice(0, at)
       const fills = [...before.matchAll(/backgroundColor: ([\w.]+)/g)]
-      expect(fills.at(-1)?.[1]).toBe('accent')
+      expect(fills.at(-1)?.[1]).toBe('fill')
     }
   },
 )

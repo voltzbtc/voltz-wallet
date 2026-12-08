@@ -3,11 +3,14 @@ import ReactTestRenderer from 'react-test-renderer'
 import { Text, View } from 'react-native'
 import { Amount, Figure } from '../src/components/Amount'
 import { roles as txt } from '../src/components/Txt'
-import { colors, font, space } from '../src/theme'
+import { font, palettes, space } from '../src/theme'
+
+// The suite reads the dark palette, which every install opens in.
+const colors = palettes.dark
 
 // The hex is written out rather than imported: a jest mock factory cannot reach any variable from
 // the module scope, and nothing here asserts on this value.
-jest.mock('../src/wallet/dollarMode', () => ({ useAccent: () => ({ accent: '#ff7a00' }) }))
+jest.mock('../src/wallet/dollarMode', () => ({ useAccent: () => ({ accent: '#ff7a00', fill: '#ff7a00' }) }))
 
 function render(node: React.JSX.Element): ReactTestRenderer.ReactTestRenderer {
   let tree!: ReactTestRenderer.ReactTestRenderer

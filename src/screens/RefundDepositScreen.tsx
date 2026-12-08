@@ -42,7 +42,8 @@ import { Skeleton } from '../components/Skeleton'
 import { TabIcon } from '../components/TabIcon'
 import { Touch } from '../components/Touch'
 import { Txt } from '../components/Txt'
-import { colors, font, radius, rhythm, space, touch } from '../theme'
+import { font, radius, rhythm, space, touch } from '../theme'
+import { useColors } from '../hooks/useTheme'
 
 type Phase =
   | { name: 'loading' }
@@ -77,6 +78,7 @@ const defaultSpeed = (options: RefundTier[]): OnchainSpeed =>
 // Sends one deposit back to a Bitcoin address. The figure confirmed is what arrives, so the fee is fixed
 // at review and travels to the SDK unchanged, with no second read of the rates in between.
 export function RefundDepositScreen(): React.JSX.Element {
+  const colors = useColors()
   const { t } = useTranslation()
   const navigation = useNavigation()
   const { txid, vout } = useRoute<RouteProp<RootStackParamList, 'RefundDeposit'>>().params

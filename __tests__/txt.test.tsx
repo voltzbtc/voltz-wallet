@@ -1,8 +1,12 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
 import { Text } from 'react-native'
-import { Txt, roles, tones, type Role, type Tone } from '../src/components/Txt'
-import { colors, font } from '../src/theme'
+import { Txt, roles, useTones, type Role, type Tone } from '../src/components/Txt'
+import { readInTheme } from './support/themeHook'
+import { font, palettes } from '../src/theme'
+
+// The suite reads the dark palette, which every install opens in.
+const colors = palettes.dark
 
 // Prefixed `mock` because a jest mock factory cannot reach any other outer variable, and it answers
 // both ways: fixed on the orange, the dollar-wallet case would pass against a component never asking.
@@ -26,6 +30,7 @@ const drawn = (tree: ReactTestRenderer.ReactTestRenderer) =>
   flat(tree.root.findAllByType(Text)[0]!.props.style)
 
 const ROLES = Object.keys(roles) as Role[]
+const tones = readInTheme(useTones)
 const TONES = Object.keys(tones) as Tone[]
 
 beforeEach(() => {

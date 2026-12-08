@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { AccessibilityInfo, AppState, Keyboard, Platform, StyleSheet, View } from 'react-native'
+import { AccessibilityInfo, AppState, Keyboard, Platform, View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import {
   useFocusEffect,
@@ -88,7 +88,7 @@ import { resolveDisplayCurrency } from '../wallet/fiatDisplay'
 import { AmountSheet, type Denom } from '../components/AmountSheet'
 import { AssetIcon } from '../components/AssetIcon'
 import { AssetPickerSheet, type PickerItem } from '../components/AssetPickerSheet'
-import { receiveStyles } from '../components/receiveStyles'
+import { useReceiveStyles } from '../components/receiveStyles'
 import { SectionLabel } from '../components/SectionLabel'
 import { joinLabels } from '../i18n/join'
 import { coinIconId } from '../components/stableLogos'
@@ -118,7 +118,7 @@ import { ErrorBox } from '../components/ErrorBox'
 import { ReviewNote } from '../components/ReviewNote'
 import { ChunkedAddress } from '../components/ChunkedAddress'
 import type { RootStackParamList } from '../navigation/RootNavigator'
-import { colors, dividerTop, font, radius, rhythm, space, touch } from '../theme'
+import { dividerTop, font, radius, rhythm, space, touch } from '../theme'
 import { useAccent, useDollarMode } from '../wallet/dollarMode'
 import { dollarsOfSats, formatSmallFiat } from '../wallet/assets'
 import { contactKey, matchContacts } from '../wallet/history'
@@ -137,6 +137,7 @@ import { Screen } from '../components/Screen'
 import { Field } from '../components/Field'
 import { Touch } from '../components/Touch'
 import { noticeTitle, tokenUnit, type NoticeRail } from '../wallet/paymentNotice'
+import { makeStyles, useColors } from '../hooks/useTheme'
 
 type Nav = NativeStackNavigationProp<RootStackParamList, 'Send'>
 
@@ -227,6 +228,8 @@ function bip353Heading(name: string): string {
 }
 
 export function SendSpark(): React.JSX.Element {
+  const styles = useStyles()
+  const colors = useColors()
   const { t, i18n } = useTranslation()
   const { accent } = useAccent()
   const dollarMode = useDollarMode()
@@ -2392,6 +2395,8 @@ function ChoiceRow({
   accessibilityLabel: string
   onPress: () => void
 }): React.JSX.Element {
+  const receiveStyles = useReceiveStyles()
+  const colors = useColors()
   const { t } = useTranslation()
   // The label replaces what the row draws, so it carries the choice before the action, as Receive's
   // picker row does. A row with nothing chosen yet shows the action as its value, said once.
@@ -2453,6 +2458,7 @@ function PlainReview({
   dollar?: DollarReview
   usdRate?: number
 }): React.JSX.Element {
+  const styles = useStyles()
   const { t } = useTranslation()
   const [unitChoice, setUnitChoice] = useState<'dollars' | 'sats'>('dollars')
   const dollars = dollar !== undefined && unitChoice === 'dollars' ? dollar : undefined
@@ -2742,6 +2748,7 @@ function ConversionRows({
   asset: SparkConvertAsset
   usdRate?: number
 }): React.JSX.Element {
+  const styles = useStyles()
   const { t } = useTranslation()
   const cost =
     usdRate !== undefined
@@ -2808,6 +2815,7 @@ function CrossChainReview({
   offers: SparkCrossChainQuote[]
   onPickOffer: (offer: SparkCrossChainQuote) => void
 }): React.JSX.Element {
+  const styles = useStyles()
   const { t } = useTranslation()
   const { accent } = useAccent()
   const direct = quote.source === 'usdb'
@@ -3015,6 +3023,9 @@ function CrossChainReview({
 // A contract is compared character by character against an explorer, so it reads and copies whole.
 // The line under it is always there, so a copy changes its words and moves nothing.
 function ContractCopy({ contract }: { contract: string }): React.JSX.Element {
+  const receiveStyles = useReceiveStyles()
+  const styles = useStyles()
+  const colors = useColors()
   const { t } = useTranslation()
   const { accent } = useAccent()
   const [copied, setCopied] = useState(false)
@@ -3053,7 +3064,7 @@ function ContractCopy({ contract }: { contract: string }): React.JSX.Element {
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   reviewUnit: {
     alignSelf: 'stretch',
     marginTop: space.md,
@@ -3159,7 +3170,7 @@ const styles = StyleSheet.create({
   },
   // The hairline every list divider takes, so the review's rows split like the rest of the app's.
   drowBorder: {
-    ...dividerTop,
+    ...dividerTop(colors),
   },
   speedRow: {
     paddingVertical: space.md,
@@ -3183,4 +3194,4 @@ const styles = StyleSheet.create({
   secondAction: {
     marginTop: space.md,
   },
-})
+}))

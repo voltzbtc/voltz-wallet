@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react'
-import { AccessibilityInfo, Animated, StyleSheet, View } from 'react-native'
+import { AccessibilityInfo, Animated, View } from 'react-native'
 import { Text } from './Text'
 import { Figure } from './Amount'
 import { FigureRow } from './FigureRow'
@@ -10,9 +10,10 @@ import type { HistoryAsset } from '../wallet/payment'
 import { noticeTitle, tokenUnit, type NoticeRail } from '../wallet/paymentNotice'
 import { useAccent } from '../wallet/dollarMode'
 import { localizeAmount } from '../wallet/fiat'
-import { colors, font, layer, motion, radius, space } from '../theme'
+import { font, layer, motion, radius, space } from '../theme'
 import { useReduceMotion } from '../hooks/useReduceMotion'
 import { useUnderLock } from './UnderLock'
+import { makeStyles } from '../hooks/useTheme'
 
 type Props = {
   visible: boolean
@@ -28,6 +29,7 @@ type Props = {
 // A nodeless Lightning receive clears through a swap and is not instant. This never shows a check,
 // which belongs to the moment the money lands.
 export function IncomingBanner({ visible, amountSat, asset, rail, dollars }: Props): React.JSX.Element | null {
+  const styles = useStyles()
   const { t } = useTranslation()
   const { accent } = useAccent()
   const insets = useSafeAreaInsets()
@@ -117,7 +119,7 @@ export function IncomingBanner({ visible, amountSat, asset, rail, dollars }: Pro
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   wrap: {
     position: 'absolute',
     left: 0,
@@ -142,10 +144,10 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: radius.full,
-    backgroundColor: colors.primary,
+    backgroundColor: colors.primaryInk,
   },
   unit: {
     color: colors.textSecondary,
     fontSize: font.size.sm,
   },
-})
+}))

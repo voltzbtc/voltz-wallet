@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { classifyWalletError, walletErrorKey } from '../wallet/errors'
-import { AccessibilityInfo, Share, StyleSheet, View } from 'react-native'
+import { AccessibilityInfo, Share, View } from 'react-native'
 import { useRoute, type RouteProp } from '@react-navigation/native'
 import { useTranslation } from 'react-i18next'
 import Clipboard from '@react-native-clipboard/clipboard'
@@ -81,7 +81,7 @@ import { formatDate } from '../wallet/history'
 import { deviceDateTimePrefs } from '../wallet/deviceLocale'
 import { formatSats } from '../wallet/amount'
 import type { RootStackParamList } from '../navigation/RootNavigator'
-import { colors, font, radius, rhythm, space, primarySoftSurface } from '../theme'
+import { font, radius, rhythm, space, primarySoftSurface } from '../theme'
 import { Txt } from '../components/Txt'
 import { Figure } from '../components/Amount'
 import { useAccent } from '../wallet/dollarMode'
@@ -93,6 +93,7 @@ import { Touch } from '../components/Touch'
 import { Row } from '../components/Row'
 import { Field } from '../components/Field'
 import { useAppActive } from '../hooks/useAppActive'
+import { makeStyles, useColors } from '../hooks/useTheme'
 
 // The customer brings a domain they already own; nothing here sells domains, so the whole target is
 // one DNS record, once.
@@ -184,6 +185,8 @@ function heardLeft(purchase: PendingPurchase, left: PurchaseLeft): (prev: Awaiti
 }
 
 export function UseMyDomainScreen(): React.JSX.Element {
+  const styles = useStyles()
+  const colors = useColors()
   const { t, i18n } = useTranslation()
   const mail = useSupportMail()
   // The domain being renewed, when there is one. Knowing it is what removes the first step: asking
@@ -2120,14 +2123,16 @@ const CHOSEN_MARK = 20
 // The check on the chosen place, since the fill alone would leave colour as the only sign of the
 // choice. It keeps the Bitcoin orange in dollar mode, as the fill under it does.
 function ChosenMark(): React.JSX.Element {
+  const styles = useStyles()
+  const colors = useColors()
   return (
     <View style={styles.chosenMark}>
-      <TabIcon name="check" color={colors.primary} size={CHOSEN_MARK} strokeWidth={2.5} />
+      <TabIcon name="check" color={colors.primaryInk} size={CHOSEN_MARK} strokeWidth={2.5} />
     </View>
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   // What belongs together sits at the group's 8, and each section and action sets itself apart.
   content: { gap: space.sm },
   section: { gap: space.sm, marginTop: rhythm.section - space.sm },
@@ -2142,7 +2147,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     borderCurve: 'continuous',
   },
-  choiceOn: primarySoftSurface,
+  choiceOn: primarySoftSurface(colors),
   chosenMark: {
     position: 'absolute',
     top: space.lg,
@@ -2155,4 +2160,4 @@ const styles = StyleSheet.create({
   error: {
     marginTop: space.md,
   },
-})
+}))

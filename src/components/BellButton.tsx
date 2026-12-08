@@ -6,11 +6,13 @@ import { useTranslation } from 'react-i18next'
 import { Touch } from './Touch'
 import { TabIcon } from './TabIcon'
 import type { RootStackParamList } from '../navigation/RootNavigator'
-import { colors, space } from '../theme'
+import { space } from '../theme'
+import { useColors } from '../hooks/useTheme'
 
 // The header's way to the notifications. On its own it sits on the content's gutter; inside a group of
 // header actions (`grouped`) the group carries the gutter.
 export function BellButton({ grouped = false }: { grouped?: boolean }): React.JSX.Element {
+  const colors = useColors()
   const { t } = useTranslation()
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>()
   return (

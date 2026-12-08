@@ -1,9 +1,9 @@
 import React, { useMemo, useRef, useState } from 'react'
-import { Animated, StyleSheet, View } from 'react-native'
+import { Animated, View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { isWordAt, optionsFor, pickPositions, wordsOf, type Question } from '../wallet/backup'
 import { useAccent } from '../wallet/dollarMode'
-import { colors, radius, rhythm, space, touch } from '../theme'
+import { radius, rhythm, space, touch } from '../theme'
 import { Screen } from '../components/Screen'
 import { Txt } from '../components/Txt'
 import { Touch } from '../components/Touch'
@@ -13,6 +13,7 @@ import { ErrorBox } from '../components/ErrorBox'
 import { useAnnounced } from '../hooks/useAnnounced'
 import { useReduceMotion } from '../hooks/useReduceMotion'
 import { useScreenCapture } from '../hooks/useScreenCapture'
+import { makeStyles, useColors } from '../hooks/useTheme'
 
 type Props = {
   mnemonic: string
@@ -44,6 +45,8 @@ export function VerifyBackupScreen({
   onShowWords,
   headerTitled = false,
 }: Props): React.JSX.Element {
+  const styles = useStyles()
+  const colors = useColors()
   const { t, i18n } = useTranslation()
   const { accent } = useAccent()
   // A locale with its own digits numbers the question in them, as the word grid numbers its cells.
@@ -175,7 +178,7 @@ export function VerifyBackupScreen({
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   captureNotice: {
     marginBottom: space.lg,
   },
@@ -209,4 +212,4 @@ const styles = StyleSheet.create({
   showWords: {
     alignSelf: 'center',
   },
-})
+}))

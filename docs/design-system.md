@@ -107,8 +107,8 @@ do not need it, since curvature does not change on a perfect circle.)
 ## How this is enforced
 
 1. **This document.** Read before changing any UI.
-2. **`theme.ts`.** The single source, so screens import `space`, `radius` and `colors` rather
-   than typing numbers.
+2. **`theme.ts`.** The single source, so screens import `space` and `radius` rather than typing
+   numbers, and read colours through `makeStyles` and `useColors`.
 3. **ESLint, in CI.** In `src` and `App.tsx` these are errors:
    - a raw number in `borderRadius`, which forces `radius.*`;
    - `borderWidth`, `borderColor`, `borderStyle`, every side of them, physical and logical, the
@@ -116,6 +116,7 @@ do not need it, since curvature does not change on a perfect circle.)
      the row divider, the one line allowed;
    - a raw colour: a hex, `rgb()`, `rgba()` or `hsl()` string anywhere, a colour's name where a colour
      goes, except in `theme.ts`;
+   - importing `palettes` or `themes` from `theme.ts`, outside the files that pin the dark one;
    - importing `Switch`, `Text`, `TextInput`, `ActivityIndicator` or `Alert` from React Native.
 4. **The ratchet, `__tests__/designRatchet.test.ts`.** It counts what a line of lint cannot see,
    through `scripts/design-metrics.mjs`: an input outside `Field`, a switch outside `Toggle`, a search
@@ -268,13 +269,42 @@ See [Apple HIG, Icons](https://developer.apple.com/design/human-interface-guidel
 
 ## Colour
 
-`colors` in `theme.ts`. A dark theme, with the Bitcoin orange (`primary`) reserved for calls to
-action and emphasis. Orange never goes on secondary text or a label, where it competes with the
-actions. Secondary text and labels use `textSecondary`.
+Two palettes in `theme.ts`, `palettes.dark` and `palettes.light`, with the same keys. The Bitcoin
+orange (`primary`) is reserved for calls to action and emphasis. Orange never goes on secondary text
+or a label, where it competes with the actions. Secondary text and labels use `textSecondary`.
 
-**Dollar mode repaints the accent, not the palette.** `useAccent()` returns `colors.dollar` (green)
-while the dollar wallet is on and `colors.primary` otherwise, so a link or call to action reads its
-colour from the hook and never from `colors.primary` directly. Warnings and chosen options keep the
+**A screen reads the theme in front, never a palette.** Styles come from
+`makeStyles(colors => ({ ... }))`, which returns a `useStyles()` hook cached per theme, and a colour
+used outside a style sheet comes from `useColors()`. `useTheme()` adds what is not a colour: the
+status bar's style, the keyboard's appearance (iOS only; an Android keyboard follows the phone's own
+mode, which no app setting reaches) and the inset of an image well. Importing `palettes` or
+`themes` is a lint error outside the few files that pin one on purpose (`FIXED_PALETTE_FILES` in
+`.eslintrc.js`). The theme is picked under Appearance (Dark, Light, Same as system), is Dark until the
+person picks, and is kept per device. A save that fails still applies the choice for the session.
+
+**What stays dark in both themes.** A pinned subtree sits in `<ThemeScope name="dark">`:
+- the splash and the native launch screens, which come before the stored choice is read;
+- the camera, its header and its status bar, since a viewfinder is dark whatever the theme;
+- the address card and the receipt, which leave the app as images and must not depend on a setting
+  of the phone that drew them (`palettes.dark` read directly).
+
+**Ink and fill.** The brand orange and green are the same fill in both themes, under black content
+(`onPrimary`). On a light ground they stand under 4.5:1 as text, so each has an ink, `primaryInk` and
+`dollarInk`, which is the fill in dark and a darker shade in light. `useAccent()` returns both:
+`accent` is the ink, for a word, an icon or a mark on the page, and `fill` is the fill, for a shape
+with black content on it (a checked box, a success badge, the received payment's check) and for the
+wordmark, which is the brand orange everywhere and never white. In the light theme a flag sits inset
+on a light grey well (`imageWell`, `imageWellInset`), and a code keeps its white frame (`qrFrame`) in
+both themes, on a card that is light grey in light, so the frame never melts into the page.
+
+`__tests__/themePalettes.test.tsx` measures every ink on every ground in both palettes at 4.5:1. The
+dark palette keeps three pairs it had before the light one, each pinned at its figure: the green ink
+on a card (3.82:1), on a raised row (3.32:1) and on a sheet (4.24:1). The light palette meets the
+line on all of them.
+
+**Dollar mode repaints the accent, not the palette.** `useAccent()` returns the green while the
+dollar wallet is on and the orange otherwise, so a link or call to action reads its colour from the
+hook and never from `colors.primary` directly. Warnings and chosen options keep the
 orange `primarySoftSurface` in both modes, since a warning tinted green would read as news about the
 balance.
 
@@ -315,10 +345,11 @@ Without a line, a state has to be carried by something else, and it is never col
 | Chosen option | `primarySoft` | a check |
 | Checkbox | `surfaceRaised`, the accent when on | a check (`CheckBox`) |
 
-The soft fills are 0.24 strong, which `softPairs.test.ts` holds by contrast: 1.38:1 and 1.32:1 off the
-ground, 1.49:1 and 1.41:1 when laid on a card, clear of a neutral card beside them, and body text at
-11:1 or more on all of them. Those are figures of arithmetic over the theme's own colours, not a
-reading off a panel. Red text on the danger fill is 5.2:1 on a page and 4.6:1 on a sheet and falls to
+The soft fills are 0.24 strong in dark, which `softPairs.test.ts` holds by contrast: 1.38:1 and 1.32:1
+off the ground, 1.49:1 and 1.41:1 when laid on a card, clear of a neutral card beside them, and body
+text at 11:1 or more on all of them. White masks a tint more than black does, so in light the warning
+fill is 0.28 strong and the floor is 1.25:1 off a card. Those are figures of arithmetic over the
+theme's own colours, not a reading off a panel. Red text on the danger fill is 5.2:1 on a page and 4.6:1 on a sheet and falls to
 about 4:1 on a card, so an error box sits outside a card.
 
 A secondary button is `surfaceRaised` everywhere, the one fill that holds on a card. A card inside a
@@ -332,12 +363,13 @@ material through [`@callstack/liquid-glass`](https://github.com/callstack/liquid
 (`LiquidGlassView`, Fabric and TurboModules, which suits the New Architecture). It is the **same
 material** as the native back button, with real blur and refraction of the content behind.
 
-- **iOS 26 and up** uses `LiquidGlassView` (`effect="regular"`, `interactive`,
-  `colorScheme="dark"`).
+- **iOS 26 and up** uses `LiquidGlassView` (`effect="regular"`, `interactive`). Nothing in src uses
+  it today; a view that does sets `colorScheme` to the theme in front (`useTheme().name`), never a
+  fixed scheme.
 - **Android and iOS below 26** report `isLiquidGlassSupported` as `false`, and fall back to a fill
   with no line around it: `colors.glass` where there is content behind it, and `colors.surface`
-  where it would sit on the plain ground, over which `colors.glass` nearly vanishes. The fallback is
-  mandatory, so no surface is ever left without a background.
+  where it would sit on the plain ground, over which `colors.glass` nearly vanishes. Each palette has
+  its own `glass`. The fallback is mandatory, so no surface is ever left without a background.
 - The effect is only visible when there is **content behind** to blur. Over pure black it reads
   almost the same as the approximation, which is why the PIN screen changes little while cards over
   content gain the glass.

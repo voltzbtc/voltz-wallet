@@ -4,7 +4,10 @@ import ReactTestRenderer from 'react-test-renderer'
 import LinearGradient from 'react-native-linear-gradient'
 import { GradientButton } from '../src/components/GradientButton'
 import { Ring } from '../src/components/Ring'
-import { alpha, colors, gradients, press } from '../src/theme'
+import { alpha, gradients, palettes, press } from '../src/theme'
+
+// The suite reads the dark palette, which every install opens in.
+const colors = palettes.dark
 
 // Every filled CTA is this button, so the accent reaching it is what carries wallet mode past Home.
 let mockDollarMode = false
@@ -13,8 +16,8 @@ jest.mock('../src/wallet/dollarMode', () => {
   return {
     useAccent: () =>
       mockDollarMode
-        ? { accent: theme.colors.dollar, gradient: theme.gradients.dollar }
-        : { accent: theme.colors.primary, gradient: theme.gradients.primary },
+        ? { accent: theme.palettes.dark.dollar, fill: theme.palettes.dark.dollar, gradient: theme.gradients.dollar }
+        : { accent: theme.palettes.dark.primary, fill: theme.palettes.dark.primary, gradient: theme.gradients.primary },
   }
 })
 

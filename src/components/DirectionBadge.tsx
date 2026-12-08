@@ -1,8 +1,9 @@
 import React from 'react'
-import { StyleSheet, View } from 'react-native'
+import { View } from 'react-native'
 import { TabIcon } from './TabIcon'
 import type { HistoryDirection } from '../wallet/payment'
-import { colors, radius } from '../theme'
+import { radius } from '../theme'
+import { makeStyles, useColors } from '../hooks/useTheme'
 
 type Props = {
   direction: HistoryDirection
@@ -13,6 +14,8 @@ type Props = {
 // Only received is green, since it is the one thing worth spotting while scrolling. A conversion
 // stays muted and carries the swap arrows so it never passes for money arriving.
 export function DirectionBadge({ direction, size = 40 }: Props): React.JSX.Element {
+  const styles = useStyles()
+  const colors = useColors()
   const received = direction === 'received'
   const converted = direction === 'converted'
   return (
@@ -27,7 +30,7 @@ export function DirectionBadge({ direction, size = 40 }: Props): React.JSX.Eleme
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   badge: {
     borderRadius: radius.full,
     borderCurve: 'continuous',
@@ -35,4 +38,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-})
+}))

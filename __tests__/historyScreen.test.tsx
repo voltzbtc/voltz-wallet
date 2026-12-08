@@ -35,8 +35,11 @@ import {
   type SparkDeposit,
 } from '../src/wallet/spark'
 import type { HistoryConversionSide, HistoryItem } from '../src/wallet/payment'
-import { colors, font, space } from '../src/theme'
+import { font, palettes, space } from '../src/theme'
 import { formatSats } from '../src/wallet/amount'
+
+// The suite reads the dark palette, which every install opens in.
+const colors = palettes.dark
 
 jest.mock('../src/wallet/spark', () => ({
   SYNC_WAIT_MS: 12_000,

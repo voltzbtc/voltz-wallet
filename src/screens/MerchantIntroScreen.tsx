@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react'
-import { Platform, StyleSheet, View } from 'react-native'
+import { Platform, View } from 'react-native'
 import { useFocusEffect } from '@react-navigation/native'
 import { useTranslation } from 'react-i18next'
 import { Screen } from '../components/Screen'
@@ -11,7 +11,8 @@ import { TabIcon, type TabIconName } from '../components/TabIcon'
 import { Txt } from '../components/Txt'
 import { GradientButton } from '../components/GradientButton'
 import { ErrorBox } from '../components/ErrorBox'
-import { colors, space } from '../theme'
+import { space } from '../theme'
+import { makeStyles } from '../hooks/useTheme'
 import { useAccent } from '../wallet/dollarMode'
 import { resolveDisplayCurrency } from '../wallet/fiatDisplay'
 import { resolveDefaultFiat } from '../wallet/deviceLocale'
@@ -25,6 +26,7 @@ import { ChargeModeHeldByExit, chargeModeHeld, startChargeMode } from '../wallet
 export function MerchantIntroScreen(): React.JSX.Element {
   const { t, i18n } = useTranslation()
   const { accent } = useAccent()
+  const styles = useStyles()
   const [currency, setCurrency] = useState<string>(() => resolveDefaultFiat(i18n.language))
   // Null while the wallet's exit is read; a read that fails holds the start, as an unreadable plan does.
   const [held, setHeld] = useState<boolean | null>(null)
@@ -110,7 +112,7 @@ export function MerchantIntroScreen(): React.JSX.Element {
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   factText: {
     flex: 1,
     color: colors.text,
@@ -125,4 +127,4 @@ const styles = StyleSheet.create({
   footer: {
     padding: space.xl,
   },
-})
+}))

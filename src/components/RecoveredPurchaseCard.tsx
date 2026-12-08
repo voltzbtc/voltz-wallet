@@ -1,15 +1,16 @@
 import React from 'react'
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native'
+import { View, type StyleProp, type ViewStyle } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { TabIcon } from './TabIcon'
 import { GradientButton } from './GradientButton'
 import { helpMailUrl, type Recovery, type RecoveryStatus } from '../wallet/recover'
-import { colors, dangerSoftSurface, primarySoftSurface, space } from '../theme'
+import { dangerSoftSurface, primarySoftSurface, space } from '../theme'
 import { Card } from './Card'
 import { Row } from './Row'
 import { Txt } from './Txt'
 import { Touch } from './Touch'
 import { SupportMailCard, useSupportMail } from './SupportMail'
+import { makeStyles, useColors } from '../hooks/useTheme'
 
 type Props = {
   /** Null for almost every wallet on almost every open, and then this draws nothing at all. */
@@ -61,6 +62,8 @@ export function RecoveredPurchaseCard({
   onChooseName,
   style,
 }: Props): React.JSX.Element | null {
+  const styles = useStyles()
+  const colors = useColors()
   const { t } = useTranslation()
   const mail = useSupportMail()
   if (!result) {
@@ -92,7 +95,7 @@ export function RecoveredPurchaseCard({
         <Row gap="sm">
           <TabIcon
             name="cart"
-            color={needsAPerson ? colors.danger : colors.primary}
+            color={needsAPerson ? colors.danger : colors.primaryInk}
             size={20}
             strokeWidth={2.5}
           />
@@ -126,13 +129,13 @@ export function RecoveredPurchaseCard({
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   // The card and what follows it keep the spacing the domain notice has in its screen.
   wrap: { gap: space.md },
   // Touch gives it the 44pt floor, so only the sides are padded here.
   secondary: { alignSelf: 'center', paddingHorizontal: space.md },
-  calm: primarySoftSurface,
-  alarming: dangerSoftSurface,
+  calm: primarySoftSurface(colors),
+  alarming: dangerSoftSurface(colors),
   // Takes the row's remaining width, so a long title wraps beside the icon instead of running past
   // the card. The type comes from the bodyBold role.
   title: {
@@ -143,4 +146,4 @@ const styles = StyleSheet.create({
   alarmingTitle: {
     color: colors.danger,
   },
-})
+}))

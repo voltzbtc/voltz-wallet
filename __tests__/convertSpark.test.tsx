@@ -11,7 +11,7 @@ import { Txt } from '../src/components/Txt'
 import { AssetIcon } from '../src/components/AssetIcon'
 import { figuresHeldOut, figuresIn, hostParent, textOf } from './support/figureFit'
 import { markedInOpenPicker } from './support/pickerMark'
-import { colors, touch } from '../src/theme'
+import { palettes, touch } from '../src/theme'
 import {
   sparkGetWalletInfo,
   sparkGetFiatRates,
@@ -34,6 +34,9 @@ import { saveDisplayCurrency } from '../src/wallet/settings'
 import RNFS from 'react-native-fs'
 import { getCurrencies } from 'react-native-localize'
 
+// The suite reads the dark palette, which every install opens in.
+const colors = palettes.dark
+
 // The stock mock's region answer, made settable so a test can place the device outside the US.
 const STOCK_DEVICE_CURRENCIES = ['USD', 'EUR']
 jest.mock('react-native-localize', () => ({
@@ -47,7 +50,7 @@ jest.mock('../src/wallet/dollarMode', () => {
   const theme = require('../src/theme')
   return {
     useDollarMode: () => mockDollarMode,
-    useAccent: () => ({ accent: theme.colors.primary, gradient: theme.gradients.primary }),
+    useAccent: () => ({ accent: theme.palettes.dark.primary, fill: theme.palettes.dark.primary, gradient: theme.gradients.primary }),
   }
 })
 

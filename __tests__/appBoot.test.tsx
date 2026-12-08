@@ -36,6 +36,8 @@ jest.mock('../src/wallet/settings', () => ({
   clearDirectionRestart: jest.fn().mockResolvedValue(undefined),
   loadHeroUnit: jest.fn(async () => 'sats'),
   saveHeroUnit: jest.fn(async () => undefined),
+  loadAppearance: jest.fn(async () => undefined),
+  saveAppearance: jest.fn(async () => undefined),
 }))
 jest.mock('../src/wallet/spark', () => ({
   ...jest.requireActual('../src/wallet/spark'),

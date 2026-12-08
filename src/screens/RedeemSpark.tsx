@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
@@ -18,7 +18,7 @@ import { AmountSheet } from '../components/AmountSheet'
 import { GradientButton } from '../components/GradientButton'
 import { Skeleton } from '../components/Skeleton'
 import type { RootStackParamList } from '../navigation/RootNavigator'
-import { alpha, colors, font, radius, rhythm, space } from '../theme'
+import { alpha, font, radius, rhythm, space } from '../theme'
 import { Screen } from '../components/Screen'
 import { ErrorBox } from '../components/ErrorBox'
 import { SectionLabel } from '../components/SectionLabel'
@@ -28,12 +28,14 @@ import { TabIcon } from '../components/TabIcon'
 import { Touch } from '../components/Touch'
 import { useAccent } from '../wallet/dollarMode'
 import { joinLabels } from '../i18n/join'
+import { makeStyles } from '../hooks/useTheme'
 
 type Nav = NativeStackNavigationProp<RootStackParamList, 'Redeem'>
 
 // A voucher pulls sats in, so the minted invoice goes to its callback and the funds never pass
 // through Voltz. The global ReceivedOverlayHost handles the arrival.
 export function RedeemSpark(): React.JSX.Element {
+  const styles = useStyles()
   const { t, i18n } = useTranslation()
   const { accent } = useAccent()
   const navigation = useNavigation<Nav>()
@@ -281,7 +283,7 @@ export function RedeemSpark(): React.JSX.Element {
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   error: {
     marginBottom: space.md,
   },
@@ -325,4 +327,4 @@ const styles = StyleSheet.create({
   footer: {
     padding: space.xl,
   },
-})
+}))

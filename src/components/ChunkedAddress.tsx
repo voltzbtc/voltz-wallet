@@ -1,8 +1,8 @@
 import React from 'react'
-import { StyleSheet } from 'react-native'
 import { Text } from './Text'
-import { colors, font, tracking } from '../theme'
+import { font, tracking } from '../theme'
 import { leadingText } from '../i18n/direction'
+import { makeStyles } from '../hooks/useTheme'
 
 // This is a display form only, and the QR and the copy action still use the full payment URI.
 export function rawAddress(value: string): string {
@@ -53,6 +53,7 @@ export function ChunkedAddress({
   value: string
   chunked: boolean
 }): React.JSX.Element {
+  const styles = useStyles()
   if (!chunked || rawAddress(value).length > CHUNKED_MAX) {
     return (
       <Text numberOfLines={1} ellipsizeMode="middle" style={[leadingText(), styles.mono]}>
@@ -73,7 +74,7 @@ export function ChunkedAddress({
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   mono: {
     fontFamily: font.mono,
     fontSize: font.size.sm,
@@ -84,4 +85,4 @@ const styles = StyleSheet.create({
   },
   groupA: { color: colors.text },
   groupB: { color: colors.textSecondary },
-})
+}))

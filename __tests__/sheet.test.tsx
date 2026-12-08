@@ -12,7 +12,10 @@ import {
   View,
 } from 'react-native'
 import { GRABBER, Sheet } from '../src/components/Sheet'
-import { colors, space } from '../src/theme'
+import { palettes, space } from '../src/theme'
+
+// The suite reads the dark palette, which every install opens in.
+const colors = palettes.dark
 
 jest.mock('react-native-safe-area-context', () => ({
   // A real inset. With zero, every assertion about the bottom padding would pass whether the sheet

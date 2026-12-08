@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { Platform, StyleSheet, View } from 'react-native'
+import { Platform, View } from 'react-native'
 import { type TextInputRef } from '../components/Text'
 import { useTranslation } from 'react-i18next'
 import Clipboard from '@react-native-clipboard/clipboard'
@@ -11,7 +11,7 @@ import { SegmentedControl } from '../components/SegmentedControl'
 import { revealedKeyboard } from '../components/PassphraseField'
 import { GradientButton } from '../components/GradientButton'
 import { TabIcon } from '../components/TabIcon'
-import { colors, radius, space } from '../theme'
+import { radius, space } from '../theme'
 import { Txt } from '../components/Txt'
 import { Screen } from '../components/Screen'
 import { Row } from '../components/Row'
@@ -23,6 +23,7 @@ import { ErrorBox } from '../components/ErrorBox'
 import { CaptureNotice } from '../components/CaptureNotice'
 import { useScreenCapture } from '../hooks/useScreenCapture'
 import { indexFloor, useWindow } from '../components/SeedWordGrid'
+import { makeStyles, useColors } from '../hooks/useTheme'
 
 type Props = {
   // A rejection is the write failing: the screen says so and Restore repeats it with the same words.
@@ -48,6 +49,8 @@ function initialWords(phrase: string | undefined): string[] {
 }
 
 export function ImportScreen({ onImported, onBack, initial, above, headerTitled = false }: Props): React.JSX.Element {
+  const styles = useStyles()
+  const colors = useColors()
   const { t, i18n } = useTranslation()
   // Green under the dollar wallet when Add wallet opens this step, orange in the first run.
   // The number column takes the word grid's floor, which grows with the type, so the inputs still
@@ -383,7 +386,7 @@ export function ImportScreen({ onImported, onBack, initial, above, headerTitled 
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   captureNotice: {
     marginBottom: space.lg,
   },
@@ -450,4 +453,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: space.md,
   },
-})
+}))

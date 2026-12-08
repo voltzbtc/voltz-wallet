@@ -4,12 +4,12 @@ import { useFocusEffect } from '@react-navigation/native'
 import { useTranslation } from 'react-i18next'
 import { isUnconfirmed } from '../wallet/backupMark'
 import { useAccent } from '../wallet/dollarMode'
-import { colors } from '../theme'
 import { Card } from './Card'
 import { Row } from './Row'
 import { TabIcon } from './TabIcon'
 import { Touch } from './Touch'
 import { Txt } from './Txt'
+import { useColors } from '../hooks/useTheme'
 
 type Props = {
   // The wallet the figures on screen belong to.
@@ -31,6 +31,7 @@ type Props = {
 // alone: a warning's soft fill on a screen a person opens every day would wear the warning out. The
 // reason it gives is the hint a screen reader reads after the title.
 export function BackupCard({ walletId, funded, refreshKey, onPress, style }: Props): React.JSX.Element | null {
+  const colors = useColors()
   const { t } = useTranslation()
   const { accent } = useAccent()
   // The wallet the last answer was about, so an answer for the previous wallet shows nothing on this

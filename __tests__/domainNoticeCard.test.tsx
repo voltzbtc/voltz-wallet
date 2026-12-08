@@ -7,7 +7,10 @@ import '../src/i18n'
 import { DomainNoticeCard } from '../src/components/DomainNoticeCard'
 import { formatDate } from '../src/wallet/history'
 import type { DomainPhase } from '../src/wallet/domainTier'
-import { colors, radius, space, touch } from '../src/theme'
+import { palettes, radius, space, touch } from '../src/theme'
+
+// The suite reads the dark palette, which every install opens in.
+const colors = palettes.dark
 
 const DOMAIN = 'pay.bakery.com.br'
 // Deliberately far apart, so a card reading the wrong one prints a visibly different date.

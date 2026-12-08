@@ -50,7 +50,7 @@ jest.mock('react-native-svg', () => {
 })
 jest.mock('../src/wallet/dollarMode', () => {
   const theme = require('../src/theme')
-  return { useAccent: () => ({ accent: theme.colors.primary, gradient: theme.gradients.primary }) }
+  return { useAccent: () => ({ accent: theme.palettes.dark.primary, fill: theme.palettes.dark.primary, gradient: theme.gradients.primary }) }
 })
 
 const { ReceivedOverlay } = require('../src/components/ReceivedOverlay')

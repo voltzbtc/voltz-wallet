@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { answerWithin } from '../wallet/answerWithin'
 import { cardExportSize, shareAddressText, shareCardImage } from '../wallet/addressCard'
 import { payLinkFor } from '../wallet/lnaddress'
-import { colors, space } from '../theme'
+import { space } from '../theme'
 import { AddressCard } from './AddressCard'
 import { ErrorBox } from './ErrorBox'
 import { ExportCopy } from './ExportCopy'
@@ -13,6 +13,7 @@ import { GradientButton } from './GradientButton'
 import { Sheet } from './Sheet'
 import { TabIcon } from './TabIcon'
 import { Txt } from './Txt'
+import { useColors } from '../hooks/useTheme'
 
 // The address as the screen drew it when Share was pressed. The sheet draws and sends this one, never
 // a newer or an older read, and the screen closes the sheet when its address moves away from it.
@@ -32,6 +33,7 @@ type Props = {
 }
 
 export function AddressShareSheet({ card, onClose, mayShare }: Props): React.JSX.Element {
+  const colors = useColors()
   const { t } = useTranslation()
   const window = useWindowDimensions()
   const preview = useRef<Svg>(null)

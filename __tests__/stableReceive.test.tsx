@@ -25,7 +25,7 @@ jest.mock('../src/wallet/dollarMode', () => ({
   useDollarMode: () => mockDollarMode,
   useAccent: () => {
     const theme = require('../src/theme')
-    return { accent: theme.colors.primary, gradient: theme.gradients.primary }
+    return { accent: theme.palettes.dark.primary, fill: theme.palettes.dark.primary, gradient: theme.gradients.primary }
   },
 }))
 jest.mock('../src/wallet/spark', () => ({

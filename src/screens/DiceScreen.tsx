@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import {
   DICE_MIN_ROLLS,
@@ -12,7 +12,7 @@ import {
 import { SegmentedControl } from '../components/SegmentedControl'
 import { GradientButton } from '../components/GradientButton'
 import { TabIcon } from '../components/TabIcon'
-import { alpha, colors, radius, rhythm, space } from '../theme'
+import { alpha, radius, rhythm, space } from '../theme'
 import { Txt } from '../components/Txt'
 import { Screen } from '../components/Screen'
 import { ErrorBox } from '../components/ErrorBox'
@@ -20,6 +20,7 @@ import { Row } from '../components/Row'
 import { Touch } from '../components/Touch'
 import { useAccent } from '../wallet/dollarMode'
 import { ScreenTitle } from '../components/ScreenTitle'
+import { makeStyles, useColors } from '../hooks/useTheme'
 
 type Props = {
   onGenerated: (mnemonic: string, length: MnemonicLength, rolls: string) => void
@@ -46,6 +47,7 @@ const PIPS: Record<number, number[]> = {
 
 // A face's layout is fixed by its value, so memoizing keeps 54 pip cells off the per-tap render path.
 const DiceFace = React.memo(function ({ value }: { value: number }): React.JSX.Element {
+  const styles = useStyles()
   const on = new Set(PIPS[value] ?? [])
   return (
     <View style={styles.face}>
@@ -65,6 +67,8 @@ const DiceFace = React.memo(function ({ value }: { value: number }): React.JSX.E
 // The rolls are the only randomness, so a compromised device RNG cannot weaken the seed. Generation
 // stays hard-blocked until the count floor and the chi-square fairness test both pass.
 export function DiceScreen({ onGenerated, onBack, initial, headerTitled = false }: Props): React.JSX.Element {
+  const styles = useStyles()
+  const colors = useColors()
   const { t, i18n } = useTranslation()
   // Green under the dollar wallet when Add wallet opens this step, orange in the first run.
   const { accent } = useAccent()
@@ -263,7 +267,7 @@ const EDIT_SIDE_WIDTH = 64
 // The diameter of a pip on a die face.
 const PIP = 9
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   hint: {
     marginBottom: rhythm.hintToContent,
   },
@@ -386,4 +390,4 @@ const styles = StyleSheet.create({
   footer: {
     padding: space.xl,
   },
-})
+}))

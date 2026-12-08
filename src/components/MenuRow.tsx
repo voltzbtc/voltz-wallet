@@ -1,9 +1,10 @@
 import React from 'react'
-import { StyleSheet, View, type AccessibilityRole } from 'react-native'
+import { View, type AccessibilityRole } from 'react-native'
 import { Txt } from './Txt'
 import { TabIcon, type TabIconName } from './TabIcon'
 import { Touch } from './Touch'
-import { colors, dividerBottom, space } from '../theme'
+import { dividerBottom, space } from '../theme'
+import { makeStyles, useColors } from '../hooks/useTheme'
 
 type Props = {
   label: string
@@ -47,6 +48,8 @@ export function MenuRow({
   danger = false,
   role,
 }: Props): React.JSX.Element {
+  const styles = useStyles()
+  const colors = useColors()
   const trailing =
     right !== undefined ? right : onPress ? <TabIcon name="chevron" color={colors.textSecondary} size={18} /> : null
   const style = [styles.row, bleed && styles.bleed, divider && styles.divider]
@@ -96,7 +99,7 @@ export function MenuRow({
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -109,7 +112,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.xl,
   },
   divider: {
-    ...dividerBottom,
+    ...dividerBottom(colors),
   },
   label: {
     flex: 1,
@@ -119,4 +122,4 @@ const styles = StyleSheet.create({
   value: {
     maxWidth: '50%',
   },
-})
+}))

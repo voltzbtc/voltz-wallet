@@ -146,6 +146,9 @@ final class VoltzPrivacyCover: NSObject {
       return
     }
     let window = cover ?? makeCover(for: scene)
+    // The app's appearance reaches its windows through Appearance.setColorScheme, which sets this on
+    // every window it finds, so a cover made after the choice takes it from the window it hides.
+    window.overrideUserInterfaceStyle = host?.overrideUserInterfaceStyle ?? .unspecified
     window.frame = scene.coordinateSpace.bounds
     window.isHidden = false
   }
@@ -157,8 +160,8 @@ final class VoltzPrivacyCover: NSObject {
     window.windowLevel = .alert + 1
     window.accessibilityViewIsModal = true
     let root = UIViewController()
-    // colors.background in src/theme.ts.
-    root.view.backgroundColor = .black
+    // colors.background in src/theme.ts, of the theme the window is drawn in.
+    root.view.backgroundColor = UIColor { $0.userInterfaceStyle == .light ? .white : .black }
     root.view.accessibilityViewIsModal = true
 
     let mark = UIImageView(image: UIImage(named: "VoltzCoverMark"))

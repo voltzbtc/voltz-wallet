@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
@@ -56,13 +56,14 @@ import { SectionLabel } from '../components/SectionLabel'
 import { TabIcon } from '../components/TabIcon'
 import { TransactionDetailSheet } from '../components/TransactionDetailSheet'
 import type { RootStackParamList } from '../navigation/RootNavigator'
-import { colors, dividerTop, font, radius, rhythm, space, touch } from '../theme'
+import { dividerTop, font, radius, rhythm, space, touch } from '../theme'
 import { Screen } from '../components/Screen'
 import { Row } from '../components/Row'
 import { Txt } from '../components/Txt'
 import { Touch } from '../components/Touch'
 import { Amount, Figure } from '../components/Amount'
 import { FigureRow } from '../components/FigureRow'
+import { makeStyles, useColors } from '../hooks/useTheme'
 
 // The window is wider than the limit so the local filter still has material to work with.
 const MOVEMENT_LIMIT = 5
@@ -127,6 +128,8 @@ function hasBatchInDoubt(walletId: string | null, assetId: string): Promise<bool
 }
 
 export function AssetDetailScreen(): React.JSX.Element {
+  const styles = useStyles()
+  const colors = useColors()
   const { t, i18n } = useTranslation()
   const names = useContactNames()
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>()
@@ -561,7 +564,7 @@ export function AssetDetailScreen(): React.JSX.Element {
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   content: {
     padding: space.xl,
     gap: space.xxl,
@@ -624,7 +627,7 @@ const styles = StyleSheet.create({
     padding: space.lg,
   },
   movementDivider: {
-    ...dividerTop,
+    ...dividerTop(colors),
   },
   movementText: {
     gap: space.xs,
@@ -644,4 +647,4 @@ const styles = StyleSheet.create({
     marginTop: space.sm,
     textAlign: 'center',
   },
-})
+}))

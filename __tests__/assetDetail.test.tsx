@@ -26,7 +26,7 @@ import { DirectionBadge } from '../src/components/DirectionBadge'
 import { SectionLabel } from '../src/components/SectionLabel'
 import { MenuRow } from '../src/components/MenuRow'
 import { TransactionDetailSheet } from '../src/components/TransactionDetailSheet'
-import { colors } from '../src/theme'
+import { palettes } from '../src/theme'
 import {
   connectActiveSpark,
   sparkGetFiatRates,
@@ -36,6 +36,9 @@ import {
 } from '../src/wallet/spark'
 import { fetchBtcPriceSeries } from '../src/wallet/price'
 import type { HistoryItem } from '../src/wallet/payment'
+
+// The suite reads the dark palette, which every install opens in.
+const colors = palettes.dark
 
 jest.mock('../src/wallet/spark', () => ({
   sparkConnectedWalletId: () => 'primary',

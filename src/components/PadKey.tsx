@@ -1,9 +1,10 @@
 import React, { useRef } from 'react'
 import { Animated, Pressable, StyleSheet, View } from 'react-native'
 import { Text } from './Text'
-import { colors, font, radius, space, textScale } from '../theme'
+import { font, radius, space, textScale } from '../theme'
 import { leadingText } from '../i18n/direction'
 import { useReduceMotion } from '../hooks/useReduceMotion'
+import { makeStyles } from '../hooks/useTheme'
 
 // The round key of the app's keypads, the PIN's and an amount's, with its press and its size.
 export const PAD_KEY = 72
@@ -11,8 +12,7 @@ export const PAD_KEY = 72
 const PAD_WIDTH = PAD_KEY * 3 + space.md * 2
 
 export const padStyles = StyleSheet.create({
-  // A phone keypad reads 1 2 3 from the left in every
-  // language, so the grid never mirrors in RTL.
+  // A phone keypad reads 1 2 3 from the left in every language, so the grid never mirrors in RTL.
   grid: {
     direction: 'ltr',
     flexDirection: 'row',
@@ -41,6 +41,7 @@ export function PadKey({
 }): React.JSX.Element {
   // With reduced motion the key does not shrink under the finger; its pressed surface stays.
   const reduced = useReduceMotion()
+  const styles = useStyles()
   const scale = useRef(new Animated.Value(1)).current
   const face =
     icon ??
@@ -97,9 +98,7 @@ export function PadKey({
   )
 }
 
-// Format and storage logic lives in wallet/pin.ts.
-
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   keyHit: {
     width: PAD_KEY,
     height: PAD_KEY,
@@ -132,4 +131,4 @@ const styles = StyleSheet.create({
     color: colors.text,
     ...font.family.medium,
   },
-})
+}))

@@ -1,11 +1,11 @@
 import React from 'react'
-import { StyleSheet, View } from 'react-native'
+import { View } from 'react-native'
 import { Card } from './Card'
 import { Row } from './Row'
 import { TabIcon, type TabIconName } from './TabIcon'
 import { Touch } from './Touch'
 import { Txt } from './Txt'
-import { colors } from '../theme'
+import { makeStyles, useColors } from '../hooks/useTheme'
 
 type Props = {
   name: string
@@ -23,6 +23,8 @@ type Props = {
 // A provider on Buy (Android only). The whole card is one target, and it opens the provider's page,
 // which a screen reader announces as a link. Figma: Components > OnRampCard.
 export function OnRampCard({ name, method, line, icon, onPress, busy = false, disabled = false }: Props): React.JSX.Element {
+  const styles = useStyles()
+  const colors = useColors()
   return (
     <Touch onPress={onPress} feedback="surface" role="link" state={{ busy, disabled }} disabled={disabled}>
       <Card gap="sm" style={busy && styles.busy}>
@@ -46,8 +48,8 @@ export function OnRampCard({ name, method, line, icon, onPress, busy = false, di
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   // Takes what the icons leave, so a long name wraps between them rather than pushing the chevron off.
   words: { flex: 1 },
   busy: { backgroundColor: colors.surfaceRaised },
-})
+}))

@@ -5,9 +5,12 @@ import Clipboard from '@react-native-clipboard/clipboard'
 import i18n from '../src/i18n'
 import { ImportScreen } from '../src/screens/ImportScreen'
 import { ScreenTitle } from '../src/components/ScreenTitle'
-import { colors, radius, space } from '../src/theme'
+import { palettes, radius, space } from '../src/theme'
 import { fingerprintFromMnemonic, fingerprintFromMnemonicAsync } from '../src/wallet/fingerprint'
 import { formatFingerprint } from '../src/wallet/walletIdentity'
+
+// The suite reads the dark palette, which every install opens in.
+const colors = palettes.dark
 
 // Both derivations stay real and are recorded, so a call to the synchronous one shows.
 jest.mock('../src/wallet/fingerprint', () => {

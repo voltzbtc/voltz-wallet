@@ -3,6 +3,7 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native'
 import { Txt, type Role, type Tone } from './Txt'
 import { useSideBySide } from '../hooks/useSideBySide'
 import { dividerBottom, space } from '../theme'
+import { makeStyles } from '../hooks/useTheme'
 
 type Percent = `${number}%`
 
@@ -80,12 +81,14 @@ export function FigureRow({
 
 // A row of a detail list, with room above and below and the divider under it, for a sheet that lists
 // labelled values one under the other (the payment's detail, the history export).
-export const listRow = StyleSheet.create({
+const useListRowStyles = makeStyles(colors => ({
   row: {
     paddingVertical: space.md,
-    ...dividerBottom,
+    ...dividerBottom(colors),
   },
-}).row
+}))
+
+export const useListRow = (): ViewStyle => useListRowStyles().row
 
 const styles = StyleSheet.create({
   // Gives way in a row of its own, beside an icon or a badge, like the figures inside it.

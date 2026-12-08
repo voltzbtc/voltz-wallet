@@ -4,7 +4,10 @@ import { StyleSheet, Text, View } from 'react-native'
 import { ErrorBox } from '../src/components/ErrorBox'
 import { Notice } from '../src/components/Notice'
 import { TabIcon } from '../src/components/TabIcon'
-import { colors } from '../src/theme'
+import { palettes } from '../src/theme'
+
+// The suite reads the dark palette, which every install opens in.
+const colors = palettes.dark
 
 function render(node: React.JSX.Element): ReactTestRenderer.ReactTestRenderer {
   let tree!: ReactTestRenderer.ReactTestRenderer

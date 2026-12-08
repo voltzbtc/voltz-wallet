@@ -4,7 +4,10 @@ import { I18nManager, Platform } from 'react-native'
 import '../src/i18n'
 import { BackButton } from '../src/components/BackHeader'
 import { TabIcon } from '../src/components/TabIcon'
-import { colors } from '../src/theme'
+import { palettes } from '../src/theme'
+
+// The suite reads the dark palette, which every install opens in.
+const colors = palettes.dark
 
 function backIconOn(os: 'ios' | 'android'): string {
   const held = Platform.OS

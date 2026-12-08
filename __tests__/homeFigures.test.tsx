@@ -20,7 +20,10 @@ import { LIVE_READ_EVERY_MS } from '../src/hooks/useLiveFigures'
 import { RecoveredPurchaseCard } from '../src/components/RecoveredPurchaseCard'
 import { recoverPurchases } from '../src/wallet/recover'
 import { loadRegistry } from '../src/wallet/walletRegistry'
-import { colors, font, space, stroke, touch } from '../src/theme'
+import { font, palettes, space, stroke, touch } from '../src/theme'
+
+// The suite reads the dark palette, which every install opens in.
+const colors = palettes.dark
 
 // spark.ts is replaced whole, so a test decides what each read answers and when, and fires the
 // sources Home listens to.
@@ -93,7 +96,7 @@ jest.mock('../src/wallet/dollarMode', () => {
   const theme = require('../src/theme')
   return {
     useDollarMode: () => false,
-    useAccent: () => ({ accent: theme.colors.primary, gradient: theme.gradients.primary }),
+    useAccent: () => ({ accent: theme.palettes.dark.primary, fill: theme.palettes.dark.primary, gradient: theme.gradients.primary }),
   }
 })
 

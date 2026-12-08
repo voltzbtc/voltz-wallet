@@ -1,9 +1,10 @@
 import React from 'react'
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native'
+import { View, type StyleProp, type ViewStyle } from 'react-native'
 import { useAnnounced } from '../hooks/useAnnounced'
-import { colors, dangerSoftSurface, radius, space } from '../theme'
+import { dangerSoftSurface, radius, space } from '../theme'
 import { TabIcon } from './TabIcon'
 import { Txt } from './Txt'
+import { makeStyles, useColors } from '../hooks/useTheme'
 
 type Props = {
   message: string | null | undefined
@@ -16,6 +17,8 @@ type Props = {
 // and on a sheet, not on a card, so a card holding an error sets it below the card. A screen reader
 // hears the message as it appears, which the alert role alone does not do.
 export function ErrorBox({ message, style }: Props): React.JSX.Element | null {
+  const styles = useStyles()
+  const colors = useColors()
   useAnnounced(message)
   if (!message) {
     return null
@@ -30,9 +33,9 @@ export function ErrorBox({ message, style }: Props): React.JSX.Element | null {
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   box: {
-    ...dangerSoftSurface,
+    ...dangerSoftSurface(colors),
     flexDirection: 'row',
     gap: space.sm,
     borderRadius: radius.lg,
@@ -43,4 +46,4 @@ const styles = StyleSheet.create({
   text: {
     flex: 1,
   },
-})
+}))

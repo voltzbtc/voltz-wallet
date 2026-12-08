@@ -1,6 +1,7 @@
 import React from 'react'
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native'
 import { dividerBottom, space } from '../theme'
+import { makeStyles } from '../hooks/useTheme'
 
 // Vertical padding. `none` is the default because most rows in the app set none, and a fixed default
 // would silently add space above and below every one of them.
@@ -44,6 +45,7 @@ export function Row({
   gap = 'sm',
   style,
 }: Props): React.JSX.Element {
+  const styles = useStyles()
   return (
     <View
       style={[
@@ -59,12 +61,15 @@ export function Row({
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   row: { flexDirection: 'row', alignItems: 'center' },
   spread: { justifyContent: 'space-between' },
   divider: {
-    ...dividerBottom,
+    ...dividerBottom(colors),
   },
+}))
+
+const layout = StyleSheet.create({
   padNone: {},
   padTight: { paddingVertical: space.sm },
   padDefault: { paddingVertical: space.md },
@@ -72,8 +77,8 @@ const styles = StyleSheet.create({
 })
 
 const PAD: Record<Pad, ViewStyle> = {
-  none: styles.padNone,
-  tight: styles.padTight,
-  default: styles.padDefault,
-  loose: styles.padLoose,
+  none: layout.padNone,
+  tight: layout.padTight,
+  default: layout.padDefault,
+  loose: layout.padLoose,
 }

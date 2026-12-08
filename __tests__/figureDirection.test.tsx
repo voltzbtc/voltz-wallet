@@ -8,7 +8,7 @@ import { holdDirection } from '../src/i18n/direction'
 import { formatFiat, setNumberLanguage } from '../src/wallet/fiat'
 import { formatSats } from '../src/wallet/amount'
 
-jest.mock('../src/wallet/dollarMode', () => ({ useAccent: () => ({ accent: '#ff7a00' }) }))
+jest.mock('../src/wallet/dollarMode', () => ({ useAccent: () => ({ accent: '#ff7a00', fill: '#ff7a00' }) }))
 
 const LRI = '⁦'
 const PDI = '⁩'

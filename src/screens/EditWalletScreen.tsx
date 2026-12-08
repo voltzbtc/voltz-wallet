@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { Keyboard, Linking, ScrollView, StyleSheet, View } from 'react-native'
+import { Keyboard, Linking, ScrollView, View } from 'react-native'
 import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
@@ -27,7 +27,7 @@ import { ConfirmSheet, type ConfirmRequest } from '../components/ConfirmSheet'
 import { GradientButton } from '../components/GradientButton'
 import { TabIcon } from '../components/TabIcon'
 import { WalletRowsSkeleton } from '../components/WalletRowsSkeleton'
-import { colors, font, radius, space, touch, walletColors } from '../theme'
+import { font, radius, space, touch, walletColors } from '../theme'
 import { Field } from '../components/Field'
 import { FieldClear } from '../components/FieldClear'
 import { Txt } from '../components/Txt'
@@ -40,6 +40,7 @@ import { Touch } from '../components/Touch'
 import { Sheet } from '../components/Sheet'
 import { MenuRow } from '../components/MenuRow'
 import { decoyRemovalNote } from '../wallet/decoyRemoval'
+import { makeStyles, useColors } from '../hooks/useTheme'
 
 // What a photo that did not arrive says, in the words each one needs.
 type PhotoIssue = Extract<WalletPhoto['kind'], 'denied' | 'unavailable' | 'failed'>
@@ -50,6 +51,8 @@ const PHOTO_ISSUE = {
 } as const satisfies Record<PhotoIssue, string>
 
 export function EditWalletScreen(): React.JSX.Element {
+  const styles = useStyles()
+  const colors = useColors()
   const { t } = useTranslation()
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>()
   const adjusted = useRoute<RouteProp<RootStackParamList, 'EditWallet'>>().params?.photo
@@ -441,7 +444,7 @@ export function EditWalletScreen(): React.JSX.Element {
                       label={t(`editWallet.swatch.${swatchName(chosen)}`)}
                       state={{ selected }}
                       style={[styles.colorCell, { backgroundColor: fill }]}>
-                      {selected && <TabIcon name="check" color={colors.text} size={24} strokeWidth={3} />}
+                      {selected && <TabIcon name="check" color={colors.onWalletColor} size={24} strokeWidth={3} />}
                     </Touch>
                   </View>
                 )
@@ -536,7 +539,7 @@ export function swatchColumns(windowWidth: number): number {
   return Math.max(1, Math.min(MAX_SWATCH_COLUMNS, fit))
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   scroll: {
     flex: 1,
     backgroundColor: colors.background,
@@ -617,4 +620,4 @@ const styles = StyleSheet.create({
   error: {
     marginBottom: space.md,
   },
-})
+}))
