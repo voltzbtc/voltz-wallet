@@ -17,8 +17,8 @@ import { space } from '../theme'
 // Each provider hosts its purchase and the money lands at the wallet's own address, so neither fiat
 // nor coins pass through Voltz and there is no spread. The app only opens the provider's page: it
 // never asks a provider about an order, and only the wallet's own receive says money arrived.
-// `support` is the provider's contact, named on its card when it fits the card's two lines in every
-// language (measured in Figma at 280 and 322 wide).
+// `support` is the provider's contact, named on its card; with it the line stays on the card's two
+// lines in every language, measured in Figma at 280 and 322 wide.
 const PROVIDERS: Record<OnRamp, { name: string; method: string; icon: TabIconName; support?: string }> = {
   satsfaction: { name: 'Satsfaction', method: 'buy.methodPix', icon: 'pix', support: SATSFACTION_SUPPORT },
   moonpay: { name: 'MoonPay', method: 'buy.methodCard', icon: 'card' },

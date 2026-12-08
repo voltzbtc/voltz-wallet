@@ -212,8 +212,8 @@
     "subtitle": "Escolha como pagar. Entra direto na sua carteira, e a Voltz não cobra nada.",
     "methodPix": "Pix · Brasil",
     "methodCard": "Cartão · vários países",
-    "leaving": "A compra e o apoio são com a {{provider}}.",
-    "leavingAt": "A compra e o apoio são com a {{provider}}, em {{support}}.",
+    "leaving": "A compra e o suporte são com a {{provider}}.",
+    "leavingAt": "A compra e o suporte são com a {{provider}}, em {{support}}.",
     "failed": "Não foi possível abrir a compra."
   },
   "gifts": {
