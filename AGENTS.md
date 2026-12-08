@@ -155,6 +155,14 @@ docs/                   engineering notes
   (`hooks/usePullRefresh.tsx`), over content that stays on screen, and a pull never shows a skeleton. Glass surfaces use `LiquidGlassView` and fall back to
   a plain fill when `isLiquidGlassSupported` is false (Android, iOS below
   26). "Liquid Glass" is Apple's UI material and is unrelated to any Breez SDK.
+- **The theme is chosen at runtime, so a colour is read, never imported.** The person picks Dark,
+  Light or the phone's under Appearance, kept per device, Dark until they pick. Styles come from
+  `makeStyles` and colours from `useColors()` in `hooks/useTheme.tsx`; importing `palettes` or
+  `themes` is a lint error outside the files that pin the dark one (the splash, the camera, the
+  address card and the receipt). Text and icons take the accent's ink, and a shape under black
+  content takes its fill (`useAccent()`), since the brand orange is too light to read as text on the
+  light ground. The native cover and the Android navigation bar follow the night mode the app sets;
+  the launch screens stay black.
 - **Every UI string goes through i18next**, and numbers, currency and dates follow the locale. The
   rules are in [docs/i18n.md](docs/i18n.md).
 
