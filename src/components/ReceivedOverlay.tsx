@@ -290,11 +290,11 @@ export function ReceivedOverlay({
           <Animated.View style={[styles.icon, boltStyle]}>
             <Svg width={72} height={92} viewBox="235.9 -4 251.5 359.2">
               <G transform="translate(-9.4604788,-703.98137)">
-                <AnimatedPath d={BOLT_D} fill={accent} animatedProps={boltFillProps} />
+                <AnimatedPath d={BOLT_D} fill={fill} animatedProps={boltFillProps} />
                 <AnimatedPath
                   d={BOLT_D}
                   fill="none"
-                  stroke={accent}
+                  stroke={fill}
                   strokeWidth={8}
                   strokeLinejoin="round"
                   strokeLinecap="round"

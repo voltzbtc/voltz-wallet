@@ -155,15 +155,24 @@ it('draws the wordmark only in the brand orange', () => {
     }
   }
   walk(join(__dirname, '..', 'src'))
+  // Every element that draws a mark's path, animated or not, from its tag to its end, and the paints
+  // it carries. The received overlay follows the wallet's mode, so it takes the accent's fill.
   const marks = files.flatMap(file => {
     const text = readFileSync(file, 'utf8')
-    return [...text.matchAll(/<Path d=\{(LETTERS_D|BOLT_D)\} fill=\{([^}]+)\} \/>/g)]
+    return [...text.matchAll(/<(?:Animated)?Path\s+d=\{(?:LETTERS_D|BOLT_D)\}[^>]*?\/>/gs)]
       .filter(m => text.lastIndexOf('<Mask', m.index) <= text.lastIndexOf('</Mask>', m.index))
-      .map(m => ({ file: relative(join(__dirname, '..'), file), fill: m[2] }))
+      .map(m => ({
+        file: relative(join(__dirname, '..'), file),
+        paints: [...m[0].matchAll(/\b(?:fill|stroke)=(?:\{([^}]+)\}|"([^"]+)")/g)].map(p => p[1] ?? p[2]),
+      }))
   })
-  expect(marks.length).toBeGreaterThanOrEqual(6)
+  expect(marks.length).toBeGreaterThanOrEqual(8)
   for (const mark of marks) {
-    expect(mark).toEqual({ file: mark.file, fill: 'colors.primary' })
+    const allowed = mark.file === join('src', 'components', 'ReceivedOverlay.tsx') ? ['fill', 'none'] : ['colors.primary']
+    expect(mark.paints.length).toBeGreaterThan(0)
+    for (const paint of mark.paints) {
+      expect({ file: mark.file, allowed: allowed.includes(paint) ? true : paint }).toEqual({ file: mark.file, allowed: true })
+    }
   }
   // The tab bar's wordmark follows the wallet's mode, in its fill and never its ink.
   const tabs = readFileSync(join(__dirname, '..', 'src', 'navigation', 'HomeTabs.tsx'), 'utf8')
