@@ -1,6 +1,7 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
-import { Text, TextInput } from 'react-native'
+import { StyleSheet, Text, TextInput, View } from 'react-native'
+import { space } from '../src/theme'
 import RNFS from 'react-native-fs'
 import i18n from '../src/i18n'
 import { EmergencyExitScreen } from '../src/screens/EmergencyExitScreen'
@@ -175,6 +176,17 @@ test('a cancelled biometric builds nothing, writes no plan, and offers Try again
   const retry = button(root, i18n.t('common.retry'))
   expect(retry?.props.icon).toBeTruthy()
   expect(button(root, t('start'))).toBeUndefined()
+
+  // The box sits md above the button, the footer's rowGap included (frame A14).
+  const box = root.root.find(n => n.props.accessibilityRole === 'alert' && n.type === View)
+  let footer = box.parent
+  while (footer && !(footer.type === View && StyleSheet.flatten(footer.props.style)?.rowGap !== undefined)) {
+    footer = footer.parent
+  }
+  const gap =
+    Number(StyleSheet.flatten(box.props.style).marginBottom ?? 0) +
+    Number(StyleSheet.flatten(footer?.props.style).rowGap ?? 0)
+  expect(gap).toBe(space.md)
 
   await tap(root, i18n.t('common.retry'))
   expect(approveSend).toHaveBeenCalledTimes(2)

@@ -46,7 +46,10 @@ send under its handle, so the screen asks the biometric and confirms the same ha
 is taken in the same turn, once the send may go, so two confirms of one handle never both send nor
 both note.
 
-The ledger entry is written before the SDK is called, and a write that fails sends nothing. A spend
+The ledger entry is written before the SDK is called, and a write that fails sends nothing. By then
+the send was taken out of its handle and its approval spent, so the confirm puts the prepared send back
+and throws `SpendNotNoted`. Send says the send failed, holds nothing in doubt and keeps Confirm on the
+same quote, which asks the biometric again when the send asks, and a purchase drops its proof. A spend
 whose value no unit here can state (`null`) blinds the ledger instead, so every send in the window
 after it asks.
 
@@ -69,7 +72,9 @@ iPhone that unlocks with a face, the fingerprint by name, and biometrics otherwi
 (`hooks/useStreetBiometry.ts`).
 
 A store purchase paid in sats, which only a development build with `direct` makes (`purchase.ts`), does
-not ask yet, so over the limit its confirm is refused with `StreetCheckNeeded`.
+not ask yet, so over the limit its confirm is refused with `StreetCheckNeeded`. Nothing reached the SDK,
+so the purchase's proof is dropped as it is for an exit's hold, and the next purchase is not held
+behind it.
 
 ## The settings screen
 
@@ -116,7 +121,11 @@ shows the guard's skeleton until that read answers.
 - A send funded by selling a token (`conversionEstimate` with `ToBitcoin`) counts the sats it sends,
   which is how its record lists it. Any other conversion ahead of a send is unknown.
 - A cross-chain send counts `amountIn` in its source's unit, plus `sourceTransferFeeSats` when the
-  source is sats. From a token the binding documents `amountIn` as the wallet's whole token debit.
+  source is sats. From a token the binding documents `amountIn` as the wallet's whole token debit. A
+  sats send the SDK funds by selling a token keeps `amountIn` in sats, the provider's invoice. The SDK
+  writes the token debit there only on a send named in a token that it converts first
+  (`prepare/cross_chain.rs` at 0.29.0), and the app names USDB only on a route that takes it and passes
+  no conversion options.
 - An LNURL pay is always in sats, a token sale ahead of it included.
 
 ## The history read
@@ -162,6 +171,17 @@ before biometric unlock comes back runs 24 hours instead of one. See [app-lock.m
 screen that names the wait's length reads it with its own reads (`securityWaitMs()`), and a read that
 fails counts as 24 hours: `SecurityWait`, `PinSettingsScreen`, and the recovery phrase's choice after a
 biometric that failed (`wordsGuard.*Day`).
+
+## Without the boot clock
+
+`readBootClock` answers null when the native module or its `bootClock` method is missing, as in a
+binary older than the bundle it runs. The protection then fails closed and says so nowhere on screen.
+With it on, no approval can be dated (`approveSend` answers null, as for a cancel) and no ledger entry
+can be written, so no spend goes out, the exit included, and each screen shows its refusal as a
+biometric that did not confirm. Raising the limit and turning the protection off fail too, since their
+wait is stamped on that clock, and a change already waiting shows the settings screen's error. Turning
+it on and lowering the limit still work. With the protection off nothing reads the clock and every send
+goes out as before.
 
 ## Unmeasured on a device
 

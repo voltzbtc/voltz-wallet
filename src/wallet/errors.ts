@@ -53,6 +53,16 @@ export class StreetCheckNeeded extends Error {
   }
 }
 
+// What spark.ts throws when a send was let through street protection and taken out of its handle, and
+// the ledger note that must come before the SDK could not be written. Nothing reached the SDK, so
+// nothing is in doubt, and the prepared send is back under its handle for the same confirm to go again.
+export class SpendNotNoted extends Error {
+  constructor(cause: unknown) {
+    super(`street ledger note failed: ${cause instanceof Error ? cause.message : String(cause)}`)
+    this.name = 'SpendNotNoted'
+  }
+}
+
 // What spark.ts throws before it makes or claims a receive while the receiving wallet holds an
 // emergency exit that is alive, or a plan it could not read. Nothing reached the SDK.
 export class ReceiveHeldByExit extends Error {

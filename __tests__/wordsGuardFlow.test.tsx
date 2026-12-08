@@ -288,6 +288,18 @@ describe('a biometric that fails never falls back to the PIN alone (W9)', () => 
       expect(i18n.t('wordsGuard.useWaitDay')).toContain('24-hour')
     })
 
+    // The length itself is read before the choice is drawn, and a read that fails names the longer wait.
+    it('24 hours when the length cannot be read', async () => {
+      const lines = await refused(() => {
+        jest
+          .spyOn(require('../src/wallet/securityWait') as typeof import('../src/wallet/securityWait'), 'securityWaitMs')
+          .mockRejectedValue(new Error('read failed'))
+      })
+      expect(lines).toContain(i18n.t('wordsGuard.notConfirmedBodyDay'))
+      expect(lines).toContain(i18n.t('wordsGuard.useWaitDay'))
+      expect(lines).not.toContain(i18n.t('wordsGuard.notConfirmedBody'))
+    })
+
     it('24 hours again after a wait that could not be saved', async () => {
       const lines = await refused(() => entries.set(STREET, ON), true)
       expect(lines).toContain(i18n.t('wordsGuard.notConfirmedBodyDay'))

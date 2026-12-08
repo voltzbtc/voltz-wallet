@@ -75,7 +75,7 @@ import {
 import { nfcState, openNfcSettings, type NfcState } from '../wallet/nfc'
 import { useNfcRead } from '../hooks/useNfcRead'
 import { NfcReadSheet } from '../components/NfcReadSheet'
-import { classifyWalletError, isExpiredInvoiceRefusal, isUsedInvoiceRefusal, walletErrorKey } from '../wallet/errors'
+import { SpendNotNoted, classifyWalletError, isExpiredInvoiceRefusal, isUsedInvoiceRefusal, walletErrorKey } from '../wallet/errors'
 import {
   crossChainBoundsSat,
   formatSats,
@@ -1394,6 +1394,13 @@ export function SendSpark(): React.JSX.Element {
         if (key !== undefined) {
           sparkDropHeldSend(handle)
         }
+      }
+      // The ledger note before the SDK could not be written, so nothing left, and spark.ts put the send
+      // back under its handle. The review stays on this quote and Confirm sends it again.
+      if (cause instanceof SpendNotNoted) {
+        letGo()
+        setError(t('send.failed'))
+        return
       }
       // The gate refuses before the SDK is called and keeps the prepared send under its handle, so
       // nothing left and Try again asks the biometric and confirms this same handle.

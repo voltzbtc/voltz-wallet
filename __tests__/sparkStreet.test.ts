@@ -1,7 +1,7 @@
 import RNFS from 'react-native-fs'
-import { SdkError, connect } from '@breeztech/breez-sdk-spark-react-native'
+import { ConversionType_Tags, SdkError, connect } from '@breeztech/breez-sdk-spark-react-native'
 import { __setEmergencyExitLiveForTests } from '../src/wallet/emergencyExit'
-import { StreetCheckNeeded, classifyWalletError } from '../src/wallet/errors'
+import { SpendNotNoted, StreetCheckNeeded, classifyWalletError } from '../src/wallet/errors'
 import { forgetExitPlan, saveExitPlan } from '../src/wallet/exitPlan'
 import {
   connectSpark,
@@ -256,6 +256,55 @@ describe('a send (I1)', () => {
       key: `${handle}|token:${USDB.identifier}:10100000`,
     })
   })
+
+  // The two shapes sparkPrepareCrossChainSend can get back. A sats send the SDK funds by selling USDB
+  // keeps amountIn in sats, the provider's invoice; only a token named on the send makes it the token
+  // debit, and the app names USDB only on a route that takes it, with no conversion ahead.
+  describe('a cross-chain send', () => {
+    const crossChain = (amountIn: bigint, transferFee: bigint, over: Record<string, unknown>) => ({
+      paymentMethod: {
+        tag: 'CrossChainAddress',
+        inner: { amountIn, estimatedOut: 1n, feeAmount: 0n, sourceTransferFeeSats: transferFee, expiresAt: '' },
+      },
+      amount: amountIn,
+      tokenIdentifier: undefined,
+      conversionEstimate: undefined,
+      feePolicy: 0,
+      ...over,
+    })
+    const sellingUsdb = {
+      conversionEstimate: {
+        options: {
+          conversionType: { tag: ConversionType_Tags.ToBitcoin, inner: { fromTokenIdentifier: USDB.identifier } },
+        },
+        amountIn: 104_000_000n,
+        amountOut: 101_500n,
+        fee: 0n,
+      },
+    }
+
+    it('funded by selling USDB counts amountIn and the transfer fee in sats', async () => {
+      turnOn()
+      sdk.prepareSendPayment.mockResolvedValueOnce(crossChain(99_000n, 2_000n, sellingUsdb))
+      const { handle } = await sparkPrepareSend('0xabc')
+      expect(await sparkStreetCheck(handle)).toEqual({ ask: true, reason: 'over', key: `${handle}|sats:101000` })
+      sdk.prepareSendPayment.mockResolvedValueOnce(crossChain(97_000n, 2_000n, sellingUsdb))
+      expect(await sparkStreetCheck((await sparkPrepareSend('0xabc')).handle)).toEqual({ ask: false })
+    })
+
+    it('paid in USDB counts amountIn in USDB base units', async () => {
+      turnOn()
+      sdk.prepareSendPayment.mockResolvedValueOnce(
+        crossChain(101_000_000n, 0n, { tokenIdentifier: USDB.identifier }),
+      )
+      const { handle } = await sparkPrepareSend('0xabc')
+      expect(await sparkStreetCheck(handle)).toEqual({
+        ask: true,
+        reason: 'over',
+        key: `${handle}|token:${USDB.identifier}:101000000`,
+      })
+    })
+  })
 })
 
 describe('what cannot be known asks (I2)', () => {
@@ -338,6 +387,31 @@ describe('splitting (I3)', () => {
     expect(await refusal(sparkRetryHeldSend(handle, key))).toEqual(new Error('spark send not held'))
     expect(sdk.sendPayment).not.toHaveBeenCalled()
   })
+
+  // A note that fails comes after the send was taken out of its handle, and nothing reached the SDK, so
+  // the send goes back under its handle and the same confirm goes once the Keychain takes the note.
+  it('a send whose ledger note failed is confirmed again on its handle once the note is written', async () => {
+    turnOn()
+    store.fail(LEDGER, 'set')
+    const handle = await prepared(1_000n)
+    const key = '123e4567-e89b-12d3-a456-426614174000'
+    expect(await refusal(sparkConfirmSendHeld(handle, key))).toBeInstanceOf(SpendNotNoted)
+    expect(sdk.sendPayment).not.toHaveBeenCalled()
+    store.failing.delete(LEDGER)
+    expect(await sparkConfirmSendHeld(handle, key)).toBe('complete')
+    expect(sdk.sendPayment).toHaveBeenCalledTimes(1)
+    expect(await refusal(sparkConfirmSendHeld(handle, key))).toEqual(new Error('spark send not prepared'))
+  })
+
+  it('an unkeyed send whose ledger note failed goes on the same handle as well', async () => {
+    turnOn()
+    store.fail(LEDGER, 'set')
+    const handle = await prepared(1_000n)
+    expect(await refusal(sparkConfirmSend(handle))).toBeInstanceOf(SpendNotNoted)
+    store.failing.delete(LEDGER)
+    expect(await sparkConfirmSend(handle)).toBe('complete')
+    expect(sdk.sendPayment).toHaveBeenCalledTimes(1)
+  })
 })
 
 describe('the other spends (I1)', () => {
@@ -358,6 +432,17 @@ describe('the other spends (I1)', () => {
     const pay = await sparkParseLnurlPay('someone@x.io')
     return (await sparkPrepareLnurlPay(pay.handle, Number(amountSats))).handle
   }
+
+  it('an LNURL pay whose ledger note failed is confirmed again on its handle', async () => {
+    turnOn()
+    store.fail(LEDGER, 'set')
+    const handle = await lnurlQuote(1_000n)
+    expect(await refusal(sparkConfirmLnurlPay(handle))).toBeInstanceOf(SpendNotNoted)
+    expect(sdk.lnurlPay).not.toHaveBeenCalled()
+    store.failing.delete(LEDGER)
+    await sparkConfirmLnurlPay(handle)
+    expect(sdk.lnurlPay).toHaveBeenCalledTimes(1)
+  })
 
   it('an LNURL pay over the limit needs its approval', async () => {
     turnOn()
@@ -413,9 +498,9 @@ describe('the other spends (I1)', () => {
       const handle = await prepared(150_000n)
       const send = await sparkStreetCheck(handle)
       const approval = await approvalFor(send.ask ? send.key : '')
-      expect(await refusal(sparkConfirmSend(handle, undefined, undefined, false, { approval }))).toEqual(
-        new Error(`keychain set failed for ${LEDGER}`),
-      )
+      const refused = await refusal(sparkConfirmSend(handle, undefined, undefined, false, { approval }))
+      expect(refused).toBeInstanceOf(SpendNotNoted)
+      expect((refused as Error).message).toContain(`keychain set failed for ${LEDGER}`)
       expect(sdk.sendPayment).not.toHaveBeenCalled()
     } finally {
       warn.mockRestore()
