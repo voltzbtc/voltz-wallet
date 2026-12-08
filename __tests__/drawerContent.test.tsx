@@ -1,8 +1,10 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
-import { StyleSheet } from 'react-native'
+import { Linking, Platform, StyleSheet } from 'react-native'
 import '../src/i18n'
 import i18n from '../src/i18n'
+import { GiftsSheet } from '../src/components/GiftsSheet'
+import { GradientButton } from '../src/components/GradientButton'
 import { TabIcon } from '../src/components/TabIcon'
 import { DrawerContent } from '../src/navigation/DrawerContent'
 import { MenuRow } from '../src/components/MenuRow'
@@ -300,5 +302,48 @@ describe('the emergency exit row', () => {
     expect(labels.indexOf(i18n.t('emergencyExit.title'))).toBe(labels.indexOf(i18n.t('settings.support')) - 1)
     await ReactTestRenderer.act(async () => row(tree)?.props.onPress())
     expect(mockNavigate).toHaveBeenCalledWith('EmergencyExit', { selection: 'all' })
+  })
+})
+
+// Gift cards open Bitrefill's site, which the App Store allows only through in-app purchase, so the row
+// and its sheet exist on Android alone. Under Jest the platform is iOS unless a case sets it.
+describe('the gift cards row, on Android only', () => {
+  const originalOs = Platform.OS
+  const onPlatform = (os: typeof Platform.OS) => Object.defineProperty(Platform, 'OS', { value: os, configurable: true })
+  afterEach(() => onPlatform(originalOs))
+
+  const row = (tree: ReactTestRenderer.ReactTestRenderer) =>
+    tree.root.findAllByType(MenuRow).find(r => r.props.icon === 'gift')
+
+  test('on Android, sits after the dollar wallet and opens its sheet rather than a screen', async () => {
+    onPlatform('android')
+    await i18n.changeLanguage('en-US')
+    mockNavigate.mockClear()
+    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true)
+    const tree = await renderDrawer()
+
+    const labels = tree.root.findAllByType(MenuRow).map(r => r.props.label)
+    expect(labels.indexOf(i18n.t('gifts.row'))).toBe(labels.indexOf(i18n.t('settings.stableBalance')) + 1)
+    expect(tree.root.findByType(GiftsSheet).props.visible).toBe(false)
+
+    await ReactTestRenderer.act(async () => row(tree)!.props.onPress())
+    expect(tree.root.findByType(GiftsSheet).props.visible).toBe(true)
+    expect(mockNavigate).not.toHaveBeenCalled()
+    expect(openURL).not.toHaveBeenCalled()
+
+    const go = tree.root.findAllByType(GradientButton).find(b => b.props.label === i18n.t('gifts.continue'))!
+    await ReactTestRenderer.act(async () => go.props.onPress())
+    expect(openURL.mock.calls).toEqual([['https://www.bitrefill.com/']])
+    expect(tree.root.findByType(GiftsSheet).props.visible).toBe(false)
+    openURL.mockRestore()
+  })
+
+  test('on iOS, neither the row nor its sheet exists, and nothing names the store', async () => {
+    onPlatform('ios')
+    await i18n.changeLanguage('en-US')
+    const tree = await renderDrawer()
+    expect(row(tree)).toBeUndefined()
+    expect(tree.root.findAllByType(GiftsSheet)).toHaveLength(0)
+    expect(allText(tree)).not.toMatch(/Bitrefill/)
   })
 })

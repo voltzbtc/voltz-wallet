@@ -216,6 +216,14 @@
     "leavingAt": "La compra y la asistencia son con {{provider}}, en {{support}}.",
     "failed": "No se pudo abrir la compra."
   },
+  "gifts": {
+    "row": "Tarjetas regalo y recargas",
+    "title": "Tarjetas regalo con Bitrefill",
+    "body": "Bitrefill es una tienda de terceros y se abre en tu navegador. Voltz no gana nada con tu compra.",
+    "refund": "Si un pedido pagado por Lightning falla, el dinero no vuelve solo a esta billetera. Cualquier reembolso es con Bitrefill, en {{support}}.",
+    "continue": "Continuar a Bitrefill",
+    "failed": "No se pudo abrir Bitrefill."
+  },
   "history": {
     "title": "Historial",
     "empty": "Aún no hay transacciones.",

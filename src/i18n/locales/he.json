@@ -216,6 +216,14 @@
     "leavingAt": "הרכישה והתמיכה הן אצל {{provider}}, בכתובת {{support}}.",
     "failed": "לא ניתן לפתוח את הרכישה."
   },
+  "gifts": {
+    "row": "כרטיסי מתנה וטעינות",
+    "title": "כרטיסי מתנה ב-Bitrefill",
+    "body": "Bitrefill היא חנות של צד שלישי, והיא נפתחת בדפדפן שלך. Voltz לא מרוויח דבר מהרכישה שלך.",
+    "refund": "אם הזמנה ששולמה ב-Lightning נכשלת, הכסף לא חוזר לארנק הזה מעצמו. כל החזר הוא אצל Bitrefill, בכתובת {{support}}.",
+    "continue": "המשך ל-Bitrefill",
+    "failed": "לא ניתן לפתוח את Bitrefill."
+  },
   "history": {
     "title": "היסטוריה",
     "empty": "עדיין אין עסקאות.",

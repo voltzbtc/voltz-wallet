@@ -10,9 +10,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useTranslation } from 'react-i18next'
 import i18n from '../i18n'
 import { languageLabel } from '../i18n/languages'
+import { GiftsSheet } from '../components/GiftsSheet'
 import { MenuRow } from '../components/MenuRow'
 import { TabIcon } from '../components/TabIcon'
 import { emergencyExitLive } from '../wallet/emergencyExit'
+import { giftsOffered } from '../wallet/gifts'
 import { hasPin } from '../wallet/pin'
 import { loadDisplayCurrency } from '../wallet/settings'
 import { type FiatCurrency } from '../wallet/fiat'
@@ -54,6 +56,8 @@ export function DrawerContent(props: DrawerContentComponentProps): React.JSX.Ele
   )
   const [fingerprint, setFingerprint] = useState<string | null>(null)
   const [meta, setMeta] = useState<WalletMeta | null>(null)
+  // The sheet before Bitrefill's site, the one row that opens no screen of the root stack.
+  const [giftsOpen, setGiftsOpen] = useState(false)
 
   useFocusEffect(
     useCallback(() => {
@@ -224,6 +228,9 @@ export function DrawerContent(props: DrawerContentComponentProps): React.JSX.Ele
             label={t('settings.stableBalance')}
             onPress={() => openRow('StableBalance')}
           />
+          {giftsOffered() && (
+            <MenuRow bleed icon="gift" label={t('gifts.row')} onPress={() => setGiftsOpen(true)} />
+          )}
           <MenuRow
             bleed
             icon="banknote"
@@ -280,6 +287,8 @@ export function DrawerContent(props: DrawerContentComponentProps): React.JSX.Ele
       <Txt role="caption" tone="muted" style={styles.version}>
         {t('drawer.version', { version })}
       </Txt>
+
+      {giftsOffered() && <GiftsSheet visible={giftsOpen} onClose={() => setGiftsOpen(false)} />}
     </DrawerContentScrollView>
   )
 }

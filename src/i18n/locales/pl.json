@@ -217,6 +217,14 @@
     "leavingAt": "Zakup i wsparcie zapewnia {{provider}}, pod adresem {{support}}.",
     "failed": "Nie udało się otworzyć zakupu."
   },
+  "gifts": {
+    "row": "Karty podarunkowe i doładowania",
+    "title": "Karty podarunkowe w Bitrefill",
+    "body": "Bitrefill to zewnętrzny sklep, który otwiera się w przeglądarce. Voltz nic nie zarabia na Twoim zakupie.",
+    "refund": "Jeśli zamówienie opłacone przez Lightning się nie powiedzie, pieniądze nie wrócą same do tego portfela. Zwrotem zajmuje się Bitrefill, pod adresem {{support}}.",
+    "continue": "Przejdź do Bitrefill",
+    "failed": "Nie udało się otworzyć Bitrefill."
+  },
   "history": {
     "title": "Historia",
     "empty": "Brak transakcji.",

@@ -215,6 +215,14 @@
     "leavingAt": "Satın alma ve destek {{provider}} ile, {{support}} üzerinden.",
     "failed": "Satın alma açılamadı."
   },
+  "gifts": {
+    "row": "Hediye kartları ve mobil yükleme",
+    "title": "Bitrefill'de hediye kartları",
+    "body": "Bitrefill üçüncü taraf bir mağazadır ve tarayıcınızda açılır. Voltz satın alımınızdan hiçbir şey kazanmaz.",
+    "refund": "Lightning ile ödenen bir sipariş başarısız olursa para bu cüzdana kendiliğinden geri gelmez. İade Bitrefill üzerinden, {{support}} adresinden yapılır.",
+    "continue": "Bitrefill'e devam et",
+    "failed": "Bitrefill açılamadı."
+  },
   "history": {
     "title": "Geçmiş",
     "empty": "Henüz işlem yok.",

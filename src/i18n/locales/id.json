@@ -214,6 +214,14 @@
     "leavingAt": "Pembelian dan dukungannya ada di {{provider}}, di {{support}}.",
     "failed": "Tidak dapat membuka pembelian."
   },
+  "gifts": {
+    "row": "Kartu hadiah dan isi ulang",
+    "title": "Kartu hadiah di Bitrefill",
+    "body": "Bitrefill adalah toko pihak ketiga dan terbuka di peramban Anda. Voltz tidak mendapat apa pun dari pembelian Anda.",
+    "refund": "Jika pesanan yang dibayar lewat Lightning gagal, uangnya tidak kembali sendiri ke dompet ini. Pengembalian dana diurus oleh Bitrefill, di {{support}}.",
+    "continue": "Lanjut ke Bitrefill",
+    "failed": "Tidak dapat membuka Bitrefill."
+  },
   "history": {
     "title": "Riwayat",
     "empty": "Belum ada transaksi.",
