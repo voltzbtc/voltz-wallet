@@ -21,7 +21,8 @@ says the wallet could not be checked, and the next focus reads it again.
 - The keypad types in the display currency, or in sats when no rate for that currency is known. The
   decimal mark follows the language, and a currency takes no more places than it has.
 - A rate that did not answer is asked again every 30 seconds, so a start on a slow connection does not
-  keep the counter in sats. A change of unit clears the amount typed, since digits typed in sats are
+  keep the counter in sats. A connection that did not open is tried again on the same tick, on a return
+  to the foreground and before a charge, one attempt at a time. A change of unit clears the amount typed, since digits typed in sats are
   another amount in the currency.
 - Charge reads the rate again and makes a BOLT11 invoice for exactly `fiatToSats(typed, rate)` sats, or
   the typed sats, with no margin. An amount that comes to zero sats cannot be charged.

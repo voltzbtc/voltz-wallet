@@ -11,8 +11,8 @@ name.
 wallet's id. It lives in memory only, so nothing on disk tells the two apart, and a new process starts
 in the full session behind the lock until a PIN chooses. Modules that carry state across screens clear
 it on `onSessionChanged`. `App.tsx` switches in `passLock`: it waits for the navigator to unmount,
-disconnects the SDK, sets the session, reloads the dollar mode and mounts the navigator again under a
-new key, so no screen of one session renders data of the other.
+waits until no send is in flight and disconnects the SDK, sets the session, reloads the dollar mode and
+mounts the navigator again under a new key, so no screen of one session renders data of the other.
 
 ## What the decoy session sees and refuses
 
