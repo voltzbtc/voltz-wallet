@@ -16,14 +16,15 @@ const colors = palettes.dark
 // The tab bar and the wordmark sit outside every screen, so they are the parts that keep the
 // previous accent unless the mode change reaches them directly.
 let mockDollarMode = false
-// An accent no mode draws, so a case can tell the hook's answer from a colour picked beside it.
+// An accent and a fill no mode draws, so a case can tell the hook's answer from a colour picked beside it.
 let mockAccent: string | null = null
+const mockFill = '#654321'
 jest.mock('../src/wallet/dollarMode', () => ({
   useDollarMode: () => mockDollarMode,
   useAccent: () => {
     const theme = require('../src/theme')
     if (mockAccent) {
-      return { accent: mockAccent, gradient: theme.gradients.primary }
+      return { accent: mockAccent, fill: mockFill, gradient: theme.gradients.primary }
     }
     return mockDollarMode
       ? { accent: theme.palettes.dark.dollar, fill: theme.palettes.dark.dollar, gradient: theme.gradients.dollar }
@@ -160,11 +161,14 @@ test('the menu and the bell stand on the page gutter and answer a finger as ever
   }
 })
 
-test('the wordmark and the active tab take the wallet accent the app decides', async () => {
+// The wordmark is the brand colour itself, the accent's fill, and the active tab's label and icon are
+// its ink, which the light theme darkens for text.
+test('the wordmark takes the accent fill and the active tab its ink', async () => {
   mockAccent = '#123456'
   const tree = await render()
-  expect(wordmarkColor(tree)).toBe('#123456')
+  expect(wordmarkColor(tree)).toBe(mockFill)
   expect(activeTabColors(tree)).toContain('#123456')
+  expect(activeTabColors(tree)).not.toContain(mockFill)
 })
 
 test('no line runs along the tab bar or between the tabs', async () => {

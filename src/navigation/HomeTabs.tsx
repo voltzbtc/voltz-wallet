@@ -23,10 +23,12 @@ const Tab = createBottomTabNavigator<HomeTabsParamList>()
 function Logo(): React.JSX.Element {
   const { t } = useTranslation()
   const navigation = useNavigation<BottomTabNavigationProp<HomeTabsParamList>>()
-  const { accent } = useAccent()
+  // The brand colour itself, never the darker ink the light theme gives text: a logo is held to its
+  // own colour, not to the contrast of a word.
+  const { fill } = useAccent()
   return (
     <Touch onPress={() => navigation.navigate('Home')} feedback="link" hitSlop={space.md} label={t('nav.home')}>
-      <VoltzWordmark width={84} height={28} color={accent} />
+      <VoltzWordmark width={84} height={28} color={fill} />
     </Touch>
   )
 }

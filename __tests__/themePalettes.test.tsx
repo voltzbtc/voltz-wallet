@@ -160,4 +160,8 @@ it('draws the wordmark only in the brand orange', () => {
   for (const mark of marks) {
     expect(mark).toEqual({ file: mark.file, fill: 'colors.primary' })
   }
+  // The tab bar's wordmark follows the wallet's mode, in its fill and never its ink.
+  const tabs = readFileSync(join(__dirname, '..', 'src', 'navigation', 'HomeTabs.tsx'), 'utf8')
+  expect(tabs).toMatch(/<VoltzWordmark [^>]*color=\{fill\} \/>/)
+  expect(tabs).toMatch(/const \{ fill \} = useAccent\(\)/)
 })
