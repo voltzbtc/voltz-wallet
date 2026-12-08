@@ -86,6 +86,37 @@ test('ready: names the wallet, counts the completed payments and the pending one
   expect(text).not.toMatch(/\b2 pending|failed/)
 })
 
+// A completed conversion leg the SDK has not linked away yet writes no row, since the trade is stated
+// once, on the leg that arrived.
+const unlinkedLeg: HistoryItem = {
+  ...item('leg', 'complete'),
+  direction: 'converted',
+  conversion: { status: 'complete', automatic: false, to: { ticker: 'USDB', assetId: 'x', amount: '0.79' } },
+}
+
+test('the completed count is the rows the file holds, not the items that completed', async () => {
+  jest.mocked(sparkReadHistoryForExport).mockResolvedValue({
+    state: 'read',
+    walletId: 'w_b',
+    items: [item('a', 'complete'), item('b', 'complete'), unlinkedLeg],
+  })
+  const tree = await render()
+  const counts = tree.root.findAllByType(Text).map(node => String(node.props.children))
+  expect(counts).toContain('2')
+  expect(counts).not.toContain('3')
+  await ReactTestRenderer.act(async () => {
+    button(tree, 'Export CSV')!.props.onPress()
+  })
+  expect(jest.mocked(shareCsvFile).mock.calls[0][0].split('\r\n').filter(Boolean)).toHaveLength(3)
+})
+
+test('empty: completed items that write no row offer no export', async () => {
+  jest.mocked(sparkReadHistoryForExport).mockResolvedValue({ state: 'read', walletId: 'w_b', items: [unlinkedLeg] })
+  const tree = await render()
+  expect(shown(tree)).toContain('No completed payments')
+  expect(button(tree, 'Export CSV')).toBeUndefined()
+})
+
 test('export shares only the completed rows, and a second tap while it runs is ignored', async () => {
   let finish!: () => void
   jest.mocked(shareCsvFile).mockImplementation(() => new Promise<void>(resolve => (finish = resolve)))
