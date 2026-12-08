@@ -236,7 +236,7 @@ test('the review writes sats one way on every line, with the app\'s spaces', asy
 
   const shown = textStrings(tree)
   expect(shown).toContain('1\u00a0000 sats')
-  expect(shown).toContain('1 USDB = 1\u00a0000 sats')
+  expect(shown).toContain('1\u00a0USDB = 1\u00a0000\u00a0sats')
   expect(shown.join(' ')).not.toContain('1,000')
 })
 
@@ -1230,7 +1230,7 @@ describe('USDB to DePix, through bitcoin', () => {
     const shown = textStrings(tree)
     expect(shown).toContain('10 USDB')
     expect(shown).toContain('49 DePix')
-    expect(shown).toContain('1 USDB = 4.90 DePix')
+    expect(shown).toContain('1\u00a0USDB = 4.90\u00a0DePix')
     // 10 USDB is 50 reais and 49 DePix is 49, so both legs together cost 2%.
     expect(shown).toContain('≈ 2%')
     expect(shown.filter(text => text === 'Fee')).toHaveLength(1)

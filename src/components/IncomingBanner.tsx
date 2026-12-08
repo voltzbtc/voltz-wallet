@@ -110,7 +110,7 @@ export function IncomingBanner({ visible, amountSat, asset, rail, dollars }: Pro
           ) : (
             <Figure role="labelStrong" tabular>
               {figure}
-              {unit ? <Text style={styles.unit}> {unit}</Text> : null}
+              {unit ? <Text style={styles.unit}>{`\u00a0${unit}`}</Text> : null}
             </Figure>
           )}
         </FigureRow>

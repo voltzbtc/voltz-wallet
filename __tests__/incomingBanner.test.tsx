@@ -112,7 +112,7 @@ describe('the label and the figure', () => {
   it('go through FigureRow, whose label wraps between words', () => {
     const row = render(true).root.findByType(FigureRow)
     expect(row.props.label).toBe('Incoming')
-    expect(figuresIn(row).map(textOf)).toEqual([`${formatSats(21_000)} sats`])
+    expect(figuresIn(row).map(textOf)).toEqual([`${formatSats(21_000)}\u00a0sats`])
     expect(figuresHeldOut(tree!.root)).toEqual([])
   })
 

@@ -348,7 +348,7 @@ test('the rewards are credited to their issuer, never presented as something Vol
   expect(shown).toContain("The rules and the amount are Flashnet's and can change or end.")
   // A raw "{{ticker}}" reaching the screen means the call site forgot to interpolate.
   expect(shown).not.toContain('{{')
-  expect(shown).toContain('10 USDB')
+  expect(shown).toContain('10\u00a0USDB')
 })
 
 test('an empty payout history hides the section rather than showing an empty card', async () => {

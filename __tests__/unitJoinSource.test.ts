@@ -9,6 +9,7 @@ const PLAIN_JOIN = [
   /\} \$\{[^}]*(?:ticker|asset|[uU]nit|sats)/,
   /\} (?:BTC|sats|USDB|DePix|USD)\b/,
   /\} \{[\w.()]*(?:unit|ticker)/,
+  /> \{[\w.]*(?:unit|ticker)\}/,
 ]
 // Joins that only reach a screen reader, which speaks the space and never wraps a line.
 const SPOKEN = [
