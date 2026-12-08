@@ -47,7 +47,7 @@ type Step = { from: HistoryConversionSide; to: HistoryConversionSide }
 
 function deliveredStep(item: HistoryItem): Step | null {
   const conversion = item.conversion
-  if (item.direction === 'converted' || item.poolRefund || conversion?.status !== 'complete') {
+  if (item.direction === 'converted' || conversion?.status !== 'complete') {
     return null
   }
   const { from, to } = conversion
@@ -249,6 +249,17 @@ function line(fields: string[]): string {
   return fields.map(csvField).join(',')
 }
 
+const NO_MARKERS: CsvMarkers = { quotedOutgoing: '', unknownOutgoing: '', conversionInPayment: '' }
+
+// How many rows of the file the completed items write, so the count a sheet shows is the file's own.
+// An item can write none (a conversion's outgoing leg the SDK has not linked away yet, a figure the
+// file cannot state) or two (a payment and the conversion step inside it).
+export function exportedRowCount(items: HistoryItem[]): number {
+  return items
+    .filter(item => exportStatus(item) === 'complete')
+    .reduce((total, item) => total + rowsOf(item, NO_MARKERS).length, 0)
+}
+
 // The file's text. Only rows whose status is complete go in; the caller counts the pending ones.
 export function historyCsv(items: HistoryItem[], markers: CsvMarkers): string {
   const lines = [CSV_HEADER.join(',')]
@@ -276,7 +287,10 @@ export function historyCsv(items: HistoryItem[], markers: CsvMarkers): string {
   return `${lines.join('\r\n')}\r\n`
 }
 
-// The name the file goes out under, with no personal data: the day it was made, in UTC.
+// The name the file goes out under, with no personal data: the day it was made, on the phone's own
+// calendar, so an export late in the evening is not dated tomorrow.
 export function historyCsvName(nowMs: number): string {
-  return `voltz-history-${new Date(nowMs).toISOString().slice(0, 10)}.csv`
+  const day = new Date(nowMs)
+  const two = (n: number): string => String(n).padStart(2, '0')
+  return `voltz-history-${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}.csv`
 }
