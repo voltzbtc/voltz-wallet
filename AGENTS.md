@@ -159,10 +159,11 @@ docs/                   engineering notes
   Light or the phone's under Appearance, kept per device, Dark until they pick. Styles come from
   `makeStyles` and colours from `useColors()` in `hooks/useTheme.tsx`; importing `palettes` or
   `themes` is a lint error outside the files that pin the dark one (the camera, the address card and
-  the receipt); the splash is pinned by a `ThemeScope` in `App.tsx`. Text and icons take the accent's ink, and a shape under black
-  content takes its fill (`useAccent()`), since the brand orange is too light to read as text on the
-  light ground. The native cover and the Android navigation bar follow the night mode the app sets;
-  the launch screens stay black.
+  the receipt); the splash is pinned by a `ThemeScope` in `App.tsx`. Text and icons take the
+  accent's ink, and a shape under black content takes its fill (`useAccent()`), since the brand
+  orange is too light to read as text on the light ground. The native cover and the Android
+  navigation bar follow the night mode the app sets; the launch screens stay black. An Android
+  keyboard follows the phone's own mode, which no app setting reaches.
 - **Every UI string goes through i18next**, and numbers, currency and dates follow the locale. The
   rules are in [docs/i18n.md](docs/i18n.md).
 

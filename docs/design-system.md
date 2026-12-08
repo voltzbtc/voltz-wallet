@@ -276,7 +276,8 @@ or a label, where it competes with the actions. Secondary text and labels use `t
 **A screen reads the theme in front, never a palette.** Styles come from
 `makeStyles(colors => ({ ... }))`, which returns a `useStyles()` hook cached per theme, and a colour
 used outside a style sheet comes from `useColors()`. `useTheme()` adds what is not a colour: the
-status bar's style, the keyboard's appearance and the inset of an image well. Importing `palettes` or
+status bar's style, the keyboard's appearance (iOS only; an Android keyboard follows the phone's own
+mode, which no app setting reaches) and the inset of an image well. Importing `palettes` or
 `themes` is a lint error outside the few files that pin one on purpose (`FIXED_PALETTE_FILES` in
 `.eslintrc.js`). The theme is picked under Appearance (Dark, Light, Same as system), is Dark until the
 person picks, and is kept per device. A save that fails still applies the choice for the session.
