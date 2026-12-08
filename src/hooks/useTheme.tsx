@@ -3,6 +3,7 @@ import { StyleSheet, useColorScheme } from 'react-native'
 import { themes, type Palette, type Theme, type ThemeName } from '../theme'
 import {
   applyAppearance,
+  DEFAULT_APPEARANCE,
   loadAppearancePref,
   onAppearanceChanged,
   resolveTheme,
@@ -13,6 +14,13 @@ import {
 // test rendering one component for instance, reads the dark theme, which is what every install opens
 // in.
 const ThemeContext = createContext<Theme>(themes.dark)
+
+// The choice itself, for the screen that changes it and the row that names it.
+const AppearanceContext = createContext<AppearancePref>(DEFAULT_APPEARANCE)
+
+export function useAppearancePref(): AppearancePref {
+  return useContext(AppearanceContext)
+}
 
 export function useTheme(): Theme {
   return useContext(ThemeContext)
@@ -88,5 +96,9 @@ export function AppThemeProvider({ children }: { children: React.ReactNode }): R
   }, [pref])
 
   const name = pref === null ? 'dark' : resolveTheme(pref, system)
-  return <ThemeContext.Provider value={themes[name]}>{children}</ThemeContext.Provider>
+  return (
+    <AppearanceContext.Provider value={pref ?? DEFAULT_APPEARANCE}>
+      <ThemeContext.Provider value={themes[name]}>{children}</ThemeContext.Provider>
+    </AppearanceContext.Provider>
+  )
 }

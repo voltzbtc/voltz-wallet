@@ -83,13 +83,13 @@ const light: Palette = {
   primaryInk: '#b93e0b',
   // 0.24 stands 1.27:1 off white, which the hue carries further than the figure says, and keeps
   // secondary text on it at 4.6:1 on a card.
-  primarySoft: 'rgba(255, 122, 0, 0.24)',
+  primarySoft: 'rgba(255, 122, 0, 0.28)',
   // The light danger at 0.16, which stands 1.31:1 off the ground and keeps the danger text on it at
   // 4.66:1, the same bargain the dark fill makes.
   dangerSoft: 'rgba(191, 33, 33, 0.16)',
   pressedOverlay: 'rgba(0, 0, 0, 0.08)',
   text: '#000000',
-  textSecondary: '#616161',
+  textSecondary: '#5c5c5c',
   onPrimary: '#000000',
   onPrimaryTrack: 'rgba(0, 0, 0, 0.35)',
   toggleThumb: '#ffffff',

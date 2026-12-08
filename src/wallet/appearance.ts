@@ -25,13 +25,15 @@ export async function loadAppearancePref(): Promise<AppearancePref> {
   return (await loadAppearance()) ?? DEFAULT_APPEARANCE
 }
 
-// Kept first and shown after, so a choice the file did not take is never on screen as if it were kept.
-// Rejects with the write's error, and then nothing changes.
+// Shown at once and kept after, as the language is. A write the file refuses leaves the last saved
+// choice for the next launch; nothing that guards funds reads it.
 export async function chooseAppearance(pref: AppearancePref): Promise<void> {
-  await saveAppearance(pref)
   for (const listener of [...listeners]) {
     listener(pref)
   }
+  await saveAppearance(pref).catch((err: unknown) =>
+    console.warn(`appearance not saved: ${(err as Error)?.message ?? String(err)}`),
+  )
 }
 
 // Tells the platform. "system" hands the choice back to the phone ('unspecified').

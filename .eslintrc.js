@@ -76,6 +76,22 @@ const RAW_COLOUR = [
   { selector: NESTED_COLOUR, message: COLOUR_MESSAGE },
 ]
 
+// A screen draws from the theme in front, through useColors or makeStyles (src/hooks/useTheme.tsx), so
+// a change of theme repaints it. A palette read by name holds one theme for good, which only what stays
+// dark in both themes may do: the camera and its header, and the cards that leave the app as images.
+const FIXED_PALETTE = {
+  selector: 'ImportDeclaration[source.value=/(^|\\/)theme$/] > ImportSpecifier[imported.name=/^(palettes|themes)$/]',
+  message:
+    'Read colours from the theme in front (useColors or makeStyles, src/hooks/useTheme.tsx); a palette by name is only for what stays dark in both themes (see docs/design-system.md).',
+}
+const FIXED_PALETTE_FILES = [
+  'src/hooks/useTheme.tsx',
+  'src/components/AddressCard.tsx',
+  'src/components/ReceiptCard.tsx',
+  'src/navigation/RootNavigator.tsx',
+  'src/screens/ScanScreen.tsx',
+]
+
 module.exports = {
   root: true,
   extends: '@react-native',
@@ -115,11 +131,12 @@ module.exports = {
       // colours and the row divider are defined.
       files: ['src/**/*.ts', 'src/**/*.tsx', 'App.tsx'],
       excludedFiles: ['src/theme.ts'],
-      rules: { 'no-restricted-syntax': ['error', RAW_RADIUS, ...OUTLINE, ...RAW_COLOUR] },
+      rules: { 'no-restricted-syntax': ['error', RAW_RADIUS, ...OUTLINE, ...RAW_COLOUR, FIXED_PALETTE] },
     },
+    { files: FIXED_PALETTE_FILES, rules: { 'no-restricted-syntax': ['error', RAW_RADIUS, ...OUTLINE, ...RAW_COLOUR] } },
     // ESLint refuses an override with no files, which is where this list ends.
     ...(outlineFiles.length > 0
-      ? [{ files: outlineFiles, rules: { 'no-restricted-syntax': ['error', RAW_RADIUS, ...RAW_COLOUR] } }]
+      ? [{ files: outlineFiles, rules: { 'no-restricted-syntax': ['error', RAW_RADIUS, ...RAW_COLOUR, FIXED_PALETTE] } }]
       : []),
   ],
   rules: {

@@ -11,6 +11,8 @@ import { useTranslation } from 'react-i18next'
 import i18n from '../i18n'
 import { languageLabel } from '../i18n/languages'
 import { GiftsSheet } from '../components/GiftsSheet'
+import { APPEARANCE_LABEL } from '../screens/AppearanceScreen'
+import { useAppearancePref, useColors } from '../hooks/useTheme'
 import { MenuRow } from '../components/MenuRow'
 import { TabIcon } from '../components/TabIcon'
 import { emergencyExitLive } from '../wallet/emergencyExit'
@@ -29,7 +31,6 @@ import type { RootStackParamList } from './RootNavigator'
 import { font, radius, space } from '../theme'
 import { Touch } from '../components/Touch'
 import { Txt } from '../components/Txt'
-import { useColors } from '../hooks/useTheme'
 
 type RowScreen =
   | 'Wallets'
@@ -41,6 +42,7 @@ type RowScreen =
   | 'StableBalance'
   | 'Currency'
   | 'Language'
+  | 'Appearance'
   | 'NotificationSettings'
   | 'Explorers'
   | 'Support'
@@ -49,6 +51,7 @@ type RowScreen =
 export function DrawerContent(props: DrawerContentComponentProps): React.JSX.Element {
   const colors = useColors()
   const { t } = useTranslation()
+  const appearance = useAppearancePref()
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>()
   const insets = useSafeAreaInsets()
 
@@ -246,6 +249,13 @@ export function DrawerContent(props: DrawerContentComponentProps): React.JSX.Ele
             label={t('settings.language')}
             value={languageLabel(i18n.language)}
             onPress={() => openRow('Language')}
+          />
+          <MenuRow
+            bleed
+            icon="contrast"
+            label={t('settings.appearance')}
+            value={t(APPEARANCE_LABEL[appearance])}
+            onPress={() => openRow('Appearance')}
           />
           <MenuRow
             bleed

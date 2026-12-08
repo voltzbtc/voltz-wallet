@@ -36,6 +36,7 @@ import { AddAssetScreen } from '../screens/AddAssetScreen'
 import { NotificationsScreen } from '../screens/NotificationsScreen'
 import { NotificationSettingsScreen } from '../screens/NotificationSettingsScreen'
 import { LanguageScreen } from '../screens/LanguageScreen'
+import { AppearanceScreen } from '../screens/AppearanceScreen'
 import { CurrencyScreen } from '../screens/CurrencyScreen'
 import { StableBalanceScreen } from '../screens/StableBalanceScreen'
 import { BatchScreen } from '../screens/BatchScreen'
@@ -99,6 +100,7 @@ export type RootStackParamList = {
   Notifications: undefined
   NotificationSettings: undefined
   Language: undefined
+  Appearance: undefined
   Currency: undefined
   StableBalance: undefined
   Batch: { assetId: string }
@@ -461,6 +463,11 @@ export function RootNavigator(): React.JSX.Element {
           name="Language"
           component={LanguageScreen}
           options={{ ...pushedScreenOptions, title: t('settings.language') }}
+        />
+        <Stack.Screen
+          name="Appearance"
+          component={AppearanceScreen}
+          options={{ ...pushedScreenOptions, title: t('settings.appearance') }}
         />
         <Stack.Screen
           name="Currency"

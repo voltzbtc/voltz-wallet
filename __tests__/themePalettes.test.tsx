@@ -1,0 +1,163 @@
+import React from 'react'
+import { readdirSync, readFileSync, statSync } from 'fs'
+import { join, relative } from 'path'
+import ReactTestRenderer from 'react-test-renderer'
+import { AddressCard } from '../src/components/AddressCard'
+import { ReceiptCard } from '../src/components/ReceiptCard'
+import { ThemeScope } from '../src/hooks/useTheme'
+import { gradients, palettes, themes, type Palette, type ThemeName } from '../src/theme'
+
+// WCAG 2.2 relative luminance and contrast ratio, as softPairs.test.ts computes them.
+type Rgb = [number, number, number]
+const hex = (value: string): Rgb => {
+  expect(value).toMatch(/^#[0-9a-fA-F]{6}$/)
+  return [1, 3, 5].map(i => parseInt(value.slice(i, i + 2), 16)) as Rgb
+}
+const channel = (c: number): number => {
+  const v = c / 255
+  return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
+}
+const luminance = ([r, g, b]: Rgb): number => 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
+function contrast(a: string, b: string): number {
+  const [high, low] = [luminance(hex(a)), luminance(hex(b))].sort((x, y) => y - x) as [number, number]
+  return (high + 0.05) / (low + 0.05)
+}
+
+const NAMES = Object.keys(palettes) as ThemeName[]
+
+// What text and marks are drawn in, and the grounds they are drawn on: a page, a card, a field or a
+// row at rest, and a sheet. The orange and the green are fills, under black content of their own, and
+// their inks are what a word or an icon in them is drawn with.
+const INKS = ['text', 'textSecondary', 'primaryInk', 'dollarInk', 'danger', 'success'] as const
+const GROUNDS = ['background', 'surface', 'surfaceVariant', 'sheet'] as const
+
+// The pairs of the dark palette that were below AA before the light one existed, each with the figure
+// it has. The light theme leaves the dark palette as it was, so these stand as measured; a pair that
+// drops further, or a new pair below the line, fails.
+const DARK_BELOW_AA: Record<string, number> = {
+  'dollarInk on surface': 3.82,
+  'dollarInk on surfaceVariant': 3.32,
+  'dollarInk on sheet': 4.24,
+}
+
+describe.each(NAMES)('the %s palette', name => {
+  const colors: Palette = palettes[name]
+
+  it.each(INKS.flatMap(ink => GROUNDS.map(ground => [ink, ground] as const)))(
+    'draws %s on %s at 4.5:1 or better',
+    (ink, ground) => {
+      const measured = contrast(colors[ink], colors[ground])
+      const known = name === 'dark' ? DARK_BELOW_AA[`${ink} on ${ground}`] : undefined
+      if (known !== undefined) {
+        expect(measured).toBeCloseTo(known, 2)
+      } else {
+        expect(measured).toBeGreaterThanOrEqual(4.5)
+      }
+    },
+  )
+
+  // A focused field steps up to surfaceRaised, and what is drawn on it is the caret and the typed text.
+  it('keeps the caret at 3:1 and the text at 4.5:1 on a focused field', () => {
+    expect(contrast(colors.text, colors.surfaceRaised)).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(colors.textSecondary, colors.surfaceRaised)).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(colors.primaryInk, colors.surfaceRaised)).toBeGreaterThanOrEqual(3)
+  })
+
+  it('draws black content on the brand fills at 4.5:1 or better', () => {
+    for (const fill of [colors.primary, colors.dollar, ...gradients.primary, ...gradients.dollar]) {
+      expect(contrast(colors.onPrimary, fill)).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+
+  it('carries the same keys as the other palette', () => {
+    const other = palettes[name === 'dark' ? 'light' : 'dark']
+    expect(Object.keys(colors).sort()).toEqual(Object.keys(other).sort())
+  })
+
+  it('describes itself in the theme that carries it', () => {
+    expect(themes[name].colors).toBe(colors)
+    expect(themes[name].statusBar).toBe(name === 'dark' ? 'light-content' : 'dark-content')
+    expect(themes[name].keyboard).toBe(name)
+  })
+})
+
+// The light theme keeps the brand's own orange and green as fills and darkens only their ink, so the
+// orange of a button, a checked box and the logo is the same orange in both themes.
+it('keeps the brand fills the same and darkens only the ink in light', () => {
+  expect(palettes.light.primary).toBe(palettes.dark.primary)
+  expect(palettes.light.dollar).toBe(palettes.dark.dollar)
+  expect(palettes.dark.primaryInk).toBe(palettes.dark.primary)
+  expect(contrast(palettes.light.primary, palettes.light.background)).toBeLessThan(4.5)
+  expect(contrast(palettes.light.primaryInk, palettes.light.background)).toBeGreaterThanOrEqual(4.5)
+})
+
+// A code is read by a camera that expects dark modules on light, so its ground is white in both themes.
+it('gives a code the same white ground in both themes', () => {
+  expect(palettes.light.qrSurface).toBe('#ffffff')
+  expect(palettes.dark.qrSurface).toBe(palettes.light.qrSurface)
+})
+
+// The address card and the receipt leave the app as images, which must not depend on a setting of the
+// phone that made them. Drawn in each theme, they come out the same.
+describe('an image that leaves the app', () => {
+  const drawIn = (name: ThemeName, node: React.JSX.Element) => {
+    let tree!: ReactTestRenderer.ReactTestRenderer
+    ReactTestRenderer.act(() => {
+      tree = ReactTestRenderer.create(<ThemeScope name={name}>{node}</ThemeScope>)
+    })
+    return tree
+  }
+  // The fill of the shape laid at the card's corner, which is its ground: the dark page whatever the
+  // theme around it.
+  const ground = (tree: ReactTestRenderer.ReactTestRenderer) => {
+    const corner = tree.root.findAll(node => node.props.x === 0 && node.props.y === 0 && node.props.fill != null)
+    expect(corner.length).toBeGreaterThan(0)
+    return corner[0]!.props.fill
+  }
+
+  it('draws the address card the same in both themes, on the dark ground', () => {
+    const card = (
+      <AddressCard address="satoshi@usevoltz.app" qrValue="lnurl1dp68gurn8ghj7" invite="Pay me" size={300} label="card" />
+    )
+    const dark = drawIn('dark', card)
+    const light = drawIn('light', card)
+    expect(JSON.stringify(light.toJSON())).toBe(JSON.stringify(dark.toJSON()))
+    expect(ground(light)).toBe(palettes.dark.background)
+  })
+
+  it('draws the receipt the same in both themes, on the dark ground', () => {
+    const view = { title: 'Payment sent', amount: '21 sats', rows: [{ label: 'Network', value: 'Spark' }], ids: [], qr: null }
+    const receipt = <ReceiptCard view={view} width={300} label="receipt" />
+    const dark = drawIn('dark', receipt)
+    const light = drawIn('light', receipt)
+    expect(JSON.stringify(light.toJSON())).toBe(JSON.stringify(dark.toJSON()))
+    expect(ground(light)).toBe(palettes.dark.background)
+  })
+})
+
+// The wordmark is the brand orange wherever it is drawn: never white, never the darker ink. A mask
+// that cuts the splash's shine to its shape draws nothing of its own, so it is left out.
+it('draws the wordmark only in the brand orange', () => {
+  const files: string[] = []
+  const walk = (dir: string) => {
+    for (const entry of readdirSync(dir)) {
+      const full = join(dir, entry)
+      if (statSync(full).isDirectory()) {
+        walk(full)
+      } else if (/\.tsx?$/.test(entry)) {
+        files.push(full)
+      }
+    }
+  }
+  walk(join(__dirname, '..', 'src'))
+  const marks = files.flatMap(file => {
+    const text = readFileSync(file, 'utf8')
+    return [...text.matchAll(/<Path d=\{(LETTERS_D|BOLT_D)\} fill=\{([^}]+)\} \/>/g)]
+      .filter(m => text.lastIndexOf('<Mask', m.index) <= text.lastIndexOf('</Mask>', m.index))
+      .map(m => ({ file: relative(join(__dirname, '..'), file), fill: m[2] }))
+  })
+  expect(marks.length).toBeGreaterThanOrEqual(6)
+  for (const mark of marks) {
+    expect(mark).toEqual({ file: mark.file, fill: 'colors.primary' })
+  }
+})
