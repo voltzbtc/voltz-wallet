@@ -46,6 +46,7 @@ import { AuthorizeWalletScreen } from '../screens/AuthorizeWalletScreen'
 import { DomainAccessRequestScreen } from '../screens/DomainAccessRequestScreen'
 import { LnAddressScreen } from '../screens/LnAddressScreen'
 import { ContactsScreen } from '../screens/ContactsScreen'
+import { MerchantIntroScreen } from '../screens/MerchantIntroScreen'
 import { ExplorersScreen } from '../screens/ExplorersScreen'
 import { RefundDepositScreen } from '../screens/RefundDepositScreen'
 import { EmergencyExitScreen } from '../screens/EmergencyExitScreen'
@@ -105,6 +106,7 @@ export type RootStackParamList = {
   LnAddress: { choose?: boolean } | undefined
   Contacts: { pick?: boolean } | undefined
   Explorers: undefined
+  MerchantIntro: undefined
   RefundDeposit: { txid: string; vout: number }
   EmergencyExit: { selection: ExitSelection }
   RecoveryPhrase: undefined
@@ -488,6 +490,12 @@ export function RootNavigator(): React.JSX.Element {
           name="Contacts"
           component={ContactsScreen}
           options={{ ...pushedScreenOptions, title: t('contacts.title') }}
+        />
+        {/* The title is the screen's own, above what the mode does. */}
+        <Stack.Screen
+          name="MerchantIntro"
+          component={MerchantIntroScreen}
+          options={{ ...pushedScreenOptions, title: '' }}
         />
         <Stack.Screen
           name="Explorers"

@@ -53,7 +53,7 @@ afterEach(() => {
   jest.restoreAllMocks()
 })
 
-// I9: an invoice with a Spark route hint is paid by a plain transfer whose record names no invoice
+// An invoice with a Spark route hint is paid by a plain transfer whose record names no invoice
 // (measured 08/12/2026), so the config keeps the hint off whatever the SDK's default becomes.
 test('the config keeps the Spark route hint off even when the SDK default turns it on', async () => {
   const original = jest.mocked(defaultConfig).getMockImplementation()!

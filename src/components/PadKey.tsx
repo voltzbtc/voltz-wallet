@@ -1,0 +1,134 @@
+import React, { useRef } from 'react'
+import { Animated, Pressable, StyleSheet, View } from 'react-native'
+import { Text } from './Text'
+import { colors, font, radius, space, textScale } from '../theme'
+import { leadingText } from '../i18n/direction'
+import { useReduceMotion } from '../hooks/useReduceMotion'
+
+// The round key of the app's keypads, the PIN's and an amount's, with its press and its size.
+export const PAD_KEY = 72
+// Three keys and the two gaps between them.
+const PAD_WIDTH = PAD_KEY * 3 + space.md * 2
+
+export const padStyles = StyleSheet.create({
+  // A phone keypad reads 1 2 3 from the left in every
+  // language, so the grid never mirrors in RTL.
+  grid: {
+    direction: 'ltr',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    width: PAD_WIDTH,
+    justifyContent: 'center',
+    gap: space.md,
+  },
+})
+
+export function PadKey({
+  label,
+  icon,
+  accessibilityLabel,
+  inert,
+  onPress,
+}: {
+  label: string
+  // Drawn in place of a label, for the key that has no digit.
+  icon?: React.ReactNode
+  // For a key whose glyph a screen reader would read as a symbol rather than as what it does.
+  accessibilityLabel?: string
+  inert: boolean
+  onPress: () => void
+}): React.JSX.Element {
+  // With reduced motion the key does not shrink under the finger; its pressed surface stays.
+  const reduced = useReduceMotion()
+  const scale = useRef(new Animated.Value(1)).current
+  const face =
+    icon ??
+    (label !== '' && (
+      <Text maxFontSizeMultiplier={textScale.keypadMax} style={[leadingText(), styles.keyLabel]}>
+        {label}
+      </Text>
+    ))
+  return (
+    <Pressable
+      onPress={onPress}
+      onPressIn={() => {
+        if (!reduced) {
+          Animated.spring(scale, {
+            toValue: 0.9,
+            speed: 50,
+            bounciness: 0,
+            useNativeDriver: true,
+          }).start()
+        }
+      }}
+      onPressOut={() => {
+        if (!reduced) {
+          Animated.spring(scale, {
+            toValue: 1,
+            speed: 20,
+            bounciness: 8,
+            useNativeDriver: true,
+          }).start()
+        }
+      }}
+      disabled={inert}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      // An inert slot only holds the grid in shape, so a screen reader skips it rather than announce
+      // a button with no name.
+      accessible={!inert}
+      importantForAccessibility={inert ? 'no-hide-descendants' : 'auto'}
+      accessibilityElementsHidden={inert}
+      style={styles.keyHit}>
+      {({ pressed }) => (
+        <Animated.View style={[styles.keyWrap, !reduced && { transform: [{ scale }] }]}>
+          <View
+            style={[
+              styles.key,
+              inert ? styles.keyEmpty : styles.keyFill,
+              pressed && !inert && styles.keyPressed,
+            ]}>
+            {face}
+          </View>
+        </Animated.View>
+      )}
+    </Pressable>
+  )
+}
+
+// Format and storage logic lives in wallet/pin.ts.
+
+const styles = StyleSheet.create({
+  keyHit: {
+    width: PAD_KEY,
+    height: PAD_KEY,
+  },
+  keyWrap: {
+    width: PAD_KEY,
+    height: PAD_KEY,
+  },
+  key: {
+    width: PAD_KEY,
+    height: PAD_KEY,
+    borderRadius: radius.full,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  // A solid fill on both platforms. The native glass carries a light rim of its own on iOS 26, and
+  // the keys are the one place it would stand in a grid of twelve on every open.
+  keyFill: {
+    backgroundColor: colors.surface,
+  },
+  keyEmpty: {
+    backgroundColor: 'transparent',
+  },
+  keyPressed: {
+    backgroundColor: colors.pressedOverlay,
+  },
+  keyLabel: {
+    fontSize: font.size.xxl,
+    color: colors.text,
+    ...font.family.medium,
+  },
+})

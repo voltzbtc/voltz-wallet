@@ -90,18 +90,18 @@ function writeIn(record: MerchantRecord): Promise<void> {
   return writeDurable(pathOf(), JSON.stringify(stored), isStored, 'replace', 'nothing')
 }
 
-const listeners = new Set<(on: boolean) => void>()
+const listeners = new Set<(walletId: string | null) => void>()
 
-/** Hears the mode start and end, in this process. */
-export function onChargeModeChanged(fn: (on: boolean) => void): () => void {
+/** Hears the mode start, with the wallet it is on for, and end, with null, in this process. */
+export function onChargeModeChanged(fn: (walletId: string | null) => void): () => void {
   listeners.add(fn)
   return () => {
     listeners.delete(fn)
   }
 }
 
-function announce(on: boolean): void {
-  listeners.forEach(fn => fn(on))
+function announce(walletId: string | null): void {
+  listeners.forEach(fn => fn(walletId))
 }
 
 export function readChargeMode(): Promise<MerchantRead> {
@@ -132,7 +132,7 @@ export async function startChargeMode(walletId: string, now: number = Date.now()
     throw new ChargeModeHeldByExit()
   }
   await serial(() => writeIn({ walletId, since: now, charges: [] }))
-  announce(true)
+  announce(walletId)
 }
 
 export class ChargeModeOff extends Error {
@@ -158,28 +158,52 @@ export function noteCharge(walletId: string, charge: Charge, now: number = Date.
   })
 }
 
+/**
+ * Forgets a charge once it shows as paid, so a restart never shows it again. A file of another wallet,
+ * or no file, is left as it is.
+ */
+export function dropCharge(walletId: string, invoice: string): Promise<void> {
+  return serial(async () => {
+    const current = await readIn()
+    if (current.kind !== 'on' || current.record.walletId !== walletId) {
+      return
+    }
+    const wanted = invoice.toLowerCase()
+    const charges = current.record.charges.filter(charge => charge.invoice.toLowerCase() !== wanted)
+    if (charges.length !== current.record.charges.length) {
+      await writeIn({ ...current.record, charges })
+    }
+  })
+}
+
 /** Turns the mode off. The file goes whole, charges included. */
 export async function endChargeMode(): Promise<void> {
   await serial(() => removeDurable(pathOf()))
-  announce(false)
+  announce(null)
 }
 
 /**
  * What the boot does with the file. The mode opens without the PIN only on a cold start that would
  * otherwise ask for it: a PIN is set, no words are owed first, and the file names the wallet the boot
  * settled on. Any other file is taken away, so a file that came with a backup, or outlived its
- * wallet, never opens the mode later. A read that fails opens nothing and moves nothing.
+ * wallet, never opens the mode later. A read that fails opens nothing and moves nothing. `wordsOwed`
+ * is asked only of a file that would open the mode, and a rejection counts as words owed.
  */
 export async function chargeModeAtBoot(
   activeWalletId: string,
   pinned: boolean,
-  wordsOwed: boolean,
+  wordsOwed: () => Promise<boolean>,
 ): Promise<boolean> {
   const read = await readChargeMode().catch((): null => null)
   if (read === null || read.kind === 'off') {
     return false
   }
-  if (read.kind === 'on' && pinned && !wordsOwed && read.record.walletId === activeWalletId) {
+  if (
+    read.kind === 'on' &&
+    pinned &&
+    read.record.walletId === activeWalletId &&
+    !(await wordsOwed().catch(() => true))
+  ) {
     return true
   }
   await serial(() => removeDurable(pathOf())).catch((err: unknown) =>

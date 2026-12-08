@@ -51,6 +51,7 @@ import { forgetPendingSends } from './pendingSends'
 import { forgetBatchInDoubt } from './batchInDoubt'
 import { forgetStoreReview } from './storeReview'
 import { retirePaymentWebhook } from './paymentWebhook'
+import { endChargeMode } from './merchantMode'
 import {
   forgetPasskeyWallet,
   notePasskeyWallet,
@@ -660,6 +661,8 @@ async function eraseEverything(): Promise<void> {
   setSession({ kind: 'full' })
   // The lock over a running wallet offers the erase too, so the live connection goes first.
   await disconnectSpark().catch(() => undefined)
+  // Charge mode opens without the PIN, so its file goes before anything a later wallet could reuse.
+  await endChargeMode()
   await deleteDecoyPin()
   const { wallets } = await loadAllWallets()
   const ids = new Set([

@@ -1,0 +1,353 @@
+import React from 'react'
+import ReactTestRenderer from 'react-test-renderer'
+import { AppState, BackHandler, DeviceEventEmitter, Text } from 'react-native'
+import RNFS from 'react-native-fs'
+import * as Keychain from 'react-native-keychain'
+import App from '../App'
+import i18n from '../src/i18n'
+import { PinScreen } from '../src/screens/PinScreen'
+import { RELOCK_AFTER_MS } from '../src/wallet/relock'
+import { activeWalletOwingWords } from '../src/wallet/passkey'
+import { startChargeMode } from '../src/wallet/merchantMode'
+import { routeLightningUrl, setDeeplinkHandler, settleDeeplinkHold } from '../src/wallet/deeplink'
+import { routePushNotification, setPushHandler } from '../src/wallet/pushRoute'
+import { disconnectSpark } from '../src/wallet/spark'
+import { setSession } from '../src/wallet/session'
+
+jest.mock('react-native/Libraries/Utilities/BackHandler', () =>
+  jest.requireActual('react-native/Libraries/Utilities/BackHandler.android'),
+)
+
+const mockNav = { live: 0 }
+
+// The wallet past the lock, as a marker that counts its mounts.
+jest.mock('../src/navigation/RootNavigator', () => {
+  const react = require('react')
+  const { Text: RNText } = require('react-native')
+  function RootNavigator() {
+    react.useEffect(() => {
+      mockNav.live += 1
+      return () => {
+        mockNav.live -= 1
+      }
+    }, [])
+    return react.createElement(RNText, null, 'NAVIGATOR')
+  }
+  return { RootNavigator }
+})
+
+// The charge screen has its own tests; here it is a marker and its Exit.
+jest.mock('../src/screens/MerchantScreen', () => {
+  const react = require('react')
+  const { Text: RNText, Pressable } = require('react-native')
+  return {
+    MerchantScreen: ({ walletId, onExit }: { walletId: string; onExit: () => void }) =>
+      react.createElement(
+        Pressable,
+        { testID: 'charge-exit', onPress: onExit },
+        react.createElement(RNText, null, `CHARGE ${walletId}`),
+      ),
+  }
+})
+
+jest.mock('../src/wallet/passkey', () => ({
+  ...jest.requireActual('../src/wallet/passkey'),
+  activeWalletOwingWords: jest.fn(async () => null),
+}))
+
+const PIN = 'com.voltz.wallet.pin'
+const SEED = 'com.voltz.wallet.seed'
+const WORDS = 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about'
+const FILE = '/mock/Documents/merchant.json'
+
+type Tree = ReactTestRenderer.ReactTestRenderer
+
+const device: { leave: () => void; advance: (ms: number) => void; covered: boolean } =
+  jest.requireMock('../specs/NativeVoltzPrivacy').device
+
+const keychain = new Map<string, string>()
+let appListeners: ((state: string) => void)[] = []
+let trees: Tree[] = []
+let wall = 1_800_000_000_000
+let mono = 5_000
+
+function allText(tree: Tree): string[] {
+  return tree.root.findAllByType(Text).flatMap(node => {
+    const children = node.props.children
+    return (Array.isArray(children) ? children : [children]).filter(
+      (child): child is string => typeof child === 'string',
+    )
+  })
+}
+
+async function settle(): Promise<void> {
+  for (let i = 0; i < 8; i++) {
+    await ReactTestRenderer.act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 0))
+    })
+  }
+}
+
+async function boot(): Promise<Tree> {
+  let tree!: Tree
+  await ReactTestRenderer.act(async () => {
+    tree = ReactTestRenderer.create(<App />)
+  })
+  trees.push(tree)
+  await settle()
+  return tree
+}
+
+async function typePin(tree: Tree, pin: string): Promise<void> {
+  for (const digit of pin) {
+    const [key] = tree.root.findAll(node => node.props.label === digit && typeof node.props.onPress === 'function')
+    await ReactTestRenderer.act(async () => {
+      key.props.onPress()
+    })
+  }
+  await settle()
+}
+
+async function pressId(tree: Tree, testID: string): Promise<void> {
+  const [node] = tree.root.findAll(n => n.props.testID === testID && typeof n.props.onPress === 'function')
+  await ReactTestRenderer.act(async () => {
+    node.props.onPress()
+  })
+  await settle()
+}
+
+async function pressLabel(tree: Tree, label: string): Promise<void> {
+  const node = tree.root
+    .findAll(n => typeof n.props.onPress === 'function')
+    .find(n => n.props.label === label || n.findAllByType(Text).some(text => text.props.children === label))
+  if (!node) {
+    throw new Error(`not found: ${label}`)
+  }
+  await ReactTestRenderer.act(async () => {
+    node.props.onPress()
+  })
+  await settle()
+}
+
+async function appState(state: string): Promise<void> {
+  await ReactTestRenderer.act(async () => {
+    Object.defineProperty(AppState, 'currentState', { configurable: true, writable: true, value: state })
+    appListeners.slice().forEach(listener => listener(state))
+  })
+}
+
+async function away(ms: number): Promise<void> {
+  await appState('inactive')
+  device.leave()
+  await appState('background')
+  device.advance(ms)
+  wall += ms
+  mono += ms
+  await appState('active')
+  await settle()
+}
+
+const charging = (tree: Tree): boolean => allText(tree).some(text => text.startsWith('CHARGE'))
+const pins = (tree: Tree) => tree.root.findAllByType(PinScreen)
+
+async function bootIntoMode(): Promise<Tree> {
+  await startChargeMode('primary', wall)
+  const tree = await boot()
+  expect(charging(tree)).toBe(true)
+  return tree
+}
+
+beforeAll(async () => {
+  await i18n.changeLanguage('en-US')
+})
+
+afterAll(async () => {
+  await i18n.changeLanguage('pt-BR')
+})
+
+beforeEach(async () => {
+  ;(RNFS as unknown as { __reset: () => void }).__reset()
+  jest.clearAllMocks()
+  keychain.clear()
+  keychain.set(SEED, WORDS)
+  keychain.set(PIN, '123456')
+  mockNav.live = 0
+  await RNFS.writeFile(
+    `${RNFS.DocumentDirectoryPath}/wallets.json`,
+    JSON.stringify({ active: 'primary', wallets: [{ id: 'primary', fingerprint: 'fp' }] }),
+    'utf8',
+  )
+  appListeners = []
+  Object.defineProperty(AppState, 'currentState', { configurable: true, writable: true, value: 'active' })
+  jest.mocked(AppState.addEventListener).mockImplementation(((_: string, cb: (state: string) => void) => {
+    appListeners.push(cb)
+    return { remove: () => appListeners.splice(appListeners.indexOf(cb), 1) }
+  }) as never)
+  jest.spyOn(Date, 'now').mockImplementation(() => wall)
+  jest.spyOn(performance, 'now').mockImplementation(() => mono)
+  jest.mocked(Keychain.getGenericPassword).mockImplementation(async options => {
+    const password = keychain.get(options?.service ?? '')
+    return password === undefined ? false : ({ username: 'u', password } as never)
+  })
+  jest.mocked(Keychain.hasGenericPassword).mockImplementation(async options => keychain.has(options?.service ?? ''))
+  jest.mocked(Keychain.getAllGenericPasswordServices).mockImplementation(async () => [...keychain.keys()])
+  jest.mocked(Keychain.getSupportedBiometryType).mockResolvedValue(null)
+  jest.mocked(Keychain.setGenericPassword).mockImplementation(async (_user, password, options) => {
+    keychain.set(options?.service ?? '', password)
+    return false
+  })
+  jest.mocked(activeWalletOwingWords).mockResolvedValue(null)
+  jest.spyOn(BackHandler, 'exitApp').mockImplementation(() => undefined)
+})
+
+afterEach(async () => {
+  await ReactTestRenderer.act(async () => {
+    trees.forEach(tree => tree.unmount())
+  })
+  trees = []
+  setSession({ kind: 'full' })
+  settleDeeplinkHold(false)
+  setDeeplinkHandler(() => undefined)
+  setDeeplinkHandler(null)
+  setPushHandler(() => undefined)
+  setPushHandler(null)
+  await disconnectSpark()
+  jest.restoreAllMocks()
+})
+
+describe('the boot (I1, I6)', () => {
+  test('a cold start with the mode on for the active wallet opens the charge alone, with no PIN', async () => {
+    const tree = await bootIntoMode()
+    expect(allText(tree)).toContain('CHARGE primary')
+    expect(allText(tree)).not.toContain('NAVIGATOR')
+    expect(pins(tree)).toHaveLength(0)
+  })
+
+  test('a file for another wallet is the lock, and goes', async () => {
+    await startChargeMode('w2', wall)
+    const tree = await boot()
+    expect(charging(tree)).toBe(false)
+    expect(allText(tree)).toContain(i18n.t('pin.enter'))
+    expect(await RNFS.exists(FILE)).toBe(false)
+  })
+
+  test('words owed first are the lock, and the file goes', async () => {
+    jest.mocked(activeWalletOwingWords).mockResolvedValue('primary')
+    await startChargeMode('primary', wall)
+    const tree = await boot()
+    expect(charging(tree)).toBe(false)
+    expect(await RNFS.exists(FILE)).toBe(false)
+  })
+})
+
+test('starting the mode takes the wallet down for the charge (I1)', async () => {
+  const tree = await boot()
+  await typePin(tree, '123456')
+  expect(allText(tree)).toContain('NAVIGATOR')
+
+  await ReactTestRenderer.act(async () => {
+    await startChargeMode('primary', wall)
+  })
+  await settle()
+  expect(allText(tree)).toContain('CHARGE primary')
+  expect(mockNav.live).toBe(0)
+})
+
+describe('the exit (I2)', () => {
+  test('takes the PIN on the keypad, either PIN, never a biometric', async () => {
+    const tree = await bootIntoMode()
+    await pressId(tree, 'charge-exit')
+
+    const [gate] = pins(tree)
+    expect(gate.props).toMatchObject({ mode: 'enter', accept: 'either', biometrics: false })
+    expect(allText(tree)).toContain(i18n.t('merchant.exitPin'))
+    expect(allText(tree)).toContain(i18n.t('pin.forgot'))
+  })
+
+  test('a wrong PIN leaves the mode on; the right one opens the wallet and ends the mode', async () => {
+    const tree = await bootIntoMode()
+    await pressId(tree, 'charge-exit')
+
+    await typePin(tree, '000000')
+    expect(allText(tree)).toContain(i18n.t('pin.wrong'))
+    expect(charging(tree)).toBe(true)
+    expect(await RNFS.exists(FILE)).toBe(true)
+
+    await typePin(tree, '123456')
+    expect(allText(tree)).toContain('NAVIGATOR')
+    expect(charging(tree)).toBe(false)
+    expect(await RNFS.exists(FILE)).toBe(false)
+  })
+
+  test('back, on screen or on Android, returns to the charge with the PIN gone', async () => {
+    const tree = await bootIntoMode()
+    await pressId(tree, 'charge-exit')
+    await pressLabel(tree, i18n.t('common.back'))
+    expect(pins(tree)).toHaveLength(0)
+    expect(charging(tree)).toBe(true)
+
+    await pressId(tree, 'charge-exit')
+    expect(pins(tree)).toHaveLength(1)
+    await ReactTestRenderer.act(async () => {
+      DeviceEventEmitter.emit('hardwareBackPress', {})
+    })
+    expect(pins(tree)).toHaveLength(0)
+    expect(charging(tree)).toBe(true)
+    expect(BackHandler.exitApp).not.toHaveBeenCalled()
+  })
+
+  test('a link and a notification tap that came during the mode open nothing after it', async () => {
+    const tree = await bootIntoMode()
+    await ReactTestRenderer.act(async () => {
+      routeLightningUrl('lightning:lnbc1cashier')
+      routePushNotification({ type: 'domain' })
+    })
+    await pressId(tree, 'charge-exit')
+    await typePin(tree, '123456')
+    expect(allText(tree)).toContain('NAVIGATOR')
+
+    const link = jest.fn()
+    const tap = jest.fn()
+    setDeeplinkHandler(link)
+    setPushHandler(tap)
+    expect(link).not.toHaveBeenCalled()
+    expect(tap).not.toHaveBeenCalled()
+  })
+
+  test('Forgot PIN offers the erase, as at the lock', async () => {
+    const tree = await bootIntoMode()
+    await pressId(tree, 'charge-exit')
+    await pressLabel(tree, i18n.t('pin.forgot'))
+    expect(allText(tree)).toContain(i18n.t('pin.forgotBody'))
+  })
+})
+
+test.each([
+  ['after a cold start into it', false],
+  ['entered from an unlocked wallet', true],
+])('time away in the mode asks no PIN and lowers the cover, %s (I1)', async (_, fromWallet) => {
+  let tree: Tree
+  if (fromWallet) {
+    tree = await boot()
+    await typePin(tree, '123456')
+    await ReactTestRenderer.act(async () => {
+      await startChargeMode('primary', wall)
+    })
+    await settle()
+  } else {
+    tree = await bootIntoMode()
+  }
+  expect(charging(tree)).toBe(true)
+  await away(RELOCK_AFTER_MS + 60_000)
+  expect(charging(tree)).toBe(true)
+  expect(pins(tree)).toHaveLength(0)
+  expect(device.covered).toBe(false)
+})
+
+test('time away after the exit asks the PIN again, as the wallet always does', async () => {
+  const tree = await bootIntoMode()
+  await pressId(tree, 'charge-exit')
+  await typePin(tree, '123456')
+  await away(RELOCK_AFTER_MS + 60_000)
+  expect(pins(tree)).toHaveLength(1)
+})

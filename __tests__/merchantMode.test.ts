@@ -4,6 +4,7 @@ import {
   ChargeModeHeldByExit,
   ChargeModeOff,
   chargeModeAtBoot,
+  dropCharge,
   endChargeMode,
   noteCharge,
   onChargeModeChanged,
@@ -16,6 +17,7 @@ jest.mock('../src/wallet/exitHold', () => ({ exitHoldOnSigner: jest.fn(async () 
 
 const PATH = '/mock/Documents/merchant.json'
 const NOW = 1_796_750_000_000
+const NONE_OWED = async (): Promise<boolean> => false
 
 beforeEach(() => {
   ;(RNFS as unknown as { __reset: () => void }).__reset()
@@ -23,7 +25,7 @@ beforeEach(() => {
 })
 
 test('off until started, on for the wallet it was started for, off again once ended', async () => {
-  const heard: boolean[] = []
+  const heard: (string | null)[] = []
   const stop = onChargeModeChanged(on => heard.push(on))
   expect(await readChargeMode()).toEqual({ kind: 'off' })
 
@@ -33,14 +35,14 @@ test('off until started, on for the wallet it was started for, off again once en
   await endChargeMode()
   expect(await readChargeMode()).toEqual({ kind: 'off' })
   expect(await RNFS.exists(PATH)).toBe(false)
-  expect(heard).toEqual([true, false])
+  expect(heard).toEqual(['b1bd', null])
   stop()
 })
 
-// I8.
+// A live or unreadable exit holds the wallet, so the mode cannot open over it.
 test.each(['exit', 'unread'] as const)('does not start while the wallet exit is %s', async hold => {
   jest.mocked(exitHoldOnSigner).mockResolvedValue(hold)
-  const heard: boolean[] = []
+  const heard: (string | null)[] = []
   const stop = onChargeModeChanged(on => heard.push(on))
 
   await expect(startChargeMode('b1bd', NOW)).rejects.toBeInstanceOf(ChargeModeHeldByExit)
@@ -73,53 +75,80 @@ test('a restart reads the charges back, the newest MAX_WATCHED', async () => {
   expect(charges[MAX_WATCHED - 1].invoice).toBe(`lnbc1n${MAX_WATCHED}`)
 })
 
+test("a paid charge is forgotten, whatever the case of its invoice, and another wallet's file is left", async () => {
+  await startChargeMode('b1bd', NOW)
+  const paid = newCharge('lnbc1paid', 7852, null, NOW)
+  const open = newCharge('lnbc1open', 100, null, NOW + 1)
+  await noteCharge('b1bd', paid, NOW)
+  await noteCharge('b1bd', open, NOW + 1)
+
+  await dropCharge('6e5f', 'lnbc1paid')
+  await dropCharge('b1bd', 'LNBC1PAID')
+  const read = await readChargeMode()
+  expect(read.kind === 'on' && read.record.charges).toEqual([open])
+})
+
 describe('the boot (I6)', () => {
   test('opens the mode only with the file on for the active wallet, a PIN set and no words owed', async () => {
     await startChargeMode('b1bd', NOW)
-    expect(await chargeModeAtBoot('b1bd', true, false)).toBe(true)
+    expect(await chargeModeAtBoot('b1bd', true, NONE_OWED)).toBe(true)
     // Asked again, the file is still there.
-    expect(await chargeModeAtBoot('b1bd', true, false)).toBe(true)
+    expect(await chargeModeAtBoot('b1bd', true, NONE_OWED)).toBe(true)
   })
 
   test('no file is a normal boot', async () => {
-    expect(await chargeModeAtBoot('b1bd', true, false)).toBe(false)
+    expect(await chargeModeAtBoot('b1bd', true, NONE_OWED)).toBe(false)
   })
 
   test('a file of another wallet is a normal boot, and goes', async () => {
     await startChargeMode('6e5f', NOW)
-    expect(await chargeModeAtBoot('b1bd', true, false)).toBe(false)
+    expect(await chargeModeAtBoot('b1bd', true, NONE_OWED)).toBe(false)
     expect(await RNFS.exists(PATH)).toBe(false)
   })
 
   test('a torn file is a normal boot, and goes', async () => {
     await RNFS.writeFile(PATH, '{"version":1,"walletId":"b1bd","since":', 'utf8')
     expect(await readChargeMode()).toEqual({ kind: 'torn' })
-    expect(await chargeModeAtBoot('b1bd', true, false)).toBe(false)
+    expect(await chargeModeAtBoot('b1bd', true, NONE_OWED)).toBe(false)
     expect(await RNFS.exists(PATH)).toBe(false)
   })
 
   test('a file of another shape is a normal boot', async () => {
     await RNFS.writeFile(PATH, JSON.stringify({ version: 1, walletId: 'b1bd', since: NOW, charges: [{ invoice: 3 }] }), 'utf8')
-    expect(await chargeModeAtBoot('b1bd', true, false)).toBe(false)
+    expect(await chargeModeAtBoot('b1bd', true, NONE_OWED)).toBe(false)
   })
 
   // A backup brings the file to a phone where no PIN is set yet; the first boot there takes it away.
   test('with no PIN set the file goes, so a PIN set later never opens the mode', async () => {
     await startChargeMode('b1bd', NOW)
-    expect(await chargeModeAtBoot('b1bd', false, false)).toBe(false)
-    expect(await chargeModeAtBoot('b1bd', true, false)).toBe(false)
+    expect(await chargeModeAtBoot('b1bd', false, NONE_OWED)).toBe(false)
+    expect(await chargeModeAtBoot('b1bd', true, NONE_OWED)).toBe(false)
   })
 
   test('with words owed first the file goes', async () => {
     await startChargeMode('b1bd', NOW)
-    expect(await chargeModeAtBoot('b1bd', true, true)).toBe(false)
+    expect(await chargeModeAtBoot('b1bd', true, async () => true)).toBe(false)
     expect(await RNFS.exists(PATH)).toBe(false)
+  })
+
+  test('a read of the owed words that fails counts as words owed', async () => {
+    await startChargeMode('b1bd', NOW)
+    expect(await chargeModeAtBoot('b1bd', true, () => Promise.reject(new Error('EIO')))).toBe(false)
+    expect(await RNFS.exists(PATH)).toBe(false)
+  })
+
+  test('the owed words are not asked when no file would open the mode', async () => {
+    const owed = jest.fn(NONE_OWED)
+    expect(await chargeModeAtBoot('b1bd', true, owed)).toBe(false)
+    await startChargeMode('6e5f', NOW)
+    expect(await chargeModeAtBoot('b1bd', true, owed)).toBe(false)
+    expect(owed).not.toHaveBeenCalled()
   })
 
   test('a read the platform refuses opens nothing and removes nothing', async () => {
     await startChargeMode('b1bd', NOW)
     const read = jest.spyOn(RNFS, 'readFile').mockRejectedValue(new Error('EACCES'))
-    expect(await chargeModeAtBoot('b1bd', true, false)).toBe(false)
+    expect(await chargeModeAtBoot('b1bd', true, NONE_OWED)).toBe(false)
     read.mockRestore()
     expect(await RNFS.exists(PATH)).toBe(true)
   })

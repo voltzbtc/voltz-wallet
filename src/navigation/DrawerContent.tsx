@@ -37,6 +37,7 @@ type RowScreen =
   | 'SetPin'
   | 'LnAddress'
   | 'Contacts'
+  | 'MerchantIntro'
   | 'StableBalance'
   | 'Currency'
   | 'Language'
@@ -221,6 +222,12 @@ export function DrawerContent(props: DrawerContentComponentProps): React.JSX.Ele
             icon="contacts"
             label={t('contacts.title')}
             onPress={() => openRow('Contacts')}
+          />
+          <MenuRow
+            bleed
+            icon="receive"
+            label={t('merchant.menu')}
+            onPress={() => openRow('MerchantIntro')}
           />
           <MenuRow
             bleed

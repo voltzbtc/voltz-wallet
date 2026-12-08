@@ -82,6 +82,11 @@ import { AdultsOnly } from './src/components/AdultsOnly'
 import { askAgeSignal, isAgeRefusal } from './src/wallet/ageSignal'
 import { useMinorSignal } from './src/hooks/useMinorSignal'
 import { colors, layer, radius, space } from './src/theme'
+import { chargeModeAtBoot, endChargeMode, onChargeModeChanged } from './src/wallet/merchantMode'
+import { dropPendingDeeplink } from './src/wallet/deeplink'
+import { dropPendingPush } from './src/wallet/pushRoute'
+import { MerchantScreen } from './src/screens/MerchantScreen'
+import { BackButton } from './src/components/BackHeader'
 
 type Stage =
   | 'loading'
@@ -95,6 +100,8 @@ type Stage =
   | 'biometrics'
   | 'locked'
   | 'ready'
+  // Charge mode, in place of the navigator: the charge screen alone, until the PIN ends it.
+  | 'merchant'
 
 // The leading-edge swipe back on the first-run steps takes a strip as wide as the system's own, a few
 // points of travel before it takes over from a scroll, and a distance or speed that completes it.
@@ -168,6 +175,9 @@ function App(): React.JSX.Element {
   // The lock asked again over the navigator, drawn over it rather than in place of it, so nothing
   // under it unmounts.
   const [relocked, setRelocked] = useState(false)
+  // The wallet charge mode is on for, and whether its exit's PIN is up.
+  const [merchantWallet, setMerchantWallet] = useState<string | null>(null)
+  const [merchantExit, setMerchantExit] = useState(false)
   // Moved by every unlock that opens the other session, so the navigator and the dollar mode under it
   // mount again with nothing of the session before. `switching` counts the switches under way, during
   // which the navigator stays down, and `switchMark` moves at each one's start so that the commit taking
@@ -181,7 +191,9 @@ function App(): React.JSX.Element {
     navigatorDown.current.forEach(resolve => resolve())
     navigatorDown.current.clear()
   }, [])
-  const lockDrawn = useRelock(unlockedOnce, stage === 'locked' || relocked, async () => {
+  // Charge mode is meant to stay open while the phone is away from its owner, so time away never asks
+  // the PIN there; the native cover still hides the app in the switcher.
+  const lockDrawn = useRelock(unlockedOnce && stage !== 'merchant', stage === 'locked' || relocked, async () => {
     // iOS presents these over the app's whole view, above the lock; the native cover hides them until
     // they are gone.
     await dismissPresented()
@@ -202,6 +214,33 @@ function App(): React.JSX.Element {
     setOffer(null)
     setStage('locked')
   })
+
+  // The mode starts from the navigator, and its stage takes the navigator's place, so nothing of the
+  // wallet stays mounted or reachable under it. Only the exit's PIN ends it (merchantExited).
+  useEffect(
+    () =>
+      onChargeModeChanged(walletId => {
+        if (walletId !== null && stageNow.current === 'ready') {
+          setRelocked(false)
+          setMerchantExit(false)
+          setMerchantWallet(walletId)
+          setStage('merchant')
+        }
+      }),
+    [],
+  )
+
+  // Back on the exit's PIN goes back to the charge.
+  useEffect(() => {
+    if (!merchantExit) {
+      return
+    }
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setMerchantExit(false)
+      return true
+    })
+    return () => sub.remove()
+  }, [merchantExit])
 
   // Back on the lock leaves the app, as it does on the boot's lock, and never reaches the screens
   // under it.
@@ -440,6 +479,15 @@ function App(): React.JSX.Element {
         await ensureMarkFromEntry().catch((err: unknown) =>
           console.warn(`biometric mark not written at boot: ${(err as Error)?.message ?? String(err)}`),
         )
+      }
+      // Charge mode left on opens again without the PIN, only on a cold start that would ask for it, and
+      // any other file it left goes (chargeModeAtBoot).
+      const activeId = (await getActiveWalletId()) ?? PRIMARY_ID
+      if (await chargeModeAtBoot(activeId, pinned, () => activeWalletOwingWords().then(id => id !== null))) {
+        setMerchantExit(false)
+        setMerchantWallet(activeId)
+        setStage('merchant')
+        return
       }
       const owing = pinned ? null : await activeWalletOwingWords()
       if (owing) {
@@ -687,6 +735,29 @@ function App(): React.JSX.Element {
     setStage('ready')
   }
 
+  // The exit from charge mode passes the lock's own way, either PIN opening its session, so a decoy PIN
+  // opens the decoy as it does at the lock. Links and taps held while the mode was on go with it, and the
+  // wallet opens on Home. A file that cannot be removed keeps the mode on and the keypad up, since the
+  // next cold start would open it again.
+  async function merchantExited(gen: number, pin: string, opens?: Session) {
+    try {
+      if (!(await passLock(gen, pin, opens))) {
+        return
+      }
+      await endChargeMode()
+    } catch (err) {
+      console.warn(`charge mode not ended: ${(err as Error)?.message ?? String(err)}`)
+      setMerchantExit(false)
+      return
+    }
+    dropPendingDeeplink()
+    dropPendingPush()
+    setUnlockedOnce(true)
+    setMerchantExit(false)
+    setMerchantWallet(null)
+    setStage('ready')
+  }
+
   // Throws when the system prompt Android shows for the write is cancelled or fails, which the offer
   // reports so the person can try again or skip.
   async function enableOffered() {
@@ -747,6 +818,34 @@ function App(): React.JSX.Element {
     )
   }
 
+  // The exit's PIN, with no biometric: the person the phone was handed to may have a finger or a face
+  // enrolled on it. Forgot PIN leads to the erase, as at the lock, so a forgotten PIN never leaves the
+  // phone in the mode for good.
+  function merchantExitLock() {
+    const gen = lockSeq
+    return (
+      <SafeAreaView style={styles.safeArea}>
+        <View style={styles.exitBack}>
+          <BackButton onBack={() => setMerchantExit(false)} />
+        </View>
+        {!erasing && (
+          <PinScreen
+            key={gen}
+            mode="enter"
+            accept="either"
+            biometrics={false}
+            title={t('merchant.exitPin')}
+            onDone={(pin, opens) => merchantExited(gen, pin, opens)}
+            onForgot={() => {
+              setForgotReason('forgot')
+              setForgot(true)
+            }}
+          />
+        )}
+      </SafeAreaView>
+    )
+  }
+
   return (
     <GestureHandlerRootView style={styles.root}>
       <FontScaleProvider>
@@ -764,6 +863,17 @@ function App(): React.JSX.Element {
                     <RootNavigator />
                   </DollarModeProvider>
                 )}
+              </UnderLock>
+            ) : stage === 'merchant' && merchantWallet !== null ? (
+              // The charge stays mounted under the exit's PIN, so a payment that lands meanwhile still
+              // shows, and Back finds the sale as it was. Down while a decoy PIN's switch disconnects
+              // the SDK, as the navigator is.
+              <UnderLock locked={merchantExit}>
+                <SafeAreaView edges={['top']} style={styles.safeArea}>
+                  {switching === 0 && (
+                    <MerchantScreen walletId={merchantWallet} onExit={() => setMerchantExit(true)} />
+                  )}
+                </SafeAreaView>
               </UnderLock>
             ) : stage === 'locked' ? (
               lock(unlocked)
@@ -934,6 +1044,12 @@ function App(): React.JSX.Element {
               </View>
             )}
 
+            {merchantExit && stage === 'merchant' && (
+              <View testID="merchant-exit" style={styles.relock} accessibilityViewIsModal>
+                {merchantExitLock()}
+              </View>
+            )}
+
             {/* Out of the lock, so the move to a stage with no navigator when the erase starts keeps
                 the sheet, its spinner and its error. */}
             <ForgotPinSheet
@@ -981,6 +1097,9 @@ const styles = StyleSheet.create({
   },
   stage: {
     flex: 1,
+  },
+  exitBack: {
+    paddingHorizontal: space.lg,
   },
   relock: {
     position: 'absolute',

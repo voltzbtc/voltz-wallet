@@ -122,6 +122,11 @@ export function routePushNotification(data: unknown): void {
   }
 }
 
+// A tap held while charge mode was on was not the owner's, so the exit drops it, as it drops a link.
+export function dropPendingPush(): void {
+  pending = null
+}
+
 // Pass null on unmount so a tap arriving meanwhile (e.g. after the app re-locks) is stashed rather
 // than lost.
 export function setPushHandler(next: PushHandler | null): void {
