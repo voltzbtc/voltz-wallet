@@ -2736,7 +2736,11 @@ function feeOfMethod(method: SendPaymentMethod, onchainSpeed: OnchainSpeed | und
 // What a prepared send takes out of the wallet. A send funded by selling a token is counted as the sats
 // it sends, which is how its record lists it; with fees included the amount already holds the fee. A
 // cross-chain send moves `amountIn` in its source's unit, plus the transfer to the provider in sats when
-// the source is sats; from a token the SDK reports the wallet's whole token debit as `amountIn`.
+// the source is sats; from a token the SDK reports the wallet's whole token debit as `amountIn`. With a
+// conversion ahead of it `amountIn` is the provider's invoice in sats: the SDK puts the token debit there
+// only on a send named in a token that it converts first, which takes conversion options or a token the
+// route does not take (prepare/cross_chain.rs at 0.29.0), and sparkPrepareCrossChainSend passes no
+// options and names USDB only where the route takes it.
 function spendOfPrepared(prepared: PrepareSendPaymentResponse, onchainSpeed?: OnchainSpeed): Spend | null {
   const method = prepared.paymentMethod
   const estimate = prepared.conversionEstimate

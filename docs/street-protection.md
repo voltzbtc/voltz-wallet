@@ -118,7 +118,11 @@ shows the guard's skeleton until that read answers.
 - A send funded by selling a token (`conversionEstimate` with `ToBitcoin`) counts the sats it sends,
   which is how its record lists it. Any other conversion ahead of a send is unknown.
 - A cross-chain send counts `amountIn` in its source's unit, plus `sourceTransferFeeSats` when the
-  source is sats. From a token the binding documents `amountIn` as the wallet's whole token debit.
+  source is sats. From a token the binding documents `amountIn` as the wallet's whole token debit. A
+  sats send the SDK funds by selling a token keeps `amountIn` in sats, the provider's invoice: the SDK
+  writes the token debit there only on a send named in a token that it converts first
+  (`prepare/cross_chain.rs` at 0.29.0), and the app names USDB only on a route that takes it and passes
+  no conversion options.
 - An LNURL pay is always in sats, a token sale ahead of it included.
 
 ## The history read

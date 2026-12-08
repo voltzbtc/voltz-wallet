@@ -1,5 +1,5 @@
 import RNFS from 'react-native-fs'
-import { SdkError, connect } from '@breeztech/breez-sdk-spark-react-native'
+import { ConversionType_Tags, SdkError, connect } from '@breeztech/breez-sdk-spark-react-native'
 import { __setEmergencyExitLiveForTests } from '../src/wallet/emergencyExit'
 import { StreetCheckNeeded, classifyWalletError } from '../src/wallet/errors'
 import { forgetExitPlan, saveExitPlan } from '../src/wallet/exitPlan'
@@ -254,6 +254,55 @@ describe('a send (I1)', () => {
       ask: true,
       reason: 'over',
       key: `${handle}|token:${USDB.identifier}:10100000`,
+    })
+  })
+
+  // The two shapes sparkPrepareCrossChainSend can get back. A sats send the SDK funds by selling USDB
+  // keeps amountIn in sats, the provider's invoice; only a token named on the send makes it the token
+  // debit, and the app names USDB only on a route that takes it, with no conversion ahead.
+  describe('a cross-chain send', () => {
+    const crossChain = (amountIn: bigint, transferFee: bigint, over: Record<string, unknown>) => ({
+      paymentMethod: {
+        tag: 'CrossChainAddress',
+        inner: { amountIn, estimatedOut: 1n, feeAmount: 0n, sourceTransferFeeSats: transferFee, expiresAt: '' },
+      },
+      amount: amountIn,
+      tokenIdentifier: undefined,
+      conversionEstimate: undefined,
+      feePolicy: 0,
+      ...over,
+    })
+    const sellingUsdb = {
+      conversionEstimate: {
+        options: {
+          conversionType: { tag: ConversionType_Tags.ToBitcoin, inner: { fromTokenIdentifier: USDB.identifier } },
+        },
+        amountIn: 104_000_000n,
+        amountOut: 101_500n,
+        fee: 0n,
+      },
+    }
+
+    it('funded by selling USDB counts amountIn and the transfer fee in sats', async () => {
+      turnOn()
+      sdk.prepareSendPayment.mockResolvedValueOnce(crossChain(99_000n, 2_000n, sellingUsdb))
+      const { handle } = await sparkPrepareSend('0xabc')
+      expect(await sparkStreetCheck(handle)).toEqual({ ask: true, reason: 'over', key: `${handle}|sats:101000` })
+      sdk.prepareSendPayment.mockResolvedValueOnce(crossChain(97_000n, 2_000n, sellingUsdb))
+      expect(await sparkStreetCheck((await sparkPrepareSend('0xabc')).handle)).toEqual({ ask: false })
+    })
+
+    it('paid in USDB counts amountIn in USDB base units', async () => {
+      turnOn()
+      sdk.prepareSendPayment.mockResolvedValueOnce(
+        crossChain(101_000_000n, 0n, { tokenIdentifier: USDB.identifier }),
+      )
+      const { handle } = await sparkPrepareSend('0xabc')
+      expect(await sparkStreetCheck(handle)).toEqual({
+        ask: true,
+        reason: 'over',
+        key: `${handle}|token:${USDB.identifier}:101000000`,
+      })
     })
   })
 })
