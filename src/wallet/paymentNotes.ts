@@ -196,6 +196,29 @@ export function forgetPaymentNotes(walletId: string): Promise<void> {
   })
 }
 
+/**
+ * Drops every note file of every wallet, for the erase of the whole app: a removal by id leaves the
+ * files of an id no list or Keychain entry names any more, which this does not depend on.
+ */
+export function forgetAllPaymentNotes(): Promise<void> {
+  return serial(async () => {
+    if (!(await RNFS.exists(DIR))) {
+      return
+    }
+    for (const entry of await RNFS.readDir(DIR)) {
+      const match = /^(.+?)\.json$/.exec(entry.name)
+      if (match) {
+        try {
+          forgotten.set(decodeURIComponent(match[1]), paymentNotesEra(decodeURIComponent(match[1])) + 1)
+        } catch {
+          // A name that is not a wallet's encoded id has no save in flight to fence.
+        }
+      }
+      await removeDurable(`${DIR}/${entry.name}`)
+    }
+  })
+}
+
 /** The rows with their notes, read from the wallet they were listed from. Null names no wallet. */
 export async function withPaymentNotes(items: HistoryItem[], walletId: string | null): Promise<HistoryItem[]> {
   if (walletId === null || items.length === 0) {

@@ -11,6 +11,7 @@ import {
   settleActiveWallet,
   switchWalletWithoutReconnecting,
 } from '../src/wallet/wallet'
+import { setNote } from '../src/wallet/paymentNotes'
 import { loadRegistry, type Registry } from '../src/wallet/walletRegistry'
 import { loadPassphraseFor, loadSeedFor, saveSeedFor } from '../src/wallet/seed'
 import { markUnconfirmed } from '../src/wallet/backupMark'
@@ -119,6 +120,41 @@ describe('the wallet that takes the primary id after an erase', () => {
     expect(sparkEraseLocalData).toHaveBeenCalledTimes(1)
     expect(keychain.has('com.voltz.wallet.pin')).toBe(false)
     expect(warned).toHaveBeenCalledWith('SDK folder not erased: busy')
+    warned.mockRestore()
+  })
+
+  test('leaves no payment notes file of any wallet, listed or not, and a folder that cannot go never stops it', async () => {
+    await addFirstWallet(WORDS, undefined, 'drawn')
+    keychain.set('com.voltz.wallet.pin', '123456')
+    const dir = `${RNFS.DocumentDirectoryPath}/payment-notes`
+    await setNote('primary', 'pay', 'Rent')
+    // A wallet that no list and no Keychain entry names, which a removal by id never reaches.
+    await setNote('w_orphan', 'pay', 'Pizza')
+    await RNFS.writeFile(`${dir}/w_orphan.json.unreadable`, 'torn', 'utf8')
+
+    await eraseAllWallets()
+
+    expect(await RNFS.readDir(dir)).toEqual([])
+  })
+
+  test('a payment notes folder that cannot be cleared is logged and the erase goes on', async () => {
+    await addFirstWallet(WORDS, undefined, 'drawn')
+    keychain.set('com.voltz.wallet.pin', '123456')
+    const dir = `${RNFS.DocumentDirectoryPath}/payment-notes`
+    await setNote('w_orphan', 'pay', 'Pizza')
+    const realReadDir = RNFS.readDir.bind(RNFS)
+    jest.spyOn(RNFS, 'readDir').mockImplementation((async (path: string) => {
+      if (path === dir) {
+        throw new Error('busy')
+      }
+      return realReadDir(path)
+    }) as never)
+    const warned = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+
+    await eraseAllWallets()
+
+    expect(warned).toHaveBeenCalledWith('payment notes not cleared on erase: busy')
+    expect(keychain.has('com.voltz.wallet.pin')).toBe(false)
     warned.mockRestore()
   })
 

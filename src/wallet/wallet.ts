@@ -30,7 +30,7 @@ import { clearDeletionMark, clearImportCheck, noteImportCheck } from './deletion
 import { forgetPurchaseAsk } from './recover'
 import { forgetWalletLines } from './releasedLines'
 import { forgetConversionNotes } from './conversionNotes'
-import { forgetPaymentNotes } from './paymentNotes'
+import { forgetAllPaymentNotes, forgetPaymentNotes } from './paymentNotes'
 import { forgetLnAddress } from './lnAddressMemory'
 import { forgetDollarInviteSeen, forgetDollarMode } from './settings'
 import { clearDomainFor } from './lnurlDomainPref'
@@ -678,6 +678,11 @@ async function eraseEverything(): Promise<void> {
   if (left.length > 0) {
     throw new Error(`${left.length} seeds were still listed after the erase`)
   }
+  // Notes are keyed by wallet id, and a file whose id no list or Keychain entry names any more is
+  // reached only by clearing the folder.
+  await forgetAllPaymentNotes().catch((err: unknown) => {
+    console.warn(`payment notes not cleared on erase: ${(err as Error)?.message ?? String(err)}`)
+  })
   await sparkEraseLocalData().catch((err: unknown) => {
     console.warn(`SDK folder not erased: ${(err as Error)?.message ?? String(err)}`)
   })
