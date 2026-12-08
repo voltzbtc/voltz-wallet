@@ -5281,8 +5281,6 @@ export type HistoryExportRead =
   | { state: 'stale' }
   | { state: 'read'; walletId: string; items: HistoryItem[] }
 
-export const EXPORT_PAGE_SIZE = 100
-
 // The connection is not the session's active wallet, so its history is not this session's to export.
 export class ExportWalletNotActive extends Error {
   constructor() {
@@ -5295,10 +5293,11 @@ export class ExportWalletNotActive extends Error {
  * Every payment of the connected wallet, oldest first, for the history export, with the same rows the
  * list shows (conversion notes and payment notes included) and every status, since `legStatus` can
  * make an SDK `Completed` leg failed or pending. Refuses unless the connection is the session's active
- * wallet, so the decoy session never exports the wallet the SDK was left on. One read over pages in
- * ascending order under an upper bound fixed at the start: a payment landing meanwhile is newer than
- * every page already read, or past the bound, so it moves no page, and the ids are deduplicated anyway.
- * A page that fails rejects the whole read.
+ * wallet, so the decoy session never exports the wallet the SDK was left on, and again unless the
+ * connection is still the one it started on once the read answers. One read, ascending, under an upper
+ * bound taken at the start and with no page: the SDK orders by timestamp alone (persist/sqlite.rs,
+ * list_payments, at 0.29.0), so two payments of one second can change places between two pages and one
+ * of them be read twice while the other is never read. A read that fails rejects.
  */
 export async function sparkReadHistoryForExport(): Promise<HistoryExportRead> {
   const connection = requireConnection()
@@ -5315,32 +5314,19 @@ export async function sparkReadHistoryForExport(): Promise<HistoryExportRead> {
   }
   // Seconds, and exclusive in the SDK, so the bound takes in every payment of the current second.
   const toTimestamp = BigInt(Math.floor(Date.now() / 1000) + 1)
-  const seen = new Set<string>()
-  const payments: Payment[] = []
-  for (let offset = 0; ; ) {
-    const page = await connection.sdk.listPayments({
-      typeFilter: undefined,
-      statusFilter: undefined,
-      assetFilter: undefined,
-      paymentDetailsFilter: undefined,
-      fromTimestamp: undefined,
-      toTimestamp,
-      offset,
-      limit: EXPORT_PAGE_SIZE,
-      sortAscending: true,
-    })
-    for (const p of page.payments) {
-      if (!seen.has(p.id)) {
-        seen.add(p.id)
-        payments.push(p)
-      }
-    }
-    if (page.payments.length < EXPORT_PAGE_SIZE) {
-      break
-    }
-    offset += page.payments.length
-  }
-  // A switch or a disconnect while the pages were read leaves rows of a wallet no longer in front.
+  // Without a limit the SDK's query takes u32::MAX rows (persist/sqlite.rs), every payment under the bound.
+  const { payments } = await connection.sdk.listPayments({
+    typeFilter: undefined,
+    statusFilter: undefined,
+    assetFilter: undefined,
+    paymentDetailsFilter: undefined,
+    fromTimestamp: undefined,
+    toTimestamp,
+    offset: undefined,
+    limit: undefined,
+    sortAscending: true,
+  })
+  // A switch or a disconnect while the read was out leaves rows of a wallet no longer in front.
   if (live !== connection || connectedWalletId !== walletId) {
     throw new ExportWalletNotActive()
   }
