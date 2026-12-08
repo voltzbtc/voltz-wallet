@@ -321,7 +321,7 @@ export function ContactsScreen(): React.JSX.Element {
               index === 0 && styles.cardFirst,
               index === contacts.length - 1 ? styles.cardLast : styles.rowDivided,
             ]}>
-            <WalletAvatar color={colors.surfaceRaised} monogram={item.name.trim().charAt(0).toUpperCase()} size={AVATAR} />
+            <WalletAvatar color={colors.surfaceRaised} ink={colors.text} monogram={item.name.trim().charAt(0).toUpperCase()} size={AVATAR} />
             <View style={styles.rowText}>
               <Txt role="bodyStrong">{item.name}</Txt>
               <Txt role="caption" tone="muted" lines={1}>

@@ -1,10 +1,10 @@
 import React from 'react'
-import { Image, View } from 'react-native'
+import { Image, StyleSheet, View } from 'react-native'
 import { Text } from './Text'
 import { font, radius, textScale } from '../theme'
 import { leadingText } from '../i18n/direction'
 import { cropFrame, readCrop, type PhotoCrop } from '../wallet/photoCrop'
-import { makeStyles } from '../hooks/useTheme'
+import { useColors } from '../hooks/useTheme'
 
 type Props = {
   color: string
@@ -15,10 +15,13 @@ type Props = {
   crop?: PhotoCrop | null
   monogram: string
   size?: number
+  // What the initials are drawn in. White by default, for a disc from the wallet palette; a disc of a
+  // surface token passes the text colour, so its letters follow the theme with it.
+  ink?: string
 }
 
-export function WalletAvatar({ color, imagePath, crop, monogram, size = 44 }: Props): React.JSX.Element {
-  const styles = useStyles()
+export function WalletAvatar({ color, imagePath, crop, monogram, size = 44, ink }: Props): React.JSX.Element {
+  const colors = useColors()
   const dim = { width: size, height: size, borderRadius: radius.full }
   if (imagePath) {
     const uri = imagePath.startsWith('file://') ? imagePath : `file://${imagePath}`
@@ -51,14 +54,14 @@ export function WalletAvatar({ color, imagePath, crop, monogram, size = 44 }: Pr
           the type scale, which would push them out of the circle at the larger text sizes. */}
       <Text
         maxFontSizeMultiplier={textScale.badgeMax}
-        style={[leadingText(), styles.text, { fontSize: Math.round(size * 0.45) }]}>
+        style={[leadingText(), styles.text, { color: ink ?? colors.onWalletColor, fontSize: Math.round(size * 0.45) }]}>
         {monogram}
       </Text>
     </View>
   )
 }
 
-const useStyles = makeStyles(colors => ({
+const styles = StyleSheet.create({
   avatar: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -68,7 +71,6 @@ const useStyles = makeStyles(colors => ({
     position: 'absolute',
   },
   text: {
-    color: colors.text,
     ...font.family.bold,
   },
-}))
+})

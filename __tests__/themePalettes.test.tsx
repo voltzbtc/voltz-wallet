@@ -1,11 +1,13 @@
 import React from 'react'
 import { readdirSync, readFileSync, statSync } from 'fs'
 import { join, relative } from 'path'
+import { StyleSheet } from 'react-native'
 import ReactTestRenderer from 'react-test-renderer'
 import { AddressCard } from '../src/components/AddressCard'
 import { ReceiptCard } from '../src/components/ReceiptCard'
+import { WalletAvatar } from '../src/components/WalletAvatar'
 import { ThemeScope } from '../src/hooks/useTheme'
-import { gradients, palettes, qrFrame, qrFrameLarge, themes, type Palette, type ThemeName } from '../src/theme'
+import { gradients, palettes, qrFrame, qrFrameLarge, themes, walletColors, type Palette, type ThemeName } from '../src/theme'
 
 // WCAG 2.2 relative luminance and contrast ratio, as softPairs.test.ts computes them.
 type Rgb = [number, number, number]
@@ -167,4 +169,36 @@ it('draws the wordmark only in the brand orange', () => {
   const tabs = readFileSync(join(__dirname, '..', 'src', 'navigation', 'HomeTabs.tsx'), 'utf8')
   expect(tabs).toMatch(/<VoltzWordmark [^>]*color=\{fill\} \/>/)
   expect(tabs).toMatch(/const \{ fill \} = useAccent\(\)/)
+})
+
+// The wallet palette is the same saturated hues in both themes, so what is drawn on it is white in both.
+// A disc of a surface token (a contact) is passed the theme's own text colour instead.
+describe('a wallet avatar', () => {
+  const initialsColor = (name: ThemeName, ink?: string): unknown => {
+    let tree!: ReactTestRenderer.ReactTestRenderer
+    ReactTestRenderer.act(() => {
+      tree = ReactTestRenderer.create(
+        <ThemeScope name={name}>
+          <WalletAvatar color={walletColors[6]} monogram="B1" ink={ink} />
+        </ThemeScope>,
+      )
+    })
+    const text = tree.root.findAll(n => n.props.children === 'B1' && n.props.style !== undefined)[0]!
+    return StyleSheet.flatten(text.props.style).color
+  }
+
+  it.each(NAMES)('draws the initials white on a wallet colour in %s', name => {
+    expect(initialsColor(name)).toBe('#ffffff')
+  })
+
+  it('draws them in the ink it is given', () => {
+    expect(initialsColor('light', palettes.light.text)).toBe(palettes.light.text)
+  })
+
+  it('draws a chosen swatch check and a contact initial in the colour for their disc', () => {
+    const editor = readFileSync(join(__dirname, '..', 'src', 'screens', 'EditWalletScreen.tsx'), 'utf8')
+    expect(editor).toMatch(/<TabIcon name="check" color=\{colors\.onWalletColor\}/)
+    const contacts = readFileSync(join(__dirname, '..', 'src', 'screens', 'ContactsScreen.tsx'), 'utf8')
+    expect(contacts).toMatch(/<WalletAvatar color=\{colors\.surfaceRaised\} ink=\{colors\.text\}/)
+  })
 })

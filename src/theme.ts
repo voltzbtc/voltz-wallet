@@ -43,6 +43,9 @@ const dark = {
   // badge, and the spinner track of a secondary or danger button.
   toggleThumb: '#ffffff',
   onDanger: '#ffffff',
+  // A wallet's initials and a chosen swatch's check, on the wallet palette, which is the same set of
+  // saturated hues in both themes.
+  onWalletColor: '#ffffff',
   spinnerTrack: 'rgba(255, 255, 255, 0.35)',
   danger: '#ff5a5a',
   success: '#22c55e',
@@ -94,6 +97,7 @@ const light: Palette = {
   onPrimaryTrack: 'rgba(0, 0, 0, 0.35)',
   toggleThumb: '#ffffff',
   onDanger: '#ffffff',
+  onWalletColor: '#ffffff',
   spinnerTrack: 'rgba(0, 0, 0, 0.2)',
   danger: '#bf2121',
   success: '#157739',

@@ -2113,10 +2113,10 @@ exports[`what the screens draw Recovery phrase, past its gate 1`] = `
                 "textAlign": "left",
               },
               {
-                "color": "#ffffff",
                 "fontWeight": "700",
               },
               {
+                "color": "#ffffff",
                 "fontSize": 20,
               },
             ]

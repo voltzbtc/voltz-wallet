@@ -444,7 +444,7 @@ export function EditWalletScreen(): React.JSX.Element {
                       label={t(`editWallet.swatch.${swatchName(chosen)}`)}
                       state={{ selected }}
                       style={[styles.colorCell, { backgroundColor: fill }]}>
-                      {selected && <TabIcon name="check" color={colors.text} size={24} strokeWidth={3} />}
+                      {selected && <TabIcon name="check" color={colors.onWalletColor} size={24} strokeWidth={3} />}
                     </Touch>
                   </View>
                 )
