@@ -37,10 +37,11 @@ LNURL server), on one fixed path with no data, so it brings the app forward and 
 
 ## Switch
 
-`SATSFACTION_PARTNER_ID` in `src/config.ts` is null until Satsfaction assigns the Voltz its public partner
-id, and Buy lists MoonPay alone meanwhile; turning it on is that one line. A debug build may take a
-stand-in from `SATSFACTION_PARTNER_ID_DEV` in `.env`, to walk the flow on a device before the real id
-exists, and a release build never reads it.
+`SATSFACTION_PARTNER_ID` in `src/config.ts` holds the public partner id Satsfaction assigned the Voltz,
+`wp_igs4y6apbk994yb0`. Set to null, it takes Satsfaction off Buy, which then lists MoonPay alone. A debug
+build may take a stand-in from `SATSFACTION_PARTNER_ID_DEV` in `.env`, and a release build never reads it.
+Satsfaction keeps the rest of the partner's configuration on its side (assets, return URL, limits), so the
+wallet holds nothing more than the id.
 
 ## The line before leaving
 
