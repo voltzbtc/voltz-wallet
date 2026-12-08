@@ -141,8 +141,8 @@ test('what the review says arrives is the amount less the fixed fee sent to the 
   await toReview(root)
 
   const feeSat = rates.medium * REFUND_VBYTES
-  expect(shown(root)).toContain(`${formatSats(50_000 - feeSat)} sats`)
-  expect(shown(root)).toContain(`${formatSats(feeSat)} sats`)
+  expect(shown(root)).toContain(`${formatSats(50_000 - feeSat)} sats`)
+  expect(shown(root)).toContain(`${formatSats(feeSat)} sats`)
 
   await press(root, 'Confirm send')
   expect(sparkRefundDeposit).toHaveBeenCalledWith('tx', 1, 'bc1qdest', feeSat)

@@ -25,7 +25,7 @@ const INVOICE = 'lnbc210u1p5theirsignedinvoice'
 const TXID = '21e8c0a5'.padEnd(64, 'b')
 const TOKEN_TX = '0c21d9e8'.padEnd(64, 'a')
 const TRANSFER = '019adc21-7e5b-7c21-9f21-21a5c4e8d021'
-// 01/12/2026 21:21 UTC
+// 01/12/2026 21:21 UTC
 const TS = Date.UTC(2026, 11, 1, 21, 21) / 1000
 
 const base: HistoryItem = {
@@ -119,9 +119,9 @@ describe('what a receipt states', () => {
   it('states a Lightning send with its lines, its proof and the invoice that ties them', () => {
     const r = receiptFor(lightningSend, t, prefs)
     expect(r?.direction).toBe('sent')
-    expect(r?.amount).toBe(`21${NB}000 sats`)
+    expect(r?.amount).toBe(`21${NB}000 sats`)
     expect(r?.rows).toEqual([
-      { key: 'fee', value: '21 sats' },
+      { key: 'fee', value: '21 sats' },
       { key: 'madeOn', value: expect.stringContaining('12/01/2026') },
       { key: 'network', value: 'Lightning' },
       { key: 'destination', value: 'yourname@usevoltz.app' },
@@ -227,7 +227,7 @@ describe('a receive gives away nothing of the receiving wallet (I3)', () => {
 describe('tokens in their own unit (I4)', () => {
   it('states USDB in USDB, never as sats', () => {
     const r = receiptFor(usdbSend, t, prefs)
-    expect(r?.amount).toBe('21 USDB')
+    expect(r?.amount).toBe('21 USDB')
     expect(text(r)).not.toContain('sats')
   })
 
@@ -237,8 +237,8 @@ describe('tokens in their own unit (I4)', () => {
       t,
       prefs,
     )
-    expect(r?.amount).toBe('210.5 DePix')
-    expect(r?.rows[0]).toEqual({ key: 'fee', value: '0.21 DePix' })
+    expect(r?.amount).toBe('210.5 DePix')
+    expect(r?.rows[0]).toEqual({ key: 'fee', value: '0.21 DePix' })
   })
 
   it('gives no receipt for a token the app does not recognise, whatever its ticker says', () => {
@@ -312,8 +312,8 @@ describe('the text', () => {
   it('reads title, amount, the lines, the identifiers and the invoice', () => {
     expect(text(receiptFor(lightningSend, t, prefs)).split('\n')).toEqual([
       'Payment sent',
-      `21${NB}000 sats`,
-      'Fee: 21 sats',
+      `21${NB}000 sats`,
+      'Fee: 21 sats',
       expect.stringMatching(/^Made on: 12\/01\/2026 · \d{1,2}:21/),
       'Network: Lightning',
       'Destination: yourname@usevoltz.app',
@@ -327,7 +327,7 @@ describe('the text', () => {
     await i18n.changeLanguage('pt-BR')
     try {
       const r = receiptFor(lightningSend, t, { locale: 'pt-BR', use24Hour: true })
-      expect(text(r).split('\n').slice(0, 3)).toEqual(['Pagamento enviado', `21${NB}000 sats`, 'Taxa: 21 sats'])
+      expect(text(r).split('\n').slice(0, 3)).toEqual(['Pagamento enviado', `21${NB}000 sats`, 'Taxa: 21 sats'])
       expect(r?.qr?.payload.startsWith('Fatura: ')).toBe(true)
     } finally {
       await i18n.changeLanguage('en-US')

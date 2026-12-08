@@ -349,7 +349,7 @@ describe('spending everything', () => {
     expect(texts(tree).join(' ')).not.toContain('Not enough balance')
     expect(tree.root.findByType(GradientButton).props.disabled).toBe(false)
     const shown = texts(tree).join(' ')
-    expect(shown).toContain(`${formatSats(49_900)} sats`)
+    expect(shown).toContain(`${formatSats(49_900)} sats`)
     expect(shown).not.toContain(`${formatSats(50_100)} sats`)
   })
 
@@ -364,9 +364,9 @@ describe('spending everything', () => {
     const tree = await toAddress(synced(50_000))
     await useAll(tree)
 
-    expect(texts(tree).join(' ')).toContain(`${formatSats(49_000)} sats`)
+    expect(texts(tree).join(' ')).toContain(`${formatSats(49_000)} sats`)
     await pressBtn(tree, 'Economy')
-    expect(texts(tree).join(' ')).toContain(`${formatSats(49_600)} sats`)
+    expect(texts(tree).join(' ')).toContain(`${formatSats(49_600)} sats`)
 
     await pressBtn(tree, 'Confirm send')
     expect(sparkConfirmSend).toHaveBeenCalledWith('all', 'slow', undefined, false)
@@ -1352,7 +1352,7 @@ test('an on-chain fee the SDK only estimated is said to be one', async () => {
   expect(shown).toContain(formatSats(1710))
   expect(shown).toContain(i18n.t('send.feeEstimated'))
   expect(shown).toContain(i18n.t('send.converts'))
-  expect(shown).toContain('22 USDB')
+  expect(shown).toContain('22 USDB')
   expect(shown).toContain(i18n.t('send.speed'))
 })
 
@@ -1445,7 +1445,7 @@ describe('a silent payment address', () => {
     const shown = texts(tree)
     expect(sparkPrepareSend).toHaveBeenCalledWith(SILENT, 20_000, undefined)
     expect(shown).toContain(formatSats(20_000))
-    expect(shown).toContain(`${formatSats(1710)} sats`)
+    expect(shown).toContain(`${formatSats(1710)} sats`)
     expect(shown).toEqual(
       expect.arrayContaining([
         i18n.t('send.network'),
@@ -3074,7 +3074,7 @@ test('an 18-decimal asset reads as a plain figure on the review', async () => {
 
   const shown = texts(tree).join(' ')
   expect(shown).toContain('24.85 USDC')
-  expect(shown).toContain('0.105069 USDC')
+  expect(shown).toContain('0.105069 USDC')
   expect(shown).not.toMatch(/24\.8500000/)
 })
 
@@ -5354,7 +5354,7 @@ describe('a dollar wallet sending', () => {
     const shown = texts(tree)
 
     expect(shown).toContain('≈ $12.30')
-    expect(shown).toContain('12.4 USDB')
+    expect(shown).toContain('12.4 USDB')
     expect(shown.join(' ')).not.toContain('≈ 12.4')
   })
 
@@ -5381,10 +5381,10 @@ describe('a dollar wallet sending', () => {
       const tree = await toReview({ ...CONVERTED, sparkRouteFeeSat: 0 })
       const shown = await inSats(tree)
 
-      expect(shown).toContain(`${formatSats(0)} sats`)
-      expect(shown).toContain(`${formatSats(12_300)} sats`)
+      expect(shown).toContain(`${formatSats(0)} sats`)
+      expect(shown).toContain(`${formatSats(12_300)} sats`)
       expect(shown).not.toContain(`${formatSats(12_307)} sats`)
-      expect(shown).toContain('≈ 12.4 USDB')
+      expect(shown).toContain('≈ 12.4 USDB')
       expect(shown).not.toContain('12.4 USDB')
       await pressBtn(tree, 'Confirm send')
       expect(sparkConfirmSend).toHaveBeenCalledWith('c1', undefined, undefined, true)
@@ -5394,9 +5394,9 @@ describe('a dollar wallet sending', () => {
       const tree = await toReview(CONVERTED)
       const shown = await inSats(tree)
 
-      expect(shown).toContain(`${formatSats(7)} sats`)
-      expect(shown).toContain(`${formatSats(12_307)} sats`)
-      expect(shown).toContain('12.4 USDB')
+      expect(shown).toContain(`${formatSats(7)} sats`)
+      expect(shown).toContain(`${formatSats(12_307)} sats`)
+      expect(shown).toContain('12.4 USDB')
       expect(shown.join(' ')).not.toContain('≈ 12.4')
       await pressBtn(tree, 'Confirm send')
       expect(sparkConfirmSend).toHaveBeenCalledWith('c1', undefined, undefined, false)
@@ -5420,9 +5420,9 @@ describe('a dollar wallet sending', () => {
       await settle()
       const shown = await inSats(tree)
 
-      expect(shown).toContain('12.4 USDB')
+      expect(shown).toContain('12.4 USDB')
       expect(shown.join(' ')).not.toContain('≈ 12.4')
-      expect(shown).toContain(`${formatSats(12_307)} sats`)
+      expect(shown).toContain(`${formatSats(12_307)} sats`)
       expect(shown).not.toContain(`${formatSats(12_300)} sats`)
       await pressBtn(tree, 'Confirm send')
       expect(sparkConfirmSend).toHaveBeenCalledWith('sale', undefined, undefined, true)
@@ -5449,7 +5449,7 @@ describe('a dollar wallet sending', () => {
     // 12.4 dollars in for 12 307 sats at spot: about 0.75%, whatever the quote's fee says.
     expect(shown).toContain(i18n.t('send.conversionFee'))
     expect(shown).toContain('≈ 0.75%')
-    expect(shown).toContain('12.4 USDB')
+    expect(shown).toContain('12.4 USDB')
     expect(shown.join(' ')).not.toContain('21.4')
   })
 
@@ -5474,8 +5474,8 @@ describe('a dollar wallet sending', () => {
     const shown = texts(tree)
 
     expect(shown.join(' ')).not.toContain('≈ $')
-    expect(shown).toContain(`${formatSats(12_307)} sats`)
-    expect(shown).toContain(`${formatSats(7)} sats`)
+    expect(shown).toContain(`${formatSats(12_307)} sats`)
+    expect(shown).toContain(`${formatSats(7)} sats`)
   })
 
   test('sats that cover the send draw no conversion, and the figure stays in dollars', async () => {
@@ -5503,7 +5503,7 @@ describe('a dollar wallet sending', () => {
 
     const overlay = tree.root.findByType(ReceivedOverlay).props
     expect(overlay.amount.format(overlay.amount.value)).toBe('≈ $12.30')
-    expect(overlay.beneath).toBe(`${formatSats(12_300)} sats`)
+    expect(overlay.beneath).toBe(`${formatSats(12_300)} sats`)
     expect(overlay.fiat).toBeUndefined()
   })
 

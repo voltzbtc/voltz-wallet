@@ -742,7 +742,7 @@ describe('the confirmation\'s amount', () => {
         amount: fill(en.home.sats!, { amount: formatSats(21_000) }),
       }),
     )
-    expect(sentence(tree)).toContain('21\u00a0000 sats')
+    expect(sentence(tree)).toContain('21\u00a0000 sats')
   })
 
   test.each<[string, Record<string, unknown>]>([

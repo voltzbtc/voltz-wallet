@@ -72,6 +72,7 @@ import { TabIcon } from '../components/TabIcon'
 import { dividerTop, rhythm, space, stackedFooter } from '../theme'
 import type { RootStackParamList } from '../navigation/RootNavigator'
 import { useColors } from '../hooks/useTheme'
+import { withUnit } from '../wallet/amount'
 
 // Pay several at once: a list of people paid in one token transaction (docs/batch-send.md). The rules
 // live in batch.ts and spark.ts; this screen asks them and draws their answers.
@@ -574,7 +575,7 @@ export function BatchScreen(): React.JSX.Element {
         setError(
           cause.reason === 'over'
             ? t('batch.moreThanYouHave', {
-                amount: `${figure(balance?.balance ?? 0n, shown.decimals)} ${shown.ticker}`,
+                amount: withUnit(figure(balance?.balance ?? 0n, shown.decimals), shown.ticker),
               })
             : t('batch.notUpdated'),
         )
@@ -662,7 +663,7 @@ export function BatchScreen(): React.JSX.Element {
     ? t(exitHold === 'exit' ? 'emergencyExit.sendHeld' : 'emergencyExit.sendHeldUnread')
     : null
   const amountOf = (amount: bigint, shown: Unit) =>
-    `${figure(amount, shown.decimals)} ${shown.ticker}`
+    withUnit(figure(amount, shown.decimals), shown.ticker)
 
   if (stage === 'unknown') {
     const record = doubt.state === 'doubt' ? doubt.record : null

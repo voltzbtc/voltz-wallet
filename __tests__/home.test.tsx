@@ -463,7 +463,7 @@ describe('the wallet balance', () => {
   })
 
   test('shows the balance in a chosen international currency (EUR), not just BRL/USD', async () => {
-    mockSparkWallet(100_000) // 0.001 BTC
+    mockSparkWallet(100_000) // 0.001 BTC
     jest.mocked(loadDisplayCurrency).mockResolvedValue('EUR')
     jest
       .mocked(sparkListFiatCurrencies)
@@ -777,7 +777,7 @@ describe('the balance block, which is the first thing anyone sees', () => {
     ])
     const tree = await render()
 
-    expect(texts(tree).join(' ')).toContain(`≈ ${formatSats(50_000)} sats arriving`)
+    expect(texts(tree).join(' ')).toContain(`≈ ${formatSats(50_000)} sats arriving`)
     expect(texts(tree).some(text => text.includes(formatSats(71_000)))).toBe(false)
     jest.mocked(sparkListUnclaimedDeposits).mockResolvedValue([])
   })
@@ -789,7 +789,7 @@ describe('the balance block, which is the first thing anyone sees', () => {
 
   test('says BTC when showing BTC, and sats when showing sats', async () => {
     // The unit beside the largest number in the app. Pinned to sats, 0.00021 would read as
-    // "0.00021 sats", which is the mistake Amount exists to stop.
+    // "0.00021 sats", which is the mistake Amount exists to stop.
     mockSparkWallet(21_000)
     const tree = await render()
     expect(texts(tree)).toContain('sats')
@@ -862,7 +862,7 @@ describe('the dollar mode line', () => {
   // Sats under the conversion minimum stay as sats until the balance crosses it.
   test('counts leftover sats as waiting to turn into dollars', async () => {
     dollarWallet(1_000)
-    expect(texts(await render())).toContain(`${formatSats(1_000)} sats waiting to turn into dollars`)
+    expect(texts(await render())).toContain(`${formatSats(1_000)} sats waiting to turn into dollars`)
   })
 
   test('opens the dollar wallet, where the mode is explained and switched', async () => {
@@ -1490,7 +1490,7 @@ describe('the balance block', () => {
     expect(texts(tree)).not.toContain('sats')
     await everyLineLeads(
       tree,
-      i18n.t('home.inBitcoin', { amount: `${formatSats(3_062)} ${i18n.t('common.sats')}` }),
+      i18n.t('home.inBitcoin', { amount: `${formatSats(3_062)} ${i18n.t('common.sats')}` }),
     )
   })
 })

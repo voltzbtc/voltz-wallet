@@ -309,7 +309,7 @@ describe('the line under the Bitcoin address', () => {
       feeSat: method === 'onchain' ? 300 : 0,
     }))
     const tree = await bitcoinRail()
-    expect(texts(tree).join(' ')).toContain(`Network fee when it arrives: ${formatSats(300)} sats.`)
+    expect(texts(tree).join(' ')).toContain(`Network fee when it arrives: ${formatSats(300)} sats.`)
     expect(texts(tree).join(' ')).not.toContain(NOTE)
   })
 
@@ -317,7 +317,7 @@ describe('the line under the Bitcoin address', () => {
     mockDollar(true)
     const tree = await bitcoinRail()
     expect(sparkConversionLimits).toHaveBeenCalledWith(undefined, USDB.identifier)
-    expect(texts(tree).join(' ')).toContain(`Below ${formatSats(25_000)} sats it stays in bitcoin.`)
+    expect(texts(tree).join(' ')).toContain(`Below ${formatSats(25_000)} sats it stays in bitcoin.`)
   })
 
   test.each([
@@ -971,7 +971,7 @@ test('billing in USDB scales the typed amount to the token base units', async ()
   jest.mocked(sparkReceive).mockClear()
   jest.mocked(sparkReceive).mockResolvedValue({ destination: 'sparkinvoice1usdb', feeSat: 0 })
 
-  // 1.5 USDB at 6 decimals is 1_500_000 base units, and passing 1.5 through bills a millionth of it.
+  // 1.5 USDB at 6 decimals is 1_500_000 base units, and passing 1.5 through bills a millionth of it.
   await enterAmount(tree, 1.5)
 
   expect(sparkReceive).toHaveBeenCalledWith('spark', 1_500_000n, undefined, USDB.identifier)
@@ -1022,7 +1022,7 @@ test('going back to Bitcoin lands on Lightning with the Bitcoin asset', async ()
   await enterAmount(tree, 5)
   expect(texts(tree).join('').replace(/\s/g, '')).toContain('sparkinvoice1usdb')
 
-  // The cache key carries the token, so a QR billing 5 USDB cannot survive the switch back to Bitcoin.
+  // The cache key carries the token, so a QR billing 5 USDB cannot survive the switch back to Bitcoin.
   await pressRail(tree, 'Bitcoin')
 
   expect(texts(tree).join('').replace(/\s/g, '')).not.toContain('sparkinvoice1usdb')
@@ -1080,8 +1080,8 @@ describe('a typed token amount is billed as typed', () => {
   const SIX = { identifier: 'btkn1six', ticker: 'SIX', name: 'Six', decimals: 6, balanceBaseUnits: 0 }
 
   it.each([
-    [18, EIGHTEEN, '1.000000000000000001', 1_000_000_000_000_000_001n, '1.000000000000000001 EIGHT'],
-    [6, SIX, '1.000001', 1_000_001n, '1.000001 SIX'],
+    [18, EIGHTEEN, '1.000000000000000001', 1_000_000_000_000_000_001n, '1.000000000000000001 EIGHT'],
+    [6, SIX, '1.000001', 1_000_001n, '1.000001 SIX'],
   ])('at %i places: exactly the base units typed, and the figure drawn is the one typed', async (_places, token, typed, base, drawn) => {
     mockRouteParams = { assetId: token.identifier }
     jest.mocked(sparkGetWalletInfo).mockResolvedValue({
@@ -1263,13 +1263,13 @@ describe('Copy and Share, the two ways the address leaves the screen', () => {
     await ReactTestRenderer.act(async () => panel.props.onShareable(null))
     expect(mockSetOptions.mock.lastCall?.[0].headerRight()).toBeUndefined()
 
-    await ReactTestRenderer.act(async () => panel.props.onShareable('Send 10 USDT\nTaddr'))
+    await ReactTestRenderer.act(async () => panel.props.onShareable('Send 10 USDT\nTaddr'))
     const headerRight = mockSetOptions.mock.lastCall?.[0].headerRight as () => React.JSX.Element
     expect(headerRight().props.accessibilityRole).toBe('button')
     expect(headerRight().props.accessibilityLabel).toBe(i18n.t('receive.share'))
     await ReactTestRenderer.act(async () => headerRight().props.onPress())
 
-    expect(share).toHaveBeenCalledWith({ message: 'Send 10 USDT\nTaddr' })
+    expect(share).toHaveBeenCalledWith({ message: 'Send 10 USDT\nTaddr' })
     share.mockRestore()
   })
 
@@ -1413,7 +1413,7 @@ describe('DePix', () => {
 })
 
 describe('display currency', () => {
-  // A device in Brazil, so the region default (BRL) and the saved choice differ. Rates put 2,000 sats
+  // A device in Brazil, so the region default (BRL) and the saved choice differ. Rates put 2,000 sats
   // at R$ 11.00 and € 1.80, and only the coins asked for are answered, as sparkGetFiatRates does.
   const RATES: Record<string, number> = { BRL: 550_000, EUR: 90_000 }
   beforeEach(() => {
@@ -1596,7 +1596,7 @@ describe('asking for an amount on a dollar wallet', () => {
     await flush()
 
     expect(texts(tree)).toContain('≈ $10.00')
-    expect(texts(tree)).toContain(`${formatSats(10_000)} sats`)
+    expect(texts(tree)).toContain(`${formatSats(10_000)} sats`)
     expect(texts(tree).join(' ')).not.toContain('R$')
   })
 

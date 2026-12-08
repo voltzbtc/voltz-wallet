@@ -96,7 +96,7 @@ function renderSheet(
   return tree
 }
 
-// At R$500,000 per BTC the fiat assertions below read R$50 as 10,000 sats.
+// At R$500,000 per BTC the fiat assertions below read R$50 as 10,000 sats.
 const FIAT = { rate: 500000, currency: 'BRL' as FiatCurrency }
 
 test('sats (default): keypad + confirm returns the value in sats', async () => {
@@ -366,7 +366,7 @@ test('BTC: rejects an out-of-range value without confirming', async () => {
   const tree = renderSheet(onConfirm)
 
   await press(tree, 'BTC')
-  await keypad(tree, '0.5') // 50 000 000 sats, above the 100 000 max
+  await keypad(tree, '0.5') // 50 000 000 sats, above the 100 000 max
   await press(tree, 'Confirm')
 
   expect(onConfirm).not.toHaveBeenCalled()
@@ -374,7 +374,7 @@ test('BTC: rejects an out-of-range value without confirming', async () => {
 })
 
 // A cross-chain route can publish a floor and no ceiling (or the reverse), and a two-sided message
-// would then read "1 200 sats to 0 sats".
+// would then read "1 200 sats to 0 sats".
 function renderBounded(
   onConfirm: jest.Mock,
   bounds: { min?: number; max?: number },
@@ -407,8 +407,8 @@ test('bounds in a token unit read in that unit', async () => {
   const tree = renderBounded(onConfirm, {}, { unit: 'USDT', bounds })
 
   const hint = texts(tree).join(' ')
-  expect(hint).toContain('0.8 USDT')
-  expect(hint).toContain(`${formatSats(169_200)} USDT`)
+  expect(hint).toContain('0.8 USDT')
+  expect(hint).toContain(`${formatSats(169_200)} USDT`)
   expect(hint).not.toContain('sats')
 
   await keypad(tree, '0.5')
@@ -905,7 +905,7 @@ test('caps the keypad digits so they fit a key at its floor', () => {
   }
 })
 
-// A range that starts at one read "Between 1 sats and 100 000 sats". Counted, the figure takes its
+// A range that starts at one read "Between 1 sats and 100 000 sats". Counted, the figure takes its
 // word in the singular where the language has one, and the word stays on the figure's line.
 test('counts the sats in the range, so a limit of one reads in the singular', () => {
   let tree!: ReactTestRenderer.ReactTestRenderer
@@ -1063,7 +1063,7 @@ describe('what is available', () => {
     expect(texts(tree)).toContain(range)
   })
 
-  // 247 sats at the test rate are R$ 1.235: typed back, the minimum drawn must still be enough and the
+  // 247 sats at the test rate are R$ 1.235: typed back, the minimum drawn must still be enough and the
   // maximum drawn must still fit.
   test('a minimum in money is drawn at or above itself, a maximum at or below', async () => {
     const tree = sheet({ min: 247, max: 1_000_000, fiatRate: FIAT.rate, fiatCurrency: FIAT.currency })
@@ -1110,7 +1110,7 @@ describe('what is available', () => {
       allowDecimal: true,
       parse: parseConvertAmount,
     })
-    expect(texts(tree).join(' ')).toContain('1.23456789 DEPIX')
+    expect(texts(tree).join(' ')).toContain('1.23456789 DEPIX')
     await keypad(tree, '1.24')
     expect(texts(tree).join(' ')).toContain(OVER)
   })
@@ -1123,7 +1123,7 @@ describe('what is available', () => {
       allowDecimal: true,
       parse: parseConvertAmount,
     })
-    expect(texts(tree).join(' ')).toContain('1.23456789 USDT')
+    expect(texts(tree).join(' ')).toContain('1.23456789 USDT')
   })
 
   test('the chip appears only when offered', async () => {
@@ -1307,8 +1307,8 @@ describe('a token called sats', () => {
   test('keeps the figures of its balance and its limit', () => {
     const tree = renderToken(1_500_000n, 250_000n)
 
-    expect(texts(tree).join(' ')).toContain('1.5 sats')
-    expect(texts(tree).join(' ')).toContain('0.25 sats')
+    expect(texts(tree).join(' ')).toContain('1.5 sats')
+    expect(texts(tree).join(' ')).toContain('0.25 sats')
   })
 })
 
@@ -1383,30 +1383,30 @@ describe("a token's bound drawn on its own side", () => {
   const PLACES = [6, 8, 18]
 
   test.each(PLACES)('at %i places a floor a base unit past a cent rounds up', decimals => {
-    expect(hint({ decimals, min: at(decimals, 123n, 1n) })).toContain('Minimum 1.24 DEPIX')
+    expect(hint({ decimals, min: at(decimals, 123n, 1n) })).toContain('Minimum 1.24 DEPIX')
   })
 
   test.each(PLACES)('at %i places a ceiling a base unit short of a cent rounds down', decimals => {
-    expect(hint({ decimals, max: at(decimals, 123n, -1n) })).toContain('Maximum 1.22 DEPIX')
+    expect(hint({ decimals, max: at(decimals, 123n, -1n) })).toContain('Maximum 1.22 DEPIX')
   })
 
   test('a bound on the cent stays on it', () => {
-    expect(hint({ decimals: 8, min: 123_000_000n })).toContain('Minimum 1.23 DEPIX')
-    expect(hint({ decimals: 8, max: 29_000_000n })).toContain('Maximum 0.29 DEPIX')
-    expect(hint({ decimals: 18, min: at(18, 123n) })).toContain('Minimum 1.23 DEPIX')
+    expect(hint({ decimals: 8, min: 123_000_000n })).toContain('Minimum 1.23 DEPIX')
+    expect(hint({ decimals: 8, max: 29_000_000n })).toContain('Maximum 0.29 DEPIX')
+    expect(hint({ decimals: 18, min: at(18, 123n) })).toContain('Minimum 1.23 DEPIX')
   })
 
   // USDB and DePix read as they always have: two places at most, trailing zeros dropped, grouped.
   test('USDB and DePix keep their figures', () => {
     expect(hint({ decimals: 6, min: 5_000_000n, max: 169_200_500_000n }, 'USDB')).toContain(
-      `Between 5 USDB and ${formatSats(169_200)}.5 USDB`,
+      `Between 5 USDB and ${formatSats(169_200)}.5 USDB`,
     )
-    expect(hint({ decimals: 8, min: 80_000_000n }, 'DEPIX')).toContain('Minimum 0.8 DEPIX')
+    expect(hint({ decimals: 8, min: 80_000_000n }, 'DEPIX')).toContain('Minimum 0.8 DEPIX')
   })
 
   test('a bound past what a double holds is grouped from its digits', () => {
     expect(hint({ decimals: 0, max: 18_446_744_073_709_551_615n }, 'TKN')).toContain(
-      'Maximum 18\u00a0446\u00a0744\u00a0073\u00a0709\u00a0551\u00a0615 TKN',
+      'Maximum 18\u00a0446\u00a0744\u00a0073\u00a0709\u00a0551\u00a0615 TKN',
     )
   })
 
@@ -1416,7 +1416,7 @@ describe("a token's bound drawn on its own side", () => {
     })
     try {
       expect(hint({ decimals: 6, min: 1_230_001n }, 'USDB')).toContain(
-        i18n.t('receive.minHint', { min: '1,24 USDB' }),
+        i18n.t('receive.minHint', { min: '1,24 USDB' }),
       )
     } finally {
       await ReactTestRenderer.act(async () => {
@@ -1428,10 +1428,10 @@ describe("a token's bound drawn on its own side", () => {
   // No two-place figure lies in a range inside one cent, so its ends take the places that hold one.
   test('a range inside one cent reads at the places that fit it, never past either end', () => {
     expect(hint({ decimals: 6, min: 1_231_000n, max: 1_239_000n })).toContain(
-      'Between 1.231 DEPIX and 1.239 DEPIX',
+      'Between 1.231 DEPIX and 1.239 DEPIX',
     )
     expect(hint({ decimals: 18, min: at(18, 123n, 1n), max: at(18, 123n, 2n) })).toContain(
-      'Between 1.230000000000000001 DEPIX and 1.230000000000000002 DEPIX',
+      'Between 1.230000000000000001 DEPIX and 1.230000000000000002 DEPIX',
     )
   })
 
@@ -1445,7 +1445,7 @@ describe("a token's bound drawn on its own side", () => {
       await press(tree, 'Confirm')
       expect(onConfirm.mock.calls.length).toBe(passes ? 1 : 0)
       if (!passes) {
-        expect(texts(tree).join(' ')).toContain('The minimum is 1.24 USDC')
+        expect(texts(tree).join(' ')).toContain('The minimum is 1.24 USDC')
       }
     }
   })
@@ -1458,7 +1458,7 @@ describe("a token's bound drawn on its own side", () => {
       await press(tree, 'Confirm')
       expect(onConfirm.mock.calls.length).toBe(passes ? 1 : 0)
       if (!passes) {
-        expect(texts(tree).join(' ')).toContain('The maximum is 1.22 USDC')
+        expect(texts(tree).join(' ')).toContain('The maximum is 1.22 USDC')
       }
     }
   })
@@ -1467,7 +1467,7 @@ describe("a token's bound drawn on its own side", () => {
   test('at 18 places a figure under the floor is refused, which a double calls equal', async () => {
     const onConfirm = jest.fn()
     const tree = render({ decimals: 18, min: 5_000_000_000_000_000_001n }, 'USDC', onConfirm)
-    expect(texts(tree).join(' ')).toContain('Minimum 5.01 USDC')
+    expect(texts(tree).join(' ')).toContain('Minimum 5.01 USDC')
     await keypad(tree, '5')
     await press(tree, 'Confirm')
     expect(onConfirm).not.toHaveBeenCalled()
@@ -1478,12 +1478,12 @@ describe("a token's bound drawn on its own side", () => {
   test.each(PLACES)('at %i places a bound on a whole dollar passes typed as drawn', async decimals => {
     const whole = (dollars: bigint) => dollars * 10n ** BigInt(decimals)
     const cases: [TokenBounds, string, string, bigint | null][] = [
-      [{ decimals, min: whole(1n) }, 'Minimum 1 USDC', '1', whole(1n)],
-      [{ decimals, min: whole(1n) }, 'Minimum 1 USDC', '0.99', null],
-      [{ decimals, min: whole(5n) }, 'Minimum 5 USDC', '5', whole(5n)],
-      [{ decimals, min: whole(5n) }, 'Minimum 5 USDC', '4.99', null],
-      [{ decimals, max: whole(2n) }, 'Maximum 2 USDC', '2', whole(2n)],
-      [{ decimals, max: whole(2n) }, 'Maximum 2 USDC', '2.01', null],
+      [{ decimals, min: whole(1n) }, 'Minimum 1 USDC', '1', whole(1n)],
+      [{ decimals, min: whole(1n) }, 'Minimum 1 USDC', '0.99', null],
+      [{ decimals, min: whole(5n) }, 'Minimum 5 USDC', '5', whole(5n)],
+      [{ decimals, min: whole(5n) }, 'Minimum 5 USDC', '4.99', null],
+      [{ decimals, max: whole(2n) }, 'Maximum 2 USDC', '2', whole(2n)],
+      [{ decimals, max: whole(2n) }, 'Maximum 2 USDC', '2.01', null],
     ]
     for (const [bounds, drawn, typed, handed] of cases) {
       const onConfirm = jest.fn()
@@ -1602,7 +1602,7 @@ describe("a token's figure in base units", () => {
   test('one base unit past the balance at 18 places is over it', async () => {
     const onConfirm = jest.fn()
     const tree = render({ decimals: 18, available: 1_000_000_000_000_000_000n }, onConfirm)
-    expect(texts(tree).join(' ')).toContain('1 TKN')
+    expect(texts(tree).join(' ')).toContain('1 TKN')
     await keypad(tree, '1.000000000000000001')
     expect(texts(tree).join(' ')).toContain(OVER)
     expect(tree.root.findByType(GradientButton).props.disabled).toBe(true)
@@ -1621,7 +1621,7 @@ describe("a token's figure in base units", () => {
 
   test('the balance is cut at eight places, never rounded up', () => {
     const tree = render({ decimals: 18, available: 1_234_567_899_999_999_999n })
-    expect(texts(tree).join(' ')).toContain('1.23456789 TKN')
+    expect(texts(tree).join(' ')).toContain('1.23456789 TKN')
   })
 
   test('one base unit under the floor at 18 places is refused, the floor passes', async () => {

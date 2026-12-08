@@ -44,7 +44,7 @@ import { KNOWN_TOKENS, USDB } from '../wallet/tokens'
 import { SpendHeldByExit, classifyWalletError, walletErrorKey } from '../wallet/errors'
 import { waitForChange, type SettleWatch } from '../wallet/settleWatch'
 import { isBelowCent } from '../wallet/assets'
-import { formatSats, parseConvertAmount } from '../wallet/amount'
+import { withUnit, formatSats, parseConvertAmount } from '../wallet/amount'
 import { assetFiatValue, formatFiat, localizeAmount, type FiatCurrency } from '../wallet/fiat'
 import { resolveDisplayCurrency } from '../wallet/fiatDisplay'
 import { AssetIcon } from '../components/AssetIcon'
@@ -539,7 +539,7 @@ export function ConvertSpark(): React.JSX.Element {
         ? t('convert.belowMinBalance')
         : t('receive.range', {
             min: drawAmount(from, bounds.min),
-            max: `${drawAmount(from, bounds.max)} ${from.ticker}`,
+            max: withUnit(drawAmount(from, bounds.max), from.ticker),
           })
       : null
 
@@ -976,11 +976,12 @@ export function ConvertSpark(): React.JSX.Element {
             ...pickerTitle(a),
             subtitle:
               balancesSync === 'synced'
-                ? `${
+                ? withUnit(
                     isBtc(a)
                       ? formatSats(balances[a.id])
-                      : localizeAmount(fromBaseUnits(balances[a.id], a.decimals))
-                  } ${a.ticker}`
+                      : localizeAmount(fromBaseUnits(balances[a.id], a.decimals)),
+                    a.ticker,
+                  )
                 : undefined,
           }))
       : recvChoices.map(a => ({ assetId: a.id, iconId: iconIdOf(a), ...pickerTitle(a) }))
@@ -990,8 +991,8 @@ export function ConvertSpark(): React.JSX.Element {
   const receivedFigure = quote
     ? quotedFigure(quote.receivedBaseUnits, quote.receivedExact, to.decimals)
     : ''
-  const spent = quote ? `${drawAmount(from, spentFigure)} ${from.ticker}` : ''
-  const receivedAmount = quote ? `${drawAmount(to, receivedFigure)} ${to.ticker}` : ''
+  const spent = quote ? withUnit(drawAmount(from, spentFigure), from.ticker) : ''
+  const receivedAmount = quote ? withUnit(drawAmount(to, receivedFigure), to.ticker) : ''
   // In dollar mode the second leg is the mode's own conversion, so what arrives is an estimate.
   const received = toDollar ? t('send.approxAmount', { amount: receivedAmount }) : receivedAmount
   // Sats per one token for a bitcoin swap, so the executed rate reads the same in both directions, and

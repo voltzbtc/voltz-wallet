@@ -53,6 +53,12 @@ export function formatSats(sats: number): string {
   return groupDigits(String(Math.round(sats)))
 }
 
+// A figure and its unit as one run that never wraps between them, for every visible join of a number
+// and a unit (a ticker, `sats`, `BTC`). A plain space lets a narrow line break after the number.
+export function withUnit(figure: string, unit: string): string {
+  return `${figure}\u00a0${unit}`
+}
+
 // The grouping formatSats draws, on a run of digits, so a figure past a double's precision is
 // grouped without passing through one.
 export function groupDigits(digits: string): string {

@@ -219,7 +219,7 @@ test('a token amount takes the comma in Portuguese', async () => {
   })
   try {
     const shown = texts(await render()).join(' ')
-    expect(shown).toContain('0,5 DePix')
+    expect(shown).toContain('0,5 DePix')
   } finally {
     await ReactTestRenderer.act(async () => {
       await i18n.changeLanguage('en-US')
@@ -360,8 +360,8 @@ test('a conversion row is titled by where it landed, draws what arrived and what
 
   expect(lines).toContain('Conversion to bitcoin')
   expect(lines.join('\n')).not.toContain('\u2192')
-  expect(lines).toContain(`${formatSats(31_473)} sats`)
-  expect(lines).toContain('from 25.38 USDB')
+  expect(lines).toContain(`${formatSats(31_473)} sats`)
+  expect(lines).toContain('from 25.38 USDB')
 })
 
 const usdbArrived = (from: HistoryConversionSide | undefined): HistoryItem => ({
@@ -381,8 +381,8 @@ test('a figure from the local note reads as the quote it is', async () => {
 
   const lines = texts(await render())
 
-  expect(lines).toContain('25.33 USDB')
-  expect(lines).toContain(`from \u2248 ${formatSats(31_473)} sats`)
+  expect(lines).toContain('25.33 USDB')
+  expect(lines).toContain(`from \u2248 ${formatSats(31_473)} sats`)
 })
 
 test('with the source unknown the row has no caption, and states no figure of its own', async () => {
@@ -400,7 +400,7 @@ test('the detail keeps the exact decimals the row cut', async () => {
 
   await tapRow(tree, 'Conversion to USDB')
 
-  expect(texts(tree).join('\n')).toContain('25.337999 USDB')
+  expect(texts(tree).join('\n')).toContain('25.337999 USDB')
 })
 
 test('tapping a row opens the detail sheet with the network behind its fold', async () => {
@@ -2198,7 +2198,7 @@ describe('money pending above the list', () => {
 
     const shown = texts(tree).join(' ')
     expect(shown).toContain('Arriving')
-    expect(shown).toContain(`≈ ${formatSats(42_000)} sats`)
+    expect(shown).toContain(`≈ ${formatSats(42_000)} sats`)
     expect(texts(tree).length).toBeGreaterThan(2)
   })
 
@@ -2242,7 +2242,7 @@ describe('money pending above the list', () => {
         expect(depositSheet(tree).props.deposits).toEqual([onChain])
         const shown = depositSheet(tree).findAllByType(Text).map(n => String(n.props.children))
         expect(shown).toContain(i18n.t('history.detail.txid'))
-        expect(shown).toContain(`≈ ${formatSats(42_000)} sats`)
+        expect(shown).toContain(`≈ ${formatSats(42_000)} sats`)
         expect(shown).toContain('Arriving')
 
         await pressLabelled(tree, i18n.t('history.detail.viewExplorer'))

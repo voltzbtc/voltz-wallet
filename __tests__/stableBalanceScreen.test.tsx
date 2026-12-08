@@ -416,9 +416,9 @@ test('the payout list is a preview of five, not the whole record', async () => {
 
   expect(fetchUsdbPayouts).toHaveBeenCalledWith(expect.any(String), 5)
   const shown = texts(tree).join(' ')
-  expect(shown).toContain('1 sats')
-  expect(shown).toContain('5 sats')
-  expect(shown).not.toContain('12 sats')
+  expect(shown).toContain('1 sats')
+  expect(shown).toContain('5 sats')
+  expect(shown).not.toContain('12 sats')
 })
 
 test('see all opens the history, where the full record lives', async () => {
@@ -636,5 +636,5 @@ test('below the minimum the sheet names it and shows no cost', async () => {
   })
   await flush()
 
-  expect(texts(tree)).toContain(i18n.t('stable.belowMinimumAmount', { min: '1\u00A0000 sats' }))
+  expect(texts(tree)).toContain(i18n.t('stable.belowMinimumAmount', { min: '1\u00A0000 sats' }))
 })

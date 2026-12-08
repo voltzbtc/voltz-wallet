@@ -13,6 +13,7 @@ import { FigureRow } from './FigureRow'
 import { Txt } from './Txt'
 import { dividerBottom, font, rhythm, space } from '../theme'
 import { makeStyles } from '../hooks/useTheme'
+import { withUnit } from '../wallet/amount'
 
 export type BalanceRow = {
   assetId: string
@@ -64,7 +65,7 @@ export function SendBalance({ balanceSat, sync, token }: Props): React.JSX.Eleme
               <Skeleton width={80} height={font.leading.base} />
             ) : (
               <Figure role="body" tabular>
-                {formatRowAmount(row)} {unit(row)}
+                {withUnit(formatRowAmount(row), unit(row))}
               </Figure>
             )}
           </FigureRow>

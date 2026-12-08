@@ -24,6 +24,7 @@ import { Txt } from './Txt'
 import { CrossFade } from './CrossFade'
 import { FigureRow } from './FigureRow'
 import { makeStyles, useColors } from '../hooks/useTheme'
+import { withUnit } from '../wallet/amount'
 
 // Minus button plus gap, the amount the content shifts right while editing.
 const REMOVE_SLOT = 34
@@ -244,7 +245,7 @@ function RowItem({
   const handleStyle = useAnimatedStyle(() => ({ opacity: progress.value }))
 
   // Fades out while the list is edited, so the figure sits in an animated box rather than being one.
-  const amount = hidden ? '••••' : `${formatRowAmount(asset)} ${asset.ticker}`
+  const amount = hidden ? '••••' : withUnit(formatRowAmount(asset), asset.ticker)
   // What a screen reader offers on a row outside edit mode, since it reaches neither gesture: activate,
   // which a tap does, the moves a drag makes, never past either end, and edit, which the long press
   // opens.
