@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useMemo } from 'react'
 import {
   DefaultTheme,
   NavigationContainer,
@@ -79,7 +79,8 @@ import { readGuard } from '../wallet/wordsGuard'
 import type { WaitPhase } from '../wallet/securityWait'
 import { GuardSkeleton, GuardUnreadable, SecurityWait } from '../screens/SecurityWait'
 import { useAccent } from '../wallet/dollarMode'
-import { colors } from '../theme'
+import { palettes, type Palette } from '../theme'
+import { ThemeScope, useColors, useTheme } from '../hooks/useTheme'
 
 export type RootStackParamList = {
   Main: NavigatorScreenParams<{ Tabs: NavigatorScreenParams<HomeTabsParamList> }> | undefined
@@ -245,28 +246,50 @@ export function EnableBiometricsFlow({
   }
 }
 
-const navTheme = {
-  ...DefaultTheme,
-  colors: {
-    ...DefaultTheme.colors,
-    background: colors.background,
-    card: colors.background,
-    text: colors.text,
-    // The tab bar and a header draw an edge in this colour by default, and the app draws none.
-    border: 'transparent',
-    primary: colors.primary,
-  },
+// React Navigation's theme, from the palette in front and the accent of the wallet mode.
+function navThemeFor(colors: Palette, accent: string, dark: boolean): typeof DefaultTheme {
+  return {
+    ...DefaultTheme,
+    dark,
+    colors: {
+      ...DefaultTheme.colors,
+      background: colors.background,
+      card: colors.background,
+      text: colors.text,
+      // The tab bar and a header draw an edge in this colour by default, and the app draws none.
+      border: 'transparent',
+      primary: accent,
+    },
+  }
 }
 
 // The route's title, drawn by the app's text so it follows the system text size. Outside the
 // navigator, so the header gets the same function on every render.
 const renderHeaderTitle = ({ children }: { children: string }) => <HeaderTitle>{children}</HeaderTitle>
 
+// The camera's header, dark in either theme like the camera under it (ScanScreen).
+const renderDarkHeaderTitle = ({ children }: { children: string }) => (
+  <ThemeScope name="dark">
+    <HeaderTitle>{children}</HeaderTitle>
+  </ThemeScope>
+)
+const darkScreenOptions = {
+  headerStyle: { backgroundColor: palettes.dark.background },
+  headerTintColor: palettes.dark.text,
+  headerTitle: renderDarkHeaderTitle,
+  contentStyle: { backgroundColor: palettes.dark.background },
+}
+
 export function RootNavigator(): React.JSX.Element {
+  const colors = useColors()
   const { t } = useTranslation()
   const navRef = useNavigationContainerRef<RootStackParamList>()
   const { accent } = useAccent()
-  const theme = { ...navTheme, colors: { ...navTheme.colors, primary: accent } }
+  const { name: themeName } = useTheme()
+  const theme = useMemo(
+    () => navThemeFor(colors, accent, themeName === 'dark'),
+    [colors, accent, themeName],
+  )
 
   // A payment fulfils the invoice on screen, so only Receive has nothing left to show. Back to the Main
   // beneath, since this runs on every payment and a pushed one would pile up under Home.
@@ -402,7 +425,7 @@ export function RootNavigator(): React.JSX.Element {
         <Stack.Screen
           name="Scan"
           component={ScanScreen}
-          options={{ ...pushedScreenOptions, title: t('scan.title') }}
+          options={{ ...pushedScreenOptions, ...darkScreenOptions, title: t('scan.title') }}
         />
         <Stack.Screen
           name="Convert"

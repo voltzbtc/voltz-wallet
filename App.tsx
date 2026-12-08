@@ -8,7 +8,6 @@ import {
   Linking,
   ScrollView,
   StatusBar,
-  StyleSheet,
   View,
 } from 'react-native'
 import { FontScaleProvider } from './src/components/Text'
@@ -81,7 +80,8 @@ import { SupportMailCard, useSupportMail, type SupportNote } from './src/compone
 import { AdultsOnly } from './src/components/AdultsOnly'
 import { askAgeSignal, isAgeRefusal } from './src/wallet/ageSignal'
 import { useMinorSignal } from './src/hooks/useMinorSignal'
-import { colors, layer, radius, space } from './src/theme'
+import { layer, radius, space } from './src/theme'
+import { AppThemeProvider, ThemeScope, makeStyles, useColors, useTheme } from './src/hooks/useTheme'
 
 type Stage =
   | 'loading'
@@ -118,6 +118,9 @@ const ONBOARDING: ReadonlySet<Stage> = new Set<Stage>([
 ])
 
 function App(): React.JSX.Element {
+  const styles = useStyles()
+  const colors = useColors()
+  const theme = useTheme()
   const { t } = useTranslation()
   const [stage, setStage] = useState<Stage>('loading')
   // The stage of the latest render, for a callback held by a screen that may already be gone.
@@ -752,7 +755,7 @@ function App(): React.JSX.Element {
       <FontScaleProvider>
         <ErrorBoundary>
           <SafeAreaProvider>
-            <StatusBar barStyle="light-content" backgroundColor={colors.background} />
+            <StatusBar barStyle={theme.statusBar} backgroundColor={colors.background} />
             <Committed mark={switchMark} onCommit={heardDown} />
 
             {stage === 'ready' ? (
@@ -958,7 +961,13 @@ function App(): React.JSX.Element {
           </SafeAreaProvider>
         </ErrorBoundary>
 
-        {!splashDone && <SplashScreen onDone={() => setSplashDone(true)} />}
+        {/* Dark in either theme: it carries on from the launch screen, which is drawn before any
+            JavaScript runs and so before the choice is known, and fades into the app. */}
+        {!splashDone && (
+          <ThemeScope name="dark">
+            <SplashScreen onDone={() => setSplashDone(true)} />
+          </ThemeScope>
+        )}
       </FontScaleProvider>
     </GestureHandlerRootView>
   )
@@ -971,7 +980,7 @@ function Committed({ mark, onCommit }: { mark: number; onCommit: () => void }): 
   return null
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   root: {
     flex: 1,
   },
@@ -1018,6 +1027,15 @@ const styles = StyleSheet.create({
     paddingVertical: space.md,
     marginTop: space.lg,
   },
-})
+}))
 
-export default App
+// The theme sits above everything, the error boundary's recovery screen included.
+function Root(): React.JSX.Element {
+  return (
+    <AppThemeProvider>
+      <App />
+    </AppThemeProvider>
+  )
+}
+
+export default Root

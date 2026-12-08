@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react'
-import { AccessibilityInfo, StyleSheet, View, type AccessibilityActionEvent } from 'react-native'
+import { AccessibilityInfo, View, type AccessibilityActionEvent } from 'react-native'
 import { Gesture, GestureDetector } from 'react-native-gesture-handler'
 import Animated, {
   runOnJS,
@@ -12,13 +12,14 @@ import Animated, {
 import { WalletAvatar } from './WalletAvatar'
 import { TabIcon } from './TabIcon'
 import { formatFingerprint } from '../wallet/walletIdentity'
-import { alpha, colors, layer, motion, radius, space } from '../theme'
+import { alpha, layer, motion, radius, space } from '../theme'
 import { useAccent } from '../wallet/dollarMode'
 import { useTranslation } from 'react-i18next'
 import { Touch } from './Touch'
 import { Txt } from './Txt'
 import { motionFor, useReduceMotion } from '../hooks/useReduceMotion'
 import type { PhotoCrop } from '../wallet/photoCrop'
+import { makeStyles, useColors } from '../hooks/useTheme'
 
 export type WalletRow = {
   id: string
@@ -155,6 +156,8 @@ function RowItem({
   onMove,
   reduced,
 }: RowProps): React.JSX.Element {
+  const styles = useStyles()
+  const colors = useColors()
   const { t } = useTranslation()
   const { accent } = useAccent()
   const id = row.id
@@ -324,7 +327,7 @@ function RowItem({
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   slot: {
     position: 'absolute',
     left: 0,
@@ -371,4 +374,4 @@ const styles = StyleSheet.create({
   rightIcon: {
     position: 'absolute',
   },
-})
+}))

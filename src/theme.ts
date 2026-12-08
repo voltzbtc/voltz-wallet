@@ -1,10 +1,16 @@
 import { Platform, StyleSheet } from 'react-native'
 
-// Dark theme on the platform system font (SF Pro on iOS, Roboto on Android), no bundled family.
-// Rules the app must not drift from live in docs/design-system.md. `primary` is reserved for CTAs
-// and highlights, never for labels, and every margin, radius and size comes from a token below.
+// Two themes on the platform system font (SF Pro on iOS, Roboto on Android), no bundled family: the
+// dark one every install opens in, and a light one the person may pick under Appearance. Rules the app
+// must not drift from live in docs/design-system.md. `primary` is reserved for CTAs and highlights,
+// never for labels, and every margin, radius and size comes from a token below.
+//
+// Both palettes carry the same keys, the type of one is the type of the other, and each key is a
+// variable of the Color and Appearance collections in the app's Figma file, which is where a value
+// changes first. __tests__/themePalettes.test.ts holds the keys and every pair of text and fill to
+// WCAG 2.2 AA in both.
 
-export const colors = {
+const dark = {
   background: '#000000',
   surface: '#1a1a1a',
   surfaceVariant: '#262626',
@@ -13,7 +19,11 @@ export const colors = {
   // One step above surfaceVariant, the fill that carries what an outline would have: a field holding
   // the keyboard, a secondary button that has to stand on a card, a sheet's grabber.
   surfaceRaised: '#333333',
+  // The brand orange as a fill: a filled button, a checked box, a success badge, all under onPrimary.
   primary: '#ff7a00',
+  // The accent as ink: a link, an icon, a caret, a ring, the PIN dots, a switch's track. The same
+  // orange in dark; in light a darker one, since the brand orange stands 2.61:1 on white.
+  primaryInk: '#ff7a00',
   // Strong enough to hold a state with no outline around it. At 0.24 the fill stands 1.38:1 from the
   // ground, 1.49:1 when it sits on a card, and clear of a neutral card beside it, and body text on it
   // keeps 11:1. __tests__/softPairs.test.ts holds those figures.
@@ -36,8 +46,10 @@ export const colors = {
   spinnerTrack: 'rgba(255, 255, 255, 0.35)',
   danger: '#ff5a5a',
   success: '#22c55e',
-  // USDB brand green, taken from the token's own SVG fill so the app matches the coin.
+  // USDB brand green, taken from the token's own SVG fill so the app matches the coin. A fill, as
+  // `primary` is; `dollarInk` is its ink.
   dollar: '#00875A',
+  dollarInk: '#00875A',
   // Mandatory fallback for when `isLiquidGlassSupported` is false (Android, iOS < 26).
   glass: 'rgba(38, 38, 38, 0.55)',
   // The one line the app draws, between the rows of a list. Reached through dividerBottom and
@@ -50,7 +62,70 @@ export const colors = {
   scrimStrong: 'rgba(0, 0, 0, 0.85)',
   // QR codes must sit on white to stay scannable, whatever the theme.
   qrSurface: '#ffffff',
-} as const
+  // The fill behind a flag, whose own edge may be the ground's colour. Clear here, so the dark theme
+  // draws a flag as it always has.
+  imageWell: 'transparent',
+}
+
+export type Palette = { readonly [K in keyof typeof dark]: string }
+export type ThemeName = 'dark' | 'light'
+
+// Every ink here stands at least 4.6:1 on the ground, a card and a card inside a sheet, so text in it
+// holds WCAG 1.4.3 wherever the dark theme lets the same text go.
+const light: Palette = {
+  background: '#ffffff',
+  surface: '#f2f2f2',
+  surfaceVariant: '#e9e9e9',
+  // White, as a sheet rises over a dimmed page; a card inside it takes surfaceVariant, as in dark.
+  sheet: '#ffffff',
+  surfaceRaised: '#dedede',
+  primary: '#ff7a00',
+  primaryInk: '#b93e0b',
+  // 0.24 stands 1.27:1 off white, which the hue carries further than the figure says, and keeps
+  // secondary text on it at 4.6:1 on a card.
+  primarySoft: 'rgba(255, 122, 0, 0.24)',
+  // The light danger at 0.16, which stands 1.31:1 off the ground and keeps the danger text on it at
+  // 4.66:1, the same bargain the dark fill makes.
+  dangerSoft: 'rgba(191, 33, 33, 0.16)',
+  pressedOverlay: 'rgba(0, 0, 0, 0.08)',
+  text: '#000000',
+  textSecondary: '#616161',
+  onPrimary: '#000000',
+  onPrimaryTrack: 'rgba(0, 0, 0, 0.35)',
+  toggleThumb: '#ffffff',
+  onDanger: '#ffffff',
+  spinnerTrack: 'rgba(0, 0, 0, 0.2)',
+  danger: '#bf2121',
+  success: '#157739',
+  dollar: '#00875A',
+  dollarInk: '#007750',
+  glass: 'rgba(233, 233, 233, 0.55)',
+  divider: 'rgba(0, 0, 0, 0.1)',
+  scrim: 'rgba(0, 0, 0, 0.4)',
+  cameraMask: 'rgba(0, 0, 0, 0.7)',
+  scrimStrong: 'rgba(0, 0, 0, 0.85)',
+  qrSurface: '#ffffff',
+  imageWell: '#e9e9e9',
+}
+
+export const palettes: Readonly<Record<ThemeName, Palette>> = { dark, light }
+
+// What a theme carries besides its colours, for the pieces the platform draws.
+export type Theme = {
+  readonly name: ThemeName
+  readonly colors: Palette
+  // The status bar's icons and the keyboard, which the platform draws against the app's ground.
+  readonly statusBar: 'light-content' | 'dark-content'
+  readonly keyboard: 'dark' | 'light'
+  // How far a flag sits inside its imageWell, so the well shows around it. None in dark, where the
+  // well is clear.
+  readonly imageWellInset: number
+}
+
+export const themes: Readonly<Record<ThemeName, Theme>> = {
+  dark: { name: 'dark', colors: dark, statusBar: 'light-content', keyboard: 'dark', imageWellInset: 0 },
+  light: { name: 'light', colors: light, statusBar: 'dark-content', keyboard: 'light', imageWellInset: 2 },
+}
 
 // Avatar palette for the wallet editor (fallback background when no photo is set). Decorative
 // identity rather than CTAs, so a standalone palette is admissible where the design system reserves
@@ -121,9 +196,6 @@ export const alpha = {
 // Which of the two a given control should use is not settled here. That is <Touch>, where the answer
 // depends on what sits underneath. This only stops the values from being invented per screen.
 export const press = {
-  // A list line lights up rather than fading. Dimming a row reads as the row being unavailable, which
-  // is the opposite of what a press means, and it is what the platform does for a table cell.
-  row: colors.surfaceVariant,
   // Text acting as a link, which has no surface to change.
   dim: 0.6,
   scaled: 0.9,
@@ -317,9 +389,10 @@ export const font = {
 // and a component would add a wrapper to carry what is only a style.
 //
 // The padding is the requirement, not the decoration: a code printed edge to edge is a code most
-// scanners refuse, which is why this is not a Card variant and not the theme's surface colour.
+// scanners refuse, which is why this is not a Card variant and not the theme's surface colour. It reads
+// the dark palette's qrSurface because that white is the same in both themes.
 export const qrFrame = {
-  backgroundColor: colors.qrSurface,
+  backgroundColor: palettes.dark.qrSurface,
   padding: space.md,
   borderRadius: radius.md,
   borderCurve: 'continuous',
@@ -328,7 +401,7 @@ export const qrFrame = {
 // The same quiet zone at the size the zoom overlay draws, where the code fills most of the screen and
 // the margin has to grow with it.
 export const qrFrameLarge = {
-  backgroundColor: colors.qrSurface,
+  backgroundColor: palettes.dark.qrSurface,
   padding: space.xl,
   borderRadius: radius.lg,
   borderCurve: 'continuous',
@@ -337,26 +410,17 @@ export const qrFrameLarge = {
 // The fill that turns a surface into a warning or a chosen option. It keeps the Bitcoin accent in
 // dollar mode, since a warning tinted green would read as news about the balance. Colour is never the
 // only sign of the state: a warning carries its icon (components/Notice.tsx) and a choice its check.
-export const primarySoftSurface = {
-  backgroundColor: colors.primarySoft,
-} as const
+export const primarySoftSurface = (c: Palette) => ({ backgroundColor: c.primarySoft }) as const
 
 // The same for an error and for an alarm no later warning can escalate to.
-export const dangerSoftSurface = {
-  backgroundColor: colors.dangerSoft,
-} as const
+export const dangerSoftSurface = (c: Palette) => ({ backgroundColor: c.dangerSoft }) as const
 
 // The line between two rows of a list, the only edge the design system draws. Spread into a row's
 // style, and the one place the lint rule against borders lets a side border be written.
-export const dividerBottom = {
-  borderBottomWidth: stroke.hair,
-  borderBottomColor: colors.divider,
-} as const
+export const dividerBottom = (c: Palette) =>
+  ({ borderBottomWidth: stroke.hair, borderBottomColor: c.divider }) as const
 
-export const dividerTop = {
-  borderTopWidth: stroke.hair,
-  borderTopColor: colors.divider,
-} as const
+export const dividerTop = (c: Palette) => ({ borderTopWidth: stroke.hair, borderTopColor: c.divider }) as const
 
 // A footer that holds more than its action, such as a summary or an error above it: every footer's
 // padding, and the gap between what it stacks.

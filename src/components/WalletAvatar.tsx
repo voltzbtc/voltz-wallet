@@ -1,9 +1,10 @@
 import React from 'react'
-import { Image, StyleSheet, View } from 'react-native'
+import { Image, View } from 'react-native'
 import { Text } from './Text'
-import { colors, font, radius, textScale } from '../theme'
+import { font, radius, textScale } from '../theme'
 import { leadingText } from '../i18n/direction'
 import { cropFrame, readCrop, type PhotoCrop } from '../wallet/photoCrop'
+import { makeStyles } from '../hooks/useTheme'
 
 type Props = {
   color: string
@@ -17,6 +18,7 @@ type Props = {
 }
 
 export function WalletAvatar({ color, imagePath, crop, monogram, size = 44 }: Props): React.JSX.Element {
+  const styles = useStyles()
   const dim = { width: size, height: size, borderRadius: radius.full }
   if (imagePath) {
     const uri = imagePath.startsWith('file://') ? imagePath : `file://${imagePath}`
@@ -56,7 +58,7 @@ export function WalletAvatar({ color, imagePath, crop, monogram, size = 44 }: Pr
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   avatar: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -69,4 +71,4 @@ const styles = StyleSheet.create({
     color: colors.text,
     ...font.family.bold,
   },
-})
+}))

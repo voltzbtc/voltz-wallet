@@ -1,9 +1,10 @@
 import React, { useState } from 'react'
 import { Platform, StyleSheet, View } from 'react-native'
 import { useTranslation } from 'react-i18next'
-import { alpha, colors, space, touch } from '../theme'
+import { alpha, space, touch } from '../theme'
 import { TabIcon } from './TabIcon'
 import { Touch } from './Touch'
+import { useColors } from '../hooks/useTheme'
 
 // The mark the native header draws on each platform, so a step drawn outside the navigator goes back
 // with the same one as every other screen. Both mirror under RTL by themselves.
@@ -13,6 +14,7 @@ function backIcon(): 'arrow-left' | 'chevron-left' {
 
 // The back control of a step drawn outside the navigator, shared by every such step.
 export function BackButton({ onBack }: { onBack: () => void }): React.JSX.Element {
+  const colors = useColors()
   const { t } = useTranslation()
   return (
     <Touch onPress={onBack} feedback="link" label={t('common.back')} hitSlop={space.md} style={styles.back}>
@@ -26,6 +28,7 @@ export function BackButton({ onBack }: { onBack: () => void }): React.JSX.Elemen
 // not jump sideways; a step drawn without one, inside the navigator, leaves no gap. Decided at mount.
 // The concealed chevron does nothing, so screen readers never reach it.
 export function BackSlot({ onBack }: { onBack?: () => void }): React.JSX.Element | null {
+  const colors = useColors()
   const [held] = useState(onBack !== undefined)
   if (onBack) {
     return <BackButton onBack={onBack} />

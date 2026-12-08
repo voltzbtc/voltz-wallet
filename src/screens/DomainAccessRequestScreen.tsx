@@ -7,7 +7,7 @@ import { sparkGetIdentityPubkey } from '../wallet/spark'
 import { walletCode, walletKeyUri } from '../wallet/domainAccess'
 import { Skeleton } from '../components/Skeleton'
 import { TabIcon } from '../components/TabIcon'
-import { colors, font, qrFrame, radius, rhythm, space, tracking } from '../theme'
+import { font, qrFrame, radius, rhythm, space, tracking } from '../theme'
 import { Screen } from '../components/Screen'
 import { Card } from '../components/Card'
 import { ErrorBox } from '../components/ErrorBox'
@@ -15,6 +15,7 @@ import { Txt } from '../components/Txt'
 import { GradientButton } from '../components/GradientButton'
 import { useAccent } from '../wallet/dollarMode'
 import { useSideBySide } from '../hooks/useSideBySide'
+import { useColors } from '../hooks/useTheme'
 
 const QR_SIZE = 180
 
@@ -23,6 +24,7 @@ const QR_SIZE = 180
 // owner's signature grants access. The short code below it is the check that matters, because a
 // substituted key would otherwise be invisible against 66 characters of hex.
 export function DomainAccessRequestScreen(): React.JSX.Element {
+  const colors = useColors()
   const { t } = useTranslation()
   const { accent } = useAccent()
   // Read on every render, so a text size chosen with the app open regroups the buttons at once.

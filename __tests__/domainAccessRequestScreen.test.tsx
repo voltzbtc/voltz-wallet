@@ -8,7 +8,10 @@ import { Skeleton } from '../src/components/Skeleton'
 import { sparkGetIdentityPubkey } from '../src/wallet/spark'
 import { walletCode } from '../src/wallet/domainAccess'
 import { TabIcon } from '../src/components/TabIcon'
-import { colors } from '../src/theme'
+import { palettes } from '../src/theme'
+
+// The suite reads the dark palette, which every install opens in.
+const colors = palettes.dark
 
 jest.mock('../src/wallet/spark', () => ({ sparkGetIdentityPubkey: jest.fn() }))
 

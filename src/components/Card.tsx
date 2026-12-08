@@ -1,6 +1,7 @@
 import React from 'react'
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native'
-import { colors, radius, space } from '../theme'
+import { radius, space } from '../theme'
+import { makeStyles } from '../hooks/useTheme'
 
 // How much air the card puts around what it holds.
 //
@@ -43,12 +44,13 @@ export function Card({
   gap = 'none',
   style,
 }: Props): React.JSX.Element {
+  const styles = useStyles()
   return (
     <View
       style={[
         styles.card,
         PADDING[padding],
-        centered && styles.centered,
+        centered && layout.centered,
         GAPS[gap] != null && { gap: GAPS[gap] },
         style,
       ]}>
@@ -57,7 +59,7 @@ export function Card({
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   // Everything that makes a card a card, and nothing about how much room it leaves. The background
   // belongs here: without it a card is an invisible box, and a suite that only checks what the props
   // toggle never notices it is gone.
@@ -66,6 +68,9 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     borderCurve: 'continuous',
   },
+}))
+
+const layout = StyleSheet.create({
   centered: { alignItems: 'center', justifyContent: 'center' },
   paddingNone: {},
   paddingInset: { paddingHorizontal: space.lg },
@@ -74,8 +79,8 @@ const styles = StyleSheet.create({
 })
 
 const PADDING: Record<Padding, ViewStyle> = {
-  none: styles.paddingNone,
-  inset: styles.paddingInset,
-  default: styles.paddingDefault,
-  roomy: styles.paddingRoomy,
+  none: layout.paddingNone,
+  inset: layout.paddingInset,
+  default: layout.paddingDefault,
+  roomy: layout.paddingRoomy,
 }

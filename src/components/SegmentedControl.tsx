@@ -1,8 +1,9 @@
 import React from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import { Text } from './Text'
-import { colors, font, radius, space, touch } from '../theme'
+import { font, radius, space, touch } from '../theme'
 import { leadingText } from '../i18n/direction'
+import { makeStyles } from '../hooks/useTheme'
 
 type Option<T extends string | number> = {
   label: string
@@ -22,6 +23,7 @@ export function SegmentedControl<T extends string | number>({
   value,
   onChange,
 }: Props<T>): React.JSX.Element {
+  const styles = useStyles()
   return (
     <View style={styles.track}>
       {options.map(option => {
@@ -53,7 +55,7 @@ export function SegmentedControl<T extends string | number>({
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   // The height of every full-width selector, and the field radius, since it stacks with picker rows.
   // The segment's radius is the track's less its padding, so the two curves stay concentric.
   track: {
@@ -94,4 +96,4 @@ const styles = StyleSheet.create({
   labelActive: {
     color: colors.text,
   },
-})
+}))

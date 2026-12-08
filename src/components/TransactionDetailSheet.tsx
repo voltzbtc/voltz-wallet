@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { AccessibilityInfo, Linking, ScrollView, StyleSheet, View } from 'react-native'
+import { AccessibilityInfo, Linking, ScrollView, View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { chainDisplayName } from '../wallet/crossChain'
 import Clipboard from '@react-native-clipboard/clipboard'
@@ -42,7 +42,7 @@ import { GradientButton } from './GradientButton'
 import { Field } from './Field'
 import { Skeleton } from './Skeleton'
 import { TabIcon } from './TabIcon'
-import { colors, font, radius, space, stroke } from '../theme'
+import { font, radius, space, stroke } from '../theme'
 import { Sheet } from './Sheet'
 import { joinLabels } from '../i18n/join'
 import { Row } from './Row'
@@ -50,8 +50,9 @@ import { Touch } from './Touch'
 import { Txt } from './Txt'
 import { Figure } from './Amount'
 import { DetailsFold } from './DetailsFold'
-import { FigureRow, listRow } from './FigureRow'
+import { FigureRow, useListRow } from './FigureRow'
 import { useSideBySide } from '../hooks/useSideBySide'
+import { makeStyles, useColors } from '../hooks/useTheme'
 
 type Props = {
   item: HistoryItem | null
@@ -328,6 +329,8 @@ function Detail({
   note: NoteState
   onEditNote: () => void
 }): React.JSX.Element {
+  const styles = useStyles()
+  const colors = useColors()
   const received = item.direction === 'received'
   const left = exactAmountText(item, t)
   const amountColor =
@@ -502,6 +505,7 @@ export function DepositDetailSheet({
   // Home's hidden balance hides a deposit's figure here too, as on the card it opens from.
   hidden?: boolean
 }): React.JSX.Element {
+  const styles = useStyles()
   const { t } = useTranslation()
   const { copied, copy, reset, explorerBase, explore } = useDetailActions(t, deposits.length > 0)
 
@@ -552,6 +556,8 @@ function DepositDetail({
   onExplore: (urlFor: (base: string) => string | null) => void
   hidden: boolean
 }): React.JSX.Element {
+  const styles = useStyles()
+  const colors = useColors()
   const key = `${deposit.txid}:${deposit.vout}`
   // A return the network accepted is where the money is going, so the explorer follows it. One
   // signed and not seen yet, or refused, is on no chain, so the explorer stays on the received one.
@@ -621,6 +627,7 @@ function SuccessAction({
   action: HistorySuccessAction
   label: string
 }): React.JSX.Element {
+  const styles = useStyles()
   const url = action.kind === 'url' ? httpUrl(action.url) : null
   const opens = action.kind === 'url' && action.foreignHost !== true
   return (
@@ -709,6 +716,7 @@ function InfoRow(
   props: { label: string } & ({ value: string; figure?: never } | { figure: string; value?: never }),
 ): React.JSX.Element {
   const sideBySide = useSideBySide()
+  const listRow = useListRow()
   return (
     <FigureRow label={props.label} style={listRow}>
       {props.figure !== undefined ? (
@@ -736,6 +744,7 @@ function NoteRow({
   t: (key: string, opts?: Record<string, unknown>) => string
 }): React.JSX.Element {
   const sideBySide = useSideBySide()
+  const listRow = useListRow()
   const label = t('history.detail.userNote')
   if (note.phase !== 'ready') {
     return (
@@ -780,6 +789,7 @@ function NoteEditor({
   onCancel: () => void
   t: (key: string, opts?: Record<string, unknown>) => string
 }): React.JSX.Element {
+  const styles = useStyles()
   return (
     <View style={styles.actions}>
       <Txt role="bodyStrong">{t('history.detail.userNote')}</Txt>
@@ -828,6 +838,8 @@ function CopyRow({
   copiedLabel: string
   onPress: () => void
 }): React.JSX.Element {
+  const styles = useStyles()
+  const colors = useColors()
   const { t } = useTranslation()
   return (
     <Touch onPress={onPress} feedback="row" label={joinLabels(t, [label, value])}>
@@ -846,7 +858,7 @@ function CopyRow({
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   body: {
     gap: space.lg,
     alignItems: 'center',
@@ -906,4 +918,4 @@ const styles = StyleSheet.create({
     gap: space.lg,
   },
   // The padding and hairline of the app's list rows.
-})
+}))

@@ -6,9 +6,12 @@ import i18n from '../src/i18n'
 import Clipboard from '@react-native-clipboard/clipboard'
 import { ScanScreen } from '../src/screens/ScanScreen'
 import { sparkClassify } from '../src/wallet/spark'
-import { colors, space, touch } from '../src/theme'
+import { palettes, space, touch } from '../src/theme'
 import { Field } from '../src/components/Field'
 import { Touch } from '../src/components/Touch'
+
+// The suite reads the dark palette, which every install opens in.
+const colors = palettes.dark
 
 jest.mock('../src/wallet/spark', () => ({ sparkClassify: jest.fn() }))
 // A phone with a home indicator, so the bar's clearance over it is visible to the test.

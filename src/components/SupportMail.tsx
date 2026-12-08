@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { AccessibilityInfo, Linking, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native'
+import { AccessibilityInfo, Linking, View, type StyleProp, type ViewStyle } from 'react-native'
 import Clipboard from '@react-native-clipboard/clipboard'
 import { useTranslation } from 'react-i18next'
 import { Card } from './Card'
@@ -7,7 +7,8 @@ import { Text } from './Text'
 import { Txt } from './Txt'
 import { GradientButton } from './GradientButton'
 import { SUPPORT_EMAIL } from '../wallet/recover'
-import { colors, font, space } from '../theme'
+import { font, space } from '../theme'
+import { makeStyles } from '../hooks/useTheme'
 
 // What a support mail leaves beside the press that sent it. `mail` is whether an app took the
 // mailto link (`opened`) or the link was rejected because no app would take it (`refused`), and
@@ -89,6 +90,7 @@ export function SupportMailCard({
   raised?: boolean
   style?: StyleProp<ViewStyle>
 }): React.JSX.Element {
+  const styles = useStyles()
   const { t } = useTranslation()
   const [copied, setCopied] = useState(false)
   // Each press sets a new note, and its card starts at Copy again.
@@ -136,6 +138,7 @@ const IDENTIFIERS = /((?=[\w.-]*\d)[\w.-]{24,})/g
 // middle instead, and only the key or reference in it takes the monospace face. Copy takes the whole
 // text. That line is not selectable, since Android does not reliably ellipsize a selectable TextView.
 function MailText({ text }: { text: string }): React.JSX.Element {
+  const styles = useStyles()
   return (
     <View testID="support-mail-text">
       {text.split('\n').map((line, i) => {
@@ -166,7 +169,7 @@ function MailText({ text }: { text: string }): React.JSX.Element {
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   // surfaceVariant stands 1.27:1 off a sheet and 1.15:1 off a card. surfaceRaised stands further, but
   // it is the Copy button's own fill and takes the red line under 4.5:1.
   raised: {
@@ -179,4 +182,4 @@ const styles = StyleSheet.create({
   mono: {
     fontFamily: font.mono,
   },
-})
+}))

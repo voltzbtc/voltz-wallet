@@ -49,7 +49,7 @@ import { TabIcon } from '../components/TabIcon'
 import { Skeleton } from '../components/Skeleton'
 import { ensurePushRegistered, pushPromptDue } from '../wallet/pushToken'
 import { useReduceMotion } from '../hooks/useReduceMotion'
-import { colors, dividerBottom, font, motion, qrFrame, qrFrameLarge, radius, rhythm, space, touch } from '../theme'
+import { dividerBottom, font, motion, qrFrame, qrFrameLarge, radius, rhythm, space, touch } from '../theme'
 import { useAccent, useDollarMode } from '../wallet/dollarMode'
 import { Screen } from '../components/Screen'
 import { Sheet } from '../components/Sheet'
@@ -57,7 +57,7 @@ import { Card } from '../components/Card'
 import { Row } from '../components/Row'
 import { Txt } from '../components/Txt'
 import { Figure } from '../components/Amount'
-import { receiveStyles, RECEIVE_QR_SIZE } from '../components/receiveStyles'
+import { useReceiveStyles, RECEIVE_QR_SIZE } from '../components/receiveStyles'
 import { Touch } from '../components/Touch'
 import { GradientButton } from '../components/GradientButton'
 import { StableReceivePanel } from '../components/StableReceivePanel'
@@ -68,6 +68,7 @@ import { BITCOIN_ASSET_ID } from '../wallet/assets'
 import { byAssetOrder, USDB } from '../wallet/tokens'
 import { joinLabels, joinSentences } from '../i18n/join'
 import { useCloseOnLock } from '../components/UnderLock'
+import { makeStyles, useColors } from '../hooks/useTheme'
 
 const QR_SIZE = RECEIVE_QR_SIZE
 const ZOOM_QR = 300
@@ -105,6 +106,8 @@ function AssetChoiceRow({
   iconId: string
   onPress: () => void
 }): React.JSX.Element {
+  const receiveStyles = useReceiveStyles()
+  const colors = useColors()
   const { t } = useTranslation()
   return (
     <Touch
@@ -136,6 +139,7 @@ function RailOptions({
   onSelect: (next: UiRail) => void
   onClose: () => void
 }): React.JSX.Element {
+  const styles = useStyles()
   const { t } = useTranslation()
   const { accent } = useAccent()
   const rows: { value: UiRail; label: string }[] = [
@@ -177,6 +181,9 @@ export function ReceiveSpark({
   // Told when spark.ts refuses a code because an exit holds the wallet, so the screen says why.
   onHeld?: (hold: 'exit' | 'unread') => void
 } = {}): React.JSX.Element {
+  const receiveStyles = useReceiveStyles()
+  const styles = useStyles()
+  const colors = useColors()
   const { t, i18n } = useTranslation()
   const { accent } = useAccent()
   // Read on every render, so the zoomed code still flies from its place after a rotation or a split
@@ -554,7 +561,7 @@ export function ReceiveSpark({
           </Pressable>
         ) : undefined,
     })
-  }, [navigation, crossChainCoin, stableShare, heldAtPress, t])
+  }, [navigation, crossChainCoin, stableShare, heldAtPress, t, colors.text])
 
   // What the press acted on is what goes out, even when the read answers after the code moved on.
   function unlessHeld(act: () => void): void {
@@ -1036,7 +1043,7 @@ export function ReceiveSpark({
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   container: {
     gap: rhythm.section,
   },
@@ -1063,7 +1070,7 @@ const styles = StyleSheet.create({
     // Cancelling the sheet padding and adding it back inside runs the highlight to the edges.
     marginHorizontal: -space.xl,
     paddingHorizontal: space.xl,
-    ...dividerBottom,
+    ...dividerBottom(colors),
   },
   failed: {
     textAlign: 'center',
@@ -1086,4 +1093,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   zoomCard: qrFrameLarge,
-})
+}))

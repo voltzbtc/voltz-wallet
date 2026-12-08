@@ -35,7 +35,10 @@ import { DEPIX, USDB } from '../src/wallet/tokens'
 import { loadHomeTokens, removeToken } from '../src/wallet/tokenPrefs'
 import { BITCOIN_ASSET_ID } from '../src/wallet/assets'
 import { formatSats } from '../src/wallet/amount'
-import { colors, font, radius, space, touch } from '../src/theme'
+import { font, palettes, radius, space, touch } from '../src/theme'
+
+// The suite reads the dark palette, which every install opens in.
+const colors = palettes.dark
 
 jest.mock('../src/wallet/spark', () => ({
   sparkConnectedWalletId: jest.fn(() => 'primary'),
@@ -70,8 +73,8 @@ jest.mock('../src/wallet/dollarMode', () => {
     useDollarMode: () => mockDollarMode,
     useAccent: () =>
       mockDollarMode
-        ? { accent: theme.colors.dollar, gradient: theme.gradients.dollar }
-        : { accent: theme.colors.primary, gradient: theme.gradients.primary },
+        ? { accent: theme.palettes.dark.dollar, fill: theme.palettes.dark.dollar, gradient: theme.gradients.dollar }
+        : { accent: theme.palettes.dark.primary, fill: theme.palettes.dark.primary, gradient: theme.gradients.primary },
   }
 })
 

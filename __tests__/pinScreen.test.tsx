@@ -7,7 +7,10 @@ import { DollarModeProvider } from '../src/wallet/dollarMode'
 import { TabIcon } from '../src/components/TabIcon'
 import { isBiometricUnlockEnabled, lockBiometricsAllowed, unlockWithBiometrics } from '../src/wallet/biometrics'
 import { clearPinFailures, enterPin, pinWaitLeft, verifyPin } from '../src/wallet/pin'
-import { colors, textScale } from '../src/theme'
+import { palettes, textScale } from '../src/theme'
+
+// The suite reads the dark palette, which every install opens in.
+const colors = palettes.dark
 
 // The keypad's check, over the comparison each case decides, with no wrong-PIN wait.
 jest.mock('../src/wallet/pin', () => {

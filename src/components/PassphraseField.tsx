@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next'
 import { Field } from './Field'
 import { TabIcon } from './TabIcon'
 import { Touch } from './Touch'
-import { colors, space } from '../theme'
+import { space } from '../theme'
+import { useColors } from '../hooks/useTheme'
 
 type Props = {
   value: string
@@ -14,6 +15,7 @@ type Props = {
 // A passphrase cannot be validated later, and a typo silently opens a different, empty wallet, so
 // the eye toggle reveals the exact characters. Blind double-entry would pass the same typo twice.
 export function PassphraseField({ value, onChangeText }: Props): React.JSX.Element {
+  const colors = useColors()
   const { t } = useTranslation()
   const [reveal, setReveal] = useState(false)
   return (

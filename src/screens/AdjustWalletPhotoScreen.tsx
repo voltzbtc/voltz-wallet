@@ -11,7 +11,8 @@ import { discardPickedImage } from '../wallet/walletImage'
 import { GradientButton } from '../components/GradientButton'
 import { Screen } from '../components/Screen'
 import { Txt } from '../components/Txt'
-import { colors, space } from '../theme'
+import { space } from '../theme'
+import { useColors } from '../hooks/useTheme'
 
 // The largest the circle grows on a wide window, so the photo stays one glance on a tablet.
 const MAX_CIRCLE = 360
@@ -26,6 +27,7 @@ type Gesture = { start: CropView; from: Point; spread: number; fingers: number }
 // crop back to Edit wallet; leaving any other way (Cancel, back, the swipe) drops the picker's copy and
 // leaves the wallet's photo as it was.
 export function AdjustWalletPhotoScreen(): React.JSX.Element {
+  const colors = useColors()
   const { t } = useTranslation()
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>()
   const { uri, width, height } = useRoute<RouteProp<RootStackParamList, 'AdjustWalletPhoto'>>().params

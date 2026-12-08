@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { Animated, Easing, Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { Animated, Easing, Pressable, ScrollView, View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import {
   sparkGetWalletInfo,
@@ -54,7 +54,7 @@ import { GradientButton } from '../components/GradientButton'
 import { ReceivedOverlay } from '../components/ReceivedOverlay'
 import { TabIcon } from '../components/TabIcon'
 import { useAccent, useDollarMode } from '../wallet/dollarMode'
-import { colors, font, press, radius, rhythm, space, touch } from '../theme'
+import { font, press, radius, rhythm, space, touch } from '../theme'
 import { Txt } from '../components/Txt'
 import { Figure } from '../components/Amount'
 import { ErrorBox } from '../components/ErrorBox'
@@ -67,6 +67,7 @@ import { Sheet } from '../components/Sheet'
 // Aliased because this screen already has a local `Row`, a two-cell label-and-value line in the
 // confirm sheet, and renaming it would touch every call site to gain nothing.
 import { Row as RowPrimitive } from '../components/Row'
+import { makeStyles, useColors } from '../hooks/useTheme'
 
 type Side = 'send' | 'recv'
 
@@ -186,6 +187,7 @@ function rateCoins(currency: string): string[] {
 // Swaps BTC <-> a Spark token through the Flashnet AMM, executed as a send to the wallet's own address.
 // Two tokens swap through bitcoin, in two legs.
 export function ConvertSpark(): React.JSX.Element {
+  const styles = useStyles()
   const { t, i18n } = useTranslation()
   const { accent } = useAccent()
   const sideBySide = useSideBySide()
@@ -1214,6 +1216,8 @@ function AmountField({
   onPressAmount: () => void
   accessibilityLabel: string
 }): React.JSX.Element {
+  const styles = useStyles()
+  const colors = useColors()
   const { t } = useTranslation()
   // Bitcoin's ticker here is its unit, which the line under the amount already carries. A token's
   // ticker is its unit too, so it is named once, in the selector, and the line under it holds only
@@ -1295,6 +1299,7 @@ function AmountField({
 // The field's two lines, the asset and its amount and the line under them, so the form keeps its
 // height when the sides are read.
 function AmountFieldSkeleton(): React.JSX.Element {
+  const styles = useStyles()
   return (
     <View style={styles.field}>
       <RowPrimitive spread>
@@ -1314,6 +1319,7 @@ function AmountFieldSkeleton(): React.JSX.Element {
 const CHIP_SLOP = { top: space.md, bottom: space.md }
 
 function Chip({ label, onPress }: { label: string; onPress: () => void }): React.JSX.Element {
+  const styles = useStyles()
   return (
     <Pressable
       onPress={onPress}
@@ -1340,7 +1346,7 @@ function Row({ label, value }: { label: string; value: string }): React.JSX.Elem
 const FIELD_ICON = 28
 const CHIP_HEIGHT = font.leading.xs + space.xs * 2
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   label: {
     marginBottom: rhythm.sectionLabelToList,
   },
@@ -1399,4 +1405,4 @@ const styles = StyleSheet.create({
   confirmRows: { gap: space.sm },
   confirmAsk: { textAlign: 'center' },
   cancelBtn: { alignSelf: 'center', paddingVertical: space.sm },
-})
+}))

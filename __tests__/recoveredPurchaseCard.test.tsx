@@ -5,7 +5,10 @@ import '../src/i18n'
 import { expectMailFallback, expectNoMailFallback, mailBody, pressCopy } from './support/mailFallback'
 import { RecoveredPurchaseCard } from '../src/components/RecoveredPurchaseCard'
 import type { Recovery } from '../src/wallet/recover'
-import { colors, touch } from '../src/theme'
+import { palettes, touch } from '../src/theme'
+
+// The suite reads the dark palette, which every install opens in.
+const colors = palettes.dark
 
 const PUBKEY = `02${'a'.repeat(64)}`
 

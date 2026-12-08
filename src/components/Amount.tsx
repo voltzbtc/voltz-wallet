@@ -1,7 +1,7 @@
 import React from 'react'
 import { I18nManager, Platform, StyleSheet, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native'
 import { Text, useFontScale } from './Text'
-import { Txt, roles, tones, type Role, type Tone } from './Txt'
+import { Txt, roles, useTones, type Role, type Tone } from './Txt'
 import { useAccent } from '../wallet/dollarMode'
 import { holdDirection } from '../i18n/direction'
 import { font, space } from '../theme'
@@ -119,6 +119,7 @@ export function Amount({
   style,
 }: Props): React.JSX.Element {
   const { accent } = useAccent()
+  const tones = useTones()
   const accented = tone === 'accent' && { color: accent }
   return (
     <View style={[styles.wrap, style]}>

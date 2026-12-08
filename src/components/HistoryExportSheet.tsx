@@ -3,7 +3,7 @@ import { View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { Sheet } from './Sheet'
 import { Txt } from './Txt'
-import { FigureRow, listRow } from './FigureRow'
+import { FigureRow, useListRow } from './FigureRow'
 import { Skeleton } from './Skeleton'
 import { GradientButton } from './GradientButton'
 import { ErrorBox } from './ErrorBox'
@@ -17,7 +17,8 @@ import { sparkReadHistoryForExport } from '../wallet/spark'
 import { getActiveWalletId, loadRegistry } from '../wallet/walletRegistry'
 import { loadWalletMeta } from '../wallet/walletMeta'
 import { resolveWalletDisplay } from '../wallet/walletIdentity'
-import { colors, font, radius } from '../theme'
+import { font, radius } from '../theme'
+import { useColors } from '../hooks/useTheme'
 
 type Phase = 'reading' | 'ready' | 'exporting' | 'stale' | 'failed' | 'empty'
 
@@ -40,6 +41,8 @@ async function walletInFront(defaultName: string): Promise<{ id: string; name: s
 // waits while the sync is under way, and makes no file from a history that may be incomplete or that
 // failed to read.
 export function HistoryExportSheet({ visible, onClose }: Props): React.JSX.Element {
+  const colors = useColors()
+  const listRow = useListRow()
   const { t, i18n } = useTranslation()
   const [phase, setPhase] = useState<Phase>('reading')
   const [wallet, setWallet] = useState<string | null>(null)

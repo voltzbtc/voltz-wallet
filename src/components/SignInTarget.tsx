@@ -5,7 +5,7 @@ import type { LnurlAuthAction } from '../wallet/lnurlAuth'
 import { hasPunycodeLabel } from '../wallet/lnurlAuth'
 import type { PhotoCrop } from '../wallet/photoCrop'
 import { useAccent } from '../wallet/dollarMode'
-import { colors, dangerSoftSurface, font, primarySoftSurface, radius, space } from '../theme'
+import { dangerSoftSurface, font, primarySoftSurface, radius, space } from '../theme'
 import { Card } from './Card'
 import { Notice } from './Notice'
 import { Row } from './Row'
@@ -13,6 +13,7 @@ import { Skeleton } from './Skeleton'
 import { TabIcon } from './TabIcon'
 import { Txt } from './Txt'
 import { WalletAvatar } from './WalletAvatar'
+import { useColors } from '../hooks/useTheme'
 
 export type SignInWalletDisplay = {
   name: string
@@ -41,13 +42,14 @@ const AVATAR = 44
 // fills follow no mode, so the key keeps the primary on its own fill as the Notice's icon does.
 // Decorative, since the domain and the message under it say what it means.
 export function SignInBadge({ tone = 'accent' }: { tone?: 'accent' | 'danger' }): React.JSX.Element {
+  const colors = useColors()
   const danger = tone === 'danger'
   return (
     <View
       importantForAccessibility="no-hide-descendants"
       accessibilityElementsHidden
-      style={[styles.badge, danger ? dangerSoftSurface : primarySoftSurface]}>
-      <TabIcon name={danger ? 'alert' : 'key'} color={danger ? colors.danger : colors.primary} size={BADGE_ICON} />
+      style={[styles.badge, danger ? dangerSoftSurface(colors) : primarySoftSurface(colors)]}>
+      <TabIcon name={danger ? 'alert' : 'key'} color={danger ? colors.danger : colors.primaryInk} size={BADGE_ICON} />
     </View>
   )
 }

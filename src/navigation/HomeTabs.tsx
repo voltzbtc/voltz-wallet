@@ -1,5 +1,5 @@
 import React from 'react'
-import { Platform, StyleSheet, useWindowDimensions } from 'react-native'
+import { Platform, useWindowDimensions } from 'react-native'
 import { createBottomTabNavigator, type BottomTabNavigationProp } from '@react-navigation/bottom-tabs'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { DrawerActions, useNavigation } from '@react-navigation/native'
@@ -13,7 +13,8 @@ import { Touch } from '../components/Touch'
 import { BellButton } from '../components/BellButton'
 import VoltzWordmark from '../assets/voltz-text.svg'
 import { useAccent } from '../wallet/dollarMode'
-import { colors, font, noTopEdge, space } from '../theme'
+import { font, noTopEdge, space } from '../theme'
+import { makeStyles, useColors } from '../hooks/useTheme'
 
 export type HomeTabsParamList = { History: undefined; Home: undefined; Buy: undefined }
 
@@ -33,6 +34,8 @@ function Logo(): React.JSX.Element {
 // DrawerActions bubbles from the tab up to the enclosing drawer. The label is what a screen reader
 // says for the only way into settings, since the glyph says nothing to it.
 function MenuButton(): React.JSX.Element {
+  const styles = useStyles()
+  const colors = useColors()
   const { t } = useTranslation()
   const navigation = useNavigation()
   const status = useDrawerStatus()
@@ -86,6 +89,8 @@ export function tabBarHeight(bottomInset: number, fontScale: number, os: string)
 }
 
 export function HomeTabs(): React.JSX.Element {
+  const styles = useStyles()
+  const colors = useColors()
   const { t } = useTranslation()
   // The wallet's accent, from the one place that decides it, so the chrome outside every screen
   // follows the same colour the screens do.
@@ -135,7 +140,7 @@ export function HomeTabs(): React.JSX.Element {
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   header: {
     backgroundColor: colors.background,
   },
@@ -156,4 +161,4 @@ const styles = StyleSheet.create({
     ...font.family.medium,
     fontSize: font.size.xs,
   },
-})
+}))

@@ -3,7 +3,10 @@ import ReactTestRenderer from 'react-test-renderer'
 import { GradientButton } from '../src/components/GradientButton'
 import { Ring } from '../src/components/Ring'
 import { DollarModeProvider } from '../src/wallet/dollarMode'
-import { colors } from '../src/theme'
+import { palettes } from '../src/theme'
+
+// The suite reads the dark palette, which every install opens in.
+const colors = palettes.dark
 
 // The secondary button's spinner turns its head with the wallet's accent, so its track cannot carry
 // the bitcoin orange: in the dollar wallet that is a green head on an orange ring.

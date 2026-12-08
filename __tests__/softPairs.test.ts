@@ -1,4 +1,7 @@
-import { colors } from '../src/theme'
+import { palettes } from '../src/theme'
+
+// The suite reads the dark palette, which every install opens in.
+const colors = palettes.dark
 
 // The two soft fills sit behind a warning and an error, and each is the same design idea: a colour
 // at low strength over the ground. Equal alpha is not equal appearance, since hues differ in how

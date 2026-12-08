@@ -14,13 +14,14 @@ import {
   receiptTitle,
   type Receipt,
 } from '../wallet/receipt'
-import { colors, space } from '../theme'
+import { space } from '../theme'
 import { ErrorBox } from './ErrorBox'
 import { ExportCopy } from './ExportCopy'
 import { GradientButton } from './GradientButton'
 import { ReceiptCard, receiptCardLayout, type ReceiptCardView } from './ReceiptCard'
 import { TabIcon } from './TabIcon'
 import { Txt } from './Txt'
+import { useColors } from '../hooks/useTheme'
 
 // toDataURL answers through a callback that a view torn down mid draw never calls.
 const RENDER_WAIT_MS = 5_000
@@ -35,6 +36,7 @@ const PREVIEW_MAX_HEIGHT = 0.45
 // first, which iOS refuses to present while the first is still on its way. Nothing is sent from here
 // but through the system share sheet, to the app the person picks.
 export function ReceiptShare({ receipt }: { receipt: Receipt }): React.JSX.Element {
+  const colors = useColors()
   const { t } = useTranslation()
   const window = useWindowDimensions()
   const preview = useRef<Svg>(null)

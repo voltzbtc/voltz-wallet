@@ -11,9 +11,13 @@ import {
   TextInput,
   View,
 } from 'react-native'
-import { Screen, styles } from '../src/components/Screen'
+import { Screen, useStyles } from '../src/components/Screen'
+import { readInTheme } from './support/themeHook'
 import { Field } from '../src/components/Field'
-import { colors, space } from '../src/theme'
+import { palettes, space } from '../src/theme'
+
+// The suite reads the dark palette, which every install opens in.
+const colors = palettes.dark
 
 jest.mock('react-native-safe-area-context', () => ({
   // A real inset, not zero. With zero every assertion about the bottom padding would pass whether the
@@ -469,7 +473,7 @@ describe('each layout and the inset, case by case', () => {
     // Asserted as empty rather than key by key. Naming the keys leaves every key not named free to
     // appear, and the invariant is that `plain` contributes nothing at all. Nothing renders here on
     // purpose, since the four-combination case below covers that it reaches the tree.
-    expect(styles.plain).toEqual({})
+    expect(readInTheme(useStyles).plain).toEqual({})
   })
 
   // All four combinations of scroll and layout, because the inset has to reach every one of them,

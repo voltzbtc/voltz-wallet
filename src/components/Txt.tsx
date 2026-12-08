@@ -3,7 +3,8 @@ import { StyleSheet, type StyleProp, type TextStyle } from 'react-native'
 import { Text } from './Text'
 import { useAccent } from '../wallet/dollarMode'
 import { leadingText } from '../i18n/direction'
-import { colors, font, tracking } from '../theme'
+import { font, tracking } from '../theme'
+import { makeStyles } from '../hooks/useTheme'
 
 // Typography, without colour. Indexing styles by size, weight and colour together multiplies the
 // names with every new colour, so size and weight live in roles, colour lives in tones, and any role
@@ -59,6 +60,7 @@ export function Txt({
   style,
   ...rest
 }: Props): React.JSX.Element {
+  const tones = useTones()
   return tone === 'accent' ? (
     <Accented role={role} tabular={tabular} lines={lines} style={style} {...rest}>
       {children}
@@ -134,16 +136,16 @@ export const roles = StyleSheet.create({
 })
 
 // Colour, and nothing else.
-export const tones = StyleSheet.create({
+export const useTones = makeStyles(colors => ({
   default: { color: colors.text },
   muted: { color: colors.textSecondary },
   danger: { color: colors.danger },
   success: { color: colors.success },
   // The resting value only. Overwritten at render with whatever the wallet's accent is now.
-  accent: { color: colors.primary },
+  accent: { color: colors.primaryInk },
   // Takes its colour from whatever contains it, for text drawn inside something already coloured.
   inherit: {},
-})
+}))
 
 const styles = StyleSheet.create({
   tabular: { fontVariant: ['tabular-nums'] },

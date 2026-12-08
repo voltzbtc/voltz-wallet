@@ -26,9 +26,10 @@ import { WalletAvatar } from '../components/WalletAvatar'
 import { Skeleton } from '../components/Skeleton'
 import { version } from '../../package.json'
 import type { RootStackParamList } from './RootNavigator'
-import { colors, font, radius, space } from '../theme'
+import { font, radius, space } from '../theme'
 import { Touch } from '../components/Touch'
 import { Txt } from '../components/Txt'
+import { useColors } from '../hooks/useTheme'
 
 type RowScreen =
   | 'Wallets'
@@ -46,6 +47,7 @@ type RowScreen =
   | 'Legal'
 
 export function DrawerContent(props: DrawerContentComponentProps): React.JSX.Element {
+  const colors = useColors()
   const { t } = useTranslation()
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>()
   const insets = useSafeAreaInsets()

@@ -1,12 +1,13 @@
 import React, { useEffect } from 'react'
-import { StyleSheet, type DimensionValue, type ViewStyle } from 'react-native'
+import { type DimensionValue, type ViewStyle } from 'react-native'
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withRepeat,
   withTiming,
 } from 'react-native-reanimated'
-import { colors, radius } from '../theme'
+import { radius } from '../theme'
+import { makeStyles } from '../hooks/useTheme'
 
 type Props = {
   width?: DimensionValue
@@ -22,6 +23,7 @@ export function Skeleton({
   borderRadius = radius.sm,
   style,
 }: Props): React.JSX.Element {
+  const styles = useStyles()
   const opacity = useSharedValue(0.5)
 
   useEffect(() => {
@@ -37,9 +39,9 @@ export function Skeleton({
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   base: {
     backgroundColor: colors.surfaceVariant,
     borderCurve: 'continuous',
   },
-})
+}))

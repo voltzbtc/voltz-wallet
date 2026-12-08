@@ -10,7 +10,8 @@ import { getActiveWalletId } from './walletRegistry'
 import { PRIMARY_ID } from './seed'
 import { onActiveWalletChanged } from './wallet'
 import { loadDollarMode, saveDollarMode } from './settings'
-import { colors, gradients } from '../theme'
+import { gradients } from '../theme'
+import { useColors } from '../hooks/useTheme'
 
 // Whether the dollar wallet is active, shared app-wide so the shared chrome (the wordmark, the tab
 // bar) can switch its accent from the bitcoin orange to the USDB green in step with the Home screen.
@@ -31,14 +32,19 @@ export function useDollarMode(): boolean {
 // wherever the orange is a brand accent (CTAs, links, active states, selection marks), so the whole
 // app recolors in step with the dollar wallet.
 //
+// `accent` is the ink, for text, icons and any mark drawn on the page, and darkens in the light theme
+// so it keeps 4.5:1 on white. `fill` is the brand colour itself, for a shape that carries black
+// content of its own (a checked box, the success disc), which reads the same in both themes.
+//
 // There is deliberately no `accentSoft` here. The soft fills paired with a solid colour are warnings
 // about the recovery phrase and notices about a domain, and those must read the same in both modes,
 // since a seed warning tinted green reads as something to do with the dollar balance. No soft fill
 // follows the mode, so a soft accent would have no honest consumer.
-export function useAccent(): { accent: string; gradient: readonly [string, string] } {
+export function useAccent(): { accent: string; fill: string; gradient: readonly [string, string] } {
+  const colors = useColors()
   return useDollarMode()
-    ? { accent: colors.dollar, gradient: gradients.dollar }
-    : { accent: colors.primary, gradient: gradients.primary }
+    ? { accent: colors.dollarInk, fill: colors.dollar, gradient: gradients.dollar }
+    : { accent: colors.primaryInk, fill: colors.primary, gradient: gradients.primary }
 }
 
 export function DollarModeProvider({

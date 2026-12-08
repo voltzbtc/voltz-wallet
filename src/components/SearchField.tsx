@@ -1,10 +1,11 @@
 import React from 'react'
 import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native'
 import { useTranslation } from 'react-i18next'
-import { colors, rhythm, space } from '../theme'
+import { rhythm, space } from '../theme'
 import { Field } from './Field'
 import { TabIcon } from './TabIcon'
 import { FieldClear } from './FieldClear'
+import { useColors } from '../hooks/useTheme'
 
 type Props = {
   value: string
@@ -19,6 +20,7 @@ type Props = {
 // screen cannot choose its own space: on a screen it holds the content margin while the rows reach
 // the edges, and leaves `rhythm.searchToList` under it.
 export function SearchField({ value, onChangeText, label, inSheet = false }: Props): React.JSX.Element {
+  const colors = useColors()
   const { t } = useTranslation()
   const style: StyleProp<ViewStyle> = inSheet ? undefined : styles.onScreen
   return (

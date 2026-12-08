@@ -7,8 +7,11 @@ import { HomeTabs, type HomeTabsParamList } from '../src/navigation/HomeTabs'
 import { PriceStrip } from '../src/components/PriceStrip'
 import { TabIcon } from '../src/components/TabIcon'
 import { Touch } from '../src/components/Touch'
-import { colors, space } from '../src/theme'
+import { palettes, space } from '../src/theme'
 import type { PriceLine } from '../src/wallet/priceLine'
+
+// The suite reads the dark palette, which every install opens in.
+const colors = palettes.dark
 
 // The tab bar and the wordmark sit outside every screen, so they are the parts that keep the
 // previous accent unless the mode change reaches them directly.
@@ -23,8 +26,8 @@ jest.mock('../src/wallet/dollarMode', () => ({
       return { accent: mockAccent, gradient: theme.gradients.primary }
     }
     return mockDollarMode
-      ? { accent: theme.colors.dollar, gradient: theme.gradients.dollar }
-      : { accent: theme.colors.primary, gradient: theme.gradients.primary }
+      ? { accent: theme.palettes.dark.dollar, fill: theme.palettes.dark.dollar, gradient: theme.gradients.dollar }
+      : { accent: theme.palettes.dark.primary, fill: theme.palettes.dark.primary, gradient: theme.gradients.primary }
   },
 }))
 // The tabs host real screens, which pull the SDK and the whole asset pipeline. None of that is what

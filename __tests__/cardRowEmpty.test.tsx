@@ -4,10 +4,13 @@ import { Text, View } from 'react-native'
 import { Card } from '../src/components/Card'
 import { Row } from '../src/components/Row'
 import { EmptyState } from '../src/components/EmptyState'
-import { colors, font, radius, space, stroke } from '../src/theme'
+import { font, palettes, radius, space, stroke } from '../src/theme'
+
+// The suite reads the dark palette, which every install opens in.
+const colors = palettes.dark
 
 jest.mock('../src/wallet/dollarMode', () => ({
-  useAccent: () => ({ accent: '#ff7a00' }),
+  useAccent: () => ({ accent: '#ff7a00', fill: '#ff7a00' }),
 }))
 
 function render(node: React.JSX.Element): ReactTestRenderer.ReactTestRenderer {

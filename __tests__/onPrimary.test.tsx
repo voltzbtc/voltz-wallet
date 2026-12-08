@@ -5,11 +5,14 @@ import { StyleSheet } from 'react-native'
 import ReactTestRenderer from 'react-test-renderer'
 import { GradientButton } from '../src/components/GradientButton'
 import { Ring } from '../src/components/Ring'
-import { colors, gradients } from '../src/theme'
+import { gradients, palettes } from '../src/theme'
+
+// The suite reads the dark palette, which every install opens in.
+const colors = palettes.dark
 
 jest.mock('../src/wallet/dollarMode', () => {
   const theme = require('../src/theme')
-  return { useAccent: () => ({ accent: theme.colors.primary, gradient: theme.gradients.primary }) }
+  return { useAccent: () => ({ accent: theme.palettes.dark.primary, fill: theme.palettes.dark.primary, gradient: theme.gradients.primary }) }
 })
 
 // WCAG 2.2 relative luminance and contrast ratio, as softPairs.test.ts computes them.

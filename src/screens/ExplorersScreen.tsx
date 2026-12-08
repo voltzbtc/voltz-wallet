@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { Animated, Pressable, StyleSheet, View, type AccessibilityActionEvent } from 'react-native'
+import { Animated, Pressable, View, type AccessibilityActionEvent } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { GradientButton } from '../components/GradientButton'
 import { TabIcon } from '../components/TabIcon'
@@ -14,7 +14,7 @@ import {
   type TxExplorer,
   type TxExplorerConfig,
 } from '../wallet/settings'
-import { alpha, colors, dividerBottom, font, motion, radius, rhythm, space } from '../theme'
+import { alpha, dividerBottom, font, motion, radius, rhythm, space } from '../theme'
 import { useAccent } from '../wallet/dollarMode'
 import { Touch } from '../components/Touch'
 import { Screen } from '../components/Screen'
@@ -26,6 +26,7 @@ import { Field } from '../components/Field'
 import { ErrorBox } from '../components/ErrorBox'
 import { AddRow } from '../components/AddRow'
 import { motionFor, useReduceMotion } from '../hooks/useReduceMotion'
+import { makeStyles, useColors } from '../hooks/useTheme'
 
 // The delete button, and its slot with the gap after it, which is how far every row shifts right
 // while editing.
@@ -41,6 +42,7 @@ function hostOf(url: string): string {
 // Only the link target for "view on explorer". The SDK reads the chain through its own service,
 // so nothing here affects balances or a payment.
 export function ExplorersScreen(): React.JSX.Element {
+  const styles = useStyles()
   const { t } = useTranslation()
 
   // Null until the file answers, since a list drawn before that would check the default and then
@@ -218,6 +220,8 @@ function ExplorerSection({
   onEnterEdit: () => void
   onAdd: () => void
 }): React.JSX.Element {
+  const styles = useStyles()
+  const colors = useColors()
   const { t } = useTranslation()
   const { accent } = useAccent()
   const reduced = useReduceMotion()
@@ -343,7 +347,7 @@ function AddExplorerModal({
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   // The screen holds the intro and one block under it, so its gap is the hint's; the sections keep
   // their own 32 between them.
   container: {
@@ -374,7 +378,7 @@ const styles = StyleSheet.create({
     // Stretching past the screen padding and re-insetting runs the highlight to the edges.
     marginHorizontal: -space.xl,
     paddingHorizontal: space.xl,
-    ...dividerBottom,
+    ...dividerBottom(colors),
   },
   // Width animates from 0, so overflow:hidden clips the button as it slides in.
   removeSlot: {
@@ -405,4 +409,4 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: space.xs,
   },
-})
+}))

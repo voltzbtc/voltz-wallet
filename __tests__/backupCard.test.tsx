@@ -7,7 +7,10 @@ import { BackupCard } from '../src/components/BackupCard'
 import { TabIcon } from '../src/components/TabIcon'
 import { Touch } from '../src/components/Touch'
 import { isUnconfirmed } from '../src/wallet/backupMark'
-import { colors, font, radius, touch } from '../src/theme'
+import { font, palettes, radius, touch } from '../src/theme'
+
+// The suite reads the dark palette, which every install opens in.
+const colors = palettes.dark
 
 jest.mock('@react-navigation/native', () => {
   const react = require('react')

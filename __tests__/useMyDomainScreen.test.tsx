@@ -4,7 +4,7 @@ import { AppState, StyleSheet, Text, TextInput, View } from 'react-native'
 import '../src/i18n'
 import { UseMyDomainScreen } from '../src/screens/UseMyDomainScreen'
 import { Field } from '../src/components/Field'
-import { colors, radius, rhythm, space } from '../src/theme'
+import { palettes, radius, rhythm, space } from '../src/theme'
 import i18n from 'i18next'
 import { validateUsername } from '../src/wallet/lnaddress'
 import {
@@ -19,6 +19,9 @@ import { formatSats } from '../src/wallet/amount'
 import { SpendHeldByExit } from '../src/wallet/errors'
 import { setDomainFor } from '../src/wallet/lnurlDomainPref'
 import { getActiveWalletId } from '../src/wallet/walletRegistry'
+
+// The suite reads the dark palette, which every install opens in.
+const colors = palettes.dark
 
 jest.mock('../src/wallet/spark', () => ({
   sparkGetIdentityPubkey: jest.fn(async () => `02${'a'.repeat(64)}`),

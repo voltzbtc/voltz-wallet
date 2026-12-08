@@ -1,13 +1,14 @@
 import React, { useRef, useState } from 'react'
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native'
+import { View, type StyleProp, type ViewStyle } from 'react-native'
 import { TextInput, useFontScale, type TextInputRef } from './Text'
 import { useAccent } from '../wallet/dollarMode'
 import { Skeleton } from './Skeleton'
 import { Txt } from './Txt'
-import { colors, dangerSoftSurface, font, radius, space, touch } from '../theme'
+import { dangerSoftSurface, font, radius, space, touch } from '../theme'
 import { leadingInput } from '../i18n/direction'
 import { revealFocusedWith } from './Screen'
 import { useAnnounced } from '../hooks/useAnnounced'
+import { makeStyles, useColors, useTheme } from '../hooks/useTheme'
 
 type Props = {
   value: string
@@ -71,6 +72,9 @@ export function Field({
   style,
   ...rest
 }: Props): React.JSX.Element {
+  const styles = useStyles()
+  const colors = useColors()
+  const { keyboard } = useTheme()
   const [focused, setFocused] = useState(false)
   // The caret follows the wallet. It is one of the two things that say the keyboard is here, so it
   // must not flash orange while the rest of the chrome is green.
@@ -98,7 +102,7 @@ export function Field({
           multiline && styles.boxMultiline,
           ltr && styles.ltr,
           focused && styles.focused,
-          wrong && dangerSoftSurface,
+          wrong && dangerSoftSurface(colors),
         ]}>
         {leading}
         <TextInput
@@ -124,7 +128,7 @@ export function Field({
           selectionColor={multiline && !focused ? undefined : accent}
           cursorColor={accent}
           // The app is dark in every system appearance, and iOS follows the system.
-          keyboardAppearance="dark"
+          keyboardAppearance={keyboard}
           // After the spread, so a caller adding its own handlers cannot silently take the focus step
           // with them.
           onFocus={event => {
@@ -159,7 +163,7 @@ export function Field({
 // The input's floor in ems of its own type, room for a short name before a trailing piece wraps.
 const INPUT_MIN_EMS = 4
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   group: { gap: space.sm },
   box: {
     flexDirection: 'row',
@@ -207,4 +211,4 @@ const styles = StyleSheet.create({
     right: space.lg,
     bottom: space.sm,
   },
-})
+}))

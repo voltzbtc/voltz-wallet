@@ -1,5 +1,5 @@
 import React, { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { FlatList, StyleSheet, View } from 'react-native'
+import { FlatList, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs'
 import { useTranslation } from 'react-i18next'
@@ -52,7 +52,7 @@ import { BellButton } from '../components/BellButton'
 import { HistoryExportSheet } from '../components/HistoryExportSheet'
 import { PendingDepositRows } from '../components/PendingDepositRows'
 import { DepositDetailSheet, TransactionDetailSheet } from '../components/TransactionDetailSheet'
-import { colors, dividerBottom, font, radius, rhythm, space } from '../theme'
+import { dividerBottom, font, radius, rhythm, space } from '../theme'
 import { CenterStack, Screen } from '../components/Screen'
 import { Txt } from '../components/Txt'
 import { Touch } from '../components/Touch'
@@ -64,6 +64,7 @@ import { SectionLabel } from '../components/SectionLabel'
 import { Figure } from '../components/Amount'
 import { FigureRow } from '../components/FigureRow'
 import { classifyWalletError, type WalletErrorCode } from '../wallet/errors'
+import { makeStyles, useColors } from '../hooks/useTheme'
 
 type State =
   | { status: 'loading' }
@@ -117,6 +118,7 @@ function amountTone(item: HistoryItem): 'danger' | 'muted' | 'success' | 'defaul
 // the body line, the time and status on the caption line under it), so the list does not grow when
 // the rows arrive.
 function RowSkeleton(): React.JSX.Element {
+  const styles = useStyles()
   return (
     <>
       <Skeleton width={40} height={40} borderRadius={radius.full} />
@@ -132,6 +134,8 @@ function RowSkeleton(): React.JSX.Element {
 // The History tab's header actions: the export of the wallet in front, beside the bell, which keeps its
 // place and behaviour. The sheet lives here so that it opens from any state of the list below.
 function HistoryHeaderActions(): React.JSX.Element {
+  const styles = useStyles()
+  const colors = useColors()
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   return (
@@ -149,6 +153,8 @@ const renderHistoryHeaderActions = (): React.JSX.Element => <HistoryHeaderAction
 
 // `assetId` narrows it to one asset, for the list the asset screen opens. Without it, every payment.
 export function HistoryScreen({ assetId }: { assetId?: string }): React.JSX.Element {
+  const styles = useStyles()
+  const colors = useColors()
   const { t } = useTranslation()
   const names = useContactNames()
   // Read here rather than taken from Screen, because the bottom of a list belongs inside its
@@ -679,7 +685,7 @@ export function HistoryScreen({ assetId }: { assetId?: string }): React.JSX.Elem
 
 const SKELETON_ROWS = 6
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   container: {
     padding: space.xl,
   },
@@ -738,7 +744,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
   },
   // Every row of a group but its last, because iOS grouped lists end flush at the card edge.
-  rowDivided: dividerBottom,
+  rowDivided: dividerBottom(colors),
   rowText: {
     gap: space.xs,
   },
@@ -763,4 +769,4 @@ const styles = StyleSheet.create({
   deposits: {
     marginBottom: space.lg,
   },
-})
+}))

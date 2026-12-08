@@ -3,7 +3,6 @@ import {
   Keyboard,
   KeyboardAvoidingView,
   ScrollView,
-  StyleSheet,
   type RefreshControlProps,
   // Read for which field has focus, never drawn.
   // eslint-disable-next-line no-restricted-imports
@@ -15,7 +14,8 @@ import {
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { ScrollGesture } from '../hooks/usePullFeedback'
-import { colors, space } from '../theme'
+import { space } from '../theme'
+import { makeStyles } from '../hooks/useTheme'
 
 type Layout = 'plain' | 'padded' | 'center'
 
@@ -67,6 +67,7 @@ export function Screen({
   onTouchStart,
   scrollGesture,
 }: Props): React.JSX.Element {
+  const styles = useStyles()
   const insets = useSafeAreaInsets()
   // Applied in all four combinations of scroll and layout, and zeroed only by a footer, so `plain`
   // without `scroll` gets the inset like every other combination.
@@ -171,6 +172,7 @@ export function FooterAction({
 // What a centred Screen holds across its whole width, a message and its buttons as one block. The
 // centred layout otherwise sizes each child to its own content, a button to its label.
 export function CenterStack({ children }: { children: React.ReactNode }): React.JSX.Element {
+  const styles = useStyles()
   return <View style={styles.centerStack}>{children}</View>
 }
 
@@ -262,6 +264,7 @@ function revealFocused(list: ScrollView | null, viewport: Viewport): void {
 // which is relative to its parent, with the keyboard's top, which is in window coordinates, so under
 // a native header it would leave the header's height of content behind the keyboard.
 function KeyboardScreen({ children }: { children: React.ReactNode }): React.JSX.Element {
+  const styles = useStyles()
   const frame = useRef<View>(null)
   const [top, setTop] = useState(0)
   return (
@@ -278,7 +281,7 @@ function KeyboardScreen({ children }: { children: React.ReactNode }): React.JSX.
 
 // Exported so a test can assert that a layout contributes nothing, which asserting key by key
 // cannot: every key not named stays free to appear.
-export const styles = StyleSheet.create({
+export const useStyles = makeStyles(colors => ({
   screen: { flex: 1, backgroundColor: colors.background },
   // The three content layouts. They are exclusive, which is why this is one string prop rather than
   // three booleans that could be combined into nonsense.
@@ -299,4 +302,4 @@ export const styles = StyleSheet.create({
     alignSelf: 'stretch',
     gap: space.md,
   },
-})
+}))

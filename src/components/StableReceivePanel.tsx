@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { AccessibilityInfo, StyleSheet, View } from 'react-native'
+import { AccessibilityInfo, View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import QRCode from 'react-native-qrcode-svg'
 import Clipboard from '@react-native-clipboard/clipboard'
@@ -30,11 +30,12 @@ import { Row } from './Row'
 import { Txt } from './Txt'
 import { Figure } from './Amount'
 import { FigureRow } from './FigureRow'
-import { receiveStyles, RECEIVE_QR_SIZE } from './receiveStyles'
+import { useReceiveStyles, RECEIVE_QR_SIZE } from './receiveStyles'
 import { Touch } from './Touch'
 import { chainIconId } from './stableLogos'
 import { formatClock } from '../wallet/clock'
-import { colors, dividerBottom, font, qrFrame, radius, space, touch } from '../theme'
+import { dividerBottom, font, qrFrame, radius, space, touch } from '../theme'
+import { makeStyles, useColors } from '../hooks/useTheme'
 
 type Props = {
   /** USDT or USDC, chosen by the screen alongside USDB. */
@@ -50,6 +51,9 @@ type Props = {
 // address without an amount, so nothing is quoted until one is typed, and each quote is a single-use
 // address with a short price, so none is cached.
 export function StableReceivePanel({ coin, onShareable, heldAtPress }: Props): React.JSX.Element {
+  const receiveStyles = useReceiveStyles()
+  const styles = useStyles()
+  const colors = useColors()
   const { t, i18n } = useTranslation()
   const { accent } = useAccent()
   const dollarMode = useDollarMode()
@@ -519,7 +523,7 @@ export function StableReceivePanel({ coin, onShareable, heldAtPress }: Props): R
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   // Gives way in its row like the figure it holds, beside its copy mark.
   figureRow: {
     flexShrink: 1,
@@ -530,10 +534,10 @@ const styles = StyleSheet.create({
     paddingVertical: space.md,
   },
   divider: {
-    ...dividerBottom,
+    ...dividerBottom(colors),
   },
   qrWrap: qrFrame,
   centered: {
     textAlign: 'center',
   },
-})
+}))

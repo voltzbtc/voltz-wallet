@@ -55,14 +55,18 @@ import { Amount } from '../src/components/Amount'
 import { Touch } from '../src/components/Touch'
 import { SegmentedControl } from '../src/components/SegmentedControl'
 import { AssetIcon } from '../src/components/AssetIcon'
-import { receiveStyles } from '../src/components/receiveStyles'
-import { colors, font } from '../src/theme'
+import { useReceiveStyles } from '../src/components/receiveStyles'
+import { readInTheme } from './support/themeHook'
+import { font, palettes } from '../src/theme'
 import RNFS from 'react-native-fs'
 import { getCurrencies } from 'react-native-localize'
 import { __setEmergencyExitLiveForTests } from '../src/wallet/emergencyExit'
 import { forgetExitPlan, saveExitPlan } from '../src/wallet/exitPlan'
 import { SpendHeldByExit } from '../src/wallet/errors'
 import { planOf } from './support/exitFixtures'
+
+// The suite reads the dark palette, which every install opens in.
+const colors = palettes.dark
 
 // The stock mock's region answer, made settable so a test can place the device outside the US.
 const STOCK_DEVICE_CURRENCIES = ['USD', 'EUR']
@@ -77,7 +81,7 @@ jest.mock('../src/wallet/dollarMode', () => {
   const theme = require('../src/theme')
   return {
     useDollarMode: () => mockDollarMode,
-    useAccent: () => ({ accent: theme.colors.primary, gradient: theme.gradients.primary }),
+    useAccent: () => ({ accent: theme.palettes.dark.primary, fill: theme.palettes.dark.primary, gradient: theme.gradients.primary }),
   }
 })
 
@@ -2746,7 +2750,7 @@ describe('the choice rows as a screen reader hears them', () => {
     const row = tree.root
       .findAllByType(Touch)
       .find(node => String(node.props.label ?? '').endsWith(i18n.t('send.chooseAsset')))!
-    expect(row.props.style).toBe(receiveStyles.pickerRow)
+    expect(row.props.style).toBe(readInTheme(useReceiveStyles).pickerRow)
     expect(row.findByType(AssetIcon).props.size).toBe(20)
   })
 

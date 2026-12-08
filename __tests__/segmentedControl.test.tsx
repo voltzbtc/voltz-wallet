@@ -2,7 +2,10 @@ import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
 import { StyleSheet, Text } from 'react-native'
 import { SegmentedControl } from '../src/components/SegmentedControl'
-import { colors } from '../src/theme'
+import { palettes } from '../src/theme'
+
+// The suite reads the dark palette, which every install opens in.
+const colors = palettes.dark
 
 function render(): ReactTestRenderer.ReactTestRenderer {
   let tree!: ReactTestRenderer.ReactTestRenderer

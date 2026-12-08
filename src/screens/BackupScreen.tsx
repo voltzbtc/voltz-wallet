@@ -7,7 +7,7 @@ import { Skeleton } from '../components/Skeleton'
 import { TabIcon } from '../components/TabIcon'
 import type { MnemonicLength } from '../wallet/seed'
 import { formatFingerprint } from '../wallet/walletIdentity'
-import { colors, font, space } from '../theme'
+import { font, space } from '../theme'
 import { Screen } from '../components/Screen'
 import { Notice } from '../components/Notice'
 import { Row } from '../components/Row'
@@ -19,6 +19,7 @@ import { PassphraseField } from '../components/PassphraseField'
 import { SeedWordGrid } from '../components/SeedWordGrid'
 import { CaptureNotice } from '../components/CaptureNotice'
 import { useScreenCapture } from '../hooks/useScreenCapture'
+import { useColors } from '../hooks/useTheme'
 
 type Props = {
   // Empty while the parent draws the seed pair, which shows the skeleton grid and disables the CTA.
@@ -57,6 +58,7 @@ export function BackupScreen({
   notice,
   headerTitled = false,
 }: Props): React.JSX.Element {
+  const colors = useColors()
   const { t } = useTranslation()
   const ready = mnemonic !== ''
   const words = ready ? mnemonic.split(' ') : []

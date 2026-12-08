@@ -8,7 +8,7 @@ import { Skeleton } from '../src/components/Skeleton'
 import { formatFiat } from '../src/wallet/fiat'
 import { fetchBtcPriceSeries, type PricePoint } from '../src/wallet/price'
 import { useBtcDayChange } from '../src/hooks/useBtcDayChange'
-import { colors, font, space } from '../src/theme'
+import { font, palettes, space } from '../src/theme'
 import { Txt, roles, type Role } from '../src/components/Txt'
 import { Figure } from '../src/components/Amount'
 import { FigureRow } from '../src/components/FigureRow'
@@ -18,6 +18,9 @@ import { figuresHeldOut, hostParent } from './support/figureFit'
 import { announceDisplayCurrencyChanged } from '../src/wallet/displayCurrencyNotice'
 import { resolveDisplayCurrency } from '../src/wallet/fiatDisplay'
 import { sparkGetFiatRates, sparkConnectedWalletId, SYNC_WAIT_MS } from '../src/wallet/spark'
+
+// The suite reads the dark palette, which every install opens in.
+const colors = palettes.dark
 
 let mockConnected: (() => void) | null = null
 jest.mock('../src/wallet/spark', () => ({

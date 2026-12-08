@@ -1,6 +1,9 @@
 import { readdirSync, readFileSync, statSync } from 'fs'
 import { join, relative } from 'path'
-import { colors, primarySoftSurface } from '../src/theme'
+import { palettes, primarySoftSurface } from '../src/theme'
+
+// The suite reads the dark palette, which every install opens in.
+const colors = palettes.dark
 
 // The soft accent fill that paints a warning or a chosen option has one definition,
 // primarySoftSurface in theme.ts, so a change to that surface reaches every card. A style that names
