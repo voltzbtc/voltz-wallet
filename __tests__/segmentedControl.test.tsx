@@ -44,5 +44,5 @@ test('a segment not chosen lights up while pressed, from the theme', () => {
 test('the chosen segment keeps its own fill while pressed', () => {
   const tree = render()
   const chosen = segment(tree, 'Spark')
-  expect(fill(chosen, true)).toBe(colors.surface)
+  expect(fill(chosen, true)).toBe(colors.segmentActive)
 })

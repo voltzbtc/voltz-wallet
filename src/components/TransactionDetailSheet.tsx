@@ -743,7 +743,6 @@ function NoteRow({
   onPress: () => void
   t: (key: string, opts?: Record<string, unknown>) => string
 }): React.JSX.Element {
-  const sideBySide = useSideBySide()
   const listRow = useListRow()
   const label = t('history.detail.userNote')
   if (note.phase !== 'ready') {
@@ -763,11 +762,8 @@ function NoteRow({
   return (
     <Touch onPress={onPress} feedback="row" label={joinLabels(t, [label, value])}>
       <FigureRow label={label} style={listRow}>
-        {/* User text, so it never goes through t(). */}
-        <Txt
-          role="bodyStrong"
-          tone={note.text === null ? 'accent' : 'default'}
-          lines={sideBySide ? 2 : undefined}>
+        {/* User text, so it never goes through t(), and wraps in full beside the label as it does stacked. */}
+        <Txt role="bodyStrong" tone={note.text === null ? 'accent' : 'default'}>
           {value}
         </Txt>
       </FigureRow>

@@ -5,6 +5,7 @@ import { StyleSheet } from 'react-native'
 import ReactTestRenderer from 'react-test-renderer'
 import { AddressCard } from '../src/components/AddressCard'
 import { ReceiptCard } from '../src/components/ReceiptCard'
+import { SegmentedControl } from '../src/components/SegmentedControl'
 import { WalletAvatar } from '../src/components/WalletAvatar'
 import { ThemeScope } from '../src/hooks/useTheme'
 import { gradients, palettes, qrFrame, qrFrameLarge, themes, walletColors, type Palette, type ThemeName } from '../src/theme'
@@ -65,6 +66,21 @@ describe.each(NAMES)('the %s palette', name => {
     expect(contrast(colors.primaryInk, colors.surfaceRaised)).toBeGreaterThanOrEqual(3)
   })
 
+  // With no outline, the fill is all a focused field, an empty checkbox and a switch's off track have:
+  // it steps off a field at rest and off a card, and the switch's white thumb stands off it.
+  it('steps surfaceRaised clear of what it sits on, and the thumb clear of it', () => {
+    expect(contrast(colors.surfaceRaised, colors.surfaceVariant)).toBeGreaterThanOrEqual(1.15)
+    expect(contrast(colors.surfaceRaised, colors.surface)).toBeGreaterThanOrEqual(1.25)
+    expect(contrast(colors.toggleThumb, colors.surfaceRaised)).toBeGreaterThanOrEqual(1.4)
+  })
+
+  // The chosen segment has no outline either, so its fill stands off the surfaceVariant track, and its
+  // label is drawn on it in text.
+  it('stands the chosen segment off its track', () => {
+    expect(contrast(colors.segmentActive, colors.surfaceVariant)).toBeGreaterThanOrEqual(1.15)
+    expect(contrast(colors.text, colors.segmentActive)).toBeGreaterThanOrEqual(4.5)
+  })
+
   it('draws black content on the brand fills at 4.5:1 or better', () => {
     for (const fill of [colors.primary, colors.dollar, ...gradients.primary, ...gradients.dollar]) {
       expect(contrast(colors.onPrimary, fill)).toBeGreaterThanOrEqual(4.5)
@@ -91,6 +107,48 @@ it('keeps the brand fills the same and darkens only the ink in light', () => {
   expect(palettes.dark.primaryInk).toBe(palettes.dark.primary)
   expect(contrast(palettes.light.primary, palettes.light.background)).toBeLessThan(4.5)
   expect(contrast(palettes.light.primaryInk, palettes.light.background)).toBeGreaterThanOrEqual(4.5)
+})
+
+// Nothing is written on a loading block, so it holds only by standing off what it lies on. Dark keeps
+// the block and the chosen segment it drew before the keys existed.
+it('stands a skeleton off every ground in light, and keeps the dark ones as they were', () => {
+  for (const ground of GROUNDS) {
+    expect(contrast(palettes.light.skeleton, palettes.light[ground])).toBeGreaterThanOrEqual(1.15)
+  }
+  expect(palettes.dark.skeleton).toBe(palettes.dark.surfaceVariant)
+  expect(palettes.dark.segmentActive).toBe(palettes.dark.surface)
+})
+
+// Skeleton runs on reanimated, which Jest stubs out (jest.setup.js), so its fill is read from source.
+it('draws the loading block in skeleton', () => {
+  const source = readFileSync(join(__dirname, '..', 'src', 'components', 'Skeleton.tsx'), 'utf8')
+  expect(source).toMatch(/backgroundColor: colors\.skeleton,/)
+  expect(source).not.toMatch(/surfaceVariant/)
+})
+
+describe.each(NAMES)('a chosen segment in %s', name => {
+  const drawIn = (node: React.JSX.Element) => {
+    let tree!: ReactTestRenderer.ReactTestRenderer
+    ReactTestRenderer.act(() => {
+      tree = ReactTestRenderer.create(<ThemeScope name={name}>{node}</ThemeScope>)
+    })
+    return tree
+  }
+
+  it('draws the chosen segment in segmentActive', () => {
+    const tree = drawIn(
+      <SegmentedControl
+        options={[
+          { label: 'Spark', value: 'spark' },
+          { label: 'Lightning', value: 'ln' },
+        ]}
+        value="spark"
+        onChange={() => undefined}
+      />,
+    )
+    const chosen = tree.root.find(n => typeof n.props.style === 'function' && n.props.accessibilityState?.selected === true)
+    expect(StyleSheet.flatten(chosen.props.style({ pressed: false })).backgroundColor).toBe(palettes[name].segmentActive)
+  })
 })
 
 // A code is read by a camera that expects dark modules on light, so its ground is white in both themes.

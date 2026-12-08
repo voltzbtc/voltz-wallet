@@ -128,7 +128,7 @@ import {
   type ReceiveLanding,
 } from './crossChain'
 import { conversionNotesEra, keepConversionNote, withConversionNotes } from './conversionNotes'
-import { withPaymentNotes } from './paymentNotes'
+import { exportNotesFor, withPaymentNotes } from './paymentNotes'
 import { formatBaseUnitsExact, toBaseUnitsExact } from './sparkConvert'
 import { parseZap } from './history'
 import type {
@@ -5207,6 +5207,12 @@ async function withNotesOf(items: HistoryItem[], walletId: string | null): Promi
   }
 }
 
+// The export's notes, on the list's terms except that a read that fails rejects, so the export fails
+// rather than make a file without the notes it should carry.
+async function withExportNotesOf(items: HistoryItem[], walletId: string): Promise<HistoryItem[]> {
+  return (await getActiveWalletId()) === walletId ? withPaymentNotes(items, walletId, exportNotesFor) : items
+}
+
 export type HistoryAssetFilter = 'bitcoin' | { tokenIdentifier: string }
 
 function toAssetFilter(filter: HistoryAssetFilter | undefined): AssetFilter | undefined {
@@ -5310,7 +5316,7 @@ export async function sparkReadHistoryForExport(): Promise<HistoryExportRead> {
     throw new ExportWalletNotActive()
   }
   const items = await withConversionNotes(payments.map(sparkPaymentToHistory), walletId)
-  return { state: 'read', walletId, items: await withNotesOf(items, walletId) }
+  return { state: 'read', walletId, items: await withExportNotesOf(items, walletId) }
 }
 
 export async function sparkSyncWallet(): Promise<void> {

@@ -3,6 +3,7 @@ import { join } from 'path'
 import RNFS from 'react-native-fs'
 import {
   capNote,
+  exportNotesFor,
   forgetPaymentNotes,
   NOTE_MAX,
   noteLength,
@@ -239,6 +240,18 @@ describe('a file that cannot be read (I2)', () => {
 
     expect(await notesFor('w1')).toEqual({})
     expect(await withPaymentNotes(rows, 'w1')).toEqual(rows)
+    expect(fs.__isFile(`${PATH}.unreadable`)).toBe(false)
+  })
+
+  // The export's read is the one that may not pass a refusal off as no notes.
+  test('the export read rejects on a read the platform refuses, and reads the notes otherwise', async () => {
+    await setNote('w1', 'pay', 'Kept')
+    expect(await exportNotesFor('w1')).toEqual({ pay: 'Kept' })
+    expect(await withPaymentNotes([item('pay')], 'w1', exportNotesFor)).toEqual([{ ...item('pay'), note: 'Kept' }])
+    refuseReadsOf(PATH)
+
+    await expect(exportNotesFor('w1')).rejects.toThrow('EACCES')
+    await expect(withPaymentNotes([item('pay')], 'w1', exportNotesFor)).rejects.toThrow('EACCES')
     expect(fs.__isFile(`${PATH}.unreadable`)).toBe(false)
   })
 

@@ -165,11 +165,20 @@ export function readNote(walletId: string, paymentId: string): Promise<string | 
 /** Every note of the wallet, for a list. Any failure answers none, so a list never fails over a note. */
 export async function notesFor(walletId: string): Promise<Record<string, string>> {
   try {
-    const notes = await serial(() => stored(walletId))
-    return Object.fromEntries(Object.entries(notes).map(([id, entry]) => [id, entry.text]))
+    return await exportNotesFor(walletId)
   } catch {
     return {}
   }
+}
+
+/**
+ * Every note of the wallet, for the history export. Rejects when the platform refuses the read, so no
+ * file is made without the notes it should carry; a torn file is set aside and answers none, as it does
+ * for every reader.
+ */
+export async function exportNotesFor(walletId: string): Promise<Record<string, string>> {
+  const notes = await serial(() => stored(walletId))
+  return Object.fromEntries(Object.entries(notes).map(([id, entry]) => [id, entry.text]))
 }
 
 /**
@@ -262,11 +271,15 @@ export function forgetAllPaymentNotes(): Promise<void> {
 }
 
 /** The rows with their notes, read from the wallet they were listed from. Null names no wallet. */
-export async function withPaymentNotes(items: HistoryItem[], walletId: string | null): Promise<HistoryItem[]> {
+export async function withPaymentNotes(
+  items: HistoryItem[],
+  walletId: string | null,
+  read: (walletId: string) => Promise<Record<string, string>> = notesFor,
+): Promise<HistoryItem[]> {
   if (walletId === null || items.length === 0) {
     return items
   }
-  const notes = await notesFor(walletId)
+  const notes = await read(walletId)
   return items.map(item => {
     const note = Object.prototype.hasOwnProperty.call(notes, item.id) ? notes[item.id] : undefined
     return note ? { ...item, note } : item

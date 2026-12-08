@@ -2,6 +2,8 @@
 
 A second PIN that opens the app showing one wallet. The real PIN opens every wallet, as before. The
 decoy PIN is set on the PIN settings screen, needs two or more wallets, and names the wallet it opens.
+The sentences that name it add the wallet's id as the drawer shows it, since two wallets may share a
+name.
 
 ## The session
 
