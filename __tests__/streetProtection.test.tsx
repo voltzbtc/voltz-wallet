@@ -1,6 +1,6 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
-import { Linking, Text } from 'react-native'
+import { AppState, Linking, Text } from 'react-native'
 import '../src/i18n'
 import i18n from '../src/i18n'
 import { StreetProtectionScreen } from '../src/screens/StreetProtectionScreen'
@@ -231,6 +231,29 @@ describe('while on', () => {
     const sentence = i18n.t('street.sent', { sent: '$21.00', limit: '$100.00' })
     expect(shown(root).some(line => line.startsWith(sentence))).toBe(true)
     expect(shown(root)).toContain('$100.00')
+  })
+
+  // A send made since the last read moves the sum, so the earlier figure is gone from the caption while
+  // the next one is asked, and the caption is the rules alone until it answers.
+  it('drops the earlier sum as soon as it reads again, before the new sum answers', async () => {
+    const root = await render()
+    // React Native's Jest setup makes addEventListener a mock, so the screen's listener is in its calls.
+    const listeners = jest.mocked(AppState.addEventListener).mock.calls.filter(([type]) => type === 'change')
+    const back = listeners[listeners.length - 1]![1] as (state: string) => void
+    const before = i18n.t('street.sent', { sent: '$21.00', limit: '$100.00' })
+    expect(shown(root).some(line => line.startsWith(before))).toBe(true)
+
+    let answer!: (amount: number) => void
+    jest.mocked(sparkStreetSent).mockReturnValue(new Promise(resolve => (answer = resolve)))
+    await ReactTestRenderer.act(async () => back('active'))
+    await flush()
+    expect(shown(root).some(line => line.startsWith(before))).toBe(false)
+    expect(shown(root)).toContain(i18n.t('street.rules'))
+
+    await ReactTestRenderer.act(async () => answer(42))
+    await flush()
+    const after = i18n.t('street.sent', { sent: '$42.00', limit: '$100.00' })
+    expect(shown(root).some(line => line.startsWith(after))).toBe(true)
   })
 
   it('leaves the sum out, never a zero, when it cannot be known', async () => {
