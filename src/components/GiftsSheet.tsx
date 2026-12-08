@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { Linking, ScrollView, StyleSheet } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { GIFTS_SUPPORT, GIFTS_URL } from '../wallet/gifts'
@@ -24,6 +24,14 @@ export function GiftsSheet({ visible, onClose }: Props): React.JSX.Element {
   const [failed, setFailed] = useState(false)
   // Two taps can land before the render that disables the button, so the guard cannot be state.
   const asking = useRef(false)
+
+  // The browser can fail after the sheet was cancelled or locked away, and the failure is then kept for
+  // a sheet nobody sees, so every opening starts with none.
+  useEffect(() => {
+    if (visible) {
+      setFailed(false)
+    }
+  }, [visible])
 
   const close = () => {
     setFailed(false)
