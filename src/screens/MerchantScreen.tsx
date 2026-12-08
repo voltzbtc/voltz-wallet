@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { AppState, StyleSheet, View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import QRCode from 'react-native-qrcode-svg'
 import { Screen } from '../components/Screen'
@@ -30,6 +30,7 @@ import {
   msLeft,
   newCharge,
   pressKey,
+  typedValue,
   unitFraction,
   watchedSince,
   type Charge,
@@ -69,7 +70,7 @@ type Phase =
   | { kind: 'keypad'; failed: boolean }
   | { kind: 'creating' }
   | { kind: 'code'; charge: Charge }
-  | { kind: 'paid'; charge: Charge }
+  | { kind: 'paid'; charge: Charge; receivedSat: number }
 
 type Props = {
   walletId: string
@@ -98,14 +99,14 @@ async function readRate(currency: FiatCurrency): Promise<number | null> {
   return value !== undefined && value > 0 ? value : null
 }
 
-// The amount as typed, in the unit's own affixes and the language's separators, before it is charged.
+// The amount as typed, before it is charged: sats grouped as every sats figure is, a currency in its own
+// affixes and the language's separators.
 function typedText(typed: string, unit: ChargeUnit): string {
-  const digits = localizeAmount(typed === '' ? '0' : typed)
   if (unit.kind === 'sats') {
-    return digits
+    return formatSats(typedValue(typed))
   }
   const { before, after } = fiatAffixes(unit.currency)
-  return `${before}${digits}${after}`
+  return `${before}${localizeAmount(typed === '' ? '0' : typed)}${after}`
 }
 
 /**
@@ -117,7 +118,8 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
   const { t, i18n } = useTranslation()
   const [currency, setCurrency] = useState<FiatCurrency | null>(null)
   const [rate, setRate] = useState<Rate>({ kind: 'reading' })
-  const [typed, setTyped] = useState('')
+  // The digits typed, with the unit they were typed in (unitKey below).
+  const [entry, setEntry] = useState<{ digits: string; unit: string | null }>({ digits: '', unit: null })
   const [phase, setPhase] = useState<Phase>({ kind: 'restoring' })
   const [now, setNow] = useState(() => Date.now())
   const [sync, setSync] = useState<BalanceSync>(() => sparkSyncState())
@@ -147,11 +149,23 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
   )
   const rateNow = useRef(rate)
   rateNow.current = rate
-  // Digits typed in one unit are another amount in the next, so a change of unit starts the amount over.
+  // Digits typed in one unit are another amount in the next, so they count only in the unit they were
+  // typed in. Derived in the render, a change of unit draws and charges nothing typed in the same frame
+  // that draws the new unit.
   const unitKey = unit === null ? null : unit.kind === 'fiat' ? unit.currency : 'sats'
-  useEffect(() => {
-    setTyped('')
-  }, [unitKey])
+  const typed = entry.unit === unitKey ? entry.digits : ''
+  // Whether this mount has heard a connection, and the connect under way, so a connect that failed is
+  // asked again (the retry tick, a return to the foreground, a press on Charge) and never twice at once.
+  const connectedNow = useRef(false)
+  const connecting = useRef<Promise<void> | null>(null)
+  const connectAgain = useCallback((): Promise<void> => {
+    if (connecting.current === null) {
+      connecting.current = connectActiveSpark().finally(() => {
+        connecting.current = null
+      })
+    }
+    return connecting.current
+  }, [])
 
   const settleRestore = useCallback(() => {
     if (!alive.current || !fileRead.current || phaseNow.current.kind !== 'restoring') {
@@ -186,7 +200,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
         return
       }
       createSeq.current += 1
-      show({ kind: 'paid', charge: paid })
+      show({ kind: 'paid', charge: paid, receivedSat: record.amountSat })
     },
     [walletId, show],
   )
@@ -217,11 +231,11 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
   useEffect(() => {
     alive.current = true
     let stopWatch: (() => void) | null = null
-    let connected = false
+    connectedNow.current = false
 
     const rateOnce = (): void => {
       const cur = currencyNow.current
-      if (cur === null || !connected) {
+      if (cur === null || !connectedNow.current) {
         return
       }
       readRate(cur).then(value => {
@@ -246,7 +260,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
         fileRead.current = true
         if (watched.current.length === 0) {
           settleRestore()
-        } else if (connected) {
+        } else if (connectedNow.current) {
           sweep().catch(() => undefined)
         }
       })
@@ -262,7 +276,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
       })
 
     const stopConnected = onSparkConnected(() => {
-      connected = true
+      connectedNow.current = true
       stopWatch?.()
       stopWatch = null
       sparkWatchCharges(heard)
@@ -283,26 +297,37 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
       setSync(sparkSyncState())
       sweep().catch(() => undefined)
     })
-    connectActiveSpark().catch((err: unknown) =>
-      console.warn(`charge mode not connected: ${(err as Error)?.message ?? String(err)}`),
-    )
+    const connect = (): void => {
+      connectAgain().catch((err: unknown) =>
+        console.warn(`charge mode not connected: ${(err as Error)?.message ?? String(err)}`),
+      )
+    }
+    connect()
     // A restart whose sweep never answers still draws, from the file alone.
     const restoreLimit = setTimeout(settleRestore, READ_LIMIT_MS)
-    const rateRetry = setInterval(() => {
-      if (rateNow.current.kind === 'none') {
+    const retry = setInterval(() => {
+      if (!connectedNow.current) {
+        connect()
+      } else if (rateNow.current.kind === 'none') {
         rateOnce()
       }
     }, RATE_RETRY_MS)
+    const foreground = AppState.addEventListener('change', state => {
+      if (state === 'active' && !connectedNow.current) {
+        connect()
+      }
+    })
 
     return () => {
       alive.current = false
       clearTimeout(restoreLimit)
-      clearInterval(rateRetry)
+      clearInterval(retry)
+      foreground.remove()
       stopConnected()
       stopSynced()
       stopWatch?.()
     }
-  }, [walletId, i18n.language, heard, sweep, settleRestore])
+  }, [walletId, i18n.language, heard, sweep, settleRestore, connectAgain])
 
   // The countdown and the connection line move once a second while a code is up.
   useEffect(() => {
@@ -323,13 +348,16 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
       if (unit === null) {
         return
       }
-      setTyped(current => pressKey(current, key, unit))
+      setEntry(current => ({
+        digits: pressKey(current.unit === unitKey ? current.digits : '', key, unit),
+        unit: unitKey,
+      }))
       const current = phaseNow.current
       if (current.kind === 'keypad' && current.failed) {
         show({ kind: 'keypad', failed: false })
       }
     },
-    [unit, show],
+    [unit, unitKey, show],
   )
 
   // A charge of `amount` in `as`, the rate read again for a currency, as every press does, and kept
@@ -337,6 +365,20 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
   async function charge(amount: string, as: ChargeUnit): Promise<void> {
     const seq = ++createSeq.current
     show({ kind: 'creating' })
+    if (!connectedNow.current) {
+      try {
+        await connectAgain()
+      } catch (err) {
+        console.warn(`charge mode not connected: ${(err as Error)?.message ?? String(err)}`)
+        if (alive.current && seq === createSeq.current) {
+          show({ kind: 'keypad', failed: true })
+        }
+        return
+      }
+      if (!alive.current || seq !== createSeq.current) {
+        return
+      }
+    }
     let fiat: Charge['fiat'] = null
     let sats: number | null
     if (as.kind === 'fiat') {
@@ -346,7 +388,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
       }
       if (fresh === null) {
         setRate({ kind: 'none' })
-        setTyped('')
+        setEntry({ digits: '', unit: null })
         show({ kind: 'keypad', failed: false })
         return
       }
@@ -385,7 +427,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
   function toKeypad(clear: boolean): void {
     createSeq.current += 1
     if (clear) {
-      setTyped('')
+      setEntry({ digits: '', unit: null })
     }
     show({ kind: 'keypad', failed: false })
     setAsideCharge(walletId).catch((err: unknown) =>
@@ -456,7 +498,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
               <Txt role="label" tone="muted">
                 {t('merchant.received')}
               </Txt>
-              <Figure role="labelStrong">{t('merchant.sats', { amount: formatSats(c.sats) })}</Figure>
+              <Figure role="labelStrong">{t('merchant.sats', { amount: formatSats(phase.receivedSat) })}</Figure>
             </Row>
           </Card>
         </Screen>
@@ -527,8 +569,10 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
   const creating = phase.kind === 'creating'
   const restoring = phase.kind === 'restoring'
   const previewSats = unit === null ? null : chargeSats(typed, unit, rate.kind === 'known' ? rate.value : null)
+  // With a rate known, what the press would charge is known too, and an amount that comes to no sat is
+  // not chargeable. Without one yet, the press reads the rate and then decides.
   const chargeable =
-    unit !== null && (unit.kind === 'sats' ? previewSats !== null : typed !== '' && Number(typed) > 0)
+    unit !== null && (unit.kind === 'fiat' && rate.kind !== 'known' ? typedValue(typed) > 0 : previewSats !== null)
 
   return (
     <View style={styles.root}>
