@@ -62,7 +62,12 @@ import {
 } from './src/wallet/biometrics'
 import { RootNavigator } from './src/navigation/RootNavigator'
 import { DollarModeProvider } from './src/wallet/dollarMode'
-import { disconnectSpark, onSparkConnected, onSparkSynced } from './src/wallet/spark'
+import {
+  SparkReconnectBusy,
+  disconnectSparkWhenIdle,
+  onSparkConnected,
+  onSparkSynced,
+} from './src/wallet/spark'
 import { startStoreSync } from './src/wallet/storePurchase'
 import { getDistribution } from './src/config'
 import { ensurePushRegistered } from './src/wallet/pushToken'
@@ -109,6 +114,8 @@ const EDGE_WIDTH = space.xl
 const EDGE_START = space.sm
 const EDGE_DISTANCE = 2 * space.xxl
 const EDGE_FLING = 500
+// How often a session switch asks again whether the call it waits on has ended.
+const IDLE_POLL_MS = 250
 // One object for the app's whole life: the card starts at Copy again whenever its note is a new
 // object, so a fresh literal on each render would undo Copied at every re-render.
 const NO_NOTE: SupportNote = { mail: null, text: null }
@@ -645,6 +652,21 @@ function App(): React.JSX.Element {
     setStage('ready')
   }
 
+  // Waits out the call in flight rather than cutting it, for as long as lock `gen` stands.
+  async function disconnectWhenIdle(gen: number): Promise<void> {
+    while (gen === lockGen.current) {
+      try {
+        await disconnectSparkWhenIdle()
+        return
+      } catch (err) {
+        if (!(err instanceof SparkReconnectBusy)) {
+          throw err
+        }
+      }
+      await new Promise(resolve => setTimeout(resolve, IDLE_POLL_MS))
+    }
+  }
+
   // Both locks open through here, the boot's and the one over a running wallet, and answer whether the
   // lock `gen` still stands to be lifted. A typed PIN names the session it opens. A biometric names none
   // and opens the full session, so while a decoy PIN exists, or when that cannot be read, it opens
@@ -652,11 +674,12 @@ function App(): React.JSX.Element {
   // which changes nothing when it is the one in front.
   //
   // A PIN that opens the other session takes the running one down first: the navigator unmounts, the
-  // SDK disconnects, the session changes (each module that carries state across drops it on
-  // onSessionChanged), the dollar mode is read for the wallet the new session makes active, and the
-  // navigator mounts again under a new key. A newer lock or an erase that starts meanwhile moves the
-  // generation, and the switch then sets no session: the erase has set the full one, and a newer lock
-  // asks again.
+  // SDK disconnects once no send, prepare or address change runs on it (a dropped instance takes that
+  // call down, and a send that already left would read as failed), the session changes (each module
+  // that carries state across drops it on onSessionChanged), the dollar mode is read for the wallet the
+  // new session makes active, and the navigator mounts again under a new key. A newer lock or an erase
+  // that starts meanwhile moves the generation, and the switch then sets no session: the erase has set
+  // the full one, and a newer lock asks again.
   async function passLock(gen: number, pin: string, opens: Session | undefined): Promise<boolean> {
     if (gen !== lockGen.current) {
       return false
@@ -684,7 +707,7 @@ function App(): React.JSX.Element {
     setSwitchMark(mark => mark + 1)
     try {
       await down
-      await disconnectSpark().catch((err: unknown) =>
+      await disconnectWhenIdle(gen).catch((err: unknown) =>
         console.warn(`spark not disconnected on a session switch: ${(err as Error)?.message ?? String(err)}`),
       )
       if (gen !== lockGen.current) {
