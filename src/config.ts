@@ -43,8 +43,8 @@ export function getDistribution(): Distribution {
 }
 
 // The public id Satsfaction gives the Voltz for its purchase page (docs/satsfaction-widget.md). Null
-// keeps Satsfaction off Buy, since the page opens nothing without it, and turning it on is this line.
-const SATSFACTION_PARTNER_ID: string | null = null
+// keeps Satsfaction off Buy, since the page opens nothing without it.
+const SATSFACTION_PARTNER_ID: string | null = 'wp_igs4y6apbk994yb0'
 
 // A development build may name a stand-in id in .env (SATSFACTION_PARTNER_ID_DEV), to walk the flow on a
 // device before the real id exists. A release build never reads it, as with VOLTZ_DISTRIBUTION.

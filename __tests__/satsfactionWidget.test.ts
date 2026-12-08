@@ -272,4 +272,14 @@ describe('the partner id', () => {
   ] as const)('%s', (_name, shipped, dev, isDev, expected) => {
     expect(actual.satsfactionPartnerIdFor(shipped, dev, isDev)).toBe(expected)
   })
+
+  // The id ships in the source, so a typo in it would refuse every link at the tap, not at build time.
+  test('the id a release build carries is one the statement takes', () => {
+    const source = jest.requireActual<typeof import('fs')>('fs').readFileSync(`${__dirname}/../src/config.ts`, 'utf8')
+    const shipped = /const SATSFACTION_PARTNER_ID: string \| null = '([^']*)'/.exec(source)?.[1]
+    expect(shipped).toMatch(/^wp_/)
+    expect(widgetStatement({ partnerId: shipped!, to: P1.to, ts: P1.ts })).toBe(
+      `satsfaction-widget:v1:${shipped}:*:spark:${P1.to}:${P1.ts}`,
+    )
+  })
 })
