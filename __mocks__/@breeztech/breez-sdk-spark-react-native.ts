@@ -551,6 +551,14 @@ export const SparkAsset = {
   },
 }
 
+// Read by its constructor's fields, as the variant classes above.
+export const PaymentDetailsFilter = {
+  Lightning: class {
+    readonly tag = 'Lightning'
+    constructor(public inner: { htlcStatus: unknown[] | undefined }) {}
+  },
+}
+
 export const AssetFilter = {
   Bitcoin: class {
     readonly tag = 'Bitcoin'

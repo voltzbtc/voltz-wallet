@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Animated, Pressable, View } from 'react-native'
-import { Text } from '../components/Text'
+import { Animated, View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { clearPinFailures, enterPin, pinWaitLeft, type PinAccept, type PinEntry } from '../wallet/pin'
 import type { Session } from '../wallet/session'
@@ -13,13 +12,13 @@ import {
   type BiometryKind,
 } from '../wallet/biometrics'
 import { TabIcon } from '../components/TabIcon'
+import { PadKey, padStyles } from '../components/PadKey'
 import { ErrorBox } from '../components/ErrorBox'
 import { GradientButton } from '../components/GradientButton'
 import { Touch } from '../components/Touch'
 import { Txt } from '../components/Txt'
 import { useAccent } from '../wallet/dollarMode'
-import { font, motion, radius, space, textScale, touch } from '../theme'
-import { leadingText } from '../i18n/direction'
+import { font, motion, radius, space, touch } from '../theme'
 import { useAnnounced } from '../hooks/useAnnounced'
 import { useReduceMotion } from '../hooks/useReduceMotion'
 import { makeStyles, useColors } from '../hooks/useTheme'
@@ -29,9 +28,6 @@ const PIN_LENGTH = 6
 const FILL_STEP_MS = motion.fast / PIN_LENGTH
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del']
 const DOT = 16
-const KEY = 72
-// Three keys and the two gaps between them.
-const KEYPAD_WIDTH = KEY * 3 + space.md * 2
 const BIOMETRIC_ICON = 34
 const BIOMETRIC_ROW = BIOMETRIC_ICON + 2 * space.sm
 // Two lines hold the longest error in every locale, so a reject never moves the keypad under the finger.
@@ -56,90 +52,16 @@ type Props =
   // `enter` hands back the PIN typed on the keypad, or '' after a biometric unlock, and for a typed PIN
   // the session it opens. `accept` says which PINs open (wallet/pin.ts, enterPin): 'session' by default,
   // so a gate inside an open session takes only that session's PIN without its caller asking, and the
-  // lock alone passes 'either'. `onForgot` draws the way out, for the boot lock alone: past it the app is
-  // open, and every other gate has a way back.
+  // lock alone passes 'either'. `onForgot` draws the way out, for the boot lock and the exit from charge
+  // mode, whose PIN nothing else can stand in for. `title` replaces "Enter PIN".
   | {
       mode: 'enter'
+      title?: string
       biometrics?: boolean
       accept?: PinAccept
       onDone: (pin: string, opens?: Session) => void | Promise<void>
       onForgot?: () => void
     }
-
-function PinKey({
-  label,
-  icon,
-  accessibilityLabel,
-  inert,
-  reduced,
-  onPress,
-}: {
-  label: string
-  // Drawn in place of a label, for the key that has no digit.
-  icon?: React.ReactNode
-  // For a key whose glyph a screen reader would read as a symbol rather than as what it does.
-  accessibilityLabel?: string
-  inert: boolean
-  // With reduced motion the key does not shrink under the finger; its pressed surface stays.
-  reduced: boolean
-  onPress: () => void
-}): React.JSX.Element {
-  const styles = useStyles()
-  const scale = useRef(new Animated.Value(1)).current
-  const face =
-    icon ??
-    (label !== '' && (
-      <Text maxFontSizeMultiplier={textScale.keypadMax} style={[leadingText(), styles.keyLabel]}>
-        {label}
-      </Text>
-    ))
-  return (
-    <Pressable
-      onPress={onPress}
-      onPressIn={() => {
-        if (!reduced) {
-          Animated.spring(scale, {
-            toValue: 0.9,
-            speed: 50,
-            bounciness: 0,
-            useNativeDriver: true,
-          }).start()
-        }
-      }}
-      onPressOut={() => {
-        if (!reduced) {
-          Animated.spring(scale, {
-            toValue: 1,
-            speed: 20,
-            bounciness: 8,
-            useNativeDriver: true,
-          }).start()
-        }
-      }}
-      disabled={inert}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      // An inert slot only holds the grid in shape, so a screen reader skips it rather than announce
-      // a button with no name.
-      accessible={!inert}
-      importantForAccessibility={inert ? 'no-hide-descendants' : 'auto'}
-      accessibilityElementsHidden={inert}
-      style={styles.keyHit}>
-      {({ pressed }) => (
-        <Animated.View style={[styles.keyWrap, !reduced && { transform: [{ scale }] }]}>
-          <View
-            style={[
-              styles.key,
-              inert ? styles.keyEmpty : styles.keyFill,
-              pressed && !inert && styles.keyPressed,
-            ]}>
-            {face}
-          </View>
-        </Animated.View>
-      )}
-    </Pressable>
-  )
-}
 
 // Format and storage logic lives in wallet/pin.ts.
 export function PinScreen(props: Props): React.JSX.Element {
@@ -234,7 +156,7 @@ export function PinScreen(props: Props): React.JSX.Element {
   const confirming = props.mode === 'set' && firstPin !== null
   const setTitle =
     props.mode !== 'set' ? t('pin.create') : props.title ?? (props.setup === 'change' ? t('pin.new') : t('pin.create'))
-  const title = props.mode === 'enter' ? t('pin.enter') : confirming ? t('pin.confirm') : setTitle
+  const title = props.mode === 'enter' ? props.title ?? t('pin.enter') : confirming ? t('pin.confirm') : setTitle
 
   function reject(message: string) {
     setEntered('')
@@ -446,19 +368,18 @@ export function PinScreen(props: Props): React.JSX.Element {
         </View>
       )}
 
-      <View style={styles.keypad}>
+      <View style={[padStyles.grid, styles.keypad]}>
         {KEYS.map((key, i) => {
           // The hidden backspace keeps its grid slot so the keypad never shifts.
           const hiddenDel = key === 'del' && entered.length === 0
           const inert = key === '' || hiddenDel
           return (
-            <PinKey
+            <PadKey
               key={i}
               label={inert || key === 'del' ? '' : key}
               icon={key === 'del' && !inert ? <TabIcon name="backspace" color={colors.text} /> : undefined}
               accessibilityLabel={key === 'del' && !inert ? t('common.backspace') : undefined}
               inert={inert}
-              reduced={reduced}
               onPress={() => press(key)}
             />
           )
@@ -499,8 +420,10 @@ const useStyles = makeStyles(colors => ({
     justifyContent: 'center',
     padding: space.xl,
   },
+  // Centred like the dots and keys under it, for a title long enough to wrap.
   title: {
     marginBottom: space.xl,
+    textAlign: 'center',
   },
   dots: {
     flexDirection: 'row',
@@ -526,47 +449,8 @@ const useStyles = makeStyles(colors => ({
     alignSelf: 'stretch',
     gap: space.md,
   },
-  // A phone keypad reads 1 2 3 from the left in every language, so the grid never mirrors in RTL.
   keypad: {
-    direction: 'ltr',
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    width: KEYPAD_WIDTH,
-    justifyContent: 'center',
-    gap: space.md,
     marginTop: space.lg,
-  },
-  keyHit: {
-    width: KEY,
-    height: KEY,
-  },
-  keyWrap: {
-    width: KEY,
-    height: KEY,
-  },
-  key: {
-    width: KEY,
-    height: KEY,
-    borderRadius: radius.full,
-    overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  // A solid fill on both platforms. The native glass carries a light rim of its own on iOS 26, and
-  // the keys are the one place it would stand in a grid of twelve on every open.
-  keyFill: {
-    backgroundColor: colors.surface,
-  },
-  keyEmpty: {
-    backgroundColor: 'transparent',
-  },
-  keyPressed: {
-    backgroundColor: colors.pressedOverlay,
-  },
-  keyLabel: {
-    fontSize: font.size.xxl,
-    color: colors.text,
-    ...font.family.medium,
   },
   biometric: {
     marginTop: space.xl,

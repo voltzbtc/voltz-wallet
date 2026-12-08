@@ -65,6 +65,12 @@ export function releaseDeeplinksAfterUnlock(): void {
   deliverPending()
 }
 
+// Charge mode hands the phone to someone else, so a link that arrived meanwhile was opened by them, and
+// the exit drops it rather than open Send on the owner's side of the PIN.
+export function dropPendingDeeplink(): void {
+  pending = null
+}
+
 // Whether a return from the background still waits for its relock decision, or the PIN that decision
 // drew is up. The same window a link is held for, read by a prompt that must not come up inside it.
 export function relockPending(): boolean {

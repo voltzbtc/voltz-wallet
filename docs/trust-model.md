@@ -364,8 +364,9 @@ spend. They are the following, grouped by what they hold.
   `backup-marks.json` (wallets whose words are not confirmed yet).
 - **Payments.** `pending-sends-<wallet>.json` (the ids of sends in flight), `conversion-notes.json`
   (what the SDK quoted for each conversion), `refund-fees.json` (the highest fee signed for each
-  refunded deposit, by its output) and `exit-plan-<wallet>.json` (an emergency exit's plan, with its
-  transactions and the fee address).
+  refunded deposit, by its output), `exit-plan-<wallet>.json` (an emergency exit's plan, with its
+  transactions and the fee address) and `merchant.json` (whether charge mode is on, for which wallet,
+  and the invoices and amounts of its charges).
 - **Addresses and domains.** `lnurl-domain.json` (the domain of each wallet's address),
   `ln-address-last.json` (each wallet's remembered address), `released-lines.json` (answers about a
   name or a year still to be shown, with the address or host they name), `domain-tier.json` and

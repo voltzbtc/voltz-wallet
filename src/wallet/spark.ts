@@ -70,6 +70,7 @@ import {
   MoonpayDelivery,
   Network,
   OnchainConfirmationSpeed,
+  PaymentDetailsFilter,
   PaymentRequest,
   TransferAuthorization,
   PaymentMethod as SdkPaymentMethod,
@@ -181,6 +182,7 @@ import { bip353DnsFirst, proveName } from './bip353'
 import { ensureRegistered, getActiveWalletId } from './walletRegistry'
 import { fingerprintFromMnemonicAsync } from './fingerprint'
 import { STABLE_BALANCE_LABEL, USDB } from './tokens'
+import { CHARGE_DESCRIPTION, CHARGE_EXPIRY_SECS, type ChargeRecord } from './merchant'
 import { announceResumed } from './resumeNotice'
 import {
   dropUnknownSend,
@@ -499,6 +501,11 @@ function buildConfig(lnurlDomain: string | undefined, exitHeld: boolean): Config
   }
   // Cross-chain sends stay disabled unless this config is passed. Undefined fields keep the SDK defaults.
   config.crossChainConfig = { defaultSlippageBps: undefined, defaultTargetOverpayBps: undefined }
+  // Set rather than left to the SDK's default (false in 0.29.0): with it on, every invoice the wallet
+  // makes carries a Spark route hint, a payer that prefers Spark pays by a plain transfer, and the
+  // record of that receive names no invoice, so charge mode could no longer tie "Paid" to its code
+  // (docs/merchant-mode.md). It also publishes the wallet's Spark address in each invoice.
+  config.preferSparkOverLightning = false
   return config
 }
 
@@ -1318,6 +1325,93 @@ export async function sparkReceive(
   tokenIdentifier?: string,
 ): Promise<SparkReceiveQuote> {
   return receiveOn(await receiverFreeOfExit(), method, amount, description, tokenIdentifier)
+}
+
+// A charge of the charge mode is a BOLT11 invoice for the amount, payable for CHARGE_EXPIRY_SECS, with
+// the neutral description every charge carries and no receiver key of another wallet. The SDK's default
+// expiry is 30 days, too long for a price in a currency. Held while the wallet's exit is alive or
+// unread, as every receive is.
+export async function sparkCreateCharge(amountSat: number): Promise<string> {
+  const sdk = await receiverFreeOfExit()
+  const res = await sdk.receivePayment({
+    paymentMethod: new ReceivePaymentMethod.Bolt11Invoice({
+      description: CHARGE_DESCRIPTION,
+      amountSats: BigInt(amountSat),
+      expirySecs: CHARGE_EXPIRY_SECS,
+      paymentHash: undefined,
+      receiverIdentityPublicKey: undefined,
+      preimage: undefined,
+    }),
+  })
+  return res.paymentRequest
+}
+
+// What a record says that bears on a charge (merchant.ts decides which charge it pays). Only a
+// Lightning record names an invoice.
+export function chargeRecordOf(p: Payment): ChargeRecord {
+  const details = p.details
+  return {
+    direction: p.paymentType === PaymentType.Receive ? 'receive' : 'send',
+    completed: p.status === PaymentStatus.Completed,
+    invoice: details?.tag === 'Lightning' ? details.inner.invoice : null,
+    amountSat: Number(p.amount),
+  }
+}
+
+// Every receive that succeeds on the live connection, read again by its id before it is handed on, so
+// the status handed on is the stored one rather than the event's. A read that fails hands on nothing:
+// the sweep after the next Synced reads the history for the same charges. Pending events are not
+// handed on; one of a charge's invoice is not yet money.
+export async function sparkWatchCharges(onRecord: (record: ChargeRecord) => void): Promise<() => void> {
+  const connection = requireConnection()
+  let stopped = false
+  const off = await sparkAddEventListener(event => {
+    if (event.tag !== SdkEvent_Tags.PaymentSucceeded || event.inner.payment.paymentType !== PaymentType.Receive) {
+      return
+    }
+    const id = event.inner.payment.id
+    connection.sdk
+      .getPayment({ paymentId: id })
+      .then(res => {
+        if (!stopped && live === connection) {
+          onRecord(chargeRecordOf(res.payment))
+        }
+      })
+      .catch(() => undefined)
+  })
+  return () => {
+    stopped = true
+    off()
+  }
+}
+
+const CHARGE_PAGE = 100
+// The history's timestamps and the device clock can disagree by a little; a minute before the oldest
+// charge reads everything that could pay it.
+const CHARGE_SKEW_SECS = 60
+
+// The completed Lightning receives since `fromSec`, for the charges a restart, a return to the front or
+// a Synced reads again. Rejects when the history cannot be read, which proves nothing either way.
+export async function sparkFindChargeRecords(fromSec: number): Promise<ChargeRecord[]> {
+  const sdk = requireSdk()
+  const records: ChargeRecord[] = []
+  for (let offset = 0; ; offset += CHARGE_PAGE) {
+    const { payments } = await sdk.listPayments({
+      typeFilter: [PaymentType.Receive],
+      statusFilter: [PaymentStatus.Completed],
+      assetFilter: undefined,
+      paymentDetailsFilter: [new PaymentDetailsFilter.Lightning({ htlcStatus: undefined })],
+      fromTimestamp: BigInt(Math.max(0, fromSec - CHARGE_SKEW_SECS)),
+      toTimestamp: undefined,
+      offset,
+      limit: CHARGE_PAGE,
+      sortAscending: undefined,
+    })
+    records.push(...payments.map(chargeRecordOf))
+    if (payments.length < CHARGE_PAGE) {
+      return records
+    }
+  }
 }
 
 // The wallet's own code read for the app's use alone, never shown: a conversion's own Spark address,
