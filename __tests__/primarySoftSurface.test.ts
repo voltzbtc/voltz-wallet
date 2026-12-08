@@ -2,9 +2,6 @@ import { readdirSync, readFileSync, statSync } from 'fs'
 import { join, relative } from 'path'
 import { palettes, primarySoftSurface } from '../src/theme'
 
-// The suite reads the dark palette, which every install opens in.
-const colors = palettes.dark
-
 // The soft accent fill that paints a warning or a chosen option has one definition,
 // primarySoftSurface in theme.ts, so a change to that surface reaches every card. A style that names
 // the colour itself keeps the old fill when the token moves. The sources are read so that a
@@ -22,8 +19,8 @@ function sources(dir: string): string[] {
   })
 }
 
-test('the surface is the soft accent fill and nothing else', () => {
-  expect(primarySoftSurface).toEqual({ backgroundColor: colors.primarySoft })
+test.each(Object.entries(palettes))('the surface is the soft accent fill and nothing else, in %s', (_name, colors) => {
+  expect(primarySoftSurface(colors)).toEqual({ backgroundColor: colors.primarySoft })
 })
 
 test('no file but theme.ts names the soft accent colours', () => {
