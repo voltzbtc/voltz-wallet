@@ -4,6 +4,7 @@ import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import { useTranslation } from 'react-i18next'
 import { loadRegistry } from '../wallet/walletRegistry'
+import { hasSeedFor } from '../wallet/seed'
 import { loadWalletMeta } from '../wallet/walletMeta'
 import { resolveWalletDisplay } from '../wallet/walletIdentity'
 import { decoyWalletId } from '../wallet/pin'
@@ -70,7 +71,8 @@ export function SetPinPad({
 function WalletPick({ current, onPick }: { current: string | null; onPick: (row: WalletRow) => void }) {
   const { t } = useTranslation()
   const navigation = useNavigation<Nav>()
-  const [rows, setRows] = useState<WalletRow[] | 'loading' | 'failed'>('loading')
+  // `listed` counts every wallet, as the two-wallet rule does; `rows` are the ones that can hold the decoy.
+  const [rows, setRows] = useState<{ listed: number; rows: WalletRow[] } | 'loading' | 'failed'>('loading')
   // Only the latest read lands, so a slow one from an earlier focus never draws over a newer list.
   const latest = useRef(0)
 
@@ -78,8 +80,11 @@ function WalletPick({ current, onPick }: { current: string | null; onPick: (row:
     const mine = ++latest.current
     ;(async () => {
       const reg = await loadRegistry()
-      return Promise.all(
-        reg.wallets.map(async w => {
+      // A listed wallet whose seed is not on this device cannot hold the decoy (decoy.ts refuses it at
+      // the last step), so it is not offered. A seed read that fails is not an absent seed: it stays.
+      const seeded = await Promise.all(reg.wallets.map(w => hasSeedFor(w.id).catch(() => true)))
+      const offered = await Promise.all(
+        reg.wallets.filter((_, i) => seeded[i]).map(async w => {
           const d = resolveWalletDisplay(w.fingerprint, await loadWalletMeta(w.fingerprint), t('drawer.walletName'))
           return {
             id: w.id,
@@ -93,6 +98,7 @@ function WalletPick({ current, onPick }: { current: string | null; onPick: (row:
           }
         }),
       )
+      return { listed: reg.wallets.length, rows: offered }
     })().then(
       next => mine === latest.current && setRows(next),
       () => mine === latest.current && setRows('failed'),
@@ -125,7 +131,7 @@ function WalletPick({ current, onPick }: { current: string | null; onPick: (row:
     )
   }
 
-  if (rows.length < 2) {
+  if (rows.listed < 2) {
     return (
       <Screen scroll layout="padded">
         {title}
@@ -141,7 +147,7 @@ function WalletPick({ current, onPick }: { current: string | null; onPick: (row:
     <Screen scroll layout="padded">
       {title}
       <WalletList
-        rows={rows}
+        rows={rows.rows}
         editing={false}
         picking
         onEnterEdit={() => undefined}
@@ -177,7 +183,9 @@ function DecoyTurnOn(): React.JSX.Element {
 
   switch (state.step) {
     case 'pick':
-      return <WalletPick current={null} onPick={row => setState({ step: 'pin', wallet: { id: row.id, name: row.name } })} />
+      return (
+        <WalletPick current={null} onPick={row => setState({ step: 'pin', wallet: { id: row.id, name: row.name } })} />
+      )
     case 'pin':
       return <RealPinPad onDone={realPin => setState({ step: 'create', wallet: state.wallet, realPin })} />
     case 'create':
@@ -329,7 +337,10 @@ function DecoySettings(): React.JSX.Element | null {
       <Txt role="caption" tone="muted">
         {t('decoy.manageCaption', { wallet: decoy.name })}
       </Txt>
-      <ErrorBox message={failed !== undefined && failed !== dismissed ? t('decoy.saveFailed') : null} style={styles.errorBelow} />
+      <ErrorBox
+        message={failed !== undefined && failed !== dismissed ? t('decoy.saveFailed') : null}
+        style={styles.errorBelow}
+      />
       <ConfirmSheet request={asking} onClose={() => setAsking(null)} />
     </Screen>
   )
