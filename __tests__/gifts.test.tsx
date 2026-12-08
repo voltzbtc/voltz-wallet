@@ -115,6 +115,25 @@ describe('the sheet before the store', () => {
     expect(t.root.findByType(ErrorBox).props.message).toBeNull()
   })
 
+  test('a failure that lands after the sheet closed is gone when it opens again', async () => {
+    let fail!: (error: Error) => void
+    openURL.mockReturnValueOnce(new Promise((_resolve, reject) => (fail = reject)))
+    const onClose = jest.fn()
+    const t = await render(onClose)
+    await ReactTestRenderer.act(async () => {
+      button(t, 'gifts.continue').props.onPress()
+    })
+    await ReactTestRenderer.act(async () => {
+      t.update(<GiftsSheet visible={false} onClose={onClose} />)
+    })
+    await ReactTestRenderer.act(async () => fail(new Error('No Activity found to handle Intent')))
+
+    await ReactTestRenderer.act(async () => {
+      t.update(<GiftsSheet visible onClose={onClose} />)
+    })
+    expect(t.root.findByType(ErrorBox).props.message).toBeNull()
+  })
+
   test('Cancel closes without opening anything', async () => {
     const onClose = jest.fn()
     const t = await render(onClose)
@@ -129,8 +148,13 @@ describe('the sheet before the store', () => {
       const gifts = (i18n.getResourceBundle(code, 'translation') as { gifts?: Record<string, string> }).gifts
       expect(gifts && Object.keys(gifts).sort()).toEqual(['body', 'continue', 'failed', 'refund', 'row', 'title'])
     }
-    const english = i18n.getResourceBundle('en-US', 'translation').gifts as Record<string, string>
-    expect(Object.values(english).filter(line => /deliver|redeem|received/i.test(line))).toEqual([])
+    // The verb sweep reads English only, so en-GB runs it too. The other 22 languages' lines were read
+    // by hand against the same three claims (delivered, redeemed, received); the key list above is
+    // what holds them to saying nothing more than the six lines.
+    for (const code of ['en-US', 'en-GB']) {
+      const english = i18n.getResourceBundle(code, 'translation').gifts as Record<string, string>
+      expect(Object.values(english).filter(line => /deliver|redeem|received/i.test(line))).toEqual([])
+    }
   })
 })
 

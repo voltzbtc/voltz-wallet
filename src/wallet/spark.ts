@@ -128,7 +128,7 @@ import {
   type ReceiveLanding,
 } from './crossChain'
 import { conversionNotesEra, keepConversionNote, withConversionNotes } from './conversionNotes'
-import { withPaymentNotes } from './paymentNotes'
+import { exportNotesFor, withPaymentNotes } from './paymentNotes'
 import { formatBaseUnitsExact, toBaseUnitsExact } from './sparkConvert'
 import { parseZap } from './history'
 import type {
@@ -151,6 +151,7 @@ import {
   ReceiveHeldByExit,
   SparkNameReadTimeout,
   SpendHeldByExit,
+  SpendNotNoted,
   StreetCheckNeeded,
   errorKind,
   sdkWords,
@@ -2688,21 +2689,39 @@ async function streetPrecheck(spend: StreetSpend, handle: string): Promise<Stree
 // Lets a send through street protection and notes it in the ledger, in one turn of the guard
 // (admitSend), before the SDK is called. Throws StreetCheckNeeded, with nothing noted and the approval
 // unspent, when the send asks and `approval` is not good for this handle and spend now; a good approval
-// is spent here, so it never approves a second send. A note that cannot be written rejects, and the
-// send never reaches the SDK. `take` runs in the same turn, once the send may go and before the note.
+// is spent here, so it never approves a second send. `take` runs in the same turn, once the send may go
+// and before the note. A note that cannot be written rejects and the send never reaches the SDK; once
+// `take` ran, `giveBack` puts the send back under its handle and the rejection is SpendNotNoted.
 async function passStreet(
   handle: string,
   spend: Spend | null,
   approval: StreetApproval | undefined,
   take?: () => void,
+  giveBack?: () => void,
 ): Promise<void> {
-  const admission = await admitSend({
-    spend,
-    ...(await streetReads(spend)),
-    key: () => streetKey(handle, spend),
-    approval,
-    claim: take,
-  })
+  let taken = false
+  let admission: Awaited<ReturnType<typeof admitSend>>
+  try {
+    admission = await admitSend({
+      spend,
+      ...(await streetReads(spend)),
+      key: () => streetKey(handle, spend),
+      approval,
+      claim:
+        take &&
+        (() => {
+          take()
+          taken = true
+        }),
+    })
+  } catch (cause) {
+    // Past the claim only the note can fail.
+    if (taken) {
+      giveBack?.()
+      throw new SpendNotNoted(cause)
+    }
+    throw cause
+  }
   if (!admission.admitted) {
     throw new StreetCheckNeeded(admission.reason)
   }
@@ -2736,7 +2755,11 @@ function feeOfMethod(method: SendPaymentMethod, onchainSpeed: OnchainSpeed | und
 // What a prepared send takes out of the wallet. A send funded by selling a token is counted as the sats
 // it sends, which is how its record lists it; with fees included the amount already holds the fee. A
 // cross-chain send moves `amountIn` in its source's unit, plus the transfer to the provider in sats when
-// the source is sats; from a token the SDK reports the wallet's whole token debit as `amountIn`.
+// the source is sats; from a token the SDK reports the wallet's whole token debit as `amountIn`. With a
+// conversion ahead of it `amountIn` is the provider's invoice in sats. The SDK puts the token debit there
+// only on a send named in a token that it converts first, which takes conversion options or a token the
+// route does not take (prepare/cross_chain.rs at 0.29.0), and sparkPrepareCrossChainSend passes no
+// options and names USDB only where the route takes it.
 function spendOfPrepared(prepared: PrepareSendPaymentResponse, onchainSpeed?: OnchainSpeed): Spend | null {
   const method = prepared.paymentMethod
   const estimate = prepared.conversionEstimate
@@ -2803,6 +2826,10 @@ async function takePrepared(
         throw new Error('spark send not prepared')
       }
       preparedSends.delete(handle)
+    }, () => {
+      if (!preparedSends.has(handle)) {
+        preparedSends.set(handle, prepared)
+      }
     }),
   )
   return prepared
@@ -3103,6 +3130,10 @@ export async function sparkSendBatch(handle: string, street: StreetOptions = {})
         throw new Error('spark batch not prepared')
       }
       preparedBatches.delete(handle)
+    }, () => {
+      if (!preparedBatches.has(handle)) {
+        preparedBatches.set(handle, batch)
+      }
     }),
   )
   const walletId = batch.walletId
@@ -3375,6 +3406,10 @@ export async function sparkConfirmLnurlPay(
         throw new Error('lnurl-pay not prepared')
       }
       lnurlPayPrepared.delete(handle)
+    }, () => {
+      if (!lnurlPayPrepared.has(handle)) {
+        lnurlPayPrepared.set(handle, prepared)
+      }
     }),
   )
   const walletId = connectedWalletId
@@ -5207,6 +5242,12 @@ async function withNotesOf(items: HistoryItem[], walletId: string | null): Promi
   }
 }
 
+// The export's notes, on the list's terms except that a read that fails rejects, so the export fails
+// rather than make a file without the notes it should carry.
+async function withExportNotesOf(items: HistoryItem[], walletId: string): Promise<HistoryItem[]> {
+  return (await getActiveWalletId()) === walletId ? withPaymentNotes(items, walletId, exportNotesFor) : items
+}
+
 export type HistoryAssetFilter = 'bitcoin' | { tokenIdentifier: string }
 
 function toAssetFilter(filter: HistoryAssetFilter | undefined): AssetFilter | undefined {
@@ -5246,8 +5287,6 @@ export type HistoryExportRead =
   | { state: 'stale' }
   | { state: 'read'; walletId: string; items: HistoryItem[] }
 
-export const EXPORT_PAGE_SIZE = 100
-
 // The connection is not the session's active wallet, so its history is not this session's to export.
 export class ExportWalletNotActive extends Error {
   constructor() {
@@ -5260,10 +5299,11 @@ export class ExportWalletNotActive extends Error {
  * Every payment of the connected wallet, oldest first, for the history export, with the same rows the
  * list shows (conversion notes and payment notes included) and every status, since `legStatus` can
  * make an SDK `Completed` leg failed or pending. Refuses unless the connection is the session's active
- * wallet, so the decoy session never exports the wallet the SDK was left on. One read over pages in
- * ascending order under an upper bound fixed at the start: a payment landing meanwhile is newer than
- * every page already read, or past the bound, so it moves no page, and the ids are deduplicated anyway.
- * A page that fails rejects the whole read.
+ * wallet, so the decoy session never exports the wallet the SDK was left on, and again unless the
+ * connection is still the one it started on once the read answers. One read, ascending, under an upper
+ * bound taken at the start and with no page: the SDK orders by timestamp alone (persist/sqlite.rs,
+ * list_payments, at 0.29.0), so two payments of one second can change places between two pages and one
+ * of them be read twice while the other is never read. A read that fails rejects.
  */
 export async function sparkReadHistoryForExport(): Promise<HistoryExportRead> {
   const connection = requireConnection()
@@ -5280,37 +5320,24 @@ export async function sparkReadHistoryForExport(): Promise<HistoryExportRead> {
   }
   // Seconds, and exclusive in the SDK, so the bound takes in every payment of the current second.
   const toTimestamp = BigInt(Math.floor(Date.now() / 1000) + 1)
-  const seen = new Set<string>()
-  const payments: Payment[] = []
-  for (let offset = 0; ; ) {
-    const page = await connection.sdk.listPayments({
-      typeFilter: undefined,
-      statusFilter: undefined,
-      assetFilter: undefined,
-      paymentDetailsFilter: undefined,
-      fromTimestamp: undefined,
-      toTimestamp,
-      offset,
-      limit: EXPORT_PAGE_SIZE,
-      sortAscending: true,
-    })
-    for (const p of page.payments) {
-      if (!seen.has(p.id)) {
-        seen.add(p.id)
-        payments.push(p)
-      }
-    }
-    if (page.payments.length < EXPORT_PAGE_SIZE) {
-      break
-    }
-    offset += page.payments.length
-  }
-  // A switch or a disconnect while the pages were read leaves rows of a wallet no longer in front.
+  // Without a limit the SDK's query takes u32::MAX rows (persist/sqlite.rs), every payment under the bound.
+  const { payments } = await connection.sdk.listPayments({
+    typeFilter: undefined,
+    statusFilter: undefined,
+    assetFilter: undefined,
+    paymentDetailsFilter: undefined,
+    fromTimestamp: undefined,
+    toTimestamp,
+    offset: undefined,
+    limit: undefined,
+    sortAscending: true,
+  })
+  // A switch or a disconnect while the read was out leaves rows of a wallet no longer in front.
   if (live !== connection || connectedWalletId !== walletId) {
     throw new ExportWalletNotActive()
   }
   const items = await withConversionNotes(payments.map(sparkPaymentToHistory), walletId)
-  return { state: 'read', walletId, items: await withNotesOf(items, walletId) }
+  return { state: 'read', walletId, items: await withExportNotesOf(items, walletId) }
 }
 
 export async function sparkSyncWallet(): Promise<void> {

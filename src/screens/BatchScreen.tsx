@@ -72,6 +72,7 @@ import { TabIcon } from '../components/TabIcon'
 import { dividerTop, rhythm, space, stackedFooter } from '../theme'
 import type { RootStackParamList } from '../navigation/RootNavigator'
 import { useColors } from '../hooks/useTheme'
+import { withUnit } from '../wallet/amount'
 
 // Pay several at once: a list of people paid in one token transaction (docs/batch-send.md). The rules
 // live in batch.ts and spark.ts; this screen asks them and draws their answers.
@@ -565,13 +566,16 @@ export function BatchScreen(): React.JSX.Element {
         // The record spark.ts kept is the one shown and cleared; this batch is never offered again.
         showDoubt(cause.record)
       } else if (cause instanceof BatchInDoubt) {
+        // The read ignores an answer that lands while a pay is in flight, so the pay lets go first
+        // instead of relying on its `finally` running before the read answers.
+        payInFlight.current = false
         readDoubt()
       } else if (cause instanceof BatchNotReady) {
         // Nothing was noted or sent and the review stays, so Pay can go once the balance allows.
         setError(
           cause.reason === 'over'
             ? t('batch.moreThanYouHave', {
-                amount: `${figure(balance?.balance ?? 0n, shown.decimals)} ${shown.ticker}`,
+                amount: withUnit(figure(balance?.balance ?? 0n, shown.decimals), shown.ticker),
               })
             : t('batch.notUpdated'),
         )
@@ -659,7 +663,7 @@ export function BatchScreen(): React.JSX.Element {
     ? t(exitHold === 'exit' ? 'emergencyExit.sendHeld' : 'emergencyExit.sendHeldUnread')
     : null
   const amountOf = (amount: bigint, shown: Unit) =>
-    `${figure(amount, shown.decimals)} ${shown.ticker}`
+    withUnit(figure(amount, shown.decimals), shown.ticker)
 
   if (stage === 'unknown') {
     const record = doubt.state === 'doubt' ? doubt.record : null

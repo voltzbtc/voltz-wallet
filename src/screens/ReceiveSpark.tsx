@@ -34,7 +34,7 @@ import {
   type SparkConvertAsset,
 } from '../wallet/sparkConvert'
 import { loadCatalog } from '../wallet/tokenPrefs'
-import { formatSats, formatBtcTrim, parseAmountSat, parseConvertAmount } from '../wallet/amount'
+import { withUnit, formatSats, formatBtcTrim, parseAmountSat, parseConvertAmount } from '../wallet/amount'
 import { bip21Address, buildBip21 } from '../wallet/bip21'
 import { satsToFiat, formatFiat, localizeAmount, type FiatCurrency } from '../wallet/fiat'
 import { resolveDefaultFiat } from '../wallet/deviceLocale'
@@ -708,7 +708,7 @@ export function ReceiveSpark({
 
   function amountLabel(): string {
     if (tokenBase !== null) {
-      return `${localizeAmount(formatBaseUnitsExact(tokenBase, asset.decimals))} ${asset.ticker}`
+      return withUnit(localizeAmount(formatBaseUnitsExact(tokenBase, asset.decimals)), asset.ticker)
     }
     if (!satsAmount) {
       return isBtcAsset
@@ -721,7 +721,7 @@ export function ReceiveSpark({
       return dollarAmount ? t('receive.approxFiat', { amount: typed }) : typed
     }
     return amountDenom === 'btc'
-      ? `${localizeAmount(formatBtcTrim(amountBase))} BTC`
+      ? withUnit(localizeAmount(formatBtcTrim(amountBase)), 'BTC')
       : t('receive.sats', { amount: formatSats(amountBase) })
   }
   // Gated to Lightning because satsToFiat reads sats, while the Spark rail can hold a token's base units.

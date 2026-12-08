@@ -35,6 +35,7 @@ import {
   noteBatchInFlight,
   readBatchInDoubt,
 } from '../src/wallet/batchInDoubt'
+import * as batchInDoubt from '../src/wallet/batchInDoubt'
 import { leftOnDisk } from './support/batchRecord'
 import { exitHoldOnSend } from '../src/wallet/exitHold'
 import { approveSend } from '../src/wallet/streetGuard'
@@ -283,9 +284,9 @@ describe('the review (M3, I5, I11)', () => {
 
     const shown = texts(tree)
     expect(shown).toContain(tr('batch.toPeople', { count: 1 }))
-    expect(shown).toContain('5.00 USDB')
-    expect(shown).not.toContain('21.00 USDB')
-    expect(shown).not.toContain('10.50 USDB')
+    expect(shown).toContain('5.00 USDB')
+    expect(shown).not.toContain('21.00 USDB')
+    expect(shown).not.toContain('10.50 USDB')
   })
 
   test('the review shows what the prepare answered, for the exact lines of the list', async () => {
@@ -294,11 +295,11 @@ describe('the review (M3, I5, I11)', () => {
     expect(sparkPrepareSendBatch).toHaveBeenCalledWith(USDB.identifier, ORDERS)
     const shown = texts(tree)
     expect(shown).toContain(tr('batch.toPeople', { count: 2 }))
-    expect(shown).toContain('31.50 USDB')
-    expect(shown).toContain('21.00 USDB')
-    expect(shown).toContain('10.50 USDB')
+    expect(shown).toContain('31.50 USDB')
+    expect(shown).toContain('21.00 USDB')
+    expect(shown).toContain('10.50 USDB')
     // 210 less 31.50, left after the batch.
-    expect(leftRow(tree)?.props.value).toBe('178.50 USDB')
+    expect(leftRow(tree)?.props.value).toBe('178.50 USDB')
   })
 
   test('a stale balance allows the review and keeps Pay off', async () => {
@@ -306,7 +307,7 @@ describe('the review (M3, I5, I11)', () => {
     const tree = await toReview()
     expect(button(tree, tr('batch.pay', { count: 2 }))?.props.disabled).toBe(true)
     expect(texts(tree)).toContain(tr('batch.notUpdated'))
-    expect(leftRow(tree)?.props.value).toBe(`178.50 USDB ${tr('home.notUpdated')}`)
+    expect(leftRow(tree)?.props.value).toBe(`178.50 USDB ${tr('home.notUpdated')}`)
     await press(tree, tr('batch.pay', { count: 2 }))
     expect(sparkSendBatch).not.toHaveBeenCalled()
   })
@@ -335,14 +336,14 @@ describe('the review (M3, I5, I11)', () => {
 
     expect(sparkTokenBalance).toHaveBeenCalledTimes(2)
     expect(button(tree, tr('batch.pay', { count: 2 }))?.props.disabled).toBe(true)
-    expect(leftRow(tree)?.props.value).toBe(`178.50 USDB ${tr('home.notUpdated')}`)
+    expect(leftRow(tree)?.props.value).toBe(`178.50 USDB ${tr('home.notUpdated')}`)
   })
 
   test('a total above the synced balance keeps Pay off', async () => {
     jest.mocked(sparkTokenBalance).mockResolvedValue({ balance: 30_000_000n, sync: 'synced' })
     const tree = await toReview()
     expect(button(tree, tr('batch.pay', { count: 2 }))?.props.disabled).toBe(true)
-    expect(texts(tree)).toContain(tr('batch.moreThanYouHave', { amount: '30.00 USDB' }))
+    expect(texts(tree)).toContain(tr('batch.moreThanYouHave', { amount: '30.00 USDB' }))
   })
 })
 
@@ -513,7 +514,7 @@ describe('a batch in doubt (I2, I12)', () => {
     await leftOnDisk(record('primary'))
     const tree = await render()
     expect(texts(tree)).toContain(tr('batch.unknownTitle'))
-    expect(texts(tree)).toContain(tr('batch.unknownSubtitle', { count: 2, amount: '31.50 USDB' }))
+    expect(texts(tree)).toContain(tr('batch.unknownSubtitle', { count: 2, amount: '31.50 USDB' }))
     expect(sparkPrepareSendBatch).not.toHaveBeenCalled()
     expect(sparkFindBatch).toHaveBeenCalledWith('primary')
 
@@ -636,6 +637,23 @@ describe('starting over', () => {
     expect(texts(tree)).toContain(tr('batch.people', { count: 1 }))
     expect(button(tree, tr('batch.pay', { count: 2 }))).toBeUndefined()
     expect(button(tree, tr('batch.review'))).toBeDefined()
+    expect(sparkSendBatch).toHaveBeenCalledTimes(1)
+  })
+
+  // The read of the doubt drops an answer that lands while a pay is in flight, so it must not depend
+  // on the pay's `finally` having run first. A read that answers in one tick lands before it.
+  test('a doubt read that answers at once is shown, never dropped as a pay still in flight', async () => {
+    const tree = await toReview()
+    const kept = record('primary')
+    jest.mocked(sparkSendBatch).mockRejectedValueOnce(new BatchInDoubt())
+    const read = jest.spyOn(batchInDoubt, 'readBatchInDoubt').mockResolvedValue({ kind: 'doubt', record: kept })
+    await press(tree, tr('batch.pay', { count: 2 }))
+    await settle()
+    read.mockRestore()
+
+    expect(texts(tree)).toContain(tr('batch.unknownTitle'))
+    expect(button(tree, tr('batch.startOver'))).toBeDefined()
+    expect(button(tree, tr('batch.pay', { count: 2 }))).toBeUndefined()
     expect(sparkSendBatch).toHaveBeenCalledTimes(1)
   })
 

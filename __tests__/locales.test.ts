@@ -774,7 +774,7 @@ test.each(codes)('%s draws no rate for the USDB rewards', code => {
     // The Latin percent sign, the Arabic one, and the placeholder a rate would arrive through.
     expect(value).not.toMatch(/[%٪]|percent/)
     // The 10 USDB minimum is the one figure a rewards string carries.
-    expect(value.replace(/10 \{\{ticker\}\}/g, '')).not.toMatch(/\p{Nd}/u)
+    expect(value.replace(/10\u00a0\{\{ticker\}\}/g, '')).not.toMatch(/\p{Nd}/u)
   }
   expect(Object.values(strings).filter(value => value.includes('{{percent}}'))).toEqual([])
 })
@@ -828,10 +828,21 @@ test.each(codes)('%s credits the USDB rewards to Flashnet, says they can change 
   // Flashnet pays, and the rules and the amount are Flashnet's.
   expect(line.split('Flashnet').length - 1).toBeGreaterThanOrEqual(2)
   expect(line).toContain('Voltz')
-  expect(line).toContain('10 {{ticker}}')
+  expect(line).toContain('10\u00a0{{ticker}}')
   for (const phrase of says) {
     expect(line).toContain(phrase)
   }
   expect(line).not.toMatch(/UTC|\p{Nd}{1,2}:\p{Nd}{2}/u)
   expect(line.toLowerCase()).not.toContain(volume.toLowerCase())
+})
+
+// A figure never wraps from its unit: an amount placeholder or a literal number and a unit (sats, USDB,
+// BTC, a ticker, asset or rate-pair placeholder) are joined by a no-break space, in either order, in every plural form.
+test.each(codes)('%s joins an amount placeholder and its unit with a no-break space', code => {
+  const plain =
+    /\{\{\w+\}\} (?:sats|USDB|BTC|\{\{(?:ticker|asset|from|to)\}\})|\b(?:sats|USDB|BTC) \{\{\w+\}\}|\d \{\{(?:ticker|asset|from|to)\}\}/
+  const offenders = Object.entries(load(code))
+    .filter(([, text]) => plain.test(text))
+    .map(([key]) => key)
+  expect(offenders).toEqual([])
 })

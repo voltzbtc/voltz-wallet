@@ -6,16 +6,19 @@ import Clipboard from '@react-native-clipboard/clipboard'
 import { SendSpark } from '../src/screens/SendSpark'
 import { AmountSheet } from '../src/components/AmountSheet'
 import { GradientButton } from '../src/components/GradientButton'
-import { StreetCheckNeeded } from '../src/wallet/errors'
+import { SpendNotNoted, StreetCheckNeeded } from '../src/wallet/errors'
 import {
   sparkConfirmLnurlPay,
   sparkConfirmSend,
+  sparkConfirmSendHeld,
   sparkFollowSend,
   sparkGetWalletInfo,
   sparkInspectDestination,
   sparkParseLnurlPay,
   sparkPrepareLnurlPay,
   sparkPrepareSend,
+  sparkRetryHeldSend,
+  sparkSendTakesKey,
   sparkStreetCheck,
   type SparkSendQuote,
   type StreetPrecheck,
@@ -187,6 +190,7 @@ beforeEach(() => {
   jest.mocked(sparkFollowSend).mockResolvedValue('pending')
   jest.mocked(sparkStreetCheck).mockResolvedValue(ASKS)
   jest.mocked(approveSend).mockResolvedValue(APPROVAL)
+  jest.mocked(sparkSendTakesKey).mockReturnValue(false)
 })
 
 describe('over the limit (A6, A7)', () => {
@@ -268,6 +272,28 @@ describe('a refusal (A8)', () => {
     await press(tree, i18n.t('common.retry'))
     expect(sparkConfirmSend).toHaveBeenCalledTimes(2)
     expect(jest.mocked(sparkConfirmSend).mock.calls[1][0]).toBe('oc1')
+  })
+
+  // The ledger note comes before the SDK, so a note that failed sent nothing and spark.ts gave the send
+  // back to its handle. A keyed send must not read as in doubt, whose Try again finds nothing held.
+  test('a ledger note that failed is a plain failure, and Confirm sends the same handle', async () => {
+    jest.mocked(sparkSendTakesKey).mockReturnValue(true)
+    jest.mocked(sparkConfirmSendHeld)
+      .mockRejectedValueOnce(new SpendNotNoted(new Error('keychain set failed')))
+      .mockResolvedValueOnce('pending')
+    const tree = await toReview()
+    await press(tree, i18n.t('send.confirm'))
+
+    expect(texts(tree)).toContain(i18n.t('send.failed'))
+    expect(texts(tree)).not.toContain(i18n.t('send.checkHistory'))
+    expect(button(tree, i18n.t('common.retry'))).toBeUndefined()
+    expect(button(tree, i18n.t('send.backToDestination'))).toBeUndefined()
+    expect(sparkRetryHeldSend).not.toHaveBeenCalled()
+
+    await press(tree, i18n.t('send.confirm'))
+    expect(sparkConfirmSendHeld).toHaveBeenCalledTimes(2)
+    expect(jest.mocked(sparkConfirmSendHeld).mock.calls[1][0]).toBe('oc1')
+    expect(texts(tree)).not.toContain(i18n.t('send.failed'))
   })
 
   test('any other failure never says nothing was sent', async () => {

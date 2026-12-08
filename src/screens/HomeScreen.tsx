@@ -44,7 +44,7 @@ import {
   type FiatCurrency,
 } from '../wallet/fiat'
 import { resolveDisplayCurrency } from '../wallet/fiatDisplay'
-import { formatSats, formatBtc } from '../wallet/amount'
+import { withUnit, formatSats, formatBtc } from '../wallet/amount'
 import {
   BITCOIN_ASSET_ID,
   buildSparkAssetList,
@@ -253,8 +253,8 @@ export function HomeScreen(): React.JSX.Element {
   // The bitcoin the wallet holds, in the unit `drawn` reads in.
   function bitcoinAmount(balanceSat: number, drawn: HeroUnit): string {
     return drawn === 'btc'
-      ? `${localizeAmount(formatBtc(balanceSat))} BTC`
-      : `${formatSats(balanceSat)} ${t('common.sats')}`
+      ? withUnit(localizeAmount(formatBtc(balanceSat)), 'BTC')
+      : withUnit(formatSats(balanceSat), t('common.sats'))
   }
 
   // Muted and short, under the figure it qualifies, until this connection's first sync re-reads it.

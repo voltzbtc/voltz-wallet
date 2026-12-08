@@ -18,7 +18,8 @@ export function avatarMonogram(fingerprint: string): string {
 }
 
 // Deterministic hue, so the same wallet always looks the same and different wallets almost always
-// differ. Saturation and lightness are fixed for a legible disc on the dark theme.
+// differ. Saturation and lightness are fixed in hueColor, for white initials on the disc in either
+// theme.
 export function avatarColor(fingerprint: string): string {
   const fp = fingerprint.trim()
   let hash = 0

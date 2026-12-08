@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { I18nManager, Keyboard, Platform, Pressable, ScrollView, View } from 'react-native'
 import { Text, useFontScale } from './Text'
 import { useTranslation } from 'react-i18next'
-import { formatSats, formatBtcTrim, groupDigits, parseConvertAmount } from '../wallet/amount'
+import { withUnit, formatSats, formatBtcTrim, groupDigits, parseConvertAmount } from '../wallet/amount'
 import { formatSmallFiat } from '../wallet/assets'
 import { formatBaseUnitsExact, roundBaseUnits, toBaseUnitsExact } from '../wallet/sparkConvert'
 import {
@@ -312,7 +312,7 @@ export function AmountSheet(props: Props): React.JSX.Element {
       return formatSmallFiat(base, 'USD', { atLeast })
     }
     if (denom === 'btc') {
-      return `${localizeAmount(formatBtcTrim(base))} BTC`
+      return withUnit(localizeAmount(formatBtcTrim(base)), 'BTC')
     }
     if (denom === 'fiat') {
       const figure = formatSmallFiat(satsToFiat(base, rate), fiatCurrency as FiatCurrency, { atLeast })
@@ -346,7 +346,7 @@ export function AmountSheet(props: Props): React.JSX.Element {
     const figure = (base: bigint, direction: 'up' | 'down') => {
       const drawn = formatBaseUnitsExact(at(places, base, direction), decimals)
       const [whole, fraction] = drawn.split('.')
-      return `${groupDigits(whole)}${fraction ? `${decimalMark()}${fraction}` : ''} ${unit}`
+      return withUnit(`${groupDigits(whole)}${fraction ? `${decimalMark()}${fraction}` : ''}`, unit)
     }
     return {
       min: low === undefined ? undefined : figure(low, 'up'),
@@ -399,11 +399,11 @@ export function AmountSheet(props: Props): React.JSX.Element {
   // passes the balance.
   const availableText = (base: number): string =>
     !satsBtcToggle && !dollars && !wholeSats
-      ? `${localizeAmount(cutToEightPlaces(base))} ${unit}`
+      ? withUnit(localizeAmount(cutToEightPlaces(base)), unit)
       : showValue(base)
   // A token's balance, cut at eight places on integers for the same reason.
   const tokenAvailableText = (base: bigint, decimals: number): string =>
-    `${localizeAmount(formatBaseUnitsExact(roundBaseUnits(base, decimals, 8, 'down'), decimals))} ${unit}`
+    withUnit(localizeAmount(formatBaseUnitsExact(roundBaseUnits(base, decimals, 8, 'down'), decimals)), unit)
   let conversion: string | null = null
   if (hasFiat && entrySats !== null && entrySats > 0) {
     conversion =

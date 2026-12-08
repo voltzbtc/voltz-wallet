@@ -79,7 +79,7 @@ const useStyles = makeStyles(colors => ({
     justifyContent: 'center',
   },
   segmentActive: {
-    backgroundColor: colors.surface,
+    backgroundColor: colors.segmentActive,
   },
   // A segment lights up under the finger, as a list row does, rather than fading. The chosen one keeps
   // its own fill, since pressing it again changes nothing.

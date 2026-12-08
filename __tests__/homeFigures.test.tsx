@@ -240,7 +240,7 @@ describe('the unit of the big balance', () => {
 
     await tap(tree)
     expect(said(tree)).toBe(`${TOTAL}, ${money}`)
-    expect(line(tree)).toContain('5\u00a0000 sats')
+    expect(line(tree)).toContain('5\u00a0000 sats')
 
     await tap(tree)
     expect(said(tree)).toBe(`${TOTAL}, 5\u00a0000 sats`)
@@ -270,11 +270,11 @@ describe('the unit of the big balance', () => {
 
     await tap(tree)
     expect(said(tree)).toBe(`${TOTAL}, ≈ 15\u00a0000 sats`)
-    expect(line(tree)).toContain(i18n.t('home.inBitcoin', { amount: '5\u00a0000 sats' }))
+    expect(line(tree)).toContain(i18n.t('home.inBitcoin', { amount: '5\u00a0000 sats' }))
 
     await tap(tree)
     expect(said(tree)).toBe(`${TOTAL}, ≈ 0.00015000 BTC`)
-    expect(line(tree)).toContain(i18n.t('home.inBitcoin', { amount: '0.00005000 BTC' }))
+    expect(line(tree)).toContain(i18n.t('home.inBitcoin', { amount: '0.00005000 BTC' }))
   })
 
   test('with a token nothing values, it states the bitcoin alone and skips the total', async () => {
@@ -321,7 +321,7 @@ describe('the unit of the big balance', () => {
 
     expect(said(tree)).toBe(i18n.t('home.balanceHiddenLabel', { label: TOTAL }))
     expect(saveHeroUnit).not.toHaveBeenCalled()
-    expect(line(tree)).not.toContain('5\u00a0000 sats')
+    expect(line(tree)).not.toContain('5\u00a0000 sats')
   })
 })
 

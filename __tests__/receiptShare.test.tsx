@@ -187,7 +187,7 @@ describe('the read before the receipt', () => {
     const tree = await render(SENT, async () => ({ ...SENT, feesSat: 42 }))
     await press(tree, 'receipt.share')
     const [card] = tree.root.findAllByType(ReceiptCard)
-    expect(card.props.view.rows[0]).toEqual({ label: 'Fee', value: '42 sats' })
+    expect(card.props.view.rows[0]).toEqual({ label: 'Fee', value: '42 sats' })
   })
 })
 
@@ -205,7 +205,7 @@ describe('the preview and what leaves', () => {
     const tree = await opened()
     const [card] = tree.root.findAllByType(ReceiptCard)
     expect(card.props.view.title).toBe('Payment sent')
-    expect(card.props.view.amount).toBe('21 000 sats')
+    expect(card.props.view.amount).toBe('21 000 sats')
     expect(card.props.view.ids).toEqual([
       { label: 'Proof of payment', value: PREIMAGE },
       { label: 'Payment hash', value: HASH },
@@ -295,7 +295,7 @@ describe('the preview and what leaves', () => {
     const tree = await opened()
     await press(tree, 'receipt.shareText')
     const message = (share.mock.calls[0][0] as { message: string }).message
-    expect(message.split('\n').slice(0, 3)).toEqual(['Payment sent', '21 000 sats', 'Fee: 21 sats'])
+    expect(message.split('\n').slice(0, 3)).toEqual(['Payment sent', '21 000 sats', 'Fee: 21 sats'])
   })
 })
 
@@ -304,9 +304,9 @@ describe('the card’s spacing', () => {
   const U = RECEIPT_WIDTH / 360
   const view = {
     title: 'Payment sent',
-    amount: '21\u00a0000 sats',
+    amount: '21\u00a0000 sats',
     rows: [
-      { label: 'Fee', value: '21 sats' },
+      { label: 'Fee', value: '21 sats' },
       { label: 'Network', value: 'Lightning' },
     ],
     ids: [
@@ -358,7 +358,7 @@ describe('a long row value', () => {
   const LONG_NAME = 'mellowpanda55@usevoltz.app'
   const viewWith = (rows: { label: string; value: string }[]) => ({
     title: 'Payment sent',
-    amount: '21 sats',
+    amount: '21 sats',
     rows,
     ids: [],
     qr: null,

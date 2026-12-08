@@ -102,6 +102,20 @@ describe('the note row', () => {
     expect(noteRow(tree)?.props.label).toBe('Your note, Pizza with Alice')
   })
 
+  // A note is the person's own text, so beside its label it wraps in full, as it does stacked.
+  test('wraps a long note in full beside its label, never cut to a line count', async () => {
+    const sideBySide = jest.spyOn(require('../src/hooks/useSideBySide'), 'useSideBySide').mockReturnValue(true)
+    const long = 'Dinner with Alice and Bob at the corner place, split three ways, and the tip on top of it all'
+    await setNote('w_a', PAY.id, long)
+
+    const tree = await render(PAY)
+
+    const text = tree.root.findAllByType(Text).find(node => node.props.children === long)!
+    expect(sideBySide).toHaveBeenCalled()
+    expect(text.props.numberOfLines).toBeUndefined()
+    sideBySide.mockRestore()
+  })
+
   // The same payment id in two wallets reads only the session wallet's note (I1).
   test('reads the note of the wallet the session is on, never another wallet with the same id', async () => {
     await setNote('w_a', PAY.id, 'From wallet A')

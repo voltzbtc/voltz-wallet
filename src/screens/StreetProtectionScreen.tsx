@@ -169,6 +169,8 @@ export function StreetProtectionScreen(): React.JSX.Element {
 
   const reread = useCallback(async (): Promise<void> => {
     const read = ++reads.current
+    // A send since the last read moves the sum, so the earlier one is not shown while the next is asked.
+    setSent(null)
     let next: Shown
     try {
       next = await readShown()
@@ -184,7 +186,6 @@ export function StreetProtectionScreen(): React.JSX.Element {
     }
     setShown(next)
     if (next.step !== 'on') {
-      setSent(null)
       return
     }
     sparkStreetSent().then(

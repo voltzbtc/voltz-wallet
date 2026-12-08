@@ -39,7 +39,7 @@ describe('parseZap', () => {
     expect(parseZap(zapRequest('   '), 'thanks!')).toEqual({ isZap: true, comment: 'thanks!' })
   })
 
-  it('stays a zap on malformed 9734 JSON, falling back to the sender comment', () => {
+  it('stays a zap on malformed 9734 JSON, falling back to the sender comment', () => {
     expect(parseZap('{not valid json', 'via lud12')).toEqual({ isZap: true, comment: 'via lud12' })
     expect(parseZap('{not valid json', undefined)).toEqual({ isZap: true, comment: undefined })
   })
@@ -240,15 +240,15 @@ describe('how a conversion reads', () => {
   })
 
   it('draws sats in sats and a token in its ticker', () => {
-    expect(conversionFigure({ ticker: null }, '31473', t)).toBe(`${formatSats(31_473)} sats`)
-    expect(conversionFigure({ ticker: 'USDB' }, '25.388955', t)).toBe('25.388955 USDB')
+    expect(conversionFigure({ ticker: null }, '31473', t)).toBe(`${formatSats(31_473)} sats`)
+    expect(conversionFigure({ ticker: 'USDB' }, '25.388955', t)).toBe('25.388955 USDB')
   })
 
   it('a row draws what left only when both amounts are known', () => {
     const both = { status: 'complete', automatic: false, from: USDB, to: SATS } as const
-    expect(conversionLeft(entry({ conversion: both }), t)).toBe('from 25.38 USDB')
+    expect(conversionLeft(entry({ conversion: both }), t)).toBe('from 25.38 USDB')
     const fromSats = { status: 'complete', automatic: false, from: SATS, to: USDB } as const
-    expect(conversionLeft(entry({ conversion: fromSats }), t)).toBe(`from ${formatSats(31_473)} sats`)
+    expect(conversionLeft(entry({ conversion: fromSats }), t)).toBe(`from ${formatSats(31_473)} sats`)
     expect(conversionLeft(entry({ conversion: { ...both, from: { ticker: null } } }), t)).toBeNull()
     expect(conversionLeft(entry({ conversion: { ...both, to: undefined } }), t)).toBeNull()
     expect(conversionLeft(entry({}), t)).toBeNull()
@@ -256,9 +256,9 @@ describe('how a conversion reads', () => {
 
   it('a figure that is only the quote reads as approximate, and a reported one does not', () => {
     const quoted = { status: 'complete', automatic: false, from: { ...USDB, quoted: true }, to: SATS } as const
-    expect(conversionLeft(entry({ conversion: quoted }), t)).toBe('from ≈ 25.38 USDB')
+    expect(conversionLeft(entry({ conversion: quoted }), t)).toBe('from ≈ 25.38 USDB')
     const quotedSats = { status: 'complete', automatic: false, from: { ...SATS, quoted: true }, to: USDB } as const
-    expect(conversionLeft(entry({ conversion: quotedSats }), t)).toBe(`from ≈ ${formatSats(31_473)} sats`)
+    expect(conversionLeft(entry({ conversion: quotedSats }), t)).toBe(`from ≈ ${formatSats(31_473)} sats`)
   })
 
   it('a row of a receive draws one amount, since the row is the receive', () => {
@@ -308,7 +308,7 @@ describe('how a conversion reads', () => {
 })
 
 describe('feeText', () => {
-  const t = (key: string, opts?: Record<string, unknown>) => (key === 'home.sats' ? `${opts?.amount} sats` : key)
+  const t = (key: string, opts?: Record<string, unknown>) => (key === 'home.sats' ? `${opts?.amount} sats` : key)
   const SENT: HistoryItem = {
     id: 'p',
     direction: 'sent',
@@ -319,9 +319,9 @@ describe('feeText', () => {
     asset: null,
   }
 
-  test('a Bitcoin payment always has one, a free one saying 0 sats', () => {
-    expect(feeText(SENT, t)).toBe('5 sats')
-    expect(feeText({ ...SENT, feesSat: 0 }, t)).toBe('0 sats')
+  test('a Bitcoin payment always has one, a free one saying 0 sats', () => {
+    expect(feeText(SENT, t)).toBe('5 sats')
+    expect(feeText({ ...SENT, feesSat: 0 }, t)).toBe('0 sats')
   })
 
   test('a failed payment has none', () => {
@@ -334,7 +334,7 @@ describe('feeText', () => {
 
   test('a token reads its own fee and never the base units in feesSat', () => {
     const asset = { assetId: 'a', ticker: 'USDB', amount: '1', baseUnits: '1000000', decimals: 6 }
-    expect(feeText({ ...SENT, feesSat: 50_000, asset: { ...asset, fee: '0.05' } }, t)).toBe('0.05 USDB')
+    expect(feeText({ ...SENT, feesSat: 50_000, asset: { ...asset, fee: '0.05' } }, t)).toBe('0.05 USDB')
     expect(feeText({ ...SENT, feesSat: 50_000, asset }, t)).toBeNull()
   })
 })
@@ -516,20 +516,20 @@ describe('the figure on a list row', () => {
   })
 
   test('the detail keeps the exact figure with its ticker', () => {
-    expect(exactAmountText({ ...row, asset: usdb('10.123456') }, t)).toBe('10.123456 USDB')
+    expect(exactAmountText({ ...row, asset: usdb('10.123456') }, t)).toBe('10.123456 USDB')
   })
 
   test('a token that only calls itself USDB keeps its ticker', () => {
     const fake = { assetId: 'btkn1fake', ticker: 'USDB', amount: '10', baseUnits: '10000000', decimals: 6 }
-    expect(rowAmountText({ ...row, asset: fake }, t)).toBe('10 USDB')
+    expect(rowAmountText({ ...row, asset: fake }, t)).toBe('10 USDB')
   })
 
   test('a known token with no peg in the table would keep its ticker', () => {
-    expect(rowAmountText({ ...row, asset: { assetId: 'btkn1meme', ticker: 'MEME', amount: '10', baseUnits: '10', decimals: 0 } }, t)).toBe('10 MEME')
+    expect(rowAmountText({ ...row, asset: { assetId: 'btkn1meme', ticker: 'MEME', amount: '10', baseUnits: '10', decimals: 0 } }, t)).toBe('10 MEME')
   })
 
   test.each(['0.009999', '0.000001'])('under a cent, %s stays exact rather than reading as zero', amount => {
-    expect(rowAmountText({ ...row, asset: usdb(amount) }, t)).toBe(`${amount} USDB`)
+    expect(rowAmountText({ ...row, asset: usdb(amount) }, t)).toBe(`${amount} USDB`)
   })
 
   test('a cent exactly is money', () => {
@@ -580,7 +580,7 @@ describe('the figure on a list row', () => {
     })
 
     test('a token payment with its conversion still running does not read as money yet', () => {
-      expect(rowAmountText({ ...converted('pending'), asset: usdb('10') }, t)).toBe('10 USDB')
+      expect(rowAmountText({ ...converted('pending'), asset: usdb('10') }, t)).toBe('10 USDB')
     })
   })
 
@@ -588,17 +588,17 @@ describe('the figure on a list row', () => {
     const arrived = (amount: string) => rowAmountText({ ...row, direction: 'converted', asset: usdb(amount) }, t)
 
     test('keeps its own unit, as its title does', () => {
-      expect(arrived('25')).toBe('25.00 USDB')
+      expect(arrived('25')).toBe('25.00 USDB')
     })
 
     test('is cut at two places, so it never reads as more than arrived', () => {
-      expect(arrived('25.337999')).toBe('25.33 USDB')
-      expect(arrived('25.999999')).toBe('25.99 USDB')
-      expect(arrived('25.3')).toBe('25.30 USDB')
+      expect(arrived('25.337999')).toBe('25.33 USDB')
+      expect(arrived('25.999999')).toBe('25.99 USDB')
+      expect(arrived('25.3')).toBe('25.30 USDB')
     })
 
     test('under a hundredth keeps its digits rather than read as nothing', () => {
-      expect(arrived('0.004321')).toBe('0.004321 USDB')
+      expect(arrived('0.004321')).toBe('0.004321 USDB')
     })
 
     test('in sats stays whole', () => {

@@ -345,7 +345,7 @@ export function ReceivedOverlay({
         <Animated.View style={[styles.amountBox, amountStyle]}>
           <Figure role="display" tabular style={styles.amount}>
             {fmt(count)}
-            {unit ? <Text style={styles.unit}> {unit}</Text> : null}
+            {unit ? <Text style={styles.unit}>{`\u00a0${unit}`}</Text> : null}
           </Figure>
         </Animated.View>
         {/* User text, never through t(), and capped because this overlay auto-dismisses. */}

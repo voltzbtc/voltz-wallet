@@ -388,7 +388,7 @@ would be all that told them apart.
 **The project's convention is a skeleton, never a "Loading" label.** While something loads, show
 placeholders shaped like the real content rather than a word.
 
-- The component is `components/Skeleton.tsx`, a `surfaceVariant` block that pulses (opacity, through
+- The component is `components/Skeleton.tsx`, a `skeleton` block that pulses (opacity, through
   reanimated). Its props are `width`, `height`, `borderRadius` and `style`.
 - Build the skeletons with the **same structure and height** as the ready state, so the layout does
   not jump when the data arrives. Home while loading is the balance bar, the button pills and asset

@@ -188,13 +188,13 @@ describe('the asset list at large text', () => {
     setScale(3.12)
     const tree = render()
     const name = named(tree, 'Bitcoin USD')
-    const figure = figureOf(tree, '0.50 USDB')
+    const figure = figureOf(tree, '0.50 USDB')
     expect(name.props.numberOfLines).toBe(2)
     expect([figure.props.numberOfLines, figure.props.adjustsFontSizeToFit]).toEqual([1, true])
     // The name and the figure share one FigureRow beside the icon, which puts the figure under the
     // name, inside the box that fades it while the list is edited.
     const row = rowOf(tree, name)
-    expect(figuresIn(row).map(textOf)).toContain('0.50 USDB')
+    expect(figuresIn(row).map(textOf)).toContain('0.50 USDB')
     expect(flat(hostChildren(row)[0].props.style).flexDirection).toBe('column')
     const tall = 2 * space.md + space.xs + 3 * font.leading.base * 3.12
     expect(slotHeights(tree)).toEqual([tall, tall])
@@ -204,11 +204,11 @@ describe('the asset list at large text', () => {
     setScale(1)
     const tree = render()
     const name = named(tree, 'Bitcoin USD')
-    const figure = figureOf(tree, '0.50 USDB')
+    const figure = figureOf(tree, '0.50 USDB')
     expect(name.props.numberOfLines).toBe(1)
     expect([figure.props.numberOfLines, figure.props.adjustsFontSizeToFit]).toEqual([1, true])
     const row = rowOf(tree, name)
-    expect(figuresIn(row).map(textOf)).toContain('0.50 USDB')
+    expect(figuresIn(row).map(textOf)).toContain('0.50 USDB')
     expect(flat(hostChildren(row)[0].props.style).flexDirection).toBe('row')
     // Most of the row, so the name gives way before a balance shrinks.
     expect(row.props.cap).toBe('65%')

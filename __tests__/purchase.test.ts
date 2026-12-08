@@ -10,7 +10,7 @@ import { idempotencyKeyFor,
   settlePending,
 } from '../src/wallet/purchase'
 import { sparkConfirmSend, sparkPrepareSend } from '../src/wallet/spark'
-import { SpendHeldByExit } from '../src/wallet/errors'
+import { SpendHeldByExit, SpendNotNoted, StreetCheckNeeded } from '../src/wallet/errors'
 
 jest.mock('../src/wallet/spark', () => ({
   sparkPrepareSend: jest.fn(async () => ({ handle: 'h-1', amount: 12821, fee: 0 })),
@@ -245,6 +245,21 @@ it.each(['exit', 'unread'] as const)('drops the proof when an exit holds the sen
   jest.mocked(sparkConfirmSend).mockRejectedValue(new SpendHeldByExit(hold))
 
   await expect(payAndSettle(purchase, 'lnbc1', async () => true)).rejects.toBeInstanceOf(SpendHeldByExit)
+
+  expect(await loadPending('name')).toBeNull()
+  expect(await RNFS.exists(STORE)).toBe(false)
+})
+
+// Street protection refuses, or its ledger note fails, in spark.ts before the SDK is called as well, so
+// the purchase sent nothing, and a proof left behind would hold every later purchase behind a payment
+// never made.
+it.each([
+  ['refuses the send', new StreetCheckNeeded('over')],
+  ['cannot note it', new SpendNotNoted(new Error('keychain set failed'))],
+])('drops the proof when street protection %s', async (_, refusal) => {
+  jest.mocked(sparkConfirmSend).mockRejectedValue(refusal)
+
+  await expect(payAndSettle(purchase, 'lnbc1', async () => true)).rejects.toBe(refusal)
 
   expect(await loadPending('name')).toBeNull()
   expect(await RNFS.exists(STORE)).toBe(false)

@@ -235,8 +235,8 @@ test('the review writes sats one way on every line, with the app\'s spaces', asy
   await pressBtn(tree, 'Convert')
 
   const shown = textStrings(tree)
-  expect(shown).toContain('1\u00a0000 sats')
-  expect(shown).toContain('1 USDB = 1\u00a0000 sats')
+  expect(shown).toContain('1\u00a0000 sats')
+  expect(shown).toContain('1\u00a0USDB = 1\u00a0000\u00a0sats')
   expect(shown.join(' ')).not.toContain('1,000')
 })
 
@@ -283,7 +283,7 @@ test('receive-driven: the live quote prepares the desired token output and drive
   await settleQuote()
   await pressBtn(tree, 'Convert')
 
-  // USDB carries 6 decimals, so 10 USDB is 10_000_000 base units.
+  // USDB carries 6 decimals, so 10 USDB is 10_000_000 base units.
   expect(sparkPrepareConvert).toHaveBeenCalledWith(undefined, KNOWN_SPARK_TOKENS[0].id, 10_000_000n)
 })
 
@@ -334,7 +334,7 @@ test('the review rate in sats is written through the locale', async () => {
     })
     expect(shown.some(s => /^USDB at .+ satoshis$/.test(s))).toBe(true)
   } finally {
-    i18n.addResource(i18n.language, 'translation', 'convert.rateSats', '1 {{ticker}} = {{amount}} sats')
+    i18n.addResource(i18n.language, 'translation', 'convert.rateSats', '1 {{ticker}} = {{amount}} sats')
   }
 })
 
@@ -361,8 +361,8 @@ test('send-driven: the card shows the executed spend, not the typed amount (card
   expect(textStrings(tree).some(s => s.includes('797'))).toBe(true)
 })
 
-// 100 USDB at 100 000 USD a bitcoin, from a pool that costs 0.4% with 1% of slippage allowed, so the
-// quote receives its floor of 98 604 sats.
+// 100 USDB at 100 000 USD a bitcoin, from a pool that costs 0.4% with 1% of slippage allowed, so the
+// quote receives its floor of 98 604 sats.
 test('USDB into sats states the pool cost, never the slippage allowed', async () => {
   jest.mocked(sparkGetWalletInfo).mockResolvedValue({
     sync: 'synced',
@@ -687,7 +687,7 @@ test('the waiting zero is not the same as a typed one', async () => {
 })
 
 describe('display currency', () => {
-  // A device in Brazil, so the region default (BRL) and the choices below differ. Rates put 2,000 sats
+  // A device in Brazil, so the region default (BRL) and the choices below differ. Rates put 2,000 sats
   // at US$ 2.00, R$ 11.00 and € 1.80, so each currency draws a figure of its own. Only the coins asked
   // for are answered, as sparkGetFiatRates does.
   const RATES: Record<string, number> = { USD: 100_000, BRL: 550_000, EUR: 90_000 }
@@ -767,7 +767,7 @@ describe('DePix', () => {
     await ReactTestRenderer.act(async () => tree.root.findByType(AssetPickerSheet).props.onSelect(id))
   }
 
-  // 100_000 sats is 500 reais at 500_000 BRL per bitcoin, so the search starts at 500 DePix and not
+  // 100_000 sats is 500 reais at 500_000 BRL per bitcoin, so the search starts at 500 DePix and not
   // at 100_000 base units, which would be a thousandth of a real.
   test('an added DePix is a destination, and the spend search starts from its price in reais', async () => {
     const tree = await render()
@@ -790,7 +790,7 @@ describe('DePix', () => {
     await settleQuote()
     await pressBtn(tree, 'Convert')
 
-    // 495 DePix for 500 reais of bitcoin is a 1% cost.
+    // 495 DePix for 500 reais of bitcoin is a 1% cost.
     const shown = textStrings(tree)
     expect(shown.some(text => /1([.,]0+)?\s?%/.test(text))).toBe(true)
   })
@@ -935,7 +935,7 @@ describe('the amount sheet weighs the send side against the balance', () => {
     await ReactTestRenderer.act(async () => target.props.onPress())
   }
 
-  test('with nothing held, 50 000 sats typed says so and cannot be confirmed', async () => {
+  test('with nothing held, 50 000 sats typed says so and cannot be confirmed', async () => {
     const tree = await render()
     await flush()
     await open(tree, 'Send')
@@ -1094,7 +1094,7 @@ test('the send list marks the asset the convert spends, then the one picked', as
 })
 
 // The SDK converts only between bitcoin and a token, so USDB to DePix runs as USDB to bitcoin and then
-// bitcoin to DePix. At 100_000 USD and 500_000 BRL per bitcoin, 10 USDB is 10_000 sats and 50 DePix.
+// bitcoin to DePix. At 100_000 USD and 500_000 BRL per bitcoin, 10 USDB is 10_000 sats and 50 DePix.
 describe('USDB to DePix, through bitcoin', () => {
   const RATES: Record<string, number> = { USD: 100_000, BRL: 500_000 }
   // Each leg answers by its own direction, so a call routed the wrong way gets nothing to show.
@@ -1183,7 +1183,7 @@ describe('USDB to DePix, through bitcoin', () => {
     await settleQuote()
     await pressBtn(tree, 'Convert')
 
-    // 4 949.7 DePix for 10 USDB, against 5 000 at spot.
+    // 4 949.7 DePix for 10 USDB, against 5 000 at spot.
     expect(textStrings(tree)).toContain(i18n.t('convert.feeApprox', { pct: '1' }))
   })
 
@@ -1214,7 +1214,7 @@ describe('USDB to DePix, through bitcoin', () => {
 
     const calls = jest.mocked(sparkPrepareConvertBySpend).mock.calls
     expect(calls[0]).toEqual([USDB.identifier, undefined, 10_000_000n, 10_000])
-    // 9_900 sats at 500_000 reais per bitcoin is 49.5 reais, so the search starts at 49.5 DePix.
+    // 9_900 sats at 500_000 reais per bitcoin is 49.5 reais, so the search starts at 49.5 DePix.
     expect(calls[1]).toEqual([undefined, DEPIX.identifier, 9_900, 4_950_000_000])
     // A pair's minimum reads both legs, the first in USDB and the second in sats.
     expect(sparkConversionLimits).toHaveBeenCalledWith(USDB.identifier, undefined)
@@ -1228,10 +1228,10 @@ describe('USDB to DePix, through bitcoin', () => {
     await pressBtn(tree, 'Convert')
 
     const shown = textStrings(tree)
-    expect(shown).toContain('10 USDB')
-    expect(shown).toContain('49 DePix')
-    expect(shown).toContain('1 USDB = 4.90 DePix')
-    // 10 USDB is 50 reais and 49 DePix is 49, so both legs together cost 2%.
+    expect(shown).toContain('10 USDB')
+    expect(shown).toContain('49 DePix')
+    expect(shown).toContain('1\u00a0USDB = 4.90\u00a0DePix')
+    // 10 USDB is 50 reais and 49 DePix is 49, so both legs together cost 2%.
     expect(shown).toContain('≈ 2%')
     expect(shown.filter(text => text === 'Fee')).toHaveLength(1)
   })
@@ -1244,7 +1244,7 @@ describe('USDB to DePix, through bitcoin', () => {
     await pressBtn(tree, 'Confirm conversion')
 
     expect(sparkConfirmConvertLeg).toHaveBeenCalledWith('leg1')
-    // The review's second leg was sized on an estimate; 9_950 sats arrived, so it is quoted again.
+    // The review's second leg was sized on an estimate; 9_950 sats arrived, so it is quoted again.
     expect(sparkDiscardConvertQuote).toHaveBeenCalledWith('leg2')
     expect(jest.mocked(sparkPrepareConvertBySpend).mock.calls.at(-1)).toEqual([
       undefined,
@@ -1391,7 +1391,7 @@ describe('USDB to DePix, through bitcoin', () => {
       .mocked(sparkPrepareConvertBySpend)
       .mock.calls.filter(([fromId]) => fromId === USDB.identifier)
       .map(([, , spend]) => spend)
-    // 50 DePix is 50 reais, which is 10 USDB; the first quote gave 49, so it asks for 50/49 more.
+    // 50 DePix is 50 reais, which is 10 USDB; the first quote gave 49, so it asks for 50/49 more.
     expect(firstLegs).toEqual([10_000_000, 10_204_082])
   })
 
@@ -1414,7 +1414,7 @@ describe('USDB to DePix, through bitcoin', () => {
     await pressBtn(tree, 'Min')
     await settleQuote()
 
-    // 2_000 sats is 2 USDB at 100_000 dollars per bitcoin, above the first leg's 1 USDB.
+    // 2_000 sats is 2 USDB at 100_000 dollars per bitcoin, above the first leg's 1 USDB.
     expect(jest.mocked(sparkPrepareConvertBySpend).mock.calls[0]?.[2]).toBe(2_000_000n)
     jest.mocked(sparkConversionLimits).mockResolvedValue({})
   })
@@ -1486,7 +1486,7 @@ describe('bitcoin in its own units', () => {
     await flush()
     await flush()
 
-    expect(textStrings(tree)).toContain('Between 800 and 47\u00a0112 sats')
+    expect(textStrings(tree)).toContain('Between 800 and 47\u00a0112 sats')
     jest.mocked(sparkConversionLimits).mockResolvedValue({})
   })
 
@@ -1512,7 +1512,7 @@ describe('bitcoin in its own units', () => {
       await flush()
       return tree
     }
-    const RANGE = 'Between 800 and 47\u00a0112 sats'
+    const RANGE = 'Between 800 and 47\u00a0112 sats'
     const hintOf = (tree: ReactTestRenderer.ReactTestRenderer) =>
       tree.root.findAllByType(Txt).find(n => n.props.children === RANGE)!
     // The box the sentence and the chips are laid out in, and the order of its two children.
@@ -1583,7 +1583,7 @@ describe('bitcoin in its own units', () => {
       const hint = tree.root
         .findAllByType(Txt)
         .map(n => n.props.children)
-        .find((c): c is string => typeof c === 'string' && /\d.* USDB$/.test(c))
+        .find((c): c is string => typeof c === 'string' && /\d.*\u00a0USDB$/.test(c))
       expect(hint).toBeDefined()
       // Both figures are grouped, so the check has a group to look at.
       expect(hint).toMatch(/2\u202f500/)
@@ -1615,7 +1615,7 @@ describe('bitcoin in its own units', () => {
 })
 
 // In dollar mode the wallet turns loose sats into USDB by itself, so a token becomes dollars by its first
-// leg alone, and the mode runs the second. At 100_000 USD and 500_000 BRL per bitcoin, 1 DePix is 200 sats.
+// leg alone, and the mode runs the second. At 100_000 USD and 500_000 BRL per bitcoin, 1 DePix is 200 sats.
 describe('a token into dollars, in dollar mode', () => {
   const RATES: Record<string, number> = { USD: 100_000, BRL: 500_000 }
   const LEG1 = { handle: 'dleg1', spentBaseUnits: 100_000_000, receivedBaseUnits: 198, feeBaseUnits: 0 }
@@ -1702,7 +1702,7 @@ describe('a token into dollars, in dollar mode', () => {
     await pressBtn(tree, 'Convert')
 
     const shown = textStrings(tree)
-    expect(shown).toContain('≈ 0.196 USDB')
+    expect(shown).toContain('≈ 0.196 USDB')
     expect(shown.filter(text => text === 'Fee')).toHaveLength(1)
   })
 
@@ -1935,7 +1935,7 @@ describe('a token into dollars, in dollar mode', () => {
 
     test('reads the minimum rounded up and the balance rounded down, at two places', async () => {
       const tree = await opened()
-      expect(textStrings(tree)).toContain('Between 3.50 and 7.91 DePix')
+      expect(textStrings(tree)).toContain('Between 3.50 and 7.91 DePix')
     })
 
     test('Min spends the minimum the line shows', async () => {
@@ -2401,7 +2401,7 @@ describe('a typed token amount is converted as typed', () => {
     await settleQuote()
     await pressBtn(tree, 'Convert')
 
-    expect(textStrings(tree)).toContain(`${drawn} EIGHT`)
+    expect(textStrings(tree)).toContain(`${drawn} EIGHT`)
   })
 
   test('a token spent into sats is drawn as the SDK quoted it', async () => {
@@ -2421,7 +2421,7 @@ describe('a typed token amount is converted as typed', () => {
     await settleQuote()
     await pressBtn(tree, 'Convert')
 
-    expect(textStrings(tree)).toContain(`${drawn} EIGHT`)
+    expect(textStrings(tree)).toContain(`${drawn} EIGHT`)
   })
 
   // The first leg's exact amount is sats, so the pair takes the second leg's for what arrives.
@@ -2453,7 +2453,7 @@ describe('a typed token amount is converted as typed', () => {
     await settleQuote()
     await pressBtn(tree, 'Convert')
 
-    expect(textStrings(tree)).toContain(`${drawn} EIGHT`)
+    expect(textStrings(tree)).toContain(`${drawn} EIGHT`)
   })
 
   test.each(CASES)('at %i places a pair spends exactly the figure typed on its first leg', async (_places, id, typed, base) => {

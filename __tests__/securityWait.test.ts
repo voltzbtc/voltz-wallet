@@ -11,6 +11,7 @@ import {
   securityWaitMs,
   startWait,
 } from '../src/wallet/securityWait'
+import * as Keychain from 'react-native-keychain'
 import { readBootClock } from '../src/wallet/relock'
 import { installKeychainStore, type KeychainStore } from './support/keychainStore'
 
@@ -348,5 +349,22 @@ describe('under street protection', () => {
     expect(await readWait()).toEqual({ phase: 'open', closesInMs: WAIT_MS + WINDOW_MS - 75 * MIN })
     on()
     expect(await readWait()).toMatchObject({ phase: 'running' })
+  })
+
+  // The setting can change while a wait is started. The length shown is the one the phase was decided
+  // with, so the setting is read once.
+  it('starts a wait with the length of its one read of the setting', async () => {
+    const read = jest.mocked(Keychain.getGenericPassword).getMockImplementation()
+    let settingReads = 0
+    jest.mocked(Keychain.getGenericPassword).mockImplementation(async options => {
+      const answer = await read?.(options)
+      if (options?.service === SETTING) {
+        settingReads += 1
+        on()
+      }
+      return answer ?? false
+    })
+    expect(await startWait()).toEqual({ phase: 'running', leftMs: WAIT_MS, restarted: false })
+    expect(settingReads).toBe(1)
   })
 })

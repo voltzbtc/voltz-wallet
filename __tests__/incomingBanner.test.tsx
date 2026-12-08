@@ -47,7 +47,7 @@ it('with dollars it leads with them and says the same figures it shows', () => {
   const shown = tree!.root.findAllByType(Text).map(n => [n.props.children].flat().join(''))
 
   expect(shown[shown.length - 2]).toBe('≈ $21.00')
-  expect(shown[shown.length - 1]).toBe(`${formatSats(21_000)} sats`)
+  expect(shown[shown.length - 1]).toBe(`${formatSats(21_000)} sats`)
   expect(announce).toHaveBeenCalledWith(`Incoming, ≈ $21.00, ${formatSats(21_000)} sats`)
 })
 
@@ -112,7 +112,7 @@ describe('the label and the figure', () => {
   it('go through FigureRow, whose label wraps between words', () => {
     const row = render(true).root.findByType(FigureRow)
     expect(row.props.label).toBe('Incoming')
-    expect(figuresIn(row).map(textOf)).toEqual([`${formatSats(21_000)} sats`])
+    expect(figuresIn(row).map(textOf)).toEqual([`${formatSats(21_000)}\u00a0sats`])
     expect(figuresHeldOut(tree!.root)).toEqual([])
   })
 

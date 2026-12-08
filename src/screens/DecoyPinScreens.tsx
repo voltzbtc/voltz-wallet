@@ -3,9 +3,11 @@ import { StyleSheet, View } from 'react-native'
 import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { loadRegistry } from '../wallet/walletRegistry'
+import { hasSeedFor } from '../wallet/seed'
 import { loadWalletMeta } from '../wallet/walletMeta'
-import { resolveWalletDisplay } from '../wallet/walletIdentity'
+import { formatFingerprint, resolveWalletDisplay } from '../wallet/walletIdentity'
 import { decoyWalletId } from '../wallet/pin'
 import { changeDecoyPin, changeDecoyWallet, turnOffDecoy, turnOnDecoy } from '../wallet/decoy'
 import type { RootStackParamList } from '../navigation/RootNavigator'
@@ -70,7 +72,8 @@ export function SetPinPad({
 function WalletPick({ current, onPick }: { current: string | null; onPick: (row: WalletRow) => void }) {
   const { t } = useTranslation()
   const navigation = useNavigation<Nav>()
-  const [rows, setRows] = useState<WalletRow[] | 'loading' | 'failed'>('loading')
+  // `listed` counts every wallet, as the two-wallet rule does; `rows` are the ones that can hold the decoy.
+  const [rows, setRows] = useState<{ listed: number; rows: WalletRow[] } | 'loading' | 'failed'>('loading')
   // Only the latest read lands, so a slow one from an earlier focus never draws over a newer list.
   const latest = useRef(0)
 
@@ -78,8 +81,11 @@ function WalletPick({ current, onPick }: { current: string | null; onPick: (row:
     const mine = ++latest.current
     ;(async () => {
       const reg = await loadRegistry()
-      return Promise.all(
-        reg.wallets.map(async w => {
+      // A listed wallet whose seed is not on this device cannot hold the decoy (decoy.ts refuses it at
+      // the last step), so it is not offered. A seed read that fails is not an absent seed: it stays.
+      const seeded = await Promise.all(reg.wallets.map(w => hasSeedFor(w.id).catch(() => true)))
+      const offered = await Promise.all(
+        reg.wallets.filter((_, i) => seeded[i]).map(async w => {
           const d = resolveWalletDisplay(w.fingerprint, await loadWalletMeta(w.fingerprint), t('drawer.walletName'))
           return {
             id: w.id,
@@ -93,6 +99,7 @@ function WalletPick({ current, onPick }: { current: string | null; onPick: (row:
           }
         }),
       )
+      return { listed: reg.wallets.length, rows: offered }
     })().then(
       next => mine === latest.current && setRows(next),
       () => mine === latest.current && setRows('failed'),
@@ -125,7 +132,7 @@ function WalletPick({ current, onPick }: { current: string | null; onPick: (row:
     )
   }
 
-  if (rows.length < 2) {
+  if (rows.listed < 2) {
     return (
       <Screen scroll layout="padded">
         {title}
@@ -141,7 +148,7 @@ function WalletPick({ current, onPick }: { current: string | null; onPick: (row:
     <Screen scroll layout="padded">
       {title}
       <WalletList
-        rows={rows}
+        rows={rows.rows}
         editing={false}
         picking
         onEnterEdit={() => undefined}
@@ -167,7 +174,8 @@ type TurnOn =
   | { step: 'pick' }
   | { step: 'pin'; wallet: Picked }
   | { step: 'create'; wallet: Picked; realPin: string }
-  | { step: 'done'; wallet: Picked }
+  // `fingerprint` is null when the list could not name the wallet, and the sentence then says the name alone.
+  | { step: 'done'; wallet: Picked; fingerprint: string | null }
 
 // Turning the decoy on (D2 to D7): the wallet, the real PIN, the decoy PIN twice, and what changes.
 function DecoyTurnOn(): React.JSX.Element {
@@ -177,7 +185,9 @@ function DecoyTurnOn(): React.JSX.Element {
 
   switch (state.step) {
     case 'pick':
-      return <WalletPick current={null} onPick={row => setState({ step: 'pin', wallet: { id: row.id, name: row.name } })} />
+      return (
+        <WalletPick current={null} onPick={row => setState({ step: 'pin', wallet: { id: row.id, name: row.name } })} />
+      )
     case 'pin':
       return <RealPinPad onDone={realPin => setState({ step: 'create', wallet: state.wallet, realPin })} />
     case 'create':
@@ -189,7 +199,8 @@ function DecoyTurnOn(): React.JSX.Element {
           refusal={t('decoy.sameAsPin')}
           onDone={async pin => {
             await turnOnDecoy(state.wallet.id, state.realPin, pin)
-            setState({ step: 'done', wallet: state.wallet })
+            const fingerprint = await fingerprintOf(state.wallet.id).catch(() => null)
+            setState({ step: 'done', wallet: state.wallet, fingerprint })
           }}
         />
       )
@@ -198,7 +209,10 @@ function DecoyTurnOn(): React.JSX.Element {
         <Screen
           layout="padded"
           footer={<GradientButton label={t('decoy.done')} onPress={() => navigation.goBack()} />}>
-          <ScreenTitle title={t('decoy.onTitle')} subtitle={t('decoy.onSubtitle', { wallet: state.wallet.name })} />
+          <ScreenTitle
+            title={t('decoy.onTitle')}
+            subtitle={t('decoy.onSubtitle', { wallet: withId(t, state.wallet.name, state.fingerprint) })}
+          />
           <View style={styles.facts}>
             <Txt role="body" tone="muted">
               {t('decoy.factBiometrics')}
@@ -215,15 +229,34 @@ function DecoyTurnOn(): React.JSX.Element {
   }
 }
 
-type Decoy = { state: 'loading' } | { state: 'unreadable' } | { state: 'none' } | { state: 'on'; name: string }
+// `name` is the settings row's value, and `label` the same name with the wallet's id for the caption.
+type Decoy =
+  | { state: 'loading' }
+  | { state: 'unreadable' }
+  | { state: 'none' }
+  | { state: 'on'; name: string; label: string }
+
+async function fingerprintOf(walletId: string): Promise<string | null> {
+  return (await loadRegistry()).wallets.find(w => w.id === walletId)?.fingerprint ?? null
+}
+
+// A wallet's name in a sentence, followed by its id as the drawer writes it, since two wallets may share
+// a name. The key carries the language's own parentheses.
+function withId(t: TFunction, name: string, fingerprint: string | null): string {
+  return fingerprint === null ? name : t('decoy.walletWithId', { name, id: formatFingerprint(fingerprint) })
+}
 
 // The name of the wallet the decoy opens, or the default name when the list no longer names it.
-async function decoyWalletName(walletId: string, fallback: string): Promise<string> {
+async function decoyWalletName(
+  walletId: string,
+  fallback: string,
+): Promise<{ name: string; fingerprint: string | null }> {
   const entry = (await loadRegistry()).wallets.find(w => w.id === walletId)
   if (!entry) {
-    return fallback
+    return { name: fallback, fingerprint: null }
   }
-  return resolveWalletDisplay(entry.fingerprint, await loadWalletMeta(entry.fingerprint), fallback).name
+  const meta = await loadWalletMeta(entry.fingerprint)
+  return { name: resolveWalletDisplay(entry.fingerprint, meta, fallback).name, fingerprint: entry.fingerprint }
 }
 
 // The decoy's settings once it is on (D9 to D11). A change that could not be saved comes back here with
@@ -244,8 +277,11 @@ function DecoySettings(): React.JSX.Element | null {
       if (wallet === null) {
         return { state: 'none' }
       }
-      const name = await decoyWalletName(wallet, t('drawer.walletName')).catch(() => t('drawer.walletName'))
-      return { state: 'on', name }
+      const { name, fingerprint } = await decoyWalletName(wallet, t('drawer.walletName')).catch(() => ({
+        name: t('drawer.walletName'),
+        fingerprint: null,
+      }))
+      return { state: 'on', name, label: withId(t, name, fingerprint) }
     })().then(
       next => mine === latest.current && setDecoy(next),
       (err: unknown) => {
@@ -327,9 +363,12 @@ function DecoySettings(): React.JSX.Element | null {
       <MenuRow bleed icon="lock" label={t('decoy.changePin')} onPress={() => open('DecoyChangePin')} />
       <MenuRow bleed divider={false} danger icon="eye-off" label={t('decoy.turnOff')} onPress={askTurnOff} />
       <Txt role="caption" tone="muted">
-        {t('decoy.manageCaption', { wallet: decoy.name })}
+        {t('decoy.manageCaption', { wallet: decoy.label })}
       </Txt>
-      <ErrorBox message={failed !== undefined && failed !== dismissed ? t('decoy.saveFailed') : null} style={styles.errorBelow} />
+      <ErrorBox
+        message={failed !== undefined && failed !== dismissed ? t('decoy.saveFailed') : null}
+        style={styles.errorBelow}
+      />
       <ConfirmSheet request={asking} onClose={() => setAsking(null)} />
     </Screen>
   )

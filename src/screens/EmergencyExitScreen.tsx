@@ -1153,8 +1153,9 @@ const styles = StyleSheet.create({
   titled: {
     gap: space.sm,
   },
+  // The footer's rowGap adds sm, so the box sits md above the action, as above every other footer's.
   error: {
-    marginBottom: space.md,
+    marginBottom: space.md - space.sm,
   },
   footer: {
     padding: space.xl,

@@ -1,4 +1,4 @@
-import { CSV_HEADER, csvField, exportStatus, historyCsv, historyCsvName } from '../src/wallet/historyCsv'
+import { CSV_HEADER, csvField, exportedRowCount, exportStatus, historyCsv, historyCsvName } from '../src/wallet/historyCsv'
 import type { HistoryConversionSide, HistoryItem } from '../src/wallet/payment'
 import { formatBaseUnitsExact } from '../src/wallet/sparkConvert'
 import { DEPIX, USDB } from '../src/wallet/tokens'
@@ -57,8 +57,28 @@ describe('the file', () => {
     expect(field(rows([base])[0], 'Date')).toBe('2026-12-07 12:34:56')
   })
 
-  test('is named for the day in UTC, with nothing personal', () => {
-    expect(historyCsvName(Date.UTC(2026, 11, 7, 23, 59))).toBe('voltz-history-2026-12-07.csv')
+  // The phone's calendar is set through the local getters, since Jest's process.env does not reach the
+  // runtime's time zone. 23:59 UTC on 7 December is already the 8th at UTC+9 and still the 7th at UTC-8.
+  test.each([
+    [9, 'voltz-history-2026-12-08.csv'],
+    [-8, 'voltz-history-2026-12-07.csv'],
+    [14, 'voltz-history-2026-12-08.csv'],
+  ])('is named for the day on the phone calendar at UTC offset %i hours, with nothing personal', (offset, name) => {
+    const shifted = (date: Date): Date => new Date(date.getTime() + offset * 3_600_000)
+    jest.spyOn(Date.prototype, 'getFullYear').mockImplementation(function (this: Date) {
+      return shifted(this).getUTCFullYear()
+    })
+    jest.spyOn(Date.prototype, 'getMonth').mockImplementation(function (this: Date) {
+      return shifted(this).getUTCMonth()
+    })
+    jest.spyOn(Date.prototype, 'getDate').mockImplementation(function (this: Date) {
+      return shifted(this).getUTCDate()
+    })
+    try {
+      expect(historyCsvName(Date.UTC(2026, 11, 7, 23, 59))).toBe(name)
+    } finally {
+      jest.restoreAllMocks()
+    }
   })
 
   test('puts rows oldest first and leaves Tag and the Net Worth pair empty', () => {
@@ -267,6 +287,32 @@ describe('a payment that ran a conversion', () => {
     expect(written[0].slice(1, 5)).toEqual(['1.265', 'USDB', '0.00001003', 'BTC'])
     const undelivered = { ...failed, conversion: { ...failed.conversion!, status: 'refunded' as const } }
     expect(exportStatus(undelivered)).toBe('left')
+  })
+})
+
+// The count the sheet shows is the rows the file holds, not the items that passed the status check.
+describe('exportedRowCount', () => {
+  // The leg of a conversion that left, listed until the SDK links it away: complete, but the trade is
+  // stated once, on the leg that arrived.
+  const unlinkedLeg: HistoryItem = {
+    ...base,
+    id: 'leg',
+    direction: 'converted',
+    amountSat: 1_000,
+    feesSat: 0,
+    conversion: {
+      status: 'complete',
+      automatic: false,
+      to: { ticker: 'USDB', assetId: USDB.identifier, amount: '0.79' },
+    },
+  }
+
+  test('equals the rows historyCsv writes, for items that write none, one and two', () => {
+    const items = [unlinkedLeg, base, dollarSend, stableReceive, { ...base, id: 'w', status: 'pending' as const }]
+    expect(exportStatus(unlinkedLeg)).toBe('complete')
+    expect(exportedRowCount(items)).toBe(rows(items).length)
+    expect(exportedRowCount(items)).toBe(5)
+    expect(exportedRowCount([unlinkedLeg])).toBe(0)
   })
 })
 
@@ -523,6 +569,36 @@ describe('status', () => {
       'left',
     ])
     expect(rows([conv('pending'), conv('failed')])).toEqual([])
+  })
+
+  // `direction === 'converted'` is what keeps a failed conversion's step out; a converted row never
+  // carries a step of its own, so nothing else would.
+  test('a converted row that failed stays out even when it names a delivered step', () => {
+    const failed: HistoryItem = {
+      ...base,
+      direction: 'converted',
+      status: 'failed',
+      conversion: {
+        status: 'complete',
+        automatic: false,
+        from: side(DOLLAR_OUT, 10_000n),
+        to: side(DOLLAR_IN),
+      },
+    }
+    expect(exportStatus(failed)).toBe('left')
+    expect(rows([failed])).toEqual([])
+  })
+
+  // A parent that is neither a send nor complete has no row of its own, so what is written is the step
+  // alone. Nothing in the SDK's history makes a received payment fail after its conversion delivered;
+  // this holds what the file would do if one ever did.
+  test('a received payment that is not complete writes only its delivered step', () => {
+    const failed: HistoryItem = { ...stableReceive, status: 'failed' }
+    expect(exportStatus(failed)).toBe('complete')
+    const written = rows([failed])
+    expect(written).toHaveLength(1)
+    expect(written[0].slice(1, 5)).toEqual(['0.00001000', 'BTC', '0.79', 'USDB'])
+    expect(field(written[0], 'Description')).toBe('conversion within')
   })
 
   test("a pool's refund stays out with the failed leg it returns", () => {

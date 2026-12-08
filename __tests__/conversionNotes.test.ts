@@ -58,7 +58,7 @@ const DEPIX_ID = 'btkn1depix'
 const RECEIVED_ID = '019a0000-0000-7000-8000-00000000abcd'
 
 const t = (key: string, opts?: Record<string, unknown>): string =>
-  key === 'home.sats' ? `${String(opts?.amount)} sats` : key === 'common.sats' ? 'sats' : `${key}:${JSON.stringify(opts)}`
+  key === 'home.sats' ? `${String(opts?.amount)} sats` : key === 'common.sats' ? 'sats' : `${key}:${JSON.stringify(opts)}`
 
 const usdbToSats: ConversionNote = {
   from: { ticker: 'USDB', decimals: 6, baseUnits: '25388955' },
@@ -273,7 +273,7 @@ describe('base units convert by each side\'s asset', () => {
 describe('the row reads the note as a quote', () => {
   test('what left is approximate, and the title names where it landed', () => {
     const item = withConversionNote(row('c1', satsArrived), usdbToSats)
-    expect(conversionLeft(item, t)).toBe('history.rowFrom:{"amount":"≈ 25.38 USDB"}')
+    expect(conversionLeft(item, t)).toBe('history.rowFrom:{"amount":"≈ 25.38 USDB"}')
     expect(directionLabel(item, t)).toBe('history.convertedToBitcoin:undefined')
   })
 })

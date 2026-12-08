@@ -102,10 +102,52 @@ export function noteLength(text: string): number {
   return Array.from(text).length
 }
 
-/** The text cut to the limit, for a field that must never hold more than can be kept. */
+const ZWJ = 0x200d
+
+// Code points that continue the character before them: combining marks, variation selectors, emoji
+// skin tones, tag characters and the joiner. Listed by range because Hermes has no `Intl.Segmenter`.
+function continuesPrevious(point: number): boolean {
+  return (
+    point === ZWJ ||
+    (point >= 0x0300 && point <= 0x036f) ||
+    (point >= 0x1ab0 && point <= 0x1aff) ||
+    (point >= 0x1dc0 && point <= 0x1dff) ||
+    (point >= 0x20d0 && point <= 0x20ff) ||
+    (point >= 0xfe00 && point <= 0xfe0f) ||
+    (point >= 0xfe20 && point <= 0xfe2f) ||
+    (point >= 0x1f3fb && point <= 0x1f3ff) ||
+    (point >= 0xe0020 && point <= 0xe007f) ||
+    (point >= 0xe0100 && point <= 0xe01ef)
+  )
+}
+
+const isRegional = (point: number): boolean => point >= 0x1f1e6 && point <= 0x1f1ff
+
+/**
+ * The text cut to the limit, for a field that must never hold more than can be kept. The cut never
+ * lands inside a character the eye reads as one: a joined emoji, a base with its marks or a flag goes
+ * whole or not at all.
+ */
 export function capNote(text: string): string {
   const points = Array.from(text)
-  return points.length <= NOTE_MAX ? text : points.slice(0, NOTE_MAX).join('')
+  if (points.length <= NOTE_MAX) {
+    return text
+  }
+  const codes = points.map(point => point.codePointAt(0) as number)
+  let cut = NOTE_MAX
+  for (;;) {
+    let regionalRun = 0
+    for (let i = cut - 1; i >= 0 && isRegional(codes[i]); i--) {
+      regionalRun++
+    }
+    const splitsFlag = isRegional(codes[cut]) && regionalRun % 2 === 1
+    if (cut > 0 && (continuesPrevious(codes[cut]) || codes[cut - 1] === ZWJ || splitsFlag)) {
+      cut--
+    } else {
+      break
+    }
+  }
+  return points.slice(0, cut).join('')
 }
 
 export class NoteTooLong extends Error {
@@ -123,11 +165,20 @@ export function readNote(walletId: string, paymentId: string): Promise<string | 
 /** Every note of the wallet, for a list. Any failure answers none, so a list never fails over a note. */
 export async function notesFor(walletId: string): Promise<Record<string, string>> {
   try {
-    const notes = await serial(() => stored(walletId))
-    return Object.fromEntries(Object.entries(notes).map(([id, entry]) => [id, entry.text]))
+    return await exportNotesFor(walletId)
   } catch {
     return {}
   }
+}
+
+/**
+ * Every note of the wallet, for the history export. Rejects when the platform refuses the read, so no
+ * file is made without the notes it should carry; a torn file is set aside and answers none, as it does
+ * for every reader.
+ */
+export async function exportNotesFor(walletId: string): Promise<Record<string, string>> {
+  const notes = await serial(() => stored(walletId))
+  return Object.fromEntries(Object.entries(notes).map(([id, entry]) => [id, entry.text]))
 }
 
 /**
@@ -196,12 +247,39 @@ export function forgetPaymentNotes(walletId: string): Promise<void> {
   })
 }
 
+/**
+ * Drops every note file of every wallet, for the erase of the whole app: a removal by id leaves the
+ * files of an id no list or Keychain entry names any more, which this does not depend on.
+ */
+export function forgetAllPaymentNotes(): Promise<void> {
+  return serial(async () => {
+    if (!(await RNFS.exists(DIR))) {
+      return
+    }
+    for (const entry of await RNFS.readDir(DIR)) {
+      const match = /^(.+?)\.json$/.exec(entry.name)
+      if (match) {
+        try {
+          forgotten.set(decodeURIComponent(match[1]), paymentNotesEra(decodeURIComponent(match[1])) + 1)
+        } catch {
+          // A name that is not a wallet's encoded id has no save in flight to fence.
+        }
+      }
+      await removeDurable(`${DIR}/${entry.name}`)
+    }
+  })
+}
+
 /** The rows with their notes, read from the wallet they were listed from. Null names no wallet. */
-export async function withPaymentNotes(items: HistoryItem[], walletId: string | null): Promise<HistoryItem[]> {
+export async function withPaymentNotes(
+  items: HistoryItem[],
+  walletId: string | null,
+  read: (walletId: string) => Promise<Record<string, string>> = notesFor,
+): Promise<HistoryItem[]> {
   if (walletId === null || items.length === 0) {
     return items
   }
-  const notes = await notesFor(walletId)
+  const notes = await read(walletId)
   return items.map(item => {
     const note = Object.prototype.hasOwnProperty.call(notes, item.id) ? notes[item.id] : undefined
     return note ? { ...item, note } : item

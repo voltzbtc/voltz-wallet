@@ -6,6 +6,7 @@ import { join } from 'path'
 // a new call site fails here until it does the same or joins the exemptions with its reason.
 
 const source = readFileSync(join(__dirname, '..', 'src', 'wallet', 'spark.ts'), 'utf8')
+const guard = readFileSync(join(__dirname, '..', 'src', 'wallet', 'streetGuard.ts'), 'utf8')
 
 // The top level functions of spark.ts, each with its own text, up to the next one.
 function functions(): { name: string; body: string }[] {
@@ -91,11 +92,22 @@ describe('street protection in spark.ts (I1)', () => {
     }
   })
 
+  // The approval is the biometric alone. Neither the gate nor the guard that makes approvals reaches the
+  // PIN module or anything that asks for a code, read on code with comments left out, so a comment that
+  // says no PIN is no false alarm and a PIN path under any of the module's names is caught.
   it('takes no PIN anywhere in the gate (I6)', () => {
+    const code = (text: string) => text.replace(/\/\/[^\n]*/g, '')
+    const pinNames = Object.keys(jest.requireActual('../src/wallet/pin') as object)
+    const asksForCode = new RegExp(`\\b(${pinNames.join('|')}|passcode|deviceCredential)\\b|from '\\./pin'`, 'i')
+    expect(pinNames).toEqual(expect.arrayContaining(['verifyPin', 'verifyPinForSession', 'enterPin']))
     const gate = functions()
       .filter(fn => /^(passStreet|passExit|streetReads|streetPrecheck|takePrepared)$/.test(fn.name))
       .map(fn => fn.body)
       .join('\n')
-    expect(gate).not.toMatch(/pin/i)
+    expect(gate).toMatch(/admitSend\(/)
+    expect(code(gate)).not.toMatch(asksForCode)
+    expect(code(guard)).not.toMatch(asksForCode)
+    const approve = guard.slice(guard.search(/export async function approveSend\(/))
+    expect(approve.slice(0, approve.search(/\n}\n/))).toMatch(/unlockWithBiometrics\(/)
   })
 })

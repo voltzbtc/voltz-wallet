@@ -1160,7 +1160,9 @@ describe("the review's notes are ReviewNote lines in the footer's order", () => 
 })
 
 // A store's checkout, Bitrefill's through the drawer's gift cards row among them, hands its invoice in as
-// a lightning: link. It stops at the review like any invoice, and only the press pays it.
+// a lightning: link. It stops at the review like any invoice, and only the press pays it. This test
+// enters at the Send route with the link's destination, so the stretch from the link to the route is
+// held by deeplink.test.ts and deeplinkUnderLock.test.tsx, and what follows the route is held here.
 describe('an invoice handed in by a link', () => {
   test('stops at its review and is paid only by the press', async () => {
     jest.mocked(sparkInspectDestination).mockResolvedValue({ kind: 'bolt11' })

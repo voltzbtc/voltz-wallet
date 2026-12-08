@@ -1333,9 +1333,9 @@ describe('what Voltz may owe, from the preview', () => {
       expect(ref.props.children).toBe(charge.reference)
     }
     const lines = text.split('\n')
-    const refused = lines.find(l => l.startsWith('alice@usevoltz.app, 21\u00a0000 sats'))
-    const kept = lines.find(l => l.startsWith('pay.a.com, 150\u00a0000 sats'))
-    const unknown = lines.find(l => l.startsWith('bob@usevoltz.app, 5\u00a0000 sats'))
+    const refused = lines.find(l => l.startsWith('alice@usevoltz.app, 21\u00a0000 sats'))
+    const kept = lines.find(l => l.startsWith('pay.a.com, 150\u00a0000 sats'))
+    const unknown = lines.find(l => l.startsWith('bob@usevoltz.app, 5\u00a0000 sats'))
     expect(refused).toContain('paid, and the purchase was refused')
     expect(kept).toContain('paid, and not delivered')
     // Never said to be paid.
@@ -1360,7 +1360,7 @@ describe('what Voltz may owe, from the preview', () => {
     const text = textOf(screen)
     expect(text).not.toMatch(/owes/i)
     const lines = text.split('\n')
-    for (const subject of ['alice@usevoltz.app, 21 000 sats', 'pay.a.com, 150 000 sats']) {
+    for (const subject of ['alice@usevoltz.app, 21 000 sats', 'pay.a.com, 150 000 sats']) {
       expect(lines.find(l => l.startsWith(subject))).toContain('If these sats have not come back to this wallet')
     }
     const rows = screen.root.findAllByType(MenuRow).filter(n => n.props.label === i18n.t('deleteData.refundSupport'))

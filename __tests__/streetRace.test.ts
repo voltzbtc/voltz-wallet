@@ -1,4 +1,5 @@
 import RNFS from 'react-native-fs'
+import * as Keychain from 'react-native-keychain'
 import { connect } from '@breeztech/breez-sdk-spark-react-native'
 import { __setEmergencyExitLiveForTests } from '../src/wallet/emergencyExit'
 import { StreetCheckNeeded } from '../src/wallet/errors'
@@ -11,13 +12,16 @@ import {
   sparkParseLnurlPay,
   sparkPrepareLnurlPay,
   sparkPrepareSend,
+  sparkRecoverFunds,
   sparkRefundDeposit,
   sparkStreetCheck,
+  sparkStreetCheckExit,
   __forgetNameReadsForTests,
 } from '../src/wallet/spark'
 import { approveSend } from '../src/wallet/streetGuard'
 import { unlockWithBiometrics } from '../src/wallet/biometrics'
 import { getActiveWalletId } from '../src/wallet/walletRegistry'
+import { quoteOf } from './support/exitFixtures'
 import { installKeychainStore, type KeychainStore } from './support/keychainStore'
 
 // Splitting does not get under the limit (I3), also when the confirms run at once: each spend's
@@ -67,6 +71,7 @@ type Sdk = Record<
   | 'lnurlPay'
   | 'refundDeposit'
   | 'listUnclaimedDeposits'
+  | 'recoverFunds'
   | 'listFiatRates'
   | 'listPayments',
   jest.Mock
@@ -246,5 +251,35 @@ describe('two spends confirmed at once, each under the limit and together over i
     expect(await outcome(sparkConfirmSend(a))).toBe('sent')
     expect(await outcome(sparkConfirmSend(b))).toBeInstanceOf(StreetCheckNeeded)
     expect(sdk.sendPayment).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('an exit and a send confirmed at once (I3)', () => {
+  // The exit's ledger note answers only once the send is waiting, so a send decided outside the exit's
+  // turn would read a ledger without the exit and go.
+  it('decides the send with the approved exit already noted', async () => {
+    turnOn()
+    const quote = quoteOf()
+    const check = await sparkStreetCheckExit(quote)
+    const approval = await approveSend(check.ask ? check.key : '', { title: 'Confirm', cancel: 'Cancel' })
+    const b = await prepared(60_000n)
+    let release!: () => void
+    const held = new Promise<void>(resolve => (release = resolve))
+    const write = jest.mocked(Keychain.setGenericPassword).getMockImplementation()!
+    jest.mocked(Keychain.setGenericPassword).mockImplementation(async (username, password, options) => {
+      if (options?.service === LEDGER) {
+        await held
+      }
+      return write(username, password, options)
+    })
+    const exit = outcome(sparkRecoverFunds(quote, undefined, { approval: approval ?? undefined }))
+    const send = outcome(sparkConfirmSend(b))
+    await new Promise(resolve => setTimeout(resolve, 20))
+    release()
+    expect(await exit).toBe('sent')
+    expect(await send).toBeInstanceOf(StreetCheckNeeded)
+    expect(sdk.recoverFunds).toHaveBeenCalledTimes(1)
+    expect(sdk.sendPayment).not.toHaveBeenCalled()
+    expect(ledgerSats()).toEqual([100_000])
   })
 })

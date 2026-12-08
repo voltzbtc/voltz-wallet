@@ -54,7 +54,7 @@ jest.mock('../src/components/WalletList', () => ({
   },
 }))
 
-const NAMES: Record<string, string> = { 'fp-a': 'Main', 'fp-b': 'Savings', 'fp-d': 'Daily' }
+const NAMES: Record<string, string> = { 'fp-a': 'Main', 'fp-b': 'Savings', 'fp-d': 'Daily', 'fp-e': 'Daily' }
 jest.mock('../src/wallet/walletMeta', () => ({
   loadWalletMeta: jest.fn(async (fp: string) => ({ name: NAMES[fp] })),
 }))
@@ -300,7 +300,7 @@ describe('turning the decoy on', () => {
     expect(texts(t)).toEqual(
       expect.arrayContaining([
         'Decoy PIN is on',
-        'At the lock, it opens Voltz with only Daily. Your PIN opens everything, as before.',
+        'At the lock, it opens Voltz with only Daily (fp-d). Your PIN opens everything, as before.',
         'Biometrics no longer open the app. Type a PIN at the lock.',
         'Notifications stop showing amounts, for every wallet.',
         'Forgot PIN still erases every wallet on this phone.',
@@ -308,6 +308,24 @@ describe('turning the decoy on', () => {
     )
     await pressButton(t, 'Done')
     expect(mockGoBack).toHaveBeenCalledTimes(1)
+  })
+
+  // A listed wallet with no seed on this phone (a backup carried to a new one) would only be refused at
+  // the last step, with a Try again that never passes, so it is not offered. A seed read that fails is
+  // not an absent seed, and that wallet is offered.
+  test('offers only wallets whose seed is on this phone, and keeps one whose seed could not be read', async () => {
+    store.entries.delete(`com.voltz.wallet.seed.${B.id}`)
+    store.fail(`com.voltz.wallet.seed.${D.id}`, 'has')
+    await render(<DecoyTurnOnScreen />)
+    expect(mockList!.rows.map(r => r.id)).toEqual([A.id, D.id])
+  })
+
+  test('with two wallets listed and one seed on this phone, the one is offered rather than Add wallet', async () => {
+    await list(A, B)
+    store.entries.delete(`com.voltz.wallet.seed.${B.id}`)
+    const t = await render(<DecoyTurnOnScreen />)
+    expect(t.root.findAllByType(Notice)).toHaveLength(0)
+    expect(mockList!.rows.map(r => r.id)).toEqual([A.id])
   })
 
   test('with one wallet, it asks for a second and offers Add wallet (D3)', async () => {
@@ -346,7 +364,7 @@ describe('the decoy settings', () => {
     expect(rowLabels(t)).toEqual(['Wallet it opens', 'Change decoy PIN', 'Turn off decoy PIN'])
     expect(t.root.findAllByType(MenuRow)[0].props.value).toBe('Daily')
     expect(texts(t)).toContain(
-      'At the lock, the decoy PIN opens Voltz with only Daily. Changing anything here asks for your PIN.',
+      'At the lock, the decoy PIN opens Voltz with only Daily (fp-d). Changing anything here asks for your PIN.',
     )
     await pressRow(t, 'Turn off decoy PIN')
     expect(question(t)).toMatchObject({
@@ -363,6 +381,33 @@ describe('the decoy settings', () => {
     await typePin(off, REAL)
     expect(store.entries.has(DECOY)).toBe(false)
     expect(mockPopTo).toHaveBeenCalledWith('PinSettings')
+  })
+
+  test('another wallet offers only wallets whose seed is on this phone', async () => {
+    store.entries.delete(`com.voltz.wallet.seed.${A.id}`)
+    await render(<DecoyWalletScreen />)
+    expect(mockList!.rows.map(r => r.id)).toEqual([B.id, D.id])
+  })
+
+  // Two wallets may share a name, so the sentence carries the id the drawer shows, in the language's
+  // own parentheses, and says the name alone when the list no longer names the wallet.
+  test('the caption tells two wallets of one name apart by their id', async () => {
+    await list(A, B, D, { id: 'w_e', fingerprint: 'fp-e' })
+    withDecoy('w_e')
+    const t = await render(<DecoyPinScreen />)
+    expect(t.root.findAllByType(MenuRow)[0].props.value).toBe('Daily')
+    expect(texts(t)).toContain(
+      'At the lock, the decoy PIN opens Voltz with only Daily (fp-e). Changing anything here asks for your PIN.',
+    )
+    await i18n.changeLanguage('ja')
+    expect(i18n.t('decoy.walletWithId', { name: 'Daily', id: 'fp-e' })).toBe('Daily（fp-e）')
+    await i18n.changeLanguage('en-US')
+
+    await list(A, B)
+    const gone = await render(<DecoyPinScreen />)
+    expect(texts(gone)).toContain(
+      `At the lock, the decoy PIN opens Voltz with only ${i18n.t('drawer.walletName')}. Changing anything here asks for your PIN.`,
+    )
   })
 
   test('another wallet keeps the decoy PIN and asks the real PIN first', async () => {

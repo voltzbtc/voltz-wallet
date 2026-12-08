@@ -18,7 +18,15 @@ import { resolveDisplayCurrency } from '../wallet/fiatDisplay'
 import { resolveDefaultFiat } from '../wallet/deviceLocale'
 import { getActiveWalletId } from '../wallet/walletRegistry'
 import { PRIMARY_ID } from '../wallet/seed'
-import { ChargeModeHeldByExit, chargeModeHeld, startChargeMode } from '../wallet/merchantMode'
+import { ChargeModeHeldByExit, startChargeMode } from '../wallet/merchantMode'
+import { exitHoldOnSigner, type SendHold } from '../wallet/exitHold'
+
+// The active wallet's exit, as startChargeMode asks it. A read that fails or never answers is 'unread',
+// which holds the start as an exit does and is never shown as one.
+const readHold = (): Promise<SendHold> =>
+  getActiveWalletId()
+    .then(id => exitHoldOnSigner(id ?? PRIMARY_ID))
+    .catch((): SendHold => 'unread')
 
 // What turning charge mode on means, read before the phone is handed over, and its one way on. Once
 // the mode starts, App takes the navigator down for the charge screen (App.tsx, onChargeModeChanged),
@@ -28,8 +36,8 @@ export function MerchantIntroScreen(): React.JSX.Element {
   const { accent } = useAccent()
   const styles = useStyles()
   const [currency, setCurrency] = useState<string>(() => resolveDefaultFiat(i18n.language))
-  // Null while the wallet's exit is read; a read that fails holds the start, as an unreadable plan does.
-  const [held, setHeld] = useState<boolean | null>(null)
+  // Null while the wallet's exit is read; only 'none' lets the start through.
+  const [hold, setHold] = useState<SendHold | null>(null)
   const [starting, setStarting] = useState(false)
   const [failed, setFailed] = useState(false)
 
@@ -46,10 +54,7 @@ export function MerchantIntroScreen(): React.JSX.Element {
   useFocusEffect(
     useCallback(() => {
       let live = true
-      getActiveWalletId()
-        .then(id => chargeModeHeld(id ?? PRIMARY_ID))
-        .catch(() => true)
-        .then(answer => live && setHeld(answer))
+      readHold().then(answer => live && setHold(answer))
       return () => {
         live = false
       }
@@ -63,7 +68,8 @@ export function MerchantIntroScreen(): React.JSX.Element {
       await startChargeMode((await getActiveWalletId()) ?? PRIMARY_ID)
     } catch (err) {
       if (err instanceof ChargeModeHeldByExit) {
-        setHeld(true)
+        // The refusal does not say whether an exit is alive or its plan unread, so the notice reads again.
+        setHold(await readHold())
       } else {
         console.warn(`charge mode not started: ${(err as Error)?.message ?? String(err)}`)
         setFailed(true)
@@ -84,12 +90,12 @@ export function MerchantIntroScreen(): React.JSX.Element {
       layout="padded"
       footer={
         <View style={styles.footer}>
-          {held ? (
+          {hold === 'exit' || hold === 'unread' ? (
             <Notice>
-              <Txt role="caption">{t('merchant.exitHeld')}</Txt>
+              <Txt role="caption">{t(hold === 'exit' ? 'merchant.exitHeld' : 'merchant.exitUnknown')}</Txt>
             </Notice>
           ) : (
-            <GradientButton label={t('merchant.start')} disabled={held !== false} loading={starting} onPress={start} />
+            <GradientButton label={t('merchant.start')} disabled={hold !== 'none'} loading={starting} onPress={start} />
           )}
         </View>
       }>

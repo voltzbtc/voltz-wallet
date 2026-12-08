@@ -12,7 +12,7 @@ import {
 import { chainDisplayName } from '../wallet/crossChain'
 import { USDB } from '../wallet/tokens'
 import { classifyWalletError, walletErrorKey } from '../wallet/errors'
-import { formatSats, parseConvertAmount } from '../wallet/amount'
+import { withUnit, formatSats, parseConvertAmount } from '../wallet/amount'
 import { formatBaseUnitsExact, fromBaseUnits, roundBaseUnits, toBaseUnitsExact } from '../wallet/sparkConvert'
 import { loadLastReceiveRoute, saveLastReceiveRoute } from '../wallet/settings'
 import { useAccent, useDollarMode } from '../wallet/dollarMode'
@@ -158,9 +158,12 @@ export function StableReceivePanel({ coin, onShareable, heldAtPress }: Props): R
           ? t('receive.routePlaces')
           : target.min !== undefined && base < target.min
           ? t('receive.belowMin', {
-              min: `${localizeAmount(
-                formatBaseUnitsExact(roundBaseUnits(target.min, target.decimals, 2, 'up'), target.decimals),
-              )} ${target.asset}`,
+              min: withUnit(
+                localizeAmount(
+                  formatBaseUnitsExact(roundBaseUnits(target.min, target.decimals, 2, 'up'), target.decimals),
+                ),
+                target.asset,
+              ),
             })
           : null
       if (refusal === null) {
@@ -294,8 +297,8 @@ export function StableReceivePanel({ coin, onShareable, heldAtPress }: Props): R
   const remaining = quote ? quote.expiresAtMs - now : 0
   const received = quote
     ? quote.landing === 'usdb'
-      ? `${localizeAmount(fromBaseUnits(Math.round(quote.receiveAmount * 100), 2))} ${USDB.ticker}`
-      : `${formatSats(quote.receiveAmount)} ${t('common.sats')}`
+      ? withUnit(localizeAmount(fromBaseUnits(Math.round(quote.receiveAmount * 100), 2)), USDB.ticker)
+      : withUnit(formatSats(quote.receiveAmount), t('common.sats'))
     : ''
 
   if (routesFailed) {
@@ -362,7 +365,7 @@ export function StableReceivePanel({ coin, onShareable, heldAtPress }: Props): R
           <TabIcon name={amount ? 'edit' : 'plus'} color={accent} size={18} />
           <Figure role="bodyBold" tone="accent">
             {amount
-              ? `${localizeAmount(amount)} ${route.asset}`
+              ? withUnit(localizeAmount(amount), route.asset)
               : t('receive.amountToken', { ticker: route.asset })}
           </Figure>
         </Touch>
@@ -428,7 +431,7 @@ export function StableReceivePanel({ coin, onShareable, heldAtPress }: Props): R
                 style={[styles.line, styles.divider]}>
                 <Row gap="xs" style={styles.figureRow}>
                   <Figure role="caption" tabular>
-                    {`${localizeAmount(quote.sendAmount)} ${quote.asset}`}
+                    {withUnit(localizeAmount(quote.sendAmount), quote.asset)}
                   </Figure>
                   <TabIcon
                     name={copied === 'amount' ? 'check' : 'copy'}

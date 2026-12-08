@@ -2100,7 +2100,7 @@ exports[`what the screens draw Recovery phrase, past its gate 1`] = `
               "width": 44,
             },
             {
-              "backgroundColor": "hsl(300, 55%, 45%)",
+              "backgroundColor": "hsl(300, 55%, 38%)",
             },
           ]
         }

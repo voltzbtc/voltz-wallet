@@ -10,7 +10,7 @@ import { ErrorBox } from './ErrorBox'
 import { Notice } from './Notice'
 import { TabIcon } from './TabIcon'
 import { useSyncRefresh } from '../hooks/useSyncRefresh'
-import { exportStatus, historyCsv, historyCsvName } from '../wallet/historyCsv'
+import { exportedRowCount, exportStatus, historyCsv, historyCsvName } from '../wallet/historyCsv'
 import type { HistoryItem } from '../wallet/payment'
 import { shareCsvFile } from '../wallet/addressCard'
 import { sparkReadHistoryForExport } from '../wallet/spark'
@@ -81,7 +81,7 @@ export function HistoryExportSheet({ visible, onClose }: Props): React.JSX.Eleme
       const complete = answer.items.filter(item => exportStatus(item) === 'complete')
       setRows(complete)
       setPending(answer.items.filter(item => exportStatus(item) === 'pending').length)
-      setPhase(complete.length > 0 ? 'ready' : 'empty')
+      setPhase(exportedRowCount(complete) > 0 ? 'ready' : 'empty')
     } catch (err) {
       if (mine === turn.current) {
         console.warn(`history export read failed: ${(err as Error | null)?.name ?? 'unknown'}`)
@@ -150,7 +150,7 @@ export function HistoryExportSheet({ visible, onClose }: Props): React.JSX.Eleme
           <FigureRow label={t('history.export.completed')} style={listRow}>
             {counted ? (
               <Txt role="bodyStrong" tabular>
-                {new Intl.NumberFormat(i18n.language).format(rows.length)}
+                {new Intl.NumberFormat(i18n.language).format(exportedRowCount(rows))}
               </Txt>
             ) : (
               <Skeleton width={64} height={font.leading.base} borderRadius={radius.full} />
@@ -162,7 +162,12 @@ export function HistoryExportSheet({ visible, onClose }: Props): React.JSX.Eleme
             {phase === 'reading' ? (
               <Skeleton width={64} height={font.leading.base} borderRadius={radius.full} />
             ) : (
-              <Txt role="bodyStrong">{t('history.export.pending', { count: pending })}</Txt>
+              <Txt role="bodyStrong">
+                {t('history.export.pending', {
+                  count: pending,
+                  formatted: new Intl.NumberFormat(i18n.language).format(pending),
+                })}
+              </Txt>
             )}
           </FigureRow>
         )}

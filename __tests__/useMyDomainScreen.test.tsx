@@ -16,7 +16,7 @@ import {
 } from '../src/wallet/domainOnboard'
 import { sparkConfirmSend, sparkGetBalanceSat, sparkPrepareSend, sparkSyncedBalanceSat } from '../src/wallet/spark'
 import { formatSats } from '../src/wallet/amount'
-import { SpendHeldByExit } from '../src/wallet/errors'
+import { SpendHeldByExit, SpendNotNoted, StreetCheckNeeded } from '../src/wallet/errors'
 import { setDomainFor } from '../src/wallet/lnurlDomainPref'
 import { getActiveWalletId } from '../src/wallet/walletRegistry'
 
@@ -289,7 +289,7 @@ it('quotes, pays and only then shows the steps', async () => {
     press(tree, 'Continue')
   })
   await settle(tree)
-  expect(texts(tree)).toContain(`${formatSats(199_800)} sats`)
+  expect(texts(tree)).toContain(`${formatSats(199_800)} sats`)
 
   await ReactTestRenderer.act(async () => {
     press(tree, 'Pay')
@@ -1005,7 +1005,7 @@ describe('money already sent', () => {
     expect(shown).toContain('Check again')
     expect(shown).not.toContain('New price')
     // Nothing on screen offers to charge again, the price included.
-    expect(shown).not.toContain(`${formatSats(199_800)} sats`)
+    expect(shown).not.toContain(`${formatSats(199_800)} sats`)
 
     await ReactTestRenderer.act(async () => {
       press(tree, 'Check again')
@@ -1054,7 +1054,7 @@ describe('money already sent', () => {
     expect(await RNFS.exists(FILE)).toBe(false)
     const afterFailing = texts(tree)
     expect(afterFailing).not.toContain('Check again')
-    expect(afterFailing).toContain(`${formatSats(199_800)} sats`)
+    expect(afterFailing).toContain(`${formatSats(199_800)} sats`)
 
     // And the next press buys the domain rather than asking after a payment that never happened.
     confirm.mockResolvedValue(GRANTED)
@@ -1097,7 +1097,7 @@ describe('money already sent', () => {
       press(reopened, 'Continue')
     })
     await settle(reopened)
-    expect(texts(reopened)).toContain(`${formatSats(199_800)} sats`)
+    expect(texts(reopened)).toContain(`${formatSats(199_800)} sats`)
     expect(confirm).not.toHaveBeenCalled()
   })
 
@@ -1125,7 +1125,7 @@ describe('money already sent', () => {
       press(reopened, 'Continue')
     })
     await settle(reopened)
-    expect(texts(reopened)).toContain(`${formatSats(199_800)} sats`)
+    expect(texts(reopened)).toContain(`${formatSats(199_800)} sats`)
   })
 
   // The slot can change hands while the send is being prepared: the recovery sweep files a proof for
@@ -1149,7 +1149,7 @@ describe('money already sent', () => {
     const shown = texts(tree)
     expect(shown).toContain('pay.other.com.br')
     expect(shown).toContain('Check again')
-    expect(shown).not.toContain(`${formatSats(199_800)} sats`)
+    expect(shown).not.toContain(`${formatSats(199_800)} sats`)
   })
 
   // Two presses can land in one tick, before the button has re-rendered as busy, and each carries a
@@ -1210,7 +1210,7 @@ describe('money already sent', () => {
     expect(await real.loadPendingPurchase()).toMatchObject({ reference: 'ref-1' })
     const shown = texts(tree)
     expect(shown).toContain('Check again')
-    expect(shown).not.toContain(`${formatSats(199_800)} sats`)
+    expect(shown).not.toContain(`${formatSats(199_800)} sats`)
 
     // And the one press left finishes that payment rather than minting anything.
     confirm.mockResolvedValue(null)
@@ -1242,7 +1242,7 @@ describe('money already sent', () => {
     const shown = texts(tree)
     expect(shown.join(' ')).toContain('did not go through')
     expect(shown).not.toContain('Check again')
-    expect(shown).toContain(`${formatSats(199_800)} sats`)
+    expect(shown).toContain(`${formatSats(199_800)} sats`)
   })
 
   // spark.ts refuses before the SDK while an exit holds the wallet, so nothing was dispatched: the
@@ -1265,6 +1265,39 @@ describe('money already sent', () => {
     expect(shown).not.toContain('Check again')
   })
 
+  // Street protection refuses in spark.ts before the SDK as well, so nothing was dispatched: the proof
+  // goes and the price stays on offer, rather than a wait for a payment that never left.
+  it('drops the proof and says why when street protection refuses the send', async () => {
+    ;(sparkConfirmSend as jest.Mock).mockRejectedValueOnce(new StreetCheckNeeded('over'))
+    const tree = await atThePayment()
+    await ReactTestRenderer.act(async () => {
+      press(tree, 'Pay')
+    })
+    await settle(tree)
+
+    expect(await RNFS.exists(FILE)).toBe(false)
+    expect(confirm).not.toHaveBeenCalled()
+    const shown = texts(tree)
+    expect(shown).toContain(i18n.t('errors.streetCheck'))
+    expect(shown).not.toContain('Check again')
+  })
+
+  // Its ledger note is written before the SDK too, so a note that failed dispatched nothing either.
+  it('drops the proof when the street ledger note failed', async () => {
+    ;(sparkConfirmSend as jest.Mock).mockRejectedValueOnce(new SpendNotNoted(new Error('keychain set failed')))
+    const tree = await atThePayment()
+    await ReactTestRenderer.act(async () => {
+      press(tree, 'Pay')
+    })
+    await settle(tree)
+
+    expect(await RNFS.exists(FILE)).toBe(false)
+    expect(confirm).not.toHaveBeenCalled()
+    const shown = texts(tree)
+    expect(shown).toContain(i18n.t('useDomain.payFailed'))
+    expect(shown).not.toContain('Check again')
+  })
+
   // Refused because the invoice is the wallet's own, which the gateway can mint against a treasury
   // sharing the key. Decided before anything is dispatched, exactly like too little balance.
   it('offers the price again when the send refused an invoice of its own', async () => {
@@ -1282,7 +1315,7 @@ describe('money already sent', () => {
     const shown = texts(tree)
     expect(shown.join(' ')).toContain('did not go through')
     expect(shown).not.toContain('Check again')
-    expect(shown).toContain(`${formatSats(199_800)} sats`)
+    expect(shown).toContain(`${formatSats(199_800)} sats`)
   })
 
   // The hold and the invoice lapse together, and a send dispatched a moment late is refused rather
@@ -1305,7 +1338,7 @@ describe('money already sent', () => {
     expect(shown).toContain(i18n.t('useDomain.requote'))
     expect(shown).not.toContain(i18n.t('useDomain.pay'))
     expect(shown).not.toContain('Check again')
-    expect(shown).toContain(`${formatSats(199_800)} sats`)
+    expect(shown).toContain(`${formatSats(199_800)} sats`)
   })
 
   // The slot can change hands after the record is promoted, since the recovery sweep files a proof
@@ -1330,7 +1363,7 @@ describe('money already sent', () => {
     const shown = texts(tree)
     expect(shown).toContain('pay.other.com.br')
     expect(shown).toContain('Check again')
-    expect(shown).not.toContain(`${formatSats(199_800)} sats`)
+    expect(shown).not.toContain(`${formatSats(199_800)} sats`)
   })
 
   // A refusal the classifier cannot place says nothing about whether the money left. Dropping the
@@ -1351,7 +1384,7 @@ describe('money already sent', () => {
     expect(await real.loadPendingPurchase()).toMatchObject({ reference: 'ref-1' })
     const shown = texts(tree)
     expect(shown).toContain('Check again')
-    expect(shown).not.toContain(`${formatSats(199_800)} sats`)
+    expect(shown).not.toContain(`${formatSats(199_800)} sats`)
   })
 
   // A payment can reach the slot while a price sits on screen, since the recovery on the Home screen
@@ -1433,7 +1466,7 @@ describe('money already sent', () => {
       press(tree, 'Continue')
     })
     await settle(tree)
-    expect(texts(tree)).toContain(`${formatSats(199_800)} sats`)
+    expect(texts(tree)).toContain(`${formatSats(199_800)} sats`)
 
     // The other wallet's proof is still on disk for it to finish.
     mockActive.id = 'wallet-a'
@@ -1716,7 +1749,7 @@ describe('money already sent', () => {
       expect(shown).not.toContain(recover.boughtBeforeNameBody!)
       expect(shown).not.toContain('Waiting for it to be seen')
       expect(shown).not.toContain('Check again')
-      expect(shown).not.toContain(`${formatSats(199_800)} sats`)
+      expect(shown).not.toContain(`${formatSats(199_800)} sats`)
     }
 
     // The proof an owed answer keeps, and none at all, not even on file, for one that owes nothing.
@@ -2378,7 +2411,7 @@ describe('money already sent', () => {
         it('a Pay whose proof the sweep gives up before it asks sends nothing and leaves no price', async () => {
           await real.clearPendingPurchase('ref-1')
           const tree = await atThePayment()
-          expect(texts(tree).join(' ')).toContain(`${formatSats(199_800)} sats`)
+          expect(texts(tree).join(' ')).toContain(`${formatSats(199_800)} sats`)
           const letIdentity = holdIdentity()
           await ReactTestRenderer.act(async () => {
             press(tree, 'Pay')
@@ -2389,7 +2422,7 @@ describe('money already sent', () => {
           await letIdentity()
           await settle(tree)
           expectForm(tree)
-          expect(texts(tree).join(' ')).not.toContain(`${formatSats(199_800)} sats`)
+          expect(texts(tree).join(' ')).not.toContain(`${formatSats(199_800)} sats`)
           expect(confirm).toHaveBeenCalledTimes(1)
         })
 
@@ -2407,7 +2440,7 @@ describe('money already sent', () => {
               press(tree, 'Continue')
             })
             await settle(tree)
-            expect(texts(tree).join(' ')).toContain(`${formatSats(199_800)} sats`)
+            expect(texts(tree).join(' ')).toContain(`${formatSats(199_800)} sats`)
             return tree
           }
           // The sweep gives the proof up while the question reads the wallet, so no confirmation for it
@@ -2590,7 +2623,7 @@ describe('money already sent', () => {
           const shownNow = texts(tree).join(' ')
           expect(shownNow).toContain(recover.recordUnread!)
           expect(shownNow).not.toContain('What is your domain?')
-          expect(shownNow).not.toContain(`${formatSats(199_800)} sats`)
+          expect(shownNow).not.toContain(`${formatSats(199_800)} sats`)
           expect(quote).toHaveBeenCalledTimes(1)
           expect(confirm).toHaveBeenCalledTimes(confirms)
           expect(await RNFS.exists(FILE)).toBe(true)
@@ -2663,7 +2696,7 @@ describe('money already sent', () => {
             }
             expect(shownNow).not.toContain('What is your domain?')
             expect(shownNow).not.toContain(LATER)
-            expect(shownNow).not.toContain(`${formatSats(199_800)} sats`)
+            expect(shownNow).not.toContain(`${formatSats(199_800)} sats`)
           }
 
           it('a screen left open shows the DNS steps once the sweep delivers its year', async () => {
@@ -2799,7 +2832,7 @@ describe('money already sent', () => {
         expect(shown).toContain(otherLine())
         expect(shown).toContain('pay.other.com.br')
         expect(shown).toContain('Check again')
-        expect(shown).not.toContain(`${formatSats(199_800)} sats`)
+        expect(shown).not.toContain(`${formatSats(199_800)} sats`)
         expect(await real.loadPendingPurchase()).toMatchObject({ reference: 'ref-9' })
       })
     }
@@ -2852,7 +2885,7 @@ describe('money already sent', () => {
       expect(shown).not.toContain('Waiting for it to be seen')
       expect(shown).not.toContain('Check again')
       expect(shown).not.toContain('completes it')
-      expect(shown).not.toContain(`${formatSats(199_800)} sats`)
+      expect(shown).not.toContain(`${formatSats(199_800)} sats`)
     }
 
     it('after paying, sends the buyer to a person and keeps the proof', async () => {
@@ -2876,7 +2909,7 @@ describe('money already sent', () => {
       const tree = await render()
       await settle(tree)
       expect(texts(tree).join(' ')).not.toContain('Waiting for it to be seen')
-      expect(texts(tree).join(' ')).not.toContain(`${formatSats(199_800)} sats`)
+      expect(texts(tree).join(' ')).not.toContain(`${formatSats(199_800)} sats`)
 
       await ReactTestRenderer.act(async () => {
         answer(refusal(true))

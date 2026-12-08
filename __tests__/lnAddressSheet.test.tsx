@@ -194,7 +194,7 @@ test('shows the price, then registers once it is paid', async () => {
   expect(texts(tree).join(' ')).toContain('Available')
 
   await press(tree, 'See the price')
-  expect(texts(tree).join(' ')).toContain(`alice costs ${formatSats(19_800)} sats`)
+  expect(texts(tree).join(' ')).toContain(`alice costs ${formatSats(19_800)} sats`)
   // Above Pay, the sats rail's way to cancel, which is the one that gives the sats back.
   expect(texts(tree)).toContain(en.withdrawal.payLineSats)
   expect(texts(tree)).not.toContain(en.withdrawal.payLineApple)
@@ -289,7 +289,7 @@ test.each([['exit', 'exitHeld'] as const, ['unread', 'exitHeldUnread'] as const]
     const shown = texts(tree).join(' ')
     expect(shown).toContain(i18n.t(walletErrorKey(code)))
     // Nothing left, so the quote stays on screen, unpaid, for when the exit is over.
-    expect(shown).toContain(`alice costs ${formatSats(19_800)} sats`)
+    expect(shown).toContain(`alice costs ${formatSats(19_800)} sats`)
     expect(sparkRegisterLnAddress).not.toHaveBeenCalled()
     expect(await purchase.loadPending('name')).toBeNull()
   },

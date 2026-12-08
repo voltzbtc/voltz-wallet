@@ -12,7 +12,7 @@ writer.
   another one, so the editor is never a Modal of its own.
 - Save trims the text and keeps it. An empty text removes the note. A note holds at most 280
   characters, counted in code points (`Array.from`), so an emoji counts once; the editor cuts what is
-  typed past the limit.
+  typed past the limit, never inside a joined emoji, a base with its marks or a flag (`capNote`).
 - A note takes the title of its payment's row in History and on the asset screen, in up to two lines.
   The direction stays in the badge and the amount's sign, and the row's title carries an
   accessibility label with the direction and the note together.
@@ -41,7 +41,9 @@ writer.
 the session's active wallet (`getActiveWalletId`). The detail reads and writes through
 `sparkNotesWalletId`, which answers the same wallet or null. In the decoy session, with the SDK still
 on the wallet before it, nothing of that wallet's notes is read or written. A note read that fails
-leaves the rows without notes and never fails the list.
+leaves the rows without notes and never fails the list. The history export reads them through
+`exportNotesFor` instead, which rejects on a read the platform refuses, so the export fails rather than
+make a file without its notes.
 
 ## What never happens
 

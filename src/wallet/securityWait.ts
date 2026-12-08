@@ -134,8 +134,8 @@ function sameBoot(record: Record, clock: { ms: number; boot: string }, wall: num
 // the platform names its boots, the wall clock can only choose between those two, neither of which
 // opens; where it names none, it can also keep the record (sameBoot). A record read past its window is
 // removed, so no later boot finds it.
-async function phaseNow(): Promise<WaitPhase> {
-  const waitMs = await securityWaitMs()
+async function phaseNow(waitMs?: number): Promise<WaitPhase> {
+  waitMs ??= await securityWaitMs()
   const stored = await Keychain.getGenericPassword({ service: WAIT })
   const record = stored === false ? null : parse(stored.password)
   if (record === null) {
@@ -166,13 +166,15 @@ async function phaseNow(): Promise<WaitPhase> {
 }
 
 export function readWait(): Promise<WaitPhase> {
-  return inTurn(phaseNow)
+  return inTurn(() => phaseNow())
 }
 
-// Begins a wait only when none runs or is open, so a tap never begins one again or shortens one.
+// Begins a wait only when none runs or is open, so a tap never begins one again or shortens one. The
+// setting is read once, so the length shown is the one the phase was decided with.
 export function startWait(): Promise<WaitPhase> {
   return inTurn(async () => {
-    const now = await phaseNow()
+    const waitMs = await securityWaitMs()
+    const now = await phaseNow(waitMs)
     if (now.phase !== 'none') {
       return now
     }
@@ -181,7 +183,7 @@ export function startWait(): Promise<WaitPhase> {
       throw new ClockUnreadable()
     }
     await write({ boot: clock.boot, at: clock.ms, wall: Date.now(), restarted: false })
-    return { phase: 'running', leftMs: await securityWaitMs(), restarted: false }
+    return { phase: 'running', leftMs: waitMs, restarted: false }
   })
 }
 

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { classifyWalletError, walletErrorKey } from '../wallet/errors'
+import { SpendNotNoted, classifyWalletError, walletErrorKey } from '../wallet/errors'
 import { AccessibilityInfo, Share, View } from 'react-native'
 import { useRoute, type RouteProp } from '@react-navigation/native'
 import { useTranslation } from 'react-i18next'
@@ -976,10 +976,17 @@ export function UseMyDomainScreen(): React.JSX.Element {
       // survives a send that never happened and tells the buyer their money is on its way while it is
       // still theirs, which is worse than a lock out because they stop trying.
       const code = classifyWalletError(err)
-      // An exit's hold is decided before anything is dispatched too, refused in spark.ts ahead of the SDK.
-      if (code === 'exitHeld' || code === 'exitHeldUnread') {
+      // An exit's hold and street protection are decided before anything is dispatched too, refused in
+      // spark.ts ahead of the SDK.
+      if (code === 'exitHeld' || code === 'exitHeldUnread' || code === 'streetCheck') {
         await clearPendingPurchase(quote.reference, payer)
         setError(t(walletErrorKey(code)))
+        return
+      }
+      // So is the street ledger note, written before the SDK is called, so one that failed sent nothing.
+      if (err instanceof SpendNotNoted) {
+        await clearPendingPurchase(quote.reference, payer)
+        setError(t('useDomain.payFailed'))
         return
       }
       if (code === 'insufficientFunds' || code === 'selfPayment' || code === 'expiredInvoice') {

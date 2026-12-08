@@ -1,7 +1,7 @@
 import { sha256 } from '@noble/hashes/sha2.js'
 import { create } from 'qrcode'
 import { bytesToHex, hexToBytes } from '@noble/hashes/utils.js'
-import { formatSats } from './amount'
+import { withUnit, formatSats } from './amount'
 import { localizeAmount } from './fiat'
 import { formatDate, formatTime, type DateTimePrefs } from './history'
 import type { HistoryItem } from './payment'
@@ -83,7 +83,7 @@ function amountText(item: HistoryItem, t: Translate): string | null {
     return t('home.sats', { amount: formatSats(item.amountSat) })
   }
   const token = knownToken(item.asset.assetId)
-  return token ? `${localizeAmount(item.asset.amount)} ${token.ticker}` : null
+  return token ? withUnit(localizeAmount(item.asset.amount), token.ticker) : null
 }
 
 // A fee is stated only on a send, only above zero, and in the unit it was charged in. A token fee the
@@ -94,7 +94,7 @@ function feeText(item: HistoryItem, t: Translate): string | null {
   }
   if (item.asset) {
     const token = knownToken(item.asset.assetId)
-    return token && item.asset.fee !== undefined ? `${localizeAmount(item.asset.fee)} ${token.ticker}` : null
+    return token && item.asset.fee !== undefined ? withUnit(localizeAmount(item.asset.fee), token.ticker) : null
   }
   return item.feesSat > 0 ? t('home.sats', { amount: formatSats(item.feesSat) }) : null
 }

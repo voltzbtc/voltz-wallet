@@ -251,12 +251,12 @@ test('an 18-place network floor is held to its last base unit', async () => {
   jest.mocked(sparkListReceiveRoutes).mockResolvedValue([BSC])
   const tree = await openStable('USDC')
   await openAmount(tree)
-  expect(texts(tree)).toContain('Minimum 5.01 USDC')
+  expect(texts(tree)).toContain('Minimum 5.01 USDC')
 
   await press(tree, '5')
   await press(tree, 'Confirm')
   expect(sparkReceiveStable).not.toHaveBeenCalled()
-  expect(texts(tree)).toContain('The minimum is 5.01 USDC')
+  expect(texts(tree)).toContain('The minimum is 5.01 USDC')
 
   for (const key of '.01') {
     await press(tree, key)
@@ -306,7 +306,7 @@ test('a quote shows exactly what to send, where, and copies the bare address', a
   expect(tree.root.findByType(QRCode).props.value).toBe(quote().qr)
   const shown = texts(tree)
   expect(shown).toContain('Exact amount to send')
-  expect(shown).toContain('50.21 USDC')
+  expect(shown).toContain('50.21 USDC')
   // One 0x address exists on every EVM chain, and a coin sent on the wrong one may be lost.
   expect(shown).toContain('Send only USDC on the Base network')
   expect(shown).toContain('Single-use address, valid for this payment only')
@@ -341,7 +341,7 @@ test('the exact amount stays readable to a screen reader and copies on its own',
 
   const line = tree.root
     .findAll(n => typeof n.props.onPress === 'function' && typeof n.props.accessibilityLabel === 'string')
-    .find(n => n.props.accessibilityLabel.includes('Send exactly 50.21 USDC on Base'))
+    .find(n => n.props.accessibilityLabel.includes('Send exactly 50.21 USDC on Base'))
   expect(line).toBeDefined()
   await ReactTestRenderer.act(async () => {
     line?.props.onPress()
@@ -360,12 +360,12 @@ test('in Portuguese the amount to send reads a comma and still copies with a dot
     await i18n.changeLanguage('pt-BR')
   })
   try {
-    expect(texts(tree)).toContain('50,21 USDC')
+    expect(texts(tree)).toContain('50,21 USDC')
     // The typed amount on the edit link, next to the keypad that drew it with a comma.
-    expect(texts(tree)).toContain('25,5 USDC')
+    expect(texts(tree)).toContain('25,5 USDC')
     const line = tree.root
       .findAll(n => typeof n.props.onPress === 'function' && typeof n.props.accessibilityLabel === 'string')
-      .find(n => n.props.accessibilityLabel.includes('50,21 USDC'))
+      .find(n => n.props.accessibilityLabel.includes('50,21 USDC'))
     expect(line).toBeDefined()
     await ReactTestRenderer.act(async () => {
       line?.props.onPress()
@@ -385,7 +385,7 @@ test('what lands follows the dollar wallet', async () => {
   await enterAmount(tree, 50)
 
   expect(sparkListReceiveRoutes).toHaveBeenCalledWith(true)
-  expect(texts(tree)).toContain('49.99 USDB')
+  expect(texts(tree)).toContain('49.99 USDB')
 })
 
 test('a bitcoin landing reads in sats', async () => {
@@ -632,7 +632,7 @@ describe('the quote rows at large text', () => {
     const rows = tree.root.findAllByType(FigureRow)
     expect(rows.map(row => row.props.label)).toEqual(labels)
     const quoteFigures = rows.slice(0, 2).flatMap(row => figuresIn(row))
-    expect(quoteFigures.map(textOf)).toEqual(['50.21 USDC', expect.stringMatching(/^≈ /)])
+    expect(quoteFigures.map(textOf)).toEqual(['50.21 USDC', expect.stringMatching(/^≈ /)])
     expect(figuresHeldOut(rows[0]).concat(figuresHeldOut(rows[1]))).toEqual([])
   })
 
@@ -717,7 +717,7 @@ describe('an amount carried to another route', () => {
     await enterAmount(tree, '1.0000001')
     await chooseNetwork(tree, ETH_USDC.id)
 
-    await reopenAmount(tree, '1.0000001 USDC')
+    await reopenAmount(tree, '1.0000001 USDC')
 
     expect(openSheet(tree)?.props.initial).toBe('')
   })
@@ -728,7 +728,7 @@ describe('an amount carried to another route', () => {
     await enterAmount(tree, 5)
     await chooseNetwork(tree, HIGH_USDT.id)
 
-    await reopenAmount(tree, '5 USDT')
+    await reopenAmount(tree, '5 USDT')
 
     expect(openSheet(tree)?.props.initial).toBe('5')
   })
@@ -753,7 +753,7 @@ describe('an amount carried to another route', () => {
     await chooseNetwork(tree, HIGH_USDT.id)
 
     expect(sparkReceiveStable).not.toHaveBeenCalledWith(HIGH_USDT.id, expect.anything())
-    expect(texts(tree)).toContain(i18n.t('receive.belowMin', { min: '20 USDT' }))
+    expect(texts(tree)).toContain(i18n.t('receive.belowMin', { min: '20 USDT' }))
   })
 
   // A floor the keypad cannot type is drawn at two places rounded up, so typed back it passes.
@@ -766,7 +766,7 @@ describe('an amount carried to another route', () => {
 
     await chooseNetwork(tree, ODD_USDC.id)
 
-    expect(texts(tree)).toContain(i18n.t('receive.belowMin', { min: '1.24 USDC' }))
+    expect(texts(tree)).toContain(i18n.t('receive.belowMin', { min: '1.24 USDC' }))
   })
 
   test('the floor itself passes on the new network', async () => {
@@ -787,7 +787,7 @@ describe('an amount carried to another route', () => {
     await chooseCoin(tree, 'USDC')
 
     expect(sparkReceiveStable).not.toHaveBeenCalledWith(HIGH_USDC.id, expect.anything())
-    expect(texts(tree)).toContain(i18n.t('receive.belowMin', { min: '20 USDC' }))
+    expect(texts(tree)).toContain(i18n.t('receive.belowMin', { min: '20 USDC' }))
   })
 
   // The landed quote's address is for the previous network, so the share is taken back with the QR.
@@ -828,7 +828,7 @@ describe('an amount carried to another route', () => {
     await flush()
 
     expect(tree.root.findAllByType(QRCode)).toHaveLength(0)
-    expect(texts(tree)).toContain(i18n.t('receive.belowMin', { min: '20 USDT' }))
+    expect(texts(tree)).toContain(i18n.t('receive.belowMin', { min: '20 USDT' }))
     expect(onShareable).toHaveBeenLastCalledWith(null)
     expect(onShareable).not.toHaveBeenCalledWith(expect.stringContaining(quote().address))
   })

@@ -12,7 +12,8 @@ import { startChargeMode } from '../src/wallet/merchantMode'
 import { routeLightningUrl, setDeeplinkHandler, settleDeeplinkHold } from '../src/wallet/deeplink'
 import { routePushNotification, setPushHandler } from '../src/wallet/pushRoute'
 import { disconnectSpark } from '../src/wallet/spark'
-import { setSession } from '../src/wallet/session'
+import { currentSession, setSession } from '../src/wallet/session'
+import { FREE_ATTEMPTS, pinWaitLeft } from '../src/wallet/pin'
 import * as biometrics from '../src/wallet/biometrics'
 import * as walletModule from '../src/wallet/wallet'
 
@@ -321,6 +322,75 @@ describe('the exit (I2)', () => {
     await pressId(tree, 'charge-exit')
     await pressLabel(tree, i18n.t('pin.forgot'))
     expect(allText(tree)).toContain(i18n.t('pin.forgotBody'))
+  })
+
+  test('wrong PINs count as at the lock: the fifth starts the wait, and the PIN waits it out', async () => {
+    const tree = await bootIntoMode()
+    await pressId(tree, 'charge-exit')
+    for (let i = 0; i < FREE_ATTEMPTS; i++) {
+      await typePin(tree, '000000')
+    }
+    expect(keychain.get('com.voltz.wallet.pin.failures')).toBe(String(FREE_ATTEMPTS))
+    expect(await pinWaitLeft()).toBeGreaterThan(0)
+    await typePin(tree, '123456')
+    expect(charging(tree)).toBe(true)
+    expect(await RNFS.exists(FILE)).toBe(true)
+
+    mono += 30_000
+    await ReactTestRenderer.act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 1100))
+    })
+    await typePin(tree, '123456')
+    expect(allText(tree)).toContain('NAVIGATOR')
+    expect(await RNFS.exists(FILE)).toBe(false)
+    expect(await pinWaitLeft()).toBe(0)
+  })
+
+  test('the decoy PIN opens the decoy session and ends the mode', async () => {
+    const DECOY = 'com.voltz.wallet.pin.decoy'
+    keychain.set(`${SEED}.w_d`, WORDS)
+    keychain.set(DECOY, '246810')
+    const read = jest.mocked(Keychain.getGenericPassword).getMockImplementation()!
+    jest.mocked(Keychain.getGenericPassword).mockImplementation(async options => {
+      const entry = await read(options)
+      return entry && options?.service === DECOY ? ({ ...entry, username: 'w_d' } as never) : entry
+    })
+    await RNFS.writeFile(
+      `${RNFS.DocumentDirectoryPath}/wallets.json`,
+      JSON.stringify({ active: 'primary', wallets: [{ id: 'primary', fingerprint: 'fp' }, { id: 'w_d', fingerprint: 'fp-d' }] }),
+      'utf8',
+    )
+    const tree = await bootIntoMode()
+    await pressId(tree, 'charge-exit')
+    await typePin(tree, '246810')
+
+    expect(currentSession()).toEqual({ kind: 'decoy', wallet: 'w_d' })
+    expect(allText(tree)).toContain('NAVIGATOR')
+    expect(charging(tree)).toBe(false)
+    expect(await RNFS.exists(FILE)).toBe(false)
+  })
+
+  test('an erase from the mode that finishes ends the mode and boots to Welcome', async () => {
+    const check = jest.spyOn(biometrics, 'passesDeviceCheck').mockResolvedValue(true)
+    jest.mocked(Keychain.resetGenericPassword).mockImplementation(async options => {
+      keychain.delete(options?.service ?? '')
+      return true
+    })
+    try {
+      const tree = await bootIntoMode()
+      await pressId(tree, 'charge-exit')
+      await pressLabel(tree, i18n.t('pin.forgot'))
+      await pressLabel(tree, i18n.t('pin.forgotErase'))
+
+      expect(charging(tree)).toBe(false)
+      expect(pins(tree)).toHaveLength(0)
+      expect(tree.root.findAll(node => node.props.label === i18n.t('welcome.create')).length).toBeGreaterThan(0)
+      expect(await RNFS.exists(FILE)).toBe(false)
+      expect(keychain.has(SEED)).toBe(false)
+      expect(keychain.has(PIN)).toBe(false)
+    } finally {
+      check.mockRestore()
+    }
   })
 
   test('an erase from the mode that does not finish goes back to the exit PIN, never the lock', async () => {

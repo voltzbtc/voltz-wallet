@@ -9,20 +9,22 @@ The file leaves the device only where the person sends it.
 
 `sparkReadHistoryForExport` in `src/wallet/spark.ts` reads every payment of the connected wallet:
 
-- Only while the connection is the session's active wallet (`getActiveWalletId`), and again after the
-  pages are read, so the decoy session, with the SDK still on the wallet before it, never exports that
-  wallet. The sheet names the wallet from the session's registry and fills nothing when the read names
-  another.
+- Only while the connection is the session's active wallet (`getActiveWalletId`), so the decoy session,
+  with the SDK still on the wallet before it, never exports that wallet. Once the read answers, the
+  connection must still be the one it started on, so a switch or a disconnect meanwhile gives no rows;
+  the active wallet is not asked again. The sheet names the wallet from the session's registry and fills
+  nothing when the read names another.
 - Only on a synced connection whose latest sync reported no failure. While the connection waits for its
   sync the sheet stays on skeletons and reads again when the sync lands or the wait runs out; a stale
   connection makes no file and says the history may be incomplete.
-- One pass in ascending order, pages of 100 under an upper bound fixed when the read starts (seconds,
-  exclusive in the SDK, so the bound is the next second), until a page comes back short, with ids
-  deduplicated. A payment landing meanwhile is newer than every page read or past the bound, so it moves
-  no page; one a sync dates back among pages already read is read twice and kept once. A page that fails
-  fails the read, and no file is made.
+- One read in ascending order, with no page, under an upper bound fixed when the read starts (seconds,
+  exclusive in the SDK, so the bound is the next second). The SDK orders by timestamp alone
+  (`persist/sqlite.rs` at 0.29.0), so two payments of one second could change places between two pages,
+  and paging could read one twice and the other never. A read that fails makes no file.
 - No status filter: `legStatus` can turn an SDK `Completed` leg into failed or pending, so the rows are
-  mapped as the list maps them (conversion notes and payment notes included) and the CSV layer decides.
+  mapped as the list maps them, with conversion notes and payment notes, and the CSV layer decides. The
+  export reads the payment notes on its own: a read the platform refuses makes no file, where the list
+  would show its rows without notes.
 
 ## The file
 
