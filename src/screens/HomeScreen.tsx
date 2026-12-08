@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { StyleSheet, View, useWindowDimensions } from 'react-native'
+import { View, useWindowDimensions } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { useFocusEffect, useNavigation } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
@@ -77,7 +77,7 @@ import { SectionLabel } from '../components/SectionLabel'
 import { AddRow } from '../components/AddRow'
 import { ErrorBox } from '../components/ErrorBox'
 import type { RootStackParamList } from '../navigation/RootNavigator'
-import { colors, dividerTop, font, gradients, radius, space, touch } from '../theme'
+import { dividerTop, font, gradients, radius, space, touch } from '../theme'
 import { Amount, Figure } from '../components/Amount'
 import { CrossFade } from '../components/CrossFade'
 import { PriceStrip } from '../components/PriceStrip'
@@ -85,6 +85,7 @@ import { Reenter } from '../components/Reenter'
 import { Screen } from '../components/Screen'
 import { Row } from '../components/Row'
 import { Touch } from '../components/Touch'
+import { makeStyles, useColors } from '../hooks/useTheme'
 
 type State =
   | { status: 'loading' }
@@ -159,6 +160,8 @@ function staleMarkRoom(fontScale: number): number {
 }
 
 export function HomeScreen(): React.JSX.Element {
+  const styles = useStyles()
+  const colors = useColors()
   const { t, i18n } = useTranslation()
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>()
   const [state, setState] = useState<State>({ status: 'loading' })
@@ -1328,7 +1331,7 @@ export function HomeScreen(): React.JSX.Element {
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   page: {
     flex: 1,
   },
@@ -1407,7 +1410,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space.md,
   },
-  skeletonRowDivider: dividerTop,
+  skeletonRowDivider: dividerTop(colors),
   skeletonSpacer: {
     flex: 1,
   },
@@ -1492,4 +1495,4 @@ const styles = StyleSheet.create({
   retry: {
     marginTop: space.xxl,
   },
-})
+}))

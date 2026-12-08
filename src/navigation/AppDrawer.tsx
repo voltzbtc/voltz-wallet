@@ -6,7 +6,7 @@ import {
 } from '@react-navigation/drawer'
 import { HomeTabs } from './HomeTabs'
 import { DrawerContent } from './DrawerContent'
-import { colors } from '../theme'
+import { useColors } from '../hooks/useTheme'
 
 const Drawer = createDrawerNavigator()
 
@@ -17,6 +17,7 @@ const renderDrawerContent = (props: DrawerContentComponentProps): React.JSX.Elem
 
 // The header (hamburger/logo/bell) lives in the tabs, so the drawer itself shows none.
 export function AppDrawer(): React.JSX.Element {
+  const colors = useColors()
   const { t } = useTranslation()
   return (
     <Drawer.Navigator

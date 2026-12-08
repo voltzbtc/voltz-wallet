@@ -52,6 +52,7 @@ export type TabIconName =
   | 'move'
   | 'alert'
   | 'search'
+  | 'contrast'
 
 type Props = {
   name: TabIconName
@@ -185,6 +186,12 @@ export function TabIcon({ name, color, size = 24, strokeWidth = 2 }: Props): Rea
           {...stroke}
           d="M4.3 10.6a8.4 8.4 0 0 1 15.4-3.4M5 17A11.2 11.2 0 0 1 4.3 12M7.8 19.3a9.8 9.8 0 0 1-1-7.3 5.2 5.2 0 0 1 10.4 0c0 2.4-.3 4.6-1 6.7M12 12v5c0 1 .1 2.1.4 3.1"
         />
+      )}
+      {name === 'contrast' && (
+        <>
+          <Circle cx={12} cy={12} r={9} {...stroke} />
+          <Path fill={color} d="M12 3a9 9 0 0 1 0 18z" />
+        </>
       )}
       {name === 'globe' && (
         <>

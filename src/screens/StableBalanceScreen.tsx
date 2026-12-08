@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { View } from 'react-native'
 import { useNavigation } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import { useTranslation } from 'react-i18next'
@@ -31,6 +31,7 @@ import { FigureRow } from '../components/FigureRow'
 import { Touch } from '../components/Touch'
 import { StableConfirmSheet } from '../components/StableConfirmSheet'
 import { useStableSwitch } from '../hooks/useStableSwitch'
+import { makeStyles } from '../hooks/useTheme'
 
 // A preview only. The full record lives in the history, where the rewards land as received payments
 // and the list pages through everything.
@@ -60,6 +61,7 @@ function satsAmount(sats: number): string {
 // Framed as protection from volatility, never as an investment. Flashnet pays the rewards straight
 // to the holder's wallet, with Voltz neither holding funds nor taking a cut.
 export function StableBalanceScreen(): React.JSX.Element {
+  const styles = useStyles()
   const { t, i18n } = useTranslation()
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>()
   const prefs = useMemo(() => deviceDateTimePrefs(), [])
@@ -275,7 +277,7 @@ export function StableBalanceScreen(): React.JSX.Element {
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   container: {
     gap: rhythm.section,
   },
@@ -292,7 +294,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   divider: {
-    ...dividerBottom,
+    ...dividerBottom(colors),
   },
   // Same height as the MenuRow it stands in for, so the layout doesn't jump when the SDK answers.
   toggleSkeleton: {
@@ -316,4 +318,4 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     paddingVertical: space.sm,
   },
-})
+}))

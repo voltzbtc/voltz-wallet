@@ -12,7 +12,10 @@ import { Txt } from '../src/components/Txt'
 import type { HistoryItem } from '../src/wallet/payment'
 import { formatSats } from '../src/wallet/amount'
 import * as settings from '../src/wallet/settings'
-import { colors } from '../src/theme'
+import { palettes } from '../src/theme'
+
+// The suite reads the dark palette, which every install opens in.
+const colors = palettes.dark
 
 async function render(item: HistoryItem): Promise<ReactTestRenderer.ReactTestRenderer> {
   let tree!: ReactTestRenderer.ReactTestRenderer

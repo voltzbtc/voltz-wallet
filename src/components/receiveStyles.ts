@@ -1,11 +1,11 @@
-import { StyleSheet } from 'react-native'
-import { colors, radius, space, touch } from '../theme'
+import { radius, space, touch } from '../theme'
+import { makeStyles } from '../hooks/useTheme'
 
 // The QR's side on every receive rail.
 export const RECEIVE_QR_SIZE = 180
 
 // Shared by the receive rails, which draw the same picker row, amount link and copy hint.
-export const receiveStyles = StyleSheet.create({
+export const useReceiveStyles = makeStyles(colors => ({
   // The app's field shape, since the row is a control that opens a picker rather than a card.
   pickerRow: {
     flexDirection: 'row',
@@ -41,4 +41,4 @@ export const receiveStyles = StyleSheet.create({
     gap: space.sm,
     paddingHorizontal: space.sm,
   },
-})
+}))

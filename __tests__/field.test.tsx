@@ -3,7 +3,10 @@ import ReactTestRenderer from 'react-test-renderer'
 import { AccessibilityInfo, Dimensions, Text, TextInput, View } from 'react-native'
 import { Field } from '../src/components/Field'
 import { FontScaleProvider } from '../src/components/Text'
-import { colors, font, space, touch } from '../src/theme'
+import { font, palettes, space, touch } from '../src/theme'
+
+// The suite reads the dark palette, which every install opens in.
+const colors = palettes.dark
 
 // Answers both ways, so the accent case cannot pass against a field that never asked.
 let mockAccent = '#ff7a00'

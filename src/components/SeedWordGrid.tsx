@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import {
   Dimensions,
-  StyleSheet,
   View,
   type LayoutChangeEvent,
   type StyleProp,
@@ -11,7 +10,8 @@ import { useTranslation } from 'react-i18next'
 import { Row } from './Row'
 import { Txt } from './Txt'
 import { Skeleton } from './Skeleton'
-import { colors, font, radius, space } from '../theme'
+import { font, radius, space } from '../theme'
+import { makeStyles } from '../hooks/useTheme'
 
 type Props = {
   // Null while the parent draws the phrase, which shows `length` placeholders instead.
@@ -96,6 +96,7 @@ export function useWindow(): { width: number; fontScale: number } {
 // screens, since a person checks one sheet of paper against both. iOS cannot block a recording, so
 // every caller withholds the words through useScreenCapture; a test reads the source to hold that.
 export function SeedWordGrid({ words, length = 12, style }: Props): React.JSX.Element {
+  const styles = useStyles()
   const { i18n } = useTranslation()
   const { width, fontScale } = useWindow()
   // The padded screen's content width, widened by the grid's outset, until the grid has a layout of
@@ -153,6 +154,7 @@ const WordCell = React.memo(function Cell({
   indexWidth: number
   floor: number
 }): React.JSX.Element {
+  const styles = useStyles()
   return (
     <View style={[styles.cell, { width }]}>
       <Row pad="default" gap={INDEX_GAP} style={styles.wordBox}>
@@ -174,7 +176,7 @@ const WordCell = React.memo(function Cell({
   )
 })
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   // Outset by the cells' own padding, so the word boxes, not the cells around them, meet the gutters
   // the content above them keeps.
   grid: {
@@ -194,4 +196,4 @@ const styles = StyleSheet.create({
   word: {
     flexShrink: 1,
   },
-})
+}))

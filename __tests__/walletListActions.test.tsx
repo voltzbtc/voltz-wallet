@@ -60,7 +60,7 @@ jest.mock('react-native-gesture-handler', () => {
 })
 jest.mock('../src/wallet/dollarMode', () => {
   const theme = require('../src/theme')
-  return { useAccent: () => ({ accent: theme.colors.primary, gradient: theme.gradients.primary }) }
+  return { useAccent: () => ({ accent: theme.palettes.dark.primary, fill: theme.palettes.dark.primary, gradient: theme.gradients.primary }) }
 })
 const mockSetOptions = jest.fn()
 jest.mock('@react-navigation/native', () => {

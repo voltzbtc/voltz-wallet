@@ -2,10 +2,13 @@ import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
 import { Dimensions, Text, View } from 'react-native'
 import '../src/i18n'
-import { colors, font, space, stroke } from '../src/theme'
+import { font, palettes, space, stroke } from '../src/theme'
 import { formatFingerprint } from '../src/wallet/walletIdentity'
 import { figuresHeldOut, figuresIn, hostChildren, textOf } from './support/figureFit'
 import { FigureRow } from '../src/components/FigureRow'
+
+// The suite reads the dark palette, which every install opens in.
+const colors = palettes.dark
 
 // jest.setup stubs both drag lists for every other suite, since their worklets do not run here. This
 // one renders them with inert stand-ins for reanimated and gesture-handler, which keep the rows
@@ -36,7 +39,7 @@ jest.mock('react-native-gesture-handler', () => {
 })
 jest.mock('../src/wallet/dollarMode', () => {
   const theme = require('../src/theme')
-  return { useAccent: () => ({ accent: theme.colors.primary, gradient: theme.gradients.primary }) }
+  return { useAccent: () => ({ accent: theme.palettes.dark.primary, fill: theme.palettes.dark.primary, gradient: theme.gradients.primary }) }
 })
 
 const { WalletList } = jest.requireActual('../src/components/WalletList')

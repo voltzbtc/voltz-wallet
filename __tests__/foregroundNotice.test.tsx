@@ -5,7 +5,10 @@ import { ForegroundNotice } from '../src/components/ForegroundNotice'
 import { TabIcon } from '../src/components/TabIcon'
 import { Txt } from '../src/components/Txt'
 import { DollarModeProvider } from '../src/wallet/dollarMode'
-import { colors } from '../src/theme'
+import { palettes } from '../src/theme'
+
+// The suite reads the dark palette, which every install opens in.
+const colors = palettes.dark
 
 // The notice covers the navigation header for its six seconds, so it has to be put away by hand as
 // well as by its timer, and the two must not both report the dismissal.

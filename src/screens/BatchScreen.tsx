@@ -69,8 +69,9 @@ import { Touch } from '../components/Touch'
 import { Txt } from '../components/Txt'
 import { Row } from '../components/Row'
 import { TabIcon } from '../components/TabIcon'
-import { colors, dividerTop, rhythm, space, stackedFooter } from '../theme'
+import { dividerTop, rhythm, space, stackedFooter } from '../theme'
 import type { RootStackParamList } from '../navigation/RootNavigator'
+import { useColors } from '../hooks/useTheme'
 
 // Pay several at once: a list of people paid in one token transaction (docs/batch-send.md). The rules
 // live in batch.ts and spark.ts; this screen asks them and draws their answers.
@@ -113,6 +114,7 @@ function figure(amount: bigint, decimals: number): string {
 }
 
 export function BatchScreen(): React.JSX.Element {
+  const colors = useColors()
   const { t } = useTranslation()
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>()
   const route = useRoute<RouteProp<RootStackParamList, 'Batch'>>()
@@ -901,7 +903,7 @@ export function BatchScreen(): React.JSX.Element {
             <View style={styles.addRow}>
               <Touch onPress={() => openSheet(null)} feedback="row" label={t('batch.addPerson')}>
                 <Row gap="xs" pad="default">
-                  <TabIcon name="plus" color={colors.primary} size={18} strokeWidth={2.5} />
+                  <TabIcon name="plus" color={colors.primaryInk} size={18} strokeWidth={2.5} />
                   <Txt role="bodyStrong" tone="accent">
                     {t('batch.addPerson')}
                   </Txt>
@@ -981,8 +983,9 @@ function LineRow({
   issue?: string
   onPress?: () => void
 }): React.JSX.Element {
+  const colors = useColors()
   const body = (
-    <View style={[styles.line, index > 0 && dividerTop]}>
+    <View style={[styles.line, index > 0 && dividerTop(colors)]}>
       <FigureRow label={<ChunkedAddress value={address} chunked={false} />}>
         <Figure role="bodyBold" tabular>
           {amount}
@@ -992,7 +995,7 @@ function LineRow({
         <View>
           {warning && (
             <Row gap="xs" style={styles.note}>
-              <TabIcon name="alert" color={colors.primary} size={14} strokeWidth={2.5} />
+              <TabIcon name="alert" color={colors.primaryInk} size={14} strokeWidth={2.5} />
               <Txt role="caption" tone="muted">
                 {warning}
               </Txt>

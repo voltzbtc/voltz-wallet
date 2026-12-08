@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { I18nManager, Keyboard, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { I18nManager, Keyboard, Platform, Pressable, ScrollView, View } from 'react-native'
 import { Text, useFontScale } from './Text'
 import { useTranslation } from 'react-i18next'
 import { formatSats, formatBtcTrim, groupDigits, parseConvertAmount } from '../wallet/amount'
@@ -19,7 +19,7 @@ import {
 import { TabIcon } from './TabIcon'
 import { GradientButton } from './GradientButton'
 import { SegmentedControl } from './SegmentedControl'
-import { colors, font, press, radius, space, textScale, touch } from '../theme'
+import { font, press, radius, space, textScale, touch } from '../theme'
 import { Field } from './Field'
 import { Sheet } from './Sheet'
 import { holdDirection, leadingText } from '../i18n/direction'
@@ -28,6 +28,7 @@ import { Figure } from './Amount'
 import { Row } from './Row'
 import { Touch } from './Touch'
 import { useAnnounced } from '../hooks/useAnnounced'
+import { makeStyles, useColors } from '../hooks/useTheme'
 
 export type Denom = 'sats' | 'btc' | 'fiat'
 
@@ -164,6 +165,8 @@ function parseBtc(raw: string): number | null {
 // scroll. While the OS keyboard is up for the note the keypad steps aside, since the keyboard covers
 // its place and the note would otherwise have no room above it.
 export function AmountSheet(props: Props): React.JSX.Element {
+  const styles = useStyles()
+  const colors = useColors()
   const {
     visible,
     unit,
@@ -683,7 +686,7 @@ export function AmountSheet(props: Props): React.JSX.Element {
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   scroll: {
     flexShrink: SCROLL_SHRINK,
   },
@@ -774,4 +777,4 @@ const styles = StyleSheet.create({
     fontSize: font.size.xxl,
     ...font.family.medium,
   },
-})
+}))

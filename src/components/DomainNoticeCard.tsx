@@ -1,15 +1,15 @@
 import React from 'react'
-import { StyleSheet } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { TabIcon } from './TabIcon'
 import { GradientButton } from './GradientButton'
 import { formatDate, type DateTimePrefs } from '../wallet/history'
 import type { DomainPhase } from '../wallet/domainTier'
-import { colors, dangerSoftSurface, primarySoftSurface, space } from '../theme'
+import { dangerSoftSurface, primarySoftSurface, space } from '../theme'
 import { Card } from './Card'
 import { Row } from './Row'
 import { Txt } from './Txt'
 import { Touch } from './Touch'
+import { makeStyles, useColors } from '../hooks/useTheme'
 
 type Props = {
   phase: DomainPhase
@@ -52,6 +52,8 @@ export function DomainNoticeCard({
   onUseShared,
   sharedDomain,
 }: Props): React.JSX.Element | null {
+  const styles = useStyles()
+  const colors = useColors()
   const { t } = useTranslation()
   if (phase === 'fine') {
     return null
@@ -73,7 +75,7 @@ export function DomainNoticeCard({
         <Row gap="sm">
           <TabIcon
             name="globe"
-            color={alarming ? colors.danger : colors.primary}
+            color={alarming ? colors.danger : colors.primaryInk}
             size={20}
             strokeWidth={2.5}
           />
@@ -104,11 +106,11 @@ export function DomainNoticeCard({
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   // Touch gives it the 44pt floor, so only the sides are padded here.
   secondary: { alignSelf: 'center', paddingHorizontal: space.md },
-  soon: primarySoftSurface,
-  alarming: dangerSoftSurface,
+  soon: primarySoftSurface(colors),
+  alarming: dangerSoftSurface(colors),
   // The title carries the alarm colour, matching the icon beside it. White reads as ordinary news,
   // and a domain that stopped receiving is not ordinary news.
   alarmingTitle: { color: colors.danger },
@@ -117,4 +119,4 @@ const styles = StyleSheet.create({
   title: {
     flex: 1,
   },
-})
+}))

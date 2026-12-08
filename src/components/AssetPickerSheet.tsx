@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { FlatList, StyleSheet, View } from 'react-native'
+import { FlatList, View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { AssetIcon } from './AssetIcon'
 import { dividerBottom, space } from '../theme'
@@ -12,6 +12,7 @@ import { Touch } from './Touch'
 import { EmptyState } from './EmptyState'
 import { TabIcon } from './TabIcon'
 import { useAccent } from '../wallet/dollarMode'
+import { makeStyles } from '../hooks/useTheme'
 
 // `iconId` draws a logo other than the item's own id (a network row carries its route id but shows
 // the chain's mark). An empty `name` leaves the row a single line.
@@ -45,6 +46,7 @@ export function AssetPickerSheet({
   selectedId,
   searchable = true,
 }: Props): React.JSX.Element {
+  const styles = useStyles()
   const { t } = useTranslation()
   const { accent } = useAccent()
   const [query, setQuery] = useState('')
@@ -116,7 +118,7 @@ export function AssetPickerSheet({
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   list: {
     alignSelf: 'stretch',
   },
@@ -131,9 +133,9 @@ const styles = StyleSheet.create({
   },
   // Off the last row, which has nothing under it to part from.
   divided: {
-    ...dividerBottom,
+    ...dividerBottom(colors),
   },
   rowText: {
     gap: space.xs,
   },
-})
+}))

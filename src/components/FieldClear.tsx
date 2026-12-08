@@ -1,7 +1,8 @@
 import React from 'react'
-import { colors, space } from '../theme'
+import { space } from '../theme'
 import { TabIcon } from './TabIcon'
 import { Touch } from './Touch'
+import { useColors } from '../hooks/useTheme'
 
 type Props = {
   // What the field holds now; with nothing in it there is nothing to clear and nothing is drawn.
@@ -15,6 +16,7 @@ type Props = {
 // reaches the touch floor by hit slop, since the floor itself would widen the box and leave the input
 // narrower.
 export function FieldClear({ value, onClear, label }: Props): React.JSX.Element | null {
+  const colors = useColors()
   if (value.length === 0) {
     return null
   }

@@ -1,10 +1,10 @@
 import React from 'react'
-import { Linking, StyleSheet, type StyleProp, type TextStyle } from 'react-native'
+import { Linking, type StyleProp, type TextStyle } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { Text } from './Text'
 import { Txt } from './Txt'
 import { legalRuns, sitePageUrl, type SitePage } from '../i18n/legalLinks'
-import { colors } from '../theme'
+import { makeStyles } from '../hooks/useTheme'
 
 type Props = {
   style?: StyleProp<TextStyle>
@@ -15,6 +15,7 @@ type Props = {
 // they wrap with it in every language; an inline link is the one target sized by its line of text
 // rather than by the 44pt floor (WCAG 2.5.8 exempts a target inside a sentence).
 export function TermsAcceptance({ style }: Props): React.JSX.Element {
+  const styles = useStyles()
   const { t, i18n } = useTranslation()
   const language = i18n.resolvedLanguage ?? i18n.language
   const open = (page: SitePage) => () => Linking.openURL(sitePageUrl(page, language))
@@ -35,7 +36,7 @@ export function TermsAcceptance({ style }: Props): React.JSX.Element {
 }
 
 // Underlined as well as brighter, so the links do not rest on colour alone.
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   line: { textAlign: 'center' },
   link: { color: colors.text, textDecorationLine: 'underline' },
-})
+}))

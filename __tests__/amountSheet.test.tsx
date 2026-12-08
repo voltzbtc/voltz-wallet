@@ -22,9 +22,12 @@ import { FontScaleProvider } from '../src/components/Text'
 import { Touch } from '../src/components/Touch'
 import { formatSats, parseAmountSat, parseConvertAmount } from '../src/wallet/amount'
 import { configureFiatFormats, fiatSymbol, formatFiat, formatFiatGeneric, setLocalCurrency, type FiatCurrency } from '../src/wallet/fiat'
-import { colors, font, radius, space, textScale, touch } from '../src/theme'
+import { font, palettes, radius, space, textScale, touch } from '../src/theme'
 import { SegmentedControl } from '../src/components/SegmentedControl'
 import { figuresHeldOut, figuresIn, textOf } from './support/figureFit'
+
+// The suite reads the dark palette, which every install opens in.
+const colors = palettes.dark
 
 // The sheet as every caller but a token's draws it, whose confirm hands on a double.
 type SheetProps = Extract<React.ComponentProps<typeof AmountSheet>, { tokenBounds?: undefined }>

@@ -4,7 +4,10 @@ import { Text } from 'react-native'
 import i18n from '../src/i18n'
 import { DiceScreen } from '../src/screens/DiceScreen'
 import { validateMnemonic } from '../src/wallet/seed'
-import { colors } from '../src/theme'
+import { palettes } from '../src/theme'
+
+// The suite reads the dark palette, which every install opens in.
+const colors = palettes.dark
 
 function collectText(node: ReactTestInstance): string {
   return node

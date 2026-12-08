@@ -21,7 +21,8 @@ import {
 import { formatFiat, type FiatCurrency } from '../wallet/fiat'
 import { formatDate, formatTime, type DateTimePrefs } from '../wallet/history'
 import { holdDirection } from '../i18n/direction'
-import { colors, font, radius, space, touch } from '../theme'
+import { font, radius, space, touch } from '../theme'
+import { useColors } from '../hooks/useTheme'
 
 const CHART_HEIGHT = 132
 
@@ -67,6 +68,7 @@ export function PriceCard({
   loading,
   prefs,
 }: Props): React.JSX.Element {
+  const colors = useColors()
   const { t, i18n } = useTranslation()
   const [width, setWidth] = useState(0)
   const [scrub, setScrub] = useState<number | null>(null)

@@ -44,19 +44,22 @@ import { Skeleton } from '../components/Skeleton'
 import { GradientButton, Spinner } from '../components/GradientButton'
 import { useAccent } from '../wallet/dollarMode'
 import { deviceDateTimePrefs } from '../wallet/deviceLocale'
-import { colors, font, motion, qrFrame, radius, rhythm, space } from '../theme'
+import { font, motion, qrFrame, radius, rhythm, space } from '../theme'
 import { Screen } from '../components/Screen'
 import { Card } from '../components/Card'
 import { ConfirmSheet, type ConfirmRequest } from '../components/ConfirmSheet'
 import { ErrorBox } from '../components/ErrorBox'
 import { Txt } from '../components/Txt'
 import { Touch } from '../components/Touch'
-import { receiveStyles, RECEIVE_QR_SIZE as QR_SIZE } from '../components/receiveStyles'
+import { useReceiveStyles, RECEIVE_QR_SIZE as QR_SIZE } from '../components/receiveStyles'
 import { joinSentences } from '../i18n/join'
 import type { RootStackParamList } from '../navigation/RootNavigator'
+import { useColors } from '../hooks/useTheme'
 
 // The SDK assigns no address on its own, so sparkEnsureLnAddress claims a random handle on first load.
 export function LnAddressScreen(): React.JSX.Element {
+  const receiveStyles = useReceiveStyles()
+  const colors = useColors()
   const { t } = useTranslation()
   const navigation = useNavigation<{ navigate: (screen: string, params?: object) => void }>()
   const { accent } = useAccent()

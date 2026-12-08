@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
@@ -20,7 +20,7 @@ import { Skeleton } from '../components/Skeleton'
 import { TabIcon } from '../components/TabIcon'
 import type { RootStackParamList } from '../navigation/RootNavigator'
 import { useAccent } from '../wallet/dollarMode'
-import { colors, font, radius, rhythm, space } from '../theme'
+import { font, radius, rhythm, space } from '../theme'
 import { ErrorBox } from '../components/ErrorBox'
 import { Field } from '../components/Field'
 import { Notice } from '../components/Notice'
@@ -29,6 +29,7 @@ import { Row } from '../components/Row'
 import { SectionLabel } from '../components/SectionLabel'
 import { Txt } from '../components/Txt'
 import { Touch } from '../components/Touch'
+import { makeStyles, useColors } from '../hooks/useTheme'
 
 type Nav = NativeStackNavigationProp<RootStackParamList, 'AddAsset'>
 
@@ -45,6 +46,8 @@ type Status = 'idle' | 'invalid' | 'resolving' | 'resolved' | 'notFound' | 'erro
 
 // Lookup is by `btkn1...` id only, with no name search, because Spark has no registry to browse.
 export function AddAssetScreen(): React.JSX.Element {
+  const styles = useStyles()
+  const colors = useColors()
   const { t } = useTranslation()
   const { accent } = useAccent()
   const navigation = useNavigation<Nav>()
@@ -302,7 +305,7 @@ export function AddAssetScreen(): React.JSX.Element {
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   container: {
     gap: space.lg,
   },
@@ -346,4 +349,4 @@ const styles = StyleSheet.create({
   footer: {
     padding: space.xl,
   },
-})
+}))

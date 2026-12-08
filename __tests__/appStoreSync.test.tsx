@@ -36,6 +36,8 @@ jest.mock('../src/wallet/settings', () => ({
   loadDollarMode: jest.fn().mockResolvedValue(false),
   loadHeroUnit: jest.fn(async () => 'sats'),
   saveHeroUnit: jest.fn(async () => undefined),
+  loadAppearance: jest.fn(async () => undefined),
+  saveAppearance: jest.fn(async () => undefined),
 }))
 jest.mock('../src/navigation/RootNavigator', () => ({ RootNavigator: () => null }))
 

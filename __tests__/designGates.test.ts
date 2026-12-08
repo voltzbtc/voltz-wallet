@@ -141,6 +141,15 @@ COLOURS.forEach(c => put(`theme ${c}`, c, 'src/theme.ts'))
 COLOUR_CONTROLS.forEach(c => put(`control ${c}`, c))
 IMPORTS.forEach(name => put(`import ${name}`, `import { ${name} } from 'react-native'\nexport const a = ${name}\n`))
 put('divider', style('...dividerBottom, borderRadius: radius.lg'))
+const PALETTE_READS = [
+  "import { palettes } from '../theme'\nexport const a = palettes.dark.text\n",
+  "import { space, themes } from '../theme'\nexport const a = themes.light.colors.text + space.xl\n",
+  "import { palettes as p } from '../theme'\nexport const a = p.dark.text\n",
+]
+PALETTE_READS.forEach(c => put(`palette ${c}`, c))
+PALETTE_READS.forEach(c => put(`palette in App ${c}`, c.replace("'../theme'", "'./src/theme'"), 'App.tsx'))
+PALETTE_READS.forEach(c => put(`palette in the address card ${c}`, c, 'src/components/AddressCard.tsx'))
+put('palette type', "import { space, type Palette } from '../theme'\nexport const a = (c: Palette) => c.text + space.xl\n")
 put('other imports', `import { View } from 'react-native'\nexport const a = View\n`)
 put('toggle', toggle, 'src/components/Toggle.tsx')
 if (pending[0]) {
@@ -201,6 +210,24 @@ describe('a raw colour', () => {
 
   it.each(COLOUR_CONTROLS)('is not what this is: %s', code => {
     expect(said(`control ${code}`, syntax, /colour from theme/)).toBe(false)
+  })
+})
+
+describe('a palette read by name', () => {
+  it.each(PALETTE_READS)('is refused on a screen: %s', code => {
+    expect(said(`palette ${code}`, syntax, /theme in front/)).toBe(true)
+  })
+
+  it.each(PALETTE_READS)('is refused in App.tsx: %s', code => {
+    expect(said(`palette in App ${code}`, syntax, /theme in front/)).toBe(true)
+  })
+
+  it.each(PALETTE_READS)('is left to what stays dark in both themes: %s', code => {
+    expect(said(`palette in the address card ${code}`, syntax, /theme in front/)).toBe(false)
+  })
+
+  it('leaves the type and the other tokens alone', () => {
+    expect(said('palette type', syntax, /theme in front/)).toBe(false)
   })
 })
 

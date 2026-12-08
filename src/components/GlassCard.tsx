@@ -1,6 +1,7 @@
 import React from 'react'
-import { StyleSheet, View, type ViewStyle } from 'react-native'
-import { colors, radius, space } from '../theme'
+import { View, type ViewStyle } from 'react-native'
+import { radius, space } from '../theme'
+import { makeStyles } from '../hooks/useTheme'
 
 type Props = {
   children: React.ReactNode
@@ -11,10 +12,11 @@ type Props = {
 // coloured content into the top of a card, so no card takes the material, and with no outline two
 // card fills on one screen would be all that told them apart.
 export function GlassCard({ children, style }: Props): React.JSX.Element {
+  const styles = useStyles()
   return <View style={[styles.card, style]}>{children}</View>
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   card: {
     borderRadius: radius.lg,
     borderCurve: 'continuous',
@@ -23,4 +25,4 @@ const styles = StyleSheet.create({
     padding: space.lg,
     backgroundColor: colors.surface,
   },
-})
+}))

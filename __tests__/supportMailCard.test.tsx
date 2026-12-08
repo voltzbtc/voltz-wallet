@@ -4,8 +4,11 @@ import { StyleSheet, Text, View } from 'react-native'
 import i18n from '../src/i18n'
 import { Card } from '../src/components/Card'
 import { SupportMailCard } from '../src/components/SupportMail'
-import { colors, font } from '../src/theme'
+import { font, palettes } from '../src/theme'
 import { carriedTexts } from './support/mailFallback'
+
+// The suite reads the dark palette, which every install opens in.
+const colors = palettes.dark
 
 const NOTE = { mail: 'refused', text: null } as const
 

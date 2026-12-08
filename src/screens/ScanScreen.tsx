@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { Linking, StyleSheet, View } from 'react-native'
+import { Linking, StatusBar, StyleSheet, View } from 'react-native'
 import Svg, { Path } from 'react-native-svg'
 import { type TextInputRef } from '../components/Text'
 import { parseWalletKey } from '../wallet/domainAccess'
@@ -30,13 +30,14 @@ import type { RootStackParamList } from '../navigation/RootNavigator'
 import { useAccent } from '../wallet/dollarMode'
 import { isLightningAddress } from '../wallet/lnaddress'
 import { asOwnActivity } from '../wallet/relock'
-import { colors, radius, space, touch } from '../theme'
+import { radius, space, themes, touch } from '../theme'
 import { Txt } from '../components/Txt'
 import { Field } from '../components/Field'
 import { Touch } from '../components/Touch'
 import { Sheet } from '../components/Sheet'
 import { ErrorBox } from '../components/ErrorBox'
 import { useUnderLock } from '../components/UnderLock'
+import { ThemeScope, makeStyles, useColors } from '../hooks/useTheme'
 
 // A failure from the gallery, in the words each one needs.
 type GalleryIssue = Exclude<GalleryQr['kind'], 'read' | 'cancelled'>
@@ -56,7 +57,21 @@ function isModuleDownloading(error: CameraRuntimeError): boolean {
 }
 
 // Paste and manual entry sit outside the camera area, so a denied permission still reaches Send.
+// The camera is dark in every camera app, and a light page around a viewfinder reads as a flash, so
+// the screen draws in the dark theme whatever the choice. RootNavigator gives its header the same.
 export function ScanScreen(): React.JSX.Element {
+  const focused = useIsFocused()
+  return (
+    <ThemeScope name="dark">
+      {focused && <StatusBar barStyle={themes.dark.statusBar} />}
+      <ScanView />
+    </ThemeScope>
+  )
+}
+
+function ScanView(): React.JSX.Element {
+  const styles = useStyles()
+  const colors = useColors()
   const { t } = useTranslation()
   const { accent } = useAccent()
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>()
@@ -369,6 +384,8 @@ const FINDER_ARM = 48
 // person still sees what the camera points at. The hole is the viewfinder's shape, and until the area
 // is measured the whole of it is darkened the same way.
 function CameraMask({ area }: { area: { width: number; height: number } | null }): React.JSX.Element {
+  const styles = useStyles()
+  const colors = useColors()
   if (area === null) {
     return <View style={styles.mask} />
   }
@@ -415,7 +432,7 @@ function Viewfinder({ color }: { color: string }): React.JSX.Element {
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   container: {
     flex: 1,
     backgroundColor: colors.background,
@@ -495,4 +512,4 @@ const styles = StyleSheet.create({
   manualField: {
     marginBottom: space.lg,
   },
-})
+}))

@@ -1,12 +1,12 @@
 import React from 'react'
-import { StyleSheet, View, useWindowDimensions } from 'react-native'
+import { View, useWindowDimensions } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { useBtcDayChange } from '../hooks/useBtcDayChange'
 import { useBtcPrice } from '../hooks/useBtcPrice'
 import { useSideBySide } from '../hooks/useSideBySide'
 import { formatFiat } from '../wallet/fiat'
 import { shownPercent, signedPercent } from '../wallet/price'
-import { colors, font, space, touch } from '../theme'
+import { font, space, touch } from '../theme'
 import { Figure } from './Amount'
 import { FigureRow } from './FigureRow'
 import { Reenter } from './Reenter'
@@ -14,7 +14,8 @@ import { Row } from './Row'
 import { Skeleton } from './Skeleton'
 import { Text } from './Text'
 import { Touch } from './Touch'
-import { Txt, tones } from './Txt'
+import { Txt, useTones } from './Txt'
+import { makeStyles } from '../hooks/useTheme'
 
 // The band's height for the text size: its lines and the air above and below them, at the touch
 // floor or above. Side by side each column holds two lines on the same two leadings, the name over
@@ -46,6 +47,8 @@ type Props = {
 // that stopped being current has no change beside it, since a change states what is happening now,
 // and says "out of date" in its place, since the price line is muted either way.
 export function PriceStrip({ onOpen, focused, beat, stale }: Props): React.JSX.Element {
+  const styles = useStyles()
+  const tones = useTones()
   const { t, i18n } = useTranslation()
   const { fontScale } = useWindowDimensions()
   const sideBySide = useSideBySide()
@@ -163,6 +166,7 @@ function BandSkeleton({
   fontScale: number
   sideBySide: boolean
 }): React.JSX.Element {
+  const styles = useStyles()
   const bar = (leading: number, size: number, width: number) => (
     <View style={[styles.skeletonLine, { height: Math.ceil(leading * fontScale) }]}>
       <Skeleton width={width} height={Math.round(size * fontScale)} />
@@ -191,7 +195,7 @@ function BandSkeleton({
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   // The tab bar's fill and the page gutter inside, so the text lines up with the content above,
   // with no radius, margin or line, since anything of the kind would part it from the bar.
   band: {
@@ -217,4 +221,4 @@ const styles = StyleSheet.create({
   skeletonLine: {
     justifyContent: 'center',
   },
-})
+}))

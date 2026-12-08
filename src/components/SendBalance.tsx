@@ -1,5 +1,5 @@
 import React from 'react'
-import { StyleSheet, View } from 'react-native'
+import { View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { BITCOIN_ASSET_ID, formatRowAmount } from '../wallet/assets'
 import type { BalanceSync } from '../wallet/spark'
@@ -12,6 +12,7 @@ import { Figure } from './Amount'
 import { FigureRow } from './FigureRow'
 import { Txt } from './Txt'
 import { dividerBottom, font, rhythm, space } from '../theme'
+import { makeStyles } from '../hooks/useTheme'
 
 export type BalanceRow = {
   assetId: string
@@ -35,6 +36,7 @@ type Props = {
 }
 
 export function SendBalance({ balanceSat, sync, token }: Props): React.JSX.Element {
+  const styles = useStyles()
   const { t } = useTranslation()
   const rows = token ? [token] : sendBalanceRows(balanceSat)
   // The sats word comes from the locale; a token's ticker is its own name in every language.
@@ -77,7 +79,7 @@ export function SendBalance({ balanceSat, sync, token }: Props): React.JSX.Eleme
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   label: {
     marginBottom: rhythm.sectionLabelToList,
   },
@@ -86,7 +88,7 @@ const styles = StyleSheet.create({
     paddingVertical: space.md,
   },
   divider: {
-    ...dividerBottom,
+    ...dividerBottom(colors),
   },
   // The name wraps between words beside its icon rather than running past the row.
   name: {
@@ -95,4 +97,4 @@ const styles = StyleSheet.create({
   staleMark: {
     marginTop: space.sm,
   },
-})
+}))

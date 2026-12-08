@@ -1,5 +1,5 @@
 import React, { useCallback, useRef, useState } from 'react'
-import { FlatList, StyleSheet, View } from 'react-native'
+import { FlatList, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useTranslation } from 'react-i18next'
 import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native'
@@ -33,7 +33,7 @@ import { GradientButton } from '../components/GradientButton'
 import { TabIcon } from '../components/TabIcon'
 import { WalletAvatar } from '../components/WalletAvatar'
 import type { RootStackParamList } from '../navigation/RootNavigator'
-import { colors, dividerBottom, font, radius, space } from '../theme'
+import { dividerBottom, font, radius, space } from '../theme'
 import { Screen } from '../components/Screen'
 import { Txt } from '../components/Txt'
 import { Touch } from '../components/Touch'
@@ -41,6 +41,7 @@ import { Sheet } from '../components/Sheet'
 import { EmptyState } from '../components/EmptyState'
 import { Field } from '../components/Field'
 import { ErrorBox } from '../components/ErrorBox'
+import { makeStyles, useColors } from '../hooks/useTheme'
 
 type Nav = NativeStackNavigationProp<RootStackParamList, 'Contacts'>
 
@@ -65,6 +66,8 @@ const CHECK_KEY: Record<Exclude<AddressCheck, 'ok'>, string> = {
 
 // Doubles as a picker for Send, where `pick` fills the destination instead of opening the editor.
 export function ContactsScreen(): React.JSX.Element {
+  const styles = useStyles()
+  const colors = useColors()
   const { t } = useTranslation()
   const navigation = useNavigation<Nav>()
   const picking = useRoute<RouteProp<RootStackParamList, 'Contacts'>>().params?.pick === true
@@ -318,7 +321,7 @@ export function ContactsScreen(): React.JSX.Element {
               index === 0 && styles.cardFirst,
               index === contacts.length - 1 ? styles.cardLast : styles.rowDivided,
             ]}>
-            <WalletAvatar color={colors.surfaceRaised} monogram={item.name.trim().charAt(0).toUpperCase()} size={AVATAR} />
+            <WalletAvatar color={colors.surfaceRaised} ink={colors.text} monogram={item.name.trim().charAt(0).toUpperCase()} size={AVATAR} />
             <View style={styles.rowText}>
               <Txt role="bodyStrong">{item.name}</Txt>
               <Txt role="caption" tone="muted" lines={1}>
@@ -389,7 +392,7 @@ export function ContactsScreen(): React.JSX.Element {
 
 const AVATAR = 40
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   // The list scrolls itself, so it owns the bottom of the screen.
   listHost: { flex: 1, paddingBottom: 0 },
   list: { padding: space.xl },
@@ -404,7 +407,7 @@ const styles = StyleSheet.create({
     paddingVertical: space.md,
     paddingHorizontal: space.lg,
   },
-  rowDivided: dividerBottom,
+  rowDivided: dividerBottom(colors),
   cardRow: {
     backgroundColor: colors.surface,
   },
@@ -428,4 +431,4 @@ const styles = StyleSheet.create({
   error: {
     marginBottom: space.md,
   },
-})
+}))

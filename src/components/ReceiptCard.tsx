@@ -1,7 +1,7 @@
 import React, { forwardRef } from 'react'
 import { I18nManager } from 'react-native'
 import Svg, { G, Path, Rect, Text as SvgText } from 'react-native-svg'
-import { colors, font, radius, rhythm, space } from '../theme'
+import { font, palettes, radius, rhythm, space } from '../theme'
 import { cardQrPath, qrModuleCount } from '../wallet/addressCard'
 import { fitRowValue, RECEIPT_WIDTH, textWidth } from '../wallet/receipt'
 import { BOLT_D, GROUP_TRANSLATE, LETTERS_D, VB_H, VB_W } from './wordmark'
@@ -180,6 +180,8 @@ type Props = {
 
 // One Svg, so react-native-svg's toDataURL turns exactly what is on screen into the PNG.
 export const ReceiptCard = forwardRef<Svg, Props>(function DrawnReceipt({ view, width, label }, ref) {
+  // An image that leaves the app, drawn the same whatever the theme of the phone that made it.
+  const colors = palettes.dark
   const rtl = I18nManager.isRTL
   // The label stands at the start of the line and the value at its end, mirrored for a right to left
   // language. Anchoring each at its own edge keeps that whatever script the text is in.
@@ -292,6 +294,7 @@ function RowText({
   startAnchor: Anchor
   endAnchor: Anchor
 }): React.JSX.Element {
+  const colors = palettes.dark
   const top = entry.top + RECEIPT_GAPS.rowPadding * UNIT
   return (
     <>
@@ -328,6 +331,7 @@ function IdText({
   startX: number
   startAnchor: Anchor
 }): React.JSX.Element {
+  const colors = palettes.dark
   const top = entry.top + RECEIPT_GAPS.rowPadding * UNIT
   const valueTop = top + ID_LABEL_LINE + RECEIPT_GAPS.labelToValue * UNIT
   return (

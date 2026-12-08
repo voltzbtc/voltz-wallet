@@ -5,7 +5,10 @@ import { LiquidGlassView } from '@callstack/liquid-glass'
 import '../src/i18n'
 import { PinScreen } from '../src/screens/PinScreen'
 import { DollarModeProvider } from '../src/wallet/dollarMode'
-import { colors } from '../src/theme'
+import { palettes } from '../src/theme'
+
+// The suite reads the dark palette, which every install opens in.
+const colors = palettes.dark
 
 // As on iOS 26, where the native glass is available and draws a light rim the theme cannot reach.
 jest.mock('@callstack/liquid-glass', () => ({

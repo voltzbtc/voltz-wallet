@@ -1,8 +1,9 @@
 import React from 'react'
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native'
-import { colors, dangerSoftSurface, primarySoftSurface, space } from '../theme'
+import { dangerSoftSurface, primarySoftSurface, space } from '../theme'
 import { Card } from './Card'
 import { TabIcon } from './TabIcon'
+import { useColors } from '../hooks/useTheme'
 
 type Props = {
   children: React.ReactNode
@@ -15,11 +16,12 @@ type Props = {
 // A warning or an alarm: a filled card with its icon ahead of the text. The icon is what stops colour
 // being the only sign of the state, for a person who cannot tell the fill from a plain card.
 export function Notice({ children, tone = 'warning', style }: Props): React.JSX.Element {
+  const colors = useColors()
   const danger = tone === 'danger'
   return (
-    <Card style={[danger ? dangerSoftSurface : primarySoftSurface, style]}>
+    <Card style={[danger ? dangerSoftSurface(colors) : primarySoftSurface(colors), style]}>
       <View style={styles.row}>
-        <TabIcon name="alert" color={danger ? colors.danger : colors.primary} size={20} strokeWidth={2.5} />
+        <TabIcon name="alert" color={danger ? colors.danger : colors.primaryInk} size={20} strokeWidth={2.5} />
         <View style={styles.body}>{children}</View>
       </View>
     </Card>

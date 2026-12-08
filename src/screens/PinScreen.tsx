@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Animated, Pressable, StyleSheet, View } from 'react-native'
+import { Animated, Pressable, View } from 'react-native'
 import { Text } from '../components/Text'
 import { useTranslation } from 'react-i18next'
 import { clearPinFailures, enterPin, pinWaitLeft, type PinAccept, type PinEntry } from '../wallet/pin'
@@ -18,10 +18,11 @@ import { GradientButton } from '../components/GradientButton'
 import { Touch } from '../components/Touch'
 import { Txt } from '../components/Txt'
 import { useAccent } from '../wallet/dollarMode'
-import { colors, font, motion, radius, space, textScale, touch } from '../theme'
+import { font, motion, radius, space, textScale, touch } from '../theme'
 import { leadingText } from '../i18n/direction'
 import { useAnnounced } from '../hooks/useAnnounced'
 import { useReduceMotion } from '../hooks/useReduceMotion'
+import { makeStyles, useColors } from '../hooks/useTheme'
 
 const PIN_LENGTH = 6
 // One dot's turn after a biometric success, so the six and the step after them take motion.fast.
@@ -83,6 +84,7 @@ function PinKey({
   reduced: boolean
   onPress: () => void
 }): React.JSX.Element {
+  const styles = useStyles()
   const scale = useRef(new Animated.Value(1)).current
   const face =
     icon ??
@@ -141,6 +143,8 @@ function PinKey({
 
 // Format and storage logic lives in wallet/pin.ts.
 export function PinScreen(props: Props): React.JSX.Element {
+  const styles = useStyles()
+  const colors = useColors()
   const { t, i18n } = useTranslation()
   // Orange outside DollarModeProvider, which is where the boot lock and onboarding draw this screen.
   const { accent } = useAccent()
@@ -487,7 +491,7 @@ export function PinScreen(props: Props): React.JSX.Element {
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   container: {
     flex: 1,
     backgroundColor: colors.background,
@@ -574,4 +578,4 @@ const styles = StyleSheet.create({
     marginTop: space.md,
     minHeight: touch.min,
   },
-})
+}))

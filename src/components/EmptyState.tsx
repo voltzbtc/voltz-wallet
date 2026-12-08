@@ -2,7 +2,8 @@ import React from 'react'
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native'
 import { TabIcon, type TabIconName } from './TabIcon'
 import { Txt } from './Txt'
-import { colors, space } from '../theme'
+import { space } from '../theme'
+import { useColors } from '../hooks/useTheme'
 
 const EMPTY_ICON = 32
 
@@ -27,6 +28,7 @@ type Props = {
 //
 // Body size for all of them, since an empty state is the only thing on the screen when it shows.
 export function EmptyState({ message, icon, action, style }: Props): React.JSX.Element {
+  const colors = useColors()
   return (
     <View style={[styles.wrap, style]}>
       {icon && <TabIcon name={icon} color={colors.textSecondary} size={EMPTY_ICON} />}

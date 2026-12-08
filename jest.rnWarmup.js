@@ -7,6 +7,7 @@ module.exports = [
   'Alert',
   'Animated',
   'AppState',
+  'Appearance',
   'BackHandler',
   'Dimensions',
   'Easing',
@@ -34,5 +35,6 @@ module.exports = [
   'Text',
   'TextInput',
   'View',
+  'useColorScheme',
   'useWindowDimensions',
 ]

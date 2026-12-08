@@ -74,7 +74,8 @@ import {
 import { getActiveWalletId } from '../wallet/walletRegistry'
 import { approveSend } from '../wallet/streetGuard'
 import { STREET_NOT_MOVED, useStreetBiometry } from '../hooks/useStreetBiometry'
-import { colors, font, space } from '../theme'
+import { font, space } from '../theme'
+import { useColors } from '../hooks/useTheme'
 
 type Phase =
   | { name: 'loading' }
@@ -193,6 +194,7 @@ const ArrivesLine = ({ arriving }: { arriving: Arriving }): React.JSX.Element =>
 }
 
 function CopyAddress({ address }: { address: string }): React.JSX.Element {
+  const colors = useColors()
   const { t } = useTranslation()
   const [copied, copy] = useCopied()
   return (
@@ -285,6 +287,7 @@ function LeftAtFeeAddress({
 }
 
 export function EmergencyExitScreen(): React.JSX.Element {
+  const colors = useColors()
   const { t } = useTranslation()
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>()
   const { selection } = useRoute<RouteProp<RootStackParamList, 'EmergencyExit'>>().params

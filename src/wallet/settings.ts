@@ -3,6 +3,7 @@ import type { FiatCurrency } from './fiat'
 import { announceDisplayCurrencyChanged } from './displayCurrencyNotice'
 import { isUnreadableFile, readDurable, serialQueue, writeDurable } from './durableFile'
 import { isHeroUnit, type HeroUnit } from './heroFigure'
+import { isAppearancePref, type AppearancePref } from './appearanceChoice'
 
 // A plain file rather than the Keychain, since no preference here is sensitive.
 const FILE = `${RNFS.DocumentDirectoryPath}/settings.json`
@@ -50,6 +51,8 @@ type Settings = {
   dismissedUpdate?: string
   /** The unit the big balance draws. Per install, as a way of reading rather than a wallet setting. */
   heroUnit?: HeroUnit
+  /** Dark, light or the phone's. Per install, as the phone is what it is read on. */
+  appearance?: AppearancePref
 }
 
 export type LayoutDirection = 'ltr' | 'rtl'
@@ -98,6 +101,18 @@ async function update(change: (current: Settings) => Partial<Settings> | null): 
 
 async function write(patch: Partial<Settings>): Promise<void> {
   await update(() => patch)
+}
+
+// Null when nothing was chosen, or the file could not be read, which the boot takes as the default.
+export async function loadAppearance(): Promise<AppearancePref | null> {
+  const stored = (await read()).appearance
+  return isAppearancePref(stored) ? stored : null
+}
+
+// Rejects when the file cannot be written. chooseAppearance applies the choice for the session anyway
+// and warns, as the language does, so the next launch opens on the last choice kept.
+export async function saveAppearance(appearance: AppearancePref): Promise<void> {
+  await write({ appearance })
 }
 
 export async function loadDismissedUpdate(): Promise<string | null> {

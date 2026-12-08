@@ -12,8 +12,11 @@ import { WalletRowsSkeleton } from '../src/components/WalletRowsSkeleton'
 import { Sheet } from '../src/components/Sheet'
 import { Skeleton } from '../src/components/Skeleton'
 import { loadRegistry, type Registry } from '../src/wallet/walletRegistry'
-import { colors, radius, space } from '../src/theme'
+import { palettes, radius, space } from '../src/theme'
 import { answerQuestion, question } from './support/question'
+
+// The suite reads the dark palette, which every install opens in.
+const colors = palettes.dark
 
 jest.mock('../src/wallet/walletRegistry', () => ({ loadRegistry: jest.fn() }))
 jest.mock('../src/wallet/walletMeta', () => ({ loadWalletMeta: jest.fn(async () => ({})) }))

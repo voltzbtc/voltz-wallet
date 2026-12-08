@@ -20,7 +20,8 @@ import { joinLabels } from '../i18n/join'
 import { useAccent } from '../wallet/dollarMode'
 import { useAnnounced } from '../hooks/useAnnounced'
 import { useUnderLock } from './UnderLock'
-import { colors, radius, space } from '../theme'
+import { radius, space } from '../theme'
+import { makeStyles, useColors } from '../hooks/useTheme'
 
 // `held` and `heldUnread` are a claim refused before the SDK because the wallet's exit is alive or unread.
 type Failure = 'claim' | 'held' | 'heldUnread' | 'unchecked' | null
@@ -86,6 +87,8 @@ export function UnclaimedDepositsCard({
   stale = false,
   style,
 }: Props): React.JSX.Element | null {
+  const styles = useStyles()
+  const colors = useColors()
   const { t } = useTranslation()
   const { accent } = useAccent()
   const [deposits, setDeposits] = useState<SparkDeposit[]>([])
@@ -573,7 +576,7 @@ export function UnclaimedDepositsCard({
 // The size of a direction badge, the disc this stands beside in a list.
 const ICON_DISC = 40
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   card: {
     padding: space.lg,
     gap: space.md,
@@ -595,4 +598,4 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: space.xs,
   },
-})
+}))

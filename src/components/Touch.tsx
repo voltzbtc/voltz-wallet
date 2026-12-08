@@ -1,7 +1,6 @@
 import React from 'react'
 import {
   Pressable,
-  StyleSheet,
   type AccessibilityRole,
   type AccessibilityState,
   type StyleProp,
@@ -10,6 +9,7 @@ import {
 } from 'react-native'
 import { useReduceMotion } from '../hooks/useReduceMotion'
 import { alpha, press, touch } from '../theme'
+import { makeStyles } from '../hooks/useTheme'
 
 // How a target answers a finger, decided by what the control is rather than by the screen it sits on.
 //
@@ -93,6 +93,7 @@ export function Touch({
   style,
   ref,
 }: Props): React.JSX.Element {
+  const styles = useStyles()
   const reduced = useReduceMotion()
   // The arithmetic that makes `size` a declaration rather than an escape. Hit slop is one number here,
   // so it applies to every side and counts twice on each axis.
@@ -123,7 +124,7 @@ export function Touch({
         size != null && { minHeight: size, minWidth: size },
         disabled && styles.disabled,
         style,
-        pressed && !disabled && pressedStyle(feedback, reduced),
+        pressed && !disabled && pressedStyle(styles, feedback, reduced),
       ]}>
       {children}
     </Pressable>
@@ -133,7 +134,11 @@ export function Touch({
 // Scale is movement, so it goes when the device asks for less of it. The dim stays: reduced motion is
 // about things moving, not about things changing, and a press with no feedback at all is worse for
 // everybody than a press that only dims.
-function pressedStyle(feedback: Feedback, reduced: boolean): ViewStyle {
+function pressedStyle(
+  styles: ReturnType<typeof useStyles>,
+  feedback: Feedback,
+  reduced: boolean,
+): ViewStyle {
   if (feedback === 'none') {
     return styles.none
   }
@@ -143,14 +148,16 @@ function pressedStyle(feedback: Feedback, reduced: boolean): ViewStyle {
   return feedback === 'link' ? styles.link : styles.row
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   // The floor, and the reason this component exists at all. On both axes, since the rule is 44 by 44
   // and a floor on the height alone leaves a header icon 24 wide and 44 tall.
   target: { minHeight: touch.min, minWidth: touch.min, justifyContent: 'center' },
   disabled: { opacity: alpha.disabled },
-  row: { backgroundColor: press.row },
+  // A list line lights up rather than fading. Dimming a row reads as the row being unavailable, which
+  // is the opposite of what a press means, and it is what the platform does for a table cell.
+  row: { backgroundColor: colors.surfaceVariant },
   surface: { opacity: press.scaled, transform: [{ scale: press.scale }] },
   surfaceReduced: { opacity: press.scaled },
   link: { opacity: press.dim },
   none: {},
-})
+}))

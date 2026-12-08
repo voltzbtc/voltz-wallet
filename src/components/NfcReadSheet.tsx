@@ -3,13 +3,14 @@ import { AccessibilityInfo, Animated, StyleSheet, View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { useReduceMotion } from '../hooks/useReduceMotion'
 import type { NfcSheetPhase } from '../hooks/useNfcRead'
-import { colors, motion, space, touch } from '../theme'
+import { motion, space, touch } from '../theme'
 import { animateTo } from './animateTo'
 import { GradientButton } from './GradientButton'
 import { Ring as RingShape } from './Ring'
 import { Sheet } from './Sheet'
 import { TabIcon } from './TabIcon'
 import { Txt } from './Txt'
+import { useColors } from '../hooks/useTheme'
 
 const ICON = space.xxl
 const RING = touch.min * 2
@@ -20,6 +21,7 @@ const PULSE_MS = motion.slow * 4
 const REST_SCALE = 0.45
 
 function Ring({ delay, moving }: { delay: number; moving: boolean }): React.JSX.Element {
+  const colors = useColors()
   const progress = useRef(new Animated.Value(moving ? 0 : 1)).current
 
   useEffect(() => {
@@ -67,6 +69,7 @@ export function NfcReadSheet({
   phase: NfcSheetPhase
   onCancel: () => void
 }): React.JSX.Element {
+  const colors = useColors()
   const { t } = useTranslation()
   const reduced = useReduceMotion()
   const moving = phase === 'waiting' && !reduced

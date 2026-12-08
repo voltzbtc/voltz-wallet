@@ -1,13 +1,14 @@
 import React, { useEffect, useRef } from 'react'
-import { AccessibilityInfo, Animated, PanResponder, Pressable, StyleSheet, View } from 'react-native'
+import { AccessibilityInfo, Animated, PanResponder, Pressable, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { colors, layer, radius, space } from '../theme'
+import { layer, radius, space } from '../theme'
 import { animateTo } from './animateTo'
 import { TabIcon } from './TabIcon'
 import { Txt } from './Txt'
 import { useAccent } from '../wallet/dollarMode'
 import { useReduceMotion } from '../hooks/useReduceMotion'
 import { useUnderLock } from './UnderLock'
+import { makeStyles } from '../hooks/useTheme'
 
 type Props = {
   title: string
@@ -37,6 +38,7 @@ const SWIPE_DISMISS = 32
 const FLICK = 0.5
 
 export function ForegroundNotice({ title, body, onPress, onDismiss }: Props): React.JSX.Element {
+  const styles = useStyles()
   const insets = useSafeAreaInsets()
   // The card is a tap target, so its mark follows the wallet's accent as every action does.
   const { accent } = useAccent()
@@ -139,7 +141,7 @@ export function ForegroundNotice({ title, body, onPress, onDismiss }: Props): Re
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   wrap: { position: 'absolute', left: space.xl, right: space.xl, zIndex: layer.banner },
   card: {
     flexDirection: 'row',
@@ -151,4 +153,4 @@ const styles = StyleSheet.create({
     borderCurve: 'continuous',
   },
   words: { flex: 1, gap: space.xs },
-})
+}))

@@ -1,15 +1,16 @@
 import React from 'react'
-import { StyleSheet, View } from 'react-native'
+import { View } from 'react-native'
 import { Text } from './Text'
 import type { SvgProps } from 'react-native-svg'
 import { BITCOIN_ASSET_ID } from '../wallet/assets'
 import { DEPIX, USDB } from '../wallet/tokens'
-import { colors, font, radius, textScale } from '../theme'
+import { font, radius, textScale } from '../theme'
 import BitcoinLogo from '../assets/asset-icons/bitcoin.svg'
 import UsdbLogo from '../assets/asset-icons/usdb.svg'
 import DepixLogo from '../assets/asset-icons/depix.svg'
 import { STABLE_LOGOS } from './stableLogos'
 import { leadingText } from '../i18n/direction'
+import { makeStyles } from '../hooks/useTheme'
 
 type Props = {
   assetId: string
@@ -27,6 +28,7 @@ const SVG_LOGOS: Record<string, React.FC<SvgProps>> = {
 }
 
 export function AssetIcon({ assetId, ticker, size = 28 }: Props): React.JSX.Element {
+  const styles = useStyles()
   const Svg = SVG_LOGOS[assetId]
   if (Svg) {
     // Clipped so a square token mark still reads as a coin next to the round Bitcoin logo.
@@ -50,7 +52,7 @@ export function AssetIcon({ assetId, ticker, size = 28 }: Props): React.JSX.Elem
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   clip: {
     borderRadius: radius.full,
     overflow: 'hidden',
@@ -65,4 +67,4 @@ const styles = StyleSheet.create({
     color: colors.text,
     ...font.family.bold,
   },
-})
+}))

@@ -4,9 +4,10 @@ import { Text } from './Text'
 import LinearGradient from 'react-native-linear-gradient'
 import { useAccent } from '../wallet/dollarMode'
 import { useReduceMotion } from '../hooks/useReduceMotion'
-import { alpha, colors, dangerSoftSurface, font, press, radius, space, touch } from '../theme'
+import { alpha, dangerSoftSurface, font, press, radius, space, touch } from '../theme'
 import { leadingText } from '../i18n/direction'
 import { Ring } from './Ring'
+import { makeStyles, useColors } from '../hooks/useTheme'
 
 type Variant = 'primary' | 'secondary' | 'danger'
 
@@ -35,6 +36,7 @@ type Props = {
 // The classic Animated API keeps this render-safe in jest without pulling in worklets. It keeps
 // turning with reduced motion, since it is a progress indicator and a still ring reads as stuck.
 export function Spinner({ head, track }: { head: string; track: string }): React.JSX.Element {
+  const styles = useStyles()
   const rot = useRef(new Animated.Value(0)).current
   useEffect(() => {
     const anim = Animated.loop(
@@ -82,12 +84,14 @@ export function GradientButton({
   accessibilityLabel,
   singleLine = false,
 }: Props): React.JSX.Element {
+  const styles = useStyles()
+  const colors = useColors()
   const isSecondary = variant === 'secondary'
   const isDanger = variant === 'danger'
   const { accent, gradient: accentGradient } = useAccent()
   const reduced = useReduceMotion()
   const spinnerHead = isDanger ? colors.danger : isSecondary ? accent : colors.onPrimary
-  // The black track belongs on the orange; the secondary and danger fills are dark and keep a light one.
+  // The black track belongs on the orange; the secondary and danger fills keep the theme's own track.
   const spinnerTrack = variant === 'primary' ? colors.onPrimaryTrack : colors.spinnerTrack
   // A filled CTA that cannot act yet is absent rather than faded. It keeps its box, so nothing on
   // the screen moves when it turns on, and it leaves touch, focus and screen readers. Loading keeps
@@ -142,7 +146,7 @@ export function GradientButton({
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   body: {
     paddingVertical: 14,
     minHeight: touch.min,
@@ -168,7 +172,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceRaised,
   },
   // The action that can cost what cannot come back: never the accent, which says go.
-  danger: dangerSoftSurface,
+  danger: dangerSoftSurface(colors),
   pressed: {
     opacity: press.scaled,
     transform: [{ scale: press.scale }],
@@ -200,4 +204,4 @@ const styles = StyleSheet.create({
   dangerLabel: {
     color: colors.danger,
   },
-})
+}))

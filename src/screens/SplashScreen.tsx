@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import Animated, {
   cancelAnimation,
   Easing,
@@ -12,9 +12,10 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated'
 import Svg, { Defs, G, LinearGradient, Mask, Path, Rect, Stop } from 'react-native-svg'
-import { colors, layer } from '../theme'
+import { layer } from '../theme'
 import { useReduceMotion } from '../hooks/useReduceMotion'
 import { BOLT_D, GROUP_TRANSLATE, LETTERS_D, VB_H, VB_W } from '../components/wordmark'
+import { makeStyles, useColors } from '../hooks/useTheme'
 
 const LOGO_W = 232
 const SCALE = LOGO_W / VB_W
@@ -63,6 +64,8 @@ type Props = { onDone: () => void }
 
 // Covers the cold start while the app resolves where to go. A tap anywhere skips it.
 export function SplashScreen({ onDone }: Props): React.JSX.Element {
+  const styles = useStyles()
+  const colors = useColors()
   const reduced = useReduceMotion()
   const root = useSharedValue(1)
   const lettersO = useSharedValue(0)
@@ -225,7 +228,7 @@ export function SplashScreen({ onDone }: Props): React.JSX.Element {
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   root: {
     position: 'absolute',
     top: 0,
@@ -259,4 +262,4 @@ const styles = StyleSheet.create({
     height: O_BOX_PX,
     overflow: 'visible',
   },
-})
+}))

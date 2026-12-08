@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react'
-import { StyleSheet, View, useWindowDimensions, type AccessibilityActionEvent } from 'react-native'
+import { View, useWindowDimensions, type AccessibilityActionEvent } from 'react-native'
 import { useSideBySide } from '../hooks/useSideBySide'
 import { useTranslation } from 'react-i18next'
 import { Gesture, GestureDetector } from 'react-native-gesture-handler'
@@ -16,13 +16,14 @@ import { AssetIcon } from './AssetIcon'
 import { NAME_LINES, assetRowHeight } from './assetRowHeight'
 import { TabIcon } from './TabIcon'
 import { formatRowAmount, type AssetRow } from '../wallet/assets'
-import { alpha, colors, font, layer, motion, radius, space, stroke } from '../theme'
+import { alpha, font, layer, motion, radius, space, stroke } from '../theme'
 import { motionFor, useReduceMotion } from '../hooks/useReduceMotion'
 import { Touch } from './Touch'
 import { Figure } from './Amount'
 import { Txt } from './Txt'
 import { CrossFade } from './CrossFade'
 import { FigureRow } from './FigureRow'
+import { makeStyles, useColors } from '../hooks/useTheme'
 
 // Minus button plus gap, the amount the content shifts right while editing.
 const REMOVE_SLOT = 34
@@ -156,6 +157,8 @@ function RowItem({
   onOpen,
   onMove,
 }: RowProps): React.JSX.Element {
+  const styles = useStyles()
+  const colors = useColors()
   const { t } = useTranslation()
   const id = asset.assetId
   const dragY = useSharedValue(0)
@@ -328,7 +331,7 @@ function RowItem({
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   slot: {
     position: 'absolute',
     left: 0,
@@ -385,4 +388,4 @@ const styles = StyleSheet.create({
     bottom: 0,
     justifyContent: 'center',
   },
-})
+}))
