@@ -15,7 +15,7 @@ import {
   type WordsPass,
 } from '../wallet/wordsGuard'
 import { isBiometricUnlockEnabled } from '../wallet/biometrics'
-import { startWait, type WaitPhase } from '../wallet/securityWait'
+import { STREET_WAIT_MS, securityWaitMs, startWait, type WaitPhase } from '../wallet/securityWait'
 import { GuardSkeleton, GuardUnreadable, SecurityWait } from './SecurityWait'
 import { getActiveWalletId } from '../wallet/walletRegistry'
 import { walletIdentityOf } from '../wallet/wallet'
@@ -49,12 +49,17 @@ type Revealed = {
   wallet: { display: WalletDisplay; fingerprint: string }
 }
 
-// What stands before the words, read when the screen opens and again after any refusal.
+// Whether the security wait runs street protection's 24 hours. A read that fails counts as the longer
+// wait, as an unreadable setting does, so the screen never promises less than the wait takes.
+const waitIsDay = (): Promise<boolean> => securityWaitMs().then(ms => ms === STREET_WAIT_MS, () => true)
+
+// What stands before the words, read when the screen opens and again after any refusal. `day` is the
+// wait's length as read with the step that names it.
 type Gate =
   | { step: 'checking' }
   | { step: 'unreadable' }
   | { step: 'pin'; guard: Guard }
-  | { step: 'notConfirmed'; pass: WordsPass; writeFailed: boolean }
+  | { step: 'notConfirmed'; pass: WordsPass; writeFailed: boolean; day: boolean }
   | { step: 'wait'; wait: WaitPhase }
 
 // The Keychain read happens only after the gate resolves, so revealing the phrase always costs a typed
@@ -143,8 +148,9 @@ export function RecoveryPhraseScreen(): React.JSX.Element {
       await reveal(pass)
       return
     }
-    if (await isBiometricUnlockEnabled().catch(() => true)) {
-      setState({ step: 'notConfirmed', pass, writeFailed: false })
+    const [enabled, day] = await Promise.all([isBiometricUnlockEnabled().catch(() => true), waitIsDay()])
+    if (enabled) {
+      setState({ step: 'notConfirmed', pass, writeFailed: false, day })
       return
     }
     check()
@@ -160,7 +166,7 @@ export function RecoveryPhraseScreen(): React.JSX.Element {
       setState({ step: 'wait', wait })
     } catch (err) {
       console.warn(`security wait not saved: ${(err as Error)?.message ?? String(err)}`)
-      setState({ step: 'notConfirmed', pass, writeFailed: true })
+      setState({ step: 'notConfirmed', pass, writeFailed: true, day: await waitIsDay() })
     }
   }
 
@@ -220,19 +226,23 @@ export function RecoveryPhraseScreen(): React.JSX.Element {
         return <PinScreen mode="enter" biometrics={false} onDone={pin => typed(pin, guard)} />
       }
       case 'notConfirmed': {
-        const { pass, writeFailed } = state
+        const { pass, writeFailed, day } = state
         return (
           <Screen layout="center">
             <ScreenTitle
               centered
               title={t('wordsGuard.notConfirmedTitle')}
-              subtitle={t('wordsGuard.notConfirmedBody')}
+              subtitle={t(day ? 'wordsGuard.notConfirmedBodyDay' : 'wordsGuard.notConfirmedBody')}
             />
             <CenterStack>
               {writeFailed && <ErrorBox message={t('securityWait.writeFailed')} />}
               <View style={styles.choices}>
                 <GradientButton label={t('common.retry')} onPress={() => confirm(pass)} />
-                <GradientButton label={t('wordsGuard.useWait')} variant="secondary" onPress={() => takeWait(pass)} />
+                <GradientButton
+                  label={t(day ? 'wordsGuard.useWaitDay' : 'wordsGuard.useWait')}
+                  variant="secondary"
+                  onPress={() => takeWait(pass)}
+                />
               </View>
             </CenterStack>
           </Screen>

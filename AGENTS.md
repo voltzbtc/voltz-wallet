@@ -76,8 +76,14 @@ src/
     tokens.ts assets.ts known Spark tokens, the Home asset list and its order
     history.ts payment.ts   history model, grouping, date and time formatting
     paymentNotice.ts    what an in-app payment notice says: the record's rail, the asset, the amount
+    receipt.ts          what a payment's receipt may state, from the record alone, and how its lines fit
     conversionNotes.ts      what the SDK quoted for a Convert, read only where it gives nothing else
+    paymentNotes.ts     the note a person writes on a payment, one file per wallet, on the device only
+    historyCsv.ts       the history export as Koinly's Universal CSV, pure, from the rows the export read
+    batch.ts            a token batch's list: the parse, each line's check, the match of the prepare, the Pay gate
+    batchInDoubt.ts     the record of a batch whose outcome is unknown, one file per wallet, its only writer
     lnaddress.ts        lightning address rules (LUD-16)
+    lnurlAuth.ts        a site's sign-in (LUD-04): the action's verb, the xn-- warning, and the device's read of a sign-in code
     bip353.ts           the DNSSEC bridge's one reader: a name's record over DNS-over-HTTPS, proved by native/dnssec
     addressCard.ts      the shared address card's code and PNG, and the Android image share's one reader
     price.ts            bitcoin price series for the asset screen
@@ -95,6 +101,11 @@ src/
     relock.ts           the native cover's, leave stamp's and boot clock's one reader, and the rule that asks the PIN again
     securityWait.ts     the mark that biometric unlock was on, and the security wait on the boot clock, their one writer
     wordsGuard.ts       the one reader of words for a screen: typed PIN, then the biometric or an open wait
+    streetLimit.ts streetGuard.ts   street protection: the rules (the 24 h sum, a send's value, the wait on
+                        the boot clock), and the setting, ledger and one-send approvals, their one writer
+    streetSetting.ts    the street setting's read, apart from its writer so securityWait.ts can read it
+    session.ts decoy.ts decoyRemoval.ts   the decoy PIN: the session the last unlock opened, held in memory,
+                        the decoy settings behind the real PIN, and what a removal does to the decoy
     webhook.ts webhookSecret.ts paymentWebhook.ts   the provider's payment webhook: what it should be,
                         the secret kept in the Keychain per wallet, the removal marker kept per key
                         until the provider confirms, and the pass each connect runs
@@ -381,6 +392,26 @@ Each of these breaks something without breaking the suite.
   over the network as soon as it reaches `parse`, so the send field holds it back until
   `couldBeAddress` passes, which is as wide as the SDK's parser rather than the rule for a name the
   app registers.
+- **A token batch has no idempotency key, so only a proven refusal clears it.** Paying the same list
+  again after an unknown outcome may pay everyone twice. `sparkSendBatch` writes the record in
+  `batchInDoubt.ts` before `sendBatch`, and clears it on a failure only when nothing reached the SDK or
+  the error is an `SdkError.InvalidInput` with exactly one of `to_token_recipients`'s two sentences.
+  Every other error, other `InvalidInput`s included (a storage `NotFound` maps to one after the
+  transaction left), throws `BatchOutcomeUnknown` and keeps the record, and `BatchScreen` shows the doubt
+  with See History and Start over, never a retry. While the send has not answered, only the send clears its
+  record (`clearBatch` takes its ticket) and nothing else is prepared or paid from the wallet. See
+  [docs/batch-send.md](docs/batch-send.md).
+- **A spend above the street limit goes out only with an approval made for it.** Every SDK call in
+  `spark.ts` that takes money out passes `passStreet` and notes the spend in the ledger before the call,
+  and a refusal throws `StreetCheckNeeded` with the prepared send kept. A new spend call outside that
+  fails `__tests__/streetGateSource.test.ts`. Under the protection the security wait runs 24 hours. See
+  [docs/street-protection.md](docs/street-protection.md).
+- **The wallet list a screen reads is the session's.** While the decoy PIN's session is open,
+  `loadRegistry` and `getActiveWalletId` answer the decoy wallet alone, and everything that adds,
+  removes, reorders or switches wallets refuses. `loadAllWallets` reads every wallet and has a closed
+  list of importers, which `__tests__/decoyRegistrySource.test.ts` holds; a screen never imports it.
+  Only the real PIN, or a biometric unlock in the full session, clears the PIN failure count, which
+  both PINs share. See [docs/decoy-pin.md](docs/decoy-pin.md).
 - **Words reach a screen only through `readWordsFor`.** Once biometric unlock has been on, a watched
   PIN must not show them, so `src/wallet/wordsGuard.ts` decides at the read of the seed from a pass the
   screen proved, with the mark, the entry and the security wait read again, and a read that fails shows
@@ -481,14 +512,27 @@ Checks to run before a pull request are in [CONTRIBUTING.md](CONTRIBUTING.md).
   and the provider's payment webhook
 - [docs/nfc.md](docs/nfc.md), reading a destination from an NFC tag on Send
 - [docs/address-card.md](docs/address-card.md), sharing the lightning address as an image card and as text
+- [docs/receipt.md](docs/receipt.md), the receipt of a completed payment, what it states and what it never does
+- [docs/payment-notes.md](docs/payment-notes.md), the private note on a payment, where it is kept and
+  what never reaches it
+- [docs/history-export.md](docs/history-export.md), the wallet's history as a CSV for a tax tool, its
+  columns and what never happens
+- [docs/batch-send.md](docs/batch-send.md), paying several people in one token payment, its rules and
+  the doubt that is never retried
 - [docs/store-bridge.md](docs/store-bridge.md), the App Store and Google Play bridge and its tests
 - [docs/data-deletion.md](docs/data-deletion.md), deleting a wallet's data at Voltz and the mark that holds it
 - [docs/emergency-exit.md](docs/emergency-exit.md), moving funds on-chain without the operators
+- [docs/lnurl-auth.md](docs/lnurl-auth.md), signing in to a site with the wallet, and why a restored
+  wallet meets the same account while another wallet does not
 - [docs/app-lock.md](docs/app-lock.md), the PIN asked again after time away, and the native cover before it
 - [docs/age-signal.md](docs/age-signal.md), the stores' age signal and the two things a minor's verdict stops
 - [docs/satsfaction-widget.md](docs/satsfaction-widget.md), buying with Pix on Satsfaction's page, the link the
   wallet signs and the way back
 - [docs/store-review.md](docs/store-review.md), the store's review card and the quiet moment it waits for
+- [docs/street-protection.md](docs/street-protection.md), the limit above which a spend asks the
+  biometric, the gate in spark.ts and its ledger
+- [docs/decoy-pin.md](docs/decoy-pin.md), the second PIN that opens one wallet, its session and its
+  shared failure count
 - [docs/breez-sdk-binding.md](docs/breez-sdk-binding.md), [docs/i18n.md](docs/i18n.md),
   [docs/testing.md](docs/testing.md)
 - [docs/design-system.md](docs/design-system.md), [docs/supply-chain.md](docs/supply-chain.md),

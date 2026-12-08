@@ -50,6 +50,8 @@ type Props = {
   onPressRow: (row: WalletRow) => void
   onReorder: (ids: string[]) => void
   onRemove: (row: WalletRow) => void
+  // A list to choose one from, as the decoy PIN's wallet: a tap picks, and nothing moves or edits.
+  picking?: boolean
 }
 
 export function WalletList({
@@ -59,6 +61,7 @@ export function WalletList({
   onPressRow,
   onReorder,
   onRemove,
+  picking = false,
 }: Props): React.JSX.Element {
   const positions = useSharedValue<Positions>(
     Object.fromEntries(rows.map((row, index) => [row.id, index])),
@@ -100,6 +103,7 @@ export function WalletList({
           index={index}
           count={rows.length}
           editing={editing}
+          picking={picking}
           canRemove={rows.length > 1}
           positions={positions}
           activeId={activeId}
@@ -121,6 +125,7 @@ type RowProps = {
   index: number
   count: number
   editing: boolean
+  picking: boolean
   canRemove: boolean
   positions: SharedValue<Positions>
   activeId: SharedValue<string | null>
@@ -138,6 +143,7 @@ function RowItem({
   index,
   count,
   editing,
+  picking,
   canRemove,
   positions,
   activeId,
@@ -191,7 +197,7 @@ function RowItem({
 
   // A single wallet has nothing to reorder or remove.
   const longPress = Gesture.LongPress()
-    .enabled(!editing && count > 1)
+    .enabled(!editing && !picking && count > 1)
     .minDuration(350)
     .onStart(() => runOnJS(onEnterEdit)())
 
@@ -229,12 +235,14 @@ function RowItem({
 
   // What a screen reader offers on a card outside edit mode: activate, which a tap does, the moves a
   // drag makes, never past either end, and edit, which the long press opens. None removes a wallet,
-  // which stays behind the remove button and its confirmation. A single wallet has only activate.
+  // which stays behind the remove button and its confirmation. A single wallet, and a list to pick from,
+  // have only activate.
+  const arranging = !picking && count > 1
   const actions = [
     { name: 'activate' },
-    ...(index > 0 ? [{ name: 'moveUp', label: t('wallets.moveUp') }] : []),
-    ...(index < count - 1 ? [{ name: 'moveDown', label: t('wallets.moveDown') }] : []),
-    ...(count > 1 ? [{ name: 'edit', label: t('wallets.edit') }] : []),
+    ...(arranging && index > 0 ? [{ name: 'moveUp', label: t('wallets.moveUp') }] : []),
+    ...(arranging && index < count - 1 ? [{ name: 'moveDown', label: t('wallets.moveDown') }] : []),
+    ...(arranging ? [{ name: 'edit', label: t('wallets.edit') }] : []),
   ]
   function onAction(event: AccessibilityActionEvent) {
     switch (event.nativeEvent.actionName) {

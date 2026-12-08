@@ -509,7 +509,8 @@ describe('with no funding in the quote', () => {
     expect(shown(root)).not.toContain(t('fundTitle'))
     await tap(root, t('start'))
     expect(mocked.recover).toHaveBeenCalledTimes(1)
-    expect(mocked.recover.mock.calls[0]).toHaveLength(1)
+    // No funding goes with the build, only the street protection options.
+    expect(mocked.recover.mock.calls[0][1]).toBeUndefined()
     expect(loadSeedFor).not.toHaveBeenCalled()
     expect(shown(root)).toContain(t('trackTitle'))
   })

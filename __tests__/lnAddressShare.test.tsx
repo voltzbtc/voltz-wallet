@@ -1,12 +1,14 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
-import { Share, Text } from 'react-native'
+import { AccessibilityInfo, Share, Text } from 'react-native'
+import Clipboard from '@react-native-clipboard/clipboard'
 import RNFS from 'react-native-fs'
 import QRCode from 'react-native-qrcode-svg'
 import i18n from '../src/i18n'
 import { LnAddressScreen } from '../src/screens/LnAddressScreen'
 import { AddressShareSheet } from '../src/components/AddressShareSheet'
 import { GradientButton } from '../src/components/GradientButton'
+import { MenuRow } from '../src/components/MenuRow'
 import { LnAddressSheet } from '../src/components/LnAddressSheet'
 import { ReceiveHeldByExit } from '../src/wallet/errors'
 import { __setEmergencyExitLiveForTests } from '../src/wallet/emergencyExit'
@@ -15,6 +17,7 @@ import {
   sparkClaimLnAddressTransfer,
   sparkConnectedWalletId,
   sparkEnsureLnAddress,
+  sparkGetLnAddress,
   type SparkLnAddress,
 } from '../src/wallet/spark'
 import { getActiveWalletId } from '../src/wallet/walletRegistry'
@@ -364,7 +367,9 @@ describe('an exit holds the card', () => {
 })
 
 describe('sending', () => {
-  test('the card goes out with the address drawn and a text that carries it', async () => {
+  const LINK = 'https://www.usevoltz.app/@satoshi'
+
+  test('the card goes out with the address drawn and a text that carries it and its payment link', async () => {
     const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' } as never)
     const tree = await render()
     await openSheet(tree)
@@ -372,22 +377,54 @@ describe('sending', () => {
     expect(share).toHaveBeenCalledWith(
       {
         url: expect.stringMatching(/^file:\/\/.*\/share\/voltz-address-.*\.png$/),
-        message: i18n.t('receive.lnShareMessage', { address: ADDR.address }),
+        message: i18n.t('receive.lnShareMessageLink', { address: ADDR.address, link: LINK }),
       },
       { subject: i18n.t('receive.lnShareTitle') },
     )
-    expect(i18n.t('receive.lnShareMessage', { address: ADDR.address })).toContain(ADDR.address)
+    const message = i18n.t('receive.lnShareMessageLink', { address: ADDR.address, link: LINK })
+    expect(message).toContain(ADDR.address)
+    expect(message).toContain(LINK)
     expect(shown(tree)).not.toContain(i18n.t('receive.lnShareFailed'))
   })
 
-  test('the text goes out alone', async () => {
+  test('the text goes out alone, with the payment link', async () => {
     const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' } as never)
     const tree = await render()
     await openSheet(tree)
     await press(tree, i18n.t('receive.lnShareText'))
     expect(share).toHaveBeenCalledWith({
-      message: i18n.t('receive.lnShareMessage', { address: ADDR.address }),
+      message: i18n.t('receive.lnShareMessageLink', { address: ADDR.address, link: LINK }),
     })
+  })
+
+  // A name on a domain of its own has no page on the site, so its text and its card carry the address alone.
+  test.each([
+    ['text', 'receive.lnShareText'],
+    ['card', 'receive.lnShareCard'],
+  ])('a name on another domain goes out as %s with the address alone', async (_kind, label) => {
+    const own: SparkLnAddress = { username: 'maria', address: 'maria@padariadoze.com.br', lnurl: 'lnurl1maria' }
+    jest.mocked(sparkEnsureLnAddress).mockResolvedValue(own)
+    const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' } as never)
+    const tree = await render()
+    await press(tree, i18n.t('receive.share'))
+    expect(sheetCard(tree)).toEqual({ address: own.address, lnurl: own.lnurl })
+    await press(tree, i18n.t(label))
+    expect(share).toHaveBeenCalledTimes(1)
+    const sent = share.mock.calls[0][0] as { message: string }
+    expect(sent.message).toBe(i18n.t('receive.lnShareMessage', { address: own.address }))
+    expect(sent.message).not.toContain('usevoltz.app/@')
+  })
+
+  // A linkifier would end the link before the final dot, on another name's page.
+  test('a name ending in a dot goes out as text with the address alone', async () => {
+    const dotted: SparkLnAddress = { username: 'alice.', address: 'alice.@usevoltz.app', lnurl: 'lnurl1alicedot' }
+    jest.mocked(sparkEnsureLnAddress).mockResolvedValue(dotted)
+    const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' } as never)
+    const tree = await render()
+    await press(tree, i18n.t('receive.share'))
+    await press(tree, i18n.t('receive.lnShareText'))
+    expect(share).toHaveBeenCalledWith({ message: i18n.t('receive.lnShareMessage', { address: dotted.address }) })
+    expect(JSON.stringify(share.mock.calls)).not.toContain('usevoltz.app/@')
   })
 
   test('a share that fails says so in one line and leaves both buttons ready', async () => {
@@ -665,5 +702,268 @@ describe('Share offers only the address last read for the connected wallet', () 
     await flush()
     await press(tree, i18n.t('receive.share'))
     expect(sheetCard(tree)).toEqual({ address: OTHER.address, lnurl: OTHER.lnurl })
+  })
+})
+
+// The payment link names the address, so it leaves the screen only where and when the card may: the
+// same gate as Share, asked at the press.
+describe('the payment link row', () => {
+  const GENERATED: SparkLnAddress = {
+    username: 'swiftotter42',
+    address: 'swiftotter42@usevoltz.app',
+    lnurl: 'lnurl1swiftotter42',
+  }
+  const LINK = 'https://www.usevoltz.app/@swiftotter42'
+
+  const linkRow = (tree: ReactTestRenderer.ReactTestRenderer) =>
+    tree.root.findAllByType(MenuRow).find(row => row.props.label === i18n.t('receive.lnPayLink'))
+
+  async function pressLink(tree: ReactTestRenderer.ReactTestRenderer): Promise<void> {
+    const row = linkRow(tree)
+    if (!row) {
+      throw new Error('no payment link row')
+    }
+    await ReactTestRenderer.act(async () => row.props.onPress())
+    await flush()
+  }
+
+  beforeEach(() => {
+    jest.mocked(sparkEnsureLnAddress).mockResolvedValue(GENERATED)
+  })
+
+  test('a generated name shows the row first in the group, with its link and no chevron', async () => {
+    const tree = await render()
+    const rows = tree.root.findAllByType(MenuRow)
+    expect(rows[0].props.label).toBe(i18n.t('receive.lnPayLink'))
+    expect(rows[1].props.label).toBe(i18n.t('receive.lnChange'))
+    expect(rows[0].props.value).toBe('www.usevoltz.app/@swiftotter42')
+    expect(rows[0].props.valueIsAddress).toBe(true)
+    expect(rows[0].props.right).toBeNull()
+    expect(rows[0].props.disabled).toBe(false)
+  })
+
+  test('a press copies the exact link, says so and announces it', async () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined)
+    const tree = await render()
+    await pressLink(tree)
+    expect(Clipboard.setString).toHaveBeenCalledTimes(1)
+    expect(Clipboard.setString).toHaveBeenCalledWith(LINK)
+    expect(announce).toHaveBeenCalledWith(i18n.t('receive.copied'))
+    expect(linkRow(tree)?.props.value).toBeUndefined()
+    expect(shown(tree)).toContain(i18n.t('receive.copied'))
+    expect(shown(tree)).not.toContain('www.usevoltz.app/@swiftotter42')
+  })
+
+  test('the copied mark goes back to the link after two seconds', async () => {
+    jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'] })
+    try {
+      let tree!: ReactTestRenderer.ReactTestRenderer
+      await ReactTestRenderer.act(async () => {
+        tree = ReactTestRenderer.create(<LnAddressScreen />)
+      })
+      mounted = tree
+      const settle = async () => {
+        for (let i = 0; i < 8; i += 1) {
+          await ReactTestRenderer.act(async () => {
+            jest.advanceTimersByTime(1)
+            await Promise.resolve()
+          })
+        }
+      }
+      await settle()
+      await ReactTestRenderer.act(async () => linkRow(tree)?.props.onPress())
+      await settle()
+      expect(Clipboard.setString).toHaveBeenCalledWith(LINK)
+      expect(linkRow(tree)?.props.value).toBeUndefined()
+      await ReactTestRenderer.act(async () => {
+        jest.advanceTimersByTime(2_000)
+      })
+      expect(linkRow(tree)?.props.value).toBe('www.usevoltz.app/@swiftotter42')
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
+  test('a name on a domain of its own shows no row, while Share is still offered', async () => {
+    jest.mocked(sparkEnsureLnAddress).mockResolvedValue({
+      username: 'maria',
+      address: 'maria@padariadoze.com.br',
+      lnurl: 'lnurl1maria',
+    })
+    const tree = await render()
+    expect(button(tree, i18n.t('receive.share'))?.props.disabled).toBe(false)
+    expect(linkRow(tree)).toBeUndefined()
+  })
+
+  test('a name ending in a dot shows no row', async () => {
+    jest.mocked(sparkEnsureLnAddress).mockResolvedValue({
+      username: 'alice.',
+      address: 'alice.@usevoltz.app',
+      lnurl: 'lnurl1alicedot',
+    })
+    const tree = await render()
+    expect(button(tree, i18n.t('receive.share'))?.props.disabled).toBe(false)
+    expect(linkRow(tree)).toBeUndefined()
+  })
+
+  test('no row while the address is being read or could not be read', async () => {
+    jest.mocked(sparkEnsureLnAddress).mockReturnValue(new Promise(() => undefined))
+    expect(linkRow(await render())).toBeUndefined()
+  })
+
+  test('the row is off while the domain status read is in flight, and a press then copies nothing', async () => {
+    let answer: (state: DomainState | null) => void = () => undefined
+    jest.mocked(readDomainState).mockReturnValue(new Promise(resolve => (answer = resolve)))
+    const tree = await render()
+    expect(linkRow(tree)?.props.disabled).toBe(true)
+    await pressLink(tree)
+    expect(Clipboard.setString).not.toHaveBeenCalled()
+
+    await ReactTestRenderer.act(async () => answer(null))
+    await flush()
+    expect(linkRow(tree)?.props.disabled).toBe(false)
+  })
+
+  test('an exit that starts after the focus read is read at the press, which copies nothing', async () => {
+    const tree = await render()
+    await startExit()
+    await pressLink(tree)
+    expect(Clipboard.setString).not.toHaveBeenCalled()
+    expect(linkRow(tree)).toBeUndefined()
+    expect(shown(tree)).toContain(i18n.t('emergencyExit.receiveHeld'))
+  })
+
+  test('a live exit read on focus shows no row', async () => {
+    await startExit()
+    const tree = await render()
+    expect(linkRow(tree)).toBeUndefined()
+  })
+
+  test('a press refuses once another wallet is connected, even before the screen heard of it', async () => {
+    const tree = await render()
+    jest.mocked(sparkConnectedWalletId).mockImplementation(() => 'other')
+    await pressLink(tree)
+    expect(Clipboard.setString).not.toHaveBeenCalled()
+  })
+
+  test('a press whose gate answers after the address moved on copies nothing, the old link nor the new', async () => {
+    const tree = await render()
+    let release: ((id: string) => void) | null = null
+    jest.mocked(getActiveWalletId).mockImplementation(
+      () =>
+        new Promise<string>(resolve => {
+          release = resolve
+        }),
+    )
+    await ReactTestRenderer.act(async () => linkRow(tree)?.props.onPress())
+    await ReactTestRenderer.act(async () => tree.root.findByType(LnAddressSheet).props.onRegistered(OTHER))
+    await ReactTestRenderer.act(async () => release?.('primary'))
+    await flush()
+    expect(Clipboard.setString).not.toHaveBeenCalled()
+    expect(linkRow(tree)?.props.value).toBe('www.usevoltz.app/@hal')
+  })
+})
+
+// A change of name stops the old link, so right after one the screen says where the new link is: the
+// Payment link row under the line, behind the same gate.
+describe('the line right after a change of name', () => {
+  const BEFORE: SparkLnAddress = {
+    username: 'swiftotter42',
+    address: 'swiftotter42@usevoltz.app',
+    lnurl: 'lnurl1swiftotter42',
+  }
+  const RENAMED: SparkLnAddress = { username: 'yourname', address: 'yourname@usevoltz.app', lnurl: 'lnurl1yourname' }
+
+  const changedLine = (tree: ReactTestRenderer.ReactTestRenderer): boolean =>
+    tree.root.findAll(node => node.props.testID === 'ln-changed-link').length > 0
+  const linkRow = (tree: ReactTestRenderer.ReactTestRenderer) =>
+    tree.root.findAllByType(MenuRow).find(row => row.props.label === i18n.t('receive.lnPayLink'))
+
+  async function register(tree: ReactTestRenderer.ReactTestRenderer, addr: SparkLnAddress): Promise<void> {
+    await ReactTestRenderer.act(async () => tree.root.findByType(LnAddressSheet).props.onRegistered(addr))
+    await flush()
+  }
+
+  beforeEach(() => {
+    jest.mocked(sparkEnsureLnAddress).mockResolvedValue(BEFORE)
+  })
+
+  test('shows after a change to a name on usevoltz.app, over the row that copies the new link', async () => {
+    const tree = await render()
+    expect(changedLine(tree)).toBe(false)
+    await register(tree, RENAMED)
+    expect(changedLine(tree)).toBe(true)
+    expect(shown(tree)).toContain(i18n.t('receive.lnChangedLink'))
+    expect(linkRow(tree)?.props.value).toBe('www.usevoltz.app/@yourname')
+    await ReactTestRenderer.act(async () => linkRow(tree)?.props.onPress())
+    await flush()
+    expect(Clipboard.setString).toHaveBeenCalledWith('https://www.usevoltz.app/@yourname')
+  })
+
+  test('not after a first name, which replaces nothing', async () => {
+    jest.mocked(sparkEnsureLnAddress).mockResolvedValue(null)
+    const tree = await render()
+    await register(tree, RENAMED)
+    expect(linkRow(tree)).toBeDefined()
+    expect(changedLine(tree)).toBe(false)
+  })
+
+  test('not after a change to a name on a domain of its own, which has no link', async () => {
+    jest.mocked(sparkEnsureLnAddress).mockResolvedValue({
+      username: 'yourname',
+      address: 'yourname@padariadoze.com.br',
+      lnurl: 'lnurl1padaria',
+    })
+    const tree = await render()
+    await register(tree, { username: 'seunome', address: 'seunome@padariadoze.com.br', lnurl: 'lnurl1seunome' })
+    expect(changedLine(tree)).toBe(false)
+  })
+
+  // The sheet's close reads the address on its own, and a read begun before a change can land after it.
+  test('gone once the address on screen moves on from the one the change registered', async () => {
+    const tree = await render()
+    let answer!: (addr: SparkLnAddress | null) => void
+    jest.mocked(sparkGetLnAddress).mockReturnValue(new Promise(resolve => (answer = resolve)))
+    await ReactTestRenderer.act(async () => tree.root.findByType(LnAddressSheet).props.onClose())
+    await register(tree, RENAMED)
+    expect(changedLine(tree)).toBe(true)
+    await ReactTestRenderer.act(async () => answer(BEFORE))
+    await flush()
+    expect(linkRow(tree)?.props.value).toBe('www.usevoltz.app/@swiftotter42')
+    expect(changedLine(tree)).toBe(false)
+  })
+
+  test('gone once the sheet closes and reads the address again, even when it reads the same one', async () => {
+    const tree = await render()
+    await register(tree, RENAMED)
+    expect(changedLine(tree)).toBe(true)
+    jest.mocked(sparkGetLnAddress).mockResolvedValue(RENAMED)
+    await ReactTestRenderer.act(async () => tree.root.findByType(LnAddressSheet).props.onClose())
+    await flush()
+    expect(linkRow(tree)?.props.value).toBe('www.usevoltz.app/@yourname')
+    expect(changedLine(tree)).toBe(false)
+  })
+
+  test('gone once any read begins after it, as a reconnect or a return to the screen does', async () => {
+    jest.mocked(sparkEnsureLnAddress).mockResolvedValueOnce(BEFORE).mockResolvedValue(RENAMED)
+    const tree = await render()
+    await register(tree, RENAMED)
+    expect(changedLine(tree)).toBe(true)
+    await ReactTestRenderer.act(async () => {
+      mockConnectListeners.forEach(listener => listener())
+    })
+    await flush()
+    expect(linkRow(tree)?.props.value).toBe('www.usevoltz.app/@yourname')
+    expect(changedLine(tree)).toBe(false)
+  })
+
+  test('gone while the card is not offered, as when an exit holds the wallet', async () => {
+    const tree = await render()
+    await register(tree, RENAMED)
+    expect(changedLine(tree)).toBe(true)
+    await startExit()
+    await press(tree, i18n.t('receive.share'))
+    expect(tree.root.findAllByType(QRCode)).toHaveLength(0)
+    expect(changedLine(tree)).toBe(false)
   })
 })

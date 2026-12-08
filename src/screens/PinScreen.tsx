@@ -2,11 +2,13 @@ import React, { useEffect, useRef, useState } from 'react'
 import { Animated, Pressable, StyleSheet, View } from 'react-native'
 import { Text } from '../components/Text'
 import { useTranslation } from 'react-i18next'
-import { clearPinFailures, enterPin, pinWaitLeft, type PinEntry } from '../wallet/pin'
+import { clearPinFailures, enterPin, pinWaitLeft, type PinAccept, type PinEntry } from '../wallet/pin'
+import type { Session } from '../wallet/session'
 import { formatClock } from '../wallet/clock'
 import {
   getBiometryKind,
   isBiometricUnlockEnabled,
+  lockBiometricsAllowed,
   unlockWithBiometrics,
   type BiometryKind,
 } from '../wallet/biometrics'
@@ -34,13 +36,34 @@ const BIOMETRIC_ROW = BIOMETRIC_ICON + 2 * space.sm
 // Two lines hold the longest error in every locale, so a reject never moves the keypad under the finger.
 const ERROR_SLOT = font.leading.sm * 2
 
+// wallet/pin.ts's PinWaitRunning, read by name, which survives any transpilation of the class.
+const isPinWait = (err: unknown): err is { waitMs: number } => (err as Error | null)?.name === 'PinWaitRunning'
+
 type Props =
   // `setup` picks the first-step title, where 'change' reads "new PIN" after the current one verifies.
-  // A rejected onDone is the write failing: the screen says so and Try again repeats the same PIN.
-  | { mode: 'set'; setup?: 'create' | 'change'; onDone: (pin: string) => void | Promise<void> }
-  // `enter` hands back the PIN typed on the keypad, or '' after a biometric unlock. `onForgot` draws
-  // the way out, for the boot lock alone: past it the app is open, and every other gate has a way back.
-  | { mode: 'enter'; biometrics?: boolean; onDone: (pin: string) => void | Promise<void>; onForgot?: () => void }
+  // A rejected onDone is the write failing: the screen says so and Try again repeats the same PIN, unless
+  // `refusal` names the rejection a rule that no retry passes, which starts the keypad over and says why,
+  // or the rejection is PinWaitRunning (the decoy session's Change PIN, a counted attempt), which starts
+  // the keypad over under the wait as the enter mode draws it. `title` replaces the first step's title.
+  | {
+      mode: 'set'
+      setup?: 'create' | 'change'
+      title?: string
+      refusal?: (err: unknown) => string | null
+      onDone: (pin: string) => void | Promise<void>
+    }
+  // `enter` hands back the PIN typed on the keypad, or '' after a biometric unlock, and for a typed PIN
+  // the session it opens. `accept` says which PINs open (wallet/pin.ts, enterPin): 'session' by default,
+  // so a gate inside an open session takes only that session's PIN without its caller asking, and the
+  // lock alone passes 'either'. `onForgot` draws the way out, for the boot lock alone: past it the app is
+  // open, and every other gate has a way back.
+  | {
+      mode: 'enter'
+      biometrics?: boolean
+      accept?: PinAccept
+      onDone: (pin: string, opens?: Session) => void | Promise<void>
+      onForgot?: () => void
+    }
 
 function PinKey({
   label,
@@ -205,7 +228,8 @@ export function PinScreen(props: Props): React.JSX.Element {
   const [biometryKind, setBiometryKind] = useState<BiometryKind>(null)
 
   const confirming = props.mode === 'set' && firstPin !== null
-  const setTitle = props.mode === 'set' && props.setup === 'change' ? t('pin.new') : t('pin.create')
+  const setTitle =
+    props.mode !== 'set' ? t('pin.create') : props.title ?? (props.setup === 'change' ? t('pin.new') : t('pin.create'))
   const title = props.mode === 'enter' ? t('pin.enter') : confirming ? t('pin.confirm') : setTitle
 
   function reject(message: string) {
@@ -235,6 +259,18 @@ export function PinScreen(props: Props): React.JSX.Element {
     try {
       await props.onDone(pin)
     } catch (err) {
+      // Refused unread, so neither a wrong PIN nor a failed write: no shake and no Try again.
+      if (isPinWait(err)) {
+        setFirstPin(null)
+        startWait(err.waitMs)
+        return
+      }
+      const refused = props.refusal?.(err) ?? null
+      if (refused !== null) {
+        setFirstPin(null)
+        reject(refused)
+        return
+      }
       console.warn(`pin not saved: ${(err as Error)?.message ?? String(err)}`)
       setUnsaved(pin)
     } finally {
@@ -259,7 +295,7 @@ export function PinScreen(props: Props): React.JSX.Element {
     }
 
     checking.current = true
-    const entry: PinEntry | null = await enterPin(pin).catch((err: unknown) => {
+    const entry: PinEntry | null = await enterPin(pin, props.accept ?? 'session').catch((err: unknown) => {
       console.warn(`pin not checked: ${(err as Error)?.message ?? String(err)}`)
       return null
     })
@@ -279,7 +315,7 @@ export function PinScreen(props: Props): React.JSX.Element {
     // Dropped once the wait the answer started is set, so no digit lands between the two.
     checking.current = false
     if (entry?.ok) {
-      props.onDone(pin)
+      props.onDone(pin, entry.opens)
     }
   }
 
@@ -325,14 +361,15 @@ export function PinScreen(props: Props): React.JSX.Element {
     fill(entered.length + 1)
   }
 
-  // Prompts once so unlocking needs no tap, falling back to the keypad if it is cancelled.
+  // Prompts once so unlocking needs no tap, falling back to the keypad if it is cancelled. Neither the
+  // key nor the prompt while a decoy PIN exists, or when that cannot be read (lockBiometricsAllowed).
   useEffect(() => {
     if (!biometricsAllowed) {
       return
     }
     let active = true
     ;(async () => {
-      if (!(await isBiometricUnlockEnabled())) {
+      if (!(await lockBiometricsAllowed())) {
         return
       }
       const kind = await getBiometryKind()

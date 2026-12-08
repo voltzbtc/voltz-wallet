@@ -39,6 +39,7 @@ import { Skeleton } from '../components/Skeleton'
 import { Touch } from '../components/Touch'
 import { Sheet } from '../components/Sheet'
 import { MenuRow } from '../components/MenuRow'
+import { decoyRemovalNote } from '../wallet/decoyRemoval'
 
 // What a photo that did not arrive says, in the words each one needs.
 type PhotoIssue = Extract<WalletPhoto['kind'], 'denied' | 'unavailable' | 'failed'>
@@ -64,6 +65,8 @@ export function EditWalletScreen(): React.JSX.Element {
   // While false, save leaves the stored image untouched rather than persisting or deleting it.
   const [imageChanged, setImageChanged] = useState(false)
   const [canRemove, setCanRemove] = useState(false)
+  // How many wallets the list holds, for what a removal does to the decoy PIN.
+  const [walletCount, setWalletCount] = useState(0)
   const [asking, setAsking] = useState<ConfirmRequest | null>(null)
   const [choosingSource, setChoosingSource] = useState(false)
   // The row picked in the sheet, acted on once the sheet has left the screen. Remove waits too,
@@ -140,6 +143,7 @@ export function EditWalletScreen(): React.JSX.Element {
         if (alive) {
           setWalletId(reg.active)
           setCanRemove(reg.active !== null && reg.wallets.length > 1)
+          setWalletCount(reg.wallets.length)
         }
       })
       .catch(() => undefined)
@@ -320,7 +324,9 @@ export function EditWalletScreen(): React.JSX.Element {
       })
       return
     }
-    const warning = (await isUnconfirmed(id)) ? 'backup.removeUnconfirmed' : 'editWallet.removeWarning'
+    // A removal that takes the decoy PIN with it says so in place of the warning, which its words repeat.
+    const decoy = await decoyRemovalNote(id, walletCount)
+    const warning = decoy ?? ((await isUnconfirmed(id)) ? 'backup.removeUnconfirmed' : 'editWallet.removeWarning')
     const passkey = await passkeyRemovalNote(id)
     setAsking({
       title: t('editWallet.removeTitle'),

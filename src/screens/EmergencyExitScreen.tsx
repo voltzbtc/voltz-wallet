@@ -72,6 +72,8 @@ import {
   type SparkRecoveryStep,
 } from '../wallet/spark'
 import { getActiveWalletId } from '../wallet/walletRegistry'
+import { approveSend } from '../wallet/streetGuard'
+import { STREET_NOT_MOVED, useStreetBiometry } from '../hooks/useStreetBiometry'
 import { colors, font, space } from '../theme'
 
 type Phase =
@@ -301,6 +303,10 @@ export function EmergencyExitScreen(): React.JSX.Element {
   const [funding, setFunding] = useState<FundingLook | 'reading'>('reading')
   const [left, setLeft] = useState<FundingLook | 'reading'>('reading')
   const [error, setError] = useState<string | null>(null)
+  // The quote whose start street protection refused: the biometric was cancelled or failed, so no plan
+  // was written and nothing was built. Try again asks and starts the same quote.
+  const [streetRefused, setStreetRefused] = useState<ExitQuote | null>(null)
+  const streetBiometry = useStreetBiometry()
   const [busy, setBusy] = useState(false)
   const starting = useRef(false)
   // Each read carries the number it was asked under, and only the latest lands, on a screen still here.
@@ -563,10 +569,14 @@ export function EmergencyExitScreen(): React.JSX.Element {
     starting.current = true
     setBusy(true)
     setError(null)
+    setStreetRefused(null)
     const funds = quoted.quote.funding !== undefined
     const failed = t(funds ? 'emergencyExit.startFailed' : 'emergencyExit.startFailedNoFee')
+    // While street protection is on every exit asks the biometric, right before the build that signs.
+    const approve = (key: string) =>
+      approveSend(key, { title: t('street.promptExit'), cancel: t('common.cancel') })
     try {
-      const answer = await startExit(walletId, address, quoted)
+      const answer = await startExit(walletId, address, quoted, undefined, approve)
       if (!mounted.current) {
         return
       }
@@ -592,6 +602,11 @@ export function EmergencyExitScreen(): React.JSX.Element {
           break
         case 'empty':
           setError(t('emergencyExit.operatorsDown'))
+          break
+        // startExit answers this before any build and writes no plan, so nothing was moved.
+        case 'street':
+          setStreetRefused(quoted)
+          setError(t(STREET_NOT_MOVED[streetBiometry.word]))
           break
         default:
           setError(failed)
@@ -785,6 +800,7 @@ export function EmergencyExitScreen(): React.JSX.Element {
     const verdict = quoteVerdict(quoted.quote)
     const refused = !mayGoOn(verdict)
     const needed = fundingNeededSat(quoted.quote)
+    const streetRetry = streetRefused === quoted
     return (
       <Screen
         scroll
@@ -797,7 +813,10 @@ export function EmergencyExitScreen(): React.JSX.Element {
               <GradientButton label={t('common.back')} variant="secondary" onPress={() => navigation.goBack()} />
             ) : (
               <GradientButton
-                label={t(needed > 0 ? 'emergencyExit.continue' : 'emergencyExit.start')}
+                label={t(
+                  needed > 0 ? 'emergencyExit.continue' : streetRetry ? 'common.retry' : 'emergencyExit.start',
+                )}
+                icon={needed === 0 && streetRetry ? <TabIcon name={streetBiometry.icon} color={colors.onPrimary} size={18} /> : undefined}
                 loading={busy}
                 onPress={() => (needed > 0 ? toFunding(quoted) : start(quoted))}
               />
@@ -835,6 +854,7 @@ export function EmergencyExitScreen(): React.JSX.Element {
   if (phase.name === 'fund') {
     const { quoted } = phase
     const needed = fundingNeededSat(quoted.quote)
+    const streetRetry = streetRefused === quoted
     const look = funding === 'reading' ? null : funding
     const enough = look?.status === 'read' && look.confirmedSat >= needed
     return (
@@ -846,7 +866,8 @@ export function EmergencyExitScreen(): React.JSX.Element {
           <View style={styles.footer}>
             <ErrorBox message={error} style={styles.error} />
             <GradientButton
-              label={t('emergencyExit.start')}
+              label={t(streetRetry ? 'common.retry' : 'emergencyExit.start')}
+              icon={streetRetry ? <TabIcon name={streetBiometry.icon} color={colors.onPrimary} size={18} /> : undefined}
               loading={busy}
               disabled={!enough}
               onPress={() => start(quoted)}

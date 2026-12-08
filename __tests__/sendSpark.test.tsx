@@ -17,6 +17,7 @@ import { SendBalance } from '../src/components/SendBalance'
 import { DEPIX, USDB } from '../src/wallet/tokens'
 import { BITCOIN_ASSET_ID } from '../src/wallet/assets'
 import {
+  sparkClassify,
   sparkInspectDestination,
   sparkConfirmSend,
   sparkPrepareSend,
@@ -99,6 +100,7 @@ const mockSyncState = { current: 'synced' }
 const mockConnected: { id: string | null } = { id: 'primary' }
 const mockSynced = new Set<() => void>()
 const mockNavigate = jest.fn()
+const mockReplace = jest.fn()
 jest.mock('../src/wallet/spark', () => ({
   onSparkConnected: () => () => undefined,
   onSparkSynced: (cb: () => void) => {
@@ -155,7 +157,7 @@ jest.mock('@react-navigation/native', () => ({
         }
       }
     }, [callback]),
-  useNavigation: () => ({ goBack: jest.fn(), navigate: mockNavigate, replace: jest.fn(), setOptions: jest.fn() }),
+  useNavigation: () => ({ goBack: jest.fn(), navigate: mockNavigate, replace: mockReplace, setOptions: jest.fn() }),
   useRoute: () => ({ params: mockRouteParams }),
   usePreventRemove: (active: boolean, cb: () => void) => {
     mockPreventActive = active
@@ -652,6 +654,29 @@ describe('spending everything', () => {
       expect(sheet(tree).props.tokenBounds.available).toBeUndefined()
       expect(sheet(tree).props.onUseAll).toBeUndefined()
     })
+  })
+})
+
+// A site's sign-in neither pays nor receives, so Send hands it to its own screen and prepares nothing.
+describe("a site's sign-in code", () => {
+  const login = `lnurl1${'dp68gurn8ghj7'}`
+
+  test('read on the device as one leaves before any read of the SDK', async () => {
+    const code = 'keyauth://stacker.news/api/lnauth?tag=login&k1=00'
+    const tree = await render()
+    await pasteDestination(tree, code)
+    expect(mockReplace).toHaveBeenCalledWith('Login', { destination: code })
+    expect(sparkInspectDestination).not.toHaveBeenCalled()
+    expect(sparkPrepareSend).not.toHaveBeenCalled()
+  })
+
+  test('read by the SDK as one leaves too', async () => {
+    jest.mocked(sparkClassify).mockResolvedValue('lnurlAuth')
+    jest.mocked(sparkInspectDestination).mockResolvedValue({ kind: 'lnurlAuth' })
+    const tree = await render()
+    await pasteDestination(tree, login)
+    expect(mockReplace).toHaveBeenCalledWith('Login', { destination: login })
+    expect(sparkPrepareSend).not.toHaveBeenCalled()
   })
 })
 
@@ -1171,7 +1196,7 @@ test('paying a lightning address routes through the LNURL-pay flow, not the plai
   expect(sparkPrepareSend).not.toHaveBeenCalled()
 
   await pressBtn(tree, 'Confirm send')
-  expect(sparkConfirmLnurlPay).toHaveBeenCalledWith('prep_1')
+  expect(sparkConfirmLnurlPay).toHaveBeenCalledWith('prep_1', undefined)
   expect(sparkConfirmSend).not.toHaveBeenCalled()
 })
 
@@ -5803,6 +5828,16 @@ describe('an emergency exit under way', () => {
     expect(tree.root.findAllByType(TextInput)).toHaveLength(0)
     await pressBtn(tree, i18n.t('emergencyExit.sendHeldOpen'))
     expect(mockNavigate).toHaveBeenCalledWith('EmergencyExit', { selection: 'all' })
+  })
+
+  // A sign-in moves no funds, so a held wallet hands it on to its own screen.
+  test("a site's sign-in code handed in on open still reaches Login", async () => {
+    await saveExitPlan(planOf())
+    const code = 'keyauth://stacker.news/api/lnauth?tag=login&k1=00'
+    mockRouteParams = { destination: code }
+    await render()
+    expect(mockReplace).toHaveBeenCalledWith('Login', { destination: code })
+    expect(sparkInspectDestination).not.toHaveBeenCalled()
   })
 
   test('a destination handed in on open prepares nothing', async () => {

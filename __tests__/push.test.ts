@@ -10,6 +10,7 @@ import {
   loadRegistration,
   needsRegistration,
   paymentTemplates,
+  receivedTemplates,
   registerDeviceMessage,
   registerDeviceMessageV3,
   registerDeviceMessageV4,
@@ -780,6 +781,55 @@ describe('payment wording', () => {
     expect(paymentTemplates('de', () => 'no placeholder')).toBeNull()
   })
 
+  // While a decoy PIN exists no notice states an amount, for any wallet (D3): each body that states one
+  // takes its plain twin, and nothing in the plain set may carry the placeholder.
+  describe('the plain set', () => {
+    const plainRender = (key: string, locale: string) =>
+      key.endsWith('Plain') || key.endsWith('Title') ? `${locale}:${key}` : render(key, locale)
+
+    it('takes the plain twin of each body that states an amount, and keeps the on-chain send body', () => {
+      const rendered = paymentTemplates('pt-BR', plainRender, true)!
+      expect(rendered.paymentBodies.split(US)).toEqual([
+        'pt-BR:push.lnReceivedBodyPlain',
+        'pt-BR:push.lnSentBodyPlain',
+        'pt-BR:push.lnSendFailedBodyPlain',
+        'pt-BR:push.onchainSentBody',
+        'pt-BR:push.onchainReceivedBodyPlain',
+      ])
+    })
+
+    it('falls back to English for a plain body or a title that carries the amount', () => {
+      const stating = (key: string, locale: string) =>
+        locale === 'de' && (key === 'push.lnSentBodyPlain' || key === 'push.lnReceivedTitle')
+          ? `${locale}:${key} {amount}`
+          : key.endsWith('Plain') || key.endsWith('Title') || key === 'push.onchainSentBody'
+            ? `${locale}:${key}`
+            : render(key, locale)
+      const rendered = paymentTemplates('de', stating, true)!
+      expect(rendered.paymentBodies.split(US)[1]).toBe('en-US:push.lnSentBodyPlain')
+      expect(rendered.paymentTitles.split(US)[0]).toBe('en-US:push.lnReceivedTitle')
+      expect(rendered.paymentBodies).not.toContain('{amount}')
+      expect(rendered.paymentTitles).not.toContain('{amount}')
+    })
+
+    it('is dropped when English carries the amount too', () => {
+      expect(paymentTemplates('de', render, true)).toBeNull()
+    })
+
+    it('words the lightning address notice with no amount, falling back to English, and refuses one that states it', () => {
+      const words = (key: string, locale: string) => `${locale}:${key}${locale === 'de' ? ' {amount}' : ''}`
+      expect(receivedTemplates('de', words, false)).toEqual({
+        titleTemplate: 'de:push.receivedTitle {amount}',
+        bodyTemplate: 'de:push.receivedBody {amount}',
+      })
+      expect(receivedTemplates('de', words, true)).toEqual({
+        titleTemplate: 'en-US:push.receivedTitle',
+        bodyTemplate: 'en-US:push.receivedBodyPlain',
+      })
+      expect(() => receivedTemplates('de', (key, locale) => `${locale}:${key} {amount}`, true)).toThrow()
+    })
+  })
+
   it('keeps five elements and refuses any other count', () => {
     expect(joinPaymentTemplates(['a', '', 'c', 'd', 'e']).split(US)).toHaveLength(5)
     expect(() => joinPaymentTemplates(['a', 'b'])).toThrow('exactly 5')
@@ -822,6 +872,35 @@ it('every locale renders five usable payment notices, with the amount wherever o
     if (!locale.startsWith('en')) {
       // Translated, not the English fallback.
       expect(rendered!.paymentBodies).not.toBe(english.paymentBodies)
+    }
+  }
+})
+
+// The plain set of every locale, read from the files: translated, usable, and with no amount anywhere.
+it('every locale renders the plain notices, translated and with no amount', () => {
+  const i18n = require('../src/i18n').default as typeof import('../src/i18n').default
+  const fs = require('fs') as typeof import('fs')
+  const render = (key: string, lng: string) => i18n.t(key, { lng })
+  const english = paymentTemplates('en-US', render, true)!
+  const englishReceived = receivedTemplates('en-US', render, true)
+  for (const file of fs.readdirSync('src/i18n/locales')) {
+    const locale = file.replace(/\.json$/, '')
+    const json = require(`../src/i18n/locales/${file}`)
+    for (const key of ['receivedBody', 'lnReceivedBody', 'lnSentBody', 'lnSendFailedBody', 'onchainReceivedBody']) {
+      expect([locale, typeof json.push[`${key}Plain`]]).toEqual([locale, 'string'])
+      expect([locale, json.push[`${key}Plain`]]).not.toEqual([locale, expect.stringContaining('{amount}')])
+    }
+    const rendered = paymentTemplates(locale, render, true)
+    expect(rendered).not.toBeNull()
+    const parts = [...rendered!.paymentTitles.split(US), ...rendered!.paymentBodies.split(US)]
+    const received = receivedTemplates(locale, render, true)
+    for (const part of [...parts, received.titleTemplate, received.bodyTemplate]) {
+      expect(isValidTemplate(part)).toBe(true)
+      expect(part).not.toContain('{amount}')
+    }
+    if (!locale.startsWith('en')) {
+      expect(rendered!.paymentBodies).not.toBe(english.paymentBodies)
+      expect(received.bodyTemplate).not.toBe(englishReceived.bodyTemplate)
     }
   }
 })

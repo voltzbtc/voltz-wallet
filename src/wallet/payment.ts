@@ -13,8 +13,16 @@ export type PaymentMethod = 'lightning' | 'bitcoin' | 'spark'
 // A non-BTC asset a payment moved (a Spark token). `amount` is already formatted in the asset's
 // own unit (e.g. "25", "100.5"), so the screen renders `${amount} ${ticker}`. `fee` is in that unit
 // too, and absent when the SDK recorded 0, which it writes for every token payment without working
-// one out (utils/token.rs).
-export type HistoryAsset = { assetId: string; ticker: string; amount: string; fee?: string }
+// one out (utils/token.rs). `baseUnits` is the SDK's amount as an integer string with the token's
+// `decimals`, exact past 2^53, for a reader that must not round (historyCsv.ts).
+export type HistoryAsset = {
+  assetId: string
+  ticker: string
+  amount: string
+  fee?: string
+  baseUnits: string
+  decimals: number
+}
 
 // What the service a Lightning payment paid left to show afterwards (LUD-09). Third-party text: drawn
 // as plain text, never used as a translation key, and `url` opens only on a tap that passes
@@ -82,6 +90,8 @@ export type HistoryItem = {
   // The BOLT11 invoice of a Lightning payment, or the Spark invoice a receive answered.
   invoice?: string
   txId?: string
+  // The output of an on-chain send's transaction that pays the destination.
+  vout?: number
   // The Spark transfer id, or a token's txHash. Neither is a Bitcoin txid, so it stays out of `txId`,
   // which is what an explorer link is built from.
   transferRef?: string
@@ -112,4 +122,7 @@ export type HistoryItem = {
   // Present on a cross-chain send: where the leg past Spark stands, which the send's own status does
   // not say. The Spark side can be final while this is still pending or was refunded.
   delivery?: HistoryConversionStatus
+  // What the person wrote on this payment, kept on this device only (paymentNotes.ts). Private text,
+  // so it never reaches a receipt.
+  note?: string
 }

@@ -22,6 +22,7 @@ import {
 } from '../src/wallet/releasedLines'
 import { sparkConnectedWalletId, sparkGetLnAddress, sparkRegisterLnAddress } from '../src/wallet/spark'
 import { getActiveWalletId } from '../src/wallet/walletRegistry'
+import { setSession } from '../src/wallet/session'
 import { StoreError, openPurchases, storeAvailable, type StorePurchase } from '../src/wallet/store'
 
 // The domain the build ships with. Everything here turns on the difference between it and the domain
@@ -855,6 +856,68 @@ describe('somewhere to go when nothing was found', () => {
       pubkey: PUBKEY,
       references: ['ref-old', 'ref-old-tier'],
       unread: false,
+    })
+  })
+
+  // The decoy session's mail carries its own wallet's references and nothing that shows another
+  // wallet paid: no other wallet's proof, no record that names no wallet, no store order another opened.
+  describe('in the decoy session', () => {
+    afterEach(() => setSession({ kind: 'full' }))
+
+    async function twoWallets(): Promise<void> {
+      await savePending({ kind: 'name', subject: 'alice', reference: 'ref-a', amountSats: 1 }, 'w_a')
+      await savePendingPurchase({ host: SOLD_ON, reference: 'ref-a-tier', amountSats: 2 }, 'w_a')
+      await savePending({ kind: 'name', subject: 'dora', reference: 'ref-d', amountSats: 1 }, 'w_d')
+      await savePendingPurchase({ host: SOLD_ON, reference: 'ref-d-tier', amountSats: 2 }, 'w_d')
+      const older = { kind: 'name', subject: 'bob', reference: 'ref-old', amountSats: 1 }
+      await RNFS.writeFile(`${DOCS}/purchase-name.json`, JSON.stringify(older), 'utf8')
+      await RNFS.writeFile(
+        BOOK,
+        JSON.stringify({
+          orders: { 'ord-a': 'w_a', 'ord-d': 'w_d', 'ord-d-help': 'w_d', 'ord-a-no': 'w_a' },
+          bought: { 'ord-a': 'purchased', 'ord-d': 'pending', 'ord-nobody': 'purchased' },
+          outcomes: {
+            'ord-d-help': { kind: 'support', code: 'no_reference', key: 'txn-d' },
+            'ord-a-no': { kind: 'refused', refusal: '409 refunded' },
+          },
+        }),
+        'utf8',
+      )
+      jest.mocked(storeAvailable).mockReturnValue(true)
+      jest.mocked(openPurchases).mockResolvedValue([listed('ord-d', 'txn-1'), listed('ord-a', 'txn-2'), listed(null, 'txn-3')])
+    }
+
+    test("carries the decoy wallet's own references alone", async () => {
+      await twoWallets()
+      setSession({ kind: 'decoy', wallet: 'w_d' })
+      expect(await paymentEvidence(async () => PUBKEY)).toEqual({
+        pubkey: PUBKEY,
+        references: ['ref-d', 'ref-d-tier', 'ord-d', 'ord-d-help', 'txn-d'],
+        unread: false,
+      })
+      setSession({ kind: 'full' })
+      expect((await paymentEvidence(async () => PUBKEY)).references.sort()).toEqual(
+        ['ref-a', 'ref-d', 'ref-old', 'ref-a-tier', 'ref-d-tier', 'ord-a', 'ord-d', 'ord-nobody', 'ord-d-help', 'txn-d', 'ord-a-no', 'txn-3'].sort(),
+      )
+    })
+
+    test("leaves an unkeyed domain record out, and another wallet's torn one unsaid", async () => {
+      await RNFS.writeFile(`${DOCS}/domain-purchase.json`, JSON.stringify({ host: SOLD_ON, reference: 'ref-old-tier', amountSats: 2 }), 'utf8')
+      setSession({ kind: 'decoy', wallet: 'w_d' })
+      expect(await paymentEvidence(async () => PUBKEY)).toEqual({ pubkey: PUBKEY, references: [], unread: false })
+      await RNFS.writeFile(`${DOCS}/purchases.json`, '{"w_a": "torn", "w_d": {"name": {"reference": "ref-d"}}}', 'utf8')
+      await RNFS.writeFile(`${DOCS}/domain-purchase.json`, '{"w_a": {"host": "x"}}', 'utf8')
+      expect(await paymentEvidence(async () => PUBKEY)).toEqual({ pubkey: PUBKEY, references: ['ref-d'], unread: false })
+      await RNFS.writeFile(`${DOCS}/purchases.json`, '{"w_d": "torn"}', 'utf8')
+      expect(await paymentEvidence(async () => PUBKEY)).toEqual({ pubkey: PUBKEY, references: [], unread: true })
+    })
+
+    test('carries no store purchase, and says unread, when the book cannot say which orders are its own', async () => {
+      jest.mocked(storeAvailable).mockReturnValue(true)
+      jest.mocked(openPurchases).mockResolvedValue([listed('ord-d', 'txn-1')])
+      await RNFS.writeFile(BOOK, '{"orders": {"ord', 'utf8')
+      setSession({ kind: 'decoy', wallet: 'w_d' })
+      expect(await paymentEvidence(async () => PUBKEY)).toEqual({ pubkey: PUBKEY, references: [], unread: true })
     })
   })
 

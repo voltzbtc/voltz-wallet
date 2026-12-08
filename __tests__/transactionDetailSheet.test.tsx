@@ -45,7 +45,7 @@ const RECEIVED: HistoryItem = {
   feesSat: 0,
   timestamp: 1_700_000_300,
   method: 'spark',
-  asset: { assetId: 'btkn1usdb', ticker: 'USDB', amount: '49.99' },
+  asset: { assetId: 'btkn1usdb', ticker: 'USDB', amount: '49.99', baseUnits: '49990000', decimals: 6 },
   crossChain: { chain: 'tron', asset: 'USDT', amountIn: '50.21', txHash: 'tronhash1234567890abcdef' },
 }
 
@@ -127,7 +127,7 @@ describe('the sign on the amount', () => {
       .find(n => [n.props.children].flat().some((c: unknown) => typeof c === 'string' && c.includes('USDB')))!
     return [node.props.children].flat().filter((c: unknown) => typeof c === 'string').join('')
   }
-  const PLAIN = { ...RECEIVED, crossChain: undefined, asset: { assetId: 'btkn1usdb', ticker: 'USDB', amount: '0.74947' } }
+  const PLAIN = { ...RECEIVED, crossChain: undefined, asset: { assetId: 'btkn1usdb', ticker: 'USDB', amount: '0.74947', baseUnits: '749470', decimals: 6 } }
 
   test('a conversion has none', async () => {
     expect(amountText(await render({ ...PLAIN, direction: 'converted' }))).toBe('0.74947 USDB')
@@ -292,7 +292,7 @@ describe('a conversion', () => {
     const tree = await render({
       ...ROUND_TRIP,
       status: 'failed',
-      asset: { assetId: 'btkn1usdb', ticker: 'USDB', amount: '25.388955' },
+      asset: { assetId: 'btkn1usdb', ticker: 'USDB', amount: '25.388955', baseUnits: '25388955', decimals: 6 },
       conversion: { status, automatic: false, from: { ticker: 'USDB', amount: '25.388955', fee: '0.05' } },
     })
 
@@ -401,7 +401,7 @@ describe('what the fee and total lines say', () => {
     expect(shownLabels).not.toContain('Total')
   })
 
-  const TOKEN: HistoryItem = { ...LN, asset: { assetId: 'btkn1usdb', ticker: 'USDB', amount: '10' } }
+  const TOKEN: HistoryItem = { ...LN, asset: { assetId: 'btkn1usdb', ticker: 'USDB', amount: '10', baseUnits: '10000000', decimals: 6 } }
 
   test('a token fee is drawn in the token, never in sats', async () => {
     const tree = await render({ ...TOKEN, asset: { ...TOKEN.asset!, fee: '0.05' } })
@@ -483,7 +483,7 @@ describe('technical details', () => {
     const tree = await render({
       ...PAID,
       method: 'spark',
-      asset: { assetId: 'btkn1usdb', ticker: 'USDB', amount: '10' },
+      asset: { assetId: 'btkn1usdb', ticker: 'USDB', amount: '10', baseUnits: '10000000', decimals: 6 },
       transferRef: 'tokenhash1234567890abcdefabcdef',
       invoice: undefined,
       paymentHash: undefined,
@@ -500,7 +500,8 @@ describe('technical details', () => {
   test('a Bitcoin payment keeps the explorer on the first level, outside the fold', async () => {
     const tree = await render({ ...PAID, method: 'bitcoin', txId: 'c'.repeat(64) })
 
-    expect(tree.root.findAllByType(GradientButton).map(n => n.props.label)).toEqual(['View in explorer'])
+    // Share receipt sits beside it, since a completed payment has a receipt.
+    expect(tree.root.findAllByType(GradientButton).map(n => n.props.label)).toEqual(['Share receipt', 'View in explorer'])
     expect(shown(tree)).not.toContain('Transaction ID')
   })
 
@@ -801,9 +802,10 @@ describe('built on the shared pieces', () => {
 
   test('lays every detail out on a divided row, and a copy row reads its label and value', async () => {
     const tree = await render(RECEIVED)
-    // Date and from through FigureRow; the source transaction as a copy row. The token's 0 is no fee.
+    // Date, from and the person's note through FigureRow; the source transaction as a copy row. The
+    // token's 0 is no fee.
     const valueRows = tree.root.findAllByType(FigureRow)
-    expect(valueRows.map(n => n.props.label)).toEqual(['Date', 'From'])
+    expect(valueRows.map(n => n.props.label)).toEqual(['Date', 'From', 'Your note'])
     for (const row of valueRows) {
       expect(StyleSheet.flatten(row.props.style)).toMatchObject({ borderBottomColor: colors.divider })
     }

@@ -32,6 +32,7 @@
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>lightning</string>
+				<string>keyauth</string>
 			</array>
 		</dict>
 	</array>
@@ -40,7 +41,7 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSFaceIDUsageDescription</key>
-	<string>Use Face ID to unlock your Voltz wallet and to confirm it's you before viewing your recovery phrase.</string>
+	<string>Use Face ID to unlock your Voltz wallet, to confirm it's you before viewing your recovery phrase, and to approve sends above your street protection limit.</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoads</key>

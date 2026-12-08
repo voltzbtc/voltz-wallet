@@ -248,7 +248,7 @@ test('calls onDismiss (to leave the Receive screen) once the overlay closes', as
 test('a token receive is shown in its own unit, with no sats fiat line', async () => {
   const tree = await mountAndConnect()
   const onUpdate = jest.mocked(sparkSubscribeToReceives).mock.calls.at(-1)![0]
-  const asset = { assetId: USDB.identifier, ticker: 'USDB', amount: '10' }
+  const asset = { assetId: USDB.identifier, ticker: 'USDB', amount: '10', baseUnits: '10000000', decimals: 6 }
 
   await ReactTestRenderer.act(async () => {
     onUpdate({ id: 'p', stage: 'incoming', sat: 10_000_000, asset })
@@ -269,7 +269,7 @@ test('a token receive is shown in its own unit, with no sats fiat line', async (
 test('a token receive lands on its exact amount, however many places it carries', async () => {
   const tree = await mountAndConnect()
   const onUpdate = jest.mocked(sparkSubscribeToReceives).mock.calls.at(-1)![0]
-  const asset = { assetId: USDB.identifier, ticker: 'USDB', amount: '0.004321' }
+  const asset = { assetId: USDB.identifier, ticker: 'USDB', amount: '0.004321', baseUnits: '4321', decimals: 6 }
 
   await ReactTestRenderer.act(async () => {
     onUpdate({ id: 'p', stage: 'received', sat: 4321, asset })
@@ -429,7 +429,7 @@ describe('on a dollar wallet', () => {
   })
 
   test('a token arrives exact, in its own unit, with no ≈', async () => {
-    const shown = await received(10_000_000, { assetId: USDB.identifier, ticker: 'USDB', amount: '10.00' })
+    const shown = await received(10_000_000, { assetId: USDB.identifier, ticker: 'USDB', amount: '10.00', baseUnits: '10000000', decimals: 6 })
 
     expect(shown).toContain('overlay 10 USDB')
     expect(shown).toMatch(/beneath: /)
@@ -758,7 +758,7 @@ describe('what the arrival says', () => {
     const tree = await arrive({
       sat: 10_000_000,
       rail: 'spark',
-      asset: { assetId: USDB.identifier, ticker: 'USDB', amount: '10' },
+      asset: { assetId: USDB.identifier, ticker: 'USDB', amount: '10', baseUnits: '10000000', decimals: 6 },
     })
 
     const text = joined(tree)
@@ -791,7 +791,7 @@ describe('what the arrival says', () => {
     const tree = await arrive({
       sat: 10_000_000,
       rail: 'spark',
-      asset: { assetId: 'btkn1somebodyelse', ticker: 'USDB', amount: '10' },
+      asset: { assetId: 'btkn1somebodyelse', ticker: 'USDB', amount: '10', baseUnits: '10000000', decimals: 6 },
     })
 
     const text = joined(tree)

@@ -1,4 +1,4 @@
-"NSFaceIDUsageDescription" = "Dùng Face ID để mở khóa ví Voltz của bạn và xác nhận đó là bạn trước khi xem cụm từ khôi phục.";
+"NSFaceIDUsageDescription" = "Dùng Face ID để mở khóa ví Voltz của bạn, xác nhận đó là bạn trước khi xem cụm từ khôi phục và phê duyệt các lần gửi vượt quá hạn mức bảo vệ khi ra đường.";
 "NSCameraUsageDescription" = "Voltz dùng máy ảnh để quét mã QR thanh toán và chụp ảnh cho ví.";
 "NSPhotoLibraryUsageDescription" = "Voltz dùng ảnh của bạn để đặt hình cho ví.";
 "NSPhotoLibraryAddUsageDescription" = "Voltz thêm thẻ địa chỉ vào ảnh của bạn khi bạn chọn lưu thẻ.";

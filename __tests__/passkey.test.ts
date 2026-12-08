@@ -20,6 +20,7 @@ import {
   type PasskeyEntry,
 } from '../src/wallet/passkey'
 import { fingerprintFromMnemonicAsync } from '../src/wallet/fingerprint'
+import { setSession } from '../src/wallet/session'
 
 // The manual mock's own exports, which the real binding's types do not have.
 const {
@@ -341,6 +342,16 @@ describe('one credential for one attempt', () => {
     await passkeyAttempt('register')()
     expect(auth.calls.createPasskey).toBe(1)
     expect(auth.lastAllow).toHaveLength(1)
+  })
+
+  // A passkey made in one session is not offered to the other, which an unlock into it may be.
+  test('an unlock into the other session drops the pin', async () => {
+    derivationFails()
+    await failure(passkeyAttempt('register'))
+    setSession({ kind: 'decoy', wallet: 'w_d' })
+    setSession({ kind: 'full' })
+    await passkeyAttempt('register')()
+    expect(auth.calls.createPasskey).toBe(2)
   })
 
   test('the pinned sign-in failing keeps the pin', async () => {

@@ -168,7 +168,7 @@ describe('typing a PIN on the keypad', () => {
   it('opens with the right PIN and clears the count', async () => {
     await wrongTimes(3)
     expect(keychain.get(FAILURES)).toBe('3')
-    expect(await enterPin('123456')).toEqual({ ok: true })
+    expect(await enterPin('123456')).toEqual({ ok: true, opens: { kind: 'full' } })
     expect(keychain.has(FAILURES)).toBe(false)
   })
 
@@ -185,7 +185,7 @@ describe('typing a PIN on the keypad', () => {
     steady += 29_999
     expect(await pinWaitLeft()).toBe(1)
     steady += 1
-    expect(await enterPin('123456')).toEqual({ ok: true })
+    expect(await enterPin('123456')).toEqual({ ok: true, opens: { kind: 'full' } })
   })
 
   it('doubles the wait with each wrong PIN after that', async () => {
@@ -261,12 +261,12 @@ describe('typing a PIN on the keypad', () => {
 
     it('counts in memory when the count cannot be written, so the wait still comes, and the right PIN opens', async () => {
       failWrites()
-      expect(await enterPin('123456')).toEqual({ ok: true })
+      expect(await enterPin('123456')).toEqual({ ok: true, opens: { kind: 'full' } })
       await wrongTimes(4)
       expect(await enterPin('000000')).toEqual({ ok: false, waitMs: 30_000 })
       expect(await enterPin('123456')).toEqual({ ok: false, waitMs: 30_000, waiting: true })
       steady += 30_000
-      expect(await enterPin('123456')).toEqual({ ok: true })
+      expect(await enterPin('123456')).toEqual({ ok: true, opens: { kind: 'full' } })
       expect(keychain.has(FAILURES)).toBe(false)
     })
 
@@ -278,13 +278,13 @@ describe('typing a PIN on the keypad', () => {
       steady += 30_000
       expect(await enterPin('000000')).toEqual({ ok: false, waitMs: 60_000 })
       steady += 60_000
-      expect(await enterPin('123456')).toEqual({ ok: true })
+      expect(await enterPin('123456')).toEqual({ ok: true, opens: { kind: 'full' } })
     })
 
     it('opens with the right PIN when the count cannot be cleared', async () => {
       await wrongTimes(2)
       jest.mocked(Keychain.resetGenericPassword).mockRejectedValue(unavailable)
-      expect(await enterPin('123456')).toEqual({ ok: true })
+      expect(await enterPin('123456')).toEqual({ ok: true, opens: { kind: 'full' } })
       // The process holds the cleared count, so five wrong PINs still come before a wait.
       await wrongTimes(4)
       expect(await pinWaitLeft()).toBe(0)

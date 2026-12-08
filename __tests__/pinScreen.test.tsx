@@ -5,7 +5,7 @@ import i18n from '../src/i18n'
 import { PinScreen } from '../src/screens/PinScreen'
 import { DollarModeProvider } from '../src/wallet/dollarMode'
 import { TabIcon } from '../src/components/TabIcon'
-import { isBiometricUnlockEnabled, unlockWithBiometrics } from '../src/wallet/biometrics'
+import { isBiometricUnlockEnabled, lockBiometricsAllowed, unlockWithBiometrics } from '../src/wallet/biometrics'
 import { clearPinFailures, enterPin, pinWaitLeft, verifyPin } from '../src/wallet/pin'
 import { colors, textScale } from '../src/theme'
 
@@ -21,6 +21,7 @@ jest.mock('../src/wallet/pin', () => {
 })
 jest.mock('../src/wallet/biometrics', () => ({
   isBiometricUnlockEnabled: jest.fn(async () => true),
+  lockBiometricsAllowed: jest.fn(async () => true),
   getBiometryKind: jest.fn(async () => 'face'),
   unlockWithBiometrics: jest.fn(async () => false),
 }))
@@ -501,7 +502,7 @@ describe('a biometric entry the unlock found gone', () => {
   })
 
   it('takes the biometric key away', async () => {
-    jest.mocked(isBiometricUnlockEnabled).mockResolvedValueOnce(true).mockResolvedValue(false)
+    jest.mocked(isBiometricUnlockEnabled).mockResolvedValue(false)
     const tree = await render(lock())
     expect(unlockWithBiometrics).toHaveBeenCalled()
     expect(biometricKeys(tree)).toHaveLength(0)
@@ -511,6 +512,30 @@ describe('a biometric entry the unlock found gone', () => {
     const tree = await render(lock())
     expect(unlockWithBiometrics).toHaveBeenCalled()
     expect(biometricKeys(tree).length).toBeGreaterThan(0)
+  })
+})
+
+// The biometric opens the full session, so the lock neither offers nor prompts it while a decoy PIN
+// exists or when that cannot be read, which lockBiometricsAllowed answers as no (I5).
+describe('the lock while a decoy PIN may exist', () => {
+  afterEach(() => {
+    jest.mocked(lockBiometricsAllowed).mockResolvedValue(true)
+  })
+
+  it('neither prompts nor draws the biometric key, with the entry still on', async () => {
+    jest.mocked(lockBiometricsAllowed).mockResolvedValue(false)
+    jest.mocked(isBiometricUnlockEnabled).mockResolvedValue(true)
+    jest.mocked(unlockWithBiometrics).mockClear()
+    const tree = await render(lock())
+    expect(unlockWithBiometrics).not.toHaveBeenCalled()
+    expect(tree.root.findAll(n => n.props.accessibilityLabel === i18n.t('pin.biometricPrompt'))).toHaveLength(0)
+  })
+
+  it('prompts and draws the key when the lock may offer it', async () => {
+    jest.mocked(unlockWithBiometrics).mockClear()
+    const tree = await render(lock())
+    expect(unlockWithBiometrics).toHaveBeenCalledTimes(1)
+    expect(tree.root.findAll(n => n.props.accessibilityLabel === i18n.t('pin.biometricPrompt')).length).toBeGreaterThan(0)
   })
 })
 

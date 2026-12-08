@@ -8,10 +8,14 @@ import {
   sparkRecommendedFees,
   sparkRefundAddress,
   sparkRefundDeposit,
+  sparkStreetCheckRefund,
   type OnchainSpeed,
   type SparkDeposit,
   type SparkFeeRates,
 } from '../wallet/spark'
+import { classifyWalletError } from '../wallet/errors'
+import { STREET_NOT_SENT, useStreetBiometry } from '../hooks/useStreetBiometry'
+import { StreetCaption, streetOptionsFor, useStreetAsk } from '../hooks/useStreetReview'
 import {
   canSendBack,
   noteRefundFee,
@@ -87,6 +91,10 @@ export function RefundDepositScreen(): React.JSX.Element {
   const [busy, setBusy] = useState(false)
   const [copied, setCopied] = useState(false)
   const [explorerBase, setExplorerBase] = useState(TX_EXPLORER_PRESETS[0].url)
+  // The review in front, by `address|fee`, whose last confirm street protection refused before the SDK,
+  // which leaves the deposit where it was.
+  const [streetRefused, setStreetRefused] = useState<string | null>(null)
+  const streetBiometry = useStreetBiometry()
   // Set before the first await, since a second tap lands before a render.
   const sending = useRef(false)
   const mounted = useRef(true)
@@ -199,6 +207,16 @@ export function RefundDepositScreen(): React.JSX.Element {
     sending.current = true
     setBusy(true)
     setError(null)
+    const reviewId = `${phase.address}|${phase.tier.feeSat}`
+    setStreetRefused(null)
+    // Only a refusal of street protection says nothing was sent: the gate turns the refund away before
+    // the SDK is called, which no other failure here can claim.
+    const refuseStreet = () => {
+      if (mounted.current) {
+        setStreetRefused(reviewId)
+        setError(t(STREET_NOT_SENT[streetBiometry.word]))
+      }
+    }
     const finish = (next?: Phase) => {
       sending.current = false
       if (mounted.current) {
@@ -228,6 +246,16 @@ export function RefundDepositScreen(): React.JSX.Element {
       finish({ name: 'running' })
       return
     }
+    // Asked before the fee goes on record, so a cancelled biometric leaves no trace of a refund.
+    const street = await streetOptionsFor(() => sparkStreetCheckRefund(txid, vout, phase.address, phase.tier.feeSat), {
+      title: t('street.promptSend'),
+      cancel: t('common.cancel'),
+    })
+    if (street === null) {
+      refuseStreet()
+      finish()
+      return
+    }
     // The fee goes on record before the SDK can sign it, since the SDK keeps no fee of a refusal and a
     // retry has to outbid it, also after a restart. Unrecorded, nothing is signed.
     try {
@@ -240,9 +268,15 @@ export function RefundDepositScreen(): React.JSX.Element {
       return
     }
     try {
-      const txId = await sparkRefundDeposit(txid, vout, phase.address, phase.tier.feeSat)
+      const txId = await sparkRefundDeposit(txid, vout, phase.address, phase.tier.feeSat, ...street)
       finish({ name: 'done', txId })
-    } catch {
+    } catch (cause) {
+      // The gate refuses before the SDK is called, so no refund was signed and the list need not say.
+      if (classifyWalletError(cause) === 'streetCheck') {
+        refuseStreet()
+        finish()
+        return
+      }
       // The SDK stores a signed refund before it broadcasts and throws when the network refuses it, so
       // a throw may mean a refund exists. Only the list can say.
       let after: SparkDeposit | undefined
@@ -280,6 +314,15 @@ export function RefundDepositScreen(): React.JSX.Element {
   }
 
   const back = () => navigation.goBack()
+
+  // Street protection's precheck for the review in front. The deposit is part of the id, so an answer
+  // for another one never shows its line.
+  const reviewDest = phase.name === 'review' ? phase.address : null
+  const reviewFee = phase.name === 'review' ? phase.tier.feeSat : null
+  const reviewStreetId = reviewDest === null ? null : `${reviewDest}|${reviewFee}`
+  const streetAsks = useStreetAsk(reviewStreetId === null ? null : `${txid}:${vout}|${reviewStreetId}`, () =>
+    sparkStreetCheckRefund(txid, vout, reviewDest ?? '', reviewFee ?? 0),
+  )
 
   function copyTxId(txId: string) {
     Clipboard.setString(txId)
@@ -379,6 +422,10 @@ export function RefundDepositScreen(): React.JSX.Element {
   }
 
   if (phase.name === 'review') {
+    // Over the limit the button carries the biometric's mark and a line says why; after a refusal it
+    // becomes Try again, which asks the biometric and confirms the same refund.
+    const streetRetry = streetRefused === reviewStreetId
+    const streetLine = !streetRetry && streetAsks
     return (
       <Screen
         scroll
@@ -387,7 +434,13 @@ export function RefundDepositScreen(): React.JSX.Element {
         footer={
           <View style={styles.footer}>
             <ErrorBox message={error} style={styles.error} />
-            <GradientButton label={t('send.confirm')} onPress={confirm} loading={busy} />
+            {streetLine && <StreetCaption word={streetBiometry.word} />}
+            <GradientButton
+              label={t(streetRetry ? 'common.retry' : 'send.confirm')}
+              icon={streetLine || streetRetry ? <TabIcon name={streetBiometry.icon} color={colors.onPrimary} size={18} /> : undefined}
+              onPress={confirm}
+              loading={busy}
+            />
           </View>
         }>
         <Card gap="md">

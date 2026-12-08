@@ -286,8 +286,11 @@ export function loadPending(kind: PurchaseKind, walletId?: string): Promise<Pend
  * Every reference a proof on this device holds, of any wallet and any kind, leaving out records that
  * stand for no payment, and whether any of the three files, a slot or a record could not be read.
  * What did read is carried either way, so a torn file never hides a good proof beside it.
+ *
+ * Given `only`, the one wallet's slot is read and the older files are left out, since they name no
+ * wallet and may hold another's payment.
  */
-export function allPendingReferences(): Promise<{ references: string[]; unread: boolean }> {
+export function allPendingReferences(only?: string): Promise<{ references: string[]; unread: boolean }> {
   return serial(async () => {
     const references: string[] = []
     let unread = false
@@ -299,7 +302,9 @@ export function allPendingReferences(): Promise<{ references: string[]; unread: 
       }
     }
     try {
-      for (const slot of Object.values(await readAll())) {
+      const all = await readAll()
+      const slots = only === undefined ? Object.values(all) : all[only] === undefined ? [] : [all[only]]
+      for (const slot of slots) {
         if (isMap(slot)) {
           Object.values(slot).forEach(carry)
         } else {
@@ -308,6 +313,9 @@ export function allPendingReferences(): Promise<{ references: string[]; unread: 
       }
     } catch {
       unread = true
+    }
+    if (only !== undefined) {
+      return { references, unread }
     }
     for (const kind of KINDS) {
       try {

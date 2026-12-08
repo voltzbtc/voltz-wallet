@@ -1,5 +1,6 @@
 import {
   ClockUnreadable,
+  STREET_WAIT_MS,
   WAIT_MS,
   WINDOW_MS,
   cancelWait,
@@ -7,6 +8,7 @@ import {
   hasMark,
   noteBiometricsOn,
   readWait,
+  securityWaitMs,
   startWait,
 } from '../src/wallet/securityWait'
 import { readBootClock } from '../src/wallet/relock'
@@ -303,5 +305,48 @@ describe('the mark', () => {
   it('rejects a read that fails rather than answer absent (W5)', async () => {
     store.fail(MARK, 'get')
     await expect(hasMark()).rejects.toThrow()
+  })
+})
+
+// Street protection lengthens the wait to what loosening the protection takes, so the words never come
+// out sooner than the limit could be raised (I7, I8).
+describe('under street protection', () => {
+  const SETTING = 'com.voltz.wallet.street'
+  const on = () => store.entries.set(SETTING, JSON.stringify({ v: 1, l: { c: 'USD', a: 100 } }))
+
+  it('runs an hour with the protection off', async () => {
+    expect(await securityWaitMs()).toBe(WAIT_MS)
+    expect(await startWait()).toEqual({ phase: 'running', leftMs: WAIT_MS, restarted: false })
+  })
+
+  it('runs 24 hours while the protection is on', async () => {
+    on()
+    expect(STREET_WAIT_MS).toBe(24 * HOUR)
+    expect(await securityWaitMs()).toBe(STREET_WAIT_MS)
+    expect(await startWait()).toEqual({ phase: 'running', leftMs: STREET_WAIT_MS, restarted: false })
+    pass(2 * HOUR)
+    expect(await readWait()).toEqual({ phase: 'running', leftMs: 22 * HOUR, restarted: false })
+    pass(22 * HOUR)
+    expect(await readWait()).toEqual({ phase: 'open', closesInMs: WINDOW_MS })
+  })
+
+  it('runs 24 hours while the setting cannot be read (I10)', async () => {
+    store.entries.set(SETTING, 'torn')
+    expect(await securityWaitMs()).toBe(STREET_WAIT_MS)
+    store.entries.delete(SETTING)
+    store.fail(SETTING, 'get')
+    expect(await securityWaitMs()).toBe(STREET_WAIT_MS)
+  })
+
+  it('lengthens a wait already running, and closes an open window, when the protection turns on', async () => {
+    await startWait()
+    pass(30 * MIN)
+    on()
+    expect(await readWait()).toEqual({ phase: 'running', leftMs: STREET_WAIT_MS - 30 * MIN, restarted: false })
+    store.entries.delete(SETTING)
+    pass(45 * MIN)
+    expect(await readWait()).toEqual({ phase: 'open', closesInMs: WAIT_MS + WINDOW_MS - 75 * MIN })
+    on()
+    expect(await readWait()).toMatchObject({ phase: 'running' })
   })
 })

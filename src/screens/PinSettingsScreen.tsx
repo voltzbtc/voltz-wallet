@@ -17,6 +17,10 @@ import {
   markBiometricOffered,
   type BiometryKind,
 } from '../wallet/biometrics'
+import { readStreet } from '../wallet/streetGuard'
+import { hasDecoyPin } from '../wallet/pin'
+import { useSession } from '../hooks/useSession'
+import { STREET_WAIT_MS, securityWaitMs } from '../wallet/securityWait'
 import type { RootStackParamList } from '../navigation/RootNavigator'
 import { font, radius, rhythm, space } from '../theme'
 import { Screen } from '../components/Screen'
@@ -36,17 +40,34 @@ export function PinSettingsScreen(): React.JSX.Element {
   const [loaded, setLoaded] = useState(false)
   const [asking, setAsking] = useState<ConfirmRequest | null>(null)
   const [offFailed, setOffFailed] = useState(false)
+  // Street protection's state for its row's value. One that cannot be read counts as on.
+  const [streetOn, setStreetOn] = useState<boolean | null>(null)
+  // Whether the security wait runs street protection's 24 hours. A read that fails counts as the longer
+  // wait, as an unreadable setting does, so the hint never promises less than the wait takes.
+  const [day, setDay] = useState(false)
+  // Whether a decoy PIN exists, for its row's value and the note on biometrics. One that cannot be read
+  // counts as on, as the street setting does.
+  const [decoyOn, setDecoyOn] = useState(false)
+  // The decoy session sees neither the biometric row nor the decoy's: biometrics there would confirm
+  // with the owner's face, and the decoy's setting would say that a decoy exists.
+  const full = useSession().kind === 'full'
 
   useFocusEffect(
     useCallback(() => {
       let active = true
       ;(async () => {
-        const [kind, enabled, was] = await Promise.all([
+        const [kind, enabled, was, street, waitMs, decoy] = await Promise.all([
           getBiometryKind(),
           isBiometricUnlockEnabled(),
           biometricsWasOn().catch(() => true),
+          readStreet().catch(() => ({ state: 'unreadable' }) as const),
+          securityWaitMs().catch(() => STREET_WAIT_MS),
+          hasDecoyPin().catch(() => true),
         ])
         if (active) {
+          setDecoyOn(decoy)
+          setStreetOn(street.state !== 'off')
+          setDay(waitMs === STREET_WAIT_MS)
           setBiometryKind(kind)
           setBioEnabled(enabled)
           setWasOn(was || enabled)
@@ -73,7 +94,7 @@ export function PinSettingsScreen(): React.JSX.Element {
     } else if (wasOn) {
       setAsking({
         title: t('settings.biometricOffTitle'),
-        body: t('settings.biometricOffBody'),
+        body: t(day ? 'settings.biometricOffBodyDay' : 'settings.biometricOffBody'),
         confirm: t('settings.biometricOffConfirm'),
         cancel: t('common.cancel'),
         onConfirm: turnOff,
@@ -96,15 +117,16 @@ export function PinSettingsScreen(): React.JSX.Element {
   }
 
   // Changing the PIN turns biometric unlock off (wallet/biometrics.ts, replacePin), which is said first.
+  // The decoy session's Change PIN changes the decoy PIN alone and leaves biometrics as they are.
   function changePin() {
     setOffFailed(false)
-    if (!bioEnabled || !wasOn) {
+    if (!full || !bioEnabled || !wasOn) {
       navigation.navigate('ChangePin')
       return
     }
     setAsking({
       title: t('settings.changePinConfirmTitle'),
-      body: t('settings.changePinBiometricBody'),
+      body: t(day ? 'settings.changePinBiometricBodyDay' : 'settings.changePinBiometricBody'),
       confirm: t('settings.changePin'),
       cancel: t('common.cancel'),
       onConfirm: () => navigation.navigate('ChangePin'),
@@ -115,12 +137,12 @@ export function PinSettingsScreen(): React.JSX.Element {
     <Screen layout="padded" contentStyle={styles.container}>
       <MenuRow
         bleed
-        divider={!loaded || biometryKind != null}
+        divider={full && (!loaded || biometryKind != null)}
         icon="lock"
         label={t('settings.changePin')}
         onPress={changePin}
       />
-      {!loaded ? (
+      {!full ? null : !loaded ? (
         // Reserved while the keychain read resolves, so the row does not pop in a frame later.
         <View style={styles.skelRow}>
           <Skeleton width={ROW_ICON} height={ROW_ICON} borderRadius={radius.full} />
@@ -143,12 +165,43 @@ export function PinSettingsScreen(): React.JSX.Element {
           />
           {wasOn && (
             <Txt role="caption" tone="muted">
-              {t('settings.biometricWaitHint')}
+              {t(day ? 'settings.biometricWaitHintDay' : 'settings.biometricWaitHint')}
+            </Txt>
+          )}
+          {decoyOn && (
+            <Txt role="caption" tone="muted" style={wasOn && styles.captionAfter}>
+              {t('decoy.biometricNote')}
             </Txt>
           )}
           {offFailed && <ErrorBox message={t('settings.biometricOffFailed')} style={styles.error} />}
         </>
       ) : null}
+      {loaded && (
+        <MenuRow
+          bleed
+          divider={false}
+          icon="shield"
+          label={t('street.title')}
+          value={streetOn === null ? undefined : t(streetOn ? 'street.on' : 'street.off')}
+          onPress={() => {
+            setOffFailed(false)
+            navigation.navigate('StreetProtection')
+          }}
+        />
+      )}
+      {loaded && full && (
+        <MenuRow
+          bleed
+          divider={false}
+          icon="eye-off"
+          label={t('decoy.title')}
+          value={t(decoyOn ? 'decoy.on' : 'decoy.off')}
+          onPress={() => {
+            setOffFailed(false)
+            navigation.navigate(decoyOn ? 'DecoyPin' : 'DecoyTurnOn')
+          }}
+        />
+      )}
       <ConfirmSheet request={asking} onClose={() => setAsking(null)} />
     </Screen>
   )
@@ -161,6 +214,9 @@ const styles = StyleSheet.create({
   },
   error: {
     marginTop: space.md,
+  },
+  captionAfter: {
+    marginTop: space.sm,
   },
   // Matches a MenuRow's height (leading icon + label, paddingVertical space.lg) so nothing jumps.
   skelRow: {

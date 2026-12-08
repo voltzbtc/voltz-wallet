@@ -24,7 +24,10 @@ import {
 } from '../src/wallet/wallet'
 import { saveDollarMode } from '../src/wallet/settings'
 import { keepConversionNote } from '../src/wallet/conversionNotes'
+import { readNote, setNote } from '../src/wallet/paymentNotes'
 import { notePendingSend, readPendingSends } from '../src/wallet/pendingSends'
+import { readBatchInDoubt } from '../src/wallet/batchInDoubt'
+import { leftOnDisk } from './support/batchRecord'
 import { lastLnAddress, rememberLnAddress } from '../src/wallet/lnAddressMemory'
 import { saveSeedFor, deleteSeedFor, hasSeedFor, savePassphraseFor } from '../src/wallet/seed'
 import {
@@ -49,14 +52,19 @@ jest.mock('../src/wallet/seed', () => ({
   deletePassphraseFor: jest.fn(),
   PRIMARY_ID: 'primary',
 }))
-jest.mock('../src/wallet/walletRegistry', () => ({
-  ensureRegistered: jest.fn(),
-  setActiveWallet: jest.fn(),
-  getActiveWalletId: jest.fn(),
-  loadRegistry: jest.fn().mockResolvedValue({ wallets: [], active: null }),
-  newWalletId: jest.fn(() => 'w_new'),
-  removeWalletEntry: jest.fn(),
-}))
+// One list for both reads: in the full session the session's view is the whole list.
+jest.mock('../src/wallet/walletRegistry', () => {
+  const wholeList = jest.fn().mockResolvedValue({ wallets: [], active: null })
+  return {
+    ensureRegistered: jest.fn(),
+    setActiveWallet: jest.fn(),
+    getActiveWalletId: jest.fn(),
+    loadRegistry: wholeList,
+    loadAllWallets: jest.fn(() => wholeList()),
+    newWalletId: jest.fn(() => 'w_new'),
+    removeWalletEntry: jest.fn(),
+  }
+})
 // Both derivations answer the same id, so only the call record tells which one a flow ran.
 jest.mock('../src/wallet/fingerprint', () => ({
   fingerprintFromMnemonic: jest.fn(() => 'fp123'),
@@ -580,6 +588,25 @@ describe('removeWallet', () => {
     expect(await readPendingSends('w_kept')).toEqual({ kind: 'ok', ids: ['pay-kept'] })
   })
 
+  // A batch in doubt belongs to its wallet, and a wallet added again later starts with none (I13).
+  test("drops the removed wallet's batch in doubt and keeps every other wallet's", async () => {
+    const batch = (walletId: string) => ({
+      walletId,
+      at: 1_765_000_000,
+      tokenIdentifier: 'btkn1usdb',
+      total: 1n,
+      lines: [{ address: 'spark1aaa', amount: 1n }],
+    })
+    await leftOnDisk(batch('w_gone'))
+    await leftOnDisk(batch('w_kept'))
+
+    await removeWallet('w_gone', 'fp')
+
+    expect(await RNFS.exists(`${DOCS}/batch-in-doubt-w_gone.json`)).toBe(false)
+    expect(await readBatchInDoubt('w_gone')).toEqual({ kind: 'none' })
+    expect(await readBatchInDoubt('w_kept')).toEqual({ kind: 'doubt', record: batch('w_kept') })
+  })
+
   test("drops the removed wallet's conversion notes and keeps every other wallet's", async () => {
     const note = {
       from: { ticker: 'USDB', decimals: 6, baseUnits: '1' },
@@ -592,6 +619,22 @@ describe('removeWallet', () => {
     await removeWallet('w_gone', 'fp')
 
     expect(JSON.parse(await RNFS.readFile(`${DOCS}/conversion-notes.json`, 'utf8'))).toEqual({ w_kept: { c2: note } })
+  })
+
+  // I3 of the payment notes: the note is personal text, so nothing of it outlives its wallet.
+  test("drops the removed wallet's payment notes and every copy set aside, and keeps every other wallet's", async () => {
+    const dir = `${DOCS}/payment-notes`
+    await setNote('w_gone', 'pay', 'Pizza with Alice')
+    await setNote('w_kept', 'pay', 'Rent')
+    await RNFS.writeFile(`${dir}/w_gone.json.tmp`, 'partial', 'utf8')
+    await RNFS.writeFile(`${dir}/w_gone.json.unreadable`, 'torn', 'utf8')
+    await RNFS.writeFile(`${dir}/w_gone.json.tmp.unreadable-1`, 'torn copy', 'utf8')
+
+    await removeWallet('w_gone', 'fp')
+
+    expect((await RNFS.readDir(dir)).map(entry => entry.name)).toEqual(['w_kept.json'])
+    expect(await readNote('w_gone', 'pay')).toBeNull()
+    expect(await readNote('w_kept', 'pay')).toBe('Rent')
   })
 
   test('conversion notes that cannot be cleared are logged, and the removal goes on', async () => {

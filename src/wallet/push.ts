@@ -190,14 +190,21 @@ export function readyTemplates(
   return isValidTemplate(readyTitle) && isValidTemplate(readyBody) ? { readyTitle, readyBody } : null
 }
 
+// While a decoy PIN exists no notice states an amount, for any wallet: the lock screen is read before
+// any PIN, and an amount the decoy wallet never received would tell of another wallet. Each body that
+// states one has a plain twin under the same key with `Plain` added, and in the plain set no title or
+// body may carry the placeholder at all.
+const plainKey = (key: string): string => `${key}Plain`
+
 // The five payment notices, rendered now because the gateway sends them while the app is closed. A
 // part falls back to English as the reminders do, a body also does when its translation lost the
-// amount, and a title or a body does when it asks for an amount its event has no field for. Null
-// when even English is unusable, which keeps the device on v4: the lightning address notice and the
-// reminders go on, and only these five are missing.
+// amount, and a title or a body does when it asks for an amount its event has no field for, or when
+// `plain` asks for none. Null when even English is unusable, which keeps the device on v4: the
+// lightning address notice and the reminders go on, and only these five are missing.
 export function paymentTemplates(
   locale: string,
   render: TemplateRenderer,
+  plain = false,
 ): { paymentTitles: string; paymentBodies: string } | null {
   const usable = (part: string, amount: boolean | null): boolean =>
     isValidTemplate(part) && (amount === null || part.includes(AMOUNT) === amount)
@@ -205,17 +212,43 @@ export function paymentTemplates(
     const rendered = render(key, locale)
     return usable(rendered, amount) ? rendered : render(key, FALLBACK_LOCALE)
   }
-  // A title may state the amount, except where there is none to state.
-  const titleRule = (event: PaymentEvent): boolean | null => (STATES_AMOUNT[event] ? null : false)
+  // A title may state the amount, except where there is none to state or the plain set is asked for.
+  const titleRule = (event: PaymentEvent): boolean | null => (plain ? false : STATES_AMOUNT[event] ? null : false)
+  const bodyRule = (event: PaymentEvent): boolean => (plain ? false : STATES_AMOUNT[event])
+  const bodyKey = (event: PaymentEvent): string =>
+    plain && STATES_AMOUNT[event] ? plainKey(`push.${event}Body`) : `push.${event}Body`
   const titles = PAYMENT_EVENTS.map(event => part(`push.${event}Title`, titleRule(event)))
-  const bodies = PAYMENT_EVENTS.map(event => part(`push.${event}Body`, STATES_AMOUNT[event]))
+  const bodies = PAYMENT_EVENTS.map(event => part(bodyKey(event), bodyRule(event)))
   if (
     !titles.every((title, at) => usable(title, titleRule(PAYMENT_EVENTS[at]!))) ||
-    !bodies.every((body, at) => usable(body, STATES_AMOUNT[PAYMENT_EVENTS[at]!]))
+    !bodies.every((body, at) => usable(body, bodyRule(PAYMENT_EVENTS[at]!)))
   ) {
     return null
   }
   return { paymentTitles: joinPaymentTemplates(titles), paymentBodies: joinPaymentTemplates(bodies) }
+}
+
+// The lightning address notice, the first pair a registration carries. Rendered as written, as it
+// always was; `plain` takes the body's twin with no amount, which falls back to English when its
+// translation carries one, and the title too when it does. Throws when even English carries the amount,
+// since a registration that promised no amount must not send one.
+export function receivedTemplates(
+  locale: string,
+  render: TemplateRenderer,
+  plain = false,
+): { titleTemplate: string; bodyTemplate: string } {
+  if (!plain) {
+    return { titleTemplate: render('push.receivedTitle', locale), bodyTemplate: render('push.receivedBody', locale) }
+  }
+  const part = (key: string): string => {
+    const rendered = render(key, locale)
+    const chosen = isValidTemplate(rendered) && !rendered.includes(AMOUNT) ? rendered : render(key, FALLBACK_LOCALE)
+    if (chosen.includes(AMOUNT)) {
+      throw new Error(`${key} states an amount in every language`)
+    }
+    return chosen
+  }
+  return { titleTemplate: part('push.receivedTitle'), bodyTemplate: part(plainKey('push.receivedBody')) }
 }
 
 // Adds the wording to the signed statement. Without it inside the signature, whoever holds the token

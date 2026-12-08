@@ -103,11 +103,13 @@ import {
   type CrossChainAddressDetails,
   type CrossChainRoutePair,
   type LightningAddressInfo,
+  type LnurlAuthRequestDetails,
   type LnurlPayRequestDetails,
   type LnurlWithdrawRequestDetails,
   type Payment,
   type PrepareLnurlPayResponse,
   type PrepareSendPaymentResponse,
+  type PrepareSendBatchResponse,
   type SdkEvent,
   type SendPaymentMethod,
   type SparkInvoiceDetails,
@@ -124,6 +126,7 @@ import {
   type ReceiveLanding,
 } from './crossChain'
 import { conversionNotesEra, keepConversionNote, withConversionNotes } from './conversionNotes'
+import { withPaymentNotes } from './paymentNotes'
 import { formatBaseUnitsExact, toBaseUnitsExact } from './sparkConvert'
 import { parseZap } from './history'
 import type {
@@ -137,8 +140,41 @@ import type {
   PaymentMethod,
 } from './payment'
 import { PRIMARY_ID, loadPassphraseFor, loadSeedFor } from './seed'
-import { ReceiveHeldByExit, SparkNameReadTimeout, SpendHeldByExit, errorKind, sdkWords } from './errors'
+import {
+  BatchInDoubt,
+  BatchLinesRefused,
+  BatchMismatch,
+  BatchNotReady,
+  BatchOutcomeUnknown,
+  ReceiveHeldByExit,
+  SparkNameReadTimeout,
+  SpendHeldByExit,
+  StreetCheckNeeded,
+  errorKind,
+  sdkWords,
+} from './errors'
 import { exitHoldOnSigner } from './exitHold'
+import { BATCH_MAX_LINES, addressIssue, batchPayGate, matchResolved, type BatchOrder } from './batch'
+import {
+  batchSendUnderWay,
+  clearBatch,
+  endBatchSend,
+  noteBatchInFlight,
+  readBatchInDoubt,
+  type BatchInDoubtRecord,
+  type SendTicket,
+} from './batchInDoubt'
+import { isLivePlan, loadExitPlan } from './exitPlan'
+import { admitSend, approvalKey, checkSend, readSent, readStreet, type StreetApproval } from './streetGuard'
+import {
+  WINDOW_MS as STREET_WINDOW_MS,
+  type AskReason,
+  type HistoryRead,
+  type OutgoingRecord,
+  type Rates,
+  type Spend,
+} from './streetLimit'
+import { authActionOf, type LnurlAuthAction } from './lnurlAuth'
 import { couldBeAddress, defaultAddressDescription, lnurlText, randomUsername } from './lnaddress'
 import { bip353DnsFirst, proveName } from './bip353'
 import { ensureRegistered, getActiveWalletId } from './walletRegistry'
@@ -962,7 +998,8 @@ export async function disconnectSpark(): Promise<void> {
 // already left then reads as failed, so a reconnect nobody asked for (the refresh after a refund, the
 // domain move after a deletion) is skipped while one runs and left for the next sweep or focus, never
 // queued to fire mid-send. Every path that prepares or sends money enters through `sending`, and so
-// does the stable balance switch, which converts the balance either way.
+// does the stable balance switch, which converts the balance either way, and a site's sign-in, whose
+// call would otherwise be cut and read as unconfirmed.
 let sendsInFlight = 0
 // Address changes asked for and not settled, counted from the moment they queue for the address turn,
 // since each holds the connection it was asked on (inAddressTurn). Such a reconnect skips for them too.
@@ -1331,6 +1368,8 @@ export type SparkDestinationKind =
   | 'lightningAddress'
   | 'lnurlPay'
   | 'lnurlWithdraw'
+  // A site's sign-in request (LUD-04), which neither pays nor receives.
+  | 'lnurlAuth'
   | 'crossChainAddress'
   | 'other'
   // A destination that names a server the wallet could not read, which says nothing about it.
@@ -1363,6 +1402,8 @@ function kindOfTag(tag: string): SparkDestinationKind {
       return 'lnurlPay'
     case 'LnurlWithdraw':
       return 'lnurlWithdraw'
+    case 'LnurlAuth':
+      return 'lnurlAuth'
     case 'CrossChainAddress':
       return 'crossChainAddress'
     default:
@@ -2409,17 +2450,277 @@ function sendOptionsFor(
   return undefined
 }
 
+// --- Street protection ---
+// Above the limit the person set, a spend goes to the SDK only with a biometric approval made for that
+// very send (streetGuard.ts). Every SDK call that takes money out of the wallet passes `passStreet` (or
+// `passExit`) first, inside the function that makes the call, which decides and notes the spend in one
+// turn of the guard; the screen's precheck only decides when to ask, and the confirm is what holds. A
+// conversion is not gated: the money stays in the wallet.
+//
+// For the screens (shapes kept stable):
+// - `sparkStreetCheck(handle, onchainSpeed?)` for a prepared send, cross-chain send or LNURL pay,
+//   `sparkStreetCheckRefund(txid, vout, destination, feeSat)` and `sparkStreetCheckExit(quote)` answer
+//   StreetPrecheck. With `ask`, the screen calls `approveSend(key, prompt)` from streetGuard and hands
+//   the approval to the confirm in its last argument, `{ approval }`, within APPROVAL_MS.
+// - A confirm without a good approval throws StreetCheckNeeded, keeps the prepared send under its
+//   handle, and has noted and sent nothing.
+export type StreetPrecheck = { ask: false } | { ask: true; reason: AskReason; key: string }
+
+export type StreetOptions = { approval?: StreetApproval }
+
+// What a send takes out, or null when the prepared response does not say in a unit the protection
+// reads, which asks while the protection is on and leaves the ledger blind once sent.
+type StreetSpend = Spend | 'everything' | null
+
+const STREET_READ_MS = 5_000
+const STREET_PAGE = 100
+const STREET_PAGES = 5
+
+function streetKey(handle: string, spend: StreetSpend): string {
+  return spend === null ? `${handle}|unknown` : approvalKey(handle, spend)
+}
+
+// The SDK's current rates, or null when they cannot be had now, which values every send as unknown.
+function streetRates(sdk: BreezSdkInterface): Promise<Rates | null> {
+  const read = Promise.resolve()
+    .then(() => sdk.listFiatRates())
+    .then(
+      res => Object.fromEntries(res.rates.map(rate => [rate.coin, rate.value])) as Rates,
+      () => null,
+    )
+  return answerWithin(read, STREET_READ_MS)
+}
+
+// A send's amount and fee in the unit its record names. A token payment whose record lacks the token's
+// metadata carries base units nothing here can tell from sats, so it is unknown, as is a record whose
+// method says nothing.
+function spendOfPayment(p: Payment): Spend | null {
+  const out = Number(p.amount + p.fees)
+  const details = p.details
+  if (details && details.tag === 'Token') {
+    return 'metadata' in details.inner
+      ? { kind: 'token', tokenIdentifier: details.inner.metadata.identifier, baseUnits: out }
+      : null
+  }
+  if (p.method === SdkPaymentMethod.Token || p.method === SdkPaymentMethod.Unknown) {
+    return null
+  }
+  return { kind: 'sats', sats: out }
+}
+
+function outgoingOf(p: Payment): OutgoingRecord {
+  const status =
+    p.status === PaymentStatus.Completed ? 'complete' : p.status === PaymentStatus.Failed ? 'failed' : 'pending'
+  return { timestampSec: Number(p.timestamp), status, spend: spendOfPayment(p) }
+}
+
+// The sends of the last window that the SDK's store lists, newest first. A conversion's own leg is not
+// a send (the money stayed), while a send an automatic conversion funded is one. The store answers
+// before the first sync too, so a read right after a restart counts what this wallet last synced; the
+// ledger covers this phone's own sends. A page that comes back full has not said what lies past it,
+// so a read that stops on one never claims to have reached past the window.
+async function streetHistory(sdk: BreezSdkInterface): Promise<HistoryRead> {
+  const read = async (): Promise<HistoryRead> => {
+    const fromTimestamp = BigInt(Math.floor((Date.now() - STREET_WINDOW_MS) / 1000))
+    const records: OutgoingRecord[] = []
+    for (let page = 0; page < STREET_PAGES; page++) {
+      const { payments } = await sdk.listPayments({
+        typeFilter: [PaymentType.Send],
+        statusFilter: undefined,
+        assetFilter: undefined,
+        paymentDetailsFilter: undefined,
+        fromTimestamp,
+        toTimestamp: undefined,
+        offset: page * STREET_PAGE,
+        limit: STREET_PAGE,
+        sortAscending: undefined,
+      })
+      records.push(...payments.filter(p => !isConversionLeg(p)).map(outgoingOf))
+      if (payments.length < STREET_PAGE) {
+        return { records, reachedPastWindow: true }
+      }
+    }
+    return { records, reachedPastWindow: false }
+  }
+  const answer = await answerWithin(read(), STREET_READ_MS)
+  if (answer === null) {
+    throw new Error('history read timed out')
+  }
+  return answer
+}
+
+// A history that says nothing, so a sum taken from it is unknown and asks.
+const noHistory = async (): Promise<HistoryRead> => ({ records: [], reachedPastWindow: false })
+
+// The rates and the history a decision values a spend with, read before the guard's turn so that its
+// queue never waits on the network. The history adds only what other devices sent, and the rates only
+// value it; this phone's own sends are in the ledger, which the turn reads. Nothing is read while the
+// protection is off or for a spend that asks whatever the sum, so a send with the protection off never
+// waits on the rates, and one turned on in between finds no rates in the turn and asks.
+async function streetReads(spend: StreetSpend): Promise<{ rates: Rates | null; history: () => Promise<HistoryRead> }> {
+  if (spend === null || spend === 'everything' || (await readStreet()).state !== 'on') {
+    return { rates: null, history: noHistory }
+  }
+  const sdk = requireSdk()
+  const [rates, history] = await Promise.all([
+    streetRates(sdk),
+    streetHistory(sdk).then(
+      read => () => Promise.resolve(read),
+      (cause: unknown) => () => Promise.reject(cause),
+    ),
+  ])
+  return { rates, history }
+}
+
+// What left in street protection's window, in its limit's currency, for the settings screen. Null with
+// the protection off, with no wallet connected, or when the rates or the history do not answer: a sum
+// that cannot be known is never shown as zero.
+export async function sparkStreetSent(): Promise<number | null> {
+  let sdk: BreezSdkInterface
+  try {
+    sdk = requireSdk()
+  } catch {
+    return null
+  }
+  return readSent({ rates: await streetRates(sdk), history: () => streetHistory(sdk) })
+}
+
+async function streetPrecheck(spend: StreetSpend, handle: string): Promise<StreetPrecheck> {
+  const decision = await checkSend({ spend, ...(await streetReads(spend)) })
+  return decision.ask ? { ask: true, reason: decision.reason, key: streetKey(handle, spend) } : { ask: false }
+}
+
+// Lets a send through street protection and notes it in the ledger, in one turn of the guard
+// (admitSend), before the SDK is called. Throws StreetCheckNeeded, with nothing noted and the approval
+// unspent, when the send asks and `approval` is not good for this handle and spend now; a good approval
+// is spent here, so it never approves a second send. A note that cannot be written rejects, and the
+// send never reaches the SDK. `take` runs in the same turn, once the send may go and before the note.
+async function passStreet(
+  handle: string,
+  spend: Spend | null,
+  approval: StreetApproval | undefined,
+  take?: () => void,
+): Promise<void> {
+  const admission = await admitSend({
+    spend,
+    ...(await streetReads(spend)),
+    key: () => streetKey(handle, spend),
+    approval,
+    claim: take,
+  })
+  if (!admission.admitted) {
+    throw new StreetCheckNeeded(admission.reason)
+  }
+}
+
+function bigMax(...values: bigint[]): bigint {
+  return values.reduce((a, b) => (b > a ? b : a))
+}
+
+// The fee a prepared method charges in sats, or in the token's base units on a token send. Lightning
+// counts the dearer of its two routes and on-chain the tier asked for, or the dearest when none is, so
+// the figure never falls below what the send can cost.
+function feeOfMethod(method: SendPaymentMethod, onchainSpeed: OnchainSpeed | undefined): bigint | null {
+  const inner = method.inner as Record<string, unknown>
+  if ('lightningFeeSats' in inner) {
+    const route = typeof inner.sparkTransferFeeSats === 'bigint' ? inner.sparkTransferFeeSats : 0n
+    return bigMax(inner.lightningFeeSats as bigint, route)
+  }
+  if ('feeQuote' in method.inner) {
+    const q = method.inner.feeQuote
+    const tier = (t: { l1BroadcastFeeSat: bigint; userFeeSat: bigint }) => t.l1BroadcastFeeSat + t.userFeeSat
+    const tiers = { fast: tier(q.speedFast), medium: tier(q.speedMedium), slow: tier(q.speedSlow) }
+    return onchainSpeed ? tiers[onchainSpeed] : bigMax(tiers.fast, tiers.medium, tiers.slow)
+  }
+  if ('fee' in inner && typeof inner.fee === 'bigint') {
+    return inner.fee
+  }
+  return null
+}
+
+// What a prepared send takes out of the wallet. A send funded by selling a token is counted as the sats
+// it sends, which is how its record lists it; with fees included the amount already holds the fee. A
+// cross-chain send moves `amountIn` in its source's unit, plus the transfer to the provider in sats when
+// the source is sats; from a token the SDK reports the wallet's whole token debit as `amountIn`.
+function spendOfPrepared(prepared: PrepareSendPaymentResponse, onchainSpeed?: OnchainSpeed): Spend | null {
+  const method = prepared.paymentMethod
+  const estimate = prepared.conversionEstimate
+  if (estimate && estimate.options.conversionType.tag !== ConversionType_Tags.ToBitcoin) {
+    return null
+  }
+  if ('estimatedOut' in method.inner) {
+    const x = method.inner
+    if (prepared.tokenIdentifier !== undefined && !estimate) {
+      return { kind: 'token', tokenIdentifier: prepared.tokenIdentifier, baseUnits: Number(x.amountIn) }
+    }
+    return { kind: 'sats', sats: Number(x.amountIn + x.sourceTransferFeeSats) }
+  }
+  const fee = feeOfMethod(method, onchainSpeed)
+  if (fee === null) {
+    return null
+  }
+  const out = prepared.feePolicy === FeePolicy.FeesIncluded ? prepared.amount : prepared.amount + fee
+  if (prepared.tokenIdentifier !== undefined && !estimate) {
+    return { kind: 'token', tokenIdentifier: prepared.tokenIdentifier, baseUnits: Number(out) }
+  }
+  return { kind: 'sats', sats: Number(out) }
+}
+
+// An LNURL pay is always in sats, a token sale ahead of it included.
+function spendOfLnurl(prepared: PrepareLnurlPayResponse): Spend {
+  const out =
+    prepared.feePolicy === FeePolicy.FeesIncluded ? prepared.amountSats : prepared.amountSats + prepared.feeSats
+  return { kind: 'sats', sats: Number(out) }
+}
+
+// The precheck of a prepared send, cross-chain send or LNURL pay, by its handle. `onchainSpeed` is the
+// tier the confirm will name, which a bitcoin address prices.
+export async function sparkStreetCheck(handle: string, onchainSpeed?: OnchainSpeed): Promise<StreetPrecheck> {
+  const prepared = preparedSends.get(handle)
+  if (prepared) {
+    return streetPrecheck(spendOfPrepared(prepared, onchainSpeed), handle)
+  }
+  const lnurl = lnurlPayPrepared.get(handle)
+  if (lnurl) {
+    return streetPrecheck(spendOfLnurl(lnurl), handle)
+  }
+  throw new Error('spark send not prepared')
+}
+
+// Takes the prepared send out of its handle in the turn of street protection that lets it through and
+// notes it, so a refusal keeps it for the confirm that brings the approval, and two confirms of one
+// handle never both send nor both note.
+async function takePrepared(
+  handle: string,
+  onchainSpeed: OnchainSpeed | undefined,
+  street: StreetOptions,
+  admit: (prepared: PrepareSendPaymentResponse) => void = () => undefined,
+): Promise<PrepareSendPaymentResponse> {
+  const prepared = preparedSends.get(handle)
+  if (!prepared) {
+    throw new Error('spark send not prepared')
+  }
+  admit(prepared)
+  const spend = spendOfPrepared(prepared, onchainSpeed)
+  await sending(() =>
+    passStreet(handle, spend, street.approval, () => {
+      if (preparedSends.get(handle) !== prepared) {
+        throw new Error('spark send not prepared')
+      }
+      preparedSends.delete(handle)
+    }),
+  )
+  return prepared
+}
+
 export async function sparkConfirmSend(
   handle: string,
   onchainSpeed?: OnchainSpeed,
   idempotencyKey?: string,
   preferSpark = false,
+  street: StreetOptions = {},
 ): Promise<SparkSendStatus> {
-  const prepared = preparedSends.get(handle)
-  if (!prepared) {
-    throw new Error('spark send not prepared')
-  }
-  preparedSends.delete(handle)
+  const prepared = await takePrepared(handle, onchainSpeed, street)
   const walletId = connectedWalletId
   const res = await sending(async () =>
     (await signerFreeOfExit()).sendPayment({
@@ -2465,6 +2766,11 @@ type HeldSend = {
 }
 const heldSends = new Map<string, HeldSend>()
 
+// Reached only after the caller passed street protection, which noted the spend before anything is
+// held, and a note that fails throws there, so no retry can send what the ledger never saw. A held send
+// is therefore always one that passed and was noted, which is why a retry of it is not asked again: it
+// sends the same request under the same key, which the SDK answers with the first payment if that one
+// went out.
 async function sendHeld(
   handle: string,
   key: string,
@@ -2487,15 +2793,13 @@ export async function sparkConfirmSendHeld(
   key: string,
   onchainSpeed?: OnchainSpeed,
   preferSpark = false,
+  street: StreetOptions = {},
 ): Promise<SparkSendStatus> {
-  const prepared = preparedSends.get(handle)
-  if (!prepared) {
-    throw new Error('spark send not prepared')
-  }
-  if (!sparkSendTakesKey(handle) || !UUID.test(key)) {
-    throw new Error('spark send takes no key')
-  }
-  preparedSends.delete(handle)
+  const prepared = await takePrepared(handle, onchainSpeed, street, () => {
+    if (!sparkSendTakesKey(handle) || !UUID.test(key)) {
+      throw new Error('spark send takes no key')
+    }
+  })
   const walletId = connectedWalletId
   // Built once and closed over, so Try again asks for the route the first attempt asked for.
   const options = sendOptionsFor(prepared, onchainSpeed, preferSpark)
@@ -2507,6 +2811,361 @@ export async function sparkConfirmSendHeld(
 
 export function sparkDropHeldSend(handle: string): void {
   heldSends.delete(handle)
+}
+
+// --- A batch: one token transaction paying several Spark addresses ---
+// The SDK's prepare resolves each line and checks neither the balance nor the address's network
+// (payments/send/prepare_batch.rs), so the lines are checked here again before it, and its answer is
+// matched to the list before a handle exists. A token transfer has no idempotency key, so `sendBatch`
+// is called at most once per prepare, and only once the batch's record is on disk (batchInDoubt.ts);
+// while a wallet's record stands, nothing new is prepared or paid from it.
+//
+// The screen holds the handle `sparkPrepareSendBatch` answers; `sparkStreetCheckBatch` and
+// `sparkSendBatch` take it as a prepared send's are taken, and `sparkFindBatch` looks for a batch in
+// doubt among the wallet's payments.
+
+type PreparedBatch = {
+  prepared: PrepareSendBatchResponse
+  walletId: string
+  tokenIdentifier: string
+  orders: BatchOrder[]
+  total: bigint
+}
+const preparedBatches = new Map<string, PreparedBatch>()
+
+// `lines` are the orders the handle pays, which is what a review shows.
+export type SparkBatchQuote = { handle: string; total: bigint; count: number; lines: BatchOrder[] }
+
+export type SparkBatchStatus = 'complete' | 'pending' | 'failed'
+
+export type SparkBatchSent = { status: SparkBatchStatus; count: number }
+
+// Every line valid on its own, so a caller that skipped the list's check still sends no sats, no other
+// network and no invoice (batch.ts).
+function batchOrdersValid(tokenIdentifier: string, orders: readonly BatchOrder[]): boolean {
+  return (
+    tokenIdentifier !== '' &&
+    orders.length > 0 &&
+    orders.length <= BATCH_MAX_LINES &&
+    orders.every(order => addressIssue(order.address) === null && order.amount > 0n && order.amount < 2n ** 128n)
+  )
+}
+
+// A send under way holds the wallet even once its record is gone from disk (batchInDoubt.ts).
+async function refuseWhileInDoubt(walletId: string): Promise<void> {
+  if (batchSendUnderWay(walletId) || (await readBatchInDoubt(walletId)).kind !== 'none') {
+    throw new BatchInDoubt()
+  }
+}
+
+// The lines a prepare's InvalidInput names: its sentences end with the payment request as given
+// (prepare_batch.rs, resolve), which is the line's address.
+function batchLinesNamed(cause: unknown, orders: readonly BatchOrder[]): number[] {
+  if ((cause as { tag?: unknown } | null)?.tag !== SdkError_Tags.InvalidInput) {
+    return []
+  }
+  const words = sdkWords(cause)
+  return orders.map((order, i) => (words.includes(order.address) ? i : -1)).filter(i => i >= 0)
+}
+
+/**
+ * Step 1 of a batch, which moves nothing: the token and its lines, each amount in the token's base
+ * units. Refused before the SDK while the connected wallet has a batch in doubt (`BatchInDoubt`) or an
+ * exit alive or unread (`SpendHeldByExit`). A prepare that refuses lines by their text throws
+ * `BatchLinesRefused`, and an answer that differs from the list `BatchMismatch`.
+ */
+export async function sparkPrepareSendBatch(
+  tokenIdentifier: string,
+  orders: readonly BatchOrder[],
+): Promise<SparkBatchQuote> {
+  if (!batchOrdersValid(tokenIdentifier, orders)) {
+    throw new Error('batch list not valid')
+  }
+  const list = orders.map(order => ({ address: order.address, amount: order.amount }))
+  return sending(async () => {
+    const connection = requireConnection()
+    await refuseWhileInDoubt(connection.walletId)
+    const sdk = await signerFreeOfExit()
+    if (sdk !== connection.sdk) {
+      throw new Error('spark not connected')
+    }
+    let prepared: PrepareSendBatchResponse
+    try {
+      prepared = await sdk.prepareSendBatch({
+        recipients: list.map(order => ({ paymentRequest: order.address, amount: order.amount, tokenIdentifier })),
+      })
+    } catch (cause) {
+      const lines = batchLinesNamed(cause, list)
+      throw lines.length > 0 ? new BatchLinesRefused(lines) : cause
+    }
+    const mismatch = matchResolved(prepared, tokenIdentifier, list)
+    if (mismatch) {
+      throw new BatchMismatch(mismatch.kind, mismatch.lines)
+    }
+    const total = list.reduce((sum, order) => sum + order.amount, 0n)
+    const handle = `spark_batch_${++sendHandleSeq}`
+    preparedBatches.set(handle, { prepared, walletId: connection.walletId, tokenIdentifier, orders: list, total })
+    return { handle, total, count: list.length, lines: list.map(order => ({ ...order })) }
+  })
+}
+
+/** Lets a reviewed batch go without paying it. */
+export function sparkDiscardBatch(handle: string): void {
+  preparedBatches.delete(handle)
+}
+
+function spendOfBatch(batch: PreparedBatch): Spend {
+  return { kind: 'token', tokenIdentifier: batch.tokenIdentifier, baseUnits: Number(batch.total) }
+}
+
+export async function sparkStreetCheckBatch(handle: string): Promise<StreetPrecheck> {
+  const batch = preparedBatches.get(handle)
+  if (!batch) {
+    throw new Error('spark batch not prepared')
+  }
+  return streetPrecheck(spendOfBatch(batch), handle)
+}
+
+/**
+ * The token balance a batch may be decided on, read on the live connection, with the sync it carries.
+ * The figure is exact, which a Number is not past 2^53 base units.
+ */
+export async function sparkTokenBalance(tokenIdentifier: string): Promise<{ balance: bigint; sync: BalanceSync }> {
+  const connection = requireConnection()
+  const sync = syncOf(connection)
+  const info = await connection.sdk.getInfo({ ensureSynced: false })
+  return {
+    balance: info.tokenBalances.get(tokenIdentifier)?.balance ?? 0n,
+    sync: noteSyncFailure(connection, info.lastSyncError) ? 'stale' : sync,
+  }
+}
+
+// A batch is paid only from a synced balance that covers it, read on the connection of the wallet that
+// prepared it; the SDK's send would refuse a short balance only after the record is written, as an
+// outcome it cannot prove.
+async function batchMayGo(batch: PreparedBatch): Promise<void> {
+  const connection = requireConnection()
+  if (connection.walletId !== batch.walletId) {
+    throw new Error('spark connected as another wallet')
+  }
+  const { balance, sync } = await sparkTokenBalance(batch.tokenIdentifier)
+  const gate = batchPayGate(batch.total, balance, live === connection ? sync : 'stale')
+  if (gate !== 'ok') {
+    throw new BatchNotReady(gate)
+  }
+}
+
+// The only refusals of sendBatch that prove nothing left: the two of to_token_recipients, made before
+// the transfer is built (payments/send/batch.rs). Other InvalidInputs reach the binding from the wallet
+// library's ServiceError and from a storage NotFound while the sent payments are persisted
+// (error.rs, From<SparkWalletError> and From<persist::StorageError>), the second after the transaction
+// left, so neither clears a batch of doubt.
+function isBatchRefusal(cause: unknown): boolean {
+  if (!SdkError.instanceOf(cause) || (cause as { tag?: unknown }).tag !== SdkError_Tags.InvalidInput) {
+    return false
+  }
+  const words = sdkWords(cause)
+  return words === 'invalid spark address' || words.startsWith('a batch cannot send sats yet, so address ')
+}
+
+// One transaction, so the lines share one end. Any Failed is failed, never paid, and a batch is
+// complete only when every line is.
+function batchStatus(payments: readonly Payment[]): SparkBatchStatus {
+  if (payments.some(p => p.status === PaymentStatus.Failed)) {
+    return 'failed'
+  }
+  return payments.every(p => p.status === PaymentStatus.Completed) ? 'complete' : 'pending'
+}
+
+// A pending line goes to the wallet's record of pending sends, which follows it to its end.
+async function notePendingBatch(walletId: string, payments: readonly Payment[]): Promise<void> {
+  for (const p of payments) {
+    if (p.status === PaymentStatus.Pending) {
+      await notePendingSend(walletId, p.id)
+    }
+  }
+}
+
+/**
+ * Step 2 of a batch, signed on the device and consuming the handle. Refused with nothing noted or sent
+ * when the balance is not a synced figure that covers the total (`BatchNotReady`), when a batch of
+ * the wallet is in doubt (`BatchInDoubt`), and above the street limit without an approval made for it
+ * (`StreetCheckNeeded`, the handle kept). The record of the batch is written before `sendBatch`; a write
+ * that fails sends nothing. A refusal that proves nothing left (before the SDK was reached, or the
+ * send's own InvalidInput) clears the record and is rethrown; any other failure keeps it and throws
+ * `BatchOutcomeUnknown`, and the screen never offers to send it again.
+ */
+export async function sparkSendBatch(handle: string, street: StreetOptions = {}): Promise<SparkBatchSent> {
+  const batch = preparedBatches.get(handle)
+  if (!batch) {
+    throw new Error('spark batch not prepared')
+  }
+  await batchMayGo(batch)
+  await refuseWhileInDoubt(batch.walletId)
+  await sending(() =>
+    passStreet(handle, spendOfBatch(batch), street.approval, () => {
+      if (preparedBatches.get(handle) !== batch) {
+        throw new Error('spark batch not prepared')
+      }
+      preparedBatches.delete(handle)
+    }),
+  )
+  const walletId = batch.walletId
+  const count = batch.orders.length
+  const record: BatchInDoubtRecord = {
+    walletId,
+    at: Math.floor(Date.now() / 1000),
+    tokenIdentifier: batch.tokenIdentifier,
+    total: batch.total,
+    lines: batch.orders,
+  }
+  // The ticket of this send, held until its end is decided, so nothing else clears its record meanwhile.
+  const held: { ticket: SendTicket | undefined } = { ticket: undefined }
+  try {
+    const payments = await sending(async () => {
+      try {
+        held.ticket = await noteBatchInFlight(record)
+      } catch (cause) {
+        // A write can land and then fail its sync; nothing is sent, so its record must not show a doubt.
+        if (!(cause instanceof BatchInDoubt)) {
+          await clearBatch(walletId, record).catch(() => false)
+        }
+        throw cause
+      }
+      let reached = false
+      try {
+        const sdk = await signerFreeOfExit()
+        const connection = requireConnection()
+        if (connection.sdk !== sdk || connection.walletId !== walletId) {
+          throw new Error('spark connected as another wallet')
+        }
+        reached = true
+        return (await sdk.sendBatch({ prepareResponse: batch.prepared })).payments
+      } catch (cause) {
+        if (!reached || isBatchRefusal(cause)) {
+          await clearBatch(walletId, record, held.ticket).catch(() => false)
+          throw cause
+        }
+        throw new BatchOutcomeUnknown(cause, record)
+      }
+    })
+    await notePendingBatch(walletId, payments)
+    // The SDK answers one payment per line; an answer short of that says nothing of the rest.
+    if (payments.length !== count) {
+      throw new BatchOutcomeUnknown(new Error('batch answered another count'), record)
+    }
+    await clearBatch(walletId, record, held.ticket).catch(() => false)
+    return { status: batchStatus(payments), count }
+  } finally {
+    if (held.ticket) {
+      endBatchSend(held.ticket)
+    }
+  }
+}
+
+export type SparkBatchFound =
+  // No batch of this wallet is in doubt.
+  | { state: 'none' }
+  // The batch's payments are in the wallet's history, none failed, and its record is cleared.
+  | { state: 'found'; status: 'complete' | 'pending'; count: number }
+  // A complete read of the window, synced, holds none of them, or only failed transactions of them.
+  | { state: 'notFound' }
+  // Anything less than a complete synced read of this wallet's own record and history, or more than
+  // one transaction of the same amounts, failed ones included.
+  | { state: 'unknown' }
+
+// Seconds before the record's time that the search starts, for a payment stamped by another clock.
+const BATCH_LOOKBACK_SEC = 600
+
+// The vout a token payment id ends with (`<txHash>:<vout>`), which is the line's place in the batch.
+function voutOf(id: string): number {
+  const vout = Number(id.slice(id.lastIndexOf(':') + 1))
+  return Number.isInteger(vout) ? vout : Number.MAX_SAFE_INTEGER
+}
+
+// The token sends of the window grouped by transaction, or null when the pages did not reach its end.
+async function batchGroups(sdk: BreezSdkInterface, record: BatchInDoubtRecord): Promise<Payment[][] | null> {
+  const groups = new Map<string, Payment[]>()
+  for (let page = 0; page < STREET_PAGES; page++) {
+    const { payments } = await sdk.listPayments({
+      typeFilter: [PaymentType.Send],
+      statusFilter: undefined,
+      assetFilter: undefined,
+      paymentDetailsFilter: undefined,
+      fromTimestamp: BigInt(Math.max(0, record.at - BATCH_LOOKBACK_SEC)),
+      toTimestamp: undefined,
+      offset: page * STREET_PAGE,
+      limit: STREET_PAGE,
+      sortAscending: undefined,
+    })
+    for (const p of payments) {
+      const details = p.details
+      if (
+        details?.tag === 'Token' &&
+        details.inner.metadata.identifier === record.tokenIdentifier &&
+        details.inner.conversionInfo === undefined
+      ) {
+        groups.set(details.inner.txHash, [...(groups.get(details.inner.txHash) ?? []), p])
+      }
+    }
+    if (payments.length < STREET_PAGE) {
+      return [...groups.values()]
+    }
+  }
+  return null
+}
+
+/**
+ * Looks for the connected wallet's batch in doubt among its payments: one transaction of this token
+ * with as many payments as lines and the same amounts in line order. Read only on a synced connection
+ * of that same wallet, and only a complete read says it is not there. More than one such transaction
+ * leaves it unknown, since an earlier batch of the same list would match as well. Found clears the
+ * record and notes pending lines; nothing here ever sends.
+ */
+export async function sparkFindBatch(walletId: string): Promise<SparkBatchFound> {
+  try {
+    const connection = requireConnection()
+    if (connection.walletId !== walletId) {
+      return { state: 'unknown' }
+    }
+    const read = await readBatchInDoubt(walletId)
+    if (read.kind === 'none') {
+      return { state: 'none' }
+    }
+    if (read.kind === 'torn' || syncOf(connection) !== 'synced' || (await syncReportsFailure(connection))) {
+      return { state: 'unknown' }
+    }
+    const record = read.record
+    const groups = await answerWithin(batchGroups(connection.sdk, record).catch(() => null), STREET_READ_MS)
+    if (groups === null || live !== connection) {
+      return { state: 'unknown' }
+    }
+    const amounts = record.lines.map(line => line.amount)
+    const matching = groups
+      .map(group => [...group].sort((a, b) => voutOf(a.id) - voutOf(b.id)))
+      .filter(group => group.length === amounts.length && group.every((p, i) => p.amount === amounts[i]))
+    // A failed transaction paid no one, so it never stands for the batch in doubt. It still counts as a
+    // second candidate: the doubtful batch itself may be the failed one (a cancelled token transaction
+    // reads as Failed, adaptors.rs), and an earlier batch of the same list must not be taken for it.
+    if (matching.every(group => batchStatus(group) === 'failed')) {
+      return { state: 'notFound' }
+    }
+    if (matching.length > 1) {
+      return { state: 'unknown' }
+    }
+    const [payments] = matching
+    await notePendingBatch(walletId, payments)
+    // Only the record this search read is cleared; one written by a later batch meanwhile stays. A
+    // record already gone was taken by another search or by Start over, so only a record standing
+    // after the clear belongs to another batch.
+    if (!(await clearBatch(walletId, record)) && (await readBatchInDoubt(walletId)).kind !== 'none') {
+      return { state: 'unknown' }
+    }
+    const status = batchStatus(payments) === 'complete' ? 'complete' : 'pending'
+    return { state: 'found', status, count: payments.length }
+  } catch {
+    return { state: 'unknown' }
+  }
 }
 
 // --- LNURL-pay, paying a Lightning address or LNURL ---
@@ -2603,7 +3262,11 @@ export type SparkLnurlPaid = { status: SparkSendStatus; successAction?: HistoryS
 // `key` as in sparkConfirmSendHeld: the SDK pays an LNURL through the same send, under the invoice this
 // prepare minted, so the key guards it the same way (lnurl/pay.rs, send). Given one, a pay that throws
 // stays held for sparkRetryHeldSend; refused, with the handle left prepared, when the pay takes no key.
-export async function sparkConfirmLnurlPay(handle: string, key?: string): Promise<SparkLnurlPaid> {
+export async function sparkConfirmLnurlPay(
+  handle: string,
+  key?: string,
+  street: StreetOptions = {},
+): Promise<SparkLnurlPaid> {
   const prepared = lnurlPayPrepared.get(handle)
   if (!prepared) {
     throw new Error('lnurl-pay not prepared')
@@ -2611,7 +3274,14 @@ export async function sparkConfirmLnurlPay(handle: string, key?: string): Promis
   if (key !== undefined && (!sparkSendTakesKey(handle) || !UUID.test(key))) {
     throw new Error('lnurl-pay takes no key')
   }
-  lnurlPayPrepared.delete(handle)
+  await sending(() =>
+    passStreet(handle, spendOfLnurl(prepared), street.approval, () => {
+      if (lnurlPayPrepared.get(handle) !== prepared) {
+        throw new Error('lnurl-pay not prepared')
+      }
+      lnurlPayPrepared.delete(handle)
+    }),
+  )
   const walletId = connectedWalletId
   const pay = async (sdk: BreezSdkInterface): Promise<HeldAnswer> => {
     const res = await sdk.lnurlPay({ prepareResponse: prepared, idempotencyKey: key })
@@ -2949,6 +3619,86 @@ export async function sparkConfirmLnurlWithdraw(
   return res.payment === undefined ? 'pending' : toSendStatus(res.payment.status)
 }
 
+// LNURL-auth per LUD-04 and LUD-05: the SDK derives a key for the site's domain from the wallet's
+// words, signs the site's challenge with it and calls the site once. Nothing is spent or received, so
+// the emergency exit's holds, which guard funds, do not apply: the SDK's lnurl_auth reaches only its
+// signer and that one call (sdk/lnurl/mod.rs at 0.29.0).
+export type SparkLnurlAuth = {
+  handle: string
+  /** The site's host as the SDK read it, lower case and in its ASCII form, which LUD-04 says to show. */
+  domain: string
+  action: LnurlAuthAction
+  /** The wallet whose key signs, the one connected at the read. */
+  walletId: string
+}
+
+// What the site said. `unconfirmed` is a call that failed or an answer that did not read, after which
+// the site may or may not hold the signature, so nothing may say the person is signed in.
+export type SparkLnurlAuthOutcome = 'ok' | 'refused' | 'unconfirmed'
+
+// The connection the read came from signs or nothing does: another one is another wallet, whose key is
+// another account on the site, and the screen named the first. Nothing was signed or sent.
+export class SparkSignerMoved extends Error {
+  constructor() {
+    super('spark signer moved between the read and the sign-in')
+    this.name = 'SparkSignerMoved'
+  }
+}
+
+const lnurlAuthRequests = new Map<string, { details: LnurlAuthRequestDetails; connection: Connection }>()
+
+// The SDK reads a sign-in request from its URL alone and asks the site nothing (resolve_lnurl), so this
+// sends nothing anywhere.
+export async function sparkParseLnurlAuth(destination: string): Promise<SparkLnurlAuth> {
+  const connection = requireConnection()
+  const parsed = await connection.sdk.parse(paymentInput(destination))
+  if (live !== connection) {
+    throw new SparkSignerMoved()
+  }
+  const tag: string = parsed.tag
+  if (tag !== 'LnurlAuth') {
+    throw new Error('not an lnurl-auth request')
+  }
+  const details = (parsed.inner as [LnurlAuthRequestDetails])[0]
+  // A URL without tag=login is fetched, and a body that only has k1 deserializes as a sign-in whose
+  // domain and url the SDK never fills (input/models.rs at 0.29.0). Such a request names no site and
+  // cannot be signed, so it is no sign-in at all.
+  if (details.domain === '' || details.url === '') {
+    throw new Error('not an lnurl-auth request')
+  }
+  const handle = `lnurl_auth_${++lnurlHandleSeq}`
+  lnurlAuthRequests.set(handle, { details, connection })
+  return { handle, domain: details.domain, action: authActionOf(details.action), walletId: connection.walletId }
+}
+
+// A read the screen no longer shows, so its request is not kept for a tap that cannot come.
+export function sparkForgetLnurlAuth(handle: string): void {
+  lnurlAuthRequests.delete(handle)
+}
+
+// One read signs once: the handle is spent before the call, so a second tap finds nothing. The site's
+// k1 is single use anyway, and a second signature would only meet its refusal.
+export async function sparkLnurlAuth(handle: string): Promise<SparkLnurlAuthOutcome> {
+  const request = lnurlAuthRequests.get(handle)
+  if (!request) {
+    throw new Error('lnurl-auth not parsed')
+  }
+  lnurlAuthRequests.delete(handle)
+  if (live !== request.connection) {
+    throw new SparkSignerMoved()
+  }
+  let tag: string
+  try {
+    tag = (await sending(() => request.connection.sdk.lnurlAuth(request.details))).tag
+  } catch {
+    return 'unconfirmed'
+  }
+  if (tag === 'Ok') {
+    return 'ok'
+  }
+  return tag === 'ErrorStatus' ? 'refused' : 'unconfirmed'
+}
+
 // --- On-chain deposits, claiming or refunding what the deposit address received ---
 // A deposit the SDK did not auto-claim stays stuck until claimed by hand, so Home surfaces it.
 
@@ -3082,20 +3832,47 @@ export async function sparkClaimDeposit(
 // Fixed rather than a rate, so what arrives is exactly the amount less feeSat, the figure the person
 // confirmed. The SDK stores the signed refund before it broadcasts and throws if the network refuses,
 // so a throw here does not mean nothing happened: read the deposit again to see where it stands.
+// A refund pays the whole deposit away, its fee out of it, so what leaves is the deposit's value as the
+// SDK lists it. A deposit the list does not answer for is unknown.
+async function refundSpend(txid: string, vout: number): Promise<Spend | null> {
+  try {
+    const { deposits } = await requireSdk().listUnclaimedDeposits({})
+    const deposit = deposits.find(d => d.txid === txid && d.vout === vout)
+    return deposit ? { kind: 'sats', sats: Number(deposit.amountSats) } : null
+  } catch {
+    return null
+  }
+}
+
+function refundHandle(txid: string, vout: number, destinationAddress: string, feeSat: number): string {
+  return `refund|${txid}:${vout}|${destinationAddress}|${feeSat}`
+}
+
+export async function sparkStreetCheckRefund(
+  txid: string,
+  vout: number,
+  destinationAddress: string,
+  feeSat: number,
+): Promise<StreetPrecheck> {
+  return streetPrecheck(await refundSpend(txid, vout), refundHandle(txid, vout, destinationAddress, feeSat))
+}
+
 export async function sparkRefundDeposit(
   txid: string,
   vout: number,
   destinationAddress: string,
   feeSat: number,
+  street: StreetOptions = {},
 ): Promise<string> {
-  const res = await sending(() =>
-    requireSdk().refundDeposit({
+  const res = await sending(async () => {
+    await passStreet(refundHandle(txid, vout, destinationAddress, feeSat), await refundSpend(txid, vout), street.approval)
+    return requireSdk().refundDeposit({
       txid,
       vout,
       destinationAddress,
       fee: new Fee.Fixed({ amount: BigInt(feeSat) }),
-    }),
-  )
+    })
+  })
   return res.txId
 }
 
@@ -3264,11 +4041,60 @@ export type SparkExitFunding = {
 
 // A quote with no `funding` takes neither inputs nor a signer, as the doc says. The bytes the signer
 // is built from are a copy, wiped once the call ends.
+// What an exit's approval is bound to: the leaves it moves, where to and at what rate.
+function exitHandle(quote: SparkRecoverQuote): string {
+  const leaves = quote.leaves.map(leaf => leaf.leafId).sort()
+  return `exit|${quote.destination}|${quote.feeRateSatPerVbyte}|${leaves.join(',')}`
+}
+
+export function sparkStreetCheckExit(quote: SparkRecoverQuote): Promise<StreetPrecheck> {
+  return streetPrecheck('everything', exitHandle(quote))
+}
+
+// A build for an exit already under way: a live plan of the connected wallet, read from disk, that pays
+// where this quote pays. Only an approved first build writes a plan (exitPass.ts, startExit), so its
+// rebuilds, for a fee or a redo, move the same funds to the same place and are not asked again.
+async function exitContinues(quote: SparkRecoverQuote): Promise<boolean> {
+  const walletId = connectedWalletId
+  if (walletId === null) {
+    return false
+  }
+  try {
+    const plan = await loadExitPlan(walletId)
+    return isLivePlan(plan) && plan.walletId === walletId && plan.recovery.destination === quote.destination
+  } catch {
+    return false
+  }
+}
+
+// While street protection is on, an exit always asks, whatever the limit: it moves everything. The
+// approved first build is noted at the value it recovers, in the same turn of the guard as its
+// decision (admitSend); its continuations are not noted again. Unlike a send's, that note is best
+// effort: the exit is the way out when nothing else works, the biometric has just approved moving
+// everything, and a Keychain that refuses the entry must not keep the funds in. Every other spend
+// still sends nothing when its note fails.
+async function passExit(quote: SparkRecoverQuote, approval: StreetApproval | undefined): Promise<void> {
+  const admission = await admitSend({
+    spend: 'everything',
+    rates: null,
+    history: noHistory,
+    key: () => streetKey(exitHandle(quote), 'everything'),
+    approval,
+    note: { kind: 'sats', sats: Number(quote.recoverableValueSats) },
+    noteFailed: (err: unknown) => console.warn(`exit not noted for street protection: ${errorKind(err)}`),
+  })
+  if (!admission.admitted && !(await exitContinues(quote))) {
+    throw new StreetCheckNeeded(admission.reason)
+  }
+}
+
 export async function sparkRecoverFunds(
   quote: SparkRecoverQuote,
   funding?: SparkExitFunding,
+  street: StreetOptions = {},
 ): Promise<SparkRecovery> {
   const sdk = requireSdk()
+  await sending(() => passExit(quote, street.approval))
   if (quote.funding === undefined || funding === undefined) {
     return sending(() => sdk.recoverFunds({ prepared: quote, fundingInputs: [] }, undefined))
   }
@@ -3708,7 +4534,7 @@ function noteConversion(
     if (!meta) {
       throw new Error('token not known')
     }
-    const token = { ticker: meta.ticker, decimals: meta.decimals }
+    const token = { ticker: meta.ticker, decimals: meta.decimals, identifier: tokenId }
     const bitcoin = { ticker: null, decimals: 0 }
     const [from, to] = fromBitcoin ? [bitcoin, token] : [token, bitcoin]
     await keepConversionNote(
@@ -3895,6 +4721,7 @@ export function successActionOf(action: SuccessActionProcessed | undefined): His
 function detailEnrichment(p: Payment): Pick<
   HistoryItem,
   | 'txId'
+  | 'vout'
   | 'description'
   | 'destination'
   | 'lnAddress'
@@ -3925,8 +4752,11 @@ function detailEnrichment(p: Payment): Pick<
       successAction: successActionOf(pay?.processedSuccessAction),
     }
   }
+  // An on-chain send names the address it paid; a deposit's details have no address, and the one it
+  // reached is the wallet's own.
   if ('txId' in inner) {
-    return { txId: inner.txId }
+    const paid = sent && 'destinationAddress' in inner ? inner.destinationAddress || undefined : undefined
+    return { txId: inner.txId, ...(paid ? { destination: paid, vout: inner.vout } : {}) }
   }
   if ('invoiceDetails' in inner) {
     const invoice = inner.invoiceDetails?.invoice
@@ -3950,6 +4780,8 @@ function detailAsset(p: Payment): HistoryAsset | null {
       ticker: meta.ticker,
       amount: formatAssetAmount(Number(p.amount), meta.decimals),
       fee: positiveBaseUnits(p.fees, meta.decimals),
+      baseUnits: p.amount.toString(),
+      decimals: meta.decimals,
     }
   }
   return null
@@ -4249,8 +5081,35 @@ function sparkPaymentToHistory(p: Payment): HistoryItem {
 export async function sparkGetPayment(paymentId: string): Promise<HistoryItem> {
   const walletId = connectedWalletId
   const res = await requireSdk().getPayment({ paymentId })
-  const [item] = await withConversionNotes([sparkPaymentToHistory(res.payment)], walletId)
+  const items = await withConversionNotes([sparkPaymentToHistory(res.payment)], walletId)
+  const [item] = await withNotesOf(items, walletId)
   return item
+}
+
+/**
+ * The wallet whose payment notes may be read or written now: the connected one, and only while it is
+ * the session's active wallet. Null otherwise, so the decoy session, with the SDK still on the wallet
+ * before it, never reaches another wallet's notes.
+ */
+export async function sparkNotesWalletId(): Promise<string | null> {
+  const walletId = connectedWalletId
+  if (walletId === null) {
+    return null
+  }
+  return (await getActiveWalletId()) === walletId ? walletId : null
+}
+
+// The notes of the wallet the rows were read from, when it is still the session's active one. A read
+// that fails leaves the rows without notes and never fails the list.
+async function withNotesOf(items: HistoryItem[], walletId: string | null): Promise<HistoryItem[]> {
+  if (walletId === null) {
+    return items
+  }
+  try {
+    return (await getActiveWalletId()) === walletId ? await withPaymentNotes(items, walletId) : items
+  } catch {
+    return items
+  }
 }
 
 export type HistoryAssetFilter = 'bitcoin' | { tokenIdentifier: string }
@@ -4282,7 +5141,81 @@ export async function sparkListHistory(
     limit,
     sortAscending: undefined,
   })
-  return withConversionNotes(res.payments.map(sparkPaymentToHistory), walletId)
+  return withNotesOf(await withConversionNotes(res.payments.map(sparkPaymentToHistory), walletId), walletId)
+}
+
+// What the history export may claim. Only a synced connection reads: a history read before the sync
+// can lack payments the network holds, and a file says nothing of what it lacks.
+export type HistoryExportRead =
+  | { state: 'waiting' }
+  | { state: 'stale' }
+  | { state: 'read'; walletId: string; items: HistoryItem[] }
+
+export const EXPORT_PAGE_SIZE = 100
+
+// The connection is not the session's active wallet, so its history is not this session's to export.
+export class ExportWalletNotActive extends Error {
+  constructor() {
+    super('the connected wallet is not the active one')
+    this.name = 'ExportWalletNotActive'
+  }
+}
+
+/**
+ * Every payment of the connected wallet, oldest first, for the history export, with the same rows the
+ * list shows (conversion notes and payment notes included) and every status, since `legStatus` can
+ * make an SDK `Completed` leg failed or pending. Refuses unless the connection is the session's active
+ * wallet, so the decoy session never exports the wallet the SDK was left on. One read over pages in
+ * ascending order under an upper bound fixed at the start: a payment landing meanwhile is newer than
+ * every page already read, or past the bound, so it moves no page, and the ids are deduplicated anyway.
+ * A page that fails rejects the whole read.
+ */
+export async function sparkReadHistoryForExport(): Promise<HistoryExportRead> {
+  const connection = requireConnection()
+  const walletId = connectedWalletId
+  if (walletId === null || (await getActiveWalletId()) !== walletId) {
+    throw new ExportWalletNotActive()
+  }
+  const sync = syncOf(connection)
+  if (sync !== 'synced') {
+    return { state: sync }
+  }
+  if (await syncReportsFailure(connection)) {
+    return { state: 'stale' }
+  }
+  // Seconds, and exclusive in the SDK, so the bound takes in every payment of the current second.
+  const toTimestamp = BigInt(Math.floor(Date.now() / 1000) + 1)
+  const seen = new Set<string>()
+  const payments: Payment[] = []
+  for (let offset = 0; ; ) {
+    const page = await connection.sdk.listPayments({
+      typeFilter: undefined,
+      statusFilter: undefined,
+      assetFilter: undefined,
+      paymentDetailsFilter: undefined,
+      fromTimestamp: undefined,
+      toTimestamp,
+      offset,
+      limit: EXPORT_PAGE_SIZE,
+      sortAscending: true,
+    })
+    for (const p of page.payments) {
+      if (!seen.has(p.id)) {
+        seen.add(p.id)
+        payments.push(p)
+      }
+    }
+    if (page.payments.length < EXPORT_PAGE_SIZE) {
+      break
+    }
+    offset += page.payments.length
+  }
+  // A switch or a disconnect while the pages were read leaves rows of a wallet no longer in front.
+  if (live !== connection || connectedWalletId !== walletId) {
+    throw new ExportWalletNotActive()
+  }
+  const items = await withConversionNotes(payments.map(sparkPaymentToHistory), walletId)
+  return { state: 'read', walletId, items: await withNotesOf(items, walletId) }
 }
 
 export async function sparkSyncWallet(): Promise<void> {

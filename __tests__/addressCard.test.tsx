@@ -12,7 +12,9 @@ import { AddressShareSheet } from '../src/components/AddressShareSheet'
 import { GradientButton } from '../src/components/GradientButton'
 import {
   CARD_DIR,
+  shareCsvFile,
   CARD_PREFIX,
+  RECEIPT_PREFIX,
   CARD_SIZE,
   cardAddressFontSize,
   cardExportSize,
@@ -251,6 +253,7 @@ describe('the PNG', () => {
     expect(shareSheet.shared()).toEqual([
       {
         path: file,
+        mime: 'image/png',
         text: `Pay me in bitcoin at ${ADDRESS}`,
         title: 'Share your address',
         content: PNG,
@@ -269,6 +272,17 @@ describe('the PNG', () => {
     expect(second).not.toBe(first)
     expect(await cards()).toEqual([second])
     expect(await RNFS.readFile(second)).toBe('AAAA')
+  })
+
+  test('a receipt shares from the same folder, and each share removes the image the other kind left', async () => {
+    onAndroid()
+    await shareCardImage(PNG, ADDRESS, 'title')
+    await shareCardImage('AAAA', 'receipt', 'title', RECEIPT_PREFIX)
+    const [card, receipt] = shareSheet.shared().map(entry => entry.path)
+    expect(receipt.startsWith(`${CARD_DIR}/${RECEIPT_PREFIX}`)).toBe(true)
+    expect(await RNFS.exists(card)).toBe(false)
+    await shareCardImage(PNG, ADDRESS, 'title')
+    expect(await RNFS.exists(receipt)).toBe(false)
   })
 
   test('removes nothing but its own cards', async () => {
@@ -300,6 +314,65 @@ describe('the PNG', () => {
     }
     expect(fetched).not.toHaveBeenCalled()
   })
+})
+
+describe('the history CSV', () => {
+  const CSV = 'Date,Sent Amount\r\n2026-12-07 12:34:56,0.00021000\r\n'
+  const NAME = 'voltz-history-2026-12-07.csv'
+  const isFile = (RNFS as unknown as { __isFile: (p: string) => boolean }).__isFile
+
+  test('on Android goes as text/csv under its own name in a folder of its own, with no message', async () => {
+    onAndroid()
+    await shareCsvFile(CSV, NAME, 'Export history')
+    const [sent] = shareSheet.shared()
+    expect(sent).toMatchObject({ mime: 'text/csv', text: '', title: 'Export history', content: CSV })
+    expect(sent.path).toMatch(new RegExp(`^${CARD_DIR}/\\d+-\\d+/${NAME}$`))
+  })
+
+  test('each share has a folder of its own, and the next share of any kind removes the earlier ones', async () => {
+    onAndroid()
+    await shareCsvFile(CSV, NAME, 'Export history')
+    await shareCsvFile(CSV, NAME, 'Export history')
+    const [first, second] = shareSheet.shared().map(entry => entry.path)
+    expect(second).not.toBe(first)
+    expect(isFile(first)).toBe(false)
+    expect(isFile(second)).toBe(true)
+    await shareCardImage(PNG, ADDRESS, 'title')
+    expect(isFile(second)).toBe(false)
+    const folder = second.slice(0, second.lastIndexOf('/'))
+    expect((await RNFS.readDir(CARD_DIR)).map(entry => entry.path)).not.toContain(folder)
+  })
+
+  test('on iOS goes to the share sheet as a file URL alone, and its folder goes once the sheet closes', async () => {
+    let sent = ''
+    let presentAtShare = false
+    const share = jest.spyOn(Share, 'share').mockImplementation(async content => {
+      sent = (content as { url: string }).url.replace('file://', '')
+      presentAtShare = isFile(sent)
+      return { action: 'sharedAction' } as never
+    })
+    await shareCsvFile(CSV, NAME, 'Export history')
+    expect(share).toHaveBeenCalledWith({ url: `file://${sent}` }, { subject: 'Export history' })
+    expect(sent.endsWith(`/${NAME}`)).toBe(true)
+    expect(presentAtShare).toBe(true)
+    expect(isFile(sent)).toBe(false)
+    expect(await RNFS.readDir(CARD_DIR)).toEqual([])
+  })
+
+  test('a refused share reaches the caller', async () => {
+    onAndroid()
+    shareSheet.rejects('E_FAILED')
+    await expect(shareCsvFile(CSV, NAME, 'Export history')).rejects.toThrow('E_FAILED')
+  })
+})
+
+test('the native share takes only the two kinds of file the app writes', async () => {
+  const native = jest.requireMock('../specs/NativeVoltzShare').default as {
+    shareFile: (path: string, mime: string, text: string, title: string) => Promise<void>
+  }
+  await RNFS.mkdir(CARD_DIR)
+  await RNFS.writeFile(`${CARD_DIR}/x.html`, '<p>', 'utf8')
+  await expect(native.shareFile(`${CARD_DIR}/x.html`, 'text/html', '', 't')).rejects.toThrow('type not shared')
 })
 
 test('the text share carries the message alone', async () => {

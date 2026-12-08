@@ -29,13 +29,20 @@ import {
 import { deviceDateTimePrefs } from '../wallet/deviceLocale'
 import { loadTxExplorers, resolveTxExplorerUrl, TX_EXPLORER_PRESETS } from '../wallet/settings'
 import { formatSats } from '../wallet/amount'
-import type { SparkDeposit } from '../wallet/spark'
+import { sparkGetPayment, sparkNotesWalletId, type SparkDeposit } from '../wallet/spark'
+import { capNote, NOTE_MAX, noteLength, noteText, paymentNotesEra, readNote, setNote } from '../wallet/paymentNotes'
+import { answerWithin } from '../wallet/answerWithin'
+import { hasReceipt, receiptFor, type Receipt } from '../wallet/receipt'
+import { ErrorBox } from './ErrorBox'
+import { ReceiptShare } from './ReceiptShare'
 import { depositStatusKey } from './PendingDepositRows'
 import { refundNeedsHigherFee } from '../wallet/refund'
 import { localizeAmount } from '../wallet/fiat'
 import { GradientButton } from './GradientButton'
+import { Field } from './Field'
+import { Skeleton } from './Skeleton'
 import { TabIcon } from './TabIcon'
-import { colors, dividerBottom, radius, space, stroke } from '../theme'
+import { colors, font, radius, space, stroke } from '../theme'
 import { Sheet } from './Sheet'
 import { joinLabels } from '../i18n/join'
 import { Row } from './Row'
@@ -43,10 +50,47 @@ import { Touch } from './Touch'
 import { Txt } from './Txt'
 import { Figure } from './Amount'
 import { DetailsFold } from './DetailsFold'
-import { FigureRow } from './FigureRow'
+import { FigureRow, listRow } from './FigureRow'
 import { useSideBySide } from '../hooks/useSideBySide'
 
-type Props = { item: HistoryItem | null; onClose: () => void; names?: ContactNames }
+type Props = {
+  item: HistoryItem | null
+  onClose: () => void
+  names?: ContactNames
+  // The read of one payment that Share receipt asks before it draws anything. The SDK's by default.
+  readPayment?: (id: string) => Promise<HistoryItem>
+  // Once a note is kept or removed, so the list's row takes the new title without another read.
+  onNoteSaved?: (id: string, note: string | null) => void
+}
+
+// How long Share receipt waits for the payment's own read before saying it could not check it.
+const RECEIPT_READ_MS = 10_000
+
+type ReceiptState = { phase: 'idle' } | { phase: 'checking' } | { phase: 'failed' } | { phase: 'ready'; receipt: Receipt }
+
+// The note of the payment shown. `refused` is a read that did not answer, or no wallet whose notes may
+// be read, and offers no Add, since a save then could only write over notes nobody read.
+type NoteState =
+  | { phase: 'loading' }
+  | { phase: 'refused' }
+  | { phase: 'ready'; text: string | null; walletId: string; era: number }
+
+type Editing = { text: string; saving: boolean; failed: boolean }
+
+// The notes of the wallet the session is on, read as that wallet stands now. The era is taken before
+// the read, so a save for a wallet removed meanwhile writes nothing.
+async function readShownNote(paymentId: string): Promise<NoteState> {
+  try {
+    const walletId = await sparkNotesWalletId()
+    if (walletId === null) {
+      return { phase: 'refused' }
+    }
+    const era = paymentNotesEra(walletId)
+    return { phase: 'ready', text: await readNote(walletId, paymentId), walletId, era }
+  } catch {
+    return { phase: 'refused' }
+  }
+}
 
 // The separator is an ellipsis, never an em-dash, which is banned in user-facing text.
 function truncateMiddle(value: string, head = 12, tail = 8): string {
@@ -123,19 +167,118 @@ function useDetailActions(t: (key: string) => string, open: boolean) {
   return { copied, copy, reset, explorerBase, explore }
 }
 
-export function TransactionDetailSheet({ item, onClose, names }: Props): React.JSX.Element {
+export function TransactionDetailSheet({
+  item,
+  onClose,
+  names,
+  readPayment = sparkGetPayment,
+  onNoteSaved,
+}: Props): React.JSX.Element {
   const { t } = useTranslation()
   const prefs = useMemo(() => deviceDateTimePrefs(), [])
   const { copied, copy, reset, explorerBase, explore } = useDetailActions(t, item != null)
+  const [receipt, setReceipt] = useState<ReceiptState>({ phase: 'idle' })
+  // Counts openings and closings, so a read that answers after the sheet moved on is dropped.
+  const receiptTurn = useRef(0)
+
+  const [note, setNoteState] = useState<NoteState>({ phase: 'loading' })
+  const [editing, setEditing] = useState<Editing | null>(null)
+  // As the receipt's turn: a note read or save that answers after the sheet moved on is dropped.
+  const noteTurn = useRef(0)
+  const shownId = item?.id
+
+  // Another payment, or none, starts with its detail and no receipt.
+  useEffect(() => {
+    receiptTurn.current += 1
+    setReceipt({ phase: 'idle' })
+  }, [shownId])
+
+  useEffect(() => {
+    const turn = ++noteTurn.current
+    setEditing(null)
+    setNoteState({ phase: 'loading' })
+    if (shownId === undefined) {
+      return
+    }
+    readShownNote(shownId).then(read => {
+      if (turn === noteTurn.current) {
+        setNoteState(read)
+      }
+    })
+  }, [shownId])
 
   function close() {
+    receiptTurn.current += 1
+    noteTurn.current += 1
+    setEditing(null)
     reset()
     onClose()
   }
 
+  function editNote() {
+    if (note.phase === 'ready') {
+      setEditing({ text: note.text ?? '', saving: false, failed: false })
+    }
+  }
+
+  // A failed save keeps the editor and its text, so nothing typed is lost to a retry.
+  function saveNote(paymentId: string) {
+    if (!editing || editing.saving || note.phase !== 'ready') {
+      return
+    }
+    const turn = noteTurn.current
+    const text = editing.text
+    setEditing({ text, saving: true, failed: false })
+    setNote(note.walletId, paymentId, text, note.era).then(
+      () => {
+        if (turn !== noteTurn.current) {
+          return
+        }
+        const kept = noteText(text) || null
+        setNoteState({ ...note, text: kept })
+        setEditing(null)
+        onNoteSaved?.(paymentId, kept)
+      },
+      () => {
+        if (turn === noteTurn.current) {
+          setEditing({ text, saving: false, failed: true })
+        }
+      },
+    )
+  }
+
+  // The receipt states the payment as the SDK has it now, not as the list read it, so a press reads it
+  // again and draws only a payment that is still completed. A read that fails or does not answer draws
+  // nothing and says so.
+  function shareReceipt(shown: HistoryItem) {
+    if (receipt.phase === 'checking') {
+      return
+    }
+    const turn = ++receiptTurn.current
+    setReceipt({ phase: 'checking' })
+    answerWithin(readPayment(shown.id).catch(() => null), RECEIPT_READ_MS).then(fresh => {
+      if (turn !== receiptTurn.current) {
+        return
+      }
+      const made = fresh && fresh.id === shown.id ? receiptFor(fresh, t, prefs) : null
+      setReceipt(made ? { phase: 'ready', receipt: made } : { phase: 'failed' })
+    })
+  }
+
   return (
-    <Sheet visible={item != null} onClose={close} closeLabel={t('history.detail.close')}>
-        {item && (
+    <Sheet visible={item != null} onClose={close} closeLabel={t('history.detail.close')} keyboard>
+        {item && receipt.phase === 'ready' ? <ReceiptShare receipt={receipt.receipt} /> : null}
+        {/* The editor takes the sheet's body, as the receipt does, since iOS refuses a Modal over one. */}
+        {item && receipt.phase !== 'ready' && editing ? (
+          <NoteEditor
+            editing={editing}
+            onChange={text => setEditing({ ...editing, text: capNote(text) })}
+            onSave={() => saveNote(item.id)}
+            onCancel={() => setEditing(null)}
+            t={t}
+          />
+        ) : null}
+        {item && receipt.phase !== 'ready' && !editing && (
           <Detail
             // A new payment starts with its technical details closed.
             key={item.id}
@@ -147,6 +290,10 @@ export function TransactionDetailSheet({ item, onClose, names }: Props): React.J
             prefs={prefs}
             explorerBase={explorerBase}
             onExplore={explore}
+            receipt={hasReceipt(item) ? receipt.phase : null}
+            onShareReceipt={() => shareReceipt(item)}
+            note={note}
+            onEditNote={editNote}
           />
         )}
     </Sheet>
@@ -162,6 +309,10 @@ function Detail({
   prefs,
   explorerBase,
   onExplore,
+  receipt,
+  onShareReceipt,
+  note,
+  onEditNote,
 }: {
   item: HistoryItem
   names: ContactNames | undefined
@@ -171,6 +322,11 @@ function Detail({
   prefs: DateTimePrefs
   explorerBase: string | null
   onExplore: (urlFor: (base: string) => string | null) => void
+  // Where Share receipt stands, or null for a payment that has no receipt.
+  receipt: Exclude<ReceiptState['phase'], 'ready'> | null
+  onShareReceipt: () => void
+  note: NoteState
+  onEditNote: () => void
 }): React.JSX.Element {
   const received = item.direction === 'received'
   const left = exactAmountText(item, t)
@@ -264,7 +420,7 @@ function Detail({
         {item.conversion ? (
           <ConversionRows conversion={item.conversion} {...conversionSides(item)} pillSpeaks={converted} t={t} />
         ) : null}
-        {item.description ? <InfoRow label={t('history.detail.note')} value={item.description} /> : null}
+        {item.description ? <InfoRow label={t('history.detail.description')} value={item.description} /> : null}
         {send ? (
           <InfoRow label={t('history.detail.destinationNetwork')} value={chainDisplayName(send.chain)} />
         ) : null}
@@ -291,6 +447,7 @@ function Detail({
         {send?.txHash
           ? copyRow('sourceTx', t('history.detail.sourceTx', { chain: chainDisplayName(send.chain) }), send.txHash)
           : null}
+        <NoteRow note={note} onPress={onEditNote} t={t} />
         {hasTechnicalDetails(item) ? (
           <DetailsFold label={t('history.detail.technical')}>
             {item.method ? (
@@ -307,6 +464,19 @@ function Detail({
         </View>
       </View>
 
+      {receipt !== null ? (
+        <View style={styles.actions}>
+          <GradientButton
+            label={t('receipt.share')}
+            variant="secondary"
+            loading={receipt === 'checking'}
+            disabled={receipt === 'checking'}
+            icon={<TabIcon name="share" color={colors.text} size={18} />}
+            onPress={onShareReceipt}
+          />
+          <ErrorBox message={receipt === 'failed' ? t('receipt.checkFailed') : null} />
+        </View>
+      ) : null}
       {txUrl ? (
         <GradientButton
           label={t('history.detail.viewExplorer')}
@@ -540,7 +710,7 @@ function InfoRow(
 ): React.JSX.Element {
   const sideBySide = useSideBySide()
   return (
-    <FigureRow label={props.label} style={styles.infoRow}>
+    <FigureRow label={props.label} style={listRow}>
       {props.figure !== undefined ? (
         <Figure role="bodyStrong" tabular>
           {props.figure}
@@ -551,6 +721,91 @@ function InfoRow(
         </Txt>
       )}
     </FigureRow>
+  )
+}
+
+// The person's note on the payment: Add, the text, a line saying it could not be read, or a skeleton
+// while it is read. Only a note that was read can be edited.
+function NoteRow({
+  note,
+  onPress,
+  t,
+}: {
+  note: NoteState
+  onPress: () => void
+  t: (key: string, opts?: Record<string, unknown>) => string
+}): React.JSX.Element {
+  const sideBySide = useSideBySide()
+  const label = t('history.detail.userNote')
+  if (note.phase !== 'ready') {
+    return (
+      <FigureRow label={label} style={listRow}>
+        {note.phase === 'loading' ? (
+          <Skeleton width={120} height={font.leading.base} borderRadius={radius.full} />
+        ) : (
+          <Txt role="body" tone="muted">
+            {t('history.note.unreadable')}
+          </Txt>
+        )}
+      </FigureRow>
+    )
+  }
+  const value = note.text ?? t('history.note.add')
+  return (
+    <Touch onPress={onPress} feedback="row" label={joinLabels(t, [label, value])}>
+      <FigureRow label={label} style={listRow}>
+        {/* User text, so it never goes through t(). */}
+        <Txt
+          role="bodyStrong"
+          tone={note.text === null ? 'accent' : 'default'}
+          lines={sideBySide ? 2 : undefined}>
+          {value}
+        </Txt>
+      </FigureRow>
+    </Touch>
+  )
+}
+
+// The note's editor, in the sheet's body. The count is in code points, as the limit is.
+function NoteEditor({
+  editing,
+  onChange,
+  onSave,
+  onCancel,
+  t,
+}: {
+  editing: Editing
+  onChange: (text: string) => void
+  onSave: () => void
+  onCancel: () => void
+  t: (key: string, opts?: Record<string, unknown>) => string
+}): React.JSX.Element {
+  return (
+    <View style={styles.actions}>
+      <Txt role="bodyStrong">{t('history.detail.userNote')}</Txt>
+      <Field
+        value={editing.text}
+        onChangeText={onChange}
+        multiline
+        autoFocus
+        editable={!editing.saving}
+        accessibilityLabel={t('history.detail.userNote')}
+        hint={t('history.note.count', { used: noteLength(editing.text), max: NOTE_MAX })}
+      />
+      <ErrorBox message={editing.failed ? t('history.note.saveFailed') : null} />
+      <GradientButton
+        label={t('history.note.save')}
+        loading={editing.saving}
+        disabled={editing.saving}
+        onPress={onSave}
+      />
+      <GradientButton
+        label={t('history.note.cancel')}
+        variant="secondary"
+        disabled={editing.saving}
+        onPress={onCancel}
+      />
+    </View>
   )
 }
 
@@ -636,6 +891,11 @@ const styles = StyleSheet.create({
   value: {
     flexShrink: 1,
   },
+  // The detail's actions and the note editor stack the same way, across the sheet with its gap.
+  actions: {
+    alignSelf: 'stretch',
+    gap: space.lg,
+  },
   statusLine: {
     textAlign: 'center',
   },
@@ -646,8 +906,4 @@ const styles = StyleSheet.create({
     gap: space.lg,
   },
   // The padding and hairline of the app's list rows.
-  infoRow: {
-    paddingVertical: space.md,
-    ...dividerBottom,
-  },
 })

@@ -42,7 +42,11 @@ jest.mock('../src/wallet/walletMeta', () => ({
   loadWalletMeta: jest.fn(),
   saveWalletMeta: jest.fn(),
 }))
-jest.mock('../src/wallet/walletRegistry', () => ({ loadRegistry: jest.fn() }))
+// In the full session the session's view is the whole list, so one mock answers both reads.
+jest.mock('../src/wallet/walletRegistry', () => {
+  const wholeList = jest.fn()
+  return { loadRegistry: wholeList, loadAllWallets: jest.fn(() => wholeList()) }
+})
 // A phone with a home indicator, so the bottom inset is something the screen has to add.
 jest.mock('react-native-safe-area-context', () => ({
   ...jest.requireActual('../__mocks__/react-native-safe-area-context'),

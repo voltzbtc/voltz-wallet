@@ -152,7 +152,13 @@ then on:
   PIN and then the biometric the entry was written under. When the entry is gone or cannot be read, or
   the prompt fails, they open with the typed PIN only after a security wait of one hour has run, and
   for one hour after that. The read of the seed decides again, with the mark, the entry and the wait
-  read afresh; any read that fails shows nothing.
+  read afresh; any read that fails shows nothing. While street protection is on, or its setting cannot
+  be read, the wait runs 24 hours instead of one (`STREET_WAIT_MS`, `securityWaitMs` for the figure a
+  screen shows), as long as loosening the protection takes, since the words would otherwise hand over
+  every limit sooner than the limit can be raised. The length is read at each phase from the setting
+  (`src/wallet/streetSetting.ts`), so a wait already running lengthens when the protection turns on,
+  and an open window it reaches closes again; the window itself stays one hour. See
+  [street-protection.md](street-protection.md).
 - **Turning biometric unlock on again** needs the same open window, checked at the write, and the write
   closes it. The offer after a keypad unlock does not come back. Changing the PIN still turns biometric
   unlock off, so turning it on after a change goes through the wait.
@@ -172,7 +178,7 @@ then on:
   wrote included, which counts as biometric unlock having been on. A boot that finds a PIN writes it
   from an entry already on the phone before it draws the lock, so an install that had biometric unlock
   on before the mark existed is guarded from its first boot. It goes only with the erase behind Forgot
-  PIN, after the seeds and before the PIN.
+  PIN, after the seeds and before the PIN, and so do street protection's setting and ledger.
 
 An install where biometric unlock was never on keeps the words behind the typed PIN alone. A wallet
 created from a passkey in this run of the app shows its words once without the guard, since they were

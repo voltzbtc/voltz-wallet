@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { StyleSheet } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { passesDeviceCheck } from '../wallet/biometrics'
+import { hasDecoyPin } from '../wallet/pin'
 import { countUnconfirmedWallets, eraseAllWallets } from '../wallet/wallet'
 import { space } from '../theme'
 import { ErrorBox } from './ErrorBox'
@@ -36,7 +37,9 @@ export function ForgotPinSheet({
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<'unchecked' | 'unfinished' | null>(null)
   // The wallets a person is about to lose unless they saved the words. Absent until read, and when the
-  // read fails, where the sentence above it still warns of every wallet.
+  // read fails, where the sentence above it still warns of every wallet. Never read while a decoy PIN
+  // exists, or when that cannot be read: the sheet shows at the lock, before any session is open, and a
+  // count would tell whoever holds the decoy PIN how many wallets the phone holds.
   const [unconfirmed, setUnconfirmed] = useState<number | null>(null)
 
   useEffect(() => {
@@ -44,14 +47,12 @@ export function ForgotPinSheet({
       return
     }
     let current = true
-    countUnconfirmedWallets().then(
-      count => {
-        if (current) {
-          setUnconfirmed(count)
-        }
-      },
-      () => undefined,
-    )
+    hasDecoyPin()
+      .then(decoy => (decoy ? null : countUnconfirmedWallets()))
+      .then(
+        count => current && setUnconfirmed(count),
+        () => current && setUnconfirmed(null),
+      )
     return () => {
       current = false
     }

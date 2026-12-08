@@ -1,6 +1,6 @@
 import RNFS from 'react-native-fs'
 import { isUnreadableFile, readDurable, removeDurable, serialQueue, writeDurable } from './durableFile'
-import { loadRegistry } from './walletRegistry'
+import { loadAllWallets } from './walletRegistry'
 
 /**
  * Which wallets on this device asked Voltz to delete their data, or gave their address up, and how
@@ -123,7 +123,7 @@ async function writeAll(stored: Stored): Promise<void> {
 // the other wallets would free them. With no wallet listed nothing is written, and every wallet stays
 // held as unknown.
 async function rebuildFromRegistry(): Promise<Stored> {
-  const unread = (await loadRegistry()).wallets.map(wallet => wallet.id)
+  const unread = (await loadAllWallets()).wallets.map(wallet => wallet.id)
   if (unread.length === 0) {
     throw new Error('deletion marks cannot be read, and no wallet is listed to read them back for')
   }
@@ -457,7 +457,7 @@ async function readChecks(): Promise<string[]> {
   try {
     return ((await readDurable(CHECK_FILE, isIdList)) as string[] | null) ?? []
   } catch {
-    return (await loadRegistry()).wallets.map(wallet => wallet.id)
+    return (await loadAllWallets()).wallets.map(wallet => wallet.id)
   }
 }
 

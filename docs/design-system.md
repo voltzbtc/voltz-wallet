@@ -223,7 +223,8 @@ and 2 times on Android, and every screen is checked at both.
   History and the asset activity, Home's asset rows, the asset picker, the Send balance, the price
   card, Home's price band, the Convert fields and confirm sheet, a stable quote's rows, the incoming banner and the
   stable rewards and payouts. A menu row's value is a setting, not a figure, and keeps its own 50%
-  cap. An asset row's name takes up to two lines when stacked, all asset rows growing alike since
+  cap. A value that is an address or a link has no words to wrap at, so a row passes
+  `valueIsAddress` and it stays on one line, cut in the middle, as the payment link row does. An asset row's name takes up to two lines when stacked, all asset rows growing alike since
   the drag moves them by whole slots.
 - **Other rows regroup at the same width.** Home stacks Send, Receive and Scan across the screen
   below it, and the company domain request stacks Copy key and Share, each across the screen. A
@@ -686,6 +687,15 @@ with nothing else on it and the keys stay under the thumb from one digit to the 
 sheet's take the sheet's width and shrink with it, since the sheet shares the screen with what it
 pays. On the PIN screen the error line and the rows under the keypad are held whether they show or
 not, so a reject never moves a key from under the finger.
+
+**A name the person must compare is drawn whole and large.** A site's sign-in (Figma: Components,
+"Sign in v2") opens on `SignInBadge`, a key on the soft accent at SuccessMark's size, then the site's
+domain in `title`, wrapping and never cut, with the site as the subject of the muted line under it
+("wants you to sign in") and the check to compare it with the browser's address bar. One card of
+`SignInRow`s says what the site does not get (no email or password, no sight of the balance) and,
+only when there are several wallets, which one signs; an `xn--` domain adds a `Notice` under it. The
+action alone is in the footer. Once the call is out, the badge turns to the alert on the soft danger for
+an answer that is not a sign-in, the success replaces it with `SuccessMark`, and Done is the one way out.
 
 ## Voice and tone
 

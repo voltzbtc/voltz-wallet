@@ -1,4 +1,4 @@
-"NSFaceIDUsageDescription" = "השתמש ב-Face ID כדי לפתוח את ארנק Voltz שלך ולאשר שזה אתה לפני הצגת ביטוי השחזור.";
+"NSFaceIDUsageDescription" = "השתמש ב-Face ID כדי לפתוח את ארנק Voltz שלך, לאשר שזה אתה לפני הצגת ביטוי השחזור, ולאשר שליחות מעל המגבלה של הגנת הרחוב.";
 "NSCameraUsageDescription" = "המצלמה משמשת לסריקת קודי QR לתשלום ולצילום תמונה לארנק.";
 "NSPhotoLibraryUsageDescription" = "התמונות שלך משמשות להגדרת תמונה לארנק.";
 "NSPhotoLibraryAddUsageDescription" = "כרטיס הכתובת נוסף לתמונות שלך כשבוחרים לשמור אותו.";

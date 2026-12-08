@@ -11,6 +11,7 @@ import { AppDrawer } from './AppDrawer'
 import { backToHomeTab } from './backToHomeTab'
 import type { HomeTabsParamList } from './HomeTabs'
 import { releaseDeeplinksAfterUnlock, setDeeplinkHandler } from '../wallet/deeplink'
+import { isLnurlAuthText, loginRouteId } from '../wallet/lnurlAuth'
 import {
   setForegroundNoticeHandler,
   setPushHandler,
@@ -27,6 +28,7 @@ import { ReceiveScreen } from '../screens/ReceiveScreen'
 import { SendScreen } from '../screens/SendScreen'
 import { ScanScreen } from '../screens/ScanScreen'
 import { RedeemScreen } from '../screens/RedeemScreen'
+import { LoginScreen } from '../screens/LoginScreen'
 import { ConvertScreen } from '../screens/ConvertScreen'
 import { AssetDetailScreen } from '../screens/AssetDetailScreen'
 import { AssetHistoryScreen } from '../screens/AssetHistoryScreen'
@@ -36,6 +38,7 @@ import { NotificationSettingsScreen } from '../screens/NotificationSettingsScree
 import { LanguageScreen } from '../screens/LanguageScreen'
 import { CurrencyScreen } from '../screens/CurrencyScreen'
 import { StableBalanceScreen } from '../screens/StableBalanceScreen'
+import { BatchScreen } from '../screens/BatchScreen'
 import { UseMyDomainScreen } from '../screens/UseMyDomainScreen'
 import { DomainScreen } from '../screens/DomainScreen'
 import { DomainWalletsScreen } from '../screens/DomainWalletsScreen'
@@ -59,12 +62,19 @@ import { WalletsScreen } from '../screens/WalletsScreen'
 import { AddWalletScreen } from '../screens/AddWalletScreen'
 import { PinScreen } from '../screens/PinScreen'
 import { PinSettingsScreen } from '../screens/PinSettingsScreen'
+import { StreetProtectionScreen } from '../screens/StreetProtectionScreen'
+import { StreetLimitScreen } from '../screens/StreetLimitScreen'
 import {
-  BiometricsWaitNeeded,
-  enableBiometricUnlock,
-  getBiometryKind,
-  replacePin,
-} from '../wallet/biometrics'
+  DecoyChangePinScreen,
+  DecoyPinScreen,
+  DecoyTurnOffScreen,
+  DecoyTurnOnScreen,
+  DecoyWalletScreen,
+  SetPinPad,
+} from '../screens/DecoyPinScreens'
+import { FullSessionOnly, fullSessionOnly } from './fullSessionOnly'
+import { BiometricsWaitNeeded, enableBiometricUnlock, getBiometryKind } from '../wallet/biometrics'
+import { changeSessionPin } from '../wallet/decoy'
 import { readGuard } from '../wallet/wordsGuard'
 import type { WaitPhase } from '../wallet/securityWait'
 import { GuardSkeleton, GuardUnreadable, SecurityWait } from '../screens/SecurityWait'
@@ -79,6 +89,8 @@ export type RootStackParamList = {
   // one each time.
   Send: { destination?: string; contactName?: string; assetId?: string; picked?: number } | undefined
   Redeem: { destination?: string } | undefined
+  // A site's sign-in request (LUD-04), as scanned, pasted or opened.
+  Login: { destination?: string } | undefined
   // `mode` diverts the result instead of routing a payment: 'token' returns the id to Add asset,
   // 'wallet' returns a wallet key to the authorise screen.
   Scan: { mode?: 'token' | 'wallet'; domain?: string } | undefined
@@ -88,6 +100,7 @@ export type RootStackParamList = {
   Language: undefined
   Currency: undefined
   StableBalance: undefined
+  Batch: { assetId: string }
   // `choose` opens the sheet that picks a name, for a screen that sends the owner here to choose one.
   LnAddress: { choose?: boolean } | undefined
   Contacts: { pick?: boolean } | undefined
@@ -98,9 +111,17 @@ export type RootStackParamList = {
   Support: undefined
   Legal: undefined
   PinSettings: undefined
+  StreetProtection: undefined
+  StreetLimit: undefined
   SetPin: undefined
   ChangePin: undefined
   EnableBiometrics: undefined
+  // The decoy PIN's settings once it is on. `failed` is when a change made from them could not be saved.
+  DecoyPin: { failed?: number } | undefined
+  DecoyTurnOn: undefined
+  DecoyWallet: undefined
+  DecoyChangePin: undefined
+  DecoyTurnOff: undefined
   // `photo` is a photo the adjust step returns, with the square of it the avatar shows.
   EditWallet: { photo?: { uri: string; crop: PhotoCrop } } | undefined
   // The picker's copy, with the size it reported for it.
@@ -125,13 +146,28 @@ export type RootStackParamList = {
 
 const Stack = createNativeStackNavigator<RootStackParamList>()
 
-// Distinct keys force a fresh mount, since a reused instance carries the six filled dots over.
-export function ChangePinFlow({ onDone }: { onDone: (pin: string) => void }): React.JSX.Element {
+// Adding a wallet would bring another wallet into the decoy session, so only the full session opens it.
+export const AddWalletRoute = fullSessionOnly(AddWalletScreen)
+
+// Distinct keys force a fresh mount, since a reused instance carries the six filled dots over. The current
+// PIN is the session's own: the real one in the full session, the decoy one in the decoy session, whose
+// Change PIN changes the decoy PIN alone (wallet/decoy.ts, changeSessionPin).
+export function ChangePinFlow({ onDone }: { onDone: (pin: string) => void | Promise<void> }): React.JSX.Element {
+  const { t } = useTranslation()
   const [verified, setVerified] = React.useState(false)
   if (!verified) {
-    return <PinScreen key="verify" mode="enter" biometrics={false} onDone={() => setVerified(true)} />
+    return <PinScreen key="verify" mode="enter" biometrics={false} accept="session" onDone={() => setVerified(true)} />
   }
-  return <PinScreen key="set" mode="set" setup="change" onDone={onDone} />
+  return (
+    <SetPinPad
+      key="set"
+      setup="change"
+      refusal={t('decoy.sameAsDecoy')}
+      onDone={async pin => {
+        await onDone(pin)
+      }}
+    />
+  )
 }
 
 // The typed PIN is what gets stored behind the biometric gate, so the keypad is forced. On Android the
@@ -247,28 +283,39 @@ export function RootNavigator(): React.JSX.Element {
 
   // This lives only while the navigator is mounted, so App.tsx replays earlier URLs into it.
   const pendingDeeplink = React.useRef<string | null>(null)
-  const goToSend = React.useCallback(
+  // A site's sign-in code goes to its own screen, not through Send, whose checks are about funds.
+  const openDeeplink = React.useCallback(
     (destination: string) => {
-      if (navRef.isReady()) {
-        navRef.navigate('Send', { destination })
+      if (isLnurlAuthText(destination)) {
+        navRef.navigate('Login', { destination })
       } else {
-        pendingDeeplink.current = destination
+        navRef.navigate('Send', { destination })
       }
     },
     [navRef],
   )
-  // Send reads the destination over the network as it opens, so a link that arrives under the PIN, or
-  // on a return whose lock is still being decided, waits in deeplink.ts and reaches Send once, after
-  // the unlock.
+  const goToLink = React.useCallback(
+    (destination: string) => {
+      if (navRef.isReady()) {
+        openDeeplink(destination)
+      } else {
+        pendingDeeplink.current = destination
+      }
+    },
+    [navRef, openDeeplink],
+  )
+  // Send reads the destination over the network as it opens, and Login names a site to sign in to, so a
+  // link that arrives under the PIN, or on a return whose lock is still being decided, waits in
+  // deeplink.ts and reaches Send or Login once, after the unlock.
   const underLock = useUnderLock()
   React.useEffect(() => {
     if (underLock) {
       return
     }
-    setDeeplinkHandler(goToSend)
+    setDeeplinkHandler(goToLink)
     releaseDeeplinksAfterUnlock()
     return () => setDeeplinkHandler(null)
-  }, [goToSend, underLock])
+  }, [goToLink, underLock])
 
   // A tapped notification needs the same stash for the same reason. The destination is one of the
   // words in the pushRoute table, never a field off the wire, which is what keeps navigate() out of
@@ -317,7 +364,7 @@ export function RootNavigator(): React.JSX.Element {
       theme={theme}
       onReady={() => {
         if (pendingDeeplink.current !== null) {
-          navRef.navigate('Send', { destination: pendingDeeplink.current })
+          openDeeplink(pendingDeeplink.current)
           pendingDeeplink.current = null
         }
         if (pendingPush.current !== null) {
@@ -345,6 +392,12 @@ export function RootNavigator(): React.JSX.Element {
           name="Redeem"
           component={RedeemScreen}
           options={{ ...pushedScreenOptions, title: t('redeem.title') }}
+        />
+        <Stack.Screen
+          name="Login"
+          component={LoginScreen}
+          getId={loginRouteId}
+          options={{ ...pushedScreenOptions, title: t('login.title') }}
         />
         <Stack.Screen
           name="Scan"
@@ -395,6 +448,11 @@ export function RootNavigator(): React.JSX.Element {
           name="StableBalance"
           component={StableBalanceScreen}
           options={{ ...pushedScreenOptions, title: t('stable.title') }}
+        />
+        <Stack.Screen
+          name="Batch"
+          component={BatchScreen}
+          options={{ ...pushedScreenOptions, title: t('batch.title') }}
         />
         <Stack.Screen
           name="LnAddress"
@@ -485,7 +543,7 @@ export function RootNavigator(): React.JSX.Element {
         />
         <Stack.Screen
           name="AddWallet"
-          component={AddWalletScreen}
+          component={AddWalletRoute}
           // The iOS long-press back menu would jump past the stage interception in usePreventRemove.
           options={{ ...pushedScreenOptions, title: t('addWallet.title'), headerBackButtonMenuEnabled: false }}
         />
@@ -494,12 +552,23 @@ export function RootNavigator(): React.JSX.Element {
           component={PinSettingsScreen}
           options={{ ...pushedScreenOptions, title: t('settings.pin') }}
         />
+        <Stack.Screen
+          name="StreetProtection"
+          component={StreetProtectionScreen}
+          options={{ ...pushedScreenOptions, title: t('street.title') }}
+        />
+        <Stack.Screen
+          name="StreetLimit"
+          component={StreetLimitScreen}
+          options={{ ...pushedScreenOptions, title: t('street.limitLabel') }}
+        />
         <Stack.Screen name="SetPin" options={{ ...pushedScreenOptions, title: t('settings.setPin') }}>
           {({ navigation }) => (
-            <PinScreen
-              mode="set"
+            <SetPinPad
+              setup="create"
+              refusal={t('decoy.sameAsDecoy')}
               onDone={async pin => {
-                await replacePin(pin)
+                await changeSessionPin(pin)
                 navigation.goBack()
               }}
             />
@@ -509,7 +578,7 @@ export function RootNavigator(): React.JSX.Element {
           {({ navigation }) => (
             <ChangePinFlow
               onDone={async pin => {
-                await replacePin(pin)
+                await changeSessionPin(pin)
                 navigation.goBack()
               }}
             />
@@ -519,14 +588,41 @@ export function RootNavigator(): React.JSX.Element {
           name="EnableBiometrics"
           options={{ ...pushedScreenOptions, title: t('settings.biometricTitle') }}>
           {({ navigation }) => (
-            <EnableBiometricsFlow
-              onDone={() => navigation.goBack()}
-              onWaiting={waiting =>
-                navigation.setOptions({ title: t(waiting ? 'settings.biometric' : 'settings.biometricTitle') })
-              }
-            />
+            <FullSessionOnly>
+              <EnableBiometricsFlow
+                onDone={() => navigation.goBack()}
+                onWaiting={waiting =>
+                  navigation.setOptions({ title: t(waiting ? 'settings.biometric' : 'settings.biometricTitle') })
+                }
+              />
+            </FullSessionOnly>
           )}
         </Stack.Screen>
+        <Stack.Screen
+          name="DecoyPin"
+          component={DecoyPinScreen}
+          options={{ ...pushedScreenOptions, title: t('decoy.title') }}
+        />
+        <Stack.Screen
+          name="DecoyTurnOn"
+          component={DecoyTurnOnScreen}
+          options={{ ...pushedScreenOptions, title: t('decoy.title') }}
+        />
+        <Stack.Screen
+          name="DecoyWallet"
+          component={DecoyWalletScreen}
+          options={{ ...pushedScreenOptions, title: t('decoy.title') }}
+        />
+        <Stack.Screen
+          name="DecoyChangePin"
+          component={DecoyChangePinScreen}
+          options={{ ...pushedScreenOptions, title: t('decoy.title') }}
+        />
+        <Stack.Screen
+          name="DecoyTurnOff"
+          component={DecoyTurnOffScreen}
+          options={{ ...pushedScreenOptions, title: t('decoy.title') }}
+        />
       </Stack.Navigator>
     </NavigationContainer>
     <ReceivedOverlayHost onAnnounced={storeReview.announced} onDismiss={receivedClosed} />

@@ -35,6 +35,8 @@ export const __sdkInstance = {
     amount: 0n,
   })),
   sendPayment: jest.fn(async () => ({ payment: { status: 0 } })),
+  prepareSendBatch: jest.fn(async () => ({ recipients: [], totals: [] })),
+  sendBatch: jest.fn(async () => ({ payments: [] })),
   getTokensMetadata: jest.fn(async () => ({ tokensMetadata: [] })),
   fetchConversionLimits: jest.fn(async () => ({ minFromAmount: undefined, minToAmount: undefined })),
   listPayments: jest.fn(async () => ({ payments: [] })),
@@ -78,6 +80,8 @@ export const __sdkInstance = {
   })),
   lnurlPay: jest.fn(async () => ({ payment: { status: 0 }, successAction: undefined })),
   lnurlWithdraw: jest.fn(async () => ({ paymentRequest: 'lnbc0', payment: { status: 0 } })),
+  // LnurlCallbackStatus, read through its tag as the binding's tagged union.
+  lnurlAuth: jest.fn(async () => ({ tag: 'Ok' })),
   listUnclaimedDeposits: jest.fn(async () => ({ deposits: [] })),
   claimDeposit: jest.fn(async () => ({ outcome: { tag: 'Settled', inner: { payment: { status: 0 } } } })),
   refundDeposit: jest.fn(async () => ({ txId: 'refundtx', txHex: '00' })),
@@ -643,6 +647,9 @@ export const SdkError = {
   } as unknown as new (text: string) => Error,
   Generic: function (text: string) {
     return taggedError('SdkError', SdkError_Tags.Generic, [text])
+  } as unknown as new (text: string) => Error,
+  InvalidInput: function (text: string) {
+    return taggedError('SdkError', SdkError_Tags.InvalidInput, [text])
   } as unknown as new (text: string) => Error,
 }
 

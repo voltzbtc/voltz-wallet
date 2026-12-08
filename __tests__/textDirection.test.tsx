@@ -31,6 +31,7 @@ jest.mock('../src/wallet/pin', () => {
 })
 jest.mock('../src/wallet/biometrics', () => ({
   isBiometricUnlockEnabled: jest.fn(async () => false),
+  lockBiometricsAllowed: jest.fn(async () => false),
   getBiometryKind: jest.fn(async () => null),
   unlockWithBiometrics: jest.fn(async () => false),
 }))

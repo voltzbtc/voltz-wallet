@@ -50,13 +50,15 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent-filter>
-        <!-- A nostr client (Damus/Amethyst) opens a lightning: zap invoice; singleTask delivers it
-             to the running app via onNewIntent, which React Native's Linking already reads. -->
+        <!-- A nostr client (Damus/Amethyst) opens a lightning: zap invoice, and a site's sign-in
+             button a keyauth: request (LUD-17); singleTask delivers either to the running app via
+             onNewIntent, which React Native's Linking already reads. -->
         <intent-filter>
             <action android:name="android.intent.action.VIEW" />
             <category android:name="android.intent.category.DEFAULT" />
             <category android:name="android.intent.category.BROWSABLE" />
             <data android:scheme="lightning" />
+            <data android:scheme="keyauth" />
         </intent-filter>
         <!-- The return a partner's purchase page offers (src/wallet/satsfactionWidget.ts): an App Link on
              www, verified by www.usevoltz.app/.well-known/assetlinks.json, never the apex, which is

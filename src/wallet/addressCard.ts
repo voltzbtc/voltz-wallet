@@ -5,8 +5,9 @@ import NativeVoltzShare from '../../specs/NativeVoltzShare'
 
 // The card a lightning address is shared as: a square PNG with the address, its QR and the mark, and
 // a line of text beside it. This module draws the QR's modules, writes the PNG, and is the one reader
-// of specs/NativeVoltzShare.ts. Nothing here calls the network: the image and the text leave the
-// device only through the system share sheet, to the app the person picks there.
+// of specs/NativeVoltzShare.ts, which the history export's CSV goes through too (shareCsvFile).
+// Nothing here calls the network: the image, the file and the text leave the device only through the
+// system share sheet, to the app the person picks there.
 
 // The side of the shared PNG in pixels, and of the card's viewBox: square, so a status that crops to
 // a square loses nothing.
@@ -20,23 +21,38 @@ export const CARD_SIZE = 1080
 // folder and no other (android/app/src/main/res/xml/share_paths.xml).
 export const CARD_DIR = `${RNFS.CachesDirectoryPath}/share`
 export const CARD_PREFIX = 'voltz-address-'
+// A payment receipt (ReceiptShare) shares through the same folder and the same path.
+export const RECEIPT_PREFIX = 'voltz-receipt-'
+const SHARE_PREFIXES = [CARD_PREFIX, RECEIPT_PREFIX]
+// A shared file whose name the other app shows (the history CSV) goes in a folder of its own, named
+// like this, so the name stays clean while the path stays new.
+const SHARE_FOLDER = /^\d+-\d+$/
 
 let cardCount = 0
 
 // A name no earlier share used, in this run or a previous one.
-export function newCardFile(): string {
+export function newCardFile(prefix: string = CARD_PREFIX): string {
   cardCount += 1
-  return `${CARD_DIR}/${CARD_PREFIX}${Date.now()}-${cardCount}.png`
+  return `${CARD_DIR}/${prefix}${Date.now()}-${cardCount}.png`
 }
 
-// Removes every card an earlier share left, the newest included. A failure leaves them for the next
-// share, since an old card is only a file in the cache.
+// A folder no earlier share used, for a file that keeps its own name.
+export function newShareFolder(): string {
+  cardCount += 1
+  return `${CARD_DIR}/${Date.now()}-${cardCount}`
+}
+
+// Removes everything an earlier share left, images of either kind and the folders of shared files,
+// the newest included, so a grant an app still holds never reaches a later share. A failure leaves
+// them for the next share, since an old file is only a file in the cache.
 async function pruneCards(): Promise<void> {
   try {
     const files = await RNFS.readDir(CARD_DIR)
     await Promise.all(
       files
-        .filter(file => file.name.startsWith(CARD_PREFIX))
+        .filter(
+          file => SHARE_PREFIXES.some(prefix => file.name.startsWith(prefix)) || SHARE_FOLDER.test(file.name),
+        )
         .map(file => RNFS.unlink(file.path).catch(() => undefined)),
     )
   } catch {
@@ -46,11 +62,17 @@ async function pruneCards(): Promise<void> {
 
 // react-native-qrcode-svg draws the app's QR from the same library at this level when given none, so
 // the card's code is module for module the one on the screen for the same text.
-const QR_LEVEL = 'M'
+const QR_LEVEL = 'M' as const
+
+// How many modules a side the QR for `value` has at `level`, so a caller can size it.
+export function qrModuleCount(value: string, level: 'L' | 'M' = QR_LEVEL): number {
+  return create(value, { errorCorrectionLevel: level }).modules.size
+}
 
 // The dark modules of the QR for `value`, as one path in a square of `side` units with no quiet zone.
-export function cardQrPath(value: string, side: number): string {
-  const modules = create(value, { errorCorrectionLevel: QR_LEVEL }).modules
+// `level` is the address card's own unless a caller needs the room a lower one leaves.
+export function cardQrPath(value: string, side: number, level: 'L' | 'M' = QR_LEVEL): string {
+  const modules = create(value, { errorCorrectionLevel: level }).modules
   const count = modules.size
   const cell = side / count
   const parts: string[] = []
@@ -76,8 +98,16 @@ export function cardAddressFontSize(address: string, width: number, max: number)
 // the Svg's own bounds, so the Svg it exports is laid out at this size too (AddressShareSheet). Whole
 // points, since iOS truncates the size it is given.
 export function cardExportSize(): { width: number; height: number } {
-  const side = Platform.OS === 'ios' ? Math.round(CARD_SIZE / PixelRatio.get()) : CARD_SIZE
-  return { width: side, height: side }
+  return exportSizeFor(CARD_SIZE, CARD_SIZE)
+}
+
+// The same for an image of any shape, `width` by `height` pixels.
+export function exportSizeFor(width: number, height: number): { width: number; height: number } {
+  if (Platform.OS !== 'ios') {
+    return { width, height }
+  }
+  const scale = PixelRatio.get()
+  return { width: Math.round(width / scale), height: Math.round(height / scale) }
 }
 
 // Opens the system share sheet and resolves when it settles, or when the app comes back to the front
@@ -111,16 +141,21 @@ async function shareUntilBack(content: ShareContent, options?: ShareOptions): Pr
 // Writes the PNG and opens the system share sheet on it with `message` beside it, so an app that takes
 // only text still gets the address. Rejects when the file cannot be written or the sheet cannot open;
 // a sheet the person closes is not a failure.
-export async function shareCardImage(png: string, message: string, title: string): Promise<void> {
+export async function shareCardImage(
+  png: string,
+  message: string,
+  title: string,
+  prefix: string = CARD_PREFIX,
+): Promise<void> {
   await RNFS.mkdir(CARD_DIR)
   await pruneCards()
-  const file = newCardFile()
+  const file = newCardFile(prefix)
   await RNFS.writeFile(file, png, 'base64')
   if (Platform.OS === 'android') {
     if (!NativeVoltzShare) {
       throw new Error('image share unavailable')
     }
-    await NativeVoltzShare.shareImage(file, message, title)
+    await NativeVoltzShare.shareFile(file, 'image/png', message, title)
     return
   }
   let remove = true
@@ -133,7 +168,35 @@ export async function shareCardImage(png: string, message: string, title: string
   }
 }
 
-// The address as text alone, for a bio or a chat that takes no image.
+// Writes `text` as a CSV named `name` in a folder of its own and opens the system share sheet on it,
+// with no message beside it. Rejects when the file cannot be written or the sheet cannot open; a sheet
+// the person closes is not a failure. iOS removes the folder once its sheet closes, and Android keeps
+// it until the next share, as the card's file.
+export async function shareCsvFile(text: string, name: string, title: string): Promise<void> {
+  await RNFS.mkdir(CARD_DIR)
+  await pruneCards()
+  const folder = newShareFolder()
+  await RNFS.mkdir(folder)
+  const file = `${folder}/${name}`
+  await RNFS.writeFile(file, text, 'utf8')
+  if (Platform.OS === 'android') {
+    if (!NativeVoltzShare) {
+      throw new Error('file share unavailable')
+    }
+    await NativeVoltzShare.shareFile(file, 'text/csv', '', title)
+    return
+  }
+  let remove = true
+  try {
+    remove = await shareUntilBack({ url: `file://${file}` }, { subject: title })
+  } finally {
+    if (remove) {
+      await RNFS.unlink(folder).catch(() => undefined)
+    }
+  }
+}
+
+// Text alone, for a bio or a chat that takes no image.
 export async function shareAddressText(message: string): Promise<void> {
   await shareUntilBack({ message })
 }

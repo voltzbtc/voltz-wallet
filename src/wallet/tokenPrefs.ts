@@ -1,7 +1,7 @@
 import RNFS from 'react-native-fs'
 import { DEFAULT_TOKENS } from './tokens'
 import { isUnreadableFile, readDurable, serialQueue, writeDurable } from './durableFile'
-import { getActiveWalletId, loadRegistry } from './walletRegistry'
+import { getActiveWalletId, loadAllWallets } from './walletRegistry'
 
 // Metadata is resolved once and cached, so a zero-balance row renders with no network round-trip.
 export type CatalogToken = {
@@ -65,7 +65,7 @@ async function readFile(): Promise<unknown> {
 // answer for the wallet in front, while no change is written over them.
 async function upgrade(old: unknown): Promise<PrefsFile | null> {
   try {
-    const ids = (await loadRegistry()).wallets.map(wallet => wallet.id)
+    const ids = (await loadAllWallets()).wallets.map(wallet => wallet.id)
     const prefs = prefsOf(old)
     const file: PrefsFile = { wallets: Object.fromEntries(ids.map(id => [id, prefs])) }
     await writeDurable(FILE, JSON.stringify(file), valid, 'replace', 'nothing')

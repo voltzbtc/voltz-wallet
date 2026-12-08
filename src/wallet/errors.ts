@@ -1,3 +1,5 @@
+import type { BatchInDoubtRecord } from './batchInDoubt'
+
 // Maps a caught error (often a raw Breez/UniFFI string) to a stable, user-safe code.
 // Screens translate the code; the raw cause is never shown on screen.
 export type WalletErrorCode =
@@ -22,6 +24,7 @@ export type WalletErrorCode =
   | 'lnurlRefused'
   | 'balanceSettling'
   | 'nameTimedOut'
+  | 'streetCheck'
   | 'unknown'
 
 // What spark.ts throws before it signs a spend while the signing wallet holds an emergency exit that is
@@ -36,6 +39,20 @@ export class SpendHeldByExit extends Error {
   }
 }
 
+// What spark.ts throws before a spend that street protection asks the biometric for, when no approval
+// good for that send came with it. Nothing reached the SDK and nothing was noted, and the prepared send
+// is kept, so the screen asks the biometric and confirms the same handle again. `reason` is the
+// protection's (streetLimit.ts, AskReason).
+export class StreetCheckNeeded extends Error {
+  readonly reason: 'over' | 'unknown' | 'unreadable' | 'everything'
+
+  constructor(reason: 'over' | 'unknown' | 'unreadable' | 'everything') {
+    super(`street protection asks for the biometric: ${reason}`)
+    this.name = 'StreetCheckNeeded'
+    this.reason = reason
+  }
+}
+
 // What spark.ts throws before it makes or claims a receive while the receiving wallet holds an
 // emergency exit that is alive, or a plan it could not read. Nothing reached the SDK.
 export class ReceiveHeldByExit extends Error {
@@ -45,6 +62,71 @@ export class ReceiveHeldByExit extends Error {
     super(`receive held by an emergency exit: ${hold}`)
     this.name = 'ReceiveHeldByExit'
     this.hold = hold
+  }
+}
+
+// A batch of the wallet was sent and its outcome is not known, so no other batch is prepared or paid
+// from it until the person resolves that one (batchInDoubt.ts). Nothing reached the SDK.
+export class BatchInDoubt extends Error {
+  constructor() {
+    super('a batch of this wallet is in doubt')
+    this.name = 'BatchInDoubt'
+  }
+}
+
+// What spark.ts throws when `sendBatch` failed in any way that does not prove nothing went out. A token
+// transfer has no idempotency key, so the same list sent again may pay everyone twice; the record of
+// the batch stays until its payments are found or the person starts over. `underlying` is the SDK's
+// error, for logs by its kind only (errorKind), never for a screen. `record` is the record spark.ts
+// wrote and kept, so a screen shows and clears that record, never one of its own making.
+export class BatchOutcomeUnknown extends Error {
+  readonly underlying: unknown
+  readonly record: BatchInDoubtRecord
+
+  constructor(underlying: unknown, record: BatchInDoubtRecord) {
+    super('batch outcome unknown')
+    this.name = 'BatchOutcomeUnknown'
+    this.underlying = underlying
+    this.record = record
+  }
+}
+
+// What spark.ts throws when the SDK's prepare resolved something other than the list. `lines` are the
+// indices the difference names, empty for a count or a total. An `invoice` is a line a batch cannot
+// pay. Nothing was sent.
+export class BatchMismatch extends Error {
+  readonly kind: 'count' | 'invoice' | 'destination' | 'amount' | 'token' | 'total'
+  readonly lines: number[]
+
+  constructor(kind: BatchMismatch['kind'], lines: number[]) {
+    super(`batch prepare differs from the list: ${kind}`)
+    this.name = 'BatchMismatch'
+    this.kind = kind
+    this.lines = lines
+  }
+}
+
+// What spark.ts throws when the SDK's prepare refused lines by their text. Nothing was sent.
+export class BatchLinesRefused extends Error {
+  readonly lines: number[]
+
+  constructor(lines: number[]) {
+    super('batch lines refused by the prepare')
+    this.name = 'BatchLinesRefused'
+    this.lines = lines
+  }
+}
+
+// What spark.ts throws before a batch's street pass when the balance it would be paid from is not a
+// synced figure (`notSynced`) or is below the total (`over`). Nothing was noted or sent, and the
+// prepared batch is kept.
+export class BatchNotReady extends Error {
+  readonly reason: 'notSynced' | 'over'
+
+  constructor(reason: 'notSynced' | 'over') {
+    super(`batch cannot be paid now: ${reason}`)
+    this.name = 'BatchNotReady'
+    this.reason = reason
   }
 }
 
@@ -152,6 +234,9 @@ export function classifyWalletError(cause: unknown): WalletErrorCode {
   }
   if (cause instanceof ReceiveHeldByExit) {
     return cause.hold === 'exit' ? 'receiveHeld' : 'receiveHeldUnread'
+  }
+  if (cause instanceof StreetCheckNeeded) {
+    return 'streetCheck'
   }
   // Ahead of the text rules, whose 'timeout' would take the class name for a connection that is down.
   if (cause instanceof SparkNameReadTimeout) {

@@ -33,7 +33,11 @@ jest.mock('../src/wallet/deletion', () => ({
 jest.mock('../src/wallet/lnAddressMemory', () => ({ lastLnAddress: jest.fn(async () => null) }))
 jest.mock('../src/wallet/passkey', () => ({ passkeyRemovalNote: jest.fn(async () => null) }))
 jest.mock('../src/wallet/wallet', () => ({ removeWalletById: jest.fn() }))
-jest.mock('../src/wallet/walletRegistry', () => ({ loadRegistry: jest.fn() }))
+// In the full session the session's view is the whole list, so one mock answers both reads.
+jest.mock('../src/wallet/walletRegistry', () => {
+  const wholeList = jest.fn()
+  return { loadRegistry: wholeList, loadAllWallets: jest.fn(() => wholeList()) }
+})
 const mockNavigate = jest.fn()
 let mockParams: { thenRemove?: string } | undefined
 let focus: (() => void | (() => void)) | null = null
