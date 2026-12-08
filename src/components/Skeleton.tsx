@@ -41,7 +41,7 @@ export function Skeleton({
 
 const useStyles = makeStyles(colors => ({
   base: {
-    backgroundColor: colors.surfaceVariant,
+    backgroundColor: colors.skeleton,
     borderCurve: 'continuous',
   },
 }))

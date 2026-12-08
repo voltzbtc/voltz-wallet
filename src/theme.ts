@@ -19,6 +19,11 @@ const dark = {
   // One step above surfaceVariant, the fill that carries what an outline would have: a field holding
   // the keyboard, a secondary button that has to stand on a card, a sheet's grabber.
   surfaceRaised: '#333333',
+  // A loading block, which keeps the dark theme's surfaceVariant and in light stands off the ground,
+  // a card and a card inside a sheet, which surfaceVariant does not.
+  skeleton: '#262626',
+  // The chosen segment of a segmented control, on its surfaceVariant track.
+  segmentActive: '#1a1a1a',
   // The brand orange as a fill: a filled button, a checked box, a success badge, all under onPrimary.
   primary: '#ff7a00',
   // The accent as ink: a link, an icon, a caret, a ring, the PIN dots, a switch's track. The same
@@ -81,7 +86,11 @@ const light: Palette = {
   surfaceVariant: '#e9e9e9',
   // White, as a sheet rises over a dimmed page; a card inside it takes surfaceVariant, as in dark.
   sheet: '#ffffff',
-  surfaceRaised: '#dedede',
+  // A step clear of surfaceVariant, so a focused field, an empty box and a switch's white thumb read
+  // off it.
+  surfaceRaised: '#d6d6d6',
+  skeleton: '#d6d6d6',
+  segmentActive: '#ffffff',
   primary: '#ff7a00',
   primaryInk: '#b93e0b',
   // 0.24 stands 1.27:1 off white, which the hue carries further than the figure says, and keeps
