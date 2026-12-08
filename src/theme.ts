@@ -160,8 +160,9 @@ export const walletColors = [
 ] as const
 
 // The fill of a wallet with no colour of its own, from a hue taken from its fingerprint, so one wallet
-// keeps one colour. Light and saturation are fixed so a white monogram holds on every hue.
-export const hueColor = (hue: number): string => `hsl(${hue}, 55%, 45%)`
+// keeps one colour. Light and saturation are fixed so a white monogram holds 3:1 or better on every
+// hue, in both themes; a lighter disc, such as 45%, leaves white under 3:1 on 143 of the 360.
+export const hueColor = (hue: number): string => `hsl(${hue}, 55%, 38%)`
 
 // The width of the one line the app draws. `1` and `StyleSheet.hairlineWidth` are not the same line:
 // on a 3x screen `1` is three physical pixels and a hairline is one, so a divider drawn one way sits
