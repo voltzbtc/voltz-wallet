@@ -565,6 +565,9 @@ export function BatchScreen(): React.JSX.Element {
         // The record spark.ts kept is the one shown and cleared; this batch is never offered again.
         showDoubt(cause.record)
       } else if (cause instanceof BatchInDoubt) {
+        // The read ignores an answer that lands while a pay is in flight, so the pay lets go first
+        // instead of relying on its `finally` running before the read answers.
+        payInFlight.current = false
         readDoubt()
       } else if (cause instanceof BatchNotReady) {
         // Nothing was noted or sent and the review stays, so Pay can go once the balance allows.

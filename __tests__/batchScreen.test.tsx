@@ -35,6 +35,7 @@ import {
   noteBatchInFlight,
   readBatchInDoubt,
 } from '../src/wallet/batchInDoubt'
+import * as batchInDoubt from '../src/wallet/batchInDoubt'
 import { leftOnDisk } from './support/batchRecord'
 import { exitHoldOnSend } from '../src/wallet/exitHold'
 import { approveSend } from '../src/wallet/streetGuard'
@@ -636,6 +637,23 @@ describe('starting over', () => {
     expect(texts(tree)).toContain(tr('batch.people', { count: 1 }))
     expect(button(tree, tr('batch.pay', { count: 2 }))).toBeUndefined()
     expect(button(tree, tr('batch.review'))).toBeDefined()
+    expect(sparkSendBatch).toHaveBeenCalledTimes(1)
+  })
+
+  // The read of the doubt drops an answer that lands while a pay is in flight, so it must not depend
+  // on the pay's `finally` having run first. A read that answers in one tick lands before it.
+  test('a doubt read that answers at once is shown, never dropped as a pay still in flight', async () => {
+    const tree = await toReview()
+    const kept = record('primary')
+    jest.mocked(sparkSendBatch).mockRejectedValueOnce(new BatchInDoubt())
+    const read = jest.spyOn(batchInDoubt, 'readBatchInDoubt').mockResolvedValue({ kind: 'doubt', record: kept })
+    await press(tree, tr('batch.pay', { count: 2 }))
+    await settle()
+    read.mockRestore()
+
+    expect(texts(tree)).toContain(tr('batch.unknownTitle'))
+    expect(button(tree, tr('batch.startOver'))).toBeDefined()
+    expect(button(tree, tr('batch.pay', { count: 2 }))).toBeUndefined()
     expect(sparkSendBatch).toHaveBeenCalledTimes(1)
   })
 
