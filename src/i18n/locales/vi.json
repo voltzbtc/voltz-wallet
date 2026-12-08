@@ -1598,6 +1598,7 @@
     "start": "Bắt đầu",
     "startFailed": "Chưa bật được chế độ thu tiền. Hãy thử lại.",
     "exitHeld": "Chế độ thu tiền sẽ tắt khi lối thoát khẩn cấp đang chạy.",
+    "exitUnknown": "Hiện không thể kiểm tra ví này. Hãy thử lại sau giây lát.",
     "title": "Chế độ thu tiền",
     "exit": "Thoát",
     "charge": "Thu tiền",

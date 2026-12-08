@@ -1634,6 +1634,7 @@
     "start": "Inizia",
     "startFailed": "La modalità incasso non si è attivata. Riprova.",
     "exitHeld": "La modalità incasso resta spenta finché è in corso un'uscita di emergenza.",
+    "exitUnknown": "Impossibile controllare questo portafoglio ora. Riprova tra un momento.",
     "title": "Modalità incasso",
     "exit": "Esci",
     "charge": "Incassa",

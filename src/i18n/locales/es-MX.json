@@ -1634,6 +1634,7 @@
     "start": "Empezar",
     "startFailed": "El modo cobro no se activó. Intenta de nuevo.",
     "exitHeld": "El modo cobro queda apagado mientras hay una salida de emergencia en curso.",
+    "exitUnknown": "No se pudo comprobar esta cartera ahora. Inténtalo de nuevo en un momento.",
     "title": "Modo cobro",
     "exit": "Salir",
     "charge": "Cobrar",

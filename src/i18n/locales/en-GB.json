@@ -1616,6 +1616,7 @@
     "start": "Start",
     "startFailed": "Charge mode did not turn on. Try again.",
     "exitHeld": "Charge mode stays off while an emergency exit is under way.",
+    "exitUnknown": "Could not check this wallet right now. Try again in a moment.",
     "title": "Charge mode",
     "exit": "Exit",
     "charge": "Charge",

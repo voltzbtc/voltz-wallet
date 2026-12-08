@@ -7,11 +7,17 @@ import { MerchantIntroScreen } from '../src/screens/MerchantIntroScreen'
 import { exitHoldOnSigner } from '../src/wallet/exitHold'
 import { onChargeModeChanged, readChargeMode } from '../src/wallet/merchantMode'
 
+// `mockFocus.again()` stands for the screen gaining focus once more.
+const mockFocus = { again: () => undefined as void }
 jest.mock('@react-navigation/native', () => {
   const react = require('react')
   return {
     ...jest.requireActual('@react-navigation/native'),
-    useFocusEffect: (effect: () => void | (() => void)) => react.useEffect(effect, [effect]),
+    useFocusEffect: (effect: () => void | (() => void)) => {
+      const [focus, setFocus] = react.useState(0)
+      mockFocus.again = () => setFocus((n: number) => n + 1)
+      react.useEffect(effect, [effect, focus])
+    },
   }
 })
 jest.mock('../src/wallet/exitHold', () => ({ exitHoldOnSigner: jest.fn(async () => 'none') }))
@@ -93,10 +99,49 @@ test('Start turns the mode on for the active wallet', async () => {
 })
 
 // A wallet whose funds are on their way out on-chain never hands its phone to the counter.
-test.each(['exit', 'unread'] as const)('an emergency exit %s keeps it off and says why', async hold => {
-  jest.mocked(exitHoldOnSigner).mockResolvedValue(hold)
+test('an emergency exit under way keeps it off and says why', async () => {
+  jest.mocked(exitHoldOnSigner).mockResolvedValue('exit')
   await mount()
   expect(text()).toContain(i18n.t('merchant.exitHeld'))
+  expect(text()).not.toContain(i18n.t('merchant.exitUnknown'))
   expect(start()).toHaveLength(0)
+  expect(await readChargeMode()).toEqual({ kind: 'off' })
+})
+
+// A plan that could not be read may be an exit or nothing, so the start stays off and the notice
+// says only that the wallet could not be checked.
+test.each([
+  ['an unread plan', () => jest.mocked(exitHoldOnSigner).mockResolvedValue('unread')],
+  ['a read that throws', () => jest.mocked(exitHoldOnSigner).mockRejectedValue(new Error('EIO'))],
+])('%s keeps it off without speaking of an exit', async (_name, arrange) => {
+  arrange()
+  await mount()
+  expect(text()).toContain(i18n.t('merchant.exitUnknown'))
+  expect(text()).not.toContain(i18n.t('merchant.exitHeld'))
+  expect(start()).toHaveLength(0)
+  expect(await readChargeMode()).toEqual({ kind: 'off' })
+})
+
+test('the next focus reads the exit again', async () => {
+  jest.mocked(exitHoldOnSigner).mockResolvedValue('unread')
+  await mount()
+  expect(text()).toContain(i18n.t('merchant.exitUnknown'))
+  jest.mocked(exitHoldOnSigner).mockResolvedValue('none')
+  await ReactTestRenderer.act(async () => mockFocus.again())
+  await settle()
+  expect(text()).not.toContain(i18n.t('merchant.exitUnknown'))
+  expect(start()[0].props.disabled).toBeFalsy()
+})
+
+// The refusal at the press names no cause, so the notice comes from a read of its own.
+test('a start refused on an unread plan says it could not check, not that an exit is under way', async () => {
+  jest.mocked(exitHoldOnSigner).mockResolvedValueOnce('none').mockResolvedValue('unread')
+  await mount()
+  await ReactTestRenderer.act(async () => {
+    start()[0].props.onPress()
+  })
+  await settle()
+  expect(text()).toContain(i18n.t('merchant.exitUnknown'))
+  expect(text()).not.toContain(i18n.t('merchant.exitHeld'))
   expect(await readChargeMode()).toEqual({ kind: 'off' })
 })

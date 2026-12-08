@@ -1598,6 +1598,7 @@
     "start": "Mulai",
     "startFailed": "Mode tagih tidak menyala. Coba lagi.",
     "exitHeld": "Mode tagih tetap mati selama jalur darurat sedang berjalan.",
+    "exitUnknown": "Tidak dapat memeriksa dompet ini sekarang. Coba lagi sebentar lagi.",
     "title": "Mode tagih",
     "exit": "Keluar",
     "charge": "Tagih",

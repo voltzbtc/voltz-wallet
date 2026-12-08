@@ -1652,6 +1652,7 @@
     "start": "Zacznij",
     "startFailed": "Nie udało się włączyć trybu kasy. Spróbuj ponownie.",
     "exitHeld": "Tryb kasy pozostaje wyłączony, dopóki trwa wyjście awaryjne.",
+    "exitUnknown": "Nie udało się teraz sprawdzić tego portfela. Spróbuj ponownie za chwilę.",
     "title": "Tryb kasy",
     "exit": "Wyjdź",
     "charge": "Pobierz opłatę",

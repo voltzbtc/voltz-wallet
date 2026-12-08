@@ -13,7 +13,8 @@ and cannot do and how to keep the phone on the app with the platform's own featu
 iOS, app pinning on Android; the app does not start either). Start writes the mode's file for the
 active wallet (`startChargeMode` in `src/wallet/merchantMode.ts`) and App moves to the `merchant` stage.
 A wallet whose emergency exit is alive or unreadable cannot start it, the same hold Send and Receive
-read (`exitHold.ts`).
+read (`exitHold.ts`). The screen says an exit is under way only when one is; a plan it could not read
+says the wallet could not be checked, and the next focus reads it again.
 
 ## What a charge is
 

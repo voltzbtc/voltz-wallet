@@ -1634,6 +1634,7 @@
     "start": "Começar",
     "startFailed": "O modo cobrança não ligou. Tente de novo.",
     "exitHeld": "O modo cobrança fica desligado enquanto uma saída de emergência estiver em andamento.",
+    "exitUnknown": "Não foi possível conferir esta carteira agora. Tente de novo em instantes.",
     "title": "Modo cobrança",
     "exit": "Sair",
     "charge": "Cobrar",

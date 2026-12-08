@@ -1616,6 +1616,7 @@
     "start": "Starten",
     "startFailed": "Der Kassenmodus ließ sich nicht einschalten. Versuche es erneut.",
     "exitHeld": "Der Kassenmodus bleibt aus, solange ein Notausgang läuft.",
+    "exitUnknown": "Dieses Wallet konnte gerade nicht geprüft werden. Versuche es gleich noch einmal.",
     "title": "Kassenmodus",
     "exit": "Beenden",
     "charge": "Kassieren",
