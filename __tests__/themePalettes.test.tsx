@@ -5,7 +5,7 @@ import ReactTestRenderer from 'react-test-renderer'
 import { AddressCard } from '../src/components/AddressCard'
 import { ReceiptCard } from '../src/components/ReceiptCard'
 import { ThemeScope } from '../src/hooks/useTheme'
-import { gradients, palettes, themes, type Palette, type ThemeName } from '../src/theme'
+import { gradients, palettes, qrFrame, qrFrameLarge, themes, type Palette, type ThemeName } from '../src/theme'
 
 // WCAG 2.2 relative luminance and contrast ratio, as softPairs.test.ts computes them.
 type Rgb = [number, number, number]
@@ -92,9 +92,12 @@ it('keeps the brand fills the same and darkens only the ink in light', () => {
 })
 
 // A code is read by a camera that expects dark modules on light, so its ground is white in both themes.
+// The frames every on-screen code sits in are module constants, so no theme reaches them.
 it('gives a code the same white ground in both themes', () => {
   expect(palettes.light.qrSurface).toBe('#ffffff')
   expect(palettes.dark.qrSurface).toBe(palettes.light.qrSurface)
+  expect(qrFrame.backgroundColor).toBe('#ffffff')
+  expect(qrFrameLarge.backgroundColor).toBe('#ffffff')
 })
 
 // The address card and the receipt leave the app as images, which must not depend on a setting of the
