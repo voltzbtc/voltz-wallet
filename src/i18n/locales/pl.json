@@ -209,9 +209,12 @@
     "menu": "Menu"
   },
   "buy": {
-    "title": "Kup Bitcoin",
-    "subtitle": "Zapłać kartą. Bitcoin trafia prosto do Twojego portfela, bez powiernictwa.",
-    "cta": "Kontynuuj kartą",
+    "title": "Kup",
+    "subtitle": "Wybierz, jak zapłacić. Trafia prosto do Twojego portfela, a Voltz nic nie pobiera.",
+    "methodPix": "Pix · Brazylia",
+    "methodCard": "Karta · wiele krajów",
+    "leaving": "Zakup i wsparcie zapewnia {{provider}}.",
+    "leavingAt": "Zakup i wsparcie zapewnia {{provider}}, pod adresem {{support}}.",
     "failed": "Nie udało się otworzyć zakupu."
   },
   "history": {

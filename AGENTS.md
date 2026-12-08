@@ -112,6 +112,9 @@ src/
     deviceForget.ts     the one sender of the forgets the gateway is still owed
     ageSignal.ts        the stores' age signal, asked once per launch, kept in memory as a verdict
     storeReview.ts      the store's review card, asked once per wallet after an announced receive
+    satsfactionWidget.ts onRamps.ts   the one statement the wallet signs for Satsfaction's purchase page and
+                        its link, and the providers Buy lists in the phone's region order
+    browserTab.ts       the Custom Tab bridge's one reader, for a partner's page on Android
   hooks/  navigation/  components/  screens/
   assets/               bundled flags, asset and network marks, logos
 native/dnssec/          the Rust crate that proves a BIP-353 record on the device, behind a C interface and JNI
@@ -442,6 +445,11 @@ Each of these breaks something without breaking the suite.
   `sparkResolveToken` looks up through `getTokensMetadata`, so there is no search by name.
   `TokenMetadata` carries no icon, so a token's logo is bundled with the app and keyed by identifier
   in `AssetIcon`, and any other token shows a letter badge.
+- **The wallet signs one statement under `satsfaction-widget:`, compact, and nothing else under it.**
+  Satsfaction's purchase page checks a link against the identity key its Spark address carries, so
+  `sparkSatsfactionLink` signs only the template of `satsfactionWidget.ts` and `sparkSignMessage`
+  refuses the prefix. Buy lists Satsfaction only once `SATSFACTION_PARTNER_ID` in `src/config.ts` is set, and the app
+  never calls Satsfaction's API. See [docs/satsfaction-widget.md](docs/satsfaction-widget.md).
 - **The SDK refuses to sign a message that starts with `breez-lnurl:`.** That namespace is reserved,
   and `signMessage` fails with `InvalidInput` before any request is made. Every statement the app
   signs uses its own `voltz-<purpose>:v<n>` prefix (`voltz-domain:v1`, `voltz-push:v4`), which also
@@ -518,6 +526,8 @@ Checks to run before a pull request are in [CONTRIBUTING.md](CONTRIBUTING.md).
   wallet meets the same account while another wallet does not
 - [docs/app-lock.md](docs/app-lock.md), the PIN asked again after time away, and the native cover before it
 - [docs/age-signal.md](docs/age-signal.md), the stores' age signal and the two things a minor's verdict stops
+- [docs/satsfaction-widget.md](docs/satsfaction-widget.md), buying with Pix on Satsfaction's page, the link the
+  wallet signs and the way back
 - [docs/store-review.md](docs/store-review.md), the store's review card and the quiet moment it waits for
 - [docs/street-protection.md](docs/street-protection.md), the limit above which a spend asks the
   biometric, the gate in spark.ts and its ledger

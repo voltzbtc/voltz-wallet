@@ -207,9 +207,12 @@
     "menu": "Menü"
   },
   "buy": {
-    "title": "Bitcoin satın al",
-    "subtitle": "Kartla ödeyin. Bitcoin doğrudan cüzdanınıza gelir, tamamen sizin kontrolünüzde.",
-    "cta": "Kartla devam et",
+    "title": "Satın al",
+    "subtitle": "Nasıl ödeyeceğinizi seçin. Doğrudan cüzdanınıza gelir ve Voltz hiçbir ücret almaz.",
+    "methodPix": "Pix · Brezilya",
+    "methodCard": "Kart · birçok ülke",
+    "leaving": "Satın alma ve destek {{provider}} ile.",
+    "leavingAt": "Satın alma ve destek {{provider}} ile, {{support}} üzerinden.",
     "failed": "Satın alma açılamadı."
   },
   "history": {

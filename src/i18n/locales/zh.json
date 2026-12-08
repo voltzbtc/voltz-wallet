@@ -206,9 +206,12 @@
     "menu": "菜单"
   },
   "buy": {
-    "title": "购买比特币",
-    "subtitle": "使用卡片支付。比特币直接到达你的钱包，非托管。",
-    "cta": "使用卡片继续",
+    "title": "购买",
+    "subtitle": "选择付款方式。直接到达你的钱包，Voltz 不收取任何费用。",
+    "methodPix": "Pix · 巴西",
+    "methodCard": "卡片 · 多个国家",
+    "leaving": "购买和支持均由 {{provider}} 负责。",
+    "leavingAt": "购买和支持均由 {{provider}} 负责，联系 {{support}}。",
     "failed": "无法打开购买页面。"
   },
   "history": {
