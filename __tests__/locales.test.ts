@@ -835,3 +835,13 @@ test.each(codes)('%s credits the USDB rewards to Flashnet, says they can change 
   expect(line).not.toMatch(/UTC|\p{Nd}{1,2}:\p{Nd}{2}/u)
   expect(line.toLowerCase()).not.toContain(volume.toLowerCase())
 })
+
+// A figure never wraps from its unit: an amount placeholder and a unit (sats, USDB, BTC, a ticker or an
+// asset placeholder) are joined by a no-break space, in either order, in every plural form.
+test.each(codes)('%s joins an amount placeholder and its unit with a no-break space', code => {
+  const plain = /\{\{\w+\}\} (?:sats|USDB|BTC|\{\{ticker\}\}|\{\{asset\}\})|\b(?:sats|USDB|BTC) \{\{\w+\}\}/
+  const offenders = Object.entries(load(code))
+    .filter(([, text]) => plain.test(text))
+    .map(([key]) => key)
+  expect(offenders).toEqual([])
+})
