@@ -416,8 +416,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: space.xl,
   },
+  // Centred like the dots and keys under it, for a title long enough to wrap.
   title: {
     marginBottom: space.xl,
+    textAlign: 'center',
   },
   dots: {
     flexDirection: 'row',
