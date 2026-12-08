@@ -349,6 +349,54 @@ describe('typing and charging (I4)', () => {
     expect(has(formatSats(7852))).toBe(true)
     expect(has('7.852')).toBe(false)
   })
+  test('a code that answers after the limit is dropped: never shown, kept or Paid', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    await mount()
+    await keys('2', '1')
+    let answer!: (invoice: string) => void
+    spark.sparkCreateCharge.mockImplementationOnce(() => new Promise<string>(resolve => (answer = resolve)))
+    const [button] = tree!.root.findAll(
+      node => node.props.label === t('merchant.charge') && typeof node.props.onPress === 'function',
+    )
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate', 'Date'] })
+    try {
+      await ReactTestRenderer.act(async () => {
+        button.props.onPress()
+        await jest.advanceTimersByTimeAsync(0)
+      })
+      expect(spark.sparkCreateCharge).toHaveBeenCalledWith(7852)
+      await ReactTestRenderer.act(async () => {
+        await jest.advanceTimersByTimeAsync(20_000)
+      })
+    } finally {
+      jest.useRealTimers()
+    }
+    await settle()
+    expect(has(t('merchant.createFailed'))).toBe(true)
+    await ReactTestRenderer.act(async () => answer('lnbc1late'))
+    await settle()
+    expect(qr()).toEqual([])
+    const read = await readChargeMode()
+    expect(read.kind === 'on' && read.record.charges).toEqual([])
+    await hear(completed('lnbc1late'))
+    expect(has(t('merchant.paid'))).toBe(false)
+  })
+
+  test('a connection that lands after the currency reads the rate then', async () => {
+    mockSdk.live = false
+    let open!: () => void
+    mockSdk.gate = new Promise<void>(resolve => {
+      open = resolve
+    })
+    await mount()
+    await keys('2', '1')
+    expect(spark.sparkGetFiatRates).not.toHaveBeenCalled()
+    expect(has(SATS_7852())).toBe(false)
+    await ReactTestRenderer.act(async () => open())
+    await settle()
+    expect(spark.sparkGetFiatRates).toHaveBeenCalledTimes(1)
+    expect(has(SATS_7852())).toBe(true)
+  })
 })
 
 // The connection is tried at the start; one that failed is tried again, one at a time, before a code is
