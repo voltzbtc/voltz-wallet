@@ -16,7 +16,7 @@ import {
 } from '../src/wallet/domainOnboard'
 import { sparkConfirmSend, sparkGetBalanceSat, sparkPrepareSend, sparkSyncedBalanceSat } from '../src/wallet/spark'
 import { formatSats } from '../src/wallet/amount'
-import { SpendHeldByExit } from '../src/wallet/errors'
+import { SpendHeldByExit, StreetCheckNeeded } from '../src/wallet/errors'
 import { setDomainFor } from '../src/wallet/lnurlDomainPref'
 import { getActiveWalletId } from '../src/wallet/walletRegistry'
 
@@ -1262,6 +1262,23 @@ describe('money already sent', () => {
     expect(confirm).not.toHaveBeenCalled()
     const shown = texts(tree)
     expect(shown).toContain(i18n.t(key))
+    expect(shown).not.toContain('Check again')
+  })
+
+  // Street protection refuses in spark.ts before the SDK as well, so nothing was dispatched: the proof
+  // goes and the price stays on offer, rather than a wait for a payment that never left.
+  it('drops the proof and says why when street protection refuses the send', async () => {
+    ;(sparkConfirmSend as jest.Mock).mockRejectedValueOnce(new StreetCheckNeeded('over'))
+    const tree = await atThePayment()
+    await ReactTestRenderer.act(async () => {
+      press(tree, 'Pay')
+    })
+    await settle(tree)
+
+    expect(await RNFS.exists(FILE)).toBe(false)
+    expect(confirm).not.toHaveBeenCalled()
+    const shown = texts(tree)
+    expect(shown).toContain(i18n.t('errors.streetCheck'))
     expect(shown).not.toContain('Check again')
   })
 

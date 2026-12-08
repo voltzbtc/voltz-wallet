@@ -69,7 +69,9 @@ iPhone that unlocks with a face, the fingerprint by name, and biometrics otherwi
 (`hooks/useStreetBiometry.ts`).
 
 A store purchase paid in sats, which only a development build with `direct` makes (`purchase.ts`), does
-not ask yet, so over the limit its confirm is refused with `StreetCheckNeeded`.
+not ask yet, so over the limit its confirm is refused with `StreetCheckNeeded`. Nothing reached the SDK,
+so the purchase's proof is dropped as it is for an exit's hold, and the next purchase is not held
+behind it.
 
 ## The settings screen
 

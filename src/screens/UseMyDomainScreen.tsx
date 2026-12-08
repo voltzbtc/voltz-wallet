@@ -976,8 +976,9 @@ export function UseMyDomainScreen(): React.JSX.Element {
       // survives a send that never happened and tells the buyer their money is on its way while it is
       // still theirs, which is worse than a lock out because they stop trying.
       const code = classifyWalletError(err)
-      // An exit's hold is decided before anything is dispatched too, refused in spark.ts ahead of the SDK.
-      if (code === 'exitHeld' || code === 'exitHeldUnread') {
+      // An exit's hold and street protection are decided before anything is dispatched too, refused in
+      // spark.ts ahead of the SDK.
+      if (code === 'exitHeld' || code === 'exitHeldUnread' || code === 'streetCheck') {
         await clearPendingPurchase(quote.reference, payer)
         setError(t(walletErrorKey(code)))
         return

@@ -2,7 +2,7 @@ import RNFS from 'react-native-fs'
 import { PRIMARY_ID } from './seed'
 import { getActiveWalletId } from './walletRegistry'
 import { sparkConfirmSend, sparkPrepareSend } from './spark'
-import { SpendHeldByExit } from './errors'
+import { SpendHeldByExit, StreetCheckNeeded } from './errors'
 import {
   isUnreadableFile,
   readDurable,
@@ -636,8 +636,9 @@ export async function payAndSettle(
     // and a Spark transfer pays the address without settling the invoice.
     sent = await sparkConfirmSend(prepared.handle, undefined, idempotencyKeyFor(purchase.reference), false)
   } catch (err) {
-    // An exit's hold refuses before the SDK is called, so this one throw is knowably unpaid.
-    if (err instanceof SpendHeldByExit) {
+    // An exit's hold and street protection both refuse before the SDK is called, so these throws are
+    // knowably unpaid.
+    if (err instanceof SpendHeldByExit || err instanceof StreetCheckNeeded) {
       await clearPending(purchase.kind, purchase.reference, walletId)
     }
     throw err
