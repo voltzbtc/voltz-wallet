@@ -8,6 +8,7 @@ import {
   SYNC_WAIT_MS,
   connectSpark,
   disconnectSpark,
+  sparkListHistory,
   sparkReadHistoryForExport,
 } from '../src/wallet/spark'
 import { getActiveWalletId } from '../src/wallet/walletRegistry'
@@ -254,6 +255,26 @@ test("the rows carry the wallet's own notes", async () => {
   await synced()
   const read = await sparkReadHistoryForExport()
   expect(read.state === 'read' && read.items.map(item => item.note)).toEqual(['Rent, "December"', undefined])
+})
+
+// A file without the notes it should carry says nothing of what it lacks, so a notes read the platform
+// refuses fails the export. The list it shares the rows with still answers, without notes.
+test('a notes read the platform refuses fails the export, and the list still answers without notes', async () => {
+  store = [pay(1)]
+  await setNote('w_a', 'p0001', 'Rent')
+  await synced()
+  const notes = `${RNFS.DocumentDirectoryPath}/payment-notes/w_a.json`
+  const real = RNFS.readFile.bind(RNFS)
+  jest.spyOn(RNFS, 'readFile').mockImplementation((async (at: string, encoding?: string) => {
+    if (at === notes) {
+      throw new Error('EACCES')
+    }
+    return real(at, encoding)
+  }) as never)
+
+  await expect(sparkReadHistoryForExport()).rejects.toThrow('EACCES')
+  const listed = await sparkListHistory()
+  expect(listed.map(item => [item.id, item.note])).toEqual([['p0001', undefined]])
 })
 
 // Only the connected wallet, and only while it is the session's active one (I11).

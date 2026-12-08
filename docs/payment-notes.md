@@ -41,7 +41,9 @@ writer.
 the session's active wallet (`getActiveWalletId`). The detail reads and writes through
 `sparkNotesWalletId`, which answers the same wallet or null. In the decoy session, with the SDK still
 on the wallet before it, nothing of that wallet's notes is read or written. A note read that fails
-leaves the rows without notes and never fails the list.
+leaves the rows without notes and never fails the list. The history export reads them through
+`exportNotesFor` instead, which rejects on a read the platform refuses, so the export fails rather than
+make a file without its notes.
 
 ## What never happens
 
