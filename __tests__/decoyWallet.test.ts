@@ -97,6 +97,25 @@ describe('the decoy session', () => {
     expect(sdk.connect).not.toHaveBeenCalled()
   })
 
+  // Each refusal stands before the reads behind it, so the decoy session learns nothing of a hidden wallet
+  // from which error comes back: not that its seed is gone, nor that an exit holds it.
+  it('refuses a switch to a hidden wallet whose seed is gone as a switch, not as a missing seed', async () => {
+    store.entries.delete(`${SEED}.w_a`)
+    let caught: unknown
+    await switchWalletWithoutReconnecting('w_a').catch(err => (caught = err))
+    expect(isDecoySessionRefuses(caught)).toBe(true)
+  })
+
+  it('refuses the removal of a hidden wallet before its exit plan is read, a torn one left as it is', async () => {
+    const plan = `${RNFS.DocumentDirectoryPath}/exit-plan-w_b.json`
+    await RNFS.writeFile(plan, '{torn', 'utf8')
+    let caught: unknown
+    await removeWalletById('w_b', 'fp-b').catch(err => (caught = err))
+    expect(isDecoySessionRefuses(caught)).toBe(true)
+    expect(await RNFS.readFile(plan, 'utf8')).toBe('{torn')
+    expect(await RNFS.exists(`${plan}.unreadable`)).toBe(false)
+  })
+
   it('switches to the decoy wallet in memory, announcing it and writing nothing', async () => {
     const heard: string[] = []
     const stop = onActiveWalletChanged(id => heard.push(id))

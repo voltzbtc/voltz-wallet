@@ -1,15 +1,31 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
-import { Text } from 'react-native'
+import { AppState, Text } from 'react-native'
 import RNFS from 'react-native-fs'
 import i18n from '../src/i18n'
 import { MerchantScreen } from '../src/screens/MerchantScreen'
 import { formatSats } from '../src/wallet/amount'
 import { readChargeMode, startChargeMode, noteCharge } from '../src/wallet/merchantMode'
 import { CHARGE_EXPIRY_SECS, newCharge, type ChargeRecord } from '../src/wallet/merchant'
+import { fiatToSats } from '../src/wallet/fiat'
 
 jest.mock('../src/wallet/exitHold', () => ({ exitHoldOnSigner: jest.fn(async () => 'none') }))
 jest.mock('../src/wallet/fiatDisplay', () => ({ resolveDisplayCurrency: jest.fn(async () => 'BRL') }))
+
+// Every render of a button, in order, so a test can read what a press would have done in a frame that
+// later renders replaced.
+const mockFrames: { label: string; disabled: boolean; onPress: () => unknown }[] = []
+jest.mock('../src/components/GradientButton', () => {
+  const react = require('react')
+  const actual = jest.requireActual('../src/components/GradientButton')
+  return {
+    ...actual,
+    GradientButton: (props: { label: string; disabled?: boolean; onPress: () => unknown }) => {
+      mockFrames.push({ label: props.label, disabled: props.disabled === true, onPress: props.onPress })
+      return react.createElement(actual.GradientButton, props)
+    },
+  }
+})
 
 type Sync = 'synced' | 'waiting' | 'stale'
 const mockSdk = {
@@ -19,14 +35,36 @@ const mockSdk = {
   records: [] as ChargeRecord[],
   onRecord: null as ((r: ChargeRecord) => void) | null,
   onSynced: null as (() => void) | null,
+  // Whether a connection is up, what each connect answers, and a gate a connect waits on when set.
+  live: true,
+  connects: [] as Error[],
+  gate: null as Promise<void> | null,
+  onConnected: new Set<() => void>(),
 }
 
 jest.mock('../src/wallet/spark', () => ({
   SYNC_WAIT_MS: 12_000,
-  connectActiveSpark: jest.fn(async () => undefined),
+  // As the module does: a listener hears a connection that is already up at once, and every one hears
+  // a connection that lands, but not a connect that keeps the one up.
+  connectActiveSpark: jest.fn(async () => {
+    if (mockSdk.gate) {
+      await mockSdk.gate
+    }
+    const next = mockSdk.connects.shift()
+    if (next) {
+      throw next
+    }
+    if (!mockSdk.live) {
+      mockSdk.live = true
+      mockSdk.onConnected.forEach(cb => cb())
+    }
+  }),
   onSparkConnected: jest.fn((cb: () => void) => {
-    cb()
-    return () => undefined
+    mockSdk.onConnected.add(cb)
+    if (mockSdk.live) {
+      cb()
+    }
+    return () => mockSdk.onConnected.delete(cb)
   }),
   onSparkSynced: jest.fn((cb: () => void) => {
     mockSdk.onSynced = cb
@@ -62,6 +100,26 @@ type Tree = ReactTestRenderer.ReactTestRenderer
 const NOW = 1_796_750_000_000
 let wall = NOW
 let tree: Tree | null = null
+let appListeners: ((state: string) => void)[] = []
+
+async function foreground(): Promise<void> {
+  await ReactTestRenderer.act(async () => {
+    appListeners.slice().forEach(listener => listener('active'))
+  })
+  await settle()
+}
+
+// Only the interval is faked, since the helpers wait on real timeouts.
+function fakeInterval(): void {
+  jest.useFakeTimers({ doNotFake: ['setTimeout', 'clearTimeout', 'setImmediate', 'nextTick', 'queueMicrotask', 'Date'] })
+}
+
+async function retryTick(): Promise<void> {
+  await ReactTestRenderer.act(async () => {
+    jest.advanceTimersByTime(30_000)
+  })
+  await settle()
+}
 
 function allText(t: Tree): string[] {
   return t.root.findAllByType(Text).flatMap(node => {
@@ -147,6 +205,16 @@ beforeEach(async () => {
   mockSdk.invoices = []
   mockSdk.records = []
   mockSdk.onRecord = null
+  mockSdk.live = true
+  mockSdk.connects = []
+  mockSdk.gate = null
+  mockSdk.onConnected.clear()
+  mockFrames.length = 0
+  appListeners = []
+  jest.spyOn(AppState, 'addEventListener').mockImplementation(((_: string, cb: (state: string) => void) => {
+    appListeners.push(cb)
+    return { remove: () => appListeners.splice(appListeners.indexOf(cb), 1) }
+  }) as never)
   await startChargeMode('b1bd', NOW)
 })
 
@@ -198,8 +266,7 @@ describe('typing and charging (I4)', () => {
   })
 
   test('a price missing at the start is asked again, and the keypad turns to the currency from nothing', async () => {
-    // Only the interval is faked, since the helpers wait on real timeouts.
-    jest.useFakeTimers({ doNotFake: ['setTimeout', 'clearTimeout', 'setImmediate', 'nextTick', 'queueMicrotask', 'Date'] })
+    fakeInterval()
     try {
       mockSdk.rates = [null, 300_000]
       await mount()
@@ -237,6 +304,199 @@ describe('typing and charging (I4)', () => {
     expect(has(t('merchant.createFailed'))).toBe(true)
     expect(has('R$ 21')).toBe(true)
     expect(qr()).toEqual([])
+  })
+
+  // A press is dispatched to the handler of the frame on screen, so no frame may pair the digits typed in
+  // one unit with the other.
+  test('digits typed in sats never show or charge in the currency, not even in the frame the unit changes in', async () => {
+    fakeInterval()
+    try {
+      mockSdk.rates = [null, 300_000]
+      await mount()
+      await keys('7', '8')
+      const before = mockFrames.length
+      await retryTick()
+      expect(has(t('merchant.noRate', { currency: 'BRL' }))).toBe(false)
+      const frames = mockFrames.slice(before).filter(frame => frame.label === t('merchant.charge'))
+      expect(frames.length).toBeGreaterThan(0)
+      expect(frames.map(frame => frame.disabled)).toEqual(frames.map(() => true))
+      for (const frame of frames) {
+        await ReactTestRenderer.act(async () => {
+          await frame.onPress()
+        })
+      }
+      await settle()
+      expect(spark.sparkCreateCharge).not.toHaveBeenCalled()
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
+  test('an amount that comes to no sat at the rate cannot be charged', async () => {
+    mockSdk.rates = [3_000_000_000]
+    await mount()
+    await keys('0', ',', '0', '1')
+    expect(has('R$ 0,01')).toBe(true)
+    expect(fiatToSats(0.01, 3_000_000_000)).toBe(0)
+    const charge = (): { disabled: boolean } => mockFrames.filter(frame => frame.label === t('merchant.charge')).at(-1)!
+    expect(charge().disabled).toBe(true)
+  })
+
+  test('the sats typed are grouped as every sats figure on the screen is', async () => {
+    mockSdk.rates = [null]
+    await mount()
+    await keys('7', '8', '5', '2')
+    expect(has(formatSats(7852))).toBe(true)
+    expect(has('7.852')).toBe(false)
+  })
+  test('a code that answers after the limit is dropped: never shown, kept or Paid', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    await mount()
+    await keys('2', '1')
+    let answer!: (invoice: string) => void
+    spark.sparkCreateCharge.mockImplementationOnce(() => new Promise<string>(resolve => (answer = resolve)))
+    const [button] = tree!.root.findAll(
+      node => node.props.label === t('merchant.charge') && typeof node.props.onPress === 'function',
+    )
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate', 'Date'] })
+    try {
+      await ReactTestRenderer.act(async () => {
+        button.props.onPress()
+        await jest.advanceTimersByTimeAsync(0)
+      })
+      expect(spark.sparkCreateCharge).toHaveBeenCalledWith(7852)
+      await ReactTestRenderer.act(async () => {
+        await jest.advanceTimersByTimeAsync(20_000)
+      })
+    } finally {
+      jest.useRealTimers()
+    }
+    await settle()
+    expect(has(t('merchant.createFailed'))).toBe(true)
+    await ReactTestRenderer.act(async () => answer('lnbc1late'))
+    await settle()
+    expect(qr()).toEqual([])
+    const read = await readChargeMode()
+    expect(read.kind === 'on' && read.record.charges).toEqual([])
+    await hear(completed('lnbc1late'))
+    expect(has(t('merchant.paid'))).toBe(false)
+  })
+
+  test('a connection that lands after the currency reads the rate then', async () => {
+    mockSdk.live = false
+    let open!: () => void
+    mockSdk.gate = new Promise<void>(resolve => {
+      open = resolve
+    })
+    await mount()
+    await keys('2', '1')
+    expect(spark.sparkGetFiatRates).not.toHaveBeenCalled()
+    expect(has(SATS_7852())).toBe(false)
+    await ReactTestRenderer.act(async () => open())
+    await settle()
+    expect(spark.sparkGetFiatRates).toHaveBeenCalledTimes(1)
+    expect(has(SATS_7852())).toBe(true)
+  })
+})
+
+// The connection is tried at the start; one that failed is tried again, one at a time, before a code is
+// made, on a return to the foreground and on the retry tick.
+describe('a connection that failed at the start', () => {
+  beforeEach(() => {
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    mockSdk.live = false
+    mockSdk.connects = [new Error('offline')]
+  })
+
+  test('Charge connects again before it makes the code', async () => {
+    await mount()
+    expect(spark.connectActiveSpark).toHaveBeenCalledTimes(1)
+    expect(spark.sparkGetFiatRates).not.toHaveBeenCalled()
+    await keys('2', '1')
+    await press(t('merchant.charge'))
+    expect(spark.connectActiveSpark).toHaveBeenCalledTimes(2)
+    expect(spark.sparkCreateCharge).toHaveBeenCalledWith(7852)
+    expect(jest.mocked(spark.connectActiveSpark).mock.invocationCallOrder[1]).toBeLessThan(
+      jest.mocked(spark.sparkCreateCharge).mock.invocationCallOrder[0],
+    )
+    expect(qr()).toEqual(['lnbc78520n1default'])
+  })
+
+  test('Charge says it failed when the connect fails again, and keeps the value', async () => {
+    mockSdk.connects = [new Error('offline'), new Error('still offline')]
+    await mount()
+    await keys('2', '1')
+    await press(t('merchant.charge'))
+    expect(spark.sparkCreateCharge).not.toHaveBeenCalled()
+    expect(has(t('merchant.createFailed'))).toBe(true)
+    expect(has('R$ 21')).toBe(true)
+  })
+
+  test('a return to the foreground connects again, and never while a connect is under way', async () => {
+    await mount()
+    let open!: () => void
+    mockSdk.gate = new Promise<void>(resolve => {
+      open = resolve
+    })
+    await foreground()
+    expect(spark.connectActiveSpark).toHaveBeenCalledTimes(2)
+    await foreground()
+    await keys('2', '1')
+    await press(t('merchant.charge'))
+    expect(spark.connectActiveSpark).toHaveBeenCalledTimes(2)
+    expect(spark.sparkCreateCharge).not.toHaveBeenCalled()
+
+    await ReactTestRenderer.act(async () => open())
+    await settle()
+    expect(spark.connectActiveSpark).toHaveBeenCalledTimes(2)
+    expect(spark.sparkCreateCharge).toHaveBeenCalledWith(7852)
+    expect(qr()).toEqual(['lnbc78520n1default'])
+  })
+
+  test('the retry tick connects again, and the rate it then reads leaves the skeleton', async () => {
+    fakeInterval()
+    try {
+      await mount()
+      await retryTick()
+      expect(spark.connectActiveSpark).toHaveBeenCalledTimes(2)
+      await keys('2', '1')
+      expect(has(SATS_7852())).toBe(true)
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+})
+
+describe('the retry tick', () => {
+  test('reads a known rate no more', async () => {
+    fakeInterval()
+    try {
+      await mount()
+      expect(spark.sparkGetFiatRates).toHaveBeenCalledTimes(1)
+      await retryTick()
+      await retryTick()
+      expect(spark.sparkGetFiatRates).toHaveBeenCalledTimes(1)
+      expect(spark.connectActiveSpark).toHaveBeenCalledTimes(1)
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
+  test('stops with the screen', async () => {
+    fakeInterval()
+    try {
+      mockSdk.rates = [null]
+      await mount()
+      await retryTick()
+      expect(spark.sparkGetFiatRates).toHaveBeenCalledTimes(2)
+      await ReactTestRenderer.act(async () => tree?.unmount())
+      tree = null
+      await retryTick()
+      expect(spark.sparkGetFiatRates).toHaveBeenCalledTimes(2)
+      expect(spark.connectActiveSpark).toHaveBeenCalledTimes(1)
+    } finally {
+      jest.useRealTimers()
+    }
   })
 })
 
@@ -290,6 +550,15 @@ describe('Paid (I3)', () => {
 
     await hear(completed('lnbc1third'))
     expect(has(t('merchant.paid'))).toBe(true)
+  })
+
+  test('Received says what the payment brought, which a payment over the amount makes more', async () => {
+    await mount()
+    await chargeTwentyOne()
+    await hear(completed('lnbc78520n1shown', { amountSat: 7900 }))
+    expect(has(t('merchant.paid'))).toBe(true)
+    expect(has(t('merchant.sats', { amount: formatSats(7900) }))).toBe(true)
+    expect(has(t('merchant.sats', { amount: formatSats(7852) }))).toBe(false)
   })
 
   test('New charge starts from nothing', async () => {

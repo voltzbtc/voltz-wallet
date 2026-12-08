@@ -310,6 +310,24 @@ describe('turning the decoy on', () => {
     expect(mockGoBack).toHaveBeenCalledTimes(1)
   })
 
+  // A listed wallet with no seed on this phone (a backup carried to a new one) would only be refused at
+  // the last step, with a Try again that never passes, so it is not offered. A seed read that fails is
+  // not an absent seed, and that wallet is offered.
+  test('offers only wallets whose seed is on this phone, and keeps one whose seed could not be read', async () => {
+    store.entries.delete(`com.voltz.wallet.seed.${B.id}`)
+    store.fail(`com.voltz.wallet.seed.${D.id}`, 'has')
+    await render(<DecoyTurnOnScreen />)
+    expect(mockList!.rows.map(r => r.id)).toEqual([A.id, D.id])
+  })
+
+  test('with two wallets listed and one seed on this phone, the one is offered rather than Add wallet', async () => {
+    await list(A, B)
+    store.entries.delete(`com.voltz.wallet.seed.${B.id}`)
+    const t = await render(<DecoyTurnOnScreen />)
+    expect(t.root.findAllByType(Notice)).toHaveLength(0)
+    expect(mockList!.rows.map(r => r.id)).toEqual([A.id])
+  })
+
   test('with one wallet, it asks for a second and offers Add wallet (D3)', async () => {
     await list(D)
     const t = await render(<DecoyTurnOnScreen />)
@@ -363,6 +381,12 @@ describe('the decoy settings', () => {
     await typePin(off, REAL)
     expect(store.entries.has(DECOY)).toBe(false)
     expect(mockPopTo).toHaveBeenCalledWith('PinSettings')
+  })
+
+  test('another wallet offers only wallets whose seed is on this phone', async () => {
+    store.entries.delete(`com.voltz.wallet.seed.${A.id}`)
+    await render(<DecoyWalletScreen />)
+    expect(mockList!.rows.map(r => r.id)).toEqual([B.id, D.id])
   })
 
   test('another wallet keeps the decoy PIN and asks the real PIN first', async () => {

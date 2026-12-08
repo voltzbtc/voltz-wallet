@@ -21,7 +21,7 @@ import { LIFT_FALLBACK_MS } from '../src/hooks/useRelock'
 import * as sdk from '@breeztech/breez-sdk-spark-react-native'
 import { DollarModeProvider } from '../src/wallet/dollarMode'
 import { currentSession, setSession } from '../src/wallet/session'
-import { connectActiveSpark, disconnectSpark, sparkConnectedWalletId } from '../src/wallet/spark'
+import { connectActiveSpark, disconnectSpark, sparkConnectedWalletId, sparkPrepareSend } from '../src/wallet/spark'
 import { routePushNotification, setPushHandler } from '../src/wallet/pushRoute'
 
 // The Android module, which calls listeners newest first, so a back press goes through the code a
@@ -1399,6 +1399,44 @@ describe('the session the PIN opens', () => {
     const connects = jest.mocked(sdk.connect).mock.invocationCallOrder
     expect(dropped).toBeLessThan(connects[connects.length - 1])
     expect(connects.filter(at => at > dropped)).toHaveLength(1)
+  })
+
+  // A dropped instance takes the call it runs down with it, and a send that already left would read as
+  // failed, so the switch waits for the call to end and only then disconnects and opens the decoy.
+  test('the decoy PIN over a send in flight waits for it to end, never cuts it, and still opens on the decoy wallet', async () => {
+    const tree = await bootAndUnlock()
+    await connectActiveSpark()
+    const instance = (sdk as unknown as { __sdkInstance: { disconnect: jest.Mock; prepareSendPayment: jest.Mock } })
+      .__sdkInstance
+    const base = instance.prepareSendPayment.getMockImplementation()!
+    let answer!: () => void
+    instance.prepareSendPayment.mockImplementationOnce(
+      () => new Promise(resolve => (answer = () => resolve(base()))),
+    )
+    const prepared = sparkPrepareSend('lnbc1')
+
+    await away(RELOCK_AFTER_MS)
+    await drawLock(tree)
+    await typePin(tree, FAKE)
+    await ReactTestRenderer.act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 600))
+    })
+    expect(instance.disconnect).not.toHaveBeenCalled()
+    expect(sparkConnectedWalletId()).toBe('primary')
+    expect(currentSession()).toEqual({ kind: 'full' })
+
+    await ReactTestRenderer.act(async () => answer())
+    await expect(prepared).resolves.toEqual(expect.objectContaining({ handle: expect.any(String) }))
+    await ReactTestRenderer.act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 300))
+    })
+    await settle()
+    expect(instance.disconnect).toHaveBeenCalledTimes(1)
+    expect(currentSession()).toEqual({ kind: 'decoy', wallet: 'w_d' })
+    expect(mockNav.mounts).toBe(2)
+    expect(relockLayer(tree)).toHaveLength(0)
+    await connectActiveSpark()
+    expect(sparkConnectedWalletId()).toBe('w_d')
   })
 
   test('the real PIN over the wallet it opened leaves it as it was: same session, same navigator, the tap kept', async () => {
