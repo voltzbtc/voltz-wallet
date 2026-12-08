@@ -214,6 +214,14 @@
     "leavingAt": "購入とサポートは{{provider}}です。{{support}}",
     "failed": "購入を開けませんでした。"
   },
+  "gifts": {
+    "row": "ギフトカードとチャージ",
+    "title": "Bitrefillのギフトカード",
+    "body": "Bitrefillは第三者のストアで、ブラウザで開きます。Voltzはこの購入から何も得ません。",
+    "refund": "Lightningで支払った注文が失敗しても、お金はこのウォレットに自動では戻りません。返金はBitrefillが対応します。{{support}}",
+    "continue": "Bitrefillへ進む",
+    "failed": "Bitrefillを開けませんでした。"
+  },
   "history": {
     "title": "履歴",
     "empty": "まだ履歴がありません。",

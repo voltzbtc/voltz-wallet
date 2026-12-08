@@ -216,6 +216,14 @@
     "leavingAt": "A compra e o suporte são com a {{provider}}, em {{support}}.",
     "failed": "Não foi possível abrir a compra."
   },
+  "gifts": {
+    "row": "Vale-presente e recarga",
+    "title": "Vale-presente na Bitrefill",
+    "body": "A Bitrefill é uma loja de terceiros e abre no seu navegador. A Voltz não ganha nada com a sua compra.",
+    "refund": "Se um pedido pago por Lightning falhar, o dinheiro não volta sozinho para esta carteira. O reembolso é com a Bitrefill, em {{support}}.",
+    "continue": "Continuar para a Bitrefill",
+    "failed": "Não foi possível abrir a Bitrefill."
+  },
   "history": {
     "title": "Histórico",
     "empty": "Nenhuma transação ainda.",

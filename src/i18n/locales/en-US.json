@@ -215,6 +215,14 @@
     "leavingAt": "The purchase and its support are with {{provider}}, at {{support}}.",
     "failed": "Could not open the purchase."
   },
+  "gifts": {
+    "row": "Gift cards and top-ups",
+    "title": "Gift cards with Bitrefill",
+    "body": "Bitrefill is a third-party store, and it opens in your browser. Voltz earns nothing from your purchase.",
+    "refund": "If a Lightning order fails, the money does not come back to this wallet on its own. Any refund is with Bitrefill, at {{support}}.",
+    "continue": "Continue to Bitrefill",
+    "failed": "Could not open Bitrefill."
+  },
   "history": {
     "title": "History",
     "empty": "No transactions yet.",

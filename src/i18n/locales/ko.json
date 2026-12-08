@@ -214,6 +214,14 @@
     "leavingAt": "구매와 지원은 {{provider}} 담당입니다. {{support}}",
     "failed": "구매를 열 수 없습니다."
   },
+  "gifts": {
+    "row": "기프트 카드와 충전",
+    "title": "Bitrefill 기프트 카드",
+    "body": "Bitrefill은 제3자 스토어이며 브라우저에서 열립니다. Voltz는 이 구매로 아무것도 얻지 않습니다.",
+    "refund": "Lightning으로 결제한 주문이 실패해도 돈은 이 지갑으로 저절로 돌아오지 않습니다. 환불은 Bitrefill이 처리합니다. {{support}}",
+    "continue": "Bitrefill로 계속",
+    "failed": "Bitrefill을 열 수 없습니다."
+  },
   "history": {
     "title": "내역",
     "empty": "아직 거래 내역이 없습니다.",

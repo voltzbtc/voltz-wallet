@@ -215,6 +215,14 @@
     "leavingAt": "Kauf und Support laufen über {{provider}}, unter {{support}}.",
     "failed": "Kauf konnte nicht geöffnet werden."
   },
+  "gifts": {
+    "row": "Gutscheine und Aufladungen",
+    "title": "Gutscheine bei Bitrefill",
+    "body": "Bitrefill ist ein Shop eines Drittanbieters und öffnet sich in deinem Browser. Voltz verdient nichts an deinem Kauf.",
+    "refund": "Wenn eine per Lightning bezahlte Bestellung fehlschlägt, kommt das Geld nicht von selbst in diese Wallet zurück. Erstattungen laufen über Bitrefill, unter {{support}}.",
+    "continue": "Weiter zu Bitrefill",
+    "failed": "Bitrefill konnte nicht geöffnet werden."
+  },
   "history": {
     "title": "Verlauf",
     "empty": "Noch keine Transaktionen.",

@@ -115,6 +115,7 @@ src/
     satsfactionWidget.ts onRamps.ts   the one statement the wallet signs for Satsfaction's purchase page and
                         its link, and the providers Buy lists in the phone's region order
     browserTab.ts       the Custom Tab bridge's one reader, for a partner's page on Android
+    gifts.ts            Bitrefill's address, with nothing that attributes the visit, and the platform that offers it
   hooks/  navigation/  components/  screens/
   assets/               bundled flags, asset and network marks, logos
 native/dnssec/          the Rust crate that proves a BIP-353 record on the device, behind a C interface and JNI
@@ -528,6 +529,8 @@ Checks to run before a pull request are in [CONTRIBUTING.md](CONTRIBUTING.md).
 - [docs/age-signal.md](docs/age-signal.md), the stores' age signal and the two things a minor's verdict stops
 - [docs/satsfaction-widget.md](docs/satsfaction-widget.md), buying with Pix on Satsfaction's page, the link the
   wallet signs and the way back
+- [docs/gifts.md](docs/gifts.md), gift cards and top-ups on Bitrefill's site, Android only, paid through
+  Send's review
 - [docs/store-review.md](docs/store-review.md), the store's review card and the quiet moment it waits for
 - [docs/street-protection.md](docs/street-protection.md), the limit above which a spend asks the
   biometric, the gate in spark.ts and its ledger

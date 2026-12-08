@@ -46,6 +46,7 @@ export type TabIconName =
   | 'contacts'
   | 'shield'
   | 'cart'
+  | 'gift'
   | 'mail'
   | 'refresh'
   | 'move'
@@ -327,6 +328,12 @@ export function TabIcon({ name, color, size = 24, strokeWidth = 2 }: Props): Rea
           <Circle cx={9} cy={21} r={1.4} {...stroke} />
           <Circle cx={20} cy={21} r={1.4} {...stroke} />
           <Path {...stroke} d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
+        </>
+      )}
+      {name === 'gift' && (
+        <>
+          <Path {...stroke} d="M20 12v10H4V12M2 7h20v5H2zM12 22V7" />
+          <Path {...stroke} d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z" />
         </>
       )}
     </Svg>

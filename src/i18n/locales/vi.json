@@ -214,6 +214,14 @@
     "leavingAt": "Giao dịch mua và hỗ trợ do {{provider}} đảm nhận, tại {{support}}.",
     "failed": "Không thể mở giao dịch mua."
   },
+  "gifts": {
+    "row": "Thẻ quà tặng và nạp thẻ điện thoại",
+    "title": "Thẻ quà tặng tại Bitrefill",
+    "body": "Bitrefill là cửa hàng của bên thứ ba và mở trong trình duyệt của bạn. Voltz không nhận được gì từ lần mua của bạn.",
+    "refund": "Nếu một đơn hàng thanh toán qua Lightning thất bại, tiền sẽ không tự quay về ví này. Việc hoàn tiền do Bitrefill xử lý, tại {{support}}.",
+    "continue": "Tiếp tục đến Bitrefill",
+    "failed": "Không thể mở Bitrefill."
+  },
   "history": {
     "title": "Lịch sử",
     "empty": "Chưa có giao dịch nào.",

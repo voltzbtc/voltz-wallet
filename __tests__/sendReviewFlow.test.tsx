@@ -1158,3 +1158,20 @@ describe("the review's notes are ReviewNote lines in the footer's order", () => 
     expect(notes(tree)).toEqual([i18n.t('send.feeMovedReview'), moved])
   })
 })
+
+// A store's checkout, Bitrefill's through the drawer's gift cards row among them, hands its invoice in as
+// a lightning: link. It stops at the review like any invoice, and only the press pays it.
+describe('an invoice handed in by a link', () => {
+  test('stops at its review and is paid only by the press', async () => {
+    jest.mocked(sparkInspectDestination).mockResolvedValue({ kind: 'bolt11' })
+    jest.mocked(sparkPrepareSend).mockResolvedValue({ handle: 'h21', amount: 21_000, fee: 21 })
+    mockRouteParams = { destination: 'lightning:lnbc210u1store' }
+    const tree = await render()
+
+    expect(confirmButton(tree)).toBeDefined()
+    expect(sparkConfirmSend).not.toHaveBeenCalled()
+
+    await press(tree, i18n.t('send.confirm'))
+    expect(sparkConfirmSend).toHaveBeenCalledTimes(1)
+  })
+})

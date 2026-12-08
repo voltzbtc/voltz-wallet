@@ -214,6 +214,14 @@
     "leavingAt": "购买和支持均由 {{provider}} 负责，联系 {{support}}。",
     "failed": "无法打开购买页面。"
   },
+  "gifts": {
+    "row": "礼品卡和充值",
+    "title": "Bitrefill 礼品卡",
+    "body": "Bitrefill 是第三方商店，会在你的浏览器中打开。Voltz 不从你的购买中赚取任何费用。",
+    "refund": "如果通过 Lightning 支付的订单失败，钱不会自动退回到这个钱包。退款由 Bitrefill 处理，联系 {{support}}。",
+    "continue": "继续前往 Bitrefill",
+    "failed": "无法打开 Bitrefill。"
+  },
   "history": {
     "title": "历史",
     "empty": "暂无交易。",
