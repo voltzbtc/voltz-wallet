@@ -128,6 +128,23 @@ describe('the text kept', () => {
     expect(capNote('short')).toBe('short')
   })
 
+  test('capNote never cuts inside a joined emoji, a base with its marks or a flag', () => {
+    const family = '\u{1F468}\u200D\u{1F469}\u200D\u{1F467}'
+    // The family starts at the last kept place, so it goes whole.
+    expect(capNote(`${'a'.repeat(NOTE_MAX - 1)}${family}`)).toBe('a'.repeat(NOTE_MAX - 1))
+    expect(capNote(`${'a'.repeat(NOTE_MAX - 3)}${family}`)).toBe('a'.repeat(NOTE_MAX - 3))
+    expect(capNote(`${'a'.repeat(NOTE_MAX - 2)}${family}`)).toBe('a'.repeat(NOTE_MAX - 2))
+    // The family ends exactly at the limit, so it stays whole.
+    expect(capNote(`${'a'.repeat(NOTE_MAX - 5)}${family}b`)).toBe(`${'a'.repeat(NOTE_MAX - 5)}${family}`)
+    // A base whose combining marks fall past the limit goes with them.
+    expect(capNote(`${'a'.repeat(NOTE_MAX - 1)}e\u0301\u0302`)).toBe('a'.repeat(NOTE_MAX - 1))
+    expect(capNote(`${'a'.repeat(NOTE_MAX - 1)}\u{1F44D}\u{1F3FD}`)).toBe('a'.repeat(NOTE_MAX - 1))
+    // A flag is two regional indicators and is never split.
+    const flag = '\u{1F1E7}\u{1F1F7}'
+    expect(capNote(`${'a'.repeat(NOTE_MAX - 1)}${flag}`)).toBe('a'.repeat(NOTE_MAX - 1))
+    expect(capNote(`${'a'.repeat(NOTE_MAX - 2)}${flag}x`)).toBe(`${'a'.repeat(NOTE_MAX - 2)}${flag}`)
+  })
+
   test('the file holds the version, the wallet and the note with its time', async () => {
     jest.spyOn(Date, 'now').mockReturnValue(1_700_000_000_000)
 
