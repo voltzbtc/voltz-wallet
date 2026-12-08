@@ -1599,6 +1599,7 @@
     "turnOffBody": "It stops opening the app, and biometrics can open Voltz again. Your PIN is asked next.",
     "turnOffConfirm": "Turn off",
     "manageCaption": "At the lock, the decoy PIN opens Voltz with only {{wallet}}. Changing anything here asks for your PIN.",
+    "walletWithId": "{{name}} ({{id}})",
     "saveFailed": "Couldn't save this on the phone. Nothing changed. Try again.",
     "readFailed": "Couldn't read the decoy PIN on this phone. Try again.",
     "removeDecoyWallet": "This wallet opens with the decoy PIN, so the decoy PIN turns off too. Without its recovery phrase saved, its funds are lost for good.",

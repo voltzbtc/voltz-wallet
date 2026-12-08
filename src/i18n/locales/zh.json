@@ -1581,6 +1581,7 @@
     "turnOffBody": "它将不再打开应用，生物识别可以再次打开 Voltz。接下来需要输入你的 PIN 码。",
     "turnOffConfirm": "关闭",
     "manageCaption": "在锁定界面，诱饵 PIN 码打开的 Voltz 只有 {{wallet}}。在这里做任何更改都需要你的 PIN 码。",
+    "walletWithId": "{{name}}（{{id}}）",
     "saveFailed": "无法保存到手机上。没有任何更改。请重试。",
     "readFailed": "无法读取这部手机上的诱饵 PIN 码。请重试。",
     "removeDecoyWallet": "这个钱包用诱饵 PIN 码打开，因此诱饵 PIN 码也会关闭。如果没有保存它的恢复短语，其中的资金将永久丢失。",

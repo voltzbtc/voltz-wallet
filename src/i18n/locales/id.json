@@ -1581,6 +1581,7 @@
     "turnOffBody": "PIN ini berhenti membuka aplikasi, dan biometrik bisa membuka Voltz lagi. PIN Anda diminta setelah ini.",
     "turnOffConfirm": "Nonaktifkan",
     "manageCaption": "Di layar kunci, PIN umpan membuka Voltz hanya dengan {{wallet}}. Setiap perubahan di sini meminta PIN Anda.",
+    "walletWithId": "{{name}} ({{id}})",
     "saveFailed": "Ini tidak dapat disimpan di ponsel. Tidak ada yang berubah. Coba lagi.",
     "readFailed": "PIN umpan tidak dapat dibaca di ponsel ini. Coba lagi.",
     "removeDecoyWallet": "Dompet ini terbuka dengan PIN umpan, jadi PIN umpan juga dinonaktifkan. Tanpa frasa pemulihannya tersimpan, dananya hilang selamanya.",

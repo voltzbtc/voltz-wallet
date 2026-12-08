@@ -1581,6 +1581,7 @@
     "turnOffBody": "미끼 PIN으로는 앱이 열리지 않고, 생체 인증으로 다시 Voltz를 열 수 있습니다. 다음으로 내 PIN을 입력합니다.",
     "turnOffConfirm": "끄기",
     "manageCaption": "잠금 화면에서 미끼 PIN은 {{wallet}}만으로 Voltz를 엽니다. 여기서 무엇이든 바꾸려면 PIN이 필요합니다.",
+    "walletWithId": "{{name}}({{id}})",
     "saveFailed": "휴대폰에 저장하지 못했습니다. 바뀐 것은 없습니다. 다시 시도하세요.",
     "readFailed": "이 휴대폰에서 미끼 PIN을 읽지 못했습니다. 다시 시도하세요.",
     "removeDecoyWallet": "이 지갑은 미끼 PIN으로 열리므로 미끼 PIN도 꺼집니다. 복구 문구를 저장해 두지 않았다면 자금을 영구히 잃게 됩니다.",

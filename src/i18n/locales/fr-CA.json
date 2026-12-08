@@ -1617,6 +1617,7 @@
     "turnOffBody": "Il n'ouvre plus l'app, et la biométrie peut de nouveau ouvrir Voltz. Votre PIN est demandé ensuite.",
     "turnOffConfirm": "Désactiver",
     "manageCaption": "Au verrouillage, le PIN leurre ouvre Voltz avec seulement {{wallet}}. Tout changement ici demande votre PIN.",
+    "walletWithId": "{{name}} ({{id}})",
     "saveFailed": "Impossible d'enregistrer ceci sur le téléphone. Rien n'a changé. Réessayez.",
     "readFailed": "Impossible de lire le PIN leurre sur ce téléphone. Réessayez.",
     "removeDecoyWallet": "Ce portefeuille s'ouvre avec le PIN leurre, donc le PIN leurre est aussi désactivé. Sans sa phrase de récupération sauvegardée, ses fonds sont perdus pour de bon.",

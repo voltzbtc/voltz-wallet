@@ -54,7 +54,7 @@ jest.mock('../src/components/WalletList', () => ({
   },
 }))
 
-const NAMES: Record<string, string> = { 'fp-a': 'Main', 'fp-b': 'Savings', 'fp-d': 'Daily' }
+const NAMES: Record<string, string> = { 'fp-a': 'Main', 'fp-b': 'Savings', 'fp-d': 'Daily', 'fp-e': 'Daily' }
 jest.mock('../src/wallet/walletMeta', () => ({
   loadWalletMeta: jest.fn(async (fp: string) => ({ name: NAMES[fp] })),
 }))
@@ -300,7 +300,7 @@ describe('turning the decoy on', () => {
     expect(texts(t)).toEqual(
       expect.arrayContaining([
         'Decoy PIN is on',
-        'At the lock, it opens Voltz with only Daily. Your PIN opens everything, as before.',
+        'At the lock, it opens Voltz with only Daily (fp-d). Your PIN opens everything, as before.',
         'Biometrics no longer open the app. Type a PIN at the lock.',
         'Notifications stop showing amounts, for every wallet.',
         'Forgot PIN still erases every wallet on this phone.',
@@ -346,7 +346,7 @@ describe('the decoy settings', () => {
     expect(rowLabels(t)).toEqual(['Wallet it opens', 'Change decoy PIN', 'Turn off decoy PIN'])
     expect(t.root.findAllByType(MenuRow)[0].props.value).toBe('Daily')
     expect(texts(t)).toContain(
-      'At the lock, the decoy PIN opens Voltz with only Daily. Changing anything here asks for your PIN.',
+      'At the lock, the decoy PIN opens Voltz with only Daily (fp-d). Changing anything here asks for your PIN.',
     )
     await pressRow(t, 'Turn off decoy PIN')
     expect(question(t)).toMatchObject({
@@ -363,6 +363,27 @@ describe('the decoy settings', () => {
     await typePin(off, REAL)
     expect(store.entries.has(DECOY)).toBe(false)
     expect(mockPopTo).toHaveBeenCalledWith('PinSettings')
+  })
+
+  // Two wallets may share a name, so the sentence carries the id the drawer shows, in the language's
+  // own parentheses, and says the name alone when the list no longer names the wallet.
+  test('the caption tells two wallets of one name apart by their id', async () => {
+    await list(A, B, D, { id: 'w_e', fingerprint: 'fp-e' })
+    withDecoy('w_e')
+    const t = await render(<DecoyPinScreen />)
+    expect(t.root.findAllByType(MenuRow)[0].props.value).toBe('Daily')
+    expect(texts(t)).toContain(
+      'At the lock, the decoy PIN opens Voltz with only Daily (fp-e). Changing anything here asks for your PIN.',
+    )
+    await i18n.changeLanguage('ja')
+    expect(i18n.t('decoy.walletWithId', { name: 'Daily', id: 'fp-e' })).toBe('Daily（fp-e）')
+    await i18n.changeLanguage('en-US')
+
+    await list(A, B)
+    const gone = await render(<DecoyPinScreen />)
+    expect(texts(gone)).toContain(
+      `At the lock, the decoy PIN opens Voltz with only ${i18n.t('drawer.walletName')}. Changing anything here asks for your PIN.`,
+    )
   })
 
   test('another wallet keeps the decoy PIN and asks the real PIN first', async () => {
