@@ -107,9 +107,10 @@ jobs:
           grep -qE '^(BREEZ_SPARK_API_KEY|BREEZ_API_KEY)=.+' .env
           grep -qE '^BREEZ_LNURL_DOMAIN=.+' .env
           # A debug build's stand-in partner id would be inlined into the bundle unused, and the
-          # reproducible build's .env (docs/reproducible-build.md) leaves it unset.
-          ! grep -qE '^SATSFACTION_PARTNER_ID_DEV=.+' .env
-          ! cmp -s android/app/google-services.json android/app/google-services.example.json
+          # reproducible build's .env (docs/reproducible-build.md) leaves it unset. Bash's -e skips a
+          # command negated with !, so each refusal exits on its own.
+          if grep -qE '^SATSFACTION_PARTNER_ID_DEV=.+' .env; then echo "::error::.env sets SATSFACTION_PARTNER_ID_DEV"; exit 1; fi
+          if cmp -s android/app/google-services.json android/app/google-services.example.json; then echo "::error::google-services.json is the placeholder"; exit 1; fi
           node -e "const j=require('./android/app/google-services.json'); if (!j.client.some(c => c.client_info.android_client_info.package_name === 'app.usevoltz')) process.exit(1)"
 
       - name: the build sells through the stores
