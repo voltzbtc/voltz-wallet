@@ -172,6 +172,17 @@ screen that names the wait's length reads it with its own reads (`securityWaitMs
 fails counts as 24 hours: `SecurityWait`, `PinSettingsScreen`, and the recovery phrase's choice after a
 biometric that failed (`wordsGuard.*Day`).
 
+## Without the boot clock
+
+`readBootClock` answers null when the native module or its `bootClock` method is missing, as in a
+binary older than the bundle it runs. The protection then fails closed and says so nowhere on screen.
+With it on, no approval can be dated (`approveSend` answers null, as for a cancel) and no ledger entry
+can be written, so no spend goes out, the exit included, and each screen shows its refusal as a
+biometric that did not confirm. Raising the limit and turning the protection off fail too, since their
+wait is stamped on that clock, and a change already waiting shows the settings screen's error. Turning
+it on and lowering the limit still work. With the protection off nothing reads the clock and every send
+goes out as before.
+
 ## Unmeasured on a device
 
 The biometric prompt, the boot clock across a restart, the ledger in the real Keychain, and how long

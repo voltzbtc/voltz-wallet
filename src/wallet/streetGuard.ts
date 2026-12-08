@@ -404,7 +404,8 @@ export type Admission = { admitted: true } | { admitted: false; reason: AskReaso
 // only when the send asks. `claim` runs once the send may go and before the note, and a throw from it
 // stops the send with nothing noted. `note` is what the ledger keeps, the spend unless given.
 // `noteFailed`, given, takes a note that could not be written and lets the send go; without it the
-// rejection stops the send.
+// rejection stops the send. A throw from `claim` and a note that fails without `noteFailed` both come
+// after the approval was taken, so it is spent, and a send that asks needs a new one to go again.
 export function admitSend(
   input: SendInput & {
     key: () => string
