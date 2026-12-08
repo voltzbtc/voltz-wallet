@@ -9,6 +9,7 @@ import {
   noteCharge,
   onChargeModeChanged,
   readChargeMode,
+  setAsideCharge,
   startChargeMode,
 } from '../src/wallet/merchantMode'
 import { MAX_WATCHED, newCharge } from '../src/wallet/merchant'
@@ -30,7 +31,10 @@ test('off until started, on for the wallet it was started for, off again once en
   expect(await readChargeMode()).toEqual({ kind: 'off' })
 
   await startChargeMode('b1bd', NOW)
-  expect(await readChargeMode()).toEqual({ kind: 'on', record: { walletId: 'b1bd', since: NOW, charges: [] } })
+  expect(await readChargeMode()).toEqual({
+    kind: 'on',
+    record: { walletId: 'b1bd', since: NOW, charges: [], showing: null },
+  })
 
   await endChargeMode()
   expect(await readChargeMode()).toEqual({ kind: 'off' })
@@ -86,6 +90,30 @@ test("a paid charge is forgotten, whatever the case of its invoice, and another 
   await dropCharge('b1bd', 'LNBC1PAID')
   const read = await readChargeMode()
   expect(read.kind === 'on' && read.record.charges).toEqual([open])
+})
+
+test('the code on screen is the charge just made, until it is set aside or paid', async () => {
+  await startChargeMode('b1bd', NOW)
+  const showing = async (): Promise<string | null | undefined> => {
+    const read = await readChargeMode()
+    return read.kind === 'on' ? read.record.showing : undefined
+  }
+  await noteCharge('b1bd', newCharge('lnbc1first', 100, null, NOW), NOW)
+  expect(await showing()).toBe('lnbc1first')
+
+  await setAsideCharge('6e5f')
+  expect(await showing()).toBe('lnbc1first')
+  await setAsideCharge('b1bd')
+  expect(await showing()).toBeNull()
+  // Set aside is off screen only: the charge is still watched.
+  const read = await readChargeMode()
+  expect(read.kind === 'on' && read.record.charges.map(c => c.invoice)).toEqual(['lnbc1first'])
+
+  await noteCharge('b1bd', newCharge('lnbc1second', 100, null, NOW + 1), NOW + 1)
+  await dropCharge('b1bd', 'lnbc1first')
+  expect(await showing()).toBe('lnbc1second')
+  await dropCharge('b1bd', 'LNBC1SECOND')
+  expect(await showing()).toBeNull()
 })
 
 describe('the boot (I6)', () => {

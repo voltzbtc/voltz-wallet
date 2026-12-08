@@ -18,6 +18,7 @@ export const padStyles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     width: PAD_WIDTH,
+    alignSelf: 'center',
     justifyContent: 'center',
     gap: space.md,
   },

@@ -19,6 +19,8 @@ export type MerchantRecord = {
   /** Milliseconds since the epoch. */
   since: number
   charges: Charge[]
+  /** The invoice of the code on screen, so a restart draws it again; null on the keypad and after Paid. */
+  showing: string | null
 }
 
 export type MerchantRead = { kind: 'off' } | { kind: 'on'; record: MerchantRecord } | { kind: 'torn' }
@@ -60,7 +62,8 @@ const isStored = (value: unknown): boolean => {
     v.walletId !== '' &&
     isNumber(v.since) &&
     Array.isArray(v.charges) &&
-    v.charges.every(isCharge)
+    v.charges.every(isCharge) &&
+    (v.showing === null || typeof v.showing === 'string')
   )
 }
 
@@ -81,7 +84,10 @@ async function readIn(): Promise<MerchantRead> {
   if (stored === null) {
     return { kind: 'off' }
   }
-  return { kind: 'on', record: { walletId: stored.walletId, since: stored.since, charges: stored.charges } }
+  return {
+    kind: 'on',
+    record: { walletId: stored.walletId, since: stored.since, charges: stored.charges, showing: stored.showing },
+  }
 }
 
 function writeIn(record: MerchantRecord): Promise<void> {
@@ -131,7 +137,7 @@ export async function startChargeMode(walletId: string, now: number = Date.now()
   if (await chargeModeHeld(walletId)) {
     throw new ChargeModeHeldByExit()
   }
-  await serial(() => writeIn({ walletId, since: now, charges: [] }))
+  await serial(() => writeIn({ walletId, since: now, charges: [], showing: null }))
   announce(walletId)
 }
 
@@ -143,8 +149,9 @@ export class ChargeModeOff extends Error {
 }
 
 /**
- * Keeps a charge just made, beside the earlier ones still worth watching, so a restart in the middle
- * of a sale reads them again. Refuses when the mode is not on for the wallet.
+ * Keeps a charge just made, beside the earlier ones still worth watching, as the code on screen, so a
+ * restart in the middle of a sale reads them again and draws that code. Refuses when the mode is not
+ * on for the wallet.
  */
 export function noteCharge(walletId: string, charge: Charge, now: number = Date.now()): Promise<Charge[]> {
   return serial(async () => {
@@ -153,10 +160,12 @@ export function noteCharge(walletId: string, charge: Charge, now: number = Date.
       throw new ChargeModeOff()
     }
     const charges = chargesToWatch([...current.record.charges, charge], now)
-    await writeIn({ ...current.record, charges })
+    await writeIn({ ...current.record, charges, showing: charge.invoice })
     return charges
   })
 }
+
+const sameInvoice = (a: string | null, b: string): boolean => a !== null && a.toLowerCase() === b.toLowerCase()
 
 /**
  * Forgets a charge once it shows as paid, so a restart never shows it again. A file of another wallet,
@@ -168,11 +177,26 @@ export function dropCharge(walletId: string, invoice: string): Promise<void> {
     if (current.kind !== 'on' || current.record.walletId !== walletId) {
       return
     }
-    const wanted = invoice.toLowerCase()
-    const charges = current.record.charges.filter(charge => charge.invoice.toLowerCase() !== wanted)
-    if (charges.length !== current.record.charges.length) {
-      await writeIn({ ...current.record, charges })
+    const charges = current.record.charges.filter(charge => !sameInvoice(charge.invoice, invoice))
+    const showing = sameInvoice(current.record.showing, invoice) ? null : current.record.showing
+    if (charges.length !== current.record.charges.length || showing !== current.record.showing) {
+      await writeIn({ ...current.record, charges, showing })
     }
+  })
+}
+
+/**
+ * Takes the code off screen, as Cancel and New charge do, so a restart opens on the keypad. The charge
+ * stays watched, since a payment that already left for it still lands. A file of another wallet, or no
+ * file, is left as it is.
+ */
+export function setAsideCharge(walletId: string): Promise<void> {
+  return serial(async () => {
+    const current = await readIn()
+    if (current.kind !== 'on' || current.record.walletId !== walletId || current.record.showing === null) {
+      return
+    }
+    await writeIn({ ...current.record, showing: null })
   })
 }
 

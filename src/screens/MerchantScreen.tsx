@@ -37,7 +37,7 @@ import {
   type ChargeUnit,
   type KeypadKey,
 } from '../wallet/merchant'
-import { dropCharge, noteCharge, readChargeMode } from '../wallet/merchantMode'
+import { dropCharge, noteCharge, readChargeMode, setAsideCharge } from '../wallet/merchantMode'
 import {
   SYNC_WAIT_MS,
   connectActiveSpark,
@@ -134,6 +134,8 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
   // The charges this run still watches, oldest first, with those of the file it found at mount.
   const watched = useRef<Charge[]>([])
   const fileRead = useRef(false)
+  // The invoice of the code the file says was on screen, the one a restart draws again.
+  const showingAtMount = useRef<string | null>(null)
 
   const noRate = rate.kind === 'none'
   const unit = useMemo<ChargeUnit | null>(
@@ -145,10 +147,10 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
     if (!alive.current || !fileRead.current || phaseNow.current.kind !== 'restoring') {
       return
     }
-    const newest = watched.current[watched.current.length - 1]
+    const shown = watched.current.find(c => c.invoice === showingAtMount.current)
     show(
-      newest !== undefined && !hasExpired(newest, Date.now())
-        ? { kind: 'code', charge: newest }
+      shown !== undefined && !hasExpired(shown, Date.now())
+        ? { kind: 'code', charge: shown }
         : { kind: 'keypad', failed: false },
     )
   }, [show])
@@ -216,6 +218,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
       .then(read => {
         if (read.kind === 'on' && read.record.walletId === walletId) {
           watched.current = chargesToWatch(read.record.charges, Date.now())
+          showingAtMount.current = read.record.showing
         }
       })
       .catch((err: unknown) => console.warn(`charge mode file not read: ${(err as Error)?.message ?? String(err)}`))
@@ -359,6 +362,9 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
       setTyped('')
     }
     show({ kind: 'keypad', failed: false })
+    setAsideCharge(walletId).catch((err: unknown) =>
+      console.warn(`code not set aside: ${(err as Error)?.message ?? String(err)}`),
+    )
   }
 
   const header = (
@@ -407,7 +413,11 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
         <Screen
           layout="padded"
           contentStyle={styles.paidBody}
-          footer={<GradientButton label={t('merchant.newCharge')} onPress={() => toKeypad(true)} />}>
+          footer={
+            <View style={styles.footer}>
+              <GradientButton label={t('merchant.newCharge')} onPress={() => toKeypad(true)} />
+            </View>
+          }>
           <SuccessMark />
           <View style={styles.paidFigures}>
             <ScreenTitle centered title={t('merchant.paid')} />
@@ -597,8 +607,10 @@ const styles = StyleSheet.create({
     gap: space.sm,
     marginTop: space.sm,
   },
+  // Screen's footer spans the screen's width, so the footer pads its own action.
   footer: {
     gap: space.md,
+    padding: space.xl,
   },
   paidBody: {
     flex: 1,

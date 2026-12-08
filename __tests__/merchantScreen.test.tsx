@@ -329,6 +329,19 @@ describe('a restart in the middle of a sale', () => {
     expect(qr()).toEqual([])
   })
 
+  test('a code cancelled before the restart is not drawn again, and its payment still shows Paid', async () => {
+    await mount()
+    await chargeTwentyOne('lnbc1cancelled')
+    await press(t('common.cancel'))
+    await settle()
+    await ReactTestRenderer.act(async () => tree?.unmount())
+    await mount()
+    expect(qr()).toEqual([])
+    expect(has(t('merchant.charge'))).toBe(true)
+    await hear(completed('lnbc1cancelled'))
+    expect(has(t('merchant.paid'))).toBe(true)
+  })
+
   test('an expired code is not drawn again, and its payment still shows Paid', async () => {
     await noteCharge('b1bd', newCharge('lnbc1old', 7852, null, NOW), NOW)
     wall = NOW + CHARGE_EXPIRY_SECS * 1000 + 1

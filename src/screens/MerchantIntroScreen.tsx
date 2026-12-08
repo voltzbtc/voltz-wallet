@@ -81,16 +81,15 @@ export function MerchantIntroScreen(): React.JSX.Element {
       scroll
       layout="padded"
       footer={
-        held ? (
-          <Notice>
-            <Txt role="caption">{t('merchant.exitHeld')}</Txt>
-          </Notice>
-        ) : (
-          <View style={styles.footer}>
-            {failed && <ErrorBox message={t('merchant.startFailed')} />}
+        <View style={styles.footer}>
+          {held ? (
+            <Notice>
+              <Txt role="caption">{t('merchant.exitHeld')}</Txt>
+            </Notice>
+          ) : (
             <GradientButton label={t('merchant.start')} disabled={held !== false} loading={starting} onPress={start} />
-          </View>
-        )
+          )}
+        </View>
       }>
       <ScreenTitle title={t('merchant.introTitle')} subtitle={t('merchant.introBody')} />
       <Card padding="inset">
@@ -106,6 +105,7 @@ export function MerchantIntroScreen(): React.JSX.Element {
       <Txt role="caption" tone="muted" style={styles.tip}>
         {t(Platform.OS === 'ios' ? 'merchant.introPinIos' : 'merchant.introPinAndroid')}
       </Txt>
+      {failed && <ErrorBox message={t('merchant.startFailed')} style={styles.error} />}
     </Screen>
   )
 }
@@ -118,7 +118,11 @@ const styles = StyleSheet.create({
   tip: {
     marginTop: space.sm,
   },
+  error: {
+    marginTop: space.lg,
+  },
+  // Screen's footer spans the screen's width, so the footer pads its own action.
   footer: {
-    gap: space.md,
+    padding: space.xl,
   },
 })
