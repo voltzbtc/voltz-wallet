@@ -3,6 +3,7 @@ package app.usevoltz.privacy
 import android.app.Activity
 import android.app.Dialog
 import android.content.Context
+import android.content.res.Configuration
 import android.content.res.Resources
 import android.graphics.Color
 import android.graphics.Outline
@@ -27,6 +28,7 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.core.view.WindowInsetsControllerCompat
 import app.usevoltz.R
 import com.facebook.react.bridge.Promise
 
@@ -75,6 +77,7 @@ internal object PrivacyCover {
   // Main thread only.
   private var overlay: View? = null
   private var dialog: Dialog? = null
+  private var dialogView: View? = null
   private var dialogActivity: Activity? = null
   private var backCallback: OnBackPressedCallback? = null
   private var backActivity: Activity? = null
@@ -361,6 +364,7 @@ internal object PrivacyCover {
       (sink.parent as? ViewGroup)?.removeView(sink)
       decor.addView(sink, FrameLayout.LayoutParams(MATCH, MATCH))
     }
+    sink.setBackgroundColor(ground(activity))
     sink.bringToFront()
     sink.visibility = View.VISIBLE
     showDialog(activity)
@@ -402,8 +406,7 @@ internal object PrivacyCover {
         clipToOutline = true
       }
     return FrameLayout(activity).apply {
-      // colors.background in src/theme.ts.
-      setBackgroundColor(Color.BLACK)
+      setBackgroundColor(ground(activity))
       isClickable = true
       isFocusable = true
       isFocusableInTouchMode = true
@@ -423,7 +426,7 @@ internal object PrivacyCover {
           // Not cancelable, so Back while it is up does nothing.
           setCancelable(false)
           setCanceledOnTouchOutside(false)
-          setContentView(coverView(activity), ViewGroup.LayoutParams(MATCH, MATCH))
+          setContentView(coverView(activity).also { dialogView = it }, ViewGroup.LayoutParams(MATCH, MATCH))
           window?.apply {
             setWindowAnimations(0)
             setLayout(MATCH, MATCH)
@@ -433,10 +436,6 @@ internal object PrivacyCover {
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                 WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS,
             )
-            @Suppress("DEPRECATION")
-            statusBarColor = Color.BLACK
-            @Suppress("DEPRECATION")
-            navigationBarColor = Color.BLACK
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
               attributes =
                 attributes.apply {
@@ -451,6 +450,7 @@ internal object PrivacyCover {
     if (cover.isShowing) {
       return
     }
+    paintDialog(activity, cover)
     try {
       cover.show()
     } catch (error: RuntimeException) {
@@ -459,9 +459,38 @@ internal object PrivacyCover {
     }
   }
 
+  // colors.background in src/theme.ts, of the theme the app is in. The app hands its choice to the night
+  // mode (Appearance.setColorScheme in src/wallet/appearance.ts), and React Native reads dark the same
+  // way (UiModeUtils.isDarkMode), so the cover matches the screen it hides.
+  private fun ground(activity: Activity): Int =
+    if ((activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+      Configuration.UI_MODE_NIGHT_YES
+    ) {
+      Color.BLACK
+    } else {
+      Color.WHITE
+    }
+
+  // On every show, since the Dialog is kept and the theme may have changed since it was made.
+  private fun paintDialog(activity: Activity, cover: Dialog) {
+    val ground = ground(activity)
+    dialogView?.setBackgroundColor(ground)
+    cover.window?.apply {
+      @Suppress("DEPRECATION")
+      statusBarColor = ground
+      @Suppress("DEPRECATION")
+      navigationBarColor = ground
+      WindowInsetsControllerCompat(this, decorView).apply {
+        isAppearanceLightStatusBars = ground == Color.WHITE
+        isAppearanceLightNavigationBars = ground == Color.WHITE
+      }
+    }
+  }
+
   private fun dismissDialog() {
     val cover = dialog ?: return
     dialog = null
+    dialogView = null
     dialogActivity = null
     try {
       if (cover.isShowing) {

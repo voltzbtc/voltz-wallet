@@ -1,10 +1,13 @@
 package app.usevoltz
 
 import android.content.Intent
+import android.content.res.Configuration
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.view.WindowManager
+import androidx.core.view.WindowInsetsControllerCompat
 import app.usevoltz.privacy.PrivacyCover
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate
@@ -67,6 +70,30 @@ class MainActivity : ReactActivity() {
   override fun onDestroy() {
     PrivacyCover.release(this)
     super.onDestroy()
+  }
+
+  // React Native sets the navigation bar's buttons light or dark once, from the night mode the window
+  // was created in (WindowUtil.enableEdgeToEdge). The app's appearance reaches the night mode through
+  // Appearance.setColorScheme without recreating the activity, since configChanges holds uiMode, so the
+  // buttons follow it here as enableEdgeToEdge would have set them. The status bar's icons follow the
+  // StatusBar component in JS.
+  override fun onConfigurationChanged(newConfig: Configuration) {
+    super.onConfigurationChanged(newConfig)
+    val dark = (newConfig.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+    val bars = WindowInsetsControllerCompat(window, window.decorView)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+      if (window.isNavigationBarContrastEnforced) {
+        bars.isAppearanceLightNavigationBars = !dark
+      }
+    } else {
+      val light = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !dark
+      // The scrims React Native draws below API 29 (WindowUtil.LightNavigationBarColor and
+      // DarkNavigationBarColor), which are internal to it.
+      @Suppress("DEPRECATION")
+      window.navigationBarColor =
+        if (light) Color.argb(0xe6, 0xff, 0xff, 0xff) else Color.argb(0x80, 0x1b, 0x1b, 0x1b)
+      bars.isAppearanceLightNavigationBars = light
+    }
   }
 
   /**
