@@ -151,6 +151,7 @@ import {
   ReceiveHeldByExit,
   SparkNameReadTimeout,
   SpendHeldByExit,
+  SpendNotNoted,
   StreetCheckNeeded,
   errorKind,
   sdkWords,
@@ -2688,21 +2689,39 @@ async function streetPrecheck(spend: StreetSpend, handle: string): Promise<Stree
 // Lets a send through street protection and notes it in the ledger, in one turn of the guard
 // (admitSend), before the SDK is called. Throws StreetCheckNeeded, with nothing noted and the approval
 // unspent, when the send asks and `approval` is not good for this handle and spend now; a good approval
-// is spent here, so it never approves a second send. A note that cannot be written rejects, and the
-// send never reaches the SDK. `take` runs in the same turn, once the send may go and before the note.
+// is spent here, so it never approves a second send. `take` runs in the same turn, once the send may go
+// and before the note. A note that cannot be written rejects and the send never reaches the SDK; once
+// `take` ran, `giveBack` puts the send back under its handle and the rejection is SpendNotNoted.
 async function passStreet(
   handle: string,
   spend: Spend | null,
   approval: StreetApproval | undefined,
   take?: () => void,
+  giveBack?: () => void,
 ): Promise<void> {
-  const admission = await admitSend({
-    spend,
-    ...(await streetReads(spend)),
-    key: () => streetKey(handle, spend),
-    approval,
-    claim: take,
-  })
+  let taken = false
+  let admission: Awaited<ReturnType<typeof admitSend>>
+  try {
+    admission = await admitSend({
+      spend,
+      ...(await streetReads(spend)),
+      key: () => streetKey(handle, spend),
+      approval,
+      claim:
+        take &&
+        (() => {
+          take()
+          taken = true
+        }),
+    })
+  } catch (cause) {
+    // Past the claim only the note can fail.
+    if (taken) {
+      giveBack?.()
+      throw new SpendNotNoted(cause)
+    }
+    throw cause
+  }
   if (!admission.admitted) {
     throw new StreetCheckNeeded(admission.reason)
   }
@@ -2737,7 +2756,7 @@ function feeOfMethod(method: SendPaymentMethod, onchainSpeed: OnchainSpeed | und
 // it sends, which is how its record lists it; with fees included the amount already holds the fee. A
 // cross-chain send moves `amountIn` in its source's unit, plus the transfer to the provider in sats when
 // the source is sats; from a token the SDK reports the wallet's whole token debit as `amountIn`. With a
-// conversion ahead of it `amountIn` is the provider's invoice in sats: the SDK puts the token debit there
+// conversion ahead of it `amountIn` is the provider's invoice in sats. The SDK puts the token debit there
 // only on a send named in a token that it converts first, which takes conversion options or a token the
 // route does not take (prepare/cross_chain.rs at 0.29.0), and sparkPrepareCrossChainSend passes no
 // options and names USDB only where the route takes it.
@@ -2807,6 +2826,10 @@ async function takePrepared(
         throw new Error('spark send not prepared')
       }
       preparedSends.delete(handle)
+    }, () => {
+      if (!preparedSends.has(handle)) {
+        preparedSends.set(handle, prepared)
+      }
     }),
   )
   return prepared
@@ -3107,6 +3130,10 @@ export async function sparkSendBatch(handle: string, street: StreetOptions = {})
         throw new Error('spark batch not prepared')
       }
       preparedBatches.delete(handle)
+    }, () => {
+      if (!preparedBatches.has(handle)) {
+        preparedBatches.set(handle, batch)
+      }
     }),
   )
   const walletId = batch.walletId
@@ -3379,6 +3406,10 @@ export async function sparkConfirmLnurlPay(
         throw new Error('lnurl-pay not prepared')
       }
       lnurlPayPrepared.delete(handle)
+    }, () => {
+      if (!lnurlPayPrepared.has(handle)) {
+        lnurlPayPrepared.set(handle, prepared)
+      }
     }),
   )
   const walletId = connectedWalletId

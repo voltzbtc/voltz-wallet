@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { classifyWalletError, walletErrorKey } from '../wallet/errors'
+import { SpendNotNoted, classifyWalletError, walletErrorKey } from '../wallet/errors'
 import { AccessibilityInfo, Share, View } from 'react-native'
 import { useRoute, type RouteProp } from '@react-navigation/native'
 import { useTranslation } from 'react-i18next'
@@ -981,6 +981,12 @@ export function UseMyDomainScreen(): React.JSX.Element {
       if (code === 'exitHeld' || code === 'exitHeldUnread' || code === 'streetCheck') {
         await clearPendingPurchase(quote.reference, payer)
         setError(t(walletErrorKey(code)))
+        return
+      }
+      // So is the street ledger note, written before the SDK is called, so one that failed sent nothing.
+      if (err instanceof SpendNotNoted) {
+        await clearPendingPurchase(quote.reference, payer)
+        setError(t('useDomain.payFailed'))
         return
       }
       if (code === 'insufficientFunds' || code === 'selfPayment' || code === 'expiredInvoice') {

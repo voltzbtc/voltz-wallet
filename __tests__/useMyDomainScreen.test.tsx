@@ -16,7 +16,7 @@ import {
 } from '../src/wallet/domainOnboard'
 import { sparkConfirmSend, sparkGetBalanceSat, sparkPrepareSend, sparkSyncedBalanceSat } from '../src/wallet/spark'
 import { formatSats } from '../src/wallet/amount'
-import { SpendHeldByExit, StreetCheckNeeded } from '../src/wallet/errors'
+import { SpendHeldByExit, SpendNotNoted, StreetCheckNeeded } from '../src/wallet/errors'
 import { setDomainFor } from '../src/wallet/lnurlDomainPref'
 import { getActiveWalletId } from '../src/wallet/walletRegistry'
 
@@ -1279,6 +1279,22 @@ describe('money already sent', () => {
     expect(confirm).not.toHaveBeenCalled()
     const shown = texts(tree)
     expect(shown).toContain(i18n.t('errors.streetCheck'))
+    expect(shown).not.toContain('Check again')
+  })
+
+  // Its ledger note is written before the SDK too, so a note that failed dispatched nothing either.
+  it('drops the proof when the street ledger note failed', async () => {
+    ;(sparkConfirmSend as jest.Mock).mockRejectedValueOnce(new SpendNotNoted(new Error('keychain set failed')))
+    const tree = await atThePayment()
+    await ReactTestRenderer.act(async () => {
+      press(tree, 'Pay')
+    })
+    await settle(tree)
+
+    expect(await RNFS.exists(FILE)).toBe(false)
+    expect(confirm).not.toHaveBeenCalled()
+    const shown = texts(tree)
+    expect(shown).toContain(i18n.t('useDomain.payFailed'))
     expect(shown).not.toContain('Check again')
   })
 
