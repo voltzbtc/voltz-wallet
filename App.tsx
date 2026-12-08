@@ -130,6 +130,9 @@ function App(): React.JSX.Element {
   // The stage of the latest render, for a callback held by a screen that may already be gone.
   const stageNow = useRef(stage)
   stageNow.current = stage
+  // The stage an erase started from, so one that does not finish returns there rather than to a lock
+  // that offers the biometric.
+  const erasedFrom = useRef<Stage | null>(null)
   const mail = useSupportMail()
   // Read at boot so the accent opens correct instead of flashing while the SDK connects.
   const [dollarModeInit, setDollarModeInit] = useState(false)
@@ -786,6 +789,7 @@ function App(): React.JSX.Element {
   // The navigator comes down before the erase starts, so no screen kept under the lock reads or
   // connects the wallet whose seed is going, and the generation moves, so no unlock under way lands.
   function eraseStarted() {
+    erasedFrom.current = stageNow.current
     lockGen.current += 1
     setLockSeq(lockGen.current)
     setErasing(true)
@@ -1063,6 +1067,9 @@ function App(): React.JSX.Element {
                 // the boot's failure goes back there, under the sheet and its error.
                 if (forgotReason === 'unreadable') {
                   setStage('bootFailed')
+                } else if (erasedFrom.current === 'merchant') {
+                  // Back to the mode's exit PIN, which asks no biometric, under the sheet and its error.
+                  setStage('merchant')
                 }
               }}
               onErased={() => {

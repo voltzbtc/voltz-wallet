@@ -28,8 +28,12 @@ read (`exitHold.ts`).
 ## When it says Paid
 
 Paid is tied to the invoice on screen. A receive pays a charge only when its record is a completed
-Lightning receive whose invoice is one of the mode's charges (`chargePaidBy` in `src/wallet/merchant.ts`).
-A pending event, a receive of another invoice, or a Spark transfer of the same amount changes nothing.
+Lightning receive whose invoice is one of the mode's charges (`chargePaidBy` in `src/wallet/merchant.ts`),
+and the screen says Paid only when that charge is the code it shows, an expired one included. A pending
+event, a receive of another invoice, or a Spark transfer of the same amount changes nothing. Nor does
+the payment of a code that was cancelled or replaced: another code for the same amount may be up by
+then, and a Paid would be read as the new customer's. That payment is a receive in the wallet's
+history like any other.
 
 The SDK's record of a paid charge names the invoice only when the invoice has no Spark route hint. With
 the hint, a Spark payer pays by a plain transfer whose record is `spark` and holds nothing to tie it
@@ -44,8 +48,12 @@ Paid when it comes back.
 ## Offline and expired
 
 The screen never says a code is unpaid. With the connection stale, the code shows a line saying a
-payment will show when the connection is back. An expired code says it expired and offers a new one;
-a charge cancelled or expired is still watched, and its payment still shows Paid.
+payment will show when the connection is back. An expired code stays on screen, says it expired and
+offers a new one, and its late payment still shows Paid until another code replaces it.
+
+The mode's file names the code on screen, so a restart draws that code again, or Paid when the history
+shows it paid meanwhile. A code cancelled before the restart, or one that expired while the app was
+closed, opens on the keypad.
 
 ## Leaving
 

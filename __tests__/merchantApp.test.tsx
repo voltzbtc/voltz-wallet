@@ -13,6 +13,8 @@ import { routeLightningUrl, setDeeplinkHandler, settleDeeplinkHold } from '../sr
 import { routePushNotification, setPushHandler } from '../src/wallet/pushRoute'
 import { disconnectSpark } from '../src/wallet/spark'
 import { setSession } from '../src/wallet/session'
+import * as biometrics from '../src/wallet/biometrics'
+import * as walletModule from '../src/wallet/wallet'
 
 jest.mock('react-native/Libraries/Utilities/BackHandler', () =>
   jest.requireActual('react-native/Libraries/Utilities/BackHandler.android'),
@@ -319,6 +321,25 @@ describe('the exit (I2)', () => {
     await pressId(tree, 'charge-exit')
     await pressLabel(tree, i18n.t('pin.forgot'))
     expect(allText(tree)).toContain(i18n.t('pin.forgotBody'))
+  })
+
+  test('an erase from the mode that does not finish goes back to the exit PIN, never the lock', async () => {
+    const check = jest.spyOn(biometrics, 'passesDeviceCheck').mockResolvedValue(true)
+    const erase = jest.spyOn(walletModule, 'eraseAllWallets').mockRejectedValue(new Error('keychain'))
+    try {
+      const tree = await bootIntoMode()
+      await pressId(tree, 'charge-exit')
+      await pressLabel(tree, i18n.t('pin.forgot'))
+      await pressLabel(tree, i18n.t('pin.forgotErase'))
+
+      expect(erase).toHaveBeenCalled()
+      expect(tree.root.findAllByProps({ testID: 'merchant-exit' }).length).toBeGreaterThan(0)
+      expect(pins(tree).map(gate => gate.props.biometrics)).toEqual([false])
+      expect(allText(tree)).toContain(i18n.t('common.retry'))
+    } finally {
+      check.mockRestore()
+      erase.mockRestore()
+    }
   })
 })
 

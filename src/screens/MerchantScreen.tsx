@@ -165,6 +165,16 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
       dropCharge(walletId, paid.invoice).catch((err: unknown) =>
         console.warn(`paid charge not forgotten: ${(err as Error)?.message ?? String(err)}`),
       )
+      // Paid speaks of the code on screen. A code cancelled or replaced may be paid while another is
+      // up for the same amount, and a Paid then would be read as the new customer's; that payment is
+      // a receive in the wallet's history like any other.
+      const current = phaseNow.current
+      const onScreen =
+        (current.kind === 'code' && current.charge.invoice === paid.invoice) ||
+        (current.kind === 'restoring' && paid.invoice === showingAtMount.current)
+      if (!onScreen) {
+        return
+      }
       createSeq.current += 1
       show({ kind: 'paid', charge: paid })
     },

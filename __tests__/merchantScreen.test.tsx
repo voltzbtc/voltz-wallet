@@ -252,12 +252,22 @@ describe('Paid (I3)', () => {
     expect(spark.sparkFindChargeRecords).toHaveBeenCalledWith(Math.floor(NOW / 1000))
   })
 
-  test('a code cancelled, or left for a new one, still shows Paid when it lands', async () => {
+  test('a payment of a code no longer on screen never takes it, the keypad or another code', async () => {
     await mount()
     await chargeTwentyOne('lnbc1first')
     await press(t('common.cancel'))
-    expect(qr()).toEqual([])
     await hear(completed('lnbc1first'))
+    expect(has(t('merchant.paid'))).toBe(false)
+    expect(has(t('merchant.charge'))).toBe(true)
+
+    await chargeTwentyOne('lnbc1second')
+    await press(t('common.cancel'))
+    await chargeTwentyOne('lnbc1third')
+    await hear(completed('lnbc1second'))
+    expect(has(t('merchant.paid'))).toBe(false)
+    expect(qr()).toEqual(['lnbc1third'])
+
+    await hear(completed('lnbc1third'))
     expect(has(t('merchant.paid'))).toBe(true)
   })
 
@@ -310,6 +320,11 @@ describe('time and the connection (I7)', () => {
     await press(t('merchant.again'))
     expect(spark.sparkCreateCharge).toHaveBeenLastCalledWith(7852)
     expect(qr()).toEqual(['lnbc1again'])
+
+    // The code it replaced is no longer on screen, so its late payment leaves the new one up.
+    await hear(completed('lnbc78520n1shown'))
+    expect(has(t('merchant.paid'))).toBe(false)
+    expect(qr()).toEqual(['lnbc1again'])
   })
 }, )
 
@@ -329,7 +344,7 @@ describe('a restart in the middle of a sale', () => {
     expect(qr()).toEqual([])
   })
 
-  test('a code cancelled before the restart is not drawn again, and its payment still shows Paid', async () => {
+  test('a code cancelled before the restart is not drawn again, nor Paid for it', async () => {
     await mount()
     await chargeTwentyOne('lnbc1cancelled')
     await press(t('common.cancel'))
@@ -339,16 +354,16 @@ describe('a restart in the middle of a sale', () => {
     expect(qr()).toEqual([])
     expect(has(t('merchant.charge'))).toBe(true)
     await hear(completed('lnbc1cancelled'))
-    expect(has(t('merchant.paid'))).toBe(true)
+    expect(has(t('merchant.paid'))).toBe(false)
   })
 
-  test('an expired code is not drawn again, and its payment still shows Paid', async () => {
+  test('an expired code is not drawn again, nor Paid for it once the keypad is up', async () => {
     await noteCharge('b1bd', newCharge('lnbc1old', 7852, null, NOW), NOW)
     wall = NOW + CHARGE_EXPIRY_SECS * 1000 + 1
     await mount()
     expect(qr()).toEqual([])
     await hear(completed('lnbc1old'))
-    expect(has(t('merchant.paid'))).toBe(true)
+    expect(has(t('merchant.paid'))).toBe(false)
   })
 })
 

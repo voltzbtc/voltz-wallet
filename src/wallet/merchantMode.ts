@@ -187,8 +187,8 @@ export function dropCharge(walletId: string, invoice: string): Promise<void> {
 
 /**
  * Takes the code off screen, as Cancel and New charge do, so a restart opens on the keypad. The charge
- * stays watched, since a payment that already left for it still lands. A file of another wallet, or no
- * file, is left as it is.
+ * stays listed until it is paid or ages out, though the screen never says Paid for a code it no longer
+ * shows. A file of another wallet, or no file, is left as it is.
  */
 export function setAsideCharge(walletId: string): Promise<void> {
   return serial(async () => {
