@@ -197,6 +197,27 @@ describe('typing and charging (I4)', () => {
     expect(spark.sparkCreateCharge).toHaveBeenCalledWith(7852)
   })
 
+  test('a price missing at the start is asked again, and the keypad turns to the currency from nothing', async () => {
+    // Only the interval is faked, since the helpers wait on real timeouts.
+    jest.useFakeTimers({ doNotFake: ['setTimeout', 'clearTimeout', 'setImmediate', 'nextTick', 'queueMicrotask', 'Date'] })
+    try {
+      mockSdk.rates = [null, 300_000]
+      await mount()
+      expect(has(t('merchant.noRate', { currency: 'BRL' }))).toBe(true)
+      await keys('7', '8')
+      await ReactTestRenderer.act(async () => {
+        jest.advanceTimersByTime(30_000)
+      })
+      await settle()
+      expect(has(t('merchant.noRate', { currency: 'BRL' }))).toBe(false)
+      // Seventy-eight sats are not seventy-eight reais.
+      expect(has('R$ 78')).toBe(false)
+      expect(has('R$ 0')).toBe(true)
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
   test('a price lost at the press turns the keypad to sats and charges nothing', async () => {
     mockSdk.rates = [267_445.65339, new Error('offline')]
     await mount()

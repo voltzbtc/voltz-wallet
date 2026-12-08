@@ -56,6 +56,9 @@ import {
 const READ_LIMIT_MS = SYNC_WAIT_MS
 const CREATE_LIMIT_MS = 20_000
 const TICK_MS = 1000
+// How often a rate that did not answer is asked again, so a start with no price does not keep the
+// keypad in sats until the mode is left.
+const RATE_RETRY_MS = 30_000
 
 type Rate = { kind: 'reading' } | { kind: 'known'; value: number } | { kind: 'none' }
 
@@ -142,6 +145,13 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
     () => (currency === null ? null : noRate ? { kind: 'sats' } : { kind: 'fiat', currency }),
     [currency, noRate],
   )
+  const rateNow = useRef(rate)
+  rateNow.current = rate
+  // Digits typed in one unit are another amount in the next, so a change of unit starts the amount over.
+  const unitKey = unit === null ? null : unit.kind === 'fiat' ? unit.currency : 'sats'
+  useEffect(() => {
+    setTyped('')
+  }, [unitKey])
 
   const settleRestore = useCallback(() => {
     if (!alive.current || !fileRead.current || phaseNow.current.kind !== 'restoring') {
@@ -278,10 +288,16 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
     )
     // A restart whose sweep never answers still draws, from the file alone.
     const restoreLimit = setTimeout(settleRestore, READ_LIMIT_MS)
+    const rateRetry = setInterval(() => {
+      if (rateNow.current.kind === 'none') {
+        rateOnce()
+      }
+    }, RATE_RETRY_MS)
 
     return () => {
       alive.current = false
       clearTimeout(restoreLimit)
+      clearInterval(rateRetry)
       stopConnected()
       stopSynced()
       stopWatch?.()
