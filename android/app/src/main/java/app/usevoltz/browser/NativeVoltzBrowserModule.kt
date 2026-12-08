@@ -9,11 +9,11 @@ import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.UiThreadUtil
 
-// Opens a partner's https page in a Custom Tab, for src/wallet/browserTab.ts. A Custom Tab is an
-// ACTION_VIEW whose extras carry the session key, null for a tab with no session, which is all
-// androidx.browser's CustomTabsIntent adds for a plain tab (CustomTabsIntent.Builder, EXTRA_SESSION),
-// so the app needs no library for it. A browser without Custom Tabs ignores the extra and opens the
-// page as a normal tab. Nothing is logged and nothing comes back from the page.
+// Opens a partner's https page in a Custom Tab, for src/wallet/browserTab.ts. A browser opens an
+// ACTION_VIEW as a Custom Tab when its extras carry the session key (CustomTabsIntent.EXTRA_SESSION),
+// null for a tab with no session, so the app needs no library for it; the other extras
+// CustomTabsIntent.Builder adds only style the tab. A browser without Custom Tabs ignores the extra
+// and opens the page as a normal tab. Nothing is logged and nothing comes back from the page.
 class NativeVoltzBrowserModule(reactContext: ReactApplicationContext) : NativeVoltzBrowserSpec(reactContext) {
 
   override fun openTab(url: String, promise: Promise) {
@@ -38,6 +38,10 @@ class NativeVoltzBrowserModule(reactContext: ReactApplicationContext) : NativeVo
         promise.resolve(null)
       } catch (error: ActivityNotFoundException) {
         promise.reject(E_NO_BROWSER, "no app opens web pages")
+      } catch (error: Exception) {
+        // A browser that refuses the start (SecurityException from an unexported activity, among
+        // others) is answered as a failed open, never left without an answer.
+        promise.reject(E_NO_BROWSER, "the browser did not open the page")
       }
     }
   }

@@ -19,6 +19,7 @@ import {
 import { answerWithin } from './answerWithin'
 import {
   isWidgetStatement,
+  sparkAddressKey,
   startsAsWidgetStatement,
   widgetLink,
   widgetStatement,
@@ -5551,9 +5552,9 @@ export async function sparkBuyBitcoinUrl(amountSat?: number): Promise<string> {
 // Satsfaction's purchase page, opened with a link the wallet signs: the connected wallet's own Spark
 // address, through the gate every receive meets, and the statement of satsfactionWidget.ts signed by
 // its identity key, compact, which is what Satsfaction checks the address against. One connection
-// answers the address, the identity and the signature, so a switch landing meanwhile signs nothing
-// for another wallet. The statement is checked against the template before the SDK is asked, and the
-// key the SDK answers must be the identity the address carries.
+// answers the address and the signature, so a switch landing meanwhile signs nothing for another
+// wallet. The statement is checked against the template before the SDK is asked, and the key the SDK
+// answers must be the one the address carries.
 export async function sparkSatsfactionLink(
   asset: WidgetAsset | undefined,
   lang: WidgetLang | undefined,
@@ -5563,21 +5564,18 @@ export async function sparkSatsfactionLink(
   if (partnerId === null) {
     throw new Error('satsfaction is not configured')
   }
-  const connection = requireConnection()
   const sdk = await receiverFreeOfExit()
-  if (sdk !== connection.sdk) {
-    throw new Error('spark not connected')
-  }
-  const identity = connection.identity ?? (await identityOf(connection))
   const to = (await sdk.receivePayment({ paymentMethod: new ReceivePaymentMethod.SparkAddress() })).paymentRequest
   const statement = { partnerId, asset, to, ts: Math.floor(nowMs / 1000) }
   const message = widgetStatement(statement)
+  // The one gate of the signature: whatever widgetStatement becomes, nothing else is signed here.
   if (!isWidgetStatement(message)) {
     throw new Error('not the widget statement')
   }
+  const key = sparkAddressKey(to)
   const signed = await sdk.signMessage({ message, compact: true })
-  if (typeof signed.pubkey !== 'string' || signed.pubkey.toLowerCase() !== identity.toLowerCase()) {
-    throw new Error('spark connected as another identity')
+  if (typeof signed.pubkey !== 'string' || signed.pubkey.toLowerCase() !== key) {
+    throw new Error('signed by a key the address does not carry')
   }
   return widgetLink(statement, signed.signature.toLowerCase(), lang)
 }

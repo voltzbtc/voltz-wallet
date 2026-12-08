@@ -1,4 +1,5 @@
-import { distributionFor, getDistribution } from '../src/config'
+import { readFileSync } from 'fs'
+import { distributionFor, getDistribution, getSatsfactionPartnerId } from '../src/config'
 
 declare const global: { __DEV__: boolean }
 
@@ -24,3 +25,13 @@ test.each([undefined, '', 'store', 'Direct', ' direct', 'direct ', 'sats'])(
     expect(distributionFor(value, true)).toBe('store')
   },
 )
+
+// The release workflow runs this file. A release build uses the partner id the source ships, whatever
+// stand-in its .env names (a stand-in only exists in a debug build's .env, which the workflow refuses).
+test('a release build uses the Satsfaction partner id the source ships', () => {
+  const source = readFileSync(`${__dirname}/../src/config.ts`, 'utf8')
+  const shipped = /^const SATSFACTION_PARTNER_ID: string \| null = (?:null|'([A-Za-z0-9_-]+)')$/m.exec(source)
+  expect(shipped).not.toBeNull()
+  global.__DEV__ = false
+  expect(getSatsfactionPartnerId()).toBe(shipped![1] ?? null)
+})

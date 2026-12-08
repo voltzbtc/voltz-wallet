@@ -118,7 +118,7 @@ describe('the providers', () => {
   })
 
   // The line is on screen before the tap that leaves the app: who sells, and whose support answers.
-  // Satsfaction's line names its support, which fits the card's two lines in every language.
+  // Satsfaction's line names its support; that it fits the card's two lines was measured in Figma, not here.
   test('each card says the purchase and its support are the provider\'s', async () => {
     const tree = await render()
     expect(texts(tree)).toContain(

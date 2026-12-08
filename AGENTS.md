@@ -114,8 +114,8 @@ src/
     deviceForget.ts     the one sender of the forgets the gateway is still owed
     ageSignal.ts        the stores' age signal, asked once per launch, kept in memory as a verdict
     storeReview.ts      the store's review card, asked once per wallet after an announced receive
-    satsfactionWidget.ts onRamps.ts   the one statement the wallet signs for Satsfaction's purchase page and
-                        its link, and the providers Buy lists in the phone's region order
+    satsfactionWidget.ts onRamps.ts   the one statement the wallet signs for Satsfaction's purchase
+                        page and its link, and the providers Buy lists in the phone's region order
     browserTab.ts       the Custom Tab bridge's one reader, for a partner's page on Android
     gifts.ts            Bitrefill's address, with nothing that attributes the visit, and the platform that offers it
   hooks/  navigation/  components/  screens/
@@ -466,12 +466,13 @@ Each of these breaks something without breaking the suite.
 - **The wallet signs one statement under `satsfaction-widget:`, compact, and nothing else under it.**
   Satsfaction's purchase page checks a link against the identity key its Spark address carries, so
   `sparkSatsfactionLink` signs only the template of `satsfactionWidget.ts` and `sparkSignMessage`
-  refuses the prefix. Buy lists Satsfaction only once `SATSFACTION_PARTNER_ID` in `src/config.ts` is set, and the app
-  never calls Satsfaction's API. See [docs/satsfaction-widget.md](docs/satsfaction-widget.md).
+  refuses the prefix. Buy lists Satsfaction only once `SATSFACTION_PARTNER_ID` in `src/config.ts` is
+  set, and the app never calls Satsfaction's API. See [docs/satsfaction-widget.md](docs/satsfaction-widget.md).
 - **The SDK refuses to sign a message that starts with `breez-lnurl:`.** That namespace is reserved,
   and `signMessage` fails with `InvalidInput` before any request is made. Every statement the app
   signs uses its own `voltz-<purpose>:v<n>` prefix (`voltz-domain:v1`, `voltz-push:v4`), which also
-  keeps those signatures from being replayed against the LNURL server. See
+  keeps those signatures from being replayed against the LNURL server, except Satsfaction's one
+  statement, whose prefix is Satsfaction's. See
   [docs/breez-sdk-binding.md](docs/breez-sdk-binding.md).
 - **The SDK gives the current price, not a history.** `listFiatRates()` returns one rate per
   currency. The chart takes its shape from Kraken's keyless OHLC endpoint and is rescaled to end on

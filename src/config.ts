@@ -5,6 +5,7 @@ import {
   SATSFACTION_PARTNER_ID_DEV,
   VOLTZ_DISTRIBUTION,
 } from '@env'
+import { PARTNER_ID } from './wallet/satsfactionWidget'
 
 // The react-native-dotenv babel plugin resolves '@env' at build time, so importing
 // '@env' directly bakes the value into the bundle and makes it impossible to
@@ -47,13 +48,14 @@ export function getDistribution(): Distribution {
 const SATSFACTION_PARTNER_ID: string | null = null
 
 // A development build may name a stand-in id in .env (SATSFACTION_PARTNER_ID_DEV), to walk the flow on a
-// device before the real id exists. A release build never reads it, as with VOLTZ_DISTRIBUTION.
+// device before the real id exists. A release build never uses it, as with VOLTZ_DISTRIBUTION, and the
+// release workflow refuses a .env that sets it. A stand-in out of the partner id's shape is none.
 export function satsfactionPartnerIdFor(
   shipped: string | null,
   devValue: string | undefined,
   dev: boolean,
 ): string | null {
-  return dev && devValue ? devValue : shipped
+  return dev && devValue !== undefined && PARTNER_ID.test(devValue) ? devValue : shipped
 }
 
 export function getSatsfactionPartnerId(): string | null {

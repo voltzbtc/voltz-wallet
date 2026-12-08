@@ -10,6 +10,7 @@ import { getSatsfactionPartnerId, satsfactionPartnerIdFor } from '../src/config'
 import { connectSpark, disconnectSpark, sparkSatsfactionLink, sparkSignMessage } from '../src/wallet/spark'
 import {
   isWidgetStatement,
+  sparkAddressKey,
   widgetLang,
   widgetLink,
   widgetStatement,
@@ -66,11 +67,16 @@ const keyIn = (address: string) => bech32m.fromWords(bech32m.decode(address as `
 const verifies = (message: string, signature: string) =>
   secp256k1.verify(hex(signature), sha256(utf8(message)), keyIn(P1.to), { prehash: false })
 const STATEMENT = `satsfaction-widget:v1:wp_p1vector:btc:spark:${P1.to}:${P1.ts}`
+// A plain address of another key, for a wallet whose address and signing key would not match.
+const OTHER_KEY = secp256k1.getPublicKey(sha256(utf8('another throwaway key')), true)
+const OTHER_TO = bech32m.encode('spark', bech32m.toWords(Uint8Array.of(0x0a, 0x21, ...OTHER_KEY)), 1000)
 const SIG = signAsSdk(STATEMENT)
 const SIG_ANY = signAsSdk(`satsfaction-widget:v1:wp_p1vector:*:spark:${P1.to}:${P1.ts}`)
 
 describe('the statement', () => {
-  test('is the template, byte for byte, and a signature in the SDK\'s format over it checks against the address key', () => {
+  // The template is the app's; the signature half writes the SDK's measured format down with noble, so it
+  // documents what Satsfaction checks rather than testing app code.
+  test('is the template, byte for byte, in the format a signature over it checks against the address key', () => {
     for (const asset of ['btc', 'usdb', 'depix', undefined] as const) {
       const message = widgetStatement({ partnerId: 'wp_p1vector', asset, to: P1.to, ts: P1.ts })
       expect(message).toBe(`satsfaction-widget:v1:wp_p1vector:${asset ?? '*'}:spark:${P1.to}:${P1.ts}`)
@@ -131,6 +137,26 @@ describe('the guard', () => {
   })
 })
 
+describe('the key an address carries', () => {
+  test('is the 33-byte key of a plain Spark address, in capitals or not', () => {
+    expect(sparkAddressKey(P1.to)).toBe(P1.pubkey)
+    expect(sparkAddressKey(P1.to.toUpperCase())).toBe(P1.pubkey)
+    expect(sparkAddressKey(OTHER_TO)).toBe(toHex(OTHER_KEY))
+  })
+
+  const payload = (bytes: number[]) => bech32m.encode('spark', bech32m.toWords(Uint8Array.from(bytes)), 1000)
+  test.each([
+    ['an invoice, with fields after the key', payload([0x0a, 0x21, ...KEY, 0x12, 0x01, 0x00])],
+    ['a key field of another length', payload([0x0a, 0x20, ...KEY.slice(1)])],
+    ['another field first', payload([0x12, 0x21, ...KEY])],
+    ['a key that is not compressed', payload([0x0a, 0x21, 0x04, ...KEY.slice(1)])],
+    ['a regtest address', P1.to.replace('spark1', 'sparkrt1')],
+    ['a broken checksum', `${P1.to.slice(0, -1)}${P1.to.endsWith('q') ? 'p' : 'q'}`],
+  ])('is none for %s', (_name, address) => {
+    expect(() => sparkAddressKey(address)).toThrow()
+  })
+})
+
 describe('the link', () => {
   test('carries the signed fields in order in the fragment, lang unsigned before the signature, which is last', () => {
     const statement = { partnerId: 'wp_p1vector', asset: 'btc' as const, to: P1.to, ts: P1.ts }
@@ -151,6 +177,11 @@ describe('the link', () => {
     ['a signature cut short', SIG.slice(0, 126)],
   ])('refuses a signature in %s', (_name, signature) => {
     expect(() => widgetLink({ partnerId: 'wp_p1vector', asset: 'btc', to: P1.to, ts: P1.ts }, signature)).toThrow()
+  })
+
+  test.each([['French', 'fr'], ['a region', 'pt-PT'], ['capitals', 'EN']])('refuses a page language in %s', (_n, lang) => {
+    const statement = { partnerId: 'wp_p1vector', asset: 'btc' as const, to: P1.to, ts: P1.ts }
+    expect(() => widgetLink(statement, SIG, lang as never)).toThrow('language')
   })
 
   test.each([
@@ -216,7 +247,14 @@ describe('signing on the connected wallet', () => {
 
   test('refuses a signature the SDK says another key made', async () => {
     sdk.signMessage.mockResolvedValueOnce({ pubkey: `02${'c'.repeat(64)}`, signature: SIG })
-    await expect(sparkSatsfactionLink('btc', undefined, P1.ts * 1000)).rejects.toThrow('another identity')
+    await expect(sparkSatsfactionLink('btc', undefined, P1.ts * 1000)).rejects.toThrow('does not carry')
+  })
+
+  // Satsfaction checks against the key in the address, so a link whose address carries another key than
+  // the one that signed is refused here rather than at the page.
+  test('refuses an address that carries another key than the one that signed', async () => {
+    sdk.receivePayment.mockResolvedValueOnce({ paymentRequest: OTHER_TO, fee: 0n })
+    await expect(sparkSatsfactionLink(undefined, undefined, P1.ts * 1000)).rejects.toThrow('does not carry')
   })
 
   // An address the SDK answered out of shape would make a statement that is not the template.
@@ -269,7 +307,32 @@ describe('the partner id', () => {
     ['a development build takes the stand-in', null, 'wp_dev', true, 'wp_dev'],
     ['a development build without one keeps the shipped id', 'wp_live', undefined, true, 'wp_live'],
     ['an empty stand-in is none', null, '', true, null],
+    ['a stand-in out of the id\'s shape is none', 'wp_live', 'wp:x', true, 'wp_live'],
   ] as const)('%s', (_name, shipped, dev, isDev, expected) => {
     expect(actual.satsfactionPartnerIdFor(shipped, dev, isDev)).toBe(expected)
   })
+})
+
+// The wallet never calls Satsfaction's API: its host is named in one module, which sends nothing.
+test('Satsfaction is reached only by the link', () => {
+  const fs = jest.requireActual<typeof import('fs')>('fs')
+  const path = jest.requireActual<typeof import('path')>('path')
+  const root = path.join(__dirname, '../src')
+  const files: string[] = []
+  const walk = (dir: string) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name)
+      if (entry.isDirectory()) {
+        walk(full)
+      } else if (/\.(ts|tsx)$/.test(entry.name)) {
+        files.push(full)
+      }
+    }
+  }
+  walk(root)
+  const naming = files.filter(f => fs.readFileSync(f, 'utf8').includes('satsfaction.app'))
+  expect(naming.map(f => path.relative(root, f))).toEqual(['wallet/satsfactionWidget.ts'])
+  const widget = fs.readFileSync(naming[0], 'utf8')
+  expect(widget).not.toMatch(/\bfetch\(|XMLHttpRequest|WebSocket|from '\.\.?\//)
+  expect(files.length).toBeGreaterThan(50)
 })
