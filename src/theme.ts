@@ -7,7 +7,7 @@ import { Platform, StyleSheet } from 'react-native'
 //
 // Both palettes carry the same keys, the type of one is the type of the other, and each key is a
 // variable of the Color and Appearance collections in the app's Figma file, which is where a value
-// changes first. __tests__/themePalettes.test.ts holds the keys and every pair of text and fill to
+// changes first. __tests__/themePalettes.test.tsx holds the keys and every pair of text and fill to
 // WCAG 2.2 AA in both.
 
 const dark = {

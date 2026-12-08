@@ -79,6 +79,7 @@ class MainActivity : ReactActivity() {
   // StatusBar component in JS.
   override fun onConfigurationChanged(newConfig: Configuration) {
     super.onConfigurationChanged(newConfig)
+    PrivacyCover.repaint(this)
     val dark = (newConfig.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
     val bars = WindowInsetsControllerCompat(window, window.decorView)
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

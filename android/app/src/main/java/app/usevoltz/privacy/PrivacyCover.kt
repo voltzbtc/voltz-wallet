@@ -378,6 +378,16 @@ internal object PrivacyCover {
     blockBack(activity)
   }
 
+  // The phone's mode can change while the app is away, which under "Same as system" changes the app's
+  // theme on the return, before the cover comes down. A cover that is up takes the new ground then.
+  fun repaint(activity: Activity) {
+    overlay?.takeIf { it.context === activity && it.visibility == View.VISIBLE }?.setBackgroundColor(ground(activity))
+    val cover = dialog
+    if (cover != null && dialogActivity === activity && cover.isShowing) {
+      paintDialog(activity, cover)
+    }
+  }
+
   private fun dismiss() {
     dismissDialog()
     forgetWindows()
@@ -471,7 +481,8 @@ internal object PrivacyCover {
       Color.WHITE
     }
 
-  // On every show, since the Dialog is kept and the theme may have changed since it was made.
+  // On every show, since the Dialog is kept and the theme may have changed since it was made, and on a
+  // change of the phone's mode while it is up.
   private fun paintDialog(activity: Activity, cover: Dialog) {
     val ground = ground(activity)
     dialogView?.setBackgroundColor(ground)

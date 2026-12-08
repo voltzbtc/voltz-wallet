@@ -362,8 +362,9 @@ material through [`@callstack/liquid-glass`](https://github.com/callstack/liquid
 (`LiquidGlassView`, Fabric and TurboModules, which suits the New Architecture). It is the **same
 material** as the native back button, with real blur and refraction of the content behind.
 
-- **iOS 26 and up** uses `LiquidGlassView` (`effect="regular"`, `interactive`), with `colorScheme`
-  set to the theme in front (`useTheme().name`).
+- **iOS 26 and up** uses `LiquidGlassView` (`effect="regular"`, `interactive`). Nothing in src uses
+  it today; a view that does sets `colorScheme` to the theme in front (`useTheme().name`), never a
+  fixed scheme.
 - **Android and iOS below 26** report `isLiquidGlassSupported` as `false`, and fall back to a fill
   with no line around it: `colors.glass` where there is content behind it, and `colors.surface`
   where it would sit on the plain ground, over which `colors.glass` nearly vanishes. Each palette has

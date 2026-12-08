@@ -755,7 +755,8 @@ function App(): React.JSX.Element {
       <FontScaleProvider>
         <ErrorBoundary>
           <SafeAreaProvider>
-            <StatusBar barStyle={theme.statusBar} backgroundColor={colors.background} />
+            {/* The splash is dark in both themes, so its icons stay light until it is gone. */}
+            <StatusBar barStyle={splashDone ? theme.statusBar : 'light-content'} backgroundColor={colors.background} />
             <Committed mark={switchMark} onCommit={heardDown} />
 
             {stage === 'ready' ? (

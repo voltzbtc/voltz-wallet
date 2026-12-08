@@ -109,7 +109,8 @@ export async function loadAppearance(): Promise<AppearancePref | null> {
   return isAppearancePref(stored) ? stored : null
 }
 
-// Rejects when the file cannot be written, which the Appearance screen says, keeping the choice before.
+// Rejects when the file cannot be written. chooseAppearance applies the choice for the session anyway
+// and warns, as the language does, so the next launch opens on the last choice kept.
 export async function saveAppearance(appearance: AppearancePref): Promise<void> {
   await write({ appearance })
 }

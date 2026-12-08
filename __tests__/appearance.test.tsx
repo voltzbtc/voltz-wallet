@@ -10,6 +10,7 @@ import {
   type AppearancePref,
 } from '../src/wallet/appearance'
 import { AppThemeProvider, useAppearancePref, useTheme } from '../src/hooks/useTheme'
+import * as settings from '../src/wallet/settings'
 
 const FILE = `${RNFS.DocumentDirectoryPath}/settings.json`
 
@@ -147,8 +148,13 @@ describe('the provider at the root', () => {
     expect(await loadAppearancePref()).toBe('dark')
   })
 
+  // The boot's read is held open until the provider has subscribed and the person has picked, and it
+  // then answers the other theme, which must not take the pick back.
   it('lets a choice made before the read answers stand over the read', async () => {
-    await RNFS.writeFile(FILE, JSON.stringify({ appearance: 'light' }), 'utf8')
+    let answer!: (pref: AppearancePref | null) => void
+    const held = jest
+      .spyOn(settings, 'loadAppearance')
+      .mockImplementationOnce(() => new Promise(resolve => (answer = resolve)))
     let tree!: ReactTestRenderer.ReactTestRenderer
     await ReactTestRenderer.act(async () => {
       tree = ReactTestRenderer.create(
@@ -156,9 +162,17 @@ describe('the provider at the root', () => {
           <Probe />
         </AppThemeProvider>,
       )
-      await chooseAppearance('dark')
     })
-    expect(seen.at(-1)).toEqual({ theme: 'dark', pref: 'dark' })
+    expect(held).toHaveBeenCalledTimes(1)
+    await ReactTestRenderer.act(async () => {
+      await chooseAppearance('light')
+    })
+    expect(seen.at(-1)).toEqual({ theme: 'light', pref: 'light' })
+    await ReactTestRenderer.act(async () => {
+      answer('dark')
+    })
+    expect(seen.at(-1)).toEqual({ theme: 'light', pref: 'light' })
+    held.mockRestore()
     ReactTestRenderer.act(() => tree.unmount())
   })
 })

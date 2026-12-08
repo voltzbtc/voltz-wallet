@@ -91,7 +91,7 @@ export function GradientButton({
   const { accent, gradient: accentGradient } = useAccent()
   const reduced = useReduceMotion()
   const spinnerHead = isDanger ? colors.danger : isSecondary ? accent : colors.onPrimary
-  // The black track belongs on the orange; the secondary and danger fills are dark and keep a light one.
+  // The black track belongs on the orange; the secondary and danger fills keep the theme's own track.
   const spinnerTrack = variant === 'primary' ? colors.onPrimaryTrack : colors.spinnerTrack
   // A filled CTA that cannot act yet is absent rather than faded. It keeps its box, so nothing on
   // the screen moves when it turns on, and it leaves touch, focus and screen readers. Loading keeps
