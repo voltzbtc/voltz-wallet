@@ -299,7 +299,7 @@
       "wallet": "지갑",
       "completed": "완료된 결제",
       "leftOut": "제외됨",
-      "pending_other": "대기 중 {{count}}건",
+      "pending_other": "대기 중 {{formatted}}건",
       "body": "어떤 스프레드시트에서도 열리고 Koinly로 가져올 수 있는 CSV 파일입니다. 보내는 곳으로만 갑니다.",
       "action": "CSV 내보내기",
       "stale": "지갑이 아직 동기화되지 않아 내역이 불완전할 수 있습니다. 파일을 만들지 않았습니다.",

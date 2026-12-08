@@ -299,7 +299,7 @@
       "wallet": "ウォレット",
       "completed": "完了した支払い",
       "leftOut": "対象外",
-      "pending_other": "保留中 {{count}} 件",
+      "pending_other": "保留中 {{formatted}} 件",
       "body": "どの表計算ソフトでも開けて Koinly に取り込める CSV ファイルです。送った先にだけ届きます。",
       "action": "CSV をエクスポート",
       "stale": "ウォレットがまだ同期していないため、履歴が欠けている可能性があります。ファイルは作成されていません。",

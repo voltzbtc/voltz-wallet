@@ -299,7 +299,7 @@
       "wallet": "Dompet",
       "completed": "Pembayaran selesai",
       "leftOut": "Tidak disertakan",
-      "pending_other": "{{count}} tertunda",
+      "pending_other": "{{formatted}} tertunda",
       "body": "File CSV yang terbuka di spreadsheet apa pun dan bisa diimpor ke Koinly. File hanya pergi ke tempat yang Anda kirim.",
       "action": "Ekspor CSV",
       "stale": "Dompet belum tersinkron, jadi riwayat mungkin belum lengkap. Tidak ada file yang dibuat.",

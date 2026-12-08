@@ -86,6 +86,14 @@ test('ready: names the wallet, counts the completed payments and the pending one
   expect(text).not.toMatch(/\b2 pending|failed/)
 })
 
+// Both counts are numbers the locale groups, the pending one as the completed one.
+test('the pending count is grouped as the language groups numbers', async () => {
+  const many = Array.from({ length: 1234 }, (_, i) => item(`p${i}`, 'pending'))
+  jest.mocked(sparkReadHistoryForExport).mockResolvedValue({ state: 'read', walletId: 'w_b', items: [item('a', 'complete'), ...many] })
+  const text = shown(await render())
+  expect(text).toContain('1,234 pending')
+})
+
 // A completed conversion leg the SDK has not linked away yet writes no row, since the trade is stated
 // once, on the leg that arrived.
 const unlinkedLeg: HistoryItem = {

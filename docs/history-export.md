@@ -22,7 +22,9 @@ The file leaves the device only where the person sends it.
   (`persist/sqlite.rs` at 0.29.0), so two payments of one second could change places between two pages,
   and paging could read one twice and the other never. A read that fails makes no file.
 - No status filter: `legStatus` can turn an SDK `Completed` leg into failed or pending, so the rows are
-  mapped as the list maps them (conversion notes and payment notes included) and the CSV layer decides.
+  mapped as the list maps them, with conversion notes and payment notes, and the CSV layer decides. The
+  export reads the payment notes on its own: a read the platform refuses makes no file, where the list
+  would show its rows without notes.
 
 ## The file
 

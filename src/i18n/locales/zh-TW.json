@@ -299,7 +299,7 @@
       "wallet": "錢包",
       "completed": "已完成的付款",
       "leftOut": "未納入",
-      "pending_other": "{{count}} 筆待處理",
+      "pending_other": "{{formatted}} 筆待處理",
       "body": "一個可在任何試算表中開啟並匯入 Koinly 的 CSV 檔案。它只會送到你傳送的地方。",
       "action": "匯出 CSV",
       "stale": "錢包尚未同步，紀錄可能不完整。未產生檔案。",

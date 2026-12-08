@@ -299,7 +299,7 @@
       "wallet": "钱包",
       "completed": "已完成的付款",
       "leftOut": "未包含",
-      "pending_other": "{{count}} 笔待处理",
+      "pending_other": "{{formatted}} 笔待处理",
       "body": "一个可在任何电子表格中打开并导入 Koinly 的 CSV 文件。它只会去往你发送的地方。",
       "action": "导出 CSV",
       "stale": "钱包尚未同步，记录可能不完整。未生成文件。",

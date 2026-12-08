@@ -162,7 +162,12 @@ export function HistoryExportSheet({ visible, onClose }: Props): React.JSX.Eleme
             {phase === 'reading' ? (
               <Skeleton width={64} height={font.leading.base} borderRadius={radius.full} />
             ) : (
-              <Txt role="bodyStrong">{t('history.export.pending', { count: pending })}</Txt>
+              <Txt role="bodyStrong">
+                {t('history.export.pending', {
+                  count: pending,
+                  formatted: new Intl.NumberFormat(i18n.language).format(pending),
+                })}
+              </Txt>
             )}
           </FigureRow>
         )}

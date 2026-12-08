@@ -299,7 +299,7 @@
       "wallet": "Ví",
       "completed": "Thanh toán đã hoàn tất",
       "leftOut": "Không bao gồm",
-      "pending_other": "{{count}} đang chờ",
+      "pending_other": "{{formatted}} đang chờ",
       "body": "Một tệp CSV mở được trong mọi bảng tính và nhập được vào Koinly. Tệp chỉ đến nơi bạn gửi.",
       "action": "Xuất CSV",
       "stale": "Ví chưa đồng bộ nên lịch sử có thể chưa đầy đủ. Chưa tạo tệp nào.",
