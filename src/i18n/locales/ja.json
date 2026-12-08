@@ -211,7 +211,7 @@
     "methodPix": "Pix · ブラジル",
     "methodCard": "カード · 多くの国",
     "leaving": "購入とサポートは{{provider}}です。",
-    "leavingAt": "購入とサポートは{{provider}}です。{{support}}",
+    "leavingAt": "購入とサポートは{{provider}}です（{{support}}）。",
     "failed": "購入を開けませんでした。"
   },
   "gifts": {

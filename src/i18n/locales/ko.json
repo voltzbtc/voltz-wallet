@@ -211,7 +211,7 @@
     "methodPix": "Pix · 브라질",
     "methodCard": "카드 · 여러 국가",
     "leaving": "구매와 지원은 {{provider}} 담당입니다.",
-    "leavingAt": "구매와 지원은 {{provider}} 담당입니다. {{support}}",
+    "leavingAt": "구매와 지원은 {{provider}} 담당입니다({{support}}).",
     "failed": "구매를 열 수 없습니다."
   },
   "gifts": {

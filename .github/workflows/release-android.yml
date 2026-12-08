@@ -106,6 +106,9 @@ jobs:
           for k in storeFile storePassword keyAlias keyPassword; do grep -qE "^$k=.+" android/keystore.properties; done
           grep -qE '^(BREEZ_SPARK_API_KEY|BREEZ_API_KEY)=.+' .env
           grep -qE '^BREEZ_LNURL_DOMAIN=.+' .env
+          # A debug build's stand-in partner id would be inlined into the bundle unused, and the
+          # reproducible build's .env (docs/reproducible-build.md) leaves it unset.
+          ! grep -qE '^SATSFACTION_PARTNER_ID_DEV=.+' .env
           ! cmp -s android/app/google-services.json android/app/google-services.example.json
           node -e "const j=require('./android/app/google-services.json'); if (!j.client.some(c => c.client_info.android_client_info.package_name === 'app.usevoltz')) process.exit(1)"
 
