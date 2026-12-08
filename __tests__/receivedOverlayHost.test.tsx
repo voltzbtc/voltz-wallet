@@ -243,7 +243,7 @@ test('calls onDismiss (to leave the Receive screen) once the overlay closes', as
   expect(joined(tree)).not.toContain('overlay')
 })
 
-// A token's raw amount is its base units: without the asset, 10 USDB reads as 10,000,000 sats, and
+// A token's raw amount is its base units: without the asset, 10 USDB reads as 10,000,000 sats, and
 // the fiat line prices those "sats" at US$ 50,000.
 test('a token receive is shown in its own unit, with no sats fiat line', async () => {
   const tree = await mountAndConnect()
@@ -265,7 +265,7 @@ test('a token receive is shown in its own unit, with no sats fiat line', async (
   expect(text).not.toMatch(/(?<!R)\$\d/)
 })
 
-// Rounding to cents would land a sub-cent receive on "0 USDB", a figure the payment never had.
+// Rounding to cents would land a sub-cent receive on "0 USDB", a figure the payment never had.
 test('a token receive lands on its exact amount, however many places it carries', async () => {
   const tree = await mountAndConnect()
   const onUpdate = jest.mocked(sparkSubscribeToReceives).mock.calls.at(-1)![0]
@@ -406,7 +406,7 @@ describe('on a dollar wallet', () => {
     const shown = await received(12_300)
 
     expect(shown).toContain('shown:≈ $12.30')
-    expect(shown).toContain('beneath:12\u00A0300 sats')
+    expect(shown).toContain('beneath:12\u00A0300 sats')
     expect(shown).not.toMatch(/USDB|convert/i)
   })
 
@@ -460,7 +460,7 @@ describe('on a dollar wallet', () => {
 // The EUR case configures the module-level fiat registry and nothing earlier in the file does, so this
 // block stays last and the case starts from the bare-code state of a fresh process.
 describe('display currency', () => {
-  // A device in Brazil, so the region default (BRL) and the saved choice differ. Rates put 2,000 sats
+  // A device in Brazil, so the region default (BRL) and the saved choice differ. Rates put 2,000 sats
   // at R$ 11.00 and € 1.80. Only the coins asked for are answered, as sparkGetFiatRates does.
   const RATES: Record<string, number> = { BRL: 550_000, EUR: 90_000 }
   beforeEach(() => {

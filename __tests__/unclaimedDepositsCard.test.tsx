@@ -134,8 +134,8 @@ describe('what the card offers by stage', () => {
   // A sum over both would read as money to receive, and accepting would claim the losing one too.
   test('a losing deposit is not hidden behind a good one in the sum', async () => {
     const tree = await mountWith([priced, costly])
-    expect(texts(tree).join(' ')).toContain(`You receive at least ${formatSats(49_000)} sats`)
-    expect(texts(tree).join(' ')).toContain(`Network fee to receive now: ${formatSats(1_000)} sats`)
+    expect(texts(tree).join(' ')).toContain(`You receive at least ${formatSats(49_000)} sats`)
+    expect(texts(tree).join(' ')).toContain(`Network fee to receive now: ${formatSats(1_000)} sats`)
 
     await pressBtn(tree, 'Accept the fee and receive')
     expect(sparkClaimDeposit).toHaveBeenCalledTimes(1)
@@ -144,8 +144,8 @@ describe('what the card offers by stage', () => {
 
   test('"at least" counts only what carries a quote', async () => {
     const tree = await mountWith([mature, priced])
-    expect(texts(tree).join(' ')).toContain(`${formatSats(50_000)} sats ready to receive`)
-    expect(texts(tree).join(' ')).toContain(`You receive at least ${formatSats(49_000)} sats`)
+    expect(texts(tree).join(' ')).toContain(`${formatSats(50_000)} sats ready to receive`)
+    expect(texts(tree).join(' ')).toContain(`You receive at least ${formatSats(49_000)} sats`)
   })
 
   test('a deposit too small to claim says how much and why, offering only its detail', async () => {
@@ -240,7 +240,7 @@ describe('money on its way', () => {
     const tree = await render()
 
     const shown = texts(tree).join(' ')
-    expect(shown).toContain(`≈ ${formatSats(42_000)} sats arriving`)
+    expect(shown).toContain(`≈ ${formatSats(42_000)} sats arriving`)
     expect(shown).not.toMatch(/received|deposit/i)
     expect(tree.root.findAllByType(GradientButton)).toHaveLength(0)
     // The one pressable, found once per layer it passes its role through, is the summary.
@@ -250,7 +250,7 @@ describe('money on its way', () => {
     expect(pressable.every(n => n.props.accessibilityHint === hint)).toBe(true)
     // A screen reader hears what the summary shows, title and figure, not the title alone.
     expect(pressable[0].props.accessibilityLabel).toContain(i18n.t('deposits.title'))
-    expect(pressable[0].props.accessibilityLabel).toContain(`≈ ${formatSats(42_000)} sats arriving`)
+    expect(pressable[0].props.accessibilityLabel).toContain(`≈ ${formatSats(42_000)} sats arriving`)
   })
 
   describe('its detail', () => {
@@ -277,7 +277,7 @@ describe('money on its way', () => {
       expect(detail(tree).props.deposits).toEqual([onChain])
       const shown = detail(tree).findAllByType(Text).map(n => String(n.props.children))
       expect(shown).toContain(i18n.t('history.detail.txid'))
-      expect(shown).toContain(`≈ ${formatSats(42_000)} sats`)
+      expect(shown).toContain(`≈ ${formatSats(42_000)} sats`)
     })
 
     test('a hidden balance hides the figure in the detail too', async () => {
@@ -339,7 +339,7 @@ describe('money on its way', () => {
 
       await ReactTestRenderer.act(async () => tree.update(<UnclaimedDepositsCard refreshKey={2} />))
       await settle()
-      expect(texts(tree).join(' ')).toContain(`≈ ${formatSats(42_000)} sats arriving`)
+      expect(texts(tree).join(' ')).toContain(`≈ ${formatSats(42_000)} sats arriving`)
       expect(detail(tree).props.deposits).toEqual([])
     })
 
@@ -773,8 +773,8 @@ test('a deposit refused on price shows the quoted fee and claims with it', async
   const tree = await render()
 
   const shown = texts(tree).join(' ')
-  expect(shown).toContain(`Network fee to receive now: ${formatSats(1800)} sats`)
-  expect(shown).toContain(`You receive at least ${formatSats(48_200)} sats`)
+  expect(shown).toContain(`Network fee to receive now: ${formatSats(1800)} sats`)
+  expect(shown).toContain(`You receive at least ${formatSats(48_200)} sats`)
 
   await pressBtn(tree, 'Accept the fee and receive')
 

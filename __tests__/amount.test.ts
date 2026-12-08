@@ -172,3 +172,11 @@ describe('formatSats', () => {
     expect(formatSats(1234.4)).toBe('1\u00a0234')
   })
 })
+
+describe('withUnit', () => {
+  it('joins a figure and its unit with a no-break space', () => {
+    const { withUnit } = require('../src/wallet/amount')
+    expect(withUnit('21,00', 'USDB')).toBe('21,00 USDB')
+    expect(withUnit('47 112', 'sats')).not.toMatch(/ /)
+  })
+})

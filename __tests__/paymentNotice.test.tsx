@@ -53,12 +53,12 @@ describe('the rail', () => {
 
 describe('the asset and the amount', () => {
   test('bitcoin is counted in sats', () => {
-    expect(amountText({ sat: 50_000 }, t)).toBe(`50${NBSP}000 sats`)
+    expect(amountText({ sat: 50_000 }, t)).toBe(`50${NBSP}000 sats`)
   })
 
   test('a known token is named by its identifier and counted in its own unit', () => {
-    expect(amountText({ sat: 10_000_000, asset: { assetId: USDB.identifier, amount: '10' } }, t)).toBe('10 USDB')
-    expect(amountText({ sat: 150_000_000, asset: { assetId: DEPIX.identifier, amount: '1.5' } }, t)).toBe('1.5 DePix')
+    expect(amountText({ sat: 10_000_000, asset: { assetId: USDB.identifier, amount: '10' } }, t)).toBe('10 USDB')
+    expect(amountText({ sat: 150_000_000, asset: { assetId: DEPIX.identifier, amount: '1.5' } }, t)).toBe('1.5 DePix')
   })
 
   // Anyone can issue a token called USDB, or sats; the notice never takes a name from the token.
@@ -83,7 +83,7 @@ describe('the card for a send that ended out of sight', () => {
     const fiat = formatFiat(150, 'BRL')
     expect(settledSendNotice('complete', lightning, t, fiat)).toEqual({
       title: 'Payment sent via Lightning',
-      body: `50${NBSP}000 sats (≈ ${fiat})`,
+      body: `50${NBSP}000 sats (≈ ${fiat})`,
       destination: null,
     })
   })
@@ -92,7 +92,7 @@ describe('the card for a send that ended out of sight', () => {
   test('one that failed points at History and never says the money came back', () => {
     const notice = settledSendNotice('failed', lightning, t)
     expect(notice.title).toBe('Your payment via Lightning did not go through')
-    expect(notice.body).toBe(`50${NBSP}000 sats. See History for details.`)
+    expect(notice.body).toBe(`50${NBSP}000 sats. See History for details.`)
     expect(`${notice.title} ${notice.body}`).not.toMatch(/back|refund|return/i)
   })
 
@@ -117,7 +117,7 @@ describe('the card for a send that ended out of sight', () => {
     const usdb: PaymentFacts = { sat: 10_000_000, rail: 'spark', asset: { assetId: USDB.identifier, amount: '10' } }
     expect(settledSendNotice('complete', usdb, t, 'R$ 50.000,00')).toEqual({
       title: 'Payment sent via the Spark network',
-      body: '10 USDB',
+      body: '10 USDB',
       destination: null,
     })
   })
@@ -127,7 +127,7 @@ describe('the card for a send that ended out of sight', () => {
     const crossChain: PaymentFacts = { sat: 50_000, crossChain: true }
     expect(settledSendNotice('complete', crossChain, t)).toEqual({
       title: 'On the way',
-      body: `50${NBSP}000 sats`,
+      body: `50${NBSP}000 sats`,
       destination: null,
     })
     expect(settledSendNotice('failed', crossChain, t).title).toBe(i18n.t('send.lateFailedTitle'))
@@ -136,7 +136,7 @@ describe('the card for a send that ended out of sight', () => {
   test('a record with no rail keeps the title it had, and still says how much', () => {
     expect(settledSendNotice('complete', { sat: 21 }, t)).toEqual({
       title: i18n.t('send.lateCompleteTitle'),
-      body: '21 sats',
+      body: '21 sats',
       destination: null,
     })
   })
@@ -192,7 +192,7 @@ describe('the card, as the navigator shows it', () => {
     expect(sparkGetFiatRates).toHaveBeenCalledWith(['BRL'])
     expect(card).toEqual({
       title: 'Payment sent via Lightning',
-      body: `50${NBSP}000 sats (≈ ${formatFiat(150, 'BRL')})`,
+      body: `50${NBSP}000 sats (≈ ${formatFiat(150, 'BRL')})`,
       destination: null,
     })
   })
@@ -202,7 +202,7 @@ describe('the card, as the navigator shows it', () => {
 
     await settle('failed', { sat: 50_000, rail: 'lightning' })
 
-    expect(card).toEqual(expect.objectContaining({ body: `50${NBSP}000 sats. See History for details.` }))
+    expect(card).toEqual(expect.objectContaining({ body: `50${NBSP}000 sats. See History for details.` }))
   })
 
   test('the card shows at once, and a rate past the wait leaves it without a value', async () => {
@@ -210,13 +210,13 @@ describe('the card, as the navigator shows it', () => {
     const answer = rateLater()
 
     await settle('complete', { sat: 50_000, rail: 'lightning' })
-    expect(card).toEqual(expect.objectContaining({ body: `50${NBSP}000 sats` }))
+    expect(card).toEqual(expect.objectContaining({ body: `50${NBSP}000 sats` }))
 
     await ReactTestRenderer.act(async () => {
       await jest.advanceTimersByTimeAsync(NOTICE_RATE_WAIT_MS)
     })
     await answer({ BRL: 300_000 })
-    expect(card).toEqual(expect.objectContaining({ body: `50${NBSP}000 sats` }))
+    expect(card).toEqual(expect.objectContaining({ body: `50${NBSP}000 sats` }))
   })
 
   // The record gave the send up before the card was asked for, so a card lost here is lost for good.
@@ -229,7 +229,7 @@ describe('the card, as the navigator shows it', () => {
     })
     await answer({ BRL: 300_000 })
 
-    expect(card).toEqual(expect.objectContaining({ title: 'Payment sent via Lightning', body: `50${NBSP}000 sats` }))
+    expect(card).toEqual(expect.objectContaining({ title: 'Payment sent via Lightning', body: `50${NBSP}000 sats` }))
   })
 
   test('a later card is never covered by an earlier one whose rate answers last', async () => {
@@ -243,7 +243,7 @@ describe('the card, as the navigator shows it', () => {
 
     expect(card).toEqual({
       title: 'Payment sent via the Spark network',
-      body: `20${NBSP}000 sats (≈ ${formatFiat(60, 'BRL')})`,
+      body: `20${NBSP}000 sats (≈ ${formatFiat(60, 'BRL')})`,
       destination: null,
     })
   })
@@ -252,6 +252,6 @@ describe('the card, as the navigator shows it', () => {
     await settle('complete', { sat: 10_000_000, rail: 'spark', asset: { assetId: USDB.identifier, amount: '10' } })
 
     expect(sparkGetFiatRates).not.toHaveBeenCalled()
-    expect(card).toEqual(expect.objectContaining({ body: '10 USDB' }))
+    expect(card).toEqual(expect.objectContaining({ body: '10 USDB' }))
   })
 })

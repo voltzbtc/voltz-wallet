@@ -164,7 +164,7 @@ it('opens at the payment for the domain it was given, and never asks for it agai
   expect(quote).toHaveBeenCalledWith(expect.anything(), HOST)
   const shown = texts(tree)
   expect(shown).toContain(HOST)
-  expect(shown).toContain(`${formatSats(199_800)} sats`)
+  expect(shown).toContain(`${formatSats(199_800)} sats`)
 })
 
 // A claim that succeeds means the year is still running. In a first purchase that is the shortcut
@@ -193,7 +193,7 @@ it('says the new year starts today once the old one has run out', async () => {
   expect(shown).toContain(renewCopy('renewLate'))
   expect(shown).not.toContain(renewCopy('renewEarly'))
   // The refusal must not reach the screen as a failure: the price is on offer either way.
-  expect(shown).toContain(`${formatSats(199_800)} sats`)
+  expect(shown).toContain(`${formatSats(199_800)} sats`)
   expect(shown.join(' ')).not.toContain('has not been paid for')
 })
 
@@ -207,7 +207,7 @@ it('says neither line when the claim failed for a reason that answers nothing', 
   const shown = texts(tree)
   expect(shown).not.toContain(renewCopy('renewEarly'))
   expect(shown).not.toContain(renewCopy('renewLate'))
-  expect(shown).toContain(`${formatSats(199_800)} sats`)
+  expect(shown).toContain(`${formatSats(199_800)} sats`)
 })
 
 it('names the day the renewed year ends', async () => {
@@ -283,7 +283,7 @@ it('offers a fresh price after a failed mint, without going back to the domain q
   })
   await settle(tree)
   expect(quote).toHaveBeenCalledTimes(2)
-  expect(texts(tree)).toContain(`${formatSats(199_800)} sats`)
+  expect(texts(tree)).toContain(`${formatSats(199_800)} sats`)
   expect(tree.root.findAllByType(TextInput)).toHaveLength(0)
 })
 
@@ -361,7 +361,7 @@ it('offers to check the payment instead of a new price once the hold lapses', as
   expect(shown).toContain(en.receive.lnCheckAgain)
   expect(shown).not.toContain(en.useDomain.requote)
   // Nothing on screen offers to charge again, the price included.
-  expect(shown).not.toContain(`${formatSats(199_800)} sats`)
+  expect(shown).not.toContain(`${formatSats(199_800)} sats`)
   expect(shown.join(' ')).toContain('Waiting for it to be seen')
 
   await ReactTestRenderer.act(async () => {
@@ -427,11 +427,11 @@ it('offers the renewal price again after a send that never left', async () => {
   expect(await RNFS.exists(PENDING)).toBe(false)
   const shown = texts(tree)
   expect(shown).not.toContain(en.receive.lnCheckAgain)
-  expect(shown).toContain(`${formatSats(199_800)} sats`)
+  expect(shown).toContain(`${formatSats(199_800)} sats`)
 
   // And the next open prices the year again rather than waiting on a payment nobody made.
   const reopened = await render()
-  expect(texts(reopened)).toContain(`${formatSats(199_800)} sats`)
+  expect(texts(reopened)).toContain(`${formatSats(199_800)} sats`)
   expect(texts(reopened)).not.toContain(en.receive.lnCheckAgain)
   expect(quote).toHaveBeenCalledTimes(2)
   expect(confirm).not.toHaveBeenCalled()
@@ -455,11 +455,11 @@ it('offers the renewal price again when the send refused for too little balance'
   const shown = texts(tree)
   expect(shown.join(' ')).toContain(en.useDomain.payFailed)
   expect(shown).not.toContain(en.receive.lnCheckAgain)
-  expect(shown).toContain(`${formatSats(199_800)} sats`)
+  expect(shown).toContain(`${formatSats(199_800)} sats`)
 
   // And the next open prices the year again rather than waiting on a payment nobody made.
   const reopened = await render()
-  expect(texts(reopened)).toContain(`${formatSats(199_800)} sats`)
+  expect(texts(reopened)).toContain(`${formatSats(199_800)} sats`)
   expect(texts(reopened)).not.toContain(en.receive.lnCheckAgain)
 })
 
@@ -477,7 +477,7 @@ it('stays on the renewal payment when the send threw after it was dispatched', a
   expect(await realOnboard().loadPendingPurchase()).toMatchObject({ host: HOST, reference: 'ref-1' })
   const shown = texts(tree)
   expect(shown).toContain(en.receive.lnCheckAgain)
-  expect(shown).not.toContain(`${formatSats(199_800)} sats`)
+  expect(shown).not.toContain(`${formatSats(199_800)} sats`)
 
   confirm.mockResolvedValue(null)
   await ReactTestRenderer.act(async () => {
@@ -565,7 +565,7 @@ describe('a renewal after a paid year answered for good', () => {
       const tree = await render()
       expect(confirm).toHaveBeenCalledTimes(which === 'kept' ? 2 : 1)
       expect(quote).toHaveBeenCalledTimes(which === 'kept' ? 0 : 1)
-      expect(texts(tree).includes(`${formatSats(199_800)} sats`)).toBe(which !== 'kept')
+      expect(texts(tree).includes(`${formatSats(199_800)} sats`)).toBe(which !== 'kept')
     })
   }
 })
@@ -591,7 +591,7 @@ it('a kept year line is said on mount, and the renewal still resumes', async () 
 
   const tree = await render()
   expect(texts(tree).join(' ')).not.toContain(said)
-  expect(texts(tree).includes(`${formatSats(199_800)} sats`)).toBe(true)
+  expect(texts(tree).includes(`${formatSats(199_800)} sats`)).toBe(true)
 })
 
 // The recovery sweep shares the record a renewal waits on. A failed press leaves a line that the year
@@ -665,7 +665,7 @@ describe('a renewal wait another reader settles', () => {
     expect(shown).not.toContain(en.useDomain.requote)
     expect(shown).not.toContain(en.receive.lnCheckAgain)
     expect(shown.join(' ')).not.toContain(LATER)
-    expect(shown).not.toContain(`${formatSats(199_800)} sats`)
+    expect(shown).not.toContain(`${formatSats(199_800)} sats`)
     expect(quote).not.toHaveBeenCalled()
     expect(confirm).toHaveBeenCalledTimes(3)
   })

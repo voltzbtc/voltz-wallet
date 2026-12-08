@@ -7,7 +7,7 @@
 // of its own and never borrows the settled ones.
 import type { HistoryAsset, PaymentMethod } from './payment'
 import { knownToken } from './tokens'
-import { formatSats } from './amount'
+import { withUnit, formatSats } from './amount'
 import { localizeAmount } from './fiat'
 
 export type NoticeRail = PaymentMethod
@@ -56,9 +56,9 @@ export function amountText(facts: PaymentFacts, t: Translate): string {
   if (facts.asset) {
     const figure = localizeAmount(facts.asset.amount)
     const ticker = tokenUnit(facts.asset.assetId)
-    return ticker ? `${figure} ${ticker}` : t('notice.unknownTokenAmount', { amount: figure })
+    return ticker ? withUnit(figure, ticker) : t('notice.unknownTokenAmount', { amount: figure })
   }
-  return `${formatSats(facts.sat)} ${t('common.sats')}`
+  return withUnit(formatSats(facts.sat), t('common.sats'))
 }
 
 export type SettledOutcome = 'complete' | 'failed'

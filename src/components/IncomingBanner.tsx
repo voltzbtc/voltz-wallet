@@ -5,7 +5,7 @@ import { Figure } from './Amount'
 import { FigureRow } from './FigureRow'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useTranslation } from 'react-i18next'
-import { formatSats } from '../wallet/amount'
+import { withUnit, formatSats } from '../wallet/amount'
 import type { HistoryAsset } from '../wallet/payment'
 import { noticeTitle, tokenUnit, type NoticeRail } from '../wallet/paymentNotice'
 import { useAccent } from '../wallet/dollarMode'
@@ -104,7 +104,7 @@ export function IncomingBanner({ visible, amountSat, asset, rail, dollars }: Pro
                 {dollars}
               </Figure>
               <Figure role="caption" tone="muted" tabular>
-                {unit ? `${figure} ${unit}` : figure}
+                {unit ? withUnit(figure, unit) : figure}
               </Figure>
             </View>
           ) : (

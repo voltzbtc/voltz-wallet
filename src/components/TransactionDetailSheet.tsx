@@ -28,7 +28,7 @@ import {
 } from '../wallet/history'
 import { deviceDateTimePrefs } from '../wallet/deviceLocale'
 import { loadTxExplorers, resolveTxExplorerUrl, TX_EXPLORER_PRESETS } from '../wallet/settings'
-import { formatSats } from '../wallet/amount'
+import { withUnit, formatSats } from '../wallet/amount'
 import { sparkGetPayment, sparkNotesWalletId, type SparkDeposit } from '../wallet/spark'
 import { capNote, NOTE_MAX, noteLength, noteText, paymentNotesEra, readNote, setNote } from '../wallet/paymentNotes'
 import { answerWithin } from '../wallet/answerWithin'
@@ -346,7 +346,7 @@ function Detail({
   // A USDC or USDT send opens on what reached the other side, and what left stays a line under it.
   const send = item.crossChainSend
   const arrival = crossChainArrival(item)
-  const arrived = send && arrival ? `${localizeAmount(arrival.amount)} ${send.asset}` : null
+  const arrived = send && arrival ? withUnit(localizeAmount(arrival.amount), send.asset) : null
   const fee = feeText(item, t)
   const txUrl = explorerTxUrl(item.method, item.txId, explorerBase ?? TX_EXPLORER_PRESETS[0].url)
   const comment = item.zap?.comment ?? item.comment

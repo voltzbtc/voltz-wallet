@@ -133,13 +133,13 @@ describe('the sign on the amount', () => {
   const PLAIN = { ...RECEIVED, crossChain: undefined, asset: { assetId: 'btkn1usdb', ticker: 'USDB', amount: '0.74947', baseUnits: '749470', decimals: 6 } }
 
   test('a conversion has none', async () => {
-    expect(amountText(await render({ ...PLAIN, direction: 'converted' }))).toBe('0.74947 USDB')
+    expect(amountText(await render({ ...PLAIN, direction: 'converted' }))).toBe('0.74947 USDB')
   })
 
   // The minus sign rather than a hyphen, which is shorter than the plus and reads as a dash.
   test('a receive is plus and a send is minus', async () => {
-    expect(amountText(await render({ ...PLAIN, direction: 'received' }))).toBe('+0.74947 USDB')
-    expect(amountText(await render({ ...PLAIN, direction: 'sent' }))).toBe('\u22120.74947 USDB')
+    expect(amountText(await render({ ...PLAIN, direction: 'received' }))).toBe('+0.74947 USDB')
+    expect(amountText(await render({ ...PLAIN, direction: 'sent' }))).toBe('\u22120.74947 USDB')
   })
 })
 
@@ -176,9 +176,9 @@ describe('a conversion', () => {
 
     expect(rows).toEqual(
       expect.arrayContaining([
-        ['Left', '25.388955 USDB'],
-        ['Arrived', `${SATS} sats`],
-        ['Conversion fee', '0.050956 USDB'],
+        ['Left', '25.388955 USDB'],
+        ['Arrived', `${SATS} sats`],
+        ['Conversion fee', '0.050956 USDB'],
       ]),
     )
   })
@@ -206,7 +206,7 @@ describe('a conversion', () => {
 
     expect(rows.map(([label]) => label)).not.toContain('Fee')
     expect(rows.map(([label]) => label)).not.toContain('Conversion fee')
-    expect(JSON.stringify(rows)).not.toContain('0 sats')
+    expect(JSON.stringify(rows)).not.toContain('0 sats')
   })
 
   // A note holds the SDK's quote, so nothing from it may read as what the conversion charged.
@@ -223,8 +223,8 @@ describe('a conversion', () => {
     })
     const rows = figuresOf(tree)
 
-    expect(rows).toContainEqual(['Quoted fee', '0.050956 USDB'])
-    expect(rows).toContainEqual(['Left (quoted)', '25.388955 USDB'])
+    expect(rows).toContainEqual(['Quoted fee', '0.050956 USDB'])
+    expect(rows).toContainEqual(['Left (quoted)', '25.388955 USDB'])
     expect(rows.map(([label]) => label)).not.toContain('Conversion fee')
     expect(rows.map(([label]) => label)).not.toContain('Left')
     expect(rows.map(([label]) => label)).not.toContain('Fee')
@@ -235,7 +235,7 @@ describe('a conversion', () => {
 
     expect(rows.map(([label]) => label)).not.toContain('Quoted fee')
     expect(rows.map(([label]) => label)).not.toContain('Left (quoted)')
-    expect(rows).toContainEqual(['Left', '25.388955 USDB'])
+    expect(rows).toContainEqual(['Left', '25.388955 USDB'])
   })
 
   test('an amount the SDK did not give has no line', async () => {
@@ -264,8 +264,8 @@ describe('a conversion', () => {
 
     expect(rows).toEqual(
       expect.arrayContaining([
-        ['Conversion fee', '2 sats'],
-        ['Conversion fee', '0.05 USDB'],
+        ['Conversion fee', '2 sats'],
+        ['Conversion fee', '0.05 USDB'],
       ]),
     )
   })
@@ -320,7 +320,7 @@ describe('a conversion', () => {
     const rows = figuresOf(tree)
 
     expect(rows).toEqual(expect.arrayContaining([['Conversion', text]]))
-    expect(rows).toEqual(expect.arrayContaining([['Fee', '0 sats']]))
+    expect(rows).toEqual(expect.arrayContaining([['Fee', '0 sats']]))
     expect(tree.root.findAllByType(Txt).find(n => n.props.role === 'section')?.props.children).toBe('Received')
   })
 
@@ -335,7 +335,7 @@ describe('a conversion', () => {
 
     expect(figuresOf(await render(funded('failed'))).map(([label]) => label)).not.toContain('Arrived')
     expect(figuresOf(await render(funded('pending'))).map(([label]) => label)).not.toContain('Arrived')
-    expect(figuresOf(await render(funded('complete')))).toContainEqual(['Arrived', `${SATS} sats`])
+    expect(figuresOf(await render(funded('complete')))).toContainEqual(['Arrived', `${SATS} sats`])
   })
 
   test.each(['failed', 'refundPending', 'refunded'] as const)('a %s conversion states no fee', async status => {
@@ -410,7 +410,7 @@ describe('what the fee and total lines say', () => {
     const tree = await render({ ...TOKEN, asset: { ...TOKEN.asset!, fee: '0.05' } })
     const fee = tree.root.findAllByType(FigureRow).find(row => row.props.label === 'Fee')!
 
-    expect(fee.findAllByType(Text).slice(1).map(n => [n.props.children].flat().join('')).join('')).toBe('0.05 USDB')
+    expect(fee.findAllByType(Text).slice(1).map(n => [n.props.children].flat().join('')).join('')).toBe('0.05 USDB')
     expect(shown(tree)).not.toContain('sats')
   })
 
@@ -606,10 +606,10 @@ describe('a USDT send', () => {
     const tree = await render(SEND)
     const row = rows(tree)
 
-    expect(headline(tree)).toBe('\u221248.75 USDT')
-    expect(row.Arrived).toBe('48.75 USDT')
+    expect(headline(tree)).toBe('\u221248.75 USDT')
+    expect(row.Arrived).toBe('48.75 USDT')
     expect(row['Destination network']).toBe('Tron')
-    expect(row.Left).toBe(`${formatSats(50_000)} sats`)
+    expect(row.Left).toBe(`${formatSats(50_000)} sats`)
     expect(shown(tree)).toContain('Destination')
     expect(shown(tree)).toContain('Transaction on Tron')
     expect(shown(tree)).not.toContain('Provider')
@@ -632,8 +632,8 @@ describe('a USDT send', () => {
 
       expect(labels(tree).filter(label => label === 'Arrived')).toHaveLength(1)
       expect(labels(tree).filter(label => label === 'Left')).toHaveLength(1)
-      expect(rows(tree).Arrived).toBe('48.75 USDT')
-      expect(rows(tree).Left).toBe(`${formatSats(50_000)} sats`)
+      expect(rows(tree).Arrived).toBe('48.75 USDT')
+      expect(rows(tree).Left).toBe(`${formatSats(50_000)} sats`)
     })
 
     test('pending, only the estimate stands for the far side', async () => {
@@ -646,7 +646,7 @@ describe('a USDT send', () => {
       })
 
       expect(labels(tree)).not.toContain('Arrived')
-      expect(rows(tree)['Expected to arrive']).toBe('≈ 49 USDT')
+      expect(rows(tree)['Expected to arrive']).toBe('≈ 49 USDT')
     })
 
     test.each(['failed', 'refundPending', 'refunded'] as const)('at %s no line says it arrived', async delivery => {
@@ -670,14 +670,14 @@ describe('a USDT send', () => {
   })
 
   test('the fee is the provider\'s, in the asset that arrived', async () => {
-    expect(rows(await render(SEND)).Fee).toBe('1.25 USDT')
+    expect(rows(await render(SEND)).Fee).toBe('1.25 USDT')
   })
 
-  test('with no fee from the provider there is no line, and never 0 sats', async () => {
+  test('with no fee from the provider there is no line, and never 0 sats', async () => {
     const tree = await render({ ...SEND, crossChainSend: { ...SEND.crossChainSend!, feeAmount: undefined } })
 
     expect(rows(tree).Fee).toBeUndefined()
-    expect(Object.values(rows(tree))).not.toContain('0 sats')
+    expect(Object.values(rows(tree))).not.toContain('0 sats')
   })
 
   test('pending, the arrival and the fee are both estimates', async () => {
@@ -689,10 +689,10 @@ describe('a USDT send', () => {
     })
     const row = rows(tree)
 
-    expect(headline(tree)).toBe('≈ \u221249 USDT')
-    expect(row['Expected to arrive']).toBe('≈ 49 USDT')
+    expect(headline(tree)).toBe('≈ \u221249 USDT')
+    expect(row['Expected to arrive']).toBe('≈ 49 USDT')
     expect(row.Arrived).toBeUndefined()
-    expect(row.Fee).toBe('≈ 1.25 USDT')
+    expect(row.Fee).toBe('≈ 1.25 USDT')
   })
 
   test.each(['failed', 'refundPending', 'refunded'] as const)(
@@ -706,7 +706,7 @@ describe('a USDT send', () => {
       })
       const row = rows(tree)
 
-      expect(headline(tree)).toBe(`\u2212${formatSats(50_000)} sats`)
+      expect(headline(tree)).toBe(`\u2212${formatSats(50_000)} sats`)
       expect(row.Arrived).toBeUndefined()
       expect(row['Expected to arrive']).toBeUndefined()
       expect(row.Fee).toBeUndefined()

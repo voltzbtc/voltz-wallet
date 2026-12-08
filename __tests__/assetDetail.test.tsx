@@ -99,7 +99,7 @@ const usdbToken: SparkToken = {
   name: USDB.name,
   ticker: USDB.ticker,
   decimals: USDB.decimals,
-  balanceBaseUnits: 42_500_000, // 42.5 USDB
+  balanceBaseUnits: 42_500_000, // 42.5 USDB
 }
 
 const btcReceive: HistoryItem = {
@@ -282,7 +282,7 @@ describe('token', () => {
 
     // A dollar token reads with cents, so the protocol's 42.5 shows as 42.50.
     expect(shown).toContain('42.50')
-    // The peg crosses the two BTC rates, so 42.5 USD becomes 42.5 * 330000/63000.
+    // The peg crosses the two BTC rates, so 42.5 USD becomes 42.5 * 330000/63000.
     expect(shown).toContain('R$222.62')
   })
 
@@ -333,14 +333,14 @@ describe('DePix', () => {
           name: DEPIX.name,
           ticker: DEPIX.ticker,
           decimals: DEPIX.decimals,
-          balanceBaseUnits: 10_000_000_000, // 100 DePix
+          balanceBaseUnits: 10_000_000_000, // 100 DePix
         },
       ],
     })
     jest.mocked(sparkListHistory).mockResolvedValue([])
     const shown = texts(await render())
 
-    // 100 reais at 500_000 BRL and 100_000 USD per bitcoin is 20 dollars.
+    // 100 reais at 500_000 BRL and 100_000 USD per bitcoin is 20 dollars.
     expect(shown.some(text => text.includes(formatFiat(20, 'USD')))).toBe(true)
   })
 
@@ -424,8 +424,8 @@ describe('movement rows', () => {
     jest.mocked(sparkListHistory).mockResolvedValue([converted, tokenSend])
     const shown = texts(await render()).join('|')
 
-    expect(shown).not.toMatch(/[-\u2212]\|?25\.00 USDB/)
-    expect(shown).toContain('25.00 USDB')
+    expect(shown).not.toMatch(/[-\u2212]\|?25\.00 USDB/)
+    expect(shown).toContain('25.00 USDB')
     // U+2212, as wide as the plus; a hyphen reads as a dash beside a figure.
     expect(shown).toMatch(/\u2212\|?\$10\.00/)
     expect(shown).not.toMatch(/-\|?\$10\.00/)
@@ -449,8 +449,8 @@ describe('movement rows', () => {
     const lines = texts(await render())
 
     expect(lines).toContain('Conversion to USDB')
-    expect(lines).toContain('25.33 USDB')
-    expect(lines).toContain(`from ${formatSats(31_191)} sats`)
+    expect(lines).toContain('25.33 USDB')
+    expect(lines).toContain(`from ${formatSats(31_191)} sats`)
   })
 
   // The sign travels with the amount through the locale, so a language can place it where it reads.

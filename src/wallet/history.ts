@@ -1,5 +1,5 @@
 import { joinLabels } from '../i18n/join'
-import { formatSats } from './amount'
+import { withUnit, formatSats } from './amount'
 import { BITCOIN_ASSET_ID, cutToTwoPlaces, isBelowCent } from './assets'
 import { formatFiat, localizeAmount } from './fiat'
 import { knownToken } from './tokens'
@@ -156,11 +156,11 @@ type Translate = (key: string, opts?: Record<string, unknown>) => string
 export function conversionFigure(side: HistoryConversionSide, value: string, t: Translate): string {
   return side.ticker === null
     ? t('home.sats', { amount: formatSats(Number(value)) })
-    : `${localizeAmount(value)} ${side.ticker}`
+    : withUnit(localizeAmount(value), side.ticker)
 }
 
 function cutTokenFigure(value: string, ticker: string): string {
-  return `${localizeAmount(cutToTwoPlaces(value))} ${ticker}`
+  return withUnit(localizeAmount(cutToTwoPlaces(value)), ticker)
 }
 
 // What left, as the caption of a row that draws what arrived. Nothing when nobody said how much left,
@@ -200,10 +200,10 @@ export function feeText(item: HistoryItem, t: Translate): string | null {
     if (send.feeAmount === undefined) {
       return null
     }
-    return `${item.delivery === 'pending' ? '≈ ' : ''}${localizeAmount(send.feeAmount)} ${send.asset}`
+    return `${item.delivery === 'pending' ? '≈ ' : ''}${withUnit(localizeAmount(send.feeAmount), send.asset)}`
   }
   if (item.asset) {
-    return item.asset.fee === undefined ? null : `${localizeAmount(item.asset.fee)} ${item.asset.ticker}`
+    return item.asset.fee === undefined ? null : withUnit(localizeAmount(item.asset.fee), item.asset.ticker)
   }
   return t('home.sats', { amount: formatSats(item.feesSat) })
 }
@@ -211,7 +211,7 @@ export function feeText(item: HistoryItem, t: Translate): string | null {
 // The payment's figure to the last digit in its own unit, which is what the detail states.
 export function exactAmountText(item: HistoryItem, t: Translate): string {
   return item.asset
-    ? `${localizeAmount(item.asset.amount)} ${item.asset.ticker}`
+    ? withUnit(localizeAmount(item.asset.amount), item.asset.ticker)
     : t('home.sats', { amount: formatSats(item.amountSat) })
 }
 
@@ -246,7 +246,7 @@ export function rowAmountText(item: HistoryItem, t: Translate): string {
   }
   const value = Number(figure.amount)
   return isBelowCent(Math.round(value * 10 ** token.decimals), token.decimals)
-    ? `${localizeAmount(figure.amount)} ${token.ticker}`
+    ? withUnit(localizeAmount(figure.amount), token.ticker)
     : formatFiat(value, token.fiatId)
 }
 
