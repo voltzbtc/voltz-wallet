@@ -1,0 +1,70 @@
+# Source layout
+
+What each module holds. A new module in `src/wallet` gets its line here.
+
+```
+App.tsx                 boot, PIN gate, RTL direction check
+src/
+  config.ts             the only module that reads '@env'
+  theme.ts              design tokens (space, radius, colors, font, touch, motion)
+  i18n/                 i18next setup, languages.ts (picker list, isRTL), pluralRules.ts, locales/ with 24 locales,
+                        reviewers.ts (the translation reviewers who agreed to be named on the picker)
+  wallet/               logic kept out of components and tested directly (dollarMode.tsx is its one React module)
+    spark.ts passkey.ts the only modules that import the Breez SDK, passkey.ts alone for its passkey provider
+    seed.ts             BIP39 generation, validation and Keychain storage
+    secureRandom.ts     the one source of random bytes, which refuses a draw that touched Math.random
+    wallet.ts           wallet lifecycle over walletRegistry.ts (add, switch, remove)
+    amount.ts fiat.ts   amount parsing, fiat conversion and formatting for any currency code
+    tokens.ts assets.ts known Spark tokens, the Home asset list and its order
+    history.ts payment.ts   history model, grouping, date and time formatting
+    paymentNotice.ts    what an in-app payment notice says: the record's rail, the asset, the amount
+    receipt.ts          what a payment's receipt may state, from the record alone, and how its lines fit
+    conversionNotes.ts      what the SDK quoted for a Convert, read only where it gives nothing else
+    paymentNotes.ts     the note a person writes on a payment, one file per wallet, on the device only
+    historyCsv.ts       the history export as Koinly's Universal CSV, pure, from the rows the export read
+    batch.ts            a token batch's list: the parse, each line's check, the match of the prepare, the Pay gate
+    batchInDoubt.ts     the record of a batch whose outcome is unknown, one file per wallet, its only writer
+    merchant.ts merchantMode.ts   charge mode: the keypad's amount, the charge and which receive pays it,
+                        and the mode's one file, its only writer, with the boot's rule for opening into it
+    lnaddress.ts        lightning address rules (LUD-16)
+    lnurlAuth.ts        a site's sign-in (LUD-04): the action's verb, the xn-- warning, and the device's read of a sign-in code
+    bip353.ts           the DNSSEC bridge's one reader: a name's record over DNS-over-HTTPS, proved by native/dnssec
+    addressCard.ts      the shared address card's code and PNG, and the Android image share's one reader
+    price.ts            bitcoin price series for the asset screen
+    errors.ts           raw SDK errors mapped to stable codes that screens translate
+    store.ts storePurchase.ts   the store bridge's one reader, and a store purchase's talk with the gateway
+    screenCapture.ts qrImage.ts the iOS capture bridge's one reader, and the still image QR reader's
+    emergencyExit.ts    the switch of everything an emergency exit adds, off until it is measured
+    chainRelay.ts       the one reader of the public chain hosts, which takes only hex, txids and addresses
+    exitFeeKey.ts       the BIP84 key that pays an exit's fees, derived from words and passphrase, never kept
+    exitQuote.ts        whether an exit's quote may go on, what arrives, what of a live exit the balance counts, and when a quote is too old
+    exitPlan.ts         the one record of an exit, one file per wallet, the only writer of it
+    exitPass.ts         prepare, build, and the pass that checks, writes, sends and writes again
+    exitHold.ts         whether an exit holds Send and Receive, asked of the active and the connected wallet
+    updateNotice.ts appVersion.ts   the signed update file's one reader, and the version it compares
+    relock.ts           the native cover's, leave stamp's and boot clock's one reader, and the rule that asks the PIN again
+    securityWait.ts     the mark that biometric unlock was on, and the security wait on the boot clock, their one writer
+    wordsGuard.ts       the one reader of words for a screen: typed PIN, then the biometric or an open wait
+    streetLimit.ts streetGuard.ts   street protection: the rules (the 24 h sum, a send's value, the wait on
+                        the boot clock), and the setting, ledger and one-send approvals, their one writer
+    streetSetting.ts    the street setting's read, apart from its writer so securityWait.ts can read it
+    session.ts decoy.ts decoyRemoval.ts   the decoy PIN: the session the last unlock opened, held in memory,
+                        the decoy settings behind the real PIN, and what a removal does to the decoy
+    webhook.ts webhookSecret.ts paymentWebhook.ts   the provider's payment webhook: what it should be,
+                        the secret kept in the Keychain per wallet, the removal marker kept per key
+                        until the provider confirms, and the pass each connect runs
+    deviceForget.ts     the one sender of the forgets the gateway is still owed
+    ageSignal.ts        the stores' age signal, asked once per launch, kept in memory as a verdict
+    storeReview.ts      the store's review card, asked once per wallet after an announced receive
+    satsfactionWidget.ts onRamps.ts   the one statement the wallet signs for Satsfaction's purchase
+                        page and its link, and the providers Buy lists in the phone's region order
+    browserTab.ts       the Custom Tab bridge's one reader, for a partner's page on Android
+    gifts.ts            Bitrefill's address, with nothing that attributes the visit, and the platform that offers it
+  hooks/  navigation/  components/  screens/
+  assets/               bundled flags, asset and network marks, logos
+native/dnssec/          the Rust crate that proves a BIP-353 record on the device, behind a C interface and JNI
+__tests__/              the suite
+__mocks__/              native and ESM-only modules replaced under Jest
+scripts/                typecheck.sh, audit-gate.mjs, check-secrets.mjs, design-metrics.mjs, design-pending.json, device-smoke.mjs
+docs/                   engineering notes
+```
