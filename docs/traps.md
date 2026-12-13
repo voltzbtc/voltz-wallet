@@ -1,0 +1,459 @@
+# Traps in full
+
+Each of these breaks something without breaking the suite. [AGENTS.md](../AGENTS.md) carries the rule
+of each one in a line or two, under the same number; this file says why it holds, how it was found to
+fail and what keeps it. Read an entry before changing the code it names, and change both files together.
+
+## 1. The binding's types outrank the SDK documentation's examples
+
+`connect()` resolves to an
+interface whose methods do the work, `balanceSats` is a `bigint`, variants are enums and tagged
+classes, and events are tagged unions read through `.tag` and `.inner`. Open the `.d.ts` before
+using a new method. Detail in [docs/breez-sdk-binding.md](breez-sdk-binding.md).
+
+## 2. The SDK's native artifacts are not checked against the package version
+
+The download step
+skips itself when the artifact directories exist, whatever version put them there. An Android
+crash with `checksum mismatch` at startup has its own diagnosis. Both are in
+[docs/breez-sdk-binding.md](breez-sdk-binding.md).
+
+## 3. A second Rust library beside the Breez SDK is a dynamic framework on iOS
+
+The SDK's binding is
+a static Rust library, so with the C++ and ObjC the app carries, its image already holds three
+personality routines, the most compact unwind encodes. A static library with its own Rust std makes
+four and the app does not link, which a probe in C alone never shows. `native/dnssec` ships as
+`VoltzDnssec.framework` for that reason, and its CI link check links an ObjC and C++ probe with the
+whole SDK, beside a staticlib control that must fail. See
+[docs/supply-chain.md](supply-chain.md).
+
+## 4. Dependencies install with `npm run setup`
+
+`.npmrc` sets `ignore-scripts=true` and
+`min-release-age=7`, so a plain install never fetches the SDK's native artifacts, and the iOS and
+Android builds fail while the JavaScript tests still pass. Changing a dependency follows
+[docs/supply-chain.md](supply-chain.md).
+
+## 5. A release build is never signed with the debug key
+
+The tracked `android/app/debug.keystore`
+holds the stock Android SDK debug key, whose private half is on every machine with the SDK, so an
+APK signed with it installs as an update of the app and inherits its Keystore. `assembleRelease`
+and `bundleRelease` fail when `android/keystore.properties` is missing, on purpose. See
+[docs/release-signing.md](release-signing.md).
+
+## 6. A release ships arm64-v8a and armeabi-v7a only
+
+`releaseArchitectures` in
+`android/gradle.properties` names them, and a release build passes them as
+`-PreactNativeArchitectures`, which every library reads while it is configured, too early for
+`app/build.gradle` to narrow. So `app/build.gradle` fails a release build given any other list.
+Debug builds keep the four ABIs of `reactNativeArchitectures`, and so do the DNSSEC artifacts they
+load.
+
+## 7. Storage and entropy hardening needs a real device
+
+Requiring `SECURE_HARDWARE` from the Android
+Keystore makes wallet creation fail on devices without a TEE. `seed.ts` refuses to generate a seed
+when `crypto.getRandomValues` is missing or when the draw falls back to `Math.random`, and any
+stricter rule is validated on hardware before it lands.
+
+## 8. Screens are never frozen
+
+`enableFreeze` and the `freezeOnBlur` option of `react-native-screens`
+hide a screen by suspending it on react-freeze's one shared thenable, and React 19 retries three or
+more such boundaries in a loop ([react/react#37556](https://github.com/react/react/issues/37556)).
+The JS thread then commits about 150 times a second with no update scheduled, every timer stands
+still, and an overlay that closes on a timer stays up for up to a minute. `__tests__/entry.test.ts`
+keeps the entry from turning it back on.
+
+## 9. An animated view's resting value reaches React late
+
+React keeps a Reanimated view's
+first-render style until a JS timer hands it the value the animation rested on. Reanimated before
+4.5.3 discards that value two seconds after the last frame whether React has it or not, so a JS
+thread busy at a cold start leaves the drawer drawn closed while its status stays open, and Back and
+TalkBack act on a drawer nobody sees
+([reanimated#9527](https://github.com/software-mansion/react-native-reanimated/pull/9527)).
+`__tests__/reanimatedSettledProps.test.ts` holds the version the lockfile installs.
+
+## 10. iOS reports a capture and cannot stop one
+
+Android's `FLAG_SECURE` blocks screenshots and
+recordings at the window. On iOS `specs/NativeVoltzCapture.ts` only relays UIKit's signals, so a
+screen that draws words goes through `useScreenCapture`, which keeps them off the tree until the
+first read answers and while the screen is recorded or mirrored, and takes the confirm with them.
+A screenshot cannot be undone, only asked to be deleted. Android has no such module, so its words
+are drawn at once. From API 34 the activity window is also accessibility data sensitive
+(`MainActivity`), so only services declared as accessibility tools read its text; React Native
+copies `FLAG_SECURE` into a Modal window but not that mark, so words and passphrases never go in a
+Modal, which `__tests__/androidActivity.test.ts` holds.
+
+## 11. A decoded image is a scanned code
+
+Text from `src/wallet/qrImage.ts` goes through `submit` in
+`ScanScreen`, never to a confirm, and an image with two different codes answers neither. ML Kit
+comes from VisionCamera's `implementation`, so the app compiles against it with a `compileOnly` at
+the same version and adds nothing to the APK. The Vision half is Swift because an Objective-C++
+import does not link a framework.
+
+## 12. iOS offers to save a passphrase as a password
+
+A secure field iOS takes for a password is
+offered to Passwords once it leaves the screen, and one tap on Save puts the BIP39 passphrase in
+iCloud Keychain, off the device. `textContentType="none"`, `autoComplete="off"` and
+`importantForAutofill="no"` did not stop it on iOS 26.5; `textContentType="oneTimeCode"` does, so
+every secure field carries it, and `__tests__/secureFieldSave.test.ts` reads src to hold that.
+
+## 13. Pasting into a controlled `TextInput` does not fire `onChangeText`
+
+Pasting into a controlled `TextInput` does not fire `onChangeText` on React Native 0.86 with
+the New Architecture. The text shows in the native field while React state stays empty, so
+`ImportScreen` and `AddAssetScreen` have an explicit Paste button that reads `Clipboard.getString()`
+and routes the text through the same path as typing. A unit test that calls `onChangeText` directly
+does not see this.
+
+## 14. On iOS the read that shows the paste permission prompt can return an empty string
+
+A Paste
+button treats an empty read as nothing to do, never as an error, so the next tap pastes, which is
+what both paste buttons do.
+
+## 15. On Android 15 and later `adjustResize` does nothing
+
+An app targeting SDK 35 or later is drawn
+edge to edge there, and React Native 0.86 turns that on for the activity and for every Modal
+window whatever `edgeToEdgeEnabled` says (`WindowUtil.kt`, `ReactModalHostView.kt`). The system
+does not resize an edge-to-edge window for the keyboard, so a field or a footer stays above it only
+through a `KeyboardAvoidingView` with `behavior="padding"` on both platforms, which `Screen` and
+`Sheet` add when given `keyboard`. An emulator on Android 14 or earlier still resizes and hides the
+problem.
+
+## 16. The leave is stamped and covered natively, and JS only decides
+
+A JS `'background'` handler runs
+only on the return when iOS suspends first, and a cover drawn from JS comes after the snapshot and
+the first frame back. So `applicationDidEnterBackground` and `MainActivity.onPause` (before super)
+stamp the leave on the boot clock (`CLOCK_MONOTONIC_RAW`, `elapsedRealtime`) and raise a native
+cover above every Modal, and `useRelock` decides on `'active'` through
+`specs/NativeVoltzPrivacy.ts`: under `RELOCK_AFTER_MS` it only lowers the cover; at the limit it draws
+the PIN over the mounted navigator in the commit that closes every Modal (`useCloseOnLock`), and
+lowers the cover once the PIN lays out, through `hideCoverAfterModals`. Android plays a closed
+Dialog's exit after the app lets go of its window, so there the cover waits for each Modal window
+under it to close and finish its exit. Every Modal in src calls `useCloseOnLock`, which
+`__tests__/relock.test.tsx` holds. A prompt or picker the app starts goes through `asOwnActivity`,
+which times Android's pause under it against `RELOCK_AFTER_OWN_MS` (ten minutes) instead of two.
+See [docs/app-lock.md](app-lock.md).
+
+## 17. Switching wallets does not reconnect the SDK
+
+`switchWalletWithoutReconnecting` repoints the
+registry and notifies listeners, which is what the wallet picker wants. The SDK reconnects when
+`HomeScreen`, `HistoryScreen` or `AssetDetailScreen` gains focus. A flow that switches and then calls the SDK
+without navigating uses `switchWalletAndConnect`; otherwise it signs with the previously connected
+wallet and keeps that wallet's lightning address domain, which the SDK reads once at connect.
+Adding, switching, removing and the boot all move the pointer through `activate` in `wallet.ts`,
+which announces the move; a bare `setActiveWallet` leaves Home on the previous wallet's figure. The
+one exception is the boot's repair of an unreadable list, which writes the pointer with the rebuilt
+list before any screen listens.
+
+## 18. A listed wallet can have no seed on the device
+
+The registry (`wallets.json`) lives in
+Documents, which an iCloud or computer backup carries to a new iPhone, while every seed is stored
+`WHEN_UNLOCKED_THIS_DEVICE_ONLY`, which Apple says does not migrate to a new device. So `activate`
+asks `hasSeedFor` before any move and refuses an absent seed with `WalletSeedAbsent`; the boot
+(`settleActiveWallet`) moves the pointer to the first listed wallet that has its seed, then to a
+primary seed the registry does not list, and shows Welcome only when none has; the first-run
+onboarding registers and activates its wallet (`addFirstWallet`). The words of a listed wallet whose
+seed is absent take that wallet's id back, in the first run and in Add wallet, because the domain,
+the remembered address, purchase proofs and deletion marks are kept per id; other words take the
+primary id only when the registry is empty. A read that throws is not an absent seed: it moves
+nothing, and the boot stops on its error screen. Android reaches this state through no backup: the
+manifest sets `allowBackup="false"`, and `res/xml/data_extraction_rules.xml` excludes every domain
+from cloud backup and from device-to-device transfer, which some makers still run without it. A copy
+that arrives anyway brings ciphertexts whose Keystore keys stayed behind, so the boot's first read
+rejects with `E_CRYPTO_FAILED`; the boot moves nothing on it, since a passing Keystore fault answers
+the same, and its error screen says what happened and offers the Forgot PIN erase.
+The SDK's own folder (`Documents/spark`), with the payments, the contacts and the address in the
+clear, is flagged out of backups at every connect, so a backup taken after one leaves it out; the
+network gives it back. Every other file in Documents still crosses, the registry and
+`passkey-wallets.json` among them, and the words of a listed wallet take its id back only because
+the list crossed. What each of those files holds is listed in
+[docs/trust-model.md](trust-model.md).
+
+## 19. A file whose loss costs wallets or money is never written in place
+
+Android's `writeFile`
+truncates before it writes, so a process killed mid write leaves the file torn, and a reader that
+takes an unreadable file for an empty one hands the next writer an empty start to write over. Such
+files go through `src/wallet/durableFile.ts`, which writes whole to a temporary copy first and
+throws `UnreadableFile` rather than answer empty, with every read and write of a file in one queue.
+RNFS never syncs, and an emulator power cut seconds after a write left an exit plan at 0 bytes, so
+the copy is synced, renamed over the file and the directory synced before a write resolves, through
+`specs/NativeVoltzDurable.ts` (F_FULLFSYNC on iOS, where fsync stops at the drive's cache);
+a few readers answer empty by design and say why where they read, such as the address memory. A
+file is torn only when its bytes are. A read the platform refuses rejects with its own error, which
+nothing takes for torn, sets aside or writes over, and the screens that guard a payment read it as
+a record they could not read. RNFS decodes UTF-8 in JS, so a file cut inside a multibyte character
+fails its text read too, and `readAt` tells the two apart by reading the bytes as base64. A
+`wallets.json` that cannot be read is rebuilt at boot from the seeds the Keychain lists, each under
+the fingerprint of its words and passphrase, and the file is set aside as `wallets.json.unreadable`,
+never deleted; listed wallets whose seeds are not on the device are lost from the list, and on iOS,
+where the Keychain can keep an app's items after the app is deleted, the rebuilt list also brings
+back wallets whose seeds an earlier install left there. A boot that cannot finish, that repair
+included, shows a way out (Try again, Write to support) rather than the splash, and opens no wallet.
+
+## 20. A balance read before the first sync is the last sync's figure, however old
+
+`getInfo` with
+`ensureSynced: false` answers the stored account state, and `ensureSynced: true` blocks until a sync
+that never comes offline. Its `lastSyncedAt` is kept in storage across connects, so it dates the
+figure and never makes one current on a new connection. Its `lastSyncError` is the reverse: set, it
+says the latest sync could not refresh the balances, and unset it proves nothing, since each connect
+clears it. Each connection in `spark.ts` counts as synced after its own first `SdkEvent.Synced`, and
+again after the first one heard since each return from the background (`sparkNoteResumed`), and
+`sparkGetWalletInfo` reports `waiting`, `stale` (past `SYNC_WAIT_MS`) or `synced`. A reported failure
+makes it `stale` at once, whatever the wait says, and its text stays in `spark.ts`, since the SDK
+writes it for logs. Only the SDK's first `Synced` waits for the wallet's own sync. A later one is
+sent when any part of a sync succeeded, so `spark.ts` reads `lastSyncError` before it takes one as
+proof, and a figure counted as synced after a resume can still predate the suspension only when a
+`Synced` lands before the wallet's own sync has ended; see
+[docs/breez-sdk-binding.md](breez-sdk-binding.md). A screen shows a balance as current only
+when it is `synced`, keeps the skeleton while `waiting`, marks it as not updated when `stale`, and
+re-reads through `useSyncRefresh`. Home reads by itself as well (`useLiveFigures`), on every SDK
+event, on a return from the background and every 30 s while it is in front, one read at a time, and
+those rules hold for each read; such a read leaves the editor open and the rows in the order shown. The payment list follows the same rule, and says it holds no
+transactions only when `synced`. A pull (`sparkRefreshWallet`) proves nothing by resolving, since
+`syncWallet` answers `Ok` when the wallet sync failed and puts the failure in its answer, so a
+reported failure, or no `Synced` heard, leaves the connection `stale` at once, until the next
+`Synced` with no failure behind it.
+
+## 21. A total that skips a holding is not the total
+
+Without the rates (offline, or a feed missing a
+peg's currency) a pegged token has no value, and a token with no peg never has one. Home labels its
+figure the total only when `walletFiatTotal` values every nonzero holding; otherwise it shows the
+bitcoin balance under its own label and leaves the tokens to the asset list. A tap on the figure
+walks the total, sats and BTC and skips what cannot be stated: with tokens the sats and BTC figures
+are that total at the rate and carry the approximate mark, since tokens are not bitcoin (`heroRead`
+in `src/wallet/heroFigure.ts`).
+
+## 22. An empty address read is not an empty wallet
+
+`getLightningAddress` answers nothing both
+while a domain is off the edge and after a refund took a bought name back, and a wallet holds one
+address, so registering is replacing. A wallet that remembers a name never mints over it:
+`sparkEnsureLnAddress` asks the gateway (`POST /api/name/state`, `src/wallet/nameState.ts`) and
+moves on only when the answer says the name was taken back, or is another wallet's after a
+transfer, and nothing is live, to the wallet's first name or, when it has none, a generated name
+that is never the one taken back; no answer claims the remembered name back. A wallet that
+remembers nothing (every Android restore) asks about its key alone before it mints, since the
+gateway makes only a wallet's first name free once it has one: it takes that first name back, notes
+a live address without touching it, and mints only with no first name or no answer. A transfer's
+claim forgets the name on the wallet that gave it, and removing a wallet forgets its memory. The
+SDK's cache keeps a name a refund took back until the next connect, so the purchase sweep, seeing
+an annulled credit, has `sparkRefreshTakenBackAddress` reconnect once for that wallet and name,
+after the address turn and never while a send, a prepare or an address change is in flight.
+Every register, transfer claim and delete runs in one turn (`inAddressTurn`), and an automatic
+register reads the address and the memory again inside it, so a name chosen meanwhile is the one
+kept and a delete meanwhile is not undone.
+
+## 23. The SDK's passkey provider does not fit its own bridge
+
+It rejects with an exception the generated
+callback does not recognise, which reaches Rust as a panic in a library built to abort, so a sheet
+the person closed could take the app down; it answers absent fields with null and the domain check
+with a plain object, which never lower, so the Rust call never answers; and it iterates the
+ArrayBuffers of a pinned sign-in. `bridgedProvider` in `passkey.ts` is what crosses, and
+`PasskeyClient` built with no provider is never used. All of it is read in the generated code and
+reproduced with the real provider under Jest, not on a device. See [docs/passkey.md](passkey.md).
+
+## 24. `PASSKEY_LIVE` and `VoltzWallet.entitlements` change in one commit
+
+Without
+`webcredentials:usevoltz.app` every ceremony fails with a configuration error while the availability
+check says yes. On iOS that check is answered `Skipped` in `bridgedProvider` without reaching the
+native module, which takes two arguments where the package passes one and ends the app when asked.
+`__tests__/passkeyWallet.test.ts` reads both and fails
+on one without the other. The relying party, its name and the label are constants for the same kind
+of reason: changing any leaves every passkey without its wallet.
+
+## 25. An exit's plan is the one record of it, and preparing the same leaves again starts a rival
+
+The
+SDK keeps no recovery: `checkRecoverFunds` follows only what it is handed, so the plan goes to disk
+before the first transmission and each check replaces it before the next, and a failed write sends
+nothing. Only `exitPlan.ts` writes it, through its own codec, since JSON has no bigint and the
+binding's converters read `tag` and `inner`. While a plan is alive the drawer row and the Home card
+open the follow-up, `prepareExit` and `startExit` refuse, `removeWalletById` refuses with
+`WalletHasLiveExit`, Send neither prepares nor confirms and Receive draws no code (`exitHold.ts`),
+reading on each focus and again at the press, and `spark.ts` refuses every spend, every receive (Buy
+included) and every lightning address made, claimed or read for that wallet before the SDK is called.
+No connection of it runs automatic leaf optimization or a stable balance, whatever path opened it, and
+a pass transmits only after `sparkStopSpendsOnItsOwn`. Home and the asset screen draw the SDK's own
+figure, never as the total, under a line saying the wallet is held and part of the figure may be
+leaving, since the binding gives no status per leaf and the SDK takes a branch's leaves out on its
+own; every exit figure is what arrives (`exitArriving`). An unreadable plan holds as a live one does. Starting over names the same
+leaves with the funding kept in the plan, never `All`. `EMERGENCY_EXIT_LIVE` is on since the real
+SDK (0.28.0, release build) connected and quoted with the operators down, and a real package was
+accepted by a host and confirmed. `Done` and `recoverFunds` with
+the operators down are not measured yet. Only Jest can force the switch, and a bundle keeps the value
+it ships with. See [docs/emergency-exit.md](emergency-exit.md).
+
+## 26. `parse` answers the same for an address that does not exist and for a network that is down
+
+The SDK swallows the reason, and `sparkClassify` returns `other` for both. Anything that would call
+an address wrong checks first: the send field speaks of the connection when the wallet has no sync
+behind it, and `verifyLightningAddress` takes a refusal to the URL the SDK asked, where a 400, 404
+or 410 denies the address and any other answer, or silence, is no verdict. Text with an `@` goes
+over the network as soon as it reaches `parse`, so the send field holds it back until
+`couldBeAddress` passes, which is as wide as the SDK's parser rather than the rule for a name the
+app registers.
+
+## 27. A token batch has no idempotency key, so only a proven refusal clears it
+
+Paying the same list
+again after an unknown outcome may pay everyone twice. `sparkSendBatch` writes the record in
+`batchInDoubt.ts` before `sendBatch`, and clears it on a failure only when nothing reached the SDK or
+the error is an `SdkError.InvalidInput` with exactly one of `to_token_recipients`'s two sentences.
+Every other error, other `InvalidInput`s included (a storage `NotFound` maps to one after the
+transaction left), throws `BatchOutcomeUnknown` and keeps the record, and `BatchScreen` shows the doubt
+with See History and Start over, never a retry. While the send has not answered, only the send clears its
+record (`clearBatch` takes its ticket) and nothing else is prepared or paid from the wallet. See
+[docs/batch-send.md](batch-send.md).
+
+## 28. A charge is Paid only by a Lightning receive of its own invoice, so its invoice carries no Spark route hint
+
+With the hint, a Spark payer pays by a plain transfer whose record is `spark` and names
+no invoice, and the charge screen never learns it was paid. `spark.ts` pins `preferSparkOverLightning`
+to false in the config it connects with, which `__tests__/sparkCharge.test.ts` holds. While the mode
+is on, App mounts the charge screen in place of the navigator, so no route has to be guarded. See
+[docs/merchant-mode.md](merchant-mode.md).
+
+## 29. A spend above the street limit goes out only with an approval made for it
+
+Every SDK call in
+`spark.ts` that takes money out passes `passStreet` and notes the spend in the ledger before the call,
+and a refusal throws `StreetCheckNeeded` with the prepared send kept. A new spend call outside that
+fails `__tests__/streetGateSource.test.ts`. Under the protection the security wait runs 24 hours. See
+[docs/street-protection.md](street-protection.md).
+
+## 30. The wallet list a screen reads is the session's
+
+While the decoy PIN's session is open,
+`loadRegistry` and `getActiveWalletId` answer the decoy wallet alone, and everything that adds,
+removes, reorders or switches wallets refuses. `loadAllWallets` reads every wallet and has a closed
+list of importers, which `__tests__/decoyRegistrySource.test.ts` holds; a screen never imports it.
+Only the real PIN, or a biometric unlock in the full session, clears the PIN failure count, which
+both PINs share. See [docs/decoy-pin.md](decoy-pin.md).
+
+## 31. Words reach a screen only through `readWordsFor`
+
+Once biometric unlock has been on, a watched
+PIN must not show them, so `src/wallet/wordsGuard.ts` decides at the read of the seed from a pass the
+screen proved, with the mark, the entry and the security wait read again, and a read that fails shows
+nothing. A screen that imports `loadSeedFor` or `loadPassphraseFor` fails
+`__tests__/wordsGuardSource.test.ts`. The wait ends only on the boot clock (`securityWait.ts`). Where
+the platform names its boots, the wall clock may only throw a record from another boot away. Where it
+names none, a wall clock set to within ten seconds of an earlier boot's instant keeps that boot's
+record, which opens no sooner than an hour after the restart and can reopen a window that closed
+unread. See [docs/app-lock.md](app-lock.md).
+
+## 32. An empty contact list is proof of nothing until the read answered
+
+The SDK refuses no duplicate,
+so a read that failed must not look like an address that is new; `useContacts` says whether the
+newest read answered. A contact made on another device lands on a later `Synced`, which
+`onSparkSynced` does not report, so `ContactsScreen` reads again on any SDK event, and its empty
+line waits for a sync.
+
+## 33. Token amounts are in the token's base units, fees included
+
+USDB has 6 decimals and DePix 8.
+`SparkSendQuote.amount` and `.fee` are sats when `tokenIdentifier` is undefined and base units
+otherwise. In `SparkCrossChainQuote`, `amountIn` is in the unit its `source` names, sats or USDB
+base units, `feeSat` is sats, and `estimatedOut` and `feeAmount` are base units of the destination
+asset. History reads
+`details.tag === 'Token'`, or 10 USDB renders as 10 sats. See
+[docs/stablecoin-usdb.md](stablecoin-usdb.md).
+
+## 34. A Spark token is identified by its identifier, never its name
+
+Anyone can issue a token called
+DePix. `KNOWN_TOKENS` in `tokens.ts` is what the app recognises by identifier (peg, mark, the
+lookalike warning in `AddAssetScreen`), and `DEFAULT_TOKENS` is what every wallet lists at zero
+balance. A held token always shows, and only a zero-balance catalog row can be hidden. What a person
+adds or hides belongs to the wallet in front (`tokenPrefs.ts`, keyed by wallet id), and removing a
+wallet drops its lists. A payment notice names a token only through `KNOWN_TOKENS`; any other goes
+unnamed, with a line saying the app does not recognise it (`paymentNotice.ts`), which the arriving
+pill, too narrow for it, only speaks to a screen reader.
+
+## 35. Spark has no browsable token registry
+
+A token is added only by its identifier, which
+`sparkResolveToken` looks up through `getTokensMetadata`, so there is no search by name.
+`TokenMetadata` carries no icon, so a token's logo is bundled with the app and keyed by identifier
+in `AssetIcon`, and any other token shows a letter badge.
+
+## 36. The wallet signs one statement under `satsfaction-widget:`, compact, and nothing else under it
+
+Satsfaction's purchase page checks a link against the identity key its Spark address carries, so
+`sparkSatsfactionLink` signs only the template of `satsfactionWidget.ts` and `sparkSignMessage`
+refuses the prefix. Buy lists Satsfaction only once `SATSFACTION_PARTNER_ID` in `src/config.ts` is
+set, and the app never calls Satsfaction's API. See [docs/satsfaction-widget.md](satsfaction-widget.md).
+
+## 37. The SDK refuses to sign a message that starts with `breez-lnurl:`
+
+That namespace is reserved,
+and `signMessage` fails with `InvalidInput` before any request is made. Every statement the app
+signs uses its own `voltz-<purpose>:v<n>` prefix (`voltz-domain:v1`, `voltz-push:v4`), which also
+keeps those signatures from being replayed against the LNURL server, except Satsfaction's one
+statement, whose prefix is Satsfaction's. See
+[docs/breez-sdk-binding.md](breez-sdk-binding.md).
+
+## 38. The SDK gives the current price, not a history
+
+`listFiatRates()` returns one rate per
+currency. The chart takes its shape from Kraken's keyless OHLC endpoint and is rescaled to end on
+the SDK rate, and it lives on the asset screen rather than on Home. See
+[docs/price-chart.md](price-chart.md).
+
+## 39. An update banner cannot be told apart from a scam by its words, so the file has none
+
+The
+notice carries versions only: `updateNotice.ts` reads one signed file, whose banner strings and
+store link are fixed in the app, and whatever else the file holds is ignored. Anything short of a
+signed, readable answer shows nothing, nothing about the answer is stored, and neither the boot nor
+the navigator imports it, so at no level can it stand between a person and their funds. The read
+waits for Home's first frame and `@noble/curves` loads on first use through Metro's `inlineRequires`,
+because the signature check is pure JS on the JS thread. A release moves `APP_VERSION` together with
+`versionName` and `MARKETING_VERSION`, and `__tests__/appVersion.test.ts` holds the three.
+
+## 40. The age signal stops a new wallet and a purchase, never a wallet that exists
+
+A minor's verdict
+from `src/wallet/ageSignal.ts` refuses `addFirstWallet`, `addAndActivateWallet` and `buyInStore`,
+and nothing else reads it, which `__tests__/ageSignal.test.ts` holds; any failure or absent answer
+counts as nothing known. The verdict lives in memory for the launch and is never logged, written or
+sent. See [docs/age-signal.md](age-signal.md).
+
+## 41. The store link is a store app's own scheme, never https
+
+An https link would add
+`apps.apple.com` and `play.google.com` to the hosts the app calls. A simulator has no App Store, so
+there the tap does nothing, and it needs a real device to prove.
+
+## 42. Hermes has no `Intl.PluralRules`
+
+Without it i18next picks `_one` for 1 and `_other` for
+anything else in every language, while Jest on Node picks the CLDR category, so a plural form can
+pass the suite and never show on a device. `src/i18n/pluralRules.ts` installs CLDR's rules for the
+shipped languages, held to ICU by its test, and each locale carries a form for every category its
+language uses. See [docs/i18n.md](i18n.md).
+
+## 43. `.env` is compiled into the bundle
+
+Metro caches the transformed module, so after editing
+`.env` restart it with `npm start -- --reset-cache`, or the app keeps the old value.
