@@ -1617,7 +1617,7 @@
     "start": "Başla",
     "startFailed": "Tahsilat modu açılmadı. Tekrar deneyin.",
     "exitHeld": "Acil çıkış sürerken tahsilat modu kapalı kalır.",
-    "exitUnknown": "Bu cüzdan şu an kontrol edilemedi. Birazdan tekrar deneyin.",
+    "exitUnknown": "Bu cüzdan şu an kontrol edilemedi. Yeniden kontrol etmek için geri dönüp bu ekranı tekrar açın.",
     "title": "Tahsilat modu",
     "exit": "Çık",
     "charge": "Tahsil et",

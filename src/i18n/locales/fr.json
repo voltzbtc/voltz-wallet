@@ -1635,7 +1635,7 @@
     "start": "Commencer",
     "startFailed": "Le mode encaissement ne s'est pas activé. Réessayez.",
     "exitHeld": "Le mode encaissement reste désactivé tant qu'une sortie d'urgence est en cours.",
-    "exitUnknown": "Impossible de vérifier ce portefeuille pour le moment. Réessayez dans un instant.",
+    "exitUnknown": "Impossible de vérifier ce portefeuille pour le moment. Revenez en arrière et rouvrez cet écran pour le vérifier à nouveau.",
     "title": "Mode encaissement",
     "exit": "Quitter",
     "charge": "Encaisser",
