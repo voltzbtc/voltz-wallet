@@ -508,7 +508,6 @@ describe('the deadline of a charge in doubt', () => {
     expect(pullDeadlinePassed(EXPIRY, written, { wallMs: Number(DEADLINE) * 1000, boot: null })).toBe(false)
   })
 
-
   test('a record written without the boot clock goes by the wall clock', () => {
     const noBoot = { writtenAtSec: WRITTEN_AT, writtenBoot: null }
     expect(pullDeadlinePassed(EXPIRY, noBoot, { wallMs: Number(DEADLINE) * 1000 + 1, boot: { boot: BOOT, ms: 1 } })).toBe(true)
@@ -536,20 +535,46 @@ describe('what a pull proves', () => {
   })
 
   const refusals = Object.entries(ALLOWANCE_REASON).filter(([name]) => name !== 'PreparedPullStale')
+  // D1. A grant's limits and recipients never change and a grant made again is a new id, so these hold
+  // for good; every other refusal can still turn into the pull landing.
+  const TERMINAL = ['NotEnabled', 'NotFound', 'Revoked', 'Expired', 'RecipientNotAllowed', 'OverPerPaymentLimit']
+  const terminal = refusals.filter(([name]) => TERMINAL.includes(name))
+  const open = refusals.filter(([name]) => !TERMINAL.includes(name))
 
-  test.each(refusals)('on the first call, a permission refusal (%s) ends with its reason', (_name, reason) => {
+  test('the reasons split into the six that end a first call and the five that keep it open', () => {
+    expect(terminal.map(([name]) => name).sort()).toEqual([...TERMINAL].sort())
+    expect(open.map(([name]) => name).sort()).toEqual(
+      ['AlreadyActive', 'NotSpendable', 'OverTotalLimit', 'PayerInsufficientFunds', 'QuotaExceeded'],
+    )
+  })
+
+  test.each(terminal)('on the first call, a refusal that nothing later changes (%s) ends with its reason', (_name, reason) => {
     const answer = { error: allowanceError(reason) }
     const outcome = { kind: 'refused', key: allowanceErrorKey('prepare', answer.error) }
     expect(both(answer, 'first')).toEqual([outcome, outcome])
   })
 
+  // D1. The coordinator records the pull as signed before it hears its peers and retries the broadcast,
+  // so a budget refusal can still land once a rival reservation is released.
+  test.each(open)('on the first call, a refusal that can still turn (%s) keeps checking with its reason, then is final', (_name, reason) => {
+    const answer = { error: allowanceError(reason) }
+    const reasonKey = allowanceErrorKey('prepare', answer.error)
+    expect(both(answer, 'first')).toEqual([
+      { kind: 'checking', reasonKey },
+      { kind: 'lapsed', reasonKey },
+    ])
+  })
+
   test.each([
-    ['NotEnabled', ALLOWANCE_REASON.NotEnabled, 'allowance.err.notEnabled'],
-    ['Expired', ALLOWANCE_REASON.Expired, 'allowance.charge.invalid'],
-    ['OverTotalLimit', ALLOWANCE_REASON.OverTotalLimit, 'allowance.charge.overTotal'],
-    ['PayerInsufficientFunds', ALLOWANCE_REASON.PayerInsufficientFunds, 'allowance.charge.couldNotCover'],
-  ])('the first call names the reason of %s', (_name, reason, key) => {
-    expect(classifyPullOutcome({ error: allowanceError(reason) }, 'first', false)).toEqual({ kind: 'refused', key })
+    ['NotEnabled', ALLOWANCE_REASON.NotEnabled, 'refused', 'allowance.err.notEnabled'],
+    ['Expired', ALLOWANCE_REASON.Expired, 'refused', 'allowance.charge.invalid'],
+    ['OverPerPaymentLimit', ALLOWANCE_REASON.OverPerPaymentLimit, 'refused', 'allowance.charge.overPer'],
+    ['RecipientNotAllowed', ALLOWANCE_REASON.RecipientNotAllowed, 'refused', 'allowance.charge.recipient'],
+    ['OverTotalLimit', ALLOWANCE_REASON.OverTotalLimit, 'checking', 'allowance.charge.overTotal'],
+    ['PayerInsufficientFunds', ALLOWANCE_REASON.PayerInsufficientFunds, 'checking', 'allowance.charge.couldNotCover'],
+  ])('the first call names the reason of %s', (_name, reason, kind, key) => {
+    const outcome = classifyPullOutcome({ error: allowanceError(reason) }, 'first', false)
+    expect(outcome).toEqual(kind === 'refused' ? { kind, key } : { kind, reasonKey: key })
   })
 
   // I25. An earlier call on the same record may have reached the operator, and no refusal on a resume
@@ -558,19 +583,39 @@ describe('what a pull proves', () => {
     expect(both({ error: allowanceError(reason) }, 'resume')).toEqual([{ kind: 'checking' }, { kind: 'lapsed' }])
   })
 
+  // D2. A phone more than 60 s ahead passes the prepare and is refused at the pull, so the outcome names
+  // the clock on any call, and past the deadline too, for the person to set it right.
+  test.each([
+    ['a clock refusal', tupleError('SparkError', 'timestamp too far in the future')],
+    ['a permission refusal for the clock', allowanceError(ALLOWANCE_REASON.NotSpendable, 'request is too old')],
+    ['a terminal refusal for the clock', allowanceError(ALLOWANCE_REASON.Revoked, 'timestamp too old')],
+  ])('%s keeps checking with the clock, then is final with it', (_name, error) => {
+    const reasonKey = 'allowance.err.clock'
+    expect(everyCall({ error })).toEqual([
+      { kind: 'checking', reasonKey },
+      { kind: 'lapsed', reasonKey },
+      { kind: 'checking', reasonKey },
+      { kind: 'lapsed', reasonKey },
+    ])
+  })
+
   test.each([
     ['Pending', { status: 'pending' }],
     ['a failed status', { status: 'failed' }],
     ['a Spark error', { error: tupleError('SparkError', 'internal') }],
     ['a network error', { error: tupleError('NetworkError', 'connection reset') }],
     ['no answer', { error: new Error('timed out') }],
-    ['a clock refusal', { error: tupleError('SparkError', 'timestamp too old') }],
-    ['a permission refusal for the clock', { error: allowanceError(ALLOWANCE_REASON.NotSpendable, 'request is too old') }],
     ['a reason this build does not know', { error: allowanceError(99) }],
   ] as [string, PullAnswer][])('%s keeps checking before the deadline and is final after, never not charged', (_name, answer) => {
-    expect(everyCall(answer)).toEqual([{ kind: 'checking' }, { kind: 'lapsed' }, { kind: 'checking' }, { kind: 'lapsed' }])
+    // Nothing the operator said is worth naming, so no reason rides along.
+    expect(everyCall(answer)).toStrictEqual([{ kind: 'checking' }, { kind: 'lapsed' }, { kind: 'checking' }, { kind: 'lapsed' }])
     expect(pullOutcomeKey({ kind: 'checking' })).toBe('allowance.charge.checking')
     expect(pullOutcomeKey({ kind: 'lapsed' })).toBe('allowance.charge.lapsed')
+  })
+
+  test('the words of an open outcome stay checking or lapsed whatever reason it carries', () => {
+    expect(pullOutcomeKey({ kind: 'checking', reasonKey: 'allowance.err.clock' })).toBe('allowance.charge.checking')
+    expect(pullOutcomeKey({ kind: 'lapsed', reasonKey: 'allowance.charge.overTotal' })).toBe('allowance.charge.lapsed')
   })
 })
 

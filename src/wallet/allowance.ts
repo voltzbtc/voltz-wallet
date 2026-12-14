@@ -500,40 +500,63 @@ export function allowanceErrorKey(action: AllowanceAction, cause: unknown): stri
 export type PullAnswer = { status: 'completed' | 'pending' | 'failed' } | { error: unknown }
 
 // What a charge in doubt has come to. `received`, `notCharged` and `refused` clear the record; `checking`
-// and `lapsed` keep it.
+// and `lapsed` keep it. `reasonKey` names what the operator last answered when it is worth saying while
+// the outcome is still open, such as a phone clock to set right.
 export type PullOutcome =
   | { kind: 'received' }
   | { kind: 'notCharged' }
   | { kind: 'refused'; key: string }
-  | { kind: 'checking' }
-  | { kind: 'lapsed' }
+  | { kind: 'checking'; reasonKey?: string }
+  | { kind: 'lapsed'; reasonKey?: string }
 
 // `first` is the call made right after the record is written, in the same flow. `resume` is any call on a
 // record that already existed, so an earlier call may have reached the operator.
 export type PullCall = 'first' | 'resume'
 
+// Refusals whose condition nothing later changes: a grant's limits and recipients are fixed, and a grant
+// made again is a new id. Any other refusal can turn, since the coordinator records the pull as signed
+// before it hears its peers and retries the broadcast for about five minutes, so the pull still lands
+// once a rival reservation of the same grant is released.
+const TERMINAL_PULL_REASONS: ReadonlySet<number> = new Set([
+  ALLOWANCE_REASON.NotEnabled,
+  ALLOWANCE_REASON.NotFound,
+  ALLOWANCE_REASON.Revoked,
+  ALLOWANCE_REASON.Expired,
+  ALLOWANCE_REASON.RecipientNotAllowed,
+  ALLOWANCE_REASON.OverPerPaymentLimit,
+])
+
+function stillOpen(deadlinePassed: boolean, reasonKey: string | undefined): PullOutcome {
+  const kind = deadlinePassed ? 'lapsed' : 'checking'
+  return reasonKey === undefined ? { kind } : { kind, reasonKey }
+}
+
 /**
  * What one pull call proves. Received only on Completed; not charged only on PreparedPullStale, the one
- * answer that proves the operator never took the pull. A permission refusal ends the charge only on the
- * first call. On a resume it proves nothing about the earlier call, since the operator checks its
- * feature switch before looking the transaction up, treats an expired but executable transfer as new,
- * and refuses a grant revoked after the first call at signing time. Anything else, a clock refusal
- * included, keeps checking, and past the deadline it is final without ever saying nothing was charged.
+ * answer that proves the operator never took the pull. On the first call only a refusal whose condition
+ * nothing later changes ends the charge; any other keeps checking with its reason until the deadline,
+ * since the operator's retry can still land the pull. On a resume no refusal proves anything about the
+ * earlier call, since the operator checks its feature switch before looking the transaction up, treats
+ * an expired but executable transfer as new, and refuses a grant revoked after the first call at signing
+ * time. A clock refusal keeps checking on any call and names the clock, which the person can set right.
+ * Past the deadline an open outcome is final without ever saying nothing was charged.
  */
 export function classifyPullOutcome(answer: PullAnswer, call: PullCall, deadlinePassed: boolean): PullOutcome {
-  if ('status' in answer && answer.status === 'completed') {
-    return { kind: 'received' }
+  if ('status' in answer) {
+    return answer.status === 'completed' ? { kind: 'received' } : stillOpen(deadlinePassed, undefined)
   }
-  if ('error' in answer && !isClockError(answer.error)) {
-    const reason = allowanceReason(answer.error)
-    if (reason === ALLOWANCE_REASON.PreparedPullStale) {
-      return { kind: 'notCharged' }
-    }
-    if (reason !== null && call === 'first') {
-      return { kind: 'refused', key: allowanceErrorKey('prepare', answer.error) }
-    }
+  if (isClockError(answer.error)) {
+    return stillOpen(deadlinePassed, allowanceErrorKey('prepare', answer.error))
   }
-  return deadlinePassed ? { kind: 'lapsed' } : { kind: 'checking' }
+  const reason = allowanceReason(answer.error)
+  if (reason === ALLOWANCE_REASON.PreparedPullStale) {
+    return { kind: 'notCharged' }
+  }
+  if (reason === null || call === 'resume') {
+    return stillOpen(deadlinePassed, undefined)
+  }
+  const key = allowanceErrorKey('prepare', answer.error)
+  return TERMINAL_PULL_REASONS.has(reason) ? { kind: 'refused', key } : stillOpen(deadlinePassed, key)
 }
 
 /** The words for a pull outcome. */
