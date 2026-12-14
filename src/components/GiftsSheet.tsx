@@ -24,8 +24,8 @@ export function GiftsSheet({ visible, onClose }: Props): React.JSX.Element {
   const [failed, setFailed] = useState(false)
   // Two taps can land before the render that disables the button, so the guard cannot be state.
   const asking = useRef(false)
-  // Counts closings. The browser can fail after the sheet was cancelled or locked away, even after it
-  // opened again, and that failure belongs to an opening nobody sees any more.
+  // Counts closings. The browser can fail after the sheet was cancelled or locked away, even once it is
+  // open again, and such a failure belongs to an opening that has ended.
   const closings = useRef(0)
 
   useEffect(() => {
