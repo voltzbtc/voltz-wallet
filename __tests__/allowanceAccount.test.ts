@@ -3,6 +3,8 @@ import * as bindingModule from '@breeztech/breez-sdk-spark-react-native'
 import { SdkBuilder, SdkEvent_Tags, connect } from '@breeztech/breez-sdk-spark-react-native'
 import {
   ALLOWANCE_SYNC_WAIT_MS,
+  LANDING_WAIT_MS,
+  SparkConnectBusy,
   SparkConnectSuperseded,
   closeAllowanceAccount,
   connectActiveSpark,
@@ -115,6 +117,35 @@ async function until(reached: () => boolean): Promise<void> {
   }
   throw new Error('never reached')
 }
+
+type Outcome = { state: 'pending' | 'resolved' | 'rejected'; error?: unknown }
+
+function track(promise: Promise<unknown>): Outcome {
+  const outcome: Outcome = { state: 'pending' }
+  promise.then(
+    () => {
+      outcome.state = 'resolved'
+    },
+    (error: unknown) => {
+      outcome.state = 'rejected'
+      outcome.error = error
+    },
+  )
+  return outcome
+}
+
+async function flush(): Promise<void> {
+  for (let i = 0; i < 50; i++) {
+    await new Promise(resolve => setImmediate(resolve))
+  }
+}
+
+// Timers and the clock faked, with the turns the suite waits on left real.
+function fakeClock(): void {
+  jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'], now: Date.now() })
+}
+
+const never = <T>(): Promise<T> => new Promise<T>(() => undefined)
 
 function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
   let resolve!: (value: T) => void
@@ -382,10 +413,14 @@ describe('late answers', () => {
     const opening = sparkOpenAllowanceAccount('primary', 'prepare')
     await until(() => account.builders[0]?.instance !== undefined)
     await closeAllowanceAccount()
-    landing.resolve()
+    // The cut opening rejects at the close, before the build lands; the landing disconnects its instance.
     await expect(opening).rejects.toBeInstanceOf(SparkConnectSuperseded)
+    landing.resolve()
     const instance = lastInstance()
+    await until(() => instance.disconnect.mock.calls.length > 0)
     expect(instance.disconnect).toHaveBeenCalledTimes(1)
+    expect(instance.addEventListener).not.toHaveBeenCalled()
+    expect(instance.getInfo).not.toHaveBeenCalled()
     expect(instance.updateUserSettings).not.toHaveBeenCalled()
     expect(sparkAllowanceSync('primary')).toBeNull()
   })
@@ -492,3 +527,269 @@ describe('its own sync', () => {
     remove()
   })
 })
+
+describe('a close cuts the opening loose (R1, R2)', () => {
+  test('a build that never answers holds nothing: the next opening is served at once', async () => {
+    const landing = deferred<void>()
+    account.onBuild = () => landing.promise
+    const opening = track(sparkOpenAllowanceAccount('primary', 'read'))
+    await until(() => account.builders[0]?.instance !== undefined)
+    closeAllowanceAccount()
+    await until(() => opening.state !== 'pending')
+    expect(opening.error).toBeInstanceOf(SparkConnectSuperseded)
+
+    __setAllowancesLiveForTests(false)
+    const refused = track(sparkOpenAllowanceAccount('primary', 'read'))
+    await until(() => refused.state !== 'pending')
+    expect(refused.error).toEqual(new AllowanceNotReady('off'))
+    __setAllowancesLiveForTests(true)
+
+    account.onBuild = null
+    landing.resolve()
+    const late = account.builders[0].instance!
+    await until(() => late.disconnect.mock.calls.length > 0)
+    await sparkOpenAllowanceAccount('primary', 'read')
+    expect(account.builders).toHaveLength(2)
+    expect(late.addEventListener).not.toHaveBeenCalled()
+    expect(sparkAllowanceSync('primary')).toEqual({ state: 'waiting', lastSyncedAt: null })
+  })
+
+  test('an identity read that never answers holds nothing: the next opening builds afresh', async () => {
+    account.onBuild = instance => {
+      instance.getInfo.mockReturnValueOnce(never())
+    }
+    const opening = track(sparkOpenAllowanceAccount('primary', 'prepare'))
+    await until(() => (account.builders[0]?.instance?.getInfo.mock.calls.length ?? 0) > 0)
+    const first = account.builders[0].instance!
+    account.onBuild = null
+    closeAllowanceAccount()
+    await until(() => opening.state !== 'pending')
+    expect(opening.error).toBeInstanceOf(SparkConnectSuperseded)
+
+    const next = track(sparkOpenAllowanceAccount('primary', 'prepare'))
+    await until(() => next.state !== 'pending')
+    expect(next.state).toBe('resolved')
+    expect(account.builders).toHaveLength(2)
+    expect(first.disconnect).toHaveBeenCalledTimes(1)
+    expect(first.disconnect.mock.invocationCallOrder[0]).toBeLessThan(
+      jest.mocked(SdkBuilder).mock.invocationCallOrder[1],
+    )
+    expect(first.getUserSettings).not.toHaveBeenCalled()
+    expect(first.updateUserSettings).not.toHaveBeenCalled()
+    expect(lastInstance().updateUserSettings).toHaveBeenCalledTimes(1)
+    expect(sparkAllowanceSync('primary')).toEqual({ state: 'waiting', lastSyncedAt: null })
+  })
+
+  test('a settings read that never answers holds nothing: the next opening builds afresh', async () => {
+    account.onBuild = instance => {
+      instance.getUserSettings.mockReturnValueOnce(never())
+    }
+    const opening = track(sparkOpenAllowanceAccount('primary', 'prepare'))
+    await until(() => (account.builders[0]?.instance?.getUserSettings.mock.calls.length ?? 0) > 0)
+    const first = account.builders[0].instance!
+    account.onBuild = null
+    closeAllowanceAccount()
+    await until(() => opening.state !== 'pending')
+    expect(opening.error).toBeInstanceOf(SparkConnectSuperseded)
+
+    const next = track(sparkOpenAllowanceAccount('primary', 'prepare'))
+    await until(() => next.state !== 'pending')
+    expect(next.state).toBe('resolved')
+    expect(account.builders).toHaveLength(2)
+    expect(first.disconnect).toHaveBeenCalledTimes(1)
+    expect(first.updateUserSettings).not.toHaveBeenCalled()
+    expect(lastInstance().updateUserSettings).toHaveBeenCalledTimes(1)
+  })
+
+  test('a settings write that never answers holds nothing: the next opening builds afresh', async () => {
+    account.onBuild = instance => {
+      instance.updateUserSettings.mockReturnValueOnce(never())
+    }
+    const opening = track(sparkOpenAllowanceAccount('primary', 'prepare'))
+    await until(() => (account.builders[0]?.instance?.updateUserSettings.mock.calls.length ?? 0) > 0)
+    const first = account.builders[0].instance!
+    account.onBuild = null
+    closeAllowanceAccount()
+    await until(() => opening.state !== 'pending')
+    expect(opening.error).toBeInstanceOf(SparkConnectSuperseded)
+
+    const next = track(sparkOpenAllowanceAccount('primary', 'prepare'))
+    await until(() => next.state !== 'pending')
+    expect(next.state).toBe('resolved')
+    expect(account.builders).toHaveLength(2)
+    expect(first.disconnect).toHaveBeenCalledTimes(1)
+    expect(first.updateUserSettings).toHaveBeenCalledTimes(1)
+    expect(lastInstance().updateUserSettings).toHaveBeenCalledTimes(1)
+  })
+
+  test('a change of PIN session cuts an opening whose identity read never answers', async () => {
+    account.onBuild = instance => {
+      instance.getInfo.mockReturnValueOnce(never())
+    }
+    const opening = track(sparkOpenAllowanceAccount('primary', 'read'))
+    await until(() => (account.builders[0]?.instance?.getInfo.mock.calls.length ?? 0) > 0)
+    setSession({ kind: 'decoy', wallet: 'primary' })
+    await until(() => opening.state !== 'pending')
+    expect(opening.error).toBeInstanceOf(SparkConnectSuperseded)
+    await until(() => account.builders[0].instance!.disconnect.mock.calls.length > 0)
+    expect(sparkAllowanceSync('primary')).toBeNull()
+  })
+
+  test('a settings read that answers on after the close writes nothing, and the opening ended at the close', async () => {
+    const answer = deferred<{ sparkPrivateModeEnabled: boolean }>()
+    account.onBuild = instance => {
+      instance.getUserSettings.mockReturnValueOnce(answer.promise)
+    }
+    const opening = track(sparkOpenAllowanceAccount('primary', 'prepare'))
+    await until(() => (account.builders[0]?.instance?.getUserSettings.mock.calls.length ?? 0) > 0)
+    closeAllowanceAccount()
+    await until(() => opening.state !== 'pending')
+    expect(opening.error).toBeInstanceOf(SparkConnectSuperseded)
+    answer.resolve({ sparkPrivateModeEnabled: true })
+    await flush()
+    expect(lastInstance().updateUserSettings).not.toHaveBeenCalled()
+    expect(sparkAllowanceSync('primary')).toBeNull()
+  })
+
+  test('a close during the last gate read keeps nothing', async () => {
+    const held = deferred<string>()
+    account.onBuild = instance => {
+      const answer = instance.getInfo.getMockImplementation()!
+      instance.getInfo.mockImplementationOnce(async (...args: unknown[]) => {
+        jest.mocked(getActiveWalletId).mockReturnValueOnce(held.promise)
+        return answer(...args)
+      })
+    }
+    const readsBefore = jest.mocked(getActiveWalletId).mock.calls.length
+    const opening = track(sparkOpenAllowanceAccount('primary', 'prepare'))
+    await until(() => (account.builders[0]?.instance?.getInfo.mock.calls.length ?? 0) > 0)
+    await until(() => jest.mocked(getActiveWalletId).mock.calls.length >= readsBefore + 3)
+    closeAllowanceAccount()
+    held.resolve('primary')
+    await until(() => opening.state !== 'pending')
+    expect(opening.error).toBeInstanceOf(SparkConnectSuperseded)
+    await until(() => lastInstance().disconnect.mock.calls.length > 0)
+    expect(sparkAllowanceSync('primary')).toBeNull()
+    expect(lastInstance().getUserSettings).not.toHaveBeenCalled()
+    expect(lastInstance().updateUserSettings).not.toHaveBeenCalled()
+  })
+})
+
+describe('one instance on the folder at a time (R3)', () => {
+  test('a second build does not start before the first lands', async () => {
+    const landing = deferred<void>()
+    account.onBuild = () => landing.promise
+    const first = track(sparkOpenAllowanceAccount('primary', 'read'))
+    await until(() => account.builders[0]?.instance !== undefined)
+    closeAllowanceAccount()
+    await until(() => first.state !== 'pending')
+    account.onBuild = null
+
+    const second = track(sparkOpenAllowanceAccount('primary', 'read'))
+    await flush()
+    expect(second.state).toBe('pending')
+    expect(SdkBuilder).toHaveBeenCalledTimes(1)
+
+    landing.resolve()
+    await until(() => second.state !== 'pending')
+    expect(second.state).toBe('resolved')
+    const late = account.builders[0].instance!
+    expect(late.disconnect).toHaveBeenCalledTimes(1)
+    expect(late.disconnect.mock.invocationCallOrder[0]).toBeLessThan(
+      jest.mocked(SdkBuilder).mock.invocationCallOrder[1],
+    )
+    expect(lastInstance().disconnect).not.toHaveBeenCalled()
+  })
+
+  test('a first build that never lands makes the second refuse once the bound runs out', async () => {
+    const landing = deferred<void>()
+    account.onBuild = () => landing.promise
+    const first = track(sparkOpenAllowanceAccount('primary', 'read'))
+    await until(() => account.builders[0]?.instance !== undefined)
+    closeAllowanceAccount()
+    await until(() => first.state !== 'pending')
+    account.onBuild = null
+
+    fakeClock()
+    const second = track(sparkOpenAllowanceAccount('primary', 'read'))
+    await flush()
+    jest.advanceTimersByTime(LANDING_WAIT_MS - 1)
+    await flush()
+    expect(second.state).toBe('pending')
+    jest.advanceTimersByTime(1)
+    await flush()
+    expect(second.state).toBe('rejected')
+    expect(second.error).toBeInstanceOf(SparkConnectBusy)
+    expect(SdkBuilder).toHaveBeenCalledTimes(1)
+    expect(sparkAllowanceSync('primary')).toBeNull()
+
+    landing.resolve()
+    await until(() => account.builders[0].instance!.disconnect.mock.calls.length > 0)
+  })
+
+  test('a disconnect that never answers makes the next opening refuse once the bound runs out', async () => {
+    await sparkOpenAllowanceAccount('primary', 'read')
+    const first = lastInstance()
+    const answer = deferred<void>()
+    first.disconnect.mockReturnValueOnce(answer.promise)
+    fakeClock()
+    closeAllowanceAccount()
+    expect(sparkAllowanceSync('primary')).toBeNull()
+    const next = track(sparkOpenAllowanceAccount('primary', 'read'))
+    await flush()
+    jest.advanceTimersByTime(LANDING_WAIT_MS)
+    await flush()
+    expect(next.error).toBeInstanceOf(SparkConnectBusy)
+    expect(SdkBuilder).toHaveBeenCalledTimes(1)
+    answer.resolve()
+    await flush()
+  })
+})
+
+describe('closing never waits on a disconnect past the bound (R4)', () => {
+  test('disconnectSpark resolves once the bound runs out, and the instance is gone from the close', async () => {
+    await sparkOpenAllowanceAccount('primary', 'read')
+    const instance = lastInstance()
+    const answer = deferred<void>()
+    instance.disconnect.mockReturnValueOnce(answer.promise)
+    fakeClock()
+    const closing = track(closeAllowanceAccount())
+    // The live connection is still up, so only the close hides the second account.
+    expect(requireConnected('primary')).toBeUndefined()
+    expect(sparkAllowanceSync('primary')).toBeNull()
+    const disconnecting = track(disconnectSpark())
+    await flush()
+    expect(instance.disconnect).toHaveBeenCalledTimes(1)
+    jest.advanceTimersByTime(LANDING_WAIT_MS - 1)
+    await flush()
+    expect(disconnecting.state).toBe('pending')
+    expect(closing.state).toBe('pending')
+    jest.advanceTimersByTime(1)
+    await flush()
+    expect(disconnecting.state).toBe('resolved')
+    expect(closing.state).toBe('resolved')
+    answer.resolve()
+    await flush()
+  })
+
+  test('the erase resolves once the bound runs out and takes the folder', async () => {
+    await sparkOpenAllowanceAccount('primary', 'read')
+    const instance = lastInstance()
+    const answer = deferred<void>()
+    instance.disconnect.mockReturnValueOnce(answer.promise)
+    const folder = `${RNFS.DocumentDirectoryPath}/spark-allowance`
+    fakeClock()
+    const erase = track(whileSparkErasing(() => sparkEraseLocalData()))
+    await flush()
+    jest.advanceTimersByTime(LANDING_WAIT_MS - 1)
+    await flush()
+    expect(erase.state).toBe('pending')
+    jest.advanceTimersByTime(1)
+    await flush()
+    expect(erase.state).toBe('resolved')
+    expect(await RNFS.exists(folder)).toBe(false)
+    answer.resolve()
+    await flush()
+  })
+})
+

@@ -669,8 +669,8 @@ function inConnectTurn<T>(
 }
 
 // Called right before every write a turn makes, since a cut can come between an answer and the
-// continuation that reads it.
-function stopIfCut(turn: Turn): void {
+// continuation that reads it. A turn of either queue, the live connection's or the second account's.
+function stopIfCut(turn: Pick<Turn, 'cut'>): void {
   if (turn.cut) {
     throw new SparkConnectSuperseded()
   }
@@ -678,7 +678,7 @@ function stopIfCut(turn: Turn): void {
 
 // Awaits work for a turn, ending at once when the turn is cut loose. Work left behind only reads, except
 // a native connect, which disconnects its own instance when it lands.
-async function untilCut<T>(turn: Turn, work: Promise<T>): Promise<T> {
+async function untilCut<T>(turn: Pick<Turn, 'cut' | 'cutSignal'>, work: Promise<T>): Promise<T> {
   const value = await Promise.race([work, turn.cutSignal])
   stopIfCut(turn)
   return value
@@ -1037,7 +1037,8 @@ export async function sparkStopSpendsOnItsOwn(walletId: string): Promise<boolean
 export async function disconnectSpark(): Promise<void> {
   noteRequest(null, null)
   await dropLive()
-  // dropLive closed the second account, or found it closed; this waits for its disconnect as well.
+  // dropLive closed the second account, or found it closed; this waits for its disconnect as well, for
+  // as long as closeAllowanceAccount waits.
   await closeAllowanceAccount()
 }
 
@@ -1111,8 +1112,18 @@ export function requireConnected(walletId: string): void {
 }
 
 // The second account (withAccountNumber(2)) of the active wallet's own words, opened beside the live
-// connection for authorized charges and closed with it. One instance at a time, with its own turn queue,
-// so the queue of the live connection never waits on it.
+// connection for authorized charges and closed with it. Its openings have their own queue, so the queue
+// of the live connection never waits on them, and follow the live connection's rules:
+//
+// - Openings are served one at a time, in the order they were asked for.
+// - A close cuts every opening loose. Whatever a cut opening waits on, it rejects with
+//   SparkConnectSuperseded at once and the next opening is served, so a native call that never answers
+//   holds nothing past a close. A cut opening keeps no instance and writes no setting.
+// - A native build under way when its opening is cut still lands, and its instance disconnects itself,
+//   since only that code holds it.
+// - One folder serves every identity, so one instance runs at a time. A build waits for an earlier build
+//   still landing and for the last instance's disconnect, bounded by LANDING_WAIT_MS, and then fails
+//   with SparkConnectBusy rather than open a second instance beside the first.
 const ALLOWANCE_ACCOUNT = 2
 
 // The second account's first Synced took from 6.8 to 25.6 s in 13 openings beside a live connection, so
@@ -1129,11 +1140,15 @@ type AllowanceConnection = {
   lastSyncedAt: number | null
 }
 let allowanceLive: AllowanceConnection | null = null
-// Moves at every close, so an opening that began before it disconnects what it opened.
-let allowanceEpoch = 0
-// The last close's disconnect. A build waits for it, so the folder of one identity is never open twice.
+// The last instance's disconnect, settled whatever the SDK answered.
 let allowanceClosing: Promise<void> = Promise.resolve()
 let allowanceTurn: Promise<void> = Promise.resolve()
+type AllowanceTurn = Pick<Turn, 'cut' | 'cutSignal' | 'cutLoose'>
+// Openings queued or served and not settled, each cut loose by the next close.
+const allowanceTurns = new Set<AllowanceTurn>()
+// A native build that has not landed. It settles once its instance is handed to an opening still
+// standing, or has disconnected itself.
+let allowanceOpening: Promise<void> | null = null
 
 // `read` opens the account to show what it holds and writes nothing on it. `prepare` also turns private
 // mode off on it, for the paths that fund or create a charge.
@@ -1141,12 +1156,37 @@ export type AllowancePurpose = 'read' | 'prepare'
 
 export type AllowanceSync = { state: BalanceSync; lastSyncedAt: number | null }
 
-function inAllowanceTurn<T>(work: () => Promise<T>): Promise<T> {
-  const run = allowanceTurn.then(work)
-  allowanceTurn = run.then(
+function inAllowanceTurn<T>(work: (turn: AllowanceTurn) => Promise<T>): Promise<T> {
+  let cut!: (reason: Error) => void
+  const cutSignal = new Promise<never>((_resolve, reject) => {
+    cut = reject
+  })
+  cutSignal.catch(() => undefined)
+  const turn: AllowanceTurn = {
+    cut: false,
+    cutSignal,
+    cutLoose: () => {
+      if (!turn.cut) {
+        turn.cut = true
+        allowanceTurns.delete(turn)
+        cut(new SparkConnectSuperseded())
+      }
+    },
+  }
+  allowanceTurns.add(turn)
+  const previous = allowanceTurn
+  const run = Promise.race([previous, cutSignal]).then(() => {
+    stopIfCut(turn)
+    return work(turn)
+  })
+  const over = run.then(
     () => undefined,
     () => undefined,
   )
+  over.then(() => allowanceTurns.delete(turn))
+  // Every wait of a cut opening ends at once, so it settles and hands the queue on even while the
+  // binding still holds one of its native calls.
+  allowanceTurn = previous.then(() => over)
   return run
 }
 
@@ -1160,18 +1200,28 @@ async function releaseAllowance(connection: AllowanceConnection): Promise<void> 
   await disconnectInstance(sdk).catch(() => undefined)
 }
 
-// Readers stop seeing the instance at once, as in dropLive, and an opening under way discards what it
-// opens. Never rejects, since the lock, a switch and the erase close it and none of them may fail on it.
-// Resolves once the SDK has answered the disconnect.
-export function closeAllowanceAccount(): Promise<void> {
-  allowanceEpoch += 1
+// Readers stop seeing the open instance at once, and the next build waits for its disconnect. Cuts no
+// opening, so an opening can replace the instance of another wallet.
+function dropAllowance(): void {
   const connection = allowanceLive
-  if (!connection) {
-    return allowanceClosing
+  if (connection) {
+    allowanceLive = null
+    allowanceClosing = releaseAllowance(connection)
   }
-  allowanceLive = null
-  allowanceClosing = releaseAllowance(connection)
-  return allowanceClosing
+}
+
+// Readers stop seeing the instance at once, as in dropLive, and every opening is cut loose. Never
+// rejects, since the lock, a switch and the erase close it and none of them may fail on it. Resolves once
+// the SDK has answered the disconnect, or after LANDING_WAIT_MS, so a disconnect that never answers
+// holds neither disconnectSpark nor the erase. The next build still waits for it.
+export function closeAllowanceAccount(): Promise<void> {
+  allowanceTurns.forEach(turn => turn.cutLoose())
+  dropAllowance()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const late = new Promise<void>(resolve => {
+    timer = setTimeout(resolve, LANDING_WAIT_MS)
+  })
+  return Promise.race([allowanceClosing, late]).then(() => clearTimeout(timer))
 }
 
 // A PIN that opens another session leaves nothing of the session before open.
@@ -1238,42 +1288,84 @@ async function heardOnAllowance(connection: AllowanceConnection, event: SdkEvent
 // Opens the second account of `walletId`, or keeps the one open for it, and proves it is that account
 // before anything is read or written on it. An open instance of another wallet is closed first.
 export function sparkOpenAllowanceAccount(walletId: string, purpose: AllowancePurpose): Promise<void> {
-  return inAllowanceTurn(() => openAllowanceInTurn(walletId, purpose))
+  return inAllowanceTurn(turn => openAllowanceInTurn(turn, walletId, purpose))
 }
 
-async function openAllowanceInTurn(walletId: string, purpose: AllowancePurpose): Promise<void> {
-  await allowanceGates(walletId)
+// An earlier build still landing, then the last instance's disconnect, each waited for so that one
+// folder never has two instances open.
+async function waitForAllowanceLanding(turn: AllowanceTurn): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const bound = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new SparkConnectBusy()), LANDING_WAIT_MS)
+  })
+  bound.catch(() => undefined)
+  try {
+    for (let landing = allowanceOpening; landing; landing = allowanceOpening) {
+      await untilCut(turn, Promise.race([landing, bound]))
+    }
+    await untilCut(turn, Promise.race([allowanceClosing, bound]))
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+async function openAllowanceInTurn(turn: AllowanceTurn, walletId: string, purpose: AllowancePurpose): Promise<void> {
+  await untilCut(turn, allowanceGates(walletId))
   const current = allowanceLive
   if (current && current.walletId === walletId) {
     if (purpose === 'prepare') {
-      await allowancePublic(current, walletId)
+      await allowancePublic(turn, current, walletId)
     }
     return
   }
-  closeAllowanceAccount()
-  await allowanceClosing
-  const epoch = allowanceEpoch
-  const mnemonic = await loadSeedFor(walletId)
+  dropAllowance()
+  const mnemonic = await untilCut(turn, loadSeedFor(walletId))
   if (!mnemonic) {
     throw new Error('no wallet stored')
   }
-  const passphrase = await loadPassphraseFor(walletId)
+  const passphrase = await untilCut(turn, loadPassphraseFor(walletId))
   // Derived from the words that build the instance, never read from a connection, so the proof holds
   // whichever wallet the live connection signs for.
-  const ids = await accountIdentities(mnemonic, passphrase)
+  const ids = await untilCut(turn, accountIdentities(mnemonic, passphrase))
   // Out of iCloud and computer backups before the SDK writes in it, as the live connection's folder.
-  await RNFS.mkdir(ALLOWANCE_STORAGE_DIR, { NSURLIsExcludedFromBackupKey: true }).catch((err: unknown) => {
-    console.warn(`allowance folder not kept out of backups: ${errorKind(err)}`)
-  })
+  await untilCut(
+    turn,
+    RNFS.mkdir(ALLOWANCE_STORAGE_DIR, { NSURLIsExcludedFromBackupKey: true }).catch((err: unknown) => {
+      console.warn(`allowance folder not kept out of backups: ${errorKind(err)}`)
+    }),
+  )
   // Asked again after the reads, since the person may have switched, locked or erased meanwhile.
-  await allowanceGates(walletId)
-  if (allowanceEpoch !== epoch) {
-    throw new SparkConnectSuperseded()
-  }
-  const builder = new SdkBuilder(buildAllowanceConfig(), Seed.Mnemonic.new({ mnemonic, passphrase }))
-  await builder.withAccountNumber(ALLOWANCE_ACCOUNT)
-  await builder.withDefaultStorage(ALLOWANCE_STORAGE_DIR)
-  const sdk = await builder.build()
+  await untilCut(turn, allowanceGates(walletId))
+  await waitForAllowanceLanding(turn)
+  // The native build and its landing run to the end even once the opening is cut loose, since only this
+  // code holds the instance the binding hands back until the opening takes it.
+  let landed!: () => void
+  const done = new Promise<void>(resolve => {
+    landed = resolve
+  })
+  allowanceOpening = done
+  const landing = (async () => {
+    try {
+      const builder = new SdkBuilder(buildAllowanceConfig(), Seed.Mnemonic.new({ mnemonic, passphrase }))
+      await builder.withAccountNumber(ALLOWANCE_ACCOUNT)
+      await builder.withDefaultStorage(ALLOWANCE_STORAGE_DIR)
+      const built = await builder.build()
+      // Checked in the step that hands the instance over, so it is either the opening's or gone.
+      if (turn.cut) {
+        await disconnectInstance(built).catch(() => undefined)
+        throw new SparkConnectSuperseded()
+      }
+      return built
+    } finally {
+      if (allowanceOpening === done) {
+        allowanceOpening = null
+      }
+      landed()
+    }
+  })()
+  // Raced without untilCut, since once the build answers the instance is this opening's to release, even
+  // when a cut comes before the line below runs.
+  const sdk = await Promise.race([landing, turn.cutSignal])
   const connection: AllowanceConnection = {
     sdk,
     walletId,
@@ -1283,35 +1375,38 @@ async function openAllowanceInTurn(walletId: string, purpose: AllowancePurpose):
     lastSyncedAt: null,
   }
   try {
-    connection.listenerId = await sdk.addEventListener(shielded(event => heardOnAllowance(connection, event)))
-  } catch {
-    // Without the listener the account never counts as synced, and its figures go stale after the wait.
-  }
-  // withAccountNumber resolves to nothing, so the identity the instance answers is the only proof of the
-  // account it opened. Any other answer, account 1 of the same words included, closes it unused.
-  let identity: string | null
-  try {
-    identity = (await sdk.getInfo({ ensureSynced: false })).identityPubkey
-  } catch {
-    identity = null
-  }
-  if (identity === null || !isAllowanceIdentity(identity, ids)) {
-    await releaseAllowance(connection)
-    throw new AllowanceIdentityMismatch()
-  }
-  try {
-    await allowanceGates(walletId)
+    stopIfCut(turn)
+    try {
+      connection.listenerId = await untilCut(
+        turn,
+        sdk.addEventListener(shielded(event => heardOnAllowance(connection, event))),
+      )
+    } catch {
+      stopIfCut(turn)
+      // Without the listener the account never counts as synced, and its figures go stale after the wait.
+    }
+    // withAccountNumber resolves to nothing, so the identity the instance answers is the only proof of the
+    // account it opened. Any other answer, account 1 of the same words included, closes it unused.
+    let identity: string | null
+    try {
+      identity = (await untilCut(turn, sdk.getInfo({ ensureSynced: false }))).identityPubkey
+    } catch {
+      stopIfCut(turn)
+      identity = null
+    }
+    if (identity === null || !isAllowanceIdentity(identity, ids)) {
+      throw new AllowanceIdentityMismatch()
+    }
+    await untilCut(turn, allowanceGates(walletId))
   } catch (err) {
-    await releaseAllowance(connection)
+    allowanceClosing = releaseAllowance(connection)
+    // A cut opening rejects at once; the next build waits for this disconnect either way.
+    await Promise.race([allowanceClosing, turn.cutSignal]).catch(() => undefined)
     throw err
-  }
-  if (allowanceEpoch !== epoch) {
-    await releaseAllowance(connection)
-    throw new SparkConnectSuperseded()
   }
   allowanceLive = connection
   if (purpose === 'prepare') {
-    await allowancePublic(connection, walletId)
+    await allowancePublic(turn, connection, walletId)
   }
 }
 
@@ -1319,15 +1414,20 @@ async function openAllowanceInTurn(walletId: string, purpose: AllowancePurpose):
 // charge from a public payer only. Read first and written only when on, so an opening never writes a
 // setting it does not change. The one writer of `false`; keepPrivate on the live connection writes only
 // `true`. A read or write that fails stores nothing, and the next opening asks again.
-async function allowancePublic(connection: AllowanceConnection, walletId: string): Promise<void> {
-  await allowanceStillCurrent(connection, walletId)
+async function allowancePublic(
+  turn: AllowanceTurn,
+  connection: AllowanceConnection,
+  walletId: string,
+): Promise<void> {
+  await untilCut(turn, allowanceStillCurrent(connection, walletId))
   let privateOn: boolean
   try {
-    privateOn = (await connection.sdk.getUserSettings()).sparkPrivateModeEnabled
+    privateOn = (await untilCut(turn, connection.sdk.getUserSettings())).sparkPrivateModeEnabled
   } catch {
+    stopIfCut(turn)
     throw new AllowanceNotReady('settings')
   }
-  await allowanceStillCurrent(connection, walletId)
+  await untilCut(turn, allowanceStillCurrent(connection, walletId))
   if (!privateOn) {
     return
   }
@@ -1336,13 +1436,17 @@ async function allowancePublic(connection: AllowanceConnection, walletId: string
     throw new SparkConnectSuperseded()
   }
   try {
-    await connection.sdk.updateUserSettings({
-      sparkPrivateModeEnabled: false,
-      // Undefined leaves each of these as it is.
-      stableBalanceActiveLabel: undefined,
-      sparkMasterIdentityPublicKey: undefined,
-    })
+    await untilCut(
+      turn,
+      connection.sdk.updateUserSettings({
+        sparkPrivateModeEnabled: false,
+        // Undefined leaves each of these as it is.
+        stableBalanceActiveLabel: undefined,
+        sparkMasterIdentityPublicKey: undefined,
+      }),
+    )
   } catch {
+    stopIfCut(turn)
     throw new AllowanceNotReady('settings')
   }
 }
