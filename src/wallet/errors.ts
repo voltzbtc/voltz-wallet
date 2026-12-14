@@ -101,6 +101,23 @@ export class BatchOutcomeUnknown extends Error {
   }
 }
 
+// A charge of the wallet may already be landing, so no other is prepared or sent where it could land a
+// second time (pullInDoubt.ts). `pair` is a pull in doubt from the same payer in the same token, `torn` a
+// record that cannot be read and so names no pair, `unread` a read the platform refused, which proves
+// nothing either way, and `busy` a pull of the wallet under way. Nothing reached the SDK. `underlying` is
+// the platform's error of an `unread`, for logs by its kind only.
+export class ChargeInDoubt extends Error {
+  readonly reason: 'pair' | 'torn' | 'unread' | 'busy'
+  readonly underlying: unknown
+
+  constructor(reason: 'pair' | 'torn' | 'unread' | 'busy', underlying?: unknown) {
+    super(`a charge of this wallet is in doubt: ${reason}`)
+    this.name = 'ChargeInDoubt'
+    this.reason = reason
+    this.underlying = underlying
+  }
+}
+
 // What spark.ts throws when the SDK's prepare resolved something other than the list. `lines` are the
 // indices the difference names, empty for a count or a total. An `invoice` is a line a batch cannot
 // pay. Nothing was sent.

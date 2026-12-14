@@ -84,6 +84,14 @@ function keyOf(address: string): string | null {
   return read.kind === 'notSpark' ? null : read.key
 }
 
+/**
+ * What tells one Spark party from another: the identity key an address carries, so two spellings of one
+ * party compare equal, or the trimmed text of anything that is not a mainnet Spark address.
+ */
+export function partyOf(address: string): string {
+  return keyOf(address) ?? address.trim()
+}
+
 /** Whether `address` is a plain mainnet Spark address of `identity`, a compressed key in hex. */
 export function isPlainAddressOf(address: string, identity: string): boolean {
   const read = readAddress(address)
