@@ -345,7 +345,10 @@ export type PullWritten = { writtenAtSec: number; writtenBoot: BootClock | null 
  * Whether the deadline of a pull has passed. It takes the wall clock past the deadline and, in the boot
  * the record was written in, the boot clock moved on by at least the deadline less the write, so setting
  * the wall clock forward does not shorten it. In another boot only the wall clock decides. With the boot
- * clock unreadable now nothing tells the boots apart, so the deadline has not passed.
+ * clock unreadable now, or not read at the write, nothing tells the boots apart, so the wall clock alone
+ * decides as in another boot; waiting on a clock that may never answer would hold the pair forever. The
+ * cost is that a wall clock set forward on such a binary can end the wait early, and Start over then
+ * lets a second charge of the pair go while the first may still land, within the payer's grant.
  */
 export function pullDeadlinePassed(
   expiryTime: bigint,
@@ -356,10 +359,7 @@ export function pullDeadlinePassed(
   if (!(BigInt(Math.floor(now.wallMs)) > deadline * 1000n)) {
     return false
   }
-  if (!now.boot) {
-    return false
-  }
-  if (!written.writtenBoot) {
+  if (!now.boot || !written.writtenBoot) {
     return true
   }
   const elapsed = leastElapsed({ boot: written.writtenBoot.boot, at: written.writtenBoot.ms }, now.boot)

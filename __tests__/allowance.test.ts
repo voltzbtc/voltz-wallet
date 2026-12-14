@@ -501,9 +501,13 @@ describe('the deadline of a charge in doubt', () => {
     expect(pullDeadlinePassed(EXPIRY, written, { wallMs: wallPast - 2, boot: { boot: 'boot-b', ms: 10 } })).toBe(false)
   })
 
-  test('with the boot clock unreadable now it has not passed', () => {
-    expect(pullDeadlinePassed(EXPIRY, written, { wallMs: Number(DEADLINE) * 1000 + 86_400_000, boot: null })).toBe(false)
+  // D3. Nothing tells the boots apart, so the wall clock decides as in another boot, rather than hold the
+  // pair forever on a clock that never answers.
+  test('with the boot clock unreadable now the wall clock decides', () => {
+    expect(pullDeadlinePassed(EXPIRY, written, { wallMs: Number(DEADLINE) * 1000 + 1, boot: null })).toBe(true)
+    expect(pullDeadlinePassed(EXPIRY, written, { wallMs: Number(DEADLINE) * 1000, boot: null })).toBe(false)
   })
+
 
   test('a record written without the boot clock goes by the wall clock', () => {
     const noBoot = { writtenAtSec: WRITTEN_AT, writtenBoot: null }
