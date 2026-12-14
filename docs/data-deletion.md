@@ -99,7 +99,7 @@ answer is sent again on later starts, connects and returns to the foreground. Th
 return the gateway's own `deleted` code,
 which `errors.ts` classifies, except that a `removed` mark alone answers the explicit purchases (name
 quote, domain quote and claim, store order, spend intent) with `address_removed`, whose words
-(`receive.lnOffBuy`) point at "Create the address again" on the Lightning address screen. The
+(`receive.lnOffBuy`) point at "Create the address again" on the Voltz address screen. The
 gateway knows nothing of a removed address, so that refusal is the device's own.
 
 ### Writes that survive a cut, and a file that cannot be read

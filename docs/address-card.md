@@ -1,6 +1,6 @@
 # Address card
 
-Share on the lightning address screen offers the address in two forms, for a social bio, a status or
+Share on the Voltz address screen offers the address in two forms, for a social bio, a status or
 a chat: a square PNG card, and text alone. Breez's receive screen guide
 ([uxguide_receive](https://sdk-doc-spark.breez.technology/guide/uxguide_receive.html)) names Copy and
 Share as the two main actions on an address; Copy stays the tap on the address, and Share sits under
