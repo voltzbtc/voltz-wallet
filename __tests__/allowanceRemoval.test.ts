@@ -287,7 +287,7 @@ describe('the connected wallet, account 2 read', () => {
     await jest.advanceTimersByTimeAsync(0)
   })
 
-  // I22: the read was for the wallet connected when it started.
+  // The read answers for the wallet connected when it started, and for no other (I22).
   test("a wallet connected while the balance is out discards the answer, never showing the other wallet's figure", async () => {
     account2({ list: [], balance: 0n })
     await openedAndSynced()

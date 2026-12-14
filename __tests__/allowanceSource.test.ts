@@ -1,6 +1,10 @@
 import { readdirSync, readFileSync, statSync } from 'fs'
 import { join, relative } from 'path'
+import { connectActiveSpark, sparkAddToAllowance, sparkConfirmSend, sparkPrepareSend } from '../src/wallet/spark'
 import * as errors from '../src/wallet/errors'
+import { getActiveWalletId } from '../src/wallet/walletRegistry'
+import { installKeychainStore } from './support/keychainStore'
+import * as fixtures from './support/allowanceFixtures'
 
 // The SDK's allowance methods are reached from spark.ts only, each from the functions named here. The
 // payer side calls them on account 2, opened and checked current just before the call; the charging side
@@ -201,5 +205,105 @@ describe('the refusals of the payer side', () => {
       expect(text.match(/\.sendPayment\(/g)).toHaveLength(1)
       expect(text).toContain(`throw new AllowanceTransferUnknown('${leg}', cause)`)
     }
+  })
+})
+
+// The feature refuses only its own actions. Its refusals live in the functions of the account 1
+// legs rule and the account 2 plumbing; the ordinary send, the held send, the conversion leg, the batch
+// and the receive gain no guard from it, so a wallet whose feature is not ready still pays and receives.
+describe('no new refusal outside the charge actions', () => {
+  const NEW_REFUSAL = /requireConnected\(|AllowanceIdentityMismatch|AllowanceNotReady|allowanceGates\(/
+
+  test('the refusals appear only in the feature’s own functions', () => {
+    const carriers = functions()
+      .filter(fn => NEW_REFUSAL.test(fn.body))
+      .map(fn => fn.name)
+      .sort()
+    expect(carriers).toEqual(
+      [
+        'requireConnected',
+        'allowanceGates',
+        'allowanceStillCurrent',
+        'waitForAllowanceLanding',
+        'openAllowanceInTurn',
+        'allowancePublic',
+        'sparkListGranted',
+        'sparkStreetCheckAllowance',
+        'ownSparkAddresses',
+        'sparkCreateAllowance',
+        'sparkRevokeAllowance',
+        'provenSparkAddress',
+        'tokenTxHash',
+        'sparkAddToAllowance',
+        'sparkMoveFromAllowance',
+        'sparkListGrantedToMe',
+        'refuseWhileChargeInDoubt',
+        'sparkPrepareCharge',
+        'pullOnRecord',
+        'sparkCharge',
+        'sparkResumeCharge',
+        'sparkStartChargeOver',
+      ].sort(),
+    )
+  })
+
+  test.each([
+    ['sparkPrepareSend'],
+    ['sparkConfirmSend'],
+    ['sparkConfirmSendHeld'],
+    ['sparkConfirmConvertLeg'],
+    ['sparkPrepareSendBatch'],
+    ['sparkSendBatch'],
+    ['sparkReceive'],
+    ['sparkReceiveStable'],
+  ])('%s carries no guard of the feature', name => {
+    const text = body(name)
+    expect(text).not.toMatch(NEW_REFUSAL)
+    expect(text).not.toMatch(/[Aa]llowance/)
+  })
+})
+
+jest.mock('../src/config', () => ({
+  getBreezSparkApiKey: () => 'test-spark-api-key',
+  getBreezLnurlDomain: () => undefined,
+}))
+jest.mock('../src/wallet/seed', () => ({
+  loadSeedFor: jest.fn(
+    async () =>
+      'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about',
+  ),
+  loadPassphraseFor: jest.fn(async () => undefined),
+  PRIMARY_ID: 'primary',
+}))
+jest.mock('../src/wallet/walletRegistry', () => ({
+  getActiveWalletId: jest.fn(async () => 'primary'),
+  ensureRegistered: jest.fn(),
+}))
+jest.mock('../src/wallet/fingerprint', () => ({
+  fingerprintFromMnemonic: jest.fn(() => 'fp'),
+  fingerprintFromMnemonicAsync: jest.fn(async () => 'fp'),
+}))
+
+describe('an Add refused as not ready', () => {
+  beforeEach(async () => {
+    installKeychainStore()
+    await fixtures.startAllowances()
+  })
+
+  afterEach(fixtures.stopAllowances)
+
+  test('leaves an ordinary bitcoin send of account 1 free to go out', async () => {
+    // A wallet just connected, before its first sync, as right after boot or a switch.
+    jest.mocked(getActiveWalletId).mockResolvedValue('second')
+    await connectActiveSpark()
+
+    const refused = await fixtures.refusal(sparkAddToAllowance('second', 10_000_000n))
+    expect(refused).toBeInstanceOf(errors.AllowanceNotReady)
+    expect((refused as errors.AllowanceNotReady).reason).toBe('mainNotSynced')
+    expect(fixtures.main.sendPayment).not.toHaveBeenCalled()
+
+    const { handle } = await sparkPrepareSend('lnbc1')
+    await sparkConfirmSend(handle)
+    expect(fixtures.main.sendPayment).toHaveBeenCalledTimes(1)
   })
 })
