@@ -1,5 +1,5 @@
 import RNFS from 'react-native-fs'
-import { isUnreadableFile, readDurable, serialQueue, writeDurable } from './durableFile'
+import { isUnreadableFile, readDurable, removeDurable, serialQueue, writeDurable } from './durableFile'
 
 /**
  * The sends that moved a wallet's USDB to its own account 2 for authorized charges, one file per
@@ -108,4 +108,9 @@ export function allowanceLegIds(walletId: string): Promise<AllowanceLegIds> {
       return NONE
     }
   })
+}
+
+/** Drops the wallet's recorded Adds, for a wallet being removed. */
+export function forgetAllowanceLegs(walletId: string): Promise<void> {
+  return serial(() => removeDurable(pathOf(walletId)))
 }

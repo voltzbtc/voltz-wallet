@@ -386,3 +386,8 @@ export function setAsidePullInDoubt(walletId: string): Promise<boolean> {
     return true
   })
 }
+
+/** Drops the wallet's records, for a wallet being removed. */
+export function forgetPullInDoubt(walletId: string): Promise<void> {
+  return serial(() => removeDurable(pathOf(walletId)))
+}

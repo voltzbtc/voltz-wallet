@@ -42,11 +42,15 @@ const callers = (pattern: RegExp): string[] =>
     .map(fn => fn.name)
     .sort()
 
-test('only spark.ts imports the legs file', () => {
+// A removal drops the wallet's file, and only spark.ts reads or writes it.
+test('only spark.ts imports the legs file, and the removal only its forget', () => {
   const importers = sourceFiles(SRC)
     .filter(file => /from '\.\/allowanceLegs'|from '\.\.\/wallet\/allowanceLegs'/.test(readFileSync(file, 'utf8')))
     .map(file => relative(SRC, file))
-  expect(importers).toEqual(['wallet/spark.ts'])
+    .sort()
+  expect(importers).toEqual(['wallet/spark.ts', 'wallet/wallet.ts'])
+  const named = readFileSync(join(SRC, 'wallet/wallet.ts'), 'utf8').match(/import \{([^}]*)\} from '\.\/allowanceLegs'/)
+  expect(named?.[1].trim()).toBe('forgetAllowanceLegs')
 })
 
 test('the Add is the one writer, and writes once its send answered', () => {
