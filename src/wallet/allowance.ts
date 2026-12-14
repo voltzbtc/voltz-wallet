@@ -326,8 +326,10 @@ export function cancelState(revoke: RevokeRun, reads: readonly ListRead[]): Canc
 
 // After `expiryTime`, preparing the same pull again is safe once this long has passed (official rule).
 export const PULL_RETRY_SAFE_SEC = 600n
-// `expiryTime` is the operator's clock and the phone compares it with its own, so a phone ahead of the
-// operator would cross the deadline early. The margin covers the gap the operator itself accepts.
+// `expiryTime` is the phone's own clock at the prepare plus 300 s, not the operator's, and the operator
+// refuses a pull from a phone more than 60 s ahead of it. The margin covers that 60 s with room to spare,
+// as long as the phone's clock does not move between the prepare and the comparison, which the boot clock
+// checks (pullDeadlinePassed).
 export const PULL_CLOCK_MARGIN_SEC = 120n
 
 /** When a pull in doubt may be given up on, in Unix seconds. */
