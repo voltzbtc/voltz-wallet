@@ -212,6 +212,23 @@ export class AllowanceRefused extends Error {
   }
 }
 
+// What spark.ts throws when the SDK was asked to send an Add (`add`, main account to account 2) or a
+// Move (`move`, account 2 back to the main account) and did not answer with a payment. A token
+// transfer has no idempotency key, so it may have gone out, and the same leg asked again may move the
+// amount twice: the screen sends the person to the history, never to a retry. `underlying` is the SDK's
+// error, for logs by its kind only (errorKind), never for a screen.
+export class AllowanceTransferUnknown extends Error {
+  readonly leg: 'add' | 'move'
+  readonly underlying: unknown
+
+  constructor(leg: 'add' | 'move', underlying: unknown) {
+    super(`allowance ${leg} outcome unknown`)
+    this.name = 'AllowanceTransferUnknown'
+    this.leg = leg
+    this.underlying = underlying
+  }
+}
+
 // The key a screen says a code with. The two exit holds speak of payments and conversions, since this
 // reaches Convert, the dollar switch and the purchases; Send draws its own lines for a hold and never
 // says one through here.

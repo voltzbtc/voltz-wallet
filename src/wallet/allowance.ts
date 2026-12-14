@@ -84,6 +84,12 @@ function keyOf(address: string): string | null {
   return read.kind === 'notSpark' ? null : read.key
 }
 
+/** Whether `address` is a plain mainnet Spark address of `identity`, a compressed key in hex. */
+export function isPlainAddressOf(address: string, identity: string): boolean {
+  const read = readAddress(address)
+  return read.kind === 'plain' && read.key === identity.toLowerCase()
+}
+
 /**
  * Why an address cannot be the spender, as an i18n key, or null when it can. `own` holds the wallet's own
  * Spark addresses, the main account's and the one that holds the balance for charges.

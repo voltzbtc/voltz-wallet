@@ -438,6 +438,27 @@ export enum TokenAllowanceStatus {
   Revoked = 3,
 }
 
+export type __PrepareTransferRequest = {
+  paymentRequest: { fields?: { input?: string } }
+  amount: bigint
+  tokenIdentifier: string | undefined
+}
+
+// A token transfer between two Spark addresses as the SDK prepares one: a plain send of the amount asked
+// to the address asked, with no conversion.
+export function __transferPrepared(request: __PrepareTransferRequest) {
+  return {
+    paymentMethod: {
+      tag: SendPaymentMethod_Tags.SparkAddress,
+      inner: { address: request.paymentRequest.fields?.input ?? '', fee: 0n, tokenIdentifier: request.tokenIdentifier },
+    },
+    amount: request.amount,
+    tokenIdentifier: request.tokenIdentifier,
+    conversionEstimate: undefined,
+    feePolicy: FeePolicy.FeesExcluded,
+  }
+}
+
 // An instance SdkBuilder builds, separate from __sdkInstance so a case can tell the two accounts apart.
 // It answers the identity __allowance.identityPubkey held when it was built, and private mode on.
 function accountInstance(identityPubkey: string) {
@@ -477,6 +498,8 @@ function accountInstance(identityPubkey: string) {
     })),
     listTokenAllowances: jest.fn(async (_request: unknown) => ({ allowances: [] as unknown[] })),
     revokeTokenAllowance: jest.fn(async (_request: { allowanceId: string }) => undefined),
+    prepareSendPayment: jest.fn(async (request: __PrepareTransferRequest) => __transferPrepared(request)),
+    sendPayment: jest.fn(async (_request: unknown) => ({ payment: { id: 'move_1', status: 0 } })),
     addEventListener: jest.fn(async () => 'account_listener'),
     removeEventListener: jest.fn(async () => undefined),
     disconnect: jest.fn(async () => undefined),

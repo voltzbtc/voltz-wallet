@@ -68,7 +68,9 @@ describe('the refusals of the payer side', () => {
     ['AllowanceIdentityMismatch'],
     ['AllowanceRefused'],
     ['SpendHeldByExit'],
+    ['ReceiveHeldByExit'],
     ['StreetCheckNeeded'],
+    ['AllowanceTransferUnknown'],
   ])('%s is its own class', name => {
     const refusal = (errors as unknown as Record<string, unknown>)[name]
     expect(typeof refusal).toBe('function')
@@ -116,5 +118,57 @@ describe('the refusals of the payer side', () => {
   test('revoke takes no exit hold and no street check', () => {
     const revoke = body('sparkRevokeAllowance')
     expect(revoke).not.toMatch(/exitHoldOnSigner|signerFreeOfExit|passStreet|SpendHeldByExit/)
+  })
+
+  test('Add and Move take no destination, only the wallet and an amount', () => {
+    expect(spark).toContain('export async function sparkAddToAllowance(walletId: string, baseUnits: bigint)')
+    expect(spark).toContain('export async function sparkMoveFromAllowance(walletId: string, baseUnits: bigint)')
+    expect(body('provenSparkAddress')).toContain('throw new AllowanceIdentityMismatch()')
+  })
+
+  test('Add refuses another wallet, an amount and an exit before account 2 opens, and pays account 2 proven', () => {
+    const add = body('sparkAddToAllowance')
+    const order = [
+      add.indexOf('requireConnected(walletId)'),
+      add.indexOf('refuseTransferUnits(baseUnits)'),
+      add.indexOf('throw new SpendHeldByExit(hold)'),
+      add.indexOf("sparkOpenAllowanceAccount(walletId, 'prepare')"),
+      add.indexOf('provenSparkAddress(connection.sdk, connection.ids.id2)'),
+      add.indexOf('signerFreeOfExit()'),
+      add.indexOf('prepareTransfer(sdk, destination, connection.ids.id2, baseUnits)'),
+      add.indexOf('.sendPayment('),
+    ]
+    expect(order.every(at => at > -1)).toBe(true)
+    expect(order).toEqual(order.slice().sort((a, b) => a - b))
+    // The Add stays the wallet's, so the protection neither asks nor notes it.
+    expect(add).not.toMatch(/passStreet\(|idempotencyKey: [^u]/)
+  })
+
+  test('Move refuses another wallet, an amount and an exit before account 2 opens, and pays main proven', () => {
+    const move = body('sparkMoveFromAllowance')
+    const order = [
+      move.indexOf('requireConnected(walletId)'),
+      move.indexOf('refuseTransferUnits(baseUnits)'),
+      move.indexOf('throw new ReceiveHeldByExit(hold)'),
+      move.indexOf("sparkOpenAllowanceAccount(walletId, 'read')"),
+      move.indexOf('receiverFreeOfExit()'),
+      move.indexOf('provenSparkAddress(main, connection.ids.id1)'),
+      move.indexOf('prepareTransfer(connection.sdk, destination, connection.ids.id1, baseUnits)'),
+      move.indexOf('connection.sdk.sendPayment('),
+    ]
+    expect(order.every(at => at > -1)).toBe(true)
+    expect(order).toEqual(order.slice().sort((a, b) => a - b))
+    expect(move).not.toMatch(/passStreet\(|noteAllowanceLeg\(|notePendingSend\(/)
+  })
+
+  test('a send of either leg that did not answer is never retried', () => {
+    for (const [name, leg] of [
+      ['sparkAddToAllowance', 'add'],
+      ['sparkMoveFromAllowance', 'move'],
+    ]) {
+      const text = body(name)
+      expect(text.match(/\.sendPayment\(/g)).toHaveLength(1)
+      expect(text).toContain(`throw new AllowanceTransferUnknown('${leg}', cause)`)
+    }
   })
 })

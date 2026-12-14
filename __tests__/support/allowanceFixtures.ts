@@ -37,6 +37,8 @@ export type AccountInstance = {
   createTokenAllowance: jest.Mock
   listTokenAllowances: jest.Mock
   revokeTokenAllowance: jest.Mock
+  prepareSendPayment: jest.Mock
+  sendPayment: jest.Mock
   addEventListener: jest.Mock
   removeEventListener: jest.Mock
   disconnect: jest.Mock
@@ -47,6 +49,7 @@ type BuilderRecord = { accountNumber?: number; instance?: AccountInstance }
 // Read from the module the code under test imports, as allowanceAccount.test.ts explains.
 const binding = bindingModule as unknown as {
   __sdkInstance: Record<string, jest.Mock>
+  __transferPrepared: (request: unknown) => unknown
   __allowance: {
     identityPubkey: string
     builders: BuilderRecord[]
@@ -56,6 +59,14 @@ const binding = bindingModule as unknown as {
 }
 export const main = binding.__sdkInstance
 export const account = binding.__allowance
+
+// The live connection prepares a token transfer as the SDK does between two Spark addresses, where its
+// default prepares a Lightning payment.
+export const transferPrepared = (request: unknown): unknown => binding.__transferPrepared(request)
+
+export function mainPreparesTransfers(): void {
+  main.prepareSendPayment.mockImplementation(async (request: unknown) => transferPrepared(request))
+}
 
 export const builtInstances = (): AccountInstance[] => account.builders.map(record => record.instance!).filter(Boolean)
 

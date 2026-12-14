@@ -162,6 +162,7 @@ import {
   AllowanceIdentityMismatch,
   AllowanceNotReady,
   AllowanceRefused,
+  AllowanceTransferUnknown,
   WalletNotActive,
   WalletNotConnected,
   errorKind,
@@ -196,13 +197,15 @@ import { fingerprintFromMnemonicAsync } from './fingerprint'
 import {
   ALLOWANCE_TOKEN,
   allowancesLive,
+  isPlainAddressOf,
   refuseSpender,
   streetSpendOf,
   type AllowanceDraft,
   type AllowanceStatus,
   type AllowanceView,
 } from './allowance'
-import { accountIdentities, isAllowanceIdentity } from './allowanceIdentity'
+import { accountIdentities, isAllowanceIdentity, type AccountIdentities } from './allowanceIdentity'
+import { allowanceLegIds, noteAllowanceLeg, type AllowanceLegIds } from './allowanceLegs'
 import { onSessionChanged } from './session'
 import { STABLE_BALANCE_LABEL, USDB } from './tokens'
 import { CHARGE_DESCRIPTION, CHARGE_EXPIRY_SECS, type ChargeRecord } from './merchant'
@@ -1149,6 +1152,9 @@ export const ALLOWANCE_SYNC_WAIT_MS = 30_000
 type AllowanceConnection = {
   sdk: BreezSdkInterface
   walletId: string
+  // Both accounts' identity keys, derived from the words that built the instance, so a leg between the
+  // two pays only an address it proved belongs to the other account of these words.
+  ids: AccountIdentities
   listenerId: string | null
   synced: boolean
   // When the wait for a sync began, or a moment ALLOWANCE_SYNC_WAIT_MS ago once a sync reported failure.
@@ -1405,6 +1411,7 @@ async function openAllowanceInTurn(turn: AllowanceTurn, walletId: string, purpos
   const connection: AllowanceConnection = {
     sdk,
     walletId,
+    ids,
     listenerId: null,
     synced: false,
     openedAt: Date.now(),
@@ -1668,6 +1675,157 @@ export async function sparkRevokeAllowance(walletId: string, allowanceId: string
     const connection = allowanceOf(walletId)
     await allowanceStillCurrent(connection, walletId)
     await connection.sdk.revokeTokenAllowance({ allowanceId })
+  })
+}
+
+// The legs between the wallet's two accounts move its own USDB, so neither takes a destination: each
+// reads the other account's Spark address and pays it only when it carries the key derived from the
+// words for that account. A token transfer has no idempotency key (P17), so a leg is never retried here.
+
+function refuseTransferUnits(baseUnits: bigint): void {
+  if (typeof baseUnits !== 'bigint' || baseUnits <= 0n) {
+    throw new AllowanceRefused('allowance.form.err.zero')
+  }
+}
+
+// The plain Spark address `sdk` receives at, refused unless it carries `identity`.
+async function provenSparkAddress(sdk: BreezSdkInterface, identity: string): Promise<string> {
+  const { paymentRequest } = await sdk.receivePayment({ paymentMethod: new ReceivePaymentMethod.SparkAddress() })
+  if (!isPlainAddressOf(paymentRequest, identity)) {
+    throw new AllowanceIdentityMismatch()
+  }
+  return paymentRequest
+}
+
+// Prepared on `sdk` and checked to be what was asked, a plain USDB transfer of `baseUnits` to the
+// address of `identity` with no conversion, before anything is signed.
+async function prepareTransfer(
+  sdk: BreezSdkInterface,
+  destination: string,
+  identity: string,
+  baseUnits: bigint,
+): Promise<PrepareSendPaymentResponse> {
+  const prepared = await sdk.prepareSendPayment({
+    paymentRequest: new PaymentRequest.Input({ input: destination }),
+    amount: baseUnits,
+    tokenIdentifier: ALLOWANCE_TOKEN.identifier,
+    conversionOptions: undefined,
+    feePolicy: undefined,
+  })
+  const method = prepared.paymentMethod
+  const asked =
+    method.tag === SendPaymentMethod_Tags.SparkAddress &&
+    isPlainAddressOf(method.inner.address, identity) &&
+    method.inner.tokenIdentifier === ALLOWANCE_TOKEN.identifier &&
+    prepared.tokenIdentifier === ALLOWANCE_TOKEN.identifier &&
+    prepared.conversionEstimate === undefined &&
+    prepared.amount === baseUnits
+  if (!asked) {
+    throw new Error('allowance transfer prepared another payment')
+  }
+  return prepared
+}
+
+function tokenTxHash(payment: Payment): string | undefined {
+  const details = payment.details
+  return details?.tag === 'Token' && details.inner.txHash !== '' ? details.inner.txHash : undefined
+}
+
+/**
+ * Moves `baseUnits` of the wallet's USDB from its main account to its own account 2, which pays every
+ * charge it authorized. Refused before anything is sent when the wallet is not the connected one
+ * (WalletNotConnected), its exit is alive or its plan unreadable (SpendHeldByExit), private mode cannot
+ * be turned off on account 2 now (AllowanceNotReady), or account 2's address does not carry its proven
+ * key (AllowanceIdentityMismatch). The money stays the wallet's, so the street protection neither asks
+ * nor notes it: once the send answered, allowanceLegs keeps it out of the history's sum, and an Add the
+ * file does not hold counts. A send that did not answer rejects with AllowanceTransferUnknown.
+ */
+export async function sparkAddToAllowance(walletId: string, baseUnits: bigint): Promise<SparkSendStatus> {
+  requireConnected(walletId)
+  refuseTransferUnits(baseUnits)
+  return sending(async () => {
+    // Before account 2 opens, so a held Add writes no private mode and reads no address.
+    const hold = await exitHoldOnSigner(walletId)
+    if (hold !== 'none') {
+      throw new SpendHeldByExit(hold)
+    }
+    await sparkOpenAllowanceAccount(walletId, 'prepare')
+    const connection = allowanceOf(walletId)
+    await allowanceStillCurrent(connection, walletId)
+    const destination = await provenSparkAddress(connection.sdk, connection.ids.id2)
+    await allowanceStillCurrent(connection, walletId)
+    const sdk = await signerFreeOfExit()
+    requireConnected(walletId)
+    const prepared = await prepareTransfer(sdk, destination, connection.ids.id2, baseUnits)
+    await allowanceStillCurrent(connection, walletId)
+    if ((await signerFreeOfExit()) !== sdk) {
+      throw new SparkConnectSuperseded()
+    }
+    requireConnected(walletId)
+    let payment: Payment
+    try {
+      payment = (await sdk.sendPayment({ prepareResponse: prepared, options: undefined, idempotencyKey: undefined }))
+        .payment
+    } catch (cause) {
+      // Any answer short of a payment may still have moved the amount.
+      throw new AllowanceTransferUnknown('add', cause)
+    }
+    try {
+      await noteAllowanceLeg(walletId, {
+        paymentId: payment.id,
+        txHash: tokenTxHash(payment),
+        atSec: Math.floor(Date.now() / 1000),
+      })
+    } catch (cause) {
+      console.warn(`allowance leg not recorded, the Add counts toward the street limit: ${errorKind(cause)}`)
+    }
+    if (payment.status === PaymentStatus.Pending) {
+      notePendingSend(walletId, payment.id).catch(() => undefined)
+    }
+    return toSendStatus(payment.status)
+  })
+}
+
+/**
+ * Moves `baseUnits` of USDB from account 2 back to the wallet's main account, signed on account 2.
+ * Refused before anything is sent when the wallet is not the connected one (WalletNotConnected), its
+ * exit is alive or its plan unreadable, which holds every receive into it (ReceiveHeldByExit), or the
+ * main account's address does not carry account 1's key of these words (AllowanceIdentityMismatch).
+ * Nothing leaves the main account, so the street protection has nothing to count. A send that did not
+ * answer rejects with AllowanceTransferUnknown.
+ */
+export async function sparkMoveFromAllowance(walletId: string, baseUnits: bigint): Promise<SparkSendStatus> {
+  requireConnected(walletId)
+  refuseTransferUnits(baseUnits)
+  return sending(async () => {
+    // Before account 2 opens, as every receive into a held wallet waits.
+    const hold = await exitHoldOnSigner(walletId)
+    if (hold !== 'none') {
+      throw new ReceiveHeldByExit(hold)
+    }
+    await sparkOpenAllowanceAccount(walletId, 'read')
+    const connection = allowanceOf(walletId)
+    await allowanceStillCurrent(connection, walletId)
+    const main = await receiverFreeOfExit()
+    requireConnected(walletId)
+    const destination = await provenSparkAddress(main, connection.ids.id1)
+    await allowanceStillCurrent(connection, walletId)
+    const prepared = await prepareTransfer(connection.sdk, destination, connection.ids.id1, baseUnits)
+    // Asked again before the send, since an exit can begin while the transfer is prepared.
+    if ((await receiverFreeOfExit()) !== main) {
+      throw new SparkConnectSuperseded()
+    }
+    await allowanceStillCurrent(connection, walletId)
+    try {
+      const { payment } = await connection.sdk.sendPayment({
+        prepareResponse: prepared,
+        options: undefined,
+        idempotencyKey: undefined,
+      })
+      return toSendStatus(payment.status)
+    } catch (cause) {
+      throw new AllowanceTransferUnknown('move', cause)
+    }
   })
 }
 
@@ -3219,13 +3377,16 @@ function outgoingOf(p: Payment): OutgoingRecord {
 }
 
 // The sends of the last window that the SDK's store lists, newest first. A conversion's own leg is not
-// a send (the money stayed), while a send an automatic conversion funded is one. The store answers
+// a send (the money stayed), nor is an Add to account 2 the connected wallet's legs file holds, while a
+// send an automatic conversion funded is one. The store answers
 // before the first sync too, so a read right after a restart counts what this wallet last synced; the
 // ledger covers this phone's own sends. A page that comes back full has not said what lies past it,
 // so a read that stops on one never claims to have reached past the window.
-async function streetHistory(sdk: BreezSdkInterface): Promise<HistoryRead> {
+async function streetHistory(connection: Connection): Promise<HistoryRead> {
+  const { sdk, walletId } = connection
   const read = async (): Promise<HistoryRead> => {
     const fromTimestamp = BigInt(Math.floor((Date.now() - STREET_WINDOW_MS) / 1000))
+    const legs = await allowanceLegIds(walletId)
     const records: OutgoingRecord[] = []
     for (let page = 0; page < STREET_PAGES; page++) {
       const { payments } = await sdk.listPayments({
@@ -3239,7 +3400,7 @@ async function streetHistory(sdk: BreezSdkInterface): Promise<HistoryRead> {
         limit: STREET_PAGE,
         sortAscending: undefined,
       })
-      records.push(...payments.filter(p => !isConversionLeg(p)).map(outgoingOf))
+      records.push(...payments.filter(p => !isConversionLeg(p) && !isAllowanceLeg(p, legs)).map(outgoingOf))
       if (payments.length < STREET_PAGE) {
         return { records, reachedPastWindow: true }
       }
@@ -3251,6 +3412,17 @@ async function streetHistory(sdk: BreezSdkInterface): Promise<HistoryRead> {
     throw new Error('history read timed out')
   }
   return answer
+}
+
+// An Add moves the wallet's own USDB to its account 2, so the street sum leaves it out as it leaves out a
+// conversion leg. Matched by the id `sendPayment` answered, or by the transfer's hash should the
+// history list it under another id.
+function isAllowanceLeg(p: Payment, legs: AllowanceLegIds): boolean {
+  if (legs.paymentIds.has(p.id)) {
+    return true
+  }
+  const details = p.details
+  return details?.tag === 'Token' && legs.txHashes.has(details.inner.txHash)
 }
 
 // A history that says nothing, so a sum taken from it is unknown and asks.
@@ -3265,10 +3437,10 @@ async function streetReads(spend: StreetSpend): Promise<{ rates: Rates | null; h
   if (spend === null || spend === 'everything' || (await readStreet()).state !== 'on') {
     return { rates: null, history: noHistory }
   }
-  const sdk = requireSdk()
+  const connection = requireConnection()
   const [rates, history] = await Promise.all([
-    streetRates(sdk),
-    streetHistory(sdk).then(
+    streetRates(connection.sdk),
+    streetHistory(connection).then(
       read => () => Promise.resolve(read),
       (cause: unknown) => () => Promise.reject(cause),
     ),
@@ -3280,13 +3452,13 @@ async function streetReads(spend: StreetSpend): Promise<{ rates: Rates | null; h
 // the protection off, with no wallet connected, or when the rates or the history do not answer: a sum
 // that cannot be known is never shown as zero.
 export async function sparkStreetSent(): Promise<number | null> {
-  let sdk: BreezSdkInterface
+  let connection: Connection
   try {
-    sdk = requireSdk()
+    connection = requireConnection()
   } catch {
     return null
   }
-  return readSent({ rates: await streetRates(sdk), history: () => streetHistory(sdk) })
+  return readSent({ rates: await streetRates(connection.sdk), history: () => streetHistory(connection) })
 }
 
 async function streetPrecheck(spend: StreetSpend, handle: string): Promise<StreetPrecheck> {
