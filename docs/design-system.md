@@ -440,7 +440,7 @@ When the phone asks to reduce motion, every movement goes and fades stay: a tran
 rotate, spring, slide or animated width becomes a fade or does not happen, and an opacity change may
 keep its timing. Each component that moves something reads `useReduceMotion` once
 (`hooks/useReduceMotion.ts`) and gates its movement with it, or passes a duration through
-`motionFor`; one that only fades, such as the skeleton or the copy hint on Lightning address, needs
+`motionFor`; one that only fades, such as the skeleton or the copy hint on Voltz address, needs
 neither. A sheet fades in instead of sliding, a button press only dims, the banners and the received
 overlay only fade, a dragged asset row keeps its size while the rows it passes jump to their slots,
 the splash stands at rest, and a wrong PIN or recovery phrase order clears without a shake, its
@@ -526,7 +526,7 @@ choice the user came to make.
 
 **Order on a receive screen.** What arrives, then the amount, then the code, then the other rails.
 What arrives and the amount are one group, and the code with its buttons another, 32 apart with 8
-inside each, on Receive and on Lightning address alike. An offer that is not about this payment, as
+inside each, on Receive and on Voltz address alike. An offer that is not about this payment, as
 the payment alerts, is a quiet line that opens a sheet, never a card with a filled button.
 The QR card is the same on every rail: the code and the address, nothing else, with Copy and Share as
 two secondary buttons right under it, off until a code is on screen. The cross-chain panel copies two
@@ -659,7 +659,7 @@ box.
 thing in a black app and follows the phone's theme rather than the app's. What an action could not
 do is an `ErrorBox` on the screen, not a dialog. A sheet opened from a sheet would be a modal over a
 modal, and one opened just after a sheet closes is refused on iOS while the first is still leaving,
-so a sheet that has to ask does it in its own panel with `ConfirmBody`, as Lightning address, a
+so a sheet that has to ask does it in its own panel with `ConfirmBody`, as Voltz address, a
 contact and the wallet picker do. A question closes before it acts, so a refusal that comes back
 afterwards lands in an `ErrorBox`, never in another sheet. A sheet's choice that opens a system
 picker or the camera waits for `Sheet`'s `onDismiss`, since iOS refuses the present while the sheet
