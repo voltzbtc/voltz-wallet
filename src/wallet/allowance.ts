@@ -476,13 +476,19 @@ export type PullOutcome =
   | { kind: 'checking' }
   | { kind: 'lapsed' }
 
+// `first` is the call made right after the record is written, in the same flow. `resume` is any call on a
+// record that already existed, so an earlier call may have reached the operator.
+export type PullCall = 'first' | 'resume'
+
 /**
  * What one pull call proves. Received only on Completed; not charged only on PreparedPullStale, the one
- * answer that proves the operator never took the pull; another permission refusal ends with its reason.
- * Anything else, a clock refusal included, keeps checking, and past the deadline it is final without
- * ever saying nothing was charged.
+ * answer that proves the operator never took the pull. A permission refusal ends the charge only on the
+ * first call. On a resume it proves nothing about the earlier call, since the operator checks its
+ * feature switch before looking the transaction up, treats an expired but executable transfer as new,
+ * and refuses a grant revoked after the first call at signing time. Anything else, a clock refusal
+ * included, keeps checking, and past the deadline it is final without ever saying nothing was charged.
  */
-export function classifyPullOutcome(answer: PullAnswer, deadlinePassed: boolean): PullOutcome {
+export function classifyPullOutcome(answer: PullAnswer, call: PullCall, deadlinePassed: boolean): PullOutcome {
   if ('status' in answer && answer.status === 'completed') {
     return { kind: 'received' }
   }
@@ -491,7 +497,7 @@ export function classifyPullOutcome(answer: PullAnswer, deadlinePassed: boolean)
     if (reason === ALLOWANCE_REASON.PreparedPullStale) {
       return { kind: 'notCharged' }
     }
-    if (reason !== null) {
+    if (reason !== null && call === 'first') {
       return { kind: 'refused', key: allowanceErrorKey('prepare', answer.error) }
     }
   }

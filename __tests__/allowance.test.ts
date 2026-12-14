@@ -37,6 +37,7 @@ import {
   type AllowanceForm,
   type ListRead,
   type PullAnswer,
+  type PullCall,
 } from '../src/wallet/allowance'
 import { SpendHeldByExit, SpendNotNoted, StreetCheckNeeded } from '../src/wallet/errors'
 import { sparkAddressKey } from '../src/wallet/satsfactionWidget'
@@ -512,29 +513,45 @@ describe('the deadline of a charge in doubt', () => {
 })
 
 describe('what a pull proves', () => {
-  const both = (answer: PullAnswer) => [classifyPullOutcome(answer, false), classifyPullOutcome(answer, true)]
+  const both = (answer: PullAnswer, call: PullCall = 'resume') => [
+    classifyPullOutcome(answer, call, false),
+    classifyPullOutcome(answer, call, true),
+  ]
+  const everyCall = (answer: PullAnswer) => [...both(answer, 'first'), ...both(answer, 'resume')]
 
   test('Completed is received, before or after the deadline', () => {
-    expect(both({ status: 'completed' })).toEqual([{ kind: 'received' }, { kind: 'received' }])
+    expect(everyCall({ status: 'completed' })).toEqual(Array(4).fill({ kind: 'received' }))
     expect(pullOutcomeKey({ kind: 'received' })).toBe('allowance.charge.received')
   })
 
   test('only PreparedPullStale is not charged', () => {
-    expect(both({ error: allowanceError(ALLOWANCE_REASON.PreparedPullStale) })).toEqual([
-      { kind: 'notCharged' },
-      { kind: 'notCharged' },
-    ])
+    expect(everyCall({ error: allowanceError(ALLOWANCE_REASON.PreparedPullStale) })).toEqual(
+      Array(4).fill({ kind: 'notCharged' }),
+    )
     expect(pullOutcomeKey({ kind: 'notCharged' })).toBe('allowance.charge.notCharged')
   })
 
+  const refusals = Object.entries(ALLOWANCE_REASON).filter(([name]) => name !== 'PreparedPullStale')
+
+  test.each(refusals)('on the first call, a permission refusal (%s) ends with its reason', (_name, reason) => {
+    const answer = { error: allowanceError(reason) }
+    const outcome = { kind: 'refused', key: allowanceErrorKey('prepare', answer.error) }
+    expect(both(answer, 'first')).toEqual([outcome, outcome])
+  })
+
   test.each([
+    ['NotEnabled', ALLOWANCE_REASON.NotEnabled, 'allowance.err.notEnabled'],
     ['Expired', ALLOWANCE_REASON.Expired, 'allowance.charge.invalid'],
-    ['NotSpendable', ALLOWANCE_REASON.NotSpendable, 'allowance.charge.invalid'],
     ['OverTotalLimit', ALLOWANCE_REASON.OverTotalLimit, 'allowance.charge.overTotal'],
     ['PayerInsufficientFunds', ALLOWANCE_REASON.PayerInsufficientFunds, 'allowance.charge.couldNotCover'],
-  ])('another permission refusal (%s) ends with its reason', (_name, reason, key) => {
-    const outcome = { kind: 'refused', key }
-    expect(both({ error: allowanceError(reason) })).toEqual([outcome, outcome])
+  ])('the first call names the reason of %s', (_name, reason, key) => {
+    expect(classifyPullOutcome({ error: allowanceError(reason) }, 'first', false)).toEqual({ kind: 'refused', key })
+  })
+
+  // I25. An earlier call on the same record may have reached the operator, and no refusal on a resume
+  // proves it did not.
+  test.each(refusals)('on a resume, a permission refusal (%s) keeps checking, then is final', (_name, reason) => {
+    expect(both({ error: allowanceError(reason) }, 'resume')).toEqual([{ kind: 'checking' }, { kind: 'lapsed' }])
   })
 
   test.each([
@@ -547,7 +564,7 @@ describe('what a pull proves', () => {
     ['a permission refusal for the clock', { error: allowanceError(ALLOWANCE_REASON.NotSpendable, 'request is too old') }],
     ['a reason this build does not know', { error: allowanceError(99) }],
   ] as [string, PullAnswer][])('%s keeps checking before the deadline and is final after, never not charged', (_name, answer) => {
-    expect(both(answer)).toEqual([{ kind: 'checking' }, { kind: 'lapsed' }])
+    expect(everyCall(answer)).toEqual([{ kind: 'checking' }, { kind: 'lapsed' }, { kind: 'checking' }, { kind: 'lapsed' }])
     expect(pullOutcomeKey({ kind: 'checking' })).toBe('allowance.charge.checking')
     expect(pullOutcomeKey({ kind: 'lapsed' })).toBe('allowance.charge.lapsed')
   })
