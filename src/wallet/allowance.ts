@@ -532,25 +532,27 @@ function stillOpen(deadlinePassed: boolean, reasonKey: string | undefined): Pull
 }
 
 /**
- * What one pull call proves. Received only on Completed; not charged only on PreparedPullStale, the one
- * answer that proves the operator never took the pull. On the first call only a refusal whose condition
+ * What one pull call proves, tested in this order. Received only on Completed. Not charged only on
+ * PreparedPullStale, the one answer that proves the operator never took the pull; it comes before the
+ * clock, since a pull resent past its window is refused as too old and the SDK reports that refusal as
+ * PreparedPullStale carrying the operator's words. Then a clock refusal keeps checking on any call and
+ * names the clock, which the person can set right. On the first call only a refusal whose condition
  * nothing later changes ends the charge; any other keeps checking with its reason until the deadline,
  * since the operator's retry can still land the pull. On a resume no refusal proves anything about the
  * earlier call, since the operator checks its feature switch before looking the transaction up, treats
  * an expired but executable transfer as new, and refuses a grant revoked after the first call at signing
- * time. A clock refusal keeps checking on any call and names the clock, which the person can set right.
- * Past the deadline an open outcome is final without ever saying nothing was charged.
+ * time. Past the deadline an open outcome is final without ever saying nothing was charged.
  */
 export function classifyPullOutcome(answer: PullAnswer, call: PullCall, deadlinePassed: boolean): PullOutcome {
   if ('status' in answer) {
     return answer.status === 'completed' ? { kind: 'received' } : stillOpen(deadlinePassed, undefined)
   }
-  if (isClockError(answer.error)) {
-    return stillOpen(deadlinePassed, allowanceErrorKey('prepare', answer.error))
-  }
   const reason = allowanceReason(answer.error)
   if (reason === ALLOWANCE_REASON.PreparedPullStale) {
     return { kind: 'notCharged' }
+  }
+  if (isClockError(answer.error)) {
+    return stillOpen(deadlinePassed, allowanceErrorKey('prepare', answer.error))
   }
   if (reason === null || call === 'resume') {
     return stillOpen(deadlinePassed, undefined)

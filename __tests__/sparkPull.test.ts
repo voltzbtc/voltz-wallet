@@ -150,11 +150,13 @@ async function inDoubt(
 const COMPLETED = { txHash: 'pull_tx_1', status: PaymentStatus.Completed, payment: undefined }
 
 // A refusal of the operator, as the SDK rejects a pull with it.
-const allowanceError = (reason: number) => ({
+const allowanceError = (reason: number, details = 'refused') => ({
   tag: 'TokenAllowance',
-  inner: { reason, details: 'refused', docsUrl: '' },
-  message: 'Token allowance error: refused',
+  inner: { reason, details, docsUrl: '' },
+  message: `Token allowance error: ${details}`,
 })
+// A pull sent past its window, which the operator refuses as too old and the SDK reports as stale.
+const TOO_OLD = 'client created timestamp too old: 1765000000'
 
 const bytesOf = (buffer: ArrayBuffer) => [...new Uint8Array(buffer)]
 
@@ -440,6 +442,7 @@ describe('a charge (I10)', () => {
 
   it.each([
     ['a stale prepare', { error: allowanceError(ALLOWANCE_REASON.PreparedPullStale) }, { kind: 'notCharged' }, 0],
+    ['a stale prepare refused as too old', { error: allowanceError(ALLOWANCE_REASON.PreparedPullStale, TOO_OLD) }, { kind: 'notCharged' }, 0],
     ['a revoked grant', { error: allowanceError(ALLOWANCE_REASON.Revoked) }, { kind: 'refused', key: 'allowance.charge.invalid' }, 0],
     ['a grant over its total', { error: allowanceError(ALLOWANCE_REASON.OverTotalLimit) }, { kind: 'checking', reasonKey: 'allowance.charge.overTotal' }, 1],
     ['no answer', { error: new Error('connection reset') }, { kind: 'checking' }, 1],
@@ -544,6 +547,17 @@ describe('the resume (I10)', () => {
     })
     expect(main.pullPayment).toHaveBeenCalledTimes(2)
     expect((await records()).map(record => record.response.payerAddress)).toEqual([OTHER_PAYER])
+  })
+
+  it('clears a record resent past its window, which the operator refuses as too old', async () => {
+    await inDoubt('primary', PAYER)
+    main.pullPayment.mockRejectedValueOnce(allowanceError(ALLOWANCE_REASON.PreparedPullStale, TOO_OLD))
+    const resumed = await sparkResumeCharge('primary')
+    expect(resumed).toEqual({
+      kind: 'read',
+      charges: [{ record: expect.anything(), outcome: { kind: 'notCharged' } }],
+    })
+    expect(await records()).toEqual([])
   })
 
   it('answers torn and calls nothing on a record that cannot be read, until it is set aside', async () => {

@@ -534,6 +534,14 @@ describe('what a pull proves', () => {
     expect(pullOutcomeKey({ kind: 'notCharged' })).toBe('allowance.charge.notCharged')
   })
 
+  // A pull resent past its window is refused by the operator as too old, and the SDK reports that
+  // refusal as PreparedPullStale carrying the operator's words, which also read as a clock refusal.
+  test('a stale pull refused as too old is not charged, on any call', () => {
+    const stale = allowanceError(ALLOWANCE_REASON.PreparedPullStale, 'client created timestamp too old: 1765000000')
+    expect(isClockError(stale)).toBe(true)
+    expect(everyCall({ error: stale })).toEqual(Array(4).fill({ kind: 'notCharged' }))
+  })
+
   const refusals = Object.entries(ALLOWANCE_REASON).filter(([name]) => name !== 'PreparedPullStale')
   // D1. A grant's limits and recipients never change and a grant made again is a new id, so these hold
   // for good; every other refusal can still turn into the pull landing.
@@ -589,6 +597,7 @@ describe('what a pull proves', () => {
     ['a clock refusal', tupleError('SparkError', 'timestamp too far in the future')],
     ['a permission refusal for the clock', allowanceError(ALLOWANCE_REASON.NotSpendable, 'request is too old')],
     ['a terminal refusal for the clock', allowanceError(ALLOWANCE_REASON.Revoked, 'timestamp too old')],
+    ['the operator refusing a timestamp without the stale reason', tupleError('SparkError', 'OutOfRange: client created timestamp too old: 1765000000')],
   ])('%s keeps checking with the clock, then is final with it', (_name, error) => {
     const reasonKey = 'allowance.err.clock'
     expect(everyCall({ error })).toEqual([
