@@ -1329,6 +1329,8 @@ async function waitForAllowanceLanding(turn: AllowanceTurn): Promise<void> {
 
 async function openAllowanceInTurn(turn: AllowanceTurn, walletId: string, purpose: AllowancePurpose): Promise<void> {
   await untilCut(turn, allowanceGates(walletId))
+  // In the step that reads the words, since a close can come after the first gates' own check.
+  stopIfCut(turn)
   const current = allowanceLive
   if (current && current.walletId === walletId) {
     if (purpose === 'prepare') {
@@ -1361,6 +1363,8 @@ async function openAllowanceInTurn(turn: AllowanceTurn, walletId: string, purpos
   const done = new Promise<void>(resolve => {
     landed = resolve
   })
+  // In the step that starts the build, since a close can come after the landing wait's own check.
+  stopIfCut(turn)
   allowanceOpening = done
   const landing = (async () => {
     try {
@@ -1416,6 +1420,8 @@ async function openAllowanceInTurn(turn: AllowanceTurn, walletId: string, purpos
       throw new AllowanceIdentityMismatch()
     }
     await untilCut(turn, allowanceGates(walletId))
+    // Inside the try so the catch releases the instance, and in the step that publishes.
+    stopIfCut(turn)
   } catch (err) {
     allowanceClosing = releaseAllowance(connection)
     // A cut opening rejects at once; the next build waits for this disconnect either way.

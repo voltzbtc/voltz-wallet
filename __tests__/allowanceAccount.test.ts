@@ -155,7 +155,7 @@ function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
   return { promise, resolve }
 }
 
-beforeEach(async () => {
+async function start(): Promise<void> {
   ;(RNFS as unknown as { __reset: () => void }).__reset()
   jest.clearAllMocks()
   account.reset()
@@ -163,11 +163,45 @@ beforeEach(async () => {
   jest.mocked(connect).mockResolvedValue(main as never)
   __setAllowancesLiveForTests(true)
   await connectMain('primary')
-})
+}
 
-afterEach(async () => {
+async function tearDown(): Promise<void> {
   setSession({ kind: 'full' })
   await disconnectSpark()
+}
+
+// A case's teardown and start, so each step of a sweep begins as a case does.
+async function startOver(): Promise<void> {
+  await tearDown()
+  await start()
+  await flush()
+}
+
+async function hops(count: number): Promise<void> {
+  for (let i = 0; i < count; i++) {
+    await Promise.resolve()
+  }
+}
+
+// Once the opening of a sweep step has settled, it either finished before the close or was refused
+// as superseded, nothing stays open, and every instance built was disconnected once.
+function expectReleased(opening: Outcome): void {
+  if (opening.state === 'rejected') {
+    expect(opening.error).toBeInstanceOf(SparkConnectSuperseded)
+  } else {
+    expect(opening.state).toBe('resolved')
+  }
+  expect(sparkAllowanceSync('primary')).toBeNull()
+  account.builders.forEach(record => expect(record.instance!.disconnect).toHaveBeenCalledTimes(1))
+}
+
+// Reaches from the answer past the guarded action, which each sweep proves by seeing both sides.
+const SWEEP_HOPS = 15
+
+beforeEach(start)
+
+afterEach(async () => {
+  await tearDown()
   __setAllowancesLiveForTests(null)
   jest.useRealTimers()
 })
@@ -672,6 +706,94 @@ describe('a close cuts the opening loose (R1, R2)', () => {
     expect(sparkAllowanceSync('primary')).toBeNull()
     expect(lastInstance().getUserSettings).not.toHaveBeenCalled()
     expect(lastInstance().updateUserSettings).not.toHaveBeenCalled()
+  })
+})
+
+// Each case holds the last wait before one action, answers it, and closes after k microtasks.
+// untilCut checks the cut before it returns and the opening resumes some microtasks later, so
+// only a check in the same step as the action catches a close in between.
+describe('a close in the microtasks after an answer (C1, C2, C3)', () => {
+  test('after the last gate answers, a cut opening never publishes (C1)', async () => {
+    const outcomes = new Set<Outcome['state']>()
+    for (let k = 0; k <= SWEEP_HOPS; k++) {
+      await startOver()
+      const held = deferred<string>()
+      account.onBuild = instance => {
+        const answer = instance.getInfo.getMockImplementation()!
+        instance.getInfo.mockImplementationOnce(async (...args: unknown[]) => {
+          jest.mocked(getActiveWalletId).mockReturnValueOnce(held.promise)
+          return answer(...args)
+        })
+      }
+      const readsBefore = jest.mocked(getActiveWalletId).mock.calls.length
+      const opening = track(sparkOpenAllowanceAccount('primary', 'read'))
+      await until(() => jest.mocked(getActiveWalletId).mock.calls.length >= readsBefore + 3)
+      expect(opening.state).toBe('pending')
+      held.resolve('primary')
+      await hops(k)
+      closeAllowanceAccount()
+      await until(() => opening.state !== 'pending')
+      await flush()
+      expect(account.builders).toHaveLength(1)
+      expectReleased(opening)
+      outcomes.add(opening.state)
+    }
+    expect(outcomes).toEqual(new Set(['rejected', 'resolved']))
+  })
+
+  test('after the landing wait answers, a cut opening starts no build (C2)', async () => {
+    const startedBeforeClose = new Set<boolean>()
+    for (let k = 0; k <= SWEEP_HOPS; k++) {
+      await startOver()
+      await sparkOpenAllowanceAccount('primary', 'read')
+      const disconnected = deferred<void>()
+      lastInstance().disconnect.mockReturnValueOnce(disconnected.promise)
+      // The disconnect left pending holds the next opening at the end of the landing wait.
+      closeAllowanceAccount()
+      const readsBefore = jest.mocked(getActiveWalletId).mock.calls.length
+      const opening = track(sparkOpenAllowanceAccount('primary', 'read'))
+      await until(() => jest.mocked(getActiveWalletId).mock.calls.length >= readsBefore + 2)
+      await flush()
+      expect(opening.state).toBe('pending')
+      expect(SdkBuilder).toHaveBeenCalledTimes(1)
+      disconnected.resolve()
+      await hops(k)
+      // The builder is made in the step that marks the build as landing, so no builder made after
+      // the close also means no landing marked for a cut opening.
+      const buildersAtClose = jest.mocked(SdkBuilder).mock.calls.length
+      closeAllowanceAccount()
+      await until(() => opening.state !== 'pending')
+      await flush()
+      expect(jest.mocked(SdkBuilder).mock.calls.length).toBe(buildersAtClose)
+      expectReleased(opening)
+      startedBeforeClose.add(buildersAtClose > 1)
+    }
+    expect(startedBeforeClose).toEqual(new Set([false, true]))
+  })
+
+  test('after the first gates answer, a cut opening reads no words (C3)', async () => {
+    const readBeforeClose = new Set<boolean>()
+    for (let k = 0; k <= SWEEP_HOPS; k++) {
+      await startOver()
+      const held = deferred<string>()
+      jest.mocked(getActiveWalletId).mockReturnValueOnce(held.promise)
+      const readsBefore = jest.mocked(getActiveWalletId).mock.calls.length
+      const seedsBefore = jest.mocked(loadSeedFor).mock.calls.length
+      const opening = track(sparkOpenAllowanceAccount('primary', 'read'))
+      await until(() => jest.mocked(getActiveWalletId).mock.calls.length > readsBefore)
+      expect(opening.state).toBe('pending')
+      expect(jest.mocked(loadSeedFor).mock.calls.length).toBe(seedsBefore)
+      held.resolve('primary')
+      await hops(k)
+      const seedsAtClose = jest.mocked(loadSeedFor).mock.calls.length
+      closeAllowanceAccount()
+      await until(() => opening.state !== 'pending')
+      await flush()
+      expect(jest.mocked(loadSeedFor).mock.calls.length).toBe(seedsAtClose)
+      expectReleased(opening)
+      readBeforeClose.add(seedsAtClose > seedsBefore)
+    }
+    expect(readBeforeClose).toEqual(new Set([false, true]))
   })
 })
 
