@@ -400,6 +400,44 @@ export enum InstantClaimStatus_Tags {
 
 export const connect = jest.fn(async () => __sdkInstance)
 
+export enum TokenAllowanceLimit_Tags {
+  Unlimited = 'Unlimited',
+  Amount = 'Amount',
+}
+
+export const TokenAllowanceLimit = {
+  Unlimited: class {
+    readonly tag = TokenAllowanceLimit_Tags.Unlimited
+  },
+  Amount: class {
+    readonly tag = TokenAllowanceLimit_Tags.Amount
+    constructor(public inner: { amount: bigint }) {}
+  },
+}
+
+type __TokenAllowanceLimit = { tag: TokenAllowanceLimit_Tags.Unlimited } | { tag: TokenAllowanceLimit_Tags.Amount; inner: { amount: bigint } }
+
+export type __CreateTokenAllowanceRequest = {
+  spenderAddress: string
+  tokenIdentifier: string
+  maxPerPayment: __TokenAllowanceLimit
+  maxTotal: __TokenAllowanceLimit
+  expiryTime: bigint
+  allowedRecipients: string[]
+}
+
+export enum TokenAllowanceRole {
+  Owner = 0,
+  Spender = 1,
+}
+
+export enum TokenAllowanceStatus {
+  Active = 0,
+  Exhausted = 1,
+  Expired = 2,
+  Revoked = 3,
+}
+
 // An instance SdkBuilder builds, separate from __sdkInstance so a case can tell the two accounts apart.
 // It answers the identity __allowance.identityPubkey held when it was built, and private mode on.
 function accountInstance(identityPubkey: string) {
@@ -418,6 +456,27 @@ function accountInstance(identityPubkey: string) {
       sparkMasterIdentityPublicKey: undefined as string | undefined,
     })),
     updateUserSettings: jest.fn(async () => undefined),
+    // An empty address by default, so a case that compares addresses sets the account's own.
+    receivePayment: jest.fn(async () => ({ paymentRequest: '', fee: 0n })),
+    // Answers the allowance it was asked for, active and unspent, as the operator records it.
+    createTokenAllowance: jest.fn(async (request: __CreateTokenAllowanceRequest) => ({
+      allowance: {
+        id: 'allowance_1',
+        ownerAddress: '',
+        spenderAddress: request.spenderAddress,
+        tokenIdentifier: request.tokenIdentifier,
+        maxPerPayment: request.maxPerPayment,
+        maxTotal: request.maxTotal,
+        spentAmount: 0n,
+        allowedRecipients: request.allowedRecipients,
+        expiryTime: request.expiryTime,
+        createdAt: 0n,
+        revokedAt: undefined as bigint | undefined,
+        status: TokenAllowanceStatus.Active,
+      },
+    })),
+    listTokenAllowances: jest.fn(async (_request: unknown) => ({ allowances: [] as unknown[] })),
+    revokeTokenAllowance: jest.fn(async (_request: { allowanceId: string }) => undefined),
     addEventListener: jest.fn(async () => 'account_listener'),
     removeEventListener: jest.fn(async () => undefined),
     disconnect: jest.fn(async () => undefined),

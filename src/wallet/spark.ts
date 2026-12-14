@@ -118,6 +118,11 @@ import {
   type SparkInvoiceDetails,
   SuccessActionProcessed_Tags,
   type SuccessActionProcessed,
+  TokenAllowanceLimit,
+  TokenAllowanceLimit_Tags,
+  TokenAllowanceRole,
+  TokenAllowanceStatus,
+  type TokenAllowance,
 } from '@breeztech/breez-sdk-spark-react-native'
 import { getBreezSparkApiKey, getSatsfactionPartnerId } from '../config'
 import { formatAssetAmount } from './assets'
@@ -156,6 +161,7 @@ import {
   StreetCheckNeeded,
   AllowanceIdentityMismatch,
   AllowanceNotReady,
+  AllowanceRefused,
   WalletNotActive,
   WalletNotConnected,
   errorKind,
@@ -187,7 +193,15 @@ import { couldBeAddress, defaultAddressDescription, lnurlText, randomUsername } 
 import { bip353DnsFirst, proveName } from './bip353'
 import { ensureRegistered, getActiveWalletId } from './walletRegistry'
 import { fingerprintFromMnemonicAsync } from './fingerprint'
-import { allowancesLive } from './allowance'
+import {
+  ALLOWANCE_TOKEN,
+  allowancesLive,
+  refuseSpender,
+  streetSpendOf,
+  type AllowanceDraft,
+  type AllowanceStatus,
+  type AllowanceView,
+} from './allowance'
 import { accountIdentities, isAllowanceIdentity } from './allowanceIdentity'
 import { onSessionChanged } from './session'
 import { STABLE_BALANCE_LABEL, USDB } from './tokens'
@@ -1488,6 +1502,173 @@ export function sparkAllowanceSync(walletId: string): AllowanceSync | null {
   }
   const stale = Date.now() - connection.openedAt >= ALLOWANCE_SYNC_WAIT_MS
   return { state: stale ? 'stale' : 'waiting', lastSyncedAt }
+}
+
+// --- Authorized charges, the payer's side (account 2 owns every allowance it grants) ---
+// Each function opens account 2 of `walletId` through sparkOpenAllowanceAccount, so it meets the same
+// refusals as the opener, and asks allowanceStillCurrent around each call on the instance. Only these
+// functions call the SDK's allowance methods (allowanceSource.test.ts).
+
+// The open account 2 instance of `walletId`, or a superseded opening when it was closed or replaced
+// since the opener answered.
+function allowanceOf(walletId: string): AllowanceConnection {
+  const connection = allowanceLive
+  if (!connection || connection.walletId !== walletId) {
+    throw new SparkConnectSuperseded()
+  }
+  return connection
+}
+
+const ALLOWANCE_STATUS: Record<TokenAllowanceStatus, AllowanceStatus> = {
+  [TokenAllowanceStatus.Active]: 'active',
+  [TokenAllowanceStatus.Exhausted]: 'exhausted',
+  [TokenAllowanceStatus.Expired]: 'expired',
+  [TokenAllowanceStatus.Revoked]: 'revoked',
+}
+
+// Null is Unlimited, which Voltz never grants but another wallet's allowance can carry.
+function limitOf(limit: TokenAllowanceLimit): bigint | null {
+  return limit.tag === TokenAllowanceLimit_Tags.Amount ? limit.inner.amount : null
+}
+
+function allowanceView(allowance: TokenAllowance): AllowanceView {
+  return {
+    id: allowance.id,
+    ownerAddress: allowance.ownerAddress,
+    spenderAddress: allowance.spenderAddress,
+    tokenIdentifier: allowance.tokenIdentifier,
+    maxPerPayment: limitOf(allowance.maxPerPayment),
+    maxTotal: limitOf(allowance.maxTotal),
+    spentAmount: allowance.spentAmount,
+    expiryTime: allowance.expiryTime,
+    status: ALLOWANCE_STATUS[allowance.status],
+  }
+}
+
+// The SDK answers 100 per page when asked for no limit (sdk/token_allowances.rs, DEFAULT_LIST_LIMIT), so
+// the list is paged, and a list cut at the last page says it is not complete rather than end there.
+const GRANTED_PAGE = 100
+const GRANTED_PAGES = 10
+
+export type GrantedList = { allowances: AllowanceView[]; complete: boolean }
+
+// Every USDB allowance account 2 granted, the revoked, spent and expired included.
+export async function sparkListGranted(walletId: string): Promise<GrantedList> {
+  requireConnected(walletId)
+  await sparkOpenAllowanceAccount(walletId, 'read')
+  const connection = allowanceOf(walletId)
+  const allowances: AllowanceView[] = []
+  for (let page = 0; page < GRANTED_PAGES; page++) {
+    await allowanceStillCurrent(connection, walletId)
+    const res = await connection.sdk.listTokenAllowances({
+      role: TokenAllowanceRole.Owner,
+      counterpartyAddress: undefined,
+      tokenIdentifier: ALLOWANCE_TOKEN.identifier,
+      includeInactive: true,
+      offset: page * GRANTED_PAGE,
+      limit: GRANTED_PAGE,
+    })
+    // An answer for an instance closed or another wallet's meanwhile is discarded.
+    await allowanceStillCurrent(connection, walletId)
+    allowances.push(...res.allowances.map(allowanceView))
+    if (res.allowances.length < GRANTED_PAGE) {
+      return { allowances, complete: true }
+    }
+  }
+  return { allowances, complete: false }
+}
+
+// The total as the street protection counts it, read from the request itself rather than from the
+// draft's own spend, so the ledger notes what is created.
+function allowanceSpend(draft: AllowanceDraft): Spend {
+  const street = streetSpendOf(draft.maxTotal)
+  if ('error' in street) {
+    throw new AllowanceRefused(street.error)
+  }
+  return street.spend
+}
+
+// An approval is made for one request: this wallet, this spender, both limits and the expiry. The spend
+// adds the token and the total to the key (approvalKey).
+function allowanceHandle(walletId: string, draft: AllowanceDraft): string {
+  return `allowance|${walletId}|${draft.spenderAddress}|${draft.maxPerPayment}|${draft.maxTotal}|${draft.expiryTime}`
+}
+
+export async function sparkStreetCheckAllowance(walletId: string, draft: AllowanceDraft): Promise<StreetPrecheck> {
+  requireConnected(walletId)
+  return streetPrecheck(allowanceSpend(draft), allowanceHandle(walletId, draft))
+}
+
+// The wallet's two Spark addresses, account 1's on the live connection and account 2's, each read from
+// the instance that owns it.
+async function ownSparkAddresses(connection: AllowanceConnection, walletId: string): Promise<string[]> {
+  await allowanceStillCurrent(connection, walletId)
+  const method = { paymentMethod: new ReceivePaymentMethod.SparkAddress() }
+  const [one, two] = await Promise.all([requireSdk().receivePayment(method), connection.sdk.receivePayment(method)])
+  await allowanceStillCurrent(connection, walletId)
+  return [one.paymentRequest, two.paymentRequest]
+}
+
+/**
+ * Grants `draft.spenderAddress` an allowance over account 2's USDB, with both limits in amounts and no
+ * recipient list. Refused before the SDK is asked to create when the spender is not a plain Spark
+ * address, is Voltz's or the wallet's own (AllowanceRefused), when the wallet's exit is alive or its plan
+ * unreadable (SpendHeldByExit), when private mode cannot be turned off on account 2 now
+ * (AllowanceNotReady), and above the street limit without an approval made for this request
+ * (StreetCheckNeeded). The street ledger notes the whole total before the call.
+ */
+export async function sparkCreateAllowance(
+  walletId: string,
+  draft: AllowanceDraft,
+  street: StreetOptions = {},
+): Promise<AllowanceView> {
+  requireConnected(walletId)
+  const spend = allowanceSpend(draft)
+  // The refusals an address carries on its own come before account 2 is opened; the wallet's own two
+  // addresses are read once it is.
+  const early = refuseSpender(draft.spenderAddress, [])
+  if (early) {
+    throw new AllowanceRefused(early)
+  }
+  return sending(async () => {
+    await sparkOpenAllowanceAccount(walletId, 'read')
+    const own = await ownSparkAddresses(allowanceOf(walletId), walletId)
+    const refused = refuseSpender(draft.spenderAddress, own)
+    if (refused) {
+      throw new AllowanceRefused(refused)
+    }
+    // Before private mode is written and before the ledger notes anything, so a held create leaves no
+    // trace.
+    const hold = await exitHoldOnSigner(walletId)
+    if (hold !== 'none') {
+      throw new SpendHeldByExit(hold)
+    }
+    await sparkOpenAllowanceAccount(walletId, 'prepare')
+    const connection = allowanceOf(walletId)
+    await passStreet(allowanceHandle(walletId, draft), spend, street.approval)
+    await allowanceStillCurrent(connection, walletId)
+    const res = await connection.sdk.createTokenAllowance({
+      spenderAddress: draft.spenderAddress,
+      tokenIdentifier: ALLOWANCE_TOKEN.identifier,
+      maxPerPayment: new TokenAllowanceLimit.Amount({ amount: draft.maxPerPayment }),
+      maxTotal: new TokenAllowanceLimit.Amount({ amount: draft.maxTotal }),
+      expiryTime: draft.expiryTime,
+      allowedRecipients: [],
+    })
+    return allowanceView(res.allowance)
+  })
+}
+
+// Revoking only lowers what a spender can take, so neither the exit hold nor the street protection
+// stands in its way. A revoke the SDK did not confirm rejects with what it answered and never resolves.
+export async function sparkRevokeAllowance(walletId: string, allowanceId: string): Promise<void> {
+  requireConnected(walletId)
+  await sending(async () => {
+    await sparkOpenAllowanceAccount(walletId, 'read')
+    const connection = allowanceOf(walletId)
+    await allowanceStillCurrent(connection, walletId)
+    await connection.sdk.revokeTokenAllowance({ allowanceId })
+  })
 }
 
 // A spend can take the sat leaves an emergency exit under way is moving on-chain, and a plan does not

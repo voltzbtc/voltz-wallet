@@ -198,6 +198,19 @@ export class AllowanceNotReady extends Error {
   }
 }
 
+// What spark.ts throws, before the SDK is asked to create, for an authorization that cannot be made as
+// asked: its spender is not a plain Spark address, is Voltz's or the wallet's own, or its total is past
+// what the street protection counts exactly. `key` is the form's i18n key for the reason.
+export class AllowanceRefused extends Error {
+  readonly key: string
+
+  constructor(key: string) {
+    super(`allowance refused: ${key}`)
+    this.name = 'AllowanceRefused'
+    this.key = key
+  }
+}
+
 // The key a screen says a code with. The two exit holds speak of payments and conversions, since this
 // reaches Convert, the dollar switch and the purchases; Send draws its own lines for a hold and never
 // says one through here.

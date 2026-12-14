@@ -1,5 +1,14 @@
 import { bech32m } from '@scure/base'
-import { SpendHeldByExit, SpendNotNoted, StreetCheckNeeded, sdkWords, walletErrorKey } from './errors'
+import {
+  AllowanceIdentityMismatch,
+  AllowanceNotReady,
+  AllowanceRefused,
+  SpendHeldByExit,
+  SpendNotNoted,
+  StreetCheckNeeded,
+  sdkWords,
+  walletErrorKey,
+} from './errors'
 import { leastElapsed, type BootClock, type Spend } from './streetLimit'
 import { toBaseUnitsExact } from './sparkConvert'
 import { USDB } from './tokens'
@@ -422,6 +431,13 @@ const PREPARE_REASON_KEYS: Record<number, string> = {
  * than say nothing was authorized; a revoke that did not resolve is never a success.
  */
 export function allowanceErrorKey(action: AllowanceAction, cause: unknown): string {
+  // Refused before the SDK was asked, so nothing was created and there is nothing to check.
+  if (cause instanceof AllowanceRefused) {
+    return cause.key
+  }
+  if (cause instanceof AllowanceNotReady || cause instanceof AllowanceIdentityMismatch) {
+    return 'allowance.err.notReady'
+  }
   if (cause instanceof SpendHeldByExit && cause.hold === 'exit') {
     if (action === 'create') {
       return 'allowance.review.exitHeld'

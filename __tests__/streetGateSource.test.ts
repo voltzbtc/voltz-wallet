@@ -17,7 +17,9 @@ function functions(): { name: string; body: string }[] {
   }))
 }
 
-const SPENDS = /\.(sendPayment|sendBatch|lnurlPay|refundDeposit|recoverFunds)\(/
+// Creating an allowance takes nothing out at once, but lets its spender take up to the total, so the
+// protection counts the total when it is granted.
+const SPENDS = /\.(sendPayment|sendBatch|lnurlPay|refundDeposit|recoverFunds|createTokenAllowance)\(/
 
 // Where a spend call may stand without passStreet before it, and why.
 const EXEMPT: Record<string, string> = {
@@ -34,6 +36,7 @@ describe('street protection in spark.ts (I1)', () => {
       'sparkConfirmLnurlPay',
       'sparkConfirmSend',
       'sparkConfirmSendHeld',
+      'sparkCreateAllowance',
       'sparkRecoverFunds',
       'sparkRefundDeposit',
       'sparkSendBatch',
