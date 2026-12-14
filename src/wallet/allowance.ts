@@ -1,5 +1,6 @@
 import { bech32m } from '@scure/base'
-import type { Spend } from './streetLimit'
+import { SpendHeldByExit, SpendNotNoted, StreetCheckNeeded, sdkWords, walletErrorKey } from './errors'
+import { leastElapsed, type BootClock, type Spend } from './streetLimit'
 import { toBaseUnitsExact } from './sparkConvert'
 import { USDB } from './tokens'
 
@@ -298,4 +299,209 @@ export function cancelState(revoke: RevokeRun, reads: readonly ListRead[]): Canc
     return 'cancelled'
   }
   return after.length > CANCEL_REREADS ? 'notConfirmed' : 'waiting'
+}
+
+// After `expiryTime`, preparing the same pull again is safe once this long has passed (official rule).
+export const PULL_RETRY_SAFE_SEC = 600n
+// `expiryTime` is the operator's clock and the phone compares it with its own, so a phone ahead of the
+// operator would cross the deadline early. The margin covers the gap the operator itself accepts.
+export const PULL_CLOCK_MARGIN_SEC = 120n
+
+/** When a pull in doubt may be given up on, in Unix seconds. */
+export function pullDeadlineSec(expiryTime: bigint): bigint {
+  return expiryTime + PULL_RETRY_SAFE_SEC + PULL_CLOCK_MARGIN_SEC
+}
+
+// When the record of a pull was written: the wall clock in seconds and the boot clock, null when it could
+// not be read.
+export type PullWritten = { writtenAtSec: number; writtenBoot: BootClock | null }
+
+/**
+ * Whether the deadline of a pull has passed. It takes the wall clock past the deadline and, in the boot
+ * the record was written in, the boot clock moved on by at least the deadline less the write, so setting
+ * the wall clock forward does not shorten it. In another boot only the wall clock decides. With the boot
+ * clock unreadable now nothing tells the boots apart, so the deadline has not passed.
+ */
+export function pullDeadlinePassed(
+  expiryTime: bigint,
+  written: PullWritten,
+  now: { wallMs: number; boot: BootClock | null },
+): boolean {
+  const deadline = pullDeadlineSec(expiryTime)
+  if (!(BigInt(Math.floor(now.wallMs)) > deadline * 1000n)) {
+    return false
+  }
+  if (!now.boot) {
+    return false
+  }
+  if (!written.writtenBoot) {
+    return true
+  }
+  const elapsed = leastElapsed({ boot: written.writtenBoot.boot, at: written.writtenBoot.ms }, now.boot)
+  if (elapsed.otherBoot) {
+    return true
+  }
+  return BigInt(Math.floor(elapsed.ms)) >= (deadline - BigInt(Math.floor(written.writtenAtSec))) * 1000n
+}
+
+// The binding's TokenAllowanceErrorReason, by value (breez_sdk_spark.d.ts). Only spark.ts imports the SDK.
+export const ALLOWANCE_REASON = {
+  NotEnabled: 0,
+  NotFound: 1,
+  Revoked: 2,
+  Expired: 3,
+  NotSpendable: 4,
+  OverPerPaymentLimit: 5,
+  OverTotalLimit: 6,
+  RecipientNotAllowed: 7,
+  PayerInsufficientFunds: 8,
+  AlreadyActive: 9,
+  QuotaExceeded: 10,
+  PreparedPullStale: 11,
+} as const
+
+// The reason of an SdkError.TokenAllowance, or null for any other error or a reason this build does not know.
+function allowanceReason(cause: unknown): number | null {
+  if (typeof cause !== 'object' || cause === null || (cause as { tag?: unknown }).tag !== 'TokenAllowance') {
+    return null
+  }
+  const reason = (cause as { inner?: { reason?: unknown } }).inner?.reason
+  return typeof reason === 'number' && Object.values(ALLOWANCE_REASON).some(known => known === reason) ? reason : null
+}
+
+function isTagged(cause: unknown, tag: string): boolean {
+  return typeof cause === 'object' && cause !== null && (cause as { tag?: unknown }).tag === tag
+}
+
+// The operator's refusals of a request whose timestamp is outside its window, and of a revoke dated
+// before the allowance it revokes. One constant each, so a measured wording changes one line.
+export const CLOCK_TOO_OLD = 'too old'
+export const CLOCK_TOO_FAR_AHEAD = 'too far in the future'
+export const CLOCK_STALE_REVOKE = 'stale revoke request'
+const CLOCK_TEXTS = [CLOCK_TOO_OLD, CLOCK_TOO_FAR_AHEAD, CLOCK_STALE_REVOKE]
+
+// Every text an error carries: a tuple variant's sentence, a TokenAllowance error's details, a message.
+function errorText(cause: unknown): string {
+  if (typeof cause !== 'object' || cause === null) {
+    return typeof cause === 'string' ? cause.toLowerCase() : ''
+  }
+  const details = (cause as { inner?: { details?: unknown } }).inner?.details
+  const message = (cause as { message?: unknown }).message
+  return [sdkWords(cause), details, message]
+    .filter((text): text is string => typeof text === 'string')
+    .join('\n')
+    .toLowerCase()
+}
+
+/** Whether the operator refused a request for the phone's clock. */
+export function isClockError(cause: unknown): boolean {
+  const text = errorText(cause)
+  return CLOCK_TEXTS.some(clock => text.includes(clock))
+}
+
+export type AllowanceAction = 'create' | 'revoke' | 'prepare'
+
+const CREATE_REASON_KEYS: Record<number, string> = {
+  [ALLOWANCE_REASON.AlreadyActive]: 'allowance.review.alreadyActive',
+  [ALLOWANCE_REASON.QuotaExceeded]: 'allowance.review.quota',
+}
+
+const PREPARE_REASON_KEYS: Record<number, string> = {
+  [ALLOWANCE_REASON.PayerInsufficientFunds]: 'allowance.charge.couldNotCover',
+  [ALLOWANCE_REASON.OverPerPaymentLimit]: 'allowance.charge.overPer',
+  [ALLOWANCE_REASON.OverTotalLimit]: 'allowance.charge.overTotal',
+  [ALLOWANCE_REASON.Expired]: 'allowance.charge.invalid',
+  [ALLOWANCE_REASON.Revoked]: 'allowance.charge.invalid',
+  [ALLOWANCE_REASON.NotFound]: 'allowance.charge.invalid',
+  [ALLOWANCE_REASON.NotSpendable]: 'allowance.charge.invalid',
+  [ALLOWANCE_REASON.RecipientNotAllowed]: 'allowance.charge.recipient',
+}
+
+/**
+ * The words for an error of an allowance call. A create whose outcome is unknown checks the list rather
+ * than say nothing was authorized; a revoke that did not resolve is never a success.
+ */
+export function allowanceErrorKey(action: AllowanceAction, cause: unknown): string {
+  if (cause instanceof SpendHeldByExit && cause.hold === 'exit') {
+    if (action === 'create') {
+      return 'allowance.review.exitHeld'
+    }
+    if (action === 'prepare') {
+      return 'allowance.charge.exitHeld'
+    }
+  }
+  if (cause instanceof SpendHeldByExit) {
+    return walletErrorKey(cause.hold === 'exit' ? 'exitHeld' : 'exitHeldUnread')
+  }
+  if (cause instanceof SpendNotNoted) {
+    return 'allowance.review.notNoted'
+  }
+  if (cause instanceof StreetCheckNeeded) {
+    return walletErrorKey('streetCheck')
+  }
+  if (isClockError(cause)) {
+    return action === 'revoke' && errorText(cause).includes(CLOCK_STALE_REVOKE)
+      ? 'allowance.cancel.clockAhead'
+      : 'allowance.err.clock'
+  }
+  const reason = allowanceReason(cause)
+  if (reason === ALLOWANCE_REASON.NotEnabled) {
+    return 'allowance.err.notEnabled'
+  }
+  if (action === 'revoke') {
+    return 'allowance.cancel.failed'
+  }
+  if (action === 'create') {
+    if (reason !== null) {
+      return CREATE_REASON_KEYS[reason] ?? 'allowance.review.refused'
+    }
+    return isTagged(cause, 'InvalidInput') ? 'allowance.review.refused' : 'allowance.review.checking'
+  }
+  if (reason !== null) {
+    return PREPARE_REASON_KEYS[reason] ?? 'allowance.charge.invalid'
+  }
+  // Preparing moves nothing, so any other failure is the generic one and the person can try again.
+  return isTagged(cause, 'NetworkError') ? 'allowance.charge.offline' : walletErrorKey('unknown')
+}
+
+// What `pullPayment` answered: its status, or what it threw.
+export type PullAnswer = { status: 'completed' | 'pending' | 'failed' } | { error: unknown }
+
+// What a charge in doubt has come to. `received`, `notCharged` and `refused` clear the record; `checking`
+// and `lapsed` keep it.
+export type PullOutcome =
+  | { kind: 'received' }
+  | { kind: 'notCharged' }
+  | { kind: 'refused'; key: string }
+  | { kind: 'checking' }
+  | { kind: 'lapsed' }
+
+/**
+ * What one pull call proves. Received only on Completed; not charged only on PreparedPullStale, the one
+ * answer that proves the operator never took the pull; another permission refusal ends with its reason.
+ * Anything else, a clock refusal included, keeps checking, and past the deadline it is final without
+ * ever saying nothing was charged.
+ */
+export function classifyPullOutcome(answer: PullAnswer, deadlinePassed: boolean): PullOutcome {
+  if ('status' in answer && answer.status === 'completed') {
+    return { kind: 'received' }
+  }
+  if ('error' in answer && !isClockError(answer.error)) {
+    const reason = allowanceReason(answer.error)
+    if (reason === ALLOWANCE_REASON.PreparedPullStale) {
+      return { kind: 'notCharged' }
+    }
+    if (reason !== null) {
+      return { kind: 'refused', key: allowanceErrorKey('prepare', answer.error) }
+    }
+  }
+  return deadlinePassed ? { kind: 'lapsed' } : { kind: 'checking' }
+}
+
+/** The words for a pull outcome. */
+export function pullOutcomeKey(outcome: PullOutcome): string {
+  if (outcome.kind === 'refused') {
+    return outcome.key
+  }
+  return `allowance.charge.${outcome.kind}`
 }

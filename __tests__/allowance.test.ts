@@ -1,16 +1,30 @@
+import * as fs from 'fs'
+import * as path from 'path'
 import { bech32m } from '@scure/base'
 import {
   ALLOWANCES_LIVE,
+  ALLOWANCE_REASON,
+  CLOCK_STALE_REVOKE,
+  CLOCK_TOO_FAR_AHEAD,
+  CLOCK_TOO_OLD,
+  PULL_CLOCK_MARGIN_SEC,
+  PULL_RETRY_SAFE_SEC,
   CANCEL_REREADS,
   ALLOWANCE_TOKEN,
   DEFAULT_VALIDITY,
   VOLTZ_SPARK_ADDRESSES,
   __setAllowancesLiveForTests,
+  allowanceErrorKey,
   allowancesLive,
   cancelState,
+  classifyPullOutcome,
   expiryFor,
+  isClockError,
   maxThisCharge,
   parseAllowanceAmount,
+  pullDeadlinePassed,
+  pullDeadlineSec,
+  pullOutcomeKey,
   readAllowanceForm,
   refuseSpender,
   remainingOf,
@@ -19,7 +33,9 @@ import {
   streetSpendOf,
   type AllowanceForm,
   type ListRead,
+  type PullAnswer,
 } from '../src/wallet/allowance'
+import { SpendHeldByExit, SpendNotNoted, StreetCheckNeeded } from '../src/wallet/errors'
 import { sparkAddressKey } from '../src/wallet/satsfactionWidget'
 import { USDB } from '../src/wallet/tokens'
 
@@ -318,5 +334,218 @@ describe('a cancel is cancelled only when a list read after the revoke says Revo
     expect(cancelState({ phase: 'resolved', at: AT }, reads)).toBe('notConfirmed')
     expect(cancelState({ phase: 'resolved', at: AT }, [read(AT - 5, 'active'), ...reads.slice(0, CANCEL_REREADS)])).toBe('waiting')
     expect(cancelState({ phase: 'resolved', at: AT }, [...reads, read(AT + 9, 'revoked')])).toBe('cancelled')
+  })
+})
+
+// Errors in the shapes the binding throws: a TokenAllowance variant with its reason, and tuple variants
+// that carry their sentence first.
+const allowanceError = (reason: number, details = 'refused') => ({
+  tag: 'TokenAllowance',
+  inner: { reason, details, docsUrl: '' },
+  message: `Token allowance error: ${details}`,
+})
+const tupleError = (tag: string, sentence: string) => ({ tag, inner: [sentence], message: sentence })
+
+describe('the binding’s allowance reasons', () => {
+  test('match TokenAllowanceErrorReason in the installed binding', () => {
+    const typings = fs.readFileSync(
+      path.join(
+        __dirname,
+        '../node_modules/@breeztech/breez-sdk-spark-react-native/lib/typescript/module/src/generated/breez_sdk_spark.d.ts',
+      ),
+      'utf8',
+    )
+    const block = /export declare enum TokenAllowanceErrorReason \{([^}]*)\}/.exec(typings)
+    expect(block).not.toBeNull()
+    const declared = Object.fromEntries(
+      [...block![1].matchAll(/(\w+) = (\d+)/g)].map(([, name, value]) => [name, Number(value)]),
+    )
+    expect(declared).toEqual(ALLOWANCE_REASON)
+  })
+})
+
+describe('the clock', () => {
+  test.each([
+    ['a timestamp too old', tupleError('SparkError', 'Request timestamp too old')],
+    ['a timestamp too far ahead', tupleError('SparkError', 'status: InvalidArgument, message: timestamp too far in the future')],
+    ['a stale revoke', tupleError('SparkError', 'Stale revoke request')],
+    ['a clock refusal in the details', allowanceError(ALLOWANCE_REASON.NotSpendable, 'request is too old')],
+    ['a clock refusal in a message', new Error('timestamp too far in the future')],
+  ])('is recognised in %s', (_name, cause) => {
+    expect(isClockError(cause)).toBe(true)
+  })
+
+  test.each([
+    ['a network error', tupleError('NetworkError', 'connection refused')],
+    ['another refusal', tupleError('SparkError', 'request too large')],
+    ['the word old alone', tupleError('SparkError', 'old leaves')],
+    ['the future alone', tupleError('SparkError', 'in the future')],
+    ['a stale pull', allowanceError(ALLOWANCE_REASON.PreparedPullStale, 'prepared pull is stale')],
+    ['a revoke refusal', tupleError('SparkError', 'revoke request refused')],
+    ['nothing', undefined],
+  ])('is nothing more: %s', (_name, cause) => {
+    expect(isClockError(cause)).toBe(false)
+  })
+
+  test('the texts are the operator’s three', () => {
+    expect([CLOCK_TOO_OLD, CLOCK_TOO_FAR_AHEAD, CLOCK_STALE_REVOKE]).toEqual([
+      'too old',
+      'too far in the future',
+      'stale revoke request',
+    ])
+  })
+
+  test.each(['create', 'prepare'] as const)('on %s says the clock is off', action => {
+    expect(allowanceErrorKey(action, tupleError('SparkError', 'timestamp too old'))).toBe('allowance.err.clock')
+    expect(allowanceErrorKey(action, tupleError('SparkError', 'too far in the future'))).toBe('allowance.err.clock')
+  })
+
+  test('on revoke, a stale revoke says the phone was ahead when it created, any other the clock', () => {
+    expect(allowanceErrorKey('revoke', tupleError('SparkError', 'stale revoke request'))).toBe('allowance.cancel.clockAhead')
+    expect(allowanceErrorKey('revoke', tupleError('SparkError', 'timestamp too old'))).toBe('allowance.err.clock')
+  })
+})
+
+describe('the words for an error', () => {
+  test('creating: the operator’s refusals say nothing was authorized', () => {
+    expect(allowanceErrorKey('create', allowanceError(ALLOWANCE_REASON.AlreadyActive))).toBe('allowance.review.alreadyActive')
+    expect(allowanceErrorKey('create', allowanceError(ALLOWANCE_REASON.QuotaExceeded))).toBe('allowance.review.quota')
+    expect(allowanceErrorKey('create', allowanceError(ALLOWANCE_REASON.NotEnabled))).toBe('allowance.err.notEnabled')
+    expect(allowanceErrorKey('create', allowanceError(ALLOWANCE_REASON.NotSpendable))).toBe('allowance.review.refused')
+    expect(allowanceErrorKey('create', tupleError('InvalidInput', 'bad spender'))).toBe('allowance.review.refused')
+  })
+
+  test.each([
+    ['a network error', tupleError('NetworkError', 'connection reset')],
+    ['a Spark error', tupleError('SparkError', 'internal')],
+    ['a reason this build does not know', allowanceError(99)],
+    ['a timeout', new Error('timed out')],
+  ])('creating: %s is unknown, so the list is checked', (_name, cause) => {
+    expect(allowanceErrorKey('create', cause)).toBe('allowance.review.checking')
+  })
+
+  test('creating: refusals made before the SDK', () => {
+    expect(allowanceErrorKey('create', new SpendHeldByExit('exit'))).toBe('allowance.review.exitHeld')
+    expect(allowanceErrorKey('create', new SpendHeldByExit('unread'))).toBe('emergencyExit.spendHeldUnread')
+    expect(allowanceErrorKey('create', new SpendNotNoted(new Error('disk')))).toBe('allowance.review.notNoted')
+    expect(allowanceErrorKey('create', new StreetCheckNeeded('over'))).toBe('errors.streetCheck')
+  })
+
+  test.each([
+    ['a Spark error', tupleError('SparkError', 'internal')],
+    ['a network error', tupleError('NetworkError', 'connection reset')],
+    ['a permission refusal', allowanceError(ALLOWANCE_REASON.NotFound)],
+    ['anything else', new Error('boom')],
+  ])('revoking: %s is never a success', (_name, cause) => {
+    expect(allowanceErrorKey('revoke', cause)).toBe('allowance.cancel.failed')
+  })
+
+  test('preparing: each refusal has its words, and the payer’s balance is never named', () => {
+    const key = (reason: number) => allowanceErrorKey('prepare', allowanceError(reason))
+    expect(
+      allowanceErrorKey(
+        'prepare',
+        allowanceError(ALLOWANCE_REASON.PayerInsufficientFunds, "the payer's balance can't cover the pull"),
+      ),
+    ).toBe('allowance.charge.couldNotCover')
+    expect(key(ALLOWANCE_REASON.OverPerPaymentLimit)).toBe('allowance.charge.overPer')
+    expect(key(ALLOWANCE_REASON.OverTotalLimit)).toBe('allowance.charge.overTotal')
+    expect(key(ALLOWANCE_REASON.Expired)).toBe('allowance.charge.invalid')
+    expect(key(ALLOWANCE_REASON.Revoked)).toBe('allowance.charge.invalid')
+    expect(key(ALLOWANCE_REASON.NotFound)).toBe('allowance.charge.invalid')
+    expect(key(ALLOWANCE_REASON.NotSpendable)).toBe('allowance.charge.invalid')
+    expect(key(ALLOWANCE_REASON.RecipientNotAllowed)).toBe('allowance.charge.recipient')
+    expect(key(ALLOWANCE_REASON.NotEnabled)).toBe('allowance.err.notEnabled')
+  })
+
+  test('preparing: offline, held by an exit, or anything else', () => {
+    expect(allowanceErrorKey('prepare', tupleError('NetworkError', 'connection reset'))).toBe('allowance.charge.offline')
+    expect(allowanceErrorKey('prepare', new SpendHeldByExit('exit'))).toBe('allowance.charge.exitHeld')
+    expect(allowanceErrorKey('prepare', tupleError('SparkError', 'insufficient funds'))).toBe('errors.unknown')
+  })
+})
+
+describe('the deadline of a charge in doubt', () => {
+  const EXPIRY = 2_000_000_000n
+  const DEADLINE = EXPIRY + 720n
+  const BOOT = 'boot-a'
+  const WRITTEN_AT = 1_999_999_900
+  const written = { writtenAtSec: WRITTEN_AT, writtenBoot: { boot: BOOT, ms: 50_000 } }
+  // The boot clock moved on by exactly the deadline less the write.
+  const fullBoot = 50_000 + Number(DEADLINE - BigInt(WRITTEN_AT)) * 1000
+
+  test('is expiryTime plus 600 s plus the clock margin', () => {
+    expect(PULL_RETRY_SAFE_SEC).toBe(600n)
+    expect(PULL_CLOCK_MARGIN_SEC).toBe(120n)
+    expect(pullDeadlineSec(EXPIRY)).toBe(DEADLINE)
+  })
+
+  test('in the boot of the write it takes both clocks past it', () => {
+    const wallPast = Number(DEADLINE) * 1000 + 1
+    expect(pullDeadlinePassed(EXPIRY, written, { wallMs: wallPast, boot: { boot: BOOT, ms: fullBoot } })).toBe(true)
+    expect(pullDeadlinePassed(EXPIRY, written, { wallMs: wallPast, boot: { boot: BOOT, ms: fullBoot - 1 } })).toBe(false)
+    expect(pullDeadlinePassed(EXPIRY, written, { wallMs: Number(DEADLINE) * 1000, boot: { boot: BOOT, ms: fullBoot } })).toBe(false)
+  })
+
+  test('a wall clock set forward does not shorten it in the same boot', () => {
+    expect(pullDeadlinePassed(EXPIRY, written, { wallMs: Number(DEADLINE) * 1000 + 86_400_000, boot: { boot: BOOT, ms: 50_001 } })).toBe(false)
+  })
+
+  test('after a restart the wall clock decides', () => {
+    const wallPast = Number(DEADLINE) * 1000 + 1
+    expect(pullDeadlinePassed(EXPIRY, written, { wallMs: wallPast, boot: { boot: 'boot-b', ms: 10 } })).toBe(true)
+    expect(pullDeadlinePassed(EXPIRY, written, { wallMs: wallPast - 2, boot: { boot: 'boot-b', ms: 10 } })).toBe(false)
+  })
+
+  test('with the boot clock unreadable now it has not passed', () => {
+    expect(pullDeadlinePassed(EXPIRY, written, { wallMs: Number(DEADLINE) * 1000 + 86_400_000, boot: null })).toBe(false)
+  })
+
+  test('a record written without the boot clock goes by the wall clock', () => {
+    const noBoot = { writtenAtSec: WRITTEN_AT, writtenBoot: null }
+    expect(pullDeadlinePassed(EXPIRY, noBoot, { wallMs: Number(DEADLINE) * 1000 + 1, boot: { boot: BOOT, ms: 1 } })).toBe(true)
+    expect(pullDeadlinePassed(EXPIRY, noBoot, { wallMs: Number(DEADLINE) * 1000, boot: { boot: BOOT, ms: 1 } })).toBe(false)
+  })
+})
+
+describe('what a pull proves', () => {
+  const both = (answer: PullAnswer) => [classifyPullOutcome(answer, false), classifyPullOutcome(answer, true)]
+
+  test('Completed is received, before or after the deadline', () => {
+    expect(both({ status: 'completed' })).toEqual([{ kind: 'received' }, { kind: 'received' }])
+    expect(pullOutcomeKey({ kind: 'received' })).toBe('allowance.charge.received')
+  })
+
+  test('only PreparedPullStale is not charged', () => {
+    expect(both({ error: allowanceError(ALLOWANCE_REASON.PreparedPullStale) })).toEqual([
+      { kind: 'notCharged' },
+      { kind: 'notCharged' },
+    ])
+    expect(pullOutcomeKey({ kind: 'notCharged' })).toBe('allowance.charge.notCharged')
+  })
+
+  test.each([
+    ['Expired', ALLOWANCE_REASON.Expired, 'allowance.charge.invalid'],
+    ['NotSpendable', ALLOWANCE_REASON.NotSpendable, 'allowance.charge.invalid'],
+    ['OverTotalLimit', ALLOWANCE_REASON.OverTotalLimit, 'allowance.charge.overTotal'],
+    ['PayerInsufficientFunds', ALLOWANCE_REASON.PayerInsufficientFunds, 'allowance.charge.couldNotCover'],
+  ])('another permission refusal (%s) ends with its reason', (_name, reason, key) => {
+    const outcome = { kind: 'refused', key }
+    expect(both({ error: allowanceError(reason) })).toEqual([outcome, outcome])
+  })
+
+  test.each([
+    ['Pending', { status: 'pending' }],
+    ['a failed status', { status: 'failed' }],
+    ['a Spark error', { error: tupleError('SparkError', 'internal') }],
+    ['a network error', { error: tupleError('NetworkError', 'connection reset') }],
+    ['no answer', { error: new Error('timed out') }],
+    ['a clock refusal', { error: tupleError('SparkError', 'timestamp too old') }],
+    ['a permission refusal for the clock', { error: allowanceError(ALLOWANCE_REASON.NotSpendable, 'request is too old') }],
+    ['a reason this build does not know', { error: allowanceError(99) }],
+  ] as [string, PullAnswer][])('%s keeps checking before the deadline and is final after, never not charged', (_name, answer) => {
+    expect(both(answer)).toEqual([{ kind: 'checking' }, { kind: 'lapsed' }])
+    expect(pullOutcomeKey({ kind: 'checking' })).toBe('allowance.charge.checking')
+    expect(pullOutcomeKey({ kind: 'lapsed' })).toBe('allowance.charge.lapsed')
   })
 })
