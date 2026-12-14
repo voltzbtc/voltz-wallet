@@ -75,7 +75,13 @@ import {
 import { nfcState, openNfcSettings, type NfcState } from '../wallet/nfc'
 import { useNfcRead } from '../hooks/useNfcRead'
 import { NfcReadSheet } from '../components/NfcReadSheet'
-import { SpendNotNoted, classifyWalletError, isExpiredInvoiceRefusal, isUsedInvoiceRefusal, walletErrorKey } from '../wallet/errors'
+import {
+  SpendNotNoted,
+  classifyWalletError,
+  isExpiredInvoiceRefusal,
+  isUsedInvoiceRefusal,
+  walletErrorKey,
+} from '../wallet/errors'
 import {
   crossChainBoundsSat,
   formatSats,

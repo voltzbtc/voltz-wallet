@@ -30,7 +30,7 @@ import { clearDeletionMark, clearImportCheck, noteImportCheck } from './deletion
 import { forgetPurchaseAsk } from './recover'
 import { forgetWalletLines } from './releasedLines'
 import { forgetConversionNotes } from './conversionNotes'
-import { forgetAllPaymentNotes, forgetPaymentNotes } from './paymentNotes'
+import { forgetAllPaymentNotes, forgetPaymentNotes, forgetUnlistedPaymentNotes } from './paymentNotes'
 import { forgetLnAddress } from './lnAddressMemory'
 import { forgetDollarInviteSeen, forgetDollarMode } from './settings'
 import { clearDomainFor } from './lnurlDomainPref'
@@ -537,6 +537,12 @@ export async function removeWallet(id: string, fingerprint: string): Promise<voi
   await forgetPaymentNotes(id).catch((err: unknown) => {
     console.warn(`payment notes not cleared on removal: ${(err as Error)?.message ?? String(err)}`)
   })
+  // After the entry is gone, so a forget that failed here or on an earlier removal is tried again.
+  await forgetUnlistedPaymentNotes(async () => (await loadAllWallets()).wallets.map(wallet => wallet.id)).catch(
+    (err: unknown) => {
+      console.warn(`unlisted payment notes not cleared on removal: ${(err as Error)?.message ?? String(err)}`)
+    },
+  )
   await clearDomainFor(id).catch((err: unknown) => {
     console.warn(`domain choice not cleared on removal: ${(err as Error)?.message ?? String(err)}`)
   })

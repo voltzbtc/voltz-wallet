@@ -5242,10 +5242,13 @@ async function withNotesOf(items: HistoryItem[], walletId: string | null): Promi
   }
 }
 
-// The export's notes, on the list's terms except that a read that fails rejects, so the export fails
-// rather than make a file without the notes it should carry.
+// The export's notes, on the list's terms except that a read that fails rejects, and so does a wallet
+// no longer active, so the export fails rather than make a file without the notes it should carry.
 async function withExportNotesOf(items: HistoryItem[], walletId: string): Promise<HistoryItem[]> {
-  return (await getActiveWalletId()) === walletId ? withPaymentNotes(items, walletId, exportNotesFor) : items
+  if ((await getActiveWalletId()) !== walletId) {
+    throw new ExportWalletNotActive()
+  }
+  return withPaymentNotes(items, walletId, exportNotesFor)
 }
 
 export type HistoryAssetFilter = 'bitcoin' | { tokenIdentifier: string }
@@ -5299,8 +5302,9 @@ export class ExportWalletNotActive extends Error {
  * Every payment of the connected wallet, oldest first, for the history export, with the same rows the
  * list shows (conversion notes and payment notes included) and every status, since `legStatus` can
  * make an SDK `Completed` leg failed or pending. Refuses unless the connection is the session's active
- * wallet, so the decoy session never exports the wallet the SDK was left on, and again unless the
- * connection is still the one it started on once the read answers. One read, ascending, under an upper
+ * wallet, so the decoy session never exports the wallet the SDK was left on, again unless the
+ * connection is still the one it started on once the read answers, and again unless the wallet is still
+ * the active one when its notes are read. One read, ascending, under an upper
  * bound taken at the start and with no page: the SDK orders by timestamp alone (persist/sqlite.rs,
  * list_payments, at 0.29.0), so two payments of one second can change places between two pages and one
  * of them be read twice while the other is never read. A read that fails rejects.

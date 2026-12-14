@@ -5,6 +5,7 @@ import {
   capNote,
   exportNotesFor,
   forgetPaymentNotes,
+  forgetUnlistedPaymentNotes,
   NOTE_MAX,
   noteLength,
   notesFor,
@@ -304,6 +305,40 @@ describe('forgetting a wallet (I3)', () => {
     // A wallet added later under the same id writes as any other.
     await setNote('w1', 'pay', 'New wallet')
     expect(await readNote('w1', 'pay')).toBe('New wallet')
+  })
+
+  test("the sweep takes every file no listed wallet owns, and each listed wallet's file and copies stay", async () => {
+    await setNote('w1', 'pay', 'Mine')
+    await setNote('w2', 'pay', 'Left behind')
+    // A listed wallet whose encoded id starts like w2's file and its copies.
+    await setNote('w2.json.unreadable', 'pay', 'Lookalike')
+    await RNFS.writeFile(`${PATH}.unreadable`, 'torn, listed', 'utf8')
+    await RNFS.writeFile(`${DIR}/w2.json.tmp`, 'partial', 'utf8')
+    await RNFS.writeFile(`${DIR}/w2.json.unreadable-1700000000000`, 'torn', 'utf8')
+    await RNFS.writeFile(`${DIR}/w2.json.tmp.unreadable`, 'torn copy', 'utf8')
+    // A listed wallet whose write was cut after its copy and before the rename: the copy is its notes.
+    const only = { version: 1, walletId: 'w3', notes: { pay: { text: 'Only copy', updatedAt: 1 } } }
+    await RNFS.writeFile(`${DIR}/w3.json.tmp`, JSON.stringify(only), 'utf8')
+
+    await forgetUnlistedPaymentNotes(async () => ['w1', 'w2.json.unreadable', 'w3'])
+
+    const left = (await RNFS.readDir(DIR)).map(entry => entry.name).sort()
+    expect(left).toEqual(['w1.json', 'w1.json.unreadable', 'w2.json.unreadable.json', 'w3.json.tmp'])
+    expect(await readNote('w1', 'pay')).toBe('Mine')
+    expect(await readNote('w3', 'pay')).toBe('Only copy')
+    expect(await readNote('w2.json.unreadable', 'pay')).toBe('Lookalike')
+  })
+
+  test('a list that cannot be read takes nothing', async () => {
+    await setNote('w2', 'pay', 'Left behind')
+
+    await expect(
+      forgetUnlistedPaymentNotes(async () => {
+        throw new Error('EACCES')
+      }),
+    ).rejects.toThrow('EACCES')
+
+    expect(await readNote('w2', 'pay')).toBe('Left behind')
   })
 })
 

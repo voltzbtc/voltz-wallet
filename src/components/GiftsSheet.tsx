@@ -24,11 +24,13 @@ export function GiftsSheet({ visible, onClose }: Props): React.JSX.Element {
   const [failed, setFailed] = useState(false)
   // Two taps can land before the render that disables the button, so the guard cannot be state.
   const asking = useRef(false)
+  // Counts closings. The browser can fail after the sheet was cancelled or locked away, even once it is
+  // open again, and such a failure belongs to an opening that has ended.
+  const closings = useRef(0)
 
-  // The browser can fail after the sheet was cancelled or locked away, and the failure is then kept for
-  // a sheet nobody sees, so every opening starts with none.
   useEffect(() => {
-    if (visible) {
+    if (!visible) {
+      closings.current += 1
       setFailed(false)
     }
   }, [visible])
@@ -43,13 +45,16 @@ export function GiftsSheet({ visible, onClose }: Props): React.JSX.Element {
       return
     }
     asking.current = true
+    const shownIn = closings.current
     setOpening(true)
     setFailed(false)
     try {
       await Linking.openURL(GIFTS_URL)
       close()
     } catch {
-      setFailed(true)
+      if (shownIn === closings.current) {
+        setFailed(true)
+      }
     } finally {
       asking.current = false
       setOpening(false)

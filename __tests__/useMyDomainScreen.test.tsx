@@ -626,7 +626,7 @@ it('says it is done and offers the proof once it is live', async () => {
   await settle(tree)
   const all = texts(tree).join(' ')
   expect(all).toContain('Your address is working')
-  expect(all).toContain('Send 1 sat')
+  expect(all).toContain('Send 1\u00a0sat')
 })
 
 // The address works only once the wallet issues it on the domain, which needs the domain stored and
@@ -651,7 +651,7 @@ it('says the address works only once the wallet took the domain, and offers Try 
   let all = texts(tree).join(' ')
   expect(all).toContain('could not be set up on it yet')
   expect(all).not.toContain('Your address is working')
-  expect(all).not.toContain('Send 1 sat')
+  expect(all).not.toContain('Send 1\u00a0sat')
 
   await ReactTestRenderer.act(async () => {
     press(tree, 'Try again')
@@ -659,7 +659,7 @@ it('says the address works only once the wallet took the domain, and offers Try 
   await settle(tree)
   all = texts(tree).join(' ')
   expect(all).toContain('Your address is working')
-  expect(all).toContain('Send 1 sat')
+  expect(all).toContain('Send 1\u00a0sat')
   expect(all).not.toContain('could not be set up on it yet')
   expect(setDomainFor).toHaveBeenCalledTimes(2)
 })

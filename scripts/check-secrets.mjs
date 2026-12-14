@@ -30,9 +30,10 @@ const LENGTHS = [12, 24]
 // The words of an allowed phrase leave the scan entirely, which also covers the shorter windows
 // inside a 24-word phrase that pass the 12-word checksum by chance.
 const ALLOWED_PHRASES = [
-  // All-zero and all-one entropy, both from the official BIP39 vectors
+  // All-zero, 0x7f-filled and all-one entropy, all from the official BIP39 vectors
   // (trezor/python-mnemonic vectors.json). The first is the conventional test mnemonic.
   `${'abandon '.repeat(11)}about`,
+  'legal winner thank year wave sausage worth useful legal winner thank yellow',
   `${'zoo '.repeat(11)}wrong`,
   // __tests__/diceSeed.test.ts pins the dice recipe with these. Their entropy is the SHA-256 of the
   // public roll strings '123456'.repeat(8) + '12' (first 16 bytes) and '123456'.repeat(16) + '1234'.

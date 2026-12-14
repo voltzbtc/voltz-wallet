@@ -134,6 +134,25 @@ describe('the sheet before the store', () => {
     expect(t.root.findByType(ErrorBox).props.message).toBeNull()
   })
 
+  test('a failure from an earlier opening that lands after the sheet opened again never shows', async () => {
+    let fail!: (error: Error) => void
+    openURL.mockReturnValueOnce(new Promise((_resolve, reject) => (fail = reject)))
+    const onClose = jest.fn()
+    const t = await render(onClose)
+    await ReactTestRenderer.act(async () => {
+      button(t, 'gifts.continue').props.onPress()
+    })
+    await ReactTestRenderer.act(async () => {
+      t.update(<GiftsSheet visible={false} onClose={onClose} />)
+    })
+    await ReactTestRenderer.act(async () => {
+      t.update(<GiftsSheet visible onClose={onClose} />)
+    })
+    await ReactTestRenderer.act(async () => fail(new Error('No Activity found to handle Intent')))
+
+    expect(t.root.findByType(ErrorBox).props.message).toBeNull()
+  })
+
   test('Cancel closes without opening anything', async () => {
     const onClose = jest.fn()
     const t = await render(onClose)
