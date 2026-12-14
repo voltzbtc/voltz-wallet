@@ -136,7 +136,7 @@
     "passphraseHint": "Distingue maiuscole e spazi. Una passphrase errata apre un portafoglio diverso."
   },
   "home": {
-    "balance": "Saldo totale",
+    "balance": "Saldo disponibile",
     "bitcoinBalance": "Saldo in bitcoin",
     "sats": "{{amount}} sats",
     "connectionError": "Impossibile connettersi al wallet.",

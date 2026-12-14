@@ -136,7 +136,7 @@
     "passphraseHint": "רגיש לאותיות גדולות/קטנות ולרווחים. ביטוי סיסמה שגוי פותח ארנק אחר."
   },
   "home": {
-    "balance": "יתרה כוללת",
+    "balance": "יתרה זמינה",
     "bitcoinBalance": "יתרת ביטקוין",
     "sats": "{{amount}} sats",
     "connectionError": "לא ניתן להתחבר לארנק.",

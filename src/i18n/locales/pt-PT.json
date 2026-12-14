@@ -136,7 +136,7 @@
     "passphraseHint": "Sensível a maiúsculas e espaços. Uma passphrase errada abre uma carteira diferente."
   },
   "home": {
-    "balance": "Saldo total",
+    "balance": "Saldo disponível",
     "bitcoinBalance": "Saldo em bitcoin",
     "sats": "{{amount}} sats",
     "connectionError": "Não foi possível ligar à carteira.",

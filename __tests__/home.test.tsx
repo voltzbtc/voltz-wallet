@@ -341,8 +341,8 @@ describe('the wallet balance', () => {
       expect(texts(tree)).not.toContain('$10.00')
       const hero = tree.root
         .findAllByType(Touch)
-        .find(node => String(node.props.label ?? '').startsWith('Total Balance'))!
-      expect(hero.props.label).toBe('Total Balance, US$10.00')
+        .find(node => String(node.props.label ?? '').startsWith('Available Balance'))!
+      expect(hero.props.label).toBe('Available Balance, US$10.00')
     } finally {
       // The same read src/i18n made when it loaded, so this puts back what the boot set.
       setLocalCurrency(getCurrencies())
@@ -480,7 +480,7 @@ describe('the wallet balance', () => {
 // The hero's touch label replaces what it draws, so it has to carry the figure.
 describe('the balance as a screen reader hears it', () => {
   const hero = (tree: ReactTestRenderer.ReactTestRenderer) =>
-    tree.root.findAllByType(Touch).find(node => String(node.props.label ?? '').startsWith('Total Balance'))!
+    tree.root.findAllByType(Touch).find(node => String(node.props.label ?? '').startsWith('Available Balance'))!
 
   test('names the figure the hero draws, in the unit drawn, and says hidden when it is hidden', async () => {
     mockSparkWallet(3_062)
@@ -488,14 +488,14 @@ describe('the balance as a screen reader hears it', () => {
     jest.mocked(sparkGetFiatRates).mockResolvedValue({ BRL: 550_000, USD: 100_000 })
 
     const tree = await render()
-    expect(hero(tree).props.label).toBe(`Total Balance, ${formatSats(3_062)} sats`)
+    expect(hero(tree).props.label).toBe(`Available Balance, ${formatSats(3_062)} sats`)
 
     await ReactTestRenderer.act(async () => hero(tree).props.onPress())
-    expect(hero(tree).props.label).toBe('Total Balance, 0.00003062 BTC')
+    expect(hero(tree).props.label).toBe('Available Balance, 0.00003062 BTC')
 
     const eye = tree.root.findAllByType(Touch).find(node => node.props.label === 'Hide')!
     await ReactTestRenderer.act(async () => eye.props.onPress())
-    expect(hero(tree).props.label).toBe('Total Balance, hidden')
+    expect(hero(tree).props.label).toBe('Available Balance, hidden')
   })
 
   test('names the dollar figure when the dollar hero leads', async () => {
@@ -509,7 +509,7 @@ describe('the balance as a screen reader hears it', () => {
     const tree = await render()
 
     expect(texts(tree)).toContain('$10.00')
-    expect(hero(tree).props.label).toBe('Total Balance, $10.00')
+    expect(hero(tree).props.label).toBe('Available Balance, $10.00')
   })
 })
 
@@ -650,9 +650,16 @@ describe('connection errors', () => {
   test('does not leak the mnemonic on screen', async () => {
     const tree = await render()
 
+    // A drawn phrase shows a word standing alone or two neighbouring words in a row, with or without
+    // anything between them. A word inside Home's own copy is neither: "able" is one of the words and
+    // also part of "Available".
     const shown = texts(tree).join(' ')
-    for (const word of MNEMONIC.split(' ')) {
-      expect(shown).not.toContain(word)
+    const words = MNEMONIC.split(' ')
+    for (const word of words) {
+      expect(shown).not.toMatch(new RegExp(`(^|[^\\p{L}])${word}([^\\p{L}]|$)`, 'iu'))
+    }
+    for (let i = 1; i < words.length; i++) {
+      expect(shown).not.toMatch(new RegExp(`${words[i - 1]}\\P{L}*${words[i]}`, 'iu'))
     }
   })
 })
@@ -1495,7 +1502,7 @@ describe('the balance block', () => {
   })
 })
 
-// "Total Balance" stood over the skeleton before the app knew whether the figure would value every
+// "Available Balance" stood over the skeleton before the app knew whether the figure would value every
 // holding, so it could name a figure that turned out to be the bitcoin balance. The label waits with
 // the figure, as part of the skeleton, and a failed connect has no figure for it to name.
 describe('the balance label', () => {
@@ -1507,7 +1514,7 @@ describe('the balance label', () => {
     expect(texts(tree).filter(text => labels.includes(text))).toEqual([])
     const bars = tree.root.findAllByType(Skeleton).map(bar => [bar.props.width, bar.props.height])
     // As tall as the label's own line, so nothing moves when the text replaces it.
-    expect(bars).toContainEqual([112, font.leading.base * Dimensions.get('window').fontScale])
+    expect(bars).toContainEqual([144, font.leading.base * Dimensions.get('window').fontScale])
   })
 
   // One line box for every unit keeps the page still when the figure changes unit. Left to each unit,

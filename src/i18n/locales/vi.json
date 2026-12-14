@@ -134,7 +134,7 @@
     "passphraseHint": "Phân biệt chữ hoa/thường và khoảng trắng. Cụm mật khẩu sai sẽ mở một ví khác."
   },
   "home": {
-    "balance": "Tổng số dư",
+    "balance": "Số dư khả dụng",
     "bitcoinBalance": "Số dư bitcoin",
     "sats": "{{amount}} sats",
     "connectionError": "Không thể kết nối tới ví.",

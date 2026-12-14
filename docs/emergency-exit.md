@@ -154,8 +154,8 @@ gives no status per leaf, so nothing on the device can say which of the plan's l
 counts, and taking them off by what the plan records counts twice every leaf the SDK already left out.
 
 So no figure is computed from the plan. While a plan is alive or unread, Home and the bitcoin
-`AssetDetailScreen` draw the SDK's own figure, never labelled the total (the hero says bitcoin balance
-and leaves the tokens to the list), under a line saying that while the exit runs the wallet sends
+`AssetDetailScreen` draw the SDK's own figure, never labelled the available balance (the hero says
+bitcoin balance and leaves the tokens to the list), under a line saying that while the exit runs the wallet sends
 nothing and gives out no address to receive, and that part of the figure may be leaving through the
 exit. The exit card states only the floor of what arrives (below). The plan is read with a five second
 limit, and a read that fails or does not answer counts as unread, which draws the same figure and line,

@@ -212,7 +212,7 @@ function screenText(tree: ReactTestRenderer.ReactTestRenderer): string {
 
 const norm = (s: string) => s.replace(/\s+/g, ' ')
 const MARK = 'Not yet updated with the network'
-const TOTAL = 'Total Balance'
+const TOTAL = 'Available Balance'
 const BITCOIN = 'Bitcoin Balance'
 const DOLLAR_LINE = 'Bitcoin you receive turns into dollars'
 const sats = (n: number) => norm(`${formatSats(n)} sats`)

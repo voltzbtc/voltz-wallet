@@ -230,14 +230,14 @@ transactions only when `synced`. A pull (`sparkRefreshWallet`) proves nothing by
 reported failure, or no `Synced` heard, leaves the connection `stale` at once, until the next
 `Synced` with no failure behind it.
 
-## 21. A total that skips a holding is not the total
+## 21. A figure that skips a holding is not the available balance
 
 Without the rates (offline, or a feed missing a
 peg's currency) a pegged token has no value, and a token with no peg never has one. Home labels its
-figure the total only when `walletFiatTotal` values every nonzero holding; otherwise it shows the
+figure the available balance only when `walletFiatTotal` values every nonzero holding; otherwise it shows the
 bitcoin balance under its own label and leaves the tokens to the asset list. A tap on the figure
-walks the total, sats and BTC and skips what cannot be stated: with tokens the sats and BTC figures
-are that total at the rate and carry the approximate mark, since tokens are not bitcoin (`heroRead`
+walks the fiat figure, sats and BTC and skips what cannot be stated: with tokens the sats and BTC figures
+are that fiat figure at the rate and carry the approximate mark, since tokens are not bitcoin (`heroRead`
 in `src/wallet/heroFigure.ts`).
 
 ## 22. An empty address read is not an empty wallet
@@ -293,7 +293,7 @@ reading on each focus and again at the press, and `spark.ts` refuses every spend
 included) and every lightning address made, claimed or read for that wallet before the SDK is called.
 No connection of it runs automatic leaf optimization or a stable balance, whatever path opened it, and
 a pass transmits only after `sparkStopSpendsOnItsOwn`. Home and the asset screen draw the SDK's own
-figure, never as the total, under a line saying the wallet is held and part of the figure may be
+figure, never as the available balance, under a line saying the wallet is held and part of the figure may be
 leaving, since the binding gives no status per leaf and the SDK takes a branch's leaves out on its
 own; every exit figure is what arrives (`exitArriving`). An unreadable plan holds as a live one does. Starting over names the same
 leaves with the funding kept in the plan, never `All`. `EMERGENCY_EXIT_LIVE` is on since the real
