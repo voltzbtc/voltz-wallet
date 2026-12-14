@@ -1654,6 +1654,11 @@ export async function sparkCreateAllowance(
     const connection = allowanceOf(walletId)
     await passStreet(allowanceHandle(walletId, draft), spend, street.approval)
     await allowanceStillCurrent(connection, walletId)
+    // Asked again last: an exit can begin while account 2 opens, and nothing else waits for the create.
+    const late = await exitHoldOnSigner(walletId)
+    if (late !== 'none') {
+      throw new SpendHeldByExit(late)
+    }
     const res = await connection.sdk.createTokenAllowance({
       spenderAddress: draft.spenderAddress,
       tokenIdentifier: ALLOWANCE_TOKEN.identifier,

@@ -179,6 +179,20 @@ it('grants again once the plan is gone', async () => {
   expect(store.entries.has(STREET_LEDGER)).toBe(true)
 })
 
+it('an exit begun while account 2 opens for a create grants nothing', async () => {
+  account.onBuild = instance => {
+    const real = instance.updateUserSettings.getMockImplementation()
+    instance.updateUserSettings.mockImplementation(async (...args: unknown[]) => {
+      await saveExitPlan(planOf({ walletId: 'primary' }))
+      return real ? (real as (...a: unknown[]) => unknown)(...args) : undefined
+    })
+  }
+  const refused = await refusal(sparkCreateAllowance('primary', draftOf()))
+  expect(refused).toBeInstanceOf(SpendHeldByExit)
+  expect((refused as SpendHeldByExit).hold).toBe('exit')
+  expect(allowanceCalls('createTokenAllowance')).toHaveLength(0)
+})
+
 it('an exit begun while an Add is prepared holds its send', async () => {
   main.prepareSendPayment.mockImplementationOnce(async (request: unknown) => {
     await saveExitPlan(planOf({ walletId: 'primary' }))
