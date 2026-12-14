@@ -185,13 +185,14 @@ export class AllowanceIdentityMismatch extends Error {
 }
 
 // What spark.ts throws when the account for authorized charges cannot be opened or prepared now: the
-// feature is off (`off`), the main connection has not had its first sync (`mainNotSynced`), or private
-// mode could not be read or turned off on the proven account in this opening (`settings`). Nothing was
-// stored; the next opening asks again.
+// feature is off (`off`), the main connection has not had its first sync (`mainNotSynced`), private
+// mode could not be read or turned off on the proven account in this opening (`settings`), or an
+// earlier instance of that account was still landing or closing past the wait (`busy`), which is not
+// the main connection being busy. Nothing was stored; the next opening asks again.
 export class AllowanceNotReady extends Error {
-  readonly reason: 'off' | 'mainNotSynced' | 'settings'
+  readonly reason: 'off' | 'mainNotSynced' | 'settings' | 'busy'
 
-  constructor(reason: 'off' | 'mainNotSynced' | 'settings') {
+  constructor(reason: 'off' | 'mainNotSynced' | 'settings' | 'busy') {
     super(`allowance account not ready: ${reason}`)
     this.name = 'AllowanceNotReady'
     this.reason = reason

@@ -85,6 +85,12 @@ describe('the refusals of the payer side', () => {
     expect(notSynced).toBeGreaterThan(notActive)
   })
 
+  test('an account 2 still landing past the wait refuses with its own reason, not the main connection busy', () => {
+    const landing = body('waitForAllowanceLanding')
+    expect(landing).toContain("new AllowanceNotReady('busy')")
+    expect(landing).not.toContain('SparkConnectBusy')
+  })
+
   test('private mode and the identity have their own refusals', () => {
     expect(spark).toContain("throw new AllowanceNotReady('settings')")
     expect(spark).toContain('throw new AllowanceIdentityMismatch()')

@@ -1139,7 +1139,7 @@ export function requireConnected(walletId: string): void {
 //   since only that code holds it.
 // - One folder serves every identity, so one instance runs at a time. A build waits for an earlier build
 //   still landing and for the last instance's disconnect, bounded by LANDING_WAIT_MS, and then fails
-//   with SparkConnectBusy rather than open a second instance beside the first.
+//   with AllowanceNotReady('busy') rather than open a second instance beside the first.
 const ALLOWANCE_ACCOUNT = 2
 
 // The second account's first Synced took from 6.8 to 25.6 s in 13 openings beside a live connection, so
@@ -1328,7 +1328,7 @@ export function sparkOpenAllowanceAccount(walletId: string, purpose: AllowancePu
 async function waitForAllowanceLanding(turn: AllowanceTurn): Promise<void> {
   let timer: ReturnType<typeof setTimeout> | undefined
   const bound = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => reject(new SparkConnectBusy()), LANDING_WAIT_MS)
+    timer = setTimeout(() => reject(new AllowanceNotReady('busy')), LANDING_WAIT_MS)
   })
   bound.catch(() => undefined)
   try {

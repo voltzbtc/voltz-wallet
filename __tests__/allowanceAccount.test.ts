@@ -4,7 +4,6 @@ import { SdkBuilder, SdkEvent_Tags, connect } from '@breeztech/breez-sdk-spark-r
 import {
   ALLOWANCE_SYNC_WAIT_MS,
   LANDING_WAIT_MS,
-  SparkConnectBusy,
   SparkConnectSuperseded,
   closeAllowanceAccount,
   connectActiveSpark,
@@ -19,7 +18,7 @@ import {
   sparkSyncState,
   whileSparkErasing,
 } from '../src/wallet/spark'
-import { __setAllowancesLiveForTests } from '../src/wallet/allowance'
+import { __setAllowancesLiveForTests, allowanceErrorKey } from '../src/wallet/allowance'
 import {
   AllowanceIdentityMismatch,
   AllowanceNotReady,
@@ -841,7 +840,9 @@ describe('one instance on the folder at a time (R3)', () => {
     jest.advanceTimersByTime(1)
     await flush()
     expect(second.state).toBe('rejected')
-    expect(second.error).toBeInstanceOf(SparkConnectBusy)
+    expect(second.error).toEqual(new AllowanceNotReady('busy'))
+    // Before the SDK, so a create refused this way says the account was not ready, never that it is checking.
+    expect(allowanceErrorKey('create', second.error)).toBe('allowance.err.notReady')
     expect(SdkBuilder).toHaveBeenCalledTimes(1)
     expect(sparkAllowanceSync('primary')).toBeNull()
 
@@ -861,7 +862,7 @@ describe('one instance on the folder at a time (R3)', () => {
     await flush()
     jest.advanceTimersByTime(LANDING_WAIT_MS)
     await flush()
-    expect(next.error).toBeInstanceOf(SparkConnectBusy)
+    expect(next.error).toEqual(new AllowanceNotReady('busy'))
     expect(SdkBuilder).toHaveBeenCalledTimes(1)
     answer.resolve()
     await flush()
