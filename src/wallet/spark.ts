@@ -1607,6 +1607,64 @@ export async function sparkListGranted(walletId: string): Promise<GrantedList> {
   return { allowances, complete: false }
 }
 
+// What a removal of the connected wallet warns of: whether account 2 lists an active authorization, and
+// its USDB in base units, read only once its own sync says synced. Null when either cannot be proven.
+export type AllowanceRemovalRead = { active: boolean; balance: bigint } | null
+
+const REMOVAL_SYNC_POLL_MS = 250
+
+// Whether account 2 of `walletId` reaches synced before the deadline. A figure read while waiting or
+// stale can be an old one, or the zero of a folder that never synced.
+async function allowanceSyncedBy(walletId: string, deadline: number): Promise<boolean> {
+  for (;;) {
+    const sync = sparkAllowanceSync(walletId)
+    if (sync === null) {
+      return false
+    }
+    if (sync.state === 'synced') {
+      return true
+    }
+    if (Date.now() >= deadline) {
+      return false
+    }
+    await new Promise<void>(resolve => setTimeout(resolve, REMOVAL_SYNC_POLL_MS))
+  }
+}
+
+async function readForRemoval(walletId: string, deadline: number): Promise<AllowanceRemovalRead> {
+  const list = await sparkListGranted(walletId)
+  const active = list.allowances.some(allowance => allowance.status === 'active')
+  // A list cut short may hold the active one past its last page.
+  if (!active && !list.complete) {
+    return null
+  }
+  if (!(await allowanceSyncedBy(walletId, deadline))) {
+    return null
+  }
+  const connection = allowanceOf(walletId)
+  await allowanceStillCurrent(connection, walletId)
+  const info = await connection.sdk.getInfo({ ensureSynced: false })
+  // An answer for an instance closed, or for a wallet no longer connected, meanwhile is discarded.
+  await allowanceStillCurrent(connection, walletId)
+  if (info.lastSyncError !== undefined) {
+    return null
+  }
+  return { active, balance: info.tokenBalances.get(ALLOWANCE_TOKEN.identifier)?.balance ?? 0n }
+}
+
+/**
+ * Reads, for the warning before a removal, what account 2 of the connected wallet holds. Never rejects,
+ * and answers null within ALLOWANCE_SYNC_WAIT_MS when anything is unproven: another wallet connected,
+ * so account 2 is never opened for it, a refusal or failure, a list cut short with no active entry, a
+ * sync not synced by then, or a wallet switch before the answer. A read still out at the deadline keeps
+ * running and its answer goes nowhere.
+ */
+export async function sparkAllowanceRemovalCheck(walletId: string): Promise<AllowanceRemovalRead> {
+  // sparkListGranted refuses another wallet before account 2 opens.
+  const deadline = Date.now() + ALLOWANCE_SYNC_WAIT_MS
+  return answerWithin(readForRemoval(walletId, deadline).catch(() => null), ALLOWANCE_SYNC_WAIT_MS)
+}
+
 // The total as the street protection counts it, read from the request itself rather than from the
 // draft's own spend, so the ledger notes what is created.
 function allowanceSpend(draft: AllowanceDraft): Spend {
