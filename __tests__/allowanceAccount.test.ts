@@ -25,7 +25,7 @@ import {
   WalletNotConnected,
 } from '../src/wallet/errors'
 import { setSession } from '../src/wallet/session'
-import { loadSeedFor } from '../src/wallet/seed'
+import { loadPassphraseFor, loadSeedFor } from '../src/wallet/seed'
 import { getActiveWalletId } from '../src/wallet/walletRegistry'
 
 const WORDS = 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about'
@@ -415,6 +415,31 @@ describe('late answers', () => {
     await closeAllowanceAccount()
     answer.resolve({ sparkPrivateModeEnabled: true })
     await expect(opening).rejects.toBeInstanceOf(SparkConnectSuperseded)
+    expect(lastInstance().updateUserSettings).not.toHaveBeenCalled()
+  })
+  test('a close during the reads stops the opening before any builder is made', async () => {
+    const passphrase = deferred<string | undefined>()
+    jest.mocked(loadPassphraseFor).mockReturnValueOnce(passphrase.promise)
+    // The live connect in beforeEach read the passphrase already.
+    const readsBefore = jest.mocked(loadPassphraseFor).mock.calls.length
+    const opening = sparkOpenAllowanceAccount('primary', 'prepare')
+    await until(() => jest.mocked(loadPassphraseFor).mock.calls.length > readsBefore)
+    await closeAllowanceAccount()
+    passphrase.resolve(undefined)
+    await expect(opening).rejects.toBeInstanceOf(SparkConnectSuperseded)
+    expect(SdkBuilder).not.toHaveBeenCalled()
+  })
+
+  test('a wallet that stops being active while the settings are read writes nothing', async () => {
+    const answer = deferred<{ sparkPrivateModeEnabled: boolean }>()
+    account.onBuild = instance => {
+      instance.getUserSettings.mockReturnValueOnce(answer.promise)
+    }
+    const opening = sparkOpenAllowanceAccount('primary', 'prepare')
+    await until(() => (account.builders[0]?.instance?.getUserSettings.mock.calls.length ?? 0) > 0)
+    jest.mocked(getActiveWalletId).mockResolvedValue('second')
+    answer.resolve({ sparkPrivateModeEnabled: true })
+    await expect(opening).rejects.toBeInstanceOf(WalletNotActive)
     expect(lastInstance().updateUserSettings).not.toHaveBeenCalled()
   })
 })
