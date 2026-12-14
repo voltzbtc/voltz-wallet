@@ -2,6 +2,7 @@
 
 import {
   SparkReconnectBusy,
+  closeAllowanceAccount,
   connectActiveSpark,
   connectSpark,
   disconnectSpark,
@@ -368,7 +369,13 @@ async function activate(id: string): Promise<void> {
   if (!(await hasSeedFor(id))) {
     throw new WalletSeedAbsent(id)
   }
-  await setActiveWallet(id)
+  try {
+    await setActiveWallet(id)
+  } finally {
+    // After the pointer moves, so an opening of the second account that read the wallet before it is
+    // discarded, and one that reads it after refuses the wallet left behind.
+    closeAllowanceAccount()
+  }
   activeWalletListeners.forEach(cb => cb(id))
 }
 

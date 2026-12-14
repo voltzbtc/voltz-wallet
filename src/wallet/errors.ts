@@ -149,6 +149,55 @@ export class SparkNameReadTimeout extends Error {
   }
 }
 
+// What spark.ts throws before any SDK call when the wallet a screen names is not the one the live
+// connection signs for, as after a switch that did not reconnect. Nothing reached the SDK; the next
+// focus that connects settles it.
+export class WalletNotConnected extends Error {
+  readonly walletId: string
+
+  constructor(walletId: string) {
+    super('wallet not connected')
+    this.name = 'WalletNotConnected'
+    this.walletId = walletId
+  }
+}
+
+// What spark.ts throws before any SDK call when the wallet a screen names is not the session's active
+// one. Nothing reached the SDK.
+export class WalletNotActive extends Error {
+  readonly walletId: string
+
+  constructor(walletId: string) {
+    super('wallet not active in this session')
+    this.name = 'WalletNotActive'
+    this.walletId = walletId
+  }
+}
+
+// What spark.ts throws when the instance opened for authorized charges did not prove it is account 2 of
+// the wallet's own words: its identity was another key, or could not be read. The instance was closed
+// and nothing was written on it.
+export class AllowanceIdentityMismatch extends Error {
+  constructor() {
+    super('allowance account identity not proven')
+    this.name = 'AllowanceIdentityMismatch'
+  }
+}
+
+// What spark.ts throws when the account for authorized charges cannot be opened or prepared now: the
+// feature is off (`off`), the main connection has not had its first sync (`mainNotSynced`), or private
+// mode could not be read or turned off on the proven account in this opening (`settings`). Nothing was
+// stored; the next opening asks again.
+export class AllowanceNotReady extends Error {
+  readonly reason: 'off' | 'mainNotSynced' | 'settings'
+
+  constructor(reason: 'off' | 'mainNotSynced' | 'settings') {
+    super(`allowance account not ready: ${reason}`)
+    this.name = 'AllowanceNotReady'
+    this.reason = reason
+  }
+}
+
 // The key a screen says a code with. The two exit holds speak of payments and conversions, since this
 // reaches Convert, the dollar switch and the purchases; Send draws its own lines for a hold and never
 // says one through here.

@@ -399,6 +399,74 @@ export enum InstantClaimStatus_Tags {
 }
 
 export const connect = jest.fn(async () => __sdkInstance)
+
+// An instance SdkBuilder builds, separate from __sdkInstance so a case can tell the two accounts apart.
+// It answers the identity __allowance.identityPubkey held when it was built, and private mode on.
+function accountInstance(identityPubkey: string) {
+  return {
+    getInfo: jest.fn(async () => ({
+      identityPubkey,
+      balanceSats: 0n,
+      recoverableFundsSats: 0n,
+      tokenBalances: new Map(),
+      lastSyncError: undefined as { tag: SyncError_Tags; inner: { message: string } } | undefined,
+      lastSyncedAt: undefined as bigint | undefined,
+    })),
+    getUserSettings: jest.fn(async () => ({
+      sparkPrivateModeEnabled: true,
+      stableBalanceActiveLabel: undefined as string | undefined,
+      sparkMasterIdentityPublicKey: undefined as string | undefined,
+    })),
+    updateUserSettings: jest.fn(async () => undefined),
+    addEventListener: jest.fn(async () => 'account_listener'),
+    removeEventListener: jest.fn(async () => undefined),
+    disconnect: jest.fn(async () => undefined),
+  }
+}
+
+export type __AccountInstance = ReturnType<typeof accountInstance>
+
+// What each SdkBuilder was given, in order: the config and seed at construction, the account number and
+// storage folder set on it, and the instance its build answered. `onBuild` lets a case shape the
+// instance (settings, a getInfo that throws, a build that hangs) before the code under test sees it.
+export type __BuilderRecord = {
+  config: unknown
+  seed: unknown
+  accountNumber?: number
+  storageDir?: string
+  instance?: __AccountInstance
+}
+
+export const __allowance = {
+  identityPubkey: '',
+  builders: [] as __BuilderRecord[],
+  onBuild: null as ((instance: __AccountInstance, record: __BuilderRecord) => void | Promise<void>) | null,
+  reset(): void {
+    this.identityPubkey = ''
+    this.builders.length = 0
+    this.onBuild = null
+  },
+}
+
+// The binding's builder methods resolve to nothing; they set state on the builder they are called on.
+export const SdkBuilder = jest.fn(function SdkBuilderMock(config: unknown, seed: unknown) {
+  const record: __BuilderRecord = { config, seed }
+  __allowance.builders.push(record)
+  return {
+    withAccountNumber: jest.fn(async (accountNumber: number) => {
+      record.accountNumber = accountNumber
+    }),
+    withDefaultStorage: jest.fn(async (storageDir: string) => {
+      record.storageDir = storageDir
+    }),
+    build: jest.fn(async () => {
+      const instance = accountInstance(__allowance.identityPubkey)
+      record.instance = instance
+      await __allowance.onBuild?.(instance, record)
+      return instance
+    }),
+  }
+})
 // The SDK's own default carries a proportional part, so a config that keeps any of it shows here.
 export const defaultConfig = jest.fn(() => ({
   lnurlDomain: 'breez.tips',

@@ -64,6 +64,7 @@ import { RootNavigator } from './src/navigation/RootNavigator'
 import { DollarModeProvider } from './src/wallet/dollarMode'
 import {
   SparkReconnectBusy,
+  closeAllowanceAccount,
   disconnectSparkWhenIdle,
   onSparkConnected,
   onSparkSynced,
@@ -207,6 +208,8 @@ function App(): React.JSX.Element {
   // Charge mode is meant to stay open while the phone is away from its owner, so time away never asks
   // the PIN there; the native cover still hides the app in the switcher.
   const lockDrawn = useRelock(unlockedOnce && stage !== 'merchant', stage === 'locked' || relocked, async () => {
+    // Nothing of the second account stays open behind the PIN; the unlock opens it again on demand.
+    closeAllowanceAccount()
     // iOS presents these over the app's whole view, above the lock; the native cover hides them until
     // they are gone.
     await dismissPresented()

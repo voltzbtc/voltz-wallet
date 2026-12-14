@@ -27,6 +27,7 @@ jest.mock('../src/wallet/spark', () => ({
   connectActiveSpark: jest.fn(async () => undefined),
   connectSpark: jest.fn(async () => undefined),
   disconnectSpark: jest.fn(async () => undefined),
+  closeAllowanceAccount: jest.fn(async () => undefined),
 }))
 
 const WORDS = 'abandon ability able about above absent absorb abstract absurd abuse access accident'
