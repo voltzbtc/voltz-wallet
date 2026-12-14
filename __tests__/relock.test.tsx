@@ -21,7 +21,15 @@ import { LIFT_FALLBACK_MS } from '../src/hooks/useRelock'
 import * as sdk from '@breeztech/breez-sdk-spark-react-native'
 import { DollarModeProvider } from '../src/wallet/dollarMode'
 import { currentSession, setSession } from '../src/wallet/session'
-import { connectActiveSpark, disconnectSpark, sparkConnectedWalletId, sparkPrepareSend } from '../src/wallet/spark'
+import {
+  connectActiveSpark,
+  disconnectSpark,
+  sparkAllowanceSync,
+  sparkConnectedWalletId,
+  sparkOpenAllowanceAccount,
+  sparkPrepareSend,
+} from '../src/wallet/spark'
+import { __setAllowancesLiveForTests } from '../src/wallet/allowance'
 import { routePushNotification, setPushHandler } from '../src/wallet/pushRoute'
 
 // The Android module, which calls listeners newest first, so a back press goes through the code a
@@ -323,6 +331,49 @@ afterEach(async () => {
   setPushHandler(null)
   await disconnectSpark()
   jest.restoreAllMocks()
+})
+
+// The second account of the test words, as Breez SDK 0.29.0 answered it (allowanceIdentity.test.ts).
+const ACCOUNT_2 = '02c3e8e07a0030b14fde3d88ea15345683c4dedf510ff850a5695c208520fd806d'
+
+describe('the second account', () => {
+  afterEach(() => {
+    __setAllowancesLiveForTests(null)
+  })
+
+  test('closes when the app locks, before the PIN is asked', async () => {
+    const tree = await bootAndUnlock()
+    __setAllowancesLiveForTests(true)
+    const binding = sdk as unknown as {
+      __sdkInstance: { addEventListener: jest.Mock }
+      __allowance: {
+        identityPubkey: string
+        builders: { instance?: { disconnect: jest.Mock } }[]
+        reset: () => void
+      }
+    }
+    const listeners = binding.__sdkInstance.addEventListener.mock.calls.length
+    await connectActiveSpark()
+    // The live connection's first Synced, heard by the first listener its connect registered.
+    const [main] = binding.__sdkInstance.addEventListener.mock.calls[listeners] as [
+      { onEvent: (event: { tag: sdk.SdkEvent_Tags }) => Promise<void> },
+    ]
+    await ReactTestRenderer.act(async () => {
+      await main.onEvent({ tag: sdk.SdkEvent_Tags.Synced })
+    })
+    binding.__allowance.reset()
+    binding.__allowance.identityPubkey = ACCOUNT_2
+    await sparkOpenAllowanceAccount('primary', 'read')
+    const instance = binding.__allowance.builders[0].instance!
+    expect(sparkAllowanceSync('primary')).not.toBeNull()
+
+    await away(RELOCK_AFTER_MS)
+
+    expect(pins(tree)).toHaveLength(1)
+    expect(instance.disconnect).toHaveBeenCalledTimes(1)
+    expect(sparkAllowanceSync('primary')).toBeNull()
+    binding.__allowance.reset()
+  })
 })
 
 // The time away is the native stamp's alone, on the boot clock.
