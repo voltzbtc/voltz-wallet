@@ -14,6 +14,8 @@ import {
   type PullTicket,
 } from '../src/wallet/pullInDoubt'
 import { ChargeInDoubt } from '../src/wallet/errors'
+import { readBootClock } from '../src/wallet/relock'
+import type { PullWritten } from '../src/wallet/allowance'
 
 // The record of a charge in doubt, one file per wallet with one record per pair (payer, token). The
 // response goes to disk whole and comes back the same, its context byte for byte and every amount past
@@ -70,11 +72,17 @@ function prepared(overrides: Partial<PreparedPull> = {}): PreparedPull {
 // Every turn a test opens ends after it, so one test that fails does not leave the wallet busy for the
 // tests after it.
 const opened: PullTicket[] = []
+// The clocks as a prepare made just now would have read them.
+const preparedNow = (): PullWritten => ({
+  writtenAtSec: Math.floor(Date.now() / 1000),
+  writtenBoot: readBootClock(),
+})
 async function note(
   walletId: string,
   response: PreparedPull,
+  written: PullWritten = preparedNow(),
 ): Promise<{ record: PullRecord; ticket: PullTicket }> {
-  const out = await notePullInFlight(walletId, response)
+  const out = await notePullInFlight(walletId, response, written)
   opened.push(out.ticket)
   return out
 }
@@ -154,6 +162,17 @@ describe('the codec (I10)', () => {
       ])
       expect(again.response.expiryTime).toBe(EXPIRY)
     })
+    endPull(ticket)
+  })
+
+  // The deadline counts from the prepare, so a wall clock moved between the prepare and the write
+  // changes nothing the record holds.
+  test('a pull noted holds the clocks its prepare read, not the clocks at the write', async () => {
+    const atPrepare = { writtenAtSec: WALL_MS / 1000 - 900, writtenBoot: { ms: 1_234, boot: 'b-prepare' } }
+    device.advance(60_000)
+    const { record, ticket } = await note('primary', prepared(), atPrepare)
+    expect(record).toEqual({ walletId: 'primary', ...atPrepare, response: prepared() })
+    expect(await readPullInDoubt('primary')).toEqual({ kind: 'read', records: [record] })
     endPull(ticket)
   })
 

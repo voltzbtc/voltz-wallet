@@ -328,8 +328,8 @@ export function cancelState(revoke: RevokeRun, reads: readonly ListRead[]): Canc
 export const PULL_RETRY_SAFE_SEC = 600n
 // `expiryTime` is the phone's own clock at the prepare plus 300 s, not the operator's, and the operator
 // refuses a pull from a phone more than 60 s ahead of it. The margin covers that 60 s with room to spare,
-// as long as the phone's clock does not move between the prepare and the comparison, which the boot clock
-// checks (pullDeadlinePassed).
+// as long as the phone's clock does not move after the prepare, which the boot clock checks: both clocks
+// are read at the prepare and kept in the record (pullDeadlinePassed).
 export const PULL_CLOCK_MARGIN_SEC = 120n
 
 /** When a pull in doubt may be given up on, in Unix seconds. */
@@ -337,18 +337,21 @@ export function pullDeadlineSec(expiryTime: bigint): bigint {
   return expiryTime + PULL_RETRY_SAFE_SEC + PULL_CLOCK_MARGIN_SEC
 }
 
-// When the record of a pull was written: the wall clock in seconds and the boot clock, null when it could
-// not be read.
+// When a pull was prepared, as its record keeps it: the wall clock in seconds, read just before the SDK's
+// prepare, and the boot clock, read just after it returned, null when it could not be read. The SDK stamps
+// the pull inside the prepare, so the wall stamp comes no later than the SDK's and the boot stamp no
+// earlier, and the wait counted from them is never shorter.
 export type PullWritten = { writtenAtSec: number; writtenBoot: BootClock | null }
 
 /**
  * Whether the deadline of a pull has passed. It takes the wall clock past the deadline and, in the boot
- * the record was written in, the boot clock moved on by at least the deadline less the write, so setting
- * the wall clock forward does not shorten it. In another boot only the wall clock decides. With the boot
- * clock unreadable now, or not read at the write, nothing tells the boots apart, so the wall clock alone
- * decides as in another boot; waiting on a clock that may never answer would hold the pair forever. The
- * cost is that a wall clock set forward on such a binary can end the wait early, and Start over then
- * lets a second charge of the pair go while the first may still land, within the payer's grant.
+ * the pull was prepared in, the boot clock moved on from the prepare by at least the deadline less the
+ * prepare's wall stamp, so setting the wall clock forward, before the charge or after it, does not
+ * shorten it. In another boot only the wall clock decides. With the boot clock unreadable now, or not
+ * read at the prepare, nothing tells the boots apart, so the wall clock alone decides as in another
+ * boot; waiting on a clock that may never answer would hold the pair forever. The cost is that a wall
+ * clock set forward on such a binary can end the wait early, and Start over then lets a second charge of
+ * the pair go while the first may still land, within the payer's grant.
  */
 export function pullDeadlinePassed(
   expiryTime: bigint,

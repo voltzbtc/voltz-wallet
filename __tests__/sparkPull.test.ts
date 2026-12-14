@@ -143,7 +143,10 @@ async function inDoubt(
     expiryTime: BigInt(Math.floor(Date.now() / 1000)) + 300n,
     pullContext: Uint8Array.from([1, 2, 3]).buffer,
   }
-  const { ticket } = await notePullInFlight(walletId, response)
+  const { ticket } = await notePullInFlight(walletId, response, {
+    writtenAtSec: Math.floor(Date.now() / 1000),
+    writtenBoot: null,
+  })
   endPull(ticket)
 }
 

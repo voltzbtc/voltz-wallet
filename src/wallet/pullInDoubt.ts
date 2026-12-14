@@ -8,7 +8,7 @@ import {
   setAside,
   writeDurable,
 } from './durableFile'
-import { partyOf, pullDeadlinePassed } from './allowance'
+import { partyOf, pullDeadlinePassed, type PullWritten } from './allowance'
 import { ChargeInDoubt } from './errors'
 import { readBootClock, type BootClock } from './relock'
 
@@ -41,9 +41,9 @@ export type PullPair = { payerAddress: string; tokenIdentifier: string }
 
 export type PullRecord = {
   walletId: string
-  /** Unix seconds on the wall clock, taken just before the write. */
+  /** Unix seconds on the wall clock, read just before the SDK prepared the pull. */
   writtenAtSec: number
-  /** The boot clock at the same moment, null when it could not be read. */
+  /** The boot clock read just after the prepare returned, null when it could not be read. */
   writtenBoot: BootClock | null
   response: PreparedPull
 }
@@ -250,15 +250,18 @@ export type PullTicket = { readonly walletId: string }
 const underWay = new Map<string, PullTicket>()
 
 /**
- * Writes the record of a pull about to be sent and opens the wallet's turn. Throws `ChargeInDoubt` when
- * a turn of the wallet stands (`busy`), the file cannot be read (`torn`) or the pair already has a
- * record (`pair`), and rejects when the read or the write fails; either way the caller sends nothing.
+ * Writes the record of a pull about to be sent and opens the wallet's turn. The record keeps the clocks
+ * its prepare read (`written`), never the clocks at the write, since the deadline counts from the
+ * prepare and a wall clock moved in between must not shorten it. Throws `ChargeInDoubt` when a turn of
+ * the wallet stands (`busy`), the file cannot be read (`torn`) or the pair already has a record
+ * (`pair`), and rejects when the read or the write fails; either way the caller sends nothing.
  * The check and the write are one turn of the queue, so two notes never both write. Answers the record
  * as stored, whose response is what the caller sends.
  */
 export function notePullInFlight(
   walletId: string,
   response: PreparedPull,
+  written: PullWritten,
 ): Promise<{ record: PullRecord; ticket: PullTicket }> {
   return serial(async () => {
     if (underWay.has(walletId)) {
@@ -273,8 +276,8 @@ export function notePullInFlight(
     }
     const record: PullRecord = {
       walletId,
-      writtenAtSec: Math.floor(Date.now() / 1000),
-      writtenBoot: readBootClock(),
+      writtenAtSec: written.writtenAtSec,
+      writtenBoot: written.writtenBoot,
       response,
     }
     try {

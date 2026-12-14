@@ -224,6 +224,7 @@ import {
   type PullAnswer,
   type PullCall,
   type PullOutcome,
+  type PullWritten,
 } from './allowance'
 import { accountIdentities, isAllowanceIdentity, type AccountIdentities } from './allowanceIdentity'
 import { allowanceLegIds, noteAllowanceLeg, type AllowanceLegIds } from './allowanceLegs'
@@ -1940,24 +1941,29 @@ export async function sparkPrepareCharge(
     await refuseWhileChargeInDoubt(walletId, pair)
     const sdk = await receiverFreeOfExit()
     requireConnected(walletId)
+    // The SDK stamps the pull's window from the wall clock inside the prepare. The wall clock read before
+    // the call comes no later than that stamp and the boot clock read after it no earlier, so the wait on
+    // the boot clock (pullDeadlinePassed) can only be longer.
+    const writtenAtSec = Math.floor(Date.now() / 1000)
     const prepared = await sdk.preparePullPayment({
       payerAddress: pair.payerAddress,
       tokenIdentifier: pair.tokenIdentifier,
       receivers: [{ amount: baseUnits, receiverAddress: undefined }],
     })
+    const writtenBoot = readBootClock()
     // An answer from a connection replaced meanwhile, or for a wallet no longer connected, is discarded.
     if (live?.sdk !== sdk) {
       throw new SparkConnectSuperseded()
     }
     requireConnected(walletId)
-    preparedCharges.set(prepared, walletId)
+    preparedCharges.set(prepared, { walletId, written: { writtenAtSec, writtenBoot } })
     return prepared
   })
 }
 
 // The wallet each prepared charge was made for, so a charge sends only an answer this module prepared
-// for the wallet it charges into.
-const preparedCharges = new WeakMap<PreparedPull, string>()
+// for the wallet it charges into, and the clocks its prepare read, which the record keeps.
+const preparedCharges = new WeakMap<PreparedPull, { walletId: string; written: PullWritten }>()
 
 export type SparkPullCharge = { record: PullRecord; outcome: PullOutcome }
 
@@ -2050,9 +2056,11 @@ export async function sparkCharge(walletId: string, prepared: PreparedPull): Pro
   if (!allowancesLive()) {
     throw new AllowanceNotReady('off')
   }
-  if (preparedCharges.get(prepared) !== walletId) {
+  const made = preparedCharges.get(prepared)
+  if (made?.walletId !== walletId) {
     throw new Error('spark charge not prepared')
   }
+  const { written } = made
   const running = pullsInFlight.get(walletId)
   if (running) {
     if (running.prepared !== prepared) {
@@ -2061,7 +2069,7 @@ export async function sparkCharge(walletId: string, prepared: PreparedPull): Pro
     return chargeOutcome(await running.run)
   }
   const run = sending(async (): Promise<SparkPullResume> => {
-    const { record, ticket } = await notePullInFlight(walletId, prepared)
+    const { record, ticket } = await notePullInFlight(walletId, prepared, written)
     let reached = false
     try {
       const outcome = await pullOnRecord(walletId, record, ticket, 'first', () => {

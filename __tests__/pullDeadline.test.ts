@@ -5,8 +5,8 @@ import { installKeychainStore } from './support/keychainStore'
 import { EXPIRY, MAIN_ADDRESS, addressOf, main, startAllowances, stopAllowances } from './support/allowanceFixtures'
 
 // A charge in doubt holds its pair until its deadline, expiryTime plus the operator's ten minutes and a
-// margin for the clocks, has passed on both clocks: the wall clock, and in the boot the record was
-// written in, the boot clock, so a wall clock set forward ends nothing early. In another boot, or with
+// margin for the clocks, has passed on both clocks: the wall clock, and in the boot the charge was
+// prepared in, the boot clock counted from the prepare, so a wall clock set forward ends nothing early. In another boot, or with
 // the boot clock unreadable, the wall clock decides. Past the deadline a call without an outcome is
 // final (lapsed) and the person may start over; before it nothing takes the record away (I24).
 
@@ -34,6 +34,7 @@ jest.mock('../src/wallet/fingerprint', () => ({
 }))
 
 const device = jest.requireMock('../specs/NativeVoltzPrivacy').device as {
+  clockMs: number
   advance: (ms: number) => void
   reboot: (afterMs?: number) => void
   bootClockThrows: boolean
@@ -47,6 +48,13 @@ const WALL_MS = 1_765_000_000_000
 const TO_DEADLINE_MS = (300 + 600 + 120) * 1000
 
 let wallMs = WALL_MS
+
+// The mock SDK's prepare, which stamps the expiry from the wall clock it reads.
+function pullPrepared(request: unknown): unknown {
+  return (jest.requireMock('@breeztech/breez-sdk-spark-react-native') as {
+    __pullPrepared: (r: unknown) => unknown
+  }).__pullPrepared(request)
+}
 
 function grant(ownerAddress: string): AllowanceView {
   return {
@@ -106,11 +114,7 @@ beforeEach(async () => {
   await startAllowances()
   wallMs = WALL_MS
   jest.spyOn(Date, 'now').mockImplementation(() => wallMs)
-  main.preparePullPayment.mockImplementation(async (request: unknown) =>
-    (jest.requireMock('@breeztech/breez-sdk-spark-react-native') as {
-      __pullPrepared: (r: unknown) => unknown
-    }).__pullPrepared(request),
-  )
+  main.preparePullPayment.mockImplementation(async (request: unknown) => pullPrepared(request))
   main.pullPayment.mockImplementation(async () => ({
     txHash: 'pull_tx_1',
     status: 0,
@@ -174,6 +178,44 @@ it('(f) a charge in doubt of one payer holds no other payer of the same token', 
   const prepared = await sparkPrepareCharge('primary', grant(Q), TEN)
   expect(await sparkCharge('primary', prepared)).toEqual({ kind: 'received' })
   expect(await records()).toEqual([ofP])
+})
+
+it('(g) a wall clock set past the deadline between the prepare and the charge waits the boot clock from the prepare', async () => {
+  const prepared = await sparkPrepareCharge('primary', grant(P), TEN)
+  wait(TO_DEADLINE_MS + 60_000, { boot: false })
+  main.pullPayment.mockRejectedValueOnce(new Error('connection reset'))
+  expect(await sparkCharge('primary', prepared)).toEqual({ kind: 'checking' })
+  const [record] = await records()
+  expect(record.writtenAtSec).toBe(WALL_MS / 1000)
+  wait(TO_DEADLINE_MS - 1)
+  expect(await resumedWithoutAnswer()).toEqual([{ kind: 'checking' }])
+  expect(await sparkStartChargeOver('primary', record)).toBe(false)
+  expect(await clearPullInDoubt('primary', record, { afterDeadline: true })).toBe(false)
+  wait(1)
+  expect(await sparkStartChargeOver('primary', record)).toBe(true)
+  expect(await records()).toEqual([])
+})
+
+// The SDK stamps the pull inside the prepare, so the wall clock is read before the call and the boot
+// clock after it, each on the side that makes the wait longer.
+it('(h) the stamps bracket the prepare: a wall clock set forward while it runs shortens nothing', async () => {
+  const bootBefore = device.clockMs
+  main.preparePullPayment.mockImplementationOnce(async (request: unknown) => {
+    const made = pullPrepared(request)
+    wait(5_000)
+    wait(10 * 60_000, { boot: false })
+    return made
+  })
+  const prepared = await sparkPrepareCharge('primary', grant(P), TEN)
+  main.pullPayment.mockRejectedValueOnce(new Error('connection reset'))
+  expect(await sparkCharge('primary', prepared)).toEqual({ kind: 'checking' })
+  const [record] = await records()
+  expect(record.writtenAtSec).toBe(WALL_MS / 1000)
+  expect(record.writtenBoot?.ms).toBe(bootBefore + 5_000)
+  wait(TO_DEADLINE_MS - 1)
+  expect(await sparkStartChargeOver('primary', record)).toBe(false)
+  wait(1)
+  expect(await sparkStartChargeOver('primary', record)).toBe(true)
 })
 
 // D3. Nothing tells the boots apart, so the wall clock decides as in another boot.

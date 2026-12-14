@@ -208,7 +208,10 @@ describe.each(holds)('with an exit plan %s', (_label, hold, arrange) => {
 
   it('resumes no charge in doubt, and keeps its record', async () => {
     const prepared = await sparkPrepareCharge('primary', grantedToMe, 10_000_000n)
-    const { record, ticket } = await notePullInFlight('primary', prepared)
+    const { record, ticket } = await notePullInFlight('primary', prepared, {
+      writtenAtSec: Math.floor(Date.now() / 1000),
+      writtenBoot: null,
+    })
     endPull(ticket)
     await arrange()
     const refused = await refusal(sparkResumeCharge('primary'))
