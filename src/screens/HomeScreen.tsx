@@ -98,8 +98,8 @@ type State =
       // The SDK's bitcoin balance as it answers, with nothing taken off for an exit.
       balanceSat: number
       // What a live exit is moving, read with the balance, or 'unread' when its plan cannot be read or
-      // does not answer in time. Either takes the total label off the figure and puts the held line
-      // under it.
+      // does not answer in time. Either takes the available balance label off the figure and puts the
+      // held line under it.
       exit: ExitOnItsWay | 'unread' | null
       currency: FiatCurrency
       rates: Record<string, number>
@@ -117,9 +117,9 @@ type Ready = Extract<State, { status: 'ready' }>
 // null while the emergency exit is off.
 type Recoverable = { walletId: string | null; sat: number; sync: BalanceSync }
 
-// What the hero states, in the unit a tap chose. It is labelled the total only when it values every
-// nonzero holding; otherwise it is the bitcoin balance under its own label, and the tokens are left to
-// the asset list. `line` goes under the figure, and `units` is what a tap walks.
+// What the hero states, in the unit a tap chose. It is labelled the available balance only when it
+// values every nonzero holding; otherwise it is the bitcoin balance under its own label, and the tokens
+// are left to the asset list. `line` goes under the figure, and `units` is what a tap walks.
 type Hero =
   | { kind: 'dollar'; figure: string; whole: true }
   | { kind: 'fiat'; figure: string; line: string | null; units: HeroUnit[]; whole: boolean }
@@ -144,8 +144,8 @@ const CONNECT_CAUSES: ReadonlySet<WalletErrorCode> = new Set<WalletErrorCode>(['
 // enough that a normal open draws its first figure with its value.
 const RATES_WAIT_MS = 3_000
 
-// The label's bar while the figure loads, about the width of "Total Balance" at 16pt.
-const LABEL_SKELETON = 112
+// The label's bar while the figure loads, about the width of "Available Balance" at 16pt.
+const LABEL_SKELETON = 144
 
 // The rows the skeleton draws before the catalog is read.
 const SKELETON_ROWS = 4
@@ -276,7 +276,7 @@ export function HomeScreen(): React.JSX.Element {
   function heroFor(s: Ready, chosen: HeroUnit | null): Hero {
     // While an exit is alive or its plan unread, part of the SDK's figure may be leaving through it, and
     // the binding gives no status per leaf to say which part, so the figure is the bitcoin balance as
-    // the SDK states it and never the total.
+    // the SDK states it and never the available balance.
     if (s.exit !== null) {
       const rate = s.rates[s.currency]
       const drawn = chosen === 'btc' ? 'btc' : 'sats'
@@ -988,9 +988,9 @@ export function HomeScreen(): React.JSX.Element {
       scrollGesture={feedback.scroll}>
       <View style={[styles.balanceBlock, { marginBottom: staleMarkRoom(fontScale) }]}>
         {/* The label names the figure, so it waits with it. Until the hero's kind is known nothing
-            says whether the figure will be the total, and "Total Balance" over a skeleton that turns
-            out to be the bitcoin balance states something false. A failed connect has no figure to
-            name. */}
+            says whether the figure will be the available balance, and "Available Balance" over a
+            skeleton that turns out to be the bitcoin balance states something false. A failed
+            connect has no figure to name. */}
         {heroWaiting && <Skeleton width={LABEL_SKELETON} height={font.leading.base * fontScale} />}
         {hero && (
           <Row gap="sm" style={styles.labelRow}>

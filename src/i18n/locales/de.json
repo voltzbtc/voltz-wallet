@@ -135,7 +135,7 @@
     "passphraseHint": "Groß-/Kleinschreibung und Leerzeichen beachten. Eine falsche Passphrase öffnet eine andere Wallet."
   },
   "home": {
-    "balance": "Gesamtguthaben",
+    "balance": "Verfügbares Guthaben",
     "bitcoinBalance": "Bitcoin-Guthaben",
     "sats": "{{amount}} sats",
     "connectionError": "Verbindung zur Wallet nicht möglich.",

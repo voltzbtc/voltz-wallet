@@ -134,7 +134,7 @@
     "passphraseHint": "區分大小寫與空格。錯誤的密碼短語會開啟另一個錢包。"
   },
   "home": {
-    "balance": "總餘額",
+    "balance": "可用餘額",
     "bitcoinBalance": "比特幣餘額",
     "sats": "{{amount}} sats",
     "connectionError": "無法連接到錢包。",

@@ -135,7 +135,7 @@
     "passphraseHint": "Case and space sensitive. A wrong passphrase opens a different wallet."
   },
   "home": {
-    "balance": "Total Balance",
+    "balance": "Available Balance",
     "bitcoinBalance": "Bitcoin Balance",
     "sats": "{{amount}} sats",
     "connectionError": "Could not connect to the wallet.",

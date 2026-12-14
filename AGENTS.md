@@ -185,9 +185,9 @@ before changing the code a trap names, and change both files together.
     skeleton while `waiting`, mark it when `stale`, and re-read through `useSyncRefresh`.
     `lastSyncedAt` never makes a figure current, an unset `lastSyncError` proves nothing, and
     neither does a pull that resolves. [breez-sdk-binding](docs/breez-sdk-binding.md)
-21. **A total that skips a holding is not the total.** Home says total only when `walletFiatTotal`
-    values every nonzero holding; otherwise it shows the bitcoin balance under its own label. A sats
-    figure that includes tokens carries the approximate mark.
+21. **A figure that skips a holding is not the available balance.** Home names its figure the
+    available balance only when `walletFiatTotal` values every nonzero holding; otherwise it shows the
+    bitcoin balance under its own label. A sats figure that includes tokens carries the approximate mark.
 22. **An empty address read is not an empty wallet.** A wallet holds one address, so registering is
     replacing. One that remembers a name never mints over it, and asks the gateway first
     (`src/wallet/nameState.ts`); no answer claims the remembered name back. Every register, transfer

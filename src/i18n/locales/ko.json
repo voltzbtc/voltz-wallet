@@ -134,7 +134,7 @@
     "passphraseHint": "대소문자와 공백을 구분합니다. 잘못된 패스프레이즈는 다른 지갑을 엽니다."
   },
   "home": {
-    "balance": "총 잔액",
+    "balance": "사용 가능 잔액",
     "bitcoinBalance": "비트코인 잔액",
     "sats": "{{amount}} sats",
     "connectionError": "지갑에 연결할 수 없습니다.",

@@ -398,7 +398,7 @@ placeholders shaped like the real content rather than a word.
 - It is reusable, so any new screen with a loading state uses `Skeleton`. Do not reach for an
   `ActivityIndicator` or a "loading" string. An action under way is not a load: a menu row that is
   working draws the button's `Spinner` where its chevron was, as a button does on its label.
-- **A label that names a figure is part of its skeleton.** Home's "Total Balance" is true only of a
+- **A label that names a figure is part of its skeleton.** Home's "Available Balance" is true only of a
   figure that values every holding, which is not known until the read lands, so the label is a bar of
   the skeleton until then, and a failed connect, which has no figure, draws no label.
 - **A pull is an action, not a load.** `hooks/usePullRefresh.tsx` gives the native spinner, the

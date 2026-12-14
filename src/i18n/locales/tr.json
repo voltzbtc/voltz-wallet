@@ -135,7 +135,7 @@
     "passphraseHint": "Büyük/küçük harfe ve boşluğa duyarlıdır. Yanlış bir ek ifade farklı bir cüzdan açar."
   },
   "home": {
-    "balance": "Toplam Bakiye",
+    "balance": "Kullanılabilir Bakiye",
     "bitcoinBalance": "Bitcoin Bakiyesi",
     "sats": "{{amount}} sats",
     "connectionError": "Cüzdana bağlanılamadı.",

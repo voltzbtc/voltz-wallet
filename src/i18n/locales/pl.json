@@ -137,7 +137,7 @@
     "passphraseHint": "Rozróżnia wielkość liter i spacje. Błędna fraza dodatkowa otwiera inny portfel."
   },
   "home": {
-    "balance": "Saldo całkowite",
+    "balance": "Dostępne saldo",
     "bitcoinBalance": "Saldo w bitcoinie",
     "sats": "{{amount}} sats",
     "connectionError": "Nie udało się połączyć z portfelem.",

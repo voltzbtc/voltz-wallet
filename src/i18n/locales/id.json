@@ -134,7 +134,7 @@
     "passphraseHint": "Peka huruf besar-kecil dan spasi. Frasa sandi yang salah membuka dompet lain."
   },
   "home": {
-    "balance": "Saldo Total",
+    "balance": "Saldo Tersedia",
     "bitcoinBalance": "Saldo Bitcoin",
     "sats": "{{amount}} sats",
     "connectionError": "Tidak dapat terhubung ke dompet.",

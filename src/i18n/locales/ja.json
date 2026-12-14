@@ -134,7 +134,7 @@
     "passphraseHint": "大文字・小文字とスペースは区別されます。間違ったパスフレーズは別のウォレットを開きます。"
   },
   "home": {
-    "balance": "合計残高",
+    "balance": "利用可能残高",
     "bitcoinBalance": "ビットコイン残高",
     "sats": "{{amount}} sats",
     "connectionError": "ウォレットに接続できませんでした。",

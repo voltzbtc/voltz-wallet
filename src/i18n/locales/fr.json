@@ -136,7 +136,7 @@
     "passphraseHint": "Sensible à la casse et aux espaces. Une phrase de passe erronée ouvre un autre portefeuille."
   },
   "home": {
-    "balance": "Solde total",
+    "balance": "Solde disponible",
     "bitcoinBalance": "Solde en bitcoin",
     "sats": "{{amount}} sats",
     "connectionError": "Impossible de se connecter au portefeuille.",

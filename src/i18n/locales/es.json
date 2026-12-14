@@ -136,7 +136,7 @@
     "passphraseHint": "Distingue mayúsculas y espacios. Una passphrase incorrecta abre otra cartera."
   },
   "home": {
-    "balance": "Balance Total",
+    "balance": "Balance disponible",
     "bitcoinBalance": "Balance en bitcoin",
     "sats": "{{amount}} sats",
     "connectionError": "No se pudo conectar con la billetera.",
