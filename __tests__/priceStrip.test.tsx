@@ -146,7 +146,7 @@ test('shows Bitcoin and the price in the display currency, formatted as the app 
 
   expect(rates).toHaveBeenCalledWith(['BRL'])
   expect(shownTexts(root)).toEqual(['Bitcoin', price(600_000)])
-  expect(price(600_000)).toBe(`1 BTC = ${fiat(600_000)}`)
+  expect(price(600_000)).toBe(`1\u00a0BTC = ${fiat(600_000)}`)
 })
 
 const NOW = new Date('2026-11-04T12:00:00Z').getTime()
