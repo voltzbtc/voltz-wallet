@@ -403,7 +403,7 @@ it('says a wallet whose address was given up here how to buy again', async () =>
   await settle(tree)
 
   const shown = texts(tree).join(' ')
-  expect(shown).toContain('first tap Create the address again on the Lightning address screen')
+  expect(shown).toContain('first tap Create the address again on the Voltz address screen')
   expect(shown).not.toContain(i18n.t('useDomain.payFailed'))
 })
 

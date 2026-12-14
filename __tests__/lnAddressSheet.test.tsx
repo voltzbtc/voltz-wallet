@@ -590,7 +590,7 @@ test('a wallet whose address was given up here is pointed to the way back', asyn
   await press(tree, 'See the price')
 
   const shown = texts(tree).join(' ')
-  expect(shown).toContain('first tap Create the address again on the Lightning address screen')
+  expect(shown).toContain('first tap Create the address again on the Voltz address screen')
   expect(shown).not.toContain('Could not create the address')
 })
 
