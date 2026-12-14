@@ -1,11 +1,14 @@
 import RNFS from 'react-native-fs'
 import {
   sparkAddToAllowance,
+  sparkCharge,
   sparkCreateAllowance,
   sparkMoveFromAllowance,
   sparkPrepareCharge,
+  sparkResumeCharge,
   sparkRevokeAllowance,
 } from '../src/wallet/spark'
+import { endPull, notePullInFlight, readPullInDoubt } from '../src/wallet/pullInDoubt'
 import { ALLOWANCE_TOKEN, type AllowanceView } from '../src/wallet/allowance'
 import { __setEmergencyExitLiveForTests } from '../src/wallet/emergencyExit'
 import { ReceiveHeldByExit, SpendHeldByExit } from '../src/wallet/errors'
@@ -32,7 +35,8 @@ import {
 // a grant lets the spender take the leaves the exit names (I5). A revoke only takes a right away, so it
 // still goes out, and an exit is the moment a payer most wants one. An Add is a spend from the main
 // account and a Move a receive into it, so both wait for the exit as well. A charge is a receive into the
-// main account, so it is not even prepared.
+// main account, so it is not even prepared; a charge prepared before the exit began sends nothing, and a
+// charge in doubt is not resumed and keeps its record until the exit ends.
 
 jest.mock('../src/config', () => ({
   getBreezSparkApiKey: () => 'test-spark-api-key',
@@ -190,6 +194,28 @@ describe.each(holds)('with an exit plan %s', (_label, hold, arrange) => {
     expect(main.preparePullPayment).not.toHaveBeenCalled()
     expect(main.pullPayment).not.toHaveBeenCalled()
     expect(account.builders).toHaveLength(0)
+  })
+
+  it('sends no charge prepared before the exit, and leaves no record of it', async () => {
+    const prepared = await sparkPrepareCharge('primary', grantedToMe, 10_000_000n)
+    await arrange()
+    const refused = await refusal(sparkCharge('primary', prepared))
+    expect(refused).toBeInstanceOf(ReceiveHeldByExit)
+    expect((refused as ReceiveHeldByExit).hold).toBe(hold)
+    expect(main.pullPayment).not.toHaveBeenCalled()
+    expect(await readPullInDoubt('primary')).toEqual({ kind: 'read', records: [] })
+  })
+
+  it('resumes no charge in doubt, and keeps its record', async () => {
+    const prepared = await sparkPrepareCharge('primary', grantedToMe, 10_000_000n)
+    const { record, ticket } = await notePullInFlight('primary', prepared)
+    endPull(ticket)
+    await arrange()
+    const refused = await refusal(sparkResumeCharge('primary'))
+    expect(refused).toBeInstanceOf(ReceiveHeldByExit)
+    expect((refused as ReceiveHeldByExit).hold).toBe(hold)
+    expect(main.pullPayment).not.toHaveBeenCalled()
+    expect(await readPullInDoubt('primary')).toEqual({ kind: 'read', records: [record] })
   })
 
   it('still revokes', async () => {

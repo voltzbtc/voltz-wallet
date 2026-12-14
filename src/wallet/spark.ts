@@ -182,12 +182,20 @@ import {
 } from './batchInDoubt'
 import { isLivePlan, loadExitPlan } from './exitPlan'
 import {
+  beginPullResume,
+  clearPullInDoubt,
+  endPull,
+  notePullInFlight,
   readPullInDoubt,
   samePair,
+  setAsidePullInDoubt,
   type PreparedPull,
   type PullInDoubtRead,
   type PullPair,
+  type PullRecord,
+  type PullTicket,
 } from './pullInDoubt'
+import { readBootClock } from './relock'
 import { admitSend, approvalKey, checkSend, readSent, readStreet, type StreetApproval } from './streetGuard'
 import {
   WINDOW_MS as STREET_WINDOW_MS,
@@ -205,12 +213,17 @@ import { fingerprintFromMnemonicAsync } from './fingerprint'
 import {
   ALLOWANCE_TOKEN,
   allowancesLive,
+  classifyPullOutcome,
   isPlainAddressOf,
+  pullDeadlinePassed,
   refuseSpender,
   streetSpendOf,
   type AllowanceDraft,
   type AllowanceStatus,
   type AllowanceView,
+  type PullAnswer,
+  type PullCall,
+  type PullOutcome,
 } from './allowance'
 import { accountIdentities, isAllowanceIdentity, type AccountIdentities } from './allowanceIdentity'
 import { allowanceLegIds, noteAllowanceLeg, type AllowanceLegIds } from './allowanceLegs'
@@ -1937,8 +1950,196 @@ export async function sparkPrepareCharge(
       throw new SparkConnectSuperseded()
     }
     requireConnected(walletId)
+    preparedCharges.set(prepared, walletId)
     return prepared
   })
+}
+
+// The wallet each prepared charge was made for, so a charge sends only an answer this module prepared
+// for the wallet it charges into.
+const preparedCharges = new WeakMap<PreparedPull, string>()
+
+export type SparkPullCharge = { record: PullRecord; outcome: PullOutcome }
+
+// What a resume found. `torn` is a record that cannot be read, which holds every pair until the person
+// starts over on it; `read` lists each charge in doubt with what its call came to, empty when none is.
+export type SparkPullResume = { kind: 'torn' } | { kind: 'read'; charges: SparkPullCharge[] }
+
+// The pull call of each wallet now under way, shared by every caller that meets it, so two taps and a
+// focus resume at the same instant send one call and read one outcome. `prepared` is the charge's own
+// answer, or null for a resume.
+const pullsInFlight = new Map<string, { prepared: PreparedPull | null; run: Promise<SparkPullResume> }>()
+
+function sharePull(walletId: string, prepared: PreparedPull | null, run: Promise<SparkPullResume>): Promise<SparkPullResume> {
+  const entry = { prepared, run }
+  pullsInFlight.set(walletId, entry)
+  const done = () => {
+    if (pullsInFlight.get(walletId) === entry) {
+      pullsInFlight.delete(walletId)
+    }
+  }
+  run.then(done, done)
+  return run
+}
+
+function chargeOutcome(result: SparkPullResume): PullOutcome {
+  if (result.kind !== 'read' || result.charges.length !== 1) {
+    throw new Error('spark charge answered no outcome')
+  }
+  return result.charges[0].outcome
+}
+
+function pullStatus(status: PaymentStatus): 'completed' | 'pending' | 'failed' {
+  if (status === PaymentStatus.Completed) {
+    return 'completed'
+  }
+  return status === PaymentStatus.Failed ? 'failed' : 'pending'
+}
+
+// One call on a noted record, always the record as stored, so the first call and every resume send the
+// same bytes and the operator never charges the response twice. `reaching` is told just before the call,
+// since until then nothing reached the operator. The record is cleared only on an outcome that ends it;
+// every other answer keeps it for the next resume.
+async function pullOnRecord(
+  walletId: string,
+  record: PullRecord,
+  ticket: PullTicket,
+  call: PullCall,
+  reaching: () => void = () => {},
+): Promise<PullOutcome> {
+  const sdk = await receiverFreeOfExit()
+  requireConnected(walletId)
+  let answer: PullAnswer
+  try {
+    reaching()
+    const res = await sdk.pullPayment({ prepareResponse: record.response })
+    answer = { status: pullStatus(res.status) }
+  } catch (error) {
+    answer = { error }
+  }
+  // An answer from a connection replaced meanwhile is discarded, and the record stays for the resume.
+  if (live?.sdk !== sdk) {
+    throw new SparkConnectSuperseded()
+  }
+  requireConnected(walletId)
+  const passed = pullDeadlinePassed(record.response.expiryTime, record, {
+    wallMs: Date.now(),
+    boot: readBootClock(),
+  })
+  const outcome = classifyPullOutcome(answer, call, passed)
+  if (outcome.kind === 'received' || outcome.kind === 'notCharged' || outcome.kind === 'refused') {
+    // A clear that fails leaves the record, and the resume sends the same response again.
+    await clearPullInDoubt(walletId, record, { ticket }).catch(() => false)
+  }
+  return outcome
+}
+
+/**
+ * Sends a charge sparkPrepareCharge made for this wallet. The record of the pair is written first, and a
+ * write that fails sends nothing. Refused before anything is written when the wallet is not the connected
+ * one (WalletNotConnected), the switch is off (AllowanceNotReady), or another call of this wallet is under
+ * way, the pair already has a record or the record cannot be read (ChargeInDoubt); a platform error on the
+ * record rejects as it came. A wallet whose exit is alive or whose plan is unreadable refuses
+ * (ReceiveHeldByExit) and its record goes, since nothing was sent. Once sent, the answer is classified as
+ * a first call (classifyPullOutcome); an answer from a replaced connection rejects with
+ * SparkConnectSuperseded and the record stays for sparkResumeCharge. A second charge of the same answer
+ * while this one is under way reads this one's outcome.
+ */
+export async function sparkCharge(walletId: string, prepared: PreparedPull): Promise<PullOutcome> {
+  requireConnected(walletId)
+  if (!allowancesLive()) {
+    throw new AllowanceNotReady('off')
+  }
+  if (preparedCharges.get(prepared) !== walletId) {
+    throw new Error('spark charge not prepared')
+  }
+  const running = pullsInFlight.get(walletId)
+  if (running) {
+    if (running.prepared !== prepared) {
+      throw new ChargeInDoubt('busy')
+    }
+    return chargeOutcome(await running.run)
+  }
+  const run = sending(async (): Promise<SparkPullResume> => {
+    const { record, ticket } = await notePullInFlight(walletId, prepared)
+    let reached = false
+    try {
+      const outcome = await pullOnRecord(walletId, record, ticket, 'first', () => {
+        reached = true
+      })
+      return { kind: 'read', charges: [{ record, outcome }] }
+    } catch (cause) {
+      // Nothing reached the operator, so the record shows no doubt.
+      if (!reached) {
+        await clearPullInDoubt(walletId, record, { ticket }).catch(() => false)
+      }
+      throw cause
+    } finally {
+      endPull(ticket)
+    }
+  })
+  return chargeOutcome(await sharePull(walletId, prepared, run))
+}
+
+/**
+ * Sends each charge in doubt of this wallet again, its stored response byte for byte, one call each, and
+ * answers what each came to as a resume. A record is cleared only by an outcome that ends it. While a
+ * charge or resume of this wallet is under way, answers that call's outcome instead of making another;
+ * records of other pairs wait for the next resume. Refused before the SDK as sparkCharge is; a record that
+ * the platform will not read rejects with ChargeInDoubt('unread'). A wallet whose exit is alive or whose
+ * plan is unreadable rejects with ReceiveHeldByExit, sends nothing and keeps every record.
+ */
+export async function sparkResumeCharge(walletId: string): Promise<SparkPullResume> {
+  requireConnected(walletId)
+  if (!allowancesLive()) {
+    throw new AllowanceNotReady('off')
+  }
+  const running = pullsInFlight.get(walletId)
+  if (running) {
+    return running.run
+  }
+  const run = sending(async (): Promise<SparkPullResume> => {
+    // The turn is taken before the read, so nothing clears a record between the read and its call.
+    const ticket = await beginPullResume(walletId)
+    if (!ticket) {
+      throw new ChargeInDoubt('busy')
+    }
+    try {
+      let read: PullInDoubtRead
+      try {
+        read = await readPullInDoubt(walletId)
+      } catch (cause) {
+        throw new ChargeInDoubt('unread', cause)
+      }
+      if (read.kind === 'torn') {
+        return read
+      }
+      const charges: SparkPullCharge[] = []
+      for (const record of read.records) {
+        charges.push({ record, outcome: await pullOnRecord(walletId, record, ticket, 'resume') })
+      }
+      return { kind: 'read', charges }
+    } finally {
+      endPull(ticket)
+    }
+  })
+  return sharePull(walletId, null, run)
+}
+
+/**
+ * Takes a charge in doubt away once its deadline has passed (pullDeadlinePassed), so the pair can be
+ * charged again; before it, nothing goes. `torn` sets aside a record that cannot be read, at any time.
+ * Answers whether the record went, and false while a call of this wallet holds its turn.
+ */
+export async function sparkStartChargeOver(walletId: string, what: PullRecord | 'torn'): Promise<boolean> {
+  requireConnected(walletId)
+  if (!allowancesLive()) {
+    throw new AllowanceNotReady('off')
+  }
+  if (what === 'torn') {
+    return setAsidePullInDoubt(walletId)
+  }
+  return clearPullInDoubt(walletId, what, { afterDeadline: true })
 }
 
 // A spend can take the sat leaves an emergency exit under way is moving on-chain, and a plan does not

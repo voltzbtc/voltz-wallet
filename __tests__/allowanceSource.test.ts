@@ -49,7 +49,8 @@ test('only spark.ts calls the SDK’s allowance methods', () => {
 })
 
 const PAYER_SIDE = ['sparkCreateAllowance', 'sparkListGranted', 'sparkRevokeAllowance']
-const CHARGING_SIDE = ['sparkListGrantedToMe', 'sparkPrepareCharge']
+// pullOnRecord makes the one pull call, for both sparkCharge and sparkResumeCharge.
+const CHARGING_SIDE = ['sparkListGrantedToMe', 'sparkPrepareCharge', 'pullOnRecord']
 
 test('every caller is on the payer side or the charging side', () => {
   const callers = functions()
