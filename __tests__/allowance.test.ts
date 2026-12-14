@@ -1,18 +1,24 @@
 import { bech32m } from '@scure/base'
 import {
   ALLOWANCES_LIVE,
+  CANCEL_REREADS,
   ALLOWANCE_TOKEN,
   DEFAULT_VALIDITY,
   VOLTZ_SPARK_ADDRESSES,
   __setAllowancesLiveForTests,
   allowancesLive,
+  cancelState,
   expiryFor,
+  maxThisCharge,
   parseAllowanceAmount,
   readAllowanceForm,
   refuseSpender,
+  remainingOf,
   reviewLineKey,
+  statusKey,
   streetSpendOf,
   type AllowanceForm,
+  type ListRead,
 } from '../src/wallet/allowance'
 import { sparkAddressKey } from '../src/wallet/satsfactionWidget'
 import { USDB } from '../src/wallet/tokens'
@@ -237,5 +243,80 @@ describe('the review always says the total can go at any time', () => {
   test('in charges up to the per-charge limit otherwise', () => {
     expect(reviewLineKey({ maxTotal: 100n, maxPerPayment: 99n })).toBe('allowance.review.noInterval')
     expect(reviewLineKey({ maxTotal: 100n, maxPerPayment: 1n })).toBe('allowance.review.noInterval')
+  })
+})
+
+describe('an allowance in the list', () => {
+  const view = { maxPerPayment: 30n, maxTotal: 100n, spentAmount: 0n, status: 'active' as const }
+
+  test('names its status, and Cancelling only while a revoke of an active one is in flight', () => {
+    expect(statusKey('active', false)).toBe('allowance.status.active')
+    expect(statusKey('exhausted', false)).toBe('allowance.status.exhausted')
+    expect(statusKey('expired', false)).toBe('allowance.status.expired')
+    expect(statusKey('revoked', false)).toBe('allowance.status.revoked')
+    expect(statusKey('active', true)).toBe('allowance.status.revoking')
+    expect(statusKey('revoked', true)).toBe('allowance.status.revoked')
+  })
+
+  test('what is left is the total less the operator’s count, never below zero', () => {
+    expect(remainingOf(view)).toBe(100n)
+    expect(remainingOf({ ...view, spentAmount: 99n })).toBe(1n)
+    expect(remainingOf({ ...view, spentAmount: 100n })).toBe(0n)
+    expect(remainingOf({ ...view, spentAmount: 130n })).toBe(0n)
+    expect(remainingOf({ ...view, maxTotal: null })).toBeNull()
+  })
+
+  test('one charge takes the smaller of the per-charge limit and what is left', () => {
+    expect(maxThisCharge(view)).toBe(30n)
+    expect(maxThisCharge({ ...view, spentAmount: 80n })).toBe(20n)
+    expect(maxThisCharge({ ...view, spentAmount: 70n })).toBe(30n)
+    expect(maxThisCharge({ ...view, maxPerPayment: null, spentAmount: 40n })).toBe(60n)
+    expect(maxThisCharge({ ...view, maxTotal: null })).toBe(30n)
+    expect(maxThisCharge({ ...view, maxTotal: null, maxPerPayment: null })).toBeNull()
+  })
+
+  test.each(['exhausted', 'expired', 'revoked'] as const)('nothing can be charged on one %s', status => {
+    expect(maxThisCharge({ ...view, status })).toBe(0n)
+  })
+})
+
+describe('a cancel is cancelled only when a list read after the revoke says Revoked', () => {
+  const AT = 1_000
+  const read = (startedAt: number, status: ListRead['status']): ListRead => ({ startedAt, status })
+
+  test('before and during the revoke', () => {
+    expect(cancelState({ phase: 'idle' }, [read(AT + 1, 'revoked')])).toBe('none')
+    expect(cancelState({ phase: 'inFlight' }, [read(AT + 1, 'revoked')])).toBe('revoking')
+  })
+
+  test('a revoke that rejected failed, whatever the list says', () => {
+    expect(cancelState({ phase: 'rejected' }, [])).toBe('failed')
+    expect(cancelState({ phase: 'rejected' }, [read(AT + 1, 'revoked')])).toBe('failed')
+  })
+
+  test('resolved with the list still Active waits', () => {
+    expect(cancelState({ phase: 'resolved', at: AT }, [])).toBe('waiting')
+    expect(cancelState({ phase: 'resolved', at: AT }, [read(AT + 1, 'active')])).toBe('waiting')
+  })
+
+  test('resolved and a list read after it says Revoked is cancelled', () => {
+    expect(cancelState({ phase: 'resolved', at: AT }, [read(AT + 1, 'active'), read(AT + 2, 'revoked')])).toBe('cancelled')
+  })
+
+  test('a list read that started before the revoke resolved does not count', () => {
+    expect(cancelState({ phase: 'resolved', at: AT }, [read(AT - 1, 'revoked')])).toBe('waiting')
+    expect(cancelState({ phase: 'resolved', at: AT }, [read(AT, 'revoked')])).toBe('waiting')
+  })
+
+  test('an absent or any other status is not a confirmation', () => {
+    expect(cancelState({ phase: 'resolved', at: AT }, [read(AT + 1, 'absent'), read(AT + 2, 'expired')])).toBe('waiting')
+  })
+
+  test(`still Active after the first read and ${CANCEL_REREADS} more is not confirmed`, () => {
+    const reads = Array.from({ length: CANCEL_REREADS + 1 }, (_, i) => read(AT + 1 + i, 'active'))
+    expect(cancelState({ phase: 'resolved', at: AT }, reads.slice(0, CANCEL_REREADS))).toBe('waiting')
+    expect(cancelState({ phase: 'resolved', at: AT }, reads)).toBe('notConfirmed')
+    expect(cancelState({ phase: 'resolved', at: AT }, [read(AT - 5, 'active'), ...reads.slice(0, CANCEL_REREADS)])).toBe('waiting')
+    expect(cancelState({ phase: 'resolved', at: AT }, [...reads, read(AT + 9, 'revoked')])).toBe('cancelled')
   })
 })

@@ -217,3 +217,85 @@ export function readAllowanceForm(
 export function reviewLineKey(draft: Pick<AllowanceDraft, 'maxTotal' | 'maxPerPayment'>): string {
   return draft.maxPerPayment === draft.maxTotal ? 'allowance.review.noIntervalOne' : 'allowance.review.noInterval'
 }
+
+// An allowance as the screens read it. A limit of null is unlimited, which only an authorization made by
+// another wallet can be; Voltz never creates one. `spentAmount` is the operator's count, and it includes
+// pulls that later failed (binding, TokenAllowance.spentAmount), so no screen calls it charged.
+export type AllowanceStatus = 'active' | 'exhausted' | 'expired' | 'revoked'
+
+export type AllowanceView = {
+  id: string
+  ownerAddress: string
+  spenderAddress: string
+  tokenIdentifier: string
+  maxPerPayment: bigint | null
+  maxTotal: bigint | null
+  spentAmount: bigint
+  expiryTime: bigint
+  status: AllowanceStatus
+}
+
+/** The status line, "Cancelling" while a revoke of this allowance is in flight. */
+export function statusKey(status: AllowanceStatus, revoking: boolean): string {
+  return revoking && status === 'active' ? 'allowance.status.revoking' : `allowance.status.${status}`
+}
+
+/** What is left of the total by the operator's count, or null for no total. */
+export function remainingOf(view: Pick<AllowanceView, 'maxTotal' | 'spentAmount'>): bigint | null {
+  if (view.maxTotal === null) {
+    return null
+  }
+  return view.maxTotal > view.spentAmount ? view.maxTotal - view.spentAmount : 0n
+}
+
+/**
+ * The most one charge can take now: the smaller of the per-charge limit and what is left, 0 when the
+ * allowance is not active, null when neither limit applies.
+ */
+export function maxThisCharge(view: Pick<AllowanceView, 'maxPerPayment' | 'maxTotal' | 'spentAmount' | 'status'>): bigint | null {
+  if (view.status !== 'active') {
+    return 0n
+  }
+  const remaining = remainingOf(view)
+  if (remaining === null) {
+    return view.maxPerPayment
+  }
+  return view.maxPerPayment !== null && view.maxPerPayment < remaining ? view.maxPerPayment : remaining
+}
+
+// The revoke of one allowance as the screen ran it. `at` and every read's `startedAt` are on one clock.
+export type RevokeRun =
+  | { phase: 'idle' }
+  | { phase: 'inFlight' }
+  | { phase: 'rejected' }
+  | { phase: 'resolved'; at: number }
+
+// One read of the list after or around the revoke: the allowance's status in it, or absent.
+export type ListRead = { startedAt: number; status: AllowanceStatus | 'absent' }
+
+export type CancelState = 'none' | 'revoking' | 'failed' | 'waiting' | 'notConfirmed' | 'cancelled'
+
+// After a revoke resolves with the allowance still active, the list is read once and again this many times.
+export const CANCEL_REREADS = 3
+
+/**
+ * Where a cancel stands. Cancelled only when a list read that started after the revoke resolved says
+ * Revoked: a resolved call alone, or a read already in flight when it resolved, proves nothing. A revoke
+ * that rejected failed, whatever a list says.
+ */
+export function cancelState(revoke: RevokeRun, reads: readonly ListRead[]): CancelState {
+  if (revoke.phase === 'idle') {
+    return 'none'
+  }
+  if (revoke.phase === 'inFlight') {
+    return 'revoking'
+  }
+  if (revoke.phase === 'rejected') {
+    return 'failed'
+  }
+  const after = reads.filter(read => read.startedAt > revoke.at)
+  if (after.some(read => read.status === 'revoked')) {
+    return 'cancelled'
+  }
+  return after.length > CANCEL_REREADS ? 'notConfirmed' : 'waiting'
+}
