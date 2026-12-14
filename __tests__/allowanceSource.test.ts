@@ -90,21 +90,21 @@ describe('the refusals of the payer side', () => {
     expect(spark).toContain('throw new AllowanceIdentityMismatch()')
   })
 
-  test('create refuses a spender and a total before account 2 opens, and an exit before it writes', () => {
+  test('create refuses a total, a spender and an exit before account 2 opens', () => {
     const create = body('sparkCreateAllowance')
-    const tooLarge = create.indexOf('allowanceSpend(draft)')
-    const early = create.indexOf('throw new AllowanceRefused(early)')
-    const read = create.indexOf("sparkOpenAllowanceAccount(walletId, 'read')")
-    const own = create.indexOf('throw new AllowanceRefused(refused)')
-    const held = create.indexOf('throw new SpendHeldByExit(hold)')
-    const prepare = create.indexOf("sparkOpenAllowanceAccount(walletId, 'prepare')")
-    const street = create.indexOf('passStreet(')
-    const call = create.search(ALLOWANCE_CALL)
+    const order = [
+      create.indexOf('allowanceSpend(draft)'),
+      create.indexOf('throw new AllowanceRefused(early)'),
+      create.indexOf('throw new SpendHeldByExit(hold)'),
+      create.indexOf("sparkOpenAllowanceAccount(walletId, 'read')"),
+      create.indexOf('throw new AllowanceRefused(refused)'),
+      create.indexOf("sparkOpenAllowanceAccount(walletId, 'prepare')"),
+      create.indexOf('passStreet('),
+      create.search(ALLOWANCE_CALL),
+    ]
     expect(body('allowanceSpend')).toContain('throw new AllowanceRefused(street.error)')
-    expect([tooLarge, early, read, own, held, prepare, street, call].every(at => at > -1)).toBe(true)
-    expect([tooLarge, early, read, own, held, prepare, street, call]).toEqual(
-      [tooLarge, early, read, own, held, prepare, street, call].slice().sort((a, b) => a - b),
-    )
+    expect(order.every(at => at > -1)).toBe(true)
+    expect(order).toEqual(order.slice().sort((a, b) => a - b))
   })
 
   test('revoke takes no exit hold and no street check', () => {

@@ -1631,17 +1631,17 @@ export async function sparkCreateAllowance(
     throw new AllowanceRefused(early)
   }
   return sending(async () => {
+    // Before account 2 opens and before the wallet's own address is read, which a live exit holds as a
+    // receive, so a held create leaves no trace: no private mode written, nothing in the ledger.
+    const hold = await exitHoldOnSigner(walletId)
+    if (hold !== 'none') {
+      throw new SpendHeldByExit(hold)
+    }
     await sparkOpenAllowanceAccount(walletId, 'read')
     const own = await ownSparkAddresses(allowanceOf(walletId), walletId)
     const refused = refuseSpender(draft.spenderAddress, own)
     if (refused) {
       throw new AllowanceRefused(refused)
-    }
-    // Before private mode is written and before the ledger notes anything, so a held create leaves no
-    // trace.
-    const hold = await exitHoldOnSigner(walletId)
-    if (hold !== 'none') {
-      throw new SpendHeldByExit(hold)
     }
     await sparkOpenAllowanceAccount(walletId, 'prepare')
     const connection = allowanceOf(walletId)

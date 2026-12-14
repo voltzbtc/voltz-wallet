@@ -6,6 +6,7 @@ import { forgetExitPlan, saveExitPlan } from '../src/wallet/exitPlan'
 import { installKeychainStore } from './support/keychainStore'
 import { planOf } from './support/exitFixtures'
 import {
+  account,
   allowanceCalls,
   builtInstances,
   draftOf,
@@ -86,11 +87,23 @@ afterEach(async () => {
 })
 
 describe.each(holds)('with an exit plan %s', (_label, hold, arrange) => {
-  it('grants nothing, before private mode or the street ledger are written', async () => {
+  it('grants nothing, and opens, reads and writes nothing first', async () => {
     await arrange()
     const refused = await refusal(sparkCreateAllowance('primary', draftOf()))
     expect(refused).toBeInstanceOf(SpendHeldByExit)
     expect((refused as SpendHeldByExit).hold).toBe(hold)
+    expect(allowanceCalls('createTokenAllowance')).toHaveLength(0)
+    // Account 2 never opened, so its private mode was not written, and the wallet's own address, a
+    // receive the exit holds, was not read.
+    expect(account.builders).toHaveLength(0)
+    expect(main.receivePayment).not.toHaveBeenCalled()
+    expect(store.entries.has(STREET_LEDGER)).toBe(false)
+  })
+
+  it('grants nothing on an account 2 already open', async () => {
+    await sparkRevokeAllowance('primary', 'a0')
+    await arrange()
+    expect(await refusal(sparkCreateAllowance('primary', draftOf()))).toBeInstanceOf(SpendHeldByExit)
     expect(allowanceCalls('createTokenAllowance')).toHaveLength(0)
     for (const instance of builtInstances()) {
       expect(instance.updateUserSettings).not.toHaveBeenCalled()
