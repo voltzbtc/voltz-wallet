@@ -290,6 +290,17 @@ describe('which wallet', () => {
     await expect(sparkReadHistoryForExport()).rejects.toBeInstanceOf(ExportWalletNotActive)
   })
 
+  // The connection stays, so only the notes read sees the move; a file without the notes would leave.
+  test('a change of the active wallet before the notes read gives no rows', async () => {
+    store = [pay(1)]
+    await setNote('w_a', 'p0001', 'Rent')
+    await synced()
+    afterPage = () => {
+      jest.mocked(getActiveWalletId).mockResolvedValue('w_b')
+    }
+    await expect(sparkReadHistoryForExport()).rejects.toBeInstanceOf(ExportWalletNotActive)
+  })
+
   test('no connection reads nothing', async () => {
     await disconnectSpark()
     await expect(sparkReadHistoryForExport()).rejects.toThrow('spark not connected')

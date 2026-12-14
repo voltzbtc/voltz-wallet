@@ -11,9 +11,10 @@ The file leaves the device only where the person sends it.
 
 - Only while the connection is the session's active wallet (`getActiveWalletId`), so the decoy session,
   with the SDK still on the wallet before it, never exports that wallet. Once the read answers, the
-  connection must still be the one it started on, so a switch or a disconnect meanwhile gives no rows;
-  the active wallet is not asked again. The sheet names the wallet from the session's registry and fills
-  nothing when the read names another.
+  connection must still be the one it started on, so a switch or a disconnect meanwhile gives no rows,
+  and the active wallet is asked again before the notes are read, so a change of it meanwhile gives no
+  rows either, never a file without the notes. The sheet names the wallet from the session's registry
+  and fills nothing when the read names another.
 - Only on a synced connection whose latest sync reported no failure. While the connection waits for its
   sync the sheet stays on skeletons and reads again when the sync lands or the wait runs out; a stale
   connection makes no file and says the history may be incomplete.
