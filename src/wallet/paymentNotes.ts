@@ -224,6 +224,11 @@ export function setNote(
 
 const escaped = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
+// The names `setAside` gives: `<file>.unreadable` and `<file>.tmp.unreadable`, each with `-<ms>` when
+// the plain name was taken.
+const asideOf = (walletId: string): RegExp =>
+  new RegExp(`^${escaped(nameOf(walletId))}(\\.tmp)?\\.unreadable(-\\d+)?$`)
+
 /**
  * Drops the wallet's notes, for a wallet being removed: the file, its temporary copy, and every copy
  * set aside for it, and nothing of any other wallet.
@@ -236,11 +241,33 @@ export function forgetPaymentNotes(walletId: string): Promise<void> {
       return
     }
     await removeDurable(pathOf(walletId))
-    // The names `setAside` gives: `<file>.unreadable` and `<file>.tmp.unreadable`, each with `-<ms>`
-    // when the plain name was taken.
-    const aside = new RegExp(`^${escaped(nameOf(walletId))}(\\.tmp)?\\.unreadable(-\\d+)?$`)
+    const aside = asideOf(walletId)
     for (const entry of await RNFS.readDir(DIR)) {
       if (aside.test(entry.name)) {
+        await removeDurable(`${DIR}/${entry.name}`)
+      }
+    }
+  })
+}
+
+/**
+ * Drops every note file no listed wallet owns, for a removal: a forget that failed on an earlier
+ * removal leaves that wallet's notes, which nothing else reaches before an erase. The list is read in
+ * the queue, so a wallet listed before any note of it was written keeps its files, and a list that
+ * cannot be read removes nothing.
+ */
+export function forgetUnlistedPaymentNotes(listed: () => Promise<readonly string[]>): Promise<void> {
+  return serial(async () => {
+    if (!(await RNFS.exists(DIR))) {
+      return
+    }
+    const owners = (await listed()).map(walletId => {
+      const name = nameOf(walletId)
+      const aside = asideOf(walletId)
+      return (file: string) => file === name || file === `${name}.tmp` || aside.test(file)
+    })
+    for (const entry of await RNFS.readDir(DIR)) {
+      if (!owners.some(owns => owns(entry.name))) {
         await removeDurable(`${DIR}/${entry.name}`)
       }
     }

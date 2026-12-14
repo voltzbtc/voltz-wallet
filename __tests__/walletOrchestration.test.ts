@@ -33,6 +33,7 @@ import { saveSeedFor, deleteSeedFor, hasSeedFor, savePassphraseFor } from '../sr
 import {
   ensureRegistered,
   setActiveWallet,
+  loadAllWallets,
   loadRegistry,
   newWalletId,
   removeWalletEntry,
@@ -628,11 +629,24 @@ describe('removeWallet', () => {
     await setNote('w_kept', 'pay', 'Rent')
     await RNFS.writeFile(`${dir}/w_gone.json.tmp`, 'partial', 'utf8')
     await RNFS.writeFile(`${dir}/w_gone.json.unreadable`, 'torn', 'utf8')
+    await RNFS.writeFile(`${dir}/w_tmp.json.tmp`, 'partial', 'utf8')
     await RNFS.writeFile(`${dir}/w_gone.json.tmp.unreadable-1`, 'torn copy', 'utf8')
+    // The removal sweeps every note file no listed wallet owns, so the wallets kept are listed.
+    jest.mocked(loadAllWallets).mockResolvedValue({
+      wallets: [
+        { id: 'w_kept', fingerprint: 'fp-kept' },
+        { id: 'w_tmp', fingerprint: 'fp-tmp' },
+      ],
+      active: 'w_kept',
+    })
 
-    await removeWallet('w_gone', 'fp')
+    try {
+      await removeWallet('w_gone', 'fp')
+    } finally {
+      jest.mocked(loadAllWallets).mockImplementation(() => jest.mocked(loadRegistry)())
+    }
 
-    expect((await RNFS.readDir(dir)).map(entry => entry.name)).toEqual(['w_kept.json'])
+    expect((await RNFS.readDir(dir)).map(entry => entry.name).sort()).toEqual(['w_kept.json', 'w_tmp.json.tmp'])
     expect(await readNote('w_gone', 'pay')).toBeNull()
     expect(await readNote('w_kept', 'pay')).toBe('Rent')
   })

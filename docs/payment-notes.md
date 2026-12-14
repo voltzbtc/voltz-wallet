@@ -54,4 +54,6 @@ make a file without its notes.
 - Removing a wallet (`removeWallet`, and so `eraseEverything`) deletes its note file, its temporary
   copy and every copy set aside for it, and nothing of another wallet. A save begun before the removal
   carries the wallet's era and writes nothing after it, so a wallet that comes back on the same id
-  starts with no notes.
+  starts with no notes. A forget that fails never stops the removal, and every removal then takes
+  each note file no listed wallet owns, so a file an earlier removal left goes with the next one. A
+  list that cannot be read takes nothing.
