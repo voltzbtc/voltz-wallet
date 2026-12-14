@@ -2,9 +2,11 @@ import { readdirSync, readFileSync, statSync } from 'fs'
 import { join, relative } from 'path'
 import * as errors from '../src/wallet/errors'
 
-// The SDK's allowance methods are reached from spark.ts only, each from the functions named here, on
-// account 2 opened and checked current just before the call. The refusals the payer side answers are
-// their own classes and reasons, thrown before any SDK call, so a screen can tell them apart.
+// The SDK's allowance methods are reached from spark.ts only, each from the functions named here. The
+// payer side calls them on account 2, opened and checked current just before the call; the charging side
+// calls them on the main connection, which receives every charge, and never opens account 2. The refusals
+// the payer side answers are their own classes and reasons, thrown before any SDK call, so a screen can
+// tell them apart.
 
 const SRC = join(__dirname, '..', 'src')
 const spark = readFileSync(join(SRC, 'wallet', 'spark.ts'), 'utf8')
@@ -46,16 +48,44 @@ test('only spark.ts calls the SDK’s allowance methods', () => {
   expect([...new Set(hits)]).toEqual(['wallet/spark.ts'])
 })
 
-test('each call is on account 2, opened and checked current just before it', () => {
-  const callers = functions().filter(fn => ALLOWANCE_CALL.test(fn.body))
-  expect(callers.map(fn => fn.name).sort()).toEqual(['sparkCreateAllowance', 'sparkListGranted', 'sparkRevokeAllowance'])
-  for (const { name, body: text } of callers) {
+const PAYER_SIDE = ['sparkCreateAllowance', 'sparkListGranted', 'sparkRevokeAllowance']
+const CHARGING_SIDE = ['sparkListGrantedToMe', 'sparkPrepareCharge']
+
+test('every caller is on the payer side or the charging side', () => {
+  const callers = functions()
+    .filter(fn => ALLOWANCE_CALL.test(fn.body))
+    .map(fn => fn.name)
+    .sort()
+  expect(callers).toEqual([...PAYER_SIDE, ...CHARGING_SIDE].sort())
+})
+
+test('each call of the payer side is on account 2, opened and checked current just before it', () => {
+  for (const name of PAYER_SIDE) {
+    const text = body(name)
     const opened = text.search(/sparkOpenAllowanceAccount\(walletId, '(read|prepare)'\)/)
     expect({ name, opened: opened > -1 }).toEqual({ name, opened: true })
     for (const call of text.matchAll(EVERY_ALLOWANCE_CALL)) {
       const before = text.slice(0, call.index)
       expect({ name, onAccount2: /connection\.sdk$/.test(before) }).toEqual({ name, onAccount2: true })
       expect({ name, after: before.lastIndexOf('allowanceStillCurrent(') > opened }).toEqual({ name, after: true })
+    }
+  }
+})
+
+test('each call of the charging side is on the main connection, and its answer discarded once superseded', () => {
+  for (const name of CHARGING_SIDE) {
+    const text = body(name)
+    expect({ name, opensAccount2: /sparkOpenAllowanceAccount\(/.test(text) }).toEqual({ name, opensAccount2: false })
+    const main = text.match(/const (connection|sdk) = (requireConnection\(\)|await receiverFreeOfExit\(\))/)
+    expect({ name, main: main !== null }).toEqual({ name, main: true })
+    const handle = main![1] === 'connection' ? 'connection.sdk' : 'sdk'
+    for (const call of text.matchAll(EVERY_ALLOWANCE_CALL)) {
+      const before = text.slice(0, call.index)
+      expect({ name, onMain: before.endsWith(handle) }).toEqual({ name, onMain: true })
+      const after = text.slice(call.index)
+      const superseded = after.search(/throw new SparkConnectSuperseded\(\)/)
+      const returned = after.search(/\breturn\b/)
+      expect({ name, discarded: superseded > -1 && superseded < returned }).toEqual({ name, discarded: true })
     }
   }
 })

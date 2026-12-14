@@ -64,8 +64,9 @@ test('streetHistory is the one reader, and the pending-send watch filters nothin
   expect(body('stillPendingSends')).not.toMatch(/allowanceLeg|isAllowanceLeg|legs/i)
 })
 
-test('both legs refuse another wallet before anything else', () => {
-  for (const name of ['sparkAddToAllowance', 'sparkMoveFromAllowance']) {
+// Both legs and the charging side take a wallet's id and refuse another wallet's before the SDK (I22).
+test('both legs and the charging side refuse another wallet before anything else', () => {
+  for (const name of ['sparkAddToAllowance', 'sparkMoveFromAllowance', 'sparkListGrantedToMe', 'sparkPrepareCharge']) {
     const text = body(name)
     const opening = text.slice(text.indexOf('{') + 1).trimStart()
     expect({ name, first: opening.startsWith('requireConnected(walletId)') }).toEqual({ name, first: true })

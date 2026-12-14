@@ -3,14 +3,19 @@ import {
   sparkAddToAllowance,
   sparkCreateAllowance,
   sparkMoveFromAllowance,
+  sparkPrepareCharge,
   sparkRevokeAllowance,
 } from '../src/wallet/spark'
+import { ALLOWANCE_TOKEN, type AllowanceView } from '../src/wallet/allowance'
 import { __setEmergencyExitLiveForTests } from '../src/wallet/emergencyExit'
 import { ReceiveHeldByExit, SpendHeldByExit } from '../src/wallet/errors'
 import { forgetExitPlan, saveExitPlan } from '../src/wallet/exitPlan'
 import { installKeychainStore } from './support/keychainStore'
 import { planOf } from './support/exitFixtures'
 import {
+  EXPIRY,
+  MAIN_ADDRESS,
+  SPENDER,
   account,
   allowanceCalls,
   builtInstances,
@@ -26,7 +31,8 @@ import {
 // While an exit of the wallet is alive, or its plan cannot be read, the wallet grants no authorization:
 // a grant lets the spender take the leaves the exit names (I5). A revoke only takes a right away, so it
 // still goes out, and an exit is the moment a payer most wants one. An Add is a spend from the main
-// account and a Move a receive into it, so both wait for the exit as well.
+// account and a Move a receive into it, so both wait for the exit as well. A charge is a receive into the
+// main account, so it is not even prepared.
 
 jest.mock('../src/config', () => ({
   getBreezSparkApiKey: () => 'test-spark-api-key',
@@ -60,6 +66,19 @@ function planUnread(): jest.SpyInstance {
     .mockImplementation((path: string, encoding?: string) =>
       path.includes('exit-plan-') ? Promise.reject(new Error('EACCES')) : real(path, encoding),
     )
+}
+
+// An allowance another wallet granted this one, which this one charges.
+const grantedToMe: AllowanceView = {
+  id: 'a1',
+  ownerAddress: SPENDER,
+  spenderAddress: MAIN_ADDRESS,
+  tokenIdentifier: ALLOWANCE_TOKEN.identifier,
+  maxPerPayment: 10_000_000n,
+  maxTotal: 50_000_000n,
+  spentAmount: 0n,
+  expiryTime: EXPIRY,
+  status: 'active',
 }
 
 const holds = [
@@ -163,6 +182,16 @@ describe.each(holds)('with an exit plan %s', (_label, hold, arrange) => {
     expect(main.receivePayment).not.toHaveBeenCalled()
   })
 
+  it('prepares no charge, since the main account receives it', async () => {
+    await arrange()
+    const refused = await refusal(sparkPrepareCharge('primary', grantedToMe, 10_000_000n))
+    expect(refused).toBeInstanceOf(ReceiveHeldByExit)
+    expect((refused as ReceiveHeldByExit).hold).toBe(hold)
+    expect(main.preparePullPayment).not.toHaveBeenCalled()
+    expect(main.pullPayment).not.toHaveBeenCalled()
+    expect(account.builders).toHaveLength(0)
+  })
+
   it('still revokes', async () => {
     await arrange()
     await sparkRevokeAllowance('primary', 'a1')
@@ -213,6 +242,14 @@ it('an exit begun while a Move is prepared holds its send', async () => {
   for (const instance of builtInstances()) {
     expect(instance.sendPayment).not.toHaveBeenCalled()
   }
+})
+
+it('prepares a charge again once the plan is gone', async () => {
+  await saveExitPlan(planOf({ walletId: 'primary' }))
+  expect(await refusal(sparkPrepareCharge('primary', grantedToMe, 10_000_000n))).toBeInstanceOf(ReceiveHeldByExit)
+  await forgetExitPlan('primary')
+  await sparkPrepareCharge('primary', grantedToMe, 10_000_000n)
+  expect(main.preparePullPayment).toHaveBeenCalledTimes(1)
 })
 
 it('adds and moves again once the plan is gone', async () => {

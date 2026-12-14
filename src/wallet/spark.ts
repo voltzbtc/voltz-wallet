@@ -154,6 +154,7 @@ import {
   BatchMismatch,
   BatchNotReady,
   BatchOutcomeUnknown,
+  ChargeInDoubt,
   ReceiveHeldByExit,
   SparkNameReadTimeout,
   SpendHeldByExit,
@@ -180,6 +181,13 @@ import {
   type SendTicket,
 } from './batchInDoubt'
 import { isLivePlan, loadExitPlan } from './exitPlan'
+import {
+  readPullInDoubt,
+  samePair,
+  type PreparedPull,
+  type PullInDoubtRead,
+  type PullPair,
+} from './pullInDoubt'
 import { admitSend, approvalKey, checkSend, readSent, readStreet, type StreetApproval } from './streetGuard'
 import {
   WINDOW_MS as STREET_WINDOW_MS,
@@ -1832,6 +1840,104 @@ export async function sparkMoveFromAllowance(walletId: string, baseUnits: bigint
     } catch (cause) {
       throw new AllowanceTransferUnknown('move', cause)
     }
+  })
+}
+
+// --- Authorized charges, the charging side (account 1 receives every charge it makes) ---
+// The wallet charges allowances other wallets granted to its main address, so these calls run on the
+// live connection after requireConnected, never on account 2. A pull brings money in, so nothing here
+// passes the street protection, and a receive into a wallet whose exit is alive waits as every other
+// receive does (receiverFreeOfExit). The record of a charge in doubt is pullInDoubt.ts.
+
+// Every USDB allowance granted to this wallet's main address, the revoked, spent and expired included.
+export async function sparkListGrantedToMe(walletId: string): Promise<GrantedList> {
+  requireConnected(walletId)
+  if (!allowancesLive()) {
+    throw new AllowanceNotReady('off')
+  }
+  const connection = requireConnection()
+  const allowances: AllowanceView[] = []
+  for (let page = 0; page < GRANTED_PAGES; page++) {
+    const res = await connection.sdk.listTokenAllowances({
+      role: TokenAllowanceRole.Spender,
+      counterpartyAddress: undefined,
+      tokenIdentifier: ALLOWANCE_TOKEN.identifier,
+      includeInactive: true,
+      offset: page * GRANTED_PAGE,
+      limit: GRANTED_PAGE,
+    })
+    // An answer from a connection replaced meanwhile, or for a wallet no longer connected, is discarded.
+    if (live !== connection) {
+      throw new SparkConnectSuperseded()
+    }
+    requireConnected(walletId)
+    allowances.push(...res.allowances.map(allowanceView))
+    if (res.allowances.length < GRANTED_PAGE) {
+      return { allowances, complete: true }
+    }
+  }
+  return { allowances, complete: false }
+}
+
+// A new prepare for a pair whose pull may still land could charge it twice, so the pair waits for its
+// record. A file that cannot be read names no pair and holds them all, and a read the platform refused
+// proves nothing either way.
+async function refuseWhileChargeInDoubt(walletId: string, pair: PullPair): Promise<void> {
+  let read: PullInDoubtRead
+  try {
+    read = await readPullInDoubt(walletId)
+  } catch (cause) {
+    throw new ChargeInDoubt('unread', cause)
+  }
+  if (read.kind === 'torn') {
+    throw new ChargeInDoubt('torn')
+  }
+  if (read.records.some(record => samePair(record.response, pair))) {
+    throw new ChargeInDoubt('pair')
+  }
+}
+
+/**
+ * Prepares a charge of `baseUnits` of USDB on an allowance granted to this wallet, paid to its own main
+ * account (the receiver's address left unset). Refused before the SDK when the wallet is not the
+ * connected one (WalletNotConnected), the switch is off (AllowanceNotReady), the amount is not positive
+ * or the allowance is in another token (AllowanceRefused), the payer and token already have a charge in
+ * doubt or the record cannot be read (ChargeInDoubt), or the wallet's exit is alive or its plan unreadable
+ * (ReceiveHeldByExit). The SDK's own refusal rejects as it came. Nothing is written and nothing moves:
+ * the answer is what sparkCharge sends.
+ */
+export async function sparkPrepareCharge(
+  walletId: string,
+  allowance: AllowanceView,
+  baseUnits: bigint,
+): Promise<PreparedPull> {
+  requireConnected(walletId)
+  if (!allowancesLive()) {
+    throw new AllowanceNotReady('off')
+  }
+  refuseTransferUnits(baseUnits)
+  if (allowance.tokenIdentifier !== ALLOWANCE_TOKEN.identifier) {
+    throw new AllowanceRefused('allowance.charge.invalid')
+  }
+  const pair: PullPair = {
+    payerAddress: allowance.ownerAddress,
+    tokenIdentifier: allowance.tokenIdentifier,
+  }
+  return sending(async () => {
+    await refuseWhileChargeInDoubt(walletId, pair)
+    const sdk = await receiverFreeOfExit()
+    requireConnected(walletId)
+    const prepared = await sdk.preparePullPayment({
+      payerAddress: pair.payerAddress,
+      tokenIdentifier: pair.tokenIdentifier,
+      receivers: [{ amount: baseUnits, receiverAddress: undefined }],
+    })
+    // An answer from a connection replaced meanwhile, or for a wallet no longer connected, is discarded.
+    if (live?.sdk !== sdk) {
+      throw new SparkConnectSuperseded()
+    }
+    requireConnected(walletId)
+    return prepared
   })
 }
 

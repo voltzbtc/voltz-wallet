@@ -158,6 +158,14 @@ export const __sdkInstance = {
   })),
   updateUserSettings: jest.fn(async () => undefined),
   getCrossChainRoutes: jest.fn(async () => []),
+  // Authorized charges, where this wallet is the spender: none granted to it unless a case says so.
+  listTokenAllowances: jest.fn(async (_request: unknown) => ({ allowances: [] as unknown[] })),
+  preparePullPayment: jest.fn(async (request: __PreparePullRequest) => __pullPrepared(request)),
+  pullPayment: jest.fn(async (_request: unknown) => ({
+    txHash: 'pull_tx_1',
+    status: PaymentStatus.Completed as number,
+    payment: undefined as unknown,
+  })),
   disconnect: jest.fn(async () => undefined),
 }
 
@@ -456,6 +464,33 @@ export function __transferPrepared(request: __PrepareTransferRequest) {
     tokenIdentifier: request.tokenIdentifier,
     conversionEstimate: undefined,
     feePolicy: FeePolicy.FeesExcluded,
+  }
+}
+
+export type __PreparePullRequest = {
+  payerAddress: string
+  tokenIdentifier: string
+  receivers: { amount: bigint; receiverAddress: string | undefined }[]
+}
+
+// The receiver a pull prepare names for a receiver left unset: the charging wallet's own address, since
+// the binding says a response always sets it.
+export const __PULL_SELF = 'spark1pullself'
+
+// A pull as the SDK prepares one: the pair and receivers asked, their total, an expiry 300 s past the
+// phone's clock (P21), and an opaque context of its own on every call.
+export function __pullPrepared(request: __PreparePullRequest) {
+  return {
+    payerAddress: request.payerAddress,
+    tokenIdentifier: request.tokenIdentifier,
+    receivers: request.receivers.map(receiver => ({
+      amount: receiver.amount,
+      receiverAddress: receiver.receiverAddress ?? __PULL_SELF,
+    })),
+    amount: request.receivers.reduce((sum, receiver) => sum + receiver.amount, 0n),
+    allowanceId: 'allowance_1',
+    expiryTime: BigInt(Math.floor(Date.now() / 1000)) + 300n,
+    pullContext: Uint8Array.from([0x01, 0x00, 0xfe, 0xff, 0x00]).buffer,
   }
 }
 
