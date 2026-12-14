@@ -838,9 +838,57 @@ test.each(codes)('%s credits the USDB rewards to Flashnet, says they can change 
 
 // A figure never wraps from its unit: an amount placeholder or a literal number and a unit (sats, USDB,
 // BTC, a ticker, asset or rate-pair placeholder) are joined by a no-break space, in either order, in every plural form.
+// The unit is spelled as each language spells it, and a joining "de" or "di" takes the no-break space on both sides.
+const UNIT = String.raw`(?:sats?|Sats?|USDB|BTC|ساتوشي|ساتس|سات|סאטס|סאט|सैट्स|सैट|сат|聪|聰|\{\{(?:ticker|asset|from|to)\}\})`
+const FIGURE = String.raw`(?:\{\{\w+\}\}|\p{Nd})`
+// The letter guards keep a word that only starts or ends like a unit (Turkish "satır", Arabic "القياسات") out.
+const plainUnitSpace = new RegExp(
+  [
+    String.raw`${FIGURE} ${UNIT}(?![\p{L}\p{M}])`,
+    String.raw`${FIGURE}[  ](?:de|di) sats`,
+    String.raw`${FIGURE} (?:de|di)[  ]sats`,
+    String.raw`(?<![\p{L}\p{M}])${UNIT} \{\{\w+\}\}`,
+  ].join('|'),
+  'u',
+)
+
+test.each([
+  '{{name}} kostet {{amount}} Sats',
+  '{{amount}} ساتوشي',
+  '{{amount}} ساتس',
+  'اپنے نئے پتے پر 1 سات بھیجیں',
+  '{{amount}} סאטס',
+  'שלח 1 סאט',
+  '{{amount}} सैट्स',
+  '1 सैट भेजें',
+  '{{amount}} сат',
+  '{{amount}} 聪',
+  '發 1 聰',
+  '{{amount}} sat',
+  'Send 1 sat to',
+  '1 BTC = {{price}}',
+  '{{amount}} de sats',
+  '{{amount}} de sats',
+  '{{amount}} di sats',
+  'sats {{amount}}',
+])('the unit rule catches a regular space in %j', text => {
+  expect(plainUnitSpace.test(text)).toBe(true)
+})
+
+test.each([
+  '{{amount}} Sats',
+  '{{amount}} ساتوشي',
+  '1 聰',
+  '{{amount}} de sats',
+  '1 BTC = {{price}}',
+  '{{count}} satır',
+  'القياسات {{count}}',
+])('the unit rule lets %j pass', text => {
+  expect(plainUnitSpace.test(text)).toBe(false)
+})
+
 test.each(codes)('%s joins an amount placeholder and its unit with a no-break space', code => {
-  const plain =
-    /\{\{\w+\}\} (?:sats|USDB|BTC|\{\{(?:ticker|asset|from|to)\}\})|\b(?:sats|USDB|BTC) \{\{\w+\}\}|\d \{\{(?:ticker|asset|from|to)\}\}/
+  const plain = plainUnitSpace
   const offenders = Object.entries(load(code))
     .filter(([, text]) => plain.test(text))
     .map(([key]) => key)
