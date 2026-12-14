@@ -1439,6 +1439,80 @@ describe('the session the PIN opens', () => {
     expect(sparkConnectedWalletId()).toBe('w_d')
   })
 
+  // A send that does not answer, held open until the test answers it, for the waits below.
+  function sendHeldOpen(): { answer: () => void; prepared: Promise<unknown> } {
+    const instance = (sdk as unknown as { __sdkInstance: { prepareSendPayment: jest.Mock } }).__sdkInstance
+    const base = instance.prepareSendPayment.getMockImplementation()!
+    let answer!: () => void
+    instance.prepareSendPayment.mockImplementationOnce(
+      () => new Promise(resolve => (answer = () => resolve(base()))),
+    )
+    const prepared = sparkPrepareSend('lnbc1')
+    return { answer: () => answer(), prepared }
+  }
+  const disconnects = (): jest.Mock =>
+    (sdk as unknown as { __sdkInstance: { disconnect: jest.Mock } }).__sdkInstance.disconnect
+
+  // The wait has no ceiling of its own: it lasts as long as the call runs and the lock stands, with the
+  // keypad on screen and the navigator down.
+  test('the decoy PIN over a send that does not answer keeps waiting, under the keypad, until the send ends', async () => {
+    const tree = await bootAndUnlock()
+    await connectActiveSpark()
+    const send = sendHeldOpen()
+
+    await away(RELOCK_AFTER_MS)
+    await drawLock(tree)
+    await typePin(tree, FAKE)
+    for (let i = 0; i < 4; i++) {
+      await ReactTestRenderer.act(async () => {
+        await new Promise(resolve => setTimeout(resolve, 1000))
+      })
+      expect(disconnects()).not.toHaveBeenCalled()
+      expect(currentSession()).toEqual({ kind: 'full' })
+      expect(sparkConnectedWalletId()).toBe('primary')
+      expect(mockNav.live).toBe(0)
+      expect(pins(tree).map(pin => pin.props.mode)).toEqual(['enter'])
+    }
+
+    await ReactTestRenderer.act(async () => send.answer())
+    await send.prepared
+    await ReactTestRenderer.act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 300))
+    })
+    await settle()
+    expect(disconnects()).toHaveBeenCalledTimes(1)
+    expect(currentSession()).toEqual({ kind: 'decoy', wallet: 'w_d' })
+  }, 15_000)
+
+  // A newer lock is what ends the wait: the switch it held then sets no session, and the send's end
+  // disconnects nothing.
+  test('a newer lock ends the wait, and the send that ends after it opens nothing', async () => {
+    const tree = await bootAndUnlock()
+    await connectActiveSpark()
+    const send = sendHeldOpen()
+
+    await away(RELOCK_AFTER_MS)
+    await drawLock(tree)
+    await typePin(tree, FAKE)
+    await ReactTestRenderer.act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 600))
+    })
+    expect(currentSession()).toEqual({ kind: 'full' })
+
+    await away(RELOCK_AFTER_MS)
+    await drawLock(tree)
+    await ReactTestRenderer.act(async () => send.answer())
+    await send.prepared
+    await ReactTestRenderer.act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 600))
+    })
+    await settle()
+    expect(disconnects()).not.toHaveBeenCalled()
+    expect(currentSession()).toEqual({ kind: 'full' })
+    expect(sparkConnectedWalletId()).toBe('primary')
+    expect(pins(tree).map(pin => pin.props.mode)).toEqual(['enter'])
+  })
+
   test('the real PIN over the wallet it opened leaves it as it was: same session, same navigator, the tap kept', async () => {
     const tree = await bootAndUnlock()
     await connectActiveSpark()
