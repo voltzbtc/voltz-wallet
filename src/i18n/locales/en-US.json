@@ -728,7 +728,7 @@
     "unknownTitle": "We don't know if this payment went out",
     "unknownSubtitle_one": "We couldn't confirm the payment of {{amount}} to {{count}} person.",
     "unknownSubtitle_other": "We couldn't confirm the payment of {{amount}} to {{count}} people.",
-    "unknownNotice_one": "Paying this list again may pay {{count}} person twice. Check History first: if {{count}} payment is there, it went out.",
+    "unknownNotice_one": "Paying this list again may pay {{count}} person twice. Check History first: if History shows {{count}} payment from this list, it went out.",
     "unknownNotice_other": "Paying this list again may pay these people twice. Check History first: if the {{count}} payments are there, they went out.",
     "unknownTorn": "A payment from this wallet may have gone out, and its list could not be read. Paying again may pay twice. Check History first.",
     "seeHistory": "See History",
