@@ -525,7 +525,7 @@
     "lnChange": "Cambiar dirección",
     "lnPayLink": "Enlace de pago",
     "lnChangedLink": "Dirección cambiada. Copia el nuevo enlace de abajo y actualízalo donde compartiste el anterior.",
-    "lnManageHint": "Tu dirección Lightning fija, que funciona como un correo electrónico para recibir bitcoin. Compártela una vez, recibe siempre. Puedes cambiar el nombre de usuario.",
+    "lnManageHint": "Tu dirección Lightning fija, que funciona como una dirección de correo electrónico para recibir bitcoin. Compártela una vez, recibe siempre. Puedes cambiar el nombre de usuario.",
     "asset": "Activo",
     "chooseAsset": "Elegir activo",
     "hintSparkToken": "Ingresa un monto para cobrar en {{ticker}}. Sin monto, la dirección Spark recibe bitcoin y tokens.",

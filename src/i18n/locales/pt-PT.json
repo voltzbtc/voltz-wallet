@@ -525,7 +525,7 @@
     "lnChange": "Trocar endereço",
     "lnPayLink": "Link de pagamento",
     "lnChangedLink": "Endereço trocado. Copie o novo link abaixo e atualize-o onde partilhou o antigo.",
-    "lnManageHint": "O seu endereço Lightning fixo, que funciona como um e-mail para receber bitcoin. Partilhe uma vez, receba sempre. Pode trocar o nome de utilizador.",
+    "lnManageHint": "O seu endereço Lightning fixo, que funciona como um endereço de e-mail para receber bitcoin. Partilhe uma vez, receba sempre. Pode trocar o nome de utilizador.",
     "asset": "Ativo",
     "chooseAsset": "Escolher ativo",
     "hintSparkToken": "Indique um valor para gerar uma cobrança em {{ticker}}. Sem valor, o endereço Spark recebe bitcoin e tokens.",

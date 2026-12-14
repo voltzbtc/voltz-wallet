@@ -38,6 +38,10 @@ describe.each(codes)('%s', code => {
     expect(at(locale, key)).not.toMatch(LIGHTNING)
   })
 
+  test('calls its own address by one name in the drawer and on Receive', () => {
+    expect(at(locale, 'receive.optionLightning')).toBe(at(locale, 'settings.lnAddress'))
+  })
+
   test('tells of a payment to the wallet own address by its brand name', () => {
     expect(at(locale, 'receive.pushPromptBody')).not.toMatch(LIGHTNING)
   })
@@ -50,7 +54,10 @@ describe.each(codes)('%s', code => {
     expect(at(locale, key)).toMatch(LIGHTNING)
   })
 
-  test("keeps the protocol's name for someone else's address", () => {
-    expect(at(locale, 'contacts.addressPlaceholder')).toMatch(LIGHTNING)
-  })
+  test.each(['contacts.addressPlaceholder', 'contacts.invalidAddress', 'contacts.addressNotFound', 'useDomain.siteNote'])(
+    "keeps the protocol's name for an address any wallet may serve, in %s",
+    key => {
+      expect(at(locale, key)).toMatch(LIGHTNING)
+    },
+  )
 })
