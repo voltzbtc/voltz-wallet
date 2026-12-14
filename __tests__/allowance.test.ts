@@ -14,6 +14,7 @@ import {
   DEFAULT_VALIDITY,
   VOLTZ_SPARK_ADDRESSES,
   __setAllowancesLiveForTests,
+  activityLabel,
   allowanceErrorKey,
   allowancesLive,
   cancelState,
@@ -28,9 +29,11 @@ import {
   readAllowanceForm,
   refuseSpender,
   remainingOf,
+  shortAddress,
   reviewLineKey,
   statusKey,
   streetSpendOf,
+  usageNotices,
   type AllowanceForm,
   type ListRead,
   type PullAnswer,
@@ -547,5 +550,49 @@ describe('what a pull proves', () => {
     expect(both(answer)).toEqual([{ kind: 'checking' }, { kind: 'lapsed' }])
     expect(pullOutcomeKey({ kind: 'checking' })).toBe('allowance.charge.checking')
     expect(pullOutcomeKey({ kind: 'lapsed' })).toBe('allowance.charge.lapsed')
+  })
+})
+
+describe('the activity of the balance for charges', () => {
+  const main = { sent: new Set(['h-add']), received: new Set(['h-back']) }
+
+  test('a receive the main wallet sent is an Add, any other receive is Received', () => {
+    expect(activityLabel({ direction: 'receive', txHash: 'h-add' }, main)).toBe('added')
+    expect(activityLabel({ direction: 'receive', txHash: 'h-elsewhere' }, main)).toBe('received')
+    expect(activityLabel({ direction: 'receive', txHash: 'h-back' }, main)).toBe('received')
+    expect(activityLabel({ direction: 'receive', txHash: null }, main)).toBe('received')
+  })
+
+  test('a send the main wallet received moved back, any other send is Out', () => {
+    expect(activityLabel({ direction: 'send', txHash: 'h-back' }, main)).toBe('movedBack')
+    expect(activityLabel({ direction: 'send', txHash: 'h-charge' }, main)).toBe('out')
+    expect(activityLabel({ direction: 'send', txHash: 'h-add' }, main)).toBe('out')
+    expect(activityLabel({ direction: 'send', txHash: null }, main)).toBe('out')
+  })
+})
+
+describe('the usage notice', () => {
+  const row = (id: string, spentAmount: bigint) => ({ id, spenderAddress: OTHER, spentAmount })
+
+  test('names what each allowance used since the last list seen', () => {
+    const notices = usageNotices(
+      [row('a', 30n), row('b', 10n)],
+      new Map([
+        ['a', 10n],
+        ['b', 10n],
+      ]),
+      new Map([['a', ' Aluguel ']]),
+    )
+    expect(notices).toEqual([{ id: 'a', name: 'Aluguel', amount: 20n }])
+  })
+
+  test('falls back to the short address without a name', () => {
+    const notices = usageNotices([row('a', 5n)], new Map([['a', 0n]]), new Map([['a', '  ']]))
+    expect(notices).toEqual([{ id: 'a', name: shortAddress(OTHER), amount: 5n }])
+    expect(shortAddress(OTHER)).toBe(`${OTHER.slice(0, 6)}…${OTHER.slice(-8)}`)
+  })
+
+  test('says nothing for an allowance never seen, or one whose count did not grow', () => {
+    expect(usageNotices([row('new', 50n), row('same', 7n), row('less', 1n)], new Map([['same', 7n], ['less', 2n]]), new Map())).toEqual([])
   })
 })

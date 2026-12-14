@@ -505,3 +505,51 @@ export function pullOutcomeKey(outcome: PullOutcome): string {
   }
   return `allowance.charge.${outcome.kind}`
 }
+
+export type ActivityLabel = 'added' | 'movedBack' | 'out' | 'received'
+
+// The main wallet's token payments by txHash, the one link the two sides of a transfer share.
+export type MainTxHashes = { sent: ReadonlySet<string>; received: ReadonlySet<string> }
+
+/**
+ * The label of a payment of the balance for charges. A receive the main wallet sent is an Add, a send
+ * the main wallet received moved back to it; the network does not say who made any other send, so it is
+ * only Out.
+ */
+export function activityLabel(
+  payment: { direction: 'send' | 'receive'; txHash: string | null },
+  main: MainTxHashes,
+): ActivityLabel {
+  const hash = payment.txHash
+  if (payment.direction === 'receive') {
+    return hash !== null && main.sent.has(hash) ? 'added' : 'received'
+  }
+  return hash !== null && main.received.has(hash) ? 'movedBack' : 'out'
+}
+
+/** An address cut to what tells it apart: every plain mainnet address opens the same way. */
+export function shortAddress(address: string): string {
+  return address.length > 16 ? `${address.slice(0, 6)}…${address.slice(-8)}` : address
+}
+
+export type UsageNotice = { id: string; name: string; amount: bigint }
+
+/**
+ * What each allowance used since the last list seen on this device: one notice per allowance whose
+ * operator count grew, named by the person's name for it or else by its short address. An allowance
+ * never seen before has nothing to compare with.
+ */
+export function usageNotices(
+  list: readonly Pick<AllowanceView, 'id' | 'spenderAddress' | 'spentAmount'>[],
+  lastSeen: ReadonlyMap<string, bigint>,
+  names: ReadonlyMap<string, string>,
+): UsageNotice[] {
+  return list.flatMap(view => {
+    const seen = lastSeen.get(view.id)
+    if (seen === undefined || view.spentAmount <= seen) {
+      return []
+    }
+    const name = names.get(view.id)?.trim() || shortAddress(view.spenderAddress)
+    return [{ id: view.id, name, amount: view.spentAmount - seen }]
+  })
+}
