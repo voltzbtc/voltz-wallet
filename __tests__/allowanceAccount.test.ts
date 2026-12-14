@@ -793,3 +793,41 @@ describe('closing never waits on a disconnect past the bound (R4)', () => {
   })
 })
 
+describe('a return from the background (R5)', () => {
+  test('puts the account back to waiting until its own next Synced, and stale after the wait', async () => {
+    await sparkOpenAllowanceAccount('primary', 'read')
+    fakeClock()
+    await accountHears(lastInstance(), SdkEvent_Tags.Synced)
+    const synced = sparkAllowanceSync('primary')!
+    expect(synced.state).toBe('synced')
+    jest.advanceTimersByTime(1_000)
+    sparkNoteResumed()
+    expect(sparkAllowanceSync('primary')).toEqual({ state: 'waiting', lastSyncedAt: synced.lastSyncedAt })
+    jest.advanceTimersByTime(ALLOWANCE_SYNC_WAIT_MS - 1)
+    expect(sparkAllowanceSync('primary')?.state).toBe('waiting')
+    jest.advanceTimersByTime(1)
+    expect(sparkAllowanceSync('primary')?.state).toBe('stale')
+    await accountHears(lastInstance(), SdkEvent_Tags.Synced)
+    expect(sparkAllowanceSync('primary')?.state).toBe('synced')
+  })
+
+  test('with no second account open, it changes nothing there and throws nothing', () => {
+    expect(() => sparkNoteResumed()).not.toThrow()
+    expect(sparkAllowanceSync('primary')).toBeNull()
+    expect(sparkSyncState()).toBe('waiting')
+  })
+
+  test('a Synced whose failure read is out across the return does not count', async () => {
+    await sparkOpenAllowanceAccount('primary', 'read')
+    fakeClock()
+    const instance = lastInstance()
+    const read = deferred<{ identityPubkey: string; lastSyncError: undefined }>()
+    instance.getInfo.mockReturnValueOnce(read.promise)
+    const hearing = accountHears(instance, SdkEvent_Tags.Synced)
+    jest.advanceTimersByTime(1_000)
+    sparkNoteResumed()
+    read.resolve({ identityPubkey: ID2, lastSyncError: undefined })
+    await hearing
+    expect(sparkAllowanceSync('primary')?.state).toBe('waiting')
+  })
+})

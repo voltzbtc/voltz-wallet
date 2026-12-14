@@ -294,8 +294,10 @@ export function onSparkRecoverableFunds(cb: () => void): () => void {
 // The app came back from the background. The live connection kept its record through the
 // suspension, and the figure its database holds can predate it until the SDK syncs again, so it
 // counts as unsynced and waits SYNC_WAIT_MS afresh, as at connect; the next Synced marks it again.
-// Only the live connection is touched: a replaced one is no screen's source.
+// Only the live connection and the second account open beside it are touched: a replaced one is no
+// screen's source.
 export function sparkNoteResumed(): void {
+  allowanceResumed()
   const connection = live
   if (!connection) {
     return
@@ -1270,6 +1272,7 @@ async function heardOnAllowance(connection: AllowanceConnection, event: SdkEvent
   if (event.tag !== SdkEvent_Tags.Synced) {
     return
   }
+  const wait = connection.openedAt
   let failed: boolean
   try {
     failed = (await connection.sdk.getInfo({ ensureSynced: false })).lastSyncError !== undefined
@@ -1281,8 +1284,23 @@ async function heardOnAllowance(connection: AllowanceConnection, event: SdkEvent
     connection.openedAt = Date.now() - ALLOWANCE_SYNC_WAIT_MS
     return
   }
+  // A return from the background while the read was out moves the wait, and this event then speaks for
+  // the wait before it.
+  if (connection.openedAt !== wait) {
+    return
+  }
   connection.synced = true
   connection.lastSyncedAt = Date.now()
+}
+
+// The second account's database can hold a figure from before a suspension, as the live connection's
+// can, so it counts as unsynced and waits ALLOWANCE_SYNC_WAIT_MS afresh until its own next Synced.
+function allowanceResumed(): void {
+  const connection = allowanceLive
+  if (connection) {
+    connection.synced = false
+    connection.openedAt = Date.now()
+  }
 }
 
 // Opens the second account of `walletId`, or keeps the one open for it, and proves it is that account
