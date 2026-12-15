@@ -77,15 +77,25 @@ test('a render or a size on the same side keeps the group and its children', () 
 const TURNS_NO_VIEW = [
   // The height of a row and the lines of its name; the row's two sides are a FigureRow.
   'src/components/AssetList.tsx',
+  // The name and the value are children of a Fragment beside and of a View stacked, two component
+  // types, which React never keeps across the turn. The row itself stays a row.
+  'src/components/MenuRow.tsx',
+  // The lines of the label inside a FigureRow, and the height its skeleton takes.
+  'src/components/PriceCard.tsx',
   // The height of the band and what it draws inside a FigureRow.
   'src/components/PriceStrip.tsx',
   // The lines of a value inside a FigureRow.
   'src/components/TransactionDetailSheet.tsx',
+  // The height of the price card's skeleton.
+  'src/screens/AssetDetailScreen.tsx',
   // Which of the footer's answer and summary comes first. Both stay in one column and neither takes a
   // flex, and a new mount would read the answer out again.
   'src/screens/BatchScreen.tsx',
   // The limits line is a Row or a View, two component types, which React never keeps across the turn.
   'src/screens/ConvertSpark.tsx',
+  // The width of a word's cell, by its minimum. Both sides name one basis, and the fields stay mounted
+  // for the word and the focus they hold.
+  'src/screens/ImportScreen.tsx',
 ]
 
 test('every reader of useSideBySide turns its group with Regroup, or is named as turning none', () => {
