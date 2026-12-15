@@ -222,7 +222,7 @@ describe("the charge screen's keys (T9)", () => {
     )
     expect(at(load('pt-BR'), 'allowance.charge.prepareFailed')).toBe('Não deu para preparar a cobrança. Nada foi cobrado.')
     expect(at(load('en-US'), 'allowance.charge.checking')).toBe(
-      "Checking. The charge was sent and isn't confirmed yet. The app checks on its own.",
+      "Checking. The charge isn't confirmed yet. The app checks on its own.",
     )
     expect(at(load('en-US'), 'allowance.charge.invalid')).toBe('This authorization is no longer valid.')
     expect(at(load('en-GB'), 'allowance.charge.invalid')).toBe('This authorisation is no longer valid.')
