@@ -75,7 +75,7 @@ alive waits like any receive (`receiverFreeOfExit`).
 - **Outcomes.** `Completed` is Received. `PreparedPullStale` proves the operator never took the
   charge, and on a resume it is the only answer that says Not charged. On the first call a refusal that
   nothing later changes (not enabled, not found, revoked, expired, recipient not allowed, over the per
-  charge limit) ends it with its reason, and those words say nothing was charged. Every other answer, a retried call's refusals included, leaves
+  charge limit) ends it with its reason. Every other answer, a retried call's refusals included, leaves
   the record and the screen on Checking, since the operator can still land the charge.
 - **The deadline.** A record may be given up on at its `expiryTime` plus 600 seconds (the SDK's rule for
   preparing again) plus 120 seconds for the phone's clock. It has passed only when the wall clock is past
