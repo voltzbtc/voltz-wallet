@@ -926,8 +926,8 @@ export function balanceCard(answer: Account2Answer<AllowanceBalance> | 'inFlight
 // --- The payer's new authorization, its form (T3), review and authorize run (T4), and move (T6) ---
 
 // The read of the wallet's own two Spark addresses the form waits on (sparkOwnAllowanceAddresses),
-// `inFlight` while it is out.
-export type OwnAddressRead = 'inFlight' | Account2Answer<{ addresses: string[] }>
+// `inFlight` while it is out, and `walletUnread` while the registry cannot say which wallet's to read.
+export type OwnAddressRead = 'inFlight' | 'walletUnread' | Account2Answer<{ addresses: string[] }>
 
 // What the form shows and whether Revisar goes. `draft` is set only when it does. `checking` while the
 // own addresses are out, so Revisar waits without an error. `notice` is the line under Revisar.
@@ -951,6 +951,9 @@ export function formState(form: AllowanceForm, own: OwnAddressRead, nowMs: numbe
   if (!errors.who) {
     if (own === 'inFlight') {
       checking = true
+    } else if (own === 'walletUnread') {
+      // A local read that failed; connection words would point at the wrong thing to fix.
+      errors.who = { key: 'allowance.err.walletUnread' }
     } else if (own.kind === 'read') {
       const refused = refuseSpender(form.who, own.addresses)
       if (refused) {

@@ -205,11 +205,25 @@ describe('T3 waits for the own addresses before Revisar', () => {
     const tree = await render()
     await fill(tree)
     expect(ownRead).not.toHaveBeenCalled()
-    expect(texts(tree)).toContain(t('allowance.err.offline'))
+    expect(texts(tree)).toContain(t('allowance.err.walletUnread'))
+    expect(texts(tree)).not.toContain(t('allowance.err.offline'))
     expect(reviewButton(tree).props.disabled).toBe(true)
     await pressReview(tree)
     expect(exitHoldOnSigner).not.toHaveBeenCalled()
     expect(mockNavigate).not.toHaveBeenCalled()
+  })
+
+  test('an unread registry is asked again once the wallet can answer, and the hold lifts', async () => {
+    jest.mocked(getActiveWalletId).mockRejectedValueOnce(new Error('registry unreadable'))
+    const tree = await render()
+    await fill(tree)
+    expect(texts(tree)).toContain(t('allowance.err.walletUnread'))
+    ReactTestRenderer.act(() => mockSynced.forEach(cb => cb()))
+    await settle()
+    expect(ownRead).toHaveBeenCalledWith('wallet-a')
+    expect(texts(tree)).not.toContain(t('allowance.err.walletUnread'))
+    await answer(OWN_ANSWER)
+    expect(reviewButton(tree).props.disabled).toBe(false)
   })
 
   test('a read that answered is not made again on a sync', async () => {

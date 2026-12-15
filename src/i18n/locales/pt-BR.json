@@ -1717,6 +1717,7 @@
       "retry": "Tentar de novo",
       "exitHeld": "Esta carteira está numa saída de emergência.",
       "notReady": "Não deu para preparar o saldo para cobranças. Nada foi autorizado. Tente de novo.",
+      "walletUnread": "Não deu para ler qual carteira está aberta. A autorização espera até dar para ler.",
       "clock": "O relógio do celular está diferente do da rede. Deixe a data e a hora automáticas e tente de novo.",
       "notEnabled": "As cobranças autorizadas não estão disponíveis na rede agora. Cancelar continua funcionando.",
       "offline": "Sem conexão."

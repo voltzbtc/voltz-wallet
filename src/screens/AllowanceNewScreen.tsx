@@ -61,30 +61,45 @@ export function AllowanceNewScreen(): React.JSX.Element {
   const alive = useRef(true)
   const ownSeq = useRef(0)
   const ownRef = useRef<OwnAddressRead>('inFlight')
+  const walletSeq = useRef(0)
   const opening = useRef(false)
 
-  useEffect(() => {
-    alive.current = true
-    // A registry that cannot be read names no wallet, and in a decoy session the primary is not this
-    // session's, so the failure reads as a failed read of the own addresses, which holds Revisar,
-    // instead of falling back to PRIMARY_ID (I15).
+  // A registry that cannot be read names no wallet, and in a decoy session the primary is not this
+  // session's, so the failure holds Revisar as `walletUnread` instead of falling back to PRIMARY_ID
+  // (I15). Only the latest ask may answer.
+  const resolveWallet = useCallback(() => {
+    const mine = ++walletSeq.current
     getActiveWalletId().then(
       id => {
-        if (alive.current) {
+        if (alive.current && mine === walletSeq.current) {
           setWalletId(id ?? PRIMARY_ID)
         }
       },
-      (cause: unknown) => {
-        if (alive.current) {
-          ownRef.current = { kind: 'failed', cause }
-          setOwn(ownRef.current)
+      () => {
+        if (alive.current && mine === walletSeq.current) {
+          ownRef.current = 'walletUnread'
+          setOwn('walletUnread')
         }
       },
     )
+  }, [])
+
+  useEffect(() => {
+    alive.current = true
+    resolveWallet()
     return () => {
       alive.current = false
     }
-  }, [])
+  }, [resolveWallet])
+
+  // An unread registry is asked again when a wallet connects or syncs, so the hold lifts without leaving
+  // the form.
+  useEffect(() => {
+    if (own !== 'walletUnread') {
+      return
+    }
+    return onWalletReady(resolveWallet)
+  }, [own, resolveWallet])
 
   const readOwn = useCallback((wallet: string) => {
     const seq = ++ownSeq.current
@@ -107,7 +122,7 @@ export function AllowanceNewScreen(): React.JSX.Element {
     readOwn(walletId)
     return onWalletReady(() => {
       const current = ownRef.current
-      if (current !== 'inFlight' && current.kind !== 'read') {
+      if (typeof current !== 'string' && current.kind !== 'read') {
         readOwn(walletId)
       }
     })

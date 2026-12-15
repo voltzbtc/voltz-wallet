@@ -97,6 +97,15 @@ describe('the form: what lets Revisar go (T3)', () => {
     expect(state.checking).toBe(false)
   })
 
+  test('an unread registry holds Revisar with its own words, never the connection ones (I15)', () => {
+    expect(formState(form(), 'walletUnread', NOW_MS)).toEqual({
+      errors: { who: { key: 'allowance.err.walletUnread' } },
+      checking: false,
+      notice: null,
+      draft: null,
+    })
+  })
+
   test("the wallet's own address, either account's, is refused once the read answered", () => {
     for (const mine of OWN) {
       const state = formState(form({ who: mine }), ownRead, NOW_MS)
