@@ -154,6 +154,21 @@ restart the read counts what the wallet last synced, and the ledger covers this 
 
 `__tests__/streetGateSource.test.ts` fails on a new SDK spend call in `spark.ts` outside these.
 
+## Authorized charges
+
+- **Creating an authorization** is a spend of its total. `sparkCreateAllowance` passes the gate with
+  `{ kind: 'token', baseUnits: maxTotal }`, so above the limit it needs an approval made for that request,
+  the ledger notes the total before the call, and a ledger that does not write creates nothing. A total
+  past `Number.MAX_SAFE_INTEGER` base units is refused, since the value would lose precision.
+- **Adding to the balance for charges** moves the wallet's own dollars to its second account and is not
+  noted in the ledger. It leaves the history's 24 hour sum only through `allowanceLegs.ts`, which keeps
+  the payment id and transfer hash of each Add for 48 hours, written once `sendPayment` answered; `streetHistory`
+  drops those sends as it drops a conversion leg. The file only ever lowers the
+  sum, so a file that is missing, torn or refused, an Add whose end is unknown, and an Add made on another
+  device all count. `sparkAddToAllowance` is the one exception to the gate besides the conversion legs.
+- **Moving back to the wallet** is signed on account 2, never appears among the main account's sends, and
+  counts for nothing.
+
 ## The exit
 
 While the protection is on, an exit always asks, whatever the limit. `startExit` takes an

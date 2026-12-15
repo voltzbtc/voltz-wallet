@@ -457,3 +457,26 @@ language uses. See [docs/i18n.md](i18n.md).
 
 Metro caches the transformed module, so after editing
 `.env` restart it with `npm start -- --reset-cache`, or the app keeps the old value.
+
+## 44. A charge of unknown outcome is never prepared again before its deadline
+
+Charging an authorization is a
+pull the operator takes from the payer's balance. Sent again with the same prepared answer, byte for
+byte, it is charged once, so a resume is safe. A new `preparePullPayment` for the same payer and token
+is a different pull and can be charged beside the first. So `sparkCharge` writes the whole answer to
+`pullInDoubt.ts` before the call, a write that fails sends nothing, and every resume sends the stored
+record. While a pair has a record, or the file cannot be read, that pair is not prepared again.
+
+Only two things end a record. `PreparedPullStale` proves the operator never took the pull. Otherwise the
+deadline does (`expiryTime` plus the SDK's 600 seconds plus 120 for the phone's clock), read on the wall
+clock and, in the boot that prepared it, on the boot clock too, so setting the clock forward does not
+shorten it. After the deadline an answered call with no end is the final "Couldn't confirm", and Start
+over is offered there and nowhere earlier. The words never say Not charged without `PreparedPullStale`,
+since a refusal on a resume proves nothing about the first call.
+
+The cases behind it: a refusal on a resume (the feature switch is checked before the stored transaction is
+looked up, and a grant revoked after the first call is refused at signing) read as "not charged" would
+let a second charge through; a clock refusal tested before `PreparedPullStale` hid a proof of not
+charged; and a second `pullPayment` on one answer at the same time is held to one call in flight per wallet.
+`__tests__/sparkPull.test.ts`, `__tests__/pullDeadline.test.ts` and `__tests__/allowance.test.ts` hold it.
+See [docs/allowances.md](allowances.md).

@@ -105,6 +105,21 @@ An address registered before the exit and the deposit address are served by othe
 payments the app cannot stop, and the SDK still claims a deposit on its own when the claim's fee fits
 its ceiling. With the optimizer and the stable balance off those add leaves and spend none.
 
+## Authorized charges while an exit is alive
+
+A wallet whose exit is alive, or whose plan cannot be read, refuses what could spend a leaf or add a way to
+receive, and keeps the one thing that only lowers risk (`exitHold.ts`, read inside `spark.ts` before the SDK
+and again before the last call).
+
+- **Refused with `SpendHeldByExit`.** Creating an authorization and adding to the balance for charges,
+  before account 2 opens, so a held attempt writes no setting and notes nothing in the street ledger.
+- **Refused with `ReceiveHeldByExit`.** Moving back to the wallet, preparing a charge, sending one, resuming
+  one in doubt (its record stays and `pullPayment` is not called), and showing the wallet's Spark address
+  for others to authorize.
+- **Not held.** Cancelling an authorization still reaches `revokeTokenAllowance`, and the list, the balance
+  and the activity are read as before. The screen says creating and adding wait until the exit ends and that
+  cancelling still works.
+
 ## What the SDK spends on its own while an exit is alive
 
 The SDK swaps leaves on its own after any payment, sent or received (guide/optimize.html: it "triggers

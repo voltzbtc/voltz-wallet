@@ -258,6 +258,10 @@ before changing the code a trap names, and change both files together.
     language uses. [i18n](docs/i18n.md)
 43. **`.env` is compiled into the bundle.** After editing it, restart Metro with `npm start --
     --reset-cache`.
+44. **A charge of unknown outcome is never prepared again before its deadline.** A pull sent again with
+    the same prepared answer charges once, a new prepare for the same payer and token can charge twice.
+    `pullInDoubt.ts` holds the whole answer on disk before `pullPayment`, and only `PreparedPullStale`
+    or a passed deadline frees the pair. [allowances](docs/allowances.md)
 
 ## Tests
 
@@ -299,6 +303,8 @@ Checks to run before a pull request are in [CONTRIBUTING.md](CONTRIBUTING.md).
   the doubt that is never retried
 - [docs/merchant-mode.md](docs/merchant-mode.md), charge mode at a counter, when it says Paid and how
   it is left
+- [docs/allowances.md](docs/allowances.md), authorized charges, the balance for charges in a second account,
+  and the charge whose outcome is unknown
 - [docs/store-bridge.md](docs/store-bridge.md), the App Store and Google Play bridge and its tests
 - [docs/data-deletion.md](docs/data-deletion.md), deleting a wallet's data at Voltz and the mark that holds it
 - [docs/emergency-exit.md](docs/emergency-exit.md), moving funds on-chain without the operators
