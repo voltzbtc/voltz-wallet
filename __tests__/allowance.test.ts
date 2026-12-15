@@ -775,10 +775,8 @@ describe('what a pull proves', () => {
   // D2. A phone more than 60 s ahead passes the prepare and is refused at the pull, so the outcome names
   // the clock on any call, and past the deadline too, for the person to set it right.
   test.each([
-    ['a clock refusal', tupleError('SparkError', 'timestamp too far in the future')],
     ['a permission refusal for the clock', allowanceError(ALLOWANCE_REASON.NotSpendable, 'request is too old')],
     ['a terminal refusal for the clock', allowanceError(ALLOWANCE_REASON.Revoked, 'timestamp too old')],
-    ['the operator refusing a timestamp without the stale reason', tupleError('SparkError', 'OutOfRange: client created timestamp too old: 1765000000')],
   ])('%s keeps checking with the clock, then is final with it', (_name, error) => {
     const reasonKey = 'allowance.err.clock'
     expect(everyCall({ error })).toEqual([
@@ -789,18 +787,35 @@ describe('what a pull proves', () => {
     ])
   })
 
+  // D-p. Clock words under SparkError are not a classed answer, so they keep the pair checking past the
+  // deadline too, still naming the clock.
+  test.each([
+    ['a clock refusal', tupleError('SparkError', 'timestamp too far in the future')],
+    ['the operator refusing a timestamp without the stale reason', tupleError('SparkError', 'OutOfRange: client created timestamp too old: 1765000000')],
+  ])('%s under SparkError keeps checking with the clock, on any call', (_name, error) => {
+    expect(everyCall({ error })).toEqual(Array(4).fill({ kind: 'checking', reasonKey: 'allowance.err.clock' }))
+  })
+
   test.each([
     ['Pending', { status: 'pending' }],
     ['a failed status', { status: 'failed' }],
-    ['a Spark error', { error: tupleError('SparkError', 'internal') }],
-    ['a network error', { error: tupleError('NetworkError', 'connection reset') }],
-    ['no answer', { error: new Error('timed out') }],
     ['a reason this build does not know', { error: allowanceError(99) }],
-  ] as [string, PullAnswer][])('%s keeps checking before the deadline and is final after, never not charged', (_name, answer) => {
+  ] as [string, PullAnswer][])('%s, an answer of the operator, keeps checking before the deadline and is final after, never not charged', (_name, answer) => {
     // Nothing the operator said is worth naming, so no reason rides along.
     expect(everyCall(answer)).toStrictEqual([{ kind: 'checking' }, { kind: 'lapsed' }, { kind: 'checking' }, { kind: 'lapsed' }])
     expect(pullOutcomeKey({ kind: 'checking' })).toBe('allowance.charge.checking')
     expect(pullOutcomeKey({ kind: 'lapsed' })).toBe('allowance.charge.lapsed')
+  })
+
+  // D-p. The SDK reports a transport failure as SparkError, the tag it also gives an operator answer it
+  // did not class, so none of these proves the call reached the operator. Past the deadline the first pull
+  // may have landed where History cannot show it yet, and Start over would charge the payer twice.
+  test.each([
+    ['a Spark error', { error: tupleError('SparkError', 'internal') }],
+    ['a network error', { error: tupleError('NetworkError', 'connection reset') }],
+    ['no answer', { error: new Error('timed out') }],
+  ] as [string, PullAnswer][])('%s keeps checking before and after the deadline, on any call', (_name, answer) => {
+    expect(everyCall(answer)).toStrictEqual(Array(4).fill({ kind: 'checking' }))
   })
 
   test('the words of an open outcome stay checking or lapsed whatever reason it carries', () => {

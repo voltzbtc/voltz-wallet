@@ -7,8 +7,9 @@ import { EXPIRY, MAIN_ADDRESS, addressOf, main, startAllowances, stopAllowances 
 // A charge in doubt holds its pair until its deadline, expiryTime plus the operator's ten minutes and a
 // margin for the clocks, has passed on both clocks: the wall clock, and in the boot the charge was
 // prepared in, the boot clock counted from the prepare, so a wall clock set forward ends nothing early. In another boot, or with
-// the boot clock unreadable, the wall clock decides. Past the deadline a call without an outcome is
-// final (lapsed) and the person may start over; before it nothing takes the record away (I24).
+// the boot clock unreadable, the wall clock decides. Past the deadline a call the operator answers without
+// an end is final (lapsed) and the person may start over; a call with no answer keeps checking, and before
+// the deadline nothing takes the record away (I24).
 
 jest.mock('../src/config', () => ({
   getBreezSparkApiKey: () => 'test-spark-api-key',
@@ -109,6 +110,18 @@ async function resumedWithoutAnswer() {
   return resumed.charges.map(charge => charge.outcome)
 }
 
+// A resume the operator answers without an end: the pull is still pending.
+async function resumedAnswered() {
+  main.pullPayment.mockClear()
+  main.pullPayment.mockResolvedValueOnce({ txHash: 'pull_tx_1', status: 1, payment: undefined })
+  const resumed = await sparkResumeCharge('primary')
+  expect(main.pullPayment).toHaveBeenCalledTimes(1)
+  if (resumed.kind !== 'read') {
+    throw new Error('torn')
+  }
+  return resumed.charges.map(charge => charge.outcome)
+}
+
 beforeEach(async () => {
   installKeychainStore()
   await startAllowances()
@@ -127,10 +140,27 @@ afterEach(async () => {
   await stopAllowances()
 })
 
-it('(a) past the deadline a call without outcome is made once, is lapsed, and keeps the record', async () => {
+it('(a) past the deadline a call is made once per resume, is lapsed only on an answer, and keeps the record', async () => {
   const record = await chargedWithoutAnswer(P)
   wait(TO_DEADLINE_MS + 1)
-  expect(await resumedWithoutAnswer()).toEqual([{ kind: 'lapsed' }])
+  expect(await resumedWithoutAnswer()).toEqual([{ kind: 'checking' }])
+  expect(await records()).toEqual([record])
+  expect(await resumedAnswered()).toEqual([{ kind: 'lapsed' }])
+  expect(await records()).toEqual([record])
+})
+
+// D-p. A TokenAllowance refusal is the operator's own answer, so past the deadline it ends the wait.
+it('(a2) past the deadline a permission refusal on a resume is lapsed and keeps the record', async () => {
+  const record = await chargedWithoutAnswer(P)
+  wait(TO_DEADLINE_MS + 1)
+  main.pullPayment.mockClear()
+  main.pullPayment.mockRejectedValueOnce({
+    tag: 'TokenAllowance',
+    inner: { reason: 6, details: 'over the total limit', docsUrl: '' },
+    message: 'Token allowance error: over the total limit',
+  })
+  const resumed = await sparkResumeCharge('primary')
+  expect(resumed).toEqual({ kind: 'read', charges: [{ record, outcome: { kind: 'lapsed' } }] })
   expect(await records()).toEqual([record])
 })
 
@@ -164,11 +194,12 @@ it('(d) a wall clock set past the deadline in the same boot is not lapsed while 
   expect(await records()).toEqual([record])
 })
 
-it('(e) in another boot a wall clock past the deadline makes a call without outcome lapsed', async () => {
+it('(e) in another boot a wall clock past the deadline makes an answered call lapsed', async () => {
   const record = await chargedWithoutAnswer(P)
   wait(TO_DEADLINE_MS + 1, { boot: false })
   device.reboot(30_000)
-  expect(await resumedWithoutAnswer()).toEqual([{ kind: 'lapsed' }])
+  expect(await resumedWithoutAnswer()).toEqual([{ kind: 'checking' }])
+  expect(await resumedAnswered()).toEqual([{ kind: 'lapsed' }])
   expect(await sparkStartChargeOver('primary', record)).toBe(true)
   expect(await records()).toEqual([])
 })
@@ -226,6 +257,7 @@ it('with the boot clock unreadable now, the wall clock decides', async () => {
   expect(await resumedWithoutAnswer()).toEqual([{ kind: 'checking' }])
   expect(await sparkStartChargeOver('primary', record)).toBe(false)
   wait(2_000, { boot: false })
-  expect(await resumedWithoutAnswer()).toEqual([{ kind: 'lapsed' }])
+  expect(await resumedWithoutAnswer()).toEqual([{ kind: 'checking' }])
+  expect(await resumedAnswered()).toEqual([{ kind: 'lapsed' }])
   expect(await sparkStartChargeOver('primary', record)).toBe(true)
 })

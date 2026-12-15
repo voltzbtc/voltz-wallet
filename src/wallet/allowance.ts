@@ -587,8 +587,15 @@ const TERMINAL_PULL_REASONS: ReadonlySet<number> = new Set([
   ALLOWANCE_REASON.OverPerPaymentLimit,
 ])
 
-function stillOpen(deadlinePassed: boolean, reasonKey: string | undefined): PullOutcome {
-  const kind = deadlinePassed ? 'lapsed' : 'checking'
+// Whether a call heard from the operator: a returned status, or a refusal the SDK classed as an allowance
+// one. The SDK turns a transport failure into SparkError (error.rs, From<SparkWalletError>), the tag it
+// also gives an operator answer it did not class, so no other error proves the call reached the operator.
+function operatorAnswered(answer: PullAnswer): boolean {
+  return 'status' in answer || isTagged(answer.error, 'TokenAllowance')
+}
+
+function stillOpen(final: boolean, reasonKey: string | undefined): PullOutcome {
+  const kind = final ? 'lapsed' : 'checking'
   return reasonKey === undefined ? { kind } : { kind, reasonKey }
 }
 
@@ -602,24 +609,27 @@ function stillOpen(deadlinePassed: boolean, reasonKey: string | undefined): Pull
  * since the operator's retry can still land the pull. On a resume no refusal proves anything about the
  * earlier call, since the operator checks its feature switch before looking the transaction up, treats
  * an expired but executable transfer as new, and refuses a grant revoked after the first call at signing
- * time. Past the deadline an open outcome is final without ever saying nothing was charged.
+ * time. Past the deadline an open outcome is final, without ever saying nothing was charged, only when
+ * the operator answered the call; with no connection the first pull may have landed and History may not
+ * show it yet, so the charge keeps checking and Start over stays away.
  */
 export function classifyPullOutcome(answer: PullAnswer, call: PullCall, deadlinePassed: boolean): PullOutcome {
+  const final = deadlinePassed && operatorAnswered(answer)
   if ('status' in answer) {
-    return answer.status === 'completed' ? { kind: 'received' } : stillOpen(deadlinePassed, undefined)
+    return answer.status === 'completed' ? { kind: 'received' } : stillOpen(final, undefined)
   }
   const reason = allowanceReason(answer.error)
   if (reason === ALLOWANCE_REASON.PreparedPullStale) {
     return { kind: 'notCharged' }
   }
   if (isClockError(answer.error)) {
-    return stillOpen(deadlinePassed, allowanceErrorKey('prepare', answer.error))
+    return stillOpen(final, allowanceErrorKey('prepare', answer.error))
   }
   if (reason === null || call === 'resume') {
-    return stillOpen(deadlinePassed, undefined)
+    return stillOpen(final, undefined)
   }
   const key = allowanceErrorKey('prepare', answer.error)
-  return TERMINAL_PULL_REASONS.has(reason) ? { kind: 'refused', key } : stillOpen(deadlinePassed, key)
+  return TERMINAL_PULL_REASONS.has(reason) ? { kind: 'refused', key } : stillOpen(final, key)
 }
 
 /** The words for a pull outcome. */

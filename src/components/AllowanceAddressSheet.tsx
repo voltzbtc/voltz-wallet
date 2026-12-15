@@ -139,7 +139,7 @@ export function AllowanceAddressSheet({ walletId, visible, onClose }: Props): Re
       <Txt role="subheading">{t('allowance.address.title')}</Txt>
       {shown.kind === 'held' ? (
         <Notice>
-          <Txt role="body">{t('allowance.err.exitHeld')}</Txt>
+          {shown.hold === 'exit' && <Txt role="body">{t('allowance.err.exitHeld')}</Txt>}
           <Txt role="body">
             {t(shown.hold === 'exit' ? 'allowance.address.exitHeld' : 'emergencyExit.receiveHeldUnread')}
           </Txt>

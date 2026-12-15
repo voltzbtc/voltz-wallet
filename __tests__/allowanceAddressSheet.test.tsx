@@ -164,10 +164,12 @@ describe('an exit under way hides the address', () => {
     expect(button(tree, SHARE)).toBeUndefined()
   })
 
-  test('an exit plan that cannot be read names that', async () => {
+  // An unread plan is not an exit known to be under way, so the sheet does not say there is one.
+  test('an exit plan that cannot be read names that alone', async () => {
     hold.mockResolvedValue('unread')
     const tree = await open()
     expect(texts(tree)).toContain(i18n.t('emergencyExit.receiveHeldUnread'))
+    expect(texts(tree)).not.toContain(i18n.t('allowance.err.exitHeld'))
     expect(qrs(tree)).toEqual([])
   })
 

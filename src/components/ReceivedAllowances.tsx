@@ -279,7 +279,7 @@ export function ReceivedAllowances({ walletId, onCharge, onHistory }: Props): Re
     <View style={styles.body}>
       {hold !== null && hold !== 'none' && (
         <Notice>
-          <Txt role="body">{t('allowance.err.exitHeld')}</Txt>
+          {hold === 'exit' && <Txt role="body">{t('allowance.err.exitHeld')}</Txt>}
           <Txt role="body">
             {t(hold === 'exit' ? 'allowance.received.exitHeld' : 'emergencyExit.receiveHeldUnread')}
           </Txt>

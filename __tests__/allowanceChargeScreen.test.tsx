@@ -327,10 +327,12 @@ describe('Charge waits for the records and the exit hold', () => {
     expect(charges(tree)).toEqual([false, false])
   })
 
-  test('an exit plan that cannot be read holds every row and names that', async () => {
+  // An unread plan is not an exit known to be under way, so the screen does not say there is one.
+  test('an exit plan that cannot be read holds every row and names that alone', async () => {
     hold.mockResolvedValue('unread')
     const tree = await openReceived()
     expect(texts(tree)).toContain(say('emergencyExit.receiveHeldUnread'))
+    expect(texts(tree)).not.toContain(say('allowance.err.exitHeld'))
     expect(charges(tree)).toEqual([false, false])
   })
 })
@@ -351,6 +353,18 @@ describe('a charge in doubt holds only its own pair (D-d)', () => {
     expect(texts(tree)).toContain(say('allowance.received.inDoubt', { amount: usdbFigure(USDB(2.1)) }))
     expect(texts(tree)).not.toContain(START_OVER)
     expect(charges(tree)).toEqual([false, true])
+  })
+
+  // D-p. A resume with no operator answer past the deadline comes back checking, and the first pull may
+  // still have landed, so the row stays in doubt without Start over.
+  test('past its deadline with a resume that comes back checking it stays in doubt, with no Start over (D-p)', async () => {
+    const record = recordOf(HOUSE, USDB(3), PAST)
+    records.mockResolvedValue({ kind: 'read', records: [record] })
+    resume.mockResolvedValue({ kind: 'read', charges: [{ record, outcome: { kind: 'checking' } }] })
+    const tree = await openReceived()
+    expect(texts(tree)).toContain(say('allowance.received.inDoubt', { amount: usdbFigure(USDB(3)) }))
+    expect(texts(tree)).not.toContain(START_OVER)
+    expect(charges(tree)).toEqual([true, false])
   })
 
   test('lapsed: past its deadline and answered so, its row alone offers History and Start over', async () => {
@@ -679,6 +693,12 @@ describe('T9 holds the charge for an exit or a pair already in doubt', () => {
     expect(texts(waiting)).toContain(say('allowance.received.inDoubt', { amount: usdbFigure(USDB(1.5)) }))
     expect(texts(waiting)).not.toContain(say('allowance.received.lapsed', { amount: usdbFigure(USDB(1.5)) }))
     expect(canCharge(waiting)).toBe(false)
+
+    resume.mockResolvedValue({ kind: 'read', charges: [{ record: late, outcome: { kind: 'checking', reasonKey: 'allowance.err.clock' } }] })
+    const unanswered = await openCharge()
+    expect(texts(unanswered)).toContain(say('allowance.received.inDoubt', { amount: usdbFigure(USDB(1.5)) }))
+    expect(texts(unanswered)).not.toContain(START_OVER)
+    expect(canCharge(unanswered)).toBe(false)
 
     resume.mockResolvedValue({ kind: 'read', charges: [{ record: late, outcome: { kind: 'lapsed' } }] })
     const lapsed = await openCharge()
