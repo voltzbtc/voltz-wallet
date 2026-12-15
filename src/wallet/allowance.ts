@@ -1243,9 +1243,10 @@ export function moveSheet(input: MoveSheetInput): MoveSheet {
   const figure = loading || typeof source === 'string' ? null : source
   const sameWallet = input.connectedWalletId === input.walletId
   const free = run.step === 'idle' || (run.step === 'answered' && run.outcome === 'refused')
-  // Only what the figure shows can move (Figma C7i). Without a figure the move still goes, and the
-  // operator refuses an amount the account does not hold.
-  const over = figure !== null && input.amount !== null && input.amount > figure.units
+  // Only what a synced figure shows can move (Figma C7i). A stale figure can sit below what the account
+  // holds, so it never holds the button; without a synced figure the move still goes, and the operator
+  // refuses an amount the account does not hold.
+  const over = figure !== null && figure.sync === 'synced' && input.amount !== null && input.amount > figure.units
   return {
     loading,
     available: figure ? figure.units : null,

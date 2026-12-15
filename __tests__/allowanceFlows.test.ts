@@ -498,9 +498,14 @@ describe('the move sheet (T6, D-d)', () => {
   test('an amount past the figure is over it and keeps the button off (Figma C7i)', () => {
     expect(moveSheet(input({ amount: USDB(30) + 1n }))).toMatchObject({ over: true, enabled: false })
     expect(moveSheet(input({ amount: USDB(30) }))).toMatchObject({ over: false, enabled: true })
+  })
+
+  test('a stale figure, which can sit below what the account holds, never holds an amount past it', () => {
     expect(moveSheet(input({ source: { units: USDB(30), sync: 'stale' }, amount: USDB(31) }))).toMatchObject({
-      over: true,
-      enabled: false,
+      stale: true,
+      over: false,
+      all: null,
+      enabled: true,
     })
   })
 
