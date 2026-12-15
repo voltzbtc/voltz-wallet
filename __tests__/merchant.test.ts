@@ -1,5 +1,6 @@
 import {
   CHARGE_EXPIRY_SECS,
+  MAX_CHARGE_SATS,
   MAX_INTEGER_DIGITS,
   MAX_WATCHED,
   WATCH_AFTER_EXPIRY_MS,
@@ -10,6 +11,7 @@ import {
   msLeft,
   newCharge,
   pressKey,
+  typedSats,
   typedValue,
   watchedSince,
   type Charge,
@@ -23,8 +25,8 @@ const JPY: ChargeUnit = { kind: 'fiat', currency: 'JPY' }
 const KWD: ChargeUnit = { kind: 'fiat', currency: 'KWD' }
 const SATS: ChargeUnit = { kind: 'sats' }
 
-const typeKeys = (keys: KeypadKey[], unit: ChargeUnit, from = ''): string =>
-  keys.reduce((typed, key) => pressKey(typed, key, unit), from)
+const typeKeys = (keys: KeypadKey[], unit: ChargeUnit, from = '', rate: number | null = null): string =>
+  keys.reduce((typed, key) => pressKey(typed, key, unit, rate), from)
 
 describe('the keypad', () => {
   test('types digits and one decimal mark, as many decimals as the currency takes', () => {
@@ -61,6 +63,54 @@ describe('the keypad', () => {
     expect(typedValue('')).toBe(0)
     expect(typedValue('21.')).toBe(21)
     expect(typedValue('0.05')).toBe(0.05)
+  })
+})
+
+// One sat per unit of currency keeps the figures readable: a typed amount is its own count of sats.
+const ONE_SAT = 100_000_000
+
+describe('the most a charge takes', () => {
+  test('is the largest amount the keypad types in sats', () => {
+    const nines = Array.from({ length: MAX_INTEGER_DIGITS + 3 }, () => '9' as KeypadKey)
+    expect(Number(typeKeys(nines, SATS))).toBe(MAX_CHARGE_SATS)
+    expect(chargeSats(typeKeys(nines, SATS), SATS, null)).toBe(MAX_CHARGE_SATS)
+  })
+
+  test('is charged itself, and one sat more is not, in either unit', () => {
+    expect(chargeSats(`${MAX_CHARGE_SATS}`, BRL, ONE_SAT)).toBe(MAX_CHARGE_SATS)
+    expect(chargeSats(`${MAX_CHARGE_SATS + 1}`, BRL, ONE_SAT)).toBeNull()
+    expect(chargeSats(`${MAX_CHARGE_SATS}`, SATS, null)).toBe(MAX_CHARGE_SATS)
+    expect(chargeSats(`${MAX_CHARGE_SATS + 1}`, SATS, null)).toBeNull()
+  })
+
+  test('refuses the digit that would pass it at a known rate, and leaves the amount as it was', () => {
+    // Ten sats per unit, so the ceiling falls one digit before the keypad's own.
+    const rate = ONE_SAT / 10
+    expect(typeKeys(['9'], BRL, '99999999', rate)).toBe('99999999')
+    expect(typeKeys(['decimal', '9'], BRL, '99999999', rate)).toBe('99999999.9')
+    // Half a sat over rounds up past it.
+    expect(typeKeys(['decimal', '9', '5'], BRL, '99999999', rate)).toBe('99999999.9')
+    expect(typeKeys(['1', 'decimal', '5'], BRL, '2', rate)).toBe('21.5')
+  })
+
+  test('holds no key before a rate is known, beyond the digits the keypad takes', () => {
+    const nines = Array.from({ length: MAX_INTEGER_DIGITS + 3 }, () => '9' as KeypadKey)
+    expect(typeKeys(nines, BRL)).toBe('9'.repeat(MAX_INTEGER_DIGITS))
+  })
+
+  test('never holds delete, also from an amount already past it', () => {
+    const past = '9'.repeat(MAX_INTEGER_DIGITS)
+    expect(chargeSats(past, BRL, 1000)).toBeNull()
+    expect(typeKeys(['del'], BRL, past, 1000)).toBe(past.slice(0, -1))
+    expect(typeKeys(['5'], BRL, '9999999', 1000)).toBe('9999999')
+  })
+
+  test('leaves the conversion of what is typed without a limit', () => {
+    expect(typedSats('999999999', BRL, 265_920)).toBe(Math.round((999_999_999 / 265_920) * 1e8))
+    expect(typedSats('999999999', BRL, 265_920)).toBeGreaterThan(MAX_CHARGE_SATS)
+    expect(typedSats('', BRL, 265_920)).toBe(0)
+    expect(typedSats('21', BRL, null)).toBeNull()
+    expect(typedSats('21', SATS, null)).toBe(21)
   })
 })
 

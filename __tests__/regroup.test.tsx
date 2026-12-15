@@ -75,6 +75,9 @@ test('a render or a size on the same side keeps the group and its children', () 
 // What reads the hook and turns no View of its own. A new reader that lays a group out by it draws
 // the group with Regroup, and one that does not is named here with what it does instead.
 const TURNS_NO_VIEW = [
+  // What is pinned over the scroll and the keypad's share. Both sides are columns, and what takes
+  // another share is keyed by the side it is on.
+  'src/components/AmountSheet.tsx',
   // The height of a row and the lines of its name; the row's two sides are a FigureRow.
   'src/components/AssetList.tsx',
   // The name and the value are children of a Fragment beside and of a View stacked, two component

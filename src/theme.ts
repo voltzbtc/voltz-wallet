@@ -258,6 +258,10 @@ export const textScale = {
   // segment and shrinks by its own measure, which leaves "1S" at twice the size of "1D" beside it. The
   // words typed on Import stop here too, so the longest one shows whole in its field.
   crowdedMax: 2,
+  // Where the typed figure over a keypad stops growing once the text no longer leaves a label and its
+  // figure side by side, and the charge title over one with it. The keys keep 44 and the action keeps
+  // its whole size, so on a 375 by 667 window a line any taller leaves the figure no room.
+  aboveKeypadMax: 2,
 } as const
 
 // Stacking order, named by what sits at each level, so which of two floating things covers the other

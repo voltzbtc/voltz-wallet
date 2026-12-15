@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AppState, StyleSheet, View } from 'react-native'
+import { AppState, Platform, ScrollView, StyleSheet, View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import QRCode from 'react-native-qrcode-svg'
 import { FooterAnswer, Screen } from '../components/Screen'
@@ -13,9 +13,12 @@ import { Notice } from '../components/Notice'
 import { Skeleton } from '../components/Skeleton'
 import { SuccessMark } from '../components/SuccessMark'
 import { GradientButton } from '../components/GradientButton'
-import { AmountKeypad } from '../components/AmountKeypad'
+import { AMOUNT_KEYPAD, AmountKeypad } from '../components/AmountKeypad'
+import { Regroup } from '../components/Regroup'
+import { useFontScale } from '../components/Text'
 import { RECEIVE_QR_SIZE } from '../components/receiveStyles'
 import { useAnnounced } from '../hooks/useAnnounced'
+import { useSideBySide } from '../hooks/useSideBySide'
 import { font, qrFrame, radius, rhythm, space, textScale, touch } from '../theme'
 import { formatClock } from '../wallet/clock'
 import { formatSats } from '../wallet/amount'
@@ -30,6 +33,7 @@ import {
   msLeft,
   newCharge,
   pressKey,
+  typedSats,
   typedValue,
   unitFraction,
   watchedSince,
@@ -60,6 +64,9 @@ const TICK_MS = 1000
 // How often a rate that did not answer is asked again, so a start with no price does not keep the
 // keypad in sats until the mode is left.
 const RATE_RETRY_MS = 30_000
+// What the figures above the keypad give up on a short window, only once the keys are at their floor.
+// Yoga takes a shortage out of every child in proportion to its size times its shrink.
+const SCROLL_SHRINK = 1e-4
 
 type Rate = { kind: 'reading' } | { kind: 'known'; value: number } | { kind: 'none' }
 
@@ -116,6 +123,10 @@ function typedText(typed: string, unit: ChargeUnit): string {
  */
 export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
   const { t, i18n } = useTranslation()
+  const large = !useSideBySide()
+  const fontScale = useFontScale()
+  const figures = useRef<ScrollView>(null)
+  const areaHeight = useRef(0)
   const [currency, setCurrency] = useState<FiatCurrency | null>(null)
   const [rate, setRate] = useState<Rate>({ kind: 'reading' })
   // The digits typed, with the unit they were typed in (unitKey below).
@@ -149,6 +160,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
   )
   const rateNow = useRef(rate)
   rateNow.current = rate
+  const knownRate = rate.kind === 'known' ? rate.value : null
   // Digits typed in one unit are another amount in the next, so they count only in the unit they were
   // typed in. Derived in the render, a change of unit draws and charges nothing typed in the same frame
   // that draws the new unit.
@@ -349,15 +361,16 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
         return
       }
       setEntry(current => ({
-        digits: pressKey(current.unit === unitKey ? current.digits : '', key, unit),
+        digits: pressKey(current.unit === unitKey ? current.digits : '', key, unit, knownRate),
         unit: unitKey,
       }))
       const current = phaseNow.current
       if (current.kind === 'keypad' && current.failed) {
         show({ kind: 'keypad', failed: false })
       }
+      figures.current?.scrollTo({ y: 0, animated: false })
     },
-    [unit, unitKey, show],
+    [unit, unitKey, knownRate, show],
   )
 
   // A charge of `amount` in `as`, the rate read again for a currency, as every press does, and kept
@@ -436,22 +449,35 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
   }
 
   const header = (
-    <View style={styles.header}>
-      <Txt
-        role="titleStrong"
-        accessibilityRole="header"
-        wholeWords
-        leastScale={textScale.wordLeast}
-        unspacedWraps
-        style={styles.headerTitle}>
-        {t('merchant.title')}
-      </Txt>
+    <Regroup style={[styles.header, large && styles.headerStacked]}>
+      {/* A title that wraps at the largest text sizes leaves the figures under it no height on a short
+          window, so there it keeps to one line and shrinks to fit it. */}
+      {large ? (
+        <Txt
+          role="titleStrong"
+          accessibilityRole="header"
+          lines={1}
+          adjustsFontSizeToFit
+          maxFontSizeMultiplier={textScale.aboveKeypadMax}>
+          {t('merchant.title')}
+        </Txt>
+      ) : (
+        <Txt
+          role="titleStrong"
+          accessibilityRole="header"
+          wholeWords
+          leastScale={textScale.wordLeast}
+          unspacedWraps
+          style={styles.headerTitle}>
+          {t('merchant.title')}
+        </Txt>
+      )}
       <Touch onPress={onExit} feedback="link" hitSlop={space.sm} style={styles.exit}>
         <Txt role="labelStrong" tone="accent">
           {t('merchant.exit')}
         </Txt>
       </Touch>
-    </View>
+    </Regroup>
   )
 
   const chargedFigure = (c: Charge): string =>
@@ -478,6 +504,15 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
   const stale = sync === 'stale'
   const paidLine = phase.kind === 'paid' ? t('merchant.paid') : null
   useAnnounced(paidLine)
+  const failed = phase.kind === 'keypad' && phase.failed
+  useAnnounced(failed ? t('merchant.createFailed') : null)
+  // The area was scrolled to the notice, and an offset past what is left of its content would keep the
+  // amount out of view once the notice goes.
+  useEffect(() => {
+    if (!failed) {
+      figures.current?.scrollTo({ y: 0, animated: false })
+    }
+  }, [failed])
 
   if (phase.kind === 'paid') {
     const c = phase.charge
@@ -574,52 +609,84 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
 
   const creating = phase.kind === 'creating'
   const restoring = phase.kind === 'restoring'
-  const previewSats = unit === null ? null : chargeSats(typed, unit, rate.kind === 'known' ? rate.value : null)
-  // With a rate known, what the press would charge is known too, and an amount that comes to no sat is
-  // not chargeable. Without one yet, the press reads the rate and then decides.
+  // With a rate known, what the press would charge is known too, and an amount that comes to no sat or
+  // passes the most a charge takes is not chargeable. Without one yet, the press reads the rate and then
+  // decides.
   const chargeable =
-    unit !== null && (unit.kind === 'fiat' && rate.kind !== 'known' ? typedValue(typed) > 0 : previewSats !== null)
+    unit !== null &&
+    (unit.kind === 'fiat' && knownRate === null ? typedValue(typed) > 0 : chargeSats(typed, unit, knownRate) !== null)
+
+  const figureCap = large ? textScale.aboveKeypadMax : undefined
+  const figureHeight = font.leading.display * Math.min(fontScale, figureCap ?? fontScale)
+  const lineHeight = font.leading.sm * fontScale
+  const notice = (
+    <Notice tone="danger">
+      <Txt role="caption">{t('merchant.createFailed')}</Txt>
+    </Notice>
+  )
 
   return (
     <View style={styles.root}>
       {header}
       <Screen
         layout="padded"
-        contentStyle={styles.keypadBody}
+        contentStyle={large ? styles.keypadBodyLarge : styles.keypadBody}
         footer={
           <View style={styles.footer}>
-            {phase.kind === 'keypad' && phase.failed && (
-              <FooterAnswer>
-                <Notice tone="danger">
-                  <Txt role="caption">{t('merchant.createFailed')}</Txt>
-                </Notice>
-              </FooterAnswer>
-            )}
+            {failed && !large && <FooterAnswer>{notice}</FooterAnswer>}
             <GradientButton
               label={t('merchant.charge')}
+              // A label on two lines takes from a short window the height the amount is read in.
+              singleLine={large}
               disabled={!chargeable || restoring}
               loading={creating}
               onPress={() => unit !== null && charge(typed, unit)}
             />
           </View>
         }>
-        <View style={styles.figures}>
-          {unit === null || restoring ? (
-            <Skeleton width={FIGURE_SKELETON} height={font.leading.display} />
-          ) : unit.kind === 'sats' ? (
-            <Amount value={typedText(typed, unit)} unit={t('common.sats')} role="display" style={styles.centredBox} />
-          ) : (
-            <Figure role="display" style={styles.centred}>
-              {typedText(typed, unit)}
-            </Figure>
-          )}
+        {/* At the largest text sizes this area's height is worked out from the window and the text size,
+            never from what it holds, so a longer amount, a late rate and the failure notice leave every
+            key where it is. */}
+        <ScrollView
+          key={large ? 'large' : 'beside'}
+          ref={figures}
+          testID="charge-figures"
+          style={[
+            styles.figuresArea,
+            large && styles.figuresAreaLarge,
+            large && { flexBasis: space.xl + figureHeight + space.sm + lineHeight },
+          ]}
+          onLayout={event => {
+            areaHeight.current = event.nativeEvent.layout.height
+          }}
+          contentContainerStyle={large ? styles.figuresLarge : styles.figuresContent}
+          alwaysBounceVertical={false}
+          persistentScrollbar>
+          {/* One height for any amount, since the figure shrinks to its line. */}
+          <View style={[styles.figureBox, { height: figureHeight }]}>
+            {unit === null || restoring ? (
+              <Skeleton width={FIGURE_SKELETON} height={figureHeight} />
+            ) : unit.kind === 'sats' ? (
+              <Amount
+                value={typedText(typed, unit)}
+                unit={t('common.sats')}
+                role="display"
+                maxFontSizeMultiplier={figureCap}
+                style={styles.centredBox}
+              />
+            ) : (
+              <Figure role="display" maxFontSizeMultiplier={figureCap} style={styles.centred}>
+                {typedText(typed, unit)}
+              </Figure>
+            )}
+          </View>
           {unit !== null && !restoring && unit.kind === 'fiat' && (
             rate.kind === 'known' ? (
               <Figure role="label" tone="muted" style={styles.centred}>
-                {t('merchant.approxSats', { amount: formatSats(previewSats ?? 0) })}
+                {t('merchant.approxSats', { amount: formatSats(typedSats(typed, unit, knownRate) ?? 0) })}
               </Figure>
             ) : (
-              <Skeleton width={LINE_SKELETON} height={font.leading.sm} />
+              <Skeleton width={LINE_SKELETON} height={lineHeight} />
             )
           )}
           {unit?.kind === 'sats' && currency !== null && (
@@ -627,9 +694,30 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
               {t('merchant.noRate', { currency })}
             </Txt>
           )}
-        </View>
+          {failed && large && (
+            <View
+              style={styles.notice}
+              onLayout={event => {
+                const { y, height } = event.nativeEvent.layout
+                // The notice ends the content, and iOS takes an offset past the end as it is given.
+                const end = Math.max(0, y + height - areaHeight.current)
+                figures.current?.scrollTo({ y: Math.min(y, end), animated: false })
+                // iOS shows the indicator only while scrolling, and Android keeps its own drawn.
+                if (Platform.OS === 'ios') {
+                  figures.current?.flashScrollIndicators()
+                }
+              }}>
+              {notice}
+            </View>
+          )}
+        </ScrollView>
         {creating ? (
-          <Skeleton width="100%" height={RECEIVE_QR_SIZE + space.lg * 2} borderRadius={radius.lg} />
+          <Skeleton
+            width="100%"
+            height={RECEIVE_QR_SIZE + space.lg * 2}
+            borderRadius={radius.lg}
+            style={large ? styles.keypadPlace : undefined}
+          />
         ) : (
           <AmountKeypad onKey={press} decimals={unit !== null && unitFraction(unit) > 0} disabled={restoring || unit === null} />
         )}
@@ -655,6 +743,11 @@ const styles = StyleSheet.create({
     minHeight: touch.min,
     paddingHorizontal: space.xl,
   },
+  headerStacked: {
+    flexDirection: 'column',
+    flexWrap: 'nowrap',
+    alignItems: 'flex-start',
+  },
   headerTitle: {
     flexShrink: 1,
   },
@@ -667,11 +760,53 @@ const styles = StyleSheet.create({
     justifyContent: 'space-around',
     gap: rhythm.section,
   },
+  // The padding above the figure is inside the scrolling area, so a notice scrolled to its top reaches
+  // the header.
+  keypadBodyLarge: {
+    flex: 1,
+    paddingTop: 0,
+    gap: rhythm.section,
+  },
   figures: {
     alignItems: 'center',
     gap: space.sm,
     marginTop: rhythm.headerToContent,
     marginBottom: rhythm.section,
+  },
+  figuresArea: {
+    flexGrow: 0,
+    flexShrink: SCROLL_SHRINK,
+  },
+  figuresAreaLarge: {
+    flexGrow: 1,
+  },
+  figuresContent: {
+    alignItems: 'center',
+    gap: space.sm,
+    paddingTop: rhythm.headerToContent,
+    paddingBottom: rhythm.section,
+  },
+  figuresLarge: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: space.sm,
+    paddingTop: space.xl,
+  },
+  figureBox: {
+    alignSelf: 'stretch',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  notice: {
+    alignSelf: 'stretch',
+    marginTop: space.sm,
+  },
+  // What stands in for the keypad takes its place, so the figures above stay where they are.
+  keypadPlace: {
+    flexBasis: AMOUNT_KEYPAD.full,
+    flexShrink: 1,
+    minHeight: AMOUNT_KEYPAD.floor,
   },
   centred: {
     textAlign: 'center',
