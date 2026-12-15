@@ -1,0 +1,300 @@
+import React from 'react'
+import ReactTestRenderer from 'react-test-renderer'
+import { Modal } from 'react-native'
+import i18n from '../src/i18n'
+import { AllowanceMoveSheet } from '../src/components/AllowanceMoveSheet'
+import { Field } from '../src/components/Field'
+import { GradientButton } from '../src/components/GradientButton'
+import { Skeleton } from '../src/components/Skeleton'
+import { UnderLock } from '../src/components/UnderLock'
+import {
+  sparkAddToAllowance,
+  sparkAllowanceBalance,
+  sparkConnectedWalletId,
+  sparkGetWalletInfo,
+  sparkMoveFromAllowance,
+  sparkSyncState,
+} from '../src/wallet/spark'
+import { usdbFigure } from '../src/wallet/allowanceFormat'
+import { ALLOWANCE_TOKEN, type MoveDirection } from '../src/wallet/allowance'
+import { AllowanceTransferUnknown, SpendHeldByExit } from '../src/wallet/errors'
+import { USDB, pressText, settle, texts } from './support/allowanceScreens'
+
+// T6, the one sheet that adds to the balance for charges and moves it back. "Pronto" only on Completed
+// (M10); an answer that does not prove the outcome turns the button off for good, offers History and
+// re-reads once (M11); "Tudo" only over a synced figure (M12); the button waits for the wallet the sheet
+// was opened for (M13), and an answer for another wallet shows nothing (I22).
+
+jest.mock('../src/wallet/spark', () => ({
+  ...jest.requireActual('../src/wallet/spark'),
+  sparkAllowanceBalance: jest.fn(),
+  sparkGetWalletInfo: jest.fn(),
+  sparkAddToAllowance: jest.fn(),
+  sparkMoveFromAllowance: jest.fn(),
+  sparkConnectedWalletId: jest.fn(() => 'wallet-a'),
+  sparkSyncState: jest.fn(() => 'synced'),
+}))
+jest.mock('../src/wallet/dollarMode', () => {
+  const theme = require('../src/theme')
+  return {
+    useDollarMode: () => false,
+    useAccent: () => ({ accent: theme.palettes.dark.primary, fill: theme.palettes.dark.primary, gradient: theme.gradients.primary }),
+  }
+})
+
+const balance = jest.mocked(sparkAllowanceBalance)
+const info = jest.mocked(sparkGetWalletInfo)
+const add = jest.mocked(sparkAddToAllowance)
+const back = jest.mocked(sparkMoveFromAllowance)
+const connected = jest.mocked(sparkConnectedWalletId)
+const NOW = Date.UTC(2026, 11, 14, 12, 0, 0)
+
+const t = (key: string, options?: Record<string, unknown>) => i18n.t(key, options).replace(/[  ]/g, ' ')
+const figure = (units: bigint) => usdbFigure(units).replace(/[  ]/g, ' ')
+
+const account2 = (usdb: bigint, state: 'synced' | 'waiting' | 'stale' = 'synced') => ({
+  kind: 'read' as const,
+  usdb,
+  sats: 0n,
+  sync: { state, lastSyncedAt: NOW },
+})
+const wallet = (usdb: bigint, sync: 'synced' | 'waiting' | 'stale' = 'synced') => ({
+  balanceSat: 0,
+  recoverableSat: 0,
+  sync,
+  tokens: [
+    {
+      identifier: ALLOWANCE_TOKEN.identifier,
+      ticker: 'USDB',
+      name: 'USDB',
+      decimals: 6,
+      balanceBaseUnits: Number(usdb),
+    },
+  ],
+})
+
+const onMoved = jest.fn()
+const onHistory = jest.fn()
+const onClose = jest.fn()
+
+beforeEach(() => {
+  jest.useFakeTimers()
+  jest.setSystemTime(NOW)
+  balance.mockReset().mockResolvedValue(account2(USDB(20)))
+  info.mockReset().mockResolvedValue(wallet(USDB(50)))
+  add.mockReset().mockResolvedValue('complete')
+  back.mockReset().mockResolvedValue('complete')
+  connected.mockReturnValue('wallet-a')
+  jest.mocked(sparkSyncState).mockReturnValue('synced')
+  onMoved.mockReset()
+  onHistory.mockReset()
+  onClose.mockReset()
+})
+
+afterEach(() => {
+  jest.useRealTimers()
+})
+
+async function open(direction: MoveDirection): Promise<ReactTestRenderer.ReactTestRenderer> {
+  let tree!: ReactTestRenderer.ReactTestRenderer
+  ReactTestRenderer.act(() => {
+    tree = ReactTestRenderer.create(
+      <UnderLock locked={false}>
+        <AllowanceMoveSheet
+          walletId="wallet-a"
+          direction={direction}
+          onClose={onClose}
+          onMoved={onMoved}
+          onHistory={onHistory}
+        />
+      </UnderLock>,
+    )
+  })
+  await settle()
+  return tree
+}
+
+const button = (tree: ReactTestRenderer.ReactTestRenderer, key: string) =>
+  tree.root.findAll(node => node.type === GradientButton && node.props.label === t(key))[0]
+
+function type(tree: ReactTestRenderer.ReactTestRenderer, text: string): void {
+  ReactTestRenderer.act(() => tree.root.findByType(Field).props.onChangeText(text))
+}
+
+async function press(tree: ReactTestRenderer.ReactTestRenderer, key: string): Promise<void> {
+  ReactTestRenderer.act(() => {
+    button(tree, key).props.onPress()
+  })
+  await settle()
+}
+
+describe('T6 reads where the dollars come from', () => {
+  test("moving back reads account 2, and Tudo fills its exact amount", async () => {
+    balance.mockResolvedValue(account2(20_123_456n))
+    const tree = await open('back')
+    expect(texts(tree)).toContain(t('allowance.move.backTitle'))
+    expect(texts(tree)).toContain(t('allowance.move.available', { amount: figure(20_123_456n) }))
+    ReactTestRenderer.act(() => pressText(tree, t('allowance.move.all')))
+    expect(tree.root.findByType(Field).props.value).toBe('20.123456')
+    expect(button(tree, 'allowance.move.back').props.disabled).toBe(false)
+  })
+
+  test("adding reads the wallet's own dollars", async () => {
+    const tree = await open('add')
+    expect(texts(tree)).toContain(t('allowance.move.addTitle'))
+    expect(texts(tree)).toContain(t('allowance.move.available', { amount: figure(USDB(50)) }))
+  })
+
+  test('while the figure is read, a skeleton stands in, Tudo is hidden and the button waits', async () => {
+    balance.mockReturnValue(new Promise(() => {}))
+    const tree = await open('back')
+    type(tree, '5')
+    expect(tree.root.findAllByType(Skeleton).length).toBeGreaterThan(0)
+    expect(texts(tree)).not.toContain(t('allowance.move.all'))
+    expect(button(tree, 'allowance.move.back').props.disabled).toBe(true)
+  })
+
+  test('a stale figure shows as not updated and hides Tudo (M12)', async () => {
+    balance.mockResolvedValue(account2(USDB(20), 'stale'))
+    const tree = await open('back')
+    expect(texts(tree)).toContain(t('allowance.move.available', { amount: figure(USDB(20)) }))
+    expect(texts(tree)).toContain(t('allowance.balance.stale'))
+    expect(texts(tree)).not.toContain(t('allowance.move.all'))
+  })
+
+  test('offline says so and the button stays off', async () => {
+    jest.mocked(sparkSyncState).mockReturnValue('stale')
+    const tree = await open('add')
+    type(tree, '5')
+    expect(texts(tree)).toContain(t('allowance.err.offline'))
+    expect(button(tree, 'allowance.move.add').props.disabled).toBe(true)
+    // The sheet's own gate holds even if a press reaches it.
+    await press(tree, 'allowance.move.add')
+    expect(add).not.toHaveBeenCalled()
+  })
+
+  test('after a wallet switch the button stays off (M13)', async () => {
+    connected.mockReturnValue('wallet-b')
+    const tree = await open('add')
+    type(tree, '5')
+    expect(button(tree, 'allowance.move.add').props.disabled).toBe(true)
+    // The sheet's own gate holds even if a press reaches it.
+    await press(tree, 'allowance.move.add')
+    expect(add).not.toHaveBeenCalled()
+  })
+})
+
+describe('T6 under the lock (M17)', () => {
+  test('the sheet closes when the lock lands and stays off the screen under it', async () => {
+    const sheet = (locked: boolean) => (
+      <UnderLock locked={locked}>
+        <AllowanceMoveSheet walletId="wallet-a" direction="add" onClose={onClose} onMoved={onMoved} onHistory={onHistory} />
+      </UnderLock>
+    )
+    let tree!: ReactTestRenderer.ReactTestRenderer
+    ReactTestRenderer.act(() => {
+      tree = ReactTestRenderer.create(sheet(false))
+    })
+    await settle()
+    expect(onClose).not.toHaveBeenCalled()
+    expect(tree.root.findByType(Modal).props.visible).toBe(true)
+    ReactTestRenderer.act(() => tree.update(sheet(true)))
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(tree.root.findByType(Modal).props.visible).toBe(false)
+  })
+})
+
+describe('T6 answers', () => {
+  test('Completed says Pronto with the amount, once, and the screen re-reads its figures', async () => {
+    const tree = await open('back')
+    type(tree, '5')
+    await press(tree, 'allowance.move.back')
+    expect(back).toHaveBeenCalledWith('wallet-a', USDB(5))
+    expect(add).not.toHaveBeenCalled()
+    expect(texts(tree)).toContain(t('allowance.move.backDone', { amount: figure(USDB(5)) }))
+    expect(onMoved).toHaveBeenCalledTimes(1)
+    ReactTestRenderer.act(() => button(tree, 'common.close').props.onPress())
+    expect(onClose).toHaveBeenCalled()
+  })
+
+  test('Pending is on its way, never Pronto, and only Fechar remains (M10)', async () => {
+    add.mockResolvedValue('pending')
+    const tree = await open('add')
+    type(tree, '5')
+    await press(tree, 'allowance.move.add')
+    expect(add).toHaveBeenCalledWith('wallet-a', USDB(5))
+    expect(texts(tree)).toContain(t('allowance.move.pending'))
+    expect(texts(tree)).not.toContain(t('allowance.move.addedDone', { amount: figure(USDB(5)) }))
+    expect(button(tree, 'allowance.move.add')).toBeUndefined()
+    expect(button(tree, 'batch.seeHistory')).toBeUndefined()
+    expect(button(tree, 'common.close')).toBeDefined()
+  })
+
+  test.each([
+    ['an unknown outcome', () => add.mockRejectedValue(new AllowanceTransferUnknown('add', new Error('reset')))],
+    ['a Failed status after the send', () => add.mockResolvedValue('failed')],
+  ])('%s offers History, re-reads once and never sends again (M11)', async (_label, arrange) => {
+    arrange()
+    const tree = await open('add')
+    type(tree, '5')
+    await press(tree, 'allowance.move.add')
+    expect(texts(tree)).toContain(t('allowance.move.unknown'))
+    expect(button(tree, 'allowance.move.add')).toBeUndefined()
+    expect(tree.root.findAllByType(Field)).toHaveLength(0)
+    expect(info).toHaveBeenCalledTimes(2)
+    await settle(60_000)
+    expect(info).toHaveBeenCalledTimes(2)
+    expect(add).toHaveBeenCalledTimes(1)
+    ReactTestRenderer.act(() => button(tree, 'batch.seeHistory').props.onPress())
+    expect(onHistory).toHaveBeenCalled()
+  })
+
+  test('a refusal before the send says nothing moved, and the button can go again', async () => {
+    add.mockRejectedValueOnce(new Error('insufficient funds'))
+    const tree = await open('add')
+    type(tree, '5')
+    await press(tree, 'allowance.move.add')
+    expect(texts(tree)).toContain(t('allowance.move.refused'))
+    expect(button(tree, 'allowance.move.add').props.disabled).toBe(false)
+    await press(tree, 'allowance.move.add')
+    expect(add).toHaveBeenCalledTimes(2)
+  })
+
+  test('an exit says so and the button stays off', async () => {
+    back.mockRejectedValue(new SpendHeldByExit('exit'))
+    const tree = await open('back')
+    type(tree, '5')
+    await press(tree, 'allowance.move.back')
+    expect(texts(tree)).toContain(t('allowance.move.exitHeld'))
+    expect(button(tree, 'allowance.move.back').props.disabled).toBe(true)
+  })
+
+  test('a second tap while the move is out sends nothing', async () => {
+    let finish: (status: 'complete') => void = () => {}
+    add.mockReturnValue(new Promise(resolve => (finish = resolve)))
+    const tree = await open('add')
+    type(tree, '5')
+    await press(tree, 'allowance.move.add')
+    ReactTestRenderer.act(() => {
+      button(tree, 'allowance.move.moving').props.onPress()
+    })
+    await settle()
+    expect(add).toHaveBeenCalledTimes(1)
+    await ReactTestRenderer.act(async () => finish('complete'))
+    await settle()
+    expect(texts(tree)).toContain(t('allowance.move.addedDone', { amount: figure(USDB(5)) }))
+  })
+
+  test('an answer that comes after a wallet switch shows nothing (I22)', async () => {
+    let finish: (status: 'complete') => void = () => {}
+    add.mockReturnValue(new Promise(resolve => (finish = resolve)))
+    const tree = await open('add')
+    type(tree, '5')
+    await press(tree, 'allowance.move.add')
+    connected.mockReturnValue('wallet-b')
+    await ReactTestRenderer.act(async () => finish('complete'))
+    await settle()
+    expect(texts(tree)).not.toContain(t('allowance.move.addedDone', { amount: figure(USDB(5)) }))
+    expect(onMoved).not.toHaveBeenCalled()
+  })
+})

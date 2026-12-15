@@ -2,7 +2,7 @@ import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
 import RNFS from 'react-native-fs'
 // Rendering in isolation bypasses App.tsx, so i18n must be initialized or t() returns raw keys.
-import '../src/i18n'
+import i18n from '../src/i18n'
 import { AllowancesScreen } from '../src/screens/AllowancesScreen'
 import { Skeleton } from '../src/components/Skeleton'
 import {
@@ -19,6 +19,8 @@ import {
   setAllowanceName,
 } from '../src/wallet/allowanceStore'
 import * as allowanceStore from '../src/wallet/allowanceStore'
+import { exitHoldOnSigner } from '../src/wallet/exitHold'
+import { GradientButton } from '../src/components/GradientButton'
 import type { AllowanceSync } from '../src/wallet/spark'
 import type { AllowanceBalance, AllowanceView } from '../src/wallet/allowance'
 import { pressText, settle, texts, USDB, viewOf } from './support/allowanceScreens'
@@ -36,6 +38,10 @@ jest.mock('../src/wallet/spark', () => ({
   closeAllowanceAccount: jest.fn(async () => undefined),
 }))
 jest.mock('../src/wallet/walletRegistry', () => ({ getActiveWalletId: jest.fn(async () => 'wallet-a') }))
+jest.mock('../src/wallet/exitHold', () => ({
+  ...jest.requireActual('../src/wallet/exitHold'),
+  exitHoldOnSigner: jest.fn(async () => 'none'),
+}))
 jest.mock('../src/wallet/dollarMode', () => {
   const theme = require('../src/theme')
   return {
@@ -77,6 +83,7 @@ beforeEach(() => {
   balance.mockResolvedValue(figure(SYNCED))
   jest.mocked(onAllowanceSync).mockClear()
   jest.mocked(closeAllowanceAccount).mockClear()
+  jest.mocked(exitHoldOnSigner).mockReset().mockResolvedValue('none')
 })
 
 const mounted: ReactTestRenderer.ReactTestRenderer[] = []
@@ -375,4 +382,40 @@ test('leaving closes account 2 and stops listening', async () => {
   ReactTestRenderer.act(() => tree.unmount())
   expect(closeAllowanceAccount).toHaveBeenCalledTimes(1)
   expect(unsubscribe).toHaveBeenCalled()
+})
+
+describe('the ways in from T2 (F4)', () => {
+  const button = (tree: ReactTestRenderer.ReactTestRenderer, key: string) =>
+    tree.root.findAll(node => node.type === GradientButton && node.props.label === i18n.t(key))[0]
+
+  test('New authorization opens T3', async () => {
+    await seenIntro()
+    const tree = await open()
+    expect(button(tree, 'allowance.new').props.disabled).toBe(false)
+    ReactTestRenderer.act(() => pressText(tree, i18n.t('allowance.new')))
+    expect(mockNavigate).toHaveBeenCalledWith('AllowanceNew')
+  })
+
+  test.each([
+    ['an exit', () => jest.mocked(exitHoldOnSigner).mockResolvedValue('exit')],
+    ['an exit record it cannot read', () => jest.mocked(exitHoldOnSigner).mockResolvedValue('unread')],
+    ['a read of the record that fails', () => jest.mocked(exitHoldOnSigner).mockRejectedValue(new Error('disk'))],
+  ])('under %s, New authorization stays inactive', async (_name, arrange) => {
+    arrange()
+    await seenIntro()
+    const tree = await open()
+    expect(button(tree, 'allowance.new').props.disabled).toBe(true)
+  })
+
+  test.each([
+    ['allowance.balance.add', 'allowance.move.addNote'],
+    ['allowance.balance.moveBack', 'allowance.move.backNote'],
+  ])('%s opens the move sheet in its direction', async (label, note) => {
+    await seenIntro()
+    const tree = await open()
+    expect(texts(tree)).not.toContain(i18n.t(note))
+    ReactTestRenderer.act(() => button(tree, label).props.onPress())
+    await settle()
+    expect(texts(tree)).toContain(i18n.t(note))
+  })
 })

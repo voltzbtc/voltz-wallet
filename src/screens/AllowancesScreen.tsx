@@ -14,6 +14,7 @@ import { Txt } from '../components/Txt'
 import { GradientButton } from '../components/GradientButton'
 import { AllowanceBalanceCard } from '../components/AllowanceBalanceCard'
 import { AllowanceRow } from '../components/AllowanceRow'
+import { AllowanceMoveSheet } from '../components/AllowanceMoveSheet'
 import { space } from '../theme'
 import { makeStyles } from '../hooks/useTheme'
 import type { RootStackParamList } from '../navigation/RootNavigator'
@@ -49,6 +50,8 @@ import { formatDate } from '../wallet/history'
 import { deviceDateTimePrefs } from '../wallet/deviceLocale'
 import { getActiveWalletId } from '../wallet/walletRegistry'
 import { PRIMARY_ID } from '../wallet/seed'
+import { exitHoldOnSigner } from '../wallet/exitHold'
+import type { MoveDirection } from '../wallet/allowance'
 
 type Nav = NativeStackNavigationProp<RootStackParamList>
 
@@ -108,6 +111,9 @@ export function AllowancesScreen(): React.JSX.Element {
   const [toNoteSeen, setToNoteSeen] = useState<AllowanceView[] | null>(null)
   // Reads refused while the wallet was still connecting, made again once it can answer.
   const waiting = useRef({ list: false, balance: false })
+  const [moving, setMoving] = useState<MoveDirection | null>(null)
+  // A new authorization waits on the exit record; held until it reads as none, unread included.
+  const [exitFree, setExitFree] = useState(false)
 
   useEffect(() => {
     alive.current = true
@@ -271,6 +277,10 @@ export function AllowancesScreen(): React.JSX.Element {
       refreshStore(walletId).catch(() => {})
       readList(walletId)
       readBalance(walletId)
+      exitHoldOnSigner(walletId).then(
+        hold => alive.current && setExitFree(hold === 'none'),
+        () => alive.current && setExitFree(false),
+      )
       return onWalletReady(() => {
         if (waiting.current.list) {
           readList(walletId)
@@ -331,6 +341,14 @@ export function AllowancesScreen(): React.JSX.Element {
           card={card}
           onActivity={() => navigation.navigate('AllowanceActivity')}
           onRetry={() => walletId !== null && readBalance(walletId, true)}
+          onAdd={() => setMoving('add')}
+          onMoveBack={() => setMoving('back')}
+        />
+        <GradientButton
+          label={t('allowance.new')}
+          variant="secondary"
+          disabled={!exitFree}
+          onPress={() => navigation.navigate('AllowanceNew')}
         />
         {list.phase === 'read' &&
           (notices ?? []).map(notice => (
@@ -385,6 +403,18 @@ export function AllowancesScreen(): React.JSX.Element {
           </Card>
         )}
       </View>
+      {walletId !== null && (
+        <AllowanceMoveSheet
+          walletId={walletId}
+          direction={moving}
+          onClose={() => setMoving(null)}
+          onMoved={() => readBalance(walletId)}
+          onHistory={() => {
+            setMoving(null)
+            navigation.navigate('Main', { screen: 'Tabs', params: { screen: 'History' } })
+          }}
+        />
+      )}
     </Screen>
   )
 }
