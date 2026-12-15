@@ -19,6 +19,9 @@ import {
   WalletNotConnected,
 } from '../src/wallet/errors'
 import { USDB } from '../src/wallet/tokens'
+import { __setEmergencyExitLiveForTests } from '../src/wallet/emergencyExit'
+import { forgetExitPlan, saveExitPlan } from '../src/wallet/exitPlan'
+import { planOf } from './support/exitFixtures'
 import { installKeychainStore, type KeychainStore } from './support/keychainStore'
 import {
   ACCOUNT2_ADDRESS,
@@ -240,6 +243,25 @@ describe('another wallet (I22)', () => {
     expect(main.sendPayment).not.toHaveBeenCalled()
     expect(await RNFS.exists(legsPath('second'))).toBe(false)
     expect(await RNFS.exists(legsPath('primary'))).toBe(false)
+  })
+
+  // The exit hold is read before account 2 opens, so only the first check tells this wallet is not the
+  // connected one before the hold of another wallet's exit answers for it.
+  it('refuses both legs as not connected for such a wallet whose exit is alive', async () => {
+    __setEmergencyExitLiveForTests(true)
+    try {
+      await saveExitPlan(planOf({ walletId: 'second' }))
+      await switchWalletWithoutReconnecting('second')
+      jest.clearAllMocks()
+      for (const leg of [sparkAddToAllowance, sparkMoveFromAllowance]) {
+        expect(await refusal(leg('second', EIGHTY))).toBeInstanceOf(WalletNotConnected)
+      }
+      expect(account.builders).toHaveLength(0)
+      expect(main.sendPayment).not.toHaveBeenCalled()
+    } finally {
+      await forgetExitPlan('second')
+      __setEmergencyExitLiveForTests(null)
+    }
   })
 
   it('shows no address to charge into for a wallet switched to without reconnecting', async () => {
