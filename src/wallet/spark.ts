@@ -2449,7 +2449,12 @@ async function pullOnRecord(
   call: PullCall,
   reaching: () => void = () => {},
 ): Promise<PullOutcome> {
-  const sdk = await receiverFreeOfExit()
+  // A connection gone or replaced before the call charged nothing, so it refuses as one, by its type,
+  // and the charge screen never reads it as a record that could not be saved.
+  requireConnected(walletId)
+  const sdk = await receiverFreeOfExit().catch((cause: unknown) => {
+    throw cause instanceof ReceiveHeldByExit ? cause : new WalletNotConnected(walletId)
+  })
   requireConnected(walletId)
   let answer: PullAnswer
   try {
