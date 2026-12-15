@@ -167,7 +167,7 @@ describe('T6 reads where the dollars come from', () => {
     expect(all[0].props.tone).toBeUndefined()
   })
 
-  // The sheet stops at its cap and does not scroll what it holds, so the form brings its own scroll.
+  // The form passes the sheet's cap at the largest text sizes, so all of it has to sit in the scroll.
   test('the title, the amount box, Tudo and the button all scroll, and a tap acts with the keyboard up', async () => {
     const tree = await open('back')
     type(tree, '5')

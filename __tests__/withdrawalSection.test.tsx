@@ -449,8 +449,6 @@ describe('the confirmation and the receipt', () => {
     expect(w.receiptSats).toContain('3 business days')
   })
 
-  // The privacy policy and the store labels say the app asks for no name, so the confirmation has
-  // nothing to type and the request carries no name.
   // The question carries the law's own words and a box to tick, and the receipt its dates, so both pass
   // the sheet's cap at the largest text sizes.
   test('the question and the receipt each scroll whole, and the receipt opens at its top', async () => {
@@ -474,6 +472,8 @@ describe('the confirmation and the receipt', () => {
     expect(whole()).not.toBe(question)
   })
 
+  // The privacy policy and the store labels say the app asks for no name, so the confirmation has
+  // nothing to type and the request carries no name.
   test('the confirmation asks for no name, and the request carries none', async () => {
     lists = [[purchase()]]
     withdrawAnswer = () => receipt()

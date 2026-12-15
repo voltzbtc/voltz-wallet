@@ -2297,8 +2297,8 @@ describe('the rows at large text', () => {
     expect(figuresHeldOut(tree.root)).toEqual([])
   })
 
-  // Stacked, the four rows outgrow the sheet's cap, and a sheet does not scroll its children on its
-  // own, so without a scroll of its own Confirm sits below the sheet and cannot be reached.
+  // Stacked, the four rows outgrow the sheet's cap, so outside the scroll Confirm would sit below the
+  // sheet and could not be reached.
   test('the confirm sheet scrolls, so Confirm stays in reach when the rows stack', async () => {
     setScale(3.571)
     const tree = await reviewing()
