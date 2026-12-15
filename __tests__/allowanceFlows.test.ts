@@ -32,6 +32,7 @@ import {
   type ListedAllowances,
   type MoveRun,
   type MoveSheetInput,
+  type MoveSource,
   type OwnAddressRead,
   type ReviewRun,
   type TransferAnswer,
@@ -237,13 +238,41 @@ describe('the top-up toggle (T4, D-c)', () => {
     usdb,
     sats: 0n,
   })
+  // The main account's dollars, enough for any gap below unless a test says otherwise.
+  const MAIN: MoveSource = { units: USDB(1000), sync: 'synced' }
 
   test('a synced balance short of the total offers the gap', () => {
-    expect(topUpOffer(read(USDB(30), 'synced'), USDB(100))).toEqual({ kind: 'offer', amount: USDB(70), balance: USDB(30) })
+    expect(topUpOffer(read(USDB(30), 'synced'), USDB(100), MAIN)).toEqual({ kind: 'offer', amount: USDB(70), balance: USDB(30) })
   })
 
   test('the balance in flight shows the row loading', () => {
-    expect(topUpOffer('inFlight', USDB(100))).toEqual({ kind: 'loading' })
+    expect(topUpOffer('inFlight', USDB(100), MAIN)).toEqual({ kind: 'loading' })
+  })
+
+  test("a gap waits for the main account's figure", () => {
+    expect(topUpOffer(read(USDB(30), 'synced'), USDB(100), 'inFlight')).toEqual({ kind: 'loading' })
+  })
+
+  test('a main account that holds the gap exactly offers it (Figma B4)', () => {
+    expect(topUpOffer(read(USDB(30), 'synced'), USDB(100), { units: USDB(70), sync: 'synced' })).toEqual({
+      kind: 'offer',
+      amount: USDB(70),
+      balance: USDB(30),
+    })
+  })
+
+  test.each([
+    ['short of the gap', { units: USDB(70) - 1n, sync: 'synced' }],
+    ['empty', { units: 0n, sync: 'synced' }],
+    ['unread', 'failed'],
+    ['waiting for its first sync', { units: USDB(1000), sync: 'waiting' }],
+    ['stale', { units: USDB(1000), sync: 'stale' }],
+  ] as [string, MoveSource][])('a main account %s hides the toggle and its note (Figma B4c)', (_name, main) => {
+    expect(topUpOffer(read(USDB(30), 'synced'), USDB(100), main)).toEqual({ kind: 'hidden' })
+  })
+
+  test("a balance that covers the total needs no main account figure", () => {
+    expect(topUpOffer(read(USDB(100), 'synced'), USDB(100), 'inFlight')).toEqual({ kind: 'hidden' })
   })
 
   test.each([
@@ -253,12 +282,12 @@ describe('the top-up toggle (T4, D-c)', () => {
     ['unanswered', { kind: 'unanswered' }],
     ['discarded', { kind: 'discarded' }],
   ] as [string, Account2Answer<AllowanceBalance>][])('a balance %s hides the toggle', (_name, answer) => {
-    expect(topUpOffer(answer, USDB(100))).toEqual({ kind: 'hidden' })
+    expect(topUpOffer(answer, USDB(100), MAIN)).toEqual({ kind: 'hidden' })
   })
 
   test('a synced balance that covers the total offers nothing', () => {
-    expect(topUpOffer(read(USDB(100), 'synced'), USDB(100))).toEqual({ kind: 'hidden' })
-    expect(topUpOffer(read(USDB(150), 'synced'), USDB(100))).toEqual({ kind: 'hidden' })
+    expect(topUpOffer(read(USDB(100), 'synced'), USDB(100), MAIN)).toEqual({ kind: 'hidden' })
+    expect(topUpOffer(read(USDB(150), 'synced'), USDB(100), MAIN)).toEqual({ kind: 'hidden' })
   })
 })
 
@@ -429,6 +458,7 @@ describe('the move sheet (T6, D-d)', () => {
       loading: false,
       available: USDB(30),
       stale: false,
+      over: false,
       all: USDB(30),
       enabled: true,
       notice: null,
@@ -463,6 +493,20 @@ describe('the move sheet (T6, D-d)', () => {
   test('a wallet switch turns the button off (M13, I22)', () => {
     expect(moveSheet(input({ connectedWalletId: 'w2' })).enabled).toBe(false)
     expect(moveSheet(input({ connectedWalletId: null })).enabled).toBe(false)
+  })
+
+  test('an amount past the figure is over it and keeps the button off (Figma C7i)', () => {
+    expect(moveSheet(input({ amount: USDB(30) + 1n }))).toMatchObject({ over: true, enabled: false })
+    expect(moveSheet(input({ amount: USDB(30) }))).toMatchObject({ over: false, enabled: true })
+    expect(moveSheet(input({ source: { units: USDB(30), sync: 'stale' }, amount: USDB(31) }))).toMatchObject({
+      over: true,
+      enabled: false,
+    })
+  })
+
+  test('without a figure no amount is over it, and the move still goes', () => {
+    expect(moveSheet(input({ source: 'failed', amount: USDB(1_000_000) }))).toMatchObject({ over: false, enabled: true })
+    expect(moveSheet(input({ source: 'inFlight', amount: USDB(1_000_000) })).over).toBe(false)
   })
 
   test('an amount that does not read, or zero, keeps the button off', () => {

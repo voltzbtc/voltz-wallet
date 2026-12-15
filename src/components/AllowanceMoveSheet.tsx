@@ -7,9 +7,12 @@ import { Txt } from './Txt'
 import { Touch } from './Touch'
 import { Skeleton } from './Skeleton'
 import { ErrorBox } from './ErrorBox'
+import { Card } from './Card'
+import { DirectionBadge } from './DirectionBadge'
+import { FigureRow } from './FigureRow'
 import { Notice } from './Notice'
 import { GradientButton } from './GradientButton'
-import { space } from '../theme'
+import { radius, space, touch } from '../theme'
 import { makeStyles } from '../hooks/useTheme'
 import {
   ALLOWANCE_TOKEN,
@@ -24,9 +27,12 @@ import {
   type MoveDirection,
   type MoveRun,
   type MoveSource,
+  type TransferAnswer,
 } from '../wallet/allowance'
 import { usdbFigure } from '../wallet/allowanceFormat'
 import { formatBaseUnitsExact } from '../wallet/sparkConvert'
+import { clearsAt, conversionStatusText } from '../wallet/history'
+import { deviceDateTimePrefs } from '../wallet/deviceLocale'
 import {
   ALLOWANCE_SYNC_WAIT_MS,
   sparkAddToAllowance,
@@ -46,6 +52,12 @@ type Props = {
   onMoved: () => void
   onHistory: () => void
 }
+
+// A move that is out, by wallet. It lives outside the sheet, so closing and opening the sheet again
+// neither forgets the send nor lets a second one go beside it, since a token transfer has no
+// idempotency key. The entry leaves once the send answers or its wait passes.
+type Leg = { direction: MoveDirection; amount: bigint; answer: Promise<TransferAnswer> }
+const legs = new Map<string, Leg>()
 
 // Where the dollars of a move come from: the wallet's own USDB to add, account 2's balance to move back.
 async function readSource(walletId: string, direction: MoveDirection): Promise<MoveSource> {
@@ -74,7 +86,8 @@ export function AllowanceMoveSheet({ walletId, direction, onClose, onMoved, onHi
   const [source, setSource] = useState<MoveSource>('inFlight')
   const [typed, setTyped] = useState('')
   const [run, setRun] = useState<MoveRun>({ step: 'idle' })
-  const [moved, setMoved] = useState<bigint | null>(null)
+  // The amount of the move that answered and when, in seconds, for the line and the pending row.
+  const [moved, setMoved] = useState<{ amount: bigint; atSec: number } | null>(null)
   const runRef = useRef<MoveRun>({ step: 'idle' })
   const session = useRef(0)
 
@@ -83,18 +96,49 @@ export function AllowanceMoveSheet({ walletId, direction, onClose, onMoved, onHi
     setRun(next)
   }
 
+  // Takes the leg's answer into the sheet when the sheet is still the session that waits for it.
+  const follow = async (leg: Leg, mine: number) => {
+    const answer = await leg.answer
+    if (session.current !== mine) {
+      return
+    }
+    const next = afterMove(runRef.current, answer, sparkConnectedWalletId())
+    setRunBoth(next)
+    if (next.step !== 'answered') {
+      return
+    }
+    setMoved({ amount: leg.amount, atSec: Math.floor(Date.now() / 1000) })
+    onMoved()
+    if (moveNeedsReread(next)) {
+      // One re-read of the figure, never a second send.
+      readSource(walletId, leg.direction).then(again => {
+        if (session.current === mine) {
+          setSource(again)
+        }
+      })
+    }
+  }
+  const followRef = useRef(follow)
+  followRef.current = follow
+
   useEffect(() => {
     if (direction === null) {
       return
     }
     session.current += 1
     const mine = session.current
-    setShown(direction)
-    setTyped('')
+    // A move still out for this wallet is shown as it is, whichever way the sheet was opened.
+    const leg = legs.get(walletId)
+    const way = leg?.direction ?? direction
+    setShown(way)
+    setTyped(leg ? formatBaseUnitsExact(leg.amount, ALLOWANCE_TOKEN.decimals) : '')
     setMoved(null)
     setSource('inFlight')
-    setRunBoth({ step: 'idle' })
-    readSource(walletId, direction).then(read => {
+    setRunBoth(leg ? { step: 'moving', walletId } : { step: 'idle' })
+    if (leg) {
+      followRef.current(leg, mine)
+    }
+    readSource(walletId, way).then(read => {
       if (session.current === mine) {
         setSource(read)
       }
@@ -113,37 +157,24 @@ export function AllowanceMoveSheet({ walletId, direction, onClose, onMoved, onHi
   }
   const sheet = moveSheet(input)
 
-  const go = async () => {
+  const go = () => {
     const started = startMove(input)
-    if (started.step !== 'moving' || runRef.current.step === 'moving' || amount === null) {
+    if (started.step !== 'moving' || runRef.current.step === 'moving' || amount === null || legs.has(walletId)) {
       return
     }
-    const mine = session.current
     setRunBoth(started)
     // A send that never answers ends as move.unknown with History, never as a sheet stuck on Movendo.
-    const answer = await transferWithin(
+    const answer = transferWithin(
       shown === 'add' ? sparkAddToAllowance(walletId, amount) : sparkMoveFromAllowance(walletId, amount),
       shown === 'add' ? 'add' : 'move',
       ALLOWANCE_SYNC_WAIT_MS,
-    )
-    if (session.current !== mine) {
-      return
-    }
-    const next = afterMove(runRef.current, answer, sparkConnectedWalletId())
-    setRunBoth(next)
-    if (next.step !== 'answered') {
-      return
-    }
-    setMoved(amount)
-    onMoved()
-    if (moveNeedsReread(next)) {
-      // One re-read of the figure, never a second send.
-      readSource(walletId, shown).then(again => {
-        if (session.current === mine) {
-          setSource(again)
-        }
-      })
-    }
+    ).then(value => {
+      legs.delete(walletId)
+      return value
+    })
+    const leg: Leg = { direction: shown, amount, answer }
+    legs.set(walletId, leg)
+    return follow(leg, session.current)
   }
 
   const line = moveKey(shown, run)
@@ -164,7 +195,8 @@ export function AllowanceMoveSheet({ walletId, direction, onClose, onMoved, onHi
         </Txt>
         {!ended && (
           <Field
-            label={t('allowance.form.total')}
+            // No line above the box (Figma C7), so the input is named by the sheet's title.
+            accessibilityLabel={t(shown === 'add' ? 'allowance.move.addTitle' : 'allowance.move.backTitle')}
             value={typed}
             onChangeText={setTyped}
             keyboardType="decimal-pad"
@@ -180,7 +212,8 @@ export function AllowanceMoveSheet({ walletId, direction, onClose, onMoved, onHi
               <Skeleton width={160} height={14} />
             ) : sheet.available !== null ? (
               <View style={styles.figure}>
-                <Txt role="caption" tone="muted">
+                {/* An amount past the figure turns it to the danger tone, and the button stays off (Figma C7i). */}
+                <Txt role="caption" tone={sheet.over ? 'danger' : 'muted'}>
                   {t('allowance.move.available', { amount: usdbFigure(sheet.available) })}
                 </Txt>
                 {sheet.stale && (
@@ -191,16 +224,46 @@ export function AllowanceMoveSheet({ walletId, direction, onClose, onMoved, onHi
               </View>
             ) : null}
             {sheet.all !== null && !ended && (
-              <Touch onPress={() => setTyped(formatBaseUnitsExact(sheet.all ?? 0n, ALLOWANCE_TOKEN.decimals))} label={t('allowance.move.all')}>
-                <Txt role="bodyStrong" tone="accent">
-                  {t('allowance.move.all')}
-                </Txt>
+              <Touch
+                onPress={() => setTyped(formatBaseUnitsExact(sheet.all ?? 0n, ALLOWANCE_TOKEN.decimals))}
+                feedback="surface"
+                style={styles.chip}
+              >
+                <Txt role="label">{t('allowance.move.all')}</Txt>
               </Touch>
             )}
           </View>
         )}
+        {outcome === 'pending' && moved !== null && (
+          // The move as History will list it, still pending (Figma C7f).
+          <Card padding="none">
+            <View style={styles.row}>
+              <DirectionBadge direction={shown === 'add' ? 'sent' : 'received'} size={40} />
+              <FigureRow
+                style={styles.rowBody}
+                label={
+                  <View>
+                    <Txt role="bodyStrong">{t(shown === 'add' ? 'allowance.activity.added' : 'allowance.activity.movedBack')}</Txt>
+                    <Txt role="caption" tone="muted" wholeWords>
+                      {t('history.rowMeta', {
+                        time: clearsAt(moved.atSec, deviceDateTimePrefs()),
+                        status: conversionStatusText('pending', t),
+                      })}
+                    </Txt>
+                  </View>
+                }
+              >
+                <Txt role="bodyBold" tone="muted">
+                  {usdbFigure(moved.amount)}
+                </Txt>
+              </FigureRow>
+            </View>
+          </Card>
+        )}
         {(outcome === 'done' || outcome === 'pending') && line !== null && (
-          <Txt role="body">{t(line, { amount: usdbFigure(moved ?? 0n) })}</Txt>
+          <Txt role="body" tone={outcome === 'pending' ? 'muted' : undefined}>
+            {t(line, { amount: usdbFigure(moved?.amount ?? 0n) })}
+          </Txt>
         )}
         {outcome === 'unknown' && line !== null && (
           <Notice tone="warning">
@@ -232,9 +295,21 @@ export function AllowanceMoveSheet({ walletId, direction, onClose, onMoved, onHi
   )
 }
 
-const useStyles = makeStyles(() => ({
+const useStyles = makeStyles(colors => ({
   body: { gap: space.lg },
-  available: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md },
-  figure: { gap: space.xs },
+  available: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  figure: { flex: 1, gap: space.xs },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md, paddingHorizontal: space.lg },
+  rowBody: { flex: 1 },
+  // A chip, as on Send: the label role on surfaceVariant at the button radius (Figma C7).
+  chip: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: touch.min,
+    paddingHorizontal: space.lg,
+    borderRadius: radius.md,
+    borderCurve: 'continuous',
+    backgroundColor: colors.surfaceVariant,
+  },
   actions: { gap: space.sm },
 }))

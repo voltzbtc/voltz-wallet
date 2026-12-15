@@ -9,6 +9,7 @@ import { GradientButton } from '../src/components/GradientButton'
 import { UnderLock } from '../src/components/UnderLock'
 import { sparkOwnAllowanceAddresses } from '../src/wallet/spark'
 import { exitHoldOnSigner } from '../src/wallet/exitHold'
+import { getActiveWalletId } from '../src/wallet/walletRegistry'
 import { draftFromParam } from '../src/wallet/allowanceFormat'
 import { expiryFor } from '../src/wallet/allowance'
 import {
@@ -199,6 +200,18 @@ describe('T3 waits for the own addresses before Revisar', () => {
     expect(reviewButton(tree).props.disabled).toBe(false)
   })
 
+  test('a registry that cannot be read reads no wallet and holds Revisar, never the primary (I15)', async () => {
+    jest.mocked(getActiveWalletId).mockRejectedValueOnce(new Error('registry unreadable'))
+    const tree = await render()
+    await fill(tree)
+    expect(ownRead).not.toHaveBeenCalled()
+    expect(texts(tree)).toContain(t('allowance.err.offline'))
+    expect(reviewButton(tree).props.disabled).toBe(true)
+    await pressReview(tree)
+    expect(exitHoldOnSigner).not.toHaveBeenCalled()
+    expect(mockNavigate).not.toHaveBeenCalled()
+  })
+
   test('a read that answered is not made again on a sync', async () => {
     await render()
     await answer(OWN_ANSWER)
@@ -239,6 +252,20 @@ describe('T3 says what is wrong with the address and the amounts', () => {
     type(tree, t('allowance.form.total'), '0')
     expect(texts(tree)).toContain(t('allowance.form.err.zero'))
     expect(reviewButton(tree).props.disabled).toBe(true)
+  })
+
+  test.each([
+    ['0,1', 100_000n],
+    ['1234567,123456', 1_234_567_123_456n],
+  ])('a total typed with a comma as %s reaches the review exact, in base units (I6)', async (typed, units) => {
+    const tree = await render()
+    await fill(tree, OTHER_ADDRESS, typed)
+    await answer(OWN_ANSWER)
+    expect(reviewButton(tree).props.disabled).toBe(false)
+    await pressReview(tree)
+    const draft = draftFromParam(mockNavigate.mock.calls[0][1].draft)
+    expect(draft.maxTotal).toBe(units)
+    expect(draft.maxPerPayment).toBe(units)
   })
 
   test('the per-charge limit starts equal to the total, and once changed cannot pass it', async () => {

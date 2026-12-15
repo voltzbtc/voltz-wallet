@@ -11,15 +11,17 @@ import {
   sparkAddToAllowance,
   sparkAllowanceBalance,
   sparkCreateAllowance,
+  sparkGetWalletInfo,
   sparkListGranted,
   sparkStreetCheckAllowance,
   sparkSyncState,
 } from '../src/wallet/spark'
 import { streetOptionsFor } from '../src/hooks/useStreetReview'
+import { getActiveWalletId } from '../src/wallet/walletRegistry'
 import { readAllowanceStore } from '../src/wallet/allowanceStore'
 import { draftToParam, usdbFigure, viewFromParam } from '../src/wallet/allowanceFormat'
 import { ALLOWANCE_TOKEN, expiryFor, type AllowanceDraft, type AllowanceView } from '../src/wallet/allowance'
-import { AllowanceTransferUnknown, SpendHeldByExit } from '../src/wallet/errors'
+import { AllowanceNotReady, AllowanceTransferUnknown, SpendHeldByExit } from '../src/wallet/errors'
 import { OTHER_ADDRESS, USDB, pressText, settle, texts, viewOf } from './support/allowanceScreens'
 
 // T4, the review and its one Autorizar. The line on how the total can go always shows (I3, M3); offline
@@ -30,6 +32,7 @@ jest.mock('../src/wallet/spark', () => ({
   ...jest.requireActual('../src/wallet/spark'),
   sparkAllowanceBalance: jest.fn(),
   sparkCreateAllowance: jest.fn(),
+  sparkGetWalletInfo: jest.fn(),
   sparkListGranted: jest.fn(),
   sparkStreetCheckAllowance: jest.fn(async () => ({ ask: false })),
   sparkAddToAllowance: jest.fn(),
@@ -64,6 +67,7 @@ const create = jest.mocked(sparkCreateAllowance)
 const list = jest.mocked(sparkListGranted)
 const add = jest.mocked(sparkAddToAllowance)
 const street = jest.mocked(streetOptionsFor)
+const info = jest.mocked(sparkGetWalletInfo)
 const NOW = Date.UTC(2026, 11, 14, 12, 0, 0)
 
 const t = (key: string, options?: Record<string, unknown>) => i18n.t(key, options).replace(/[  ]/g, ' ')
@@ -93,6 +97,18 @@ const MADE: AllowanceView = viewOf({
 })
 const OLDER = viewOf({ id: 'old-1' })
 
+// The main account, where a top-up comes from.
+const mainHolding = (usdb: bigint, sync: 'synced' | 'waiting' | 'stale' = 'synced') => ({
+  balanceSat: 0,
+  recoverableSat: 0,
+  sync,
+  tokens: [
+    { identifier: ALLOWANCE_TOKEN.identifier, ticker: 'USDB', name: 'USDB', decimals: 6, balanceBaseUnits: Number(usdb) },
+  ],
+})
+
+const F0_STATUS = 'SparkSdkError: Service error: service connection error: Connection error: status: InvalidArgument, message: '
+
 const synced = (usdb: bigint) => ({
   kind: 'read' as const,
   usdb,
@@ -108,6 +124,7 @@ beforeEach(() => {
   mockNavigate.mockReset()
   mockPopTo.mockReset()
   balance.mockReset().mockResolvedValue(synced(USDB(10)))
+  info.mockReset().mockResolvedValue(mainHolding(USDB(1000)))
   create.mockReset().mockResolvedValue(MADE)
   list.mockReset().mockResolvedValue({ allowances: [OLDER], complete: true })
   add.mockReset().mockResolvedValue('complete')
@@ -163,6 +180,21 @@ describe('T4 shows what is authorized', () => {
   })
 })
 
+describe('T4 resolves its wallet (I15)', () => {
+  test('a registry that cannot be read reads no wallet and holds Autorizar, never the primary', async () => {
+    jest.mocked(getActiveWalletId).mockRejectedValueOnce(new Error('registry unreadable'))
+    const tree = await render()
+    expect(balance).not.toHaveBeenCalled()
+    expect(tree.root.findAllByType(Skeleton)).toHaveLength(0)
+    expect(texts(tree)).toContain(t('allowance.err.notReady'))
+    expect(authorizeButton(tree).props.disabled).toBe(true)
+    await authorize(tree)
+    expect(list).not.toHaveBeenCalled()
+    expect(street).not.toHaveBeenCalled()
+    expect(create).not.toHaveBeenCalled()
+  })
+})
+
 describe("T4's top-up toggle", () => {
   test('while the balance is read, skeletons stand in and Autorizar waits', async () => {
     balance.mockReturnValue(new Promise(() => {}))
@@ -192,6 +224,31 @@ describe("T4's top-up toggle", () => {
     balance.mockResolvedValue(synced(USDB(200)))
     const tree = await render()
     expect(tree.root.findAllByType(Toggle)).toHaveLength(0)
+  })
+
+  test("a main account short of the gap hides the toggle and its note, and the create goes alone (Figma B4c)", async () => {
+    info.mockResolvedValue(mainHolding(USDB(90) - 1n))
+    const tree = await render()
+    expect(tree.root.findAllByType(Toggle)).toHaveLength(0)
+    expect(texts(tree)).not.toContain(t('allowance.review.topUp', { amount: figure(USDB(90)) }))
+    expect(texts(tree)).not.toContain(t('allowance.review.topUpNote', { balance: figure(USDB(10)) }))
+    expect(authorizeButton(tree).props.disabled).toBe(false)
+    await authorize(tree)
+    expect(create).toHaveBeenCalledTimes(1)
+    expect(add).not.toHaveBeenCalled()
+  })
+
+  test('a main account that holds the gap exactly offers it', async () => {
+    info.mockResolvedValue(mainHolding(USDB(90)))
+    const tree = await render()
+    expect(tree.root.findByType(Toggle).props.value).toBe(true)
+  })
+
+  test("a main account that did not read offers no top-up", async () => {
+    info.mockRejectedValue(new Error('not connected'))
+    const tree = await render()
+    expect(tree.root.findAllByType(Toggle)).toHaveLength(0)
+    expect(authorizeButton(tree).props.disabled).toBe(false)
   })
 })
 
@@ -245,9 +302,39 @@ describe('Autorizar', () => {
     expect(add).not.toHaveBeenCalled()
   })
 
+  test('the list is read before the street ask, so a slow read does not spend the approval', async () => {
+    let answer: (value: { allowances: AllowanceView[]; complete: boolean }) => void = () => {}
+    list.mockReturnValueOnce(new Promise(resolve => (answer = resolve)))
+    const tree = await render()
+    await authorize(tree)
+    expect(list).toHaveBeenCalledTimes(1)
+    expect(street).not.toHaveBeenCalled()
+    await ReactTestRenderer.act(async () => answer({ allowances: [OLDER], complete: true }))
+    await settle()
+    expect(street).toHaveBeenCalledTimes(1)
+    expect(list.mock.invocationCallOrder[0]).toBeLessThan(street.mock.invocationCallOrder[0])
+    expect(create).toHaveBeenCalledTimes(1)
+  })
+
+  test('after a biometric that does not confirm, Autorizar can go again', async () => {
+    street.mockResolvedValueOnce(null)
+    const tree = await render()
+    await authorize(tree)
+    expect(texts(tree)).toContain(t('street.notAuthorizedBiometric'))
+    expect(authorizeButton(tree).props.disabled).toBe(false)
+    expect(authorizeButton(tree).props.loading).toBe(false)
+    await authorize(tree)
+    expect(create).toHaveBeenCalledTimes(1)
+  })
+
   test.each([
     ['an exit', new SpendHeldByExit('exit'), 'allowance.review.exitHeld'],
     ['the network', { tag: 'InvalidInput', inner: ['bad spender'], message: 'bad spender' }, 'allowance.review.refused'],
+    // Account 2's public mode not confirmed in this opening refuses before the SDK is asked (I20).
+    ['account 2 not ready', new AllowanceNotReady('settings'), 'allowance.err.notReady'],
+    // The operator's words for a phone clock behind and ahead, as F0 measured them (I8, P9).
+    ['a clock behind', new Error(`${F0_STATUS}"timestamp 1797273467678 is too old (oldest allowed: 1797273528202)"`), 'allowance.err.clock'],
+    ['a clock ahead', new Error(`${F0_STATUS}"timestamp 1797273957806 is too far in the future (max allowed: 1797273657971)"`), 'allowance.err.clock'],
   ])('a create refused by %s says so, starts no add, and Autorizar can go again (M8)', async (_label, cause, key) => {
     create.mockRejectedValueOnce(cause)
     const tree = await render()
