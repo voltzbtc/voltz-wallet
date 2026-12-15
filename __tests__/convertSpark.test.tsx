@@ -54,6 +54,17 @@ jest.mock('../src/wallet/dollarMode', () => {
   }
 })
 
+// The pair of tokens and the peg in reais are exercised with DePix, which Convert leaves out while no
+// provider converts it, so the suites about them offer it again.
+let mockDepixConverts = false
+jest.mock('../src/wallet/tokens', () => {
+  const actual = jest.requireActual('../src/wallet/tokens')
+  return {
+    ...actual,
+    isConvertible: (id: string) => actual.isConvertible(id) || (mockDepixConverts && id === actual.DEPIX.identifier),
+  }
+})
+
 // The screen's first-sync listeners, called by a test to stand for the connection's first Synced.
 const mockSynced = new Set<() => void>()
 jest.mock('../src/wallet/spark', () => ({
@@ -738,7 +749,66 @@ describe('display currency', () => {
   })
 })
 
-describe('DePix', () => {
+// No provider converts DePix, so Convert offers it on neither side, and the wallet that holds it opens on a
+// pair that works.
+describe('DePix is held and not converted', () => {
+  const held = (dollars: number) =>
+    jest.mocked(sparkGetWalletInfo).mockResolvedValue({
+      sync: 'synced',
+      recoverableSat: 0,
+      balanceSat: 100_000,
+      tokens: [
+        { identifier: DEPIX.identifier, ticker: DEPIX.ticker, name: DEPIX.name, decimals: 8, balanceBaseUnits: 5_000_000_000 },
+        { identifier: USDB.identifier, ticker: USDB.ticker, name: USDB.name, decimals: 6, balanceBaseUnits: dollars },
+      ],
+    })
+  beforeEach(async () => {
+    ;(RNFS as unknown as { __reset: () => void }).__reset()
+    // Added to the list as well as held, the two ways a token reaches the pickers.
+    await RNFS.writeFile(`${RNFS.DocumentDirectoryPath}/wallets.json`, JSON.stringify({ active: 'w_test', wallets: [{ id: 'w_test', fingerprint: 'fp-test' }] }), 'utf8')
+    await addToken({ identifier: DEPIX.identifier, name: DEPIX.name, ticker: DEPIX.ticker, decimals: DEPIX.decimals })
+    held(10_000_000)
+  })
+  afterEach(() => {
+    ;(RNFS as unknown as { __reset: () => void }).__reset()
+    mockDollarMode = false
+  })
+
+  const cards = (tree: ReactTestRenderer.ReactTestRenderer) =>
+    tree.root.findAll(n => 'onPickAsset' in n.props && n.props.asset !== undefined)
+  const sides = (tree: ReactTestRenderer.ReactTestRenderer) => cards(tree).map(card => card.props.asset.id)
+  const offered = async (tree: ReactTestRenderer.ReactTestRenderer, side: 0 | 1): Promise<string[]> => {
+    await ReactTestRenderer.act(async () => cards(tree)[side]!.props.onPickAsset())
+    return tree.root.findByType(AssetPickerSheet).props.items.map((i: { assetId: string }) => i.assetId)
+  }
+
+  test('neither side offers it, and bitcoin with USDB stays both ways', async () => {
+    const tree = await render()
+    await flush()
+    expect(sides(tree)).toEqual(['btc', USDB.identifier])
+    expect(await offered(tree, 0)).toEqual(['btc', USDB.identifier])
+    await ReactTestRenderer.act(async () => tree.root.findByType(AssetPickerSheet).props.onSelect(USDB.identifier))
+    expect(sides(tree)).toEqual([USDB.identifier, 'btc'])
+  })
+
+  test('the dollar wallet does not open on it, which it did as a held token', async () => {
+    mockDollarMode = true
+    const tree = await render()
+    await flush()
+    expect(sides(tree)).toEqual(['btc', USDB.identifier])
+    expect(sparkConversionLimits).not.toHaveBeenCalledWith(DEPIX.identifier, expect.anything())
+    expect(sparkConversionLimits).not.toHaveBeenCalledWith(DEPIX.identifier, undefined)
+  })
+})
+
+describe('DePix, once it converts again', () => {
+  beforeEach(() => {
+    mockDepixConverts = true
+  })
+  afterEach(() => {
+    mockDepixConverts = false
+  })
+
   // Answers only the coins asked for, as sparkGetFiatRates does, so a convert that never asks for the
   // real cannot price DePix.
   const RATES: Record<string, number> = { USD: 100_000, BRL: 500_000 }
@@ -1096,6 +1166,13 @@ test('the send list marks the asset the convert spends, then the one picked', as
 // The SDK converts only between bitcoin and a token, so USDB to DePix runs as USDB to bitcoin and then
 // bitcoin to DePix. At 100_000 USD and 500_000 BRL per bitcoin, 10 USDB is 10_000 sats and 50 DePix.
 describe('USDB to DePix, through bitcoin', () => {
+  beforeEach(() => {
+    mockDepixConverts = true
+  })
+  afterEach(() => {
+    mockDepixConverts = false
+  })
+
   const RATES: Record<string, number> = { USD: 100_000, BRL: 500_000 }
   // Each leg answers by its own direction, so a call routed the wrong way gets nothing to show.
   const LEG1 = { handle: 'leg1', spentBaseUnits: 10_000_000, receivedBaseUnits: 9_900, feeBaseUnits: 0 }
@@ -1632,6 +1709,13 @@ describe('bitcoin in its own units', () => {
 // In dollar mode the wallet turns loose sats into USDB by itself, so a token becomes dollars by its first
 // leg alone, and the mode runs the second. At 100_000 USD and 500_000 BRL per bitcoin, 1 DePix is 200 sats.
 describe('a token into dollars, in dollar mode', () => {
+  beforeEach(() => {
+    mockDepixConverts = true
+  })
+  afterEach(() => {
+    mockDepixConverts = false
+  })
+
   const RATES: Record<string, number> = { USD: 100_000, BRL: 500_000 }
   const LEG1 = { handle: 'dleg1', spentBaseUnits: 100_000_000, receivedBaseUnits: 198, feeBaseUnits: 0 }
   const LEG2 = { handle: 'dleg2', spentBaseUnits: 198, receivedBaseUnits: 196_000, feeBaseUnits: 0 }

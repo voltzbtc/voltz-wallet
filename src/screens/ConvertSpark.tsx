@@ -40,7 +40,7 @@ import {
   rangeBounds,
 } from '../wallet/sparkConvert'
 import { loadCatalog } from '../wallet/tokenPrefs'
-import { KNOWN_TOKENS, USDB } from '../wallet/tokens'
+import { KNOWN_TOKENS, USDB, isConvertible } from '../wallet/tokens'
 import { SpendHeldByExit, classifyWalletError, walletErrorKey } from '../wallet/errors'
 import { waitForChange, type SettleWatch } from '../wallet/settleWatch'
 import { isBelowCent } from '../wallet/assets'
@@ -283,7 +283,7 @@ export function ConvertSpark(): React.JSX.Element {
       }
       setCurrency(priced.shown)
       setRates(priced.rate)
-      const list = sparkConvertAssets(tokens.tokens, catalog)
+      const list = sparkConvertAssets(tokens.tokens, catalog).filter(a => isConvertible(a.id))
       setAssets(list)
       setSidesRead(true)
       // The context catching up is a later run, and the confirm's own leg can be what moves it.

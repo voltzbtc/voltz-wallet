@@ -132,6 +132,11 @@ so in every language.
 
 ## Converting one token into another (USDB to DePix)
 
+**Convert does not offer DePix today, on either side.** The provider behind the SDK's conversions lists no
+pair of DePix with bitcoin, so every quote would fail. `isConvertible` in `tokens.ts` holds the list, and
+Convert alone reads it: DePix is held, sent and received as before. Taking it off that list, once the
+provider has the pair, brings back all that follows, which the tests still run with DePix offered again.
+
 The SDK converts only between bitcoin and a token (`ConversionType` is `FromBitcoin` or `ToBitcoin`),
 so Convert runs a pair of tokens as two legs through bitcoin, each a send to the wallet's own Spark
 address, as every conversion here is.
