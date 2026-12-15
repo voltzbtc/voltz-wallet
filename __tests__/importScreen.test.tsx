@@ -214,6 +214,34 @@ describe('restoring', () => {
     expect(said()).toEqual([])
   })
 
+  // A suggestion changes the words without any typing, so the refusal of the words before it would
+  // stay on screen and stand over whatever Restore answers next.
+  it('drops a refusal when a suggestion completes the word, and then answers for the new phrase', async () => {
+    const tree = render(() => {
+      throw new Error('the disk is full')
+    })
+    const started = PHRASE.split(' ')
+    started[11] = 'abou'
+    started.forEach((w, i) => type(tree, i, w))
+    const button = (label: string) =>
+      tree.root
+        .findAll(n => typeof n.props.onPress === 'function')
+        .find(n => n.findAllByType(Text).some(x => x.props.children === label))!
+    const said = () =>
+      words(tree).filter(line => [i18n.t('import.invalid'), i18n.t('backup.saveFailed')].includes(line))
+
+    await ReactTestRenderer.act(async () => button(i18n.t('import.restore')).props.onPress())
+    expect(said()).toEqual([i18n.t('import.invalid')])
+
+    focus(tree, 11)
+    await ReactTestRenderer.act(async () => button('about').props.onPress())
+    expect(cells(tree)[11]!.props.value).toBe('about')
+    expect(said()).toEqual([])
+
+    await ReactTestRenderer.act(async () => button(i18n.t('import.restore')).props.onPress())
+    expect(said()).toEqual([i18n.t('backup.saveFailed')])
+  })
+
   it('restores a valid phrase and shows which wallet it resolved to first', async () => {
     // The fingerprint is the only confirmation that the right seed went in, before anything is saved.
     const done: string[] = []

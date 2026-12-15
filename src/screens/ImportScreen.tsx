@@ -193,6 +193,7 @@ export function ImportScreen({ onImported, onBack, initial, above, headerTitled 
       return
     }
     const index = focused
+    setError(false)
     setWords(current => {
       const next = [...current]
       next[index] = word
@@ -202,6 +203,7 @@ export function ImportScreen({ onImported, onBack, initial, above, headerTitled 
   }
 
   async function write() {
+    setError(false)
     setFailed(false)
     setBusy(true)
     try {
