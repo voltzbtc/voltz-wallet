@@ -3646,6 +3646,18 @@ describe('the name field', () => {
     expect(box).toBeDefined()
   })
 
+  // A domain broken at the larger text sizes reads as two, "@usevoltz.ap" over "p".
+  it('keeps the domain whole beside what is typed', async () => {
+    const { Field } = jest.requireActual('../src/components/Field') as typeof import('../src/components/Field')
+    const { Txt } = jest.requireActual('../src/components/Txt') as typeof import('../src/components/Txt')
+    const tree = await render(jest.fn(), 'usevoltz.app')
+    const suffix = tree.root
+      .findByType(Field)
+      .findAllByType(Txt)
+      .find(n => [n.props.children].flat().join('') === '@usevoltz.app')
+    expect(suffix?.props.wholeWords).toBe(true)
+  })
+
   // On iOS autoFocus inside a Modal fires before the window is presented, so the keyboard rises
   // against nothing. The field takes focus only once the sheet reports itself shown.
   it('asks for focus only once the sheet is on screen', async () => {
