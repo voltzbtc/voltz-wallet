@@ -232,7 +232,13 @@ and 2 times on Android, and every screen is checked at both.
   button's icon and label row is capped at the button's width, so the label shrinks or wraps inside
   it rather than running past the edge. A half-width button that cannot wrap between
   words takes `singleLine`, so its label shrinks on one line, and a header with a control across from
-  its label wraps, so the control drops under it instead of leaving the screen.
+  its label wraps, so the control drops under it instead of leaving the screen. A row with a control
+  beside its text (the received allowance's Cobrar, the balance card's link and actions) stacks the
+  control under the text below the same width, across the row, so the text keeps the whole width.
+- **A footer answer never pushes the action.** Every ErrorBox or Notice above a footer's action sits
+  in `FooterAnswer`, which grows with its answer up to a third of the window and scrolls inside past
+  it, so the action stays on screen and in the accessibility tree. `footerAnswerSource.test.ts`
+  fails on one left outside it.
 - **A field keeps room for what is typed.** `Field` holds its input to four ems at the size it
   draws, and a trailing piece that would leave less wraps onto a line of its own inside the box, as
   the address sheet's domain suffix does at the largest sizes; before, the suffix alone filled the
