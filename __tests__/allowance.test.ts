@@ -353,7 +353,7 @@ describe('the review always says the total can go at any time', () => {
 })
 
 describe("T5 repeats the review's line only while the authorization is active", () => {
-  const active = { status: 'active' as const, maxTotal: 100n, maxPerPayment: 10n }
+  const active = { status: 'active' as const, maxTotal: 100n, maxPerPayment: 10n, spentAmount: 0n }
 
   test('an active one takes the line the review drew', () => {
     expect(detailLineKey(active)).toBe('allowance.review.noInterval')
@@ -373,6 +373,26 @@ describe("T5 repeats the review's line only while the authorization is active", 
 
   test('an unlimited total has no figure for the line to name, so it takes none', () => {
     expect(detailLineKey({ ...active, maxTotal: null })).toBeNull()
+  })
+
+  test('a partial spend that still leaves room for more than one charge keeps the line of several', () => {
+    expect(detailLineKey({ ...active, maxPerPayment: 30n, spentAmount: 50n })).toBe('allowance.review.noInterval')
+  })
+
+  test('what is left fitting in one charge takes the line of one, though the terms as created did not', () => {
+    expect(detailLineKey({ ...active, maxPerPayment: 30n, spentAmount: 80n })).toBe('allowance.review.noIntervalOne')
+    expect(detailLineKey({ ...active, maxPerPayment: 30n, spentAmount: 70n })).toBe('allowance.review.noIntervalOne')
+    expect(detailLineKey({ ...active, maxPerPayment: 30n, spentAmount: 69n })).toBe('allowance.review.noInterval')
+  })
+
+  test('nothing left takes no line, even while the operator still says active', () => {
+    expect(detailLineKey({ ...active, spentAmount: 100n })).toBeNull()
+    expect(detailLineKey({ ...active, spentAmount: 130n })).toBeNull()
+    expect(detailLineKey({ ...active, maxPerPayment: null, spentAmount: 100n })).toBeNull()
+  })
+
+  test('an unlimited per-charge limit after a spend lets the whole of what is left go in one charge', () => {
+    expect(detailLineKey({ ...active, maxPerPayment: null, spentAmount: 40n })).toBe('allowance.review.noIntervalOne')
   })
 })
 

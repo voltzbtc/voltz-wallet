@@ -277,16 +277,20 @@ export function reviewLineKey(draft: Pick<AllowanceDraft, 'maxTotal' | 'maxPerPa
 }
 
 /**
- * The review's line as T5 repeats it, only while the authorization is active, or null. A per-charge limit
- * that is unlimited or above the total lets the whole total go in one charge; an unlimited total, which
- * only another wallet grants, has no figure for the line to name.
+ * The review's line as T5 repeats it, only while the authorization is active and something is left, or
+ * null. The line is about what can still go, so it is drawn from what is left (`remainingOf`) and the most
+ * one charge can take now (`maxThisCharge`), never from the terms as created: when what is left fits in one
+ * charge, the whole of it can go at once. An unlimited total, which only another wallet grants, has no
+ * figure for the line to name.
  */
-export function detailLineKey(view: Pick<AllowanceView, 'status' | 'maxTotal' | 'maxPerPayment'>): string | null {
-  if (view.status !== 'active' || view.maxTotal === null) {
+export function detailLineKey(
+  view: Pick<AllowanceView, 'status' | 'maxTotal' | 'maxPerPayment' | 'spentAmount'>,
+): string | null {
+  const remaining = remainingOf(view)
+  if (view.status !== 'active' || remaining === null || remaining === 0n) {
     return null
   }
-  const per = view.maxPerPayment === null || view.maxPerPayment > view.maxTotal ? view.maxTotal : view.maxPerPayment
-  return reviewLineKey({ maxTotal: view.maxTotal, maxPerPayment: per })
+  return reviewLineKey({ maxTotal: remaining, maxPerPayment: maxThisCharge(view) ?? remaining })
 }
 
 // An allowance as the screens read it. A limit of null is unlimited, which only an authorization made by

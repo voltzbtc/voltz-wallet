@@ -262,6 +262,17 @@ describe('the two tabs (T2, D-c)', () => {
     expect(texts(tree)).toContain(`${HOUSE_ADDRESS.slice(0, 6)}…${HOUSE_ADDRESS.slice(-8)}`)
   })
 
+  // The row says how much one charge can take, so with less left than the per-charge limit it names
+  // what is left (I1 of round 3).
+  test('a row with less left than the per-charge limit names what one charge can take now', async () => {
+    const most = viewOf({ id: 'allowance-8', ownerAddress: HOUSE_ADDRESS, spentAmount: USDB(19.95) })
+    toMe.mockResolvedValue({ allowances: [most], complete: true })
+    const tree = await openReceived()
+    expect(texts(tree)).toContain(
+      say('allowance.received.limits', { per: usdbFigure(USDB(1.05)), remaining: usdbFigure(USDB(1.05)) }),
+    )
+  })
+
   test('Charge on an active row opens the charge for that allowance', async () => {
     const tree = await openReceived()
     pressCharge(tree, 1)
