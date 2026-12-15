@@ -7,6 +7,9 @@ import { Txt } from './Txt'
 import { Touch } from './Touch'
 import { Skeleton } from './Skeleton'
 import { ErrorBox } from './ErrorBox'
+import { Card } from './Card'
+import { DirectionBadge } from './DirectionBadge'
+import { FigureRow } from './FigureRow'
 import { Notice } from './Notice'
 import { GradientButton } from './GradientButton'
 import { radius, space, touch } from '../theme'
@@ -28,6 +31,8 @@ import {
 } from '../wallet/allowance'
 import { usdbFigure } from '../wallet/allowanceFormat'
 import { formatBaseUnitsExact } from '../wallet/sparkConvert'
+import { clearsAt, conversionStatusText } from '../wallet/history'
+import { deviceDateTimePrefs } from '../wallet/deviceLocale'
 import {
   ALLOWANCE_SYNC_WAIT_MS,
   sparkAddToAllowance,
@@ -81,7 +86,8 @@ export function AllowanceMoveSheet({ walletId, direction, onClose, onMoved, onHi
   const [source, setSource] = useState<MoveSource>('inFlight')
   const [typed, setTyped] = useState('')
   const [run, setRun] = useState<MoveRun>({ step: 'idle' })
-  const [moved, setMoved] = useState<bigint | null>(null)
+  // The amount of the move that answered and when, in seconds, for the line and the pending row.
+  const [moved, setMoved] = useState<{ amount: bigint; atSec: number } | null>(null)
   const runRef = useRef<MoveRun>({ step: 'idle' })
   const session = useRef(0)
 
@@ -101,7 +107,7 @@ export function AllowanceMoveSheet({ walletId, direction, onClose, onMoved, onHi
     if (next.step !== 'answered') {
       return
     }
-    setMoved(leg.amount)
+    setMoved({ amount: leg.amount, atSec: Math.floor(Date.now() / 1000) })
     onMoved()
     if (moveNeedsReread(next)) {
       // One re-read of the figure, never a second send.
@@ -227,8 +233,36 @@ export function AllowanceMoveSheet({ walletId, direction, onClose, onMoved, onHi
             )}
           </View>
         )}
+        {outcome === 'pending' && moved !== null && (
+          // The move as History will list it, still pending (Figma C7f).
+          <Card padding="none">
+            <View style={styles.row}>
+              <DirectionBadge direction={shown === 'add' ? 'sent' : 'received'} size={40} />
+              <FigureRow
+                style={styles.rowBody}
+                label={
+                  <View>
+                    <Txt role="bodyStrong">{t(shown === 'add' ? 'allowance.activity.added' : 'allowance.activity.movedBack')}</Txt>
+                    <Txt role="caption" tone="muted" wholeWords>
+                      {t('history.rowMeta', {
+                        time: clearsAt(moved.atSec, deviceDateTimePrefs()),
+                        status: conversionStatusText('pending', t),
+                      })}
+                    </Txt>
+                  </View>
+                }
+              >
+                <Txt role="bodyBold" tone="muted">
+                  {usdbFigure(moved.amount)}
+                </Txt>
+              </FigureRow>
+            </View>
+          </Card>
+        )}
         {(outcome === 'done' || outcome === 'pending') && line !== null && (
-          <Txt role="body">{t(line, { amount: usdbFigure(moved ?? 0n) })}</Txt>
+          <Txt role="body" tone={outcome === 'pending' ? 'muted' : undefined}>
+            {t(line, { amount: usdbFigure(moved?.amount ?? 0n) })}
+          </Txt>
         )}
         {outcome === 'unknown' && line !== null && (
           <Notice tone="warning">
@@ -264,6 +298,8 @@ const useStyles = makeStyles(colors => ({
   body: { gap: space.lg },
   available: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   figure: { flex: 1, gap: space.xs },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md, paddingHorizontal: space.lg },
+  rowBody: { flex: 1 },
   // A chip, as on Send: the label role on surfaceVariant at the button radius (Figma C7).
   chip: {
     alignItems: 'center',

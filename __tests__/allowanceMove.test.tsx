@@ -7,6 +7,9 @@ import { Field } from '../src/components/Field'
 import { GradientButton } from '../src/components/GradientButton'
 import { Skeleton } from '../src/components/Skeleton'
 import { Txt } from '../src/components/Txt'
+import { DirectionBadge } from '../src/components/DirectionBadge'
+import { clearsAt } from '../src/wallet/history'
+import { deviceDateTimePrefs } from '../src/wallet/deviceLocale'
 import { UnderLock } from '../src/components/UnderLock'
 import {
   sparkAddToAllowance,
@@ -241,6 +244,33 @@ describe('T6 answers', () => {
     expect(button(tree, 'allowance.move.add')).toBeUndefined()
     expect(button(tree, 'batch.seeHistory')).toBeUndefined()
     expect(button(tree, 'common.close')).toBeDefined()
+  })
+
+  test.each([
+    ['add', 'allowance.move.add', 'allowance.activity.added', 'sent'],
+    ['back', 'allowance.move.back', 'allowance.activity.movedBack', 'received'],
+  ] as const)('a pending %s is drawn as its History row, still pending (Figma C7f)', async (direction, key, label, badge) => {
+    ;(direction === 'add' ? add : back).mockResolvedValue('pending')
+    const tree = await open(direction)
+    type(tree, '5')
+    await press(tree, key)
+    const shown = texts(tree)
+    expect(shown).toContain(t(label))
+    expect(shown).toContain(
+      t('history.rowMeta', { time: clearsAt(NOW / 1000, deviceDateTimePrefs()), status: t('history.pending') }),
+    )
+    const amount = tree.root.findAll(node => node.type === Txt && node.props.children === usdbFigure(USDB(5)))
+    expect(amount).toHaveLength(1)
+    expect(amount[0].props.tone).toBe('muted')
+    expect(tree.root.findByType(DirectionBadge).props.direction).toBe(badge)
+  })
+
+  test('a completed move draws no pending row', async () => {
+    const tree = await open('add')
+    type(tree, '5')
+    await press(tree, 'allowance.move.add')
+    expect(texts(tree)).not.toContain(t('allowance.activity.added'))
+    expect(tree.root.findAllByType(DirectionBadge)).toHaveLength(0)
   })
 
   test.each([
