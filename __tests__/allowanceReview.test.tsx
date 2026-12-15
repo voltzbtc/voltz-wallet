@@ -245,6 +245,31 @@ describe('Autorizar', () => {
     expect(add).not.toHaveBeenCalled()
   })
 
+  test('the list is read before the street ask, so a slow read does not spend the approval', async () => {
+    let answer: (value: { allowances: AllowanceView[]; complete: boolean }) => void = () => {}
+    list.mockReturnValueOnce(new Promise(resolve => (answer = resolve)))
+    const tree = await render()
+    await authorize(tree)
+    expect(list).toHaveBeenCalledTimes(1)
+    expect(street).not.toHaveBeenCalled()
+    await ReactTestRenderer.act(async () => answer({ allowances: [OLDER], complete: true }))
+    await settle()
+    expect(street).toHaveBeenCalledTimes(1)
+    expect(list.mock.invocationCallOrder[0]).toBeLessThan(street.mock.invocationCallOrder[0])
+    expect(create).toHaveBeenCalledTimes(1)
+  })
+
+  test('after a biometric that does not confirm, Autorizar can go again', async () => {
+    street.mockResolvedValueOnce(null)
+    const tree = await render()
+    await authorize(tree)
+    expect(texts(tree)).toContain(t('street.notAuthorizedBiometric'))
+    expect(authorizeButton(tree).props.disabled).toBe(false)
+    expect(authorizeButton(tree).props.loading).toBe(false)
+    await authorize(tree)
+    expect(create).toHaveBeenCalledTimes(1)
+  })
+
   test.each([
     ['an exit', new SpendHeldByExit('exit'), 'allowance.review.exitHeld'],
     ['the network', { tag: 'InvalidInput', inner: ['bad spender'], message: 'bad spender' }, 'allowance.review.refused'],

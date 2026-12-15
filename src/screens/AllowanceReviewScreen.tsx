@@ -152,7 +152,16 @@ export function AllowanceReviewScreen(): React.JSX.Element {
     }
     busy.current = true
     setStreetRefused(false)
+    const prior = runRef.current
+    move(started)
     try {
+      // The list before the create, so an unknown create can be told from an allowance that was there. It
+      // is read ahead of the street ask, since the read can take ALLOWANCE_SYNC_WAIT_MS and the approval
+      // lives only APPROVAL_MS.
+      const before = await listed(walletId)
+      if (!alive.current) {
+        return
+      }
       // The one biometric ask of the press; the add after the create takes none (M9).
       const street = await streetOptionsFor(() => sparkStreetCheckAllowance(walletId, draft), {
         title: t('street.promptAllowance'),
@@ -165,9 +174,6 @@ export function AllowanceReviewScreen(): React.JSX.Element {
         setStreetRefused(true)
         return
       }
-      move(started)
-      // The list before the create, so an unknown create can be told from an allowance that was there.
-      const before = await listed(walletId)
       const created = await within(sparkCreateAllowance(walletId, draft, ...street))
       const answer: CreateAnswer =
         created === null
@@ -196,6 +202,11 @@ export function AllowanceReviewScreen(): React.JSX.Element {
         await setAllowanceName(walletId, next.created.id, draft.name).catch(() => {})
       }
     } finally {
+      // A press that ends before the create, refused at the street ask or failed there, leaves the run as
+      // it was, so Autorizar can go again.
+      if (runRef.current === started) {
+        move(prior)
+      }
       busy.current = false
     }
   }
