@@ -1411,9 +1411,14 @@ function tellAllowanceSync(connection: AllowanceConnection): void {
   }
 }
 
+// Returns from the background so far. An opening compares it across its own landing, since a return
+// while it opens reaches no instance yet.
+let allowanceResumes = 0
+
 // The second account's database can hold a figure from before a suspension, as the live connection's
 // can, so it counts as unsynced and waits ALLOWANCE_SYNC_WAIT_MS afresh until its own next Synced.
 function allowanceResumed(): void {
+  allowanceResumes += 1
   const connection = allowanceLive
   if (connection) {
     connection.synced = false
@@ -1513,6 +1518,7 @@ async function openAllowanceInTurn(turn: AllowanceTurn, walletId: string, purpos
   // Raced without untilCut, since once the build answers the instance is this opening's to release, even
   // when a cut comes before the line below runs.
   const sdk = await Promise.race([landing, turn.cutSignal])
+  const resumes = allowanceResumes
   const connection: AllowanceConnection = {
     sdk,
     walletId,
@@ -1555,6 +1561,11 @@ async function openAllowanceInTurn(turn: AllowanceTurn, walletId: string, purpos
     throw err
   }
   allowanceLive = connection
+  // A Synced heard before a return from the background during the opening speaks for the time before it.
+  if (allowanceResumes !== resumes) {
+    connection.synced = false
+    connection.openedAt = Date.now()
+  }
   if (!connection.synced) {
     waitForAllowanceSync(connection)
   }

@@ -1087,6 +1087,36 @@ describe('a return from the background (R5)', () => {
     expect(sparkSyncState()).toBe('waiting')
   })
 
+  test('a return while the account opens undoes a Synced it heard before', async () => {
+    const identity = deferred<{ identityPubkey: string }>()
+    account.onBuild = instance => {
+      instance.getInfo.mockReturnValueOnce(identity.promise)
+    }
+    const opening = sparkOpenAllowanceAccount('primary', 'read')
+    await until(() => (account.builders[0]?.instance?.getInfo.mock.calls.length ?? 0) > 0)
+    const instance = lastInstance()
+    await accountHears(instance, SdkEvent_Tags.Synced)
+    sparkNoteResumed()
+    identity.resolve({ identityPubkey: ID2 })
+    await opening
+    expect(sparkAllowanceSync('primary')).toEqual({ state: 'waiting', lastSyncedAt: expect.any(Number) })
+    await accountHears(instance, SdkEvent_Tags.Synced)
+    expect(sparkAllowanceSync('primary')?.state).toBe('synced')
+  })
+
+  test('a Synced heard while the account opens, with no return, counts', async () => {
+    const identity = deferred<{ identityPubkey: string }>()
+    account.onBuild = instance => {
+      instance.getInfo.mockReturnValueOnce(identity.promise)
+    }
+    const opening = sparkOpenAllowanceAccount('primary', 'read')
+    await until(() => (account.builders[0]?.instance?.getInfo.mock.calls.length ?? 0) > 0)
+    await accountHears(lastInstance(), SdkEvent_Tags.Synced)
+    identity.resolve({ identityPubkey: ID2 })
+    await opening
+    expect(sparkAllowanceSync('primary')?.state).toBe('synced')
+  })
+
   test('a Synced whose failure read is out across the return does not count', async () => {
     await sparkOpenAllowanceAccount('primary', 'read')
     fakeClock()
