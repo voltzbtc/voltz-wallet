@@ -60,6 +60,15 @@
             <data android:scheme="lightning" />
             <data android:scheme="keyauth" />
         </intent-filter>
+        <!-- An NFC card or sticker written as a lightning: link, touched to the phone with the app closed or
+             on any screen. React Native's Linking reads this action's link as it reads VIEW's, so it
+             takes the same path and opens Send after the unlock. A card written as text
+             carries no link and is read only from Send (docs/nfc.md). -->
+        <intent-filter>
+            <action android:name="android.nfc.action.NDEF_DISCOVERED" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <data android:scheme="lightning" />
+        </intent-filter>
         <!-- The return a partner's purchase page offers (src/wallet/satsfactionWidget.ts): an App Link on
              www, verified by www.usevoltz.app/.well-known/assetlinks.json, never the apex, which is
              the LNURL server's. One fixed path with no data, so it only brings the app forward:
