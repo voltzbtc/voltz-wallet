@@ -105,3 +105,70 @@ describe('cancel copy keeps a charge under way possible (I12)', () => {
     expect(cancel(en).body).toMatch(/already under way can still finish/)
   })
 })
+
+// The keys F4's screens read. Each locale carries every one, and the ones outside `allowance` are held to
+// the same period words.
+const F4_KEYS = [
+  ...['title', 'who', 'whoHint', 'paste', 'scan', 'perSame', 'change', 'days30', 'days90', 'year1', 'untilDate', 'review'].map(
+    k => `allowance.form.${k}`,
+  ),
+  ...['notSpark', 'invoice', 'own', 'voltz', 'zero', 'decimals', 'perAboveTotal', 'tooLarge'].map(k => `allowance.form.err.${k}`),
+  ...[
+    'title', 'from', 'noInterval', 'noIntervalOne', 'topUp', 'topUpNote', 'noDollars', 'convert', 'authorize', 'authorizing',
+    'done', 'doneBody', 'doneTopUpFailed', 'doneTopUpUnknown', 'checking', 'unconfirmed', 'alreadyActive', 'seeIt', 'quota',
+    'exitHeld', 'notNoted', 'refused',
+  ].map(k => `allowance.review.${k}`),
+  ...[
+    'addTitle', 'addNote', 'backTitle', 'backNote', 'available', 'all', 'add', 'back', 'moving', 'addedDone', 'backDone',
+    'pending', 'unknown', 'refused', 'exitHeld',
+  ].map(k => `allowance.move.${k}`),
+  'scan.hint',
+  'scan.notSpark',
+  'street.promptAllowance',
+  'street.notAuthorizedFace',
+  'street.notAuthorizedFingerprint',
+  'street.notAuthorizedBiometric',
+]
+
+function at(tree: Tree, key: string): string | undefined {
+  let node: string | Tree | undefined = tree
+  for (const part of key.split('.')) {
+    node = typeof node === 'object' ? node[part] : undefined
+  }
+  return typeof node === 'string' ? node : undefined
+}
+
+describe("F4's keys", () => {
+  it.each(codes)('%s carries every key of the new screens, with no period word', code => {
+    const tree = load(code)
+    const lang = language(code)
+    const words = [...EN, ...(PERIOD[lang] ?? [])]
+    const missing = F4_KEYS.filter(key => !at(tree, key))
+    expect(missing).toEqual([])
+    const found = F4_KEYS.flatMap(key => hits(at(tree, key) ?? '', words, !UNSPACED.has(lang)).map(w => `${key}: ${w}`))
+    expect(found).toEqual([])
+  })
+
+  it('the review says in every language that the total can go at any time (I3)', () => {
+    for (const code of codes) {
+      const tree = load(code)
+      for (const key of ['allowance.review.noInterval', 'allowance.review.noIntervalOne']) {
+        expect(at(tree, key)).toContain('{{total}}')
+        expect(at(tree, key)).toContain('{{name}}')
+      }
+    }
+    expect(at(load('pt-BR'), 'allowance.review.noInterval')).toMatch(/a qualquer momento/)
+    expect(at(load('en-US'), 'allowance.review.noIntervalOne')).toMatch(/at any time, even in a single charge/)
+  })
+
+  it('pt-BR and en-US say the plan\'s words, and en-GB spells authorise its own way', () => {
+    expect(at(load('pt-BR'), 'allowance.move.refused')).toBe('Não foi movido. Nada saiu.')
+    expect(at(load('pt-BR'), 'scan.notSpark')).toBe('Esse código não é um endereço Spark.')
+    expect(at(load('en-US'), 'allowance.move.unknown')).toBe(
+      "Couldn't confirm whether the dollars moved. Check both balances before trying again.",
+    )
+    expect(at(load('en-US'), 'street.promptAllowance')).toBe("Confirm it's you to authorize above your limit")
+    expect(at(load('en-GB'), 'street.promptAllowance')).toBe("Confirm it's you to authorise above your limit")
+    expect(at(load('en-GB'), 'allowance.review.authorize')).toBe('Authorise')
+  })
+})

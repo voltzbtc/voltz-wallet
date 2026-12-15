@@ -794,7 +794,9 @@
     "gallerySeveral": "Esta imagem tem mais de um código. Corte para deixar só o que você quer e tente de novo.",
     "galleryFailed": "Não foi possível ler esta imagem. Tente outra.",
     "manualTitle": "Digite o código",
-    "manualConfirm": "Continuar"
+    "manualConfirm": "Continuar",
+    "hint": "Escaneie o endereço Spark de quem vai cobrar",
+    "notSpark": "Esse código não é um endereço Spark."
   },
   "convert": {
     "title": "Converter",
@@ -1590,7 +1592,11 @@
     "promptOn": "Confirme que é você para ligar a proteção de rua",
     "promptRaise": "Confirme que é você para subir seu limite",
     "promptOff": "Confirme que é você para desligar a proteção de rua",
-    "promptApply": "Confirme que é você para aplicar a mudança"
+    "promptApply": "Confirme que é você para aplicar a mudança",
+    "promptAllowance": "Confirme que é você para autorizar acima do seu limite",
+    "notAuthorizedFace": "O Face ID não confirmou, então nada foi autorizado.",
+    "notAuthorizedFingerprint": "Sua digital não confirmou, então nada foi autorizado.",
+    "notAuthorizedBiometric": "A biometria não confirmou, então nada foi autorizado."
   },
   "decoy": {
     "title": "PIN de fachada",
@@ -1721,10 +1727,54 @@
       "nameNote": "Só aparece para você.",
       "total": "Pode cobrar até, no total",
       "perCharge": "Por cobrança, até",
-      "until": "Vale até"
+      "until": "Vale até",
+      "title": "Nova autorização",
+      "who": "Quem vai cobrar",
+      "whoHint": "Endereço Spark, começa com spark1",
+      "paste": "Colar",
+      "scan": "Escanear",
+      "perSame": "Igual ao total",
+      "change": "Mudar",
+      "days30": "30 dias",
+      "days90": "90 dias",
+      "year1": "1 ano",
+      "untilDate": "Até {{date}}",
+      "review": "Revisar",
+      "err": {
+        "notSpark": "Esse não é um endereço Spark. Peça o endereço Spark de quem vai cobrar.",
+        "invoice": "Isso é um pedido de pagamento, não um endereço. Peça o endereço Spark.",
+        "own": "Esse endereço é seu.",
+        "voltz": "A Voltz não cobra por aqui. Confira o endereço.",
+        "zero": "Digite um valor maior que zero.",
+        "decimals": "Use até {{count}} casas decimais.",
+        "perAboveTotal": "O limite por cobrança não pode passar do total.",
+        "tooLarge": "Valor alto demais."
+      }
     },
     "review": {
-      "who": "Quem cobra"
+      "who": "Quem cobra",
+      "title": "Revisar autorização",
+      "from": "Sai do",
+      "noInterval": "As cobranças não têm intervalo. {{name}} pode usar os {{total}} a qualquer momento, em cobranças de até {{per}} cada.",
+      "noIntervalOne": "As cobranças não têm intervalo. {{name}} pode usar os {{total}} a qualquer momento, até numa cobrança só.",
+      "topUp": "Adicionar {{amount}} ao saldo para cobranças agora",
+      "topUpNote": "Sai do dólar da sua carteira. Hoje o saldo para cobranças tem {{balance}}.",
+      "noDollars": "Sua carteira não tem dólar para adicionar. A autorização vale mesmo assim, e as cobranças só passam quando houver saldo.",
+      "convert": "Converter",
+      "authorize": "Autorizar",
+      "authorizing": "Autorizando",
+      "done": "Autorizado",
+      "doneBody": "{{name}} já pode cobrar até {{total}}.",
+      "doneTopUpFailed": "Autorizado. O dólar não foi adicionado ao saldo para cobranças. Tente adicionar de novo.",
+      "doneTopUpUnknown": "Autorizado. Conferindo se o dólar chegou ao saldo para cobranças.",
+      "checking": "Conferindo se a autorização foi criada.",
+      "unconfirmed": "Não deu para confirmar a autorização. Tente de novo; se ela já existir, o app mostra.",
+      "alreadyActive": "Já existe uma autorização ativa para este endereço. Para mudar os limites, cancele a atual e crie outra.",
+      "seeIt": "Ver autorização",
+      "quota": "Você chegou ao máximo de autorizações ativas que a rede aceita. Cancele uma para criar outra.",
+      "exitHeld": "Esta carteira está numa saída de emergência. Nada foi autorizado.",
+      "notNoted": "Não deu para registrar a autorização na proteção de rua, então nada foi autorizado. Tente de novo.",
+      "refused": "A rede recusou a autorização. Nada foi autorizado."
     },
     "detail": {
       "used": "Usado do limite",
@@ -1757,6 +1807,23 @@
       "note": "A rede não diz quem fez cada cobrança. Veja quanto cada autorização usou na lista.",
       "empty": "Nenhum movimento ainda.",
       "mayMiss": "Pode faltar movimento recente."
+    },
+    "move": {
+      "addTitle": "Adicionar ao saldo para cobranças",
+      "addNote": "Sai do dólar da sua carteira. Quem olha a rede vê que veio da sua carteira.",
+      "backTitle": "Trazer para a carteira",
+      "backNote": "Volta para o dólar da sua carteira.",
+      "available": "Disponível {{amount}}",
+      "all": "Tudo",
+      "add": "Adicionar",
+      "back": "Trazer",
+      "moving": "Movendo",
+      "addedDone": "Pronto. {{amount}} no saldo para cobranças.",
+      "backDone": "Pronto. {{amount}} de volta na carteira.",
+      "pending": "A caminho. Confira o saldo em instantes.",
+      "unknown": "Não deu para confirmar se o dólar foi movido. Confira os dois saldos antes de tentar de novo.",
+      "refused": "Não foi movido. Nada saiu.",
+      "exitHeld": "Esta carteira está numa saída de emergência. Nada foi movido."
     }
   }
 }

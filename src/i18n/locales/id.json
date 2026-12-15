@@ -760,7 +760,9 @@
     "gallerySeveral": "Gambar ini berisi lebih dari satu kode. Potong hingga tersisa kode yang Anda inginkan, lalu coba lagi.",
     "galleryFailed": "Gambar ini tidak dapat dibaca. Coba gambar lain.",
     "manualTitle": "Ketik kodenya",
-    "manualConfirm": "Lanjutkan"
+    "manualConfirm": "Lanjutkan",
+    "hint": "Scan the Spark address of whoever will charge",
+    "notSpark": "That code isn't a Spark address."
   },
   "convert": {
     "title": "Konversi",
@@ -1554,7 +1556,11 @@
     "promptOn": "Konfirmasi bahwa ini Anda untuk mengaktifkan perlindungan di jalan",
     "promptRaise": "Konfirmasi bahwa ini Anda untuk menaikkan batas Anda",
     "promptOff": "Konfirmasi bahwa ini Anda untuk menonaktifkan perlindungan di jalan",
-    "promptApply": "Konfirmasi bahwa ini Anda untuk menerapkan perubahan"
+    "promptApply": "Konfirmasi bahwa ini Anda untuk menerapkan perubahan",
+    "promptAllowance": "Confirm it's you to authorize above your limit",
+    "notAuthorizedFace": "Face ID didn't confirm, so nothing was authorized.",
+    "notAuthorizedFingerprint": "Your fingerprint didn't confirm, so nothing was authorized.",
+    "notAuthorizedBiometric": "Biometrics didn't confirm, so nothing was authorized."
   },
   "decoy": {
     "title": "PIN umpan",
@@ -1685,10 +1691,54 @@
       "nameNote": "Only you see it.",
       "total": "Can charge up to, in total",
       "perCharge": "Per charge, up to",
-      "until": "Valid until"
+      "until": "Valid until",
+      "title": "New authorization",
+      "who": "Who will charge",
+      "whoHint": "Spark address, starts with spark1",
+      "paste": "Paste",
+      "scan": "Scan",
+      "perSame": "Same as the total",
+      "change": "Change",
+      "days30": "30 days",
+      "days90": "90 days",
+      "year1": "1 year",
+      "untilDate": "Until {{date}}",
+      "review": "Review",
+      "err": {
+        "notSpark": "That's not a Spark address. Ask whoever will charge for their Spark address.",
+        "invoice": "That's a payment request, not an address. Ask for the Spark address.",
+        "own": "That address is yours.",
+        "voltz": "Voltz never charges this way. Check the address.",
+        "zero": "Enter an amount above zero.",
+        "decimals": "Use up to {{count}} decimal places.",
+        "perAboveTotal": "The per-charge limit can't be more than the total.",
+        "tooLarge": "That amount is too large."
+      }
     },
     "review": {
-      "who": "Who charges"
+      "who": "Who charges",
+      "title": "Review authorization",
+      "from": "Comes out of",
+      "noInterval": "Charges have no interval. {{name}} can use the {{total}} at any time, in charges of up to {{per}} each.",
+      "noIntervalOne": "Charges have no interval. {{name}} can use the {{total}} at any time, even in a single charge.",
+      "topUp": "Add {{amount}} to your balance for charges now",
+      "topUpNote": "Comes from the dollars in your wallet. Your balance for charges has {{balance}} now.",
+      "noDollars": "Your wallet has no dollars to add. The authorization still works, and charges only go through when there's a balance.",
+      "convert": "Convert",
+      "authorize": "Authorize",
+      "authorizing": "Authorizing",
+      "done": "Authorized",
+      "doneBody": "{{name}} can now charge up to {{total}}.",
+      "doneTopUpFailed": "Authorized. The dollars weren't added to your balance for charges. Try adding again.",
+      "doneTopUpUnknown": "Authorized. Checking whether the dollars reached your balance for charges.",
+      "checking": "Checking whether the authorization was created.",
+      "unconfirmed": "Couldn't confirm the authorization. Try again; if it already exists, the app will show it.",
+      "alreadyActive": "There's already an active authorization for this address. To change the limits, cancel it and create another.",
+      "seeIt": "See authorization",
+      "quota": "You've reached the most active authorizations the network accepts. Cancel one to create another.",
+      "exitHeld": "This wallet is in an emergency exit. Nothing was authorized.",
+      "notNoted": "Couldn't record the authorization in street protection, so nothing was authorized. Try again.",
+      "refused": "The network refused the authorization. Nothing was authorized."
     },
     "detail": {
       "used": "Used of the limit",
@@ -1721,6 +1771,23 @@
       "note": "The network doesn't say who made each charge. See how much each authorization used in the list.",
       "empty": "No activity yet.",
       "mayMiss": "Recent activity may be missing."
+    },
+    "move": {
+      "addTitle": "Add to balance for charges",
+      "addNote": "Comes from the dollars in your wallet. Anyone looking at the network can see it came from your wallet.",
+      "backTitle": "Move to wallet",
+      "backNote": "Goes back to the dollars in your wallet.",
+      "available": "Available {{amount}}",
+      "all": "All",
+      "add": "Add",
+      "back": "Move",
+      "moving": "Moving",
+      "addedDone": "Done. {{amount}} in your balance for charges.",
+      "backDone": "Done. {{amount}} back in your wallet.",
+      "pending": "On its way. Check the balance in a moment.",
+      "unknown": "Couldn't confirm whether the dollars moved. Check both balances before trying again.",
+      "refused": "Not moved. Nothing left.",
+      "exitHeld": "This wallet is in an emergency exit. Nothing was moved."
     }
   }
 }
