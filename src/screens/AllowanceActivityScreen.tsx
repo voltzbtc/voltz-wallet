@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { View } from 'react-native'
+import { useFocusEffect } from '@react-navigation/native'
 import { useTranslation } from 'react-i18next'
 import { Screen } from '../components/Screen'
 import { ScreenTitle } from '../components/ScreenTitle'
@@ -14,6 +15,7 @@ import { GradientButton } from '../components/GradientButton'
 import { dividerBottom, space } from '../theme'
 import { makeStyles } from '../hooks/useTheme'
 import { onAllowanceSync, sparkAllowanceActivity } from '../wallet/spark'
+import { answerWaitsForWallet, onWalletReady } from '../wallet/allowanceRead'
 import type { AllowanceActivity } from '../wallet/allowance'
 import { usdbFigure } from '../wallet/allowanceFormat'
 import { clearsAt } from '../wallet/history'
@@ -42,11 +44,22 @@ export function AllowanceActivityScreen(): React.JSX.Element {
   const [walletId, setWalletId] = useState<string | null>(null)
   const alive = useRef(true)
   const seq = useRef(0)
+  // A read refused while the wallet was still connecting, made again once it can answer.
+  const waiting = useRef(false)
 
-  const read = useCallback((wallet: string) => {
+  const read = useCallback(function again(wallet: string) {
     const mine = ++seq.current
     sparkAllowanceActivity(wallet).then(answer => {
-      if (!alive.current || mine !== seq.current || answer.kind === 'discarded') {
+      if (!alive.current || mine !== seq.current) {
+        return
+      }
+      const waits = answerWaitsForWallet(answer, wallet)
+      waiting.current = waits === 'wait'
+      if (waits === 'now') {
+        again(wallet)
+        return
+      }
+      if (waits === 'wait' || answer.kind === 'discarded') {
         return
       }
       if (answer.kind === 'read') {
@@ -80,6 +93,19 @@ export function AllowanceActivityScreen(): React.JSX.Element {
       off()
     }
   }, [read])
+
+  useFocusEffect(
+    useCallback(() => {
+      if (walletId === null) {
+        return
+      }
+      return onWalletReady(() => {
+        if (waiting.current) {
+          read(walletId)
+        }
+      })
+    }, [walletId, read]),
+  )
 
   const prefs = deviceDateTimePrefs()
 

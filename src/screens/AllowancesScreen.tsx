@@ -43,7 +43,7 @@ import {
   type AllowanceStoreRead,
 } from '../wallet/allowanceStore'
 import { usdbFigure, viewToParam } from '../wallet/allowanceFormat'
-import { isDiscardedRead } from '../wallet/allowanceRead'
+import { answerWaitsForWallet, isDiscardedRead, onWalletReady, waitsForWallet } from '../wallet/allowanceRead'
 import { formatDate } from '../wallet/history'
 import { deviceDateTimePrefs } from '../wallet/deviceLocale'
 import { getActiveWalletId } from '../wallet/walletRegistry'
@@ -102,6 +102,8 @@ export function AllowancesScreen(): React.JSX.Element {
   const storeRef = useRef<AllowanceStoreRead | null>(null)
   // The amounts the shown list carries, saved as seen once the list is on screen.
   const [toNoteSeen, setToNoteSeen] = useState<AllowanceView[] | null>(null)
+  // Reads refused while the wallet was still connecting, made again once it can answer.
+  const waiting = useRef({ list: false, balance: false })
 
   useEffect(() => {
     alive.current = true
@@ -134,13 +136,23 @@ export function AllowancesScreen(): React.JSX.Element {
 
   // A re-read told by a sync keeps the card as it is until its answer, since a discarded answer changes
   // nothing; only a retry the person asked for shows the skeleton meanwhile.
-  const readBalance = useCallback((wallet: string, retry = false) => {
+  const readBalance = useCallback(function again(wallet: string, retry = false) {
     const seq = ++balanceSeq.current
     if (retry) {
       setCard(STARTING)
     }
     sparkAllowanceBalance(wallet).then(answer => {
       if (!alive.current || seq !== balanceSeq.current) {
+        return
+      }
+      const waits = answerWaitsForWallet(answer, wallet)
+      waiting.current.balance = waits === 'wait'
+      if (waits === 'now') {
+        again(wallet)
+        return
+      }
+      // A read refused while the wallet connects keeps the card as it is.
+      if (waits === 'wait') {
         return
       }
       const next = balanceCard(answer, syncedAt())
@@ -161,7 +173,7 @@ export function AllowancesScreen(): React.JSX.Element {
   }, [])
 
   const readList = useCallback(
-    (wallet: string) => {
+    function again(wallet: string) {
       const seq = ++listSeq.current
       setList(prev => (prev.phase === 'read' ? prev : { phase: 'loading' }))
       const startedAt = Date.now()
@@ -170,6 +182,7 @@ export function AllowancesScreen(): React.JSX.Element {
           if (!alive.current || seq !== listSeq.current) {
             return
           }
+          waiting.current.list = false
           if (!granted.complete) {
             setList({ phase: 'failed', key: null, stored: storedOf(storeRef.current) })
             return
@@ -188,7 +201,17 @@ export function AllowancesScreen(): React.JSX.Element {
           noteGrantedList(wallet, granted, startedAt).catch(() => {})
         },
         (err: unknown) => {
-          if (!alive.current || seq !== listSeq.current || isDiscardedRead(err)) {
+          if (!alive.current || seq !== listSeq.current) {
+            return
+          }
+          const waits = waitsForWallet(err, wallet)
+          waiting.current.list = waits === 'wait'
+          if (waits === 'now') {
+            again(wallet)
+            return
+          }
+          // A list refused while the wallet connects keeps its skeleton, and a discarded one changes nothing.
+          if (waits === 'wait' || isDiscardedRead(err)) {
             return
           }
           const key = allowanceErrorKey('revoke', err) === 'allowance.err.notEnabled' ? 'allowance.err.notEnabled' : null
@@ -229,11 +252,12 @@ export function AllowancesScreen(): React.JSX.Element {
       readBalance(walletId)
       readList(walletId)
     })
-    readBalance(walletId)
     return off
   }, [walletId, introDone, readBalance, readList, refreshStore])
 
-  // The list and the names are read again on every return to this screen, after a rename or a cancel.
+  // The figure, the list and the names are read on every return to this screen, after a rename, a
+  // cancel or a charge. While it is in front, a read refused because the wallet was still connecting is
+  // made again once the wallet connects, syncs or stops waiting for its sync.
   useFocusEffect(
     useCallback(() => {
       if (walletId === null || !introDone) {
@@ -241,7 +265,16 @@ export function AllowancesScreen(): React.JSX.Element {
       }
       refreshStore(walletId).catch(() => {})
       readList(walletId)
-    }, [walletId, introDone, refreshStore, readList]),
+      readBalance(walletId)
+      return onWalletReady(() => {
+        if (waiting.current.list) {
+          readList(walletId)
+        }
+        if (waiting.current.balance) {
+          readBalance(walletId)
+        }
+      })
+    }, [walletId, introDone, refreshStore, readList, readBalance]),
   )
 
   const onIntroOk = () => {
