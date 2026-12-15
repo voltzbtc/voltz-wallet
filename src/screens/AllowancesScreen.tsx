@@ -66,7 +66,7 @@ type Tab = 'granted' | 'received'
 // words for why, so a list that could not be read never passes for an empty one.
 type ListState =
   | { phase: 'loading' }
-  | { phase: 'read'; allowances: AllowanceView[] }
+  | { phase: 'read'; readAt: number; allowances: AllowanceView[] }
   | { phase: 'failed'; key: 'allowance.err.notEnabled' | null; stored: Stored | null }
 
 const STARTING: BalanceCard & { show: 'loading' } = { show: 'loading' }
@@ -202,10 +202,10 @@ export function AllowancesScreen(): React.JSX.Element {
           }
           waiting.current.list = false
           if (!granted.complete) {
-            setList({ phase: 'failed', key: null, stored: storedOf(storeRef.current) })
+            setList(prev => ({ phase: 'failed', key: null, stored: keptOf(prev, storeRef.current) }))
             return
           }
-          setList({ phase: 'read', allowances: granted.allowances })
+          setList({ phase: 'read', readAt: startedAt, allowances: granted.allowances })
           const read = storeRef.current
           const seen = (baseline.current ??= new Map(read?.kind === 'present' ? read.record.spentSeen : []))
           for (const view of granted.allowances) {
@@ -234,11 +234,7 @@ export function AllowancesScreen(): React.JSX.Element {
             return
           }
           const key = allowanceErrorKey('read', err) === 'allowance.err.notEnabled' ? 'allowance.err.notEnabled' : null
-          setList(prev =>
-            prev.phase === 'read'
-              ? { phase: 'failed', key, stored: { readAt: startedAt, allowances: prev.allowances } }
-              : { phase: 'failed', key, stored: storedOf(storeRef.current) },
-          )
+          setList(prev => ({ phase: 'failed', key, stored: keptOf(prev, storeRef.current) }))
         },
       )
     },
@@ -465,6 +461,12 @@ export function AllowancesScreen(): React.JSX.Element {
       )}
     </Screen>
   )
+}
+
+// A read that fails or comes back incomplete keeps the list this opening already shows, dated when that
+// list was read, and only otherwise the last complete one this device kept.
+function keptOf(prev: ListState, read: AllowanceStoreRead | null): Stored | null {
+  return prev.phase === 'read' ? { readAt: prev.readAt, allowances: prev.allowances } : storedOf(read)
 }
 
 function storedOf(read: AllowanceStoreRead | null): Stored | null {

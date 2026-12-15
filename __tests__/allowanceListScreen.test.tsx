@@ -26,6 +26,8 @@ import { NOW_RETRIES } from '../src/wallet/allowanceRead'
 import type { AllowanceSync } from '../src/wallet/spark'
 import type { AllowanceBalance, AllowanceView } from '../src/wallet/allowance'
 import { pressText, settle, texts, USDB, viewOf } from './support/allowanceScreens'
+import { formatDate } from '../src/wallet/history'
+import { deviceDateTimePrefs } from '../src/wallet/deviceLocale'
 
 // T1 and T2, the payer's list. The intro shows on a first open and is kept as seen only on Got it; the
 // used notice shows once per opening, and the amounts it compared are saved once the list is drawn, so
@@ -299,6 +301,30 @@ describe('the list', () => {
     const tree = await open()
     expect(texts(tree).some(text => text.startsWith('Not updated'))).toBe(true)
     expect(texts(tree)).not.toContain('No authorizations yet.')
+  })
+
+  // F3 r1 item 92: a reread that does not bring the whole list never swaps the one on screen for an older one.
+  test('an incomplete reread keeps the list this opening shows, not the one kept before it', async () => {
+    await seenIntro()
+    await noteGrantedList('wallet-a', { allowances: [viewOf({ id: 'kept', spentAmount: USDB(5) })], complete: true }, Date.UTC(2026, 11, 1))
+    const tree = await open()
+    expect(texts(tree)).toContain('Used 2.10 of 21.00 USDB')
+    list.mockResolvedValue({ allowances: [], complete: false })
+    await tell('waiting')
+    expect(texts(tree)).toContain('Used 2.10 of 21.00 USDB')
+    expect(texts(tree)).not.toContain('Used 5.00 of 21.00 USDB')
+    expect(texts(tree).some(text => text.startsWith('Not updated'))).toBe(true)
+  })
+
+  test('a reread that fails dates the list it keeps by when that list was read', async () => {
+    await seenIntro()
+    const readAt = Date.now()
+    const tree = await open()
+    jest.setSystemTime(readAt + 3 * 86_400_000)
+    list.mockRejectedValue({ tag: 'NetworkError', inner: ['down'], message: 'down' })
+    await tell('waiting')
+    const caption = i18n.t('allowance.list.notUpdated', { date: formatDate(readAt / 1000, deviceDateTimePrefs()) })
+    expect(texts(tree)).toContain(caption.replace(/[\u00a0\u202f]/g, ' '))
   })
 
   test('a network without the feature says so over the kept list', async () => {
