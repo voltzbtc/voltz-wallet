@@ -303,6 +303,57 @@ describe('T6 answers', () => {
     expect(texts(tree)).toContain(t('allowance.move.addedDone', { amount: figure(USDB(5)) }))
   })
 
+  test('closing and opening the sheet while a move is out keeps it out and sends nothing more', async () => {
+    let finish: (status: 'complete') => void = () => {}
+    add.mockReturnValue(new Promise(resolve => (finish = resolve)))
+    const sheet = (direction: MoveDirection | null) => (
+      <UnderLock locked={false}>
+        <AllowanceMoveSheet walletId="wallet-a" direction={direction} onClose={onClose} onMoved={onMoved} onHistory={onHistory} />
+      </UnderLock>
+    )
+    const tree = await open('add')
+    type(tree, '5')
+    await press(tree, 'allowance.move.add')
+    ReactTestRenderer.act(() => tree.update(sheet(null)))
+    ReactTestRenderer.act(() => tree.update(sheet('back')))
+    await settle()
+    expect(texts(tree)).toContain(t('allowance.move.addTitle'))
+    expect(tree.root.findByType(Field).props.value).toBe('5')
+    expect(button(tree, 'allowance.move.add')).toBeUndefined()
+    ReactTestRenderer.act(() => {
+      button(tree, 'allowance.move.moving').props.onPress()
+    })
+    await settle()
+    // A sheet drawn again by another screen finds the same move out.
+    const other = await open('add')
+    type(other, '7')
+    ReactTestRenderer.act(() => {
+      button(other, 'allowance.move.moving').props.onPress()
+    })
+    await settle()
+    expect(add).toHaveBeenCalledTimes(1)
+    expect(back).not.toHaveBeenCalled()
+    await ReactTestRenderer.act(async () => finish('complete'))
+    await settle()
+    expect(texts(tree)).toContain(t('allowance.move.addedDone', { amount: figure(USDB(5)) }))
+    ReactTestRenderer.act(() => other.unmount())
+  })
+
+  test('a second sheet already open on the same wallet sends nothing while a move is out', async () => {
+    let finish: (status: 'complete') => void = () => {}
+    add.mockReturnValue(new Promise(resolve => (finish = resolve)))
+    const first = await open('add')
+    const second = await open('add')
+    type(first, '5')
+    type(second, '5')
+    await press(first, 'allowance.move.add')
+    await press(second, 'allowance.move.add')
+    expect(add).toHaveBeenCalledTimes(1)
+    await ReactTestRenderer.act(async () => finish('complete'))
+    await settle()
+    ReactTestRenderer.act(() => second.unmount())
+  })
+
   test('an answer that comes after a wallet switch shows nothing (I22)', async () => {
     let finish: (status: 'complete') => void = () => {}
     add.mockReturnValue(new Promise(resolve => (finish = resolve)))

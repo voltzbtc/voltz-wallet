@@ -24,6 +24,7 @@ import {
   type MoveDirection,
   type MoveRun,
   type MoveSource,
+  type TransferAnswer,
 } from '../wallet/allowance'
 import { usdbFigure } from '../wallet/allowanceFormat'
 import { formatBaseUnitsExact } from '../wallet/sparkConvert'
@@ -46,6 +47,12 @@ type Props = {
   onMoved: () => void
   onHistory: () => void
 }
+
+// A move that is out, by wallet. It lives outside the sheet, so closing and opening the sheet again
+// neither forgets the send nor lets a second one go beside it, since a token transfer has no
+// idempotency key. The entry leaves once the send answers or its wait passes.
+type Leg = { direction: MoveDirection; amount: bigint; answer: Promise<TransferAnswer> }
+const legs = new Map<string, Leg>()
 
 // Where the dollars of a move come from: the wallet's own USDB to add, account 2's balance to move back.
 async function readSource(walletId: string, direction: MoveDirection): Promise<MoveSource> {
@@ -83,18 +90,49 @@ export function AllowanceMoveSheet({ walletId, direction, onClose, onMoved, onHi
     setRun(next)
   }
 
+  // Takes the leg's answer into the sheet when the sheet is still the session that waits for it.
+  const follow = async (leg: Leg, mine: number) => {
+    const answer = await leg.answer
+    if (session.current !== mine) {
+      return
+    }
+    const next = afterMove(runRef.current, answer, sparkConnectedWalletId())
+    setRunBoth(next)
+    if (next.step !== 'answered') {
+      return
+    }
+    setMoved(leg.amount)
+    onMoved()
+    if (moveNeedsReread(next)) {
+      // One re-read of the figure, never a second send.
+      readSource(walletId, leg.direction).then(again => {
+        if (session.current === mine) {
+          setSource(again)
+        }
+      })
+    }
+  }
+  const followRef = useRef(follow)
+  followRef.current = follow
+
   useEffect(() => {
     if (direction === null) {
       return
     }
     session.current += 1
     const mine = session.current
-    setShown(direction)
-    setTyped('')
+    // A move still out for this wallet is shown as it is, whichever way the sheet was opened.
+    const leg = legs.get(walletId)
+    const way = leg?.direction ?? direction
+    setShown(way)
+    setTyped(leg ? formatBaseUnitsExact(leg.amount, ALLOWANCE_TOKEN.decimals) : '')
     setMoved(null)
     setSource('inFlight')
-    setRunBoth({ step: 'idle' })
-    readSource(walletId, direction).then(read => {
+    setRunBoth(leg ? { step: 'moving', walletId } : { step: 'idle' })
+    if (leg) {
+      followRef.current(leg, mine)
+    }
+    readSource(walletId, way).then(read => {
       if (session.current === mine) {
         setSource(read)
       }
@@ -113,37 +151,24 @@ export function AllowanceMoveSheet({ walletId, direction, onClose, onMoved, onHi
   }
   const sheet = moveSheet(input)
 
-  const go = async () => {
+  const go = () => {
     const started = startMove(input)
-    if (started.step !== 'moving' || runRef.current.step === 'moving' || amount === null) {
+    if (started.step !== 'moving' || runRef.current.step === 'moving' || amount === null || legs.has(walletId)) {
       return
     }
-    const mine = session.current
     setRunBoth(started)
     // A send that never answers ends as move.unknown with History, never as a sheet stuck on Movendo.
-    const answer = await transferWithin(
+    const answer = transferWithin(
       shown === 'add' ? sparkAddToAllowance(walletId, amount) : sparkMoveFromAllowance(walletId, amount),
       shown === 'add' ? 'add' : 'move',
       ALLOWANCE_SYNC_WAIT_MS,
-    )
-    if (session.current !== mine) {
-      return
-    }
-    const next = afterMove(runRef.current, answer, sparkConnectedWalletId())
-    setRunBoth(next)
-    if (next.step !== 'answered') {
-      return
-    }
-    setMoved(amount)
-    onMoved()
-    if (moveNeedsReread(next)) {
-      // One re-read of the figure, never a second send.
-      readSource(walletId, shown).then(again => {
-        if (session.current === mine) {
-          setSource(again)
-        }
-      })
-    }
+    ).then(value => {
+      legs.delete(walletId)
+      return value
+    })
+    const leg: Leg = { direction: shown, amount, answer }
+    legs.set(walletId, leg)
+    return follow(leg, session.current)
   }
 
   const line = moveKey(shown, run)
