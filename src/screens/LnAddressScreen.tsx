@@ -355,7 +355,8 @@ export function LnAddressScreen(): React.JSX.Element {
     }
     setFailure(null)
     setAsking({
-      title: t('domain.useSharedTitle'),
+      title: t('domain.useSharedTitle', { domain: shared }),
+      identifier: true,
       body: t('domain.useSharedBody', { domain: shared }),
       confirm: t('domain.useSharedGo'),
       cancel: t('common.cancel'),
