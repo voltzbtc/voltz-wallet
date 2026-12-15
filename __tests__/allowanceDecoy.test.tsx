@@ -1,5 +1,6 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
+import QRCode from 'react-native-qrcode-svg'
 // Rendering in isolation bypasses App.tsx, so i18n must be initialized or t() returns raw keys.
 import '../src/i18n'
 import { TokenAllowanceLimit, TokenAllowanceStatus } from '@breeztech/breez-sdk-spark-react-native'
@@ -7,24 +8,29 @@ import { AllowancesScreen } from '../src/screens/AllowancesScreen'
 import { AllowanceActivityScreen } from '../src/screens/AllowanceActivityScreen'
 import * as spark from '../src/wallet/spark'
 import * as store from '../src/wallet/allowanceStore'
+import * as pullInDoubt from '../src/wallet/pullInDoubt'
+import * as chargeResume from '../src/wallet/chargeResume'
 import { ALLOWANCE_TOKEN } from '../src/wallet/allowance'
 import { setSession } from '../src/wallet/session'
 import { installKeychainStore } from './support/keychainStore'
-import { texts, viewOf } from './support/allowanceScreens'
+import { pressText, texts, viewOf } from './support/allowanceScreens'
 import {
   ACCOUNT2_ADDRESS,
   EXPIRY,
   ID2,
+  MAIN_ADDRESS,
   SPENDER,
   account,
   connectMain,
+  main,
   startAllowances,
   stopAllowances,
 } from './support/allowanceFixtures'
 
-// The decoy session (I15). The charges list, its card and the activity are the decoy wallet's: every
-// read and every write of the screens names the decoy wallet, and nothing the real wallet kept on the
-// device (its names, its last list) shows.
+// The decoy session (I15). The charges list, its card, the activity, the list of who authorized this
+// wallet and the address payers authorize are the decoy wallet's: every read and every write of the
+// screens names the decoy wallet, and nothing the real wallet kept on the device (its names, its last
+// lists) shows.
 
 jest.mock('../src/config', () => ({
   ...jest.requireActual('../src/config'),
@@ -65,6 +71,7 @@ jest.mock('@react-navigation/native', () => {
 
 const DECOY = 'w_decoy'
 const REAL_NAME = 'Real gym'
+const REAL_PAYER = 'Real landlord'
 
 function grantedByDecoy() {
   return {
@@ -83,6 +90,11 @@ function grantedByDecoy() {
   }
 }
 
+// An allowance a payer granted to the decoy wallet's main address.
+function grantedToDecoy() {
+  return { ...grantedByDecoy(), id: 'decoy-2', ownerAddress: SPENDER, spenderAddress: MAIN_ADDRESS }
+}
+
 // Every wallet id the screens handed to a reader or writer of account 2 or of the record.
 function walletsAsked(): string[] {
   const spied = [
@@ -94,6 +106,12 @@ function walletsAsked(): string[] {
     store.noteGrantedList,
     store.noteSpentSeen,
     store.noteAllowanceSynced,
+    store.noteReceivedList,
+    spark.sparkListGrantedToMe,
+    spark.sparkChargeAddress,
+    pullInDoubt.readPullInDoubt,
+    chargeResume.resumeCharges,
+    chargeResume.takeSettledCharges,
   ] as unknown as jest.Mock[]
   return spied.flatMap(fn => fn.mock.calls.map(call => call[0] as string))
 }
@@ -123,6 +141,8 @@ beforeEach(async () => {
   await store.noteAllowanceIntroSeen('primary')
   await store.setAllowanceName('primary', 'real-1', REAL_NAME)
   await store.noteGrantedList('primary', { allowances: [viewOf({ id: 'real-1' })], complete: true }, Date.now())
+  await store.setAllowanceName('primary', 'real-2', REAL_PAYER)
+  await store.noteReceivedList('primary', { allowances: [viewOf({ id: 'real-2' })], complete: true }, Date.now())
 
   setSession({ kind: 'decoy', wallet: DECOY })
   await connectMain(DECOY)
@@ -140,12 +160,23 @@ beforeEach(async () => {
     built.listTokenAllowances.mockResolvedValue({ allowances: [grantedByDecoy()] })
     built.listPayments.mockResolvedValue({ payments: [] })
   }
-  for (const name of ['sparkListGranted', 'sparkAllowanceBalance', 'sparkAllowanceActivity', 'onAllowanceSync'] as const) {
+  main.listTokenAllowances.mockResolvedValue({ allowances: [grantedToDecoy()] })
+  for (const name of [
+    'sparkListGranted',
+    'sparkAllowanceBalance',
+    'sparkAllowanceActivity',
+    'onAllowanceSync',
+    'sparkListGrantedToMe',
+    'sparkChargeAddress',
+  ] as const) {
     jest.spyOn(spark, name)
   }
-  for (const name of ['readAllowanceStore', 'noteGrantedList', 'noteSpentSeen', 'noteAllowanceSynced'] as const) {
+  for (const name of ['readAllowanceStore', 'noteGrantedList', 'noteSpentSeen', 'noteAllowanceSynced', 'noteReceivedList'] as const) {
     jest.spyOn(store, name)
   }
+  jest.spyOn(pullInDoubt, 'readPullInDoubt')
+  jest.spyOn(chargeResume, 'resumeCharges')
+  jest.spyOn(chargeResume, 'takeSettledCharges')
 })
 
 afterEach(async () => {
@@ -172,4 +203,22 @@ test('the activity reads only the decoy wallet', async () => {
 
   expect(spark.sparkAllowanceActivity).toHaveBeenCalled()
   expect(new Set(walletsAsked())).toEqual(new Set([DECOY]))
+})
+
+test('the received tab and the address sheet read only the decoy wallet, and show nothing the real one kept', async () => {
+  const screen = await render(<AllowancesScreen />)
+  ReactTestRenderer.act(() => pressText(screen, 'Authorized you'))
+  await settle()
+  ReactTestRenderer.act(() => pressText(screen, 'Show my address'))
+  await settle()
+
+  expect(spark.sparkListGrantedToMe).toHaveBeenCalled()
+  expect(spark.sparkChargeAddress).toHaveBeenCalled()
+  expect(store.noteReceivedList).toHaveBeenCalled()
+  expect(pullInDoubt.readPullInDoubt).toHaveBeenCalled()
+  expect(new Set(walletsAsked())).toEqual(new Set([DECOY]))
+  const shown = texts(screen)
+  expect(shown.join(' ')).not.toContain(REAL_PAYER)
+  expect(shown.some(text => text.startsWith('Up to 1.00 USDB'))).toBe(true)
+  expect(screen.root.findAllByType(QRCode).map(code => code.props.value)).toEqual([MAIN_ADDRESS])
 })
