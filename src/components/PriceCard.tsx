@@ -21,22 +21,30 @@ import {
 import { formatFiat, type FiatCurrency } from '../wallet/fiat'
 import { formatDate, formatTime, type DateTimePrefs } from '../wallet/history'
 import { holdDirection } from '../i18n/direction'
-import { font, radius, space, touch } from '../theme'
+import { font, radius, space, textScale, touch } from '../theme'
+import { useSideBySide } from '../hooks/useSideBySide'
 import { useColors } from '../hooks/useTheme'
 
 const CHART_HEIGHT = 132
 
-// The card as it lays out, so the asset screen's skeleton holds the same room: the padding, the label
-// and price lines with the gap between them, then the chart and the period track, each with its gap.
-export const PRICE_CARD_HEIGHT =
-  space.lg * 2 +
-  font.leading.xs +
-  space.xs +
-  font.leading.xxl +
-  space.sm +
-  CHART_HEIGHT +
-  space.sm +
-  touch.selector
+// The line of a text that sets no leading, in ems, as the period track's labels draw.
+const NATURAL_LINE = 1.2
+
+// The card as it lays out at a text size, so the asset screen's skeleton holds the same room: the
+// padding, the label and the price with the gap between them, then the chart and the period track,
+// each with its gap. Below the width that fits the price beside its change, the label takes two lines
+// and the change goes under the price, a gap apart as in every stacked FigureRow. The lines scale with
+// the type, the track's only up to its cap, and the chart and the air around it do not.
+export function priceCardHeight(fontScale: number, sideBySide: boolean): number {
+  const line = (points: number, scale = fontScale) => Math.ceil(points * scale)
+  const label = line(font.leading.sm) * (sideBySide ? 1 : 2)
+  const price = space.xs + line(font.leading.xxl)
+  const change = sideBySide ? 0 : space.xs + line(font.leading.base)
+  const periodLine = line(font.size.sm * NATURAL_LINE, Math.min(fontScale, textScale.crowdedMax))
+  const track = Math.max(touch.selector, periodLine + 2 * (space.sm + space.xs))
+  return 2 * space.lg + label + price + change + space.sm + CHART_HEIGHT + space.sm + track
+}
+
 // The line's round caps and the scrub knob would clip against the plot edge without this.
 const PAD_X = 4
 const PAD_TOP = 8
@@ -70,6 +78,7 @@ export function PriceCard({
 }: Props): React.JSX.Element {
   const colors = useColors()
   const { t, i18n } = useTranslation()
+  const sideBySide = useSideBySide()
   const [width, setWidth] = useState(0)
   const [scrub, setScrub] = useState<number | null>(null)
 
@@ -112,9 +121,11 @@ export function PriceCard({
 
   const active = scrub !== null && scrub < points.length ? points[scrub] : null
   const shownValue = active ? active.v : spot
-  const label = active
-    ? `${formatDate(active.t / 1000, prefs)} ${formatTime(active.t / 1000, prefs)}`
-    : `${name} · ${currency}`
+  // Two halves at rest and two under the finger, so the label holds the same lines in both and the
+  // chart stays where it is while it is read.
+  const [first, second] = active
+    ? [formatDate(active.t / 1000, prefs), formatTime(active.t / 1000, prefs)]
+    : [name, currency]
 
   // The locale places the percent sign. Turkish writes it before the number, French with a space.
   const deltaText = t('asset.delta', { value: signedPercent(shownPct, i18n.language) })
@@ -159,9 +170,22 @@ export function PriceCard({
             </Txt>
           ) : null
         }>
-        <Txt role="section" tone="muted" tabular lines={1}>
-          {label}
-        </Txt>
+        {/* One line cuts the currency or the time off the end once the halves no longer fit side by
+            side, so there each takes a line. */}
+        {sideBySide ? (
+          <Txt role="section" tone="muted" tabular lines={1}>
+            {`${first}${active ? ' ' : ' · '}${second}`}
+          </Txt>
+        ) : (
+          <>
+            <Txt role="section" tone="muted" tabular lines={1}>
+              {first}
+            </Txt>
+            <Txt role="section" tone="muted" tabular lines={1}>
+              {second}
+            </Txt>
+          </>
+        )}
         <Figure role="titleStrong" tabular style={styles.price}>
           {formatFiat(shownValue, currency)}
         </Figure>

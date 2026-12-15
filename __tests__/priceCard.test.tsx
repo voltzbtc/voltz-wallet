@@ -5,9 +5,10 @@ import { figuresHeldOut, figuresIn, hostParent, textOf } from './support/figureF
 import { FigureRow } from '../src/components/FigureRow'
 import { Path } from 'react-native-svg'
 import '../src/i18n'
-import { PriceCard } from '../src/components/PriceCard'
+import { PriceCard, priceCardHeight } from '../src/components/PriceCard'
+import { SegmentedControl } from '../src/components/SegmentedControl'
 import type { PricePoint } from '../src/wallet/price'
-import { palettes } from '../src/theme'
+import { font, palettes, space } from '../src/theme'
 import { getCurrencies } from 'react-native-localize'
 import { setLocalCurrency } from '../src/wallet/fiat'
 
@@ -319,4 +320,95 @@ test('lays the price and its change out through FigureRow, the price first', () 
   const row = render().root.findByType(FigureRow)
   expect(row.props).toMatchObject({ figureFirst: true, cap: '70%' })
   expect(figuresIn(row).map(textOf)).toEqual(['R$330,000.00'])
+})
+
+// At 402 points the price stops fitting beside its change between a font scale of 1.235 and 1.353,
+// the largest standard size.
+describe('the label across the stacking width', () => {
+  const start = Dimensions.get('window')
+  const setScale = (fontScale: number): void => {
+    const window = { ...start, width: 402, height: 874, fontScale }
+    ReactTestRenderer.act(() => Dimensions.set({ window, screen: window }))
+  }
+  afterEach(() => {
+    ReactTestRenderer.act(() => Dimensions.set({ window: start, screen: start }))
+  })
+
+  // The texts over the price, as drawn. Each is held to one line, so their count is the label's height.
+  const labelLines = (tree: ReactTestRenderer.ReactTestRenderer): string[] => {
+    const inCard = tree.root.findByType(FigureRow).findAllByType(Text)
+    const price = inCard.findIndex(node => /^R\$/.test(textOf(node)))
+    expect(price).toBeGreaterThan(0)
+    const over = inCard.slice(0, price)
+    for (const node of over) {
+      expect(node.props.numberOfLines).toBe(1)
+      expect(node.props.ellipsizeMode).toBeUndefined()
+      expect(StyleSheet.flatten(node.props.style).lineHeight).toBe(font.leading.sm)
+    }
+    return over.map(textOf)
+  }
+
+  const scrubbed = (tree: ReactTestRenderer.ReactTestRenderer, run: () => void): void => {
+    layout(tree)
+    ReactTestRenderer.act(() => chartView(tree).props.onResponderGrant(touch(5)))
+    run()
+    ReactTestRenderer.act(() => chartView(tree).props.onResponderRelease(touch(5)))
+  }
+
+  it.each([1, 1.235])('at %s it is one line at rest and under the finger', scale => {
+    setScale(scale)
+    const tree = render()
+    expect(labelLines(tree)).toEqual(['Bitcoin \u00b7 BRL'])
+    scrubbed(tree, () => {
+      const [line, ...rest] = labelLines(tree)
+      expect(rest).toEqual([])
+      expect(line).toMatch(/^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/)
+    })
+    expect(labelLines(tree)).toEqual(['Bitcoin \u00b7 BRL'])
+  })
+
+  it.each([1.353, 3.571])('at %s it is the name over the currency, then the date over the time, two lines in both', scale => {
+    setScale(scale)
+    const tree = render()
+    expect(labelLines(tree)).toEqual(['Bitcoin', 'BRL'])
+    scrubbed(tree, () => {
+      const lines = labelLines(tree)
+      expect(lines).toHaveLength(2)
+      expect(lines[0]).toMatch(/^\d{2}\/\d{2}\/\d{4}$/)
+      expect(lines[1]).toMatch(/^\d{2}:\d{2}$/)
+    })
+    expect(labelLines(tree)).toEqual(['Bitcoin', 'BRL'])
+  })
+
+  // Beside its change at the default size, under its own two label lines past it. The sums are written
+  // out so a line the card stops drawing, or draws twice, is seen here.
+  test('its height counts every line it draws at each size', () => {
+    const chart = 132
+    // The padding, the gap over the price and the gaps over the chart and the track.
+    const air = 2 * 16 + 4 + 8 + 8
+    expect(priceCardHeight(1, true)).toBe(air + 20 + 28 + chart + 48)
+    expect(priceCardHeight(1.353, false)).toBe(air + 2 * 28 + 38 + (4 + 33) + chart + 48)
+    // The track's labels stop at twice their size: 34 for the line and 24 around it.
+    expect(priceCardHeight(3.571, false)).toBe(air + 2 * 72 + 100 + (4 + 86) + chart + 58)
+    expect([priceCardHeight(1, true), priceCardHeight(1.353, false), priceCardHeight(3.571, false)]).toEqual([
+      280, 363, 576,
+    ])
+  })
+
+  // The numbers above stand on these styles, so a change to one of them is seen beside the sum.
+  test('the styles the sum counts are the ones drawn', () => {
+    setScale(3.571)
+    const tree = render()
+    const flatOf = (node: ReactTestRenderer.ReactTestInstance) => StyleSheet.flatten(node.props.style)
+    const inRow = tree.root.findByType(FigureRow).findAllByType(Text)
+    const price = flatOf(inRow.find(node => /^R\$/.test(textOf(node)))!)
+    // A figure holds its whole line as a floor, counted at 1 here since no provider gives it a scale.
+    expect([price.marginTop, price.minHeight]).toEqual([space.xs, font.leading.xxl])
+    expect(flatOf(inRow.at(-1)!).lineHeight).toBe(font.leading.base)
+    expect(flatOf(hostParent(hostParent(inRow.at(-1)!)!)!).gap).toBe(space.xs)
+    expect(flatOf(chartView(tree))).toMatchObject({ height: 132, marginTop: space.sm })
+    const track = hostParent(hostParent(tree.root.findByType(SegmentedControl).findAllByType(Text)[0]!)!)!
+    expect(flatOf(track)).toMatchObject({ minHeight: 48, padding: space.xs })
+    expect(flatOf(hostParent(track)!).marginTop).toBe(space.sm)
+  })
 })

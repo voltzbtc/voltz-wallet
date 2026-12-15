@@ -228,7 +228,11 @@ and 2 times on Android, and every screen is checked at both.
   row to itself. Inside a box that sizes itself to its content, as the incoming banner's pill, the
   row passes `hug`, so neither it nor the label grows into free space and the pill stays as wide as
   what it says. `figureFirst` puts the figure ahead of its label,
-  as the price card does with its change. A value that is not money in the same list of rows (the
+  as the price card does with its change. The price card's own label turns at that width too, from one
+  line with a middle dot to the name over the currency, and under a scrub from the date and time to the
+  date over the time, so it has as many lines while the chart is read as at rest and the chart never
+  moves under the finger. `priceCardHeight` counts those lines for the asset screen's placeholder.
+  A value that is not money in the same list of rows (the
   network, the arrival, the date, the time a quote is valid) goes through it too, so a card regroups
   as one. Every such row uses it: the Send review, the cross-chain review, the transaction detail,
   History and the asset activity, Home's asset rows, the asset picker, the Send balance, the price

@@ -7,7 +7,7 @@ import { FigureRow } from '../src/components/FigureRow'
 // Rendering the screen in isolation bypasses App.tsx, so without this import t() returns raw keys.
 import i18n from '../src/i18n'
 import { AssetDetailScreen } from '../src/screens/AssetDetailScreen'
-import { PRICE_CARD_HEIGHT, PriceCard } from '../src/components/PriceCard'
+import { PriceCard, priceCardHeight } from '../src/components/PriceCard'
 import { BITCOIN_ASSET_ID } from '../src/wallet/assets'
 import RNFS from 'react-native-fs'
 import { RecoveryMethod } from '@breeztech/breez-sdk-spark-react-native'
@@ -476,7 +476,22 @@ describe('movement rows', () => {
 })
 
 describe('loading', () => {
-  it("holds the price card's own height for bitcoin, read from the card rather than counted by hand", async () => {
+  const start = Dimensions.get('window')
+  const setScale = (fontScale: number) => {
+    const window = { ...start, width: 402, height: 874, fontScale }
+    ReactTestRenderer.act(() => Dimensions.set({ window, screen: window }))
+  }
+  afterEach(() => {
+    ReactTestRenderer.act(() => Dimensions.set({ window: start, screen: start }))
+  })
+
+  // At each scale the card's own layout there: side by side at the default size, stacked past it.
+  it.each([
+    [1, true],
+    [1.353, false],
+    [3.571, false],
+  ])("holds the price card's own height for bitcoin at %s, read from the card", async (fontScale, sideBySide) => {
+    setScale(fontScale)
     let tree!: ReactTestRenderer.ReactTestRenderer
     jest.mocked(sparkGetWalletInfo).mockReturnValue(new Promise(() => undefined))
     ReactTestRenderer.act(() => {
@@ -484,7 +499,7 @@ describe('loading', () => {
     })
 
     const heights = tree.root.findAllByType(Skeleton).map(node => node.props.height)
-    expect(heights).toContain(PRICE_CARD_HEIGHT)
+    expect(heights).toContain(priceCardHeight(fontScale, sideBySide))
   })
 
   it('does not promise a chart to an asset that will never have one', async () => {
@@ -499,7 +514,7 @@ describe('loading', () => {
     })
 
     const heights = tree.root.findAllByType(Skeleton).map(node => node.props.height)
-    expect(heights).not.toContain(PRICE_CARD_HEIGHT)
+    expect(heights).not.toContain(priceCardHeight(1, true))
     // Actions and movement rows are still promised, since they exist for any asset.
     expect(heights.filter(h => h === 52)).toHaveLength(3)
   })
