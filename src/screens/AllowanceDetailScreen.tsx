@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { Screen } from '../components/Screen'
 import { ScreenTitle } from '../components/ScreenTitle'
 import { Card } from '../components/Card'
+import { ChunkedAddress } from '../components/ChunkedAddress'
 import { FigureRow } from '../components/FigureRow'
 import { Notice } from '../components/Notice'
 import { ErrorBox } from '../components/ErrorBox'
@@ -297,14 +298,19 @@ export function AllowanceDetailScreen(): React.JSX.Element {
           <FigureRow label={t('allowance.form.until')} style={[styles.line, styles.divider]}>
             <Txt role="bodyStrong">{formatDate(Number(view.expiryTime), prefs)}</Txt>
           </FigureRow>
+          {/* A view kept on disk has no creation time; the row comes with the first list read. */}
+          {view.createdAt !== undefined && (
+            <FigureRow label={t('allowance.detail.created')} style={[styles.line, styles.divider]}>
+              <Txt role="bodyStrong">{formatDate(Number(view.createdAt), prefs)}</Txt>
+            </FigureRow>
+          )}
           <FigureRow label={t('allowance.detail.status')} style={[styles.line, styles.divider]}>
             <Txt role="bodyStrong">{t(statusKey(view.status, inProgress))}</Txt>
           </FigureRow>
-          <FigureRow label={t('allowance.review.who')} style={styles.line}>
-            <Txt role="caption" tone="muted" lines={1}>
-              {shortAddress(view.spenderAddress)}
-            </Txt>
-          </FigureRow>
+          {/* The payee's address on a row of its own, unlabelled, as on the review (Figma C4b). */}
+          <View style={styles.line}>
+            <ChunkedAddress value={view.spenderAddress} chunked={false} />
+          </View>
         </Card>
         {stale && (
           <Txt role="caption" tone="muted">

@@ -4,10 +4,13 @@ import RNFS from 'react-native-fs'
 import i18n from '../src/i18n'
 import { AllowanceReviewScreen } from '../src/screens/AllowanceReviewScreen'
 import { GradientButton } from '../src/components/GradientButton'
+import { ChunkedAddress } from '../src/components/ChunkedAddress'
+import { Notice } from '../src/components/Notice'
 import { Skeleton } from '../src/components/Skeleton'
 import { Toggle } from '../src/components/Toggle'
 import { UnderLock } from '../src/components/UnderLock'
 import {
+  requireConnected,
   sparkAddToAllowance,
   sparkAllowanceBalance,
   sparkCreateAllowance,
@@ -21,15 +24,22 @@ import { getActiveWalletId } from '../src/wallet/walletRegistry'
 import { readAllowanceStore } from '../src/wallet/allowanceStore'
 import { draftToParam, usdbFigure, viewFromParam } from '../src/wallet/allowanceFormat'
 import { ALLOWANCE_TOKEN, expiryFor, type AllowanceDraft, type AllowanceView } from '../src/wallet/allowance'
-import { AllowanceNotReady, AllowanceTransferUnknown, SpendHeldByExit } from '../src/wallet/errors'
+import { AllowanceNotReady, AllowanceTransferUnknown, SpendHeldByExit, WalletNotConnected } from '../src/wallet/errors'
 import { OTHER_ADDRESS, USDB, pressText, settle, texts, viewOf } from './support/allowanceScreens'
 
 // T4, the review and its one Autorizar. The line on how the total can go always shows (I3, M3); offline
 // calls nothing (M4); one biometric ask covers the create and the add (M9); a refused or unknown create
 // starts no add (M8); an unknown create is looked for in the list twice, never sent again (M5, M6, D-b).
 
+const mockSynced: (() => void)[] = []
 jest.mock('../src/wallet/spark', () => ({
   ...jest.requireActual('../src/wallet/spark'),
+  requireConnected: jest.fn(),
+  onSparkConnected: jest.fn(() => () => {}),
+  onSparkSynced: jest.fn((cb: () => void) => {
+    mockSynced.push(cb)
+    return () => mockSynced.splice(mockSynced.indexOf(cb), 1)
+  }),
   sparkAllowanceBalance: jest.fn(),
   sparkCreateAllowance: jest.fn(),
   sparkGetWalletInfo: jest.fn(),
@@ -130,6 +140,7 @@ beforeEach(() => {
   add.mockReset().mockResolvedValue('complete')
   street.mockReset().mockResolvedValue([])
   jest.mocked(sparkSyncState).mockReturnValue('synced')
+  jest.mocked(requireConnected).mockReset()
   jest.mocked(sparkStreetCheckAllowance).mockResolvedValue({ ask: false })
 })
 
@@ -171,6 +182,23 @@ describe('T4 shows what is authorized', () => {
     expect(shown).toContain(
       t('allowance.review.noInterval', { name: 'Aluguel', total: figure(USDB(100)), per: figure(USDB(10)) }),
     )
+  })
+
+  test('the line on how the total can go is a warning, and a named payee shows its address on its own row (Figma B4)', async () => {
+    const tree = await render()
+    const [notice] = tree.root.findAllByType(Notice)
+    const line = t('allowance.review.noInterval', { name: 'Aluguel', total: figure(USDB(100)), per: figure(USDB(10)) })
+    expect(notice.props.tone).toBe('warning')
+    const said = (node: ReactTestRenderer.ReactTestInstance) =>
+      typeof node.props.children === 'string' && node.props.children.replace(/[\u00a0\u202f]/g, ' ') === line
+    expect(notice.findAll(said).length).toBeGreaterThan(0)
+    expect(tree.root.findByType(ChunkedAddress).props).toMatchObject({ value: OTHER_ADDRESS, chunked: false })
+  })
+
+  test('an unnamed payee is named by its address once', async () => {
+    mockRoute.params = { draft: draftToParam(draftOf({ name: '' })) }
+    const tree = await render()
+    expect(tree.root.findAllByType(ChunkedAddress)).toHaveLength(0)
   })
 
   test('a per-charge limit equal to the total says the whole of it can go in one charge', async () => {
@@ -238,6 +266,60 @@ describe("T4's top-up toggle", () => {
     expect(add).not.toHaveBeenCalled()
   })
 
+  test('a main account read before its first sync hides the toggle until that sync lands (I22 guard first)', async () => {
+    info.mockResolvedValueOnce(mainHolding(USDB(1000), 'waiting'))
+    const tree = await render()
+    expect(requireConnected).toHaveBeenCalledWith('wallet-a')
+    expect(tree.root.findAllByType(Toggle)).toHaveLength(0)
+    expect(authorizeButton(tree).props.disabled).toBe(false)
+    ReactTestRenderer.act(() => mockSynced.forEach(cb => cb()))
+    await settle()
+    expect(info).toHaveBeenCalledTimes(2)
+    expect(tree.root.findByType(Toggle).props.value).toBe(true)
+    expect(texts(tree)).toContain(t('allowance.review.topUp', { amount: figure(USDB(90)) }))
+  })
+
+  test('a synced main account is not read again on a sync', async () => {
+    const tree = await render()
+    ReactTestRenderer.act(() => mockSynced.forEach(cb => cb()))
+    await settle()
+    expect(info).toHaveBeenCalledTimes(1)
+    expect(tree.root.findByType(Toggle)).toBeDefined()
+  })
+
+  test('a main account read that never answers holds Autorizar only until the wait passes', async () => {
+    info.mockReturnValue(new Promise(() => {}))
+    const tree = await render()
+    expect(authorizeButton(tree).props.disabled).toBe(true)
+    await settle(30_000)
+    expect(authorizeButton(tree).props.disabled).toBe(false)
+    expect(tree.root.findAllByType(Toggle)).toHaveLength(0)
+    await authorize(tree)
+    expect(create).toHaveBeenCalledTimes(1)
+    expect(add).not.toHaveBeenCalled()
+  })
+
+  test('a wallet that is not the connected one reads no main account and offers no top-up (I22)', async () => {
+    jest.mocked(requireConnected).mockImplementation(wallet => {
+      throw new WalletNotConnected(wallet)
+    })
+    const tree = await render()
+    expect(info).not.toHaveBeenCalled()
+    expect(tree.root.findAllByType(Toggle)).toHaveLength(0)
+  })
+
+  test('a switch while the main account is read offers nothing from the other wallet (I22)', async () => {
+    let answerInfo: (value: ReturnType<typeof mainHolding>) => void = () => {}
+    info.mockImplementationOnce(() => new Promise(resolve => (answerInfo = resolve as never)))
+    const tree = await render()
+    jest.mocked(requireConnected).mockImplementation(wallet => {
+      throw new WalletNotConnected(wallet)
+    })
+    await ReactTestRenderer.act(async () => answerInfo(mainHolding(USDB(1000))))
+    await settle()
+    expect(tree.root.findAllByType(Toggle)).toHaveLength(0)
+  })
+
   test('a main account that holds the gap exactly offers it', async () => {
     info.mockResolvedValue(mainHolding(USDB(90)))
     const tree = await render()
@@ -282,6 +364,8 @@ describe('Autorizar', () => {
     expect(mockPopTo).toHaveBeenCalledWith('Allowances')
     expect(viewFromParam(mockNavigate.mock.calls[0][1].view).id).toBe('new-1')
     expect(mockNavigate.mock.calls[0][0]).toBe('AllowanceDetail')
+    // T5 dates the create's figures from its send, so a first read there that fails says when they were read.
+    expect(mockNavigate.mock.calls[0][1].readAt).toBe(NOW)
   })
 
   test('the toggle off creates only', async () => {
@@ -324,6 +408,18 @@ describe('Autorizar', () => {
     expect(authorizeButton(tree).props.disabled).toBe(false)
     expect(authorizeButton(tree).props.loading).toBe(false)
     await authorize(tree)
+    expect(create).toHaveBeenCalledTimes(1)
+  })
+
+  test('a biometric that does not confirm after a refused create shows only its own line', async () => {
+    create.mockRejectedValueOnce({ tag: 'InvalidInput', inner: ['bad spender'], message: 'bad spender' })
+    const tree = await render()
+    await authorize(tree)
+    expect(texts(tree)).toContain(t('allowance.review.refused'))
+    street.mockResolvedValueOnce(null)
+    await authorize(tree)
+    expect(texts(tree)).toContain(t('street.notAuthorizedBiometric'))
+    expect(texts(tree)).not.toContain(t('allowance.review.refused'))
     expect(create).toHaveBeenCalledTimes(1)
   })
 
@@ -410,6 +506,10 @@ describe('a create that never answered (D-b)', () => {
     expect(create).toHaveBeenCalledTimes(1)
     const stored = await readAllowanceStore('wallet-a')
     expect(stored.kind === 'present' && stored.record.names.get('new-1')).toBe('Aluguel')
+    ReactTestRenderer.act(() => pressText(tree, t('allowance.review.seeIt')))
+    expect(viewFromParam(mockNavigate.mock.calls[0][1].view).id).toBe('new-1')
+    // Dated from the re-read that found it, which started once the create's wait ran out.
+    expect(mockNavigate.mock.calls[0][1].readAt).toBe(NOW + 30_000)
   })
 
   test('one already in the list before the create is not taken for the new one', async () => {

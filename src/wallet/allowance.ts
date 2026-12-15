@@ -276,6 +276,8 @@ export type AllowanceView = {
   maxTotal: bigint | null
   spentAmount: bigint
   expiryTime: bigint
+  // Unix seconds. Absent from a view kept on disk, which stores no creation time.
+  createdAt?: bigint
   status: AllowanceStatus
 }
 
@@ -926,8 +928,8 @@ export function balanceCard(answer: Account2Answer<AllowanceBalance> | 'inFlight
 // --- The payer's new authorization, its form (T3), review and authorize run (T4), and move (T6) ---
 
 // The read of the wallet's own two Spark addresses the form waits on (sparkOwnAllowanceAddresses),
-// `inFlight` while it is out.
-export type OwnAddressRead = 'inFlight' | Account2Answer<{ addresses: string[] }>
+// `inFlight` while it is out, and `walletUnread` while the registry cannot say which wallet's to read.
+export type OwnAddressRead = 'inFlight' | 'walletUnread' | Account2Answer<{ addresses: string[] }>
 
 // What the form shows and whether Revisar goes. `draft` is set only when it does. `checking` while the
 // own addresses are out, so Revisar waits without an error. `notice` is the line under Revisar.
@@ -951,6 +953,9 @@ export function formState(form: AllowanceForm, own: OwnAddressRead, nowMs: numbe
   if (!errors.who) {
     if (own === 'inFlight') {
       checking = true
+    } else if (own === 'walletUnread') {
+      // A local read that failed; connection words would point at the wrong thing to fix.
+      errors.who = { key: 'allowance.err.walletUnread' }
     } else if (own.kind === 'read') {
       const refused = refuseSpender(form.who, own.addresses)
       if (refused) {
@@ -1243,9 +1248,10 @@ export function moveSheet(input: MoveSheetInput): MoveSheet {
   const figure = loading || typeof source === 'string' ? null : source
   const sameWallet = input.connectedWalletId === input.walletId
   const free = run.step === 'idle' || (run.step === 'answered' && run.outcome === 'refused')
-  // Only what the figure shows can move (Figma C7i). Without a figure the move still goes, and the
-  // operator refuses an amount the account does not hold.
-  const over = figure !== null && input.amount !== null && input.amount > figure.units
+  // Only what a synced figure shows can move (Figma C7i). A stale figure can sit below what the account
+  // holds, so it never holds the button; without a synced figure the move still goes, and the operator
+  // refuses an amount the account does not hold.
+  const over = figure !== null && figure.sync === 'synced' && input.amount !== null && input.amount > figure.units
   return {
     loading,
     available: figure ? figure.units : null,

@@ -1681,6 +1681,7 @@
       "retry": "もう一度試す",
       "exitHeld": "このウォレットは緊急脱出中です。",
       "notReady": "請求用残高を準備できませんでした。何も承認されていません。もう一度お試しください。",
+      "walletUnread": "Couldn't read which wallet is open. The authorization waits until it can be read.",
       "clock": "端末の時計がネットワークの時刻と合っていません。日付と時刻を自動設定にして、もう一度お試しください。",
       "notEnabled": "承認済みの請求は現在ネットワークで利用できません。取り消しは引き続きできます。",
       "offline": "接続がありません。"

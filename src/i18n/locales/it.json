@@ -1717,6 +1717,7 @@
       "retry": "Riprova",
       "exitHeld": "Questo wallet è in un'uscita di emergenza.",
       "notReady": "Non è stato possibile preparare il tuo saldo per gli addebiti. Non è stato autorizzato nulla. Riprova.",
+      "walletUnread": "Couldn't read which wallet is open. The authorization waits until it can be read.",
       "clock": "L'orologio del telefono non coincide con quello della rete. Imposta data e ora automatiche e riprova.",
       "notEnabled": "Gli addebiti autorizzati non sono disponibili sulla rete in questo momento. Annullare funziona comunque.",
       "offline": "Nessuna connessione."
