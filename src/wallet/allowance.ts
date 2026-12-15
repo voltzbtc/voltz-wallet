@@ -343,8 +343,9 @@ export function cancelState(revoke: RevokeRun, reads: readonly ListRead[]): Canc
 }
 
 /**
- * The words for where a cancel stands, null before any. A failure takes the words of its cause, so a
- * clock refusal reads as one.
+ * The words for where a cancel stands, null before any. A refusal reads as not cancelled, or as the
+ * clock when the operator refused the phone's clock. The general error words are never used here: they
+ * say nothing was authorized, or that charges are off, which is false of a cancel.
  */
 export function cancelKey(revoke: RevokeRun, reads: readonly ListRead[]): string | null {
   const state = cancelState(revoke, reads)
@@ -354,7 +355,9 @@ export function cancelKey(revoke: RevokeRun, reads: readonly ListRead[]): string
     case 'revoking':
       return 'allowance.status.revoking'
     case 'failed':
-      return allowanceErrorKey('revoke', revoke.phase === 'rejected' ? revoke.cause : undefined)
+      return revoke.phase === 'rejected' && isClockError(revoke.cause)
+        ? 'allowance.cancel.clockAhead'
+        : 'allowance.cancel.failed'
     case 'waiting':
       return 'allowance.cancel.waiting'
     case 'notConfirmed':

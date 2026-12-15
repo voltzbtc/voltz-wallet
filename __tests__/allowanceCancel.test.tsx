@@ -10,6 +10,7 @@ import { sparkListGranted, sparkRevokeAllowance } from '../src/wallet/spark'
 import { readAllowanceStore } from '../src/wallet/allowanceStore'
 import { viewToParam } from '../src/wallet/allowanceFormat'
 import { exitHoldOnSigner } from '../src/wallet/exitHold'
+import { AllowanceIdentityMismatch, AllowanceNotReady } from '../src/wallet/errors'
 import type { AllowanceView, RevokeAnswer } from '../src/wallet/allowance'
 import { pressText, settle, texts, viewOf } from './support/allowanceScreens'
 
@@ -155,6 +156,24 @@ test.each([
   const shown = texts(tree)
   expect(shown).toContain(FAILED)
   expect(shown).not.toContain(DONE)
+  expect(status(tree)).toBe('Active')
+  expect(shown).toContain(CANCEL)
+})
+
+// R-I1. Account 2 opens through the gates before a revoke, so a cancel before the main account's first
+// sync is refused as not ready; the general words for that say nothing was authorized, false of a cancel.
+test.each([
+  ['the main account not synced yet', new AllowanceNotReady('mainNotSynced')],
+  ['account 2 busy', new AllowanceNotReady('busy')],
+  ['an identity that does not match', new AllowanceIdentityMismatch()],
+])('a refusal for %s shows Not cancelled, never that nothing was authorized (R-I1)', async (_name, cause) => {
+  revoke.mockResolvedValue({ outcome: 'rejected', cause })
+  const tree = render()
+  await confirmCancel(tree)
+  await settle()
+  const shown = texts(tree)
+  expect(shown).toContain(FAILED)
+  expect(shown.join(' ')).not.toContain('Nothing was authorized')
   expect(status(tree)).toBe('Active')
   expect(shown).toContain(CANCEL)
 })

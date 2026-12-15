@@ -44,7 +44,15 @@ import {
   type PullAnswer,
   type PullCall,
 } from '../src/wallet/allowance'
-import { SpendHeldByExit, SpendNotNoted, StreetCheckNeeded } from '../src/wallet/errors'
+import {
+  AllowanceIdentityMismatch,
+  AllowanceNotReady,
+  AllowanceRefused,
+  SpendHeldByExit,
+  SpendNotNoted,
+  StreetCheckNeeded,
+  WalletNotConnected,
+} from '../src/wallet/errors'
 import { sparkAddressKey } from '../src/wallet/satsfactionWidget'
 import { USDB } from '../src/wallet/tokens'
 
@@ -385,6 +393,30 @@ describe('the words for where a cancel stands', () => {
     expect(cancelKey({ phase: 'rejected', cause: tupleError('SparkError', CLOCK_STALE_REVOKE) }, [])).toBe(
       'allowance.cancel.clockAhead',
     )
+  })
+
+  // R-I1. The general error words say nothing was authorized, or that charges are off, which is false of
+  // a cancel; a cancel's refusal reads only as not cancelled, or as the clock.
+  test.each([
+    ['the main account not synced yet', new AllowanceNotReady('mainNotSynced')],
+    ['account 2 busy', new AllowanceNotReady('busy')],
+    ['the switch off', new AllowanceNotReady('off')],
+    ['account 2 settings unread', new AllowanceNotReady('settings')],
+    ['an identity that does not match', new AllowanceIdentityMismatch()],
+    ['a refusal before the SDK', new AllowanceRefused('allowance.review.ownAddress')],
+    ['an exit alive', new SpendHeldByExit('exit')],
+    ['an exit plan unread', new SpendHeldByExit('unread')],
+    ['another wallet connected', new WalletNotConnected('wallet-a')],
+    ['charges off on the network', { tag: 'TokenAllowance', inner: { reason: ALLOWANCE_REASON.NotEnabled } }],
+    ['a network error', { tag: 'NetworkError', inner: ['connection reset'], message: 'connection reset' }],
+    ['anything else', new Error('boom')],
+  ])('a refusal for %s reads as not cancelled', (_name, cause) => {
+    expect(cancelKey({ phase: 'rejected', cause }, [])).toBe('allowance.cancel.failed')
+  })
+
+  test.each([CLOCK_STALE_REVOKE, CLOCK_TOO_OLD, CLOCK_TOO_FAR_AHEAD])('a clock refusal (%s) takes the clock words', text => {
+    const cause = { tag: 'SparkError', inner: [text], message: text }
+    expect(cancelKey({ phase: 'rejected', cause }, [])).toBe('allowance.cancel.clockAhead')
   })
 })
 
