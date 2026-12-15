@@ -50,6 +50,7 @@ import { ContactsScreen } from '../screens/ContactsScreen'
 import { MerchantIntroScreen } from '../screens/MerchantIntroScreen'
 import { AllowancesScreen } from '../screens/AllowancesScreen'
 import { AllowanceDetailScreen } from '../screens/AllowanceDetailScreen'
+import { AllowanceNewScreen } from '../screens/AllowanceNewScreen'
 import { AllowanceActivityScreen } from '../screens/AllowanceActivityScreen'
 import { allowancesLive } from '../wallet/allowance'
 import type { AllowanceDraftParam, AllowanceViewParam } from '../wallet/allowanceFormat'
@@ -555,6 +556,7 @@ export function RootNavigator(): React.JSX.Element {
               component={AllowanceActivityScreen}
               options={{ ...pushedScreenOptions, title: '' }}
             />
+            <Stack.Screen name="AllowanceNew" component={AllowanceNewScreen} options={{ ...pushedScreenOptions, title: '' }} />
           </>
         )}
         <Stack.Screen
