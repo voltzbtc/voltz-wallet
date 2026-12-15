@@ -199,25 +199,33 @@ describe('amounts are exact base units', () => {
   })
 
   test.each([
+    ['nothing', ''],
+    ['spaces alone', '  '],
+    ['a mark alone', ','],
+    ['the Arabic decimal separator alone', '\u066B'],
     ['zero', '0'],
     ['zero with places', '0,000000'],
+    ['Arabic zero', '\u0660'],
+  ])('%s asks for an amount above zero', (_name, text) => {
+    expect(parseAllowanceAmount(text)).toEqual({ error: 'allowance.form.err.zero' })
+  })
+
+  test.each([
     ['negative', '-5'],
     ['scientific notation', '1e3'],
     ['scientific notation with a mark', '1.5e2'],
     ['a sign', '+5'],
     ['both marks', '1.000,5'],
     ['one mark twice', '1,000,5'],
+    ['one mark twice in Arabic digits', '\u0660.\u0660\u0661\u0660.\u0660\u0665'],
     ['a space inside', '1 000'],
     ['letters', 'abc'],
-    ['nothing', ''],
-    ['a mark alone', ','],
     ['infinity', 'Infinity'],
-    ['Arabic zero', '\u0660'],
     ['the Arabic thousands separator', '\u0661\u066C\u0660\u0660\u0660'],
     ['the Arabic decimal separator with a comma', '\u0661\u066B\u0660,\u0665'],
     ['the Arabic decimal separator twice', '\u0661\u066B\u0660\u066B\u0665'],
-  ])('%s is refused', (_name, text) => {
-    expect(parseAllowanceAmount(text)).toEqual({ error: 'allowance.form.err.zero' })
+  ])('%s is refused as not valid, never as zero', (_name, text) => {
+    expect(parseAllowanceAmount(text)).toEqual({ error: 'allowance.form.err.invalid' })
   })
 
   test('the token is USDB, 6 decimals', () => {

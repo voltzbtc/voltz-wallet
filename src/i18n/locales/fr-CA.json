@@ -1746,6 +1746,7 @@
         "invoice": "C'est une demande de paiement, pas une adresse. Demandez l'adresse Spark.",
         "own": "Cette adresse est à vous.",
         "voltz": "Voltz ne débite jamais de cette façon. Vérifiez l'adresse.",
+        "invalid": "Montant non valide",
         "zero": "Entrez un montant plus grand que zéro.",
         "decimals": "Utilisez au plus {{count}} décimales.",
         "perAboveTotal": "La limite par débit ne peut pas être plus élevée que le total.",

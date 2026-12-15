@@ -694,6 +694,16 @@ describe('T9 reads the amount in USDB base units (trap 33)', () => {
     expect(fieldError(tree)).toBe(say('allowance.form.err.decimals', { count: 6 }))
     expect(canCharge(tree)).toBe(false)
   })
+
+  test('text that reads as no amount is not valid, and is not called zero', async () => {
+    const tree = await openCharge()
+    typeAmount(tree, '1.000,5')
+    expect(fieldError(tree)).toBe(say('allowance.form.err.invalid'))
+    expect(canCharge(tree)).toBe(false)
+    typeAmount(tree, '0')
+    expect(fieldError(tree)).toBe(say('allowance.form.err.zero'))
+    expect(canCharge(tree)).toBe(false)
+  })
 })
 
 describe('T9 prepares under the cap (D-k)', () => {

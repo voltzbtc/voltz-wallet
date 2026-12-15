@@ -156,6 +156,13 @@ describe('T6 reads where the dollars come from', () => {
     expect(all[0].props.tone).toBeUndefined()
   })
 
+  test('text that reads as no amount is not valid, and the button stays off', async () => {
+    const tree = await open('back')
+    type(tree, '1.000,5')
+    expect(tree.root.findByType(Field).props.error).toBe(t('allowance.form.err.invalid'))
+    expect(button(tree, 'allowance.move.back').props.disabled).toBe(true)
+  })
+
   test("adding reads the wallet's own dollars", async () => {
     const tree = await open('add')
     expect(texts(tree)).toContain(t('allowance.move.addTitle'))

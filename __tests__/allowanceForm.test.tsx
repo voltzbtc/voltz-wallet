@@ -270,6 +270,15 @@ describe('T3 says what is wrong with the address and the amounts', () => {
     expect(reviewButton(tree).props.disabled).toBe(true)
   })
 
+  test('text that reads as no amount is not valid, and is not called zero', async () => {
+    const tree = await render()
+    await fill(tree, OTHER_ADDRESS, '1.000,5')
+    await answer(OWN_ANSWER)
+    expect(texts(tree)).toContain(t('allowance.form.err.invalid'))
+    expect(texts(tree)).not.toContain(t('allowance.form.err.zero'))
+    expect(reviewButton(tree).props.disabled).toBe(true)
+  })
+
   test.each([
     ['0,1', 100_000n],
     ['1234567,123456', 1_234_567_123_456n],

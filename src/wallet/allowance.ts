@@ -158,12 +158,16 @@ function westernDigits(text: string): string {
  * language's comma reads as a decimal mark; both marks, or one mark twice, are refused, so a grouping
  * mark read as a decimal mark only ever shrinks an amount. Eastern Arabic digits and the Arabic decimal
  * separator read as their Western forms. A place past the token's decimals is refused rather than
- * rounded, though zeros at the end of the fraction are no place. Signs, exponents, spaces inside and zero
- * are refused.
+ * rounded, though zeros at the end of the fraction are no place. Signs, exponents, spaces inside and any
+ * other text that is no number are not valid, while an empty field, a mark alone and zero ask for an
+ * amount above zero, since nothing typed there is wrong.
  */
 export function parseAllowanceAmount(text: string, decimals = ALLOWANCE_TOKEN.decimals): AmountRead {
   const match = /^([0-9]*)(?:[.,]([0-9]*))?$/.exec(westernDigits(text.trim()))
-  if (!match || (match[1] === '' && (match[2] ?? '') === '')) {
+  if (!match) {
+    return { error: 'allowance.form.err.invalid' }
+  }
+  if (match[1] === '' && (match[2] ?? '') === '') {
     return { error: 'allowance.form.err.zero' }
   }
   const fraction = (match[2] ?? '').replace(/0+$/, '')
