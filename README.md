@@ -1,46 +1,92 @@
-# Voltz Wallet
-
-A self-custody bitcoin wallet for iOS and Android, built on the Breez SDK Spark.
-
-[![app-check](https://github.com/voltzbtc/voltz-wallet/actions/workflows/app-check.yml/badge.svg?branch=main)](https://github.com/voltzbtc/voltz-wallet/actions/workflows/app-check.yml)
-[![app-audit](https://github.com/voltzbtc/voltz-wallet/actions/workflows/app-audit.yml/badge.svg?branch=main)](https://github.com/voltzbtc/voltz-wallet/actions/workflows/app-audit.yml)
-[![License: PolyForm Strict 1.0.0](https://img.shields.io/badge/license-PolyForm%20Strict%201.0.0-blue)](LICENSE)
-![Platforms: iOS and Android](https://img.shields.io/badge/platforms-iOS%20%7C%20Android-lightgrey)
-
 <p align="center">
-  <img src="docs/images/home.png" width="240" alt="Home screen with the total balance, Send and Receive, and the asset list">
-  <img src="docs/images/bitcoin.png" width="240" alt="Bitcoin asset screen with the price chart and recent activity">
-  <img src="docs/images/convert.png" width="240" alt="Convert screen turning sats into USDB">
+  <a href="https://www.usevoltz.app"><img src="docs/images/banner.png" width="100%" alt="Voltz Wallet. Your bitcoin, every day. Self-custody on your own phone. Don't trust. Verify."></a>
 </p>
 
-Voltz Wallet holds bitcoin and Spark tokens, and it sends and receives over Spark, Lightning and
-on-chain Bitcoin. The keys are created on the phone and never leave it, and only those keys can
-move the funds. The app and its support pages are at [usevoltz.app](https://www.usevoltz.app).
+<h1 align="center">Voltz Wallet</h1>
 
-## What it does
+<p align="center">
+  A self-custody bitcoin wallet for iOS and Android, built on the Breez SDK Spark.<br>
+  The keys are created on your phone and never leave it.
+</p>
 
-- **Sends and receives** over Spark, Lightning (invoices, LNURL and lightning addresses) and
-  on-chain Bitcoin from one balance, with a scanner that reads any of them from the camera or from
-  an image.
-- **Keeps a stable balance in USDB**, the dollar stablecoin on Spark, and converts between bitcoin
-  and USDB inside the wallet. USDC and USDT on other networks can be a send destination or a receive
-  source, converted on arrival.
-- **Holds Spark tokens.** USDB and DePix are listed by default, and any other token is added by its
-  identifier, with a warning when its name imitates a known token.
-- **Gives every wallet a lightning address**, `name@usevoltz.app`, that receives while the app is
-  closed. Other names, and addresses on a domain of your own such as `name@pay.example.com`, are
-  in-app purchases through the App Store and Google Play.
-- **Creates wallets from a passkey** on devices that support it, deriving the recovery words on the
-  device from the passkey, or from a BIP39 recovery phrase with an optional passphrase, its entropy
-  optionally drawn from dice rolls. Several wallets can live on one device.
-- **Leaves Spark on its own when it has to.** When the Spark operators stop serving the wallet, the
-  emergency exit moves its bitcoin onto the Bitcoin chain, with the network fees paid from another
-  wallet. Tokens do not leave this way.
-- **Buys bitcoin by card** on Android, through a third-party provider, delivered straight to the
-  wallet's own address. The iOS app leaves this out, as the App Store asked.
-- **Locks behind a PIN** or biometrics, asks again after two minutes away, covers the app in the app
-  switcher, and hides the recovery words while the screen is recorded or mirrored.
-- **Speaks 24 languages** and shows values in the currency the person chooses.
+<p align="center">
+  <a href="https://play.google.com/store/apps/details?id=app.usevoltz"><img src="https://img.shields.io/badge/Google%20Play-download-FF7A00?logo=googleplay&logoColor=white" alt="Download on Google Play"></a>
+  <a href="https://github.com/voltzbtc/voltz-wallet/releases/latest"><img src="https://img.shields.io/github/v/release/voltzbtc/voltz-wallet?label=APK&color=FF7A00&logo=android&logoColor=white" alt="Latest Android release"></a>
+  <a href="https://github.com/voltzbtc/voltz-wallet/actions/workflows/app-check.yml"><img src="https://github.com/voltzbtc/voltz-wallet/actions/workflows/app-check.yml/badge.svg?branch=main" alt="app-check"></a>
+  <a href="https://github.com/voltzbtc/voltz-wallet/actions/workflows/app-audit.yml"><img src="https://github.com/voltzbtc/voltz-wallet/actions/workflows/app-audit.yml/badge.svg?branch=main" alt="app-audit"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-PolyForm%20Strict%201.0.0-231F20" alt="License PolyForm Strict 1.0.0"></a>
+</p>
+
+<p align="center">
+  <a href="https://www.usevoltz.app">Website</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#security-model">Security</a> ·
+  <a href="#getting-started">Build it</a> ·
+  <a href="#documentation">Documentation</a>
+</p>
+
+<br>
+
+<p align="center">
+  <img src="docs/images/send.png" width="23%" alt="Send, with the amount, the fee and the total before confirming">
+  &nbsp;
+  <img src="docs/images/receive.png" width="23%" alt="Receive, with a lightning address and its QR code">
+  &nbsp;
+  <img src="docs/images/charge.png" width="23%" alt="Charge mode, a QR code for an amount at a counter">
+  &nbsp;
+  <img src="docs/images/light.png" width="23%" alt="Home in the light theme, with bitcoin and USDB">
+</p>
+
+## Get the app
+
+- **Android** is on [Google Play](https://play.google.com/store/apps/details?id=app.usevoltz). The
+  same version is a signed APK under [Releases](https://github.com/voltzbtc/voltz-wallet/releases/latest),
+  with its checksums.
+- **iPhone** is not on the App Store yet. The app runs on iOS from this repository, and
+  [Getting started](#getting-started) has the steps.
+
+## Features
+
+### Pay and get paid
+
+- **One balance, three networks.** Send and receive over Spark, Lightning (invoices, LNURL and
+  lightning addresses) and on-chain Bitcoin. The scanner reads any of them from the camera or from an
+  image, and Send also reads an NFC tag.
+- **A lightning address for every wallet**, `name@usevoltz.app`, that receives while the app is closed.
+  Other names, and addresses on a domain of your own such as `name@pay.example.com`, are in-app
+  purchases.
+- **Charge mode for a counter.** The phone only charges, says Paid when the invoice is paid, and needs
+  the PIN to leave.
+- **Receipts** to share as an image or as text, **private notes** that stay on the phone, and the
+  **history as a CSV** for a tax tool.
+- **Several people in one payment**, for a Spark token.
+- **Sign in to websites** that accept Lightning login, without a password.
+
+### Hold dollars next to bitcoin
+
+- **USDB**, the dollar stablecoin on Spark, sits beside bitcoin. Converting between the two, and USDC
+  or USDT from other networks, goes through an outside provider and stops while that provider is down.
+- **Any Spark token** can be added by its identifier, with a warning when its name imitates a known one.
+
+### Stay in control
+
+- **Your words or your passkey.** Start from a BIP39 recovery phrase, with an optional passphrase and
+  dice rolls for its entropy, or from a passkey on devices that support it. Several wallets can live on
+  one phone.
+- **A lock that holds.** PIN or biometrics, asked again after two minutes away. The app is covered in
+  the app switcher, and the recovery words are hidden while the screen is recorded.
+- **Street protection** asks for biometrics above a limit you set, and a **decoy PIN** opens a single
+  wallet.
+- **An emergency exit.** If the Spark operators stop serving the wallet, its bitcoin can move to the
+  Bitcoin chain, with the network fees paid from another wallet. Tokens do not leave this way.
+
+### On Android
+
+- **Buy bitcoin** with a card through MoonPay, or with Pix in Brazil through Satsfaction, delivered
+  straight to the wallet's own address. The App Store asked for this to stay out of the iOS app.
+- **Gift cards and phone top-ups** on Bitrefill's site, paid with Lightning from the wallet.
+
+It speaks 24 languages, shows values in the currency you choose, and has dark and light themes.
 
 ## Security model
 
@@ -49,7 +95,7 @@ move the funds. The app and its support pages are at [usevoltz.app](https://www.
   never sent to any server. Every payment is signed on the phone. A passkey wallet derives its words
   on the device from the passkey. The passkey itself may be synced, end to end encrypted, by the
   person's own Apple or Google account, and the project never receives it.
-- **Nothing is held in custody.** No server run by the project holds funds, fiat included. A card
+- **Nothing is held in custody.** No server run by the project holds funds, fiat included. A
   purchase delivers bitcoin to the wallet's own address.
 - **The Spark operators cannot spend alone.** Funds on Spark need the wallet's signature to move,
   and the emergency exit takes them to the Bitcoin chain if the operators stop answering. The Spark
@@ -61,6 +107,8 @@ move the funds. The app and its support pages are at [usevoltz.app](https://www.
   are installed ([docs/supply-chain.md](docs/supply-chain.md)), CI scans for secrets and audits
   dependencies, and a release build refuses to sign with the debug key
   ([docs/release-signing.md](docs/release-signing.md)).
+- **What is still open is written down.** [docs/open-risks.md](docs/open-risks.md) lists the risks to
+  keys and funds that are not closed.
 
 To report a vulnerability, follow [SECURITY.md](SECURITY.md). Do not open a public issue.
 
@@ -166,49 +214,79 @@ CI runs the first three as `app-check`, and the secret scan and the dependency a
 
 ## Documentation
 
-### Principles, security and engineering
+Start with [docs/principles.md](docs/principles.md) and [docs/trust-model.md](docs/trust-model.md).
+[AGENTS.md](AGENTS.md) is the working guide to the code.
 
-- [docs/principles.md](docs/principles.md), the three rules every change keeps
-- [docs/trust-model.md](docs/trust-model.md), what the lightning address service, passkeys, the
-  update notice and the exit relay can and cannot do
-- [docs/open-risks.md](docs/open-risks.md), the risks to keys and funds that remain open
-- [docs/supply-chain.md](docs/supply-chain.md), how dependencies are installed and changed
-- [docs/release-signing.md](docs/release-signing.md), how Android release builds are signed
-- [docs/reproducible-build.md](docs/reproducible-build.md), rebuilding the Android release from this
-  repository and comparing it with the published APK
-- [docs/testing.md](docs/testing.md), conventions and known traps of the suite
+<details>
+<summary><b>Principles and security</b></summary>
 
-### Wallet
+- [principles](docs/principles.md), the three rules every change keeps
+- [trust-model](docs/trust-model.md), what the lightning address service, passkeys, the update notice and the exit relay can and cannot do
+- [open-risks](docs/open-risks.md), the risks to keys and funds that remain open
+- [app-lock](docs/app-lock.md), the PIN asked again after time away
+- [street-protection](docs/street-protection.md), the limit above which a payment asks for biometrics
+- [decoy-pin](docs/decoy-pin.md), the second PIN that opens one wallet
+- [passkey](docs/passkey.md), wallets whose words come from a passkey
+- [emergency-exit](docs/emergency-exit.md), moving funds on-chain without the operators
 
-- [docs/breez-sdk-binding.md](docs/breez-sdk-binding.md), what the SDK's React Native binding does
-  that its documentation does not make obvious
-- [docs/stablecoin-usdb.md](docs/stablecoin-usdb.md), Spark tokens, USDB and the stable balance
-- [docs/dollar-mode-onchain.md](docs/dollar-mode-onchain.md), an on-chain send from a wallet held in
-  USDB
-- [docs/emergency-exit.md](docs/emergency-exit.md), moving funds on-chain without the operators
-- [docs/passkey.md](docs/passkey.md), wallets whose words come from a passkey
-- [docs/onboarding.md](docs/onboarding.md), the first-run stages and what going back does in each
-- [docs/app-lock.md](docs/app-lock.md), the PIN asked again after time away
-- [docs/nfc.md](docs/nfc.md), reading a payment destination from an NFC tag on Send
+</details>
 
-### Lightning addresses and purchases
+<details>
+<summary><b>Payments</b></summary>
 
-- [docs/custom-domain.md](docs/custom-domain.md), lightning addresses on a domain of your own
-- [docs/store-bridge.md](docs/store-bridge.md), the App Store and Google Play bridge
-- [docs/push-notifications.md](docs/push-notifications.md), push notifications while the app is
-  closed
-- [docs/firebase.md](docs/firebase.md), the Firebase files kept out of git
-- [docs/data-deletion.md](docs/data-deletion.md), deleting what the address service keeps for a
-  wallet
+- [breez-sdk-binding](docs/breez-sdk-binding.md), what the SDK's React Native binding does that its documentation does not make obvious
+- [merchant-mode](docs/merchant-mode.md), charge mode at a counter
+- [receipt](docs/receipt.md), the receipt of a payment, what it states and what it never does
+- [payment-notes](docs/payment-notes.md), the private note on a payment
+- [history-export](docs/history-export.md), the history as a CSV for a tax tool
+- [batch-send](docs/batch-send.md), paying several people in one token payment
+- [nfc](docs/nfc.md), reading a payment destination from an NFC tag on Send
+- [lnurl-auth](docs/lnurl-auth.md), signing in to a site with the wallet
+- [stablecoin-usdb](docs/stablecoin-usdb.md), Spark tokens, USDB and the stable balance
+- [dollar-mode-onchain](docs/dollar-mode-onchain.md), an on-chain send from a wallet held in USDB
+- [allowances](docs/allowances.md), authorized charges, in the code and switched off in the app
+- [satsfaction-widget](docs/satsfaction-widget.md), buying with Pix on Satsfaction's page, Android only
+- [gifts](docs/gifts.md), gift cards and top-ups on Bitrefill's site, Android only
 
-### Interface
+</details>
 
-- [docs/design-system.md](docs/design-system.md), the visual tokens and rules
-- [docs/design-system-migration.md](docs/design-system-migration.md), what moving onto the design
-  system changed and left out
-- [docs/i18n.md](docs/i18n.md), strings, plurals, numbers and dates in every locale
-- [docs/price-chart.md](docs/price-chart.md), the bitcoin price and the asset screen
-- [docs/explorers.md](docs/explorers.md), where a transaction link opens
+<details>
+<summary><b>Lightning addresses and purchases</b></summary>
+
+- [custom-domain](docs/custom-domain.md), lightning addresses on a domain of your own
+- [address-card](docs/address-card.md), sharing the address as an image and as text
+- [store-bridge](docs/store-bridge.md), the App Store and Google Play bridge
+- [push-notifications](docs/push-notifications.md), notices while the app is closed
+- [firebase](docs/firebase.md), the Firebase files kept out of git
+- [data-deletion](docs/data-deletion.md), deleting what the address service keeps for a wallet
+
+</details>
+
+<details>
+<summary><b>Interface</b></summary>
+
+- [design-system](docs/design-system.md), the visual tokens and rules
+- [design-system-migration](docs/design-system-migration.md), what moving onto the design system changed and left out
+- [i18n](docs/i18n.md), strings, plurals, numbers and dates in every locale
+- [onboarding](docs/onboarding.md), the first-run stages and what going back does in each
+- [price-chart](docs/price-chart.md), the bitcoin price and the asset screen
+- [explorers](docs/explorers.md), where a transaction link opens
+- [age-signal](docs/age-signal.md), the stores' age signal and what it stops
+- [store-review](docs/store-review.md), the store's review card and when it shows
+
+</details>
+
+<details>
+<summary><b>Engineering</b></summary>
+
+- [source-layout](docs/source-layout.md), what each module holds
+- [traps](docs/traps.md), what breaks without breaking the tests
+- [testing](docs/testing.md), conventions and known traps of the suite
+- [supply-chain](docs/supply-chain.md), how dependencies are installed and changed
+- [release-signing](docs/release-signing.md), how Android release builds are signed
+- [reproducible-build](docs/reproducible-build.md), rebuilding the Android release and comparing it with the published APK
+
+</details>
 
 ## Releases
 
