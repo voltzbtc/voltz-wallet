@@ -6,23 +6,31 @@ import QRCode from 'react-native-qrcode-svg'
 // Rendering in isolation bypasses App.tsx, so i18n must be initialized or t() returns raw keys.
 import i18n from '../src/i18n'
 import { AllowancesScreen } from '../src/screens/AllowancesScreen'
+import { AllowanceChargeScreen } from '../src/screens/AllowanceChargeScreen'
+import { ConfirmSheet, type ConfirmRequest } from '../src/components/ConfirmSheet'
+import { Field } from '../src/components/Field'
+import { GradientButton } from '../src/components/GradientButton'
 import { Skeleton } from '../src/components/Skeleton'
 import { Touch } from '../src/components/Touch'
 import {
+  ALLOWANCE_SYNC_WAIT_MS,
   sparkAllowanceBalance,
+  sparkCharge,
   sparkChargeAddress,
   sparkListGranted,
   sparkListGrantedToMe,
+  sparkPrepareCharge,
   sparkStartChargeOver,
   sparkSyncState,
   sparkSyncWaitLeftMs,
 } from '../src/wallet/spark'
 import { noteAllowanceIntroSeen, noteReceivedList, setAllowanceName } from '../src/wallet/allowanceStore'
-import { readPullInDoubt, type PullRecord } from '../src/wallet/pullInDoubt'
+import { readPullInDoubt, type PreparedPull, type PullRecord } from '../src/wallet/pullInDoubt'
 import { resumeCharges, takeSettledCharges } from '../src/wallet/chargeResume'
 import { exitHoldOnSend } from '../src/wallet/exitHold'
 import { usdbFigure, viewToParam } from '../src/wallet/allowanceFormat'
-import type { AllowanceView } from '../src/wallet/allowance'
+import { ALLOWANCE_REASON, type AllowanceView, type PullOutcome } from '../src/wallet/allowance'
+import { ChargeInDoubt, ReceiveHeldByExit } from '../src/wallet/errors'
 import { OTHER_ADDRESS, OWN_ADDRESS, pressText, settle, sparkAddressOf, texts, USDB, viewOf } from './support/allowanceScreens'
 
 // T2's received tab and T8, the allowances granted to this wallet. Each row charges only once the records
@@ -39,6 +47,8 @@ jest.mock('../src/wallet/spark', () => ({
   sparkListGrantedToMe: jest.fn(),
   sparkChargeAddress: jest.fn(),
   sparkStartChargeOver: jest.fn(async () => true),
+  sparkPrepareCharge: jest.fn(),
+  sparkCharge: jest.fn(),
   sparkConnectedWalletId: jest.fn(() => 'wallet-a'),
   sparkSyncState: jest.fn(() => 'synced'),
   sparkSyncWaitLeftMs: jest.fn(() => 0),
@@ -65,11 +75,13 @@ jest.mock('../src/wallet/dollarMode', () => {
   }
 })
 const mockNavigate = jest.fn()
+const mockGoBack = jest.fn()
+let mockParams: unknown
 jest.mock('@react-navigation/native', () => {
   const react = require('react')
   return {
-    useNavigation: () => ({ navigate: mockNavigate, goBack: jest.fn() }),
-    useRoute: () => ({ params: undefined }),
+    useNavigation: () => ({ navigate: mockNavigate, goBack: mockGoBack }),
+    useRoute: () => ({ params: mockParams }),
     useFocusEffect: (callback: () => void | (() => void)) => react.useEffect(() => callback(), [callback]),
   }
 })
@@ -81,6 +93,8 @@ const settled = jest.mocked(takeSettledCharges)
 const hold = jest.mocked(exitHoldOnSend)
 const startOver = jest.mocked(sparkStartChargeOver)
 const sync = jest.mocked(sparkSyncState)
+const prepareCharge = jest.mocked(sparkPrepareCharge)
+const runCharge = jest.mocked(sparkCharge)
 
 const RECEIVED_TAB = 'Authorized you'
 const GRANTED_TAB = 'You authorized'
@@ -116,6 +130,10 @@ function recordOf(view: AllowanceView, amount: bigint, expiryTime: bigint): Pull
   }
 }
 
+function preparedOf(view: AllowanceView, amount: bigint): PreparedPull {
+  return recordOf(view, amount, FUTURE).response
+}
+
 // The text as the screen draws it, no-break spaces read as spaces.
 const say = (key: string, args?: Record<string, unknown>) => i18n.t(key, args).replace(/[  ]/g, ' ')
 
@@ -127,6 +145,10 @@ beforeEach(async () => {
   jest.useFakeTimers()
   ;(RNFS as unknown as { __reset: () => void }).__reset()
   mockNavigate.mockReset()
+  mockGoBack.mockReset()
+  mockParams = undefined
+  prepareCharge.mockReset().mockImplementation(async (_wallet, view, amount) => preparedOf(view, amount))
+  runCharge.mockReset().mockResolvedValue({ kind: 'received' })
   jest.mocked(sparkListGranted).mockClear()
   jest.mocked(sparkAllowanceBalance).mockClear()
   toMe.mockReset().mockResolvedValue({ allowances: [MARINA, HOUSE], complete: true })
@@ -410,5 +432,435 @@ describe('a charge the resume settled shows once on its row (D-n)', () => {
       ]),
     )
     expect(charges(tree)).toEqual([true, true])
+  })
+})
+
+// T9, one charge. Charge opens only once this screen's own resume answered (D-l); the amount reaches the
+// prepare in exact base units; a prepare or a charge capped at the wait says so, and a late prepare never
+// opens the confirm (D-k); once a charge settles the screen says how and offers no other (D-m), and a
+// rejected charge is judged by the pair's record on disk, never by its cause alone (D-j).
+
+const PREPARING = 'Preparing'
+const CHARGING = 'Charging'
+const DONE = 'Done'
+const MARINA_RECORD = recordOf(MARINA, USDB(1.5), FUTURE)
+
+function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void; reject: (cause: unknown) => void } {
+  let resolve!: (value: T) => void
+  let reject!: (cause: unknown) => void
+  const promise = new Promise<T>((yes, no) => {
+    resolve = yes
+    reject = no
+  })
+  return { promise, resolve, reject }
+}
+
+async function openCharge(view: AllowanceView = MARINA): Promise<ReactTestRenderer.ReactTestRenderer> {
+  mockParams = { view: viewToParam(view) }
+  let tree!: ReactTestRenderer.ReactTestRenderer
+  ReactTestRenderer.act(() => {
+    tree = ReactTestRenderer.create(<AllowanceChargeScreen />)
+  })
+  mounted.push(tree)
+  await settle()
+  return tree
+}
+
+function chargeButton(tree: ReactTestRenderer.ReactTestRenderer): ReactTestRenderer.ReactTestInstance | undefined {
+  return tree.root.findAllByType(GradientButton).find(b => b.props.label === CHARGE || b.props.label === PREPARING)
+}
+
+// Whether the screen offers a charge the person can start now.
+function canCharge(tree: ReactTestRenderer.ReactTestRenderer): boolean {
+  const button = chargeButton(tree)
+  return button !== undefined && button.props.disabled !== true && button.props.loading !== true
+}
+
+// The field's error as drawn, no-break spaces read as spaces.
+function fieldError(tree: ReactTestRenderer.ReactTestRenderer): string | undefined {
+  return (tree.root.findByType(Field).props.error as string | undefined)?.replace(/[\u00a0\u202f]/g, ' ')
+}
+
+function typeAmount(tree: ReactTestRenderer.ReactTestRenderer, text: string): void {
+  ReactTestRenderer.act(() => tree.root.findByType(Field).props.onChangeText(text))
+}
+
+async function tapCharge(tree: ReactTestRenderer.ReactTestRenderer): Promise<void> {
+  ReactTestRenderer.act(() => {
+    chargeButton(tree)?.props.onPress()
+  })
+  await settle()
+}
+
+function asked(tree: ReactTestRenderer.ReactTestRenderer): ConfirmRequest | null {
+  return tree.root.findAllByType(ConfirmSheet)[0]?.props.request ?? null
+}
+
+// The sheet closes before it calls onConfirm, as ConfirmSheet does.
+async function confirm(tree: ReactTestRenderer.ReactTestRenderer): Promise<void> {
+  const sheet = tree.root.findByType(ConfirmSheet)
+  const request = sheet.props.request as ConfirmRequest
+  ReactTestRenderer.act(() => {
+    sheet.props.onClose()
+    request.onConfirm(false)
+  })
+  await settle()
+}
+
+async function chargeWith(outcome: PullOutcome | Promise<PullOutcome>): Promise<ReactTestRenderer.ReactTestRenderer> {
+  runCharge.mockImplementation(async () => outcome)
+  const tree = await openCharge()
+  typeAmount(tree, '2.1')
+  await tapCharge(tree)
+  await confirm(tree)
+  return tree
+}
+
+describe('T9 opens Charge only after its own resume answered (D-l)', () => {
+  test('Charge stays off while the resume is out, and opens once it answers', async () => {
+    const answer = deferred<Awaited<ReturnType<typeof resumeCharges>>>()
+    resume.mockReturnValue(answer.promise)
+    const tree = await openCharge()
+    typeAmount(tree, '2.1')
+    expect(resume).toHaveBeenCalledWith('wallet-a')
+    expect(canCharge(tree)).toBe(false)
+    await tapCharge(tree)
+    expect(prepareCharge).not.toHaveBeenCalled()
+
+    answer.resolve({ kind: 'read', charges: [] })
+    await settle()
+    expect(canCharge(tree)).toBe(true)
+  })
+
+  test('a resume that refuses has answered too', async () => {
+    resume.mockRejectedValue(new ChargeInDoubt('busy'))
+    const tree = await openCharge()
+    typeAmount(tree, '2.1')
+    expect(canCharge(tree)).toBe(true)
+  })
+
+  test('Charge stays off while the exit hold is out', async () => {
+    hold.mockReturnValue(new Promise(() => {}))
+    const tree = await openCharge()
+    typeAmount(tree, '2.1')
+    expect(canCharge(tree)).toBe(false)
+  })
+})
+
+describe('T9 reads the amount in USDB base units (trap 33)', () => {
+  test('2,1 prepares exactly 2.1 USDB for the wallet and allowance asked', async () => {
+    const tree = await openCharge()
+    expect(texts(tree)).toEqual(expect.arrayContaining(['Charge Marina', say('allowance.charge.max', { max: usdbFigure(USDB(2.1)) })]))
+    typeAmount(tree, '2,1')
+    await tapCharge(tree)
+    expect(prepareCharge).toHaveBeenCalledTimes(1)
+    expect(prepareCharge).toHaveBeenCalledWith('wallet-a', expect.objectContaining({ id: MARINA.id }), 2_100_000n)
+  })
+
+  test('an amount past what a double holds reaches the prepare exact', async () => {
+    const open = viewOf({ id: 'allowance-3', ownerAddress: OTHER_ADDRESS, spenderAddress: OWN_ADDRESS, maxPerPayment: null, maxTotal: null })
+    const tree = await openCharge(open)
+    typeAmount(tree, '9007199254.740993')
+    await tapCharge(tree)
+    expect(prepareCharge).toHaveBeenCalledWith('wallet-a', expect.objectContaining({ id: 'allowance-3' }), 9_007_199_254_740_993n)
+  })
+
+  test('above the most this charge takes, the field says the most and nothing is prepared', async () => {
+    const tree = await openCharge()
+    typeAmount(tree, '2.100001')
+    expect(fieldError(tree)).toBe(say('allowance.charge.max', { max: usdbFigure(USDB(2.1)) }))
+    expect(canCharge(tree)).toBe(false)
+    await tapCharge(tree)
+    expect(prepareCharge).not.toHaveBeenCalled()
+  })
+
+  test('more decimals than USDB has is refused before the prepare', async () => {
+    const tree = await openCharge()
+    typeAmount(tree, '0.0000001')
+    expect(fieldError(tree)).toBe(say('allowance.form.err.decimals', { count: 6 }))
+    expect(canCharge(tree)).toBe(false)
+  })
+})
+
+describe('T9 prepares under the cap (D-k)', () => {
+  test('while preparing the button says Preparing, and the answer opens the confirm with its amount', async () => {
+    const answer = deferred<PreparedPull>()
+    prepareCharge.mockReturnValue(answer.promise)
+    const tree = await openCharge()
+    typeAmount(tree, '2.1')
+    await tapCharge(tree)
+    expect(chargeButton(tree)?.props).toEqual(expect.objectContaining({ label: PREPARING, loading: true }))
+    expect(asked(tree)).toBeNull()
+
+    answer.resolve(preparedOf(MARINA, USDB(2)))
+    await settle()
+    expect(asked(tree)?.title).toBe(i18n.t('allowance.charge.confirm', { amount: usdbFigure(USDB(2)), name: 'Marina' }))
+    expect(runCharge).not.toHaveBeenCalled()
+  })
+
+  test('a prepare with no answer by the cap says offline, and its late answer opens no confirm', async () => {
+    const answer = deferred<PreparedPull>()
+    prepareCharge.mockReturnValue(answer.promise)
+    const tree = await openCharge()
+    typeAmount(tree, '2.1')
+    await tapCharge(tree)
+    await settle(ALLOWANCE_SYNC_WAIT_MS)
+    expect(texts(tree)).toContain(say('allowance.charge.offline'))
+    expect(canCharge(tree)).toBe(true)
+
+    answer.resolve(preparedOf(MARINA, USDB(2.1)))
+    await settle()
+    expect(asked(tree)).toBeNull()
+    expect(runCharge).not.toHaveBeenCalled()
+  })
+
+  test.each([
+    ['the payer could not cover it', { tag: 'TokenAllowance', inner: { reason: ALLOWANCE_REASON.PayerInsufficientFunds, details: 'x', docsUrl: '' }, message: 'x' }, 'allowance.charge.couldNotCover'],
+    ['a network error', { tag: 'NetworkError', inner: ['connection reset'], message: 'connection reset' }, 'allowance.charge.offline'],
+    ['a cause with no words of its own', new Error('boom'), 'allowance.charge.prepareFailed'],
+  ])('a prepare refused for %s says why under the field and Charge stays on', async (_name, cause, key) => {
+    prepareCharge.mockRejectedValue(cause)
+    const tree = await openCharge()
+    typeAmount(tree, '2.1')
+    await tapCharge(tree)
+    expect(texts(tree)).toContain(say(key))
+    expect(asked(tree)).toBeNull()
+    expect(canCharge(tree)).toBe(true)
+  })
+
+  test("a prepare refused while the pair is in doubt shows T8's block for it and no Charge (D-q)", async () => {
+    prepareCharge.mockImplementation(async () => {
+      records.mockResolvedValue({ kind: 'read', records: [MARINA_RECORD] })
+      throw new ChargeInDoubt('pair')
+    })
+    const tree = await openCharge()
+    typeAmount(tree, '2.1')
+    await tapCharge(tree)
+    expect(texts(tree)).toContain(say('allowance.received.inDoubt', { amount: usdbFigure(USDB(1.5)) }))
+    expect(texts(tree)).not.toContain(say('allowance.charge.prepareFailed'))
+    expect(canCharge(tree)).toBe(false)
+  })
+
+  test('a prepare refused by an exit holds the charge with the exit words', async () => {
+    prepareCharge.mockRejectedValue(new ReceiveHeldByExit('exit'))
+    const tree = await openCharge()
+    typeAmount(tree, '2.1')
+    await tapCharge(tree)
+    expect(texts(tree)).toContain(say('allowance.charge.exitHeld'))
+    expect(canCharge(tree)).toBe(false)
+  })
+})
+
+describe('T9 holds the charge for an exit or a pair already in doubt', () => {
+  test.each([
+    ['exit', 'allowance.charge.exitHeld'],
+    ['unread', 'emergencyExit.receiveHeldUnread'],
+  ] as const)('an exit hold of %s found at focus shows its words and no Charge', async (found, key) => {
+    hold.mockResolvedValue(found)
+    const tree = await openCharge()
+    typeAmount(tree, '2.1')
+    expect(texts(tree)).toContain(say(key))
+    expect(canCharge(tree)).toBe(false)
+  })
+
+  test('the hold is read again at the tap, and an exit found then prepares nothing', async () => {
+    const tree = await openCharge()
+    typeAmount(tree, '2.1')
+    hold.mockResolvedValue('exit')
+    await tapCharge(tree)
+    expect(prepareCharge).not.toHaveBeenCalled()
+    expect(texts(tree)).toContain(say('allowance.charge.exitHeld'))
+  })
+
+  test('a record past its deadline that no resume answered stays in doubt, and lapses once one did (D-p)', async () => {
+    const late = recordOf(MARINA, USDB(1.5), PAST)
+    records.mockResolvedValue({ kind: 'read', records: [late] })
+    const waiting = await openCharge()
+    expect(texts(waiting)).toContain(say('allowance.received.inDoubt', { amount: usdbFigure(USDB(1.5)) }))
+    expect(texts(waiting)).not.toContain(say('allowance.received.lapsed', { amount: usdbFigure(USDB(1.5)) }))
+    expect(canCharge(waiting)).toBe(false)
+
+    resume.mockResolvedValue({ kind: 'read', charges: [{ record: late, outcome: { kind: 'lapsed' } }] })
+    const lapsed = await openCharge()
+    expect(texts(lapsed)).toContain(say('allowance.received.lapsed', { amount: usdbFigure(USDB(1.5)) }))
+    expect(canCharge(lapsed)).toBe(false)
+  })
+
+  test('a record the platform refused to read holds the charge', async () => {
+    records.mockRejectedValue(new Error('refused'))
+    const tree = await openCharge()
+    typeAmount(tree, '2.1')
+    expect(texts(tree)).toContain(UNREADABLE)
+    expect(canCharge(tree)).toBe(false)
+  })
+})
+
+describe('T9 says how a charge settled and offers no other (D-m)', () => {
+  test('received says Received with its amount, and Done goes back', async () => {
+    const tree = await chargeWith({ kind: 'received' })
+    expect(runCharge).toHaveBeenCalledWith('wallet-a', preparedOf(MARINA, USDB(2.1)))
+    expect(texts(tree)).toEqual(expect.arrayContaining([say('allowance.charge.received', { amount: usdbFigure(USDB(2.1)) }), DONE]))
+    expect(chargeButton(tree)).toBeUndefined()
+    ReactTestRenderer.act(() => pressText(tree, DONE))
+    expect(mockGoBack).toHaveBeenCalledTimes(1)
+  })
+
+  test('checking says checking, never Received, and offers no new charge (I10)', async () => {
+    const tree = await chargeWith({ kind: 'checking' })
+    expect(texts(tree)).toContain(say('allowance.charge.checking'))
+    expect(texts(tree)).not.toContain(say('allowance.charge.received', { amount: usdbFigure(USDB(2.1)) }))
+    expect(texts(tree)).not.toContain(say('allowance.err.clock'))
+    expect(canCharge(tree)).toBe(false)
+    expect(tree.root.findAllByType(Field)).toEqual([])
+    expect(tree.root.findAllByType(GradientButton).map(b => [b.props.label, b.props.loading])).toEqual([[CHARGING, true]])
+    expect(prepareCharge).toHaveBeenCalledTimes(1)
+  })
+
+  test('checking with a clock reason adds the clock line, and any other reason adds nothing (D-h, D-i)', async () => {
+    const clock = await chargeWith({ kind: 'checking', reasonKey: 'allowance.err.clock' })
+    expect(texts(clock)).toEqual(expect.arrayContaining([say('allowance.charge.checking'), say('allowance.err.clock')]))
+
+    const cover = await chargeWith({ kind: 'checking', reasonKey: 'allowance.charge.couldNotCover' })
+    expect(texts(cover)).toContain(say('allowance.charge.checking'))
+    expect(texts(cover)).not.toContain(say('allowance.charge.couldNotCover'))
+  })
+
+  test('after a checking charge, a new opening with the record on disk offers no charge for the pair (I10)', async () => {
+    await chargeWith({ kind: 'checking' })
+    records.mockResolvedValue({ kind: 'read', records: [recordOf(MARINA, USDB(2.1), FUTURE)] })
+    resume.mockResolvedValue({ kind: 'read', charges: [{ record: recordOf(MARINA, USDB(2.1), FUTURE), outcome: { kind: 'checking' } }] })
+    const again = await openCharge()
+    typeAmount(again, '2.1')
+    expect(texts(again)).toContain(say('allowance.received.inDoubt', { amount: usdbFigure(USDB(2.1)) }))
+    expect(canCharge(again)).toBe(false)
+    await tapCharge(again)
+    expect(prepareCharge).toHaveBeenCalledTimes(1)
+  })
+
+  test('lapsed offers History and Start over, which asks first and takes the record on disk', async () => {
+    const tree = await chargeWith({ kind: 'lapsed', reasonKey: 'allowance.err.clock' })
+    expect(texts(tree)).toEqual(
+      expect.arrayContaining([say('allowance.charge.lapsed'), say('allowance.err.clock'), SEE_HISTORY, START_OVER]),
+    )
+    expect(canCharge(tree)).toBe(false)
+    ReactTestRenderer.act(() => pressText(tree, SEE_HISTORY))
+    expect(mockNavigate).toHaveBeenCalledWith('Main', { screen: 'Tabs', params: { screen: 'History' } })
+
+    const onDisk = recordOf(MARINA, USDB(2.1), PAST)
+    records.mockResolvedValue({ kind: 'read', records: [onDisk] })
+    ReactTestRenderer.act(() => pressText(tree, START_OVER))
+    expect(startOver).not.toHaveBeenCalled()
+    expect(asked(tree)?.title).toBe(say('allowance.received.startOverTitle'))
+    await confirm(tree)
+    expect(startOver).toHaveBeenCalledWith('wallet-a', onDisk)
+  })
+
+  test.each([
+    ['not charged', { kind: 'notCharged' } as PullOutcome, 'allowance.charge.notCharged'],
+    ['refused by the network', { kind: 'refused', key: 'allowance.charge.couldNotCover' } as PullOutcome, 'allowance.charge.couldNotCover'],
+  ])('%s says so, with Done and no new charge', async (_name, outcome, key) => {
+    const tree = await chargeWith(outcome)
+    expect(texts(tree)).toEqual(expect.arrayContaining([say(key), DONE]))
+    expect(chargeButton(tree)).toBeUndefined()
+    expect(tree.root.findAllByType(Field)).toEqual([])
+  })
+
+  test('a charge with no answer by the cap says checking, and its late answer replaces it', async () => {
+    const answer = deferred<PullOutcome>()
+    runCharge.mockReturnValue(answer.promise)
+    const tree = await openCharge()
+    typeAmount(tree, '2.1')
+    await tapCharge(tree)
+    await confirm(tree)
+    expect(tree.root.findAllByType(GradientButton).map(b => b.props.label)).toEqual([CHARGING])
+    expect(texts(tree)).not.toContain(say('allowance.charge.checking'))
+    await settle(ALLOWANCE_SYNC_WAIT_MS)
+    expect(texts(tree)).toContain(say('allowance.charge.checking'))
+
+    answer.resolve({ kind: 'received' })
+    await settle()
+    expect(texts(tree)).toContain(say('allowance.charge.received', { amount: usdbFigure(USDB(2.1)) }))
+  })
+
+  test('two taps on the confirm in one tick make one charge (I14)', async () => {
+    const tree = await openCharge()
+    typeAmount(tree, '2.1')
+    await tapCharge(tree)
+    const request = asked(tree) as ConfirmRequest
+    ReactTestRenderer.act(() => {
+      request.onConfirm(false)
+      request.onConfirm(false)
+    })
+    await settle()
+    expect(runCharge).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('T9 judges a rejected charge by the record on disk (D-j)', () => {
+  test('a rejection with the record still on disk says checking, never not saved', async () => {
+    runCharge.mockImplementation(async () => {
+      records.mockResolvedValue({ kind: 'read', records: [recordOf(MARINA, USDB(2.1), FUTURE)] })
+      throw new Error('boom')
+    })
+    const tree = await openCharge()
+    typeAmount(tree, '2.1')
+    await tapCharge(tree)
+    await confirm(tree)
+    expect(texts(tree)).toContain(say('allowance.charge.checking'))
+    expect(texts(tree)).not.toContain(say('allowance.charge.notSaved'))
+    expect(canCharge(tree)).toBe(false)
+  })
+
+  test('a record read that fails after the rejection says checking too', async () => {
+    runCharge.mockImplementation(async () => {
+      records.mockRejectedValue(new Error('refused'))
+      throw new Error('boom')
+    })
+    const tree = await openCharge()
+    typeAmount(tree, '2.1')
+    await tapCharge(tree)
+    await confirm(tree)
+    expect(texts(tree)).toContain(say('allowance.charge.checking'))
+  })
+
+  test('a rejection with no record says not saved, and Charge opens again', async () => {
+    runCharge.mockRejectedValue(new Error('boom'))
+    const tree = await openCharge()
+    typeAmount(tree, '2.1')
+    await tapCharge(tree)
+    await confirm(tree)
+    expect(texts(tree)).toContain(say('allowance.charge.notSaved'))
+    expect(canCharge(tree)).toBe(true)
+  })
+
+  test('a rejection with a torn record says unreadable, and Start over sets the torn file aside', async () => {
+    runCharge.mockImplementation(async () => {
+      records.mockResolvedValue({ kind: 'torn' })
+      throw new Error('boom')
+    })
+    const tree = await openCharge()
+    typeAmount(tree, '2.1')
+    await tapCharge(tree)
+    await confirm(tree)
+    expect(texts(tree)).toEqual(expect.arrayContaining([UNREADABLE, SEE_HISTORY, START_OVER]))
+    ReactTestRenderer.act(() => pressText(tree, START_OVER))
+    await confirm(tree)
+    expect(startOver).toHaveBeenCalledWith('wallet-a', 'torn')
+  })
+
+  test("a rejection because another call holds the wallet's turn runs the resume again with Charge off", async () => {
+    runCharge.mockRejectedValue(new ChargeInDoubt('busy'))
+    const tree = await openCharge()
+    typeAmount(tree, '2.1')
+    await tapCharge(tree)
+    const answer = deferred<Awaited<ReturnType<typeof resumeCharges>>>()
+    resume.mockReturnValue(answer.promise)
+    await confirm(tree)
+    expect(resume).toHaveBeenCalledTimes(2)
+    expect(texts(tree)).not.toContain(say('allowance.charge.notSaved'))
+    expect(canCharge(tree)).toBe(false)
+    answer.resolve({ kind: 'read', charges: [] })
+    await settle()
+    expect(canCharge(tree)).toBe(true)
   })
 })
