@@ -232,6 +232,7 @@ afterEach(async () => {
     tree = null
   }
   jest.restoreAllMocks()
+  jest.useRealTimers()
   await stopAllowances()
 })
 
@@ -274,6 +275,8 @@ test('the received tab and the address sheet read only the decoy wallet, and sho
 const seedsRead = (): string[] => jest.mocked(loadSeedFor).mock.calls.map(call => call[0] as string)
 
 test('the detail names, renames and cancels only on the decoy wallet, and shows nothing the real one kept', async () => {
+  // A fake clock for the reread after the revoke, with settle's setImmediate left real.
+  jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'] })
   await store.setAllowanceName(DECOY, 'decoy-1', DECOY_NAME)
   const shaped = account.onBuild
   account.onBuild = async (built, record) => {
@@ -299,8 +302,11 @@ test('the detail names, renames and cancels only on the decoy wallet, and shows 
   ReactTestRenderer.act(() => pressText(screen, 'Cancel authorization'))
   ReactTestRenderer.act(() => pressText(screen, 'Cancel authorization', true))
   await settle()
-  // The first list read after the revoke waits a second, on the real clock.
-  await ReactTestRenderer.act(() => new Promise(resolve => setTimeout(resolve, 1_100)))
+  // The first list read after the revoke waits a second.
+  expect(texts(screen)).not.toContain('Cancelled')
+  await ReactTestRenderer.act(async () => {
+    jest.advanceTimersByTime(1_000)
+  })
   await settle()
 
   expect(spark.sparkRevokeAllowance).toHaveBeenCalledWith(DECOY, 'decoy-1')
