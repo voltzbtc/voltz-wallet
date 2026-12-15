@@ -8,6 +8,7 @@ import { Notice } from './Notice'
 import { GradientButton } from './GradientButton'
 import { alpha, dividerBottom, radius, space } from '../theme'
 import { makeStyles, useColors } from '../hooks/useTheme'
+import { useSideBySide } from '../hooks/useSideBySide'
 import { maxThisCharge, remainingOf, statusKey, type AllowanceView } from '../wallet/allowance'
 import { usdbFigure } from '../wallet/allowanceFormat'
 
@@ -42,6 +43,9 @@ export function ReceivedAllowanceRow({ view, name, until, divider, chargeable, o
   const { t } = useTranslation()
   const styles = useStyles()
   const colors = useColors()
+  // Below the regroup width Cobrar goes under the text at the row's width, so the text keeps the
+  // whole width and no word of it breaks to make room for the chip.
+  const sideBySide = useSideBySide()
   const unlimited = t('allowance.row.unlimited')
   // The figure per charge is what one charge can take now, never above what is left; a row no longer
   // active can take nothing, so it keeps its terms beside its status.
@@ -51,8 +55,8 @@ export function ReceivedAllowanceRow({ view, name, until, divider, chargeable, o
   const left = remaining === null ? unlimited : usdbFigure(remaining)
   return (
     <View style={[styles.pair, divider && styles.divider]}>
-      <View style={styles.row}>
-        <View style={styles.text}>
+      <View style={sideBySide ? styles.row : styles.stacked}>
+        <View style={sideBySide ? styles.text : styles.textStacked}>
           <Txt role="bodyBold" lines={1}>
             {name}
           </Txt>
@@ -81,9 +85,9 @@ export function ReceivedAllowanceRow({ view, name, until, divider, chargeable, o
           feedback="surface"
           role="button"
           state={{ disabled: !chargeable }}
-          style={[styles.chip, !chargeable && styles.inactive]}
+          style={[styles.chip, !sideBySide && styles.chipStacked, !chargeable && styles.inactive]}
         >
-          <View style={styles.chipInner}>
+          <View style={[styles.chipInner, !sideBySide && styles.chipInnerStacked]}>
             <TabIcon name="dollar" color={colors.text} size={16} />
             <Txt role="label">{t('allowance.charge.button')}</Txt>
           </View>
@@ -126,6 +130,9 @@ const useStyles = makeStyles(colors => ({
   divider: dividerBottom(colors),
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   text: { flex: 1, gap: space.xs },
+  // No flex in a column, where a zero basis would let the text collapse under the chip.
+  stacked: { gap: space.md },
+  textStacked: { gap: space.xs },
   chip: {
     borderRadius: radius.full,
     backgroundColor: colors.surfaceRaised,
@@ -133,6 +140,9 @@ const useStyles = makeStyles(colors => ({
     paddingVertical: space.sm,
   },
   chipInner: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  chipStacked: { alignSelf: 'stretch' },
+  // The label wraps inside the chip rather than past it, centred across the row.
+  chipInnerStacked: { justifyContent: 'center', flexWrap: 'wrap' },
   inactive: { opacity: alpha.disabled },
   block: { gap: space.md },
 }))
