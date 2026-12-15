@@ -1,11 +1,13 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
-import { AccessibilityInfo, Share, StyleSheet, Text } from 'react-native'
+import { AccessibilityInfo, Dimensions, Share, StyleSheet, Text } from 'react-native'
 import { rhythm, space } from '../src/theme'
 import Clipboard from '@react-native-clipboard/clipboard'
 import QRCode from 'react-native-qrcode-svg'
 import i18n from '../src/i18n'
 import { ReceiveSpark } from '../src/screens/ReceiveSpark'
+import { GradientButton } from '../src/components/GradientButton'
+import { Txt } from '../src/components/Txt'
 import {
   sparkConversionLimits,
   sparkReceive,
@@ -1521,7 +1523,6 @@ describe('the enlarged code', () => {
   // The window is read when the zoom opens, not when the app started, so a rotation or a resized
   // split screen still flies the code from where it sits.
   it('flies from the code in the window as it is now', async () => {
-    const { Dimensions } = require('react-native')
     const before = Dimensions.get('window')
     const tree = await renderMeasured()
     try {
@@ -1676,4 +1677,37 @@ test('a value typed in a currency keeps the rate it was typed at, whatever arriv
 
   expect(texts(tree)).toContain('$10.00')
   jest.mocked(sparkGetFiatRates).mockResolvedValue({})
+})
+
+// Where a label and its figure no longer sit side by side (402 wide at the largest iOS size).
+describe('at the largest text size', () => {
+  const start = Dimensions.get('window')
+  const setScale = (fontScale: number) => {
+    const window = { ...start, width: 402, height: 874, fontScale }
+    ReactTestRenderer.act(() => Dimensions.set({ window, screen: window }))
+  }
+  afterEach(() => ReactTestRenderer.act(() => Dimensions.set({ window: start, screen: start })))
+
+  // The nearest view above the Copy button that lays its children out in a row, or the group.
+  const groupOf = (tree: ReactTestRenderer.ReactTestRenderer) => {
+    let node = tree.root.findAllByType(GradientButton).find(n => n.props.label === i18n.t('receive.copy'))!.parent!
+    while (StyleSheet.flatten(node.props.style)?.gap === undefined) {
+      node = node.parent!
+    }
+    return StyleSheet.flatten(node.props.style)
+  }
+
+  it('puts Copy and Share across the screen each, and keeps them in a row at the default size', async () => {
+    setScale(3.571)
+    expect(groupOf(await render()).flexDirection).toBeUndefined()
+    setScale(1)
+    expect(groupOf(await render()).flexDirection).toBe('row')
+  })
+
+  it('lets the words of the quiet lines shrink, so their marks stay inside the screen', async () => {
+    const label = (tree: ReactTestRenderer.ReactTestRenderer) =>
+      tree.root.findAllByType(Txt).find(n => n.props.children === i18n.t('receive.moreOptions'))!
+    const tree = await render()
+    expect(StyleSheet.flatten(label(tree).props.style)).toMatchObject({ flexShrink: 1, textAlign: 'center' })
+  })
 })

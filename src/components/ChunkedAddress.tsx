@@ -3,6 +3,7 @@ import { Text } from './Text'
 import { font, tracking } from '../theme'
 import { leadingText } from '../i18n/direction'
 import { makeStyles } from '../hooks/useTheme'
+import { useSideBySide } from '../hooks/useSideBySide'
 
 // This is a display form only, and the QR and the copy action still use the full payment URI.
 export function rawAddress(value: string): string {
@@ -54,7 +55,15 @@ export function ChunkedAddress({
   chunked: boolean
 }): React.JSX.Element {
   const styles = useStyles()
-  if (!chunked || rawAddress(value).length > CHUNKED_MAX) {
+  const sideBySide = useSideBySide()
+  const long = rawAddress(value).length > CHUNKED_MAX
+  if (!chunked && !long && !sideBySide) {
+    // A short value that is not grouped, such as a lightning address, is read to be compared, and
+    // cut in the middle at the largest sizes it shows only its two ends. It wraps instead, breaking
+    // anywhere since it has no words.
+    return <Text style={[leadingText(), styles.mono]}>{value}</Text>
+  }
+  if (!chunked || long) {
     return (
       <Text numberOfLines={1} ellipsizeMode="middle" style={[leadingText(), styles.mono]}>
         {value}

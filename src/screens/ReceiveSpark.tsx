@@ -49,11 +49,13 @@ import { TabIcon } from '../components/TabIcon'
 import { Skeleton } from '../components/Skeleton'
 import { ensurePushRegistered, pushPromptDue } from '../wallet/pushToken'
 import { useReduceMotion } from '../hooks/useReduceMotion'
+import { useSideBySide } from '../hooks/useSideBySide'
 import { dividerBottom, font, motion, qrFrame, qrFrameLarge, radius, rhythm, space, touch } from '../theme'
 import { useAccent, useDollarMode } from '../wallet/dollarMode'
 import { Screen } from '../components/Screen'
 import { Sheet } from '../components/Sheet'
 import { Card } from '../components/Card'
+import { Regroup } from '../components/Regroup'
 import { Row } from '../components/Row'
 import { Txt } from '../components/Txt'
 import { Figure } from '../components/Amount'
@@ -182,6 +184,7 @@ export function ReceiveSpark({
   onHeld?: (hold: 'exit' | 'unread') => void
 } = {}): React.JSX.Element {
   const receiveStyles = useReceiveStyles()
+  const sideBySide = useSideBySide()
   const styles = useStyles()
   const colors = useColors()
   const { t, i18n } = useTranslation()
@@ -753,6 +756,32 @@ export function ReceiveSpark({
   const stableLabel = stableToken ? stableToken.ticker : stableKey
   const stableIconId = stableToken ? stableToken.id : coinIconId(stableKey)
 
+  const copyButton = (
+    <GradientButton
+      label={copied ? t('receive.copied') : t('receive.copy')}
+      variant="secondary"
+      singleLine
+      disabled={displayValue === null}
+      icon={<TabIcon name={copied ? 'check' : 'copy'} color={copied ? accent : colors.text} size={18} />}
+      onPress={copy}
+    />
+  )
+  const shareButton = (
+    <GradientButton
+      label={t('receive.share')}
+      variant="secondary"
+      singleLine
+      disabled={shareValue === null}
+      icon={<TabIcon name="share" color={colors.text} size={18} />}
+      onPress={() => {
+        const value = shareValue
+        if (value) {
+          unlessHeld(() => share(value))
+        }
+      }}
+    />
+  )
+
   return (
     <Screen scroll layout="padded" contentStyle={styles.container}>
       {/* What arrives and how much, one group above the code. */}
@@ -864,35 +893,19 @@ export function ReceiveSpark({
 
           {/* Off until a code is on screen, so the row holds its place and acts only on what is shown.
               A failed code has a retry instead, and nothing to act on. */}
-          {!failed && (
-            <Row gap="sm">
-              <View style={styles.action}>
-                <GradientButton
-                  label={copied ? t('receive.copied') : t('receive.copy')}
-                  variant="secondary"
-                  singleLine
-                  disabled={displayValue === null}
-                  icon={<TabIcon name={copied ? 'check' : 'copy'} color={copied ? accent : colors.text} size={18} />}
-                  onPress={copy}
-                />
-              </View>
-              <View style={styles.action}>
-                <GradientButton
-                  label={t('receive.share')}
-                  variant="secondary"
-                  singleLine
-                  disabled={shareValue === null}
-                  icon={<TabIcon name="share" color={colors.text} size={18} />}
-                  onPress={() => {
-                    const value = shareValue
-                    if (value) {
-                      unlessHeld(() => share(value))
-                    }
-                  }}
-                />
-              </View>
-            </Row>
-          )}
+          {!failed &&
+            (sideBySide ? (
+              <Row gap="sm">
+                <View style={styles.action}>{copyButton}</View>
+                <View style={styles.action}>{shareButton}</View>
+              </Row>
+            ) : (
+              // Across the screen each, where side by side one label would shrink and the other not.
+              <Regroup style={styles.actionsStacked}>
+                {copyButton}
+                {shareButton}
+              </Regroup>
+            ))}
 
           {/* Only for the code that names a Bitcoin address, since no other rail pays this way. */}
           {unified && qrValue !== null && !failed && (
@@ -915,7 +928,7 @@ export function ReceiveSpark({
               feedback="link"
               hitSlop={space.sm}
               style={receiveStyles.addAmount}>
-              <Txt role="label" tone="muted">
+              <Txt role="label" tone="muted" style={styles.lineLabel}>
                 {t('receive.moreOptions')}
               </Txt>
               <TabIcon name="chevron" color={colors.textSecondary} size={16} />
@@ -932,7 +945,7 @@ export function ReceiveSpark({
           hitSlop={space.sm}
           style={receiveStyles.addAmount}>
           <TabIcon name="bell" color={colors.textSecondary} size={16} />
-          <Txt role="label" tone="muted">
+          <Txt role="label" tone="muted" style={styles.lineLabel}>
             {t('receive.pushPromptTitle')}
           </Txt>
           <TabIcon name="chevron" color={colors.textSecondary} size={16} />
@@ -1081,6 +1094,14 @@ const useStyles = makeStyles(colors => ({
   // Half the row each, so a long translation of one never pushes the other out.
   action: {
     flex: 1,
+  },
+  actionsStacked: {
+    gap: space.sm,
+  },
+  // Shrinks with the row, so the marks beside it stay inside the screen where the words wrap.
+  lineLabel: {
+    flexShrink: 1,
+    textAlign: 'center',
   },
   fiat: {
     marginTop: space.sm,
