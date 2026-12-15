@@ -1744,7 +1744,7 @@
         "notSpark": "Ce n'est pas une adresse Spark. Demandez son adresse Spark à la personne qui fera les débits.",
         "invoice": "C'est une demande de paiement, pas une adresse. Demandez l'adresse Spark.",
         "own": "Cette adresse est à vous.",
-        "voltz": "Voltz ne débite jamais de cette façon. Validez l'adresse.",
+        "voltz": "Voltz ne débite jamais de cette façon. Vérifiez l'adresse.",
         "zero": "Entrez un montant plus grand que zéro.",
         "decimals": "Utilisez au plus {{count}} décimales.",
         "perAboveTotal": "La limite par débit ne peut pas être plus élevée que le total.",
@@ -1754,7 +1754,7 @@
     "review": {
       "who": "Qui débite",
       "title": "Vérifier l'autorisation",
-      "from": "Débité sur",
+      "from": "Sort de",
       "noInterval": "Les débits n'ont pas d'intervalle. {{name}} peut utiliser les {{total}} n'importe quand, en débits d'au plus {{per}} chacun.",
       "noIntervalOne": "Les débits n'ont pas d'intervalle. {{name}} peut utiliser les {{total}} n'importe quand, même en un seul débit.",
       "topUp": "Ajouter {{amount}} à votre solde pour les débits maintenant",
