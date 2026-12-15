@@ -1,0 +1,322 @@
+import React from 'react'
+import ReactTestRenderer from 'react-test-renderer'
+import RNFS from 'react-native-fs'
+import i18n from '../src/i18n'
+import { AllowanceReviewScreen } from '../src/screens/AllowanceReviewScreen'
+import { GradientButton } from '../src/components/GradientButton'
+import { Skeleton } from '../src/components/Skeleton'
+import { Toggle } from '../src/components/Toggle'
+import { UnderLock } from '../src/components/UnderLock'
+import {
+  sparkAddToAllowance,
+  sparkAllowanceBalance,
+  sparkCreateAllowance,
+  sparkListGranted,
+  sparkStreetCheckAllowance,
+  sparkSyncState,
+} from '../src/wallet/spark'
+import { streetOptionsFor } from '../src/hooks/useStreetReview'
+import { readAllowanceStore } from '../src/wallet/allowanceStore'
+import { draftToParam, usdbFigure, viewFromParam } from '../src/wallet/allowanceFormat'
+import { ALLOWANCE_TOKEN, expiryFor, type AllowanceDraft, type AllowanceView } from '../src/wallet/allowance'
+import { AllowanceTransferUnknown, SpendHeldByExit } from '../src/wallet/errors'
+import { OTHER_ADDRESS, USDB, pressText, settle, texts, viewOf } from './support/allowanceScreens'
+
+// T4, the review and its one Autorizar. The line on how the total can go always shows (I3, M3); offline
+// calls nothing (M4); one biometric ask covers the create and the add (M9); a refused or unknown create
+// starts no add (M8); an unknown create is looked for in the list twice, never sent again (M5, M6, D-b).
+
+jest.mock('../src/wallet/spark', () => ({
+  ...jest.requireActual('../src/wallet/spark'),
+  sparkAllowanceBalance: jest.fn(),
+  sparkCreateAllowance: jest.fn(),
+  sparkListGranted: jest.fn(),
+  sparkStreetCheckAllowance: jest.fn(async () => ({ ask: false })),
+  sparkAddToAllowance: jest.fn(),
+  sparkSyncState: jest.fn(() => 'synced'),
+}))
+jest.mock('../src/hooks/useStreetReview', () => ({
+  ...jest.requireActual('../src/hooks/useStreetReview'),
+  streetOptionsFor: jest.fn(async () => []),
+}))
+jest.mock('../src/wallet/walletRegistry', () => ({ getActiveWalletId: jest.fn(async () => 'wallet-a') }))
+jest.mock('../src/wallet/dollarMode', () => {
+  const theme = require('../src/theme')
+  return {
+    useDollarMode: () => false,
+    useAccent: () => ({ accent: theme.palettes.dark.primary, fill: theme.palettes.dark.primary, gradient: theme.gradients.primary }),
+  }
+})
+const mockNavigate = jest.fn()
+const mockPopTo = jest.fn()
+const mockRoute: { params: { draft: unknown } } = { params: { draft: null } }
+jest.mock('@react-navigation/native', () => {
+  const react = require('react')
+  return {
+    useNavigation: () => ({ navigate: mockNavigate, popTo: mockPopTo, goBack: jest.fn() }),
+    useRoute: () => mockRoute,
+    useFocusEffect: (callback: () => void | (() => void)) => react.useEffect(() => callback(), [callback]),
+  }
+})
+
+const balance = jest.mocked(sparkAllowanceBalance)
+const create = jest.mocked(sparkCreateAllowance)
+const list = jest.mocked(sparkListGranted)
+const add = jest.mocked(sparkAddToAllowance)
+const street = jest.mocked(streetOptionsFor)
+const NOW = Date.UTC(2026, 11, 14, 12, 0, 0)
+
+const t = (key: string, options?: Record<string, unknown>) => i18n.t(key, options).replace(/[  ]/g, ' ')
+const figure = (units: bigint) => usdbFigure(units).replace(/[  ]/g, ' ')
+
+function draftOf(over: Partial<AllowanceDraft> = {}): AllowanceDraft {
+  return {
+    spenderAddress: OTHER_ADDRESS,
+    name: 'Aluguel',
+    tokenIdentifier: ALLOWANCE_TOKEN.identifier,
+    maxTotal: USDB(100),
+    maxPerPayment: USDB(10),
+    expiryTime: expiryFor('days30', NOW),
+    spend: { kind: 'token', tokenIdentifier: ALLOWANCE_TOKEN.identifier, baseUnits: 100_000_000 },
+    ...over,
+  }
+}
+
+const MADE: AllowanceView = viewOf({
+  id: 'new-1',
+  spenderAddress: OTHER_ADDRESS,
+  tokenIdentifier: ALLOWANCE_TOKEN.identifier,
+  maxTotal: USDB(100),
+  maxPerPayment: USDB(10),
+  spentAmount: 0n,
+  expiryTime: expiryFor('days30', NOW),
+})
+const OLDER = viewOf({ id: 'old-1' })
+
+const synced = (usdb: bigint) => ({
+  kind: 'read' as const,
+  usdb,
+  sats: 0n,
+  sync: { state: 'synced' as const, lastSyncedAt: NOW },
+})
+
+beforeEach(() => {
+  jest.useFakeTimers()
+  jest.setSystemTime(NOW)
+  ;(RNFS as unknown as { __reset: () => void }).__reset()
+  mockRoute.params = { draft: draftToParam(draftOf()) }
+  mockNavigate.mockReset()
+  mockPopTo.mockReset()
+  balance.mockReset().mockResolvedValue(synced(USDB(10)))
+  create.mockReset().mockResolvedValue(MADE)
+  list.mockReset().mockResolvedValue({ allowances: [OLDER], complete: true })
+  add.mockReset().mockResolvedValue('complete')
+  street.mockReset().mockResolvedValue([])
+  jest.mocked(sparkSyncState).mockReturnValue('synced')
+  jest.mocked(sparkStreetCheckAllowance).mockResolvedValue({ ask: false })
+})
+
+afterEach(() => {
+  jest.useRealTimers()
+})
+
+async function render(): Promise<ReactTestRenderer.ReactTestRenderer> {
+  let tree!: ReactTestRenderer.ReactTestRenderer
+  ReactTestRenderer.act(() => {
+    tree = ReactTestRenderer.create(
+      <UnderLock locked={false}>
+        <AllowanceReviewScreen />
+      </UnderLock>,
+    )
+  })
+  await settle()
+  return tree
+}
+
+const authorizeButton = (tree: ReactTestRenderer.ReactTestRenderer) =>
+  tree.root.findAll(node => node.type === GradientButton && node.props.label === t('allowance.review.authorize'))[0]
+
+async function authorize(tree: ReactTestRenderer.ReactTestRenderer): Promise<void> {
+  // The press runs until the create answers, so it is started, not awaited, and the clock moves it.
+  ReactTestRenderer.act(() => {
+    authorizeButton(tree).props.onPress()
+  })
+  await settle()
+}
+
+describe('T4 shows what is authorized', () => {
+  test('the rows and the line that the total can go at any time (I3, M3)', async () => {
+    const tree = await render()
+    const shown = texts(tree)
+    expect(shown).toContain('Aluguel')
+    expect(shown).toContain(figure(USDB(100)))
+    expect(shown).toContain(figure(USDB(10)))
+    expect(shown).toContain(
+      t('allowance.review.noInterval', { name: 'Aluguel', total: figure(USDB(100)), per: figure(USDB(10)) }),
+    )
+  })
+
+  test('a per-charge limit equal to the total says the whole of it can go in one charge', async () => {
+    mockRoute.params = { draft: draftToParam(draftOf({ maxPerPayment: USDB(100), name: '' })) }
+    const tree = await render()
+    expect(texts(tree).join('\n')).toContain('even in a single charge')
+  })
+})
+
+describe("T4's top-up toggle", () => {
+  test('while the balance is read, skeletons stand in and Autorizar waits', async () => {
+    balance.mockReturnValue(new Promise(() => {}))
+    const tree = await render()
+    expect(tree.root.findAllByType(Skeleton).length).toBeGreaterThan(0)
+    expect(authorizeButton(tree).props.disabled).toBe(true)
+    expect(tree.root.findAllByType(Toggle)).toHaveLength(0)
+  })
+
+  test('a synced balance under the total offers the gap, on by default', async () => {
+    const tree = await render()
+    expect(texts(tree)).toContain(t('allowance.review.topUp', { amount: figure(USDB(90)) }))
+    expect(texts(tree)).toContain(t('allowance.review.topUpNote', { balance: figure(USDB(10)) }))
+    expect(tree.root.findByType(Toggle).props.value).toBe(true)
+    expect(authorizeButton(tree).props.disabled).toBe(false)
+  })
+
+  test('a stale balance hides the toggle and shows the last figure as not updated', async () => {
+    balance.mockResolvedValue({ ...synced(USDB(10)), sync: { state: 'stale', lastSyncedAt: NOW - 60_000 } })
+    const tree = await render()
+    expect(tree.root.findAllByType(Toggle)).toHaveLength(0)
+    expect(texts(tree)).toContain(t('allowance.review.topUpNote', { balance: figure(USDB(10)) }))
+    expect(texts(tree)).toContain(t('allowance.balance.stale'))
+  })
+
+  test('a balance that covers the total offers nothing', async () => {
+    balance.mockResolvedValue(synced(USDB(200)))
+    const tree = await render()
+    expect(tree.root.findAllByType(Toggle)).toHaveLength(0)
+  })
+})
+
+describe('Autorizar', () => {
+  test('offline says so and calls nothing (M4)', async () => {
+    jest.mocked(sparkSyncState).mockReturnValue('stale')
+    const tree = await render()
+    await authorize(tree)
+    expect(texts(tree)).toContain(t('allowance.err.offline'))
+    expect(street).not.toHaveBeenCalled()
+    expect(create).not.toHaveBeenCalled()
+    expect(add).not.toHaveBeenCalled()
+  })
+
+  test('creates, then adds the gap with no second biometric ask, then saves the name (M9)', async () => {
+    const approval = { approval: { key: 'k' } } as never
+    street.mockResolvedValue([approval])
+    const tree = await render()
+    await authorize(tree)
+    expect(street).toHaveBeenCalledTimes(1)
+    expect(create).toHaveBeenCalledTimes(1)
+    expect(create).toHaveBeenCalledWith('wallet-a', draftOf(), approval)
+    expect(add).toHaveBeenCalledTimes(1)
+    expect(add.mock.calls[0]).toEqual(['wallet-a', USDB(90)])
+    expect(create.mock.invocationCallOrder[0]).toBeLessThan(add.mock.invocationCallOrder[0])
+    expect(texts(tree)).toContain(t('allowance.review.done'))
+    expect(texts(tree)).toContain(t('allowance.review.doneBody', { name: 'Aluguel', total: figure(USDB(100)) }))
+    const stored = await readAllowanceStore('wallet-a')
+    expect(stored.kind === 'present' && stored.record.names.get('new-1')).toBe('Aluguel')
+    ReactTestRenderer.act(() => pressText(tree, t('allowance.review.seeIt')))
+    expect(mockPopTo).toHaveBeenCalledWith('Allowances')
+    expect(viewFromParam(mockNavigate.mock.calls[0][1].view).id).toBe('new-1')
+    expect(mockNavigate.mock.calls[0][0]).toBe('AllowanceDetail')
+  })
+
+  test('the toggle off creates only', async () => {
+    const tree = await render()
+    ReactTestRenderer.act(() => tree.root.findByType(Toggle).props.onValueChange(false))
+    await authorize(tree)
+    expect(create).toHaveBeenCalledTimes(1)
+    expect(add).not.toHaveBeenCalled()
+    expect(texts(tree)).toContain(t('allowance.review.done'))
+  })
+
+  test('a biometric that does not confirm says nothing was authorized and sends nothing', async () => {
+    street.mockResolvedValue(null)
+    const tree = await render()
+    await authorize(tree)
+    expect(texts(tree)).toContain(t('street.notAuthorizedBiometric'))
+    expect(create).not.toHaveBeenCalled()
+    expect(add).not.toHaveBeenCalled()
+  })
+
+  test.each([
+    ['an exit', new SpendHeldByExit('exit'), 'allowance.review.exitHeld'],
+    ['the network', { tag: 'InvalidInput', inner: ['bad spender'], message: 'bad spender' }, 'allowance.review.refused'],
+  ])('a create refused by %s says so, starts no add, and Autorizar can go again (M8)', async (_label, cause, key) => {
+    create.mockRejectedValueOnce(cause)
+    const tree = await render()
+    await authorize(tree)
+    expect(texts(tree)).toContain(t(key))
+    expect(add).not.toHaveBeenCalled()
+    await authorize(tree)
+    expect(create).toHaveBeenCalledTimes(2)
+  })
+
+  test('a top-up that did not go through says the authorization holds and the dollars were not added', async () => {
+    add.mockRejectedValueOnce(new SpendHeldByExit('exit'))
+    const tree = await render()
+    await authorize(tree)
+    expect(texts(tree)).toContain(t('allowance.review.doneTopUpFailed'))
+  })
+
+  test.each([
+    ['unknown', () => add.mockRejectedValueOnce(new AllowanceTransferUnknown('add', new Error('reset')))],
+    ['pending', () => add.mockResolvedValueOnce('pending')],
+  ])('a top-up with an %s outcome is never said added', async (_label, arrange) => {
+    arrange()
+    const tree = await render()
+    await authorize(tree)
+    expect(texts(tree)).toContain(t('allowance.review.doneTopUpUnknown'))
+  })
+})
+
+describe('a create that never answered (D-b)', () => {
+  test('is looked for twice, ten seconds apart, never sent again, and with no add (M5, M6, M8)', async () => {
+    create.mockReturnValue(new Promise(() => {}))
+    const tree = await render()
+    await authorize(tree)
+    expect(list).toHaveBeenCalledTimes(1)
+    await settle(30_000)
+    expect(texts(tree)).toContain(t('allowance.review.checking'))
+    expect(list).toHaveBeenCalledTimes(2)
+    await settle(9_000)
+    expect(list).toHaveBeenCalledTimes(2)
+    await settle(1_000)
+    expect(list).toHaveBeenCalledTimes(3)
+    expect(texts(tree)).toContain(t('allowance.review.unconfirmed'))
+    expect(texts(tree)).not.toContain(t('allowance.review.done'))
+    expect(create).toHaveBeenCalledTimes(1)
+    expect(add).not.toHaveBeenCalled()
+    ReactTestRenderer.act(() => pressText(tree, t('allowance.menu')))
+    expect(mockPopTo).toHaveBeenCalledWith('Allowances')
+  })
+
+  test('found in the list, it is done with no add even with the toggle on, and the name is saved', async () => {
+    create.mockReturnValue(new Promise(() => {}))
+    list.mockResolvedValueOnce({ allowances: [OLDER], complete: true })
+    list.mockResolvedValue({ allowances: [OLDER, MADE], complete: true })
+    const tree = await render()
+    await authorize(tree)
+    await settle(30_000)
+    expect(texts(tree)).toContain(t('allowance.review.done'))
+    expect(add).not.toHaveBeenCalled()
+    expect(create).toHaveBeenCalledTimes(1)
+    const stored = await readAllowanceStore('wallet-a')
+    expect(stored.kind === 'present' && stored.record.names.get('new-1')).toBe('Aluguel')
+  })
+
+  test('one already in the list before the create is not taken for the new one', async () => {
+    create.mockReturnValue(new Promise(() => {}))
+    list.mockResolvedValue({ allowances: [OLDER, MADE], complete: true })
+    const tree = await render()
+    await authorize(tree)
+    await settle(40_000)
+    expect(texts(tree)).toContain(t('allowance.review.unconfirmed'))
+  })
+})
