@@ -32,6 +32,10 @@ type TextProps = React.ComponentPropsWithRef<typeof NativeText> & {
   // this set it wraps where the system breaks it and keeps its size. Korean has spaces and keeps its
   // words on iOS.
   unspacedWraps?: boolean
+  // For wholeWords labels that share one size, such as the segments of a control. Each names the
+  // multiplier it had to come down to through onFit, and fitAt draws it no larger than that.
+  onFit?: (multiplier: number) => void
+  fitAt?: number
 }
 
 // React Native's Text, mounted afresh at each system text size. The native side measures every text
@@ -43,6 +47,8 @@ export function Text({
   wholeWords = false,
   leastScale = 1,
   unspacedWraps = false,
+  onFit,
+  fitAt,
   ...props
 }: TextProps): React.JSX.Element {
   const fontScale = useFontScale()
@@ -52,6 +58,8 @@ export function Text({
       fontScale={fontScale}
       leastScale={leastScale}
       unspacedWraps={unspacedWraps}
+      onFit={onFit}
+      fitAt={fitAt}
       {...props}
     />
   ) : (
@@ -93,16 +101,17 @@ function mayEndBetween(before: string, after: string, unspacedWraps: boolean, ha
   return breakable.test(before) || breakable.test(after)
 }
 
-// How much of the first word broken across a line fits on its line, as a share of the word, or null
-// when every line ends between words. A word is pushed whole to a new line before it is broken, so the
-// part that fits is the whole width of a line, and the share is how far the type has to shrink. Lines
-// that do not add up to the text are not read, since their ends would not be where the text breaks.
-export function brokenWordShare(
+// The first word broken across a line and how much of it fits on that line, as a share of the word, or
+// null when every line ends between words. A word is pushed whole to a new line before it is broken,
+// so the part that fits is the whole width of a line, and the share is how far the type has to shrink.
+// Lines that do not add up to the text are not read, since their ends would not be where the text
+// breaks.
+export function brokenWord(
   text: string,
   lines: readonly string[],
   unspacedWraps = false,
   hangulWords = false,
-): number | null {
+): { word: string; share: number } | null {
   const joined = lines.join('')
   if (joined !== text) {
     return null
@@ -119,7 +128,7 @@ export function brokenWordShare(
     while (start > 0 && !mayEnd(start)) start -= 1
     let end = at
     while (end < joined.length && !mayEnd(end)) end += 1
-    return (at - start) / (end - start)
+    return { word: joined.slice(start, end), share: (at - start) / (end - start) }
   }
   return null
 }
@@ -135,6 +144,8 @@ function WholeWordsText({
   fontScale,
   leastScale,
   unspacedWraps,
+  onFit,
+  fitAt,
   maxFontSizeMultiplier,
   onTextLayout,
   style,
@@ -143,6 +154,8 @@ function WholeWordsText({
   fontScale: number
   leastScale: number
   unspacedWraps: boolean
+  onFit: ((multiplier: number) => void) | undefined
+  fitAt: number | undefined
 }): React.JSX.Element {
   const text = plainText(props.children)
   // The multiplier the system text size gives the label, and the one it draws at. The second stops at
@@ -153,21 +166,26 @@ function WholeWordsText({
       : fontScale
   const flat = StyleSheet.flatten(style) ?? {}
   const size = flat.fontSize ?? DEFAULT_SIZE
-  // The multiplier drawn at, kept with the words and the size it was measured for. Words or a size that
-  // changed start over from the full size, since what one word needed says nothing of the next, and a
-  // label that changed neither keeps the size it has. Set during render, so React draws again before
-  // the commit and no frame shows the new words at the old size.
-  const [fit, setFit] = useState({ text, size, own, drawn: own })
-  if (fit.text !== text || fit.size !== size || fit.own !== own) {
-    setFit({ text, size, own, drawn: own })
+  // The multiplier the label came down to, kept with the word that asked for it and the size it was
+  // measured for. Words that still hold that word keep it, since it is as wide as before. Without it,
+  // or at another size, the label starts over from the full size. Set during render, so React draws
+  // again before the commit and no frame shows the new words at the old size.
+  const [fit, setFit] = useState<{ word: string | null; size: number; own: number; drawn: number }>({
+    word: null,
+    size,
+    own,
+    drawn: own,
+  })
+  if ((fit.word !== null && !text?.includes(fit.word)) || fit.size !== size || fit.own !== own) {
+    setFit({ word: null, size, own, drawn: own })
   }
-  const { drawn } = fit
+  const drawn = Math.min(fit.drawn, fitAt ?? fit.drawn)
   function measured(event: NativeSyntheticEvent<TextLayoutEventData>) {
     onTextLayout?.(event)
-    const share =
+    const broken =
       text === null
         ? null
-        : brokenWordShare(
+        : brokenWord(
             text,
             event.nativeEvent.lines.map(line => line.text),
             unspacedWraps,
@@ -178,8 +196,10 @@ function WholeWordsText({
     // The share overshoots when few letters fit, so the default size is always tried before one
     // under it.
     const least = drawn > 1 ? 1 : leastScale
-    if (share !== null && drawn > least) {
-      setFit({ text, size, own, drawn: Math.max(least, drawn * share * SHRINK_MARGIN) })
+    if (broken !== null && drawn > least) {
+      const next = Math.max(least, drawn * broken.share * SHRINK_MARGIN)
+      setFit({ word: broken.word, size, own, drawn: next })
+      onFit?.(next)
     }
   }
   // Shrunk by its size rather than by maxFontSizeMultiplier. The text measure cache tells layouts
@@ -192,6 +212,9 @@ function WholeWordsText({
   }
   return (
     <NativeText
+      // Another label can lower fitAt while the layout of this one is still on its way. Mounted afresh
+      // at each, a layout never reaches a handler that takes it for one of a different size.
+      key={fitAt}
       // iOS breaks Korean between any two syllables unless told to keep its words.
       lineBreakStrategyIOS="hangul-word"
       {...props}

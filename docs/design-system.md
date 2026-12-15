@@ -202,8 +202,9 @@ and 2 times on Android, and every screen is checked at both.
   so at the largest sizes a menu label read "recuperaç / ão". A label that holds words people read
   takes `wholeWords` (a prop of the app's `Text`, passed through `Txt`): it wraps between words as any
   text does, and when a line break lands inside a word it lowers its own font size by the share of
-  the word that fit, until the word fits whole, never below the default size. When its words change on
-  screen it starts over from the full size, so a short title never keeps the size a long one needed.
+  the word that fit, until the word fits whole, never below the default size. When the word it came
+  down for leaves the screen it starts over from the full size, so a short title never keeps the size
+  a long one needed.
   It shrinks by size and not by `maxFontSizeMultiplier`: React Native's text measure cache tells
   layouts apart by size and multiplier but not by that cap (`TextMeasureCache.h`), so a cap alone
   draws the smaller glyphs in the box measured for the larger ones, measured on the simulator as a
@@ -216,8 +217,10 @@ and 2 times on Android, and every screen is checked at both.
   for one that still breaks; Android breaks Korean between any two syllables at every size, and there
   a title wraps as the system does. A `SegmentedControl` label is never cut with an ellipsis: it wraps
   between words, every segment grows with the tallest, and with more than three segments the labels
-  stop at twice the default size (`textScale.crowdedMax`). Both may go below the default size, down to
-  `textScale.wordLeast` of it, for a word that is wider than its line at the default size too.
+  stop at twice the default size (`textScale.crowdedMax`). Its labels share one size, the smallest any
+  of them came down to, since a word drawn smaller than its neighbours reads as a lesser choice. A
+  title and a segment's label may go below the default size, down to `textScale.wordLeast` of it, for
+  a word that is wider than its line at the default size too.
 - **A label and a money figure share a row through `FigureRow`** (`components/FigureRow.tsx`), and
   no screen pairs them by hand. React Native's default `flexShrink` is 0, so a label that keeps its
   width beside a figure that gives way leaves the figure a few points at the largest sizes (a

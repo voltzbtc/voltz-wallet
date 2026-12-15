@@ -1,6 +1,6 @@
-import React from 'react'
+import React, { useState } from 'react'
 import { Pressable, View } from 'react-native'
-import { Text } from './Text'
+import { Text, useFontScale } from './Text'
 import { font, radius, space, textScale, touch } from '../theme'
 import { leadingText } from '../i18n/direction'
 import { makeStyles } from '../hooks/useTheme'
@@ -26,6 +26,15 @@ export function SegmentedControl<T extends string | number>({
   const styles = useStyles()
   // Two or three labels have room to wrap and follow the text size without limit.
   const cap = options.length > 3 ? textScale.crowdedMax : undefined
+  // One size for every label, the smallest any of them came down to, since a word that shrinks alone
+  // reads as a lesser choice. It only goes down, so the labels settle, and starts over when the words
+  // or the text size change.
+  const set = [useFontScale(), ...options.map(option => option.label)].join('\n')
+  const [fit, setFit] = useState<{ set: string; at: number | undefined }>({ set, at: undefined })
+  if (fit.set !== set) {
+    setFit({ set, at: undefined })
+  }
+  const lower = (to: number) => setFit(now => (to < (now.at ?? Infinity) ? { set, at: to } : now))
   return (
     <View style={styles.track}>
       {options.map(option => {
@@ -47,7 +56,11 @@ export function SegmentedControl<T extends string | number>({
             {/* Cut to one line, two options can read the same ("Auth…" twice), so the label wraps
                 between words and the track grows with it. */}
             <Text
+              // A label measured beside other words keeps the size it found there and does not ask again.
+              key={set}
               wholeWords
+              onFit={lower}
+              fitAt={fit.at}
               leastScale={textScale.wordLeast}
               maxFontSizeMultiplier={cap}
               style={[leadingText(), styles.label, active && styles.labelActive]}>

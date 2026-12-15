@@ -1,8 +1,8 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
-import { StyleSheet, Text, View } from 'react-native'
+import { Dimensions, StyleSheet, Text, View } from 'react-native'
 import { SegmentedControl } from '../src/components/SegmentedControl'
-import { Text as AppText } from '../src/components/Text'
+import { FontScaleProvider, Text as AppText } from '../src/components/Text'
 import { palettes, textScale, touch } from '../src/theme'
 
 // The suite reads the dark palette, which every install opens in.
@@ -84,4 +84,127 @@ test('the track grows with its labels', () => {
 test('up to three labels follow the text size without limit, and more stop at twice the default', () => {
   expect(labels(['a', 'b', 'c']).map(label => label.maxFontSizeMultiplier)).toEqual([undefined, undefined, undefined])
   expect(labels(['a', 'b', 'c', 'd']).map(label => label.maxFontSizeMultiplier)).toEqual(Array(4).fill(textScale.crowdedMax))
+})
+
+describe('one size for every label', () => {
+  const start = Dimensions.get('window')
+
+  function setScale(fontScale: number): void {
+    const window = { ...start, fontScale }
+    ReactTestRenderer.act(() => {
+      Dimensions.set({ window, screen: window })
+    })
+  }
+
+  let tree!: ReactTestRenderer.ReactTestRenderer
+
+  function show(options: string[], value = options[0]!): void {
+    const control = (
+      <FontScaleProvider>
+        <SegmentedControl
+          options={options.map((label, at) => ({ label, value: String(at) }))}
+          value={String(options.indexOf(value))}
+          onChange={() => undefined}
+        />
+      </FontScaleProvider>
+    )
+    ReactTestRenderer.act(() => {
+      tree.update(control)
+    })
+  }
+
+  const texts = () => tree.root.findAllByType(Text)
+  const sizes = () => texts().map(node => StyleSheet.flatten(node.props.style).fontSize as number)
+
+  function laidOut(label: string, lines: string[]): void {
+    const node = texts().find(text => text.props.children === label)!
+    ReactTestRenderer.act(() => {
+      node.props.onTextLayout({ nativeEvent: { lines: lines.map(text => ({ text })) } })
+    })
+  }
+
+  beforeEach(() => {
+    setScale(3)
+    ReactTestRenderer.act(() => {
+      tree = ReactTestRenderer.create(<FontScaleProvider>{null}</FontScaleProvider>)
+    })
+  })
+
+  afterEach(() => {
+    setScale(start.fontScale)
+  })
+
+  test('a label that comes down brings the others to its size', () => {
+    show(['Spark', 'Lightning', 'On-chain'])
+    const full = sizes()[0]!
+    expect(sizes()).toEqual([full, full, full])
+    laidOut('Lightning', ['Lightn', 'ing'])
+    const shared = sizes()[0]!
+    expect(shared).toBeCloseTo(full * (6 / 9) * 0.95)
+    expect(sizes()).toEqual([shared, shared, shared])
+  })
+
+  test('the smallest wins, whichever label names it and in whichever order', () => {
+    show(['Spark', 'Lightning', 'Bitcoin'])
+    const full = sizes()[0]!
+    // Both laid out at the full size before either shrinks, as one frame brings them.
+    const [, lightning, bitcoin] = texts()
+    ReactTestRenderer.act(() => {
+      lightning!.props.onTextLayout({ nativeEvent: { lines: [{ text: 'Lightn' }, { text: 'ing' }] } })
+      bitcoin!.props.onTextLayout({ nativeEvent: { lines: [{ text: 'Bitcoi' }, { text: 'n' }] } })
+    })
+    const shared = full * (6 / 9) * 0.95
+    for (const size of sizes()) {
+      expect(size).toBeCloseTo(shared)
+    }
+    laidOut('Bitcoin', ['Bitco', 'in'])
+    for (const size of sizes()) {
+      expect(size).toBeCloseTo(shared * (5 / 7) * 0.95)
+    }
+  })
+
+  test('choosing another segment keeps the size', () => {
+    show(['Spark', 'Lightning'])
+    laidOut('Lightning', ['Lightn', 'ing'])
+    const shared = sizes()
+    show(['Spark', 'Lightning'], 'Lightning')
+    expect(sizes()).toEqual(shared)
+  })
+
+  test('other words start over from the full size, the labels that stay included', () => {
+    show(['Spark', 'Lightning'])
+    const full = sizes()[0]!
+    laidOut('Lightning', ['Lightn', 'ing'])
+    show(['Spark', 'Rede'])
+    expect(sizes()).toEqual([full, full])
+    show(['Spark', 'Lightning'])
+    expect(sizes()).toEqual([full, full])
+    laidOut('Lightning', ['Lightn', 'ing'])
+    show(['Lightning', 'Rede'])
+    expect(sizes()).toEqual([full, full])
+    laidOut('Lightning', ['Lightn', 'ing'])
+    const shared = sizes()[0]!
+    expect(shared).toBeLessThan(full)
+    expect(sizes()).toEqual([shared, shared])
+  })
+
+  test('a label that stays while another changes asks for its size again', () => {
+    show(['Spark', 'Lightning'])
+    const full = sizes()[0]!
+    laidOut('Lightning', ['Lightn', 'ing'])
+    show(['Rede', 'Lightning'])
+    expect(sizes()).toEqual([full, full])
+    laidOut('Lightning', ['Lightn', 'ing'])
+    const shared = sizes()[0]!
+    expect(shared).toBeLessThan(full)
+    expect(sizes()).toEqual([shared, shared])
+  })
+
+  test('another text size starts over', () => {
+    show(['Spark', 'Lightning'])
+    const full = sizes()[0]!
+    laidOut('Lightning', ['Lightn', 'ing'])
+    setScale(2)
+    expect(sizes()).toEqual([full, full])
+  })
 })
