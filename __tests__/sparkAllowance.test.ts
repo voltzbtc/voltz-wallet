@@ -9,6 +9,7 @@ import {
   sparkCreateAllowance,
   sparkListGranted,
   sparkRevokeAllowance,
+  sparkRevokesInFlight,
   sparkSpendInFlight,
 } from '../src/wallet/spark'
 import {
@@ -362,6 +363,23 @@ describe('sparkRevokeAllowance (I7)', () => {
     } finally {
       jest.useRealTimers()
     }
+  })
+
+  // F3 r1 item 93: T2 reads the revokes T5 left out, to keep saying the allowance is being cancelled.
+  it('reads as in flight, by allowance id and for its own wallet only, until it answers', async () => {
+    expect(await sparkRevokeAllowance('primary', 'a0')).toEqual({ outcome: 'resolved' })
+    expect(sparkRevokesInFlight('primary').size).toBe(0)
+    let land: () => void = () => {}
+    lastInstance().revokeTokenAllowance.mockReturnValueOnce(new Promise<void>(resolve => (land = resolve)))
+    const revoking = sparkRevokeAllowance('primary', 'a1')
+    const out = sparkRevokesInFlight('primary')
+    expect([...out.keys()]).toEqual(['a1'])
+    expect(out.get('a1')).toBe(revoking)
+    expect(sparkRevokesInFlight('prim').size).toBe(0)
+    expect(sparkRevokesInFlight('second').size).toBe(0)
+    land()
+    expect(await revoking).toEqual({ outcome: 'resolved' })
+    expect(sparkRevokesInFlight('primary').size).toBe(0)
   })
 
   it('answers rejected for another wallet, before any SDK call', async () => {

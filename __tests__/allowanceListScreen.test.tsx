@@ -24,7 +24,7 @@ import { GradientButton } from '../src/components/GradientButton'
 import { WalletNotConnected } from '../src/wallet/errors'
 import { NOW_RETRIES } from '../src/wallet/allowanceRead'
 import type { AllowanceSync } from '../src/wallet/spark'
-import type { AllowanceBalance, AllowanceView } from '../src/wallet/allowance'
+import type { AllowanceBalance, AllowanceView, RevokeAnswer } from '../src/wallet/allowance'
 import { pressText, settle, texts, USDB, viewOf } from './support/allowanceScreens'
 import { formatDate } from '../src/wallet/history'
 import { deviceDateTimePrefs } from '../src/wallet/deviceLocale'
@@ -341,6 +341,37 @@ describe('the list', () => {
     granted = []
     const tree = await open()
     expect(texts(tree)).toContain('No authorizations yet.')
+  })
+})
+
+// F3 r1 item 93: leaving T5 while its cancel is out keeps the row saying so on T2.
+describe('a cancel T5 left out', () => {
+  afterEach(() => {
+    jest.restoreAllMocks()
+  })
+
+  test('shows its row cancelling until it answers, then reads the list again', async () => {
+    await seenIntro()
+    let answer!: (value: RevokeAnswer) => void
+    const out = new Promise<RevokeAnswer>(resolve => (answer = resolve))
+    jest.spyOn(spark, 'sparkRevokesInFlight').mockReturnValue(new Map([['allowance-1', out]]))
+    const tree = await open()
+    expect(texts(tree)).toContain('Cancelling')
+    granted = [viewOf({ status: 'revoked' })]
+    const reads = list.mock.calls.length
+    await ReactTestRenderer.act(async () => answer({ outcome: 'resolved' }))
+    await settle()
+    expect(list).toHaveBeenCalledTimes(reads + 1)
+    expect(texts(tree)).not.toContain('Cancelling')
+    expect(texts(tree)).toContain('Cancelled')
+  })
+
+  test('says nothing of a cancel for another authorization', async () => {
+    await seenIntro()
+    jest.spyOn(spark, 'sparkRevokesInFlight').mockReturnValue(new Map([['another', new Promise(() => {})]]))
+    const tree = await open()
+    expect(texts(tree)).not.toContain('Cancelling')
+    expect(texts(tree)).toContain('Active')
   })
 })
 

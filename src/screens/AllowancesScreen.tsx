@@ -27,6 +27,7 @@ import {
   onAllowanceSync,
   sparkAllowanceBalance,
   sparkListGranted,
+  sparkRevokesInFlight,
   type GrantedList,
 } from '../wallet/spark'
 import {
@@ -117,6 +118,8 @@ export function AllowancesScreen(): React.JSX.Element {
   // Reads refused while the wallet was still connecting, made again once it can answer.
   const waiting = useRef({ list: false, balance: false })
   const [moving, setMoving] = useState<MoveDirection | null>(null)
+  // Cancels T5 sent and left still out: their rows say Cancelling until each answers.
+  const [revoking, setRevoking] = useState<ReadonlySet<string>>(new Set())
   // A new authorization waits on the exit record; held until it reads as none, unread included.
   const [exitFree, setExitFree] = useState(false)
   // The granted side is where the screen opens; the received tab hides the balance and New (D-c).
@@ -285,7 +288,20 @@ export function AllowancesScreen(): React.JSX.Element {
         hold => alive.current && setExitFree(hold === 'none'),
         () => alive.current && setExitFree(false),
       )
-      return onWalletReady(() => {
+      let blurred = false
+      const out = sparkRevokesInFlight(walletId)
+      setRevoking(new Set(out.keys()))
+      // A revoke never rejects; once it answers, the list read after it says what the network holds.
+      out.forEach((answer, id) =>
+        answer.then(() => {
+          if (!alive.current || blurred) {
+            return
+          }
+          setRevoking(prev => new Set([...prev].filter(other => other !== id)))
+          readList(walletId)
+        }),
+      )
+      const off = onWalletReady(() => {
         if (waiting.current.list) {
           readList(walletId)
         }
@@ -293,6 +309,10 @@ export function AllowancesScreen(): React.JSX.Element {
           readBalance(walletId)
         }
       })
+      return () => {
+        blurred = true
+        off()
+      }
     }, [walletId, introDone, refreshStore, readList, readBalance]),
   )
 
@@ -439,7 +459,7 @@ export function AllowancesScreen(): React.JSX.Element {
                 view={view}
                 name={names.get(view.id) || shortAddress(view.spenderAddress)}
                 until={formatDate(Number(view.expiryTime), prefs)}
-                revoking={false}
+                revoking={revoking.has(view.id)}
                 divider={i < shown.length - 1}
                 onPress={() => navigation.navigate('AllowanceDetail', { view: viewToParam(view) })}
               />
