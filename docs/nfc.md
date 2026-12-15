@@ -31,11 +31,12 @@ It exists only on Send, since Receive has no NFC.
   provisioning profile, which automatic signing adds from the entitlement as **Near Field
   Communication Tag Reading**.
 - `Info.plist` also lists the two application identifiers of the NFC Forum Type 4 NDEF application
-  under `com.apple.developer.nfc.readersession.iso7816.select-identifiers`. iOS selects them in order
-  on an ISO 7816 tag, such as an NTAG 424 DNA card, and hands the tag over with that application open,
-  which is what reading its NDEF needs. `D2760000850101` (mapping version 2, the one in use) comes
-  before `D2760000850100` (version 1), since a report on an NTAG 424 DNA read nothing the other way
-  round (Apple Developer Forums, thread 651506). Type 2 stickers (NTAG213, 215, 216) need no entry.
+  under `com.apple.developer.nfc.readersession.iso7816.select-identifiers`. Apple's page for
+  `NFCISO7816Tag` asks for the list before it delivers an ISO 7816 tag, such as an NTAG 424 DNA card.
+  Its page for `NFCMiFareTag` says a DESFire card left out of the list arrives as MIFARE, and nothing
+  found says which of the two an unlisted NTAG 424 DNA gets. `D2760000850101` (mapping version 2)
+  comes before `D2760000850100` (version 1) because one person in Apple Developer Forums thread 651506
+  saw no tag with the two the other way round. Type 2 stickers (NTAG213, 215, 216) need no entry.
   `__tests__/nfcPlist.test.ts` holds the list and the entitlement.
 
 ## The library is loaded only when its native module is linked
