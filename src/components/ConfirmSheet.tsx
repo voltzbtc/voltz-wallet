@@ -24,6 +24,8 @@ export type ConfirmRequest = {
   // `onConfirm` swaps the request. A second Modal cannot be presented while the first is leaving.
   leadsOn?: boolean
   onConfirm: (optionOn: boolean) => void | Promise<void>
+  // A way to look before deciding, drawn under the confirm. It closes the sheet, then runs.
+  extra?: { label: string; onPress: () => void }
 }
 
 // Past a double tap, so the tap after the one that changed the question never answers the new one.
@@ -106,6 +108,16 @@ export function ConfirmBody({
           request.onConfirm(optionOn)
         }}
       />
+      {request.extra ? (
+        <GradientButton
+          label={request.extra.label}
+          variant="secondary"
+          onPress={() => {
+            onClose()
+            request.extra?.onPress()
+          }}
+        />
+      ) : null}
       <GradientButton label={request.cancel} variant="secondary" onPress={onClose} />
     </ScrollView>
   )

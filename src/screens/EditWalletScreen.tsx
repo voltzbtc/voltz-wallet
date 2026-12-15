@@ -72,7 +72,7 @@ export function EditWalletScreen(): React.JSX.Element {
   // How many wallets the list holds, for what a removal does to the decoy PIN.
   const [walletCount, setWalletCount] = useState(0)
   const [asking, setAsking] = useState<ConfirmRequest | null>(null)
-  const askRemoval = useAllowanceRemovalWarning(setAsking)
+  const askRemoval = useAllowanceRemovalWarning(setAsking, () => navigation.navigate('Allowances'))
   const [choosingSource, setChoosingSource] = useState(false)
   // The row picked in the sheet, acted on once the sheet has left the screen. Remove waits too,
   // since the panel would otherwise lose its row and shrink while it slides out.

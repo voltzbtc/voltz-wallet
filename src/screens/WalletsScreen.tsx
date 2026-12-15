@@ -44,7 +44,7 @@ export function WalletsScreen(): React.JSX.Element {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [asking, setAsking] = useState<ConfirmRequest | null>(null)
-  const askRemoval = useAllowanceRemovalWarning(setAsking)
+  const askRemoval = useAllowanceRemovalWarning(setAsking, () => navigation.navigate('Allowances'))
   // The decoy session holds its one wallet and adds none (wallet/decoy.ts), so it offers no Add wallet.
   const full = useSession().kind === 'full'
 

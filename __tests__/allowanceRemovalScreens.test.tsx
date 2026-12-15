@@ -320,6 +320,24 @@ describe.each(PATHS)('removing from %s', (_name, openRemoval) => {
     isWarning(`${i18n.t('allowance.remove.active')}\n\n${i18n.t('allowance.remove.balance', { amount })}`)
   })
 
+  test('See authorizations closes the warning and opens the charges screen, for the session wallet', async () => {
+    await noteAllowanceIntroSeen('primary')
+    account2({ list: [granted(TokenAllowanceStatus.Active)], balance: 0n })
+    await openedAndSynced()
+    mockNavigate.mockClear()
+
+    await openRemoval()
+    isWarning(i18n.t('allowance.remove.active'))
+    const see = tree.root
+      .findByType(ConfirmBody)
+      .findAllByType(GradientButton)
+      .find(button => button.props.label === i18n.t('allowance.remove.see'))!
+    await ReactTestRenderer.act(async () => see.props.onPress())
+
+    expect(mockNavigate).toHaveBeenCalledWith('Allowances')
+    expect(asking()).toBeNull()
+  })
+
   test("nothing in account 2 gives way to today's question with no tap", async () => {
     await noteAllowanceIntroSeen('primary')
     account2({ list: [granted(TokenAllowanceStatus.Revoked)], balance: 0n })
@@ -473,6 +491,9 @@ test('removing a wallet that is not the connected one says nothing could be chec
 
   isWarning(i18n.t('allowance.remove.unchecked'))
   expect(account.builders.length).toBe(before)
+  // The charges screen shows the session's wallet, so it is not offered for another one.
+  const labels = tree.root.findByType(ConfirmBody).findAllByType(GradientButton).map(button => button.props.label)
+  expect(labels).not.toContain(i18n.t('allowance.remove.see'))
 })
 
 // What the sheet does with an answer that comes too late, whichever screen asked.

@@ -12,6 +12,7 @@ import { withUnit } from '../wallet/amount'
 import { formatTokenBalance } from '../wallet/assets'
 import { localizeAmount } from '../wallet/fiat'
 import { ALLOWANCE_SYNC_WAIT_MS } from '../wallet/spark'
+import { getActiveWalletId } from '../wallet/walletRegistry'
 
 /**
  * Asks a removal's question, with the allowances warning before it when the wallet has the feature
@@ -22,6 +23,8 @@ import { ALLOWANCE_SYNC_WAIT_MS } from '../wallet/spark'
  */
 export function useAllowanceRemovalWarning(
   setAsking: Dispatch<SetStateAction<ConfirmRequest | null>>,
+  // Opens the charges screen. Offered only for the session's wallet, the one that screen shows.
+  onSee?: () => void,
 ): (walletId: string, today: ConfirmRequest) => Promise<void> {
   const { t } = useTranslation()
   const timers = useRef(new Set<ReturnType<typeof setTimeout>>())
@@ -38,6 +41,7 @@ export function useAllowanceRemovalWarning(
       setAsking(today)
       return
     }
+    const seeable = onSee !== undefined && (await getActiveWalletId().catch(() => null)) === walletId
     const warning = (body?: string): ConfirmRequest => ({
       title: today.title,
       body,
@@ -47,6 +51,7 @@ export function useAllowanceRemovalWarning(
       danger: true,
       leadsOn: true,
       onConfirm: () => setAsking(today),
+      extra: seeable ? { label: t('allowance.remove.see'), onPress: onSee } : undefined,
     })
     const waiting = warning()
     // Only the sheet this read opened takes its answer. Once it closed, ran out of time or was asked
