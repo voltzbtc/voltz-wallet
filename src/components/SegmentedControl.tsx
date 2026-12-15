@@ -1,7 +1,7 @@
 import React from 'react'
 import { Pressable, View } from 'react-native'
 import { Text } from './Text'
-import { font, radius, space, touch } from '../theme'
+import { font, radius, space, textScale, touch } from '../theme'
 import { leadingText } from '../i18n/direction'
 import { makeStyles } from '../hooks/useTheme'
 
@@ -24,6 +24,8 @@ export function SegmentedControl<T extends string | number>({
   onChange,
 }: Props<T>): React.JSX.Element {
   const styles = useStyles()
+  // Two or three labels have room to wrap and follow the text size without limit.
+  const cap = options.length > 3 ? textScale.crowdedMax : undefined
   return (
     <View style={styles.track}>
       {options.map(option => {
@@ -42,9 +44,12 @@ export function SegmentedControl<T extends string | number>({
               pressed && !active && styles.segmentPressed,
             ]}>
             {option.icon}
-            {/* At six segments a long label breaks mid-word instead of shrinking. */}
+            {/* Cut to one line, two options can read the same ("Auth…" twice), so the label wraps
+                between words and the track grows with it. */}
             <Text
-              numberOfLines={1}
+              wholeWords
+              leastScale={textScale.wordLeast}
+              maxFontSizeMultiplier={cap}
               style={[leadingText(), styles.label, active && styles.labelActive]}>
               {option.label}
             </Text>
@@ -86,9 +91,11 @@ const useStyles = makeStyles(colors => ({
   segmentPressed: {
     backgroundColor: colors.pressedOverlay,
   },
-  // Shrinks beside a mark rather than pushing past the segment.
+  // Shrinks beside a mark rather than pushing past the segment. Centred, since a wrapped label is as
+  // wide as its segment and its short lines would otherwise sit at one side.
   label: {
     flexShrink: 1,
+    textAlign: 'center',
     fontSize: font.size.sm,
     ...font.family.medium,
     color: colors.textSecondary,
