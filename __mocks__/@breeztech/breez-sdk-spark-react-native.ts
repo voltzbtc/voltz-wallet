@@ -533,6 +533,7 @@ function accountInstance(identityPubkey: string) {
     })),
     listTokenAllowances: jest.fn(async (_request: unknown) => ({ allowances: [] as unknown[] })),
     revokeTokenAllowance: jest.fn(async (_request: { allowanceId: string }) => undefined),
+    listPayments: jest.fn(async (_request: unknown) => ({ payments: [] as unknown[] })),
     prepareSendPayment: jest.fn(async (request: __PrepareTransferRequest) => __transferPrepared(request)),
     sendPayment: jest.fn(async (_request: unknown) => ({ payment: { id: 'move_1', status: 0 } })),
     addEventListener: jest.fn(async () => 'account_listener'),

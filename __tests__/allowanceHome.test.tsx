@@ -431,12 +431,10 @@ describe('account 2 hung stops no ordinary action', () => {
     await expect(sparkListGrantedToMe('wallet-a')).resolves.toBeDefined()
   })
 
-  // The revoke itself waits on account 2's queue until account 2 closes; the send beside it does not.
-  test('a send goes out while a revoke waits on account 2, and the revoke settles once account 2 closes', async () => {
-    const revoking = sparkRevokeAllowance('wallet-a', 'a1').then(
-      () => 'done',
-      () => 'refused',
-    )
+  // The revoke itself waits on account 2's queue and answers unanswered at its cap; the send beside it
+  // does not wait at all.
+  test('a send goes out while a revoke waits on account 2, and the revoke answers unanswered at its cap', async () => {
+    const revoking = sparkRevokeAllowance('wallet-a', 'a1').then(answer => answer.outcome)
     const sent = (async () => {
       const { handle } = await sparkPrepareSend('lnbc1')
       await sparkConfirmSend(handle)
@@ -450,7 +448,7 @@ describe('account 2 hung stops no ordinary action', () => {
     const closing = closeAllowanceAccount()
     await jest.advanceTimersByTimeAsync(LANDING_WAIT_MS)
     await closing
-    expect(await settledNow(revoking)).toBe('refused')
+    expect(await settledNow(revoking)).toBe('unanswered')
   })
 
   test('a boot connects again, and a wallet switch connects the other wallet', async () => {

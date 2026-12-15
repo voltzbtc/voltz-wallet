@@ -287,8 +287,8 @@ export function maxThisCharge(view: Pick<AllowanceView, 'maxPerPayment' | 'maxTo
   return view.maxPerPayment !== null && view.maxPerPayment < remaining ? view.maxPerPayment : remaining
 }
 
-// What sparkRevokeAllowance answered: the SDK resolved, it rejected with `cause`, or it gave no answer
-// within ALLOWANCE_SYNC_WAIT_MS, so the revoke may or may not have reached the operator.
+// The answer of sparkRevokeAllowance. Unanswered means no answer came within ALLOWANCE_SYNC_WAIT_MS, so
+// the revoke may or may not have reached the operator.
 export type RevokeAnswer = { outcome: 'resolved' } | { outcome: 'rejected'; cause: unknown } | { outcome: 'unanswered' }
 
 // The revoke of one allowance as the screen ran it. `at` and every read's `startedAt` are on one clock.

@@ -298,7 +298,7 @@ describe('sparkCreateAllowance', () => {
 
 describe('sparkRevokeAllowance (I7)', () => {
   it('revokes the allowance by its id on account 2, with nothing written on it', async () => {
-    await sparkRevokeAllowance('primary', 'a1')
+    expect(await sparkRevokeAllowance('primary', 'a1')).toEqual({ outcome: 'resolved' })
     expect(lastInstance().revokeTokenAllowance).toHaveBeenCalledWith({ allowanceId: 'a1' })
     expect(lastInstance().updateUserSettings).not.toHaveBeenCalled()
   })
@@ -307,17 +307,19 @@ describe('sparkRevokeAllowance (I7)', () => {
     ['the operator’s refusal', allowanceError(ALLOWANCE_REASON.NotFound)],
     ['a network error', tupleError('NetworkError', 'connection reset')],
     ['an SDK error', tupleError('Generic', 'spark error')],
-  ])('rejects on %s and never resolves', async (_label, failure) => {
+  ])('answers rejected with %s as the cause, never resolved', async (_label, failure) => {
     account.onBuild = instance => {
       instance.revokeTokenAllowance.mockRejectedValue(failure)
     }
-    const refused = await refusal(sparkRevokeAllowance('primary', 'a1'))
-    expect(refused).toBe(failure)
-    expect(allowanceErrorKey('revoke', refused)).toBe('allowance.cancel.failed')
+    const answer = await sparkRevokeAllowance('primary', 'a1')
+    expect(answer).toEqual({ outcome: 'rejected', cause: failure })
+    expect(allowanceErrorKey('revoke', failure)).toBe('allowance.cancel.failed')
   })
 
-  it('answers nothing for another wallet, before any SDK call', async () => {
-    expect(await refusal(sparkRevokeAllowance('second', 'a1'))).toBeInstanceOf(WalletNotConnected)
+  it('answers rejected for another wallet, before any SDK call', async () => {
+    const answer = await sparkRevokeAllowance('second', 'a1')
+    expect(answer.outcome).toBe('rejected')
+    expect(answer.outcome === 'rejected' && answer.cause).toBeInstanceOf(WalletNotConnected)
     expect(allowanceCalls('revokeTokenAllowance')).toHaveLength(0)
   })
 })

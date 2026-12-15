@@ -212,19 +212,26 @@ import { ensureRegistered, getActiveWalletId } from './walletRegistry'
 import { fingerprintFromMnemonicAsync } from './fingerprint'
 import {
   ALLOWANCE_TOKEN,
+  activityLabel,
   allowancesLive,
   classifyPullOutcome,
   isPlainAddressOf,
   pullDeadlinePassed,
   refuseSpender,
   streetSpendOf,
+  type Account2Answer,
+  type AllowanceActivity,
+  type AllowanceActivityRow,
+  type AllowanceBalance,
   type AllowanceDraft,
   type AllowanceStatus,
   type AllowanceView,
+  type MainTxHashes,
   type PullAnswer,
   type PullCall,
   type PullOutcome,
   type PullWritten,
+  type RevokeAnswer,
 } from './allowance'
 import { accountIdentities, isAllowanceIdentity, type AccountIdentities } from './allowanceIdentity'
 import { allowanceLegIds, noteAllowanceLeg, type AllowanceLegIds } from './allowanceLegs'
@@ -1324,6 +1331,7 @@ async function heardOnAllowance(connection: AllowanceConnection, event: SdkEvent
   if (failed) {
     connection.synced = false
     connection.openedAt = Date.now() - ALLOWANCE_SYNC_WAIT_MS
+    tellAllowanceSync(connection)
     return
   }
   // A return from the background while the read was out moves the wait, and this event then speaks for
@@ -1333,6 +1341,43 @@ async function heardOnAllowance(connection: AllowanceConnection, event: SdkEvent
   }
   connection.synced = true
   connection.lastSyncedAt = Date.now()
+  tellAllowanceSync(connection)
+}
+
+type AllowanceSyncListener = { walletId: string; cb: (sync: AllowanceSync) => void }
+const allowanceSyncListeners = new Set<AllowanceSyncListener>()
+
+/**
+ * Calls `cb` each time account 2 of `walletId` changes what its figures can claim, with synced after a
+ * Synced that followed no failure, stale at once after one that did, waiting again on a return from the
+ * background. Fires after the state is set, so a read made in the callback sees it, and only while the
+ * instance is open for `walletId` and that wallet is connected. Returns the unsubscribe.
+ */
+export function onAllowanceSync(walletId: string, cb: (sync: AllowanceSync) => void): () => void {
+  const listener: AllowanceSyncListener = { walletId, cb }
+  allowanceSyncListeners.add(listener)
+  return () => {
+    allowanceSyncListeners.delete(listener)
+  }
+}
+
+function tellAllowanceSync(connection: AllowanceConnection): void {
+  if (allowanceLive !== connection) {
+    return
+  }
+  const sync = sparkAllowanceSync(connection.walletId)
+  if (sync === null) {
+    return
+  }
+  for (const listener of [...allowanceSyncListeners]) {
+    if (listener.walletId === connection.walletId) {
+      try {
+        listener.cb(sync)
+      } catch (err) {
+        console.warn(`allowance sync listener failed: ${errorKind(err)}`)
+      }
+    }
+  }
 }
 
 // The second account's database can hold a figure from before a suspension, as the live connection's
@@ -1342,6 +1387,7 @@ function allowanceResumed(): void {
   if (connection) {
     connection.synced = false
     connection.openedAt = Date.now()
+    tellAllowanceSync(connection)
   }
 }
 
@@ -1641,15 +1687,26 @@ async function readForRemoval(walletId: string, deadline: number): Promise<Allow
   if (!(await allowanceSyncedBy(walletId, deadline))) {
     return null
   }
+  const info = await account2Info(walletId)
+  if (info.syncFailed) {
+    return null
+  }
+  return { active, balance: info.usdb }
+}
+
+// What account 2's database holds, as its own getInfo answers it. An answer for an instance closed, or
+// for a wallet no longer connected, meanwhile is discarded. `syncFailed` when the SDK keeps a sync
+// error, so the figures can be old whatever the state says.
+async function account2Info(walletId: string): Promise<{ usdb: bigint; sats: bigint; syncFailed: boolean }> {
   const connection = allowanceOf(walletId)
   await allowanceStillCurrent(connection, walletId)
   const info = await connection.sdk.getInfo({ ensureSynced: false })
-  // An answer for an instance closed, or for a wallet no longer connected, meanwhile is discarded.
   await allowanceStillCurrent(connection, walletId)
-  if (info.lastSyncError !== undefined) {
-    return null
+  return {
+    usdb: info.tokenBalances.get(ALLOWANCE_TOKEN.identifier)?.balance ?? 0n,
+    sats: info.balanceSats,
+    syncFailed: info.lastSyncError !== undefined,
   }
-  return { active, balance: info.tokenBalances.get(ALLOWANCE_TOKEN.identifier)?.balance ?? 0n }
 }
 
 /**
@@ -1663,6 +1720,152 @@ export async function sparkAllowanceRemovalCheck(walletId: string): Promise<Allo
   // sparkListGranted refuses another wallet before account 2 opens.
   const deadline = Date.now() + ALLOWANCE_SYNC_WAIT_MS
   return answerWithin(readForRemoval(walletId, deadline).catch(() => null), ALLOWANCE_SYNC_WAIT_MS)
+}
+
+// Errors that mean the instance or the wallet a read was made for is gone, so its answer is no one's.
+function supersededRead(err: unknown): boolean {
+  return err instanceof SparkConnectSuperseded || err instanceof WalletNotActive || err instanceof WalletNotConnected
+}
+
+// Runs a read of account 2 for the screen of `walletId`, never rejecting. The answer is `discarded`
+// once the connected wallet is another one or the instance was replaced (I22), whenever that happens
+// during the read, so a switch mid-read shows nothing of the old wallet; `unanswered` past
+// ALLOWANCE_SYNC_WAIT_MS, with the read left to finish on its own.
+async function account2Answer<T extends object>(walletId: string, read: () => Promise<T>): Promise<Account2Answer<T>> {
+  const answered = read().then(
+    (value): Account2Answer<T> => ({ kind: 'read', ...value }),
+    (cause: unknown): Account2Answer<T> => (supersededRead(cause) ? { kind: 'discarded' } : { kind: 'failed', cause }),
+  )
+  const answer = (await answerWithin(answered, ALLOWANCE_SYNC_WAIT_MS)) ?? { kind: 'unanswered' }
+  return connectedWalletId === walletId ? answer : { kind: 'discarded' }
+}
+
+// Account 2's sync as a figure read now may claim it. A sync error the SDK keeps makes it stale at once.
+function account2SyncOf(walletId: string, syncFailed: boolean): AllowanceSync {
+  const sync = sparkAllowanceSync(walletId)
+  if (sync === null) {
+    throw new SparkConnectSuperseded()
+  }
+  return syncFailed && sync.state === 'synced' ? { ...sync, state: 'stale' } : sync
+}
+
+/**
+ * Account 2's balance for the screen of its charges (T2), its USDB and sats with the sync they were read
+ * under, opening account 2 for reading when it is not open. Never rejects. The switch off and a main
+ * account not synced answer `failed` with the gate's refusal as the cause, before any account 2 is built.
+ * A wallet that is not the active and connected one, which in the decoy session is every wallet but the
+ * decoy's, answers `discarded` before any account 2 is built, and so does a wallet switch or a close
+ * during the read. No answer within ALLOWANCE_SYNC_WAIT_MS is `unanswered`.
+ */
+export function sparkAllowanceBalance(walletId: string): Promise<Account2Answer<AllowanceBalance>> {
+  return account2Answer(walletId, async () => {
+    await sparkOpenAllowanceAccount(walletId, 'read')
+    const info = await account2Info(walletId)
+    return { sync: account2SyncOf(walletId, info.syncFailed), usdb: info.usdb, sats: info.sats }
+  })
+}
+
+const ACTIVITY_PAGE = 100
+const ACTIVITY_PAGES = 10
+
+// Every USDB payment of one instance newest first, in pages, and whether the read reached the end.
+async function usdbPayments(
+  sdk: BreezSdkInterface,
+  stillCurrent: () => Promise<void>,
+): Promise<{ payments: Payment[]; complete: boolean }> {
+  const payments: Payment[] = []
+  for (let page = 0; page < ACTIVITY_PAGES; page += 1) {
+    const res = await sdk.listPayments({
+      typeFilter: undefined,
+      statusFilter: undefined,
+      assetFilter: new AssetFilter.Token({ tokenIdentifier: ALLOWANCE_TOKEN.identifier }),
+      paymentDetailsFilter: undefined,
+      fromTimestamp: undefined,
+      toTimestamp: undefined,
+      offset: page * ACTIVITY_PAGE,
+      limit: ACTIVITY_PAGE,
+      sortAscending: false,
+    })
+    await stillCurrent()
+    payments.push(...res.payments)
+    if (res.payments.length < ACTIVITY_PAGE) {
+      return { payments, complete: true }
+    }
+  }
+  return { payments, complete: false }
+}
+
+// The main account's token payment hashes, which tell account 2's legs with its own wallet apart from a
+// payment with anyone else. Null when the read failed, so no label can be proven.
+async function mainTxHashes(walletId: string): Promise<{ hashes: MainTxHashes; complete: boolean } | null> {
+  const connection = live
+  if (!connection || connectedWalletId !== walletId) {
+    throw new WalletNotConnected(walletId)
+  }
+  const current = async (): Promise<void> => {
+    if (live !== connection || connectedWalletId !== walletId) {
+      throw new SparkConnectSuperseded()
+    }
+  }
+  let read: { payments: Payment[]; complete: boolean }
+  try {
+    read = await usdbPayments(connection.sdk, current)
+  } catch (err) {
+    if (supersededRead(err)) {
+      throw err
+    }
+    return null
+  }
+  const sent = new Set<string>()
+  const received = new Set<string>()
+  for (const payment of read.payments) {
+    const hash = tokenTxHash(payment)
+    if (hash !== undefined) {
+      ;(payment.paymentType === PaymentType.Send ? sent : received).add(hash)
+    }
+  }
+  return { hashes: { sent, received }, complete: read.complete && syncOf(connection) === 'synced' }
+}
+
+function activityStatus(status: PaymentStatus): AllowanceActivityRow['status'] {
+  if (status === PaymentStatus.Completed) {
+    return 'completed'
+  }
+  return status === PaymentStatus.Failed ? 'failed' : 'pending'
+}
+
+/**
+ * Account 2's USDB payments for its activity screen (T7), newest first, each named by activityLabel
+ * against the main account's token payments. Same answers and refusals as sparkAllowanceBalance.
+ * `mayMiss` when account 2 is not synced or keeps a sync error, either list was cut short, or the main
+ * account's list failed or is not synced; only a read with `mayMiss` false proves an empty list.
+ */
+export function sparkAllowanceActivity(walletId: string): Promise<Account2Answer<AllowanceActivity>> {
+  return account2Answer(walletId, async () => {
+    await sparkOpenAllowanceAccount(walletId, 'read')
+    const connection = allowanceOf(walletId)
+    await allowanceStillCurrent(connection, walletId)
+    const own = await usdbPayments(connection.sdk, () => allowanceStillCurrent(connection, walletId))
+    const main = await mainTxHashes(walletId)
+    const info = await account2Info(walletId)
+    const sync = account2SyncOf(walletId, info.syncFailed)
+    const hashes: MainTxHashes = main?.hashes ?? { sent: new Set(), received: new Set() }
+    const rows = own.payments.map(
+      (payment): AllowanceActivityRow => ({
+        id: payment.id,
+        label: activityLabel(
+          { direction: payment.paymentType === PaymentType.Send ? 'send' : 'receive', txHash: tokenTxHash(payment) ?? null },
+          hashes,
+        ),
+        amount: BigInt(payment.amount.toString()),
+        fees: BigInt(payment.fees.toString()),
+        atSec: Number(payment.timestamp),
+        status: activityStatus(payment.status),
+      }),
+    )
+    const mayMiss = sync.state !== 'synced' || !own.complete || main === null || !main.complete
+    return { sync, rows, mayMiss }
+  })
 }
 
 // The total as the street protection counts it, read from the request itself rather than from the
@@ -1752,16 +1955,42 @@ export async function sparkCreateAllowance(
   })
 }
 
-// Revoking only lowers what a spender can take, so neither the exit hold nor the street protection
-// stands in its way. A revoke the SDK did not confirm rejects with what it answered and never resolves.
-export async function sparkRevokeAllowance(walletId: string, allowanceId: string): Promise<void> {
-  requireConnected(walletId)
-  await sending(async () => {
-    await sparkOpenAllowanceAccount(walletId, 'read')
-    const connection = allowanceOf(walletId)
-    await allowanceStillCurrent(connection, walletId)
-    await connection.sdk.revokeTokenAllowance({ allowanceId })
-  })
+const revokesInFlight = new Map<string, Promise<RevokeAnswer>>()
+
+/**
+ * Revokes one allowance on account 2. Revoking only lowers what a spender can take, so neither the exit
+ * hold nor the street protection stands in its way. It never rejects. It answers `resolved` when the SDK
+ * confirmed, `rejected` with the cause when the SDK or a gate refused (WalletNotConnected,
+ * AllowanceNotReady, SparkConnectSuperseded), and `unanswered` when no answer came within
+ * ALLOWANCE_SYNC_WAIT_MS, after which the call may still land and its answer reaches no one. A second
+ * call for the same allowance while one is out shares its answer and sends nothing; once answered,
+ * unanswered included, a new call revokes again, which is safe since revoking a revoked allowance
+ * changes nothing.
+ */
+export function sparkRevokeAllowance(walletId: string, allowanceId: string): Promise<RevokeAnswer> {
+  const key = `${walletId}\n${allowanceId}`
+  const inFlight = revokesInFlight.get(key)
+  if (inFlight) {
+    return inFlight
+  }
+  const revoke = async (): Promise<RevokeAnswer> => {
+    requireConnected(walletId)
+    await sending(async () => {
+      await sparkOpenAllowanceAccount(walletId, 'read')
+      const connection = allowanceOf(walletId)
+      await allowanceStillCurrent(connection, walletId)
+      await connection.sdk.revokeTokenAllowance({ allowanceId })
+    })
+    return { outcome: 'resolved' }
+  }
+  const answer = answerWithin(
+    revoke().catch((cause: unknown): RevokeAnswer => ({ outcome: 'rejected', cause })),
+    ALLOWANCE_SYNC_WAIT_MS,
+  )
+    .then((answered): RevokeAnswer => answered ?? { outcome: 'unanswered' })
+    .finally(() => revokesInFlight.delete(key))
+  revokesInFlight.set(key, answer)
+  return answer
 }
 
 // The legs between the wallet's two accounts move its own USDB, so neither takes a destination: each

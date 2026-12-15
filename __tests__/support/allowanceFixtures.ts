@@ -37,6 +37,7 @@ export type AccountInstance = {
   createTokenAllowance: jest.Mock
   listTokenAllowances: jest.Mock
   revokeTokenAllowance: jest.Mock
+  listPayments: jest.Mock
   prepareSendPayment: jest.Mock
   sendPayment: jest.Mock
   addEventListener: jest.Mock
