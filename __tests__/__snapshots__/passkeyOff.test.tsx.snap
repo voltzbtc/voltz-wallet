@@ -1732,68 +1732,193 @@ exports[`what the screens draw Add wallet, restoring 1`] = `
 `;
 
 exports[`what the screens draw Add wallet, the choice 1`] = `
-<View
+<RCTScrollView
+  alwaysBounceVertical={false}
+  contentContainerStyle={
+    [
+      {
+        "alignItems": "center",
+        "flexGrow": 1,
+        "justifyContent": "center",
+        "padding": 24,
+      },
+      {
+        "paddingBottom": 24,
+      },
+      undefined,
+    ]
+  }
+  keyboardShouldPersistTaps="handled"
   style={
     [
       {
         "backgroundColor": "#000000",
         "flex": 1,
       },
-      [
-        {
-          "alignItems": "center",
-          "flexGrow": 1,
-          "justifyContent": "center",
-          "padding": 24,
-        },
-        {
-          "paddingBottom": 24,
-        },
-        undefined,
-      ],
       undefined,
     ]
   }
 >
-  <Text
-    lineBreakStrategyIOS="standard"
-    style={
-      [
-        {
-          "fontSize": 16,
-          "fontWeight": "400",
-          "lineHeight": 24,
-        },
-        {
-          "color": "#a0a0a0",
-        },
-        {
-          "textAlign": "left",
-        },
-        false,
-        {
-          "textAlign": "center",
-        },
-      ]
-    }
-    textBreakStrategy="balanced"
-  >
-    Create a new wallet or import one you already have.
-  </Text>
-  <View
-    style={
-      {
-        "alignSelf": "stretch",
-        "marginTop": 32,
+  <View>
+    <Text
+      lineBreakStrategyIOS="standard"
+      style={
+        [
+          {
+            "fontSize": 16,
+            "fontWeight": "400",
+            "lineHeight": 24,
+          },
+          {
+            "color": "#a0a0a0",
+          },
+          {
+            "textAlign": "left",
+          },
+          false,
+          {
+            "textAlign": "center",
+          },
+        ]
       }
-    }
-  >
+      textBreakStrategy="balanced"
+    >
+      Create a new wallet or import one you already have.
+    </Text>
     <View
-      accessibilityLabel="Create new wallet"
+      style={
+        {
+          "alignSelf": "stretch",
+          "marginTop": 32,
+        }
+      }
+    >
+      <View
+        accessibilityLabel="Create new wallet"
+        accessibilityRole="button"
+        accessibilityState={
+          {
+            "busy": false,
+            "checked": undefined,
+            "disabled": false,
+            "expanded": undefined,
+            "selected": undefined,
+          }
+        }
+        accessibilityValue={
+          {
+            "max": undefined,
+            "min": undefined,
+            "now": undefined,
+            "text": undefined,
+          }
+        }
+        accessible={true}
+        collapsable={false}
+        focusable={true}
+        onBlur={[Function]}
+        onClick={[Function]}
+        onFocus={[Function]}
+        onResponderGrant={[Function]}
+        onResponderMove={[Function]}
+        onResponderRelease={[Function]}
+        onResponderTerminate={[Function]}
+        onResponderTerminationRequest={[Function]}
+        onStartShouldSetResponder={[Function]}
+        style={
+          [
+            {
+              "alignItems": "center",
+              "borderCurve": "continuous",
+              "borderRadius": 12,
+              "justifyContent": "center",
+              "minHeight": 44,
+              "overflow": "hidden",
+              "paddingHorizontal": 16,
+              "paddingVertical": 14,
+            },
+            false,
+            false,
+            false,
+            false,
+            false,
+          ]
+        }
+      >
+        <BVLinearGradient
+          colors={
+            [
+              4294937114,
+              4293286912,
+            ]
+          }
+          endPoint={
+            {
+              "x": 1,
+              "y": 1,
+            }
+          }
+          locations={null}
+          startPoint={
+            {
+              "x": 0,
+              "y": 0,
+            }
+          }
+          style={
+            {
+              "bottom": 0,
+              "left": 0,
+              "position": "absolute",
+              "right": 0,
+              "top": 0,
+            }
+          }
+        />
+        <View
+          style={
+            {
+              "alignItems": "center",
+              "flexDirection": "row",
+              "gap": 4,
+              "maxWidth": "100%",
+            }
+          }
+        >
+          <Text
+            adjustsFontSizeToFit={false}
+            lineBreakStrategyIOS="hangul-word"
+            onTextLayout={[Function]}
+            style={
+              [
+                [
+                  {
+                    "textAlign": "left",
+                  },
+                  {
+                    "color": "#000000",
+                    "flexShrink": 1,
+                    "fontSize": 16,
+                    "fontWeight": "600",
+                    "textAlign": "center",
+                  },
+                  false,
+                  false,
+                ],
+                false,
+              ]
+            }
+          >
+            Create new wallet
+          </Text>
+        </View>
+      </View>
+    </View>
+    <View
       accessibilityRole="button"
       accessibilityState={
         {
-          "busy": false,
+          "busy": undefined,
           "checked": undefined,
           "disabled": false,
           "expanded": undefined,
@@ -1823,233 +1948,114 @@ exports[`what the screens draw Add wallet, the choice 1`] = `
       style={
         [
           {
-            "alignItems": "center",
-            "borderCurve": "continuous",
-            "borderRadius": 12,
             "justifyContent": "center",
             "minHeight": 44,
-            "overflow": "hidden",
-            "paddingHorizontal": 16,
-            "paddingVertical": 14,
+            "minWidth": 44,
           },
           false,
           false,
-          false,
-          false,
+          {
+            "alignSelf": "center",
+            "marginTop": 16,
+          },
           false,
         ]
       }
     >
-      <BVLinearGradient
-        colors={
+      <Text
+        style={
           [
-            4294937114,
-            4293286912,
+            {
+              "fontSize": 16,
+              "fontWeight": "500",
+              "lineHeight": 24,
+            },
+            {
+              "color": "#a0a0a0",
+            },
+            {
+              "textAlign": "left",
+            },
+            false,
+            undefined,
           ]
         }
-        endPoint={
-          {
-            "x": 1,
-            "y": 1,
-          }
+      >
+        Import wallet
+      </Text>
+    </View>
+    <View
+      accessibilityRole="button"
+      accessibilityState={
+        {
+          "busy": undefined,
+          "checked": undefined,
+          "disabled": false,
+          "expanded": undefined,
+          "selected": undefined,
         }
-        locations={null}
-        startPoint={
-          {
-            "x": 0,
-            "y": 0,
-          }
+      }
+      accessibilityValue={
+        {
+          "max": undefined,
+          "min": undefined,
+          "now": undefined,
+          "text": undefined,
         }
+      }
+      accessible={true}
+      collapsable={false}
+      focusable={true}
+      onBlur={[Function]}
+      onClick={[Function]}
+      onFocus={[Function]}
+      onResponderGrant={[Function]}
+      onResponderMove={[Function]}
+      onResponderRelease={[Function]}
+      onResponderTerminate={[Function]}
+      onResponderTerminationRequest={[Function]}
+      onStartShouldSetResponder={[Function]}
+      style={
+        [
+          {
+            "justifyContent": "center",
+            "minHeight": 44,
+            "minWidth": 44,
+          },
+          false,
+          false,
+          {
+            "alignSelf": "center",
+            "marginTop": 16,
+          },
+          false,
+        ]
+      }
+    >
+      <Text
         style={
-          {
-            "bottom": 0,
-            "left": 0,
-            "position": "absolute",
-            "right": 0,
-            "top": 0,
-          }
-        }
-      />
-      <View
-        style={
-          {
-            "alignItems": "center",
-            "flexDirection": "row",
-            "gap": 4,
-            "maxWidth": "100%",
-          }
+          [
+            {
+              "fontSize": 16,
+              "fontWeight": "500",
+              "lineHeight": 24,
+            },
+            {
+              "color": "#a0a0a0",
+            },
+            {
+              "textAlign": "left",
+            },
+            false,
+            undefined,
+          ]
         }
       >
-        <Text
-          adjustsFontSizeToFit={false}
-          lineBreakStrategyIOS="hangul-word"
-          onTextLayout={[Function]}
-          style={
-            [
-              [
-                {
-                  "textAlign": "left",
-                },
-                {
-                  "color": "#000000",
-                  "flexShrink": 1,
-                  "fontSize": 16,
-                  "fontWeight": "600",
-                  "textAlign": "center",
-                },
-                false,
-                false,
-              ],
-              false,
-            ]
-          }
-        >
-          Create new wallet
-        </Text>
-      </View>
+        Generate with dice (advanced)
+      </Text>
     </View>
   </View>
-  <View
-    accessibilityRole="button"
-    accessibilityState={
-      {
-        "busy": undefined,
-        "checked": undefined,
-        "disabled": false,
-        "expanded": undefined,
-        "selected": undefined,
-      }
-    }
-    accessibilityValue={
-      {
-        "max": undefined,
-        "min": undefined,
-        "now": undefined,
-        "text": undefined,
-      }
-    }
-    accessible={true}
-    collapsable={false}
-    focusable={true}
-    onBlur={[Function]}
-    onClick={[Function]}
-    onFocus={[Function]}
-    onResponderGrant={[Function]}
-    onResponderMove={[Function]}
-    onResponderRelease={[Function]}
-    onResponderTerminate={[Function]}
-    onResponderTerminationRequest={[Function]}
-    onStartShouldSetResponder={[Function]}
-    style={
-      [
-        {
-          "justifyContent": "center",
-          "minHeight": 44,
-          "minWidth": 44,
-        },
-        false,
-        false,
-        {
-          "alignSelf": "center",
-          "marginTop": 16,
-        },
-        false,
-      ]
-    }
-  >
-    <Text
-      style={
-        [
-          {
-            "fontSize": 16,
-            "fontWeight": "500",
-            "lineHeight": 24,
-          },
-          {
-            "color": "#a0a0a0",
-          },
-          {
-            "textAlign": "left",
-          },
-          false,
-          undefined,
-        ]
-      }
-    >
-      Import wallet
-    </Text>
-  </View>
-  <View
-    accessibilityRole="button"
-    accessibilityState={
-      {
-        "busy": undefined,
-        "checked": undefined,
-        "disabled": false,
-        "expanded": undefined,
-        "selected": undefined,
-      }
-    }
-    accessibilityValue={
-      {
-        "max": undefined,
-        "min": undefined,
-        "now": undefined,
-        "text": undefined,
-      }
-    }
-    accessible={true}
-    collapsable={false}
-    focusable={true}
-    onBlur={[Function]}
-    onClick={[Function]}
-    onFocus={[Function]}
-    onResponderGrant={[Function]}
-    onResponderMove={[Function]}
-    onResponderRelease={[Function]}
-    onResponderTerminate={[Function]}
-    onResponderTerminationRequest={[Function]}
-    onStartShouldSetResponder={[Function]}
-    style={
-      [
-        {
-          "justifyContent": "center",
-          "minHeight": 44,
-          "minWidth": 44,
-        },
-        false,
-        false,
-        {
-          "alignSelf": "center",
-          "marginTop": 16,
-        },
-        false,
-      ]
-    }
-  >
-    <Text
-      style={
-        [
-          {
-            "fontSize": 16,
-            "fontWeight": "500",
-            "lineHeight": 24,
-          },
-          {
-            "color": "#a0a0a0",
-          },
-          {
-            "textAlign": "left",
-          },
-          false,
-          undefined,
-        ]
-      }
-    >
-      Generate with dice (advanced)
-    </Text>
-  </View>
-</View>
+</RCTScrollView>
 `;
 
 exports[`what the screens draw Recovery phrase, past its gate 1`] = `
