@@ -1746,7 +1746,7 @@
         "invoice": "Isso é um pedido de pagamento, não um endereço. Peça o endereço Spark.",
         "own": "Esse endereço é seu.",
         "voltz": "A Voltz não cobra por aqui. Confira o endereço.",
-        "invalid": "Valor inválido",
+        "invalid": "Valor inválido.",
         "zero": "Digite um valor maior que zero.",
         "decimals": "Use até {{count}} casas decimais.",
         "perAboveTotal": "O limite por cobrança não pode passar do total.",

@@ -1764,7 +1764,7 @@
         "invoice": "To żądanie płatności, a nie adres. Poproś o adres Spark.",
         "own": "To Twój adres.",
         "voltz": "Voltz nigdy nie pobiera środków w ten sposób. Sprawdź adres.",
-        "invalid": "Nieprawidłowa kwota",
+        "invalid": "Nieprawidłowa kwota.",
         "zero": "Wpisz kwotę większą od zera.",
         "decimals": "Maksymalna liczba miejsc po przecinku to {{count}}.",
         "perAboveTotal": "Limit na jedno obciążenie nie może być wyższy niż łączny.",

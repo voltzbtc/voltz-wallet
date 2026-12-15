@@ -1710,7 +1710,7 @@
         "invoice": "Đó là yêu cầu thanh toán, không phải địa chỉ. Hãy hỏi địa chỉ Spark.",
         "own": "Địa chỉ đó là của bạn.",
         "voltz": "Voltz không bao giờ thu tiền theo cách này. Hãy kiểm tra địa chỉ.",
-        "invalid": "Số tiền không hợp lệ",
+        "invalid": "Số tiền không hợp lệ.",
         "zero": "Nhập số tiền lớn hơn không.",
         "decimals": "Dùng tối đa {{count}} chữ số thập phân.",
         "perAboveTotal": "Hạn mức cho mỗi khoản thu không thể lớn hơn tổng số.",

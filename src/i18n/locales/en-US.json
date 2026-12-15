@@ -1728,7 +1728,7 @@
         "invoice": "That's a payment request, not an address. Ask for the Spark address.",
         "own": "That address is yours.",
         "voltz": "Voltz never charges this way. Check the address.",
-        "invalid": "Amount not valid",
+        "invalid": "Amount not valid.",
         "zero": "Enter an amount above zero.",
         "decimals": "Use up to {{count}} decimal places.",
         "perAboveTotal": "The per-charge limit can't be more than the total.",
