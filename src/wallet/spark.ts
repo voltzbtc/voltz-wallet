@@ -1987,7 +1987,9 @@ export async function sparkCreateAllowance(
   }
   return sending(async () => {
     // Before account 2 opens and before the wallet's own address is read, which a live exit holds as a
-    // receive, so a held create leaves no trace: no private mode written, nothing in the ledger.
+    // receive, so a create held here leaves no trace: no private mode written, nothing in the ledger. One
+    // held by the late check below leaves the ledger's note, made before the call (I9), and account 2's
+    // private mode off.
     const hold = await exitHoldOnSigner(walletId)
     if (hold !== 'none') {
       throw new SpendHeldByExit(hold)
@@ -2008,6 +2010,11 @@ export async function sparkCreateAllowance(
     if (late !== 'none') {
       throw new SpendHeldByExit(late)
     }
+    // In the step that creates, since account 2 or the live connection can close while the hold is read.
+    if (allowanceLive !== connection) {
+      throw new SparkConnectSuperseded()
+    }
+    requireConnected(walletId)
     const res = await connection.sdk.createTokenAllowance({
       spenderAddress: draft.spenderAddress,
       tokenIdentifier: ALLOWANCE_TOKEN.identifier,
@@ -2191,11 +2198,16 @@ export async function sparkMoveFromAllowance(walletId: string, baseUnits: bigint
     const destination = await provenSparkAddress(main, connection.ids.id1)
     await allowanceStillCurrent(connection, walletId)
     const prepared = await prepareTransfer(connection.sdk, destination, connection.ids.id1, baseUnits)
-    // Asked again before the send, since an exit can begin while the transfer is prepared.
+    await allowanceStillCurrent(connection, walletId)
+    // Asked again last, as create and Add do, since an exit can begin while the transfer is prepared.
     if ((await receiverFreeOfExit()) !== main) {
       throw new SparkConnectSuperseded()
     }
-    await allowanceStillCurrent(connection, walletId)
+    // In the step that sends, since account 2 or the live connection can close while the hold is read.
+    if (allowanceLive !== connection) {
+      throw new SparkConnectSuperseded()
+    }
+    requireConnected(walletId)
     try {
       const { payment } = await connection.sdk.sendPayment({
         prepareResponse: prepared,
