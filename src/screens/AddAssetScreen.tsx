@@ -147,17 +147,21 @@ export function AddAssetScreen(): React.JSX.Element {
   }
 
   // Only failures are text. Loading is a skeleton, never a label, per the design system. What a lookup
-  // answered stands under the field it read. A refused add is the newest thing the person did, so it is
-  // the one said, above Add.
-  const message = addFailed
-    ? null
-    : status === 'invalid'
-    ? t('addAsset.invalid')
-    : status === 'notFound'
-    ? t('addAsset.notFound')
-    : status === 'error'
-    ? t('addAsset.error')
-    : null
+  // answered stands under the field it read. It is read off the text as it is now, since a lookup that
+  // lands after the text was cleared or broken still sets the status. An add is the newest thing the
+  // person did, so while one runs or was refused the field says nothing, and a retry does not bring the
+  // lookup's line back to be announced again.
+  const typed = input.trim()
+  const message =
+    busy || addFailed || typed.length === 0
+      ? undefined
+      : !isTokenIdentifier(typed)
+      ? t('addAsset.invalid')
+      : status === 'notFound'
+      ? t('addAsset.notFound')
+      : status === 'error'
+      ? t('addAsset.error')
+      : undefined
   // The list shows a token by name and ticker only, so a fake under a known name would pass for it.
   const lookalike = status === 'resolved' && token ? lookalikeOf(token) : undefined
 
@@ -250,6 +254,7 @@ export function AddAssetScreen(): React.JSX.Element {
         }}
         placeholder={t('addAsset.placeholder')}
         accessibilityLabel={t('addAsset.placeholder')}
+        error={message}
         autoCapitalize="none"
         autoCorrect={false}
         multiline
@@ -306,8 +311,6 @@ export function AddAssetScreen(): React.JSX.Element {
           <Txt role="caption">{t('addAsset.lookalike', { ticker: lookalike.ticker })}</Txt>
         </Notice>
       )}
-
-      <ErrorBox message={message} />
     </Screen>
   )
 }

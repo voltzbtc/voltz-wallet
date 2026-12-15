@@ -1,11 +1,12 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
-import { StyleSheet, Text, TextInput, View } from 'react-native'
+import { AccessibilityInfo, StyleSheet, Text, TextInput, View } from 'react-native'
 import i18n from '../src/i18n'
 import { AddAssetScreen } from '../src/screens/AddAssetScreen'
 import { sparkGetTokenBalances, sparkResolveToken } from '../src/wallet/spark'
 import { addToken, loadHomeTokens, mergeCatalog } from '../src/wallet/tokenPrefs'
 import { DEPIX, KNOWN_TOKENS } from '../src/wallet/tokens'
+import { Field } from '../src/components/Field'
 import { FooterAnswer } from '../src/components/Screen'
 import { Skeleton } from '../src/components/Skeleton'
 import { SectionLabel } from '../src/components/SectionLabel'
@@ -32,6 +33,8 @@ const OTHER = {
   ticker: 'SOME',
   decimals: 6,
 }
+
+type Lookup = { resolve: (found: null) => void; reject: (error: Error) => void }
 
 function texts(tree: ReactTestRenderer.ReactTestRenderer): string[] {
   return tree.root.findAllByType(Text).flatMap(n => {
@@ -127,6 +130,84 @@ describe('when the lookup does not produce a token', () => {
     jest.mocked(sparkResolveToken).mockResolvedValue(null)
     await type(tree, OTHER.identifier)
     expect(addButton(tree).props.disabled).toBe(true)
+  })
+
+  // At the largest text a line at the end of the body is under the fold, past the list, the field and
+  // both buttons, so the answer stands with what it answers.
+  describe('the answer is a line of the field', () => {
+    const drawn = (node: ReactTestRenderer.ReactTestInstance, text: string) =>
+      node.findAll(n => n.type === Text && n.props.children === text)
+    let announce: jest.SpyInstance
+
+    beforeEach(() => {
+      announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined)
+    })
+    afterEach(() => announce.mockRestore())
+
+    const said = (text: string) => announce.mock.calls.filter(call => call[0] === text)
+
+    it.each([
+      ['addAsset.invalid', 'not-an-identifier', () => undefined],
+      ['addAsset.notFound', OTHER.identifier, () => jest.mocked(sparkResolveToken).mockResolvedValue(null)],
+      ['addAsset.error', OTHER.identifier, () => jest.mocked(sparkResolveToken).mockRejectedValue(new Error('offline'))],
+    ])('%s is drawn once, under the field, and announced once', async (key, value, arrange) => {
+      arrange()
+      const tree = await render()
+      await type(tree, value)
+
+      const text = i18n.t(key)
+      expect(drawn(tree.root, text)).toHaveLength(1)
+      expect(drawn(tree.root.findByType(Field), text)).toHaveLength(1)
+      expect(said(text)).toHaveLength(1)
+    })
+
+    it.each([
+      ['not found, over a cleared field', '', (settleLookup: Lookup) => settleLookup.resolve(null), null],
+      ['not found, over text that is no identifier', 'nope', (settleLookup: Lookup) => settleLookup.resolve(null), 'addAsset.invalid'],
+      ['failed, over a cleared field', '', (settleLookup: Lookup) => settleLookup.reject(new Error('offline')), null],
+      ['failed, over text that is no identifier', 'nope', (settleLookup: Lookup) => settleLookup.reject(new Error('offline')), 'addAsset.invalid'],
+    ])('a late answer is not said: %s', async (_name, after, land, stands) => {
+      let lookup!: Lookup
+      jest.mocked(sparkResolveToken).mockImplementationOnce(
+        () => new Promise((resolve, reject) => (lookup = { resolve, reject })),
+      )
+      const tree = await render()
+      await type(tree, OTHER.identifier)
+      await type(tree, after)
+      await ReactTestRenderer.act(async () => land(lookup))
+      await settle()
+
+      for (const key of ['addAsset.invalid', 'addAsset.notFound', 'addAsset.error']) {
+        expect(drawn(tree.root, i18n.t(key))).toHaveLength(key === stands ? 1 : 0)
+        expect(said(i18n.t(key))).toHaveLength(key === stands ? 1 : 0)
+      }
+    })
+
+    // The refused add is said over Add, and the lookup's line does not come back while a retry runs.
+    it('gives way to an add, and is not announced again by a second try', async () => {
+      jest.mocked(sparkResolveToken).mockResolvedValue(null)
+      const tree = await render()
+      await type(tree, OTHER.identifier)
+      const depix = () =>
+        tree.root
+          .findAll(n => typeof n.props.onPress === 'function')
+          .find(n => n.findAllByType(Text).some(x => x.props.children === DEPIX.name))!
+      // Held open, so the screen is drawn while each add runs.
+      for (let i = 0; i < 2; i++) {
+        let refuse!: (error: Error) => void
+        jest.mocked(addToken).mockImplementationOnce(() => new Promise((_, reject) => (refuse = reject)))
+        // The press returns the add itself, which act would wait for.
+        await ReactTestRenderer.act(async () => {
+          depix().props.onPress()
+        })
+        await ReactTestRenderer.act(async () => refuse(new Error('no wallet in front')))
+        await settle()
+      }
+
+      expect(drawn(tree.root, i18n.t('addAsset.notFound'))).toHaveLength(0)
+      expect(drawn(tree.root.findByType(FooterAnswer), i18n.t('addAsset.addFailed'))).toHaveLength(1)
+      expect(said(i18n.t('addAsset.notFound'))).toHaveLength(1)
+    })
   })
 })
 

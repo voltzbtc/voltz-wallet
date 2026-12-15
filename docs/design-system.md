@@ -705,9 +705,12 @@ leave (saving a contact, the payment alerts).
 
 **An error is a box or a line, by what it is about.** An action or a read that failed is an `ErrorBox`
 above the action or in place of what did not arrive, and a problem with what was typed is the line
-under its field, which `Field` draws. Both say the error to a screen reader through `useAnnounced`,
+under its field, which `Field` draws. What a lookup answered about a typed value is such a problem,
+so Add asset says a token it refused under the identifier, where the largest text keeps it in view,
+and only a failed add over the button. Both say the error to a screen reader through `useAnnounced`,
 because `accessibilityRole="alert"` alone is silent on React Native 0.86 (TalkBack measured on
-Android 16, and iOS maps the role to no trait), and any other error line calls the hook as well.
+Android 16, and iOS maps the role to no trait), and any other error line calls the hook as well. One
+message is drawn in one of them, never both, or it is announced twice.
 
 **A button's accessibility label replaces its text.** A screen reader reads the label and nothing
 inside, so a row that shows a choice carries the choice in its label ("Tron, Choose the network"),
