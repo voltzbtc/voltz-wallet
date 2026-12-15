@@ -132,9 +132,13 @@ export function AllowancesScreen(): React.JSX.Element {
     return read?.kind === 'present' ? read.record.syncedAt : null
   }
 
-  const readBalance = useCallback((wallet: string) => {
+  // A re-read told by a sync keeps the card as it is until its answer, since a discarded answer changes
+  // nothing; only a retry the person asked for shows the skeleton meanwhile.
+  const readBalance = useCallback((wallet: string, retry = false) => {
     const seq = ++balanceSeq.current
-    setCard(STARTING)
+    if (retry) {
+      setCard(STARTING)
+    }
     sparkAllowanceBalance(wallet).then(answer => {
       if (!alive.current || seq !== balanceSeq.current) {
         return
@@ -288,7 +292,7 @@ export function AllowancesScreen(): React.JSX.Element {
         <AllowanceBalanceCard
           card={card}
           onActivity={() => navigation.navigate('AllowanceActivity')}
-          onRetry={() => walletId !== null && readBalance(walletId)}
+          onRetry={() => walletId !== null && readBalance(walletId, true)}
         />
         {list.phase === 'read' &&
           (notices ?? []).map(notice => (

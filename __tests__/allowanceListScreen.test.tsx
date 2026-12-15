@@ -1,0 +1,322 @@
+import React from 'react'
+import ReactTestRenderer from 'react-test-renderer'
+import RNFS from 'react-native-fs'
+// Rendering in isolation bypasses App.tsx, so i18n must be initialized or t() returns raw keys.
+import '../src/i18n'
+import { AllowancesScreen } from '../src/screens/AllowancesScreen'
+import { Skeleton } from '../src/components/Skeleton'
+import {
+  closeAllowanceAccount,
+  onAllowanceSync,
+  sparkAllowanceBalance,
+  sparkListGranted,
+} from '../src/wallet/spark'
+import {
+  noteAllowanceIntroSeen,
+  noteGrantedList,
+  noteSpentSeen,
+  readAllowanceStore,
+  setAllowanceName,
+} from '../src/wallet/allowanceStore'
+import type { AllowanceSync } from '../src/wallet/spark'
+import type { AllowanceBalance, AllowanceView } from '../src/wallet/allowance'
+import { pressText, settle, texts, USDB, viewOf } from './support/allowanceScreens'
+
+// T1 and T2, the payer's list. The intro shows on a first open and is kept as seen only on Got it; the
+// used notice shows once per opening, and the amounts it compared are saved once the list is drawn, so
+// it never repeats; the card shows a figure only as its sync allows; a list that fails or never answers
+// shows the last complete one as not updated, or says it could not be read; and account 2 closes on leave.
+
+jest.mock('../src/wallet/spark', () => ({
+  ...jest.requireActual('../src/wallet/spark'),
+  sparkListGranted: jest.fn(),
+  sparkAllowanceBalance: jest.fn(),
+  onAllowanceSync: jest.fn(() => () => {}),
+  closeAllowanceAccount: jest.fn(async () => undefined),
+}))
+jest.mock('../src/wallet/walletRegistry', () => ({ getActiveWalletId: jest.fn(async () => 'wallet-a') }))
+jest.mock('../src/wallet/dollarMode', () => {
+  const theme = require('../src/theme')
+  return {
+    useDollarMode: () => false,
+    useAccent: () => ({ accent: theme.palettes.dark.primary, fill: theme.palettes.dark.primary, gradient: theme.gradients.primary }),
+  }
+})
+const mockNavigate = jest.fn()
+jest.mock('@react-navigation/native', () => {
+  const react = require('react')
+  return {
+    useNavigation: () => ({ navigate: mockNavigate, goBack: jest.fn() }),
+    useRoute: () => ({ params: undefined }),
+    useFocusEffect: (callback: () => void | (() => void)) => react.useEffect(() => callback(), [callback]),
+  }
+})
+
+const list = jest.mocked(sparkListGranted)
+const balance = jest.mocked(sparkAllowanceBalance)
+
+const INTRO_OK = 'Got it'
+const NOT_READ = "Couldn't read your authorizations right now."
+const SYNCED: AllowanceBalance['sync'] = { state: 'synced', lastSyncedAt: 1 }
+
+function figure(sync: AllowanceBalance['sync'], usdb = USDB(21)) {
+  return { kind: 'read' as const, sync, usdb, sats: 0n }
+}
+
+let granted: AllowanceView[]
+
+beforeEach(() => {
+  jest.useFakeTimers()
+  ;(RNFS as unknown as { __reset: () => void }).__reset()
+  mockNavigate.mockReset()
+  granted = [viewOf()]
+  list.mockReset()
+  list.mockImplementation(async () => ({ allowances: granted, complete: true }))
+  balance.mockReset()
+  balance.mockResolvedValue(figure(SYNCED))
+  jest.mocked(onAllowanceSync).mockClear()
+  jest.mocked(closeAllowanceAccount).mockClear()
+})
+
+const mounted: ReactTestRenderer.ReactTestRenderer[] = []
+
+afterEach(() => {
+  for (const tree of mounted.splice(0)) {
+    try {
+      ReactTestRenderer.act(() => tree.unmount())
+    } catch {
+      // Already unmounted by the test.
+    }
+  }
+  jest.mocked(RNFS.writeFile).mockRestore?.()
+  jest.useRealTimers()
+})
+
+async function open(): Promise<ReactTestRenderer.ReactTestRenderer> {
+  let tree!: ReactTestRenderer.ReactTestRenderer
+  ReactTestRenderer.act(() => {
+    tree = ReactTestRenderer.create(<AllowancesScreen />)
+  })
+  mounted.push(tree)
+  await settle()
+  return tree
+}
+
+// What the screen was told last through onAllowanceSync.
+async function tell(state: AllowanceSync['state']): Promise<void> {
+  const listener = jest.mocked(onAllowanceSync).mock.calls.at(-1)![1] as (sync: AllowanceSync) => void
+  await ReactTestRenderer.act(async () => listener({ state, lastSyncedAt: 9 } as AllowanceSync))
+  await settle()
+}
+
+async function seenIntro(): Promise<void> {
+  await noteAllowanceIntroSeen('wallet-a')
+}
+
+describe('the intro (T1)', () => {
+  test('shows on a first open, reads nothing of account 2, and Got it keeps it as seen and shows the list', async () => {
+    const tree = await open()
+    expect(texts(tree)).toContain(INTRO_OK)
+    expect(list).not.toHaveBeenCalled()
+    expect(balance).not.toHaveBeenCalled()
+
+    ReactTestRenderer.act(() => pressText(tree, INTRO_OK))
+    await settle()
+    expect(texts(tree)).not.toContain(INTRO_OK)
+    expect(texts(tree)).toContain('Balance for charges')
+    const read = await readAllowanceStore('wallet-a')
+    expect(read.kind === 'present' && read.record.introSeenAt).not.toBeNull()
+    expect(list).toHaveBeenCalledWith('wallet-a')
+  })
+
+  test('does not show again once seen', async () => {
+    await seenIntro()
+    const tree = await open()
+    expect(texts(tree)).not.toContain(INTRO_OK)
+    expect(texts(tree)).toContain('Balance for charges')
+  })
+
+  test('a refused write still shows the list, and the intro comes back next time', async () => {
+    const tree = await open()
+    const refused = jest.spyOn(RNFS, 'writeFile').mockRejectedValue(new Error('disk full'))
+    ReactTestRenderer.act(() => pressText(tree, INTRO_OK))
+    await settle()
+    expect(texts(tree)).toContain('Balance for charges')
+    refused.mockRestore()
+    ReactTestRenderer.act(() => tree.unmount())
+    const again = await open()
+    expect(texts(again)).toContain(INTRO_OK)
+  })
+})
+
+describe('the used notice', () => {
+  test('shows what was used since the last look, once per opening, and never repeats on the next', async () => {
+    await seenIntro()
+    await setAllowanceName('wallet-a', 'allowance-1', 'Gym')
+    await noteSpentSeen('wallet-a', [{ id: 'allowance-1', spentAmount: USDB(1) }])
+    granted = [viewOf({ spentAmount: USDB(3.1) })]
+
+    const first = await open()
+    const notice = texts(first).find(text => text.startsWith('Gym used'))
+    expect(notice).toMatch(/^Gym used 2\.10 USDB of the limit/)
+    ReactTestRenderer.act(() => first.unmount())
+
+    const second = await open()
+    expect(texts(second).some(text => text.startsWith('Gym used'))).toBe(false)
+    const read = await readAllowanceStore('wallet-a')
+    expect(read.kind === 'present' && read.record.spentSeen.get('allowance-1')).toBe(USDB(3.1))
+  })
+
+  test('stays for the rest of the opening, while syncs read the list again', async () => {
+    await seenIntro()
+    await noteSpentSeen('wallet-a', [{ id: 'allowance-1', spentAmount: USDB(1) }])
+    granted = [viewOf({ spentAmount: USDB(3.1) })]
+    const tree = await open()
+    const noticed = () => texts(tree).some(text => text.includes('used 2.10 USDB of the limit'))
+    expect(noticed()).toBe(true)
+    await tell('synced')
+    await tell('synced')
+    expect(list.mock.calls.length).toBeGreaterThanOrEqual(3)
+    expect(noticed()).toBe(true)
+  })
+
+  test('a first look at an authorization notes no use', async () => {
+    await seenIntro()
+    const tree = await open()
+    expect(texts(tree).some(text => text.includes('used') && text.includes('since you last looked'))).toBe(false)
+  })
+})
+
+describe('the list', () => {
+  test('loads under skeletons, then draws a row per authorization that opens its detail', async () => {
+    await seenIntro()
+    let answer!: (value: { allowances: AllowanceView[]; complete: boolean }) => void
+    list.mockImplementation(() => new Promise(resolve => (answer = resolve)))
+    const tree = await open()
+    expect(tree.root.findAllByType(Skeleton).length).toBeGreaterThanOrEqual(3)
+    await ReactTestRenderer.act(async () => answer({ allowances: granted, complete: true }))
+    await settle()
+    expect(texts(tree)).toContain('Used 2.10 of 21.00 USDB')
+    ReactTestRenderer.act(() => pressText(tree, 'spark1…q7q8f3um'))
+    expect(mockNavigate).toHaveBeenCalledWith('AllowanceDetail', expect.objectContaining({ view: expect.any(Object) }))
+  })
+
+  test('a list that fails with nothing kept says so and offers to try again', async () => {
+    await seenIntro()
+    list.mockRejectedValue({ tag: 'NetworkError', inner: ['down'], message: 'down' })
+    const tree = await open()
+    expect(texts(tree)).toContain(NOT_READ)
+    list.mockImplementation(async () => ({ allowances: granted, complete: true }))
+    ReactTestRenderer.act(() => pressText(tree, 'Try again'))
+    await settle()
+    expect(texts(tree)).not.toContain(NOT_READ)
+    expect(texts(tree)).toContain('spark1…q7q8f3um')
+  })
+
+  test('a list that never answers shows the kept one as not updated at 30 s, and not before', async () => {
+    await seenIntro()
+    await noteGrantedList('wallet-a', { allowances: [viewOf({ id: 'kept' })], complete: true }, Date.UTC(2026, 11, 1))
+    list.mockImplementation(() => new Promise(() => {}))
+    const tree = await open()
+    await settle(29_999)
+    expect(texts(tree).some(text => text.startsWith('Not updated'))).toBe(false)
+    await settle(1)
+    expect(texts(tree).some(text => text.startsWith('Not updated'))).toBe(true)
+    expect(texts(tree)).toContain('spark1…q7q8f3um')
+  })
+
+  test('an incomplete list is never shown as the list, and the kept one shows as not updated', async () => {
+    await seenIntro()
+    await noteGrantedList('wallet-a', { allowances: [viewOf({ id: 'kept' })], complete: true }, Date.UTC(2026, 11, 1))
+    list.mockResolvedValue({ allowances: [], complete: false })
+    const tree = await open()
+    expect(texts(tree).some(text => text.startsWith('Not updated'))).toBe(true)
+    expect(texts(tree)).not.toContain('No authorizations yet.')
+  })
+
+  test('a network without the feature says so over the kept list', async () => {
+    await seenIntro()
+    await noteGrantedList('wallet-a', { allowances: [viewOf({ id: 'kept' })], complete: true }, Date.UTC(2026, 11, 1))
+    list.mockRejectedValue({ tag: 'TokenAllowance', inner: { reason: 0 }, message: 'not enabled' })
+    const tree = await open()
+    expect(texts(tree)).toContain("Authorized charges aren't available on the network right now. Cancelling still works.")
+    expect(texts(tree)).toContain('spark1…q7q8f3um')
+  })
+
+  test('an empty list proven complete says there are none', async () => {
+    await seenIntro()
+    granted = []
+    const tree = await open()
+    expect(texts(tree)).toContain('No authorizations yet.')
+  })
+})
+
+describe('the card', () => {
+  test.each([
+    ['synced', SYNCED, ['21.00 USDB'], ['Balance not updated']],
+    ['stale after a first sync', { state: 'stale', lastSyncedAt: 5 }, ['21.00 USDB', 'Balance not updated'], []],
+    ['stale with no sync ever', { state: 'stale', lastSyncedAt: null }, ['Not read yet'], ['21.00 USDB']],
+  ] as Array<[string, AllowanceBalance['sync'], string[], string[]]>)('%s', async (_name, sync, shown, hidden) => {
+    await seenIntro()
+    balance.mockResolvedValue(figure(sync))
+    const tree = await open()
+    for (const text of shown) {
+      expect(texts(tree)).toContain(text)
+    }
+    for (const text of hidden) {
+      expect(texts(tree)).not.toContain(text)
+    }
+  })
+
+  test('waiting shows no figure, only a skeleton', async () => {
+    await seenIntro()
+    balance.mockResolvedValue(figure({ state: 'waiting', lastSyncedAt: 5 }))
+    const tree = await open()
+    expect(texts(tree)).not.toContain('21.00 USDB')
+    expect(texts(tree)).not.toContain('Not read yet')
+  })
+
+  test('a failed read offers to try again, and a discarded one changes nothing', async () => {
+    await seenIntro()
+    balance.mockResolvedValue({ kind: 'failed', cause: new Error('x') })
+    const tree = await open()
+    expect(texts(tree)).toContain('Not read yet')
+    balance.mockResolvedValue({ kind: 'discarded' })
+    const sync = jest.mocked(onAllowanceSync).mock.calls.at(-1)![1] as (sync: AllowanceSync) => void
+    await ReactTestRenderer.act(async () => sync({ state: 'synced', lastSyncedAt: 9 } as AllowanceSync))
+    await settle()
+    expect(texts(tree)).toContain('Not read yet')
+  })
+
+  test('a Synced told after opening reads the figure again and keeps the first sync', async () => {
+    await seenIntro()
+    balance.mockResolvedValue({ kind: 'unanswered' })
+    const tree = await open()
+    expect(texts(tree)).toContain('Not read yet')
+    balance.mockResolvedValue(figure(SYNCED, USDB(5)))
+    const sync = jest.mocked(onAllowanceSync).mock.calls.at(-1)![1] as (sync: AllowanceSync) => void
+    await ReactTestRenderer.act(async () => sync({ state: 'synced', lastSyncedAt: 9 } as AllowanceSync))
+    await settle()
+    expect(texts(tree)).toContain('5.00 USDB')
+    const read = await readAllowanceStore('wallet-a')
+    expect(read.kind === 'present' && read.record.syncedAt).not.toBeNull()
+  })
+
+  test('Activity opens the card activity', async () => {
+    await seenIntro()
+    const tree = await open()
+    ReactTestRenderer.act(() => pressText(tree, 'Activity'))
+    expect(mockNavigate).toHaveBeenCalledWith('AllowanceActivity')
+  })
+})
+
+test('leaving closes account 2 and stops listening', async () => {
+  await seenIntro()
+  const unsubscribe = jest.fn()
+  jest.mocked(onAllowanceSync).mockReturnValue(unsubscribe)
+  const tree = await open()
+  expect(closeAllowanceAccount).not.toHaveBeenCalled()
+  ReactTestRenderer.act(() => tree.unmount())
+  expect(closeAllowanceAccount).toHaveBeenCalledTimes(1)
+  expect(unsubscribe).toHaveBeenCalled()
+})

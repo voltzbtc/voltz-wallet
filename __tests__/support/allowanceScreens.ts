@@ -32,6 +32,8 @@ export function texts(tree: ReactTestRenderer.ReactTestRenderer): string[] {
       return Array.isArray(children) ? children.join('') : typeof children === 'string' ? children : ''
     })
     .filter(text => text.length > 0)
+    // Amounts are grouped and joined to their unit with no-break spaces.
+    .map(text => text.replace(/[\u00a0\u202f]/g, ' '))
 }
 
 /**
