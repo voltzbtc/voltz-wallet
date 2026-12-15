@@ -255,7 +255,8 @@ export const textScale = {
   // leaves it 224pt of a 320pt window.
   wordLeast: 0.7,
   // Where the labels of more than three segments stop growing. Past it every label is wider than its
-  // segment and shrinks by its own measure, which leaves "1S" at twice the size of "1D" beside it.
+  // segment and shrinks by its own measure, which leaves "1S" at twice the size of "1D" beside it. The
+  // words typed on Import stop here too, so the longest one shows whole in its field.
   crowdedMax: 2,
 } as const
 

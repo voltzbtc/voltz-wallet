@@ -180,7 +180,8 @@ and 2 times on Android, and every screen is checked at both.
 - **A glyph inside a shape of fixed size caps its scaling** with `maxFontSizeMultiplier`, from
   `textScale` in `theme.ts`. Keypad digits stop at `keypadMax` (1.4), as the system keypads do, which
   keeps a 24pt digit inside a 44pt key; an avatar's initials are drawn to the disc and stop at
-  `badgeMax` (1). Titles and every other text keep scaling.
+  `badgeMax` (1). The words typed on Import and their numbers stop at `crowdedMax` (2), past which the
+  longest one no longer shows whole in its field. Titles and every other text keep scaling.
 - **A money figure is drawn by `Figure` or `Amount`** (both in `Amount.tsx`), never by another text.
   `Figure` is a `Txt` on one line that shrinks to fit, and it gives way in a row (`flexShrink` 1,
   `minWidth` 0): React Native's default `flexShrink` is 0, so a figure beside a label that keeps its
@@ -241,12 +242,15 @@ and 2 times on Android, and every screen is checked at both.
   button's icon and label row is capped at the button's width, so the label shrinks or wraps inside
   it rather than running past the edge. A half-width button that cannot wrap between
   words takes `singleLine`, so its label shrinks on one line, and a header with a control across from
-  its label wraps, so the control drops under it instead of leaving the screen. A row with a control
+  its label wraps, so the control drops under it instead of leaving the screen. Import's word grid
+  goes to one column, each word across the grid. A row with a control
   beside its text (the received allowance's Cobrar, the balance card's link and actions) stacks the
   control under the text below the same width, across the row, so the text keeps the whole width.
   A group that regroups is drawn with `Regroup` (`components/Regroup.tsx`), which mounts it again on
   each side, since a view kept across a live size change carries its height in the column as its
-  width in the row and pushes the control off the screen.
+  width in the row and pushes the control off the screen. What must stay mounted, as Import's fields
+  with a phrase half typed, turns without it, and then no flex basis may differ between the sides: a
+  cell of the single column takes its row by a `minWidth` of 100% over the basis it has in the pair.
 - **Everything a footer draws above its actions goes inside one `FooterAnswer`**, summary and answer
   together, so the actions stay on screen and in the accessibility tree at every size, and the answer
   to an action is drawn where the person is looking when they tap it, never in the body.
@@ -257,7 +261,7 @@ and 2 times on Android, and every screen is checked at both.
   outside it, and on a second one drawn at the same time. An answer drawn in the body is held by the
   screen's own test, since a source scan cannot tell it from a state of the screen.
 - **A field keeps room for what is typed.** `Field` holds its input to four ems at the size it
-  draws, and a trailing piece that would leave less wraps onto a line of its own inside the box, as
+  draws, the capped one when the caller caps it, and a trailing piece that would leave less wraps onto a line of its own inside the box, as
   the address sheet's domain suffix does at the largest sizes; before, the suffix alone filled the
   box and the typed name had no width. A sheet whose content can pass its cap scrolls inside it (the
   address sheet does), since `Sheet` itself never wraps its children in a scroll.
