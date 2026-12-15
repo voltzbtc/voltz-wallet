@@ -6,7 +6,7 @@ import i18n from '../src/i18n'
 import { MerchantScreen } from '../src/screens/MerchantScreen'
 import { formatSats } from '../src/wallet/amount'
 import { readChargeMode, startChargeMode, noteCharge } from '../src/wallet/merchantMode'
-import { CHARGE_EXPIRY_SECS, newCharge, type ChargeRecord } from '../src/wallet/merchant'
+import { CHARGE_EXPIRY_SECS, MAX_CHARGE_SATS, newCharge, type ChargeRecord } from '../src/wallet/merchant'
 import { fiatToSats } from '../src/wallet/fiat'
 import { textScale } from '../src/theme'
 
@@ -397,6 +397,63 @@ describe('typing and charging (I4)', () => {
     await settle()
     expect(spark.sparkGetFiatRates).toHaveBeenCalledTimes(1)
     expect(has(SATS_7852())).toBe(true)
+  })
+})
+
+// Neither the SDK nor its server refuses an invoice above any amount, so the screen does.
+describe('the most a charge takes', () => {
+  const CHEAP = 100_000
+  const lastCharge = (): { disabled: boolean } =>
+    mockFrames.filter(frame => frame.label === t('merchant.charge')).at(-1)!
+  const approx = (sats: number): string => t('merchant.approxSats', { amount: formatSats(sats) })
+
+  test('a digit past it is refused at a known rate, and what is left is charged', async () => {
+    mockSdk.rates = [CHEAP]
+    await mount()
+    await keys('9', '9', '9', '9', '9', '9', '9')
+    expect(has('R$ 999.999')).toBe(true)
+    expect(has(approx(999_999_000))).toBe(true)
+    expect(lastCharge().disabled).toBe(false)
+    await press(t('merchant.charge'))
+    expect(spark.sparkCreateCharge).toHaveBeenCalledWith(999_999_000)
+  })
+
+  test('an amount typed before the rate keeps its real conversion, and no charge until a digit goes', async () => {
+    mockSdk.live = false
+    let open!: () => void
+    mockSdk.gate = new Promise<void>(resolve => {
+      open = resolve
+    })
+    mockSdk.rates = [CHEAP]
+    await mount()
+    await keys('9', '9', '9', '9', '9', '9', '9')
+    await ReactTestRenderer.act(async () => open())
+    await settle()
+    const sats = fiatToSats(9_999_999, CHEAP)
+    expect(sats).toBeGreaterThan(MAX_CHARGE_SATS)
+    expect(has('R$ 9.999.999')).toBe(true)
+    expect(has(approx(sats))).toBe(true)
+    expect(lastCharge().disabled).toBe(true)
+
+    await ReactTestRenderer.act(async () => {
+      tree!.root.findByProps({ accessibilityLabel: t('common.backspace'), accessibilityRole: 'button' }).props.onPress()
+    })
+    expect(has('R$ 999.999')).toBe(true)
+    expect(lastCharge().disabled).toBe(false)
+  })
+
+  test('the rate read at the press may put the amount past it: nothing is created and the digits stay', async () => {
+    mockSdk.rates = [267_445.65339, CHEAP]
+    await mount()
+    await keys('2', '1', '0', '0', '0', '0', '0')
+    expect(lastCharge().disabled).toBe(false)
+    await press(t('merchant.charge'))
+    expect(spark.sparkCreateCharge).not.toHaveBeenCalled()
+    expect(qr()).toEqual([])
+    expect(has('R$ 2.100.000')).toBe(true)
+    expect(has(approx(fiatToSats(2_100_000, CHEAP)))).toBe(true)
+    expect(has(t('merchant.createFailed'))).toBe(false)
+    expect(lastCharge().disabled).toBe(true)
   })
 })
 

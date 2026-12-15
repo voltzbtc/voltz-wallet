@@ -30,6 +30,7 @@ import {
   msLeft,
   newCharge,
   pressKey,
+  typedSats,
   typedValue,
   unitFraction,
   watchedSince,
@@ -149,6 +150,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
   )
   const rateNow = useRef(rate)
   rateNow.current = rate
+  const knownRate = rate.kind === 'known' ? rate.value : null
   // Digits typed in one unit are another amount in the next, so they count only in the unit they were
   // typed in. Derived in the render, a change of unit draws and charges nothing typed in the same frame
   // that draws the new unit.
@@ -349,7 +351,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
         return
       }
       setEntry(current => ({
-        digits: pressKey(current.unit === unitKey ? current.digits : '', key, unit),
+        digits: pressKey(current.unit === unitKey ? current.digits : '', key, unit, knownRate),
         unit: unitKey,
       }))
       const current = phaseNow.current
@@ -357,7 +359,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
         show({ kind: 'keypad', failed: false })
       }
     },
-    [unit, unitKey, show],
+    [unit, unitKey, knownRate, show],
   )
 
   // A charge of `amount` in `as`, the rate read again for a currency, as every press does, and kept
@@ -574,11 +576,12 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
 
   const creating = phase.kind === 'creating'
   const restoring = phase.kind === 'restoring'
-  const previewSats = unit === null ? null : chargeSats(typed, unit, rate.kind === 'known' ? rate.value : null)
-  // With a rate known, what the press would charge is known too, and an amount that comes to no sat is
-  // not chargeable. Without one yet, the press reads the rate and then decides.
+  // With a rate known, what the press would charge is known too, and an amount that comes to no sat or
+  // passes the most a charge takes is not chargeable. Without one yet, the press reads the rate and then
+  // decides.
   const chargeable =
-    unit !== null && (unit.kind === 'fiat' && rate.kind !== 'known' ? typedValue(typed) > 0 : previewSats !== null)
+    unit !== null &&
+    (unit.kind === 'fiat' && knownRate === null ? typedValue(typed) > 0 : chargeSats(typed, unit, knownRate) !== null)
 
   return (
     <View style={styles.root}>
@@ -616,7 +619,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
           {unit !== null && !restoring && unit.kind === 'fiat' && (
             rate.kind === 'known' ? (
               <Figure role="label" tone="muted" style={styles.centred}>
-                {t('merchant.approxSats', { amount: formatSats(previewSats ?? 0) })}
+                {t('merchant.approxSats', { amount: formatSats(typedSats(typed, unit, knownRate) ?? 0) })}
               </Figure>
             ) : (
               <Skeleton width={LINE_SKELETON} height={font.leading.sm} />

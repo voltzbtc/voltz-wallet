@@ -19,6 +19,12 @@ export const CHARGE_DESCRIPTION = 'Voltz'
 /** Digits before the decimal mark, enough for any sale and short of a figure a double rounds. */
 export const MAX_INTEGER_DIGITS = 9
 
+/**
+ * The most one charge asks for, in sats, whatever unit it was typed in: the largest amount the keypad
+ * types in sats. Neither the SDK nor its server refuses an invoice for more, so the limit is the app's.
+ */
+export const MAX_CHARGE_SATS = 10 ** MAX_INTEGER_DIGITS - 1
+
 /** How long an expired charge is still watched, for a payment that left before the expiry. */
 export const WATCH_AFTER_EXPIRY_MS = 60 * 60 * 1000
 
@@ -39,12 +45,19 @@ export function unitFraction(unit: ChargeUnit): number {
  * The typed amount after one key, kept as digits with at most one '.', never localized, so it parses
  * as it reads. '' is nothing typed. A key that would break the unit's rules leaves it as it was: no
  * second mark, no mark where the unit takes no decimals, no decimal past the unit's places, no integer
- * past MAX_INTEGER_DIGITS, no leading zero.
+ * past MAX_INTEGER_DIGITS, no leading zero, and at a known rate nothing past MAX_CHARGE_SATS. A rate
+ * that moved can leave an amount past that limit, so delete is never refused.
  */
-export function pressKey(typed: string, key: KeypadKey, unit: ChargeUnit): string {
+export function pressKey(typed: string, key: KeypadKey, unit: ChargeUnit, rate: number | null): string {
   if (key === 'del') {
     return typed.slice(0, -1)
   }
+  const next = keyed(typed, key, unit)
+  const sats = typedSats(next, unit, rate)
+  return sats !== null && sats > MAX_CHARGE_SATS ? typed : next
+}
+
+function keyed(typed: string, key: Exclude<KeypadKey, 'del'>, unit: ChargeUnit): string {
   const fraction = unitFraction(unit)
   const mark = typed.indexOf('.')
   if (key === 'decimal') {
@@ -72,20 +85,26 @@ export function typedValue(typed: string): number {
 }
 
 /**
- * What a charge of the typed amount asks for, in sats, or null when it cannot be charged: nothing
- * typed, an amount that rounds to no sat, or a currency amount without a rate. A currency amount is
- * converted at the rate as it stands, with no margin, by the same rounding the rest of the app uses.
+ * The typed amount in sats, or null when nothing converts it: a currency amount without a rate, or
+ * digits that are no whole count of sats. It has no limit, since it is what the screen states beside
+ * the typed amount; chargeSats is what may become an invoice. A currency amount is converted at the rate
+ * as it stands, with no margin, by the same rounding the rest of the app uses.
  */
-export function chargeSats(typed: string, unit: ChargeUnit, rate: number | null): number | null {
+export function typedSats(typed: string, unit: ChargeUnit, rate: number | null): number | null {
   const value = typedValue(typed)
   if (unit.kind === 'sats') {
-    return Number.isSafeInteger(value) && value > 0 ? value : null
+    return Number.isSafeInteger(value) ? value : null
   }
-  if (rate === null || !(rate > 0)) {
-    return null
-  }
-  const sats = fiatToSats(value, rate)
-  return sats > 0 ? sats : null
+  return rate !== null && rate > 0 ? fiatToSats(value, rate) : null
+}
+
+/**
+ * What a charge of the typed amount asks for, in sats, or null when it cannot be charged: nothing
+ * typed, an amount that rounds to no sat or passes MAX_CHARGE_SATS, or a currency amount without a rate.
+ */
+export function chargeSats(typed: string, unit: ChargeUnit, rate: number | null): number | null {
+  const sats = typedSats(typed, unit, rate)
+  return sats !== null && sats > 0 && sats <= MAX_CHARGE_SATS ? sats : null
 }
 
 export type Charge = {
