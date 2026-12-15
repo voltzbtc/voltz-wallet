@@ -9,6 +9,8 @@ import {
   SpendHeldByExit,
   SpendNotNoted,
   StreetCheckNeeded,
+  WalletNotActive,
+  WalletNotConnected,
   sdkWords,
   walletErrorKey,
 } from './errors'
@@ -542,6 +544,22 @@ export function allowanceErrorKey(action: AllowanceAction, cause: unknown): stri
   }
   if (cause instanceof SpendNotNoted) {
     return 'allowance.review.notNoted'
+  }
+  // Only the add and the move send a transfer, and one with no answer may still land, so its words say to
+  // check the balances before trying again.
+  if (cause instanceof AllowanceTransferUnknown) {
+    return 'allowance.move.unknown'
+  }
+  // A create checks that its wallet is the one connected and active before the SDK is asked, and again
+  // after account 2 opens (sparkCreateAllowance, allowanceStillCurrent), so these leave nothing created.
+  // SparkConnectSuperseded is read by name, since spark.ts, which defines it, imports this module.
+  if (
+    action === 'create' &&
+    (cause instanceof WalletNotConnected ||
+      cause instanceof WalletNotActive ||
+      (cause as Error | null)?.name === 'SparkConnectSuperseded')
+  ) {
+    return 'allowance.err.notReady'
   }
   if (cause instanceof StreetCheckNeeded) {
     return walletErrorKey('streetCheck')

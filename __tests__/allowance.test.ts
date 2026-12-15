@@ -54,11 +54,13 @@ import {
   AllowanceIdentityMismatch,
   AllowanceNotReady,
   AllowanceRefused,
+  AllowanceTransferUnknown,
   ChargeInDoubt,
   ReceiveHeldByExit,
   SpendHeldByExit,
   SpendNotNoted,
   StreetCheckNeeded,
+  WalletNotActive,
   WalletNotConnected,
 } from '../src/wallet/errors'
 import { sparkAddressKey } from '../src/wallet/satsfactionWidget'
@@ -649,6 +651,28 @@ describe('the words for an error', () => {
     expect(allowanceErrorKey('create', new SpendHeldByExit('unread'))).toBe('emergencyExit.spendHeldUnread')
     expect(allowanceErrorKey('create', new SpendNotNoted(new Error('disk')))).toBe('allowance.review.notNoted')
     expect(allowanceErrorKey('create', new StreetCheckNeeded('over'))).toBe('errors.streetCheck')
+  })
+
+  // sparkCreateAllowance checks the wallet before the SDK is asked and again once account 2 opens, so
+  // these say nothing was authorized rather than check the list for a create that never went out.
+  test.each([
+    ['another wallet connected', new WalletNotConnected('second')],
+    ['another wallet active', new WalletNotActive('primary')],
+    ['a replaced connection', Object.assign(new Error('spark connect superseded'), { name: 'SparkConnectSuperseded' })],
+  ])('creating: %s is refused before the SDK, so nothing was authorized', (_name, cause) => {
+    expect(allowanceErrorKey('create', cause)).toBe('allowance.err.notReady')
+  })
+
+  test('creating: an error that only shares the words of a replaced connection is still checked', () => {
+    expect(allowanceErrorKey('create', new Error('spark connect superseded'))).toBe('allowance.review.checking')
+  })
+
+  // A transfer with no answer may still land, since a token transfer has no idempotency key (P17).
+  test.each(['create', 'revoke', 'prepare'] as const)('a transfer with no answer says to check the balances (%s)', action => {
+    expect(allowanceErrorKey(action, new AllowanceTransferUnknown('add', null))).toBe('allowance.move.unknown')
+    expect(allowanceErrorKey(action, new AllowanceTransferUnknown('move', new Error('timed out')))).toBe(
+      'allowance.move.unknown',
+    )
   })
 
   test.each([
