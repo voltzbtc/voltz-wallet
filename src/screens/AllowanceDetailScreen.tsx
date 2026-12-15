@@ -17,6 +17,7 @@ import { GradientButton } from '../components/GradientButton'
 import { ConfirmSheet, type ConfirmRequest } from '../components/ConfirmSheet'
 import { dividerBottom, space } from '../theme'
 import { makeStyles } from '../hooks/useTheme'
+import { holdName } from '../i18n/direction'
 import type { RootStackParamList } from '../navigation/RootNavigator'
 import { ALLOWANCE_SYNC_WAIT_MS, sparkListGranted, sparkRevokeAllowance } from '../wallet/spark'
 import {
@@ -156,7 +157,8 @@ export function AllowanceDetailScreen(): React.JSX.Element {
     }, [readName, reread]),
   )
 
-  const shownName = name || shortAddress(view.spenderAddress)
+  // Held for drawing only; the rename field and what it saves take `name`.
+  const shownName = holdName(name || shortAddress(view.spenderAddress))
 
   // One list read after the resolve, given until `deadline`: the status it found, 'absent' when the list
   // no longer carries the id, or 'unread' when it failed, was discarded for a wallet change or had no

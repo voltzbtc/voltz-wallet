@@ -1,5 +1,5 @@
 import React from 'react'
-import { Modal, TextInput } from 'react-native'
+import { I18nManager, Modal, TextInput } from 'react-native'
 import ReactTestRenderer from 'react-test-renderer'
 import RNFS from 'react-native-fs'
 // Rendering in isolation bypasses App.tsx, so i18n must be initialized or t() returns raw keys.
@@ -9,7 +9,7 @@ import { ChunkedAddress } from '../src/components/ChunkedAddress'
 import { ScreenTitle } from '../src/components/ScreenTitle'
 import { UnderLock } from '../src/components/UnderLock'
 import { SparkConnectSuperseded, sparkListGranted, sparkRevokeAllowance } from '../src/wallet/spark'
-import { noteGrantedList, readAllowanceStore } from '../src/wallet/allowanceStore'
+import { noteGrantedList, readAllowanceStore, setAllowanceName } from '../src/wallet/allowanceStore'
 import { usdbFigure, viewToParam } from '../src/wallet/allowanceFormat'
 import { exitHoldOnSigner } from '../src/wallet/exitHold'
 import { AllowanceIdentityMismatch, AllowanceNotReady, WalletNotActive } from '../src/wallet/errors'
@@ -647,6 +647,50 @@ test('a registry that does not answer reads no list, offers no cancel and saves 
   expect(texts(tree)).toContain("Couldn't save the name. Try again.")
   expect((await readAllowanceStore('primary')).kind).toBe('absent')
   expect((await readAllowanceStore('wallet-a')).kind).toBe('absent')
+})
+
+describe('a name in a right-to-left language', () => {
+  let layout: jest.ReplaceProperty<boolean>
+  beforeEach(async () => {
+    await i18n.changeLanguage('he')
+    layout = jest.replaceProperty(I18nManager, 'isRTL', true)
+  })
+  // The screen is still mounted here, so the language change lands inside act.
+  afterEach(async () => {
+    layout.restore()
+    await ReactTestRenderer.act(async () => {
+      await i18n.changeLanguage('en-US')
+    })
+  })
+
+  test('the cancel question holds the address of a payee with no saved name', async () => {
+    const tree = render()
+    await settle()
+    const held = `\u2068${shortAddress(SPENDER)}\u2069`
+    expect(tree.root.findByType(ScreenTitle).props.title).toBe(held)
+    ReactTestRenderer.act(() => pressText(tree, i18n.t('allowance.detail.cancel')))
+    await settle(600)
+    const body = i18n.t('allowance.cancel.body', { name: held })
+    expect(body.split(held)).toHaveLength(2)
+    expect(texts(tree)).toContain(body)
+  })
+
+  // The marks are invisible, so one that reached the field would be saved, and would stay in a paste.
+  test('the rename field and the saved name carry no direction mark', async () => {
+    const marks = /[\u2066-\u2069\u200e\u200f]/
+    await setAllowanceName('wallet-a', 'allowance-1', '2 Irmaos')
+    const tree = render()
+    await settle()
+    expect(tree.root.findByType(ScreenTitle).props.title).toBe('\u20682 Irmaos\u2069')
+    ReactTestRenderer.act(() => pressText(tree, i18n.t('allowance.detail.rename')))
+    expect(tree.root.findAllByType(TextInput)[0].props.value).toBe('2 Irmaos')
+    ReactTestRenderer.act(() => pressText(tree, i18n.t('allowance.detail.save')))
+    await settle()
+    const read = await readAllowanceStore('wallet-a')
+    const saved = read.kind === 'present' ? read.record.names.get('allowance-1') : undefined
+    expect(saved).toBe('2 Irmaos')
+    expect(saved).not.toMatch(marks)
+  })
 })
 
 test('a rename is kept on the device and names the screen', async () => {

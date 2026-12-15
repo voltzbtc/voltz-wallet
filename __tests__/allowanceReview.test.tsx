@@ -1,6 +1,6 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
-import { Dimensions, ScrollView, StyleSheet } from 'react-native'
+import { Dimensions, I18nManager, ScrollView, StyleSheet } from 'react-native'
 import RNFS from 'react-native-fs'
 import i18n from '../src/i18n'
 import { AllowanceReviewScreen } from '../src/screens/AllowanceReviewScreen'
@@ -630,6 +630,21 @@ describe('Autorizar', () => {
     expect(street).toHaveBeenCalledTimes(1)
     expect(list.mock.invocationCallOrder[0]).toBeLessThan(street.mock.invocationCallOrder[0])
     expect(create).toHaveBeenCalledTimes(1)
+  })
+
+  // The held name is drawn and only drawn, since its marks are invisible and would be kept with it.
+  test('in a right-to-left layout the payee is drawn held and saved as typed', async () => {
+    const layout = jest.replaceProperty(I18nManager, 'isRTL', true)
+    try {
+      const tree = await render()
+      expect(texts(tree)).toContain('\u2068Aluguel\u2069')
+      await authorize(tree)
+      expect(create).toHaveBeenCalledWith('wallet-a', draftOf())
+      const stored = await readAllowanceStore('wallet-a')
+      expect(stored.kind === 'present' && stored.record.names.get('new-1')).toBe('Aluguel')
+    } finally {
+      layout.restore()
+    }
   })
 
   test('after a biometric that does not confirm, Autorizar can go again', async () => {

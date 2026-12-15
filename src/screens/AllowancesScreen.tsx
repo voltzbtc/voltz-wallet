@@ -20,6 +20,7 @@ import { ReceivedAllowances } from '../components/ReceivedAllowances'
 import { SegmentedControl } from '../components/SegmentedControl'
 import { space, stackedFooter } from '../theme'
 import { makeStyles } from '../hooks/useTheme'
+import { holdName } from '../i18n/direction'
 import type { RootStackParamList } from '../navigation/RootNavigator'
 import {
   ALLOWANCE_SYNC_WAIT_MS,
@@ -454,7 +455,7 @@ export function AllowancesScreen(): React.JSX.Element {
           (notices ?? []).map(notice => (
             <Notice key={notice.id}>
               <Txt role="body">
-                {t('allowance.notice.used', { name: notice.name, amount: usdbFigure(notice.amount) })}
+                {t('allowance.notice.used', { name: holdName(notice.name), amount: usdbFigure(notice.amount) })}
               </Txt>
             </Notice>
           ))}
@@ -493,7 +494,7 @@ export function AllowancesScreen(): React.JSX.Element {
               <AllowanceRow
                 key={view.id}
                 view={view}
-                name={names.get(view.id) || shortAddress(view.spenderAddress)}
+                name={holdName(names.get(view.id) || shortAddress(view.spenderAddress))}
                 until={formatDate(Number(view.expiryTime), prefs)}
                 revoking={revoking.has(view.id)}
                 divider={i < shown.length - 1}

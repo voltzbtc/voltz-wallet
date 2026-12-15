@@ -15,6 +15,7 @@ import { SuccessMark } from '../components/SuccessMark'
 import { Txt } from '../components/Txt'
 import { space, stackedFooter } from '../theme'
 import { makeStyles } from '../hooks/useTheme'
+import { holdName } from '../i18n/direction'
 import type { RootStackParamList } from '../navigation/RootNavigator'
 import {
   ALLOWANCE_SYNC_WAIT_MS,
@@ -237,7 +238,7 @@ export function AllowanceChargeScreen(): React.JSX.Element {
   const read = text.trim().length > 0 ? parseAllowanceAmount(text) : null
   const units = read !== null && 'units' in read ? read.units : null
   const overMax = units !== null && max !== null && units > max
-  const shownName = name || shortAddress(view.ownerAddress)
+  const shownName = holdName(name || shortAddress(view.ownerAddress))
   const errorArgs = {
     max: view.maxPerPayment === null ? '' : usdbFigure(view.maxPerPayment),
     remaining: usdbFigure(remainingOf(view) ?? 0n),

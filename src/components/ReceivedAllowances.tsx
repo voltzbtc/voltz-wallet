@@ -14,6 +14,7 @@ import { ConfirmSheet, type ConfirmRequest } from './ConfirmSheet'
 import { ReceivedAllowanceRow, type ReceivedRowBlock, type ReceivedRowOutcome } from './ReceivedAllowanceRow'
 import { space } from '../theme'
 import { makeStyles, useColors } from '../hooks/useTheme'
+import { holdName } from '../i18n/direction'
 import {
   ALLOWANCE_SYNC_WAIT_MS,
   sparkListGrantedToMe,
@@ -363,7 +364,7 @@ export function ReceivedAllowances({ walletId, onCharge, onHistory }: Props): Re
               <ReceivedAllowanceRow
                 key={view.id}
                 view={view}
-                name={names.get(view.id) || shortAddress(view.ownerAddress)}
+                name={holdName(names.get(view.id) || shortAddress(view.ownerAddress))}
                 until={formatDate(Number(view.expiryTime), prefs)}
                 divider={i < shown.length - 1}
                 chargeable={chargeable}

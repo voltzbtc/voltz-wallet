@@ -19,6 +19,7 @@ import { dividerBottom, space, stackedFooter } from '../theme'
 import { makeStyles, useColors } from '../hooks/useTheme'
 import { StreetCaption, streetOptionsFor, useStreetAsk } from '../hooks/useStreetReview'
 import { STREET_NOT_AUTHORIZED, useStreetBiometry } from '../hooks/useStreetBiometry'
+import { holdName } from '../i18n/direction'
 import type { RootStackParamList } from '../navigation/RootNavigator'
 import {
   CREATE_REREADS,
@@ -309,7 +310,8 @@ export function AllowanceReviewScreen(): React.JSX.Element {
     }
   }
 
-  const name = draft.name || shortAddress(draft.spenderAddress)
+  // Held for drawing only; what is saved is `draft.name`.
+  const name = holdName(draft.name || shortAddress(draft.spenderAddress))
   const prefs = deviceDateTimePrefs()
   const line = reviewKey(run)
   const working = run.step === 'creating' || run.step === 'checking' || run.step === 'toppingUp'
