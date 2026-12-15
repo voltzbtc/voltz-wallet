@@ -1,7 +1,7 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
 import { Dimensions, StyleSheet, Text as NativeText } from 'react-native'
-import { MenuFit, MenuRow } from '../src/components/MenuRow'
+import { MenuRow } from '../src/components/MenuRow'
 import { TabIcon } from '../src/components/TabIcon'
 import { Text } from '../src/components/Text'
 import { space } from '../src/theme'
@@ -118,42 +118,5 @@ describe('a row across the stacking width', () => {
     expect(own.props.wholeWords).toBeFalsy()
     expect(native.props.numberOfLines).toBe(1)
     expect(native.props.ellipsizeMode).toBe('middle')
-  })
-})
-
-// A label that shrinks for a long word would leave the row beside it at a larger size, which reads as
-// the lesser choice, so the rows of a list inside MenuFit share the smallest size any came down to.
-describe('rows that share one size', () => {
-  const draw = async (shared: boolean) => {
-    const rows = (
-      <>
-        <MenuRow label="Recovery phrase" />
-        <MenuRow label="Support" />
-      </>
-    )
-    let tree!: ReactTestRenderer.ReactTestRenderer
-    await ReactTestRenderer.act(async () => {
-      tree = ReactTestRenderer.create(shared ? <MenuFit>{rows}</MenuFit> : rows)
-    })
-    const label = (text: string) => tree.root.findAllByType(Text).find(node => node.props.children === text)!
-    return { tree, label }
-  }
-
-  test('a size one label came down to is the most every other label in the list is drawn at', async () => {
-    const { label } = await draw(true)
-    expect(label('Support').props.fitAt).toBeUndefined()
-    await ReactTestRenderer.act(async () => label('Recovery phrase').props.onFit(1.6))
-    expect(label('Support').props.fitAt).toBe(1.6)
-    // Only down, so a label that came down less leaves the size where it is.
-    await ReactTestRenderer.act(async () => label('Support').props.onFit(2.4))
-    expect(label('Support').props.fitAt).toBe(1.6)
-    await ReactTestRenderer.act(async () => label('Support').props.onFit(1.2))
-    expect(label('Recovery phrase').props.fitAt).toBe(1.2)
-  })
-
-  test('a row outside one keeps its own size', async () => {
-    const { label } = await draw(false)
-    expect(label('Support').props.onFit).toBeUndefined()
-    expect(label('Support').props.fitAt).toBeUndefined()
   })
 })

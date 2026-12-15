@@ -13,7 +13,7 @@ import { languageLabel } from '../i18n/languages'
 import { GiftsSheet } from '../components/GiftsSheet'
 import { APPEARANCE_LABEL } from '../screens/AppearanceScreen'
 import { useAppearancePref, useColors } from '../hooks/useTheme'
-import { MenuFit, MenuRow } from '../components/MenuRow'
+import { MenuRow } from '../components/MenuRow'
 import { TabIcon } from '../components/TabIcon'
 import { emergencyExitLive } from '../wallet/emergencyExit'
 import { allowancesLive } from '../wallet/allowance'
@@ -207,7 +207,6 @@ export function DrawerContent(props: DrawerContentComponentProps): React.JSX.Ele
         </Touch>
 
         {/* Recovery first, as the most safety-critical row in a non-custodial wallet. */}
-        <MenuFit>
         <View>
           <MenuRow
             bleed
@@ -309,7 +308,6 @@ export function DrawerContent(props: DrawerContentComponentProps): React.JSX.Ele
             onPress={() => openRow('Legal')}
           />
         </View>
-        </MenuFit>
       </View>
 
       <Txt role="caption" tone="muted" style={styles.version}>

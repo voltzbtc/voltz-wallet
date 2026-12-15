@@ -168,6 +168,9 @@ export function AddAssetScreen(): React.JSX.Element {
   // The list shows a token by name and ticker only, so a fake under a known name would pass for it.
   const lookalike = status === 'resolved' && token ? lookalikeOf(token) : undefined
 
+  // Exactly when GradientButton conceals it, disabled and not loading, unless there is an answer to show.
+  const concealed = status !== 'resolved' && !busy && !addFailed
+
   return (
     <Screen
       scroll
@@ -175,11 +178,11 @@ export function AddAssetScreen(): React.JSX.Element {
       layout="padded"
       contentStyle={styles.container}
       footer={
-        // Concealed exactly when GradientButton conceals it, disabled and not loading, unless there is
-        // an answer to show. Where the label wraps, its band is two lines of padding and text, so a
-        // concealed action leaves the screen instead of holding it empty.
-        !sideBySide && status !== 'resolved' && !busy && !addFailed ? null : (
-          <FooterAction concealed={status !== 'resolved' && !busy && !addFailed}>
+        <FooterAction concealed={concealed}>
+          {/* Where the label wraps, a concealed action would hold a band of two lines empty, so its box
+              leaves. The footer itself stays, since Screen draws another tree without one and the field
+              would lose its focus and the scroll its place. */}
+          {!sideBySide && concealed ? null : (
             <View style={styles.footer}>
               {addFailed && (
                 <FooterAnswer>
@@ -193,8 +196,8 @@ export function AddAssetScreen(): React.JSX.Element {
                 disabled={status !== 'resolved'}
               />
             </View>
-          </FooterAction>
-        )
+          )}
+        </FooterAction>
       }>
       <Txt role="caption" tone="muted">
         {t('addAsset.intro')}

@@ -512,4 +512,21 @@ describe('at the largest text size', () => {
     setScale(1)
     expect((await render()).root.findAll(n => n.props.label === i18n.t('addAsset.add'))).not.toHaveLength(0)
   })
+
+  // A field drawn anew loses its focus and its keyboard, and the screen its scroll.
+  it.each([1, 3.571])('at %s keeps the field while the Add button comes and goes', async scale => {
+    setScale(scale)
+    jest.mocked(sparkResolveToken).mockResolvedValue(OTHER)
+    const tree = await render()
+    const field = tree.root.findByType(TextInput).instance
+    // Compared here and not by the matcher, which prints both instances when they differ and runs out of
+    // memory on them.
+    const kept = () => tree.root.findByType(TextInput).instance === field
+    expect(Boolean(field)).toBe(true)
+    await type(tree, OTHER.identifier)
+    expect(addButton(tree).props.disabled).toBe(false)
+    expect(kept()).toBe(true)
+    await type(tree, 'nope')
+    expect(kept()).toBe(true)
+  })
 })
