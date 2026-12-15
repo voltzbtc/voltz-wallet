@@ -21,7 +21,7 @@ import { getActiveWalletId } from '../src/wallet/walletRegistry'
 import { readAllowanceStore } from '../src/wallet/allowanceStore'
 import { draftToParam, usdbFigure, viewFromParam } from '../src/wallet/allowanceFormat'
 import { ALLOWANCE_TOKEN, expiryFor, type AllowanceDraft, type AllowanceView } from '../src/wallet/allowance'
-import { AllowanceTransferUnknown, SpendHeldByExit } from '../src/wallet/errors'
+import { AllowanceNotReady, AllowanceTransferUnknown, SpendHeldByExit } from '../src/wallet/errors'
 import { OTHER_ADDRESS, USDB, pressText, settle, texts, viewOf } from './support/allowanceScreens'
 
 // T4, the review and its one Autorizar. The line on how the total can go always shows (I3, M3); offline
@@ -106,6 +106,8 @@ const mainHolding = (usdb: bigint, sync: 'synced' | 'waiting' | 'stale' = 'synce
     { identifier: ALLOWANCE_TOKEN.identifier, ticker: 'USDB', name: 'USDB', decimals: 6, balanceBaseUnits: Number(usdb) },
   ],
 })
+
+const F0_STATUS = 'SparkSdkError: Service error: service connection error: Connection error: status: InvalidArgument, message: '
 
 const synced = (usdb: bigint) => ({
   kind: 'read' as const,
@@ -328,6 +330,11 @@ describe('Autorizar', () => {
   test.each([
     ['an exit', new SpendHeldByExit('exit'), 'allowance.review.exitHeld'],
     ['the network', { tag: 'InvalidInput', inner: ['bad spender'], message: 'bad spender' }, 'allowance.review.refused'],
+    // Account 2's public mode not confirmed in this opening refuses before the SDK is asked (I20).
+    ['account 2 not ready', new AllowanceNotReady('settings'), 'allowance.err.notReady'],
+    // The operator's words for a phone clock behind and ahead, as F0 measured them (I8, P9).
+    ['a clock behind', new Error(`${F0_STATUS}"timestamp 1797273467678 is too old (oldest allowed: 1797273528202)"`), 'allowance.err.clock'],
+    ['a clock ahead', new Error(`${F0_STATUS}"timestamp 1797273957806 is too far in the future (max allowed: 1797273657971)"`), 'allowance.err.clock'],
   ])('a create refused by %s says so, starts no add, and Autorizar can go again (M8)', async (_label, cause, key) => {
     create.mockRejectedValueOnce(cause)
     const tree = await render()

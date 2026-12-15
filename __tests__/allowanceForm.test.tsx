@@ -254,6 +254,20 @@ describe('T3 says what is wrong with the address and the amounts', () => {
     expect(reviewButton(tree).props.disabled).toBe(true)
   })
 
+  test.each([
+    ['0,1', 100_000n],
+    ['1234567,123456', 1_234_567_123_456n],
+  ])('a total typed with a comma as %s reaches the review exact, in base units (I6)', async (typed, units) => {
+    const tree = await render()
+    await fill(tree, OTHER_ADDRESS, typed)
+    await answer(OWN_ANSWER)
+    expect(reviewButton(tree).props.disabled).toBe(false)
+    await pressReview(tree)
+    const draft = draftFromParam(mockNavigate.mock.calls[0][1].draft)
+    expect(draft.maxTotal).toBe(units)
+    expect(draft.maxPerPayment).toBe(units)
+  })
+
   test('the per-charge limit starts equal to the total, and once changed cannot pass it', async () => {
     const tree = await render()
     await fill(tree)
