@@ -12,6 +12,7 @@ import { Skeleton } from '../components/Skeleton'
 import { Txt } from '../components/Txt'
 import { ErrorBox } from '../components/ErrorBox'
 import { Notice } from '../components/Notice'
+import { ChunkedAddress } from '../components/ChunkedAddress'
 import { GradientButton } from '../components/GradientButton'
 import { TabIcon } from '../components/TabIcon'
 import { dividerBottom, space } from '../theme'
@@ -313,15 +314,15 @@ export function AllowanceReviewScreen(): React.JSX.Element {
       <View style={styles.body}>
         <Card padding="none" style={styles.rows}>
           <FigureRow label={t('allowance.review.who')} style={[styles.line, styles.divider]}>
-            <View style={styles.who}>
-              <Txt role="bodyStrong">{name}</Txt>
-              {draft.name.length > 0 && (
-                <Txt role="caption" tone="muted">
-                  {shortAddress(draft.spenderAddress)}
-                </Txt>
-              )}
-            </View>
+            <Txt role="bodyStrong">{name}</Txt>
           </FigureRow>
+          {/* A named payee shows its address on a row of its own (Figma B4); an unnamed one is already
+              named by its address above. */}
+          {draft.name.length > 0 && (
+            <View style={[styles.line, styles.divider]}>
+              <ChunkedAddress value={draft.spenderAddress} chunked={false} />
+            </View>
+          )}
           <FigureRow label={t('allowance.form.total')} style={[styles.line, styles.divider]}>
             <Txt role="bodyStrong">{usdbFigure(draft.maxTotal)}</Txt>
           </FigureRow>
@@ -335,13 +336,15 @@ export function AllowanceReviewScreen(): React.JSX.Element {
             <Txt role="bodyStrong">{t('allowance.balance.title')}</Txt>
           </FigureRow>
         </Card>
-        <Txt role="body">
-          {t(reviewLineKey(draft), {
-            name,
-            total: usdbFigure(draft.maxTotal),
-            per: usdbFigure(draft.maxPerPayment),
-          })}
-        </Txt>
+        <Notice tone="warning">
+          <Txt role="caption">
+            {t(reviewLineKey(draft), {
+              name,
+              total: usdbFigure(draft.maxTotal),
+              per: usdbFigure(draft.maxPerPayment),
+            })}
+          </Txt>
+        </Notice>
         {offer.kind === 'loading' && (
           <Card style={styles.topUp}>
             <Skeleton width="80%" height={16} />
@@ -392,7 +395,6 @@ const useStyles = makeStyles(colors => ({
   rows: { paddingHorizontal: space.md },
   line: { paddingVertical: space.md },
   divider: dividerBottom(colors),
-  who: { alignItems: 'flex-end', gap: space.xs },
   topUp: { gap: space.sm },
   toggleRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   toggleLabel: { flex: 1 },

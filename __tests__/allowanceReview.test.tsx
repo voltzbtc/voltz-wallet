@@ -4,6 +4,8 @@ import RNFS from 'react-native-fs'
 import i18n from '../src/i18n'
 import { AllowanceReviewScreen } from '../src/screens/AllowanceReviewScreen'
 import { GradientButton } from '../src/components/GradientButton'
+import { ChunkedAddress } from '../src/components/ChunkedAddress'
+import { Notice } from '../src/components/Notice'
 import { Skeleton } from '../src/components/Skeleton'
 import { Toggle } from '../src/components/Toggle'
 import { UnderLock } from '../src/components/UnderLock'
@@ -171,6 +173,23 @@ describe('T4 shows what is authorized', () => {
     expect(shown).toContain(
       t('allowance.review.noInterval', { name: 'Aluguel', total: figure(USDB(100)), per: figure(USDB(10)) }),
     )
+  })
+
+  test('the line on how the total can go is a warning, and a named payee shows its address on its own row (Figma B4)', async () => {
+    const tree = await render()
+    const [notice] = tree.root.findAllByType(Notice)
+    const line = t('allowance.review.noInterval', { name: 'Aluguel', total: figure(USDB(100)), per: figure(USDB(10)) })
+    expect(notice.props.tone).toBe('warning')
+    const said = (node: ReactTestRenderer.ReactTestInstance) =>
+      typeof node.props.children === 'string' && node.props.children.replace(/[\u00a0\u202f]/g, ' ') === line
+    expect(notice.findAll(said).length).toBeGreaterThan(0)
+    expect(tree.root.findByType(ChunkedAddress).props).toMatchObject({ value: OTHER_ADDRESS, chunked: false })
+  })
+
+  test('an unnamed payee is named by its address once', async () => {
+    mockRoute.params = { draft: draftToParam(draftOf({ name: '' })) }
+    const tree = await render()
+    expect(tree.root.findAllByType(ChunkedAddress)).toHaveLength(0)
   })
 
   test('a per-charge limit equal to the total says the whole of it can go in one charge', async () => {
