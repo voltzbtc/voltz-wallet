@@ -149,7 +149,7 @@ function RailOptions({
   ]
   return (
     <Sheet visible={visible} onClose={onClose} closeLabel={t('common.close')}>
-      <Txt role="subheading">{t('receive.moreOptions')}</Txt>
+      <Txt role="subheading" wholeWords unspacedWraps>{t('receive.moreOptions')}</Txt>
       <View>
         {rows
           .filter(row => row.value !== 'lightning' || rail !== 'lightning')
@@ -940,7 +940,7 @@ export function ReceiveSpark({
       )}
 
       <Sheet visible={alertsOffer && alertsOpen} onClose={() => setAlertsOpen(false)} closeLabel={t('common.close')}>
-        <Txt role="subheading">{t('receive.pushPromptTitle')}</Txt>
+        <Txt role="subheading" wholeWords unspacedWraps>{t('receive.pushPromptTitle')}</Txt>
         <Txt role="caption" tone="muted">
           {t('receive.pushPromptBody')}
         </Txt>

@@ -185,7 +185,7 @@ export function DrawerContent(props: DrawerContentComponentProps): React.JSX.Ele
           <View style={styles.identityText}>
             {display ? (
               <>
-                <Txt role="subheading" wholeWords>
+                <Txt role="subheading" wholeWords unspacedWraps>
                   {display.name}
                 </Txt>
                 {fingerprint && (

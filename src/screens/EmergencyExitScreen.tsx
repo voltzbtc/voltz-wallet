@@ -158,7 +158,12 @@ function Titled({
 }): React.JSX.Element {
   return (
     <View style={styles.titled}>
-      <Txt role="subheading" accessibilityRole="header" style={centered && styles.centered}>
+      <Txt
+        role="subheading"
+        accessibilityRole="header"
+        wholeWords
+        unspacedWraps
+        style={centered && styles.centered}>
         {title}
       </Txt>
       {children}

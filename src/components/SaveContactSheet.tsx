@@ -56,7 +56,7 @@ export function SaveContactSheet({
 
   return (
     <Sheet visible onClose={leave} closeLabel={t('contacts.close')} keyboard>
-      <Txt role="subheading">{t('send.saveContactTitle')}</Txt>
+      <Txt role="subheading" wholeWords unspacedWraps>{t('send.saveContactTitle')}</Txt>
       <Txt role="caption" tone="muted" lines={1}>
         {address}
       </Txt>

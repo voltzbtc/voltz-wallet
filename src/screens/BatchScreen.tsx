@@ -940,7 +940,7 @@ export function BatchScreen(): React.JSX.Element {
         closeLabel={t('common.close')}
         keyboard>
         <View style={styles.sheet}>
-          <Txt role="subheading">{t('batch.addPerson')}</Txt>
+          <Txt role="subheading" wholeWords unspacedWraps>{t('batch.addPerson')}</Txt>
           <View style={styles.fields}>
             <Field
               label={t('batch.address')}

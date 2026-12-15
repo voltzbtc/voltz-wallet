@@ -76,7 +76,7 @@ export function ConfirmBody({
     // Brings the scrolling body itself, since it takes the place of another sheet's content. The sheet
     // around it is an `ownScroll` one.
     <SheetBody>
-      <Txt role="subheading">{request.title}</Txt>
+      <Txt role="subheading" wholeWords unspacedWraps>{request.title}</Txt>
       {request.pending ? (
         // Three lines of text, so a short answer lands without the sheet jumping.
         <View style={styles.pending}>

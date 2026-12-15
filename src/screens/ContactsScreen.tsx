@@ -343,7 +343,7 @@ export function ContactsScreen(): React.JSX.Element {
           <ConfirmBody request={asking} onClose={() => setAsking(null)} />
         ) : (
           <SheetBody>
-            <Txt role="subheading">
+            <Txt role="subheading" wholeWords unspacedWraps>
               {editing === 'new' ? t('contacts.newTitle') : t('contacts.editTitle')}
             </Txt>
             <Field

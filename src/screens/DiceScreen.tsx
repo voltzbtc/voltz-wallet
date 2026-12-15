@@ -168,7 +168,7 @@ export function DiceScreen({ onGenerated, onBack, initial, headerTitled = false 
             </Txt>
           </Touch>
         </View>
-        <Txt role="subheading" tone={enough ? 'default' : 'muted'}>
+        <Txt role="subheading" tone={enough ? 'default' : 'muted'} wholeWords unspacedWraps>
           {t('dice.progress', { count: rolls.length, min })}
         </Txt>
         <View {...hiddenFromReaders(noRolls)}>

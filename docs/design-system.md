@@ -210,7 +210,7 @@ and 2 times on Android, and every screen is checked at both.
   layouts apart by size and multiplier but not by that cap (`TextMeasureCache.h`), so a cap alone
   draws the smaller glyphs in the box measured for the larger ones, measured on the simulator as a
   two-line label in a row three lines tall. Menu rows, History and the asset activity, the
-  detail rows and the wrapping button labels use it; an address or a hash never does, since it fits
+  detail rows, the wrapping button labels and every sheet's title use it; an address or a hash never does, since it fits
   only by breaking. A `ScreenTitle` keeps its words whole on its own, and one whose title is an
   address or another identifier passes `identifier` so that only that title may break anywhere. Thai,
   Chinese and Japanese titles wrap where the system breaks them, at full size, since they are written

@@ -62,7 +62,7 @@ export function GiftsSheet({ visible, onClose }: Props): React.JSX.Element {
 
   return (
     <Sheet visible={visible} onClose={close} closeLabel={t('common.cancel')}>
-      <Txt role="subheading">{t('gifts.title')}</Txt>
+      <Txt role="subheading" wholeWords unspacedWraps>{t('gifts.title')}</Txt>
       <Txt role="body" tone="muted">
         {t('gifts.body')}
       </Txt>

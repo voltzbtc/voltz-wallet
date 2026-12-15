@@ -97,7 +97,7 @@ export function WalletPickerSheet({
         <ConfirmBody request={asking} onClose={onClose} />
       ) : (
         <SheetBody>
-          <Txt role="subheading">{title}</Txt>
+          <Txt role="subheading" wholeWords unspacedWraps>{title}</Txt>
           {choices === null ? (
             <RowsSkeleton />
           ) : choices === 'failed' ? (
