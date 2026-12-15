@@ -21,9 +21,14 @@ import {
 import * as allowanceStore from '../src/wallet/allowanceStore'
 import { exitHoldOnSigner } from '../src/wallet/exitHold'
 import { GradientButton } from '../src/components/GradientButton'
+import { WalletNotConnected } from '../src/wallet/errors'
+import { NOW_RETRIES } from '../src/wallet/allowanceRead'
 import type { AllowanceSync } from '../src/wallet/spark'
-import type { AllowanceBalance, AllowanceView } from '../src/wallet/allowance'
+import type { AllowanceBalance, AllowanceView, RevokeAnswer } from '../src/wallet/allowance'
 import { pressText, settle, texts, USDB, viewOf } from './support/allowanceScreens'
+import { formatDate } from '../src/wallet/history'
+import { deviceDateTimePrefs } from '../src/wallet/deviceLocale'
+import { getActiveWalletId } from '../src/wallet/walletRegistry'
 
 // T1 and T2, the payer's list. The intro shows on a first open and is kept as seen only on Got it; the
 // used notice shows once per opening, and the amounts it compared are saved once the list is drawn, so
@@ -59,6 +64,8 @@ jest.mock('@react-navigation/native', () => {
   }
 })
 
+// The module object the screens read, which a namespace import would copy.
+const spark = jest.requireMock('../src/wallet/spark') as typeof import('../src/wallet/spark')
 const list = jest.mocked(sparkListGranted)
 const balance = jest.mocked(sparkAllowanceBalance)
 
@@ -120,6 +127,29 @@ async function tell(state: AllowanceSync['state']): Promise<void> {
 async function seenIntro(): Promise<void> {
   await noteAllowanceIntroSeen('wallet-a')
 }
+
+// F3 r1 item 109: a registry that cannot be read names no wallet, so T2 reads and writes nothing (I15).
+describe('the wallet', () => {
+  test('a registry that does not answer reads no wallet, and a retry that it answers opens the list', async () => {
+    await seenIntro()
+    const read = jest.spyOn(allowanceStore, 'readAllowanceStore')
+    jest.mocked(getActiveWalletId).mockRejectedValueOnce(new Error('registry unreadable'))
+    try {
+      const tree = await open()
+      expect(texts(tree)).toContain(NOT_READ)
+      expect(texts(tree)).not.toContain(INTRO_OK)
+      expect(read).not.toHaveBeenCalled()
+      expect(list).not.toHaveBeenCalled()
+      ReactTestRenderer.act(() => pressText(tree, 'Try again'))
+      await settle()
+      expect(read).toHaveBeenCalledWith('wallet-a')
+      expect(list).toHaveBeenCalledWith('wallet-a')
+      expect(texts(tree)).not.toContain(NOT_READ)
+    } finally {
+      read.mockRestore()
+    }
+  })
+})
 
 describe('the intro (T1)', () => {
   test('shows on a first open, reads nothing of account 2, and Got it keeps it as seen and shows the list', async () => {
@@ -255,13 +285,15 @@ describe('the list', () => {
     await seenIntro()
     let answer!: (value: { allowances: AllowanceView[]; complete: boolean }) => void
     list.mockImplementation(() => new Promise(resolve => (answer = resolve)))
+    const readAt = Date.now()
     const tree = await open()
     expect(tree.root.findAllByType(Skeleton).length).toBeGreaterThanOrEqual(3)
     await ReactTestRenderer.act(async () => answer({ allowances: granted, complete: true }))
     await settle()
     expect(texts(tree)).toContain('Used 2.10 of 21.00 USDB')
     ReactTestRenderer.act(() => pressText(tree, 'spark1…q7q8f3um'))
-    expect(mockNavigate).toHaveBeenCalledWith('AllowanceDetail', expect.objectContaining({ view: expect.any(Object) }))
+    // T5 dates the figures it keeps by when this list's read started (F3 r1 item 91).
+    expect(mockNavigate).toHaveBeenCalledWith('AllowanceDetail', { view: expect.any(Object), readAt })
   })
 
   test('a list that fails with nothing kept says so and offers to try again', async () => {
@@ -297,6 +329,30 @@ describe('the list', () => {
     expect(texts(tree)).not.toContain('No authorizations yet.')
   })
 
+  // F3 r1 item 92: a reread that does not bring the whole list never swaps the one on screen for an older one.
+  test('an incomplete reread keeps the list this opening shows, not the one kept before it', async () => {
+    await seenIntro()
+    await noteGrantedList('wallet-a', { allowances: [viewOf({ id: 'kept', spentAmount: USDB(5) })], complete: true }, Date.UTC(2026, 11, 1))
+    const tree = await open()
+    expect(texts(tree)).toContain('Used 2.10 of 21.00 USDB')
+    list.mockResolvedValue({ allowances: [], complete: false })
+    await tell('waiting')
+    expect(texts(tree)).toContain('Used 2.10 of 21.00 USDB')
+    expect(texts(tree)).not.toContain('Used 5.00 of 21.00 USDB')
+    expect(texts(tree).some(text => text.startsWith('Not updated'))).toBe(true)
+  })
+
+  test('a reread that fails dates the list it keeps by when that list was read', async () => {
+    await seenIntro()
+    const readAt = Date.now()
+    const tree = await open()
+    jest.setSystemTime(readAt + 3 * 86_400_000)
+    list.mockRejectedValue({ tag: 'NetworkError', inner: ['down'], message: 'down' })
+    await tell('waiting')
+    const caption = i18n.t('allowance.list.notUpdated', { date: formatDate(readAt / 1000, deviceDateTimePrefs()) })
+    expect(texts(tree)).toContain(caption.replace(/[\u00a0\u202f]/g, ' '))
+  })
+
   test('a network without the feature says so over the kept list', async () => {
     await seenIntro()
     await noteGrantedList('wallet-a', { allowances: [viewOf({ id: 'kept' })], complete: true }, Date.UTC(2026, 11, 1))
@@ -311,6 +367,68 @@ describe('the list', () => {
     granted = []
     const tree = await open()
     expect(texts(tree)).toContain('No authorizations yet.')
+  })
+})
+
+// F3 r1 item 93: leaving T5 while its cancel is out keeps the row saying so on T2.
+describe('a cancel T5 left out', () => {
+  afterEach(() => {
+    jest.restoreAllMocks()
+  })
+
+  test('shows its row cancelling until it answers, then reads the list again', async () => {
+    await seenIntro()
+    let answer!: (value: RevokeAnswer) => void
+    const out = new Promise<RevokeAnswer>(resolve => (answer = resolve))
+    jest.spyOn(spark, 'sparkRevokesInFlight').mockReturnValue(new Map([['allowance-1', out]]))
+    const tree = await open()
+    expect(texts(tree)).toContain('Cancelling')
+    granted = [viewOf({ status: 'revoked' })]
+    const reads = list.mock.calls.length
+    await ReactTestRenderer.act(async () => answer({ outcome: 'resolved' }))
+    await settle()
+    expect(list).toHaveBeenCalledTimes(reads + 1)
+    expect(texts(tree)).not.toContain('Cancelling')
+    expect(texts(tree)).toContain('Cancelled')
+  })
+
+  test('says nothing of a cancel for another authorization', async () => {
+    await seenIntro()
+    jest.spyOn(spark, 'sparkRevokesInFlight').mockReturnValue(new Map([['another', new Promise(() => {})]]))
+    const tree = await open()
+    expect(texts(tree)).not.toContain('Cancelling')
+    expect(texts(tree)).toContain('Active')
+  })
+})
+
+// F5 r1 item 124: a refusal that keeps naming the connected wallet as not connected never spins.
+describe('a read refused again and again for the connected wallet', () => {
+  const stillNotConnected = new WalletNotConnected('wallet-a')
+
+  beforeEach(() => {
+    jest.spyOn(spark, 'sparkConnectedWalletId').mockReturnValue('wallet-a')
+  })
+
+  afterEach(() => {
+    jest.restoreAllMocks()
+  })
+
+  test('the list is made again only so many times in a row, then says it could not be read', async () => {
+    await seenIntro()
+    list.mockRejectedValue(stillNotConnected)
+    const tree = await open()
+    expect(list).toHaveBeenCalledTimes(1 + NOW_RETRIES)
+    expect(texts(tree)).toContain(NOT_READ)
+  })
+
+  test('the received list is made again only so many times in a row, then says it could not be read', async () => {
+    await seenIntro()
+    const toMe = jest.spyOn(spark, 'sparkListGrantedToMe').mockRejectedValue(stillNotConnected)
+    const tree = await open()
+    ReactTestRenderer.act(() => pressText(tree, 'Authorized you'))
+    await settle()
+    expect(toMe).toHaveBeenCalledTimes(1 + NOW_RETRIES)
+    expect(texts(tree)).toContain(NOT_READ)
   })
 })
 

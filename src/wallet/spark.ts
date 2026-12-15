@@ -155,6 +155,7 @@ import {
   BatchNotReady,
   BatchOutcomeUnknown,
   ChargeInDoubt,
+  ChargeNotPrepared,
   ReceiveHeldByExit,
   SparkNameReadTimeout,
   SpendHeldByExit,
@@ -1110,6 +1111,26 @@ async function sending<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 
+// As sending, but the count is held at most `ms`, since a native call that never answers would keep every
+// background reconnect off for good. Only for a call whose late landing is harmless, as a revoke.
+async function sendingAtMost<T>(ms: number, work: () => Promise<T>): Promise<T> {
+  sendsInFlight += 1
+  let held = true
+  const release = () => {
+    if (held) {
+      held = false
+      sendsInFlight -= 1
+    }
+  }
+  const timer = setTimeout(release, ms)
+  try {
+    return await work()
+  } finally {
+    clearTimeout(timer)
+    release()
+  }
+}
+
 // Read in the same step as the drop it guards, so nothing can start in between.
 function busy(): boolean {
   return sendsInFlight > 0 || addressWorks > 0
@@ -1264,16 +1285,20 @@ function dropAllowance(): void {
 
 // Readers stop seeing the instance at once, as in dropLive, and every opening is cut loose. Never
 // rejects, since the lock, a switch and the erase close it and none of them may fail on it. Resolves once
-// the SDK has answered the disconnect, or after LANDING_WAIT_MS, so a disconnect that never answers
-// holds neither disconnectSpark nor the erase. The next build still waits for it.
+// the SDK has answered the disconnect and a build already asked has landed and disconnected itself, so
+// the erase removes a folder nothing still writes in, or after LANDING_WAIT_MS, so a native call that
+// never answers holds neither disconnectSpark nor the erase. The next build still waits for both.
 export function closeAllowanceAccount(): Promise<void> {
   allowanceTurns.forEach(turn => turn.cutLoose())
   dropAllowance()
+  // Read once the cut openings have settled, since one that held an instance hands its disconnect to
+  // allowanceClosing on its way out.
+  const released = allowanceTurn.then(() => Promise.all([allowanceOpening, allowanceClosing]))
   let timer: ReturnType<typeof setTimeout> | undefined
   const late = new Promise<void>(resolve => {
     timer = setTimeout(resolve, LANDING_WAIT_MS)
   })
-  return Promise.race([allowanceClosing, late]).then(() => clearTimeout(timer))
+  return Promise.race([released, late]).then(() => clearTimeout(timer))
 }
 
 // A PIN that opens another session leaves nothing of the session before open.
@@ -1407,9 +1432,14 @@ function tellAllowanceSync(connection: AllowanceConnection): void {
   }
 }
 
+// Returns from the background so far. An opening compares it across its own landing, since a return
+// while it opens reaches no instance yet.
+let allowanceResumes = 0
+
 // The second account's database can hold a figure from before a suspension, as the live connection's
 // can, so it counts as unsynced and waits ALLOWANCE_SYNC_WAIT_MS afresh until its own next Synced.
 function allowanceResumed(): void {
+  allowanceResumes += 1
   const connection = allowanceLive
   if (connection) {
     connection.synced = false
@@ -1463,6 +1493,8 @@ async function openAllowanceInTurn(turn: AllowanceTurn, walletId: string, purpos
   // Derived from the words that build the instance, never read from a connection, so the proof holds
   // whichever wallet the live connection signs for.
   const ids = await untilCut(turn, accountIdentities(mnemonic, passphrase))
+  // In the step that makes the folder, since a close can come after the read's own check.
+  stopIfCut(turn)
   // Out of iCloud and computer backups before the SDK writes in it, as the live connection's folder.
   await untilCut(
     turn,
@@ -1473,8 +1505,9 @@ async function openAllowanceInTurn(turn: AllowanceTurn, walletId: string, purpos
   // Asked again after the reads, since the person may have switched, locked or erased meanwhile.
   await untilCut(turn, allowanceGates(walletId))
   await waitForAllowanceLanding(turn)
-  // The native build and its landing run to the end even once the opening is cut loose, since only this
-  // code holds the instance the binding hands back until the opening takes it.
+  // Once build() is asked, the build and its landing run to the end even when the opening is cut loose,
+  // since only this code holds the instance the binding hands back until the opening takes it. Before
+  // that nothing is held, so a cut opening stops ahead of each builder call and writes no folder.
   let landed!: () => void
   const done = new Promise<void>(resolve => {
     landed = resolve
@@ -1486,7 +1519,9 @@ async function openAllowanceInTurn(turn: AllowanceTurn, walletId: string, purpos
     try {
       const builder = new SdkBuilder(buildAllowanceConfig(), Seed.Mnemonic.new({ mnemonic, passphrase }))
       await builder.withAccountNumber(ALLOWANCE_ACCOUNT)
+      stopIfCut(turn)
       await builder.withDefaultStorage(ALLOWANCE_STORAGE_DIR)
+      stopIfCut(turn)
       const built = await builder.build()
       // Checked in the step that hands the instance over, so it is either the opening's or gone.
       if (turn.cut) {
@@ -1504,6 +1539,7 @@ async function openAllowanceInTurn(turn: AllowanceTurn, walletId: string, purpos
   // Raced without untilCut, since once the build answers the instance is this opening's to release, even
   // when a cut comes before the line below runs.
   const sdk = await Promise.race([landing, turn.cutSignal])
+  const resumes = allowanceResumes
   const connection: AllowanceConnection = {
     sdk,
     walletId,
@@ -1546,6 +1582,11 @@ async function openAllowanceInTurn(turn: AllowanceTurn, walletId: string, purpos
     throw err
   }
   allowanceLive = connection
+  // A Synced heard before a return from the background during the opening speaks for the time before it.
+  if (allowanceResumes !== resumes) {
+    connection.synced = false
+    connection.openedAt = Date.now()
+  }
   if (!connection.synced) {
     waitForAllowanceSync(connection)
   }
@@ -1967,7 +2008,9 @@ export async function sparkCreateAllowance(
   }
   return sending(async () => {
     // Before account 2 opens and before the wallet's own address is read, which a live exit holds as a
-    // receive, so a held create leaves no trace: no private mode written, nothing in the ledger.
+    // receive, so a create held here leaves no trace: no private mode written, nothing in the ledger. One
+    // held by the late check below leaves the ledger's note, made before the call (I9), and account 2's
+    // private mode off.
     const hold = await exitHoldOnSigner(walletId)
     if (hold !== 'none') {
       throw new SpendHeldByExit(hold)
@@ -1988,6 +2031,11 @@ export async function sparkCreateAllowance(
     if (late !== 'none') {
       throw new SpendHeldByExit(late)
     }
+    // In the step that creates, since account 2 or the live connection can close while the hold is read.
+    if (allowanceLive !== connection) {
+      throw new SparkConnectSuperseded()
+    }
+    requireConnected(walletId)
     const res = await connection.sdk.createTokenAllowance({
       spenderAddress: draft.spenderAddress,
       tokenIdentifier: ALLOWANCE_TOKEN.identifier,
@@ -2010,7 +2058,8 @@ const revokesInFlight = new Map<string, Promise<RevokeAnswer>>()
  * ALLOWANCE_SYNC_WAIT_MS, after which the call may still land and its answer reaches no one. A second
  * call for the same allowance while one is out shares its answer and sends nothing; once answered,
  * unanswered included, a new call revokes again, which is safe since revoking a revoked allowance
- * changes nothing.
+ * changes nothing. A call counts as a send in flight until it answers or until ALLOWANCE_SYNC_WAIT_MS,
+ * whichever comes first, so one that never answers does not hold background reconnects off.
  */
 export function sparkRevokeAllowance(walletId: string, allowanceId: string): Promise<RevokeAnswer> {
   const key = `${walletId}\n${allowanceId}`
@@ -2020,7 +2069,7 @@ export function sparkRevokeAllowance(walletId: string, allowanceId: string): Pro
   }
   const revoke = async (): Promise<RevokeAnswer> => {
     requireConnected(walletId)
-    await sending(async () => {
+    await sendingAtMost(ALLOWANCE_SYNC_WAIT_MS, async () => {
       await sparkOpenAllowanceAccount(walletId, 'read')
       const connection = allowanceOf(walletId)
       await allowanceStillCurrent(connection, walletId)
@@ -2036,6 +2085,21 @@ export function sparkRevokeAllowance(walletId: string, allowanceId: string): Pro
     .finally(() => revokesInFlight.delete(key))
   revokesInFlight.set(key, answer)
   return answer
+}
+
+/**
+ * The revokes of `walletId` still out, by allowance id, each with the answer its caller gets, for a
+ * screen other than the one that sent them to say the allowance is being cancelled. Sends nothing.
+ */
+export function sparkRevokesInFlight(walletId: string): ReadonlyMap<string, Promise<RevokeAnswer>> {
+  const prefix = `${walletId}\n`
+  const out = new Map<string, Promise<RevokeAnswer>>()
+  revokesInFlight.forEach((answer, key) => {
+    if (key.startsWith(prefix)) {
+      out.set(key.slice(prefix.length), answer)
+    }
+  })
+  return out
 }
 
 // The legs between the wallet's two accounts move its own USDB, so neither takes a destination: each
@@ -2171,11 +2235,16 @@ export async function sparkMoveFromAllowance(walletId: string, baseUnits: bigint
     const destination = await provenSparkAddress(main, connection.ids.id1)
     await allowanceStillCurrent(connection, walletId)
     const prepared = await prepareTransfer(connection.sdk, destination, connection.ids.id1, baseUnits)
-    // Asked again before the send, since an exit can begin while the transfer is prepared.
+    await allowanceStillCurrent(connection, walletId)
+    // Asked again last, as create and Add do, since an exit can begin while the transfer is prepared.
     if ((await receiverFreeOfExit()) !== main) {
       throw new SparkConnectSuperseded()
     }
-    await allowanceStillCurrent(connection, walletId)
+    // In the step that sends, since account 2 or the live connection can close while the hold is read.
+    if (allowanceLive !== connection) {
+      throw new SparkConnectSuperseded()
+    }
+    requireConnected(walletId)
     try {
       const { payment } = await connection.sdk.sendPayment({
         prepareResponse: prepared,
@@ -2272,8 +2341,9 @@ async function refuseWhileChargeInDoubt(walletId: string, pair: PullPair): Promi
  * connected one (WalletNotConnected), the switch is off (AllowanceNotReady), the amount is not positive
  * or the allowance is in another token (AllowanceRefused), the payer and token already have a charge in
  * doubt or the record cannot be read (ChargeInDoubt), or the wallet's exit is alive or its plan unreadable
- * (ReceiveHeldByExit). The SDK's own refusal rejects as it came. Nothing is written and nothing moves:
- * the answer is what sparkCharge sends.
+ * (ReceiveHeldByExit). The SDK's own refusal rejects as it came, and an answer for another payer, token
+ * or amount than the one asked rejects. Nothing is written and nothing moves, since the answer is what
+ * sparkCharge sends.
  */
 export async function sparkPrepareCharge(
   walletId: string,
@@ -2311,6 +2381,17 @@ export async function sparkPrepareCharge(
       throw new SparkConnectSuperseded()
     }
     requireConnected(walletId)
+    // The record keeps the answer's pair and the operator charges the answer's amount, so an answer that
+    // names another payer, token or amount than the one asked is never sent.
+    const [receiver, ...others] = prepared.receivers
+    if (
+      !samePair(prepared, pair) ||
+      prepared.amount !== baseUnits ||
+      receiver?.amount !== baseUnits ||
+      others.length > 0
+    ) {
+      throw new Error('spark charge answered another pull')
+    }
     preparedCharges.set(prepared, { walletId, written: { writtenAtSec, writtenBoot } })
     return prepared
   })
@@ -2404,25 +2485,29 @@ async function pullOnRecord(
  * (ReceiveHeldByExit) and its record goes, since nothing was sent. Once sent, the answer is classified as
  * a first call (classifyPullOutcome); an answer from a replaced connection rejects with
  * SparkConnectSuperseded and the record stays for sparkResumeCharge. A second charge of the same answer
- * while this one is under way reads this one's outcome.
+ * while this one is under way reads this one's outcome; once it settled, the answer is spent and a charge
+ * of it is refused as not prepared (ChargeNotPrepared), as is an answer not prepared here for this wallet.
  */
 export async function sparkCharge(walletId: string, prepared: PreparedPull): Promise<PullOutcome> {
   requireConnected(walletId)
   if (!allowancesLive()) {
     throw new AllowanceNotReady('off')
   }
-  const made = preparedCharges.get(prepared)
-  if (made?.walletId !== walletId) {
-    throw new Error('spark charge not prepared')
-  }
-  const { written } = made
   const running = pullsInFlight.get(walletId)
-  if (running) {
-    if (running.prepared !== prepared) {
-      throw new ChargeInDoubt('busy')
-    }
+  // Read before the answer is looked up, since the charge under way consumed it.
+  if (running && running.prepared === prepared) {
     return chargeOutcome(await running.run)
   }
+  const made = preparedCharges.get(prepared)
+  if (made?.walletId !== walletId) {
+    throw new ChargeNotPrepared()
+  }
+  if (running) {
+    throw new ChargeInDoubt('busy')
+  }
+  const { written } = made
+  // Consumed as the send starts, so an answer goes out once whatever later becomes of its record.
+  preparedCharges.delete(prepared)
   const run = sending(async (): Promise<SparkPullResume> => {
     const { record, ticket } = await notePullInFlight(walletId, prepared, written)
     let reached = false

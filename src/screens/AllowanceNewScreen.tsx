@@ -65,13 +65,22 @@ export function AllowanceNewScreen(): React.JSX.Element {
 
   useEffect(() => {
     alive.current = true
-    getActiveWalletId()
-      .catch(() => null)
-      .then(id => {
+    // A registry that cannot be read names no wallet, and in a decoy session the primary is not this
+    // session's, so the failure reads as a failed read of the own addresses, which holds Revisar,
+    // instead of falling back to PRIMARY_ID (I15).
+    getActiveWalletId().then(
+      id => {
         if (alive.current) {
           setWalletId(id ?? PRIMARY_ID)
         }
-      })
+      },
+      (cause: unknown) => {
+        if (alive.current) {
+          ownRef.current = { kind: 'failed', cause }
+          setOwn(ownRef.current)
+        }
+      },
+    )
     return () => {
       alive.current = false
     }

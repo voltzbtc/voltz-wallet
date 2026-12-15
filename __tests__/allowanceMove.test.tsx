@@ -6,6 +6,10 @@ import { AllowanceMoveSheet } from '../src/components/AllowanceMoveSheet'
 import { Field } from '../src/components/Field'
 import { GradientButton } from '../src/components/GradientButton'
 import { Skeleton } from '../src/components/Skeleton'
+import { Txt } from '../src/components/Txt'
+import { DirectionBadge } from '../src/components/DirectionBadge'
+import { clearsAt } from '../src/wallet/history'
+import { deviceDateTimePrefs } from '../src/wallet/deviceLocale'
 import { UnderLock } from '../src/components/UnderLock'
 import {
   sparkAddToAllowance,
@@ -73,6 +77,7 @@ const wallet = (usdb: bigint, sync: 'synced' | 'waiting' | 'stale' = 'synced') =
   ],
 })
 
+const formatHeld = (units: bigint) => (Number(units) / 1e6).toString()
 const onMoved = jest.fn()
 const onHistory = jest.fn()
 const onClose = jest.fn()
@@ -139,6 +144,18 @@ describe('T6 reads where the dollars come from', () => {
     expect(button(tree, 'allowance.move.back').props.disabled).toBe(false)
   })
 
+  test('the amount box has no line above it and Tudo is a chip in the label role (Figma C7)', async () => {
+    const tree = await open('back')
+    const field = tree.root.findByType(Field)
+    expect(field.props.label).toBeUndefined()
+    expect(field.props.accessibilityLabel).toBe(t('allowance.move.backTitle'))
+    expect(texts(tree)).not.toContain(t('allowance.form.total'))
+    const all = tree.root.findAll(node => node.type === Txt && node.props.children === t('allowance.move.all'))
+    expect(all).toHaveLength(1)
+    expect(all[0].props.role).toBe('label')
+    expect(all[0].props.tone).toBeUndefined()
+  })
+
   test("adding reads the wallet's own dollars", async () => {
     const tree = await open('add')
     expect(texts(tree)).toContain(t('allowance.move.addTitle'))
@@ -160,6 +177,27 @@ describe('T6 reads where the dollars come from', () => {
     expect(texts(tree)).toContain(t('allowance.move.available', { amount: figure(USDB(20)) }))
     expect(texts(tree)).toContain(t('allowance.balance.stale'))
     expect(texts(tree)).not.toContain(t('allowance.move.all'))
+  })
+
+  test.each([
+    ['add', 'allowance.move.add', '50.000001', USDB(50)],
+    ['back', 'allowance.move.back', '21', USDB(20)],
+  ] as const)('%s past the available figure turns it to danger and moves nothing (Figma C7i)', async (direction, key, typed, held) => {
+    const tree = await open(direction)
+    const line = () =>
+      tree.root.findAll(
+        node => node.type === Txt && node.props.children === i18n.t('allowance.move.available', { amount: usdbFigure(held) }),
+      )[0]
+    expect(line().props.tone).toBe('muted')
+    type(tree, typed)
+    expect(line().props.tone).toBe('danger')
+    expect(button(tree, key).props.disabled).toBe(true)
+    // The sheet's own gate holds even if a press reaches it.
+    await press(tree, key)
+    expect(direction === 'add' ? add : back).not.toHaveBeenCalled()
+    type(tree, formatHeld(held))
+    expect(line().props.tone).toBe('muted')
+    expect(button(tree, key).props.disabled).toBe(false)
   })
 
   test('offline says so and the button stays off', async () => {
@@ -228,6 +266,33 @@ describe('T6 answers', () => {
     expect(button(tree, 'allowance.move.add')).toBeUndefined()
     expect(button(tree, 'batch.seeHistory')).toBeUndefined()
     expect(button(tree, 'common.close')).toBeDefined()
+  })
+
+  test.each([
+    ['add', 'allowance.move.add', 'allowance.activity.added', 'sent'],
+    ['back', 'allowance.move.back', 'allowance.activity.movedBack', 'received'],
+  ] as const)('a pending %s is drawn as its History row, still pending (Figma C7f)', async (direction, key, label, badge) => {
+    ;(direction === 'add' ? add : back).mockResolvedValue('pending')
+    const tree = await open(direction)
+    type(tree, '5')
+    await press(tree, key)
+    const shown = texts(tree)
+    expect(shown).toContain(t(label))
+    expect(shown).toContain(
+      t('history.rowMeta', { time: clearsAt(NOW / 1000, deviceDateTimePrefs()), status: t('history.pending') }),
+    )
+    const amount = tree.root.findAll(node => node.type === Txt && node.props.children === usdbFigure(USDB(5)))
+    expect(amount).toHaveLength(1)
+    expect(amount[0].props.tone).toBe('muted')
+    expect(tree.root.findByType(DirectionBadge).props.direction).toBe(badge)
+  })
+
+  test('a completed move draws no pending row', async () => {
+    const tree = await open('add')
+    type(tree, '5')
+    await press(tree, 'allowance.move.add')
+    expect(texts(tree)).not.toContain(t('allowance.activity.added'))
+    expect(tree.root.findAllByType(DirectionBadge)).toHaveLength(0)
   })
 
   test.each([
@@ -301,6 +366,57 @@ describe('T6 answers', () => {
     await ReactTestRenderer.act(async () => finish('complete'))
     await settle()
     expect(texts(tree)).toContain(t('allowance.move.addedDone', { amount: figure(USDB(5)) }))
+  })
+
+  test('closing and opening the sheet while a move is out keeps it out and sends nothing more', async () => {
+    let finish: (status: 'complete') => void = () => {}
+    add.mockReturnValue(new Promise(resolve => (finish = resolve)))
+    const sheet = (direction: MoveDirection | null) => (
+      <UnderLock locked={false}>
+        <AllowanceMoveSheet walletId="wallet-a" direction={direction} onClose={onClose} onMoved={onMoved} onHistory={onHistory} />
+      </UnderLock>
+    )
+    const tree = await open('add')
+    type(tree, '5')
+    await press(tree, 'allowance.move.add')
+    ReactTestRenderer.act(() => tree.update(sheet(null)))
+    ReactTestRenderer.act(() => tree.update(sheet('back')))
+    await settle()
+    expect(texts(tree)).toContain(t('allowance.move.addTitle'))
+    expect(tree.root.findByType(Field).props.value).toBe('5')
+    expect(button(tree, 'allowance.move.add')).toBeUndefined()
+    ReactTestRenderer.act(() => {
+      button(tree, 'allowance.move.moving').props.onPress()
+    })
+    await settle()
+    // A sheet drawn again by another screen finds the same move out.
+    const other = await open('add')
+    type(other, '7')
+    ReactTestRenderer.act(() => {
+      button(other, 'allowance.move.moving').props.onPress()
+    })
+    await settle()
+    expect(add).toHaveBeenCalledTimes(1)
+    expect(back).not.toHaveBeenCalled()
+    await ReactTestRenderer.act(async () => finish('complete'))
+    await settle()
+    expect(texts(tree)).toContain(t('allowance.move.addedDone', { amount: figure(USDB(5)) }))
+    ReactTestRenderer.act(() => other.unmount())
+  })
+
+  test('a second sheet already open on the same wallet sends nothing while a move is out', async () => {
+    let finish: (status: 'complete') => void = () => {}
+    add.mockReturnValue(new Promise(resolve => (finish = resolve)))
+    const first = await open('add')
+    const second = await open('add')
+    type(first, '5')
+    type(second, '5')
+    await press(first, 'allowance.move.add')
+    await press(second, 'allowance.move.add')
+    expect(add).toHaveBeenCalledTimes(1)
+    await ReactTestRenderer.act(async () => finish('complete'))
+    await settle()
+    ReactTestRenderer.act(() => second.unmount())
   })
 
   test('an answer that comes after a wallet switch shows nothing (I22)', async () => {

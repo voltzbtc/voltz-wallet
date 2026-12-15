@@ -70,7 +70,7 @@ const DECIMAL = /^[0-9]+$/
 
 const isDecimal = (value: unknown): boolean => typeof value === 'string' && DECIMAL.test(value)
 
-const isFiniteNumber = (value: unknown): boolean =>
+const isFiniteNumber = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value)
 
 // Base64 that decodes and encodes back to the same text, so a context read from disk is the one written.
@@ -108,14 +108,17 @@ function isStoredResponse(value: unknown): boolean {
 }
 
 // Every field a later BigInt or comparison reads is checked here, so a file that would make one throw
-// reads as torn instead.
+// reads as torn instead. The stamps are held to what their writers can produce, a wall clock in Unix
+// seconds and a boot clock readBootClock answered, so a stamp no writer makes cannot move the deadline.
 function isStoredRecord(value: unknown): boolean {
   return (
     isObject(value) &&
     isFiniteNumber(value.writtenAtSec) &&
+    value.writtenAtSec >= 0 &&
     (value.writtenBoot === null ||
       (isObject(value.writtenBoot) &&
         isFiniteNumber(value.writtenBoot.ms) &&
+        value.writtenBoot.ms > 0 &&
         typeof value.writtenBoot.boot === 'string')) &&
     isStoredResponse(value.response)
   )
@@ -331,8 +334,9 @@ export type PullClear = { ticket: PullTicket } | { afterDeadline: true }
 /**
  * Takes away the record a caller read or wrote. Any other record standing at this turn stays, since a
  * slow answer must never clear the doubt of a pull noted after it began. `afterDeadline` refuses while
- * the deadline of the record on disk has not passed on both clocks (pullDeadlinePassed). Answers whether
- * the record was taken away; a file that cannot be read is never written here.
+ * the deadline of the record on disk has not passed (pullDeadlinePassed), on both clocks in the boot the
+ * record was written in, and on the wall clock alone in another boot or with no boot clock to read. Answers
+ * whether the record was taken away; a file that cannot be read is never written here.
  */
 export function clearPullInDoubt(
   walletId: string,

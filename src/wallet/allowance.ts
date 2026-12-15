@@ -5,10 +5,13 @@ import {
   AllowanceRefused,
   AllowanceTransferUnknown,
   ChargeInDoubt,
+  ChargeNotPrepared,
   ReceiveHeldByExit,
   SpendHeldByExit,
   SpendNotNoted,
   StreetCheckNeeded,
+  WalletNotActive,
+  WalletNotConnected,
   sdkWords,
   walletErrorKey,
 } from './errors'
@@ -30,7 +33,7 @@ export function allowancesLive(): boolean {
   return forced ?? ALLOWANCES_LIVE
 }
 
-// For the suite alone: forces the switch either way, and null hands it back. __DEV__ is false in a release
+// For the suite alone, forces the switch either way, and null hands it back. __DEV__ is false in a release
 // bundle and Metro writes NODE_ENV into every bundle it builds, so outside Jest the switch stays what it
 // ships as, whatever is asked.
 export function __setAllowancesLiveForTests(on: boolean | null): void {
@@ -50,8 +53,9 @@ export const VOLTZ_SPARK_ADDRESSES: readonly string[] = [
 
 const MAINNET_HRPS = new Set(['spark', 'sp'])
 
-// A plain Spark address is the protobuf SparkAddress with only its identity key: field 1, 33 bytes, a
-// compressed secp256k1 key (addr_mod.rs, to_address_string). Anything after it makes it an invoice.
+// A plain Spark address is the protobuf SparkAddress with only its identity key, field 1 of 33 bytes
+// holding a compressed secp256k1 key (addr_mod.rs, to_address_string). Anything after it makes it an
+// invoice.
 const KEY_FIELD = 0x0a
 const KEY_LENGTH = 33
 const PLAIN_LENGTH = 2 + KEY_LENGTH
@@ -89,8 +93,8 @@ function keyOf(address: string): string | null {
 }
 
 /**
- * What tells one Spark party from another: the identity key an address carries, so two spellings of one
- * party compare equal, or the trimmed text of anything that is not a mainnet Spark address.
+ * What tells one Spark party from another, which is the identity key an address carries, so two spellings
+ * of one party compare equal, or else the trimmed text of anything that is not a mainnet Spark address.
  */
 export function partyOf(address: string): string {
   return keyOf(address) ?? address.trim()
@@ -125,15 +129,26 @@ export function refuseSpender(address: string, own: readonly string[]): string |
 
 export type AmountRead = { units: bigint } | { error: string; count?: number }
 
+// A keyboard in Arabic, Persian or Urdu types its own digits and the Arabic decimal separator (U+066B),
+// which name the same amount. The Arabic thousands separator (U+066C) stays as typed, so it is refused like
+// any grouping mark.
+function westernDigits(text: string): string {
+  return text
+    .replace(/[\u0660-\u0669]/g, digit => String(digit.charCodeAt(0) - 0x0660))
+    .replace(/[\u06F0-\u06F9]/g, digit => String(digit.charCodeAt(0) - 0x06f0))
+    .replace(/\u066B/g, '.')
+}
+
 /**
  * An amount typed in dollars to USDB base units, exactly. One decimal mark at most, '.' or ',', so the
  * language's comma reads as a decimal mark; both marks, or one mark twice, are refused, so a grouping
- * mark read as a decimal mark only ever shrinks an amount. A place past the token's decimals is refused
- * rather than rounded, though zeros at the end of the fraction are no place. Signs, exponents, spaces
- * inside and zero are refused.
+ * mark read as a decimal mark only ever shrinks an amount. Eastern Arabic digits and the Arabic decimal
+ * separator read as their Western forms. A place past the token's decimals is refused rather than
+ * rounded, though zeros at the end of the fraction are no place. Signs, exponents, spaces inside and zero
+ * are refused.
  */
 export function parseAllowanceAmount(text: string, decimals = ALLOWANCE_TOKEN.decimals): AmountRead {
-  const match = /^([0-9]*)(?:[.,]([0-9]*))?$/.exec(text.trim())
+  const match = /^([0-9]*)(?:[.,]([0-9]*))?$/.exec(westernDigits(text.trim()))
   if (!match || (match[1] === '' && (match[2] ?? '') === '')) {
     return { error: 'allowance.form.err.zero' }
   }
@@ -146,8 +161,9 @@ export function parseAllowanceAmount(text: string, decimals = ALLOWANCE_TOKEN.de
 }
 
 /**
- * The total as the street protection counts it: the whole total, in USDB base units. The ledger holds a
- * JavaScript number, so a total past the integers a double holds exactly is refused rather than rounded.
+ * The total as the street protection counts it, which is the whole total in USDB base units. The ledger
+ * holds a JavaScript number, so a total past the integers a double holds exactly is refused rather than
+ * rounded.
  */
 export function streetSpendOf(maxTotal: bigint): { spend: Spend } | { error: string } {
   if (maxTotal > BigInt(Number.MAX_SAFE_INTEGER)) {
@@ -239,7 +255,7 @@ export function readAllowanceForm(
 }
 
 /**
- * The review's line on how the total can go, always shown: charges have no interval, and with a
+ * The review's line on how the total can go, always shown, since charges have no interval; with a
  * per-charge limit equal to the total the whole of it can go in one charge.
  */
 export function reviewLineKey(draft: Pick<AllowanceDraft, 'maxTotal' | 'maxPerPayment'>): string {
@@ -277,7 +293,7 @@ export function remainingOf(view: Pick<AllowanceView, 'maxTotal' | 'spentAmount'
 }
 
 /**
- * The most one charge can take now: the smaller of the per-charge limit and what is left, 0 when the
+ * The most one charge can take now, the smaller of the per-charge limit and what is left, 0 when the
  * allowance is not active, null when neither limit applies.
  */
 export function maxThisCharge(view: Pick<AllowanceView, 'maxPerPayment' | 'maxTotal' | 'spentAmount' | 'status'>): bigint | null {
@@ -311,7 +327,7 @@ export function revokeRunOf(answer: RevokeAnswer, at: number): RevokeRun {
   return answer.outcome === 'rejected' ? { phase: 'rejected', cause: answer.cause } : { phase: 'unanswered' }
 }
 
-// One read of the list after or around the revoke: the allowance's status in it, absent from it, or
+// One read of the list after or around the revoke, with the allowance's status in it, absent from it, or
 // `unread` for a read that failed, which still counts toward the re-reads.
 export type ListRead = { startedAt: number; status: AllowanceStatus | 'absent' | 'unread' }
 
@@ -322,11 +338,11 @@ export const CANCEL_REREADS = 3
 
 /**
  * Where a cancel stands. Cancelled only when a list read that started after the revoke resolved says
- * Revoked: a resolved call alone, or a read already in flight when it resolved, proves nothing. A revoke
- * that rejected failed, whatever a list says. A revoke with no answer is not confirmed, whatever a list
- * says, since nothing proves it resolved; cancelling again is safe, as revoking a revoked one succeeds.
- * `windowOver` is the end of the re-reads' window after the resolve, which leaves a cancel no read
- * confirmed not confirmed, however few reads answered.
+ * Revoked, since a resolved call alone, or a read already in flight when it resolved, proves nothing. A
+ * revoke that rejected failed, whatever a list says. A revoke with no answer is not confirmed, whatever a
+ * list says, since nothing proves it resolved; cancelling again is safe, as revoking a revoked one
+ * succeeds. `windowOver` is the end of the re-reads' window after the resolve, which leaves a cancel no
+ * read confirmed not confirmed, however few reads answered.
  */
 export function cancelState(revoke: RevokeRun, reads: readonly ListRead[], windowOver = false): CancelState {
   if (revoke.phase === 'idle') {
@@ -350,8 +366,9 @@ export function cancelState(revoke: RevokeRun, reads: readonly ListRead[], windo
 
 /**
  * The words for where a cancel stands, null before any. A refusal reads as not cancelled, or as the
- * clock when the operator refused the phone's clock. The general error words are never used here: they
- * say nothing was authorized, or that charges are off, which is false of a cancel.
+ * clock when the operator refused the phone's clock, where only a stale revoke says the phone was ahead
+ * when it created. Of the general error words only the clock's appear here, since the others say nothing
+ * was authorized, or that charges are off, which is false of a cancel.
  */
 export function cancelKey(revoke: RevokeRun, reads: readonly ListRead[], windowOver = false): string | null {
   const state = cancelState(revoke, reads, windowOver)
@@ -362,7 +379,7 @@ export function cancelKey(revoke: RevokeRun, reads: readonly ListRead[], windowO
       return 'allowance.status.revoking'
     case 'failed':
       return revoke.phase === 'rejected' && isClockError(revoke.cause)
-        ? 'allowance.cancel.clockAhead'
+        ? allowanceErrorKey('revoke', revoke.cause)
         : 'allowance.cancel.failed'
     case 'waiting':
       return 'allowance.cancel.waiting'
@@ -377,8 +394,8 @@ export function cancelKey(revoke: RevokeRun, reads: readonly ListRead[], windowO
 export const PULL_RETRY_SAFE_SEC = 600n
 // `expiryTime` is the phone's own clock at the prepare plus 300 s, not the operator's, and the operator
 // refuses a pull from a phone more than 60 s ahead of it. The margin covers that 60 s with room to spare,
-// as long as the phone's clock does not move after the prepare, which the boot clock checks: both clocks
-// are read at the prepare and kept in the record (pullDeadlinePassed).
+// as long as the phone's clock does not move after the prepare, which the boot clock checks, since both
+// clocks are read at the prepare and kept in the record (pullDeadlinePassed).
 export const PULL_CLOCK_MARGIN_SEC = 120n
 
 /** When a pull in doubt may be given up on, in Unix seconds. */
@@ -386,21 +403,21 @@ export function pullDeadlineSec(expiryTime: bigint): bigint {
   return expiryTime + PULL_RETRY_SAFE_SEC + PULL_CLOCK_MARGIN_SEC
 }
 
-// When a pull was prepared, as its record keeps it: the wall clock in seconds, read just before the SDK's
-// prepare, and the boot clock, read just after it returned, null when it could not be read. The SDK stamps
-// the pull inside the prepare, so the wall stamp comes no later than the SDK's and the boot stamp no
-// earlier, and the wait counted from them is never shorter.
+// When a pull was prepared, as its record keeps it, by the wall clock in seconds read just before the
+// SDK's prepare and by the boot clock read just after it returned, null when it could not be read. The
+// SDK stamps the pull inside the prepare, so the wall stamp comes no later than the SDK's and the boot
+// stamp no earlier, and the wait counted from them is never shorter.
 export type PullWritten = { writtenAtSec: number; writtenBoot: BootClock | null }
 
 /**
- * Whether the deadline of a pull has passed. It takes the wall clock past the deadline and, in the boot
- * the pull was prepared in, the boot clock moved on from the prepare by at least the deadline less the
- * prepare's wall stamp, so setting the wall clock forward, before the charge or after it, does not
+ * Whether the deadline of a pull has come. It takes the wall clock at or past the deadline and, in the
+ * boot the pull was prepared in, the boot clock moved on from the prepare by at least the deadline less
+ * the prepare's wall stamp, so setting the wall clock forward, before the charge or after it, does not
  * shorten it. In another boot only the wall clock decides. With the boot clock unreadable now, or not
- * read at the prepare, nothing tells the boots apart, so the wall clock alone decides as in another
- * boot; waiting on a clock that may never answer would hold the pair forever. The cost is that a wall
- * clock set forward on such a binary can end the wait early, and Start over then lets a second charge of
- * the pair go while the first may still land, within the payer's grant.
+ * read at the prepare, nothing tells the boots apart, so the wall clock alone decides as in another boot;
+ * waiting on a clock that may never answer would hold the pair forever. The cost is that a wall clock set
+ * forward on such a binary can end the wait early, and Start over then lets a second charge of the pair
+ * go while the first may still land, within the payer's grant.
  */
 export function pullDeadlinePassed(
   expiryTime: bigint,
@@ -408,7 +425,7 @@ export function pullDeadlinePassed(
   now: { wallMs: number; boot: BootClock | null },
 ): boolean {
   const deadline = pullDeadlineSec(expiryTime)
-  if (!(BigInt(Math.floor(now.wallMs)) > deadline * 1000n)) {
+  if (!(BigInt(Math.floor(now.wallMs)) >= deadline * 1000n)) {
     return false
   }
   if (!now.boot || !written.writtenBoot) {
@@ -457,7 +474,8 @@ export const CLOCK_TOO_FAR_AHEAD = 'too far in the future'
 export const CLOCK_STALE_REVOKE = 'stale revoke request'
 const CLOCK_TEXTS = [CLOCK_TOO_OLD, CLOCK_TOO_FAR_AHEAD, CLOCK_STALE_REVOKE]
 
-// Every text an error carries: a tuple variant's sentence, a TokenAllowance error's details, a message.
+// Every text an error carries, from a tuple variant's sentence, a TokenAllowance error's details and a
+// message.
 function errorText(cause: unknown): string {
   if (typeof cause !== 'object' || cause === null) {
     return typeof cause === 'string' ? cause.toLowerCase() : ''
@@ -476,7 +494,7 @@ export function isClockError(cause: unknown): boolean {
   return CLOCK_TEXTS.some(clock => text.includes(clock))
 }
 
-export type AllowanceAction = 'create' | 'revoke' | 'prepare'
+export type AllowanceAction = 'create' | 'revoke' | 'prepare' | 'read'
 
 const CREATE_REASON_KEYS: Record<number, string> = {
   [ALLOWANCE_REASON.AlreadyActive]: 'allowance.review.alreadyActive',
@@ -499,6 +517,10 @@ const PREPARE_REASON_KEYS: Record<number, string> = {
  * than say nothing was authorized; a revoke that did not resolve is never a success.
  */
 export function allowanceErrorKey(action: AllowanceAction, cause: unknown): string {
+  // A list read changes nothing, so only the operator's switch has words of its own there.
+  if (action === 'read') {
+    return allowanceReason(cause) === ALLOWANCE_REASON.NotEnabled ? 'allowance.err.notEnabled' : 'allowance.list.failed'
+  }
   // Refused before the SDK was asked, so nothing was created and there is nothing to check.
   if (cause instanceof AllowanceRefused) {
     return cause.key
@@ -528,6 +550,22 @@ export function allowanceErrorKey(action: AllowanceAction, cause: unknown): stri
   if (cause instanceof SpendNotNoted) {
     return 'allowance.review.notNoted'
   }
+  // Only the add and the move send a transfer, and one with no answer may still land, so its words say to
+  // check the balances before trying again.
+  if (cause instanceof AllowanceTransferUnknown) {
+    return 'allowance.move.unknown'
+  }
+  // A create checks that its wallet is the one connected and active before the SDK is asked, and again
+  // after account 2 opens (sparkCreateAllowance, allowanceStillCurrent), so these leave nothing created.
+  // SparkConnectSuperseded is read by name, since spark.ts, which defines it, imports this module.
+  if (
+    action === 'create' &&
+    (cause instanceof WalletNotConnected ||
+      cause instanceof WalletNotActive ||
+      (cause as Error | null)?.name === 'SparkConnectSuperseded')
+  ) {
+    return 'allowance.err.notReady'
+  }
   if (cause instanceof StreetCheckNeeded) {
     return walletErrorKey('streetCheck')
   }
@@ -536,13 +574,14 @@ export function allowanceErrorKey(action: AllowanceAction, cause: unknown): stri
       ? 'allowance.cancel.clockAhead'
       : 'allowance.err.clock'
   }
+  // err.notEnabled says cancelling still works, which a refused cancel contradicts.
+  if (action === 'revoke') {
+    return 'allowance.cancel.failed'
+  }
   const reason = allowanceReason(cause)
   if (reason === ALLOWANCE_REASON.NotEnabled) {
     // The receiver cannot turn allowances on for the payer, so its words are not the payer's own.
     return action === 'prepare' ? 'allowance.charge.notEnabled' : 'allowance.err.notEnabled'
-  }
-  if (action === 'revoke') {
-    return 'allowance.cancel.failed'
   }
   if (action === 'create') {
     if (reason !== null) {
@@ -557,7 +596,7 @@ export function allowanceErrorKey(action: AllowanceAction, cause: unknown): stri
   return isTagged(cause, 'NetworkError') ? 'allowance.charge.offline' : 'allowance.charge.prepareFailed'
 }
 
-// What `pullPayment` answered: its status, or what it threw.
+// What `pullPayment` answered, its status or what it threw.
 export type PullAnswer = { status: 'completed' | 'pending' | 'failed' } | { error: unknown }
 
 // What a charge in doubt has come to. `received`, `notCharged` and `refused` clear the record; `checking`
@@ -574,10 +613,10 @@ export type PullOutcome =
 // record that already existed, so an earlier call may have reached the operator.
 export type PullCall = 'first' | 'resume'
 
-// Refusals whose condition nothing later changes: a grant's limits and recipients are fixed, and a grant
-// made again is a new id. Any other refusal can turn, since the coordinator records the pull as signed
-// before it hears its peers and retries the broadcast for about five minutes, so the pull still lands
-// once a rival reservation of the same grant is released.
+// Refusals whose condition nothing later changes, since a grant's limits and recipients are fixed and a
+// grant made again is a new id. Any other refusal can turn, since the coordinator records the pull as
+// signed before it hears its peers and retries the broadcast for about five minutes, so the pull still
+// lands once a rival reservation of the same grant is released.
 const TERMINAL_PULL_REASONS: ReadonlySet<number> = new Set([
   ALLOWANCE_REASON.NotEnabled,
   ALLOWANCE_REASON.NotFound,
@@ -587,9 +626,10 @@ const TERMINAL_PULL_REASONS: ReadonlySet<number> = new Set([
   ALLOWANCE_REASON.OverPerPaymentLimit,
 ])
 
-// Whether a call heard from the operator: a returned status, or a refusal the SDK classed as an allowance
-// one. The SDK turns a transport failure into SparkError (error.rs, From<SparkWalletError>), the tag it
-// also gives an operator answer it did not class, so no other error proves the call reached the operator.
+// Whether a call heard from the operator, by a returned status or by a refusal the SDK classed as an
+// allowance one. The SDK turns a transport failure into SparkError (error.rs, From<SparkWalletError>),
+// the tag it also gives an operator answer it did not class, so no other error proves the call reached
+// the operator.
 function operatorAnswered(answer: PullAnswer): boolean {
   return 'status' in answer || isTagged(answer.error, 'TokenAllowance')
 }
@@ -640,12 +680,12 @@ export function pullOutcomeKey(outcome: PullOutcome): string {
   return `allowance.charge.${outcome.kind}`
 }
 
-// The pair's record as the charge screen reads it after a charge rejected: `failed` is a read that
-// rejected, `discarded` an answer that came after the screen moved on.
-export type RecordAfterRejection = 'present' | 'absent' | 'torn' | 'failed' | 'discarded'
+// The pair's record as the charge screen reads it after a charge rejected, where `failed` is a read that
+// rejected.
+export type RecordAfterRejection = 'present' | 'absent' | 'torn' | 'failed'
 
-// How a charge ended for the screen: its outcome, no answer by the cap, or a rejection with the record of
-// its pair read after it.
+// How a charge ended for the screen, by its outcome, by no answer within the cap, or by a rejection with
+// the record of its pair read after it.
 export type ChargeSettlement =
   | { outcome: PullOutcome }
   | { unanswered: true }
@@ -670,9 +710,11 @@ function say(key: string, extra: { clockKey?: string; history?: boolean; startOv
  * What the charge screen says once a charge settles. An open outcome never shows its reason, since the
  * reason keys say nothing was charged while the pull can still land; only the clock, which the person can
  * set right, rides as a second line. A rejection is decided by the pair's record read after it, since a
- * clear that failed after an unreached call leaves a record the resume sends: any record, or a read that
- * proves nothing, is still checking. With no record, an exit names its hold, a charge of the wallet under
- * way asks for a fresh resume, and anything else was not saved, so nothing was charged.
+ * clear that failed after an unreached call leaves a record the resume sends, so any record, or a read
+ * that proves nothing, is still checking. With no record, an exit names its hold, a charge of the wallet
+ * under way asks for a fresh resume, a typed refusal made before anything was sent could not prepare the
+ * charge, and any other cause says the record was not saved, since spark.ts rejects a record write that
+ * failed with the platform's own error. Neither of the last two charged anything.
  */
 export function chargeVerdict(settled: ChargeSettlement): ChargeVerdict {
   if ('outcome' in settled) {
@@ -700,11 +742,24 @@ export function chargeVerdict(settled: ChargeSettlement): ChargeVerdict {
   if (rejected instanceof ChargeInDoubt && rejected.reason === 'busy') {
     return { kind: 'resume' }
   }
+  if (refusedBeforeRecord(rejected)) {
+    return say('allowance.charge.prepareFailed')
+  }
   return say('allowance.charge.notSaved')
 }
 
-// A pair's record as the received list reads it: none, one present, a torn file, or a read the platform
-// refused. A torn or refused file holds every pair, since it names none.
+// The refusals sparkCharge makes, each by its type, before it writes the pair's record or before its call.
+function refusedBeforeRecord(cause: unknown): boolean {
+  return (
+    cause instanceof WalletNotConnected ||
+    cause instanceof AllowanceNotReady ||
+    cause instanceof ChargeNotPrepared ||
+    cause instanceof ChargeInDoubt
+  )
+}
+
+// A pair's record as the received list reads it, which is none, one present, a torn file, or a read the
+// platform refused. A torn or refused file holds every pair, since it names none.
 export type PairRecordState = 'none' | 'present' | 'torn' | 'unread'
 
 export type ReceivedRow = {
@@ -772,7 +827,7 @@ export function shortAddress(address: string): string {
 export type UsageNotice = { id: string; name: string; amount: bigint }
 
 /**
- * What each allowance used since the last list seen on this device: one notice per allowance whose
+ * What each allowance used since the last list seen on this device, as one notice per allowance whose
  * operator count grew, named by the person's name for it or else by its short address. An allowance
  * never seen before has nothing to compare with.
  */
@@ -792,8 +847,8 @@ export function usageNotices(
 }
 
 /**
- * The notices after a reread of the list within one opening: each keeps the amount it showed unless the
- * reread saw more used, and one the reread adds joins the end. A notice never shrinks or goes away
+ * The notices after a reread of the list within one opening, where each keeps the amount it showed unless
+ * the reread saw more used, and one the reread adds joins the end. A notice never shrinks or goes away
  * within the opening, since it is what the amount saved as seen was shown by.
  */
 export function updatedNotices(shown: readonly UsageNotice[], fresh: readonly UsageNotice[]): UsageNotice[] {
@@ -818,7 +873,7 @@ export type Account2Answer<T> =
   | { kind: 'unanswered' }
   | { kind: 'discarded' }
 
-// Account 2's balance for charges: USDB in base units, the sats it also holds, and its sync.
+// Account 2's balance for charges, with USDB in base units, the sats it also holds, and its sync.
 export type AllowanceBalance = { sync: AllowanceSyncState; usdb: bigint; sats: bigint }
 
 // One payment of account 2, USDB only, amount and fees in base units.
@@ -831,8 +886,8 @@ export type AllowanceActivityRow = {
   status: 'completed' | 'pending' | 'failed'
 }
 
-// Account 2's payments newest first. `mayMiss` when a row may be missing or misnamed: account 2 not
-// synced, its list cut short, or the main account's list failed, cut short or not synced.
+// Account 2's payments newest first. `mayMiss` when a row may be missing or misnamed, as when account 2 is
+// not synced, its list is cut short, or the main account's list failed, was cut short or is not synced.
 export type AllowanceActivity = { sync: AllowanceSyncState; rows: AllowanceActivityRow[]; mayMiss: boolean }
 
 // What the balance card shows. `keep` leaves the card as it was, for an answer that is discarded.
@@ -868,7 +923,7 @@ export function balanceCard(answer: Account2Answer<AllowanceBalance> | 'inFlight
   return syncedAt !== null || sync.lastSyncedAt !== null ? { show: 'figure', usdb, sats, stale: true } : { show: 'notRead' }
 }
 
-// --- The payer's new authorization: the form (T3), the review and authorize run (T4), the move (T6) ---
+// --- The payer's new authorization, its form (T3), review and authorize run (T4), and move (T6) ---
 
 // The read of the wallet's own two Spark addresses the form waits on (sparkOwnAllowanceAddresses),
 // `inFlight` while it is out.
@@ -918,7 +973,7 @@ export function formState(form: AllowanceForm, own: OwnAddressRead, nowMs: numbe
 export type ListedAllowances = { allowances: readonly AllowanceView[]; complete: boolean }
 
 /**
- * The allowance a create whose answer never came made, found in a list read after it: the one to the
+ * The allowance a create whose answer never came made, found in a list read after it as the one to the
  * same spender, with the same token, both limits and expiry, that the list read before the create did
  * not hold. Null without a complete list from before, since an older match could then pass for new, and
  * null for two matches, which prove neither.
@@ -945,26 +1000,40 @@ export function createdBy(
   return matches.length === 1 ? matches[0] : null
 }
 
-// What T4 offers to add to account 2 with the create: `loading` while the balance is out, `hidden` when
-// no synced figure proves the gap or the balance covers the total, otherwise the gap and the balance.
+// What T4 offers to add to account 2 with the create, `loading` while a balance is out, `hidden` when
+// no synced figure proves the gap, the balance covers the total, or the main account cannot cover the
+// gap, otherwise the gap and the balance.
 export type TopUpOffer = { kind: 'loading' } | { kind: 'hidden' } | { kind: 'offer'; amount: bigint; balance: bigint }
 
 /**
  * The top-up toggle of T4 (D-c). The amount is worked out only on a synced balance, so a stale, waiting
- * or failed read hides the toggle and the create still goes on its own.
+ * or failed read hides the toggle and the create still goes on its own. `main` is the main account's
+ * USDB, where the gap comes from; the toggle shows only when a synced figure of it covers the gap
+ * (Figma B4c), so an add bound to be refused is never offered.
  */
-export function topUpOffer(balance: Account2Answer<AllowanceBalance> | 'inFlight', total: bigint): TopUpOffer {
+export function topUpOffer(
+  balance: Account2Answer<AllowanceBalance> | 'inFlight',
+  total: bigint,
+  main: MoveSource,
+): TopUpOffer {
   if (balance === 'inFlight') {
     return { kind: 'loading' }
   }
   if (balance.kind !== 'read' || balance.sync.state !== 'synced' || balance.usdb >= total) {
     return { kind: 'hidden' }
   }
-  return { kind: 'offer', amount: total - balance.usdb, balance: balance.usdb }
+  if (main === 'inFlight') {
+    return { kind: 'loading' }
+  }
+  const amount = total - balance.usdb
+  if (main === 'failed' || main.sync !== 'synced' || main.units < amount) {
+    return { kind: 'hidden' }
+  }
+  return { kind: 'offer', amount, balance: balance.usdb }
 }
 
-// The create's answer as the run takes it: the allowance, what sparkCreateAllowance threw, or nothing within
-// the screen's wait.
+// The create's answer as the run takes it, which is the allowance, what sparkCreateAllowance threw, or
+// nothing within the screen's wait.
 export type CreateAnswer =
   | { outcome: 'resolved'; view: AllowanceView }
   | { outcome: 'rejected'; cause: unknown }
@@ -974,8 +1043,8 @@ export type CreateAnswer =
 export type TransferAnswer = { status: 'complete' | 'pending' | 'failed' } | { error: unknown }
 
 // The send's answer, or an unknown outcome once `ms` pass without one. A token transfer has no idempotency
-// key, so a send that never answers may still land: it ends as unknown, like a thrown unknown, and is never
-// sent again. The send itself keeps running, and its late answer goes nowhere.
+// key, so a send that never answers may still land; it ends as unknown, like a thrown unknown, and is
+// never sent again. The send itself keeps running, and its late answer goes nowhere.
 export async function transferWithin(
   send: Promise<'complete' | 'pending' | 'failed'>,
   leg: 'add' | 'move',
@@ -1009,7 +1078,7 @@ export const CREATE_REREAD_SPACING_MS = 10_000
 
 /**
  * The run a tap on Autorizar starts. Offline calls nothing and says so. `topUp` is the amount of the
- * toggle when it is on, sent only after the create resolves, and with no approval of its own: the
+ * toggle when it is on, sent only after the create resolves, and with no approval of its own, since the
  * street ask, if any, is made once for the create, and the Add stays between the wallet's own accounts.
  */
 export function startAuthorize(run: ReviewRun, online: boolean, topUp: bigint | null): ReviewRun {
@@ -1093,10 +1162,10 @@ export function reviewKey(run: ReviewRun): string | null {
   }
 }
 
-// Which way T6 moves the dollars: `add` from the main account to account 2, `back` the other way.
+// Which way T6 moves the dollars, `add` from the main account to account 2 and `back` the other way.
 export type MoveDirection = 'add' | 'back'
 
-// The source account's USDB as T6 reads it: `inFlight` while out, `failed` for a read with no figure.
+// The source account's USDB as T6 reads it, `inFlight` while out and `failed` for a read with no figure.
 export type MoveSource = 'inFlight' | 'failed' | { units: bigint; sync: 'synced' | 'waiting' | 'stale' }
 
 // Account 2's balance read as the source of a move back. A discarded read is no figure of this wallet.
@@ -1148,12 +1217,14 @@ export type MoveSheetInput = {
   run: MoveRun
 }
 
-// What T6 shows. `available` is null while the source is loading (`loading`) or unread; `all` is what
-// "Tudo" fills, null when the chip hides; `history` offers History after an unknown move.
+// What T6 shows. `available` is null while the source is loading (`loading`) or unread; `over` says the
+// typed amount passes it; `all` is what "Tudo" fills, null when the chip hides; `history` offers History
+// after an unknown move.
 export type MoveSheet = {
   loading: boolean
   available: bigint | null
   stale: boolean
+  over: boolean
   all: bigint | null
   enabled: boolean
   notice: string | null
@@ -1172,12 +1243,16 @@ export function moveSheet(input: MoveSheetInput): MoveSheet {
   const figure = loading || typeof source === 'string' ? null : source
   const sameWallet = input.connectedWalletId === input.walletId
   const free = run.step === 'idle' || (run.step === 'answered' && run.outcome === 'refused')
+  // Only what the figure shows can move (Figma C7i). Without a figure the move still goes, and the
+  // operator refuses an amount the account does not hold.
+  const over = figure !== null && input.amount !== null && input.amount > figure.units
   return {
     loading,
     available: figure ? figure.units : null,
     stale: figure !== null && figure.sync !== 'synced',
+    over,
     all: figure && figure.sync === 'synced' && figure.units > 0n ? figure.units : null,
-    enabled: sameWallet && input.online && !loading && free && input.amount !== null && input.amount > 0n,
+    enabled: sameWallet && input.online && !loading && free && !over && input.amount !== null && input.amount > 0n,
     notice: input.online ? null : 'allowance.err.offline',
     history: run.step === 'answered' && run.outcome === 'unknown',
   }

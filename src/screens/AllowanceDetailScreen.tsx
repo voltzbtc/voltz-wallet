@@ -32,6 +32,7 @@ import {
 import { readAllowanceStore, setAllowanceName } from '../wallet/allowanceStore'
 import { usdbAmount, usdbFigure, viewFromParam } from '../wallet/allowanceFormat'
 import { answerWithin } from '../wallet/answerWithin'
+import { isDiscardedRead } from '../wallet/allowanceRead'
 import { formatDate } from '../wallet/history'
 import { deviceDateTimePrefs } from '../wallet/deviceLocale'
 import { getActiveWalletId } from '../wallet/walletRegistry'
@@ -63,6 +64,12 @@ export function AllowanceDetailScreen(): React.JSX.Element {
   const [confirm, setConfirm] = useState<ConfirmRequest | null>(null)
   const [renaming, setRenaming] = useState<string | null>(null)
   const [renameFailed, setRenameFailed] = useState(false)
+  // When the read whose view is shown started, absent for a view no list read; the figures are marked
+  // not updated once a later read fails, or when the wallet itself could not be named.
+  const [readAt, setReadAt] = useState<number | null>(route.params.readAt ?? null)
+  const [stale, setStale] = useState(false)
+  const [walletUnread, setWalletUnread] = useState(false)
+  const shownAt = useRef(route.params.readAt ?? 0)
   const alive = useRef(true)
   const busy = useRef(false)
   const id = view.id
@@ -82,23 +89,67 @@ export function AllowanceDetailScreen(): React.JSX.Element {
     })
   }, [id])
 
+  // A read's view replaces the shown one only when no read that started later is already on screen.
+  const show = useCallback((found: AllowanceView, startedAt: number) => {
+    if (!alive.current || startedAt < shownAt.current) {
+      return
+    }
+    shownAt.current = startedAt
+    setView(found)
+    setReadAt(startedAt)
+    setStale(false)
+  }, [])
+
+  // The list read again on each focus, since T5 opens with the view T2 showed, which can be its stored
+  // list. A read discarded for a wallet change says nothing about this one.
+  const reread = useCallback(
+    (wallet: string) => {
+      const startedAt = Date.now()
+      answerWithin(
+        sparkListGranted(wallet).catch((err: unknown) => (isDiscardedRead(err) ? ('discarded' as const) : null)),
+        ALLOWANCE_SYNC_WAIT_MS,
+      ).then(list => {
+        if (!alive.current || list === 'discarded') {
+          return
+        }
+        const found = list?.allowances.find(item => item.id === id)
+        if (found) {
+          show(found, startedAt)
+        } else if (startedAt >= shownAt.current) {
+          setStale(true)
+        }
+      })
+    },
+    [id, show],
+  )
+
+  // A registry that cannot be read names no wallet. Falling back to the primary one would write a
+  // rename into the real wallet's record inside a decoy session (I15); the next focus asks again.
   useFocusEffect(
     useCallback(() => {
       let cancelled = false
-      getActiveWalletId()
-        .catch(() => null)
-        .then(found => {
+      getActiveWalletId().then(
+        found => {
           if (cancelled) {
             return
           }
           const wallet = found ?? PRIMARY_ID
+          setWalletUnread(false)
           setWalletId(wallet)
           readName(wallet)
-        })
+          reread(wallet)
+        },
+        () => {
+          if (!cancelled) {
+            setWalletUnread(true)
+            setStale(true)
+          }
+        },
+      )
       return () => {
         cancelled = true
       }
-    }, [readName]),
+    }, [readName, reread]),
   )
 
   const shownName = name || shortAddress(view.spenderAddress)
@@ -116,8 +167,8 @@ export function AllowanceDetailScreen(): React.JSX.Element {
       return { startedAt, status: 'unread' }
     }
     const found = list.allowances.find(item => item.id === id)
-    if (found && alive.current) {
-      setView(found)
+    if (found) {
+      show(found, startedAt)
     }
     return { startedAt, status: found ? found.status : 'absent' }
   }
@@ -184,7 +235,11 @@ export function AllowanceDetailScreen(): React.JSX.Element {
   }
 
   const saveName = () => {
-    if (walletId === null || renaming === null) {
+    if (renaming === null) {
+      return
+    }
+    if (walletId === null) {
+      setRenameFailed(true)
       return
     }
     const next = renaming
@@ -208,7 +263,7 @@ export function AllowanceDetailScreen(): React.JSX.Element {
   const inProgress = state === 'revoking' || state === 'waiting'
   const prefs = deviceDateTimePrefs()
   const total = view.maxTotal === null ? t('allowance.row.unlimited') : usdbFigure(view.maxTotal)
-  const offerCancel = view.status === 'active' && !inProgress && state !== 'cancelled'
+  const offerCancel = view.status === 'active' && !inProgress && state !== 'cancelled' && !walletUnread
 
   return (
     <Screen scroll layout="padded">
@@ -251,6 +306,13 @@ export function AllowanceDetailScreen(): React.JSX.Element {
             </Txt>
           </FigureRow>
         </Card>
+        {stale && (
+          <Txt role="caption" tone="muted">
+            {readAt === null
+              ? t('allowance.list.failed')
+              : t('allowance.list.notUpdated', { date: formatDate(readAt / 1000, prefs) })}
+          </Txt>
+        )}
         <Txt role="caption" tone="muted">
           {t('allowance.detail.usedNote')}
         </Txt>

@@ -1699,7 +1699,7 @@
       "scan": "扫描",
       "perSame": "与总额相同",
       "change": "更改",
-      "days30": "30 天",
+      "days30": "有效期 30 天",
       "days90": "90 天",
       "year1": "1 年",
       "untilDate": "至 {{date}}",
@@ -1722,7 +1722,7 @@
       "noInterval": "扣款没有时间间隔。{{name}} 可以随时用掉这 {{total}}，每笔扣款最多 {{per}}。",
       "noIntervalOne": "扣款没有时间间隔。{{name}} 可以随时用掉这 {{total}}，甚至一笔扣完。",
       "topUp": "现在向扣款余额转入 {{amount}}",
-      "topUpNote": "来自你钱包里的美元。你的扣款余额目前有 {{balance}}。",
+      "topUpNote": "来自你钱包里的美元。你的扣款余额目前有 {{balance}}。任何查看网络的人都能看到它来自你的钱包。",
       "noDollars": "你的钱包里没有可转入的美元。授权仍然有效，有余额时扣款才会通过。",
       "convert": "兑换",
       "authorize": "授权",
@@ -1766,10 +1766,11 @@
       "title": "扣款余额动态",
       "added": "已转入",
       "movedBack": "已转回钱包",
-      "out": "支出",
+      "out": "已发送",
       "received": "已接收",
       "note": "网络不会显示每笔扣款是谁发起的。请在列表中查看每个授权用了多少。",
       "empty": "暂无动态。",
+      "notRead": "暂时无法读取动态。",
       "mayMiss": "可能缺少最近的动态。"
     },
     "move": {
@@ -1794,7 +1795,7 @@
       "received": "授权给你的"
     },
     "received": {
-      "limits": "每次最多 {{per}} · 剩余 {{remaining}}",
+      "limits": "每次最多 {{per}} · 额度剩余 {{remaining}}",
       "until": "有效期至 {{date}}",
       "empty": "还没有人授权给你。要获得授权，请发送你的 Spark 地址。",
       "showAddress": "显示我的地址",
@@ -1826,7 +1827,7 @@
       "confirm": "向 {{name}} 扣款 {{amount}}？",
       "preparing": "正在准备",
       "charging": "正在扣款",
-      "checking": "正在核对。扣款已发出，尚未确认。应用会自动核对。",
+      "checking": "正在核对。扣款尚未确认。应用会自动核对。",
       "lapsed": "无法确认。这笔扣款可能已经到了；历史会显示是否到了。",
       "couldNotCover": "对方的余额未能覆盖这笔扣款。没有扣除任何金额。",
       "overPer": "超出单笔扣款上限，上限为 {{max}}。",

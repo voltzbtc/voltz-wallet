@@ -476,7 +476,8 @@ resume, keeps the record until the deadline (`expiryTime` plus the SDK's 600 sec
 phone's clock), read on the wall clock and, in the boot that prepared it, on the boot clock too, so
 setting the clock forward does not shorten it. After the deadline an answered call with no end is the
 final "Couldn't confirm", and Start over is offered there and nowhere earlier, except for a torn record,
-which can be set aside at any time and is never cleared. On a resume the words say Not charged only
+which can be set aside at any time and is never cleared. A passed deadline alone frees nothing, and the
+record stays until an answer settles it or the person starts over. On a resume the words say Not charged only
 for `PreparedPullStale`, since a refusal there proves nothing about the first call.
 
 The cases behind it: a refusal on a resume (the feature switch is checked before the stored transaction is

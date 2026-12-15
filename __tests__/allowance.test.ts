@@ -54,11 +54,14 @@ import {
   AllowanceIdentityMismatch,
   AllowanceNotReady,
   AllowanceRefused,
+  AllowanceTransferUnknown,
   ChargeInDoubt,
+  ChargeNotPrepared,
   ReceiveHeldByExit,
   SpendHeldByExit,
   SpendNotNoted,
   StreetCheckNeeded,
+  WalletNotActive,
   WalletNotConnected,
 } from '../src/wallet/errors'
 import { sparkAddressKey } from '../src/wallet/satsfactionWidget'
@@ -167,6 +170,26 @@ describe('amounts are exact base units', () => {
     expect(parseAllowanceAmount(text)).toEqual({ units })
   })
 
+  // What a keyboard in Arabic, Persian or Urdu types: Eastern Arabic digits, their Persian forms, and the
+  // Arabic decimal separator U+066B.
+  test.each([
+    ['Arabic digits', '\u0661\u0660', 10_000_000n],
+    ['Arabic digits with the Arabic decimal separator', '\u0661\u0660\u066B\u0665', 10_500_000n],
+    ['Arabic digits with a comma', '\u0667,', 7_000_000n],
+    ['Persian digits', '\u06F2\u06F5', 25_000_000n],
+    ['Persian digits with the Arabic decimal separator', '\u06F0\u066B\u06F0\u06F0\u06F0\u06F0\u06F0\u06F1', 1n],
+    ['digits of both scripts', '1\u0662\u06F3', 123_000_000n],
+  ])('%s read as the same amount', (_name, text, units) => {
+    expect(parseAllowanceAmount(text)).toEqual({ units })
+  })
+
+  test('a place past the decimals in Arabic digits is refused, never rounded', () => {
+    expect(parseAllowanceAmount('\u0660\u066B\u0660\u0660\u0660\u0660\u0660\u0660\u0661')).toEqual({
+      error: 'allowance.form.err.decimals',
+      count: 6,
+    })
+  })
+
   test('a place past the token’s decimals is refused, never rounded', () => {
     expect(parseAllowanceAmount('0,0000001')).toEqual({ error: 'allowance.form.err.decimals', count: 6 })
     expect(parseAllowanceAmount('1.1234567')).toEqual({ error: 'allowance.form.err.decimals', count: 6 })
@@ -186,6 +209,10 @@ describe('amounts are exact base units', () => {
     ['nothing', ''],
     ['a mark alone', ','],
     ['infinity', 'Infinity'],
+    ['Arabic zero', '\u0660'],
+    ['the Arabic thousands separator', '\u0661\u066C\u0660\u0660\u0660'],
+    ['the Arabic decimal separator with a comma', '\u0661\u066B\u0660,\u0665'],
+    ['the Arabic decimal separator twice', '\u0661\u066B\u0660\u066B\u0665'],
   ])('%s is refused', (_name, text) => {
     expect(parseAllowanceAmount(text)).toEqual({ error: 'allowance.form.err.zero' })
   })
@@ -462,9 +489,15 @@ describe('the words for where a cancel stands', () => {
     expect(cancelKey({ phase: 'rejected', cause }, [])).toBe('allowance.cancel.failed')
   })
 
-  test.each([CLOCK_STALE_REVOKE, CLOCK_TOO_OLD, CLOCK_TOO_FAR_AHEAD])('a clock refusal (%s) takes the clock words', text => {
+  // Only a stale revoke means the phone was ahead when it created (T5); any other clock refusal of the
+  // revoke names the clock as it stands now.
+  test.each([
+    [CLOCK_STALE_REVOKE, 'allowance.cancel.clockAhead'],
+    [CLOCK_TOO_OLD, 'allowance.err.clock'],
+    [CLOCK_TOO_FAR_AHEAD, 'allowance.err.clock'],
+  ])('a clock refusal (%s) takes the clock words', (text, key) => {
     const cause = { tag: 'SparkError', inner: [text], message: text }
-    expect(cancelKey({ phase: 'rejected', cause }, [])).toBe('allowance.cancel.clockAhead')
+    expect(cancelKey({ phase: 'rejected', cause }, [])).toBe(key)
   })
 })
 
@@ -525,15 +558,29 @@ describe('the binding’s allowance reasons', () => {
   })
 })
 
+// The clock refusals F0 measured, word for word as the Node binding delivers them in Error.message, with
+// the numbers of one run. Which SdkError variant the React Native binding carries them in is not measured,
+// so each is also read as a SparkError tuple with the same sentence.
+const F0_STATUS = 'SparkSdkError: Service error: service connection error: Connection error: status: '
+const F0_CLOCK = {
+  createBehind: `${F0_STATUS}InvalidArgument, message: "timestamp 1797273467678 is too old (oldest allowed: 1797273528202)"`,
+  createAhead: `${F0_STATUS}InvalidArgument, message: "timestamp 1797273957806 is too far in the future (max allowed: 1797273657971)"`,
+  pullAhead: `${F0_STATUS}InvalidArgument, message: "client created timestamp too far in the future: 2026-12-14T18:47:13Z, latest allowed: 2026-12-14T18:42:13Z"`,
+  revokeStale: `${F0_STATUS}FailedPrecondition, message: "stale revoke request: revoke timestamp 1797273762590 predates grant timestamp 1797273820313"`,
+  revokeBehind: `${F0_STATUS}InvalidArgument, message: "timestamp 1797273701525 is too old (oldest allowed: 1797273761629)"`,
+}
+const f0Shapes = (text: string) => [new Error(text), tupleError('SparkError', text)]
+
 describe('the clock', () => {
-  test.each([
-    ['a timestamp too old', tupleError('SparkError', 'Request timestamp too old')],
-    ['a timestamp too far ahead', tupleError('SparkError', 'status: InvalidArgument, message: timestamp too far in the future')],
-    ['a stale revoke', tupleError('SparkError', 'Stale revoke request')],
-    ['a clock refusal in the details', allowanceError(ALLOWANCE_REASON.NotSpendable, 'request is too old')],
-    ['a clock refusal in a message', new Error('timestamp too far in the future')],
-  ])('is recognised in %s', (_name, cause) => {
-    expect(isClockError(cause)).toBe(true)
+  test.each(Object.entries(F0_CLOCK))('is recognised in what F0 measured (%s)', (_name, text) => {
+    for (const cause of f0Shapes(text)) {
+      expect(isClockError(cause)).toBe(true)
+    }
+  })
+
+  test('is recognised in the details of an allowance refusal', () => {
+    const details = 'timestamp 1797273467678 is too old (oldest allowed: 1797273528202)'
+    expect(isClockError(allowanceError(ALLOWANCE_REASON.NotSpendable, details))).toBe(true)
   })
 
   test.each([
@@ -556,14 +603,29 @@ describe('the clock', () => {
     ])
   })
 
-  test.each(['create', 'prepare'] as const)('on %s says the clock is off', action => {
-    expect(allowanceErrorKey(action, tupleError('SparkError', 'timestamp too old'))).toBe('allowance.err.clock')
-    expect(allowanceErrorKey(action, tupleError('SparkError', 'too far in the future'))).toBe('allowance.err.clock')
+  test('on create, either way F0 measured says the clock is off', () => {
+    for (const cause of [...f0Shapes(F0_CLOCK.createBehind), ...f0Shapes(F0_CLOCK.createAhead)]) {
+      expect(allowanceErrorKey('create', cause)).toBe('allowance.err.clock')
+    }
+  })
+
+  test('on a pull, the refusal F0 measured says the clock is off and keeps the charge open', () => {
+    for (const cause of f0Shapes(F0_CLOCK.pullAhead)) {
+      expect(allowanceErrorKey('prepare', cause)).toBe('allowance.err.clock')
+      expect(classifyPullOutcome({ error: cause }, 'first', false)).toEqual({
+        kind: 'checking',
+        reasonKey: 'allowance.err.clock',
+      })
+    }
   })
 
   test('on revoke, a stale revoke says the phone was ahead when it created, any other the clock', () => {
-    expect(allowanceErrorKey('revoke', tupleError('SparkError', 'stale revoke request'))).toBe('allowance.cancel.clockAhead')
-    expect(allowanceErrorKey('revoke', tupleError('SparkError', 'timestamp too old'))).toBe('allowance.err.clock')
+    for (const cause of f0Shapes(F0_CLOCK.revokeStale)) {
+      expect(allowanceErrorKey('revoke', cause)).toBe('allowance.cancel.clockAhead')
+    }
+    for (const cause of f0Shapes(F0_CLOCK.revokeBehind)) {
+      expect(allowanceErrorKey('revoke', cause)).toBe('allowance.err.clock')
+    }
   })
 })
 
@@ -590,6 +652,28 @@ describe('the words for an error', () => {
     expect(allowanceErrorKey('create', new SpendHeldByExit('unread'))).toBe('emergencyExit.spendHeldUnread')
     expect(allowanceErrorKey('create', new SpendNotNoted(new Error('disk')))).toBe('allowance.review.notNoted')
     expect(allowanceErrorKey('create', new StreetCheckNeeded('over'))).toBe('errors.streetCheck')
+  })
+
+  // sparkCreateAllowance checks the wallet before the SDK is asked and again once account 2 opens, so
+  // these say nothing was authorized rather than check the list for a create that never went out.
+  test.each([
+    ['another wallet connected', new WalletNotConnected('second')],
+    ['another wallet active', new WalletNotActive('primary')],
+    ['a replaced connection', Object.assign(new Error('spark connect superseded'), { name: 'SparkConnectSuperseded' })],
+  ])('creating: %s is refused before the SDK, so nothing was authorized', (_name, cause) => {
+    expect(allowanceErrorKey('create', cause)).toBe('allowance.err.notReady')
+  })
+
+  test('creating: an error that only shares the words of a replaced connection is still checked', () => {
+    expect(allowanceErrorKey('create', new Error('spark connect superseded'))).toBe('allowance.review.checking')
+  })
+
+  // A transfer with no answer may still land, since a token transfer has no idempotency key (P17).
+  test.each(['create', 'revoke', 'prepare'] as const)('a transfer with no answer says to check the balances (%s)', action => {
+    expect(allowanceErrorKey(action, new AllowanceTransferUnknown('add', null))).toBe('allowance.move.unknown')
+    expect(allowanceErrorKey(action, new AllowanceTransferUnknown('move', new Error('timed out')))).toBe(
+      'allowance.move.unknown',
+    )
   })
 
   test.each([
@@ -624,7 +708,23 @@ describe('the words for an error', () => {
     const off = allowanceError(ALLOWANCE_REASON.NotEnabled)
     expect(allowanceErrorKey('prepare', off)).toBe('allowance.charge.notEnabled')
     expect(allowanceErrorKey('create', off)).toBe('allowance.err.notEnabled')
-    expect(allowanceErrorKey('revoke', off)).toBe('allowance.err.notEnabled')
+    expect(allowanceErrorKey('read', off)).toBe('allowance.err.notEnabled')
+  })
+
+  // err.notEnabled says cancelling still works, so a refused cancel never shows it.
+  test('a cancel refused with the switch off says it was not cancelled', () => {
+    expect(allowanceErrorKey('revoke', allowanceError(ALLOWANCE_REASON.NotEnabled))).toBe('allowance.cancel.failed')
+  })
+
+  test('a list read refused for anything but the switch says the list could not be read', () => {
+    const causes = [
+      tupleError('NetworkError', 'connection reset'),
+      allowanceError(ALLOWANCE_REASON.NotFound),
+      new Error('boom'),
+    ]
+    for (const cause of causes) {
+      expect(allowanceErrorKey('read', cause)).toBe('allowance.list.failed')
+    }
   })
 
   // D-s. A prepare moves nothing, and the words say the charge could not be prepared rather than a bare
@@ -665,11 +765,12 @@ describe('the deadline of a charge in doubt', () => {
     expect(pullDeadlineSec(EXPIRY)).toBe(DEADLINE)
   })
 
-  test('in the boot of the write it takes both clocks past it', () => {
-    const wallPast = Number(DEADLINE) * 1000 + 1
-    expect(pullDeadlinePassed(EXPIRY, written, { wallMs: wallPast, boot: { boot: BOOT, ms: fullBoot } })).toBe(true)
-    expect(pullDeadlinePassed(EXPIRY, written, { wallMs: wallPast, boot: { boot: BOOT, ms: fullBoot - 1 } })).toBe(false)
-    expect(pullDeadlinePassed(EXPIRY, written, { wallMs: Number(DEADLINE) * 1000, boot: { boot: BOOT, ms: fullBoot } })).toBe(false)
+  // Both clocks end it on the same comparison, at the deadline itself.
+  test('in the boot of the write it takes both clocks to it', () => {
+    const wallAt = Number(DEADLINE) * 1000
+    expect(pullDeadlinePassed(EXPIRY, written, { wallMs: wallAt, boot: { boot: BOOT, ms: fullBoot } })).toBe(true)
+    expect(pullDeadlinePassed(EXPIRY, written, { wallMs: wallAt, boot: { boot: BOOT, ms: fullBoot - 1 } })).toBe(false)
+    expect(pullDeadlinePassed(EXPIRY, written, { wallMs: wallAt - 1, boot: { boot: BOOT, ms: fullBoot } })).toBe(false)
   })
 
   test('a wall clock set forward does not shorten it in the same boot', () => {
@@ -677,22 +778,22 @@ describe('the deadline of a charge in doubt', () => {
   })
 
   test('after a restart the wall clock decides', () => {
-    const wallPast = Number(DEADLINE) * 1000 + 1
-    expect(pullDeadlinePassed(EXPIRY, written, { wallMs: wallPast, boot: { boot: 'boot-b', ms: 10 } })).toBe(true)
-    expect(pullDeadlinePassed(EXPIRY, written, { wallMs: wallPast - 2, boot: { boot: 'boot-b', ms: 10 } })).toBe(false)
+    const wallAt = Number(DEADLINE) * 1000
+    expect(pullDeadlinePassed(EXPIRY, written, { wallMs: wallAt, boot: { boot: 'boot-b', ms: 10 } })).toBe(true)
+    expect(pullDeadlinePassed(EXPIRY, written, { wallMs: wallAt - 1, boot: { boot: 'boot-b', ms: 10 } })).toBe(false)
   })
 
   // D3. Nothing tells the boots apart, so the wall clock decides as in another boot, rather than hold the
   // pair forever on a clock that never answers.
   test('with the boot clock unreadable now the wall clock decides', () => {
-    expect(pullDeadlinePassed(EXPIRY, written, { wallMs: Number(DEADLINE) * 1000 + 1, boot: null })).toBe(true)
-    expect(pullDeadlinePassed(EXPIRY, written, { wallMs: Number(DEADLINE) * 1000, boot: null })).toBe(false)
+    expect(pullDeadlinePassed(EXPIRY, written, { wallMs: Number(DEADLINE) * 1000, boot: null })).toBe(true)
+    expect(pullDeadlinePassed(EXPIRY, written, { wallMs: Number(DEADLINE) * 1000 - 1, boot: null })).toBe(false)
   })
 
   test('a record written without the boot clock goes by the wall clock', () => {
     const noBoot = { writtenAtSec: WRITTEN_AT, writtenBoot: null }
-    expect(pullDeadlinePassed(EXPIRY, noBoot, { wallMs: Number(DEADLINE) * 1000 + 1, boot: { boot: BOOT, ms: 1 } })).toBe(true)
-    expect(pullDeadlinePassed(EXPIRY, noBoot, { wallMs: Number(DEADLINE) * 1000, boot: { boot: BOOT, ms: 1 } })).toBe(false)
+    expect(pullDeadlinePassed(EXPIRY, noBoot, { wallMs: Number(DEADLINE) * 1000, boot: { boot: BOOT, ms: 1 } })).toBe(true)
+    expect(pullDeadlinePassed(EXPIRY, noBoot, { wallMs: Number(DEADLINE) * 1000 - 1, boot: { boot: BOOT, ms: 1 } })).toBe(false)
   })
 })
 
@@ -883,7 +984,7 @@ describe('what the charge screen says after a charge (D-h, D-j)', () => {
     ['a write that failed', new Error('disk full')],
     ['a replaced connection', new Error('spark connect superseded')],
   ])('a rejection with the record still on disk is checking, whatever the cause (%s)', (_name, cause) => {
-    for (const record of ['present', 'failed', 'discarded'] as const) {
+    for (const record of ['present', 'failed'] as const) {
       expect(chargeVerdict({ rejected: cause, record })).toStrictEqual(say('allowance.charge.checking'))
     }
   })
@@ -907,13 +1008,23 @@ describe('what the charge screen says after a charge (D-h, D-j)', () => {
     expect(chargeVerdict({ rejected: new ChargeInDoubt('busy'), record: 'absent' })).toStrictEqual({ kind: 'resume' })
   })
 
+  // spark.ts rejects a record write that failed with the platform's own error, untyped.
   test.each([
     ['a write that failed', new Error('disk full')],
+    ['a write that would not read back', new Error('pull record would not read back')],
+  ])('with no record, an untyped cause (%s) says the record was not saved', (_name, cause) => {
+    expect(chargeVerdict({ rejected: cause, record: 'absent' })).toStrictEqual(say('allowance.charge.notSaved'))
+  })
+
+  // Each is refused by its type before anything is sent, so the record was never the cause.
+  test.each([
     ['a pair already in doubt', new ChargeInDoubt('pair')],
+    ['a torn file at the note', new ChargeInDoubt('torn')],
     ['the switch off', new AllowanceNotReady('off')],
     ['another wallet', new WalletNotConnected('second')],
-  ])('with no record, anything else (%s) says the record was not saved', (_name, cause) => {
-    expect(chargeVerdict({ rejected: cause, record: 'absent' })).toStrictEqual(say('allowance.charge.notSaved'))
+    ['an answer not prepared here', new ChargeNotPrepared()],
+  ])('with no record, a typed refusal (%s) says the charge was not prepared, never not saved', (_name, cause) => {
+    expect(chargeVerdict({ rejected: cause, record: 'absent' })).toStrictEqual(say('allowance.charge.prepareFailed'))
   })
 })
 

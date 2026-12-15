@@ -1711,7 +1711,7 @@
       "failed": "Impossible de lire vos autorisations en ce moment."
     },
     "exit": {
-      "granted": "Créer une autorisation et ajouter au solde attendent la fin de la sortie. Annuler fonctionne encore."
+      "granted": "La création d'une autorisation et l'ajout au solde attendent la fin de la sortie. L'annulation fonctionne encore."
     },
     "err": {
       "retry": "Réessayer",
@@ -1735,7 +1735,7 @@
       "scan": "Scanner",
       "perSame": "Même montant que le total",
       "change": "Modifier",
-      "days30": "30 jours",
+      "days30": "Valable 30 jours",
       "days90": "90 jours",
       "year1": "1 an",
       "untilDate": "Jusqu'au {{date}}",
@@ -1744,7 +1744,7 @@
         "notSpark": "Ce n'est pas une adresse Spark. Demandez son adresse Spark à la personne qui fera les débits.",
         "invoice": "C'est une demande de paiement, pas une adresse. Demandez l'adresse Spark.",
         "own": "Cette adresse est à vous.",
-        "voltz": "Voltz ne débite jamais de cette façon. Validez l'adresse.",
+        "voltz": "Voltz ne débite jamais de cette façon. Vérifiez l'adresse.",
         "zero": "Entrez un montant plus grand que zéro.",
         "decimals": "Utilisez au plus {{count}} décimales.",
         "perAboveTotal": "La limite par débit ne peut pas être plus élevée que le total.",
@@ -1754,11 +1754,11 @@
     "review": {
       "who": "Qui débite",
       "title": "Vérifier l'autorisation",
-      "from": "Débité sur",
+      "from": "Sort de",
       "noInterval": "Les débits n'ont pas d'intervalle. {{name}} peut utiliser les {{total}} n'importe quand, en débits d'au plus {{per}} chacun.",
       "noIntervalOne": "Les débits n'ont pas d'intervalle. {{name}} peut utiliser les {{total}} n'importe quand, même en un seul débit.",
       "topUp": "Ajouter {{amount}} à votre solde pour les débits maintenant",
-      "topUpNote": "Provient des dollars de votre portefeuille. Votre solde pour les débits contient présentement {{balance}}.",
+      "topUpNote": "Provient des dollars de votre portefeuille. Votre solde pour les débits contient présentement {{balance}}. Toute personne qui regarde le réseau peut voir que ça vient de votre portefeuille.",
       "noDollars": "Votre portefeuille n'a pas de dollars à ajouter. L'autorisation fonctionne quand même, et les débits passent seulement quand il y a un solde.",
       "convert": "Convertir",
       "authorize": "Autoriser",
@@ -1802,10 +1802,11 @@
       "title": "Activité du solde pour les débits",
       "added": "Ajouté",
       "movedBack": "Retourné au portefeuille",
-      "out": "Sortie",
+      "out": "Envoyé",
       "received": "Reçu",
       "note": "Le réseau n'indique pas qui a fait chaque débit. Voyez dans la liste combien chaque autorisation a utilisé.",
       "empty": "Aucune activité pour l'instant.",
+      "notRead": "Impossible de lire l'activité pour l'instant.",
       "mayMiss": "Il peut manquer de l'activité récente."
     },
     "move": {
@@ -1830,7 +1831,7 @@
       "received": "Reçues"
     },
     "received": {
-      "limits": "Jusqu'à {{per}} par débit · il reste {{remaining}}",
+      "limits": "Jusqu'à {{per}} par débit · il reste {{remaining}} de la limite",
       "until": "Valide jusqu'au {{date}}",
       "empty": "Aucune autorisation reçue pour l'instant. Pour en recevoir une, envoyez votre adresse Spark.",
       "showAddress": "Afficher mon adresse",
@@ -1862,7 +1863,7 @@
       "confirm": "Débiter {{name}} de {{amount}} ?",
       "preparing": "Préparation en cours",
       "charging": "Débit en cours",
-      "checking": "Vérification en cours. Le débit a été envoyé et n'est pas encore confirmé. L'appli vérifie toute seule.",
+      "checking": "Vérification en cours. Le débit n'est pas encore confirmé. L'appli vérifie toute seule.",
       "lapsed": "Impossible de confirmer. Le débit est peut-être arrivé ; l'Historique indique si c'est le cas.",
       "couldNotCover": "Le solde de l'autre partie n'a pas couvert ce débit. Rien n'a été débité.",
       "overPer": "Au-dessus de la limite par débit, qui est de {{max}}.",

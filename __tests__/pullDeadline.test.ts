@@ -5,11 +5,11 @@ import { installKeychainStore } from './support/keychainStore'
 import { EXPIRY, MAIN_ADDRESS, addressOf, main, startAllowances, stopAllowances } from './support/allowanceFixtures'
 
 // A charge in doubt holds its pair until its deadline, expiryTime plus the operator's ten minutes and a
-// margin for the clocks, has passed on both clocks: the wall clock, and in the boot the charge was
-// prepared in, the boot clock counted from the prepare, so a wall clock set forward ends nothing early. In another boot, or with
-// the boot clock unreadable, the wall clock decides. Past the deadline a call the operator answers without
-// an end is final (lapsed) and the person may start over; a call with no answer keeps checking, and before
-// the deadline nothing takes the record away (I24).
+// margin for the clocks, has passed on the wall clock and, in the boot the charge was prepared in, on the
+// boot clock counted from the prepare, so a wall clock set forward ends nothing early. In another boot, or
+// with the boot clock unreadable, the wall clock decides. Past the deadline a call the operator answers
+// without an end is final (lapsed) and the person may start over; a call with no answer keeps checking,
+// and before the deadline nothing takes the record away (I24).
 
 jest.mock('../src/config', () => ({
   getBreezSparkApiKey: () => 'test-spark-api-key',

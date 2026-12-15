@@ -30,12 +30,14 @@ import {
   reviewLineKey,
   shortAddress,
   startAuthorize,
+  ALLOWANCE_TOKEN,
   topUpOffer,
   transferWithin,
   type Account2Answer,
   type AllowanceBalance,
   type CreateAnswer,
   type ListedAllowances,
+  type MoveSource,
   type ReviewRun,
 } from '../wallet/allowance'
 import { draftFromParam, usdbFigure, viewToParam } from '../wallet/allowanceFormat'
@@ -47,6 +49,7 @@ import {
   sparkAddToAllowance,
   sparkAllowanceBalance,
   sparkCreateAllowance,
+  sparkGetWalletInfo,
   sparkListGranted,
   sparkStreetCheckAllowance,
   sparkSyncState,
@@ -96,6 +99,8 @@ export function AllowanceReviewScreen(): React.JSX.Element {
   const [draft] = useState(() => draftFromParam(route.params.draft))
   const [walletId, setWalletId] = useState<string | null>(null)
   const [balance, setBalance] = useState<Account2Answer<AllowanceBalance> | 'inFlight'>('inFlight')
+  // The main account's USDB, where a top-up comes from.
+  const [main, setMain] = useState<MoveSource>('inFlight')
   const [topUpOn, setTopUpOn] = useState(true)
   const [run, setRun] = useState<ReviewRun>({ step: 'idle' })
   const [streetRefused, setStreetRefused] = useState(false)
@@ -113,9 +118,10 @@ export function AllowanceReviewScreen(): React.JSX.Element {
 
   useEffect(() => {
     alive.current = true
-    getActiveWalletId()
-      .catch(() => null)
-      .then(id => {
+    // A registry that cannot be read names no wallet, and in a decoy session the primary is not this
+    // session's, so the failure holds Autorizar instead of falling back to PRIMARY_ID (I15).
+    getActiveWalletId().then(
+      id => {
         const wallet = id ?? PRIMARY_ID
         if (!alive.current) {
           return
@@ -126,11 +132,31 @@ export function AllowanceReviewScreen(): React.JSX.Element {
             setBalance(answer)
           }
         })
-      })
+        sparkGetWalletInfo().then(
+          info => {
+            const held = info.tokens.find(token => token.identifier === ALLOWANCE_TOKEN.identifier)
+            if (alive.current) {
+              setMain({ units: BigInt(held?.balanceBaseUnits ?? 0), sync: info.sync })
+            }
+          },
+          () => {
+            if (alive.current) {
+              setMain('failed')
+            }
+          },
+        )
+      },
+      (cause: unknown) => {
+        if (alive.current) {
+          setBalance({ kind: 'failed', cause })
+          move({ step: 'refused', key: 'allowance.err.notReady' })
+        }
+      },
+    )
     return () => {
       alive.current = false
     }
-  }, [])
+  }, [move])
 
   const streetCheck = useCallback(
     () => (walletId === null ? Promise.reject(new Error('no wallet')) : sparkStreetCheckAllowance(walletId, draft)),
@@ -138,7 +164,7 @@ export function AllowanceReviewScreen(): React.JSX.Element {
   )
   const streetLine = useStreetAsk(walletId, streetCheck)
 
-  const offer = topUpOffer(balance, draft.maxTotal)
+  const offer = topUpOffer(balance, draft.maxTotal, main)
 
   const authorize = async () => {
     if (walletId === null || busy.current || offer.kind === 'loading') {
@@ -152,7 +178,16 @@ export function AllowanceReviewScreen(): React.JSX.Element {
     }
     busy.current = true
     setStreetRefused(false)
+    const prior = runRef.current
+    move(started)
     try {
+      // The list before the create, so an unknown create can be told from an allowance that was there. It
+      // is read ahead of the street ask, since the read can take ALLOWANCE_SYNC_WAIT_MS and the approval
+      // lives only APPROVAL_MS.
+      const before = await listed(walletId)
+      if (!alive.current) {
+        return
+      }
       // The one biometric ask of the press; the add after the create takes none (M9).
       const street = await streetOptionsFor(() => sparkStreetCheckAllowance(walletId, draft), {
         title: t('street.promptAllowance'),
@@ -165,9 +200,6 @@ export function AllowanceReviewScreen(): React.JSX.Element {
         setStreetRefused(true)
         return
       }
-      move(started)
-      // The list before the create, so an unknown create can be told from an allowance that was there.
-      const before = await listed(walletId)
       const created = await within(sparkCreateAllowance(walletId, draft, ...street))
       const answer: CreateAnswer =
         created === null
@@ -196,6 +228,11 @@ export function AllowanceReviewScreen(): React.JSX.Element {
         await setAllowanceName(walletId, next.created.id, draft.name).catch(() => {})
       }
     } finally {
+      // A press that ends before the create, refused at the street ask or failed there, leaves the run as
+      // it was, so Autorizar can go again.
+      if (runRef.current === started) {
+        move(prior)
+      }
       busy.current = false
     }
   }

@@ -27,6 +27,7 @@ import {
   onAllowanceSync,
   sparkAllowanceBalance,
   sparkListGranted,
+  sparkRevokesInFlight,
   type GrantedList,
 } from '../wallet/spark'
 import {
@@ -66,7 +67,7 @@ type Tab = 'granted' | 'received'
 // words for why, so a list that could not be read never passes for an empty one.
 type ListState =
   | { phase: 'loading' }
-  | { phase: 'read'; allowances: AllowanceView[] }
+  | { phase: 'read'; readAt: number; allowances: AllowanceView[] }
   | { phase: 'failed'; key: 'allowance.err.notEnabled' | null; stored: Stored | null }
 
 const STARTING: BalanceCard & { show: 'loading' } = { show: 'loading' }
@@ -117,35 +118,51 @@ export function AllowancesScreen(): React.JSX.Element {
   // Reads refused while the wallet was still connecting, made again once it can answer.
   const waiting = useRef({ list: false, balance: false })
   const [moving, setMoving] = useState<MoveDirection | null>(null)
+  // Cancels T5 sent and left still out: their rows say Cancelling until each answers.
+  const [revoking, setRevoking] = useState<ReadonlySet<string>>(new Set())
   // A new authorization waits on the exit record; held until it reads as none, unread included.
   const [exitFree, setExitFree] = useState(false)
   // The granted side is where the screen opens; the received tab hides the balance and New (D-c).
   const [tab, setTab] = useState<Tab>('granted')
   const [showAddress, setShowAddress] = useState(false)
+  // The registry did not answer which wallet is open, so nothing was read; a retry asks it again.
+  const [walletUnread, setWalletUnread] = useState(false)
+  const walletSeq = useRef(0)
 
-  useEffect(() => {
-    alive.current = true
-    let cancelled = false
-    getActiveWalletId()
-      .catch(() => null)
-      .then(async id => {
+  // A registry that cannot be read names no wallet. Falling back to the primary one would read and
+  // write the real wallet's record inside a decoy session (I15).
+  const resolveWallet = useCallback(() => {
+    const seq = ++walletSeq.current
+    setWalletUnread(false)
+    getActiveWalletId().then(
+      async id => {
         const wallet = id ?? PRIMARY_ID
         const read = await readAllowanceStore(wallet)
-        if (cancelled) {
+        if (seq !== walletSeq.current || !alive.current) {
           return
         }
         storeRef.current = read
         setWalletId(wallet)
         setStore(read)
         setIntroDone(read.kind === 'present' && read.record.introSeenAt !== null)
-      })
+      },
+      () => {
+        if (seq === walletSeq.current && alive.current) {
+          setWalletUnread(true)
+        }
+      },
+    )
+  }, [])
+
+  useEffect(() => {
+    alive.current = true
+    resolveWallet()
     return () => {
-      cancelled = true
       alive.current = false
       // Account 2 stays open for reading only while this screen, or one pushed above it, is open.
       closeAllowanceAccount().catch(() => {})
     }
-  }, [])
+  }, [resolveWallet])
 
   const syncedAt = (): number | null => {
     const read = storeRef.current
@@ -154,7 +171,7 @@ export function AllowancesScreen(): React.JSX.Element {
 
   // A re-read told by a sync keeps the card as it is until its answer, since a discarded answer changes
   // nothing; only a retry the person asked for shows the skeleton meanwhile.
-  const readBalance = useCallback(function again(wallet: string, retry = false) {
+  const readBalance = useCallback(function again(wallet: string, retry = false, retried = 0) {
     const seq = ++balanceSeq.current
     if (retry) {
       setCard(STARTING)
@@ -163,10 +180,10 @@ export function AllowancesScreen(): React.JSX.Element {
       if (!alive.current || seq !== balanceSeq.current) {
         return
       }
-      const waits = answerWaitsForWallet(answer, wallet)
-      waiting.current.balance = waits === 'wait'
+      const waits = answerWaitsForWallet(answer, wallet, retried)
+      waiting.current.balance = waits === 'wait' || waits === 'later'
       if (waits === 'now') {
-        again(wallet)
+        again(wallet, false, retried + 1)
         return
       }
       // A read refused while the wallet connects keeps the card as it is.
@@ -191,7 +208,7 @@ export function AllowancesScreen(): React.JSX.Element {
   }, [])
 
   const readList = useCallback(
-    function again(wallet: string) {
+    function again(wallet: string, retried = 0) {
       const seq = ++listSeq.current
       setList(prev => (prev.phase === 'read' ? prev : { phase: 'loading' }))
       const startedAt = Date.now()
@@ -202,10 +219,10 @@ export function AllowancesScreen(): React.JSX.Element {
           }
           waiting.current.list = false
           if (!granted.complete) {
-            setList({ phase: 'failed', key: null, stored: storedOf(storeRef.current) })
+            setList(prev => ({ phase: 'failed', key: null, stored: keptOf(prev, storeRef.current) }))
             return
           }
-          setList({ phase: 'read', allowances: granted.allowances })
+          setList({ phase: 'read', readAt: startedAt, allowances: granted.allowances })
           const read = storeRef.current
           const seen = (baseline.current ??= new Map(read?.kind === 'present' ? read.record.spentSeen : []))
           for (const view of granted.allowances) {
@@ -223,22 +240,18 @@ export function AllowancesScreen(): React.JSX.Element {
           if (!alive.current || seq !== listSeq.current) {
             return
           }
-          const waits = waitsForWallet(err, wallet)
-          waiting.current.list = waits === 'wait'
+          const waits = waitsForWallet(err, wallet, retried)
+          waiting.current.list = waits === 'wait' || waits === 'later'
           if (waits === 'now') {
-            again(wallet)
+            again(wallet, retried + 1)
             return
           }
           // A list refused while the wallet connects keeps its skeleton, and a discarded one changes nothing.
-          if (waits === 'wait' || isDiscardedRead(err)) {
+          if (waits === 'wait' || (waits === 'no' && isDiscardedRead(err))) {
             return
           }
-          const key = allowanceErrorKey('revoke', err) === 'allowance.err.notEnabled' ? 'allowance.err.notEnabled' : null
-          setList(prev =>
-            prev.phase === 'read'
-              ? { phase: 'failed', key, stored: { readAt: startedAt, allowances: prev.allowances } }
-              : { phase: 'failed', key, stored: storedOf(storeRef.current) },
-          )
+          const key = allowanceErrorKey('read', err) === 'allowance.err.notEnabled' ? 'allowance.err.notEnabled' : null
+          setList(prev => ({ phase: 'failed', key, stored: keptOf(prev, storeRef.current) }))
         },
       )
     },
@@ -289,7 +302,20 @@ export function AllowancesScreen(): React.JSX.Element {
         hold => alive.current && setExitFree(hold === 'none'),
         () => alive.current && setExitFree(false),
       )
-      return onWalletReady(() => {
+      let blurred = false
+      const out = sparkRevokesInFlight(walletId)
+      setRevoking(new Set(out.keys()))
+      // A revoke never rejects; once it answers, the list read after it says what the network holds.
+      out.forEach((answer, id) =>
+        answer.then(() => {
+          if (!alive.current || blurred) {
+            return
+          }
+          setRevoking(prev => new Set([...prev].filter(other => other !== id)))
+          readList(walletId)
+        }),
+      )
+      const off = onWalletReady(() => {
         if (waiting.current.list) {
           readList(walletId)
         }
@@ -297,6 +323,10 @@ export function AllowancesScreen(): React.JSX.Element {
           readBalance(walletId)
         }
       })
+      return () => {
+        blurred = true
+        off()
+      }
     }, [walletId, introDone, refreshStore, readList, readBalance]),
   )
 
@@ -313,6 +343,12 @@ export function AllowancesScreen(): React.JSX.Element {
     return (
       <Screen scroll layout="padded">
         <ScreenTitle title={t('allowance.menu')} />
+        {walletUnread && (
+          <View style={styles.failed}>
+            <ErrorBox message={t('allowance.list.failed')} />
+            <GradientButton label={t('allowance.err.retry')} variant="secondary" onPress={resolveWallet} />
+          </View>
+        )}
       </Screen>
     )
   }
@@ -340,6 +376,7 @@ export function AllowancesScreen(): React.JSX.Element {
   const prefs = deviceDateTimePrefs()
   const shown: AllowanceView[] | null =
     list.phase === 'read' ? list.allowances : list.phase === 'failed' ? (list.stored?.allowances ?? null) : null
+  const shownAt = list.phase === 'read' ? list.readAt : list.phase === 'failed' ? list.stored?.readAt : undefined
 
   const toHistory = () => navigation.navigate('Main', { screen: 'Tabs', params: { screen: 'History' } })
   const tabs = (
@@ -443,9 +480,9 @@ export function AllowancesScreen(): React.JSX.Element {
                 view={view}
                 name={names.get(view.id) || shortAddress(view.spenderAddress)}
                 until={formatDate(Number(view.expiryTime), prefs)}
-                revoking={false}
+                revoking={revoking.has(view.id)}
                 divider={i < shown.length - 1}
-                onPress={() => navigation.navigate('AllowanceDetail', { view: viewToParam(view) })}
+                onPress={() => navigation.navigate('AllowanceDetail', { view: viewToParam(view), readAt: shownAt })}
               />
             ))}
           </Card>
@@ -465,6 +502,12 @@ export function AllowancesScreen(): React.JSX.Element {
       )}
     </Screen>
   )
+}
+
+// A read that fails or comes back incomplete keeps the list this opening already shows, dated when that
+// list was read, and only otherwise the last complete one this device kept.
+function keptOf(prev: ListState, read: AllowanceStoreRead | null): Stored | null {
+  return prev.phase === 'read' ? { readAt: prev.readAt, allowances: prev.allowances } : storedOf(read)
 }
 
 function storedOf(read: AllowanceStoreRead | null): Stored | null {

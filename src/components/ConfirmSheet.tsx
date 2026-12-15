@@ -29,7 +29,11 @@ export type ConfirmRequest = {
 }
 
 // Past a double tap, so the tap after the one that changed the question never answers the new one.
+// Timed on the steady clock of this process, which a change of the phone's time cannot move: a wall
+// clock set back inside the window would hold the confirm until the question changed again, and one
+// set forward would let the second tap through.
 const SWAP_GUARD_MS = 500
+const steadyNow = (): number => performance.now()
 
 // The question, for a sheet that asks inside its own panel. A second Modal cannot open from a sheet:
 // over it, one window sits on another, and just after it, iOS is still dismissing the first and the
@@ -54,7 +58,7 @@ export function ConfirmBody({
     const pending = request.pending === true
     seen.current = { request, pending }
     if (before.request !== request || (before.pending && !pending)) {
-      changedAt.current = Date.now()
+      changedAt.current = steadyNow()
     }
   }, [request, request.pending])
   return (
@@ -99,7 +103,7 @@ export function ConfirmBody({
         variant={request.danger ? 'danger' : 'primary'}
         disabled={request.pending}
         onPress={() => {
-          if (changedAt.current !== null && Date.now() - changedAt.current < SWAP_GUARD_MS) {
+          if (changedAt.current !== null && steadyNow() - changedAt.current < SWAP_GUARD_MS) {
             return
           }
           if (!request.leadsOn) {

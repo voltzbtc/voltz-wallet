@@ -1,5 +1,7 @@
 import RNFS from 'react-native-fs'
 import {
+  closeAllowanceAccount,
+  SparkConnectSuperseded,
   sparkAddToAllowance,
   sparkCharge,
   sparkChargeAddress,
@@ -12,6 +14,7 @@ import {
 import { endPull, notePullInFlight, readPullInDoubt } from '../src/wallet/pullInDoubt'
 import { ALLOWANCE_TOKEN, type AllowanceView } from '../src/wallet/allowance'
 import { __setEmergencyExitLiveForTests } from '../src/wallet/emergencyExit'
+import * as exitHoldModule from '../src/wallet/exitHold'
 import { ReceiveHeldByExit, SpendHeldByExit } from '../src/wallet/errors'
 import { forgetExitPlan, saveExitPlan } from '../src/wallet/exitPlan'
 import { installKeychainStore } from './support/keychainStore'
@@ -33,7 +36,8 @@ import {
 } from './support/allowanceFixtures'
 
 // While an exit of the wallet is alive, or its plan cannot be read, the wallet grants no authorization:
-// a grant lets the spender take the leaves the exit names (I5). A revoke only takes a right away, so it
+// with an exit alive the wallet signs nothing that exposes funds and receives nothing into itself (I5),
+// and a grant exposes account 2's USDB and reads the wallet's own address. A revoke only takes a right away, so it
 // still goes out, and an exit is the moment a payer most wants one. An Add is a spend from the main
 // account and a Move a receive into it, so both wait for the exit as well. A charge is a receive into the
 // main account, so it is not even prepared; a charge prepared before the exit began sends nothing, and a
@@ -247,40 +251,108 @@ it('grants again once the plan is gone', async () => {
   expect(store.entries.has(STREET_LEDGER)).toBe(true)
 })
 
-it('an exit begun while account 2 opens for a create grants nothing', async () => {
-  account.onBuild = instance => {
-    const real = instance.updateUserSettings.getMockImplementation()
-    instance.updateUserSettings.mockImplementation(async (...args: unknown[]) => {
-      await saveExitPlan(planOf({ walletId: 'primary' }))
-      return real ? (real as (...a: unknown[]) => unknown)(...args) : undefined
-    })
-  }
-  const refused = await refusal(sparkCreateAllowance('primary', draftOf()))
-  expect(refused).toBeInstanceOf(SpendHeldByExit)
-  expect((refused as SpendHeldByExit).hold).toBe('exit')
-  expect(allowanceCalls('createTokenAllowance')).toHaveLength(0)
-})
-
-it('an exit begun while an Add is prepared holds its send', async () => {
-  main.prepareSendPayment.mockImplementationOnce(async (request: unknown) => {
-    await saveExitPlan(planOf({ walletId: 'primary' }))
-    return transferPrepared(request)
+describe.each(holds)('with an exit plan %s from a late moment', (_label, hold, arrange) => {
+  it('an exit begun while account 2 opens for a create grants nothing', async () => {
+    account.onBuild = instance => {
+      const real = instance.updateUserSettings.getMockImplementation()
+      instance.updateUserSettings.mockImplementation(async (...args: unknown[]) => {
+        await arrange()
+        return real ? (real as (...a: unknown[]) => unknown)(...args) : undefined
+      })
+    }
+    const refused = await refusal(sparkCreateAllowance('primary', draftOf()))
+    expect(refused).toBeInstanceOf(SpendHeldByExit)
+    expect((refused as SpendHeldByExit).hold).toBe(hold)
+    expect(allowanceCalls('createTokenAllowance')).toHaveLength(0)
   })
-  expect(await refusal(sparkAddToAllowance('primary', 10_000_000n))).toBeInstanceOf(SpendHeldByExit)
-  expect(main.sendPayment).not.toHaveBeenCalled()
-})
 
-it('an exit begun while a Move is prepared holds its send', async () => {
-  account.onBuild = instance => {
-    instance.prepareSendPayment.mockImplementationOnce(async (request: unknown) => {
-      await saveExitPlan(planOf({ walletId: 'primary' }))
+  // The street check reads the rate over the network, so the hold has to be asked after it as well.
+  it('an exit begun while the street check reads the rate grants nothing', async () => {
+    let begun = false
+    main.listFiatRates.mockImplementation(async () => {
+      if (account.builders.length > 0 && !begun) {
+        begun = true
+        await arrange()
+      }
+      return { rates: [{ coin: 'USD', value: 100_000 }] }
+    })
+    const refused = await refusal(sparkCreateAllowance('primary', draftOf()))
+    expect(begun).toBe(true)
+    expect(refused).toBeInstanceOf(SpendHeldByExit)
+    expect((refused as SpendHeldByExit).hold).toBe(hold)
+    expect(allowanceCalls('createTokenAllowance')).toHaveLength(0)
+  })
+
+  it('an exit begun while an Add is prepared holds its send', async () => {
+    main.prepareSendPayment.mockImplementationOnce(async (request: unknown) => {
+      await arrange()
       return transferPrepared(request)
     })
+    const refused = await refusal(sparkAddToAllowance('primary', 10_000_000n))
+    expect(refused).toBeInstanceOf(SpendHeldByExit)
+    expect((refused as SpendHeldByExit).hold).toBe(hold)
+    expect(main.sendPayment).not.toHaveBeenCalled()
+  })
+
+  it('an exit begun while a Move is prepared holds its send', async () => {
+    account.onBuild = instance => {
+      instance.prepareSendPayment.mockImplementationOnce(async (request: unknown) => {
+        await arrange()
+        return transferPrepared(request)
+      })
+    }
+    const refused = await refusal(sparkMoveFromAllowance('primary', 10_000_000n))
+    expect(refused).toBeInstanceOf(ReceiveHeldByExit)
+    expect((refused as ReceiveHeldByExit).hold).toBe(hold)
+    for (const instance of builtInstances()) {
+      expect(instance.sendPayment).not.toHaveBeenCalled()
+    }
+  })
+})
+
+// Account 2 closed while the last hold read is out, so only a check in the step of the call catches it.
+describe('a close while the last hold is read', () => {
+  function closeOnNextHold(): () => void {
+    const real = exitHoldModule.exitHoldOnSigner
+    let armed = false
+    jest.spyOn(exitHoldModule, 'exitHoldOnSigner').mockImplementation(async walletId => {
+      const answer = await real(walletId)
+      if (armed) {
+        armed = false
+        await closeAllowanceAccount()
+      }
+      return answer
+    })
+    return () => {
+      armed = true
+    }
   }
-  expect(await refusal(sparkMoveFromAllowance('primary', 10_000_000n))).toBeInstanceOf(ReceiveHeldByExit)
-  for (const instance of builtInstances()) {
-    expect(instance.sendPayment).not.toHaveBeenCalled()
-  }
+
+  it('creates nothing on the closed account 2', async () => {
+    const arm = closeOnNextHold()
+    main.listFiatRates.mockImplementation(async () => {
+      if (account.builders.length > 0) {
+        arm()
+      }
+      return { rates: [{ coin: 'USD', value: 100_000 }] }
+    })
+    expect(await refusal(sparkCreateAllowance('primary', draftOf()))).toBeInstanceOf(SparkConnectSuperseded)
+    expect(allowanceCalls('createTokenAllowance')).toHaveLength(0)
+  })
+
+  it('moves nothing from the closed account 2', async () => {
+    const arm = closeOnNextHold()
+    account.onBuild = instance => {
+      instance.prepareSendPayment.mockImplementationOnce(async (request: unknown) => {
+        arm()
+        return transferPrepared(request)
+      })
+    }
+    expect(await refusal(sparkMoveFromAllowance('primary', 10_000_000n))).toBeInstanceOf(SparkConnectSuperseded)
+    for (const instance of builtInstances()) {
+      expect(instance.sendPayment).not.toHaveBeenCalled()
+    }
+  })
 })
 
 it('prepares a charge again once the plan is gone', async () => {

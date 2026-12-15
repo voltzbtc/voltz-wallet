@@ -18,7 +18,11 @@ const UNCHECKED: AllowanceRemovalNote = { kind: 'unchecked' }
  * that cannot be read. Opens nothing and never rejects.
  */
 export async function allowanceRemovalAsks(walletId: string): Promise<boolean> {
-  return allowancesLive() && currentSession().kind === 'full' && (await allowanceStoreState(walletId)) !== 'absent'
+  return gateOpen() && (await allowanceStoreState(walletId)) !== 'absent'
+}
+
+function gateOpen(): boolean {
+  return allowancesLive() && currentSession().kind === 'full'
 }
 
 /**
@@ -26,10 +30,12 @@ export async function allowanceRemovalAsks(walletId: string): Promise<boolean> {
  * the decoy session, whose removal refuses first, no record of the feature opened for the wallet on this
  * device, or account 2 read with no active authorization and nothing in it. A record that cannot be read
  * counts as one. A wallet other than the connected one answers unchecked without opening account 2.
- * Never rejects, and answers within ALLOWANCE_SYNC_WAIT_MS of the read starting.
+ * Never rejects, and answers within ALLOWANCE_SYNC_WAIT_MS of the read starting. `asked` is true when
+ * allowanceRemovalAsks has just answered true for the same removal, so the record is not read again; the
+ * switch and the session are still checked, since either can change while the warning opens.
  */
-export async function allowanceRemovalNote(walletId: string): Promise<AllowanceRemovalNote | null> {
-  if (!(await allowanceRemovalAsks(walletId))) {
+export async function allowanceRemovalNote(walletId: string, asked = false): Promise<AllowanceRemovalNote | null> {
+  if (!(asked ? gateOpen() : await allowanceRemovalAsks(walletId))) {
     return null
   }
   if (sparkConnectedWalletId() !== walletId) {
