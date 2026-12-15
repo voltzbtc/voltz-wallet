@@ -50,6 +50,7 @@ import { ContactsScreen } from '../screens/ContactsScreen'
 import { MerchantIntroScreen } from '../screens/MerchantIntroScreen'
 import { AllowancesScreen } from '../screens/AllowancesScreen'
 import { AllowanceDetailScreen } from '../screens/AllowanceDetailScreen'
+import { AllowanceChargeScreen } from '../screens/AllowanceChargeScreen'
 import { AllowanceNewScreen } from '../screens/AllowanceNewScreen'
 import { AllowanceReviewScreen } from '../screens/AllowanceReviewScreen'
 import { AllowanceActivityScreen } from '../screens/AllowanceActivityScreen'
@@ -121,6 +122,8 @@ export type RootStackParamList = {
   // The view as the list read it, amounts as decimal strings since params are serialized.
   AllowanceDetail: { view: AllowanceViewParam }
   AllowanceActivity: undefined
+  // An allowance granted to this wallet, to charge under, in the same shape as AllowanceDetail's.
+  AllowanceCharge: { view: AllowanceViewParam }
   // A Spark address the camera read, with the moment it was picked so the same address read twice still
   // lands in the field.
   AllowanceNew: { scanned?: string; picked?: number } | undefined
@@ -561,6 +564,11 @@ export function RootNavigator(): React.JSX.Element {
             <Stack.Screen
               name="AllowanceReview"
               component={AllowanceReviewScreen}
+              options={{ ...pushedScreenOptions, title: '' }}
+            />
+            <Stack.Screen
+              name="AllowanceCharge"
+              component={AllowanceChargeScreen}
               options={{ ...pushedScreenOptions, title: '' }}
             />
           </>

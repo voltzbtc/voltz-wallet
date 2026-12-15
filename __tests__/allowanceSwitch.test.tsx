@@ -130,7 +130,7 @@ test('the navigator registers the charges routes only inside the switch', () => 
   const gate = navigator.indexOf('{allowancesLive() && (')
   expect(gate).toBeGreaterThan(0)
   const close = navigator.indexOf('\n        )}', gate)
-  for (const name of ['Allowances', 'AllowanceDetail', 'AllowanceActivity']) {
+  for (const name of ['Allowances', 'AllowanceDetail', 'AllowanceActivity', 'AllowanceCharge']) {
     const at = navigator.indexOf(`name="${name}"`)
     expect([name, at > gate && at < close]).toEqual([name, true])
     expect(navigator.indexOf(`name="${name}"`, at + 1)).toBe(-1)

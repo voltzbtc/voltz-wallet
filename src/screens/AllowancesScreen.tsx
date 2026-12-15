@@ -15,6 +15,9 @@ import { GradientButton } from '../components/GradientButton'
 import { AllowanceBalanceCard } from '../components/AllowanceBalanceCard'
 import { AllowanceRow } from '../components/AllowanceRow'
 import { AllowanceMoveSheet } from '../components/AllowanceMoveSheet'
+import { AllowanceAddressSheet } from '../components/AllowanceAddressSheet'
+import { ReceivedAllowances } from '../components/ReceivedAllowances'
+import { SegmentedControl } from '../components/SegmentedControl'
 import { space } from '../theme'
 import { makeStyles } from '../hooks/useTheme'
 import type { RootStackParamList } from '../navigation/RootNavigator'
@@ -56,6 +59,8 @@ import type { MoveDirection } from '../wallet/allowance'
 type Nav = NativeStackNavigationProp<RootStackParamList>
 
 type Stored = { readAt: number; allowances: AllowanceView[] }
+
+type Tab = 'granted' | 'received'
 
 // The granted list as the screen shows it. `failed` keeps what this device stored, if anything, and the
 // words for why, so a list that could not be read never passes for an empty one.
@@ -114,6 +119,9 @@ export function AllowancesScreen(): React.JSX.Element {
   const [moving, setMoving] = useState<MoveDirection | null>(null)
   // A new authorization waits on the exit record; held until it reads as none, unread included.
   const [exitFree, setExitFree] = useState(false)
+  // The granted side is where the screen opens; the received tab hides the balance and New (D-c).
+  const [tab, setTab] = useState<Tab>('granted')
+  const [showAddress, setShowAddress] = useState(false)
 
   useEffect(() => {
     alive.current = true
@@ -333,10 +341,50 @@ export function AllowancesScreen(): React.JSX.Element {
   const shown: AllowanceView[] | null =
     list.phase === 'read' ? list.allowances : list.phase === 'failed' ? (list.stored?.allowances ?? null) : null
 
+  const toHistory = () => navigation.navigate('Main', { screen: 'Tabs', params: { screen: 'History' } })
+  const tabs = (
+    <SegmentedControl<Tab>
+      options={[
+        { label: t('allowance.tab.granted'), value: 'granted' },
+        { label: t('allowance.tab.received'), value: 'received' },
+      ]}
+      value={tab}
+      onChange={setTab}
+    />
+  )
+
+  if (tab === 'received' && walletId !== null) {
+    return (
+      <Screen
+        scroll
+        layout="padded"
+        footer={
+          <GradientButton
+            label={t('allowance.received.showAddress')}
+            variant="secondary"
+            onPress={() => setShowAddress(true)}
+          />
+        }
+      >
+        <ScreenTitle title={t('allowance.menu')} />
+        <View style={styles.body}>
+          {tabs}
+          <ReceivedAllowances
+            walletId={walletId}
+            onCharge={view => navigation.navigate('AllowanceCharge', { view: viewToParam(view) })}
+            onHistory={toHistory}
+          />
+        </View>
+        <AllowanceAddressSheet walletId={walletId} visible={showAddress} onClose={() => setShowAddress(false)} />
+      </Screen>
+    )
+  }
+
   return (
     <Screen scroll layout="padded">
       <ScreenTitle title={t('allowance.menu')} />
       <View style={styles.body}>
+        {tabs}
         <AllowanceBalanceCard
           card={card}
           onActivity={() => navigation.navigate('AllowanceActivity')}
@@ -411,7 +459,7 @@ export function AllowancesScreen(): React.JSX.Element {
           onMoved={() => readBalance(walletId)}
           onHistory={() => {
             setMoving(null)
-            navigation.navigate('Main', { screen: 'Tabs', params: { screen: 'History' } })
+            toHistory()
           }}
         />
       )}
