@@ -1,7 +1,9 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
 import { readFileSync } from 'fs'
-import { join } from 'path'
+import { dirname, join } from 'path'
+import { execFileSync } from 'child_process'
+import { runInNewContext } from 'vm'
 import '../src/i18n'
 import i18n from '../src/i18n'
 import { DrawerContent } from '../src/navigation/DrawerContent'
@@ -135,4 +137,63 @@ test('the navigator registers the charges routes only inside the switch', () => 
     expect([name, at > gate && at < close]).toEqual([name, true])
     expect(navigator.indexOf(`name="${name}"`, at + 1)).toBe(-1)
   }
+})
+
+// The module as a bundle gets it: Babel inlines NODE_ENV from the environment its process started with
+// (react-native-dotenv takes a copy once), so each build runs in a process of its own, as a Metro worker
+// does, and Metro sets __DEV__. Built both ways the switch can ship, each direction is an ask that would
+// change it. The build for Jest is the control that shows the harness sees a change. The module's imports
+// load from the suite, since only this file's switch is under test.
+describe('outside Jest the seam changes nothing, whichever way it is asked or the switch ships (I21)', () => {
+  type Switch = typeof import('../src/wallet/allowance')
+  const root = join(__dirname, '..')
+  const file = join(root, 'src/wallet/allowance.ts')
+  const SHIPPED = 'export const ALLOWANCES_LIVE = false\n'
+  const TRANSFORM = `
+    const { transformSync } = require('@babel/core')
+    const { file, config, sources } = JSON.parse(require('fs').readFileSync(0, 'utf8'))
+    const codes = sources.map(source => transformSync(source, { filename: file, babelrc: false, configFile: config }).code)
+    process.stdout.write(JSON.stringify(codes))
+  `
+  const load = (id: string): unknown => require(id.startsWith('.') ? join(dirname(file), id) : id)
+
+  const built = (nodeEnv: string, dev: boolean): Record<'on' | 'off', Switch> => {
+    const source = readFileSync(file, 'utf8')
+    expect(source).toContain(SHIPPED)
+    const sources = [true, false].map(shipped => source.replace(SHIPPED, `export const ALLOWANCES_LIVE = ${shipped}\n`))
+    const env: NodeJS.ProcessEnv = { ...process.env, NODE_ENV: nodeEnv }
+    delete env.BABEL_ENV
+    const out = execFileSync(process.execPath, ['-e', TRANSFORM], {
+      cwd: root,
+      env,
+      input: JSON.stringify({ file, config: join(root, 'babel.config.js'), sources }),
+    })
+    const [on, off] = (JSON.parse(out.toString()) as string[]).map(code => {
+      const module = { exports: {} }
+      runInNewContext(code, { module, exports: module.exports, require: load, __DEV__: dev })
+      return module.exports as Switch
+    })
+    return { on, off }
+  }
+
+  test.each([
+    ['a release bundle', 'production', false],
+    ['a development bundle', 'development', true],
+  ])('%s', (_, nodeEnv, dev) => {
+    const { on, off } = built(nodeEnv as string, dev as boolean)
+    for (const [allowances, shipped] of [[on, true], [off, false]] as const) {
+      expect(allowances.ALLOWANCES_LIVE).toBe(shipped)
+      for (const asked of [!shipped, shipped, null]) {
+        allowances.__setAllowancesLiveForTests(asked)
+        expect(allowances.allowancesLive()).toBe(shipped)
+      }
+    }
+  }, 30_000)
+
+  test('control: the same build for Jest is forced', () => {
+    const { on, off } = built('test', true)
+    on.__setAllowancesLiveForTests(false)
+    off.__setAllowancesLiveForTests(true)
+    expect([on.allowancesLive(), off.allowancesLive()]).toEqual([false, true])
+  }, 30_000)
 })
