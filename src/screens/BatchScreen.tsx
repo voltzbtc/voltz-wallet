@@ -49,7 +49,7 @@ import { answerWithin } from '../wallet/answerWithin'
 import { STREET_NOT_SENT, useStreetBiometry } from '../hooks/useStreetBiometry'
 import { StreetCaption, streetOptionsFor, useStreetAsk } from '../hooks/useStreetReview'
 import { useSyncRefresh } from '../hooks/useSyncRefresh'
-import { Screen } from '../components/Screen'
+import { FooterAnswer, Screen } from '../components/Screen'
 import { ScreenTitle } from '../components/ScreenTitle'
 import { GradientButton } from '../components/GradientButton'
 import { ErrorBox } from '../components/ErrorBox'
@@ -726,13 +726,18 @@ export function BatchScreen(): React.JSX.Element {
         : gate === 'over' && unit && balance
         ? t('batch.moreThanYouHave', { amount: amountOf(balance.balance, unit) })
         : null
+    const reviewLine = holdLine ?? error ?? balanceError ?? gateLine
     return (
       <Screen
         scroll
         layout="padded"
         footer={
           <View style={styles.footer}>
-            <ErrorBox message={holdLine ?? error ?? balanceError ?? gateLine} />
+            {reviewLine ? (
+              <FooterAnswer>
+                <ErrorBox message={reviewLine} />
+              </FooterAnswer>
+            ) : null}
             {streetAsks && !streetRetry && holdLine === null && (
               <StreetCaption word={streetBiometry.word} />
             )}
@@ -812,6 +817,7 @@ export function BatchScreen(): React.JSX.Element {
       ? t('batch.fixLines', { count: list.invalid })
       : null
   const over = unit && balance && list.total > balance.balance
+  const listLine = loadError ?? listError ?? error
   return (
     <Screen
       scroll
@@ -838,7 +844,11 @@ export function BatchScreen(): React.JSX.Element {
               )}
             </View>
           )}
-          <ErrorBox message={loadError ?? listError ?? error} />
+          {listLine ? (
+            <FooterAnswer>
+              <ErrorBox message={listLine} />
+            </FooterAnswer>
+          ) : null}
           {holdLine === null && lines.length > 0 && (
             <GradientButton
               label={t('batch.review')}

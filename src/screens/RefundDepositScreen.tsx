@@ -36,7 +36,7 @@ import { Figure } from '../components/Amount'
 import { FigureRow } from '../components/FigureRow'
 import { GradientButton } from '../components/GradientButton'
 import { Row } from '../components/Row'
-import { Screen } from '../components/Screen'
+import { FooterAnswer, Screen } from '../components/Screen'
 import { SegmentedControl } from '../components/SegmentedControl'
 import { Skeleton } from '../components/Skeleton'
 import { TabIcon } from '../components/TabIcon'
@@ -435,7 +435,11 @@ export function RefundDepositScreen(): React.JSX.Element {
         contentStyle={styles.body}
         footer={
           <View style={styles.footer}>
-            <ErrorBox message={error} style={styles.error} />
+            {error ? (
+              <FooterAnswer>
+                <ErrorBox message={error} style={styles.error} />
+              </FooterAnswer>
+            ) : null}
             {streetLine && <StreetCaption word={streetBiometry.word} />}
             <GradientButton
               label={t(streetRetry ? 'common.retry' : 'send.confirm')}

@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react'
 import { Platform, View } from 'react-native'
 import { useFocusEffect } from '@react-navigation/native'
 import { useTranslation } from 'react-i18next'
-import { Screen } from '../components/Screen'
+import { FooterAnswer, Screen } from '../components/Screen'
 import { ScreenTitle } from '../components/ScreenTitle'
 import { Card } from '../components/Card'
 import { Row } from '../components/Row'
@@ -91,9 +91,11 @@ export function MerchantIntroScreen(): React.JSX.Element {
       footer={
         <View style={styles.footer}>
           {hold === 'exit' || hold === 'unread' ? (
-            <Notice>
-              <Txt role="caption">{t(hold === 'exit' ? 'merchant.exitHeld' : 'merchant.exitUnknown')}</Txt>
-            </Notice>
+            <FooterAnswer>
+              <Notice>
+                <Txt role="caption">{t(hold === 'exit' ? 'merchant.exitHeld' : 'merchant.exitUnknown')}</Txt>
+              </Notice>
+            </FooterAnswer>
           ) : (
             <GradientButton label={t('merchant.start')} disabled={hold !== 'none'} loading={starting} onPress={start} />
           )}

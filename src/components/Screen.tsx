@@ -197,7 +197,6 @@ export function FooterAnswer({ children }: { children: React.ReactNode }): React
       ref={list}
       testID="footer-answer"
       style={[styles.footerAnswer, { maxHeight: cap }]}
-      contentContainerStyle={styles.footerAnswerContent}
       alwaysBounceVertical={false}
       persistentScrollbar
       keyboardShouldPersistTaps="handled"
@@ -340,8 +339,7 @@ export const useStyles = makeStyles(colors => ({
     alignSelf: 'stretch',
     gap: space.md,
   },
-  // flexGrow 0 so the answer takes its content's height, never the footer's spare room.
+  // flexGrow 0 so the answer takes its content's height, never the footer's spare room. No gap of its
+  // own: the answers inside keep the spacing their footer gave them.
   footerAnswer: { flexGrow: 0 },
-  // The same gap a stacked footer puts between its items, for a footer that shows two answers.
-  footerAnswerContent: { gap: space.md },
 }))

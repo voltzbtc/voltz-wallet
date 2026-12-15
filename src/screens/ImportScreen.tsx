@@ -13,7 +13,7 @@ import { GradientButton } from '../components/GradientButton'
 import { TabIcon } from '../components/TabIcon'
 import { radius, space } from '../theme'
 import { Txt } from '../components/Txt'
-import { Screen } from '../components/Screen'
+import { FooterAnswer, Screen } from '../components/Screen'
 import { Row } from '../components/Row'
 import { Touch } from '../components/Touch'
 import { CheckBox } from '../components/CheckBox'
@@ -256,7 +256,11 @@ export function ImportScreen({ onImported, onBack, initial, above, headerTitled 
                   <Txt role="labelStrong">{formatFingerprint(fingerprint)}</Txt>
                 </Row>
               )}
-              <ErrorBox message={failed ? t('backup.saveFailed') : null} />
+              {failed && (
+                <FooterAnswer>
+                  <ErrorBox message={t('backup.saveFailed')} />
+                </FooterAnswer>
+              )}
               <GradientButton label={t('import.restore')} onPress={restore} loading={busy} />
             </View>
           )}

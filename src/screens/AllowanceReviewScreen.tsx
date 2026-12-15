@@ -3,7 +3,7 @@ import { View } from 'react-native'
 import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import { useTranslation } from 'react-i18next'
-import { Screen } from '../components/Screen'
+import { FooterAnswer, Screen } from '../components/Screen'
 import { ScreenTitle } from '../components/ScreenTitle'
 import { Card } from '../components/Card'
 import { FigureRow } from '../components/FigureRow'
@@ -356,12 +356,18 @@ export function AllowanceReviewScreen(): React.JSX.Element {
     <View style={styles.footer}>
       {/* The answer to a tap on Autorizar sits above the buttons, in view at any text size, never at the
           end of a body that can run behind the footer (Figma B6a). */}
-      {streetRefused && <ErrorBox message={t(STREET_NOT_AUTHORIZED[streetBiometry.word])} />}
-      {run.step === 'refused' && line !== null && <ErrorBox message={t(line)} />}
-      {(run.step === 'checking' || run.step === 'unconfirmed') && line !== null && (
-        <Notice tone="warning">
-          <Txt role="body">{t(line)}</Txt>
-        </Notice>
+      {(streetRefused || (line !== null && ['refused', 'checking', 'unconfirmed'].includes(run.step))) && (
+        <FooterAnswer>
+          <View style={styles.answers}>
+            {streetRefused && <ErrorBox message={t(STREET_NOT_AUTHORIZED[streetBiometry.word])} />}
+            {run.step === 'refused' && line !== null && <ErrorBox message={t(line)} />}
+            {(run.step === 'checking' || run.step === 'unconfirmed') && line !== null && (
+              <Notice tone="warning">
+                <Txt role="body">{t(line)}</Txt>
+              </Notice>
+            )}
+          </View>
+        </FooterAnswer>
       )}
       {run.step === 'unconfirmed' ? (
         <GradientButton label={t('allowance.menu')} variant="secondary" onPress={() => navigation.popTo('Allowances')} />
@@ -472,6 +478,8 @@ export function AllowanceReviewScreen(): React.JSX.Element {
 // Screen's footer spans the screen's width, so every footer pads its own action.
 const useStyles = makeStyles(colors => ({
   footer: stackedFooter,
+  // The footer's own gap, kept between two answers inside FooterAnswer.
+  answers: { gap: stackedFooter.gap },
   body: { gap: space.lg },
   rows: { paddingHorizontal: space.md },
   line: { paddingVertical: space.md },

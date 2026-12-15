@@ -139,7 +139,7 @@ import { FigureRow } from '../components/FigureRow'
 import { Card } from '../components/Card'
 import { DetailsFold } from '../components/DetailsFold'
 import { Row } from '../components/Row'
-import { Screen } from '../components/Screen'
+import { FooterAnswer, Screen } from '../components/Screen'
 import { Field } from '../components/Field'
 import { Touch } from '../components/Touch'
 import { noticeTitle, tokenUnit, type NoticeRail } from '../wallet/paymentNotice'
@@ -1917,41 +1917,44 @@ export function SendSpark(): React.JSX.Element {
   const reviewAction =
     quote && !preparing ? (
       <View style={styles.footer}>
-        <ErrorBox
-          message={
-            holdLine ??
-            error ??
-            (insufficient
-              ? t('errors.insufficientFunds')
-              : nothingLeft
-              ? t('send.nothingArrives')
-              : belowDust
-              ? t('receive.belowMin', {
-                  min: t('receive.limitSats', { count: dustMin, amount: formatSats(dustMin ?? 0) }),
-                })
-              : unnamed && balanceSync === 'stale'
-              ? t('home.notUpdated')
-              : null)
-          }
-          style={styles.error}
-        />
-        {(spentQuote?.uncertain || doubtLeft) && <ReviewNote>{t('send.checkHistory')}</ReviewNote>}
-        {(feeMoved || quoteUpdated || quoteStale) && (
-          <ReviewNote>
-            {t(quoteStale ? 'send.quoteStale' : feeMoved ? 'send.feeMovedReview' : 'send.quoteUpdated')}
-          </ReviewNote>
-        )}
-        {assetMoved !== null && (
-          <ReviewNote>{t('send.assetMoved', { ticker: assetMoved })}</ReviewNote>
-        )}
-        {skippedOffer && <ReviewNote>{t('send.nameOffersOnchain')}</ReviewNote>}
-        {paysRecordSpark && <ReviewNote>{t('send.namePaysSpark')}</ReviewNote>}
-        {/* A step of a money operation named beside its spinner, not a loading placeholder. */}
-        {sendStage !== null && (
-          <ReviewNote>
-            {t(sendStage === 'converting' ? 'send.stageConverting' : 'send.stageSending')}
-          </ReviewNote>
-        )}
+        {/* Empty, it takes no height: this footer spaces its items by their own margins. */}
+        <FooterAnswer>
+          <ErrorBox
+            message={
+              holdLine ??
+              error ??
+              (insufficient
+                ? t('errors.insufficientFunds')
+                : nothingLeft
+                ? t('send.nothingArrives')
+                : belowDust
+                ? t('receive.belowMin', {
+                    min: t('receive.limitSats', { count: dustMin, amount: formatSats(dustMin ?? 0) }),
+                  })
+                : unnamed && balanceSync === 'stale'
+                ? t('home.notUpdated')
+                : null)
+            }
+            style={styles.error}
+          />
+          {(spentQuote?.uncertain || doubtLeft) && <ReviewNote>{t('send.checkHistory')}</ReviewNote>}
+          {(feeMoved || quoteUpdated || quoteStale) && (
+            <ReviewNote>
+              {t(quoteStale ? 'send.quoteStale' : feeMoved ? 'send.feeMovedReview' : 'send.quoteUpdated')}
+            </ReviewNote>
+          )}
+          {assetMoved !== null && (
+            <ReviewNote>{t('send.assetMoved', { ticker: assetMoved })}</ReviewNote>
+          )}
+          {skippedOffer && <ReviewNote>{t('send.nameOffersOnchain')}</ReviewNote>}
+          {paysRecordSpark && <ReviewNote>{t('send.namePaysSpark')}</ReviewNote>}
+          {/* A step of a money operation named beside its spinner, not a loading placeholder. */}
+          {sendStage !== null && (
+            <ReviewNote>
+              {t(sendStage === 'converting' ? 'send.stageConverting' : 'send.stageSending')}
+            </ReviewNote>
+          )}
+        </FooterAnswer>
         {holdLine !== null ? (
           <GradientButton label={t('emergencyExit.sendHeldOpen')} onPress={openExit} />
         ) : heldQuote ? (

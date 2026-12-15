@@ -3,7 +3,7 @@ import { View } from 'react-native'
 import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import { useTranslation } from 'react-i18next'
-import { Screen } from '../components/Screen'
+import { FooterAnswer, Screen } from '../components/Screen'
 import { ScreenTitle } from '../components/ScreenTitle'
 import { Field } from '../components/Field'
 import { FigureRow } from '../components/FigureRow'
@@ -433,7 +433,11 @@ export function AllowanceChargeScreen(): React.JSX.Element {
         <View style={styles.footer}>
           {/* The answer to a tap on Charge sits above the button, where neither the keyboard nor a long
               body at the largest text size can hide it. */}
-          {step.kind === 'idle' && step.error !== null && <ErrorBox message={t(step.error, errorArgs)} />}
+          {step.kind === 'idle' && step.error !== null && (
+            <FooterAnswer>
+              <ErrorBox message={t(step.error, errorArgs)} />
+            </FooterAnswer>
+          )}
           {ended ? (
             actions(true, gate.kind === 'lapsed' || gate.startOver)
           ) : (
