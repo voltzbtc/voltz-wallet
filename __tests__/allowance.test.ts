@@ -17,6 +17,8 @@ import {
   activityLabel,
   allowanceErrorKey,
   allowancesLive,
+  balanceCard,
+  cancelKey,
   cancelState,
   classifyPullOutcome,
   expiryFor,
@@ -29,11 +31,14 @@ import {
   readAllowanceForm,
   refuseSpender,
   remainingOf,
+  revokeRunOf,
   shortAddress,
   reviewLineKey,
   statusKey,
   streetSpendOf,
   usageNotices,
+  type Account2Answer,
+  type AllowanceBalance,
   type AllowanceForm,
   type ListRead,
   type PullAnswer,
@@ -338,6 +343,78 @@ describe('a cancel is cancelled only when a list read after the revoke says Revo
     expect(cancelState({ phase: 'resolved', at: AT }, reads)).toBe('notConfirmed')
     expect(cancelState({ phase: 'resolved', at: AT }, [read(AT - 5, 'active'), ...reads.slice(0, CANCEL_REREADS)])).toBe('waiting')
     expect(cancelState({ phase: 'resolved', at: AT }, [...reads, read(AT + 9, 'revoked')])).toBe('cancelled')
+  })
+  test('a read that failed after the revoke counts toward the re-reads and confirms nothing', () => {
+    const failed = Array.from({ length: CANCEL_REREADS + 1 }, (_, i) => read(AT + 1 + i, 'unread'))
+    expect(cancelState({ phase: 'resolved', at: AT }, failed.slice(0, CANCEL_REREADS))).toBe('waiting')
+    expect(cancelState({ phase: 'resolved', at: AT }, failed)).toBe('notConfirmed')
+  })
+
+  test('a revoke with no answer is not confirmed, whatever a list says (I2)', () => {
+    expect(cancelState({ phase: 'unanswered' }, [])).toBe('notConfirmed')
+    expect(cancelState({ phase: 'unanswered' }, [read(AT + 1, 'revoked'), read(AT + 2, 'revoked')])).toBe('notConfirmed')
+  })
+})
+
+describe('the run a revoke answer ends', () => {
+  test('resolved at the moment it answered, rejected with its cause, unanswered as such', () => {
+    const cause = new Error('spark error')
+    expect(revokeRunOf({ outcome: 'resolved' }, 1_000)).toEqual({ phase: 'resolved', at: 1_000 })
+    expect(revokeRunOf({ outcome: 'rejected', cause }, 1_000)).toEqual({ phase: 'rejected', cause })
+    expect(revokeRunOf({ outcome: 'unanswered' }, 1_000)).toEqual({ phase: 'unanswered' })
+  })
+})
+
+describe('the words for where a cancel stands', () => {
+  const AT = 1_000
+  const read = (startedAt: number, status: ListRead['status']): ListRead => ({ startedAt, status })
+
+  test('one key per state, and none before a cancel', () => {
+    expect(cancelKey({ phase: 'idle' }, [])).toBeNull()
+    expect(cancelKey({ phase: 'inFlight' }, [])).toBe('allowance.status.revoking')
+    expect(cancelKey({ phase: 'resolved', at: AT }, [read(AT + 1, 'active')])).toBe('allowance.cancel.waiting')
+    expect(cancelKey({ phase: 'resolved', at: AT }, [read(AT + 1, 'revoked')])).toBe('allowance.cancel.done')
+    expect(cancelKey({ phase: 'unanswered' }, [read(AT + 1, 'revoked')])).toBe('allowance.cancel.notConfirmed')
+  })
+
+  test('a failure takes the words of its cause', () => {
+    expect(cancelKey({ phase: 'rejected', cause: tupleError('NetworkError', 'connection reset') }, [])).toBe(
+      'allowance.cancel.failed',
+    )
+    expect(cancelKey({ phase: 'rejected' }, [])).toBe('allowance.cancel.failed')
+    expect(cancelKey({ phase: 'rejected', cause: tupleError('SparkError', CLOCK_STALE_REVOKE) }, [])).toBe(
+      'allowance.cancel.clockAhead',
+    )
+  })
+})
+
+describe('the balance card shows a figure only when its sync allows (D-c, trap 20)', () => {
+  const read = (state: 'synced' | 'waiting' | 'stale', lastSyncedAt: number | null = null): Account2Answer<AllowanceBalance> => ({
+    kind: 'read',
+    sync: { state, lastSyncedAt },
+    usdb: 21_000_000n,
+    sats: 0n,
+  })
+
+  test('in flight and waiting keep the skeleton', () => {
+    expect(balanceCard('inFlight', 5)).toEqual({ show: 'loading' })
+    expect(balanceCard(read('waiting'), 5)).toEqual({ show: 'loading' })
+  })
+
+  test('synced shows the figure, current', () => {
+    expect(balanceCard(read('synced'), null)).toEqual({ show: 'figure', usdb: 21_000_000n, sats: 0n, stale: false })
+  })
+
+  test('stale shows the figure marked only after a sync on this device, never the zero of a folder that never synced', () => {
+    expect(balanceCard(read('stale'), 5)).toEqual({ show: 'figure', usdb: 21_000_000n, sats: 0n, stale: true })
+    expect(balanceCard(read('stale', 7), null)).toEqual({ show: 'figure', usdb: 21_000_000n, sats: 0n, stale: true })
+    expect(balanceCard(read('stale'), null)).toEqual({ show: 'notRead' })
+  })
+
+  test('a failure or no answer shows no figure; a discarded answer changes nothing', () => {
+    expect(balanceCard({ kind: 'failed', cause: new Error('x') }, 5)).toEqual({ show: 'notRead' })
+    expect(balanceCard({ kind: 'unanswered' }, 5)).toEqual({ show: 'notRead' })
+    expect(balanceCard({ kind: 'discarded' }, 5)).toEqual({ show: 'keep' })
   })
 })
 

@@ -287,15 +287,29 @@ export function maxThisCharge(view: Pick<AllowanceView, 'maxPerPayment' | 'maxTo
   return view.maxPerPayment !== null && view.maxPerPayment < remaining ? view.maxPerPayment : remaining
 }
 
+// What sparkRevokeAllowance answered: the SDK resolved, it rejected with `cause`, or it gave no answer
+// within ALLOWANCE_SYNC_WAIT_MS, so the revoke may or may not have reached the operator.
+export type RevokeAnswer = { outcome: 'resolved' } | { outcome: 'rejected'; cause: unknown } | { outcome: 'unanswered' }
+
 // The revoke of one allowance as the screen ran it. `at` and every read's `startedAt` are on one clock.
 export type RevokeRun =
   | { phase: 'idle' }
   | { phase: 'inFlight' }
-  | { phase: 'rejected' }
+  | { phase: 'rejected'; cause?: unknown }
+  | { phase: 'unanswered' }
   | { phase: 'resolved'; at: number }
 
-// One read of the list after or around the revoke: the allowance's status in it, or absent.
-export type ListRead = { startedAt: number; status: AllowanceStatus | 'absent' }
+/** The run a revoke's answer ends, with `at` the moment it answered, on the clock the list reads use. */
+export function revokeRunOf(answer: RevokeAnswer, at: number): RevokeRun {
+  if (answer.outcome === 'resolved') {
+    return { phase: 'resolved', at }
+  }
+  return answer.outcome === 'rejected' ? { phase: 'rejected', cause: answer.cause } : { phase: 'unanswered' }
+}
+
+// One read of the list after or around the revoke: the allowance's status in it, absent from it, or
+// `unread` for a read that failed, which still counts toward the re-reads.
+export type ListRead = { startedAt: number; status: AllowanceStatus | 'absent' | 'unread' }
 
 export type CancelState = 'none' | 'revoking' | 'failed' | 'waiting' | 'notConfirmed' | 'cancelled'
 
@@ -305,7 +319,8 @@ export const CANCEL_REREADS = 3
 /**
  * Where a cancel stands. Cancelled only when a list read that started after the revoke resolved says
  * Revoked: a resolved call alone, or a read already in flight when it resolved, proves nothing. A revoke
- * that rejected failed, whatever a list says.
+ * that rejected failed, whatever a list says. A revoke with no answer is not confirmed, whatever a list
+ * says, since nothing proves it resolved; cancelling again is safe, as revoking a revoked one succeeds.
  */
 export function cancelState(revoke: RevokeRun, reads: readonly ListRead[]): CancelState {
   if (revoke.phase === 'idle') {
@@ -317,11 +332,36 @@ export function cancelState(revoke: RevokeRun, reads: readonly ListRead[]): Canc
   if (revoke.phase === 'rejected') {
     return 'failed'
   }
+  if (revoke.phase === 'unanswered') {
+    return 'notConfirmed'
+  }
   const after = reads.filter(read => read.startedAt > revoke.at)
   if (after.some(read => read.status === 'revoked')) {
     return 'cancelled'
   }
   return after.length > CANCEL_REREADS ? 'notConfirmed' : 'waiting'
+}
+
+/**
+ * The words for where a cancel stands, null before any. A failure takes the words of its cause, so a
+ * clock refusal reads as one.
+ */
+export function cancelKey(revoke: RevokeRun, reads: readonly ListRead[]): string | null {
+  const state = cancelState(revoke, reads)
+  switch (state) {
+    case 'none':
+      return null
+    case 'revoking':
+      return 'allowance.status.revoking'
+    case 'failed':
+      return allowanceErrorKey('revoke', revoke.phase === 'rejected' ? revoke.cause : undefined)
+    case 'waiting':
+      return 'allowance.cancel.waiting'
+    case 'notConfirmed':
+      return 'allowance.cancel.notConfirmed'
+    case 'cancelled':
+      return 'allowance.cancel.done'
+  }
 }
 
 // After `expiryTime`, preparing the same pull again is safe once this long has passed (official rule).
@@ -618,4 +658,66 @@ export function usageNotices(
     const name = names.get(view.id)?.trim() || shortAddress(view.spenderAddress)
     return [{ id: view.id, name, amount: view.spentAmount - seen }]
   })
+}
+
+// What account 2's own sync lets its figures claim, as sparkAllowanceSync answers it.
+export type AllowanceSyncState = { state: 'synced' | 'waiting' | 'stale'; lastSyncedAt: number | null }
+
+// An answer of a read of account 2, never a rejection. `failed` carries what refused or failed; the read
+// had no answer within ALLOWANCE_SYNC_WAIT_MS when `unanswered`; `discarded` when, as it came, the wallet
+// asked about was no longer the connected one or the instance read was closed, so nothing of it is shown.
+export type Account2Answer<T> =
+  | ({ kind: 'read' } & T)
+  | { kind: 'failed'; cause: unknown }
+  | { kind: 'unanswered' }
+  | { kind: 'discarded' }
+
+// Account 2's balance for charges: USDB in base units, the sats it also holds, and its sync.
+export type AllowanceBalance = { sync: AllowanceSyncState; usdb: bigint; sats: bigint }
+
+// One payment of account 2, USDB only, amount and fees in base units.
+export type AllowanceActivityRow = {
+  id: string
+  label: ActivityLabel
+  amount: bigint
+  fees: bigint
+  atSec: number
+  status: 'completed' | 'pending' | 'failed'
+}
+
+// Account 2's payments newest first. `mayMiss` when a row may be missing or misnamed: account 2 not
+// synced, its list cut short, or the main account's list failed, cut short or not synced.
+export type AllowanceActivity = { sync: AllowanceSyncState; rows: AllowanceActivityRow[]; mayMiss: boolean }
+
+// What the balance card shows. `keep` leaves the card as it was, for an answer that is discarded.
+export type BalanceCard =
+  | { show: 'loading' }
+  | { show: 'figure'; usdb: bigint; sats: bigint; stale: boolean }
+  | { show: 'notRead' }
+  | { show: 'keep' }
+
+/**
+ * The balance card for a read of account 2 (trap 20 applied to it), `inFlight` while the read is out. A
+ * figure shows under synced; under stale only when account 2 synced on this device before (`syncedAt`
+ * from the store, or the instance's own last sync), since a folder that never synced reads zero; any
+ * failure or silence shows no figure.
+ */
+export function balanceCard(answer: Account2Answer<AllowanceBalance> | 'inFlight', syncedAt: number | null): BalanceCard {
+  if (answer === 'inFlight') {
+    return { show: 'loading' }
+  }
+  if (answer.kind === 'discarded') {
+    return { show: 'keep' }
+  }
+  if (answer.kind !== 'read') {
+    return { show: 'notRead' }
+  }
+  const { sync, usdb, sats } = answer
+  if (sync.state === 'waiting') {
+    return { show: 'loading' }
+  }
+  if (sync.state === 'synced') {
+    return { show: 'figure', usdb, sats, stale: false }
+  }
+  return syncedAt !== null || sync.lastSyncedAt !== null ? { show: 'figure', usdb, sats, stale: true } : { show: 'notRead' }
 }
