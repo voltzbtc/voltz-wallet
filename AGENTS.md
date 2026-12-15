@@ -260,8 +260,8 @@ before changing the code a trap names, and change both files together.
     --reset-cache`.
 44. **A charge of unknown outcome is never prepared again before its deadline.** A pull sent again with
     the same prepared answer charges once, a new prepare for the same payer and token can charge twice.
-    `pullInDoubt.ts` holds the whole answer on disk before `pullPayment`, and only an answer that
-    settles the charge, or a passed deadline, frees the pair. [allowances](docs/allowances.md)
+    `pullInDoubt.ts` holds the whole answer on disk before `pullPayment`. Only an answer that settles
+    the charge frees the pair, or Start over once the deadline has passed. [allowances](docs/allowances.md)
 
 ## Tests
 

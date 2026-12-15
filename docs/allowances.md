@@ -1,7 +1,7 @@
 # Authorized charges
 
 A person can let another Spark address charge them in USDB, up to a total and a limit per charge, until
-a date. The wallet is both sides of it: the drawer's Authorized charges screen has a tab for what the
+a date. The wallet is both sides of it, and the drawer's Authorized charges screen has a tab for what the
 person authorized (the payer side) and one for what others authorized them to charge (the charger
 side). The calls are the SDK's token allowances (`createTokenAllowance`, `revokeTokenAllowance`,
 `listTokenAllowances`, `preparePullPayment`, `pullPayment`), and `spark.ts` is the only module that
@@ -43,13 +43,15 @@ refuses with `WalletNotConnected` before it reaches the SDK, and the screen wait
   `toBaseUnitsExact`, never a float. There is no recipient list and no period. The review says that
   charges have no interval, that the person authorized can use the whole total at any time, and that the
   total can go in one charge when the two limits are equal.
-- **Creating.** `sparkCreateAllowance` refuses under a live emergency exit or an unreadable plan,
-  passes street protection with the total as the spend, then opens account 2 with its public check and
-  calls the SDK. A create with no answer is never repeated: the screen reads the list again and finds the
-  authorization by its fields, or says it could not confirm.
+- **Creating.** `sparkCreateAllowance` refuses under a live emergency exit or an unreadable plan, then
+  opens account 2 to read and refuses the wallet's own addresses, then opens it again with its public
+  check, and only after that passes street protection with the total as the spend and calls the SDK.
+  So account 2 is already public when the street gate stops a create. A create with no answer is never
+  repeated, since the screen reads the list again and finds the authorization by its fields, or says it
+  could not confirm.
 - **Adding to the balance for charges.** The review offers to add the gap between the total and the
   balance, and the balance card has Add and Move to wallet. Both are token sends between the wallet's two
-  accounts: neither takes a destination, each reads the other account's address inside `spark.ts` and
+  accounts. Neither takes a destination, and each reads the other account's address inside `spark.ts` and
   pays it only when it carries the key derived for that account. A token send has no idempotency key, so
   one whose outcome is unknown is never sent again; the screen reads both balances instead.
 - **Cancelling.** `sparkRevokeAllowance` calls `revokeTokenAllowance` with no exit or street gate, since
@@ -84,7 +86,9 @@ alive waits like any receive (`receiverFreeOfExit`).
   the state final ("Couldn't confirm", with See History and Start over); a call with no answer stays on
   Checking.
 - **Checking.** It means the charge was sent and is not confirmed. The app calls again on each sync of the
-  connected wallet and when the charge screen gains focus, one call at a time per wallet. Nothing offers to prepare the same pair again meanwhile.
+  connected wallet, when the charge screen gains focus, when the received list gains focus, and when a
+  charge finds another call holding the wallet's turn and the screen checks the pair afresh, one call at a
+  time per wallet. Nothing offers to prepare the same pair again meanwhile.
 - **Start over.** It opens a confirmation that says the charge may have arrived and that History is where
   to check, and it clears the record only after the deadline, so the pair can be charged again. A record
   that cannot be parsed can be set aside at any time; one the platform refused to read never is.
@@ -114,7 +118,7 @@ Removing a wallet clears its three files, erase clears the folder, and the other
   read), a warning comes before the usual confirmation. It reads active authorizations and the balance
   for charges of the connected wallet within the sync wait, says "couldn't check" for any other wallet or a
   read that fails, and offers Remove anyway or See authorizations. Removing cancels nothing and moves
-  nothing: the balance stays with the recovery words.
+  nothing, and the balance stays with the recovery words.
 - **The switch.** With `ALLOWANCES_LIVE` off the drawer has no entry and the route is not mounted, no
   allowance method is called, account 2 is never opened, the charge resume does nothing and removal asks
   its usual question. Only the suite can force it.
@@ -125,38 +129,40 @@ Removing a wallet clears its three files, erase clears the folder, and the other
 
 Each rule has the test that holds it, in `__tests__/`.
 
-- The main account is never made public, and account 2 is never used without its derived identity:
-  `allowancePrivateSource.test.ts`, `allowanceIdentity.test.ts`, `allowanceAccount.test.ts`.
-- Create and Add never run on account 2 whose public mode was not checked in this opening: `sparkAllowance.test.ts`.
-- Account 2 never mints an address or asks for an invoice: `allowanceAccount.test.ts`.
+- The main account is never made public, and account 2 is never used without its derived identity,
+  held by `allowancePrivateSource.test.ts`, `allowanceIdentity.test.ts`, `allowanceAccount.test.ts`.
+- Create and Add never run on account 2 whose public mode was not checked in this opening, held by
+  `sparkAllowance.test.ts`.
+- Account 2 never mints an address or asks for an invoice, held by `allowanceAccount.test.ts`.
 - Only `spark.ts` calls an allowance method, and Voltz and the wallet's own addresses are refused as
-  spender: `allowanceSource.test.ts`, `allowance.test.ts`.
-- Add and Move back pay no address but the other account's: `sparkAllowance.test.ts`.
-- A function of the main connection never runs on another wallet's connection: `sparkAllowanceLegs.test.ts`,
+  spender, held by `allowanceSource.test.ts`, `allowance.test.ts`.
+- Add and Move back pay no address but the other account's, held by `sparkAllowance.test.ts`.
+- A function of the main connection never runs on another wallet's connection, held by `sparkAllowanceLegs.test.ts`,
   `allowanceLegsSource.test.ts`.
-- A limit is never a float: `allowance.test.ts`, `allowanceSource.test.ts`.
-- Create and Add never go out under a live or unreadable exit, and cancelling still reaches the SDK:
+- A limit is never a float, held by `allowance.test.ts`, `allowanceSource.test.ts`.
+- Create and Add never go out under a live or unreadable exit, and cancelling still reaches the SDK, held by
   `sparkAllowanceExit.test.ts`.
-- A create above the street limit never goes without an approval made for it: `sparkAllowanceStreet.test.ts`,
+- A create above the street limit never goes without an approval made for it, held by `sparkAllowanceStreet.test.ts`,
   `streetGateSource.test.ts`.
-- An Add never leaves the 24 hour sum unless its id is in the file, and a lost file makes it count:
+- An Add never leaves the 24 hour sum unless its id is in the file, and a lost file makes it count, held by
   `sparkAllowanceStreet.test.ts`.
-- Cancelled is never shown before a later read says Revoked, and a failed revoke is never shown as done:
+- Cancelled is never shown before a later read says Revoked, and a failed revoke is never shown as done, held by
   `allowance.test.ts`, `allowanceCancel.test.tsx`.
-- A screen never promises a period, and a review always says charges have no interval:
+- A screen never promises a period, and a review always says charges have no interval, held by
   `allowanceCopy.test.ts`, `allowanceReview.test.tsx`.
-- A clock the network refuses is never a generic error: `allowance.test.ts`.
+- A clock the network refuses is never a generic error, held by `allowance.test.ts`.
 - A charge is never sent without its record on disk, never twice at once, and its pair is never prepared
-  again while the record stands: `sparkPull.test.ts`, `allowanceChargeScreen.test.tsx`.
+  again while the record stands, held by `sparkPull.test.ts`, `allowanceChargeScreen.test.tsx`.
 - A resumed charge never says Not charged without `PreparedPullStale`, a retried call never ends it on a refusal, and
-  Start over never clears a record before its deadline: `allowance.test.ts`, `pullDeadline.test.ts`,
+  Start over never clears a record before its deadline, held by `allowance.test.ts`, `pullDeadline.test.ts`,
   `sparkPull.test.ts`, `allowanceCopy.test.ts`.
-- The charger's words never say the payer lacked funds: `allowance.test.ts`, `allowanceCopy.test.ts`.
-- Home never reads account 2 and nothing here blocks Send, Receive or the wallet: `allowanceHomeSource.test.ts`,
+- The charger's words never say the payer has no money, since a private payer who holds the balance is
+  refused with the same reason, held by `allowance.test.ts`, `allowanceCopy.test.ts`.
+- Home never reads account 2 and nothing here blocks Send, Receive or the wallet, held by `allowanceHomeSource.test.ts`,
   `allowanceHome.test.tsx`, `allowanceSource.test.ts`.
-- Nothing of another wallet opens in the decoy session: `allowanceDecoy.test.tsx`.
-- Removing a wallet with this feature opened for it never skips the warning: `allowanceRemoval.test.ts`.
-- With the switch off nothing appears and nothing is called: `allowanceSwitch.test.tsx`.
+- Nothing of another wallet opens in the decoy session, held by `allowanceDecoy.test.tsx`.
+- Removing a wallet with this feature opened for it never skips the warning, held by `allowanceRemoval.test.ts`.
+- With the switch off nothing appears and nothing is called, held by `allowanceSwitch.test.tsx`.
 
 ## Known residue
 
@@ -172,17 +178,26 @@ Each rule has the test that holds it, in `__tests__/`.
   Checking for as long as it repeats. Nothing is lost, and only that pair waits.
 - On a binary that cannot read the boot clock, the wall clock alone decides the deadline, so a clock set
   forward can end the wait early, and Start over then lets a second charge go while the first may still land,
-  within the payer's grant.
+  within the payer's grant. The same holds after a restart of the phone, since the boot clock proves
+  nothing across boots and only the wall clock decides (`pullDeadlinePassed`).
+- The stamps a record keeps are never shorter than the real wait only while the wall clock does not step
+  back during the prepare call. A step back there makes the boot-clock wait shorter than the SDK's window.
 - `sparkStartChargeOver` checks only the deadline. The rule that Start over appears only after an answered
   call lives in the screen, which no caller bypasses today.
 - The used amount of an authorization also counts charges that started and did not finish, so it can read
   higher than what left. The activity of account 2 does not say who charged.
-- Removing a wallet forgets its record of a charge in doubt, as it forgets a batch in doubt.
+- Removing a wallet forgets its record of a charge in doubt, as it forgets a batch in doubt. A record that
+  was set aside as unreadable (`<file>.unreadable`) is kept, since removal deletes the file and its
+  temporary copy by id and nothing else.
+- Bitcoin or a token other than USDB that reaches account 2's address stays there. The wallet moves only
+  USDB between its two accounts and has no screen for the rest, which the recovery words reach.
+- The lists read at most 1000 allowances per role, the revoked, spent and expired included. A longer list
+  reads as incomplete, so the payer's list shows as not read and the received list is never shown as current.
 
 ## Files
 
-- `src/wallet/allowance.ts`: the switch, the form, the states and the words for each outcome, free of the SDK.
+- `src/wallet/allowance.ts`, the switch, the form, the states and the words for each outcome, free of the SDK.
 - `src/wallet/allowanceFormat.ts`, `allowanceRead.ts`, `allowanceIdentity.ts`, `allowanceLegs.ts`,
   `allowanceRemoval.ts`, `allowanceStore.ts`, `pullInDoubt.ts`, `chargeResume.ts`.
-- `src/wallet/spark.ts`: account 2's opening and every allowance call.
+- `src/wallet/spark.ts`, account 2's opening and every allowance call.
 - `src/screens/Allowance*Screen.tsx`, `AllowancesScreen.tsx` and `src/components/Allowance*.tsx`.
