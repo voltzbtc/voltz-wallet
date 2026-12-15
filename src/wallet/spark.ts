@@ -1110,6 +1110,26 @@ async function sending<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 
+// As sending, but the count is held at most `ms`, since a native call that never answers would keep every
+// background reconnect off for good. Only for a call whose late landing is harmless, as a revoke.
+async function sendingAtMost<T>(ms: number, work: () => Promise<T>): Promise<T> {
+  sendsInFlight += 1
+  let held = true
+  const release = () => {
+    if (held) {
+      held = false
+      sendsInFlight -= 1
+    }
+  }
+  const timer = setTimeout(release, ms)
+  try {
+    return await work()
+  } finally {
+    clearTimeout(timer)
+    release()
+  }
+}
+
 // Read in the same step as the drop it guards, so nothing can start in between.
 function busy(): boolean {
   return sendsInFlight > 0 || addressWorks > 0
@@ -2037,7 +2057,8 @@ const revokesInFlight = new Map<string, Promise<RevokeAnswer>>()
  * ALLOWANCE_SYNC_WAIT_MS, after which the call may still land and its answer reaches no one. A second
  * call for the same allowance while one is out shares its answer and sends nothing; once answered,
  * unanswered included, a new call revokes again, which is safe since revoking a revoked allowance
- * changes nothing.
+ * changes nothing. A call counts as a send in flight until it answers or until ALLOWANCE_SYNC_WAIT_MS,
+ * whichever comes first, so one that never answers does not hold background reconnects off.
  */
 export function sparkRevokeAllowance(walletId: string, allowanceId: string): Promise<RevokeAnswer> {
   const key = `${walletId}\n${allowanceId}`
@@ -2047,7 +2068,7 @@ export function sparkRevokeAllowance(walletId: string, allowanceId: string): Pro
   }
   const revoke = async (): Promise<RevokeAnswer> => {
     requireConnected(walletId)
-    await sending(async () => {
+    await sendingAtMost(ALLOWANCE_SYNC_WAIT_MS, async () => {
       await sparkOpenAllowanceAccount(walletId, 'read')
       const connection = allowanceOf(walletId)
       await allowanceStillCurrent(connection, walletId)

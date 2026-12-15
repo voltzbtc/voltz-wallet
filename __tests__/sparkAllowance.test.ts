@@ -5,9 +5,11 @@ import {
   TokenAllowanceStatus,
 } from '@breeztech/breez-sdk-spark-react-native'
 import {
+  ALLOWANCE_SYNC_WAIT_MS,
   sparkCreateAllowance,
   sparkListGranted,
   sparkRevokeAllowance,
+  sparkSpendInFlight,
 } from '../src/wallet/spark'
 import {
   __setAllowancesLiveForTests,
@@ -314,6 +316,52 @@ describe('sparkRevokeAllowance (I7)', () => {
     const answer = await sparkRevokeAllowance('primary', 'a1')
     expect(answer).toEqual({ outcome: 'rejected', cause: failure })
     expect(allowanceErrorKey('revoke', failure)).toBe('allowance.cancel.failed')
+  })
+
+  it('counts as a send in flight until its cap, never longer, when the SDK never answers', async () => {
+    expect(await sparkRevokeAllowance('primary', 'a0')).toEqual({ outcome: 'resolved' })
+    expect(sparkSpendInFlight()).toBe(false)
+    lastInstance().revokeTokenAllowance.mockReturnValueOnce(new Promise(() => undefined))
+    jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'], now: Date.now() })
+    try {
+      const revoking = sparkRevokeAllowance('primary', 'a1')
+      await jest.advanceTimersByTimeAsync(ALLOWANCE_SYNC_WAIT_MS - 1)
+      expect(lastInstance().revokeTokenAllowance).toHaveBeenLastCalledWith({ allowanceId: 'a1' })
+      expect(sparkSpendInFlight()).toBe(true)
+      await jest.advanceTimersByTimeAsync(1)
+      expect(await revoking).toEqual({ outcome: 'unanswered' })
+      expect(sparkSpendInFlight()).toBe(false)
+      // A second tap adds a call of its own, released at its own cap.
+      lastInstance().revokeTokenAllowance.mockReturnValueOnce(new Promise(() => undefined))
+      const again = sparkRevokeAllowance('primary', 'a1')
+      await jest.advanceTimersByTimeAsync(ALLOWANCE_SYNC_WAIT_MS)
+      expect(await again).toEqual({ outcome: 'unanswered' })
+      expect(sparkSpendInFlight()).toBe(false)
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
+  it('releases its count once when the SDK answers after the cap', async () => {
+    expect(await sparkRevokeAllowance('primary', 'a0')).toEqual({ outcome: 'resolved' })
+    let land: () => void = () => {}
+    lastInstance().revokeTokenAllowance.mockReturnValueOnce(new Promise<void>(resolve => (land = resolve)))
+    jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'], now: Date.now() })
+    try {
+      const late = sparkRevokeAllowance('primary', 'a1')
+      await jest.advanceTimersByTimeAsync(ALLOWANCE_SYNC_WAIT_MS)
+      expect(await late).toEqual({ outcome: 'unanswered' })
+      land()
+      await new Promise(resolve => setImmediate(resolve))
+      lastInstance().revokeTokenAllowance.mockReturnValueOnce(new Promise(() => undefined))
+      const next = sparkRevokeAllowance('primary', 'a2')
+      await jest.advanceTimersByTimeAsync(1)
+      expect(sparkSpendInFlight()).toBe(true)
+      await jest.advanceTimersByTimeAsync(ALLOWANCE_SYNC_WAIT_MS)
+      expect(await next).toEqual({ outcome: 'unanswered' })
+    } finally {
+      jest.useRealTimers()
+    }
   })
 
   it('answers rejected for another wallet, before any SDK call', async () => {
