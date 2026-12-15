@@ -19,6 +19,7 @@ import { dividerBottom, space, stackedFooter } from '../theme'
 import { makeStyles, useColors } from '../hooks/useTheme'
 import { StreetCaption, streetOptionsFor, useStreetAsk } from '../hooks/useStreetReview'
 import { STREET_NOT_AUTHORIZED, useStreetBiometry } from '../hooks/useStreetBiometry'
+import { useSyncRefresh } from '../hooks/useSyncRefresh'
 import { holdName } from '../i18n/direction'
 import type { RootStackParamList } from '../navigation/RootNavigator'
 import {
@@ -202,6 +203,14 @@ export function AllowanceReviewScreen(): React.JSX.Element {
       }
     })
   }, [walletId, readMain])
+
+  // "Wait for the sync" leaves with the sync it waited for. Nothing was sent, so Autorizar answers again.
+  useSyncRefresh(() => {
+    const now = runRef.current
+    if (now.step === 'refused' && now.key === 'errors.balanceSettling' && sparkSyncState() !== 'stale') {
+      move({ step: 'idle' })
+    }
+  })
 
   // Back from Convert the zero is dropped before the re-read, so the screen never says there are no
   // dollars while a figure that may show them is out.

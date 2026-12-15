@@ -283,6 +283,20 @@ describe('T6 reads where the dollars come from', () => {
     expect(back).not.toHaveBeenCalled()
   })
 
+  // The line and the button follow the connection itself, so a figure still out does not hold them.
+  test('a sync whose balance read fails drops the line and frees the button', async () => {
+    jest.mocked(sparkSyncState).mockReturnValue('stale')
+    balance.mockResolvedValue({ kind: 'failed', cause: new Error('offline') })
+    const tree = await open('back')
+    type(tree, '5')
+    expect(texts(tree)).toContain(t('errors.balanceSettling'))
+    expect(button(tree, 'allowance.move.back').props.disabled).toBe(true)
+    jest.mocked(sparkSyncState).mockReturnValue('synced')
+    await synced()
+    expect(texts(tree)).not.toContain(t('errors.balanceSettling'))
+    expect(button(tree, 'allowance.move.back').props.disabled).toBe(false)
+  })
+
   test('a read that began before the sync never replaces the synced figure', async () => {
     let answerFirst!: (read: ReturnType<typeof account2>) => void
     balance.mockReturnValueOnce(

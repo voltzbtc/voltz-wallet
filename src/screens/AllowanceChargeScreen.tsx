@@ -262,6 +262,8 @@ export function AllowanceChargeScreen(): React.JSX.Element {
 
   // Nothing charges on a lapsed or unreadable pair until it starts over, so its actions take Charge's place.
   const ended = gate.kind === 'lapsed' || gate.kind === 'unreadable'
+  // A record the device cannot read offers no Start over, so no line asks to try one again.
+  const startsOver = gate.kind === 'lapsed' || (gate.kind === 'unreadable' && gate.startOver)
   const endedLine =
     gate.kind === 'lapsed'
       ? t('allowance.received.lapsed', { amount: usdbFigure(gate.amount) })
@@ -479,7 +481,7 @@ export function AllowanceChargeScreen(): React.JSX.Element {
     gate.kind === 'unresolved'
       ? t(PREPARE_FAILED_KEY)
       : ended
-        ? notOver
+        ? startsOver && notOver
           ? t(NOT_OVER_KEY)
           : null
         : step.kind === 'idle' && step.error !== null
@@ -512,7 +514,7 @@ export function AllowanceChargeScreen(): React.JSX.Element {
             </FooterAnswer>
           )}
           {ended ? (
-            actions(true, gate.kind === 'lapsed' || gate.startOver)
+            actions(true, startsOver)
           ) : (
             <GradientButton
               label={t(step.kind === 'preparing' ? 'allowance.charge.preparing' : 'allowance.charge.button')}
