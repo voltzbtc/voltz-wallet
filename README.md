@@ -83,7 +83,7 @@
 ### On Android
 
 - **Buy bitcoin** with a card through MoonPay, or with Pix in Brazil through Satsfaction, delivered
-  straight to the wallet's own address. The App Store asked for this to stay out of the iOS app.
+  straight to the wallet's own address.
 - **Gift cards and phone top-ups** on Bitrefill's site, paid with Lightning from the wallet.
 
 It speaks 24 languages, shows values in the currency you choose, and has dark and light themes.
