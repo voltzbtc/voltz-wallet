@@ -254,17 +254,18 @@ test('T7 opened while the wallet connects keeps its skeleton, then shows the act
   const listener = await connectW()
   await settle()
   expect(texts(r)).not.toContain('Recent activity may be missing.')
+  expect(texts(r)).not.toContain("Couldn't read the activity right now.")
   await hears(listener)
   await account2Synced()
   expect(texts(r)).toContain('No activity yet.')
 })
 
-// F3 r2 item 110: the activity read past the wait shows as missing, and the sync that comes later reads it.
-test('T7 past the sync wait shows the activity as missing, then reads it on the sync that comes later', async () => {
+// F3 r2 item 110: the activity read past the wait shows as not read, and the sync that comes later reads it.
+test('T7 past the sync wait shows the activity as not read, then reads it on the sync that comes later', async () => {
   const listener = await connectW()
   pastSyncWait()
   const r = await render(<AllowanceActivityScreen />)
-  expect(texts(r)).toContain('Recent activity may be missing.')
+  expect(texts(r)).toContain("Couldn't read the activity right now.")
 
   await hears(listener)
   await account2Synced()

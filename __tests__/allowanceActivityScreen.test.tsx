@@ -12,6 +12,7 @@ import { getActiveWalletId } from '../src/wallet/walletRegistry'
 import { AllowanceNotReady } from '../src/wallet/errors'
 import { NOW_RETRIES } from '../src/wallet/allowanceRead'
 import { DirectionBadge } from '../src/components/DirectionBadge'
+import { Skeleton } from '../src/components/Skeleton'
 import { ScreenTitle } from '../src/components/ScreenTitle'
 import { clearsAt, formatTime } from '../src/wallet/history'
 import { deviceDateTimePrefs } from '../src/wallet/deviceLocale'
@@ -138,9 +139,34 @@ describe('a T7 row shows money that moved only when its payment completed (R-I2)
   })
 })
 
+const NOTE = "The network doesn't say who made each charge. See how much each authorization used in the list."
+const NOT_READ = "Couldn't read the activity right now."
+const MAY_MISS = 'Recent activity may be missing.'
+
+// F3 r1 items 94 and 97: what T7 shows before, without and around its rows (Figma C8a, C8b, C8c, C8e).
+describe('T7 states', () => {
+  test('a read that failed shows the title alone, the error and a retry that reads again', async () => {
+    jest.mocked(sparkAllowanceActivity).mockResolvedValueOnce({ kind: 'failed', cause: new Error('network') })
+    const rendered = await render()
+    const shown = texts(rendered)
+    expect(rendered.root.findByType(ScreenTitle).props.subtitle).toBeUndefined()
+    expect(shown).toContain(NOT_READ)
+    expect(shown).not.toContain(MAY_MISS)
+    expect(shown).not.toContain(NOTE)
+    expect(shown).not.toContain('No activity yet.')
+    expect(rendered.root.findAllByType(Skeleton)).toHaveLength(0)
+
+    await ReactTestRenderer.act(async () => pressText(rendered, 'Try again'))
+    await settle()
+    expect(sparkAllowanceActivity).toHaveBeenCalledTimes(2)
+    expect(texts(rendered)).not.toContain(NOT_READ)
+    expect(texts(rendered)).toContain('Added')
+    expect(rendered.root.findByType(ScreenTitle).props.subtitle).toBe(NOTE)
+  })
+})
+
 // F3 r1 item 95: T7 as Figma C8 draws it (303:17450, 303:17493, 305:17578).
 describe('T7 drawn as the designer drew it', () => {
-  const NOTE = "The network doesn't say who made each charge. See how much each authorization used in the list."
 
   test('the note is the subtitle under the title, above the rows, and not under them', async () => {
     const rendered = await render()
@@ -216,12 +242,12 @@ describe('an activity read refused again and again for the connected wallet', ()
     jest.restoreAllMocks()
   })
 
-  test('is made again only so many times in a row, then says recent activity may be missing', async () => {
+  test('is made again only so many times in a row, then says the activity could not be read', async () => {
     jest.spyOn(spark, 'sparkConnectedWalletId').mockReturnValue('wallet-a')
     jest.spyOn(spark, 'sparkSyncState').mockReturnValue('synced')
     jest.mocked(sparkAllowanceActivity).mockResolvedValue({ kind: 'failed', cause: new AllowanceNotReady('mainNotSynced') })
     const rendered = await render()
     expect(sparkAllowanceActivity).toHaveBeenCalledTimes(1 + NOW_RETRIES)
-    expect(texts(rendered)).toContain('Recent activity may be missing.')
+    expect(texts(rendered)).toContain(NOT_READ)
   })
 })

@@ -149,7 +149,11 @@ export function AllowanceActivityScreen(): React.JSX.Element {
 
   return (
     <Screen scroll layout="padded">
-      <ScreenTitle title={t('allowance.activity.title')} subtitle={t('allowance.activity.note')} />
+      {/* A read that failed shows no rows, so the note about them stands down with them (Figma C8e). */}
+      <ScreenTitle
+        title={t('allowance.activity.title')}
+        subtitle={state.phase === 'failed' ? undefined : t('allowance.activity.note')}
+      />
       <View style={styles.body}>
         {state.phase === 'loading' && (
           <Card padding="none" style={styles.rows}>
@@ -167,7 +171,7 @@ export function AllowanceActivityScreen(): React.JSX.Element {
         )}
         {state.phase === 'failed' && (
           <View style={styles.failed}>
-            <ErrorBox message={t('allowance.activity.mayMiss')} />
+            <ErrorBox message={t('allowance.activity.notRead')} />
             <GradientButton
               label={t('allowance.err.retry')}
               variant="secondary"
