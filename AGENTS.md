@@ -292,7 +292,7 @@ Checks to run before a pull request are in [CONTRIBUTING.md](CONTRIBUTING.md).
 - [docs/firebase.md](docs/firebase.md), the Firebase files kept out of git and their placeholders
 - [docs/push-notifications.md](docs/push-notifications.md), the notices sent while the app is closed,
   and the provider's payment webhook
-- [docs/nfc.md](docs/nfc.md), reading a destination from an NFC tag on Send
+- [docs/nfc.md](docs/nfc.md), reading a destination from an NFC tag, on Send and, on Android, outside it
 - [docs/address-card.md](docs/address-card.md), sharing the lightning address as an image card and as text
 - [docs/receipt.md](docs/receipt.md), the receipt of a completed payment, what it states and what it never does
 - [docs/payment-notes.md](docs/payment-notes.md), the private note on a payment, where it is kept and

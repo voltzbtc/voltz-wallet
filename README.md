@@ -189,7 +189,7 @@ CI runs the first three as `app-check`, and the secret scan and the dependency a
 - [docs/passkey.md](docs/passkey.md), wallets whose words come from a passkey
 - [docs/onboarding.md](docs/onboarding.md), the first-run stages and what going back does in each
 - [docs/app-lock.md](docs/app-lock.md), the PIN asked again after time away
-- [docs/nfc.md](docs/nfc.md), reading a payment destination from an NFC tag on Send
+- [docs/nfc.md](docs/nfc.md), reading a payment destination from an NFC tag, on Send and, on Android, outside it
 
 ### Lightning addresses and purchases
 

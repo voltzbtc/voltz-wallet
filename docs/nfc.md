@@ -1,8 +1,9 @@
-# NFC on Send
+# NFC
 
 A **Tap** chip on the Send screen reads an NFC tag carrying a destination (a `bitcoin:` or
 `lightning:` URI, or an invoice or address as text), fills the field and moves the screen to review.
-It exists only on Send, since Receive has no NFC.
+Receive has no NFC. On Android a card written as a `lightning:` link also opens the app from outside
+Send, described under "A card touched outside Send".
 
 ## Code
 
@@ -48,6 +49,26 @@ requires a non-null argument. A try/catch does not hold this, because Metro's de
 reached. So `wallet/nfc.ts` checks `NativeModules.NfcManager` before requiring, and without the native
 module the library is never loaded, so NFC reads as unavailable, the chip disappears, and no screen
 crashes. Linking it takes `npx pod-install ios` and a rebuild, since a Metro reload is not enough.
+
+## A card touched outside Send
+
+On Android, `MainActivity` takes `NDEF_DISCOVERED` for the `lightning` scheme, so touching such a card
+to the unlocked phone offers Voltz among the apps that can open it. The link then goes where a tapped
+`lightning:` link goes. React Native's Linking reads both actions (`IntentModule.kt`,
+`ReactHostImpl.kt`), and `wallet/deeplink.ts` holds it until the unlock and hands it to Send, which
+pays nothing on its own. `__tests__/androidActivity.test.ts` holds the filter to that one scheme.
+
+- A card written as **text** is not offered. Text reaches an app through a `text/plain` filter, which
+  would list Voltz for every text tag there is, and it carries no link for Linking to read. It is
+  read from Send only.
+- From Android 16 the person can stop an app from opening by NFC, under Settings, Apps, Special app
+  access, Launch via NFC.
+- From Android 17 an app that targets an SDK above 36 receives the intent only through an activity that
+  requires `android.permission.DISPATCH_NFC_MESSAGE`. `MainActivity` cannot require it, since the
+  launcher opens the same activity, so raising the target SDK past 36 moves this filter to an
+  `activity-alias` of its own.
+- iOS reads a card outside the app only when it carries an `https` link the app is associated with,
+  so nothing opens there.
 
 ## Trying it on a device
 
