@@ -350,8 +350,7 @@ describe('a move on the wallets screen', () => {
 
   test('edit on a card opens edit mode, where Done takes the place of Edit', async () => {
     const tree = await renderScreen()
-    // The box iOS shows large on a long press, which names the action it holds.
-    const header = () => mockSetOptions.mock.calls.at(-1)?.[0].headerRight?.().props.accessibilityLargeContentTitle
+    const header = () => mockSetOptions.mock.calls.at(-1)?.[0].unstable_headerRightItems?.()[0]?.label
     expect(header()).toBe('Edit')
 
     act(screenCards(tree)[1]!, 'edit')
