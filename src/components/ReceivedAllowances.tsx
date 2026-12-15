@@ -21,6 +21,7 @@ import {
   sparkSyncState,
 } from '../wallet/spark'
 import {
+  activeFirst,
   maxThisCharge,
   pullDeadlinePassed,
   receivedRowState,
@@ -247,12 +248,13 @@ export function ReceivedAllowances({ walletId, onCharge, onHistory }: Props): Re
     })
 
   const prefs = deviceDateTimePrefs()
-  const shown: AllowanceView[] | null =
+  const listed: AllowanceView[] | null =
     list.phase === 'current' ? list.allowances : list.phase === 'stale' ? list.stored.allowances : null
+  const shown = listed && activeFirst(listed)
   const recordsRead = records.kind !== 'loading'
   const pageState: PairRecordState | null =
     records.kind === 'torn' ? 'torn' : records.kind === 'unread' ? 'unread' : null
-  // A record names its own allowance; the block sits on that row, or the pair's first when it is gone.
+  // A record names its own allowance; the block sits on that row, or the pair's first drawn when it is gone.
   const blockRow = new Map<PullRecord, string>()
   if (records.kind === 'read' && shown) {
     for (const record of records.records) {

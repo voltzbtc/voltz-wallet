@@ -31,6 +31,7 @@ import {
   type GrantedList,
 } from '../wallet/spark'
 import {
+  activeFirst,
   allowanceErrorKey,
   balanceCard,
   shortAddress,
@@ -385,8 +386,9 @@ export function AllowancesScreen(): React.JSX.Element {
 
   const names = store.kind === 'present' ? store.record.names : new Map<string, string>()
   const prefs = deviceDateTimePrefs()
-  const shown: AllowanceView[] | null =
+  const listed: AllowanceView[] | null =
     list.phase === 'read' ? list.allowances : list.phase === 'failed' ? (list.stored?.allowances ?? null) : null
+  const shown = listed && activeFirst(listed)
   const shownAt = list.phase === 'read' ? list.readAt : list.phase === 'failed' ? list.stored?.readAt : undefined
 
   const toHistory = () => navigation.navigate('Main', { screen: 'Tabs', params: { screen: 'History' } })

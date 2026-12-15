@@ -321,6 +321,14 @@ export function statusKey(status: AllowanceStatus, revoking: boolean): string {
   return revoking && status === 'active' ? 'allowance.status.revoking' : `allowance.status.${status}`
 }
 
+/**
+ * The order a list is drawn in, the active ones before the ended ones and each group as it was received.
+ * The operator's list keeps every ended authorization, so one still active could sit below all of them.
+ */
+export function activeFirst<T extends Pick<AllowanceView, 'status'>>(views: readonly T[]): T[] {
+  return [...views.filter(view => view.status === 'active'), ...views.filter(view => view.status !== 'active')]
+}
+
 /** What is left of the total by the operator's count, or null for no total. */
 export function remainingOf(view: Pick<AllowanceView, 'maxTotal' | 'spentAmount'>): bigint | null {
   if (view.maxTotal === null) {

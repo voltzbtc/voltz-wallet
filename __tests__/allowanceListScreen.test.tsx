@@ -4,6 +4,7 @@ import RNFS from 'react-native-fs'
 // Rendering in isolation bypasses App.tsx, so i18n must be initialized or t() returns raw keys.
 import i18n from '../src/i18n'
 import { AllowancesScreen } from '../src/screens/AllowancesScreen'
+import { AllowanceRow } from '../src/components/AllowanceRow'
 import { Skeleton } from '../src/components/Skeleton'
 import {
   closeAllowanceAccount,
@@ -295,6 +296,44 @@ describe('the list', () => {
     ReactTestRenderer.act(() => pressText(tree, 'spark1…q7q8f3um'))
     // T5 dates the figures it keeps by when this list's read started (F3 r1 item 91).
     expect(mockNavigate).toHaveBeenCalledWith('AllowanceDetail', { view: expect.any(Object), readAt })
+  })
+
+  // The rows as drawn, by the authorization each one draws, and whether a divider follows it.
+  const drawn = (tree: ReactTestRenderer.ReactTestRenderer) =>
+    tree.root.findAllByType(AllowanceRow).map(row => ({
+      id: (row.props.view as AllowanceView).id,
+      divider: row.props.divider as boolean,
+    }))
+  const CANCELLED_FIRST = [viewOf({ id: 'ended', status: 'revoked' }), viewOf({ id: 'live' }), viewOf({ id: 'live-2' })]
+  const ACTIVE_FIRST = [
+    { id: 'live', divider: true },
+    { id: 'live-2', divider: true },
+    { id: 'ended', divider: false },
+  ]
+
+  test('a cancelled one received first is drawn after the active ones, which open their own detail', async () => {
+    await seenIntro()
+    await setAllowanceName('wallet-a', 'live', 'Gym')
+    granted = CANCELLED_FIRST
+    const tree = await open()
+    expect(drawn(tree)).toEqual(ACTIVE_FIRST)
+    ReactTestRenderer.act(() => pressText(tree, 'Gym'))
+    expect(mockNavigate).toHaveBeenCalledWith('AllowanceDetail', {
+      view: expect.objectContaining({ id: 'live', status: 'active' }),
+      readAt: expect.any(Number),
+    })
+    // Only what is drawn is ordered; the record keeps the list as it was received.
+    const read = await readAllowanceStore('wallet-a')
+    expect(read.kind === 'present' && read.record.granted?.allowances.map(view => view.id)).toEqual(['ended', 'live', 'live-2'])
+  })
+
+  test('the kept list is drawn in the same order, as not updated', async () => {
+    await seenIntro()
+    await noteGrantedList('wallet-a', { allowances: CANCELLED_FIRST, complete: true }, Date.UTC(2026, 11, 1))
+    list.mockRejectedValue({ tag: 'NetworkError', inner: ['down'], message: 'down' })
+    const tree = await open()
+    expect(drawn(tree)).toEqual(ACTIVE_FIRST)
+    expect(texts(tree).some(text => text.startsWith('Not updated'))).toBe(true)
   })
 
   test('a list that fails with nothing kept says so and offers to try again', async () => {

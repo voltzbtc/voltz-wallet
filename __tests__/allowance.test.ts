@@ -16,6 +16,7 @@ import {
   DEFAULT_VALIDITY,
   VOLTZ_SPARK_ADDRESSES,
   __setAllowancesLiveForTests,
+  activeFirst,
   activityLabel,
   allowanceErrorKey,
   allowancesLive,
@@ -431,6 +432,22 @@ describe('an allowance in the list', () => {
     expect(maxThisCharge({ ...view, maxPerPayment: null, spentAmount: 40n })).toBe(60n)
     expect(maxThisCharge({ ...view, maxTotal: null })).toBe(30n)
     expect(maxThisCharge({ ...view, maxTotal: null, maxPerPayment: null })).toBeNull()
+  })
+
+  test('the active ones are drawn first, and each group keeps the order it was received in', () => {
+    const received = [
+      { id: 'r1', status: 'revoked' as const },
+      { id: 'a1', status: 'active' as const },
+      { id: 'x1', status: 'expired' as const },
+      { id: 'a2', status: 'active' as const },
+      { id: 'e1', status: 'exhausted' as const },
+      { id: 'r2', status: 'revoked' as const },
+      { id: 'a3', status: 'active' as const },
+    ]
+    const before = [...received]
+    expect(activeFirst(received).map(row => row.id)).toEqual(['a1', 'a2', 'a3', 'r1', 'x1', 'e1', 'r2'])
+    expect(received).toEqual(before)
+    expect(activeFirst([])).toEqual([])
   })
 
   test.each(['exhausted', 'expired', 'revoked'] as const)('nothing can be charged on one %s', status => {
