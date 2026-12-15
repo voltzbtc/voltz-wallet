@@ -1806,6 +1806,38 @@
       "unknown": "Couldn't confirm whether the dollars moved. Check both balances before trying again.",
       "refused": "Not moved. Nothing left.",
       "exitHeld": "This wallet is in an emergency exit. Nothing was moved."
+    },
+    "tab": {
+      "granted": "You authorized",
+      "received": "Authorized you"
+    },
+    "received": {
+      "limits": "Up to {{per}} at a time · {{remaining}} left",
+      "until": "Valid until {{date}}",
+      "empty": "No one has authorized you yet. To be authorized, send your Spark address.",
+      "showAddress": "Show my address",
+      "inDoubt": "A charge of {{amount}} is being checked. Charging under this authorization waits until it's done.",
+      "lapsed": "Couldn't confirm the charge of {{amount}}. It may have arrived. Check History before charging again.",
+      "unreadable": "Couldn't read the record of the last charge. Check History before charging again.",
+      "seeHistory": "See History",
+      "startOver": "Start over",
+      "startOverTitle": "Start over?",
+      "startOverBody": "If the last charge arrived, charging again charges once more. Check History first.",
+      "exitHeld": "Charging waits until the exit ends."
+    },
+    "address": {
+      "title": "Your Spark address",
+      "body": "Send this address to whoever will authorize you to charge.",
+      "copy": "Copy",
+      "share": "Share",
+      "copied": "Copied",
+      "failed": "Couldn't show the address right now.",
+      "exitHeld": "The address stays hidden until the exit ends."
+    },
+    "charge": {
+      "received": "Received {{amount}}",
+      "notCharged": "Not charged. The network didn't accept this charge.",
+      "button": "Charge"
     }
   }
 }

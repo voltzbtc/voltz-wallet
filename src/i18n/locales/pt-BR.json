@@ -1824,6 +1824,38 @@
       "unknown": "Não deu para confirmar se o dólar foi movido. Confira os dois saldos antes de tentar de novo.",
       "refused": "Não foi movido. Nada saiu.",
       "exitHeld": "Esta carteira está numa saída de emergência. Nada foi movido."
+    },
+    "tab": {
+      "granted": "Você autorizou",
+      "received": "Autorizaram você"
+    },
+    "received": {
+      "limits": "Até {{per}} por vez · restam {{remaining}}",
+      "until": "Vale até {{date}}",
+      "empty": "Ninguém autorizou você ainda. Para alguém autorizar, mande seu endereço Spark.",
+      "showAddress": "Mostrar meu endereço",
+      "inDoubt": "Uma cobrança de {{amount}} está sendo conferida. Cobrar desta autorização fica parado até ela terminar.",
+      "lapsed": "Não deu para confirmar a cobrança de {{amount}}. Ela pode ter chegado. Confira no Histórico antes de cobrar de novo.",
+      "unreadable": "Não deu para ler o registro da última cobrança. Confira no Histórico antes de cobrar de novo.",
+      "seeHistory": "Ver Histórico",
+      "startOver": "Começar de novo",
+      "startOverTitle": "Começar de novo?",
+      "startOverBody": "Se a última cobrança chegou, cobrar de novo cobra outra vez. Confira no Histórico antes.",
+      "exitHeld": "Cobrar fica parado até a saída terminar."
+    },
+    "address": {
+      "title": "Seu endereço Spark",
+      "body": "Mande este endereço para quem vai autorizar você a cobrar.",
+      "copy": "Copiar",
+      "share": "Compartilhar",
+      "copied": "Copiado",
+      "failed": "Não deu para mostrar o endereço agora.",
+      "exitHeld": "O endereço fica escondido até a saída terminar."
+    },
+    "charge": {
+      "received": "Recebido {{amount}}",
+      "notCharged": "Não cobrado. A rede não aceitou esta cobrança.",
+      "button": "Cobrar"
     }
   }
 }
