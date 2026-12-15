@@ -29,6 +29,7 @@ import { USDB, pressText, settle, texts } from './support/allowanceScreens'
 // re-reads once (M11); "Tudo" only over a synced figure (M12); the button waits for the wallet the sheet
 // was opened for (M13), and an answer for another wallet shows nothing (I22).
 
+const mockSynced = new Set<() => void>()
 jest.mock('../src/wallet/spark', () => ({
   ...jest.requireActual('../src/wallet/spark'),
   sparkAllowanceBalance: jest.fn(),
@@ -37,6 +38,10 @@ jest.mock('../src/wallet/spark', () => ({
   sparkMoveFromAllowance: jest.fn(),
   sparkConnectedWalletId: jest.fn(() => 'wallet-a'),
   sparkSyncState: jest.fn(() => 'synced'),
+  onSparkSynced: jest.fn((cb: () => void) => {
+    mockSynced.add(cb)
+    return () => mockSynced.delete(cb)
+  }),
 }))
 jest.mock('../src/wallet/dollarMode', () => {
   const theme = require('../src/theme')
@@ -124,6 +129,11 @@ const button = (tree: ReactTestRenderer.ReactTestRenderer, key: string) =>
 
 function type(tree: ReactTestRenderer.ReactTestRenderer, text: string): void {
   ReactTestRenderer.act(() => tree.root.findByType(Field).props.onChangeText(text))
+}
+
+async function synced(): Promise<void> {
+  await ReactTestRenderer.act(async () => mockSynced.forEach(cb => cb()))
+  await settle()
 }
 
 async function press(tree: ReactTestRenderer.ReactTestRenderer, key: string): Promise<void> {
@@ -243,15 +253,65 @@ describe('T6 reads where the dollars come from', () => {
     expect(button(tree, key).props.disabled).toBe(false)
   })
 
-  test('offline says so and the button stays off', async () => {
+  test('a connection that has not synced says the balance is still updating and the button stays off', async () => {
     jest.mocked(sparkSyncState).mockReturnValue('stale')
     const tree = await open('add')
     type(tree, '5')
-    expect(texts(tree)).toContain(t('allowance.err.offline'))
+    expect(texts(tree)).toContain(t('errors.balanceSettling'))
+    expect(texts(tree)).not.toContain(t('allowance.err.offline'))
     expect(button(tree, 'allowance.move.add').props.disabled).toBe(true)
     // The sheet's own gate holds even if a press reaches it.
     await press(tree, 'allowance.move.add')
     expect(add).not.toHaveBeenCalled()
+  })
+
+  test('a sync that lands with the sheet open shows the new figure and frees the button', async () => {
+    jest.mocked(sparkSyncState).mockReturnValue('stale')
+    balance.mockResolvedValue(account2(USDB(20), 'stale'))
+    const tree = await open('back')
+    type(tree, '25')
+    expect(button(tree, 'allowance.move.back').props.disabled).toBe(true)
+    jest.mocked(sparkSyncState).mockReturnValue('synced')
+    balance.mockResolvedValue(account2(USDB(30)))
+    await synced()
+    expect(texts(tree)).not.toContain(t('errors.balanceSettling'))
+    expect(texts(tree)).toContain(t('allowance.move.available', { amount: figure(USDB(30)) }))
+    expect(button(tree, 'allowance.move.back').props.disabled).toBe(false)
+    expect(back).not.toHaveBeenCalled()
+  })
+
+  test('a read that began before the sync never replaces the synced figure', async () => {
+    let answerFirst!: (read: ReturnType<typeof account2>) => void
+    balance.mockReturnValueOnce(
+      new Promise(resolve => {
+        answerFirst = resolve
+      }),
+    )
+    const tree = await open('back')
+    balance.mockResolvedValue(account2(USDB(30)))
+    await synced()
+    await ReactTestRenderer.act(async () => answerFirst(account2(USDB(5), 'stale')))
+    await settle()
+    expect(texts(tree)).toContain(t('allowance.move.available', { amount: figure(USDB(30)) }))
+    expect(texts(tree)).not.toContain(t('allowance.move.available', { amount: figure(USDB(5)) }))
+  })
+
+  test('a sync while a move is out reads nothing and sends nothing', async () => {
+    let finish!: (outcome: 'complete') => void
+    back.mockReturnValue(
+      new Promise(resolve => {
+        finish = resolve
+      }),
+    )
+    const tree = await open('back')
+    type(tree, '5')
+    await press(tree, 'allowance.move.back')
+    balance.mockClear()
+    await synced()
+    expect(balance).not.toHaveBeenCalled()
+    expect(back).toHaveBeenCalledTimes(1)
+    await ReactTestRenderer.act(async () => finish('complete'))
+    await settle()
   })
 
   test('after a wallet switch the button stays off (M13)', async () => {

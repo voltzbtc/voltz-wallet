@@ -572,11 +572,12 @@ describe('the done line (I4)', () => {
 })
 
 describe('Autorizar', () => {
-  test('offline says so and calls nothing (M4)', async () => {
+  test('a connection that has not synced says the balance is still updating and calls nothing (M4)', async () => {
     jest.mocked(sparkSyncState).mockReturnValue('stale')
     const tree = await render()
     await authorize(tree)
-    expect(texts(tree)).toContain(t('allowance.err.offline'))
+    expect(texts(tree)).toContain(t('errors.balanceSettling'))
+    expect(texts(tree)).not.toContain(t('allowance.err.offline'))
     expect(street).not.toHaveBeenCalled()
     expect(create).not.toHaveBeenCalled()
     expect(add).not.toHaveBeenCalled()

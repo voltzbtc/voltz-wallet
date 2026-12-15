@@ -360,10 +360,10 @@ describe('the review and authorize run (T4)', () => {
   const made = view('new')
   const creating = (topUp: bigint | null = null): ReviewRun => startAuthorize(idle, true, topUp)
 
-  test('offline calls nothing and says so', () => {
+  test('a connection that has not synced calls nothing and says the balance is still updating', () => {
     const run = startAuthorize(idle, false, USDB(70))
-    expect(run).toEqual({ step: 'refused', key: 'allowance.err.offline' })
-    expect(reviewKey(run)).toBe('allowance.err.offline')
+    expect(run).toEqual({ step: 'refused', key: 'errors.balanceSettling' })
+    expect(reviewKey(run)).toBe('errors.balanceSettling')
   })
 
   test('online starts the create, carrying the top-up only when there is one', () => {
@@ -550,8 +550,23 @@ describe('the move sheet (T6, D-d)', () => {
     expect(moveSheet(input({ source: { units: 0n, sync: 'synced' } })).all).toBeNull()
   })
 
-  test('offline turns the button off and says so', () => {
-    expect(moveSheet(input({ online: false }))).toMatchObject({ enabled: false, notice: 'allowance.err.offline' })
+  test('a connection that has not synced turns the button off and says the balance is still updating', () => {
+    expect(moveSheet(input({ online: false }))).toMatchObject({ enabled: false, notice: 'errors.balanceSettling' })
+  })
+
+  test('the notice takes the place of the stale line, so one of them shows and never both', () => {
+    const source = { units: USDB(30), sync: 'stale' } as const
+    expect(moveSheet(input({ source, online: false }))).toMatchObject({ available: USDB(30), all: null, stale: false })
+    expect(moveSheet(input({ source, online: true }))).toMatchObject({ notice: null, stale: true })
+  })
+
+  test('the notice asks for another try only while a move can still be started', () => {
+    const run = (over: MoveRun) => moveSheet(input({ online: false, run: over })).notice
+    expect(run({ step: 'moving', walletId: 'w1' })).toBeNull()
+    for (const outcome of ['done', 'pending', 'unknown', 'exitHeld', 'exitUnread'] as const) {
+      expect(run({ step: 'answered', outcome })).toBeNull()
+    }
+    expect(run({ step: 'answered', outcome: 'refused' })).toBe('errors.balanceSettling')
   })
 
   test('a wallet switch turns the button off (M13, I22)', () => {
