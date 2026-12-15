@@ -1625,7 +1625,102 @@
       "active": "此钱包有生效中的授权。从这部手机移除钱包不会取消其中任何一项，你授权的对象仍可从扣款余额中扣款，直到你取消为止。",
       "balance": "扣款余额中有 {{amount}}。它随你的恢复词保留，恢复钱包后会回来。",
       "unchecked": "无法检查此钱包的授权。如有生效中的授权，移除后仍然有效。",
-      "anyway": "仍然移除"
+      "anyway": "仍然移除",
+      "see": "See authorizations"
+    },
+    "menu": "Authorized charges",
+    "intro": {
+      "body1": "Let someone charge you in digital dollars, up to a limit you choose. You don't confirm each charge, and you can cancel any time.",
+      "body2": "Charges come out of a separate balance, your balance for charges. It's public on the Spark network so whoever you authorize can charge it. Your wallet stays private.",
+      "body3": "When you add dollars to that balance, anyone looking at the network can see they came from your wallet.",
+      "body4": "Charges have no interval. Whoever you authorize can use the whole limit at any time, even all at once.",
+      "ok": "Got it"
+    },
+    "balance": {
+      "title": "Balance for charges",
+      "add": "Add",
+      "moveBack": "Move to wallet",
+      "activity": "Activity",
+      "stale": "Balance not updated",
+      "notRead": "Not read yet",
+      "sats": "Also holds {{sats}} in bitcoin, which charges don't use."
+    },
+    "row": {
+      "limits": "Up to {{total}} in total · until {{date}}",
+      "used": "Used {{used}} of {{total}}",
+      "unlimited": "No limit"
+    },
+    "status": {
+      "active": "Active",
+      "exhausted": "Limit used",
+      "expired": "Expired",
+      "revoked": "Cancelled",
+      "revoking": "Cancelling"
+    },
+    "notice": {
+      "used": "{{name}} used {{amount}} of the limit since you last looked."
+    },
+    "new": "New authorization",
+    "empty": {
+      "granted": "No authorizations yet."
+    },
+    "list": {
+      "notUpdated": "Not updated. Read {{date}}.",
+      "failed": "Couldn't read your authorizations right now."
+    },
+    "exit": {
+      "granted": "Creating an authorization and adding to the balance wait until the exit ends. Cancelling still works."
+    },
+    "err": {
+      "retry": "Try again",
+      "exitHeld": "This wallet is in an emergency exit.",
+      "notReady": "Couldn't get your balance for charges ready. Nothing was authorized. Try again.",
+      "clock": "Your phone's clock doesn't match the network's. Set the date and time to automatic and try again.",
+      "notEnabled": "Authorized charges aren't available on the network right now. Cancelling still works.",
+      "offline": "No connection."
+    },
+    "form": {
+      "name": "Name (optional)",
+      "nameHint": "Rent, Gym, Ana",
+      "nameNote": "Only you see it.",
+      "total": "Can charge up to, in total",
+      "perCharge": "Per charge, up to",
+      "until": "Valid until"
+    },
+    "review": {
+      "who": "Who charges"
+    },
+    "detail": {
+      "used": "Used of the limit",
+      "usedOf": "{{used}} of {{total}}",
+      "usedNote": "Also counts charges that started and didn't finish, so it can be higher than what actually left.",
+      "created": "Created",
+      "status": "Status",
+      "rename": "Rename",
+      "save": "Save",
+      "changeLimits": "To change the limits, cancel this one and create another.",
+      "cancel": "Cancel authorization",
+      "renameFailed": "Couldn't save the name. Try again."
+    },
+    "cancel": {
+      "title": "Cancel this authorization?",
+      "body": "{{name}} won't be able to start new charges. A charge already under way can still finish in the next few minutes.",
+      "back": "Back",
+      "waiting": "Cancelling. Waiting for the network to confirm.",
+      "done": "Cancelled. No new charge can start.",
+      "failed": "Not cancelled. The network didn't answer, try again.",
+      "notConfirmed": "The network hasn't confirmed the cancellation yet. Try cancelling again.",
+      "clockAhead": "This authorization was created while your phone's clock was ahead. Set the date and time to automatic and try again in a minute."
+    },
+    "activity": {
+      "title": "Balance for charges activity",
+      "added": "Added",
+      "movedBack": "Moved to wallet",
+      "out": "Out",
+      "received": "Received",
+      "note": "The network doesn't say who made each charge. See how much each authorization used in the list.",
+      "empty": "No activity yet.",
+      "mayMiss": "Recent activity may be missing."
     }
   }
 }
