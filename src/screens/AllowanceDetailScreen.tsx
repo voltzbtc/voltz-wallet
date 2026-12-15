@@ -1,0 +1,283 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { View } from 'react-native'
+import { useFocusEffect, useRoute, type RouteProp } from '@react-navigation/native'
+import { useTranslation } from 'react-i18next'
+import { Screen } from '../components/Screen'
+import { ScreenTitle } from '../components/ScreenTitle'
+import { Card } from '../components/Card'
+import { FigureRow } from '../components/FigureRow'
+import { Notice } from '../components/Notice'
+import { ErrorBox } from '../components/ErrorBox'
+import { MenuRow } from '../components/MenuRow'
+import { Txt } from '../components/Txt'
+import { Field } from '../components/Field'
+import { Sheet } from '../components/Sheet'
+import { GradientButton } from '../components/GradientButton'
+import { ConfirmSheet, type ConfirmRequest } from '../components/ConfirmSheet'
+import { dividerBottom, space } from '../theme'
+import { makeStyles } from '../hooks/useTheme'
+import type { RootStackParamList } from '../navigation/RootNavigator'
+import { ALLOWANCE_SYNC_WAIT_MS, sparkListGranted, sparkRevokeAllowance } from '../wallet/spark'
+import {
+  CANCEL_REREADS,
+  cancelKey,
+  cancelState,
+  revokeRunOf,
+  shortAddress,
+  statusKey,
+  type AllowanceView,
+  type ListRead,
+  type RevokeRun,
+} from '../wallet/allowance'
+import { readAllowanceStore, setAllowanceName } from '../wallet/allowanceStore'
+import { usdbAmount, usdbFigure, viewFromParam } from '../wallet/allowanceFormat'
+import { isDiscardedRead } from '../wallet/allowanceRead'
+import { formatDate } from '../wallet/history'
+import { deviceDateTimePrefs } from '../wallet/deviceLocale'
+import { getActiveWalletId } from '../wallet/walletRegistry'
+import { PRIMARY_ID } from '../wallet/seed'
+
+// After a revoke resolves the list is read once and then CANCEL_REREADS more times, all within the wait
+// account 2's reads share. The first read waits a moment so it starts after the resolve.
+const FIRST_REREAD_MS = 1_000
+const REREAD_SPACING_MS = Math.floor((ALLOWANCE_SYNC_WAIT_MS - 2 * FIRST_REREAD_MS) / CANCEL_REREADS)
+
+const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms))
+
+/**
+ * T5, one authorization the wallet granted: its limits, what the operator counts as used, its status,
+ * a private name, and cancelling it. "Cancelled" shows only once a list read that started after the
+ * revoke resolved says Revoked (I2), and an exit never holds the cancel (I5).
+ */
+export function AllowanceDetailScreen(): React.JSX.Element {
+  const { t } = useTranslation()
+  const styles = useStyles()
+  const route = useRoute<RouteProp<RootStackParamList, 'AllowanceDetail'>>()
+  const [view, setView] = useState<AllowanceView>(() => viewFromParam(route.params.view))
+  const [walletId, setWalletId] = useState<string | null>(null)
+  const [name, setName] = useState<string | null>(null)
+  const [revoke, setRevoke] = useState<RevokeRun>({ phase: 'idle' })
+  const [reads, setReads] = useState<ListRead[]>([])
+  const [confirm, setConfirm] = useState<ConfirmRequest | null>(null)
+  const [renaming, setRenaming] = useState<string | null>(null)
+  const [renameFailed, setRenameFailed] = useState(false)
+  const alive = useRef(true)
+  const busy = useRef(false)
+  const id = view.id
+
+  useEffect(() => {
+    alive.current = true
+    return () => {
+      alive.current = false
+    }
+  }, [])
+
+  const readName = useCallback((wallet: string) => {
+    readAllowanceStore(wallet).then(read => {
+      if (alive.current) {
+        setName(read.kind === 'present' ? (read.record.names.get(id) ?? null) : null)
+      }
+    })
+  }, [id])
+
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false
+      getActiveWalletId()
+        .catch(() => null)
+        .then(found => {
+          if (cancelled) {
+            return
+          }
+          const wallet = found ?? PRIMARY_ID
+          setWalletId(wallet)
+          readName(wallet)
+        })
+      return () => {
+        cancelled = true
+      }
+    }, [readName]),
+  )
+
+  const shownName = name || shortAddress(view.spenderAddress)
+
+  // One list read after the resolve: the status it found, 'absent' when the list no longer carries the
+  // id, 'unread' when it failed, or null when the wallet changed under it.
+  const readOnce = async (wallet: string): Promise<ListRead | null> => {
+    const startedAt = Date.now()
+    try {
+      const list = await sparkListGranted(wallet)
+      const found = list.allowances.find(item => item.id === id)
+      if (found && alive.current) {
+        setView(found)
+      }
+      return { startedAt, status: found ? found.status : 'absent' }
+    } catch (err) {
+      return isDiscardedRead(err) ? null : { startedAt, status: 'unread' }
+    }
+  }
+
+  const cancel = async () => {
+    // One revoke in flight per authorization; a second tap while it runs asks nothing again.
+    if (walletId === null || busy.current) {
+      return
+    }
+    busy.current = true
+    setReads([])
+    setRevoke({ phase: 'inFlight' })
+    try {
+      const answer = await sparkRevokeAllowance(walletId, id)
+      const run = revokeRunOf(answer, Date.now())
+      if (!alive.current) {
+        return
+      }
+      setRevoke(run)
+      if (run.phase !== 'resolved') {
+        return
+      }
+      const seen: ListRead[] = []
+      for (let i = 0; i <= CANCEL_REREADS; i++) {
+        await wait(i === 0 ? FIRST_REREAD_MS : REREAD_SPACING_MS)
+        if (!alive.current) {
+          return
+        }
+        const read = await readOnce(walletId)
+        if (read === null || !alive.current) {
+          return
+        }
+        seen.push(read)
+        setReads([...seen])
+        if (read.status === 'revoked') {
+          return
+        }
+      }
+    } finally {
+      busy.current = false
+    }
+  }
+
+  const askCancel = () => {
+    setConfirm({
+      title: t('allowance.cancel.title'),
+      body: t('allowance.cancel.body', { name: shownName }),
+      confirm: t('allowance.detail.cancel'),
+      cancel: t('allowance.cancel.back'),
+      danger: true,
+      onConfirm: () => {
+        cancel().catch(() => {})
+      },
+    })
+  }
+
+  const saveName = () => {
+    if (walletId === null || renaming === null) {
+      return
+    }
+    const next = renaming
+    setAllowanceName(walletId, id, next).then(
+      () => {
+        if (alive.current) {
+          setName(next.trim() || null)
+          setRenaming(null)
+        }
+      },
+      () => {
+        if (alive.current) {
+          setRenameFailed(true)
+        }
+      },
+    )
+  }
+
+  const state = cancelState(revoke, reads)
+  const key = cancelKey(revoke, reads)
+  const inProgress = state === 'revoking' || state === 'waiting'
+  const prefs = deviceDateTimePrefs()
+  const total = view.maxTotal === null ? t('allowance.row.unlimited') : usdbFigure(view.maxTotal)
+  const offerCancel = view.status === 'active' && !inProgress && state !== 'cancelled'
+
+  return (
+    <Screen scroll layout="padded">
+      <ScreenTitle title={shownName} />
+      <View style={styles.body}>
+        {state === 'failed' || state === 'notConfirmed' ? (
+          <ErrorBox message={t(key ?? 'allowance.cancel.failed')} />
+        ) : state === 'waiting' ? (
+          <Notice>
+            <Txt role="body">{t('allowance.cancel.waiting')}</Txt>
+          </Notice>
+        ) : state === 'cancelled' ? (
+          <Card>
+            <Txt role="body">{t('allowance.cancel.done')}</Txt>
+          </Card>
+        ) : null}
+        <Card padding="none" style={styles.rows}>
+          <FigureRow label={t('allowance.detail.used')} style={[styles.line, styles.divider]}>
+            <Txt role="bodyStrong">
+              {t('allowance.detail.usedOf', { used: usdbAmount(view.spentAmount), total })}
+            </Txt>
+          </FigureRow>
+          <FigureRow label={t('allowance.form.total')} style={[styles.line, styles.divider]}>
+            <Txt role="bodyStrong">{total}</Txt>
+          </FigureRow>
+          <FigureRow label={t('allowance.form.perCharge')} style={[styles.line, styles.divider]}>
+            <Txt role="bodyStrong">
+              {view.maxPerPayment === null ? t('allowance.row.unlimited') : usdbFigure(view.maxPerPayment)}
+            </Txt>
+          </FigureRow>
+          <FigureRow label={t('allowance.form.until')} style={[styles.line, styles.divider]}>
+            <Txt role="bodyStrong">{formatDate(Number(view.expiryTime), prefs)}</Txt>
+          </FigureRow>
+          <FigureRow label={t('allowance.detail.status')} style={[styles.line, styles.divider]}>
+            <Txt role="bodyStrong">{t(statusKey(view.status, inProgress))}</Txt>
+          </FigureRow>
+          <FigureRow label={t('allowance.review.who')} style={styles.line}>
+            <Txt role="caption" tone="muted" lines={1}>
+              {shortAddress(view.spenderAddress)}
+            </Txt>
+          </FigureRow>
+        </Card>
+        <Txt role="caption" tone="muted">
+          {t('allowance.detail.usedNote')}
+        </Txt>
+        <MenuRow
+          icon="edit"
+          label={t('allowance.detail.rename')}
+          onPress={() => {
+            setRenameFailed(false)
+            setRenaming(name ?? '')
+          }}
+        />
+        <Txt role="caption" tone="muted">
+          {t('allowance.detail.changeLimits')}
+        </Txt>
+        {offerCancel && (
+          <GradientButton label={t('allowance.detail.cancel')} variant="danger" onPress={askCancel} />
+        )}
+      </View>
+      <ConfirmSheet request={confirm} onClose={() => setConfirm(null)} />
+      <Sheet visible={renaming !== null} onClose={() => setRenaming(null)} closeLabel={t('allowance.cancel.back')} keyboard>
+        <View style={styles.sheet}>
+          <Field
+            label={t('allowance.form.name')}
+            placeholder={t('allowance.form.nameHint')}
+            hint={t('allowance.form.nameNote')}
+            value={renaming ?? ''}
+            onChangeText={setRenaming}
+            maxLength={40}
+          />
+          {renameFailed && <ErrorBox message={t('allowance.detail.renameFailed')} />}
+          <GradientButton label={t('allowance.detail.save')} onPress={saveName} />
+        </View>
+      </Sheet>
+    </Screen>
+  )
+}
+
+const useStyles = makeStyles(colors => ({
+  body: { gap: space.lg },
+  rows: { paddingHorizontal: space.md },
+  line: { paddingVertical: space.md },
+  divider: dividerBottom(colors),
+  sheet: { gap: space.md },
+}))

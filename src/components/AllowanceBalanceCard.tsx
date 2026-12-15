@@ -1,0 +1,93 @@
+import React from 'react'
+import { View } from 'react-native'
+import { useTranslation } from 'react-i18next'
+import { Card } from './Card'
+import { Skeleton } from './Skeleton'
+import { TabIcon } from './TabIcon'
+import { Touch } from './Touch'
+import { Txt } from './Txt'
+import { GradientButton } from './GradientButton'
+import { space } from '../theme'
+import { makeStyles } from '../hooks/useTheme'
+import { useAccent } from '../wallet/dollarMode'
+import type { BalanceCard } from '../wallet/allowance'
+import { usdbFigure } from '../wallet/allowanceFormat'
+import { formatSats } from '../wallet/amount'
+
+type Props = {
+  // `keep` never reaches here: the screen holds the card it showed.
+  card: Exclude<BalanceCard, { show: 'keep' }>
+  onActivity: () => void
+  onRetry: () => void
+  // Each action renders only when its handler is passed (F4 wires them with their screens).
+  onAdd?: () => void
+  onMoveBack?: () => void
+}
+
+/**
+ * The balance for charges, account 2's USDB, as balanceCard decides it: a figure only under synced, or
+ * under stale with its mark; a skeleton while waiting; no figure at all when the read failed or never
+ * answered, since a folder that never synced reads zero.
+ */
+export function AllowanceBalanceCard({ card, onActivity, onRetry, onAdd, onMoveBack }: Props): React.JSX.Element {
+  const { t } = useTranslation()
+  const { accent } = useAccent()
+  const styles = useStyles()
+  return (
+    <Card gap="sm">
+      <View style={styles.head}>
+        <Txt role="caption" tone="muted" style={styles.title}>
+          {t('allowance.balance.title')}
+        </Txt>
+        <Touch onPress={onActivity} feedback="link" hitSlop={space.md} role="button">
+          <View style={styles.link}>
+            <TabIcon name="document" color={accent} size={16} />
+            <Txt role="labelStrong" tone="accent">
+              {t('allowance.balance.activity')}
+            </Txt>
+          </View>
+        </Touch>
+      </View>
+      {card.show === 'loading' ? (
+        <Skeleton width="45%" height={28} />
+      ) : card.show === 'figure' ? (
+        <View style={styles.figure}>
+          <Txt role="titleStrong">{usdbFigure(card.usdb)}</Txt>
+          {card.stale && (
+            <Txt role="caption" tone="muted">
+              {t('allowance.balance.stale')}
+            </Txt>
+          )}
+          {card.sats > 0n && (
+            <Txt role="caption" tone="muted">
+              {t('allowance.balance.sats', { sats: t('home.sats', { amount: formatSats(Number(card.sats)) }) })}
+            </Txt>
+          )}
+        </View>
+      ) : (
+        <View style={styles.figure}>
+          <Txt role="body" tone="muted">
+            {t('allowance.balance.notRead')}
+          </Txt>
+          <GradientButton label={t('allowance.err.retry')} variant="secondary" onPress={onRetry} />
+        </View>
+      )}
+      {(onAdd || onMoveBack) && (
+        <View style={styles.actions}>
+          {onAdd && <GradientButton label={t('allowance.balance.add')} variant="secondary" onPress={onAdd} />}
+          {onMoveBack && (
+            <GradientButton label={t('allowance.balance.moveBack')} variant="secondary" onPress={onMoveBack} />
+          )}
+        </View>
+      )}
+    </Card>
+  )
+}
+
+const useStyles = makeStyles(() => ({
+  head: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  title: { flex: 1 },
+  link: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  figure: { gap: space.xs },
+  actions: { flexDirection: 'row', gap: space.sm, paddingTop: space.sm },
+}))

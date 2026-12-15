@@ -16,6 +16,7 @@ import { useAppearancePref, useColors } from '../hooks/useTheme'
 import { MenuRow } from '../components/MenuRow'
 import { TabIcon } from '../components/TabIcon'
 import { emergencyExitLive } from '../wallet/emergencyExit'
+import { allowancesLive } from '../wallet/allowance'
 import { giftsOffered } from '../wallet/gifts'
 import { hasPin } from '../wallet/pin'
 import { loadDisplayCurrency } from '../wallet/settings'
@@ -40,6 +41,7 @@ type RowScreen =
   | 'LnAddress'
   | 'Contacts'
   | 'MerchantIntro'
+  | 'Allowances'
   | 'StableBalance'
   | 'Currency'
   | 'Language'
@@ -234,6 +236,9 @@ export function DrawerContent(props: DrawerContentComponentProps): React.JSX.Ele
             label={t('merchant.menu')}
             onPress={() => openRow('MerchantIntro')}
           />
+          {allowancesLive() && (
+            <MenuRow bleed icon="key" label={t('allowance.menu')} onPress={() => openRow('Allowances')} />
+          )}
           <MenuRow
             bleed
             icon="dollar"

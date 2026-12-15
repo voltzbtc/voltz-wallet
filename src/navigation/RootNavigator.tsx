@@ -48,6 +48,11 @@ import { DomainAccessRequestScreen } from '../screens/DomainAccessRequestScreen'
 import { LnAddressScreen } from '../screens/LnAddressScreen'
 import { ContactsScreen } from '../screens/ContactsScreen'
 import { MerchantIntroScreen } from '../screens/MerchantIntroScreen'
+import { AllowancesScreen } from '../screens/AllowancesScreen'
+import { AllowanceDetailScreen } from '../screens/AllowanceDetailScreen'
+import { AllowanceActivityScreen } from '../screens/AllowanceActivityScreen'
+import { allowancesLive } from '../wallet/allowance'
+import type { AllowanceViewParam } from '../wallet/allowanceFormat'
 import { ExplorersScreen } from '../screens/ExplorersScreen'
 import { RefundDepositScreen } from '../screens/RefundDepositScreen'
 import { EmergencyExitScreen } from '../screens/EmergencyExitScreen'
@@ -110,6 +115,10 @@ export type RootStackParamList = {
   Contacts: { pick?: boolean } | undefined
   Explorers: undefined
   MerchantIntro: undefined
+  Allowances: undefined
+  // The view as the list read it, amounts as decimal strings since params are serialized.
+  AllowanceDetail: { view: AllowanceViewParam }
+  AllowanceActivity: undefined
   RefundDeposit: { txid: string; vout: number }
   EmergencyExit: { selection: ExitSelection }
   RecoveryPhrase: undefined
@@ -527,6 +536,22 @@ export function RootNavigator(): React.JSX.Element {
           component={MerchantIntroScreen}
           options={{ ...pushedScreenOptions, title: '' }}
         />
+        {/* Registered only while the switch is on (I21); each screen draws its own title. */}
+        {allowancesLive() && (
+          <>
+            <Stack.Screen name="Allowances" component={AllowancesScreen} options={{ ...pushedScreenOptions, title: '' }} />
+            <Stack.Screen
+              name="AllowanceDetail"
+              component={AllowanceDetailScreen}
+              options={{ ...pushedScreenOptions, title: '' }}
+            />
+            <Stack.Screen
+              name="AllowanceActivity"
+              component={AllowanceActivityScreen}
+              options={{ ...pushedScreenOptions, title: '' }}
+            />
+          </>
+        )}
         <Stack.Screen
           name="Explorers"
           component={ExplorersScreen}
