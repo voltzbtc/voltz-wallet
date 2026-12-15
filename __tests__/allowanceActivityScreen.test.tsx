@@ -1,11 +1,11 @@
 import React from 'react'
-import { Text } from 'react-native'
+import { StyleSheet, Text } from 'react-native'
 import ReactTestRenderer from 'react-test-renderer'
 // Rendering in isolation bypasses App.tsx, so i18n must be initialized or t() returns raw keys.
 import '../src/i18n'
 import { AllowanceActivityScreen } from '../src/screens/AllowanceActivityScreen'
 import { onAllowanceSync, sparkAllowanceActivity } from '../src/wallet/spark'
-import { palettes } from '../src/theme'
+import { palettes, space } from '../src/theme'
 import type { AllowanceActivity, AllowanceActivityRow } from '../src/wallet/allowance'
 import { pressText, settle, texts, USDB } from './support/allowanceScreens'
 import { getActiveWalletId } from '../src/wallet/walletRegistry'
@@ -13,6 +13,7 @@ import { AllowanceNotReady } from '../src/wallet/errors'
 import { NOW_RETRIES } from '../src/wallet/allowanceRead'
 import { DirectionBadge } from '../src/components/DirectionBadge'
 import { Skeleton } from '../src/components/Skeleton'
+import { Notice } from '../src/components/Notice'
 import { ScreenTitle } from '../src/components/ScreenTitle'
 import { clearsAt, formatTime } from '../src/wallet/history'
 import { deviceDateTimePrefs } from '../src/wallet/deviceLocale'
@@ -191,11 +192,15 @@ describe('T7 states', () => {
     }
   })
 
-  test('rows that may miss movements show with the notice above them', async () => {
+  // Figma C8c (303:17493) sets the notice 24 above the card.
+  test('rows that may miss movements show with the notice above them, a space.xl apart', async () => {
     read(ROWS, SYNCED, true)
-    const shown = texts(await render())
+    const rendered = await render()
+    const shown = texts(rendered)
     expect(shown).toContain(MAY_MISS)
     expect(shown.indexOf(MAY_MISS)).toBeLessThan(shown.indexOf('Added'))
+    const notice = rendered.root.findByType(Notice)
+    expect(StyleSheet.flatten(notice.parent!.props.style)).toMatchObject({ gap: space.xl })
   })
 
   test('rows from a sync with nothing missing show with no notice', async () => {
@@ -221,6 +226,52 @@ describe('T7 states', () => {
     expect(texts(rendered)).not.toContain(NOT_READ)
     expect(texts(rendered)).toContain('Added')
     expect(rendered.root.findByType(ScreenTitle).props.subtitle).toBe(NOTE)
+  })
+
+  // A retry shows it was heard, and one that fails again brings the error back (cleanup item 208).
+  test('a retry shows the skeleton while its read is out, and the error again when it fails', async () => {
+    jest.mocked(sparkAllowanceActivity).mockResolvedValueOnce({ kind: 'failed', cause: new Error('network') })
+    const rendered = await render()
+    expect(texts(rendered)).toContain(NOT_READ)
+
+    let answer!: (value: Awaited<ReturnType<typeof sparkAllowanceActivity>>) => void
+    jest.mocked(sparkAllowanceActivity).mockReturnValueOnce(new Promise(resolve => (answer = resolve)))
+    await ReactTestRenderer.act(async () => pressText(rendered, 'Try again'))
+    await settle()
+    expect(texts(rendered)).not.toContain(NOT_READ)
+    expect(rendered.root.findAllByType(Skeleton).length).toBeGreaterThan(0)
+
+    await ReactTestRenderer.act(async () => answer({ kind: 'failed', cause: new Error('network') }))
+    await settle()
+    expect(texts(rendered)).toContain(NOT_READ)
+    expect(rendered.root.findAllByType(Skeleton)).toHaveLength(0)
+  })
+})
+
+// With the wallet still the connected one, nothing else would end the skeleton (R-I4, cleanup item 209).
+describe('a T7 read discarded while its wallet stays connected', () => {
+  afterEach(() => {
+    jest.restoreAllMocks()
+  })
+
+  test('ends the skeleton, and leaves rows already shown as they are', async () => {
+    jest.spyOn(spark, 'sparkConnectedWalletId').mockReturnValue('wallet-a')
+    jest.mocked(sparkAllowanceActivity).mockResolvedValue({ kind: 'discarded' })
+    const rendered = await render()
+    expect(texts(rendered)).toContain(NOT_READ)
+    expect(rendered.root.findAllByType(Skeleton)).toHaveLength(0)
+
+    jest.mocked(sparkAllowanceActivity).mockResolvedValue({ kind: 'read', sync: SYNCED, rows: ROWS, mayMiss: false })
+    await ReactTestRenderer.act(async () => pressText(rendered, 'Try again'))
+    await settle()
+    expect(texts(rendered)).toContain('Added')
+
+    jest.mocked(sparkAllowanceActivity).mockResolvedValue({ kind: 'discarded' })
+    const synced = jest.mocked(onAllowanceSync).mock.calls.at(-1)![1] as () => void
+    await ReactTestRenderer.act(async () => synced())
+    await settle()
+    expect(texts(rendered)).toContain('Added')
+    expect(texts(rendered)).not.toContain(NOT_READ)
   })
 })
 

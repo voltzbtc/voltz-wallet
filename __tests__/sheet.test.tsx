@@ -257,6 +257,15 @@ describe('back with the keyboard up', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
+  // The steady clock starts near zero at boot, so a hide never heard must not read as one at time zero.
+  it('closes on back within the first moment after boot when no keyboard has hidden', () => {
+    jest.spyOn(Keyboard, 'isVisible').mockReturnValue(false)
+    jest.spyOn(performance, 'now').mockReturnValue(100)
+    const { onClose, back } = closable()
+    back()
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
   // The keyboard's hide listener, caught as the sheet adds it.
   function catchHide(): () => (() => void) | undefined {
     let hid: (() => void) | undefined
