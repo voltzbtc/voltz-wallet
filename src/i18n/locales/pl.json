@@ -1735,7 +1735,7 @@
       "retry": "Spróbuj ponownie",
       "exitHeld": "Ten portfel ma wyjście awaryjne w toku.",
       "notReady": "Nie udało się przygotować salda na obciążenia. Nic nie zostało autoryzowane. Spróbuj ponownie.",
-      "walletUnread": "Couldn't read which wallet is open. The authorization waits until it can be read.",
+      "walletUnread": "Nie udało się odczytać, który portfel jest otwarty. Autoryzacja czeka, aż będzie to możliwe.",
       "clock": "Zegar telefonu nie zgadza się z zegarem sieci. Ustaw automatyczną datę i godzinę i spróbuj ponownie.",
       "notEnabled": "Autoryzowane obciążenia są teraz niedostępne w sieci. Anulowanie nadal działa.",
       "offline": "Brak połączenia."

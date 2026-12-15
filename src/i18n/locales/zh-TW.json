@@ -1681,7 +1681,7 @@
       "retry": "重試",
       "exitHeld": "此錢包正在緊急退出。",
       "notReady": "無法準備好你的扣款餘額。沒有授權任何內容。請重試。",
-      "walletUnread": "Couldn't read which wallet is open. The authorization waits until it can be read.",
+      "walletUnread": "無法讀取目前開啟的是哪個錢包。授權會等到可以讀取時再繼續。",
       "clock": "你手機的時鐘與網路時間不一致。請將日期與時間設為自動，然後重試。",
       "notEnabled": "授權扣款目前在網路上無法使用。取消仍然可以使用。",
       "offline": "沒有連線。"

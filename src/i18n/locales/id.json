@@ -1681,7 +1681,7 @@
       "retry": "Coba lagi",
       "exitHeld": "Dompet ini sedang dalam jalur darurat.",
       "notReady": "Saldo untuk tagihan Anda tidak dapat disiapkan. Tidak ada yang diotorisasi. Coba lagi.",
-      "walletUnread": "Couldn't read which wallet is open. The authorization waits until it can be read.",
+      "walletUnread": "Dompet yang sedang terbuka tidak dapat dibaca. Otorisasi menunggu sampai bisa dibaca.",
       "clock": "Jam ponsel Anda tidak sama dengan jam jaringan. Atur tanggal dan waktu ke otomatis, lalu coba lagi.",
       "notEnabled": "Tagihan yang diotorisasi sedang tidak tersedia di jaringan. Membatalkan tetap bisa.",
       "offline": "Tidak ada koneksi."

@@ -1681,7 +1681,7 @@
       "retry": "다시 시도",
       "exitHeld": "이 지갑은 긴급 탈출 중입니다.",
       "notReady": "청구용 잔액을 준비하지 못했습니다. 아무것도 승인되지 않았습니다. 다시 시도하세요.",
-      "walletUnread": "Couldn't read which wallet is open. The authorization waits until it can be read.",
+      "walletUnread": "어떤 지갑이 열려 있는지 읽지 못했습니다. 읽을 수 있을 때까지 승인은 대기합니다.",
       "clock": "휴대폰 시계가 네트워크 시간과 맞지 않습니다. 날짜와 시간을 자동으로 설정하고 다시 시도하세요.",
       "notEnabled": "승인된 청구는 지금 네트워크에서 사용할 수 없습니다. 취소는 계속 할 수 있습니다.",
       "offline": "연결이 없습니다."

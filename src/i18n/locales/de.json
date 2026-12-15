@@ -1699,7 +1699,7 @@
       "retry": "Erneut versuchen",
       "exitHeld": "Für diese Wallet läuft ein Notausgang.",
       "notReady": "Dein Guthaben für Abbuchungen konnte nicht vorbereitet werden. Es wurde keine Berechtigung erteilt. Versuche es erneut.",
-      "walletUnread": "Couldn't read which wallet is open. The authorization waits until it can be read.",
+      "walletUnread": "Es ließ sich nicht lesen, welche Wallet offen ist. Die Berechtigung wartet, bis das möglich ist.",
       "clock": "Die Uhr deines Telefons stimmt nicht mit der des Netzwerks überein. Stelle Datum und Uhrzeit auf automatisch und versuche es erneut.",
       "notEnabled": "Berechtigte Abbuchungen sind im Netzwerk gerade nicht verfügbar. Widerrufen funktioniert weiterhin.",
       "offline": "Keine Verbindung."
