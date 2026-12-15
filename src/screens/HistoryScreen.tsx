@@ -62,6 +62,7 @@ import { ErrorBox } from '../components/ErrorBox'
 import { GradientButton } from '../components/GradientButton'
 import { SectionLabel } from '../components/SectionLabel'
 import { Figure } from '../components/Amount'
+import { movementLook } from '../components/movementLook'
 import { FigureRow } from '../components/FigureRow'
 import { classifyWalletError, type WalletErrorCode } from '../wallet/errors'
 import { makeStyles, useColors } from '../hooks/useTheme'
@@ -101,17 +102,6 @@ function groupLabel(group: HistoryGroup, t: (key: string) => string, prefs: Date
     return t('history.yesterday')
   }
   return formatDate(group.ts, prefs)
-}
-
-// A failed amount also carries a strike, which is the only decoration left in a style block.
-function amountTone(item: HistoryItem): 'danger' | 'muted' | 'success' | 'default' {
-  if (item.status === 'failed') {
-    return 'danger'
-  }
-  if (item.status === 'pending') {
-    return 'muted'
-  }
-  return item.direction === 'received' ? 'success' : 'default'
 }
 
 // A row's contents while loading, with the ready row's line heights (the direction and the amount on
@@ -609,11 +599,7 @@ export function HistoryScreen({ assetId }: { assetId?: string }): React.JSX.Elem
                   </Txt>
                 </View>
               }>
-              <Figure
-                role="bodyBold"
-                tone={amountTone(item)}
-                tabular
-                style={item.status === 'failed' && styles.failed}>
+              <Figure role="bodyBold" tabular {...movementLook(item.status, item.direction === 'received')}>
                 {signedAmount(item, t)}
               </Figure>
               {left ? (
@@ -757,9 +743,6 @@ const useStyles = makeStyles(colors => ({
   // Wraps between words beside the zap mark rather than running past the row.
   label: {
     flexShrink: 1,
-  },
-  failed: {
-    textDecorationLine: 'line-through',
   },
   staleMark: {
     textAlign: 'center',

@@ -2086,6 +2086,21 @@ export function sparkRevokeAllowance(walletId: string, allowanceId: string): Pro
   return answer
 }
 
+/**
+ * The revokes of `walletId` still out, by allowance id, each with the answer its caller gets, for a
+ * screen other than the one that sent them to say the allowance is being cancelled. Sends nothing.
+ */
+export function sparkRevokesInFlight(walletId: string): ReadonlyMap<string, Promise<RevokeAnswer>> {
+  const prefix = `${walletId}\n`
+  const out = new Map<string, Promise<RevokeAnswer>>()
+  revokesInFlight.forEach((answer, key) => {
+    if (key.startsWith(prefix)) {
+      out.set(key.slice(prefix.length), answer)
+    }
+  })
+  return out
+}
+
 // The legs between the wallet's two accounts move its own USDB, so neither takes a destination: each
 // reads the other account's Spark address and pays it only when it carries the key derived from the
 // words for that account. A token transfer has no idempotency key (P17), so a leg is never retried here.

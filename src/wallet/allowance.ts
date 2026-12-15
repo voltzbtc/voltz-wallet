@@ -493,7 +493,7 @@ export function isClockError(cause: unknown): boolean {
   return CLOCK_TEXTS.some(clock => text.includes(clock))
 }
 
-export type AllowanceAction = 'create' | 'revoke' | 'prepare'
+export type AllowanceAction = 'create' | 'revoke' | 'prepare' | 'read'
 
 const CREATE_REASON_KEYS: Record<number, string> = {
   [ALLOWANCE_REASON.AlreadyActive]: 'allowance.review.alreadyActive',
@@ -516,6 +516,10 @@ const PREPARE_REASON_KEYS: Record<number, string> = {
  * than say nothing was authorized; a revoke that did not resolve is never a success.
  */
 export function allowanceErrorKey(action: AllowanceAction, cause: unknown): string {
+  // A list read changes nothing, so only the operator's switch has words of its own there.
+  if (action === 'read') {
+    return allowanceReason(cause) === ALLOWANCE_REASON.NotEnabled ? 'allowance.err.notEnabled' : 'allowance.list.failed'
+  }
   // Refused before the SDK was asked, so nothing was created and there is nothing to check.
   if (cause instanceof AllowanceRefused) {
     return cause.key
@@ -569,13 +573,14 @@ export function allowanceErrorKey(action: AllowanceAction, cause: unknown): stri
       ? 'allowance.cancel.clockAhead'
       : 'allowance.err.clock'
   }
+  // err.notEnabled says cancelling still works, which a refused cancel contradicts.
+  if (action === 'revoke') {
+    return 'allowance.cancel.failed'
+  }
   const reason = allowanceReason(cause)
   if (reason === ALLOWANCE_REASON.NotEnabled) {
     // The receiver cannot turn allowances on for the payer, so its words are not the payer's own.
     return action === 'prepare' ? 'allowance.charge.notEnabled' : 'allowance.err.notEnabled'
-  }
-  if (action === 'revoke') {
-    return 'allowance.cancel.failed'
   }
   if (action === 'create') {
     if (reason !== null) {
