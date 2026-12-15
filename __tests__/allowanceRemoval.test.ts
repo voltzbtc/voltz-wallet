@@ -122,6 +122,17 @@ function fakeClock(): void {
   jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'], now: Date.now() })
 }
 
+// A failed match on a value that holds a bigint cannot reach the parallel runner ("Do not know how to
+// serialize a BigInt") and takes the whole suite down, so a note is compared with its balance as text.
+function shown(amount: bigint): string {
+  return `${amount}n`
+}
+
+async function noteOf(walletId: string): Promise<unknown> {
+  const note = await allowanceRemovalNote(walletId)
+  return note?.kind === 'warn' && note.balance !== null ? { ...note, balance: shown(note.balance) } : note
+}
+
 // Resolves with what the promise answered, or 'pending' when it has not answered yet.
 async function settled<T>(promise: Promise<T>): Promise<T | 'pending'> {
   return Promise.race([promise, new Promise<'pending'>(resolve => setImmediate(() => resolve('pending')))])
@@ -133,6 +144,8 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
+  // Here rather than in the test, so a spy outlives no failed assertion.
+  jest.restoreAllMocks()
   jest.useRealTimers()
   await stopAllowances()
 })
@@ -141,7 +154,7 @@ describe('the gate', () => {
   test('no record of the feature on this device gives no warning and builds no account', async () => {
     account2({ list: [granted(TokenAllowanceStatus.Active)], balance: USDB_21 })
 
-    expect(await allowanceRemovalNote('primary')).toBeNull()
+    expect(await noteOf('primary')).toBeNull()
     expect(account.builders).toEqual([])
   })
 
@@ -150,7 +163,7 @@ describe('the gate', () => {
     account2({ list: [granted(TokenAllowanceStatus.Active)], balance: USDB_21 })
     __setAllowancesLiveForTests(false)
 
-    expect(await allowanceRemovalNote('primary')).toBeNull()
+    expect(await noteOf('primary')).toBeNull()
     expect(account.builders).toEqual([])
   })
 
@@ -160,7 +173,7 @@ describe('the gate', () => {
     account2({ list: [granted(TokenAllowanceStatus.Active)] })
     await openedAndSynced()
 
-    expect(await allowanceRemovalNote('primary')).toEqual({ kind: 'warn', active: true, balance: null })
+    expect(await noteOf('primary')).toEqual({ kind: 'warn', active: true, balance: null })
   })
 
   test('a record the platform will not read counts as present', async () => {
@@ -174,8 +187,7 @@ describe('the gate', () => {
         path.includes('allowance-store-') ? Promise.reject(new Error('EACCES')) : realRead(path, encoding),
       )
 
-    expect(await allowanceRemovalNote('primary')).toEqual({ kind: 'warn', active: true, balance: null })
-    jest.restoreAllMocks()
+    expect(await noteOf('primary')).toEqual({ kind: 'warn', active: true, balance: null })
   })
 })
 
@@ -188,21 +200,21 @@ describe('the connected wallet, account 2 read', () => {
     account2({ list: [granted(TokenAllowanceStatus.Revoked, 'a0'), granted(TokenAllowanceStatus.Active)] })
     await openedAndSynced()
 
-    expect(await allowanceRemovalNote('primary')).toEqual({ kind: 'warn', active: true, balance: null })
+    expect(await noteOf('primary')).toEqual({ kind: 'warn', active: true, balance: null })
   })
 
   test('a synced balance warns of it, in USDB base units', async () => {
     account2({ list: [granted(TokenAllowanceStatus.Expired)], balance: USDB_21 })
     await openedAndSynced()
 
-    expect(await allowanceRemovalNote('primary')).toEqual({ kind: 'warn', active: false, balance: USDB_21 })
+    expect(await noteOf('primary')).toEqual({ kind: 'warn', active: false, balance: shown(USDB_21) })
   })
 
   test('both together', async () => {
     account2({ list: [granted(TokenAllowanceStatus.Active)], balance: USDB_21 })
     await openedAndSynced()
 
-    expect(await allowanceRemovalNote('primary')).toEqual({ kind: 'warn', active: true, balance: USDB_21 })
+    expect(await noteOf('primary')).toEqual({ kind: 'warn', active: true, balance: shown(USDB_21) })
   })
 
   test('a balance whose info reports a failed sync since is unchecked', async () => {
@@ -210,21 +222,21 @@ describe('the connected wallet, account 2 read', () => {
     await openedAndSynced()
     instance().getInfo.mockResolvedValueOnce(infoOf(USDB_21, { tag: 0, inner: { message: 'sync failed' } }))
 
-    expect(await allowanceRemovalNote('primary')).toEqual({ kind: 'unchecked' })
+    expect(await noteOf('primary')).toEqual({ kind: 'unchecked' })
   })
 
   test('no active authorization and nothing in account 2 gives no warning', async () => {
     account2({ list: [granted(TokenAllowanceStatus.Revoked)], balance: 0n })
     await openedAndSynced()
 
-    expect(await allowanceRemovalNote('primary')).toBeNull()
+    expect(await noteOf('primary')).toBeNull()
   })
 
   test('a list that fails is unchecked', async () => {
     account2({ listFails: true, balance: USDB_21 })
     await openedAndSynced()
 
-    expect(await allowanceRemovalNote('primary')).toEqual({ kind: 'unchecked' })
+    expect(await noteOf('primary')).toEqual({ kind: 'unchecked' })
   })
 
   test('a list cut short with no active entry is unchecked, even with nothing in account 2', async () => {
@@ -232,27 +244,27 @@ describe('the connected wallet, account 2 read', () => {
     account2({ list: page, balance: 0n })
     await openedAndSynced()
 
-    expect(await allowanceRemovalNote('primary')).toEqual({ kind: 'unchecked' })
+    expect(await noteOf('primary')).toEqual({ kind: 'unchecked' })
     expect(instance().listTokenAllowances).toHaveBeenCalledTimes(10)
   })
 
   test('a sync that turns synced within the wait gives the balance', async () => {
     account2({ list: [], balance: USDB_21 })
     fakeClock()
-    const note = allowanceRemovalNote('primary')
+    const note = noteOf('primary')
     await jest.advanceTimersByTimeAsync(5_000)
     expect(await settled(note)).toBe('pending')
 
     await accountHears(SdkEvent_Tags.Synced)
     await jest.advanceTimersByTimeAsync(500)
 
-    expect(await note).toEqual({ kind: 'warn', active: false, balance: USDB_21 })
+    expect(await note).toEqual({ kind: 'warn', active: false, balance: shown(USDB_21) })
   })
 
   test('a balance read while the sync stays stale is unchecked at the 30 s mark', async () => {
     account2({ list: [], balance: USDB_21 })
     fakeClock()
-    const note = allowanceRemovalNote('primary')
+    const note = noteOf('primary')
     await jest.advanceTimersByTimeAsync(1_000)
     instance().getInfo.mockResolvedValueOnce(infoOf(USDB_21, { tag: 0, inner: { message: 'sync failed' } }))
     await accountHears(SdkEvent_Tags.Synced)
@@ -266,7 +278,7 @@ describe('the connected wallet, account 2 read', () => {
   test('a balance read while the sync stays waiting is unchecked at the 30 s mark', async () => {
     account2({ list: [], balance: USDB_21 })
     fakeClock()
-    const note = allowanceRemovalNote('primary')
+    const note = noteOf('primary')
 
     await jest.advanceTimersByTimeAsync(ALLOWANCE_SYNC_WAIT_MS)
     expect(await note).toEqual({ kind: 'unchecked' })
@@ -276,7 +288,7 @@ describe('the connected wallet, account 2 read', () => {
     let land!: () => void
     account.onBuild = () => new Promise<void>(resolve => (land = resolve))
     fakeClock()
-    const note = allowanceRemovalNote('primary')
+    const note = noteOf('primary')
 
     await jest.advanceTimersByTimeAsync(ALLOWANCE_SYNC_WAIT_MS - 1)
     expect(await settled(note)).toBe('pending')
@@ -293,7 +305,7 @@ describe('the connected wallet, account 2 read', () => {
     await openedAndSynced()
     let answer!: (value: unknown) => void
     instance().getInfo.mockImplementationOnce(() => new Promise(resolve => (answer = resolve)))
-    const note = allowanceRemovalNote('primary')
+    const note = noteOf('primary')
     for (let i = 0; i < 20 && !answer; i++) {
       await new Promise(resolve => setImmediate(resolve))
     }
@@ -313,10 +325,9 @@ describe('I15, only the session wallet', () => {
 
     const read = jest.spyOn(spark, 'sparkAllowanceRemovalCheck')
 
-    expect(await allowanceRemovalNote('second')).toEqual({ kind: 'unchecked' })
+    expect(await noteOf('second')).toEqual({ kind: 'unchecked' })
     expect(read).not.toHaveBeenCalled()
     expect(account.builders).toEqual([])
-    jest.restoreAllMocks()
   })
 
   test('the read itself refuses another wallet before account 2 opens', async () => {
@@ -329,7 +340,7 @@ describe('I15, only the session wallet', () => {
     account2({ list: [granted(TokenAllowanceStatus.Active)], balance: USDB_21 })
     setSession({ kind: 'decoy', wallet: 'primary' })
 
-    expect(await allowanceRemovalNote('primary')).toBeNull()
+    expect(await noteOf('primary')).toBeNull()
     await expect(removeWalletById('primary', 'fp')).rejects.toBeInstanceOf(DecoySessionRefuses)
     expect(account.builders).toEqual([])
   })
@@ -377,6 +388,5 @@ describe('a removal deletes the three per-wallet files', () => {
     expect(await RNFS.exists(legsPath('w_gone'))).toBe(true)
     expect(await RNFS.exists(pullPath('w_gone'))).toBe(false)
     expect(await RNFS.exists(storePath('w_gone'))).toBe(false)
-    jest.restoreAllMocks()
   })
 })
