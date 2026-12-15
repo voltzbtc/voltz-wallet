@@ -25,7 +25,7 @@ import { readAllowanceStore } from '../src/wallet/allowanceStore'
 import { draftToParam, usdbFigure, viewFromParam } from '../src/wallet/allowanceFormat'
 import { ALLOWANCE_TOKEN, expiryFor, type AllowanceDraft, type AllowanceView } from '../src/wallet/allowance'
 import { AllowanceNotReady, AllowanceTransferUnknown, SpendHeldByExit, WalletNotConnected } from '../src/wallet/errors'
-import { expectFootersPadded, OTHER_ADDRESS, USDB, pressText, settle, texts, viewOf } from './support/allowanceScreens'
+import { expectFootersPadded, footerTexts, OTHER_ADDRESS, USDB, pressText, settle, texts, viewOf } from './support/allowanceScreens'
 
 // T4, the review and its one Autorizar. The line on how the total can go always shows (I3, M3); offline
 // calls nothing (M4); one biometric ask covers the create and the add (M9); a refused or unknown create
@@ -699,6 +699,35 @@ describe('Autorizar', () => {
     expect(add).toHaveBeenCalledTimes(1)
     const stored = await readAllowanceStore('wallet-a')
     expect(stored.kind === 'present' && stored.record.names.get('new-1')).toBe('Aluguel')
+  })
+})
+
+// The answer to a tap on Autorizar sits in the footer above the button, so it is in view without a
+// scroll at any text size, never at the end of a body that may run behind the footer (I3 of round 3).
+describe('the answer to Autorizar stays in view', () => {
+  test('a refusal shows in the footer', async () => {
+    create.mockRejectedValueOnce({ tag: 'InvalidInput', inner: ['bad spender'], message: 'bad spender' })
+    const tree = await render()
+    expect(footerTexts(tree)).not.toContain(t('allowance.review.refused'))
+    await authorize(tree)
+    expect(footerTexts(tree)).toContain(t('allowance.review.refused'))
+  })
+
+  test('a biometric that does not confirm shows its line in the footer', async () => {
+    street.mockResolvedValue(null)
+    const tree = await render()
+    await authorize(tree)
+    expect(footerTexts(tree)).toContain(t('street.notAuthorizedBiometric'))
+  })
+
+  test('the look for a create that never answered, and its end, show in the footer', async () => {
+    create.mockReturnValue(new Promise(() => {}))
+    const tree = await render()
+    await authorize(tree)
+    await settle(30_000)
+    expect(footerTexts(tree)).toContain(t('allowance.review.checking'))
+    await settle(10_000)
+    expect(footerTexts(tree)).toContain(t('allowance.review.unconfirmed'))
   })
 })
 
