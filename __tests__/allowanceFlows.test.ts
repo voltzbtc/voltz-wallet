@@ -8,14 +8,21 @@ import {
   DEFAULT_VALIDITY,
   VOLTZ_SPARK_ADDRESSES,
   afterCreate,
+  afterMove,
   afterReread,
   afterTopUp,
   createdBy,
   expiryFor,
   formState,
+  moveKey,
+  moveNeedsReread,
+  moveOutcomeOf,
+  moveSheet,
+  moveSourceOf,
   readAllowanceForm,
   reviewKey,
   startAuthorize,
+  startMove,
   topUpOffer,
   type Account2Answer,
   type AllowanceBalance,
@@ -23,13 +30,17 @@ import {
   type AllowanceView,
   type CreateAnswer,
   type ListedAllowances,
+  type MoveRun,
+  type MoveSheetInput,
   type OwnAddressRead,
   type ReviewRun,
+  type TransferAnswer,
 } from '../src/wallet/allowance'
 import {
   AllowanceNotReady,
   AllowanceRefused,
   AllowanceTransferUnknown,
+  ReceiveHeldByExit,
   SpendHeldByExit,
   SpendNotNoted,
   StreetCheckNeeded,
@@ -397,5 +408,172 @@ describe('the review and authorize run (T4)', () => {
       expect(reviewKey(toppingUp)).toBeNull()
       expect(reviewKey(idle)).toBeNull()
     })
+  })
+})
+
+// --- The move between the two accounts (T6) ---
+
+describe('the move sheet (T6, D-d)', () => {
+  const input = (over: Partial<MoveSheetInput> = {}): MoveSheetInput => ({
+    walletId: 'w1',
+    connectedWalletId: 'w1',
+    online: true,
+    source: { units: USDB(30), sync: 'synced' },
+    amount: USDB(10),
+    run: { step: 'idle' },
+    ...over,
+  })
+
+  test('a synced source shows its figure, offers "Tudo" with all of it, and lets the button go', () => {
+    expect(moveSheet(input())).toEqual({
+      loading: false,
+      available: USDB(30),
+      stale: false,
+      all: USDB(30),
+      enabled: true,
+      notice: null,
+      history: false,
+    })
+  })
+
+  test('a stale source shows its figure as stale and hides "Tudo" (M12)', () => {
+    const sheet = moveSheet(input({ source: { units: USDB(30), sync: 'stale' } }))
+    expect(sheet).toMatchObject({ available: USDB(30), stale: true, all: null, enabled: true })
+  })
+
+  test.each([
+    ['in flight', 'inFlight'],
+    ['waiting for its first sync', { units: 0n, sync: 'waiting' }],
+  ] as [string, MoveSheetInput['source']][])('a source %s loads, and the button waits', (_name, source) => {
+    expect(moveSheet(input({ source }))).toMatchObject({ loading: true, available: null, all: null, enabled: false })
+  })
+
+  test('a source that did not read shows no figure and no "Tudo", and the move can still go', () => {
+    expect(moveSheet(input({ source: 'failed' }))).toMatchObject({ loading: false, available: null, all: null, enabled: true })
+  })
+
+  test('an empty synced source offers no "Tudo"', () => {
+    expect(moveSheet(input({ source: { units: 0n, sync: 'synced' } })).all).toBeNull()
+  })
+
+  test('offline turns the button off and says so', () => {
+    expect(moveSheet(input({ online: false }))).toMatchObject({ enabled: false, notice: 'allowance.err.offline' })
+  })
+
+  test('a wallet switch turns the button off (M13, I22)', () => {
+    expect(moveSheet(input({ connectedWalletId: 'w2' })).enabled).toBe(false)
+    expect(moveSheet(input({ connectedWalletId: null })).enabled).toBe(false)
+  })
+
+  test('an amount that does not read, or zero, keeps the button off', () => {
+    expect(moveSheet(input({ amount: null })).enabled).toBe(false)
+    expect(moveSheet(input({ amount: 0n })).enabled).toBe(false)
+  })
+
+  test('the button is off while a move is out and after any answer but a refusal (M11)', () => {
+    const answered = (outcome: 'done' | 'pending' | 'unknown' | 'exitHeld' | 'exitUnread' | 'refused'): MoveRun => ({
+      step: 'answered',
+      outcome,
+    })
+    expect(moveSheet(input({ run: { step: 'moving', walletId: 'w1' } })).enabled).toBe(false)
+    for (const outcome of ['done', 'pending', 'unknown', 'exitHeld', 'exitUnread'] as const) {
+      expect(moveSheet(input({ run: answered(outcome) })).enabled).toBe(false)
+    }
+    expect(moveSheet(input({ run: { step: 'discarded' } })).enabled).toBe(false)
+    expect(moveSheet(input({ run: answered('refused') })).enabled).toBe(true)
+  })
+
+  test('History is offered after an unknown move only', () => {
+    expect(moveSheet(input({ run: { step: 'answered', outcome: 'unknown' } })).history).toBe(true)
+    expect(moveSheet(input({ run: { step: 'answered', outcome: 'pending' } })).history).toBe(false)
+    expect(moveSheet(input({ run: { step: 'answered', outcome: 'refused' } })).history).toBe(false)
+  })
+
+  test('a tap starts the move for the sheet\'s wallet only when the sheet lets it go', () => {
+    expect(startMove(input())).toEqual({ step: 'moving', walletId: 'w1' })
+    const unknown: MoveRun = { step: 'answered', outcome: 'unknown' }
+    expect(startMove(input({ run: unknown }))).toBe(unknown)
+    const idle: MoveRun = { step: 'idle' }
+    expect(startMove(input({ online: false, run: idle }))).toBe(idle)
+    expect(startMove(input({ connectedWalletId: 'w2', run: idle }))).toBe(idle)
+  })
+
+  test("account 2's balance read becomes the source of a move back", () => {
+    const sync = { state: 'stale' as const, lastSyncedAt: NOW_MS }
+    expect(moveSourceOf({ kind: 'read', sync, usdb: USDB(5), sats: 21n })).toEqual({ units: USDB(5), sync: 'stale' })
+    expect(moveSourceOf('inFlight')).toBe('inFlight')
+    for (const answer of [{ kind: 'failed', cause: new Error('x') }, { kind: 'unanswered' }, { kind: 'discarded' }] as const) {
+      expect(moveSourceOf(answer)).toBe('failed')
+    }
+  })
+})
+
+describe('the move answer (T6)', () => {
+  const moving: MoveRun = { step: 'moving', walletId: 'w1' }
+  const end = (answer: TransferAnswer) => afterMove(moving, answer, 'w1')
+
+  test('"Pronto" only on Completed, worded by the direction', () => {
+    const run = end({ status: 'complete' })
+    expect(run).toEqual({ step: 'answered', outcome: 'done' })
+    expect(moveKey('add', run)).toBe('allowance.move.addedDone')
+    expect(moveKey('back', run)).toBe('allowance.move.backDone')
+    expect(moveNeedsReread(run)).toBe(false)
+  })
+
+  test('Pending is on its way, never "Pronto" (M10), and re-reads the balances', () => {
+    const run = end({ status: 'pending' })
+    expect(run).toEqual({ step: 'answered', outcome: 'pending' })
+    expect(moveKey('add', run)).toBe('allowance.move.pending')
+    expect(moveNeedsReread(run)).toBe(true)
+  })
+
+  test.each([
+    ['a send with no answer', { error: new AllowanceTransferUnknown('move', new Error('timeout')) }],
+    ['a payment the SDK returned as Failed', { status: 'failed' }],
+  ] as [string, TransferAnswer][])('%s is unknown: History, one re-read, never a repeat (M11)', (_name, answer) => {
+    const run = end(answer)
+    expect(run).toEqual({ step: 'answered', outcome: 'unknown' })
+    expect(moveKey('back', run)).toBe('allowance.move.unknown')
+    expect(moveNeedsReread(run)).toBe(true)
+    expect(afterMove(run, { status: 'complete' }, 'w1')).toBe(run)
+  })
+
+  test.each([
+    ['a balance short of the amount', tupleError('InsufficientFunds', 'not enough')],
+    ['invalid input', tupleError('InvalidInput', 'bad amount')],
+    ['account 2 not ready', new AllowanceNotReady('settings')],
+    ['a transfer prepared as another payment', new Error('allowance transfer prepared another payment')],
+  ])('a refusal before the send, %s, says nothing left', (_name, error) => {
+    const run = end({ error })
+    expect(run).toEqual({ step: 'answered', outcome: 'refused' })
+    expect(moveKey('add', run)).toBe('allowance.move.refused')
+    expect(moveNeedsReread(run)).toBe(false)
+  })
+
+  test('an exit holds both directions before the SDK', () => {
+    expect(moveKey('add', end({ error: new SpendHeldByExit('exit') }))).toBe('allowance.move.exitHeld')
+    expect(moveKey('back', end({ error: new ReceiveHeldByExit('exit') }))).toBe('allowance.move.exitHeld')
+    expect(moveKey('add', end({ error: new SpendHeldByExit('unread') }))).toBe('emergencyExit.spendHeldUnread')
+    expect(moveKey('back', end({ error: new ReceiveHeldByExit('unread') }))).toBe('emergencyExit.spendHeldUnread')
+  })
+
+  test("another wallet's answer is discarded and says nothing (I22)", () => {
+    const run = afterMove(moving, { status: 'complete' }, 'w2')
+    expect(run).toEqual({ step: 'discarded' })
+    expect(moveKey('add', run)).toBeNull()
+    expect(afterMove(moving, { status: 'complete' }, null)).toEqual({ step: 'discarded' })
+  })
+
+  test('an answer with no move out changes nothing', () => {
+    const idle: MoveRun = { step: 'idle' }
+    expect(afterMove(idle, { status: 'complete' }, 'w1')).toBe(idle)
+    expect(moveKey('add', idle)).toBeNull()
+    expect(moveKey('add', moving)).toBeNull()
+  })
+
+  test('the outcome of each answer, read alone', () => {
+    expect(moveOutcomeOf({ status: 'complete' })).toBe('done')
+    expect(moveOutcomeOf({ status: 'pending' })).toBe('pending')
+    expect(moveOutcomeOf({ status: 'failed' })).toBe('unknown')
   })
 })

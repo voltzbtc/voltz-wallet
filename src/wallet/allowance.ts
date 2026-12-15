@@ -4,6 +4,7 @@ import {
   AllowanceNotReady,
   AllowanceRefused,
   AllowanceTransferUnknown,
+  ReceiveHeldByExit,
   SpendHeldByExit,
   SpendNotNoted,
   StreetCheckNeeded,
@@ -838,14 +839,14 @@ export function topUpOffer(balance: Account2Answer<AllowanceBalance> | 'inFlight
   return { kind: 'offer', amount: total - balance.usdb, balance: balance.usdb }
 }
 
-// What sparkCreateAllowance answered: the allowance, what it threw, or nothing within the screen's wait.
+// The create's answer as the run takes it: the allowance, what sparkCreateAllowance threw, or nothing within
+// the screen's wait.
 export type CreateAnswer =
   | { outcome: 'resolved'; view: AllowanceView }
   | { outcome: 'rejected'; cause: unknown }
   | { outcome: 'unanswered' }
 
-// What an Add or a Move answered: the status sparkAddToAllowance or sparkMoveFromAllowance returned, or
-// what it threw.
+// The status sparkAddToAllowance or sparkMoveFromAllowance returned, or what it threw.
 export type TransferAnswer = { status: 'complete' | 'pending' | 'failed' } | { error: unknown }
 
 // The review's run after Autorizar (T4). `refused` said nothing was authorized and lets Autorizar go
@@ -947,5 +948,140 @@ export function reviewKey(run: ReviewRun): string | null {
       return run.topUp === 'unknown' ? 'allowance.review.doneTopUpUnknown' : 'allowance.review.done'
     default:
       return null
+  }
+}
+
+// Which way T6 moves the dollars: `add` from the main account to account 2, `back` the other way.
+export type MoveDirection = 'add' | 'back'
+
+// The source account's USDB as T6 reads it: `inFlight` while out, `failed` for a read with no figure.
+export type MoveSource = 'inFlight' | 'failed' | { units: bigint; sync: 'synced' | 'waiting' | 'stale' }
+
+// Account 2's balance read as the source of a move back. A discarded read is no figure of this wallet.
+export function moveSourceOf(answer: Account2Answer<AllowanceBalance> | 'inFlight'): MoveSource {
+  if (answer === 'inFlight') {
+    return 'inFlight'
+  }
+  return answer.kind === 'read' ? { units: answer.usdb, sync: answer.sync.state } : 'failed'
+}
+
+// How a move ended. `unknown` may have moved the amount; `exitUnread` is a plan that could not be read.
+export type MoveOutcome = 'done' | 'pending' | 'refused' | 'unknown' | 'exitHeld' | 'exitUnread'
+
+// The sheet's run. `moving` names the wallet the send was made for, so another wallet's answer is
+// `discarded` (I22) and shows nothing.
+export type MoveRun =
+  | { step: 'idle' }
+  | { step: 'moving'; walletId: string }
+  | { step: 'answered'; outcome: MoveOutcome }
+  | { step: 'discarded' }
+
+/**
+ * How a move ended, from its answer. "Pronto" is only Completed (M10). Only a refusal before the send
+ * proves nothing left; a send with no answer, or one the SDK returned as Failed, is unknown, since a token
+ * transfer has no idempotency key (P17).
+ */
+export function moveOutcomeOf(answer: TransferAnswer): MoveOutcome {
+  if ('status' in answer) {
+    return answer.status === 'complete' ? 'done' : answer.status === 'pending' ? 'pending' : 'unknown'
+  }
+  const { error } = answer
+  if (error instanceof AllowanceTransferUnknown) {
+    return 'unknown'
+  }
+  if (error instanceof SpendHeldByExit || error instanceof ReceiveHeldByExit) {
+    return error.hold === 'exit' ? 'exitHeld' : 'exitUnread'
+  }
+  return 'refused'
+}
+
+// What the sheet reads to draw itself. `amount` is the typed amount in base units, null when it does
+// not read.
+export type MoveSheetInput = {
+  walletId: string
+  connectedWalletId: string | null
+  online: boolean
+  source: MoveSource
+  amount: bigint | null
+  run: MoveRun
+}
+
+// What T6 shows. `available` is null while the source is loading (`loading`) or unread; `all` is what
+// "Tudo" fills, null when the chip hides; `history` offers History after an unknown move.
+export type MoveSheet = {
+  loading: boolean
+  available: bigint | null
+  stale: boolean
+  all: bigint | null
+  enabled: boolean
+  notice: string | null
+  history: boolean
+}
+
+/**
+ * The move sheet (D-d). "Tudo" fills the whole synced figure and hides under stale (M12), so a stale
+ * amount is never moved. The button is off offline, after a wallet switch (M13, I22), while the source
+ * loads, while a move is out, and after any answer but a refusal, so an unknown move is never sent again
+ * (M11).
+ */
+export function moveSheet(input: MoveSheetInput): MoveSheet {
+  const { source, run } = input
+  const loading = source === 'inFlight' || (source !== 'failed' && source.sync === 'waiting')
+  const figure = loading || typeof source === 'string' ? null : source
+  const sameWallet = input.connectedWalletId === input.walletId
+  const free = run.step === 'idle' || (run.step === 'answered' && run.outcome === 'refused')
+  return {
+    loading,
+    available: figure ? figure.units : null,
+    stale: figure !== null && figure.sync !== 'synced',
+    all: figure && figure.sync === 'synced' && figure.units > 0n ? figure.units : null,
+    enabled: sameWallet && input.online && !loading && free && input.amount !== null && input.amount > 0n,
+    notice: input.online ? null : 'allowance.err.offline',
+    history: run.step === 'answered' && run.outcome === 'unknown',
+  }
+}
+
+// The run a tap on the button starts, only when the sheet lets it go.
+export function startMove(input: MoveSheetInput): MoveRun {
+  return moveSheet(input).enabled ? { step: 'moving', walletId: input.walletId } : input.run
+}
+
+/**
+ * The run once the move answered. An answer for a wallet that is no longer the connected one is
+ * discarded (I22). Unknown and Pending ask the screen for one re-read of both balances, never a send.
+ */
+export function afterMove(run: MoveRun, answer: TransferAnswer, connectedWalletId: string | null): MoveRun {
+  if (run.step !== 'moving') {
+    return run
+  }
+  if (run.walletId !== connectedWalletId) {
+    return { step: 'discarded' }
+  }
+  return { step: 'answered', outcome: moveOutcomeOf(answer) }
+}
+
+// Whether the run just reached an answer that leaves the balances to re-read once.
+export function moveNeedsReread(run: MoveRun): boolean {
+  return run.step === 'answered' && (run.outcome === 'unknown' || run.outcome === 'pending')
+}
+
+// The line T6 says for its run, or null while nothing is to be said.
+export function moveKey(direction: MoveDirection, run: MoveRun): string | null {
+  if (run.step !== 'answered') {
+    return null
+  }
+  switch (run.outcome) {
+    case 'done':
+      return direction === 'add' ? 'allowance.move.addedDone' : 'allowance.move.backDone'
+    case 'pending':
+      return 'allowance.move.pending'
+    case 'unknown':
+      return 'allowance.move.unknown'
+    case 'exitHeld':
+      return 'allowance.move.exitHeld'
+    case 'exitUnread':
+      return walletErrorKey('exitHeldUnread')
+    default:
+      return 'allowance.move.refused'
   }
 }
