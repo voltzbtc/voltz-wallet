@@ -72,10 +72,10 @@ alive waits like any receive (`receiverFreeOfExit`).
 - **The record comes first.** `sparkCharge` writes the whole prepared answer to `pullInDoubt.ts`, one
   record per pair, before `pullPayment`. A write that fails sends nothing. The call is made on the stored
   record, so every resume sends the same bytes, which the operator never charges twice.
-- **Outcomes.** `Completed` is Received. Only `PreparedPullStale` proves the operator never took the
-  charge, and it is the only answer that says Not charged after a call. On the first call a refusal that
+- **Outcomes.** `Completed` is Received. `PreparedPullStale` proves the operator never took the
+  charge, and on a resume it is the only answer that says Not charged. On the first call a refusal that
   nothing later changes (not enabled, not found, revoked, expired, recipient not allowed, over the per
-  charge limit) ends it with its reason. Every other answer, a retried call's refusals included, leaves
+  charge limit) ends it with its reason, and those words say nothing was charged. Every other answer, a retried call's refusals included, leaves
   the record and the screen on Checking, since the operator can still land the charge.
 - **The deadline.** A record may be given up on at its `expiryTime` plus 600 seconds (the SDK's rule for
   preparing again) plus 120 seconds for the phone's clock. It has passed only when the wall clock is past
@@ -128,7 +128,7 @@ Each rule has the test that holds it, in `__tests__/`.
 - The main account is never made public, and account 2 is never used without its derived identity:
   `allowancePrivateSource.test.ts`, `allowanceIdentity.test.ts`, `allowanceAccount.test.ts`.
 - Create and Add never run on account 2 whose public mode was not checked in this opening: `sparkAllowance.test.ts`.
-- Account 2 never mints an address or asks for an invoice: `allowanceAccount.test.ts`, `allowanceSource.test.ts`.
+- Account 2 never mints an address or asks for an invoice: `allowanceAccount.test.ts`.
 - Only `spark.ts` calls an allowance method, and Voltz and the wallet's own addresses are refused as
   spender: `allowanceSource.test.ts`, `allowance.test.ts`.
 - Add and Move back pay no address but the other account's: `sparkAllowance.test.ts`.
@@ -148,7 +148,7 @@ Each rule has the test that holds it, in `__tests__/`.
 - A clock the network refuses is never a generic error: `allowance.test.ts`.
 - A charge is never sent without its record on disk, never twice at once, and its pair is never prepared
   again while the record stands: `sparkPull.test.ts`, `allowanceChargeScreen.test.tsx`.
-- A charge never says Not charged without `PreparedPullStale`, a retried call never ends it on a refusal, and
+- A resumed charge never says Not charged without `PreparedPullStale`, a retried call never ends it on a refusal, and
   Start over never clears a record before its deadline: `allowance.test.ts`, `pullDeadline.test.ts`,
   `sparkPull.test.ts`, `allowanceCopy.test.ts`.
 - The charger's words never say the payer lacked funds: `allowance.test.ts`, `allowanceCopy.test.ts`.

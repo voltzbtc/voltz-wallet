@@ -151,6 +151,9 @@ restart the read counts what the wallet last synced, and the ledger covers this 
   that pays where the quote pays. Only an approved first build writes a plan, so its rebuilds for a fee
   or a redo move the same funds to the same place.
 - Claiming a deposit and LNURL withdraw bring money in.
+- `sparkAddToAllowance` and `sparkMoveFromAllowance`, the moves between the wallet's two accounts. Each
+  pays only the other account's own address, and an Add counts toward the 24 hour sum unless the legs
+  file names it (below).
 
 `__tests__/streetGateSource.test.ts` fails on a new SDK spend call in `spark.ts` outside these.
 
@@ -165,7 +168,8 @@ restart the read counts what the wallet last synced, and the ledger covers this 
   the payment id and transfer hash of each Add for 48 hours, written once `sendPayment` answered; `streetHistory`
   drops those sends as it drops a conversion leg. The file only ever lowers the
   sum, so a file that is missing, torn or refused, an Add whose end is unknown, and an Add made on another
-  device all count. `sparkAddToAllowance` is the one exception to the gate besides the conversion legs.
+  device all count. `sparkAddToAllowance` and `sparkMoveFromAllowance` are the gate's exceptions here,
+  beside the conversion legs.
 - **Moving back to the wallet** is signed on account 2, never appears among the main account's sends, and
   counts for nothing.
 
