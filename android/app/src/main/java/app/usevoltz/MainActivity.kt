@@ -6,9 +6,9 @@ import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.view.View
-import android.view.WindowManager
 import androidx.core.view.WindowInsetsControllerCompat
 import app.usevoltz.privacy.PrivacyCover
+import app.usevoltz.privacy.SecureWindow
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate
 import com.facebook.react.defaults.DefaultNewArchitectureEntryPoint.fabricEnabled
@@ -16,9 +16,8 @@ import com.facebook.react.defaults.DefaultReactActivityDelegate
 
 class MainActivity : ReactActivity() {
 
-  // Seed, keys and balances render in-app, so block screenshots, screen recording and the
-  // recents thumbnail at the window level. The Receive screen's share sheet already covers the
-  // one legitimate "share this invoice" flow, so nothing real is lost.
+  // The window starts with FLAG_SECURE, and SecureWindow alone decides when a screenshot may be taken:
+  // never while the recovery words, a passphrase or a PIN pad is on screen.
   //
   // The saved state is dropped by choice: react-native-screens' fragments throw when the system
   // restores them, which a per-app language change or a return to an app the system killed in the
@@ -30,15 +29,12 @@ class MainActivity : ReactActivity() {
   // Android 14 a view marked accessibility data sensitive answers only services declared as
   // accessibility tools (TalkBack, Switch Access, Voice Access), and a view's descendants inherit the
   // mark (View.calculateAccessibilityDataSensitive). Marked on the decor before the window is attached,
-  // it covers every view the window draws, the window's scope as for FLAG_SECURE, so the recovery words
-  // and the passphrase carry it on every screen that draws them, whatever field or grid draws them. A
-  // React Native Modal is a window of its own that the mark does not reach, and none draws either;
-  // __tests__/androidActivity.test.ts holds that.
+  // it covers every view the window draws, so the recovery words and the passphrase carry it on every
+  // screen that draws them, whatever field or grid draws them. It stays for as long as the window does,
+  // whether FLAG_SECURE is set or not. A React Native Modal is a window of its own that the mark does
+  // not reach, and none draws either; __tests__/androidActivity.test.ts holds both.
   override fun onCreate(savedInstanceState: Bundle?) {
-    window.setFlags(
-      WindowManager.LayoutParams.FLAG_SECURE,
-      WindowManager.LayoutParams.FLAG_SECURE,
-    )
+    SecureWindow.onCreate(this)
     super.onCreate(null)
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
       window.decorView.setAccessibilityDataSensitive(View.ACCESSIBILITY_DATA_SENSITIVE_YES)
@@ -48,7 +44,9 @@ class MainActivity : ReactActivity() {
   // Stamps the leave and raises the cover before super, which is where React Native hears of the
   // pause, so the time away and the cover never wait on JS, and the cover is the top window before the
   // system can freeze the process. The JS side lowers it once it has decided (src/hooks/useRelock.ts).
+  // The window is secured first, which also covers the pauses the cover raises nothing for.
   override fun onPause() {
+    SecureWindow.onPause()
     PrivacyCover.onPause(this)
     super.onPause()
   }
@@ -65,10 +63,12 @@ class MainActivity : ReactActivity() {
   override fun onPostResume() {
     super.onPostResume()
     PrivacyCover.onPostResume()
+    SecureWindow.onPostResume()
   }
 
   override fun onDestroy() {
     PrivacyCover.release(this)
+    SecureWindow.onDestroy(this)
     super.onDestroy()
   }
 
