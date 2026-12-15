@@ -1,4 +1,5 @@
 import React from 'react'
+import { Dimensions, StyleSheet, Text } from 'react-native'
 import ReactTestRenderer from 'react-test-renderer'
 import RNFS from 'react-native-fs'
 // Rendering in isolation bypasses App.tsx, so i18n must be initialized or t() returns raw keys.
@@ -22,6 +23,7 @@ import {
 import * as allowanceStore from '../src/wallet/allowanceStore'
 import { exitHoldOnSigner } from '../src/wallet/exitHold'
 import { GradientButton } from '../src/components/GradientButton'
+import { palettes, radius, space } from '../src/theme'
 import { WalletNotActive, WalletNotConnected } from '../src/wallet/errors'
 import { NOW_RETRIES } from '../src/wallet/allowanceRead'
 import type { AllowanceSync } from '../src/wallet/spark'
@@ -634,5 +636,86 @@ describe('the ways in from T2 (F4)', () => {
     ReactTestRenderer.act(() => button(tree, label).props.onPress())
     await settle()
     expect(texts(tree)).toContain(i18n.t(note))
+  })
+})
+
+// Beside the status chip the text loses the chip's width, which at the largest text size breaks its words.
+describe("a row's status at each text size", () => {
+  const start = Dimensions.get('window')
+  const setScale = (fontScale: number): void => {
+    const window = { ...start, width: 402, height: 874, fontScale }
+    ReactTestRenderer.act(() => Dimensions.set({ window, screen: window }))
+  }
+  afterEach(() => ReactTestRenderer.act(() => Dimensions.set({ window: start, screen: start })))
+
+  const NAME = 'Gym'
+
+  type Node = ReactTestRenderer.ReactTestInstance
+  const styleOf = (node: Node) => StyleSheet.flatten(node.props.style) ?? {}
+  // The host views from a text up to the row's own, nearest first.
+  const holders = (row: Node, text: Node): Node[] => {
+    const found: Node[] = []
+    for (let node = text.parent; node && node !== row; node = node.parent) {
+      if (typeof node.type === 'string') {
+        found.push(node)
+      }
+    }
+    return found
+  }
+
+  // The row's own texts, the status chip, and the view that holds the text block and the chip.
+  async function parts(tree: ReactTestRenderer.ReactTestRenderer) {
+    const row = tree.root.findByType(AllowanceRow)
+    const all = row.findAllByType(Text)
+    const status = all.find(node => node.props.children === i18n.t('allowance.status.active'))!
+    const name = all.find(node => node.props.children === NAME)!
+    const [chip, holder] = holders(row, status)
+    const [block, blockHolder] = holders(row, name)
+    return { all, name, chip, holder, block, blockHolder }
+  }
+
+  async function openAt(fontScale: number) {
+    setScale(fontScale)
+    await seenIntro()
+    await setAllowanceName('wallet-a', 'allowance-1', NAME)
+    return open()
+  }
+
+  test('at 3.1 the chip goes under the text at the start side, as wide as its label, and the name takes two lines', async () => {
+    const { all, name, chip, holder, block, blockHolder } = await parts(await openAt(3.1))
+    expect(holder === blockHolder).toBe(true)
+    expect(styleOf(holder)).toMatchObject({ gap: space.md, paddingVertical: space.md })
+    expect(styleOf(holder).flexDirection).toBeUndefined()
+    expect(styleOf(block)).toEqual({ gap: space.xs })
+    expect(styleOf(chip)).toMatchObject({
+      alignSelf: 'flex-start',
+      borderRadius: radius.full,
+      paddingHorizontal: space.md,
+      paddingVertical: space.xs,
+      backgroundColor: palettes.dark.surfaceRaised,
+    })
+    expect(name.props.numberOfLines).toBe(2)
+    // No text shares a line with the chip: none of their holders lays its children out in a row.
+    expect(all).toHaveLength(4)
+    const inARow = all.flatMap(node => holders(holder.parent!, node)).filter(view => styleOf(view).flexDirection === 'row')
+    expect(inARow).toHaveLength(0)
+  })
+
+  test('at 1 the chip stays beside the text, and the name takes one line', async () => {
+    const { name, chip, holder, block, blockHolder } = await parts(await openAt(1))
+    expect(holder === blockHolder).toBe(true)
+    expect(styleOf(holder)).toMatchObject({ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md })
+    expect(styleOf(block)).toEqual({ flex: 1, gap: space.xs })
+    expect(styleOf(chip).alignSelf).toBeUndefined()
+    expect(name.props.numberOfLines).toBe(1)
+  })
+
+  test('a text size changed with the list open lays the row out on views mounted for it', async () => {
+    const tree = await openAt(3.1)
+    const stacked = (await parts(tree)).holder
+    setScale(1)
+    const beside = (await parts(tree)).holder
+    expect(styleOf(beside).flexDirection).toBe('row')
+    expect(beside === stacked).toBe(false)
   })
 })
