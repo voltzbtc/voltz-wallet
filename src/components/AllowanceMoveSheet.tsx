@@ -1,5 +1,5 @@
 import React, { useEffect, useReducer, useRef, useState } from 'react'
-import { ScrollView, View } from 'react-native'
+import { View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { Sheet } from './Sheet'
 import { Field } from './Field'
@@ -205,123 +205,117 @@ export function AllowanceMoveSheet({ walletId, direction, onClose, onMoved, onHi
 
   return (
     <Sheet visible={direction !== null} onClose={onClose} closeLabel={t('common.close')} keyboard>
-      {/* With the keyboard up, or at a large text size, the content passes the sheet's cap, and the button
-          ends it. A tap reaches the button or the chip with the keyboard still up. */}
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
-        <Txt role="title" wholeWords unspacedWraps>{t(shown === 'add' ? 'allowance.move.addTitle' : 'allowance.move.backTitle')}</Txt>
-        <Txt role="caption" tone="muted">
-          {t(shown === 'add' ? 'allowance.move.addNote' : 'allowance.move.backNote')}
-        </Txt>
-        {!ended && (
-          <Field
-            // No line above the box (Figma C7), so the input is named by the sheet's title.
-            accessibilityLabel={t(shown === 'add' ? 'allowance.move.addTitle' : 'allowance.move.backTitle')}
-            value={typed}
-            onChangeText={setTyped}
-            keyboardType="decimal-pad"
-            error={amountError}
-            invalid={amountError !== undefined}
-            editable={run.step !== 'moving'}
-            trailing={<Txt role="bodyStrong">{ALLOWANCE_TOKEN.ticker}</Txt>}
-          />
-        )}
-        {outcome !== 'done' && outcome !== 'pending' && (
-          <View style={styles.available}>
-            {sheet.loading ? (
-              <Skeleton width={160} height={14} />
-            ) : sheet.available !== null ? (
-              <View style={styles.figure}>
-                {/* An amount past the figure turns it to the danger tone, and the button stays off (Figma C7i). */}
-                <Txt role="caption" tone={sheet.over ? 'danger' : 'muted'}>
-                  {t('allowance.move.available', { amount: usdbFigure(sheet.available) })}
+      <Txt role="title" wholeWords unspacedWraps>{t(shown === 'add' ? 'allowance.move.addTitle' : 'allowance.move.backTitle')}</Txt>
+      <Txt role="caption" tone="muted">
+        {t(shown === 'add' ? 'allowance.move.addNote' : 'allowance.move.backNote')}
+      </Txt>
+      {!ended && (
+        <Field
+          // No line above the box (Figma C7), so the input is named by the sheet's title.
+          accessibilityLabel={t(shown === 'add' ? 'allowance.move.addTitle' : 'allowance.move.backTitle')}
+          value={typed}
+          onChangeText={setTyped}
+          keyboardType="decimal-pad"
+          error={amountError}
+          invalid={amountError !== undefined}
+          editable={run.step !== 'moving'}
+          trailing={<Txt role="bodyStrong">{ALLOWANCE_TOKEN.ticker}</Txt>}
+        />
+      )}
+      {outcome !== 'done' && outcome !== 'pending' && (
+        <View style={styles.available}>
+          {sheet.loading ? (
+            <Skeleton width={160} height={14} />
+          ) : sheet.available !== null ? (
+            <View style={styles.figure}>
+              {/* An amount past the figure turns it to the danger tone, and the button stays off (Figma C7i). */}
+              <Txt role="caption" tone={sheet.over ? 'danger' : 'muted'}>
+                {t('allowance.move.available', { amount: usdbFigure(sheet.available) })}
+              </Txt>
+              {sheet.stale && (
+                <Txt role="caption" tone="muted">
+                  {t('allowance.balance.stale')}
                 </Txt>
-                {sheet.stale && (
-                  <Txt role="caption" tone="muted">
-                    {t('allowance.balance.stale')}
-                  </Txt>
-                )}
-              </View>
-            ) : null}
-            {sheet.all !== null && !ended && (
-              <Touch
-                onPress={() => setTyped(usdbFieldText(sheet.all ?? 0n))}
-                feedback="surface"
-                style={styles.chip}
-              >
-                <Txt role="label">{t('allowance.move.all')}</Txt>
-              </Touch>
-            )}
-          </View>
-        )}
-        {outcome === 'pending' && moved !== null && (
-          // The move as History will list it, still pending (Figma C7f).
-          <Card padding="none">
-            <View style={styles.row}>
-              <DirectionBadge direction={shown === 'add' ? 'sent' : 'received'} size={40} />
-              <FigureRow
-                style={styles.rowBody}
-                label={
-                  <View>
-                    <Txt role="bodyStrong">{t(shown === 'add' ? 'allowance.activity.added' : 'allowance.activity.movedBack')}</Txt>
-                    <Txt role="caption" tone="muted" wholeWords>
-                      {t('history.rowMeta', {
-                        time: clearsAt(moved.atSec, deviceDateTimePrefs()),
-                        status: conversionStatusText('pending', t),
-                      })}
-                    </Txt>
-                  </View>
-                }
-              >
-                <Txt role="bodyBold" tone="muted">
-                  {usdbFigure(moved.amount)}
-                </Txt>
-              </FigureRow>
+              )}
             </View>
-          </Card>
-        )}
-        {(outcome === 'done' || outcome === 'pending') && line !== null && (
-          <Txt role="body" tone={outcome === 'pending' ? 'muted' : undefined}>
-            {t(line, { amount: usdbFigure(moved?.amount ?? 0n) })}
-          </Txt>
-        )}
-        {outcome === 'unknown' && line !== null && (
-          <Notice tone="warning">
-            <Txt role="body">{t(line)}</Txt>
-          </Notice>
-        )}
-        {error !== null && <ErrorBox message={t(error)} />}
-        {ended ? (
-          <View style={styles.actions}>
-            {sheet.history && <GradientButton label={t('batch.seeHistory')} variant="secondary" onPress={onHistory} />}
-            {/* A leg still on its way has no outcome to confirm, so Fechar is the secondary (C7f). */}
-            <GradientButton
-              label={t('common.close')}
-              variant={outcome === 'pending' ? 'secondary' : 'primary'}
-              onPress={onClose}
-            />
+          ) : null}
+          {sheet.all !== null && !ended && (
+            <Touch
+              onPress={() => setTyped(usdbFieldText(sheet.all ?? 0n))}
+              feedback="surface"
+              style={styles.chip}
+            >
+              <Txt role="label">{t('allowance.move.all')}</Txt>
+            </Touch>
+          )}
+        </View>
+      )}
+      {outcome === 'pending' && moved !== null && (
+        // The move as History will list it, still pending (Figma C7f).
+        <Card padding="none">
+          <View style={styles.row}>
+            <DirectionBadge direction={shown === 'add' ? 'sent' : 'received'} size={40} />
+            <FigureRow
+              style={styles.rowBody}
+              label={
+                <View>
+                  <Txt role="bodyStrong">{t(shown === 'add' ? 'allowance.activity.added' : 'allowance.activity.movedBack')}</Txt>
+                  <Txt role="caption" tone="muted" wholeWords>
+                    {t('history.rowMeta', {
+                      time: clearsAt(moved.atSec, deviceDateTimePrefs()),
+                      status: conversionStatusText('pending', t),
+                    })}
+                  </Txt>
+                </View>
+              }
+            >
+              <Txt role="bodyBold" tone="muted">
+                {usdbFigure(moved.amount)}
+              </Txt>
+            </FigureRow>
           </View>
-        ) : (
+        </Card>
+      )}
+      {(outcome === 'done' || outcome === 'pending') && line !== null && (
+        <Txt role="body" tone={outcome === 'pending' ? 'muted' : undefined}>
+          {t(line, { amount: usdbFigure(moved?.amount ?? 0n) })}
+        </Txt>
+      )}
+      {outcome === 'unknown' && line !== null && (
+        <Notice tone="warning">
+          <Txt role="body">{t(line)}</Txt>
+        </Notice>
+      )}
+      {error !== null && <ErrorBox message={t(error)} />}
+      {ended ? (
+        <View style={styles.actions}>
+          {sheet.history && <GradientButton label={t('batch.seeHistory')} variant="secondary" onPress={onHistory} />}
+          {/* A leg still on its way has no outcome to confirm, so Fechar is the secondary (C7f). */}
           <GradientButton
-            label={t(
-              run.step === 'moving'
-                ? 'allowance.move.moving'
-                : shown === 'add'
-                  ? 'allowance.move.add'
-                  : 'allowance.move.back',
-            )}
-            onPress={go}
-            loading={run.step === 'moving'}
-            disabled={!sheet.enabled && run.step !== 'moving'}
+            label={t('common.close')}
+            variant={outcome === 'pending' ? 'secondary' : 'primary'}
+            onPress={onClose}
           />
-        )}
-      </ScrollView>
+        </View>
+      ) : (
+        <GradientButton
+          label={t(
+            run.step === 'moving'
+              ? 'allowance.move.moving'
+              : shown === 'add'
+                ? 'allowance.move.add'
+                : 'allowance.move.back',
+          )}
+          onPress={go}
+          loading={run.step === 'moving'}
+          disabled={!sheet.enabled && run.step !== 'moving'}
+        />
+      )}
     </Sheet>
   )
 }
 
 const useStyles = makeStyles(colors => ({
-  // The sheet's own gap, which stops at the scroll view and so is given again inside it.
-  body: { gap: space.lg },
   available: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   figure: { flex: 1, gap: space.xs },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md, paddingHorizontal: space.lg },

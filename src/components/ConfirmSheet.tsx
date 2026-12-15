@@ -1,8 +1,8 @@
 import React, { useLayoutEffect, useRef, useState } from 'react'
-import { ScrollView, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 import { GradientButton } from './GradientButton'
 import { MenuRow } from './MenuRow'
-import { Sheet } from './Sheet'
+import { Sheet, SheetBody } from './Sheet'
 import { Skeleton } from './Skeleton'
 import { Toggle } from './Toggle'
 import { Txt } from './Txt'
@@ -73,9 +73,9 @@ export function ConfirmBody({
     }
   }, [request, request.pending])
   return (
-    // Under the sheet's cap, since at the largest text sizes a long warning would leave the confirm
-    // out of reach.
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
+    // Brings the scrolling body itself, since it takes the place of another sheet's content. The sheet
+    // around it is an `ownScroll` one.
+    <SheetBody>
       <Txt role="subheading">{request.title}</Txt>
       {request.pending ? (
         // Three lines of text, so a short answer lands without the sheet jumping.
@@ -134,7 +134,7 @@ export function ConfirmBody({
         />
       ) : null}
       <GradientButton label={request.cancel} variant="secondary" onPress={onClose} />
-    </ScrollView>
+    </SheetBody>
   )
 }
 
@@ -154,14 +154,12 @@ export function ConfirmSheet({
   const asked = shown.current
 
   return (
-    <Sheet visible={request !== null} onClose={onClose} closeLabel={asked?.cancel ?? ''}>
+    <Sheet visible={request !== null} onClose={onClose} closeLabel={asked?.cancel ?? ''} ownScroll>
       {asked && <ConfirmBody request={asked} onClose={onClose} slidesIn />}
     </Sheet>
   )
 }
 
 const styles = StyleSheet.create({
-  // The sheet's own gap, which a child scroll does not inherit.
-  body: { gap: space.lg },
   pending: { gap: space.sm, paddingVertical: space.xs },
 })

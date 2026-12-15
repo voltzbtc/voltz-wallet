@@ -1,6 +1,6 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
-import { Modal, Text } from 'react-native'
+import { Modal, ScrollView, Text } from 'react-native'
 import RNFS from 'react-native-fs'
 import '../src/i18n'
 import { TransactionDetailSheet } from '../src/components/TransactionDetailSheet'
@@ -230,6 +230,17 @@ describe('the editor', () => {
     expect(tree.root.findByType(ErrorBox).props.message).toBe('The note was not saved. Try again.')
     expect(saved).not.toHaveBeenCalled()
     expect(await readNote('w_a', PAY.id)).toBeNull()
+  })
+
+  // With the keyboard up and the largest text the field and the two buttons pass the room left.
+  test('scrolls whole, with both buttons inside', async () => {
+    const tree = await render(PAY)
+    await press(noteRow(tree)!.props.onPress)
+    const [body, ...others] = tree.root.findAllByType(ScrollView)
+    expect(others).toHaveLength(0)
+    expect(body!.findAllByType(Field)).toHaveLength(1)
+    expect(body!.findAllByType(GradientButton)).toEqual(tree.root.findAllByType(GradientButton))
+    expect(body!.findAllByType(GradientButton).map(node => node.props.label)).toEqual(['Save', 'Cancel'])
   })
 
   test('Cancel returns to the detail and keeps the note as it was', async () => {

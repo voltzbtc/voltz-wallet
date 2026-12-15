@@ -25,7 +25,7 @@ import { space } from '../theme'
 import { ErrorBox } from './ErrorBox'
 import { CheckBox } from './CheckBox'
 import { MenuRow } from './MenuRow'
-import { Sheet } from './Sheet'
+import { Sheet, SheetBody } from './Sheet'
 import { Touch } from './Touch'
 import { Txt } from './Txt'
 import { GradientButton } from './GradientButton'
@@ -360,9 +360,10 @@ function WithdrawalSheet({ target, itemOf, onClose, onReceived, onAppleSheet }: 
   }
 
   return (
-    <Sheet visible onClose={onClose} closeLabel={t('common.close')}>
+    <Sheet visible onClose={onClose} closeLabel={t('common.close')} ownScroll>
+      {/* Keyed, so the receipt opens at its top wherever the question was scrolled to. */}
       {receipt === null ? (
-        <>
+        <SheetBody key="question">
           <Txt role="subheading">{t('withdrawal.confirm')}</Txt>
           <Txt role="body" tone="muted" testID="withdrawal-purchase">
             {t(confirmLine.key, confirmLine.params)}
@@ -384,9 +385,9 @@ function WithdrawalSheet({ target, itemOf, onClose, onReceived, onAppleSheet }: 
           <ErrorBox message={error} />
           <GradientButton label={t('withdrawal.confirm')} onPress={() => confirm().catch(() => undefined)} loading={busy} />
           <GradientButton variant="secondary" label={t('common.cancel')} onPress={onClose} />
-        </>
+        </SheetBody>
       ) : (
-        <>
+        <SheetBody key="receipt">
           <Txt role="bodyStrong" testID="withdrawal-receipt">
             {receiptLine}
           </Txt>
@@ -403,7 +404,7 @@ function WithdrawalSheet({ target, itemOf, onClose, onReceived, onAppleSheet }: 
           )}
           <GradientButton variant="secondary" label={t('withdrawal.saveReceipt')} onPress={save} />
           <GradientButton variant="secondary" label={t('common.close')} onPress={onClose} />
-        </>
+        </SheetBody>
       )}
     </Sheet>
   )

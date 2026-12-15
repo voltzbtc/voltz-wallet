@@ -69,7 +69,8 @@ export function AssetPickerSheet({
       closeLabel={t('convert.close')}
       maxHeight={'80%'}
       // Only a search field brings the keyboard up, so only then does the sheet make room for it.
-      keyboard={searchable}>
+      keyboard={searchable}
+      ownScroll>
       <Txt role="subheading">{title}</Txt>
       {searchable && (
         <SearchField inSheet value={query} onChangeText={setQuery} label={t('convert.search')} />

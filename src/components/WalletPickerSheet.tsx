@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { ScrollView, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { loadRegistry } from '../wallet/walletRegistry'
 import { loadWalletMeta } from '../wallet/walletMeta'
@@ -9,7 +9,7 @@ import { WalletAvatar } from './WalletAvatar'
 import { Skeleton } from './Skeleton'
 import { font, radius, space } from '../theme'
 import { ConfirmBody, type ConfirmRequest } from './ConfirmSheet'
-import { Sheet } from './Sheet'
+import { Sheet, SheetBody } from './Sheet'
 import { Txt } from './Txt'
 import { Touch } from './Touch'
 import { EmptyState } from './EmptyState'
@@ -92,11 +92,11 @@ export function WalletPickerSheet({
   }, [visible, excludeWalletId, t, attempt])
 
   return (
-    <Sheet visible={visible} onClose={onClose} closeLabel={t('common.close')}>
+    <Sheet visible={visible} onClose={onClose} closeLabel={t('common.close')} ownScroll>
       {asking ? (
         <ConfirmBody request={asking} onClose={onClose} />
       ) : (
-        <>
+        <SheetBody>
           <Txt role="subheading">{title}</Txt>
           {choices === null ? (
             <RowsSkeleton />
@@ -116,7 +116,7 @@ export function WalletPickerSheet({
             // Reachable with a single wallet, so it explains instead of showing an empty box.
             <EmptyState message={t('receive.lnTransferNoWallets')} />
           ) : (
-            <ScrollView>
+            <View>
               {choices.map(c => (
                 <Touch key={c.id} onPress={() => onPick(c.id)} feedback="row" label={c.name} style={styles.row}>
                   <WalletAvatar
@@ -131,9 +131,9 @@ export function WalletPickerSheet({
                   </Txt>
                 </Touch>
               ))}
-            </ScrollView>
+            </View>
           )}
-        </>
+        </SheetBody>
       )}
     </Sheet>
   )

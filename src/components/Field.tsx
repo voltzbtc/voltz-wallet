@@ -6,8 +6,8 @@ import { Skeleton } from './Skeleton'
 import { Txt } from './Txt'
 import { dangerSoftSurface, font, radius, space, touch } from '../theme'
 import { leadingInput } from '../i18n/direction'
-import { revealFocusedWith } from './Screen'
 import { useAnnounced } from '../hooks/useAnnounced'
+import { revealFocusedWith } from '../hooks/useRevealFocused'
 import { makeStyles, useColors, useTheme } from '../hooks/useTheme'
 
 type Props = {

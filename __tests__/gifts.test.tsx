@@ -213,7 +213,6 @@ describe('the way to the store, read from src', () => {
   test('nothing on the way pays, stores or reads a wallet: the payment is Send, from the link', () => {
     expect(imports('src/wallet/gifts.ts')).toEqual(['react-native'])
     expect(imports('src/components/GiftsSheet.tsx')).toEqual([
-      '../theme',
       '../wallet/gifts',
       './ErrorBox',
       './GradientButton',

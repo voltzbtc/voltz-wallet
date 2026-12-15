@@ -9,6 +9,7 @@ import {
   Platform,
   ScrollView,
   Text,
+  TextInput,
   View,
 } from 'react-native'
 import { GRABBER, Sheet } from '../src/components/Sheet'
@@ -489,18 +490,65 @@ describe('dragging the grabber', () => {
   })
 })
 
-it('wraps children in a plain view, so a list inside can still virtualise', () => {
-  // AssetPickerSheet holds a FlatList. Wrapping children in a scroll would nest a virtualised list
-  // inside a scroll view, which React Native warns about and which breaks the virtualisation.
-  const tree = render(
-    <Sheet visible onClose={() => undefined} closeLabel="close">
-      <FlatList data={[]} renderItem={() => null} />
-    </Sheet>,
-  )
-  const listInsideScroll = tree.root
-    .findAllByType(ScrollView)
-    .some(node => node.findAllByType(FlatList).length > 0 && node.props.horizontal === undefined)
-  expect(listInsideScroll).toBe(false)
+describe('what the sheet says', () => {
+  const scroll = (tree: ReactTestRenderer.ReactTestRenderer) => tree.root.findByType(ScrollView)
+
+  // At the largest text sizes a short sentence and two buttons pass the cap, and what passes it in a
+  // plain view is cut with no way to reach it.
+  it('scrolls by default, with the grabber still above it', () => {
+    const tree = render(base())
+    expect(scroll(tree).findAllByType(Text).map(node => node.props.children)).toEqual(['body'])
+    const grabbers = (from: ReactTestRenderer.ReactTestInstance) =>
+      from.findAllByType(View).filter(node => flat(node.props.style).width === GRABBER.width)
+    expect(grabbers(tree.root)).toHaveLength(1)
+    expect(grabbers(scroll(tree))).toHaveLength(0)
+  })
+
+  it('stands still when it fits, and hands a tap to a button with the keyboard up', () => {
+    const { alwaysBounceVertical, keyboardShouldPersistTaps } = scroll(render(base())).props
+    expect(alwaysBounceVertical).toBe(false)
+    expect(keyboardShouldPersistTaps).toBe('handled')
+  })
+
+  // A scroll cuts at its own frame, so one as wide as the text would cut a row that reaches the edges.
+  it('runs to the panel edges and keeps the side padding and the gap inside', () => {
+    const { style, contentContainerStyle } = scroll(render(base())).props
+    expect(flat(style).marginHorizontal).toBe(-space.xl)
+    expect(flat(contentContainerStyle)).toMatchObject({ paddingHorizontal: space.xl, gap: space.lg })
+  })
+
+  // AssetPickerSheet holds a FlatList, and a virtualised list inside a scroll view stops virtualising,
+  // which React Native warns about.
+  it('gets no scroll around it from a caller that brings its own', () => {
+    const tree = render(
+      <Sheet visible onClose={() => undefined} closeLabel="close" ownScroll>
+        <FlatList data={[]} renderItem={() => null} />
+      </Sheet>,
+    )
+    expect(tree.root.findAllByType(FlatList)).toHaveLength(1)
+    const around = tree.root.findAllByType(ScrollView).filter(node => node.findAllByType(FlatList).length > 0)
+    expect(around).toHaveLength(0)
+  })
+
+  it('brings the focused field above the keyboard when the keyboard shortens it', () => {
+    const list = scroll(render(base({ keyboard: true })))
+    const scrollTo = jest.fn()
+    list.instance.scrollTo = scrollTo
+    list.instance.getInnerViewRef = () => ({})
+    const focused = jest.spyOn(TextInput.State, 'currentlyFocusedInput').mockReturnValue({
+      measureLayout: (_to: unknown, done: (x: number, y: number, w: number, h: number) => void) =>
+        done(24, 271, 342, 70),
+    } as never)
+    const layout = (height: number) =>
+      ReactTestRenderer.act(() => {
+        list.props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 390, height } } })
+      })
+    layout(640)
+    expect(scrollTo).not.toHaveBeenCalled()
+    layout(300)
+    expect(scrollTo).toHaveBeenCalledWith({ y: 271 + 70 + space.lg - 300, animated: true })
+    focused.mockRestore()
+  })
 })
 
 it('gives the grabber no margin of its own, so the container gap is the only spacing', () => {
@@ -517,8 +565,6 @@ it('gives the grabber no margin of its own, so the container gap is the only spa
 })
 
 describe('the basics every other case takes for granted', () => {
-  // The one other case mentioning a child asserts that no ScrollView contains a list, which is
-  // equally true when there is no list, so this asks whether the content is on screen at all.
   it('renders its content', async () => {
     const tree = render(base())
     expect(tree.root.findAllByType(Text).map(n => n.props.children)).toContain('body')

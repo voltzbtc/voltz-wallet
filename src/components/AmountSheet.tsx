@@ -670,6 +670,7 @@ export function AmountSheet(props: Props): React.JSX.Element {
       onClose={onClose}
       closeLabel={t('common.close')}
       keyboard={showComment}
+      ownScroll
       onShow={() => setShown(true)}>
       {pinned && (
         <View testID="amount-pinned" style={styles.pinned}>

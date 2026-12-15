@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Keyboard, ScrollView, StyleSheet } from 'react-native'
+import { Keyboard, StyleSheet } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import {
   sparkCheckLnAddress,
@@ -57,13 +57,13 @@ import { classifyWalletError, walletErrorKey } from '../wallet/errors'
 import { getDistribution } from '../config'
 import { GradientButton } from './GradientButton'
 import { payLineKey } from '../wallet/withdrawal'
-import { Sheet } from './Sheet'
+import { Sheet, SheetBody } from './Sheet'
 import { Skeleton } from './Skeleton'
 import { ConfirmBody, type ConfirmRequest } from './ConfirmSheet'
 import { StoreNameOffer } from './StoreNameOffer'
 import { Txt } from './Txt'
 import { Field } from './Field'
-import { font, radius, space, touch } from '../theme'
+import { font, radius, touch } from '../theme'
 import { Touch } from './Touch'
 import { SupportMailCard, useSupportMail } from './SupportMail'
 import { useAppActive } from '../hooks/useAppActive'
@@ -1051,21 +1051,16 @@ export function LnAddressSheet({
       onClose={asking ? endAsking : close}
       closeLabel={asking ? asking.cancel : t('common.back')}
       keyboard
+      ownScroll
       // On iOS a Modal's autoFocus fires before the sheet is on screen, so the keyboard rises against
       // nothing or not at all. Once Sheet reports the window shown, the field mounts again with
       // autoFocus and takes focus in a window that is there. A ref focused from onShow would need
       // Field to hand one on, which it does not.
       onShow={() => setPresented(true)}>
-      {/* The sheet stops at its cap, and at the largest text sizes a title, the field and a long
-          line pass it, so the content scrolls under the cap rather than leaving the one button
-          below the screen's edge, out of reach and out of the accessibility tree. The question
-          stands in for it, which stays mounted under display none, as a purchase and a price live
-          in what it holds. */}
+      {/* The question stands in for the form, which stays mounted under display none, as a purchase
+          and a price live in what it holds. */}
       {asking && <ConfirmBody request={asking} onClose={endAsking} />}
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        style={asking ? styles.hidden : undefined}
-        contentContainerStyle={styles.body}>
+      <SheetBody style={asking ? styles.hidden : undefined}>
         <Txt role="subheading" tone="default">
           {t('receive.lnTitle')}
         </Txt>
@@ -1227,14 +1222,12 @@ export function LnAddressSheet({
             loading={busy}
           />
         )}
-      </ScrollView>
+      </SheetBody>
     </Sheet>
   )
 }
 
 const styles = StyleSheet.create({
-  // The sheet's own gap, which stops at the scroll view and so is given again inside it.
-  body: { gap: space.lg },
   hidden: { display: 'none' },
   price: { textAlign: 'center' },
   priceWhy: { textAlign: 'center' },
