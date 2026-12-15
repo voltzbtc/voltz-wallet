@@ -1681,7 +1681,7 @@
     "balance": {
       "title": "Solde pour les débits",
       "add": "Ajouter",
-      "moveBack": "Remettre au portefeuille",
+      "moveBack": "Vers le portefeuille",
       "activity": "Activité",
       "stale": "Solde non mis à jour",
       "notRead": "Pas encore lu",

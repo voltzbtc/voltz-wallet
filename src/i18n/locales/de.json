@@ -1663,7 +1663,7 @@
     "balance": {
       "title": "Guthaben für Abbuchungen",
       "add": "Hinzufügen",
-      "moveBack": "In die Wallet verschieben",
+      "moveBack": "Zur Wallet",
       "activity": "Aktivität",
       "stale": "Guthaben nicht aktualisiert",
       "notRead": "Noch nicht gelesen",
