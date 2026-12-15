@@ -11,6 +11,10 @@ import { pressText, settle, texts, USDB } from './support/allowanceScreens'
 import { getActiveWalletId } from '../src/wallet/walletRegistry'
 import { AllowanceNotReady } from '../src/wallet/errors'
 import { NOW_RETRIES } from '../src/wallet/allowanceRead'
+import { DirectionBadge } from '../src/components/DirectionBadge'
+import { ScreenTitle } from '../src/components/ScreenTitle'
+import { clearsAt, formatTime } from '../src/wallet/history'
+import { deviceDateTimePrefs } from '../src/wallet/deviceLocale'
 
 // T7's rows (R-I2). Only a completed payment shows an amount as money that moved: a pending one says
 // Pending with its amount muted and unsigned, and a failed one says Failed with its amount unsigned, in
@@ -131,6 +135,59 @@ describe('a T7 row shows money that moved only when its payment completed (R-I2)
     expect(out?.color).toBe(colors.text)
     expect(out?.textDecorationLine).toBeUndefined()
     expect(captions(rendered)[0]).not.toContain(' · ')
+  })
+})
+
+// F3 r1 item 95: T7 as Figma C8 draws it (303:17450, 303:17493, 305:17578).
+describe('T7 drawn as the designer drew it', () => {
+  const NOTE = "The network doesn't say who made each charge. See how much each authorization used in the list."
+
+  test('the note is the subtitle under the title, above the rows, and not under them', async () => {
+    const rendered = await render()
+    expect(rendered.root.findByType(ScreenTitle).props.subtitle).toBe(NOTE)
+    const shown = texts(rendered)
+    expect(shown.filter(text => text === NOTE)).toHaveLength(1)
+    expect(shown.indexOf(NOTE)).toBeLessThan(shown.indexOf('Added'))
+  })
+
+  test('each row carries the mark of its direction, and money moved between wallet and balance is a conversion', async () => {
+    const rows = [
+      row({ id: 'out' }),
+      row({ id: 'received', label: 'received' }),
+      row({ id: 'added', label: 'added' }),
+      row({ id: 'movedBack', label: 'movedBack' }),
+    ]
+    jest.mocked(sparkAllowanceActivity).mockResolvedValue({ kind: 'read', sync: SYNCED, rows, mayMiss: false })
+    const rendered = await render()
+    expect(rendered.root.findAllByType(DirectionBadge).map(badge => badge.props.direction)).toEqual([
+      'sent',
+      'received',
+      'converted',
+      'converted',
+    ])
+  })
+
+  test('money received takes the success tone, and money added from the wallet does not', async () => {
+    const rows = [row({ id: 'received', label: 'received', amount: USDB(1) }), row({ id: 'added', label: 'added' })]
+    jest.mocked(sparkAllowanceActivity).mockResolvedValue({ kind: 'read', sync: SYNCED, rows, mayMiss: false })
+    const rendered = await render()
+    expect(amounts(rendered, '+1.00 USDB')[0]?.color).toBe(colors.success)
+    expect(amounts(rendered, '+2.10 USDB')[0]?.color).toBe(colors.text)
+  })
+
+  test("a row from today names the day, and an older one its date", async () => {
+    const now = new Date(2026, 11, 14, 20, 0)
+    jest.setSystemTime(now)
+    const today = new Date(2026, 11, 14, 18, 30).getTime() / 1000
+    const yesterday = new Date(2026, 11, 13, 21, 40).getTime() / 1000
+    const rows = [row({ id: 'today', atSec: today }), row({ id: 'yesterday', atSec: yesterday, status: 'pending' })]
+    jest.mocked(sparkAllowanceActivity).mockResolvedValue({ kind: 'read', sync: SYNCED, rows, mayMiss: false })
+    const rendered = await render()
+    const prefs = deviceDateTimePrefs()
+    const [first, second] = captions(rendered)
+    expect(first).toBe(`Today ${formatTime(today, prefs)}`)
+    expect(second).toBe(`${clearsAt(yesterday, prefs)} · Pending`)
+    expect(second).not.toContain('Today')
   })
 })
 

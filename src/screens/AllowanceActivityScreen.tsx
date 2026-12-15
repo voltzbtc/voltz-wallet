@@ -6,6 +6,8 @@ import { Screen } from '../components/Screen'
 import { ScreenTitle } from '../components/ScreenTitle'
 import { Card } from '../components/Card'
 import { FigureRow } from '../components/FigureRow'
+import { Row } from '../components/Row'
+import { DirectionBadge } from '../components/DirectionBadge'
 import { Notice } from '../components/Notice'
 import { ErrorBox } from '../components/ErrorBox'
 import { EmptyState } from '../components/EmptyState'
@@ -13,13 +15,14 @@ import { Skeleton } from '../components/Skeleton'
 import { Txt } from '../components/Txt'
 import { GradientButton } from '../components/GradientButton'
 import { movementLook } from '../components/movementLook'
-import { dividerBottom, space } from '../theme'
+import { dividerBottom, font, radius, space } from '../theme'
 import { makeStyles } from '../hooks/useTheme'
 import { onAllowanceSync, sparkAllowanceActivity } from '../wallet/spark'
 import { answerWaitsForWallet, onWalletReady } from '../wallet/allowanceRead'
-import type { AllowanceActivity } from '../wallet/allowance'
+import type { ActivityLabel, AllowanceActivity } from '../wallet/allowance'
+import type { HistoryDirection } from '../wallet/payment'
 import { usdbFigure } from '../wallet/allowanceFormat'
-import { clearsAt, conversionStatusText } from '../wallet/history'
+import { clearsAt, conversionStatusText, formatTime, type DateTimePrefs } from '../wallet/history'
 import { deviceDateTimePrefs } from '../wallet/deviceLocale'
 import { getActiveWalletId } from '../wallet/walletRegistry'
 import { PRIMARY_ID } from '../wallet/seed'
@@ -32,6 +35,26 @@ type ActivityState =
   | { phase: 'failed' }
 
 const SKELETON_ROWS = [0, 1, 2, 3, 4]
+
+const BADGE = 40
+
+// What each movement is, drawn with History's marks: money in from elsewhere arrives, a charge or other
+// payment out is sent, and money moved between the wallet and this balance is the wallet's own value
+// changing place, drawn as a conversion so it never passes for money arriving or leaving.
+const DIRECTION: Record<ActivityLabel, HistoryDirection> = {
+  received: 'received',
+  out: 'sent',
+  added: 'converted',
+  movedBack: 'converted',
+}
+
+// A row from today names the day, as History's Today heading does, so a time alone never reads as a
+// movement whose date was left out.
+function rowWhen(atSec: number, prefs: DateTimePrefs, t: (key: string) => string): string {
+  return new Date(atSec * 1000).toDateString() === new Date().toDateString()
+    ? `${t('history.today')} ${formatTime(atSec, prefs)}`
+    : clearsAt(atSec, prefs)
+}
 
 /**
  * T7, the movements of the balance for charges. The network does not say who made each charge, so a
@@ -126,17 +149,21 @@ export function AllowanceActivityScreen(): React.JSX.Element {
 
   return (
     <Screen scroll layout="padded">
-      <ScreenTitle title={t('allowance.activity.title')} />
+      <ScreenTitle title={t('allowance.activity.title')} subtitle={t('allowance.activity.note')} />
       <View style={styles.body}>
         {state.phase === 'loading' && (
-          <View style={styles.skeletons}>
+          <Card padding="none" style={styles.rows}>
             {SKELETON_ROWS.map(i => (
-              <View key={i} style={styles.skeletonRow}>
-                <Skeleton width="40%" height={16} />
-                <Skeleton width="25%" height={16} />
-              </View>
+              <Row key={i} gap="md" style={[styles.line, i < SKELETON_ROWS.length - 1 && styles.divider]}>
+                <Skeleton width={BADGE} height={BADGE} borderRadius={radius.full} />
+                <View style={styles.skeletonText}>
+                  <Skeleton width={96} height={font.leading.base} />
+                  <Skeleton width={72} height={font.leading.sm} />
+                </View>
+                <Skeleton width={80} height={font.leading.base} />
+              </Row>
             ))}
-          </View>
+          </Card>
         )}
         {state.phase === 'failed' && (
           <View style={styles.failed}>
@@ -162,36 +189,34 @@ export function AllowanceActivityScreen(): React.JSX.Element {
             ) : (
               <Card padding="none" style={styles.rows}>
                 {state.activity.rows.map((row, i) => (
-                  <FigureRow
-                    key={row.id}
-                    label={
-                      <View>
-                        <Txt role="bodyStrong">{t(`allowance.activity.${row.label}`)}</Txt>
-                        <Txt role="caption" tone="muted" wholeWords>
-                          {row.status === 'completed'
-                            ? clearsAt(row.atSec, prefs)
-                            : t('history.rowMeta', {
-                                time: clearsAt(row.atSec, prefs),
-                                status: conversionStatusText(row.status, t),
-                              })}
-                        </Txt>
-                      </View>
-                    }
-                    style={[styles.line, i < state.activity.rows.length - 1 && styles.divider]}
-                  >
-                    {/* Only a completed payment moved money, so only it carries a sign. */}
-                    <Txt role="bodyStrong" {...movementLook(row.status, false)}>
-                      {row.status === 'completed'
-                        ? `${row.label === 'out' || row.label === 'movedBack' ? '−' : '+'}${usdbFigure(row.amount)}`
-                        : usdbFigure(row.amount)}
-                    </Txt>
-                  </FigureRow>
+                  <Row key={row.id} gap="md" style={[styles.line, i < state.activity.rows.length - 1 && styles.divider]}>
+                    <DirectionBadge direction={DIRECTION[row.label]} size={BADGE} />
+                    <FigureRow
+                      label={
+                        <View style={styles.rowText}>
+                          <Txt role="bodyStrong">{t(`allowance.activity.${row.label}`)}</Txt>
+                          <Txt role="caption" tone="muted" wholeWords>
+                            {row.status === 'completed'
+                              ? rowWhen(row.atSec, prefs, t)
+                              : t('history.rowMeta', {
+                                  time: rowWhen(row.atSec, prefs, t),
+                                  status: conversionStatusText(row.status, t),
+                                })}
+                          </Txt>
+                        </View>
+                      }
+                    >
+                      {/* Only a completed payment moved money, so only it carries a sign. */}
+                      <Txt role="bodyStrong" {...movementLook(row.status, row.label === 'received')}>
+                        {row.status === 'completed'
+                          ? `${row.label === 'out' || row.label === 'movedBack' ? '−' : '+'}${usdbFigure(row.amount)}`
+                          : usdbFigure(row.amount)}
+                      </Txt>
+                    </FigureRow>
+                  </Row>
                 ))}
               </Card>
             )}
-            <Txt role="caption" tone="muted">
-              {t('allowance.activity.note')}
-            </Txt>
           </>
         )}
       </View>
@@ -201,10 +226,11 @@ export function AllowanceActivityScreen(): React.JSX.Element {
 
 const useStyles = makeStyles(colors => ({
   body: { gap: space.lg },
-  skeletons: { paddingHorizontal: space.md },
-  skeletonRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: space.lg },
   failed: { gap: space.md },
-  rows: { paddingHorizontal: space.md },
+  rows: { paddingHorizontal: space.lg },
   line: { paddingVertical: space.md },
+  rowText: { gap: space.xs },
+  // Takes what the badge and the figure bar leave, so the bar sits where the figure will.
+  skeletonText: { flex: 1, gap: space.xs },
   divider: dividerBottom(colors),
 }))
