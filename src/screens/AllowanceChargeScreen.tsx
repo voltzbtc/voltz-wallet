@@ -135,7 +135,7 @@ export function AllowanceChargeScreen(): React.JSX.Element {
     setStep({ kind: 'settled', verdict, amount })
   }, [])
 
-  // The focus check: this wallet's resume, then the pair's record and the exit hold. A resume that
+  // Each focus runs this wallet's resume, then reads the pair's record and the exit hold. A resume that
   // answers this pair while the screen says it is checking updates what it says.
   const check = useCallback(
     function again(wallet: string) {
