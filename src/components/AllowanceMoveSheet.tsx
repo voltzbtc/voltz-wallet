@@ -13,6 +13,7 @@ import { FigureRow } from './FigureRow'
 import { Notice } from './Notice'
 import { GradientButton } from './GradientButton'
 import { radius, space, touch } from '../theme'
+import { useSyncRefresh } from '../hooks/useSyncRefresh'
 import { makeStyles } from '../hooks/useTheme'
 import {
   ALLOWANCE_TOKEN,
@@ -90,11 +91,26 @@ export function AllowanceMoveSheet({ walletId, direction, onClose, onMoved, onHi
   const [moved, setMoved] = useState<{ amount: bigint; atSec: number } | null>(null)
   const runRef = useRef<MoveRun>({ step: 'idle' })
   const session = useRef(0)
+  const reads = useRef(0)
 
   const setRunBoth = (next: MoveRun) => {
     runRef.current = next
     setRun(next)
   }
+
+  // Only the last read asked for lands, so one that began before a sync never replaces the synced figure.
+  const readFigure = (way: MoveDirection) => {
+    const mine = session.current
+    reads.current += 1
+    const nth = reads.current
+    readSource(walletId, way).then(figure => {
+      if (session.current === mine && reads.current === nth) {
+        setSource(figure)
+      }
+    })
+  }
+  const readFigureRef = useRef(readFigure)
+  readFigureRef.current = readFigure
 
   // Takes the leg's answer into the sheet when the sheet is still the session that waits for it.
   const follow = async (leg: Leg, mine: number) => {
@@ -111,11 +127,7 @@ export function AllowanceMoveSheet({ walletId, direction, onClose, onMoved, onHi
     onMoved()
     if (moveNeedsReread(next)) {
       // One re-read of the figure, never a second send.
-      readSource(walletId, leg.direction).then(again => {
-        if (session.current === mine) {
-          setSource(again)
-        }
-      })
+      readFigure(leg.direction)
     }
   }
   const followRef = useRef(follow)
@@ -138,12 +150,15 @@ export function AllowanceMoveSheet({ walletId, direction, onClose, onMoved, onHi
     if (leg) {
       followRef.current(leg, mine)
     }
-    readSource(walletId, way).then(read => {
-      if (session.current === mine) {
-        setSource(read)
-      }
-    })
+    readFigureRef.current(way)
   }, [direction, walletId])
+
+  // The button waits for a sync, so the sheet hears it and needs no tap to let the move go.
+  useSyncRefresh(() => {
+    if (direction !== null && runRef.current.step !== 'moving') {
+      readFigure(shown)
+    }
+  })
 
   const read = parseAllowanceAmount(typed)
   const amount = 'units' in read ? read.units : null
@@ -180,10 +195,9 @@ export function AllowanceMoveSheet({ walletId, direction, onClose, onMoved, onHi
   const line = moveKey(shown, run)
   const outcome = run.step === 'answered' ? run.outcome : null
   const ended = outcome === 'done' || outcome === 'pending' || outcome === 'unknown'
+  // What holds the button now wins over what the last attempt could not do, which moved nothing.
   const error =
-    outcome === 'refused' || outcome === 'exitHeld' || outcome === 'exitUnread'
-      ? line
-      : sheet.notice
+    sheet.notice ?? (outcome === 'refused' || outcome === 'exitHeld' || outcome === 'exitUnread' ? line : null)
   const amountError = typed.length > 0 && 'error' in read ? t(read.error, { count: read.count }) : undefined
 
   return (

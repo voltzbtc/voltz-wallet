@@ -1728,7 +1728,7 @@
         "invoice": "Das ist eine Zahlungsanforderung, keine Adresse. Frag nach der Spark-Adresse.",
         "own": "Diese Adresse gehört dir.",
         "voltz": "Voltz bucht nie auf diese Weise ab. Prüfe die Adresse.",
-        "invalid": "Betrag ungültig",
+        "invalid": "Betrag ungültig.",
         "zero": "Gib einen Betrag über null ein.",
         "decimals": "Verwende höchstens {{count}} Nachkommastellen.",
         "perAboveTotal": "Das Limit pro Abbuchung darf nicht über dem Gesamtbetrag liegen.",

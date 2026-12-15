@@ -78,6 +78,8 @@ export function ReceivedAllowances({ walletId, onCharge, onHistory }: Props): Re
   const [lapsedPairs, setLapsedPairs] = useState<PullPair[]>([])
   const [settled, setSettled] = useState<SettledCharge[]>([])
   const [confirm, setConfirm] = useState<ConfirmRequest | null>(null)
+  // What the last Start over could not take, which still stands as it was.
+  const [notOver, setNotOver] = useState<PullPair | 'torn' | null>(null)
   const alive = useRef(true)
   const listSeq = useRef(0)
   const recordSeq = useRef(0)
@@ -221,6 +223,7 @@ export function ReceivedAllowances({ walletId, onCharge, onHistory }: Props): Re
 
   useFocusEffect(
     useCallback(() => {
+      setNotOver(null)
       readStore().finally(() => alive.current && readList())
       readHold()
       takeSettled()
@@ -233,20 +236,29 @@ export function ReceivedAllowances({ walletId, onCharge, onHistory }: Props): Re
     }, [readStore, readList, readHold, takeSettled, readRecords, resume]),
   )
 
-  const startOver = (what: PullRecord | 'torn') =>
+  // One that did not go through leaves the record, the pair's block and its actions, and says so there.
+  const startOver = (what: PullRecord | 'torn') => {
+    setNotOver(null)
     setConfirm({
       title: t('allowance.received.startOverTitle'),
       body: t('allowance.received.startOverBody'),
       confirm: t('allowance.received.startOver'),
       cancel: t('common.cancel'),
       onConfirm: async () => {
-        await sparkStartChargeOver(walletId, what).catch(() => false)
-        if (alive.current) {
-          setLapsedPairs([])
-          await readRecords()
+        const over = await sparkStartChargeOver(walletId, what).catch(() => false)
+        if (!alive.current) {
+          return
         }
+        if (over) {
+          // Another pair that answered past its deadline keeps its own Start over.
+          setLapsedPairs(prev => (what === 'torn' ? [] : prev.filter(pair => !samePair(pair, what.response))))
+        } else {
+          setNotOver(what === 'torn' ? what : what.response)
+        }
+        await readRecords()
       },
     })
+  }
 
   const prefs = deviceDateTimePrefs()
   const listed: AllowanceView[] | null =
@@ -301,6 +313,7 @@ export function ReceivedAllowances({ walletId, onCharge, onHistory }: Props): Re
             icon={<TabIcon name="history" color={colors.text} size={18} />}
             onPress={onHistory}
           />
+          {pageState === 'torn' && notOver === 'torn' && <ErrorBox message={t('store.retry')} />}
           {pageState === 'torn' && (
             <GradientButton
               label={t('allowance.received.startOver')}
@@ -356,7 +369,13 @@ export function ReceivedAllowances({ walletId, onCharge, onHistory }: Props): Re
                 : state.kind === 'inDoubt'
                   ? { kind: 'inDoubt', amount: record.response.amount }
                   : state.kind === 'lapsed'
-                    ? { kind: 'lapsed', amount: record.response.amount, onHistory, onStartOver: () => startOver(record) }
+                    ? {
+                        kind: 'lapsed',
+                        amount: record.response.amount,
+                        notOver: notOver !== null && notOver !== 'torn' && samePair(notOver, record.response),
+                        onHistory,
+                        onStartOver: () => startOver(record),
+                      }
                     : null
             const done = settled.find(s => s.allowanceId === view.id)
             const outcome: ReceivedRowOutcome | null = done ? { kind: done.outcome, amount: done.amount } : null

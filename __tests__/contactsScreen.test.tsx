@@ -333,8 +333,6 @@ test('says nothing about being empty while it is still loading', async () => {
   expect(texts(tree).join(' ')).toContain(i18n.t('contacts.empty'))
 })
 
-// A read that failed is not an empty list (docs/design-system.md, Loading). "No contacts yet" drawn
-// after a failed read states something false about the wallet.
 // The sheet stops under the top of the screen, and at the largest text sizes two fields and two buttons
 // pass that, so what does not fit is reached by scrolling and not left below the edge.
 describe('the sheet scrolls what it holds', () => {
@@ -367,6 +365,8 @@ describe('the sheet scrolls what it holds', () => {
   })
 })
 
+// A read that failed is not an empty list (docs/design-system.md, Loading). "No contacts yet" drawn
+// after a failed read states something false about the wallet.
 describe('when the list read fails', () => {
   const loadFailed = () => i18n.t('contacts.loadFailed')
   const retry = () => i18n.t('common.retry')

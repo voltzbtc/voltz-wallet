@@ -196,8 +196,8 @@ export function samePair(a: PullPair, b: PullPair): boolean {
   )
 }
 
-// Two records are the same when they store as the same text, the context's bytes included.
-const sameRecord = (a: PullRecord, b: PullRecord): boolean =>
+/** Whether two records store as the same text, the context's bytes included. */
+export const sameRecord = (a: PullRecord, b: PullRecord): boolean =>
   JSON.stringify(toStoredRecord(a)) === JSON.stringify(toStoredRecord(b))
 
 /**

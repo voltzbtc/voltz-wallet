@@ -205,6 +205,7 @@ export function AllowanceNewScreen(): React.JSX.Element {
           autoCapitalize="none"
           autoCorrect={false}
           multiline
+          submitBehavior="blurAndSubmit"
           ltr
           error={errorOf(state.errors.who, who)}
           trailing={

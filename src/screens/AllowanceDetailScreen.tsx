@@ -318,7 +318,8 @@ export function AllowanceDetailScreen(): React.JSX.Element {
             </FigureRow>
           )}
           <FigureRow label={t('allowance.detail.status')} style={[styles.line, styles.divider]}>
-            <Txt role="bodyStrong">{t(statusKey(view.status, inProgress))}</Txt>
+            {/* The network can still list it as active for a while after a read said it was revoked. */}
+            <Txt role="bodyStrong">{t(statusKey(state === 'cancelled' ? 'revoked' : view.status, inProgress))}</Txt>
           </FigureRow>
           {/* The payee's address on a row of its own, unlabelled, as on the review (Figma C4b). */}
           <View style={styles.line}>

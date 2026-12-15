@@ -87,7 +87,7 @@ rather than free aesthetics.
 | `lg`  | 16 | **inputs, dropdowns, cards and panels**, the segmented control's track |
 | `xl`  | 20 | large containers, sheets (top corners) |
 | `xxl` | 28 | a large full-bleed panel or sheet, such as Home's asset panel |
-| `full`| pill | status pills, avatars, capsule controls |
+| `full`| pill | status pills, avatars, capsule controls, Convert's Min and Max |
 
 **A button (12) is not a card (16).** Give both the same radius and the hierarchy disappears.
 
@@ -202,8 +202,9 @@ and 2 times on Android, and every screen is checked at both.
   so at the largest sizes a menu label read "recuperaç / ão". A label that holds words people read
   takes `wholeWords` (a prop of the app's `Text`, passed through `Txt`): it wraps between words as any
   text does, and when a line break lands inside a word it lowers its own font size by the share of
-  the word that fit, until the word fits whole, never below the default size. When its words change on
-  screen it starts over from the full size, so a short title never keeps the size a long one needed.
+  the word that fit, until the word fits whole, never below the default size. When the word it came
+  down for leaves the screen it starts over from the full size, so a short title never keeps the size
+  a long one needed.
   It shrinks by size and not by `maxFontSizeMultiplier`: React Native's text measure cache tells
   layouts apart by size and multiplier but not by that cap (`TextMeasureCache.h`), so a cap alone
   draws the smaller glyphs in the box measured for the larger ones, measured on the simulator as a
@@ -216,8 +217,10 @@ and 2 times on Android, and every screen is checked at both.
   for one that still breaks; Android breaks Korean between any two syllables at every size, and there
   a title wraps as the system does. A `SegmentedControl` label is never cut with an ellipsis: it wraps
   between words, every segment grows with the tallest, and with more than three segments the labels
-  stop at twice the default size (`textScale.crowdedMax`). Both may go below the default size, down to
-  `textScale.wordLeast` of it, for a word that is wider than its line at the default size too.
+  stop at twice the default size (`textScale.crowdedMax`). Its labels share one size, the smallest any
+  of them came down to, since a word drawn smaller than its neighbours reads as a lesser choice. A
+  title and a segment's label may go below the default size, down to `textScale.wordLeast` of it, for
+  a word that is wider than its line at the default size too.
 - **A label and a money figure share a row through `FigureRow`** (`components/FigureRow.tsx`), and
   no screen pairs them by hand. React Native's default `flexShrink` is 0, so a label that keeps its
   width beside a figure that gives way leaves the figure a few points at the largest sizes (a
@@ -240,8 +243,8 @@ and 2 times on Android, and every screen is checked at both.
   network, the arrival, the date, the time a quote is valid) goes through it too, so a card regroups
   as one. Every such row uses it: the Send review, the cross-chain review, the transaction detail,
   History and the asset activity, Home's asset rows, the asset picker, the Send balance, the price
-  card, Home's price band, the Convert fields and confirm sheet, a stable quote's rows, the incoming banner and the
-  stable rewards and payouts. A menu row's value is a setting, not a figure, so `MenuRow` pairs it
+  card, Home's price band, the Convert fields and confirm sheet, a stable quote's rows, the incoming
+  banner and the stable rewards and payouts. A menu row's value is a setting, not a figure, so `MenuRow` pairs it
   with the label itself. Beside the label the value is capped at 50% of the row, and below the width
   above it goes under the label, `space.xs` apart and at the same start edge, in the column between
   the leading icon and the trailing mark. A row without a value is drawn the same at every size. A
@@ -260,7 +263,9 @@ and 2 times on Android, and every screen is checked at both.
   goes to one column, each word across the grid. Send's Paste, Scan and Contacts, and the tag button
   under them, each take a row across the screen, with `space.lg` at the sides. A row with a control
   beside its text (the received allowance's Cobrar, the balance card's link and actions) stacks the
-  control under the text below the same width, across the row, so the text keeps the whole width.
+  control under the text below the same width, across the row, so the text keeps the whole width. An
+  authorization row's status is a label and not a control, so it goes under the text at its own width,
+  on the start side.
   A group that regroups is drawn with `Regroup` (`components/Regroup.tsx`), which mounts it again on
   each side, since a view kept across a live size change carries its height in the column as its
   width in the row and pushes the control off the screen. What must stay mounted, as Import's fields
@@ -278,10 +283,11 @@ and 2 times on Android, and every screen is checked at both.
   outside it, and on a second one drawn at the same time. An answer drawn in the body is held by the
   screen's own test, since a source scan cannot tell it from a state of the screen.
 - **A field keeps room for what is typed.** `Field` holds its input to four ems at the size it
-  draws, the capped one when the caller caps it, and a trailing piece that would leave less wraps onto a line of its own inside the box, as
-  the address sheet's domain suffix does at the largest sizes; before, the suffix alone filled the
-  box and the typed name had no width. A sheet whose content can pass its cap scrolls inside it (the
-  address sheet does), since `Sheet` itself never wraps its children in a scroll.
+  draws, the capped one when the caller caps it, and a trailing piece that would leave less wraps onto
+  a line of its own inside the box, as the address sheet's domain suffix does at the largest sizes,
+  where the suffix alone would fill the box and leave the typed name no width. A sheet whose content can pass its cap brings its own scroll,
+  since `Sheet` itself never wraps its children in one. The address, contact, gift cards, amount,
+  authorization move and confirm sheets do, and so do the transaction detail and the wallet picker.
 - **A pushed screen's title is the app's text** (`HeaderTitle`), since the native header title keeps
   the box it was laid out in and cut its glyphs at Android's 1.3. It follows the system size on one
   line, as a header, and shrinks to the room between the back control and the other side.

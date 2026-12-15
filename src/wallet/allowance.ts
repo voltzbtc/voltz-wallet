@@ -1149,7 +1149,8 @@ export const CREATE_REREADS = 2
 export const CREATE_REREAD_SPACING_MS = 10_000
 
 /**
- * The run a tap on Autorizar starts. Offline calls nothing and says so. `topUp` is the amount of the
+ * The run a tap on Autorizar starts. A connection that has not synced (`online` false) calls nothing and
+ * says the balance is still updating, which holds with or without a network. `topUp` is the amount of the
  * toggle when it is on, sent only after the create resolves, and with no approval of its own, since the
  * street ask, if any, is made once for the create, and the Add stays between the wallet's own accounts.
  */
@@ -1158,7 +1159,7 @@ export function startAuthorize(run: ReviewRun, online: boolean, topUp: bigint | 
     return run
   }
   if (!online) {
-    return { step: 'refused', key: 'allowance.err.offline' }
+    return { step: 'refused', key: 'errors.balanceSettling' }
   }
   return { step: 'creating', topUp: topUp !== null && topUp > 0n ? topUp : null }
 }
@@ -1305,9 +1306,11 @@ export type MoveSheet = {
 
 /**
  * The move sheet (D-d). "Tudo" fills the whole synced figure and hides under stale (M12), so a stale
- * amount is never moved. The button is off offline, after a wallet switch (M13, I22), while the source
- * loads, while a move is out, and after any answer but a refusal, so an unknown move is never sent again
- * (M11).
+ * amount is never moved. The button is off while the connection has not synced (`online` false), after a
+ * wallet switch (M13, I22), while the source loads, while a move is out, and after any answer but a
+ * refusal, so an unknown move is never sent again (M11). The notice asks the person to try again, so it
+ * shows only while a move can still be started, in place of the figure's own stale line and of the line
+ * of a refused move.
  */
 export function moveSheet(input: MoveSheetInput): MoveSheet {
   const { source, run } = input
@@ -1319,14 +1322,15 @@ export function moveSheet(input: MoveSheetInput): MoveSheet {
   // holds, so it never holds the button; without a synced figure the move still goes, and the operator
   // refuses an amount the account does not hold.
   const over = figure !== null && figure.sync === 'synced' && input.amount !== null && input.amount > figure.units
+  const notice = input.online || !free ? null : 'errors.balanceSettling'
   return {
     loading,
     available: figure ? figure.units : null,
-    stale: figure !== null && figure.sync !== 'synced',
+    stale: figure !== null && figure.sync !== 'synced' && notice === null,
     over,
     all: figure && figure.sync === 'synced' && figure.units > 0n ? figure.units : null,
     enabled: sameWallet && input.online && !loading && free && !over && input.amount !== null && input.amount > 0n,
-    notice: input.online ? null : 'allowance.err.offline',
+    notice,
     history: run.step === 'answered' && run.outcome === 'unknown',
   }
 }

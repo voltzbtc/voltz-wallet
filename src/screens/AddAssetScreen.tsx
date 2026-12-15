@@ -64,7 +64,8 @@ export function AddAssetScreen(): React.JSX.Element {
     catalog: mergeCatalog([]),
     hidden: [],
   }))
-  // Bumped per lookup so a stale resolve from a fast second paste drops its result.
+  // Bumped whenever the text changes, so a lookup that lands after it was replaced, cleared or broken
+  // drops its result instead of offering a token the field no longer names.
   const runId = useRef(0)
 
   // The tokens the wallet holds, which Home shows whether or not they were added. Empty until the read
@@ -81,6 +82,7 @@ export function AddAssetScreen(): React.JSX.Element {
   }, [])
 
   const resolve = useCallback(async (raw: string) => {
+    const id = ++runId.current
     setAddFailed(false)
     const value = raw.trim()
     if (value.length === 0) {
@@ -93,7 +95,6 @@ export function AddAssetScreen(): React.JSX.Element {
       setToken(null)
       return
     }
-    const id = ++runId.current
     setStatus('resolving')
     setToken(null)
     try {
@@ -138,19 +139,18 @@ export function AddAssetScreen(): React.JSX.Element {
     setAddFailed(false)
     try {
       await addToken(entry)
+      // Still busy, so a line the field held is not brought back and read aloud over the screen leaving.
       navigation.goBack()
     } catch {
       setAddFailed(true)
-    } finally {
       setBusy(false)
     }
   }
 
   // Only failures are text. Loading is a skeleton, never a label, per the design system. What a lookup
-  // answered stands under the field it read. It is read off the text as it is now, since a lookup that
-  // lands after the text was cleared or broken still sets the status. An add is the newest thing the
-  // person did, so while one runs or was refused the field says nothing, and a retry does not bring the
-  // lookup's line back to be announced again.
+  // answered stands under the field it read. An add is the newest thing the person did, so while one
+  // runs or was refused the field says nothing, and a retry does not bring the lookup's line back to be
+  // announced again.
   const typed = input.trim()
   const message =
     busy || addFailed || typed.length === 0
@@ -258,6 +258,7 @@ export function AddAssetScreen(): React.JSX.Element {
         autoCapitalize="none"
         autoCorrect={false}
         multiline
+        submitBehavior="blurAndSubmit"
       />
 
       <View style={styles.chips}>

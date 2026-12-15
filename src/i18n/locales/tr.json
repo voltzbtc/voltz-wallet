@@ -1728,7 +1728,7 @@
         "invoice": "Bu bir adres değil, ödeme talebi. Spark adresini isteyin.",
         "own": "Bu adres sizin.",
         "voltz": "Voltz asla bu yolla tahsilat yapmaz. Adresi kontrol edin.",
-        "invalid": "Tutar geçersiz",
+        "invalid": "Tutar geçersiz.",
         "zero": "Sıfırdan büyük bir tutar girin.",
         "decimals": "En fazla {{count}} ondalık basamak kullanın.",
         "perAboveTotal": "Tahsilat başına limit toplamdan fazla olamaz.",

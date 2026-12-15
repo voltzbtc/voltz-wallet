@@ -1,5 +1,5 @@
 import React from 'react'
-import { Text } from 'react-native'
+import { AccessibilityInfo, Text } from 'react-native'
 import ReactTestRenderer from 'react-test-renderer'
 import RNFS from 'react-native-fs'
 import QRCode from 'react-native-qrcode-svg'
@@ -446,6 +446,85 @@ describe('a charge in doubt holds only its own pair (D-d)', () => {
     expect(startOver).toHaveBeenCalledWith('wallet-a', record)
     expect(charges(tree)).toEqual([true, true])
   })
+
+  // The record is still there, so the pair keeps its words and its actions, and says why nothing changed.
+  test.each<[string, () => void]>([
+    ['refused', () => startOver.mockResolvedValue(false)],
+    ['failed', () => startOver.mockRejectedValue(new Error('disk full'))],
+  ])('a Start over that was %s leaves the row as it was and says so until it is asked again', async (_name, fail) => {
+    const said = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined)
+    said.mockClear()
+    const record = recordOf(HOUSE, USDB(3), PAST)
+    records.mockResolvedValue({ kind: 'read', records: [record] })
+    resume.mockResolvedValue({ kind: 'read', charges: [{ record, outcome: { kind: 'lapsed' } }] })
+    const tree = await openReceived()
+    expect(texts(tree)).not.toContain(say('store.retry'))
+
+    fail()
+    ReactTestRenderer.act(() => pressText(tree, START_OVER))
+    await settle()
+    ReactTestRenderer.act(() => pressText(tree, START_OVER, true))
+    await settle()
+    expect(texts(tree)).toEqual(
+      expect.arrayContaining([
+        say('allowance.received.lapsed', { amount: usdbFigure(USDB(3)) }),
+        say('store.retry'),
+        SEE_HISTORY,
+        START_OVER,
+      ]),
+    )
+    expect(charges(tree)).toEqual([true, false])
+    expect(said.mock.calls.filter(([line]) => line === say('store.retry'))).toHaveLength(1)
+    said.mockRestore()
+
+    ReactTestRenderer.act(() => pressText(tree, START_OVER))
+    await settle()
+    expect(texts(tree)).not.toContain(say('store.retry'))
+  })
+
+  test('a Start over that went through leaves the other lapsed pair its own', async () => {
+    const marina = recordOf(MARINA, USDB(1.5), PAST)
+    const house = recordOf(HOUSE, USDB(3), PAST)
+    records.mockResolvedValue({ kind: 'read', records: [marina, house] })
+    resume.mockResolvedValue({
+      kind: 'read',
+      charges: [marina, house].map(record => ({ record, outcome: { kind: 'lapsed' } })),
+    })
+    const tree = await openReceived()
+    ReactTestRenderer.act(() => pressText(tree, START_OVER))
+    await settle()
+    records.mockResolvedValue({ kind: 'read', records: [house] })
+    ReactTestRenderer.act(() => pressText(tree, START_OVER, true))
+    await settle()
+    expect(startOver).toHaveBeenCalledWith('wallet-a', marina)
+    expect(charges(tree)).toEqual([true, false])
+    expect(texts(tree)).toEqual(
+      expect.arrayContaining([say('allowance.received.lapsed', { amount: usdbFigure(USDB(3)) }), START_OVER]),
+    )
+  })
+
+  test('a Start over that did not go through is said on its own pair, until the list is read afresh', async () => {
+    const marina = recordOf(MARINA, USDB(1.5), PAST)
+    const house = recordOf(HOUSE, USDB(3), PAST)
+    records.mockResolvedValue({ kind: 'read', records: [marina, house] })
+    resume.mockResolvedValue({
+      kind: 'read',
+      charges: [marina, house].map(record => ({ record, outcome: { kind: 'lapsed' } })),
+    })
+    startOver.mockResolvedValue(false)
+    const tree = await openReceived()
+    ReactTestRenderer.act(() => pressText(tree, START_OVER))
+    await settle()
+    ReactTestRenderer.act(() => pressText(tree, START_OVER, true))
+    await settle()
+    expect(startOver).toHaveBeenCalledWith('wallet-a', marina)
+    expect(texts(tree).filter(line => line === say('store.retry'))).toHaveLength(1)
+
+    ReactTestRenderer.act(() => mockRefocus())
+    await settle()
+    expect(texts(tree)).not.toContain(say('store.retry'))
+    expect(texts(tree).filter(line => line === START_OVER)).toHaveLength(2)
+  })
 })
 
 describe('a record that cannot be read holds every pair (D-e)', () => {
@@ -471,6 +550,22 @@ describe('a record that cannot be read holds every pair (D-e)', () => {
     expect(startOver).toHaveBeenCalledWith('wallet-a', 'torn')
     expect(texts(tree)).not.toContain(UNREADABLE)
     expect(charges(tree)).toEqual([true, true])
+  })
+
+  test('a torn record that could not be set aside says so and keeps Start over', async () => {
+    records.mockResolvedValue({ kind: 'torn' })
+    startOver.mockResolvedValue(false)
+    const tree = await openReceived()
+    ReactTestRenderer.act(() => pressText(tree, START_OVER))
+    await settle()
+    ReactTestRenderer.act(() => pressText(tree, START_OVER, true))
+    await settle()
+    expect(texts(tree)).toEqual(expect.arrayContaining([UNREADABLE, say('store.retry'), SEE_HISTORY, START_OVER]))
+    expect(charges(tree)).toEqual([false, false])
+
+    ReactTestRenderer.act(() => pressText(tree, START_OVER))
+    await settle()
+    expect(texts(tree)).not.toContain(say('store.retry'))
   })
 })
 
@@ -873,6 +968,268 @@ describe('T9 says what holds Charge in the footer, once and alone', () => {
     expect(footerTexts(tree)).not.toContain(line())
     expect(texts(tree)).not.toContain(say('allowance.charge.offline'))
     expect(answers(tree)).toHaveLength(0)
+  })
+})
+
+// A line that arrives on its own is said once to a screen reader, which hears nothing from a Notice or a title.
+describe('T9 says aloud what appears on its own', () => {
+  let said: jest.SpyInstance
+
+  beforeEach(() => {
+    said = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined)
+    // Already a mock under React Native's own setup, so the spy keeps the calls of every test before it.
+    said.mockClear()
+  })
+
+  afterEach(() => said.mockRestore())
+
+  const lines = () => said.mock.calls.map(([line]) => (line as string).replace(/[\u00a0\u202f]/g, ' '))
+  const late = recordOf(MARINA, USDB(1.5), PAST)
+
+  test.each<[string, () => void, () => string]>([
+    ['an exit', () => hold.mockResolvedValue('exit'), () => say('allowance.charge.exitHeld')],
+    ['an exit record that could not be read', () => hold.mockResolvedValue('unread'), () => say('emergencyExit.receiveHeldUnread')],
+    [
+      'a charge of unknown outcome',
+      () => records.mockResolvedValue({ kind: 'read', records: [MARINA_RECORD] }),
+      () => say('allowance.received.inDoubt', { amount: usdbFigure(USDB(1.5)) }),
+    ],
+    [
+      'a lapsed charge',
+      () => {
+        records.mockResolvedValue({ kind: 'read', records: [late] })
+        resume.mockResolvedValue({ kind: 'read', charges: [{ record: late, outcome: { kind: 'lapsed' } }] })
+      },
+      () => say('allowance.received.lapsed', { amount: usdbFigure(USDB(1.5)) }),
+    ],
+    ['a record that could not be read', () => records.mockRejectedValue(new Error('refused')), () => UNREADABLE],
+  ])('%s', async (_name, found, line) => {
+    found()
+    await openCharge()
+    expect(lines()).toEqual([line()])
+  })
+
+  test('nothing while the pair is free', async () => {
+    await openCharge()
+    expect(lines()).toEqual([])
+  })
+
+  test.each<[string, PullOutcome, () => string]>([
+    ['received', { kind: 'received' }, () => say('allowance.charge.received', { amount: usdbFigure(USDB(2.1)) })],
+    ['not charged', { kind: 'notCharged' }, () => say('allowance.charge.notCharged')],
+    [
+      'checking, with its clock line',
+      { kind: 'checking', reasonKey: 'allowance.err.clock' },
+      () => `${say('allowance.charge.checking')} ${say('allowance.err.clock')}`,
+    ],
+  ])('how a charge settled: %s', async (_name, outcome, line) => {
+    await chargeWith(outcome)
+    expect(lines()).toEqual([line()])
+  })
+
+  // The charge writes its own pair's record, which a focus meanwhile reads as a pair in doubt.
+  test('a charge in flight keeps the gate behind it quiet', async () => {
+    const answer = deferred<PullOutcome>()
+    runCharge.mockReturnValue(answer.promise)
+    const tree = await openCharge()
+    typeAmount(tree, '2.1')
+    await tapCharge(tree)
+    await confirm(tree)
+    records.mockResolvedValue({ kind: 'read', records: [MARINA_RECORD] })
+    ReactTestRenderer.act(() => mockRefocus())
+    await settle()
+    expect(lines()).toEqual([])
+
+    answer.resolve({ kind: 'received' })
+    await settle()
+    expect(lines()).toEqual([say('allowance.charge.received', { amount: usdbFigure(USDB(2.1)) })])
+  })
+})
+
+describe('T9 says when Start over did not go through', () => {
+  const late = recordOf(MARINA, USDB(1.5), PAST)
+  const LAPSED = () => say('allowance.received.lapsed', { amount: usdbFigure(USDB(1.5)) })
+
+  async function openLapsed(): Promise<ReactTestRenderer.ReactTestRenderer> {
+    records.mockResolvedValue({ kind: 'read', records: [late] })
+    resume.mockResolvedValue({ kind: 'read', charges: [{ record: late, outcome: { kind: 'lapsed' } }] })
+    const tree = await openCharge()
+    expect(texts(tree)).toContain(LAPSED())
+    return tree
+  }
+
+  test.each<[string, () => void]>([
+    ['was refused', () => startOver.mockResolvedValue(false)],
+    ['failed', () => startOver.mockRejectedValue(new Error('disk full'))],
+    ['could not read the record', () => records.mockRejectedValueOnce(new Error('refused'))],
+  ])('one that %s stays, keeps its actions and says so until it is asked again', async (_name, fail) => {
+    const tree = await openLapsed()
+    expect(footerTexts(tree)).not.toContain(say('store.retry'))
+    ReactTestRenderer.act(() => pressText(tree, START_OVER))
+    fail()
+    await confirm(tree)
+    expect(mockGoBack).not.toHaveBeenCalled()
+    expect(footerTexts(tree)).toContain(say('store.retry'))
+    expect(tree.root.findAllByType(FooterAnswer)).toHaveLength(1)
+    expect(texts(tree)).toContain(LAPSED())
+    expect(footerButtons(tree).map(([label]) => label)).toEqual([SEE_HISTORY, START_OVER])
+    expectFootersPadded(tree)
+
+    ReactTestRenderer.act(() => pressText(tree, START_OVER))
+    expect(texts(tree)).not.toContain(say('store.retry'))
+  })
+
+  test('the next focus reads the pair afresh and drops the line', async () => {
+    const tree = await openLapsed()
+    startOver.mockResolvedValue(false)
+    ReactTestRenderer.act(() => pressText(tree, START_OVER))
+    await confirm(tree)
+    expect(footerTexts(tree)).toContain(say('store.retry'))
+    ReactTestRenderer.act(() => mockRefocus())
+    await settle()
+    expect(texts(tree)).toContain(LAPSED())
+    expect(texts(tree)).not.toContain(say('store.retry'))
+  })
+
+  // The read that follows can find the pair free, and a charge made then has asked for no Start over.
+  test('a charge that lapses afterwards does not carry the line of the earlier one', async () => {
+    const tree = await openLapsed()
+    startOver.mockResolvedValue(false)
+    ReactTestRenderer.act(() => pressText(tree, START_OVER))
+    records.mockResolvedValueOnce({ kind: 'read', records: [late] }).mockResolvedValue({ kind: 'read', records: [] })
+    resume.mockResolvedValue({ kind: 'read', charges: [] })
+    await confirm(tree)
+    expect(texts(tree)).not.toContain(LAPSED())
+
+    runCharge.mockResolvedValue({ kind: 'lapsed', reasonKey: 'allowance.err.clock' })
+    typeAmount(tree, '2.1')
+    await tapCharge(tree)
+    await confirm(tree)
+    expect(texts(tree)).toContain(say('allowance.charge.lapsed'))
+    expect(texts(tree)).not.toContain(say('store.retry'))
+  })
+
+  test('the pair keeps its words and offers no Charge while it is read again', async () => {
+    const tree = await openLapsed()
+    startOver.mockResolvedValue(false)
+    resume.mockReturnValue(new Promise(() => {}))
+    ReactTestRenderer.act(() => pressText(tree, START_OVER))
+    await confirm(tree)
+    expect(resume).toHaveBeenCalledTimes(2)
+    expect(texts(tree)).toEqual(expect.arrayContaining([LAPSED(), say('store.retry'), START_OVER]))
+    expect(chargeButton(tree)).toBeUndefined()
+    await settle(ALLOWANCE_SYNC_WAIT_MS)
+  })
+
+  // The operator already answered past the deadline, which no later silence takes back.
+  test.each<[string, () => void]>([
+    ['fails', () => resume.mockRejectedValue(new Error('offline'))],
+    ['never answers', () => resume.mockReturnValue(new Promise(() => {}))],
+    ['hears nothing from the operator', () => resume.mockResolvedValue({ kind: 'read', charges: [{ record: late, outcome: { kind: 'checking' } }] })],
+  ])('a resume that %s after it leaves the pair lapsed, with the line and its actions', async (_name, silence) => {
+    const tree = await openLapsed()
+    startOver.mockResolvedValue(false)
+    silence()
+    ReactTestRenderer.act(() => pressText(tree, START_OVER))
+    await confirm(tree)
+    await settle(ALLOWANCE_SYNC_WAIT_MS)
+    expect(resume).toHaveBeenCalledTimes(2)
+    expect(texts(tree)).toContain(LAPSED())
+    expect(footerTexts(tree)).toContain(say('store.retry'))
+    expect(footerButtons(tree).map(([label]) => label)).toEqual([SEE_HISTORY, START_OVER])
+
+    // The next one asked finds the same record and can still take it.
+    startOver.mockResolvedValue(true)
+    ReactTestRenderer.act(() => pressText(tree, START_OVER))
+    await confirm(tree)
+    expect(startOver).toHaveBeenLastCalledWith('wallet-a', late)
+    expect(mockGoBack).toHaveBeenCalledTimes(1)
+  })
+
+  // Start over on a charge that ended could charge twice, so an answer always replaces the earlier one.
+  test.each<PullOutcome>([{ kind: 'received' }, { kind: 'notCharged' }, { kind: 'refused', key: 'allowance.charge.invalid' }])(
+    'a charge that ended as $kind with its record still on disk offers no Start over',
+    async outcome => {
+      const tree = await openLapsed()
+      startOver.mockResolvedValue(false)
+      resume.mockResolvedValue({ kind: 'read', charges: [{ record: late, outcome }] })
+      ReactTestRenderer.act(() => pressText(tree, START_OVER))
+      await confirm(tree)
+      expect(texts(tree)).not.toContain(LAPSED())
+      expect(texts(tree)).not.toContain(START_OVER)
+      expect(canCharge(tree)).toBe(false)
+    },
+  )
+
+  test('another record of the pair was never answered past its deadline, so it stays in doubt', async () => {
+    const tree = await openLapsed()
+    startOver.mockResolvedValue(false)
+    resume.mockRejectedValue(new Error('offline'))
+    ReactTestRenderer.act(() => pressText(tree, START_OVER))
+    const other = recordOf(MARINA, USDB(1.5), PAST + 1n)
+    records.mockResolvedValue({ kind: 'read', records: [other] })
+    await confirm(tree)
+    expect(texts(tree)).toContain(say('allowance.received.inDoubt', { amount: usdbFigure(USDB(1.5)) }))
+    expect(texts(tree)).not.toContain(START_OVER)
+  })
+
+  test('the next focus with no answer reads the pair as in doubt again', async () => {
+    const tree = await openLapsed()
+    startOver.mockResolvedValue(false)
+    resume.mockRejectedValue(new Error('offline'))
+    ReactTestRenderer.act(() => pressText(tree, START_OVER))
+    await confirm(tree)
+    expect(texts(tree)).toContain(LAPSED())
+    ReactTestRenderer.act(() => mockRefocus())
+    await settle()
+    expect(texts(tree)).toContain(say('allowance.received.inDoubt', { amount: usdbFigure(USDB(1.5)) }))
+    expect(texts(tree)).not.toContain(START_OVER)
+  })
+
+  test('one that went through goes back once and says nothing', async () => {
+    const tree = await openLapsed()
+    ReactTestRenderer.act(() => pressText(tree, START_OVER))
+    await confirm(tree)
+    expect(startOver).toHaveBeenCalledWith('wallet-a', late)
+    expect(mockGoBack).toHaveBeenCalledTimes(1)
+    expect(texts(tree)).not.toContain(say('store.retry'))
+  })
+
+  test('a record already gone has nothing to take, and goes back', async () => {
+    const tree = await openLapsed()
+    records.mockResolvedValue({ kind: 'read', records: [] })
+    ReactTestRenderer.act(() => pressText(tree, START_OVER))
+    await confirm(tree)
+    expect(startOver).not.toHaveBeenCalled()
+    expect(mockGoBack).toHaveBeenCalledTimes(1)
+  })
+
+  test('a torn file that could not be set aside keeps the screen and says so', async () => {
+    records.mockResolvedValue({ kind: 'torn' })
+    startOver.mockResolvedValue(false)
+    const tree = await openCharge()
+    ReactTestRenderer.act(() => pressText(tree, START_OVER))
+    await confirm(tree)
+    expect(mockGoBack).not.toHaveBeenCalled()
+    expect(footerTexts(tree)).toContain(say('store.retry'))
+    expect(texts(tree)).toEqual(expect.arrayContaining([UNREADABLE, SEE_HISTORY, START_OVER]))
+  })
+
+  // The charge's own screen draws its footer apart from the form's.
+  test('one asked after a charge lapsed here says so above its actions', async () => {
+    const tree = await chargeWith({ kind: 'lapsed', reasonKey: 'allowance.err.clock' })
+    records.mockResolvedValue({ kind: 'read', records: [recordOf(MARINA, USDB(2.1), PAST)] })
+    startOver.mockResolvedValue(false)
+    ReactTestRenderer.act(() => pressText(tree, START_OVER))
+    await confirm(tree)
+    expect(mockGoBack).not.toHaveBeenCalled()
+    const drawn = footerTexts(tree)
+    expect(drawn).toEqual(expect.arrayContaining([say('store.retry'), SEE_HISTORY, START_OVER]))
+    expect(drawn.indexOf(say('store.retry'))).toBeLessThan(drawn.indexOf(SEE_HISTORY))
+    expect(texts(tree)).toContain(say('allowance.charge.lapsed'))
+
+    ReactTestRenderer.act(() => pressText(tree, START_OVER))
+    expect(texts(tree)).not.toContain(say('store.retry'))
   })
 })
 
