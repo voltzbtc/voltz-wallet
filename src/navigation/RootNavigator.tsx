@@ -171,6 +171,10 @@ export type RootStackParamList = {
 
 const Stack = createNativeStackNavigator<RootStackParamList>()
 
+// How far from the edge a finger may be when iOS takes its drag for the swipe back. The system asks once the
+// finger has moved about 10pt, so a drag that starts on the chart, 40pt in, is already past it.
+const EDGE_SWIPE = 48
+
 // Adding a wallet would bring another wallet into the decoy session, so only the full session opens it.
 export const AddWalletRoute = fullSessionOnly(AddWalletScreen)
 
@@ -404,8 +408,9 @@ export function RootNavigator(): React.JSX.Element {
     headerBackButtonDisplayMode: 'minimal' as const,
   }
   // For a screen that reads a sideways drag. From iOS 26 the swipe back starts anywhere on the screen by
-  // default and wins the drag from JS, so there it is held to the edge, as it is on iOS 18.
-  const sidewaysDragOptions = { ...pushedScreenOptions, fullScreenGestureEnabled: false }
+  // default and wins the drag from JS, so there it may start only beside the edge. Never
+  // `fullScreenGestureEnabled: false`, which on the iOS 26 simulator leaves no swipe back, the edge's included.
+  const sidewaysDragOptions = { ...pushedScreenOptions, gestureResponseDistance: { end: EDGE_SWIPE } }
 
   return (
     <>

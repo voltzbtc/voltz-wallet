@@ -105,9 +105,13 @@ test('the title follows the system text size, and keeps its words whole when it 
 // gesture takes a left to right drag before JS hears it. The chart is read and the photo is placed by one.
 test('a screen that reads a sideways drag keeps the swipe back to the edge, and no other does', async () => {
   await titles()
-  const edgeOnly = [...mockOptions].filter(([, options]) => options.fullScreenGestureEnabled === false)
-  expect(edgeOnly.map(([name]) => name)).toEqual(['AssetDetail', 'AdjustWalletPhoto'])
-  for (const [, options] of edgeOnly) {
-    expect(options.gestureEnabled).toBeUndefined()
+  const edgeOnly = [...mockOptions].filter(([, options]) => options.gestureResponseDistance !== undefined)
+  expect(edgeOnly.map(([name, options]) => [name, options.gestureResponseDistance])).toEqual([
+    ['AssetDetail', { end: 48 }],
+    ['AdjustWalletPhoto', { end: 48 }],
+  ])
+  // Either of these off takes the swipe away on iOS 26, from the edge as well.
+  for (const [name, options] of mockOptions) {
+    expect([name, options.fullScreenGestureEnabled, options.gestureEnabled]).toEqual([name, undefined, undefined])
   }
 })
