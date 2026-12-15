@@ -36,9 +36,9 @@ internal object SecureWindow {
   private const val RELEASE_HOLD_MS = 300L
 
   // From Android 14 the attributes cross to the window manager in a one-way call (ViewRootImpl's
-  // relayoutAsync), and Android 13 has a like path (updateLayout), so the first frame of a secret could
-  // be presented just before the flag holds. A secret that arrives in an open window is drawn only once
-  // the flag has been set this long, about six frames at 60 Hz.
+  // relayoutAsync), so the first frame of a secret could be presented just before the flag holds. A
+  // secret that arrives in an open window is drawn only once the flag has been set this long, about six
+  // frames at 60 Hz. Nothing answers that the flag holds, so the wait is a time and not a signal.
   private const val SETTLE_MS = 100L
 
   private val main = Handler(Looper.getMainLooper())

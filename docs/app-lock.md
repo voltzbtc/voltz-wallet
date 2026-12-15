@@ -18,6 +18,9 @@ JS runs:
 - **Android**: `MainActivity.onPause`, before `super.onPause`, calls `PrivacyCover`, which stamps the
   leave and adds a decor-view child and a full-screen `Dialog` with `FLAG_SECURE`, shown after any open
   Dialog. A decor child alone sits under React Native Modals, which are Dialog windows of their own.
+  The pause also secures the app's own window, before the cover and whatever the activity on top is
+  (`SecureWindow.kt`), and the PIN the return may ask is a `SecretScreen`, so no screenshot shows either
+  ([traps.md](traps.md), 10).
 
 The cover is the app's background with the Voltz mark at the size the app draws its logo. It takes
 every touch and Back, closes the keyboard (a window above it that would come back with what was being
