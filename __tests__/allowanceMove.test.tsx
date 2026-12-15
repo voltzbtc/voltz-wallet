@@ -249,6 +249,24 @@ describe('T6 answers', () => {
     expect(onHistory).toHaveBeenCalled()
   })
 
+  test.each([
+    ['add', 'allowance.move.add'],
+    ['back', 'allowance.move.back'],
+  ] as const)('a %s that never answers ends as unknown with History once the wait passes, never sent again', async (direction, key) => {
+    const send = direction === 'add' ? add : back
+    send.mockReturnValue(new Promise(() => {}))
+    const tree = await open(direction)
+    type(tree, '5')
+    await press(tree, key)
+    expect(texts(tree)).not.toContain(t('allowance.move.unknown'))
+    await settle(30_000)
+    expect(texts(tree)).toContain(t('allowance.move.unknown'))
+    expect(button(tree, key)).toBeUndefined()
+    expect(button(tree, 'batch.seeHistory')).toBeDefined()
+    await settle(60_000)
+    expect(send).toHaveBeenCalledTimes(1)
+  })
+
   test('a refusal before the send says nothing moved, and the button can go again', async () => {
     add.mockRejectedValueOnce(new Error('insufficient funds'))
     const tree = await open('add')

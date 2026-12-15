@@ -11,6 +11,7 @@ import {
   sdkWords,
   walletErrorKey,
 } from './errors'
+import { answerWithin } from './answerWithin'
 import { leastElapsed, type BootClock, type Spend } from './streetLimit'
 import { toBaseUnitsExact } from './sparkConvert'
 import { USDB } from './tokens'
@@ -848,6 +849,24 @@ export type CreateAnswer =
 
 // The status sparkAddToAllowance or sparkMoveFromAllowance returned, or what it threw.
 export type TransferAnswer = { status: 'complete' | 'pending' | 'failed' } | { error: unknown }
+
+// The send's answer, or an unknown outcome once `ms` pass without one. A token transfer has no idempotency
+// key, so a send that never answers may still land: it ends as unknown, like a thrown unknown, and is never
+// sent again. The send itself keeps running, and its late answer goes nowhere.
+export async function transferWithin(
+  send: Promise<'complete' | 'pending' | 'failed'>,
+  leg: 'add' | 'move',
+  ms: number,
+): Promise<TransferAnswer> {
+  const answer = await answerWithin<TransferAnswer>(
+    send.then(
+      status => ({ status }),
+      (error: unknown) => ({ error }),
+    ),
+    ms,
+  )
+  return answer ?? { error: new AllowanceTransferUnknown(leg, null) }
+}
 
 // The review's run after Autorizar (T4). `refused` said nothing was authorized and lets Autorizar go
 // again; `checking` re-reads the list after a create with no answer; `done` carries how the top-up went.

@@ -31,12 +31,12 @@ import {
   shortAddress,
   startAuthorize,
   topUpOffer,
+  transferWithin,
   type Account2Answer,
   type AllowanceBalance,
   type CreateAnswer,
   type ListedAllowances,
   type ReviewRun,
-  type TransferAnswer,
 } from '../wallet/allowance'
 import { draftFromParam, usdbFigure, viewToParam } from '../wallet/allowanceFormat'
 import { setAllowanceName } from '../wallet/allowanceStore'
@@ -186,12 +186,8 @@ export function AllowanceReviewScreen(): React.JSX.Element {
         move(next)
       }
       if (next.step === 'toppingUp') {
-        let transfer: TransferAnswer
-        try {
-          transfer = { status: await sparkAddToAllowance(walletId, next.amount) }
-        } catch (error) {
-          transfer = { error }
-        }
+        // Capped like the create, so an add that never answers ends as doneTopUpUnknown and the name is kept.
+        const transfer = await transferWithin(sparkAddToAllowance(walletId, next.amount), 'add', ALLOWANCE_SYNC_WAIT_MS)
         next = afterTopUp(next, transfer)
         move(next)
       }

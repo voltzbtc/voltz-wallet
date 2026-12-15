@@ -274,6 +274,20 @@ describe('Autorizar', () => {
     await authorize(tree)
     expect(texts(tree)).toContain(t('allowance.review.doneTopUpUnknown'))
   })
+
+  test('a top-up that never answers ends as unknown once the wait passes, is not sent again, and keeps the name', async () => {
+    add.mockReturnValue(new Promise(() => {}))
+    const tree = await render()
+    await authorize(tree)
+    expect(add).toHaveBeenCalledTimes(1)
+    expect(texts(tree)).not.toContain(t('allowance.review.doneTopUpUnknown'))
+    await settle(30_000)
+    expect(texts(tree)).toContain(t('allowance.review.doneTopUpUnknown'))
+    await settle(60_000)
+    expect(add).toHaveBeenCalledTimes(1)
+    const stored = await readAllowanceStore('wallet-a')
+    expect(stored.kind === 'present' && stored.record.names.get('new-1')).toBe('Aluguel')
+  })
 })
 
 describe('a create that never answered (D-b)', () => {

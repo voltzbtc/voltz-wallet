@@ -70,6 +70,7 @@ const SITES: Record<string, { uses: number; on: 'button' | 'fill' | 'self' }> = 
   'src/screens/SendSpark.tsx': { uses: 1, on: 'button' },
   'src/screens/BatchScreen.tsx': { uses: 1, on: 'button' },
   'src/screens/RefundDepositScreen.tsx': { uses: 1, on: 'button' },
+  'src/screens/AllowanceReviewScreen.tsx': { uses: 1, on: 'button' },
   'src/screens/EmergencyExitScreen.tsx': { uses: 2, on: 'button' },
   'src/screens/StreetProtectionScreen.tsx': { uses: 1, on: 'button' },
   'src/components/CheckBox.tsx': { uses: 1, on: 'fill' },

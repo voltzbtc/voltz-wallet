@@ -20,14 +20,15 @@ import {
   moveSourceOf,
   parseAllowanceAmount,
   startMove,
+  transferWithin,
   type MoveDirection,
   type MoveRun,
   type MoveSource,
-  type TransferAnswer,
 } from '../wallet/allowance'
 import { usdbFigure } from '../wallet/allowanceFormat'
 import { formatBaseUnitsExact } from '../wallet/sparkConvert'
 import {
+  ALLOWANCE_SYNC_WAIT_MS,
   sparkAddToAllowance,
   sparkAllowanceBalance,
   sparkConnectedWalletId,
@@ -119,14 +120,12 @@ export function AllowanceMoveSheet({ walletId, direction, onClose, onMoved, onHi
     }
     const mine = session.current
     setRunBoth(started)
-    let answer: TransferAnswer
-    try {
-      const status =
-        shown === 'add' ? await sparkAddToAllowance(walletId, amount) : await sparkMoveFromAllowance(walletId, amount)
-      answer = { status }
-    } catch (thrown) {
-      answer = { error: thrown }
-    }
+    // A send that never answers ends as move.unknown with History, never as a sheet stuck on Movendo.
+    const answer = await transferWithin(
+      shown === 'add' ? sparkAddToAllowance(walletId, amount) : sparkMoveFromAllowance(walletId, amount),
+      shown === 'add' ? 'add' : 'move',
+      ALLOWANCE_SYNC_WAIT_MS,
+    )
     if (session.current !== mine) {
       return
     }
