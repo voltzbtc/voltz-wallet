@@ -74,12 +74,15 @@ type Props = {
 // Back with the keyboard up hides the keyboard and keeps the sheet. Android hands that press to the
 // Modal's `onRequestClose` as well as to the keyboard, and closing there drops whatever was typed.
 // The keyboard either still reports itself visible when the press arrives, or has just hidden, so a
-// press within KEYBOARD_BACK_MS of the keyboard hiding is taken as the one that hid it.
+// press within KEYBOARD_BACK_MS of the keyboard hiding is taken as the one that hid it. The window runs
+// on the steady clock of this process, since a change of the phone's time inside it would otherwise
+// keep the sheet from closing or close it with the press that only hid the keyboard.
 //
 // `style` wins over everything here except padding. `styles.sheet` writes `paddingHorizontal`, the
 // handle carries the top padding and the array writes `paddingBottom`, and Yoga resolves those over a
 // caller's `padding` shorthand by specificity rather than by array order.
 const KEYBOARD_BACK_MS = 500
+const steadyNow = (): number => performance.now()
 // How far down, or how fast, a release of the grabber has to be to close the sheet.
 const CLOSE_DRAG = 80
 const CLOSE_SPEED = 1
@@ -99,7 +102,7 @@ export function Sheet({
 }: Props): React.JSX.Element {
   const styles = useStyles()
   const insets = useSafeAreaInsets()
-  const keyboardHidAt = useRef(0)
+  const keyboardHidAt = useRef<number | null>(null)
   // The keyboard's top edge while it is up in a sheet with a field, and null while it is down.
   const [keyboardTop, setKeyboardTop] = useState<number | null>(null)
   const reduced = useReduceMotion()
@@ -155,7 +158,7 @@ export function Sheet({
       return
     }
     const sub = Keyboard.addListener('keyboardDidHide', () => {
-      keyboardHidAt.current = Date.now()
+      keyboardHidAt.current = steadyNow()
     })
     return () => sub.remove()
   }, [visible])
@@ -202,7 +205,7 @@ export function Sheet({
       Keyboard.dismiss()
       return
     }
-    if (Date.now() - keyboardHidAt.current < KEYBOARD_BACK_MS) {
+    if (keyboardHidAt.current !== null && steadyNow() - keyboardHidAt.current < KEYBOARD_BACK_MS) {
       return
     }
     onClose()
