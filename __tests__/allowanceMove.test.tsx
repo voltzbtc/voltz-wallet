@@ -251,6 +251,7 @@ describe('T6 answers', () => {
     expect(add).not.toHaveBeenCalled()
     expect(texts(tree)).toContain(t('allowance.move.backDone', { amount: figure(USDB(5)) }))
     expect(onMoved).toHaveBeenCalledTimes(1)
+    expect(button(tree, 'common.close').props.variant).toBe('primary')
     ReactTestRenderer.act(() => button(tree, 'common.close').props.onPress())
     expect(onClose).toHaveBeenCalled()
   })
@@ -265,7 +266,7 @@ describe('T6 answers', () => {
     expect(texts(tree)).not.toContain(t('allowance.move.addedDone', { amount: figure(USDB(5)) }))
     expect(button(tree, 'allowance.move.add')).toBeUndefined()
     expect(button(tree, 'batch.seeHistory')).toBeUndefined()
-    expect(button(tree, 'common.close')).toBeDefined()
+    expect(button(tree, 'common.close')?.props.variant).toBe('secondary')
   })
 
   test.each([

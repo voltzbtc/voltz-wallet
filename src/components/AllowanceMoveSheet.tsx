@@ -274,7 +274,12 @@ export function AllowanceMoveSheet({ walletId, direction, onClose, onMoved, onHi
         {ended ? (
           <View style={styles.actions}>
             {sheet.history && <GradientButton label={t('batch.seeHistory')} variant="secondary" onPress={onHistory} />}
-            <GradientButton label={t('common.close')} onPress={onClose} />
+            {/* A leg still on its way has no outcome to confirm, so Fechar is the secondary (C7f). */}
+            <GradientButton
+              label={t('common.close')}
+              variant={outcome === 'pending' ? 'secondary' : 'primary'}
+              onPress={onClose}
+            />
           </View>
         ) : (
           <GradientButton
