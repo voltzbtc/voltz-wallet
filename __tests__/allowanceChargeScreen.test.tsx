@@ -554,6 +554,24 @@ describe('T9 opens Charge only after its own resume answered (D-l)', () => {
     expect(canCharge(tree)).toBe(true)
   })
 
+  // The answer may never come, so the record decides once the cap passes: none opens Charge, one on disk
+  // stays in doubt.
+  test('a resume with no answer by the cap counts as none, and the record decides', async () => {
+    resume.mockReturnValue(new Promise(() => {}))
+    const free = await openCharge()
+    typeAmount(free, '2.1')
+    expect(canCharge(free)).toBe(false)
+    await settle(ALLOWANCE_SYNC_WAIT_MS)
+    expect(canCharge(free)).toBe(true)
+
+    records.mockResolvedValue({ kind: 'read', records: [MARINA_RECORD] })
+    const held = await openCharge()
+    typeAmount(held, '2.1')
+    await settle(ALLOWANCE_SYNC_WAIT_MS)
+    expect(texts(held)).toContain(say('allowance.received.inDoubt', { amount: usdbFigure(USDB(1.5)) }))
+    expect(canCharge(held)).toBe(false)
+  })
+
   test('a resume that refuses has answered too', async () => {
     resume.mockRejectedValue(new ChargeInDoubt('busy'))
     const tree = await openCharge()

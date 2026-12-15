@@ -140,18 +140,23 @@ export function AllowanceChargeScreen(): React.JSX.Element {
   }, [])
 
   // Each focus runs this wallet's resume, then reads the pair's record and the exit hold. A resume that
-  // answers this pair while the screen says it is checking updates what it says.
+  // answers this pair while the screen says it is checking updates what it says. A resume with no answer
+  // by the cap counts as none, so the record decides and a pair on disk stays in doubt; the call keeps
+  // running and the next focus reads its answer.
   const check = useCallback(
     function again(wallet: string) {
       const seq = ++checkSeq.current
       setGate({ kind: 'checking' })
       const hold = exitHoldOnSend(sparkConnectedWalletId()).catch((): SendHold => 'unread')
-      const resumed = resumeCharges(wallet).then(
-        answer =>
-          answer.kind === 'read'
-            ? (answer.charges.find(charge => samePair(charge.record.response, pairRef.current))?.outcome ?? null)
-            : null,
-        (): PullOutcome | null => null,
+      const resumed = answerWithin(
+        resumeCharges(wallet).then(
+          answer =>
+            answer.kind === 'read'
+              ? (answer.charges.find(charge => samePair(charge.record.response, pairRef.current))?.outcome ?? null)
+              : null,
+          (): PullOutcome | null => null,
+        ),
+        ALLOWANCE_SYNC_WAIT_MS,
       )
       resumed.then(async outcome => {
         let record: PairRecordState = 'none'
