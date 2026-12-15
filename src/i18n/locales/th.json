@@ -1791,7 +1791,7 @@
     },
     "tab": {
       "granted": "คุณอนุญาต",
-      "received": "อนุญาตคุณ"
+      "received": "ผู้ที่อนุญาตคุณ"
     },
     "received": {
       "limits": "ครั้งละไม่เกิน {{per}} · เหลือ {{remaining}}",
