@@ -6,6 +6,7 @@ import RNFS from 'react-native-fs'
 import i18n from '../src/i18n'
 import { AllowanceDetailScreen } from '../src/screens/AllowanceDetailScreen'
 import { ChunkedAddress } from '../src/components/ChunkedAddress'
+import { ScreenTitle } from '../src/components/ScreenTitle'
 import { UnderLock } from '../src/components/UnderLock'
 import { SparkConnectSuperseded, sparkListGranted, sparkRevokeAllowance } from '../src/wallet/spark'
 import { readAllowanceStore } from '../src/wallet/allowanceStore'
@@ -581,6 +582,8 @@ test('a registry that does not answer reads no list, offers no cancel and saves 
 test('a rename is kept on the device and names the screen', async () => {
   const tree = render()
   await settle()
+  // Unnamed, the title is the shortened address, which may break across lines; a name is words.
+  expect(tree.root.findByType(ScreenTitle).props).toMatchObject({ title: shortAddress(SPENDER), identifier: true })
   ReactTestRenderer.act(() => pressText(tree, 'Rename'))
   const input = tree.root.findAllByType(TextInput)[0]
   ReactTestRenderer.act(() => input.props.onChangeText('  Gym  '))
@@ -589,4 +592,5 @@ test('a rename is kept on the device and names the screen', async () => {
   const read = await readAllowanceStore('wallet-a')
   expect(read.kind === 'present' && read.record.names.get('allowance-1')).toBe('Gym')
   expect(texts(tree)[0]).toBe('Gym')
+  expect(tree.root.findByType(ScreenTitle).props.identifier).toBe(false)
 })

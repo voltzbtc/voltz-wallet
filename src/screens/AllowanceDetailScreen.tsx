@@ -279,7 +279,7 @@ export function AllowanceDetailScreen(): React.JSX.Element {
 
   return (
     <Screen scroll layout="padded">
-      <ScreenTitle title={shownName} />
+      <ScreenTitle title={shownName} identifier={!name} />
       <View style={styles.body}>
         {state === 'failed' || state === 'notConfirmed' ? (
           <ErrorBox message={t(key ?? 'allowance.cancel.failed')} />

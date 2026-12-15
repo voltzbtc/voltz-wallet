@@ -159,6 +159,8 @@ describe('T6 reads where the dollars come from', () => {
   test("adding reads the wallet's own dollars", async () => {
     const tree = await open('add')
     expect(texts(tree)).toContain(t('allowance.move.addTitle'))
+    const title = tree.root.find(node => node.type === Txt && node.props.role === 'title')
+    expect(title.props.wholeWords).toBe(true)
     expect(texts(tree)).toContain(t('allowance.move.available', { amount: figure(USDB(50)) }))
   })
 

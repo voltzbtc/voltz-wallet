@@ -189,7 +189,7 @@ export function AllowanceMoveSheet({ walletId, direction, onClose, onMoved, onHi
   return (
     <Sheet visible={direction !== null} onClose={onClose} closeLabel={t('common.close')} keyboard>
       <View style={styles.body}>
-        <Txt role="title">{t(shown === 'add' ? 'allowance.move.addTitle' : 'allowance.move.backTitle')}</Txt>
+        <Txt role="title" wholeWords unspacedWraps>{t(shown === 'add' ? 'allowance.move.addTitle' : 'allowance.move.backTitle')}</Txt>
         <Txt role="caption" tone="muted">
           {t(shown === 'add' ? 'allowance.move.addNote' : 'allowance.move.backNote')}
         </Txt>
