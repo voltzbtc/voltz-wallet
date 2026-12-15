@@ -230,6 +230,33 @@ describe('a question that changes in the same sheet', () => {
     expect(ended.onConfirm).toHaveBeenCalledTimes(1)
   })
 
+  // Fake timers move the steady clock with advanceTimersByTime, while setSystemTime moves only the
+  // wall clock, as a change of the phone's time does.
+  test('a wall clock set back inside the window does not hold the confirm past 500 ms', async () => {
+    const next = request()
+    const onClose = jest.fn()
+    const tree = await leadingTo(next, onClose)
+
+    await press(tree, 'Remove anyway')
+    jest.setSystemTime(Date.now() - 3_600_000)
+    await wait(500)
+    await press(tree, 'Remove')
+    expect(next.onConfirm).toHaveBeenCalledTimes(1)
+  })
+
+  test('a wall clock set forward inside the window does not let the second tap through', async () => {
+    const next = request()
+    const onClose = jest.fn()
+    const tree = await leadingTo(next, onClose)
+
+    await press(tree, 'Remove anyway')
+    await wait(100)
+    jest.setSystemTime(Date.now() + 3_600_000)
+    await press(tree, 'Remove')
+    expect(next.onConfirm).not.toHaveBeenCalled()
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
   test('Cancel right after a swap closes the sheet', async () => {
     const next = request()
     const onClose = jest.fn()

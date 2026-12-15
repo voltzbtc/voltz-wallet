@@ -551,6 +551,32 @@ describe('a late answer', () => {
     expect(asking()).toBeNull()
   })
 
+  // Every warning carries a paragraph: a note that names neither an active authorization nor a balance
+  // reads as one that could not be checked, never as an empty sheet.
+  test('a note with nothing to name says nothing could be checked', async () => {
+    const answers = heldNotes()
+
+    await openFromList()
+    await ReactTestRenderer.act(async () => answers[0]({ kind: 'warn', active: false, balance: null }))
+    await settle()
+
+    isWarning(i18n.t('allowance.remove.unchecked'))
+    expect(handed()).toEqual(['pending', 'warning'])
+  })
+
+  test('leaving the screen while the read is in flight leaves no timer behind', async () => {
+    heldNotes()
+    fakeClock()
+
+    await openFromList()
+    isWarning(undefined)
+    // The one timer is the warning's own wait, so the count proves it was set before it proves it cleared.
+    expect(jest.getTimerCount()).toBe(1)
+    await ReactTestRenderer.act(async () => tree.unmount())
+
+    expect(jest.getTimerCount()).toBe(0)
+  })
+
   test('reopening reads again, and only the new read lands', async () => {
     const answers = heldNotes()
 

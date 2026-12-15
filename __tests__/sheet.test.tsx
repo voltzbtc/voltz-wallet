@@ -257,7 +257,8 @@ describe('back with the keyboard up', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
-  it('takes a back that arrives just after the keyboard hid as the press that hid it', () => {
+  // The keyboard's hide listener, caught as the sheet adds it.
+  function catchHide(): () => (() => void) | undefined {
     let hid: (() => void) | undefined
     const addListener = Keyboard.addListener.bind(Keyboard)
     jest.spyOn(Keyboard, 'addListener').mockImplementation(((event: string, listener: () => void) => {
@@ -266,17 +267,42 @@ describe('back with the keyboard up', () => {
       }
       return addListener(event as never, listener as never)
     }) as never)
-    jest.spyOn(Keyboard, 'isVisible').mockReturnValue(false)
-    const now = jest.spyOn(Date, 'now').mockReturnValue(10_000)
-    const { onClose, back } = closable()
-    expect(hid).toBeDefined()
+    return () => hid
+  }
 
-    hid!()
+  it('takes a back that arrives just after the keyboard hid as the press that hid it', () => {
+    const hid = catchHide()
+    jest.spyOn(Keyboard, 'isVisible').mockReturnValue(false)
+    const now = jest.spyOn(performance, 'now').mockReturnValue(10_000)
+    const { onClose, back } = closable()
+    expect(hid()).toBeDefined()
+
+    hid()!()
     now.mockReturnValue(10_100)
     back()
     expect(onClose).not.toHaveBeenCalled()
 
     now.mockReturnValue(11_000)
+    back()
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  // A change of the phone's time moves the wall clock and leaves the steady one where it was.
+  it('times that window on the steady clock, whatever the wall clock does inside it', () => {
+    const hid = catchHide()
+    jest.spyOn(Keyboard, 'isVisible').mockReturnValue(false)
+    const steady = jest.spyOn(performance, 'now').mockReturnValue(10_000)
+    const wall = jest.spyOn(Date, 'now').mockReturnValue(50_000_000)
+    const { onClose, back } = closable()
+
+    hid()!()
+    steady.mockReturnValue(10_100)
+    wall.mockReturnValue(50_000_000 + 3_600_000)
+    back()
+    expect(onClose).not.toHaveBeenCalled()
+
+    steady.mockReturnValue(11_000)
+    wall.mockReturnValue(50_000_000 - 3_600_000)
     back()
     expect(onClose).toHaveBeenCalledTimes(1)
   })
