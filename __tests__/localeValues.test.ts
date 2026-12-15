@@ -4,8 +4,10 @@ import ts from 'typescript'
 import en from '../src/i18n/locales/en-US.json'
 
 // A text whose value is not handed over shows its raw placeholder, "Use {{domain}} for now", and neither
-// the type check nor i18next says a word. Every call of `t` that names its key is read here against what
-// the string asks for. Calls with a key built at runtime, or with values not written in place, are not.
+// the type check nor i18next says a word. Every call of `t` whose key is a string literal, or a condition
+// choosing between two (each branch read on its own), or either behind `as`, is read here against what the
+// string asks for, with the values written in place as an object literal. Not read: a key built at
+// runtime, values held in a variable or spread, and a wrapper around `t`.
 
 const ROOT = path.join(__dirname, '..', 'src')
 
@@ -36,17 +38,34 @@ function given(node: ts.Expression | undefined): string[] | null {
   return node.properties.flatMap(p => (p.name ? [p.name.getText().replace(/['"]/g, '')] : []))
 }
 
+// The literal keys a call's first argument can be: the string, either branch of a condition, through `as`
+// and parentheses.
+function keysOf(node: ts.Expression): string[] {
+  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
+    return [node.text]
+  }
+  if (ts.isAsExpression(node) || ts.isParenthesizedExpression(node) || ts.isNonNullExpression(node)) {
+    return keysOf(node.expression)
+  }
+  if (ts.isConditionalExpression(node)) {
+    return [...keysOf(node.whenTrue), ...keysOf(node.whenFalse)]
+  }
+  return []
+}
+
 function read(name: string, source: string): { calls: number; missing: string[] } {
-  const file = ts.createSourceFile(name, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
+  // A `.tsx` parse reads `f<T>(x)` as JSX, so only a `.tsx` file is parsed as one.
+  const kind = name.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS
+  const file = ts.createSourceFile(name, source, ts.ScriptTarget.Latest, true, kind)
   const found = { calls: 0, missing: [] as string[] }
   const visit = (node: ts.Node): void => {
     if (ts.isCallExpression(node) && /^(i18n\.)?t$/.test(node.expression.getText())) {
       const [key, values] = node.arguments
-      if (key && ts.isStringLiteral(key)) {
+      for (const text of key ? keysOf(key) : []) {
         found.calls += 1
         const has = given(values)
-        const lacks = has ? asked(key.text).filter(value => !has.includes(value)) : []
-        found.missing.push(...lacks.map(value => `${name} ${key.text} without ${value}`))
+        const lacks = has ? asked(text).filter(value => !has.includes(value)) : []
+        found.missing.push(...lacks.map(value => `${name} ${text} without ${value}`))
       }
     }
     ts.forEachChild(node, visit)
@@ -62,6 +81,13 @@ test('the reading sees a value left out, with other values given or none', () =>
   expect(missing("t('domain.useSharedTitle', { domain })")).toEqual([])
   expect(missing("t('domain.useSharedTitle', { domain: shared })")).toEqual([])
   expect(missing("t('common.cancel')")).toEqual([])
+  const without = ['a.tsx domain.useSharedTitle without domain']
+  expect(missing("t(ok ? 'domain.useSharedTitle' : 'common.cancel')")).toEqual(without)
+  expect(missing("t(ok ? 'common.cancel' : 'domain.useSharedTitle', { name })")).toEqual(without)
+  expect(missing("t(ok ? 'common.cancel' : 'domain.useSharedTitle', { domain })")).toEqual([])
+  expect(missing("t('domain.useSharedTitle' as const)")).toEqual(without)
+  expect(missing("t(`domain.${x}`)")).toEqual([])
+  expect(read('a.ts', "const f = <T>(x: T) => x; t('domain.useSharedTitle')").missing).toEqual(without.map(w => w.replace('a.tsx', 'a.ts')))
 })
 
 test('every text gets the values its string asks for', () => {

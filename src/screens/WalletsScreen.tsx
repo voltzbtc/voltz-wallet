@@ -227,8 +227,9 @@ export function WalletsScreen(): React.JSX.Element {
     const label = editing ? t('home.done') : t('wallets.edit')
     const toggle = () => setEditing(e => !e)
     // On iOS it is the system's own bar button, which keeps its size and shows its word large on a long
-    // press at the largest text sizes. A view of ours in the bar gets no such preview, whatever
-    // accessibility props it carries. React Navigation calls the option unstable and Android ignores it.
+    // press at the largest text sizes. A view the app draws in the bar gets no such preview: one carrying
+    // accessibilityShowsLargeContentViewer showed none on iOS 26.
+    // React Navigation calls the option unstable and Android ignores it.
     navigation.setOptions(
       Platform.OS === 'ios'
         ? {

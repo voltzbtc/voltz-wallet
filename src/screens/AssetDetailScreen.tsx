@@ -59,6 +59,7 @@ import { TransactionDetailSheet } from '../components/TransactionDetailSheet'
 import type { RootStackParamList } from '../navigation/RootNavigator'
 import { dividerTop, font, radius, rhythm, space, touch } from '../theme'
 import { Screen } from '../components/Screen'
+import { Regroup } from '../components/Regroup'
 import { Row } from '../components/Row'
 import { Txt } from '../components/Txt'
 import { Touch } from '../components/Touch'
@@ -325,15 +326,16 @@ export function AssetDetailScreen(): React.JSX.Element {
           </View>
         )}
 
-        <Row gap="sm" style={[styles.actions, styles.block]}>
-          <View style={styles.pill}>
+        <Regroup style={[styles.actions, styles.block, !sideBySide && styles.actionsStacked]}>
+          <View style={sideBySide && styles.pill}>
             <Skeleton height={touch.action} borderRadius={radius.md} />
           </View>
-          <Skeleton width={touch.action} height={touch.action} borderRadius={radius.lg} />
-          <View style={styles.pill}>
+          {sideBySide && <Skeleton width={touch.action} height={touch.action} borderRadius={radius.lg} />}
+          <View style={sideBySide && styles.pill}>
             <Skeleton height={touch.action} borderRadius={radius.md} />
           </View>
-        </Row>
+          {!sideBySide && <Skeleton height={touch.action} borderRadius={radius.lg} />}
+        </Regroup>
 
         <View style={styles.block}>
           <Skeleton width={110} height={font.leading.sm} style={styles.skeletonLabel} />
@@ -386,6 +388,16 @@ export function AssetDetailScreen(): React.JSX.Element {
     return t(item.direction === 'received' ? 'asset.amountIn' : 'asset.amountOut', { amount })
   }
 
+  const scan = (
+    <Touch
+      onPress={() => navigation.navigate('Scan')}
+      feedback="surface"
+      label={t('scan.title')}
+      style={[styles.scan, !sideBySide && styles.scanStacked]}>
+      <TabIcon name="scan" color={colors.textSecondary} size={34} strokeWidth={2} />
+    </Touch>
+  )
+
   return (
     <Screen scroll contentStyle={styles.content}>
       <View style={styles.hero}>
@@ -423,29 +435,29 @@ export function AssetDetailScreen(): React.JSX.Element {
         />
       )}
 
-      <Row gap="sm" style={styles.actions}>
-        <View style={styles.pill}>
+      {/* Side by side the halves hold their labels on one line; at the larger text sizes they stack, each
+          across the screen, with the scan below them, as Home does, so no label is drawn smaller than
+          the other. */}
+      <Regroup style={[styles.actions, !sideBySide && styles.actionsStacked]}>
+        <View style={sideBySide && styles.pill}>
           <GradientButton
             label={t('home.send')}
+            singleLine={!sideBySide}
             icon={<TabIcon name="send" color={colors.onPrimary} size={22} strokeWidth={3} />}
             onPress={() => navigation.navigate('Send', { assetId })}
           />
         </View>
-        <Touch
-          onPress={() => navigation.navigate('Scan')}
-          feedback="surface"
-          label={t('scan.title')}
-          style={styles.scan}>
-          <TabIcon name="scan" color={colors.textSecondary} size={34} strokeWidth={2} />
-        </Touch>
-        <View style={styles.pill}>
+        {sideBySide && scan}
+        <View style={sideBySide && styles.pill}>
           <GradientButton
             label={t('home.receive')}
+            singleLine={!sideBySide}
             icon={<TabIcon name="receive" color={colors.onPrimary} size={22} strokeWidth={3} />}
             onPress={() => navigation.navigate('Receive', { assetId })}
           />
         </View>
-      </Row>
+        {!sideBySide && scan}
+      </Regroup>
 
       {(assetId === USDB.identifier || state.paysBatch) && (
         <GlassCard style={styles.linkCard}>
@@ -591,11 +603,19 @@ const useStyles = makeStyles(colors => ({
   pill: {
     flex: 1,
   },
+  // A column of full-width actions, each child stretched across the screen.
+  actionsStacked: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
+  },
   scan: {
     width: touch.action,
     height: touch.action,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  scanStacked: {
+    width: '100%',
   },
   sectionLabel: {
     marginBottom: rhythm.sectionLabelToList,

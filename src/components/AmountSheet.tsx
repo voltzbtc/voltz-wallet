@@ -180,6 +180,7 @@ function ErrorOverConfirm({ text, up }: { text: string; up: boolean }): React.JS
       ref={scroll}
       testID="amount-error"
       style={styles.overConfirm}
+      contentContainerStyle={styles.errorContent}
       alwaysBounceVertical={false}
       persistentScrollbar
       onLayout={event => measured({ box: event.nativeEvent.layout.height })}
@@ -900,6 +901,10 @@ const useStyles = makeStyles(colors => ({
   },
   error: {
     textAlign: 'center',
+  },
+  // The bar is drawn over the end of the content, so the text stops short of it.
+  errorContent: {
+    paddingEnd: space.md,
   },
   overConfirm: {
     position: 'absolute',

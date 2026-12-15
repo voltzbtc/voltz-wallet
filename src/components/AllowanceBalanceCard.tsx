@@ -6,6 +6,7 @@ import { Regroup } from './Regroup'
 import { Skeleton } from './Skeleton'
 import { TabIcon } from './TabIcon'
 import { Touch } from './Touch'
+import { useFontScale } from './Text'
 import { Txt } from './Txt'
 import { GradientButton } from './GradientButton'
 import { space } from '../theme'
@@ -15,6 +16,9 @@ import { useAccent } from '../wallet/dollarMode'
 import type { BalanceCard } from '../wallet/allowance'
 import { usdbFigure } from '../wallet/allowanceFormat'
 import { formatSats } from '../wallet/amount'
+
+// The mark beside a 14pt label, at the default text size.
+const ICON_SIZE = 16
 
 type Props = {
   // `keep` never reaches here: the screen holds the card it showed.
@@ -38,6 +42,8 @@ export function AllowanceBalanceCard({ card, onActivity, onRetry, onAdd, onMoveB
   // Below the regroup width the link goes under the title and the actions stack across the card, so
   // neither label breaks mid-word to share the row.
   const sideBySide = useSideBySide()
+  // The mark follows the label it sits beside, which scales with the system text size.
+  const linkIcon = ICON_SIZE * useFontScale()
   return (
     <Card gap="sm">
       <Regroup style={sideBySide ? styles.head : styles.headStacked}>
@@ -46,7 +52,7 @@ export function AllowanceBalanceCard({ card, onActivity, onRetry, onAdd, onMoveB
         </Txt>
         <Touch onPress={onActivity} feedback="link" hitSlop={space.md} role="button">
           <View style={styles.link}>
-            <TabIcon name="document" color={accent} size={16} />
+            <TabIcon name="document" color={accent} size={linkIcon} />
             <Txt role="labelStrong" tone="accent">
               {t('allowance.balance.activity')}
             </Txt>

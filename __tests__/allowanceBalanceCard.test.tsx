@@ -5,6 +5,8 @@ import '../src/i18n'
 import { AllowanceBalanceCard } from '../src/components/AllowanceBalanceCard'
 import { GradientButton } from '../src/components/GradientButton'
 import { Touch } from '../src/components/Touch'
+import { FontScaleProvider } from '../src/components/Text'
+import { TabIcon } from '../src/components/TabIcon'
 
 // The balance card's Atividade link sits beside its title, and its two actions side by side. Below
 // the regroup width both stack, so no label breaks mid-word at the largest text size (I3).
@@ -80,4 +82,22 @@ test('a size changed with the card open lays the link and the actions out on vie
   // A size change that keeps the same side mounts nothing again.
   setScale(1.1)
   expect(groups().map((group, i) => group === beside[i])).toEqual([true, true])
+})
+
+// A fixed 16 beside a label drawn at 50pt reads as a speck.
+test('the Activity mark follows the label: 16 at the default size and the label\'s share of it at the largest', () => {
+  const sizeAt = (fontScale: number): number => {
+    setScale(fontScale)
+    let root!: ReactTestRenderer.ReactTestRenderer
+    ReactTestRenderer.act(() => {
+      root = ReactTestRenderer.create(
+        <FontScaleProvider>
+          <AllowanceBalanceCard card={{ show: 'loading' }} onActivity={jest.fn()} onRetry={jest.fn()} />
+        </FontScaleProvider>,
+      )
+    })
+    return root.root.findByType(TabIcon).props.size
+  }
+  expect(sizeAt(1)).toBe(16)
+  expect(sizeAt(3.571)).toBeCloseTo(16 * 3.571)
 })

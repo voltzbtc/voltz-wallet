@@ -1,6 +1,6 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
-import { Dimensions, Text } from 'react-native'
+import { Dimensions, StyleSheet, Text } from 'react-native'
 import { Txt } from '../src/components/Txt'
 import { figuresHeldOut, figuresIn, flat, hostParent, textOf } from './support/figureFit'
 import { FigureRow } from '../src/components/FigureRow'
@@ -22,6 +22,7 @@ import { clearsAt } from '../src/wallet/history'
 import { deviceDateTimePrefs } from '../src/wallet/deviceLocale'
 import { loadDisplayCurrency } from '../src/wallet/settings'
 import { Skeleton } from '../src/components/Skeleton'
+import { GradientButton } from '../src/components/GradientButton'
 import { DirectionBadge } from '../src/components/DirectionBadge'
 import { SectionLabel } from '../src/components/SectionLabel'
 import { MenuRow } from '../src/components/MenuRow'
@@ -1025,5 +1026,40 @@ describe('pay several at once (M1)', () => {
         )
       expect(entries(await render())).toHaveLength(1)
     })
+  })
+})
+
+// Send and Receive stack across the screen as Home's do, so neither label is drawn smaller than the other.
+describe('the actions at each text size', () => {
+  const start = Dimensions.get('window')
+  const setScale = (fontScale: number) => {
+    const window = { ...start, width: 402, height: 874, fontScale }
+    ReactTestRenderer.act(() => Dimensions.set({ window, screen: window }))
+  }
+  afterEach(() => ReactTestRenderer.act(() => Dimensions.set({ window: start, screen: start })))
+
+  const send = (tree: ReactTestRenderer.ReactTestRenderer) =>
+    tree.root.findAllByType(GradientButton).find(n => n.props.label === i18n.t('home.send'))!
+  // The nearest view above Send that spaces its children, which is the group.
+  const group = (tree: ReactTestRenderer.ReactTestRenderer) => {
+    let node = send(tree).parent!
+    while (StyleSheet.flatten(node.props.style)?.gap === undefined) {
+      node = node.parent!
+    }
+    return StyleSheet.flatten(node.props.style)
+  }
+
+  it('stacks them, each label on one line, at the largest size', async () => {
+    setScale(3.571)
+    const tree = await render()
+    expect(group(tree)).toMatchObject({ flexDirection: 'column', alignItems: 'stretch' })
+    expect(send(tree).props.singleLine).toBe(true)
+  })
+
+  it('keeps them in a row, with the labels as they were, at the default size', async () => {
+    setScale(1)
+    const tree = await render()
+    expect(group(tree).flexDirection).toBe('row')
+    expect(send(tree).props.singleLine).toBe(false)
   })
 })

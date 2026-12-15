@@ -20,6 +20,7 @@ import { ReceivedAllowances } from '../components/ReceivedAllowances'
 import { SegmentedControl } from '../components/SegmentedControl'
 import { space, stackedFooter } from '../theme'
 import { makeStyles } from '../hooks/useTheme'
+import { useSideBySide } from '../hooks/useSideBySide'
 import { holdName } from '../i18n/direction'
 import type { RootStackParamList } from '../navigation/RootNavigator'
 import {
@@ -98,6 +99,7 @@ function listWithin(walletId: string): Promise<GrantedList> {
  * pushed above it, and its unmount closes the account (D-f).
  */
 export function AllowancesScreen(): React.JSX.Element {
+  const sideBySide = useSideBySide()
   const { t } = useTranslation()
   const navigation = useNavigation<Nav>()
   const styles = useStyles()
@@ -414,6 +416,9 @@ export function AllowancesScreen(): React.JSX.Element {
             <GradientButton
               label={t('allowance.received.showAddress')}
               variant="secondary"
+              // Pinned under the list, so a label that wraps to three lines at the largest sizes takes
+              // the list's height; one line that shrinks keeps it.
+              singleLine={!sideBySide}
               onPress={() => setShowAddress(true)}
             />
           </View>

@@ -5,6 +5,7 @@ import RNFS from 'react-native-fs'
 import '../src/i18n'
 import i18n from '../src/i18n'
 import { motion, space } from '../src/theme'
+import { WalletAvatar } from '../src/components/WalletAvatar'
 import { WalletRowsSkeleton } from '../src/components/WalletRowsSkeleton'
 import { loadRegistry } from '../src/wallet/walletRegistry'
 
@@ -357,5 +358,26 @@ describe('a move on the wallets screen', () => {
 
     expect(header()).toBe('Done')
     expect(screenCards(tree)).toHaveLength(0)
+  })
+})
+
+// While editing, the cards slide over for the remove button. Where the text no longer sits side by
+// side the avatar's share would cut the name and the id, so it leaves for the time.
+describe('the avatar while editing at the largest text size', () => {
+  const start = Dimensions.get('window')
+  const setScale = (fontScale: number) => {
+    const window = { ...start, width: 402, height: 874, fontScale }
+    ReactTestRenderer.act(() => Dimensions.set({ window, screen: window }))
+  }
+  afterEach(() => ReactTestRenderer.act(() => Dimensions.set({ window: start, screen: start })))
+
+  test.each([
+    ['is drawn when not editing', 3.571, false, 3],
+    ['leaves while editing', 3.571, true, 0],
+    ['stays while editing at a size that fits side by side', 1, true, 3],
+  ])('%s', async (_name, scale, editing, shown) => {
+    setScale(scale)
+    const tree = await mount(THREE, handlers(), editing)
+    expect(tree.root.findAllByType(WalletAvatar)).toHaveLength(shown)
   })
 })

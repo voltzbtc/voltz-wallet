@@ -1,12 +1,14 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
-import { AccessibilityInfo, StyleSheet, Text, TextInput, View } from 'react-native'
+import { AccessibilityInfo, Dimensions, StyleSheet, Text, TextInput, View } from 'react-native'
 import i18n from '../src/i18n'
 import { AddAssetScreen } from '../src/screens/AddAssetScreen'
 import { sparkGetTokenBalances, sparkResolveToken } from '../src/wallet/spark'
 import { addToken, loadHomeTokens, mergeCatalog } from '../src/wallet/tokenPrefs'
 import { DEPIX, KNOWN_TOKENS } from '../src/wallet/tokens'
 import { Field } from '../src/components/Field'
+import { GradientButton } from '../src/components/GradientButton'
+import { Txt } from '../src/components/Txt'
 import { FooterAnswer } from '../src/components/Screen'
 import { Skeleton } from '../src/components/Skeleton'
 import { SectionLabel } from '../src/components/SectionLabel'
@@ -461,4 +463,70 @@ it('the preview text takes the width beside the mark, so a long name stays insid
     column = column.parent
   }
   expect(flatStyle(column?.props.style).flex).toBe(1)
+})
+
+// Where a label and its figure no longer sit side by side (402 wide at the largest iOS size).
+describe('at the largest text size', () => {
+  const start = Dimensions.get('window')
+  const setScale = (fontScale: number) => {
+    const window = { ...start, width: 402, height: 874, fontScale }
+    ReactTestRenderer.act(() => Dimensions.set({ window, screen: window }))
+  }
+  afterEach(() => ReactTestRenderer.act(() => Dimensions.set({ window: start, screen: start })))
+
+  const nameOf = (tree: ReactTestRenderer.ReactTestRenderer, name: string) =>
+    tree.root.findAll(n => n.type === Text && n.props.children === name)[0]!
+
+  it('lets a suggested name wrap whole and puts its status under it, not beside it', async () => {
+    setScale(3.571)
+    const tree = await render()
+    const txt = tree.root.findAll(n => n.type === Txt && n.props.children === USDB.name)[0]!
+    expect(txt.props.wholeWords).toBe(true)
+    expect(nameOf(tree, USDB.name).props.numberOfLines).toBeUndefined()
+    let column = txt.parent!
+    while (StyleSheet.flatten(column.props.style)?.gap !== space.xs) {
+      column = column.parent!
+    }
+    expect(column.findAll(n => n.type === Txt && n.props.children === i18n.t('addAsset.added'))).toHaveLength(1)
+  })
+
+  it('stacks Paste and Scan across the screen, and keeps them in a row at the default size', async () => {
+    // The nearest view above Paste that gaps its children is the group.
+    const group = (tree: ReactTestRenderer.ReactTestRenderer) => {
+      let node = tree.root.findAll(n => n.type === GradientButton && n.props.label === i18n.t('addAsset.paste'))[0]!
+        .parent!
+      while (StyleSheet.flatten(node.props.style)?.gap === undefined) {
+        node = node.parent!
+      }
+      return StyleSheet.flatten(node.props.style)
+    }
+    setScale(3.571)
+    expect(group(await render()).flexDirection).toBeUndefined()
+    setScale(1)
+    expect(group(await render()).flexDirection).toBe('row')
+  })
+
+  it('gives a concealed Add button no band, where at the default size it keeps its own', async () => {
+    setScale(3.571)
+    expect((await render()).root.findAll(n => n.props.label === i18n.t('addAsset.add'))).toHaveLength(0)
+    setScale(1)
+    expect((await render()).root.findAll(n => n.props.label === i18n.t('addAsset.add'))).not.toHaveLength(0)
+  })
+
+  // A field drawn anew loses its focus and its keyboard, and the screen its scroll.
+  it.each([1, 3.571])('at %s keeps the field while the Add button comes and goes', async scale => {
+    setScale(scale)
+    jest.mocked(sparkResolveToken).mockResolvedValue(OTHER)
+    const tree = await render()
+    const field = tree.root.findByType(TextInput).instance
+    // Compared here and not by the matcher, which prints both instances when they differ and runs out of
+    // memory on them.
+    const kept = () => tree.root.findByType(TextInput).instance === field
+    expect(Boolean(field)).toBe(true)
+    await type(tree, OTHER.identifier)
+    expect(addButton(tree).props.disabled).toBe(false)
+    expect(kept()).toBe(true)
+    await type(tree, 'nope')
+    expect(kept()).toBe(true)
+  })
 })

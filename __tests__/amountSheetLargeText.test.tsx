@@ -293,6 +293,13 @@ describe('the amount sheet at the largest text size', () => {
       expect(confirm(tree).props.disabled).toBe(false)
     })
 
+    test('keeps its text off the scroll bar, which is drawn over the end of the content', async () => {
+      setWindow(402, 874, LARGEST, 34)
+      const tree = mount({ ...balance, available: 5 })
+      await type(tree, '6')
+      expect(flat(error(tree)!.props.contentContainerStyle).paddingEnd).toBe(space.md)
+    })
+
     test('moves nothing when the balance lands under a typed amount, and is said once', async () => {
       setWindow(375, 667, LARGEST, 0)
       const heard = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined)

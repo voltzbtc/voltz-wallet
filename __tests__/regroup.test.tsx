@@ -80,6 +80,10 @@ const TURNS_NO_VIEW = [
   'src/components/AmountSheet.tsx',
   // The height of a row and the lines of its name; the row's two sides are a FigureRow.
   'src/components/AssetList.tsx',
+  // Whether a short address wraps or is cut in the middle, one text either way.
+  'src/components/ChunkedAddress.tsx',
+  // The height of a multiline input, which stays mounted for the text and the focus it holds.
+  'src/components/Field.tsx',
   // The name and the value are children of a Fragment beside and of a View stacked, two component
   // types, which React never keeps across the turn. The row itself stays a row.
   'src/components/MenuRow.tsx',
@@ -89,8 +93,10 @@ const TURNS_NO_VIEW = [
   'src/components/PriceStrip.tsx',
   // The lines of a value inside a FigureRow.
   'src/components/TransactionDetailSheet.tsx',
-  // The height of the price card's skeleton.
-  'src/screens/AssetDetailScreen.tsx',
+  // Whether a card draws its avatar while the list is edited. The card stays a row.
+  'src/components/WalletList.tsx',
+  // Whether the pinned button's label keeps to one line.
+  'src/screens/AllowancesScreen.tsx',
   // Which of the footer's answer and summary comes first. Both stay in one column and neither takes a
   // flex, and a new mount would read the answer out again.
   'src/screens/BatchScreen.tsx',

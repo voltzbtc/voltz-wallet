@@ -210,7 +210,7 @@ and 2 times on Android, and every screen is checked at both.
   layouts apart by size and multiplier but not by that cap (`TextMeasureCache.h`), so a cap alone
   draws the smaller glyphs in the box measured for the larger ones, measured on the simulator as a
   two-line label in a row three lines tall. Menu rows, History and the asset activity, the
-  detail rows, the wrapping button labels and every sheet's title use it; an address or a hash never does, since it fits
+  detail rows, the wrapping button labels and every sheet's title but `AmountSheet`'s, one line that shrinks, use it; an address or a hash never does, since it fits
   only by breaking. A `ScreenTitle` keeps its words whole on its own, and one whose title is an
   address or another identifier passes `identifier` so that only that title may break anywhere, as a
   question of `ConfirmSheet` does when its title names a domain or a wallet with no name. Thai,
@@ -305,8 +305,9 @@ and 2 times on Android, and every screen is checked at both.
   slots, and the rows that stand in while the list loads take the same height.
 - **A word in the native header keeps its size**, since the bar keeps its height and cuts a taller
   line. On iOS it is the system's own bar button (`unstable_headerRightItems`), which iOS shows large on
-  a long press at the largest text sizes. A view drawn in the bar gets no such preview, whatever
-  accessibility props it carries. On Android it is drawn under `textScale.headerActionMax`.
+  a long press at the largest text sizes. A view drawn in the bar gets no such preview: one carrying
+  `accessibilityShowsLargeContentViewer` showed none on iOS 26. On Android it is drawn
+  under `textScale.headerActionMax`.
 - **A pushed screen's title is the app's text** (`HeaderTitle`), since the native header title keeps
   the box it was laid out in and cut its glyphs at Android's 1.3. It follows the system size on one
   line, as a header, and shrinks to the room between the back control and the other side.

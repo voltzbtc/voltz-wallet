@@ -1,6 +1,6 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
-import { Text } from 'react-native'
+import { Dimensions, Text } from 'react-native'
 import { ChunkedAddress, groupsOf4 } from '../src/components/ChunkedAddress'
 
 test('a prefix stays whole, so spark1 never reads as spar k1pg', () => {
@@ -31,4 +31,30 @@ test('a value too long to compare by eye is cut in the middle, on one line', asy
   const [text] = tree.root.findAllByType(Text)
   expect(text!.props.numberOfLines).toBe(1)
   expect(text!.props.ellipsizeMode).toBe('middle')
+})
+
+describe('a short value that is not grouped, such as a lightning address', () => {
+  const start = Dimensions.get('window')
+  afterEach(() => ReactTestRenderer.act(() => Dimensions.set({ window: start, screen: start })))
+  const draw = async (fontScale: number) => {
+    const window = { ...start, width: 402, height: 874, fontScale }
+    let tree!: ReactTestRenderer.ReactTestRenderer
+    await ReactTestRenderer.act(async () => {
+      Dimensions.set({ window, screen: window })
+      tree = ReactTestRenderer.create(<ChunkedAddress value="wildcat@usevoltz.app" chunked={false} />)
+    })
+    return tree.root.findAllByType(Text)[0]!
+  }
+
+  test('wraps at the largest size, since cut in the middle it shows only its two ends', async () => {
+    const text = await draw(3.571)
+    expect(text.props.numberOfLines).toBeUndefined()
+    expect(text.props.ellipsizeMode).toBeUndefined()
+  })
+
+  test('stays on one line, cut in the middle, at the default size', async () => {
+    const text = await draw(1)
+    expect(text.props.numberOfLines).toBe(1)
+    expect(text.props.ellipsizeMode).toBe('middle')
+  })
 })

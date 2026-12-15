@@ -7,6 +7,7 @@ import { Txt } from './Txt'
 import { dangerSoftSurface, font, radius, space, touch } from '../theme'
 import { leadingInput } from '../i18n/direction'
 import { useAnnounced } from '../hooks/useAnnounced'
+import { useSideBySide } from '../hooks/useSideBySide'
 import { revealFocusedWith } from '../hooks/useRevealFocused'
 import { makeStyles, useColors, useTheme } from '../hooks/useTheme'
 
@@ -51,7 +52,8 @@ type Props = {
 // centres what is in it, which holds when the device scales type, where padding arithmetic does not.
 // It is the height and the side padding of a picker row, since the two stack as one column.
 //
-// `multiline` makes it a top-aligned box of a fixed three lines, for a pasted address.
+// `multiline` makes it a top-aligned box of a fixed three lines, for a pasted address. Three lines follow
+// the type size below `useSideBySide`'s width, where the default height would show one.
 //
 // The input keeps room for a few characters at the size it draws, and a trailing piece that would
 // leave it less wraps onto a line of its own inside the box. A trailing text grows with the type as
@@ -91,6 +93,10 @@ export function Field({
   const typeScale = cap ? Math.min(fontScale, cap) : fontScale
   const group = useRef<View>(null)
   const multiline = rest.multiline === true
+  // The box holds three lines at the size it draws, which touch.multiline is at the default size. Left
+  // at that height at the largest sizes it shows a placeholder as its first word and no more.
+  const sideBySide = useSideBySide()
+  const multilineHeight = 2 * space.md + 3 * font.leading.base * typeScale
 
   return (
     <View ref={group} style={[styles.group, style]}>
@@ -115,7 +121,7 @@ export function Field({
           placeholderTextColor={colors.textSecondary}
           style={[
             styles.input,
-            multiline && styles.inputMultiline,
+            multiline && (sideBySide ? styles.inputMultiline : [styles.inputMultiline, { height: multilineHeight }]),
             { minWidth: font.size.base * typeScale * INPUT_MIN_EMS },
             leadingInput(),
             ltr && styles.inputLtr,

@@ -127,6 +127,8 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
   const fontScale = useFontScale()
   const figures = useRef<ScrollView>(null)
   const areaHeight = useRef(0)
+  // The content height last flashed for, so each height that passes the area flashes once.
+  const flashedAt = useRef(0)
   const [currency, setCurrency] = useState<FiatCurrency | null>(null)
   const [rate, setRate] = useState<Rate>({ kind: 'reading' })
   // The digits typed, with the unit they were typed in (unitKey below).
@@ -660,6 +662,16 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
           ]}
           onLayout={event => {
             areaHeight.current = event.nativeEvent.layout.height
+          }}
+          onContentSizeChange={(_width, content) => {
+            // The area's height is fixed at the largest sizes, so a sentence under the figure, such as
+            // the missing rate, runs past it with nothing drawn to say so. iOS shows the indicator only
+            // while scrolling and Android keeps its own drawn.
+            const passes = large && content > areaHeight.current
+            if (passes && content !== flashedAt.current && Platform.OS === 'ios') {
+              figures.current?.flashScrollIndicators()
+            }
+            flashedAt.current = passes ? content : 0
           }}
           contentContainerStyle={large ? styles.figuresLarge : styles.figuresContent}
           alwaysBounceVertical={false}

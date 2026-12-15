@@ -995,7 +995,7 @@ export function HomeScreen(): React.JSX.Element {
         {heroWaiting && <Skeleton width={LABEL_SKELETON} height={font.leading.base * fontScale} />}
         {hero && (
           <Row gap="sm" style={styles.labelRow}>
-            <Txt role="bodyStrong" tone="muted" wholeWords style={styles.heroLabel}>
+            <Txt role="bodyStrong" tone="muted" wholeWords unspacedWraps style={styles.heroLabel}>
               {heroLabel}
             </Txt>
             {/* Reaches 44pt by hit slop, since the floor would make this row 44 tall and push the
