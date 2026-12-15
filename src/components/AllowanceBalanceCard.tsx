@@ -9,6 +9,7 @@ import { Txt } from './Txt'
 import { GradientButton } from './GradientButton'
 import { space } from '../theme'
 import { makeStyles } from '../hooks/useTheme'
+import { useSideBySide } from '../hooks/useSideBySide'
 import { useAccent } from '../wallet/dollarMode'
 import type { BalanceCard } from '../wallet/allowance'
 import { usdbFigure } from '../wallet/allowanceFormat'
@@ -33,10 +34,13 @@ export function AllowanceBalanceCard({ card, onActivity, onRetry, onAdd, onMoveB
   const { t } = useTranslation()
   const { accent } = useAccent()
   const styles = useStyles()
+  // Below the regroup width the link goes under the title and the actions stack across the card, so
+  // neither label breaks mid-word to share the row.
+  const sideBySide = useSideBySide()
   return (
     <Card gap="sm">
-      <View style={styles.head}>
-        <Txt role="caption" tone="muted" style={styles.title}>
+      <View style={sideBySide ? styles.head : styles.headStacked}>
+        <Txt role="caption" tone="muted" style={sideBySide && styles.title}>
           {t('allowance.balance.title')}
         </Txt>
         <Touch onPress={onActivity} feedback="link" hitSlop={space.md} role="button">
@@ -73,7 +77,7 @@ export function AllowanceBalanceCard({ card, onActivity, onRetry, onAdd, onMoveB
         </View>
       )}
       {(onAdd || onMoveBack) && (
-        <View style={styles.actions}>
+        <View style={[styles.actions, !sideBySide && styles.actionsStacked]}>
           {onAdd && <GradientButton label={t('allowance.balance.add')} variant="secondary" onPress={onAdd} />}
           {onMoveBack && (
             <GradientButton label={t('allowance.balance.moveBack')} variant="secondary" onPress={onMoveBack} />
@@ -90,4 +94,7 @@ const useStyles = makeStyles(() => ({
   link: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   figure: { gap: space.xs },
   actions: { flexDirection: 'row', gap: space.sm, paddingTop: space.sm },
+  // No flex on the title in a column, where a zero basis would collapse it.
+  headStacked: { alignItems: 'flex-start', gap: space.sm },
+  actionsStacked: { flexDirection: 'column', alignItems: 'stretch' },
 }))
