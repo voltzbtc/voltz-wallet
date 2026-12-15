@@ -507,7 +507,7 @@ describe('the card', () => {
     expect(texts(tree)).toContain('Not read yet')
   })
 
-  // Cleanup item 209: with the wallet still the connected one, nothing else would end the skeleton (R-I4).
+  // With the wallet still the connected one, nothing else would end the skeleton (R-I4, cleanup item 209).
   test('a discarded read with the wallet still connected ends the skeleton, and keeps a figure shown', async () => {
     jest.spyOn(spark, 'sparkConnectedWalletId').mockReturnValue('wallet-a')
     try {

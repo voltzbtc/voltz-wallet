@@ -181,7 +181,15 @@ export function AllowanceActivityScreen(): React.JSX.Element {
             <GradientButton
               label={t('allowance.err.retry')}
               variant="secondary"
-              onPress={() => (walletId === null ? resolveWallet() : read(walletId))}
+              onPress={() => {
+                // The skeleton shows the retry was heard; a failure brings the error back.
+                setState({ phase: 'loading' })
+                if (walletId === null) {
+                  resolveWallet()
+                } else {
+                  read(walletId)
+                }
+              }}
             />
           </View>
         )}

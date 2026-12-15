@@ -222,9 +222,28 @@ describe('T7 states', () => {
     expect(texts(rendered)).toContain('Added')
     expect(rendered.root.findByType(ScreenTitle).props.subtitle).toBe(NOTE)
   })
+
+  // A retry shows it was heard, and one that fails again brings the error back (cleanup item 208).
+  test('a retry shows the skeleton while its read is out, and the error again when it fails', async () => {
+    jest.mocked(sparkAllowanceActivity).mockResolvedValueOnce({ kind: 'failed', cause: new Error('network') })
+    const rendered = await render()
+    expect(texts(rendered)).toContain(NOT_READ)
+
+    let answer!: (value: Awaited<ReturnType<typeof sparkAllowanceActivity>>) => void
+    jest.mocked(sparkAllowanceActivity).mockReturnValueOnce(new Promise(resolve => (answer = resolve)))
+    await ReactTestRenderer.act(async () => pressText(rendered, 'Try again'))
+    await settle()
+    expect(texts(rendered)).not.toContain(NOT_READ)
+    expect(rendered.root.findAllByType(Skeleton).length).toBeGreaterThan(0)
+
+    await ReactTestRenderer.act(async () => answer({ kind: 'failed', cause: new Error('network') }))
+    await settle()
+    expect(texts(rendered)).toContain(NOT_READ)
+    expect(rendered.root.findAllByType(Skeleton)).toHaveLength(0)
+  })
 })
 
-// Cleanup item 209: with the wallet still the connected one, nothing else would end the skeleton (R-I4).
+// With the wallet still the connected one, nothing else would end the skeleton (R-I4, cleanup item 209).
 describe('a T7 read discarded while its wallet stays connected', () => {
   afterEach(() => {
     jest.restoreAllMocks()
