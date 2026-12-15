@@ -1541,7 +1541,7 @@ describe('the enlarged code', () => {
       expect(translateX).toBe(10 + 100 - 500)
       expect(translateY).toBe(20 + 100 - 350)
     } finally {
-      Dimensions.set({ window: before })
+      ReactTestRenderer.act(() => Dimensions.set({ window: before }))
     }
   })
 })

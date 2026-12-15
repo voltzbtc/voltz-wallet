@@ -253,7 +253,7 @@ describe('restoring', () => {
     const button = tree.root
       .findAll(n => typeof n.props.onPress === 'function')
       .find(n => n.findAllByType(Text).some(x => x.props.children === i18n.t('import.restore')))!
-    ReactTestRenderer.act(() => button.props.onPress())
+    await ReactTestRenderer.act(async () => button.props.onPress())
     expect(done).toEqual([PHRASE])
   })
 })
@@ -357,6 +357,7 @@ describe('the wallet id line', () => {
     expect(line(tree)).toBeUndefined()
     type(tree, 11, 'about')
     expect(line(tree)).toBe(formatFingerprint(actual.fingerprintFromMnemonic(PHRASE)))
+    await derivations()
   })
 })
 
@@ -402,7 +403,7 @@ describe('the passphrase switch', () => {
   // The field opens below the words, under the fixed footer, and the focus is what scrolls it into
   // view. A field restored with the passphrase from an earlier visit is not one the person just asked
   // for, so it waits to be tapped.
-  it('focuses the field it opens, and not a field restored from an earlier visit', () => {
+  it('focuses the field it opens, and not a field restored from an earlier visit', async () => {
     const tree = render()
     ReactTestRenderer.act(() => toggle(tree).props.onPress())
     expect(cells(tree).filter(c => c.props.secureTextEntry === true).map(c => c.props.autoFocus)).toEqual([true])
@@ -414,6 +415,7 @@ describe('the passphrase switch', () => {
       )
     })
     expect(cells(restored).filter(c => c.props.secureTextEntry === true).map(c => c.props.autoFocus)).toEqual([false])
+    await derivations()
   })
 })
 
@@ -429,7 +431,7 @@ describe('the passphrase field', () => {
         [i18n.t('passphrase.reveal'), i18n.t('passphrase.hide')].includes(n.props.accessibilityLabel),
     )
 
-  it('hands the passphrase to the restore exactly as typed, spaces and case included', () => {
+  it('hands the passphrase to the restore exactly as typed, spaces and case included', async () => {
     const done: Array<[string, string | undefined]> = []
     const tree = render((m, p) => done.push([m, p]))
     PHRASE.split(' ').forEach((w, i) => type(tree, i, w))
@@ -438,7 +440,7 @@ describe('the passphrase field', () => {
     const button = tree.root
       .findAll(n => typeof n.props.onPress === 'function')
       .find(n => n.findAllByType(Text).some(x => x.props.children === i18n.t('import.restore')))!
-    ReactTestRenderer.act(() => button.props.onPress())
+    await ReactTestRenderer.act(async () => button.props.onPress())
     expect(done).toEqual([[PHRASE, ' Correct horse ']])
   })
 
