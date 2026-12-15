@@ -331,8 +331,9 @@ export type PullClear = { ticket: PullTicket } | { afterDeadline: true }
 /**
  * Takes away the record a caller read or wrote. Any other record standing at this turn stays, since a
  * slow answer must never clear the doubt of a pull noted after it began. `afterDeadline` refuses while
- * the deadline of the record on disk has not passed on both clocks (pullDeadlinePassed). Answers whether
- * the record was taken away; a file that cannot be read is never written here.
+ * the deadline of the record on disk has not passed (pullDeadlinePassed), on both clocks in the boot the
+ * record was written in, and on the wall clock alone in another boot or with no boot clock to read. Answers
+ * whether the record was taken away; a file that cannot be read is never written here.
  */
 export function clearPullInDoubt(
   walletId: string,

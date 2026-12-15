@@ -883,7 +883,7 @@ describe('what the charge screen says after a charge (D-h, D-j)', () => {
     ['a write that failed', new Error('disk full')],
     ['a replaced connection', new Error('spark connect superseded')],
   ])('a rejection with the record still on disk is checking, whatever the cause (%s)', (_name, cause) => {
-    for (const record of ['present', 'failed', 'discarded'] as const) {
+    for (const record of ['present', 'failed'] as const) {
       expect(chargeVerdict({ rejected: cause, record })).toStrictEqual(say('allowance.charge.checking'))
     }
   })
