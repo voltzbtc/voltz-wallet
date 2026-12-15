@@ -113,9 +113,10 @@ export function AllowanceReviewScreen(): React.JSX.Element {
 
   useEffect(() => {
     alive.current = true
-    getActiveWalletId()
-      .catch(() => null)
-      .then(id => {
+    // A registry that cannot be read names no wallet, and in a decoy session the primary is not this
+    // session's, so the failure holds Autorizar instead of falling back to PRIMARY_ID (I15).
+    getActiveWalletId().then(
+      id => {
         const wallet = id ?? PRIMARY_ID
         if (!alive.current) {
           return
@@ -126,11 +127,18 @@ export function AllowanceReviewScreen(): React.JSX.Element {
             setBalance(answer)
           }
         })
-      })
+      },
+      (cause: unknown) => {
+        if (alive.current) {
+          setBalance({ kind: 'failed', cause })
+          move({ step: 'refused', key: 'allowance.err.notReady' })
+        }
+      },
+    )
     return () => {
       alive.current = false
     }
-  }, [])
+  }, [move])
 
   const streetCheck = useCallback(
     () => (walletId === null ? Promise.reject(new Error('no wallet')) : sparkStreetCheckAllowance(walletId, draft)),

@@ -16,6 +16,7 @@ import {
   sparkSyncState,
 } from '../src/wallet/spark'
 import { streetOptionsFor } from '../src/hooks/useStreetReview'
+import { getActiveWalletId } from '../src/wallet/walletRegistry'
 import { readAllowanceStore } from '../src/wallet/allowanceStore'
 import { draftToParam, usdbFigure, viewFromParam } from '../src/wallet/allowanceFormat'
 import { ALLOWANCE_TOKEN, expiryFor, type AllowanceDraft, type AllowanceView } from '../src/wallet/allowance'
@@ -160,6 +161,21 @@ describe('T4 shows what is authorized', () => {
     mockRoute.params = { draft: draftToParam(draftOf({ maxPerPayment: USDB(100), name: '' })) }
     const tree = await render()
     expect(texts(tree).join('\n')).toContain('even in a single charge')
+  })
+})
+
+describe('T4 resolves its wallet (I15)', () => {
+  test('a registry that cannot be read reads no wallet and holds Autorizar, never the primary', async () => {
+    jest.mocked(getActiveWalletId).mockRejectedValueOnce(new Error('registry unreadable'))
+    const tree = await render()
+    expect(balance).not.toHaveBeenCalled()
+    expect(tree.root.findAllByType(Skeleton)).toHaveLength(0)
+    expect(texts(tree)).toContain(t('allowance.err.notReady'))
+    expect(authorizeButton(tree).props.disabled).toBe(true)
+    await authorize(tree)
+    expect(list).not.toHaveBeenCalled()
+    expect(street).not.toHaveBeenCalled()
+    expect(create).not.toHaveBeenCalled()
   })
 })
 

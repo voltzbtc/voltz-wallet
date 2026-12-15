@@ -9,6 +9,7 @@ import { GradientButton } from '../src/components/GradientButton'
 import { UnderLock } from '../src/components/UnderLock'
 import { sparkOwnAllowanceAddresses } from '../src/wallet/spark'
 import { exitHoldOnSigner } from '../src/wallet/exitHold'
+import { getActiveWalletId } from '../src/wallet/walletRegistry'
 import { draftFromParam } from '../src/wallet/allowanceFormat'
 import { expiryFor } from '../src/wallet/allowance'
 import {
@@ -197,6 +198,18 @@ describe('T3 waits for the own addresses before Revisar', () => {
     expect(texts(tree)).not.toContain(t('allowance.err.offline'))
     await answer(OWN_ANSWER)
     expect(reviewButton(tree).props.disabled).toBe(false)
+  })
+
+  test('a registry that cannot be read reads no wallet and holds Revisar, never the primary (I15)', async () => {
+    jest.mocked(getActiveWalletId).mockRejectedValueOnce(new Error('registry unreadable'))
+    const tree = await render()
+    await fill(tree)
+    expect(ownRead).not.toHaveBeenCalled()
+    expect(texts(tree)).toContain(t('allowance.err.offline'))
+    expect(reviewButton(tree).props.disabled).toBe(true)
+    await pressReview(tree)
+    expect(exitHoldOnSigner).not.toHaveBeenCalled()
+    expect(mockNavigate).not.toHaveBeenCalled()
   })
 
   test('a read that answered is not made again on a sync', async () => {
