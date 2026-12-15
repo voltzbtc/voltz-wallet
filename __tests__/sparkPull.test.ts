@@ -294,6 +294,39 @@ describe('preparing a charge', () => {
     expect(await RNFS.exists(pullPath('primary'))).toBe(false)
   })
 
+  it.each([
+    ['another payer', (r: PreparedPull) => ({ ...r, payerAddress: OTHER_PAYER })],
+    ['another token', (r: PreparedPull) => ({ ...r, tokenIdentifier: 'btkn1other' })],
+    ['another amount', (r: PreparedPull) => ({ ...r, amount: TEN + 1n })],
+    [
+      'a receiver of another amount',
+      (r: PreparedPull) => ({ ...r, receivers: [{ ...r.receivers[0], amount: TEN + 1n }] }),
+    ],
+    ['a second receiver', (r: PreparedPull) => ({ ...r, receivers: [...r.receivers, r.receivers[0]] })],
+    ['no receiver', (r: PreparedPull) => ({ ...r, receivers: [] })],
+  ])('refuses an answer that names %s, and it can never be sent', async (_label, alter) => {
+    let answered: PreparedPull | undefined
+    main.preparePullPayment.mockImplementationOnce(async (request: unknown) => {
+      answered = alter(pullPrepared(request))
+      return answered
+    })
+    expect(await refusal(sparkPrepareCharge('primary', chargeable(), TEN))).toEqual(
+      new Error('spark charge answered another pull'),
+    )
+    expect(await refusal(sparkCharge('primary', answered!))).toEqual(new Error('spark charge not prepared'))
+    expect(main.pullPayment).not.toHaveBeenCalled()
+    expect(await RNFS.exists(pullPath('primary'))).toBe(false)
+  })
+
+  it('takes an answer that spells the payer another way', async () => {
+    main.preparePullPayment.mockImplementationOnce(async (request: unknown) => ({
+      ...pullPrepared(request),
+      payerAddress: PAYER.toUpperCase(),
+    }))
+    const prepared = await sparkPrepareCharge('primary', chargeable(), TEN)
+    expect(await sparkCharge('primary', prepared)).toEqual({ kind: 'received' })
+  })
+
   it('refuses a payer and token whose last charge may still land, in any spelling of the payer', async () => {
     await inDoubt('primary', PAYER)
     for (const ownerAddress of [PAYER, PAYER.toUpperCase()]) {
@@ -641,6 +674,26 @@ describe('one pull call per wallet (I14)', () => {
     await resume
     expect(main.pullPayment).toHaveBeenCalledTimes(1)
     expect(await records()).toEqual([record])
+  })
+
+  it('sends an answer once, so a charge of it after its call answered is refused', async () => {
+    const prepared = await sparkPrepareCharge('primary', chargeable(), TEN)
+    expect(await sparkCharge('primary', prepared)).toEqual({ kind: 'received' })
+    expect(await refusal(sparkCharge('primary', prepared))).toEqual(new Error('spark charge not prepared'))
+    expect(main.pullPayment).toHaveBeenCalledTimes(1)
+    expect(await records()).toEqual([])
+  })
+
+  it('keeps an answer refused before its send for the next tap', async () => {
+    await inDoubt('primary', OTHER_PAYER)
+    const prepared = await sparkPrepareCharge('primary', chargeable(), TEN)
+    const release = heldPull({ ...COMPLETED, status: PaymentStatus.Pending })
+    const resume = sparkResumeCharge('primary')
+    await settle()
+    expect((await refusal(sparkCharge('primary', prepared)) as ChargeInDoubt).reason).toBe('busy')
+    release()
+    await resume
+    expect(await sparkCharge('primary', prepared)).toEqual({ kind: 'received' })
   })
 
   it('lets the next charge go once the call before it answered', async () => {

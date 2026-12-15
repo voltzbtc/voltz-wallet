@@ -2304,8 +2304,9 @@ async function refuseWhileChargeInDoubt(walletId: string, pair: PullPair): Promi
  * connected one (WalletNotConnected), the switch is off (AllowanceNotReady), the amount is not positive
  * or the allowance is in another token (AllowanceRefused), the payer and token already have a charge in
  * doubt or the record cannot be read (ChargeInDoubt), or the wallet's exit is alive or its plan unreadable
- * (ReceiveHeldByExit). The SDK's own refusal rejects as it came. Nothing is written and nothing moves:
- * the answer is what sparkCharge sends.
+ * (ReceiveHeldByExit). The SDK's own refusal rejects as it came, and an answer for another payer, token
+ * or amount than the one asked rejects. Nothing is written and nothing moves, since the answer is what
+ * sparkCharge sends.
  */
 export async function sparkPrepareCharge(
   walletId: string,
@@ -2343,6 +2344,17 @@ export async function sparkPrepareCharge(
       throw new SparkConnectSuperseded()
     }
     requireConnected(walletId)
+    // The record keeps the answer's pair and the operator charges the answer's amount, so an answer that
+    // names another payer, token or amount than the one asked is never sent.
+    const [receiver, ...others] = prepared.receivers
+    if (
+      !samePair(prepared, pair) ||
+      prepared.amount !== baseUnits ||
+      receiver?.amount !== baseUnits ||
+      others.length > 0
+    ) {
+      throw new Error('spark charge answered another pull')
+    }
     preparedCharges.set(prepared, { walletId, written: { writtenAtSec, writtenBoot } })
     return prepared
   })
@@ -2436,25 +2448,29 @@ async function pullOnRecord(
  * (ReceiveHeldByExit) and its record goes, since nothing was sent. Once sent, the answer is classified as
  * a first call (classifyPullOutcome); an answer from a replaced connection rejects with
  * SparkConnectSuperseded and the record stays for sparkResumeCharge. A second charge of the same answer
- * while this one is under way reads this one's outcome.
+ * while this one is under way reads this one's outcome; once it settled, the answer is spent and a charge
+ * of it is refused as not prepared.
  */
 export async function sparkCharge(walletId: string, prepared: PreparedPull): Promise<PullOutcome> {
   requireConnected(walletId)
   if (!allowancesLive()) {
     throw new AllowanceNotReady('off')
   }
+  const running = pullsInFlight.get(walletId)
+  // Read before the answer is looked up, since the charge under way consumed it.
+  if (running && running.prepared === prepared) {
+    return chargeOutcome(await running.run)
+  }
   const made = preparedCharges.get(prepared)
   if (made?.walletId !== walletId) {
     throw new Error('spark charge not prepared')
   }
-  const { written } = made
-  const running = pullsInFlight.get(walletId)
   if (running) {
-    if (running.prepared !== prepared) {
-      throw new ChargeInDoubt('busy')
-    }
-    return chargeOutcome(await running.run)
+    throw new ChargeInDoubt('busy')
   }
+  const { written } = made
+  // Consumed as the send starts, so an answer goes out once whatever later becomes of its record.
+  preparedCharges.delete(prepared)
   const run = sending(async (): Promise<SparkPullResume> => {
     const { record, ticket } = await notePullInFlight(walletId, prepared, written)
     let reached = false
