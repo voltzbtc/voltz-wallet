@@ -1735,7 +1735,7 @@
       "scan": "Digitalizar",
       "perSame": "Igual ao total",
       "change": "Alterar",
-      "days30": "30 dias",
+      "days30": "Válido por 30 dias",
       "days90": "90 dias",
       "year1": "1 ano",
       "untilDate": "Até {{date}}",
@@ -1758,7 +1758,7 @@
       "noInterval": "As cobranças não têm intervalo. {{name}} pode usar os {{total}} a qualquer momento, em cobranças de até {{per}} cada.",
       "noIntervalOne": "As cobranças não têm intervalo. {{name}} pode usar os {{total}} a qualquer momento, até numa só cobrança.",
       "topUp": "Adicionar {{amount}} ao saldo para cobranças agora",
-      "topUpNote": "Sai dos dólares da sua carteira. O saldo para cobranças tem agora {{balance}}.",
+      "topUpNote": "Sai dos dólares da sua carteira. O saldo para cobranças tem agora {{balance}}. Quem olhar para a rede pode ver que veio da sua carteira.",
       "noDollars": "A sua carteira não tem dólares para adicionar. A autorização funciona na mesma, e as cobranças só passam quando houver saldo.",
       "convert": "Converter",
       "authorize": "Autorizar",
@@ -1802,10 +1802,11 @@
       "title": "Movimentos do saldo para cobranças",
       "added": "Adicionado",
       "movedBack": "Movido para a carteira",
-      "out": "Saída",
+      "out": "Enviado",
       "received": "Recebido",
       "note": "A rede não diz quem fez cada cobrança. Veja na lista quanto usou cada autorização.",
       "empty": "Ainda sem movimentos.",
+      "notRead": "Não foi possível ler os movimentos agora.",
       "mayMiss": "Podem faltar movimentos recentes."
     },
     "move": {
@@ -1830,7 +1831,7 @@
       "received": "Que recebeu"
     },
     "received": {
-      "limits": "Até {{per}} de cada vez · restam {{remaining}}",
+      "limits": "Até {{per}} de cada vez · restam {{remaining}} do limite",
       "until": "Válida até {{date}}",
       "empty": "Ainda não recebeu nenhuma autorização. Para receber uma, envie o seu endereço Spark.",
       "showAddress": "Mostrar o meu endereço",
@@ -1862,7 +1863,7 @@
       "confirm": "Cobrar {{amount}} a {{name}}?",
       "preparing": "A preparar",
       "charging": "A cobrar",
-      "checking": "A verificar. A cobrança foi enviada e ainda não está confirmada. A app verifica sozinha.",
+      "checking": "A verificar. A cobrança ainda não está confirmada. A app verifica sozinha.",
       "lapsed": "Não foi possível confirmar. A cobrança pode ter chegado; o Histórico mostra se chegou.",
       "couldNotCover": "O saldo do outro lado não cobriu esta cobrança. Nada foi cobrado.",
       "overPer": "Acima do limite por cobrança, que é {{max}}.",

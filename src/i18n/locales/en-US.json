@@ -1717,7 +1717,7 @@
       "scan": "Scan",
       "perSame": "Same as the total",
       "change": "Change",
-      "days30": "30 days",
+      "days30": "Valid for 30 days",
       "days90": "90 days",
       "year1": "1 year",
       "untilDate": "Until {{date}}",
@@ -1740,7 +1740,7 @@
       "noInterval": "Charges have no interval. {{name}} can use the {{total}} at any time, in charges of up to {{per}} each.",
       "noIntervalOne": "Charges have no interval. {{name}} can use the {{total}} at any time, even in a single charge.",
       "topUp": "Add {{amount}} to your balance for charges now",
-      "topUpNote": "Comes from the dollars in your wallet. Your balance for charges has {{balance}} now.",
+      "topUpNote": "Comes from the dollars in your wallet. Your balance for charges has {{balance}} now. Anyone looking at the network can see it came from your wallet.",
       "noDollars": "Your wallet has no dollars to add. The authorization still works, and charges only go through when there's a balance.",
       "convert": "Convert",
       "authorize": "Authorize",
@@ -1784,10 +1784,11 @@
       "title": "Balance for charges activity",
       "added": "Added",
       "movedBack": "Moved to wallet",
-      "out": "Out",
+      "out": "Sent",
       "received": "Received",
       "note": "The network doesn't say who made each charge. See how much each authorization used in the list.",
       "empty": "No activity yet.",
+      "notRead": "Couldn't read the activity right now.",
       "mayMiss": "Recent activity may be missing."
     },
     "move": {
@@ -1812,7 +1813,7 @@
       "received": "Authorized you"
     },
     "received": {
-      "limits": "Up to {{per}} at a time · {{remaining}} left",
+      "limits": "Up to {{per}} at a time · {{remaining}} left of the limit",
       "until": "Valid until {{date}}",
       "empty": "No one has authorized you yet. To be authorized, send your Spark address.",
       "showAddress": "Show my address",
@@ -1844,7 +1845,7 @@
       "confirm": "Charge {{name}} {{amount}}?",
       "preparing": "Preparing",
       "charging": "Charging",
-      "checking": "Checking. The charge was sent and isn't confirmed yet. The app checks on its own.",
+      "checking": "Checking. The charge isn't confirmed yet. The app checks on its own.",
       "lapsed": "Couldn't confirm. The charge may have arrived; History shows whether it did.",
       "couldNotCover": "The other side's balance didn't cover this charge. Nothing was charged.",
       "overPer": "Above the per-charge limit, which is {{max}}.",

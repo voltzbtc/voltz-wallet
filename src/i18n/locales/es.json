@@ -1735,7 +1735,7 @@
       "scan": "Escanear",
       "perSame": "Igual que el total",
       "change": "Cambiar",
-      "days30": "30 días",
+      "days30": "Válido por 30 días",
       "days90": "90 días",
       "year1": "1 año",
       "untilDate": "Hasta {{date}}",
@@ -1758,7 +1758,7 @@
       "noInterval": "Los cobros no tienen intervalo. {{name}} puede usar los {{total}} en cualquier momento, en cobros de hasta {{per}} cada uno.",
       "noIntervalOne": "Los cobros no tienen intervalo. {{name}} puede usar los {{total}} en cualquier momento, incluso en un solo cobro.",
       "topUp": "Añadir {{amount}} a tu saldo para cobros ahora",
-      "topUpNote": "Sale de los dólares de tu cartera. Tu saldo para cobros tiene ahora {{balance}}.",
+      "topUpNote": "Sale de los dólares de tu cartera. Tu saldo para cobros tiene ahora {{balance}}. Cualquiera que mire la red puede ver que salió de tu cartera.",
       "noDollars": "Tu cartera no tiene dólares para añadir. La autorización funciona igual, y los cobros solo se completan cuando hay saldo.",
       "convert": "Convertir",
       "authorize": "Autorizar",
@@ -1802,10 +1802,11 @@
       "title": "Actividad del saldo para cobros",
       "added": "Añadido",
       "movedBack": "Movido a la cartera",
-      "out": "Salida",
+      "out": "Enviado",
       "received": "Recibido",
       "note": "La red no indica quién hizo cada cobro. Mira en la lista cuánto ha usado cada autorización.",
       "empty": "Aún no hay actividad.",
+      "notRead": "No se pudo leer la actividad en este momento.",
       "mayMiss": "Puede faltar actividad reciente."
     },
     "move": {
@@ -1830,7 +1831,7 @@
       "received": "Te han autorizado"
     },
     "received": {
-      "limits": "Hasta {{per}} cada vez · quedan {{remaining}}",
+      "limits": "Hasta {{per}} cada vez · quedan {{remaining}} del límite",
       "until": "Válida hasta {{date}}",
       "empty": "Nadie te ha autorizado todavía. Para que te autoricen, envía tu dirección Spark.",
       "showAddress": "Mostrar mi dirección",
@@ -1862,7 +1863,7 @@
       "confirm": "¿Cobrar {{amount}} a {{name}}?",
       "preparing": "Preparando",
       "charging": "Cobrando",
-      "checking": "Comprobando. El cobro se envió y aún no está confirmado. La app lo comprueba sola.",
+      "checking": "Comprobando. El cobro aún no está confirmado. La app lo comprueba sola.",
       "lapsed": "No se pudo confirmar. Puede que el cobro haya llegado; el Historial muestra si llegó.",
       "couldNotCover": "El saldo del otro lado no cubrió este cobro. No se cobró nada.",
       "overPer": "Supera el límite por cobro, que es {{max}}.",

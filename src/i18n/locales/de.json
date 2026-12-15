@@ -1717,7 +1717,7 @@
       "scan": "Scannen",
       "perSame": "Wie der Gesamtbetrag",
       "change": "Ändern",
-      "days30": "30 Tage",
+      "days30": "30 Tage gültig",
       "days90": "90 Tage",
       "year1": "1 Jahr",
       "untilDate": "Bis {{date}}",
@@ -1740,7 +1740,7 @@
       "noInterval": "Abbuchungen haben kein Intervall. {{name}} kann die {{total}} jederzeit nutzen, in Abbuchungen von jeweils bis zu {{per}}.",
       "noIntervalOne": "Abbuchungen haben kein Intervall. {{name}} kann die {{total}} jederzeit nutzen, sogar in einer einzigen Abbuchung.",
       "topUp": "Jetzt {{amount}} zum Guthaben für Abbuchungen hinzufügen",
-      "topUpNote": "Kommt aus den Dollar in deiner Wallet. Dein Guthaben für Abbuchungen enthält gerade {{balance}}.",
+      "topUpNote": "Kommt aus den Dollar in deiner Wallet. Dein Guthaben für Abbuchungen enthält gerade {{balance}}. Wer sich das Netzwerk ansieht, kann erkennen, dass es aus deiner Wallet kam.",
       "noDollars": "Deine Wallet hat keine Dollar zum Hinzufügen. Die Berechtigung gilt trotzdem, und Abbuchungen gehen nur durch, wenn Guthaben da ist.",
       "convert": "Umwandeln",
       "authorize": "Berechtigen",
@@ -1784,10 +1784,11 @@
       "title": "Aktivität des Guthabens für Abbuchungen",
       "added": "Hinzugefügt",
       "movedBack": "In die Wallet verschoben",
-      "out": "Ausgehend",
+      "out": "Gesendet",
       "received": "Empfangen",
       "note": "Das Netzwerk sagt nicht, wer welche Abbuchung gemacht hat. Wie viel jede Berechtigung genutzt hat, siehst du in der Liste.",
       "empty": "Noch keine Aktivität.",
+      "notRead": "Die Aktivität konnte gerade nicht gelesen werden.",
       "mayMiss": "Aktuelle Aktivität fehlt womöglich."
     },
     "move": {
@@ -1812,7 +1813,7 @@
       "received": "Erhalten"
     },
     "received": {
-      "limits": "Bis zu {{per}} pro Abbuchung · {{remaining}} übrig",
+      "limits": "Bis zu {{per}} pro Abbuchung · {{remaining}} vom Limit übrig",
       "until": "Gültig bis {{date}}",
       "empty": "Noch hat dich niemand berechtigt. Um berechtigt zu werden, schick deine Spark-Adresse.",
       "showAddress": "Meine Adresse zeigen",
@@ -1844,7 +1845,7 @@
       "confirm": "{{amount}} von {{name}} abbuchen?",
       "preparing": "Wird vorbereitet",
       "charging": "Wird abgebucht",
-      "checking": "Wird geprüft. Die Abbuchung wurde gesendet und ist noch nicht bestätigt. Die App prüft das selbst.",
+      "checking": "Wird geprüft. Die Abbuchung ist noch nicht bestätigt. Die App prüft das selbst.",
       "lapsed": "Konnte nicht bestätigt werden. Die Abbuchung ist womöglich angekommen; der Verlauf zeigt, ob das so ist.",
       "couldNotCover": "Das Guthaben der anderen Seite hat diese Abbuchung nicht gedeckt. Es wurde nichts abgebucht.",
       "overPer": "Über dem Limit pro Abbuchung, das {{max}} beträgt.",

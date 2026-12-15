@@ -1735,7 +1735,7 @@
       "scan": "Scanner",
       "perSame": "Identique au total",
       "change": "Modifier",
-      "days30": "30 jours",
+      "days30": "Valable 30 jours",
       "days90": "90 jours",
       "year1": "1 an",
       "untilDate": "Jusqu'au {{date}}",
@@ -1758,7 +1758,7 @@
       "noInterval": "Les débits n'ont pas d'intervalle. {{name}} peut utiliser les {{total}} à tout moment, en débits d'au plus {{per}} chacun.",
       "noIntervalOne": "Les débits n'ont pas d'intervalle. {{name}} peut utiliser les {{total}} à tout moment, même en un seul débit.",
       "topUp": "Ajouter {{amount}} à votre solde pour les débits maintenant",
-      "topUpNote": "Provient des dollars de votre portefeuille. Votre solde pour les débits contient {{balance}} actuellement.",
+      "topUpNote": "Provient des dollars de votre portefeuille. Votre solde pour les débits contient {{balance}} actuellement. Toute personne qui observe le réseau peut voir que cela vient de votre portefeuille.",
       "noDollars": "Votre portefeuille n'a pas de dollars à ajouter. L'autorisation fonctionne quand même, et les débits ne passent que s'il y a un solde.",
       "convert": "Convertir",
       "authorize": "Autoriser",
@@ -1802,10 +1802,11 @@
       "title": "Activité du solde pour les débits",
       "added": "Ajouté",
       "movedBack": "Remis au portefeuille",
-      "out": "Sortie",
+      "out": "Envoyé",
       "received": "Reçu",
       "note": "Le réseau n'indique pas qui a effectué chaque débit. Consultez dans la liste combien chaque autorisation a utilisé.",
       "empty": "Aucune activité pour le moment.",
+      "notRead": "Impossible de lire l'activité pour le moment.",
       "mayMiss": "Une activité récente peut manquer."
     },
     "move": {
@@ -1830,7 +1831,7 @@
       "received": "Reçues"
     },
     "received": {
-      "limits": "Jusqu'à {{per}} par débit · reste {{remaining}}",
+      "limits": "Jusqu'à {{per}} par débit · reste {{remaining}} sur la limite",
       "until": "Valable jusqu'au {{date}}",
       "empty": "Aucune autorisation reçue pour le moment. Pour en recevoir une, envoyez votre adresse Spark.",
       "showAddress": "Afficher mon adresse",
@@ -1862,7 +1863,7 @@
       "confirm": "Débiter {{name}} de {{amount}} ?",
       "preparing": "Préparation en cours",
       "charging": "Débit en cours",
-      "checking": "Vérification en cours. Le débit a été envoyé et n'est pas encore confirmé. L'app vérifie d'elle-même.",
+      "checking": "Vérification en cours. Le débit n'est pas encore confirmé. L'app vérifie d'elle-même.",
       "lapsed": "Impossible de confirmer. Le débit est peut-être arrivé ; l'Historique indique si c'est le cas.",
       "couldNotCover": "Le solde de l'autre partie n'a pas couvert ce débit. Rien n'a été débité.",
       "overPer": "Au-delà de la limite par débit, qui est de {{max}}.",

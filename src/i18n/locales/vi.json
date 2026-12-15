@@ -1699,7 +1699,7 @@
       "scan": "Quét",
       "perSame": "Bằng tổng số",
       "change": "Thay đổi",
-      "days30": "30 ngày",
+      "days30": "Có hiệu lực 30 ngày",
       "days90": "90 ngày",
       "year1": "1 năm",
       "untilDate": "Đến {{date}}",
@@ -1722,7 +1722,7 @@
       "noInterval": "Các khoản thu không có chu kỳ. {{name}} có thể dùng {{total}} bất cứ lúc nào, mỗi khoản thu tối đa {{per}}.",
       "noIntervalOne": "Các khoản thu không có chu kỳ. {{name}} có thể dùng {{total}} bất cứ lúc nào, kể cả chỉ trong một khoản thu.",
       "topUp": "Thêm {{amount}} vào số dư dành cho khoản thu ngay bây giờ",
-      "topUpNote": "Lấy từ số đô la trong ví của bạn. Số dư dành cho khoản thu của bạn hiện có {{balance}}.",
+      "topUpNote": "Lấy từ số đô la trong ví của bạn. Số dư dành cho khoản thu của bạn hiện có {{balance}}. Bất kỳ ai xem mạng đều có thể thấy số tiền đến từ ví của bạn.",
       "noDollars": "Ví của bạn không có đô la để thêm. Ủy quyền vẫn có hiệu lực, và các khoản thu chỉ thành công khi có số dư.",
       "convert": "Chuyển đổi",
       "authorize": "Ủy quyền",
@@ -1766,10 +1766,11 @@
       "title": "Hoạt động của số dư dành cho khoản thu",
       "added": "Đã thêm",
       "movedBack": "Đã chuyển về ví",
-      "out": "Số ra",
+      "out": "Đã gửi",
       "received": "Đã nhận",
       "note": "Mạng không cho biết ai đã thực hiện từng khoản thu. Xem mỗi ủy quyền đã dùng bao nhiêu trong danh sách.",
       "empty": "Chưa có hoạt động nào.",
+      "notRead": "Hiện không đọc được hoạt động.",
       "mayMiss": "Có thể thiếu hoạt động gần đây."
     },
     "move": {
@@ -1794,7 +1795,7 @@
       "received": "Đã ủy quyền cho bạn"
     },
     "received": {
-      "limits": "Tối đa {{per}} mỗi lần · còn lại {{remaining}}",
+      "limits": "Tối đa {{per}} mỗi lần · còn lại {{remaining}} trong hạn mức",
       "until": "Có hiệu lực đến {{date}}",
       "empty": "Chưa có ai ủy quyền cho bạn. Để được ủy quyền, hãy gửi địa chỉ Spark của bạn.",
       "showAddress": "Hiện địa chỉ của tôi",
@@ -1826,7 +1827,7 @@
       "confirm": "Thu {{amount}} từ {{name}}?",
       "preparing": "Đang chuẩn bị",
       "charging": "Đang thu tiền",
-      "checking": "Đang kiểm tra. Khoản thu đã được gửi và chưa được xác nhận. Ứng dụng tự kiểm tra.",
+      "checking": "Đang kiểm tra. Khoản thu chưa được xác nhận. Ứng dụng tự kiểm tra.",
       "lapsed": "Không thể xác nhận. Khoản thu có thể đã đến; Lịch sử sẽ cho biết đã đến hay chưa.",
       "couldNotCover": "Số dư của bên kia không trang trải được khoản thu này. Không có khoản nào được thu.",
       "overPer": "Vượt quá hạn mức mỗi khoản thu, là {{max}}.",

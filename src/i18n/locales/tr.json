@@ -1717,7 +1717,7 @@
       "scan": "Tara",
       "perSame": "Toplamla aynı",
       "change": "Değiştir",
-      "days30": "30 gün",
+      "days30": "30 gün geçerli",
       "days90": "90 gün",
       "year1": "1 yıl",
       "untilDate": "{{date}} tarihine kadar",
@@ -1740,7 +1740,7 @@
       "noInterval": "Tahsilatların bir aralığı yoktur. {{name}}, {{total}} tutarını herhangi bir anda, her biri en fazla {{per}} olan tahsilatlarla kullanabilir.",
       "noIntervalOne": "Tahsilatların bir aralığı yoktur. {{name}}, {{total}} tutarını herhangi bir anda, hatta tek bir tahsilatla kullanabilir.",
       "topUp": "Tahsilat bakiyenize şimdi {{amount}} ekleyin",
-      "topUpNote": "Cüzdanınızdaki dolardan gelir. Tahsilat bakiyenizde şu anda {{balance}} var.",
+      "topUpNote": "Cüzdanınızdaki dolardan gelir. Tahsilat bakiyenizde şu anda {{balance}} var. Ağa bakan herkes bunun cüzdanınızdan geldiğini görebilir.",
       "noDollars": "Cüzdanınızda eklenecek dolar yok. Yetkilendirme yine de geçerli olur ve tahsilatlar yalnızca bakiye olduğunda gerçekleşir.",
       "convert": "Dönüştür",
       "authorize": "Yetki ver",
@@ -1784,10 +1784,11 @@
       "title": "Tahsilat bakiyesi hareketleri",
       "added": "Eklendi",
       "movedBack": "Cüzdana aktarıldı",
-      "out": "Çıkan",
+      "out": "Gönderildi",
       "received": "Alındı",
       "note": "Ağ her tahsilatı kimin yaptığını söylemez. Her yetkilendirmenin ne kadar kullandığını listede görün.",
       "empty": "Henüz hareket yok.",
+      "notRead": "Hareketler şu anda okunamadı.",
       "mayMiss": "Son hareketler eksik olabilir."
     },
     "move": {
@@ -1812,7 +1813,7 @@
       "received": "Size yetki verenler"
     },
     "received": {
-      "limits": "Seferde en fazla {{per}} · kalan {{remaining}}",
+      "limits": "Seferde en fazla {{per}} · limitten kalan {{remaining}}",
       "until": "{{date}} tarihine kadar geçerli",
       "empty": "Henüz kimse size yetki vermedi. Yetki almak için Spark adresinizi gönderin.",
       "showAddress": "Adresimi göster",
@@ -1844,7 +1845,7 @@
       "confirm": "{{amount}} tahsil edilsin mi? Ödeyen: {{name}}",
       "preparing": "Hazırlanıyor",
       "charging": "Tahsil ediliyor",
-      "checking": "Kontrol ediliyor. Tahsilat gönderildi ve henüz doğrulanmadı. Uygulama kendisi kontrol eder.",
+      "checking": "Kontrol ediliyor. Tahsilat henüz doğrulanmadı. Uygulama kendisi kontrol eder.",
       "lapsed": "Doğrulanamadı. Tahsilat ulaşmış olabilir; ulaşıp ulaşmadığını Geçmiş gösterir.",
       "couldNotCover": "Karşı tarafın bakiyesi bu tahsilatı karşılamadı. Hiçbir şey tahsil edilmedi.",
       "overPer": "Tahsilat başına limitin üzerinde, bu limit {{max}}.",

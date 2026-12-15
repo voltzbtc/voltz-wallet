@@ -1735,7 +1735,7 @@
       "scan": "Scansiona",
       "perSame": "Uguale al totale",
       "change": "Cambia",
-      "days30": "30 giorni",
+      "days30": "Valido per 30 giorni",
       "days90": "90 giorni",
       "year1": "1 anno",
       "untilDate": "Fino al {{date}}",
@@ -1758,7 +1758,7 @@
       "noInterval": "Gli addebiti non hanno un intervallo. {{name}} può usare i {{total}} in qualsiasi momento, con addebiti fino a {{per}} ciascuno.",
       "noIntervalOne": "Gli addebiti non hanno un intervallo. {{name}} può usare i {{total}} in qualsiasi momento, anche con un solo addebito.",
       "topUp": "Aggiungi ora {{amount}} al tuo saldo per gli addebiti",
-      "topUpNote": "Viene dai dollari del tuo wallet. Il tuo saldo per gli addebiti ora contiene {{balance}}.",
+      "topUpNote": "Viene dai dollari del tuo wallet. Il tuo saldo per gli addebiti ora contiene {{balance}}. Chiunque guardi la rete può vedere che viene dal tuo wallet.",
       "noDollars": "Il tuo wallet non ha dollari da aggiungere. L'autorizzazione funziona comunque, e gli addebiti vanno a buon fine solo quando c'è saldo.",
       "convert": "Converti",
       "authorize": "Autorizza",
@@ -1802,10 +1802,11 @@
       "title": "Attività del saldo per gli addebiti",
       "added": "Aggiunto",
       "movedBack": "Spostato nel wallet",
-      "out": "In uscita",
+      "out": "Inviato",
       "received": "Ricevuto",
       "note": "La rete non dice chi ha fatto ogni addebito. Guarda nell'elenco quanto ha usato ogni autorizzazione.",
       "empty": "Ancora nessuna attività.",
+      "notRead": "Non è stato possibile leggere l'attività in questo momento.",
       "mayMiss": "Potrebbe mancare l'attività recente."
     },
     "move": {
@@ -1830,7 +1831,7 @@
       "received": "Ti hanno autorizzato"
     },
     "received": {
-      "limits": "Fino a {{per}} alla volta · restano {{remaining}}",
+      "limits": "Fino a {{per}} alla volta · restano {{remaining}} del limite",
       "until": "Valida fino al {{date}}",
       "empty": "Nessuno ti ha ancora autorizzato. Per essere autorizzato, invia il tuo indirizzo Spark.",
       "showAddress": "Mostra il mio indirizzo",
@@ -1862,7 +1863,7 @@
       "confirm": "Addebitare {{amount}} a {{name}}?",
       "preparing": "Preparazione in corso",
       "charging": "Addebito in corso",
-      "checking": "Verifica in corso. L'addebito è stato inviato e non è ancora confermato. L'app controlla da sola.",
+      "checking": "Verifica in corso. L'addebito non è ancora confermato. L'app controlla da sola.",
       "lapsed": "Non è stato possibile confermare. L'addebito potrebbe essere arrivato; la Cronologia mostra se è arrivato.",
       "couldNotCover": "Il saldo dell'altra parte non ha coperto questo addebito. Non è stato addebitato nulla.",
       "overPer": "Supera il limite per addebito, che è {{max}}.",
