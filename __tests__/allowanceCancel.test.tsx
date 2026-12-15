@@ -9,10 +9,10 @@ import { ChunkedAddress } from '../src/components/ChunkedAddress'
 import { UnderLock } from '../src/components/UnderLock'
 import { SparkConnectSuperseded, sparkListGranted, sparkRevokeAllowance } from '../src/wallet/spark'
 import { readAllowanceStore } from '../src/wallet/allowanceStore'
-import { viewToParam } from '../src/wallet/allowanceFormat'
+import { usdbFigure, viewToParam } from '../src/wallet/allowanceFormat'
 import { exitHoldOnSigner } from '../src/wallet/exitHold'
 import { AllowanceIdentityMismatch, AllowanceNotReady, WalletNotActive } from '../src/wallet/errors'
-import type { AllowanceView, RevokeAnswer } from '../src/wallet/allowance'
+import { shortAddress, type AllowanceView, type RevokeAnswer } from '../src/wallet/allowance'
 import { pressText, settle, SPENDER, texts, USDB, viewOf } from './support/allowanceScreens'
 import { getActiveWalletId } from '../src/wallet/walletRegistry'
 import { formatDate } from '../src/wallet/history'
@@ -110,6 +110,17 @@ async function confirmCancel(tree: ReactTestRenderer.ReactTestRenderer): Promise
   await ReactTestRenderer.act(async () => pressText(tree, CANCEL, true))
 }
 
+// A figure as texts() reads it, with its no-break spaces made plain.
+const figure = (units: bigint) => usdbFigure(units).replace(/[\u00a0\u202f]/g, ' ')
+// The review's no-interval line as T5 draws it for the default view, named by its payee's short address.
+const NO_INTERVAL = i18n.t('allowance.review.noInterval', {
+  name: shortAddress(SPENDER),
+  total: figure(USDB(21)),
+  per: figure(USDB(2.1)),
+})
+const noIntervalShown = (tree: ReactTestRenderer.ReactTestRenderer) =>
+  texts(tree).some(text => text.startsWith('Charges have no interval.'))
+
 // What the Situação row says.
 function status(tree: ReactTestRenderer.ReactTestRenderer): string {
   const all = texts(tree)
@@ -127,11 +138,15 @@ test('a list that still says Active never shows Cancelled, and ends not confirme
   }
   expect(seen.some(frame => frame.includes(DONE))).toBe(false)
   expect(seen.some(frame => frame.includes(WAITING))).toBe(true)
+  // While the cancel waits on the network the row says Cancelling, so the line that the total can go stays out.
+  expect(seen.filter(frame => frame.includes(WAITING)).some(frame => frame.includes(NO_INTERVAL))).toBe(false)
   expect(list).toHaveBeenCalledTimes(4)
   const last = texts(tree)
   expect(last).toContain(NOT_CONFIRMED)
   expect(last).toContain(CANCEL)
   expect(status(tree)).toBe('Active')
+  // Still active by the last read, so the line comes back (Figma C4b).
+  expect(last).toContain(NO_INTERVAL)
 })
 
 test('Cancelled shows once a list read after the resolve says Revoked', async () => {
@@ -140,14 +155,18 @@ test('Cancelled shows once a list read after the resolve says Revoked', async ()
     return { outcome: 'resolved' }
   })
   const tree = render()
+  await settle()
+  expect(texts(tree)).toContain(NO_INTERVAL)
   await confirmCancel(tree)
   await settle(500)
   expect(texts(tree)).not.toContain(DONE)
   expect(status(tree)).toBe('Cancelling')
+  expect(noIntervalShown(tree)).toBe(false)
   await settle(1_000)
   expect(texts(tree)).toContain(DONE)
   expect(status(tree)).toBe('Cancelled')
   expect(texts(tree)).not.toContain(CANCEL)
+  expect(noIntervalShown(tree)).toBe(false)
   expect(list).toHaveBeenCalledTimes(1)
 })
 
@@ -377,6 +396,8 @@ describe('the figures as T5 gains focus', () => {
     expect(shown[created + 1]).toBe(formatDate(Number(CREATED), deviceDateTimePrefs()).replace(/[\u00a0\u202f]/g, ' '))
     expect(shown).not.toContain(t('allowance.review.who'))
     expect(tree.root.findByType(ChunkedAddress).props).toMatchObject({ value: SPENDER, chunked: false })
+    // T2's read said active, so the review's line repeats under the figures.
+    expect(shown).toContain(NO_INTERVAL)
   })
 
   test('a view kept on disk, with no creation time, gains the created row from the first list read', async () => {
@@ -453,6 +474,50 @@ describe('the figures as T5 gains focus', () => {
   })
 })
 
+// The spec's T5 repeats T4's no-interval line while the authorization is active, and only on a list read
+// that says so (I2 of the device round).
+describe("the review's no-interval line on T5", () => {
+  test('a view no list read shows no line, and the first read that says active brings it', async () => {
+    let answer: (list: { allowances: AllowanceView[]; complete: boolean }) => void = () => {}
+    list.mockImplementation(() => new Promise(resolve => (answer = resolve)))
+    const tree = render()
+    await settle()
+    expect(status(tree)).toBe('Active')
+    expect(noIntervalShown(tree)).toBe(false)
+    await ReactTestRenderer.act(async () => answer({ allowances: [viewOf()], complete: true }))
+    await settle()
+    expect(texts(tree)).toContain(NO_INTERVAL)
+  })
+
+  test('a view no list read keeps no line once the read is given up', async () => {
+    list.mockImplementation(() => new Promise(() => {}))
+    const tree = render()
+    await settle(31_000)
+    expect(texts(tree)).toContain(i18n.t('allowance.list.failed'))
+    expect(noIntervalShown(tree)).toBe(false)
+  })
+
+  test.each(['expired', 'exhausted', 'revoked'] as const)('a read that says %s takes the line away', async found => {
+    mockRoute.params = { view: viewToParam(viewOf()), readAt: Date.UTC(2026, 10, 3, 12) }
+    listed = found
+    const tree = render()
+    await settle()
+    expect(status(tree)).toBe(i18n.t(`allowance.status.${found}`))
+    expect(noIntervalShown(tree)).toBe(false)
+  })
+
+  test('a per-charge limit equal to the total says the whole of it can go in one charge', async () => {
+    const whole = viewOf({ maxPerPayment: USDB(21) })
+    list.mockImplementation(async () => ({ allowances: [whole], complete: true }))
+    const tree = render()
+    await settle()
+    expect(texts(tree)).toContain(
+      i18n.t('allowance.review.noIntervalOne', { name: shortAddress(SPENDER), total: figure(USDB(21)) }),
+    )
+    expect(texts(tree)).not.toContain(NO_INTERVAL)
+  })
+})
+
 // F3 r1 item 109: a registry that cannot be read names no wallet, so T5 reads and writes nothing (I15).
 test('a registry that does not answer reads no list, offers no cancel and saves no name', async () => {
   mockRoute.params = { view: viewToParam(viewOf()), readAt: Date.UTC(2026, 10, 3, 12) }
@@ -462,6 +527,7 @@ test('a registry that does not answer reads no list, offers no cancel and saves 
   expect(list).not.toHaveBeenCalled()
   expect(texts(tree)).not.toContain(CANCEL)
   expect(texts(tree).some(text => text.startsWith('Not updated.'))).toBe(true)
+  expect(noIntervalShown(tree)).toBe(false)
   ReactTestRenderer.act(() => pressText(tree, 'Rename'))
   const input = tree.root.findAllByType(TextInput)[0]
   ReactTestRenderer.act(() => input.props.onChangeText('Gym'))

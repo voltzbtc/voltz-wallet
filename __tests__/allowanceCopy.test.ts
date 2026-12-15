@@ -115,7 +115,7 @@ const F4_KEYS = [
   ...['notSpark', 'invoice', 'own', 'voltz', 'zero', 'decimals', 'perAboveTotal', 'tooLarge'].map(k => `allowance.form.err.${k}`),
   ...[
     'title', 'from', 'noInterval', 'noIntervalOne', 'topUp', 'topUpNote', 'noDollars', 'convert', 'authorize', 'authorizing',
-    'done', 'doneBody', 'doneTopUpFailed', 'doneTopUpUnknown', 'checking', 'unconfirmed', 'alreadyActive', 'seeIt', 'quota',
+    'done', 'doneBody', 'doneNoBalance', 'doneTopUpFailed', 'doneTopUpUnknown', 'checking', 'unconfirmed', 'alreadyActive', 'seeIt', 'quota',
     'exitHeld', 'notNoted', 'refused',
   ].map(k => `allowance.review.${k}`),
   ...[
@@ -159,6 +159,26 @@ describe("F4's keys", () => {
     }
     expect(at(load('pt-BR'), 'allowance.review.noInterval')).toMatch(/a qualquer momento/)
     expect(at(load('en-US'), 'allowance.review.noIntervalOne')).toMatch(/at any time, even in a single charge/)
+  })
+
+  // The done line for a balance not proven to cover the total never says the payee can charge now (I4).
+  it('doneNoBalance names the payee and the total in every language, and never says the payee can charge now', () => {
+    for (const code of codes) {
+      const tree = load(code)
+      const text = at(tree, 'allowance.review.doneNoBalance') ?? ''
+      expect(text).toContain('{{name}}')
+      expect(text).toContain('{{total}}')
+      expect(text).not.toBe(at(tree, 'allowance.review.doneBody'))
+    }
+    expect(at(load('pt-BR'), 'allowance.review.doneNoBalance')).toBe(
+      '{{name}} pode cobrar até {{total}} no total, e cada cobrança só passa quando o saldo para cobranças cobrir o valor dela.',
+    )
+    expect(at(load('en-US'), 'allowance.review.doneNoBalance')).toBe(
+      '{{name}} can charge up to {{total}} in total, and each charge goes through only when your balance for charges covers it.',
+    )
+    for (const code of ['pt-BR', 'pt-PT', 'en-US', 'en-GB']) {
+      expect(at(load(code), 'allowance.review.doneNoBalance')).not.toMatch(/já pode|can now/)
+    }
   })
 
   it('pt-BR and en-US say the plan\'s words, and en-GB spells authorise its own way', () => {

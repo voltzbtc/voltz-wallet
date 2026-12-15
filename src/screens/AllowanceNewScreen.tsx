@@ -14,7 +14,7 @@ import { ErrorBox } from '../components/ErrorBox'
 import { FigureRow } from '../components/FigureRow'
 import { GradientButton } from '../components/GradientButton'
 import { SegmentedControl } from '../components/SegmentedControl'
-import { space } from '../theme'
+import { space, stackedFooter } from '../theme'
 import { makeStyles, useColors } from '../hooks/useTheme'
 import type { RootStackParamList } from '../navigation/RootNavigator'
 import {
@@ -278,5 +278,6 @@ const useStyles = makeStyles(() => ({
   group: { gap: space.sm },
   actions: { flexDirection: 'row', gap: space.sm },
   same: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  footer: { gap: space.md },
+  // Screen's footer spans the screen's width, so the footer pads its own action.
+  footer: stackedFooter,
 }))

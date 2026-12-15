@@ -25,7 +25,7 @@ import { WalletNotActive, WalletNotConnected } from '../src/wallet/errors'
 import { NOW_RETRIES } from '../src/wallet/allowanceRead'
 import type { AllowanceSync } from '../src/wallet/spark'
 import type { AllowanceBalance, AllowanceView, RevokeAnswer } from '../src/wallet/allowance'
-import { pressText, settle, texts, USDB, viewOf } from './support/allowanceScreens'
+import { expectFootersPadded, pressText, settle, texts, USDB, viewOf } from './support/allowanceScreens'
 import { formatDate } from '../src/wallet/history'
 import { deviceDateTimePrefs } from '../src/wallet/deviceLocale'
 import { getActiveWalletId } from '../src/wallet/walletRegistry'
@@ -155,6 +155,7 @@ describe('the intro (T1)', () => {
   test('shows on a first open, reads nothing of account 2, and Got it keeps it as seen and shows the list', async () => {
     const tree = await open()
     expect(texts(tree)).toContain(INTRO_OK)
+    expectFootersPadded(tree)
     expect(list).not.toHaveBeenCalled()
     expect(balance).not.toHaveBeenCalled()
 

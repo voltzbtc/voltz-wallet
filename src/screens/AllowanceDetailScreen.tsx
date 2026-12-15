@@ -23,6 +23,7 @@ import {
   CANCEL_REREADS,
   cancelKey,
   cancelState,
+  detailLineKey,
   revokeRunOf,
   shortAddress,
   statusKey,
@@ -265,6 +266,10 @@ export function AllowanceDetailScreen(): React.JSX.Element {
   const prefs = deviceDateTimePrefs()
   const total = view.maxTotal === null ? t('allowance.row.unlimited') : usdbFigure(view.maxTotal)
   const offerCancel = view.status === 'active' && !inProgress && state !== 'cancelled' && !walletUnread
+  // The review's line that the total can go at any time repeats while the authorization is active, and
+  // only on a list read that said so: a view no read answered, a wallet that could not be named, or a
+  // cancel in flight or done draws none.
+  const lineKey = readAt !== null && !walletUnread && !inProgress && state !== 'cancelled' ? detailLineKey(view) : null
 
   return (
     <Screen scroll layout="padded">
@@ -322,6 +327,17 @@ export function AllowanceDetailScreen(): React.JSX.Element {
         <Txt role="caption" tone="muted">
           {t('allowance.detail.usedNote')}
         </Txt>
+        {lineKey !== null && view.maxTotal !== null && (
+          <Notice tone="warning">
+            <Txt role="caption">
+              {t(lineKey, {
+                name: shownName,
+                total: usdbFigure(view.maxTotal),
+                per: usdbFigure(view.maxPerPayment ?? view.maxTotal),
+              })}
+            </Txt>
+          </Notice>
+        )}
         <MenuRow
           icon="edit"
           label={t('allowance.detail.rename')}

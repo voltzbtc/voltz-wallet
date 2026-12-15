@@ -18,7 +18,7 @@ import { AllowanceMoveSheet } from '../components/AllowanceMoveSheet'
 import { AllowanceAddressSheet } from '../components/AllowanceAddressSheet'
 import { ReceivedAllowances } from '../components/ReceivedAllowances'
 import { SegmentedControl } from '../components/SegmentedControl'
-import { space } from '../theme'
+import { space, stackedFooter } from '../theme'
 import { makeStyles } from '../hooks/useTheme'
 import type { RootStackParamList } from '../navigation/RootNavigator'
 import {
@@ -365,7 +365,11 @@ export function AllowancesScreen(): React.JSX.Element {
       <Screen
         scroll
         layout="padded"
-        footer={<GradientButton label={t('allowance.intro.ok')} onPress={onIntroOk} />}
+        footer={
+          <View style={styles.footer}>
+            <GradientButton label={t('allowance.intro.ok')} onPress={onIntroOk} />
+          </View>
+        }
       >
         <ScreenTitle title={t('allowance.menu')} />
         <View style={styles.intro}>
@@ -403,11 +407,13 @@ export function AllowancesScreen(): React.JSX.Element {
         scroll
         layout="padded"
         footer={
-          <GradientButton
-            label={t('allowance.received.showAddress')}
-            variant="secondary"
-            onPress={() => setShowAddress(true)}
-          />
+          <View style={styles.footer}>
+            <GradientButton
+              label={t('allowance.received.showAddress')}
+              variant="secondary"
+              onPress={() => setShowAddress(true)}
+            />
+          </View>
         }
       >
         <ScreenTitle title={t('allowance.menu')} />
@@ -521,7 +527,9 @@ function storedOf(read: AllowanceStoreRead | null): Stored | null {
   return read?.kind === 'present' && read.record.granted !== null ? read.record.granted : null
 }
 
+// Screen's footer spans the screen's width, so every footer pads its own actions.
 const useStyles = makeStyles(() => ({
+  footer: stackedFooter,
   intro: { gap: space.md },
   body: { gap: space.lg },
   failed: { gap: space.md },

@@ -11,7 +11,9 @@ import {
   afterMove,
   afterReread,
   afterTopUp,
+  balanceCovers,
   createdBy,
+  doneBodyKey,
   expiryFor,
   formState,
   moveKey,
@@ -272,12 +274,34 @@ describe('the top-up toggle (T4, D-c)', () => {
 
   test.each([
     ['short of the gap', { units: USDB(70) - 1n, sync: 'synced' }],
-    ['empty', { units: 0n, sync: 'synced' }],
+    ['holding one base unit', { units: 1n, sync: 'synced' }],
     ['unread', 'failed'],
     ['waiting for its first sync', { units: USDB(1000), sync: 'waiting' }],
     ['stale', { units: USDB(1000), sync: 'stale' }],
-  ] as [string, MoveSource][])('a main account %s hides the toggle and its note (Figma B4c)', (_name, main) => {
+    // Zero only on a synced read says the wallet has no dollars; a figure before the sync proves nothing.
+    ['waiting for its first sync at zero', { units: 0n, sync: 'waiting' }],
+    ['stale at zero', { units: 0n, sync: 'stale' }],
+  ] as [string, MoveSource][])('a main account %s hides the toggle and its note, and claims no dollars (Figma B4c)', (_name, main) => {
     expect(topUpOffer(read(USDB(30), 'synced'), USDB(100), main)).toEqual({ kind: 'hidden' })
+  })
+
+  test('a synced main account at zero says the wallet has no dollars to add (Figma B4d, I1)', () => {
+    expect(topUpOffer(read(USDB(30), 'synced'), USDB(100), { units: 0n, sync: 'synced' })).toEqual({ kind: 'noDollars' })
+    expect(topUpOffer(read(0n, 'synced'), USDB(100), { units: 0n, sync: 'synced' })).toEqual({ kind: 'noDollars' })
+  })
+
+  test('the main account in flight waits before saying it has no dollars', () => {
+    expect(topUpOffer(read(USDB(30), 'synced'), USDB(100), 'inFlight')).toEqual({ kind: 'loading' })
+  })
+
+  test.each([
+    ['covers the total', read(USDB(100), 'synced')],
+    ['is stale', read(USDB(30), 'stale')],
+    ['waits for its first sync', read(0n, 'waiting')],
+    ['failed', { kind: 'failed', cause: new Error('network') }],
+    ['never answered', { kind: 'unanswered' }],
+  ] as [string, Account2Answer<AllowanceBalance>][])('a balance that %s says nothing of a main account at zero (I1)', (_name, answer) => {
+    expect(topUpOffer(answer, USDB(100), { units: 0n, sync: 'synced' })).toEqual({ kind: 'hidden' })
   })
 
   test("a balance that covers the total needs no main account figure", () => {
@@ -297,6 +321,37 @@ describe('the top-up toggle (T4, D-c)', () => {
   test('a synced balance that covers the total offers nothing', () => {
     expect(topUpOffer(read(USDB(100), 'synced'), USDB(100), MAIN)).toEqual({ kind: 'hidden' })
     expect(topUpOffer(read(USDB(150), 'synced'), USDB(100), MAIN)).toEqual({ kind: 'hidden' })
+  })
+})
+
+describe("the done line's claim (T4, I4)", () => {
+  const read = (usdb: bigint, state: 'synced' | 'waiting' | 'stale'): Account2Answer<AllowanceBalance> => ({
+    kind: 'read',
+    sync: { state, lastSyncedAt: state === 'waiting' ? null : NOW_MS },
+    usdb,
+    sats: 0n,
+  })
+
+  test('only a synced balance at or above the total covers it', () => {
+    expect(balanceCovers(read(USDB(100), 'synced'), USDB(100))).toBe(true)
+    expect(balanceCovers(read(USDB(150), 'synced'), USDB(100))).toBe(true)
+    expect(balanceCovers(read(USDB(100) - 1n, 'synced'), USDB(100))).toBe(false)
+    expect(balanceCovers(read(USDB(150), 'stale'), USDB(100))).toBe(false)
+    expect(balanceCovers(read(USDB(150), 'waiting'), USDB(100))).toBe(false)
+    expect(balanceCovers({ kind: 'failed', cause: new Error('network') }, USDB(100))).toBe(false)
+    expect(balanceCovers({ kind: 'unanswered' }, USDB(100))).toBe(false)
+    expect(balanceCovers({ kind: 'discarded' }, USDB(100))).toBe(false)
+    expect(balanceCovers('inFlight', USDB(100))).toBe(false)
+  })
+
+  test('the payee can charge now only on a covered balance or a confirmed add', () => {
+    expect(doneBodyKey('none', true)).toBe('allowance.review.doneBody')
+    expect(doneBodyKey('added', false)).toBe('allowance.review.doneBody')
+    expect(doneBodyKey('added', true)).toBe('allowance.review.doneBody')
+  })
+
+  test.each(['none', 'failed', 'unknown'] as const)('a %s add on a balance not proven to cover says charges wait for it', topUp => {
+    expect(doneBodyKey(topUp, false)).toBe('allowance.review.doneNoBalance')
   })
 })
 

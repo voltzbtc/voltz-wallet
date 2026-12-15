@@ -1730,6 +1730,7 @@
       "authorizing": "正在授權",
       "done": "已授權",
       "doneBody": "{{name}} 現在最多可扣款 {{total}}。",
+      "doneNoBalance": "{{name}} 最多可扣款共 {{total}}，每筆扣款只有在扣款餘額足夠時才會通過。",
       "doneTopUpFailed": "已授權。美元沒有轉入你的扣款餘額。請再轉入一次。",
       "doneTopUpUnknown": "已授權。正在確認美元是否已進入你的扣款餘額。",
       "checking": "正在確認授權是否已建立。",

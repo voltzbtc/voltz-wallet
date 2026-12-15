@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { View } from 'react-native'
-import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native'
+import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import { useTranslation } from 'react-i18next'
 import { Screen } from '../components/Screen'
@@ -15,7 +15,7 @@ import { Notice } from '../components/Notice'
 import { ChunkedAddress } from '../components/ChunkedAddress'
 import { GradientButton } from '../components/GradientButton'
 import { TabIcon } from '../components/TabIcon'
-import { dividerBottom, space } from '../theme'
+import { dividerBottom, space, stackedFooter } from '../theme'
 import { makeStyles, useColors } from '../hooks/useTheme'
 import { StreetCaption, streetOptionsFor, useStreetAsk } from '../hooks/useStreetReview'
 import { STREET_NOT_AUTHORIZED, useStreetBiometry } from '../hooks/useStreetBiometry'
@@ -26,7 +26,9 @@ import {
   afterCreate,
   afterReread,
   afterTopUp,
+  balanceCovers,
   createdBy,
+  doneBodyKey,
   reviewKey,
   reviewLineKey,
   shortAddress,
@@ -118,6 +120,13 @@ export function AllowanceReviewScreen(): React.JSX.Element {
   const mainSeq = useRef(0)
   const [topUpOn, setTopUpOn] = useState(true)
   const [run, setRun] = useState<ReviewRun>({ step: 'idle' })
+  // Whether the balance for charges, as read when the run started, held the total. The read is taken once
+  // and a tap waits for it, so this is the latest proven figure; the only change the screen can prove
+  // after the tap is its own completed add.
+  const [coveredAtTap, setCoveredAtTap] = useState(false)
+  // Set by Convert, so the return from it reads the main account again rather than keep a zero it may
+  // have changed.
+  const convertedAway = useRef(false)
   const [streetRefused, setStreetRefused] = useState(false)
   const runRef = useRef<ReviewRun>({ step: 'idle' })
   // When the read that brought the created view started, the create's send or the list re-read that found
@@ -193,6 +202,25 @@ export function AllowanceReviewScreen(): React.JSX.Element {
     })
   }, [walletId, readMain])
 
+  // Back from Convert the zero is dropped before the re-read, so the screen never says there are no
+  // dollars while a figure that may show them is out.
+  useFocusEffect(
+    useCallback(() => {
+      if (!convertedAway.current || walletId === null) {
+        return
+      }
+      convertedAway.current = false
+      mainRef.current = 'inFlight'
+      setMain('inFlight')
+      readMain(walletId)
+    }, [walletId, readMain]),
+  )
+
+  const toConvert = () => {
+    convertedAway.current = true
+    navigation.navigate('Convert')
+  }
+
   const streetCheck = useCallback(
     () => (walletId === null ? Promise.reject(new Error('no wallet')) : sparkStreetCheckAllowance(walletId, draft)),
     [walletId, draft],
@@ -213,6 +241,7 @@ export function AllowanceReviewScreen(): React.JSX.Element {
     }
     busy.current = true
     setStreetRefused(false)
+    setCoveredAtTap(balanceCovers(balance, draft.maxTotal))
     move(started)
     try {
       // The list before the create, so an unknown create can be told from an allowance that was there. It
@@ -292,22 +321,24 @@ export function AllowanceReviewScreen(): React.JSX.Element {
         scroll
         layout="padded"
         footer={
-          <GradientButton
-            label={t('allowance.review.seeIt')}
-            onPress={() => {
-              navigation.popTo('Allowances')
-              navigation.navigate('AllowanceDetail', {
-                view: viewToParam(created),
-                readAt: createdReadAt.current ?? undefined,
-              })
-            }}
-          />
+          <View style={styles.footer}>
+            <GradientButton
+              label={t('allowance.review.seeIt')}
+              onPress={() => {
+                navigation.popTo('Allowances')
+                navigation.navigate('AllowanceDetail', {
+                  view: viewToParam(created),
+                  readAt: createdReadAt.current ?? undefined,
+                })
+              }}
+            />
+          </View>
         }
       >
         <ScreenTitle title={t('allowance.review.done')} />
         <View style={styles.body}>
           <Txt role="body">
-            {t('allowance.review.doneBody', { name, total: usdbFigure(draft.maxTotal) })}
+            {t(doneBodyKey(run.topUp, coveredAtTap), { name, total: usdbFigure(draft.maxTotal) })}
           </Txt>
           {line !== null && line !== 'allowance.review.done' && (
             <Notice tone="warning">
@@ -319,25 +350,35 @@ export function AllowanceReviewScreen(): React.JSX.Element {
     )
   }
 
-  const footer =
-    run.step === 'unconfirmed' ? (
-      <GradientButton label={t('allowance.menu')} variant="secondary" onPress={() => navigation.popTo('Allowances')} />
-    ) : (
-      <View>
-        {streetLine && !working && <StreetCaption word={streetBiometry.word} />}
-        <GradientButton
-          label={t(working ? 'allowance.review.authorizing' : 'allowance.review.authorize')}
-          onPress={authorize}
-          loading={working}
-          disabled={walletId === null || offer.kind === 'loading'}
-          icon={
-            streetLine && !working ? (
-              <TabIcon name={streetBiometry.icon} color={colors.onPrimary} size={18} />
-            ) : undefined
-          }
-        />
-      </View>
-    )
+  // The caption keeps its own space above the button, so the two sit in a group of their own. Convert, the
+  // secondary, goes above that group (Figma B4d).
+  const footer = (
+    <View style={styles.footer}>
+      {run.step === 'unconfirmed' ? (
+        <GradientButton label={t('allowance.menu')} variant="secondary" onPress={() => navigation.popTo('Allowances')} />
+      ) : (
+        <>
+          {offer.kind === 'noDollars' && !working && (
+            <GradientButton label={t('allowance.review.convert')} variant="secondary" onPress={toConvert} />
+          )}
+          <View>
+            {streetLine && !working && <StreetCaption word={streetBiometry.word} />}
+            <GradientButton
+              label={t(working ? 'allowance.review.authorizing' : 'allowance.review.authorize')}
+              onPress={authorize}
+              loading={working}
+              disabled={walletId === null || offer.kind === 'loading'}
+              icon={
+                streetLine && !working ? (
+                  <TabIcon name={streetBiometry.icon} color={colors.onPrimary} size={18} />
+                ) : undefined
+              }
+            />
+          </View>
+        </>
+      )}
+    </View>
+  )
 
   return (
     <Screen scroll layout="padded" footer={footer}>
@@ -395,6 +436,11 @@ export function AllowanceReviewScreen(): React.JSX.Element {
             </Txt>
           </Card>
         )}
+        {offer.kind === 'noDollars' && (
+          <Card>
+            <Txt role="caption">{t('allowance.review.noDollars')}</Txt>
+          </Card>
+        )}
         {offer.kind === 'hidden' &&
           balance !== 'inFlight' &&
           balance.kind === 'read' &&
@@ -421,7 +467,9 @@ export function AllowanceReviewScreen(): React.JSX.Element {
   )
 }
 
+// Screen's footer spans the screen's width, so every footer pads its own action.
 const useStyles = makeStyles(colors => ({
+  footer: stackedFooter,
   body: { gap: space.lg },
   rows: { paddingHorizontal: space.md },
   line: { paddingVertical: space.md },
