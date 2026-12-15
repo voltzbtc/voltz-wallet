@@ -19,7 +19,7 @@ import { AddRow } from '../src/components/AddRow'
 import { EmptyState } from '../src/components/EmptyState'
 import { GradientButton } from '../src/components/GradientButton'
 import { Sheet } from '../src/components/Sheet'
-import { answerQuestion, question } from './support/question'
+import { answerAfterReading, answerQuestion, question } from './support/question'
 import { Card } from '../src/components/Card'
 import { Skeleton } from '../src/components/Skeleton'
 import { font, palettes, radius } from '../src/theme'
@@ -103,6 +103,13 @@ async function pressBtn(tree: ReactTestRenderer.ReactTestRenderer, label: string
 // Presses one button of the question on screen, by its label, as the person answering it would.
 async function reply(tree: ReactTestRenderer.ReactTestRenderer, label: string): Promise<void> {
   await answerQuestion(tree, label)
+  await settle()
+}
+
+// The removal's confirm, pressed once the question has been read, past the window in which it ignores
+// a press.
+async function confirmRemoval(tree: ReactTestRenderer.ReactTestRenderer): Promise<void> {
+  await answerAfterReading(tree, i18n.t('contacts.removeConfirm'))
   await settle()
 }
 
@@ -250,12 +257,41 @@ describe('removing a contact', () => {
     await pressBtn(tree, 'Remove contact')
     const reads = jest.mocked(sparkListContacts).mock.calls.length
 
-    await reply(tree, i18n.t('contacts.removeConfirm'))
+    await confirmRemoval(tree)
 
     expect(sparkDeleteContact).toHaveBeenCalledTimes(1)
     expect(sparkDeleteContact).toHaveBeenCalledWith('c1')
     expect(jest.mocked(sparkListContacts).mock.calls.length).toBe(reads + 1)
     expect(tree.root.findByType(Sheet).props.visible).toBe(false)
+  })
+
+  // The question takes the place of the sheet's own buttons in a panel already open, so the second tap
+  // of a double tap on Remove contact lands where its confirm now is.
+  test('a confirm pressed as the question appears removes nothing, and one after 500 ms removes once', async () => {
+    jest.useFakeTimers()
+    try {
+      const tree = await render()
+      await openAliceRow(tree)
+      await pressBtn(tree, 'Remove contact')
+
+      await reply(tree, i18n.t('contacts.removeConfirm'))
+      expect(sparkDeleteContact).not.toHaveBeenCalled()
+      await ReactTestRenderer.act(async () => {
+        jest.advanceTimersByTime(160)
+      })
+      await reply(tree, i18n.t('contacts.removeConfirm'))
+      expect(sparkDeleteContact).not.toHaveBeenCalled()
+      expect(question(tree)).not.toBeNull()
+
+      await ReactTestRenderer.act(async () => {
+        jest.advanceTimersByTime(340)
+      })
+      await reply(tree, i18n.t('contacts.removeConfirm'))
+      expect(sparkDeleteContact).toHaveBeenCalledTimes(1)
+      expect(sparkDeleteContact).toHaveBeenCalledWith('c1')
+    } finally {
+      jest.useRealTimers()
+    }
   })
 })
 
@@ -611,7 +647,7 @@ describe('when the store call fails', () => {
     await openAlice(tree)
 
     await pressBtn(tree, i18n.t('contacts.remove'))
-    await reply(tree, i18n.t('contacts.removeConfirm'))
+    await confirmRemoval(tree)
 
     expect(inSheet(tree)).toContain(i18n.t('contacts.removeFailed'))
     expect(tree.root.findByType(Sheet).props.visible).toBe(true)
@@ -622,7 +658,8 @@ describe('when the store call fails', () => {
     const tree = await render()
     await openAlice(tree)
     await pressBtn(tree, i18n.t('contacts.remove'))
-    await reply(tree, i18n.t('contacts.removeConfirm'))
+    await confirmRemoval(tree)
+    expect(inSheet(tree)).toContain(i18n.t('contacts.removeFailed'))
     await ReactTestRenderer.act(async () => tree.root.findByType(Sheet).props.onClose())
     await settle()
 

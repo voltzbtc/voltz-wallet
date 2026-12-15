@@ -39,19 +39,30 @@ const steadyNow = (): number => performance.now()
 // since over it one window sits on another, and just after it iOS is still dismissing the first and
 // the present is refused with nothing to retry it (RCTModalHostViewComponentView). So that sheet swaps
 // its content for this and sends its own close to `onClose`.
+//
+// Swapped in where the panel's own buttons were, the question is guarded from its mount as from any
+// change, since nothing moves under the second tap of a double tap. `slidesIn` is for ConfirmSheet
+// alone, whose first question arrives with the sheet's presentation, and UIKit takes no touch on a
+// view while it animates (UIView.AnimationOptions.allowUserInteraction).
 export function ConfirmBody({
   request,
   onClose,
+  slidesIn = false,
 }: {
   request: ConfirmRequest
   onClose: () => void
+  slidesIn?: boolean
 }): React.JSX.Element {
   // Held with the question it was set on, so a new question starts off without an effect resetting it
   // a frame late.
   const [choice, setChoice] = useState<{ request: ConfirmRequest; on: boolean } | null>(null)
   const optionOn = choice?.request === request && choice.on
-  // Only a change is guarded, since a ConfirmSheet's first question slides in with the sheet.
-  const seen = useRef({ request, pending: request.pending === true })
+  // Seen as nothing before the mount unless the question slides in, so the first run below arms the
+  // guard as a change would.
+  const seen = useRef<{ request: ConfirmRequest | null; pending: boolean }>({
+    request: slidesIn ? request : null,
+    pending: request.pending === true,
+  })
   const changedAt = useRef<number | null>(null)
   useLayoutEffect(() => {
     const before = seen.current
@@ -144,7 +155,7 @@ export function ConfirmSheet({
 
   return (
     <Sheet visible={request !== null} onClose={onClose} closeLabel={asked?.cancel ?? ''}>
-      {asked && <ConfirmBody request={asked} onClose={onClose} />}
+      {asked && <ConfirmBody request={asked} onClose={onClose} slidesIn />}
     </Sheet>
   )
 }
