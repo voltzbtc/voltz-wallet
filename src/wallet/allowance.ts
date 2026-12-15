@@ -741,3 +741,49 @@ export function balanceCard(answer: Account2Answer<AllowanceBalance> | 'inFlight
   }
   return syncedAt !== null || sync.lastSyncedAt !== null ? { show: 'figure', usdb, sats, stale: true } : { show: 'notRead' }
 }
+
+// --- The payer's new authorization: the form (T3), the review and authorize run (T4), the move (T6) ---
+
+// The read of the wallet's own two Spark addresses the form waits on (sparkOwnAllowanceAddresses),
+// `inFlight` while it is out.
+export type OwnAddressRead = 'inFlight' | Account2Answer<{ addresses: string[] }>
+
+// What the form shows and whether Revisar goes. `draft` is set only when it does. `checking` while the
+// own addresses are out, so Revisar waits without an error. `notice` is the line under Revisar.
+export type FormState = {
+  errors: FormErrors
+  checking: boolean
+  notice: string | null
+  draft: AllowanceDraft | null
+}
+
+/**
+ * The form as T3 shows it (M1, M2). An address's own shape is read on the device and refused at once;
+ * whether it is the wallet's own waits for the read of both addresses, and a read that failed or never
+ * answered speaks of the connection, never of a wrong address (trap 26). An exit begun with the form
+ * open holds Revisar with `allowance.err.exitHeld`.
+ */
+export function formState(form: AllowanceForm, own: OwnAddressRead, nowMs: number, exitHeld = false): FormState {
+  const local = readAllowanceForm(form, [], nowMs)
+  const errors: FormErrors = 'errors' in local ? { ...local.errors } : {}
+  let checking = false
+  if (!errors.who) {
+    if (own === 'inFlight') {
+      checking = true
+    } else if (own.kind === 'read') {
+      const refused = refuseSpender(form.who, own.addresses)
+      if (refused) {
+        errors.who = { key: refused }
+      }
+    } else {
+      errors.who = { key: 'allowance.err.offline' }
+    }
+  }
+  const valid = 'draft' in local && !errors.who && !checking
+  return {
+    errors,
+    checking,
+    notice: exitHeld ? 'allowance.err.exitHeld' : null,
+    draft: valid && !exitHeld ? local.draft : null,
+  }
+}

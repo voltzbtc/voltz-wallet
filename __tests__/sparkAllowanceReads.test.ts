@@ -8,13 +8,16 @@ import {
   sparkAllowanceBalance,
   sparkNoteResumed,
   sparkOpenAllowanceAccount,
+  sparkOwnAllowanceAddresses,
   sparkRevokeAllowance,
 } from '../src/wallet/spark'
 import { AllowanceNotReady } from '../src/wallet/errors'
 import { setSession } from '../src/wallet/session'
 import { installKeychainStore } from './support/keychainStore'
 import {
+  ACCOUNT2_ADDRESS,
   ID2,
+  MAIN_ADDRESS,
   account,
   allowanceCalls,
   builtInstances,
@@ -323,6 +326,45 @@ describe('the balance of account 2 (T2 card)', () => {
     expect(balance.kind === 'failed' && balance.cause).toBeInstanceOf(AllowanceNotReady)
     expect(activity.kind === 'failed' && activity.cause).toBeInstanceOf(AllowanceNotReady)
     expect(account.builders).toEqual([])
+  })
+})
+
+describe("the wallet's own addresses (T3)", () => {
+  test("answers both accounts' addresses, opening account 2 for reading", async () => {
+    const answer = await sparkOwnAllowanceAddresses('primary')
+    expect(answer).toEqual({ kind: 'read', addresses: [MAIN_ADDRESS, ACCOUNT2_ADDRESS] })
+    expect(account.builders).toHaveLength(1)
+    expect(instance().updateUserSettings).not.toHaveBeenCalled()
+  })
+
+  test('a wallet connected while the read is out discards it (I22)', async () => {
+    await openedAndSynced()
+    const answer = deferred<{ paymentRequest: string; fee: bigint }>()
+    instance().receivePayment.mockReturnValueOnce(answer.promise)
+
+    const reading = sparkOwnAllowanceAddresses('primary')
+    await until(() => instance().receivePayment.mock.calls.length >= 1)
+    await connectMain('second')
+    answer.resolve({ paymentRequest: ACCOUNT2_ADDRESS, fee: 0n })
+
+    expect(await reading).toEqual({ kind: 'discarded' })
+  })
+
+  test('a wallet that is not the connected one is discarded before account 2 opens', async () => {
+    expect(await sparkOwnAllowanceAddresses('second')).toEqual({ kind: 'discarded' })
+    expect(account.builders).toEqual([])
+  })
+
+  test('a read with no answer is unanswered at the cap', async () => {
+    await openedAndSynced()
+    instance().receivePayment.mockReturnValueOnce(new Promise(() => undefined))
+    fakeClock()
+
+    const reading = sparkOwnAllowanceAddresses('primary')
+    await jest.advanceTimersByTimeAsync(ALLOWANCE_SYNC_WAIT_MS - 1)
+    expect(await settled(reading)).toBe('pending')
+    await jest.advanceTimersByTimeAsync(1)
+    expect(await settled(reading)).toEqual({ kind: 'unanswered' })
   })
 })
 

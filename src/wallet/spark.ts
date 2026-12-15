@@ -1796,6 +1796,20 @@ export function sparkAllowanceBalance(walletId: string): Promise<Account2Answer<
   })
 }
 
+/**
+ * The wallet's own two Spark addresses, the main account's and account 2's, for the form's "that address
+ * is yours" (T3), opening account 2 for reading when it is not open. Never rejects, and answers as the
+ * other reads of account 2: `discarded` for a wallet that is not the connected one, which keeps the decoy
+ * session to its own wallet's addresses, or for a switch during the read (I22); `unanswered` past
+ * ALLOWANCE_SYNC_WAIT_MS.
+ */
+export function sparkOwnAllowanceAddresses(walletId: string): Promise<Account2Answer<{ addresses: string[] }>> {
+  return account2Answer(walletId, async () => {
+    await sparkOpenAllowanceAccount(walletId, 'read')
+    return { addresses: await ownSparkAddresses(allowanceOf(walletId), walletId) }
+  })
+}
+
 const ACTIVITY_PAGE = 100
 const ACTIVITY_PAGES = 10
 
