@@ -80,8 +80,9 @@ async function search(tree: ReactTestRenderer.ReactTestRenderer, query: string):
   })
 }
 
-// Recorded from the picker as it was before any credit existed, so a list with no reviewer has to
-// draw that same tree, on arrival and after a search that finds nothing.
+// Recorded from the picker before any credit existed, so a list with no reviewer has to draw that same
+// tree, on arrival and after a search that finds nothing. A deliberate change to a shared component
+// amends only the nodes it draws, by hand, and the file is never regenerated.
 describe('with no reviewer listed, the picker draws what it drew before credits', () => {
   test('on arrival', async () => {
     expect(drawnTree(await open())).toMatchSnapshot()

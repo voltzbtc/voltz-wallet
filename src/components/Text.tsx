@@ -151,7 +151,17 @@ function WholeWordsText({
     maxFontSizeMultiplier != null && maxFontSizeMultiplier >= 1
       ? Math.min(fontScale, maxFontSizeMultiplier)
       : fontScale
-  const [drawn, setDrawn] = useState(own)
+  const flat = StyleSheet.flatten(style) ?? {}
+  const size = flat.fontSize ?? DEFAULT_SIZE
+  // The multiplier drawn at, kept with the words and the size it was measured for. Words or a size that
+  // changed start over from the full size, since what one word needed says nothing of the next, and a
+  // label that changed neither keeps the size it has. Set during render, so React draws again before
+  // the commit and no frame shows the new words at the old size.
+  const [fit, setFit] = useState({ text, size, own, drawn: own })
+  if (fit.text !== text || fit.size !== size || fit.own !== own) {
+    setFit({ text, size, own, drawn: own })
+  }
+  const { drawn } = fit
   function measured(event: NativeSyntheticEvent<TextLayoutEventData>) {
     onTextLayout?.(event)
     const share =
@@ -169,16 +179,15 @@ function WholeWordsText({
     // under it.
     const least = drawn > 1 ? 1 : leastScale
     if (share !== null && drawn > least) {
-      setDrawn(Math.max(least, drawn * share * SHRINK_MARGIN))
+      setFit({ text, size, own, drawn: Math.max(least, drawn * share * SHRINK_MARGIN) })
     }
   }
   // Shrunk by its size rather than by maxFontSizeMultiplier. The text measure cache tells layouts
   // apart by size and multiplier but not by that cap (TextMeasureCache.h), so a cap alone draws the
   // smaller glyphs in the box measured for the larger ones.
-  const flat = StyleSheet.flatten(style) ?? {}
   const shrink = drawn / own
   const smaller = shrink < 1 && {
-    fontSize: (flat.fontSize ?? DEFAULT_SIZE) * shrink,
+    fontSize: size * shrink,
     ...(flat.lineHeight != null && { lineHeight: flat.lineHeight * shrink }),
   }
   return (

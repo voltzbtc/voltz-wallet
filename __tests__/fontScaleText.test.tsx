@@ -1,9 +1,11 @@
-import React from 'react'
+import React, { Profiler } from 'react'
 import ReactTestRenderer from 'react-test-renderer'
 import { Dimensions, Platform, StyleSheet, Text as NativeText } from 'react-native'
 import { FontScaleProvider, Text, TextInput, brokenWordShare } from '../src/components/Text'
 import { Field } from '../src/components/Field'
+import { ScreenTitle } from '../src/components/ScreenTitle'
 import { Txt } from '../src/components/Txt'
+import de from '../src/i18n/locales/de.json'
 
 // A text measured at one system text size and kept across a change to another is drawn at the new
 // size inside its old box, cut until the app is reopened. The app's Text is a new text at each size,
@@ -268,5 +270,111 @@ describe('a label that keeps its words whole', () => {
     expect(size(tree)).toBeLessThan(16)
     setWindow({ fontScale: 2 })
     expect(size(tree)).toBe(16)
+  })
+
+  describe('drawn again while it is on screen', () => {
+    // The sizes the label was drawn at, one per commit, so a size shown for a single frame is seen.
+    let commits: number[] = []
+    let tree!: ReactTestRenderer.ReactTestRenderer
+    const ref = mountCounter()
+
+    type Label = { text: string; fontSize?: number; cap?: number }
+    function show({ text, fontSize = 16, cap: multiplier }: Label): void {
+      const label = (
+        <FontScaleProvider>
+          <Profiler id="label" onRender={() => commits.push(size(tree))}>
+            <Text ref={ref.ref} wholeWords maxFontSizeMultiplier={multiplier} style={[{ fontSize }, { opacity: 1 }]}>
+              {text}
+            </Text>
+          </Profiler>
+        </FontScaleProvider>
+      )
+      ReactTestRenderer.act(() => {
+        tree.update(label)
+      })
+    }
+
+    beforeEach(() => {
+      setWindow({ fontScale: 3.12 })
+      ReactTestRenderer.act(() => {
+        tree = ReactTestRenderer.create(<FontScaleProvider>{null}</FontScaleProvider>)
+      })
+      show({ text: 'recuperação' })
+      laidOut(tree, ['recuperaç', 'ão'])
+      expect(size(tree)).toBeCloseTo(16 * (9 / 11) * 0.95)
+      commits = []
+    })
+
+    it('starts over from the full size when its words change, in the one commit that brings them', () => {
+      const mounted = ref.mounts()
+      show({ text: 'Carteira' })
+      expect(commits).toEqual([16])
+      // A layout of the words that left says nothing of the ones on screen.
+      laidOut(tree, ['recuperaç', 'ão'])
+      expect(size(tree)).toBe(16)
+      // The new words are measured from the full size, by their own break.
+      laidOut(tree, ['Cartei', 'ra'])
+      expect(size(tree)).toBeCloseTo(16 * (6 / 8) * 0.95)
+      // Back to the words it began with, as a language changed twice brings them.
+      show({ text: 'recuperação' })
+      expect(size(tree)).toBe(16)
+      expect(ref.mounts()).toBe(mounted)
+    })
+
+    it('keeps its size through any number of renders that change neither its words nor its size', () => {
+      const shrunk = size(tree)
+      for (let i = 0; i < 30; i += 1) {
+        show({ text: 'recuperação' })
+      }
+      expect(commits).toEqual(Array(30).fill(shrunk))
+    })
+
+    it('starts over when the size it is drawn from changes under the same words', () => {
+      show({ text: 'recuperação', fontSize: 24 })
+      expect(commits).toEqual([24])
+    })
+
+    it('starts over when its cap changes, as a control with one segment more or less brings', () => {
+      show({ text: 'recuperação', cap: 2 })
+      expect(commits).toEqual([16])
+      laidOut(tree, ['recuperaç', 'ão'])
+      expect(size(tree)).toBeCloseTo(16 * (9 / 11) * 0.95)
+      commits = []
+      show({ text: 'recuperação' })
+      expect(commits).toEqual([16])
+    })
+  })
+
+  // Lays a title of one word out in a line of `room` points, its letters taken as of one width, until
+  // it stops asking for a smaller size. Answers the share of the default size it ends at.
+  function settledShare(word: string, natural: number, room: number): number {
+    let tree!: ReactTestRenderer.ReactTestRenderer
+    setWindow({ fontScale: 1 })
+    ReactTestRenderer.act(() => {
+      tree = ReactTestRenderer.create(
+        <FontScaleProvider>
+          <ScreenTitle title={word} />
+        </FontScaleProvider>,
+      )
+    })
+    const full = size(tree)
+    for (let i = 0; i < 10; i += 1) {
+      const fits = Math.floor((word.length * room) / ((natural * size(tree)) / full))
+      laidOut(tree, fits >= word.length ? [word] : [word.slice(0, fits), word.slice(fits)])
+    }
+    return size(tree) / full
+  }
+
+  it('gives a title the room its widest word needs on a 320pt window, and stops there', () => {
+    // 297.2pt is the German word at the default size, and 224pt what the back button leaves of 320.
+    const word = 'Wiederherstellungsphrase'
+    expect(de.settings.recoveryPhrase).toBe(word)
+    const share = settledShare(word, 297.2, 224)
+    expect(share).toBeCloseTo((18 / 24) * 0.95)
+    expect(297.2 * share).toBeLessThan(224)
+  })
+
+  it('never takes a title under seven tenths of the default size, whatever the word', () => {
+    expect(settledShare('Wiederherstellungsphrase', 297.2, 150)).toBeCloseTo(0.7)
   })
 })

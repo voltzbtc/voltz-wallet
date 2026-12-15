@@ -1,5 +1,5 @@
 import React, { useCallback, useRef, useState } from 'react'
-import { FlatList, View } from 'react-native'
+import { FlatList, ScrollView, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useTranslation } from 'react-i18next'
 import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native'
@@ -341,7 +341,9 @@ export function ContactsScreen(): React.JSX.Element {
         {asking ? (
           <ConfirmBody request={asking} onClose={() => setAsking(null)} />
         ) : (
-          <>
+          // Scrolls under the sheet's cap, which the fields and both buttons pass at the largest text
+          // sizes and with the keyboard up.
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.sheetBody}>
             <Txt role="subheading">
               {editing === 'new' ? t('contacts.newTitle') : t('contacts.editTitle')}
             </Txt>
@@ -383,7 +385,7 @@ export function ContactsScreen(): React.JSX.Element {
                 <GradientButton label={t('contacts.remove')} variant="danger" onPress={confirmRemove} />
               </View>
             )}
-          </>
+          </ScrollView>
         )}
       </Sheet>
     </Screen>
@@ -423,6 +425,8 @@ const useStyles = makeStyles(colors => ({
   },
   rowText: { flex: 1, gap: space.xs },
   add: { marginTop: space.xs },
+  // The sheet's own gap, which no longer reaches what the scroll holds.
+  sheetBody: { gap: space.lg },
   // Pushed away from the save button on purpose. The sheet spaces everything at space.lg, and a
   // destructive action one gap from the primary one is a distance nobody chose. This is the only
   // place in the sheet that adds to it, which is what makes it read as separation rather than as

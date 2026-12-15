@@ -83,11 +83,11 @@ rather than free aesthetics.
 | Token | pt | Component |
 |-------|----|-----------|
 | `sm`  | 8  | very small controls |
-| `md`  | 12 | **buttons**, the segments inside a segmented control |
+| `md`  | 12 | **buttons**, chips, the segments inside a segmented control |
 | `lg`  | 16 | **inputs, dropdowns, cards and panels**, the segmented control's track |
 | `xl`  | 20 | large containers, sheets (top corners) |
 | `xxl` | 28 | a large full-bleed panel or sheet, such as Home's asset panel |
-| `full`| pill | chips, avatars, capsule controls |
+| `full`| pill | status pills, avatars, capsule controls |
 
 **A button (12) is not a card (16).** Give both the same radius and the hierarchy disappears.
 
@@ -197,11 +197,12 @@ and 2 times on Android, and every screen is checked at both.
   so at the largest sizes a menu label read "recuperaç / ão". A label that holds words people read
   takes `wholeWords` (a prop of the app's `Text`, passed through `Txt`): it wraps between words as any
   text does, and when a line break lands inside a word it lowers its own font size by the share of
-  the word that fit, until the word fits whole, never below the default size. It shrinks by size and
-  not by `maxFontSizeMultiplier`: React Native's text measure cache tells layouts apart by size and
-  multiplier but not by that cap (`TextMeasureCache.h`), so a cap alone draws the smaller glyphs in
-  the box measured for the larger ones, measured on the simulator as a two-line label in a row three
-  lines tall. Menu rows, History and the asset activity, the
+  the word that fit, until the word fits whole, never below the default size. When its words change on
+  screen it starts over from the full size, so a short title never keeps the size a long one needed.
+  It shrinks by size and not by `maxFontSizeMultiplier`: React Native's text measure cache tells
+  layouts apart by size and multiplier but not by that cap (`TextMeasureCache.h`), so a cap alone
+  draws the smaller glyphs in the box measured for the larger ones, measured on the simulator as a
+  two-line label in a row three lines tall. Menu rows, History and the asset activity, the
   detail rows and the wrapping button labels use it; an address or a hash never does, since it fits
   only by breaking. A `ScreenTitle` keeps its words whole on its own, and one whose title is an
   address or another identifier passes `identifier` so that only that title may break anywhere. Thai,
@@ -377,6 +378,8 @@ about 4:1 on a card, so an error box sits outside a card.
 A secondary button is `surfaceRaised` everywhere, the one fill that holds on a card. A card inside a
 sheet or inside a card takes `surfaceVariant`, as `surface` stands only 1.11:1 off a sheet and not at
 all off a card. It stays the step below `surfaceRaised`, so a secondary button still holds inside it.
+A chip or a status pill on a card takes `surfaceRaised` as well, and a chip on the page, a sheet or a
+panel keeps `surfaceVariant`.
 
 ## Glass (Liquid Glass)
 
