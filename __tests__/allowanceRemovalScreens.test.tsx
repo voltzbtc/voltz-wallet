@@ -357,6 +357,57 @@ describe.each(PATHS)('removing from %s', (_name, openRemoval) => {
     await advance(0)
   })
 
+  // A double tap on Remove anyway never reaches today's confirm, drawn in the same place.
+  test('a second tap within 500 ms of Remove anyway never removes the wallet, and one at 500 ms does', async () => {
+    await noteAllowanceIntroSeen('primary')
+    account2({ list: [granted(TokenAllowanceStatus.Active)], balance: 0n })
+    await openedAndSynced()
+    const removeById = jest.spyOn(wallet, 'removeWalletById').mockResolvedValue(undefined)
+    fakeClock()
+
+    await openRemoval()
+    isWarning(i18n.t('allowance.remove.active'))
+    await advance(500)
+
+    await answerQuestion(tree, i18n.t('allowance.remove.anyway'))
+    isToday()
+    await answerQuestion(tree, i18n.t('editWallet.remove'))
+    await advance(300)
+    await answerQuestion(tree, i18n.t('editWallet.remove'))
+    isToday()
+    expect(removeById).not.toHaveBeenCalled()
+
+    await advance(200)
+    await answerQuestion(tree, i18n.t('editWallet.remove'))
+    await settle()
+    expect(removeById).toHaveBeenCalledTimes(1)
+    expect(removeById.mock.calls[0][0]).toBe('primary')
+  })
+
+  test("today's question that replaces the skeleton ignores a press until 500 ms after it lands", async () => {
+    await noteAllowanceIntroSeen('primary')
+    account2({ list: [granted(TokenAllowanceStatus.Revoked)], balance: 0n })
+    await openedAndSynced()
+    const release = holdList()
+    const removeById = jest.spyOn(wallet, 'removeWalletById').mockResolvedValue(undefined)
+    fakeClock()
+
+    await openRemoval()
+    isWarning(undefined)
+    release()
+    await settle()
+    isToday()
+
+    await answerQuestion(tree, i18n.t('editWallet.remove'))
+    isToday()
+    expect(removeById).not.toHaveBeenCalled()
+
+    await advance(500)
+    await answerQuestion(tree, i18n.t('editWallet.remove'))
+    await settle()
+    expect(removeById).toHaveBeenCalledTimes(1)
+  })
+
   test("with no record of the feature, today's question opens alone and nothing is built", async () => {
     account2({ list: [granted(TokenAllowanceStatus.Active)], balance: USDB_21 })
     // The record is read before anything shows, so no skeleton flashes ahead of today's question.
