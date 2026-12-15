@@ -331,7 +331,8 @@ leaves the device but the SDK's own traffic.
   limited by the per-charge limit and the total, never by a date inside the validity, and cancelling does
   not recall a charge already under way. The grant ends at its expiry or when cancelled.
 - **The server side is not in this path.** The gateway and the treasury call none of the allowance
-  methods, and Voltz is never anyone's spender: its address is refused on the form.
+  methods, which `test/noAllowanceCalls.test.ts` in voltz-gateway holds, and Voltz is never anyone's
+  spender, since its address is refused on the form.
 - **What stays on the device.** Names, the record of a charge in doubt and the moves between the two
   accounts are in files on the device, never sent.
 

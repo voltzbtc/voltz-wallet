@@ -119,6 +119,7 @@ Removing a wallet clears its three files, erase clears the folder, and the other
   allowance method is called, account 2 is never opened, the charge resume does nothing and removal asks
   its usual question. Only the suite can force it.
 - **The gateway and treasury** call none of the allowance methods, and Voltz is never anyone's spender.
+  `test/noAllowanceCalls.test.ts` in voltz-gateway holds both services to that.
 
 ## What never happens
 
