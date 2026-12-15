@@ -13,6 +13,7 @@ import {
 } from '../wallet/biometrics'
 import { TabIcon } from '../components/TabIcon'
 import { PadKey, padStyles } from '../components/PadKey'
+import { SecretScreen } from '../components/SecretScreen'
 import { ErrorBox } from '../components/ErrorBox'
 import { GradientButton } from '../components/GradientButton'
 import { Touch } from '../components/Touch'
@@ -336,79 +337,81 @@ export function PinScreen(props: Props): React.JSX.Element {
   const filled = Math.max(entered.length, unlocked)
 
   return (
-    <View style={styles.container}>
-      <Txt role="heading" style={styles.title}>
-        {title}
-      </Txt>
+    <SecretScreen>
+      <View style={styles.container}>
+        <Txt role="heading" style={styles.title}>
+          {title}
+        </Txt>
 
-      <Animated.View
-        accessible
-        accessibilityLabel={title}
-        accessibilityValue={{ text: t('pin.dotsValue', { count: entered.length, total: PIN_LENGTH }) }}
-        style={[styles.dots, !reduced && { transform: [{ translateX: shake }] }]}>
-        {Array.from({ length: PIN_LENGTH }).map((_, i) => (
-          <View key={i} style={[styles.dot, i < filled && { backgroundColor: accent }]} />
-        ))}
-      </Animated.View>
+        <Animated.View
+          accessible
+          accessibilityLabel={title}
+          accessibilityValue={{ text: t('pin.dotsValue', { count: entered.length, total: PIN_LENGTH }) }}
+          style={[styles.dots, !reduced && { transform: [{ translateX: shake }] }]}>
+          {Array.from({ length: PIN_LENGTH }).map((_, i) => (
+            <View key={i} style={[styles.dot, i < filled && { backgroundColor: accent }]} />
+          ))}
+        </Animated.View>
 
-      <View style={styles.errorSlot}>
-        {error && (
-          <Txt role="caption" tone="danger" accessibilityRole="alert" style={styles.error}>
-            {waitUntil !== null
-              ? t('pin.wait', { time: formatClock(Math.max(0, waitUntil - performance.now()), i18n.language) })
-              : error}
-          </Txt>
-        )}
-      </View>
-
-      {unsaved !== null && (
-        <View style={styles.unsaved}>
-          <ErrorBox message={t('pin.saveFailed')} />
-          <GradientButton label={t('common.retry')} onPress={() => save(unsaved)} loading={saving} />
-        </View>
-      )}
-
-      <View style={[padStyles.grid, styles.keypad]}>
-        {KEYS.map((key, i) => {
-          // The hidden backspace keeps its grid slot so the keypad never shifts.
-          const hiddenDel = key === 'del' && entered.length === 0
-          const inert = key === '' || hiddenDel
-          return (
-            <PadKey
-              key={i}
-              label={inert || key === 'del' ? '' : key}
-              icon={key === 'del' && !inert ? <TabIcon name="backspace" color={colors.text} /> : undefined}
-              accessibilityLabel={key === 'del' && !inert ? t('common.backspace') : undefined}
-              inert={inert}
-              onPress={() => press(key)}
-            />
-          )
-        })}
-      </View>
-
-      {/* Both held whether they show or not, so no gate draws its keypad somewhere else. */}
-      <View style={styles.biometric}>
-        {biometryKind && (
-          <Touch
-            onPress={tryBiometric}
-            feedback="surface"
-            hitSlop={space.sm}
-            label={t('pin.biometricPrompt')}>
-            <TabIcon name={biometryKind === 'face' ? 'faceid' : 'fingerprint'} color={accent} size={BIOMETRIC_ICON} />
-          </Touch>
-        )}
-      </View>
-
-      <View style={styles.forgot}>
-        {props.mode === 'enter' && props.onForgot && (
-          <Touch onPress={props.onForgot} feedback="link">
-            <Txt role="label" tone="muted">
-              {t('pin.forgot')}
+        <View style={styles.errorSlot}>
+          {error && (
+            <Txt role="caption" tone="danger" accessibilityRole="alert" style={styles.error}>
+              {waitUntil !== null
+                ? t('pin.wait', { time: formatClock(Math.max(0, waitUntil - performance.now()), i18n.language) })
+                : error}
             </Txt>
-          </Touch>
+          )}
+        </View>
+
+        {unsaved !== null && (
+          <View style={styles.unsaved}>
+            <ErrorBox message={t('pin.saveFailed')} />
+            <GradientButton label={t('common.retry')} onPress={() => save(unsaved)} loading={saving} />
+          </View>
         )}
+
+        <View style={[padStyles.grid, styles.keypad]}>
+          {KEYS.map((key, i) => {
+            // The hidden backspace keeps its grid slot so the keypad never shifts.
+            const hiddenDel = key === 'del' && entered.length === 0
+            const inert = key === '' || hiddenDel
+            return (
+              <PadKey
+                key={i}
+                label={inert || key === 'del' ? '' : key}
+                icon={key === 'del' && !inert ? <TabIcon name="backspace" color={colors.text} /> : undefined}
+                accessibilityLabel={key === 'del' && !inert ? t('common.backspace') : undefined}
+                inert={inert}
+                onPress={() => press(key)}
+              />
+            )
+          })}
+        </View>
+
+        {/* Both held whether they show or not, so no gate draws its keypad somewhere else. */}
+        <View style={styles.biometric}>
+          {biometryKind && (
+            <Touch
+              onPress={tryBiometric}
+              feedback="surface"
+              hitSlop={space.sm}
+              label={t('pin.biometricPrompt')}>
+              <TabIcon name={biometryKind === 'face' ? 'faceid' : 'fingerprint'} color={accent} size={BIOMETRIC_ICON} />
+            </Touch>
+          )}
+        </View>
+
+        <View style={styles.forgot}>
+          {props.mode === 'enter' && props.onForgot && (
+            <Touch onPress={props.onForgot} feedback="link">
+              <Txt role="label" tone="muted">
+                {t('pin.forgot')}
+              </Txt>
+            </Touch>
+          )}
+        </View>
       </View>
-    </View>
+    </SecretScreen>
   )
 }
 

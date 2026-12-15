@@ -14,6 +14,7 @@ import { TabIcon } from '../components/TabIcon'
 import { radius, space, stackedFooter, textScale } from '../theme'
 import { Txt } from '../components/Txt'
 import { FooterAnswer, Screen } from '../components/Screen'
+import { SecretScreen } from '../components/SecretScreen'
 import { Row } from '../components/Row'
 import { Touch } from '../components/Touch'
 import { CheckBox } from '../components/CheckBox'
@@ -236,173 +237,175 @@ export function ImportScreen({ onImported, onBack, initial, above, headerTitled 
   const answer = error ? t('import.invalid') : failed ? t('backup.saveFailed') : null
 
   return (
-    <Screen
-      scroll
-      keyboard
-      layout="padded"
-      contentStyle={styles.container}
-      footer={
-        <>
-          {suggestions.length > 0 && (
-            <Row gap="sm" style={styles.suggestions}>
-              {suggestions.map(word => (
-                <Touch
-                  key={word}
-                  testID="import-suggestion"
-                  onPress={() => chooseSuggestion(word)}
-                  feedback="surface"
-                  hitSlop={space.xs}
-                  style={styles.suggestion}>
-                  <Txt role="bodyBold">{word}</Txt>
-                </Touch>
-              ))}
-            </Row>
-          )}
-          {/* Not a concealed button, whose kept box would cut the grid off above an empty band: the
-              words scroll to the bottom of the screen until the last one is in. */}
-          {filled && (
-            <View style={styles.footer}>
-              {(fingerprint !== '' || answer !== null) && (
-                <FooterAnswer>
-                  <View style={styles.answers}>
-                    {fingerprint !== '' && (
-                      <Row style={styles.walletIdRow}>
-                        <Txt role="caption" tone="muted">
-                          {t('import.walletId')}
-                        </Txt>
-                        <Txt role="labelStrong">{formatFingerprint(fingerprint)}</Txt>
-                      </Row>
-                    )}
-                    <ErrorBox message={answer} />
-                  </View>
-                </FooterAnswer>
-              )}
-              <GradientButton label={t('import.restore')} onPress={restore} loading={busy} />
-            </View>
-          )}
-        </>
-      }>
-      <ScreenTitle
-        title={headerTitled ? undefined : t('import.title')}
-        subtitle={t('import.subtitle')}
-        onBack={onBack}
-      />
-
-      {above}
-
-      <View style={[styles.lengthRow, drawn && styles.lengthRowOverPaste]}>
-        <SegmentedControl
-          options={[
-            { label: t('welcome.words', { count: 12 }), value: 12 },
-            { label: t('welcome.words', { count: 24 }), value: 24 },
-          ]}
-          value={length}
-          onChange={changeLength}
+    <SecretScreen>
+      <Screen
+        scroll
+        keyboard
+        layout="padded"
+        contentStyle={styles.container}
+        footer={
+          <>
+            {suggestions.length > 0 && (
+              <Row gap="sm" style={styles.suggestions}>
+                {suggestions.map(word => (
+                  <Touch
+                    key={word}
+                    testID="import-suggestion"
+                    onPress={() => chooseSuggestion(word)}
+                    feedback="surface"
+                    hitSlop={space.xs}
+                    style={styles.suggestion}>
+                    <Txt role="bodyBold">{word}</Txt>
+                  </Touch>
+                ))}
+              </Row>
+            )}
+            {/* Not a concealed button, whose kept box would cut the grid off above an empty band: the
+                words scroll to the bottom of the screen until the last one is in. */}
+            {filled && (
+              <View style={styles.footer}>
+                {(fingerprint !== '' || answer !== null) && (
+                  <FooterAnswer>
+                    <View style={styles.answers}>
+                      {fingerprint !== '' && (
+                        <Row style={styles.walletIdRow}>
+                          <Txt role="caption" tone="muted">
+                            {t('import.walletId')}
+                          </Txt>
+                          <Txt role="labelStrong">{formatFingerprint(fingerprint)}</Txt>
+                        </Row>
+                      )}
+                      <ErrorBox message={answer} />
+                    </View>
+                  </FooterAnswer>
+                )}
+                <GradientButton label={t('import.restore')} onPress={restore} loading={busy} />
+              </View>
+            )}
+          </>
+        }>
+        <ScreenTitle
+          title={headerTitled ? undefined : t('import.title')}
+          subtitle={t('import.subtitle')}
+          onBack={onBack}
         />
-      </View>
 
-      <CaptureNotice capture={capture} style={styles.captureNotice} />
+        {above}
 
-      {drawn && (
-        <Touch onPress={paste} feedback="link" hitSlop={space.xs} style={styles.pasteAction}>
-          <TabIcon name="paste" color={colors.textSecondary} size={18} />
-          <Txt role="bodyStrong" tone="muted">
-            {t('import.paste')}
-          </Txt>
-        </Touch>
-      )}
-
-      {drawn && (
-        <View style={styles.grid}>
-          {words.map((word, index) => (
-            <Field
-              key={index}
-              style={sideBySide ? styles.cell : styles.cellAlone}
-              maxFontSizeMultiplier={wordCap}
-              ref={node => {
-                inputs.current[index] = node
-              }}
-              accessibilityLabel={t('import.wordLabel', { number: number.format(index + 1) })}
-              leading={
-                <Txt
-                  role="caption"
-                  tone={isInvalid(word, index) ? 'danger' : 'muted'}
-                  maxFontSizeMultiplier={wordCap}
-                  style={{ minWidth: numberFloor }}>
-                  {number.format(index + 1)}
-                </Txt>
-              }
-              invalid={isInvalid(word, index)}
-              value={word}
-              onChangeText={text => setField(index, text)}
-              onFocus={() => setFocused(index)}
-              // Without this the deferral above only ends when another cell takes focus, so a bad
-              // word in the last cell would stay unmarked: "phrase is invalid" with nothing saying
-              // which of the twelve to look at.
-              onBlur={() => setFocused(current => (current === index ? null : current))}
-              onSubmitEditing={() => focusNext(index)}
-              autoCapitalize="none"
-              autoCorrect={false}
-              spellCheck={false}
-              autoComplete="off"
-              textContentType="none"
-              importantForAutofill="no"
-              // The one flag Android IMEs honor to keep seed words out of the learned dictionary,
-              // where autoCorrect=false alone does not.
-              keyboardType={Platform.OS === 'android' ? 'visible-password' : 'default'}
-              returnKeyType={index + 1 < length ? 'next' : 'done'}
-            />
-          ))}
+        <View style={[styles.lengthRow, drawn && styles.lengthRowOverPaste]}>
+          <SegmentedControl
+            options={[
+              { label: t('welcome.words', { count: 12 }), value: 12 },
+              { label: t('welcome.words', { count: 24 }), value: 24 },
+            ]}
+            value={length}
+            onChange={changeLength}
+          />
         </View>
-      )}
 
-      <Touch
-        onPress={() => {
-          setUsePassphrase(v => !v)
-          setPassphraseAsked(true)
-        }}
-        role="switch"
-        state={{ checked: usePassphrase }}
-        feedback="link"
-        hitSlop={space.md}
-        style={styles.passToggle}>
-        <CheckBox on={usePassphrase} />
-        <Txt role="bodyStrong">{t('import.passphraseToggle')}</Txt>
-      </Touch>
-      {/* It can be revealed, so it leaves a recorded screen with the words and keeps its value. */}
-      {usePassphrase && drawn && (
-        <Field
-          autoFocus={passphraseAsked}
-          value={passphrase}
-          onChangeText={setPassphrase}
-          placeholder={t('import.passphrasePlaceholder')}
-          hint={t('import.passphraseHint')}
-          secureTextEntry={!reveal}
-          autoCapitalize="none"
-          autoCorrect={false}
-          spellCheck={false}
-          autoComplete="off"
-          // iOS offers a secure field typed "none" to Passwords once it leaves the screen, which would
-          // carry the passphrase to iCloud Keychain; iOS 26.5 does not offer a one-time code field.
-          textContentType="oneTimeCode"
-          importantForAutofill="no"
-          keyboardType={revealedKeyboard(reveal)}
-          style={styles.passField}
-          trailing={
-            <Touch
-              onPress={() => setReveal(r => !r)}
-              feedback="link"
-              // 28 plus 8 of slop on each side is 44 of reach, and the eye keeps its drawn width.
-              size={28}
-              hitSlop={space.sm}
-              label={reveal ? t('passphrase.hide') : t('passphrase.reveal')}
-              style={styles.eyeButton}>
-              <TabIcon name={reveal ? 'eye-off' : 'eye'} color={colors.textSecondary} size={20} />
-            </Touch>
-          }
-        />
-      )}
-    </Screen>
+        <CaptureNotice capture={capture} style={styles.captureNotice} />
+
+        {drawn && (
+          <Touch onPress={paste} feedback="link" hitSlop={space.xs} style={styles.pasteAction}>
+            <TabIcon name="paste" color={colors.textSecondary} size={18} />
+            <Txt role="bodyStrong" tone="muted">
+              {t('import.paste')}
+            </Txt>
+          </Touch>
+        )}
+
+        {drawn && (
+          <View style={styles.grid}>
+            {words.map((word, index) => (
+              <Field
+                key={index}
+                style={sideBySide ? styles.cell : styles.cellAlone}
+                maxFontSizeMultiplier={wordCap}
+                ref={node => {
+                  inputs.current[index] = node
+                }}
+                accessibilityLabel={t('import.wordLabel', { number: number.format(index + 1) })}
+                leading={
+                  <Txt
+                    role="caption"
+                    tone={isInvalid(word, index) ? 'danger' : 'muted'}
+                    maxFontSizeMultiplier={wordCap}
+                    style={{ minWidth: numberFloor }}>
+                    {number.format(index + 1)}
+                  </Txt>
+                }
+                invalid={isInvalid(word, index)}
+                value={word}
+                onChangeText={text => setField(index, text)}
+                onFocus={() => setFocused(index)}
+                // Without this the deferral above only ends when another cell takes focus, so a bad
+                // word in the last cell would stay unmarked: "phrase is invalid" with nothing saying
+                // which of the twelve to look at.
+                onBlur={() => setFocused(current => (current === index ? null : current))}
+                onSubmitEditing={() => focusNext(index)}
+                autoCapitalize="none"
+                autoCorrect={false}
+                spellCheck={false}
+                autoComplete="off"
+                textContentType="none"
+                importantForAutofill="no"
+                // The one flag Android IMEs honor to keep seed words out of the learned dictionary,
+                // where autoCorrect=false alone does not.
+                keyboardType={Platform.OS === 'android' ? 'visible-password' : 'default'}
+                returnKeyType={index + 1 < length ? 'next' : 'done'}
+              />
+            ))}
+          </View>
+        )}
+
+        <Touch
+          onPress={() => {
+            setUsePassphrase(v => !v)
+            setPassphraseAsked(true)
+          }}
+          role="switch"
+          state={{ checked: usePassphrase }}
+          feedback="link"
+          hitSlop={space.md}
+          style={styles.passToggle}>
+          <CheckBox on={usePassphrase} />
+          <Txt role="bodyStrong">{t('import.passphraseToggle')}</Txt>
+        </Touch>
+        {/* It can be revealed, so it leaves a recorded screen with the words and keeps its value. */}
+        {usePassphrase && drawn && (
+          <Field
+            autoFocus={passphraseAsked}
+            value={passphrase}
+            onChangeText={setPassphrase}
+            placeholder={t('import.passphrasePlaceholder')}
+            hint={t('import.passphraseHint')}
+            secureTextEntry={!reveal}
+            autoCapitalize="none"
+            autoCorrect={false}
+            spellCheck={false}
+            autoComplete="off"
+            // iOS offers a secure field typed "none" to Passwords once it leaves the screen, which would
+            // carry the passphrase to iCloud Keychain; iOS 26.5 does not offer a one-time code field.
+            textContentType="oneTimeCode"
+            importantForAutofill="no"
+            keyboardType={revealedKeyboard(reveal)}
+            style={styles.passField}
+            trailing={
+              <Touch
+                onPress={() => setReveal(r => !r)}
+                feedback="link"
+                // 28 plus 8 of slop on each side is 44 of reach, and the eye keeps its drawn width.
+                size={28}
+                hitSlop={space.sm}
+                label={reveal ? t('passphrase.hide') : t('passphrase.reveal')}
+                style={styles.eyeButton}>
+                <TabIcon name={reveal ? 'eye-off' : 'eye'} color={colors.textSecondary} size={20} />
+              </Touch>
+            }
+          />
+        )}
+      </Screen>
+    </SecretScreen>
   )
 }
 

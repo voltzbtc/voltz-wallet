@@ -9,6 +9,7 @@ import type { MnemonicLength } from '../wallet/seed'
 import { formatFingerprint } from '../wallet/walletIdentity'
 import { font, space } from '../theme'
 import { Screen } from '../components/Screen'
+import { SecretScreen } from '../components/SecretScreen'
 import { Notice } from '../components/Notice'
 import { Row } from '../components/Row'
 import { Txt } from '../components/Txt'
@@ -87,84 +88,86 @@ export function BackupScreen({
   }
 
   return (
-    <Screen scroll keyboard={offerPassphrase} layout="padded">
-      {!headerTitled && <ScreenTitle title={t('backup.title')} onBack={onBack} />}
+    <SecretScreen>
+      <Screen scroll keyboard={offerPassphrase} layout="padded">
+        {!headerTitled && <ScreenTitle title={t('backup.title')} onBack={onBack} />}
 
-      {/* The id comes from the words and the passphrase, so a passphrase being typed makes this one wrong. */}
-      {fingerprint !== undefined && !(adding && pass.length > 0) && (
-        <Row style={styles.walletIdRow}>
-          <Txt role="caption" tone="muted">
-            {t('backup.walletId')}
-          </Txt>
-          {fingerprint ? (
-            <Txt role="labelStrong">{formatFingerprint(fingerprint)}</Txt>
-          ) : (
-            <Skeleton width={72} height={font.leading.sm} />
-          )}
-        </Row>
-      )}
+        {/* The id comes from the words and the passphrase, so a passphrase being typed makes this one wrong. */}
+        {fingerprint !== undefined && !(adding && pass.length > 0) && (
+          <Row style={styles.walletIdRow}>
+            <Txt role="caption" tone="muted">
+              {t('backup.walletId')}
+            </Txt>
+            {fingerprint ? (
+              <Txt role="labelStrong">{formatFingerprint(fingerprint)}</Txt>
+            ) : (
+              <Skeleton width={72} height={font.leading.sm} />
+            )}
+          </Row>
+        )}
 
-      {!lockLength && onLengthChange && (
-        <View style={styles.length}>
-          <SegmentedControl
-            options={[
-              { label: t('welcome.words', { count: 12 }), value: 12 },
-              { label: t('welcome.words', { count: 24 }), value: 24 },
-            ]}
-            value={length}
-            onChange={onLengthChange}
-          />
-        </View>
-      )}
+        {!lockLength && onLengthChange && (
+          <View style={styles.length}>
+            <SegmentedControl
+              options={[
+                { label: t('welcome.words', { count: 12 }), value: 12 },
+                { label: t('welcome.words', { count: 24 }), value: 24 },
+              ]}
+              value={length}
+              onChange={onLengthChange}
+            />
+          </View>
+        )}
 
-      <Notice style={styles.warningBox}>
-        <Txt role="body">{t('backup.warning')}</Txt>
-        {notice !== undefined && <Txt role="body">{notice}</Txt>}
-      </Notice>
+        <Notice style={styles.warningBox}>
+          <Txt role="body">{t('backup.warning')}</Txt>
+          {notice !== undefined && <Txt role="body">{notice}</Txt>}
+        </Notice>
 
-      {capture.phase !== 'captured' && (
-        <SeedWordGrid words={ready && drawn ? words : null} length={length} style={styles.grid} />
-      )}
-      <CaptureNotice capture={capture} style={styles.captureNotice} />
+        {capture.phase !== 'captured' && (
+          <SeedWordGrid words={ready && drawn ? words : null} length={length} style={styles.grid} />
+        )}
+        <CaptureNotice capture={capture} style={styles.captureNotice} />
 
-      {onRegenerate && (
-        <Touch onPress={onRegenerate} disabled={!ready} feedback="link" style={styles.regenerate}>
-          <TabIcon name="refresh" size={16} color={colors.textSecondary} />
-          <Txt role="labelStrong" tone="muted">
-            {t('backup.regenerate')}
-          </Txt>
-        </Touch>
-      )}
-
-      {offerPassphrase && (
-        <View style={styles.passphrase}>
-          <Touch onPress={toggleAdding} feedback="link" hitSlop={space.md} style={styles.passphraseLink}>
-            <Txt role="bodyStrong" tone="muted">
-              {adding ? t('passphrase.remove') : t('passphrase.add')}
+        {onRegenerate && (
+          <Touch onPress={onRegenerate} disabled={!ready} feedback="link" style={styles.regenerate}>
+            <TabIcon name="refresh" size={16} color={colors.textSecondary} />
+            <Txt role="labelStrong" tone="muted">
+              {t('backup.regenerate')}
             </Txt>
           </Touch>
-          {adding && (
-            <>
-              <Notice>
-                <Txt role="caption">{t('passphrase.warning')}</Txt>
-              </Notice>
-              {/* It can be revealed, so it leaves a recorded screen with the words and keeps its value. */}
-              {drawn && <PassphraseField value={pass} onChangeText={setPass} />}
-            </>
-          )}
-        </View>
-      )}
+        )}
 
-      {failed && <ErrorBox message={t('backup.saveFailed')} style={styles.error} />}
+        {offerPassphrase && (
+          <View style={styles.passphrase}>
+            <Touch onPress={toggleAdding} feedback="link" hitSlop={space.md} style={styles.passphraseLink}>
+              <Txt role="bodyStrong" tone="muted">
+                {adding ? t('passphrase.remove') : t('passphrase.add')}
+              </Txt>
+            </Touch>
+            {adding && (
+              <>
+                <Notice>
+                  <Txt role="caption">{t('passphrase.warning')}</Txt>
+                </Notice>
+                {/* It can be revealed, so it leaves a recorded screen with the words and keeps its value. */}
+                {drawn && <PassphraseField value={pass} onChangeText={setPass} />}
+              </>
+            )}
+          </View>
+        )}
 
-      <GradientButton
-        label={t('backup.confirm')}
-        onPress={confirm}
-        // Words that are not on screen cannot have been written down.
-        disabled={!ready || !drawn || (adding && pass.length === 0)}
-        loading={busy}
-      />
-    </Screen>
+        {failed && <ErrorBox message={t('backup.saveFailed')} style={styles.error} />}
+
+        <GradientButton
+          label={t('backup.confirm')}
+          onPress={confirm}
+          // Words that are not on screen cannot have been written down.
+          disabled={!ready || !drawn || (adding && pass.length === 0)}
+          loading={busy}
+        />
+      </Screen>
+    </SecretScreen>
   )
 }
 

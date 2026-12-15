@@ -50,6 +50,7 @@ import {
   type WordsPass,
 } from './src/wallet/wordsGuard'
 import { PinScreen } from './src/screens/PinScreen'
+import { OrdinaryScreen } from './src/components/SecretScreen'
 import { BiometricOfferScreen } from './src/screens/BiometricOfferScreen'
 import { ForgotPinSheet } from './src/components/ForgotPinSheet'
 import {
@@ -1070,6 +1071,10 @@ function App(): React.JSX.Element {
                 </GestureDetector>
               </SafeAreaView>
             )}
+
+            {/* What lets Android take a screenshot. The boot and its lock mount none, and a screen with a
+                secret outranks it, the lock over a running wallet included. */}
+            {stage !== 'loading' && stage !== 'locked' && <OrdinaryScreen />}
 
             {/* An unlock here only lifts the lock: the boot's steps after it would replace the
                 navigator, and the wallet under it has been open since that boot. */}
