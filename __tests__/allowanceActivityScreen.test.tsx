@@ -145,6 +145,65 @@ const MAY_MISS = 'Recent activity may be missing.'
 
 // F3 r1 items 94 and 97: what T7 shows before, without and around its rows (Figma C8a, C8b, C8c, C8e).
 describe('T7 states', () => {
+  const read = (rows: AllowanceActivityRow[], sync: AllowanceActivity['sync'], mayMiss: boolean) =>
+    jest.mocked(sparkAllowanceActivity).mockResolvedValue({ kind: 'read', sync, rows, mayMiss })
+
+  test('a read in flight shows the skeleton under the title and its note, and nothing that claims a list', async () => {
+    jest.mocked(sparkAllowanceActivity).mockReturnValue(new Promise(() => {}))
+    const rendered = await render()
+    const shown = texts(rendered)
+    expect(rendered.root.findAllByType(Skeleton).length).toBeGreaterThan(0)
+    expect(rendered.root.findByType(ScreenTitle).props.subtitle).toBe(NOTE)
+    expect(shown).not.toContain('No activity yet.')
+    expect(shown).not.toContain(NOT_READ)
+    expect(shown).not.toContain(MAY_MISS)
+  })
+
+  test('a read whose sync is still waiting keeps the skeleton, since its empty list proves nothing (trap 20)', async () => {
+    read([], { state: 'waiting', lastSyncedAt: null }, false)
+    const rendered = await render()
+    expect(rendered.root.findAllByType(Skeleton).length).toBeGreaterThan(0)
+    expect(texts(rendered)).not.toContain('No activity yet.')
+  })
+
+  test('an empty read after a sync with nothing missing says there is no activity yet', async () => {
+    read([], SYNCED, false)
+    const rendered = await render()
+    const shown = texts(rendered)
+    expect(shown).toContain('No activity yet.')
+    expect(shown).not.toContain(MAY_MISS)
+    expect(rendered.root.findAllByType(Skeleton)).toHaveLength(0)
+  })
+
+  test('an empty read that may miss movements, or that is stale, says so and never says there are none', async () => {
+    for (const [sync, mayMiss] of [
+      [SYNCED, true],
+      [{ state: 'stale', lastSyncedAt: 1 }, false],
+    ] as const) {
+      read([], sync, mayMiss)
+      const rendered = await render()
+      const shown = texts(rendered)
+      expect(shown).toContain(MAY_MISS)
+      expect(shown).not.toContain('No activity yet.')
+      expect(rendered.root.findAllByType(Skeleton)).toHaveLength(0)
+      await ReactTestRenderer.act(async () => rendered.unmount())
+      tree = null
+    }
+  })
+
+  test('rows that may miss movements show with the notice above them', async () => {
+    read(ROWS, SYNCED, true)
+    const shown = texts(await render())
+    expect(shown).toContain(MAY_MISS)
+    expect(shown.indexOf(MAY_MISS)).toBeLessThan(shown.indexOf('Added'))
+  })
+
+  test('rows from a sync with nothing missing show with no notice', async () => {
+    const shown = texts(await render())
+    expect(shown).toContain('Added')
+    expect(shown).not.toContain(MAY_MISS)
+  })
+
   test('a read that failed shows the title alone, the error and a retry that reads again', async () => {
     jest.mocked(sparkAllowanceActivity).mockResolvedValueOnce({ kind: 'failed', cause: new Error('network') })
     const rendered = await render()
