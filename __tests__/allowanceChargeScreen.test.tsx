@@ -27,10 +27,17 @@ import {
 import { noteAllowanceIntroSeen, noteReceivedList, setAllowanceName } from '../src/wallet/allowanceStore'
 import { readPullInDoubt, type PreparedPull, type PullRecord } from '../src/wallet/pullInDoubt'
 import { resumeCharges, takeSettledCharges } from '../src/wallet/chargeResume'
+import { getActiveWalletId } from '../src/wallet/walletRegistry'
 import { exitHoldOnSend } from '../src/wallet/exitHold'
 import { usdbFigure, viewToParam } from '../src/wallet/allowanceFormat'
 import { ALLOWANCE_REASON, type AllowanceView, type PullOutcome } from '../src/wallet/allowance'
-import { ChargeInDoubt, ReceiveHeldByExit } from '../src/wallet/errors'
+import {
+  AllowanceNotReady,
+  ChargeInDoubt,
+  ChargeNotPrepared,
+  ReceiveHeldByExit,
+  WalletNotConnected,
+} from '../src/wallet/errors'
 import { OTHER_ADDRESS, OWN_ADDRESS, pressText, settle, sparkAddressOf, texts, USDB, viewOf } from './support/allowanceScreens'
 
 // T2's received tab and T8, the allowances granted to this wallet. Each row charges only once the records
@@ -95,6 +102,7 @@ const startOver = jest.mocked(sparkStartChargeOver)
 const sync = jest.mocked(sparkSyncState)
 const prepareCharge = jest.mocked(sparkPrepareCharge)
 const runCharge = jest.mocked(sparkCharge)
+const activeWallet = jest.mocked(getActiveWalletId)
 
 const RECEIVED_TAB = 'Authorized you'
 const GRANTED_TAB = 'You authorized'
@@ -546,6 +554,24 @@ describe('T9 opens Charge only after its own resume answered (D-l)', () => {
     expect(canCharge(tree)).toBe(true)
   })
 
+  // The answer may never come, so the record decides once the cap passes: none opens Charge, one on disk
+  // stays in doubt.
+  test('a resume with no answer by the cap counts as none, and the record decides', async () => {
+    resume.mockReturnValue(new Promise(() => {}))
+    const free = await openCharge()
+    typeAmount(free, '2.1')
+    expect(canCharge(free)).toBe(false)
+    await settle(ALLOWANCE_SYNC_WAIT_MS)
+    expect(canCharge(free)).toBe(true)
+
+    records.mockResolvedValue({ kind: 'read', records: [MARINA_RECORD] })
+    const held = await openCharge()
+    typeAmount(held, '2.1')
+    await settle(ALLOWANCE_SYNC_WAIT_MS)
+    expect(texts(held)).toContain(say('allowance.received.inDoubt', { amount: usdbFigure(USDB(1.5)) }))
+    expect(canCharge(held)).toBe(false)
+  })
+
   test('a resume that refuses has answered too', async () => {
     resume.mockRejectedValue(new ChargeInDoubt('busy'))
     const tree = await openCharge()
@@ -558,6 +584,19 @@ describe('T9 opens Charge only after its own resume answered (D-l)', () => {
     const tree = await openCharge()
     typeAmount(tree, '2.1')
     expect(canCharge(tree)).toBe(false)
+  })
+
+  // A decoy session whose registry read fails must not reach the real wallet (I15).
+  test('a session wallet that cannot be read is never taken to be the primary, and nothing is read or charged', async () => {
+    activeWallet.mockRejectedValueOnce(new Error('registry unread'))
+    const tree = await openCharge()
+    typeAmount(tree, '2.1')
+    expect(resume).not.toHaveBeenCalled()
+    expect(records).not.toHaveBeenCalled()
+    expect(texts(tree)).toContain(say('allowance.charge.prepareFailed'))
+    expect(canCharge(tree)).toBe(false)
+    await tapCharge(tree)
+    expect(prepareCharge).not.toHaveBeenCalled()
   })
 })
 
@@ -706,12 +745,43 @@ describe('T9 holds the charge for an exit or a pair already in doubt', () => {
     expect(canCharge(lapsed)).toBe(false)
   })
 
-  test('a record the platform refused to read holds the charge', async () => {
+  // A lapsed pair charges nothing until it starts over, so its actions take Charge's place (D-p).
+  test('a lapsed pair offers History and Start over in place of Charge, and Start over takes its record', async () => {
+    const late = recordOf(MARINA, USDB(1.5), PAST)
+    records.mockResolvedValue({ kind: 'read', records: [late] })
+    resume.mockResolvedValue({ kind: 'read', charges: [{ record: late, outcome: { kind: 'lapsed' } }] })
+    const tree = await openCharge()
+    expect(texts(tree)).toEqual(expect.arrayContaining([SEE_HISTORY, START_OVER]))
+    expect(chargeButton(tree)).toBeUndefined()
+    expect(tree.root.findAllByType(Field)).toEqual([])
+
+    ReactTestRenderer.act(() => pressText(tree, SEE_HISTORY))
+    expect(mockNavigate).toHaveBeenCalledWith('Main', { screen: 'Tabs', params: { screen: 'History' } })
+    ReactTestRenderer.act(() => pressText(tree, START_OVER))
+    await confirm(tree)
+    expect(startOver).toHaveBeenCalledWith('wallet-a', late)
+    expect(prepareCharge).not.toHaveBeenCalled()
+  })
+
+  // A read the platform refused is not a torn file, so it is never set aside (D-e, trap 19).
+  test('a record the platform refused to read holds the charge and offers History only', async () => {
     records.mockRejectedValue(new Error('refused'))
     const tree = await openCharge()
-    typeAmount(tree, '2.1')
-    expect(texts(tree)).toContain(UNREADABLE)
+    expect(texts(tree)).toEqual(expect.arrayContaining([UNREADABLE, SEE_HISTORY]))
+    expect(texts(tree)).not.toContain(START_OVER)
+    expect(chargeButton(tree)).toBeUndefined()
     expect(canCharge(tree)).toBe(false)
+  })
+
+  test('a torn record holds the charge and offers History and Start over, which sets the torn file aside', async () => {
+    records.mockResolvedValue({ kind: 'torn' })
+    const tree = await openCharge()
+    expect(texts(tree)).toEqual(expect.arrayContaining([UNREADABLE, SEE_HISTORY, START_OVER]))
+    expect(chargeButton(tree)).toBeUndefined()
+    ReactTestRenderer.act(() => pressText(tree, START_OVER))
+    await confirm(tree)
+    expect(startOver).toHaveBeenCalledWith('wallet-a', 'torn')
+    expect(prepareCharge).not.toHaveBeenCalled()
   })
 })
 
@@ -732,7 +802,9 @@ describe('T9 says how a charge settled and offers no other (D-m)', () => {
     expect(texts(tree)).not.toContain(say('allowance.err.clock'))
     expect(canCharge(tree)).toBe(false)
     expect(tree.root.findAllByType(Field)).toEqual([])
-    expect(tree.root.findAllByType(GradientButton).map(b => [b.props.label, b.props.loading])).toEqual([[CHARGING, true]])
+    expect(tree.root.findAllByType(GradientButton).map(b => [b.props.label, b.props.loading === true])).toEqual([[DONE, false]])
+    ReactTestRenderer.act(() => pressText(tree, DONE))
+    expect(mockGoBack).toHaveBeenCalledTimes(1)
     expect(prepareCharge).toHaveBeenCalledTimes(1)
   })
 
@@ -796,6 +868,7 @@ describe('T9 says how a charge settled and offers no other (D-m)', () => {
     expect(texts(tree)).not.toContain(say('allowance.charge.checking'))
     await settle(ALLOWANCE_SYNC_WAIT_MS)
     expect(texts(tree)).toContain(say('allowance.charge.checking'))
+    expect(tree.root.findAllByType(GradientButton).map(b => [b.props.label, b.props.loading === true])).toEqual([[DONE, false]])
 
     answer.resolve({ kind: 'received' })
     await settle()
@@ -850,6 +923,23 @@ describe('T9 judges a rejected charge by the record on disk (D-j)', () => {
     await tapCharge(tree)
     await confirm(tree)
     expect(texts(tree)).toContain(say('allowance.charge.notSaved'))
+    expect(canCharge(tree)).toBe(true)
+  })
+
+  // Typed refusals made before anything was sent, so the record was never the cause and nothing charged.
+  test.each([
+    ['another wallet', new WalletNotConnected('wallet-a')],
+    ['the switch off', new AllowanceNotReady('off')],
+    ['a pair already in doubt that cleared', new ChargeInDoubt('pair')],
+    ['an answer not prepared here', new ChargeNotPrepared()],
+  ])('a rejection with no record because of %s says not prepared, never not saved, and Charge opens again', async (_name, cause) => {
+    runCharge.mockRejectedValue(cause)
+    const tree = await openCharge()
+    typeAmount(tree, '2.1')
+    await tapCharge(tree)
+    await confirm(tree)
+    expect(texts(tree)).toContain(say('allowance.charge.prepareFailed'))
+    expect(texts(tree)).not.toContain(say('allowance.charge.notSaved'))
     expect(canCharge(tree)).toBe(true)
   })
 

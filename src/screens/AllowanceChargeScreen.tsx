@@ -55,14 +55,18 @@ type Nav = NativeStackNavigationProp<RootStackParamList>
 
 // The pair as the focus check found it. Charge opens only once this wallet's own resume answered and the
 // record and the exit hold were read (D-l); a pair in doubt, lapsed or unreadable shows T8's words for it
-// and no button, since its actions live on its row there (D-q).
+// and no Charge (D-q). Lapsed and unreadable offer See History, and Start over where T8 offers it: on a
+// lapse a call after the deadline answered (D-p) and on a torn file, never on a read the platform refused
+// (D-e). `unresolved` is a session wallet that could not be read, which is never taken to be the primary
+// one (I15).
 type Gate =
   | { kind: 'checking' }
+  | { kind: 'unresolved' }
   | { kind: 'open' }
   | { kind: 'held'; hold: 'exit' | 'unread' }
   | { kind: 'inDoubt'; amount: bigint }
   | { kind: 'lapsed'; amount: bigint }
-  | { kind: 'unreadable' }
+  | { kind: 'unreadable'; startOver: boolean }
 
 type Said = Extract<ChargeVerdict, { kind: 'say' }>
 
@@ -76,6 +80,7 @@ type Step =
 const RECEIVED_KEY = 'allowance.charge.received'
 const CHECKING_KEY = 'allowance.charge.checking'
 const NOT_SAVED_KEY = 'allowance.charge.notSaved'
+const PREPARE_FAILED_KEY = 'allowance.charge.prepareFailed'
 
 /**
  * T9, one charge on an allowance granted to this wallet. The amount is read in USDB base units, exactly;
@@ -127,7 +132,8 @@ export function AllowanceChargeScreen(): React.JSX.Element {
       again(wallet)
       return
     }
-    if (verdict.key === NOT_SAVED_KEY) {
+    // Neither charged anything, so the line shows as the last attempt's error and Charge opens again.
+    if (verdict.key === NOT_SAVED_KEY || verdict.key === PREPARE_FAILED_KEY) {
       busy.current = false
       setStep({ kind: 'idle', error: verdict.key })
       return
@@ -136,18 +142,23 @@ export function AllowanceChargeScreen(): React.JSX.Element {
   }, [])
 
   // Each focus runs this wallet's resume, then reads the pair's record and the exit hold. A resume that
-  // answers this pair while the screen says it is checking updates what it says.
+  // answers this pair while the screen says it is checking updates what it says. A resume with no answer
+  // by the cap counts as none, so the record decides and a pair on disk stays in doubt; the call keeps
+  // running and the next focus reads its answer.
   const check = useCallback(
     function again(wallet: string) {
       const seq = ++checkSeq.current
       setGate({ kind: 'checking' })
       const hold = exitHoldOnSend(sparkConnectedWalletId()).catch((): SendHold => 'unread')
-      const resumed = resumeCharges(wallet).then(
-        answer =>
-          answer.kind === 'read'
-            ? (answer.charges.find(charge => samePair(charge.record.response, pairRef.current))?.outcome ?? null)
-            : null,
-        (): PullOutcome | null => null,
+      const resumed = answerWithin(
+        resumeCharges(wallet).then(
+          answer =>
+            answer.kind === 'read'
+              ? (answer.charges.find(charge => samePair(charge.record.response, pairRef.current))?.outcome ?? null)
+              : null,
+          (): PullOutcome | null => null,
+        ),
+        ALLOWANCE_SYNC_WAIT_MS,
       )
       resumed.then(async outcome => {
         let record: PairRecordState = 'none'
@@ -185,7 +196,7 @@ export function AllowanceChargeScreen(): React.JSX.Element {
             : state.kind === 'held'
               ? { kind: 'held', hold: state.hold }
               : state.kind === 'unreadable'
-                ? { kind: 'unreadable' }
+                ? { kind: 'unreadable', startOver: state.startOver }
                 : { kind: state.kind, amount: found?.response.amount ?? 0n },
         )
       })
@@ -196,9 +207,8 @@ export function AllowanceChargeScreen(): React.JSX.Element {
   useFocusEffect(
     useCallback(() => {
       let cancelled = false
-      getActiveWalletId()
-        .catch(() => null)
-        .then(found => {
+      getActiveWalletId().then(
+        found => {
           if (cancelled) {
             return
           }
@@ -209,7 +219,16 @@ export function AllowanceChargeScreen(): React.JSX.Element {
             () => {},
           )
           check(wallet)
-        })
+        },
+        () => {
+          if (cancelled) {
+            return
+          }
+          checkSeq.current++
+          setWalletId(null)
+          setGate({ kind: 'unresolved' })
+        },
+      )
       return () => {
         cancelled = true
       }
@@ -337,6 +356,26 @@ export function AllowanceChargeScreen(): React.JSX.Element {
   )
   const title = <ScreenTitle title={t('allowance.charge.title', { name: shownName })} />
   const sheet = <ConfirmSheet request={confirm} onClose={() => setConfirm(null)} />
+  const actions = (history: boolean, again: boolean) => (
+    <View style={styles.footer}>
+      {history && (
+        <GradientButton
+          label={t('allowance.received.seeHistory')}
+          variant="secondary"
+          icon={<TabIcon name="history" color={colors.text} size={18} />}
+          onPress={toHistory}
+        />
+      )}
+      {again && (
+        <GradientButton
+          label={t('allowance.received.startOver')}
+          variant="secondary"
+          icon={<TabIcon name="refresh" color={colors.text} size={18} />}
+          onPress={startOver}
+        />
+      )}
+    </View>
+  )
 
   if (step.kind === 'settled' && step.verdict.key === RECEIVED_KEY) {
     return (
@@ -354,29 +393,13 @@ export function AllowanceChargeScreen(): React.JSX.Element {
 
   if (step.kind === 'charging' || step.kind === 'settled') {
     const said = step.kind === 'settled' ? step.verdict : null
-    const open = said === null || said.key === CHECKING_KEY
+    // Only a call this screen still waits on draws the loading button; a settled checking says the app
+    // checks on its own, so it offers Done.
     const final = said !== null && (said.history || said.startOver)
-    const footer = open ? (
+    const footer = said === null ? (
       <GradientButton label={t('allowance.charge.charging')} loading onPress={() => {}} />
     ) : final ? (
-      <View style={styles.footer}>
-        {said.history && (
-          <GradientButton
-            label={t('allowance.received.seeHistory')}
-            variant="secondary"
-            icon={<TabIcon name="history" color={colors.text} size={18} />}
-            onPress={toHistory}
-          />
-        )}
-        {said.startOver && (
-          <GradientButton
-            label={t('allowance.received.startOver')}
-            variant="secondary"
-            icon={<TabIcon name="refresh" color={colors.text} size={18} />}
-            onPress={startOver}
-          />
-        )}
-      </View>
+      actions(said.history, said.startOver)
     ) : (
       <GradientButton label={t('allowance.charge.done')} onPress={() => navigation.goBack()} />
     )
@@ -400,6 +423,8 @@ export function AllowanceChargeScreen(): React.JSX.Element {
   }
 
   const canCharge = gate.kind === 'open' && step.kind === 'idle' && units !== null && !overMax
+  // Nothing charges on a lapsed or unreadable pair until it starts over, so its actions take Charge's place.
+  const ended = gate.kind === 'lapsed' || gate.kind === 'unreadable'
   const fieldError =
     read !== null && 'error' in read
       ? t(read.error, { count: read.count })
@@ -412,12 +437,16 @@ export function AllowanceChargeScreen(): React.JSX.Element {
       keyboard
       layout="padded"
       footer={
-        <GradientButton
-          label={t(step.kind === 'preparing' ? 'allowance.charge.preparing' : 'allowance.charge.button')}
-          loading={step.kind === 'preparing'}
-          disabled={!canCharge}
-          onPress={prepare}
-        />
+        ended ? (
+          actions(true, gate.kind === 'lapsed' || gate.startOver)
+        ) : (
+          <GradientButton
+            label={t(step.kind === 'preparing' ? 'allowance.charge.preparing' : 'allowance.charge.button')}
+            loading={step.kind === 'preparing'}
+            disabled={!canCharge}
+            onPress={prepare}
+          />
+        )
       }
     >
       {title}
@@ -443,15 +472,18 @@ export function AllowanceChargeScreen(): React.JSX.Element {
             <Txt role="body">{t('allowance.received.unreadable')}</Txt>
           </Notice>
         )}
-        <Field
-          label={t('allowance.charge.amount')}
-          value={text}
-          onChangeText={setText}
-          keyboardType="decimal-pad"
-          trailing={unit}
-          hint={max !== null ? t('allowance.charge.max', { max: usdbFigure(max) }) : undefined}
-          error={fieldError}
-        />
+        {gate.kind === 'unresolved' && <ErrorBox message={t(PREPARE_FAILED_KEY)} />}
+        {!ended && (
+          <Field
+            label={t('allowance.charge.amount')}
+            value={text}
+            onChangeText={setText}
+            keyboardType="decimal-pad"
+            trailing={unit}
+            hint={max !== null ? t('allowance.charge.max', { max: usdbFigure(max) }) : undefined}
+            error={fieldError}
+          />
+        )}
         {step.kind === 'idle' && step.error !== null && <ErrorBox message={t(step.error, errorArgs)} />}
       </View>
       {sheet}

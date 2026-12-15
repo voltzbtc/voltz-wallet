@@ -118,6 +118,16 @@ export class ChargeInDoubt extends Error {
   }
 }
 
+// A charge of an answer spark.ts did not prepare for that wallet, or one already sent. Nothing was written
+// or sent. Typed so that only a record write that failed, which rejects with the platform's own error,
+// reads as a record not saved.
+export class ChargeNotPrepared extends Error {
+  constructor() {
+    super('spark charge not prepared')
+    this.name = 'ChargeNotPrepared'
+  }
+}
+
 // What spark.ts throws when the SDK's prepare resolved something other than the list. `lines` are the
 // indices the difference names, empty for a count or a total. An `invoice` is a line a batch cannot
 // pay. Nothing was sent.
