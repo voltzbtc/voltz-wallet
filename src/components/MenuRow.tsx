@@ -1,9 +1,11 @@
-import React from 'react'
+import React, { createContext, useContext, useState } from 'react'
 import { View, type AccessibilityRole } from 'react-native'
 import { Txt } from './Txt'
+import { useFontScale } from './Text'
 import { TabIcon, type TabIconName } from './TabIcon'
 import { Touch } from './Touch'
 import { dividerBottom, space } from '../theme'
+import { useTranslation } from 'react-i18next'
 import { useSideBySide } from '../hooks/useSideBySide'
 import { makeStyles, useColors } from '../hooks/useTheme'
 
@@ -34,6 +36,25 @@ type Props = {
   role?: AccessibilityRole
 }
 
+type Fit = { at: number | undefined; lower: (to: number) => void }
+const FitContext = createContext<Fit | null>(null)
+
+// The rows of a list that read as one, such as the drawer's. A label that holds a word wider than its
+// line shrinks to fit it, and drawn alone each row would settle at its own size, so a short label
+// beside a long one reads as the lesser row. Inside this, every label is drawn no larger than the
+// smallest any of them came down to, as the segments of a control are. It only goes down, so the
+// labels settle, and starts over when the text size or the language changes.
+export function MenuFit({ children }: { children: React.ReactNode }): React.JSX.Element {
+  const { i18n } = useTranslation()
+  const scope = `${useFontScale()}\n${i18n.language}`
+  const [fit, setFit] = useState<{ scope: string; at: number | undefined }>({ scope, at: undefined })
+  if (fit.scope !== scope) {
+    setFit({ scope, at: undefined })
+  }
+  const lower = (to: number) => setFit(now => (to < (now.at ?? Infinity) ? { scope, at: to } : now))
+  return <FitContext.Provider value={{ at: fit.at, lower }}>{children}</FitContext.Provider>
+}
+
 export function MenuRow({
   label,
   icon,
@@ -51,6 +72,7 @@ export function MenuRow({
 }: Props): React.JSX.Element {
   const styles = useStyles()
   const colors = useColors()
+  const shared = useContext(FitContext)
   // Half a row holds neither the name nor the value at the largest text sizes, so there the value goes
   // under the name and each has the width between the two marks. A row without one has nothing to move.
   const sideBySide = useSideBySide()
@@ -73,7 +95,13 @@ export function MenuRow({
     ))
   // The label fills the row, so where it sits inside that width is its alignment.
   const name = (
-    <Txt role="body" tone={danger ? 'danger' : undefined} wholeWords style={stacked ? undefined : styles.label}>
+    <Txt
+      role="body"
+      tone={danger ? 'danger' : undefined}
+      wholeWords
+      onFit={shared?.lower}
+      fitAt={shared?.at}
+      style={stacked ? undefined : styles.label}>
       {label}
     </Txt>
   )

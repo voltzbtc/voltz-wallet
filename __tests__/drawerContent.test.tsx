@@ -7,7 +7,7 @@ import { GiftsSheet } from '../src/components/GiftsSheet'
 import { GradientButton } from '../src/components/GradientButton'
 import { TabIcon } from '../src/components/TabIcon'
 import { DrawerContent } from '../src/navigation/DrawerContent'
-import { MenuRow } from '../src/components/MenuRow'
+import { MenuFit, MenuRow } from '../src/components/MenuRow'
 import { Skeleton } from '../src/components/Skeleton'
 import { font, space } from '../src/theme'
 import { __setEmergencyExitLiveForTests } from '../src/wallet/emergencyExit'
@@ -349,4 +349,10 @@ describe('the gift cards row, on Android only', () => {
     expect(tree.root.findAllByType(GiftsSheet)).toHaveLength(0)
     expect(allText(tree)).not.toMatch(/Bitrefill/)
   })
+})
+
+test('every row of the menu sits inside one MenuFit, so their labels share a size', async () => {
+  const tree = await renderDrawer()
+  const fit = tree.root.findByType(MenuFit)
+  expect(fit.findAllByType(MenuRow)).toHaveLength(tree.root.findAllByType(MenuRow).length)
 })
