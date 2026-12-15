@@ -13,6 +13,15 @@ export type AllowanceRemovalNote = { kind: 'warn'; active: boolean; balance: big
 const UNCHECKED: AllowanceRemovalNote = { kind: 'unchecked' }
 
 /**
+ * Whether removing `walletId` reads account 2 at all, so a screen opens the warning only then: the
+ * feature on, the full session, and a record of the feature opened for the wallet on this device, or one
+ * that cannot be read. Opens nothing and never rejects.
+ */
+export async function allowanceRemovalAsks(walletId: string): Promise<boolean> {
+  return allowancesLive() && currentSession().kind === 'full' && (await allowanceStoreState(walletId)) !== 'absent'
+}
+
+/**
  * The warning to show before removing `walletId`, or null for today's question alone: the feature off,
  * the decoy session, whose removal refuses first, no record of the feature opened for the wallet on this
  * device, or account 2 read with no active authorization and nothing in it. A record that cannot be read
@@ -20,10 +29,7 @@ const UNCHECKED: AllowanceRemovalNote = { kind: 'unchecked' }
  * Never rejects, and answers within ALLOWANCE_SYNC_WAIT_MS of the read starting.
  */
 export async function allowanceRemovalNote(walletId: string): Promise<AllowanceRemovalNote | null> {
-  if (!allowancesLive() || currentSession().kind !== 'full') {
-    return null
-  }
-  if ((await allowanceStoreState(walletId)) === 'absent') {
+  if (!(await allowanceRemovalAsks(walletId))) {
     return null
   }
   if (sparkConnectedWalletId() !== walletId) {
