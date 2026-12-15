@@ -1,0 +1,130 @@
+import React from 'react'
+import { Text } from 'react-native'
+import ReactTestRenderer from 'react-test-renderer'
+// Rendering in isolation bypasses App.tsx, so i18n must be initialized or t() returns raw keys.
+import '../src/i18n'
+import { AllowanceActivityScreen } from '../src/screens/AllowanceActivityScreen'
+import { sparkAllowanceActivity } from '../src/wallet/spark'
+import { palettes } from '../src/theme'
+import type { AllowanceActivity, AllowanceActivityRow } from '../src/wallet/allowance'
+import { settle, texts, USDB } from './support/allowanceScreens'
+
+// T7's rows (R-I2). Only a completed payment shows an amount as money that moved: a pending one says
+// Pending with its amount muted and unsigned, and a failed one says Failed with its amount unsigned, in
+// the danger tone and struck through, as History draws them.
+
+jest.mock('../src/wallet/spark', () => ({
+  ...jest.requireActual('../src/wallet/spark'),
+  sparkAllowanceActivity: jest.fn(),
+  onAllowanceSync: jest.fn(() => () => {}),
+}))
+jest.mock('../src/wallet/walletRegistry', () => ({ getActiveWalletId: jest.fn(async () => 'wallet-a') }))
+jest.mock('../src/wallet/dollarMode', () => {
+  const theme = require('../src/theme')
+  return {
+    useDollarMode: () => false,
+    useAccent: () => ({ accent: theme.palettes.dark.primary, fill: theme.palettes.dark.primary, gradient: theme.gradients.primary }),
+  }
+})
+jest.mock('@react-navigation/native', () => {
+  const react = require('react')
+  return {
+    useNavigation: () => ({ navigate: jest.fn(), goBack: jest.fn() }),
+    useRoute: () => ({ params: undefined }),
+    useFocusEffect: (callback: () => void | (() => void)) => react.useEffect(() => callback(), [callback]),
+  }
+})
+
+const colors = palettes.dark
+const SYNCED: AllowanceActivity['sync'] = { state: 'synced', lastSyncedAt: 1 }
+
+function row(overrides: Partial<AllowanceActivityRow>): AllowanceActivityRow {
+  return { id: 'p', label: 'out', amount: USDB(2.1), fees: 0n, atSec: 1_765_700_000, status: 'completed', ...overrides }
+}
+
+// Newest first, as the designer's frame draws them: a pending charge, a failed one, and the add.
+const ROWS: AllowanceActivityRow[] = [
+  row({ id: 'pending', status: 'pending', atSec: 1_765_737_000 }),
+  row({ id: 'failed', status: 'failed', atSec: 1_765_714_320 }),
+  row({ id: 'added', label: 'added', amount: USDB(21), atSec: 1_765_533_720 }),
+]
+
+let tree: ReactTestRenderer.ReactTestRenderer | null = null
+
+async function render(): Promise<ReactTestRenderer.ReactTestRenderer> {
+  await ReactTestRenderer.act(async () => {
+    tree = ReactTestRenderer.create(<AllowanceActivityScreen />)
+  })
+  await settle()
+  await settle()
+  return tree!
+}
+
+// The amounts drawn as `text`, in row order, each with its style flattened.
+function amounts(rendered: ReactTestRenderer.ReactTestRenderer, text: string): Record<string, unknown>[] {
+  return rendered.root
+    .findAllByType(Text)
+    .filter(n => typeof n.props.children === 'string' && n.props.children.replace(/[  ]/g, ' ') === text)
+    .map(n => Object.assign({}, ...[n.props.style].flat(Infinity).filter(x => x && typeof x === 'object')))
+}
+
+// The caption lines, the ones under each row's label.
+function captions(rendered: ReactTestRenderer.ReactTestRenderer): string[] {
+  return texts(rendered).filter(text => /\d/.test(text) && !text.includes('USDB'))
+}
+
+beforeEach(() => {
+  jest.useFakeTimers()
+  jest.mocked(sparkAllowanceActivity).mockReset()
+  jest.mocked(sparkAllowanceActivity).mockResolvedValue({ kind: 'read', sync: SYNCED, rows: ROWS, mayMiss: false })
+})
+
+afterEach(async () => {
+  await ReactTestRenderer.act(async () => {
+    tree?.unmount()
+  })
+  tree = null
+  jest.useRealTimers()
+})
+
+describe('a T7 row shows money that moved only when its payment completed (R-I2)', () => {
+  test('a pending row says Pending, and its amount is muted, unsigned and not struck', async () => {
+    const rendered = await render()
+    const [pendingCaption] = captions(rendered)
+    expect(pendingCaption).toMatch(/ · Pending$/)
+    const [pending] = amounts(rendered, '2.10 USDB')
+    expect(pending?.color).toBe(colors.textSecondary)
+    expect(pending?.textDecorationLine).toBeUndefined()
+    expect(texts(rendered)).not.toContain('−2.10 USDB')
+  })
+
+  test('a failed row says Failed, and its amount is unsigned, in the danger tone and struck through', async () => {
+    const rendered = await render()
+    const failedCaption = captions(rendered)[1]
+    expect(failedCaption).toMatch(/ · Failed$/)
+    const failed = amounts(rendered, '2.10 USDB')[1]
+    expect(failed?.color).toBe(colors.danger)
+    expect(failed?.textDecorationLine).toBe('line-through')
+  })
+
+  test('a completed row keeps its sign, its default tone and a caption with no status', async () => {
+    const rendered = await render()
+    expect(texts(rendered)).toContain('Added')
+    const addedCaption = captions(rendered)[2]
+    expect(addedCaption).not.toContain(' · ')
+    const [added] = amounts(rendered, '+21.00 USDB')
+    expect(added?.color).toBe(colors.text)
+    expect(added?.textDecorationLine).toBeUndefined()
+  })
+
+  test('a completed charge out keeps its minus sign', async () => {
+    jest
+      .mocked(sparkAllowanceActivity)
+      .mockResolvedValue({ kind: 'read', sync: SYNCED, rows: [row({ id: 'done' })], mayMiss: false })
+    const rendered = await render()
+    const [out] = amounts(rendered, '−2.10 USDB')
+    expect(out?.color).toBe(colors.text)
+    expect(out?.textDecorationLine).toBeUndefined()
+    expect(captions(rendered)[0]).not.toContain(' · ')
+  })
+})

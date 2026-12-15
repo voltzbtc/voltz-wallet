@@ -18,7 +18,7 @@ import { onAllowanceSync, sparkAllowanceActivity } from '../wallet/spark'
 import { answerWaitsForWallet, onWalletReady } from '../wallet/allowanceRead'
 import type { AllowanceActivity } from '../wallet/allowance'
 import { usdbFigure } from '../wallet/allowanceFormat'
-import { clearsAt } from '../wallet/history'
+import { clearsAt, conversionStatusText } from '../wallet/history'
 import { deviceDateTimePrefs } from '../wallet/deviceLocale'
 import { getActiveWalletId } from '../wallet/walletRegistry'
 import { PRIMARY_ID } from '../wallet/seed'
@@ -152,15 +152,28 @@ export function AllowanceActivityScreen(): React.JSX.Element {
                     label={
                       <View>
                         <Txt role="bodyStrong">{t(`allowance.activity.${row.label}`)}</Txt>
-                        <Txt role="caption" tone="muted">
-                          {clearsAt(row.atSec, prefs)}
+                        <Txt role="caption" tone="muted" wholeWords>
+                          {row.status === 'completed'
+                            ? clearsAt(row.atSec, prefs)
+                            : t('history.rowMeta', {
+                                time: clearsAt(row.atSec, prefs),
+                                status: conversionStatusText(row.status, t),
+                              })}
                         </Txt>
                       </View>
                     }
                     style={[styles.line, i < state.activity.rows.length - 1 && styles.divider]}
                   >
-                    <Txt role="bodyStrong" tone={row.status === 'failed' ? 'muted' : 'default'}>
-                      {`${row.label === 'out' || row.label === 'movedBack' ? '−' : '+'}${usdbFigure(row.amount)}`}
+                    {/* Only a completed payment moved money, so only it carries a sign. A failed amount
+                        takes History's danger tone and strike, a pending one its muted tone. */}
+                    <Txt
+                      role="bodyStrong"
+                      tone={row.status === 'failed' ? 'danger' : row.status === 'pending' ? 'muted' : 'default'}
+                      style={row.status === 'failed' && styles.struck}
+                    >
+                      {row.status === 'completed'
+                        ? `${row.label === 'out' || row.label === 'movedBack' ? '−' : '+'}${usdbFigure(row.amount)}`
+                        : usdbFigure(row.amount)}
                     </Txt>
                   </FigureRow>
                 ))}
@@ -184,4 +197,7 @@ const useStyles = makeStyles(colors => ({
   rows: { paddingHorizontal: space.md },
   line: { paddingVertical: space.md },
   divider: dividerBottom(colors),
+  struck: {
+    textDecorationLine: 'line-through',
+  },
 }))
