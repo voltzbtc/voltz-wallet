@@ -126,15 +126,26 @@ export function refuseSpender(address: string, own: readonly string[]): string |
 
 export type AmountRead = { units: bigint } | { error: string; count?: number }
 
+// A keyboard in Arabic, Persian or Urdu types its own digits and the Arabic decimal separator (U+066B),
+// which name the same amount. The Arabic thousands separator (U+066C) stays as typed, so it is refused like
+// any grouping mark.
+function westernDigits(text: string): string {
+  return text
+    .replace(/[\u0660-\u0669]/g, digit => String(digit.charCodeAt(0) - 0x0660))
+    .replace(/[\u06F0-\u06F9]/g, digit => String(digit.charCodeAt(0) - 0x06f0))
+    .replace(/\u066B/g, '.')
+}
+
 /**
  * An amount typed in dollars to USDB base units, exactly. One decimal mark at most, '.' or ',', so the
  * language's comma reads as a decimal mark; both marks, or one mark twice, are refused, so a grouping
- * mark read as a decimal mark only ever shrinks an amount. A place past the token's decimals is refused
- * rather than rounded, though zeros at the end of the fraction are no place. Signs, exponents, spaces
- * inside and zero are refused.
+ * mark read as a decimal mark only ever shrinks an amount. Eastern Arabic digits and the Arabic decimal
+ * separator read as their Western forms. A place past the token's decimals is refused rather than
+ * rounded, though zeros at the end of the fraction are no place. Signs, exponents, spaces inside and zero
+ * are refused.
  */
 export function parseAllowanceAmount(text: string, decimals = ALLOWANCE_TOKEN.decimals): AmountRead {
-  const match = /^([0-9]*)(?:[.,]([0-9]*))?$/.exec(text.trim())
+  const match = /^([0-9]*)(?:[.,]([0-9]*))?$/.exec(westernDigits(text.trim()))
   if (!match || (match[1] === '' && (match[2] ?? '') === '')) {
     return { error: 'allowance.form.err.zero' }
   }

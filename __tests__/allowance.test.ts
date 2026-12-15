@@ -167,6 +167,26 @@ describe('amounts are exact base units', () => {
     expect(parseAllowanceAmount(text)).toEqual({ units })
   })
 
+  // What a keyboard in Arabic, Persian or Urdu types: Eastern Arabic digits, their Persian forms, and the
+  // Arabic decimal separator U+066B.
+  test.each([
+    ['Arabic digits', '\u0661\u0660', 10_000_000n],
+    ['Arabic digits with the Arabic decimal separator', '\u0661\u0660\u066B\u0665', 10_500_000n],
+    ['Arabic digits with a comma', '\u0667,', 7_000_000n],
+    ['Persian digits', '\u06F2\u06F5', 25_000_000n],
+    ['Persian digits with the Arabic decimal separator', '\u06F0\u066B\u06F0\u06F0\u06F0\u06F0\u06F0\u06F1', 1n],
+    ['digits of both scripts', '1\u0662\u06F3', 123_000_000n],
+  ])('%s read as the same amount', (_name, text, units) => {
+    expect(parseAllowanceAmount(text)).toEqual({ units })
+  })
+
+  test('a place past the decimals in Arabic digits is refused, never rounded', () => {
+    expect(parseAllowanceAmount('\u0660\u066B\u0660\u0660\u0660\u0660\u0660\u0660\u0661')).toEqual({
+      error: 'allowance.form.err.decimals',
+      count: 6,
+    })
+  })
+
   test('a place past the token’s decimals is refused, never rounded', () => {
     expect(parseAllowanceAmount('0,0000001')).toEqual({ error: 'allowance.form.err.decimals', count: 6 })
     expect(parseAllowanceAmount('1.1234567')).toEqual({ error: 'allowance.form.err.decimals', count: 6 })
@@ -186,6 +206,10 @@ describe('amounts are exact base units', () => {
     ['nothing', ''],
     ['a mark alone', ','],
     ['infinity', 'Infinity'],
+    ['Arabic zero', '\u0660'],
+    ['the Arabic thousands separator', '\u0661\u066C\u0660\u0660\u0660'],
+    ['the Arabic decimal separator with a comma', '\u0661\u066B\u0660,\u0665'],
+    ['the Arabic decimal separator twice', '\u0661\u066B\u0660\u066B\u0665'],
   ])('%s is refused', (_name, text) => {
     expect(parseAllowanceAmount(text)).toEqual({ error: 'allowance.form.err.zero' })
   })
