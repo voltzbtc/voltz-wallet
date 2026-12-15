@@ -12,10 +12,9 @@ import { ErrorBox } from '../components/ErrorBox'
 import { GradientButton } from '../components/GradientButton'
 import { ConfirmSheet, type ConfirmRequest } from '../components/ConfirmSheet'
 import { SuccessMark } from '../components/SuccessMark'
-import { TabIcon } from '../components/TabIcon'
 import { Txt } from '../components/Txt'
 import { space } from '../theme'
-import { makeStyles, useColors } from '../hooks/useTheme'
+import { makeStyles } from '../hooks/useTheme'
 import type { RootStackParamList } from '../navigation/RootNavigator'
 import {
   ALLOWANCE_SYNC_WAIT_MS,
@@ -92,7 +91,6 @@ const PREPARE_FAILED_KEY = 'allowance.charge.prepareFailed'
 export function AllowanceChargeScreen(): React.JSX.Element {
   const { t } = useTranslation()
   const styles = useStyles()
-  const colors = useColors()
   const navigation = useNavigation<Nav>()
   const { params } = useRoute<RouteProp<RootStackParamList, 'AllowanceCharge'>>()
   const [view] = useState(() => viewFromParam(params.view))
@@ -356,24 +354,11 @@ export function AllowanceChargeScreen(): React.JSX.Element {
   )
   const title = <ScreenTitle title={t('allowance.charge.title', { name: shownName })} />
   const sheet = <ConfirmSheet request={confirm} onClose={() => setConfirm(null)} />
+  // History is the step the line asks for first, so it leads (D8b); Start over follows it.
   const actions = (history: boolean, again: boolean) => (
     <View style={styles.footer}>
-      {history && (
-        <GradientButton
-          label={t('allowance.received.seeHistory')}
-          variant="secondary"
-          icon={<TabIcon name="history" color={colors.text} size={18} />}
-          onPress={toHistory}
-        />
-      )}
-      {again && (
-        <GradientButton
-          label={t('allowance.received.startOver')}
-          variant="secondary"
-          icon={<TabIcon name="refresh" color={colors.text} size={18} />}
-          onPress={startOver}
-        />
-      )}
+      {history && <GradientButton label={t('allowance.received.seeHistory')} onPress={toHistory} />}
+      {again && <GradientButton label={t('allowance.received.startOver')} variant="secondary" onPress={startOver} />}
     </View>
   )
 

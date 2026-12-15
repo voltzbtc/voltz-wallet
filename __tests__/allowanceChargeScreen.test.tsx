@@ -492,6 +492,13 @@ function chargeButton(tree: ReactTestRenderer.ReactTestRenderer): ReactTestRende
   return tree.root.findAllByType(GradientButton).find(b => b.props.label === CHARGE || b.props.label === PREPARING)
 }
 
+// Each button drawn, as its label, its variant and whether it carries an icon.
+function footerButtons(tree: ReactTestRenderer.ReactTestRenderer): [string, string, boolean][] {
+  return tree.root
+    .findAllByType(GradientButton)
+    .map(b => [b.props.label as string, (b.props.variant as string | undefined) ?? 'primary', b.props.icon !== undefined])
+}
+
 // Whether the screen offers a charge the person can start now.
 function canCharge(tree: ReactTestRenderer.ReactTestRenderer): boolean {
   const button = chargeButton(tree)
@@ -752,6 +759,11 @@ describe('T9 holds the charge for an exit or a pair already in doubt', () => {
     resume.mockResolvedValue({ kind: 'read', charges: [{ record: late, outcome: { kind: 'lapsed' } }] })
     const tree = await openCharge()
     expect(texts(tree)).toEqual(expect.arrayContaining([SEE_HISTORY, START_OVER]))
+    // History leads as the primary and Start over follows, neither with an icon (D8b).
+    expect(footerButtons(tree)).toEqual([
+      [SEE_HISTORY, 'primary', false],
+      [START_OVER, 'secondary', false],
+    ])
     expect(chargeButton(tree)).toBeUndefined()
     expect(tree.root.findAllByType(Field)).toEqual([])
 
