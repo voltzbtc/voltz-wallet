@@ -197,7 +197,8 @@ and 2 times on Android, and every screen is checked at both.
   so at the largest sizes a menu label read "recuperaç / ão". A label that holds words people read
   takes `wholeWords` (a prop of the app's `Text`, passed through `Txt`): it wraps between words as any
   text does, and when a line break lands inside a word it lowers its own font size by the share of
-  the word that fit, until the word fits whole, never below the default size. It shrinks by size and
+  the word that fit, until the word fits whole, never below the default size. When its words change on
+  screen it starts over from the full size, so a short title never keeps the size a long one needed. It shrinks by size and
   not by `maxFontSizeMultiplier`: React Native's text measure cache tells layouts apart by size and
   multiplier but not by that cap (`TextMeasureCache.h`), so a cap alone draws the smaller glyphs in
   the box measured for the larger ones, measured on the simulator as a two-line label in a row three
