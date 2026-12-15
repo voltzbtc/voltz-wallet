@@ -1,9 +1,10 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
-import { ScrollView } from 'react-native'
+import { ScrollView, Text } from 'react-native'
 import '../src/i18n'
 import { ConfirmSheet, type ConfirmRequest } from '../src/components/ConfirmSheet'
 import { GradientButton } from '../src/components/GradientButton'
+import { Skeleton } from '../src/components/Skeleton'
 import { Toggle } from '../src/components/Toggle'
 
 const request = (over: Partial<ConfirmRequest> = {}): ConfirmRequest => ({
@@ -66,6 +67,35 @@ test('the question scrolls, with both answers inside it', async () => {
     .findAllByType(GradientButton)
     .map(node => node.props.label)
   expect(labels).toEqual(['Remove', 'Keep'])
+})
+
+// A body still being read, as the allowances warning before a removal is while account 2 answers.
+describe('a pending body', () => {
+  test('draws a skeleton in place of the body, and the confirm waits', async () => {
+    const asked = request({ body: undefined, pending: true })
+    const tree = await sheet(asked)
+    expect(tree.root.findAllByType(Skeleton)).toHaveLength(3)
+    expect(tree.root.findAllByType(Text).map(node => node.props.children)).not.toContain('It cannot come back.')
+    expect(button(tree, 'Remove').props.disabled).toBe(true)
+    expect(button(tree, 'Keep').props.disabled).toBeFalsy()
+  })
+
+  test('a question that is not pending draws its body and no skeleton', async () => {
+    const tree = await sheet(request())
+    expect(tree.root.findAllByType(Skeleton)).toHaveLength(0)
+    expect(button(tree, 'Remove').props.disabled).toBeFalsy()
+  })
+})
+
+// A confirm that leads to the next question in the same sheet, since a second Modal cannot be presented
+// while the first is leaving.
+test('a confirm that leads on acts without closing the sheet', async () => {
+  const asked = request({ leadsOn: true })
+  const onClose = jest.fn()
+  const tree = await sheet(asked, onClose)
+  await ReactTestRenderer.act(async () => button(tree, 'Remove').props.onPress())
+  expect(asked.onConfirm).toHaveBeenCalledTimes(1)
+  expect(onClose).not.toHaveBeenCalled()
 })
 
 // A choice that goes with the confirm, such as deleting a wallet's data along with removing it.

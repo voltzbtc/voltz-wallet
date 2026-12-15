@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, View } from 'react-native'
 import { GradientButton } from './GradientButton'
 import { MenuRow } from './MenuRow'
 import { Sheet } from './Sheet'
+import { Skeleton } from './Skeleton'
 import { Toggle } from './Toggle'
 import { Txt } from './Txt'
 import { space } from '../theme'
@@ -17,6 +18,11 @@ export type ConfirmRequest = {
   // A choice that goes with the confirm, as a switch above it with a muted line on what it does. Off
   // each time the question opens; the confirm hands its state to `onConfirm`.
   option?: { label: string; note?: string }
+  // The body is still being read, so a skeleton of its lines stands in for it and the confirm waits.
+  pending?: boolean
+  // The confirm leads to another question in this same sheet, so it leaves the sheet open and
+  // `onConfirm` swaps the request. A second Modal cannot be presented while the first is leaving.
+  leadsOn?: boolean
   onConfirm: (optionOn: boolean) => void | Promise<void>
 }
 
@@ -40,7 +46,14 @@ export function ConfirmBody({
     // out of reach.
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
       <Txt role="subheading">{request.title}</Txt>
-      {request.body ? (
+      {request.pending ? (
+        // Three lines of text, so a short answer lands without the sheet jumping.
+        <View style={styles.pending}>
+          <Skeleton />
+          <Skeleton />
+          <Skeleton width="65%" />
+        </View>
+      ) : request.body ? (
         <Txt role="body" tone="muted">
           {request.body}
         </Txt>
@@ -68,8 +81,11 @@ export function ConfirmBody({
       <GradientButton
         label={request.confirm}
         variant={request.danger ? 'danger' : 'primary'}
+        disabled={request.pending}
         onPress={() => {
-          onClose()
+          if (!request.leadsOn) {
+            onClose()
+          }
           request.onConfirm(optionOn)
         }}
       />
@@ -103,4 +119,5 @@ export function ConfirmSheet({
 const styles = StyleSheet.create({
   // The sheet's own gap, which a child scroll does not inherit.
   body: { gap: space.lg },
+  pending: { gap: space.sm, paddingVertical: space.xs },
 })
