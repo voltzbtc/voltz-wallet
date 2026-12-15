@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react'
+import React, { useLayoutEffect, useRef, useState } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
 import { GradientButton } from './GradientButton'
 import { MenuRow } from './MenuRow'
@@ -26,6 +26,9 @@ export type ConfirmRequest = {
   onConfirm: (optionOn: boolean) => void | Promise<void>
 }
 
+// Past a double tap, so the tap after the one that changed the question never answers the new one.
+const SWAP_GUARD_MS = 500
+
 // The question, for a sheet that asks inside its own panel. A second Modal cannot open from a sheet:
 // over it, one window sits on another, and just after it, iOS is still dismissing the first and the
 // present is refused with nothing to retry it (RCTModalHostViewComponentView). So that sheet swaps its
@@ -41,6 +44,17 @@ export function ConfirmBody({
   // a frame late.
   const [choice, setChoice] = useState<{ request: ConfirmRequest; on: boolean } | null>(null)
   const optionOn = choice?.request === request && choice.on
+  // Only a change is guarded, since a ConfirmSheet's first question slides in with the sheet.
+  const seen = useRef({ request, pending: request.pending === true })
+  const changedAt = useRef<number | null>(null)
+  useLayoutEffect(() => {
+    const before = seen.current
+    const pending = request.pending === true
+    seen.current = { request, pending }
+    if (before.request !== request || (before.pending && !pending)) {
+      changedAt.current = Date.now()
+    }
+  }, [request, request.pending])
   return (
     // Under the sheet's cap, since at the largest text sizes a long warning would leave the confirm
     // out of reach.
@@ -83,6 +97,9 @@ export function ConfirmBody({
         variant={request.danger ? 'danger' : 'primary'}
         disabled={request.pending}
         onPress={() => {
+          if (changedAt.current !== null && Date.now() - changedAt.current < SWAP_GUARD_MS) {
+            return
+          }
           if (!request.leadsOn) {
             onClose()
           }

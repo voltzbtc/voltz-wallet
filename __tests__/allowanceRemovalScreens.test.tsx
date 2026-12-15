@@ -292,6 +292,7 @@ describe.each(PATHS)('removing from %s', (_name, openRemoval) => {
     account2({ list: [granted(TokenAllowanceStatus.Active)], balance: 0n })
     await openedAndSynced()
     const release = holdList()
+    fakeClock()
 
     await openRemoval()
     isWarning(undefined)
@@ -300,6 +301,8 @@ describe.each(PATHS)('removing from %s', (_name, openRemoval) => {
     await settle()
     isWarning(i18n.t('allowance.remove.active'))
 
+    // The answer that replaces the skeleton is a new question, so its confirm acts from 500 ms.
+    await advance(500)
     await answerQuestion(tree, i18n.t('allowance.remove.anyway'))
     isToday()
     expect(handed()).toEqual(['pending', 'warning', 'today'])
@@ -345,6 +348,7 @@ describe.each(PATHS)('removing from %s', (_name, openRemoval) => {
     await advance(1)
     isWarning(i18n.t('allowance.remove.unchecked'))
 
+    await advance(500)
     await answerQuestion(tree, i18n.t('allowance.remove.anyway'))
     isToday()
     expect(handed()).toEqual(['pending', 'warning', 'today'])
