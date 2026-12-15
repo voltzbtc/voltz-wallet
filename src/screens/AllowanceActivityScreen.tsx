@@ -12,6 +12,7 @@ import { EmptyState } from '../components/EmptyState'
 import { Skeleton } from '../components/Skeleton'
 import { Txt } from '../components/Txt'
 import { GradientButton } from '../components/GradientButton'
+import { movementLook } from '../components/movementLook'
 import { dividerBottom, space } from '../theme'
 import { makeStyles } from '../hooks/useTheme'
 import { onAllowanceSync, sparkAllowanceActivity } from '../wallet/spark'
@@ -164,13 +165,8 @@ export function AllowanceActivityScreen(): React.JSX.Element {
                     }
                     style={[styles.line, i < state.activity.rows.length - 1 && styles.divider]}
                   >
-                    {/* Only a completed payment moved money, so only it carries a sign. A failed amount
-                        takes History's danger tone and strike, a pending one its muted tone. */}
-                    <Txt
-                      role="bodyStrong"
-                      tone={row.status === 'failed' ? 'danger' : row.status === 'pending' ? 'muted' : 'default'}
-                      style={row.status === 'failed' && styles.struck}
-                    >
+                    {/* Only a completed payment moved money, so only it carries a sign. */}
+                    <Txt role="bodyStrong" {...movementLook(row.status, false)}>
                       {row.status === 'completed'
                         ? `${row.label === 'out' || row.label === 'movedBack' ? '−' : '+'}${usdbFigure(row.amount)}`
                         : usdbFigure(row.amount)}
@@ -197,7 +193,4 @@ const useStyles = makeStyles(colors => ({
   rows: { paddingHorizontal: space.md },
   line: { paddingVertical: space.md },
   divider: dividerBottom(colors),
-  struck: {
-    textDecorationLine: 'line-through',
-  },
 }))

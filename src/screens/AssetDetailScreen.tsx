@@ -62,6 +62,7 @@ import { Row } from '../components/Row'
 import { Txt } from '../components/Txt'
 import { Touch } from '../components/Touch'
 import { Amount, Figure } from '../components/Amount'
+import { movementLook } from '../components/movementLook'
 import { FigureRow } from '../components/FigureRow'
 import { makeStyles, useColors } from '../hooks/useTheme'
 
@@ -104,16 +105,6 @@ type State =
   | { status: 'error'; code: WalletErrorCode }
 
 // The price chart lives here and not on Home, where it would read as an exchange.
-// The same four outcomes as the history list, so money that never moved cannot look like it did.
-function movementTone(item: HistoryItem): 'danger' | 'muted' | 'success' | 'default' {
-  if (item.status === 'failed') {
-    return 'danger'
-  }
-  if (item.status === 'pending') {
-    return 'muted'
-  }
-  return item.direction === 'received' ? 'success' : 'default'
-}
 
 // Whether the connected wallet holds a batch in doubt of this token, or a record that cannot be read.
 // A read the platform refuses may hide one, so it counts as one.
@@ -518,11 +509,7 @@ export function AssetDetailScreen(): React.JSX.Element {
                           </Txt>
                         </View>
                       }>
-                      <Figure
-                        role="bodyBold"
-                        tone={movementTone(item)}
-                        tabular
-                        style={item.status === 'failed' && styles.movementFailed}>
+                      <Figure role="bodyBold" tabular {...movementLook(item.status, item.direction === 'received')}>
                         {signedAmount(item, rowAmountText(item, t))}
                       </Figure>
                       {left ? (
@@ -631,9 +618,6 @@ const useStyles = makeStyles(colors => ({
   },
   movementText: {
     gap: space.xs,
-  },
-  movementFailed: {
-    textDecorationLine: 'line-through',
   },
   // Gives way to the labels before it reaches them, so they always keep a share of the row.
   // Wraps between words beside the zap mark rather than running past the row.
