@@ -150,6 +150,23 @@ test('Cancelled shows once a list read after the resolve says Revoked', async ()
   expect(list).toHaveBeenCalledTimes(1)
 })
 
+test('a focus read that started before the cancel and answers after it never puts Active back over Revoked', async () => {
+  let answerFocus: (list: { allowances: AllowanceView[]; complete: boolean }) => void = () => {}
+  list.mockImplementationOnce(() => new Promise(resolve => (answerFocus = resolve)))
+  revoke.mockImplementation(async () => {
+    listed = 'revoked'
+    return { outcome: 'resolved' }
+  })
+  const tree = render()
+  await confirmCancel(tree)
+  await settle(1_500)
+  expect(status(tree)).toBe('Cancelled')
+  await ReactTestRenderer.act(async () => answerFocus({ allowances: [viewOf({ status: 'active' })], complete: true }))
+  await settle()
+  expect(status(tree)).toBe('Cancelled')
+  expect(texts(tree)).toContain(DONE)
+})
+
 // R-I3. The re-reads after a resolved revoke share one 30 s window that starts at the resolve: whatever the
 // list read does, the screen reaches a final state by then, Cancelled only from a read that says Revoked.
 describe('after a resolved revoke the screen settles within 30 s, whatever the list read does (R-I3)', () => {
