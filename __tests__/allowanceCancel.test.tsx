@@ -184,7 +184,7 @@ test('Cancelled shows once a list read after the resolve says Revoked', async ()
 })
 
 // The network can still list it as active for a while after a read said Revoked, and the cancel stays done.
-test('a later read that still says Active brings back neither the no-interval line nor the cancel', async () => {
+test('a later read that still says Active brings back neither the Active status, the no-interval line nor the cancel', async () => {
   revoke.mockImplementation(async () => {
     listed = 'revoked'
     return { outcome: 'resolved' }
@@ -200,6 +200,7 @@ test('a later read that still says Active brings back neither the no-interval li
   // The figure only that read gives, so what follows is drawn over a view that says active.
   expect(shown).toContain(i18n.t('allowance.detail.usedOf', { used: '5.00', total: figure(USDB(21)) }))
   expect(shown).toContain(DONE)
+  expect(status(tree)).toBe('Cancelled')
   expect(noIntervalShown(tree)).toBe(false)
   expect(shown).not.toContain(CANCEL)
   expect(shown).not.toContain(CHANGE_LIMITS)
