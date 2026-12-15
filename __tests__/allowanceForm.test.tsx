@@ -14,6 +14,7 @@ import { draftFromParam } from '../src/wallet/allowanceFormat'
 import { expiryFor } from '../src/wallet/allowance'
 import {
   ACCOUNT2_ADDRESS,
+  expectFootersPadded,
   OTHER_ADDRESS,
   OTHER_INVOICE,
   OWN_ADDRESS,
@@ -256,6 +257,7 @@ describe('T3 says what is wrong with the address and the amounts', () => {
     expect(texts(tree)).not.toContain(t('allowance.form.err.notSpark'))
     expect(texts(tree)).not.toContain(t('allowance.form.err.zero'))
     expect(reviewButton(tree).props.disabled).toBe(true)
+    expectFootersPadded(tree)
   })
 
   test('a place past the token decimals and a zero total are refused', async () => {

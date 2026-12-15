@@ -13,7 +13,7 @@ import { GradientButton } from '../components/GradientButton'
 import { ConfirmSheet, type ConfirmRequest } from '../components/ConfirmSheet'
 import { SuccessMark } from '../components/SuccessMark'
 import { Txt } from '../components/Txt'
-import { space } from '../theme'
+import { space, stackedFooter } from '../theme'
 import { makeStyles } from '../hooks/useTheme'
 import type { RootStackParamList } from '../navigation/RootNavigator'
 import {
@@ -356,17 +356,21 @@ export function AllowanceChargeScreen(): React.JSX.Element {
   const sheet = <ConfirmSheet request={confirm} onClose={() => setConfirm(null)} />
   // History is the step the line asks for first, so it leads (D8b); Start over follows it.
   const actions = (history: boolean, again: boolean) => (
-    <View style={styles.footer}>
+    <>
       {history && <GradientButton label={t('allowance.received.seeHistory')} onPress={toHistory} />}
       {again && <GradientButton label={t('allowance.received.startOver')} variant="secondary" onPress={startOver} />}
-    </View>
+    </>
   )
 
   if (step.kind === 'settled' && step.verdict.key === RECEIVED_KEY) {
     return (
       <Screen
         layout="padded"
-        footer={<GradientButton label={t('allowance.charge.done')} onPress={() => navigation.goBack()} />}
+        footer={
+          <View style={styles.footer}>
+            <GradientButton label={t('allowance.charge.done')} onPress={() => navigation.goBack()} />
+          </View>
+        }
       >
         <View style={styles.received}>
           <SuccessMark />
@@ -381,12 +385,16 @@ export function AllowanceChargeScreen(): React.JSX.Element {
     // Only a call this screen still waits on draws the loading button; a settled checking says the app
     // checks on its own, so it offers Done.
     const final = said !== null && (said.history || said.startOver)
-    const footer = said === null ? (
-      <GradientButton label={t('allowance.charge.charging')} loading onPress={() => {}} />
-    ) : final ? (
-      actions(said.history, said.startOver)
-    ) : (
-      <GradientButton label={t('allowance.charge.done')} onPress={() => navigation.goBack()} />
+    const footer = (
+      <View style={styles.footer}>
+        {said === null ? (
+          <GradientButton label={t('allowance.charge.charging')} loading onPress={() => {}} />
+        ) : final ? (
+          actions(said.history, said.startOver)
+        ) : (
+          <GradientButton label={t('allowance.charge.done')} onPress={() => navigation.goBack()} />
+        )}
+      </View>
     )
     return (
       <Screen scroll layout="padded" footer={footer}>
@@ -422,16 +430,18 @@ export function AllowanceChargeScreen(): React.JSX.Element {
       keyboard
       layout="padded"
       footer={
-        ended ? (
-          actions(true, gate.kind === 'lapsed' || gate.startOver)
-        ) : (
-          <GradientButton
-            label={t(step.kind === 'preparing' ? 'allowance.charge.preparing' : 'allowance.charge.button')}
-            loading={step.kind === 'preparing'}
-            disabled={!canCharge}
-            onPress={prepare}
-          />
-        )
+        <View style={styles.footer}>
+          {ended ? (
+            actions(true, gate.kind === 'lapsed' || gate.startOver)
+          ) : (
+            <GradientButton
+              label={t(step.kind === 'preparing' ? 'allowance.charge.preparing' : 'allowance.charge.button')}
+              loading={step.kind === 'preparing'}
+              disabled={!canCharge}
+              onPress={prepare}
+            />
+          )}
+        </View>
       }
     >
       {title}
@@ -516,6 +526,7 @@ async function recordToStartOver(wallet: string, pair: PullPair): Promise<PullRe
 
 const useStyles = makeStyles(() => ({
   body: { gap: space.lg },
-  footer: { gap: space.md },
+  // Screen's footer spans the screen's width, so every footer pads its own actions.
+  footer: stackedFooter,
   received: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.lg },
 }))

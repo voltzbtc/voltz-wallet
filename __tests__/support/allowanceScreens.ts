@@ -1,6 +1,9 @@
 import { bech32m } from '@scure/base'
-import { Text } from 'react-native'
+import type React from 'react'
+import { StyleSheet, Text } from 'react-native'
 import ReactTestRenderer from 'react-test-renderer'
+import { Screen } from '../../src/components/Screen'
+import { stackedFooter } from '../../src/theme'
 import type { AllowanceView } from '../../src/wallet/allowance'
 
 // Helpers for the charges screens' tests, which drive the real components over mocked reads.
@@ -74,4 +77,20 @@ export async function settle(ms = 0): Promise<void> {
   await ReactTestRenderer.act(async () => {
     await jest.advanceTimersByTimeAsync(ms)
   })
+}
+
+/**
+ * Every footer a drawn Screen holds sits inside the stacked footer's padding and gap. Screen's footer
+ * spans the screen's width, so a footer that is a bare button runs edge to edge. Fails when nothing
+ * drawn has a footer, so a state that lost its footer does not pass as padded.
+ */
+export function expectFootersPadded(tree: ReactTestRenderer.ReactTestRenderer): void {
+  const footers = tree.root
+    .findAllByType(Screen)
+    .map(screen => screen.props.footer as React.ReactElement<{ style?: unknown }> | undefined)
+    .filter(footer => footer !== undefined && footer !== null)
+  expect(footers.length).toBeGreaterThan(0)
+  for (const footer of footers) {
+    expect(StyleSheet.flatten(footer!.props.style as never) ?? {}).toMatchObject(stackedFooter)
+  }
 }

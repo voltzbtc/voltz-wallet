@@ -38,7 +38,17 @@ import {
   ReceiveHeldByExit,
   WalletNotConnected,
 } from '../src/wallet/errors'
-import { OTHER_ADDRESS, OWN_ADDRESS, pressText, settle, sparkAddressOf, texts, USDB, viewOf } from './support/allowanceScreens'
+import {
+  expectFootersPadded,
+  OTHER_ADDRESS,
+  OWN_ADDRESS,
+  pressText,
+  settle,
+  sparkAddressOf,
+  texts,
+  USDB,
+  viewOf,
+} from './support/allowanceScreens'
 
 // T2's received tab and T8, the allowances granted to this wallet. Each row charges only once the records
 // and the exit hold were read and its own pair is free; a charge in doubt or lapsed holds only its pair,
@@ -227,6 +237,7 @@ describe('the two tabs (T2, D-c)', () => {
   test('the received tab hides the balance and New, lists who authorized this wallet, and offers the address', async () => {
     const tree = await openReceived()
     expect(texts(tree)).toEqual(expect.arrayContaining([GRANTED_TAB, RECEIVED_TAB, 'Marina', 'House account', SHOW_ADDRESS]))
+    expectFootersPadded(tree)
     expect(texts(tree)).not.toContain('Balance for charges')
     expect(texts(tree)).not.toContain('New authorization')
     expect(toMe).toHaveBeenCalledWith('wallet-a')
@@ -641,6 +652,7 @@ describe('T9 reads the amount in USDB base units (trap 33)', () => {
   test('2,1 prepares exactly 2.1 USDB for the wallet and allowance asked', async () => {
     const tree = await openCharge()
     expect(texts(tree)).toEqual(expect.arrayContaining(['Charge Marina', say('allowance.charge.max', { max: usdbFigure(USDB(2.1)) })]))
+    expectFootersPadded(tree)
     typeAmount(tree, '2,1')
     await tapCharge(tree)
     expect(prepareCharge).toHaveBeenCalledTimes(1)
@@ -680,6 +692,7 @@ describe('T9 prepares under the cap (D-k)', () => {
     typeAmount(tree, '2.1')
     await tapCharge(tree)
     expect(chargeButton(tree)?.props).toEqual(expect.objectContaining({ label: PREPARING, loading: true }))
+    expectFootersPadded(tree)
     expect(asked(tree)).toBeNull()
 
     answer.resolve(preparedOf(MARINA, USDB(2)))
@@ -794,6 +807,7 @@ describe('T9 holds the charge for an exit or a pair already in doubt', () => {
       [SEE_HISTORY, 'primary', false],
       [START_OVER, 'secondary', false],
     ])
+    expectFootersPadded(tree)
     expect(chargeButton(tree)).toBeUndefined()
     expect(tree.root.findAllByType(Field)).toEqual([])
 
@@ -832,6 +846,7 @@ describe('T9 says how a charge settled and offers no other (D-m)', () => {
     const tree = await chargeWith({ kind: 'received' })
     expect(runCharge).toHaveBeenCalledWith('wallet-a', preparedOf(MARINA, USDB(2.1)))
     expect(texts(tree)).toEqual(expect.arrayContaining([say('allowance.charge.received', { amount: usdbFigure(USDB(2.1)) }), DONE]))
+    expectFootersPadded(tree)
     expect(chargeButton(tree)).toBeUndefined()
     ReactTestRenderer.act(() => pressText(tree, DONE))
     expect(mockGoBack).toHaveBeenCalledTimes(1)
@@ -845,6 +860,7 @@ describe('T9 says how a charge settled and offers no other (D-m)', () => {
     expect(canCharge(tree)).toBe(false)
     expect(tree.root.findAllByType(Field)).toEqual([])
     expect(tree.root.findAllByType(GradientButton).map(b => [b.props.label, b.props.loading === true])).toEqual([[DONE, false]])
+    expectFootersPadded(tree)
     ReactTestRenderer.act(() => pressText(tree, DONE))
     expect(mockGoBack).toHaveBeenCalledTimes(1)
     expect(prepareCharge).toHaveBeenCalledTimes(1)
@@ -876,6 +892,7 @@ describe('T9 says how a charge settled and offers no other (D-m)', () => {
     expect(texts(tree)).toEqual(
       expect.arrayContaining([say('allowance.charge.lapsed'), say('allowance.err.clock'), SEE_HISTORY, START_OVER]),
     )
+    expectFootersPadded(tree)
     expect(canCharge(tree)).toBe(false)
     ReactTestRenderer.act(() => pressText(tree, SEE_HISTORY))
     expect(mockNavigate).toHaveBeenCalledWith('Main', { screen: 'Tabs', params: { screen: 'History' } })
@@ -907,6 +924,7 @@ describe('T9 says how a charge settled and offers no other (D-m)', () => {
     await tapCharge(tree)
     await confirm(tree)
     expect(tree.root.findAllByType(GradientButton).map(b => b.props.label)).toEqual([CHARGING])
+    expectFootersPadded(tree)
     expect(texts(tree)).not.toContain(say('allowance.charge.checking'))
     await settle(ALLOWANCE_SYNC_WAIT_MS)
     expect(texts(tree)).toContain(say('allowance.charge.checking'))

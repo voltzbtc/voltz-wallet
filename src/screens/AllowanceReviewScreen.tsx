@@ -15,7 +15,7 @@ import { Notice } from '../components/Notice'
 import { ChunkedAddress } from '../components/ChunkedAddress'
 import { GradientButton } from '../components/GradientButton'
 import { TabIcon } from '../components/TabIcon'
-import { dividerBottom, space } from '../theme'
+import { dividerBottom, space, stackedFooter } from '../theme'
 import { makeStyles, useColors } from '../hooks/useTheme'
 import { StreetCaption, streetOptionsFor, useStreetAsk } from '../hooks/useStreetReview'
 import { STREET_NOT_AUTHORIZED, useStreetBiometry } from '../hooks/useStreetBiometry'
@@ -292,16 +292,18 @@ export function AllowanceReviewScreen(): React.JSX.Element {
         scroll
         layout="padded"
         footer={
-          <GradientButton
-            label={t('allowance.review.seeIt')}
-            onPress={() => {
-              navigation.popTo('Allowances')
-              navigation.navigate('AllowanceDetail', {
-                view: viewToParam(created),
-                readAt: createdReadAt.current ?? undefined,
-              })
-            }}
-          />
+          <View style={styles.footer}>
+            <GradientButton
+              label={t('allowance.review.seeIt')}
+              onPress={() => {
+                navigation.popTo('Allowances')
+                navigation.navigate('AllowanceDetail', {
+                  view: viewToParam(created),
+                  readAt: createdReadAt.current ?? undefined,
+                })
+              }}
+            />
+          </View>
         }
       >
         <ScreenTitle title={t('allowance.review.done')} />
@@ -319,25 +321,29 @@ export function AllowanceReviewScreen(): React.JSX.Element {
     )
   }
 
-  const footer =
-    run.step === 'unconfirmed' ? (
-      <GradientButton label={t('allowance.menu')} variant="secondary" onPress={() => navigation.popTo('Allowances')} />
-    ) : (
-      <View>
-        {streetLine && !working && <StreetCaption word={streetBiometry.word} />}
-        <GradientButton
-          label={t(working ? 'allowance.review.authorizing' : 'allowance.review.authorize')}
-          onPress={authorize}
-          loading={working}
-          disabled={walletId === null || offer.kind === 'loading'}
-          icon={
-            streetLine && !working ? (
-              <TabIcon name={streetBiometry.icon} color={colors.onPrimary} size={18} />
-            ) : undefined
-          }
-        />
-      </View>
-    )
+  // The caption keeps its own space above the button, so the two sit in a group of their own.
+  const footer = (
+    <View style={styles.footer}>
+      {run.step === 'unconfirmed' ? (
+        <GradientButton label={t('allowance.menu')} variant="secondary" onPress={() => navigation.popTo('Allowances')} />
+      ) : (
+        <View>
+          {streetLine && !working && <StreetCaption word={streetBiometry.word} />}
+          <GradientButton
+            label={t(working ? 'allowance.review.authorizing' : 'allowance.review.authorize')}
+            onPress={authorize}
+            loading={working}
+            disabled={walletId === null || offer.kind === 'loading'}
+            icon={
+              streetLine && !working ? (
+                <TabIcon name={streetBiometry.icon} color={colors.onPrimary} size={18} />
+              ) : undefined
+            }
+          />
+        </View>
+      )}
+    </View>
+  )
 
   return (
     <Screen scroll layout="padded" footer={footer}>
@@ -421,7 +427,9 @@ export function AllowanceReviewScreen(): React.JSX.Element {
   )
 }
 
+// Screen's footer spans the screen's width, so every footer pads its own action.
 const useStyles = makeStyles(colors => ({
+  footer: stackedFooter,
   body: { gap: space.lg },
   rows: { paddingHorizontal: space.md },
   line: { paddingVertical: space.md },

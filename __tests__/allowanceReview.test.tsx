@@ -25,7 +25,7 @@ import { readAllowanceStore } from '../src/wallet/allowanceStore'
 import { draftToParam, usdbFigure, viewFromParam } from '../src/wallet/allowanceFormat'
 import { ALLOWANCE_TOKEN, expiryFor, type AllowanceDraft, type AllowanceView } from '../src/wallet/allowance'
 import { AllowanceNotReady, AllowanceTransferUnknown, SpendHeldByExit, WalletNotConnected } from '../src/wallet/errors'
-import { OTHER_ADDRESS, USDB, pressText, settle, texts, viewOf } from './support/allowanceScreens'
+import { expectFootersPadded, OTHER_ADDRESS, USDB, pressText, settle, texts, viewOf } from './support/allowanceScreens'
 
 // T4, the review and its one Autorizar. The line on how the total can go always shows (I3, M3); offline
 // calls nothing (M4); one biometric ask covers the create and the add (M9); a refused or unknown create
@@ -182,6 +182,7 @@ describe('T4 shows what is authorized', () => {
     expect(shown).toContain(
       t('allowance.review.noInterval', { name: 'Aluguel', total: figure(USDB(100)), per: figure(USDB(10)) }),
     )
+    expectFootersPadded(tree)
   })
 
   test('the line on how the total can go is a warning, and a named payee shows its address on its own row (Figma B4)', async () => {
@@ -358,6 +359,7 @@ describe('Autorizar', () => {
     expect(create.mock.invocationCallOrder[0]).toBeLessThan(add.mock.invocationCallOrder[0])
     expect(texts(tree)).toContain(t('allowance.review.done'))
     expect(texts(tree)).toContain(t('allowance.review.doneBody', { name: 'Aluguel', total: figure(USDB(100)) }))
+    expectFootersPadded(tree)
     const stored = await readAllowanceStore('wallet-a')
     expect(stored.kind === 'present' && stored.record.names.get('new-1')).toBe('Aluguel')
     ReactTestRenderer.act(() => pressText(tree, t('allowance.review.seeIt')))
@@ -488,6 +490,7 @@ describe('a create that never answered (D-b)', () => {
     expect(list).toHaveBeenCalledTimes(3)
     expect(texts(tree)).toContain(t('allowance.review.unconfirmed'))
     expect(texts(tree)).not.toContain(t('allowance.review.done'))
+    expectFootersPadded(tree)
     expect(create).toHaveBeenCalledTimes(1)
     expect(add).not.toHaveBeenCalled()
     ReactTestRenderer.act(() => pressText(tree, t('allowance.menu')))
