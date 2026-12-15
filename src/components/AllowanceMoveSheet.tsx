@@ -195,10 +195,9 @@ export function AllowanceMoveSheet({ walletId, direction, onClose, onMoved, onHi
   const line = moveKey(shown, run)
   const outcome = run.step === 'answered' ? run.outcome : null
   const ended = outcome === 'done' || outcome === 'pending' || outcome === 'unknown'
+  // What holds the button now wins over what the last attempt could not do, which moved nothing.
   const error =
-    outcome === 'refused' || outcome === 'exitHeld' || outcome === 'exitUnread'
-      ? line
-      : sheet.notice
+    sheet.notice ?? (outcome === 'refused' || outcome === 'exitHeld' || outcome === 'exitUnread' ? line : null)
   const amountError = typed.length > 0 && 'error' in read ? t(read.error, { count: read.count }) : undefined
 
   return (

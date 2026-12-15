@@ -524,6 +524,37 @@ describe('T6 answers', () => {
     expect(add).toHaveBeenCalledTimes(2)
   })
 
+  // What holds the button now replaces what the last attempt could not do, or the button would sit off
+  // under a line that invites another try.
+  test.each(['add', 'back'] as const)(
+    'a connection lost after a refused %s says why the button is off, in place of the refusal',
+    async direction => {
+      const key = direction === 'add' ? 'allowance.move.add' : 'allowance.move.back'
+      const send = direction === 'add' ? add : back
+      send.mockRejectedValueOnce(new Error('insufficient funds'))
+      const tree = await open(direction)
+      type(tree, '5')
+      await press(tree, key)
+      expect(texts(tree)).toContain(t('allowance.move.refused'))
+
+      jest.mocked(sparkSyncState).mockReturnValue('stale')
+      info.mockResolvedValue(wallet(USDB(50), 'stale'))
+      balance.mockResolvedValue(account2(USDB(20), 'stale'))
+      type(tree, '6')
+      await settle()
+      expect(texts(tree)).toContain(t('errors.balanceSettling'))
+      expect(texts(tree)).not.toContain(t('allowance.move.refused'))
+      expect(button(tree, key).props.disabled).toBe(true)
+
+      jest.mocked(sparkSyncState).mockReturnValue('synced')
+      info.mockResolvedValue(wallet(USDB(50)))
+      balance.mockResolvedValue(account2(USDB(20)))
+      await synced()
+      expect(texts(tree)).not.toContain(t('errors.balanceSettling'))
+      expect(button(tree, key).props.disabled).toBe(false)
+    },
+  )
+
   test('an exit says so and the button stays off', async () => {
     back.mockRejectedValue(new SpendHeldByExit('exit'))
     const tree = await open('back')

@@ -1309,7 +1309,8 @@ export type MoveSheet = {
  * amount is never moved. The button is off while the connection has not synced (`online` false), after a
  * wallet switch (M13, I22), while the source loads, while a move is out, and after any answer but a
  * refusal, so an unknown move is never sent again (M11). The notice asks the person to try again, so it
- * shows only while a move can still be started, and in place of the figure's own stale line.
+ * shows only while a move can still be started, in place of the figure's own stale line and of the line
+ * of a refused move.
  */
 export function moveSheet(input: MoveSheetInput): MoveSheet {
   const { source, run } = input
