@@ -203,7 +203,6 @@ export function ImportScreen({ onImported, onBack, initial, above, headerTitled 
   }
 
   async function write() {
-    setError(false)
     setFailed(false)
     setBusy(true)
     try {

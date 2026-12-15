@@ -1,6 +1,6 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
-import { FlatList, StyleSheet, Text, TextInput } from 'react-native'
+import { FlatList, ScrollView, StyleSheet, Text, TextInput } from 'react-native'
 import i18n from '../src/i18n'
 import { ContactsScreen } from '../src/screens/ContactsScreen'
 import {
@@ -22,7 +22,7 @@ import { Sheet } from '../src/components/Sheet'
 import { answerAfterReading, answerQuestion, question } from './support/question'
 import { Card } from '../src/components/Card'
 import { Skeleton } from '../src/components/Skeleton'
-import { font, palettes, radius } from '../src/theme'
+import { font, palettes, radius, space } from '../src/theme'
 
 // The suite reads the dark palette, which every install opens in.
 const colors = palettes.dark
@@ -335,6 +335,38 @@ test('says nothing about being empty while it is still loading', async () => {
 
 // A read that failed is not an empty list (docs/design-system.md, Loading). "No contacts yet" drawn
 // after a failed read states something false about the wallet.
+// The sheet stops under the top of the screen, and at the largest text sizes two fields and two buttons
+// pass that, so what does not fit is reached by scrolling and not left below the edge.
+describe('the sheet scrolls what it holds', () => {
+  const open: [string, string, string[]][] = [
+    ['a new contact', i18n.t('contacts.add'), ['contacts.save']],
+    ['an edited one', 'Alice', ['contacts.save', 'contacts.remove']],
+  ]
+
+  test.each(open)('with %s, both fields and every button are inside one scroll', async (_name, label, buttons) => {
+    const tree = await render()
+    await pressBtn(tree, label)
+    const sheet = tree.root.findByType(Sheet)
+    const scroll = sheet.findByType(ScrollView)
+    expect(sheet.findAllByType(TextInput)).toHaveLength(2)
+    expect(scroll.findAllByType(TextInput)).toHaveLength(2)
+    expect(scroll.findAllByType(GradientButton).map(button => button.props.label)).toEqual(buttons.map(key => i18n.t(key)))
+    expect(sheet.findAllByType(GradientButton)).toHaveLength(buttons.length)
+    // A button answers the first tap while the keyboard is up, instead of only closing it.
+    expect(scroll.props.keyboardShouldPersistTaps).toBe('handled')
+    expect(flatStyle(scroll.props.contentContainerStyle).gap).toBe(space.lg)
+  })
+
+  test('the question about removing it stands in for the fields, in the same sheet', async () => {
+    const tree = await render()
+    await pressBtn(tree, 'Alice')
+    await pressBtn(tree, i18n.t('contacts.remove'))
+    expect(question(tree)).not.toBeNull()
+    expect(tree.root.findByType(Sheet).findAllByType(TextInput)).toHaveLength(0)
+    expect(tree.root.findByType(Sheet).findAllByType(ScrollView)).toHaveLength(1)
+  })
+})
+
 describe('when the list read fails', () => {
   const loadFailed = () => i18n.t('contacts.loadFailed')
   const retry = () => i18n.t('common.retry')

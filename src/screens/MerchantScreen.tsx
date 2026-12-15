@@ -16,7 +16,7 @@ import { GradientButton } from '../components/GradientButton'
 import { AmountKeypad } from '../components/AmountKeypad'
 import { RECEIVE_QR_SIZE } from '../components/receiveStyles'
 import { useAnnounced } from '../hooks/useAnnounced'
-import { font, qrFrame, radius, rhythm, space, touch } from '../theme'
+import { font, qrFrame, radius, rhythm, space, textScale, touch } from '../theme'
 import { formatClock } from '../wallet/clock'
 import { formatSats } from '../wallet/amount'
 import { fiatAffixes, formatFiat, localizeAmount, type FiatCurrency } from '../wallet/fiat'
@@ -437,7 +437,13 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
 
   const header = (
     <View style={styles.header}>
-      <Txt role="titleStrong" wholeWords unspacedWraps style={styles.headerTitle} accessibilityRole="header">
+      <Txt
+        role="titleStrong"
+        accessibilityRole="header"
+        wholeWords
+        leastScale={textScale.wordLeast}
+        unspacedWraps
+        style={styles.headerTitle}>
         {t('merchant.title')}
       </Txt>
       <Touch onPress={onExit} feedback="link" hitSlop={space.sm} style={styles.exit}>
@@ -640,8 +646,10 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
   },
+  // Wraps, so at the larger text sizes Exit drops under the title, which keeps the whole width.
   header: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     minHeight: touch.min,

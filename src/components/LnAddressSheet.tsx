@@ -1091,7 +1091,7 @@ export function LnAddressSheet({
           ltr
           trailing={
             domain ? (
-              <Txt role="bodyStrong" tone="muted">
+              <Txt role="bodyStrong" tone="muted" wholeWords>
                 @{domain}
               </Txt>
             ) : null
