@@ -1873,7 +1873,26 @@
     "charge": {
       "received": "Received {{amount}}",
       "notCharged": "Not charged. The network didn't accept this charge.",
-      "button": "Charge"
+      "button": "Charge",
+      "title": "Charge {{name}}",
+      "amount": "Amount",
+      "max": "Up to {{max}} on this charge.",
+      "confirm": "Charge {{name}} {{amount}}?",
+      "preparing": "Preparing",
+      "charging": "Charging",
+      "checking": "Checking. The charge was sent and isn't confirmed yet. The app checks on its own.",
+      "lapsed": "Couldn't confirm. The charge may have arrived; History shows whether it did.",
+      "couldNotCover": "The other side's balance didn't cover this charge. Nothing was charged.",
+      "overPer": "Above the per-charge limit, which is {{max}}.",
+      "overTotal": "More than what's left, {{remaining}}.",
+      "invalid": "This authorization is no longer valid.",
+      "recipient": "This authorization doesn't allow charging into this wallet.",
+      "notSaved": "Couldn't save the charge's record, so nothing was charged. Try again.",
+      "offline": "No connection. Nothing was charged.",
+      "exitHeld": "This wallet is in an emergency exit. Nothing was charged.",
+      "notEnabled": "Authorized charges aren't available on the network right now. Nothing was charged.",
+      "prepareFailed": "Couldn't prepare the charge. Nothing was charged.",
+      "done": "Done"
     }
   }
 }

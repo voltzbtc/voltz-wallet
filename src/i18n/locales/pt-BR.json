@@ -1855,7 +1855,26 @@
     "charge": {
       "received": "Recebido {{amount}}",
       "notCharged": "Não cobrado. A rede não aceitou esta cobrança.",
-      "button": "Cobrar"
+      "button": "Cobrar",
+      "title": "Cobrar de {{name}}",
+      "amount": "Valor",
+      "max": "Até {{max}} nesta cobrança.",
+      "confirm": "Cobrar {{amount}} de {{name}}?",
+      "preparing": "Preparando",
+      "charging": "Cobrando",
+      "checking": "Conferindo. A cobrança foi enviada e ainda não foi confirmada. O app confere sozinho.",
+      "lapsed": "Não deu para confirmar. A cobrança pode ter chegado; o Histórico mostra se chegou.",
+      "couldNotCover": "O saldo do outro lado não cobriu esta cobrança. Nada foi cobrado.",
+      "overPer": "Acima do limite por cobrança, que é {{max}}.",
+      "overTotal": "Acima do que ainda resta, {{remaining}}.",
+      "invalid": "Esta autorização não vale mais.",
+      "recipient": "Esta autorização não deixa cobrar para esta carteira.",
+      "notSaved": "Não deu para guardar o registro da cobrança, então nada foi cobrado. Tente de novo.",
+      "offline": "Sem conexão. Nada foi cobrado.",
+      "exitHeld": "Esta carteira está numa saída de emergência. Nada foi cobrado.",
+      "notEnabled": "As cobranças autorizadas não estão disponíveis na rede agora. Nada foi cobrado.",
+      "prepareFailed": "Não deu para preparar a cobrança. Nada foi cobrado.",
+      "done": "Concluir"
     }
   }
 }

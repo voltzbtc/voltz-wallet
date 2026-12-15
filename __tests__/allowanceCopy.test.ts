@@ -172,3 +172,67 @@ describe("F4's keys", () => {
     expect(at(load('en-GB'), 'allowance.review.authorize')).toBe('Authorise')
   })
 })
+
+// The keys the charge screen reads (T9). Each locale carries every one with no period word, a lapsed
+// charge never says it was not charged (I24), and a payer whose balance did not cover a charge is never
+// said to have none (I18), since a private wallet gets the same refusal.
+const CHARGE_KEYS = [
+  'title', 'amount', 'max', 'button', 'confirm', 'preparing', 'charging', 'received', 'checking', 'lapsed', 'notCharged',
+  'couldNotCover', 'overPer', 'overTotal', 'invalid', 'recipient', 'notSaved', 'offline', 'exitHeld', 'notEnabled',
+  'prepareFailed', 'done',
+].map(k => `allowance.charge.${k}`)
+
+const NOT_CHARGED = /não cobrado|nada foi cobrado|not charged|nothing was charged/i
+const NO_FUNDS = /sem saldo|saldo insuficiente|insufficient|no balance|no funds/i
+
+describe("the charge screen's keys (T9)", () => {
+  it.each(codes)('%s carries every key of the charge screen, with no period word', code => {
+    const tree = load(code)
+    const lang = language(code)
+    const words = [...EN, ...(PERIOD[lang] ?? [])]
+    expect(CHARGE_KEYS.filter(key => !at(tree, key))).toEqual([])
+    const found = CHARGE_KEYS.flatMap(key => hits(at(tree, key) ?? '', words, !UNSPACED.has(lang)).map(w => `${key}: ${w}`))
+    expect(found).toEqual([])
+  })
+
+  it.each(codes)('%s never says a lapsed charge was not charged (I24)', code => {
+    const tree = load(code)
+    for (const key of ['allowance.charge.lapsed', 'allowance.received.lapsed']) {
+      expect(at(tree, key)).toBeDefined()
+      expect(at(tree, key)).not.toMatch(NOT_CHARGED)
+    }
+  })
+
+  it.each(codes)('%s never says the payer has no balance (I18)', code => {
+    expect(at(load(code), 'allowance.charge.couldNotCover')).not.toMatch(NO_FUNDS)
+  })
+
+  it('the words that a charge may still land never say nothing was charged', () => {
+    for (const code of codes) {
+      expect(at(load(code), 'allowance.charge.checking')).not.toMatch(NOT_CHARGED)
+    }
+  })
+
+  it("pt-BR and en-US say the plan's words, and en-GB spells authorise its own way", () => {
+    expect(at(load('pt-BR'), 'allowance.charge.couldNotCover')).toBe(
+      'O saldo do outro lado não cobriu esta cobrança. Nada foi cobrado.',
+    )
+    expect(at(load('pt-BR'), 'allowance.charge.notEnabled')).toBe(
+      'As cobranças autorizadas não estão disponíveis na rede agora. Nada foi cobrado.',
+    )
+    expect(at(load('pt-BR'), 'allowance.charge.prepareFailed')).toBe('Não deu para preparar a cobrança. Nada foi cobrado.')
+    expect(at(load('en-US'), 'allowance.charge.checking')).toBe(
+      "Checking. The charge was sent and isn't confirmed yet. The app checks on its own.",
+    )
+    expect(at(load('en-US'), 'allowance.charge.invalid')).toBe('This authorization is no longer valid.')
+    expect(at(load('en-GB'), 'allowance.charge.invalid')).toBe('This authorisation is no longer valid.')
+    expect(at(load('en-GB'), 'allowance.charge.notEnabled')).toMatch(/^Authorised charges/)
+  })
+
+  it('the matchers find the words they hold the copy to', () => {
+    expect('Não cobrado. A rede não aceitou.').toMatch(NOT_CHARGED)
+    expect('Nothing was charged.').toMatch(NOT_CHARGED)
+    expect('O outro lado está sem saldo.').toMatch(NO_FUNDS)
+    expect('Insufficient funds.').toMatch(NO_FUNDS)
+  })
+})
