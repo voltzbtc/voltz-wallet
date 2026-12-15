@@ -1,4 +1,4 @@
-import { bech32m } from '@scure/base'
+import { bech32m, hex } from '@scure/base'
 import {
   AllowanceIdentityMismatch,
   AllowanceNotReady,
@@ -90,6 +90,20 @@ function readAddress(address: string): AddressRead {
 function keyOf(address: string): string | null {
   const read = readAddress(address)
   return read.kind === 'notSpark' ? null : read.key
+}
+
+/**
+ * The spelling the SDK stores and returns for a plain mainnet Spark address, whatever spelling created it:
+ * the lowercase `spark` prefix over the key alone (token_allowances.rs, allowance_from). Anything else comes
+ * back trimmed and unchanged.
+ */
+export function canonicalAddress(address: string): string {
+  const read = readAddress(address)
+  if (read.kind !== 'plain') {
+    return address.trim()
+  }
+  const bytes = Uint8Array.from([KEY_FIELD, KEY_LENGTH, ...hex.decode(read.key)])
+  return bech32m.encode('spark', bech32m.toWords(bytes), false)
 }
 
 /**
@@ -243,7 +257,7 @@ export function readAllowanceForm(
   }
   return {
     draft: {
-      spenderAddress: form.who.trim(),
+      spenderAddress: canonicalAddress(form.who),
       name: form.name.trim(),
       tokenIdentifier: ALLOWANCE_TOKEN.identifier,
       maxTotal: total.units,
