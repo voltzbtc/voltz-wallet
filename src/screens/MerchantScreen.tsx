@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AppState, StyleSheet, View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import QRCode from 'react-native-qrcode-svg'
-import { Screen } from '../components/Screen'
+import { FooterAnswer, Screen } from '../components/Screen'
 import { ScreenTitle } from '../components/ScreenTitle'
 import { Txt } from '../components/Txt'
 import { Figure, Amount } from '../components/Amount'
@@ -583,9 +583,11 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
         footer={
           <View style={styles.footer}>
             {phase.kind === 'keypad' && phase.failed && (
-              <Notice tone="danger">
-                <Txt role="caption">{t('merchant.createFailed')}</Txt>
-              </Notice>
+              <FooterAnswer>
+                <Notice tone="danger">
+                  <Txt role="caption">{t('merchant.createFailed')}</Txt>
+                </Notice>
+              </FooterAnswer>
             )}
             <GradientButton
               label={t('merchant.charge')}

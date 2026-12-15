@@ -5,7 +5,7 @@ import i18n from '../src/i18n'
 import { RedeemSpark } from '../src/screens/RedeemSpark'
 import { AmountSheet } from '../src/components/AmountSheet'
 import { GradientButton } from '../src/components/GradientButton'
-import { Screen } from '../src/components/Screen'
+import { FooterAnswer, Screen } from '../src/components/Screen'
 import { Skeleton } from '../src/components/Skeleton'
 import {
   sparkParseLnurlWithdraw,
@@ -370,6 +370,21 @@ describe('changing the amount from the review', () => {
 
     expect(texts(tree)).toContain(i18n.t('redeem.failed'))
     expect(texts(tree)).not.toContain(i18n.t('errors.lnurlRefused'))
+  })
+
+  it('answers a failed redeem above its button, and a voucher that cannot be read in the body', async () => {
+    jest.mocked(sparkConfirmLnurlWithdraw).mockResolvedValue('failed')
+    const tree = await confirmed(1000)
+    await pressBtn(tree, 'Redeem')
+    const says = (node: ReactTestRenderer.ReactTestInstance, key: string) =>
+      node.findAll(n => n.type === Text && n.props.children === i18n.t(key))
+    expect(says(tree.root, 'redeem.failed')).toHaveLength(1)
+    expect(says(tree.root.findByType(FooterAnswer), 'redeem.failed')).toHaveLength(1)
+
+    jest.mocked(sparkParseLnurlWithdraw).mockRejectedValue(new Error('not a voucher'))
+    const unread = await render()
+    expect(says(unread.root, 'redeem.parseFailed')).toHaveLength(1)
+    expect(unread.root.findAllByType(FooterAnswer)).toHaveLength(0)
   })
 
   it('drops a failed attempt\'s error once a new amount is chosen', async () => {

@@ -3,7 +3,7 @@ import { AppState, Linking, StyleSheet, View } from 'react-native'
 import { useFocusEffect, useNavigation } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import { useTranslation } from 'react-i18next'
-import { CenterStack, FooterAction, Screen } from '../components/Screen'
+import { CenterStack, FooterAction, FooterAnswer, Screen } from '../components/Screen'
 import { ScreenTitle } from '../components/ScreenTitle'
 import { MenuRow } from '../components/MenuRow'
 import { Toggle } from '../components/Toggle'
@@ -275,7 +275,11 @@ export function StreetProtectionScreen(): React.JSX.Element {
     />
   )
 
-  const failed = failure !== null && <ErrorBox message={failure} style={styles.error} />
+  const failed = failure !== null && (
+    <FooterAnswer>
+      <ErrorBox message={failure} style={styles.error} />
+    </FooterAnswer>
+  )
 
   if (shown.step === 'reading') {
     return (

@@ -14,7 +14,7 @@ import { GradientButton } from '../components/GradientButton'
 import { TabIcon } from '../components/TabIcon'
 import { alpha, radius, rhythm, space } from '../theme'
 import { Txt } from '../components/Txt'
-import { Screen } from '../components/Screen'
+import { FooterAnswer, Screen } from '../components/Screen'
 import { ErrorBox } from '../components/ErrorBox'
 import { Row } from '../components/Row'
 import { Touch } from '../components/Touch'
@@ -127,7 +127,11 @@ export function DiceScreen({ onGenerated, onBack, initial, headerTitled = false 
       layout="padded"
       footer={
         <View style={styles.footer}>
-          {error && <ErrorBox message={t('dice.identical')} style={styles.errorBox} />}
+          {error && (
+            <FooterAnswer>
+              <ErrorBox message={t('dice.identical')} style={styles.errorBox} />
+            </FooterAnswer>
+          )}
           <GradientButton label={t('dice.generate')} onPress={generate} disabled={!enough} />
         </View>
       }>

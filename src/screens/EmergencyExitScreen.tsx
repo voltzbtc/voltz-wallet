@@ -17,7 +17,7 @@ import { Field } from '../components/Field'
 import { FigureRow } from '../components/FigureRow'
 import { GradientButton } from '../components/GradientButton'
 import { Row } from '../components/Row'
-import { CenterStack, Screen } from '../components/Screen'
+import { CenterStack, FooterAnswer, Screen } from '../components/Screen'
 import { Skeleton } from '../components/Skeleton'
 import { TabIcon } from '../components/TabIcon'
 import { Touch } from '../components/Touch'
@@ -811,7 +811,11 @@ export function EmergencyExitScreen(): React.JSX.Element {
         contentStyle={styles.body}
         footer={
           <View style={styles.footer}>
-            <ErrorBox message={error} style={styles.error} />
+            {error ? (
+              <FooterAnswer>
+                <ErrorBox message={error} style={styles.error} />
+              </FooterAnswer>
+            ) : null}
             {refused ? (
               <GradientButton label={t('common.back')} variant="secondary" onPress={() => navigation.goBack()} />
             ) : (
@@ -867,7 +871,11 @@ export function EmergencyExitScreen(): React.JSX.Element {
         contentStyle={styles.body}
         footer={
           <View style={styles.footer}>
-            <ErrorBox message={error} style={styles.error} />
+            {error ? (
+              <FooterAnswer>
+                <ErrorBox message={error} style={styles.error} />
+              </FooterAnswer>
+            ) : null}
             <GradientButton
               label={t(streetRetry ? 'common.retry' : 'emergencyExit.start')}
               icon={streetRetry ? <TabIcon name={streetBiometry.icon} color={colors.onPrimary} size={18} /> : undefined}
@@ -942,7 +950,11 @@ export function EmergencyExitScreen(): React.JSX.Element {
         contentStyle={styles.body}
         footer={
           <View style={styles.footer}>
-            <ErrorBox message={error} style={styles.error} />
+            {error ? (
+              <FooterAnswer>
+                <ErrorBox message={error} style={styles.error} />
+              </FooterAnswer>
+            ) : null}
             {allowed ? (
               <GradientButton label={t('emergencyExit.askConfirm')} loading={busy} onPress={() => confirmFigures(ask)} />
             ) : null}
@@ -1039,7 +1051,11 @@ export function EmergencyExitScreen(): React.JSX.Element {
         contentStyle={styles.body}
         footer={
           <View style={styles.footer}>
-            <ErrorBox message={error} style={styles.error} />
+            {error ? (
+              <FooterAnswer>
+                <ErrorBox message={error} style={styles.error} />
+              </FooterAnswer>
+            ) : null}
             <GradientButton
               variant="secondary"
               label={t('emergencyExit.payMore')}
@@ -1112,7 +1128,11 @@ export function EmergencyExitScreen(): React.JSX.Element {
       contentStyle={styles.body}
       footer={
         <View style={styles.footer}>
-          <ErrorBox message={error} style={styles.error} />
+          {error ? (
+            <FooterAnswer>
+              <ErrorBox message={error} style={styles.error} />
+            </FooterAnswer>
+          ) : null}
           <GradientButton
             label={t(unchecked === null ? 'emergencyExit.continue' : 'emergencyExit.networkUpContinue')}
             onPress={quoteExit}

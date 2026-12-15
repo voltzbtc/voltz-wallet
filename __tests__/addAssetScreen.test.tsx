@@ -6,6 +6,7 @@ import { AddAssetScreen } from '../src/screens/AddAssetScreen'
 import { sparkGetTokenBalances, sparkResolveToken } from '../src/wallet/spark'
 import { addToken, loadHomeTokens, mergeCatalog } from '../src/wallet/tokenPrefs'
 import { DEPIX, KNOWN_TOKENS } from '../src/wallet/tokens'
+import { FooterAnswer } from '../src/components/Screen'
 import { Skeleton } from '../src/components/Skeleton'
 import { SectionLabel } from '../src/components/SectionLabel'
 import { font, rhythm, space } from '../src/theme'
@@ -185,6 +186,10 @@ describe('the suggested list', () => {
 // A refused add leaves the token off Home, so going back as if it held would leave the person
 // looking for a row that never comes.
 describe('an add that is refused', () => {
+  // Above Add, where the tap was, and once.
+  const refusedIn = (node: ReactTestRenderer.ReactTestInstance) =>
+    node.findAll(n => n.type === Text && n.props.children === i18n.t('addAsset.addFailed'))
+
   it('stays on the screen and says the asset was not added', async () => {
     jest.mocked(addToken).mockRejectedValueOnce(new Error('token lists not upgraded'))
     const tree = await render()
@@ -194,6 +199,8 @@ describe('an add that is refused', () => {
 
     expect(mockGoBack).not.toHaveBeenCalled()
     expect(texts(tree)).toContain(i18n.t('addAsset.addFailed'))
+    expect(refusedIn(tree.root)).toHaveLength(1)
+    expect(refusedIn(tree.root.findByType(FooterAnswer))).toHaveLength(1)
     expect(addButton(tree).props.loading).toBe(false)
     expect(addButton(tree).props.disabled).toBe(false)
   })
@@ -208,6 +215,7 @@ describe('an add that is refused', () => {
     await ReactTestRenderer.act(async () => depix().props.onPress())
     await settle()
     expect(texts(tree)).toContain(i18n.t('addAsset.addFailed'))
+    expect(refusedIn(tree.root.findByType(FooterAnswer))).toHaveLength(1)
     expect(mockGoBack).not.toHaveBeenCalled()
 
     await ReactTestRenderer.act(async () => depix().props.onPress())

@@ -245,6 +245,10 @@ export const textScale = {
   // them side by side up to iOS's second largest standard size (1.235) on a 375pt or 402pt iPhone,
   // which stacks them at the largest (1.353), and up to 1.3 on a 411dp phone.
   sideBySideFrom: 300,
+  // Share of the window height that what a footer draws above its actions may take, all of it
+  // together, before it scrolls inside itself. The body and the actions keep the rest at the largest
+  // text size, where a two-sentence refusal alone is taller than the screen.
+  footerAnswerShare: 1 / 3,
 } as const
 
 // Stacking order, named by what sits at each level, so which of two floating things covers the other

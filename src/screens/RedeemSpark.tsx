@@ -18,8 +18,8 @@ import { AmountSheet } from '../components/AmountSheet'
 import { GradientButton } from '../components/GradientButton'
 import { Skeleton } from '../components/Skeleton'
 import type { RootStackParamList } from '../navigation/RootNavigator'
-import { alpha, font, radius, rhythm, space } from '../theme'
-import { Screen } from '../components/Screen'
+import { alpha, font, radius, rhythm, space, stackedFooter } from '../theme'
+import { FooterAnswer, Screen } from '../components/Screen'
 import { ErrorBox } from '../components/ErrorBox'
 import { SectionLabel } from '../components/SectionLabel'
 import { Txt } from '../components/Txt'
@@ -167,6 +167,11 @@ export function RedeemSpark(): React.JSX.Element {
   // be unmounted while still presented instead of sliding away.
   const reviewAction = voucher ? (
     <View style={styles.footer}>
+      {error !== null && (
+        <FooterAnswer>
+          <ErrorBox message={error} />
+        </FooterAnswer>
+      )}
       {amountSat !== null && (
         <GradientButton
           label={busy ? t('redeem.redeeming') : t('redeem.action')}
@@ -195,7 +200,8 @@ export function RedeemSpark(): React.JSX.Element {
         </View>
       )}
 
-      <ErrorBox message={error} style={styles.error} />
+      {/* With a voucher in hand the footer says it, above the action it answers. */}
+      <ErrorBox message={voucher ? null : error} style={styles.error} />
       {readFailed && <GradientButton label={t('common.retry')} onPress={readAgain} />}
 
       {amountSat !== null && voucher && (
@@ -324,7 +330,5 @@ const useStyles = makeStyles(colors => ({
     borderCurve: 'continuous',
     padding: space.lg,
   },
-  footer: {
-    padding: space.xl,
-  },
+  footer: stackedFooter,
 }))

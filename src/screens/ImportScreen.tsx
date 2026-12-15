@@ -11,9 +11,9 @@ import { SegmentedControl } from '../components/SegmentedControl'
 import { revealedKeyboard } from '../components/PassphraseField'
 import { GradientButton } from '../components/GradientButton'
 import { TabIcon } from '../components/TabIcon'
-import { radius, space } from '../theme'
+import { radius, space, stackedFooter } from '../theme'
 import { Txt } from '../components/Txt'
-import { Screen } from '../components/Screen'
+import { FooterAnswer, Screen } from '../components/Screen'
 import { Row } from '../components/Row'
 import { Touch } from '../components/Touch'
 import { CheckBox } from '../components/CheckBox'
@@ -193,6 +193,7 @@ export function ImportScreen({ onImported, onBack, initial, above, headerTitled 
       return
     }
     const index = focused
+    setError(false)
     setWords(current => {
       const next = [...current]
       next[index] = word
@@ -202,6 +203,7 @@ export function ImportScreen({ onImported, onBack, initial, above, headerTitled 
   }
 
   async function write() {
+    setError(false)
     setFailed(false)
     setBusy(true)
     try {
@@ -218,8 +220,14 @@ export function ImportScreen({ onImported, onBack, initial, above, headerTitled 
       write()
       return
     }
+    // The footer says one answer, the last one Restore gave.
+    setFailed(false)
     setError(true)
   }
+
+  // What Restore answered. It stands above the button, since the end of the body is a screen or more
+  // below it at a large text size.
+  const answer = error ? t('import.invalid') : failed ? t('backup.saveFailed') : null
 
   return (
     <Screen
@@ -248,15 +256,21 @@ export function ImportScreen({ onImported, onBack, initial, above, headerTitled 
               words scroll to the bottom of the screen until the last one is in. */}
           {filled && (
             <View style={styles.footer}>
-              {fingerprint !== '' && (
-                <Row style={styles.walletIdRow}>
-                  <Txt role="caption" tone="muted">
-                    {t('import.walletId')}
-                  </Txt>
-                  <Txt role="labelStrong">{formatFingerprint(fingerprint)}</Txt>
-                </Row>
+              {(fingerprint !== '' || answer !== null) && (
+                <FooterAnswer>
+                  <View style={styles.answers}>
+                    {fingerprint !== '' && (
+                      <Row style={styles.walletIdRow}>
+                        <Txt role="caption" tone="muted">
+                          {t('import.walletId')}
+                        </Txt>
+                        <Txt role="labelStrong">{formatFingerprint(fingerprint)}</Txt>
+                      </Row>
+                    )}
+                    <ErrorBox message={answer} />
+                  </View>
+                </FooterAnswer>
               )}
-              <ErrorBox message={failed ? t('backup.saveFailed') : null} />
               <GradientButton label={t('import.restore')} onPress={restore} loading={busy} />
             </View>
           )}
@@ -380,8 +394,6 @@ export function ImportScreen({ onImported, onBack, initial, above, headerTitled 
           }
         />
       )}
-
-      <ErrorBox message={error ? t('import.invalid') : null} style={styles.error} />
     </Screen>
   )
 }
@@ -418,9 +430,6 @@ const useStyles = makeStyles(colors => ({
     flexGrow: 1,
     flexBasis: '40%',
   },
-  error: {
-    marginTop: space.lg,
-  },
   // A full-width target with no flexible child. Touch centres what it holds, so without this the
   // checkbox and its label would leave the left edge and float into the middle of the row.
   passToggle: {
@@ -446,11 +455,10 @@ const useStyles = makeStyles(colors => ({
     paddingVertical: space.sm,
     paddingHorizontal: space.lg,
   },
-  footer: {
-    padding: space.xl,
-  },
+  footer: stackedFooter,
+  // The footer's own gap, kept between what FooterAnswer holds.
+  answers: { gap: stackedFooter.gap },
   walletIdRow: {
     justifyContent: 'center',
-    marginBottom: space.md,
   },
 }))

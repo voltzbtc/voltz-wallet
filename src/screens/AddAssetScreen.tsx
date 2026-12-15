@@ -20,11 +20,11 @@ import { Skeleton } from '../components/Skeleton'
 import { TabIcon } from '../components/TabIcon'
 import type { RootStackParamList } from '../navigation/RootNavigator'
 import { useAccent } from '../wallet/dollarMode'
-import { font, radius, rhythm, space } from '../theme'
+import { font, radius, rhythm, space, stackedFooter } from '../theme'
 import { ErrorBox } from '../components/ErrorBox'
 import { Field } from '../components/Field'
 import { Notice } from '../components/Notice'
-import { FooterAction, Screen } from '../components/Screen'
+import { FooterAction, FooterAnswer, Screen } from '../components/Screen'
 import { Row } from '../components/Row'
 import { SectionLabel } from '../components/SectionLabel'
 import { Txt } from '../components/Txt'
@@ -146,10 +146,11 @@ export function AddAssetScreen(): React.JSX.Element {
     }
   }
 
-  // Only failures are text. Loading is a skeleton, never a label, per the design system. A refused add
-  // is the newest thing the person did, so it is the one said.
+  // Only failures are text. Loading is a skeleton, never a label, per the design system. What a lookup
+  // answered stands under the field it read. A refused add is the newest thing the person did, so it is
+  // the one said, above Add.
   const message = addFailed
-    ? t('addAsset.addFailed')
+    ? null
     : status === 'invalid'
     ? t('addAsset.invalid')
     : status === 'notFound'
@@ -167,9 +168,15 @@ export function AddAssetScreen(): React.JSX.Element {
       layout="padded"
       contentStyle={styles.container}
       footer={
-        // Concealed exactly when GradientButton conceals it: disabled and not loading.
-        <FooterAction concealed={status !== 'resolved' && !busy}>
+        // Concealed exactly when GradientButton conceals it, disabled and not loading, unless there is
+        // an answer to show.
+        <FooterAction concealed={status !== 'resolved' && !busy && !addFailed}>
           <View style={styles.footer}>
+            {addFailed && (
+              <FooterAnswer>
+                <ErrorBox message={t('addAsset.addFailed')} />
+              </FooterAnswer>
+            )}
             <GradientButton
               label={t('addAsset.add')}
               onPress={() => token && commit(token)}
@@ -346,7 +353,5 @@ const useStyles = makeStyles(colors => ({
     flex: 1,
     gap: space.xs,
   },
-  footer: {
-    padding: space.xl,
-  },
+  footer: stackedFooter,
 }))

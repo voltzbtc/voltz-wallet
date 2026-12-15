@@ -232,7 +232,21 @@ and 2 times on Android, and every screen is checked at both.
   button's icon and label row is capped at the button's width, so the label shrinks or wraps inside
   it rather than running past the edge. A half-width button that cannot wrap between
   words takes `singleLine`, so its label shrinks on one line, and a header with a control across from
-  its label wraps, so the control drops under it instead of leaving the screen.
+  its label wraps, so the control drops under it instead of leaving the screen. A row with a control
+  beside its text (the received allowance's Cobrar, the balance card's link and actions) stacks the
+  control under the text below the same width, across the row, so the text keeps the whole width.
+  A group that regroups is drawn with `Regroup` (`components/Regroup.tsx`), which mounts it again on
+  each side, since a view kept across a live size change carries its height in the column as its
+  width in the row and pushes the control off the screen.
+- **Everything a footer draws above its actions goes inside one `FooterAnswer`**, summary and answer
+  together, so the actions stay on screen and in the accessibility tree at every size, and the answer
+  to an action is drawn where the person is looking when they tap it, never in the body.
+  `FooterAnswer` grows with what it holds up to a third of the window and scrolls inside past it.
+  Where the summary's rows stack it takes that height alone, so the answer stands before it there
+  (the batch list). What a person presses, such as Import's word suggestions, is an action and stays
+  outside. `footerAnswerSource.test.ts` reads every `footer=` and fails on anything but an action left
+  outside it, and on a second one drawn at the same time. An answer drawn in the body is held by the
+  screen's own test, since a source scan cannot tell it from a state of the screen.
 - **A field keeps room for what is typed.** `Field` holds its input to four ems at the size it
   draws, and a trailing piece that would leave less wraps onto a line of its own inside the box, as
   the address sheet's domain suffix does at the largest sizes; before, the suffix alone filled the

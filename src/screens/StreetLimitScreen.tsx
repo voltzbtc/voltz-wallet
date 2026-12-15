@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { useNavigation } from '@react-navigation/native'
 import { useTranslation } from 'react-i18next'
-import { FooterAction, Screen } from '../components/Screen'
+import { FooterAction, FooterAnswer, Screen } from '../components/Screen'
 import { Field } from '../components/Field'
 import { ErrorBox } from '../components/ErrorBox'
 import { GradientButton } from '../components/GradientButton'
@@ -116,7 +116,11 @@ export function StreetLimitScreen(): React.JSX.Element {
       layout="padded"
       footer={
         <View style={styles.footer}>
-          {failure !== null && <ErrorBox message={failure} style={styles.error} />}
+          {failure !== null && (
+            <FooterAnswer>
+              <ErrorBox message={failure} style={styles.error} />
+            </FooterAnswer>
+          )}
           <FooterAction concealed={amount === null}>
             <GradientButton label={t('street.save')} loading={busy} disabled={amount === null} onPress={save} />
           </FooterAction>

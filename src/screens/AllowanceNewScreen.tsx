@@ -4,7 +4,7 @@ import { useNavigation, useRoute, type RouteProp } from '@react-navigation/nativ
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import Clipboard from '@react-native-clipboard/clipboard'
 import { useTranslation } from 'react-i18next'
-import { Screen } from '../components/Screen'
+import { FooterAnswer, Screen } from '../components/Screen'
 import { ScreenTitle } from '../components/ScreenTitle'
 import { Field } from '../components/Field'
 import { Touch } from '../components/Touch'
@@ -186,7 +186,11 @@ export function AllowanceNewScreen(): React.JSX.Element {
       layout="padded"
       footer={
         <View style={styles.footer}>
-          {state.notice !== null && <ErrorBox message={t(state.notice)} />}
+          {state.notice !== null && (
+            <FooterAnswer>
+              <ErrorBox message={t(state.notice)} />
+            </FooterAnswer>
+          )}
           <GradientButton label={t('allowance.form.review')} onPress={review} disabled={state.draft === null} />
         </View>
       }

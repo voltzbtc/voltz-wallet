@@ -4,6 +4,7 @@ import { Dimensions, Text, TextInput } from 'react-native'
 import Clipboard from '@react-native-clipboard/clipboard'
 import i18n from '../src/i18n'
 import { ImportScreen } from '../src/screens/ImportScreen'
+import { FooterAnswer } from '../src/components/Screen'
 import { ScreenTitle } from '../src/components/ScreenTitle'
 import { palettes, radius, space } from '../src/theme'
 import { fingerprintFromMnemonic, fingerprintFromMnemonicAsync } from '../src/wallet/fingerprint'
@@ -162,6 +163,83 @@ describe('restoring', () => {
     // The colour is the message's whole register: in the muted grey it reads as a note about the
     // form rather than as a refusal to restore.
     expect(flat(message.props.style).color).toBe(colors.danger)
+  })
+
+  // Twelve fields stand between Restore and the end of the body, so an answer drawn down there is
+  // out of sight of the tap that asked for it.
+  it('answers a refused phrase above Restore, and nowhere in the body (I4)', async () => {
+    const tree = render()
+    const wrong = PHRASE.split(' ')
+    wrong[11] = 'zoo'
+    wrong.forEach((w, i) => type(tree, i, w))
+    const restore = () =>
+      tree.root
+        .findAll(n => typeof n.props.onPress === 'function')
+        .find(n => n.findAllByType(Text).some(x => x.props.children === i18n.t('import.restore')))!
+    ReactTestRenderer.act(() => restore().props.onPress())
+
+    const refusal = (n: ReactTestRenderer.ReactTestInstance) =>
+      n.type === Text && n.props.children === i18n.t('import.invalid')
+    expect(tree.root.findAll(refusal)).toHaveLength(1)
+    const answer = tree.root.findByType(FooterAnswer)
+    expect(answer.findAll(refusal)).toHaveLength(1)
+    const order = words(tree)
+    expect(order.indexOf(i18n.t('import.invalid'))).toBeLessThan(order.lastIndexOf(i18n.t('import.restore')))
+
+    // The whole phrase is right from here, so the wallet id is worked out before the test ends.
+    await ReactTestRenderer.act(async () => type(tree, 11, 'about'))
+    expect(tree.root.findAll(refusal)).toHaveLength(0)
+  })
+
+  it('answers with the last thing Restore said, so a save that failed does not come back over new words', async () => {
+    const tree = render(() => {
+      throw new Error('the disk is full')
+    })
+    await ReactTestRenderer.act(async () => PHRASE.split(' ').forEach((w, i) => type(tree, i, w)))
+    const restore = () =>
+      tree.root
+        .findAll(n => typeof n.props.onPress === 'function')
+        .find(n => n.findAllByType(Text).some(x => x.props.children === i18n.t('import.restore')))!
+    const said = () =>
+      words(tree).filter(line => [i18n.t('import.invalid'), i18n.t('backup.saveFailed')].includes(line))
+
+    await ReactTestRenderer.act(async () => restore().props.onPress())
+    expect(said()).toEqual([i18n.t('backup.saveFailed')])
+    expect(tree.root.findAllByType(FooterAnswer)).toHaveLength(1)
+
+    type(tree, 11, 'zoo')
+    await ReactTestRenderer.act(async () => restore().props.onPress())
+    expect(said()).toEqual([i18n.t('import.invalid')])
+    await ReactTestRenderer.act(async () => type(tree, 11, 'about'))
+    expect(said()).toEqual([])
+  })
+
+  // A suggestion changes the words without any typing, so the refusal of the words before it would
+  // stay on screen and stand over whatever Restore answers next.
+  it('drops a refusal when a suggestion completes the word, and then answers for the new phrase', async () => {
+    const tree = render(() => {
+      throw new Error('the disk is full')
+    })
+    const started = PHRASE.split(' ')
+    started[11] = 'abou'
+    started.forEach((w, i) => type(tree, i, w))
+    const button = (label: string) =>
+      tree.root
+        .findAll(n => typeof n.props.onPress === 'function')
+        .find(n => n.findAllByType(Text).some(x => x.props.children === label))!
+    const said = () =>
+      words(tree).filter(line => [i18n.t('import.invalid'), i18n.t('backup.saveFailed')].includes(line))
+
+    await ReactTestRenderer.act(async () => button(i18n.t('import.restore')).props.onPress())
+    expect(said()).toEqual([i18n.t('import.invalid')])
+
+    focus(tree, 11)
+    await ReactTestRenderer.act(async () => button('about').props.onPress())
+    expect(cells(tree)[11]!.props.value).toBe('about')
+    expect(said()).toEqual([])
+
+    await ReactTestRenderer.act(async () => button(i18n.t('import.restore')).props.onPress())
+    expect(said()).toEqual([i18n.t('backup.saveFailed')])
   })
 
   it('restores a valid phrase and shows which wallet it resolved to first', async () => {

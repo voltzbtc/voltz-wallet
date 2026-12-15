@@ -1,9 +1,12 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
+import { Dimensions, ScrollView, StyleSheet } from 'react-native'
 import RNFS from 'react-native-fs'
 import i18n from '../src/i18n'
 import { AllowanceReviewScreen } from '../src/screens/AllowanceReviewScreen'
 import { GradientButton } from '../src/components/GradientButton'
+import { ErrorBox } from '../src/components/ErrorBox'
+import { FooterAnswer } from '../src/components/Screen'
 import { ChunkedAddress } from '../src/components/ChunkedAddress'
 import { Notice } from '../src/components/Notice'
 import { Skeleton } from '../src/components/Skeleton'
@@ -638,6 +641,28 @@ describe('Autorizar', () => {
     expect(authorizeButton(tree).props.loading).toBe(false)
     await authorize(tree)
     expect(create).toHaveBeenCalledTimes(1)
+  })
+
+  test('at the largest text size a refusal scrolls inside its cap and Autorizar stays rendered under it (I1)', async () => {
+    const start = Dimensions.get('window')
+    const window = { ...start, width: 402, height: 874, fontScale: 3.1 }
+    ReactTestRenderer.act(() => Dimensions.set({ window, screen: window }))
+    try {
+      create.mockRejectedValueOnce({ tag: 'InvalidInput', inner: ['bad spender'], message: 'bad spender' })
+      const tree = await render()
+      await authorize(tree)
+      const answer = tree.root.findByType(FooterAnswer)
+      const refusal = (node: ReactTestRenderer.ReactTestInstance) =>
+        node.type === ErrorBox && node.props.message === t('allowance.review.refused')
+      expect(answer.findAll(refusal)).toHaveLength(1)
+      expect(tree.root.findAll(refusal)).toHaveLength(1)
+      expect(StyleSheet.flatten(answer.findByType(ScrollView).props.style).maxHeight).toBeCloseTo(874 / 3)
+      const button = authorizeButton(tree)
+      expect(button.props.disabled).toBe(false)
+      expect(answer.findAll(node => node === button)).toHaveLength(0)
+    } finally {
+      ReactTestRenderer.act(() => Dimensions.set({ window: start, screen: start }))
+    }
   })
 
   test('a biometric that does not confirm after a refused create shows only its own line', async () => {

@@ -49,7 +49,13 @@ export function texts(tree: ReactTestRenderer.ReactTestRenderer): string[] {
  * whatever the body's length or the text size.
  */
 export function footerTexts(tree: ReactTestRenderer.ReactTestRenderer): string[] {
-  const body = new Set(tree.root.findAllByType(ScrollView).flatMap(scroll => scroll.findAllByType(Text)))
+  // The body is the screen's scroll; FooterAnswer scrolls too, but inside the footer.
+  const body = new Set(
+    tree.root
+      .findAllByType(ScrollView)
+      .filter(scroll => scroll.props.testID !== 'footer-answer')
+      .flatMap(scroll => scroll.findAllByType(Text)),
+  )
   return textsOf(tree.root.findAllByType(Text).filter(node => !body.has(node)))
 }
 
