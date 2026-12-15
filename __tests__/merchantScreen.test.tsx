@@ -1,6 +1,6 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
-import { AppState, Text } from 'react-native'
+import { AppState, StyleSheet, Text, View } from 'react-native'
 import RNFS from 'react-native-fs'
 import i18n from '../src/i18n'
 import { MerchantScreen } from '../src/screens/MerchantScreen'
@@ -8,6 +8,7 @@ import { formatSats } from '../src/wallet/amount'
 import { readChargeMode, startChargeMode, noteCharge } from '../src/wallet/merchantMode'
 import { CHARGE_EXPIRY_SECS, newCharge, type ChargeRecord } from '../src/wallet/merchant'
 import { fiatToSats } from '../src/wallet/fiat'
+import { textScale } from '../src/theme'
 
 jest.mock('../src/wallet/exitHold', () => ({ exitHoldOnSigner: jest.fn(async () => 'none') }))
 jest.mock('../src/wallet/fiatDisplay', () => ({ resolveDisplayCurrency: jest.fn(async () => 'BRL') }))
@@ -657,13 +658,30 @@ describe('a restart in the middle of a sale', () => {
   })
 })
 
-// Every line any state draws is the mode's own or a figure, so nothing of the wallet can show.
+// A word that fits at no size above the default goes under it, as the title of any other screen does.
+// Thai is written without spaces and wraps where the system finds its words, so a break there is not
+// one inside a word.
 test('its heading never breaks inside a word', async () => {
   await mount()
   const heading = tree!.root.findByProps({ role: 'titleStrong', accessibilityRole: 'header' })
   expect(heading.props.wholeWords).toBe(true)
+  expect(heading.props.leastScale).toBe(textScale.wordLeast)
+  expect(heading.props.unspacedWraps).toBe(true)
 })
 
+test('its header wraps, so Exit drops under a title that needs the whole width', async () => {
+  await mount()
+  const row = tree!.root
+    .findAllByType(View)
+    .filter(n => n.findAllByProps({ role: 'titleStrong', accessibilityRole: 'header' }).length > 0)
+    .map(n => ({ node: n, style: StyleSheet.flatten(n.props.style) }))
+    .filter(({ style }) => style?.flexDirection === 'row')
+    .pop()!
+  expect(row.node.findAllByType(Text).some(n => n.props.children === t('merchant.exit'))).toBe(true)
+  expect(row.style.flexWrap).toBe('wrap')
+})
+
+// Every line any state draws is the mode's own or a figure, so nothing of the wallet can show.
 test('draws nothing of the wallet in any state (I5)', async () => {
   const own = new Set(
     Object.values(i18n.getResourceBundle('pt-BR', 'translation').merchant as Record<string, string>).concat([

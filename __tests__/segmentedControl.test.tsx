@@ -70,6 +70,8 @@ test('a label wraps between words and is never cut', () => {
     expect(label.leastScale).toBe(textScale.wordLeast)
     // A wrapped label fills its segment, so only the alignment centres its lines.
     expect(StyleSheet.flatten(label.style).textAlign).toBe('center')
+    // A label beside an icon would otherwise take its full width and leave the segment.
+    expect(StyleSheet.flatten(label.style).flexShrink).toBe(1)
   }
 })
 
