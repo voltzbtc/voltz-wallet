@@ -1766,6 +1766,7 @@
       "authorizing": "Autorisation en cours",
       "done": "Autorisé",
       "doneBody": "{{name}} peut désormais débiter jusqu'à {{total}}.",
+      "doneNoBalance": "{{name}} peut débiter jusqu'à {{total}} au total, et chaque débit ne passe que si votre solde pour les débits le couvre.",
       "doneTopUpFailed": "Autorisé. Les dollars n'ont pas été ajoutés à votre solde pour les débits. Essayez de les ajouter à nouveau.",
       "doneTopUpUnknown": "Autorisé. L'app vérifie si les dollars sont arrivés sur votre solde pour les débits.",
       "checking": "L'app vérifie si l'autorisation a été créée.",

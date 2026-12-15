@@ -1032,16 +1032,22 @@ export function createdBy(
   return matches.length === 1 ? matches[0] : null
 }
 
-// What T4 offers to add to account 2 with the create, `loading` while a balance is out, `hidden` when
-// no synced figure proves the gap, the balance covers the total, or the main account cannot cover the
-// gap, otherwise the gap and the balance.
-export type TopUpOffer = { kind: 'loading' } | { kind: 'hidden' } | { kind: 'offer'; amount: bigint; balance: bigint }
+// What T4 offers to add to account 2 with the create, `loading` while a balance is out, `noDollars` when
+// a synced main account holds none, `hidden` when no synced figure proves the gap, the balance covers the
+// total, or the main account holds some dollars short of the gap, otherwise the gap and the balance.
+export type TopUpOffer =
+  | { kind: 'loading' }
+  | { kind: 'hidden' }
+  | { kind: 'noDollars' }
+  | { kind: 'offer'; amount: bigint; balance: bigint }
 
 /**
  * The top-up toggle of T4 (D-c). The amount is worked out only on a synced balance, so a stale, waiting
  * or failed read hides the toggle and the create still goes on its own. `main` is the main account's
  * USDB, where the gap comes from; the toggle shows only when a synced figure of it covers the gap
- * (Figma B4c), so an add bound to be refused is never offered.
+ * (Figma B4c), so an add bound to be refused is never offered. Only a synced zero says the wallet has no
+ * dollars (Figma B4d): a figure before the sync proves nothing, and some dollars short of the gap are not
+ * none.
  */
 export function topUpOffer(
   balance: Account2Answer<AllowanceBalance> | 'inFlight',
@@ -1057,11 +1063,29 @@ export function topUpOffer(
   if (main === 'inFlight') {
     return { kind: 'loading' }
   }
-  const amount = total - balance.usdb
-  if (main === 'failed' || main.sync !== 'synced' || main.units < amount) {
+  if (main === 'failed' || main.sync !== 'synced') {
     return { kind: 'hidden' }
   }
-  return { kind: 'offer', amount, balance: balance.usdb }
+  if (main.units === 0n) {
+    return { kind: 'noDollars' }
+  }
+  const amount = total - balance.usdb
+  return main.units < amount ? { kind: 'hidden' } : { kind: 'offer', amount, balance: balance.usdb }
+}
+
+// Whether a read of account 2 proves the balance for charges holds `total`; only a synced figure does.
+export function balanceCovers(balance: Account2Answer<AllowanceBalance> | 'inFlight', total: bigint): boolean {
+  return balance !== 'inFlight' && balance.kind === 'read' && balance.sync.state === 'synced' && balance.usdb >= total
+}
+
+/**
+ * The body of T4's done state. It says the payee can charge now only when the balance for charges is
+ * proven to hold the total, by `covered` (balanceCovers on the read the run started from) or by an add
+ * that completed, since the toggle adds exactly the gap. Anything else says each charge waits for the
+ * balance.
+ */
+export function doneBodyKey(topUp: 'none' | 'added' | 'failed' | 'unknown', covered: boolean): string {
+  return covered || topUp === 'added' ? 'allowance.review.doneBody' : 'allowance.review.doneNoBalance'
 }
 
 // The create's answer as the run takes it, which is the allowance, what sparkCreateAllowance threw, or

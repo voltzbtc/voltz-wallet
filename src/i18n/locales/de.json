@@ -1748,6 +1748,7 @@
       "authorizing": "Wird berechtigt",
       "done": "Berechtigt",
       "doneBody": "{{name}} kann jetzt bis zu {{total}} abbuchen.",
+      "doneNoBalance": "{{name}} kann insgesamt bis zu {{total}} abbuchen, und jede Abbuchung geht nur durch, wenn dein Guthaben für Abbuchungen sie deckt.",
       "doneTopUpFailed": "Berechtigt. Die Dollar wurden deinem Guthaben für Abbuchungen nicht hinzugefügt. Versuche erneut, sie hinzuzufügen.",
       "doneTopUpUnknown": "Berechtigt. Es wird geprüft, ob die Dollar dein Guthaben für Abbuchungen erreicht haben.",
       "checking": "Es wird geprüft, ob die Berechtigung erstellt wurde.",

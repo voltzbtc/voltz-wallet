@@ -1766,6 +1766,7 @@
       "authorizing": "Autorizzazione in corso",
       "done": "Autorizzato",
       "doneBody": "{{name}} ora può addebitare fino a {{total}}.",
+      "doneNoBalance": "{{name}} può addebitare fino a {{total}} in totale, e ogni addebito va a buon fine solo quando il tuo saldo per gli addebiti lo copre.",
       "doneTopUpFailed": "Autorizzato. I dollari non sono stati aggiunti al tuo saldo per gli addebiti. Prova ad aggiungerli di nuovo.",
       "doneTopUpUnknown": "Autorizzato. L'app sta verificando se i dollari sono arrivati al tuo saldo per gli addebiti.",
       "checking": "L'app sta verificando se l'autorizzazione è stata creata.",

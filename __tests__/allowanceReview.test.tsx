@@ -65,12 +65,26 @@ const mockPopTo = jest.fn()
 const mockRoute: { params: { draft: unknown } } = { params: { draft: null } }
 jest.mock('@react-navigation/native', () => {
   const react = require('react')
+  const refocusers = new Set<() => void>()
   return {
     useNavigation: () => ({ navigate: mockNavigate, popTo: mockPopTo, goBack: jest.fn() }),
     useRoute: () => mockRoute,
-    useFocusEffect: (callback: () => void | (() => void)) => react.useEffect(() => callback(), [callback]),
+    // A focus runs again on __refocus, after the cleanup of the one before, as a return to the screen does.
+    useFocusEffect: (callback: () => void | (() => void)) => {
+      const [turn, setTurn] = react.useState(0)
+      react.useEffect(() => {
+        const bump = () => setTurn((n: number) => n + 1)
+        refocusers.add(bump)
+        return () => {
+          refocusers.delete(bump)
+        }
+      }, [])
+      react.useEffect(() => callback(), [callback, turn])
+    },
+    __refocus: () => refocusers.forEach(bump => bump()),
   }
 })
+const navigation = jest.requireMock('@react-navigation/native') as { __refocus: () => void }
 
 const balance = jest.mocked(sparkAllowanceBalance)
 const create = jest.mocked(sparkCreateAllowance)
@@ -163,6 +177,12 @@ async function render(): Promise<ReactTestRenderer.ReactTestRenderer> {
 
 const authorizeButton = (tree: ReactTestRenderer.ReactTestRenderer) =>
   tree.root.findAll(node => node.type === GradientButton && node.props.label === t('allowance.review.authorize'))[0]
+
+const convertButtons = (tree: ReactTestRenderer.ReactTestRenderer) =>
+  tree.root.findAll(node => node.type === GradientButton && node.props.label === t('allowance.review.convert'))
+
+const doneBody = () => t('allowance.review.doneBody', { name: 'Aluguel', total: figure(USDB(100)) })
+const doneNoBalance = () => t('allowance.review.doneNoBalance', { name: 'Aluguel', total: figure(USDB(100)) })
 
 async function authorize(tree: ReactTestRenderer.ReactTestRenderer): Promise<void> {
   // The press runs until the create answers, so it is started, not awaited, and the clock moves it.
@@ -332,6 +352,213 @@ describe("T4's top-up toggle", () => {
     const tree = await render()
     expect(tree.root.findAllByType(Toggle)).toHaveLength(0)
     expect(authorizeButton(tree).props.disabled).toBe(false)
+  })
+})
+
+describe('T4 with no dollars in the main account (Figma B4d)', () => {
+  test('a synced main account at zero says so, offers Convert, and keeps Autorizar (I1)', async () => {
+    info.mockResolvedValue(mainHolding(0n))
+    const tree = await render()
+    expect(texts(tree)).toContain(t('allowance.review.noDollars'))
+    expect(convertButtons(tree)).toHaveLength(1)
+    expect(convertButtons(tree)[0].props.variant).toBe('secondary')
+    expect(tree.root.findAllByType(Toggle)).toHaveLength(0)
+    expect(authorizeButton(tree).props.disabled).toBe(false)
+    expectFootersPadded(tree)
+  })
+
+  test.each([
+    ['waiting for its first sync', () => info.mockResolvedValue(mainHolding(0n, 'waiting'))],
+    ['stale', () => info.mockResolvedValue(mainHolding(0n, 'stale'))],
+    ['failed', () => info.mockRejectedValue(new Error('not connected'))],
+    ['holding less than the gap', () => info.mockResolvedValue(mainHolding(USDB(1)))],
+  ])('a main account %s claims no dollars and offers no Convert (I1)', async (_label, arrange) => {
+    arrange()
+    const tree = await render()
+    expect(texts(tree)).not.toContain(t('allowance.review.noDollars'))
+    expect(convertButtons(tree)).toHaveLength(0)
+  })
+
+  test('a main account read still out claims nothing', async () => {
+    info.mockReturnValue(new Promise(() => {}))
+    const tree = await render()
+    expect(texts(tree)).not.toContain(t('allowance.review.noDollars'))
+    expect(convertButtons(tree)).toHaveLength(0)
+  })
+
+  test.each([
+    ['covers the total', synced(USDB(200))],
+    ['is stale', { ...synced(USDB(10)), sync: { state: 'stale' as const, lastSyncedAt: NOW - 60_000 } }],
+    ['failed', { kind: 'failed' as const, cause: new Error('network') }],
+  ])('a balance for charges that %s says nothing of an empty main account (I1)', async (_label, answer) => {
+    balance.mockResolvedValue(answer)
+    info.mockResolvedValue(mainHolding(0n))
+    const tree = await render()
+    expect(texts(tree)).not.toContain(t('allowance.review.noDollars'))
+    expect(convertButtons(tree)).toHaveLength(0)
+  })
+
+  test('Convert opens Convert and nothing else (I2)', async () => {
+    info.mockResolvedValue(mainHolding(0n))
+    const tree = await render()
+    ReactTestRenderer.act(() => convertButtons(tree)[0].props.onPress())
+    await settle()
+    expect(mockNavigate.mock.calls).toEqual([['Convert']])
+    expect(mockPopTo).not.toHaveBeenCalled()
+    expect(street).not.toHaveBeenCalled()
+    expect(list).not.toHaveBeenCalled()
+    expect(create).not.toHaveBeenCalled()
+    expect(add).not.toHaveBeenCalled()
+  })
+
+  test('Autorizar creates the authorization alone, and the done line does not say the payee can charge now (I3, I4)', async () => {
+    info.mockResolvedValue(mainHolding(0n))
+    const tree = await render()
+    await authorize(tree)
+    expect(create).toHaveBeenCalledTimes(1)
+    expect(create).toHaveBeenCalledWith('wallet-a', draftOf())
+    expect(add).not.toHaveBeenCalled()
+    expect(texts(tree)).toContain(t('allowance.review.done'))
+    expect(texts(tree)).toContain(doneNoBalance())
+    expect(texts(tree)).not.toContain(doneBody())
+  })
+
+  test('Convert is not offered while the create runs', async () => {
+    info.mockResolvedValue(mainHolding(0n))
+    create.mockReturnValue(new Promise(() => {}))
+    const tree = await render()
+    await authorize(tree)
+    expect(convertButtons(tree)).toHaveLength(0)
+  })
+
+  test('back from Convert, the main account is read again and the figure from before is not claimed meanwhile', async () => {
+    info.mockResolvedValue(mainHolding(0n))
+    const tree = await render()
+    ReactTestRenderer.act(() => convertButtons(tree)[0].props.onPress())
+    info.mockReturnValue(new Promise(() => {}))
+    ReactTestRenderer.act(() => navigation.__refocus())
+    await settle()
+    // The figure from before Convert is no longer claimed while the new one is out.
+    expect(texts(tree)).not.toContain(t('allowance.review.noDollars'))
+    expect(authorizeButton(tree).props.disabled).toBe(true)
+    expect(info).toHaveBeenCalledTimes(2)
+    // A re-read that never answers stops holding Autorizar once the wait passes, and still claims nothing.
+    await settle(30_000)
+    expect(texts(tree)).not.toContain(t('allowance.review.noDollars'))
+    expect(convertButtons(tree)).toHaveLength(0)
+    expect(authorizeButton(tree).props.disabled).toBe(false)
+  })
+
+  test('back from Convert with dollars, the toggle offers the gap and the done line says the payee can charge now', async () => {
+    info.mockResolvedValue(mainHolding(0n))
+    const tree = await render()
+    ReactTestRenderer.act(() => convertButtons(tree)[0].props.onPress())
+    info.mockResolvedValue(mainHolding(USDB(1000)))
+    ReactTestRenderer.act(() => navigation.__refocus())
+    await settle()
+    expect(info).toHaveBeenCalledTimes(2)
+    expect(texts(tree)).not.toContain(t('allowance.review.noDollars'))
+    expect(tree.root.findByType(Toggle).props.value).toBe(true)
+    await authorize(tree)
+    expect(add.mock.calls).toEqual([['wallet-a', USDB(90)]])
+    expect(texts(tree)).toContain(doneBody())
+  })
+
+  test('a return that did not come from Convert reads nothing again', async () => {
+    info.mockResolvedValue(mainHolding(0n))
+    const tree = await render()
+    ReactTestRenderer.act(() => navigation.__refocus())
+    await settle()
+    expect(info).toHaveBeenCalledTimes(1)
+    expect(texts(tree)).toContain(t('allowance.review.noDollars'))
+  })
+})
+
+describe('the done line (I4)', () => {
+  test('a synced balance that covers the total says the payee can charge now', async () => {
+    balance.mockResolvedValue(synced(USDB(100)))
+    const tree = await render()
+    await authorize(tree)
+    expect(add).not.toHaveBeenCalled()
+    expect(texts(tree)).toContain(doneBody())
+    expect(texts(tree)).not.toContain(doneNoBalance())
+  })
+
+  test.each([
+    ['is stale, even above the total', { ...synced(USDB(200)), sync: { state: 'stale' as const, lastSyncedAt: NOW - 60_000 } }],
+    ['waits for its first sync', { ...synced(USDB(200)), sync: { state: 'waiting' as const, lastSyncedAt: null } }],
+    ['failed', { kind: 'failed' as const, cause: new Error('network') }],
+    ['never answered', { kind: 'unanswered' as const }],
+    ['is short of the total', synced(USDB(10))],
+  ])('a balance for charges that %s, with no add, says charges wait for the balance', async (_label, answer) => {
+    balance.mockResolvedValue(answer)
+    info.mockResolvedValue(mainHolding(USDB(5)))
+    const tree = await render()
+    await authorize(tree)
+    expect(add).not.toHaveBeenCalled()
+    expect(texts(tree)).toContain(doneNoBalance())
+    expect(texts(tree)).not.toContain(doneBody())
+  })
+
+  test('the toggle off says charges wait for the balance', async () => {
+    const tree = await render()
+    ReactTestRenderer.act(() => tree.root.findByType(Toggle).props.onValueChange(false))
+    await authorize(tree)
+    expect(texts(tree)).toContain(doneNoBalance())
+    expect(texts(tree)).not.toContain(doneBody())
+  })
+
+  test('a failed or unknown add keeps its own line, and the payee is not said to charge now', async () => {
+    add.mockRejectedValueOnce(new SpendHeldByExit('exit'))
+    const tree = await render()
+    await authorize(tree)
+    expect(texts(tree)).toContain(t('allowance.review.doneTopUpFailed'))
+    expect(texts(tree)).toContain(doneNoBalance())
+    expect(texts(tree)).not.toContain(doneBody())
+  })
+
+  test('an unknown create found in the list, done with no add, says charges wait for the balance', async () => {
+    create.mockReturnValue(new Promise(() => {}))
+    list.mockResolvedValueOnce({ allowances: [OLDER], complete: true })
+    list.mockResolvedValue({ allowances: [OLDER, MADE], complete: true })
+    const tree = await render()
+    await authorize(tree)
+    await settle(30_000)
+    expect(texts(tree)).toContain(t('allowance.review.done'))
+    expect(texts(tree)).toContain(doneNoBalance())
+  })
+
+  test('the line takes the balance as it stood at the tap, and a main read that lands after the tap adds nothing', async () => {
+    // The main account before its sync hides the toggle, so the tap sends the create alone.
+    info.mockResolvedValueOnce(mainHolding(USDB(1000), 'waiting'))
+    let answerCreate: (view: AllowanceView) => void = () => {}
+    create.mockReturnValueOnce(new Promise(resolve => (answerCreate = resolve)))
+    const tree = await render()
+    expect(tree.root.findAllByType(Toggle)).toHaveLength(0)
+    await authorize(tree)
+    // The sync lands while the create is out, and the main account now covers the gap.
+    ReactTestRenderer.act(() => mockSynced.forEach(cb => cb()))
+    await settle()
+    expect(info).toHaveBeenCalledTimes(2)
+    await ReactTestRenderer.act(async () => answerCreate(MADE))
+    await settle()
+    expect(add).not.toHaveBeenCalled()
+    expect(texts(tree)).toContain(doneNoBalance())
+    expect(texts(tree)).not.toContain(doneBody())
+  })
+
+  test('a tap while the balance for charges is read does nothing, so no line is drawn from a read still out', async () => {
+    let answerBalance: (value: ReturnType<typeof synced>) => void = () => {}
+    balance.mockReturnValueOnce(new Promise(resolve => (answerBalance = resolve)))
+    const tree = await render()
+    await authorize(tree)
+    expect(list).not.toHaveBeenCalled()
+    expect(create).not.toHaveBeenCalled()
+    await ReactTestRenderer.act(async () => answerBalance(synced(USDB(100))))
+    await settle()
+    await authorize(tree)
+    expect(create).toHaveBeenCalledTimes(1)
+    expect(texts(tree)).toContain(doneBody())
   })
 })
 

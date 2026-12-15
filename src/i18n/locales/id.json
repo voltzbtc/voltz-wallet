@@ -1730,6 +1730,7 @@
       "authorizing": "Memberi otorisasi",
       "done": "Diotorisasi",
       "doneBody": "{{name}} sekarang bisa menagih hingga {{total}}.",
+      "doneNoBalance": "{{name}} bisa menagih hingga {{total}} secara total, dan setiap tagihan hanya berhasil saat saldo untuk tagihan Anda mencukupinya.",
       "doneTopUpFailed": "Diotorisasi. Dolar tidak ditambahkan ke saldo untuk tagihan Anda. Coba tambahkan lagi.",
       "doneTopUpUnknown": "Diotorisasi. Memeriksa apakah dolar sudah sampai di saldo untuk tagihan Anda.",
       "checking": "Memeriksa apakah otorisasi sudah dibuat.",

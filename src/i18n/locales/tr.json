@@ -1748,6 +1748,7 @@
       "authorizing": "Yetki veriliyor",
       "done": "Yetki verildi",
       "doneBody": "{{name}} artık en fazla {{total}} tahsil edebilir.",
+      "doneNoBalance": "{{name}} toplamda en fazla {{total}} tahsil edebilir ve her tahsilat yalnızca tahsilat bakiyeniz onu karşıladığında gerçekleşir.",
       "doneTopUpFailed": "Yetki verildi. Dolar tahsilat bakiyenize eklenmedi. Yeniden eklemeyi deneyin.",
       "doneTopUpUnknown": "Yetki verildi. Doların tahsilat bakiyenize ulaşıp ulaşmadığı kontrol ediliyor.",
       "checking": "Yetkilendirmenin oluşturulup oluşturulmadığı kontrol ediliyor.",

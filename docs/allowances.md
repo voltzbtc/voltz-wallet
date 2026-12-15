@@ -53,7 +53,13 @@ refuses with `WalletNotConnected` before it reaches the SDK, and the screen wait
   balance, and the balance card has Add and Move to wallet. Both are token sends between the wallet's two
   accounts. Neither takes a destination, and each reads the other account's address inside `spark.ts` and
   pays it only when it carries the key derived for that account. A token send has no idempotency key, so
-  one whose outcome is unknown is never sent again; the screen reads both balances instead.
+  one whose outcome is unknown is never sent again; the screen reads both balances instead. When a synced
+  read of the main account holds no USDB, the review says so and offers Convert, which only opens Convert
+  and reads the main account again on the way back; Authorize still creates the authorization. Some
+  dollars short of the gap are not none, so they hide the offer and claim nothing. The done line says the
+  payee can charge now only when the balance for charges, as read when Authorize was tapped, held the
+  total, or the add completed; otherwise it says each charge waits for that balance
+  (`doneBodyKey`, `__tests__/allowanceReview.test.tsx`).
 - **Cancelling.** `sparkRevokeAllowance` calls `revokeTokenAllowance` with no exit or street gate, since
   it only lowers what someone can take. The screen says Cancelled only after a list read that started
   after the call resolved says Revoked, says it failed when the call rejected, and says the network has

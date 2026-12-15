@@ -1784,6 +1784,7 @@
       "authorizing": "Autoryzowanie",
       "done": "Autoryzowano",
       "doneBody": "{{name}} może teraz pobrać do {{total}}.",
+      "doneNoBalance": "{{name}} może pobrać łącznie do {{total}}, a każde obciążenie przechodzi tylko wtedy, gdy Twoje saldo na obciążenia je pokrywa.",
       "doneTopUpFailed": "Autoryzowano. Dolary nie zostały dodane do salda na obciążenia. Spróbuj dodać je ponownie.",
       "doneTopUpUnknown": "Autoryzowano. Trwa sprawdzanie, czy dolary dotarły do salda na obciążenia.",
       "checking": "Trwa sprawdzanie, czy autoryzacja została utworzona.",

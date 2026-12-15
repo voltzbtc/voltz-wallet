@@ -1730,6 +1730,7 @@
       "authorizing": "Đang ủy quyền",
       "done": "Đã ủy quyền",
       "doneBody": "Giờ {{name}} có thể thu tối đa {{total}}.",
+      "doneNoBalance": "{{name}} có thể thu tổng cộng tối đa {{total}}, và mỗi khoản thu chỉ thành công khi số dư dành cho khoản thu của bạn đủ để trả.",
       "doneTopUpFailed": "Đã ủy quyền. Số đô la chưa được thêm vào số dư dành cho khoản thu của bạn. Hãy thử thêm lại.",
       "doneTopUpUnknown": "Đã ủy quyền. Đang kiểm tra xem số đô la đã vào số dư dành cho khoản thu của bạn chưa.",
       "checking": "Đang kiểm tra xem ủy quyền đã được tạo chưa.",

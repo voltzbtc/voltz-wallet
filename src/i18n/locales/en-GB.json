@@ -1748,6 +1748,7 @@
       "authorizing": "Authorising",
       "done": "Authorised",
       "doneBody": "{{name}} can now charge up to {{total}}.",
+      "doneNoBalance": "{{name}} can charge up to {{total}} in total, and each charge goes through only when your balance for charges covers it.",
       "doneTopUpFailed": "Authorised. The dollars weren't added to your balance for charges. Try adding again.",
       "doneTopUpUnknown": "Authorised. Checking whether the dollars reached your balance for charges.",
       "checking": "Checking whether the authorisation was created.",

@@ -1766,6 +1766,7 @@
       "authorizing": "A autorizar",
       "done": "Autorizado",
       "doneBody": "{{name}} já pode cobrar até {{total}}.",
+      "doneNoBalance": "{{name}} pode cobrar até {{total}} no total, e cada cobrança só passa quando o saldo para cobranças cobrir o valor dela.",
       "doneTopUpFailed": "Autorizado. Os dólares não foram adicionados ao saldo para cobranças. Tente adicionar de novo.",
       "doneTopUpUnknown": "Autorizado. A verificar se os dólares chegaram ao saldo para cobranças.",
       "checking": "A verificar se a autorização foi criada.",
