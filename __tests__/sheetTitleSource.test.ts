@@ -6,16 +6,27 @@ import path from 'path'
 
 const ROOT = path.join(__dirname, '..', 'src')
 
-// The titles that are not words, or that fit another way, each with why.
-const OTHERWISE: Record<string, string> = {
-  'screens/DomainWalletsScreen.tsx': 'the title is a domain, which fits only by breaking',
-  'components/AmountSheet.tsx': 'the title stays on one line and shrinks to it',
-}
+// The titles that are not words, or that fit another way, each named by what its tag carries and why.
+// One title is exempt, never its file: a second title in the same file without the props still fails.
+const OTHERWISE: { file: string; tag: RegExp; why: string }[] = [
+  {
+    file: 'screens/DomainWalletsScreen.tsx',
+    tag: /tone="default"/,
+    why: 'the title is a domain, which fits only by breaking',
+  },
+  {
+    file: 'components/AmountSheet.tsx',
+    tag: /\badjustsFontSizeToFit\b/,
+    why: 'the title stays on one line and shrinks to it',
+  },
+]
 
 function files(dir: string): string[] {
   return fs
     .readdirSync(dir, { withFileTypes: true })
-    .flatMap(entry => (entry.isDirectory() ? files(path.join(dir, entry.name)) : path.join(dir, entry.name)))
+    .flatMap(entry =>
+      entry.isDirectory() ? files(path.join(dir, entry.name)) : path.join(dir, entry.name),
+    )
     .filter(file => file.endsWith('.tsx'))
 }
 
@@ -33,8 +44,22 @@ test('the reading tells a title that keeps its words from one that does not', ()
 })
 
 test('every subheading keeps its words whole, or says here why not', () => {
-  const read = files(ROOT).map(file => [path.relative(ROOT, file), titles(fs.readFileSync(file, 'utf8'))] as const)
+  const read = files(ROOT).map(
+    file => [path.relative(ROOT, file), titles(fs.readFileSync(file, 'utf8'))] as const,
+  )
   expect(read.flatMap(([, tags]) => tags).length).toBeGreaterThan(20)
-  const loose = read.filter(([, tags]) => tags.some(tag => !whole(tag))).map(([name]) => name)
-  expect(loose.sort()).toEqual(Object.keys(OTHERWISE).sort())
+  const loose = read.flatMap(([name, tags]) =>
+    tags
+      .filter(tag => !whole(tag))
+      .filter(tag => !OTHERWISE.some(other => other.file === name && other.tag.test(tag)))
+      .map(tag => `${name} ${tag}`),
+  )
+  expect(loose).toEqual([])
+  // Each exemption holds exactly one title, so it cannot grow to cover a second.
+  for (const { file, tag } of OTHERWISE) {
+    const own = read
+      .find(([name]) => name === file)![1]
+      .filter(found => !whole(found) && tag.test(found))
+    expect(own).toHaveLength(1)
+  }
 })

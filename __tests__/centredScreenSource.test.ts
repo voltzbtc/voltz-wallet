@@ -7,6 +7,9 @@ import path from 'path'
 
 const ROOT = path.join(__dirname, '..', 'src')
 
+// Files whose centred scrolling screen still has no key, to be closed with the screen's own change.
+const UNKEYED = ['screens/HistoryScreen.tsx']
+
 function files(dir: string): string[] {
   return fs
     .readdirSync(dir, { withFileTypes: true })
@@ -14,13 +17,15 @@ function files(dir: string): string[] {
     .filter(file => file.endsWith('.tsx'))
 }
 
-// The opening tags of Screen in a source, each up to the end of its first line of props or its `>`.
+// The opening tags of Screen in a source, each up to the first `>`, so one whose props run over several
+// lines is read whole. A prop that holds a `>` (an arrow, a JSX element) ends the reading there, which is
+// enough while `key`, `scroll` and `layout` come before it.
 const screens = (source: string): string[] => source.match(/<Screen\b[^>]*/g) ?? []
 
 // What is wrong with the centred screens of one file.
 function faults(source: string): string[] {
   const all = screens(source)
-  const centred = all.filter(tag => tag.includes('layout="center"') && !/\sscroll\b/.test(tag))
+  const centred = all.filter(tag => tag.includes('layout="center"'))
   if (all.length < 2) {
     return []
   }
@@ -37,12 +42,16 @@ test('the reading sees a missing key and a repeated one, and lets a lone screen 
   expect(faults(`${a} <Screen layout="center">`)).toEqual(['no key'])
   expect(faults(`${a} ${a}`)).toEqual(['key "a" twice'])
   expect(faults('<Screen layout="center">')).toEqual([])
-  expect(faults('<Screen scroll layout="padded"> <Screen scroll layout="center">')).toEqual([])
+  expect(faults('<Screen scroll layout="padded"> <Screen scroll layout="center">')).toEqual(['no key'])
+  expect(faults('<Screen scroll layout="padded"> <Screen key="a" scroll layout="center">')).toEqual([])
+  expect(faults('<Screen key="a" scroll layout="center"> <Screen\n  scroll\n  layout="center"\n  footer={x}>')).toEqual(['no key'])
 })
 
 test('a component with several screens gives each centred one its own key', () => {
   const read = files(ROOT).map(file => [path.relative(ROOT, file), fs.readFileSync(file, 'utf8')] as const)
   const centred = read.flatMap(([, source]) => screens(source)).filter(tag => tag.includes('layout="center"'))
   expect(centred.length).toBeGreaterThan(20)
-  expect(read.map(([name, source]) => [name, faults(source)]).filter(([, found]) => found!.length > 0)).toEqual([])
+  const faulty = read.map(([name, source]) => [name, faults(source)] as const).filter(([, found]) => found.length > 0)
+  expect(faulty.filter(([name]) => !UNKEYED.includes(name))).toEqual([])
+  expect(faulty.map(([name]) => name)).toEqual(UNKEYED)
 })

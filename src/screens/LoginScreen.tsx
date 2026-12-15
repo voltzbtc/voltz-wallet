@@ -227,7 +227,7 @@ function LoginFlow({ destination }: { destination: string | undefined }): React.
 
   if (phase === 'done' && request) {
     return (
-      <Screen scroll layout="center" footer={doneButton}>
+      <Screen key="done" scroll layout="center" footer={doneButton}>
         <View style={styles.done}>
           <SuccessMark />
           <ScreenTitle
@@ -242,7 +242,7 @@ function LoginFlow({ destination }: { destination: string | undefined }): React.
 
   if (phase === 'unreadable') {
     return (
-      <Screen scroll layout="center" footer={doneButton}>
+      <Screen key="unreadable" scroll layout="center" footer={doneButton}>
         <View style={styles.stack}>
           <SignInHead tone="danger" />
           <ErrorBox message={t('login.unreadable')} />
@@ -253,7 +253,7 @@ function LoginFlow({ destination }: { destination: string | undefined }): React.
 
   if ((phase === 'refused' || phase === 'unconfirmed') && request) {
     return (
-      <Screen scroll layout="center" footer={doneButton}>
+      <Screen key="refused" scroll layout="center" footer={doneButton}>
         <View style={styles.stack}>
           <SignInHead action={request.action} domain={request.domain} asking={false} tone="danger" />
           <ErrorBox message={t(`login.${phase}`, { domain: request.domain })} />
@@ -264,6 +264,7 @@ function LoginFlow({ destination }: { destination: string | undefined }): React.
 
   return (
     <Screen
+      key="asking"
       scroll
       layout="center"
       footer={footer(

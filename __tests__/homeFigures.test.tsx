@@ -859,6 +859,7 @@ describe('the page as drawn', () => {
     const label = tree.root.findAllByType(Text).find(node => node.props.children === i18n.t('home.balance'))!
     expect(flat(label)).toMatchObject({ textAlign: 'center', flexShrink: 1 })
     expect(tree.root.findAllByType(Txt).find(node => node.props.children === i18n.t('home.balance'))?.props.wholeWords).toBe(true)
+    expect(tree.root.findAllByType(Txt).find(node => node.props.children === i18n.t('home.balance'))?.props.unspacedWraps).toBe(true)
     let row = label.parent!
     while (flat(row).flexDirection !== 'row') {
       row = row.parent!
