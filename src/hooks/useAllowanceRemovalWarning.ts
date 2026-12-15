@@ -63,7 +63,7 @@ export function useAllowanceRemovalWarning(
       land(warning(t('allowance.remove.unchecked')))
     }, ALLOWANCE_SYNC_WAIT_MS)
     timers.current.add(timer)
-    const note = await allowanceRemovalNote(walletId)
+    const note = await allowanceRemovalNote(walletId, true)
     clearTimeout(timer)
     timers.current.delete(timer)
     land(note === null ? today : warning(warningBody(note, t)))

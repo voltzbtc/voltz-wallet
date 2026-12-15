@@ -1,6 +1,7 @@
 import RNFS from 'react-native-fs'
 import { SdkEvent_Tags, TokenAllowanceLimit, TokenAllowanceStatus } from '@breeztech/breez-sdk-spark-react-native'
 import { allowanceRemovalNote } from '../src/wallet/allowanceRemoval'
+import * as store from '../src/wallet/allowanceStore'
 import { noteAllowanceIntroSeen } from '../src/wallet/allowanceStore'
 import { allowanceLegIds, noteAllowanceLeg } from '../src/wallet/allowanceLegs'
 import { __setAllowancesLiveForTests, ALLOWANCE_TOKEN } from '../src/wallet/allowance'
@@ -342,6 +343,30 @@ describe('I15, only the session wallet', () => {
 
     expect(await noteOf('primary')).toBeNull()
     await expect(removeWalletById('primary', 'fp')).rejects.toBeInstanceOf(DecoySessionRefuses)
+    expect(account.builders).toEqual([])
+  })
+
+  // The warning reads the record once through allowanceRemovalAsks and passes `asked`; the session and the
+  // switch can still change before the note.
+  test('a note asked after the gate reads no record, and still answers nothing to the decoy session', async () => {
+    await noteAllowanceIntroSeen('primary')
+    account2({ list: [granted(TokenAllowanceStatus.Active)], balance: USDB_21 })
+    const read = jest.spyOn(store, 'allowanceStoreState')
+    setSession({ kind: 'decoy', wallet: 'primary' })
+
+    expect(await allowanceRemovalNote('primary', true)).toBeNull()
+    expect(read).not.toHaveBeenCalled()
+    expect(account.builders).toEqual([])
+  })
+
+  test('a note asked after the gate answers nothing with the switch off', async () => {
+    await noteAllowanceIntroSeen('primary')
+    account2({ list: [granted(TokenAllowanceStatus.Active)], balance: USDB_21 })
+    const read = jest.spyOn(store, 'allowanceStoreState')
+    __setAllowancesLiveForTests(false)
+
+    expect(await allowanceRemovalNote('primary', true)).toBeNull()
+    expect(read).not.toHaveBeenCalled()
     expect(account.builders).toEqual([])
   })
 })

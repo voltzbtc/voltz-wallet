@@ -308,6 +308,18 @@ describe.each(PATHS)('removing from %s', (_name, openRemoval) => {
     expect(handed()).toEqual(['pending', 'warning', 'today'])
   })
 
+  test('the record of the feature is read once per removal', async () => {
+    await noteAllowanceIntroSeen('primary')
+    account2({ list: [granted(TokenAllowanceStatus.Active)], balance: 0n })
+    await openedAndSynced()
+    const read = jest.spyOn(store, 'allowanceStoreState')
+
+    await openRemoval()
+
+    isWarning(i18n.t('allowance.remove.active'))
+    expect(read).toHaveBeenCalledTimes(1)
+  })
+
   test('an active authorization and a balance for charges, active first, the amount written as the app writes USDB', async () => {
     await noteAllowanceIntroSeen('primary')
     account2({ list: [granted(TokenAllowanceStatus.Active)], balance: USDB_21 })
