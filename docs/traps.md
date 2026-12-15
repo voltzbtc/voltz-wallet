@@ -103,7 +103,8 @@ inside it and never beside it. Its native view counts itself while it is attache
   boot and its lock do not, no secret is attached, the activity is in front, and the system agreed to
   keep the app out of the recents thumbnail. A missing view, a JS that never starts and a refused call
   all leave it secure.
-- **The recents thumbnail stays blank.** The launcher's swipe takes it before `onPause`, so the flag
+- **The stored recents thumbnail stays blank.** Right after the gesture the card is still the live window, so it
+  shows an ordinary screen as it is and a guarded one black. The launcher's swipe takes it before `onPause`, so the flag
   cannot be raised in time, and `setRecentsScreenshotEnabled(false)` (API 33) does it instead, or the
   hidden method it replaced, from API 26 to 32. Android 7 has neither, so its window is always secure.
   Every pause raises the flag as well, for a thumbnail taken with a translucent activity of another app
