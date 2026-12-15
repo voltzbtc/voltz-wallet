@@ -1550,6 +1550,21 @@ describe('bitcoin in its own units', () => {
       expect(tall.hintStyle.flex).toBeUndefined()
     })
 
+    // Kept across the change, the sentence would carry its height in the column as its width beside
+    // the chips (see Regroup). The two layouts are two component types, which mounts each afresh.
+    test('a size change that regroups the line mounts it again, and only then', async () => {
+      setScale(3.12)
+      const tree = await opened()
+      const boxOf = () => hostParent(hintOf(tree).findByType(Text))!
+      const stacked = boxOf()
+      await ReactTestRenderer.act(async () => setScale(1))
+      const beside = boxOf()
+      expect(line(tree).row).toBe(true)
+      expect(beside === stacked).toBe(false)
+      await ReactTestRenderer.act(async () => setScale(1.1))
+      expect(boxOf() === beside).toBe(true)
+    })
+
     test('stacked, Min and Max still spend the range the sentence shows', async () => {
       setScale(3.12)
       const tree = await opened()

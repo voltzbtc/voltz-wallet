@@ -1439,6 +1439,21 @@ describe('the actions at large text', () => {
     expect(send.props.singleLine).toBe(true)
     expect(StyleSheet.flatten(box.props.style).flexDirection).toBe('row')
   })
+
+  // A half kept across the change would keep its height in the column as its basis in the row (see
+  // Regroup).
+  test('are mounted again when a size change regroups them, and only then', async () => {
+    mockSparkWallet(17_920)
+    setScale(3.12)
+    const tree = await render()
+    const stacked = actions(tree).box
+    await ReactTestRenderer.act(async () => setScale(1))
+    const beside = actions(tree).box
+    expect(StyleSheet.flatten(beside.props.style).flexDirection).toBe('row')
+    expect(beside === stacked).toBe(false)
+    await ReactTestRenderer.act(async () => setScale(1.1))
+    expect(actions(tree).box === beside).toBe(true)
+  })
 })
 
 // On iOS a line box no taller than its font size cuts what rises above it: the top of Hindi vowel

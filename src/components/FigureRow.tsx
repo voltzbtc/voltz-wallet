@@ -1,5 +1,6 @@
 import React from 'react'
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native'
+import { Regroup } from './Regroup'
 import { Txt, type Role, type Tone } from './Txt'
 import { useSideBySide } from '../hooks/useSideBySide'
 import { dividerBottom, space } from '../theme'
@@ -72,10 +73,10 @@ export function FigureRow({
     </View>
   )
   return (
-    <View style={[sideBySide ? [styles.row, { alignItems: align }] : styles.stacked, hug && styles.noGrow, style]}>
+    <Regroup style={[sideBySide ? [styles.row, { alignItems: align }] : styles.stacked, hug && styles.noGrow, style]}>
       {figureFirst ? figureBox : labelBox}
       {figureFirst ? labelBox : figureBox}
-    </View>
+    </Regroup>
   )
 }
 

@@ -190,4 +190,19 @@ describe('the copy and share buttons', () => {
     expect(StyleSheet.flatten(copy.props.style).flex).toBe(1)
     expect(StyleSheet.flatten(share.props.style).flex).toBe(1)
   })
+
+  // A half kept across the change would keep its height in the column as its basis in the row, and two
+  // labels of different heights would then split the row unevenly (see Regroup).
+  test('are mounted again when a size change regroups them, and only then', async () => {
+    jest.mocked(sparkGetIdentityPubkey).mockResolvedValue(KEY_A)
+    setScale(3.1)
+    await render()
+    const stacked = pair()
+    setScale(1)
+    const beside = pair()
+    expect([beside.copy === stacked.copy, beside.share === stacked.share]).toEqual([false, false])
+    setScale(1.1)
+    const still = pair()
+    expect([still.copy === beside.copy, still.share === beside.share]).toEqual([true, true])
+  })
 })

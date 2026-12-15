@@ -2,6 +2,7 @@ import React from 'react'
 import { View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { Card } from './Card'
+import { Regroup } from './Regroup'
 import { Skeleton } from './Skeleton'
 import { TabIcon } from './TabIcon'
 import { Touch } from './Touch'
@@ -39,7 +40,7 @@ export function AllowanceBalanceCard({ card, onActivity, onRetry, onAdd, onMoveB
   const sideBySide = useSideBySide()
   return (
     <Card gap="sm">
-      <View style={sideBySide ? styles.head : styles.headStacked}>
+      <Regroup style={sideBySide ? styles.head : styles.headStacked}>
         <Txt role="caption" tone="muted" style={sideBySide && styles.title}>
           {t('allowance.balance.title')}
         </Txt>
@@ -51,7 +52,7 @@ export function AllowanceBalanceCard({ card, onActivity, onRetry, onAdd, onMoveB
             </Txt>
           </View>
         </Touch>
-      </View>
+      </Regroup>
       {card.show === 'loading' ? (
         <Skeleton width="45%" height={28} />
       ) : card.show === 'figure' ? (
@@ -77,12 +78,12 @@ export function AllowanceBalanceCard({ card, onActivity, onRetry, onAdd, onMoveB
         </View>
       )}
       {(onAdd || onMoveBack) && (
-        <View style={[styles.actions, !sideBySide && styles.actionsStacked]}>
+        <Regroup style={[styles.actions, !sideBySide && styles.actionsStacked]}>
           {onAdd && <GradientButton label={t('allowance.balance.add')} variant="secondary" onPress={onAdd} />}
           {onMoveBack && (
             <GradientButton label={t('allowance.balance.moveBack')} variant="secondary" onPress={onMoveBack} />
           )}
-        </View>
+        </Regroup>
       )}
     </Card>
   )

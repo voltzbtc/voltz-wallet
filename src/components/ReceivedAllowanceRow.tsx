@@ -6,6 +6,7 @@ import { Txt } from './Txt'
 import { TabIcon } from './TabIcon'
 import { Notice } from './Notice'
 import { GradientButton } from './GradientButton'
+import { Regroup } from './Regroup'
 import { alpha, dividerBottom, radius, space } from '../theme'
 import { makeStyles, useColors } from '../hooks/useTheme'
 import { useSideBySide } from '../hooks/useSideBySide'
@@ -55,7 +56,7 @@ export function ReceivedAllowanceRow({ view, name, until, divider, chargeable, o
   const left = remaining === null ? unlimited : usdbFigure(remaining)
   return (
     <View style={[styles.pair, divider && styles.divider]}>
-      <View style={sideBySide ? styles.row : styles.stacked}>
+      <Regroup style={sideBySide ? styles.row : styles.stacked}>
         <View style={sideBySide ? styles.text : styles.textStacked}>
           <Txt role="bodyBold" lines={1}>
             {name}
@@ -92,7 +93,7 @@ export function ReceivedAllowanceRow({ view, name, until, divider, chargeable, o
             <Txt role="label">{t('allowance.charge.button')}</Txt>
           </View>
         </Touch>
-      </View>
+      </Regroup>
       {block && (
         <View style={styles.block}>
           <Notice>

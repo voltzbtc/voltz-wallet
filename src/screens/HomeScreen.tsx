@@ -83,6 +83,7 @@ import { CrossFade } from '../components/CrossFade'
 import { PriceStrip } from '../components/PriceStrip'
 import { Reenter } from '../components/Reenter'
 import { Screen } from '../components/Screen'
+import { Regroup } from '../components/Regroup'
 import { Row } from '../components/Row'
 import { Touch } from '../components/Touch'
 import { makeStyles, useColors } from '../hooks/useTheme'
@@ -1192,7 +1193,7 @@ export function HomeScreen(): React.JSX.Element {
       {/* Side by side the two halves hold their labels on one line; at the larger text sizes they
           stack, each across the screen, with the scan below them, so no label breaks in a word. */}
       {state.status !== 'error' && (
-        <View style={[styles.actions, !sideBySide && styles.actionsStacked]}>
+        <Regroup style={[styles.actions, !sideBySide && styles.actionsStacked]}>
           <View style={sideBySide && styles.pill}>
             <GradientButton
               label={t('home.send')}
@@ -1215,7 +1216,7 @@ export function HomeScreen(): React.JSX.Element {
             />
           </View>
           {!sideBySide && scan}
-        </View>
+        </Regroup>
       )}
 
       {state.status === 'loading' && (

@@ -102,6 +102,19 @@ describe('FigureRow at a large text size', () => {
     setScale(3.12)
     expect(boxes(tree).row.flexDirection).toBe('column')
   })
+
+  it('is mounted again when it regroups, and only then', () => {
+    const tree = render(row())
+    const rowOf = () => hostParent(hostParent(figuresIn(tree.root)[0])!)!
+    const beside = rowOf()
+    ReactTestRenderer.act(() => tree.update(row({ cap: '70%' })))
+    expect(rowOf() === beside).toBe(true)
+    setScale(3.12)
+    const stacked = rowOf()
+    expect(stacked === beside).toBe(false)
+    setScale(start.fontScale)
+    expect(rowOf() === stacked).toBe(false)
+  })
 })
 
 describe('FigureRow beside an icon', () => {

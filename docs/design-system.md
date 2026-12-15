@@ -235,6 +235,9 @@ and 2 times on Android, and every screen is checked at both.
   its label wraps, so the control drops under it instead of leaving the screen. A row with a control
   beside its text (the received allowance's Cobrar, the balance card's link and actions) stacks the
   control under the text below the same width, across the row, so the text keeps the whole width.
+  A group that regroups is drawn with `Regroup` (`components/Regroup.tsx`), which mounts it again on
+  each side, since a view kept across a live size change carries its height in the column as its
+  width in the row and pushes the control off the screen.
 - **A footer answer never pushes the action.** Every ErrorBox or Notice above a footer's action sits
   in `FooterAnswer`, which grows with its answer up to a third of the window and scrolls inside past
   it, so the action stays on screen and in the accessibility tree. `footerAnswerSource.test.ts`

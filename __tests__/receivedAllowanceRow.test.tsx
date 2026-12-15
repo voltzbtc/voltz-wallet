@@ -18,21 +18,23 @@ function setScale(fontScale: number): void {
 
 afterEach(() => ReactTestRenderer.act(() => Dimensions.set({ window: start, screen: start })))
 
+const row = (chargeable: boolean, onCharge = jest.fn()) => (
+  <ReceivedAllowanceRow
+    view={viewOf()}
+    name="Marina"
+    until="13/01/2027"
+    divider={false}
+    chargeable={chargeable}
+    onCharge={onCharge}
+    block={null}
+    outcome={null}
+  />
+)
+
 function render(chargeable: boolean, onCharge = jest.fn()): ReactTestRenderer.ReactTestRenderer {
   let root!: ReactTestRenderer.ReactTestRenderer
   ReactTestRenderer.act(() => {
-    root = ReactTestRenderer.create(
-      <ReceivedAllowanceRow
-        view={viewOf()}
-        name="Marina"
-        until="13/01/2027"
-        divider={false}
-        chargeable={chargeable}
-        onCharge={onCharge}
-        block={null}
-        outcome={null}
-      />,
-    )
+    root = ReactTestRenderer.create(row(chargeable, onCharge))
   })
   return root
 }
@@ -76,4 +78,28 @@ test.each([1, 3.1])('at a font scale of %s a row that cannot charge keeps its ch
   expect(chip.props.disabled).toBe(true)
   expect(chip.props.state).toEqual({ disabled: true })
   expect(chip.props.role).toBe('button')
+})
+
+// Kept across the change, the text's box would carry the height it had in the column as its width in
+// the row, 595pt of a 402pt window, with Cobrar past the edge (see Regroup).
+test('a text size changed with the list open lays the row out on views mounted for it', () => {
+  setScale(3.1)
+  const root = render(true)
+  const stacked = holderOf(root)
+  setScale(1)
+  const beside = holderOf(root)
+  expect(StyleSheet.flatten(beside.props.style).flexDirection).toBe('row')
+  expect(beside === stacked).toBe(false)
+  setScale(3.1)
+  expect(holderOf(root) === beside).toBe(false)
+})
+
+test('a row that stays on one side of the regroup keeps its views', () => {
+  setScale(1)
+  const root = render(true)
+  const beside = holderOf(root)
+  ReactTestRenderer.act(() => root.update(row(false)))
+  expect(holderOf(root) === beside).toBe(true)
+  setScale(1.1)
+  expect(holderOf(root) === beside).toBe(true)
 })

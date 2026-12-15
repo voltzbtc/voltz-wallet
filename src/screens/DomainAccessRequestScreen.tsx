@@ -10,6 +10,7 @@ import { TabIcon } from '../components/TabIcon'
 import { font, qrFrame, radius, rhythm, space, tracking } from '../theme'
 import { Screen } from '../components/Screen'
 import { Card } from '../components/Card'
+import { Regroup } from '../components/Regroup'
 import { ErrorBox } from '../components/ErrorBox'
 import { Txt } from '../components/Txt'
 import { GradientButton } from '../components/GradientButton'
@@ -115,7 +116,7 @@ export function DomainAccessRequestScreen(): React.JSX.Element {
       {/* Side by side each button has half the row, which at the larger text sizes breaks a label
           such as "Schlüssel kopieren" inside a word, so there they stack, each across the screen. */}
       {pubkey !== null && (
-        <View style={[styles.actions, !sideBySide && styles.actionsStacked]}>
+        <Regroup style={[styles.actions, !sideBySide && styles.actionsStacked]}>
           <View style={sideBySide ? styles.actionHalf : styles.actionFull}>
             <GradientButton
               variant="secondary"
@@ -135,7 +136,7 @@ export function DomainAccessRequestScreen(): React.JSX.Element {
               onPress={() => Share.share({ message: walletKeyUri(pubkey) }).catch(() => undefined)}
             />
           </View>
-        </View>
+        </Regroup>
       )}
     </Screen>
   )

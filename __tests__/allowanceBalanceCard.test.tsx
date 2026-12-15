@@ -63,3 +63,21 @@ test('at the default text size the link and the actions stay side by side', () =
   expect(direction(link)).toBe('row')
   expect(direction(root.root.findAllByType(GradientButton)[0])).toBe('row')
 })
+
+// Yoga keeps the basis a view got in the column when the same view takes `flex: 1` in the row, so
+// both groups are mounted for the side they draw (see Regroup).
+test('a size changed with the card open lays the link and the actions out on views mounted for it', () => {
+  setScale(3.1)
+  const root = render()
+  const groups = () => [
+    holderOf(root.root.findAll(node => node.type === Touch && node.props.role === 'button')[0]),
+    holderOf(root.root.findAllByType(GradientButton)[0]),
+  ]
+  const stacked = groups()
+  setScale(1)
+  const beside = groups()
+  expect(beside.map((group, i) => group === stacked[i])).toEqual([false, false])
+  // Control: on one side of the regroup nothing is mounted again.
+  setScale(1.1)
+  expect(groups().map((group, i) => group === beside[i])).toEqual([true, true])
+})
