@@ -29,6 +29,7 @@ const method = (path: string, signature: string): string => {
   }
   return text.slice(at + signature.length, text.indexOf('\n  }', at))
 }
+const flat = (text: string): string => text.replace(/\s+/g, ' ').trim()
 const code = native('MainActivity.kt')
 const onCreate = /override fun onCreate\(savedInstanceState: Bundle\?\) \{([\s\S]*?)\n {2}\}/.exec(code)?.[1]
 const SECURE = 'privacy/SecureWindow.kt'
@@ -49,8 +50,14 @@ test('the activity window starts secure, before it is created', () => {
   expect(method(SECURE, 'fun onCreate(created: Activity) {')).toMatch(
     /activity = created\s*away = true\s*secure\(created\.window\)/,
   )
-  expect(method(SECURE, 'private fun secure(window: Window) {')).toMatch(
-    /window\.addFlags\(WindowManager\.LayoutParams\.FLAG_SECURE\)/,
+  // Whole, since a condition turned around here would leave every other rule standing over a window that
+  // is never secure.
+  expect(flat(method(SECURE, 'private fun secure(window: Window) {'))).toBe(
+    'if (!isSecure(window)) { window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) ' +
+      'if (window === activity?.window) { sentAt = null main.removeCallbacks(sent) main.post(sent) } }',
+  )
+  expect(flat(native(SECURE))).toContain(
+    'fun isSecure(window: Window): Boolean = (window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE) != 0',
   )
 })
 
@@ -86,10 +93,28 @@ test('a change closes the window at once and opens it only after the hold', () =
   const settle = method(SECURE, 'private fun settle() {')
   expect(settle).toMatch(/^\s*main\.removeCallbacks\(release\)/)
   expect(settle).toMatch(/if \(!mayOpen\(window\)\) \{\s*shown\.forEach\(::secure\)\s*\} else if \(shown\.any\(::isSecure\)\) \{\s*main\.postDelayed\(release, RELEASE_HOLD_MS\)/)
-  for (const call of ['secretAttached', 'secretDetached', 'ordinaryAttached', 'ordinaryDetached']) {
-    expect([call, method(SECURE, `fun ${call}(view: View) {`)]).toEqual([call, expect.stringMatching(/\n {4}settle\(\)$/)])
-  }
-  expect(method(SECURE, 'fun onPause() {')).toMatch(/away = true\s*settle\(\)/)
+  const bodies = ['secretAttached', 'secretDetached', 'ordinaryAttached', 'ordinaryDetached'].map(call =>
+    flat(method(SECURE, `fun ${call}(view: View) {`)),
+  )
+  expect(bodies).toEqual([
+    'secrets.add(view) settle()',
+    'secrets.remove(view) settle()',
+    'ordinary.add(view) settle()',
+    'ordinary.remove(view) settle()',
+  ])
+  expect(flat(method(SECURE, 'fun onPause() {'))).toBe('away = true settle()')
+  expect(flat(method(SECURE, 'fun onPostResume() {'))).toBe('away = false settle()')
+  // Nothing else empties or replaces the sets, so a secret still attached is always counted.
+  expect(native(SECURE).match(/\b(?:secrets|ordinary|modals)\.(?!isEmpty|any|filter)\w+/g)!.sort()).toEqual([
+    'modals.add',
+    'modals.remove',
+    'ordinary.add',
+    'ordinary.remove',
+    'secrets.add',
+    'secrets.remove',
+  ])
+  expect(native(SECURE)).toMatch(/private val secrets = mutableSetOf<View>\(\)\n/)
+  expect(Number(/RELEASE_HOLD_MS = (\d+)L/.exec(native(SECURE))?.[1])).toBeGreaterThanOrEqual(300)
 })
 
 // A leave from inside the app's own activity raises no cover, and the launcher may have the thumbnail
@@ -118,6 +143,7 @@ test('a Modal window opens and closes to screenshots with the activity window', 
     /onExtraWindowCreate\(window: Window\) \{\s*modals\.add\(window\)\s*settle\(\)\s*\}\s*override fun onExtraWindowDestroy\(window: Window\) \{\s*modals\.remove\(window\)\s*\}/,
   )
   expect(method(SECURE, 'private fun settle() {')).toMatch(/val shown = modals\.filter\(::isUp\) \+ window\n/)
+  expect(secure).toMatch(/fun isUp\(window: Window\): Boolean = window\.peekDecorView\(\)\?\.parent != null\n/)
 })
 
 // The views count themselves by being attached, and a secret that arrives in an open window is not
@@ -132,9 +158,15 @@ test('the secret view counts itself on attach and draws nothing in a window that
   )
   expect(ordinary).toMatch(/onAttachedToWindow\(\) \{\s*super\.onAttachedToWindow\(\)\s*SecureWindow\.ordinaryAttached\(this\)/)
   expect(ordinary).toMatch(/onDetachedFromWindow\(\) \{\s*super\.onDetachedFromWindow\(\)\s*SecureWindow\.ordinaryDetached\(this\)/)
-  expect(method(SECURE, 'fun untilDrawable(): Long {')).toMatch(
-    /val window = activity\?\.window \?: return SETTLE_MS\s*return if \(isSecure\(window\)\) securedAt \+ SETTLE_MS - SystemClock\.uptimeMillis\(\) else SETTLE_MS/,
+  // The wait counts from the traversal that sends the flag. Until that one ran, a secret waits whole.
+  expect(flat(method(SECURE, 'fun untilDrawable(): Long {'))).toBe(
+    'val window = activity?.window ?: return SETTLE_MS val at = sentAt ' +
+      'return if (at != null && isSecure(window)) at + SETTLE_MS - SystemClock.uptimeMillis() else SETTLE_MS',
   )
+  expect(native(SECURE)).toMatch(/private var sentAt: Long\? = null\n/)
+  expect(native(SECURE)).toMatch(/private val sent = Runnable \{ sentAt = SystemClock\.uptimeMillis\(\) \}\n/)
+  expect(native(SECURE).match(/sentAt =/g)).toHaveLength(2)
+  expect(Number(/SETTLE_MS = (\d+)L/.exec(native(SECURE))?.[1])).toBeGreaterThanOrEqual(100)
 })
 
 // One call registers both views and the watch over the Modal windows, so a build without the guard has

@@ -29,12 +29,13 @@ const WORDS = 'abandon abandon abandon abandon abandon abandon abandon abandon a
 // What a module writes in its JSX when it draws or takes a secret: the word grid, the passphrase
 // field, a secure field, the PIN pad's keys, and a word or a passphrase as the text of an element.
 const DRAWS =
-  /<SeedWordGrid\b|<PassphraseField\b|<PadKey\b|\bsecureTextEntry\b|>\s*\{\s*(?:word|mnemonic|phrase|seed|passphrase|pass|pin|entered)\b[^{}]*\}\s*</g
+  /<SeedWordGrid\b|<PassphraseField\b|<PadKey\b|\bsecureTextEntry\b|>\s*\{\s*(?:w|words?|mnemonic|phrase|seed|passphrase|pass|pin|entered)\b[^{}]*\}\s*</g
 // What says that a module holds one even when it draws it some other way: the hook that withholds
 // words on iOS, and the rolls a phrase is made from.
 const HOLDS = /\buseScreenCapture\(|\bmnemonicFromDiceRolls\(/
-// The amount keypad draws the same keys and types an amount.
-const NOT_SECRET = ['src/components/AmountKeypad']
+// The amount keypad draws the same keys and types an amount, and the notice of a payment calls its own
+// sentence `words`.
+const NOT_SECRET = ['src/components/AmountKeypad', 'src/components/ReceivedOverlay']
 
 type Sources = ReadonlyMap<string, string>
 const strip = (text: string): string => text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')
@@ -51,45 +52,57 @@ const app: Sources = new Map(
   [join(ROOT, 'App.tsx'), ...listed(join(ROOT, 'src'))].map(path => [moduleOf(path), strip(readFileSync(path, 'utf8'))]),
 )
 
-const importsOf = (sources: Sources, module: string): string[] =>
-  [...sources.get(module)!.matchAll(/from '(\.{1,2}\/[^']+)'/g)]
-    .map(match => moduleOf(resolve(ROOT, dirname(module), match[1])))
-    .filter(found => sources.has(found))
+// The names a module takes from each module it imports.
+const importsOf = (sources: Sources, module: string): { from: string; names: string[] }[] =>
+  [...sources.get(module)!.matchAll(/import ([^;'"]*?) from '(\.{1,2}\/[^']+)'/g)]
+    .map(match => ({
+      from: moduleOf(resolve(ROOT, dirname(module), match[2])),
+      names: match[1].replace(/\btype\b|[{}]/g, ' ').split(',').map(name => name.trim().split(/\s+as\s+/).pop()!).filter(Boolean),
+    }))
+    .filter(({ from }) => sources.has(from))
 const inside = (text: string): [number, number][] =>
   [...text.matchAll(/<SecretScreen>/g)].map(match => [match.index, text.indexOf('</SecretScreen>', match.index)])
 
-// Every way a secret could reach the screen outside the guard. A component that draws one unguarded
-// hands the duty to whatever imports it, up to the first module that guards it; a screen, the navigator
-// or the app reached on the way has drawn it in the open.
+// Every way a secret could reach the screen outside the guard. A component that draws one unguarded, or
+// uses another that does, hands the duty to whatever imports it; a screen, the navigator or the app that
+// has no guard, or uses such a component beside its guard, has drawn it in the open.
 function exposed(sources: Sources): string[] {
-  const draws = [...sources.keys()].filter(
-    module => !NOT_SECRET.includes(module) && (sources.get(module)!.search(DRAWS) >= 0 || HOLDS.test(sources.get(module)!)),
-  )
-  const found = new Set<string>()
-  const seen = new Set<string>()
-  const queue = [...draws]
-  for (let module = queue.pop(); module !== undefined; module = queue.pop()) {
-    if (seen.has(module)) {
-      continue
-    }
-    seen.add(module)
-    const text = sources.get(module)!
-    const guards = inside(text)
-    if (guards.length > 0) {
-      for (const { index } of text.matchAll(DRAWS)) {
-        if (!guards.some(([from, to]) => from < index && index < to)) {
-          found.add(`${module} draws a secret beside its guard`)
-        }
+  const imports = new Map([...sources.keys()].map(module => [module, importsOf(sources, module)]))
+  const guards = new Map([...sources].map(([module, text]) => [module, inside(text)]))
+  const unguarded = new Set<string>()
+  const holds = (module: string): boolean =>
+    !NOT_SECRET.includes(module) &&
+    (sources.get(module)!.search(DRAWS) >= 0 ||
+      HOLDS.test(sources.get(module)!) ||
+      imports.get(module)!.some(({ from }) => unguarded.has(from)))
+  for (let size = -1; size !== unguarded.size; ) {
+    size = unguarded.size
+    for (const module of sources.keys()) {
+      if (module.startsWith('src/components/') && guards.get(module)!.length === 0 && holds(module)) {
+        unguarded.add(module)
       }
-      continue
     }
-    if (!module.startsWith('src/components/')) {
-      found.add(`${module} has no guard`)
-      continue
-    }
-    queue.push(...[...sources.keys()].filter(other => importsOf(sources, other).includes(module)))
   }
-  return [...found].sort()
+  const found: string[] = []
+  for (const [module, text] of sources) {
+    if (unguarded.has(module) || !holds(module)) {
+      continue
+    }
+    const around = guards.get(module)!
+    if (around.length === 0) {
+      found.push(`${module} has no guard`)
+      continue
+    }
+    const names = imports.get(module)!.filter(({ from }) => unguarded.has(from)).flatMap(({ names: taken }) => taken)
+    const uses = [
+      ...text.matchAll(DRAWS),
+      ...names.flatMap(name => [...text.matchAll(new RegExp(`<${name}\\b`, 'g'))]),
+    ]
+    if (uses.some(({ index }) => !around.some(([from, to]) => from < index && index < to))) {
+      found.push(`${module} draws a secret beside its guard`)
+    }
+  }
+  return found.sort()
 }
 
 const planted = (module: string, text: string): string[] => exposed(new Map([...app, [module, text]]))
@@ -118,6 +131,8 @@ describe('every module that draws a secret is guarded on Android', () => {
     ['a secure field', `<Field value={value} secureTextEntry />`],
     ['a PIN pad of its own', `<PadKey label="1" onPress={press} />`],
     ['a word as text', `<Txt role="body">\n  {word}\n</Txt>`],
+    ['every word as text', `<Txt role="body">{words.join(' ')}</Txt>`],
+    ['a word out of a map', `{words.map(w => <Txt key={w}>{w}</Txt>)}`],
     ['words behind the iOS capture hook', `<Custom />{useScreenCapture(true)}`],
   ])('a new screen that draws %s without the guard is found', (_, jsx) => {
     const screen = 'src/screens/PlantedScreen'
@@ -141,10 +156,24 @@ describe('every module that draws a secret is guarded on Android', () => {
     expect(exposed(sources)).toEqual(['src/screens/PlantedScreen has no guard'])
   })
 
-  test('the amount keypad takes no PIN, so it needs none', () => {
+  test('a component that draws a secret is found in a branch beside the guard', () => {
+    const screen = (body: string) =>
+      new Map([
+        ...app,
+        ['src/components/PlantedWords', 'return <Txt>{word}</Txt>'] as const,
+        ['src/screens/PlantedScreen', `import { PlantedWords } from '../components/PlantedWords'\n${body}`] as const,
+      ])
+    expect(exposed(screen('if (a) return <PlantedWords />\nreturn <SecretScreen><Screen /></SecretScreen>'))).toEqual([
+      'src/screens/PlantedScreen draws a secret beside its guard',
+    ])
+    expect(exposed(screen('return <SecretScreen><PlantedWords /></SecretScreen>'))).toEqual([])
+  })
+
+  test('what is left out of the list still looks like a secret and reads none', () => {
     for (const module of NOT_SECRET) {
-      expect(app.get(module)).toMatch(/<PadKey\b/)
-      expect(app.get(module)).not.toMatch(/wallet\/(pin|decoy|seed|wordsGuard)'/)
+      expect([module, app.get(module)!.search(DRAWS) >= 0]).toEqual([module, true])
+      expect(app.get(module)).not.toMatch(/wallet\/(pin|decoy|seed|wordsGuard|passkey)'/)
+      expect(app.get(module)).not.toMatch(HOLDS)
     }
   })
 })

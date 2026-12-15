@@ -37,7 +37,7 @@ internal object SecureWindow {
 
   // From Android 14 the attributes cross to the window manager in a one-way call (ViewRootImpl's
   // relayoutAsync), so the first frame of a secret could be presented just before the flag holds. A
-  // secret that arrives in an open window is drawn only once the flag has been set this long, about six
+  // secret that arrives in an open window is drawn only once the flag was sent this long ago, about six
   // frames at 60 Hz. Nothing answers that the flag holds, so the wait is a time and not a signal.
   private const val SETTLE_MS = 100L
 
@@ -45,10 +45,15 @@ internal object SecureWindow {
   private var activity: Activity? = null
   private var recentsBlank = false
   private var away = true
-  private var securedAt = 0L
+  // When the flag of the activity's window left for the window manager, null until it has.
+  private var sentAt: Long? = null
   private val secrets = mutableSetOf<View>()
   private val ordinary = mutableSetOf<View>()
   private val modals = mutableSetOf<Window>()
+  // Setting the flag only schedules the traversal that sends it, and a main thread busy in between would
+  // spend the whole wait before the flag left. The scheduled traversal holds back every message posted
+  // after it (the sync barrier of ViewRootImpl.scheduleTraversals), so this one runs once it is sent.
+  private val sent = Runnable { sentAt = SystemClock.uptimeMillis() }
   private val release = Runnable {
     val window = activity?.window
     if (window != null && mayOpen(window)) {
@@ -121,10 +126,11 @@ internal object SecureWindow {
     settle()
   }
 
-  // How long a secret still waits to be drawn, zero once the window is known to hold it.
+  // How long a secret still waits to be drawn, zero or less once the window is taken to hold the flag.
   fun untilDrawable(): Long {
     val window = activity?.window ?: return SETTLE_MS
-    return if (isSecure(window)) securedAt + SETTLE_MS - SystemClock.uptimeMillis() else SETTLE_MS
+    val at = sentAt
+    return if (at != null && isSecure(window)) at + SETTLE_MS - SystemClock.uptimeMillis() else SETTLE_MS
   }
 
   // Closing is at once; opening waits, and every change starts the wait again.
@@ -154,7 +160,9 @@ internal object SecureWindow {
     if (!isSecure(window)) {
       window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
       if (window === activity?.window) {
-        securedAt = SystemClock.uptimeMillis()
+        sentAt = null
+        main.removeCallbacks(sent)
+        main.post(sent)
       }
     }
   }
