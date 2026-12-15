@@ -29,6 +29,7 @@ import {
   allowanceErrorKey,
   balanceCard,
   shortAddress,
+  updatedNotices,
   usageNotices,
   type AllowanceView,
   type BalanceCard,
@@ -94,8 +95,11 @@ export function AllowancesScreen(): React.JSX.Element {
   const [introDone, setIntroDone] = useState(false)
   const [card, setCard] = useState<Exclude<BalanceCard, { show: 'keep' }>>(STARTING)
   const [list, setList] = useState<ListState>({ phase: 'loading' })
-  // Computed from the first complete list of this opening, and shown for the rest of it.
+  // What each authorization used since the last look, kept for the rest of this opening.
   const [notices, setNotices] = useState<UsageNotice[] | null>(null)
+  // The seen amounts this opening's notices count from: the saved ones as the first complete list found
+  // them, and the first amount of an authorization first seen in this opening.
+  const baseline = useRef<Map<string, bigint> | null>(null)
   const alive = useRef(true)
   const listSeq = useRef(0)
   const balanceSeq = useRef(0)
@@ -188,15 +192,16 @@ export function AllowancesScreen(): React.JSX.Element {
             return
           }
           setList({ phase: 'read', allowances: granted.allowances })
-          setNotices(prev => {
-            if (prev !== null) {
-              return prev
+          const read = storeRef.current
+          const seen = (baseline.current ??= new Map(read?.kind === 'present' ? read.record.spentSeen : []))
+          for (const view of granted.allowances) {
+            if (!seen.has(view.id)) {
+              seen.set(view.id, view.spentAmount)
             }
-            const read = storeRef.current
-            return read?.kind === 'present'
-              ? usageNotices(granted.allowances, read.record.spentSeen, read.record.names)
-              : []
-          })
+          }
+          const fresh = usageNotices(granted.allowances, seen, read?.kind === 'present' ? read.record.names : new Map())
+          setNotices(prev => updatedNotices(prev ?? [], fresh))
+          // Saved by the effect below, after the notices above are drawn with what it saves (R-I5).
           setToNoteSeen(granted.allowances)
           noteGrantedList(wallet, granted, startedAt).catch(() => {})
         },

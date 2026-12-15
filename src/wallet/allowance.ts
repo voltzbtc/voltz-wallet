@@ -665,6 +665,21 @@ export function usageNotices(
   })
 }
 
+/**
+ * The notices after a reread of the list within one opening: each keeps the amount it showed unless the
+ * reread saw more used, and one the reread adds joins the end. A notice never shrinks or goes away
+ * within the opening, since it is what the amount saved as seen was shown by.
+ */
+export function updatedNotices(shown: readonly UsageNotice[], fresh: readonly UsageNotice[]): UsageNotice[] {
+  const byId = new Map(fresh.map(notice => [notice.id, notice]))
+  const kept = shown.map(notice => {
+    const next = byId.get(notice.id)
+    return next !== undefined && next.amount > notice.amount ? next : notice
+  })
+  const added = fresh.filter(notice => !shown.some(old => old.id === notice.id))
+  return [...kept, ...added]
+}
+
 // What account 2's own sync lets its figures claim, as sparkAllowanceSync answers it.
 export type AllowanceSyncState = { state: 'synced' | 'waiting' | 'stale'; lastSyncedAt: number | null }
 

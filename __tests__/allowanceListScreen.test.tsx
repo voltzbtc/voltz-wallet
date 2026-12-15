@@ -18,6 +18,7 @@ import {
   readAllowanceStore,
   setAllowanceName,
 } from '../src/wallet/allowanceStore'
+import * as allowanceStore from '../src/wallet/allowanceStore'
 import type { AllowanceSync } from '../src/wallet/spark'
 import type { AllowanceBalance, AllowanceView } from '../src/wallet/allowance'
 import { pressText, settle, texts, USDB, viewOf } from './support/allowanceScreens'
@@ -178,6 +179,61 @@ describe('the used notice', () => {
     await tell('synced')
     expect(list.mock.calls.length).toBeGreaterThanOrEqual(3)
     expect(noticed()).toBe(true)
+  })
+
+  // R-I5. A reread within the opening that sees more used updates the notice on screen first, and only
+  // then saves the amount as seen, so a saved amount is always one a notice showed.
+  test('a reread that sees more used updates the notice, and saves the amount only once it shows', async () => {
+    await seenIntro()
+    await setAllowanceName('wallet-a', 'allowance-1', 'Gym')
+    await noteSpentSeen('wallet-a', [{ id: 'allowance-1', spentAmount: USDB(1) }])
+    granted = [viewOf({ spentAmount: USDB(2.1) })]
+    const tree = await open()
+    const notice = () => texts(tree).filter(text => text.startsWith('Gym used'))
+    expect(notice()).toEqual([expect.stringMatching(/^Gym used 1\.10 USDB of the limit/)])
+
+    const saved: { amount: bigint | undefined; shown: string[] }[] = []
+    const real = jest.requireActual('../src/wallet/allowanceStore').noteSpentSeen as typeof noteSpentSeen
+    const spy = jest.spyOn(allowanceStore, 'noteSpentSeen').mockImplementation(async (wallet, views) => {
+      saved.push({ amount: views.find(view => view.id === 'allowance-1')?.spentAmount, shown: notice() })
+      return real(wallet, views)
+    })
+    try {
+      granted = [viewOf({ spentAmount: USDB(3) })]
+      await tell('synced')
+      expect(notice()).toEqual([expect.stringMatching(/^Gym used 2\.00 USDB of the limit/)])
+      const read = await readAllowanceStore('wallet-a')
+      expect(read.kind === 'present' && read.record.spentSeen.get('allowance-1')).toBe(USDB(3))
+      const of3 = saved.filter(entry => entry.amount === USDB(3))
+      expect(of3.length).toBeGreaterThan(0)
+      for (const entry of of3) {
+        expect(entry.shown).toEqual([expect.stringMatching(/^Gym used 2\.00 USDB of the limit/)])
+      }
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
+  test('an authorization first seen in this opening notes the use that follows within it', async () => {
+    await seenIntro()
+    granted = [viewOf({ spentAmount: USDB(2.1) })]
+    const tree = await open()
+    const used = () => texts(tree).filter(text => text.includes('since you last looked'))
+    expect(used()).toEqual([])
+    granted = [viewOf({ spentAmount: USDB(3.1) })]
+    await tell('synced')
+    expect(used()).toEqual([expect.stringContaining('used 1.00 USDB of the limit')])
+  })
+
+  test('a notice keeps what it showed when a reread sees no more used', async () => {
+    await seenIntro()
+    await noteSpentSeen('wallet-a', [{ id: 'allowance-1', spentAmount: USDB(1) }])
+    granted = [viewOf({ spentAmount: USDB(2.1) })]
+    const tree = await open()
+    await tell('synced')
+    expect(texts(tree).filter(text => text.includes('since you last looked'))).toEqual([
+      expect.stringContaining('used 1.10 USDB of the limit'),
+    ])
   })
 
   test('a first look at an authorization notes no use', async () => {

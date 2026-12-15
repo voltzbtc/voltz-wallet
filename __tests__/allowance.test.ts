@@ -36,6 +36,7 @@ import {
   reviewLineKey,
   statusKey,
   streetSpendOf,
+  updatedNotices,
   usageNotices,
   type Account2Answer,
   type AllowanceBalance,
@@ -43,6 +44,7 @@ import {
   type ListRead,
   type PullAnswer,
   type PullCall,
+  type UsageNotice,
 } from '../src/wallet/allowance'
 import {
   AllowanceIdentityMismatch,
@@ -361,6 +363,24 @@ describe('a cancel is cancelled only when a list read after the revoke says Revo
   test('a revoke with no answer is not confirmed, whatever a list says (I2)', () => {
     expect(cancelState({ phase: 'unanswered' }, [])).toBe('notConfirmed')
     expect(cancelState({ phase: 'unanswered' }, [read(AT + 1, 'revoked'), read(AT + 2, 'revoked')])).toBe('notConfirmed')
+  })
+})
+
+describe('the notices after a reread', () => {
+  const notice = (id: string, amount: bigint): UsageNotice => ({ id, name: id, amount })
+
+  // R-I5. A notice moves only up, so the amount saved after it is one it showed.
+  test('each keeps what it showed unless the reread saw more, and a new one joins the end', () => {
+    expect(updatedNotices([], [notice('a', 2n)])).toEqual([notice('a', 2n)])
+    expect(updatedNotices([notice('a', 2n)], [notice('a', 3n)])).toEqual([notice('a', 3n)])
+    expect(updatedNotices([notice('a', 2n)], [notice('a', 2n)])).toEqual([notice('a', 2n)])
+    expect(updatedNotices([notice('a', 2n)], [notice('a', 1n)])).toEqual([notice('a', 2n)])
+    expect(updatedNotices([notice('a', 2n)], [])).toEqual([notice('a', 2n)])
+    expect(updatedNotices([notice('a', 2n), notice('b', 1n)], [notice('c', 5n), notice('b', 4n)])).toEqual([
+      notice('a', 2n),
+      notice('b', 4n),
+      notice('c', 5n),
+    ])
   })
 })
 
