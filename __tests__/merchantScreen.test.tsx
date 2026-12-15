@@ -680,6 +680,23 @@ describe('time and the connection (I7)', () => {
     expect(has(t('merchant.paid'))).toBe(false)
     expect(qr()).toEqual(['lnbc1again'])
   })
+
+  // A fall in the rate can lift the same amount over what one charge may ask for, and the keypad then
+  // has to hold that amount for the person to change it.
+  test('New code that no longer fits one charge brings the keypad back with its amount', async () => {
+    // A code kept from before a restart, so the keypad itself never had this amount typed on it.
+    await noteCharge('b1bd', newCharge('lnbc1kept', 785_206_120, { typed: '2100000', currency: 'BRL', rate: 267_445.65339 }, NOW), NOW)
+    mockSdk.rates = [100_000]
+    await mount()
+    expect(qr()).toEqual(['lnbc1kept'])
+    wall = NOW + CHARGE_EXPIRY_SECS * 1000
+    await tick()
+    await press(t('merchant.again'))
+    expect(spark.sparkCreateCharge).not.toHaveBeenCalled()
+    expect(qr()).toEqual([])
+    expect(has('R$\u00a02.100.000')).toBe(true)
+    expect(has(t('merchant.createFailed'))).toBe(false)
+  })
 }, )
 
 describe('a restart in the middle of a sale', () => {
