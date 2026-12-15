@@ -1,3 +1,4 @@
+import { bech32m } from '@scure/base'
 import { Text } from 'react-native'
 import ReactTestRenderer from 'react-test-renderer'
 import type { AllowanceView } from '../../src/wallet/allowance'
@@ -5,6 +6,18 @@ import type { AllowanceView } from '../../src/wallet/allowance'
 // Helpers for the charges screens' tests, which drive the real components over mocked reads.
 
 export const SPENDER = 'spark1pgss9x7hk2qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq7q8f3um'
+
+const hex = (h: string) => Uint8Array.from(h.match(/../g)!.map(b => parseInt(b, 16)))
+
+/** A mainnet Spark address for an identity key, or an invoice when fields follow the key. */
+export function sparkAddressOf(key: string, extra: number[] = []): string {
+  return bech32m.encode('spark', bech32m.toWords(Uint8Array.from([0x0a, 0x21, ...hex(key), ...extra])), false)
+}
+
+export const OWN_ADDRESS = sparkAddressOf(`02${'11'.repeat(32)}`)
+export const ACCOUNT2_ADDRESS = sparkAddressOf(`03${'22'.repeat(32)}`)
+export const OTHER_ADDRESS = sparkAddressOf(`02${'33'.repeat(32)}`)
+export const OTHER_INVOICE = sparkAddressOf(`02${'33'.repeat(32)}`, [0x12, 0x02, 0x01, 0x02])
 
 export const USDB = (dollars: number): bigint => BigInt(Math.round(dollars * 1_000_000))
 

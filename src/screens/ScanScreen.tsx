@@ -24,6 +24,7 @@ import {
 import { sparkClassify } from '../wallet/spark'
 import { MODULE_DOWNLOADING, qrImageAvailable, readQrFromGallery, type GalleryQr } from '../wallet/qrImage'
 import { isTokenIdentifier } from '../wallet/tokenPrefs'
+import { refuseSpender } from '../wallet/allowance'
 import { TabIcon } from '../components/TabIcon'
 import { GradientButton } from '../components/GradientButton'
 import type { RootStackParamList } from '../navigation/RootNavigator'
@@ -78,6 +79,7 @@ function ScanView(): React.JSX.Element {
   const params = useRoute<RouteProp<RootStackParamList, 'Scan'>>().params
   const tokenMode = params?.mode === 'token'
   const walletMode = params?.mode === 'wallet'
+  const sparkMode = params?.mode === 'spark'
   const { hasPermission, requestPermission } = useCameraPermission()
   const device = useCameraDevice('back')
   const isFocused = useIsFocused()
@@ -87,7 +89,7 @@ function ScanView(): React.JSX.Element {
   const handled = useRef(false)
   const [checking, setChecking] = useState(false)
   // Why the last code was not taken, in the words Send uses for the same text.
-  const [invalid, setInvalid] = useState<'unrecognized' | 'wrongNetwork' | null>(null)
+  const [invalid, setInvalid] = useState<'unrecognized' | 'wrongNetwork' | 'notSpark' | null>(null)
   const [manualOpen, setManualOpen] = useState(false)
   const [manualText, setManualText] = useState('')
   const manualRef = useRef<TextInputRef>(null)
@@ -145,6 +147,19 @@ function ScanView(): React.JSX.Element {
         return
       }
       navigation.navigate('AuthorizeWallet', { domain: params?.domain ?? '', scanned: key })
+      return
+    }
+    if (sparkMode) {
+      // Only the shape of a Spark address goes back. A payment request or any other code stays on the
+      // camera, so nothing but an address reaches the new authorization; the form refuses an own or a
+      // Voltz address itself.
+      const refusal = refuseSpender(raw, [])
+      if (refusal === 'allowance.form.err.notSpark' || refusal === 'allowance.form.err.invoice') {
+        setInvalid('notSpark')
+        handled.current = false
+        return
+      }
+      navigation.popTo('AllowanceNew', { scanned: raw, picked: Date.now() })
       return
     }
     if (tokenMode) {
@@ -300,7 +315,7 @@ function ScanView(): React.JSX.Element {
                 ? t('scan.checking')
                 : readerDownloading
                   ? t('scan.moduleDownloading')
-                  : t('scan.instruction')}
+                  : t(sparkMode ? 'scan.hint' : 'scan.instruction')}
             </Txt>
           </View>
         </View>
@@ -319,7 +334,13 @@ function ScanView(): React.JSX.Element {
           message={
             invalid === null || checking
               ? null
-              : t(invalid === 'wrongNetwork' ? 'send.unsupported' : 'errors.invalidInput')
+              : t(
+                  invalid === 'wrongNetwork'
+                    ? 'send.unsupported'
+                    : invalid === 'notSpark'
+                      ? 'scan.notSpark'
+                      : 'errors.invalidInput',
+                )
           }
         />
         <ErrorBox message={galleryIssue !== null ? t(GALLERY_LINE[galleryIssue]) : null} />

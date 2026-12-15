@@ -1,4 +1,4 @@
-import { ALLOWANCE_TOKEN, type AllowanceView } from './allowance'
+import { ALLOWANCE_TOKEN, type AllowanceDraft, type AllowanceView } from './allowance'
 import { withUnit } from './amount'
 import { formatTokenBalance } from './assets'
 import { localizeAmount } from './fiat'
@@ -43,4 +43,24 @@ export function viewFromParam(p: AllowanceViewParam): AllowanceView {
     spentAmount: BigInt(p.spentAmount),
     expiryTime: BigInt(p.expiryTime),
   }
+}
+
+/** A draft as a navigation param, its amounts and expiry as decimal strings. */
+export type AllowanceDraftParam = Omit<AllowanceDraft, 'maxTotal' | 'maxPerPayment' | 'expiryTime'> & {
+  maxTotal: string
+  maxPerPayment: string
+  expiryTime: string
+}
+
+export function draftToParam(draft: AllowanceDraft): AllowanceDraftParam {
+  return {
+    ...draft,
+    maxTotal: draft.maxTotal.toString(),
+    maxPerPayment: draft.maxPerPayment.toString(),
+    expiryTime: draft.expiryTime.toString(),
+  }
+}
+
+export function draftFromParam(p: AllowanceDraftParam): AllowanceDraft {
+  return { ...p, maxTotal: BigInt(p.maxTotal), maxPerPayment: BigInt(p.maxPerPayment), expiryTime: BigInt(p.expiryTime) }
 }
