@@ -2,8 +2,9 @@ import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
 import { ScrollView, Text } from 'react-native'
 import '../src/i18n'
-import { ConfirmSheet, type ConfirmRequest } from '../src/components/ConfirmSheet'
+import { ConfirmBody, ConfirmSheet, type ConfirmRequest } from '../src/components/ConfirmSheet'
 import { GradientButton } from '../src/components/GradientButton'
+import { Sheet } from '../src/components/Sheet'
 import { Skeleton } from '../src/components/Skeleton'
 import { Toggle } from '../src/components/Toggle'
 
@@ -284,5 +285,103 @@ describe('a question that changes in the same sheet', () => {
     })
     await press(tree, 'Remove')
     expect(again.onConfirm).toHaveBeenCalledTimes(1)
+  })
+})
+
+// A sheet that asks in its own panel swaps its content for the question where its own buttons were,
+// and nothing slides in under it, so the second tap of a double tap lands on the question's confirm.
+// That question ignores its confirm for 500 ms from when it appears, as one that changes does.
+describe('a question swapped into a panel already open', () => {
+  beforeEach(() => jest.useFakeTimers())
+
+  // An open panel whose own button swaps its content for `asked`, as Contacts does with a removal.
+  async function panelAsking(asked: ConfirmRequest, onClose: () => void) {
+    function Host() {
+      const [asking, setAsking] = React.useState<ConfirmRequest | null>(null)
+      return (
+        <Sheet visible onClose={onClose} closeLabel="Close">
+          {asking ? (
+            <ConfirmBody
+              request={asking}
+              onClose={() => {
+                setAsking(null)
+                onClose()
+              }}
+            />
+          ) : (
+            <GradientButton label="Remove contact" variant="danger" onPress={() => setAsking(asked)} />
+          )}
+        </Sheet>
+      )
+    }
+    let tree!: ReactTestRenderer.ReactTestRenderer
+    await ReactTestRenderer.act(async () => {
+      tree = ReactTestRenderer.create(<Host />)
+    })
+    await ReactTestRenderer.act(async () => button(tree, 'Remove contact').props.onPress())
+    return tree
+  }
+
+  const press = (tree: ReactTestRenderer.ReactTestRenderer, label: string) =>
+    ReactTestRenderer.act(async () => button(tree, label).props.onPress())
+
+  const wait = (ms: number) =>
+    ReactTestRenderer.act(async () => {
+      jest.advanceTimersByTime(ms)
+    })
+
+  test('ignores its confirm until 500 ms after it appears, drawn as it acts', async () => {
+    const asked = request()
+    const onClose = jest.fn()
+    const tree = await panelAsking(asked, onClose)
+
+    await press(tree, 'Remove')
+    expect(button(tree, 'Remove').props).toMatchObject({ variant: 'danger', disabled: undefined })
+    await wait(300)
+    await press(tree, 'Remove')
+    await wait(199)
+    await press(tree, 'Remove')
+    expect(asked.onConfirm).not.toHaveBeenCalled()
+    expect(onClose).not.toHaveBeenCalled()
+
+    await wait(1)
+    await press(tree, 'Remove')
+    expect(asked.onConfirm).toHaveBeenCalledTimes(1)
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  test('a confirm that leads on is held the same, and then acts once', async () => {
+    const asked = request({ leadsOn: true })
+    const onClose = jest.fn()
+    const tree = await panelAsking(asked, onClose)
+
+    await press(tree, 'Remove')
+    expect(asked.onConfirm).not.toHaveBeenCalled()
+    await wait(500)
+    await press(tree, 'Remove')
+    expect(asked.onConfirm).toHaveBeenCalledTimes(1)
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  test('Cancel right after it appears closes it', async () => {
+    const asked = request()
+    const onClose = jest.fn()
+    const tree = await panelAsking(asked, onClose)
+
+    await press(tree, 'Keep')
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(asked.onConfirm).not.toHaveBeenCalled()
+  })
+
+  test('a way to look first, right after it appears, closes it and runs', async () => {
+    const look = jest.fn()
+    const asked = request({ extra: { label: 'Look first', onPress: look } })
+    const onClose = jest.fn()
+    const tree = await panelAsking(asked, onClose)
+
+    await press(tree, 'Look first')
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(look).toHaveBeenCalledTimes(1)
+    expect(asked.onConfirm).not.toHaveBeenCalled()
   })
 })

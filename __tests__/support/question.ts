@@ -23,6 +23,24 @@ export async function answerQuestion(tree: Tree, label: string): Promise<void> {
   })
 }
 
+// ConfirmBody ignores its confirm for 500 ms from when a question appears in place or changes, timed on
+// performance.now. A person reads the question before answering, so this presses with that clock moved
+// past the window for the press alone, which holds under real and fake timers and fires no timer.
+const READ_MS = 500
+
+// Swapped by hand and put back, never through jest.spyOn, since under real timers the React Native
+// preset's `performance.now` is already a jest.fn, which spyOn would rewrite and mockRestore would leave
+// empty.
+export async function answerAfterReading(tree: Tree, label: string): Promise<void> {
+  const now = performance.now
+  performance.now = () => now.call(performance) + READ_MS
+  try {
+    await answerQuestion(tree, label)
+  } finally {
+    performance.now = now
+  }
+}
+
 export async function confirmQuestion(tree: Tree): Promise<void> {
   const asked = question(tree)
   if (!asked) {

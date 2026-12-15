@@ -18,7 +18,7 @@ import { join } from 'path'
 import { ConfirmBody } from '../src/components/ConfirmSheet'
 import { MenuRow } from '../src/components/MenuRow'
 import { Sheet } from '../src/components/Sheet'
-import { answerQuestion, question } from './support/question'
+import { answerAfterReading, answerQuestion, question } from './support/question'
 import { ReceiveHeldByExit, SpendHeldByExit, walletErrorKey } from '../src/wallet/errors'
 
 const en = JSON.parse(fs.readFileSync(join(__dirname, '..', 'src', 'i18n', 'locales', 'en-US.json'), 'utf8')) as {
@@ -4230,6 +4230,14 @@ describe('the warning before a change', () => {
     })
   }
 
+  // The question stands where the sheet's own button was, so its confirm waits until it has been read.
+  const goAhead = async (tree: ReactTestRenderer.ReactTestRenderer) => {
+    await answerAfterReading(tree, 'Continue')
+    await ReactTestRenderer.act(async () => {
+      await new Promise<void>(resolve => setTimeout(resolve, 0))
+    })
+  }
+
   test('nothing happens before the answer, and cancelling prices and registers nothing', async () => {
     const tree = await sheet({ currentAddress: OLD })
     await press(tree, 'See the price')
@@ -4245,8 +4253,20 @@ describe('the warning before a change', () => {
   test('going ahead asks the price', async () => {
     const tree = await sheet({ currentAddress: OLD })
     await press(tree, 'See the price')
+    await goAhead(tree)
+
+    expect(quote).toHaveBeenCalledTimes(1)
+  })
+
+  test('a Continue pressed as the warning appears asks nothing, and one once it is read asks once', async () => {
+    const tree = await sheet({ currentAddress: OLD })
+    await press(tree, 'See the price')
     await reply(tree, 'Continue')
 
+    expect(quote).not.toHaveBeenCalled()
+    expect(question(tree)).not.toBeNull()
+
+    await goAhead(tree)
     expect(quote).toHaveBeenCalledTimes(1)
   })
 
@@ -4317,7 +4337,7 @@ describe('the warning before a change', () => {
     })
 
     expect(tree.root.findAllByType(ConfirmBody)).toHaveLength(1)
-    await reply(tree, 'Continue')
+    await goAhead(tree)
     expect(quote).toHaveBeenCalledTimes(1)
   })
 

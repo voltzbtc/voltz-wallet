@@ -22,7 +22,7 @@ import {
 import { formatDate, formatTime } from '../src/wallet/history'
 import { deviceDateTimePrefs } from '../src/wallet/deviceLocale'
 import type { NativeBuyResult, NativePurchase } from '../specs/NativeVoltzStore'
-import { answerQuestion, question } from './support/question'
+import { answerAfterReading, answerQuestion, question } from './support/question'
 import { SupportMailCard } from '../src/components/SupportMail'
 import { ReceiveHeldByExit } from '../src/wallet/errors'
 
@@ -358,7 +358,7 @@ describe('the warning before a change, on the rail a store build uses', () => {
     expect(question(tree)?.body).toContain('old@usevoltz.app')
     expect(double.control.state.calls.buy).toEqual([])
 
-    await answerQuestion(tree, en.receive.lnChangeConfirm)
+    await answerAfterReading(tree, en.receive.lnChangeConfirm)
     await settle()
     expect(double.control.state.calls.buy).toHaveLength(1)
   })
@@ -372,7 +372,7 @@ describe('the warning before a change, on the rail a store build uses', () => {
     expect(question(tree)?.body).toContain('old@usevoltz.app')
     expect(sparkRegisterLnAddress).not.toHaveBeenCalled()
 
-    await answerQuestion(tree, en.receive.lnChangeConfirm)
+    await answerAfterReading(tree, en.receive.lnChangeConfirm)
     await settle()
     expect(sparkRegisterLnAddress).toHaveBeenCalled()
   })
@@ -398,7 +398,7 @@ describe('the warning before a change, on the rail a store build uses', () => {
     expect(question(tree)).not.toBeNull()
     expect(sparkRegisterLnAddress).not.toHaveBeenCalled()
 
-    await answerQuestion(tree, en.receive.lnChangeConfirm)
+    await answerAfterReading(tree, en.receive.lnChangeConfirm)
     await settle()
     expect(sparkRegisterLnAddress).toHaveBeenCalled()
   })
@@ -438,7 +438,7 @@ describe('the warning before a change, on the rail a store build uses', () => {
     reads = [[], 'down']
     ledger = 'down'
     await press(tree, en.store.buyName!)
-    await answerQuestion(tree, en.receive.lnChangeConfirm)
+    await answerAfterReading(tree, en.receive.lnChangeConfirm)
     await settle()
     expect(double.control.state.calls.buy).toHaveLength(1)
 

@@ -73,6 +73,45 @@ describe('a question about the wallet picked', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
     expect(asking.onConfirm).not.toHaveBeenCalled()
   })
+
+  // The question replaces the list under the finger that picked the wallet, and nothing slides in, so
+  // the second tap of a double tap on a row would land on its confirm.
+  test('ignores its confirm for 500 ms from when it replaces the list, then acts once', async () => {
+    jest.useFakeTimers()
+    try {
+      jest.mocked(loadRegistry).mockResolvedValue(registry(2))
+      const onClose = jest.fn()
+      const onConfirm = jest.fn()
+      const picker = (asked: typeof asking | null) => (
+        <WalletPickerSheet visible title="Pick" asking={asked} onClose={onClose} onPick={jest.fn()} />
+      )
+      let tree!: ReactTestRenderer.ReactTestRenderer
+      await ReactTestRenderer.act(async () => {
+        tree = ReactTestRenderer.create(picker(null))
+      })
+      expect(tree.root.findAllByType(WalletAvatar)).toHaveLength(2)
+      await ReactTestRenderer.act(async () => {
+        tree.update(picker({ ...asking, onConfirm }))
+      })
+
+      await answerQuestion(tree, 'Move')
+      await ReactTestRenderer.act(async () => {
+        jest.advanceTimersByTime(499)
+      })
+      await answerQuestion(tree, 'Move')
+      expect(onConfirm).not.toHaveBeenCalled()
+      expect(onClose).not.toHaveBeenCalled()
+
+      await ReactTestRenderer.act(async () => {
+        jest.advanceTimersByTime(1)
+      })
+      await answerQuestion(tree, 'Move')
+      expect(onConfirm).toHaveBeenCalledTimes(1)
+      expect(onClose).toHaveBeenCalledTimes(1)
+    } finally {
+      jest.useRealTimers()
+    }
+  })
 })
 
 describe('a long list of wallets', () => {
