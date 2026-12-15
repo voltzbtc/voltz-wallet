@@ -354,23 +354,27 @@ export function AllowanceReviewScreen(): React.JSX.Element {
     )
   }
 
-  const answered = streetRefused || (line !== null && ['refused', 'checking', 'unconfirmed'].includes(run.step))
+  // What the last tap on Autorizar came to. The footer asks this list whether there is an answer, so the
+  // box and what it holds cannot disagree.
+  const answers = [
+    streetRefused && <ErrorBox key="street" message={t(STREET_NOT_AUTHORIZED[streetBiometry.word])} />,
+    run.step === 'refused' && line !== null && <ErrorBox key="refused" message={t(line)} />,
+    (run.step === 'checking' || run.step === 'unconfirmed') && line !== null && (
+      <Notice key="unknown" tone="warning">
+        <Txt role="body">{t(line)}</Txt>
+      </Notice>
+    ),
+  ].filter(Boolean)
   const caption = streetLine && !working && run.step !== 'unconfirmed'
   const footer = (
     <View style={styles.footer}>
       {/* The answer to a tap on Autorizar and the reason the biometric is asked sit above both buttons,
           in view at any text size, never at the end of a body that can run behind the footer (Figma B6a,
           B4e). */}
-      {(answered || caption) && (
+      {(answers.length > 0 || caption) && (
         <FooterAnswer>
           <View style={styles.answers}>
-            {streetRefused && <ErrorBox message={t(STREET_NOT_AUTHORIZED[streetBiometry.word])} />}
-            {run.step === 'refused' && line !== null && <ErrorBox message={t(line)} />}
-            {(run.step === 'checking' || run.step === 'unconfirmed') && line !== null && (
-              <Notice tone="warning">
-                <Txt role="body">{t(line)}</Txt>
-              </Notice>
-            )}
+            {answers}
             {caption && <StreetCaption word={streetBiometry.word} style={styles.caption} />}
           </View>
         </FooterAnswer>

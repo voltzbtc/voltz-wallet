@@ -22,7 +22,7 @@ import {
   sparkStreetCheckAllowance,
   sparkSyncState,
 } from '../src/wallet/spark'
-import { streetOptionsFor } from '../src/hooks/useStreetReview'
+import { StreetCaption, streetOptionsFor } from '../src/hooks/useStreetReview'
 import { getActiveWalletId } from '../src/wallet/walletRegistry'
 import { readAllowanceStore } from '../src/wallet/allowanceStore'
 import { draftToParam, usdbFigure, viewFromParam } from '../src/wallet/allowanceFormat'
@@ -684,6 +684,51 @@ describe('Autorizar', () => {
     } finally {
       ReactTestRenderer.act(() => Dimensions.set({ window: start, screen: start }))
     }
+  })
+
+  // The fullest footer of this screen, an answer and the caption over two buttons.
+  test.each<[string, () => void, string]>([
+    [
+      'a refused create',
+      () => create.mockRejectedValueOnce({ tag: 'InvalidInput', inner: ['bad spender'], message: 'bad spender' }),
+      'allowance.review.refused',
+    ],
+    ['a biometric that does not confirm', () => street.mockResolvedValueOnce(null), 'street.notAuthorizedBiometric'],
+  ])(
+    'at the largest text size with no dollars, %s and the caption scroll in one cap, and both buttons stay out of it',
+    async (_label, refuse, key) => {
+      const start = Dimensions.get('window')
+      const window = { ...start, width: 402, height: 874, fontScale: 3.1 }
+      ReactTestRenderer.act(() => Dimensions.set({ window, screen: window }))
+      try {
+        info.mockResolvedValue(mainHolding(0n))
+        balance.mockResolvedValue(synced(0n))
+        jest.mocked(sparkStreetCheckAllowance).mockResolvedValue({ ask: true } as never)
+        refuse()
+        const tree = await render()
+        await authorize(tree)
+
+        const answer = tree.root.findByType(FooterAnswer)
+        const [held, inside] = [tree.root, answer].map(root => ({
+          refusals: root.findAll(node => node.type === ErrorBox && node.props.message === t(key)),
+          captions: root.findAllByType(StreetCaption),
+        }))
+        expect([held.refusals.length, held.captions.length]).toEqual([1, 1])
+        expect([inside.refusals.length, inside.captions.length]).toEqual([1, 1])
+        expect(StyleSheet.flatten(answer.findByType(ScrollView).props.style).maxHeight).toBeCloseTo(874 / 3)
+
+        expect(convertButtons(tree)).toHaveLength(1)
+        expect(authorizeButton(tree).props.disabled).toBe(false)
+        expect(answer.findAllByType(GradientButton)).toHaveLength(0)
+      } finally {
+        ReactTestRenderer.act(() => Dimensions.set({ window: start, screen: start }))
+      }
+    },
+  )
+
+  test('with nothing answered and no caption the footer holds its buttons alone', async () => {
+    const tree = await render()
+    expect(tree.root.findAllByType(FooterAnswer)).toHaveLength(0)
   })
 
   test('a biometric that does not confirm after a refused create shows only its own line', async () => {
