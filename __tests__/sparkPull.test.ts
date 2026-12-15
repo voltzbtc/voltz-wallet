@@ -23,6 +23,7 @@ import {
   ALLOWANCE_REASON,
   ALLOWANCE_TOKEN,
   __setAllowancesLiveForTests,
+  chargeVerdict,
   type AllowanceView,
 } from '../src/wallet/allowance'
 import {
@@ -459,6 +460,26 @@ describe('a charge (I10)', () => {
     expect(main.pullPayment).not.toHaveBeenCalled()
     jest.restoreAllMocks()
     expect(await records()).toEqual([])
+  })
+
+  it('refuses as not connected when the connection goes after the record is written, and clears it', async () => {
+    const prepared = await sparkPrepareCharge('primary', chargeable(), TEN)
+    const real = RNFS.writeFile
+    jest.spyOn(RNFS, 'writeFile').mockImplementation(async (path: string, content: string, encoding?: string) => {
+      await real(path, content, encoding)
+      if (path.includes('pull-in-doubt-')) {
+        await disconnectSpark()
+      }
+    })
+    const refused = await refusal(sparkCharge('primary', prepared))
+    jest.restoreAllMocks()
+    expect(refused).toBeInstanceOf(WalletNotConnected)
+    expect(main.pullPayment).not.toHaveBeenCalled()
+    expect(await records()).toEqual([])
+    // Nothing reached the operator, so the screen says the prepare failed and never blames the record.
+    expect(chargeVerdict({ rejected: refused, record: 'absent' })).toEqual(
+      expect.objectContaining({ kind: 'say', key: 'allowance.charge.prepareFailed' }),
+    )
   })
 
   it('sends nothing for a pair whose last charge may still land', async () => {
