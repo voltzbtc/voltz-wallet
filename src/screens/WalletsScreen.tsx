@@ -227,8 +227,10 @@ export function WalletsScreen(): React.JSX.Element {
       headerRight: () =>
         editable ? (
           // The label repeats the text so a header item carries its name on the control. The padding
-          // is the room inside the glass, which fits itself to this box.
+          // is the room inside the glass, which fits itself to this box. React Native drops a view that
+          // draws nothing, and the two props of the long press do not count as a reason to keep one.
           <View
+            collapsable={false}
             accessibilityShowsLargeContentViewer
             accessibilityLargeContentTitle={editing ? t('home.done') : t('wallets.edit')}>
             <Touch

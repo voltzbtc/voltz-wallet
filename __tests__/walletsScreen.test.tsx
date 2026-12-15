@@ -450,7 +450,9 @@ describe('the Edit link', () => {
     const edit = (await links('Edit'))[0]!
     expect(edit.findAllByType(Text)[0]!.props.maxFontSizeMultiplier).toBe(1)
     const header = mockSetOptions.mock.calls.at(-1)?.[0].headerRight?.()
+    // Flattened, the view reaches no native one and the long press shows nothing.
     expect(header.props).toMatchObject({
+      collapsable: false,
       accessibilityShowsLargeContentViewer: true,
       accessibilityLargeContentTitle: 'Edit',
     })
