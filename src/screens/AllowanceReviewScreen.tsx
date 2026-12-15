@@ -178,7 +178,6 @@ export function AllowanceReviewScreen(): React.JSX.Element {
     }
     busy.current = true
     setStreetRefused(false)
-    const prior = runRef.current
     move(started)
     try {
       // The list before the create, so an unknown create can be told from an allowance that was there. It
@@ -228,10 +227,11 @@ export function AllowanceReviewScreen(): React.JSX.Element {
         await setAllowanceName(walletId, next.created.id, draft.name).catch(() => {})
       }
     } finally {
-      // A press that ends before the create, refused at the street ask or failed there, leaves the run as
-      // it was, so Autorizar can go again.
+      // A press that ends before the create, refused at the street ask or failed there, goes back to idle
+      // so Autorizar can go again. Idle rather than the run before the press, since a refusal that press
+      // replaced would otherwise show again under the new one.
       if (runRef.current === started) {
-        move(prior)
+        move({ step: 'idle' })
       }
       busy.current = false
     }

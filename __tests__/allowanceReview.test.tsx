@@ -327,6 +327,18 @@ describe('Autorizar', () => {
     expect(create).toHaveBeenCalledTimes(1)
   })
 
+  test('a biometric that does not confirm after a refused create shows only its own line', async () => {
+    create.mockRejectedValueOnce({ tag: 'InvalidInput', inner: ['bad spender'], message: 'bad spender' })
+    const tree = await render()
+    await authorize(tree)
+    expect(texts(tree)).toContain(t('allowance.review.refused'))
+    street.mockResolvedValueOnce(null)
+    await authorize(tree)
+    expect(texts(tree)).toContain(t('street.notAuthorizedBiometric'))
+    expect(texts(tree)).not.toContain(t('allowance.review.refused'))
+    expect(create).toHaveBeenCalledTimes(1)
+  })
+
   test.each([
     ['an exit', new SpendHeldByExit('exit'), 'allowance.review.exitHeld'],
     ['the network', { tag: 'InvalidInput', inner: ['bad spender'], message: 'bad spender' }, 'allowance.review.refused'],
