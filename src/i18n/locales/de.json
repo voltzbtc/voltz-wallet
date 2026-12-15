@@ -1654,7 +1654,7 @@
     },
     "menu": "Berechtigte Abbuchungen",
     "intro": {
-      "body1": "Erlaube jemandem, in digitalen Dollar von dir abzubuchen, bis zu einem Limit, das du wählst. Du bestätigst nicht jede Abbuchung und kannst jederzeit widerrufen.",
+      "body1": "Erlaube jemandem, in digitalen Dollar von dir abzubuchen, bis zu einem Limit, das du wählst. Du musst nicht jede Abbuchung bestätigen und kannst jederzeit widerrufen.",
       "body2": "Abbuchungen gehen von einem eigenen Guthaben ab, dem Guthaben für Abbuchungen. Es ist im Spark-Netzwerk öffentlich, damit die Person, die du berechtigst, davon abbuchen kann. Deine Wallet bleibt privat.",
       "body3": "Wenn du diesem Guthaben Dollar hinzufügst, kann jeder, der sich das Netzwerk ansieht, erkennen, dass sie aus deiner Wallet kommen.",
       "body4": "Abbuchungen haben kein Intervall. Wen du berechtigst, kann das ganze Limit jederzeit nutzen, sogar alles auf einmal.",
@@ -1663,7 +1663,7 @@
     "balance": {
       "title": "Guthaben für Abbuchungen",
       "add": "Hinzufügen",
-      "moveBack": "In die Wallet verschieben",
+      "moveBack": "Zur Wallet",
       "activity": "Aktivität",
       "stale": "Guthaben nicht aktualisiert",
       "notRead": "Noch nicht gelesen",
@@ -1682,7 +1682,7 @@
       "revoking": "Wird widerrufen"
     },
     "notice": {
-      "used": "{{name}} hat seit deinem letzten Blick {{amount}} vom Limit genutzt."
+      "used": "{{name}} hat {{amount}} vom Limit genutzt, seit du zuletzt nachgesehen hast."
     },
     "new": "Neue Berechtigung",
     "empty": {
@@ -1693,7 +1693,7 @@
       "failed": "Deine Berechtigungen konnten gerade nicht gelesen werden."
     },
     "exit": {
-      "granted": "Berechtigungen erstellen und dem Guthaben etwas hinzufügen warten, bis der Notausgang endet. Widerrufen funktioniert weiterhin."
+      "granted": "Neue Berechtigungen und das Hinzufügen zum Guthaben warten, bis der Notausgang endet. Widerrufen funktioniert weiterhin."
     },
     "err": {
       "retry": "Erneut versuchen",
@@ -1763,7 +1763,7 @@
       "usedOf": "{{used}} von {{total}}",
       "usedNote": "Zählt auch Abbuchungen mit, die begonnen und nicht abgeschlossen wurden, daher kann der Wert höher sein als das, was tatsächlich abging.",
       "created": "Erstellt am",
-      "status": "Zustand",
+      "status": "Status",
       "rename": "Umbenennen",
       "save": "Speichern",
       "changeLimits": "Um die Limits zu ändern, widerrufe diese und erstelle eine neue.",
@@ -1774,7 +1774,7 @@
       "title": "Diese Berechtigung widerrufen?",
       "body": "{{name}} kann keine neuen Abbuchungen mehr starten. Eine bereits laufende Abbuchung kann in den nächsten Minuten noch abgeschlossen werden.",
       "back": "Zurück",
-      "waiting": "Wird widerrufen. Warte auf die Bestätigung des Netzwerks.",
+      "waiting": "Wird widerrufen. Warten auf die Bestätigung des Netzwerks.",
       "done": "Widerrufen. Es kann keine neue Abbuchung mehr starten.",
       "failed": "Nicht widerrufen. Das Netzwerk hat nicht geantwortet, versuche es erneut.",
       "notConfirmed": "Das Netzwerk hat den Widerruf noch nicht bestätigt. Versuche erneut zu widerrufen.",

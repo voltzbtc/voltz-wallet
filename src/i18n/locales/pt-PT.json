@@ -1826,8 +1826,8 @@
       "exitHeld": "Esta carteira está numa saída de emergência. Nada foi movido."
     },
     "tab": {
-      "granted": "Concedidas",
-      "received": "Recebidas"
+      "granted": "Que autorizou",
+      "received": "Que recebeu"
     },
     "received": {
       "limits": "Até {{per}} de cada vez · restam {{remaining}}",

@@ -1737,7 +1737,7 @@
       "seeIt": "Xem ủy quyền",
       "quota": "Bạn đã đạt số ủy quyền đang hoạt động tối đa mà mạng chấp nhận. Hãy hủy một ủy quyền để tạo ủy quyền khác.",
       "exitHeld": "Ví này đang trong lối thoát khẩn cấp. Chưa có gì được ủy quyền.",
-      "notNoted": "Không thể ghi nhận ủy quyền trong Bảo vệ khi ra đường, nên chưa có gì được ủy quyền. Hãy thử lại.",
+      "notNoted": "Không thể ghi nhận ủy quyền trong bảo vệ khi ra đường, nên chưa có gì được ủy quyền. Hãy thử lại.",
       "refused": "Mạng đã từ chối ủy quyền. Chưa có gì được ủy quyền."
     },
     "detail": {
@@ -1827,7 +1827,7 @@
       "preparing": "Đang chuẩn bị",
       "charging": "Đang thu tiền",
       "checking": "Đang kiểm tra. Khoản thu đã được gửi và chưa được xác nhận. Ứng dụng tự kiểm tra.",
-      "lapsed": "Không thể xác nhận. Khoản thu có thể đã đến; Lịch sử sẽ cho biết điều đó.",
+      "lapsed": "Không thể xác nhận. Khoản thu có thể đã đến; Lịch sử sẽ cho biết đã đến hay chưa.",
       "couldNotCover": "Số dư của bên kia không trang trải được khoản thu này. Không có khoản nào được thu.",
       "overPer": "Vượt quá hạn mức mỗi khoản thu, là {{max}}.",
       "overTotal": "Nhiều hơn số còn lại, là {{remaining}}.",

@@ -1699,7 +1699,7 @@
     "balance": {
       "title": "Saldo na obciążenia",
       "add": "Dodaj",
-      "moveBack": "Przenieś do portfela",
+      "moveBack": "Do portfela",
       "activity": "Aktywność",
       "stale": "Saldo nieaktualne",
       "notRead": "Jeszcze nieodczytane",
@@ -1840,7 +1840,7 @@
       "backDone": "Gotowe. {{amount}} z powrotem w portfelu.",
       "pending": "W drodze. Sprawdź saldo za chwilę.",
       "unknown": "Nie udało się potwierdzić, czy dolary zostały przeniesione. Sprawdź oba salda, zanim spróbujesz ponownie.",
-      "refused": "Nie przeniesiono. Nic nie wyszło.",
+      "refused": "Nie przeniesiono. Żadne środki nie wyszły.",
       "exitHeld": "Ten portfel ma wyjście awaryjne w toku. Nic nie zostało przeniesione."
     },
     "tab": {
@@ -1874,10 +1874,10 @@
       "received": "Otrzymano {{amount}}",
       "notCharged": "Nie pobrano. Sieć nie przyjęła tego obciążenia.",
       "button": "Obciąż",
-      "title": "Obciąż {{name}}",
+      "title": "Obciąż: {{name}}",
       "amount": "Kwota",
       "max": "Do {{max}} w tym obciążeniu.",
-      "confirm": "Obciążyć {{name}} kwotą {{amount}}?",
+      "confirm": "{{name}}: obciążyć kwotą {{amount}}?",
       "preparing": "Przygotowywanie",
       "charging": "Obciążanie",
       "checking": "Sprawdzanie. Obciążenie zostało wysłane i nie jest jeszcze potwierdzone. Aplikacja sprawdza to sama.",

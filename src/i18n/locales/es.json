@@ -1695,12 +1695,12 @@
     "status": {
       "active": "Activa",
       "exhausted": "Límite agotado",
-      "expired": "Caducada",
+      "expired": "Vencida",
       "revoked": "Cancelada",
       "revoking": "Cancelando"
     },
     "notice": {
-      "used": "{{name}} ha usado {{amount}} del límite desde la última vez que lo miraste."
+      "used": "{{name}} ha usado {{amount}} del límite desde tu última visita."
     },
     "new": "Nueva autorización",
     "empty": {

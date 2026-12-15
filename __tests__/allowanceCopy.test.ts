@@ -240,7 +240,9 @@ describe("the charge screen's keys (T9)", () => {
 // F3 to F5 put the en-US text in the languages outside en-*, so every key reads in English until F6. A
 // value that still matches en-US is that provisional copy, unless the word is the same in the language,
 // which the locale names here.
-const SAME_IN_LANGUAGE: Record<string, readonly string[]> = {}
+const SAME_IN_LANGUAGE: Record<string, readonly string[]> = {
+  de: ['allowance.detail.status'],
+}
 
 const OUTSIDE_ALLOWANCE = [
   'scan.hint',

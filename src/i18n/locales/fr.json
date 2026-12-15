@@ -1672,7 +1672,7 @@
     },
     "menu": "Débits autorisés",
     "intro": {
-      "body1": "Autorisez quelqu'un à effectuer des débits en dollars numériques, jusqu'à une limite que vous choisissez. Vous ne confirmez pas chaque débit, et vous pouvez annuler à tout moment.",
+      "body1": "Autorisez quelqu'un à vous débiter en dollars numériques, jusqu'à une limite que vous choisissez. Vous ne confirmez pas chaque débit, et vous pouvez annuler à tout moment.",
       "body2": "Les débits sortent d'un solde à part, le solde pour les débits. Il est public sur le réseau Spark pour que les personnes que vous autorisez puissent le débiter. Votre portefeuille reste privé.",
       "body3": "Quand vous ajoutez des dollars à ce solde, toute personne qui observe le réseau peut voir qu'ils viennent de votre portefeuille.",
       "body4": "Les débits n'ont pas d'intervalle. La personne que vous autorisez peut utiliser toute la limite à tout moment, même en une seule fois.",
@@ -1681,7 +1681,7 @@
     "balance": {
       "title": "Solde pour les débits",
       "add": "Ajouter",
-      "moveBack": "Remettre au portefeuille",
+      "moveBack": "Vers le portefeuille",
       "activity": "Activité",
       "stale": "Solde non mis à jour",
       "notRead": "Pas encore lu",
@@ -1711,7 +1711,7 @@
       "failed": "Impossible de lire vos autorisations pour le moment."
     },
     "exit": {
-      "granted": "Créer une autorisation et ajouter au solde attendent la fin de la sortie. L'annulation fonctionne toujours."
+      "granted": "La création d'une autorisation et l'ajout au solde attendent la fin de la sortie. L'annulation fonctionne toujours."
     },
     "err": {
       "retry": "Réessayer",
@@ -1754,7 +1754,7 @@
     "review": {
       "who": "Qui débite",
       "title": "Vérifier l'autorisation",
-      "from": "Débité sur",
+      "from": "Sort de",
       "noInterval": "Les débits n'ont pas d'intervalle. {{name}} peut utiliser les {{total}} à tout moment, en débits d'au plus {{per}} chacun.",
       "noIntervalOne": "Les débits n'ont pas d'intervalle. {{name}} peut utiliser les {{total}} à tout moment, même en un seul débit.",
       "topUp": "Ajouter {{amount}} à votre solde pour les débits maintenant",
@@ -1777,7 +1777,7 @@
       "refused": "Le réseau a refusé l'autorisation. Rien n'a été autorisé."
     },
     "detail": {
-      "used": "Limite utilisée",
+      "used": "Utilisé sur la limite",
       "usedOf": "{{used}} sur {{total}}",
       "usedNote": "Inclut aussi les débits commencés et non terminés, donc ce montant peut être supérieur à ce qui est réellement sorti.",
       "created": "Créée le",

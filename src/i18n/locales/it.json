@@ -1697,7 +1697,7 @@
       "exhausted": "Limite esaurito",
       "expired": "Scaduta",
       "revoked": "Annullata",
-      "revoking": "Annullamento"
+      "revoking": "In annullamento"
     },
     "notice": {
       "used": "{{name}} ha usato {{amount}} del limite dall'ultima volta che hai controllato."
@@ -1727,7 +1727,7 @@
       "nameNote": "Lo vedi solo tu.",
       "total": "Può addebitare fino a, in totale",
       "perCharge": "Per addebito, fino a",
-      "until": "Valida fino al",
+      "until": "Valida fino a",
       "title": "Nuova autorizzazione",
       "who": "Chi addebiterà",
       "whoHint": "Indirizzo Spark, inizia con spark1",
@@ -1766,8 +1766,8 @@
       "done": "Autorizzato",
       "doneBody": "{{name}} ora può addebitare fino a {{total}}.",
       "doneTopUpFailed": "Autorizzato. I dollari non sono stati aggiunti al tuo saldo per gli addebiti. Prova ad aggiungerli di nuovo.",
-      "doneTopUpUnknown": "Autorizzato. Stiamo verificando se i dollari sono arrivati al tuo saldo per gli addebiti.",
-      "checking": "Stiamo verificando se l'autorizzazione è stata creata.",
+      "doneTopUpUnknown": "Autorizzato. L'app sta verificando se i dollari sono arrivati al tuo saldo per gli addebiti.",
+      "checking": "L'app sta verificando se l'autorizzazione è stata creata.",
       "unconfirmed": "Non è stato possibile confermare l'autorizzazione. Riprova; se esiste già, l'app la mostrerà.",
       "alreadyActive": "Esiste già un'autorizzazione attiva per questo indirizzo. Per cambiare i limiti, annullala e creane un'altra.",
       "seeIt": "Vedi autorizzazione",

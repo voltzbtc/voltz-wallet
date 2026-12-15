@@ -1681,7 +1681,7 @@
     "balance": {
       "title": "Saldo para cobros",
       "add": "Agregar",
-      "moveBack": "Pasar a la cartera",
+      "moveBack": "Mover a la cartera",
       "activity": "Actividad",
       "stale": "Saldo sin actualizar",
       "notRead": "Todavía sin leer",
@@ -1801,7 +1801,7 @@
     "activity": {
       "title": "Actividad del saldo para cobros",
       "added": "Agregado",
-      "movedBack": "Pasado a la cartera",
+      "movedBack": "Movido a la cartera",
       "out": "Salida",
       "received": "Recibido",
       "note": "La red no dice quién hizo cada cobro. Revisa en la lista cuánto usó cada autorización.",
@@ -1811,19 +1811,19 @@
     "move": {
       "addTitle": "Agregar al saldo para cobros",
       "addNote": "Sale de los dólares de tu cartera. Cualquiera que vea la red puede saber que salió de tu cartera.",
-      "backTitle": "Pasar a la cartera",
+      "backTitle": "Mover a la cartera",
       "backNote": "Regresa a los dólares de tu cartera.",
       "available": "Disponible {{amount}}",
       "all": "Todo",
       "add": "Agregar",
-      "back": "Pasar",
-      "moving": "Pasando",
+      "back": "Mover",
+      "moving": "Moviendo",
       "addedDone": "Listo. {{amount}} en tu saldo para cobros.",
       "backDone": "Listo. {{amount}} de regreso en tu cartera.",
       "pending": "En camino. Revisa el saldo en un momento.",
-      "unknown": "No se pudo confirmar si los dólares se pasaron. Revisa los dos saldos antes de volver a intentarlo.",
-      "refused": "No se pasó. No salió nada.",
-      "exitHeld": "Esta cartera está en una salida de emergencia. No se pasó nada."
+      "unknown": "No se pudo confirmar si los dólares se movieron. Revisa los dos saldos antes de volver a intentarlo.",
+      "refused": "No se movió. No salió nada.",
+      "exitHeld": "Esta cartera está en una salida de emergencia. No se movió nada."
     },
     "tab": {
       "granted": "Autorizaste",
