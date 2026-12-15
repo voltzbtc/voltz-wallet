@@ -840,6 +840,38 @@ describe('a close in the microtasks after an answer (C1, C2, C3)', () => {
     expect(readBeforeClose).toEqual(new Set([false, true]))
   })
 
+  test('after the last check before the settings write answers, a cut opening writes nothing', async () => {
+    const wroteBeforeClose = new Set<boolean>()
+    for (let k = 0; k <= SWEEP_HOPS; k++) {
+      await startOver()
+      const held = deferred<string>()
+      account.onBuild = instance => {
+        const answer = instance.getUserSettings.getMockImplementation()!
+        instance.getUserSettings.mockImplementationOnce(async () => {
+          // The read of the active wallet in the check that follows the settings read.
+          jest.mocked(getActiveWalletId).mockReturnValueOnce(held.promise)
+          return answer()
+        })
+      }
+      const opening = track(sparkOpenAllowanceAccount('primary', 'prepare'))
+      await until(() => (account.builders[0]?.instance?.getUserSettings.mock.calls.length ?? 0) > 0)
+      await flush()
+      const instance = lastInstance()
+      expect(opening.state).toBe('pending')
+      expect(instance.updateUserSettings).not.toHaveBeenCalled()
+      held.resolve('primary')
+      await hops(k)
+      const writesAtClose = instance.updateUserSettings.mock.calls.length
+      closeAllowanceAccount()
+      await until(() => opening.state !== 'pending')
+      await flush()
+      expect(instance.updateUserSettings).toHaveBeenCalledTimes(writesAtClose)
+      expectReleased(opening)
+      wroteBeforeClose.add(writesAtClose > 0)
+    }
+    expect(wroteBeforeClose).toEqual(new Set([false, true]))
+  })
+
   test('after the identities answer, a cut opening makes no folder', async () => {
     const folder = `${RNFS.DocumentDirectoryPath}/spark-allowance`
     const madeBeforeClose = new Set<boolean>()
