@@ -25,6 +25,7 @@ import {
   WalletNotActive,
   WalletNotConnected,
 } from '../src/wallet/errors'
+import * as identityModule from '../src/wallet/allowanceIdentity'
 import { setSession } from '../src/wallet/session'
 import { loadPassphraseFor, loadSeedFor } from '../src/wallet/seed'
 import { getActiveWalletId } from '../src/wallet/walletRegistry'
@@ -191,7 +192,8 @@ function expectReleased(opening: Outcome): void {
     expect(opening.state).toBe('resolved')
   }
   expect(sparkAllowanceSync('primary')).toBeNull()
-  account.builders.forEach(record => expect(record.instance!.disconnect).toHaveBeenCalledTimes(1))
+  // A builder cut before its build() was asked holds no instance.
+  account.builders.forEach(record => record.instance && expect(record.instance.disconnect).toHaveBeenCalledTimes(1))
 }
 
 // Reaches from the answer past the guarded action, which each sweep proves by seeing both sides.
@@ -794,6 +796,76 @@ describe('a close in the microtasks after an answer (C1, C2, C3)', () => {
     }
     expect(readBeforeClose).toEqual(new Set([false, true]))
   })
+
+  test('after the identities answer, a cut opening makes no folder', async () => {
+    const folder = `${RNFS.DocumentDirectoryPath}/spark-allowance`
+    const madeBeforeClose = new Set<boolean>()
+    const ids = await identityModule.accountIdentities(WORDS, undefined)
+    for (let k = 0; k <= SWEEP_HOPS; k++) {
+      await startOver()
+      const mkdir = jest.spyOn(RNFS, 'mkdir')
+      const held = deferred<typeof ids>()
+      const derive = jest.spyOn(identityModule, 'accountIdentities').mockReturnValueOnce(held.promise)
+      const opening = track(sparkOpenAllowanceAccount('primary', 'read'))
+      await until(() => derive.mock.calls.length > 0)
+      held.resolve(ids)
+      await hops(k)
+      const madeAtClose = mkdir.mock.calls.filter(([dir]) => dir === folder).length
+      closeAllowanceAccount()
+      await until(() => opening.state !== 'pending')
+      await flush()
+      expect(mkdir.mock.calls.filter(([dir]) => dir === folder)).toHaveLength(madeAtClose)
+      expect(SdkBuilder).not.toHaveBeenCalled()
+      expectReleased(opening)
+      madeBeforeClose.add(madeAtClose > 0)
+      mkdir.mockRestore()
+      derive.mockRestore()
+    }
+    expect(madeBeforeClose).toEqual(new Set([false, true]))
+  })
+})
+
+describe('a close before build() is asked', () => {
+  type Builder = { withAccountNumber: jest.Mock; withDefaultStorage: jest.Mock; build: jest.Mock }
+
+  // The next builder made, with `step` held until the case answers it.
+  function holdBuilderStep(step: 'withAccountNumber' | 'withDefaultStorage'): { builder: () => Builder; answer: () => void } {
+    const original = jest.mocked(SdkBuilder).getMockImplementation()!
+    const held = deferred<void>()
+    let made: Builder | undefined
+    jest.mocked(SdkBuilder).mockImplementationOnce(function (this: unknown, ...args: unknown[]) {
+      made = (original as unknown as (...a: unknown[]) => Builder).apply(this, args)
+      const real = made[step].getMockImplementation()!
+      made[step].mockImplementationOnce(async (...stepArgs: unknown[]) => {
+        await held.promise
+        return real(...stepArgs)
+      })
+      return made
+    } as never)
+    return { builder: () => made!, answer: () => held.resolve() }
+  }
+
+  test.each(['withAccountNumber', 'withDefaultStorage'] as const)(
+    'a close while %s is out builds nothing, and the next opening is served at once',
+    async step => {
+      const { builder, answer } = holdBuilderStep(step)
+      const opening = track(sparkOpenAllowanceAccount('primary', 'read'))
+      await until(() => jest.mocked(SdkBuilder).mock.calls.length > 0 && builder()[step].mock.calls.length > 0)
+      closeAllowanceAccount()
+      await until(() => opening.state !== 'pending')
+      expect(opening.error).toBeInstanceOf(SparkConnectSuperseded)
+      answer()
+      await flush()
+      expect(builder().build).not.toHaveBeenCalled()
+      if (step === 'withAccountNumber') {
+        expect(builder().withDefaultStorage).not.toHaveBeenCalled()
+      }
+      // The landing it marked is over, so the next build waits for nothing.
+      await sparkOpenAllowanceAccount('primary', 'read')
+      expect(account.builders).toHaveLength(2)
+      expect(account.builders[1].instance).toBeDefined()
+    },
+  )
 })
 
 describe('one instance on the folder at a time (R3)', () => {

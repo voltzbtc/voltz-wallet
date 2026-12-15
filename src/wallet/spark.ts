@@ -1463,6 +1463,8 @@ async function openAllowanceInTurn(turn: AllowanceTurn, walletId: string, purpos
   // Derived from the words that build the instance, never read from a connection, so the proof holds
   // whichever wallet the live connection signs for.
   const ids = await untilCut(turn, accountIdentities(mnemonic, passphrase))
+  // In the step that makes the folder, since a close can come after the read's own check.
+  stopIfCut(turn)
   // Out of iCloud and computer backups before the SDK writes in it, as the live connection's folder.
   await untilCut(
     turn,
@@ -1473,8 +1475,9 @@ async function openAllowanceInTurn(turn: AllowanceTurn, walletId: string, purpos
   // Asked again after the reads, since the person may have switched, locked or erased meanwhile.
   await untilCut(turn, allowanceGates(walletId))
   await waitForAllowanceLanding(turn)
-  // The native build and its landing run to the end even once the opening is cut loose, since only this
-  // code holds the instance the binding hands back until the opening takes it.
+  // Once build() is asked, the build and its landing run to the end even when the opening is cut loose,
+  // since only this code holds the instance the binding hands back until the opening takes it. Before
+  // that nothing is held, so a cut opening stops ahead of each builder call and writes no folder.
   let landed!: () => void
   const done = new Promise<void>(resolve => {
     landed = resolve
@@ -1486,7 +1489,9 @@ async function openAllowanceInTurn(turn: AllowanceTurn, walletId: string, purpos
     try {
       const builder = new SdkBuilder(buildAllowanceConfig(), Seed.Mnemonic.new({ mnemonic, passphrase }))
       await builder.withAccountNumber(ALLOWANCE_ACCOUNT)
+      stopIfCut(turn)
       await builder.withDefaultStorage(ALLOWANCE_STORAGE_DIR)
+      stopIfCut(turn)
       const built = await builder.build()
       // Checked in the step that hands the instance over, so it is either the opening's or gone.
       if (turn.cut) {
