@@ -286,9 +286,14 @@ and 2 times on Android, and every screen is checked at both.
 - **A field keeps room for what is typed.** `Field` holds its input to four ems at the size it
   draws, the capped one when the caller caps it, and a trailing piece that would leave less wraps onto
   a line of its own inside the box, as the address sheet's domain suffix does at the largest sizes,
-  where the suffix alone would fill the box and leave the typed name no width. A sheet whose content can pass its cap brings its own scroll,
-  since `Sheet` itself never wraps its children in one. The address, contact, gift cards, amount,
-  authorization move and confirm sheets do, and so do the transaction detail and the wallet picker.
+  where the suffix alone would fill the box and leave the typed name no width.
+- **Every sheet scrolls what it says.** A few sentences and two buttons can pass the cap at the
+  largest sizes, so `Sheet` puts its children in a `SheetBody` under the grabber, which stands still when they
+  fit and brings the focused field above the keyboard. `ownScroll` takes that scroll away from a sheet
+  that keeps a part still, holds a virtualised list, or swaps one body for another, and that sheet
+  brings a `SheetBody`, a list or a `ConfirmBody` itself. `sheetScrollSource.test.ts` reads every
+  `<Sheet>`, holds the list of those that do with the reason, and fails on a scroll inside the
+  default one.
 - **A pushed screen's title is the app's text** (`HeaderTitle`), since the native header title keeps
   the box it was laid out in and cut its glyphs at Android's 1.3. It follows the system size on one
   line, as a header, and shrinks to the room between the back control and the other side.
@@ -765,9 +770,8 @@ kept while a conversion runs, goes back in place. The amount sheet alone also ha
 sheet stops at 90% of the window.** `Sheet` caps every panel there unless the caller passes a
 lower cap, so the backdrop above it always shows and always closes it. While the keyboard is up in a
 sheet with a field, the default cap is the whole room above the keyboard instead, since 90% of that
-room puts content that does not scroll under the keyboard. Content that can outgrow the
-cap scrolls inside the sheet, as the transaction detail and the wallet picker do, and a sheet that
-holds a virtualised list brings that list rather than a scroll. On Android, back with the keyboard
+room takes a line from the field or a button that would otherwise fit. Content past the cap scrolls
+inside the sheet (see Large text). On Android, back with the keyboard
 up hides the keyboard and keeps the sheet with what was typed in it; the next back closes it. The
 amount sheet is a `Sheet` too: what sits above its keypad scrolls, the key rows shrink towards the
 44pt floor so Confirm stays on a 667pt screen, an amount error stands beside Confirm outside the

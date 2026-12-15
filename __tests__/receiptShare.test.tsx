@@ -1,6 +1,6 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
-import { PixelRatio, Platform, Share, Text } from 'react-native'
+import { PixelRatio, Platform, ScrollView, Share, Text } from 'react-native'
 import Svg, { Text as SvgText } from 'react-native-svg'
 import RNFS from 'react-native-fs'
 import i18n from '../src/i18n'
@@ -200,6 +200,17 @@ describe('the preview and what leaves', () => {
     }
     return tree
   }
+
+  // The card alone is most of a phone's height, so the buttons under it pass the sheet's cap.
+  test('scrolls the card and both buttons as one', async () => {
+    const tree = await opened()
+    const [body, ...others] = tree.root.findAllByType(ScrollView)
+    expect(others).toHaveLength(0)
+    expect(body!.findAllByType(ReceiptCard).length).toBeGreaterThan(0)
+    const buttons = tree.root.findAllByType(GradientButton)
+    expect(buttons).toHaveLength(2)
+    expect(body!.findAllByType(GradientButton)).toEqual(buttons)
+  })
 
   test('draws the receipt without the note, the invoice or any local currency', async () => {
     const tree = await opened()

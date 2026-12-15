@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Linking, ScrollView, StyleSheet } from 'react-native'
+import { Linking } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { GIFTS_SUPPORT, GIFTS_URL } from '../wallet/gifts'
 import { ErrorBox } from './ErrorBox'
@@ -7,7 +7,6 @@ import { GradientButton } from './GradientButton'
 import { Notice } from './Notice'
 import { Sheet } from './Sheet'
 import { Txt } from './Txt'
-import { space } from '../theme'
 
 type Props = {
   visible: boolean
@@ -63,25 +62,16 @@ export function GiftsSheet({ visible, onClose }: Props): React.JSX.Element {
 
   return (
     <Sheet visible={visible} onClose={close} closeLabel={t('common.cancel')}>
-      {/* Under the sheet's cap, since at the largest text sizes the warning would push Continue out of
-          reach. */}
-      <ScrollView contentContainerStyle={styles.body}>
-        <Txt role="subheading">{t('gifts.title')}</Txt>
-        <Txt role="body" tone="muted">
-          {t('gifts.body')}
-        </Txt>
-        <Notice>
-          <Txt role="body">{t('gifts.refund', { support: GIFTS_SUPPORT })}</Txt>
-        </Notice>
-        <ErrorBox message={failed ? t('gifts.failed') : null} />
-        <GradientButton label={t('gifts.continue')} loading={opening} onPress={open} />
-        <GradientButton label={t('common.cancel')} variant="secondary" onPress={close} />
-      </ScrollView>
+      <Txt role="subheading">{t('gifts.title')}</Txt>
+      <Txt role="body" tone="muted">
+        {t('gifts.body')}
+      </Txt>
+      <Notice>
+        <Txt role="body">{t('gifts.refund', { support: GIFTS_SUPPORT })}</Txt>
+      </Notice>
+      <ErrorBox message={failed ? t('gifts.failed') : null} />
+      <GradientButton label={t('gifts.continue')} loading={opening} onPress={open} />
+      <GradientButton label={t('common.cancel')} variant="secondary" onPress={close} />
     </Sheet>
   )
 }
-
-const styles = StyleSheet.create({
-  // The sheet's own gap, which a child scroll does not inherit.
-  body: { gap: space.lg },
-})

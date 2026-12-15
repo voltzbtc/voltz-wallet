@@ -41,6 +41,15 @@ async function render(): Promise<ReactTestRenderer.ReactTestRenderer> {
   return tree
 }
 
+// What the sheet says outside its one scroll, where the largest text sizes cut it.
+function outsideScroll(tree: ReactTestRenderer.ReactTestRenderer): unknown[] {
+  const inside = tree.root.findByType(ScrollView).findAllByType(Text)
+  return tree.root
+    .findAllByType(Text)
+    .filter(node => !inside.includes(node))
+    .map(node => node.props.children)
+}
+
 beforeEach(() => {
   jest.mocked(loadRegistry).mockReset()
 })
@@ -68,6 +77,7 @@ describe('a question about the wallet picked', () => {
     expect(question(tree)).toEqual(asking)
     expect(tree.root.findAllByType(WalletAvatar)).toHaveLength(0)
     expect(tree.root.findAllByType(Sheet)).toHaveLength(1)
+    expect(outsideScroll(tree)).toEqual([])
 
     await answerQuestion(tree, 'Keep')
     expect(onClose).toHaveBeenCalledTimes(1)
@@ -111,6 +121,22 @@ describe('a question about the wallet picked', () => {
     } finally {
       jest.useRealTimers()
     }
+  })
+})
+
+describe('whatever the list answers', () => {
+  test.each([
+    ['the wallets', () => jest.mocked(loadRegistry).mockResolvedValue(registry(2)), WalletAvatar],
+    ['no wallet', () => jest.mocked(loadRegistry).mockResolvedValue(registry(0)), EmptyState],
+    ['a failed read, with its retry', () => jest.mocked(loadRegistry).mockRejectedValue(new Error('EIO')), ErrorBox],
+    ['a read still out', () => jest.mocked(loadRegistry).mockReturnValue(new Promise(() => undefined)), Skeleton],
+  ] as [string, () => unknown, React.ElementType][])('%s scrolls under the title, none of it outside', async (_, answer, part) => {
+    answer()
+    const tree = await render()
+    const body = tree.root.findByType(ScrollView)
+    expect(body.findAllByType(Text).some(node => node.props.children === 'Move to')).toBe(true)
+    expect(body.findAllByType(part).length).toBeGreaterThan(0)
+    expect(outsideScroll(tree)).toEqual([])
   })
 })
 

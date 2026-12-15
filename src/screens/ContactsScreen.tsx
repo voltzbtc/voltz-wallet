@@ -1,5 +1,5 @@
 import React, { useCallback, useRef, useState } from 'react'
-import { FlatList, ScrollView, View } from 'react-native'
+import { FlatList, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useTranslation } from 'react-i18next'
 import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native'
@@ -37,7 +37,7 @@ import { dividerBottom, font, radius, space } from '../theme'
 import { Screen } from '../components/Screen'
 import { Txt } from '../components/Txt'
 import { Touch } from '../components/Touch'
-import { Sheet } from '../components/Sheet'
+import { Sheet, SheetBody } from '../components/Sheet'
 import { EmptyState } from '../components/EmptyState'
 import { Field } from '../components/Field'
 import { ErrorBox } from '../components/ErrorBox'
@@ -337,13 +337,12 @@ export function ContactsScreen(): React.JSX.Element {
         visible={editing !== null}
         onClose={asking ? () => setAsking(null) : closeSheet}
         closeLabel={asking ? asking.cancel : t('contacts.close')}
-        keyboard>
+        keyboard
+        ownScroll>
         {asking ? (
           <ConfirmBody request={asking} onClose={() => setAsking(null)} />
         ) : (
-          // Scrolls under the sheet's cap, which the fields and both buttons pass at the largest text
-          // sizes and with the keyboard up.
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.sheetBody}>
+          <SheetBody>
             <Txt role="subheading">
               {editing === 'new' ? t('contacts.newTitle') : t('contacts.editTitle')}
             </Txt>
@@ -385,7 +384,7 @@ export function ContactsScreen(): React.JSX.Element {
                 <GradientButton label={t('contacts.remove')} variant="danger" onPress={confirmRemove} />
               </View>
             )}
-          </ScrollView>
+          </SheetBody>
         )}
       </Sheet>
     </Screen>
@@ -425,8 +424,6 @@ const useStyles = makeStyles(colors => ({
   },
   rowText: { flex: 1, gap: space.xs },
   add: { marginTop: space.xs },
-  // The sheet's own gap, which stops at the scroll view and so is given again inside it.
-  sheetBody: { gap: space.lg },
   // Pushed away from the save button on purpose. The sheet spaces everything at space.lg, and a
   // destructive action one gap from the primary one is a distance nobody chose. This is the only
   // place in the sheet that adds to it, which is what makes it read as separation rather than as

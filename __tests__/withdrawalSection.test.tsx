@@ -1,6 +1,6 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
-import { Linking, Platform, Share, Text, TextInput } from 'react-native'
+import { Linking, Platform, ScrollView, Share, Text, TextInput } from 'react-native'
 import fs from 'fs'
 import path from 'path'
 import '../src/i18n'
@@ -451,6 +451,29 @@ describe('the confirmation and the receipt', () => {
 
   // The privacy policy and the store labels say the app asks for no name, so the confirmation has
   // nothing to type and the request carries no name.
+  // The question carries the law's own words and a box to tick, and the receipt its dates, so both pass
+  // the sheet's cap at the largest text sizes.
+  test('the question and the receipt each scroll whole, and the receipt opens at its top', async () => {
+    lists = [[purchase()]]
+    withdrawAnswer = () => receipt()
+    double().control.scriptRefund(() => ({ status: 'userCancelled', code: null, message: null }))
+    const tree = await render()
+    const whole = () => {
+      const sheet = openSheet(tree)
+      const [body, ...others] = sheet.findAllByType(ScrollView)
+      expect(others).toHaveLength(0)
+      expect(texts(body!)).toEqual(texts(sheet))
+      return body!.instance
+    }
+    await press(tree, w.row!)
+    const question = whole()
+    expect(openSheet(tree).findAllByProps({ testID: 'withdrawal-consent' }).length).toBeGreaterThan(0)
+    await press(openSheet(tree), w.confirm!)
+    expect(texts(openSheet(tree))).toContain(receiptText(GATEWAY_TIME))
+    // A scroll of its own, so the receipt does not open where the question was left.
+    expect(whole()).not.toBe(question)
+  })
+
   test('the confirmation asks for no name, and the request carries none', async () => {
     lists = [[purchase()]]
     withdrawAnswer = () => receipt()

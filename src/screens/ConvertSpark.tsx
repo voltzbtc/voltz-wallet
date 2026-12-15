@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { Animated, Easing, Pressable, ScrollView, View } from 'react-native'
+import { Animated, Easing, Pressable, View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import {
   sparkGetWalletInfo,
@@ -1173,26 +1173,22 @@ export function ConvertSpark(): React.JSX.Element {
         visible={reviewing && quote !== null && result === null}
         onClose={cancelReview}
         closeLabel={t('convert.cancel')}>
-        {/* At the largest text sizes each figure stands under its label and the review outgrows the
-            sheet's cap, so it scrolls there and Confirm stays in reach. */}
-        <ScrollView contentContainerStyle={styles.confirmBody}>
-          <Txt role="subheading">{t('convert.confirmTitle')}</Txt>
-          <View style={styles.confirmRows}>
-            <Row label={t('convert.youSend')} value={spent} />
-            <Row label={t('convert.youReceive')} value={received} />
-            <Row label={t('convert.rate')} value={rateLabel} />
-            <Row label={t('convert.fee')} value={feeLabel} />
-          </View>
-          <Txt role="body" tone="muted" style={styles.confirmAsk}>
-            {t('convert.sure')}
+        <Txt role="subheading">{t('convert.confirmTitle')}</Txt>
+        <View style={styles.confirmRows}>
+          <Row label={t('convert.youSend')} value={spent} />
+          <Row label={t('convert.youReceive')} value={received} />
+          <Row label={t('convert.rate')} value={rateLabel} />
+          <Row label={t('convert.fee')} value={feeLabel} />
+        </View>
+        <Txt role="body" tone="muted" style={styles.confirmAsk}>
+          {t('convert.sure')}
+        </Txt>
+        <GradientButton label={t('convert.confirm')} onPress={confirm} loading={busy} />
+        <Touch onPress={cancelReview} feedback="link" hitSlop={space.sm} style={styles.cancelBtn}>
+          <Txt role="bodyStrong" tone="muted">
+            {t('convert.cancel')}
           </Txt>
-          <GradientButton label={t('convert.confirm')} onPress={confirm} loading={busy} />
-          <Touch onPress={cancelReview} feedback="link" hitSlop={space.sm} style={styles.cancelBtn}>
-            <Txt role="bodyStrong" tone="muted">
-              {t('convert.cancel')}
-            </Txt>
-          </Touch>
-        </ScrollView>
+        </Touch>
       </Sheet>
     </Screen>
   )
@@ -1401,8 +1397,6 @@ const useStyles = makeStyles(colors => ({
     justifyContent: 'center',
   },
   action: { marginTop: space.xl, gap: space.md },
-  // The gap the sheet puts between its children, which now sit in the scroll.
-  confirmBody: { gap: space.lg },
   confirmRows: { gap: space.sm },
   confirmAsk: { textAlign: 'center' },
   cancelBtn: { alignSelf: 'center', paddingVertical: space.sm },

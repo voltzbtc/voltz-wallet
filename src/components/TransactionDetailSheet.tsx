@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { AccessibilityInfo, Linking, ScrollView, View } from 'react-native'
+import { AccessibilityInfo, Linking, View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { chainDisplayName } from '../wallet/crossChain'
 import Clipboard from '@react-native-clipboard/clipboard'
@@ -43,7 +43,7 @@ import { Field } from './Field'
 import { Skeleton } from './Skeleton'
 import { TabIcon } from './TabIcon'
 import { font, radius, space, stroke } from '../theme'
-import { Sheet } from './Sheet'
+import { Sheet, SheetBody } from './Sheet'
 import { joinLabels } from '../i18n/join'
 import { Row } from './Row'
 import { Touch } from './Touch'
@@ -267,7 +267,7 @@ export function TransactionDetailSheet({
   }
 
   return (
-    <Sheet visible={item != null} onClose={close} closeLabel={t('history.detail.close')} keyboard>
+    <Sheet visible={item != null} onClose={close} closeLabel={t('history.detail.close')} keyboard ownScroll>
         {item && receipt.phase === 'ready' ? <ReceiptShare receipt={receipt.receipt} /> : null}
         {/* The editor takes the sheet's body, as the receipt does, since iOS refuses a Modal over one. */}
         {item && receipt.phase !== 'ready' && editing ? (
@@ -361,133 +361,133 @@ function Detail({
     />
   )
 
-  // A scroll, because a Lightning receive with a zap comment and an open details fold runs past the
-  // sheet's cap on a small screen or at a large text size, and only a scroll keeps every row in reach.
   return (
-    <ScrollView contentContainerStyle={styles.body}>
-      <Txt role="section" tone="muted">
-        {directionLabel(item, t, names)}
-      </Txt>
-      <Figure role="title" tabular style={{ color: amountColor }}>
-        {/* A conversion stays within the wallet, so it carries no sign, as in the list. */}
-        {approxIf(arrival?.estimated, `${converted ? '' : received ? '+' : '\u2212'}${arrived ?? left}`, t)}
-      </Figure>
-      <View style={styles.statusPill}>
-        <Txt role="labelStrong" tone="inherit" style={{ color: amountColor }}>
-          {historyStatusText(item, t)}
+    <SheetBody>
+      <View style={styles.body}>
+        <Txt role="section" tone="muted">
+          {directionLabel(item, t, names)}
         </Txt>
-      </View>
-      {item.zap ? (
-        <View style={styles.zapBadge}>
-          <TabIcon name="bolt" color={colors.textSecondary} size={14} />
-          <Txt role="labelStrong" tone="muted">
-            {t('history.zap')}
+        <Figure role="title" tabular style={{ color: amountColor }}>
+          {/* A conversion stays within the wallet, so it carries no sign, as in the list. */}
+          {approxIf(arrival?.estimated, `${converted ? '' : received ? '+' : '\u2212'}${arrived ?? left}`, t)}
+        </Figure>
+        <View style={styles.statusPill}>
+          <Txt role="labelStrong" tone="inherit" style={{ color: amountColor }}>
+            {historyStatusText(item, t)}
           </Txt>
         </View>
-      ) : null}
+        {item.zap ? (
+          <View style={styles.zapBadge}>
+            <TabIcon name="bolt" color={colors.textSecondary} size={14} />
+            <Txt role="labelStrong" tone="muted">
+              {t('history.zap')}
+            </Txt>
+          </View>
+        ) : null}
 
-      {/* User text, so it never goes through t(), and it wraps unlike the one-line Rows. */}
-      {comment ? (
-        <View style={styles.comment}>
-          <Txt role="caption" tone="muted">
-            {t('history.detail.comment')}
-          </Txt>
-          <Txt role="body">{comment}</Txt>
+        {/* User text, so it never goes through t(), and it wraps unlike the one-line Rows. */}
+        {comment ? (
+          <View style={styles.comment}>
+            <Txt role="caption" tone="muted">
+              {t('history.detail.comment')}
+            </Txt>
+            <Txt role="body">{comment}</Txt>
+          </View>
+        ) : null}
+        {item.successAction ? (
+          <SuccessAction action={item.successAction} label={t('history.detail.message')} />
+        ) : null}
+
+        <View style={styles.rowsClip}>
+          <View style={styles.rows}>
+          <InfoRow
+            label={t('history.detail.date')}
+            value={`${formatDate(item.timestamp, prefs)} · ${formatTime(item.timestamp, prefs)}`}
+          />
+          {arrived && arrival ? (
+            <InfoRow
+              label={t(arrival.estimated ? 'history.detail.arrivalEstimate' : 'history.detail.arrived')}
+              figure={approxIf(arrival.estimated, arrived, t)}
+            />
+          ) : null}
+          {arrived ? <InfoRow label={t('history.detail.left')} figure={left} /> : null}
+          {fee ? <InfoRow label={t('history.detail.fee')} figure={fee} /> : null}
+          {/* The full hit to the balance, for a Bitcoin send that went out with a fee. */}
+          {item.direction === 'sent' && item.status !== 'failed' && item.asset === null && item.feesSat > 0 ? (
+            <InfoRow
+              label={t('history.detail.total')}
+              figure={t('home.sats', { amount: formatSats(item.amountSat + item.feesSat) })}
+            />
+          ) : null}
+          {item.conversion ? (
+            <ConversionRows conversion={item.conversion} {...conversionSides(item)} pillSpeaks={converted} t={t} />
+          ) : null}
+          {item.description ? <InfoRow label={t('history.detail.description')} value={item.description} /> : null}
+          {send ? (
+            <InfoRow label={t('history.detail.destinationNetwork')} value={chainDisplayName(send.chain)} />
+          ) : null}
+          {item.destination ? copyRow('destination', t('history.detail.destination'), item.destination) : null}
+          {item.crossChain ? (
+            <InfoRow
+              label={t('history.detail.from')}
+              value={t('receive.stableRoute', {
+                asset: item.crossChain.asset,
+                chain: chainDisplayName(item.crossChain.chain),
+              })}
+            />
+          ) : null}
+          {item.crossChain?.txHash
+            ? copyRow(
+                'sourceTx',
+                t('history.detail.sourceTx', { chain: chainDisplayName(item.crossChain.chain) }),
+                item.crossChain.txHash,
+              )
+            : null}
+          {item.crossChain?.refund?.txHash
+            ? copyRow('refundTx', t('history.detail.refundTxid'), item.crossChain.refund.txHash)
+            : null}
+          {send?.txHash
+            ? copyRow('sourceTx', t('history.detail.sourceTx', { chain: chainDisplayName(send.chain) }), send.txHash)
+            : null}
+          <NoteRow note={note} onPress={onEditNote} t={t} />
+          {hasTechnicalDetails(item) ? (
+            <DetailsFold label={t('history.detail.technical')}>
+              {item.method ? (
+                <InfoRow label={t('history.detail.network')} value={t(`history.network.${item.method}`)} />
+              ) : null}
+              {item.provider ? <InfoRow label={t('history.detail.provider')} value={item.provider} /> : null}
+              {item.txId ? copyRow('txid', t('history.detail.txid'), item.txId) : null}
+              {item.transferRef ? copyRow('transferRef', t('history.detail.paymentId'), item.transferRef) : null}
+              {item.paymentHash ? copyRow('paymentHash', t('history.detail.paymentHash'), item.paymentHash) : null}
+              {item.preimage ? copyRow('preimage', t('history.detail.preimage'), item.preimage) : null}
+              {item.invoice ? copyRow('invoice', t('history.detail.invoice'), item.invoice) : null}
+            </DetailsFold>
+          ) : null}
+          </View>
         </View>
-      ) : null}
-      {item.successAction ? (
-        <SuccessAction action={item.successAction} label={t('history.detail.message')} />
-      ) : null}
 
-      <View style={styles.rowsClip}>
-        <View style={styles.rows}>
-        <InfoRow
-          label={t('history.detail.date')}
-          value={`${formatDate(item.timestamp, prefs)} · ${formatTime(item.timestamp, prefs)}`}
-        />
-        {arrived && arrival ? (
-          <InfoRow
-            label={t(arrival.estimated ? 'history.detail.arrivalEstimate' : 'history.detail.arrived')}
-            figure={approxIf(arrival.estimated, arrived, t)}
-          />
+        {receipt !== null ? (
+          <View style={styles.actions}>
+            <GradientButton
+              label={t('receipt.share')}
+              variant="secondary"
+              loading={receipt === 'checking'}
+              disabled={receipt === 'checking'}
+              icon={<TabIcon name="share" color={colors.text} size={18} />}
+              onPress={onShareReceipt}
+            />
+            <ErrorBox message={receipt === 'failed' ? t('receipt.checkFailed') : null} />
+          </View>
         ) : null}
-        {arrived ? <InfoRow label={t('history.detail.left')} figure={left} /> : null}
-        {fee ? <InfoRow label={t('history.detail.fee')} figure={fee} /> : null}
-        {/* The full hit to the balance, for a Bitcoin send that went out with a fee. */}
-        {item.direction === 'sent' && item.status !== 'failed' && item.asset === null && item.feesSat > 0 ? (
-          <InfoRow
-            label={t('history.detail.total')}
-            figure={t('home.sats', { amount: formatSats(item.amountSat + item.feesSat) })}
-          />
-        ) : null}
-        {item.conversion ? (
-          <ConversionRows conversion={item.conversion} {...conversionSides(item)} pillSpeaks={converted} t={t} />
-        ) : null}
-        {item.description ? <InfoRow label={t('history.detail.description')} value={item.description} /> : null}
-        {send ? (
-          <InfoRow label={t('history.detail.destinationNetwork')} value={chainDisplayName(send.chain)} />
-        ) : null}
-        {item.destination ? copyRow('destination', t('history.detail.destination'), item.destination) : null}
-        {item.crossChain ? (
-          <InfoRow
-            label={t('history.detail.from')}
-            value={t('receive.stableRoute', {
-              asset: item.crossChain.asset,
-              chain: chainDisplayName(item.crossChain.chain),
-            })}
-          />
-        ) : null}
-        {item.crossChain?.txHash
-          ? copyRow(
-              'sourceTx',
-              t('history.detail.sourceTx', { chain: chainDisplayName(item.crossChain.chain) }),
-              item.crossChain.txHash,
-            )
-          : null}
-        {item.crossChain?.refund?.txHash
-          ? copyRow('refundTx', t('history.detail.refundTxid'), item.crossChain.refund.txHash)
-          : null}
-        {send?.txHash
-          ? copyRow('sourceTx', t('history.detail.sourceTx', { chain: chainDisplayName(send.chain) }), send.txHash)
-          : null}
-        <NoteRow note={note} onPress={onEditNote} t={t} />
-        {hasTechnicalDetails(item) ? (
-          <DetailsFold label={t('history.detail.technical')}>
-            {item.method ? (
-              <InfoRow label={t('history.detail.network')} value={t(`history.network.${item.method}`)} />
-            ) : null}
-            {item.provider ? <InfoRow label={t('history.detail.provider')} value={item.provider} /> : null}
-            {item.txId ? copyRow('txid', t('history.detail.txid'), item.txId) : null}
-            {item.transferRef ? copyRow('transferRef', t('history.detail.paymentId'), item.transferRef) : null}
-            {item.paymentHash ? copyRow('paymentHash', t('history.detail.paymentHash'), item.paymentHash) : null}
-            {item.preimage ? copyRow('preimage', t('history.detail.preimage'), item.preimage) : null}
-            {item.invoice ? copyRow('invoice', t('history.detail.invoice'), item.invoice) : null}
-          </DetailsFold>
-        ) : null}
-        </View>
-      </View>
-
-      {receipt !== null ? (
-        <View style={styles.actions}>
+        {txUrl ? (
           <GradientButton
-            label={t('receipt.share')}
+            label={t('history.detail.viewExplorer')}
             variant="secondary"
-            loading={receipt === 'checking'}
-            disabled={receipt === 'checking'}
-            icon={<TabIcon name="share" color={colors.text} size={18} />}
-            onPress={onShareReceipt}
+            onPress={() => onExplore(base => explorerTxUrl(item.method, item.txId, base))}
           />
-          <ErrorBox message={receipt === 'failed' ? t('receipt.checkFailed') : null} />
-        </View>
-      ) : null}
-      {txUrl ? (
-        <GradientButton
-          label={t('history.detail.viewExplorer')}
-          variant="secondary"
-          onPress={() => onExplore(base => explorerTxUrl(item.method, item.txId, base))}
-        />
-      ) : null}
-    </ScrollView>
+        ) : null}
+      </View>
+    </SheetBody>
   )
 }
 
@@ -517,7 +517,7 @@ export function DepositDetailSheet({
   return (
     <Sheet visible={deposits.length > 0} onClose={close} closeLabel={t('history.detail.close')}>
       {deposits.length > 0 && (
-        <ScrollView contentContainerStyle={styles.body}>
+        <View style={styles.body}>
           <Txt role="section" tone="muted">
             {t('deposits.title')}
           </Txt>
@@ -533,7 +533,7 @@ export function DepositDetailSheet({
               hidden={hidden}
             />
           ))}
-        </ScrollView>
+        </View>
       )}
     </Sheet>
   )
@@ -785,9 +785,8 @@ function NoteEditor({
   onCancel: () => void
   t: (key: string, opts?: Record<string, unknown>) => string
 }): React.JSX.Element {
-  const styles = useStyles()
   return (
-    <View style={styles.actions}>
+    <SheetBody>
       <Txt role="bodyStrong">{t('history.detail.userNote')}</Txt>
       <Field
         value={editing.text}
@@ -811,7 +810,7 @@ function NoteEditor({
         disabled={editing.saving}
         onPress={onCancel}
       />
-    </View>
+    </SheetBody>
   )
 }
 
@@ -899,7 +898,7 @@ const useStyles = makeStyles(colors => ({
   value: {
     flexShrink: 1,
   },
-  // The detail's actions and the note editor stack the same way, across the sheet with its gap.
+  // Across the sheet with its gap, since the body around them centres what it holds.
   actions: {
     alignSelf: 'stretch',
     gap: space.lg,

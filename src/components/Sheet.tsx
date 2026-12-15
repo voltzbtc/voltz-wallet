@@ -7,12 +7,14 @@ import {
   PanResponder,
   Platform,
   Pressable,
+  ScrollView,
   View,
   type StyleProp,
   type ViewStyle,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useReduceMotion } from '../hooks/useReduceMotion'
+import { useRevealFocused } from '../hooks/useRevealFocused'
 import { useCloseOnLock } from './UnderLock'
 import { radius, space } from '../theme'
 import { makeStyles } from '../hooks/useTheme'
@@ -32,6 +34,9 @@ type Props = {
   maxHeight?: `${number}%`
   // A sheet with a text field. See the note on the keyboard below.
   keyboard?: boolean
+  // For a sheet that brings its own list or scroll, or whose bodies take turns, each in a SheetBody.
+  // Everything else scrolls without asking. See the note on the body below.
+  ownScroll?: boolean
   // Forwarded because of `autoFocus`. Inside a Modal it fires before the native window is presented,
   // so the keyboard either never rises or rises and drops, and the standard way out is to focus from
   // `onShow` instead, as ScanScreen's manual entry does. A primitive that dropped it would close the
@@ -50,9 +55,9 @@ type Props = {
 // knows the device: it comes to 58 on a device with a gesture indicator and 24 on an Android with
 // three navigation buttons, where the inset is zero. While the keyboard is up it is `space.xl` alone.
 //
-// The gap lives on the container and the grabber carries no margin, so the space under the grabber
-// is the same gap as the space between children. A child that brings its own `marginBottom` adds to
-// the gap rather than replacing it.
+// The body and the panel share one gap and the grabber carries no margin, so the space under the
+// grabber is the same gap as the space between children. A child that brings its own `marginBottom`
+// adds to the gap rather than replacing it.
 //
 // Dragging the grabber down closes the sheet, as the grabber promises. The handle takes the panel's
 // top padding and reaches into the gap below the grabber, which makes a 44pt strip across the whole
@@ -60,16 +65,17 @@ type Props = {
 // motion; the release decides either way. Core PanResponder rather than gesture-handler, which would
 // need a root view of its own inside the Modal's window and does not run under this project's jest.
 //
-// Children are wrapped in a View and never in a scroll. AssetPickerSheet holds a FlatList, and a
-// virtualised list inside a scroll view is the thing React Native warns about; a sheet whose content
-// can outgrow the cap brings its own ScrollView or list, which shrinks to fit under it while the rest
-// keeps its height.
+// Children scroll by default, in a SheetBody, because a large text size can take any of them past the
+// cap, and what follows the cut, the button included, would be out of reach. A body that fits lays out as a
+// plain View would and does not move under the finger. `ownScroll` leaves the body out, for the sheets
+// that keep something still while the rest moves (AmountSheet's keypad), hold a FlatList, which React
+// Native warns about inside a scroll view (AssetPickerSheet), or swap one body for another. Two bodies
+// that take turns are two SheetBodies, each with its own key, so the second starts at its top.
 //
 // With the keyboard up, the avoider leaves the panel only the room above the keyboard, and 90% of
-// that ends content that does not scroll under the keyboard. So while it is up the default cap is that
-// room below the status bar. It stays a bound rather than none, so a scroll inside, such as the amount
-// sheet's, still shrinks and keeps what follows it above the keyboard. A cap the caller passes holds
-// either way.
+// that takes a line from the field or a button that would otherwise fit. So while it is up the default
+// cap is that room below the status bar. It stays a bound rather than none, so a scroll inside still
+// shrinks and what follows it stays above the keyboard. A cap the caller passes holds either way.
 //
 // Back with the keyboard up hides the keyboard and keeps the sheet. Android hands that press to the
 // Modal's `onRequestClose` as well as to the keyboard, and closing there drops whatever was typed.
@@ -104,6 +110,7 @@ export function Sheet({
   children,
   maxHeight,
   keyboard = false,
+  ownScroll = false,
   onShow,
   onDismiss,
   style,
@@ -229,7 +236,7 @@ export function Sheet({
       <View style={styles.handle} {...handle.panHandlers}>
         <View style={styles.grabber} />
       </View>
-      {children}
+      {ownScroll ? children : <SheetBody>{children}</SheetBody>}
     </Animated.View>
   )
 
@@ -269,6 +276,31 @@ export function Sheet({
   )
 }
 
+// What a sheet says, in the scroll that takes over once it passes the cap. A row that reaches the
+// panel's edges does it with a negative margin, which a scroll cuts at its own frame, so this one runs
+// from edge to edge and carries the panel's side padding inside.
+export function SheetBody({
+  children,
+  style,
+}: {
+  children: React.ReactNode
+  style?: StyleProp<ViewStyle>
+}): React.JSX.Element {
+  const styles = useStyles()
+  const reveal = useRevealFocused(true)
+  return (
+    <ScrollView
+      ref={reveal.list}
+      style={[styles.body, style]}
+      contentContainerStyle={styles.bodyContent}
+      alwaysBounceVertical={false}
+      keyboardShouldPersistTaps="handled"
+      {...reveal.scrollProps}>
+      {children}
+    </ScrollView>
+  )
+}
+
 const useStyles = makeStyles(colors => ({
   fill: { flex: 1 },
   backdrop: { flex: 1, backgroundColor: colors.scrim },
@@ -289,6 +321,8 @@ const useStyles = makeStyles(colors => ({
     paddingBottom: space.lg,
     marginBottom: -space.lg,
   },
+  body: { marginHorizontal: -space.xl },
+  bodyContent: { paddingHorizontal: space.xl, gap: space.lg },
   grabber: {
     alignSelf: 'center',
     width: GRABBER.width,

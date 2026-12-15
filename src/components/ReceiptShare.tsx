@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react'
-import { Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native'
+import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native'
 import type Svg from 'react-native-svg'
 import { useTranslation } from 'react-i18next'
 import { answerWithin } from '../wallet/answerWithin'
@@ -19,6 +19,7 @@ import { ErrorBox } from './ErrorBox'
 import { ExportCopy } from './ExportCopy'
 import { GradientButton } from './GradientButton'
 import { ReceiptCard, receiptCardLayout, type ReceiptCardView } from './ReceiptCard'
+import { SheetBody } from './Sheet'
 import { TabIcon } from './TabIcon'
 import { Txt } from './Txt'
 import { useColors } from '../hooks/useTheme'
@@ -103,9 +104,8 @@ export function ReceiptShare({ receipt }: { receipt: Receipt }): React.JSX.Eleme
       .finally(() => setBusy(false))
   }
 
-  // A scroll, so the buttons stay in reach on a short screen or at a large text size.
   return (
-    <ScrollView contentContainerStyle={styles.body}>
+    <SheetBody>
       <Txt role="subheading">{t('receipt.share')}</Txt>
       <View style={styles.preview}>
         {fromCopy && (
@@ -129,14 +129,11 @@ export function ReceiptShare({ receipt }: { receipt: Receipt }): React.JSX.Eleme
         disabled={busy}
         onPress={() => press(false)}
       />
-    </ScrollView>
+    </SheetBody>
   )
 }
 
 const styles = StyleSheet.create({
-  body: {
-    gap: space.lg,
-  },
   preview: {
     alignItems: 'center',
   },
