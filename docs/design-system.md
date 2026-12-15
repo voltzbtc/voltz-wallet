@@ -129,7 +129,8 @@ beside a control that passes. A file that cannot meet the outline rule yet goes 
 test fails on a listed file that is already clean, the count is under the ratchet, and the list ends
 empty.
 
-Spacing is a ratchet and not a lint rule, since 14 and 15 appear beside a 44pt floor on purpose.
+Spacing is a ratchet at zero and not a lint rule. A padding that answers to a touch floor instead of the
+spacing scale is `touch.actionPad`.
 
 A visual change is reviewed by eye as well. Everything above reads the source, and a screen can pass
 all of it and still look wrong, so a change that touches a screen attaches a before and an after
@@ -183,9 +184,9 @@ and 2 times on Android, and every screen is checked at both.
   `badgeMax` (1). The words typed on Import and their numbers stop at `crowdedMax` (2), past which the
   longest one no longer shows whole in its field. Titles and every other text keep scaling, save over a
   keypad. Where `useSideBySide` answers false, the amount typed on the charge screen and in the amount
-  sheet stops at `aboveKeypadMax` (2), the charge title with it, and the sheet's title stops at 2.5,
-  since the keys under them keep 44 and the button its whole size, and a taller line leaves the amount
-  no room on a 375 by 667 window.
+  sheet stops at `aboveKeypadMax` (2), the charge title with it, and the sheet's title stops at
+  `sheetTitleMax` (2.5), since the keys under them keep 44 and the button its whole size, and a taller
+  line leaves the amount no room on a 375 by 667 window.
 - **A money figure is drawn by `Figure` or `Amount`** (both in `Amount.tsx`), never by another text.
   `Figure` is a `Txt` on one line that shrinks to fit, and it gives way in a row (`flexShrink` 1,
   `minWidth` 0): React Native's default `flexShrink` is 0, so a figure beside a label that keeps its

@@ -25,7 +25,7 @@ import { ErrorBox } from '../components/ErrorBox'
 import { GradientButton } from '../components/GradientButton'
 import { Skeleton } from '../components/Skeleton'
 import { Txt } from '../components/Txt'
-import { font, radius, rhythm, space } from '../theme'
+import { font, radius, rhythm, space, stackedFooter } from '../theme'
 
 // The decoy PIN's screens, all in the full session (fullSessionOnly): turning it on, the settings once it
 // is on, and the steps each setting takes. Every change asks the real PIN on the keypad first, and
@@ -208,7 +208,11 @@ function DecoyTurnOn(): React.JSX.Element {
       return (
         <Screen
           layout="padded"
-          footer={<GradientButton label={t('decoy.done')} onPress={() => navigation.goBack()} />}>
+          footer={
+            <View style={styles.footer}>
+              <GradientButton label={t('decoy.done')} onPress={() => navigation.goBack()} />
+            </View>
+          }>
           <ScreenTitle
             title={t('decoy.onTitle')}
             subtitle={t('decoy.onSubtitle', { wallet: withId(t, state.wallet.name, state.fingerprint) })}
@@ -481,6 +485,7 @@ const styles = StyleSheet.create({
   addRow: {
     marginTop: space.md,
   },
+  footer: stackedFooter,
   facts: {
     gap: space.md,
   },

@@ -1146,6 +1146,48 @@ describe('T9 says when Start over did not go through', () => {
     expect(mockGoBack).toHaveBeenCalledTimes(1)
   })
 
+  // Nothing on disk can be started over while it cannot be read, so nothing asks for that again.
+  test('a record that cannot be read after it offers History alone and asks for no retry', async () => {
+    const tree = await openLapsed()
+    ReactTestRenderer.act(() => pressText(tree, START_OVER))
+    startOver.mockResolvedValue(false)
+    records.mockResolvedValueOnce({ kind: 'read', records: [late] }).mockRejectedValue(new Error('refused'))
+    await confirm(tree)
+    expect(texts(tree)).toContain(UNREADABLE)
+    expect(texts(tree)).not.toContain(say('store.retry'))
+    expect(footerButtons(tree).map(([label]) => label)).toEqual([SEE_HISTORY])
+  })
+
+  // A charge that was heard to end is never lapsed again by a later silence.
+  test('an end heard behind the question takes Start over away for good', async () => {
+    const tree = await openLapsed()
+    startOver.mockResolvedValue(false)
+    const answer = deferred<Awaited<ReturnType<typeof resumeCharges>>>()
+    resume.mockReturnValueOnce(answer.promise)
+    ReactTestRenderer.act(() => pressText(tree, START_OVER))
+    await confirm(tree)
+    ReactTestRenderer.act(() => pressText(tree, START_OVER))
+    answer.resolve({ kind: 'read', charges: [{ record: late, outcome: { kind: 'notCharged' } }] })
+    await settle()
+    resume.mockRejectedValue(new Error('offline'))
+    await confirm(tree)
+    expect(texts(tree)).toContain(say('allowance.received.inDoubt', { amount: usdbFigure(USDB(1.5)) }))
+    expect(texts(tree)).not.toContain(LAPSED())
+    expect(texts(tree)).not.toContain(START_OVER)
+  })
+
+  // The clock can be set back while the screen is open, and the deadline is then ahead again.
+  test('a deadline that is no longer past offers no Start over on an earlier answer', async () => {
+    const tree = await openLapsed()
+    startOver.mockResolvedValue(false)
+    resume.mockRejectedValue(new Error('offline'))
+    ReactTestRenderer.act(() => pressText(tree, START_OVER))
+    jest.setSystemTime(0)
+    await confirm(tree)
+    expect(texts(tree)).toContain(say('allowance.received.inDoubt', { amount: usdbFigure(USDB(1.5)) }))
+    expect(texts(tree)).not.toContain(START_OVER)
+  })
+
   // Start over on a charge that ended could charge twice, so an answer always replaces the earlier one.
   test.each<PullOutcome>([{ kind: 'received' }, { kind: 'notCharged' }, { kind: 'refused', key: 'allowance.charge.invalid' }])(
     'a charge that ended as $kind with its record still on disk offers no Start over',

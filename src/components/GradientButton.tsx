@@ -148,7 +148,7 @@ export function GradientButton({
 
 const useStyles = makeStyles(colors => ({
   body: {
-    paddingVertical: 14,
+    paddingVertical: touch.actionPad,
     minHeight: touch.min,
     paddingHorizontal: space.lg,
     // Apple HIG button radius. Cards stay at 16 so the hierarchy reads.

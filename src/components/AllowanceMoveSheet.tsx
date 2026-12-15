@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useReducer, useRef, useState } from 'react'
 import { ScrollView, View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { Sheet } from './Sheet'
@@ -153,8 +153,11 @@ export function AllowanceMoveSheet({ walletId, direction, onClose, onMoved, onHi
     readFigureRef.current(way)
   }, [direction, walletId])
 
-  // The button waits for a sync, so the sheet hears it and needs no tap to let the move go.
+  // The button waits for a sync, so the sheet hears it and needs no tap to let the move go. The sync is
+  // read as the sheet draws, and a read that fails again changes no state, so the draw is asked for.
+  const [, redraw] = useReducer((count: number) => count + 1, 0)
   useSyncRefresh(() => {
+    redraw()
     if (direction !== null && runRef.current.step !== 'moving') {
       readFigure(shown)
     }

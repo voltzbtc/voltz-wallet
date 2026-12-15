@@ -583,6 +583,34 @@ describe('Autorizar', () => {
     expect(add).not.toHaveBeenCalled()
   })
 
+  test('the sync that was missing takes the line away, and Authorize then goes out', async () => {
+    const tell = async (): Promise<void> => {
+      ReactTestRenderer.act(() => mockSynced.forEach(cb => cb()))
+      await settle()
+    }
+    jest.mocked(sparkSyncState).mockReturnValue('stale')
+    const tree = await render()
+    await authorize(tree)
+    await tell()
+    expect(texts(tree)).toContain(t('errors.balanceSettling'))
+
+    jest.mocked(sparkSyncState).mockReturnValue('synced')
+    await tell()
+    expect(texts(tree)).not.toContain(t('errors.balanceSettling'))
+    await authorize(tree)
+    expect(create).toHaveBeenCalledTimes(1)
+  })
+
+  test('a sync leaves any other refusal on screen', async () => {
+    create.mockRejectedValueOnce({ tag: 'InvalidInput', inner: ['bad spender'], message: 'bad spender' })
+    const tree = await render()
+    await authorize(tree)
+    expect(texts(tree)).toContain(t('allowance.review.refused'))
+    ReactTestRenderer.act(() => mockSynced.forEach(cb => cb()))
+    await settle()
+    expect(texts(tree)).toContain(t('allowance.review.refused'))
+  })
+
   test('creates, then adds the gap with no second biometric ask, then saves the name (M9)', async () => {
     const approval = { approval: { key: 'k' } } as never
     street.mockResolvedValue([approval])

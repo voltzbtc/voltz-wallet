@@ -7,6 +7,8 @@ import { Path } from 'react-native-svg'
 import '../src/i18n'
 import { PriceCard, priceCardHeight } from '../src/components/PriceCard'
 import { SegmentedControl } from '../src/components/SegmentedControl'
+import { Skeleton } from '../src/components/Skeleton'
+import { FontScaleProvider } from '../src/components/Text'
 import type { PricePoint } from '../src/wallet/price'
 import { font, palettes, space } from '../src/theme'
 import { getCurrencies } from 'react-native-localize'
@@ -378,6 +380,46 @@ describe('the label across the stacking width', () => {
       expect(lines[1]).toMatch(/^\d{2}:\d{2}$/)
     })
     expect(labelLines(tree)).toEqual(['Bitcoin', 'BRL'])
+  })
+
+  // Stacked, the change is a line of its own, so the card would grow under the finger once the curve lands.
+  describe('the line of a change that has not arrived', () => {
+    const heldLines = (props: Partial<React.ComponentProps<typeof PriceCard>>): unknown[] => {
+      let tree!: ReactTestRenderer.ReactTestRenderer
+      ReactTestRenderer.act(() => {
+        tree = ReactTestRenderer.create(
+          <FontScaleProvider>
+            <PriceCard
+              points={[]}
+              spot={330_000}
+              currency="BRL"
+              name="Bitcoin"
+              period="1D"
+              onPeriodChange={jest.fn()}
+              loading
+              prefs={prefs}
+              {...props}
+            />
+          </FontScaleProvider>,
+        )
+      })
+      return tree.root.findByType(FigureRow).findAllByType(Skeleton).map(node => node.props.height)
+    }
+
+    it.each([1.353, 3.571])('at %s is held while the chart loads', scale => {
+      setScale(scale)
+      expect(heldLines({})).toEqual([Math.ceil(font.leading.base * scale)])
+    })
+
+    it('is not held beside the price, where it adds no height', () => {
+      setScale(1)
+      expect(heldLines({})).toEqual([])
+    })
+
+    it('is not held once there is no curve to wait for', () => {
+      setScale(3.571)
+      expect(heldLines({ loading: false })).toEqual([])
+    })
   })
 
   // Beside its change at the default size, under its own two label lines past it. The sums are written

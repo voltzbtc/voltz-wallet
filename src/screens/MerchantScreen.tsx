@@ -411,7 +411,9 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
     } else {
       sats = chargeSats(amount, as, null)
     }
+    // An amount today's rate no longer charges goes back on the keypad, where it is seen and corrected.
     if (sats === null) {
+      setEntry({ digits: amount, unit: as.kind === 'fiat' ? as.currency : 'sats' })
       show({ kind: 'keypad', failed: false })
       return
     }

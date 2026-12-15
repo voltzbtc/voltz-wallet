@@ -123,13 +123,6 @@ const KEYPAD_FLOOR = 4 * touch.min + 3 * space.sm
 // KEYPAD_FLOOR, where Yoga holds the keypad and hands the rest to the scroll. It is never 0, since past
 // the floor only the scroll can give way, and without it Confirm leaves a short screen.
 const SCROLL_SHRINK = 1e-4
-// Where the title stops growing once the text no longer leaves a label and its figure side by side.
-// It is pinned over the figure there, so every point it takes comes out of what scrolls.
-const TITLE_MAX = 2.5
-// The line a system font takes per point of size where the style names none, rounded up.
-const NATURAL_LINE = 1.2
-// GradientButton's own padding, above its label and below it.
-const CONFIRM_PADDING = 14
 
 // How the sheet shares its height where the text is too large for a label and its figure side by side.
 // The figure and the keypad keep one height, so the share depends on the window and the text size and
@@ -137,8 +130,8 @@ const CONFIRM_PADDING = 14
 function largeShares(window: { height: number; fontScale: number }, bottomInset: number) {
   const { height, fontScale } = window
   const figure = font.leading.display * Math.min(fontScale, textScale.aboveKeypadMax)
-  const title = font.size.lg * NATURAL_LINE * Math.min(fontScale, TITLE_MAX) + space.lg
-  const confirm = 2 * CONFIRM_PADDING + font.size.base * NATURAL_LINE * fontScale
+  const title = font.size.lg * font.naturalLine * Math.min(fontScale, textScale.sheetTitleMax) + space.lg
+  const confirm = 2 * touch.actionPad + font.size.base * font.naturalLine * fontScale
   const keypad = space.lg + KEYPAD_FLOOR + space.sm + space.lg
   const left = sheetRoom(height, bottomInset) - figure - keypad - confirm
   // On a window too short for both, the title scrolls, since a scroll of no height hides the unit
@@ -622,7 +615,7 @@ export function AmountSheet(props: Props): React.JSX.Element {
         role="subheading"
         lines={large ? 1 : undefined}
         adjustsFontSizeToFit={large}
-        maxFontSizeMultiplier={large ? TITLE_MAX : undefined}
+        maxFontSizeMultiplier={large ? textScale.sheetTitleMax : undefined}
         style={styles.title}>
         {title ?? t('receive.amountTitle')}
       </Txt>
@@ -822,7 +815,8 @@ export function AmountSheet(props: Props): React.JSX.Element {
         <View testID="confirm-place">
           <View style={{ height: overConfirm }} />
           {confirmButton}
-          {shownError && <ErrorOverConfirm text={shownError} up={visible && shown} />}
+          {/* Keyed by the text, so a refusal that replaces another starts at its top and shows its bar. */}
+          {shownError && <ErrorOverConfirm key={shownError} text={shownError} up={visible && shown} />}
         </View>
       ) : (
         <>

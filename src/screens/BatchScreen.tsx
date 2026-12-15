@@ -793,7 +793,7 @@ export function BatchScreen(): React.JSX.Element {
             <MenuRow label={t('batch.peopleLabel')} value={String(q.count)} />
             <MenuRow
               label={t('batch.total')}
-              value={unit ? amountOf(q.total, unit) : ''}
+              value={unit ? amountOf(q.total, unit) : undefined}
               divider={left !== null}
             />
             {left !== null && unit && (
