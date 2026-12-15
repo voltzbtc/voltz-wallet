@@ -1,12 +1,13 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
-import { Text } from 'react-native'
+import { AccessibilityInfo, Dimensions, Text } from 'react-native'
 import RNFS from 'react-native-fs'
 import Clipboard from '@react-native-clipboard/clipboard'
 import { bech32m } from '@scure/base'
 import i18n from '../src/i18n'
 import { BatchScreen } from '../src/screens/BatchScreen'
 import { GradientButton } from '../src/components/GradientButton'
+import { FooterAnswer } from '../src/components/Screen'
 import { ConfirmSheet } from '../src/components/ConfirmSheet'
 import { ReceivedOverlay } from '../src/components/ReceivedOverlay'
 import { Field } from '../src/components/Field'
@@ -261,6 +262,63 @@ describe('the list', () => {
     await press(tree, tr('batch.review'))
     expect(texts(tree)).toContain(tr('batch.refused'))
     expect(button(tree, tr('batch.pay', { count: 2 }))).toBeUndefined()
+  })
+
+  // Review follows everything the footer says, in the order a screen reader reads it, and the cap
+  // holds the summary as well as the answer. Stacked, the summary alone fills the cap, so the answer
+  // comes first there.
+  describe('what stands above Review', () => {
+    const start = Dimensions.get('window')
+    const setWindow = (fontScale: number) => {
+      const window = { ...start, width: 402, height: 874, fontScale }
+      ReactTestRenderer.act(() => Dimensions.set({ window, screen: window }))
+    }
+    afterEach(() => ReactTestRenderer.act(() => Dimensions.set({ window: start, screen: start })))
+
+    const answer = () => tr('batch.fixLines', { count: 1 })
+    const people = () => tr('batch.people', { count: 2 })
+    const held = () => tr('batch.youHave', { amount: '210.00 USDB' })
+
+    test.each([
+      [3.1, () => [answer(), people(), held()]],
+      [1, () => [people(), held(), answer()]],
+    ])('at font scale %s it is one capped area, with Review after it (I5)', async (fontScale, order) => {
+      setWindow(fontScale)
+      const tree = await render()
+      await paste(tree, `${MAINNET} 21\n${REGTEST} 3`)
+
+      const areas = tree.root.findAllByType(FooterAnswer)
+      expect(areas).toHaveLength(1)
+      const inside = areas[0].findAllByType(Text).map(node => [node.props.children].flat().join(''))
+      expect(inside.filter(line => order().includes(line))).toEqual(order())
+      expect(areas[0].findAllByType(GradientButton)).toHaveLength(0)
+
+      const all = tree.root.findAllByType(Text).map(node => [node.props.children].flat().join(''))
+      // The list in the body is headed by the count as well, so the count is not asked to be alone.
+      for (const line of [answer(), held()]) {
+        expect(all.filter(one => one === line)).toHaveLength(1)
+        expect(all.indexOf(line)).toBeLessThan(all.lastIndexOf(tr('batch.review')))
+      }
+    })
+
+    // The two swap places when the rows stack. Mounting the answer again would read it out again.
+    test('a text size changed with the list open says the answer once', async () => {
+      const said = jest.spyOn(AccessibilityInfo, 'announceForAccessibility')
+      try {
+        setWindow(3.1)
+        const tree = await render()
+        await paste(tree, `${MAINNET} 21\n${REGTEST} 3`)
+        setWindow(1)
+        expect(said.mock.calls.filter(([line]) => line === answer())).toHaveLength(1)
+      } finally {
+        said.mockRestore()
+      }
+    })
+
+    test('an empty list draws no area above nothing', async () => {
+      const tree = await render()
+      expect(tree.root.findAllByType(FooterAnswer)).toHaveLength(0)
+    })
   })
 })
 

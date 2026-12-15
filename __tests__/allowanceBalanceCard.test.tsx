@@ -77,7 +77,7 @@ test('a size changed with the card open lays the link and the actions out on vie
   setScale(1)
   const beside = groups()
   expect(beside.map((group, i) => group === stacked[i])).toEqual([false, false])
-  // Control: on one side of the regroup nothing is mounted again.
+  // A size change that keeps the same side mounts nothing again.
   setScale(1.1)
   expect(groups().map((group, i) => group === beside[i])).toEqual([true, true])
 })

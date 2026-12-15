@@ -171,12 +171,11 @@ export function FooterAction({
   return concealed && keyboardUp ? null : <>{children}</>
 }
 
-// An answer shown above a footer's action: a refusal, a warning, a line about the step in flight.
-// Screen stacks its footer under the body with no cap, so at the largest text size a loose answer
-// grows past the screen and takes the action with it. This one follows its content up to a share of
-// the window and then scrolls inside itself, so the action under it stays in view and in the
-// accessibility tree. Shorter than the cap, it lays out as a plain View would. A caption that belongs
-// to the action, such as StreetCaption, stays with the action and outside this.
+// Everything a footer draws above its actions, in one of these: a summary, a caption, the answer to a
+// tap. Screen stacks its footer under the body with no cap, so at the largest text size a loose line
+// grows past the screen, takes the action with it and leaves the body no height. This one follows its
+// content up to a share of the window and then scrolls inside itself, so the action under it stays in
+// view and in the accessibility tree. Shorter than the cap, it lays out as a plain View would.
 export function FooterAnswer({ children }: { children: React.ReactNode }): React.JSX.Element {
   const styles = useStyles()
   const { height } = useWindowDimensions()

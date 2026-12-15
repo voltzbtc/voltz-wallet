@@ -238,10 +238,15 @@ and 2 times on Android, and every screen is checked at both.
   A group that regroups is drawn with `Regroup` (`components/Regroup.tsx`), which mounts it again on
   each side, since a view kept across a live size change carries its height in the column as its
   width in the row and pushes the control off the screen.
-- **A footer answer never pushes the action.** Every ErrorBox or Notice above a footer's action sits
-  in `FooterAnswer`, which grows with its answer up to a third of the window and scrolls inside past
-  it, so the action stays on screen and in the accessibility tree. `footerAnswerSource.test.ts`
-  fails on one left outside it.
+- **Everything a footer draws above its actions goes inside one `FooterAnswer`**, summary and answer
+  together, so the actions stay on screen and in the accessibility tree at every size, and the answer
+  to an action is drawn where the person is looking when they tap it, never in the body.
+  `FooterAnswer` grows with what it holds up to a third of the window and scrolls inside past it.
+  Where the summary's rows stack it takes that height alone, so the answer stands before it there
+  (the batch list). What a person presses, such as Import's word suggestions, is an action and stays
+  outside. `footerAnswerSource.test.ts` reads every `footer=` and fails on anything but an action left
+  outside it, and on a second one drawn at the same time. An answer drawn in the body is held by the
+  screen's own test, since a source scan cannot tell it from a state of the screen.
 - **A field keeps room for what is typed.** `Field` holds its input to four ems at the size it
   draws, and a trailing piece that would leave less wraps onto a line of its own inside the box, as
   the address sheet's domain suffix does at the largest sizes; before, the suffix alone filled the

@@ -81,6 +81,9 @@ const TURNS_NO_VIEW = [
   'src/components/PriceStrip.tsx',
   // The lines of a value inside a FigureRow.
   'src/components/TransactionDetailSheet.tsx',
+  // Which of the footer's answer and summary comes first. Both stay in one column and neither takes a
+  // flex, and a new mount would read the answer out again.
+  'src/screens/BatchScreen.tsx',
   // The limits line is a Row or a View, two component types, which React never keeps across the turn.
   'src/screens/ConvertSpark.tsx',
 ]

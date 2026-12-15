@@ -435,12 +435,12 @@ export function RefundDepositScreen(): React.JSX.Element {
         contentStyle={styles.body}
         footer={
           <View style={styles.footer}>
-            {error ? (
+            {(error || streetLine) && (
               <FooterAnswer>
                 <ErrorBox message={error} style={styles.error} />
+                {streetLine && <StreetCaption word={streetBiometry.word} />}
               </FooterAnswer>
-            ) : null}
-            {streetLine && <StreetCaption word={streetBiometry.word} />}
+            )}
             <GradientButton
               label={t(streetRetry ? 'common.retry' : 'send.confirm')}
               icon={streetLine || streetRetry ? <TabIcon name={streetBiometry.icon} color={colors.onPrimary} size={18} /> : undefined}

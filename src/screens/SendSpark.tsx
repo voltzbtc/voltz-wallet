@@ -1954,6 +1954,9 @@ export function SendSpark(): React.JSX.Element {
               {t(sendStage === 'converting' ? 'send.stageConverting' : 'send.stageSending')}
             </ReviewNote>
           )}
+          {streetLine && holdLine === null && !heldQuote && !spentQuote && !quoteStale && (
+            <StreetCaption word={streetBiometry.word} />
+          )}
         </FooterAnswer>
         {holdLine !== null ? (
           <GradientButton label={t('emergencyExit.sendHeldOpen')} onPress={openExit} />
@@ -1974,16 +1977,13 @@ export function SendSpark(): React.JSX.Element {
         ) : quoteStale ? (
           <GradientButton label={t('send.refreshQuote')} onPress={() => refreshQuote.current()} />
         ) : (
-          <>
-            {streetLine && <StreetCaption word={streetBiometry.word} />}
-            <GradientButton
-              label={t(streetRetry ? 'common.retry' : 'send.confirm')}
-              icon={streetLine || streetRetry ? <TabIcon name={streetBiometry.icon} color={colors.onPrimary} size={18} /> : undefined}
-              onPress={confirm}
-              loading={busy}
-              disabled={insufficient || nothingLeft || belowDust || refreshing || unnamed}
-            />
-          </>
+          <GradientButton
+            label={t(streetRetry ? 'common.retry' : 'send.confirm')}
+            icon={streetLine || streetRetry ? <TabIcon name={streetBiometry.icon} color={colors.onPrimary} size={18} /> : undefined}
+            onPress={confirm}
+            loading={busy}
+            disabled={insufficient || nothingLeft || belowDust || refreshing || unnamed}
+          />
         )}
       </View>
     ) : undefined

@@ -350,13 +350,14 @@ export function AllowanceReviewScreen(): React.JSX.Element {
     )
   }
 
-  // The caption keeps its own space above the button, so the two sit in a group of their own. Convert, the
-  // secondary, goes above that group (Figma B4d).
+  const answered = streetRefused || (line !== null && ['refused', 'checking', 'unconfirmed'].includes(run.step))
+  const caption = streetLine && !working && run.step !== 'unconfirmed'
   const footer = (
     <View style={styles.footer}>
-      {/* The answer to a tap on Autorizar sits above the buttons, in view at any text size, never at the
-          end of a body that can run behind the footer (Figma B6a). */}
-      {(streetRefused || (line !== null && ['refused', 'checking', 'unconfirmed'].includes(run.step))) && (
+      {/* The answer to a tap on Autorizar and the reason the biometric is asked sit above both buttons,
+          in view at any text size, never at the end of a body that can run behind the footer (Figma B6a,
+          B4e). */}
+      {(answered || caption) && (
         <FooterAnswer>
           <View style={styles.answers}>
             {streetRefused && <ErrorBox message={t(STREET_NOT_AUTHORIZED[streetBiometry.word])} />}
@@ -366,6 +367,7 @@ export function AllowanceReviewScreen(): React.JSX.Element {
                 <Txt role="body">{t(line)}</Txt>
               </Notice>
             )}
+            {caption && <StreetCaption word={streetBiometry.word} style={styles.caption} />}
           </View>
         </FooterAnswer>
       )}
@@ -376,20 +378,13 @@ export function AllowanceReviewScreen(): React.JSX.Element {
           {offer.kind === 'noDollars' && !working && (
             <GradientButton label={t('allowance.review.convert')} variant="secondary" onPress={toConvert} />
           )}
-          <View>
-            {streetLine && !working && <StreetCaption word={streetBiometry.word} />}
-            <GradientButton
-              label={t(working ? 'allowance.review.authorizing' : 'allowance.review.authorize')}
-              onPress={authorize}
-              loading={working}
-              disabled={walletId === null || offer.kind === 'loading'}
-              icon={
-                streetLine && !working ? (
-                  <TabIcon name={streetBiometry.icon} color={colors.onPrimary} size={18} />
-                ) : undefined
-              }
-            />
-          </View>
+          <GradientButton
+            label={t(working ? 'allowance.review.authorizing' : 'allowance.review.authorize')}
+            onPress={authorize}
+            loading={working}
+            disabled={walletId === null || offer.kind === 'loading'}
+            icon={caption ? <TabIcon name={streetBiometry.icon} color={colors.onPrimary} size={18} /> : undefined}
+          />
         </>
       )}
     </View>
@@ -478,8 +473,10 @@ export function AllowanceReviewScreen(): React.JSX.Element {
 // Screen's footer spans the screen's width, so every footer pads its own action.
 const useStyles = makeStyles(colors => ({
   footer: stackedFooter,
-  // The footer's own gap, kept between two answers inside FooterAnswer.
+  // The footer's own gap, kept between what FooterAnswer holds.
   answers: { gap: stackedFooter.gap },
+  // The footer's gap already separates the caption from the button under it.
+  caption: { marginBottom: 0 },
   body: { gap: space.lg },
   rows: { paddingHorizontal: space.md },
   line: { paddingVertical: space.md },

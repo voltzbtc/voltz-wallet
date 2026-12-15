@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { StyleSheet } from 'react-native'
+import { StyleSheet, type StyleProp, type TextStyle } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { Txt } from '../components/Txt'
 import { space } from '../theme'
@@ -62,10 +62,10 @@ export async function streetOptionsFor(
 }
 
 // The line above Confirm saying why the biometric is asked.
-export function StreetCaption({ word }: { word: StreetWord }) {
+export function StreetCaption({ word, style }: { word: StreetWord; style?: StyleProp<TextStyle> }) {
   const { t } = useTranslation()
   return (
-    <Txt role="caption" tone="muted" style={styles.line}>
+    <Txt role="caption" tone="muted" style={[styles.line, style]}>
       {t(STREET_CAPTION[word])}
     </Txt>
   )

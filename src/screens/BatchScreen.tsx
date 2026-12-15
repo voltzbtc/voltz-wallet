@@ -48,6 +48,7 @@ import { localizeAmount } from '../wallet/fiat'
 import { answerWithin } from '../wallet/answerWithin'
 import { STREET_NOT_SENT, useStreetBiometry } from '../hooks/useStreetBiometry'
 import { StreetCaption, streetOptionsFor, useStreetAsk } from '../hooks/useStreetReview'
+import { useSideBySide } from '../hooks/useSideBySide'
 import { useSyncRefresh } from '../hooks/useSyncRefresh'
 import { FooterAnswer, Screen } from '../components/Screen'
 import { ScreenTitle } from '../components/ScreenTitle'
@@ -121,6 +122,7 @@ export function BatchScreen(): React.JSX.Element {
   const route = useRoute<RouteProp<RootStackParamList, 'Batch'>>()
   const { assetId } = route.params
   const streetBiometry = useStreetBiometry()
+  const sideBySide = useSideBySide()
 
   const mounted = useRef(true)
   useEffect(
@@ -727,19 +729,20 @@ export function BatchScreen(): React.JSX.Element {
         ? t('batch.moreThanYouHave', { amount: amountOf(balance.balance, unit) })
         : null
     const reviewLine = holdLine ?? error ?? balanceError ?? gateLine
+    const streetLine = streetAsks && !streetRetry && holdLine === null
     return (
       <Screen
         scroll
         layout="padded"
         footer={
           <View style={styles.footer}>
-            {reviewLine ? (
+            {(reviewLine || streetLine) && (
               <FooterAnswer>
-                <ErrorBox message={reviewLine} />
+                <View style={styles.answers}>
+                  <ErrorBox message={reviewLine} />
+                  {streetLine && <StreetCaption word={streetBiometry.word} />}
+                </View>
               </FooterAnswer>
-            ) : null}
-            {streetAsks && !streetRetry && holdLine === null && (
-              <StreetCaption word={streetBiometry.word} />
             )}
             <GradientButton
               label={streetRetry ? t('common.retry') : t('batch.pay', { count: q.count })}
@@ -818,37 +821,41 @@ export function BatchScreen(): React.JSX.Element {
       : null
   const over = unit && balance && list.total > balance.balance
   const listLine = loadError ?? listError ?? error
+  const summary =
+    lines.length > 0 && unit ? (
+      <View key="summary">
+        <FigureRow label={<Txt role="bodyStrong">{t('batch.people', { count: lines.length })}</Txt>}>
+          <Figure role="bodyBold" tabular>
+            {amountOf(list.total, unit)}
+          </Figure>
+        </FigureRow>
+        {balance === null ? (
+          balanceError === null && <Skeleton width="50%" height={space.lg} />
+        ) : (
+          <Txt role="caption" tone={over ? 'danger' : 'muted'}>
+            {t(over ? 'batch.moreThanYouHave' : 'batch.youHave', {
+              amount: amountOf(balance.balance, unit),
+            })}
+            {balance.sync === 'synced' ? '' : ` ${t('home.notUpdated')}`}
+          </Txt>
+        )}
+      </View>
+    ) : null
+  const answer = listLine ? <ErrorBox key="answer" message={listLine} /> : null
   return (
     <Screen
       scroll
       layout="padded"
       footer={
         <View style={styles.footer}>
-          {lines.length > 0 && unit && (
-            <View>
-              <FigureRow
-                label={<Txt role="bodyStrong">{t('batch.people', { count: lines.length })}</Txt>}>
-                <Figure role="bodyBold" tabular>
-                  {amountOf(list.total, unit)}
-                </Figure>
-              </FigureRow>
-              {balance === null ? (
-                balanceError === null && <Skeleton width="50%" height={space.lg} />
-              ) : (
-                <Txt role="caption" tone={over ? 'danger' : 'muted'}>
-                  {t(over ? 'batch.moreThanYouHave' : 'batch.youHave', {
-                    amount: amountOf(balance.balance, unit),
-                  })}
-                  {balance.sync === 'synced' ? '' : ` ${t('home.notUpdated')}`}
-                </Txt>
-              )}
-            </View>
-          )}
-          {listLine ? (
+          {/* Stacked, the summary alone takes the whole cap, so the answer stands before it there
+              rather than under the fold. Keyed, the two trade places without mounting again, which
+              would read the answer out a second time. */}
+          {(summary || answer) && (
             <FooterAnswer>
-              <ErrorBox message={listLine} />
+              <View style={styles.answers}>{sideBySide ? [summary, answer] : [answer, summary]}</View>
             </FooterAnswer>
-          ) : null}
+          )}
           {holdLine === null && lines.length > 0 && (
             <GradientButton
               label={t('batch.review')}
@@ -1038,6 +1045,8 @@ function LineRow({
 
 const styles = StyleSheet.create({
   footer: stackedFooter,
+  // The footer's own gap, kept between what FooterAnswer holds.
+  answers: { gap: stackedFooter.gap },
   hintActions: { marginTop: rhythm.hintToContent },
   grow: { flex: 1 },
   section: { marginTop: rhythm.section },
