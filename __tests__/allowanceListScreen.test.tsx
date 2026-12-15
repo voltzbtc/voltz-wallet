@@ -719,3 +719,27 @@ describe("a row's status at each text size", () => {
     expect(beside === stacked).toBe(false)
   })
 })
+
+// The pinned address button takes the list's height when its label wraps over three lines.
+describe("the received tab's pinned button at each text size", () => {
+  const start = Dimensions.get('window')
+  afterEach(() => ReactTestRenderer.act(() => Dimensions.set({ window: start, screen: start })))
+
+  async function singleLineAt(fontScale: number): Promise<boolean> {
+    const window = { ...start, width: 402, height: 874, fontScale }
+    ReactTestRenderer.act(() => Dimensions.set({ window, screen: window }))
+    await seenIntro()
+    const tree = await open()
+    ReactTestRenderer.act(() => pressText(tree, i18n.t('allowance.tab.received')))
+    await settle()
+    return tree.root.findByType(GradientButton).props.singleLine
+  }
+
+  test('keeps its label on one line that shrinks where the text is largest', async () => {
+    expect(await singleLineAt(3.571)).toBe(true)
+  })
+
+  test('leaves its label as it was at the default size', async () => {
+    expect(await singleLineAt(1)).toBeFalsy()
+  })
+})
