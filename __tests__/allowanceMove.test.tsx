@@ -77,6 +77,7 @@ const wallet = (usdb: bigint, sync: 'synced' | 'waiting' | 'stale' = 'synced') =
   ],
 })
 
+const formatHeld = (units: bigint) => (Number(units) / 1e6).toString()
 const onMoved = jest.fn()
 const onHistory = jest.fn()
 const onClose = jest.fn()
@@ -176,6 +177,27 @@ describe('T6 reads where the dollars come from', () => {
     expect(texts(tree)).toContain(t('allowance.move.available', { amount: figure(USDB(20)) }))
     expect(texts(tree)).toContain(t('allowance.balance.stale'))
     expect(texts(tree)).not.toContain(t('allowance.move.all'))
+  })
+
+  test.each([
+    ['add', 'allowance.move.add', '50.000001', USDB(50)],
+    ['back', 'allowance.move.back', '21', USDB(20)],
+  ] as const)('%s past the available figure turns it to danger and moves nothing (Figma C7i)', async (direction, key, typed, held) => {
+    const tree = await open(direction)
+    const line = () =>
+      tree.root.findAll(
+        node => node.type === Txt && node.props.children === i18n.t('allowance.move.available', { amount: usdbFigure(held) }),
+      )[0]
+    expect(line().props.tone).toBe('muted')
+    type(tree, typed)
+    expect(line().props.tone).toBe('danger')
+    expect(button(tree, key).props.disabled).toBe(true)
+    // The sheet's own gate holds even if a press reaches it.
+    await press(tree, key)
+    expect(direction === 'add' ? add : back).not.toHaveBeenCalled()
+    type(tree, formatHeld(held))
+    expect(line().props.tone).toBe('muted')
+    expect(button(tree, key).props.disabled).toBe(false)
   })
 
   test('offline says so and the button stays off', async () => {

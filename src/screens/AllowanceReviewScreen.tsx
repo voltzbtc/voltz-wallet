@@ -30,12 +30,14 @@ import {
   reviewLineKey,
   shortAddress,
   startAuthorize,
+  ALLOWANCE_TOKEN,
   topUpOffer,
   transferWithin,
   type Account2Answer,
   type AllowanceBalance,
   type CreateAnswer,
   type ListedAllowances,
+  type MoveSource,
   type ReviewRun,
 } from '../wallet/allowance'
 import { draftFromParam, usdbFigure, viewToParam } from '../wallet/allowanceFormat'
@@ -47,6 +49,7 @@ import {
   sparkAddToAllowance,
   sparkAllowanceBalance,
   sparkCreateAllowance,
+  sparkGetWalletInfo,
   sparkListGranted,
   sparkStreetCheckAllowance,
   sparkSyncState,
@@ -96,6 +99,8 @@ export function AllowanceReviewScreen(): React.JSX.Element {
   const [draft] = useState(() => draftFromParam(route.params.draft))
   const [walletId, setWalletId] = useState<string | null>(null)
   const [balance, setBalance] = useState<Account2Answer<AllowanceBalance> | 'inFlight'>('inFlight')
+  // The main account's USDB, where a top-up comes from.
+  const [main, setMain] = useState<MoveSource>('inFlight')
   const [topUpOn, setTopUpOn] = useState(true)
   const [run, setRun] = useState<ReviewRun>({ step: 'idle' })
   const [streetRefused, setStreetRefused] = useState(false)
@@ -127,6 +132,19 @@ export function AllowanceReviewScreen(): React.JSX.Element {
             setBalance(answer)
           }
         })
+        sparkGetWalletInfo().then(
+          info => {
+            const held = info.tokens.find(token => token.identifier === ALLOWANCE_TOKEN.identifier)
+            if (alive.current) {
+              setMain({ units: BigInt(held?.balanceBaseUnits ?? 0), sync: info.sync })
+            }
+          },
+          () => {
+            if (alive.current) {
+              setMain('failed')
+            }
+          },
+        )
       },
       (cause: unknown) => {
         if (alive.current) {
@@ -146,7 +164,7 @@ export function AllowanceReviewScreen(): React.JSX.Element {
   )
   const streetLine = useStreetAsk(walletId, streetCheck)
 
-  const offer = topUpOffer(balance, draft.maxTotal)
+  const offer = topUpOffer(balance, draft.maxTotal, main)
 
   const authorize = async () => {
     if (walletId === null || busy.current || offer.kind === 'loading') {

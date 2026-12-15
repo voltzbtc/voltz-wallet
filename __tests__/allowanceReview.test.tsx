@@ -11,6 +11,7 @@ import {
   sparkAddToAllowance,
   sparkAllowanceBalance,
   sparkCreateAllowance,
+  sparkGetWalletInfo,
   sparkListGranted,
   sparkStreetCheckAllowance,
   sparkSyncState,
@@ -31,6 +32,7 @@ jest.mock('../src/wallet/spark', () => ({
   ...jest.requireActual('../src/wallet/spark'),
   sparkAllowanceBalance: jest.fn(),
   sparkCreateAllowance: jest.fn(),
+  sparkGetWalletInfo: jest.fn(),
   sparkListGranted: jest.fn(),
   sparkStreetCheckAllowance: jest.fn(async () => ({ ask: false })),
   sparkAddToAllowance: jest.fn(),
@@ -65,6 +67,7 @@ const create = jest.mocked(sparkCreateAllowance)
 const list = jest.mocked(sparkListGranted)
 const add = jest.mocked(sparkAddToAllowance)
 const street = jest.mocked(streetOptionsFor)
+const info = jest.mocked(sparkGetWalletInfo)
 const NOW = Date.UTC(2026, 11, 14, 12, 0, 0)
 
 const t = (key: string, options?: Record<string, unknown>) => i18n.t(key, options).replace(/[  ]/g, ' ')
@@ -94,6 +97,16 @@ const MADE: AllowanceView = viewOf({
 })
 const OLDER = viewOf({ id: 'old-1' })
 
+// The main account, where a top-up comes from.
+const mainHolding = (usdb: bigint, sync: 'synced' | 'waiting' | 'stale' = 'synced') => ({
+  balanceSat: 0,
+  recoverableSat: 0,
+  sync,
+  tokens: [
+    { identifier: ALLOWANCE_TOKEN.identifier, ticker: 'USDB', name: 'USDB', decimals: 6, balanceBaseUnits: Number(usdb) },
+  ],
+})
+
 const synced = (usdb: bigint) => ({
   kind: 'read' as const,
   usdb,
@@ -109,6 +122,7 @@ beforeEach(() => {
   mockNavigate.mockReset()
   mockPopTo.mockReset()
   balance.mockReset().mockResolvedValue(synced(USDB(10)))
+  info.mockReset().mockResolvedValue(mainHolding(USDB(1000)))
   create.mockReset().mockResolvedValue(MADE)
   list.mockReset().mockResolvedValue({ allowances: [OLDER], complete: true })
   add.mockReset().mockResolvedValue('complete')
@@ -208,6 +222,31 @@ describe("T4's top-up toggle", () => {
     balance.mockResolvedValue(synced(USDB(200)))
     const tree = await render()
     expect(tree.root.findAllByType(Toggle)).toHaveLength(0)
+  })
+
+  test("a main account short of the gap hides the toggle and its note, and the create goes alone (Figma B4c)", async () => {
+    info.mockResolvedValue(mainHolding(USDB(90) - 1n))
+    const tree = await render()
+    expect(tree.root.findAllByType(Toggle)).toHaveLength(0)
+    expect(texts(tree)).not.toContain(t('allowance.review.topUp', { amount: figure(USDB(90)) }))
+    expect(texts(tree)).not.toContain(t('allowance.review.topUpNote', { balance: figure(USDB(10)) }))
+    expect(authorizeButton(tree).props.disabled).toBe(false)
+    await authorize(tree)
+    expect(create).toHaveBeenCalledTimes(1)
+    expect(add).not.toHaveBeenCalled()
+  })
+
+  test('a main account that holds the gap exactly offers it', async () => {
+    info.mockResolvedValue(mainHolding(USDB(90)))
+    const tree = await render()
+    expect(tree.root.findByType(Toggle).props.value).toBe(true)
+  })
+
+  test("a main account that did not read offers no top-up", async () => {
+    info.mockRejectedValue(new Error('not connected'))
+    const tree = await render()
+    expect(tree.root.findAllByType(Toggle)).toHaveLength(0)
+    expect(authorizeButton(tree).props.disabled).toBe(false)
   })
 })
 

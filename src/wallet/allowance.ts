@@ -979,22 +979,36 @@ export function createdBy(
   return matches.length === 1 ? matches[0] : null
 }
 
-// What T4 offers to add to account 2 with the create, `loading` while the balance is out, `hidden` when
-// no synced figure proves the gap or the balance covers the total, otherwise the gap and the balance.
+// What T4 offers to add to account 2 with the create, `loading` while a balance is out, `hidden` when
+// no synced figure proves the gap, the balance covers the total, or the main account cannot cover the
+// gap, otherwise the gap and the balance.
 export type TopUpOffer = { kind: 'loading' } | { kind: 'hidden' } | { kind: 'offer'; amount: bigint; balance: bigint }
 
 /**
  * The top-up toggle of T4 (D-c). The amount is worked out only on a synced balance, so a stale, waiting
- * or failed read hides the toggle and the create still goes on its own.
+ * or failed read hides the toggle and the create still goes on its own. `main` is the main account's
+ * USDB, where the gap comes from; the toggle shows only when a synced figure of it covers the gap
+ * (Figma B4c), so an add bound to be refused is never offered.
  */
-export function topUpOffer(balance: Account2Answer<AllowanceBalance> | 'inFlight', total: bigint): TopUpOffer {
+export function topUpOffer(
+  balance: Account2Answer<AllowanceBalance> | 'inFlight',
+  total: bigint,
+  main: MoveSource,
+): TopUpOffer {
   if (balance === 'inFlight') {
     return { kind: 'loading' }
   }
   if (balance.kind !== 'read' || balance.sync.state !== 'synced' || balance.usdb >= total) {
     return { kind: 'hidden' }
   }
-  return { kind: 'offer', amount: total - balance.usdb, balance: balance.usdb }
+  if (main === 'inFlight') {
+    return { kind: 'loading' }
+  }
+  const amount = total - balance.usdb
+  if (main === 'failed' || main.sync !== 'synced' || main.units < amount) {
+    return { kind: 'hidden' }
+  }
+  return { kind: 'offer', amount, balance: balance.usdb }
 }
 
 // The create's answer as the run takes it, which is the allowance, what sparkCreateAllowance threw, or
@@ -1182,12 +1196,14 @@ export type MoveSheetInput = {
   run: MoveRun
 }
 
-// What T6 shows. `available` is null while the source is loading (`loading`) or unread; `all` is what
-// "Tudo" fills, null when the chip hides; `history` offers History after an unknown move.
+// What T6 shows. `available` is null while the source is loading (`loading`) or unread; `over` says the
+// typed amount passes it; `all` is what "Tudo" fills, null when the chip hides; `history` offers History
+// after an unknown move.
 export type MoveSheet = {
   loading: boolean
   available: bigint | null
   stale: boolean
+  over: boolean
   all: bigint | null
   enabled: boolean
   notice: string | null
@@ -1206,12 +1222,16 @@ export function moveSheet(input: MoveSheetInput): MoveSheet {
   const figure = loading || typeof source === 'string' ? null : source
   const sameWallet = input.connectedWalletId === input.walletId
   const free = run.step === 'idle' || (run.step === 'answered' && run.outcome === 'refused')
+  // Only what the figure shows can move (Figma C7i). Without a figure the move still goes, and the
+  // operator refuses an amount the account does not hold.
+  const over = figure !== null && input.amount !== null && input.amount > figure.units
   return {
     loading,
     available: figure ? figure.units : null,
     stale: figure !== null && figure.sync !== 'synced',
+    over,
     all: figure && figure.sync === 'synced' && figure.units > 0n ? figure.units : null,
-    enabled: sameWallet && input.online && !loading && free && input.amount !== null && input.amount > 0n,
+    enabled: sameWallet && input.online && !loading && free && !over && input.amount !== null && input.amount > 0n,
     notice: input.online ? null : 'allowance.err.offline',
     history: run.step === 'answered' && run.outcome === 'unknown',
   }
