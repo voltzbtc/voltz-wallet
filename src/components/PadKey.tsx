@@ -9,7 +9,7 @@ import { makeStyles } from '../hooks/useTheme'
 // The round key of the app's keypads, the PIN's and an amount's, with its press and its size.
 export const PAD_KEY = 72
 // Three keys and the two gaps between them.
-const PAD_WIDTH = PAD_KEY * 3 + space.md * 2
+export const PAD_WIDTH = PAD_KEY * 3 + space.md * 2
 
 export const padStyles = StyleSheet.create({
   // A phone keypad reads 1 2 3 from the left in every language, so the grid never mirrors in RTL.
@@ -29,6 +29,7 @@ export function PadKey({
   icon,
   accessibilityLabel,
   inert,
+  fillsRow = false,
   onPress,
 }: {
   label: string
@@ -37,6 +38,9 @@ export function PadKey({
   // For a key whose glyph a screen reader would read as a symbol rather than as what it does.
   accessibilityLabel?: string
   inert: boolean
+  // Takes the height of the row it stands in, for a keypad whose rows give way on a short window. The
+  // width and the full radius stay.
+  fillsRow?: boolean
   onPress: () => void
 }): React.JSX.Element {
   // With reduced motion the key does not shrink under the finger; its pressed surface stays.
@@ -81,12 +85,14 @@ export function PadKey({
       accessible={!inert}
       importantForAccessibility={inert ? 'no-hide-descendants' : 'auto'}
       accessibilityElementsHidden={inert}
-      style={styles.keyHit}>
+      style={[styles.keyHit, fillsRow && styles.rowHit]}>
       {({ pressed }) => (
-        <Animated.View style={[styles.keyWrap, !reduced && { transform: [{ scale }] }]}>
+        <Animated.View
+          style={[styles.keyWrap, fillsRow && styles.rowFill, !reduced && { transform: [{ scale }] }]}>
           <View
             style={[
               styles.key,
+              fillsRow && styles.rowFill,
               inert ? styles.keyEmpty : styles.keyFill,
               pressed && !inert && styles.keyPressed,
             ]}>
@@ -114,6 +120,14 @@ const useStyles = makeStyles(colors => ({
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  // With no height of their own the row stretches the first, and the two inside it fill what it took.
+  rowHit: {
+    height: undefined,
+  },
+  rowFill: {
+    height: undefined,
+    flex: 1,
   },
   // A solid fill on both platforms. The native glass carries a light rim of its own on iOS 26, and
   // the keys are the one place it would stand in a grid of twelve on every open.

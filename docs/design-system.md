@@ -181,7 +181,10 @@ and 2 times on Android, and every screen is checked at both.
   `textScale` in `theme.ts`. Keypad digits stop at `keypadMax` (1.4), as the system keypads do, which
   keeps a 24pt digit inside a 44pt key; an avatar's initials are drawn to the disc and stop at
   `badgeMax` (1). The words typed on Import and their numbers stop at `crowdedMax` (2), past which the
-  longest one no longer shows whole in its field. Titles and every other text keep scaling.
+  longest one no longer shows whole in its field. Titles and every other text keep scaling, save for
+  one screen's. Where `useSideBySide` answers false, the amount typed over the charge keypad and that
+  screen's title stop at `aboveKeypadMax` (2), since the keys under them keep 44 and the button its
+  whole size, and a taller line leaves the amount no room on a 375 by 667 window.
 - **A money figure is drawn by `Figure` or `Amount`** (both in `Amount.tsx`), never by another text.
   `Figure` is a `Txt` on one line that shrinks to fit, and it gives way in a row (`flexShrink` 1,
   `minWidth` 0): React Native's default `flexShrink` is 0, so a figure beside a label that keeps its
@@ -250,7 +253,9 @@ and 2 times on Android, and every screen is checked at both.
   button's icon and label row is capped at the button's width, so the label shrinks or wraps inside
   it rather than running past the edge. A half-width button that cannot wrap between
   words takes `singleLine`, so its label shrinks on one line, and a header with a control across from
-  its label wraps, so the control drops under it instead of leaving the screen. Import's word grid
+  its label wraps, so the control drops under it instead of leaving the screen. The charge header goes
+  further below that width: its title keeps one line that shrinks to fit, with Exit under it at its
+  full size, since a title on two lines would take the height the amount is read in. Import's word grid
   goes to one column, each word across the grid. Send's Paste, Scan and Contacts, and the tag button
   under them, each take a row across the screen, with `space.lg` at the sides. A row with a control
   beside its text (the received allowance's Cobrar, the balance card's link and actions) stacks the
@@ -266,7 +271,9 @@ and 2 times on Android, and every screen is checked at both.
   `FooterAnswer` grows with what it holds up to a third of the window and scrolls inside past it.
   Where the summary's rows stack it takes that height alone, so the answer stands before it there
   (the batch list). What a person presses, such as Import's word suggestions, is an action and stays
-  outside. `footerAnswerSource.test.ts` reads every `footer=` and fails on anything but an action left
+  outside. A footer under a keypad is the one exception, below `useSideBySide`'s width: an answer there
+  would take its height out of the keys, so the charge screen puts a failure in the scrolling area
+  above them, scrolls to it and says it to a screen reader. `footerAnswerSource.test.ts` reads every `footer=` and fails on anything but an action left
   outside it, and on a second one drawn at the same time. An answer drawn in the body is held by the
   screen's own test, since a source scan cannot tell it from a state of the screen.
 - **A field keeps room for what is typed.** `Field` holds its input to four ems at the size it
@@ -761,7 +768,10 @@ scroll, and the keypad steps aside while the keyboard is up for the note.
 The app has two keypads on purpose. The PIN's keys are round and fixed in size, since it is a gate
 with nothing else on it and the keys stay under the thumb from one digit to the next; the amount
 sheet's take the sheet's width and shrink with it, since the sheet shares the screen with what it
-pays. On the PIN screen the error line and the rows under the keypad are held whether they show or
+pays. The charge screen draws the PIN's keys in rows that give up height together on a short window,
+from 72 down to the 44pt floor, with the width and the full radius kept (`AmountKeypad`). Below
+`useSideBySide`'s width the area above them takes its height from the window and the text size and
+never from what it holds, so a longer amount, a late rate or a failure notice moves no key. On the PIN screen the error line and the rows under the keypad are held whether they show or
 not, so a reject never moves a key from under the finger.
 
 **A name the person must compare is drawn whole and large.** A site's sign-in (Figma: Components,

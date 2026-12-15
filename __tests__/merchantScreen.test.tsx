@@ -1,6 +1,6 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
-import { AppState, StyleSheet, Text, View } from 'react-native'
+import { AccessibilityInfo, AppState, Dimensions, Platform, ScrollView, StyleSheet, Text, View } from 'react-native'
 import RNFS from 'react-native-fs'
 import i18n from '../src/i18n'
 import { MerchantScreen } from '../src/screens/MerchantScreen'
@@ -8,7 +8,13 @@ import { formatSats } from '../src/wallet/amount'
 import { readChargeMode, startChargeMode, noteCharge } from '../src/wallet/merchantMode'
 import { CHARGE_EXPIRY_SECS, MAX_CHARGE_SATS, newCharge, type ChargeRecord } from '../src/wallet/merchant'
 import { fiatToSats } from '../src/wallet/fiat'
-import { textScale } from '../src/theme'
+import { font, radius, space, textScale, touch } from '../src/theme'
+import { FontScaleProvider } from '../src/components/Text'
+import { FooterAnswer } from '../src/components/Screen'
+import { GradientButton } from '../src/components/GradientButton'
+import { AmountKeypad } from '../src/components/AmountKeypad'
+import { PadKey } from '../src/components/PadKey'
+import { Skeleton } from '../src/components/Skeleton'
 
 jest.mock('../src/wallet/exitHold', () => ({ exitHoldOnSigner: jest.fn(async () => 'none') }))
 jest.mock('../src/wallet/fiatDisplay', () => ({ resolveDisplayCurrency: jest.fn(async () => 'BRL') }))
@@ -736,6 +742,316 @@ test('its header wraps, so Exit drops under a title that needs the whole width',
     .pop()!
   expect(row.node.findAllByType(Text).some(n => n.props.children === t('merchant.exit'))).toBe(true)
   expect(row.style.flexWrap).toBe('wrap')
+})
+
+// Jest measures nothing, so what follows reads the styles that decide each height and does the sum the
+// layout engine does with them.
+describe('the keypad, the amount and the button at any text size', () => {
+  type Node = ReactTestRenderer.ReactTestInstance
+  type Window = { width: number; height: number; fontScale: number; top: number; bottom: number }
+  const LARGEST = 3.571
+  const TALL: Window = { width: 402, height: 874, fontScale: LARGEST, top: 62, bottom: 34 }
+  const SHORT: Window = { width: 375, height: 667, fontScale: LARGEST, top: 20, bottom: 0 }
+  const start = Dimensions.get('window')
+
+  const flat = (node: Node): Record<string, number> => StyleSheet.flatten(node.props.style) as Record<string, number>
+
+  async function mountAt(window: Window): Promise<void> {
+    const size = { ...start, width: window.width, height: window.height, fontScale: window.fontScale }
+    await ReactTestRenderer.act(async () => {
+      Dimensions.set({ window: size, screen: size })
+      tree = ReactTestRenderer.create(
+        <FontScaleProvider>
+          <MerchantScreen walletId="b1bd" onExit={() => undefined} />
+        </FontScaleProvider>,
+      )
+    })
+    await settle()
+  }
+
+  afterEach(async () => {
+    await ReactTestRenderer.act(async () => Dimensions.set({ window: start, screen: start }))
+  })
+
+  const area = (): Node => tree!.root.find(n => n.type === ScrollView && n.props.testID === 'charge-figures')
+  const pad = (): Node =>
+    tree!.root
+      .findByType(AmountKeypad)
+      .findAllByType(View)
+      .find(n => n.props.accessibilityState !== undefined)!
+  const rows = (): Node[] => pad().findAllByType(View).filter(n => flat(n)?.flexDirection === ('row' as never))
+  const body = (): Node => {
+    let node = area().parent!
+    while (node.type !== View) {
+      node = node.parent!
+    }
+    return node
+  }
+
+  // A charge still being made, and the call that answers it.
+  function holdCharge(): () => Promise<void> {
+    let resolve!: (invoice: string) => void
+    spark.sparkCreateCharge.mockImplementationOnce(() => new Promise<string>(done => (resolve = done)))
+    return async () => {
+      resolve('lnbc78520n1held')
+      await settle()
+    }
+  }
+
+  async function fail(): Promise<void> {
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    mockSdk.invoices = [new Error('operators down')]
+    await keys('2', '1')
+    await press(t('merchant.charge'))
+    expect(has(t('merchant.createFailed'))).toBe(true)
+  }
+
+  // The area above the keypad and the keypad, out of the height between the header and the footer. The
+  // keypad gives first, down to its floor, and the area the rest.
+  const shares = (space_: number) => {
+    const gap = flat(body()).gap
+    const full = rows().reduce((sum, row) => sum + flat(row).flexBasis, 0) + 3 * flat(pad()).gap
+    const basis = flat(area()).flexBasis
+    const short = Math.max(0, basis + gap + full - space_)
+    const keypad = Math.max(flat(pad()).minHeight, full - short)
+    return { area: space_ - gap - keypad, gap, key: (keypad - 3 * flat(pad()).gap) / 4, keypad }
+  }
+
+  // A line of type with no line height of its own takes 1.193 of its size on iOS.
+  const line = (size: number, scale: number): number => size * 1.193 * scale
+  const between = (window: Window): number => {
+    const header = line(font.size.xxl, textScale.aboveKeypadMax) + font.leading.sm * window.fontScale
+    const footer = 2 * space.xl + 28 + line(font.size.base, window.fontScale)
+    return window.height - window.top - window.bottom - header - footer
+  }
+
+  test('the keys give up height together and never under the touch floor, keeping their width and shape', async () => {
+    for (const window of [{ ...TALL, fontScale: 1 }, TALL]) {
+      await mountAt(window)
+      expect(rows()).toHaveLength(4)
+      for (const row of rows()) {
+        expect(flat(row)).toMatchObject({ flexBasis: 72, flexShrink: 1, minHeight: touch.min, gap: space.md })
+        expect(row.findAllByType(PadKey)).toHaveLength(3)
+      }
+      expect(flat(pad())).toMatchObject({
+        flexShrink: 1,
+        minHeight: 4 * touch.min + 3 * space.md,
+        width: 3 * 72 + 2 * space.md,
+        direction: 'ltr',
+      })
+      for (const key of tree!.root.findAllByType(PadKey)) {
+        const face = key.findAllByType(View).find(n => flat(n)?.overflow === ('hidden' as never))!
+        expect(flat(face)).toMatchObject({ width: 72, flex: 1, borderRadius: radius.full })
+        expect(flat(face).height).toBeUndefined()
+      }
+      await ReactTestRenderer.act(async () => tree?.unmount())
+    }
+  })
+
+  test('on 402 by 874 at the largest size the twelve keys end at the button, with the figures whole above them', async () => {
+    await mountAt(TALL)
+    const room = between(TALL)
+    const { area: above, gap, key, keypad } = shares(room)
+    expect(room).toBeCloseTo(505.2, 0)
+    expect(key).toBeCloseTo(59.5, 0)
+    expect(above + gap + keypad).toBeCloseTo(room)
+    expect(above).toBeCloseTo(flat(area()).flexBasis)
+  })
+
+  test('on 375 by 667 at the largest size the keys keep 44 and the amount is whole above them', async () => {
+    await mountAt(SHORT)
+    const room = between(SHORT)
+    const { area: above, gap, key, keypad } = shares(room)
+    expect(room).toBeCloseTo(374.1, 0)
+    expect(key).toBe(touch.min)
+    expect(above + gap + keypad).toBeCloseTo(room)
+    const box = flat(area().findAllByType(View).find(n => flat(n)?.height === 96)!)
+    const top = StyleSheet.flatten(area().props.contentContainerStyle).paddingTop as number
+    expect(top + box.height).toBeLessThan(above)
+  })
+
+  test('at the default size a short window takes from the keys, then from the figures, never from the button', async () => {
+    await mountAt({ ...SHORT, fontScale: 1 })
+    expect(flat(area()).flexGrow).toBe(0)
+    expect(flat(area()).flexBasis).toBeUndefined()
+    expect(flat(area()).flexShrink).toBeGreaterThan(0)
+    expect(flat(area()).flexShrink).toBeLessThan(0.001)
+    expect(flat(body())).toMatchObject({ paddingTop: space.xl, justifyContent: 'space-around', gap: space.xxl })
+    expect(StyleSheet.flatten(area().props.contentContainerStyle)).toMatchObject({
+      paddingTop: space.xl,
+      paddingBottom: space.xxl,
+      gap: space.sm,
+    })
+  })
+
+  test('at the largest size nothing above the keypad decides how tall a key is', async () => {
+    await mountAt(TALL)
+    const height = flat(area()).flexBasis
+    expect(height).toBeCloseTo(space.xl + 96 + space.sm + font.leading.sm * LARGEST)
+    const same = (): void => {
+      expect(flat(area())).toMatchObject({ flexBasis: height, flexGrow: 1 })
+      expect(flat(area()).flexShrink).toBeLessThan(0.001)
+      expect(flat(body())).toMatchObject({ paddingTop: 0, gap: space.xxl })
+    }
+    same()
+    await keys('1', '2', '3', '4', '5', '6', '7')
+    same()
+    await fail()
+    same()
+    await ReactTestRenderer.act(async () => tree?.unmount())
+    mockSdk.rates = [null]
+    await mountAt(TALL)
+    expect(has(t('merchant.noRate', { currency: 'BRL' }))).toBe(true)
+    same()
+  })
+
+  test('the figure stops growing at twice its size and keeps one box, in a currency and in sats', async () => {
+    await mountAt(TALL)
+    const box = (): Node => area().findAllByType(View).find(n => flat(n)?.height === font.leading.display * 2)!
+    const capped = (): boolean =>
+      box()
+        .findAllByType(Text)
+        .some(n => n.props.numberOfLines === 1 && n.props.adjustsFontSizeToFit && n.props.maxFontSizeMultiplier === 2)
+    expect(textScale.aboveKeypadMax).toBe(2)
+    expect(capped()).toBe(true)
+    await keys('1', '2', '3', '4', '5', '6', '7')
+    expect(capped()).toBe(true)
+    await ReactTestRenderer.act(async () => tree?.unmount())
+    mockSdk.rates = [null]
+    await mountAt(TALL)
+    expect(capped()).toBe(true)
+  })
+
+  test('while a code is made, its placeholder stands where the keypad was', async () => {
+    await mountAt(TALL)
+    const answer = holdCharge()
+    await keys('2', '1')
+    await press(t('merchant.charge'))
+    expect(tree!.root.findAllByType(AmountKeypad)).toHaveLength(0)
+    const placeholder = tree!.root.findAllByType(Skeleton).pop()!
+    expect(StyleSheet.flatten(placeholder.props.style)).toMatchObject({
+      flexBasis: 4 * 72 + 3 * space.md,
+      flexShrink: 1,
+      minHeight: 4 * touch.min + 3 * space.md,
+    })
+    await answer()
+  })
+
+  describe('a charge that failed', () => {
+    const noticeBox = (): Node | undefined =>
+      area().findAllByType(View).find(n => n.props.onLayout !== undefined && n.findAllByType(Text).length > 0)
+    const layout = (node: Node, y: number, height: number): Promise<void> =>
+      ReactTestRenderer.act(async () => node.props.onLayout({ nativeEvent: { layout: { x: 0, y, width: 354, height } } }))
+    const scroller = () => area().instance as { scrollTo: jest.Mock; flashScrollIndicators: jest.Mock }
+
+    test('at the largest size it is told under the figures, scrolled to its top, and the next key brings the amount back', async () => {
+      await mountAt(TALL)
+      await layout(area(), 0, 199)
+      await fail()
+      expect(tree!.root.findAllByType(FooterAnswer)).toHaveLength(0)
+      const { scrollTo, flashScrollIndicators } = scroller()
+      scrollTo.mockClear()
+      flashScrollIndicators.mockClear()
+      await layout(noticeBox()!, 215, 246)
+      expect(scrollTo).toHaveBeenCalledTimes(1)
+      expect(scrollTo).toHaveBeenCalledWith({ y: 215, animated: false })
+      expect(flashScrollIndicators).toHaveBeenCalledTimes(1)
+      scrollTo.mockClear()
+      await keys('5')
+      expect(has(t('merchant.createFailed'))).toBe(false)
+      expect(scrollTo).toHaveBeenLastCalledWith({ y: 0, animated: false })
+    })
+
+    test('a notice shorter than the area stops at the end of it, never past', async () => {
+      await mountAt(TALL)
+      await layout(area(), 0, 199)
+      await fail()
+      scroller().scrollTo.mockClear()
+      await layout(noticeBox()!, 215, 100)
+      expect(scroller().scrollTo).toHaveBeenCalledWith({ y: 116, animated: false })
+    })
+
+    test('on Android the bar stays drawn, so nothing flashes', async () => {
+      const os = Platform.OS
+      Object.defineProperty(Platform, 'OS', { configurable: true, value: 'android' })
+      try {
+        await mountAt(TALL)
+        await fail()
+        scroller().flashScrollIndicators.mockClear()
+        await layout(noticeBox()!, 215, 246)
+        expect(area().props.persistentScrollbar).toBe(true)
+        expect(scroller().flashScrollIndicators).not.toHaveBeenCalled()
+      } finally {
+        Object.defineProperty(Platform, 'OS', { configurable: true, value: os })
+      }
+    })
+
+    test('pressing the button again takes the notice and brings the amount back too', async () => {
+      await mountAt(TALL)
+      await fail()
+      scroller().scrollTo.mockClear()
+      const answer = holdCharge()
+      await press(t('merchant.charge'))
+      expect(noticeBox()).toBeUndefined()
+      expect(scroller().scrollTo).toHaveBeenLastCalledWith({ y: 0, animated: false })
+      await answer()
+    })
+
+    test('any key brings the amount back into view', async () => {
+      await mountAt(SHORT)
+      scroller().scrollTo.mockClear()
+      for (const label of ['2', '1', '0']) {
+        await keys(label)
+        expect(scroller().scrollTo).toHaveBeenLastCalledWith({ y: 0, animated: false })
+      }
+      expect(scroller().scrollTo).toHaveBeenCalledTimes(3)
+    })
+
+    test('at the default size it stays in the footer, over the button', async () => {
+      await mountAt({ ...TALL, fontScale: 1 })
+      await fail()
+      const answer = tree!.root.findByType(FooterAnswer)
+      expect(answer.findAllByType(Text).some(n => n.props.children === t('merchant.createFailed'))).toBe(true)
+      expect(noticeBox()).toBeUndefined()
+    })
+
+    test('a screen reader hears it once at either size', async () => {
+      for (const fontScale of [1, LARGEST]) {
+        await mountAt({ ...TALL, fontScale })
+        const said = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined)
+        await fail()
+        expect(said.mock.calls).toEqual([[t('merchant.createFailed')]])
+        said.mockRestore()
+        await ReactTestRenderer.act(async () => tree?.unmount())
+      }
+    })
+  })
+
+  test('the button keeps its label on one line only where a second one would take the amount from a short window', async () => {
+    const chargeButton = (): Node => tree!.root.findAllByType(GradientButton).find(n => n.props.label === t('merchant.charge'))!
+    await mountAt(SHORT)
+    expect(chargeButton().props.singleLine).toBe(true)
+    await ReactTestRenderer.act(async () => tree?.unmount())
+    await mountAt({ ...SHORT, fontScale: 1 })
+    expect(chargeButton().props.singleLine).toBe(false)
+  })
+
+  test('at the largest size the title keeps one capped line and Exit drops under it at its whole size', async () => {
+    await mountAt(TALL)
+    const title = tree!.root.findByProps({ role: 'titleStrong', accessibilityRole: 'header' })
+    expect(title.props).toMatchObject({ lines: 1, adjustsFontSizeToFit: true, maxFontSizeMultiplier: textScale.aboveKeypadMax })
+    expect(title.props.wholeWords).toBeUndefined()
+    const row = tree!.root
+      .findAllByType(View)
+      .filter(n => n.findAllByProps({ role: 'titleStrong', accessibilityRole: 'header' }).length > 0)
+      .map(flat)
+      .filter(style => style?.paddingHorizontal === space.xl)
+      .pop()!
+    expect(row).toMatchObject({ flexDirection: 'column', flexWrap: 'nowrap', alignItems: 'flex-start' })
+    const exit = tree!.root.findAllByType(Text).find(n => n.props.children === t('merchant.exit'))!
+    expect(exit.props.maxFontSizeMultiplier).toBeUndefined()
+    expect(exit.props.numberOfLines).toBeUndefined()
+  })
 })
 
 // Every line any state draws is the mode's own or a figure, so nothing of the wallet can show.

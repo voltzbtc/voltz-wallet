@@ -28,6 +28,8 @@ type Props = {
   //
   // The currency line underneath is always muted, so it is not a choice.
   tone?: Extract<Tone, 'default' | 'accent'>
+  // Where the figure stops growing with the system text size, its unit with it.
+  maxFontSizeMultiplier?: number
   style?: StyleProp<ViewStyle>
 }
 
@@ -116,6 +118,7 @@ export function Amount({
   role = 'bodyBold',
   fiat,
   tone = 'default',
+  maxFontSizeMultiplier,
   style,
 }: Props): React.JSX.Element {
   const { accent } = useAccent()
@@ -126,7 +129,10 @@ export function Amount({
       {/* One paragraph, so the value and its unit share a baseline, can never wrap apart, and
           shrink together. The space between them is at the unit's size, as the gap was. The runs
           inside are plain Text, since an alignment belongs to the paragraph. */}
-      <Figure role={UNIT_ROLE[role]} style={role === 'display' && styles.displayLine}>
+      <Figure
+        role={UNIT_ROLE[role]}
+        maxFontSizeMultiplier={maxFontSizeMultiplier}
+        style={role === 'display' && styles.displayLine}>
         <Text style={[roles[role], tones.default, accented]}>{value}</Text>
         {'\u00A0'}
         <Text style={[roles[UNIT_ROLE[role]], tones.muted, accented]}>{unit}</Text>

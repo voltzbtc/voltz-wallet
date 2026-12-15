@@ -32,6 +32,10 @@ says the wallet could not be checked, and the next focus reads it again.
   keypad can reach. At a known rate the keypad refuses the digit that would pass it. An amount typed
   before the rate, or moved past the limit by the rate read at the press, keeps its digits and its real
   conversion, makes no invoice and leaves Charge off until a digit goes.
+- A charge that could not be made says so and keeps the digits. The line stands in the footer over the
+  button, and where the text is too large for a label and its figure side by side (`useSideBySide`), in
+  the scrolling area under the figures, scrolled to its top, so the keys stay where they are. The next
+  key takes it away and brings the amount back into view.
 - The invoice expires in 600 seconds and carries the description `Voltz`, the same for every shop.
 - The charges are kept in `merchant.json`, at most ten, each watched until an hour past its expiry, so
   a payment that left before the expiry is still recognised.
