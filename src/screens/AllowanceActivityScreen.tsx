@@ -85,7 +85,13 @@ export function AllowanceActivityScreen(): React.JSX.Element {
         again(wallet, retried + 1)
         return
       }
-      if (waits === 'wait' || answer.kind === 'discarded') {
+      if (waits === 'wait') {
+        return
+      }
+      // A discarded answer changes what is on screen only when that is the skeleton, which nothing else
+      // would end while the wallet stays the connected one (R-I4).
+      if (answer.kind === 'discarded') {
+        setState(prev => (prev.phase === 'loading' ? { phase: 'failed' } : prev))
         return
       }
       if (answer.kind === 'read') {

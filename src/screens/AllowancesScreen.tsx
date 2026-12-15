@@ -191,10 +191,9 @@ export function AllowancesScreen(): React.JSX.Element {
         return
       }
       const next = balanceCard(answer, syncedAt())
-      // A read discarded for a wallet change keeps what the card showed.
-      if (next.show !== 'keep') {
-        setCard(next)
-      }
+      // A discarded read keeps what the card showed, except a skeleton: with the wallet still the
+      // connected one, no connect or sync is coming to end it, so it says the figure was not read (R-I4).
+      setCard(prev => (next.show !== 'keep' ? next : prev.show === 'loading' ? { show: 'notRead' } : prev))
     })
   }, [])
 
@@ -246,8 +245,16 @@ export function AllowancesScreen(): React.JSX.Element {
             again(wallet, retried + 1)
             return
           }
-          // A list refused while the wallet connects keeps its skeleton, and a discarded one changes nothing.
-          if (waits === 'wait' || (waits === 'no' && isDiscardedRead(err))) {
+          // A list refused while the wallet connects keeps its skeleton.
+          if (waits === 'wait') {
+            return
+          }
+          // A discarded list changes what is on screen only when that is a skeleton, which nothing else
+          // would end while the wallet stays the connected one (R-I4).
+          if (waits === 'no' && isDiscardedRead(err)) {
+            setList(prev =>
+              prev.phase === 'loading' ? { phase: 'failed', key: null, stored: keptOf(prev, storeRef.current) } : prev,
+            )
             return
           }
           const key = allowanceErrorKey('read', err) === 'allowance.err.notEnabled' ? 'allowance.err.notEnabled' : null

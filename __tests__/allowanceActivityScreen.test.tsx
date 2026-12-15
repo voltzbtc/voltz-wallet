@@ -224,6 +224,33 @@ describe('T7 states', () => {
   })
 })
 
+// Cleanup item 209: with the wallet still the connected one, nothing else would end the skeleton (R-I4).
+describe('a T7 read discarded while its wallet stays connected', () => {
+  afterEach(() => {
+    jest.restoreAllMocks()
+  })
+
+  test('ends the skeleton, and leaves rows already shown as they are', async () => {
+    jest.spyOn(spark, 'sparkConnectedWalletId').mockReturnValue('wallet-a')
+    jest.mocked(sparkAllowanceActivity).mockResolvedValue({ kind: 'discarded' })
+    const rendered = await render()
+    expect(texts(rendered)).toContain(NOT_READ)
+    expect(rendered.root.findAllByType(Skeleton)).toHaveLength(0)
+
+    jest.mocked(sparkAllowanceActivity).mockResolvedValue({ kind: 'read', sync: SYNCED, rows: ROWS, mayMiss: false })
+    await ReactTestRenderer.act(async () => pressText(rendered, 'Try again'))
+    await settle()
+    expect(texts(rendered)).toContain('Added')
+
+    jest.mocked(sparkAllowanceActivity).mockResolvedValue({ kind: 'discarded' })
+    const synced = jest.mocked(onAllowanceSync).mock.calls.at(-1)![1] as () => void
+    await ReactTestRenderer.act(async () => synced())
+    await settle()
+    expect(texts(rendered)).toContain('Added')
+    expect(texts(rendered)).not.toContain(NOT_READ)
+  })
+})
+
 // F3 r1 item 95: T7 as Figma C8 draws it (303:17450, 303:17493, 305:17578).
 describe('T7 drawn as the designer drew it', () => {
 

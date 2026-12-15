@@ -99,20 +99,7 @@ export function ReceivedAllowances({ walletId, onCharge, onHistory }: Props): Re
     setNames(read.record.names)
   }, [walletId])
 
-  // A list that could not be read now shows the last complete one this device kept, marked with when it
-  // was read, and never passes for an empty one.
-  const fallBack = useCallback(() => {
-    const kept = stored.current
-    setList(prev =>
-      prev.phase === 'stale'
-        ? prev
-        : prev.phase === 'current'
-          ? { phase: 'stale', stored: { readAt: prev.readAt, allowances: prev.allowances } }
-          : kept
-            ? { phase: 'stale', stored: kept }
-            : { phase: 'failed' },
-    )
-  }, [])
+  const fallBack = useCallback(() => setList(prev => fellBack(prev, stored.current)), [])
 
   const readList = useCallback(
     function again(retried = 0) {
@@ -161,7 +148,13 @@ export function ReceivedAllowances({ walletId, onCharge, onHistory }: Props): Re
             again(retried + 1)
             return
           }
-          if (waits === 'wait' || (waits === 'no' && isDiscardedRead(err))) {
+          if (waits === 'wait') {
+            return
+          }
+          // A discarded list changes what is on screen only when that is the skeleton, which nothing else
+          // would end while the wallet stays the connected one (R-I4).
+          if (waits === 'no' && isDiscardedRead(err)) {
+            setList(prev => (prev.phase === 'loading' ? fellBack(prev, stored.current) : prev))
             return
           }
           fallBack()
@@ -378,6 +371,18 @@ export function ReceivedAllowances({ walletId, onCharge, onHistory }: Props): Re
       <ConfirmSheet request={confirm} onClose={() => setConfirm(null)} />
     </View>
   )
+}
+
+// A list that could not be read now shows the last complete one this device kept, marked with when it
+// was read, and never passes for an empty one.
+function fellBack(prev: ListState, kept: Stored | null): ListState {
+  return prev.phase === 'stale'
+    ? prev
+    : prev.phase === 'current'
+      ? { phase: 'stale', stored: { readAt: prev.readAt, allowances: prev.allowances } }
+      : kept
+        ? { phase: 'stale', stored: kept }
+        : { phase: 'failed' }
 }
 
 const pairOf = (view: AllowanceView): PullPair => ({ payerAddress: view.ownerAddress, tokenIdentifier: view.tokenIdentifier })
