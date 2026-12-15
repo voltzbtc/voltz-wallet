@@ -133,9 +133,10 @@ so in every language.
 ## Converting one token into another (USDB to DePix)
 
 **Convert does not offer DePix today, on either side.** The provider behind the SDK's conversions lists no
-pair of DePix with bitcoin, so every quote would fail. `isConvertible` in `tokens.ts` holds the list, and
-Convert alone reads it: DePix is held, sent and received as before. Taking it off that list, once the
-provider has the pair, brings back all that follows, which the tests still run with DePix offered again.
+pair of DePix with bitcoin, so every quote would fail. `isConvertible` in `tokens.ts` holds the list,
+which Convert reads for its sides and Home for showing Convert in dollar mode. DePix is held, sent and
+received as before. Taking it off that list, once the provider has the pair, brings back all that
+follows, which the tests still run with DePix offered again.
 
 The SDK converts only between bitcoin and a token (`ConversionType` is `FromBitcoin` or `ToBitcoin`),
 so Convert runs a pair of tokens as two legs through bitcoin, each a send to the wallet's own Spark
@@ -204,8 +205,8 @@ address, as every conversion here is.
   message that does not suggest turning the mode off, because that converts the whole balance. A run
   of the loading effect that moves the sides drops what was typed and any review, except while a
   confirm runs, since the confirm's own leg can be what brings the context up to date. Home shows
-  Convert in dollar mode only while the wallet holds a token other than USDB, and a pegged remainder
-  under a cent, which is what a conversion leaves behind, does not count.
+  Convert in dollar mode only while the wallet holds a token other than USDB that Convert offers, and a
+  pegged remainder under a cent, which is what a conversion leaves behind, does not count.
 - **What the dollar success shows.** The sweep lands tens of seconds after the first leg, so the
   screen waits on the balances for up to a minute, from a read taken at confirm, since the sweep lands
   30 to 50 seconds after the leg and the 28 second wait of other conversions mostly ended on the sats.

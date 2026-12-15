@@ -67,6 +67,15 @@ jest.mock('../src/wallet/spark', () => ({
 // The mode comes from the shared provider, the same one the chrome reads, so the screen and the
 // wordmark can never disagree about it.
 let mockDollarMode = false
+// Convert leaves DePix out while no provider converts it. A test about a pegged token offers it again.
+let mockDepixConverts = false
+jest.mock('../src/wallet/tokens', () => {
+  const actual = jest.requireActual('../src/wallet/tokens')
+  return {
+    ...actual,
+    isConvertible: (id: string) => actual.isConvertible(id) || (mockDepixConverts && id === actual.DEPIX.identifier),
+  }
+})
 jest.mock('../src/wallet/dollarMode', () => {
   const theme = require('../src/theme')
   return {
@@ -922,6 +931,18 @@ describe('the dollar mode line', () => {
     expect(texts(await render())).not.toContain('Convert')
   })
 
+  // Convert would open on bitcoin into dollars with nothing to spend.
+  test('keeps Convert hidden when the one other token is DePix, which Convert leaves out', async () => {
+    const depix = { identifier: DEPIX.identifier, ticker: 'DePix', name: 'Decentralized PIX', decimals: 8, balanceBaseUnits: 100_000_000 }
+    const usdb = { identifier: USDB.identifier, ticker: 'USDB', name: 'Bitcoin USD', decimals: 6, balanceBaseUnits: 10_000_000 }
+    jest.mocked(sparkGetFiatRates).mockResolvedValue({ BRL: 550_000, USD: 100_000 })
+    mockDollarMode = true
+    mockSparkWallet(0, [usdb, depix])
+    expect(texts(await render())).not.toContain('Convert')
+    mockSparkWallet(0, [usdb, depix, { identifier: 'btkn1other', ticker: 'OTH', name: 'Other', decimals: 8, balanceBaseUnits: 100_000_000 }])
+    expect(texts(await render())).toContain('Convert')
+  })
+
   // Under a cent of a pegged token is the remainder a conversion leaves, below any minimum.
   test('keeps Convert hidden for a pegged token remainder under a cent, and shows it for a real balance', async () => {
     jest.mocked(sparkGetFiatRates).mockResolvedValue({ BRL: 550_000, USD: 100_000 })
@@ -931,10 +952,15 @@ describe('the dollar mode line', () => {
         { identifier: USDB.identifier, ticker: 'USDB', name: 'Bitcoin USD', decimals: 6, balanceBaseUnits: 10_000_000 },
         { identifier: DEPIX.identifier, ticker: 'DePix', name: 'Decentralized PIX', decimals: 8, balanceBaseUnits: base },
       ])
-    withDepix(440_000)
-    expect(texts(await render())).not.toContain('Convert')
-    withDepix(100_000_000)
-    expect(texts(await render())).toContain('Convert')
+    mockDepixConverts = true
+    try {
+      withDepix(440_000)
+      expect(texts(await render())).not.toContain('Convert')
+      withDepix(100_000_000)
+      expect(texts(await render())).toContain('Convert')
+    } finally {
+      mockDepixConverts = false
+    }
   })
 
   test('with the balance hidden, states the mode without the amount', async () => {

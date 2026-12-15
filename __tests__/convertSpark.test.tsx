@@ -786,6 +786,8 @@ describe('DePix is held and not converted', () => {
     const tree = await render()
     await flush()
     expect(sides(tree)).toEqual(['btc', USDB.identifier])
+    // Bitcoin is spent, so the receive side has one token and opens no list.
+    expect(cards(tree)[1]!.props.onPickAsset).toBeUndefined()
     expect(await offered(tree, 0)).toEqual(['btc', USDB.identifier])
     await ReactTestRenderer.act(async () => tree.root.findByType(AssetPickerSheet).props.onSelect(USDB.identifier))
     expect(sides(tree)).toEqual([USDB.identifier, 'btc'])
