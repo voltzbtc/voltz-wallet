@@ -204,6 +204,7 @@ export function AllowanceNewScreen(): React.JSX.Element {
           onChangeText={setWho}
           autoCapitalize="none"
           autoCorrect={false}
+          multiline
           ltr
           error={errorOf(state.errors.who, who)}
           trailing={

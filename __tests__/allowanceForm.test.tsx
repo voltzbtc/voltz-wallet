@@ -1,5 +1,6 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
+import { StyleSheet, TextInput } from 'react-native'
 import RNFS from 'react-native-fs'
 import Clipboard from '@react-native-clipboard/clipboard'
 import i18n from '../src/i18n'
@@ -11,6 +12,7 @@ import { sparkOwnAllowanceAddresses } from '../src/wallet/spark'
 import { exitHoldOnSigner } from '../src/wallet/exitHold'
 import { getActiveWalletId } from '../src/wallet/walletRegistry'
 import { draftFromParam } from '../src/wallet/allowanceFormat'
+import { touch } from '../src/theme'
 import { expiryFor } from '../src/wallet/allowance'
 import {
   ACCOUNT2_ADDRESS,
@@ -326,6 +328,18 @@ describe('T3 fills the address from the camera and the clipboard', () => {
     const scan = tree.root.findAll(node => node.props.label === t('allowance.form.scan') && typeof node.props.onPress === 'function')[0]
     ReactTestRenderer.act(() => scan.props.onPress())
     expect(mockNavigate).toHaveBeenCalledWith('Scan', { mode: 'spark' })
+  })
+
+  // The whole address has to be in view to be compared with the one the payee gave, and one line cuts it.
+  test('the payee field is the three-line address box, with Paste and Scan inside it', async () => {
+    const tree = await render()
+    const who = tree.root.findAll(node => node.type === Field && node.props.label === t('allowance.form.who'))[0]
+    const input = who.findByType(TextInput)
+    expect(input.props.multiline).toBe(true)
+    expect(StyleSheet.flatten(input.props.style)).toMatchObject({ height: touch.multiline, textAlignVertical: 'top' })
+    for (const key of ['allowance.form.paste', 'allowance.form.scan']) {
+      expect(who.findAll(node => node.props.label === t(key) && typeof node.props.onPress === 'function')).not.toHaveLength(0)
+    }
   })
 
   test('a scanned address lands in the field', async () => {
