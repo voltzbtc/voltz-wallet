@@ -1,5 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react'
-import { I18nManager, Keyboard, Platform, Pressable, ScrollView, View } from 'react-native'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { I18nManager, Keyboard, Platform, Pressable, ScrollView, View, useWindowDimensions } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Text, useFontScale } from './Text'
 import { useTranslation } from 'react-i18next'
 import { withUnit, formatSats, formatBtcTrim, groupDigits, parseConvertAmount } from '../wallet/amount'
@@ -21,13 +22,14 @@ import { GradientButton } from './GradientButton'
 import { SegmentedControl } from './SegmentedControl'
 import { font, press, radius, space, textScale, touch } from '../theme'
 import { Field } from './Field'
-import { Sheet } from './Sheet'
+import { Sheet, sheetRoom } from './Sheet'
 import { holdDirection, leadingText } from '../i18n/direction'
 import { Txt } from './Txt'
 import { Figure } from './Amount'
 import { Row } from './Row'
 import { Touch } from './Touch'
 import { useAnnounced } from '../hooks/useAnnounced'
+import { useSideBySide } from '../hooks/useSideBySide'
 import { makeStyles, useColors } from '../hooks/useTheme'
 
 export type Denom = 'sats' | 'btc' | 'fiat'
@@ -121,6 +123,80 @@ const KEYPAD_FLOOR = 4 * touch.min + 3 * space.sm
 // KEYPAD_FLOOR, where Yoga holds the keypad and hands the rest to the scroll. It is never 0, since past
 // the floor only the scroll can give way, and without it Confirm leaves a short screen.
 const SCROLL_SHRINK = 1e-4
+// Where the title stops growing once the text no longer leaves a label and its figure side by side.
+// It is pinned over the figure there, so every point it takes comes out of what scrolls.
+const TITLE_MAX = 2.5
+// The line a system font takes per point of size where the style names none, rounded up.
+const NATURAL_LINE = 1.2
+// GradientButton's own padding, above its label and below it.
+const CONFIRM_PADDING = 14
+
+// How the sheet shares its height where the text is too large for a label and its figure side by side.
+// The figure and the keypad keep one height, so the share depends on the window and the text size and
+// on nothing typed, refused or loaded, and no key moves. What the estimates miss falls on the scroll.
+function largeShares(window: { height: number; fontScale: number }, bottomInset: number) {
+  const { height, fontScale } = window
+  const figure = font.leading.display * Math.min(fontScale, textScale.aboveKeypadMax)
+  const title = font.size.lg * NATURAL_LINE * Math.min(fontScale, TITLE_MAX) + space.lg
+  const confirm = 2 * CONFIRM_PADDING + font.size.base * NATURAL_LINE * fontScale
+  const keypad = space.lg + KEYPAD_FLOOR + space.sm + space.lg
+  const left = sheetRoom(height, bottomInset) - figure - keypad - confirm
+  // On a window too short for both, the title scrolls, since a scroll of no height hides the unit
+  // toggle for good.
+  const pinsTitle = left - title >= space.xl
+  const spare = left - (pinsTitle ? title : 0) - touch.min
+  return {
+    figure,
+    pinsTitle,
+    // The room over Confirm that an error stands in, the empty line and the gap the sheet keeps at
+    // other sizes, given up before the scroll goes under a touch target.
+    overConfirm: Math.min(Math.max(spare, 0), font.leading.sm * fontScale + space.lg),
+  }
+}
+
+// iOS draws a scroll's indicator only while it moves, so content cut at the box's edge looks whole. This
+// flashes it once each time the content starts to pass the box, and once the sheet is up, since a
+// flash during the slide is spent before anybody can see it. Android keeps its bar drawn.
+function useOverflowFlash(up: boolean) {
+  const scroll = useRef<ScrollView>(null)
+  const sizes = useRef({ box: 0, content: 0 })
+  const flashed = useRef(false)
+  const measured = useCallback(
+    (next: Partial<{ box: number; content: number }>) => {
+      sizes.current = { ...sizes.current, ...next }
+      const { box, content } = sizes.current
+      const passes = up && box > 0 && content > box
+      if (passes && !flashed.current && Platform.OS === 'ios') {
+        scroll.current?.flashScrollIndicators()
+      }
+      flashed.current = passes
+    },
+    [up],
+  )
+  useEffect(() => measured({}), [measured])
+  return { scroll, measured }
+}
+
+// An error in Confirm's place. It fills the place and scrolls inside it, so however long it runs the
+// place keeps its height.
+function ErrorOverConfirm({ text, up }: { text: string; up: boolean }): React.JSX.Element {
+  const styles = useStyles()
+  const { scroll, measured } = useOverflowFlash(up)
+  return (
+    <ScrollView
+      ref={scroll}
+      testID="amount-error"
+      style={styles.overConfirm}
+      alwaysBounceVertical={false}
+      persistentScrollbar
+      onLayout={event => measured({ box: event.nativeEvent.layout.height })}
+      onContentSizeChange={(_width, content) => measured({ content })}>
+      <Txt role="caption" tone="danger" accessibilityRole="alert" style={styles.error}>
+        {text}
+      </Txt>
+    </ScrollView>
+  )
+}
 
 // The entry keeps a dot as it is typed, and reads in the app language's separators, except sats, which
 // keep their own grouping in every language.
@@ -198,10 +274,13 @@ export function AmountSheet(props: Props): React.JSX.Element {
   const [mode, setMode] = useState<AmountKind>(initialMode ?? 'charge')
   const [comment, setComment] = useState('')
   const [typingNote, setTypingNote] = useState(false)
-  const scroll = useRef<ScrollView>(null)
+  const [shown, setShown] = useState(false)
   // A caption's line at the system text size. The text's leading grows with that size, so a place
   // held at the unscaled 20 would grow the sheet when its line comes, by 2pt at 110%.
   const captionLine = font.leading.sm * useFontScale()
+  const large = !useSideBySide()
+  const shares = largeShares(useWindowDimensions(), useSafeAreaInsets().bottom)
+  const { scroll, measured } = useOverflowFlash(large && visible && shown)
 
   // A ref, so a rate that lands with the sheet open changes neither the unit nor what was typed.
   const opening = useRef({ initialDenom, fiatRate, fiatCurrency, parse })
@@ -230,6 +309,12 @@ export function AmountSheet(props: Props): React.JSX.Element {
       setComment('')
     }
   }, [visible, initial, initialMode])
+
+  useEffect(() => {
+    if (!visible) {
+      setShown(false)
+    }
+  }, [visible])
 
   const showComment = commentMax !== undefined && commentMax > 0
 
@@ -524,23 +609,99 @@ export function AmountSheet(props: Props): React.JSX.Element {
     [effDecimal ? '.' : '', '0', 'back'],
   ]
 
+  // At large text the title and the figure stand over the scroll, so the amount is in view whatever is
+  // scrolled. The keyboard leaves the note no room under them, so they scroll with it until it goes,
+  // except under an error, which is about the figure.
+  const pinned = large && (!typingNote || shownError !== null)
+  const titlePinned = pinned && shares.pinsTitle
+  const overConfirm = typingNote ? 0 : shares.overConfirm
+
+  const header = (
+    <View style={styles.header}>
+      <Txt
+        role="subheading"
+        lines={large ? 1 : undefined}
+        adjustsFontSizeToFit={large}
+        maxFontSizeMultiplier={large ? TITLE_MAX : undefined}
+        style={styles.title}>
+        {title ?? t('receive.amountTitle')}
+      </Txt>
+      {/* Drawn at the icon's size so the header keeps the title's height, and reaching 44 by slop. */}
+      <Touch onPress={onClose} feedback="link" label={t('common.close')} size={CLOSE_ICON} hitSlop={space.md}>
+        <TabIcon name="close" color={colors.textSecondary} size={CLOSE_ICON} />
+      </Touch>
+    </View>
+  )
+
+  // The entry and its unit are one paragraph, as in Amount, so they shrink together and never part. A
+  // unit drawn beside the figure keeps its width and takes the figure's room. At large text the box
+  // keeps the line's height when a long entry shrinks, or what is under it would move with each digit.
+  const figure = (
+    <View
+      style={[
+        styles.display,
+        large && styles.displayLarge,
+        large && { height: shares.figure },
+        pinned && !titlePinned && styles.displayFirst,
+      ]}>
+      <Figure
+        role="display"
+        tone={entry.length === 0 ? 'muted' : 'default'}
+        maxFontSizeMultiplier={large ? textScale.aboveKeypadMax : undefined}>
+        {money?.before ? <Text style={styles.unit}>{money.before}</Text> : null}
+        {formatEntry(entry, satsEntry)}
+        {money ? (
+          money.after ? <Text style={styles.unit}>{money.after}</Text> : null
+        ) : (
+          <Text style={styles.unit}>
+            {'\u00A0'}
+            {effUnit}
+          </Text>
+        )}
+      </Figure>
+    </View>
+  )
+
+  const confirmButton = (
+    <GradientButton
+      label={t('receive.confirmAmount')}
+      onPress={confirm}
+      disabled={overAvailable || (large && shownError !== null)}
+      singleLine={large}
+    />
+  )
+
   return (
-    <Sheet visible={visible} onClose={onClose} closeLabel={t('common.close')} keyboard={showComment}>
+    <Sheet
+      visible={visible}
+      onClose={onClose}
+      closeLabel={t('common.close')}
+      keyboard={showComment}
+      onShow={() => setShown(true)}>
+      {pinned && (
+        <View testID="amount-pinned" style={styles.pinned}>
+          {titlePinned && header}
+          {figure}
+        </View>
+      )}
+
+      {/* Keyed by the side it is on, as the keypad is, since a view kept across a live text size change
+          keeps the share it had. */}
       <ScrollView
+        key={large ? 'fields-large' : 'fields'}
         ref={scroll}
         style={styles.scroll}
         keyboardShouldPersistTaps="handled"
-        onContentSizeChange={keepNoteInView}
-        onLayout={keepNoteInView}>
-        <View style={styles.header}>
-          <Txt role="subheading" style={styles.title}>
-            {title ?? t('receive.amountTitle')}
-          </Txt>
-          {/* Drawn at the icon's size so the header keeps the title's height, and reaching 44 by slop. */}
-          <Touch onPress={onClose} feedback="link" label={t('common.close')} size={CLOSE_ICON} hitSlop={space.md}>
-            <TabIcon name="close" color={colors.textSecondary} size={CLOSE_ICON} />
-          </Touch>
-        </View>
+        persistentScrollbar={large}
+        onContentSizeChange={(_width, content) => {
+          measured({ content })
+          keepNoteInView()
+        }}
+        onLayout={event => {
+          measured({ box: event.nativeEvent.layout.height })
+          keepNoteInView()
+        }}>
+        {!titlePinned && header}
 
         {chargeReceiveToggle && (
           <View style={styles.modeToggle}>
@@ -555,23 +716,7 @@ export function AmountSheet(props: Props): React.JSX.Element {
           </View>
         )}
 
-        {/* The entry and its unit are one paragraph, as in Amount, so they shrink together and
-            never part. A unit drawn beside the figure keeps its width and takes the figure's
-            room. */}
-        <View style={styles.display}>
-          <Figure role="display" tone={entry.length === 0 ? 'muted' : 'default'}>
-            {money?.before ? <Text style={styles.unit}>{money.before}</Text> : null}
-            {formatEntry(entry, satsEntry)}
-            {money ? (
-              money.after ? <Text style={styles.unit}>{money.after}</Text> : null
-            ) : (
-              <Text style={styles.unit}>
-                {'\u00A0'}
-                {effUnit}
-              </Text>
-            )}
-          </Figure>
-        </View>
+        {!pinned && figure}
 
         {/* An absent line holds its own height and margin, so what is below stays put when it comes. */}
         {conversion ? (
@@ -583,7 +728,7 @@ export function AmountSheet(props: Props): React.JSX.Element {
         )}
 
         {satsBtcToggle && (
-          <View style={styles.toggle}>
+          <View style={[styles.toggle, large && styles.toggleLarge]}>
             <SegmentedControl<Denom> options={denomOptions} value={denom} onChange={switchDenom} />
           </View>
         )}
@@ -634,7 +779,7 @@ export function AmountSheet(props: Props): React.JSX.Element {
       </ScrollView>
 
       {!typingNote && (
-        <View style={styles.keypad}>
+        <View key={large ? 'keypad-large' : 'keypad'} style={[styles.keypad, large && styles.keypadLarge]}>
           {rows.map((row, r) => (
             <View key={r} style={styles.row}>
               {row.map((key, c) => {
@@ -671,17 +816,28 @@ export function AmountSheet(props: Props): React.JSX.Element {
       )}
 
       {/* Beside Confirm, which raises it, and outside the scroll, which a short screen shows only in
-          part. The note ends the scroll, so an error there is the first thing cut off. */}
-      {/* Kept empty at the line's height, so an error moves neither the keypad nor Confirm. */}
-      <View style={{ minHeight: captionLine }}>
-        {shownError && (
-          <Txt role="caption" tone="danger" accessibilityRole="alert" style={styles.error}>
-            {shownError}
-          </Txt>
-        )}
-      </View>
+          part. The note ends the scroll, so an error there is the first thing cut off. At large text
+          it takes Confirm's place until the amount changes, as Confirm would only raise it again. */}
+      {large ? (
+        <View testID="confirm-place">
+          <View style={{ height: overConfirm }} />
+          {confirmButton}
+          {shownError && <ErrorOverConfirm text={shownError} up={visible && shown} />}
+        </View>
+      ) : (
+        <>
+          {/* Kept empty at the line's height, so an error moves neither the keypad nor Confirm. */}
+          <View style={{ minHeight: captionLine }}>
+            {shownError && (
+              <Txt role="caption" tone="danger" accessibilityRole="alert" style={styles.error}>
+                {shownError}
+              </Txt>
+            )}
+          </View>
 
-      <GradientButton label={t('receive.confirmAmount')} onPress={confirm} disabled={overAvailable} />
+          {confirmButton}
+        </>
+      )}
     </Sheet>
   )
 }
@@ -689,6 +845,10 @@ export function AmountSheet(props: Props): React.JSX.Element {
 const useStyles = makeStyles(colors => ({
   scroll: {
     flexShrink: SCROLL_SHRINK,
+  },
+  // Sheet's gap given back, so what scrolls passes right under the figure.
+  pinned: {
+    marginBottom: -space.lg,
   },
   header: {
     flexDirection: 'row',
@@ -708,6 +868,12 @@ const useStyles = makeStyles(colors => ({
     justifyContent: 'center',
     marginTop: space.lg,
   },
+  displayLarge: {
+    alignItems: 'center',
+  },
+  displayFirst: {
+    marginTop: 0,
+  },
   // A run inside the entry's paragraph, on its baseline, so it takes no margin of its own.
   unit: {
     ...font.family.semibold,
@@ -721,6 +887,9 @@ const useStyles = makeStyles(colors => ({
   },
   toggle: {
     marginTop: space.lg,
+  },
+  toggleLarge: {
+    marginTop: space.sm,
   },
   hint: {
     marginTop: space.md,
@@ -737,6 +906,13 @@ const useStyles = makeStyles(colors => ({
   error: {
     textAlign: 'center',
   },
+  overConfirm: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    start: 0,
+    end: 0,
+  },
   comment: {
     marginTop: space.sm,
   },
@@ -749,6 +925,11 @@ const useStyles = makeStyles(colors => ({
     minHeight: KEYPAD_FLOOR,
     marginBottom: space.sm,
     gap: space.sm,
+  },
+  // At its floor from the start, so what is above it can change height and no key does.
+  keypadLarge: {
+    flexBasis: KEYPAD_FLOOR,
+    flexShrink: 0,
   },
   row: {
     flexDirection: 'row',

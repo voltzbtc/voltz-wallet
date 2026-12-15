@@ -88,6 +88,14 @@ const CLOSE_DRAG = 80
 const CLOSE_SPEED = 1
 // The grabber bar's drawn size, exported so a test finds the bar by it rather than by copied figures.
 export const GRABBER = { width: 36, height: 4 } as const
+// Share of the window a sheet stops at.
+const CAP_SHARE = 0.9
+
+// What a sheet at its cap leaves its children, the gaps between them included, with the keyboard down.
+export function sheetRoom(windowHeight: number, bottomInset: number): number {
+  const handleStrip = space.xl + GRABBER.height + space.lg
+  return windowHeight * CAP_SHARE - handleStrip - space.xl - bottomInset
+}
 
 export function Sheet({
   visible,
@@ -196,7 +204,7 @@ export function Sheet({
   const keyboardUp = keyboardTop !== null
   const cap =
     maxHeight ??
-    (keyboardTop === null ? '90%' : keyboardTop > insets.top ? keyboardTop - insets.top : '100%')
+    (keyboardTop === null ? `${CAP_SHARE * 100}%` : keyboardTop > insets.top ? keyboardTop - insets.top : '100%')
   // The keyboard covers the home indicator, so its inset would only be empty room above the keyboard.
   const bottomInset = keyboardUp ? 0 : insets.bottom
 

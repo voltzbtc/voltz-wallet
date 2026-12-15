@@ -181,10 +181,11 @@ and 2 times on Android, and every screen is checked at both.
   `textScale` in `theme.ts`. Keypad digits stop at `keypadMax` (1.4), as the system keypads do, which
   keeps a 24pt digit inside a 44pt key; an avatar's initials are drawn to the disc and stop at
   `badgeMax` (1). The words typed on Import and their numbers stop at `crowdedMax` (2), past which the
-  longest one no longer shows whole in its field. Titles and every other text keep scaling, save for
-  one screen's. Where `useSideBySide` answers false, the amount typed over the charge keypad and that
-  screen's title stop at `aboveKeypadMax` (2), since the keys under them keep 44 and the button its
-  whole size, and a taller line leaves the amount no room on a 375 by 667 window.
+  longest one no longer shows whole in its field. Titles and every other text keep scaling, save over a
+  keypad. Where `useSideBySide` answers false, the amount typed on the charge screen and in the amount
+  sheet stops at `aboveKeypadMax` (2), the charge title with it, and the sheet's title stops at 2.5,
+  since the keys under them keep 44 and the button its whole size, and a taller line leaves the amount
+  no room on a 375 by 667 window.
 - **A money figure is drawn by `Figure` or `Amount`** (both in `Amount.tsx`), never by another text.
   `Figure` is a `Txt` on one line that shrinks to fit, and it gives way in a row (`flexShrink` 1,
   `minWidth` 0): React Native's default `flexShrink` is 0, so a figure beside a label that keeps its
@@ -764,6 +765,14 @@ up hides the keyboard and keeps the sheet with what was typed in it; the next ba
 amount sheet is a `Sheet` too: what sits above its keypad scrolls, the key rows shrink towards the
 44pt floor so Confirm stays on a 667pt screen, an amount error stands beside Confirm outside the
 scroll, and the keypad steps aside while the keyboard is up for the note.
+
+Where `useSideBySide` answers false, the amount sheet shares its height another way. The title and the
+typed figure are pinned over the scroll and the rest scrolls under them, the charge or receive choice
+included. The scroll's indicator flashes once the sheet is up, since the cut can fall where nothing
+shows that there is more. The keys stay at their floor, the figure keeps one box for any amount, and an
+error takes Confirm's place until the amount changes, scrolling inside it when it is taller, so no key
+moves while an amount is typed. A window too short for both lets the title scroll and keeps the figure,
+and the keyboard for the note takes both into the scroll until it goes or an error comes.
 
 The app has two keypads on purpose. The PIN's keys are round and fixed in size, since it is a gate
 with nothing else on it and the keys stay under the thumb from one digit to the next; the amount
