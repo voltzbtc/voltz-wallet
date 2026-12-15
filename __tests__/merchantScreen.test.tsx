@@ -954,6 +954,38 @@ describe('the keypad, the amount and the button at any text size', () => {
     await answer()
   })
 
+  describe('a sentence that runs past the figures area', () => {
+    const scroller = () => area().instance as { flashScrollIndicators: jest.Mock }
+    const grow = (content: number): Promise<void> =>
+      ReactTestRenderer.act(async () => {
+        area().props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 354, height: 199 } } })
+        area().props.onContentSizeChange(354, content)
+      })
+
+    test('flashes the indicator once at the largest size, so the cut line shows that it scrolls', async () => {
+      mockSdk.rates = [null]
+      await mountAt(TALL)
+      scroller().flashScrollIndicators.mockClear()
+      await grow(340)
+      expect(has(t('merchant.noRate', { currency: 'BRL' }))).toBe(true)
+      expect(scroller().flashScrollIndicators).toHaveBeenCalledTimes(1)
+      await grow(340)
+      expect(scroller().flashScrollIndicators).toHaveBeenCalledTimes(1)
+    })
+
+    test('flashes nothing while the content fits, or at a size that is not the largest', async () => {
+      await mountAt(TALL)
+      scroller().flashScrollIndicators.mockClear()
+      await grow(150)
+      expect(scroller().flashScrollIndicators).not.toHaveBeenCalled()
+      await ReactTestRenderer.act(async () => tree!.unmount())
+      await mountAt({ ...TALL, fontScale: 1 })
+      scroller().flashScrollIndicators.mockClear()
+      await grow(340)
+      expect(scroller().flashScrollIndicators).not.toHaveBeenCalled()
+    })
+  })
+
   describe('a charge that failed', () => {
     const noticeBox = (): Node | undefined =>
       area().findAllByType(View).find(n => n.props.onLayout !== undefined && n.findAllByType(Text).length > 0)
