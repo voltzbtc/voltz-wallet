@@ -354,6 +354,15 @@ export function AllowanceReviewScreen(): React.JSX.Element {
   // secondary, goes above that group (Figma B4d).
   const footer = (
     <View style={styles.footer}>
+      {/* The answer to a tap on Autorizar sits above the buttons, in view at any text size, never at the
+          end of a body that can run behind the footer (Figma B6a). */}
+      {streetRefused && <ErrorBox message={t(STREET_NOT_AUTHORIZED[streetBiometry.word])} />}
+      {run.step === 'refused' && line !== null && <ErrorBox message={t(line)} />}
+      {(run.step === 'checking' || run.step === 'unconfirmed') && line !== null && (
+        <Notice tone="warning">
+          <Txt role="body">{t(line)}</Txt>
+        </Notice>
+      )}
       {run.step === 'unconfirmed' ? (
         <GradientButton label={t('allowance.menu')} variant="secondary" onPress={() => navigation.popTo('Allowances')} />
       ) : (
@@ -455,13 +464,6 @@ export function AllowanceReviewScreen(): React.JSX.Element {
               </Txt>
             </View>
           )}
-        {streetRefused && <ErrorBox message={t(STREET_NOT_AUTHORIZED[streetBiometry.word])} />}
-        {run.step === 'refused' && line !== null && <ErrorBox message={t(line)} />}
-        {(run.step === 'checking' || run.step === 'unconfirmed') && line !== null && (
-          <Notice tone="warning">
-            <Txt role="body">{t(line)}</Txt>
-          </Notice>
-        )}
       </View>
     </Screen>
   )

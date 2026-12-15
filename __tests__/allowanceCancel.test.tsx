@@ -112,10 +112,11 @@ async function confirmCancel(tree: ReactTestRenderer.ReactTestRenderer): Promise
 
 // A figure as texts() reads it, with its no-break spaces made plain.
 const figure = (units: bigint) => usdbFigure(units).replace(/[\u00a0\u202f]/g, ' ')
-// The review's no-interval line as T5 draws it for the default view, named by its payee's short address.
+// The review's no-interval line as T5 draws it for the default view, named by its payee's short address. It
+// names what is left, 21 less the 2.1 already spent, and the most one charge can take now.
 const NO_INTERVAL = i18n.t('allowance.review.noInterval', {
   name: shortAddress(SPENDER),
-  total: figure(USDB(21)),
+  total: figure(USDB(18.9)),
   per: figure(USDB(2.1)),
 })
 const noIntervalShown = (tree: ReactTestRenderer.ReactTestRenderer) =>
@@ -506,15 +507,54 @@ describe("the review's no-interval line on T5", () => {
     expect(noIntervalShown(tree)).toBe(false)
   })
 
-  test('a per-charge limit equal to the total says the whole of it can go in one charge', async () => {
+  test('a per-charge limit equal to the total says the whole of what is left can go in one charge', async () => {
     const whole = viewOf({ maxPerPayment: USDB(21) })
     list.mockImplementation(async () => ({ allowances: [whole], complete: true }))
     const tree = render()
     await settle()
     expect(texts(tree)).toContain(
-      i18n.t('allowance.review.noIntervalOne', { name: shortAddress(SPENDER), total: figure(USDB(21)) }),
+      i18n.t('allowance.review.noIntervalOne', { name: shortAddress(SPENDER), total: figure(USDB(18.9)) }),
     )
     expect(texts(tree)).not.toContain(NO_INTERVAL)
+  })
+
+  // The line is about money that can still go, so after a charge it names what is left, never the terms
+  // as created, which stay in the rows above it (I1 of round 3).
+  test('after a partial spend the line names what is left, and the rows keep the terms as created', async () => {
+    const spent = viewOf({ maxTotal: USDB(0.05), maxPerPayment: USDB(0.02), spentAmount: USDB(0.01) })
+    mockRoute.params = { view: viewToParam(spent), readAt: Date.UTC(2026, 10, 3, 12) }
+    list.mockImplementation(async () => ({ allowances: [spent], complete: true }))
+    const tree = render()
+    await settle()
+    const shown = texts(tree)
+    expect(shown).toContain(
+      i18n.t('allowance.review.noInterval', {
+        name: shortAddress(SPENDER),
+        total: figure(USDB(0.04)),
+        per: figure(USDB(0.02)),
+      }),
+    )
+    expect(shown.some(text => text.startsWith('Charges have no interval.') && text.includes(figure(USDB(0.05))))).toBe(false)
+    expect(shown).toContain(figure(USDB(0.05)))
+  })
+
+  test('what is left below the per-charge limit takes the line of one charge, with the figure left', async () => {
+    const most = viewOf({ spentAmount: USDB(19.95) })
+    list.mockImplementation(async () => ({ allowances: [most], complete: true }))
+    const tree = render()
+    await settle()
+    expect(texts(tree)).toContain(
+      i18n.t('allowance.review.noIntervalOne', { name: shortAddress(SPENDER), total: figure(USDB(1.05)) }),
+    )
+  })
+
+  test('nothing left takes the line away while the operator still says active', async () => {
+    const used = viewOf({ spentAmount: USDB(21) })
+    list.mockImplementation(async () => ({ allowances: [used], complete: true }))
+    const tree = render()
+    await settle()
+    expect(status(tree)).toBe('Active')
+    expect(noIntervalShown(tree)).toBe(false)
   })
 })
 

@@ -8,7 +8,7 @@ import { Notice } from './Notice'
 import { GradientButton } from './GradientButton'
 import { alpha, dividerBottom, radius, space } from '../theme'
 import { makeStyles, useColors } from '../hooks/useTheme'
-import { remainingOf, statusKey, type AllowanceView } from '../wallet/allowance'
+import { maxThisCharge, remainingOf, statusKey, type AllowanceView } from '../wallet/allowance'
 import { usdbFigure } from '../wallet/allowanceFormat'
 
 // What sits under the row for its own pair: a charge still being checked, or one whose deadline passed
@@ -43,7 +43,10 @@ export function ReceivedAllowanceRow({ view, name, until, divider, chargeable, o
   const styles = useStyles()
   const colors = useColors()
   const unlimited = t('allowance.row.unlimited')
-  const per = view.maxPerPayment === null ? unlimited : usdbFigure(view.maxPerPayment)
+  // The figure per charge is what one charge can take now, never above what is left; a row no longer
+  // active can take nothing, so it keeps its terms beside its status.
+  const most = view.status === 'active' ? maxThisCharge(view) : view.maxPerPayment
+  const per = most === null ? unlimited : usdbFigure(most)
   const remaining = remainingOf(view)
   const left = remaining === null ? unlimited : usdbFigure(remaining)
   return (

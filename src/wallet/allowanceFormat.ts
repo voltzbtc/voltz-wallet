@@ -1,7 +1,8 @@
 import { ALLOWANCE_TOKEN, type AllowanceDraft, type AllowanceView } from './allowance'
 import { withUnit } from './amount'
 import { formatTokenBalance } from './assets'
-import { localizeAmount } from './fiat'
+import { decimalMark, localizeAmount } from './fiat'
+import { formatBaseUnitsExact } from './sparkConvert'
 
 // USDB amounts of the charges screens, in base units (trap 33), formatted as the app formats USDB
 // elsewhere. Number() is exact here: a USDB amount past 2^53 base units is past nine billion dollars.
@@ -14,6 +15,14 @@ export function usdbAmount(units: bigint): string {
 /** The amount with its ticker. */
 export function usdbFigure(units: bigint): string {
   return withUnit(usdbAmount(units), ALLOWANCE_TOKEN.ticker)
+}
+
+/**
+ * The exact amount as the app writes it into an amount field, with the language's decimal mark and no
+ * group mark, which `parseAllowanceAmount` refuses, so the field reads back the same base units.
+ */
+export function usdbFieldText(units: bigint): string {
+  return formatBaseUnitsExact(units, ALLOWANCE_TOKEN.decimals).replace('.', decimalMark())
 }
 
 /** An AllowanceView as a navigation param: params are serialized, and a bigint is not. */

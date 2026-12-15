@@ -431,6 +431,9 @@ export function AllowanceChargeScreen(): React.JSX.Element {
       layout="padded"
       footer={
         <View style={styles.footer}>
+          {/* The answer to a tap on Charge sits above the button, where neither the keyboard nor a long
+              body at the largest text size can hide it. */}
+          {step.kind === 'idle' && step.error !== null && <ErrorBox message={t(step.error, errorArgs)} />}
           {ended ? (
             actions(true, gate.kind === 'lapsed' || gate.startOver)
           ) : (
@@ -479,7 +482,6 @@ export function AllowanceChargeScreen(): React.JSX.Element {
             error={fieldError}
           />
         )}
-        {step.kind === 'idle' && step.error !== null && <ErrorBox message={t(step.error, errorArgs)} />}
       </View>
       {sheet}
     </Screen>

@@ -222,6 +222,62 @@ describe('T6 reads where the dollars come from', () => {
   })
 })
 
+// An amount the sheet writes into the field takes the language's decimal mark, as a typed one does, and
+// reads back to the same base units (I2 of round 3).
+describe('T6 in a language with a decimal comma', () => {
+  beforeEach(async () => {
+    await ReactTestRenderer.act(async () => {
+      await i18n.changeLanguage('pt-BR')
+    })
+  })
+
+  afterEach(async () => {
+    await ReactTestRenderer.act(async () => {
+      await i18n.changeLanguage('en-US')
+    })
+  })
+
+  test('Tudo fills the figure with a comma and moves the same base units', async () => {
+    balance.mockResolvedValue(account2(USDB(0.05)))
+    const tree = await open('back')
+    ReactTestRenderer.act(() => pressText(tree, t('allowance.move.all')))
+    expect(tree.root.findByType(Field).props.value).toBe('0,05')
+    await press(tree, 'allowance.move.back')
+    expect(back).toHaveBeenCalledWith('wallet-a', 50_000n)
+  })
+
+  test('Tudo over a thousand dollars fills no group mark, so the field reads it back whole', async () => {
+    balance.mockResolvedValue(account2(1_234_500_000n))
+    const tree = await open('back')
+    ReactTestRenderer.act(() => pressText(tree, t('allowance.move.all')))
+    expect(tree.root.findByType(Field).props.value).toBe('1234,5')
+    await press(tree, 'allowance.move.back')
+    expect(back).toHaveBeenCalledWith('wallet-a', 1_234_500_000n)
+  })
+
+  test('a move still out shows its amount with a comma when the sheet opens again', async () => {
+    let finish: (status: 'complete') => void = () => {}
+    add.mockReturnValue(new Promise(resolve => (finish = resolve)))
+    const sheet = (direction: MoveDirection | null) => (
+      <UnderLock locked={false}>
+        <AllowanceMoveSheet walletId="wallet-a" direction={direction} onClose={onClose} onMoved={onMoved} onHistory={onHistory} />
+      </UnderLock>
+    )
+    const tree = await open('add')
+    type(tree, '0,05')
+    await press(tree, 'allowance.move.add')
+    expect(add).toHaveBeenCalledWith('wallet-a', 50_000n)
+    ReactTestRenderer.act(() => tree.update(sheet(null)))
+    ReactTestRenderer.act(() => tree.update(sheet('add')))
+    await settle()
+    expect(tree.root.findByType(Field).props.value).toBe('0,05')
+    expect(add).toHaveBeenCalledTimes(1)
+    // The move's record is shared by every sheet of the wallet, so it ends here rather than in the next test.
+    await ReactTestRenderer.act(async () => finish('complete'))
+    await settle()
+  })
+})
+
 describe('T6 under the lock (M17)', () => {
   test('the sheet closes when the lock lands and stays off the screen under it', async () => {
     const sheet = (locked: boolean) => (

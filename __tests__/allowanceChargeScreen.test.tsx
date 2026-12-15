@@ -40,6 +40,7 @@ import {
 } from '../src/wallet/errors'
 import {
   expectFootersPadded,
+  footerTexts,
   OTHER_ADDRESS,
   OWN_ADDRESS,
   pressText,
@@ -260,6 +261,17 @@ describe('the two tabs (T2, D-c)', () => {
     toMe.mockResolvedValue({ allowances: [stranger], complete: true })
     const tree = await openReceived()
     expect(texts(tree)).toContain(`${HOUSE_ADDRESS.slice(0, 6)}…${HOUSE_ADDRESS.slice(-8)}`)
+  })
+
+  // The row says how much one charge can take, so with less left than the per-charge limit it names
+  // what is left (I1 of round 3).
+  test('a row with less left than the per-charge limit names what one charge can take now', async () => {
+    const most = viewOf({ id: 'allowance-8', ownerAddress: HOUSE_ADDRESS, spentAmount: USDB(19.95) })
+    toMe.mockResolvedValue({ allowances: [most], complete: true })
+    const tree = await openReceived()
+    expect(texts(tree)).toContain(
+      say('allowance.received.limits', { per: usdbFigure(USDB(1.05)), remaining: usdbFigure(USDB(1.05)) }),
+    )
   })
 
   test('Charge on an active row opens the charge for that allowance', async () => {
@@ -721,7 +733,7 @@ describe('T9 prepares under the cap (D-k)', () => {
     ['the payer could not cover it', { tag: 'TokenAllowance', inner: { reason: ALLOWANCE_REASON.PayerInsufficientFunds, details: 'x', docsUrl: '' }, message: 'x' }, 'allowance.charge.couldNotCover'],
     ['a network error', { tag: 'NetworkError', inner: ['connection reset'], message: 'connection reset' }, 'allowance.charge.offline'],
     ['a cause with no words of its own', new Error('boom'), 'allowance.charge.prepareFailed'],
-  ])('a prepare refused for %s says why under the field and Charge stays on', async (_name, cause, key) => {
+  ])('a prepare refused for %s says why above Charge and Charge stays on', async (_name, cause, key) => {
     prepareCharge.mockRejectedValue(cause)
     const tree = await openCharge()
     typeAmount(tree, '2.1')
@@ -729,6 +741,16 @@ describe('T9 prepares under the cap (D-k)', () => {
     expect(texts(tree)).toContain(say(key))
     expect(asked(tree)).toBeNull()
     expect(canCharge(tree)).toBe(true)
+  })
+
+  // The answer to a tap on Charge sits in the footer above the button, so the keyboard or a long body at
+  // the largest text size never hides it (I3 of round 3).
+  test('a refused prepare says why in the footer, in view without a scroll', async () => {
+    prepareCharge.mockRejectedValue(new Error('boom'))
+    const tree = await openCharge()
+    typeAmount(tree, '2.1')
+    await tapCharge(tree)
+    expect(footerTexts(tree)).toContain(say('allowance.charge.prepareFailed'))
   })
 
   test("a prepare refused while the pair is in doubt shows T8's block for it and no Charge (D-q)", async () => {

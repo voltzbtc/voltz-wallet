@@ -1,6 +1,6 @@
 import { bech32m } from '@scure/base'
 import type React from 'react'
-import { StyleSheet, Text } from 'react-native'
+import { ScrollView, StyleSheet, Text } from 'react-native'
 import ReactTestRenderer from 'react-test-renderer'
 import { Screen } from '../../src/components/Screen'
 import { stackedFooter } from '../../src/theme'
@@ -41,8 +41,20 @@ export function viewOf(overrides: Partial<AllowanceView> = {}): AllowanceView {
 
 /** Every string drawn, in order, as one array. */
 export function texts(tree: ReactTestRenderer.ReactTestRenderer): string[] {
-  return tree.root
-    .findAllByType(Text)
+  return textsOf(tree.root.findAllByType(Text))
+}
+
+/**
+ * The texts drawn outside the screen's scrolling body, so in its footer, which stays in view after a tap
+ * whatever the body's length or the text size.
+ */
+export function footerTexts(tree: ReactTestRenderer.ReactTestRenderer): string[] {
+  const body = new Set(tree.root.findAllByType(ScrollView).flatMap(scroll => scroll.findAllByType(Text)))
+  return textsOf(tree.root.findAllByType(Text).filter(node => !body.has(node)))
+}
+
+function textsOf(nodes: ReactTestRenderer.ReactTestInstance[]): string[] {
+  return nodes
     .map(node => {
       const children = node.props.children as unknown
       return Array.isArray(children) ? children.join('') : typeof children === 'string' ? children : ''
