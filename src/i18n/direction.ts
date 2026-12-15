@@ -28,6 +28,7 @@ export function leadingInput(): TextStyle | undefined {
 }
 
 const LTR_ISOLATE = '\u2066'
+const FIRST_STRONG_ISOLATE = '\u2068'
 const POP_ISOLATE = '\u2069'
 const ISOLATE = /[\u2066-\u2069]/
 const LETTER = /[A-Za-z\u00C0-\u024F\u0370-\u052F]/
@@ -54,6 +55,16 @@ export function holdDirection(text: string): string {
   return text.replace(/(?:[^\s\u200E\u200F]|\u00A0(?=[0-9\u0660-\u0669\u06F0-\u06F9]))+/g, run =>
     fallsApart(run) && !ISOLATE.test(run) ? `${LTR_ISOLATE}${run}${POP_ISOLATE}` : run,
   )
+}
+
+// A name the person typed, or the short address that stands in for one, held apart from the sentence
+// around it. Its script is not known here, so it takes the direction of its own first strong letter
+// (UAX #9, first strong isolate). Loose in a right-to-left sentence, a Latin name that opens with a digit
+// or ends in a mark comes apart, so `2 Irmaos` reads `Irmaos 2`. Only for what is drawn: the value that
+// is copied, shared, saved or put in a field is the name itself, since the marks are invisible and would
+// stay in the paste.
+export function holdName(name: string): string {
+  return I18nManager.isRTL ? `${FIRST_STRONG_ISOLATE}${name}${POP_ISOLATE}` : name
 }
 
 // The placeholders that carry money in every locale, held where i18next fills them in, so a figure

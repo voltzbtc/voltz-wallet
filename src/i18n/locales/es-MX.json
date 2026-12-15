@@ -1746,6 +1746,7 @@
         "invoice": "Eso es una solicitud de pago, no una dirección. Pide la dirección Spark.",
         "own": "Esa dirección es tuya.",
         "voltz": "Voltz nunca cobra así. Revisa la dirección.",
+        "invalid": "Monto no válido",
         "zero": "Ingresa un monto mayor que cero.",
         "decimals": "Usa hasta {{count}} decimales.",
         "perAboveTotal": "El límite por cobro no puede ser mayor que el total.",

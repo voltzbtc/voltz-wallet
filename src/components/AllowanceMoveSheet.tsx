@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { View } from 'react-native'
+import { ScrollView, View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { Sheet } from './Sheet'
 import { Field } from './Field'
@@ -188,7 +188,9 @@ export function AllowanceMoveSheet({ walletId, direction, onClose, onMoved, onHi
 
   return (
     <Sheet visible={direction !== null} onClose={onClose} closeLabel={t('common.close')} keyboard>
-      <View style={styles.body}>
+      {/* With the keyboard up, or at a large text size, the content passes the sheet's cap, and the button
+          ends it. A tap reaches the button or the chip with the keyboard still up. */}
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
         <Txt role="title" wholeWords unspacedWraps>{t(shown === 'add' ? 'allowance.move.addTitle' : 'allowance.move.backTitle')}</Txt>
         <Txt role="caption" tone="muted">
           {t(shown === 'add' ? 'allowance.move.addNote' : 'allowance.move.backNote')}
@@ -295,12 +297,13 @@ export function AllowanceMoveSheet({ walletId, direction, onClose, onMoved, onHi
             disabled={!sheet.enabled && run.step !== 'moving'}
           />
         )}
-      </View>
+      </ScrollView>
     </Sheet>
   )
 }
 
 const useStyles = makeStyles(colors => ({
+  // The sheet's own gap, which stops at the scroll view and so is given again inside it.
   body: { gap: space.lg },
   available: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   figure: { flex: 1, gap: space.xs },

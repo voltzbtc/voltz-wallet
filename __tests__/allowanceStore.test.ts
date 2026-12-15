@@ -161,6 +161,66 @@ describe('the record read back (T1, T2, T5)', () => {
     expect(await allowanceStoreState('primary')).toBe('present')
   })
 
+  test('the creation time is kept as decimal text and comes back as written, on either list', async () => {
+    const dated = [view('a1', { createdAt: 1_764_000_000n }), view('a2', { createdAt: BIG })]
+    await noteGrantedList('primary', { allowances: dated, complete: true }, 1)
+    await noteReceivedList('primary', { allowances: dated, complete: true }, 2)
+
+    const file = await stored()
+    expect(file.granted.allowances[0].createdAt).toBe('1764000000')
+    expect(file.received.allowances[1].createdAt).toBe('9007199254740993')
+    const record = await present()
+    expect(record.granted).toEqual({ readAt: 1, allowances: dated })
+    expect(record.received).toEqual({ readAt: 2, allowances: dated })
+  })
+
+  // A view written before the creation time was kept, byte for byte as the file holds it.
+  test('a record whose views have no creation time reads whole, and the read writes nothing', async () => {
+    const old = {
+      id: 'a1',
+      ownerAddress: 'spark1owner',
+      spenderAddress: 'spark1a1',
+      tokenIdentifier: 'btkn1usdb',
+      maxPerPayment: '5000000',
+      maxTotal: '9007199254740993',
+      spentAmount: '1000000',
+      expiryTime: '1900000000',
+      status: 'active',
+    }
+    const text = JSON.stringify({
+      version: 1,
+      walletId: 'primary',
+      introSeenAt: 7,
+      names: { a1: 'Gym' },
+      spentSeen: { a1: '1000000' },
+      granted: { readAt: 100, allowances: [old] },
+      received: { readAt: 200, allowances: [old] },
+      syncedAt: 8,
+    })
+    await RNFS.mkdir(DIR)
+    await RNFS.writeFile(PATH, text, 'utf8')
+    const write = jest.spyOn(RNFS, 'writeFile')
+
+    const record = await present()
+    expect(record).toEqual({
+      introSeenAt: 7,
+      names: new Map([['a1', 'Gym']]),
+      spentSeen: new Map([['a1', 1_000_000n]]),
+      granted: { readAt: 100, allowances: [view('a1')] },
+      received: { readAt: 200, allowances: [view('a1')] },
+      syncedAt: 8,
+    })
+    expect(record.granted?.allowances[0].createdAt).toBeUndefined()
+    expect(write).not.toHaveBeenCalled()
+    expect(await RNFS.readFile(PATH, 'utf8')).toBe(text)
+
+    // A write of another field leaves the old views as they were, with no creation time made up for them.
+    await setAllowanceName('primary', 'a1', 'Rent')
+    const file = await stored()
+    expect(file.granted).toEqual({ readAt: 100, allowances: [old] })
+    expect(file.received).toEqual({ readAt: 200, allowances: [old] })
+  })
+
   test('an empty name removes the name, so the screen falls back to the short address', async () => {
     await setAllowanceName('primary', 'a1', 'Gym')
     await setAllowanceName('primary', 'a2', 'Rent')
@@ -336,6 +396,28 @@ describe('the record read back (T1, T2, T5)', () => {
         },
       },
     ],
+    ...['1764000000.5', '', '-1', 1_764_000_000, null].map((createdAt): [string, object] => [
+      `a listed allowance whose creation time is ${JSON.stringify(createdAt)}`,
+      {
+        granted: {
+          readAt: 1,
+          allowances: [
+            {
+              id: 'a1',
+              ownerAddress: 'spark1owner',
+              spenderAddress: 'spark1a1',
+              tokenIdentifier: 'btkn1usdb',
+              maxPerPayment: null,
+              maxTotal: '10',
+              spentAmount: '0',
+              expiryTime: '1900000000',
+              createdAt,
+              status: 'active',
+            },
+          ],
+        },
+      },
+    ]),
     ['a synced time that is not a number', { syncedAt: '2026-12-14' }],
   ])('%s makes the record unreadable, never a partial one, and the next write starts it fresh', async (_name, field) => {
     await RNFS.mkdir(DIR)

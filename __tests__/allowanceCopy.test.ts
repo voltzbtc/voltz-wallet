@@ -112,7 +112,7 @@ const F4_KEYS = [
   ...['title', 'who', 'whoHint', 'paste', 'scan', 'perSame', 'change', 'days30', 'days90', 'year1', 'untilDate', 'review'].map(
     k => `allowance.form.${k}`,
   ),
-  ...['notSpark', 'invoice', 'own', 'voltz', 'zero', 'decimals', 'perAboveTotal', 'tooLarge'].map(k => `allowance.form.err.${k}`),
+  ...['notSpark', 'invoice', 'own', 'voltz', 'invalid', 'zero', 'decimals', 'perAboveTotal', 'tooLarge'].map(k => `allowance.form.err.${k}`),
   ...[
     'title', 'from', 'noInterval', 'noIntervalOne', 'topUp', 'topUpNote', 'noDollars', 'convert', 'authorize', 'authorizing',
     'done', 'doneBody', 'doneNoBalance', 'doneTopUpFailed', 'doneTopUpUnknown', 'checking', 'unconfirmed', 'alreadyActive', 'seeIt', 'quota',

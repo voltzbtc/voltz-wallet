@@ -9,6 +9,7 @@ import { AllowancesScreen } from '../src/screens/AllowancesScreen'
 import { AllowanceChargeScreen } from '../src/screens/AllowanceChargeScreen'
 import { ConfirmSheet, type ConfirmRequest } from '../src/components/ConfirmSheet'
 import { Field } from '../src/components/Field'
+import { FooterAnswer } from '../src/components/Screen'
 import { GradientButton } from '../src/components/GradientButton'
 import { Skeleton } from '../src/components/Skeleton'
 import { Touch } from '../src/components/Touch'
@@ -694,6 +695,16 @@ describe('T9 reads the amount in USDB base units (trap 33)', () => {
     expect(fieldError(tree)).toBe(say('allowance.form.err.decimals', { count: 6 }))
     expect(canCharge(tree)).toBe(false)
   })
+
+  test('text that reads as no amount is not valid, and is not called zero', async () => {
+    const tree = await openCharge()
+    typeAmount(tree, '1.000,5')
+    expect(fieldError(tree)).toBe(say('allowance.form.err.invalid'))
+    expect(canCharge(tree)).toBe(false)
+    typeAmount(tree, '0')
+    expect(fieldError(tree)).toBe(say('allowance.form.err.zero'))
+    expect(canCharge(tree)).toBe(false)
+  })
 })
 
 describe('T9 prepares under the cap (D-k)', () => {
@@ -773,6 +784,95 @@ describe('T9 prepares under the cap (D-k)', () => {
     await tapCharge(tree)
     expect(texts(tree)).toContain(say('allowance.charge.exitHeld'))
     expect(canCharge(tree)).toBe(false)
+  })
+})
+
+// What keeps Charge from answering is read above the button, and only there.
+describe('T9 says what holds Charge in the footer, once and alone', () => {
+  const drawnTimes = (tree: ReactTestRenderer.ReactTestRenderer, line: string) =>
+    texts(tree).filter(text => text === line).length
+  const answers = (tree: ReactTestRenderer.ReactTestRenderer) => tree.root.findAllByType(FooterAnswer)
+  const IN_DOUBT = () => say('allowance.received.inDoubt', { amount: usdbFigure(USDB(1.5)) })
+
+  test.each<[string, () => void, () => string]>([
+    ['an exit', () => hold.mockResolvedValue('exit'), () => say('allowance.charge.exitHeld')],
+    ['an exit record that could not be read', () => hold.mockResolvedValue('unread'), () => say('emergencyExit.receiveHeldUnread')],
+    ['a charge of unknown outcome', () => records.mockResolvedValue({ kind: 'read', records: [MARINA_RECORD] }), IN_DOUBT],
+    ['a wallet that could not be read', () => activeWallet.mockRejectedValueOnce(new Error('registry unread')), () => say('allowance.charge.prepareFailed')],
+  ])('%s found at focus', async (_name, found, line) => {
+    found()
+    const tree = await openCharge()
+    expect(footerTexts(tree)).toContain(line())
+    expect(drawnTimes(tree, line())).toBe(1)
+    expect(answers(tree)).toHaveLength(1)
+    expect(canCharge(tree)).toBe(false)
+  })
+
+  test.each<[string, () => void, () => string]>([
+    ['an exit', () => prepareCharge.mockRejectedValue(new ReceiveHeldByExit('exit')), () => say('allowance.charge.exitHeld')],
+    [
+      'a charge of unknown outcome',
+      () =>
+        prepareCharge.mockImplementation(async () => {
+          records.mockResolvedValue({ kind: 'read', records: [MARINA_RECORD] })
+          throw new ChargeInDoubt('pair')
+        }),
+      IN_DOUBT,
+    ],
+  ])('a tap on Charge refused by %s', async (_name, refuse, line) => {
+    refuse()
+    const tree = await openCharge()
+    typeAmount(tree, '2.1')
+    await tapCharge(tree)
+    expect(footerTexts(tree)).toContain(line())
+    expect(drawnTimes(tree, line())).toBe(1)
+    expect(answers(tree)).toHaveLength(1)
+  })
+
+  // The last attempt charged nothing, and its line may ask to try again while Charge cannot answer.
+  test.each<[string, () => void, () => string]>([
+    ['an exit', () => hold.mockResolvedValue('exit'), () => say('allowance.charge.exitHeld')],
+    ['a charge of unknown outcome', () => records.mockResolvedValue({ kind: 'read', records: [MARINA_RECORD] }), IN_DOUBT],
+    ['a wallet that could not be read', () => activeWallet.mockRejectedValueOnce(new Error('registry unread')), () => say('allowance.charge.prepareFailed')],
+  ])("%s found at a later focus takes the last attempt's line away", async (_name, found, line) => {
+    prepareCharge.mockRejectedValue({ tag: 'NetworkError', inner: ['connection reset'], message: 'connection reset' })
+    const tree = await openCharge()
+    typeAmount(tree, '2.1')
+    await tapCharge(tree)
+    expect(footerTexts(tree)).toContain(say('allowance.charge.offline'))
+
+    found()
+    ReactTestRenderer.act(() => mockRefocus())
+    await settle()
+    expect(footerTexts(tree)).toContain(line())
+    expect(texts(tree)).not.toContain(say('allowance.charge.offline'))
+    expect(answers(tree)).toHaveLength(1)
+  })
+
+  // Their actions take Charge's place in the footer, so the reason stays above them in the body.
+  test.each<[string, () => void, () => string]>([
+    [
+      'a lapsed charge',
+      () => {
+        const late = recordOf(MARINA, USDB(1.5), PAST)
+        records.mockResolvedValue({ kind: 'read', records: [late] })
+        resume.mockResolvedValue({ kind: 'read', charges: [{ record: late, outcome: { kind: 'lapsed' } }] })
+      },
+      () => say('allowance.received.lapsed', { amount: usdbFigure(USDB(1.5)) }),
+    ],
+    ['a record that could not be read', () => records.mockRejectedValue(new Error('refused')), () => UNREADABLE],
+  ])("%s keeps its words in the body, alone, over the last attempt's line too", async (_name, found, line) => {
+    prepareCharge.mockRejectedValue({ tag: 'NetworkError', inner: ['connection reset'], message: 'connection reset' })
+    const tree = await openCharge()
+    typeAmount(tree, '2.1')
+    await tapCharge(tree)
+    found()
+    ReactTestRenderer.act(() => mockRefocus())
+    await settle()
+    expect(drawnTimes(tree, line())).toBe(1)
+    expect(footerTexts(tree)).not.toContain(line())
+    expect(texts(tree)).not.toContain(say('allowance.charge.offline'))
+    expect(answers(tree)).toHaveLength(0)
   })
 })
 

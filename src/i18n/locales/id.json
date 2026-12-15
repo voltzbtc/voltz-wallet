@@ -1710,6 +1710,7 @@
         "invoice": "Itu permintaan pembayaran, bukan alamat. Minta alamat Spark.",
         "own": "Alamat itu milik Anda.",
         "voltz": "Voltz tidak pernah menagih dengan cara ini. Periksa alamatnya.",
+        "invalid": "Jumlah tidak valid",
         "zero": "Masukkan jumlah lebih dari nol.",
         "decimals": "Gunakan maksimal {{count}} angka desimal.",
         "perAboveTotal": "Batas per tagihan tidak boleh lebih dari total.",

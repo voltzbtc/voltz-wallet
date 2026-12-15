@@ -1746,6 +1746,7 @@
         "invoice": "È una richiesta di pagamento, non un indirizzo. Chiedi l'indirizzo Spark.",
         "own": "Quell'indirizzo è tuo.",
         "voltz": "Voltz non addebita mai in questo modo. Controlla l'indirizzo.",
+        "invalid": "Importo non valido",
         "zero": "Inserisci un importo maggiore di zero.",
         "decimals": "Usa al massimo {{count}} cifre decimali.",
         "perAboveTotal": "Il limite per addebito non può superare il totale.",

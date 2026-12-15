@@ -17,6 +17,7 @@ import { GradientButton } from '../components/GradientButton'
 import { ConfirmSheet, type ConfirmRequest } from '../components/ConfirmSheet'
 import { dividerBottom, space } from '../theme'
 import { makeStyles } from '../hooks/useTheme'
+import { holdName } from '../i18n/direction'
 import type { RootStackParamList } from '../navigation/RootNavigator'
 import { ALLOWANCE_SYNC_WAIT_MS, sparkListGranted, sparkRevokeAllowance } from '../wallet/spark'
 import {
@@ -156,7 +157,8 @@ export function AllowanceDetailScreen(): React.JSX.Element {
     }, [readName, reread]),
   )
 
-  const shownName = name || shortAddress(view.spenderAddress)
+  // Held for drawing only; the rename field and what it saves take `name`.
+  const shownName = holdName(name || shortAddress(view.spenderAddress))
 
   // One list read after the resolve, given until `deadline`: the status it found, 'absent' when the list
   // no longer carries the id, or 'unread' when it failed, was discarded for a wallet change or had no
@@ -268,9 +270,9 @@ export function AllowanceDetailScreen(): React.JSX.Element {
   const prefs = deviceDateTimePrefs()
   const total = view.maxTotal === null ? t('allowance.row.unlimited') : usdbFigure(view.maxTotal)
   const offerCancel = view.status === 'active' && !inProgress && state !== 'cancelled' && !walletUnread
-  // The review's line that the total can go at any time repeats while the authorization is active, and
-  // only on a list read that said so: a view no read answered, a wallet that could not be named, or a
-  // cancel in flight or done draws none.
+  // The review's line that the total can go at any time repeats while the authorization is active. Only a
+  // list read can say that it is, so a view no read answered draws no line, and neither does a wallet that
+  // could not be named or a cancel in flight or done.
   const lineKey = readAt !== null && !walletUnread && !inProgress && state !== 'cancelled' ? detailLineKey(view) : null
   // The line names money that can still go, so it reads what is left of the same read, while the rows keep
   // the terms as created.
@@ -309,7 +311,7 @@ export function AllowanceDetailScreen(): React.JSX.Element {
           <FigureRow label={t('allowance.form.until')} style={[styles.line, styles.divider]}>
             <Txt role="bodyStrong">{formatDate(Number(view.expiryTime), prefs)}</Txt>
           </FigureRow>
-          {/* A view kept on disk has no creation time; the row comes with the first list read. */}
+          {/* A record written before creation times were kept has none; the row comes with the first read. */}
           {view.createdAt !== undefined && (
             <FigureRow label={t('allowance.detail.created')} style={[styles.line, styles.divider]}>
               <Txt role="bodyStrong">{formatDate(Number(view.createdAt), prefs)}</Txt>
@@ -352,11 +354,14 @@ export function AllowanceDetailScreen(): React.JSX.Element {
             setRenaming(name ?? '')
           }}
         />
-        <Txt role="caption" tone="muted">
-          {t('allowance.detail.changeLimits')}
-        </Txt>
+        {/* Changing the limits starts with this cancel, so the line that says so goes where the button goes. */}
         {offerCancel && (
-          <GradientButton label={t('allowance.detail.cancel')} variant="danger" onPress={askCancel} />
+          <>
+            <Txt role="caption" tone="muted">
+              {t('allowance.detail.changeLimits')}
+            </Txt>
+            <GradientButton label={t('allowance.detail.cancel')} variant="danger" onPress={askCancel} />
+          </>
         )}
       </View>
       <ConfirmSheet request={confirm} onClose={() => setConfirm(null)} />

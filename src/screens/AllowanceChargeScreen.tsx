@@ -15,6 +15,7 @@ import { SuccessMark } from '../components/SuccessMark'
 import { Txt } from '../components/Txt'
 import { space, stackedFooter } from '../theme'
 import { makeStyles } from '../hooks/useTheme'
+import { holdName } from '../i18n/direction'
 import type { RootStackParamList } from '../navigation/RootNavigator'
 import {
   ALLOWANCE_SYNC_WAIT_MS,
@@ -237,7 +238,7 @@ export function AllowanceChargeScreen(): React.JSX.Element {
   const read = text.trim().length > 0 ? parseAllowanceAmount(text) : null
   const units = read !== null && 'units' in read ? read.units : null
   const overMax = units !== null && max !== null && units > max
-  const shownName = name || shortAddress(view.ownerAddress)
+  const shownName = holdName(name || shortAddress(view.ownerAddress))
   const errorArgs = {
     max: view.maxPerPayment === null ? '' : usdbFigure(view.maxPerPayment),
     remaining: usdbFigure(remainingOf(view) ?? 0n),
@@ -418,6 +419,22 @@ export function AllowanceChargeScreen(): React.JSX.Element {
   const canCharge = gate.kind === 'open' && step.kind === 'idle' && units !== null && !overMax
   // Nothing charges on a lapsed or unreadable pair until it starts over, so its actions take Charge's place.
   const ended = gate.kind === 'lapsed' || gate.kind === 'unreadable'
+  // One notice at a time above the button. What holds Charge now wins over what the last attempt could not
+  // do, since that attempt charged nothing and its line may ask to try again while Charge cannot answer.
+  // An ended pair says why in the body, over the actions that take Charge's place, so the last attempt's
+  // line gives way to that too.
+  const holding =
+    gate.kind === 'held'
+      ? t(gate.hold === 'exit' ? 'allowance.charge.exitHeld' : 'emergencyExit.receiveHeldUnread')
+      : gate.kind === 'inDoubt'
+        ? t('allowance.received.inDoubt', { amount: usdbFigure(gate.amount) })
+        : null
+  const failed =
+    gate.kind === 'unresolved'
+      ? t(PREPARE_FAILED_KEY)
+      : !ended && step.kind === 'idle' && step.error !== null
+        ? t(step.error, errorArgs)
+        : null
   const fieldError =
     read !== null && 'error' in read
       ? t(read.error, { count: read.count })
@@ -431,11 +448,17 @@ export function AllowanceChargeScreen(): React.JSX.Element {
       layout="padded"
       footer={
         <View style={styles.footer}>
-          {/* The answer to a tap on Charge sits above the button, where neither the keyboard nor a long
-              body at the largest text size can hide it. */}
-          {step.kind === 'idle' && step.error !== null && (
+          {/* The answer to a tap on Charge, and what keeps Charge from answering, sit above the button,
+              where neither the keyboard nor a long body at the largest text size can hide them. */}
+          {(holding !== null || failed !== null) && (
             <FooterAnswer>
-              <ErrorBox message={t(step.error, errorArgs)} />
+              {holding !== null ? (
+                <Notice>
+                  <Txt role="body">{holding}</Txt>
+                </Notice>
+              ) : (
+                <ErrorBox message={failed} />
+              )}
             </FooterAnswer>
           )}
           {ended ? (
@@ -453,20 +476,9 @@ export function AllowanceChargeScreen(): React.JSX.Element {
     >
       {title}
       <View style={styles.body}>
-        {gate.kind === 'held' && (
+        {gate.kind === 'lapsed' && (
           <Notice>
-            <Txt role="body">
-              {t(gate.hold === 'exit' ? 'allowance.charge.exitHeld' : 'emergencyExit.receiveHeldUnread')}
-            </Txt>
-          </Notice>
-        )}
-        {(gate.kind === 'inDoubt' || gate.kind === 'lapsed') && (
-          <Notice>
-            <Txt role="body">
-              {t(gate.kind === 'inDoubt' ? 'allowance.received.inDoubt' : 'allowance.received.lapsed', {
-                amount: usdbFigure(gate.amount),
-              })}
-            </Txt>
+            <Txt role="body">{t('allowance.received.lapsed', { amount: usdbFigure(gate.amount) })}</Txt>
           </Notice>
         )}
         {gate.kind === 'unreadable' && (
@@ -474,7 +486,6 @@ export function AllowanceChargeScreen(): React.JSX.Element {
             <Txt role="body">{t('allowance.received.unreadable')}</Txt>
           </Notice>
         )}
-        {gate.kind === 'unresolved' && <ErrorBox message={t(PREPARE_FAILED_KEY)} />}
         {!ended && (
           <Field
             label={t('allowance.charge.amount')}

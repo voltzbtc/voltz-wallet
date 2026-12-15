@@ -7,7 +7,8 @@ import { TabIcon } from './TabIcon'
 import { Notice } from './Notice'
 import { GradientButton } from './GradientButton'
 import { Regroup } from './Regroup'
-import { alpha, dividerBottom, radius, space } from '../theme'
+import { NAME_LINES } from './assetRowHeight'
+import { alpha, dividerBottom, radius, space, touch } from '../theme'
 import { makeStyles, useColors } from '../hooks/useTheme'
 import { useSideBySide } from '../hooks/useSideBySide'
 import { maxThisCharge, remainingOf, statusKey, type AllowanceView } from '../wallet/allowance'
@@ -37,8 +38,9 @@ type Props = {
 
 /**
  * One allowance granted to this wallet (T8): who pays, what one charge and the rest may take by the
- * operator's count, until when, and Charge. The pair's own block and outcome sit under it, so a second
- * pair in doubt never borrows its words or its buttons.
+ * operator's count, until when, and Charge. One no longer active takes no charge, so it draws the terms
+ * it was given and its status, with no figure left and no Charge. The pair's own block and outcome sit
+ * under it, so a second pair in doubt never borrows its words or its buttons.
  */
 export function ReceivedAllowanceRow({ view, name, until, divider, chargeable, onCharge, block, outcome }: Props): React.JSX.Element {
   const { t } = useTranslation()
@@ -48,29 +50,34 @@ export function ReceivedAllowanceRow({ view, name, until, divider, chargeable, o
   // whole width and no word of it breaks to make room for the chip.
   const sideBySide = useSideBySide()
   const unlimited = t('allowance.row.unlimited')
-  // The figure per charge is what one charge can take now, never above what is left; a row no longer
-  // active can take nothing, so it keeps its terms beside its status.
-  const most = view.status === 'active' ? maxThisCharge(view) : view.maxPerPayment
-  const per = most === null ? unlimited : usdbFigure(most)
-  const remaining = remainingOf(view)
-  const left = remaining === null ? unlimited : usdbFigure(remaining)
+  const active = view.status === 'active'
+  const figure = (units: bigint | null) => (units === null ? unlimited : usdbFigure(units))
   return (
     <View style={[styles.pair, divider && styles.divider]}>
       <Regroup style={sideBySide ? styles.row : styles.stacked}>
         <View style={sideBySide ? styles.text : styles.textStacked}>
-          <Txt role="bodyBold" lines={1}>
+          <Txt role="bodyBold" lines={sideBySide ? 1 : NAME_LINES}>
             {name}
           </Txt>
-          <Txt role="caption" tone="muted">
-            {t('allowance.received.limits', { per, remaining: left })}
-          </Txt>
-          <Txt role="caption" tone="muted">
-            {t('allowance.received.until', { date: until })}
-          </Txt>
-          {view.status !== 'active' && (
-            <Txt role="caption" tone="muted">
-              {t(statusKey(view.status, false))}
-            </Txt>
+          {active ? (
+            <>
+              {/* The figure per charge is what one charge can take now, never above what is left. */}
+              <Txt role="caption" tone="muted">
+                {t('allowance.received.limits', { per: figure(maxThisCharge(view)), remaining: figure(remainingOf(view)) })}
+              </Txt>
+              <Txt role="caption" tone="muted">
+                {t('allowance.received.until', { date: until })}
+              </Txt>
+            </>
+          ) : (
+            <>
+              <Txt role="caption" tone="muted">
+                {t('allowance.row.limits', { total: figure(view.maxTotal), date: until })}
+              </Txt>
+              <Txt role="caption" tone="muted">
+                {t(statusKey(view.status, false))}
+              </Txt>
+            </>
           )}
           {outcome && (
             <Txt role="caption" tone={outcome.kind === 'received' ? 'success' : 'muted'}>
@@ -80,19 +87,21 @@ export function ReceivedAllowanceRow({ view, name, until, divider, chargeable, o
             </Txt>
           )}
         </View>
-        <Touch
-          onPress={onCharge}
-          disabled={!chargeable}
-          feedback="surface"
-          role="button"
-          state={{ disabled: !chargeable }}
-          style={[styles.chip, !sideBySide && styles.chipStacked, !chargeable && styles.inactive]}
-        >
-          <View style={[styles.chipInner, !sideBySide && styles.chipInnerStacked]}>
-            <TabIcon name="dollar" color={colors.text} size={16} />
-            <Txt role="label">{t('allowance.charge.button')}</Txt>
-          </View>
-        </Touch>
+        {active && (
+          <Touch
+            onPress={onCharge}
+            disabled={!chargeable}
+            feedback="surface"
+            role="button"
+            state={{ disabled: !chargeable }}
+            style={[styles.chip, !sideBySide && styles.chipStacked, !chargeable && styles.inactive]}
+          >
+            <View style={[styles.chipInner, !sideBySide && styles.chipInnerStacked]}>
+              <TabIcon name="dollar" color={colors.text} size={18} />
+              <Txt role="label">{t('allowance.charge.button')}</Txt>
+            </View>
+          </Touch>
+        )}
       </Regroup>
       {block && (
         <View style={styles.block}>
@@ -134,16 +143,19 @@ const useStyles = makeStyles(colors => ({
   // No flex in a column, where a zero basis would let the text collapse under the chip.
   stacked: { gap: space.md },
   textStacked: { gap: space.xs },
+  // surfaceRaised is the one fill that holds on the card the row sits on.
   chip: {
-    borderRadius: radius.full,
+    justifyContent: 'center',
+    minHeight: touch.min,
+    paddingHorizontal: space.lg,
+    borderRadius: radius.md,
+    borderCurve: 'continuous',
     backgroundColor: colors.surfaceRaised,
-    paddingHorizontal: space.md,
-    paddingVertical: space.sm,
   },
-  chipInner: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  chipInner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm },
   chipStacked: { alignSelf: 'stretch' },
-  // The label wraps inside the chip rather than past it, centred across the row.
-  chipInnerStacked: { justifyContent: 'center', flexWrap: 'wrap' },
+  // The label wraps inside the chip rather than past it.
+  chipInnerStacked: { flexWrap: 'wrap' },
   inactive: { opacity: alpha.disabled },
   block: { gap: space.md },
 }))

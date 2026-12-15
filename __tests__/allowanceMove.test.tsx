@@ -1,6 +1,6 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
-import { Modal } from 'react-native'
+import { Modal, ScrollView } from 'react-native'
 import i18n from '../src/i18n'
 import { AllowanceMoveSheet } from '../src/components/AllowanceMoveSheet'
 import { Field } from '../src/components/Field'
@@ -154,6 +154,47 @@ describe('T6 reads where the dollars come from', () => {
     expect(all).toHaveLength(1)
     expect(all[0].props.role).toBe('label')
     expect(all[0].props.tone).toBeUndefined()
+  })
+
+  // The sheet stops at its cap and does not scroll what it holds, so the form brings its own scroll.
+  test('the title, the amount box, Tudo and the button all scroll, and a tap acts with the keyboard up', async () => {
+    const tree = await open('back')
+    type(tree, '5')
+    const scroll = tree.root.findByType(ScrollView)
+    expect(scroll.props.keyboardShouldPersistTaps).toBe('handled')
+    expect(scroll.findAllByType(Field)).toHaveLength(1)
+    expect(scroll.findAllByType(GradientButton)).toHaveLength(1)
+    expect(tree.root.findAllByType(GradientButton)).toHaveLength(1)
+    const scrolled = scroll.findAllByType(Txt).map(node => node.props.children)
+    expect(scrolled).toEqual(expect.arrayContaining([t('allowance.move.backTitle'), t('allowance.move.all')]))
+  })
+
+  test('once a move answered, its line and the buttons under it scroll too', async () => {
+    back.mockRejectedValueOnce(new AllowanceTransferUnknown('move', new Error('reset')))
+    const tree = await open('back')
+    type(tree, '5')
+    await press(tree, 'allowance.move.back')
+    const scroll = tree.root.findByType(ScrollView)
+    expect(scroll.findAllByType(GradientButton).map(node => node.props.label)).toEqual([
+      t('batch.seeHistory'),
+      t('common.close'),
+    ])
+    expect(scroll.findAllByType(Txt).map(node => node.props.children)).toContain(t('allowance.move.unknown'))
+  })
+
+  // Read as one word in a script written without spaces, the title would shrink to a single line.
+  test.each(['add', 'back'] as const)('the title of %s wraps by words, unspaced scripts included', async direction => {
+    const tree = await open(direction)
+    const title = tree.root.find(node => node.type === Txt && node.props.role === 'title')
+    expect(title.props.wholeWords).toBe(true)
+    expect(title.props.unspacedWraps).toBe(true)
+  })
+
+  test('text that reads as no amount is not valid, and the button stays off', async () => {
+    const tree = await open('back')
+    type(tree, '1.000,5')
+    expect(tree.root.findByType(Field).props.error).toBe(t('allowance.form.err.invalid'))
+    expect(button(tree, 'allowance.move.back').props.disabled).toBe(true)
   })
 
   test("adding reads the wallet's own dollars", async () => {

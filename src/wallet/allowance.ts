@@ -158,12 +158,16 @@ function westernDigits(text: string): string {
  * language's comma reads as a decimal mark; both marks, or one mark twice, are refused, so a grouping
  * mark read as a decimal mark only ever shrinks an amount. Eastern Arabic digits and the Arabic decimal
  * separator read as their Western forms. A place past the token's decimals is refused rather than
- * rounded, though zeros at the end of the fraction are no place. Signs, exponents, spaces inside and zero
- * are refused.
+ * rounded, though zeros at the end of the fraction are no place. Signs, exponents, spaces inside and any
+ * other text that is no number are not valid, while an empty field, a mark alone and zero ask for an
+ * amount above zero, since nothing typed there is wrong.
  */
 export function parseAllowanceAmount(text: string, decimals = ALLOWANCE_TOKEN.decimals): AmountRead {
   const match = /^([0-9]*)(?:[.,]([0-9]*))?$/.exec(westernDigits(text.trim()))
-  if (!match || (match[1] === '' && (match[2] ?? '') === '')) {
+  if (!match) {
+    return { error: 'allowance.form.err.invalid' }
+  }
+  if (match[1] === '' && (match[2] ?? '') === '') {
     return { error: 'allowance.form.err.zero' }
   }
   const fraction = (match[2] ?? '').replace(/0+$/, '')
@@ -307,7 +311,7 @@ export type AllowanceView = {
   maxTotal: bigint | null
   spentAmount: bigint
   expiryTime: bigint
-  // Unix seconds. Absent from a view kept on disk, which stores no creation time.
+  // Unix seconds. Absent from a view kept on disk before the creation time was kept with it.
   createdAt?: bigint
   status: AllowanceStatus
 }
@@ -315,6 +319,14 @@ export type AllowanceView = {
 /** The status line, "Cancelling" while a revoke of this allowance is in flight. */
 export function statusKey(status: AllowanceStatus, revoking: boolean): string {
   return revoking && status === 'active' ? 'allowance.status.revoking' : `allowance.status.${status}`
+}
+
+/**
+ * The order a list is drawn in, the active ones before the ended ones and each group as it was received.
+ * The operator's list keeps every ended authorization, so one still active could sit below all of them.
+ */
+export function activeFirst<T extends Pick<AllowanceView, 'status'>>(views: readonly T[]): T[] {
+  return [...views.filter(view => view.status === 'active'), ...views.filter(view => view.status !== 'active')]
 }
 
 /** What is left of the total by the operator's count, or null for no total. */

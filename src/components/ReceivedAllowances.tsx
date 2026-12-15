@@ -14,6 +14,7 @@ import { ConfirmSheet, type ConfirmRequest } from './ConfirmSheet'
 import { ReceivedAllowanceRow, type ReceivedRowBlock, type ReceivedRowOutcome } from './ReceivedAllowanceRow'
 import { space } from '../theme'
 import { makeStyles, useColors } from '../hooks/useTheme'
+import { holdName } from '../i18n/direction'
 import {
   ALLOWANCE_SYNC_WAIT_MS,
   sparkListGrantedToMe,
@@ -21,6 +22,7 @@ import {
   sparkSyncState,
 } from '../wallet/spark'
 import {
+  activeFirst,
   maxThisCharge,
   pullDeadlinePassed,
   receivedRowState,
@@ -247,12 +249,13 @@ export function ReceivedAllowances({ walletId, onCharge, onHistory }: Props): Re
     })
 
   const prefs = deviceDateTimePrefs()
-  const shown: AllowanceView[] | null =
+  const listed: AllowanceView[] | null =
     list.phase === 'current' ? list.allowances : list.phase === 'stale' ? list.stored.allowances : null
+  const shown = listed && activeFirst(listed)
   const recordsRead = records.kind !== 'loading'
   const pageState: PairRecordState | null =
     records.kind === 'torn' ? 'torn' : records.kind === 'unread' ? 'unread' : null
-  // A record names its own allowance; the block sits on that row, or the pair's first when it is gone.
+  // A record names its own allowance; the block sits on that row, or the pair's first drawn when it is gone.
   const blockRow = new Map<PullRecord, string>()
   if (records.kind === 'read' && shown) {
     for (const record of records.records) {
@@ -361,7 +364,7 @@ export function ReceivedAllowances({ walletId, onCharge, onHistory }: Props): Re
               <ReceivedAllowanceRow
                 key={view.id}
                 view={view}
-                name={names.get(view.id) || shortAddress(view.ownerAddress)}
+                name={holdName(names.get(view.id) || shortAddress(view.ownerAddress))}
                 until={formatDate(Number(view.expiryTime), prefs)}
                 divider={i < shown.length - 1}
                 chargeable={chargeable}

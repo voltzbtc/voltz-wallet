@@ -19,6 +19,7 @@ import { dividerBottom, space, stackedFooter } from '../theme'
 import { makeStyles, useColors } from '../hooks/useTheme'
 import { StreetCaption, streetOptionsFor, useStreetAsk } from '../hooks/useStreetReview'
 import { STREET_NOT_AUTHORIZED, useStreetBiometry } from '../hooks/useStreetBiometry'
+import { holdName } from '../i18n/direction'
 import type { RootStackParamList } from '../navigation/RootNavigator'
 import {
   CREATE_REREADS,
@@ -228,6 +229,8 @@ export function AllowanceReviewScreen(): React.JSX.Element {
   const streetLine = useStreetAsk(walletId, streetCheck)
 
   const offer = topUpOffer(balance, draft.maxTotal, main)
+  // The words beside the switch, which a screen reader does not read as its name.
+  const topUpLabel = offer.kind === 'offer' ? t('allowance.review.topUp', { amount: usdbFigure(offer.amount) }) : undefined
 
   const authorize = async () => {
     if (walletId === null || busy.current || offer.kind === 'loading') {
@@ -309,7 +312,8 @@ export function AllowanceReviewScreen(): React.JSX.Element {
     }
   }
 
-  const name = draft.name || shortAddress(draft.spenderAddress)
+  // Held for drawing only; what is saved is `draft.name`.
+  const name = holdName(draft.name || shortAddress(draft.spenderAddress))
   const prefs = deviceDateTimePrefs()
   const line = reviewKey(run)
   const working = run.step === 'creating' || run.step === 'checking' || run.step === 'toppingUp'
@@ -350,23 +354,27 @@ export function AllowanceReviewScreen(): React.JSX.Element {
     )
   }
 
-  const answered = streetRefused || (line !== null && ['refused', 'checking', 'unconfirmed'].includes(run.step))
+  // What the last tap on Autorizar came to. The footer asks this list whether there is an answer, so the
+  // box and what it holds cannot disagree.
+  const answers = [
+    streetRefused && <ErrorBox key="street" message={t(STREET_NOT_AUTHORIZED[streetBiometry.word])} />,
+    run.step === 'refused' && line !== null && <ErrorBox key="refused" message={t(line)} />,
+    (run.step === 'checking' || run.step === 'unconfirmed') && line !== null && (
+      <Notice key="unknown" tone="warning">
+        <Txt role="body">{t(line)}</Txt>
+      </Notice>
+    ),
+  ].filter(Boolean)
   const caption = streetLine && !working && run.step !== 'unconfirmed'
   const footer = (
     <View style={styles.footer}>
       {/* The answer to a tap on Autorizar and the reason the biometric is asked sit above both buttons,
           in view at any text size, never at the end of a body that can run behind the footer (Figma B6a,
           B4e). */}
-      {(answered || caption) && (
+      {(answers.length > 0 || caption) && (
         <FooterAnswer>
           <View style={styles.answers}>
-            {streetRefused && <ErrorBox message={t(STREET_NOT_AUTHORIZED[streetBiometry.word])} />}
-            {run.step === 'refused' && line !== null && <ErrorBox message={t(line)} />}
-            {(run.step === 'checking' || run.step === 'unconfirmed') && line !== null && (
-              <Notice tone="warning">
-                <Txt role="body">{t(line)}</Txt>
-              </Notice>
-            )}
+            {answers}
             {caption && <StreetCaption word={streetBiometry.word} style={styles.caption} />}
           </View>
         </FooterAnswer>
@@ -437,9 +445,14 @@ export function AllowanceReviewScreen(): React.JSX.Element {
           <Card style={styles.topUp}>
             <View style={styles.toggleRow}>
               <Txt role="bodyStrong" style={styles.toggleLabel}>
-                {t('allowance.review.topUp', { amount: usdbFigure(offer.amount) })}
+                {topUpLabel}
               </Txt>
-              <Toggle value={topUpOn} onValueChange={setTopUpOn} disabled={run.step !== 'idle' && run.step !== 'refused'} />
+              <Toggle
+                value={topUpOn}
+                onValueChange={setTopUpOn}
+                disabled={run.step !== 'idle' && run.step !== 'refused'}
+                accessibilityLabel={topUpLabel}
+              />
             </View>
             <Txt role="caption" tone="muted">
               {t('allowance.review.topUpNote', { balance: usdbFigure(offer.balance) })}

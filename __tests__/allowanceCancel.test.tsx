@@ -1,5 +1,5 @@
 import React from 'react'
-import { Modal, TextInput } from 'react-native'
+import { I18nManager, Modal, TextInput } from 'react-native'
 import ReactTestRenderer from 'react-test-renderer'
 import RNFS from 'react-native-fs'
 // Rendering in isolation bypasses App.tsx, so i18n must be initialized or t() returns raw keys.
@@ -9,7 +9,7 @@ import { ChunkedAddress } from '../src/components/ChunkedAddress'
 import { ScreenTitle } from '../src/components/ScreenTitle'
 import { UnderLock } from '../src/components/UnderLock'
 import { SparkConnectSuperseded, sparkListGranted, sparkRevokeAllowance } from '../src/wallet/spark'
-import { readAllowanceStore } from '../src/wallet/allowanceStore'
+import { noteGrantedList, readAllowanceStore, setAllowanceName } from '../src/wallet/allowanceStore'
 import { usdbFigure, viewToParam } from '../src/wallet/allowanceFormat'
 import { exitHoldOnSigner } from '../src/wallet/exitHold'
 import { AllowanceIdentityMismatch, AllowanceNotReady, WalletNotActive } from '../src/wallet/errors'
@@ -38,12 +38,22 @@ jest.mock('../src/wallet/dollarMode', () => {
   }
 })
 const mockRoute: { params: { view: unknown; readAt?: number } } = { params: { view: null } }
+// Leaves the screen and focuses it again, as the navigator does when the person comes back to it.
+let mockRefocus: () => void = () => {}
 jest.mock('@react-navigation/native', () => {
   const react = require('react')
   return {
     useNavigation: () => ({ navigate: jest.fn(), goBack: jest.fn() }),
     useRoute: () => mockRoute,
-    useFocusEffect: (callback: () => void | (() => void)) => react.useEffect(() => callback(), [callback]),
+    useFocusEffect: (callback: () => void | (() => void)) =>
+      react.useEffect(() => {
+        let cleanup = callback()
+        mockRefocus = () => {
+          cleanup?.()
+          cleanup = callback()
+        }
+        return () => cleanup?.()
+      }, [callback]),
   }
 })
 
@@ -57,6 +67,7 @@ const NOT_CONFIRMED = "The network hasn't confirmed the cancellation yet. Try ca
 const FAILED = "Not cancelled. The network didn't answer, try again."
 const WAITING = 'Cancelling. Waiting for the network to confirm.'
 const CANCEL = 'Cancel authorization'
+const CHANGE_LIMITS = 'To change the limits, cancel this one and create another.'
 
 let listed: AllowanceView['status'] = 'active'
 // A state update outside act means the test read the screen before the update it asserts on had landed.
@@ -170,6 +181,48 @@ test('Cancelled shows once a list read after the resolve says Revoked', async ()
   expect(texts(tree)).not.toContain(CANCEL)
   expect(noIntervalShown(tree)).toBe(false)
   expect(list).toHaveBeenCalledTimes(1)
+})
+
+// The network can still list it as active for a while after a read said Revoked, and the cancel stays done.
+test('a later read that still says Active brings back neither the no-interval line nor the cancel', async () => {
+  revoke.mockImplementation(async () => {
+    listed = 'revoked'
+    return { outcome: 'resolved' }
+  })
+  const tree = render()
+  await confirmCancel(tree)
+  await settle(1_500)
+  expect(texts(tree)).toContain(DONE)
+  list.mockReset().mockResolvedValue({ allowances: [viewOf({ status: 'active', spentAmount: USDB(5) })], complete: true })
+  ReactTestRenderer.act(() => mockRefocus())
+  await settle(1_000)
+  const shown = texts(tree)
+  // The figure only that read gives, so what follows is drawn over a view that says active.
+  expect(shown).toContain(i18n.t('allowance.detail.usedOf', { used: '5.00', total: figure(USDB(21)) }))
+  expect(shown).toContain(DONE)
+  expect(noIntervalShown(tree)).toBe(false)
+  expect(shown).not.toContain(CANCEL)
+  expect(shown).not.toContain(CHANGE_LIMITS)
+})
+
+// The line asks for a cancel, so it shows only where the cancel is offered.
+describe('the line on changing the limits goes with the cancel', () => {
+  test('both show on an active authorization', async () => {
+    const tree = render()
+    await settle()
+    expect(texts(tree)).toEqual(expect.arrayContaining([CHANGE_LIMITS, CANCEL]))
+  })
+
+  test.each(['revoked', 'expired'] as const)('neither shows on one that is %s', async found => {
+    mockRoute.params = { view: viewToParam(viewOf({ status: found })) }
+    listed = found
+    const tree = render()
+    await settle()
+    const shown = texts(tree)
+    expect(shown).toContain('Rename')
+    expect(shown).not.toContain(CHANGE_LIMITS)
+    expect(shown).not.toContain(CANCEL)
+  })
 })
 
 test('a focus read that started before the cancel and answers after it never puts Active back over Revoked', async () => {
@@ -402,7 +455,24 @@ describe('the figures as T5 gains focus', () => {
     expect(shown).toContain(NO_INTERVAL)
   })
 
-  test('a view kept on disk, with no creation time, gains the created row from the first list read', async () => {
+  test('a view read back from disk says when it was created, with the list read failing and the figures marked', async () => {
+    const CREATED = 1_764_000_000n
+    await noteGrantedList('wallet-a', { allowances: [viewOf({ createdAt: CREATED })], complete: true }, READ_AT)
+    const read = await readAllowanceStore('wallet-a')
+    const kept = read.kind === 'present' ? read.record.granted : null
+    expect(kept?.allowances).toHaveLength(1)
+    mockRoute.params = { view: viewToParam(kept!.allowances[0]), readAt: kept!.readAt }
+    list.mockRejectedValue(tupleError('NetworkError', 'connection reset'))
+    const tree = render()
+    await settle()
+    const shown = texts(tree)
+    const created = shown.indexOf(i18n.t('allowance.detail.created'))
+    expect(created).toBeGreaterThan(-1)
+    expect(shown[created + 1]).toBe(formatDate(Number(CREATED), deviceDateTimePrefs()).replace(/[\u00a0\u202f]/g, ' '))
+    expect(shown).toContain(notUpdated())
+  })
+
+  test('a view kept on disk before its creation time was kept gains the created row from the first list read', async () => {
     mockRoute.params = { view: viewToParam(viewOf()), readAt: READ_AT }
     const t = (key: string) => i18n.t(key)
     let answer: (value: { allowances: AllowanceView[]; complete: boolean }) => void = () => {}
@@ -577,6 +647,50 @@ test('a registry that does not answer reads no list, offers no cancel and saves 
   expect(texts(tree)).toContain("Couldn't save the name. Try again.")
   expect((await readAllowanceStore('primary')).kind).toBe('absent')
   expect((await readAllowanceStore('wallet-a')).kind).toBe('absent')
+})
+
+describe('a name in a right-to-left language', () => {
+  let layout: jest.ReplaceProperty<boolean>
+  beforeEach(async () => {
+    await i18n.changeLanguage('he')
+    layout = jest.replaceProperty(I18nManager, 'isRTL', true)
+  })
+  // The screen is still mounted here, so the language change lands inside act.
+  afterEach(async () => {
+    layout.restore()
+    await ReactTestRenderer.act(async () => {
+      await i18n.changeLanguage('en-US')
+    })
+  })
+
+  test('the cancel question holds the address of a payee with no saved name', async () => {
+    const tree = render()
+    await settle()
+    const held = `\u2068${shortAddress(SPENDER)}\u2069`
+    expect(tree.root.findByType(ScreenTitle).props.title).toBe(held)
+    ReactTestRenderer.act(() => pressText(tree, i18n.t('allowance.detail.cancel')))
+    await settle(600)
+    const body = i18n.t('allowance.cancel.body', { name: held })
+    expect(body.split(held)).toHaveLength(2)
+    expect(texts(tree)).toContain(body)
+  })
+
+  // The marks are invisible, so one that reached the field would be saved, and would stay in a paste.
+  test('the rename field and the saved name carry no direction mark', async () => {
+    const marks = /[\u2066-\u2069\u200e\u200f]/
+    await setAllowanceName('wallet-a', 'allowance-1', '2 Irmaos')
+    const tree = render()
+    await settle()
+    expect(tree.root.findByType(ScreenTitle).props.title).toBe('\u20682 Irmaos\u2069')
+    ReactTestRenderer.act(() => pressText(tree, i18n.t('allowance.detail.rename')))
+    expect(tree.root.findAllByType(TextInput)[0].props.value).toBe('2 Irmaos')
+    ReactTestRenderer.act(() => pressText(tree, i18n.t('allowance.detail.save')))
+    await settle()
+    const read = await readAllowanceStore('wallet-a')
+    const saved = read.kind === 'present' ? read.record.names.get('allowance-1') : undefined
+    expect(saved).toBe('2 Irmaos')
+    expect(saved).not.toMatch(marks)
+  })
 })
 
 test('a rename is kept on the device and names the screen', async () => {

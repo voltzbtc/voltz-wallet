@@ -9,7 +9,8 @@ import { disconnectSpark } from '../src/wallet/spark'
 import { Txt } from '../src/components/Txt'
 import { MenuRow } from '../src/components/MenuRow'
 import { Field } from '../src/components/Field'
-import { LANGUAGES } from '../src/i18n/languages'
+import { isRTL, LANGUAGES } from '../src/i18n/languages'
+import { holdName } from '../src/i18n/direction'
 import { LanguageScreen } from '../src/screens/LanguageScreen'
 import {
   clearDirectionRestart,
@@ -308,6 +309,34 @@ test('the picker lets the first restart win over a second tap', async () => {
 test('the alignment helpers import nothing but react-native', () => {
   const source = fs.readFileSync(path.join(__dirname, '../src/i18n/direction.ts'), 'utf8')
   expect([...source.matchAll(/from '([^']+)'/g)].map(match => match[1])).toEqual(['react-native'])
+})
+
+// A name is in whatever script the person typed, so it keeps the direction of its own first strong letter
+// inside a right-to-left sentence. Only what is drawn is held, since the marks are invisible in a paste.
+describe('a name inside a sentence', () => {
+  test.each(['ar', 'he', 'ur'])('is held by a first strong isolate in %s', language => {
+    runningDirection(isRTL(language))
+    expect(holdName('2 Irmaos')).toBe('\u20682 Irmaos\u2069')
+    expect(holdName('sp1pgs…9h2k4x7q')).toBe('\u2068sp1pgs…9h2k4x7q\u2069')
+  })
+
+  test('stays as typed in pt-BR', () => {
+    runningDirection(isRTL('pt-BR'))
+    expect(holdName('2 Irmaos')).toBe('2 Irmaos')
+  })
+
+  // A short address is only ever drawn, where a saved name would be, so each one goes through holdName.
+  test('every payee or payer a screen names is held', () => {
+    const drawn = ['../src/screens', '../src/components'].flatMap(dir =>
+      fs
+        .readdirSync(path.join(__dirname, dir))
+        .filter(file => file.endsWith('.tsx'))
+        .flatMap(file => fs.readFileSync(path.join(__dirname, dir, file), 'utf8').split('\n'))
+        .filter(line => /shortAddress\(|\bnotice\.name\b/.test(line)),
+    )
+    expect(drawn.length).toBeGreaterThanOrEqual(6)
+    expect(drawn.filter(line => !/holdName\([^\n]*(?:shortAddress\(|notice\.name)/.test(line))).toEqual([])
+  })
 })
 
 // iOS aligns text without textAlign by the bundle's localization, so the shared text pieces give it
