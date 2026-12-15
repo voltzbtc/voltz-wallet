@@ -54,8 +54,19 @@ const WAITING = 'Cancelling. Waiting for the network to confirm.'
 const CANCEL = 'Cancel authorization'
 
 let listed: AllowanceView['status'] = 'active'
+// A state update outside act means the test read the screen before the update it asserts on had landed.
+let outsideAct: string[] = []
 
 beforeEach(() => {
+  outsideAct = []
+  const report = console.error
+  jest.spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
+    if (String(args[0]).includes('not wrapped in act')) {
+      outsideAct.push(String(args[0]))
+      return
+    }
+    report(...args)
+  })
   jest.useFakeTimers()
   ;(RNFS as unknown as { __reset: () => void }).__reset()
   mockRoute.params = { view: viewToParam(viewOf()) }
@@ -68,6 +79,8 @@ beforeEach(() => {
 
 afterEach(() => {
   jest.useRealTimers()
+  jest.mocked(console.error).mockRestore()
+  expect(outsideAct).toEqual([])
 })
 
 function render(locked = false): ReactTestRenderer.ReactTestRenderer {
@@ -82,12 +95,13 @@ function render(locked = false): ReactTestRenderer.ReactTestRenderer {
   return tree
 }
 
-// Opens the cancel question and confirms it, past the sheet's guard against a swapped request.
+// Opens the cancel question and confirms it, past the sheet's guard against a swapped request. The
+// confirm is pressed inside an async act, so the revoke's answer and the state it sets land inside it.
 async function confirmCancel(tree: ReactTestRenderer.ReactTestRenderer): Promise<void> {
   await settle()
   ReactTestRenderer.act(() => pressText(tree, CANCEL))
   await settle(600)
-  ReactTestRenderer.act(() => pressText(tree, CANCEL, true))
+  await ReactTestRenderer.act(async () => pressText(tree, CANCEL, true))
 }
 
 // What the Situação row says.
