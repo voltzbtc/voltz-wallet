@@ -5,8 +5,9 @@ import Clipboard from '@react-native-clipboard/clipboard'
 import i18n from '../src/i18n'
 import { ImportScreen } from '../src/screens/ImportScreen'
 import { FooterAnswer } from '../src/components/Screen'
+import { FontScaleProvider } from '../src/components/Text'
 import { ScreenTitle } from '../src/components/ScreenTitle'
-import { palettes, radius, space } from '../src/theme'
+import { font, palettes, radius, space, textScale } from '../src/theme'
 import { fingerprintFromMnemonic, fingerprintFromMnemonicAsync } from '../src/wallet/fingerprint'
 import { formatFingerprint } from '../src/wallet/walletIdentity'
 
@@ -480,6 +481,97 @@ it('sizes the number column as the word grid does, growing with the text size', 
   } finally {
     dims.mockRestore()
   }
+})
+
+// The stacking width at 402 points falls between a font scale of 1.34 and the largest standard 1.353.
+describe('the word grid across the stacking width', () => {
+  const start = Dimensions.get('window')
+  const setScale = (fontScale: number): void => {
+    const window = { ...start, width: 402, height: 874, fontScale }
+    ReactTestRenderer.act(() => Dimensions.set({ window, screen: window }))
+  }
+  afterEach(() => {
+    ReactTestRenderer.act(() => Dimensions.set({ window: start, screen: start }))
+  })
+
+  const renderScaled = (): ReactTestRenderer.ReactTestRenderer => {
+    let tree!: ReactTestRenderer.ReactTestRenderer
+    ReactTestRenderer.act(() => {
+      tree = ReactTestRenderer.create(
+        <FontScaleProvider>
+          <ImportScreen onImported={() => undefined} onBack={() => undefined} />
+        </FontScaleProvider>,
+      )
+    })
+    return tree
+  }
+  const cellStyle = (cell: ReactTestRenderer.ReactTestInstance) => flat(box(box(cell)).props.style)
+  const numberOf = (cell: ReactTestRenderer.ReactTestInstance) => box(cell).findAllByType(Text)[0]!
+  const values = (tree: ReactTestRenderer.ReactTestRenderer) => cells(tree).map(cell => cell.props.value)
+
+  it('keeps every typed word when the text size changes either way', () => {
+    setScale(1)
+    const tree = renderScaled()
+    const typed = PHRASE.split(' ').map((word, index) => (index % 2 ? 'mushroom' : word))
+    typed.forEach((word, index) => type(tree, index, word))
+    for (const fontScale of [1.353, 3.571, 1]) {
+      setScale(fontScale)
+      expect(cellStyle(cells(tree)[0]!).minWidth).toBe(fontScale === 1 ? undefined : '100%')
+      expect(values(tree)).toEqual(typed)
+    }
+  })
+
+  // The provider mounts the app's texts again at a new size, so it is left out here and what is read is
+  // the layout alone. A field mounted again would lose the fill of its focus.
+  it('mounts no field again for the layout', () => {
+    setScale(1)
+    const tree = render()
+    focus(tree, 3)
+    const fill = () => flat(box(cells(tree)[3]!).props.style).backgroundColor
+    expect(fill()).toBe(colors.surfaceRaised)
+    setScale(3.571)
+    expect(cellStyle(cells(tree)[3]!).minWidth).toBe('100%')
+    expect(fill()).toBe(colors.surfaceRaised)
+  })
+
+  // Yoga keeps the basis a mounted view was first laid out with, so a basis of the single column's own
+  // would leave two to a row after a live change, and the column behind on the way back.
+  it.each([1, 1.235, 1.353, 3.571])('gives a word its row by a minimum, with one basis on both sides, at %s', fontScale => {
+    setScale(fontScale)
+    for (const cell of cells(renderScaled())) {
+      const style = cellStyle(cell)
+      expect(style.flexGrow).toBe(1)
+      expect(style.flexBasis).toBe('40%')
+      expect(style.minWidth).toBe(fontScale > 1.34 ? '100%' : undefined)
+    }
+  })
+
+  it.each([
+    [1, undefined, 1],
+    [1.353, undefined, 1.353],
+    [2, undefined, 2],
+    [3.571, textScale.crowdedMax, 2],
+  ])('stops the word and its number at twice their size, floors included, at %s', (fontScale, cap, drawn) => {
+    setScale(fontScale)
+    for (const cell of cells(renderScaled())) {
+      expect(cell.props.maxFontSizeMultiplier).toBe(cap)
+      expect(flat(cell.props.style).minWidth).toBeCloseTo(font.size.base * drawn * 4)
+      expect(numberOf(cell).props.maxFontSizeMultiplier).toBe(cap)
+      expect(flat(numberOf(cell).props.style).minWidth).toBeCloseTo(space.xl * drawn)
+    }
+  })
+
+  it('caps nothing but the grid, so the passphrase field follows the text size', () => {
+    setScale(3.571)
+    const tree = renderScaled()
+    ReactTestRenderer.act(() => {
+      tree.root
+        .findAll(n => n.props.accessibilityRole === 'switch' && typeof n.props.onPress === 'function')[0]!
+        .props.onPress()
+    })
+    expect(cells(tree)).toHaveLength(13)
+    expect(cells(tree)[12]!.props.maxFontSizeMultiplier).toBeUndefined()
+  })
 })
 
 it('lays the word cells two to a row that grow to both gutters, as the control above does', () => {

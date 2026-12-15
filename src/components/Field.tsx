@@ -86,6 +86,9 @@ export function Field({
   // The alert role on the line says nothing by itself, so the error is announced; a hint is not.
   useAnnounced(error)
   const fontScale = useFontScale()
+  // The size the input draws at, which a caller's cap holds under the system's.
+  const cap = rest.maxFontSizeMultiplier
+  const typeScale = cap ? Math.min(fontScale, cap) : fontScale
   const group = useRef<View>(null)
   const multiline = rest.multiline === true
 
@@ -113,7 +116,7 @@ export function Field({
           style={[
             styles.input,
             multiline && styles.inputMultiline,
-            { minWidth: font.size.base * fontScale * INPUT_MIN_EMS },
+            { minWidth: font.size.base * typeScale * INPUT_MIN_EMS },
             leadingInput(),
             ltr && styles.inputLtr,
           ]}

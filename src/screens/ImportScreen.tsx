@@ -11,7 +11,7 @@ import { SegmentedControl } from '../components/SegmentedControl'
 import { revealedKeyboard } from '../components/PassphraseField'
 import { GradientButton } from '../components/GradientButton'
 import { TabIcon } from '../components/TabIcon'
-import { radius, space, stackedFooter } from '../theme'
+import { radius, space, stackedFooter, textScale } from '../theme'
 import { Txt } from '../components/Txt'
 import { FooterAnswer, Screen } from '../components/Screen'
 import { Row } from '../components/Row'
@@ -22,6 +22,7 @@ import { ScreenTitle } from '../components/ScreenTitle'
 import { ErrorBox } from '../components/ErrorBox'
 import { CaptureNotice } from '../components/CaptureNotice'
 import { useScreenCapture } from '../hooks/useScreenCapture'
+import { useSideBySide } from '../hooks/useSideBySide'
 import { indexFloor, useWindow } from '../components/SeedWordGrid'
 import { makeStyles, useColors } from '../hooks/useTheme'
 
@@ -54,8 +55,14 @@ export function ImportScreen({ onImported, onBack, initial, above, headerTitled 
   const { t, i18n } = useTranslation()
   // Green under the dollar wallet when Add wallet opens this step, orange in the first run.
   // The number column takes the word grid's floor, which grows with the type, so the inputs still
-  // line up down both columns at one digit or two at a large text size.
+  // line up down the columns at one digit or two at a large text size.
   const { fontScale } = useWindow()
+  // A word that outgrows its cell scrolls inside the input, where a wrong letter cannot be checked
+  // against the paper. Below the width for two columns each word has the whole grid, and past the cap
+  // it and its number stop growing, which leaves the longest word room on the narrowest phone.
+  const sideBySide = useSideBySide()
+  const wordCap = fontScale > textScale.crowdedMax ? textScale.crowdedMax : undefined
+  const numberFloor = indexFloor(Math.min(fontScale, textScale.crowdedMax))
   // A locale with its own digits numbers the cells in them, as the word grid numbers its cells.
   const number = useMemo(() => new Intl.NumberFormat(i18n.language), [i18n.language])
   const [words, setWords] = useState<string[]>(() => initialWords(initial?.phrase))
@@ -310,7 +317,8 @@ export function ImportScreen({ onImported, onBack, initial, above, headerTitled 
           {words.map((word, index) => (
             <Field
               key={index}
-              style={styles.cell}
+              style={sideBySide ? styles.cell : styles.cellAlone}
+              maxFontSizeMultiplier={wordCap}
               ref={node => {
                 inputs.current[index] = node
               }}
@@ -319,7 +327,8 @@ export function ImportScreen({ onImported, onBack, initial, above, headerTitled 
                 <Txt
                   role="caption"
                   tone={isInvalid(word, index) ? 'danger' : 'muted'}
-                  style={{ minWidth: indexFloor(fontScale) }}>
+                  maxFontSizeMultiplier={wordCap}
+                  style={{ minWidth: numberFloor }}>
                   {number.format(index + 1)}
                 </Txt>
               }
@@ -428,6 +437,13 @@ const useStyles = makeStyles(colors => ({
   cell: {
     flexGrow: 1,
     flexBasis: '40%',
+  },
+  // One to a row. The minimum takes the row and the basis stays the other side's, because the fields
+  // stay mounted when the text size changes and Yoga keeps the basis a view was first laid out with.
+  cellAlone: {
+    flexGrow: 1,
+    flexBasis: '40%',
+    minWidth: '100%',
   },
   // A full-width target with no flexible child. Touch centres what it holds, so without this the
   // checkbox and its label would leave the left edge and float into the middle of the row.

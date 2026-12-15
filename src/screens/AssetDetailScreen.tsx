@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { View } from 'react-native'
+import { View, useWindowDimensions } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
@@ -17,6 +17,7 @@ import { readBatchInDoubt } from '../wallet/batchInDoubt'
 import { useSyncRefresh } from '../hooks/useSyncRefresh'
 import { useContactNames } from '../hooks/useContactNames'
 import { useSelectedItem } from '../hooks/useSelectedItem'
+import { useSideBySide } from '../hooks/useSideBySide'
 import { resolveDisplayCurrency } from '../wallet/fiatDisplay'
 import { assetFiatValue, formatFiat, satsToFiat, type FiatCurrency } from '../wallet/fiat'
 import {
@@ -50,7 +51,7 @@ import { DirectionBadge } from '../components/DirectionBadge'
 import { GlassCard } from '../components/GlassCard'
 import { GradientButton } from '../components/GradientButton'
 import { MenuRow } from '../components/MenuRow'
-import { PRICE_CARD_HEIGHT, PriceCard } from '../components/PriceCard'
+import { PriceCard, priceCardHeight } from '../components/PriceCard'
 import { Skeleton } from '../components/Skeleton'
 import { SectionLabel } from '../components/SectionLabel'
 import { TabIcon } from '../components/TabIcon'
@@ -121,6 +122,8 @@ function hasBatchInDoubt(walletId: string | null, assetId: string): Promise<bool
 export function AssetDetailScreen(): React.JSX.Element {
   const styles = useStyles()
   const colors = useColors()
+  const { fontScale } = useWindowDimensions()
+  const sideBySide = useSideBySide()
   const { t, i18n } = useTranslation()
   const names = useContactNames()
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>()
@@ -318,7 +321,7 @@ export function AssetDetailScreen(): React.JSX.Element {
         {/* The skeleton must match the shape of what arrives or the layout jumps. */}
         {isBitcoin && (
           <View style={styles.block}>
-            <Skeleton height={PRICE_CARD_HEIGHT} borderRadius={radius.lg} />
+            <Skeleton height={priceCardHeight(fontScale, sideBySide)} borderRadius={radius.lg} />
           </View>
         )}
 

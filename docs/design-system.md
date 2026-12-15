@@ -180,7 +180,8 @@ and 2 times on Android, and every screen is checked at both.
 - **A glyph inside a shape of fixed size caps its scaling** with `maxFontSizeMultiplier`, from
   `textScale` in `theme.ts`. Keypad digits stop at `keypadMax` (1.4), as the system keypads do, which
   keeps a 24pt digit inside a 44pt key; an avatar's initials are drawn to the disc and stop at
-  `badgeMax` (1). Titles and every other text keep scaling.
+  `badgeMax` (1). The words typed on Import and their numbers stop at `crowdedMax` (2), past which the
+  longest one no longer shows whole in its field. Titles and every other text keep scaling.
 - **A money figure is drawn by `Figure` or `Amount`** (both in `Amount.tsx`), never by another text.
   `Figure` is a `Txt` on one line that shrinks to fit, and it gives way in a row (`flexShrink` 1,
   `minWidth` 0): React Native's default `flexShrink` is 0, so a figure beside a label that keeps its
@@ -227,26 +228,38 @@ and 2 times on Android, and every screen is checked at both.
   row to itself. Inside a box that sizes itself to its content, as the incoming banner's pill, the
   row passes `hug`, so neither it nor the label grows into free space and the pill stays as wide as
   what it says. `figureFirst` puts the figure ahead of its label,
-  as the price card does with its change. A value that is not money in the same list of rows (the
+  as the price card does with its change. The price card's own label turns at that width too, from one
+  line with a middle dot to the name over the currency, and under a scrub from the date and time to the
+  date over the time, so it has as many lines while the chart is read as at rest and the chart never
+  moves under the finger. `priceCardHeight` counts those lines for the asset screen's placeholder.
+  A value that is not money in the same list of rows (the
   network, the arrival, the date, the time a quote is valid) goes through it too, so a card regroups
   as one. Every such row uses it: the Send review, the cross-chain review, the transaction detail,
   History and the asset activity, Home's asset rows, the asset picker, the Send balance, the price
   card, Home's price band, the Convert fields and confirm sheet, a stable quote's rows, the incoming banner and the
-  stable rewards and payouts. A menu row's value is a setting, not a figure, and keeps its own 50%
-  cap. A value that is an address or a link has no words to wrap at, so a row passes
-  `valueIsAddress` and it stays on one line, cut in the middle, as the payment link row does. An asset row's name takes up to two lines when stacked, all asset rows growing alike since
-  the drag moves them by whole slots.
+  stable rewards and payouts. A menu row's value is a setting, not a figure, so `MenuRow` pairs it
+  with the label itself. Beside the label the value is capped at 50% of the row, and below the width
+  above it goes under the label, `space.xs` apart and at the same start edge, in the column between
+  the leading icon and the trailing mark. A row without a value is drawn the same at every size. A
+  value that is an address or a link has no words to wrap at, so a row passes `valueIsAddress` and it
+  stays on one line, cut in the middle, on both sides of that width, as the payment link row does. An
+  asset row's name takes up to two lines when stacked, all asset rows growing alike since the drag
+  moves them by whole slots.
 - **Other rows regroup at the same width.** Home stacks Send, Receive and Scan across the screen
   below it, and the company domain request stacks Copy key and Share, each across the screen. A
   button's icon and label row is capped at the button's width, so the label shrinks or wraps inside
   it rather than running past the edge. A half-width button that cannot wrap between
   words takes `singleLine`, so its label shrinks on one line, and a header with a control across from
-  its label wraps, so the control drops under it instead of leaving the screen. A row with a control
+  its label wraps, so the control drops under it instead of leaving the screen. Import's word grid
+  goes to one column, each word across the grid. Send's Paste, Scan and Contacts, and the tag button
+  under them, each take a row across the screen, with `space.lg` at the sides. A row with a control
   beside its text (the received allowance's Cobrar, the balance card's link and actions) stacks the
   control under the text below the same width, across the row, so the text keeps the whole width.
   A group that regroups is drawn with `Regroup` (`components/Regroup.tsx`), which mounts it again on
   each side, since a view kept across a live size change carries its height in the column as its
-  width in the row and pushes the control off the screen.
+  width in the row and pushes the control off the screen. What must stay mounted, as Import's fields
+  with a phrase half typed, turns without it, and then no flex basis may differ between the sides: a
+  cell of the single column takes its row by a `minWidth` of 100% over the basis it has in the pair.
 - **Everything a footer draws above its actions goes inside one `FooterAnswer`**, summary and answer
   together, so the actions stay on screen and in the accessibility tree at every size, and the answer
   to an action is drawn where the person is looking when they tap it, never in the body.
@@ -257,7 +270,7 @@ and 2 times on Android, and every screen is checked at both.
   outside it, and on a second one drawn at the same time. An answer drawn in the body is held by the
   screen's own test, since a source scan cannot tell it from a state of the screen.
 - **A field keeps room for what is typed.** `Field` holds its input to four ems at the size it
-  draws, and a trailing piece that would leave less wraps onto a line of its own inside the box, as
+  draws, the capped one when the caller caps it, and a trailing piece that would leave less wraps onto a line of its own inside the box, as
   the address sheet's domain suffix does at the largest sizes; before, the suffix alone filled the
   box and the typed name had no width. A sheet whose content can pass its cap scrolls inside it (the
   address sheet does), since `Sheet` itself never wraps its children in a scroll.
@@ -705,9 +718,12 @@ leave (saving a contact, the payment alerts).
 
 **An error is a box or a line, by what it is about.** An action or a read that failed is an `ErrorBox`
 above the action or in place of what did not arrive, and a problem with what was typed is the line
-under its field, which `Field` draws. Both say the error to a screen reader through `useAnnounced`,
+under its field, which `Field` draws. What a lookup answered about a typed value is such a problem,
+so Add asset says a token it refused under the identifier, where the largest text keeps it in view,
+and only a failed add over the button. Both say the error to a screen reader through `useAnnounced`,
 because `accessibilityRole="alert"` alone is silent on React Native 0.86 (TalkBack measured on
-Android 16, and iOS maps the role to no trait), and any other error line calls the hook as well.
+Android 16, and iOS maps the role to no trait), and any other error line calls the hook as well. One
+message is drawn in one of them, never both, or it is announced twice.
 
 **A button's accessibility label replaces its text.** A screen reader reads the label and nothing
 inside, so a row that shows a choice carries the choice in its label ("Tron, Choose the network"),

@@ -297,6 +297,22 @@ describe('the room the input keeps beside a trailing piece', () => {
     expect(floor).toBeCloseTo(font.size.base * scale * 4)
     expect(floor).toBeGreaterThan(font.size.base * scale * 3)
   })
+
+  // A floor wider than the type would take the room from what stands beside the input.
+  it.each([
+    [1, 1],
+    [2, 2],
+    [3.571, 2],
+  ])('measures the floor at the size a capped input draws, at %s', (scale, drawn) => {
+    setScale(scale)
+    const tree = render(
+      <FontScaleProvider>
+        <Field value="alice" onChangeText={() => undefined} maxFontSizeMultiplier={2} />
+      </FontScaleProvider>,
+    )
+    expect(input(tree).props.maxFontSizeMultiplier).toBe(2)
+    expect(flat(input(tree).props.style).minWidth).toBeCloseTo(font.size.base * drawn * 4)
+  })
 })
 
 // A pasted address needs three lines, and iOS caches the native contentSize of a multiline input, so
