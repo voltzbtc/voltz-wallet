@@ -27,6 +27,7 @@ import {
 import { noteAllowanceIntroSeen, noteReceivedList, setAllowanceName } from '../src/wallet/allowanceStore'
 import { readPullInDoubt, type PreparedPull, type PullRecord } from '../src/wallet/pullInDoubt'
 import { resumeCharges, takeSettledCharges } from '../src/wallet/chargeResume'
+import { getActiveWalletId } from '../src/wallet/walletRegistry'
 import { exitHoldOnSend } from '../src/wallet/exitHold'
 import { usdbFigure, viewToParam } from '../src/wallet/allowanceFormat'
 import { ALLOWANCE_REASON, type AllowanceView, type PullOutcome } from '../src/wallet/allowance'
@@ -101,6 +102,7 @@ const startOver = jest.mocked(sparkStartChargeOver)
 const sync = jest.mocked(sparkSyncState)
 const prepareCharge = jest.mocked(sparkPrepareCharge)
 const runCharge = jest.mocked(sparkCharge)
+const activeWallet = jest.mocked(getActiveWalletId)
 
 const RECEIVED_TAB = 'Authorized you'
 const GRANTED_TAB = 'You authorized'
@@ -564,6 +566,19 @@ describe('T9 opens Charge only after its own resume answered (D-l)', () => {
     const tree = await openCharge()
     typeAmount(tree, '2.1')
     expect(canCharge(tree)).toBe(false)
+  })
+
+  // A decoy session whose registry read fails must not reach the real wallet (I15).
+  test('a session wallet that cannot be read is never taken to be the primary, and nothing is read or charged', async () => {
+    activeWallet.mockRejectedValueOnce(new Error('registry unread'))
+    const tree = await openCharge()
+    typeAmount(tree, '2.1')
+    expect(resume).not.toHaveBeenCalled()
+    expect(records).not.toHaveBeenCalled()
+    expect(texts(tree)).toContain(say('allowance.charge.prepareFailed'))
+    expect(canCharge(tree)).toBe(false)
+    await tapCharge(tree)
+    expect(prepareCharge).not.toHaveBeenCalled()
   })
 })
 

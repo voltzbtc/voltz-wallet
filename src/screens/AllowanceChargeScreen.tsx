@@ -55,9 +55,11 @@ type Nav = NativeStackNavigationProp<RootStackParamList>
 
 // The pair as the focus check found it. Charge opens only once this wallet's own resume answered and the
 // record and the exit hold were read (D-l); a pair in doubt, lapsed or unreadable shows T8's words for it
-// and no button, since its actions live on its row there (D-q).
+// and no button, since its actions live on its row there (D-q). `unresolved` is a session wallet that
+// could not be read, which is never taken to be the primary one (I15).
 type Gate =
   | { kind: 'checking' }
+  | { kind: 'unresolved' }
   | { kind: 'open' }
   | { kind: 'held'; hold: 'exit' | 'unread' }
   | { kind: 'inDoubt'; amount: bigint }
@@ -198,9 +200,8 @@ export function AllowanceChargeScreen(): React.JSX.Element {
   useFocusEffect(
     useCallback(() => {
       let cancelled = false
-      getActiveWalletId()
-        .catch(() => null)
-        .then(found => {
+      getActiveWalletId().then(
+        found => {
           if (cancelled) {
             return
           }
@@ -211,7 +212,16 @@ export function AllowanceChargeScreen(): React.JSX.Element {
             () => {},
           )
           check(wallet)
-        })
+        },
+        () => {
+          if (cancelled) {
+            return
+          }
+          checkSeq.current++
+          setWalletId(null)
+          setGate({ kind: 'unresolved' })
+        },
+      )
       return () => {
         cancelled = true
       }
@@ -445,6 +455,7 @@ export function AllowanceChargeScreen(): React.JSX.Element {
             <Txt role="body">{t('allowance.received.unreadable')}</Txt>
           </Notice>
         )}
+        {gate.kind === 'unresolved' && <ErrorBox message={t(PREPARE_FAILED_KEY)} />}
         <Field
           label={t('allowance.charge.amount')}
           value={text}
