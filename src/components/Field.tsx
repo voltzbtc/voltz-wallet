@@ -121,8 +121,7 @@ export function Field({
           placeholderTextColor={colors.textSecondary}
           style={[
             styles.input,
-            multiline && styles.inputMultiline,
-            multiline && !sideBySide && { height: multilineHeight },
+            multiline && (sideBySide ? styles.inputMultiline : [styles.inputMultiline, { height: multilineHeight }]),
             { minWidth: font.size.base * typeScale * INPUT_MIN_EMS },
             leadingInput(),
             ltr && styles.inputLtr,
