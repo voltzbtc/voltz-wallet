@@ -254,12 +254,10 @@ test('no Modal window holds a screen with a secret', () => {
   }
 })
 
-// An empty affinity leaves the task nothing another app's activity can match, and singleTask still
-// finds the one activity by its component, so a lightning: link reaches the running app.
-test('the one activity has no task affinity and keeps singleTask and its lightning: filter', () => {
-  // A comment ends at its first `-->`; splitting on the markers drops each one whole, so a commented
-  // activity neither counts nor hides the real one.
-  const manifest = readFileSync(join(ROOT, 'android/app/src/main/AndroidManifest.xml'), 'utf8')
+// A comment ends at its first `-->`; splitting on the markers drops each one whole, so a commented
+// activity or filter neither counts nor hides the real one.
+const androidManifest = (): string =>
+  readFileSync(join(ROOT, 'android/app/src/main/AndroidManifest.xml'), 'utf8')
     .split('<!--')
     .map((part, index) => {
       if (index === 0) return part
@@ -267,7 +265,11 @@ test('the one activity has no task affinity and keeps singleTask and its lightni
       return end < 0 ? '' : part.slice(end + 3)
     })
     .join('')
-  const activities = [...manifest.matchAll(/<activity\b([\s\S]*?)<\/activity>/g)].map(match => match[1])
+
+// An empty affinity leaves the task nothing another app's activity can match, and singleTask still
+// finds the one activity by its component, so a lightning: link reaches the running app.
+test('the one activity has no task affinity and keeps singleTask and its lightning: filter', () => {
+  const activities = [...androidManifest().matchAll(/<activity\b([\s\S]*?)<\/activity>/g)].map(match => match[1])
   expect(activities).toHaveLength(1)
   const [main] = activities
   expect(main).toMatch(/android:name="\.MainActivity"/)
@@ -276,4 +278,19 @@ test('the one activity has no task affinity and keeps singleTask and its lightni
   expect(main).toMatch(/<data android:scheme="lightning" \/>/)
   // A site's sign-in button opens keyauth: (LUD-17), which reaches the same running instance.
   expect(main).toMatch(/<data android:scheme="keyauth" \/>/)
+})
+
+// An NFC card opens the app only through the link it carries. A text/plain type, or the tech and tag
+// actions, would offer the wallet for every card there is, none of which Linking reads. A keyauth: card
+// would open a sign-in nobody asked for.
+test('an NFC card reaches the activity as a lightning: link and nothing else', () => {
+  const filters = [...androidManifest().matchAll(/<intent-filter\b[^>]*>([\s\S]*?)<\/intent-filter>/g)].map(found => found[1]!)
+  expect(filters.length).toBeGreaterThan(1)
+  const nfc = filters.filter(filter => filter.includes('android.nfc.action.'))
+  expect(nfc).toHaveLength(1)
+  expect([...nfc[0]!.matchAll(/<(\w+) android:(\w+)="([^"]+)" \/>/g)].map(found => found.slice(1))).toEqual([
+    ['action', 'name', 'android.nfc.action.NDEF_DISCOVERED'],
+    ['category', 'name', 'android.intent.category.DEFAULT'],
+    ['data', 'scheme', 'lightning'],
+  ])
 })
