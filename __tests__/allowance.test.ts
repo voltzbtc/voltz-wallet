@@ -462,9 +462,15 @@ describe('the words for where a cancel stands', () => {
     expect(cancelKey({ phase: 'rejected', cause }, [])).toBe('allowance.cancel.failed')
   })
 
-  test.each([CLOCK_STALE_REVOKE, CLOCK_TOO_OLD, CLOCK_TOO_FAR_AHEAD])('a clock refusal (%s) takes the clock words', text => {
+  // Only a stale revoke means the phone was ahead when it created (T5); any other clock refusal of the
+  // revoke names the clock as it stands now.
+  test.each([
+    [CLOCK_STALE_REVOKE, 'allowance.cancel.clockAhead'],
+    [CLOCK_TOO_OLD, 'allowance.err.clock'],
+    [CLOCK_TOO_FAR_AHEAD, 'allowance.err.clock'],
+  ])('a clock refusal (%s) takes the clock words', (text, key) => {
     const cause = { tag: 'SparkError', inner: [text], message: text }
-    expect(cancelKey({ phase: 'rejected', cause }, [])).toBe('allowance.cancel.clockAhead')
+    expect(cancelKey({ phase: 'rejected', cause }, [])).toBe(key)
   })
 })
 
