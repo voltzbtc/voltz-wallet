@@ -1,11 +1,11 @@
 import React from 'react'
-import { Text } from 'react-native'
+import { StyleSheet, Text } from 'react-native'
 import ReactTestRenderer from 'react-test-renderer'
 // Rendering in isolation bypasses App.tsx, so i18n must be initialized or t() returns raw keys.
 import '../src/i18n'
 import { AllowanceActivityScreen } from '../src/screens/AllowanceActivityScreen'
 import { onAllowanceSync, sparkAllowanceActivity } from '../src/wallet/spark'
-import { palettes } from '../src/theme'
+import { palettes, space } from '../src/theme'
 import type { AllowanceActivity, AllowanceActivityRow } from '../src/wallet/allowance'
 import { pressText, settle, texts, USDB } from './support/allowanceScreens'
 import { getActiveWalletId } from '../src/wallet/walletRegistry'
@@ -13,6 +13,7 @@ import { AllowanceNotReady } from '../src/wallet/errors'
 import { NOW_RETRIES } from '../src/wallet/allowanceRead'
 import { DirectionBadge } from '../src/components/DirectionBadge'
 import { Skeleton } from '../src/components/Skeleton'
+import { Notice } from '../src/components/Notice'
 import { ScreenTitle } from '../src/components/ScreenTitle'
 import { clearsAt, formatTime } from '../src/wallet/history'
 import { deviceDateTimePrefs } from '../src/wallet/deviceLocale'
@@ -191,11 +192,15 @@ describe('T7 states', () => {
     }
   })
 
-  test('rows that may miss movements show with the notice above them', async () => {
+  // Figma C8c (303:17493) sets the notice 24 above the card.
+  test('rows that may miss movements show with the notice above them, a space.xl apart', async () => {
     read(ROWS, SYNCED, true)
-    const shown = texts(await render())
+    const rendered = await render()
+    const shown = texts(rendered)
     expect(shown).toContain(MAY_MISS)
     expect(shown.indexOf(MAY_MISS)).toBeLessThan(shown.indexOf('Added'))
+    const notice = rendered.root.findByType(Notice)
+    expect(StyleSheet.flatten(notice.parent!.props.style)).toMatchObject({ gap: space.xl })
   })
 
   test('rows from a sync with nothing missing show with no notice', async () => {

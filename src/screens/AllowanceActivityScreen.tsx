@@ -243,7 +243,8 @@ export function AllowanceActivityScreen(): React.JSX.Element {
 }
 
 const useStyles = makeStyles(colors => ({
-  body: { gap: space.lg },
+  // Only the notice and the card it heads ever sit together here, 24 apart as Figma C8c sets them.
+  body: { gap: space.xl },
   failed: { gap: space.md },
   rows: { paddingHorizontal: space.lg },
   line: { paddingVertical: space.md },
