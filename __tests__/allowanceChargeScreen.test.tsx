@@ -745,12 +745,43 @@ describe('T9 holds the charge for an exit or a pair already in doubt', () => {
     expect(canCharge(lapsed)).toBe(false)
   })
 
-  test('a record the platform refused to read holds the charge', async () => {
+  // A lapsed pair charges nothing until it starts over, so its actions take Charge's place (D-p).
+  test('a lapsed pair offers History and Start over in place of Charge, and Start over takes its record', async () => {
+    const late = recordOf(MARINA, USDB(1.5), PAST)
+    records.mockResolvedValue({ kind: 'read', records: [late] })
+    resume.mockResolvedValue({ kind: 'read', charges: [{ record: late, outcome: { kind: 'lapsed' } }] })
+    const tree = await openCharge()
+    expect(texts(tree)).toEqual(expect.arrayContaining([SEE_HISTORY, START_OVER]))
+    expect(chargeButton(tree)).toBeUndefined()
+    expect(tree.root.findAllByType(Field)).toEqual([])
+
+    ReactTestRenderer.act(() => pressText(tree, SEE_HISTORY))
+    expect(mockNavigate).toHaveBeenCalledWith('Main', { screen: 'Tabs', params: { screen: 'History' } })
+    ReactTestRenderer.act(() => pressText(tree, START_OVER))
+    await confirm(tree)
+    expect(startOver).toHaveBeenCalledWith('wallet-a', late)
+    expect(prepareCharge).not.toHaveBeenCalled()
+  })
+
+  // A read the platform refused is not a torn file, so it is never set aside (D-e, trap 19).
+  test('a record the platform refused to read holds the charge and offers History only', async () => {
     records.mockRejectedValue(new Error('refused'))
     const tree = await openCharge()
-    typeAmount(tree, '2.1')
-    expect(texts(tree)).toContain(UNREADABLE)
+    expect(texts(tree)).toEqual(expect.arrayContaining([UNREADABLE, SEE_HISTORY]))
+    expect(texts(tree)).not.toContain(START_OVER)
+    expect(chargeButton(tree)).toBeUndefined()
     expect(canCharge(tree)).toBe(false)
+  })
+
+  test('a torn record holds the charge and offers History and Start over, which sets the torn file aside', async () => {
+    records.mockResolvedValue({ kind: 'torn' })
+    const tree = await openCharge()
+    expect(texts(tree)).toEqual(expect.arrayContaining([UNREADABLE, SEE_HISTORY, START_OVER]))
+    expect(chargeButton(tree)).toBeUndefined()
+    ReactTestRenderer.act(() => pressText(tree, START_OVER))
+    await confirm(tree)
+    expect(startOver).toHaveBeenCalledWith('wallet-a', 'torn')
+    expect(prepareCharge).not.toHaveBeenCalled()
   })
 })
 
