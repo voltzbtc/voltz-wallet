@@ -208,7 +208,11 @@ function DecoyTurnOn(): React.JSX.Element {
       return (
         <Screen
           layout="padded"
-          footer={<GradientButton label={t('decoy.done')} onPress={() => navigation.goBack()} />}>
+          footer={
+            <View style={styles.footer}>
+              <GradientButton label={t('decoy.done')} onPress={() => navigation.goBack()} />
+            </View>
+          }>
           <ScreenTitle
             title={t('decoy.onTitle')}
             subtitle={t('decoy.onSubtitle', { wallet: withId(t, state.wallet.name, state.fingerprint) })}
@@ -480,6 +484,9 @@ const styles = StyleSheet.create({
   },
   addRow: {
     marginTop: space.md,
+  },
+  footer: {
+    padding: space.xl,
   },
   facts: {
     gap: space.md,

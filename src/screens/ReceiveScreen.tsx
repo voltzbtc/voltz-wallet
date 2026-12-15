@@ -1,5 +1,5 @@
 import React, { useCallback, useRef, useState } from 'react'
-import { StyleSheet } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { useFocusEffect, useNavigation } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
@@ -64,10 +64,12 @@ export function ReceiveScreen(): React.JSX.Element {
         layout="padded"
         contentStyle={styles.body}
         footer={
-          <GradientButton
-            label={t('emergencyExit.sendHeldOpen')}
-            onPress={() => navigation.navigate('EmergencyExit', { selection: 'all' })}
-          />
+          <View style={styles.footer}>
+            <GradientButton
+              label={t('emergencyExit.sendHeldOpen')}
+              onPress={() => navigation.navigate('EmergencyExit', { selection: 'all' })}
+            />
+          </View>
         }>
         <ErrorBox
           message={t(hold === 'exit' ? 'emergencyExit.receiveHeld' : 'emergencyExit.receiveHeldUnread')}
@@ -80,4 +82,5 @@ export function ReceiveScreen(): React.JSX.Element {
 
 const styles = StyleSheet.create({
   body: { gap: space.md },
+  footer: { padding: space.xl },
 })
