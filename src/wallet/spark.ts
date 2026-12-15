@@ -1264,16 +1264,20 @@ function dropAllowance(): void {
 
 // Readers stop seeing the instance at once, as in dropLive, and every opening is cut loose. Never
 // rejects, since the lock, a switch and the erase close it and none of them may fail on it. Resolves once
-// the SDK has answered the disconnect, or after LANDING_WAIT_MS, so a disconnect that never answers
-// holds neither disconnectSpark nor the erase. The next build still waits for it.
+// the SDK has answered the disconnect and a build already asked has landed and disconnected itself, so
+// the erase removes a folder nothing still writes in, or after LANDING_WAIT_MS, so a native call that
+// never answers holds neither disconnectSpark nor the erase. The next build still waits for both.
 export function closeAllowanceAccount(): Promise<void> {
   allowanceTurns.forEach(turn => turn.cutLoose())
   dropAllowance()
+  // Read once the cut openings have settled, since one that held an instance hands its disconnect to
+  // allowanceClosing on its way out.
+  const released = allowanceTurn.then(() => Promise.all([allowanceOpening, allowanceClosing]))
   let timer: ReturnType<typeof setTimeout> | undefined
   const late = new Promise<void>(resolve => {
     timer = setTimeout(resolve, LANDING_WAIT_MS)
   })
-  return Promise.race([allowanceClosing, late]).then(() => clearTimeout(timer))
+  return Promise.race([released, late]).then(() => clearTimeout(timer))
 }
 
 // A PIN that opens another session leaves nothing of the session before open.

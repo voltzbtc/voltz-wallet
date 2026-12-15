@@ -429,6 +429,46 @@ describe('one instance, closed with the session', () => {
     expect(sparkAllowanceSync('primary')).toBeNull()
   })
 
+  test('the erase waits for a build already asked, so nothing writes in the folder once it is taken', async () => {
+    const folder = `${RNFS.DocumentDirectoryPath}/spark-allowance`
+    const landing = deferred<void>()
+    // The SDK writes its database in the folder as the build lands.
+    account.onBuild = async () => {
+      await landing.promise
+      await RNFS.mkdir(folder)
+    }
+    const opening = track(sparkOpenAllowanceAccount('primary', 'read'))
+    await until(() => account.builders[0]?.instance !== undefined)
+    const erase = track(whileSparkErasing(() => sparkEraseLocalData()))
+    await until(() => opening.state !== 'pending')
+    await flush()
+    expect(erase.state).toBe('pending')
+    landing.resolve()
+    await until(() => erase.state !== 'pending')
+    expect(erase.state).toBe('resolved')
+    expect(lastInstance().disconnect).toHaveBeenCalledTimes(1)
+    expect(await RNFS.exists(folder)).toBe(false)
+  })
+
+  test('a close waits for an opening cut after its build to hand over its disconnect', async () => {
+    const answer = deferred<{ identityPubkey: string }>()
+    const disconnected = deferred<void>()
+    account.onBuild = instance => {
+      instance.getInfo.mockReturnValueOnce(answer.promise)
+      instance.disconnect.mockReturnValueOnce(disconnected.promise)
+    }
+    const opening = track(sparkOpenAllowanceAccount('primary', 'read'))
+    await until(() => (account.builders[0]?.instance?.getInfo.mock.calls.length ?? 0) > 0)
+    const close = track(closeAllowanceAccount())
+    await until(() => opening.state !== 'pending')
+    await flush()
+    expect(lastInstance().disconnect).toHaveBeenCalledTimes(1)
+    expect(close.state).toBe('pending')
+    disconnected.resolve()
+    await until(() => close.state !== 'pending')
+    expect(close.state).toBe('resolved')
+  })
+
   test('nothing opens while an erase runs', async () => {
     const opened = deferred<void>()
     const erase = whileSparkErasing(async () => {
@@ -447,12 +487,15 @@ describe('late answers', () => {
     account.onBuild = () => landing.promise
     const opening = sparkOpenAllowanceAccount('primary', 'prepare')
     await until(() => account.builders[0]?.instance !== undefined)
-    await closeAllowanceAccount()
-    // The cut opening rejects at the close, before the build lands; the landing disconnects its instance.
+    const closed = track(closeAllowanceAccount())
+    // The cut opening rejects at the close, before the build lands; the landing disconnects its instance,
+    // and the close waits for that.
     await expect(opening).rejects.toBeInstanceOf(SparkConnectSuperseded)
+    await flush()
+    expect(closed.state).toBe('pending')
     landing.resolve()
     const instance = lastInstance()
-    await until(() => instance.disconnect.mock.calls.length > 0)
+    await until(() => closed.state !== 'pending')
     expect(instance.disconnect).toHaveBeenCalledTimes(1)
     expect(instance.addEventListener).not.toHaveBeenCalled()
     expect(instance.getInfo).not.toHaveBeenCalled()
