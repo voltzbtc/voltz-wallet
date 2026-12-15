@@ -250,9 +250,10 @@ export const textScale = {
   // text size, where a two-sentence refusal alone is taller than the screen.
   footerAnswerShare: 1 / 3,
   // Share of the default size a title or a segment may shrink to for a word wider than its line at
-  // the default size, which a 320pt window or six segments reach. It holds the widest word of every
-  // language whole.
-  wordLeast: 0.75,
+  // the default size, which a 320pt window or six segments reach. The widest word a ScreenTitle draws
+  // is the German "Wiederherstellungsphrase", 297pt at the default size, beside a back button that
+  // leaves it 224pt of a 320pt window.
+  wordLeast: 0.7,
   // Where the labels of more than three segments stop growing. Past it every label is wider than its
   // segment and shrinks by its own measure, which leaves "1S" at twice the size of "1D" beside it.
   crowdedMax: 2,

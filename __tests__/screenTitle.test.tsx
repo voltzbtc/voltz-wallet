@@ -66,7 +66,7 @@ it('says it is a heading, so a screen reader can move by it', () => {
 
 const title = (tree: ReactTestRenderer.ReactTestRenderer) => tree.root.findByProps({ role: 'title' })
 
-it('never breaks inside a word of its title, down to three quarters of the default size', () => {
+it('never breaks inside a word of its title, down to the least size a word may take', () => {
   const words = title(render(<ScreenTitle title="Cobranças autorizadas" />)).props
   expect(words.wholeWords).toBe(true)
   expect(words.leastScale).toBe(textScale.wordLeast)

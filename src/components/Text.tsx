@@ -2,7 +2,7 @@ import React, { createContext, useContext, useState } from 'react'
 // The one module that draws React Native's Text and TextInput directly; every other text and field
 // goes through this one.
 // eslint-disable-next-line no-restricted-imports
-import { StyleSheet, Text as NativeText, TextInput as NativeTextInput, useWindowDimensions } from 'react-native'
+import { Platform, StyleSheet, Text as NativeText, TextInput as NativeTextInput, useWindowDimensions } from 'react-native'
 import type { NativeSyntheticEvent, TextLayoutEventData } from 'react-native'
 
 const FontScaleContext = createContext(1)
@@ -29,7 +29,8 @@ type TextProps = React.ComponentPropsWithRef<typeof NativeText> & {
   leastScale?: number
   // For a wholeWords text of sentence length. A script written without spaces has no word the lines
   // can be checked against, so read as one word a whole title would shrink to a single line. With
-  // this set it wraps where the system breaks it and keeps its size.
+  // this set it wraps where the system breaks it and keeps its size. Korean has spaces and keeps its
+  // words on iOS.
   unspacedWraps?: boolean
 }
 
@@ -79,6 +80,19 @@ const BREAKABLE = /[\s\u00AD\u2010-\u2014\u2026/-]/
 const BREAKABLE_OR_UNSPACED =
   /[\s\u00AD\u2010-\u2014\u2026/\u0E00-\u0E7F\u3000-\u30FF\u3400-\u9FFF\uAC00-\uD7AF\uFF00-\uFFEF-]/
 
+const HANGUL = /[\uAC00-\uD7AF]/
+
+// Whether a line may end between these two characters without breaking a word. Korean is written with
+// spaces, so where the system can keep its words two syllables in a row are one word; a number or a
+// Latin word still parts from the syllable after it, as the system parts them at any size.
+function mayEndBetween(before: string, after: string, unspacedWraps: boolean, hangulWords: boolean): boolean {
+  if (hangulWords && HANGUL.test(before) && HANGUL.test(after)) {
+    return false
+  }
+  const breakable = unspacedWraps ? BREAKABLE_OR_UNSPACED : BREAKABLE
+  return breakable.test(before) || breakable.test(after)
+}
+
 // How much of the first word broken across a line fits on its line, as a share of the word, or null
 // when every line ends between words. A word is pushed whole to a new line before it is broken, so the
 // part that fits is the whole width of a line, and the share is how far the type has to shrink. Lines
@@ -87,22 +101,24 @@ export function brokenWordShare(
   text: string,
   lines: readonly string[],
   unspacedWraps = false,
+  hangulWords = false,
 ): number | null {
-  const breakable = unspacedWraps ? BREAKABLE_OR_UNSPACED : BREAKABLE
   const joined = lines.join('')
   if (joined !== text) {
     return null
   }
+  const mayEnd = (index: number) =>
+    mayEndBetween(joined[index - 1] ?? ' ', joined[index] ?? ' ', unspacedWraps, hangulWords)
   let at = 0
   for (let i = 0; i < lines.length - 1; i += 1) {
     at += lines[i].length
-    if (breakable.test(joined[at - 1] ?? ' ') || breakable.test(joined[at] ?? ' ')) {
+    if (mayEnd(at)) {
       continue
     }
     let start = at
-    while (start > 0 && !breakable.test(joined[start - 1])) start -= 1
+    while (start > 0 && !mayEnd(start)) start -= 1
     let end = at
-    while (end < joined.length && !breakable.test(joined[end])) end += 1
+    while (end < joined.length && !mayEnd(end)) end += 1
     return (at - start) / (end - start)
   }
   return null
@@ -145,6 +161,9 @@ function WholeWordsText({
             text,
             event.nativeEvent.lines.map(line => line.text),
             unspacedWraps,
+            // Only iOS can be told to keep Korean words whole. Android breaks them between any two
+            // syllables at every size, so shrinking there would never reach a size that keeps them.
+            Platform.OS === 'ios',
           )
     // The share overshoots when few letters fit, so the default size is always tried before one
     // under it.
