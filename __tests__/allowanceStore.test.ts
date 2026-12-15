@@ -6,6 +6,7 @@ import {
   noteAllowanceIntroSeen,
   noteAllowanceSynced,
   noteGrantedList,
+  noteReceivedList,
   noteSpentSeen,
   readAllowanceStore,
   setAllowanceName,
@@ -137,6 +138,7 @@ describe('the record read back (T1, T2, T5)', () => {
       names: new Map(),
       spentSeen: new Map(),
       granted: null,
+      received: null,
       syncedAt: 42,
     })
   })
@@ -187,8 +189,41 @@ describe('the record read back (T1, T2, T5)', () => {
     expect((await present()).granted).toEqual({ readAt: 100, allowances: [view('a1')] })
   })
 
+  // D-c. The received tab keeps its own last complete list, beside the granted one and apart from it.
+  test('the received list is kept apart from the granted one, and comes back as written', async () => {
+    const granted = [view('a1')]
+    const received = [view('r1', { spentAmount: BIG }), view('r2', { maxTotal: null, status: 'expired' })]
+    await noteGrantedList('primary', { allowances: granted, complete: true }, 100)
+    await noteReceivedList('primary', { allowances: received, complete: true }, 200)
+
+    const record = await present()
+    expect(record.granted).toEqual({ readAt: 100, allowances: granted })
+    expect(record.received).toEqual({ readAt: 200, allowances: received })
+    expect((await stored()).received.allowances[0].spentAmount).toBe('9007199254740993')
+  })
+
+  test('a received list that is not complete is never kept, and the last complete one stays', async () => {
+    await noteReceivedList('primary', { allowances: [view('r1')], complete: true }, 100)
+    const write = jest.spyOn(RNFS, 'writeFile')
+
+    await noteReceivedList('primary', { allowances: [view('r2')], complete: false }, 200)
+
+    expect(write).not.toHaveBeenCalled()
+    expect((await present()).received).toEqual({ readAt: 100, allowances: [view('r1')] })
+  })
+
+  test('a record written before the received list existed still reads, with none kept', async () => {
+    await RNFS.mkdir(DIR)
+    await RNFS.writeFile(PATH, JSON.stringify({ version: 1, walletId: 'primary', introSeenAt: 7, syncedAt: 8 }), 'utf8')
+
+    const record = await present()
+    expect(record.received).toBeNull()
+    expect(record.introSeenAt).toBe(7)
+  })
+
   test('an incomplete list on a wallet with no record creates none', async () => {
     await noteGrantedList('primary', { allowances: [], complete: false }, 200)
+    await noteReceivedList('primary', { allowances: [], complete: false }, 200)
 
     expect(await readAllowanceStore('primary')).toEqual({ kind: 'absent' })
   })
@@ -213,6 +248,7 @@ describe('the record read back (T1, T2, T5)', () => {
     await setAllowanceName('primary', 'a1', 'Gym')
     await noteSpentSeen('primary', [{ id: 'a1', spentAmount: 1n }])
     await noteGrantedList('primary', { allowances: [view('a1')], complete: true }, 9)
+    await noteReceivedList('primary', { allowances: [view('r1')], complete: true }, 10)
     await noteAllowanceIntroSeen('primary')
 
     const file = await stored()
@@ -221,6 +257,7 @@ describe('the record read back (T1, T2, T5)', () => {
     expect(file.names).toEqual({ a1: 'Gym' })
     expect(file.spentSeen).toEqual({ a1: '1' })
     expect(file.granted.readAt).toBe(9)
+    expect(file.received.readAt).toBe(10)
   })
 
   test('writers queued together all land', async () => {
@@ -248,6 +285,7 @@ describe('the record read back (T1, T2, T5)', () => {
     await expect(setAllowanceName('primary', 'a1', 'Rent')).rejects.toThrow('EACCES')
     await expect(noteSpentSeen('primary', [{ id: 'a1', spentAmount: 1n }])).rejects.toThrow('EACCES')
     await expect(noteGrantedList('primary', { allowances: [], complete: true }, 1)).rejects.toThrow('EACCES')
+    await expect(noteReceivedList('primary', { allowances: [], complete: true }, 1)).rejects.toThrow('EACCES')
     await expect(noteAllowanceSynced('primary', 1)).rejects.toThrow('EACCES')
     expect(write).not.toHaveBeenCalled()
     jest.restoreAllMocks()
@@ -275,6 +313,8 @@ describe('the record read back (T1, T2, T5)', () => {
     ['a seen amount stored as a number', { spentSeen: { a1: 1 } }],
     ['a name that is not text', { names: { a1: 7 } }],
     ['a list without its date', { granted: { allowances: [] } }],
+    ['a received list without its date', { received: { allowances: [] } }],
+    ['a received list that is not a list', { received: { readAt: 1, allowances: 'a1' } }],
     [
       'a listed allowance with an unknown status',
       {

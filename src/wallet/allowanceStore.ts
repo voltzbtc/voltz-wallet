@@ -8,8 +8,8 @@ import { isUnreadableFile, readDurable, removeDurable, serialQueue, writeDurable
  * removal. Losing it costs a name and that warning, never money, so a torn file is written over rather
  * than set aside; a read the platform refused is never written over.
  *
- * The writers are `noteAllowanceIntroSeen`, `setAllowanceName`, `noteSpentSeen`, `noteGrantedList` and
- * `noteAllowanceSynced`, all through `update`, and `forgetAllowanceStore`, called by a removal, is the
+ * The writers are `noteAllowanceIntroSeen`, `setAllowanceName`, `noteSpentSeen`, `noteGrantedList`,
+ * `noteReceivedList` and `noteAllowanceSynced`, all through `update`, and `forgetAllowanceStore`, called by a removal, is the
  * only remover.
  */
 
@@ -36,6 +36,7 @@ type Stored = {
   names?: Record<string, string>
   spentSeen?: Record<string, string>
   granted?: { readAt: number; allowances: StoredView[] } | null
+  received?: { readAt: number; allowances: StoredView[] } | null
   syncedAt?: number | null
 }
 
@@ -65,7 +66,7 @@ const isStoredView = (value: unknown): boolean => {
   )
 }
 
-const isGranted = (v: unknown): boolean =>
+const isStoredList = (v: unknown): boolean =>
   v === null || (isObject(v) && isTime(v.readAt) && Array.isArray(v.allowances) && v.allowances.every(isStoredView))
 
 const isStored = (value: unknown): boolean => {
@@ -78,7 +79,8 @@ const isStored = (value: unknown): boolean => {
     (v.introSeenAt === null || isTime(v.introSeenAt)) &&
     (v.names === undefined || isMapOf(v.names, name => typeof name === 'string')) &&
     (v.spentSeen === undefined || isMapOf(v.spentSeen, isAmount)) &&
-    (v.granted === undefined || isGranted(v.granted)) &&
+    (v.granted === undefined || isStoredList(v.granted)) &&
+    (v.received === undefined || isStoredList(v.received)) &&
     (v.syncedAt === undefined || v.syncedAt === null || isTime(v.syncedAt))
   )
 }
@@ -107,6 +109,8 @@ export type AllowanceRecord = {
   spentSeen: ReadonlyMap<string, bigint>
   // The last complete list of allowances this wallet granted, and when its read started.
   granted: { readAt: number; allowances: AllowanceView[] } | null
+  // The last complete list of allowances granted to this wallet, and when its read started.
+  received: { readAt: number; allowances: AllowanceView[] } | null
   // When account 2 first reached Synced on this device; null means its folder may still read zero.
   syncedAt: number | null
 }
@@ -136,14 +140,17 @@ const storedViewOf = (v: AllowanceView): StoredView => ({
   status: v.status,
 })
 
+const listOf = (
+  list: { readAt: number; allowances: StoredView[] } | null | undefined,
+): { readAt: number; allowances: AllowanceView[] } | null =>
+  list === undefined || list === null ? null : { readAt: list.readAt, allowances: list.allowances.map(viewOf) }
+
 const recordOf = (stored: Stored): AllowanceRecord => ({
   introSeenAt: stored.introSeenAt,
   names: new Map(Object.entries(stored.names ?? {})),
   spentSeen: new Map(Object.entries(stored.spentSeen ?? {}).map(([id, amount]) => [id, BigInt(amount)])),
-  granted:
-    stored.granted === undefined || stored.granted === null
-      ? null
-      : { readAt: stored.granted.readAt, allowances: stored.granted.allowances.map(viewOf) },
+  granted: listOf(stored.granted),
+  received: listOf(stored.received),
   syncedAt: stored.syncedAt ?? null,
 })
 
@@ -250,6 +257,23 @@ export function noteGrantedList(
   }
   const granted = { readAt, allowances: list.allowances.map(storedViewOf) }
   return update(walletId, stored => ({ ...stored, granted }))
+}
+
+/**
+ * Keeps `list` as the last list of allowances granted to this wallet, read at `readAt`, for the received
+ * tab to show when a later read fails. As with noteGrantedList, a list that is not complete is never
+ * kept and resolves without writing. Rejects as noteAllowanceIntroSeen does.
+ */
+export function noteReceivedList(
+  walletId: string,
+  list: { allowances: readonly AllowanceView[]; complete: boolean },
+  readAt: number,
+): Promise<void> {
+  if (!list.complete) {
+    return Promise.resolve()
+  }
+  const received = { readAt, allowances: list.allowances.map(storedViewOf) }
+  return update(walletId, stored => ({ ...stored, received }))
 }
 
 /**
