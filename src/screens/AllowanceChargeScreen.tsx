@@ -43,7 +43,7 @@ import {
 } from '../wallet/allowance'
 import { usdbFigure, viewFromParam } from '../wallet/allowanceFormat'
 import { readAllowanceStore } from '../wallet/allowanceStore'
-import { readPullInDoubt, samePair, type PreparedPull, type PullPair, type PullRecord } from '../wallet/pullInDoubt'
+import { readPullInDoubt, samePair, sameRecord, type PreparedPull, type PullPair, type PullRecord } from '../wallet/pullInDoubt'
 import { resumeCharges } from '../wallet/chargeResume'
 import { exitHoldOnSend, type SendHold } from '../wallet/exitHold'
 import { ChargeInDoubt, ReceiveHeldByExit } from '../wallet/errors'
@@ -122,6 +122,8 @@ export function AllowanceChargeScreen(): React.JSX.Element {
 
   const pair: PullPair = { payerAddress: view.ownerAddress, tokenIdentifier: view.tokenIdentifier }
   const pairRef = useRef(pair)
+  // The record this focus found lapsed, whose call the operator answered past the deadline.
+  const lapsed = useRef<PullRecord | null>(null)
 
   const show = useCallback((seq: number, settled: ChargeSettlement, amount: bigint, wallet: string, again: (w: string) => void) => {
     if (!alive.current || seq !== stepSeq.current) {
@@ -148,10 +150,14 @@ export function AllowanceChargeScreen(): React.JSX.Element {
   // answers this pair while the screen says it is checking updates what it says. A resume with no answer
   // by the cap counts as none, so the record decides and a pair on disk stays in doubt; the call keeps
   // running and the next focus reads its answer. `keep` leaves an ended pair's words and actions up while
-  // it is read again, which offers no Charge meanwhile.
+  // it is read again, which offers no Charge meanwhile. A record found lapsed stays so when that read hears
+  // nothing, since the answer past its deadline still stands; an end the operator gives replaces it.
   const check = useCallback(
     function again(wallet: string, keep = false) {
       const seq = ++checkSeq.current
+      if (!keep) {
+        lapsed.current = null
+      }
       setGate(prev => (keep && (prev.kind === 'lapsed' || prev.kind === 'unreadable') ? prev : { kind: 'checking' }))
       const hold = exitHoldOnSend(sparkConnectedWalletId()).catch((): SendHold => 'unread')
       const resumed = answerWithin(
@@ -186,14 +192,18 @@ export function AllowanceChargeScreen(): React.JSX.Element {
         if (outcome && current.kind === 'settled' && current.verdict.key === CHECKING_KEY) {
           show(stepSeq.current, { outcome }, current.amount, wallet, again)
         }
+        const heardNothing = outcome === null || outcome.kind === 'checking'
+        const stillLapsed =
+          heardNothing && found !== null && lapsed.current !== null && sameRecord(found, lapsed.current)
         const state = receivedRowState({
           record,
           deadlinePassed:
             found !== null &&
             pullDeadlinePassed(found.response.expiryTime, found, { wallMs: Date.now(), boot: readBootClock() }),
-          answeredAfterDeadline: found !== null && outcome?.kind === 'lapsed',
+          answeredAfterDeadline: found !== null && (outcome?.kind === 'lapsed' || stillLapsed),
           exitHold: exit === 'none' ? 'none' : exit,
         })
+        lapsed.current = state.kind === 'lapsed' ? found : null
         setGate(
           state.kind === 'active'
             ? { kind: 'open' }
