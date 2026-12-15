@@ -5,6 +5,7 @@ import {
   AllowanceRefused,
   AllowanceTransferUnknown,
   ChargeInDoubt,
+  ChargeNotPrepared,
   ReceiveHeldByExit,
   SpendHeldByExit,
   SpendNotNoted,
@@ -706,7 +707,9 @@ function say(key: string, extra: { clockKey?: string; history?: boolean; startOv
  * set right, rides as a second line. A rejection is decided by the pair's record read after it, since a
  * clear that failed after an unreached call leaves a record the resume sends, so any record, or a read
  * that proves nothing, is still checking. With no record, an exit names its hold, a charge of the wallet
- * under way asks for a fresh resume, and anything else was not saved, so nothing was charged.
+ * under way asks for a fresh resume, a typed refusal made before anything was sent could not prepare the
+ * charge, and any other cause says the record was not saved, since spark.ts rejects a record write that
+ * failed with the platform's own error. Neither of the last two charged anything.
  */
 export function chargeVerdict(settled: ChargeSettlement): ChargeVerdict {
   if ('outcome' in settled) {
@@ -734,7 +737,20 @@ export function chargeVerdict(settled: ChargeSettlement): ChargeVerdict {
   if (rejected instanceof ChargeInDoubt && rejected.reason === 'busy') {
     return { kind: 'resume' }
   }
+  if (refusedBeforeRecord(rejected)) {
+    return say('allowance.charge.prepareFailed')
+  }
   return say('allowance.charge.notSaved')
+}
+
+// The refusals sparkCharge makes, each by its type, before it writes the pair's record or before its call.
+function refusedBeforeRecord(cause: unknown): boolean {
+  return (
+    cause instanceof WalletNotConnected ||
+    cause instanceof AllowanceNotReady ||
+    cause instanceof ChargeNotPrepared ||
+    cause instanceof ChargeInDoubt
+  )
 }
 
 // A pair's record as the received list reads it, which is none, one present, a torn file, or a read the

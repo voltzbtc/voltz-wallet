@@ -155,6 +155,7 @@ import {
   BatchNotReady,
   BatchOutcomeUnknown,
   ChargeInDoubt,
+  ChargeNotPrepared,
   ReceiveHeldByExit,
   SparkNameReadTimeout,
   SpendHeldByExit,
@@ -2470,7 +2471,7 @@ async function pullOnRecord(
  * a first call (classifyPullOutcome); an answer from a replaced connection rejects with
  * SparkConnectSuperseded and the record stays for sparkResumeCharge. A second charge of the same answer
  * while this one is under way reads this one's outcome; once it settled, the answer is spent and a charge
- * of it is refused as not prepared.
+ * of it is refused as not prepared (ChargeNotPrepared), as is an answer not prepared here for this wallet.
  */
 export async function sparkCharge(walletId: string, prepared: PreparedPull): Promise<PullOutcome> {
   requireConnected(walletId)
@@ -2484,7 +2485,7 @@ export async function sparkCharge(walletId: string, prepared: PreparedPull): Pro
   }
   const made = preparedCharges.get(prepared)
   if (made?.walletId !== walletId) {
-    throw new Error('spark charge not prepared')
+    throw new ChargeNotPrepared()
   }
   if (running) {
     throw new ChargeInDoubt('busy')

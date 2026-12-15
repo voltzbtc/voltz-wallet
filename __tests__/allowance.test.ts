@@ -56,6 +56,7 @@ import {
   AllowanceRefused,
   AllowanceTransferUnknown,
   ChargeInDoubt,
+  ChargeNotPrepared,
   ReceiveHeldByExit,
   SpendHeldByExit,
   SpendNotNoted,
@@ -991,13 +992,23 @@ describe('what the charge screen says after a charge (D-h, D-j)', () => {
     expect(chargeVerdict({ rejected: new ChargeInDoubt('busy'), record: 'absent' })).toStrictEqual({ kind: 'resume' })
   })
 
+  // spark.ts rejects a record write that failed with the platform's own error, untyped.
   test.each([
     ['a write that failed', new Error('disk full')],
+    ['a write that would not read back', new Error('pull record would not read back')],
+  ])('with no record, an untyped cause (%s) says the record was not saved', (_name, cause) => {
+    expect(chargeVerdict({ rejected: cause, record: 'absent' })).toStrictEqual(say('allowance.charge.notSaved'))
+  })
+
+  // Each is refused by its type before anything is sent, so the record was never the cause.
+  test.each([
     ['a pair already in doubt', new ChargeInDoubt('pair')],
+    ['a torn file at the note', new ChargeInDoubt('torn')],
     ['the switch off', new AllowanceNotReady('off')],
     ['another wallet', new WalletNotConnected('second')],
-  ])('with no record, anything else (%s) says the record was not saved', (_name, cause) => {
-    expect(chargeVerdict({ rejected: cause, record: 'absent' })).toStrictEqual(say('allowance.charge.notSaved'))
+    ['an answer not prepared here', new ChargeNotPrepared()],
+  ])('with no record, a typed refusal (%s) says the charge was not prepared, never not saved', (_name, cause) => {
+    expect(chargeVerdict({ rejected: cause, record: 'absent' })).toStrictEqual(say('allowance.charge.prepareFailed'))
   })
 })
 

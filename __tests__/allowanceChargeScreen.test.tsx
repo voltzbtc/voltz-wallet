@@ -30,7 +30,13 @@ import { resumeCharges, takeSettledCharges } from '../src/wallet/chargeResume'
 import { exitHoldOnSend } from '../src/wallet/exitHold'
 import { usdbFigure, viewToParam } from '../src/wallet/allowanceFormat'
 import { ALLOWANCE_REASON, type AllowanceView, type PullOutcome } from '../src/wallet/allowance'
-import { ChargeInDoubt, ReceiveHeldByExit } from '../src/wallet/errors'
+import {
+  AllowanceNotReady,
+  ChargeInDoubt,
+  ChargeNotPrepared,
+  ReceiveHeldByExit,
+  WalletNotConnected,
+} from '../src/wallet/errors'
 import { OTHER_ADDRESS, OWN_ADDRESS, pressText, settle, sparkAddressOf, texts, USDB, viewOf } from './support/allowanceScreens'
 
 // T2's received tab and T8, the allowances granted to this wallet. Each row charges only once the records
@@ -850,6 +856,23 @@ describe('T9 judges a rejected charge by the record on disk (D-j)', () => {
     await tapCharge(tree)
     await confirm(tree)
     expect(texts(tree)).toContain(say('allowance.charge.notSaved'))
+    expect(canCharge(tree)).toBe(true)
+  })
+
+  // Typed refusals made before anything was sent, so the record was never the cause and nothing charged.
+  test.each([
+    ['another wallet', new WalletNotConnected('wallet-a')],
+    ['the switch off', new AllowanceNotReady('off')],
+    ['a pair already in doubt that cleared', new ChargeInDoubt('pair')],
+    ['an answer not prepared here', new ChargeNotPrepared()],
+  ])('a rejection with no record because of %s says not prepared, never not saved, and Charge opens again', async (_name, cause) => {
+    runCharge.mockRejectedValue(cause)
+    const tree = await openCharge()
+    typeAmount(tree, '2.1')
+    await tapCharge(tree)
+    await confirm(tree)
+    expect(texts(tree)).toContain(say('allowance.charge.prepareFailed'))
+    expect(texts(tree)).not.toContain(say('allowance.charge.notSaved'))
     expect(canCharge(tree)).toBe(true)
   })
 

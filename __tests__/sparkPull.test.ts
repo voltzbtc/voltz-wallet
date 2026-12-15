@@ -35,6 +35,7 @@ import {
   AllowanceNotReady,
   AllowanceRefused,
   ChargeInDoubt,
+  ChargeNotPrepared,
   WalletNotConnected,
 } from '../src/wallet/errors'
 import { installKeychainStore } from './support/keychainStore'
@@ -313,7 +314,7 @@ describe('preparing a charge', () => {
     expect(await refusal(sparkPrepareCharge('primary', chargeable(), TEN))).toEqual(
       new Error('spark charge answered another pull'),
     )
-    expect(await refusal(sparkCharge('primary', answered!))).toEqual(new Error('spark charge not prepared'))
+    expect(await refusal(sparkCharge('primary', answered!))).toBeInstanceOf(ChargeNotPrepared)
     expect(main.pullPayment).not.toHaveBeenCalled()
     expect(await RNFS.exists(pullPath('primary'))).toBe(false)
   })
@@ -471,7 +472,7 @@ describe('a charge (I10)', () => {
 
   it('sends only an answer prepared here for this wallet', async () => {
     const made = pullPrepared({ payerAddress: PAYER, tokenIdentifier: ALLOWANCE_TOKEN.identifier, receivers: [{ amount: TEN }] })
-    expect(await refusal(sparkCharge('primary', made))).toEqual(new Error('spark charge not prepared'))
+    expect(await refusal(sparkCharge('primary', made))).toBeInstanceOf(ChargeNotPrepared)
     expect(main.pullPayment).not.toHaveBeenCalled()
     expect(await RNFS.exists(pullPath('primary'))).toBe(false)
   })
@@ -679,7 +680,7 @@ describe('one pull call per wallet (I14)', () => {
   it('sends an answer once, so a charge of it after its call answered is refused', async () => {
     const prepared = await sparkPrepareCharge('primary', chargeable(), TEN)
     expect(await sparkCharge('primary', prepared)).toEqual({ kind: 'received' })
-    expect(await refusal(sparkCharge('primary', prepared))).toEqual(new Error('spark charge not prepared'))
+    expect(await refusal(sparkCharge('primary', prepared))).toBeInstanceOf(ChargeNotPrepared)
     expect(main.pullPayment).toHaveBeenCalledTimes(1)
     expect(await records()).toEqual([])
   })
@@ -740,7 +741,7 @@ describe('another wallet (I22)', () => {
     const prepared = await sparkPrepareCharge('primary', chargeable(), TEN)
     await disconnectSpark()
     await connectMain('second')
-    expect(await refusal(sparkCharge('second', prepared))).toEqual(new Error('spark charge not prepared'))
+    expect(await refusal(sparkCharge('second', prepared))).toBeInstanceOf(ChargeNotPrepared)
     expect(main.pullPayment).not.toHaveBeenCalled()
     expect(await RNFS.exists(pullPath('second'))).toBe(false)
   })

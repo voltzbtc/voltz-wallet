@@ -76,6 +76,7 @@ type Step =
 const RECEIVED_KEY = 'allowance.charge.received'
 const CHECKING_KEY = 'allowance.charge.checking'
 const NOT_SAVED_KEY = 'allowance.charge.notSaved'
+const PREPARE_FAILED_KEY = 'allowance.charge.prepareFailed'
 
 /**
  * T9, one charge on an allowance granted to this wallet. The amount is read in USDB base units, exactly;
@@ -127,7 +128,8 @@ export function AllowanceChargeScreen(): React.JSX.Element {
       again(wallet)
       return
     }
-    if (verdict.key === NOT_SAVED_KEY) {
+    // Neither charged anything, so the line shows as the last attempt's error and Charge opens again.
+    if (verdict.key === NOT_SAVED_KEY || verdict.key === PREPARE_FAILED_KEY) {
       busy.current = false
       setStep({ kind: 'idle', error: verdict.key })
       return
