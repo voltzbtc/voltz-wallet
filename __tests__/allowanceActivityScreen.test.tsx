@@ -4,10 +4,11 @@ import ReactTestRenderer from 'react-test-renderer'
 // Rendering in isolation bypasses App.tsx, so i18n must be initialized or t() returns raw keys.
 import '../src/i18n'
 import { AllowanceActivityScreen } from '../src/screens/AllowanceActivityScreen'
-import { sparkAllowanceActivity } from '../src/wallet/spark'
+import { onAllowanceSync, sparkAllowanceActivity } from '../src/wallet/spark'
 import { palettes } from '../src/theme'
 import type { AllowanceActivity, AllowanceActivityRow } from '../src/wallet/allowance'
-import { settle, texts, USDB } from './support/allowanceScreens'
+import { pressText, settle, texts, USDB } from './support/allowanceScreens'
+import { getActiveWalletId } from '../src/wallet/walletRegistry'
 import { AllowanceNotReady } from '../src/wallet/errors'
 import { NOW_RETRIES } from '../src/wallet/allowanceRead'
 
@@ -130,6 +131,25 @@ describe('a T7 row shows money that moved only when its payment completed (R-I2)
     expect(out?.color).toBe(colors.text)
     expect(out?.textDecorationLine).toBeUndefined()
     expect(captions(rendered)[0]).not.toContain(' · ')
+  })
+})
+
+// F3 r1 item 109: a registry that cannot be read names no wallet, so T7 reads none (I15).
+describe('the wallet', () => {
+  test('a registry that does not answer reads no wallet, and a retry that it answers reads the activity', async () => {
+    jest.mocked(getActiveWalletId).mockRejectedValueOnce(new Error('registry unreadable'))
+    jest.mocked(onAllowanceSync).mockClear()
+    const rendered = await render()
+    expect(sparkAllowanceActivity).not.toHaveBeenCalled()
+    expect(onAllowanceSync).not.toHaveBeenCalled()
+    expect(texts(rendered)).not.toContain('Added')
+
+    await ReactTestRenderer.act(async () => pressText(rendered, 'Try again'))
+    await settle()
+    expect(sparkAllowanceActivity).toHaveBeenCalledTimes(1)
+    expect(sparkAllowanceActivity).toHaveBeenCalledWith('wallet-a')
+    expect(onAllowanceSync).toHaveBeenCalledWith('wallet-a', expect.any(Function))
+    expect(texts(rendered)).toContain('Added')
   })
 })
 

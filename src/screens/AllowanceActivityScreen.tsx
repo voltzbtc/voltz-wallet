@@ -47,6 +47,8 @@ export function AllowanceActivityScreen(): React.JSX.Element {
   const seq = useRef(0)
   // A read refused while the wallet was still connecting, made again once it can answer.
   const waiting = useRef(false)
+  const walletSeq = useRef(0)
+  const offSync = useRef<() => void>(() => {})
 
   const read = useCallback(function again(wallet: string, retried = 0) {
     const mine = ++seq.current
@@ -75,25 +77,37 @@ export function AllowanceActivityScreen(): React.JSX.Element {
     })
   }, [])
 
-  useEffect(() => {
-    alive.current = true
-    let off = () => {}
-    getActiveWalletId()
-      .catch(() => null)
-      .then(found => {
-        if (!alive.current) {
+  // A registry that cannot be read names no wallet. Falling back to the primary one would read the
+  // real wallet's activity inside a decoy session (I15), so the read fails and a retry asks again.
+  const resolveWallet = useCallback(() => {
+    const mine = ++walletSeq.current
+    getActiveWalletId().then(
+      found => {
+        if (!alive.current || mine !== walletSeq.current) {
           return
         }
         const wallet = found ?? PRIMARY_ID
         setWalletId(wallet)
-        off = onAllowanceSync(wallet, () => read(wallet))
+        offSync.current()
+        offSync.current = onAllowanceSync(wallet, () => read(wallet))
         read(wallet)
-      })
+      },
+      () => {
+        if (alive.current && mine === walletSeq.current) {
+          setState({ phase: 'failed' })
+        }
+      },
+    )
+  }, [read])
+
+  useEffect(() => {
+    alive.current = true
+    resolveWallet()
     return () => {
       alive.current = false
-      off()
+      offSync.current()
     }
-  }, [read])
+  }, [resolveWallet])
 
   useFocusEffect(
     useCallback(() => {
@@ -130,7 +144,7 @@ export function AllowanceActivityScreen(): React.JSX.Element {
             <GradientButton
               label={t('allowance.err.retry')}
               variant="secondary"
-              onPress={() => walletId !== null && read(walletId)}
+              onPress={() => (walletId === null ? resolveWallet() : read(walletId))}
             />
           </View>
         )}
