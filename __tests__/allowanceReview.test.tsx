@@ -264,6 +264,12 @@ describe("T4's top-up toggle", () => {
     expect(authorizeButton(tree).props.disabled).toBe(false)
   })
 
+  test('the switch is named by the line beside it, amount included', async () => {
+    const tree = await render()
+    const label = tree.root.findByType(Toggle).props.accessibilityLabel as string
+    expect(label.replace(/[\u00a0\u202f]/g, ' ')).toBe(t('allowance.review.topUp', { amount: figure(USDB(90)) }))
+  })
+
   test('a stale balance hides the toggle and shows the last figure as not updated', async () => {
     balance.mockResolvedValue({ ...synced(USDB(10)), sync: { state: 'stale', lastSyncedAt: NOW - 60_000 } })
     const tree = await render()

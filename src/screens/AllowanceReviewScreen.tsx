@@ -229,6 +229,8 @@ export function AllowanceReviewScreen(): React.JSX.Element {
   const streetLine = useStreetAsk(walletId, streetCheck)
 
   const offer = topUpOffer(balance, draft.maxTotal, main)
+  // The words beside the switch, which a screen reader does not read as its name.
+  const topUpLabel = offer.kind === 'offer' ? t('allowance.review.topUp', { amount: usdbFigure(offer.amount) }) : undefined
 
   const authorize = async () => {
     if (walletId === null || busy.current || offer.kind === 'loading') {
@@ -439,9 +441,14 @@ export function AllowanceReviewScreen(): React.JSX.Element {
           <Card style={styles.topUp}>
             <View style={styles.toggleRow}>
               <Txt role="bodyStrong" style={styles.toggleLabel}>
-                {t('allowance.review.topUp', { amount: usdbFigure(offer.amount) })}
+                {topUpLabel}
               </Txt>
-              <Toggle value={topUpOn} onValueChange={setTopUpOn} disabled={run.step !== 'idle' && run.step !== 'refused'} />
+              <Toggle
+                value={topUpOn}
+                onValueChange={setTopUpOn}
+                disabled={run.step !== 'idle' && run.step !== 'refused'}
+                accessibilityLabel={topUpLabel}
+              />
             </View>
             <Txt role="caption" tone="muted">
               {t('allowance.review.topUpNote', { balance: usdbFigure(offer.balance) })}
