@@ -87,7 +87,7 @@ rather than free aesthetics.
 | `lg`  | 16 | **inputs, dropdowns, cards and panels**, the segmented control's track |
 | `xl`  | 20 | large containers, sheets (top corners) |
 | `xxl` | 28 | a large full-bleed panel or sheet, such as Home's asset panel |
-| `full`| pill | status pills, avatars, capsule controls |
+| `full`| pill | status pills, avatars, capsule controls, Convert's Min and Max |
 
 **A button (12) is not a card (16).** Give both the same radius and the hierarchy disappears.
 
@@ -263,7 +263,9 @@ and 2 times on Android, and every screen is checked at both.
   goes to one column, each word across the grid. Send's Paste, Scan and Contacts, and the tag button
   under them, each take a row across the screen, with `space.lg` at the sides. A row with a control
   beside its text (the received allowance's Cobrar, the balance card's link and actions) stacks the
-  control under the text below the same width, across the row, so the text keeps the whole width.
+  control under the text below the same width, across the row, so the text keeps the whole width. An
+  authorization row's status is a label and not a control, so it goes under the text at its own width,
+  on the start side.
   A group that regroups is drawn with `Regroup` (`components/Regroup.tsx`), which mounts it again on
   each side, since a view kept across a live size change carries its height in the column as its
   width in the row and pushes the control off the screen. What must stay mounted, as Import's fields
@@ -283,8 +285,9 @@ and 2 times on Android, and every screen is checked at both.
 - **A field keeps room for what is typed.** `Field` holds its input to four ems at the size it
   draws, the capped one when the caller caps it, and a trailing piece that would leave less wraps onto a line of its own inside the box, as
   the address sheet's domain suffix does at the largest sizes; before, the suffix alone filled the
-  box and the typed name had no width. A sheet whose content can pass its cap scrolls inside it (the
-  address sheet does), since `Sheet` itself never wraps its children in a scroll.
+  box and the typed name had no width. A sheet whose content can pass its cap brings its own scroll,
+  since `Sheet` itself never wraps its children in one. The address, contact, gift cards, amount,
+  authorization move and confirm sheets do, and so do the transaction detail and the wallet picker.
 - **A pushed screen's title is the app's text** (`HeaderTitle`), since the native header title keeps
   the box it was laid out in and cut its glyphs at Android's 1.3. It follows the system size on one
   line, as a header, and shrinks to the room between the back control and the other side.

@@ -425,7 +425,7 @@ const useStyles = makeStyles(colors => ({
   },
   rowText: { flex: 1, gap: space.xs },
   add: { marginTop: space.xs },
-  // The sheet's own gap, which no longer reaches what the scroll holds.
+  // The sheet's own gap, which stops at the scroll view and so is given again inside it.
   sheetBody: { gap: space.lg },
   // Pushed away from the save button on purpose. The sheet spaces everything at space.lg, and a
   // destructive action one gap from the primary one is a distance nobody chose. This is the only

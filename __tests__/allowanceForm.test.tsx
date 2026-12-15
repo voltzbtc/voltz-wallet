@@ -336,6 +336,8 @@ describe('T3 fills the address from the camera and the clipboard', () => {
     const who = tree.root.findAll(node => node.type === Field && node.props.label === t('allowance.form.who'))[0]
     const input = who.findByType(TextInput)
     expect(input.props.multiline).toBe(true)
+    // An address has no second line, so return closes the keyboard instead of typing one.
+    expect(input.props.submitBehavior).toBe('blurAndSubmit')
     expect(StyleSheet.flatten(input.props.style)).toMatchObject({ height: touch.multiline, textAlignVertical: 'top' })
     for (const key of ['allowance.form.paste', 'allowance.form.scan']) {
       expect(who.findAll(node => node.props.label === t(key) && typeof node.props.onPress === 'function')).not.toHaveLength(0)

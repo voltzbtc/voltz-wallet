@@ -378,6 +378,7 @@ function ScanView(): React.JSX.Element {
           autoCapitalize="none"
           autoCorrect={false}
           multiline
+          submitBehavior="blurAndSubmit"
           placeholder={manualLabel}
           accessibilityLabel={manualLabel}
           style={styles.manualField}

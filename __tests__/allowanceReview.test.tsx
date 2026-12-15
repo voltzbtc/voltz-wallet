@@ -732,6 +732,15 @@ describe('Autorizar', () => {
     expect(tree.root.findAllByType(FooterAnswer)).toHaveLength(0)
   })
 
+  test('with nothing answered yet, why the biometric is asked stands alone over the button', async () => {
+    jest.mocked(sparkStreetCheckAllowance).mockResolvedValue({ ask: true } as never)
+    const tree = await render()
+    const answer = tree.root.findByType(FooterAnswer)
+    expect(answer.findAllByType(StreetCaption)).toHaveLength(1)
+    expect(answer.findAllByType(ErrorBox)).toHaveLength(0)
+    expect(tree.root.findAllByType(StreetCaption)).toHaveLength(1)
+  })
+
   test('a biometric that does not confirm after a refused create shows only its own line', async () => {
     create.mockRejectedValueOnce({ tag: 'InvalidInput', inner: ['bad spender'], message: 'bad spender' })
     const tree = await render()

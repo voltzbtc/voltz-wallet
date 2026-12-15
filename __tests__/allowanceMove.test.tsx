@@ -1,6 +1,6 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
-import { Modal, ScrollView } from 'react-native'
+import { Modal, ScrollView, StyleSheet } from 'react-native'
 import i18n from '../src/i18n'
 import { AllowanceMoveSheet } from '../src/components/AllowanceMoveSheet'
 import { Field } from '../src/components/Field'
@@ -23,6 +23,7 @@ import { usdbFigure } from '../src/wallet/allowanceFormat'
 import { ALLOWANCE_TOKEN, type MoveDirection } from '../src/wallet/allowance'
 import { AllowanceTransferUnknown, SpendHeldByExit } from '../src/wallet/errors'
 import { USDB, pressText, settle, texts } from './support/allowanceScreens'
+import { space } from '../src/theme'
 
 // T6, the one sheet that adds to the balance for charges and moves it back. "Pronto" only on Completed
 // (M10); an answer that does not prove the outcome turns the button off for good, offers History and
@@ -177,6 +178,8 @@ describe('T6 reads where the dollars come from', () => {
     expect(tree.root.findAllByType(GradientButton)).toHaveLength(1)
     const scrolled = scroll.findAllByType(Txt).map(node => node.props.children)
     expect(scrolled).toEqual(expect.arrayContaining([t('allowance.move.backTitle'), t('allowance.move.all')]))
+    // The sheet's gap stops at the scroll, so without one of its own the box and the button touch.
+    expect(StyleSheet.flatten(scroll.props.contentContainerStyle)?.gap).toBe(space.lg)
   })
 
   test('once a move answered, its line and the buttons under it scroll too', async () => {
