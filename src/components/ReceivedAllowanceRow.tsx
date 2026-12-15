@@ -11,14 +11,16 @@ import { NAME_LINES } from './assetRowHeight'
 import { alpha, dividerBottom, radius, space, touch } from '../theme'
 import { makeStyles, useColors } from '../hooks/useTheme'
 import { useSideBySide } from '../hooks/useSideBySide'
+import { useAnnounced } from '../hooks/useAnnounced'
 import { maxThisCharge, remainingOf, statusKey, type AllowanceView } from '../wallet/allowance'
 import { usdbFigure } from '../wallet/allowanceFormat'
 
 // What sits under the row for its own pair: a charge still being checked, or one whose deadline passed
-// with no end, which alone offers History and Start over (D-d, D-p).
+// with no end, which alone offers History and Start over (D-d, D-p). `notOver` is a Start over that did
+// not go through.
 export type ReceivedRowBlock =
   | { kind: 'inDoubt'; amount: bigint }
-  | { kind: 'lapsed'; amount: bigint; onHistory: () => void; onStartOver: () => void }
+  | { kind: 'lapsed'; amount: bigint; notOver: boolean; onHistory: () => void; onStartOver: () => void }
 
 // A charge a resume settled in this opening, shown once on its row (D-n).
 export type ReceivedRowOutcome = { kind: 'received' | 'notCharged'; amount: bigint }
@@ -52,6 +54,8 @@ export function ReceivedAllowanceRow({ view, name, until, divider, chargeable, o
   const unlimited = t('allowance.row.unlimited')
   const active = view.status === 'active'
   const figure = (units: bigint | null) => (units === null ? unlimited : usdbFigure(units))
+  const notOver = block?.kind === 'lapsed' && block.notOver ? t('store.retry') : null
+  useAnnounced(notOver)
   return (
     <View style={[styles.pair, divider && styles.divider]}>
       <Regroup style={sideBySide ? styles.row : styles.stacked}>
@@ -112,6 +116,12 @@ export function ReceivedAllowanceRow({ view, name, until, divider, chargeable, o
               })}
             </Txt>
           </Notice>
+          {/* A Notice rather than an ErrorBox, whose red caption loses its contrast on the list's card. */}
+          {notOver !== null && (
+            <Notice tone="danger">
+              <Txt role="body">{notOver}</Txt>
+            </Notice>
+          )}
           {block.kind === 'lapsed' && (
             <>
               <GradientButton

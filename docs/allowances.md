@@ -97,7 +97,9 @@ alive waits like any receive (`receiverFreeOfExit`).
   time per wallet. Nothing offers to prepare the same pair again meanwhile.
 - **Start over.** It opens a confirmation that says the charge may have arrived and that History is where
   to check, and it clears the record only after the deadline, so the pair can be charged again. A record
-  that cannot be parsed can be set aside at any time; one the platform refused to read never is.
+  that cannot be parsed can be set aside at any time; one the platform refused to read never is. When it
+  does not go through, the record and the pair stay as they were and the place it was asked from says so,
+  until it is asked again, a charge is made there or the screen is next opened.
 
 ## What the device keeps
 

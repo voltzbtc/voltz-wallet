@@ -15,6 +15,7 @@ import { SuccessMark } from '../components/SuccessMark'
 import { Txt } from '../components/Txt'
 import { space, stackedFooter } from '../theme'
 import { makeStyles } from '../hooks/useTheme'
+import { useAnnounced } from '../hooks/useAnnounced'
 import { holdName } from '../i18n/direction'
 import type { RootStackParamList } from '../navigation/RootNavigator'
 import {
@@ -81,6 +82,7 @@ const RECEIVED_KEY = 'allowance.charge.received'
 const CHECKING_KEY = 'allowance.charge.checking'
 const NOT_SAVED_KEY = 'allowance.charge.notSaved'
 const PREPARE_FAILED_KEY = 'allowance.charge.prepareFailed'
+const NOT_OVER_KEY = 'store.retry'
 
 /**
  * T9, one charge on an allowance granted to this wallet. The amount is read in USDB base units, exactly;
@@ -101,6 +103,8 @@ export function AllowanceChargeScreen(): React.JSX.Element {
   const [gate, setGate] = useState<Gate>({ kind: 'checking' })
   const [step, setStep] = useState<Step>({ kind: 'idle', error: null })
   const [confirm, setConfirm] = useState<ConfirmRequest | null>(null)
+  // The last Start over did not go through, so the pair is as it was.
+  const [notOver, setNotOver] = useState(false)
   const alive = useRef(true)
   const checkSeq = useRef(0)
   const stepSeq = useRef(0)
@@ -143,11 +147,12 @@ export function AllowanceChargeScreen(): React.JSX.Element {
   // Each focus runs this wallet's resume, then reads the pair's record and the exit hold. A resume that
   // answers this pair while the screen says it is checking updates what it says. A resume with no answer
   // by the cap counts as none, so the record decides and a pair on disk stays in doubt; the call keeps
-  // running and the next focus reads its answer.
+  // running and the next focus reads its answer. `keep` leaves an ended pair's words and actions up while
+  // it is read again, which offers no Charge meanwhile.
   const check = useCallback(
-    function again(wallet: string) {
+    function again(wallet: string, keep = false) {
       const seq = ++checkSeq.current
-      setGate({ kind: 'checking' })
+      setGate(prev => (keep && (prev.kind === 'lapsed' || prev.kind === 'unreadable') ? prev : { kind: 'checking' }))
       const hold = exitHoldOnSend(sparkConnectedWalletId()).catch((): SendHold => 'unread')
       const resumed = answerWithin(
         resumeCharges(wallet).then(
@@ -206,6 +211,7 @@ export function AllowanceChargeScreen(): React.JSX.Element {
   useFocusEffect(
     useCallback(() => {
       let cancelled = false
+      setNotOver(false)
       getActiveWalletId().then(
         found => {
           if (cancelled) {
@@ -244,6 +250,34 @@ export function AllowanceChargeScreen(): React.JSX.Element {
     remaining: usdbFigure(remainingOf(view) ?? 0n),
   }
 
+  // Nothing charges on a lapsed or unreadable pair until it starts over, so its actions take Charge's place.
+  const ended = gate.kind === 'lapsed' || gate.kind === 'unreadable'
+  const endedLine =
+    gate.kind === 'lapsed'
+      ? t('allowance.received.lapsed', { amount: usdbFigure(gate.amount) })
+      : gate.kind === 'unreadable'
+        ? t('allowance.received.unreadable')
+        : null
+  // One notice at a time above the button. What holds Charge now wins over what the last attempt could not
+  // do, since that attempt charged nothing and its line may ask to try again while Charge cannot answer.
+  // An ended pair says why in the body, over the actions that take Charge's place, so the last attempt's
+  // line gives way to that too.
+  const holding =
+    gate.kind === 'held'
+      ? t(gate.hold === 'exit' ? 'allowance.charge.exitHeld' : 'emergencyExit.receiveHeldUnread')
+      : gate.kind === 'inDoubt'
+        ? t('allowance.received.inDoubt', { amount: usdbFigure(gate.amount) })
+        : null
+  const settledLine =
+    step.kind !== 'settled'
+      ? null
+      : step.verdict.key === RECEIVED_KEY
+        ? t(RECEIVED_KEY, { amount: usdbFigure(step.amount) })
+        : [t(step.verdict.key, errorArgs), step.verdict.clockKey && t(step.verdict.clockKey)].filter(Boolean).join(' ')
+  // A Notice and a title say nothing to a screen reader as they appear, unlike the errors here, which are
+  // an ErrorBox or a Field. A charge in flight answers on its own, so the gate behind it stays quiet.
+  useAnnounced(step.kind === 'charging' ? null : (settledLine ?? holding ?? endedLine))
+
   const charge = async (prepared: PreparedPull, wallet: string) => {
     if (busy.current) {
       return
@@ -270,6 +304,7 @@ export function AllowanceChargeScreen(): React.JSX.Element {
       return
     }
     busy.current = true
+    setNotOver(false)
     const wallet = walletId
     const seq = ++stepSeq.current
     setStep({ kind: 'preparing' })
@@ -327,8 +362,10 @@ export function AllowanceChargeScreen(): React.JSX.Element {
   const toHistory = () => navigation.navigate('Main', { screen: 'Tabs', params: { screen: 'History' } })
 
   // Start over takes the pair's record as it is on disk now, or sets aside a torn one, then goes back to
-  // the list, which reads the pair afresh.
-  const startOver = () =>
+  // the list, which reads the pair afresh. One that did not go through stays here, says so and reads the
+  // pair again.
+  const startOver = () => {
+    setNotOver(false)
     setConfirm({
       title: t('allowance.received.startOverTitle'),
       body: t('allowance.received.startOverBody'),
@@ -339,14 +376,20 @@ export function AllowanceChargeScreen(): React.JSX.Element {
           return
         }
         const what = await recordToStartOver(walletId, pairRef.current)
-        if (what !== null) {
-          await sparkStartChargeOver(walletId, what).catch(() => false)
+        const over =
+          what === 'gone' || (what !== 'unread' && (await sparkStartChargeOver(walletId, what).catch(() => false)))
+        if (!alive.current) {
+          return
         }
-        if (alive.current) {
+        if (over) {
           navigation.goBack()
+          return
         }
+        setNotOver(true)
+        check(walletId, true)
       },
     })
+  }
 
   const unit = (
     <Txt role="body" tone="muted">
@@ -388,6 +431,11 @@ export function AllowanceChargeScreen(): React.JSX.Element {
     const final = said !== null && (said.history || said.startOver)
     const footer = (
       <View style={styles.footer}>
+        {final && notOver && (
+          <FooterAnswer>
+            <ErrorBox message={t(NOT_OVER_KEY)} />
+          </FooterAnswer>
+        )}
         {said === null ? (
           <GradientButton label={t('allowance.charge.charging')} loading onPress={() => {}} />
         ) : final ? (
@@ -417,24 +465,16 @@ export function AllowanceChargeScreen(): React.JSX.Element {
   }
 
   const canCharge = gate.kind === 'open' && step.kind === 'idle' && units !== null && !overMax
-  // Nothing charges on a lapsed or unreadable pair until it starts over, so its actions take Charge's place.
-  const ended = gate.kind === 'lapsed' || gate.kind === 'unreadable'
-  // One notice at a time above the button. What holds Charge now wins over what the last attempt could not
-  // do, since that attempt charged nothing and its line may ask to try again while Charge cannot answer.
-  // An ended pair says why in the body, over the actions that take Charge's place, so the last attempt's
-  // line gives way to that too.
-  const holding =
-    gate.kind === 'held'
-      ? t(gate.hold === 'exit' ? 'allowance.charge.exitHeld' : 'emergencyExit.receiveHeldUnread')
-      : gate.kind === 'inDoubt'
-        ? t('allowance.received.inDoubt', { amount: usdbFigure(gate.amount) })
-        : null
   const failed =
     gate.kind === 'unresolved'
       ? t(PREPARE_FAILED_KEY)
-      : !ended && step.kind === 'idle' && step.error !== null
-        ? t(step.error, errorArgs)
-        : null
+      : ended
+        ? notOver
+          ? t(NOT_OVER_KEY)
+          : null
+        : step.kind === 'idle' && step.error !== null
+          ? t(step.error, errorArgs)
+          : null
   const fieldError =
     read !== null && 'error' in read
       ? t(read.error, { count: read.count })
@@ -476,14 +516,9 @@ export function AllowanceChargeScreen(): React.JSX.Element {
     >
       {title}
       <View style={styles.body}>
-        {gate.kind === 'lapsed' && (
-          <Notice>
-            <Txt role="body">{t('allowance.received.lapsed', { amount: usdbFigure(gate.amount) })}</Txt>
-          </Notice>
-        )}
-        {gate.kind === 'unreadable' && (
-          <Notice tone="danger">
-            <Txt role="body">{t('allowance.received.unreadable')}</Txt>
+        {endedLine !== null && (
+          <Notice tone={gate.kind === 'unreadable' ? 'danger' : undefined}>
+            <Txt role="body">{endedLine}</Txt>
           </Notice>
         )}
         {!ended && (
@@ -527,17 +562,17 @@ async function recordAfter(wallet: string, pair: PullPair): Promise<RecordAfterR
   }
 }
 
-// What Start over takes: the pair's record, a torn file set aside, or nothing when the record is gone or
-// the platform refused the read, which proves nothing about the file.
-async function recordToStartOver(wallet: string, pair: PullPair): Promise<PullRecord | 'torn' | null> {
+// What Start over takes: the pair's record, or a torn file set aside. A record already gone leaves nothing
+// to take, and a read the platform refused proves nothing about the file, so nothing is taken then either.
+async function recordToStartOver(wallet: string, pair: PullPair): Promise<PullRecord | 'torn' | 'gone' | 'unread'> {
   try {
     const read = await readPullInDoubt(wallet)
     if (read.kind === 'torn') {
       return 'torn'
     }
-    return read.records.find(r => samePair(r.response, pair)) ?? null
+    return read.records.find(r => samePair(r.response, pair)) ?? 'gone'
   } catch {
-    return null
+    return 'unread'
   }
 }
 
