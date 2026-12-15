@@ -9,7 +9,7 @@ import { Skeleton } from './Skeleton'
 import { ErrorBox } from './ErrorBox'
 import { Notice } from './Notice'
 import { GradientButton } from './GradientButton'
-import { space } from '../theme'
+import { radius, space, touch } from '../theme'
 import { makeStyles } from '../hooks/useTheme'
 import {
   ALLOWANCE_TOKEN,
@@ -189,7 +189,8 @@ export function AllowanceMoveSheet({ walletId, direction, onClose, onMoved, onHi
         </Txt>
         {!ended && (
           <Field
-            label={t('allowance.form.total')}
+            // No line above the box (Figma C7), so the input is named by the sheet's title.
+            accessibilityLabel={t(shown === 'add' ? 'allowance.move.addTitle' : 'allowance.move.backTitle')}
             value={typed}
             onChangeText={setTyped}
             keyboardType="decimal-pad"
@@ -216,10 +217,12 @@ export function AllowanceMoveSheet({ walletId, direction, onClose, onMoved, onHi
               </View>
             ) : null}
             {sheet.all !== null && !ended && (
-              <Touch onPress={() => setTyped(formatBaseUnitsExact(sheet.all ?? 0n, ALLOWANCE_TOKEN.decimals))} label={t('allowance.move.all')}>
-                <Txt role="bodyStrong" tone="accent">
-                  {t('allowance.move.all')}
-                </Txt>
+              <Touch
+                onPress={() => setTyped(formatBaseUnitsExact(sheet.all ?? 0n, ALLOWANCE_TOKEN.decimals))}
+                feedback="surface"
+                style={styles.chip}
+              >
+                <Txt role="label">{t('allowance.move.all')}</Txt>
               </Touch>
             )}
           </View>
@@ -257,9 +260,19 @@ export function AllowanceMoveSheet({ walletId, direction, onClose, onMoved, onHi
   )
 }
 
-const useStyles = makeStyles(() => ({
+const useStyles = makeStyles(colors => ({
   body: { gap: space.lg },
-  available: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md },
-  figure: { gap: space.xs },
+  available: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  figure: { flex: 1, gap: space.xs },
+  // A chip, as on Send: the label role on surfaceVariant at the button radius (Figma C7).
+  chip: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: touch.min,
+    paddingHorizontal: space.lg,
+    borderRadius: radius.md,
+    borderCurve: 'continuous',
+    backgroundColor: colors.surfaceVariant,
+  },
   actions: { gap: space.sm },
 }))

@@ -6,6 +6,7 @@ import { AllowanceMoveSheet } from '../src/components/AllowanceMoveSheet'
 import { Field } from '../src/components/Field'
 import { GradientButton } from '../src/components/GradientButton'
 import { Skeleton } from '../src/components/Skeleton'
+import { Txt } from '../src/components/Txt'
 import { UnderLock } from '../src/components/UnderLock'
 import {
   sparkAddToAllowance,
@@ -137,6 +138,18 @@ describe('T6 reads where the dollars come from', () => {
     ReactTestRenderer.act(() => pressText(tree, t('allowance.move.all')))
     expect(tree.root.findByType(Field).props.value).toBe('20.123456')
     expect(button(tree, 'allowance.move.back').props.disabled).toBe(false)
+  })
+
+  test('the amount box has no line above it and Tudo is a chip in the label role (Figma C7)', async () => {
+    const tree = await open('back')
+    const field = tree.root.findByType(Field)
+    expect(field.props.label).toBeUndefined()
+    expect(field.props.accessibilityLabel).toBe(t('allowance.move.backTitle'))
+    expect(texts(tree)).not.toContain(t('allowance.form.total'))
+    const all = tree.root.findAll(node => node.type === Txt && node.props.children === t('allowance.move.all'))
+    expect(all).toHaveLength(1)
+    expect(all[0].props.role).toBe('label')
+    expect(all[0].props.tone).toBeUndefined()
   })
 
   test("adding reads the wallet's own dollars", async () => {
