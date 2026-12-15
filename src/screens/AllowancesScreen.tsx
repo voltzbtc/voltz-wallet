@@ -154,7 +154,7 @@ export function AllowancesScreen(): React.JSX.Element {
 
   // A re-read told by a sync keeps the card as it is until its answer, since a discarded answer changes
   // nothing; only a retry the person asked for shows the skeleton meanwhile.
-  const readBalance = useCallback(function again(wallet: string, retry = false) {
+  const readBalance = useCallback(function again(wallet: string, retry = false, retried = 0) {
     const seq = ++balanceSeq.current
     if (retry) {
       setCard(STARTING)
@@ -163,10 +163,10 @@ export function AllowancesScreen(): React.JSX.Element {
       if (!alive.current || seq !== balanceSeq.current) {
         return
       }
-      const waits = answerWaitsForWallet(answer, wallet)
-      waiting.current.balance = waits === 'wait'
+      const waits = answerWaitsForWallet(answer, wallet, retried)
+      waiting.current.balance = waits === 'wait' || waits === 'later'
       if (waits === 'now') {
-        again(wallet)
+        again(wallet, false, retried + 1)
         return
       }
       // A read refused while the wallet connects keeps the card as it is.
@@ -191,7 +191,7 @@ export function AllowancesScreen(): React.JSX.Element {
   }, [])
 
   const readList = useCallback(
-    function again(wallet: string) {
+    function again(wallet: string, retried = 0) {
       const seq = ++listSeq.current
       setList(prev => (prev.phase === 'read' ? prev : { phase: 'loading' }))
       const startedAt = Date.now()
@@ -223,14 +223,14 @@ export function AllowancesScreen(): React.JSX.Element {
           if (!alive.current || seq !== listSeq.current) {
             return
           }
-          const waits = waitsForWallet(err, wallet)
-          waiting.current.list = waits === 'wait'
+          const waits = waitsForWallet(err, wallet, retried)
+          waiting.current.list = waits === 'wait' || waits === 'later'
           if (waits === 'now') {
-            again(wallet)
+            again(wallet, retried + 1)
             return
           }
           // A list refused while the wallet connects keeps its skeleton, and a discarded one changes nothing.
-          if (waits === 'wait' || isDiscardedRead(err)) {
+          if (waits === 'wait' || (waits === 'no' && isDiscardedRead(err))) {
             return
           }
           const key = allowanceErrorKey('read', err) === 'allowance.err.notEnabled' ? 'allowance.err.notEnabled' : null

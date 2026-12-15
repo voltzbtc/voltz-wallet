@@ -20,7 +20,6 @@ import {
   sparkListGrantedToMe,
   sparkStartChargeOver,
   sparkSyncState,
-  sparkSyncWaitLeftMs,
 } from '../wallet/spark'
 import {
   maxThisCharge,
@@ -35,7 +34,7 @@ import { noteReceivedList, readAllowanceStore } from '../wallet/allowanceStore'
 import { readPullInDoubt, samePair, type PullPair, type PullRecord } from '../wallet/pullInDoubt'
 import { resumeCharges, takeSettledCharges, type SettledCharge } from '../wallet/chargeResume'
 import { exitHoldOnSend, type SendHold } from '../wallet/exitHold'
-import { isDiscardedRead, onWalletReady, waitsForWallet } from '../wallet/allowanceRead'
+import { answeredBeforeSync, isDiscardedRead, onWalletReady, waitsForWallet } from '../wallet/allowanceRead'
 import { answerWithin } from '../wallet/answerWithin'
 import { readBootClock } from '../wallet/relock'
 import { formatDate } from '../wallet/history'
@@ -116,7 +115,7 @@ export function ReceivedAllowances({ walletId, onCharge, onHistory }: Props): Re
   }, [])
 
   const readList = useCallback(
-    function again() {
+    function again(retried = 0) {
       const seq = ++listSeq.current
       const startedAt = Date.now()
       const underSync = sparkSyncState() === 'synced'
@@ -135,13 +134,18 @@ export function ReceivedAllowances({ walletId, onCharge, onHistory }: Props): Re
             noteReceivedList(walletId, answer, startedAt).catch(() => {})
             return
           }
-          // Read before the first sync, an empty list says nothing yet: it waits for the sync, or past the
-          // wait shows as not read.
+          // Read before the sync, a list may miss what the sync brings, so the first Synced reads it again. An
+          // empty one says nothing yet: it keeps the skeleton while the wait runs, or past it shows as not read.
+          const waits = underSync ? 'no' : answeredBeforeSync(answer.allowances.length === 0, retried)
+          waiting.current = waits === 'wait' || waits === 'later'
+          if (waits === 'now') {
+            again(retried + 1)
+            return
+          }
+          if (waits === 'wait') {
+            return
+          }
           if (answer.allowances.length === 0) {
-            if (!underSync && sparkSyncWaitLeftMs() > 0) {
-              waiting.current = true
-              return
-            }
             fallBack()
             return
           }
@@ -151,13 +155,13 @@ export function ReceivedAllowances({ walletId, onCharge, onHistory }: Props): Re
           if (!alive.current || seq !== listSeq.current) {
             return
           }
-          const waits = waitsForWallet(err, walletId)
-          waiting.current = waits === 'wait'
+          const waits = waitsForWallet(err, walletId, retried)
+          waiting.current = waits === 'wait' || waits === 'later'
           if (waits === 'now') {
-            again()
+            again(retried + 1)
             return
           }
-          if (waits === 'wait' || isDiscardedRead(err)) {
+          if (waits === 'wait' || (waits === 'no' && isDiscardedRead(err))) {
             return
           }
           fallBack()

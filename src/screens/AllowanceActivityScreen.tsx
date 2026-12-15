@@ -47,16 +47,16 @@ export function AllowanceActivityScreen(): React.JSX.Element {
   // A read refused while the wallet was still connecting, made again once it can answer.
   const waiting = useRef(false)
 
-  const read = useCallback(function again(wallet: string) {
+  const read = useCallback(function again(wallet: string, retried = 0) {
     const mine = ++seq.current
     sparkAllowanceActivity(wallet).then(answer => {
       if (!alive.current || mine !== seq.current) {
         return
       }
-      const waits = answerWaitsForWallet(answer, wallet)
-      waiting.current = waits === 'wait'
+      const waits = answerWaitsForWallet(answer, wallet, retried)
+      waiting.current = waits === 'wait' || waits === 'later'
       if (waits === 'now') {
-        again(wallet)
+        again(wallet, retried + 1)
         return
       }
       if (waits === 'wait' || answer.kind === 'discarded') {

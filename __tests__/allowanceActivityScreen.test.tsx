@@ -8,6 +8,8 @@ import { sparkAllowanceActivity } from '../src/wallet/spark'
 import { palettes } from '../src/theme'
 import type { AllowanceActivity, AllowanceActivityRow } from '../src/wallet/allowance'
 import { settle, texts, USDB } from './support/allowanceScreens'
+import { AllowanceNotReady } from '../src/wallet/errors'
+import { NOW_RETRIES } from '../src/wallet/allowanceRead'
 
 // T7's rows (R-I2). Only a completed payment shows an amount as money that moved: a pending one says
 // Pending with its amount muted and unsigned, and a failed one says Failed with its amount unsigned, in
@@ -35,6 +37,8 @@ jest.mock('@react-navigation/native', () => {
   }
 })
 
+// The module object the screen reads, which a namespace import would copy.
+const spark = jest.requireMock('../src/wallet/spark') as typeof import('../src/wallet/spark')
 const colors = palettes.dark
 const SYNCED: AllowanceActivity['sync'] = { state: 'synced', lastSyncedAt: 1 }
 
@@ -126,5 +130,21 @@ describe('a T7 row shows money that moved only when its payment completed (R-I2)
     expect(out?.color).toBe(colors.text)
     expect(out?.textDecorationLine).toBeUndefined()
     expect(captions(rendered)[0]).not.toContain(' · ')
+  })
+})
+
+// F5 r1 item 124: a refusal that keeps answering the same while the sync reads as done never spins.
+describe('an activity read refused again and again for the connected wallet', () => {
+  afterEach(() => {
+    jest.restoreAllMocks()
+  })
+
+  test('is made again only so many times in a row, then says recent activity may be missing', async () => {
+    jest.spyOn(spark, 'sparkConnectedWalletId').mockReturnValue('wallet-a')
+    jest.spyOn(spark, 'sparkSyncState').mockReturnValue('synced')
+    jest.mocked(sparkAllowanceActivity).mockResolvedValue({ kind: 'failed', cause: new AllowanceNotReady('mainNotSynced') })
+    const rendered = await render()
+    expect(sparkAllowanceActivity).toHaveBeenCalledTimes(1 + NOW_RETRIES)
+    expect(texts(rendered)).toContain('Recent activity may be missing.')
   })
 })

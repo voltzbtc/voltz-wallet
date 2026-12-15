@@ -21,6 +21,8 @@ import {
 import * as allowanceStore from '../src/wallet/allowanceStore'
 import { exitHoldOnSigner } from '../src/wallet/exitHold'
 import { GradientButton } from '../src/components/GradientButton'
+import { WalletNotConnected } from '../src/wallet/errors'
+import { NOW_RETRIES } from '../src/wallet/allowanceRead'
 import type { AllowanceSync } from '../src/wallet/spark'
 import type { AllowanceBalance, AllowanceView } from '../src/wallet/allowance'
 import { pressText, settle, texts, USDB, viewOf } from './support/allowanceScreens'
@@ -59,6 +61,8 @@ jest.mock('@react-navigation/native', () => {
   }
 })
 
+// The module object the screens read, which a namespace import would copy.
+const spark = jest.requireMock('../src/wallet/spark') as typeof import('../src/wallet/spark')
 const list = jest.mocked(sparkListGranted)
 const balance = jest.mocked(sparkAllowanceBalance)
 
@@ -311,6 +315,37 @@ describe('the list', () => {
     granted = []
     const tree = await open()
     expect(texts(tree)).toContain('No authorizations yet.')
+  })
+})
+
+// F5 r1 item 124: a refusal that keeps naming the connected wallet as not connected never spins.
+describe('a read refused again and again for the connected wallet', () => {
+  const stillNotConnected = new WalletNotConnected('wallet-a')
+
+  beforeEach(() => {
+    jest.spyOn(spark, 'sparkConnectedWalletId').mockReturnValue('wallet-a')
+  })
+
+  afterEach(() => {
+    jest.restoreAllMocks()
+  })
+
+  test('the list is made again only so many times in a row, then says it could not be read', async () => {
+    await seenIntro()
+    list.mockRejectedValue(stillNotConnected)
+    const tree = await open()
+    expect(list).toHaveBeenCalledTimes(1 + NOW_RETRIES)
+    expect(texts(tree)).toContain(NOT_READ)
+  })
+
+  test('the received list is made again only so many times in a row, then says it could not be read', async () => {
+    await seenIntro()
+    const toMe = jest.spyOn(spark, 'sparkListGrantedToMe').mockRejectedValue(stillNotConnected)
+    const tree = await open()
+    ReactTestRenderer.act(() => pressText(tree, 'Authorized you'))
+    await settle()
+    expect(toMe).toHaveBeenCalledTimes(1 + NOW_RETRIES)
+    expect(texts(tree)).toContain(NOT_READ)
   })
 })
 

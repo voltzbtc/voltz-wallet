@@ -7,15 +7,16 @@ import { AllowancesScreen } from '../src/screens/AllowancesScreen'
 import { AllowanceActivityScreen } from '../src/screens/AllowanceActivityScreen'
 import * as store from '../src/wallet/allowanceStore'
 import { ALLOWANCE_TOKEN } from '../src/wallet/allowance'
-import { connectActiveSpark } from '../src/wallet/spark'
+import { SYNC_WAIT_MS, connectActiveSpark } from '../src/wallet/spark'
 import { setSession } from '../src/wallet/session'
 import { getActiveWalletId } from '../src/wallet/walletRegistry'
 import { installKeychainStore } from './support/keychainStore'
-import { texts } from './support/allowanceScreens'
+import { pressText, texts } from './support/allowanceScreens'
 import {
   ACCOUNT2_ADDRESS,
   EXPIRY,
   ID2,
+  MAIN_ADDRESS,
   SPENDER,
   account,
   builtInstances,
@@ -85,6 +86,8 @@ type Listener = { onEvent: (event: { tag: SdkEvent_Tags }) => Promise<void> }
 
 const W = 'w_one'
 const LIST_FAILED = "Couldn't read your authorizations right now."
+const notUpdated = (r: ReactTestRenderer.ReactTestRenderer): boolean =>
+  texts(r).some(text => text.startsWith('Not updated.'))
 const hasRow = (r: ReactTestRenderer.ReactTestRenderer): boolean =>
   texts(r).some(text => text.startsWith('Up to 5.00 USDB in total'))
 
@@ -103,6 +106,17 @@ function granted() {
     revokedAt: undefined,
     status: TokenAllowanceStatus.Active,
   }
+}
+
+// An allowance a payer granted this wallet, which the received tab lists from the main account.
+function toMe() {
+  return { ...granted(), id: 'to-me-1', ownerAddress: SPENDER, spenderAddress: MAIN_ADDRESS }
+}
+
+// The clock moves past the wait for the first sync, as a device offline for longer does.
+function pastSyncWait(): void {
+  const at = Date.now() + SYNC_WAIT_MS + 1_000
+  jest.spyOn(Date, 'now').mockReturnValue(at)
 }
 
 function infoOf(usdb: bigint) {
@@ -203,11 +217,55 @@ test('T2 opened while the wallet connects keeps its skeletons, then shows the li
   expect(texts(r)).not.toContain(LIST_FAILED)
 })
 
+// F3 r2 item 110: past the wait the list shows as not read, and a sync that comes later still reads it.
+test('T2 past the sync wait shows the list as not read, then reads it on the sync that comes later', async () => {
+  const listener = await connectW()
+  const r = await render(<AllowancesScreen />)
+  expect(texts(r)).not.toContain(LIST_FAILED)
+
+  pastSyncWait()
+  await ReactTestRenderer.act(async () => {
+    navigation.__refocus()
+  })
+  await settle()
+  expect(texts(r)).toContain(LIST_FAILED)
+  expect(hasRow(r)).toBe(false)
+
+  await hears(listener)
+  expect(hasRow(r)).toBe(true)
+  expect(texts(r)).not.toContain(LIST_FAILED)
+})
+
+// F5 r1 item 127: a received list read before the first sync may miss what the sync brings.
+test('the received tab read before the first sync shows as not current, then reads again on the sync', async () => {
+  const listener = await connectW()
+  main.listTokenAllowances.mockResolvedValue({ allowances: [toMe()] })
+  const r = await render(<AllowancesScreen />)
+  ReactTestRenderer.act(() => pressText(r, 'Authorized you'))
+  await settle()
+  expect(notUpdated(r)).toBe(true)
+
+  await hears(listener)
+  expect(notUpdated(r)).toBe(false)
+})
+
 test('T7 opened while the wallet connects keeps its skeleton, then shows the activity once it syncs', async () => {
   const r = await render(<AllowanceActivityScreen />)
   const listener = await connectW()
   await settle()
   expect(texts(r)).not.toContain('Recent activity may be missing.')
+  await hears(listener)
+  await account2Synced()
+  expect(texts(r)).toContain('No activity yet.')
+})
+
+// F3 r2 item 110: the activity read past the wait shows as missing, and the sync that comes later reads it.
+test('T7 past the sync wait shows the activity as missing, then reads it on the sync that comes later', async () => {
+  const listener = await connectW()
+  pastSyncWait()
+  const r = await render(<AllowanceActivityScreen />)
+  expect(texts(r)).toContain('Recent activity may be missing.')
+
   await hears(listener)
   await account2Synced()
   expect(texts(r)).toContain('No activity yet.')
