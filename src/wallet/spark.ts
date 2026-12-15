@@ -1688,6 +1688,7 @@ function allowanceView(allowance: TokenAllowance): AllowanceView {
     maxTotal: limitOf(allowance.maxTotal),
     spentAmount: allowance.spentAmount,
     expiryTime: allowance.expiryTime,
+    createdAt: allowance.createdAt,
     status: ALLOWANCE_STATUS[allowance.status],
   }
 }
@@ -2106,6 +2107,31 @@ export function sparkRevokesInFlight(walletId: string): ReadonlyMap<string, Prom
 // reads the other account's Spark address and pays it only when it carries the key derived from the
 // words for that account. A token transfer has no idempotency key (P17), so a leg is never retried here.
 
+// A wallet whose Add or Move between its two accounts is still out, kept until the SDK's send settles,
+// however long after a screen's wait gave up on it, so neither T4 nor T6 sends a second leg beside it.
+const transfersInFlight = new Set<string>()
+
+/** What an Add or Move rejects with while another of the same wallet is still out. Nothing was sent. */
+export class AllowanceTransferBusy extends Error {
+  constructor() {
+    super('allowance transfer refused: another one of this wallet is still out')
+    this.name = 'AllowanceTransferBusy'
+  }
+}
+
+// Taken before the first await, so two calls in one tick cannot both pass.
+async function oneTransferAtATime<T>(walletId: string, work: () => Promise<T>): Promise<T> {
+  if (transfersInFlight.has(walletId)) {
+    throw new AllowanceTransferBusy()
+  }
+  transfersInFlight.add(walletId)
+  try {
+    return await work()
+  } finally {
+    transfersInFlight.delete(walletId)
+  }
+}
+
 function refuseTransferUnits(baseUnits: bigint): void {
   if (typeof baseUnits !== 'bigint' || baseUnits <= 0n) {
     throw new AllowanceRefused('allowance.form.err.zero')
@@ -2159,15 +2185,16 @@ function tokenTxHash(payment: Payment): string | undefined {
  * Moves `baseUnits` of the wallet's USDB from its main account to its own account 2, which pays every
  * charge it authorized. Refused before anything is sent when the wallet is not the connected one
  * (WalletNotConnected), its exit is alive or its plan unreadable (SpendHeldByExit), private mode cannot
- * be turned off on account 2 now (AllowanceNotReady), or account 2's address does not carry its proven
- * key (AllowanceIdentityMismatch). The money stays the wallet's, so the street protection neither asks
+ * be turned off on account 2 now (AllowanceNotReady), account 2's address does not carry its proven
+ * key (AllowanceIdentityMismatch), or another Add or Move of the wallet is still out
+ * (AllowanceTransferBusy). The money stays the wallet's, so the street protection neither asks
  * nor notes it: once the send answered, allowanceLegs keeps it out of the history's sum, and an Add the
  * file does not hold counts. A send that did not answer rejects with AllowanceTransferUnknown.
  */
 export async function sparkAddToAllowance(walletId: string, baseUnits: bigint): Promise<SparkSendStatus> {
   requireConnected(walletId)
   refuseTransferUnits(baseUnits)
-  return sending(async () => {
+  return oneTransferAtATime(walletId, () => sending(async () => {
     // Before account 2 opens, so a held Add writes no private mode and reads no address.
     const hold = await exitHoldOnSigner(walletId)
     if (hold !== 'none') {
@@ -2207,21 +2234,21 @@ export async function sparkAddToAllowance(walletId: string, baseUnits: bigint): 
       notePendingSend(walletId, payment.id).catch(() => undefined)
     }
     return toSendStatus(payment.status)
-  })
+  }))
 }
 
 /**
  * Moves `baseUnits` of USDB from account 2 back to the wallet's main account, signed on account 2.
  * Refused before anything is sent when the wallet is not the connected one (WalletNotConnected), its
- * exit is alive or its plan unreadable, which holds every receive into it (ReceiveHeldByExit), or the
- * main account's address does not carry account 1's key of these words (AllowanceIdentityMismatch).
- * Nothing leaves the main account, so the street protection has nothing to count. A send that did not
+ * exit is alive or its plan unreadable, which holds every receive into it (ReceiveHeldByExit), the
+ * main account's address does not carry account 1's key of these words (AllowanceIdentityMismatch), or
+ * another Add or Move of the wallet is still out (AllowanceTransferBusy). Nothing leaves the main account, so the street protection has nothing to count. A send that did not
  * answer rejects with AllowanceTransferUnknown.
  */
 export async function sparkMoveFromAllowance(walletId: string, baseUnits: bigint): Promise<SparkSendStatus> {
   requireConnected(walletId)
   refuseTransferUnits(baseUnits)
-  return sending(async () => {
+  return oneTransferAtATime(walletId, () => sending(async () => {
     // Before account 2 opens, as every receive into a held wallet waits.
     const hold = await exitHoldOnSigner(walletId)
     if (hold !== 'none') {
@@ -2255,7 +2282,7 @@ export async function sparkMoveFromAllowance(walletId: string, baseUnits: bigint
     } catch (cause) {
       throw new AllowanceTransferUnknown('move', cause)
     }
-  })
+  }))
 }
 
 // --- Authorized charges, the charging side (account 1 receives every charge it makes) ---
@@ -2449,7 +2476,12 @@ async function pullOnRecord(
   call: PullCall,
   reaching: () => void = () => {},
 ): Promise<PullOutcome> {
-  const sdk = await receiverFreeOfExit()
+  // A connection gone or replaced before the call charged nothing, so it refuses as one, by its type,
+  // and the charge screen never reads it as a record that could not be saved.
+  requireConnected(walletId)
+  const sdk = await receiverFreeOfExit().catch((cause: unknown) => {
+    throw cause instanceof ReceiveHeldByExit ? cause : new WalletNotConnected(walletId)
+  })
   requireConnected(walletId)
   let answer: PullAnswer
   try {

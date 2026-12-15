@@ -11,6 +11,8 @@ import {
   PULL_RETRY_SAFE_SEC,
   CANCEL_REREADS,
   ALLOWANCE_TOKEN,
+  canonicalAddress,
+  partyOf,
   DEFAULT_VALIDITY,
   VOLTZ_SPARK_ADDRESSES,
   __setAllowancesLiveForTests,
@@ -300,6 +302,41 @@ describe('the form', () => {
     ['year1', 365],
   ] as const)('%s ends %p days from now, in Unix seconds', (chip, days) => {
     expect(expiryFor(chip, NOW_MS + 999)).toBe(BigInt(NOW_MS / 1000 + days * 86_400))
+  })
+})
+
+describe('the spender goes out in the spelling the SDK returns (item 35)', () => {
+  // Measured on 0.29.0 (15/12): create and list answer every spelling below with the lowercase spark1 form.
+  const SPELLINGS = [
+    ['upper case', OTHER.toUpperCase()],
+    ['the legacy prefix', addressOf(OTHER_KEY, 'sp')],
+    ['the legacy prefix in upper case', addressOf(OTHER_KEY, 'sp').toUpperCase()],
+    ['spaces around it', `  ${OTHER}\n`],
+  ] as const
+
+  test.each(SPELLINGS)('%s becomes the lowercase spark1 address of the same key', (_, spelling) => {
+    expect(canonicalAddress(spelling)).toBe(OTHER)
+    expect(partyOf(canonicalAddress(spelling))).toBe(OTHER_KEY)
+  })
+
+  test.each(SPELLINGS)('a draft typed with %s carries the canonical spelling', (_, spelling) => {
+    const read = readAllowanceForm(
+      { who: spelling, name: '', total: '1', perCharge: null, chip: DEFAULT_VALIDITY },
+      OWN,
+      NOW_MS,
+    )
+    expect((read as { draft: { spenderAddress: string } }).draft.spenderAddress).toBe(OTHER)
+  })
+
+  test('the canonical spelling stays as it is', () => {
+    expect(canonicalAddress(OTHER)).toBe(OTHER)
+    expect(OTHER.startsWith('spark1')).toBe(true)
+  })
+
+  test('an invoice and text that is no Spark address come back trimmed and unchanged', () => {
+    const invoice = addressOf(OTHER_KEY, 'SP', [0x12, 0x00])
+    expect(canonicalAddress(` ${invoice} `)).toBe(invoice)
+    expect(canonicalAddress(' bc1qnotspark ')).toBe('bc1qnotspark')
   })
 })
 

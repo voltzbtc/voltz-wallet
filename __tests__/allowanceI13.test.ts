@@ -37,12 +37,13 @@ import {
   stopAllowances,
 } from './support/allowanceFixtures'
 
-// I13 cases 5 and 7 through the real spark functions over the SDK mock. In case 7 account 2's build never
-// answers, and a conversion and a token batch still go out and answer as they do with no account 2. In
-// case 5 an Add or a Move runs through sparkAddToAllowance and sparkMoveFromAllowance, and Home paints in
-// every frame what the control with no account 2 paints for account 1 in the same state, the figure
-// falling by the debit and rising by the credit under the same label; the Home that opens after the app
-// closed with an Add in flight is the control too.
+// I13 cases 5 and 7 through the real spark functions over the SDK mock. Case 7 here is its conversion and
+// its token batch, which go out and answer with account 2's build never answering as they do with no
+// account 2; the rest of case 7 (send, receive, charge, revoke, boot and switch) is in
+// allowanceHome.test.tsx. In case 5 an Add or a Move runs through sparkAddToAllowance and
+// sparkMoveFromAllowance, and Home paints in every frame what the control with no account 2 paints for
+// account 1 in the same state, the figure falling by the debit and rising by the credit under the same
+// label; the Home that opens after the app closed with an Add in flight is the control too.
 
 jest.mock('../src/config', () => ({
   ...jest.requireActual('../src/config'),

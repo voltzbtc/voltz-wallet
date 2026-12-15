@@ -251,6 +251,7 @@ describe('T6 answers', () => {
     expect(add).not.toHaveBeenCalled()
     expect(texts(tree)).toContain(t('allowance.move.backDone', { amount: figure(USDB(5)) }))
     expect(onMoved).toHaveBeenCalledTimes(1)
+    expect(button(tree, 'common.close').props.variant).toBe('primary')
     ReactTestRenderer.act(() => button(tree, 'common.close').props.onPress())
     expect(onClose).toHaveBeenCalled()
   })
@@ -265,7 +266,7 @@ describe('T6 answers', () => {
     expect(texts(tree)).not.toContain(t('allowance.move.addedDone', { amount: figure(USDB(5)) }))
     expect(button(tree, 'allowance.move.add')).toBeUndefined()
     expect(button(tree, 'batch.seeHistory')).toBeUndefined()
-    expect(button(tree, 'common.close')).toBeDefined()
+    expect(button(tree, 'common.close')?.props.variant).toBe('secondary')
   })
 
   test.each([
@@ -319,7 +320,8 @@ describe('T6 answers', () => {
     ['back', 'allowance.move.back'],
   ] as const)('a %s that never answers ends as unknown with History once the wait passes, never sent again', async (direction, key) => {
     const send = direction === 'add' ? add : back
-    send.mockReturnValue(new Promise(() => {}))
+    let finish: (status: 'complete') => void = () => {}
+    send.mockReturnValue(new Promise(resolve => (finish = resolve)))
     const tree = await open(direction)
     type(tree, '5')
     await press(tree, key)
@@ -330,6 +332,23 @@ describe('T6 answers', () => {
     expect(button(tree, 'batch.seeHistory')).toBeDefined()
     await settle(60_000)
     expect(send).toHaveBeenCalledTimes(1)
+
+    // The send itself is still out, so a sheet opened again says unknown and offers no new move.
+    ReactTestRenderer.act(() => tree.unmount())
+    const again = await open(direction)
+    expect(texts(again)).toContain(t('allowance.move.unknown'))
+    expect(button(again, key)).toBeUndefined()
+    expect(send).toHaveBeenCalledTimes(1)
+
+    // Once it settles, the wallet's next move is free.
+    await ReactTestRenderer.act(async () => finish('complete'))
+    await settle()
+    ReactTestRenderer.act(() => again.unmount())
+    const fresh = await open(direction)
+    type(fresh, '5')
+    await press(fresh, key)
+    expect(send).toHaveBeenCalledTimes(2)
+    ReactTestRenderer.act(() => fresh.unmount())
   })
 
   test('a refusal before the send says nothing moved, and the button can go again', async () => {

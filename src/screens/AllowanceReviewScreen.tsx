@@ -12,6 +12,7 @@ import { Skeleton } from '../components/Skeleton'
 import { Txt } from '../components/Txt'
 import { ErrorBox } from '../components/ErrorBox'
 import { Notice } from '../components/Notice'
+import { ChunkedAddress } from '../components/ChunkedAddress'
 import { GradientButton } from '../components/GradientButton'
 import { TabIcon } from '../components/TabIcon'
 import { dividerBottom, space } from '../theme'
@@ -41,11 +42,13 @@ import {
   type ReviewRun,
 } from '../wallet/allowance'
 import { draftFromParam, usdbFigure, viewToParam } from '../wallet/allowanceFormat'
+import { onWalletReady } from '../wallet/allowanceRead'
 import { setAllowanceName } from '../wallet/allowanceStore'
 import { formatDate } from '../wallet/history'
 import { deviceDateTimePrefs } from '../wallet/deviceLocale'
 import {
   ALLOWANCE_SYNC_WAIT_MS,
+  requireConnected,
   sparkAddToAllowance,
   sparkAllowanceBalance,
   sparkCreateAllowance,
@@ -78,6 +81,16 @@ function within<T>(promise: Promise<T>): Promise<{ value: T } | { error: unknown
   })
 }
 
+// The main account's USDB, where a top-up comes from, read only while `walletId` is the connected wallet
+// at both ends of the read, so a switch never offers a gap from another wallet's dollars (I22).
+async function mainOf(walletId: string): Promise<MoveSource> {
+  requireConnected(walletId)
+  const info = await sparkGetWalletInfo()
+  requireConnected(walletId)
+  const held = info.tokens.find(token => token.identifier === ALLOWANCE_TOKEN.identifier)
+  return { units: BigInt(held?.balanceBaseUnits ?? 0), sync: info.sync }
+}
+
 // The granted list as createdBy takes it, or null when it failed or never answered.
 async function listed(walletId: string): Promise<ListedAllowances | null> {
   const read = await within(sparkListGranted(walletId))
@@ -101,10 +114,15 @@ export function AllowanceReviewScreen(): React.JSX.Element {
   const [balance, setBalance] = useState<Account2Answer<AllowanceBalance> | 'inFlight'>('inFlight')
   // The main account's USDB, where a top-up comes from.
   const [main, setMain] = useState<MoveSource>('inFlight')
+  const mainRef = useRef<MoveSource>('inFlight')
+  const mainSeq = useRef(0)
   const [topUpOn, setTopUpOn] = useState(true)
   const [run, setRun] = useState<ReviewRun>({ step: 'idle' })
   const [streetRefused, setStreetRefused] = useState(false)
   const runRef = useRef<ReviewRun>({ step: 'idle' })
+  // When the read that brought the created view started, the create's send or the list re-read that found
+  // it, so T5 dates those figures rather than calling them never read when its own first read fails.
+  const createdReadAt = useRef<number | null>(null)
   const busy = useRef(false)
   const alive = useRef(true)
   const streetBiometry = useStreetBiometry()
@@ -114,6 +132,20 @@ export function AllowanceReviewScreen(): React.JSX.Element {
     if (alive.current) {
       setRun(next)
     }
+  }, [])
+
+  // Capped like the other reads, so a main account that never answers stops holding Autorizar and the
+  // create goes alone. Only the latest read may answer.
+  const readMain = useCallback((wallet: string) => {
+    const mine = ++mainSeq.current
+    within(mainOf(wallet)).then(read => {
+      if (!alive.current || mine !== mainSeq.current) {
+        return
+      }
+      const next: MoveSource = read !== null && 'value' in read ? read.value : 'failed'
+      mainRef.current = next
+      setMain(next)
+    })
   }, [])
 
   useEffect(() => {
@@ -132,19 +164,7 @@ export function AllowanceReviewScreen(): React.JSX.Element {
             setBalance(answer)
           }
         })
-        sparkGetWalletInfo().then(
-          info => {
-            const held = info.tokens.find(token => token.identifier === ALLOWANCE_TOKEN.identifier)
-            if (alive.current) {
-              setMain({ units: BigInt(held?.balanceBaseUnits ?? 0), sync: info.sync })
-            }
-          },
-          () => {
-            if (alive.current) {
-              setMain('failed')
-            }
-          },
-        )
+        readMain(wallet)
       },
       (cause: unknown) => {
         if (alive.current) {
@@ -156,7 +176,22 @@ export function AllowanceReviewScreen(): React.JSX.Element {
     return () => {
       alive.current = false
     }
-  }, [move])
+  }, [move, readMain])
+
+  // A main account read before its first sync, or one that failed, is read again when the wallet can
+  // answer, so the top-up is not hidden for the whole screen. A re-read keeps the figure on screen until
+  // it answers.
+  useEffect(() => {
+    if (walletId === null) {
+      return
+    }
+    return onWalletReady(() => {
+      const current = mainRef.current
+      if (current === 'failed' || (current !== 'inFlight' && current.sync !== 'synced')) {
+        readMain(walletId)
+      }
+    })
+  }, [walletId, readMain])
 
   const streetCheck = useCallback(
     () => (walletId === null ? Promise.reject(new Error('no wallet')) : sparkStreetCheckAllowance(walletId, draft)),
@@ -178,7 +213,6 @@ export function AllowanceReviewScreen(): React.JSX.Element {
     }
     busy.current = true
     setStreetRefused(false)
-    const prior = runRef.current
     move(started)
     try {
       // The list before the create, so an unknown create can be told from an allowance that was there. It
@@ -200,6 +234,7 @@ export function AllowanceReviewScreen(): React.JSX.Element {
         setStreetRefused(true)
         return
       }
+      const sentAt = Date.now()
       const created = await within(sparkCreateAllowance(walletId, draft, ...street))
       const answer: CreateAnswer =
         created === null
@@ -208,13 +243,20 @@ export function AllowanceReviewScreen(): React.JSX.Element {
             ? { outcome: 'resolved', view: created.value }
             : { outcome: 'rejected', cause: created.error }
       let next = afterCreate(runRef.current, answer)
+      if (answer.outcome === 'resolved') {
+        createdReadAt.current = sentAt
+      }
       move(next)
       for (let reread = 0; next.step === 'checking' && reread < CREATE_REREADS; reread += 1) {
         if (reread > 0) {
           await wait(CREATE_REREAD_SPACING_MS)
         }
+        const readAt = Date.now()
         const after = await listed(walletId)
         next = afterReread(next, createdBy(draft, before, after))
+        if (next.step === 'done') {
+          createdReadAt.current = readAt
+        }
         move(next)
       }
       if (next.step === 'toppingUp') {
@@ -228,10 +270,11 @@ export function AllowanceReviewScreen(): React.JSX.Element {
         await setAllowanceName(walletId, next.created.id, draft.name).catch(() => {})
       }
     } finally {
-      // A press that ends before the create, refused at the street ask or failed there, leaves the run as
-      // it was, so Autorizar can go again.
+      // A press that ends before the create, refused at the street ask or failed there, goes back to idle
+      // so Autorizar can go again. Idle rather than the run before the press, since a refusal that press
+      // replaced would otherwise show again under the new one.
       if (runRef.current === started) {
-        move(prior)
+        move({ step: 'idle' })
       }
       busy.current = false
     }
@@ -253,7 +296,10 @@ export function AllowanceReviewScreen(): React.JSX.Element {
             label={t('allowance.review.seeIt')}
             onPress={() => {
               navigation.popTo('Allowances')
-              navigation.navigate('AllowanceDetail', { view: viewToParam(created) })
+              navigation.navigate('AllowanceDetail', {
+                view: viewToParam(created),
+                readAt: createdReadAt.current ?? undefined,
+              })
             }}
           />
         }
@@ -299,15 +345,15 @@ export function AllowanceReviewScreen(): React.JSX.Element {
       <View style={styles.body}>
         <Card padding="none" style={styles.rows}>
           <FigureRow label={t('allowance.review.who')} style={[styles.line, styles.divider]}>
-            <View style={styles.who}>
-              <Txt role="bodyStrong">{name}</Txt>
-              {draft.name.length > 0 && (
-                <Txt role="caption" tone="muted">
-                  {shortAddress(draft.spenderAddress)}
-                </Txt>
-              )}
-            </View>
+            <Txt role="bodyStrong">{name}</Txt>
           </FigureRow>
+          {/* A named payee shows its address on a row of its own (Figma B4); an unnamed one is already
+              named by its address above. */}
+          {draft.name.length > 0 && (
+            <View style={[styles.line, styles.divider]}>
+              <ChunkedAddress value={draft.spenderAddress} chunked={false} />
+            </View>
+          )}
           <FigureRow label={t('allowance.form.total')} style={[styles.line, styles.divider]}>
             <Txt role="bodyStrong">{usdbFigure(draft.maxTotal)}</Txt>
           </FigureRow>
@@ -321,13 +367,15 @@ export function AllowanceReviewScreen(): React.JSX.Element {
             <Txt role="bodyStrong">{t('allowance.balance.title')}</Txt>
           </FigureRow>
         </Card>
-        <Txt role="body">
-          {t(reviewLineKey(draft), {
-            name,
-            total: usdbFigure(draft.maxTotal),
-            per: usdbFigure(draft.maxPerPayment),
-          })}
-        </Txt>
+        <Notice tone="warning">
+          <Txt role="caption">
+            {t(reviewLineKey(draft), {
+              name,
+              total: usdbFigure(draft.maxTotal),
+              per: usdbFigure(draft.maxPerPayment),
+            })}
+          </Txt>
+        </Notice>
         {offer.kind === 'loading' && (
           <Card style={styles.topUp}>
             <Skeleton width="80%" height={16} />
@@ -378,7 +426,6 @@ const useStyles = makeStyles(colors => ({
   rows: { paddingHorizontal: space.md },
   line: { paddingVertical: space.md },
   divider: dividerBottom(colors),
-  who: { alignItems: 'flex-end', gap: space.xs },
   topUp: { gap: space.sm },
   toggleRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   toggleLabel: { flex: 1 },

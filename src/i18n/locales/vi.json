@@ -1681,6 +1681,7 @@
       "retry": "Thử lại",
       "exitHeld": "Ví này đang trong lối thoát khẩn cấp.",
       "notReady": "Không thể chuẩn bị số dư dành cho khoản thu của bạn. Chưa có gì được ủy quyền. Hãy thử lại.",
+      "walletUnread": "Không đọc được ví nào đang mở. Việc ủy quyền sẽ chờ đến khi đọc được.",
       "clock": "Đồng hồ điện thoại của bạn không khớp với mạng. Hãy đặt ngày và giờ ở chế độ tự động rồi thử lại.",
       "notEnabled": "Khoản thu được ủy quyền hiện chưa khả dụng trên mạng. Vẫn có thể hủy.",
       "offline": "Không có kết nối."

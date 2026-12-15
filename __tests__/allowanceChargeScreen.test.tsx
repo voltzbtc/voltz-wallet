@@ -84,12 +84,22 @@ jest.mock('../src/wallet/dollarMode', () => {
 const mockNavigate = jest.fn()
 const mockGoBack = jest.fn()
 let mockParams: unknown
+// Leaves the screen and focuses it again, as the navigator does when the person comes back to it.
+let mockRefocus: () => void = () => {}
 jest.mock('@react-navigation/native', () => {
   const react = require('react')
   return {
     useNavigation: () => ({ navigate: mockNavigate, goBack: mockGoBack }),
     useRoute: () => ({ params: mockParams }),
-    useFocusEffect: (callback: () => void | (() => void)) => react.useEffect(() => callback(), [callback]),
+    useFocusEffect: (callback: () => void | (() => void)) =>
+      react.useEffect(() => {
+        let cleanup = callback()
+        mockRefocus = () => {
+          cleanup?.()
+          cleanup = callback()
+        }
+        return () => cleanup?.()
+      }, [callback]),
   }
 })
 
@@ -492,6 +502,13 @@ function chargeButton(tree: ReactTestRenderer.ReactTestRenderer): ReactTestRende
   return tree.root.findAllByType(GradientButton).find(b => b.props.label === CHARGE || b.props.label === PREPARING)
 }
 
+// Each button drawn, as its label, its variant and whether it carries an icon.
+function footerButtons(tree: ReactTestRenderer.ReactTestRenderer): [string, string, boolean][] {
+  return tree.root
+    .findAllByType(GradientButton)
+    .map(b => [b.props.label as string, (b.props.variant as string | undefined) ?? 'primary', b.props.icon !== undefined])
+}
+
 // Whether the screen offers a charge the person can start now.
 function canCharge(tree: ReactTestRenderer.ReactTestRenderer): boolean {
   const button = chargeButton(tree)
@@ -593,6 +610,26 @@ describe('T9 opens Charge only after its own resume answered (D-l)', () => {
     typeAmount(tree, '2.1')
     expect(resume).not.toHaveBeenCalled()
     expect(records).not.toHaveBeenCalled()
+    expect(texts(tree)).toContain(say('allowance.charge.prepareFailed'))
+    expect(canCharge(tree)).toBe(false)
+    await tapCharge(tree)
+    expect(prepareCharge).not.toHaveBeenCalled()
+  })
+
+  // A check still out from an earlier focus must not open Charge for a focus whose wallet is unknown.
+  test('a resume answering after a later focus failed to read the wallet leaves Charge off', async () => {
+    const answer = deferred<Awaited<ReturnType<typeof resumeCharges>>>()
+    resume.mockReturnValue(answer.promise)
+    const tree = await openCharge()
+    typeAmount(tree, '2.1')
+    expect(resume).toHaveBeenCalledWith('wallet-a')
+
+    activeWallet.mockRejectedValueOnce(new Error('registry unread'))
+    ReactTestRenderer.act(() => mockRefocus())
+    await settle()
+    answer.resolve({ kind: 'read', charges: [] })
+    await settle()
+
     expect(texts(tree)).toContain(say('allowance.charge.prepareFailed'))
     expect(canCharge(tree)).toBe(false)
     await tapCharge(tree)
@@ -752,6 +789,11 @@ describe('T9 holds the charge for an exit or a pair already in doubt', () => {
     resume.mockResolvedValue({ kind: 'read', charges: [{ record: late, outcome: { kind: 'lapsed' } }] })
     const tree = await openCharge()
     expect(texts(tree)).toEqual(expect.arrayContaining([SEE_HISTORY, START_OVER]))
+    // History leads as the primary and Start over follows, neither with an icon (D8b).
+    expect(footerButtons(tree)).toEqual([
+      [SEE_HISTORY, 'primary', false],
+      [START_OVER, 'secondary', false],
+    ])
     expect(chargeButton(tree)).toBeUndefined()
     expect(tree.root.findAllByType(Field)).toEqual([])
 

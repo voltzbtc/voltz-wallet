@@ -1717,6 +1717,7 @@
       "retry": "Réessayer",
       "exitHeld": "Ce portefeuille a une sortie d'urgence en cours.",
       "notReady": "Impossible de préparer votre solde pour les débits. Rien n'a été autorisé. Réessayez.",
+      "walletUnread": "Impossible de lire quel portefeuille est ouvert. L'autorisation attend que ce soit possible.",
       "clock": "L'horloge de votre téléphone ne correspond pas à celle du réseau. Réglez la date et l'heure en automatique et réessayez.",
       "notEnabled": "Les débits autorisés ne sont pas disponibles sur le réseau pour le moment. L'annulation fonctionne toujours.",
       "offline": "Pas de connexion."

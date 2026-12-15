@@ -1,5 +1,6 @@
 import RNFS from 'react-native-fs'
 import {
+  AllowanceTransferBusy,
   SparkConnectSuperseded,
   disconnectSpark,
   sparkAddToAllowance,
@@ -427,5 +428,72 @@ describe('the street sum (I23)', () => {
     // The second wallet connected, with the same send in its own list.
     await connectMain('second')
     expect(await sparkStreetSent()).toBe(80)
+  })
+})
+
+// A token transfer has no idempotency key, so a leg still out holds the next one of the same wallet off,
+// from T4 or T6, until its send settles, however long after a screen stopped waiting for it.
+describe('one leg at a time per wallet', () => {
+  function deferred<T>() {
+    let resolve!: (value: T) => void
+    const promise = new Promise<T>(res => {
+      resolve = res
+    })
+    return { promise, resolve }
+  }
+
+  async function until(check: () => boolean): Promise<void> {
+    for (let i = 0; i < 50 && !check(); i++) {
+      await new Promise(resolve => setImmediate(resolve))
+    }
+    expect(check()).toBe(true)
+  }
+
+  it('refuses an Add and a Move while an Add is out, before anything is asked, and frees the wallet once it settles', async () => {
+    const held = deferred<{ payment: ReturnType<typeof tokenSend> }>()
+    main.sendPayment.mockImplementationOnce(() => held.promise)
+    const first = sparkAddToAllowance('primary', EIGHTY)
+    await until(() => main.sendPayment.mock.calls.length === 1)
+
+    expect(await refusal(sparkAddToAllowance('primary', EIGHTY))).toBeInstanceOf(AllowanceTransferBusy)
+    expect(await refusal(sparkMoveFromAllowance('primary', EIGHTY))).toBeInstanceOf(AllowanceTransferBusy)
+    expect(main.prepareSendPayment).toHaveBeenCalledTimes(1)
+    expect(main.sendPayment).toHaveBeenCalledTimes(1)
+    expect(accountPrepares()).toHaveLength(0)
+
+    held.resolve({ payment: tokenSend('add_1', 'tx_add_1', EIGHTY) })
+    expect(await first).toBe('complete')
+    expect(await sparkMoveFromAllowance('primary', EIGHTY)).toBe('complete')
+    expect(accountSends()).toHaveLength(1)
+  })
+
+  it('refuses an Add while a Move is out', async () => {
+    const held = deferred<unknown>()
+    account.onBuild = instance => {
+      instance.receivePayment.mockResolvedValue({ paymentRequest: ACCOUNT2_ADDRESS, fee: 0n })
+      instance.sendPayment.mockImplementationOnce(() => held.promise)
+    }
+    const first = sparkMoveFromAllowance('primary', EIGHTY)
+    await until(() => accountSends().length === 1)
+
+    expect(await refusal(sparkAddToAllowance('primary', EIGHTY))).toBeInstanceOf(AllowanceTransferBusy)
+    expect(main.sendPayment).not.toHaveBeenCalled()
+
+    held.resolve({ payment: tokenSend('move_1', 'tx_move_1', EIGHTY) })
+    expect(await first).toBe('complete')
+  })
+
+  it('refuses the second of two calls made in the same tick', async () => {
+    const first = sparkAddToAllowance('primary', EIGHTY)
+    const second = sparkAddToAllowance('primary', EIGHTY)
+    expect(await refusal(second)).toBeInstanceOf(AllowanceTransferBusy)
+    expect(await first).toBe('complete')
+    expect(main.sendPayment).toHaveBeenCalledTimes(1)
+  })
+
+  it('frees the wallet after a leg whose send did not answer', async () => {
+    main.sendPayment.mockRejectedValueOnce(new Error('timeout'))
+    expect(await refusal(sparkAddToAllowance('primary', EIGHTY))).toBeInstanceOf(AllowanceTransferUnknown)
+    expect(await sparkAddToAllowance('primary', EIGHTY)).toBe('complete')
   })
 })

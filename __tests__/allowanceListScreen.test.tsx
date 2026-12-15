@@ -21,7 +21,7 @@ import {
 import * as allowanceStore from '../src/wallet/allowanceStore'
 import { exitHoldOnSigner } from '../src/wallet/exitHold'
 import { GradientButton } from '../src/components/GradientButton'
-import { WalletNotConnected } from '../src/wallet/errors'
+import { WalletNotActive, WalletNotConnected } from '../src/wallet/errors'
 import { NOW_RETRIES } from '../src/wallet/allowanceRead'
 import type { AllowanceSync } from '../src/wallet/spark'
 import type { AllowanceBalance, AllowanceView, RevokeAnswer } from '../src/wallet/allowance'
@@ -353,6 +353,44 @@ describe('the list', () => {
     expect(texts(tree)).toContain(caption.replace(/[\u00a0\u202f]/g, ' '))
   })
 
+  // Cleanup item 209, the same family: a discarded list ends its skeleton, and leaves a list on screen as it is.
+  test('a discarded list with the wallet still connected ends the skeleton, and keeps a list shown', async () => {
+    jest.spyOn(spark, 'sparkConnectedWalletId').mockReturnValue('wallet-a')
+    try {
+      await seenIntro()
+      list.mockRejectedValue(new WalletNotActive('wallet-a'))
+      const tree = await open()
+      expect(texts(tree)).toContain(NOT_READ)
+      expect(tree.root.findAllByType(Skeleton)).toHaveLength(0)
+
+      list.mockImplementation(async () => ({ allowances: granted, complete: true }))
+      ReactTestRenderer.act(() => pressText(tree, 'Try again'))
+      await settle()
+      expect(texts(tree)).toContain('spark1…q7q8f3um')
+      list.mockRejectedValue(new WalletNotActive('wallet-a'))
+      await tell('synced')
+      expect(texts(tree)).toContain('spark1…q7q8f3um')
+      expect(texts(tree).some(text => text.startsWith('Not updated'))).toBe(false)
+    } finally {
+      jest.restoreAllMocks()
+    }
+  })
+
+  test('a discarded received list with the wallet still connected ends the skeleton', async () => {
+    jest.spyOn(spark, 'sparkConnectedWalletId').mockReturnValue('wallet-a')
+    const toMe = jest.spyOn(spark, 'sparkListGrantedToMe').mockRejectedValue(new WalletNotActive('wallet-a'))
+    try {
+      await seenIntro()
+      const tree = await open()
+      ReactTestRenderer.act(() => pressText(tree, 'Authorized you'))
+      await settle()
+      expect(toMe).toHaveBeenCalled()
+      expect(texts(tree)).toContain(NOT_READ)
+    } finally {
+      jest.restoreAllMocks()
+    }
+  })
+
   test('a network without the feature says so over the kept list', async () => {
     await seenIntro()
     await noteGrantedList('wallet-a', { allowances: [viewOf({ id: 'kept' })], complete: true }, Date.UTC(2026, 11, 1))
@@ -467,6 +505,27 @@ describe('the card', () => {
     await ReactTestRenderer.act(async () => sync({ state: 'synced', lastSyncedAt: 9 } as AllowanceSync))
     await settle()
     expect(texts(tree)).toContain('Not read yet')
+  })
+
+  // With the wallet still the connected one, nothing else would end the skeleton (R-I4, cleanup item 209).
+  test('a discarded read with the wallet still connected ends the skeleton, and keeps a figure shown', async () => {
+    jest.spyOn(spark, 'sparkConnectedWalletId').mockReturnValue('wallet-a')
+    try {
+      await seenIntro()
+      balance.mockResolvedValue({ kind: 'discarded' })
+      const tree = await open()
+      expect(texts(tree)).toContain('Not read yet')
+
+      balance.mockResolvedValue(figure(SYNCED))
+      await tell('synced')
+      expect(texts(tree)).toContain('21.00 USDB')
+      balance.mockResolvedValue({ kind: 'discarded' })
+      await tell('synced')
+      expect(texts(tree)).toContain('21.00 USDB')
+      expect(texts(tree)).not.toContain('Not read yet')
+    } finally {
+      jest.restoreAllMocks()
+    }
   })
 
   test('a Synced told after opening reads the figure again and keeps the first sync', async () => {

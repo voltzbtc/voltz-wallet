@@ -1699,6 +1699,7 @@
       "retry": "Tekrar dene",
       "exitHeld": "Bu cüzdanda süren bir acil çıkış var.",
       "notReady": "Tahsilat bakiyeniz hazırlanamadı. Hiçbir yetki verilmedi. Tekrar deneyin.",
+      "walletUnread": "Hangi cüzdanın açık olduğu okunamadı. Yetki, okunabilene kadar bekler.",
       "clock": "Telefonunuzun saati ağın saatiyle uyuşmuyor. Tarih ve saati otomatik yapın ve tekrar deneyin.",
       "notEnabled": "Yetkilendirilmiş tahsilatlar şu anda ağda kullanılamıyor. İptal etmek çalışmaya devam eder.",
       "offline": "Bağlantı yok."

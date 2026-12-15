@@ -1699,6 +1699,7 @@
       "retry": "Try again",
       "exitHeld": "This wallet is in an emergency exit.",
       "notReady": "Couldn't get your balance for charges ready. Nothing was authorized. Try again.",
+      "walletUnread": "Couldn't read which wallet is open. The authorization waits until it can be read.",
       "clock": "Your phone's clock doesn't match the network's. Set the date and time to automatic and try again.",
       "notEnabled": "Authorized charges aren't available on the network right now. Cancelling still works.",
       "offline": "No connection."

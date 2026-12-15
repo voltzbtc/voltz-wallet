@@ -16,7 +16,6 @@ import { space } from '../theme'
 import { makeStyles, useColors } from '../hooks/useTheme'
 import {
   ALLOWANCE_SYNC_WAIT_MS,
-  sparkConnectedWalletId,
   sparkListGrantedToMe,
   sparkStartChargeOver,
   sparkSyncState,
@@ -99,20 +98,7 @@ export function ReceivedAllowances({ walletId, onCharge, onHistory }: Props): Re
     setNames(read.record.names)
   }, [walletId])
 
-  // A list that could not be read now shows the last complete one this device kept, marked with when it
-  // was read, and never passes for an empty one.
-  const fallBack = useCallback(() => {
-    const kept = stored.current
-    setList(prev =>
-      prev.phase === 'stale'
-        ? prev
-        : prev.phase === 'current'
-          ? { phase: 'stale', stored: { readAt: prev.readAt, allowances: prev.allowances } }
-          : kept
-            ? { phase: 'stale', stored: kept }
-            : { phase: 'failed' },
-    )
-  }, [])
+  const fallBack = useCallback(() => setList(prev => fellBack(prev, stored.current)), [])
 
   const readList = useCallback(
     function again(retried = 0) {
@@ -136,7 +122,8 @@ export function ReceivedAllowances({ walletId, onCharge, onHistory }: Props): Re
           }
           // Read before the sync, a list may miss what the sync brings, so the first Synced reads it again. An
           // empty one says nothing yet: it keeps the skeleton while the wait runs, or past it shows as not read.
-          const waits = underSync ? 'no' : answeredBeforeSync(answer.allowances.length === 0, retried)
+          // A list cut short under Synced shows as not current and is read again on the next connect or sync.
+          const waits = underSync ? 'later' : answeredBeforeSync(answer.allowances.length === 0, retried)
           waiting.current = waits === 'wait' || waits === 'later'
           if (waits === 'now') {
             again(retried + 1)
@@ -161,7 +148,13 @@ export function ReceivedAllowances({ walletId, onCharge, onHistory }: Props): Re
             again(retried + 1)
             return
           }
-          if (waits === 'wait' || (waits === 'no' && isDiscardedRead(err))) {
+          if (waits === 'wait') {
+            return
+          }
+          // A discarded list changes what is on screen only when that is the skeleton, which nothing else
+          // would end while the wallet stays the connected one (R-I4).
+          if (waits === 'no' && isDiscardedRead(err)) {
+            setList(prev => (prev.phase === 'loading' ? fellBack(prev, stored.current) : prev))
             return
           }
           fallBack()
@@ -193,31 +186,36 @@ export function ReceivedAllowances({ walletId, onCharge, onHistory }: Props): Re
   }, [walletId])
 
   // The focus resume answers each charge in doubt; one that answers lapsed past its deadline is the only
-  // pair Start over is offered for. Any refusal leaves the records as the read after it finds them.
+  // pair Start over is offered for. Any refusal leaves the records as the read after it finds them, and so
+  // does a resume with no answer by the cap; the call keeps running, shared, for the next focus to read.
   const resume = useCallback(() => {
-    resumeCharges(walletId)
-      .then(answer => {
-        if (alive.current && answer.kind === 'read') {
-          setLapsedPairs(
-            answer.charges.filter(c => c.outcome.kind === 'lapsed').map(c => c.record.response),
-          )
-        }
-      })
-      .catch(() => {})
-      .then(() => {
-        if (alive.current) {
-          takeSettled()
-          return readRecords()
-        }
-      })
+    const lapsed = resumeCharges(walletId).then(
+      answer =>
+        answer.kind === 'read'
+          ? answer.charges.filter(c => c.outcome.kind === 'lapsed').map(c => c.record.response)
+          : null,
+      () => null,
+    )
+    answerWithin(lapsed, ALLOWANCE_SYNC_WAIT_MS).then(pairs => {
+      if (!alive.current) {
+        return
+      }
+      if (pairs !== null) {
+        setLapsedPairs(pairs)
+      }
+      takeSettled()
+      return readRecords()
+    })
   }, [walletId, readRecords, takeSettled])
 
+  // The wallet whose pairs are listed, as the registry named it to T2, rather than whichever is connected:
+  // mid-switch the two differ, and the hold belongs to the listed one.
   const readHold = useCallback(() => {
-    exitHoldOnSend(sparkConnectedWalletId()).then(
+    exitHoldOnSend(walletId).then(
       next => alive.current && setHold(next),
       () => alive.current && setHold('unread'),
     )
-  }, [])
+  }, [walletId])
 
   useFocusEffect(
     useCallback(() => {
@@ -378,6 +376,18 @@ export function ReceivedAllowances({ walletId, onCharge, onHistory }: Props): Re
       <ConfirmSheet request={confirm} onClose={() => setConfirm(null)} />
     </View>
   )
+}
+
+// A list that could not be read now shows the last complete one this device kept, marked with when it
+// was read, and never passes for an empty one.
+function fellBack(prev: ListState, kept: Stored | null): ListState {
+  return prev.phase === 'stale'
+    ? prev
+    : prev.phase === 'current'
+      ? { phase: 'stale', stored: { readAt: prev.readAt, allowances: prev.allowances } }
+      : kept
+        ? { phase: 'stale', stored: kept }
+        : { phase: 'failed' }
 }
 
 const pairOf = (view: AllowanceView): PullPair => ({ payerAddress: view.ownerAddress, tokenIdentifier: view.tokenIdentifier })

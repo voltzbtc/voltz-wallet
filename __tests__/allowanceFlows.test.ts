@@ -97,6 +97,15 @@ describe('the form: what lets Revisar go (T3)', () => {
     expect(state.checking).toBe(false)
   })
 
+  test('an unread registry holds Revisar with its own words, never the connection ones (I15)', () => {
+    expect(formState(form(), 'walletUnread', NOW_MS)).toEqual({
+      errors: { who: { key: 'allowance.err.walletUnread' } },
+      checking: false,
+      notice: null,
+      draft: null,
+    })
+  })
+
   test("the wallet's own address, either account's, is refused once the read answered", () => {
     for (const mine of OWN) {
       const state = formState(form({ who: mine }), ownRead, NOW_MS)
@@ -498,9 +507,14 @@ describe('the move sheet (T6, D-d)', () => {
   test('an amount past the figure is over it and keeps the button off (Figma C7i)', () => {
     expect(moveSheet(input({ amount: USDB(30) + 1n }))).toMatchObject({ over: true, enabled: false })
     expect(moveSheet(input({ amount: USDB(30) }))).toMatchObject({ over: false, enabled: true })
+  })
+
+  test('a stale figure, which can sit below what the account holds, never holds an amount past it', () => {
     expect(moveSheet(input({ source: { units: USDB(30), sync: 'stale' }, amount: USDB(31) }))).toMatchObject({
-      over: true,
-      enabled: false,
+      stale: true,
+      over: false,
+      all: null,
+      enabled: true,
     })
   })
 
