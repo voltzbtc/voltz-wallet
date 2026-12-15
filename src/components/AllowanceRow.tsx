@@ -51,6 +51,6 @@ export function AllowanceRow({ view, name, until, revoking, divider, onPress }: 
 const useStyles = makeStyles(colors => ({
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md },
   divider: dividerBottom(colors),
-  text: { flex: 1, gap: space.xs, minWidth: 0 },
+  text: { flex: 1, gap: space.xs },
   chip: { borderRadius: radius.full, backgroundColor: colors.surfaceRaised, paddingHorizontal: space.md, paddingVertical: space.xs },
 }))
