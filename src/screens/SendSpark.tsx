@@ -74,6 +74,7 @@ import {
 } from '../wallet/sendAll'
 import { nfcState, openNfcSettings, type NfcState } from '../wallet/nfc'
 import { useNfcRead } from '../hooks/useNfcRead'
+import { useSideBySide } from '../hooks/useSideBySide'
 import { NfcReadSheet } from '../components/NfcReadSheet'
 import {
   SpendNotNoted,
@@ -138,6 +139,7 @@ import { Amount, Figure } from '../components/Amount'
 import { FigureRow } from '../components/FigureRow'
 import { Card } from '../components/Card'
 import { DetailsFold } from '../components/DetailsFold'
+import { Regroup } from '../components/Regroup'
 import { Row } from '../components/Row'
 import { FooterAnswer, Screen } from '../components/Screen'
 import { Field } from '../components/Field'
@@ -236,6 +238,7 @@ function bip353Heading(name: string): string {
 export function SendSpark(): React.JSX.Element {
   const styles = useStyles()
   const colors = useColors()
+  const sideBySide = useSideBySide()
   const { t, i18n } = useTranslation()
   const { accent } = useAccent()
   const dollarMode = useDollarMode()
@@ -2042,14 +2045,19 @@ export function SendSpark(): React.JSX.Element {
             />
           )}
 
-          <Row gap="sm" style={styles.actions}>
-            <Touch onPress={paste} feedback="surface" style={styles.chip}>
+          {/* Below the width for three across, a third of the row leaves a label no readable size to
+              shrink to, so each button takes a row of its own. */}
+          <Regroup style={[styles.actions, !sideBySide && styles.actionsStacked]}>
+            <Touch onPress={paste} feedback="surface" style={[styles.chip, !sideBySide && styles.chipStacked]}>
               <TabIcon name="paste" color={colors.text} size={18} />
               <Txt role="label" lines={1} adjustsFontSizeToFit style={styles.chipLabel}>
                 {t('send.paste')}
               </Txt>
             </Touch>
-            <Touch onPress={() => navigation.navigate('Scan')} feedback="surface" style={styles.chip}>
+            <Touch
+              onPress={() => navigation.navigate('Scan')}
+              feedback="surface"
+              style={[styles.chip, !sideBySide && styles.chipStacked]}>
               <TabIcon name="scan" color={colors.text} size={18} />
               <Txt role="label" lines={1} adjustsFontSizeToFit style={styles.chipLabel}>
                 {t('send.scan')}
@@ -2058,20 +2066,20 @@ export function SendSpark(): React.JSX.Element {
             <Touch
               onPress={() => navigation.navigate('Contacts', { pick: true })}
               feedback="surface"
-              style={styles.chip}>
+              style={[styles.chip, !sideBySide && styles.chipStacked]}>
               <TabIcon name="contacts" color={colors.text} size={18} />
               <Txt role="label" lines={1} adjustsFontSizeToFit style={styles.chipLabel}>
                 {t('send.contacts')}
               </Txt>
             </Touch>
-          </Row>
+          </Regroup>
           {/* Its own row, because a fourth flex chip leaves each label about 72dp on a 360dp phone
               and the longer translations spill past the border. */}
           {nfc !== 'unsupported' && (
             <Touch
               onPress={nfc === 'on' ? readNfc : turnOnNfc}
               feedback="surface"
-              style={[styles.chip, styles.nfcChip]}>
+              style={[styles.chip, styles.nfcChip, !sideBySide && styles.chipStacked]}>
               <TabIcon name="nfc" color={colors.text} size={18} />
               <Txt role="label" lines={1} adjustsFontSizeToFit style={styles.chipLabel}>
                 {nfc === 'on' ? t('send.nfc') : t('send.nfcOff')}
@@ -3115,7 +3123,14 @@ const useStyles = makeStyles(colors => ({
     padding: space.md,
   },
   actions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
     marginTop: space.md,
+  },
+  actionsStacked: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
   },
   errorStandalone: {
     marginVertical: space.md,
@@ -3136,6 +3151,12 @@ const useStyles = makeStyles(colors => ({
     borderRadius: radius.md,
     borderCurve: 'continuous',
     backgroundColor: colors.surfaceVariant,
+  },
+  // As tall as its label and as wide as the column. A label that fills the width would otherwise run to
+  // the edge.
+  chipStacked: {
+    flex: 0,
+    paddingHorizontal: space.lg,
   },
   // A chip is a third of the row, so a long translation (Contacts in Arabic) shrinks to fit inside it
   // on one line rather than running to its edge.

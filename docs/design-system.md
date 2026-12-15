@@ -247,7 +247,8 @@ and 2 times on Android, and every screen is checked at both.
   it rather than running past the edge. A half-width button that cannot wrap between
   words takes `singleLine`, so its label shrinks on one line, and a header with a control across from
   its label wraps, so the control drops under it instead of leaving the screen. Import's word grid
-  goes to one column, each word across the grid. A row with a control
+  goes to one column, each word across the grid. Send's Paste, Scan and Contacts, and the tag button
+  under them, each take a row across the screen, with `space.lg` at the sides. A row with a control
   beside its text (the received allowance's Cobrar, the balance card's link and actions) stacks the
   control under the text below the same width, across the row, so the text keeps the whole width.
   A group that regroups is drawn with `Regroup` (`components/Regroup.tsx`), which mounts it again on

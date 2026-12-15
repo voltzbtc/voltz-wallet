@@ -48,7 +48,7 @@ import { saveDisplayCurrency } from '../src/wallet/settings'
 import { cancelNfcRead, nfcState, openNfcSettings, readNfcDestination, type NfcRead } from '../src/wallet/nfc'
 import { NfcReadSheet } from '../src/components/NfcReadSheet'
 import { Sheet } from '../src/components/Sheet'
-import { Row } from '../src/components/Row'
+import { Regroup } from '../src/components/Regroup'
 import { Card } from '../src/components/Card'
 import { FigureRow } from '../src/components/FigureRow'
 import { Amount } from '../src/components/Amount'
@@ -57,7 +57,7 @@ import { SegmentedControl } from '../src/components/SegmentedControl'
 import { AssetIcon } from '../src/components/AssetIcon'
 import { useReceiveStyles } from '../src/components/receiveStyles'
 import { readInTheme } from './support/themeHook'
-import { font, palettes } from '../src/theme'
+import { font, palettes, radius, space, touch } from '../src/theme'
 import RNFS from 'react-native-fs'
 import { getCurrencies } from 'react-native-localize'
 import { __setEmergencyExitLiveForTests } from '../src/wallet/emergencyExit'
@@ -3207,6 +3207,92 @@ describe('display currency', () => {
   })
 })
 
+// At 402 points the width that holds three buttons across runs out between a font scale of 1.235 and
+// 1.353, the largest standard size.
+describe('the ways to fill the address, across the stacking width', () => {
+  const start = Dimensions.get('window')
+  const setScale = (fontScale: number): void => {
+    const window = { ...start, width: 402, height: 874, fontScale }
+    ReactTestRenderer.act(() => Dimensions.set({ window, screen: window }))
+  }
+  beforeEach(() => jest.mocked(nfcState).mockResolvedValue('on'))
+  afterEach(() => {
+    ReactTestRenderer.act(() => Dimensions.set({ window: start, screen: start }))
+    jest.mocked(nfcState).mockResolvedValue('unsupported')
+  })
+
+  const LABELS = ['send.paste', 'send.scan', 'send.contacts', 'send.nfc']
+  const buttons = (tree: ReactTestRenderer.ReactTestRenderer) => {
+    const labels = LABELS.map(key => i18n.t(key))
+    return tree.root
+      .findAllByType(Touch)
+      .map(button => ({ button, label: textOf(button) }))
+      .filter(({ label }) => labels.includes(label))
+  }
+  const BOX = {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space.sm,
+    paddingVertical: space.md,
+    minHeight: touch.min,
+    borderRadius: radius.md,
+    borderCurve: 'continuous',
+    backgroundColor: palettes.dark.surfaceVariant,
+  }
+  // The row or the column the first three sit in.
+  const group = (tree: ReactTestRenderer.ReactTestRenderer) => {
+    const parent = buttons(tree)[0]!.button.parent!
+    expect(hostChildren(parent)).toHaveLength(3)
+    return StyleSheet.flatten(parent.props.style)
+  }
+
+  it.each([1, 1.235])('at %s three share the row and the tag has the one under it, with no side padding', async scale => {
+    setScale(scale)
+    const tree = await render()
+    expect(buttons(tree).map(b => b.label)).toEqual(LABELS.map(key => i18n.t(key)))
+    expect(group(tree)).toEqual({ flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.md })
+    const styles = buttons(tree).map(b => StyleSheet.flatten(b.button.props.style))
+    expect(styles).toEqual([
+      { ...BOX, flex: 1 },
+      { ...BOX, flex: 1 },
+      { ...BOX, flex: 1 },
+      { ...BOX, flex: 0, marginTop: space.sm },
+    ])
+  })
+
+  it.each([1.353, 3.571])('at %s each has a row of its own, in the same order', async scale => {
+    setScale(scale)
+    const tree = await render()
+    expect(buttons(tree).map(b => b.label)).toEqual(LABELS.map(key => i18n.t(key)))
+    // Stretched across the column, with the gap the last one keeps from the three above it.
+    expect(group(tree)).toEqual({ flexDirection: 'column', alignItems: 'stretch', gap: space.sm, marginTop: space.md })
+    const styles = buttons(tree).map(b => StyleSheet.flatten(b.button.props.style))
+    const alone = { ...BOX, flex: 0, paddingHorizontal: space.lg }
+    expect(styles).toEqual([alone, alone, alone, { ...alone, marginTop: space.sm }])
+    for (const { button } of buttons(tree)) {
+      const label = button.findByType(Text)
+      expect(label.props.numberOfLines).toBe(1)
+      expect(label.props.adjustsFontSizeToFit).toBe(true)
+    }
+  })
+
+  // A share of the row keeps the basis it was measured with, so the group is mounted for each side.
+  test('a text size that crosses the width mounts the group again and keeps what was typed', async () => {
+    setScale(1)
+    const tree = await render()
+    const field = () => tree.root.findAllByType(TextInput)[0]!
+    await ReactTestRenderer.act(async () => field().props.onChangeText('sat'))
+    const row = buttons(tree)[0]!.button.parent!
+    expect(hostChildren(row)).toHaveLength(3)
+    setScale(3.571)
+    await settle()
+    expect(() => row.props).toThrow('unmounted')
+    expect(buttons(tree)).toHaveLength(4)
+    expect(field().props.value).toBe('sat')
+  })
+})
+
 // What a person sees of NFC on this screen. The reading itself is in nfc.test.ts.
 describe('reading a tag', () => {
   afterEach(() => {
@@ -3594,7 +3680,7 @@ describe('reading a tag', () => {
 
     const tree = await render()
     const chipRow = tree.root
-      .findAllByType(Row)
+      .findAllByType(Regroup)
       .find(row => row.findAllByType(Text).some(txt => txt.props.children === i18n.t('send.paste')))
     const labels = chipRow!.findAllByType(Text).map(txt => txt.props.children)
 
