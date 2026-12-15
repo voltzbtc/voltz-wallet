@@ -268,9 +268,9 @@ export function AllowanceDetailScreen(): React.JSX.Element {
   const prefs = deviceDateTimePrefs()
   const total = view.maxTotal === null ? t('allowance.row.unlimited') : usdbFigure(view.maxTotal)
   const offerCancel = view.status === 'active' && !inProgress && state !== 'cancelled' && !walletUnread
-  // The review's line that the total can go at any time repeats while the authorization is active, and
-  // only on a list read that said so: a view no read answered, a wallet that could not be named, or a
-  // cancel in flight or done draws none.
+  // The review's line that the total can go at any time repeats while the authorization is active. Only a
+  // list read can say that it is, so a view no read answered draws no line, and neither does a wallet that
+  // could not be named or a cancel in flight or done.
   const lineKey = readAt !== null && !walletUnread && !inProgress && state !== 'cancelled' ? detailLineKey(view) : null
   // The line names money that can still go, so it reads what is left of the same read, while the rows keep
   // the terms as created.
@@ -352,11 +352,14 @@ export function AllowanceDetailScreen(): React.JSX.Element {
             setRenaming(name ?? '')
           }}
         />
-        <Txt role="caption" tone="muted">
-          {t('allowance.detail.changeLimits')}
-        </Txt>
+        {/* Changing the limits starts with this cancel, so the line that says so goes where the button goes. */}
         {offerCancel && (
-          <GradientButton label={t('allowance.detail.cancel')} variant="danger" onPress={askCancel} />
+          <>
+            <Txt role="caption" tone="muted">
+              {t('allowance.detail.changeLimits')}
+            </Txt>
+            <GradientButton label={t('allowance.detail.cancel')} variant="danger" onPress={askCancel} />
+          </>
         )}
       </View>
       <ConfirmSheet request={confirm} onClose={() => setConfirm(null)} />

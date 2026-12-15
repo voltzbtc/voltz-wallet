@@ -38,12 +38,22 @@ jest.mock('../src/wallet/dollarMode', () => {
   }
 })
 const mockRoute: { params: { view: unknown; readAt?: number } } = { params: { view: null } }
+// Leaves the screen and focuses it again, as the navigator does when the person comes back to it.
+let mockRefocus: () => void = () => {}
 jest.mock('@react-navigation/native', () => {
   const react = require('react')
   return {
     useNavigation: () => ({ navigate: jest.fn(), goBack: jest.fn() }),
     useRoute: () => mockRoute,
-    useFocusEffect: (callback: () => void | (() => void)) => react.useEffect(() => callback(), [callback]),
+    useFocusEffect: (callback: () => void | (() => void)) =>
+      react.useEffect(() => {
+        let cleanup = callback()
+        mockRefocus = () => {
+          cleanup?.()
+          cleanup = callback()
+        }
+        return () => cleanup?.()
+      }, [callback]),
   }
 })
 
@@ -57,6 +67,7 @@ const NOT_CONFIRMED = "The network hasn't confirmed the cancellation yet. Try ca
 const FAILED = "Not cancelled. The network didn't answer, try again."
 const WAITING = 'Cancelling. Waiting for the network to confirm.'
 const CANCEL = 'Cancel authorization'
+const CHANGE_LIMITS = 'To change the limits, cancel this one and create another.'
 
 let listed: AllowanceView['status'] = 'active'
 // A state update outside act means the test read the screen before the update it asserts on had landed.
@@ -170,6 +181,48 @@ test('Cancelled shows once a list read after the resolve says Revoked', async ()
   expect(texts(tree)).not.toContain(CANCEL)
   expect(noIntervalShown(tree)).toBe(false)
   expect(list).toHaveBeenCalledTimes(1)
+})
+
+// The network can still list it as active for a while after a read said Revoked, and the cancel stays done.
+test('a later read that still says Active brings back neither the no-interval line nor the cancel', async () => {
+  revoke.mockImplementation(async () => {
+    listed = 'revoked'
+    return { outcome: 'resolved' }
+  })
+  const tree = render()
+  await confirmCancel(tree)
+  await settle(1_500)
+  expect(texts(tree)).toContain(DONE)
+  list.mockReset().mockResolvedValue({ allowances: [viewOf({ status: 'active', spentAmount: USDB(5) })], complete: true })
+  ReactTestRenderer.act(() => mockRefocus())
+  await settle(1_000)
+  const shown = texts(tree)
+  // The figure only that read gives, so what follows is drawn over a view that says active.
+  expect(shown).toContain(i18n.t('allowance.detail.usedOf', { used: '5.00', total: figure(USDB(21)) }))
+  expect(shown).toContain(DONE)
+  expect(noIntervalShown(tree)).toBe(false)
+  expect(shown).not.toContain(CANCEL)
+  expect(shown).not.toContain(CHANGE_LIMITS)
+})
+
+// The line asks for a cancel, so it shows only where the cancel is offered.
+describe('the line on changing the limits goes with the cancel', () => {
+  test('both show on an active authorization', async () => {
+    const tree = render()
+    await settle()
+    expect(texts(tree)).toEqual(expect.arrayContaining([CHANGE_LIMITS, CANCEL]))
+  })
+
+  test.each(['revoked', 'expired'] as const)('neither shows on one that is %s', async found => {
+    mockRoute.params = { view: viewToParam(viewOf({ status: found })) }
+    listed = found
+    const tree = render()
+    await settle()
+    const shown = texts(tree)
+    expect(shown).toContain('Rename')
+    expect(shown).not.toContain(CHANGE_LIMITS)
+    expect(shown).not.toContain(CANCEL)
+  })
 })
 
 test('a focus read that started before the cancel and answers after it never puts Active back over Revoked', async () => {
