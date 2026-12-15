@@ -1,10 +1,14 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
-import { Dimensions, StyleSheet } from 'react-native'
-import '../src/i18n'
+import { Dimensions, StyleSheet, Text } from 'react-native'
+import i18n from '../src/i18n'
 import { ReceivedAllowanceRow } from '../src/components/ReceivedAllowanceRow'
+import { TabIcon } from '../src/components/TabIcon'
 import { Touch } from '../src/components/Touch'
-import { viewOf } from './support/allowanceScreens'
+import { palettes, radius, space, touch } from '../src/theme'
+import type { AllowanceView } from '../src/wallet/allowance'
+import { usdbFigure } from '../src/wallet/allowanceFormat'
+import { texts, USDB, viewOf } from './support/allowanceScreens'
 
 // A row with a control beside its text stacks the control under the text below the regroup width,
 // so the text keeps the full width and no label breaks mid-word at the largest text size (I3).
@@ -102,4 +106,82 @@ test('a row that stays on one side of the regroup keeps its views', () => {
   expect(holderOf(root) === beside).toBe(true)
   setScale(1.1)
   expect(holderOf(root) === beside).toBe(true)
+})
+
+describe('a row no longer active', () => {
+  const t = (key: string, args?: Record<string, unknown>) => i18n.t(key, args).replace(/[\u00a0\u202f]/g, ' ')
+
+  const renderView = (view: AllowanceView): ReactTestRenderer.ReactTestRenderer => {
+    let root!: ReactTestRenderer.ReactTestRenderer
+    ReactTestRenderer.act(() => {
+      root = ReactTestRenderer.create(
+        <ReceivedAllowanceRow
+          view={view}
+          name="Marina"
+          until="13/01/2027"
+          divider={false}
+          chargeable={false}
+          onCharge={jest.fn()}
+          block={null}
+          outcome={null}
+        />,
+      )
+    })
+    return root
+  }
+
+  test.each(['revoked', 'expired', 'exhausted'] as const)(
+    'one %s draws its terms and its status, with no figure left and no Cobrar',
+    status => {
+      const root = renderView(viewOf({ status }))
+      expect(texts(root)).toEqual([
+        'Marina',
+        t('allowance.row.limits', { total: usdbFigure(USDB(21)), date: '13/01/2027' }),
+        t(`allowance.status.${status}`),
+      ])
+      expect(root.root.findAllByType(Touch)).toHaveLength(0)
+    },
+  )
+
+  test('one with no total says so in its terms', () => {
+    expect(texts(renderView(viewOf({ status: 'revoked', maxTotal: null })))).toContain(
+      t('allowance.row.limits', { total: t('allowance.row.unlimited'), date: '13/01/2027' }),
+    )
+  })
+
+  test('an active one keeps what a charge can take and what is left, and no status', () => {
+    const root = renderView(viewOf())
+    expect(texts(root)).toEqual([
+      'Marina',
+      t('allowance.received.limits', { per: usdbFigure(USDB(2.1)), remaining: usdbFigure(USDB(18.9)) }),
+      t('allowance.received.until', { date: '13/01/2027' }),
+      t('allowance.charge.button'),
+    ])
+  })
+})
+
+test.each([
+  [1, 1],
+  [3.1, 2],
+])('at a font scale of %s the name takes up to %s line(s)', (fontScale, lines) => {
+  setScale(fontScale)
+  const name = render(true).root.findAllByType(Text).find(node => node.props.children === 'Marina')
+  expect(name?.props.numberOfLines).toBe(lines)
+})
+
+test.each([1, 3.1])('at a font scale of %s Cobrar is a chip of the control corner and the touch height', fontScale => {
+  setScale(fontScale)
+  const chip = chipOf(render(true))
+  const style = StyleSheet.flatten(chip.props.style)
+  expect(style).toMatchObject({
+    borderRadius: radius.md,
+    borderCurve: 'continuous',
+    minHeight: touch.min,
+    paddingHorizontal: space.lg,
+    justifyContent: 'center',
+    backgroundColor: palettes.dark.surfaceRaised,
+  })
+  expect(style.paddingVertical).toBeUndefined()
+  expect(StyleSheet.flatten(chip.props.children.props.style)).toMatchObject({ gap: space.sm, justifyContent: 'center' })
+  expect(chip.findByType(TabIcon).props.size).toBe(18)
 })
