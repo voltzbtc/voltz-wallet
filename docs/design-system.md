@@ -134,9 +134,8 @@ spacing scale is `touch.actionPad`.
 
 A visual change is reviewed by eye as well. Everything above reads the source, and a screen can pass
 all of it and still look wrong, so a change that touches a screen attaches a before and an after
-photo of it, on Android and on iPhone, and the reviewer looks at them. The way to take them through
-`FLAG_SECURE`, `adb emu screenrecord screenshot` on an emulator, is in
-[CONTRIBUTING.md](../CONTRIBUTING.md).
+photo of it, on Android and on iPhone, and the reviewer looks at them. How to take them, the screens
+Android blocks with `FLAG_SECURE` included, is in [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## Typography
 
@@ -624,7 +623,8 @@ between two cards. The card being opened draws raised and the others are disable
 
 **Words leave the tree under capture.** iOS can report a recording or a mirrored screen but not stop
 it, so `useScreenCapture` takes the grid, the passphrase, the check's options and the restore fields
-off the tree, and `CaptureNotice` says why. Hiding by opacity would still record them.
+off the tree, and `CaptureNotice` says why. Hiding by opacity would still record them. Android can stop
+it, so there the whole screen is wrapped in `SecretScreen` and the words are drawn at once.
 
 **One grid for the recovery phrase.** The backup and recovery phrase screens draw the words through
 `SeedWordGrid`, so a person checking one sheet of paper against both sees the same cells. It draws

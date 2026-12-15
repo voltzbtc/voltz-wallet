@@ -3,7 +3,8 @@ import { TurboModuleRegistry } from 'react-native'
 
 // The codegen spec of the iOS capture bridge. iOS cannot block a screenshot or a recording, it can only
 // say that one happened, so the native side relays UIKit's two signals and src/wallet/screenCapture.ts
-// is the one reader. Android has no implementation: FLAG_SECURE in MainActivity blocks both.
+// is the one reader. Android has no implementation: FLAG_SECURE blocks both on every screen inside
+// SecretScreen (privacy/SecureWindow.kt).
 
 export interface Spec extends TurboModule {
   // UIScreen isCaptured, read on the main thread: true while the screen is recorded, mirrored or sent

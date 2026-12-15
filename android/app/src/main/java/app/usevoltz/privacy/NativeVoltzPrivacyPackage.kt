@@ -12,8 +12,8 @@ class NativeVoltzPrivacyPackage : BaseReactPackage() {
   override fun getModule(name: String, reactContext: ReactApplicationContext): NativeModule? =
     if (name == NativeVoltzPrivacyModule.NAME) NativeVoltzPrivacyModule(reactContext) else null
 
-  // All or nothing: without the view that guards a secret, or the watch over the Modal windows, there is
-  // no view that opens the window either.
+  // Registered in one call, so a build without the view that guards a secret, or without the watch over
+  // the Modal windows, has no view that opens the window either.
   override fun createViewManagers(reactContext: ReactApplicationContext): List<ViewManager<in Nothing, in Nothing>> {
     reactContext.addExtraWindowEventListener(SecureWindow.modalWindows)
     return listOf(SecretViewManager(), OrdinaryViewManager())

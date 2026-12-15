@@ -1,7 +1,7 @@
 import NativeVoltzCapture from '../../specs/NativeVoltzCapture'
 
-// The one reader of the capture bridge. Only iOS has it: Android blocks capture at the window with
-// FLAG_SECURE, and a binary without the module has nothing to report either, so with none of these
+// The one reader of the capture bridge. Only iOS has it: Android blocks the capture of a screen inside
+// SecretScreen, and a binary without the module has nothing to report either, so with none of these
 // signals the words are drawn at once.
 
 export function captureWatched(): boolean {
