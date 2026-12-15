@@ -395,14 +395,14 @@ export function pullDeadlineSec(expiryTime: bigint): bigint {
 export type PullWritten = { writtenAtSec: number; writtenBoot: BootClock | null }
 
 /**
- * Whether the deadline of a pull has passed. It takes the wall clock past the deadline and, in the boot
- * the pull was prepared in, the boot clock moved on from the prepare by at least the deadline less the
- * prepare's wall stamp, so setting the wall clock forward, before the charge or after it, does not
+ * Whether the deadline of a pull has come. It takes the wall clock at or past the deadline and, in the
+ * boot the pull was prepared in, the boot clock moved on from the prepare by at least the deadline less
+ * the prepare's wall stamp, so setting the wall clock forward, before the charge or after it, does not
  * shorten it. In another boot only the wall clock decides. With the boot clock unreadable now, or not
- * read at the prepare, nothing tells the boots apart, so the wall clock alone decides as in another
- * boot; waiting on a clock that may never answer would hold the pair forever. The cost is that a wall
- * clock set forward on such a binary can end the wait early, and Start over then lets a second charge of
- * the pair go while the first may still land, within the payer's grant.
+ * read at the prepare, nothing tells the boots apart, so the wall clock alone decides as in another boot;
+ * waiting on a clock that may never answer would hold the pair forever. The cost is that a wall clock set
+ * forward on such a binary can end the wait early, and Start over then lets a second charge of the pair
+ * go while the first may still land, within the payer's grant.
  */
 export function pullDeadlinePassed(
   expiryTime: bigint,
@@ -410,7 +410,7 @@ export function pullDeadlinePassed(
   now: { wallMs: number; boot: BootClock | null },
 ): boolean {
   const deadline = pullDeadlineSec(expiryTime)
-  if (!(BigInt(Math.floor(now.wallMs)) > deadline * 1000n)) {
+  if (!(BigInt(Math.floor(now.wallMs)) >= deadline * 1000n)) {
     return false
   }
   if (!now.boot || !written.writtenBoot) {

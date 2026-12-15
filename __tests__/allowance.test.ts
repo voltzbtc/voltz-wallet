@@ -665,11 +665,12 @@ describe('the deadline of a charge in doubt', () => {
     expect(pullDeadlineSec(EXPIRY)).toBe(DEADLINE)
   })
 
-  test('in the boot of the write it takes both clocks past it', () => {
-    const wallPast = Number(DEADLINE) * 1000 + 1
-    expect(pullDeadlinePassed(EXPIRY, written, { wallMs: wallPast, boot: { boot: BOOT, ms: fullBoot } })).toBe(true)
-    expect(pullDeadlinePassed(EXPIRY, written, { wallMs: wallPast, boot: { boot: BOOT, ms: fullBoot - 1 } })).toBe(false)
-    expect(pullDeadlinePassed(EXPIRY, written, { wallMs: Number(DEADLINE) * 1000, boot: { boot: BOOT, ms: fullBoot } })).toBe(false)
+  // Both clocks end it on the same comparison, at the deadline itself.
+  test('in the boot of the write it takes both clocks to it', () => {
+    const wallAt = Number(DEADLINE) * 1000
+    expect(pullDeadlinePassed(EXPIRY, written, { wallMs: wallAt, boot: { boot: BOOT, ms: fullBoot } })).toBe(true)
+    expect(pullDeadlinePassed(EXPIRY, written, { wallMs: wallAt, boot: { boot: BOOT, ms: fullBoot - 1 } })).toBe(false)
+    expect(pullDeadlinePassed(EXPIRY, written, { wallMs: wallAt - 1, boot: { boot: BOOT, ms: fullBoot } })).toBe(false)
   })
 
   test('a wall clock set forward does not shorten it in the same boot', () => {
@@ -677,22 +678,22 @@ describe('the deadline of a charge in doubt', () => {
   })
 
   test('after a restart the wall clock decides', () => {
-    const wallPast = Number(DEADLINE) * 1000 + 1
-    expect(pullDeadlinePassed(EXPIRY, written, { wallMs: wallPast, boot: { boot: 'boot-b', ms: 10 } })).toBe(true)
-    expect(pullDeadlinePassed(EXPIRY, written, { wallMs: wallPast - 2, boot: { boot: 'boot-b', ms: 10 } })).toBe(false)
+    const wallAt = Number(DEADLINE) * 1000
+    expect(pullDeadlinePassed(EXPIRY, written, { wallMs: wallAt, boot: { boot: 'boot-b', ms: 10 } })).toBe(true)
+    expect(pullDeadlinePassed(EXPIRY, written, { wallMs: wallAt - 1, boot: { boot: 'boot-b', ms: 10 } })).toBe(false)
   })
 
   // D3. Nothing tells the boots apart, so the wall clock decides as in another boot, rather than hold the
   // pair forever on a clock that never answers.
   test('with the boot clock unreadable now the wall clock decides', () => {
-    expect(pullDeadlinePassed(EXPIRY, written, { wallMs: Number(DEADLINE) * 1000 + 1, boot: null })).toBe(true)
-    expect(pullDeadlinePassed(EXPIRY, written, { wallMs: Number(DEADLINE) * 1000, boot: null })).toBe(false)
+    expect(pullDeadlinePassed(EXPIRY, written, { wallMs: Number(DEADLINE) * 1000, boot: null })).toBe(true)
+    expect(pullDeadlinePassed(EXPIRY, written, { wallMs: Number(DEADLINE) * 1000 - 1, boot: null })).toBe(false)
   })
 
   test('a record written without the boot clock goes by the wall clock', () => {
     const noBoot = { writtenAtSec: WRITTEN_AT, writtenBoot: null }
-    expect(pullDeadlinePassed(EXPIRY, noBoot, { wallMs: Number(DEADLINE) * 1000 + 1, boot: { boot: BOOT, ms: 1 } })).toBe(true)
-    expect(pullDeadlinePassed(EXPIRY, noBoot, { wallMs: Number(DEADLINE) * 1000, boot: { boot: BOOT, ms: 1 } })).toBe(false)
+    expect(pullDeadlinePassed(EXPIRY, noBoot, { wallMs: Number(DEADLINE) * 1000, boot: { boot: BOOT, ms: 1 } })).toBe(true)
+    expect(pullDeadlinePassed(EXPIRY, noBoot, { wallMs: Number(DEADLINE) * 1000 - 1, boot: { boot: BOOT, ms: 1 } })).toBe(false)
   })
 })
 
