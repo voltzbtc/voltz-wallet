@@ -21,6 +21,7 @@ import { Txt } from './Txt'
 import { motionFor, useReduceMotion } from '../hooks/useReduceMotion'
 import type { PhotoCrop } from '../wallet/photoCrop'
 import { makeStyles, useColors } from '../hooks/useTheme'
+import { useSideBySide } from '../hooks/useSideBySide'
 
 export type WalletRow = {
   id: string
@@ -163,6 +164,10 @@ function RowItem({
   const colors = useColors()
   const { t } = useTranslation()
   const { accent } = useAccent()
+  // The cards slide over for the remove button while editing, and below the side by side width the
+  // avatar's share of what is left would cut the name and the id, so the avatar leaves until editing ends.
+  const sideBySide = useSideBySide()
+  const avatarShown = !editing || sideBySide
   const id = row.id
   const rowHeight = cardHeight + space.sm
   const dragY = useSharedValue(0)
@@ -298,13 +303,15 @@ function RowItem({
           accessibilityState={editing ? undefined : { selected: row.active }}
           accessibilityActions={editing ? undefined : actions}
           onAccessibilityAction={editing ? undefined : onAction}>
-          <WalletAvatar
-            color={row.color}
-            imagePath={row.imagePath}
-            crop={row.imageCrop}
-            monogram={row.monogram}
-            size={44}
-          />
+          {avatarShown && (
+            <WalletAvatar
+              color={row.color}
+              imagePath={row.imagePath}
+              crop={row.imageCrop}
+              monogram={row.monogram}
+              size={44}
+            />
+          )}
           <View style={styles.info}>
             {/* One line each, since the card's height holds one of each and a long name would push the
                 fingerprint out of it. The full name is in the card's accessibility label. */}
