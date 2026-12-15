@@ -276,6 +276,19 @@ export function reviewLineKey(draft: Pick<AllowanceDraft, 'maxTotal' | 'maxPerPa
   return draft.maxPerPayment === draft.maxTotal ? 'allowance.review.noIntervalOne' : 'allowance.review.noInterval'
 }
 
+/**
+ * The review's line as T5 repeats it, only while the authorization is active, or null. A per-charge limit
+ * that is unlimited or above the total lets the whole total go in one charge; an unlimited total, which
+ * only another wallet grants, has no figure for the line to name.
+ */
+export function detailLineKey(view: Pick<AllowanceView, 'status' | 'maxTotal' | 'maxPerPayment'>): string | null {
+  if (view.status !== 'active' || view.maxTotal === null) {
+    return null
+  }
+  const per = view.maxPerPayment === null || view.maxPerPayment > view.maxTotal ? view.maxTotal : view.maxPerPayment
+  return reviewLineKey({ maxTotal: view.maxTotal, maxPerPayment: per })
+}
+
 // An allowance as the screens read it. A limit of null is unlimited, which only an authorization made by
 // another wallet can be; Voltz never creates one. `spentAmount` is the operator's count, and it includes
 // pulls that later failed (binding, TokenAllowance.spentAmount), so no screen calls it charged.

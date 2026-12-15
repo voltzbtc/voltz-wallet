@@ -38,6 +38,7 @@ import {
   revokeRunOf,
   shortAddress,
   reviewLineKey,
+  detailLineKey,
   statusKey,
   streetSpendOf,
   updatedNotices,
@@ -348,6 +349,30 @@ describe('the review always says the total can go at any time', () => {
   test('in charges up to the per-charge limit otherwise', () => {
     expect(reviewLineKey({ maxTotal: 100n, maxPerPayment: 99n })).toBe('allowance.review.noInterval')
     expect(reviewLineKey({ maxTotal: 100n, maxPerPayment: 1n })).toBe('allowance.review.noInterval')
+  })
+})
+
+describe("T5 repeats the review's line only while the authorization is active", () => {
+  const active = { status: 'active' as const, maxTotal: 100n, maxPerPayment: 10n }
+
+  test('an active one takes the line the review drew', () => {
+    expect(detailLineKey(active)).toBe('allowance.review.noInterval')
+    expect(detailLineKey({ ...active, maxPerPayment: 100n })).toBe('allowance.review.noIntervalOne')
+  })
+
+  test('a per-charge limit that is unlimited or above the total lets the whole of it go in one charge', () => {
+    expect(detailLineKey({ ...active, maxPerPayment: null })).toBe('allowance.review.noIntervalOne')
+    expect(detailLineKey({ ...active, maxPerPayment: 101n })).toBe('allowance.review.noIntervalOne')
+  })
+
+  test('cancelled, expired and used up take no line', () => {
+    expect(detailLineKey({ ...active, status: 'revoked' })).toBeNull()
+    expect(detailLineKey({ ...active, status: 'expired' })).toBeNull()
+    expect(detailLineKey({ ...active, status: 'exhausted' })).toBeNull()
+  })
+
+  test('an unlimited total has no figure for the line to name, so it takes none', () => {
+    expect(detailLineKey({ ...active, maxTotal: null })).toBeNull()
   })
 })
 

@@ -149,7 +149,9 @@ Each rule has the test that holds it, in `__tests__/`.
 - Cancelled is never shown before a later read says Revoked, and a failed revoke is never shown as done, held by
   `allowance.test.ts`, `allowanceCancel.test.tsx`.
 - A screen never promises a period, and a review always says charges have no interval, held by
-  `allowanceCopy.test.ts`, `allowanceReview.test.tsx`.
+  `allowanceCopy.test.ts`, `allowanceReview.test.tsx`. The detail repeats that line only while a list read
+  says the authorization is active, never on a view no read answered, during a cancel or after it, held by
+  `allowance.test.ts`, `allowanceCancel.test.tsx`.
 - A clock the network refuses is never a generic error, held by `allowance.test.ts`.
 - A charge is never sent without its record on disk, never twice at once, and its pair is never prepared
   again while the record stands, held by `sparkPull.test.ts`, `allowanceChargeScreen.test.tsx`.
