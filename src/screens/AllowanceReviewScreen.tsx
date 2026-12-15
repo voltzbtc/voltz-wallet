@@ -105,6 +105,9 @@ export function AllowanceReviewScreen(): React.JSX.Element {
   const [run, setRun] = useState<ReviewRun>({ step: 'idle' })
   const [streetRefused, setStreetRefused] = useState(false)
   const runRef = useRef<ReviewRun>({ step: 'idle' })
+  // When the read that brought the created view started, the create's send or the list re-read that found
+  // it, so T5 dates those figures rather than calling them never read when its own first read fails.
+  const createdReadAt = useRef<number | null>(null)
   const busy = useRef(false)
   const alive = useRef(true)
   const streetBiometry = useStreetBiometry()
@@ -199,6 +202,7 @@ export function AllowanceReviewScreen(): React.JSX.Element {
         setStreetRefused(true)
         return
       }
+      const sentAt = Date.now()
       const created = await within(sparkCreateAllowance(walletId, draft, ...street))
       const answer: CreateAnswer =
         created === null
@@ -207,13 +211,20 @@ export function AllowanceReviewScreen(): React.JSX.Element {
             ? { outcome: 'resolved', view: created.value }
             : { outcome: 'rejected', cause: created.error }
       let next = afterCreate(runRef.current, answer)
+      if (answer.outcome === 'resolved') {
+        createdReadAt.current = sentAt
+      }
       move(next)
       for (let reread = 0; next.step === 'checking' && reread < CREATE_REREADS; reread += 1) {
         if (reread > 0) {
           await wait(CREATE_REREAD_SPACING_MS)
         }
+        const readAt = Date.now()
         const after = await listed(walletId)
         next = afterReread(next, createdBy(draft, before, after))
+        if (next.step === 'done') {
+          createdReadAt.current = readAt
+        }
         move(next)
       }
       if (next.step === 'toppingUp') {
@@ -253,7 +264,10 @@ export function AllowanceReviewScreen(): React.JSX.Element {
             label={t('allowance.review.seeIt')}
             onPress={() => {
               navigation.popTo('Allowances')
-              navigation.navigate('AllowanceDetail', { view: viewToParam(created) })
+              navigation.navigate('AllowanceDetail', {
+                view: viewToParam(created),
+                readAt: createdReadAt.current ?? undefined,
+              })
             }}
           />
         }

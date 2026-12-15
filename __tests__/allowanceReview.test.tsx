@@ -282,6 +282,8 @@ describe('Autorizar', () => {
     expect(mockPopTo).toHaveBeenCalledWith('Allowances')
     expect(viewFromParam(mockNavigate.mock.calls[0][1].view).id).toBe('new-1')
     expect(mockNavigate.mock.calls[0][0]).toBe('AllowanceDetail')
+    // T5 dates the create's figures from its send, so a first read there that fails says when they were read.
+    expect(mockNavigate.mock.calls[0][1].readAt).toBe(NOW)
   })
 
   test('the toggle off creates only', async () => {
@@ -422,6 +424,10 @@ describe('a create that never answered (D-b)', () => {
     expect(create).toHaveBeenCalledTimes(1)
     const stored = await readAllowanceStore('wallet-a')
     expect(stored.kind === 'present' && stored.record.names.get('new-1')).toBe('Aluguel')
+    ReactTestRenderer.act(() => pressText(tree, t('allowance.review.seeIt')))
+    expect(viewFromParam(mockNavigate.mock.calls[0][1].view).id).toBe('new-1')
+    // Dated from the re-read that found it, which started once the create's wait ran out.
+    expect(mockNavigate.mock.calls[0][1].readAt).toBe(NOW + 30_000)
   })
 
   test('one already in the list before the create is not taken for the new one', async () => {
