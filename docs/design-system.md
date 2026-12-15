@@ -300,6 +300,7 @@ and 2 times on Android, and every screen is checked at both.
   scroll stands still while the content fits. `plain` and `padded` scroll only with `scroll`, since a
   list may be inside them. A component that draws one of several screens gives each centred one its own
   `key` (`centredScreenSource.test.ts`), so each opens at its top.
+- **The rows of one menu share one label size.** Inside `MenuFit` (the drawer) every label is drawn no larger than the smallest any of them shrank to for a long word, as a control's segments are.
 - **A wallet card follows the text** (`walletCardHeight`), 68 at the default size plus what the name's
   and the id's lines grow by. Every card is as tall as the others, since the drag moves them by whole
   slots, and the rows that stand in while the list loads take the same height.
