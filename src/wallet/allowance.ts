@@ -311,7 +311,7 @@ export type AllowanceView = {
   maxTotal: bigint | null
   spentAmount: bigint
   expiryTime: bigint
-  // Unix seconds. Absent from a view kept on disk, which stores no creation time.
+  // Unix seconds. Absent from a view kept on disk before the creation time was kept with it.
   createdAt?: bigint
   status: AllowanceStatus
 }

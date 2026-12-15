@@ -20,11 +20,13 @@ const VERSION = 1
 const DIR = `${RNFS.DocumentDirectoryPath}/spark-allowance`
 
 // Amounts are kept as decimal strings, since JSON has no bigint and a number loses precision past 2^53.
-type StoredView = Omit<AllowanceView, 'maxPerPayment' | 'maxTotal' | 'spentAmount' | 'expiryTime'> & {
+// createdAt is absent from a view written before it was kept, which stays readable without it.
+type StoredView = Omit<AllowanceView, 'maxPerPayment' | 'maxTotal' | 'spentAmount' | 'expiryTime' | 'createdAt'> & {
   maxPerPayment: string | null
   maxTotal: string | null
   spentAmount: string
   expiryTime: string
+  createdAt?: string
 }
 
 // Fields a later version adds sit beside these and survive a write by this one. The fields after
@@ -62,6 +64,7 @@ const isStoredView = (value: unknown): boolean => {
     (v.maxTotal === null || isAmount(v.maxTotal)) &&
     isAmount(v.spentAmount) &&
     isAmount(v.expiryTime) &&
+    (v.createdAt === undefined || isAmount(v.createdAt)) &&
     STATUSES.includes(v.status as AllowanceStatus)
   )
 }
@@ -120,12 +123,13 @@ export type AllowanceStoreRead =
   | { kind: 'unreadable' }
   | { kind: 'present'; record: AllowanceRecord }
 
-const viewOf = (v: StoredView): AllowanceView => ({
+const viewOf = ({ createdAt, ...v }: StoredView): AllowanceView => ({
   ...v,
   maxPerPayment: v.maxPerPayment === null ? null : BigInt(v.maxPerPayment),
   maxTotal: v.maxTotal === null ? null : BigInt(v.maxTotal),
   spentAmount: BigInt(v.spentAmount),
   expiryTime: BigInt(v.expiryTime),
+  ...(createdAt === undefined ? {} : { createdAt: BigInt(createdAt) }),
 })
 
 const storedViewOf = (v: AllowanceView): StoredView => ({
@@ -137,6 +141,7 @@ const storedViewOf = (v: AllowanceView): StoredView => ({
   maxTotal: v.maxTotal === null ? null : v.maxTotal.toString(),
   spentAmount: v.spentAmount.toString(),
   expiryTime: v.expiryTime.toString(),
+  createdAt: v.createdAt?.toString(),
   status: v.status,
 })
 

@@ -9,7 +9,7 @@ import { ChunkedAddress } from '../src/components/ChunkedAddress'
 import { ScreenTitle } from '../src/components/ScreenTitle'
 import { UnderLock } from '../src/components/UnderLock'
 import { SparkConnectSuperseded, sparkListGranted, sparkRevokeAllowance } from '../src/wallet/spark'
-import { readAllowanceStore } from '../src/wallet/allowanceStore'
+import { noteGrantedList, readAllowanceStore } from '../src/wallet/allowanceStore'
 import { usdbFigure, viewToParam } from '../src/wallet/allowanceFormat'
 import { exitHoldOnSigner } from '../src/wallet/exitHold'
 import { AllowanceIdentityMismatch, AllowanceNotReady, WalletNotActive } from '../src/wallet/errors'
@@ -402,7 +402,24 @@ describe('the figures as T5 gains focus', () => {
     expect(shown).toContain(NO_INTERVAL)
   })
 
-  test('a view kept on disk, with no creation time, gains the created row from the first list read', async () => {
+  test('a view read back from disk says when it was created, with the list read failing and the figures marked', async () => {
+    const CREATED = 1_764_000_000n
+    await noteGrantedList('wallet-a', { allowances: [viewOf({ createdAt: CREATED })], complete: true }, READ_AT)
+    const read = await readAllowanceStore('wallet-a')
+    const kept = read.kind === 'present' ? read.record.granted : null
+    expect(kept?.allowances).toHaveLength(1)
+    mockRoute.params = { view: viewToParam(kept!.allowances[0]), readAt: kept!.readAt }
+    list.mockRejectedValue(tupleError('NetworkError', 'connection reset'))
+    const tree = render()
+    await settle()
+    const shown = texts(tree)
+    const created = shown.indexOf(i18n.t('allowance.detail.created'))
+    expect(created).toBeGreaterThan(-1)
+    expect(shown[created + 1]).toBe(formatDate(Number(CREATED), deviceDateTimePrefs()).replace(/[\u00a0\u202f]/g, ' '))
+    expect(shown).toContain(notUpdated())
+  })
+
+  test('a view kept on disk before its creation time was kept gains the created row from the first list read', async () => {
     mockRoute.params = { view: viewToParam(viewOf()), readAt: READ_AT }
     const t = (key: string) => i18n.t(key)
     let answer: (value: { allowances: AllowanceView[]; complete: boolean }) => void = () => {}

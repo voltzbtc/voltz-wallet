@@ -309,7 +309,7 @@ export function AllowanceDetailScreen(): React.JSX.Element {
           <FigureRow label={t('allowance.form.until')} style={[styles.line, styles.divider]}>
             <Txt role="bodyStrong">{formatDate(Number(view.expiryTime), prefs)}</Txt>
           </FigureRow>
-          {/* A view kept on disk has no creation time; the row comes with the first list read. */}
+          {/* A record written before creation times were kept has none; the row comes with the first read. */}
           {view.createdAt !== undefined && (
             <FigureRow label={t('allowance.detail.created')} style={[styles.line, styles.divider]}>
               <Txt role="bodyStrong">{formatDate(Number(view.createdAt), prefs)}</Txt>
