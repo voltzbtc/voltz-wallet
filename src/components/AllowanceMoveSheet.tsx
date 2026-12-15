@@ -55,7 +55,8 @@ type Props = {
 
 // A move that is out, by wallet. It lives outside the sheet, so closing and opening the sheet again
 // neither forgets the send nor lets a second one go beside it, since a token transfer has no
-// idempotency key. The entry leaves once the send answers or its wait passes.
+// idempotency key. The entry leaves once the SDK's send settles, which can be long after the wait passed
+// and the sheet said unknown; until then a reopened sheet says unknown again and offers no new move.
 type Leg = { direction: MoveDirection; amount: bigint; answer: Promise<TransferAnswer> }
 const legs = new Map<string, Leg>()
 
@@ -163,17 +164,17 @@ export function AllowanceMoveSheet({ walletId, direction, onClose, onMoved, onHi
       return
     }
     setRunBoth(started)
+    const send = shown === 'add' ? sparkAddToAllowance(walletId, amount) : sparkMoveFromAllowance(walletId, amount)
     // A send that never answers ends as move.unknown with History, never as a sheet stuck on Movendo.
-    const answer = transferWithin(
-      shown === 'add' ? sparkAddToAllowance(walletId, amount) : sparkMoveFromAllowance(walletId, amount),
-      shown === 'add' ? 'add' : 'move',
-      ALLOWANCE_SYNC_WAIT_MS,
-    ).then(value => {
-      legs.delete(walletId)
-      return value
-    })
+    const answer = transferWithin(send, shown === 'add' ? 'add' : 'move', ALLOWANCE_SYNC_WAIT_MS)
     const leg: Leg = { direction: shown, amount, answer }
     legs.set(walletId, leg)
+    const release = () => {
+      if (legs.get(walletId) === leg) {
+        legs.delete(walletId)
+      }
+    }
+    send.then(release, release)
     return follow(leg, session.current)
   }
 
