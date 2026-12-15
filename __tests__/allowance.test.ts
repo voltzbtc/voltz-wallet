@@ -364,6 +364,28 @@ describe('a cancel is cancelled only when a list read after the revoke says Revo
   })
 })
 
+describe('the window after a resolved revoke', () => {
+  const AT = 1_000
+  const read = (startedAt: number, status: ListRead['status']): ListRead => ({ startedAt, status })
+
+  // R-I3. When the window ends with no read saying Revoked, the cancel is not confirmed, however few
+  // reads answered; a Revoked read still makes it cancelled.
+  test('ends not confirmed with fewer reads than the re-reads, and cancelled only from a Revoked read', () => {
+    expect(cancelState({ phase: 'resolved', at: AT }, [], true)).toBe('notConfirmed')
+    expect(cancelState({ phase: 'resolved', at: AT }, [read(AT + 1, 'unread')], true)).toBe('notConfirmed')
+    expect(cancelState({ phase: 'resolved', at: AT }, [read(AT + 1, 'active')], false)).toBe('waiting')
+    expect(cancelState({ phase: 'resolved', at: AT }, [read(AT + 1, 'revoked')], true)).toBe('cancelled')
+    expect(cancelState({ phase: 'resolved', at: AT }, [read(AT - 1, 'revoked')], true)).toBe('notConfirmed')
+    expect(cancelKey({ phase: 'resolved', at: AT }, [], true)).toBe('allowance.cancel.notConfirmed')
+  })
+
+  test('the window says nothing of a revoke that did not resolve', () => {
+    expect(cancelState({ phase: 'inFlight' }, [], true)).toBe('revoking')
+    expect(cancelState({ phase: 'rejected' }, [], true)).toBe('failed')
+    expect(cancelState({ phase: 'idle' }, [], true)).toBe('none')
+  })
+})
+
 describe('the run a revoke answer ends', () => {
   test('resolved at the moment it answered, rejected with its cause, unanswered as such', () => {
     const cause = new Error('spark error')

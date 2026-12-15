@@ -6,11 +6,11 @@ import RNFS from 'react-native-fs'
 import '../src/i18n'
 import { AllowanceDetailScreen } from '../src/screens/AllowanceDetailScreen'
 import { UnderLock } from '../src/components/UnderLock'
-import { sparkListGranted, sparkRevokeAllowance } from '../src/wallet/spark'
+import { SparkConnectSuperseded, sparkListGranted, sparkRevokeAllowance } from '../src/wallet/spark'
 import { readAllowanceStore } from '../src/wallet/allowanceStore'
 import { viewToParam } from '../src/wallet/allowanceFormat'
 import { exitHoldOnSigner } from '../src/wallet/exitHold'
-import { AllowanceIdentityMismatch, AllowanceNotReady } from '../src/wallet/errors'
+import { AllowanceIdentityMismatch, AllowanceNotReady, WalletNotActive } from '../src/wallet/errors'
 import type { AllowanceView, RevokeAnswer } from '../src/wallet/allowance'
 import { pressText, settle, texts, viewOf } from './support/allowanceScreens'
 
@@ -129,6 +129,83 @@ test('Cancelled shows once a list read after the resolve says Revoked', async ()
   expect(status(tree)).toBe('Cancelled')
   expect(texts(tree)).not.toContain(CANCEL)
   expect(list).toHaveBeenCalledTimes(1)
+})
+
+// R-I3. The re-reads after a resolved revoke share one 30 s window that starts at the resolve: whatever the
+// list read does, the screen reaches a final state by then, Cancelled only from a read that says Revoked.
+describe('after a resolved revoke the screen settles within 30 s, whatever the list read does (R-I3)', () => {
+  let resolvedAt = 0
+
+  beforeEach(() => {
+    revoke.mockImplementation(async () => {
+      resolvedAt = Date.now()
+      return { outcome: 'resolved' }
+    })
+  })
+
+  // Runs the clock to the end of the window that started at the resolve.
+  async function toWindowEnd(): Promise<void> {
+    await settle()
+    await settle(resolvedAt + 30_000 - Date.now())
+  }
+
+  function expectNotConfirmed(tree: ReactTestRenderer.ReactTestRenderer): void {
+    const shown = texts(tree)
+    expect(shown).toContain(NOT_CONFIRMED)
+    expect(shown).not.toContain(WAITING)
+    expect(shown).not.toContain(DONE)
+    expect(shown).toContain(CANCEL)
+    expect(status(tree)).toBe('Active')
+  }
+
+  test('a read that never answers', async () => {
+    list.mockImplementation(() => new Promise(() => {}))
+    const tree = render()
+    await confirmCancel(tree)
+    await toWindowEnd()
+    expectNotConfirmed(tree)
+  })
+
+  test('reads that answer Active slowly share the window rather than each taking their own', async () => {
+    list.mockImplementation(
+      () =>
+        new Promise(resolve =>
+          setTimeout(() => resolve({ allowances: [viewOf({ status: 'active' })], complete: true }), 12_000),
+        ),
+    )
+    const tree = render()
+    await confirmCancel(tree)
+    await toWindowEnd()
+    expectNotConfirmed(tree)
+  })
+
+  test.each([
+    ['discarded for a wallet change', () => new WalletNotActive('wallet-a')],
+    ['discarded for a closed instance', () => new SparkConnectSuperseded()],
+    ['failed', () => new Error('boom')],
+  ])('a read %s counts as not confirmed', async (_name, cause) => {
+    list.mockImplementation(async () => {
+      throw cause()
+    })
+    const tree = render()
+    await confirmCancel(tree)
+    await toWindowEnd()
+    expectNotConfirmed(tree)
+  })
+
+  test('an answer that comes after the window changes nothing', async () => {
+    list.mockImplementation(
+      () =>
+        new Promise(resolve =>
+          setTimeout(() => resolve({ allowances: [viewOf({ status: 'revoked' })], complete: true }), 40_000),
+        ),
+    )
+    const tree = render()
+    await confirmCancel(tree)
+    await toWindowEnd()
+    await settle(20_000)
+    expectNotConfirmed(tree)
+  })
 })
 
 test('a revoke with no answer is not confirmed, reads no list, and offers cancel again', async () => {

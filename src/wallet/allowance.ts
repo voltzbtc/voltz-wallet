@@ -321,8 +321,10 @@ export const CANCEL_REREADS = 3
  * Revoked: a resolved call alone, or a read already in flight when it resolved, proves nothing. A revoke
  * that rejected failed, whatever a list says. A revoke with no answer is not confirmed, whatever a list
  * says, since nothing proves it resolved; cancelling again is safe, as revoking a revoked one succeeds.
+ * `windowOver` is the end of the re-reads' window after the resolve, which leaves a cancel no read
+ * confirmed not confirmed, however few reads answered.
  */
-export function cancelState(revoke: RevokeRun, reads: readonly ListRead[]): CancelState {
+export function cancelState(revoke: RevokeRun, reads: readonly ListRead[], windowOver = false): CancelState {
   if (revoke.phase === 'idle') {
     return 'none'
   }
@@ -339,7 +341,7 @@ export function cancelState(revoke: RevokeRun, reads: readonly ListRead[]): Canc
   if (after.some(read => read.status === 'revoked')) {
     return 'cancelled'
   }
-  return after.length > CANCEL_REREADS ? 'notConfirmed' : 'waiting'
+  return windowOver || after.length > CANCEL_REREADS ? 'notConfirmed' : 'waiting'
 }
 
 /**
@@ -347,8 +349,8 @@ export function cancelState(revoke: RevokeRun, reads: readonly ListRead[]): Canc
  * clock when the operator refused the phone's clock. The general error words are never used here: they
  * say nothing was authorized, or that charges are off, which is false of a cancel.
  */
-export function cancelKey(revoke: RevokeRun, reads: readonly ListRead[]): string | null {
-  const state = cancelState(revoke, reads)
+export function cancelKey(revoke: RevokeRun, reads: readonly ListRead[], windowOver = false): string | null {
+  const state = cancelState(revoke, reads, windowOver)
   switch (state) {
     case 'none':
       return null

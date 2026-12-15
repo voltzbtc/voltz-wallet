@@ -31,14 +31,15 @@ import {
 } from '../wallet/allowance'
 import { readAllowanceStore, setAllowanceName } from '../wallet/allowanceStore'
 import { usdbAmount, usdbFigure, viewFromParam } from '../wallet/allowanceFormat'
-import { isDiscardedRead } from '../wallet/allowanceRead'
+import { answerWithin } from '../wallet/answerWithin'
 import { formatDate } from '../wallet/history'
 import { deviceDateTimePrefs } from '../wallet/deviceLocale'
 import { getActiveWalletId } from '../wallet/walletRegistry'
 import { PRIMARY_ID } from '../wallet/seed'
 
-// After a revoke resolves the list is read once and then CANCEL_REREADS more times, all within the wait
-// account 2's reads share. The first read waits a moment so it starts after the resolve.
+// After a revoke resolves the list is read once and then CANCEL_REREADS more times, all within one window
+// of the wait account 2's reads share, counted from the resolve. The first read waits a moment so it
+// starts after the resolve.
 const FIRST_REREAD_MS = 1_000
 const REREAD_SPACING_MS = Math.floor((ALLOWANCE_SYNC_WAIT_MS - 2 * FIRST_REREAD_MS) / CANCEL_REREADS)
 
@@ -58,6 +59,7 @@ export function AllowanceDetailScreen(): React.JSX.Element {
   const [name, setName] = useState<string | null>(null)
   const [revoke, setRevoke] = useState<RevokeRun>({ phase: 'idle' })
   const [reads, setReads] = useState<ListRead[]>([])
+  const [windowOver, setWindowOver] = useState(false)
   const [confirm, setConfirm] = useState<ConfirmRequest | null>(null)
   const [renaming, setRenaming] = useState<string | null>(null)
   const [renameFailed, setRenameFailed] = useState(false)
@@ -101,20 +103,23 @@ export function AllowanceDetailScreen(): React.JSX.Element {
 
   const shownName = name || shortAddress(view.spenderAddress)
 
-  // One list read after the resolve: the status it found, 'absent' when the list no longer carries the
-  // id, 'unread' when it failed, or null when the wallet changed under it.
-  const readOnce = async (wallet: string): Promise<ListRead | null> => {
+  // One list read after the resolve, given until `deadline`: the status it found, 'absent' when the list
+  // no longer carries the id, or 'unread' when it failed, was discarded for a wallet change or had no
+  // answer by the deadline. Each of those leaves the cancel unconfirmed, and a late answer goes nowhere.
+  const readOnce = async (wallet: string, deadline: number): Promise<ListRead> => {
     const startedAt = Date.now()
-    try {
-      const list = await sparkListGranted(wallet)
-      const found = list.allowances.find(item => item.id === id)
-      if (found && alive.current) {
-        setView(found)
-      }
-      return { startedAt, status: found ? found.status : 'absent' }
-    } catch (err) {
-      return isDiscardedRead(err) ? null : { startedAt, status: 'unread' }
+    const list = await answerWithin(
+      sparkListGranted(wallet).catch(() => null),
+      Math.max(0, deadline - startedAt),
+    )
+    if (list === null) {
+      return { startedAt, status: 'unread' }
     }
+    const found = list.allowances.find(item => item.id === id)
+    if (found && alive.current) {
+      setView(found)
+    }
+    return { startedAt, status: found ? found.status : 'absent' }
   }
 
   const cancel = async () => {
@@ -124,6 +129,7 @@ export function AllowanceDetailScreen(): React.JSX.Element {
     }
     busy.current = true
     setReads([])
+    setWindowOver(false)
     setRevoke({ phase: 'inFlight' })
     try {
       const answer = await sparkRevokeAllowance(walletId, id)
@@ -135,14 +141,21 @@ export function AllowanceDetailScreen(): React.JSX.Element {
       if (run.phase !== 'resolved') {
         return
       }
+      // Nothing waits past the window: a read gets only the time left in it, and its end leaves the
+      // cancel not confirmed with cancelling offered again.
+      const deadline = run.at + ALLOWANCE_SYNC_WAIT_MS
       const seen: ListRead[] = []
       for (let i = 0; i <= CANCEL_REREADS; i++) {
-        await wait(i === 0 ? FIRST_REREAD_MS : REREAD_SPACING_MS)
+        const pause = i === 0 ? FIRST_REREAD_MS : REREAD_SPACING_MS
+        if (Date.now() + pause >= deadline) {
+          break
+        }
+        await wait(pause)
         if (!alive.current) {
           return
         }
-        const read = await readOnce(walletId)
-        if (read === null || !alive.current) {
+        const read = await readOnce(walletId, deadline)
+        if (!alive.current) {
           return
         }
         seen.push(read)
@@ -151,6 +164,7 @@ export function AllowanceDetailScreen(): React.JSX.Element {
           return
         }
       }
+      setWindowOver(true)
     } finally {
       busy.current = false
     }
@@ -189,8 +203,8 @@ export function AllowanceDetailScreen(): React.JSX.Element {
     )
   }
 
-  const state = cancelState(revoke, reads)
-  const key = cancelKey(revoke, reads)
+  const state = cancelState(revoke, reads, windowOver)
+  const key = cancelKey(revoke, reads, windowOver)
   const inProgress = state === 'revoking' || state === 'waiting'
   const prefs = deviceDateTimePrefs()
   const total = view.maxTotal === null ? t('allowance.row.unlimited') : usdbFigure(view.maxTotal)
