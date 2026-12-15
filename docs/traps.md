@@ -93,8 +93,9 @@ inside it and never beside it. Its native view counts itself while it is attache
 
 - **Coming in**, the view attaches on the main thread inside the mount, so the flag is in the window's
   attributes before the first frame is drawn. From Android 14 those attributes reach the window manager
-  in a call that does not wait, so a secret that arrives in an open window is drawn 100 ms later
-  (`SETTLE_MS`).
+  in a call that does not wait, so a secret that arrives in an open window is drawn 100 ms after they
+  are sent (`SETTLE_MS`), counted from the traversal that sends them and not from the attach, since a
+  busy main thread can separate the two.
 - **Going out**, a screen popped by react-native-screens stays attached until its exit animation ends,
   and the flag stays 300 ms more (`RELEASE_HOLD_MS`), since the last frame with the secret is still on
   screen when the view leaves.
