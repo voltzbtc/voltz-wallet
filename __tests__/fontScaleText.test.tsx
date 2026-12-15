@@ -1,6 +1,6 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
-import { Dimensions, StyleSheet, Text as NativeText } from 'react-native'
+import { Dimensions, Platform, StyleSheet, Text as NativeText } from 'react-native'
 import { FontScaleProvider, Text, TextInput, brokenWordShare } from '../src/components/Text'
 import { Field } from '../src/components/Field'
 import { Txt } from '../src/components/Txt'
@@ -93,6 +93,34 @@ describe('a label that keeps its words whole', () => {
     expect(brokenWordShare('Converted', ['Converted'])).toBeNull()
   })
 
+  it('reads a break after an ellipsis as whole, so a title may name a shortened address', () => {
+    expect(brokenWordShare('Cobrar de spark1…syc4dln3', ['Cobrar de ', 'spark1…', 'syc4dln3'])).toBeNull()
+    expect(brokenWordShare('Cobrar de spark1…syc4dln3', ['Cobrar de ', 'spark1…', 'syc4dln', '3'])).toBeCloseTo(7 / 8)
+  })
+
+  it('reads a run without spaces as one word, unless the text wraps where the system breaks it', () => {
+    for (const [first, second] of [['開くウォ', 'レットを選択'], ['恢复', '钱包'], ['승인 검', '토'], ['กู้คืน', 'กระเป๋าเงิน']] as const) {
+      expect(brokenWordShare(first + second, [first, second])).not.toBeNull()
+      expect(brokenWordShare(first + second, [first, second], true)).toBeNull()
+    }
+    // A word of another script inside such a text is still a word.
+    expect(brokenWordShare('先にFaceID', ['先にFac', 'eID'], true)).toBeCloseTo(3 / 6)
+  })
+
+  it('reads a break between two Hangul syllables as inside a word where the system keeps Korean words', () => {
+    expect(brokenWordShare('로그인되었습니다', ['로그인되', '었습니다'], true)).toBeNull()
+    expect(brokenWordShare('로그인되었습니다', ['로그인되', '었습니다'], true, true)).toBeCloseTo(4 / 8)
+    expect(brokenWordShare('복구 문구를 적어두세요', ['복구 ', '문구를 ', '적어두세', '요'], true, true)).toBeCloseTo(4 / 5)
+    expect(brokenWordShare('복구 문구를 적어두세요', ['복구 ', '문구를 ', '적어두세요'], true, true)).toBeNull()
+    // A number or a Latin word meets its Korean ending at a place the line may end, and the word it
+    // ends is measured from there.
+    expect(brokenWordShare('24시간 기다리기', ['24', '시간 기다리기'], true, true)).toBeNull()
+    expect(brokenWordShare('PIN이 필요해요', ['PIN', '이 필요해요'], true, true)).toBeNull()
+    expect(brokenWordShare('24시간동안', ['24시간', '동안'], true, true)).toBeCloseTo(2 / 4)
+    // The other scripts without spaces still wrap where the system breaks them.
+    expect(brokenWordShare('恢复钱包', ['恢复', '钱包'], true, true)).toBeNull()
+  })
+
   it('does not read lines that do not add up to the text', () => {
     expect(brokenWordShare('Frase de recuperação', ['Frase de', 'recuperação'])).toBeNull()
   })
@@ -138,6 +166,74 @@ describe('a label that keeps its words whole', () => {
       laidOut(tree, ['r', 'ecuperação'])
     }
     expect(size(tree)).toBeCloseTo(16 / 3.12)
+  })
+
+  it('goes under the default size only where it is let to, and only once the default size broke too', () => {
+    setWindow({ fontScale: 3.12 })
+    let tree!: ReactTestRenderer.ReactTestRenderer
+    ReactTestRenderer.act(() => {
+      tree = ReactTestRenderer.create(
+        <FontScaleProvider>
+          <Text wholeWords leastScale={0.75} style={{ fontSize: 16 }}>
+            Semua
+          </Text>
+        </FontScaleProvider>,
+      )
+    })
+    laidOut(tree, ['S', 'emua'])
+    expect(size(tree)).toBeCloseTo(16 / 3.12)
+    laidOut(tree, ['Semu', 'a'])
+    expect(size(tree)).toBeCloseTo((16 / 3.12) * 0.8 * 0.95)
+    laidOut(tree, ['S', 'emua'])
+    expect(size(tree)).toBeCloseTo((16 / 3.12) * 0.75)
+    laidOut(tree, ['S', 'emua'])
+    expect(size(tree)).toBeCloseTo((16 / 3.12) * 0.75)
+  })
+
+  it('keeps Korean words whole on iOS, which breaks between syllables on its own', () => {
+    let tree!: ReactTestRenderer.ReactTestRenderer
+    ReactTestRenderer.act(() => {
+      tree = ReactTestRenderer.create(<Text wholeWords>복구 문구를 적어두세요</Text>)
+    })
+    expect(tree.root.findByType(NativeText).props.lineBreakStrategyIOS).toBe('hangul-word')
+  })
+
+  function title(text: string): ReactTestRenderer.ReactTestRenderer {
+    let tree!: ReactTestRenderer.ReactTestRenderer
+    setWindow({ fontScale: 3.571 })
+    ReactTestRenderer.act(() => {
+      tree = ReactTestRenderer.create(
+        <FontScaleProvider>
+          <Text wholeWords unspacedWraps style={{ fontSize: 24 }}>
+            {text}
+          </Text>
+        </FontScaleProvider>,
+      )
+    })
+    return tree
+  }
+
+  it('shrinks a Korean title broken inside a word on iOS, which can keep the word', () => {
+    const tree = title('로그인되었습니다')
+    laidOut(tree, ['로그인되', '었습니다'])
+    expect(size(tree)).toBeCloseTo(24 * 0.5 * 0.95)
+  })
+
+  it('leaves a Korean title at the system size on Android, which breaks it at any size', () => {
+    const android = jest.replaceProperty(Platform, 'OS', 'android')
+    try {
+      const tree = title('로그인되었습니다')
+      laidOut(tree, ['로그인되', '었습니다'])
+      expect(size(tree)).toBe(24)
+    } finally {
+      android.restore()
+    }
+  })
+
+  it('leaves a Japanese title at the system size, since it wraps between any two characters', () => {
+    const tree = title('開くウォレットを選択')
+    laidOut(tree, ['開くウォ', 'レットを選択'])
+    expect(size(tree)).toBe(24)
   })
 
   it('leaves a text that wraps between words at the system size', () => {

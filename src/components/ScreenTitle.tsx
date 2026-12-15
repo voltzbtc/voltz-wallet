@@ -1,6 +1,6 @@
 import React from 'react'
 import { StyleSheet, View } from 'react-native'
-import { rhythm } from '../theme'
+import { rhythm, textScale } from '../theme'
 import { BackSlot } from './BackHeader'
 import { Row } from './Row'
 import { Txt } from './Txt'
@@ -15,19 +15,34 @@ type Props = {
   onBack?: () => void
   // For a screen laid out in the centre, whose title opens a group that ends in its action.
   centered?: boolean
+  // The title is an address, a hash or another string with no words in it, which fits only by
+  // breaking. Every other title keeps its words whole.
+  identifier?: boolean
 }
 
 // What a screen opens with when the title is its own: the chevron, the title and the subtitle under
 // it. It owns the space inside and below, from `rhythm`, and takes no style, so a screen cannot choose
 // its own distance from its title to what follows.
-export function ScreenTitle({ title, subtitle, onBack, centered = false }: Props): React.JSX.Element {
+export function ScreenTitle({
+  title,
+  subtitle,
+  onBack,
+  centered = false,
+  identifier = false,
+}: Props): React.JSX.Element {
   const align = centered ? styles.centeredText : undefined
   return (
     <View style={[styles.group, centered && styles.centered]}>
       {title !== undefined && (
         <Row gap="sm">
           <BackSlot onBack={onBack} />
-          <Txt role="title" accessibilityRole="header" style={[styles.title, align]}>
+          <Txt
+            role="title"
+            accessibilityRole="header"
+            wholeWords={!identifier}
+            leastScale={textScale.wordLeast}
+            unspacedWraps
+            style={[styles.title, align]}>
             {title}
           </Txt>
         </Row>

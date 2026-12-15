@@ -437,7 +437,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
 
   const header = (
     <View style={styles.header}>
-      <Txt role="titleStrong" style={styles.headerTitle} accessibilityRole="header">
+      <Txt role="titleStrong" wholeWords unspacedWraps style={styles.headerTitle} accessibilityRole="header">
         {t('merchant.title')}
       </Txt>
       <Touch onPress={onExit} feedback="link" hitSlop={space.sm} style={styles.exit}>

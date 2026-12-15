@@ -658,6 +658,12 @@ describe('a restart in the middle of a sale', () => {
 })
 
 // Every line any state draws is the mode's own or a figure, so nothing of the wallet can show.
+test('its heading never breaks inside a word', async () => {
+  await mount()
+  const heading = tree!.root.findByProps({ role: 'titleStrong', accessibilityRole: 'header' })
+  expect(heading.props.wholeWords).toBe(true)
+})
+
 test('draws nothing of the wallet in any state (I5)', async () => {
   const own = new Set(
     Object.values(i18n.getResourceBundle('pt-BR', 'translation').merchant as Record<string, string>).concat([

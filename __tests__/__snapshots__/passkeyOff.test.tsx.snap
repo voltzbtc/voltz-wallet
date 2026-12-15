@@ -181,21 +181,26 @@ exports[`what the screens draw Add wallet, restoring 1`] = `
                 }
               >
                 <Text
-                  numberOfLines={1}
+                  lineBreakStrategyIOS="hangul-word"
+                  onTextLayout={[Function]}
                   style={
                     [
-                      {
-                        "textAlign": "left",
-                      },
-                      {
-                        "color": "#a0a0a0",
-                        "flexShrink": 1,
-                        "fontSize": 14,
-                        "fontWeight": "500",
-                      },
-                      {
-                        "color": "#ffffff",
-                      },
+                      [
+                        {
+                          "textAlign": "left",
+                        },
+                        {
+                          "color": "#a0a0a0",
+                          "flexShrink": 1,
+                          "fontSize": 14,
+                          "fontWeight": "500",
+                          "textAlign": "center",
+                        },
+                        {
+                          "color": "#ffffff",
+                        },
+                      ],
+                      false,
                     ]
                   }
                 >
@@ -257,18 +262,23 @@ exports[`what the screens draw Add wallet, restoring 1`] = `
                 }
               >
                 <Text
-                  numberOfLines={1}
+                  lineBreakStrategyIOS="hangul-word"
+                  onTextLayout={[Function]}
                   style={
                     [
-                      {
-                        "textAlign": "left",
-                      },
-                      {
-                        "color": "#a0a0a0",
-                        "flexShrink": 1,
-                        "fontSize": 14,
-                        "fontWeight": "500",
-                      },
+                      [
+                        {
+                          "textAlign": "left",
+                        },
+                        {
+                          "color": "#a0a0a0",
+                          "flexShrink": 1,
+                          "fontSize": 14,
+                          "fontWeight": "500",
+                          "textAlign": "center",
+                        },
+                        false,
+                      ],
                       false,
                     ]
                   }
@@ -1872,6 +1882,7 @@ exports[`what the screens draw Add wallet, the choice 1`] = `
       >
         <Text
           adjustsFontSizeToFit={false}
+          lineBreakStrategyIOS="hangul-word"
           onTextLayout={[Function]}
           style={
             [
@@ -3481,6 +3492,7 @@ exports[`what the screens draw Recovery phrase, past its gate 1`] = `
         >
           <Text
             adjustsFontSizeToFit={false}
+            lineBreakStrategyIOS="hangul-word"
             onTextLayout={[Function]}
             style={
               [
@@ -3738,25 +3750,30 @@ exports[`what the screens draw first run, restoring 1`] = `
                     </View>
                     <Text
                       accessibilityRole="header"
+                      lineBreakStrategyIOS="hangul-word"
+                      onTextLayout={[Function]}
                       style={
                         [
-                          {
-                            "fontSize": 24,
-                            "fontWeight": "700",
-                          },
-                          {
-                            "color": "#ffffff",
-                          },
-                          {
-                            "textAlign": "left",
-                          },
-                          false,
                           [
                             {
-                              "flexShrink": 1,
+                              "fontSize": 24,
+                              "fontWeight": "700",
                             },
-                            undefined,
+                            {
+                              "color": "#ffffff",
+                            },
+                            {
+                              "textAlign": "left",
+                            },
+                            false,
+                            [
+                              {
+                                "flexShrink": 1,
+                              },
+                              undefined,
+                            ],
                           ],
+                          false,
                         ]
                       }
                     >
@@ -3867,21 +3884,26 @@ exports[`what the screens draw first run, restoring 1`] = `
                       }
                     >
                       <Text
-                        numberOfLines={1}
+                        lineBreakStrategyIOS="hangul-word"
+                        onTextLayout={[Function]}
                         style={
                           [
-                            {
-                              "textAlign": "left",
-                            },
-                            {
-                              "color": "#a0a0a0",
-                              "flexShrink": 1,
-                              "fontSize": 14,
-                              "fontWeight": "500",
-                            },
-                            {
-                              "color": "#ffffff",
-                            },
+                            [
+                              {
+                                "textAlign": "left",
+                              },
+                              {
+                                "color": "#a0a0a0",
+                                "flexShrink": 1,
+                                "fontSize": 14,
+                                "fontWeight": "500",
+                                "textAlign": "center",
+                              },
+                              {
+                                "color": "#ffffff",
+                              },
+                            ],
+                            false,
                           ]
                         }
                       >
@@ -3943,18 +3965,23 @@ exports[`what the screens draw first run, restoring 1`] = `
                       }
                     >
                       <Text
-                        numberOfLines={1}
+                        lineBreakStrategyIOS="hangul-word"
+                        onTextLayout={[Function]}
                         style={
                           [
-                            {
-                              "textAlign": "left",
-                            },
-                            {
-                              "color": "#a0a0a0",
-                              "flexShrink": 1,
-                              "fontSize": 14,
-                              "fontWeight": "500",
-                            },
+                            [
+                              {
+                                "textAlign": "left",
+                              },
+                              {
+                                "color": "#a0a0a0",
+                                "flexShrink": 1,
+                                "fontSize": 14,
+                                "fontWeight": "500",
+                                "textAlign": "center",
+                              },
+                              false,
+                            ],
                             false,
                           ]
                         }
@@ -5494,27 +5521,32 @@ exports[`what the screens draw first run, the welcome 1`] = `
             >
               <Text
                 accessibilityRole="header"
+                lineBreakStrategyIOS="hangul-word"
+                onTextLayout={[Function]}
                 style={
                   [
-                    {
-                      "fontSize": 24,
-                      "fontWeight": "700",
-                    },
-                    {
-                      "color": "#ffffff",
-                    },
-                    {
-                      "textAlign": "left",
-                    },
-                    false,
                     [
                       {
-                        "flexShrink": 1,
+                        "fontSize": 24,
+                        "fontWeight": "700",
                       },
                       {
-                        "textAlign": "center",
+                        "color": "#ffffff",
                       },
+                      {
+                        "textAlign": "left",
+                      },
+                      false,
+                      [
+                        {
+                          "flexShrink": 1,
+                        },
+                        {
+                          "textAlign": "center",
+                        },
+                      ],
                     ],
+                    false,
                   ]
                 }
               >
@@ -5646,6 +5678,7 @@ exports[`what the screens draw first run, the welcome 1`] = `
               >
                 <Text
                   adjustsFontSizeToFit={false}
+                  lineBreakStrategyIOS="hangul-word"
                   onTextLayout={[Function]}
                   style={
                     [
@@ -5900,25 +5933,30 @@ exports[`what the screens draw the import step on its own 1`] = `
             >
               <Text
                 accessibilityRole="header"
+                lineBreakStrategyIOS="hangul-word"
+                onTextLayout={[Function]}
                 style={
                   [
-                    {
-                      "fontSize": 24,
-                      "fontWeight": "700",
-                    },
-                    {
-                      "color": "#ffffff",
-                    },
-                    {
-                      "textAlign": "left",
-                    },
-                    false,
                     [
                       {
-                        "flexShrink": 1,
+                        "fontSize": 24,
+                        "fontWeight": "700",
                       },
-                      undefined,
+                      {
+                        "color": "#ffffff",
+                      },
+                      {
+                        "textAlign": "left",
+                      },
+                      false,
+                      [
+                        {
+                          "flexShrink": 1,
+                        },
+                        undefined,
+                      ],
                     ],
+                    false,
                   ]
                 }
               >
@@ -6029,21 +6067,26 @@ exports[`what the screens draw the import step on its own 1`] = `
                 }
               >
                 <Text
-                  numberOfLines={1}
+                  lineBreakStrategyIOS="hangul-word"
+                  onTextLayout={[Function]}
                   style={
                     [
-                      {
-                        "textAlign": "left",
-                      },
-                      {
-                        "color": "#a0a0a0",
-                        "flexShrink": 1,
-                        "fontSize": 14,
-                        "fontWeight": "500",
-                      },
-                      {
-                        "color": "#ffffff",
-                      },
+                      [
+                        {
+                          "textAlign": "left",
+                        },
+                        {
+                          "color": "#a0a0a0",
+                          "flexShrink": 1,
+                          "fontSize": 14,
+                          "fontWeight": "500",
+                          "textAlign": "center",
+                        },
+                        {
+                          "color": "#ffffff",
+                        },
+                      ],
+                      false,
                     ]
                   }
                 >
@@ -6105,18 +6148,23 @@ exports[`what the screens draw the import step on its own 1`] = `
                 }
               >
                 <Text
-                  numberOfLines={1}
+                  lineBreakStrategyIOS="hangul-word"
+                  onTextLayout={[Function]}
                   style={
                     [
-                      {
-                        "textAlign": "left",
-                      },
-                      {
-                        "color": "#a0a0a0",
-                        "flexShrink": 1,
-                        "fontSize": 14,
-                        "fontWeight": "500",
-                      },
+                      [
+                        {
+                          "textAlign": "left",
+                        },
+                        {
+                          "color": "#a0a0a0",
+                          "flexShrink": 1,
+                          "fontSize": 14,
+                          "fontWeight": "500",
+                          "textAlign": "center",
+                        },
+                        false,
+                      ],
                       false,
                     ]
                   }

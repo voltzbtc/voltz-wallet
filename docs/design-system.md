@@ -66,7 +66,7 @@ One rule, in `rhythm` in `theme.ts`, for every screen.
 | One section | the next | `section` | 32 |
 | A search field | its list | `searchToList` | 8 |
 
-A title the screen draws itself is `ScreenTitle` (`title`, `subtitle`, `onBack`, `centered`),
+A title the screen draws itself is `ScreenTitle` (`title`, `subtitle`, `onBack`, `centered`, `identifier`),
 which owns the space inside and below it and takes no style, so a screen cannot choose its own. A
 centred screen passes `centered`, and its group ends at `groupToAction`, since what follows is the
 action. A pushed screen's title stays the native header's (`HeaderTitle`). `searchToList` is 8 because
@@ -203,7 +203,15 @@ and 2 times on Android, and every screen is checked at both.
   the box measured for the larger ones, measured on the simulator as a two-line label in a row three
   lines tall. Menu rows, History and the asset activity, the
   detail rows and the wrapping button labels use it; an address or a hash never does, since it fits
-  only by breaking.
+  only by breaking. A `ScreenTitle` keeps its words whole on its own, and one whose title is an
+  address or another identifier passes `identifier` so that only that title may break anywhere. Thai,
+  Chinese and Japanese titles wrap where the system breaks them, at full size, since they are written
+  without spaces. Korean is written with them, so iOS is told to keep its words and the title shrinks
+  for one that still breaks; Android breaks Korean between any two syllables at every size, and there
+  a title wraps as the system does. A `SegmentedControl` label is never cut with an ellipsis: it wraps
+  between words, every segment grows with the tallest, and with more than three segments the labels
+  stop at twice the default size (`textScale.crowdedMax`). Both may go below the default size, down to
+  `textScale.wordLeast` of it, for a word that is wider than its line at the default size too.
 - **A label and a money figure share a row through `FigureRow`** (`components/FigureRow.tsx`), and
   no screen pairs them by hand. React Native's default `flexShrink` is 0, so a label that keeps its
   width beside a figure that gives way leaves the figure a few points at the largest sizes (a

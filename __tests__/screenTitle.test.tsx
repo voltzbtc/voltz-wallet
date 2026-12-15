@@ -4,7 +4,7 @@ import { StyleSheet, Text, View } from 'react-native'
 import '../src/i18n'
 import { Row } from '../src/components/Row'
 import { ScreenTitle } from '../src/components/ScreenTitle'
-import { rhythm, space } from '../src/theme'
+import { rhythm, space, textScale } from '../src/theme'
 
 function render(element: React.JSX.Element): ReactTestRenderer.ReactTestRenderer {
   let tree!: ReactTestRenderer.ReactTestRenderer
@@ -62,6 +62,21 @@ it('draws the title, then the subtitle when there is one', () => {
 it('says it is a heading, so a screen reader can move by it', () => {
   const tree = render(<ScreenTitle title="Title" />)
   expect(tree.root.findAllByProps({ accessibilityRole: 'header' }).length).toBeGreaterThan(0)
+})
+
+const title = (tree: ReactTestRenderer.ReactTestRenderer) => tree.root.findByProps({ role: 'title' })
+
+it('never breaks inside a word of its title, down to the least size a word may take', () => {
+  const words = title(render(<ScreenTitle title="Cobranças autorizadas" />)).props
+  expect(words.wholeWords).toBe(true)
+  expect(words.leastScale).toBe(textScale.wordLeast)
+  // A title in a script written without spaces wraps where the system breaks it, at full size.
+  expect(words.unspacedWraps).toBe(true)
+})
+
+it('lets an identifier break, which fits only by breaking', () => {
+  const named = title(render(<ScreenTitle identifier title="spark1…syc4dln3" />)).props
+  expect(named.wholeWords).toBe(false)
 })
 
 it('ends a centred group at the distance of its action', () => {
