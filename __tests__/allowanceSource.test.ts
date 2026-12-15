@@ -243,6 +243,7 @@ describe('no new refusal outside the charge actions', () => {
         'sparkCharge',
         'sparkResumeCharge',
         'sparkStartChargeOver',
+        'sparkChargeAddress',
       ].sort(),
     )
   })

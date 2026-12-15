@@ -1,10 +1,14 @@
 import RNFS from 'react-native-fs'
 import {
+  SparkConnectSuperseded,
+  disconnectSpark,
   sparkAddToAllowance,
+  sparkChargeAddress,
   sparkMoveFromAllowance,
   sparkStreetCheckAllowance,
   sparkStreetSent,
 } from '../src/wallet/spark'
+import { __setAllowancesLiveForTests } from '../src/wallet/allowance'
 import { switchWalletWithoutReconnecting } from '../src/wallet/wallet'
 import { getActiveWalletId, setActiveWallet } from '../src/wallet/walletRegistry'
 import {
@@ -236,6 +240,45 @@ describe('another wallet (I22)', () => {
     expect(main.sendPayment).not.toHaveBeenCalled()
     expect(await RNFS.exists(legsPath('second'))).toBe(false)
     expect(await RNFS.exists(legsPath('primary'))).toBe(false)
+  })
+
+  it('shows no address to charge into for a wallet switched to without reconnecting', async () => {
+    await switchWalletWithoutReconnecting('second')
+    jest.clearAllMocks()
+    expect(await refusal(sparkChargeAddress('second'))).toBeInstanceOf(WalletNotConnected)
+    expect(main.receivePayment).not.toHaveBeenCalled()
+  })
+})
+
+// The address payers grant allowances to is the main account's, read on the main connection (D-a).
+describe('the address to charge into', () => {
+  it('is the main account’s Spark address, and opens no account 2', async () => {
+    expect(await sparkChargeAddress('primary')).toBe(MAIN_ADDRESS)
+    expect(main.receivePayment).toHaveBeenCalledTimes(1)
+    expect(account.builders).toHaveLength(0)
+  })
+
+  it('is refused with the switch off, before the SDK', async () => {
+    __setAllowancesLiveForTests(false)
+    expect(await refusal(sparkChargeAddress('primary'))).toEqual(new AllowanceNotReady('off'))
+    expect(main.receivePayment).not.toHaveBeenCalled()
+  })
+
+  // An answer read on a connection replaced meanwhile may be another wallet's address.
+  it('drops an answer from a connection replaced meanwhile', async () => {
+    main.receivePayment.mockImplementationOnce(async () => {
+      await disconnectSpark()
+      return { paymentRequest: MAIN_ADDRESS, fee: 0n }
+    })
+    expect(await refusal(sparkChargeAddress('primary'))).toBeInstanceOf(SparkConnectSuperseded)
+  })
+
+  it('drops an answer that comes once another wallet is connected', async () => {
+    main.receivePayment.mockImplementationOnce(async () => {
+      await connectMain('second')
+      return { paymentRequest: MAIN_ADDRESS, fee: 0n }
+    })
+    expect(await refusal(sparkChargeAddress('primary'))).toBeInstanceOf(WalletNotConnected)
   })
 })
 

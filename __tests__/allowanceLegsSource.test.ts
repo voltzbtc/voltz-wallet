@@ -78,6 +78,7 @@ test('both legs and the charging side refuse another wallet before anything else
     'sparkCharge',
     'sparkResumeCharge',
     'sparkStartChargeOver',
+    'sparkChargeAddress',
   ]) {
     const text = body(name)
     const opening = text.slice(text.indexOf('{') + 1).trimStart()

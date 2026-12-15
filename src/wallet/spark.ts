@@ -2225,6 +2225,29 @@ export async function sparkListGrantedToMe(walletId: string): Promise<GrantedLis
   return { allowances, complete: false }
 }
 
+/**
+ * The main account's Spark address, the one payers grant allowances to, for the screen that shows it.
+ * Refused before the SDK when the wallet is not the connected one (WalletNotConnected) or the switch is off
+ * (AllowanceNotReady), and while the wallet's exit is alive or its plan unreadable (ReceiveHeldByExit),
+ * since a shown address is a new way to receive into it. sparkOwnSparkAddress is not used here: it checks
+ * an identity rather than a wallet id and keeps an answer that comes late.
+ */
+export async function sparkChargeAddress(walletId: string): Promise<string> {
+  requireConnected(walletId)
+  if (!allowancesLive()) {
+    throw new AllowanceNotReady('off')
+  }
+  const sdk = await receiverFreeOfExit()
+  requireConnected(walletId)
+  const res = await sdk.receivePayment({ paymentMethod: new ReceivePaymentMethod.SparkAddress() })
+  // An answer from a connection replaced meanwhile, or for a wallet no longer connected, is discarded.
+  if (live?.sdk !== sdk) {
+    throw new SparkConnectSuperseded()
+  }
+  requireConnected(walletId)
+  return res.paymentRequest
+}
+
 // A new prepare for a pair whose pull may still land could charge it twice, so the pair waits for its
 // record. A file that cannot be read names no pair and holds them all, and a read the platform refused
 // proves nothing either way.

@@ -2,6 +2,7 @@ import RNFS from 'react-native-fs'
 import {
   sparkAddToAllowance,
   sparkCharge,
+  sparkChargeAddress,
   sparkCreateAllowance,
   sparkMoveFromAllowance,
   sparkPrepareCharge,
@@ -221,6 +222,15 @@ describe.each(holds)('with an exit plan %s', (_label, hold, arrange) => {
     expect(await readPullInDoubt('primary')).toEqual({ kind: 'read', records: [record] })
   })
 
+  // A shown address is a new way to receive into the wallet, so it waits as every other receive does.
+  it('shows no address to charge into, and reads none', async () => {
+    await arrange()
+    const refused = await refusal(sparkChargeAddress('primary'))
+    expect(refused).toBeInstanceOf(ReceiveHeldByExit)
+    expect((refused as ReceiveHeldByExit).hold).toBe(hold)
+    expect(main.receivePayment).not.toHaveBeenCalled()
+  })
+
   it('still revokes', async () => {
     await arrange()
     await sparkRevokeAllowance('primary', 'a1')
@@ -279,6 +289,14 @@ it('prepares a charge again once the plan is gone', async () => {
   await forgetExitPlan('primary')
   await sparkPrepareCharge('primary', grantedToMe, 10_000_000n)
   expect(main.preparePullPayment).toHaveBeenCalledTimes(1)
+})
+
+it('shows the address to charge into again once the plan is gone', async () => {
+  await saveExitPlan(planOf({ walletId: 'primary' }))
+  expect(await refusal(sparkChargeAddress('primary'))).toBeInstanceOf(ReceiveHeldByExit)
+  await forgetExitPlan('primary')
+  expect(await sparkChargeAddress('primary')).toBe(MAIN_ADDRESS)
+  expect(main.receivePayment).toHaveBeenCalledTimes(1)
 })
 
 it('adds and moves again once the plan is gone', async () => {
