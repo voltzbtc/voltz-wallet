@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import {
   Keyboard,
   KeyboardAvoidingView,
+  Platform,
   ScrollView,
   type RefreshControlProps,
   // Read for which field has focus, never drawn.
@@ -11,10 +12,11 @@ import {
   type HostInstance,
   type StyleProp,
   type ViewStyle,
+  useWindowDimensions,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { ScrollGesture } from '../hooks/usePullFeedback'
-import { space } from '../theme'
+import { space, textScale } from '../theme'
 import { makeStyles } from '../hooks/useTheme'
 
 type Layout = 'plain' | 'padded' | 'center'
@@ -169,6 +171,42 @@ export function FooterAction({
   return concealed && keyboardUp ? null : <>{children}</>
 }
 
+// An answer shown above a footer's action: a refusal, a warning, a line about the step in flight.
+// Screen stacks its footer under the body with no cap, so at the largest text size a loose answer
+// grows past the screen and takes the action with it. This one follows its content up to a share of
+// the window and then scrolls inside itself, so the action under it stays in view and in the
+// accessibility tree. Shorter than the cap, it lays out as a plain View would. A caption that belongs
+// to the action, such as StreetCaption, stays with the action and outside this.
+export function FooterAnswer({ children }: { children: React.ReactNode }): React.JSX.Element {
+  const styles = useStyles()
+  const { height } = useWindowDimensions()
+  const cap = height * textScale.footerAnswerShare
+  const list = useRef<ScrollView>(null)
+  const flashed = useRef(false)
+  // iOS shows a scroll indicator only while scrolling, so an answer cut at the cap would look whole.
+  // It is flashed once each time the answer starts to pass the cap. Android keeps its bar drawn.
+  const onContentSizeChange = (_width: number, contentHeight: number) => {
+    const passes = contentHeight > cap
+    if (passes && !flashed.current && Platform.OS === 'ios') {
+      list.current?.flashScrollIndicators()
+    }
+    flashed.current = passes
+  }
+  return (
+    <ScrollView
+      ref={list}
+      testID="footer-answer"
+      style={[styles.footerAnswer, { maxHeight: cap }]}
+      contentContainerStyle={styles.footerAnswerContent}
+      alwaysBounceVertical={false}
+      persistentScrollbar
+      keyboardShouldPersistTaps="handled"
+      onContentSizeChange={onContentSizeChange}>
+      {children}
+    </ScrollView>
+  )
+}
+
 // What a centred Screen holds across its whole width, a message and its buttons as one block. The
 // centred layout otherwise sizes each child to its own content, a button to its label.
 export function CenterStack({ children }: { children: React.ReactNode }): React.JSX.Element {
@@ -302,4 +340,8 @@ export const useStyles = makeStyles(colors => ({
     alignSelf: 'stretch',
     gap: space.md,
   },
+  // flexGrow 0 so the answer takes its content's height, never the footer's spare room.
+  footerAnswer: { flexGrow: 0 },
+  // The same gap a stacked footer puts between its items, for a footer that shows two answers.
+  footerAnswerContent: { gap: space.md },
 }))
