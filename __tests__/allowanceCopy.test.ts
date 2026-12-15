@@ -236,3 +236,77 @@ describe("the charge screen's keys (T9)", () => {
     expect('Insufficient funds.').toMatch(NO_FUNDS)
   })
 })
+
+// F3 to F5 put the en-US text in the languages outside en-*, so every key reads in English until F6. A
+// value that still matches en-US is that provisional copy, unless the word is the same in the language,
+// which the locale names here.
+const SAME_IN_LANGUAGE: Record<string, readonly string[]> = {}
+
+const OUTSIDE_ALLOWANCE = [
+  'scan.hint',
+  'scan.notSpark',
+  'street.promptAllowance',
+  'street.notAuthorizedFace',
+  'street.notAuthorizedFingerprint',
+  'street.notAuthorizedBiometric',
+]
+
+describe('every language carries its own charges text (F6)', () => {
+  const en = load('en-US')
+  const keys = [...values(en.allowance as Tree, 'allowance').map(([key]) => key), ...OUTSIDE_ALLOWANCE]
+
+  it.each(codes.filter(code => language(code) !== 'en'))('%s has no charges text left in English', code => {
+    const tree = load(code)
+    const same = keys.filter(key => at(tree, key) === at(en, key) && !(SAME_IN_LANGUAGE[code] ?? []).includes(key))
+    expect(same).toEqual([])
+  })
+
+  it('a word kept as in English is a key the screens read', () => {
+    for (const listed of Object.values(SAME_IN_LANGUAGE)) {
+      expect(listed.filter(key => !keys.includes(key))).toEqual([])
+    }
+  })
+})
+
+// A charge is never named as a direct debit, the regulated pull from a bank account (I-vocab). The list
+// is matched as fragments, so one stem covers every inflection ("prélev" covers prélever and prélevé).
+const DIRECT_DEBIT: Record<string, string[]> = {
+  en: ['direct debit'],
+  pt: ['débito automático', 'débito direto', 'débito em conta'],
+  es: ['domiciliación', 'domiciliado', 'débito automático', 'débito directo', 'cargo automático'],
+  fr: ['prélèv', 'prélev'],
+  it: ['addebito diretto', 'addebiti diretti', 'domiciliazione', 'addebito automatico', 'addebiti automatici'],
+  de: ['lastschrift', 'einzugsermächtigung', 'bankeinzug'],
+  pl: ['polecenie zapłaty', 'polecenia zapłaty'],
+  ru: ['прямое дебетование', 'безакцептное списание', 'автоплатёж', 'автоплатеж'],
+  tr: ['otomatik ödeme talimatı', 'doğrudan borçlandırma'],
+  ja: ['口座振替', '自動引き落とし', '自動引落'],
+  ko: ['자동이체', '자동 이체'],
+  zh: ['直接扣款', '委托扣款', '委託扣款', '代扣', '自动扣款', '自動扣款'],
+  he: ['הוראת קבע', 'חיוב ישיר'],
+  ar: ['خصم مباشر', 'الخصم المباشر'],
+  hi: ['ऑटो डेबिट', 'डायरेक्ट डेबिट', 'स्वतः डेबिट'],
+  ur: ['ڈائریکٹ ڈیبٹ', 'آٹو ڈیبٹ'],
+  id: ['debit langsung', 'autodebet', 'auto debit', 'autodebit'],
+  th: ['หักบัญชีอัตโนมัติ', 'หักบัญชีเงินฝาก'],
+  vi: ['ghi nợ trực tiếp', 'trích nợ tự động'],
+}
+
+describe('no charges text names a direct debit (I-vocab)', () => {
+  const en = load('en-US')
+  const keys = [...values(en.allowance as Tree, 'allowance').map(([key]) => key), ...OUTSIDE_ALLOWANCE]
+
+  it('every language has its list', () => {
+    expect(codes.map(language).filter(lang => !DIRECT_DEBIT[lang])).toEqual([])
+  })
+
+  it.each(codes)('%s names no charge a direct debit', code => {
+    const tree = load(code)
+    const words = DIRECT_DEBIT[language(code)] ?? []
+    const found = keys.flatMap(key => {
+      const text = (at(tree, key) ?? '').toLocaleLowerCase()
+      return words.filter(word => text.includes(word)).map(word => `${key}: ${word}`)
+    })
+    expect(found).toEqual([])
+  })
+})
