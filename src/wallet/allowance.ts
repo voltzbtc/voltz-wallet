@@ -3,6 +3,7 @@ import {
   AllowanceIdentityMismatch,
   AllowanceNotReady,
   AllowanceRefused,
+  AllowanceTransferUnknown,
   SpendHeldByExit,
   SpendNotNoted,
   StreetCheckNeeded,
@@ -785,5 +786,166 @@ export function formState(form: AllowanceForm, own: OwnAddressRead, nowMs: numbe
     checking,
     notice: exitHeld ? 'allowance.err.exitHeld' : null,
     draft: valid && !exitHeld ? local.draft : null,
+  }
+}
+
+// A list of the allowances account 2 granted as sparkListGranted answers it.
+export type ListedAllowances = { allowances: readonly AllowanceView[]; complete: boolean }
+
+/**
+ * The allowance a create whose answer never came made, found in a list read after it: the one to the
+ * same spender, with the same token, both limits and expiry, that the list read before the create did
+ * not hold. Null without a complete list from before, since an older match could then pass for new, and
+ * null for two matches, which prove neither.
+ */
+export function createdBy(
+  draft: Pick<AllowanceDraft, 'spenderAddress' | 'tokenIdentifier' | 'maxTotal' | 'maxPerPayment' | 'expiryTime'>,
+  before: ListedAllowances | null,
+  after: ListedAllowances | null,
+): AllowanceView | null {
+  if (!before?.complete || !after) {
+    return null
+  }
+  const known = new Set(before.allowances.map(view => view.id))
+  const spender = partyOf(draft.spenderAddress)
+  const matches = after.allowances.filter(
+    view =>
+      !known.has(view.id) &&
+      partyOf(view.spenderAddress) === spender &&
+      view.tokenIdentifier === draft.tokenIdentifier &&
+      view.maxTotal === draft.maxTotal &&
+      view.maxPerPayment === draft.maxPerPayment &&
+      view.expiryTime === draft.expiryTime,
+  )
+  return matches.length === 1 ? matches[0] : null
+}
+
+// What T4 offers to add to account 2 with the create: `loading` while the balance is out, `hidden` when
+// no synced figure proves the gap or the balance covers the total, otherwise the gap and the balance.
+export type TopUpOffer = { kind: 'loading' } | { kind: 'hidden' } | { kind: 'offer'; amount: bigint; balance: bigint }
+
+/**
+ * The top-up toggle of T4 (D-c). The amount is worked out only on a synced balance, so a stale, waiting
+ * or failed read hides the toggle and the create still goes on its own.
+ */
+export function topUpOffer(balance: Account2Answer<AllowanceBalance> | 'inFlight', total: bigint): TopUpOffer {
+  if (balance === 'inFlight') {
+    return { kind: 'loading' }
+  }
+  if (balance.kind !== 'read' || balance.sync.state !== 'synced' || balance.usdb >= total) {
+    return { kind: 'hidden' }
+  }
+  return { kind: 'offer', amount: total - balance.usdb, balance: balance.usdb }
+}
+
+// What sparkCreateAllowance answered: the allowance, what it threw, or nothing within the screen's wait.
+export type CreateAnswer =
+  | { outcome: 'resolved'; view: AllowanceView }
+  | { outcome: 'rejected'; cause: unknown }
+  | { outcome: 'unanswered' }
+
+// What an Add or a Move answered: the status sparkAddToAllowance or sparkMoveFromAllowance returned, or
+// what it threw.
+export type TransferAnswer = { status: 'complete' | 'pending' | 'failed' } | { error: unknown }
+
+// The review's run after Autorizar (T4). `refused` said nothing was authorized and lets Autorizar go
+// again; `checking` re-reads the list after a create with no answer; `done` carries how the top-up went.
+export type ReviewRun =
+  | { step: 'idle' }
+  | { step: 'creating'; topUp: bigint | null }
+  | { step: 'refused'; key: string }
+  | { step: 'checking'; rereads: number }
+  | { step: 'unconfirmed' }
+  | { step: 'toppingUp'; created: AllowanceView; amount: bigint }
+  | { step: 'done'; created: AllowanceView; topUp: 'none' | 'added' | 'failed' | 'unknown' }
+
+// How many times the list is re-read after a create with no answer, the first at once and each next
+// one CREATE_REREAD_SPACING_MS after the last (D-b).
+export const CREATE_REREADS = 2
+export const CREATE_REREAD_SPACING_MS = 10_000
+
+/**
+ * The run a tap on Autorizar starts. Offline calls nothing and says so. `topUp` is the amount of the
+ * toggle when it is on, sent only after the create resolves, and with no approval of its own: the
+ * street ask, if any, is made once for the create, and the Add stays between the wallet's own accounts.
+ */
+export function startAuthorize(run: ReviewRun, online: boolean, topUp: bigint | null): ReviewRun {
+  if (run.step !== 'idle' && run.step !== 'refused') {
+    return run
+  }
+  if (!online) {
+    return { step: 'refused', key: 'allowance.err.offline' }
+  }
+  return { step: 'creating', topUp: topUp !== null && topUp > 0n ? topUp : null }
+}
+
+/**
+ * The run once the create answered. A refusal made before the SDK or by the operator says its words and
+ * starts no Add; anything else, or no answer, re-reads the list, and is never sent again. An answer that
+ * comes after the run moved on changes nothing.
+ */
+export function afterCreate(run: ReviewRun, answer: CreateAnswer): ReviewRun {
+  if (run.step !== 'creating') {
+    return run
+  }
+  if (answer.outcome === 'resolved') {
+    return run.topUp === null
+      ? { step: 'done', created: answer.view, topUp: 'none' }
+      : { step: 'toppingUp', created: answer.view, amount: run.topUp }
+  }
+  if (answer.outcome === 'unanswered') {
+    return { step: 'checking', rereads: 0 }
+  }
+  const key = allowanceErrorKey('create', answer.cause)
+  return key === 'allowance.review.checking' ? { step: 'checking', rereads: 0 } : { step: 'refused', key }
+}
+
+/**
+ * The run after one re-read of the list, with what createdBy found in it. Found is done without the Add,
+ * even when the toggle was on, since the create was never proven to the run (D-b); the screen offers
+ * Adicionar on T2. Not found after CREATE_REREADS is unconfirmed.
+ */
+export function afterReread(run: ReviewRun, found: AllowanceView | null): ReviewRun {
+  if (run.step !== 'checking') {
+    return run
+  }
+  if (found) {
+    return { step: 'done', created: found, topUp: 'none' }
+  }
+  const rereads = run.rereads + 1
+  return rereads >= CREATE_REREADS ? { step: 'unconfirmed' } : { step: 'checking', rereads }
+}
+
+/**
+ * The run once the Add after a create answered. Only a refusal before the send says the dollars were not
+ * added; a send with no answer, Pending or Failed is unknown, since a token transfer has no idempotency
+ * key, and the screen re-reads the balances and never sends again.
+ */
+export function afterTopUp(run: ReviewRun, answer: TransferAnswer): ReviewRun {
+  if (run.step !== 'toppingUp') {
+    return run
+  }
+  if ('status' in answer) {
+    return { step: 'done', created: run.created, topUp: answer.status === 'complete' ? 'added' : 'unknown' }
+  }
+  return { step: 'done', created: run.created, topUp: answer.error instanceof AllowanceTransferUnknown ? 'unknown' : 'failed' }
+}
+
+// The line T4 says for its run, or null while nothing is to be said.
+export function reviewKey(run: ReviewRun): string | null {
+  switch (run.step) {
+    case 'refused':
+      return run.key
+    case 'checking':
+      return 'allowance.review.checking'
+    case 'unconfirmed':
+      return 'allowance.review.unconfirmed'
+    case 'done':
+      if (run.topUp === 'failed') {
+        return 'allowance.review.doneTopUpFailed'
+      }
+      return run.topUp === 'unknown' ? 'allowance.review.doneTopUpUnknown' : 'allowance.review.done'
+    default:
+      return null
   }
 }
