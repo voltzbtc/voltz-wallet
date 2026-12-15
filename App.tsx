@@ -70,6 +70,7 @@ import {
   onSparkSynced,
 } from './src/wallet/spark'
 import { startStoreSync } from './src/wallet/storePurchase'
+import { startChargeResume } from './src/wallet/chargeResume'
 import { getDistribution } from './src/config'
 import { ensurePushRegistered } from './src/wallet/pushToken'
 import { useNotificationRecheck } from './src/hooks/useNotificationRecheck'
@@ -280,6 +281,10 @@ function App(): React.JSX.Element {
   useEffect(() => onSparkConnected(() => {
     ensurePushRegistered(false).catch(() => undefined)
   }), [])
+
+  // A charge in doubt is sent again on each Synced of the connected wallet, so one a closed screen or a
+  // restart left open settles without the received tab being opened. The switch is read at each Synced.
+  useEffect(() => startChargeResume(), [])
 
   // The notices' wording follows whether a decoy PIN exists (push.ts), so a decoy turned on, moved or
   // turned off registers this device again with the wording that goes with it. That registration stays
