@@ -21,13 +21,15 @@ type Layout = 'plain' | 'padded' | 'center'
 type Props = {
   children: React.ReactNode
   // Off by default, and that is the load-bearing decision here. HistoryScreen returns three different
-  // roots from one component: a ScrollView while loading or empty, a centred View for an error, and a
+  // roots from one component: a ScrollView while loading or empty, a centred message for an error, and a
   // FlatList with data. A Screen that scrolled by default would put a virtualised list inside a
   // scroll view, which React Native warns about and which breaks the virtualisation outright.
   //
   // `center` scrolls without it. It holds a message and its buttons, never a list, and at the largest
   // text sizes those pass the screen on both sides, with the last button out of reach. Asked for by
-  // nobody, that scroll stands still while the content fits and leaves taps as a plain view has them.
+  // nobody, that scroll stands still while the content fits, and a button answers the first tap. A
+  // component that draws one of several screens gives each centred one a `key`, or the scroll stays where
+  // the last one was left and the next opens under its own title.
   scroll?: boolean
   // Rendered outside the scrolling area, so a call to action stays put while the body moves. Passed
   // as a child of a scrolling Screen instead, a button would scroll away with the content.

@@ -359,7 +359,7 @@ export function RefundDepositScreen(): React.JSX.Element {
 
   if (phase.name === 'loadFailed') {
     return (
-      <Screen layout="center">
+      <Screen key="loadFailed" layout="center">
         <View style={styles.action}>
           <ErrorBox message={t('deposits.refundLoadFailed')} style={styles.error} />
           <GradientButton label={t('common.retry')} variant="secondary" onPress={load} />
@@ -375,7 +375,7 @@ export function RefundDepositScreen(): React.JSX.Element {
       unconfirmed: 'deposits.refundUnconfirmed',
     }[phase.name]
     return (
-      <Screen layout="center">
+      <Screen key={phase.name} layout="center">
         <Txt role="body" style={styles.centered}>
           {t(message)}
         </Txt>

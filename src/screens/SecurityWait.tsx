@@ -172,7 +172,7 @@ export function SecurityWait({ purpose, wait, onOpen, onUnreadable }: Props): Re
           { time },
         )
     return (
-      <Screen layout="center">
+      <Screen key="running" layout="center">
         <ScreenTitle
           centered
           title={title}
@@ -193,7 +193,7 @@ export function SecurityWait({ purpose, wait, onOpen, onUnreadable }: Props): Re
   }
 
   return (
-    <Screen layout="center">
+    <Screen key="start" layout="center">
       <ScreenTitle
         centered
         title={t(TITLE[purpose][day ? 'day' : 'hour'])}
@@ -221,7 +221,7 @@ export function SecurityWait({ purpose, wait, onOpen, onUnreadable }: Props): Re
 // While the guard is read: two bars where the title and its line will be.
 export function GuardSkeleton(): React.JSX.Element {
   return (
-    <Screen layout="center">
+    <Screen key="reading" layout="center">
       <View style={styles.skeleton} testID="guard-skeleton">
         <Skeleton width="60%" height={font.leading.lg} />
         <Skeleton width="85%" height={font.leading.base} />

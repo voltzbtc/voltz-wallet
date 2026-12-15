@@ -297,7 +297,8 @@ and 2 times on Android, and every screen is checked at both.
 - **A centred screen scrolls without being asked.** `layout="center"` holds a message and its buttons,
   and centring pushes what does not fit past both edges, so the last button would have no way back. The
   scroll stands still while the content fits. `plain` and `padded` scroll only with `scroll`, since a
-  list may be inside them.
+  list may be inside them. A component that draws one of several screens gives each centred one its own
+  `key` (`centredScreenSource.test.ts`), so each opens at its top.
 - **A wallet card follows the text** (`walletCardHeight`), 68 at the default size plus what the name's
   and the id's lines grow by. Every card is as tall as the others, since the drag moves them by whole
   slots, and the rows that stand in while the list loads take the same height.

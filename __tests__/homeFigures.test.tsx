@@ -15,6 +15,7 @@ import { Touch } from '../src/components/Touch'
 import { AssetList } from '../src/components/AssetList'
 import { CrossFade } from '../src/components/CrossFade'
 import { Reenter } from '../src/components/Reenter'
+import { Txt } from '../src/components/Txt'
 import { Skeleton } from '../src/components/Skeleton'
 import { LIVE_READ_EVERY_MS } from '../src/hooks/useLiveFigures'
 import { RecoveredPurchaseCard } from '../src/components/RecoveredPurchaseCard'
@@ -849,6 +850,20 @@ describe('the page as drawn', () => {
 
     expect(flat(convert!).color).toBe(colors.primary)
     expect(flat(convert!).textTransform).toBeUndefined()
+  })
+
+  // In a centred column a row takes its content's width, so unheld the label passes both margins at the
+  // largest text sizes.
+  test('the label of the balance stays inside the margins and wraps centred, between words', async () => {
+    const tree = await render()
+    const label = tree.root.findAllByType(Text).find(node => node.props.children === i18n.t('home.balance'))!
+    expect(flat(label)).toMatchObject({ textAlign: 'center', flexShrink: 1 })
+    expect(tree.root.findAllByType(Txt).find(node => node.props.children === i18n.t('home.balance'))?.props.wholeWords).toBe(true)
+    let row = label.parent!
+    while (flat(row).flexDirection !== 'row') {
+      row = row.parent!
+    }
+    expect(flat(row).maxWidth).toBe('100%')
   })
 
   test('the skeleton draws the rows the catalog holds, at the real rows height and divider', async () => {

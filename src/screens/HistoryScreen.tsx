@@ -473,7 +473,7 @@ export function HistoryScreen({ assetId }: { assetId?: string }): React.JSX.Elem
 
   if (state.status === 'error') {
     return (
-      <Screen layout="center" contentStyle={bottom}>
+      <Screen key="error" layout="center" contentStyle={bottom}>
         <CenterStack>
           <ErrorBox message={state.code === 'offline' ? t('errors.offline') : t('history.loadFailed')} />
           <GradientButton label={t('common.retry')} variant="secondary" onPress={retry} />

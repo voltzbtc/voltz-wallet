@@ -995,7 +995,7 @@ export function HomeScreen(): React.JSX.Element {
         {heroWaiting && <Skeleton width={LABEL_SKELETON} height={font.leading.base * fontScale} />}
         {hero && (
           <Row gap="sm" style={styles.labelRow}>
-            <Txt role="bodyStrong" tone="muted">
+            <Txt role="bodyStrong" tone="muted" wholeWords style={styles.heroLabel}>
               {heroLabel}
             </Txt>
             {/* Reaches 44pt by hit slop, since the floor would make this row 44 tall and push the
@@ -1355,9 +1355,13 @@ const useStyles = makeStyles(colors => ({
     alignItems: 'center',
     gap: space.sm,
   },
+  // Held to the block, since a row in a centred column takes its content's width and at the largest text
+  // sizes the label would run past both margins instead of wrapping over the balance.
   labelRow: {
     justifyContent: 'center',
+    maxWidth: '100%',
   },
+  heroLabel: { flexShrink: 1, textAlign: 'center' },
   // Whichever figure it holds, so the block has one height from the skeleton on.
   balancePress: {
     alignItems: 'center',

@@ -1,6 +1,6 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
-import { StyleSheet, Text } from 'react-native'
+import { ScrollView, StyleSheet, Text } from 'react-native'
 import { NavigationContext } from '@react-navigation/native'
 import i18n from '../src/i18n'
 import { GuardUnreadable, SecurityWait } from '../src/screens/SecurityWait'
@@ -97,6 +97,27 @@ test('a wait thrown away across a restart shows no note that it closed', async (
   expect(texts(tree)).toContain(i18n.t('securityWait.wordsTitle'))
   expect(texts(tree)).not.toContain(i18n.t('securityWait.expired'))
   now.mockRestore()
+})
+
+// At the largest text the start button is at the end of the scroll, so the wait that runs after it would
+// open with its time above the edge if it took over the same scroll.
+test('the running wait opens at its top, not where the start was left', async () => {
+  let tree!: ReactTestRenderer.ReactTestRenderer
+  await ReactTestRenderer.act(async () => {
+    tree = ReactTestRenderer.create(
+      <NavigationContext.Provider value={navigation as never}>
+        <SecurityWait purpose="words" wait={{ phase: 'none', expired: false }} onOpen={jest.fn()} onUnreadable={jest.fn()} />
+      </NavigationContext.Provider>,
+    )
+  })
+  const start = tree.root.findByType(ScrollView).instance
+  await ReactTestRenderer.act(async () => {
+    tree.root.findByType(GradientButton).props.onPress()
+  })
+  await settle()
+  expect((await readWait()).phase).toBe('running')
+  expect(texts(tree)).not.toContain(i18n.t('securityWait.start'))
+  expect(tree.root.findByType(ScrollView).instance).not.toBe(start)
 })
 
 // The spacing of the Figma frames in "Security · words and biometrics": S8 puts the retry 12 + 16 below
