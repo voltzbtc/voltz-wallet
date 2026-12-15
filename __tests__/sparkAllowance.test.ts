@@ -143,6 +143,7 @@ describe('sparkListGranted', () => {
       maxTotal: 50_000_000n,
       spentAmount: 20_000_000n,
       expiryTime: EXPIRY,
+      createdAt: 1n,
       status: 'active',
     })
     expect(list.allowances.slice(1).map(view => [view.id, view.status, view.maxPerPayment, view.maxTotal])).toEqual([

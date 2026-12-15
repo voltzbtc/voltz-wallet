@@ -213,7 +213,7 @@ describe('the list of allowances granted to this wallet', () => {
   it('asks the main connection as spender, every status, and never opens account 2', async () => {
     main.listTokenAllowances.mockResolvedValueOnce({ allowances: [grantedToMe()] })
     expect(await sparkListGrantedToMe('primary')).toEqual({
-      allowances: [chargeable()],
+      allowances: [chargeable({ createdAt: 1n })],
       complete: true,
     })
     expect(main.listTokenAllowances.mock.calls).toEqual([

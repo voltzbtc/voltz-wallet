@@ -3,8 +3,9 @@ import { Modal, TextInput } from 'react-native'
 import ReactTestRenderer from 'react-test-renderer'
 import RNFS from 'react-native-fs'
 // Rendering in isolation bypasses App.tsx, so i18n must be initialized or t() returns raw keys.
-import '../src/i18n'
+import i18n from '../src/i18n'
 import { AllowanceDetailScreen } from '../src/screens/AllowanceDetailScreen'
+import { ChunkedAddress } from '../src/components/ChunkedAddress'
 import { UnderLock } from '../src/components/UnderLock'
 import { SparkConnectSuperseded, sparkListGranted, sparkRevokeAllowance } from '../src/wallet/spark'
 import { readAllowanceStore } from '../src/wallet/allowanceStore'
@@ -12,7 +13,7 @@ import { viewToParam } from '../src/wallet/allowanceFormat'
 import { exitHoldOnSigner } from '../src/wallet/exitHold'
 import { AllowanceIdentityMismatch, AllowanceNotReady, WalletNotActive } from '../src/wallet/errors'
 import type { AllowanceView, RevokeAnswer } from '../src/wallet/allowance'
-import { pressText, settle, texts, USDB, viewOf } from './support/allowanceScreens'
+import { pressText, settle, SPENDER, texts, USDB, viewOf } from './support/allowanceScreens'
 import { getActiveWalletId } from '../src/wallet/walletRegistry'
 import { formatDate } from '../src/wallet/history'
 import { deviceDateTimePrefs } from '../src/wallet/deviceLocale'
@@ -358,6 +359,38 @@ describe('the figures as T5 gains focus', () => {
   const notUpdated = () =>
     `Not updated. Read ${formatDate(READ_AT / 1000, deviceDateTimePrefs())}.`
   const usedOf = (used: string) => `${used} of 21.00 USDB`
+
+  test('T5 dates the allowance and shows its payee on an unlabelled row of its own (Figma C4b)', async () => {
+    const CREATED = 1_764_000_000n
+    const t = (key: string) => i18n.t(key)
+    mockRoute.params = { view: viewToParam(viewOf({ createdAt: CREATED })), readAt: READ_AT }
+    // Navigation params are serialized, and a bigint is not.
+    expect(JSON.parse(JSON.stringify(mockRoute.params.view)).createdAt).toBe(CREATED.toString())
+    // The focus read stays out, so what shows is what the opening screen handed over.
+    list.mockImplementation(() => new Promise(() => {}))
+    const tree = render()
+    await settle()
+    const shown = texts(tree)
+    const created = shown.indexOf(t('allowance.detail.created'))
+    expect(created).toBeGreaterThan(shown.indexOf(t('allowance.form.until')))
+    expect(created).toBeLessThan(shown.indexOf(t('allowance.detail.status')))
+    expect(shown[created + 1]).toBe(formatDate(Number(CREATED), deviceDateTimePrefs()).replace(/[\u00a0\u202f]/g, ' '))
+    expect(shown).not.toContain(t('allowance.review.who'))
+    expect(tree.root.findByType(ChunkedAddress).props).toMatchObject({ value: SPENDER, chunked: false })
+  })
+
+  test('a view kept on disk, with no creation time, gains the created row from the first list read', async () => {
+    mockRoute.params = { view: viewToParam(viewOf()), readAt: READ_AT }
+    const t = (key: string) => i18n.t(key)
+    let answer: (value: { allowances: AllowanceView[]; complete: boolean }) => void = () => {}
+    list.mockImplementationOnce(() => new Promise(resolve => (answer = resolve)))
+    const tree = render()
+    await settle()
+    expect(texts(tree)).not.toContain(t('allowance.detail.created'))
+    await ReactTestRenderer.act(async () => answer({ allowances: [viewOf({ createdAt: 1_764_000_000n })], complete: true }))
+    await settle()
+    expect(texts(tree)).toContain(t('allowance.detail.created'))
+  })
 
   test('a reread shows what the list says now, and nothing about being stale', async () => {
     mockRoute.params = { view: viewToParam(viewOf()), readAt: READ_AT }

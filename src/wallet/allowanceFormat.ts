@@ -22,7 +22,9 @@ export type AllowanceViewParam = {
     ? string
     : AllowanceView[K] extends bigint | null
       ? string | null
-      : AllowanceView[K]
+      : AllowanceView[K] extends bigint | undefined
+        ? string | undefined
+        : AllowanceView[K]
 }
 
 export function viewToParam(view: AllowanceView): AllowanceViewParam {
@@ -32,6 +34,7 @@ export function viewToParam(view: AllowanceView): AllowanceViewParam {
     maxTotal: view.maxTotal === null ? null : view.maxTotal.toString(),
     spentAmount: view.spentAmount.toString(),
     expiryTime: view.expiryTime.toString(),
+    createdAt: view.createdAt?.toString(),
   }
 }
 
@@ -42,6 +45,7 @@ export function viewFromParam(p: AllowanceViewParam): AllowanceView {
     maxTotal: p.maxTotal === null ? null : BigInt(p.maxTotal),
     spentAmount: BigInt(p.spentAmount),
     expiryTime: BigInt(p.expiryTime),
+    createdAt: p.createdAt === undefined ? undefined : BigInt(p.createdAt),
   }
 }
 

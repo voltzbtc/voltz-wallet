@@ -1688,6 +1688,7 @@ function allowanceView(allowance: TokenAllowance): AllowanceView {
     maxTotal: limitOf(allowance.maxTotal),
     spentAmount: allowance.spentAmount,
     expiryTime: allowance.expiryTime,
+    createdAt: allowance.createdAt,
     status: ALLOWANCE_STATUS[allowance.status],
   }
 }
