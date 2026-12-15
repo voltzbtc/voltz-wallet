@@ -240,7 +240,7 @@ Start with [docs/principles.md](docs/principles.md) and [docs/trust-model.md](do
 - [payment-notes](docs/payment-notes.md), the private note on a payment
 - [history-export](docs/history-export.md), the history as a CSV for a tax tool
 - [batch-send](docs/batch-send.md), paying several people in one token payment
-- [nfc](docs/nfc.md), reading a payment destination from an NFC tag on Send
+- [nfc](docs/nfc.md), reading a payment destination from an NFC tag, on Send and, on Android, outside it
 - [lnurl-auth](docs/lnurl-auth.md), signing in to a site with the wallet
 - [stablecoin-usdb](docs/stablecoin-usdb.md), Spark tokens, USDB and the stable balance
 - [dollar-mode-onchain](docs/dollar-mode-onchain.md), an on-chain send from a wallet held in USDB
