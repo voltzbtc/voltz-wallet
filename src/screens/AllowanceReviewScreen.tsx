@@ -42,11 +42,13 @@ import {
   type ReviewRun,
 } from '../wallet/allowance'
 import { draftFromParam, usdbFigure, viewToParam } from '../wallet/allowanceFormat'
+import { onWalletReady } from '../wallet/allowanceRead'
 import { setAllowanceName } from '../wallet/allowanceStore'
 import { formatDate } from '../wallet/history'
 import { deviceDateTimePrefs } from '../wallet/deviceLocale'
 import {
   ALLOWANCE_SYNC_WAIT_MS,
+  requireConnected,
   sparkAddToAllowance,
   sparkAllowanceBalance,
   sparkCreateAllowance,
@@ -79,6 +81,16 @@ function within<T>(promise: Promise<T>): Promise<{ value: T } | { error: unknown
   })
 }
 
+// The main account's USDB, where a top-up comes from, read only while `walletId` is the connected wallet
+// at both ends of the read, so a switch never offers a gap from another wallet's dollars (I22).
+async function mainOf(walletId: string): Promise<MoveSource> {
+  requireConnected(walletId)
+  const info = await sparkGetWalletInfo()
+  requireConnected(walletId)
+  const held = info.tokens.find(token => token.identifier === ALLOWANCE_TOKEN.identifier)
+  return { units: BigInt(held?.balanceBaseUnits ?? 0), sync: info.sync }
+}
+
 // The granted list as createdBy takes it, or null when it failed or never answered.
 async function listed(walletId: string): Promise<ListedAllowances | null> {
   const read = await within(sparkListGranted(walletId))
@@ -102,6 +114,8 @@ export function AllowanceReviewScreen(): React.JSX.Element {
   const [balance, setBalance] = useState<Account2Answer<AllowanceBalance> | 'inFlight'>('inFlight')
   // The main account's USDB, where a top-up comes from.
   const [main, setMain] = useState<MoveSource>('inFlight')
+  const mainRef = useRef<MoveSource>('inFlight')
+  const mainSeq = useRef(0)
   const [topUpOn, setTopUpOn] = useState(true)
   const [run, setRun] = useState<ReviewRun>({ step: 'idle' })
   const [streetRefused, setStreetRefused] = useState(false)
@@ -120,6 +134,20 @@ export function AllowanceReviewScreen(): React.JSX.Element {
     }
   }, [])
 
+  // Capped like the other reads, so a main account that never answers stops holding Autorizar and the
+  // create goes alone. Only the latest read may answer.
+  const readMain = useCallback((wallet: string) => {
+    const mine = ++mainSeq.current
+    within(mainOf(wallet)).then(read => {
+      if (!alive.current || mine !== mainSeq.current) {
+        return
+      }
+      const next: MoveSource = read !== null && 'value' in read ? read.value : 'failed'
+      mainRef.current = next
+      setMain(next)
+    })
+  }, [])
+
   useEffect(() => {
     alive.current = true
     // A registry that cannot be read names no wallet, and in a decoy session the primary is not this
@@ -136,19 +164,7 @@ export function AllowanceReviewScreen(): React.JSX.Element {
             setBalance(answer)
           }
         })
-        sparkGetWalletInfo().then(
-          info => {
-            const held = info.tokens.find(token => token.identifier === ALLOWANCE_TOKEN.identifier)
-            if (alive.current) {
-              setMain({ units: BigInt(held?.balanceBaseUnits ?? 0), sync: info.sync })
-            }
-          },
-          () => {
-            if (alive.current) {
-              setMain('failed')
-            }
-          },
-        )
+        readMain(wallet)
       },
       (cause: unknown) => {
         if (alive.current) {
@@ -160,7 +176,22 @@ export function AllowanceReviewScreen(): React.JSX.Element {
     return () => {
       alive.current = false
     }
-  }, [move])
+  }, [move, readMain])
+
+  // A main account read before its first sync, or one that failed, is read again when the wallet can
+  // answer, so the top-up is not hidden for the whole screen. A re-read keeps the figure on screen until
+  // it answers.
+  useEffect(() => {
+    if (walletId === null) {
+      return
+    }
+    return onWalletReady(() => {
+      const current = mainRef.current
+      if (current === 'failed' || (current !== 'inFlight' && current.sync !== 'synced')) {
+        readMain(walletId)
+      }
+    })
+  }, [walletId, readMain])
 
   const streetCheck = useCallback(
     () => (walletId === null ? Promise.reject(new Error('no wallet')) : sparkStreetCheckAllowance(walletId, draft)),
