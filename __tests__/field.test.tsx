@@ -332,6 +332,31 @@ describe('multiline', () => {
   })
 })
 
+// Three lines at the size it draws, where touch.multiline holds three only at the default size.
+describe('multiline at the largest text size', () => {
+  const start = Dimensions.get('window')
+  const draw = (width: number, fontScale: number) => {
+    const window = { ...start, width, fontScale }
+    ReactTestRenderer.act(() => Dimensions.set({ window, screen: window }))
+    const tree = render(
+      <FontScaleProvider>
+        <Field value="" onChangeText={() => undefined} multiline />
+      </FontScaleProvider>,
+    )
+    return flat(input(tree).props.style).height
+  }
+  afterEach(() => ReactTestRenderer.act(() => Dimensions.set({ window: start, screen: start })))
+
+  it('grows to three lines where the text no longer sits side by side', () => {
+    expect(draw(402, 3.571)).toBeCloseTo(2 * space.md + 3 * font.leading.base * 3.571)
+  })
+
+  it('keeps the fixed height where it does, at the default size and at the second largest', () => {
+    expect(draw(402, 1)).toBe(touch.multiline)
+    expect(draw(402, 1.235)).toBe(touch.multiline)
+  })
+})
+
 it('hands the caller the input, for a sheet that focuses it on show', () => {
   const ref = React.createRef<never>()
   render(<Field ref={ref} value="" onChangeText={() => undefined} />)
