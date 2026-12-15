@@ -29,8 +29,7 @@ import {
   type MoveSource,
   type TransferAnswer,
 } from '../wallet/allowance'
-import { usdbFigure } from '../wallet/allowanceFormat'
-import { formatBaseUnitsExact } from '../wallet/sparkConvert'
+import { usdbFieldText, usdbFigure } from '../wallet/allowanceFormat'
 import { clearsAt, conversionStatusText } from '../wallet/history'
 import { deviceDateTimePrefs } from '../wallet/deviceLocale'
 import {
@@ -132,7 +131,7 @@ export function AllowanceMoveSheet({ walletId, direction, onClose, onMoved, onHi
     const leg = legs.get(walletId)
     const way = leg?.direction ?? direction
     setShown(way)
-    setTyped(leg ? formatBaseUnitsExact(leg.amount, ALLOWANCE_TOKEN.decimals) : '')
+    setTyped(leg ? usdbFieldText(leg.amount) : '')
     setMoved(null)
     setSource('inFlight')
     setRunBoth(leg ? { step: 'moving', walletId } : { step: 'idle' })
@@ -226,7 +225,7 @@ export function AllowanceMoveSheet({ walletId, direction, onClose, onMoved, onHi
             ) : null}
             {sheet.all !== null && !ended && (
               <Touch
-                onPress={() => setTyped(formatBaseUnitsExact(sheet.all ?? 0n, ALLOWANCE_TOKEN.decimals))}
+                onPress={() => setTyped(usdbFieldText(sheet.all ?? 0n))}
                 feedback="surface"
                 style={styles.chip}
               >
