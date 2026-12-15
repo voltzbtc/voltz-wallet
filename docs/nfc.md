@@ -30,6 +30,14 @@ It exists only on Send, since Receive has no NFC.
   disallowed" (Apple Developer Forums, thread 781403). A device build needs the NFC capability in its
   provisioning profile, which automatic signing adds from the entitlement as **Near Field
   Communication Tag Reading**.
+- `Info.plist` also lists the two application identifiers of the NFC Forum Type 4 NDEF application
+  under `com.apple.developer.nfc.readersession.iso7816.select-identifiers`. Apple's page for
+  `NFCISO7816Tag` asks for the list before it delivers an ISO 7816 tag, such as an NTAG 424 DNA card.
+  Its page for `NFCMiFareTag` says a DESFire card left out of the list arrives as MIFARE, and nothing
+  found says which of the two an unlisted NTAG 424 DNA gets. `D2760000850101` (mapping version 2)
+  comes before `D2760000850100` (version 1) because one person in Apple Developer Forums thread 651506
+  saw no tag with the two the other way round. Type 2 stickers (NTAG213, 215, 216) need no entry.
+  `__tests__/nfcPlist.test.ts` holds the list and the entitlement.
 
 ## The library is loaded only when its native module is linked
 
@@ -51,4 +59,5 @@ phone with NFC on, an iPhone 7 or newer on iOS.
 - Touch it to the phone with Send open. The destination field fills and review opens. Cancelling the
   read shows no error.
 
-Jest covers the module, the hook and the sheet. A read from a real tag is not measured.
+Jest covers the module, the hook and the sheet. On Android a Galaxy S23 read a text record from an
+NTAG 424 DNA card on Send. No tag has been read on an iPhone yet.
