@@ -468,6 +468,74 @@ describe('a screen learns when account 2 synced', () => {
     stop()
   })
 
+  test('the wait running out with no Synced tells stale, once, and not a moment before', async () => {
+    account2()
+    fakeClock()
+    await sparkOpenAllowanceAccount('primary', 'read')
+    const heard: string[] = []
+    const stop = onAllowanceSync('primary', sync => {
+      heard.push(sync.state)
+    })
+
+    await jest.advanceTimersByTimeAsync(ALLOWANCE_SYNC_WAIT_MS - 1)
+    expect(heard).toEqual([])
+    await jest.advanceTimersByTimeAsync(1)
+    expect(heard).toEqual(['stale'])
+    await jest.advanceTimersByTimeAsync(ALLOWANCE_SYNC_WAIT_MS * 2)
+    expect(heard).toEqual(['stale'])
+    stop()
+  })
+
+  test('a Synced inside the wait leaves no stale behind it', async () => {
+    account2()
+    fakeClock()
+    await sparkOpenAllowanceAccount('primary', 'read')
+    const heard: string[] = []
+    const stop = onAllowanceSync('primary', sync => {
+      heard.push(sync.state)
+    })
+
+    await accountHears(SdkEvent_Tags.Synced)
+    await jest.advanceTimersByTimeAsync(ALLOWANCE_SYNC_WAIT_MS * 2)
+    expect(heard).toEqual(['synced'])
+    stop()
+  })
+
+  test('a return from the background starts a wait of its own, which tells stale when it runs out', async () => {
+    account2()
+    fakeClock()
+    await openedAndSynced()
+    const heard: string[] = []
+    const stop = onAllowanceSync('primary', sync => {
+      heard.push(sync.state)
+    })
+
+    sparkNoteResumed()
+    await jest.advanceTimersByTimeAsync(ALLOWANCE_SYNC_WAIT_MS - 1)
+    expect(heard).toEqual(['waiting'])
+    await jest.advanceTimersByTimeAsync(1)
+    expect(heard).toEqual(['waiting', 'stale'])
+    stop()
+  })
+
+  test('a timer that runs before the wall clock reaches the wait waits on, never telling waiting as stale', async () => {
+    account2()
+    fakeClock()
+    await sparkOpenAllowanceAccount('primary', 'read')
+    const heard: string[] = []
+    const stop = onAllowanceSync('primary', sync => {
+      heard.push(sync.state)
+    })
+
+    // The wall clock held back 5 ms behind the timers.
+    jest.setSystemTime(Date.now() - 5)
+    await jest.advanceTimersByTimeAsync(ALLOWANCE_SYNC_WAIT_MS)
+    expect(heard).toEqual([])
+    await jest.advanceTimersByTimeAsync(5)
+    expect(heard).toEqual(['stale'])
+    stop()
+  })
+
   test('a listener that throws stops no other', async () => {
     account2()
     await sparkOpenAllowanceAccount('primary', 'read')

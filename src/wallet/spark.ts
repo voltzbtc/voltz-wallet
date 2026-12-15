@@ -1257,6 +1257,7 @@ function dropAllowance(): void {
   const connection = allowanceLive
   if (connection) {
     allowanceLive = null
+    clearTimeout(allowanceWaitTimer)
     allowanceClosing = releaseAllowance(connection)
   }
 }
@@ -1331,6 +1332,7 @@ async function heardOnAllowance(connection: AllowanceConnection, event: SdkEvent
   if (failed) {
     connection.synced = false
     connection.openedAt = Date.now() - ALLOWANCE_SYNC_WAIT_MS
+    clearTimeout(allowanceWaitTimer)
     tellAllowanceSync(connection)
     return
   }
@@ -1341,6 +1343,7 @@ async function heardOnAllowance(connection: AllowanceConnection, event: SdkEvent
   }
   connection.synced = true
   connection.lastSyncedAt = Date.now()
+  clearTimeout(allowanceWaitTimer)
   tellAllowanceSync(connection)
 }
 
@@ -1349,9 +1352,10 @@ const allowanceSyncListeners = new Set<AllowanceSyncListener>()
 
 /**
  * Calls `cb` each time account 2 of `walletId` changes what its figures can claim, with synced after a
- * Synced that followed no failure, stale at once after one that did, waiting again on a return from the
- * background. Fires after the state is set, so a read made in the callback sees it, and only while the
- * instance is open for `walletId` and that wallet is connected. Returns the unsubscribe.
+ * Synced that followed no failure, stale at once after one that did, stale when ALLOWANCE_SYNC_WAIT_MS
+ * passes with no Synced, and waiting again on a return from the background. Fires after the state is
+ * set, so a read made in the callback sees it, and only while the instance is open for `walletId` and
+ * that wallet is connected. Returns the unsubscribe.
  */
 export function onAllowanceSync(walletId: string, cb: (sync: AllowanceSync) => void): () => void {
   const listener: AllowanceSyncListener = { walletId, cb }
@@ -1359,6 +1363,29 @@ export function onAllowanceSync(walletId: string, cb: (sync: AllowanceSync) => v
   return () => {
     allowanceSyncListeners.delete(listener)
   }
+}
+
+// Nothing but the clock turns waiting into stale, so a timer tells listeners when the wait runs out
+// without a Synced. One at a time, for the one instance; a Synced, a failure or a close clears it.
+let allowanceWaitTimer: ReturnType<typeof setTimeout> | undefined
+
+function waitForAllowanceSync(connection: AllowanceConnection): void {
+  clearTimeout(allowanceWaitTimer)
+  const since = connection.openedAt
+  allowanceWaitTimer = setTimeout(
+    () => {
+      if (allowanceLive !== connection || connection.synced || connection.openedAt !== since) {
+        return
+      }
+      // A timer may run a moment before the wall clock says the wait is over, which would still read waiting.
+      if (Date.now() - since < ALLOWANCE_SYNC_WAIT_MS) {
+        waitForAllowanceSync(connection)
+        return
+      }
+      tellAllowanceSync(connection)
+    },
+    Math.max(0, since + ALLOWANCE_SYNC_WAIT_MS - Date.now()),
+  )
 }
 
 function tellAllowanceSync(connection: AllowanceConnection): void {
@@ -1387,6 +1414,7 @@ function allowanceResumed(): void {
   if (connection) {
     connection.synced = false
     connection.openedAt = Date.now()
+    waitForAllowanceSync(connection)
     tellAllowanceSync(connection)
   }
 }
@@ -1518,6 +1546,9 @@ async function openAllowanceInTurn(turn: AllowanceTurn, walletId: string, purpos
     throw err
   }
   allowanceLive = connection
+  if (!connection.synced) {
+    waitForAllowanceSync(connection)
+  }
   if (purpose === 'prepare') {
     await allowancePublic(turn, connection, walletId)
   }
