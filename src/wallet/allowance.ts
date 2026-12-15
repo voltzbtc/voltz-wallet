@@ -4,6 +4,7 @@ import {
   AllowanceNotReady,
   AllowanceRefused,
   AllowanceTransferUnknown,
+  ChargeInDoubt,
   ReceiveHeldByExit,
   SpendHeldByExit,
   SpendNotNoted,
@@ -627,6 +628,109 @@ export function pullOutcomeKey(outcome: PullOutcome): string {
     return outcome.key
   }
   return `allowance.charge.${outcome.kind}`
+}
+
+// The pair's record as the charge screen reads it after a charge rejected: `failed` is a read that
+// rejected, `discarded` an answer that came after the screen moved on.
+export type RecordAfterRejection = 'present' | 'absent' | 'torn' | 'failed' | 'discarded'
+
+// How a charge ended for the screen: its outcome, no answer by the cap, or a rejection with the record of
+// its pair read after it.
+export type ChargeSettlement =
+  | { outcome: PullOutcome }
+  | { unanswered: true }
+  | { rejected: unknown; record: RecordAfterRejection }
+
+// What the charge screen shows. `say` is a line, an optional clock line under it, and whether See History
+// and Start over are offered; `resume` asks for a fresh resume with Cobrar inactive.
+export type ChargeVerdict =
+  | { kind: 'say'; key: string; clockKey?: string; history: boolean; startOver: boolean }
+  | { kind: 'resume' }
+
+const CLOCK_KEY = 'allowance.err.clock'
+
+function say(key: string, extra: { clockKey?: string; history?: boolean; startOver?: boolean } = {}): ChargeVerdict {
+  const { clockKey, history = false, startOver = false } = extra
+  return clockKey === undefined
+    ? { kind: 'say', key, history, startOver }
+    : { kind: 'say', key, clockKey, history, startOver }
+}
+
+/**
+ * What the charge screen says once a charge settles. An open outcome never shows its reason, since the
+ * reason keys say nothing was charged while the pull can still land; only the clock, which the person can
+ * set right, rides as a second line. A rejection is decided by the pair's record read after it, since a
+ * clear that failed after an unreached call leaves a record the resume sends: any record, or a read that
+ * proves nothing, is still checking. With no record, an exit names its hold, a charge of the wallet under
+ * way asks for a fresh resume, and anything else was not saved, so nothing was charged.
+ */
+export function chargeVerdict(settled: ChargeSettlement): ChargeVerdict {
+  if ('outcome' in settled) {
+    const { outcome } = settled
+    if (outcome.kind === 'checking' || outcome.kind === 'lapsed') {
+      const clockKey = outcome.reasonKey === CLOCK_KEY ? CLOCK_KEY : undefined
+      const final = outcome.kind === 'lapsed'
+      return say(pullOutcomeKey(outcome), { clockKey, history: final, startOver: final })
+    }
+    return say(pullOutcomeKey(outcome))
+  }
+  if ('unanswered' in settled) {
+    return say('allowance.charge.checking')
+  }
+  const { rejected, record } = settled
+  if (record === 'torn') {
+    return say('allowance.received.unreadable', { history: true, startOver: true })
+  }
+  if (record !== 'absent') {
+    return say('allowance.charge.checking')
+  }
+  if (rejected instanceof ReceiveHeldByExit) {
+    return say(allowanceErrorKey('prepare', rejected))
+  }
+  if (rejected instanceof ChargeInDoubt && rejected.reason === 'busy') {
+    return { kind: 'resume' }
+  }
+  return say('allowance.charge.notSaved')
+}
+
+// A pair's record as the received list reads it: none, one present, a torn file, or a read the platform
+// refused. A torn or refused file holds every pair, since it names none.
+export type PairRecordState = 'none' | 'present' | 'torn' | 'unread'
+
+export type ReceivedRow = {
+  record: PairRecordState
+  // The record's deadline passed (pullDeadlinePassed).
+  deadlinePassed: boolean
+  // A call made after the deadline answered with no end, as a `lapsed` resume outcome is.
+  answeredAfterDeadline: boolean
+  exitHold: 'none' | 'exit' | 'unread'
+}
+
+export type ReceivedRowState =
+  | { kind: 'active' }
+  | { kind: 'inDoubt' }
+  | { kind: 'lapsed' }
+  | { kind: 'unreadable'; startOver: boolean }
+  | { kind: 'held'; hold: 'exit' | 'unread' }
+
+/**
+ * The state of one row of the received list. A file that cannot be read holds every row, and only a torn
+ * one can be set aside, since a read the platform refused proves nothing about the file (trap 19). A
+ * record is in doubt until a call after its deadline answered with no end, so offline past the deadline
+ * still checks; only then is it lapsed and can start over. A record outranks the exit, which sends
+ * nothing and so leaves it as it is. With no record, an exit holds the row.
+ */
+export function receivedRowState(row: ReceivedRow): ReceivedRowState {
+  if (row.record === 'unread' || row.record === 'torn') {
+    return { kind: 'unreadable', startOver: row.record === 'torn' }
+  }
+  if (row.record === 'present') {
+    return row.deadlinePassed && row.answeredAfterDeadline ? { kind: 'lapsed' } : { kind: 'inDoubt' }
+  }
+  if (row.exitHold !== 'none') {
+    return { kind: 'held', hold: row.exitHold }
+  }
+  return { kind: 'active' }
 }
 
 export type ActivityLabel = 'added' | 'movedBack' | 'out' | 'received'

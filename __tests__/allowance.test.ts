@@ -19,6 +19,7 @@ import {
   allowancesLive,
   balanceCard,
   cancelKey,
+  chargeVerdict,
   cancelState,
   classifyPullOutcome,
   expiryFor,
@@ -29,6 +30,7 @@ import {
   pullDeadlineSec,
   pullOutcomeKey,
   readAllowanceForm,
+  receivedRowState,
   refuseSpender,
   remainingOf,
   revokeRunOf,
@@ -41,15 +43,18 @@ import {
   type Account2Answer,
   type AllowanceBalance,
   type AllowanceForm,
+  type ChargeVerdict,
   type ListRead,
   type PullAnswer,
   type PullCall,
+  type ReceivedRow,
   type UsageNotice,
 } from '../src/wallet/allowance'
 import {
   AllowanceIdentityMismatch,
   AllowanceNotReady,
   AllowanceRefused,
+  ChargeInDoubt,
   ReceiveHeldByExit,
   SpendHeldByExit,
   SpendNotNoted,
@@ -801,6 +806,149 @@ describe('what a pull proves', () => {
   test('the words of an open outcome stay checking or lapsed whatever reason it carries', () => {
     expect(pullOutcomeKey({ kind: 'checking', reasonKey: 'allowance.err.clock' })).toBe('allowance.charge.checking')
     expect(pullOutcomeKey({ kind: 'lapsed', reasonKey: 'allowance.charge.overTotal' })).toBe('allowance.charge.lapsed')
+  })
+})
+
+describe('what the charge screen says after a charge (D-h, D-j)', () => {
+  const say = (key: string, extra: Partial<Extract<ChargeVerdict, { kind: 'say' }>> = {}): ChargeVerdict => ({
+    kind: 'say',
+    key,
+    history: false,
+    startOver: false,
+    ...extra,
+  })
+  const CLOCK = 'allowance.err.clock'
+
+  test('an outcome that ends the charge says how it ended', () => {
+    expect(chargeVerdict({ outcome: { kind: 'received' } })).toStrictEqual(say('allowance.charge.received'))
+    expect(chargeVerdict({ outcome: { kind: 'notCharged' } })).toStrictEqual(say('allowance.charge.notCharged'))
+    expect(chargeVerdict({ outcome: { kind: 'refused', key: 'allowance.charge.overPer' } })).toStrictEqual(
+      say('allowance.charge.overPer'),
+    )
+  })
+
+  // A reason such as couldNotCover says nothing was charged, which is false while the pull can still land.
+  test.each(['allowance.charge.couldNotCover', 'allowance.charge.overTotal', 'allowance.charge.notEnabled'])(
+    'an open outcome never shows its reason (%s), checking or lapsed',
+    reasonKey => {
+      expect(chargeVerdict({ outcome: { kind: 'checking', reasonKey } })).toStrictEqual(say('allowance.charge.checking'))
+      expect(chargeVerdict({ outcome: { kind: 'lapsed', reasonKey } })).toStrictEqual(
+        say('allowance.charge.lapsed', { history: true, startOver: true }),
+      )
+    },
+  )
+
+  test('an open outcome with no reason says checking, and lapsed offers History and Start over', () => {
+    expect(chargeVerdict({ outcome: { kind: 'checking' } })).toStrictEqual(say('allowance.charge.checking'))
+    expect(chargeVerdict({ outcome: { kind: 'lapsed' } })).toStrictEqual(
+      say('allowance.charge.lapsed', { history: true, startOver: true }),
+    )
+  })
+
+  // D-i. The clock is the one reason the person can act on, so it rides as a second line.
+  test('the clock is a second line under checking or lapsed', () => {
+    expect(chargeVerdict({ outcome: { kind: 'checking', reasonKey: CLOCK } })).toStrictEqual(
+      say('allowance.charge.checking', { clockKey: CLOCK }),
+    )
+    expect(chargeVerdict({ outcome: { kind: 'lapsed', reasonKey: CLOCK } })).toStrictEqual(
+      say('allowance.charge.lapsed', { clockKey: CLOCK, history: true, startOver: true }),
+    )
+  })
+
+  // D-k. The call keeps running past the cap, so nothing is known yet.
+  test('a charge with no answer by the cap is checking', () => {
+    expect(chargeVerdict({ unanswered: true })).toStrictEqual(say('allowance.charge.checking'))
+  })
+
+  // A clear that failed after an unreached call leaves a record the resume sends, so the cause alone never
+  // proves nothing was charged: the disk decides.
+  test.each([
+    ['an exit', new ReceiveHeldByExit('exit')],
+    ['a charge under way', new ChargeInDoubt('busy')],
+    ['a write that failed', new Error('disk full')],
+    ['a replaced connection', new Error('spark connect superseded')],
+  ])('a rejection with the record still on disk is checking, whatever the cause (%s)', (_name, cause) => {
+    for (const record of ['present', 'failed', 'discarded'] as const) {
+      expect(chargeVerdict({ rejected: cause, record })).toStrictEqual(say('allowance.charge.checking'))
+    }
+  })
+
+  test('a rejection over a torn record shows the unreadable record with both actions', () => {
+    expect(chargeVerdict({ rejected: new Error('disk'), record: 'torn' })).toStrictEqual(
+      say('allowance.received.unreadable', { history: true, startOver: true }),
+    )
+  })
+
+  test('with no record, an exit names the exit and an unread plan names the plan', () => {
+    expect(chargeVerdict({ rejected: new ReceiveHeldByExit('exit'), record: 'absent' })).toStrictEqual(
+      say('allowance.charge.exitHeld'),
+    )
+    expect(chargeVerdict({ rejected: new ReceiveHeldByExit('unread'), record: 'absent' })).toStrictEqual(
+      say('emergencyExit.receiveHeldUnread'),
+    )
+  })
+
+  test('with no record, a charge under way of the wallet asks for a fresh resume', () => {
+    expect(chargeVerdict({ rejected: new ChargeInDoubt('busy'), record: 'absent' })).toStrictEqual({ kind: 'resume' })
+  })
+
+  test.each([
+    ['a write that failed', new Error('disk full')],
+    ['a pair already in doubt', new ChargeInDoubt('pair')],
+    ['the switch off', new AllowanceNotReady('off')],
+    ['another wallet', new WalletNotConnected('second')],
+  ])('with no record, anything else (%s) says the record was not saved', (_name, cause) => {
+    expect(chargeVerdict({ rejected: cause, record: 'absent' })).toStrictEqual(say('allowance.charge.notSaved'))
+  })
+})
+
+describe('the state of a received row (D-d, D-e, D-p)', () => {
+  const row = (over: Partial<ReceivedRow> = {}): ReceivedRow => ({
+    record: 'none',
+    deadlinePassed: false,
+    answeredAfterDeadline: false,
+    exitHold: 'none',
+    ...over,
+  })
+
+  test('a pair with no record and no exit can be charged', () => {
+    expect(receivedRowState(row())).toStrictEqual({ kind: 'active' })
+  })
+
+  test('a pair with a record is in doubt until a call after the deadline answers', () => {
+    expect(receivedRowState(row({ record: 'present' }))).toStrictEqual({ kind: 'inDoubt' })
+    // Offline past the deadline: no call answered, so nothing is final yet.
+    expect(receivedRowState(row({ record: 'present', deadlinePassed: true }))).toStrictEqual({ kind: 'inDoubt' })
+    expect(receivedRowState(row({ record: 'present', answeredAfterDeadline: true }))).toStrictEqual({ kind: 'inDoubt' })
+  })
+
+  test('a record whose deadline passed and whose call after it answered is lapsed', () => {
+    expect(receivedRowState(row({ record: 'present', deadlinePassed: true, answeredAfterDeadline: true }))).toStrictEqual({
+      kind: 'lapsed',
+    })
+  })
+
+  test('a record kept under an exit stays in doubt, since the exit sends nothing', () => {
+    expect(receivedRowState(row({ record: 'present', exitHold: 'exit' }))).toStrictEqual({ kind: 'inDoubt' })
+    expect(
+      receivedRowState(row({ record: 'present', exitHold: 'unread', deadlinePassed: true, answeredAfterDeadline: true })),
+    ).toStrictEqual({ kind: 'lapsed' })
+  })
+
+  // Trap 19. A read the platform refused is not a torn file, so nothing is set aside.
+  test('a record the platform would not read offers History only, a torn one offers Start over too', () => {
+    expect(receivedRowState(row({ record: 'unread' }))).toStrictEqual({ kind: 'unreadable', startOver: false })
+    expect(receivedRowState(row({ record: 'unread', deadlinePassed: true, answeredAfterDeadline: true }))).toStrictEqual({
+      kind: 'unreadable',
+      startOver: false,
+    })
+    expect(receivedRowState(row({ record: 'torn' }))).toStrictEqual({ kind: 'unreadable', startOver: true })
+    expect(receivedRowState(row({ record: 'torn', exitHold: 'exit' }))).toStrictEqual({ kind: 'unreadable', startOver: true })
+  })
+
+  test('a pair with no record under an exit is held, with the hold it met', () => {
+    expect(receivedRowState(row({ exitHold: 'exit' }))).toStrictEqual({ kind: 'held', hold: 'exit' })
+    expect(receivedRowState(row({ exitHold: 'unread' }))).toStrictEqual({ kind: 'held', hold: 'unread' })
   })
 })
 
