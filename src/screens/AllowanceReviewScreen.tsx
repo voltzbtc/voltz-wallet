@@ -1,0 +1,349 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { View } from 'react-native'
+import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native'
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
+import { useTranslation } from 'react-i18next'
+import { Screen } from '../components/Screen'
+import { ScreenTitle } from '../components/ScreenTitle'
+import { Card } from '../components/Card'
+import { FigureRow } from '../components/FigureRow'
+import { Toggle } from '../components/Toggle'
+import { Skeleton } from '../components/Skeleton'
+import { Txt } from '../components/Txt'
+import { ErrorBox } from '../components/ErrorBox'
+import { Notice } from '../components/Notice'
+import { GradientButton } from '../components/GradientButton'
+import { TabIcon } from '../components/TabIcon'
+import { dividerBottom, space } from '../theme'
+import { makeStyles, useColors } from '../hooks/useTheme'
+import { StreetCaption, streetOptionsFor, useStreetAsk } from '../hooks/useStreetReview'
+import { STREET_NOT_AUTHORIZED, useStreetBiometry } from '../hooks/useStreetBiometry'
+import type { RootStackParamList } from '../navigation/RootNavigator'
+import {
+  CREATE_REREADS,
+  CREATE_REREAD_SPACING_MS,
+  afterCreate,
+  afterReread,
+  afterTopUp,
+  createdBy,
+  reviewKey,
+  reviewLineKey,
+  shortAddress,
+  startAuthorize,
+  topUpOffer,
+  transferWithin,
+  type Account2Answer,
+  type AllowanceBalance,
+  type CreateAnswer,
+  type ListedAllowances,
+  type ReviewRun,
+} from '../wallet/allowance'
+import { draftFromParam, usdbFigure, viewToParam } from '../wallet/allowanceFormat'
+import { setAllowanceName } from '../wallet/allowanceStore'
+import { formatDate } from '../wallet/history'
+import { deviceDateTimePrefs } from '../wallet/deviceLocale'
+import {
+  ALLOWANCE_SYNC_WAIT_MS,
+  sparkAddToAllowance,
+  sparkAllowanceBalance,
+  sparkCreateAllowance,
+  sparkListGranted,
+  sparkStreetCheckAllowance,
+  sparkSyncState,
+} from '../wallet/spark'
+import { PRIMARY_ID } from '../wallet/seed'
+import { getActiveWalletId } from '../wallet/walletRegistry'
+
+type Nav = NativeStackNavigationProp<RootStackParamList>
+
+const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms))
+
+// A promise's answer, or `null` once ALLOWANCE_SYNC_WAIT_MS passes without one.
+function within<T>(promise: Promise<T>): Promise<{ value: T } | { error: unknown } | null> {
+  return new Promise(resolve => {
+    const timer = setTimeout(() => resolve(null), ALLOWANCE_SYNC_WAIT_MS)
+    promise.then(
+      value => {
+        clearTimeout(timer)
+        resolve({ value })
+      },
+      (error: unknown) => {
+        clearTimeout(timer)
+        resolve({ error })
+      },
+    )
+  })
+}
+
+// The granted list as createdBy takes it, or null when it failed or never answered.
+async function listed(walletId: string): Promise<ListedAllowances | null> {
+  const read = await within(sparkListGranted(walletId))
+  return read !== null && 'value' in read ? read.value : null
+}
+
+/**
+ * T4, the review of a new authorization and its one Autorizar. The line on how the total can go always
+ * shows (I3). The press asks the street protection once, creates, and only then adds to the balance for
+ * charges when the toggle is on; a refused create starts no add, and a create that never answered is
+ * looked for in the list, never sent again (D-b).
+ */
+export function AllowanceReviewScreen(): React.JSX.Element {
+  const { t } = useTranslation()
+  const styles = useStyles()
+  const colors = useColors()
+  const navigation = useNavigation<Nav>()
+  const route = useRoute<RouteProp<RootStackParamList, 'AllowanceReview'>>()
+  const [draft] = useState(() => draftFromParam(route.params.draft))
+  const [walletId, setWalletId] = useState<string | null>(null)
+  const [balance, setBalance] = useState<Account2Answer<AllowanceBalance> | 'inFlight'>('inFlight')
+  const [topUpOn, setTopUpOn] = useState(true)
+  const [run, setRun] = useState<ReviewRun>({ step: 'idle' })
+  const [streetRefused, setStreetRefused] = useState(false)
+  const runRef = useRef<ReviewRun>({ step: 'idle' })
+  const busy = useRef(false)
+  const alive = useRef(true)
+  const streetBiometry = useStreetBiometry()
+
+  const move = useCallback((next: ReviewRun) => {
+    runRef.current = next
+    if (alive.current) {
+      setRun(next)
+    }
+  }, [])
+
+  useEffect(() => {
+    alive.current = true
+    getActiveWalletId()
+      .catch(() => null)
+      .then(id => {
+        const wallet = id ?? PRIMARY_ID
+        if (!alive.current) {
+          return
+        }
+        setWalletId(wallet)
+        sparkAllowanceBalance(wallet).then(answer => {
+          if (alive.current) {
+            setBalance(answer)
+          }
+        })
+      })
+    return () => {
+      alive.current = false
+    }
+  }, [])
+
+  const streetCheck = useCallback(
+    () => (walletId === null ? Promise.reject(new Error('no wallet')) : sparkStreetCheckAllowance(walletId, draft)),
+    [walletId, draft],
+  )
+  const streetLine = useStreetAsk(walletId, streetCheck)
+
+  const offer = topUpOffer(balance, draft.maxTotal)
+
+  const authorize = async () => {
+    if (walletId === null || busy.current || offer.kind === 'loading') {
+      return
+    }
+    const topUp = offer.kind === 'offer' && topUpOn ? offer.amount : null
+    const started = startAuthorize(runRef.current, sparkSyncState() !== 'stale', topUp)
+    if (started.step !== 'creating') {
+      move(started)
+      return
+    }
+    busy.current = true
+    setStreetRefused(false)
+    try {
+      // The one biometric ask of the press; the add after the create takes none (M9).
+      const street = await streetOptionsFor(() => sparkStreetCheckAllowance(walletId, draft), {
+        title: t('street.promptAllowance'),
+        cancel: t('common.cancel'),
+      })
+      if (!alive.current) {
+        return
+      }
+      if (street === null) {
+        setStreetRefused(true)
+        return
+      }
+      move(started)
+      // The list before the create, so an unknown create can be told from an allowance that was there.
+      const before = await listed(walletId)
+      const created = await within(sparkCreateAllowance(walletId, draft, ...street))
+      const answer: CreateAnswer =
+        created === null
+          ? { outcome: 'unanswered' }
+          : 'value' in created
+            ? { outcome: 'resolved', view: created.value }
+            : { outcome: 'rejected', cause: created.error }
+      let next = afterCreate(runRef.current, answer)
+      move(next)
+      for (let reread = 0; next.step === 'checking' && reread < CREATE_REREADS; reread += 1) {
+        if (reread > 0) {
+          await wait(CREATE_REREAD_SPACING_MS)
+        }
+        const after = await listed(walletId)
+        next = afterReread(next, createdBy(draft, before, after))
+        move(next)
+      }
+      if (next.step === 'toppingUp') {
+        // Capped like the create, so an add that never answers ends as doneTopUpUnknown and the name is kept.
+        const transfer = await transferWithin(sparkAddToAllowance(walletId, next.amount), 'add', ALLOWANCE_SYNC_WAIT_MS)
+        next = afterTopUp(next, transfer)
+        move(next)
+      }
+      if (next.step === 'done' && draft.name.length > 0) {
+        // The name is private and kept by the new allowance's id; a refused write leaves it unnamed.
+        await setAllowanceName(walletId, next.created.id, draft.name).catch(() => {})
+      }
+    } finally {
+      busy.current = false
+    }
+  }
+
+  const name = draft.name || shortAddress(draft.spenderAddress)
+  const prefs = deviceDateTimePrefs()
+  const line = reviewKey(run)
+  const working = run.step === 'creating' || run.step === 'checking' || run.step === 'toppingUp'
+
+  if (run.step === 'done') {
+    const created = run.created
+    return (
+      <Screen
+        scroll
+        layout="padded"
+        footer={
+          <GradientButton
+            label={t('allowance.review.seeIt')}
+            onPress={() => {
+              navigation.popTo('Allowances')
+              navigation.navigate('AllowanceDetail', { view: viewToParam(created) })
+            }}
+          />
+        }
+      >
+        <ScreenTitle title={t('allowance.review.done')} />
+        <View style={styles.body}>
+          <Txt role="body">
+            {t('allowance.review.doneBody', { name, total: usdbFigure(draft.maxTotal) })}
+          </Txt>
+          {line !== null && line !== 'allowance.review.done' && (
+            <Notice tone="warning">
+              <Txt role="body">{t(line)}</Txt>
+            </Notice>
+          )}
+        </View>
+      </Screen>
+    )
+  }
+
+  const footer =
+    run.step === 'unconfirmed' ? (
+      <GradientButton label={t('allowance.menu')} variant="secondary" onPress={() => navigation.popTo('Allowances')} />
+    ) : (
+      <View>
+        {streetLine && !working && <StreetCaption word={streetBiometry.word} />}
+        <GradientButton
+          label={t(working ? 'allowance.review.authorizing' : 'allowance.review.authorize')}
+          onPress={authorize}
+          loading={working}
+          disabled={walletId === null || offer.kind === 'loading'}
+          icon={
+            streetLine && !working ? (
+              <TabIcon name={streetBiometry.icon} color={colors.onPrimary} size={18} />
+            ) : undefined
+          }
+        />
+      </View>
+    )
+
+  return (
+    <Screen scroll layout="padded" footer={footer}>
+      <ScreenTitle title={t('allowance.review.title')} />
+      <View style={styles.body}>
+        <Card padding="none" style={styles.rows}>
+          <FigureRow label={t('allowance.review.who')} style={[styles.line, styles.divider]}>
+            <View style={styles.who}>
+              <Txt role="bodyStrong">{name}</Txt>
+              {draft.name.length > 0 && (
+                <Txt role="caption" tone="muted">
+                  {shortAddress(draft.spenderAddress)}
+                </Txt>
+              )}
+            </View>
+          </FigureRow>
+          <FigureRow label={t('allowance.form.total')} style={[styles.line, styles.divider]}>
+            <Txt role="bodyStrong">{usdbFigure(draft.maxTotal)}</Txt>
+          </FigureRow>
+          <FigureRow label={t('allowance.form.perCharge')} style={[styles.line, styles.divider]}>
+            <Txt role="bodyStrong">{usdbFigure(draft.maxPerPayment)}</Txt>
+          </FigureRow>
+          <FigureRow label={t('allowance.form.until')} style={[styles.line, styles.divider]}>
+            <Txt role="bodyStrong">{formatDate(Number(draft.expiryTime), prefs)}</Txt>
+          </FigureRow>
+          <FigureRow label={t('allowance.review.from')} style={styles.line}>
+            <Txt role="bodyStrong">{t('allowance.balance.title')}</Txt>
+          </FigureRow>
+        </Card>
+        <Txt role="body">
+          {t(reviewLineKey(draft), {
+            name,
+            total: usdbFigure(draft.maxTotal),
+            per: usdbFigure(draft.maxPerPayment),
+          })}
+        </Txt>
+        {offer.kind === 'loading' && (
+          <Card style={styles.topUp}>
+            <Skeleton width="80%" height={16} />
+            <Skeleton width="60%" height={12} />
+          </Card>
+        )}
+        {offer.kind === 'offer' && (
+          <Card style={styles.topUp}>
+            <View style={styles.toggleRow}>
+              <Txt role="bodyStrong" style={styles.toggleLabel}>
+                {t('allowance.review.topUp', { amount: usdbFigure(offer.amount) })}
+              </Txt>
+              <Toggle value={topUpOn} onValueChange={setTopUpOn} disabled={run.step !== 'idle' && run.step !== 'refused'} />
+            </View>
+            <Txt role="caption" tone="muted">
+              {t('allowance.review.topUpNote', { balance: usdbFigure(offer.balance) })}
+            </Txt>
+          </Card>
+        )}
+        {offer.kind === 'hidden' &&
+          balance !== 'inFlight' &&
+          balance.kind === 'read' &&
+          balance.sync.state === 'stale' &&
+          balance.usdb < draft.maxTotal && (
+            <View style={styles.stale}>
+              <Txt role="caption" tone="muted">
+                {t('allowance.review.topUpNote', { balance: usdbFigure(balance.usdb) })}
+              </Txt>
+              <Txt role="caption" tone="muted">
+                {t('allowance.balance.stale')}
+              </Txt>
+            </View>
+          )}
+        {streetRefused && <ErrorBox message={t(STREET_NOT_AUTHORIZED[streetBiometry.word])} />}
+        {run.step === 'refused' && line !== null && <ErrorBox message={t(line)} />}
+        {(run.step === 'checking' || run.step === 'unconfirmed') && line !== null && (
+          <Notice tone="warning">
+            <Txt role="body">{t(line)}</Txt>
+          </Notice>
+        )}
+      </View>
+    </Screen>
+  )
+}
+
+const useStyles = makeStyles(colors => ({
+  body: { gap: space.lg },
+  rows: { paddingHorizontal: space.md },
+  line: { paddingVertical: space.md },
+  divider: dividerBottom(colors),
+  who: { alignItems: 'flex-end', gap: space.xs },
+  topUp: { gap: space.sm },
+  toggleRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  toggleLabel: { flex: 1 },
+  stale: { gap: space.xs },
+}))

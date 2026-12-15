@@ -64,11 +64,13 @@ import { RootNavigator } from './src/navigation/RootNavigator'
 import { DollarModeProvider } from './src/wallet/dollarMode'
 import {
   SparkReconnectBusy,
+  closeAllowanceAccount,
   disconnectSparkWhenIdle,
   onSparkConnected,
   onSparkSynced,
 } from './src/wallet/spark'
 import { startStoreSync } from './src/wallet/storePurchase'
+import { startChargeResume } from './src/wallet/chargeResume'
 import { getDistribution } from './src/config'
 import { ensurePushRegistered } from './src/wallet/pushToken'
 import { useNotificationRecheck } from './src/hooks/useNotificationRecheck'
@@ -207,6 +209,8 @@ function App(): React.JSX.Element {
   // Charge mode is meant to stay open while the phone is away from its owner, so time away never asks
   // the PIN there; the native cover still hides the app in the switcher.
   const lockDrawn = useRelock(unlockedOnce && stage !== 'merchant', stage === 'locked' || relocked, async () => {
+    // Nothing of the second account stays open behind the PIN; the unlock opens it again on demand.
+    closeAllowanceAccount()
     // iOS presents these over the app's whole view, above the lock; the native cover hides them until
     // they are gone.
     await dismissPresented()
@@ -277,6 +281,10 @@ function App(): React.JSX.Element {
   useEffect(() => onSparkConnected(() => {
     ensurePushRegistered(false).catch(() => undefined)
   }), [])
+
+  // A charge in doubt is sent again on each Synced of the connected wallet, so one a closed screen or a
+  // restart left open settles without the received tab being opened. The switch is read at each Synced.
+  useEffect(() => startChargeResume(), [])
 
   // The notices' wording follows whether a decoy PIN exists (push.ts), so a decoy turned on, moved or
   // turned off registers this device again with the wording that goes with it. That registration stays

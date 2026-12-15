@@ -48,6 +48,14 @@ import { DomainAccessRequestScreen } from '../screens/DomainAccessRequestScreen'
 import { LnAddressScreen } from '../screens/LnAddressScreen'
 import { ContactsScreen } from '../screens/ContactsScreen'
 import { MerchantIntroScreen } from '../screens/MerchantIntroScreen'
+import { AllowancesScreen } from '../screens/AllowancesScreen'
+import { AllowanceDetailScreen } from '../screens/AllowanceDetailScreen'
+import { AllowanceChargeScreen } from '../screens/AllowanceChargeScreen'
+import { AllowanceNewScreen } from '../screens/AllowanceNewScreen'
+import { AllowanceReviewScreen } from '../screens/AllowanceReviewScreen'
+import { AllowanceActivityScreen } from '../screens/AllowanceActivityScreen'
+import { allowancesLive } from '../wallet/allowance'
+import type { AllowanceDraftParam, AllowanceViewParam } from '../wallet/allowanceFormat'
 import { ExplorersScreen } from '../screens/ExplorersScreen'
 import { RefundDepositScreen } from '../screens/RefundDepositScreen'
 import { EmergencyExitScreen } from '../screens/EmergencyExitScreen'
@@ -95,8 +103,8 @@ export type RootStackParamList = {
   // A site's sign-in request (LUD-04), as scanned, pasted or opened.
   Login: { destination?: string } | undefined
   // `mode` diverts the result instead of routing a payment: 'token' returns the id to Add asset,
-  // 'wallet' returns a wallet key to the authorise screen.
-  Scan: { mode?: 'token' | 'wallet'; domain?: string } | undefined
+  // 'wallet' returns a wallet key to the authorise screen, 'spark' a Spark address to the new authorization.
+  Scan: { mode?: 'token' | 'wallet' | 'spark'; domain?: string } | undefined
   Convert: undefined
   Notifications: undefined
   NotificationSettings: undefined
@@ -110,6 +118,17 @@ export type RootStackParamList = {
   Contacts: { pick?: boolean } | undefined
   Explorers: undefined
   MerchantIntro: undefined
+  Allowances: undefined
+  // The view as the list read it, amounts as decimal strings since params are serialized.
+  AllowanceDetail: { view: AllowanceViewParam }
+  AllowanceActivity: undefined
+  // An allowance granted to this wallet, to charge under, in the same shape as AllowanceDetail's.
+  AllowanceCharge: { view: AllowanceViewParam }
+  // A Spark address the camera read, with the moment it was picked so the same address read twice still
+  // lands in the field.
+  AllowanceNew: { scanned?: string; picked?: number } | undefined
+  // The draft the form read, amounts and expiry as decimal strings since params are serialized.
+  AllowanceReview: { draft: AllowanceDraftParam }
   RefundDeposit: { txid: string; vout: number }
   EmergencyExit: { selection: ExitSelection }
   RecoveryPhrase: undefined
@@ -527,6 +546,33 @@ export function RootNavigator(): React.JSX.Element {
           component={MerchantIntroScreen}
           options={{ ...pushedScreenOptions, title: '' }}
         />
+        {/* Registered only while the switch is on (I21); each screen draws its own title. */}
+        {allowancesLive() && (
+          <>
+            <Stack.Screen name="Allowances" component={AllowancesScreen} options={{ ...pushedScreenOptions, title: '' }} />
+            <Stack.Screen
+              name="AllowanceDetail"
+              component={AllowanceDetailScreen}
+              options={{ ...pushedScreenOptions, title: '' }}
+            />
+            <Stack.Screen
+              name="AllowanceActivity"
+              component={AllowanceActivityScreen}
+              options={{ ...pushedScreenOptions, title: '' }}
+            />
+            <Stack.Screen name="AllowanceNew" component={AllowanceNewScreen} options={{ ...pushedScreenOptions, title: '' }} />
+            <Stack.Screen
+              name="AllowanceReview"
+              component={AllowanceReviewScreen}
+              options={{ ...pushedScreenOptions, title: '' }}
+            />
+            <Stack.Screen
+              name="AllowanceCharge"
+              component={AllowanceChargeScreen}
+              options={{ ...pushedScreenOptions, title: '' }}
+            />
+          </>
+        )}
         <Stack.Screen
           name="Explorers"
           component={ExplorersScreen}

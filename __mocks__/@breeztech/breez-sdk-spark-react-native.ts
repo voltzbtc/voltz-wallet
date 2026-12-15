@@ -158,6 +158,14 @@ export const __sdkInstance = {
   })),
   updateUserSettings: jest.fn(async () => undefined),
   getCrossChainRoutes: jest.fn(async () => []),
+  // Authorized charges, where this wallet is the spender: none granted to it unless a case says so.
+  listTokenAllowances: jest.fn(async (_request: unknown) => ({ allowances: [] as unknown[] })),
+  preparePullPayment: jest.fn(async (request: __PreparePullRequest) => __pullPrepared(request)),
+  pullPayment: jest.fn(async (_request: unknown) => ({
+    txHash: 'pull_tx_1',
+    status: PaymentStatus.Completed as number,
+    payment: undefined as unknown,
+  })),
   disconnect: jest.fn(async () => undefined),
 }
 
@@ -399,6 +407,184 @@ export enum InstantClaimStatus_Tags {
 }
 
 export const connect = jest.fn(async () => __sdkInstance)
+
+export enum TokenAllowanceLimit_Tags {
+  Unlimited = 'Unlimited',
+  Amount = 'Amount',
+}
+
+export const TokenAllowanceLimit = {
+  Unlimited: class {
+    readonly tag = TokenAllowanceLimit_Tags.Unlimited
+  },
+  Amount: class {
+    readonly tag = TokenAllowanceLimit_Tags.Amount
+    constructor(public inner: { amount: bigint }) {}
+  },
+}
+
+type __TokenAllowanceLimit = { tag: TokenAllowanceLimit_Tags.Unlimited } | { tag: TokenAllowanceLimit_Tags.Amount; inner: { amount: bigint } }
+
+export type __CreateTokenAllowanceRequest = {
+  spenderAddress: string
+  tokenIdentifier: string
+  maxPerPayment: __TokenAllowanceLimit
+  maxTotal: __TokenAllowanceLimit
+  expiryTime: bigint
+  allowedRecipients: string[]
+}
+
+export enum TokenAllowanceRole {
+  Owner = 0,
+  Spender = 1,
+}
+
+export enum TokenAllowanceStatus {
+  Active = 0,
+  Exhausted = 1,
+  Expired = 2,
+  Revoked = 3,
+}
+
+export type __PrepareTransferRequest = {
+  paymentRequest: { fields?: { input?: string } }
+  amount: bigint
+  tokenIdentifier: string | undefined
+}
+
+// A token transfer between two Spark addresses as the SDK prepares one: a plain send of the amount asked
+// to the address asked, with no conversion.
+export function __transferPrepared(request: __PrepareTransferRequest) {
+  return {
+    paymentMethod: {
+      tag: SendPaymentMethod_Tags.SparkAddress,
+      inner: { address: request.paymentRequest.fields?.input ?? '', fee: 0n, tokenIdentifier: request.tokenIdentifier },
+    },
+    amount: request.amount,
+    tokenIdentifier: request.tokenIdentifier,
+    conversionEstimate: undefined,
+    feePolicy: FeePolicy.FeesExcluded,
+  }
+}
+
+export type __PreparePullRequest = {
+  payerAddress: string
+  tokenIdentifier: string
+  receivers: { amount: bigint; receiverAddress: string | undefined }[]
+}
+
+// The receiver a pull prepare names for a receiver left unset: the charging wallet's own address, since
+// the binding says a response always sets it.
+export const __PULL_SELF = 'spark1pullself'
+
+// A pull as the SDK prepares one: the pair and receivers asked, their total, an expiry 300 s past the
+// phone's clock (P21), and an opaque context of its own on every call.
+export function __pullPrepared(request: __PreparePullRequest) {
+  return {
+    payerAddress: request.payerAddress,
+    tokenIdentifier: request.tokenIdentifier,
+    receivers: request.receivers.map(receiver => ({
+      amount: receiver.amount,
+      receiverAddress: receiver.receiverAddress ?? __PULL_SELF,
+    })),
+    amount: request.receivers.reduce((sum, receiver) => sum + receiver.amount, 0n),
+    allowanceId: 'allowance_1',
+    expiryTime: BigInt(Math.floor(Date.now() / 1000)) + 300n,
+    pullContext: Uint8Array.from([0x01, 0x00, 0xfe, 0xff, 0x00]).buffer,
+  }
+}
+
+// An instance SdkBuilder builds, separate from __sdkInstance so a case can tell the two accounts apart.
+// It answers the identity __allowance.identityPubkey held when it was built, and private mode on.
+function accountInstance(identityPubkey: string) {
+  return {
+    getInfo: jest.fn(async () => ({
+      identityPubkey,
+      balanceSats: 0n,
+      recoverableFundsSats: 0n,
+      tokenBalances: new Map(),
+      lastSyncError: undefined as { tag: SyncError_Tags; inner: { message: string } } | undefined,
+      lastSyncedAt: undefined as bigint | undefined,
+    })),
+    getUserSettings: jest.fn(async () => ({
+      sparkPrivateModeEnabled: true,
+      stableBalanceActiveLabel: undefined as string | undefined,
+      sparkMasterIdentityPublicKey: undefined as string | undefined,
+    })),
+    updateUserSettings: jest.fn(async () => undefined),
+    // An empty address by default, so a case that compares addresses sets the account's own.
+    receivePayment: jest.fn(async () => ({ paymentRequest: '', fee: 0n })),
+    // Answers the allowance it was asked for, active and unspent, as the operator records it.
+    createTokenAllowance: jest.fn(async (request: __CreateTokenAllowanceRequest) => ({
+      allowance: {
+        id: 'allowance_1',
+        ownerAddress: '',
+        spenderAddress: request.spenderAddress,
+        tokenIdentifier: request.tokenIdentifier,
+        maxPerPayment: request.maxPerPayment,
+        maxTotal: request.maxTotal,
+        spentAmount: 0n,
+        allowedRecipients: request.allowedRecipients,
+        expiryTime: request.expiryTime,
+        createdAt: 0n,
+        revokedAt: undefined as bigint | undefined,
+        status: TokenAllowanceStatus.Active,
+      },
+    })),
+    listTokenAllowances: jest.fn(async (_request: unknown) => ({ allowances: [] as unknown[] })),
+    revokeTokenAllowance: jest.fn(async (_request: { allowanceId: string }) => undefined),
+    listPayments: jest.fn(async (_request: unknown) => ({ payments: [] as unknown[] })),
+    prepareSendPayment: jest.fn(async (request: __PrepareTransferRequest) => __transferPrepared(request)),
+    sendPayment: jest.fn(async (_request: unknown) => ({ payment: { id: 'move_1', status: 0 } })),
+    addEventListener: jest.fn(async () => 'account_listener'),
+    removeEventListener: jest.fn(async () => undefined),
+    disconnect: jest.fn(async () => undefined),
+  }
+}
+
+export type __AccountInstance = ReturnType<typeof accountInstance>
+
+// What each SdkBuilder was given, in order: the config and seed at construction, the account number and
+// storage folder set on it, and the instance its build answered. `onBuild` lets a case shape the
+// instance (settings, a getInfo that throws, a build that hangs) before the code under test sees it.
+export type __BuilderRecord = {
+  config: unknown
+  seed: unknown
+  accountNumber?: number
+  storageDir?: string
+  instance?: __AccountInstance
+}
+
+export const __allowance = {
+  identityPubkey: '',
+  builders: [] as __BuilderRecord[],
+  onBuild: null as ((instance: __AccountInstance, record: __BuilderRecord) => void | Promise<void>) | null,
+  reset(): void {
+    this.identityPubkey = ''
+    this.builders.length = 0
+    this.onBuild = null
+  },
+}
+
+// The binding's builder methods resolve to nothing; they set state on the builder they are called on.
+export const SdkBuilder = jest.fn(function SdkBuilderMock(config: unknown, seed: unknown) {
+  const record: __BuilderRecord = { config, seed }
+  __allowance.builders.push(record)
+  return {
+    withAccountNumber: jest.fn(async (accountNumber: number) => {
+      record.accountNumber = accountNumber
+    }),
+    withDefaultStorage: jest.fn(async (storageDir: string) => {
+      record.storageDir = storageDir
+    }),
+    build: jest.fn(async () => {
+      const instance = accountInstance(__allowance.identityPubkey)
+      record.instance = instance
+      await __allowance.onBuild?.(instance, record)
+      return instance
+    }),
+  }
+})
 // The SDK's own default carries a proportional part, so a config that keeps any of it shows here.
 export const defaultConfig = jest.fn(() => ({
   lnurlDomain: 'breez.tips',

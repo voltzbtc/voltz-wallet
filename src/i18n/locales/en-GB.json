@@ -777,7 +777,9 @@
     "gallerySeveral": "This image has more than one code. Crop it to the one you want and try again.",
     "galleryFailed": "This image could not be read. Try another one.",
     "manualTitle": "Type the code",
-    "manualConfirm": "Continue"
+    "manualConfirm": "Continue",
+    "hint": "Scan the Spark address of whoever will charge",
+    "notSpark": "That code isn't a Spark address."
   },
   "convert": {
     "title": "Convert",
@@ -1572,7 +1574,11 @@
     "promptOn": "Confirm it's you to turn on street protection",
     "promptRaise": "Confirm it's you to raise your limit",
     "promptOff": "Confirm it's you to turn off street protection",
-    "promptApply": "Confirm it's you to apply the change"
+    "promptApply": "Confirm it's you to apply the change",
+    "promptAllowance": "Confirm it's you to authorise above your limit",
+    "notAuthorizedFace": "Face ID didn't confirm, so nothing was authorised.",
+    "notAuthorizedFingerprint": "Your fingerprint didn't confirm, so nothing was authorised.",
+    "notAuthorizedBiometric": "Biometrics didn't confirm, so nothing was authorised."
   },
   "decoy": {
     "title": "Decoy PIN",
@@ -1637,5 +1643,220 @@
     "decimal": "Decimal separator",
     "approxSats": "≈ {{amount}} sats",
     "sats": "{{amount}} sats"
+  },
+  "allowance": {
+    "remove": {
+      "active": "This wallet has active authorisations. Removing the wallet from this phone cancels none of them, and whoever you authorised can still charge your balance for charges until you cancel.",
+      "balance": "Your balance for charges has {{amount}}. It stays with your recovery words and comes back when you restore the wallet.",
+      "unchecked": "Couldn't check this wallet's authorisations. Any active one keeps working after you remove it.",
+      "anyway": "Remove anyway",
+      "see": "See authorisations"
+    },
+    "menu": "Authorised charges",
+    "intro": {
+      "body1": "Let someone charge you in digital dollars, up to a limit you choose. You don't confirm each charge, and you can cancel any time.",
+      "body2": "Charges come out of a separate balance, your balance for charges. It's public on the Spark network so whoever you authorise can charge it. Your wallet stays private.",
+      "body3": "When you add dollars to that balance, anyone looking at the network can see they came from your wallet.",
+      "body4": "Charges have no interval. Whoever you authorise can use the whole limit at any time, even all at once.",
+      "ok": "Got it"
+    },
+    "balance": {
+      "title": "Balance for charges",
+      "add": "Add",
+      "moveBack": "Move to wallet",
+      "activity": "Activity",
+      "stale": "Balance not updated",
+      "notRead": "Not read yet",
+      "sats": "Also holds {{sats}} in bitcoin, which charges don't use."
+    },
+    "row": {
+      "limits": "Up to {{total}} in total · until {{date}}",
+      "used": "Used {{used}} of {{total}}",
+      "unlimited": "No limit"
+    },
+    "status": {
+      "active": "Active",
+      "exhausted": "Limit used",
+      "expired": "Expired",
+      "revoked": "Cancelled",
+      "revoking": "Cancelling"
+    },
+    "notice": {
+      "used": "{{name}} used {{amount}} of the limit since you last looked."
+    },
+    "new": "New authorisation",
+    "empty": {
+      "granted": "No authorisations yet."
+    },
+    "list": {
+      "notUpdated": "Not updated. Read {{date}}.",
+      "failed": "Couldn't read your authorisations right now."
+    },
+    "exit": {
+      "granted": "Creating an authorisation and adding to the balance wait until the exit ends. Cancelling still works."
+    },
+    "err": {
+      "retry": "Try again",
+      "exitHeld": "This wallet is in an emergency exit.",
+      "notReady": "Couldn't get your balance for charges ready. Nothing was authorised. Try again.",
+      "clock": "Your phone's clock doesn't match the network's. Set the date and time to automatic and try again.",
+      "notEnabled": "Authorised charges aren't available on the network right now. Cancelling still works.",
+      "offline": "No connection."
+    },
+    "form": {
+      "name": "Name (optional)",
+      "nameHint": "Rent, Gym, Ana",
+      "nameNote": "Only you see it.",
+      "total": "Can charge up to, in total",
+      "perCharge": "Per charge, up to",
+      "until": "Valid until",
+      "title": "New authorisation",
+      "who": "Who will charge",
+      "whoHint": "Spark address, starts with spark1",
+      "paste": "Paste",
+      "scan": "Scan",
+      "perSame": "Same as the total",
+      "change": "Change",
+      "days30": "30 days",
+      "days90": "90 days",
+      "year1": "1 year",
+      "untilDate": "Until {{date}}",
+      "review": "Review",
+      "err": {
+        "notSpark": "That's not a Spark address. Ask whoever will charge for their Spark address.",
+        "invoice": "That's a payment request, not an address. Ask for the Spark address.",
+        "own": "That address is yours.",
+        "voltz": "Voltz never charges this way. Check the address.",
+        "zero": "Enter an amount above zero.",
+        "decimals": "Use up to {{count}} decimal places.",
+        "perAboveTotal": "The per-charge limit can't be more than the total.",
+        "tooLarge": "That amount is too large."
+      }
+    },
+    "review": {
+      "who": "Who charges",
+      "title": "Review authorisation",
+      "from": "Comes out of",
+      "noInterval": "Charges have no interval. {{name}} can use the {{total}} at any time, in charges of up to {{per}} each.",
+      "noIntervalOne": "Charges have no interval. {{name}} can use the {{total}} at any time, even in a single charge.",
+      "topUp": "Add {{amount}} to your balance for charges now",
+      "topUpNote": "Comes from the dollars in your wallet. Your balance for charges has {{balance}} now.",
+      "noDollars": "Your wallet has no dollars to add. The authorisation still works, and charges only go through when there's a balance.",
+      "convert": "Convert",
+      "authorize": "Authorise",
+      "authorizing": "Authorising",
+      "done": "Authorised",
+      "doneBody": "{{name}} can now charge up to {{total}}.",
+      "doneTopUpFailed": "Authorised. The dollars weren't added to your balance for charges. Try adding again.",
+      "doneTopUpUnknown": "Authorised. Checking whether the dollars reached your balance for charges.",
+      "checking": "Checking whether the authorisation was created.",
+      "unconfirmed": "Couldn't confirm the authorisation. Try again; if it already exists, the app will show it.",
+      "alreadyActive": "There's already an active authorisation for this address. To change the limits, cancel it and create another.",
+      "seeIt": "See authorisation",
+      "quota": "You've reached the most active authorisations the network accepts. Cancel one to create another.",
+      "exitHeld": "This wallet is in an emergency exit. Nothing was authorised.",
+      "notNoted": "Couldn't record the authorisation in street protection, so nothing was authorised. Try again.",
+      "refused": "The network refused the authorisation. Nothing was authorised."
+    },
+    "detail": {
+      "used": "Used of the limit",
+      "usedOf": "{{used}} of {{total}}",
+      "usedNote": "Also counts charges that started and didn't finish, so it can be higher than what actually left.",
+      "created": "Created",
+      "status": "Status",
+      "rename": "Rename",
+      "save": "Save",
+      "changeLimits": "To change the limits, cancel this one and create another.",
+      "cancel": "Cancel authorisation",
+      "renameFailed": "Couldn't save the name. Try again."
+    },
+    "cancel": {
+      "title": "Cancel this authorisation?",
+      "body": "{{name}} won't be able to start new charges. A charge already under way can still finish in the next few minutes.",
+      "back": "Back",
+      "waiting": "Cancelling. Waiting for the network to confirm.",
+      "done": "Cancelled. No new charge can start.",
+      "failed": "Not cancelled. The network didn't answer, try again.",
+      "notConfirmed": "The network hasn't confirmed the cancellation yet. Try cancelling again.",
+      "clockAhead": "This authorisation was created while your phone's clock was ahead. Set the date and time to automatic and try again in a minute."
+    },
+    "activity": {
+      "title": "Balance for charges activity",
+      "added": "Added",
+      "movedBack": "Moved to wallet",
+      "out": "Out",
+      "received": "Received",
+      "note": "The network doesn't say who made each charge. See how much each authorisation used in the list.",
+      "empty": "No activity yet.",
+      "mayMiss": "Recent activity may be missing."
+    },
+    "move": {
+      "addTitle": "Add to balance for charges",
+      "addNote": "Comes from the dollars in your wallet. Anyone looking at the network can see it came from your wallet.",
+      "backTitle": "Move to wallet",
+      "backNote": "Goes back to the dollars in your wallet.",
+      "available": "Available {{amount}}",
+      "all": "All",
+      "add": "Add",
+      "back": "Move",
+      "moving": "Moving",
+      "addedDone": "Done. {{amount}} in your balance for charges.",
+      "backDone": "Done. {{amount}} back in your wallet.",
+      "pending": "On its way. Check the balance in a moment.",
+      "unknown": "Couldn't confirm whether the dollars moved. Check both balances before trying again.",
+      "refused": "Not moved. Nothing left.",
+      "exitHeld": "This wallet is in an emergency exit. Nothing was moved."
+    },
+    "tab": {
+      "granted": "You authorised",
+      "received": "Authorised you"
+    },
+    "received": {
+      "limits": "Up to {{per}} at a time · {{remaining}} left",
+      "until": "Valid until {{date}}",
+      "empty": "No one has authorised you yet. To be authorised, send your Spark address.",
+      "showAddress": "Show my address",
+      "inDoubt": "A charge of {{amount}} is being checked. Charging under this authorisation waits until it's done.",
+      "lapsed": "Couldn't confirm the charge of {{amount}}. It may have arrived. Check History before charging again.",
+      "unreadable": "Couldn't read the record of the last charge. Check History before charging again.",
+      "seeHistory": "See History",
+      "startOver": "Start over",
+      "startOverTitle": "Start over?",
+      "startOverBody": "If the last charge arrived, charging again charges once more. Check History first.",
+      "exitHeld": "Charging waits until the exit ends."
+    },
+    "address": {
+      "title": "Your Spark address",
+      "body": "Send this address to whoever will authorise you to charge.",
+      "copy": "Copy",
+      "share": "Share",
+      "copied": "Copied",
+      "failed": "Couldn't show the address right now.",
+      "exitHeld": "The address stays hidden until the exit ends."
+    },
+    "charge": {
+      "received": "Received {{amount}}",
+      "notCharged": "Not charged. The network didn't accept this charge.",
+      "button": "Charge",
+      "title": "Charge {{name}}",
+      "amount": "Amount",
+      "max": "Up to {{max}} on this charge.",
+      "confirm": "Charge {{name}} {{amount}}?",
+      "preparing": "Preparing",
+      "charging": "Charging",
+      "checking": "Checking. The charge was sent and isn't confirmed yet. The app checks on its own.",
+      "lapsed": "Couldn't confirm. The charge may have arrived; History shows whether it did.",
+      "couldNotCover": "The other side's balance didn't cover this charge. Nothing was charged.",
+      "overPer": "Above the per-charge limit, which is {{max}}.",
+      "overTotal": "More than what's left, {{remaining}}.",
+      "invalid": "This authorisation is no longer valid.",
+      "recipient": "This authorisation doesn't allow charging into this wallet.",
+      "notSaved": "Couldn't save the charge's record, so nothing was charged. Try again.",
+      "offline": "No connection. Nothing was charged.",
+      "exitHeld": "This wallet is in an emergency exit. Nothing was charged.",
+      "notEnabled": "Authorised charges aren't available on the network right now. Nothing was charged.",
+      "prepareFailed": "Couldn't prepare the charge. Nothing was charged.",
+      "done": "Done"
+    }
   }
 }

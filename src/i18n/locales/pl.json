@@ -811,7 +811,9 @@
     "gallerySeveral": "Na tym obrazie jest więcej niż jeden kod. Przytnij go do tego, który chcesz, i spróbuj ponownie.",
     "galleryFailed": "Nie udało się odczytać tego obrazu. Spróbuj innego.",
     "manualTitle": "Wpisz kod",
-    "manualConfirm": "Dalej"
+    "manualConfirm": "Dalej",
+    "hint": "Zeskanuj adres Spark osoby, która będzie pobierać środki",
+    "notSpark": "Ten kod nie jest adresem Spark."
   },
   "convert": {
     "title": "Przelicz",
@@ -1608,7 +1610,11 @@
     "promptOn": "Potwierdź, że to ty, aby włączyć ochronę na ulicy",
     "promptRaise": "Potwierdź, że to ty, aby podnieść limit",
     "promptOff": "Potwierdź, że to ty, aby wyłączyć ochronę na ulicy",
-    "promptApply": "Potwierdź, że to ty, aby zastosować zmianę"
+    "promptApply": "Potwierdź, że to ty, aby zastosować zmianę",
+    "promptAllowance": "Potwierdź, że to ty, aby autoryzować ponad limit",
+    "notAuthorizedFace": "Face ID nie potwierdził, więc nic nie zostało autoryzowane.",
+    "notAuthorizedFingerprint": "Odcisk palca nie został potwierdzony, więc nic nie zostało autoryzowane.",
+    "notAuthorizedBiometric": "Biometria nie potwierdziła, więc nic nie zostało autoryzowane."
   },
   "decoy": {
     "title": "PIN-przynęta",
@@ -1673,5 +1679,220 @@
     "decimal": "Separator dziesiętny",
     "approxSats": "≈ {{amount}} sats",
     "sats": "{{amount}} sats"
+  },
+  "allowance": {
+    "remove": {
+      "active": "Ten portfel ma aktywne autoryzacje. Usunięcie portfela z tego telefonu nie anuluje żadnej z nich, a upoważnione osoby nadal mogą pobierać środki z salda na obciążenia, dopóki ich nie anulujesz.",
+      "balance": "Saldo na obciążenia wynosi {{amount}}. Zostaje przy Twoich słowach odzyskiwania i wraca, gdy przywrócisz portfel.",
+      "unchecked": "Nie udało się sprawdzić autoryzacji tego portfela. Jeśli któraś jest aktywna, nadal obowiązuje po usunięciu.",
+      "anyway": "Usuń mimo to",
+      "see": "Zobacz autoryzacje"
+    },
+    "menu": "Autoryzowane obciążenia",
+    "intro": {
+      "body1": "Pozwól komuś pobierać od Ciebie środki w cyfrowych dolarach, do wybranego przez Ciebie limitu. Nie potwierdzasz każdego obciążenia i możesz anulować w każdej chwili.",
+      "body2": "Obciążenia schodzą z osobnego salda, salda na obciążenia. Jest ono publiczne w sieci Spark, aby upoważnione osoby mogły z niego pobierać. Twój portfel pozostaje prywatny.",
+      "body3": "Gdy dodajesz dolary do tego salda, każdy, kto patrzy na sieć, może zobaczyć, że pochodzą z Twojego portfela.",
+      "body4": "Obciążenia nie mają interwału. Upoważniona osoba może wykorzystać cały limit w dowolnym momencie, nawet od razu w całości.",
+      "ok": "Rozumiem"
+    },
+    "balance": {
+      "title": "Saldo na obciążenia",
+      "add": "Dodaj",
+      "moveBack": "Przenieś do portfela",
+      "activity": "Aktywność",
+      "stale": "Saldo nieaktualne",
+      "notRead": "Jeszcze nieodczytane",
+      "sats": "Zawiera też {{sats}} w bitcoinie, których obciążenia nie używają."
+    },
+    "row": {
+      "limits": "Łącznie do {{total}} · ważna do {{date}}",
+      "used": "Wykorzystano {{used}} z {{total}}",
+      "unlimited": "Bez limitu"
+    },
+    "status": {
+      "active": "Aktywna",
+      "exhausted": "Limit wykorzystany",
+      "expired": "Wygasła",
+      "revoked": "Anulowana",
+      "revoking": "Anulowanie"
+    },
+    "notice": {
+      "used": "{{name}}: od Twojego ostatniego sprawdzenia wykorzystano {{amount}} limitu."
+    },
+    "new": "Nowa autoryzacja",
+    "empty": {
+      "granted": "Nie masz jeszcze autoryzacji."
+    },
+    "list": {
+      "notUpdated": "Nieaktualne. Odczytano {{date}}.",
+      "failed": "Nie udało się teraz odczytać Twoich autoryzacji."
+    },
+    "exit": {
+      "granted": "Tworzenie autoryzacji i dodawanie do salda czekają, aż wyjście się skończy. Anulowanie nadal działa."
+    },
+    "err": {
+      "retry": "Spróbuj ponownie",
+      "exitHeld": "Ten portfel ma wyjście awaryjne w toku.",
+      "notReady": "Nie udało się przygotować salda na obciążenia. Nic nie zostało autoryzowane. Spróbuj ponownie.",
+      "clock": "Zegar telefonu nie zgadza się z zegarem sieci. Ustaw automatyczną datę i godzinę i spróbuj ponownie.",
+      "notEnabled": "Autoryzowane obciążenia są teraz niedostępne w sieci. Anulowanie nadal działa.",
+      "offline": "Brak połączenia."
+    },
+    "form": {
+      "name": "Nazwa (opcjonalnie)",
+      "nameHint": "Czynsz, Siłownia, Ana",
+      "nameNote": "Widzisz ją tylko Ty.",
+      "total": "Może pobrać łącznie do",
+      "perCharge": "Na jedno obciążenie do",
+      "until": "Ważna do",
+      "title": "Nowa autoryzacja",
+      "who": "Kto będzie pobierać",
+      "whoHint": "Adres Spark, zaczyna się od spark1",
+      "paste": "Wklej",
+      "scan": "Skanuj",
+      "perSame": "Taki sam jak łączny limit",
+      "change": "Zmień",
+      "days30": "30 dni",
+      "days90": "90 dni",
+      "year1": "1 rok",
+      "untilDate": "Do {{date}}",
+      "review": "Sprawdź",
+      "err": {
+        "notSpark": "To nie jest adres Spark. Poproś osobę, która będzie pobierać środki, o jej adres Spark.",
+        "invoice": "To żądanie płatności, a nie adres. Poproś o adres Spark.",
+        "own": "To Twój adres.",
+        "voltz": "Voltz nigdy nie pobiera środków w ten sposób. Sprawdź adres.",
+        "zero": "Wpisz kwotę większą od zera.",
+        "decimals": "Maksymalna liczba miejsc po przecinku to {{count}}.",
+        "perAboveTotal": "Limit na jedno obciążenie nie może być wyższy niż łączny.",
+        "tooLarge": "Ta kwota jest za duża."
+      }
+    },
+    "review": {
+      "who": "Kto pobiera",
+      "title": "Sprawdź autoryzację",
+      "from": "Schodzi z",
+      "noInterval": "Obciążenia nie mają interwału. {{name}} może wykorzystać {{total}} w dowolnym momencie, w obciążeniach do {{per}} każde.",
+      "noIntervalOne": "Obciążenia nie mają interwału. {{name}} może wykorzystać {{total}} w dowolnym momencie, nawet w jednym obciążeniu.",
+      "topUp": "Dodaj teraz {{amount}} do salda na obciążenia",
+      "topUpNote": "Pochodzi z dolarów w Twoim portfelu. Saldo na obciążenia wynosi teraz {{balance}}.",
+      "noDollars": "W Twoim portfelu nie ma dolarów do dodania. Autoryzacja i tak działa, a obciążenia przechodzą tylko wtedy, gdy jest saldo.",
+      "convert": "Przelicz",
+      "authorize": "Autoryzuj",
+      "authorizing": "Autoryzowanie",
+      "done": "Autoryzowano",
+      "doneBody": "{{name}} może teraz pobrać do {{total}}.",
+      "doneTopUpFailed": "Autoryzowano. Dolary nie zostały dodane do salda na obciążenia. Spróbuj dodać je ponownie.",
+      "doneTopUpUnknown": "Autoryzowano. Trwa sprawdzanie, czy dolary dotarły do salda na obciążenia.",
+      "checking": "Trwa sprawdzanie, czy autoryzacja została utworzona.",
+      "unconfirmed": "Nie udało się potwierdzić autoryzacji. Spróbuj ponownie; jeśli już istnieje, aplikacja ją pokaże.",
+      "alreadyActive": "Dla tego adresu istnieje już aktywna autoryzacja. Aby zmienić limity, anuluj ją i utwórz nową.",
+      "seeIt": "Zobacz autoryzację",
+      "quota": "Masz już tyle aktywnych autoryzacji, ile maksymalnie przyjmuje sieć. Anuluj jedną, aby utworzyć nową.",
+      "exitHeld": "Ten portfel ma wyjście awaryjne w toku. Nic nie zostało autoryzowane.",
+      "notNoted": "Nie udało się zapisać autoryzacji w ochronie na ulicy, więc nic nie zostało autoryzowane. Spróbuj ponownie.",
+      "refused": "Sieć odrzuciła autoryzację. Nic nie zostało autoryzowane."
+    },
+    "detail": {
+      "used": "Wykorzystano z limitu",
+      "usedOf": "{{used}} z {{total}}",
+      "usedNote": "Uwzględnia też obciążenia, które się zaczęły i nie skończyły, więc może być wyższe niż to, co faktycznie wyszło.",
+      "created": "Utworzono",
+      "status": "Stan",
+      "rename": "Zmień nazwę",
+      "save": "Zapisz",
+      "changeLimits": "Aby zmienić limity, anuluj tę autoryzację i utwórz nową.",
+      "cancel": "Anuluj autoryzację",
+      "renameFailed": "Nie udało się zapisać nazwy. Spróbuj ponownie."
+    },
+    "cancel": {
+      "title": "Anulować tę autoryzację?",
+      "body": "{{name}} nie rozpocznie już nowych obciążeń. Obciążenie, które już trwa, nadal może się zakończyć w ciągu najbliższych minut.",
+      "back": "Wstecz",
+      "waiting": "Anulowanie. Oczekiwanie na potwierdzenie sieci.",
+      "done": "Anulowano. Żadne nowe obciążenie nie może się rozpocząć.",
+      "failed": "Nie anulowano. Sieć nie odpowiedziała, spróbuj ponownie.",
+      "notConfirmed": "Sieć jeszcze nie potwierdziła anulowania. Spróbuj anulować ponownie.",
+      "clockAhead": "Ta autoryzacja została utworzona, gdy zegar telefonu się spieszył. Ustaw automatyczną datę i godzinę i spróbuj ponownie za minutę."
+    },
+    "activity": {
+      "title": "Aktywność salda na obciążenia",
+      "added": "Dodano",
+      "movedBack": "Przeniesiono do portfela",
+      "out": "Wychodzące",
+      "received": "Otrzymano",
+      "note": "Sieć nie podaje, kto dokonał którego obciążenia. Ile wykorzystała każda autoryzacja, zobaczysz na liście.",
+      "empty": "Na razie brak aktywności.",
+      "mayMiss": "Może brakować najnowszej aktywności."
+    },
+    "move": {
+      "addTitle": "Dodaj do salda na obciążenia",
+      "addNote": "Pochodzi z dolarów w Twoim portfelu. Każdy, kto patrzy na sieć, może zobaczyć, że pochodzi z Twojego portfela.",
+      "backTitle": "Przenieś do portfela",
+      "backNote": "Wraca do dolarów w Twoim portfelu.",
+      "available": "Dostępne: {{amount}}",
+      "all": "Wszystko",
+      "add": "Dodaj",
+      "back": "Przenieś",
+      "moving": "Przenoszenie",
+      "addedDone": "Gotowe. {{amount}} na saldzie na obciążenia.",
+      "backDone": "Gotowe. {{amount}} z powrotem w portfelu.",
+      "pending": "W drodze. Sprawdź saldo za chwilę.",
+      "unknown": "Nie udało się potwierdzić, czy dolary zostały przeniesione. Sprawdź oba salda, zanim spróbujesz ponownie.",
+      "refused": "Nie przeniesiono. Nic nie wyszło.",
+      "exitHeld": "Ten portfel ma wyjście awaryjne w toku. Nic nie zostało przeniesione."
+    },
+    "tab": {
+      "granted": "Udzielone",
+      "received": "Otrzymane"
+    },
+    "received": {
+      "limits": "Do {{per}} za jednym razem · pozostało {{remaining}}",
+      "until": "Ważna do {{date}}",
+      "empty": "Nikt jeszcze Cię nie upoważnił. Aby otrzymać autoryzację, wyślij swój adres Spark.",
+      "showAddress": "Pokaż mój adres",
+      "inDoubt": "Obciążenie na {{amount}} jest sprawdzane. Pobieranie w ramach tej autoryzacji czeka, aż to się skończy.",
+      "lapsed": "Nie udało się potwierdzić obciążenia na {{amount}}. Mogło dotrzeć. Sprawdź Historię, zanim pobierzesz ponownie.",
+      "unreadable": "Nie udało się odczytać zapisu ostatniego obciążenia. Sprawdź Historię, zanim pobierzesz ponownie.",
+      "seeHistory": "Zobacz Historię",
+      "startOver": "Zacznij od nowa",
+      "startOverTitle": "Zacząć od nowa?",
+      "startOverBody": "Jeśli ostatnie obciążenie dotarło, ponowne pobranie pobierze środki jeszcze raz. Najpierw sprawdź Historię.",
+      "exitHeld": "Pobieranie czeka, aż wyjście się skończy."
+    },
+    "address": {
+      "title": "Twój adres Spark",
+      "body": "Wyślij ten adres osobie, która upoważni Cię do pobierania środków.",
+      "copy": "Kopiuj",
+      "share": "Udostępnij",
+      "copied": "Skopiowano",
+      "failed": "Nie udało się teraz pokazać adresu.",
+      "exitHeld": "Adres pozostaje ukryty, dopóki wyjście się nie skończy."
+    },
+    "charge": {
+      "received": "Otrzymano {{amount}}",
+      "notCharged": "Nie pobrano. Sieć nie przyjęła tego obciążenia.",
+      "button": "Obciąż",
+      "title": "Obciąż {{name}}",
+      "amount": "Kwota",
+      "max": "Do {{max}} w tym obciążeniu.",
+      "confirm": "Obciążyć {{name}} kwotą {{amount}}?",
+      "preparing": "Przygotowywanie",
+      "charging": "Obciążanie",
+      "checking": "Sprawdzanie. Obciążenie zostało wysłane i nie jest jeszcze potwierdzone. Aplikacja sprawdza to sama.",
+      "lapsed": "Nie udało się potwierdzić. Obciążenie mogło dotrzeć; Historia pokaże, czy tak się stało.",
+      "couldNotCover": "Saldo drugiej strony nie pokryło tego obciążenia. Nic nie zostało pobrane.",
+      "overPer": "Powyżej limitu na jedno obciążenie, który wynosi {{max}}.",
+      "overTotal": "Więcej, niż zostało, czyli {{remaining}}.",
+      "invalid": "Ta autoryzacja jest już nieważna.",
+      "recipient": "Ta autoryzacja nie pozwala pobierać środków do tego portfela.",
+      "notSaved": "Nie udało się zapisać danych obciążenia, więc nic nie zostało pobrane. Spróbuj ponownie.",
+      "offline": "Brak połączenia. Nic nie zostało pobrane.",
+      "exitHeld": "Ten portfel ma wyjście awaryjne w toku. Nic nie zostało pobrane.",
+      "notEnabled": "Autoryzowane obciążenia są teraz niedostępne w sieci. Nic nie zostało pobrane.",
+      "prepareFailed": "Nie udało się przygotować obciążenia. Nic nie zostało pobrane.",
+      "done": "Gotowe"
+    }
   }
 }

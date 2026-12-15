@@ -2,6 +2,7 @@
 
 import {
   SparkReconnectBusy,
+  closeAllowanceAccount,
   connectActiveSpark,
   connectSpark,
   disconnectSpark,
@@ -49,6 +50,9 @@ import { forgetTokenPrefs } from './tokenPrefs'
 import { forgetExitPlan, isLivePlan, loadExitPlan, WalletHasLiveExit } from './exitPlan'
 import { forgetPendingSends } from './pendingSends'
 import { forgetBatchInDoubt } from './batchInDoubt'
+import { forgetPullInDoubt } from './pullInDoubt'
+import { forgetAllowanceLegs } from './allowanceLegs'
+import { forgetAllowanceStore } from './allowanceStore'
 import { forgetStoreReview } from './storeReview'
 import { retirePaymentWebhook } from './paymentWebhook'
 import { endChargeMode } from './merchantMode'
@@ -368,7 +372,13 @@ async function activate(id: string): Promise<void> {
   if (!(await hasSeedFor(id))) {
     throw new WalletSeedAbsent(id)
   }
-  await setActiveWallet(id)
+  try {
+    await setActiveWallet(id)
+  } finally {
+    // After the pointer moves, so an opening of the second account that read the wallet before it is
+    // discarded, and one that reads it after refuses the wallet left behind.
+    closeAllowanceAccount()
+  }
   activeWalletListeners.forEach(cb => cb(id))
 }
 
@@ -563,6 +573,15 @@ export async function removeWallet(id: string, fingerprint: string): Promise<voi
   })
   await forgetBatchInDoubt(id).catch((err: unknown) => {
     console.warn(`batch in doubt not cleared on removal: ${(err as Error)?.message ?? String(err)}`)
+  })
+  await forgetPullInDoubt(id).catch((err: unknown) => {
+    console.warn(`charge in doubt not cleared on removal: ${(err as Error)?.message ?? String(err)}`)
+  })
+  await forgetAllowanceLegs(id).catch((err: unknown) => {
+    console.warn(`allowance moves not cleared on removal: ${(err as Error)?.message ?? String(err)}`)
+  })
+  await forgetAllowanceStore(id).catch((err: unknown) => {
+    console.warn(`allowance record not cleared on removal: ${(err as Error)?.message ?? String(err)}`)
   })
   await forgetStoreReview(id).catch((err: unknown) => {
     console.warn(`review ask not cleared on removal: ${(err as Error)?.message ?? String(err)}`)

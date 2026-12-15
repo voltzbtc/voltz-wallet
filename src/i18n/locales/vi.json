@@ -760,7 +760,9 @@
     "gallerySeveral": "Ảnh này có nhiều hơn một mã. Hãy cắt ảnh để chỉ giữ mã bạn cần rồi thử lại.",
     "galleryFailed": "Không thể đọc ảnh này. Hãy thử ảnh khác.",
     "manualTitle": "Nhập mã",
-    "manualConfirm": "Tiếp tục"
+    "manualConfirm": "Tiếp tục",
+    "hint": "Quét địa chỉ Spark của người sẽ thu tiền",
+    "notSpark": "Mã đó không phải là địa chỉ Spark."
   },
   "convert": {
     "title": "Chuyển đổi",
@@ -1554,7 +1556,11 @@
     "promptOn": "Xác nhận là bạn để bật bảo vệ khi ra đường",
     "promptRaise": "Xác nhận là bạn để tăng hạn mức",
     "promptOff": "Xác nhận là bạn để tắt bảo vệ khi ra đường",
-    "promptApply": "Xác nhận là bạn để áp dụng thay đổi"
+    "promptApply": "Xác nhận là bạn để áp dụng thay đổi",
+    "promptAllowance": "Xác nhận là bạn để ủy quyền vượt hạn mức của bạn",
+    "notAuthorizedFace": "Face ID chưa xác nhận, nên chưa có gì được ủy quyền.",
+    "notAuthorizedFingerprint": "Vân tay của bạn chưa được xác nhận, nên chưa có gì được ủy quyền.",
+    "notAuthorizedBiometric": "Sinh trắc học chưa xác nhận, nên chưa có gì được ủy quyền."
   },
   "decoy": {
     "title": "Mã PIN mồi",
@@ -1619,5 +1625,220 @@
     "decimal": "Dấu phân cách thập phân",
     "approxSats": "≈ {{amount}} sats",
     "sats": "{{amount}} sats"
+  },
+  "allowance": {
+    "remove": {
+      "active": "Ví này có các ủy quyền đang hoạt động. Xóa ví khỏi điện thoại này không hủy ủy quyền nào, và người bạn đã ủy quyền vẫn có thể trừ tiền từ số dư dành cho khoản thu cho đến khi bạn hủy.",
+      "balance": "Số dư dành cho khoản thu có {{amount}}. Số dư này đi theo các từ khôi phục của bạn và quay lại khi bạn khôi phục ví.",
+      "unchecked": "Không thể kiểm tra các ủy quyền của ví này. Nếu có ủy quyền nào đang hoạt động, ủy quyền đó vẫn còn hiệu lực sau khi xóa.",
+      "anyway": "Vẫn xóa",
+      "see": "Xem các ủy quyền"
+    },
+    "menu": "Khoản thu được ủy quyền",
+    "intro": {
+      "body1": "Cho phép ai đó thu tiền của bạn bằng đô la kỹ thuật số, tối đa đến hạn mức bạn chọn. Bạn không cần xác nhận từng khoản thu, và có thể hủy bất cứ lúc nào.",
+      "body2": "Các khoản thu được trừ từ một số dư riêng, là số dư dành cho khoản thu của bạn. Số dư này công khai trên mạng Spark để người bạn ủy quyền có thể thu từ đó. Ví của bạn vẫn riêng tư.",
+      "body3": "Khi bạn thêm đô la vào số dư đó, bất kỳ ai xem mạng đều có thể thấy số tiền đến từ ví của bạn.",
+      "body4": "Các khoản thu không có chu kỳ. Người bạn ủy quyền có thể dùng toàn bộ hạn mức bất cứ lúc nào, kể cả dùng hết một lần.",
+      "ok": "Đã hiểu"
+    },
+    "balance": {
+      "title": "Số dư dành cho khoản thu",
+      "add": "Thêm",
+      "moveBack": "Chuyển về ví",
+      "activity": "Hoạt động",
+      "stale": "Số dư chưa được cập nhật",
+      "notRead": "Chưa đọc được",
+      "sats": "Còn có {{sats}} bằng bitcoin, khoản này không dùng cho các khoản thu."
+    },
+    "row": {
+      "limits": "Tổng cộng tối đa {{total}} · đến {{date}}",
+      "used": "Đã dùng {{used}} trên {{total}}",
+      "unlimited": "Không giới hạn"
+    },
+    "status": {
+      "active": "Đang hoạt động",
+      "exhausted": "Đã dùng hết hạn mức",
+      "expired": "Đã hết hạn",
+      "revoked": "Đã hủy",
+      "revoking": "Đang hủy"
+    },
+    "notice": {
+      "used": "{{name}} đã dùng {{amount}} của hạn mức kể từ lần cuối bạn xem."
+    },
+    "new": "Ủy quyền mới",
+    "empty": {
+      "granted": "Chưa có ủy quyền nào."
+    },
+    "list": {
+      "notUpdated": "Chưa cập nhật. Đọc lúc {{date}}.",
+      "failed": "Lúc này chưa đọc được các ủy quyền của bạn."
+    },
+    "exit": {
+      "granted": "Việc tạo ủy quyền và thêm vào số dư phải chờ đến khi lối thoát hoàn tất. Vẫn có thể hủy."
+    },
+    "err": {
+      "retry": "Thử lại",
+      "exitHeld": "Ví này đang trong lối thoát khẩn cấp.",
+      "notReady": "Không thể chuẩn bị số dư dành cho khoản thu của bạn. Chưa có gì được ủy quyền. Hãy thử lại.",
+      "clock": "Đồng hồ điện thoại của bạn không khớp với mạng. Hãy đặt ngày và giờ ở chế độ tự động rồi thử lại.",
+      "notEnabled": "Khoản thu được ủy quyền hiện chưa khả dụng trên mạng. Vẫn có thể hủy.",
+      "offline": "Không có kết nối."
+    },
+    "form": {
+      "name": "Tên (không bắt buộc)",
+      "nameHint": "Tiền thuê nhà, Phòng gym, Lan",
+      "nameNote": "Chỉ bạn nhìn thấy.",
+      "total": "Tổng số có thể thu, tối đa",
+      "perCharge": "Mỗi khoản thu, tối đa",
+      "until": "Có hiệu lực đến",
+      "title": "Ủy quyền mới",
+      "who": "Ai sẽ thu tiền",
+      "whoHint": "Địa chỉ Spark, bắt đầu bằng spark1",
+      "paste": "Dán",
+      "scan": "Quét",
+      "perSame": "Bằng tổng số",
+      "change": "Thay đổi",
+      "days30": "30 ngày",
+      "days90": "90 ngày",
+      "year1": "1 năm",
+      "untilDate": "Đến {{date}}",
+      "review": "Xem lại",
+      "err": {
+        "notSpark": "Đó không phải là địa chỉ Spark. Hãy hỏi người sẽ thu tiền địa chỉ Spark của họ.",
+        "invoice": "Đó là yêu cầu thanh toán, không phải địa chỉ. Hãy hỏi địa chỉ Spark.",
+        "own": "Địa chỉ đó là của bạn.",
+        "voltz": "Voltz không bao giờ thu tiền theo cách này. Hãy kiểm tra địa chỉ.",
+        "zero": "Nhập số tiền lớn hơn không.",
+        "decimals": "Dùng tối đa {{count}} chữ số thập phân.",
+        "perAboveTotal": "Hạn mức cho mỗi khoản thu không thể lớn hơn tổng số.",
+        "tooLarge": "Số tiền đó quá lớn."
+      }
+    },
+    "review": {
+      "who": "Người thu tiền",
+      "title": "Xem lại ủy quyền",
+      "from": "Trừ từ",
+      "noInterval": "Các khoản thu không có chu kỳ. {{name}} có thể dùng {{total}} bất cứ lúc nào, mỗi khoản thu tối đa {{per}}.",
+      "noIntervalOne": "Các khoản thu không có chu kỳ. {{name}} có thể dùng {{total}} bất cứ lúc nào, kể cả chỉ trong một khoản thu.",
+      "topUp": "Thêm {{amount}} vào số dư dành cho khoản thu ngay bây giờ",
+      "topUpNote": "Lấy từ số đô la trong ví của bạn. Số dư dành cho khoản thu của bạn hiện có {{balance}}.",
+      "noDollars": "Ví của bạn không có đô la để thêm. Ủy quyền vẫn có hiệu lực, và các khoản thu chỉ thành công khi có số dư.",
+      "convert": "Chuyển đổi",
+      "authorize": "Ủy quyền",
+      "authorizing": "Đang ủy quyền",
+      "done": "Đã ủy quyền",
+      "doneBody": "Giờ {{name}} có thể thu tối đa {{total}}.",
+      "doneTopUpFailed": "Đã ủy quyền. Số đô la chưa được thêm vào số dư dành cho khoản thu của bạn. Hãy thử thêm lại.",
+      "doneTopUpUnknown": "Đã ủy quyền. Đang kiểm tra xem số đô la đã vào số dư dành cho khoản thu của bạn chưa.",
+      "checking": "Đang kiểm tra xem ủy quyền đã được tạo chưa.",
+      "unconfirmed": "Không thể xác nhận ủy quyền. Hãy thử lại; nếu ủy quyền đã tồn tại, ứng dụng sẽ hiển thị nó.",
+      "alreadyActive": "Địa chỉ này đã có một ủy quyền đang hoạt động. Để thay đổi hạn mức, hãy hủy ủy quyền đó và tạo ủy quyền khác.",
+      "seeIt": "Xem ủy quyền",
+      "quota": "Bạn đã đạt số ủy quyền đang hoạt động tối đa mà mạng chấp nhận. Hãy hủy một ủy quyền để tạo ủy quyền khác.",
+      "exitHeld": "Ví này đang trong lối thoát khẩn cấp. Chưa có gì được ủy quyền.",
+      "notNoted": "Không thể ghi nhận ủy quyền trong Bảo vệ khi ra đường, nên chưa có gì được ủy quyền. Hãy thử lại.",
+      "refused": "Mạng đã từ chối ủy quyền. Chưa có gì được ủy quyền."
+    },
+    "detail": {
+      "used": "Đã dùng của hạn mức",
+      "usedOf": "{{used}} trên {{total}}",
+      "usedNote": "Bao gồm cả các khoản thu đã bắt đầu nhưng chưa hoàn tất, nên có thể cao hơn số tiền thực sự đã ra.",
+      "created": "Ngày tạo",
+      "status": "Trạng thái",
+      "rename": "Đổi tên",
+      "save": "Lưu",
+      "changeLimits": "Để thay đổi hạn mức, hãy hủy ủy quyền này và tạo ủy quyền khác.",
+      "cancel": "Hủy ủy quyền",
+      "renameFailed": "Không thể lưu tên. Hãy thử lại."
+    },
+    "cancel": {
+      "title": "Hủy ủy quyền này?",
+      "body": "{{name}} sẽ không thể bắt đầu khoản thu mới. Khoản thu đang diễn ra vẫn có thể hoàn tất trong vài phút tới.",
+      "back": "Quay lại",
+      "waiting": "Đang hủy. Đang chờ mạng xác nhận.",
+      "done": "Đã hủy. Không khoản thu mới nào có thể bắt đầu.",
+      "failed": "Chưa hủy. Mạng không phản hồi, hãy thử lại.",
+      "notConfirmed": "Mạng chưa xác nhận việc hủy. Hãy thử hủy lại.",
+      "clockAhead": "Ủy quyền này được tạo khi đồng hồ điện thoại của bạn chạy nhanh. Hãy đặt ngày và giờ ở chế độ tự động rồi thử lại sau một phút."
+    },
+    "activity": {
+      "title": "Hoạt động của số dư dành cho khoản thu",
+      "added": "Đã thêm",
+      "movedBack": "Đã chuyển về ví",
+      "out": "Số ra",
+      "received": "Đã nhận",
+      "note": "Mạng không cho biết ai đã thực hiện từng khoản thu. Xem mỗi ủy quyền đã dùng bao nhiêu trong danh sách.",
+      "empty": "Chưa có hoạt động nào.",
+      "mayMiss": "Có thể thiếu hoạt động gần đây."
+    },
+    "move": {
+      "addTitle": "Thêm vào số dư dành cho khoản thu",
+      "addNote": "Lấy từ số đô la trong ví của bạn. Bất kỳ ai xem mạng đều có thể thấy số tiền đến từ ví của bạn.",
+      "backTitle": "Chuyển về ví",
+      "backNote": "Quay về số đô la trong ví của bạn.",
+      "available": "Khả dụng {{amount}}",
+      "all": "Tất cả",
+      "add": "Thêm",
+      "back": "Chuyển",
+      "moving": "Đang chuyển",
+      "addedDone": "Xong. {{amount}} trong số dư dành cho khoản thu của bạn.",
+      "backDone": "Xong. {{amount}} đã về ví của bạn.",
+      "pending": "Đang trên đường. Hãy kiểm tra số dư sau giây lát.",
+      "unknown": "Không thể xác nhận số đô la đã được chuyển hay chưa. Hãy kiểm tra cả hai số dư trước khi thử lại.",
+      "refused": "Chưa chuyển. Không có gì đi ra.",
+      "exitHeld": "Ví này đang trong lối thoát khẩn cấp. Chưa có gì được chuyển."
+    },
+    "tab": {
+      "granted": "Bạn đã ủy quyền",
+      "received": "Đã ủy quyền cho bạn"
+    },
+    "received": {
+      "limits": "Tối đa {{per}} mỗi lần · còn lại {{remaining}}",
+      "until": "Có hiệu lực đến {{date}}",
+      "empty": "Chưa có ai ủy quyền cho bạn. Để được ủy quyền, hãy gửi địa chỉ Spark của bạn.",
+      "showAddress": "Hiện địa chỉ của tôi",
+      "inDoubt": "Một khoản thu {{amount}} đang được kiểm tra. Việc thu tiền theo ủy quyền này phải chờ đến khi kiểm tra xong.",
+      "lapsed": "Không thể xác nhận khoản thu {{amount}}. Có thể khoản tiền đã đến. Hãy kiểm tra Lịch sử trước khi thu lại.",
+      "unreadable": "Không thể đọc bản ghi của khoản thu gần nhất. Hãy kiểm tra Lịch sử trước khi thu lại.",
+      "seeHistory": "Xem Lịch sử",
+      "startOver": "Bắt đầu lại",
+      "startOverTitle": "Bắt đầu lại?",
+      "startOverBody": "Nếu khoản thu gần nhất đã đến, thu lại sẽ thu thêm một lần nữa. Hãy kiểm tra Lịch sử trước.",
+      "exitHeld": "Việc thu tiền phải chờ đến khi lối thoát hoàn tất."
+    },
+    "address": {
+      "title": "Địa chỉ Spark của bạn",
+      "body": "Gửi địa chỉ này cho người sẽ ủy quyền cho bạn thu tiền.",
+      "copy": "Sao chép",
+      "share": "Chia sẻ",
+      "copied": "Đã sao chép",
+      "failed": "Lúc này chưa hiển thị được địa chỉ.",
+      "exitHeld": "Địa chỉ được ẩn cho đến khi lối thoát hoàn tất."
+    },
+    "charge": {
+      "received": "Đã nhận {{amount}}",
+      "notCharged": "Không thu được tiền. Mạng không chấp nhận khoản thu này.",
+      "button": "Thu tiền",
+      "title": "Thu tiền từ {{name}}",
+      "amount": "Số tiền",
+      "max": "Tối đa {{max}} cho khoản thu này.",
+      "confirm": "Thu {{amount}} từ {{name}}?",
+      "preparing": "Đang chuẩn bị",
+      "charging": "Đang thu tiền",
+      "checking": "Đang kiểm tra. Khoản thu đã được gửi và chưa được xác nhận. Ứng dụng tự kiểm tra.",
+      "lapsed": "Không thể xác nhận. Khoản thu có thể đã đến; Lịch sử sẽ cho biết điều đó.",
+      "couldNotCover": "Số dư của bên kia không trang trải được khoản thu này. Không có khoản nào được thu.",
+      "overPer": "Vượt quá hạn mức mỗi khoản thu, là {{max}}.",
+      "overTotal": "Nhiều hơn số còn lại, là {{remaining}}.",
+      "invalid": "Ủy quyền này không còn hiệu lực.",
+      "recipient": "Ủy quyền này không cho phép thu tiền vào ví này.",
+      "notSaved": "Không thể lưu bản ghi của khoản thu, nên không có khoản nào được thu. Hãy thử lại.",
+      "offline": "Không có kết nối. Không có khoản nào được thu.",
+      "exitHeld": "Ví này đang trong lối thoát khẩn cấp. Không có khoản nào được thu.",
+      "notEnabled": "Khoản thu được ủy quyền hiện chưa khả dụng trên mạng. Không có khoản nào được thu.",
+      "prepareFailed": "Không thể chuẩn bị khoản thu. Không có khoản nào được thu.",
+      "done": "Xong"
+    }
   }
 }

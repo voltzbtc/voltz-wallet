@@ -41,6 +41,7 @@ import { Sheet } from '../components/Sheet'
 import { MenuRow } from '../components/MenuRow'
 import { decoyRemovalNote } from '../wallet/decoyRemoval'
 import { makeStyles, useColors } from '../hooks/useTheme'
+import { useAllowanceRemovalWarning } from '../hooks/useAllowanceRemovalWarning'
 
 // What a photo that did not arrive says, in the words each one needs.
 type PhotoIssue = Extract<WalletPhoto['kind'], 'denied' | 'unavailable' | 'failed'>
@@ -71,6 +72,7 @@ export function EditWalletScreen(): React.JSX.Element {
   // How many wallets the list holds, for what a removal does to the decoy PIN.
   const [walletCount, setWalletCount] = useState(0)
   const [asking, setAsking] = useState<ConfirmRequest | null>(null)
+  const askRemoval = useAllowanceRemovalWarning(setAsking, () => navigation.navigate('Allowances'))
   const [choosingSource, setChoosingSource] = useState(false)
   // The row picked in the sheet, acted on once the sheet has left the screen. Remove waits too,
   // since the panel would otherwise lose its row and shrink while it slides out.
@@ -309,7 +311,8 @@ export function EditWalletScreen(): React.JSX.Element {
   // Warned before confirming, since removing deletes the seed from the device. Where Voltz may hold
   // something for the wallet, the same question offers to delete that first; the deletion screen then
   // removes the wallet once Voltz holds the request, since removing it before would drop the record
-  // this device follows the request with.
+  // this device follows the request with. The allowances warning comes before the question, on this
+  // path and the deletion's alike.
   async function remove() {
     const id = walletId
     if (!id) {
@@ -331,7 +334,7 @@ export function EditWalletScreen(): React.JSX.Element {
     const decoy = await decoyRemovalNote(id, walletCount)
     const warning = decoy ?? ((await isUnconfirmed(id)) ? 'backup.removeUnconfirmed' : 'editWallet.removeWarning')
     const passkey = await passkeyRemovalNote(id)
-    setAsking({
+    await askRemoval(id, {
       title: t('editWallet.removeTitle'),
       body: passkey ? `${t(warning)}\n\n${t(passkey)}` : t(warning),
       confirm: t('editWallet.remove'),

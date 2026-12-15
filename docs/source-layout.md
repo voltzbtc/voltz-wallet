@@ -26,6 +26,15 @@ src/
     batchInDoubt.ts     the record of a batch whose outcome is unknown, one file per wallet, its only writer
     merchant.ts merchantMode.ts   charge mode: the keypad's amount, the charge and which receive pays it,
                         and the mode's one file, its only writer, with the boot's rule for opening into it
+    allowance.ts        authorized charges: the switch, the form, the states and the words, free of the SDK
+    allowanceFormat.ts  a USDB amount as the charges screens write it, and an authorization as a navigation param
+    allowanceIdentity.ts  the keys of the wallet's accounts 1 and 2, derived from its words, the one proof of which opened
+    allowanceLegs.ts    the Adds to the balance for charges, one file per wallet, `sparkAddToAllowance` its only writer
+                        and `streetHistory` its only reader
+    allowanceRead.ts    what a read of the charges screens does when the wallet is not connected or synced yet
+    allowanceRemoval.ts whether a removal asks, and the warning it shows, from account 2 and the device's record
+    allowanceStore.ts   what the device keeps for the charges screens, one file per wallet, its only writer and remover
+    pullInDoubt.ts      the record of a charge whose outcome is unknown, one file per wallet, its only writer
     lnaddress.ts        lightning address rules (LUD-16)
     lnurlAuth.ts        a site's sign-in (LUD-04): the action's verb, the xn-- warning, and the device's read of a sign-in code
     bip353.ts           the DNSSEC bridge's one reader: a name's record over DNS-over-HTTPS, proved by native/dnssec

@@ -39,7 +39,13 @@ import {
   removeWalletEntry,
 } from '../src/wallet/walletRegistry'
 import { fingerprintFromMnemonic, fingerprintFromMnemonicAsync } from '../src/wallet/fingerprint'
-import { connectActiveSpark, disconnectSpark, sparkConnectedIdentity, sparkWebhookSession } from '../src/wallet/spark'
+import {
+  closeAllowanceAccount,
+  connectActiveSpark,
+  disconnectSpark,
+  sparkConnectedIdentity,
+  sparkWebhookSession,
+} from '../src/wallet/spark'
 
 // Adding and switching only repoint the registry and leave Home to connect on focus, while removing
 // the active wallet tears the live Spark engine down first so a deleted wallet is never in use.
@@ -73,6 +79,7 @@ jest.mock('../src/wallet/fingerprint', () => ({
 }))
 jest.mock('../src/wallet/spark', () => ({
   disconnectSpark: jest.fn(async () => undefined),
+  closeAllowanceAccount: jest.fn(async () => undefined),
   connectActiveSpark: jest.fn(async () => undefined),
   sparkConnectedIdentity: jest.fn(async () => {
     throw new Error('spark not connected')
@@ -231,6 +238,37 @@ describe('switchWalletAndConnect', () => {
     // Order is the assertion that matters: connectActiveSpark reads the active id, so connecting
     // before the switch would reconnect the wallet being left behind.
     expect(order).toEqual(['switch', 'connect'])
+  })
+})
+
+// The second account belongs to the wallet it was opened for, so every path that moves the pointer
+// closes it, after the move, so an opening that read the wallet before is discarded.
+describe('the second account on a switch', () => {
+  test.each([
+    ['switchWalletWithoutReconnecting', () => switchWalletWithoutReconnecting('w_2')],
+    ['switchWalletAndConnect', () => switchWalletAndConnect('w_2')],
+    ['addAndActivateWallet', () => addAndActivateWallet(MNEMONIC)],
+  ])('%s closes it once the pointer moved', async (_name, run) => {
+    const order: string[] = []
+    jest.mocked(setActiveWallet).mockImplementation(async id => {
+      order.push(`set ${id}`)
+    })
+    jest.mocked(closeAllowanceAccount).mockImplementation(async () => {
+      order.push('close')
+    })
+
+    await run()
+
+    expect(order[0]).toMatch(/^set /)
+    expect(order.slice(1)).toEqual(['close'])
+  })
+
+  test('a pointer write that fails still closes it', async () => {
+    jest.mocked(setActiveWallet).mockRejectedValueOnce(new Error('disk'))
+
+    await expect(switchWalletWithoutReconnecting('w_2')).rejects.toThrow('disk')
+
+    expect(closeAllowanceAccount).toHaveBeenCalledTimes(1)
   })
 })
 

@@ -777,7 +777,9 @@
     "gallerySeveral": "Bu görselde birden fazla kod var. İstediğiniz kodu bırakacak şekilde kırpıp tekrar deneyin.",
     "galleryFailed": "Bu görsel okunamadı. Başka bir görsel deneyin.",
     "manualTitle": "Kodu yazın",
-    "manualConfirm": "Devam et"
+    "manualConfirm": "Devam et",
+    "hint": "Tahsilat yapacak kişinin Spark adresini tarayın",
+    "notSpark": "Bu kod bir Spark adresi değil."
   },
   "convert": {
     "title": "Dönüştür",
@@ -1572,7 +1574,11 @@
     "promptOn": "Sokak korumasını açmak için siz olduğunuzu doğrulayın",
     "promptRaise": "Limitinizi yükseltmek için siz olduğunuzu doğrulayın",
     "promptOff": "Sokak korumasını kapatmak için siz olduğunuzu doğrulayın",
-    "promptApply": "Değişikliği uygulamak için siz olduğunuzu doğrulayın"
+    "promptApply": "Değişikliği uygulamak için siz olduğunuzu doğrulayın",
+    "promptAllowance": "Limitinizin üzerinde yetki vermek için siz olduğunuzu doğrulayın",
+    "notAuthorizedFace": "Face ID doğrulamadı, bu yüzden hiçbir yetki verilmedi.",
+    "notAuthorizedFingerprint": "Parmak iziniz doğrulanmadı, bu yüzden hiçbir yetki verilmedi.",
+    "notAuthorizedBiometric": "Biyometri doğrulamadı, bu yüzden hiçbir yetki verilmedi."
   },
   "decoy": {
     "title": "Sahte PIN",
@@ -1637,5 +1643,220 @@
     "decimal": "Ondalık ayırıcı",
     "approxSats": "≈ {{amount}} sats",
     "sats": "{{amount}} sats"
+  },
+  "allowance": {
+    "remove": {
+      "active": "Bu cüzdanın etkin yetkilendirmeleri var. Cüzdanı bu telefondan kaldırmak hiçbirini iptal etmez ve yetki verdiğiniz kişiler siz iptal edene kadar tahsilat bakiyesinden tahsilat yapmaya devam edebilir.",
+      "balance": "Tahsilat bakiyesinde {{amount}} var. Kurtarma kelimelerinizle birlikte kalır ve cüzdanı geri yüklediğinizde geri gelir.",
+      "unchecked": "Bu cüzdanın yetkilendirmeleri kontrol edilemedi. Etkin olan varsa, kaldırdıktan sonra da geçerli olmaya devam eder.",
+      "anyway": "Yine de kaldır",
+      "see": "Yetkilendirmeleri gör"
+    },
+    "menu": "Yetkilendirilmiş tahsilatlar",
+    "intro": {
+      "body1": "Birinin sizden dijital dolar ile, seçtiğiniz bir limite kadar tahsilat yapmasına izin verin. Her tahsilatı onaylamazsınız ve istediğiniz zaman iptal edebilirsiniz.",
+      "body2": "Tahsilatlar ayrı bir bakiyeden, tahsilat bakiyenizden çıkar. Yetki verdiğiniz kişi tahsilat yapabilsin diye bu bakiye Spark ağında herkese açıktır. Cüzdanınız gizli kalır.",
+      "body3": "Bu bakiyeye dolar eklediğinizde, ağa bakan herkes bunun cüzdanınızdan geldiğini görebilir.",
+      "body4": "Tahsilatların bir aralığı yoktur. Yetki verdiğiniz kişi limitin tamamını herhangi bir anda, hatta tek seferde kullanabilir.",
+      "ok": "Anladım"
+    },
+    "balance": {
+      "title": "Tahsilat bakiyesi",
+      "add": "Ekle",
+      "moveBack": "Cüzdana aktar",
+      "activity": "Hareketler",
+      "stale": "Bakiye güncel değil",
+      "notRead": "Henüz okunmadı",
+      "sats": "Ayrıca bitcoin olarak {{sats}} var, tahsilatlar bunu kullanmaz."
+    },
+    "row": {
+      "limits": "Toplam en fazla {{total}} · {{date}} tarihine kadar",
+      "used": "{{total}} içinden {{used}} kullanıldı",
+      "unlimited": "Limitsiz"
+    },
+    "status": {
+      "active": "Etkin",
+      "exhausted": "Limit doldu",
+      "expired": "Süresi doldu",
+      "revoked": "İptal edildi",
+      "revoking": "İptal ediliyor"
+    },
+    "notice": {
+      "used": "{{name}}, son baktığınızdan beri limitin {{amount}} kadarını kullandı."
+    },
+    "new": "Yeni yetkilendirme",
+    "empty": {
+      "granted": "Henüz yetkilendirme yok."
+    },
+    "list": {
+      "notUpdated": "Güncel değil. Son okuma {{date}}.",
+      "failed": "Yetkilendirmeleriniz şu anda okunamadı."
+    },
+    "exit": {
+      "granted": "Yetkilendirme oluşturmak ve bakiyeye eklemek, çıkış bitene kadar bekler. İptal etmek çalışmaya devam eder."
+    },
+    "err": {
+      "retry": "Tekrar dene",
+      "exitHeld": "Bu cüzdanda süren bir acil çıkış var.",
+      "notReady": "Tahsilat bakiyeniz hazırlanamadı. Hiçbir yetki verilmedi. Tekrar deneyin.",
+      "clock": "Telefonunuzun saati ağın saatiyle uyuşmuyor. Tarih ve saati otomatik yapın ve tekrar deneyin.",
+      "notEnabled": "Yetkilendirilmiş tahsilatlar şu anda ağda kullanılamıyor. İptal etmek çalışmaya devam eder.",
+      "offline": "Bağlantı yok."
+    },
+    "form": {
+      "name": "Ad (isteğe bağlı)",
+      "nameHint": "Kira, Spor salonu, Ayşe",
+      "nameNote": "Bunu yalnızca siz görürsünüz.",
+      "total": "Toplamda en fazla tahsil edebilir",
+      "perCharge": "Tahsilat başına en fazla",
+      "until": "Geçerlilik sonu",
+      "title": "Yeni yetkilendirme",
+      "who": "Kim tahsil edecek",
+      "whoHint": "Spark adresi, spark1 ile başlar",
+      "paste": "Yapıştır",
+      "scan": "Tara",
+      "perSame": "Toplamla aynı",
+      "change": "Değiştir",
+      "days30": "30 gün",
+      "days90": "90 gün",
+      "year1": "1 yıl",
+      "untilDate": "{{date}} tarihine kadar",
+      "review": "İncele",
+      "err": {
+        "notSpark": "Bu bir Spark adresi değil. Tahsilat yapacak kişiden Spark adresini isteyin.",
+        "invoice": "Bu bir adres değil, ödeme talebi. Spark adresini isteyin.",
+        "own": "Bu adres sizin.",
+        "voltz": "Voltz asla bu yolla tahsilat yapmaz. Adresi kontrol edin.",
+        "zero": "Sıfırdan büyük bir tutar girin.",
+        "decimals": "En fazla {{count}} ondalık basamak kullanın.",
+        "perAboveTotal": "Tahsilat başına limit toplamdan fazla olamaz.",
+        "tooLarge": "Bu tutar çok büyük."
+      }
+    },
+    "review": {
+      "who": "Kim tahsil ediyor",
+      "title": "Yetkilendirmeyi incele",
+      "from": "Kaynak",
+      "noInterval": "Tahsilatların bir aralığı yoktur. {{name}}, {{total}} tutarını herhangi bir anda, her biri en fazla {{per}} olan tahsilatlarla kullanabilir.",
+      "noIntervalOne": "Tahsilatların bir aralığı yoktur. {{name}}, {{total}} tutarını herhangi bir anda, hatta tek bir tahsilatla kullanabilir.",
+      "topUp": "Tahsilat bakiyenize şimdi {{amount}} ekleyin",
+      "topUpNote": "Cüzdanınızdaki dolardan gelir. Tahsilat bakiyenizde şu anda {{balance}} var.",
+      "noDollars": "Cüzdanınızda eklenecek dolar yok. Yetkilendirme yine de geçerli olur ve tahsilatlar yalnızca bakiye olduğunda gerçekleşir.",
+      "convert": "Dönüştür",
+      "authorize": "Yetki ver",
+      "authorizing": "Yetki veriliyor",
+      "done": "Yetki verildi",
+      "doneBody": "{{name}} artık en fazla {{total}} tahsil edebilir.",
+      "doneTopUpFailed": "Yetki verildi. Dolar tahsilat bakiyenize eklenmedi. Yeniden eklemeyi deneyin.",
+      "doneTopUpUnknown": "Yetki verildi. Doların tahsilat bakiyenize ulaşıp ulaşmadığı kontrol ediliyor.",
+      "checking": "Yetkilendirmenin oluşturulup oluşturulmadığı kontrol ediliyor.",
+      "unconfirmed": "Yetkilendirme doğrulanamadı. Tekrar deneyin; zaten varsa uygulama onu gösterir.",
+      "alreadyActive": "Bu adres için zaten etkin bir yetkilendirme var. Limitleri değiştirmek için onu iptal edip yenisini oluşturun.",
+      "seeIt": "Yetkilendirmeyi gör",
+      "quota": "Ağın kabul ettiği en fazla etkin yetkilendirme sayısına ulaştınız. Yenisini oluşturmak için birini iptal edin.",
+      "exitHeld": "Bu cüzdanda süren bir acil çıkış var. Hiçbir yetki verilmedi.",
+      "notNoted": "Yetkilendirme sokak korumasına kaydedilemedi, bu yüzden hiçbir yetki verilmedi. Tekrar deneyin.",
+      "refused": "Ağ yetkilendirmeyi reddetti. Hiçbir yetki verilmedi."
+    },
+    "detail": {
+      "used": "Limitten kullanılan",
+      "usedOf": "{{total}} içinden {{used}}",
+      "usedNote": "Başlayıp bitmeyen tahsilatları da sayar, bu yüzden gerçekten çıkandan fazla olabilir.",
+      "created": "Oluşturulma",
+      "status": "Durum",
+      "rename": "Yeniden adlandır",
+      "save": "Kaydet",
+      "changeLimits": "Limitleri değiştirmek için bunu iptal edip yenisini oluşturun.",
+      "cancel": "Yetkilendirmeyi iptal et",
+      "renameFailed": "Ad kaydedilemedi. Tekrar deneyin."
+    },
+    "cancel": {
+      "title": "Bu yetkilendirme iptal edilsin mi?",
+      "body": "{{name}} yeni tahsilat başlatamayacak. Zaten sürmekte olan bir tahsilat önümüzdeki birkaç dakika içinde yine de tamamlanabilir.",
+      "back": "Geri",
+      "waiting": "İptal ediliyor. Ağın onaylaması bekleniyor.",
+      "done": "İptal edildi. Yeni bir tahsilat başlayamaz.",
+      "failed": "İptal edilmedi. Ağ yanıt vermedi, tekrar deneyin.",
+      "notConfirmed": "Ağ iptali henüz onaylamadı. Yeniden iptal etmeyi deneyin.",
+      "clockAhead": "Bu yetkilendirme telefonunuzun saati ileriyken oluşturuldu. Tarih ve saati otomatik yapın ve bir dakika sonra tekrar deneyin."
+    },
+    "activity": {
+      "title": "Tahsilat bakiyesi hareketleri",
+      "added": "Eklendi",
+      "movedBack": "Cüzdana aktarıldı",
+      "out": "Çıkan",
+      "received": "Alındı",
+      "note": "Ağ her tahsilatı kimin yaptığını söylemez. Her yetkilendirmenin ne kadar kullandığını listede görün.",
+      "empty": "Henüz hareket yok.",
+      "mayMiss": "Son hareketler eksik olabilir."
+    },
+    "move": {
+      "addTitle": "Tahsilat bakiyesine ekle",
+      "addNote": "Cüzdanınızdaki dolardan gelir. Ağa bakan herkes bunun cüzdanınızdan geldiğini görebilir.",
+      "backTitle": "Cüzdana aktar",
+      "backNote": "Cüzdanınızdaki dolara geri döner.",
+      "available": "Kullanılabilir {{amount}}",
+      "all": "Tümü",
+      "add": "Ekle",
+      "back": "Aktar",
+      "moving": "Aktarılıyor",
+      "addedDone": "Tamam. {{amount}} tahsilat bakiyenizde.",
+      "backDone": "Tamam. {{amount}} cüzdanınıza geri döndü.",
+      "pending": "Yolda. Birazdan bakiyeyi kontrol edin.",
+      "unknown": "Doların aktarılıp aktarılmadığı doğrulanamadı. Tekrar denemeden önce iki bakiyeyi de kontrol edin.",
+      "refused": "Aktarılmadı. Hiçbir şey çıkmadı.",
+      "exitHeld": "Bu cüzdanda süren bir acil çıkış var. Hiçbir şey aktarılmadı."
+    },
+    "tab": {
+      "granted": "Yetki verdikleriniz",
+      "received": "Size yetki verenler"
+    },
+    "received": {
+      "limits": "Seferde en fazla {{per}} · kalan {{remaining}}",
+      "until": "{{date}} tarihine kadar geçerli",
+      "empty": "Henüz kimse size yetki vermedi. Yetki almak için Spark adresinizi gönderin.",
+      "showAddress": "Adresimi göster",
+      "inDoubt": "{{amount}} tutarındaki bir tahsilat kontrol ediliyor. Bu yetkilendirmeyle tahsilat, kontrol bitene kadar bekler.",
+      "lapsed": "{{amount}} tutarındaki tahsilat doğrulanamadı. Ulaşmış olabilir. Yeniden tahsilat yapmadan önce Geçmiş'i kontrol edin.",
+      "unreadable": "Son tahsilatın kaydı okunamadı. Yeniden tahsilat yapmadan önce Geçmiş'i kontrol edin.",
+      "seeHistory": "Geçmiş'i gör",
+      "startOver": "Baştan başla",
+      "startOverTitle": "Baştan başlansın mı?",
+      "startOverBody": "Son tahsilat ulaştıysa, yeniden tahsilat yapmak bir kez daha tahsil eder. Önce Geçmiş'i kontrol edin.",
+      "exitHeld": "Tahsilat, çıkış bitene kadar bekler."
+    },
+    "address": {
+      "title": "Spark adresiniz",
+      "body": "Bu adresi size tahsilat yetkisi verecek kişiye gönderin.",
+      "copy": "Kopyala",
+      "share": "Paylaş",
+      "copied": "Kopyalandı",
+      "failed": "Adres şu anda gösterilemedi.",
+      "exitHeld": "Adres, çıkış bitene kadar gizli kalır."
+    },
+    "charge": {
+      "received": "{{amount}} alındı",
+      "notCharged": "Tahsil edilmedi. Ağ bu tahsilatı kabul etmedi.",
+      "button": "Tahsil et",
+      "title": "{{name}} yetkisiyle tahsilat",
+      "amount": "Tutar",
+      "max": "Bu tahsilatta en fazla {{max}}.",
+      "confirm": "{{amount}} tahsil edilsin mi? Ödeyen: {{name}}",
+      "preparing": "Hazırlanıyor",
+      "charging": "Tahsil ediliyor",
+      "checking": "Kontrol ediliyor. Tahsilat gönderildi ve henüz doğrulanmadı. Uygulama kendisi kontrol eder.",
+      "lapsed": "Doğrulanamadı. Tahsilat ulaşmış olabilir; ulaşıp ulaşmadığını Geçmiş gösterir.",
+      "couldNotCover": "Karşı tarafın bakiyesi bu tahsilatı karşılamadı. Hiçbir şey tahsil edilmedi.",
+      "overPer": "Tahsilat başına limitin üzerinde, bu limit {{max}}.",
+      "overTotal": "Kalandan fazla, kalan {{remaining}}.",
+      "invalid": "Bu yetkilendirme artık geçerli değil.",
+      "recipient": "Bu yetkilendirme bu cüzdana tahsilat yapmaya izin vermiyor.",
+      "notSaved": "Tahsilatın kaydı saklanamadı, bu yüzden hiçbir şey tahsil edilmedi. Tekrar deneyin.",
+      "offline": "Bağlantı yok. Hiçbir şey tahsil edilmedi.",
+      "exitHeld": "Bu cüzdanda süren bir acil çıkış var. Hiçbir şey tahsil edilmedi.",
+      "notEnabled": "Yetkilendirilmiş tahsilatlar şu anda ağda kullanılamıyor. Hiçbir şey tahsil edilmedi.",
+      "prepareFailed": "Tahsilat hazırlanamadı. Hiçbir şey tahsil edilmedi.",
+      "done": "Tamam"
+    }
   }
 }

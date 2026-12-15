@@ -27,6 +27,12 @@ export const STREET_NOT_SENT: Record<StreetWord, string> = {
   biometric: 'street.notSentBiometric',
 }
 
+export const STREET_NOT_AUTHORIZED: Record<StreetWord, string> = {
+  face: 'street.notAuthorizedFace',
+  fingerprint: 'street.notAuthorizedFingerprint',
+  biometric: 'street.notAuthorizedBiometric',
+}
+
 export const STREET_NOT_MOVED: Record<StreetWord, string> = {
   face: 'street.notMovedFace',
   fingerprint: 'street.notMovedFingerprint',

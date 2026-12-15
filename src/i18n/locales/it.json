@@ -794,7 +794,9 @@
     "gallerySeveral": "Questa immagine contiene più di un codice. Ritagliala su quello che ti serve e riprova.",
     "galleryFailed": "Impossibile leggere questa immagine. Provane un'altra.",
     "manualTitle": "Digita il codice",
-    "manualConfirm": "Continua"
+    "manualConfirm": "Continua",
+    "hint": "Scansiona l'indirizzo Spark di chi addebiterà",
+    "notSpark": "Quel codice non è un indirizzo Spark."
   },
   "convert": {
     "title": "Converti",
@@ -1590,7 +1592,11 @@
     "promptOn": "Conferma che sei tu per attivare la protezione in strada",
     "promptRaise": "Conferma che sei tu per alzare il tuo limite",
     "promptOff": "Conferma che sei tu per disattivare la protezione in strada",
-    "promptApply": "Conferma che sei tu per applicare la modifica"
+    "promptApply": "Conferma che sei tu per applicare la modifica",
+    "promptAllowance": "Conferma che sei tu per autorizzare oltre il tuo limite",
+    "notAuthorizedFace": "Face ID non ha confermato, quindi non è stato autorizzato nulla.",
+    "notAuthorizedFingerprint": "La tua impronta non ha confermato, quindi non è stato autorizzato nulla.",
+    "notAuthorizedBiometric": "La biometria non ha confermato, quindi non è stato autorizzato nulla."
   },
   "decoy": {
     "title": "PIN civetta",
@@ -1655,5 +1661,220 @@
     "decimal": "Separatore decimale",
     "approxSats": "≈ {{amount}} sats",
     "sats": "{{amount}} sats"
+  },
+  "allowance": {
+    "remove": {
+      "active": "Questo wallet ha autorizzazioni attive. Rimuovere il wallet da questo telefono non ne annulla nessuna, e chi hai autorizzato può ancora addebitare il saldo per gli addebiti finché non le annulli.",
+      "balance": "Il saldo per gli addebiti contiene {{amount}}. Resta legato alle tue parole di recupero e torna quando ripristini il wallet.",
+      "unchecked": "Non è stato possibile verificare le autorizzazioni di questo wallet. Se ce n'è una attiva, resta valida dopo la rimozione.",
+      "anyway": "Rimuovi comunque",
+      "see": "Vedi autorizzazioni"
+    },
+    "menu": "Addebiti autorizzati",
+    "intro": {
+      "body1": "Permetti a qualcuno di addebitarti in dollari digitali, fino a un limite che scegli tu. Non confermi ogni addebito e puoi annullare quando vuoi.",
+      "body2": "Gli addebiti escono da un saldo separato, il tuo saldo per gli addebiti. È pubblico sulla rete Spark, così chi autorizzi può addebitarlo. Il tuo wallet resta privato.",
+      "body3": "Quando aggiungi dollari a quel saldo, chiunque guardi la rete può vedere che vengono dal tuo wallet.",
+      "body4": "Gli addebiti non hanno un intervallo. Chi autorizzi può usare tutto il limite in qualsiasi momento, anche tutto in una volta.",
+      "ok": "Ho capito"
+    },
+    "balance": {
+      "title": "Saldo per gli addebiti",
+      "add": "Aggiungi",
+      "moveBack": "Sposta nel wallet",
+      "activity": "Attività",
+      "stale": "Saldo non aggiornato",
+      "notRead": "Non ancora letto",
+      "sats": "Contiene anche {{sats}} in bitcoin, che gli addebiti non usano."
+    },
+    "row": {
+      "limits": "Fino a {{total}} in totale · valida fino al {{date}}",
+      "used": "Usati {{used}} di {{total}}",
+      "unlimited": "Nessun limite"
+    },
+    "status": {
+      "active": "Attiva",
+      "exhausted": "Limite esaurito",
+      "expired": "Scaduta",
+      "revoked": "Annullata",
+      "revoking": "Annullamento"
+    },
+    "notice": {
+      "used": "{{name}} ha usato {{amount}} del limite dall'ultima volta che hai controllato."
+    },
+    "new": "Nuova autorizzazione",
+    "empty": {
+      "granted": "Ancora nessuna autorizzazione."
+    },
+    "list": {
+      "notUpdated": "Non aggiornato. Letto il {{date}}.",
+      "failed": "Non è stato possibile leggere le tue autorizzazioni in questo momento."
+    },
+    "exit": {
+      "granted": "Creare un'autorizzazione e aggiungere al saldo restano in attesa finché l'uscita non termina. Annullare funziona comunque."
+    },
+    "err": {
+      "retry": "Riprova",
+      "exitHeld": "Questo wallet è in un'uscita di emergenza.",
+      "notReady": "Non è stato possibile preparare il tuo saldo per gli addebiti. Non è stato autorizzato nulla. Riprova.",
+      "clock": "L'orologio del telefono non coincide con quello della rete. Imposta data e ora automatiche e riprova.",
+      "notEnabled": "Gli addebiti autorizzati non sono disponibili sulla rete in questo momento. Annullare funziona comunque.",
+      "offline": "Nessuna connessione."
+    },
+    "form": {
+      "name": "Nome (facoltativo)",
+      "nameHint": "Affitto, Palestra, Ana",
+      "nameNote": "Lo vedi solo tu.",
+      "total": "Può addebitare fino a, in totale",
+      "perCharge": "Per addebito, fino a",
+      "until": "Valida fino al",
+      "title": "Nuova autorizzazione",
+      "who": "Chi addebiterà",
+      "whoHint": "Indirizzo Spark, inizia con spark1",
+      "paste": "Incolla",
+      "scan": "Scansiona",
+      "perSame": "Uguale al totale",
+      "change": "Cambia",
+      "days30": "30 giorni",
+      "days90": "90 giorni",
+      "year1": "1 anno",
+      "untilDate": "Fino al {{date}}",
+      "review": "Rivedi",
+      "err": {
+        "notSpark": "Non è un indirizzo Spark. Chiedi a chi addebiterà il suo indirizzo Spark.",
+        "invoice": "È una richiesta di pagamento, non un indirizzo. Chiedi l'indirizzo Spark.",
+        "own": "Quell'indirizzo è tuo.",
+        "voltz": "Voltz non addebita mai in questo modo. Controlla l'indirizzo.",
+        "zero": "Inserisci un importo maggiore di zero.",
+        "decimals": "Usa al massimo {{count}} cifre decimali.",
+        "perAboveTotal": "Il limite per addebito non può superare il totale.",
+        "tooLarge": "Quell'importo è troppo alto."
+      }
+    },
+    "review": {
+      "who": "Chi addebita",
+      "title": "Rivedi autorizzazione",
+      "from": "Esce dal",
+      "noInterval": "Gli addebiti non hanno un intervallo. {{name}} può usare i {{total}} in qualsiasi momento, con addebiti fino a {{per}} ciascuno.",
+      "noIntervalOne": "Gli addebiti non hanno un intervallo. {{name}} può usare i {{total}} in qualsiasi momento, anche con un solo addebito.",
+      "topUp": "Aggiungi ora {{amount}} al tuo saldo per gli addebiti",
+      "topUpNote": "Viene dai dollari del tuo wallet. Il tuo saldo per gli addebiti ora contiene {{balance}}.",
+      "noDollars": "Il tuo wallet non ha dollari da aggiungere. L'autorizzazione funziona comunque, e gli addebiti vanno a buon fine solo quando c'è saldo.",
+      "convert": "Converti",
+      "authorize": "Autorizza",
+      "authorizing": "Autorizzazione in corso",
+      "done": "Autorizzato",
+      "doneBody": "{{name}} ora può addebitare fino a {{total}}.",
+      "doneTopUpFailed": "Autorizzato. I dollari non sono stati aggiunti al tuo saldo per gli addebiti. Prova ad aggiungerli di nuovo.",
+      "doneTopUpUnknown": "Autorizzato. Stiamo verificando se i dollari sono arrivati al tuo saldo per gli addebiti.",
+      "checking": "Stiamo verificando se l'autorizzazione è stata creata.",
+      "unconfirmed": "Non è stato possibile confermare l'autorizzazione. Riprova; se esiste già, l'app la mostrerà.",
+      "alreadyActive": "Esiste già un'autorizzazione attiva per questo indirizzo. Per cambiare i limiti, annullala e creane un'altra.",
+      "seeIt": "Vedi autorizzazione",
+      "quota": "Hai raggiunto il massimo di autorizzazioni attive che la rete accetta. Annullane una per crearne un'altra.",
+      "exitHeld": "Questo wallet è in un'uscita di emergenza. Non è stato autorizzato nulla.",
+      "notNoted": "Non è stato possibile registrare l'autorizzazione nella protezione in strada, quindi non è stato autorizzato nulla. Riprova.",
+      "refused": "La rete ha rifiutato l'autorizzazione. Non è stato autorizzato nulla."
+    },
+    "detail": {
+      "used": "Usato del limite",
+      "usedOf": "{{used}} di {{total}}",
+      "usedNote": "Include anche gli addebiti iniziati e non conclusi, quindi può essere più alto di quanto è uscito davvero.",
+      "created": "Creata il",
+      "status": "Stato",
+      "rename": "Rinomina",
+      "save": "Salva",
+      "changeLimits": "Per cambiare i limiti, annulla questa e creane un'altra.",
+      "cancel": "Annulla autorizzazione",
+      "renameFailed": "Non è stato possibile salvare il nome. Riprova."
+    },
+    "cancel": {
+      "title": "Annullare questa autorizzazione?",
+      "body": "{{name}} non potrà più avviare nuovi addebiti. Un addebito già in corso può ancora concludersi nei prossimi minuti.",
+      "back": "Indietro",
+      "waiting": "Annullamento in corso. In attesa della conferma della rete.",
+      "done": "Annullata. Nessun nuovo addebito può iniziare.",
+      "failed": "Non annullata. La rete non ha risposto, riprova.",
+      "notConfirmed": "La rete non ha ancora confermato l'annullamento. Prova ad annullare di nuovo.",
+      "clockAhead": "Questa autorizzazione è stata creata mentre l'orologio del telefono era avanti. Imposta data e ora automatiche e riprova tra un minuto."
+    },
+    "activity": {
+      "title": "Attività del saldo per gli addebiti",
+      "added": "Aggiunto",
+      "movedBack": "Spostato nel wallet",
+      "out": "In uscita",
+      "received": "Ricevuto",
+      "note": "La rete non dice chi ha fatto ogni addebito. Guarda nell'elenco quanto ha usato ogni autorizzazione.",
+      "empty": "Ancora nessuna attività.",
+      "mayMiss": "Potrebbe mancare l'attività recente."
+    },
+    "move": {
+      "addTitle": "Aggiungi al saldo per gli addebiti",
+      "addNote": "Viene dai dollari del tuo wallet. Chiunque guardi la rete può vedere che viene dal tuo wallet.",
+      "backTitle": "Sposta nel wallet",
+      "backNote": "Torna ai dollari del tuo wallet.",
+      "available": "Disponibile {{amount}}",
+      "all": "Tutto",
+      "add": "Aggiungi",
+      "back": "Sposta",
+      "moving": "Spostamento in corso",
+      "addedDone": "Fatto. {{amount}} nel tuo saldo per gli addebiti.",
+      "backDone": "Fatto. {{amount}} di nuovo nel tuo wallet.",
+      "pending": "In arrivo. Controlla il saldo tra un momento.",
+      "unknown": "Non è stato possibile confermare se i dollari sono stati spostati. Controlla entrambi i saldi prima di riprovare.",
+      "refused": "Non spostato. Non è uscito nulla.",
+      "exitHeld": "Questo wallet è in un'uscita di emergenza. Non è stato spostato nulla."
+    },
+    "tab": {
+      "granted": "Hai autorizzato",
+      "received": "Ti hanno autorizzato"
+    },
+    "received": {
+      "limits": "Fino a {{per}} alla volta · restano {{remaining}}",
+      "until": "Valida fino al {{date}}",
+      "empty": "Nessuno ti ha ancora autorizzato. Per essere autorizzato, invia il tuo indirizzo Spark.",
+      "showAddress": "Mostra il mio indirizzo",
+      "inDoubt": "Un addebito di {{amount}} è in verifica. Addebitare con questa autorizzazione resta in attesa finché non è concluso.",
+      "lapsed": "Non è stato possibile confermare l'addebito di {{amount}}. Potrebbe essere arrivato. Controlla la Cronologia prima di addebitare di nuovo.",
+      "unreadable": "Non è stato possibile leggere il registro dell'ultimo addebito. Controlla la Cronologia prima di addebitare di nuovo.",
+      "seeHistory": "Vedi Cronologia",
+      "startOver": "Ricomincia",
+      "startOverTitle": "Ricominciare?",
+      "startOverBody": "Se l'ultimo addebito è arrivato, addebitare di nuovo addebita un'altra volta. Controlla prima la Cronologia.",
+      "exitHeld": "Addebitare resta in attesa finché l'uscita non termina."
+    },
+    "address": {
+      "title": "Il tuo indirizzo Spark",
+      "body": "Invia questo indirizzo a chi ti autorizzerà ad addebitare.",
+      "copy": "Copia",
+      "share": "Condividi",
+      "copied": "Copiato",
+      "failed": "Non è stato possibile mostrare l'indirizzo in questo momento.",
+      "exitHeld": "L'indirizzo resta nascosto finché l'uscita non termina."
+    },
+    "charge": {
+      "received": "Ricevuti {{amount}}",
+      "notCharged": "Non addebitato. La rete non ha accettato questo addebito.",
+      "button": "Addebita",
+      "title": "Addebita a {{name}}",
+      "amount": "Importo",
+      "max": "Fino a {{max}} con questo addebito.",
+      "confirm": "Addebitare {{amount}} a {{name}}?",
+      "preparing": "Preparazione in corso",
+      "charging": "Addebito in corso",
+      "checking": "Verifica in corso. L'addebito è stato inviato e non è ancora confermato. L'app controlla da sola.",
+      "lapsed": "Non è stato possibile confermare. L'addebito potrebbe essere arrivato; la Cronologia mostra se è arrivato.",
+      "couldNotCover": "Il saldo dell'altra parte non ha coperto questo addebito. Non è stato addebitato nulla.",
+      "overPer": "Supera il limite per addebito, che è {{max}}.",
+      "overTotal": "Più di quanto resta, {{remaining}}.",
+      "invalid": "Questa autorizzazione non è più valida.",
+      "recipient": "Questa autorizzazione non permette di addebitare verso questo wallet.",
+      "notSaved": "Non è stato possibile salvare il registro dell'addebito, quindi non è stato addebitato nulla. Riprova.",
+      "offline": "Nessuna connessione. Non è stato addebitato nulla.",
+      "exitHeld": "Questo wallet è in un'uscita di emergenza. Non è stato addebitato nulla.",
+      "notEnabled": "Gli addebiti autorizzati non sono disponibili sulla rete in questo momento. Non è stato addebitato nulla.",
+      "prepareFailed": "Non è stato possibile preparare l'addebito. Non è stato addebitato nulla.",
+      "done": "Fatto"
+    }
   }
 }

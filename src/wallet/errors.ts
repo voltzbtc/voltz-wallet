@@ -101,6 +101,23 @@ export class BatchOutcomeUnknown extends Error {
   }
 }
 
+// A charge of the wallet may already be landing, so no other is prepared or sent where it could land a
+// second time (pullInDoubt.ts). `pair` is a pull in doubt from the same payer in the same token, `torn` a
+// record that cannot be read and so names no pair, `unread` a read the platform refused, which proves
+// nothing either way, and `busy` a pull of the wallet under way. Nothing reached the SDK. `underlying` is
+// the platform's error of an `unread`, for logs by its kind only.
+export class ChargeInDoubt extends Error {
+  readonly reason: 'pair' | 'torn' | 'unread' | 'busy'
+  readonly underlying: unknown
+
+  constructor(reason: 'pair' | 'torn' | 'unread' | 'busy', underlying?: unknown) {
+    super(`a charge of this wallet is in doubt: ${reason}`)
+    this.name = 'ChargeInDoubt'
+    this.reason = reason
+    this.underlying = underlying
+  }
+}
+
 // What spark.ts throws when the SDK's prepare resolved something other than the list. `lines` are the
 // indices the difference names, empty for a count or a total. An `invoice` is a line a batch cannot
 // pay. Nothing was sent.
@@ -146,6 +163,86 @@ export class SparkNameReadTimeout extends Error {
   constructor() {
     super('name read timed out')
     this.name = 'SparkNameReadTimeout'
+  }
+}
+
+// What spark.ts throws before any SDK call when the wallet a screen names is not the one the live
+// connection signs for, as after a switch that did not reconnect. Nothing reached the SDK; the next
+// focus that connects settles it.
+export class WalletNotConnected extends Error {
+  readonly walletId: string
+
+  constructor(walletId: string) {
+    super('wallet not connected')
+    this.name = 'WalletNotConnected'
+    this.walletId = walletId
+  }
+}
+
+// What spark.ts throws before any SDK call when the wallet a screen names is not the session's active
+// one. Nothing reached the SDK.
+export class WalletNotActive extends Error {
+  readonly walletId: string
+
+  constructor(walletId: string) {
+    super('wallet not active in this session')
+    this.name = 'WalletNotActive'
+    this.walletId = walletId
+  }
+}
+
+// What spark.ts throws when the instance opened for authorized charges did not prove it is account 2 of
+// the wallet's own words: its identity was another key, or could not be read. The instance was closed
+// and nothing was written on it.
+export class AllowanceIdentityMismatch extends Error {
+  constructor() {
+    super('allowance account identity not proven')
+    this.name = 'AllowanceIdentityMismatch'
+  }
+}
+
+// What spark.ts throws when the account for authorized charges cannot be opened or prepared now: the
+// feature is off (`off`), the main connection has not had its first sync (`mainNotSynced`), private
+// mode could not be read or turned off on the proven account in this opening (`settings`), or an
+// earlier instance of that account was still landing or closing past the wait (`busy`), which is not
+// the main connection being busy. Nothing was stored; the next opening asks again.
+export class AllowanceNotReady extends Error {
+  readonly reason: 'off' | 'mainNotSynced' | 'settings' | 'busy'
+
+  constructor(reason: 'off' | 'mainNotSynced' | 'settings' | 'busy') {
+    super(`allowance account not ready: ${reason}`)
+    this.name = 'AllowanceNotReady'
+    this.reason = reason
+  }
+}
+
+// What spark.ts throws, before the SDK is asked to create, for an authorization that cannot be made as
+// asked: its spender is not a plain Spark address, is Voltz's or the wallet's own, or its total is past
+// what the street protection counts exactly. `key` is the form's i18n key for the reason.
+export class AllowanceRefused extends Error {
+  readonly key: string
+
+  constructor(key: string) {
+    super(`allowance refused: ${key}`)
+    this.name = 'AllowanceRefused'
+    this.key = key
+  }
+}
+
+// What spark.ts throws when the SDK was asked to send an Add (`add`, main account to account 2) or a
+// Move (`move`, account 2 back to the main account) and did not answer with a payment. A token
+// transfer has no idempotency key, so it may have gone out, and the same leg asked again may move the
+// amount twice: the screen sends the person to the history, never to a retry. `underlying` is the SDK's
+// error, for logs by its kind only (errorKind), never for a screen.
+export class AllowanceTransferUnknown extends Error {
+  readonly leg: 'add' | 'move'
+  readonly underlying: unknown
+
+  constructor(leg: 'add' | 'move', underlying: unknown) {
+    super(`allowance ${leg} outcome unknown`)
+    this.name = 'AllowanceTransferUnknown'
+    this.leg = leg
+    this.underlying = underlying
   }
 }
 

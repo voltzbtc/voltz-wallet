@@ -1,9 +1,10 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
-import { ScrollView } from 'react-native'
+import { ScrollView, Text } from 'react-native'
 import '../src/i18n'
 import { ConfirmSheet, type ConfirmRequest } from '../src/components/ConfirmSheet'
 import { GradientButton } from '../src/components/GradientButton'
+import { Skeleton } from '../src/components/Skeleton'
 import { Toggle } from '../src/components/Toggle'
 
 const request = (over: Partial<ConfirmRequest> = {}): ConfirmRequest => ({
@@ -26,6 +27,8 @@ async function sheet(asked: ConfirmRequest | null, onClose = jest.fn()) {
 
 const button = (tree: ReactTestRenderer.ReactTestRenderer, label: string) =>
   tree.root.findAllByType(GradientButton).find(node => node.props.label === label)!
+
+afterEach(() => jest.useRealTimers())
 
 test('confirming closes the sheet and then acts', async () => {
   const order: string[] = []
@@ -68,6 +71,35 @@ test('the question scrolls, with both answers inside it', async () => {
   expect(labels).toEqual(['Remove', 'Keep'])
 })
 
+// A body still being read, as the allowances warning before a removal is while account 2 answers.
+describe('a pending body', () => {
+  test('draws a skeleton in place of the body, and the confirm waits', async () => {
+    const asked = request({ body: undefined, pending: true })
+    const tree = await sheet(asked)
+    expect(tree.root.findAllByType(Skeleton)).toHaveLength(3)
+    expect(tree.root.findAllByType(Text).map(node => node.props.children)).not.toContain('It cannot come back.')
+    expect(button(tree, 'Remove').props.disabled).toBe(true)
+    expect(button(tree, 'Keep').props.disabled).toBeFalsy()
+  })
+
+  test('a question that is not pending draws its body and no skeleton', async () => {
+    const tree = await sheet(request())
+    expect(tree.root.findAllByType(Skeleton)).toHaveLength(0)
+    expect(button(tree, 'Remove').props.disabled).toBeFalsy()
+  })
+})
+
+// A confirm that leads to the next question in the same sheet, since a second Modal cannot be presented
+// while the first is leaving.
+test('a confirm that leads on acts without closing the sheet', async () => {
+  const asked = request({ leadsOn: true })
+  const onClose = jest.fn()
+  const tree = await sheet(asked, onClose)
+  await ReactTestRenderer.act(async () => button(tree, 'Remove').props.onPress())
+  expect(asked.onConfirm).toHaveBeenCalledTimes(1)
+  expect(onClose).not.toHaveBeenCalled()
+})
+
 // A choice that goes with the confirm, such as deleting a wallet's data along with removing it.
 describe('an option', () => {
   const OPTION = { label: 'Also delete my data', note: 'What that means.' }
@@ -99,6 +131,7 @@ describe('an option', () => {
   })
 
   test('starts off again on the next question, whatever the last one was left at', async () => {
+    jest.useFakeTimers()
     const first = request({ option: OPTION })
     const tree = await sheet(first)
     await ReactTestRenderer.act(async () => tree.root.findByType(Toggle).props.onValueChange(true))
@@ -107,7 +140,122 @@ describe('an option', () => {
       tree.update(<ConfirmSheet request={request({ option: OPTION, onConfirm })} onClose={jest.fn()} />)
     })
     expect(tree.root.findByType(Toggle).props.value).toBe(false)
+    // A question that changes in the same sheet takes its confirm 500 ms after it arrives.
+    await ReactTestRenderer.act(async () => {
+      jest.advanceTimersByTime(500)
+    })
     await ReactTestRenderer.act(async () => button(tree, 'Remove').props.onPress())
     expect(onConfirm).toHaveBeenCalledWith(false)
+  })
+})
+
+// A question that changes inside the same sheet ignores its confirm for 500 ms from the change,
+// drawn as it is, so the second tap of a double tap never answers it. Cancel never waits, and a
+// question that opens with its sheet is not held, since the sheet slides in under it.
+describe('a question that changes in the same sheet', () => {
+  beforeEach(() => jest.useFakeTimers())
+
+  // A sheet whose first question leads on to `next`, as the allowances warning does to a removal's.
+  async function leadingTo(next: ConfirmRequest, onClose: () => void) {
+    function Host() {
+      const [asked, setAsked] = React.useState<ConfirmRequest>(
+        (): ConfirmRequest =>
+          request({
+            confirm: 'Remove anyway',
+            leadsOn: true,
+            onConfirm: (): void => setAsked(next),
+          }),
+      )
+      return <ConfirmSheet request={asked} onClose={onClose} />
+    }
+    let tree!: ReactTestRenderer.ReactTestRenderer
+    await ReactTestRenderer.act(async () => {
+      tree = ReactTestRenderer.create(<Host />)
+    })
+    return tree
+  }
+
+  const press = (tree: ReactTestRenderer.ReactTestRenderer, label: string) =>
+    ReactTestRenderer.act(async () => button(tree, label).props.onPress())
+
+  const wait = (ms: number) =>
+    ReactTestRenderer.act(async () => {
+      jest.advanceTimersByTime(ms)
+    })
+
+  test('the next question ignores its confirm until 500 ms after the swap, drawn as it acts', async () => {
+    const next = request()
+    const onClose = jest.fn()
+    const tree = await leadingTo(next, onClose)
+
+    await press(tree, 'Remove anyway')
+    await press(tree, 'Remove')
+    expect(button(tree, 'Remove').props).toMatchObject({ variant: 'danger', disabled: undefined })
+    await wait(300)
+    await press(tree, 'Remove')
+    await wait(199)
+    await press(tree, 'Remove')
+    expect(next.onConfirm).not.toHaveBeenCalled()
+    expect(onClose).not.toHaveBeenCalled()
+
+    await wait(1)
+    await press(tree, 'Remove')
+    expect(next.onConfirm).toHaveBeenCalledTimes(1)
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  test.each([
+    [
+      'as the next request',
+      (asked: ConfirmRequest) => ({ ...asked, body: 'Nothing held.', pending: false }),
+    ],
+    ['in place', (asked: ConfirmRequest) => Object.assign(asked, { pending: false })],
+  ])('a pending body that ends %s ignores the confirm for 500 ms', async (_how, end) => {
+    const waiting = request({ body: undefined, pending: true })
+    const onClose = jest.fn()
+    const tree = await sheet(waiting, onClose)
+
+    const ended = end(waiting)
+    await ReactTestRenderer.act(async () => {
+      tree.update(<ConfirmSheet request={ended} onClose={onClose} />)
+    })
+    expect(button(tree, 'Remove').props.disabled).toBe(false)
+    await press(tree, 'Remove')
+    await wait(300)
+    await press(tree, 'Remove')
+    expect(ended.onConfirm).not.toHaveBeenCalled()
+
+    await wait(200)
+    await press(tree, 'Remove')
+    expect(ended.onConfirm).toHaveBeenCalledTimes(1)
+  })
+
+  test('Cancel right after a swap closes the sheet', async () => {
+    const next = request()
+    const onClose = jest.fn()
+    const tree = await leadingTo(next, onClose)
+
+    await press(tree, 'Remove anyway')
+    await press(tree, 'Keep')
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(next.onConfirm).not.toHaveBeenCalled()
+  })
+
+  test('a question that opens with its sheet takes the confirm at once, first and after a close', async () => {
+    const first = request()
+    const onClose = jest.fn()
+    const tree = await sheet(first, onClose)
+    await press(tree, 'Remove')
+    expect(first.onConfirm).toHaveBeenCalledTimes(1)
+
+    const again = request()
+    await ReactTestRenderer.act(async () => {
+      tree.update(<ConfirmSheet request={null} onClose={onClose} />)
+    })
+    await ReactTestRenderer.act(async () => {
+      tree.update(<ConfirmSheet request={again} onClose={onClose} />)
+    })
+    await press(tree, 'Remove')
+    expect(again.onConfirm).toHaveBeenCalledTimes(1)
   })
 })

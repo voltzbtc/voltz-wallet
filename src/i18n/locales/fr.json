@@ -794,7 +794,9 @@
     "gallerySeveral": "Cette image contient plusieurs codes. Recadrez-la sur celui que vous voulez et réessayez.",
     "galleryFailed": "Impossible de lire cette image. Essayez-en une autre.",
     "manualTitle": "Saisissez le code",
-    "manualConfirm": "Continuer"
+    "manualConfirm": "Continuer",
+    "hint": "Scannez l'adresse Spark de la personne qui effectuera les débits",
+    "notSpark": "Ce code n'est pas une adresse Spark."
   },
   "convert": {
     "title": "Convertir",
@@ -1590,7 +1592,11 @@
     "promptOn": "Confirmez que c'est bien vous pour activer la protection dans la rue",
     "promptRaise": "Confirmez que c'est bien vous pour relever votre limite",
     "promptOff": "Confirmez que c'est bien vous pour désactiver la protection dans la rue",
-    "promptApply": "Confirmez que c'est bien vous pour appliquer le changement"
+    "promptApply": "Confirmez que c'est bien vous pour appliquer le changement",
+    "promptAllowance": "Confirmez que c'est bien vous pour autoriser au-delà de votre limite",
+    "notAuthorizedFace": "Face ID n'a pas confirmé, donc rien n'a été autorisé.",
+    "notAuthorizedFingerprint": "Votre empreinte n'a pas confirmé, donc rien n'a été autorisé.",
+    "notAuthorizedBiometric": "La biométrie n'a pas confirmé, donc rien n'a été autorisé."
   },
   "decoy": {
     "title": "PIN leurre",
@@ -1655,5 +1661,220 @@
     "decimal": "Séparateur décimal",
     "approxSats": "≈ {{amount}} sats",
     "sats": "{{amount}} sats"
+  },
+  "allowance": {
+    "remove": {
+      "active": "Ce portefeuille a des autorisations actives. Le supprimer de ce téléphone n'en annule aucune, et les personnes que vous avez autorisées peuvent encore puiser dans le solde pour les débits jusqu'à ce que vous les annuliez.",
+      "balance": "Le solde pour les débits contient {{amount}}. Il reste lié à vos mots de récupération et revient quand vous restaurez le portefeuille.",
+      "unchecked": "Impossible de vérifier les autorisations de ce portefeuille. Si l'une d'elles est active, elle reste valable après la suppression.",
+      "anyway": "Supprimer quand même",
+      "see": "Voir les autorisations"
+    },
+    "menu": "Débits autorisés",
+    "intro": {
+      "body1": "Autorisez quelqu'un à effectuer des débits en dollars numériques, jusqu'à une limite que vous choisissez. Vous ne confirmez pas chaque débit, et vous pouvez annuler à tout moment.",
+      "body2": "Les débits sortent d'un solde à part, le solde pour les débits. Il est public sur le réseau Spark pour que les personnes que vous autorisez puissent le débiter. Votre portefeuille reste privé.",
+      "body3": "Quand vous ajoutez des dollars à ce solde, toute personne qui observe le réseau peut voir qu'ils viennent de votre portefeuille.",
+      "body4": "Les débits n'ont pas d'intervalle. La personne que vous autorisez peut utiliser toute la limite à tout moment, même en une seule fois.",
+      "ok": "Compris"
+    },
+    "balance": {
+      "title": "Solde pour les débits",
+      "add": "Ajouter",
+      "moveBack": "Remettre au portefeuille",
+      "activity": "Activité",
+      "stale": "Solde non mis à jour",
+      "notRead": "Pas encore lu",
+      "sats": "Contient aussi {{sats}} en bitcoin, que les débits n'utilisent pas."
+    },
+    "row": {
+      "limits": "Jusqu'à {{total}} au total · jusqu'au {{date}}",
+      "used": "Utilisé : {{used}} sur {{total}}",
+      "unlimited": "Sans limite"
+    },
+    "status": {
+      "active": "En vigueur",
+      "exhausted": "Limite atteinte",
+      "expired": "Expirée",
+      "revoked": "Annulée",
+      "revoking": "Annulation en cours"
+    },
+    "notice": {
+      "used": "{{name}} a utilisé {{amount}} de la limite depuis la dernière fois que vous avez regardé."
+    },
+    "new": "Nouvelle autorisation",
+    "empty": {
+      "granted": "Aucune autorisation pour le moment."
+    },
+    "list": {
+      "notUpdated": "Non mis à jour. Lu le {{date}}.",
+      "failed": "Impossible de lire vos autorisations pour le moment."
+    },
+    "exit": {
+      "granted": "Créer une autorisation et ajouter au solde attendent la fin de la sortie. L'annulation fonctionne toujours."
+    },
+    "err": {
+      "retry": "Réessayer",
+      "exitHeld": "Ce portefeuille a une sortie d'urgence en cours.",
+      "notReady": "Impossible de préparer votre solde pour les débits. Rien n'a été autorisé. Réessayez.",
+      "clock": "L'horloge de votre téléphone ne correspond pas à celle du réseau. Réglez la date et l'heure en automatique et réessayez.",
+      "notEnabled": "Les débits autorisés ne sont pas disponibles sur le réseau pour le moment. L'annulation fonctionne toujours.",
+      "offline": "Pas de connexion."
+    },
+    "form": {
+      "name": "Nom (facultatif)",
+      "nameHint": "Loyer, Salle de sport, Ana",
+      "nameNote": "Visible uniquement par vous.",
+      "total": "Peut débiter jusqu'à, au total",
+      "perCharge": "Par débit, jusqu'à",
+      "until": "Valable jusqu'au",
+      "title": "Nouvelle autorisation",
+      "who": "Qui va débiter",
+      "whoHint": "Adresse Spark, commence par spark1",
+      "paste": "Coller",
+      "scan": "Scanner",
+      "perSame": "Identique au total",
+      "change": "Modifier",
+      "days30": "30 jours",
+      "days90": "90 jours",
+      "year1": "1 an",
+      "untilDate": "Jusqu'au {{date}}",
+      "review": "Vérifier",
+      "err": {
+        "notSpark": "Ce n'est pas une adresse Spark. Demandez son adresse Spark à la personne qui effectuera les débits.",
+        "invoice": "C'est une demande de paiement, pas une adresse. Demandez l'adresse Spark.",
+        "own": "Cette adresse est la vôtre.",
+        "voltz": "Voltz ne débite jamais de cette façon. Vérifiez l'adresse.",
+        "zero": "Saisissez un montant supérieur à zéro.",
+        "decimals": "Utilisez au plus {{count}} décimales.",
+        "perAboveTotal": "La limite par débit ne peut pas dépasser le total.",
+        "tooLarge": "Ce montant est trop élevé."
+      }
+    },
+    "review": {
+      "who": "Qui débite",
+      "title": "Vérifier l'autorisation",
+      "from": "Débité sur",
+      "noInterval": "Les débits n'ont pas d'intervalle. {{name}} peut utiliser les {{total}} à tout moment, en débits d'au plus {{per}} chacun.",
+      "noIntervalOne": "Les débits n'ont pas d'intervalle. {{name}} peut utiliser les {{total}} à tout moment, même en un seul débit.",
+      "topUp": "Ajouter {{amount}} à votre solde pour les débits maintenant",
+      "topUpNote": "Provient des dollars de votre portefeuille. Votre solde pour les débits contient {{balance}} actuellement.",
+      "noDollars": "Votre portefeuille n'a pas de dollars à ajouter. L'autorisation fonctionne quand même, et les débits ne passent que s'il y a un solde.",
+      "convert": "Convertir",
+      "authorize": "Autoriser",
+      "authorizing": "Autorisation en cours",
+      "done": "Autorisé",
+      "doneBody": "{{name}} peut désormais débiter jusqu'à {{total}}.",
+      "doneTopUpFailed": "Autorisé. Les dollars n'ont pas été ajoutés à votre solde pour les débits. Essayez de les ajouter à nouveau.",
+      "doneTopUpUnknown": "Autorisé. L'app vérifie si les dollars sont arrivés sur votre solde pour les débits.",
+      "checking": "L'app vérifie si l'autorisation a été créée.",
+      "unconfirmed": "Impossible de confirmer l'autorisation. Réessayez ; si elle existe déjà, l'app l'affichera.",
+      "alreadyActive": "Une autorisation active existe déjà pour cette adresse. Pour modifier les limites, annulez-la et créez-en une autre.",
+      "seeIt": "Voir l'autorisation",
+      "quota": "Vous avez atteint le nombre maximal d'autorisations actives que le réseau accepte. Annulez-en une pour en créer une autre.",
+      "exitHeld": "Ce portefeuille a une sortie d'urgence en cours. Rien n'a été autorisé.",
+      "notNoted": "Impossible d'enregistrer l'autorisation dans la protection dans la rue, donc rien n'a été autorisé. Réessayez.",
+      "refused": "Le réseau a refusé l'autorisation. Rien n'a été autorisé."
+    },
+    "detail": {
+      "used": "Limite utilisée",
+      "usedOf": "{{used}} sur {{total}}",
+      "usedNote": "Inclut aussi les débits commencés et non terminés, donc ce montant peut être supérieur à ce qui est réellement sorti.",
+      "created": "Créée le",
+      "status": "Statut",
+      "rename": "Renommer",
+      "save": "Enregistrer",
+      "changeLimits": "Pour modifier les limites, annulez celle-ci et créez-en une autre.",
+      "cancel": "Annuler l'autorisation",
+      "renameFailed": "Impossible d'enregistrer le nom. Réessayez."
+    },
+    "cancel": {
+      "title": "Annuler cette autorisation ?",
+      "body": "{{name}} ne pourra plus lancer de nouveaux débits. Un débit déjà en cours peut encore se terminer dans les prochaines minutes.",
+      "back": "Retour",
+      "waiting": "Annulation en cours. En attente de la confirmation du réseau.",
+      "done": "Annulée. Aucun nouveau débit ne peut commencer.",
+      "failed": "Non annulée. Le réseau n'a pas répondu, réessayez.",
+      "notConfirmed": "Le réseau n'a pas encore confirmé l'annulation. Essayez d'annuler à nouveau.",
+      "clockAhead": "Cette autorisation a été créée alors que l'horloge de votre téléphone était en avance. Réglez la date et l'heure en automatique et réessayez dans une minute."
+    },
+    "activity": {
+      "title": "Activité du solde pour les débits",
+      "added": "Ajouté",
+      "movedBack": "Remis au portefeuille",
+      "out": "Sortie",
+      "received": "Reçu",
+      "note": "Le réseau n'indique pas qui a effectué chaque débit. Consultez dans la liste combien chaque autorisation a utilisé.",
+      "empty": "Aucune activité pour le moment.",
+      "mayMiss": "Une activité récente peut manquer."
+    },
+    "move": {
+      "addTitle": "Ajouter au solde pour les débits",
+      "addNote": "Provient des dollars de votre portefeuille. Toute personne qui observe le réseau peut voir que cela vient de votre portefeuille.",
+      "backTitle": "Remettre au portefeuille",
+      "backNote": "Retourne aux dollars de votre portefeuille.",
+      "available": "Disponible : {{amount}}",
+      "all": "Tout",
+      "add": "Ajouter",
+      "back": "Remettre",
+      "moving": "Transfert en cours",
+      "addedDone": "C'est fait. {{amount}} sur votre solde pour les débits.",
+      "backDone": "C'est fait. {{amount}} de retour dans votre portefeuille.",
+      "pending": "En route. Vérifiez le solde dans un instant.",
+      "unknown": "Impossible de confirmer si les dollars ont été transférés. Vérifiez les deux soldes avant de réessayer.",
+      "refused": "Non transféré. Rien n'est sorti.",
+      "exitHeld": "Ce portefeuille a une sortie d'urgence en cours. Rien n'a été transféré."
+    },
+    "tab": {
+      "granted": "Accordées",
+      "received": "Reçues"
+    },
+    "received": {
+      "limits": "Jusqu'à {{per}} par débit · reste {{remaining}}",
+      "until": "Valable jusqu'au {{date}}",
+      "empty": "Aucune autorisation reçue pour le moment. Pour en recevoir une, envoyez votre adresse Spark.",
+      "showAddress": "Afficher mon adresse",
+      "inDoubt": "Un débit de {{amount}} est en cours de vérification. Les débits sur cette autorisation attendent la fin de la vérification.",
+      "lapsed": "Impossible de confirmer le débit de {{amount}}. Il est peut-être arrivé. Vérifiez l'Historique avant de débiter à nouveau.",
+      "unreadable": "Impossible de lire l'enregistrement du dernier débit. Vérifiez l'Historique avant de débiter à nouveau.",
+      "seeHistory": "Voir l'Historique",
+      "startOver": "Recommencer",
+      "startOverTitle": "Recommencer ?",
+      "startOverBody": "Si le dernier débit est arrivé, débiter à nouveau prendra le montant une fois de plus. Vérifiez d'abord l'Historique.",
+      "exitHeld": "Les débits attendent la fin de la sortie."
+    },
+    "address": {
+      "title": "Votre adresse Spark",
+      "body": "Envoyez cette adresse à la personne qui va vous autoriser à débiter.",
+      "copy": "Copier",
+      "share": "Partager",
+      "copied": "Copié",
+      "failed": "Impossible d'afficher l'adresse pour le moment.",
+      "exitHeld": "L'adresse reste masquée jusqu'à la fin de la sortie."
+    },
+    "charge": {
+      "received": "Reçu : {{amount}}",
+      "notCharged": "Non débité. Le réseau n'a pas accepté ce débit.",
+      "button": "Débiter",
+      "title": "Débiter {{name}}",
+      "amount": "Montant",
+      "max": "Jusqu'à {{max}} pour ce débit.",
+      "confirm": "Débiter {{name}} de {{amount}} ?",
+      "preparing": "Préparation en cours",
+      "charging": "Débit en cours",
+      "checking": "Vérification en cours. Le débit a été envoyé et n'est pas encore confirmé. L'app vérifie d'elle-même.",
+      "lapsed": "Impossible de confirmer. Le débit est peut-être arrivé ; l'Historique indique si c'est le cas.",
+      "couldNotCover": "Le solde de l'autre partie n'a pas couvert ce débit. Rien n'a été débité.",
+      "overPer": "Au-delà de la limite par débit, qui est de {{max}}.",
+      "overTotal": "Plus que ce qui reste, {{remaining}}.",
+      "invalid": "Cette autorisation n'est plus valable.",
+      "recipient": "Cette autorisation ne permet pas de débiter au profit de ce portefeuille.",
+      "notSaved": "Impossible d'enregistrer la trace du débit, donc rien n'a été débité. Réessayez.",
+      "offline": "Pas de connexion. Rien n'a été débité.",
+      "exitHeld": "Ce portefeuille a une sortie d'urgence en cours. Rien n'a été débité.",
+      "notEnabled": "Les débits autorisés ne sont pas disponibles sur le réseau pour le moment. Rien n'a été débité.",
+      "prepareFailed": "Impossible de préparer le débit. Rien n'a été débité.",
+      "done": "Terminé"
+    }
   }
 }

@@ -317,6 +317,25 @@ made from, and with it whatever Spark shows publicly for that key; the review sa
 is sent. The project runs nothing on this path and receives nothing of it. What the record lists is
 public, and the address the app pays is what the review shows before anything is sent.
 
+## Authorized charges
+
+From the release that adds the Authorized charges screen (`docs/allowances.md`). Charges are paid from a
+balance for charges, held by a second account of the same words on the device, and nothing about it
+leaves the device but the SDK's own traffic.
+
+- **That balance is public on the Spark network.** The operators charge a public payer only, so account 2
+  runs with Spark private mode off, and anyone looking at the network can see its balance and its
+  payments, and that the dollars added to it came from the wallet's main account. The main account keeps
+  private mode on. The app says both on the first screen of the feature and on Add.
+- **A person you authorize can charge up to the total, at any time, with no period.** Each charge is
+  limited by the per-charge limit and the total, never by a date inside the validity, and cancelling does
+  not recall a charge already under way. The grant ends at its expiry or when cancelled.
+- **The server side is not in this path.** The gateway and the treasury call none of the allowance
+  methods, which `test/noAllowanceCalls.test.ts` in voltz-gateway holds, and Voltz is never anyone's
+  spender, since its address is refused on the form.
+- **What stays on the device.** Names, the record of a charge in doubt and the moves between the two
+  accounts are in files on the device, never sent.
+
 ## Spark private mode
 
 Each connect turns Spark private mode on for a wallet where it is off, so the Spark operators do not

@@ -43,6 +43,7 @@ import {
   RecoveryMethod,
   RecoveryTxKind,
   RecoveryVerdict_Tags,
+  SdkBuilder,
   SdkError,
   SdkError_Tags,
   singleKeyCpfpSigner,
@@ -117,6 +118,11 @@ import {
   type SparkInvoiceDetails,
   SuccessActionProcessed_Tags,
   type SuccessActionProcessed,
+  TokenAllowanceLimit,
+  TokenAllowanceLimit_Tags,
+  TokenAllowanceRole,
+  TokenAllowanceStatus,
+  type TokenAllowance,
 } from '@breeztech/breez-sdk-spark-react-native'
 import { getBreezSparkApiKey, getSatsfactionPartnerId } from '../config'
 import { formatAssetAmount } from './assets'
@@ -148,11 +154,18 @@ import {
   BatchMismatch,
   BatchNotReady,
   BatchOutcomeUnknown,
+  ChargeInDoubt,
   ReceiveHeldByExit,
   SparkNameReadTimeout,
   SpendHeldByExit,
   SpendNotNoted,
   StreetCheckNeeded,
+  AllowanceIdentityMismatch,
+  AllowanceNotReady,
+  AllowanceRefused,
+  AllowanceTransferUnknown,
+  WalletNotActive,
+  WalletNotConnected,
   errorKind,
   sdkWords,
 } from './errors'
@@ -168,6 +181,21 @@ import {
   type SendTicket,
 } from './batchInDoubt'
 import { isLivePlan, loadExitPlan } from './exitPlan'
+import {
+  beginPullResume,
+  clearPullInDoubt,
+  endPull,
+  notePullInFlight,
+  readPullInDoubt,
+  samePair,
+  setAsidePullInDoubt,
+  type PreparedPull,
+  type PullInDoubtRead,
+  type PullPair,
+  type PullRecord,
+  type PullTicket,
+} from './pullInDoubt'
+import { readBootClock } from './relock'
 import { admitSend, approvalKey, checkSend, readSent, readStreet, type StreetApproval } from './streetGuard'
 import {
   WINDOW_MS as STREET_WINDOW_MS,
@@ -182,6 +210,32 @@ import { couldBeAddress, defaultAddressDescription, lnurlText, randomUsername } 
 import { bip353DnsFirst, proveName } from './bip353'
 import { ensureRegistered, getActiveWalletId } from './walletRegistry'
 import { fingerprintFromMnemonicAsync } from './fingerprint'
+import {
+  ALLOWANCE_TOKEN,
+  activityLabel,
+  allowancesLive,
+  classifyPullOutcome,
+  isPlainAddressOf,
+  pullDeadlinePassed,
+  refuseSpender,
+  streetSpendOf,
+  type Account2Answer,
+  type AllowanceActivity,
+  type AllowanceActivityRow,
+  type AllowanceBalance,
+  type AllowanceDraft,
+  type AllowanceStatus,
+  type AllowanceView,
+  type MainTxHashes,
+  type PullAnswer,
+  type PullCall,
+  type PullOutcome,
+  type PullWritten,
+  type RevokeAnswer,
+} from './allowance'
+import { accountIdentities, isAllowanceIdentity, type AccountIdentities } from './allowanceIdentity'
+import { allowanceLegIds, noteAllowanceLeg, type AllowanceLegIds } from './allowanceLegs'
+import { onSessionChanged } from './session'
 import { STABLE_BALANCE_LABEL, USDB } from './tokens'
 import { CHARGE_DESCRIPTION, CHARGE_EXPIRY_SECS, type ChargeRecord } from './merchant'
 import { announceResumed } from './resumeNotice'
@@ -232,6 +286,9 @@ type Connection = {
 }
 let live: Connection | null = null
 let connectedWalletId: string | null = null
+// Connections that have marked a Synced of their own at least once. A resume or a failed sync clears
+// `synced` and leaves this, since the second account waits for the main connection's first sync only.
+const syncedOnce = new WeakSet<Connection>()
 
 // How long a balance screen waits for a connection's first sync before it shows the stored figure,
 // marked as not yet updated. A database weeks behind took about 10 s from connect to Synced on the
@@ -283,8 +340,10 @@ export function onSparkRecoverableFunds(cb: () => void): () => void {
 // The app came back from the background. The live connection kept its record through the
 // suspension, and the figure its database holds can predate it until the SDK syncs again, so it
 // counts as unsynced and waits SYNC_WAIT_MS afresh, as at connect; the next Synced marks it again.
-// Only the live connection is touched: a replaced one is no screen's source.
+// Only the live connection and the second account open beside it are touched: a replaced one is no
+// screen's source.
 export function sparkNoteResumed(): void {
+  allowanceResumed()
   const connection = live
   if (!connection) {
     return
@@ -396,6 +455,7 @@ async function watchFirstSync(connection: Connection): Promise<void> {
           return
         }
         connection.synced = true
+        syncedOnce.add(connection)
         if (live === connection) {
           syncedListeners.forEach(cb => cb())
           sweepPendingSends(connection)
@@ -507,6 +567,21 @@ function buildConfig(lnurlDomain: string | undefined, exitHeld: boolean): Config
   // record of that receive names no invoice, so charge mode could no longer tie "Paid" to its code
   // (docs/merchant-mode.md). It also publishes the wallet's Spark address in each invoice.
   config.preferSparkOverLightning = false
+  return config
+}
+
+// The second account's instance, opened only for authorized charges. lnurlDomain is assigned undefined
+// on purpose, which blanks out the SDK's default domain (breez.tips), so this account never registers or
+// mints an address. Nothing on it spends on its own (no stable balance, no automatic leaf optimization),
+// its invoices carry no Spark route hint, and the SDK does not turn private mode on at its first connect;
+// whether private mode is on is read at each opening instead (allowancePublic).
+function buildAllowanceConfig(): Config {
+  const config = { ...defaultConfig(Network.Mainnet), apiKey: getBreezSparkApiKey() }
+  config.lnurlDomain = undefined
+  config.privateEnabledDefault = false
+  config.preferSparkOverLightning = false
+  config.leafOptimizationConfig = { ...config.leafOptimizationConfig, autoEnabled: false }
+  config.stableBalanceConfig = undefined
   return config
 }
 
@@ -642,8 +717,8 @@ function inConnectTurn<T>(
 }
 
 // Called right before every write a turn makes, since a cut can come between an answer and the
-// continuation that reads it.
-function stopIfCut(turn: Turn): void {
+// continuation that reads it. A turn of either queue, the live connection's or the second account's.
+function stopIfCut(turn: Pick<Turn, 'cut'>): void {
   if (turn.cut) {
     throw new SparkConnectSuperseded()
   }
@@ -651,7 +726,7 @@ function stopIfCut(turn: Turn): void {
 
 // Awaits work for a turn, ending at once when the turn is cut loose. Work left behind only reads, except
 // a native connect, which disconnects its own instance when it lands.
-async function untilCut<T>(turn: Turn, work: Promise<T>): Promise<T> {
+async function untilCut<T>(turn: Pick<Turn, 'cut' | 'cutSignal'>, work: Promise<T>): Promise<T> {
   const value = await Promise.race([work, turn.cutSignal])
   stopIfCut(turn)
   return value
@@ -684,6 +759,9 @@ function disconnectInstance(sdk: BreezSdkInterface): Promise<void> {
 // closed. Resolves once the SDK has answered the disconnect, and with nothing live, once the last
 // disconnect has.
 function dropLive(): Promise<void> {
+  // The second account belongs to the connection it opened beside, so it never outlives it, whichever
+  // path drops it. Closing never rejects, and the next opening waits for its disconnect.
+  closeAllowanceAccount()
   const connection = live
   if (!connection) {
     return closing
@@ -880,13 +958,19 @@ function liveToKeep(walletId: string, exitHeld: boolean): BreezSdkInterface | nu
 
 // The SDK's own folder, shared by every wallet it opened on this device.
 const SPARK_STORAGE_DIR = `${RNFS.DocumentDirectoryPath}/spark`
+// The second account's folder. The SDK keys what it stores by identity (sdk_builder.rs), so one folder
+// serves the second account of every wallet, as long as one instance runs at a time.
+const ALLOWANCE_STORAGE_DIR = `${RNFS.DocumentDirectoryPath}/spark-allowance`
 
 // Payment history, contacts and the lightning address sit here in the clear under a name taken from
 // each key, so erasing every wallet has to take the folder too. It runs inside whileSparkErasing, where
 // no connection is open or can open, and the seeds are gone by then, so what is left here opens nothing.
 export async function sparkEraseLocalData(): Promise<void> {
-  if (await RNFS.exists(SPARK_STORAGE_DIR)) {
-    await RNFS.unlink(SPARK_STORAGE_DIR)
+  await closeAllowanceAccount()
+  for (const dir of [SPARK_STORAGE_DIR, ALLOWANCE_STORAGE_DIR]) {
+    if (await RNFS.exists(dir)) {
+      await RNFS.unlink(dir)
+    }
   }
 }
 
@@ -1001,6 +1085,9 @@ export async function sparkStopSpendsOnItsOwn(walletId: string): Promise<boolean
 export async function disconnectSpark(): Promise<void> {
   noteRequest(null, null)
   await dropLive()
+  // dropLive closed the second account, or found it closed; this waits for its disconnect as well, for
+  // as long as closeAllowanceAccount waits.
+  await closeAllowanceAccount()
 }
 
 // Sends and prepares in flight. A dropped instance takes the call it runs down with it, and a send that
@@ -1061,6 +1148,1361 @@ function requireConnection(): Connection {
 
 function requireSdk(): BreezSdkInterface {
   return requireConnection().sdk
+}
+
+// The guard every call that reaches the live connection for a wallet a screen names runs before any SDK
+// call. Switching wallets does not reconnect, so after a switch the live connection signs for the
+// wallet before it until the next focus connects.
+export function requireConnected(walletId: string): void {
+  if (!live || connectedWalletId !== walletId) {
+    throw new WalletNotConnected(walletId)
+  }
+}
+
+// The second account (withAccountNumber(2)) of the active wallet's own words, opened beside the live
+// connection for authorized charges and closed with it. Its openings have their own queue, so the queue
+// of the live connection never waits on them, and follow the live connection's rules:
+//
+// - Openings are served one at a time, in the order they were asked for.
+// - A close cuts every opening loose. Whatever a cut opening waits on, it rejects with
+//   SparkConnectSuperseded at once and the next opening is served, so a native call that never answers
+//   holds nothing past a close. A cut opening keeps no instance and writes no setting.
+// - A native build under way when its opening is cut still lands, and its instance disconnects itself,
+//   since only that code holds it.
+// - One folder serves every identity, so one instance runs at a time. A build waits for an earlier build
+//   still landing and for the last instance's disconnect, bounded by LANDING_WAIT_MS, and then fails
+//   with AllowanceNotReady('busy') rather than open a second instance beside the first.
+const ALLOWANCE_ACCOUNT = 2
+
+// The second account's first Synced took from 6.8 to 25.6 s in 13 openings beside a live connection, so
+// its figures wait longer than SYNC_WAIT_MS before they count as stale.
+export const ALLOWANCE_SYNC_WAIT_MS = 30_000
+
+type AllowanceConnection = {
+  sdk: BreezSdkInterface
+  walletId: string
+  // Both accounts' identity keys, derived from the words that built the instance, so a leg between the
+  // two pays only an address it proved belongs to the other account of these words.
+  ids: AccountIdentities
+  listenerId: string | null
+  synced: boolean
+  // When the wait for a sync began, or a moment ALLOWANCE_SYNC_WAIT_MS ago once a sync reported failure.
+  openedAt: number
+  lastSyncedAt: number | null
+}
+let allowanceLive: AllowanceConnection | null = null
+// The last instance's disconnect, settled whatever the SDK answered.
+let allowanceClosing: Promise<void> = Promise.resolve()
+let allowanceTurn: Promise<void> = Promise.resolve()
+type AllowanceTurn = Pick<Turn, 'cut' | 'cutSignal' | 'cutLoose'>
+// Openings queued or served and not settled, each cut loose by the next close.
+const allowanceTurns = new Set<AllowanceTurn>()
+// A native build that has not landed. It settles once its instance is handed to an opening still
+// standing, or has disconnected itself.
+let allowanceOpening: Promise<void> | null = null
+
+// `read` opens the account to show what it holds and writes nothing on it. `prepare` also turns private
+// mode off on it, for the paths that fund or create a charge.
+export type AllowancePurpose = 'read' | 'prepare'
+
+export type AllowanceSync = { state: BalanceSync; lastSyncedAt: number | null }
+
+function inAllowanceTurn<T>(work: (turn: AllowanceTurn) => Promise<T>): Promise<T> {
+  let cut!: (reason: Error) => void
+  const cutSignal = new Promise<never>((_resolve, reject) => {
+    cut = reject
+  })
+  cutSignal.catch(() => undefined)
+  const turn: AllowanceTurn = {
+    cut: false,
+    cutSignal,
+    cutLoose: () => {
+      if (!turn.cut) {
+        turn.cut = true
+        allowanceTurns.delete(turn)
+        cut(new SparkConnectSuperseded())
+      }
+    },
+  }
+  allowanceTurns.add(turn)
+  const previous = allowanceTurn
+  const run = Promise.race([previous, cutSignal]).then(() => {
+    stopIfCut(turn)
+    return work(turn)
+  })
+  const over = run.then(
+    () => undefined,
+    () => undefined,
+  )
+  over.then(() => allowanceTurns.delete(turn))
+  // Every wait of a cut opening ends at once, so it settles and hands the queue on even while the
+  // binding still holds one of its native calls.
+  allowanceTurn = previous.then(() => over)
+  return run
+}
+
+async function releaseAllowance(connection: AllowanceConnection): Promise<void> {
+  const { sdk, listenerId } = connection
+  if (listenerId !== null) {
+    await Promise.resolve()
+      .then(() => sdk.removeEventListener(listenerId))
+      .catch(() => undefined)
+  }
+  await disconnectInstance(sdk).catch(() => undefined)
+}
+
+// Readers stop seeing the open instance at once, and the next build waits for its disconnect. Cuts no
+// opening, so an opening can replace the instance of another wallet.
+function dropAllowance(): void {
+  const connection = allowanceLive
+  if (connection) {
+    allowanceLive = null
+    clearTimeout(allowanceWaitTimer)
+    allowanceClosing = releaseAllowance(connection)
+  }
+}
+
+// Readers stop seeing the instance at once, as in dropLive, and every opening is cut loose. Never
+// rejects, since the lock, a switch and the erase close it and none of them may fail on it. Resolves once
+// the SDK has answered the disconnect, or after LANDING_WAIT_MS, so a disconnect that never answers
+// holds neither disconnectSpark nor the erase. The next build still waits for it.
+export function closeAllowanceAccount(): Promise<void> {
+  allowanceTurns.forEach(turn => turn.cutLoose())
+  dropAllowance()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const late = new Promise<void>(resolve => {
+    timer = setTimeout(resolve, LANDING_WAIT_MS)
+  })
+  return Promise.race([allowanceClosing, late]).then(() => clearTimeout(timer))
+}
+
+// A PIN that opens another session leaves nothing of the session before open.
+onSessionChanged(() => {
+  closeAllowanceAccount()
+})
+
+// Every refusal comes before any SDK call, in this order: the switch is off, the wallet is not the
+// session's active one, the live connection signs for another wallet, or the live connection has not had
+// its first sync yet.
+async function allowanceGates(walletId: string): Promise<void> {
+  if (!allowancesLive()) {
+    throw new AllowanceNotReady('off')
+  }
+  if ((await activeWalletId()) !== walletId) {
+    throw new WalletNotActive(walletId)
+  }
+  requireConnected(walletId)
+  if (!live || !syncedOnce.has(live)) {
+    throw new AllowanceNotReady('mainNotSynced')
+  }
+  if (erasing > 0) {
+    throw new SparkConnectSuperseded()
+  }
+}
+
+// Asked before every call on an open instance and after it answers, so an answer from an instance closed
+// or replaced meanwhile, or for a wallet no longer active or connected, is discarded.
+async function allowanceStillCurrent(connection: AllowanceConnection, walletId: string): Promise<void> {
+  if (allowanceLive !== connection) {
+    throw new SparkConnectSuperseded()
+  }
+  if ((await activeWalletId()) !== walletId) {
+    throw new WalletNotActive(walletId)
+  }
+  if (allowanceLive !== connection) {
+    throw new SparkConnectSuperseded()
+  }
+  requireConnected(walletId)
+}
+
+// The SDK sends Synced for any part of a sync that worked and sets the error first, so the account's own
+// failure is read before the event counts. Registered on this instance alone: nothing it hears reaches
+// the live connection's listeners, its sync state or anything that reads requireSdk().
+async function heardOnAllowance(connection: AllowanceConnection, event: SdkEvent): Promise<void> {
+  if (event.tag !== SdkEvent_Tags.Synced) {
+    return
+  }
+  const wait = connection.openedAt
+  let failed: boolean
+  try {
+    failed = (await connection.sdk.getInfo({ ensureSynced: false })).lastSyncError !== undefined
+  } catch {
+    failed = true
+  }
+  if (failed) {
+    connection.synced = false
+    connection.openedAt = Date.now() - ALLOWANCE_SYNC_WAIT_MS
+    clearTimeout(allowanceWaitTimer)
+    tellAllowanceSync(connection)
+    return
+  }
+  // A return from the background while the read was out moves the wait, and this event then speaks for
+  // the wait before it.
+  if (connection.openedAt !== wait) {
+    return
+  }
+  connection.synced = true
+  connection.lastSyncedAt = Date.now()
+  clearTimeout(allowanceWaitTimer)
+  tellAllowanceSync(connection)
+}
+
+type AllowanceSyncListener = { walletId: string; cb: (sync: AllowanceSync) => void }
+const allowanceSyncListeners = new Set<AllowanceSyncListener>()
+
+/**
+ * Calls `cb` each time account 2 of `walletId` changes what its figures can claim, with synced after a
+ * Synced that followed no failure, stale at once after one that did, stale when ALLOWANCE_SYNC_WAIT_MS
+ * passes with no Synced, and waiting again on a return from the background. Fires after the state is
+ * set, so a read made in the callback sees it, and only while the instance is open for `walletId` and
+ * that wallet is connected. Returns the unsubscribe.
+ */
+export function onAllowanceSync(walletId: string, cb: (sync: AllowanceSync) => void): () => void {
+  const listener: AllowanceSyncListener = { walletId, cb }
+  allowanceSyncListeners.add(listener)
+  return () => {
+    allowanceSyncListeners.delete(listener)
+  }
+}
+
+// Nothing but the clock turns waiting into stale, so a timer tells listeners when the wait runs out
+// without a Synced. One at a time, for the one instance; a Synced, a failure or a close clears it.
+let allowanceWaitTimer: ReturnType<typeof setTimeout> | undefined
+
+function waitForAllowanceSync(connection: AllowanceConnection): void {
+  clearTimeout(allowanceWaitTimer)
+  const since = connection.openedAt
+  allowanceWaitTimer = setTimeout(
+    () => {
+      if (allowanceLive !== connection || connection.synced || connection.openedAt !== since) {
+        return
+      }
+      // A timer may run a moment before the wall clock says the wait is over, which would still read waiting.
+      if (Date.now() - since < ALLOWANCE_SYNC_WAIT_MS) {
+        waitForAllowanceSync(connection)
+        return
+      }
+      tellAllowanceSync(connection)
+    },
+    Math.max(0, since + ALLOWANCE_SYNC_WAIT_MS - Date.now()),
+  )
+}
+
+function tellAllowanceSync(connection: AllowanceConnection): void {
+  if (allowanceLive !== connection) {
+    return
+  }
+  const sync = sparkAllowanceSync(connection.walletId)
+  if (sync === null) {
+    return
+  }
+  for (const listener of [...allowanceSyncListeners]) {
+    if (listener.walletId === connection.walletId) {
+      try {
+        listener.cb(sync)
+      } catch (err) {
+        console.warn(`allowance sync listener failed: ${errorKind(err)}`)
+      }
+    }
+  }
+}
+
+// The second account's database can hold a figure from before a suspension, as the live connection's
+// can, so it counts as unsynced and waits ALLOWANCE_SYNC_WAIT_MS afresh until its own next Synced.
+function allowanceResumed(): void {
+  const connection = allowanceLive
+  if (connection) {
+    connection.synced = false
+    connection.openedAt = Date.now()
+    waitForAllowanceSync(connection)
+    tellAllowanceSync(connection)
+  }
+}
+
+// Opens the second account of `walletId`, or keeps the one open for it, and proves it is that account
+// before anything is read or written on it. An open instance of another wallet is closed first.
+export function sparkOpenAllowanceAccount(walletId: string, purpose: AllowancePurpose): Promise<void> {
+  return inAllowanceTurn(turn => openAllowanceInTurn(turn, walletId, purpose))
+}
+
+// An earlier build still landing, then the last instance's disconnect, each waited for so that one
+// folder never has two instances open.
+async function waitForAllowanceLanding(turn: AllowanceTurn): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const bound = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new AllowanceNotReady('busy')), LANDING_WAIT_MS)
+  })
+  bound.catch(() => undefined)
+  try {
+    for (let landing = allowanceOpening; landing; landing = allowanceOpening) {
+      await untilCut(turn, Promise.race([landing, bound]))
+    }
+    await untilCut(turn, Promise.race([allowanceClosing, bound]))
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+async function openAllowanceInTurn(turn: AllowanceTurn, walletId: string, purpose: AllowancePurpose): Promise<void> {
+  await untilCut(turn, allowanceGates(walletId))
+  // In the step that reads the words, since a close can come after the first gates' own check.
+  stopIfCut(turn)
+  const current = allowanceLive
+  if (current && current.walletId === walletId) {
+    if (purpose === 'prepare') {
+      await allowancePublic(turn, current, walletId)
+    }
+    return
+  }
+  dropAllowance()
+  const mnemonic = await untilCut(turn, loadSeedFor(walletId))
+  if (!mnemonic) {
+    throw new Error('no wallet stored')
+  }
+  const passphrase = await untilCut(turn, loadPassphraseFor(walletId))
+  // Derived from the words that build the instance, never read from a connection, so the proof holds
+  // whichever wallet the live connection signs for.
+  const ids = await untilCut(turn, accountIdentities(mnemonic, passphrase))
+  // Out of iCloud and computer backups before the SDK writes in it, as the live connection's folder.
+  await untilCut(
+    turn,
+    RNFS.mkdir(ALLOWANCE_STORAGE_DIR, { NSURLIsExcludedFromBackupKey: true }).catch((err: unknown) => {
+      console.warn(`allowance folder not kept out of backups: ${errorKind(err)}`)
+    }),
+  )
+  // Asked again after the reads, since the person may have switched, locked or erased meanwhile.
+  await untilCut(turn, allowanceGates(walletId))
+  await waitForAllowanceLanding(turn)
+  // The native build and its landing run to the end even once the opening is cut loose, since only this
+  // code holds the instance the binding hands back until the opening takes it.
+  let landed!: () => void
+  const done = new Promise<void>(resolve => {
+    landed = resolve
+  })
+  // In the step that starts the build, since a close can come after the landing wait's own check.
+  stopIfCut(turn)
+  allowanceOpening = done
+  const landing = (async () => {
+    try {
+      const builder = new SdkBuilder(buildAllowanceConfig(), Seed.Mnemonic.new({ mnemonic, passphrase }))
+      await builder.withAccountNumber(ALLOWANCE_ACCOUNT)
+      await builder.withDefaultStorage(ALLOWANCE_STORAGE_DIR)
+      const built = await builder.build()
+      // Checked in the step that hands the instance over, so it is either the opening's or gone.
+      if (turn.cut) {
+        await disconnectInstance(built).catch(() => undefined)
+        throw new SparkConnectSuperseded()
+      }
+      return built
+    } finally {
+      if (allowanceOpening === done) {
+        allowanceOpening = null
+      }
+      landed()
+    }
+  })()
+  // Raced without untilCut, since once the build answers the instance is this opening's to release, even
+  // when a cut comes before the line below runs.
+  const sdk = await Promise.race([landing, turn.cutSignal])
+  const connection: AllowanceConnection = {
+    sdk,
+    walletId,
+    ids,
+    listenerId: null,
+    synced: false,
+    openedAt: Date.now(),
+    lastSyncedAt: null,
+  }
+  try {
+    stopIfCut(turn)
+    try {
+      connection.listenerId = await untilCut(
+        turn,
+        sdk.addEventListener(shielded(event => heardOnAllowance(connection, event))),
+      )
+    } catch {
+      stopIfCut(turn)
+      // Without the listener the account never counts as synced, and its figures go stale after the wait.
+    }
+    // withAccountNumber resolves to nothing, so the identity the instance answers is the only proof of the
+    // account it opened. Any other answer, account 1 of the same words included, closes it unused.
+    let identity: string | null
+    try {
+      identity = (await untilCut(turn, sdk.getInfo({ ensureSynced: false }))).identityPubkey
+    } catch {
+      stopIfCut(turn)
+      identity = null
+    }
+    if (identity === null || !isAllowanceIdentity(identity, ids)) {
+      throw new AllowanceIdentityMismatch()
+    }
+    await untilCut(turn, allowanceGates(walletId))
+    // Inside the try so the catch releases the instance, and in the step that publishes.
+    stopIfCut(turn)
+  } catch (err) {
+    allowanceClosing = releaseAllowance(connection)
+    // A cut opening rejects at once; the next build waits for this disconnect either way.
+    await Promise.race([allowanceClosing, turn.cutSignal]).catch(() => undefined)
+    throw err
+  }
+  allowanceLive = connection
+  if (!connection.synced) {
+    waitForAllowanceSync(connection)
+  }
+  if (purpose === 'prepare') {
+    await allowancePublic(turn, connection, walletId)
+  }
+}
+
+// Private mode off on the proven second account, checked in this opening, since the operators pull a
+// charge from a public payer only. Read first and written only when on, so an opening never writes a
+// setting it does not change. The one writer of `false`; keepPrivate on the live connection writes only
+// `true`. A read or write that fails stores nothing, and the next opening asks again.
+async function allowancePublic(
+  turn: AllowanceTurn,
+  connection: AllowanceConnection,
+  walletId: string,
+): Promise<void> {
+  await untilCut(turn, allowanceStillCurrent(connection, walletId))
+  let privateOn: boolean
+  try {
+    privateOn = (await untilCut(turn, connection.sdk.getUserSettings())).sparkPrivateModeEnabled
+  } catch {
+    stopIfCut(turn)
+    throw new AllowanceNotReady('settings')
+  }
+  await untilCut(turn, allowanceStillCurrent(connection, walletId))
+  if (!privateOn) {
+    return
+  }
+  // Checked in the same step as the write, since a close can come between the check above and here.
+  if (allowanceLive !== connection) {
+    throw new SparkConnectSuperseded()
+  }
+  try {
+    await untilCut(
+      turn,
+      connection.sdk.updateUserSettings({
+        sparkPrivateModeEnabled: false,
+        // Undefined leaves each of these as it is.
+        stableBalanceActiveLabel: undefined,
+        sparkMasterIdentityPublicKey: undefined,
+      }),
+    )
+  } catch {
+    stopIfCut(turn)
+    throw new AllowanceNotReady('settings')
+  }
+}
+
+// What the second account's figures can claim, as sparkSyncState does for the live connection, with the
+// time of its last sync. Null with no proven instance of this wallet open.
+export function sparkAllowanceSync(walletId: string): AllowanceSync | null {
+  const connection = allowanceLive
+  if (!connection || connection.walletId !== walletId || connectedWalletId !== walletId) {
+    return null
+  }
+  const { lastSyncedAt } = connection
+  if (connection.synced) {
+    return { state: 'synced', lastSyncedAt }
+  }
+  const stale = Date.now() - connection.openedAt >= ALLOWANCE_SYNC_WAIT_MS
+  return { state: stale ? 'stale' : 'waiting', lastSyncedAt }
+}
+
+// --- Authorized charges, the payer's side (account 2 owns every allowance it grants) ---
+// Each function opens account 2 of `walletId` through sparkOpenAllowanceAccount, so it meets the same
+// refusals as the opener, and asks allowanceStillCurrent around each call on the instance. Only these
+// functions call the SDK's allowance methods (allowanceSource.test.ts).
+
+// The open account 2 instance of `walletId`, or a superseded opening when it was closed or replaced
+// since the opener answered.
+function allowanceOf(walletId: string): AllowanceConnection {
+  const connection = allowanceLive
+  if (!connection || connection.walletId !== walletId) {
+    throw new SparkConnectSuperseded()
+  }
+  return connection
+}
+
+const ALLOWANCE_STATUS: Record<TokenAllowanceStatus, AllowanceStatus> = {
+  [TokenAllowanceStatus.Active]: 'active',
+  [TokenAllowanceStatus.Exhausted]: 'exhausted',
+  [TokenAllowanceStatus.Expired]: 'expired',
+  [TokenAllowanceStatus.Revoked]: 'revoked',
+}
+
+// Null is Unlimited, which Voltz never grants but another wallet's allowance can carry.
+function limitOf(limit: TokenAllowanceLimit): bigint | null {
+  return limit.tag === TokenAllowanceLimit_Tags.Amount ? limit.inner.amount : null
+}
+
+function allowanceView(allowance: TokenAllowance): AllowanceView {
+  return {
+    id: allowance.id,
+    ownerAddress: allowance.ownerAddress,
+    spenderAddress: allowance.spenderAddress,
+    tokenIdentifier: allowance.tokenIdentifier,
+    maxPerPayment: limitOf(allowance.maxPerPayment),
+    maxTotal: limitOf(allowance.maxTotal),
+    spentAmount: allowance.spentAmount,
+    expiryTime: allowance.expiryTime,
+    status: ALLOWANCE_STATUS[allowance.status],
+  }
+}
+
+// The SDK answers 100 per page when asked for no limit (sdk/token_allowances.rs, DEFAULT_LIST_LIMIT), so
+// the list is paged, and a list cut at the last page says it is not complete rather than end there.
+const GRANTED_PAGE = 100
+const GRANTED_PAGES = 10
+
+export type GrantedList = { allowances: AllowanceView[]; complete: boolean }
+
+// Every USDB allowance account 2 granted, the revoked, spent and expired included.
+export async function sparkListGranted(walletId: string): Promise<GrantedList> {
+  requireConnected(walletId)
+  await sparkOpenAllowanceAccount(walletId, 'read')
+  const connection = allowanceOf(walletId)
+  const allowances: AllowanceView[] = []
+  for (let page = 0; page < GRANTED_PAGES; page++) {
+    await allowanceStillCurrent(connection, walletId)
+    const res = await connection.sdk.listTokenAllowances({
+      role: TokenAllowanceRole.Owner,
+      counterpartyAddress: undefined,
+      tokenIdentifier: ALLOWANCE_TOKEN.identifier,
+      includeInactive: true,
+      offset: page * GRANTED_PAGE,
+      limit: GRANTED_PAGE,
+    })
+    // An answer for an instance closed or another wallet's meanwhile is discarded.
+    await allowanceStillCurrent(connection, walletId)
+    allowances.push(...res.allowances.map(allowanceView))
+    if (res.allowances.length < GRANTED_PAGE) {
+      return { allowances, complete: true }
+    }
+  }
+  return { allowances, complete: false }
+}
+
+// What a removal of the connected wallet warns of: whether account 2 lists an active authorization, and
+// its USDB in base units, read only once its own sync says synced. Null when either cannot be proven.
+export type AllowanceRemovalRead = { active: boolean; balance: bigint } | null
+
+const REMOVAL_SYNC_POLL_MS = 250
+
+// Whether account 2 of `walletId` reaches synced before the deadline. A figure read while waiting or
+// stale can be an old one, or the zero of a folder that never synced.
+async function allowanceSyncedBy(walletId: string, deadline: number): Promise<boolean> {
+  for (;;) {
+    const sync = sparkAllowanceSync(walletId)
+    if (sync === null) {
+      return false
+    }
+    if (sync.state === 'synced') {
+      return true
+    }
+    if (Date.now() >= deadline) {
+      return false
+    }
+    await new Promise<void>(resolve => setTimeout(resolve, REMOVAL_SYNC_POLL_MS))
+  }
+}
+
+async function readForRemoval(walletId: string, deadline: number): Promise<AllowanceRemovalRead> {
+  const list = await sparkListGranted(walletId)
+  const active = list.allowances.some(allowance => allowance.status === 'active')
+  // A list cut short may hold the active one past its last page.
+  if (!active && !list.complete) {
+    return null
+  }
+  if (!(await allowanceSyncedBy(walletId, deadline))) {
+    return null
+  }
+  const info = await account2Info(walletId)
+  if (info.syncFailed) {
+    return null
+  }
+  return { active, balance: info.usdb }
+}
+
+// What account 2's database holds, as its own getInfo answers it. An answer for an instance closed, or
+// for a wallet no longer connected, meanwhile is discarded. `syncFailed` when the SDK keeps a sync
+// error, so the figures can be old whatever the state says.
+async function account2Info(walletId: string): Promise<{ usdb: bigint; sats: bigint; syncFailed: boolean }> {
+  const connection = allowanceOf(walletId)
+  await allowanceStillCurrent(connection, walletId)
+  const info = await connection.sdk.getInfo({ ensureSynced: false })
+  await allowanceStillCurrent(connection, walletId)
+  return {
+    usdb: info.tokenBalances.get(ALLOWANCE_TOKEN.identifier)?.balance ?? 0n,
+    sats: info.balanceSats,
+    syncFailed: info.lastSyncError !== undefined,
+  }
+}
+
+/**
+ * Reads, for the warning before a removal, what account 2 of the connected wallet holds. Never rejects,
+ * and answers null within ALLOWANCE_SYNC_WAIT_MS when anything is unproven: another wallet connected,
+ * so account 2 is never opened for it, a refusal or failure, a list cut short with no active entry, a
+ * sync not synced by then, or a wallet switch before the answer. A read still out at the deadline keeps
+ * running and its answer goes nowhere.
+ */
+export async function sparkAllowanceRemovalCheck(walletId: string): Promise<AllowanceRemovalRead> {
+  // sparkListGranted refuses another wallet before account 2 opens.
+  const deadline = Date.now() + ALLOWANCE_SYNC_WAIT_MS
+  return answerWithin(readForRemoval(walletId, deadline).catch(() => null), ALLOWANCE_SYNC_WAIT_MS)
+}
+
+// Errors that mean the instance or the wallet a read was made for is gone, so its answer is no one's.
+function supersededRead(err: unknown): boolean {
+  return err instanceof SparkConnectSuperseded || err instanceof WalletNotActive || err instanceof WalletNotConnected
+}
+
+// Runs a read of account 2 for the screen of `walletId`, never rejecting. The answer is `discarded`
+// once the connected wallet is another one or the instance was replaced (I22), whenever that happens
+// during the read, so a switch mid-read shows nothing of the old wallet; `unanswered` past
+// ALLOWANCE_SYNC_WAIT_MS, with the read left to finish on its own.
+async function account2Answer<T extends object>(walletId: string, read: () => Promise<T>): Promise<Account2Answer<T>> {
+  const answered = read().then(
+    (value): Account2Answer<T> => ({ kind: 'read', ...value }),
+    (cause: unknown): Account2Answer<T> => (supersededRead(cause) ? { kind: 'discarded' } : { kind: 'failed', cause }),
+  )
+  const answer = (await answerWithin(answered, ALLOWANCE_SYNC_WAIT_MS)) ?? { kind: 'unanswered' }
+  return connectedWalletId === walletId ? answer : { kind: 'discarded' }
+}
+
+// Account 2's sync as a figure read now may claim it. A sync error the SDK keeps makes it stale at once.
+function account2SyncOf(walletId: string, syncFailed: boolean): AllowanceSync {
+  const sync = sparkAllowanceSync(walletId)
+  if (sync === null) {
+    throw new SparkConnectSuperseded()
+  }
+  return syncFailed && sync.state === 'synced' ? { ...sync, state: 'stale' } : sync
+}
+
+/**
+ * Account 2's balance for the screen of its charges (T2), its USDB and sats with the sync they were read
+ * under, opening account 2 for reading when it is not open. Never rejects. The switch off and a main
+ * account not synced answer `failed` with the gate's refusal as the cause, before any account 2 is built.
+ * A wallet that is not the active and connected one, which in the decoy session is every wallet but the
+ * decoy's, answers `discarded` before any account 2 is built, and so does a wallet switch or a close
+ * during the read. No answer within ALLOWANCE_SYNC_WAIT_MS is `unanswered`.
+ */
+export function sparkAllowanceBalance(walletId: string): Promise<Account2Answer<AllowanceBalance>> {
+  return account2Answer(walletId, async () => {
+    await sparkOpenAllowanceAccount(walletId, 'read')
+    const info = await account2Info(walletId)
+    return { sync: account2SyncOf(walletId, info.syncFailed), usdb: info.usdb, sats: info.sats }
+  })
+}
+
+/**
+ * The wallet's own two Spark addresses, the main account's and account 2's, for the form's "that address
+ * is yours" (T3), opening account 2 for reading when it is not open. Never rejects, and answers as the
+ * other reads of account 2: `discarded` for a wallet that is not the connected one, which keeps the decoy
+ * session to its own wallet's addresses, or for a switch during the read (I22); `unanswered` past
+ * ALLOWANCE_SYNC_WAIT_MS.
+ */
+export function sparkOwnAllowanceAddresses(walletId: string): Promise<Account2Answer<{ addresses: string[] }>> {
+  return account2Answer(walletId, async () => {
+    await sparkOpenAllowanceAccount(walletId, 'read')
+    return { addresses: await ownSparkAddresses(allowanceOf(walletId), walletId) }
+  })
+}
+
+const ACTIVITY_PAGE = 100
+const ACTIVITY_PAGES = 10
+
+// Every USDB payment of one instance newest first, in pages, and whether the read reached the end.
+async function usdbPayments(
+  sdk: BreezSdkInterface,
+  stillCurrent: () => Promise<void>,
+): Promise<{ payments: Payment[]; complete: boolean }> {
+  const payments: Payment[] = []
+  for (let page = 0; page < ACTIVITY_PAGES; page += 1) {
+    const res = await sdk.listPayments({
+      typeFilter: undefined,
+      statusFilter: undefined,
+      assetFilter: new AssetFilter.Token({ tokenIdentifier: ALLOWANCE_TOKEN.identifier }),
+      paymentDetailsFilter: undefined,
+      fromTimestamp: undefined,
+      toTimestamp: undefined,
+      offset: page * ACTIVITY_PAGE,
+      limit: ACTIVITY_PAGE,
+      sortAscending: false,
+    })
+    await stillCurrent()
+    payments.push(...res.payments)
+    if (res.payments.length < ACTIVITY_PAGE) {
+      return { payments, complete: true }
+    }
+  }
+  return { payments, complete: false }
+}
+
+// The main account's token payment hashes, which tell account 2's legs with its own wallet apart from a
+// payment with anyone else. Null when the read failed, so no label can be proven.
+async function mainTxHashes(walletId: string): Promise<{ hashes: MainTxHashes; complete: boolean } | null> {
+  const connection = live
+  if (!connection || connectedWalletId !== walletId) {
+    throw new WalletNotConnected(walletId)
+  }
+  const current = async (): Promise<void> => {
+    if (live !== connection || connectedWalletId !== walletId) {
+      throw new SparkConnectSuperseded()
+    }
+  }
+  let read: { payments: Payment[]; complete: boolean }
+  try {
+    read = await usdbPayments(connection.sdk, current)
+  } catch (err) {
+    if (supersededRead(err)) {
+      throw err
+    }
+    return null
+  }
+  const sent = new Set<string>()
+  const received = new Set<string>()
+  for (const payment of read.payments) {
+    const hash = tokenTxHash(payment)
+    if (hash !== undefined) {
+      ;(payment.paymentType === PaymentType.Send ? sent : received).add(hash)
+    }
+  }
+  return { hashes: { sent, received }, complete: read.complete && syncOf(connection) === 'synced' }
+}
+
+function activityStatus(status: PaymentStatus): AllowanceActivityRow['status'] {
+  if (status === PaymentStatus.Completed) {
+    return 'completed'
+  }
+  return status === PaymentStatus.Failed ? 'failed' : 'pending'
+}
+
+/**
+ * Account 2's USDB payments for its activity screen (T7), newest first, each named by activityLabel
+ * against the main account's token payments. Same answers and refusals as sparkAllowanceBalance.
+ * `mayMiss` when account 2 is not synced or keeps a sync error, either list was cut short, or the main
+ * account's list failed or is not synced; only a read with `mayMiss` false proves an empty list.
+ */
+export function sparkAllowanceActivity(walletId: string): Promise<Account2Answer<AllowanceActivity>> {
+  return account2Answer(walletId, async () => {
+    await sparkOpenAllowanceAccount(walletId, 'read')
+    const connection = allowanceOf(walletId)
+    await allowanceStillCurrent(connection, walletId)
+    const own = await usdbPayments(connection.sdk, () => allowanceStillCurrent(connection, walletId))
+    const main = await mainTxHashes(walletId)
+    const info = await account2Info(walletId)
+    const sync = account2SyncOf(walletId, info.syncFailed)
+    const hashes: MainTxHashes = main?.hashes ?? { sent: new Set(), received: new Set() }
+    const rows = own.payments.map(
+      (payment): AllowanceActivityRow => ({
+        id: payment.id,
+        label: activityLabel(
+          { direction: payment.paymentType === PaymentType.Send ? 'send' : 'receive', txHash: tokenTxHash(payment) ?? null },
+          hashes,
+        ),
+        amount: BigInt(payment.amount.toString()),
+        fees: BigInt(payment.fees.toString()),
+        atSec: Number(payment.timestamp),
+        status: activityStatus(payment.status),
+      }),
+    )
+    const mayMiss = sync.state !== 'synced' || !own.complete || main === null || !main.complete
+    return { sync, rows, mayMiss }
+  })
+}
+
+// The total as the street protection counts it, read from the request itself rather than from the
+// draft's own spend, so the ledger notes what is created.
+function allowanceSpend(draft: AllowanceDraft): Spend {
+  const street = streetSpendOf(draft.maxTotal)
+  if ('error' in street) {
+    throw new AllowanceRefused(street.error)
+  }
+  return street.spend
+}
+
+// An approval is made for one request: this wallet, this spender, both limits and the expiry. The spend
+// adds the token and the total to the key (approvalKey).
+function allowanceHandle(walletId: string, draft: AllowanceDraft): string {
+  return `allowance|${walletId}|${draft.spenderAddress}|${draft.maxPerPayment}|${draft.maxTotal}|${draft.expiryTime}`
+}
+
+export async function sparkStreetCheckAllowance(walletId: string, draft: AllowanceDraft): Promise<StreetPrecheck> {
+  requireConnected(walletId)
+  return streetPrecheck(allowanceSpend(draft), allowanceHandle(walletId, draft))
+}
+
+// The wallet's two Spark addresses, account 1's on the live connection and account 2's, each read from
+// the instance that owns it.
+async function ownSparkAddresses(connection: AllowanceConnection, walletId: string): Promise<string[]> {
+  await allowanceStillCurrent(connection, walletId)
+  const method = { paymentMethod: new ReceivePaymentMethod.SparkAddress() }
+  const [one, two] = await Promise.all([requireSdk().receivePayment(method), connection.sdk.receivePayment(method)])
+  await allowanceStillCurrent(connection, walletId)
+  return [one.paymentRequest, two.paymentRequest]
+}
+
+/**
+ * Grants `draft.spenderAddress` an allowance over account 2's USDB, with both limits in amounts and no
+ * recipient list. Refused before the SDK is asked to create when the spender is not a plain Spark
+ * address, is Voltz's or the wallet's own (AllowanceRefused), when the wallet's exit is alive or its plan
+ * unreadable (SpendHeldByExit), when private mode cannot be turned off on account 2 now
+ * (AllowanceNotReady), and above the street limit without an approval made for this request
+ * (StreetCheckNeeded). The street ledger notes the whole total before the call.
+ */
+export async function sparkCreateAllowance(
+  walletId: string,
+  draft: AllowanceDraft,
+  street: StreetOptions = {},
+): Promise<AllowanceView> {
+  requireConnected(walletId)
+  const spend = allowanceSpend(draft)
+  // The refusals an address carries on its own come before account 2 is opened; the wallet's own two
+  // addresses are read once it is.
+  const early = refuseSpender(draft.spenderAddress, [])
+  if (early) {
+    throw new AllowanceRefused(early)
+  }
+  return sending(async () => {
+    // Before account 2 opens and before the wallet's own address is read, which a live exit holds as a
+    // receive, so a held create leaves no trace: no private mode written, nothing in the ledger.
+    const hold = await exitHoldOnSigner(walletId)
+    if (hold !== 'none') {
+      throw new SpendHeldByExit(hold)
+    }
+    await sparkOpenAllowanceAccount(walletId, 'read')
+    const own = await ownSparkAddresses(allowanceOf(walletId), walletId)
+    const refused = refuseSpender(draft.spenderAddress, own)
+    if (refused) {
+      throw new AllowanceRefused(refused)
+    }
+    await sparkOpenAllowanceAccount(walletId, 'prepare')
+    const connection = allowanceOf(walletId)
+    await passStreet(allowanceHandle(walletId, draft), spend, street.approval)
+    await allowanceStillCurrent(connection, walletId)
+    // An exit can begin while account 2 opens and nothing else waits for the create, so the hold is
+    // asked again last.
+    const late = await exitHoldOnSigner(walletId)
+    if (late !== 'none') {
+      throw new SpendHeldByExit(late)
+    }
+    const res = await connection.sdk.createTokenAllowance({
+      spenderAddress: draft.spenderAddress,
+      tokenIdentifier: ALLOWANCE_TOKEN.identifier,
+      maxPerPayment: new TokenAllowanceLimit.Amount({ amount: draft.maxPerPayment }),
+      maxTotal: new TokenAllowanceLimit.Amount({ amount: draft.maxTotal }),
+      expiryTime: draft.expiryTime,
+      allowedRecipients: [],
+    })
+    return allowanceView(res.allowance)
+  })
+}
+
+const revokesInFlight = new Map<string, Promise<RevokeAnswer>>()
+
+/**
+ * Revokes one allowance on account 2. Revoking only lowers what a spender can take, so neither the exit
+ * hold nor the street protection stands in its way. It never rejects. It answers `resolved` when the SDK
+ * confirmed, `rejected` with the cause when the SDK or a gate refused (WalletNotConnected,
+ * AllowanceNotReady, SparkConnectSuperseded), and `unanswered` when no answer came within
+ * ALLOWANCE_SYNC_WAIT_MS, after which the call may still land and its answer reaches no one. A second
+ * call for the same allowance while one is out shares its answer and sends nothing; once answered,
+ * unanswered included, a new call revokes again, which is safe since revoking a revoked allowance
+ * changes nothing.
+ */
+export function sparkRevokeAllowance(walletId: string, allowanceId: string): Promise<RevokeAnswer> {
+  const key = `${walletId}\n${allowanceId}`
+  const inFlight = revokesInFlight.get(key)
+  if (inFlight) {
+    return inFlight
+  }
+  const revoke = async (): Promise<RevokeAnswer> => {
+    requireConnected(walletId)
+    await sending(async () => {
+      await sparkOpenAllowanceAccount(walletId, 'read')
+      const connection = allowanceOf(walletId)
+      await allowanceStillCurrent(connection, walletId)
+      await connection.sdk.revokeTokenAllowance({ allowanceId })
+    })
+    return { outcome: 'resolved' }
+  }
+  const answer = answerWithin(
+    revoke().catch((cause: unknown): RevokeAnswer => ({ outcome: 'rejected', cause })),
+    ALLOWANCE_SYNC_WAIT_MS,
+  )
+    .then((answered): RevokeAnswer => answered ?? { outcome: 'unanswered' })
+    .finally(() => revokesInFlight.delete(key))
+  revokesInFlight.set(key, answer)
+  return answer
+}
+
+// The legs between the wallet's two accounts move its own USDB, so neither takes a destination: each
+// reads the other account's Spark address and pays it only when it carries the key derived from the
+// words for that account. A token transfer has no idempotency key (P17), so a leg is never retried here.
+
+function refuseTransferUnits(baseUnits: bigint): void {
+  if (typeof baseUnits !== 'bigint' || baseUnits <= 0n) {
+    throw new AllowanceRefused('allowance.form.err.zero')
+  }
+}
+
+// The plain Spark address `sdk` receives at, refused unless it carries `identity`.
+async function provenSparkAddress(sdk: BreezSdkInterface, identity: string): Promise<string> {
+  const { paymentRequest } = await sdk.receivePayment({ paymentMethod: new ReceivePaymentMethod.SparkAddress() })
+  if (!isPlainAddressOf(paymentRequest, identity)) {
+    throw new AllowanceIdentityMismatch()
+  }
+  return paymentRequest
+}
+
+// Prepared on `sdk` and checked to be what was asked, a plain USDB transfer of `baseUnits` to the
+// address of `identity` with no conversion, before anything is signed.
+async function prepareTransfer(
+  sdk: BreezSdkInterface,
+  destination: string,
+  identity: string,
+  baseUnits: bigint,
+): Promise<PrepareSendPaymentResponse> {
+  const prepared = await sdk.prepareSendPayment({
+    paymentRequest: new PaymentRequest.Input({ input: destination }),
+    amount: baseUnits,
+    tokenIdentifier: ALLOWANCE_TOKEN.identifier,
+    conversionOptions: undefined,
+    feePolicy: undefined,
+  })
+  const method = prepared.paymentMethod
+  const asked =
+    method.tag === SendPaymentMethod_Tags.SparkAddress &&
+    isPlainAddressOf(method.inner.address, identity) &&
+    method.inner.tokenIdentifier === ALLOWANCE_TOKEN.identifier &&
+    prepared.tokenIdentifier === ALLOWANCE_TOKEN.identifier &&
+    prepared.conversionEstimate === undefined &&
+    prepared.amount === baseUnits
+  if (!asked) {
+    throw new Error('allowance transfer prepared another payment')
+  }
+  return prepared
+}
+
+function tokenTxHash(payment: Payment): string | undefined {
+  const details = payment.details
+  return details?.tag === 'Token' && details.inner.txHash !== '' ? details.inner.txHash : undefined
+}
+
+/**
+ * Moves `baseUnits` of the wallet's USDB from its main account to its own account 2, which pays every
+ * charge it authorized. Refused before anything is sent when the wallet is not the connected one
+ * (WalletNotConnected), its exit is alive or its plan unreadable (SpendHeldByExit), private mode cannot
+ * be turned off on account 2 now (AllowanceNotReady), or account 2's address does not carry its proven
+ * key (AllowanceIdentityMismatch). The money stays the wallet's, so the street protection neither asks
+ * nor notes it: once the send answered, allowanceLegs keeps it out of the history's sum, and an Add the
+ * file does not hold counts. A send that did not answer rejects with AllowanceTransferUnknown.
+ */
+export async function sparkAddToAllowance(walletId: string, baseUnits: bigint): Promise<SparkSendStatus> {
+  requireConnected(walletId)
+  refuseTransferUnits(baseUnits)
+  return sending(async () => {
+    // Before account 2 opens, so a held Add writes no private mode and reads no address.
+    const hold = await exitHoldOnSigner(walletId)
+    if (hold !== 'none') {
+      throw new SpendHeldByExit(hold)
+    }
+    await sparkOpenAllowanceAccount(walletId, 'prepare')
+    const connection = allowanceOf(walletId)
+    await allowanceStillCurrent(connection, walletId)
+    const destination = await provenSparkAddress(connection.sdk, connection.ids.id2)
+    await allowanceStillCurrent(connection, walletId)
+    const sdk = await signerFreeOfExit()
+    requireConnected(walletId)
+    const prepared = await prepareTransfer(sdk, destination, connection.ids.id2, baseUnits)
+    await allowanceStillCurrent(connection, walletId)
+    if ((await signerFreeOfExit()) !== sdk) {
+      throw new SparkConnectSuperseded()
+    }
+    requireConnected(walletId)
+    let payment: Payment
+    try {
+      payment = (await sdk.sendPayment({ prepareResponse: prepared, options: undefined, idempotencyKey: undefined }))
+        .payment
+    } catch (cause) {
+      // Any answer short of a payment may still have moved the amount.
+      throw new AllowanceTransferUnknown('add', cause)
+    }
+    try {
+      await noteAllowanceLeg(walletId, {
+        paymentId: payment.id,
+        txHash: tokenTxHash(payment),
+        atSec: Math.floor(Date.now() / 1000),
+      })
+    } catch (cause) {
+      console.warn(`allowance leg not recorded, the Add counts toward the street limit: ${errorKind(cause)}`)
+    }
+    if (payment.status === PaymentStatus.Pending) {
+      notePendingSend(walletId, payment.id).catch(() => undefined)
+    }
+    return toSendStatus(payment.status)
+  })
+}
+
+/**
+ * Moves `baseUnits` of USDB from account 2 back to the wallet's main account, signed on account 2.
+ * Refused before anything is sent when the wallet is not the connected one (WalletNotConnected), its
+ * exit is alive or its plan unreadable, which holds every receive into it (ReceiveHeldByExit), or the
+ * main account's address does not carry account 1's key of these words (AllowanceIdentityMismatch).
+ * Nothing leaves the main account, so the street protection has nothing to count. A send that did not
+ * answer rejects with AllowanceTransferUnknown.
+ */
+export async function sparkMoveFromAllowance(walletId: string, baseUnits: bigint): Promise<SparkSendStatus> {
+  requireConnected(walletId)
+  refuseTransferUnits(baseUnits)
+  return sending(async () => {
+    // Before account 2 opens, as every receive into a held wallet waits.
+    const hold = await exitHoldOnSigner(walletId)
+    if (hold !== 'none') {
+      throw new ReceiveHeldByExit(hold)
+    }
+    await sparkOpenAllowanceAccount(walletId, 'read')
+    const connection = allowanceOf(walletId)
+    await allowanceStillCurrent(connection, walletId)
+    const main = await receiverFreeOfExit()
+    requireConnected(walletId)
+    const destination = await provenSparkAddress(main, connection.ids.id1)
+    await allowanceStillCurrent(connection, walletId)
+    const prepared = await prepareTransfer(connection.sdk, destination, connection.ids.id1, baseUnits)
+    // Asked again before the send, since an exit can begin while the transfer is prepared.
+    if ((await receiverFreeOfExit()) !== main) {
+      throw new SparkConnectSuperseded()
+    }
+    await allowanceStillCurrent(connection, walletId)
+    try {
+      const { payment } = await connection.sdk.sendPayment({
+        prepareResponse: prepared,
+        options: undefined,
+        idempotencyKey: undefined,
+      })
+      return toSendStatus(payment.status)
+    } catch (cause) {
+      throw new AllowanceTransferUnknown('move', cause)
+    }
+  })
+}
+
+// --- Authorized charges, the charging side (account 1 receives every charge it makes) ---
+// The wallet charges allowances other wallets granted to its main address, so these calls run on the
+// live connection after requireConnected, never on account 2. A pull brings money in, so nothing here
+// passes the street protection, and a receive into a wallet whose exit is alive waits as every other
+// receive does (receiverFreeOfExit). The record of a charge in doubt is pullInDoubt.ts.
+
+// Every USDB allowance granted to this wallet's main address, the revoked, spent and expired included.
+export async function sparkListGrantedToMe(walletId: string): Promise<GrantedList> {
+  requireConnected(walletId)
+  if (!allowancesLive()) {
+    throw new AllowanceNotReady('off')
+  }
+  const connection = requireConnection()
+  const allowances: AllowanceView[] = []
+  for (let page = 0; page < GRANTED_PAGES; page++) {
+    const res = await connection.sdk.listTokenAllowances({
+      role: TokenAllowanceRole.Spender,
+      counterpartyAddress: undefined,
+      tokenIdentifier: ALLOWANCE_TOKEN.identifier,
+      includeInactive: true,
+      offset: page * GRANTED_PAGE,
+      limit: GRANTED_PAGE,
+    })
+    // An answer from a connection replaced meanwhile, or for a wallet no longer connected, is discarded.
+    if (live !== connection) {
+      throw new SparkConnectSuperseded()
+    }
+    requireConnected(walletId)
+    allowances.push(...res.allowances.map(allowanceView))
+    if (res.allowances.length < GRANTED_PAGE) {
+      return { allowances, complete: true }
+    }
+  }
+  return { allowances, complete: false }
+}
+
+/**
+ * The main account's Spark address, the one payers grant allowances to, for the screen that shows it.
+ * Refused before the SDK when the wallet is not the connected one (WalletNotConnected) or the switch is off
+ * (AllowanceNotReady), and while the wallet's exit is alive or its plan unreadable (ReceiveHeldByExit),
+ * since a shown address is a new way to receive into it. sparkOwnSparkAddress checks an identity rather
+ * than a wallet id and keeps an answer that comes late, so it does not serve here.
+ */
+export async function sparkChargeAddress(walletId: string): Promise<string> {
+  requireConnected(walletId)
+  if (!allowancesLive()) {
+    throw new AllowanceNotReady('off')
+  }
+  const sdk = await receiverFreeOfExit()
+  requireConnected(walletId)
+  const res = await sdk.receivePayment({ paymentMethod: new ReceivePaymentMethod.SparkAddress() })
+  // An answer from a connection replaced meanwhile, or for a wallet no longer connected, is discarded.
+  if (live?.sdk !== sdk) {
+    throw new SparkConnectSuperseded()
+  }
+  requireConnected(walletId)
+  return res.paymentRequest
+}
+
+// A new prepare for a pair whose pull may still land could charge it twice, so the pair waits for its
+// record. A file that cannot be read names no pair and holds them all, and a read the platform refused
+// proves nothing either way.
+async function refuseWhileChargeInDoubt(walletId: string, pair: PullPair): Promise<void> {
+  let read: PullInDoubtRead
+  try {
+    read = await readPullInDoubt(walletId)
+  } catch (cause) {
+    throw new ChargeInDoubt('unread', cause)
+  }
+  if (read.kind === 'torn') {
+    throw new ChargeInDoubt('torn')
+  }
+  if (read.records.some(record => samePair(record.response, pair))) {
+    throw new ChargeInDoubt('pair')
+  }
+}
+
+/**
+ * Prepares a charge of `baseUnits` of USDB on an allowance granted to this wallet, paid to its own main
+ * account (the receiver's address left unset). Refused before the SDK when the wallet is not the
+ * connected one (WalletNotConnected), the switch is off (AllowanceNotReady), the amount is not positive
+ * or the allowance is in another token (AllowanceRefused), the payer and token already have a charge in
+ * doubt or the record cannot be read (ChargeInDoubt), or the wallet's exit is alive or its plan unreadable
+ * (ReceiveHeldByExit). The SDK's own refusal rejects as it came. Nothing is written and nothing moves:
+ * the answer is what sparkCharge sends.
+ */
+export async function sparkPrepareCharge(
+  walletId: string,
+  allowance: AllowanceView,
+  baseUnits: bigint,
+): Promise<PreparedPull> {
+  requireConnected(walletId)
+  if (!allowancesLive()) {
+    throw new AllowanceNotReady('off')
+  }
+  refuseTransferUnits(baseUnits)
+  if (allowance.tokenIdentifier !== ALLOWANCE_TOKEN.identifier) {
+    throw new AllowanceRefused('allowance.charge.invalid')
+  }
+  const pair: PullPair = {
+    payerAddress: allowance.ownerAddress,
+    tokenIdentifier: allowance.tokenIdentifier,
+  }
+  return sending(async () => {
+    await refuseWhileChargeInDoubt(walletId, pair)
+    const sdk = await receiverFreeOfExit()
+    requireConnected(walletId)
+    // The SDK stamps the pull's window from the wall clock inside the prepare. The wall clock read before
+    // the call comes no later than that stamp and the boot clock read after it no earlier, so the wait on
+    // the boot clock (pullDeadlinePassed) can only be longer.
+    const writtenAtSec = Math.floor(Date.now() / 1000)
+    const prepared = await sdk.preparePullPayment({
+      payerAddress: pair.payerAddress,
+      tokenIdentifier: pair.tokenIdentifier,
+      receivers: [{ amount: baseUnits, receiverAddress: undefined }],
+    })
+    const writtenBoot = readBootClock()
+    // An answer from a connection replaced meanwhile, or for a wallet no longer connected, is discarded.
+    if (live?.sdk !== sdk) {
+      throw new SparkConnectSuperseded()
+    }
+    requireConnected(walletId)
+    preparedCharges.set(prepared, { walletId, written: { writtenAtSec, writtenBoot } })
+    return prepared
+  })
+}
+
+// The wallet each prepared charge was made for, so a charge sends only an answer this module prepared
+// for the wallet it charges into, and the clocks its prepare read, which the record keeps.
+const preparedCharges = new WeakMap<PreparedPull, { walletId: string; written: PullWritten }>()
+
+export type SparkPullCharge = { record: PullRecord; outcome: PullOutcome }
+
+// What a resume found. `torn` is a record that cannot be read, which holds every pair until the person
+// starts over on it; `read` lists each charge in doubt with what its call came to, empty when none is.
+export type SparkPullResume = { kind: 'torn' } | { kind: 'read'; charges: SparkPullCharge[] }
+
+// The pull call of each wallet now under way, shared by every caller that meets it, so two taps and a
+// focus resume at the same instant send one call and read one outcome. `prepared` is the charge's own
+// answer, or null for a resume.
+const pullsInFlight = new Map<string, { prepared: PreparedPull | null; run: Promise<SparkPullResume> }>()
+
+function sharePull(walletId: string, prepared: PreparedPull | null, run: Promise<SparkPullResume>): Promise<SparkPullResume> {
+  const entry = { prepared, run }
+  pullsInFlight.set(walletId, entry)
+  const done = () => {
+    if (pullsInFlight.get(walletId) === entry) {
+      pullsInFlight.delete(walletId)
+    }
+  }
+  run.then(done, done)
+  return run
+}
+
+function chargeOutcome(result: SparkPullResume): PullOutcome {
+  if (result.kind !== 'read' || result.charges.length !== 1) {
+    throw new Error('spark charge answered no outcome')
+  }
+  return result.charges[0].outcome
+}
+
+function pullStatus(status: PaymentStatus): 'completed' | 'pending' | 'failed' {
+  if (status === PaymentStatus.Completed) {
+    return 'completed'
+  }
+  return status === PaymentStatus.Failed ? 'failed' : 'pending'
+}
+
+// One call on a noted record, always the record as stored, so the first call and every resume send the
+// same bytes and the operator never charges the response twice. `reaching` is told just before the call,
+// since until then nothing reached the operator. The record is cleared only on an outcome that ends it;
+// every other answer keeps it for the next resume.
+async function pullOnRecord(
+  walletId: string,
+  record: PullRecord,
+  ticket: PullTicket,
+  call: PullCall,
+  reaching: () => void = () => {},
+): Promise<PullOutcome> {
+  const sdk = await receiverFreeOfExit()
+  requireConnected(walletId)
+  let answer: PullAnswer
+  try {
+    reaching()
+    const res = await sdk.pullPayment({ prepareResponse: record.response })
+    answer = { status: pullStatus(res.status) }
+  } catch (error) {
+    answer = { error }
+  }
+  // An answer from a connection replaced meanwhile is discarded, and the record stays for the resume.
+  if (live?.sdk !== sdk) {
+    throw new SparkConnectSuperseded()
+  }
+  requireConnected(walletId)
+  const passed = pullDeadlinePassed(record.response.expiryTime, record, {
+    wallMs: Date.now(),
+    boot: readBootClock(),
+  })
+  const outcome = classifyPullOutcome(answer, call, passed)
+  if (outcome.kind === 'received' || outcome.kind === 'notCharged' || outcome.kind === 'refused') {
+    // A clear that fails leaves the record, and the resume sends the same response again.
+    await clearPullInDoubt(walletId, record, { ticket }).catch(() => false)
+  }
+  return outcome
+}
+
+/**
+ * Sends a charge sparkPrepareCharge made for this wallet. The record of the pair is written first, and a
+ * write that fails sends nothing. Refused before anything is written when the wallet is not the connected
+ * one (WalletNotConnected), the switch is off (AllowanceNotReady), or another call of this wallet is under
+ * way, the pair already has a record or the record cannot be read (ChargeInDoubt); a platform error on the
+ * record rejects as it came. A wallet whose exit is alive or whose plan is unreadable refuses
+ * (ReceiveHeldByExit) and its record goes, since nothing was sent. Once sent, the answer is classified as
+ * a first call (classifyPullOutcome); an answer from a replaced connection rejects with
+ * SparkConnectSuperseded and the record stays for sparkResumeCharge. A second charge of the same answer
+ * while this one is under way reads this one's outcome.
+ */
+export async function sparkCharge(walletId: string, prepared: PreparedPull): Promise<PullOutcome> {
+  requireConnected(walletId)
+  if (!allowancesLive()) {
+    throw new AllowanceNotReady('off')
+  }
+  const made = preparedCharges.get(prepared)
+  if (made?.walletId !== walletId) {
+    throw new Error('spark charge not prepared')
+  }
+  const { written } = made
+  const running = pullsInFlight.get(walletId)
+  if (running) {
+    if (running.prepared !== prepared) {
+      throw new ChargeInDoubt('busy')
+    }
+    return chargeOutcome(await running.run)
+  }
+  const run = sending(async (): Promise<SparkPullResume> => {
+    const { record, ticket } = await notePullInFlight(walletId, prepared, written)
+    let reached = false
+    try {
+      const outcome = await pullOnRecord(walletId, record, ticket, 'first', () => {
+        reached = true
+      })
+      return { kind: 'read', charges: [{ record, outcome }] }
+    } catch (cause) {
+      // Nothing reached the operator, so the record shows no doubt.
+      if (!reached) {
+        await clearPullInDoubt(walletId, record, { ticket }).catch(() => false)
+      }
+      throw cause
+    } finally {
+      endPull(ticket)
+    }
+  })
+  return chargeOutcome(await sharePull(walletId, prepared, run))
+}
+
+/**
+ * Sends each charge in doubt of this wallet again, its stored response byte for byte, one call each, and
+ * answers what each came to as a resume. A record is cleared only by an outcome that ends it. While a
+ * charge or resume of this wallet is under way, answers that call's outcome instead of making another;
+ * records of other pairs wait for the next resume. Refused before the SDK as sparkCharge is; a record that
+ * the platform will not read rejects with ChargeInDoubt('unread'). A wallet whose exit is alive or whose
+ * plan is unreadable rejects with ReceiveHeldByExit, sends nothing and keeps every record.
+ */
+export async function sparkResumeCharge(walletId: string): Promise<SparkPullResume> {
+  requireConnected(walletId)
+  if (!allowancesLive()) {
+    throw new AllowanceNotReady('off')
+  }
+  const running = pullsInFlight.get(walletId)
+  if (running) {
+    return running.run
+  }
+  const run = sending(async (): Promise<SparkPullResume> => {
+    // The turn is taken before the read, so nothing clears a record between the read and its call.
+    const ticket = await beginPullResume(walletId)
+    if (!ticket) {
+      throw new ChargeInDoubt('busy')
+    }
+    try {
+      let read: PullInDoubtRead
+      try {
+        read = await readPullInDoubt(walletId)
+      } catch (cause) {
+        throw new ChargeInDoubt('unread', cause)
+      }
+      if (read.kind === 'torn') {
+        return read
+      }
+      const charges: SparkPullCharge[] = []
+      for (const record of read.records) {
+        charges.push({ record, outcome: await pullOnRecord(walletId, record, ticket, 'resume') })
+      }
+      return { kind: 'read', charges }
+    } finally {
+      endPull(ticket)
+    }
+  })
+  return sharePull(walletId, null, run)
+}
+
+/**
+ * Takes a charge in doubt away once its deadline has passed (pullDeadlinePassed), so the pair can be
+ * charged again; before it, nothing goes. `torn` sets aside a record that cannot be read, at any time.
+ * Answers whether the record went, and false while a call of this wallet holds its turn.
+ */
+export async function sparkStartChargeOver(walletId: string, what: PullRecord | 'torn'): Promise<boolean> {
+  requireConnected(walletId)
+  if (!allowancesLive()) {
+    throw new AllowanceNotReady('off')
+  }
+  if (what === 'torn') {
+    return setAsidePullInDoubt(walletId)
+  }
+  return clearPullInDoubt(walletId, what, { afterDeadline: true })
 }
 
 // A spend can take the sat leaves an emergency exit under way is moving on-chain, and a plan does not
@@ -2611,13 +4053,16 @@ function outgoingOf(p: Payment): OutgoingRecord {
 }
 
 // The sends of the last window that the SDK's store lists, newest first. A conversion's own leg is not
-// a send (the money stayed), while a send an automatic conversion funded is one. The store answers
+// a send (the money stayed), nor is an Add to account 2 the connected wallet's legs file holds, while a
+// send an automatic conversion funded is one. The store answers
 // before the first sync too, so a read right after a restart counts what this wallet last synced; the
 // ledger covers this phone's own sends. A page that comes back full has not said what lies past it,
 // so a read that stops on one never claims to have reached past the window.
-async function streetHistory(sdk: BreezSdkInterface): Promise<HistoryRead> {
+async function streetHistory(connection: Connection): Promise<HistoryRead> {
+  const { sdk, walletId } = connection
   const read = async (): Promise<HistoryRead> => {
     const fromTimestamp = BigInt(Math.floor((Date.now() - STREET_WINDOW_MS) / 1000))
+    const legs = await allowanceLegIds(walletId)
     const records: OutgoingRecord[] = []
     for (let page = 0; page < STREET_PAGES; page++) {
       const { payments } = await sdk.listPayments({
@@ -2631,7 +4076,7 @@ async function streetHistory(sdk: BreezSdkInterface): Promise<HistoryRead> {
         limit: STREET_PAGE,
         sortAscending: undefined,
       })
-      records.push(...payments.filter(p => !isConversionLeg(p)).map(outgoingOf))
+      records.push(...payments.filter(p => !isConversionLeg(p) && !isAllowanceLeg(p, legs)).map(outgoingOf))
       if (payments.length < STREET_PAGE) {
         return { records, reachedPastWindow: true }
       }
@@ -2643,6 +4088,17 @@ async function streetHistory(sdk: BreezSdkInterface): Promise<HistoryRead> {
     throw new Error('history read timed out')
   }
   return answer
+}
+
+// An Add moves the wallet's own USDB to its account 2, so the street sum leaves it out as it leaves out a
+// conversion leg. Matched by the id `sendPayment` answered, or by the transfer's hash should the
+// history list it under another id.
+function isAllowanceLeg(p: Payment, legs: AllowanceLegIds): boolean {
+  if (legs.paymentIds.has(p.id)) {
+    return true
+  }
+  const details = p.details
+  return details?.tag === 'Token' && legs.txHashes.has(details.inner.txHash)
 }
 
 // A history that says nothing, so a sum taken from it is unknown and asks.
@@ -2657,10 +4113,10 @@ async function streetReads(spend: StreetSpend): Promise<{ rates: Rates | null; h
   if (spend === null || spend === 'everything' || (await readStreet()).state !== 'on') {
     return { rates: null, history: noHistory }
   }
-  const sdk = requireSdk()
+  const connection = requireConnection()
   const [rates, history] = await Promise.all([
-    streetRates(sdk),
-    streetHistory(sdk).then(
+    streetRates(connection.sdk),
+    streetHistory(connection).then(
       read => () => Promise.resolve(read),
       (cause: unknown) => () => Promise.reject(cause),
     ),
@@ -2672,13 +4128,13 @@ async function streetReads(spend: StreetSpend): Promise<{ rates: Rates | null; h
 // the protection off, with no wallet connected, or when the rates or the history do not answer: a sum
 // that cannot be known is never shown as zero.
 export async function sparkStreetSent(): Promise<number | null> {
-  let sdk: BreezSdkInterface
+  let connection: Connection
   try {
-    sdk = requireSdk()
+    connection = requireConnection()
   } catch {
     return null
   }
-  return readSent({ rates: await streetRates(sdk), history: () => streetHistory(sdk) })
+  return readSent({ rates: await streetRates(connection.sdk), history: () => streetHistory(connection) })
 }
 
 async function streetPrecheck(spend: StreetSpend, handle: string): Promise<StreetPrecheck> {

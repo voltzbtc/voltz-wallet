@@ -27,6 +27,7 @@ import { AddRow } from '../components/AddRow'
 import { GradientButton } from '../components/GradientButton'
 import { decoyRemovalNote } from '../wallet/decoyRemoval'
 import { useSession } from '../hooks/useSession'
+import { useAllowanceRemovalWarning } from '../hooks/useAllowanceRemovalWarning'
 
 export function WalletsScreen(): React.JSX.Element {
   const { t } = useTranslation()
@@ -43,6 +44,7 @@ export function WalletsScreen(): React.JSX.Element {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [asking, setAsking] = useState<ConfirmRequest | null>(null)
+  const askRemoval = useAllowanceRemovalWarning(setAsking, () => navigation.navigate('Allowances'))
   // The decoy session holds its one wallet and adds none (wallet/decoy.ts), so it offers no Add wallet.
   const full = useSession().kind === 'full'
 
@@ -159,13 +161,14 @@ export function WalletsScreen(): React.JSX.Element {
   }
 
   // Warned before confirming, since removing deletes the seed from the device. A removal that takes the
-  // decoy PIN with it says so in place of the warning, which its words repeat.
+  // decoy PIN with it says so in place of the warning, which its words repeat. The allowances warning
+  // comes before the question.
   async function confirmRemove(row: WalletRow) {
     const decoy = await decoyRemovalNote(row.id, rows.length)
     const warning =
       decoy ?? ((await isUnconfirmed(row.id)) ? 'backup.removeUnconfirmed' : 'editWallet.removeWarning')
     const passkey = await passkeyRemovalNote(row.id)
-    setAsking({
+    await askRemoval(row.id, {
       title: t('editWallet.removeTitle'),
       body: passkey ? `${t(warning)}\n\n${t(passkey)}` : t(warning),
       confirm: t('editWallet.remove'),

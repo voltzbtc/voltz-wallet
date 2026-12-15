@@ -794,7 +794,9 @@
     "gallerySeveral": "Esta imagem tem mais de um código. Corte para deixar só o que você quer e tente de novo.",
     "galleryFailed": "Não foi possível ler esta imagem. Tente outra.",
     "manualTitle": "Digite o código",
-    "manualConfirm": "Continuar"
+    "manualConfirm": "Continuar",
+    "hint": "Escaneie o endereço Spark de quem vai cobrar",
+    "notSpark": "Esse código não é um endereço Spark."
   },
   "convert": {
     "title": "Converter",
@@ -1590,7 +1592,11 @@
     "promptOn": "Confirme que é você para ligar a proteção de rua",
     "promptRaise": "Confirme que é você para subir seu limite",
     "promptOff": "Confirme que é você para desligar a proteção de rua",
-    "promptApply": "Confirme que é você para aplicar a mudança"
+    "promptApply": "Confirme que é você para aplicar a mudança",
+    "promptAllowance": "Confirme que é você para autorizar acima do seu limite",
+    "notAuthorizedFace": "O Face ID não confirmou, então nada foi autorizado.",
+    "notAuthorizedFingerprint": "Sua digital não confirmou, então nada foi autorizado.",
+    "notAuthorizedBiometric": "A biometria não confirmou, então nada foi autorizado."
   },
   "decoy": {
     "title": "PIN de fachada",
@@ -1655,5 +1661,220 @@
     "decimal": "Separador decimal",
     "approxSats": "≈ {{amount}} sats",
     "sats": "{{amount}} sats"
+  },
+  "allowance": {
+    "remove": {
+      "active": "Esta carteira tem autorizações ativas. Remover a carteira deste celular não cancela nenhuma, e quem você autorizou ainda pode cobrar do saldo para cobranças até você cancelar.",
+      "balance": "O saldo para cobranças tem {{amount}}. Ele fica com as suas palavras e volta quando você restaurar a carteira.",
+      "unchecked": "Não deu para conferir as autorizações desta carteira. Se houver alguma ativa, ela continua valendo depois de remover.",
+      "anyway": "Remover assim mesmo",
+      "see": "Ver autorizações"
+    },
+    "menu": "Cobranças autorizadas",
+    "intro": {
+      "body1": "Autorize alguém a cobrar de você em dólar digital, até um limite que você escolhe. Você não confirma cada cobrança e cancela quando quiser.",
+      "body2": "As cobranças saem de um saldo à parte, o saldo para cobranças. Ele é público na rede Spark, para quem você autorizou conseguir cobrar. Sua carteira continua privada.",
+      "body3": "Quando você adiciona dólar a esse saldo, quem olha a rede vê que ele veio da sua carteira.",
+      "body4": "As cobranças não têm intervalo. Quem você autorizou pode usar o limite inteiro a qualquer momento, até de uma vez.",
+      "ok": "Entendi"
+    },
+    "balance": {
+      "title": "Saldo para cobranças",
+      "add": "Adicionar",
+      "moveBack": "Trazer para a carteira",
+      "activity": "Movimentos",
+      "stale": "Saldo não atualizado",
+      "notRead": "Não lido ainda",
+      "sats": "Também tem {{sats}} em bitcoin, que as cobranças não usam."
+    },
+    "row": {
+      "limits": "Até {{total}} no total · vale até {{date}}",
+      "used": "Usado {{used}} de {{total}}",
+      "unlimited": "Sem limite"
+    },
+    "status": {
+      "active": "Ativa",
+      "exhausted": "Limite usado",
+      "expired": "Vencida",
+      "revoked": "Cancelada",
+      "revoking": "Cancelando"
+    },
+    "notice": {
+      "used": "{{name}} usou {{amount}} do limite desde a última vez que você olhou."
+    },
+    "new": "Nova autorização",
+    "empty": {
+      "granted": "Nenhuma autorização ainda."
+    },
+    "list": {
+      "notUpdated": "Não atualizado. Lido em {{date}}.",
+      "failed": "Não deu para ler as autorizações agora."
+    },
+    "exit": {
+      "granted": "Criar autorização e adicionar ao saldo ficam parados até a saída terminar. Cancelar continua funcionando."
+    },
+    "err": {
+      "retry": "Tentar de novo",
+      "exitHeld": "Esta carteira está numa saída de emergência.",
+      "notReady": "Não deu para preparar o saldo para cobranças. Nada foi autorizado. Tente de novo.",
+      "clock": "O relógio do celular está diferente do da rede. Deixe a data e a hora automáticas e tente de novo.",
+      "notEnabled": "As cobranças autorizadas não estão disponíveis na rede agora. Cancelar continua funcionando.",
+      "offline": "Sem conexão."
+    },
+    "form": {
+      "name": "Nome (opcional)",
+      "nameHint": "Aluguel, Academia, Ana",
+      "nameNote": "Só aparece para você.",
+      "total": "Pode cobrar até, no total",
+      "perCharge": "Por cobrança, até",
+      "until": "Vale até",
+      "title": "Nova autorização",
+      "who": "Quem vai cobrar",
+      "whoHint": "Endereço Spark, começa com spark1",
+      "paste": "Colar",
+      "scan": "Escanear",
+      "perSame": "Igual ao total",
+      "change": "Mudar",
+      "days30": "30 dias",
+      "days90": "90 dias",
+      "year1": "1 ano",
+      "untilDate": "Até {{date}}",
+      "review": "Revisar",
+      "err": {
+        "notSpark": "Esse não é um endereço Spark. Peça o endereço Spark de quem vai cobrar.",
+        "invoice": "Isso é um pedido de pagamento, não um endereço. Peça o endereço Spark.",
+        "own": "Esse endereço é seu.",
+        "voltz": "A Voltz não cobra por aqui. Confira o endereço.",
+        "zero": "Digite um valor maior que zero.",
+        "decimals": "Use até {{count}} casas decimais.",
+        "perAboveTotal": "O limite por cobrança não pode passar do total.",
+        "tooLarge": "Valor alto demais."
+      }
+    },
+    "review": {
+      "who": "Quem cobra",
+      "title": "Revisar autorização",
+      "from": "Sai do",
+      "noInterval": "As cobranças não têm intervalo. {{name}} pode usar os {{total}} a qualquer momento, em cobranças de até {{per}} cada.",
+      "noIntervalOne": "As cobranças não têm intervalo. {{name}} pode usar os {{total}} a qualquer momento, até numa cobrança só.",
+      "topUp": "Adicionar {{amount}} ao saldo para cobranças agora",
+      "topUpNote": "Sai do dólar da sua carteira. Hoje o saldo para cobranças tem {{balance}}.",
+      "noDollars": "Sua carteira não tem dólar para adicionar. A autorização vale mesmo assim, e as cobranças só passam quando houver saldo.",
+      "convert": "Converter",
+      "authorize": "Autorizar",
+      "authorizing": "Autorizando",
+      "done": "Autorizado",
+      "doneBody": "{{name}} já pode cobrar até {{total}}.",
+      "doneTopUpFailed": "Autorizado. O dólar não foi adicionado ao saldo para cobranças. Tente adicionar de novo.",
+      "doneTopUpUnknown": "Autorizado. Conferindo se o dólar chegou ao saldo para cobranças.",
+      "checking": "Conferindo se a autorização foi criada.",
+      "unconfirmed": "Não deu para confirmar a autorização. Tente de novo; se ela já existir, o app mostra.",
+      "alreadyActive": "Já existe uma autorização ativa para este endereço. Para mudar os limites, cancele a atual e crie outra.",
+      "seeIt": "Ver autorização",
+      "quota": "Você chegou ao máximo de autorizações ativas que a rede aceita. Cancele uma para criar outra.",
+      "exitHeld": "Esta carteira está numa saída de emergência. Nada foi autorizado.",
+      "notNoted": "Não deu para registrar a autorização na proteção de rua, então nada foi autorizado. Tente de novo.",
+      "refused": "A rede recusou a autorização. Nada foi autorizado."
+    },
+    "detail": {
+      "used": "Usado do limite",
+      "usedOf": "{{used}} de {{total}}",
+      "usedNote": "Conta também cobranças que começaram e não terminaram, então pode ser maior que o que saiu de fato.",
+      "created": "Criada em",
+      "status": "Situação",
+      "rename": "Mudar nome",
+      "save": "Salvar",
+      "changeLimits": "Para mudar os limites, cancele esta e crie outra.",
+      "cancel": "Cancelar autorização",
+      "renameFailed": "Não deu para salvar o nome. Tente de novo."
+    },
+    "cancel": {
+      "title": "Cancelar esta autorização?",
+      "body": "{{name}} não vai poder começar cobranças novas. Uma cobrança que já estava em andamento ainda pode terminar nos próximos minutos.",
+      "back": "Voltar",
+      "waiting": "Cancelando. Esperando a rede confirmar.",
+      "done": "Cancelada. Nenhuma cobrança nova pode começar.",
+      "failed": "Não cancelada. A rede não respondeu, tente de novo.",
+      "notConfirmed": "A rede ainda não confirmou o cancelamento. Tente cancelar de novo.",
+      "clockAhead": "Esta autorização foi criada com o relógio do celular adiantado. Deixe a data e a hora automáticas e tente de novo em um minuto."
+    },
+    "activity": {
+      "title": "Movimentos do saldo para cobranças",
+      "added": "Adicionado",
+      "movedBack": "Trazido para a carteira",
+      "out": "Saída",
+      "received": "Recebido",
+      "note": "A rede não diz quem fez cada cobrança. Veja quanto cada autorização usou na lista.",
+      "empty": "Nenhum movimento ainda.",
+      "mayMiss": "Pode faltar movimento recente."
+    },
+    "move": {
+      "addTitle": "Adicionar ao saldo para cobranças",
+      "addNote": "Sai do dólar da sua carteira. Quem olha a rede vê que veio da sua carteira.",
+      "backTitle": "Trazer para a carteira",
+      "backNote": "Volta para o dólar da sua carteira.",
+      "available": "Disponível {{amount}}",
+      "all": "Tudo",
+      "add": "Adicionar",
+      "back": "Trazer",
+      "moving": "Movendo",
+      "addedDone": "Pronto. {{amount}} no saldo para cobranças.",
+      "backDone": "Pronto. {{amount}} de volta na carteira.",
+      "pending": "A caminho. Confira o saldo em instantes.",
+      "unknown": "Não deu para confirmar se o dólar foi movido. Confira os dois saldos antes de tentar de novo.",
+      "refused": "Não foi movido. Nada saiu.",
+      "exitHeld": "Esta carteira está numa saída de emergência. Nada foi movido."
+    },
+    "tab": {
+      "granted": "Você autorizou",
+      "received": "Autorizaram você"
+    },
+    "received": {
+      "limits": "Até {{per}} por vez · restam {{remaining}}",
+      "until": "Vale até {{date}}",
+      "empty": "Ninguém autorizou você ainda. Para alguém autorizar, mande seu endereço Spark.",
+      "showAddress": "Mostrar meu endereço",
+      "inDoubt": "Uma cobrança de {{amount}} está sendo conferida. Cobrar desta autorização fica parado até ela terminar.",
+      "lapsed": "Não deu para confirmar a cobrança de {{amount}}. Ela pode ter chegado. Confira no Histórico antes de cobrar de novo.",
+      "unreadable": "Não deu para ler o registro da última cobrança. Confira no Histórico antes de cobrar de novo.",
+      "seeHistory": "Ver Histórico",
+      "startOver": "Começar de novo",
+      "startOverTitle": "Começar de novo?",
+      "startOverBody": "Se a última cobrança chegou, cobrar de novo cobra outra vez. Confira no Histórico antes.",
+      "exitHeld": "Cobrar fica parado até a saída terminar."
+    },
+    "address": {
+      "title": "Seu endereço Spark",
+      "body": "Mande este endereço para quem vai autorizar você a cobrar.",
+      "copy": "Copiar",
+      "share": "Compartilhar",
+      "copied": "Copiado",
+      "failed": "Não deu para mostrar o endereço agora.",
+      "exitHeld": "O endereço fica escondido até a saída terminar."
+    },
+    "charge": {
+      "received": "Recebido {{amount}}",
+      "notCharged": "Não cobrado. A rede não aceitou esta cobrança.",
+      "button": "Cobrar",
+      "title": "Cobrar de {{name}}",
+      "amount": "Valor",
+      "max": "Até {{max}} nesta cobrança.",
+      "confirm": "Cobrar {{amount}} de {{name}}?",
+      "preparing": "Preparando",
+      "charging": "Cobrando",
+      "checking": "Conferindo. A cobrança foi enviada e ainda não foi confirmada. O app confere sozinho.",
+      "lapsed": "Não deu para confirmar. A cobrança pode ter chegado; o Histórico mostra se chegou.",
+      "couldNotCover": "O saldo do outro lado não cobriu esta cobrança. Nada foi cobrado.",
+      "overPer": "Acima do limite por cobrança, que é {{max}}.",
+      "overTotal": "Acima do que ainda resta, {{remaining}}.",
+      "invalid": "Esta autorização não vale mais.",
+      "recipient": "Esta autorização não deixa cobrar para esta carteira.",
+      "notSaved": "Não deu para guardar o registro da cobrança, então nada foi cobrado. Tente de novo.",
+      "offline": "Sem conexão. Nada foi cobrado.",
+      "exitHeld": "Esta carteira está numa saída de emergência. Nada foi cobrado.",
+      "notEnabled": "As cobranças autorizadas não estão disponíveis na rede agora. Nada foi cobrado.",
+      "prepareFailed": "Não deu para preparar a cobrança. Nada foi cobrado.",
+      "done": "Concluir"
+    }
   }
 }

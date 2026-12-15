@@ -760,7 +760,9 @@
     "gallerySeveral": "Gambar ini berisi lebih dari satu kode. Potong hingga tersisa kode yang Anda inginkan, lalu coba lagi.",
     "galleryFailed": "Gambar ini tidak dapat dibaca. Coba gambar lain.",
     "manualTitle": "Ketik kodenya",
-    "manualConfirm": "Lanjutkan"
+    "manualConfirm": "Lanjutkan",
+    "hint": "Pindai alamat Spark pihak yang akan menagih",
+    "notSpark": "Kode itu bukan alamat Spark."
   },
   "convert": {
     "title": "Konversi",
@@ -1554,7 +1556,11 @@
     "promptOn": "Konfirmasi bahwa ini Anda untuk mengaktifkan perlindungan di jalan",
     "promptRaise": "Konfirmasi bahwa ini Anda untuk menaikkan batas Anda",
     "promptOff": "Konfirmasi bahwa ini Anda untuk menonaktifkan perlindungan di jalan",
-    "promptApply": "Konfirmasi bahwa ini Anda untuk menerapkan perubahan"
+    "promptApply": "Konfirmasi bahwa ini Anda untuk menerapkan perubahan",
+    "promptAllowance": "Konfirmasi bahwa ini Anda untuk memberi otorisasi di atas batas Anda",
+    "notAuthorizedFace": "Face ID tidak mengonfirmasi, jadi tidak ada yang diotorisasi.",
+    "notAuthorizedFingerprint": "Sidik jari Anda tidak terkonfirmasi, jadi tidak ada yang diotorisasi.",
+    "notAuthorizedBiometric": "Biometrik tidak mengonfirmasi, jadi tidak ada yang diotorisasi."
   },
   "decoy": {
     "title": "PIN umpan",
@@ -1619,5 +1625,220 @@
     "decimal": "Pemisah desimal",
     "approxSats": "≈ {{amount}} sats",
     "sats": "{{amount}} sats"
+  },
+  "allowance": {
+    "remove": {
+      "active": "Dompet ini memiliki otorisasi aktif. Menghapus dompet dari ponsel ini tidak membatalkan satu pun, dan pihak yang Anda beri otorisasi masih dapat menagih dari saldo tagihan hingga Anda membatalkannya.",
+      "balance": "Saldo tagihan berisi {{amount}}. Saldo ini tetap terikat pada kata pemulihan Anda dan kembali saat Anda memulihkan dompet.",
+      "unchecked": "Otorisasi dompet ini tidak dapat diperiksa. Jika ada yang aktif, otorisasi itu tetap berlaku setelah dompet dihapus.",
+      "anyway": "Tetap hapus",
+      "see": "Lihat otorisasi"
+    },
+    "menu": "Tagihan yang diotorisasi",
+    "intro": {
+      "body1": "Izinkan seseorang menagih Anda dalam dolar digital, hingga batas yang Anda pilih. Anda tidak perlu mengonfirmasi setiap tagihan, dan Anda bisa membatalkan otorisasi kapan saja.",
+      "body2": "Tagihan diambil dari saldo terpisah, yaitu saldo tagihan Anda. Saldo ini publik di jaringan Spark agar pihak yang Anda beri otorisasi bisa menagihnya. Dompet Anda tetap privat.",
+      "body3": "Saat Anda menambahkan dolar ke saldo itu, siapa pun yang melihat jaringan dapat melihat bahwa dolar itu berasal dari dompet Anda.",
+      "body4": "Tagihan tidak punya interval. Pihak yang Anda beri otorisasi bisa memakai seluruh batas kapan saja, bahkan sekaligus.",
+      "ok": "Mengerti"
+    },
+    "balance": {
+      "title": "Saldo tagihan",
+      "add": "Tambah",
+      "moveBack": "Pindahkan ke dompet",
+      "activity": "Aktivitas",
+      "stale": "Saldo belum diperbarui",
+      "notRead": "Belum dibaca",
+      "sats": "Juga berisi {{sats}} dalam bitcoin, yang tidak dipakai untuk tagihan."
+    },
+    "row": {
+      "limits": "Hingga {{total}} secara total · berlaku sampai {{date}}",
+      "used": "Terpakai {{used}} dari {{total}}",
+      "unlimited": "Tanpa batas"
+    },
+    "status": {
+      "active": "Aktif",
+      "exhausted": "Batas habis",
+      "expired": "Kedaluwarsa",
+      "revoked": "Dibatalkan",
+      "revoking": "Membatalkan"
+    },
+    "notice": {
+      "used": "{{name}} memakai {{amount}} dari batas sejak terakhir kali Anda melihat."
+    },
+    "new": "Otorisasi baru",
+    "empty": {
+      "granted": "Belum ada otorisasi."
+    },
+    "list": {
+      "notUpdated": "Belum diperbarui. Dibaca {{date}}.",
+      "failed": "Otorisasi Anda tidak dapat dibaca saat ini."
+    },
+    "exit": {
+      "granted": "Membuat otorisasi dan menambah saldo menunggu sampai jalur darurat selesai. Membatalkan tetap bisa."
+    },
+    "err": {
+      "retry": "Coba lagi",
+      "exitHeld": "Dompet ini sedang dalam jalur darurat.",
+      "notReady": "Saldo tagihan Anda tidak dapat disiapkan. Tidak ada yang diotorisasi. Coba lagi.",
+      "clock": "Jam ponsel Anda tidak sama dengan jam jaringan. Atur tanggal dan waktu ke otomatis, lalu coba lagi.",
+      "notEnabled": "Tagihan yang diotorisasi sedang tidak tersedia di jaringan. Membatalkan tetap bisa.",
+      "offline": "Tidak ada koneksi."
+    },
+    "form": {
+      "name": "Nama (opsional)",
+      "nameHint": "Sewa, Gym, Rina",
+      "nameNote": "Hanya Anda yang melihatnya.",
+      "total": "Total yang bisa ditagih, maksimal",
+      "perCharge": "Per tagihan, maksimal",
+      "until": "Berlaku sampai",
+      "title": "Otorisasi baru",
+      "who": "Siapa yang akan menagih",
+      "whoHint": "Alamat Spark, diawali spark1",
+      "paste": "Tempel",
+      "scan": "Pindai",
+      "perSame": "Sama dengan total",
+      "change": "Ubah",
+      "days30": "30 hari",
+      "days90": "90 hari",
+      "year1": "1 tahun",
+      "untilDate": "Sampai {{date}}",
+      "review": "Tinjau",
+      "err": {
+        "notSpark": "Itu bukan alamat Spark. Minta alamat Spark dari pihak yang akan menagih.",
+        "invoice": "Itu permintaan pembayaran, bukan alamat. Minta alamat Spark.",
+        "own": "Alamat itu milik Anda.",
+        "voltz": "Voltz tidak pernah menagih dengan cara ini. Periksa alamatnya.",
+        "zero": "Masukkan jumlah lebih dari nol.",
+        "decimals": "Gunakan maksimal {{count}} angka desimal.",
+        "perAboveTotal": "Batas per tagihan tidak boleh lebih dari total.",
+        "tooLarge": "Jumlah itu terlalu besar."
+      }
+    },
+    "review": {
+      "who": "Yang menagih",
+      "title": "Tinjau otorisasi",
+      "from": "Diambil dari",
+      "noInterval": "Tagihan tidak punya interval. {{name}} bisa memakai {{total}} kapan saja, dalam tagihan masing-masing hingga {{per}}.",
+      "noIntervalOne": "Tagihan tidak punya interval. {{name}} bisa memakai {{total}} kapan saja, bahkan dalam satu tagihan saja.",
+      "topUp": "Tambahkan {{amount}} ke saldo tagihan Anda sekarang",
+      "topUpNote": "Diambil dari dolar di dompet Anda. Saldo tagihan Anda sekarang berisi {{balance}}.",
+      "noDollars": "Dompet Anda tidak punya dolar untuk ditambahkan. Otorisasi tetap berlaku, dan tagihan hanya berhasil saat ada saldo.",
+      "convert": "Konversi",
+      "authorize": "Beri otorisasi",
+      "authorizing": "Memberi otorisasi",
+      "done": "Diotorisasi",
+      "doneBody": "{{name}} sekarang bisa menagih hingga {{total}}.",
+      "doneTopUpFailed": "Diotorisasi. Dolar tidak ditambahkan ke saldo tagihan Anda. Coba tambahkan lagi.",
+      "doneTopUpUnknown": "Diotorisasi. Memeriksa apakah dolar sudah sampai di saldo tagihan Anda.",
+      "checking": "Memeriksa apakah otorisasi sudah dibuat.",
+      "unconfirmed": "Otorisasi tidak dapat dikonfirmasi. Coba lagi; jika sudah ada, aplikasi akan menampilkannya.",
+      "alreadyActive": "Sudah ada otorisasi aktif untuk alamat ini. Untuk mengubah batas, batalkan otorisasi itu dan buat yang baru.",
+      "seeIt": "Lihat otorisasi",
+      "quota": "Anda sudah mencapai jumlah maksimum otorisasi aktif yang diterima jaringan. Batalkan satu untuk membuat yang lain.",
+      "exitHeld": "Dompet ini sedang dalam jalur darurat. Tidak ada yang diotorisasi.",
+      "notNoted": "Otorisasi tidak dapat dicatat di perlindungan di jalan, jadi tidak ada yang diotorisasi. Coba lagi.",
+      "refused": "Jaringan menolak otorisasi. Tidak ada yang diotorisasi."
+    },
+    "detail": {
+      "used": "Terpakai dari batas",
+      "usedOf": "{{used}} dari {{total}}",
+      "usedNote": "Juga menghitung tagihan yang sudah dimulai tetapi tidak selesai, jadi bisa lebih tinggi dari yang benar-benar keluar.",
+      "created": "Dibuat",
+      "status": "Status otorisasi",
+      "rename": "Ganti nama",
+      "save": "Simpan",
+      "changeLimits": "Untuk mengubah batas, batalkan otorisasi ini dan buat yang baru.",
+      "cancel": "Batalkan otorisasi",
+      "renameFailed": "Nama tidak dapat disimpan. Coba lagi."
+    },
+    "cancel": {
+      "title": "Batalkan otorisasi ini?",
+      "body": "{{name}} tidak akan bisa memulai tagihan baru. Tagihan yang sudah berjalan masih bisa selesai dalam beberapa menit ke depan.",
+      "back": "Kembali",
+      "waiting": "Membatalkan. Menunggu konfirmasi jaringan.",
+      "done": "Dibatalkan. Tidak ada tagihan baru yang bisa dimulai.",
+      "failed": "Tidak dibatalkan. Jaringan tidak merespons, coba lagi.",
+      "notConfirmed": "Jaringan belum mengonfirmasi pembatalan. Coba batalkan lagi.",
+      "clockAhead": "Otorisasi ini dibuat saat jam ponsel Anda terlalu cepat. Atur tanggal dan waktu ke otomatis, lalu coba lagi dalam satu menit."
+    },
+    "activity": {
+      "title": "Aktivitas saldo tagihan",
+      "added": "Ditambahkan",
+      "movedBack": "Dipindahkan ke dompet",
+      "out": "Keluar",
+      "received": "Diterima",
+      "note": "Jaringan tidak memberi tahu siapa yang membuat setiap tagihan. Lihat berapa yang dipakai setiap otorisasi di daftar.",
+      "empty": "Belum ada aktivitas.",
+      "mayMiss": "Mungkin ada aktivitas terbaru yang belum tampil."
+    },
+    "move": {
+      "addTitle": "Tambah ke saldo tagihan",
+      "addNote": "Diambil dari dolar di dompet Anda. Siapa pun yang melihat jaringan dapat melihat bahwa dana ini berasal dari dompet Anda.",
+      "backTitle": "Pindahkan ke dompet",
+      "backNote": "Kembali ke dolar di dompet Anda.",
+      "available": "Tersedia {{amount}}",
+      "all": "Semua",
+      "add": "Tambah",
+      "back": "Pindahkan",
+      "moving": "Memindahkan",
+      "addedDone": "Selesai. {{amount}} ada di saldo tagihan Anda.",
+      "backDone": "Selesai. {{amount}} kembali di dompet Anda.",
+      "pending": "Sedang dalam perjalanan. Periksa saldo sebentar lagi.",
+      "unknown": "Tidak dapat memastikan apakah dolar sudah dipindahkan. Periksa kedua saldo sebelum mencoba lagi.",
+      "refused": "Tidak dipindahkan. Tidak ada yang keluar.",
+      "exitHeld": "Dompet ini sedang dalam jalur darurat. Tidak ada yang dipindahkan."
+    },
+    "tab": {
+      "granted": "Anda mengotorisasi",
+      "received": "Mengotorisasi Anda"
+    },
+    "received": {
+      "limits": "Hingga {{per}} sekali tagih · sisa {{remaining}}",
+      "until": "Berlaku sampai {{date}}",
+      "empty": "Belum ada yang memberi Anda otorisasi. Agar diotorisasi, kirim alamat Spark Anda.",
+      "showAddress": "Tampilkan alamat saya",
+      "inDoubt": "Tagihan sebesar {{amount}} sedang diperiksa. Menagih dengan otorisasi ini menunggu sampai pemeriksaan selesai.",
+      "lapsed": "Tagihan sebesar {{amount}} tidak dapat dikonfirmasi. Mungkin sudah masuk. Periksa Riwayat sebelum menagih lagi.",
+      "unreadable": "Catatan tagihan terakhir tidak dapat dibaca. Periksa Riwayat sebelum menagih lagi.",
+      "seeHistory": "Lihat Riwayat",
+      "startOver": "Mulai ulang",
+      "startOverTitle": "Mulai ulang?",
+      "startOverBody": "Jika tagihan terakhir sudah masuk, menagih lagi akan menagih sekali lagi. Periksa Riwayat dulu.",
+      "exitHeld": "Menagih menunggu sampai jalur darurat selesai."
+    },
+    "address": {
+      "title": "Alamat Spark Anda",
+      "body": "Kirim alamat ini ke pihak yang akan memberi Anda otorisasi untuk menagih.",
+      "copy": "Salin",
+      "share": "Bagikan",
+      "copied": "Disalin",
+      "failed": "Alamat tidak dapat ditampilkan saat ini.",
+      "exitHeld": "Alamat tetap tersembunyi sampai jalur darurat selesai."
+    },
+    "charge": {
+      "received": "Diterima {{amount}}",
+      "notCharged": "Tidak ditagih. Jaringan tidak menerima tagihan ini.",
+      "button": "Tagih",
+      "title": "Tagih {{name}}",
+      "amount": "Jumlah",
+      "max": "Hingga {{max}} untuk tagihan ini.",
+      "confirm": "Tagih {{name}} sebesar {{amount}}?",
+      "preparing": "Menyiapkan",
+      "charging": "Menagih",
+      "checking": "Memeriksa. Tagihan sudah dikirim dan belum dikonfirmasi. Aplikasi memeriksanya sendiri.",
+      "lapsed": "Tidak dapat dikonfirmasi. Tagihan mungkin sudah masuk; Riwayat menunjukkan apakah sudah masuk.",
+      "couldNotCover": "Saldo pihak lain tidak menutupi tagihan ini. Tidak ada yang ditagih.",
+      "overPer": "Melebihi batas per tagihan, yaitu {{max}}.",
+      "overTotal": "Lebih dari sisanya, yaitu {{remaining}}.",
+      "invalid": "Otorisasi ini sudah tidak berlaku.",
+      "recipient": "Otorisasi ini tidak mengizinkan penagihan ke dompet ini.",
+      "notSaved": "Catatan tagihan tidak dapat disimpan, jadi tidak ada yang ditagih. Coba lagi.",
+      "offline": "Tidak ada koneksi. Tidak ada yang ditagih.",
+      "exitHeld": "Dompet ini sedang dalam jalur darurat. Tidak ada yang ditagih.",
+      "notEnabled": "Tagihan yang diotorisasi sedang tidak tersedia di jaringan. Tidak ada yang ditagih.",
+      "prepareFailed": "Tagihan tidak dapat disiapkan. Tidak ada yang ditagih.",
+      "done": "Selesai"
+    }
   }
 }

@@ -33,6 +33,7 @@ jest.mock('../src/wallet/spark', () => ({
   connectActiveSpark: jest.fn(async () => undefined),
   connectSpark: jest.fn(async () => undefined),
   disconnectSpark: jest.fn(async () => undefined),
+  closeAllowanceAccount: jest.fn(async () => undefined),
   sparkEraseLocalData: jest.fn(async () => undefined),
   whileSparkErasing: jest.fn((work: () => Promise<unknown>) => work()),
 }))

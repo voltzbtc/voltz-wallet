@@ -777,7 +777,9 @@
     "gallerySeveral": "Dieses Bild enthält mehr als einen Code. Schneide es auf den gewünschten zu und versuche es noch einmal.",
     "galleryFailed": "Dieses Bild konnte nicht gelesen werden. Versuche ein anderes.",
     "manualTitle": "Code eingeben",
-    "manualConfirm": "Weiter"
+    "manualConfirm": "Weiter",
+    "hint": "Scanne die Spark-Adresse der Person, die abbuchen wird",
+    "notSpark": "Dieser Code ist keine Spark-Adresse."
   },
   "convert": {
     "title": "Umwandeln",
@@ -1572,7 +1574,11 @@
     "promptOn": "Bestätige, dass du es bist, um den Straßenschutz einzuschalten",
     "promptRaise": "Bestätige, dass du es bist, um dein Limit zu erhöhen",
     "promptOff": "Bestätige, dass du es bist, um den Straßenschutz auszuschalten",
-    "promptApply": "Bestätige, dass du es bist, um die Änderung zu übernehmen"
+    "promptApply": "Bestätige, dass du es bist, um die Änderung zu übernehmen",
+    "promptAllowance": "Bestätige, dass du es bist, um eine Berechtigung über deinem Limit zu erteilen",
+    "notAuthorizedFace": "Face ID hat nicht bestätigt, daher wurde keine Berechtigung erteilt.",
+    "notAuthorizedFingerprint": "Dein Fingerabdruck hat nicht bestätigt, daher wurde keine Berechtigung erteilt.",
+    "notAuthorizedBiometric": "Die Biometrie hat nicht bestätigt, daher wurde keine Berechtigung erteilt."
   },
   "decoy": {
     "title": "Tarn-PIN",
@@ -1637,5 +1643,220 @@
     "decimal": "Dezimaltrennzeichen",
     "approxSats": "≈ {{amount}} sats",
     "sats": "{{amount}} sats"
+  },
+  "allowance": {
+    "remove": {
+      "active": "Diese Wallet hat aktive Berechtigungen. Wenn du die Wallet von diesem Telefon entfernst, wird keine davon aufgehoben, und wen du berechtigt hast, kann weiter vom Guthaben für Abbuchungen abbuchen, bis du sie widerrufst.",
+      "balance": "Im Guthaben für Abbuchungen liegen {{amount}}. Es bleibt bei deinen Wiederherstellungswörtern und kommt zurück, wenn du die Wallet wiederherstellst.",
+      "unchecked": "Die Berechtigungen dieser Wallet konnten nicht geprüft werden. Eine aktive gilt auch nach dem Entfernen weiter.",
+      "anyway": "Trotzdem entfernen",
+      "see": "Berechtigungen ansehen"
+    },
+    "menu": "Berechtigte Abbuchungen",
+    "intro": {
+      "body1": "Erlaube jemandem, in digitalen Dollar von dir abzubuchen, bis zu einem Limit, das du wählst. Du bestätigst nicht jede Abbuchung und kannst jederzeit widerrufen.",
+      "body2": "Abbuchungen gehen von einem eigenen Guthaben ab, dem Guthaben für Abbuchungen. Es ist im Spark-Netzwerk öffentlich, damit die Person, die du berechtigst, davon abbuchen kann. Deine Wallet bleibt privat.",
+      "body3": "Wenn du diesem Guthaben Dollar hinzufügst, kann jeder, der sich das Netzwerk ansieht, erkennen, dass sie aus deiner Wallet kommen.",
+      "body4": "Abbuchungen haben kein Intervall. Wen du berechtigst, kann das ganze Limit jederzeit nutzen, sogar alles auf einmal.",
+      "ok": "Verstanden"
+    },
+    "balance": {
+      "title": "Guthaben für Abbuchungen",
+      "add": "Hinzufügen",
+      "moveBack": "In die Wallet verschieben",
+      "activity": "Aktivität",
+      "stale": "Guthaben nicht aktualisiert",
+      "notRead": "Noch nicht gelesen",
+      "sats": "Enthält außerdem {{sats}} in Bitcoin, die Abbuchungen nicht nutzen."
+    },
+    "row": {
+      "limits": "Bis zu {{total}} insgesamt · bis {{date}}",
+      "used": "{{used}} von {{total}} genutzt",
+      "unlimited": "Kein Limit"
+    },
+    "status": {
+      "active": "Aktiv",
+      "exhausted": "Limit ausgeschöpft",
+      "expired": "Abgelaufen",
+      "revoked": "Widerrufen",
+      "revoking": "Wird widerrufen"
+    },
+    "notice": {
+      "used": "{{name}} hat seit deinem letzten Blick {{amount}} vom Limit genutzt."
+    },
+    "new": "Neue Berechtigung",
+    "empty": {
+      "granted": "Noch keine Berechtigungen."
+    },
+    "list": {
+      "notUpdated": "Nicht aktualisiert. Gelesen am {{date}}.",
+      "failed": "Deine Berechtigungen konnten gerade nicht gelesen werden."
+    },
+    "exit": {
+      "granted": "Berechtigungen erstellen und dem Guthaben etwas hinzufügen warten, bis der Notausgang endet. Widerrufen funktioniert weiterhin."
+    },
+    "err": {
+      "retry": "Erneut versuchen",
+      "exitHeld": "Für diese Wallet läuft ein Notausgang.",
+      "notReady": "Dein Guthaben für Abbuchungen konnte nicht vorbereitet werden. Es wurde keine Berechtigung erteilt. Versuche es erneut.",
+      "clock": "Die Uhr deines Telefons stimmt nicht mit der des Netzwerks überein. Stelle Datum und Uhrzeit auf automatisch und versuche es erneut.",
+      "notEnabled": "Berechtigte Abbuchungen sind im Netzwerk gerade nicht verfügbar. Widerrufen funktioniert weiterhin.",
+      "offline": "Keine Verbindung."
+    },
+    "form": {
+      "name": "Bezeichnung (optional)",
+      "nameHint": "Miete, Fitnessstudio, Ana",
+      "nameNote": "Nur du siehst sie.",
+      "total": "Darf insgesamt abbuchen bis",
+      "perCharge": "Pro Abbuchung bis",
+      "until": "Gültig bis",
+      "title": "Neue Berechtigung",
+      "who": "Wer abbucht",
+      "whoHint": "Spark-Adresse, beginnt mit spark1",
+      "paste": "Einfügen",
+      "scan": "Scannen",
+      "perSame": "Wie der Gesamtbetrag",
+      "change": "Ändern",
+      "days30": "30 Tage",
+      "days90": "90 Tage",
+      "year1": "1 Jahr",
+      "untilDate": "Bis {{date}}",
+      "review": "Prüfen",
+      "err": {
+        "notSpark": "Das ist keine Spark-Adresse. Frag die Person, die abbuchen wird, nach ihrer Spark-Adresse.",
+        "invoice": "Das ist eine Zahlungsanforderung, keine Adresse. Frag nach der Spark-Adresse.",
+        "own": "Diese Adresse gehört dir.",
+        "voltz": "Voltz bucht nie auf diese Weise ab. Prüfe die Adresse.",
+        "zero": "Gib einen Betrag über null ein.",
+        "decimals": "Verwende höchstens {{count}} Nachkommastellen.",
+        "perAboveTotal": "Das Limit pro Abbuchung darf nicht über dem Gesamtbetrag liegen.",
+        "tooLarge": "Dieser Betrag ist zu hoch."
+      }
+    },
+    "review": {
+      "who": "Wer abbucht",
+      "title": "Berechtigung prüfen",
+      "from": "Geht ab von",
+      "noInterval": "Abbuchungen haben kein Intervall. {{name}} kann die {{total}} jederzeit nutzen, in Abbuchungen von jeweils bis zu {{per}}.",
+      "noIntervalOne": "Abbuchungen haben kein Intervall. {{name}} kann die {{total}} jederzeit nutzen, sogar in einer einzigen Abbuchung.",
+      "topUp": "Jetzt {{amount}} zum Guthaben für Abbuchungen hinzufügen",
+      "topUpNote": "Kommt aus den Dollar in deiner Wallet. Dein Guthaben für Abbuchungen enthält gerade {{balance}}.",
+      "noDollars": "Deine Wallet hat keine Dollar zum Hinzufügen. Die Berechtigung gilt trotzdem, und Abbuchungen gehen nur durch, wenn Guthaben da ist.",
+      "convert": "Umwandeln",
+      "authorize": "Berechtigen",
+      "authorizing": "Wird berechtigt",
+      "done": "Berechtigt",
+      "doneBody": "{{name}} kann jetzt bis zu {{total}} abbuchen.",
+      "doneTopUpFailed": "Berechtigt. Die Dollar wurden deinem Guthaben für Abbuchungen nicht hinzugefügt. Versuche erneut, sie hinzuzufügen.",
+      "doneTopUpUnknown": "Berechtigt. Es wird geprüft, ob die Dollar dein Guthaben für Abbuchungen erreicht haben.",
+      "checking": "Es wird geprüft, ob die Berechtigung erstellt wurde.",
+      "unconfirmed": "Die Berechtigung konnte nicht bestätigt werden. Versuche es erneut; falls sie schon existiert, zeigt die App sie an.",
+      "alreadyActive": "Für diese Adresse gibt es schon eine aktive Berechtigung. Um die Limits zu ändern, widerrufe sie und erstelle eine neue.",
+      "seeIt": "Berechtigung ansehen",
+      "quota": "Du hast die Höchstzahl aktiver Berechtigungen erreicht, die das Netzwerk annimmt. Widerrufe eine, um eine neue zu erstellen.",
+      "exitHeld": "Für diese Wallet läuft ein Notausgang. Es wurde keine Berechtigung erteilt.",
+      "notNoted": "Die Berechtigung konnte nicht im Straßenschutz vermerkt werden, daher wurde keine Berechtigung erteilt. Versuche es erneut.",
+      "refused": "Das Netzwerk hat die Berechtigung abgelehnt. Es wurde keine Berechtigung erteilt."
+    },
+    "detail": {
+      "used": "Vom Limit genutzt",
+      "usedOf": "{{used}} von {{total}}",
+      "usedNote": "Zählt auch Abbuchungen mit, die begonnen und nicht abgeschlossen wurden, daher kann der Wert höher sein als das, was tatsächlich abging.",
+      "created": "Erstellt am",
+      "status": "Zustand",
+      "rename": "Umbenennen",
+      "save": "Speichern",
+      "changeLimits": "Um die Limits zu ändern, widerrufe diese und erstelle eine neue.",
+      "cancel": "Berechtigung widerrufen",
+      "renameFailed": "Die Bezeichnung konnte nicht gespeichert werden. Versuche es erneut."
+    },
+    "cancel": {
+      "title": "Diese Berechtigung widerrufen?",
+      "body": "{{name}} kann keine neuen Abbuchungen mehr starten. Eine bereits laufende Abbuchung kann in den nächsten Minuten noch abgeschlossen werden.",
+      "back": "Zurück",
+      "waiting": "Wird widerrufen. Warte auf die Bestätigung des Netzwerks.",
+      "done": "Widerrufen. Es kann keine neue Abbuchung mehr starten.",
+      "failed": "Nicht widerrufen. Das Netzwerk hat nicht geantwortet, versuche es erneut.",
+      "notConfirmed": "Das Netzwerk hat den Widerruf noch nicht bestätigt. Versuche erneut zu widerrufen.",
+      "clockAhead": "Diese Berechtigung wurde erstellt, als die Uhr deines Telefons vorging. Stelle Datum und Uhrzeit auf automatisch und versuche es in einer Minute erneut."
+    },
+    "activity": {
+      "title": "Aktivität des Guthabens für Abbuchungen",
+      "added": "Hinzugefügt",
+      "movedBack": "In die Wallet verschoben",
+      "out": "Ausgehend",
+      "received": "Empfangen",
+      "note": "Das Netzwerk sagt nicht, wer welche Abbuchung gemacht hat. Wie viel jede Berechtigung genutzt hat, siehst du in der Liste.",
+      "empty": "Noch keine Aktivität.",
+      "mayMiss": "Aktuelle Aktivität fehlt womöglich."
+    },
+    "move": {
+      "addTitle": "Zum Guthaben für Abbuchungen hinzufügen",
+      "addNote": "Kommt aus den Dollar in deiner Wallet. Wer sich das Netzwerk ansieht, kann erkennen, dass es aus deiner Wallet kam.",
+      "backTitle": "In die Wallet verschieben",
+      "backNote": "Geht zurück zu den Dollar in deiner Wallet.",
+      "available": "Verfügbar: {{amount}}",
+      "all": "Alles",
+      "add": "Hinzufügen",
+      "back": "Verschieben",
+      "moving": "Wird verschoben",
+      "addedDone": "Erledigt. {{amount}} im Guthaben für Abbuchungen.",
+      "backDone": "Erledigt. {{amount}} wieder in deiner Wallet.",
+      "pending": "Unterwegs. Prüfe das Guthaben gleich noch einmal.",
+      "unknown": "Es konnte nicht bestätigt werden, ob die Dollar verschoben wurden. Prüfe beide Guthaben, bevor du es erneut versuchst.",
+      "refused": "Nicht verschoben. Es ist nichts abgegangen.",
+      "exitHeld": "Für diese Wallet läuft ein Notausgang. Es wurde nichts verschoben."
+    },
+    "tab": {
+      "granted": "Erteilt",
+      "received": "Erhalten"
+    },
+    "received": {
+      "limits": "Bis zu {{per}} pro Abbuchung · {{remaining}} übrig",
+      "until": "Gültig bis {{date}}",
+      "empty": "Noch hat dich niemand berechtigt. Um berechtigt zu werden, schick deine Spark-Adresse.",
+      "showAddress": "Meine Adresse zeigen",
+      "inDoubt": "Eine Abbuchung über {{amount}} wird geprüft. Abbuchungen mit dieser Berechtigung warten, bis das erledigt ist.",
+      "lapsed": "Die Abbuchung über {{amount}} konnte nicht bestätigt werden. Sie ist womöglich angekommen. Prüfe den Verlauf, bevor du erneut abbuchst.",
+      "unreadable": "Der Eintrag der letzten Abbuchung konnte nicht gelesen werden. Prüfe den Verlauf, bevor du erneut abbuchst.",
+      "seeHistory": "Verlauf ansehen",
+      "startOver": "Neu beginnen",
+      "startOverTitle": "Neu beginnen?",
+      "startOverBody": "Wenn die letzte Abbuchung angekommen ist, bucht ein erneutes Abbuchen noch einmal ab. Prüfe zuerst den Verlauf.",
+      "exitHeld": "Abbuchen wartet, bis der Notausgang endet."
+    },
+    "address": {
+      "title": "Deine Spark-Adresse",
+      "body": "Schick diese Adresse der Person, die dich zum Abbuchen berechtigen wird.",
+      "copy": "Kopieren",
+      "share": "Teilen",
+      "copied": "Kopiert",
+      "failed": "Die Adresse kann gerade nicht angezeigt werden.",
+      "exitHeld": "Die Adresse bleibt verborgen, bis der Notausgang endet."
+    },
+    "charge": {
+      "received": "{{amount}} empfangen",
+      "notCharged": "Nicht abgebucht. Das Netzwerk hat diese Abbuchung nicht angenommen.",
+      "button": "Abbuchen",
+      "title": "Von {{name}} abbuchen",
+      "amount": "Betrag",
+      "max": "Bis zu {{max}} bei dieser Abbuchung.",
+      "confirm": "{{amount}} von {{name}} abbuchen?",
+      "preparing": "Wird vorbereitet",
+      "charging": "Wird abgebucht",
+      "checking": "Wird geprüft. Die Abbuchung wurde gesendet und ist noch nicht bestätigt. Die App prüft das selbst.",
+      "lapsed": "Konnte nicht bestätigt werden. Die Abbuchung ist womöglich angekommen; der Verlauf zeigt, ob das so ist.",
+      "couldNotCover": "Das Guthaben der anderen Seite hat diese Abbuchung nicht gedeckt. Es wurde nichts abgebucht.",
+      "overPer": "Über dem Limit pro Abbuchung, das {{max}} beträgt.",
+      "overTotal": "Mehr als noch übrig ist, {{remaining}}.",
+      "invalid": "Diese Berechtigung gilt nicht mehr.",
+      "recipient": "Diese Berechtigung erlaubt kein Abbuchen in diese Wallet.",
+      "notSaved": "Der Eintrag der Abbuchung konnte nicht gespeichert werden, daher wurde nichts abgebucht. Versuche es erneut.",
+      "offline": "Keine Verbindung. Es wurde nichts abgebucht.",
+      "exitHeld": "Für diese Wallet läuft ein Notausgang. Es wurde nichts abgebucht.",
+      "notEnabled": "Berechtigte Abbuchungen sind im Netzwerk gerade nicht verfügbar. Es wurde nichts abgebucht.",
+      "prepareFailed": "Die Abbuchung konnte nicht vorbereitet werden. Es wurde nichts abgebucht.",
+      "done": "Fertig"
+    }
   }
 }

@@ -17,12 +17,20 @@ function functions(): { name: string; body: string }[] {
   }))
 }
 
-const SPENDS = /\.(sendPayment|sendBatch|lnurlPay|refundDeposit|recoverFunds)\(/
+// Creating an allowance takes nothing out at once, but lets its spender take up to the total, so the
+// protection counts the total when it is granted.
+const SPENDS = /\.(sendPayment|sendBatch|lnurlPay|refundDeposit|recoverFunds|createTokenAllowance)\(/
 
 // Where a spend call may stand without passStreet before it, and why.
 const EXEMPT: Record<string, string> = {
   // A conversion to the wallet's own address: the money stays in the wallet.
   sparkConfirmConvertLeg: 'converting',
+  // USDB to the wallet's own account 2, which stays the wallet's. Nothing notes it in the ledger: once
+  // the send answers, allowanceLegs keeps it out of the history's sum, and an Add the file lacks counts.
+  sparkAddToAllowance: 'own account 2',
+  // Signed on account 2 and paid to the main account of the same words, so nothing leaves the main
+  // account and nothing reaches the history the protection sums.
+  sparkMoveFromAllowance: 'from account 2',
 }
 
 describe('street protection in spark.ts (I1)', () => {
@@ -30,10 +38,13 @@ describe('street protection in spark.ts (I1)', () => {
 
   it('finds the spend calls it guards', () => {
     expect(calling.map(fn => fn.name).sort()).toEqual([
+      'sparkAddToAllowance',
       'sparkConfirmConvertLeg',
       'sparkConfirmLnurlPay',
       'sparkConfirmSend',
       'sparkConfirmSendHeld',
+      'sparkCreateAllowance',
+      'sparkMoveFromAllowance',
       'sparkRecoverFunds',
       'sparkRefundDeposit',
       'sparkSendBatch',

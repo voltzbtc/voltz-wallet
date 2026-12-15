@@ -1,8 +1,9 @@
-import React, { useRef, useState } from 'react'
+import React, { useLayoutEffect, useRef, useState } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
 import { GradientButton } from './GradientButton'
 import { MenuRow } from './MenuRow'
 import { Sheet } from './Sheet'
+import { Skeleton } from './Skeleton'
 import { Toggle } from './Toggle'
 import { Txt } from './Txt'
 import { space } from '../theme'
@@ -17,8 +18,18 @@ export type ConfirmRequest = {
   // A choice that goes with the confirm, as a switch above it with a muted line on what it does. Off
   // each time the question opens; the confirm hands its state to `onConfirm`.
   option?: { label: string; note?: string }
+  // The body is still being read, so a skeleton of its lines stands in for it and the confirm waits.
+  pending?: boolean
+  // The confirm leads to another question in this same sheet, so it leaves the sheet open and
+  // `onConfirm` swaps the request. A second Modal cannot be presented while the first is leaving.
+  leadsOn?: boolean
   onConfirm: (optionOn: boolean) => void | Promise<void>
+  // A way to look before deciding, drawn under the confirm. It closes the sheet, then runs.
+  extra?: { label: string; onPress: () => void }
 }
+
+// Past a double tap, so the tap after the one that changed the question never answers the new one.
+const SWAP_GUARD_MS = 500
 
 // The question, for a sheet that asks inside its own panel. A second Modal cannot open from a sheet:
 // over it, one window sits on another, and just after it, iOS is still dismissing the first and the
@@ -35,12 +46,30 @@ export function ConfirmBody({
   // a frame late.
   const [choice, setChoice] = useState<{ request: ConfirmRequest; on: boolean } | null>(null)
   const optionOn = choice?.request === request && choice.on
+  // Only a change is guarded, since a ConfirmSheet's first question slides in with the sheet.
+  const seen = useRef({ request, pending: request.pending === true })
+  const changedAt = useRef<number | null>(null)
+  useLayoutEffect(() => {
+    const before = seen.current
+    const pending = request.pending === true
+    seen.current = { request, pending }
+    if (before.request !== request || (before.pending && !pending)) {
+      changedAt.current = Date.now()
+    }
+  }, [request, request.pending])
   return (
     // Under the sheet's cap, since at the largest text sizes a long warning would leave the confirm
     // out of reach.
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
       <Txt role="subheading">{request.title}</Txt>
-      {request.body ? (
+      {request.pending ? (
+        // Three lines of text, so a short answer lands without the sheet jumping.
+        <View style={styles.pending}>
+          <Skeleton />
+          <Skeleton />
+          <Skeleton width="65%" />
+        </View>
+      ) : request.body ? (
         <Txt role="body" tone="muted">
           {request.body}
         </Txt>
@@ -68,11 +97,27 @@ export function ConfirmBody({
       <GradientButton
         label={request.confirm}
         variant={request.danger ? 'danger' : 'primary'}
+        disabled={request.pending}
         onPress={() => {
-          onClose()
+          if (changedAt.current !== null && Date.now() - changedAt.current < SWAP_GUARD_MS) {
+            return
+          }
+          if (!request.leadsOn) {
+            onClose()
+          }
           request.onConfirm(optionOn)
         }}
       />
+      {request.extra ? (
+        <GradientButton
+          label={request.extra.label}
+          variant="secondary"
+          onPress={() => {
+            onClose()
+            request.extra?.onPress()
+          }}
+        />
+      ) : null}
       <GradientButton label={request.cancel} variant="secondary" onPress={onClose} />
     </ScrollView>
   )
@@ -103,4 +148,5 @@ export function ConfirmSheet({
 const styles = StyleSheet.create({
   // The sheet's own gap, which a child scroll does not inherit.
   body: { gap: space.lg },
+  pending: { gap: space.sm, paddingVertical: space.xs },
 })
