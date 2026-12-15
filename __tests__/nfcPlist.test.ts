@@ -6,7 +6,11 @@ import { join } from 'node:path'
 
 const IOS = join(__dirname, '..', 'ios', 'VoltzWallet')
 const array = (file: string, key: string): string[] | null => {
-  const text = readFileSync(join(IOS, file), 'utf8').replace(/<!--[\s\S]*?-->/g, '')
+  // Split on the markers, so a commented key reads as absent.
+  const text = readFileSync(join(IOS, file), 'utf8')
+    .split('<!--')
+    .map((part, index) => (index === 0 ? part : part.split('-->').slice(1).join('-->')))
+    .join('')
   const body = text.split(`<key>${key}</key>`)[1]?.match(/^\s*<array>([\s\S]*?)<\/array>/)?.[1]
   return body === undefined ? null : [...body.matchAll(/<string>([^<]*)<\/string>/g)].map(found => found[1]!)
 }

@@ -59,4 +59,5 @@ phone with NFC on, an iPhone 7 or newer on iOS.
 - Touch it to the phone with Send open. The destination field fills and review opens. Cancelling the
   read shows no error.
 
-Jest covers the module, the hook and the sheet. A read from a real tag is not measured.
+Jest covers the module, the hook and the sheet. On Android a Galaxy S23 read a text record from an
+NTAG 424 DNA card on Send. No tag has been read on an iPhone yet.
