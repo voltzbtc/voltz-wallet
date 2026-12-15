@@ -4,6 +4,7 @@ import { Platform, Text } from 'react-native'
 import RNFS from 'react-native-fs'
 import i18n from '../src/i18n'
 import { MerchantIntroScreen } from '../src/screens/MerchantIntroScreen'
+import { FooterAnswer } from '../src/components/Screen'
 import { exitHoldOnSigner } from '../src/wallet/exitHold'
 import { onChargeModeChanged, readChargeMode } from '../src/wallet/merchantMode'
 
@@ -96,6 +97,24 @@ test('Start turns the mode on for the active wallet', async () => {
   expect(heard).toEqual(['w2'])
   expect(await readChargeMode()).toMatchObject({ kind: 'on', record: { walletId: 'w2' } })
   stop()
+})
+
+test('a start that cannot be written says so above Start, and Start goes again', async () => {
+  await mount()
+  const write = jest.spyOn(RNFS, 'writeFile').mockRejectedValue(new Error('ENOSPC'))
+  try {
+    await ReactTestRenderer.act(async () => {
+      start()[0].props.onPress()
+    })
+    await settle()
+  } finally {
+    write.mockRestore()
+  }
+  const refusal = (node: ReactTestRenderer.ReactTestInstance) =>
+    node.type === Text && node.props.children === i18n.t('merchant.startFailed')
+  expect(tree!.root.findAll(refusal)).toHaveLength(1)
+  expect(tree!.root.findByType(FooterAnswer).findAll(refusal)).toHaveLength(1)
+  expect(start().length).toBeGreaterThan(0)
 })
 
 // A wallet whose funds are on their way out on-chain never hands its phone to the counter.

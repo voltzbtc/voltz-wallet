@@ -11,7 +11,7 @@ import { TabIcon, type TabIconName } from '../components/TabIcon'
 import { Txt } from '../components/Txt'
 import { GradientButton } from '../components/GradientButton'
 import { ErrorBox } from '../components/ErrorBox'
-import { space } from '../theme'
+import { space, stackedFooter } from '../theme'
 import { makeStyles } from '../hooks/useTheme'
 import { useAccent } from '../wallet/dollarMode'
 import { resolveDisplayCurrency } from '../wallet/fiatDisplay'
@@ -97,7 +97,14 @@ export function MerchantIntroScreen(): React.JSX.Element {
               </Notice>
             </FooterAnswer>
           ) : (
-            <GradientButton label={t('merchant.start')} disabled={hold !== 'none'} loading={starting} onPress={start} />
+            <>
+              {failed && (
+                <FooterAnswer>
+                  <ErrorBox message={t('merchant.startFailed')} />
+                </FooterAnswer>
+              )}
+              <GradientButton label={t('merchant.start')} disabled={hold !== 'none'} loading={starting} onPress={start} />
+            </>
           )}
         </View>
       }>
@@ -115,7 +122,6 @@ export function MerchantIntroScreen(): React.JSX.Element {
       <Txt role="caption" tone="muted" style={styles.tip}>
         {t(Platform.OS === 'ios' ? 'merchant.introPinIos' : 'merchant.introPinAndroid')}
       </Txt>
-      {failed && <ErrorBox message={t('merchant.startFailed')} style={styles.error} />}
     </Screen>
   )
 }
@@ -128,11 +134,5 @@ const useStyles = makeStyles(colors => ({
   tip: {
     marginTop: space.sm,
   },
-  error: {
-    marginTop: space.lg,
-  },
-  // Screen's footer spans the screen's width, so the footer pads its own action.
-  footer: {
-    padding: space.xl,
-  },
+  footer: stackedFooter,
 }))
