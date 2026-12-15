@@ -98,6 +98,7 @@ export function DomainWalletsScreen(): React.JSX.Element {
   const askRevoke = (wallet: AuthorizedWallet): void => {
     setAsking({
       title: t('domain.revokeTitle', { name: nameOf(wallet.pubkey) }),
+      identifier: labels[wallet.pubkey.toLowerCase()] === undefined,
       // States the surprising half plainly, that the address they already hold keeps working,
       // because taking away permission to create names is a different act from taking a name away.
       body: t('domain.revokeBody'),

@@ -212,7 +212,8 @@ and 2 times on Android, and every screen is checked at both.
   two-line label in a row three lines tall. Menu rows, History and the asset activity, the
   detail rows, the wrapping button labels and every sheet's title use it; an address or a hash never does, since it fits
   only by breaking. A `ScreenTitle` keeps its words whole on its own, and one whose title is an
-  address or another identifier passes `identifier` so that only that title may break anywhere. Thai,
+  address or another identifier passes `identifier` so that only that title may break anywhere, as a
+  question of `ConfirmSheet` does when its title names a domain or a wallet with no name. Thai,
   Chinese and Japanese titles wrap where the system breaks them, at full size, since they are written
   without spaces. Korean is written with them, so iOS is told to keep its words and the title shrinks
   for one that still breaks; Android breaks Korean between any two syllables at every size, and there
