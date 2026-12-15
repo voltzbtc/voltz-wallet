@@ -1834,7 +1834,7 @@ export function UseMyDomainScreen(): React.JSX.Element {
 
       {step === 'dns' && renewHost === null && (
         <>
-          <Txt role="subheading" tone="default">
+          <Txt role="subheading" tone="default" wholeWords unspacedWraps>
             {t('useDomain.stepsTitle')}
           </Txt>
           <Txt role="caption" tone="muted">

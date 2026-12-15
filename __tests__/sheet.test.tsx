@@ -94,8 +94,8 @@ describe('the height cap', () => {
     expect(panel(render(base({ keyboard: true }))).maxHeight).toBe('90%')
   })
 
-  // With the keyboard up the avoider leaves only the room above it, and content that does not scroll
-  // ends under the keyboard at 90% of that room.
+  // With the keyboard up the avoider leaves only the room above it, and 90% of that takes a line from
+  // the field or a button that would otherwise fit.
   describe('with the keyboard up', () => {
     afterEach(() => jest.restoreAllMocks())
 

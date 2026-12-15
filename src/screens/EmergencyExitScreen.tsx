@@ -158,7 +158,12 @@ function Titled({
 }): React.JSX.Element {
   return (
     <View style={styles.titled}>
-      <Txt role="subheading" accessibilityRole="header" style={centered && styles.centered}>
+      <Txt
+        role="subheading"
+        accessibilityRole="header"
+        wholeWords
+        unspacedWraps
+        style={centered && styles.centered}>
         {title}
       </Txt>
       {children}
@@ -722,7 +727,7 @@ export function EmergencyExitScreen(): React.JSX.Element {
 
   if (phase.name === 'unreadable') {
     return (
-      <Screen layout="center">
+      <Screen key="unreadable" layout="center">
         <CenterStack>
           <ErrorBox message={t('emergencyExit.unreadable')} />
           <GradientButton label={t('common.retry')} variant="secondary" onPress={load} />
@@ -787,7 +792,7 @@ export function EmergencyExitScreen(): React.JSX.Element {
 
   if (phase.name === 'empty') {
     return (
-      <Screen layout="center">
+      <Screen key="empty" layout="center">
         <Txt role="body" style={styles.centered}>
           {phase.line}
         </Txt>
@@ -922,7 +927,7 @@ export function EmergencyExitScreen(): React.JSX.Element {
 
   if (phase.name === 'leaving') {
     return (
-      <Screen layout="center">
+      <Screen key="leaving" layout="center">
         <Txt role="body" style={styles.centered}>
           {t('emergencyExit.askLaterBody')}
         </Txt>
@@ -1004,7 +1009,7 @@ export function EmergencyExitScreen(): React.JSX.Element {
     const steps = sparkRecoverySteps(plan.recovery)
     if (plan.verdict === 'closed') {
       return (
-        <Screen layout="center">
+        <Screen key="closed" layout="center">
           <Txt role="body" style={styles.centered}>
             {t(`emergencyExit.${CLOSURE_LINE[plan.closure ?? 'nothing']}`)}
           </Txt>
@@ -1017,7 +1022,7 @@ export function EmergencyExitScreen(): React.JSX.Element {
     }
     if (plan.verdict === 'done') {
       return (
-        <Screen layout="center">
+        <Screen key="done" layout="center">
           <Titled centered title={t('emergencyExit.doneTitle')}>
             <Txt role="body" style={styles.centered}>
               {t('emergencyExit.doneBody')}

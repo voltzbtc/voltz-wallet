@@ -61,7 +61,9 @@ export function StableConfirmSheet({ pending, onConfirm, onClose }: Props): Reac
 
   return (
     <Sheet visible={pending !== null} onClose={onClose} closeLabel={t('stable.confirmCancel')}>
-      <Txt role="subheading">{t(pending ? 'stable.confirmOnTitle' : 'stable.confirmOffTitle')}</Txt>
+      <Txt role="subheading" wholeWords unspacedWraps>
+        {t(pending ? 'stable.confirmOnTitle' : 'stable.confirmOffTitle')}
+      </Txt>
       <Txt role="body" tone="muted">
         {t(pending ? 'stable.confirmOnBody' : 'stable.confirmOffBody', { ticker: USDB.ticker })}
       </Txt>

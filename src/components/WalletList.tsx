@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react'
-import { AccessibilityInfo, View, type AccessibilityActionEvent } from 'react-native'
+import { AccessibilityInfo, useWindowDimensions, View, type AccessibilityActionEvent } from 'react-native'
 import { Gesture, GestureDetector } from 'react-native-gesture-handler'
 import Animated, {
   runOnJS,
@@ -12,6 +12,7 @@ import Animated, {
 import { WalletAvatar } from './WalletAvatar'
 import { TabIcon } from './TabIcon'
 import { formatFingerprint } from '../wallet/walletIdentity'
+import { walletCardHeight } from './walletCardHeight'
 import { alpha, layer, motion, radius, space } from '../theme'
 import { useAccent } from '../wallet/dollarMode'
 import { useTranslation } from 'react-i18next'
@@ -32,11 +33,8 @@ export type WalletRow = {
   active: boolean
 }
 
-// Exported for WalletRowsSkeleton, which holds the same room while the rows load.
-export const CARD_HEIGHT = 68
 // The active check and the drag handle share one slot at the right, drawn at this size.
 const RIGHT_ICON = 20
-const ROW_HEIGHT = CARD_HEIGHT + space.sm
 // Minus button plus gap, the amount cards shift right while editing.
 const REMOVE_SLOT = 34
 const SPRING = { mass: 0.7, damping: 20, stiffness: 300 }
@@ -71,6 +69,8 @@ export function WalletList({
   const progress = useSharedValue(0) // 0 = idle, 1 = editing
   const reduced = useReduceMotion()
   const { t } = useTranslation()
+  const { fontScale } = useWindowDimensions()
+  const cardHeight = walletCardHeight(fontScale)
 
   useEffect(() => {
     positions.value = Object.fromEntries(rows.map((row, index) => [row.id, index]))
@@ -96,13 +96,14 @@ export function WalletList({
   }
 
   return (
-    <View style={{ height: rows.length * ROW_HEIGHT }}>
+    <View style={{ height: rows.length * (cardHeight + space.sm) }}>
       {rows.map((row, index) => (
         <RowItem
           key={row.id}
           row={row}
           index={index}
           count={rows.length}
+          cardHeight={cardHeight}
           editing={editing}
           picking={picking}
           canRemove={rows.length > 1}
@@ -125,6 +126,7 @@ type RowProps = {
   row: WalletRow
   index: number
   count: number
+  cardHeight: number
   editing: boolean
   picking: boolean
   canRemove: boolean
@@ -143,6 +145,7 @@ function RowItem({
   row,
   index,
   count,
+  cardHeight,
   editing,
   picking,
   canRemove,
@@ -161,6 +164,7 @@ function RowItem({
   const { t } = useTranslation()
   const { accent } = useAccent()
   const id = row.id
+  const rowHeight = cardHeight + space.sm
   const dragY = useSharedValue(0)
   const startIndex = useSharedValue(0)
 
@@ -169,11 +173,11 @@ function RowItem({
     .onStart(() => {
       activeId.value = id
       startIndex.value = positions.value[id]
-      dragY.value = startIndex.value * ROW_HEIGHT
+      dragY.value = startIndex.value * rowHeight
     })
     .onUpdate(event => {
-      dragY.value = startIndex.value * ROW_HEIGHT + event.translationY
-      const target = Math.min(Math.max(Math.round(dragY.value / ROW_HEIGHT), 0), count - 1)
+      dragY.value = startIndex.value * rowHeight + event.translationY
+      const target = Math.min(Math.max(Math.round(dragY.value / rowHeight), 0), count - 1)
       const current = positions.value[id]
       if (target !== current) {
         const next: Positions = {}
@@ -185,7 +189,7 @@ function RowItem({
       }
     })
     .onEnd(() => {
-      dragY.value = withSpring(positions.value[id] * ROW_HEIGHT, SPRING)
+      dragY.value = withSpring(positions.value[id] * rowHeight, SPRING)
       activeId.value = null
       const order: string[] = []
       for (let i = 0; i < count; i++) {
@@ -219,8 +223,8 @@ function RowItem({
       top: isActive
         ? dragY.value
         : someone && !reduced
-        ? withSpring(idx * ROW_HEIGHT, SPRING)
-        : idx * ROW_HEIGHT,
+        ? withSpring(idx * rowHeight, SPRING)
+        : idx * rowHeight,
       zIndex: isActive ? layer.lifted : 0,
       opacity: someone && !isActive ? alpha.receded : 1,
     }
@@ -268,7 +272,7 @@ function RowItem({
   const handleStyle = useAnimatedStyle(() => ({ opacity: progress.value }))
 
   return (
-    <Animated.View style={[styles.slot, slotStyle]}>
+    <Animated.View style={[styles.slot, { height: cardHeight }, slotStyle]}>
       <Animated.View style={[styles.removeSlot, removeSlotStyle]}>
         <Touch
           onPress={() => canRemove && onRemove(row)}
@@ -302,7 +306,7 @@ function RowItem({
             size={44}
           />
           <View style={styles.info}>
-            {/* One line each, since the card is a fixed 68pt and a long name would push the
+            {/* One line each, since the card's height holds one of each and a long name would push the
                 fingerprint out of it. The full name is in the card's accessibility label. */}
             <Txt role="bodyStrong" lines={1}>
               {row.name}
@@ -332,7 +336,6 @@ const useStyles = makeStyles(colors => ({
     position: 'absolute',
     left: 0,
     right: 0,
-    height: CARD_HEIGHT,
     flexDirection: 'row',
     alignItems: 'center',
   },
@@ -352,7 +355,7 @@ const useStyles = makeStyles(colors => ({
   },
   card: {
     flex: 1,
-    height: CARD_HEIGHT,
+    height: '100%',
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.md,

@@ -308,7 +308,7 @@ export function StreetProtectionScreen(): React.JSX.Element {
     if (bio.enabled !== true) {
       const none = bio.kind === null
       return (
-        <Screen layout="center">
+        <Screen key="needsBiometrics" layout="center">
           <ScreenTitle
             centered
             title={t(NEED_BIO_TITLE[word])}

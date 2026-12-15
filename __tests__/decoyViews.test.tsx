@@ -170,8 +170,8 @@ const texts = (t: ReactTestRenderer.ReactTestRenderer): string[] =>
 
 // The header's Edit, which a list of one never offers.
 function headerAction(): unknown {
-  const options = mockSetOptions.mock.calls.at(-1)?.[0] as { headerRight?: () => unknown } | undefined
-  return options?.headerRight?.()
+  const options = mockSetOptions.mock.calls.at(-1)?.[0] as { unstable_headerRightItems?: () => unknown[] } | undefined
+  return options?.unstable_headerRightItems?.()[0]
 }
 
 const removeButton = (t: ReactTestRenderer.ReactTestRenderer) =>

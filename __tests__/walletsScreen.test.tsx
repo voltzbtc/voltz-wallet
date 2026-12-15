@@ -1,10 +1,10 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
-import { StyleSheet, Text } from 'react-native'
+import { Platform, StyleSheet, Text } from 'react-native'
 import RNFS from 'react-native-fs'
 import i18n from '../src/i18n'
 import { WalletRowsSkeleton } from '../src/components/WalletRowsSkeleton'
-import { space } from '../src/theme'
+import { font, space, themes } from '../src/theme'
 import { WalletsScreen } from '../src/screens/WalletsScreen'
 import { markUnconfirmed } from '../src/wallet/backupMark'
 import { passkeyRemovalNote } from '../src/wallet/passkey'
@@ -422,56 +422,84 @@ describe('reordering', () => {
 // for a list with something to reorder or remove.
 describe('the Edit link', () => {
   const STILL = { pressed: false }
+  const EDIT = i18n.t('wallets.edit')
+  const DONE = i18n.t('home.done')
 
-  const links = async (label: string) => {
-    const header = mockSetOptions.mock.calls.at(-1)?.[0].headerRight?.()
-    if (!header) {
-      return []
+  // The control the bar holds now, as the system's own button on iOS and as a view of the app on Android.
+  const link = async (): Promise<{ label: string; press: () => void; drawn?: ReactTestRenderer.ReactTestInstance } | null> => {
+    const options = mockSetOptions.mock.calls.at(-1)![0]
+    if (Platform.OS === 'ios') {
+      expect(options.headerRight).toBeUndefined()
+      const [item, ...rest] = options.unstable_headerRightItems()
+      expect(rest).toHaveLength(0)
+      return item ? { label: item.label, press: item.onPress } : null
     }
-    let drawn!: ReactTestRenderer.ReactTestRenderer
+    expect(options.unstable_headerRightItems).toBeUndefined()
+    const header = options.headerRight()
+    if (!header) {
+      return null
+    }
+    let tree!: ReactTestRenderer.ReactTestRenderer
     await ReactTestRenderer.act(async () => {
-      drawn = ReactTestRenderer.create(header)
+      tree = ReactTestRenderer.create(header)
     })
-    return drawn.root
-      .findAll(n => typeof n.props.onPress === 'function')
-      .filter(n => n.findAllByType(Text).some(t => t.props.children === label))
+    const drawn = tree.root.findAll(n => n.props.accessibilityRole === 'button' && typeof n.props.onPress === 'function')[0]!
+    return { label: String(drawn.findByType(Text).props.children), press: drawn.props.onPress, drawn }
   }
 
-  test('has room inside the glass and says its name to a screen reader', async () => {
+  // A view in the bar gets no large preview on a long press, so on iOS the word is the system's button.
+  test('is the system button on iOS, in the size and the accent of the app', async () => {
     await render()
-    const edit = (await links('Edit')).find(n => n.props.accessibilityRole === 'button')
-    expect(edit?.props.accessibilityLabel).toBe('Edit')
-    expect(StyleSheet.flatten(edit?.props.style(STILL)).paddingHorizontal).toBe(space.md)
+    expect(mockSetOptions.mock.calls.at(-1)![0].unstable_headerRightItems()).toEqual([
+      {
+        type: 'button',
+        label: 'Edit',
+        labelStyle: { fontSize: font.size.base, ...font.family.semibold },
+        tintColor: themes.dark.colors.primary,
+        onPress: expect.any(Function),
+      },
+    ])
   })
 
-  test('opens edit mode and turns into Done, which closes it', async () => {
+  // The native bar keeps its height at every text size and cuts a line taller than it.
+  test('on Android it has room around it, says its name and keeps its size', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android')
     await render()
-    expect(listProps!.editing).toBe(false)
-    expect(await links(i18n.t('home.done'))).toHaveLength(0)
-
-    const edit = (await links(i18n.t('wallets.edit')))[0]!
-    await ReactTestRenderer.act(async () => {
-      edit.props.onPress()
-    })
-    expect(listProps!.editing).toBe(true)
-    expect(await links(i18n.t('wallets.edit'))).toHaveLength(0)
-
-    const done = (await links(i18n.t('home.done')))[0]!
-    await ReactTestRenderer.act(async () => {
-      done.props.onPress()
-    })
-    expect(listProps!.editing).toBe(false)
-    expect((await links(i18n.t('wallets.edit'))).length).toBeGreaterThan(0)
+    const { drawn } = (await link())!
+    expect(drawn!.props.accessibilityLabel).toBe('Edit')
+    expect(StyleSheet.flatten(drawn!.props.style(STILL)).paddingHorizontal).toBe(space.md)
+    expect(drawn!.findByType(Text).props.maxFontSizeMultiplier).toBe(1)
   })
 
-  test('is not shown for a single wallet, which has nothing to reorder or remove', async () => {
-    jest.mocked(loadRegistry).mockResolvedValue({
-      active: 'w1',
-      wallets: [{ id: 'w1', fingerprint: 'aaaa1111' }],
-    } as Awaited<ReturnType<typeof loadRegistry>>)
-    await render()
-    expect(listProps!.rows).toHaveLength(1)
-    expect(await links(i18n.t('wallets.edit'))).toHaveLength(0)
+  describe.each(['ios', 'android'] as const)('on %s', os => {
+    beforeEach(() => {
+      jest.replaceProperty(Platform, 'OS', os)
+    })
+
+    test('opens edit mode and turns into Done, which closes it', async () => {
+      await render()
+      expect(listProps!.editing).toBe(false)
+      const edit = await link()
+      expect(edit?.label).toBe(EDIT)
+      await ReactTestRenderer.act(async () => edit!.press())
+      expect(listProps!.editing).toBe(true)
+
+      const done = await link()
+      expect(done?.label).toBe(DONE)
+      await ReactTestRenderer.act(async () => done!.press())
+      expect(listProps!.editing).toBe(false)
+      expect((await link())?.label).toBe(EDIT)
+    })
+
+    test('is not shown for a single wallet, which has nothing to reorder or remove', async () => {
+      jest.mocked(loadRegistry).mockResolvedValue({
+        active: 'w1',
+        wallets: [{ id: 'w1', fingerprint: 'aaaa1111' }],
+      } as Awaited<ReturnType<typeof loadRegistry>>)
+      await render()
+      expect(listProps!.rows).toHaveLength(1)
+      expect(await link()).toBeNull()
+    })
   })
 })
 

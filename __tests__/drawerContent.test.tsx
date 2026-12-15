@@ -214,6 +214,9 @@ test('the identity row names the wallet and its fingerprint to a screen reader',
   expect(row.props.accessibilityLabel).toBe(
     i18n.t('drawer.identity', { name: i18n.t('drawer.walletName'), fingerprint: formatFingerprint('aaaa1111') }),
   )
+  // Beside the avatar and the chevron the name's room is narrow, and at the largest text the last letter
+  // of a word would wrap alone.
+  expect(row.findAll(c => c.props.children === i18n.t('drawer.walletName') && c.props.wholeWords === true)).not.toHaveLength(0)
 })
 
 // A switch made while the drawer is open: the previous wallet never stands for the new one.

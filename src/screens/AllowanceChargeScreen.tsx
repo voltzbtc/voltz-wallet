@@ -365,6 +365,7 @@ export function AllowanceChargeScreen(): React.JSX.Element {
     setStep({ kind: 'idle', error: null })
     setConfirm({
       title: t('allowance.charge.confirm', { amount: usdbFigure(prepared.amount), name: shownName }),
+      identifier: !name,
       confirm: t('allowance.charge.button'),
       cancel: t('common.cancel'),
       onConfirm: () => charge(prepared, wallet),

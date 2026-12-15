@@ -1061,7 +1061,7 @@ export function LnAddressSheet({
           and a price live in what it holds. */}
       {asking && <ConfirmBody request={asking} onClose={endAsking} />}
       <SheetBody style={asking ? styles.hidden : undefined}>
-        <Txt role="subheading" tone="default">
+        <Txt role="subheading" tone="default" wholeWords unspacedWraps>
           {t('receive.lnTitle')}
         </Txt>
         <Field

@@ -1,5 +1,5 @@
 import React, { useCallback, useLayoutEffect, useRef, useState } from 'react'
-import { StyleSheet } from 'react-native'
+import { Platform, StyleSheet } from 'react-native'
 import { useFocusEffect, useNavigation } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import { useTranslation } from 'react-i18next'
@@ -17,7 +17,7 @@ import { resolveWalletDisplay } from '../wallet/walletIdentity'
 import { WalletList, type WalletRow } from '../components/WalletList'
 import { WalletRowsSkeleton } from '../components/WalletRowsSkeleton'
 import type { RootStackParamList } from '../navigation/RootNavigator'
-import { space } from '../theme'
+import { font, space, textScale } from '../theme'
 import { Screen } from '../components/Screen'
 import { Txt } from '../components/Txt'
 import { Touch } from '../components/Touch'
@@ -27,10 +27,12 @@ import { AddRow } from '../components/AddRow'
 import { GradientButton } from '../components/GradientButton'
 import { decoyRemovalNote } from '../wallet/decoyRemoval'
 import { useSession } from '../hooks/useSession'
+import { useAccent } from '../wallet/dollarMode'
 import { useAllowanceRemovalWarning } from '../hooks/useAllowanceRemovalWarning'
 
 export function WalletsScreen(): React.JSX.Element {
   const { t } = useTranslation()
+  const { accent } = useAccent()
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>()
   const [rows, setRows] = useState<WalletRow[]>([])
   // The rows come only from a read that answered. Until the first one does, the screen is the
@@ -222,25 +224,41 @@ export function WalletsScreen(): React.JSX.Element {
   // header so that a list with something to edit starts where a list of one does.
   const editable = first === 'ready' && !busy && (editing || rows.length > 1)
   useLayoutEffect(() => {
-    navigation.setOptions({
-      // eslint-disable-next-line react/no-unstable-nested-components
-      headerRight: () =>
-        editable ? (
-          // The label repeats the text so a header item carries its name on the control. The padding
-          // is the room inside the glass, which fits itself to this box.
-          <Touch
-            onPress={() => setEditing(e => !e)}
-            feedback="link"
-            hitSlop={space.md}
-            label={editing ? t('home.done') : t('wallets.edit')}
-            style={styles.headerAction}>
-            <Txt role="bodyBold" tone="accent">
-              {editing ? t('home.done') : t('wallets.edit')}
-            </Txt>
-          </Touch>
-        ) : undefined,
-    })
-  }, [navigation, editable, editing, t])
+    const label = editing ? t('home.done') : t('wallets.edit')
+    const toggle = () => setEditing(e => !e)
+    // On iOS it is the system's own bar button, which keeps its size and shows its word large on a long
+    // press at the largest text sizes. A view of ours in the bar gets no such preview, whatever
+    // accessibility props it carries. React Navigation calls the option unstable and Android ignores it.
+    navigation.setOptions(
+      Platform.OS === 'ios'
+        ? {
+            unstable_headerRightItems: () =>
+              editable
+                ? [
+                    {
+                      type: 'button',
+                      label,
+                      labelStyle: { fontSize: font.size.base, ...font.family.semibold },
+                      tintColor: accent,
+                      onPress: toggle,
+                    },
+                  ]
+                : [],
+          }
+        : {
+            // eslint-disable-next-line react/no-unstable-nested-components
+            headerRight: () =>
+              editable ? (
+                // The label repeats the text so a header item carries its name on the control.
+                <Touch onPress={toggle} feedback="link" hitSlop={space.md} label={label} style={styles.headerAction}>
+                  <Txt role="bodyBold" tone="accent" maxFontSizeMultiplier={textScale.headerActionMax}>
+                    {label}
+                  </Txt>
+                </Touch>
+              ) : undefined,
+          },
+    )
+  }, [navigation, editable, editing, t, accent])
 
   if (busy || first === 'loading') {
     return <WalletRowsSkeleton />

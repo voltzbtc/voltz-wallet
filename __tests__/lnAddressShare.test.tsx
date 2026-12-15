@@ -558,7 +558,10 @@ describe('Share offers only the address last read for the connected wallet', () 
 
   async function useSharedDomain(tree: ReactTestRenderer.ReactTestRenderer): Promise<void> {
     await ReactTestRenderer.act(async () => tree.root.findByType(DomainNoticeCard).props.onUseShared())
-    await ReactTestRenderer.act(async () => tree.root.findByType(ConfirmSheet).props.request.onConfirm())
+    const asked = tree.root.findByType(ConfirmSheet).props.request
+    expect(asked.title).not.toContain('{{')
+    expect(asked.identifier).toBe(true)
+    await ReactTestRenderer.act(async () => asked.onConfirm())
   }
 
   test('a frozen domain moved to the shared one offers the name read on the shared domain, never the frozen one', async () => {

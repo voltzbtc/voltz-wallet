@@ -89,7 +89,7 @@ export function ForgotPinSheet({
       // Closing halfway would leave an erase running behind the lock, with no message when it fails.
       onClose={busy ? () => undefined : onClose}
       closeLabel={t('common.close')}>
-      <Txt role="subheading">{t('pin.forgotTitle')}</Txt>
+      <Txt role="subheading" wholeWords unspacedWraps>{t('pin.forgotTitle')}</Txt>
       <Txt role="body" tone="muted">
         {t(reason === 'unreadable' ? 'pin.unreadableBody' : 'pin.forgotBody')}
       </Txt>

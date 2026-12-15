@@ -4,6 +4,7 @@ import { Text } from 'react-native'
 import i18n from '../src/i18n'
 import { DomainWalletsScreen } from '../src/screens/DomainWalletsScreen'
 import { confirmQuestion } from './support/question'
+import { ConfirmSheet } from '../src/components/ConfirmSheet'
 import { Skeleton } from '../src/components/Skeleton'
 import { MenuRow } from '../src/components/MenuRow'
 import { changeDomainAccess, listDomainWallets, loadLabels } from '../src/wallet/domainAccess'
@@ -70,6 +71,21 @@ beforeEach(() => {
 
 afterEach(() => {
   jest.restoreAllMocks()
+})
+
+// A wallet with no label goes by its code, which has no words to keep whole.
+test.each([
+  ['a label', { [W1.pubkey]: 'Ana' }, false],
+  ['no label', {}, true],
+])('the question over a wallet with %s says whether its title is an identifier', async (_, named, identifier) => {
+  jest.mocked(loadLabels).mockResolvedValue(named)
+  jest.mocked(listDomainWallets).mockResolvedValue([W1])
+  await render()
+  const [first] = tree.root.findAll(n => n.props.icon === 'key' && typeof n.props.onPress === 'function')
+  await ReactTestRenderer.act(async () => {
+    first!.props.onPress()
+  })
+  expect(tree.root.findByType(ConfirmSheet).props.request).toMatchObject({ identifier })
 })
 
 // The list says who can create addresses on the owner's domain, so a list that could not be read is

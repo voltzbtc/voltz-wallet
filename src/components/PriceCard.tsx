@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react'
-import { I18nManager, LayoutChangeEvent, PanResponder, StyleSheet, View } from 'react-native'
+import { LayoutChangeEvent, PanResponder, StyleSheet, View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import Svg, { Circle, Defs, LinearGradient, Line, Path, Stop } from 'react-native-svg'
 import { GlassCard } from './GlassCard'
@@ -21,7 +21,6 @@ import {
 } from '../wallet/price'
 import { formatFiat, type FiatCurrency } from '../wallet/fiat'
 import { formatDate, formatTime, type DateTimePrefs } from '../wallet/history'
-import { holdDirection } from '../i18n/direction'
 import { font, radius, space, textScale, touch } from '../theme'
 import { useSideBySide } from '../hooks/useSideBySide'
 import { useColors } from '../hooks/useTheme'
@@ -164,9 +163,11 @@ export function PriceCard({
         align="flex-start"
         label={
           hasChange ? (
-            <Txt role="bodyBold" tone={rising ? 'success' : 'danger'} tabular>
-              {I18nManager.isRTL ? holdDirection(deltaText) : deltaText}
-            </Txt>
+            // On one line, as the card's height counts it: the whole history's change has the digits to
+            // wrap at the largest sizes, and the card would grow once the chart loads.
+            <Figure role="bodyBold" tone={rising ? 'success' : 'danger'} tabular>
+              {deltaText}
+            </Figure>
           ) : loading && !sideBySide ? (
             // The stacked change holds its line while the chart loads, as the card's height counts it.
             <Skeleton width="40%" height={Math.ceil(font.leading.base * fontScale)} />

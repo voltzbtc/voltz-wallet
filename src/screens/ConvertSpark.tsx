@@ -1173,7 +1173,7 @@ export function ConvertSpark(): React.JSX.Element {
         visible={reviewing && quote !== null && result === null}
         onClose={cancelReview}
         closeLabel={t('convert.cancel')}>
-        <Txt role="subheading">{t('convert.confirmTitle')}</Txt>
+        <Txt role="subheading" wholeWords unspacedWraps>{t('convert.confirmTitle')}</Txt>
         <View style={styles.confirmRows}>
           <Row label={t('convert.youSend')} value={spent} />
           <Row label={t('convert.youReceive')} value={received} />

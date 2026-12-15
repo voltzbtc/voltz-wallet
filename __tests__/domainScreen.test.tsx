@@ -463,6 +463,8 @@ it('names both the domain and the wallet before anything is signed', async () =>
   // The title names the wallet, never its id or its key, because the person is being asked to
   // recognise a wallet and 66 characters of hex is not something anybody checks by eye.
   expect(mockPicker?.asking?.title).toContain(TARGET_NAME)
+  // A long domain keeps the size of the question and breaks, since this move cannot be undone.
+  expect(mockPicker?.asking?.identifier).toBe(true)
   expect(mockPicker?.asking?.body).toBe(en.domain.moveBody)
   expect(mockPicker?.asking?.danger).toBe(true)
   expect(moveDomain).not.toHaveBeenCalled()

@@ -364,7 +364,7 @@ function WithdrawalSheet({ target, itemOf, onClose, onReceived, onAppleSheet }: 
       {/* Keyed, so the receipt opens at its top wherever the question was scrolled to. */}
       {receipt === null ? (
         <SheetBody key="question">
-          <Txt role="subheading">{t('withdrawal.confirm')}</Txt>
+          <Txt role="subheading" wholeWords unspacedWraps>{t('withdrawal.confirm')}</Txt>
           <Txt role="body" tone="muted" testID="withdrawal-purchase">
             {t(confirmLine.key, confirmLine.params)}
           </Txt>

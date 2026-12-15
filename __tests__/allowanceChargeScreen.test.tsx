@@ -819,6 +819,18 @@ describe('T9 prepares under the cap (D-k)', () => {
     expect(runCharge).not.toHaveBeenCalled()
   })
 
+  test.each([
+    ['a name', MARINA, false],
+    ['no name', viewOf({ id: 'allowance-9', ownerAddress: HOUSE_ADDRESS, spenderAddress: OWN_ADDRESS }), true],
+  ])('the confirm over a payer with %s says whether its title is an identifier', async (_, view, identifier) => {
+    prepareCharge.mockResolvedValue(preparedOf(view, USDB(2)))
+    const tree = await openCharge(view)
+    typeAmount(tree, '2')
+    await tapCharge(tree)
+    await settle()
+    expect(asked(tree)).toMatchObject({ identifier })
+  })
+
   test('a prepare with no answer by the cap says offline, and its late answer opens no confirm', async () => {
     const answer = deferred<PreparedPull>()
     prepareCharge.mockReturnValue(answer.promise)

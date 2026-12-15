@@ -135,7 +135,7 @@ export function HistoryExportSheet({ visible, onClose }: Props): React.JSX.Eleme
 
   return (
     <Sheet visible={visible} onClose={onClose} closeLabel={t('common.close')}>
-      <Txt role="subheading">{t('history.export.title')}</Txt>
+      <Txt role="subheading" wholeWords unspacedWraps>{t('history.export.title')}</Txt>
       <View>
         <FigureRow label={t('history.export.wallet')} style={listRow}>
           {wallet === null ? (

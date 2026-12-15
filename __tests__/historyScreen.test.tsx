@@ -1866,7 +1866,8 @@ describe('pulling the list to refresh', () => {
     jest.mocked(sparkListHistory).mockRejectedValue(new Error('network unreachable'))
     const tree = await render()
 
-    expect(tree.root.findAllByType(ScrollView)).toHaveLength(0)
+    expect(tree.root.findAllByType(GradientButton)).toHaveLength(1)
+    expect(tree.root.findAllByType(ScrollView).map(node => node.props.refreshControl)).toEqual([undefined])
   })
 
   test('the spinner closes at SYNC_WAIT_MS with the read after the sync silent', async () => {

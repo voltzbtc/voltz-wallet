@@ -370,7 +370,7 @@ function ScanView(): React.JSX.Element {
         // The field asks for focus, and on iOS a Modal's autoFocus fires before the sheet is on
         // screen, so the keyboard comes up against nothing. Sheet forwards onShow for exactly this.
         onShow={() => manualRef.current?.focus()}>
-        <Txt role="subheading">{t('scan.manualTitle')}</Txt>
+        <Txt role="subheading" wholeWords unspacedWraps>{t('scan.manualTitle')}</Txt>
         <Field
           ref={manualRef}
           value={manualText}

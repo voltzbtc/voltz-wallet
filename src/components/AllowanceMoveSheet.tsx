@@ -229,7 +229,7 @@ export function AllowanceMoveSheet({ walletId, direction, onClose, onMoved, onHi
           ) : sheet.available !== null ? (
             <View style={styles.figure}>
               {/* An amount past the figure turns it to the danger tone, and the button stays off (Figma C7i). */}
-              <Txt role="caption" tone={sheet.over ? 'danger' : 'muted'}>
+              <Txt role="caption" tone={sheet.over ? 'danger' : 'muted'} wholeWords unspacedWraps>
                 {t('allowance.move.available', { amount: usdbFigure(sheet.available) })}
               </Txt>
               {sheet.stale && (

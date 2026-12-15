@@ -210,9 +210,10 @@ and 2 times on Android, and every screen is checked at both.
   layouts apart by size and multiplier but not by that cap (`TextMeasureCache.h`), so a cap alone
   draws the smaller glyphs in the box measured for the larger ones, measured on the simulator as a
   two-line label in a row three lines tall. Menu rows, History and the asset activity, the
-  detail rows and the wrapping button labels use it; an address or a hash never does, since it fits
+  detail rows, the wrapping button labels and every sheet's title use it; an address or a hash never does, since it fits
   only by breaking. A `ScreenTitle` keeps its words whole on its own, and one whose title is an
-  address or another identifier passes `identifier` so that only that title may break anywhere. Thai,
+  address or another identifier passes `identifier` so that only that title may break anywhere, as a
+  question of `ConfirmSheet` does when its title names a domain or a wallet with no name. Thai,
   Chinese and Japanese titles wrap where the system breaks them, at full size, since they are written
   without spaces. Korean is written with them, so iOS is told to keep its words and the title shrinks
   for one that still breaks; Android breaks Korean between any two syllables at every size, and there
@@ -294,6 +295,18 @@ and 2 times on Android, and every screen is checked at both.
   brings a `SheetBody`, a list or a `ConfirmBody` itself. `sheetScrollSource.test.ts` reads every
   `<Sheet>`, holds the list of those that do with the reason, and fails on a scroll inside the
   default one.
+- **A centred screen scrolls without being asked.** `layout="center"` holds a message and its buttons,
+  and centring pushes what does not fit past both edges, so the last button would have no way back. The
+  scroll stands still while the content fits. `plain` and `padded` scroll only with `scroll`, since a
+  list may be inside them. A component that draws one of several screens gives each centred one its own
+  `key` (`centredScreenSource.test.ts`), so each opens at its top.
+- **A wallet card follows the text** (`walletCardHeight`), 68 at the default size plus what the name's
+  and the id's lines grow by. Every card is as tall as the others, since the drag moves them by whole
+  slots, and the rows that stand in while the list loads take the same height.
+- **A word in the native header keeps its size**, since the bar keeps its height and cuts a taller
+  line. On iOS it is the system's own bar button (`unstable_headerRightItems`), which iOS shows large on
+  a long press at the largest text sizes. A view drawn in the bar gets no such preview, whatever
+  accessibility props it carries. On Android it is drawn under `textScale.headerActionMax`.
 - **A pushed screen's title is the app's text** (`HeaderTitle`), since the native header title keeps
   the box it was laid out in and cut its glyphs at Android's 1.3. It follows the system size on one
   line, as a header, and shrinks to the room between the back control and the other side.

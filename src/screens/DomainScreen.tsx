@@ -241,6 +241,7 @@ export function DomainScreen(): React.JSX.Element {
     const name = await nameOf(targetWalletId).catch(() => t('drawer.walletName'))
     setAsking({
       title: t('domain.moveTitle', { domain: owner.host, name }),
+      identifier: true,
       body: t('domain.moveBody'),
       confirm: t('domain.moveConfirm'),
       cancel: t('domain.cancel'),

@@ -228,7 +228,7 @@ export function RecoveryPhraseScreen(): React.JSX.Element {
       case 'notConfirmed': {
         const { pass, writeFailed, day } = state
         return (
-          <Screen layout="center">
+          <Screen key="notConfirmed" layout="center">
             <ScreenTitle
               centered
               title={t('wordsGuard.notConfirmedTitle')}
@@ -271,7 +271,7 @@ export function RecoveryPhraseScreen(): React.JSX.Element {
   // Said only once the mark is off the disk, so it never claims a confirmation that was not kept.
   if (confirmed) {
     return (
-      <Screen layout="center">
+      <Screen key="confirmed" layout="center">
         <View style={styles.mark}>
           <SuccessMark />
         </View>

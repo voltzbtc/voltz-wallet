@@ -106,7 +106,7 @@ export function ReceiptShare({ receipt }: { receipt: Receipt }): React.JSX.Eleme
 
   return (
     <SheetBody>
-      <Txt role="subheading">{t('receipt.share')}</Txt>
+      <Txt role="subheading" wholeWords unspacedWraps>{t('receipt.share')}</Txt>
       <View style={styles.preview}>
         {fromCopy && (
           <ExportCopy testID="receipt-card-export">

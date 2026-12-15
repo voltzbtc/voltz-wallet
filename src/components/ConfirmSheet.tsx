@@ -10,6 +10,9 @@ import { space } from '../theme'
 
 export type ConfirmRequest = {
   title: string
+  // The title holds an address, a domain or a wallet's code, which fits only by breaking. Kept whole it
+  // would bring the size of the whole question down, as `identifier` says on ScreenTitle.
+  identifier?: boolean
   body?: string
   confirm: string
   cancel: string
@@ -76,7 +79,9 @@ export function ConfirmBody({
     // Brings the scrolling body itself, since it takes the place of another sheet's content. The sheet
     // around it is an `ownScroll` one.
     <SheetBody>
-      <Txt role="subheading">{request.title}</Txt>
+      <Txt role="subheading" wholeWords={!request.identifier} unspacedWraps>
+        {request.title}
+      </Txt>
       {request.pending ? (
         // Three lines of text, so a short answer lands without the sheet jumping.
         <View style={styles.pending}>

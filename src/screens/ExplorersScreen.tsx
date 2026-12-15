@@ -328,7 +328,7 @@ function AddExplorerModal({
 
   return (
     <Sheet visible={visible} onClose={onClose} closeLabel={t('common.close')} keyboard>
-      <Txt role="subheading">{t('explorers.addExplorer')}</Txt>
+      <Txt role="subheading" wholeWords unspacedWraps>{t('explorers.addExplorer')}</Txt>
       {/* No reachability probe, since a self-hosted instance would not answer one. */}
       <Field
         value={url}

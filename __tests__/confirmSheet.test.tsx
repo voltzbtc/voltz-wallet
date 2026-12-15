@@ -7,6 +7,7 @@ import { GradientButton } from '../src/components/GradientButton'
 import { Sheet } from '../src/components/Sheet'
 import { Skeleton } from '../src/components/Skeleton'
 import { Toggle } from '../src/components/Toggle'
+import { Txt } from '../src/components/Txt'
 
 const request = (over: Partial<ConfirmRequest> = {}): ConfirmRequest => ({
   title: 'Remove?',
@@ -59,6 +60,14 @@ test('the way out closes and does nothing else', async () => {
 test('what cannot come back is drawn as danger, and anything else as the plain action', async () => {
   expect(button(await sheet(request()), 'Remove').props.variant).toBe('danger')
   expect(button(await sheet(request({ danger: false })), 'Remove').props.variant).toBe('primary')
+})
+
+// A domain has no place to break between words, so kept whole it would shrink the question around it.
+test('a title keeps its words whole unless it holds an identifier', async () => {
+  const title = async (over: Partial<ConfirmRequest>) =>
+    (await sheet(request(over))).root.findAllByType(Txt).find(node => node.props.children === 'Remove?')!.props
+  expect(await title({})).toMatchObject({ wholeWords: true, unspacedWraps: true })
+  expect((await title({ identifier: true })).wholeWords).toBe(false)
 })
 
 // A system dialog scrolls by itself. At the largest text sizes a long warning passes the sheet's cap,

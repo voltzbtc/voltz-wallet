@@ -99,7 +99,7 @@ export function AddressShareSheet({ card, onClose, mayShare }: Props): React.JSX
 
   return (
     <Sheet visible={card !== null} onClose={onClose} closeLabel={t('common.close')}>
-      <Txt role="subheading">{t('receive.lnShareTitle')}</Txt>
+      <Txt role="subheading" wholeWords unspacedWraps>{t('receive.lnShareTitle')}</Txt>
       {card && (
         <View style={styles.preview}>
           {fromCopy && (
