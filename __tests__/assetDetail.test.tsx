@@ -630,9 +630,10 @@ describe('the activity rows at large text', () => {
     ReactTestRenderer.act(() => Dimensions.set({ window, screen: window }))
   }
   afterEach(() => setScale(start.fontScale))
-  // The activity's figures carry a sign, where the hero and the price card above them do not.
+  // The activity's figures carry a sign and a unit, where the hero and the price above them carry no
+  // sign and the price's change ends in a percent.
   const movementFigures = (tree: ReactTestRenderer.ReactTestRenderer) =>
-    figuresIn(tree.root).filter(node => /^[+\u2212]/.test(textOf(node)))
+    figuresIn(tree.root).filter(node => /^[+\u2212].*[^%]$/.test(textOf(node)))
 
   test('side by side, a figure gives way in its row and leaves the labels a share of it', async () => {
     const tree = await render()

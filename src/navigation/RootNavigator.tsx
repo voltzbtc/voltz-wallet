@@ -403,6 +403,9 @@ export function RootNavigator(): React.JSX.Element {
     headerTitle: renderHeaderTitle,
     headerBackButtonDisplayMode: 'minimal' as const,
   }
+  // For a screen that reads a sideways drag. From iOS 26 the swipe back starts anywhere on the screen by
+  // default and wins the drag from JS, so there it is held to the edge, as it is on iOS 18.
+  const sidewaysDragOptions = { ...pushedScreenOptions, fullScreenGestureEnabled: false }
 
   return (
     <>
@@ -459,7 +462,7 @@ export function RootNavigator(): React.JSX.Element {
         <Stack.Screen
           name="AssetDetail"
           component={AssetDetailScreen}
-          options={({ route }) => ({ ...pushedScreenOptions, title: route.params.name })}
+          options={({ route }) => ({ ...sidewaysDragOptions, title: route.params.name })}
         />
         <Stack.Screen
           name="AssetHistory"
@@ -614,7 +617,7 @@ export function RootNavigator(): React.JSX.Element {
         <Stack.Screen
           name="AdjustWalletPhoto"
           component={AdjustWalletPhotoScreen}
-          options={{ ...pushedScreenOptions, title: t('adjustPhoto.title') }}
+          options={{ ...sidewaysDragOptions, title: t('adjustPhoto.title') }}
         />
         <Stack.Screen
           name="DeleteData"

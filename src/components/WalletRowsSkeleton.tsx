@@ -1,21 +1,22 @@
 import React from 'react'
-import { View } from 'react-native'
+import { useWindowDimensions, View } from 'react-native'
 import { Skeleton } from './Skeleton'
-import { CARD_HEIGHT } from './WalletList'
+import { walletCardHeight } from './walletCardHeight'
 import { font, radius, space } from '../theme'
 import { makeStyles } from '../hooks/useTheme'
 
 // The design system bans ActivityIndicator, so even these short waits use a skeleton.
 export function WalletRowsSkeleton({ count = 3 }: { count?: number }): React.JSX.Element {
   const styles = useStyles()
+  const { fontScale } = useWindowDimensions()
   return (
     <View style={styles.wrap}>
       {Array.from({ length: count }, (_, i) => (
-        <View key={i} style={styles.row}>
+        <View key={i} style={[styles.row, { height: walletCardHeight(fontScale) }]}>
           <Skeleton width={44} height={44} borderRadius={radius.full} />
           <View style={styles.info}>
-            <Skeleton width="55%" height={font.leading.base} />
-            <Skeleton width="35%" height={font.leading.sm} />
+            <Skeleton width="55%" height={font.leading.base * fontScale} />
+            <Skeleton width="35%" height={font.leading.sm * fontScale} />
           </View>
         </View>
       ))}
@@ -31,7 +32,6 @@ const useStyles = makeStyles(colors => ({
     gap: space.sm, // matches the card-to-card pitch of the real list
   },
   row: {
-    height: CARD_HEIGHT,
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.md,

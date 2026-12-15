@@ -100,3 +100,14 @@ test('the title follows the system text size, and keeps its words whole when it 
   expect(text.props.allowFontScaling).not.toBe(false)
   expect(drawn.root.findAll(n => n.props.wholeWords === true).length).toBeGreaterThan(0)
 })
+
+// From iOS 26 the swipe back starts anywhere on the screen unless the route says otherwise, and the native
+// gesture takes a left to right drag before JS hears it. The chart is read and the photo is placed by one.
+test('a screen that reads a sideways drag keeps the swipe back to the edge, and no other does', async () => {
+  await titles()
+  const edgeOnly = [...mockOptions].filter(([, options]) => options.fullScreenGestureEnabled === false)
+  expect(edgeOnly.map(([name]) => name)).toEqual(['AssetDetail', 'AdjustWalletPhoto'])
+  for (const [, options] of edgeOnly) {
+    expect(options.gestureEnabled).toBeUndefined()
+  }
+})

@@ -102,6 +102,10 @@ Failures never take the screen down:
 - **The chart only takes the touch when the finger moves sideways.** It is a full width band inside
   a ScrollView, and claiming the gesture on contact would eat every vertical swipe that begins over
   it (`isScrubGesture`, in `wallet/price.ts`).
+- **The swipe back starts at the edge on this screen.** From iOS 26 it starts anywhere by default, and
+  the native gesture takes a left to right drag on the chart before JS hears it and closes the screen
+  under the finger. `sidewaysDragOptions` in `RootNavigator.tsx` holds it to the edge here and on the
+  screen that adjusts a wallet's photo, the other one that reads a sideways drag.
 - **With no curve, no change is asserted.** `periodChange` returns 0 for an empty series, which would
   draw a green "+0.00%" beside "Chart unavailable" for the screen reader to announce, so the delta
   disappears along with the curve.

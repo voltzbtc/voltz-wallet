@@ -266,6 +266,9 @@ export const textScale = {
   // Where the amount sheet's title stops growing at the same point. It is pinned over the figure there,
   // so every point it takes comes out of what scrolls.
   sheetTitleMax: 2.5,
+  // A word in the native header does not follow the text size, as the system's own bar buttons do not:
+  // the bar keeps its 44 and cuts a taller line. A long press shows the word large on iOS.
+  headerActionMax: 1,
 } as const
 
 // Stacking order, named by what sits at each level, so which of two floating things covers the other

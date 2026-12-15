@@ -444,6 +444,18 @@ describe('the Edit link', () => {
     expect(StyleSheet.flatten(edit?.props.style(STILL)).paddingHorizontal).toBe(space.md)
   })
 
+  // The native bar keeps its height at every text size and cuts a line taller than it.
+  test('keeps its size in the bar, and iOS shows it large on a long press', async () => {
+    await render()
+    const edit = (await links('Edit'))[0]!
+    expect(edit.findAllByType(Text)[0]!.props.maxFontSizeMultiplier).toBe(1)
+    const header = mockSetOptions.mock.calls.at(-1)?.[0].headerRight?.()
+    expect(header.props).toMatchObject({
+      accessibilityShowsLargeContentViewer: true,
+      accessibilityLargeContentTitle: 'Edit',
+    })
+  })
+
   test('opens edit mode and turns into Done, which closes it', async () => {
     await render()
     expect(listProps!.editing).toBe(false)

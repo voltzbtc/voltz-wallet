@@ -1,5 +1,5 @@
 import React, { useCallback, useLayoutEffect, useRef, useState } from 'react'
-import { StyleSheet } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 import { useFocusEffect, useNavigation } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import { useTranslation } from 'react-i18next'
@@ -17,7 +17,7 @@ import { resolveWalletDisplay } from '../wallet/walletIdentity'
 import { WalletList, type WalletRow } from '../components/WalletList'
 import { WalletRowsSkeleton } from '../components/WalletRowsSkeleton'
 import type { RootStackParamList } from '../navigation/RootNavigator'
-import { space } from '../theme'
+import { space, textScale } from '../theme'
 import { Screen } from '../components/Screen'
 import { Txt } from '../components/Txt'
 import { Touch } from '../components/Touch'
@@ -228,16 +228,20 @@ export function WalletsScreen(): React.JSX.Element {
         editable ? (
           // The label repeats the text so a header item carries its name on the control. The padding
           // is the room inside the glass, which fits itself to this box.
-          <Touch
-            onPress={() => setEditing(e => !e)}
-            feedback="link"
-            hitSlop={space.md}
-            label={editing ? t('home.done') : t('wallets.edit')}
-            style={styles.headerAction}>
-            <Txt role="bodyBold" tone="accent">
-              {editing ? t('home.done') : t('wallets.edit')}
-            </Txt>
-          </Touch>
+          <View
+            accessibilityShowsLargeContentViewer
+            accessibilityLargeContentTitle={editing ? t('home.done') : t('wallets.edit')}>
+            <Touch
+              onPress={() => setEditing(e => !e)}
+              feedback="link"
+              hitSlop={space.md}
+              label={editing ? t('home.done') : t('wallets.edit')}
+              style={styles.headerAction}>
+              <Txt role="bodyBold" tone="accent" maxFontSizeMultiplier={textScale.headerActionMax}>
+                {editing ? t('home.done') : t('wallets.edit')}
+              </Txt>
+            </Touch>
+          </View>
         ) : undefined,
     })
   }, [navigation, editable, editing, t])

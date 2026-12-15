@@ -294,6 +294,16 @@ and 2 times on Android, and every screen is checked at both.
   brings a `SheetBody`, a list or a `ConfirmBody` itself. `sheetScrollSource.test.ts` reads every
   `<Sheet>`, holds the list of those that do with the reason, and fails on a scroll inside the
   default one.
+- **A centred screen scrolls without being asked.** `layout="center"` holds a message and its buttons,
+  and centring pushes what does not fit past both edges, so the last button would have no way back. The
+  scroll stands still while the content fits. `plain` and `padded` scroll only with `scroll`, since a
+  list may be inside them.
+- **A wallet card follows the text** (`walletCardHeight`), 68 at the default size plus what the name's
+  and the id's lines grow by. Every card is as tall as the others, since the drag moves them by whole
+  slots, and the rows that stand in while the list loads take the same height.
+- **A word in the native header keeps its size** (`textScale.headerActionMax`), as the system's bar
+  buttons do, since the bar keeps its height and cuts a taller line. Its box carries
+  `accessibilityShowsLargeContentViewer`, so iOS shows it large on a long press.
 - **A pushed screen's title is the app's text** (`HeaderTitle`), since the native header title keeps
   the box it was laid out in and cut its glyphs at Android's 1.3. It follows the system size on one
   line, as a header, and shrinks to the room between the back control and the other side.

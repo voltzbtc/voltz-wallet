@@ -321,7 +321,7 @@ test('keeps the price whole beside the change, and puts the change under it at a
 test('lays the price and its change out through FigureRow, the price first', () => {
   const row = render().root.findByType(FigureRow)
   expect(row.props).toMatchObject({ figureFirst: true, cap: '70%' })
-  expect(figuresIn(row).map(textOf)).toEqual(['R$330,000.00'])
+  expect(figuresIn(row).map(textOf)).toEqual(['R$330,000.00', expect.stringMatching(/^[+\u2212-].*%$/)])
 })
 
 // At 402 points the price stops fitting beside its change between a font scale of 1.235 and 1.353,
@@ -437,6 +437,16 @@ describe('the label across the stacking width', () => {
     ])
   })
 
+  // The whole history's change has nine characters, wider than the card at this size, and the card's
+  // height counts one line for it.
+  test('the change stays on one line however many digits it has', () => {
+    setScale(3.571)
+    const tree = render({ points: [{ t: 0, v: 911 }, { t: 1, v: 329_671 }] })
+    const change = tree.root.findByType(FigureRow).findAllByType(Text).at(-1)!
+    expect(textOf(change)).toMatch(/36,087\.\d\d%$/)
+    expect(change.props).toMatchObject({ numberOfLines: 1, adjustsFontSizeToFit: true })
+  })
+
   // The numbers above stand on these styles, so a change to one of them is seen beside the sum.
   test('the styles the sum counts are the ones drawn', () => {
     setScale(3.571)
@@ -446,7 +456,7 @@ describe('the label across the stacking width', () => {
     const price = flatOf(inRow.find(node => /^R\$/.test(textOf(node)))!)
     // A figure holds its whole line as a floor, counted at 1 here since no provider gives it a scale.
     expect([price.marginTop, price.minHeight]).toEqual([space.xs, font.leading.xxl])
-    expect(flatOf(inRow.at(-1)!).lineHeight).toBe(font.leading.base)
+    expect(flatOf(inRow.at(-1)!).minHeight).toBe(font.leading.base)
     expect(flatOf(hostParent(hostParent(inRow.at(-1)!)!)!).gap).toBe(space.xs)
     expect(flatOf(chartView(tree))).toMatchObject({ height: 132, marginTop: space.sm })
     const track = hostParent(hostParent(tree.root.findByType(SegmentedControl).findAllByType(Text)[0]!)!)!

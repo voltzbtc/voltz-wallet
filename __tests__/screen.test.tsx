@@ -460,9 +460,44 @@ describe('the three content layouts', () => {
         <Text>body</Text>
       </Screen>,
     )
-    const root = flat(tree.root.findAllByType(View)[0]!.props.style)
-    expect(root.alignItems).toBe('center')
-    expect(root.justifyContent).toBe('center')
+    const content = flat(tree.root.findByType(ScrollView).props.contentContainerStyle)
+    expect(content.alignItems).toBe('center')
+    expect(content.justifyContent).toBe('center')
+  })
+
+  // At the largest text a message and its buttons pass the screen on both sides, and a plain view cuts
+  // the last button out of reach.
+  it('center scrolls unasked, still while it fits and answering taps as a view would', () => {
+    const { props } = render(
+      <Screen layout="center">
+        <Text>body</Text>
+      </Screen>,
+    ).root.findByType(ScrollView)
+    expect(props.alwaysBounceVertical).toBe(false)
+    expect(props.keyboardShouldPersistTaps).toBe('handled')
+  })
+
+  it('a scroll the screen asked for keeps its own bounce and taps, centred or not', () => {
+    for (const layout of ['center', 'padded'] as const) {
+      const { props } = render(
+        <Screen scroll layout={layout}>
+          <Text>body</Text>
+        </Screen>,
+      ).root.findByType(ScrollView)
+      expect(props.alwaysBounceVertical).toBeUndefined()
+      expect(props.keyboardShouldPersistTaps).toBe('never')
+    }
+  })
+
+  it('padded and plain never scroll unasked, since a list may be inside', () => {
+    for (const layout of ['plain', 'padded'] as const) {
+      const tree = render(
+        <Screen layout={layout}>
+          <Text>body</Text>
+        </Screen>,
+      )
+      expect(tree.root.findAllByType(ScrollView)).toHaveLength(0)
+    }
   })
 })
 
@@ -482,6 +517,7 @@ describe('each layout and the inset, case by case', () => {
     ['plain', false],
     ['plain', true],
     ['padded', false],
+    ['center', false],
     ['center', true],
   ] as const)('carries the bottom inset with layout=%s and scroll=%s', (layout, scroll) => {
     const tree = render(
@@ -489,7 +525,7 @@ describe('each layout and the inset, case by case', () => {
         <Text>body</Text>
       </Screen>,
     )
-    const style = scroll
+    const style = scroll || layout === 'center'
       ? tree.root.findByType(ScrollView).props.contentContainerStyle
       : tree.root.findAllByType(View)[0]!.props.style
     expect(flat(style).paddingBottom).toBe(space.xl + 34)

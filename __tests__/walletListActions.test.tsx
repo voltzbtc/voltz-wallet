@@ -1,10 +1,11 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
-import { AccessibilityInfo, StyleSheet, View } from 'react-native'
+import { AccessibilityInfo, Dimensions, StyleSheet, View } from 'react-native'
 import RNFS from 'react-native-fs'
 import '../src/i18n'
 import i18n from '../src/i18n'
-import { motion } from '../src/theme'
+import { motion, space } from '../src/theme'
+import { WalletRowsSkeleton } from '../src/components/WalletRowsSkeleton'
 import { loadRegistry } from '../src/wallet/walletRegistry'
 
 // jest.setup stubs the list for every other suite. Here reanimated is replaced by a stand-in that
@@ -184,6 +185,72 @@ describe('the actions a screen reader finds on a wallet card', () => {
   })
 })
 
+// The cards stand on their own, each placed by its slot, so a card that does not follow the text leaves its
+// name and id over the next one.
+describe('the cards at a large text size', () => {
+  const start = Dimensions.get('window')
+  const setScale = (fontScale: number) => {
+    const window = { ...start, fontScale }
+    ReactTestRenderer.act(() => Dimensions.set({ window, screen: window }))
+  }
+  afterEach(() => setScale(start.fontScale))
+
+  // The slots, which hold a place, and the box around them.
+  const placed = (tree: ReactTestRenderer.ReactTestRenderer) => {
+    const all = tree.root.findAll(n => typeof n.type === 'string').map(n => StyleSheet.flatten(n.props.style) ?? {})
+    const slots = all.filter(s => s.position === 'absolute' && typeof s.top === 'number')
+    return { list: all[0]!.height, tops: slots.map(s => s.top), heights: slots.map(s => s.height) }
+  }
+
+  test.each([
+    [0.82, 68],
+    [1, 68],
+    [2, 112],
+    [3.571, 181.124],
+  ])('at %s times each card is %s tall and starts a gap under the one above', async (scale, height) => {
+    setScale(scale)
+    const { list, tops, heights } = placed(await mount(THREE, handlers()))
+    const pitch = height + space.sm
+    expect(heights).toHaveLength(3)
+    heights.forEach(h => expect(h).toBeCloseTo(height, 3))
+    tops.forEach((top, i) => expect(top).toBeCloseTo(i * pitch, 3))
+    expect(list).toBeCloseTo(3 * pitch, 3)
+  })
+
+  test('a drag moves by the slots drawn', async () => {
+    setScale(3.571)
+    const h = handlers()
+    await mount(THREE, h, true)
+    const pitch = 181.124 + space.sm
+    const drag = async (by: number) => {
+      const [first] = mockPans.slice(-THREE.length)
+      await ReactTestRenderer.act(async () => {
+        first!.onStart!()
+        first!.onUpdate!({ translationY: by })
+        first!.onEnd!()
+      })
+      return h.onReorder.mock.calls.at(-1)![0]
+    }
+    expect(await drag(0.4 * pitch)).toEqual(['w_a', 'w_b', 'w_c'])
+    expect(await drag(0.6 * pitch)).toEqual(['w_b', 'w_a', 'w_c'])
+  })
+
+  test('the rows that stand in while the list loads are as tall', async () => {
+    setScale(3.571)
+    let tree!: ReactTestRenderer.ReactTestRenderer
+    await ReactTestRenderer.act(async () => {
+      tree = ReactTestRenderer.create(<WalletRowsSkeleton count={2} />)
+    })
+    const heights = tree.root
+      .findAll(n => typeof n.type === 'string')
+      .map(n => (StyleSheet.flatten(n.props.style) ?? {}).height)
+      .filter(height => typeof height === 'number' && height > 100)
+    expect(heights).toHaveLength(2)
+    heights.forEach(height => expect(height).toBeCloseTo(181.124, 3))
+    ReactTestRenderer.act(() => tree.unmount())
+  })
+})
+
 describe('reduced motion on the wallet list', () => {
   const styles = (tree: ReactTestRenderer.ReactTestRenderer) =>
     tree.root.findAll(n => typeof n.type === 'string').map(n => StyleSheet.flatten(n.props.style) ?? {})
@@ -283,7 +350,8 @@ describe('a move on the wallets screen', () => {
 
   test('edit on a card opens edit mode, where Done takes the place of Edit', async () => {
     const tree = await renderScreen()
-    const header = () => mockSetOptions.mock.calls.at(-1)?.[0].headerRight?.().props.children.props.children
+    // The box iOS shows large on a long press, which names the action it holds.
+    const header = () => mockSetOptions.mock.calls.at(-1)?.[0].headerRight?.().props.accessibilityLargeContentTitle
     expect(header()).toBe('Edit')
 
     act(screenCards(tree)[1]!, 'edit')
