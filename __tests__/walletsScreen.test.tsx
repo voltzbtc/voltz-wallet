@@ -6,6 +6,7 @@ import i18n from '../src/i18n'
 import { WalletRowsSkeleton } from '../src/components/WalletRowsSkeleton'
 import { font, space, themes } from '../src/theme'
 import { WalletsScreen } from '../src/screens/WalletsScreen'
+import { ThemeScope } from '../src/hooks/useTheme'
 import { markUnconfirmed } from '../src/wallet/backupMark'
 import { passkeyRemovalNote } from '../src/wallet/passkey'
 import { loadRegistry, reorderWallets } from '../src/wallet/walletRegistry'
@@ -21,6 +22,9 @@ import {
 const mockNavigate = jest.fn()
 const mockSetOptions = jest.fn()
 const mockAsked = jest.fn()
+// One object for every render, as the real hook gives, so an effect that lists `navigation` runs when
+// its other dependencies change and not on every render.
+const mockNavigation = { navigate: mockNavigate, setOptions: mockSetOptions }
 
 // Answers yes to the confirmation, whose own behaviour confirmSheet.test.tsx holds.
 jest.mock('../src/components/ConfirmSheet', () => {
@@ -48,7 +52,7 @@ jest.mock('../src/components/ConfirmSheet', () => {
 jest.mock('@react-navigation/native', () => {
   const react = require('react')
   return {
-    useNavigation: () => ({ navigate: mockNavigate, setOptions: mockSetOptions }),
+    useNavigation: () => mockNavigation,
     useFocusEffect: (cb: () => void) => {
       react.useEffect(cb, [])
     },
@@ -459,6 +463,26 @@ describe('the Edit link', () => {
         onPress: expect.any(Function),
       },
     ])
+  })
+
+  // The bar item is built in an effect, so the accent has to be one of its dependencies, or the button
+  // keeps the colour it was made with once the theme changes.
+  test('on iOS it takes the accent again when the theme changes', async () => {
+    const tint = () => mockSetOptions.mock.calls.at(-1)![0].unstable_headerRightItems()[0].tintColor
+    const under = (name: 'dark' | 'light') => (
+      <ThemeScope name={name}>
+        <WalletsScreen />
+      </ThemeScope>
+    )
+    await ReactTestRenderer.act(async () => {
+      current = ReactTestRenderer.create(under('dark'))
+    })
+    await settle()
+    expect(tint()).toBe(themes.dark.colors.primaryInk)
+    await ReactTestRenderer.act(async () => current!.update(under('light')))
+    await settle()
+    expect(themes.light.colors.primaryInk).not.toBe(themes.dark.colors.primaryInk)
+    expect(tint()).toBe(themes.light.colors.primaryInk)
   })
 
   // The native bar keeps its height at every text size and cuts a line taller than it.
