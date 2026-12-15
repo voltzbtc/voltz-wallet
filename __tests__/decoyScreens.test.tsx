@@ -5,6 +5,7 @@ import RNFS from 'react-native-fs'
 import * as Keychain from 'react-native-keychain'
 import i18n from '../src/i18n'
 import { installKeychainStore, type KeychainStore } from './support/keychainStore'
+import { expectFootersPadded } from './support/allowanceScreens'
 import { confirmQuestion, question } from './support/question'
 import { PinSettingsScreen } from '../src/screens/PinSettingsScreen'
 import {
@@ -306,6 +307,7 @@ describe('turning the decoy on', () => {
         'Forgot PIN still erases every wallet on this phone.',
       ]),
     )
+    expectFootersPadded(t)
     await pressButton(t, 'Done')
     expect(mockGoBack).toHaveBeenCalledTimes(1)
   })
@@ -399,9 +401,13 @@ describe('the decoy settings', () => {
     expect(texts(t)).toContain(
       'At the lock, the decoy PIN opens Voltz with only Daily (fp-e). Changing anything here asks for your PIN.',
     )
-    await i18n.changeLanguage('ja')
+    await ReactTestRenderer.act(async () => {
+      await i18n.changeLanguage('ja')
+    })
     expect(i18n.t('decoy.walletWithId', { name: 'Daily', id: 'fp-e' })).toBe('Daily（fp-e）')
-    await i18n.changeLanguage('en-US')
+    await ReactTestRenderer.act(async () => {
+      await i18n.changeLanguage('en-US')
+    })
 
     await list(A, B)
     const gone = await render(<DecoyPinScreen />)

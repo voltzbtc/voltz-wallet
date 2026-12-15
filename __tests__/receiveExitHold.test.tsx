@@ -9,6 +9,7 @@ import { __setEmergencyExitLiveForTests } from '../src/wallet/emergencyExit'
 import { forgetExitPlan, saveExitPlan } from '../src/wallet/exitPlan'
 import { sparkConnectedWalletId, sparkReceive } from '../src/wallet/spark'
 import { getActiveWalletId } from '../src/wallet/walletRegistry'
+import { expectFootersPadded } from './support/allowanceScreens'
 import { planOf } from './support/exitFixtures'
 import { ReceiveHeldByExit } from '../src/wallet/errors'
 
@@ -132,6 +133,7 @@ test('a live plan holds Receive, asks for no code, and leads to the follow-up', 
   const tree = await render()
   expect(shown(tree)).toContain(i18n.t('emergencyExit.receiveHeld'))
   expect(sparkReceive).not.toHaveBeenCalled()
+  expectFootersPadded(tree)
   const [open] = pressable(tree, i18n.t('emergencyExit.sendHeldOpen'))
   await ReactTestRenderer.act(async () => open.props.onPress())
   expect(mockNavigate).toHaveBeenCalledWith('EmergencyExit', { selection: 'all' })

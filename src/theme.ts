@@ -224,12 +224,13 @@ export const press = {
 // so stacked choices read as one column. 48 is a picker row's own height (12 + a 24pt line + 12), and a
 // track at 48 leaves its segments 40 with 4pt of slop each way.
 //
-// `action` is the height of a filled button (14 + a 24pt line + 14), which the round scan control
-// between Send and Receive takes too, so the three sit as one row and its skeleton matches it.
+// `action` is the height of a filled button (`actionPad` + a 24pt line + `actionPad`), which the round
+// scan control between Send and Receive takes too, so the three sit as one row and its skeleton matches
+// it. `actionPad` is off the spacing scale because the two of them and the line have to make that 52.
 //
 // `multiline` is the height of a field that holds a pasted address, three 24pt lines and their
 // padding. Fixed rather than a minimum, since iOS caches the native contentSize of a multiline input.
-export const touch = { min: 44, selector: 48, action: 52, multiline: 96 } as const
+export const touch = { min: 44, selector: 48, action: 52, actionPad: 14, multiline: 96 } as const
 
 // How the app answers the system text size where following it in full would break a shape or a
 // figure. Everything else scales without limit. See docs/design-system.md, Large text.
@@ -262,6 +263,9 @@ export const textScale = {
   // figure side by side, and the charge title over one with it. The keys keep 44 and the action keeps
   // its whole size, so on a 375 by 667 window a line any taller leaves the figure no room.
   aboveKeypadMax: 2,
+  // Where the amount sheet's title stops growing at the same point. It is pinned over the figure there,
+  // so every point it takes comes out of what scrolls.
+  sheetTitleMax: 2.5,
 } as const
 
 // Stacking order, named by what sits at each level, so which of two floating things covers the other
@@ -399,6 +403,9 @@ export const font = {
     xxl: 28,
     display: 48,
   },
+  // The line a system font takes per point of size where a style names no leading, rounded up. Only for
+  // a room worked out before the text is laid out, never as a style's lineHeight.
+  naturalLine: 1.2,
   // The platform's monospace face, for text read character by character to check or copy it: a
   // bitcoin address, a passphrase, a DNS value. Proportional type puts `l`, `1` and `I` a hair apart,
   // which is the whole problem when a typo costs money or a wallet.

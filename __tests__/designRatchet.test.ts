@@ -76,10 +76,9 @@ const atMost = {
   'rules.outlineToken': 6,
   // Titles drawn by hand on a screen, which then choose their own space.
   'rules.titleOutsidePiece': 0,
-  // A margin, padding or gap written as a number. One `paddingVertical: 14` beside a 44pt floor, whose
-  // height comes from the floor. ESLint cannot tell these from a value that is meant, so this holds
-  // the count and a new one has to take a token.
-  'rules.spaceOffScale': 1,
+  // A margin, padding or gap written as a number. ESLint cannot tell one from a value that is meant, so
+  // this holds the count at zero and a padding that answers to a touch floor takes `touch.actionPad`.
+  'rules.spaceOffScale': 0,
   // Rules the project already states. These are at zero and the only acceptable direction is to stay.
   'rules.inputOutsideField': 0,
   'rules.switchOutsideToggle': 0,

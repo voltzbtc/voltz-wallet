@@ -64,3 +64,18 @@ test('at the default text size the answer carries no height of its own, only the
   expect(style.overflow).toBeUndefined()
   expect(answerOf(root).props.alwaysBounceVertical).toBe(false)
 })
+
+// An answer that replaces another can run past the cap too, and nothing else says that it scrolls.
+test('an answer past the cap shows its bar once for each height it takes', () => {
+  setWindow(3.1)
+  const root = render()
+  const flashes: jest.Mock = answerOf(root).instance.flashScrollIndicators.mockClear()
+  const grow = (height: number) => {
+    ReactTestRenderer.act(() => answerOf(root).props.onContentSizeChange(300, height))
+  }
+  const seen = [400, 400, 500, 200, 400].map(height => {
+    grow(height)
+    return flashes.mock.calls.length
+  })
+  expect(seen).toEqual([1, 1, 2, 2, 3])
+})

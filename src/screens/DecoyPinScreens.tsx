@@ -25,7 +25,7 @@ import { ErrorBox } from '../components/ErrorBox'
 import { GradientButton } from '../components/GradientButton'
 import { Skeleton } from '../components/Skeleton'
 import { Txt } from '../components/Txt'
-import { font, radius, rhythm, space } from '../theme'
+import { font, radius, rhythm, space, stackedFooter } from '../theme'
 
 // The decoy PIN's screens, all in the full session (fullSessionOnly): turning it on, the settings once it
 // is on, and the steps each setting takes. Every change asks the real PIN on the keypad first, and
@@ -485,9 +485,7 @@ const styles = StyleSheet.create({
   addRow: {
     marginTop: space.md,
   },
-  footer: {
-    padding: space.xl,
-  },
+  footer: stackedFooter,
   facts: {
     gap: space.md,
   },

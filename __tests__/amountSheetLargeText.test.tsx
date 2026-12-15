@@ -318,6 +318,27 @@ describe('the amount sheet at the largest text size', () => {
       expect(flashes).toHaveBeenCalledTimes(1)
       expect(error(tree)!.props.persistentScrollbar).toBe(true)
     })
+
+    test('a refusal that replaces another flashes it again', async () => {
+      setWindow(402, 874, LARGEST, 34)
+      const tree = mount({ available: 5000 })
+      await ReactTestRenderer.act(async () => tree.root.findByType(Modal).props.onShow())
+      await type(tree, '6')
+      await ReactTestRenderer.act(async () => confirm(tree).props.onPress())
+      const below = error(tree)!
+      expect(below.findAllByType(Text).map(n => n.props.children)).not.toContain(OVER)
+      const first = flashesOf(below)
+      await measure(below, 183.6, 214)
+      expect(first).toHaveBeenCalledTimes(1)
+
+      await ReactTestRenderer.act(async () => tree.update(element({ available: 5 })))
+      await type(tree, '0')
+      const over = error(tree)!
+      expect(over.findAllByType(Text).map(n => n.props.children)).toContain(OVER)
+      const second = flashesOf(over)
+      await measure(over, 183.6, 214)
+      expect(second).toHaveBeenCalledTimes(1)
+    })
   })
 
   test.each([

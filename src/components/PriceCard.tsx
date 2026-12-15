@@ -5,6 +5,7 @@ import Svg, { Circle, Defs, LinearGradient, Line, Path, Stop } from 'react-nativ
 import { GlassCard } from './GlassCard'
 import { SegmentedControl } from './SegmentedControl'
 import { Skeleton } from './Skeleton'
+import { useFontScale } from './Text'
 import { Txt } from './Txt'
 import { Figure } from './Amount'
 import { FigureRow } from './FigureRow'
@@ -27,9 +28,6 @@ import { useColors } from '../hooks/useTheme'
 
 const CHART_HEIGHT = 132
 
-// The line of a text that sets no leading, in ems, as the period track's labels draw.
-const NATURAL_LINE = 1.2
-
 // The card as it lays out at a text size, so the asset screen's skeleton holds the same room: the
 // padding, the label and the price with the gap between them, then the chart and the period track,
 // each with its gap. Below the width that fits the price beside its change, the label takes two lines
@@ -40,7 +38,7 @@ export function priceCardHeight(fontScale: number, sideBySide: boolean): number 
   const label = line(font.leading.sm) * (sideBySide ? 1 : 2)
   const price = space.xs + line(font.leading.xxl)
   const change = sideBySide ? 0 : space.xs + line(font.leading.base)
-  const periodLine = line(font.size.sm * NATURAL_LINE, Math.min(fontScale, textScale.crowdedMax))
+  const periodLine = line(font.size.sm * font.naturalLine, Math.min(fontScale, textScale.crowdedMax))
   const track = Math.max(touch.selector, periodLine + 2 * (space.sm + space.xs))
   return 2 * space.lg + label + price + change + space.sm + CHART_HEIGHT + space.sm + track
 }
@@ -95,6 +93,7 @@ export function PriceCard({
   const lineColor = rising ? colors.success : colors.danger
   // periodChange answers 0 below two points, rendering a green "+0.00%" beside "chart unavailable".
   const hasChange = !loading && points.length >= 2
+  const fontScale = useFontScale()
 
   const responder = useMemo(
     () => {
@@ -168,6 +167,9 @@ export function PriceCard({
             <Txt role="bodyBold" tone={rising ? 'success' : 'danger'} tabular>
               {I18nManager.isRTL ? holdDirection(deltaText) : deltaText}
             </Txt>
+          ) : loading && !sideBySide ? (
+            // The stacked change holds its line while the chart loads, as the card's height counts it.
+            <Skeleton width="40%" height={Math.ceil(font.leading.base * fontScale)} />
           ) : null
         }>
         {/* One line cuts the currency or the time off the end once the halves no longer fit side by

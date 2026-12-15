@@ -10,7 +10,7 @@ import { Screen } from '../components/Screen'
 import { Skeleton } from '../components/Skeleton'
 import { exitHoldOnSend, type SendHold } from '../wallet/exitHold'
 import { sparkConnectedWalletId } from '../wallet/spark'
-import { font, space } from '../theme'
+import { font, space, stackedFooter } from '../theme'
 import { ReceiveSpark } from './ReceiveSpark'
 
 // Spark is the only engine, so this forwards to ReceiveSpark once the wallet is free to receive.
@@ -82,5 +82,5 @@ export function ReceiveScreen(): React.JSX.Element {
 
 const styles = StyleSheet.create({
   body: { gap: space.md },
-  footer: { padding: space.xl },
+  footer: stackedFooter,
 })

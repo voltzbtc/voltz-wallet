@@ -181,15 +181,16 @@ export function FooterAnswer({ children }: { children: React.ReactNode }): React
   const { height } = useWindowDimensions()
   const cap = height * textScale.footerAnswerShare
   const list = useRef<ScrollView>(null)
-  const flashed = useRef(false)
+  const flashedAt = useRef(0)
   // iOS shows a scroll indicator only while scrolling, so an answer cut at the cap would look whole.
-  // It is flashed once each time the answer starts to pass the cap. Android keeps its bar drawn.
+  // It is flashed once for each height past the cap, since an answer that takes another's place is cut
+  // too. Android keeps its bar drawn.
   const onContentSizeChange = (_width: number, contentHeight: number) => {
     const passes = contentHeight > cap
-    if (passes && !flashed.current && Platform.OS === 'ios') {
+    if (passes && contentHeight !== flashedAt.current && Platform.OS === 'ios') {
       list.current?.flashScrollIndicators()
     }
-    flashed.current = passes
+    flashedAt.current = passes ? contentHeight : 0
   }
   return (
     <ScrollView
