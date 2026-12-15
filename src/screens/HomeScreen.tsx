@@ -53,7 +53,7 @@ import {
   type AssetRow,
 } from '../wallet/assets'
 import { loadHomeTokens, removeToken } from '../wallet/tokenPrefs'
-import { KNOWN_TOKENS, USDB, knownToken } from '../wallet/tokens'
+import { KNOWN_TOKENS, USDB, isConvertible, knownToken } from '../wallet/tokens'
 import { useAccent, useDollarMode } from '../wallet/dollarMode'
 import { dollarOffer, usdbBaseUnits } from '../wallet/dollarOffer'
 import { drawnUnit, heroRead, nextUnit, type HeroUnit } from '../wallet/heroFigure'
@@ -951,7 +951,7 @@ export function HomeScreen(): React.JSX.Element {
   const heroWaiting = state.status === 'loading' || (state.status === 'ready' && hero === null)
   const dollarMode = hero?.kind === 'dollar'
   const heroLabel = hero?.whole === false ? t('home.bitcoinBalance') : t('home.balance')
-  // In dollar mode a token can only become dollars, so Convert shows when there is one to convert.
+  // In dollar mode a token can only become dollars, so Convert shows when there is one it would offer.
   const convertible =
     !stableOn ||
     (state.status === 'ready' &&
@@ -959,6 +959,7 @@ export function HomeScreen(): React.JSX.Element {
         a =>
           a.assetId !== BITCOIN_ASSET_ID &&
           a.assetId !== USDB.identifier &&
+          isConvertible(a.assetId) &&
           Number(a.amount) > 0 &&
           // A pegged remainder under a cent is what a conversion leaves, below any minimum.
           !(knownToken(a.assetId)?.fiatId !== undefined && Number(a.amount) < 0.01),
