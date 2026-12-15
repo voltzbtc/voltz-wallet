@@ -12,7 +12,10 @@ import { viewToParam } from '../src/wallet/allowanceFormat'
 import { exitHoldOnSigner } from '../src/wallet/exitHold'
 import { AllowanceIdentityMismatch, AllowanceNotReady, WalletNotActive } from '../src/wallet/errors'
 import type { AllowanceView, RevokeAnswer } from '../src/wallet/allowance'
-import { pressText, settle, texts, viewOf } from './support/allowanceScreens'
+import { pressText, settle, texts, USDB, viewOf } from './support/allowanceScreens'
+import { getActiveWalletId } from '../src/wallet/walletRegistry'
+import { formatDate } from '../src/wallet/history'
+import { deviceDateTimePrefs } from '../src/wallet/deviceLocale'
 
 // T5's cancel. "Cancelled" shows only once a list read started after the revoke resolved says Revoked
 // (I2); a revoke that failed or never answered never shows as done (I7), and is offered again; an exit
@@ -32,7 +35,7 @@ jest.mock('../src/wallet/dollarMode', () => {
     useAccent: () => ({ accent: theme.palettes.dark.primary, fill: theme.palettes.dark.primary, gradient: theme.gradients.primary }),
   }
 })
-const mockRoute: { params: { view: unknown } } = { params: { view: null } }
+const mockRoute: { params: { view: unknown; readAt?: number } } = { params: { view: null } }
 jest.mock('@react-navigation/native', () => {
   const react = require('react')
   return {
@@ -97,8 +100,10 @@ function render(locked = false): ReactTestRenderer.ReactTestRenderer {
 
 // Opens the cancel question and confirms it, past the sheet's guard against a swapped request. The
 // confirm is pressed inside an async act, so the revoke's answer and the state it sets land inside it.
+// The list reads counted from here on are the cancel's, not the one T5 makes as it gains focus.
 async function confirmCancel(tree: ReactTestRenderer.ReactTestRenderer): Promise<void> {
   await settle()
+  list.mockClear()
   ReactTestRenderer.act(() => pressText(tree, CANCEL))
   await settle(600)
   await ReactTestRenderer.act(async () => pressText(tree, CANCEL, true))
@@ -223,8 +228,11 @@ describe('after a resolved revoke the screen settles within 30 s, whatever the l
 })
 
 test('a revoke with no answer is not confirmed, reads no list, and offers cancel again', async () => {
-  revoke.mockResolvedValue({ outcome: 'unanswered' })
-  listed = 'revoked'
+  // Any list read after the revoke would say Revoked.
+  revoke.mockImplementation(async () => {
+    listed = 'revoked'
+    return { outcome: 'unanswered' }
+  })
   const tree = render()
   await confirmCancel(tree)
   await settle(31_000)
@@ -324,6 +332,94 @@ test('the cancel question closes when the lock lands, and stays closed after it 
   await settle(1_000)
   expect(visible()).toBe(false)
   expect(revoke).not.toHaveBeenCalled()
+})
+
+// F3 r1 item 91: T5 opens with the view T2 showed, which can be its stored list, so it reads the list
+// again as it gains focus and says when the figures it keeps are not current.
+describe('the figures as T5 gains focus', () => {
+  const READ_AT = Date.UTC(2026, 10, 3, 12)
+  const notUpdated = () =>
+    `Not updated. Read ${formatDate(READ_AT / 1000, deviceDateTimePrefs())}.`
+  const usedOf = (used: string) => `${used} of 21.00 USDB`
+
+  test('a reread shows what the list says now, and nothing about being stale', async () => {
+    mockRoute.params = { view: viewToParam(viewOf()), readAt: READ_AT }
+    list.mockResolvedValue({ allowances: [viewOf({ spentAmount: USDB(5) })], complete: true })
+    const tree = render()
+    await settle()
+    expect(list).toHaveBeenCalledWith('wallet-a')
+    expect(texts(tree)).toContain(usedOf('5.00'))
+    expect(texts(tree)).not.toContain(notUpdated())
+  })
+
+  test('a reread that fails keeps the figures it opened with, dated when their list was read', async () => {
+    mockRoute.params = { view: viewToParam(viewOf()), readAt: READ_AT }
+    list.mockRejectedValue(tupleError('NetworkError', 'connection reset'))
+    const tree = render()
+    await settle()
+    expect(texts(tree)).toContain(usedOf('2.10'))
+    expect(texts(tree)).toContain(notUpdated())
+  })
+
+  test('a reread with no answer in the wait marks the figures the same', async () => {
+    mockRoute.params = { view: viewToParam(viewOf()), readAt: READ_AT }
+    list.mockImplementation(() => new Promise(() => {}))
+    const tree = render()
+    await settle(29_000)
+    expect(texts(tree)).not.toContain(notUpdated())
+    await settle(1_500)
+    expect(texts(tree)).toContain(notUpdated())
+  })
+
+  test('a list that no longer carries it marks the figures, and a view no list read says it was not read', async () => {
+    mockRoute.params = { view: viewToParam(viewOf()) }
+    list.mockResolvedValue({ allowances: [], complete: true })
+    const tree = render()
+    await settle()
+    expect(texts(tree)).toContain("Couldn't read your authorizations right now.")
+  })
+
+  test('a read discarded for a wallet change changes nothing', async () => {
+    mockRoute.params = { view: viewToParam(viewOf()), readAt: READ_AT }
+    list.mockRejectedValue(new SparkConnectSuperseded())
+    const tree = render()
+    await settle()
+    expect(texts(tree)).toContain(usedOf('2.10'))
+    expect(texts(tree)).not.toContain(notUpdated())
+  })
+
+  test('the cancel’s own read updates the figures and clears the mark', async () => {
+    mockRoute.params = { view: viewToParam(viewOf()), readAt: READ_AT }
+    list.mockRejectedValueOnce(tupleError('NetworkError', 'connection reset'))
+    list.mockImplementation(async () => ({ allowances: [viewOf({ spentAmount: USDB(7) })], complete: true }))
+    revoke.mockResolvedValue({ outcome: 'resolved' })
+    const tree = render()
+    await settle()
+    expect(texts(tree)).toContain(notUpdated())
+    await confirmCancel(tree)
+    await settle(1_500)
+    expect(texts(tree)).toContain(usedOf('7.00'))
+    expect(texts(tree)).not.toContain(notUpdated())
+  })
+})
+
+// F3 r1 item 109: a registry that cannot be read names no wallet, so T5 reads and writes nothing (I15).
+test('a registry that does not answer reads no list, offers no cancel and saves no name', async () => {
+  mockRoute.params = { view: viewToParam(viewOf()), readAt: Date.UTC(2026, 10, 3, 12) }
+  jest.mocked(getActiveWalletId).mockRejectedValueOnce(new Error('registry unreadable'))
+  const tree = render()
+  await settle()
+  expect(list).not.toHaveBeenCalled()
+  expect(texts(tree)).not.toContain(CANCEL)
+  expect(texts(tree).some(text => text.startsWith('Not updated.'))).toBe(true)
+  ReactTestRenderer.act(() => pressText(tree, 'Rename'))
+  const input = tree.root.findAllByType(TextInput)[0]
+  ReactTestRenderer.act(() => input.props.onChangeText('Gym'))
+  ReactTestRenderer.act(() => pressText(tree, 'Save'))
+  await settle()
+  expect(texts(tree)).toContain("Couldn't save the name. Try again.")
+  expect((await readAllowanceStore('primary')).kind).toBe('absent')
+  expect((await readAllowanceStore('wallet-a')).kind).toBe('absent')
 })
 
 test('a rename is kept on the device and names the screen', async () => {

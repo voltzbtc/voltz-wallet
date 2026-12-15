@@ -119,8 +119,9 @@ export type RootStackParamList = {
   Explorers: undefined
   MerchantIntro: undefined
   Allowances: undefined
-  // The view as the list read it, amounts as decimal strings since params are serialized.
-  AllowanceDetail: { view: AllowanceViewParam }
+  // The view as the list read it, amounts as decimal strings since params are serialized, and when
+  // that list's read started, absent for a view no list read.
+  AllowanceDetail: { view: AllowanceViewParam; readAt?: number }
   AllowanceActivity: undefined
   // An allowance granted to this wallet, to charge under, in the same shape as AllowanceDetail's.
   AllowanceCharge: { view: AllowanceViewParam }

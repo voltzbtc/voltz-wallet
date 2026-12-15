@@ -125,30 +125,44 @@ export function AllowancesScreen(): React.JSX.Element {
   // The granted side is where the screen opens; the received tab hides the balance and New (D-c).
   const [tab, setTab] = useState<Tab>('granted')
   const [showAddress, setShowAddress] = useState(false)
+  // The registry did not answer which wallet is open, so nothing was read; a retry asks it again.
+  const [walletUnread, setWalletUnread] = useState(false)
+  const walletSeq = useRef(0)
 
-  useEffect(() => {
-    alive.current = true
-    let cancelled = false
-    getActiveWalletId()
-      .catch(() => null)
-      .then(async id => {
+  // A registry that cannot be read names no wallet. Falling back to the primary one would read and
+  // write the real wallet's record inside a decoy session (I15).
+  const resolveWallet = useCallback(() => {
+    const seq = ++walletSeq.current
+    setWalletUnread(false)
+    getActiveWalletId().then(
+      async id => {
         const wallet = id ?? PRIMARY_ID
         const read = await readAllowanceStore(wallet)
-        if (cancelled) {
+        if (seq !== walletSeq.current || !alive.current) {
           return
         }
         storeRef.current = read
         setWalletId(wallet)
         setStore(read)
         setIntroDone(read.kind === 'present' && read.record.introSeenAt !== null)
-      })
+      },
+      () => {
+        if (seq === walletSeq.current && alive.current) {
+          setWalletUnread(true)
+        }
+      },
+    )
+  }, [])
+
+  useEffect(() => {
+    alive.current = true
+    resolveWallet()
     return () => {
-      cancelled = true
       alive.current = false
       // Account 2 stays open for reading only while this screen, or one pushed above it, is open.
       closeAllowanceAccount().catch(() => {})
     }
-  }, [])
+  }, [resolveWallet])
 
   const syncedAt = (): number | null => {
     const read = storeRef.current
@@ -329,6 +343,12 @@ export function AllowancesScreen(): React.JSX.Element {
     return (
       <Screen scroll layout="padded">
         <ScreenTitle title={t('allowance.menu')} />
+        {walletUnread && (
+          <View style={styles.failed}>
+            <ErrorBox message={t('allowance.list.failed')} />
+            <GradientButton label={t('allowance.err.retry')} variant="secondary" onPress={resolveWallet} />
+          </View>
+        )}
       </Screen>
     )
   }
@@ -356,6 +376,7 @@ export function AllowancesScreen(): React.JSX.Element {
   const prefs = deviceDateTimePrefs()
   const shown: AllowanceView[] | null =
     list.phase === 'read' ? list.allowances : list.phase === 'failed' ? (list.stored?.allowances ?? null) : null
+  const shownAt = list.phase === 'read' ? list.readAt : list.phase === 'failed' ? list.stored?.readAt : undefined
 
   const toHistory = () => navigation.navigate('Main', { screen: 'Tabs', params: { screen: 'History' } })
   const tabs = (
@@ -461,7 +482,7 @@ export function AllowancesScreen(): React.JSX.Element {
                 until={formatDate(Number(view.expiryTime), prefs)}
                 revoking={revoking.has(view.id)}
                 divider={i < shown.length - 1}
-                onPress={() => navigation.navigate('AllowanceDetail', { view: viewToParam(view) })}
+                onPress={() => navigation.navigate('AllowanceDetail', { view: viewToParam(view), readAt: shownAt })}
               />
             ))}
           </Card>

@@ -28,6 +28,7 @@ import type { AllowanceBalance, AllowanceView, RevokeAnswer } from '../src/walle
 import { pressText, settle, texts, USDB, viewOf } from './support/allowanceScreens'
 import { formatDate } from '../src/wallet/history'
 import { deviceDateTimePrefs } from '../src/wallet/deviceLocale'
+import { getActiveWalletId } from '../src/wallet/walletRegistry'
 
 // T1 and T2, the payer's list. The intro shows on a first open and is kept as seen only on Got it; the
 // used notice shows once per opening, and the amounts it compared are saved once the list is drawn, so
@@ -126,6 +127,29 @@ async function tell(state: AllowanceSync['state']): Promise<void> {
 async function seenIntro(): Promise<void> {
   await noteAllowanceIntroSeen('wallet-a')
 }
+
+// F3 r1 item 109: a registry that cannot be read names no wallet, so T2 reads and writes nothing (I15).
+describe('the wallet', () => {
+  test('a registry that does not answer reads no wallet, and a retry that it answers opens the list', async () => {
+    await seenIntro()
+    const read = jest.spyOn(allowanceStore, 'readAllowanceStore')
+    jest.mocked(getActiveWalletId).mockRejectedValueOnce(new Error('registry unreadable'))
+    try {
+      const tree = await open()
+      expect(texts(tree)).toContain(NOT_READ)
+      expect(texts(tree)).not.toContain(INTRO_OK)
+      expect(read).not.toHaveBeenCalled()
+      expect(list).not.toHaveBeenCalled()
+      ReactTestRenderer.act(() => pressText(tree, 'Try again'))
+      await settle()
+      expect(read).toHaveBeenCalledWith('wallet-a')
+      expect(list).toHaveBeenCalledWith('wallet-a')
+      expect(texts(tree)).not.toContain(NOT_READ)
+    } finally {
+      read.mockRestore()
+    }
+  })
+})
 
 describe('the intro (T1)', () => {
   test('shows on a first open, reads nothing of account 2, and Got it keeps it as seen and shows the list', async () => {
@@ -261,13 +285,15 @@ describe('the list', () => {
     await seenIntro()
     let answer!: (value: { allowances: AllowanceView[]; complete: boolean }) => void
     list.mockImplementation(() => new Promise(resolve => (answer = resolve)))
+    const readAt = Date.now()
     const tree = await open()
     expect(tree.root.findAllByType(Skeleton).length).toBeGreaterThanOrEqual(3)
     await ReactTestRenderer.act(async () => answer({ allowances: granted, complete: true }))
     await settle()
     expect(texts(tree)).toContain('Used 2.10 of 21.00 USDB')
     ReactTestRenderer.act(() => pressText(tree, 'spark1…q7q8f3um'))
-    expect(mockNavigate).toHaveBeenCalledWith('AllowanceDetail', expect.objectContaining({ view: expect.any(Object) }))
+    // T5 dates the figures it keeps by when this list's read started (F3 r1 item 91).
+    expect(mockNavigate).toHaveBeenCalledWith('AllowanceDetail', { view: expect.any(Object), readAt })
   })
 
   test('a list that fails with nothing kept says so and offers to try again', async () => {
