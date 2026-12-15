@@ -9,10 +9,11 @@ others. The passkey enters at three moments only: creating, restoring and testin
 draws what it drew before any of this code, from the first frame, and never reads the native module:
 the screens ask `passkeyOffered`, which is the switch and the minimums together, before drawing a
 passkey's place. `__tests__/passkeyOff.test.tsx` holds that with the switch as it ships on iOS 17.7,
-with snapshots of the first run, Add wallet, the import step and the recovery phrase, taken before the
-first line of this code, and on Android API 27. A test picks its path through
-`__setPasskeyLiveForTests`, and `null` returns to the switch; `__DEV__` and the `NODE_ENV` Metro writes
-into a bundle keep it inert outside Jest.
+with snapshots of the first run, Add wallet, the import step and the recovery phrase, recorded before
+the first line of this code, and on Android API 27. A deliberate change to a shared component amends
+only the nodes it draws in those snapshots, by hand, and they are never regenerated. A test picks its
+path through `__setPasskeyLiveForTests`, and `null` returns to the switch; `__DEV__` and the `NODE_ENV`
+Metro writes into a bundle keep it inert outside Jest.
 
 ## Derivation
 

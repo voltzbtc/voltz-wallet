@@ -11,9 +11,10 @@ import { RecoveryPhraseScreen } from '../src/screens/RecoveryPhraseScreen'
 import { addFirstWallet } from '../src/wallet/wallet'
 import { PASSKEY_LIVE, __setPasskeyLiveForTests, passkeyAvailable, passkeyLive, passkeyOffered } from '../src/wallet/passkey'
 
-// The snapshots were written against the screens as they stood before any passkey code existed, so
-// a difference here is a screen that stopped drawing what it drew. They are never regenerated to make
-// this suite pass.
+// The snapshots were recorded from the screens before any passkey code existed, so a difference here is
+// a screen that stopped drawing what it drew. They are never regenerated to make this suite pass: a
+// deliberate change to a shared component amends only the nodes it draws, by hand, and every other
+// node stays as recorded.
 
 // Set by the provider's module as it loads and by whoever reads the native module, since each of those
 // is what a device below the minimum must never do.
