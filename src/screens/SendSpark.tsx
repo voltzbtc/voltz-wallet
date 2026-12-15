@@ -2021,6 +2021,7 @@ export function SendSpark(): React.JSX.Element {
               autoCapitalize="none"
               autoCorrect={false}
               multiline
+              submitBehavior="blurAndSubmit"
               placeholder={t('send.destinationPlaceholder')}
               accessibilityLabel={t('send.destination')}
               progress={classifying || preparing}

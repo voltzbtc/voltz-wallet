@@ -34,7 +34,7 @@ const OTHER = {
   decimals: 6,
 }
 
-type Lookup = { resolve: (found: null) => void; reject: (error: Error) => void }
+type Lookup = { resolve: (found: typeof OTHER | null) => void; reject: (error: Error) => void }
 
 function texts(tree: ReactTestRenderer.ReactTestRenderer): string[] {
   return tree.root.findAllByType(Text).flatMap(n => {
@@ -134,6 +134,28 @@ describe('when the lookup does not produce a token', () => {
 
   // At the largest text a line at the end of the body is under the fold, past the list, the field and
   // both buttons, so the answer stands with what it answers.
+  it.each([
+    ['cleared', ''],
+    ['broken', 'nope'],
+  ])('a token found after the text was %s is neither shown nor offered', async (_name, after) => {
+    let lookup!: Lookup
+    jest.mocked(sparkResolveToken).mockImplementationOnce(
+      () => new Promise((resolve, reject) => (lookup = { resolve, reject })),
+    )
+    const tree = await render()
+    await type(tree, OTHER.identifier)
+    await type(tree, after)
+    await ReactTestRenderer.act(async () => lookup.resolve(OTHER))
+    await settle()
+
+    expect(texts(tree)).not.toContain(OTHER.name)
+    expect(addButton(tree).props.disabled).toBe(true)
+  })
+
+  it('return closes the keyboard, since an identifier has no second line', async () => {
+    expect((await render()).root.findByType(TextInput).props.submitBehavior).toBe('blurAndSubmit')
+  })
+
   describe('the answer is a line of the field', () => {
     const drawn = (node: ReactTestRenderer.ReactTestInstance, text: string) =>
       node.findAll(n => n.type === Text && n.props.children === text)
@@ -181,6 +203,26 @@ describe('when the lookup does not produce a token', () => {
         expect(drawn(tree.root, i18n.t(key))).toHaveLength(key === stands ? 1 : 0)
         expect(said(i18n.t(key))).toHaveLength(key === stands ? 1 : 0)
       }
+    })
+
+    it('is not read aloud again by an add that went through', async () => {
+      jest.mocked(sparkResolveToken).mockResolvedValue(null)
+      const tree = await render()
+      await type(tree, OTHER.identifier)
+      const depix = tree.root
+        .findAll(n => typeof n.props.onPress === 'function')
+        .find(n => n.findAllByType(Text).some(x => x.props.children === DEPIX.name))!
+      // Held open, so the screen is drawn while the add runs.
+      let finish!: (added: never) => void
+      jest.mocked(addToken).mockImplementationOnce(() => new Promise(resolve => (finish = resolve)))
+      await ReactTestRenderer.act(async () => {
+        depix.props.onPress()
+      })
+      await ReactTestRenderer.act(async () => finish(undefined as never))
+      await settle()
+
+      expect(mockGoBack).toHaveBeenCalledTimes(1)
+      expect(said(i18n.t('addAsset.notFound'))).toHaveLength(1)
     })
 
     // The refused add is said over Add, and the lookup's line does not come back while a retry runs.

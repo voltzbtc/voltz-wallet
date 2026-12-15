@@ -243,8 +243,8 @@ and 2 times on Android, and every screen is checked at both.
   network, the arrival, the date, the time a quote is valid) goes through it too, so a card regroups
   as one. Every such row uses it: the Send review, the cross-chain review, the transaction detail,
   History and the asset activity, Home's asset rows, the asset picker, the Send balance, the price
-  card, Home's price band, the Convert fields and confirm sheet, a stable quote's rows, the incoming banner and the
-  stable rewards and payouts. A menu row's value is a setting, not a figure, so `MenuRow` pairs it
+  card, Home's price band, the Convert fields and confirm sheet, a stable quote's rows, the incoming
+  banner and the stable rewards and payouts. A menu row's value is a setting, not a figure, so `MenuRow` pairs it
   with the label itself. Beside the label the value is capped at 50% of the row, and below the width
   above it goes under the label, `space.xs` apart and at the same start edge, in the column between
   the leading icon and the trailing mark. A row without a value is drawn the same at every size. A
@@ -283,9 +283,9 @@ and 2 times on Android, and every screen is checked at both.
   outside it, and on a second one drawn at the same time. An answer drawn in the body is held by the
   screen's own test, since a source scan cannot tell it from a state of the screen.
 - **A field keeps room for what is typed.** `Field` holds its input to four ems at the size it
-  draws, the capped one when the caller caps it, and a trailing piece that would leave less wraps onto a line of its own inside the box, as
-  the address sheet's domain suffix does at the largest sizes; before, the suffix alone filled the
-  box and the typed name had no width. A sheet whose content can pass its cap brings its own scroll,
+  draws, the capped one when the caller caps it, and a trailing piece that would leave less wraps onto
+  a line of its own inside the box, as the address sheet's domain suffix does at the largest sizes,
+  where the suffix alone would fill the box and leave the typed name no width. A sheet whose content can pass its cap brings its own scroll,
   since `Sheet` itself never wraps its children in one. The address, contact, gift cards, amount,
   authorization move and confirm sheets do, and so do the transaction detail and the wallet picker.
 - **A pushed screen's title is the app's text** (`HeaderTitle`), since the native header title keeps
