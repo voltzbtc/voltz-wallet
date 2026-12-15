@@ -5,6 +5,8 @@ import { Text } from 'react-native'
 import '../src/i18n'
 import { SdkEvent_Tags } from '@breeztech/breez-sdk-spark-react-native'
 import { HomeScreen } from '../src/screens/HomeScreen'
+import { AllowancesScreen } from '../src/screens/AllowancesScreen'
+import { noteAllowanceIntroSeen } from '../src/wallet/allowanceStore'
 import {
   closeAllowanceAccount,
   connectActiveSpark,
@@ -454,5 +456,73 @@ describe('account 2 hung stops no ordinary action', () => {
   test('a boot connects again, and a wallet switch connects the other wallet', async () => {
     await expect(connectActiveSpark()).resolves.toBeUndefined()
     await expect(switchWalletAndConnect('wallet-b')).resolves.toBeUndefined()
+  })
+})
+
+// Case 6. The charges list opened over Home with account 2's read in flight, left, and the wallet
+// switched: Home paints the frames it paints with no charges list at all, and the read that lands late,
+// after the switch, changes none of them.
+describe('the charges list left with a read in flight (I13 case 6)', () => {
+  async function homeThroughSwitch(withCharges: boolean): Promise<string[]> {
+    sdk.getInfo.mockResolvedValue(info(3_062, USDB_BASE))
+    jest.mocked(getActiveWalletId).mockResolvedValue('wallet-a')
+    shape('hung')
+    await noteAllowanceIntroSeen('wallet-a')
+    const painted: string[] = []
+    let home!: ReactTestRenderer.ReactTestRenderer
+    await ReactTestRenderer.act(async () => {
+      home = ReactTestRenderer.create(<HomeScreen />)
+    })
+    await settle()
+    painted.push(screenText(home))
+    await mainHears(SdkEvent_Tags.Synced)
+    painted.push(screenText(home))
+    if (withCharges) {
+      let charges!: ReactTestRenderer.ReactTestRenderer
+      await ReactTestRenderer.act(async () => {
+        charges = ReactTestRenderer.create(<AllowancesScreen />)
+      })
+      await settle()
+      // The list's reads wait on a build of account 2 that has not answered.
+      expect(account.builders).toHaveLength(1)
+      painted.push(screenText(home))
+      await ReactTestRenderer.act(async () => {
+        charges.unmount()
+      })
+      await settle()
+    } else {
+      painted.push(screenText(home))
+    }
+    painted.push(screenText(home))
+    jest.mocked(getActiveWalletId).mockResolvedValue('wallet-b')
+    await ReactTestRenderer.act(async () => {
+      await switchWalletAndConnect('wallet-b')
+    })
+    await settle()
+    painted.push(screenText(home))
+    await mainHears(SdkEvent_Tags.Synced)
+    painted.push(screenText(home))
+    // Account 2's build lands late, and every cap passes.
+    landHung?.()
+    landHung = null
+    await settle(31_000)
+    painted.push(screenText(home))
+    await mainHears(SdkEvent_Tags.Synced)
+    painted.push(screenText(home))
+    await ReactTestRenderer.act(async () => {
+      home.unmount()
+    })
+    return painted
+  }
+
+  test('Home paints the control in every frame, and the late answer changes nothing', async () => {
+    const control = await homeThroughSwitch(false)
+    await disconnectSpark()
+    mainListeners = []
+    await resetAccount2()
+
+    const painted = await homeThroughSwitch(true)
+    expect(painted).toEqual(control)
+    expect(painted.at(-1)).toContain(TOTAL)
   })
 })
