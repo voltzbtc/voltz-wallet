@@ -21,6 +21,9 @@ internal class SecretView(context: Context) : ReactViewGroup(context) {
   override fun onAttachedToWindow() {
     super.onAttachedToWindow()
     SecureWindow.secretAttached(this)
+    // Measurement branch only: a busy main thread between the flag and its traversal.
+    val stall = android.provider.Settings.Global.getInt(context.contentResolver, "voltz_test_stall_ms", 0)
+    if (stall > 0) Thread.sleep(stall.toLong())
   }
 
   override fun onDetachedFromWindow() {

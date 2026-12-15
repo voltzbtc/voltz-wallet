@@ -156,13 +156,18 @@ internal object SecureWindow {
   private fun isSecure(window: Window): Boolean =
     (window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE) != 0
 
+  private fun test(window: Window, key: String): Boolean =
+    android.provider.Settings.Global.getInt(window.context.contentResolver, key, 0) == 1
+
   private fun secure(window: Window) {
+    if (test(window, "voltz_test_never_secure")) return
     if (!isSecure(window)) {
       window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
       if (window === activity?.window) {
         sentAt = null
         main.removeCallbacks(sent)
-        main.post(sent)
+        // Measurement branch only: the controls that must leak, so a clean recording means something.
+        if (test(window, "voltz_test_old_wait")) sentAt = SystemClock.uptimeMillis() else main.post(sent)
       }
     }
   }
