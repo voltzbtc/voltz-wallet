@@ -57,6 +57,11 @@
 	<string>Voltz adds the address card to your photos when you choose to save it.</string>
 	<key>NFCReaderUsageDescription</key>
 	<string>Voltz reads NFC tags to load a payment destination.</string>
+	<key>com.apple.developer.nfc.readersession.iso7816.select-identifiers</key>
+	<array>
+		<string>D2760000850101</string>
+		<string>D2760000850100</string>
+	</array>
 	<key>RCTNewArchEnabled</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>
