@@ -35,6 +35,7 @@ module.exports = [
   'Text',
   'TextInput',
   'View',
+  'requireNativeComponent',
   'useColorScheme',
   'useWindowDimensions',
 ]

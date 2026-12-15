@@ -152,8 +152,9 @@ before changing the code a trap names, and change both files together.
 9. **An animated view's resting value reaches React late** on Reanimated before 4.5.3, so the drawer
    can be drawn closed while its status is open. A test holds the installed version.
 10. **iOS reports a capture and cannot stop one.** A screen that draws words goes through
-    `useScreenCapture`, and words and passphrases never go in a Modal, which Android does not mark
-    as sensitive.
+    `useScreenCapture`. Android blocks one only where asked, so a screen that draws or takes words, a
+    passphrase or a PIN is wrapped in `SecretScreen`, the secret inside it. Words and passphrases
+    never go in a Modal, which Android does not mark as sensitive.
 11. **A decoded image is a scanned code.** Its text goes through `submit` in `ScanScreen`, never to
     a confirm, and an image with two different codes answers neither.
 12. **iOS offers to save a passphrase as a password**, which puts it in iCloud Keychain. Every

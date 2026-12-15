@@ -7,8 +7,32 @@ const strip = (text: string): string => text.replace(/\/\*[\s\S]*?\*\//g, '').re
 // Jest cannot run the activity, but it can read it. Comments name what the code must not do, so
 // only code is searched, and the check first finds the onCreate it is about, so a moved file or a
 // renamed method fails instead of passing on an empty match.
-const code = strip(readFileSync(join(ROOT, 'android/app/src/main/java/app/usevoltz/MainActivity.kt'), 'utf8'))
+const NATIVE = join(ROOT, 'android/app/src/main/java')
+const kotlin = new Map(
+  readdirSync(NATIVE, { recursive: true, encoding: 'utf8' })
+    .filter(path => /\.(kt|java)$/.test(path))
+    .map(path => [path.replace('app/usevoltz/', ''), strip(readFileSync(join(NATIVE, path), 'utf8'))]),
+)
+const native = (path: string): string => {
+  const text = kotlin.get(path)
+  if (text === undefined) {
+    throw new Error(`no ${path} among ${kotlin.size} native sources`)
+  }
+  return text
+}
+// The body of a method of a class or an object, found by the start of its signature.
+const method = (path: string, signature: string): string => {
+  const text = native(path)
+  const at = text.indexOf(signature)
+  if (at < 0) {
+    throw new Error(`no ${signature} in ${path}`)
+  }
+  return text.slice(at + signature.length, text.indexOf('\n  }', at))
+}
+const flat = (text: string): string => text.replace(/\s+/g, ' ').trim()
+const code = native('MainActivity.kt')
 const onCreate = /override fun onCreate\(savedInstanceState: Bundle\?\) \{([\s\S]*?)\n {2}\}/.exec(code)?.[1]
+const SECURE = 'privacy/SecureWindow.kt'
 
 // react-native-screens throws when the system restores its fragments, which a per-app language
 // change and a return to an app killed in the background both do. The activity hands its parent no
@@ -17,16 +41,158 @@ test('the activity never hands its saved state to the fragments', () => {
   expect(onCreate).toBeDefined()
   expect(onCreate).toMatch(/super\.onCreate\(null\)/)
   expect(onCreate).not.toMatch(/super\.onCreate\(savedInstanceState\)/)
-  expect(onCreate).toMatch(/FLAG_SECURE/)
+})
+
+// The window is added with the flag already on it, so the boot and the launch screen are covered
+// before any JavaScript runs.
+test('the activity window starts secure, before it is created', () => {
+  expect(onCreate).toMatch(/^\s*SecureWindow\.onCreate\(this\)\s*super\.onCreate\(null\)/)
+  expect(method(SECURE, 'fun onCreate(created: Activity) {')).toMatch(
+    /activity = created\s*away = true\s*secure\(created\.window\)/,
+  )
+  // Whole, since a condition turned around here would leave every other rule standing over a window that
+  // is never secure.
+  expect(flat(method(SECURE, 'private fun secure(window: Window) {'))).toBe(
+    'if (!isSecure(window)) { window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) ' +
+      'if (window === activity?.window) { sentAt = null main.removeCallbacks(sent) main.post(sent) } }',
+  )
+  expect(flat(native(SECURE))).toContain(
+    'fun isSecure(window: Window): Boolean = (window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE) != 0',
+  )
+})
+
+// SecureWindow alone takes the flag off, in one place, behind every condition at once. The cover's
+// Dialog is a window of its own, always secure.
+test('one place clears the secure flag, and only when nothing is unknown', () => {
+  const touching = [...kotlin].filter(([, text]) => text.includes('FLAG_SECURE')).map(([path]) => path)
+  expect(touching.sort()).toEqual(['privacy/PrivacyCover.kt', SECURE])
+  const clearing = [...kotlin].filter(([, text]) => /clearFlags|setFlags|\.flags\s*=/.test(text)).map(([path]) => path)
+  expect(clearing).toEqual([SECURE])
+  const secure = native(SECURE)
+  expect(secure.match(/clearFlags\(/g)).toHaveLength(1)
+  expect(secure).toMatch(
+    /if \(window != null && mayOpen\(window\)\) \{\s*\(modals\.filter\(::isUp\) \+ window\)\.forEach \{ it\.clearFlags\(WindowManager\.LayoutParams\.FLAG_SECURE\) \}/,
+  )
+  const mayOpen = /fun mayOpen\(window: Window\): Boolean =\s*([^\n]+)/.exec(secure)?.[1].split(' && ')
+  expect(mayOpen).toEqual([
+    'recentsBlank',
+    '!away',
+    'secrets.isEmpty()',
+    'ordinary.any { it.rootView === window.peekDecorView() }',
+  ])
+  // What each reads before anything native or JS has spoken.
+  expect(secure).toMatch(/private var recentsBlank = false\n/)
+  expect(secure).toMatch(/private var away = true\n/)
+  expect(method('privacy/PrivacyCover.kt', 'private fun showDialog(activity: Activity) {')).toMatch(
+    /addFlags\(\s*WindowManager\.LayoutParams\.FLAG_SECURE or/,
+  )
+})
+
+// Closing never waits and opening always does, so the frame a secret leaves in is off the screen first.
+test('a change closes the window at once and opens it only after the hold', () => {
+  const settle = method(SECURE, 'private fun settle() {')
+  expect(settle).toMatch(/^\s*main\.removeCallbacks\(release\)/)
+  expect(settle).toMatch(/if \(!mayOpen\(window\)\) \{\s*shown\.forEach\(::secure\)\s*\} else if \(shown\.any\(::isSecure\)\) \{\s*main\.postDelayed\(release, RELEASE_HOLD_MS\)/)
+  const bodies = ['secretAttached', 'secretDetached', 'ordinaryAttached', 'ordinaryDetached'].map(call =>
+    flat(method(SECURE, `fun ${call}(view: View) {`)),
+  )
+  expect(bodies).toEqual([
+    'secrets.add(view) settle()',
+    'secrets.remove(view) settle()',
+    'ordinary.add(view) settle()',
+    'ordinary.remove(view) settle()',
+  ])
+  expect(flat(method(SECURE, 'fun onPause() {'))).toBe('away = true settle()')
+  expect(flat(method(SECURE, 'fun onPostResume() {'))).toBe('away = false settle()')
+  // Nothing else empties or replaces the sets, so a secret still attached is always counted.
+  expect(native(SECURE).match(/\b(?:secrets|ordinary|modals)\.(?!isEmpty|any|filter)\w+/g)!.sort()).toEqual([
+    'modals.add',
+    'modals.remove',
+    'ordinary.add',
+    'ordinary.remove',
+    'secrets.add',
+    'secrets.remove',
+  ])
+  expect(native(SECURE)).toMatch(/private val secrets = mutableSetOf<View>\(\)\n/)
+  expect(Number(/RELEASE_HOLD_MS = (\d+)L/.exec(native(SECURE))?.[1])).toBeGreaterThanOrEqual(300)
+})
+
+// A leave from inside the app's own activity raises no cover, and the launcher may have the thumbnail
+// before any pause. So the system is told to keep the app out of it, a refusal keeps the window secure,
+// and every pause secures the window before React Native hears of it.
+test('the recents thumbnail is blank however the app is left', () => {
+  expect(method(SECURE, 'fun onCreate(created: Activity) {')).toMatch(/recentsBlank = blankRecents\(created\)/)
+  const blank = /fun blankRecents\(created: Activity\): Boolean =\s*([\s\S]*?)\n\}/.exec(native(SECURE))?.[1]
+  expect(blank).toMatch(
+    /SDK_INT >= Build\.VERSION_CODES\.TIRAMISU\) \{\s*created\.setRecentsScreenshotEnabled\(false\)\s*\} else \{\s*Activity::class\.java\s*\.getMethod\("setDisablePreviewScreenshots", Boolean::class\.javaPrimitiveType\)\s*\.invoke\(created, true\)/,
+  )
+  expect(blank).toMatch(/\} catch \(error: Exception\) \{[\s\S]*\n\s*false\s*\}\s*$/)
+  expect(method('MainActivity.kt', 'override fun onPause() {')).toMatch(
+    /^\s*SecureWindow\.onPause\(\)\s*PrivacyCover\.onPause\(this\)\s*super\.onPause\(\)\s*$/,
+  )
+  expect(method('MainActivity.kt', 'override fun onPostResume() {')).toMatch(
+    /super\.onPostResume\(\)\s*PrivacyCover\.onPostResume\(\)\s*SecureWindow\.onPostResume\(\)/,
+  )
+})
+
+// A Modal is a window of its own and copies the flag once, so it is kept in step with the activity's: a
+// sheet open under another app's translucent activity would otherwise be in the recents thumbnail.
+test('a Modal window opens and closes to screenshots with the activity window', () => {
+  const secure = native(SECURE)
+  expect(secure).toMatch(
+    /onExtraWindowCreate\(window: Window\) \{\s*modals\.add\(window\)\s*settle\(\)\s*\}\s*override fun onExtraWindowDestroy\(window: Window\) \{\s*modals\.remove\(window\)\s*\}/,
+  )
+  expect(method(SECURE, 'private fun settle() {')).toMatch(/val shown = modals\.filter\(::isUp\) \+ window\n/)
+  expect(secure).toMatch(/fun isUp\(window: Window\): Boolean = window\.peekDecorView\(\)\?\.parent != null\n/)
+})
+
+// The views count themselves by being attached, and a secret that arrives in an open window is not
+// drawn until the flag has had time to hold.
+test('the secret view counts itself on attach and draws nothing in a window that is not secure', () => {
+  const views = native('privacy/SecureViews.kt')
+  const [secret, ordinary] = views.split('internal class OrdinaryView(')
+  expect(secret).toMatch(/onAttachedToWindow\(\) \{\s*super\.onAttachedToWindow\(\)\s*SecureWindow\.secretAttached\(this\)/)
+  expect(secret).toMatch(/onDetachedFromWindow\(\) \{\s*super\.onDetachedFromWindow\(\)\s*SecureWindow\.secretDetached\(this\)/)
+  expect(secret).toMatch(
+    /dispatchDraw\(canvas: Canvas\) \{\s*val wait = SecureWindow\.untilDrawable\(\)\s*if \(wait > 0\) \{\s*postInvalidateDelayed\(wait\)\s*return\s*\}\s*super\.dispatchDraw\(canvas\)/,
+  )
+  expect(ordinary).toMatch(/onAttachedToWindow\(\) \{\s*super\.onAttachedToWindow\(\)\s*SecureWindow\.ordinaryAttached\(this\)/)
+  expect(ordinary).toMatch(/onDetachedFromWindow\(\) \{\s*super\.onDetachedFromWindow\(\)\s*SecureWindow\.ordinaryDetached\(this\)/)
+  // The wait counts from the traversal that sends the flag. Until that one ran, a secret waits whole.
+  expect(flat(method(SECURE, 'fun untilDrawable(): Long {'))).toBe(
+    'val window = activity?.window ?: return SETTLE_MS val at = sentAt ' +
+      'return if (at != null && isSecure(window)) at + SETTLE_MS - SystemClock.uptimeMillis() else SETTLE_MS',
+  )
+  expect(native(SECURE)).toMatch(/private var sentAt: Long\? = null\n/)
+  expect(native(SECURE)).toMatch(/private val sent = Runnable \{ sentAt = SystemClock\.uptimeMillis\(\) \}\n/)
+  expect(native(SECURE).match(/sentAt =/g)).toHaveLength(2)
+  expect(Number(/SETTLE_MS = (\d+)L/.exec(native(SECURE))?.[1])).toBeGreaterThanOrEqual(100)
+})
+
+// One call registers both views and the watch over the Modal windows, so a build without the guard has
+// nothing that opens the window either, and JS asks for the views by the names they register under.
+test('the guard and what opens the window are registered together, under the names JS asks for', () => {
+  expect(native('privacy/NativeVoltzPrivacyPackage.kt')).toMatch(
+    /createViewManagers\([^{]*\{\s*reactContext\.addExtraWindowEventListener\(SecureWindow\.modalWindows\)\s*return listOf\(SecretViewManager\(\), OrdinaryViewManager\(\)\)\s*\}/,
+  )
+  const names = [...native('privacy/SecureViews.kt').matchAll(/getName\(\): String = "(\w+)"/g)].map(match => match[1])
+  const asked = strip(readFileSync(join(ROOT, 'src/components/SecretScreen.tsx'), 'utf8'))
+  expect([...asked.matchAll(/requireNativeComponent<ViewProps>\('(\w+)'\)/g)].map(match => match[1])).toEqual(names)
+  expect(names).toEqual(['VoltzSecretView', 'VoltzOrdinaryView'])
 })
 
 // FLAG_SECURE stops a capture, not an accessibility service reading the text. From Android 14 the
 // decor's mark, which every view of the window inherits, leaves the words and the passphrase to the
-// services declared as accessibility tools.
-test('the window is accessibility data sensitive from Android 14', () => {
+// services declared as accessibility tools. It is set once and nothing else in the app sets it, so it
+// holds while the window is open to screenshots too.
+test('the window is accessibility data sensitive from Android 14, whether it is secure or not', () => {
   expect(onCreate).toMatch(
     /if \(Build\.VERSION\.SDK_INT >= Build\.VERSION_CODES\.UPSIDE_DOWN_CAKE\) \{\s*window\.decorView\.setAccessibilityDataSensitive\(View\.ACCESSIBILITY_DATA_SENSITIVE_YES\)\s*\}/,
   )
+  const marking = [...kotlin].flatMap(([path, text]) =>
+    [...text.matchAll(/accessibilityDataSensitive|ACCESSIBILITY_DATA_SENSITIVE_(AUTO|NO)/gi)].map(match => [path, match[0]]),
+  )
+  expect(marking).toEqual([['MainActivity.kt', 'AccessibilityDataSensitive']])
 })
 
 // The mark is the activity window's, and a React Native Modal is a window of its own, so the modules
@@ -73,6 +239,18 @@ test('no Modal window draws the recovery words or a passphrase', () => {
   for (const file of openers) {
     expect([name(file), imports(file).filter(dep => WORDS.includes(name(dep))).map(name)]).toEqual([name(file), []])
     expect([name(file), files.get(file)!.includes('secureTextEntry')]).toEqual([name(file), false])
+  }
+})
+
+// The native guard secures the activity's window, which a Modal is not, so no Modal holds a screen
+// that asks for the guard, the PIN pad included.
+test('no Modal window holds a screen with a secret', () => {
+  const guarded = [...files.keys()].filter(file => files.get(file)!.includes('<SecretScreen>'))
+  expect(guarded.map(name)).toContain('screens/PinScreen')
+  expect(guarded.filter(opensModal).map(name)).toEqual([])
+  const openers = [...files.keys()].filter(drawsModal)
+  for (const file of openers) {
+    expect([name(file), imports(file).filter(dep => guarded.includes(dep)).map(name)]).toEqual([name(file), []])
   }
 })
 

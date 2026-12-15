@@ -81,12 +81,13 @@ on iPhone, and the reviewer looks at them before approving. Lint and the design 
 source, and a number can be right while the screen is wrong, so a review of a visual change that saw
 no photo did not review it. The pull request template has the place for them.
 
-The app's window is `FLAG_SECURE` (`MainActivity.kt`), so `adb exec-out screencap` comes back black, on
-an emulator too. An Android emulator reads its own framebuffer instead, which writes one PNG into the
-folder named:
+A screen with the recovery words, a passphrase or a PIN is `FLAG_SECURE` (`SecureWindow.kt`), and so is
+every screen on Android 7, so `adb exec-out screencap` comes back black there, on an emulator too. An
+Android emulator reads its own framebuffer instead, which writes one PNG into the folder named:
 
 ```bash
-adb emu screenrecord screenshot ./photos/android   # an emulator only, a phone has no such command
+adb exec-out screencap -p > ./photos/android.png   # any other screen, on a phone or an emulator
+adb emu screenrecord screenshot ./photos/android   # a blocked screen, on an emulator only
 xcrun simctl io booted screenshot ./photos/iphone.png
 ```
 

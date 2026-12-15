@@ -80,15 +80,44 @@ TalkBack act on a drawer nobody sees
 
 ## 10. iOS reports a capture and cannot stop one
 
-Android's `FLAG_SECURE` blocks screenshots and
-recordings at the window. On iOS `specs/NativeVoltzCapture.ts` only relays UIKit's signals, so a
+On iOS `specs/NativeVoltzCapture.ts` only relays UIKit's signals, so a
 screen that draws words goes through `useScreenCapture`, which keeps them off the tree until the
 first read answers and while the screen is recorded or mirrored, and takes the confirm with them.
-A screenshot cannot be undone, only asked to be deleted. Android has no such module, so its words
-are drawn at once. From API 34 the activity window is also accessibility data sensitive
-(`MainActivity`), so only services declared as accessibility tools read its text; React Native
-copies `FLAG_SECURE` into a Modal window but not that mark, so words and passphrases never go in a
-Modal, which `__tests__/androidActivity.test.ts` holds.
+A screenshot cannot be undone, only asked to be deleted. Android has no such module.
+
+Android stops a capture with `FLAG_SECURE`, a flag of the whole window, and the app sets it only while
+a secret is up, so that any other screen can be photographed. A screen that draws or takes the words, a
+passphrase or a PIN is wrapped in `SecretScreen` (`src/components/SecretScreen.tsx`), with the secret
+inside it and never beside it. Its native view counts itself while it is attached, and
+`SecureWindow.kt` is the one writer of the flag:
+
+- **Coming in**, the view attaches on the main thread inside the mount, so the flag is in the window's
+  attributes before the first frame is drawn. From Android 14 those attributes reach the window manager
+  in a call that does not wait, so a secret that arrives in an open window is drawn 100 ms after they
+  are sent (`SETTLE_MS`), counted from the traversal that sends them and not from the attach, since a
+  busy main thread can separate the two.
+- **Going out**, a screen popped by react-native-screens stays attached until its exit animation ends,
+  and the flag stays 300 ms more (`RELEASE_HOLD_MS`), since the last frame with the secret is still on
+  screen when the view leaves.
+- **The window opens only when everything is known**: the app has mounted `OrdinaryScreen`, which the
+  boot and its lock do not, no secret is attached, the activity is in front, and the system agreed to
+  keep the app out of the recents thumbnail. A missing view, a JS that never starts and a refused call
+  all leave it secure.
+- **The recents thumbnail stays blank.** The launcher's swipe takes it before `onPause`, so the flag
+  cannot be raised in time, and `setRecentsScreenshotEnabled(false)` (API 33) does it instead, or the
+  hidden method it replaced, from API 26 to 32. Android 7 has neither, so its window is always secure.
+  Every pause raises the flag as well, for a thumbnail taken with a translucent activity of another app
+  on top, where the system reads that activity's setting.
+- **A Modal** copies the flag only as it opens, so `SecureWindow` keeps each one in step afterwards.
+
+`__tests__/secretScreens.test.tsx` works out from the source which modules draw a secret and goes red on
+one without the guard. `__tests__/androidActivity.test.ts` holds the native side, which Jest can read and
+not run, so a change to either Kotlin file needs a run on a device.
+
+From API 34 the activity window is also accessibility data sensitive
+(`MainActivity`), secure or not, so only services declared as accessibility tools read its text; React
+Native copies `FLAG_SECURE` into a Modal window but not that mark, so words and passphrases never go in
+a Modal, which `__tests__/androidActivity.test.ts` holds.
 
 ## 11. A decoded image is a scanned code
 

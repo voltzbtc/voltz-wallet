@@ -1,8 +1,8 @@
 # Payment receipt
 
 Share receipt on the detail of a completed payment turns what the SDK recorded into a portrait PNG
-and a text, for a chat. Android draws the whole window with `FLAG_SECURE`, so no screenshot of a
-payment exists there; the receipt is the one way to show one as an image.
+and a text, for a chat. A screenshot of the detail shows whatever else is on the screen, the private
+note included; the receipt holds only what is listed here.
 
 ## What it states
 

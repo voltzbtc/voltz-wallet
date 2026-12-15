@@ -5,6 +5,7 @@ import { isWordAt, optionsFor, pickPositions, wordsOf, type Question } from '../
 import { useAccent } from '../wallet/dollarMode'
 import { radius, rhythm, space, touch } from '../theme'
 import { Screen } from '../components/Screen'
+import { SecretScreen } from '../components/SecretScreen'
 import { Txt } from '../components/Txt'
 import { Touch } from '../components/Touch'
 import { ScreenTitle } from '../components/ScreenTitle'
@@ -101,80 +102,82 @@ export function VerifyBackupScreen({
   }
 
   return (
-    <Screen scroll layout="padded">
-      {/* The question names a number and no word, so it stays with its way back while a recording
-          takes the options off the screen. */}
-      {question && (
-        <>
-          <View
-            testID="quiz-progress"
-            accessible
-            accessibilityLabel={t('backup.quizProgress', {
-              current: number.format(step + 1),
-              total: number.format(questions.length),
-            })}
-            style={styles.progress}>
-            {questions.map((_, index) => (
-              <View
-                key={index}
-                style={[
-                  styles.bar,
-                  { backgroundColor: index <= step ? accent : colors.surfaceVariant },
-                ]}
-              />
-            ))}
-          </View>
-
-          <ScreenTitle
-            title={prompt}
-            subtitle={t('backup.quizHint')}
-            onBack={headerTitled ? undefined : onBack}
-          />
-        </>
-      )}
-
-      <CaptureNotice capture={capture} style={styles.captureNotice} />
-
-      {drawn && question && (
-        <>
-          <Animated.View
-            testID="quiz-options"
-            style={[styles.options, !reduced && { transform: [{ translateX: shake }] }]}>
-            {question.options.map(word => (
-              <Touch
-                key={`${question.position}-${word}`}
-                testID="quiz-option"
-                onPress={() => pick(word)}
-                feedback="surface"
-                label={word}
-                style={styles.option}>
-                <Txt role="bodyBold">{word}</Txt>
-              </Touch>
-            ))}
-          </Animated.View>
-
-          {missed !== null && (
-            <View style={styles.missed}>
-              <ErrorBox
-                key={missed.count}
-                message={t('backup.quizWrong', { number: number.format(missed.number) })}
-              />
-              {onShowWords && (
-                <Touch
-                  onPress={onShowWords}
-                  feedback="link"
-                  hitSlop={space.md}
-                  style={styles.showWords}>
-                  <Txt role="bodyStrong" tone="muted">
-                    {t('backup.showWords')}
-                  </Txt>
-                </Touch>
-              )}
+    <SecretScreen>
+      <Screen scroll layout="padded">
+        {/* The question names a number and no word, so it stays with its way back while a recording
+            takes the options off the screen. */}
+        {question && (
+          <>
+            <View
+              testID="quiz-progress"
+              accessible
+              accessibilityLabel={t('backup.quizProgress', {
+                current: number.format(step + 1),
+                total: number.format(questions.length),
+              })}
+              style={styles.progress}>
+              {questions.map((_, index) => (
+                <View
+                  key={index}
+                  style={[
+                    styles.bar,
+                    { backgroundColor: index <= step ? accent : colors.surfaceVariant },
+                  ]}
+                />
+              ))}
             </View>
-          )}
-        </>
-      )}
-    </Screen>
+
+            <ScreenTitle
+              title={prompt}
+              subtitle={t('backup.quizHint')}
+              onBack={headerTitled ? undefined : onBack}
+            />
+          </>
+        )}
+
+        <CaptureNotice capture={capture} style={styles.captureNotice} />
+
+        {drawn && question && (
+          <>
+            <Animated.View
+              testID="quiz-options"
+              style={[styles.options, !reduced && { transform: [{ translateX: shake }] }]}>
+              {question.options.map(word => (
+                <Touch
+                  key={`${question.position}-${word}`}
+                  testID="quiz-option"
+                  onPress={() => pick(word)}
+                  feedback="surface"
+                  label={word}
+                  style={styles.option}>
+                  <Txt role="bodyBold">{word}</Txt>
+                </Touch>
+              ))}
+            </Animated.View>
+
+            {missed !== null && (
+              <View style={styles.missed}>
+                <ErrorBox
+                  key={missed.count}
+                  message={t('backup.quizWrong', { number: number.format(missed.number) })}
+                />
+                {onShowWords && (
+                  <Touch
+                    onPress={onShowWords}
+                    feedback="link"
+                    hitSlop={space.md}
+                    style={styles.showWords}>
+                    <Txt role="bodyStrong" tone="muted">
+                      {t('backup.showWords')}
+                    </Txt>
+                  </Touch>
+                )}
+              </View>
+            )}
+          </>
+        )}
+      </Screen>
+    </SecretScreen>
   )
 }
 

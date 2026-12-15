@@ -15,6 +15,7 @@ import { TabIcon } from '../components/TabIcon'
 import { alpha, radius, rhythm, space } from '../theme'
 import { Txt } from '../components/Txt'
 import { FooterAnswer, Screen } from '../components/Screen'
+import { SecretScreen } from '../components/SecretScreen'
 import { ErrorBox } from '../components/ErrorBox'
 import { Row } from '../components/Row'
 import { Touch } from '../components/Touch'
@@ -122,135 +123,137 @@ export function DiceScreen({ onGenerated, onBack, initial, headerTitled = false 
   }
 
   return (
-    <Screen
-      scroll
-      layout="padded"
-      footer={
-        <View style={styles.footer}>
-          {error && (
-            <FooterAnswer>
-              <ErrorBox message={t('dice.identical')} style={styles.errorBox} />
-            </FooterAnswer>
-          )}
-          <GradientButton label={t('dice.generate')} onPress={generate} disabled={!enough} />
-        </View>
-      }>
-      {headerTitled ? (
-        <Txt role="body" tone="muted" style={styles.hint}>
-          {t('dice.subtitle')}
-        </Txt>
-      ) : (
-        <ScreenTitle title={t('dice.title')} subtitle={t('dice.subtitle')} onBack={onBack} />
-      )}
-
-      <View style={styles.length}>
-        <SegmentedControl
-          options={[
-            { label: t('welcome.words', { count: 12 }), value: 12 },
-            { label: t('welcome.words', { count: 24 }), value: 24 },
-          ]}
-          value={length}
-          onChange={setLength}
-        />
-      </View>
-
-      {/* The bar tracks the count alone. Fairness is enforced by the generate gate. */}
-      <Row spread style={styles.counterRow}>
-        <View {...hiddenFromReaders(noRolls)}>
-          <Touch
-            onPress={clearAll}
-            disabled={noRolls}
-            feedback="link"
-            hitSlop={space.md}
-            style={[styles.editSide, noRolls && styles.editHidden]}>
-            <Txt role="label" tone="muted">
-              {t('backup.clear')}
-            </Txt>
-          </Touch>
-        </View>
-        <Txt role="subheading" tone={enough ? 'default' : 'muted'} wholeWords unspacedWraps>
-          {t('dice.progress', { count: rolls.length, min })}
-        </Txt>
-        <View {...hiddenFromReaders(noRolls)}>
-          <Touch
-            onPress={backspace}
-            disabled={noRolls}
-            feedback="link"
-            label={t('common.backspace')}
-            hitSlop={space.md}
-            style={[styles.editSide, styles.editEnd, noRolls && styles.editHidden]}>
-            <TabIcon name="backspace" color={colors.textSecondary} size={22} />
-          </Touch>
-        </View>
-      </Row>
-      <View style={styles.track}>
-        <View
-          style={[
-            styles.fill,
-            { backgroundColor: accent },
-            biased && styles.fillBiased,
-            { width: `${Math.min(100, (rolls.length / min) * 100)}%` },
-          ]}
-        />
-      </View>
-
-      {/* Two rows of flex:1 keys share one gap token so vertical spacing matches horizontal. */}
-      <View style={styles.pad}>
-        {[FACES.slice(0, 3), FACES.slice(3)].map((row, r) => (
-          <Row key={r} gap="md">
-            {row.map(face => (
-              <Touch
-                key={face}
-                onPress={() => tap(face)}
-                feedback="surface"
-                label={face}
-                style={styles.key}>
-                <DiceFace value={Number(face)} />
-              </Touch>
-            ))}
-          </Row>
-        ))}
-      </View>
-
-      {biased && <ErrorBox message={t('dice.lowEntropy')} style={styles.biasHint} />}
-
-      {rolls.length > 0 && (
-        <Touch
-          onPress={() => setShowStats(s => !s)}
-          feedback="link"
-          state={{ expanded: showStats }}
-          hitSlop={space.md}
-          style={styles.statsToggle}>
-          <Txt role="label" tone="muted">
-            {t('dice.stats')}
-          </Txt>
-          <View style={[styles.statsChevron, showStats && styles.statsChevronOpen]}>
-            <TabIcon name="chevron" color={colors.textSecondary} size={16} />
+    <SecretScreen>
+      <Screen
+        scroll
+        layout="padded"
+        footer={
+          <View style={styles.footer}>
+            {error && (
+              <FooterAnswer>
+                <ErrorBox message={t('dice.identical')} style={styles.errorBox} />
+              </FooterAnswer>
+            )}
+            <GradientButton label={t('dice.generate')} onPress={generate} disabled={!enough} />
           </View>
-        </Touch>
-      )}
+        }>
+        {headerTitled ? (
+          <Txt role="body" tone="muted" style={styles.hint}>
+            {t('dice.subtitle')}
+          </Txt>
+        ) : (
+          <ScreenTitle title={t('dice.title')} subtitle={t('dice.subtitle')} onBack={onBack} />
+        )}
 
-      {showStats && rolls.length > 0 && (
-        <View style={styles.stats}>
-          {dist.map((count, i) => (
-            <Row key={i} gap="sm">
-              <Txt role="label" tone="muted" style={styles.statFace}>
-                {number.format(i + 1)}
+        <View style={styles.length}>
+          <SegmentedControl
+            options={[
+              { label: t('welcome.words', { count: 12 }), value: 12 },
+              { label: t('welcome.words', { count: 24 }), value: 24 },
+            ]}
+            value={length}
+            onChange={setLength}
+          />
+        </View>
+
+        {/* The bar tracks the count alone. Fairness is enforced by the generate gate. */}
+        <Row spread style={styles.counterRow}>
+          <View {...hiddenFromReaders(noRolls)}>
+            <Touch
+              onPress={clearAll}
+              disabled={noRolls}
+              feedback="link"
+              hitSlop={space.md}
+              style={[styles.editSide, noRolls && styles.editHidden]}>
+              <Txt role="label" tone="muted">
+                {t('backup.clear')}
               </Txt>
-              <View style={styles.statBarTrack}>
-                <View style={[styles.statBarFill, { width: `${(count / maxCount) * 100}%` }]} />
-              </View>
-              <Txt role="caption" tone="muted" style={styles.statCount} lines={1}>
-                {number.format(count)}
-              </Txt>
+            </Touch>
+          </View>
+          <Txt role="subheading" tone={enough ? 'default' : 'muted'} wholeWords unspacedWraps>
+            {t('dice.progress', { count: rolls.length, min })}
+          </Txt>
+          <View {...hiddenFromReaders(noRolls)}>
+            <Touch
+              onPress={backspace}
+              disabled={noRolls}
+              feedback="link"
+              label={t('common.backspace')}
+              hitSlop={space.md}
+              style={[styles.editSide, styles.editEnd, noRolls && styles.editHidden]}>
+              <TabIcon name="backspace" color={colors.textSecondary} size={22} />
+            </Touch>
+          </View>
+        </Row>
+        <View style={styles.track}>
+          <View
+            style={[
+              styles.fill,
+              { backgroundColor: accent },
+              biased && styles.fillBiased,
+              { width: `${Math.min(100, (rolls.length / min) * 100)}%` },
+            ]}
+          />
+        </View>
+
+        {/* Two rows of flex:1 keys share one gap token so vertical spacing matches horizontal. */}
+        <View style={styles.pad}>
+          {[FACES.slice(0, 3), FACES.slice(3)].map((row, r) => (
+            <Row key={r} gap="md">
+              {row.map(face => (
+                <Touch
+                  key={face}
+                  onPress={() => tap(face)}
+                  feedback="surface"
+                  label={face}
+                  style={styles.key}>
+                  <DiceFace value={Number(face)} />
+                </Touch>
+              ))}
             </Row>
           ))}
-          <Txt role="micro" tone="muted" style={styles.statBits}>
-            {t('dice.bits', { bits: Math.round(bits) })}
-          </Txt>
         </View>
-      )}
-    </Screen>
+
+        {biased && <ErrorBox message={t('dice.lowEntropy')} style={styles.biasHint} />}
+
+        {rolls.length > 0 && (
+          <Touch
+            onPress={() => setShowStats(s => !s)}
+            feedback="link"
+            state={{ expanded: showStats }}
+            hitSlop={space.md}
+            style={styles.statsToggle}>
+            <Txt role="label" tone="muted">
+              {t('dice.stats')}
+            </Txt>
+            <View style={[styles.statsChevron, showStats && styles.statsChevronOpen]}>
+              <TabIcon name="chevron" color={colors.textSecondary} size={16} />
+            </View>
+          </Touch>
+        )}
+
+        {showStats && rolls.length > 0 && (
+          <View style={styles.stats}>
+            {dist.map((count, i) => (
+              <Row key={i} gap="sm">
+                <Txt role="label" tone="muted" style={styles.statFace}>
+                  {number.format(i + 1)}
+                </Txt>
+                <View style={styles.statBarTrack}>
+                  <View style={[styles.statBarFill, { width: `${(count / maxCount) * 100}%` }]} />
+                </View>
+                <Txt role="caption" tone="muted" style={styles.statCount} lines={1}>
+                  {number.format(count)}
+                </Txt>
+              </Row>
+            ))}
+            <Txt role="micro" tone="muted" style={styles.statBits}>
+              {t('dice.bits', { bits: Math.round(bits) })}
+            </Txt>
+          </View>
+        )}
+      </Screen>
+    </SecretScreen>
   )
 }
 

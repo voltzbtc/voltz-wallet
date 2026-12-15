@@ -24,6 +24,7 @@ import { loadWalletMeta } from '../wallet/walletMeta'
 import { clearUnconfirmed, isUnconfirmed } from '../wallet/backupMark'
 import { font, space } from '../theme'
 import { CenterStack, Screen } from '../components/Screen'
+import { SecretScreen } from '../components/SecretScreen'
 import { ScreenTitle } from '../components/ScreenTitle'
 import { SuccessMark } from '../components/SuccessMark'
 import { Card } from '../components/Card'
@@ -299,64 +300,66 @@ export function RecoveryPhraseScreen(): React.JSX.Element {
   }
 
   return (
-    <Screen scroll layout="padded">
-      <Row gap="md" style={styles.wallet}>
-        <WalletAvatar
-          color={wallet.display.color}
-          imagePath={wallet.display.imagePath}
-          crop={wallet.display.imageCrop}
-          monogram={wallet.display.monogram}
-        />
-        <View style={styles.walletText}>
-          <Txt role="bodyBold">{wallet.display.name}</Txt>
-          <Txt role="caption" tone="muted">
-            {formatFingerprint(wallet.fingerprint)}
-          </Txt>
-        </View>
-      </Row>
-
-      <Notice style={styles.warningBox}>
-        <Txt role="caption">{t('recovery.warning')}</Txt>
-      </Notice>
-
-      {capture.phase !== 'captured' && <SeedWordGrid words={drawn ? words : null} length={words.length} />}
-      <CaptureNotice capture={capture} style={styles.captureNotice} />
-
-      {/* Part of what restores the wallet, so it goes with the words. */}
-      {passphrase !== undefined && drawn && (
-        <>
-          <Card gap="sm" style={styles.passphraseBox}>
-            <Txt role="caption" tone="muted">
-              {t('passphrase.field')}
-            </Txt>
-            <Txt role="bodyBold" style={styles.passphrase}>
-              {passphrase}
-            </Txt>
-          </Card>
-          {spaces && (
-            <Notice style={styles.passphraseBox}>
-              <Txt role="caption" testID="recovery-passphrase-spaces">
-                {spaces.end === 0
-                  ? t('recovery.passphraseSpacesStart', { count: spaces.start })
-                  : spaces.start === 0
-                    ? t('recovery.passphraseSpacesEnd', { count: spaces.end })
-                    : t('recovery.passphraseSpacesBoth', { start: spaces.start, end: spaces.end })}
-              </Txt>
-            </Notice>
-          )}
-        </>
-      )}
-
-      {unconfirmed && (
-        <View style={styles.confirm}>
-          {notKept && <ErrorBox message={t('backup.confirmFailed')} />}
-          <GradientButton
-            label={notKept ? t('common.retry') : t('backup.confirmWords')}
-            onPress={notKept ? keepConfirmation : () => setVerifying(true)}
+    <SecretScreen>
+      <Screen scroll layout="padded">
+        <Row gap="md" style={styles.wallet}>
+          <WalletAvatar
+            color={wallet.display.color}
+            imagePath={wallet.display.imagePath}
+            crop={wallet.display.imageCrop}
+            monogram={wallet.display.monogram}
           />
-        </View>
-      )}
-    </Screen>
+          <View style={styles.walletText}>
+            <Txt role="bodyBold">{wallet.display.name}</Txt>
+            <Txt role="caption" tone="muted">
+              {formatFingerprint(wallet.fingerprint)}
+            </Txt>
+          </View>
+        </Row>
+
+        <Notice style={styles.warningBox}>
+          <Txt role="caption">{t('recovery.warning')}</Txt>
+        </Notice>
+
+        {capture.phase !== 'captured' && <SeedWordGrid words={drawn ? words : null} length={words.length} />}
+        <CaptureNotice capture={capture} style={styles.captureNotice} />
+
+        {/* Part of what restores the wallet, so it goes with the words. */}
+        {passphrase !== undefined && drawn && (
+          <>
+            <Card gap="sm" style={styles.passphraseBox}>
+              <Txt role="caption" tone="muted">
+                {t('passphrase.field')}
+              </Txt>
+              <Txt role="bodyBold" style={styles.passphrase}>
+                {passphrase}
+              </Txt>
+            </Card>
+            {spaces && (
+              <Notice style={styles.passphraseBox}>
+                <Txt role="caption" testID="recovery-passphrase-spaces">
+                  {spaces.end === 0
+                    ? t('recovery.passphraseSpacesStart', { count: spaces.start })
+                    : spaces.start === 0
+                      ? t('recovery.passphraseSpacesEnd', { count: spaces.end })
+                      : t('recovery.passphraseSpacesBoth', { start: spaces.start, end: spaces.end })}
+                </Txt>
+              </Notice>
+            )}
+          </>
+        )}
+
+        {unconfirmed && (
+          <View style={styles.confirm}>
+            {notKept && <ErrorBox message={t('backup.confirmFailed')} />}
+            <GradientButton
+              label={notKept ? t('common.retry') : t('backup.confirmWords')}
+              onPress={notKept ? keepConfirmation : () => setVerifying(true)}
+            />
+          </View>
+        )}
+      </Screen>
+    </SecretScreen>
   )
 }
 
