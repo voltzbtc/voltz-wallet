@@ -707,7 +707,23 @@ describe('the words for an error', () => {
     const off = allowanceError(ALLOWANCE_REASON.NotEnabled)
     expect(allowanceErrorKey('prepare', off)).toBe('allowance.charge.notEnabled')
     expect(allowanceErrorKey('create', off)).toBe('allowance.err.notEnabled')
-    expect(allowanceErrorKey('revoke', off)).toBe('allowance.err.notEnabled')
+    expect(allowanceErrorKey('read', off)).toBe('allowance.err.notEnabled')
+  })
+
+  // err.notEnabled says cancelling still works, so a refused cancel never shows it.
+  test('a cancel refused with the switch off says it was not cancelled', () => {
+    expect(allowanceErrorKey('revoke', allowanceError(ALLOWANCE_REASON.NotEnabled))).toBe('allowance.cancel.failed')
+  })
+
+  test('a list read refused for anything but the switch says the list could not be read', () => {
+    const causes = [
+      tupleError('NetworkError', 'connection reset'),
+      allowanceError(ALLOWANCE_REASON.NotFound),
+      new Error('boom'),
+    ]
+    for (const cause of causes) {
+      expect(allowanceErrorKey('read', cause)).toBe('allowance.list.failed')
+    }
   })
 
   // D-s. A prepare moves nothing, and the words say the charge could not be prepared rather than a bare

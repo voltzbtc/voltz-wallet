@@ -233,7 +233,7 @@ export function AllowancesScreen(): React.JSX.Element {
           if (waits === 'wait' || isDiscardedRead(err)) {
             return
           }
-          const key = allowanceErrorKey('revoke', err) === 'allowance.err.notEnabled' ? 'allowance.err.notEnabled' : null
+          const key = allowanceErrorKey('read', err) === 'allowance.err.notEnabled' ? 'allowance.err.notEnabled' : null
           setList(prev =>
             prev.phase === 'read'
               ? { phase: 'failed', key, stored: { readAt: startedAt, allowances: prev.allowances } }
