@@ -1693,7 +1693,7 @@
       "failed": "Deine Berechtigungen konnten gerade nicht gelesen werden."
     },
     "exit": {
-      "granted": "Berechtigungen erstellen und dem Guthaben etwas hinzufügen warten, bis der Notausgang endet. Widerrufen funktioniert weiterhin."
+      "granted": "Neue Berechtigungen und das Hinzufügen zum Guthaben warten, bis der Notausgang endet. Widerrufen funktioniert weiterhin."
     },
     "err": {
       "retry": "Erneut versuchen",

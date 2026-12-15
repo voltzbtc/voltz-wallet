@@ -1711,7 +1711,7 @@
       "failed": "Impossible de lire vos autorisations pour le moment."
     },
     "exit": {
-      "granted": "Créer une autorisation et ajouter au solde attendent la fin de la sortie. L'annulation fonctionne toujours."
+      "granted": "La création d'une autorisation et l'ajout au solde attendent la fin de la sortie. L'annulation fonctionne toujours."
     },
     "err": {
       "retry": "Réessayer",
