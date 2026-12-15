@@ -525,15 +525,29 @@ describe('the binding’s allowance reasons', () => {
   })
 })
 
+// The clock refusals F0 measured, word for word as the Node binding delivers them in Error.message, with
+// the numbers of one run. Which SdkError variant the React Native binding carries them in is not measured,
+// so each is also read as a SparkError tuple with the same sentence.
+const F0_STATUS = 'SparkSdkError: Service error: service connection error: Connection error: status: '
+const F0_CLOCK = {
+  createBehind: `${F0_STATUS}InvalidArgument, message: "timestamp 1797273467678 is too old (oldest allowed: 1797273528202)"`,
+  createAhead: `${F0_STATUS}InvalidArgument, message: "timestamp 1797273957806 is too far in the future (max allowed: 1797273657971)"`,
+  pullAhead: `${F0_STATUS}InvalidArgument, message: "client created timestamp too far in the future: 2026-12-14T18:47:13Z, latest allowed: 2026-12-14T18:42:13Z"`,
+  revokeStale: `${F0_STATUS}FailedPrecondition, message: "stale revoke request: revoke timestamp 1797273762590 predates grant timestamp 1797273820313"`,
+  revokeBehind: `${F0_STATUS}InvalidArgument, message: "timestamp 1797273701525 is too old (oldest allowed: 1797273761629)"`,
+}
+const f0Shapes = (text: string) => [new Error(text), tupleError('SparkError', text)]
+
 describe('the clock', () => {
-  test.each([
-    ['a timestamp too old', tupleError('SparkError', 'Request timestamp too old')],
-    ['a timestamp too far ahead', tupleError('SparkError', 'status: InvalidArgument, message: timestamp too far in the future')],
-    ['a stale revoke', tupleError('SparkError', 'Stale revoke request')],
-    ['a clock refusal in the details', allowanceError(ALLOWANCE_REASON.NotSpendable, 'request is too old')],
-    ['a clock refusal in a message', new Error('timestamp too far in the future')],
-  ])('is recognised in %s', (_name, cause) => {
-    expect(isClockError(cause)).toBe(true)
+  test.each(Object.entries(F0_CLOCK))('is recognised in what F0 measured (%s)', (_name, text) => {
+    for (const cause of f0Shapes(text)) {
+      expect(isClockError(cause)).toBe(true)
+    }
+  })
+
+  test('is recognised in the details of an allowance refusal', () => {
+    const details = 'timestamp 1797273467678 is too old (oldest allowed: 1797273528202)'
+    expect(isClockError(allowanceError(ALLOWANCE_REASON.NotSpendable, details))).toBe(true)
   })
 
   test.each([
@@ -556,14 +570,29 @@ describe('the clock', () => {
     ])
   })
 
-  test.each(['create', 'prepare'] as const)('on %s says the clock is off', action => {
-    expect(allowanceErrorKey(action, tupleError('SparkError', 'timestamp too old'))).toBe('allowance.err.clock')
-    expect(allowanceErrorKey(action, tupleError('SparkError', 'too far in the future'))).toBe('allowance.err.clock')
+  test('on create, either way F0 measured says the clock is off', () => {
+    for (const cause of [...f0Shapes(F0_CLOCK.createBehind), ...f0Shapes(F0_CLOCK.createAhead)]) {
+      expect(allowanceErrorKey('create', cause)).toBe('allowance.err.clock')
+    }
+  })
+
+  test('on a pull, the refusal F0 measured says the clock is off and keeps the charge open', () => {
+    for (const cause of f0Shapes(F0_CLOCK.pullAhead)) {
+      expect(allowanceErrorKey('prepare', cause)).toBe('allowance.err.clock')
+      expect(classifyPullOutcome({ error: cause }, 'first', false)).toEqual({
+        kind: 'checking',
+        reasonKey: 'allowance.err.clock',
+      })
+    }
   })
 
   test('on revoke, a stale revoke says the phone was ahead when it created, any other the clock', () => {
-    expect(allowanceErrorKey('revoke', tupleError('SparkError', 'stale revoke request'))).toBe('allowance.cancel.clockAhead')
-    expect(allowanceErrorKey('revoke', tupleError('SparkError', 'timestamp too old'))).toBe('allowance.err.clock')
+    for (const cause of f0Shapes(F0_CLOCK.revokeStale)) {
+      expect(allowanceErrorKey('revoke', cause)).toBe('allowance.cancel.clockAhead')
+    }
+    for (const cause of f0Shapes(F0_CLOCK.revokeBehind)) {
+      expect(allowanceErrorKey('revoke', cause)).toBe('allowance.err.clock')
+    }
   })
 })
 
