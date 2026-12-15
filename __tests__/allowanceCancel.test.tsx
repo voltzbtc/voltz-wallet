@@ -1,0 +1,230 @@
+import React from 'react'
+import { Modal, TextInput } from 'react-native'
+import ReactTestRenderer from 'react-test-renderer'
+import RNFS from 'react-native-fs'
+// Rendering in isolation bypasses App.tsx, so i18n must be initialized or t() returns raw keys.
+import '../src/i18n'
+import { AllowanceDetailScreen } from '../src/screens/AllowanceDetailScreen'
+import { UnderLock } from '../src/components/UnderLock'
+import { sparkListGranted, sparkRevokeAllowance } from '../src/wallet/spark'
+import { readAllowanceStore } from '../src/wallet/allowanceStore'
+import { viewToParam } from '../src/wallet/allowanceFormat'
+import { exitHoldOnSigner } from '../src/wallet/exitHold'
+import type { AllowanceView, RevokeAnswer } from '../src/wallet/allowance'
+import { pressText, settle, texts, viewOf } from './support/allowanceScreens'
+
+// T5's cancel. "Cancelled" shows only once a list read started after the revoke resolved says Revoked
+// (I2); a revoke that failed or never answered never shows as done (I7), and is offered again; an exit
+// alive never holds the cancel (I5); the cancel sheet closes when the lock lands.
+
+jest.mock('../src/wallet/spark', () => ({
+  ...jest.requireActual('../src/wallet/spark'),
+  sparkRevokeAllowance: jest.fn(),
+  sparkListGranted: jest.fn(),
+}))
+jest.mock('../src/wallet/walletRegistry', () => ({ getActiveWalletId: jest.fn(async () => 'wallet-a') }))
+jest.mock('../src/wallet/exitHold', () => ({ exitHoldOnSigner: jest.fn(async () => 'none') }))
+jest.mock('../src/wallet/dollarMode', () => {
+  const theme = require('../src/theme')
+  return {
+    useDollarMode: () => false,
+    useAccent: () => ({ accent: theme.palettes.dark.primary, fill: theme.palettes.dark.primary, gradient: theme.gradients.primary }),
+  }
+})
+const mockRoute: { params: { view: unknown } } = { params: { view: null } }
+jest.mock('@react-navigation/native', () => {
+  const react = require('react')
+  return {
+    useNavigation: () => ({ navigate: jest.fn(), goBack: jest.fn() }),
+    useRoute: () => mockRoute,
+    useFocusEffect: (callback: () => void | (() => void)) => react.useEffect(() => callback(), [callback]),
+  }
+})
+
+const revoke = jest.mocked(sparkRevokeAllowance)
+const list = jest.mocked(sparkListGranted)
+
+const tupleError = (tag: string, sentence: string) => ({ tag, inner: [sentence], message: sentence })
+
+const DONE = 'Cancelled. No new charge can start.'
+const NOT_CONFIRMED = "The network hasn't confirmed the cancellation yet. Try cancelling again."
+const FAILED = "Not cancelled. The network didn't answer, try again."
+const WAITING = 'Cancelling. Waiting for the network to confirm.'
+const CANCEL = 'Cancel authorization'
+
+let listed: AllowanceView['status'] = 'active'
+
+beforeEach(() => {
+  jest.useFakeTimers()
+  ;(RNFS as unknown as { __reset: () => void }).__reset()
+  mockRoute.params = { view: viewToParam(viewOf()) }
+  listed = 'active'
+  jest.mocked(exitHoldOnSigner).mockResolvedValue('none')
+  revoke.mockReset()
+  list.mockReset()
+  list.mockImplementation(async () => ({ allowances: [viewOf({ status: listed })], complete: true }))
+})
+
+afterEach(() => {
+  jest.useRealTimers()
+})
+
+function render(locked = false): ReactTestRenderer.ReactTestRenderer {
+  let tree!: ReactTestRenderer.ReactTestRenderer
+  ReactTestRenderer.act(() => {
+    tree = ReactTestRenderer.create(
+      <UnderLock locked={locked}>
+        <AllowanceDetailScreen />
+      </UnderLock>,
+    )
+  })
+  return tree
+}
+
+// Opens the cancel question and confirms it, past the sheet's guard against a swapped request.
+async function confirmCancel(tree: ReactTestRenderer.ReactTestRenderer): Promise<void> {
+  await settle()
+  ReactTestRenderer.act(() => pressText(tree, CANCEL))
+  await settle(600)
+  ReactTestRenderer.act(() => pressText(tree, CANCEL, true))
+}
+
+// What the Situação row says.
+function status(tree: ReactTestRenderer.ReactTestRenderer): string {
+  const all = texts(tree)
+  return all[all.indexOf('Status') + 1]
+}
+
+test('a list that still says Active never shows Cancelled, and ends not confirmed with cancel offered again (I2)', async () => {
+  revoke.mockResolvedValue({ outcome: 'resolved' })
+  const tree = render()
+  await confirmCancel(tree)
+  const seen: string[][] = []
+  for (let i = 0; i < 31; i++) {
+    await settle(1_000)
+    seen.push(texts(tree))
+  }
+  expect(seen.some(frame => frame.includes(DONE))).toBe(false)
+  expect(seen.some(frame => frame.includes(WAITING))).toBe(true)
+  expect(list).toHaveBeenCalledTimes(4)
+  const last = texts(tree)
+  expect(last).toContain(NOT_CONFIRMED)
+  expect(last).toContain(CANCEL)
+  expect(status(tree)).toBe('Active')
+})
+
+test('Cancelled shows once a list read after the resolve says Revoked', async () => {
+  revoke.mockImplementation(async () => {
+    listed = 'revoked'
+    return { outcome: 'resolved' }
+  })
+  const tree = render()
+  await confirmCancel(tree)
+  await settle(500)
+  expect(texts(tree)).not.toContain(DONE)
+  expect(status(tree)).toBe('Cancelling')
+  await settle(1_000)
+  expect(texts(tree)).toContain(DONE)
+  expect(status(tree)).toBe('Cancelled')
+  expect(texts(tree)).not.toContain(CANCEL)
+  expect(list).toHaveBeenCalledTimes(1)
+})
+
+test('a revoke with no answer is not confirmed, reads no list, and offers cancel again', async () => {
+  revoke.mockResolvedValue({ outcome: 'unanswered' })
+  listed = 'revoked'
+  const tree = render()
+  await confirmCancel(tree)
+  await settle(31_000)
+  const shown = texts(tree)
+  expect(shown).toContain(NOT_CONFIRMED)
+  expect(shown).not.toContain(DONE)
+  expect(status(tree)).toBe('Active')
+  expect(shown).toContain(CANCEL)
+  expect(list).not.toHaveBeenCalled()
+})
+
+test.each([
+  ['a network error', tupleError('NetworkError', 'connection reset')],
+  ['a Spark refusal', tupleError('SparkError', 'request too large')],
+])('%s shows Not cancelled and keeps the row active (I7)', async (_name, cause) => {
+  revoke.mockResolvedValue({ outcome: 'rejected', cause } as RevokeAnswer)
+  const tree = render()
+  await confirmCancel(tree)
+  await settle(31_000)
+  const shown = texts(tree)
+  expect(shown).toContain(FAILED)
+  expect(shown).not.toContain(DONE)
+  expect(status(tree)).toBe('Active')
+  expect(shown).toContain(CANCEL)
+})
+
+test('a clock refusal takes the clock words', async () => {
+  revoke.mockResolvedValue({ outcome: 'rejected', cause: tupleError('SparkError', 'Stale revoke request') })
+  const tree = render()
+  await confirmCancel(tree)
+  await settle()
+  expect(texts(tree).join(' ')).toContain("created while your phone's clock was ahead")
+})
+
+test('an exit alive still sends the revoke (I5)', async () => {
+  jest.mocked(exitHoldOnSigner).mockResolvedValue('exit')
+  revoke.mockResolvedValue({ outcome: 'resolved' })
+  const tree = render()
+  await confirmCancel(tree)
+  await settle()
+  expect(revoke).toHaveBeenCalledWith('wallet-a', 'allowance-1')
+})
+
+test('one revoke in flight: the cancel is not offered while it runs', async () => {
+  let answer!: (value: RevokeAnswer) => void
+  revoke.mockImplementation(() => new Promise(resolve => (answer = resolve)))
+  const tree = render()
+  await confirmCancel(tree)
+  await settle(100)
+  expect(texts(tree)).not.toContain(CANCEL)
+  expect(status(tree)).toBe('Cancelling')
+  expect(revoke).toHaveBeenCalledTimes(1)
+  await ReactTestRenderer.act(async () => answer({ outcome: 'unanswered' }))
+  expect(texts(tree)).toContain(CANCEL)
+})
+
+test('the cancel question closes when the lock lands, and stays closed after it lifts', async () => {
+  const tree = render(false)
+  await settle()
+  ReactTestRenderer.act(() => pressText(tree, CANCEL))
+  const visible = () => tree.root.findAllByType(Modal).some(modal => modal.props.visible === true)
+  expect(visible()).toBe(true)
+  ReactTestRenderer.act(() => {
+    tree.update(
+      <UnderLock locked>
+        <AllowanceDetailScreen />
+      </UnderLock>,
+    )
+  })
+  await settle()
+  expect(visible()).toBe(false)
+  ReactTestRenderer.act(() => {
+    tree.update(
+      <UnderLock locked={false}>
+        <AllowanceDetailScreen />
+      </UnderLock>,
+    )
+  })
+  await settle(1_000)
+  expect(visible()).toBe(false)
+  expect(revoke).not.toHaveBeenCalled()
+})
+
+test('a rename is kept on the device and names the screen', async () => {
+  const tree = render()
+  await settle()
+  ReactTestRenderer.act(() => pressText(tree, 'Rename'))
+  const input = tree.root.findAllByType(TextInput)[0]
+  ReactTestRenderer.act(() => input.props.onChangeText('  Gym  '))
+  ReactTestRenderer.act(() => pressText(tree, 'Save'))
+  await settle()
+  const read = await readAllowanceStore('wallet-a')
+  expect(read.kind === 'present' && read.record.names.get('allowance-1')).toBe('Gym')
+  expect(texts(tree)[0]).toBe('Gym')
+})
