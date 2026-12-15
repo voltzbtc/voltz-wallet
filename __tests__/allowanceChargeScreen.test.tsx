@@ -771,7 +771,9 @@ describe('T9 says how a charge settled and offers no other (D-m)', () => {
     expect(texts(tree)).not.toContain(say('allowance.err.clock'))
     expect(canCharge(tree)).toBe(false)
     expect(tree.root.findAllByType(Field)).toEqual([])
-    expect(tree.root.findAllByType(GradientButton).map(b => [b.props.label, b.props.loading])).toEqual([[CHARGING, true]])
+    expect(tree.root.findAllByType(GradientButton).map(b => [b.props.label, b.props.loading === true])).toEqual([[DONE, false]])
+    ReactTestRenderer.act(() => pressText(tree, DONE))
+    expect(mockGoBack).toHaveBeenCalledTimes(1)
     expect(prepareCharge).toHaveBeenCalledTimes(1)
   })
 
@@ -835,6 +837,7 @@ describe('T9 says how a charge settled and offers no other (D-m)', () => {
     expect(texts(tree)).not.toContain(say('allowance.charge.checking'))
     await settle(ALLOWANCE_SYNC_WAIT_MS)
     expect(texts(tree)).toContain(say('allowance.charge.checking'))
+    expect(tree.root.findAllByType(GradientButton).map(b => [b.props.label, b.props.loading === true])).toEqual([[DONE, false]])
 
     answer.resolve({ kind: 'received' })
     await settle()

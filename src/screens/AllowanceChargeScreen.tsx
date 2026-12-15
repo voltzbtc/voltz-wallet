@@ -371,9 +371,10 @@ export function AllowanceChargeScreen(): React.JSX.Element {
 
   if (step.kind === 'charging' || step.kind === 'settled') {
     const said = step.kind === 'settled' ? step.verdict : null
-    const open = said === null || said.key === CHECKING_KEY
+    // Only a call this screen still waits on draws the loading button; a settled checking says the app
+    // checks on its own, so it offers Done.
     const final = said !== null && (said.history || said.startOver)
-    const footer = open ? (
+    const footer = said === null ? (
       <GradientButton label={t('allowance.charge.charging')} loading onPress={() => {}} />
     ) : final ? (
       <View style={styles.footer}>
