@@ -1619,5 +1619,13 @@
     "decimal": "Dấu phân cách thập phân",
     "approxSats": "≈ {{amount}} sats",
     "sats": "{{amount}} sats"
+  },
+  "allowance": {
+    "remove": {
+      "active": "Ví này có các ủy quyền đang hoạt động. Xóa ví khỏi điện thoại này không hủy ủy quyền nào, và người bạn đã ủy quyền vẫn có thể trừ tiền từ số dư dành cho khoản thu cho đến khi bạn hủy.",
+      "balance": "Số dư dành cho khoản thu có {{amount}}. Số dư này đi theo các từ khôi phục của bạn và quay lại khi bạn khôi phục ví.",
+      "unchecked": "Không thể kiểm tra các ủy quyền của ví này. Nếu có ủy quyền nào đang hoạt động, ủy quyền đó vẫn còn hiệu lực sau khi xóa.",
+      "anyway": "Vẫn xóa"
+    }
   }
 }

@@ -1637,5 +1637,13 @@
     "decimal": "Ondalık ayırıcı",
     "approxSats": "≈ {{amount}} sats",
     "sats": "{{amount}} sats"
+  },
+  "allowance": {
+    "remove": {
+      "active": "Bu cüzdanın etkin yetkilendirmeleri var. Cüzdanı bu telefondan kaldırmak hiçbirini iptal etmez ve yetki verdiğiniz kişiler siz iptal edene kadar tahsilat bakiyesinden tahsilat yapmaya devam edebilir.",
+      "balance": "Tahsilat bakiyesinde {{amount}} var. Kurtarma kelimelerinizle birlikte kalır ve cüzdanı geri yüklediğinizde geri gelir.",
+      "unchecked": "Bu cüzdanın yetkilendirmeleri kontrol edilemedi. Etkin olan varsa, kaldırdıktan sonra da geçerli olmaya devam eder.",
+      "anyway": "Yine de kaldır"
+    }
   }
 }

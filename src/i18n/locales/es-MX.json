@@ -1655,5 +1655,13 @@
     "decimal": "Separador decimal",
     "approxSats": "≈ {{amount}} sats",
     "sats": "{{amount}} sats"
+  },
+  "allowance": {
+    "remove": {
+      "active": "Esta cartera tiene autorizaciones activas. Quitar la cartera de este celular no cancela ninguna, y quien hayas autorizado todavía puede cobrar del saldo para cobros hasta que las canceles.",
+      "balance": "El saldo para cobros tiene {{amount}}. Se queda con tus palabras de recuperación y regresa cuando restaures la cartera.",
+      "unchecked": "No se pudieron revisar las autorizaciones de esta cartera. Si hay alguna activa, sigue vigente después de quitarla.",
+      "anyway": "Quitar de todas formas"
+    }
   }
 }

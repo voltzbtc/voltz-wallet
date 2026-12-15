@@ -1673,5 +1673,13 @@
     "decimal": "Separator dziesiętny",
     "approxSats": "≈ {{amount}} sats",
     "sats": "{{amount}} sats"
+  },
+  "allowance": {
+    "remove": {
+      "active": "Ten portfel ma aktywne autoryzacje. Usunięcie portfela z tego telefonu nie anuluje żadnej z nich, a upoważnione osoby nadal mogą pobierać środki z salda na obciążenia, dopóki ich nie anulujesz.",
+      "balance": "Saldo na obciążenia wynosi {{amount}}. Zostaje przy Twoich słowach odzyskiwania i wraca, gdy przywrócisz portfel.",
+      "unchecked": "Nie udało się sprawdzić autoryzacji tego portfela. Jeśli któraś jest aktywna, nadal obowiązuje po usunięciu.",
+      "anyway": "Usuń mimo to"
+    }
   }
 }

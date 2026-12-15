@@ -1655,5 +1655,13 @@
     "decimal": "Séparateur décimal",
     "approxSats": "≈ {{amount}} sats",
     "sats": "{{amount}} sats"
+  },
+  "allowance": {
+    "remove": {
+      "active": "Ce portefeuille a des autorisations actives. Le supprimer de ce téléphone n'en annule aucune, et les personnes que vous avez autorisées peuvent encore débiter le solde pour les prélèvements jusqu'à ce que vous les annuliez.",
+      "balance": "Le solde pour les prélèvements contient {{amount}}. Il reste lié à vos mots de récupération et revient quand vous restaurez le portefeuille.",
+      "unchecked": "Impossible de vérifier les autorisations de ce portefeuille. Si l'une d'elles est active, elle reste valide après la suppression.",
+      "anyway": "Supprimer quand même"
+    }
   }
 }

@@ -1655,5 +1655,13 @@
     "decimal": "Separatore decimale",
     "approxSats": "≈ {{amount}} sats",
     "sats": "{{amount}} sats"
+  },
+  "allowance": {
+    "remove": {
+      "active": "Questo wallet ha autorizzazioni attive. Rimuovere il wallet da questo telefono non ne annulla nessuna, e chi hai autorizzato può ancora addebitare il saldo per gli addebiti finché non le annulli.",
+      "balance": "Il saldo per gli addebiti contiene {{amount}}. Resta legato alle tue parole di recupero e torna quando ripristini il wallet.",
+      "unchecked": "Non è stato possibile verificare le autorizzazioni di questo wallet. Se ce n'è una attiva, resta valida dopo la rimozione.",
+      "anyway": "Rimuovi comunque"
+    }
   }
 }

@@ -1637,5 +1637,13 @@
     "decimal": "Dezimaltrennzeichen",
     "approxSats": "≈ {{amount}} sats",
     "sats": "{{amount}} sats"
+  },
+  "allowance": {
+    "remove": {
+      "active": "Diese Wallet hat aktive Berechtigungen. Wenn du die Wallet von diesem Telefon entfernst, wird keine davon aufgehoben, und wen du berechtigt hast, kann weiter vom Guthaben für Abbuchungen abbuchen, bis du sie widerrufst.",
+      "balance": "Im Guthaben für Abbuchungen liegen {{amount}}. Es bleibt bei deinen Wiederherstellungswörtern und kommt zurück, wenn du die Wallet wiederherstellst.",
+      "unchecked": "Die Berechtigungen dieser Wallet konnten nicht geprüft werden. Eine aktive gilt auch nach dem Entfernen weiter.",
+      "anyway": "Trotzdem entfernen"
+    }
   }
 }

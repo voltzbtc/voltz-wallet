@@ -1637,5 +1637,13 @@
     "decimal": "Decimal separator",
     "approxSats": "≈ {{amount}} sats",
     "sats": "{{amount}} sats"
+  },
+  "allowance": {
+    "remove": {
+      "active": "This wallet has active authorizations. Removing the wallet from this phone cancels none of them, and whoever you authorized can still charge your balance for charges until you cancel.",
+      "balance": "Your balance for charges has {{amount}}. It stays with your recovery words and comes back when you restore the wallet.",
+      "unchecked": "Couldn't check this wallet's authorizations. Any active one keeps working after you remove it.",
+      "anyway": "Remove anyway"
+    }
   }
 }

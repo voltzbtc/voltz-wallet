@@ -1619,5 +1619,13 @@
     "decimal": "Pemisah desimal",
     "approxSats": "≈ {{amount}} sats",
     "sats": "{{amount}} sats"
+  },
+  "allowance": {
+    "remove": {
+      "active": "Dompet ini memiliki otorisasi aktif. Menghapus dompet dari ponsel ini tidak membatalkan satu pun, dan pihak yang Anda beri otorisasi masih dapat menagih dari saldo tagihan hingga Anda membatalkannya.",
+      "balance": "Saldo tagihan berisi {{amount}}. Saldo ini tetap terikat pada kata pemulihan Anda dan kembali saat Anda memulihkan dompet.",
+      "unchecked": "Otorisasi dompet ini tidak dapat diperiksa. Jika ada yang aktif, otorisasi itu tetap berlaku setelah dompet dihapus.",
+      "anyway": "Tetap hapus"
+    }
   }
 }
