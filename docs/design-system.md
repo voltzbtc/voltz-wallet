@@ -233,10 +233,14 @@ and 2 times on Android, and every screen is checked at both.
   as one. Every such row uses it: the Send review, the cross-chain review, the transaction detail,
   History and the asset activity, Home's asset rows, the asset picker, the Send balance, the price
   card, Home's price band, the Convert fields and confirm sheet, a stable quote's rows, the incoming banner and the
-  stable rewards and payouts. A menu row's value is a setting, not a figure, and keeps its own 50%
-  cap. A value that is an address or a link has no words to wrap at, so a row passes
-  `valueIsAddress` and it stays on one line, cut in the middle, as the payment link row does. An asset row's name takes up to two lines when stacked, all asset rows growing alike since
-  the drag moves them by whole slots.
+  stable rewards and payouts. A menu row's value is a setting, not a figure, so `MenuRow` pairs it
+  with the label itself. Beside the label the value is capped at 50% of the row, and below the width
+  above it goes under the label, `space.xs` apart and at the same start edge, in the column between
+  the leading icon and the trailing mark. A row without a value is drawn the same at every size. A
+  value that is an address or a link has no words to wrap at, so a row passes `valueIsAddress` and it
+  stays on one line, cut in the middle, on both sides of that width, as the payment link row does. An
+  asset row's name takes up to two lines when stacked, all asset rows growing alike since the drag
+  moves them by whole slots.
 - **Other rows regroup at the same width.** Home stacks Send, Receive and Scan across the screen
   below it, and the company domain request stacks Copy key and Share, each across the screen. A
   button's icon and label row is capped at the button's width, so the label shrinks or wraps inside

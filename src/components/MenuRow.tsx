@@ -4,6 +4,7 @@ import { Txt } from './Txt'
 import { TabIcon, type TabIconName } from './TabIcon'
 import { Touch } from './Touch'
 import { dividerBottom, space } from '../theme'
+import { useSideBySide } from '../hooks/useSideBySide'
 import { makeStyles, useColors } from '../hooks/useTheme'
 
 type Props = {
@@ -50,6 +51,10 @@ export function MenuRow({
 }: Props): React.JSX.Element {
   const styles = useStyles()
   const colors = useColors()
+  // Half a row holds neither the name nor the value at the largest text sizes, so there the value goes
+  // under the name and each has the width between the two marks. A row without one has nothing to move.
+  const sideBySide = useSideBySide()
+  const stacked = value != null && !sideBySide
   const trailing =
     right !== undefined ? right : onPress ? <TabIcon name="chevron" color={colors.textSecondary} size={18} /> : null
   const style = [styles.row, bleed && styles.bleed, divider && styles.divider]
@@ -58,27 +63,37 @@ export function MenuRow({
   const shown =
     value != null &&
     (valueIsAddress ? (
-      <Txt role="body" tone="muted" lines={1} ellipsizeMode="middle" style={styles.value}>
+      <Txt role="body" tone="muted" lines={1} ellipsizeMode="middle" style={stacked ? undefined : styles.value}>
         {value}
       </Txt>
     ) : (
-      <Txt role="body" tone="muted" wholeWords style={styles.value}>
+      <Txt role="body" tone="muted" wholeWords style={stacked ? undefined : styles.value}>
         {value}
       </Txt>
     ))
   // The label fills the row, so where it sits inside that width is its alignment.
   const name = (
-    <Txt role="body" tone={danger ? 'danger' : undefined} wholeWords style={styles.label}>
+    <Txt role="body" tone={danger ? 'danger' : undefined} wholeWords style={stacked ? undefined : styles.label}>
       {label}
     </Txt>
+  )
+  const words = stacked ? (
+    <View style={styles.stack}>
+      {name}
+      {shown}
+    </View>
+  ) : (
+    <>
+      {name}
+      {shown}
+    </>
   )
   // Never a disabled Touch, which dims the row and leaves a Toggle inside it unresponsive on iOS.
   if (!onPress) {
     return (
       <View style={style}>
         {lead}
-        {name}
-        {shown}
+        {words}
         {trailing}
       </View>
     )
@@ -92,8 +107,7 @@ export function MenuRow({
       state={selected != null ? { selected } : undefined}
       style={style}>
       {lead}
-      {name}
-      {shown}
+      {words}
       {trailing}
     </Touch>
   )
@@ -121,5 +135,10 @@ const useStyles = makeStyles(colors => ({
   // kept its width would take the whole row at a large text size and leave the label none.
   value: {
     maxWidth: '50%',
+  },
+  // Neither text takes a share here: `flex: 1` in a column starts the label with no height.
+  stack: {
+    flex: 1,
+    gap: space.xs,
   },
 }))
