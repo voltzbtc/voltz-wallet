@@ -516,6 +516,14 @@ export function allowanceErrorKey(action: AllowanceAction, cause: unknown): stri
   if (cause instanceof SpendHeldByExit) {
     return walletErrorKey(cause.hold === 'exit' ? 'exitHeld' : 'exitHeldUnread')
   }
+  // The charging side is held by its own exit as a receive, and an unread plan says so rather than
+  // call the exit alive.
+  if (cause instanceof ReceiveHeldByExit) {
+    if (cause.hold === 'exit') {
+      return action === 'prepare' ? 'allowance.charge.exitHeld' : walletErrorKey('receiveHeld')
+    }
+    return walletErrorKey('receiveHeldUnread')
+  }
   if (cause instanceof SpendNotNoted) {
     return 'allowance.review.notNoted'
   }
@@ -529,7 +537,8 @@ export function allowanceErrorKey(action: AllowanceAction, cause: unknown): stri
   }
   const reason = allowanceReason(cause)
   if (reason === ALLOWANCE_REASON.NotEnabled) {
-    return 'allowance.err.notEnabled'
+    // The receiver cannot turn allowances on for the payer, so its words are not the payer's own.
+    return action === 'prepare' ? 'allowance.charge.notEnabled' : 'allowance.err.notEnabled'
   }
   if (action === 'revoke') {
     return 'allowance.cancel.failed'
@@ -543,8 +552,8 @@ export function allowanceErrorKey(action: AllowanceAction, cause: unknown): stri
   if (reason !== null) {
     return PREPARE_REASON_KEYS[reason] ?? 'allowance.charge.invalid'
   }
-  // Preparing moves nothing, so any other failure is the generic one and the person can try again.
-  return isTagged(cause, 'NetworkError') ? 'allowance.charge.offline' : walletErrorKey('unknown')
+  // Preparing moves nothing, so any other failure says the charge was not prepared and can be tried again.
+  return isTagged(cause, 'NetworkError') ? 'allowance.charge.offline' : 'allowance.charge.prepareFailed'
 }
 
 // What `pullPayment` answered: its status, or what it threw.

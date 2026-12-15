@@ -50,6 +50,7 @@ import {
   AllowanceIdentityMismatch,
   AllowanceNotReady,
   AllowanceRefused,
+  ReceiveHeldByExit,
   SpendHeldByExit,
   SpendNotNoted,
   StreetCheckNeeded,
@@ -610,13 +611,37 @@ describe('the words for an error', () => {
     expect(key(ALLOWANCE_REASON.NotFound)).toBe('allowance.charge.invalid')
     expect(key(ALLOWANCE_REASON.NotSpendable)).toBe('allowance.charge.invalid')
     expect(key(ALLOWANCE_REASON.RecipientNotAllowed)).toBe('allowance.charge.recipient')
-    expect(key(ALLOWANCE_REASON.NotEnabled)).toBe('allowance.err.notEnabled')
+    expect(key(ALLOWANCE_REASON.NotEnabled)).toBe('allowance.charge.notEnabled')
   })
 
+  // D-g. The receiver cannot turn allowances on for the payer, so its words differ from the payer's own.
+  test('the switch off at the operator names the side that asked', () => {
+    const off = allowanceError(ALLOWANCE_REASON.NotEnabled)
+    expect(allowanceErrorKey('prepare', off)).toBe('allowance.charge.notEnabled')
+    expect(allowanceErrorKey('create', off)).toBe('allowance.err.notEnabled')
+    expect(allowanceErrorKey('revoke', off)).toBe('allowance.err.notEnabled')
+  })
+
+  // D-s. A prepare moves nothing, and the words say the charge could not be prepared rather than a bare
+  // unknown error.
   test('preparing: offline, held by an exit, or anything else', () => {
     expect(allowanceErrorKey('prepare', tupleError('NetworkError', 'connection reset'))).toBe('allowance.charge.offline')
     expect(allowanceErrorKey('prepare', new SpendHeldByExit('exit'))).toBe('allowance.charge.exitHeld')
-    expect(allowanceErrorKey('prepare', tupleError('SparkError', 'insufficient funds'))).toBe('errors.unknown')
+    expect(allowanceErrorKey('prepare', tupleError('SparkError', 'insufficient funds'))).toBe('allowance.charge.prepareFailed')
+    expect(allowanceErrorKey('prepare', new Error('boom'))).toBe('allowance.charge.prepareFailed')
+  })
+
+  // D-f. The receiving side is held by its own exit through ReceiveHeldByExit, never SpendHeldByExit.
+  test('preparing: a receive held by an exit names the exit, and an unread plan names the plan', () => {
+    expect(allowanceErrorKey('prepare', new ReceiveHeldByExit('exit'))).toBe('allowance.charge.exitHeld')
+    expect(allowanceErrorKey('prepare', new ReceiveHeldByExit('unread'))).toBe('emergencyExit.receiveHeldUnread')
+  })
+
+  test('a receive held by an exit is never the generic error, whatever the action', () => {
+    for (const action of ['create', 'revoke'] as const) {
+      expect(allowanceErrorKey(action, new ReceiveHeldByExit('exit'))).toBe('emergencyExit.receiveHeld')
+      expect(allowanceErrorKey(action, new ReceiveHeldByExit('unread'))).toBe('emergencyExit.receiveHeldUnread')
+    }
   })
 })
 
@@ -725,7 +750,7 @@ describe('what a pull proves', () => {
   })
 
   test.each([
-    ['NotEnabled', ALLOWANCE_REASON.NotEnabled, 'refused', 'allowance.err.notEnabled'],
+    ['NotEnabled', ALLOWANCE_REASON.NotEnabled, 'refused', 'allowance.charge.notEnabled'],
     ['Expired', ALLOWANCE_REASON.Expired, 'refused', 'allowance.charge.invalid'],
     ['OverPerPaymentLimit', ALLOWANCE_REASON.OverPerPaymentLimit, 'refused', 'allowance.charge.overPer'],
     ['RecipientNotAllowed', ALLOWANCE_REASON.RecipientNotAllowed, 'refused', 'allowance.charge.recipient'],
