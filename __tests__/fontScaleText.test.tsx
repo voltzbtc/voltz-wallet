@@ -93,6 +93,20 @@ describe('a label that keeps its words whole', () => {
     expect(brokenWordShare('Converted', ['Converted'])).toBeNull()
   })
 
+  it('reads a break after an ellipsis as whole, so a title may name a shortened address', () => {
+    expect(brokenWordShare('Cobrar de spark1…syc4dln3', ['Cobrar de ', 'spark1…', 'syc4dln3'])).toBeNull()
+    expect(brokenWordShare('Cobrar de spark1…syc4dln3', ['Cobrar de ', 'spark1…', 'syc4dln', '3'])).toBeCloseTo(7 / 8)
+  })
+
+  it('reads a run without spaces as one word, unless the text wraps where the system breaks it', () => {
+    for (const [first, second] of [['開くウォ', 'レットを選択'], ['恢复', '钱包'], ['승인 검', '토'], ['กู้คืน', 'กระเป๋าเงิน']] as const) {
+      expect(brokenWordShare(first + second, [first, second])).not.toBeNull()
+      expect(brokenWordShare(first + second, [first, second], true)).toBeNull()
+    }
+    // A word of another script inside such a text is still a word.
+    expect(brokenWordShare('先にFaceID', ['先にFac', 'eID'], true)).toBeCloseTo(3 / 6)
+  })
+
   it('does not read lines that do not add up to the text', () => {
     expect(brokenWordShare('Frase de recuperação', ['Frase de', 'recuperação'])).toBeNull()
   })
@@ -138,6 +152,36 @@ describe('a label that keeps its words whole', () => {
       laidOut(tree, ['r', 'ecuperação'])
     }
     expect(size(tree)).toBeCloseTo(16 / 3.12)
+  })
+
+  it('goes under the default size only where it is let to, and only once the default size broke too', () => {
+    setWindow({ fontScale: 3.12 })
+    let tree!: ReactTestRenderer.ReactTestRenderer
+    ReactTestRenderer.act(() => {
+      tree = ReactTestRenderer.create(
+        <FontScaleProvider>
+          <Text wholeWords leastScale={0.75} style={{ fontSize: 16 }}>
+            Semua
+          </Text>
+        </FontScaleProvider>,
+      )
+    })
+    laidOut(tree, ['S', 'emua'])
+    expect(size(tree)).toBeCloseTo(16 / 3.12)
+    laidOut(tree, ['Semu', 'a'])
+    expect(size(tree)).toBeCloseTo((16 / 3.12) * 0.8 * 0.95)
+    laidOut(tree, ['S', 'emua'])
+    expect(size(tree)).toBeCloseTo((16 / 3.12) * 0.75)
+    laidOut(tree, ['S', 'emua'])
+    expect(size(tree)).toBeCloseTo((16 / 3.12) * 0.75)
+  })
+
+  it('keeps Korean words whole on iOS, which breaks between syllables on its own', () => {
+    let tree!: ReactTestRenderer.ReactTestRenderer
+    ReactTestRenderer.act(() => {
+      tree = ReactTestRenderer.create(<Text wholeWords>복구 문구를 적어두세요</Text>)
+    })
+    expect(tree.root.findByType(NativeText).props.lineBreakStrategyIOS).toBe('hangul-word')
   })
 
   it('leaves a text that wraps between words at the system size', () => {

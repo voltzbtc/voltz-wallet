@@ -21,9 +21,16 @@ export function useFontScale(): number {
 type TextProps = React.ComponentPropsWithRef<typeof NativeText> & {
   // A label that never breaks inside a word. It wraps at spaces like any text, and a word wider than
   // a whole line on its own makes the label scale itself down until that word fits, never below the
-  // default size. For words people
-  // read, never for an address or a hash, which can only fit by breaking.
+  // default size unless leastScale allows it. For words people read, never for an address or a hash,
+  // which can only fit by breaking.
   wholeWords?: boolean
+  // How far under the default size, as a share of it, a wholeWords label may go for a word that is
+  // wider than the line at the default size too. 1 unless given.
+  leastScale?: number
+  // For a wholeWords text of sentence length. A script written without spaces has no word the lines
+  // can be checked against, so read as one word a whole title would shrink to a single line. With
+  // this set it wraps where the system breaks it and keeps its size.
+  unspacedWraps?: boolean
 }
 
 // React Native's Text, mounted afresh at each system text size. The native side measures every text
@@ -31,10 +38,21 @@ type TextProps = React.ComponentPropsWithRef<typeof NativeText> & {
 // every text it did not render again, so the old boxes come back around glyphs drawn at the new size
 // and the text is cut until the app is reopened. Keyed by the font scale, a text is a new one at each
 // size and is measured at the size it draws.
-export function Text({ wholeWords = false, ...props }: TextProps): React.JSX.Element {
+export function Text({
+  wholeWords = false,
+  leastScale = 1,
+  unspacedWraps = false,
+  ...props
+}: TextProps): React.JSX.Element {
   const fontScale = useFontScale()
   return wholeWords ? (
-    <WholeWordsText key={fontScale} fontScale={fontScale} {...props} />
+    <WholeWordsText
+      key={fontScale}
+      fontScale={fontScale}
+      leastScale={leastScale}
+      unspacedWraps={unspacedWraps}
+      {...props}
+    />
   ) : (
     <NativeText key={fontScale} {...props} />
   )
@@ -52,15 +70,25 @@ export function TextInput(
   return <NativeTextInput key={fontScale} {...props} />
 }
 
-// Characters a line may end on without breaking a word: a space, or the hyphen, dash or slash that a
-// line break may follow.
-const BREAKABLE = /[\s\u00AD\u2010-\u2014/-]/
+// Characters a line may end on without breaking a word: a space, or the hyphen, dash, slash or
+// ellipsis that a line break may follow.
+const BREAKABLE = /[\s\u00AD\u2010-\u2014\u2026/-]/
+
+// The same with the scripts whose lines the system breaks between any two characters or at its own
+// dictionary's words: Thai, kana, Han and Hangul, with their full-width marks.
+const BREAKABLE_OR_UNSPACED =
+  /[\s\u00AD\u2010-\u2014\u2026/\u0E00-\u0E7F\u3000-\u30FF\u3400-\u9FFF\uAC00-\uD7AF\uFF00-\uFFEF-]/
 
 // How much of the first word broken across a line fits on its line, as a share of the word, or null
 // when every line ends between words. A word is pushed whole to a new line before it is broken, so the
 // part that fits is the whole width of a line, and the share is how far the type has to shrink. Lines
 // that do not add up to the text are not read, since their ends would not be where the text breaks.
-export function brokenWordShare(text: string, lines: readonly string[]): number | null {
+export function brokenWordShare(
+  text: string,
+  lines: readonly string[],
+  unspacedWraps = false,
+): number | null {
+  const breakable = unspacedWraps ? BREAKABLE_OR_UNSPACED : BREAKABLE
   const joined = lines.join('')
   if (joined !== text) {
     return null
@@ -68,13 +96,13 @@ export function brokenWordShare(text: string, lines: readonly string[]): number 
   let at = 0
   for (let i = 0; i < lines.length - 1; i += 1) {
     at += lines[i].length
-    if (BREAKABLE.test(joined[at - 1] ?? ' ') || BREAKABLE.test(joined[at] ?? ' ')) {
+    if (breakable.test(joined[at - 1] ?? ' ') || breakable.test(joined[at] ?? ' ')) {
       continue
     }
     let start = at
-    while (start > 0 && !BREAKABLE.test(joined[start - 1])) start -= 1
+    while (start > 0 && !breakable.test(joined[start - 1])) start -= 1
     let end = at
-    while (end < joined.length && !BREAKABLE.test(joined[end])) end += 1
+    while (end < joined.length && !breakable.test(joined[end])) end += 1
     return (at - start) / (end - start)
   }
   return null
@@ -89,14 +117,20 @@ const DEFAULT_SIZE = 14
 
 function WholeWordsText({
   fontScale,
+  leastScale,
+  unspacedWraps,
   maxFontSizeMultiplier,
   onTextLayout,
   style,
   ...props
-}: React.ComponentPropsWithRef<typeof NativeText> & { fontScale: number }): React.JSX.Element {
+}: React.ComponentPropsWithRef<typeof NativeText> & {
+  fontScale: number
+  leastScale: number
+  unspacedWraps: boolean
+}): React.JSX.Element {
   const text = plainText(props.children)
-  // The multiplier the system text size gives the label, and the one it draws at. Neither goes
-  // below 1, so a label never shrinks under the default size.
+  // The multiplier the system text size gives the label, and the one it draws at. The second stops at
+  // the default size, and goes under it only for a caller that allows it.
   const own =
     maxFontSizeMultiplier != null && maxFontSizeMultiplier >= 1
       ? Math.min(fontScale, maxFontSizeMultiplier)
@@ -110,9 +144,13 @@ function WholeWordsText({
         : brokenWordShare(
             text,
             event.nativeEvent.lines.map(line => line.text),
+            unspacedWraps,
           )
-    if (share !== null && drawn > 1) {
-      setDrawn(Math.max(1, drawn * share * SHRINK_MARGIN))
+    // The share overshoots when few letters fit, so the default size is always tried before one
+    // under it.
+    const least = drawn > 1 ? 1 : leastScale
+    if (share !== null && drawn > least) {
+      setDrawn(Math.max(least, drawn * share * SHRINK_MARGIN))
     }
   }
   // Shrunk by its size rather than by maxFontSizeMultiplier. The text measure cache tells layouts
@@ -126,6 +164,8 @@ function WholeWordsText({
   }
   return (
     <NativeText
+      // iOS breaks Korean between any two syllables unless told to keep its words.
+      lineBreakStrategyIOS="hangul-word"
       {...props}
       maxFontSizeMultiplier={maxFontSizeMultiplier}
       style={[style, smaller]}
