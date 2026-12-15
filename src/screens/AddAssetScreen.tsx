@@ -25,11 +25,13 @@ import { ErrorBox } from '../components/ErrorBox'
 import { Field } from '../components/Field'
 import { Notice } from '../components/Notice'
 import { FooterAction, FooterAnswer, Screen } from '../components/Screen'
+import { Regroup } from '../components/Regroup'
 import { Row } from '../components/Row'
 import { SectionLabel } from '../components/SectionLabel'
 import { Txt } from '../components/Txt'
 import { Touch } from '../components/Touch'
 import { makeStyles, useColors } from '../hooks/useTheme'
+import { useSideBySide } from '../hooks/useSideBySide'
 
 type Nav = NativeStackNavigationProp<RootStackParamList, 'AddAsset'>
 
@@ -50,6 +52,7 @@ export function AddAssetScreen(): React.JSX.Element {
   const colors = useColors()
   const { t } = useTranslation()
   const { accent } = useAccent()
+  const sideBySide = useSideBySide()
   const navigation = useNavigation<Nav>()
   const scanned = useRoute<RouteProp<RootStackParamList, 'AddAsset'>>().params?.scanned
 
@@ -173,22 +176,25 @@ export function AddAssetScreen(): React.JSX.Element {
       contentStyle={styles.container}
       footer={
         // Concealed exactly when GradientButton conceals it, disabled and not loading, unless there is
-        // an answer to show.
-        <FooterAction concealed={status !== 'resolved' && !busy && !addFailed}>
-          <View style={styles.footer}>
-            {addFailed && (
-              <FooterAnswer>
-                <ErrorBox message={t('addAsset.addFailed')} />
-              </FooterAnswer>
-            )}
-            <GradientButton
-              label={t('addAsset.add')}
-              onPress={() => token && commit(token)}
-              loading={busy}
-              disabled={status !== 'resolved'}
-            />
-          </View>
-        </FooterAction>
+        // an answer to show. Where the label wraps, its band is two lines of padding and text, so a
+        // concealed action leaves the screen instead of holding it empty.
+        !sideBySide && status !== 'resolved' && !busy && !addFailed ? null : (
+          <FooterAction concealed={status !== 'resolved' && !busy && !addFailed}>
+            <View style={styles.footer}>
+              {addFailed && (
+                <FooterAnswer>
+                  <ErrorBox message={t('addAsset.addFailed')} />
+                </FooterAnswer>
+              )}
+              <GradientButton
+                label={t('addAsset.add')}
+                onPress={() => token && commit(token)}
+                loading={busy}
+                disabled={status !== 'resolved'}
+              />
+            </View>
+          </FooterAction>
+        )
       }>
       <Txt role="caption" tone="muted">
         {t('addAsset.intro')}
@@ -211,16 +217,27 @@ export function AddAssetScreen(): React.JSX.Element {
                   accessibilityRole="text">
                   <AssetIcon assetId={item.identifier} ticker={item.ticker} size={32} />
                   <View style={styles.suggestText}>
-                    <Txt role="bodyBold" lines={1}>
+                    <Txt
+                      role="bodyBold"
+                      lines={sideBySide ? 1 : undefined}
+                      wholeWords={!sideBySide}>
                       {item.name}
                     </Txt>
                     <Txt role="label" tone="muted">
                       {item.ticker}
                     </Txt>
+                    {/* Under the name where the line is too narrow for a status beside it. */}
+                    {!sideBySide && (
+                      <Txt role="label" tone="muted" wholeWords>
+                        {t('addAsset.added')}
+                      </Txt>
+                    )}
                   </View>
-                  <Txt role="label" tone="muted">
-                    {t('addAsset.added')}
-                  </Txt>
+                  {sideBySide && (
+                    <Txt role="label" tone="muted">
+                      {t('addAsset.added')}
+                    </Txt>
+                  )}
                 </View>
               )
             }
@@ -232,7 +249,7 @@ export function AddAssetScreen(): React.JSX.Element {
                 style={styles.suggestRow}>
                 <AssetIcon assetId={item.identifier} ticker={item.ticker} size={32} />
                 <View style={styles.suggestText}>
-                  <Txt role="bodyBold" lines={1}>
+                  <Txt role="bodyBold" lines={sideBySide ? 1 : undefined} wholeWords={!sideBySide}>
                     {item.name}
                   </Txt>
                   <Txt role="label" tone="muted">
@@ -261,8 +278,8 @@ export function AddAssetScreen(): React.JSX.Element {
         submitBehavior="blurAndSubmit"
       />
 
-      <View style={styles.chips}>
-        <View style={styles.chip}>
+      <Regroup style={sideBySide ? styles.chips : styles.chipsStacked}>
+        <View style={sideBySide ? styles.chip : undefined}>
           <GradientButton
             variant="secondary"
             singleLine
@@ -271,7 +288,7 @@ export function AddAssetScreen(): React.JSX.Element {
             onPress={paste}
           />
         </View>
-        <View style={styles.chip}>
+        <View style={sideBySide ? styles.chip : undefined}>
           <GradientButton
             variant="secondary"
             singleLine
@@ -280,7 +297,7 @@ export function AddAssetScreen(): React.JSX.Element {
             onPress={() => navigation.navigate('Scan', { mode: 'token' })}
           />
         </View>
-      </View>
+      </Regroup>
 
       {status === 'resolving' && (
         // Shaped like the resolved preview card below so the layout does not jump.
@@ -344,6 +361,10 @@ const useStyles = makeStyles(colors => ({
   },
   chip: {
     flex: 1,
+  },
+  // Each button across the screen where two would differ in label size, one shrunk to fit and one not.
+  chipsStacked: {
+    gap: space.sm,
   },
   preview: {
     padding: space.md,
