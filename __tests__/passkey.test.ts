@@ -30,7 +30,7 @@ const {
   __hangs,
   __labelsPublished,
   __nativeModuleTouched,
-  __panics,
+  __undeclared,
 } = require('@breeztech/breez-sdk-spark-react-native/passkey-prf-provider') as typeof import('../__mocks__/@breeztech/breez-sdk-spark-react-native/passkey-prf-provider')
 
 const failure = (run: () => Promise<unknown>) =>
@@ -151,15 +151,18 @@ function entryOf(made: Awaited<ReturnType<ReturnType<typeof passkeyAttempt>>>, f
 }
 
 describe('the crossing to Rust', () => {
+  // A provider's failure as the client hands it on when the bridge did not know its type.
+  const UNNAMED = { tag: 'Prf', inner: [{ tag: 'Generic' }] }
+
   // As a control, the SDK's provider handed to the client as the SDK's own default does it. Each of
   // these is a reason the provider goes through the app's bridge.
-  test('the bare provider panics on a dismissed sheet', async () => {
+  test('the bare provider loses the name of a dismissed sheet', async () => {
     auth.failures.createPasskey.push({ code: 'ERR_USER_CANCELLED', message: 'User cancelled registration' })
     const bare = new PasskeyClient('key', { providerOptions: { rpId: PASSKEY_RP_ID } }) as unknown as {
       register: (request: object) => Promise<unknown>
     }
-    await expect(bare.register({})).rejects.toMatchObject({ name: 'RustPanic' })
-    expect(__panics).toHaveLength(1)
+    await expect(bare.register({})).rejects.toMatchObject(UNNAMED)
+    expect(__undeclared).toHaveLength(1)
   })
 
   test('the bare provider never answers when the authenticator reports absent fields', async () => {
@@ -178,13 +181,13 @@ describe('the crossing to Rust', () => {
     const bare = new PasskeyClient('key', { providerOptions: { rpId: PASSKEY_RP_ID } }) as unknown as {
       signIn: (request: object) => Promise<unknown>
     }
-    await expect(bare.signIn({ allowCredentials: [new ArrayBuffer(4)] })).rejects.toMatchObject({ name: 'RustPanic' })
+    await expect(bare.signIn({ allowCredentials: [new ArrayBuffer(4)] })).rejects.toMatchObject(UNNAMED)
   })
 
   test('through the bridge a dismissed sheet arrives as the declared error', async () => {
     auth.failures.createPasskey.push({ code: 'ERR_USER_CANCELLED', message: 'User cancelled registration' })
     await expect(failure(passkeyAttempt('register'))).resolves.toBe('refused')
-    expect(__panics).toEqual([])
+    expect(__undeclared).toEqual([])
   })
 
   test('through the bridge absent fields stay absent', async () => {
@@ -230,7 +233,7 @@ describe('the crossing to Rust', () => {
   ])('%s reads as %s, off the code and never off a message', async (code, kind) => {
     auth.failures.deriveSeeds.push({ code, message: 'whatever the platform wrote' })
     await expect(failure(passkeyAttempt('restore'))).resolves.toBe(kind)
-    expect(__panics).toEqual([])
+    expect(__undeclared).toEqual([])
   })
 })
 

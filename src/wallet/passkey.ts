@@ -111,9 +111,10 @@ function fromBase64(text: string): ArrayBuffer {
 }
 
 // The provider rejects with its own exception, which the generated bridge does not take for the
-// declared error type. Anything else crossing to Rust is an unexpected callback error, which
-// PrfProviderError has no conversion for, so it panics there, and the SDK's release profile aborts
-// on panic. It has to cross as the declared type or a dismissed sheet can take the app down.
+// declared error type. Anything else crossing to Rust is an unexpected callback error, which the SDK
+// turns into PrfProviderError.Generic (from_unexpected_callback_error, error.rs at 0.32.0; before 0.30 it
+// panicked). It has to cross as the declared type, or a dismissed sheet and a credential that is not there
+// both arrive as a failure with no name.
 function declaredError(err: unknown): PrfProviderError {
   if (PrfProviderError.instanceOf(err)) {
     return err

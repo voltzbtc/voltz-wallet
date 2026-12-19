@@ -944,7 +944,7 @@ describe('connect config', () => {
     // An active label at connect converts the wallet's sats into the token on first receive,
     // unasked.
     expect(stable?.defaultActiveLabel).toBeUndefined()
-    // The SDK's 10 bps default rejects conversions on the thin USDB pool, breaking the auto-swap.
+    // The SDK's 10 bps default, the least it takes, has the provider refund more conversions.
     expect(stable?.maxSlippageBps).toBe(100)
 
     await connectSpark(MNEMONIC, 'primary') // restore the shared state the rest of the file assumes

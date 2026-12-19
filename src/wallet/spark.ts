@@ -416,8 +416,8 @@ function shielded(onEvent: (event: SdkEvent) => Promise<void> | void): {
   }
 }
 
-// A subscriber is started and not awaited. SDK 0.28 awaits each listener in turn under its listener
-// lock, so a promise a subscriber returned would hold the other listeners and the sync behind it. Its
+// A subscriber is started and not awaited. The SDK awaits each listener in turn under its listener
+// lock (`emit`, events.rs at 0.32.0), so a promise a subscriber returned would hold the other listeners and the sync behind it. Its
 // synchronous throw and its rejection are both caught, the rejection after this listener resolved.
 function detached(onEvent: (event: SdkEvent) => unknown): { onEvent: (event: SdkEvent) => Promise<void> } {
   return {
@@ -560,13 +560,14 @@ function buildConfig(lnurlDomain: string | undefined, exitHeld: boolean): Config
       tokens: [{ label: STABLE_BALANCE_LABEL, tokenIdentifier: USDB.identifier }],
       defaultActiveLabel: undefined,
       thresholdSats: undefined,
-      // The SDK default of 10 bps rejects real conversions on the thin USDB pool. Matches CONVERT_MAX_SLIPPAGE_BPS.
+      // The SDK's default of 10 bps is also the least it takes. Past this figure the provider refunds the
+      // conversion rather than deliver short. Matches CONVERT_MAX_SLIPPAGE_BPS.
       maxSlippageBps: 100,
     }
   }
   // Cross-chain sends stay disabled unless this config is passed. Undefined fields keep the SDK defaults.
   config.crossChainConfig = { defaultSlippageBps: undefined, defaultTargetOverpayBps: undefined }
-  // Set rather than left to the SDK's default (false in 0.29.0): with it on, every invoice the wallet
+  // Set rather than left to the SDK's default (false in 0.32.0): with it on, every invoice the wallet
   // makes carries a Spark route hint, a payer that prefers Spark pays by a plain transfer, and the
   // record of that receive names no invoice, so charge mode could no longer tie "Paid" to its code
   // (docs/merchant-mode.md). It also publishes the wallet's Spark address in each invoice.
@@ -869,7 +870,7 @@ async function openInstance(
 
 // Private mode keeps the wallet's balance and payments out of what the Spark operators show the public
 // about it. The SDK turns it on once, at the first connect of a wallet's storage, and marks that done
-// (private_enabled_default, sdk/init.rs at 0.29.0), so a wallet first opened under an SDK that did not,
+// (private_enabled_default, sdk/init.rs at 0.32.0), so a wallet first opened under an SDK that did not,
 // or switched off since, stays public. Each connect reads it and turns it on when off. A failure is
 // logged by kind and the next connect tries again, and nothing waits for it. A wallet an exit holds is
 // left alone, since the settings change is a request signed by the wallet in the middle of the exit.
@@ -3122,7 +3123,7 @@ function kindOfRefusal(cause: unknown, input: string): SparkDestinationKind {
 // there pays before the lightning address is asked. Otherwise the SDK parses the name itself, which
 // asks the lightning address at its domain first, waiting up to 60 s, and only when that answers
 // nothing reads the record again, through its own DNSSEC proof over plain TCP to 1.1.1.1 with no time
-// limit (parse_core and parse_bip_353, input/parser/mod.rs at 0.29.0). That parse never starts before
+// limit (parse_core and parse_bip_353, input/parser/mod.rs at 0.32.0). That parse never starts before
 // the record's read ends, and what the record offers after the lightning address still pays when the
 // parse fails or runs past NAME_READ_LIMIT_MS. A record that is absent or not proved is never read:
 // the SDK is handed the name, as every read was before the device proved records.
@@ -3390,7 +3391,7 @@ function toRoute(address: string, pair: CrossChainRoutePair): SparkCrossChainRou
   }
 }
 
-// The assets a send goes out in. At 0.29.0 the SDK lists only dollar stables (`list_routes` keeps
+// The assets a send goes out in. At 0.32.0 the SDK lists only dollar stables (`list_routes` keeps
 // `is_usd_stable_asset`, cross_chain/mod.rs), but its quote for any other asset puts the provider's
 // fee inside `amountIn` and answers a `feeAmount` of 0 that the review would state as the delivery
 // fee (`send_prepared`, orchestra/mod.rs), so the app keeps its own list in case the SDK's widens.
@@ -3486,7 +3487,7 @@ function liveBolt11Of(methods: readonly Method[]): Bolt11InvoiceDetails | undefi
 // (asked apart, between the two, by readName), the Spark address, a silent payment address, an address
 // on-chain. Paying by Spark hands the receiver this wallet's Spark identity, so it comes after both
 // Lightning legs. A Spark invoice is passed over, since what it bills a static record cannot carry,
-// an offer since this SDK has no BOLT12 send (0.29.0), and an invoice that ran out in silence, since
+// an offer since this SDK has no BOLT12 send (0.32.0), and an invoice that ran out in silence, since
 // the warning that one expired is for someone who pasted it. `nameOf` says whose record a leg is of.
 function recordLeg(parsed: { inner?: unknown }, nameOf: (method: Method) => string | undefined): SparkDestinationInfo {
   const details = bip21DetailsOf(parsed)
@@ -3543,7 +3544,7 @@ function recordLeg(parsed: { inner?: unknown }, nameOf: (method: Method) => stri
 // A unified BIP-21 carries several rails. They are tried cheapest and most instant first, Spark before a
 // still-valid bolt11, bolt11 before the on-chain address. A BIP-353 record is one of these, and its
 // name travels with the leg chosen, read from that leg's source. A BOLT12 offer is never chosen, since
-// this SDK has no BOLT12 send (0.29.0).
+// this SDK has no BOLT12 send (0.32.0).
 function bip21Leg(parsed: { inner?: unknown }): SparkDestinationInfo {
   const details = (parsed.inner as readonly [Bip21Details])[0]
   const amount = details.amountSat === undefined ? undefined : Number(details.amountSat)
@@ -3702,7 +3703,7 @@ export type SparkSendConversion = {
   amountIn: number
   /** Sats the conversion produces, or at least produces when `expectedOut` is set. */
   amountOut: number
-  /** What the pool is expected to give when `amountOut` is the floor of an exact input. */
+  /** What the provider is expected to give when `amountOut` is the floor of an exact input. */
   expectedOut?: number
   /** Conversion fee, in the token's base units, since the SDK denominates it on the input side. */
   fee: number
@@ -6321,8 +6322,9 @@ export async function sparkConversionLimits(
 }
 
 // --- Stable balance, holding the wallet's value in a dollar token instead of in BTC ---
-// Eligible tokens are declared at connect in buildConfig, and this is the runtime switch. Funds never
-// leave the device's control, as a conversion is an AMM swap signed here.
+// Eligible tokens are declared at connect in buildConfig, and this is the runtime switch. Each direction
+// is a conversion whose deposit the device signs, and the provider holds the value from that deposit
+// until it delivers or refunds (docs/trust-model.md, Conversions). Voltz holds it at no point.
 
 export async function sparkGetStableBalance(): Promise<boolean> {
   const settings = await requireSdk().getUserSettings()
@@ -6521,9 +6523,7 @@ function detailCrossChain(p: Payment): Pick<HistoryItem, 'crossChain'> {
     return {}
   }
   const o = info.inner
-  // The binding has the field from 0.28.6 on; the `in` keeps this compiling against 0.28.0, which lacks it.
-  const refundTxHash =
-    'refundTxHash' in o && typeof o.refundTxHash === 'string' && o.refundTxHash !== '' ? o.refundTxHash : undefined
+  const refundTxHash = o.refundTxHash || undefined
   const refunded = o.status === ConversionStatus.Refunded
   return {
     crossChain: {
@@ -6569,7 +6569,7 @@ const PROVIDER_NAME: Record<ConversionProvider, string> = {
   [ConversionProvider.Boltz]: 'Boltz',
 }
 
-// The cross-chain provider wins over the pool that funded the same send, since it is the one that
+// The cross-chain provider wins over the conversion that funded the same send, since it is the one that
 // delivered it. A conversion to the wallet's own address has only the info, with no step listed.
 function detailProvider(p: Payment): string | undefined {
   const details = p.details
@@ -6661,8 +6661,8 @@ function conversionSide(side: ConversionSide): HistoryConversionSide {
   }
 }
 
-// The AMM fee sits on the token's leg and is in that token's base units, whichever way the conversion
-// ran (`FeeSplit` in the SDK), so a sats leg has only its own transfer fee.
+// The conversion's fee sits on the token's leg and is in that token's base units, whichever way the
+// conversion ran (token_conversion/orchestra.rs at 0.32.0), so a sats leg has only its own transfer fee.
 function ownSide(p: Payment, feeOnLeg: bigint | undefined): HistoryConversionSide {
   const details = p.details
   if (details?.tag === 'Token' && 'metadata' in details.inner) {
@@ -6716,7 +6716,7 @@ function detailConversion(p: Payment): HistoryConversion | undefined {
   if (p.paymentType === PaymentType.Send) {
     return { ...conversion, from: own }
   }
-  // The pools pair bitcoin with a token, so a token that arrived was bought with sats, while sats
+  // A conversion has bitcoin on one side, so a token that arrived was bought with sats, while sats
   // that arrived do not say which token paid for them.
   return own.ticker === null ? { ...conversion, to: own } : { ...conversion, from: { ticker: null }, to: own }
 }
@@ -6738,10 +6738,11 @@ function sendDelivery(p: Payment): HistoryConversionStatus | undefined {
   return status === undefined ? undefined : conversionStatusOf(status)
 }
 
-// How long a receive reads as pending for the conversion queued after it. The SDK can leave that
-// conversion pending for good (stable_balance/queue.rs, another install converted it; conversions.rs,
-// skipped with nothing written), so past this the receive's own status stands, and the detail still
-// names the conversion's. Ten times the queue's 120 s, a choice rather than a measure.
+// How long a receive reads as pending for the conversion queued after it. The SDK waits 60 s for the
+// provider and takes a conversion it could not settle up again after 120 s, at every sync, for as long as
+// no leg says how it ended (`Undetermined` in stable_balance/conversions.rs, 0.32.0), which can be for
+// good. So past this the receive's own status stands, and the detail still names the conversion's. The
+// figure is a choice rather than a measure, well past both waits.
 export const RECEIVE_CONVERSION_PENDING_MS = 10 * 60 * 1000
 
 function conversionStillRunning(p: Payment, conversion: HistoryConversion | undefined): boolean {
@@ -6904,7 +6905,7 @@ export class ExportWalletNotActive extends Error {
  * connection is still the one it started on once the read answers, and again unless the wallet is still
  * the active one when its notes are read. One read, ascending, under an upper
  * bound taken at the start and with no page: the SDK orders by timestamp alone (persist/sqlite.rs,
- * list_payments, at 0.29.0), so two payments of one second can change places between two pages and one
+ * list_payments, at 0.32.0), so two payments of one second can change places between two pages and one
  * of them be read twice while the other is never read. A read that fails rejects.
  */
 export async function sparkReadHistoryForExport(): Promise<HistoryExportRead> {
@@ -7263,7 +7264,7 @@ export function usernameOf(address: string): string {
 let addressTurn: Promise<unknown> = Promise.resolve()
 
 // How long an automatic work may keep starting calls once its turn began. Each LNURL server call
-// ends only at the SDK's own 60 s timeout (platform-utils REQUEST_TIMEOUT at 0.27.2), and the mint
+// ends only at the SDK's own 60 s timeout (platform-utils REQUEST_TIMEOUT at 0.32.0), and the mint
 // loop makes up to 15 of them, so a server that stops answering would otherwise hold the customer's
 // own register behind it for minutes. Past it the work ends with nothing, as when the memory moved;
 // a call already in flight is never abandoned, so the next work starts only after it settles and

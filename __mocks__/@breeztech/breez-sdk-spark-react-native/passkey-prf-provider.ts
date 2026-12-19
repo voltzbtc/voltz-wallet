@@ -2,7 +2,7 @@
 // The real PasskeyProvider over a fake authenticator, and a stand-in for the Rust client that treats a
 // provider the way the generated bridge does. A double that took whatever the provider answers would
 // pass a flow the bridge refuses, so this one keeps the bridge's rules:
-//   a rejection that is not a PrfProviderError panics, as the SDK has no conversion for it
+//   a rejection that is not a PrfProviderError arrives as its Generic, with the words and no name
 //   a value the converters cannot lower never answers, as the throw lands after the promise settled
 import { NativeModules, Platform } from 'react-native'
 import { entropyToMnemonic } from 'bip39'
@@ -83,7 +83,7 @@ export const __authenticator = {
     this.lastPrefer = undefined
     this.rpIdsAsked = []
     clients.length = 0
-    panics.length = 0
+    undeclared.length = 0
     hangs.length = 0
     labelsPublished.length = 0
   },
@@ -205,10 +205,10 @@ export class PasskeyProvider extends actual.PasskeyProvider {
 }
 export const PasskeyPrfException = actual.PasskeyPrfException
 
-export const __panics: string[] = []
+export const __undeclared: string[] = []
 export const __hangs: string[] = []
 export const __labelsPublished: string[] = []
-const panics = __panics
+const undeclared = __undeclared
 const hangs = __hangs
 const labelsPublished = __labelsPublished
 
@@ -247,8 +247,8 @@ function cross<T>(method: string, call: () => Promise<T>, lower: (value: T) => v
           reject(err)
           return
         }
-        panics.push(`${method}: ${err.message}`)
-        reject(Object.assign(new Error(err.message), { name: 'RustPanic' }))
+        undeclared.push(`${method}: ${err.message}`)
+        reject(new PrfProviderError.Generic(err.message))
       },
     )
   })
