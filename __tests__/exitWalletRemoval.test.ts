@@ -1,5 +1,6 @@
 import { __setEmergencyExitLiveForTests } from '../src/wallet/emergencyExit'
 import { forgetExitPlan, isWalletHasLiveExit, loadExitPlan, saveExitPlan } from '../src/wallet/exitPlan'
+import { handedOutEra, noteAddress, readHandedOut } from '../src/wallet/onchainAddresses'
 import { eraseAllWallets, removeWalletById } from '../src/wallet/wallet'
 import RNFS from 'react-native-fs'
 import { deleteSeedFor } from '../src/wallet/seed'
@@ -102,6 +103,17 @@ describe('a wallet with an exit under way', () => {
     expect(await RNFS.exists(planFile('active'))).toBe(false)
     expect(deleteSeedFor).toHaveBeenCalledWith('active')
   })
+})
+
+test('the on-chain addresses handed out go with the wallet, and only with it', async () => {
+  for (const id of ['active', 'other']) {
+    await noteAddress(id, `bc1q${id}`, handedOutEra(id))
+  }
+  await removeWalletById('other', 'bb')
+  expect((await readHandedOut('other')).addresses).toEqual([])
+  expect((await readHandedOut('active')).addresses).toEqual(['bc1qactive'])
+  await eraseAllWallets()
+  expect((await readHandedOut('active')).addresses).toEqual([])
 })
 
 test('with the switch off no plan is read on a removal', async () => {
