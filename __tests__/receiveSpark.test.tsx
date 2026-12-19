@@ -537,6 +537,30 @@ describe('a deposit seen while the on-chain code is in use', () => {
     },
   )
 
+  test('the code comes back when an amount is cleared before its own code was made', async () => {
+    const tree = await render()
+    await openRail(tree, i18n.t('receive.optionBitcoin'))
+    jest.mocked(sparkReceive).mockImplementation(() => new Promise(() => undefined))
+    await enterAmount(tree, 5000)
+    expect(tree.root.findAllByType(QRCode)).toHaveLength(0)
+
+    await ReactTestRenderer.act(async () => tree.root.findByType(AmountSheet).props.onConfirm(undefined))
+    await flush()
+
+    expect(shown(tree)).toContain('bc1qfirst')
+  })
+
+  test('the code comes back after the lightning address took its place', async () => {
+    jest.mocked(sparkEnsureLnAddress).mockResolvedValue(ALICE as never)
+    const tree = await render()
+    await openRail(tree, i18n.t('receive.optionBitcoin'))
+    await openRail(tree, i18n.t('receive.optionLightning'))
+
+    await openRail(tree, i18n.t('receive.optionBitcoin'))
+
+    expect(shown(tree)).toContain('bc1qfirst')
+  })
+
   test('with none seen the code is kept, and coming back asks for nothing', async () => {
     const tree = await render()
     await openRail(tree, i18n.t('receive.optionBitcoin'))

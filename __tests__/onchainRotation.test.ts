@@ -358,6 +358,41 @@ describe('an uncertain read hands out the active address and makes none (R3)', (
   })
 })
 
+// A receive never waits for good on what only says whether the address was used.
+describe('what does not answer in time', () => {
+  beforeEach(() => {
+    waiting = [{ txid: 'a', vout: 0 }]
+    jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'] })
+  })
+  afterEach(() => jest.useRealTimers())
+
+  const answeredIn = async (ms: number) => {
+    const answered = jest.fn()
+    const quote = sparkReceive('onchain')
+    quote.then(answered, answered)
+    await jest.advanceTimersByTimeAsync(ms - 1)
+    expect(answered).not.toHaveBeenCalled()
+    await jest.advanceTimersByTimeAsync(1)
+    expect(answered).toHaveBeenCalledTimes(1)
+    return quote
+  }
+
+  test('lists that never do cost the request 3 s', async () => {
+    sdk.listPayments.mockReturnValue(new Promise(() => undefined))
+    expect(await answeredIn(3_000)).toMatchObject({ destination: 'bc1qaddress0', mayBeUsed: true })
+    expect(newAsked()).toBe(0)
+  })
+
+  test('a disk that never does costs it 2 s for each of its two records, and no address is made', async () => {
+    const stuck = deferred()
+    jest.spyOn(RNFS, 'writeFile').mockReturnValue(stuck.promise)
+    expect(await answeredIn(4_000)).toMatchObject({ destination: 'bc1qaddress0', mayBeUsed: true })
+    expect(newAsked()).toBe(0)
+    // The writes wait in one line, and the next test writes too.
+    stuck.resolve()
+  })
+})
+
 describe('an exit that holds the wallet (R4)', () => {
   const heldWhileReading = async (hold: () => Promise<unknown>): Promise<unknown> => {
     waiting = [{ txid: 'a', vout: 0 }]
