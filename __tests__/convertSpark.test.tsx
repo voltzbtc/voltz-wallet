@@ -1403,7 +1403,7 @@ describe('bitcoin in its own units', () => {
     await flush()
     await flush()
 
-    expect(textStrings(tree)).toContain('Between 800 and 47\u00a0112 sats')
+    expect(textStrings(tree)).toContain('Between 840 and 47\u00a0112 sats')
     jest.mocked(sparkConversionLimits).mockResolvedValue({})
   })
 
@@ -1429,7 +1429,7 @@ describe('bitcoin in its own units', () => {
       await flush()
       return tree
     }
-    const RANGE = 'Between 800 and 47\u00a0112 sats'
+    const RANGE = 'Between 840 and 47\u00a0112 sats'
     const hintOf = (tree: ReactTestRenderer.ReactTestRenderer) =>
       tree.root.findAllByType(Txt).find(n => n.props.children === RANGE)!
     // The box the sentence and the chips are laid out in, and the order of its two children.
@@ -1491,7 +1491,7 @@ describe('bitcoin in its own units', () => {
       await settleQuote()
       await pressBtn(tree, 'Max')
       await settleQuote()
-      expect(jest.mocked(sparkPrepareConvertBySpend).mock.calls.map(call => call[2])).toEqual([800, 47_112])
+      expect(jest.mocked(sparkPrepareConvertBySpend).mock.calls.map(call => call[2])).toEqual([840, 47_112])
     })
 
     test('a grouped amount in the range has no space a line can break at', async () => {

@@ -75,6 +75,15 @@ export function iconIdOf(asset: SparkConvertAsset): string {
   return asset.id === BTC_ID ? BITCOIN_ASSET_ID : asset.id
 }
 
+// The least to offer as a spend. Sats have no exact input in the SDK, so their quote steps down in whole
+// cents and lands up to three of them under what was typed, which on the provider's minimum of some eighty
+// is a refusal. The margin covers that and a price that moves after the minimum was read.
+const SATS_SPEND_MARGIN = 1.05
+
+export function leastSpend(from: SparkConvertAsset, minFromBase: number | undefined): number | undefined {
+  return from.id === BTC_ID && minFromBase !== undefined ? Math.ceil(minFromBase * SATS_SPEND_MARGIN) : minFromBase
+}
+
 // A display amount ("1.5", "4200") to the SDK's base units.
 export function toBaseUnits(display: string, decimals: number): number {
   const value = Number(display)

@@ -110,7 +110,7 @@ import { loadPassphraseFor } from '../src/wallet/seed'
 import { fingerprintFromMnemonic, fingerprintFromMnemonicAsync } from '../src/wallet/fingerprint'
 import { DEPIX, STABLE_BALANCE_LABEL, USDB } from '../src/wallet/tokens'
 import { crossChainArrival, historyStatusText } from '../src/wallet/history'
-import { effectiveConvertCostPct, fromBaseUnits, SPARK_BTC } from '../src/wallet/sparkConvert'
+import { effectiveConvertCostPct, fromBaseUnits, leastSpend, SPARK_BTC } from '../src/wallet/sparkConvert'
 
 jest.mock('../src/config', () => ({
   getBreezSparkApiKey: () => 'test-spark-api-key',
@@ -827,6 +827,30 @@ describe('sparkPrepareConvertBySpend', () => {
         await expectFreedBefore(await nextHandle(), made, quote.handle)
       }
     })
+  })
+
+  // The provider refuses an input worth less than 80 cents, and the SDK's limit stands 2% over that at the
+  // price it read. The offered minimum has to quote at that price and after a 2% move.
+  test('the least spend offered always quotes, with the provider refusing under its own minimum', async () => {
+    const FLOOR = 800_000
+    for (let usdPerBtc = 40_000; usdPerBtc <= 250_000; usdPerBtc += 1_013) {
+      const limit = Math.ceil((FLOOR * 1.02 * 100) / usdPerBtc)
+      const spend = leastSpend(SPARK_BTC, limit)!
+      for (const moved of [1, 0.98, 1.02]) {
+        const price = usdPerBtc * moved
+        armCentPrice(price)
+        const priced = sdk.prepareSendPayment.getMockImplementation()!
+        sdk.prepareSendPayment.mockImplementation(async (req: { amount: bigint }) => {
+          const answer = await priced(req)
+          if ((Number(answer.conversionEstimate.amountIn) * price) / 100 < FLOOR) {
+            throw new Error('amount too small')
+          }
+          return answer
+        })
+        const quote = await sparkPrepareConvertBySpend(undefined, USDB.identifier, spend, (spend * price) / 100)
+        expect(quote.spentBaseUnits).toBeLessThanOrEqual(spend)
+      }
+    }
   })
 
   test('fails when no quote fits the spend, and leaves no handle behind', async () => {

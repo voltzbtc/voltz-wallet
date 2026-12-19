@@ -26,6 +26,7 @@ import {
   sparkConvertAssets,
   tokenIdOf,
   iconIdOf,
+  leastSpend,
   toBaseUnits,
   toBaseUnitsExact,
   formatBaseUnitsExact,
@@ -386,7 +387,7 @@ export function ConvertSpark(): React.JSX.Element {
   const maxBase = balances[from.id] ?? 0
   const maxField =
     maxBase > 0 && balancesSync === 'synced' ? fromBaseUnits(maxBase, from.decimals) : null
-  const minFromBase = limits?.minFromBaseUnits
+  const minFromBase = leastSpend(from, limits?.minFromBaseUnits)
   const minField =
     minFromBase !== undefined && minFromBase > 0 ? fromBaseUnits(minFromBase, from.decimals) : null
   // A balance under the pair's minimum would render the range inverted, so a hint replaces it.
