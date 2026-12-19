@@ -18,13 +18,12 @@ import {
   sparkPrepareConvert,
   sparkPrepareConvertBySpend,
   sparkConfirmConvert,
-  sparkConfirmConvertLeg,
   sparkConversionLimits,
   sparkDiscardConvertQuote,
   sparkGetStableBalance,
   sparkListFiatCurrencies,
 } from '../src/wallet/spark'
-import { KNOWN_SPARK_TOKENS, SPARK_BTC, formatPairRate } from '../src/wallet/sparkConvert'
+import { KNOWN_SPARK_TOKENS, SPARK_BTC } from '../src/wallet/sparkConvert'
 import { AssetPickerSheet } from '../src/components/AssetPickerSheet'
 import { ReceivedOverlay } from '../src/components/ReceivedOverlay'
 import { addToken } from '../src/wallet/tokenPrefs'
@@ -54,14 +53,14 @@ jest.mock('../src/wallet/dollarMode', () => {
   }
 })
 
-// The pair of tokens and the peg in reais are exercised with DePix, which Convert leaves out while no
-// provider converts it, so the suites about them offer it again.
-let mockDepixConverts = false
+// The suites about a peg in reais and about an 18 place figure offer a token that does not convert today,
+// since USDB, the one that does, has neither.
+const mockAlsoConverts = new Set<string>()
 jest.mock('../src/wallet/tokens', () => {
   const actual = jest.requireActual('../src/wallet/tokens')
   return {
     ...actual,
-    isConvertible: (id: string) => actual.isConvertible(id) || (mockDepixConverts && id === actual.DEPIX.identifier),
+    isConvertible: (id: string) => actual.isConvertible(id) || mockAlsoConverts.has(id),
   }
 })
 
@@ -79,7 +78,6 @@ jest.mock('../src/wallet/spark', () => ({
   sparkPrepareConvert: jest.fn(),
   sparkPrepareConvertBySpend: jest.fn(),
   sparkConfirmConvert: jest.fn(),
-  sparkConfirmConvertLeg: jest.fn(),
   sparkDiscardConvertQuote: jest.fn(),
   sparkConversionLimits: jest.fn(async () => ({})),
   sparkGetStableBalance: jest.fn(async () => false),
@@ -803,12 +801,12 @@ describe('DePix is held and not converted', () => {
   })
 })
 
-describe('DePix, once it converts again', () => {
+describe('a token with another peg, should one convert', () => {
   beforeEach(() => {
-    mockDepixConverts = true
+    mockAlsoConverts.add(DEPIX.identifier)
   })
   afterEach(() => {
-    mockDepixConverts = false
+    mockAlsoConverts.clear()
   })
 
   // Answers only the coins asked for, as sparkGetFiatRates does, so a convert that never asks for the
@@ -1167,356 +1165,6 @@ test('the send list marks the asset the convert spends, then the one picked', as
 
 // The SDK converts only between bitcoin and a token, so USDB to DePix runs as USDB to bitcoin and then
 // bitcoin to DePix. At 100_000 USD and 500_000 BRL per bitcoin, 10 USDB is 10_000 sats and 50 DePix.
-describe('USDB to DePix, through bitcoin', () => {
-  beforeEach(() => {
-    mockDepixConverts = true
-  })
-  afterEach(() => {
-    mockDepixConverts = false
-  })
-
-  const RATES: Record<string, number> = { USD: 100_000, BRL: 500_000 }
-  // Each leg answers by its own direction, so a call routed the wrong way gets nothing to show.
-  const LEG1 = { handle: 'leg1', spentBaseUnits: 10_000_000, receivedBaseUnits: 9_900, feeBaseUnits: 0 }
-  const LEG2 = { handle: 'leg2', spentBaseUnits: 9_900, receivedBaseUnits: 4_900_000_000, feeBaseUnits: 0 }
-  const LEG2_AGAIN = { handle: 'leg2b', spentBaseUnits: 9_950, receivedBaseUnits: 4_925_000_000, feeBaseUnits: 0 }
-
-  beforeEach(async () => {
-    ;(RNFS as unknown as { __reset: () => void }).__reset()
-    mockDollarMode = false
-    // Token lists belong to the wallet in front.
-    await RNFS.writeFile(`${RNFS.DocumentDirectoryPath}/wallets.json`, JSON.stringify({ active: 'w_test', wallets: [{ id: 'w_test', fingerprint: 'fp-test' }] }), 'utf8')
-    await addToken({ identifier: DEPIX.identifier, name: DEPIX.name, ticker: DEPIX.ticker, decimals: DEPIX.decimals })
-    jest.mocked(sparkGetWalletInfo).mockResolvedValue({
-      sync: 'synced',
-      recoverableSat: 0,
-      balanceSat: 0,
-      tokens: [
-        { identifier: USDB.identifier, ticker: USDB.ticker, name: USDB.name, decimals: 6, balanceBaseUnits: 50_000_000 },
-      ],
-    })
-    jest
-      .mocked(sparkGetFiatRates)
-      .mockImplementation(async coins => Object.fromEntries(coins.filter(c => c in RATES).map(c => [c, RATES[c]])))
-    jest.mocked(sparkPrepareConvertBySpend).mockImplementation(async (fromId, toId, spend) => {
-      if (fromId === USDB.identifier && toId === undefined) {
-        return LEG1
-      }
-      if (fromId === undefined && toId === DEPIX.identifier) {
-        return spend === 9_950 ? LEG2_AGAIN : LEG2
-      }
-      throw new Error(`unexpected leg ${fromId} -> ${toId}`)
-    })
-    jest.mocked(sparkConfirmConvertLeg).mockResolvedValue({ status: 'complete', receivedBaseUnits: 9_950 })
-    jest.mocked(sparkConfirmConvert).mockResolvedValue('complete')
-  })
-  afterEach(() => {
-    ;(RNFS as unknown as { __reset: () => void }).__reset()
-    mockDollarMode = false
-  })
-
-  const cards = (tree: ReactTestRenderer.ReactTestRenderer) =>
-    tree.root.findAll(n => 'onPickAsset' in n.props && n.props.asset !== undefined)
-
-  async function choose(tree: ReactTestRenderer.ReactTestRenderer, side: 0 | 1, id: string): Promise<void> {
-    await ReactTestRenderer.act(async () => cards(tree)[side]!.props.onPickAsset())
-    await ReactTestRenderer.act(async () => tree.root.findByType(AssetPickerSheet).props.onSelect(id))
-  }
-
-  async function pair(): Promise<ReactTestRenderer.ReactTestRenderer> {
-    const tree = await render()
-    await flush()
-    await choose(tree, 0, USDB.identifier)
-    await choose(tree, 1, DEPIX.identifier)
-    return tree
-  }
-
-  // The wallet after a leg ran: USDB spent on the first, sats spent on the second.
-  const holding = (usdb: number, sats: number) =>
-    jest.mocked(sparkGetWalletInfo).mockResolvedValue({
-      sync: 'synced',
-      recoverableSat: 0,
-      balanceSat: sats,
-      tokens: [
-        { identifier: USDB.identifier, ticker: USDB.ticker, name: USDB.name, decimals: 6, balanceBaseUnits: usdb },
-      ],
-    })
-
-  async function reviewAndConfirm(tree: ReactTestRenderer.ReactTestRenderer): Promise<void> {
-    await enterSend(tree, 10)
-    await settleQuote()
-    await pressBtn(tree, 'Convert')
-    await pressBtn(tree, 'Confirm conversion')
-  }
-
-  // A pair spends what the first leg's floor promises, so its figures come out a point low with it.
-  test('the cost of a pair reads what the first leg gives, not the floor it signs', async () => {
-    jest.mocked(sparkPrepareConvertBySpend).mockImplementation(async (fromId, toId) =>
-      fromId === USDB.identifier && toId === undefined
-        ? { ...LEG1, receivedBaseUnits: 9_860, expectedBaseUnits: 9_960 }
-        : { ...LEG2, spentBaseUnits: 9_860, receivedBaseUnits: 4_900_000_000 },
-    )
-    const tree = await pair()
-
-    await enterSend(tree, 10)
-    await settleQuote()
-    await pressBtn(tree, 'Convert')
-
-    // 4 949.7 DePix for 10 USDB, against 5 000 at spot.
-    expect(textStrings(tree)).toContain(i18n.t('convert.feeApprox', { pct: '1' }))
-  })
-
-  const STOPPED = 'The conversion stopped halfway. The value is in bitcoin in your wallet.'
-  const CHECK = 'Could not confirm whether the conversion went through. Check your balance before trying again.'
-
-  test('a token on each side stays, instead of the other side turning into bitcoin', async () => {
-    const tree = await pair()
-    expect(cards(tree).map(card => card.props.asset.id)).toEqual([USDB.identifier, DEPIX.identifier])
-  })
-
-  // The receive list opens on the asset the convert will deliver, and follows a new choice.
-  test('the receive list marks the asset the convert delivers, then the one picked', async () => {
-    const tree = await pair()
-    await ReactTestRenderer.act(async () => cards(tree)[1]!.props.onPickAsset())
-    expect(markedInOpenPicker(tree.root)).toEqual([DEPIX.identifier])
-    await ReactTestRenderer.act(async () => tree.root.findByType(AssetPickerSheet).props.onSelect(SPARK_BTC.id))
-    await ReactTestRenderer.act(async () => cards(tree)[1]!.props.onPickAsset())
-    expect(markedInOpenPicker(tree.root)).toEqual([SPARK_BTC.id])
-    expect(cards(tree).map(card => card.props.asset.id)).toEqual([USDB.identifier, SPARK_BTC.id])
-  })
-
-  test('quotes USDB to bitcoin, then bitcoin to DePix on the sats the first leg gives', async () => {
-    const tree = await pair()
-    jest.mocked(sparkPrepareConvertBySpend).mockClear()
-    await enterSend(tree, 10)
-    await settleQuote()
-
-    const calls = jest.mocked(sparkPrepareConvertBySpend).mock.calls
-    expect(calls[0]).toEqual([USDB.identifier, undefined, 10_000_000n, 10_000])
-    // 9_900 sats at 500_000 reais per bitcoin is 49.5 reais, so the search starts at 49.5 DePix.
-    expect(calls[1]).toEqual([undefined, DEPIX.identifier, 9_900, 4_950_000_000])
-    // A pair's minimum reads both legs, the first in USDB and the second in sats.
-    expect(sparkConversionLimits).toHaveBeenCalledWith(USDB.identifier, undefined)
-    expect(sparkConversionLimits).toHaveBeenCalledWith(undefined, DEPIX.identifier)
-  })
-
-  test('the review keeps its rows, with one fee for both legs', async () => {
-    const tree = await pair()
-    await enterSend(tree, 10)
-    await settleQuote()
-    await pressBtn(tree, 'Convert')
-
-    const shown = textStrings(tree)
-    expect(shown).toContain('10 USDB')
-    expect(shown).toContain('49 DePix')
-    expect(shown).toContain('1\u00a0USDB = 4.90\u00a0DePix')
-    // 10 USDB is 50 reais and 49 DePix is 49, so both legs together cost 2%.
-    expect(shown).toContain('≈ 2%')
-    expect(shown.filter(text => text === 'Fee')).toHaveLength(1)
-  })
-
-  test('confirming runs the first leg, then quotes and runs the second on the sats that arrived', async () => {
-    const tree = await pair()
-    await enterSend(tree, 10)
-    await settleQuote()
-    await pressBtn(tree, 'Convert')
-    await pressBtn(tree, 'Confirm conversion')
-
-    expect(sparkConfirmConvertLeg).toHaveBeenCalledWith('leg1')
-    // The review's second leg was sized on an estimate; 9_950 sats arrived, so it is quoted again.
-    expect(sparkDiscardConvertQuote).toHaveBeenCalledWith('leg2')
-    expect(jest.mocked(sparkPrepareConvertBySpend).mock.calls.at(-1)).toEqual([
-      undefined,
-      DEPIX.identifier,
-      9_950,
-      4_975_000_000,
-    ])
-    expect(sparkConfirmConvert).toHaveBeenCalledWith('leg2b')
-  })
-
-  test('when the second leg fails, it says the value stayed in bitcoin', async () => {
-    jest.mocked(sparkConfirmConvert).mockResolvedValue('failed')
-    const tree = await pair()
-    await enterSend(tree, 10)
-    await settleQuote()
-    await pressBtn(tree, 'Convert')
-    await pressBtn(tree, 'Confirm conversion')
-
-    const shown = textStrings(tree)
-    expect(shown).toContain('The conversion stopped halfway. The value is in bitcoin in your wallet.')
-    expect(shown).not.toContain('Could not convert.')
-  })
-
-  // The SDK can raise its 30 second wait after the swap already ran, so a throw is not a failure
-  // until the balance says the source never left.
-  test('a first leg that throws after its swap ran stops in bitcoin, and does not quote the pair again', async () => {
-    jest.mocked(sparkConfirmConvertLeg).mockImplementation(async () => {
-      holding(40_000_000, 9_950)
-      throw new Error('SdkError.Generic')
-    })
-    const tree = await pair()
-    await enterSend(tree, 10)
-    await settleQuote()
-    await pressBtn(tree, 'Convert')
-    jest.mocked(sparkPrepareConvertBySpend).mockClear()
-    await pressBtn(tree, 'Confirm conversion')
-    await settleQuote()
-
-    expect(textStrings(tree)).toContain(STOPPED)
-    expect(sparkDiscardConvertQuote).toHaveBeenCalledWith('leg2')
-    expect(sparkPrepareConvertBySpend).not.toHaveBeenCalled()
-  })
-
-  test('a first leg that throws before anything moved is an ordinary failure', async () => {
-    jest.mocked(sparkConfirmConvertLeg).mockRejectedValue(new Error('SdkError.Generic'))
-    const tree = await pair()
-    await reviewAndConfirm(tree)
-
-    const shown = textStrings(tree)
-    expect(shown).toContain('Could not convert.')
-    expect(shown).not.toContain(STOPPED)
-    expect(sparkDiscardConvertQuote).toHaveBeenCalledWith('leg2')
-  })
-
-  test('when the wallet cannot be read after a throw, it asks to check the balance', async () => {
-    jest.mocked(sparkConfirmConvertLeg).mockImplementation(async () => {
-      jest.mocked(sparkGetWalletInfo).mockRejectedValue(new Error('offline'))
-      throw new Error('SdkError.Generic')
-    })
-    const tree = await pair()
-    await reviewAndConfirm(tree)
-
-    expect(textStrings(tree)).toContain(CHECK)
-  })
-
-  test('a second leg that throws after its sats left waits for the DePix, not says bitcoin', async () => {
-    holding(40_000_000, 9_950)
-    jest.mocked(sparkConfirmConvert).mockImplementation(async () => {
-      holding(40_000_000, 0)
-      throw new Error('SdkError.Generic')
-    })
-    const tree = await pair()
-    await reviewAndConfirm(tree)
-
-    expect(textStrings(tree)).not.toContain(STOPPED)
-    expect(textStrings(tree)).not.toContain('Could not convert.')
-  })
-
-  // The context can lag the SDK, which is the one that sweeps.
-  test('confirm asks the SDK for the dollar wallet, and refuses without running a leg', async () => {
-    const tree = await pair()
-    await enterSend(tree, 10)
-    await settleQuote()
-    await pressBtn(tree, 'Convert')
-    jest.mocked(sparkGetStableBalance).mockResolvedValue(true)
-    await pressBtn(tree, 'Confirm conversion')
-
-    expect(sparkConfirmConvertLeg).not.toHaveBeenCalled()
-    expect(textStrings(tree)).toContain(
-      'With the dollar wallet on, a token can only be converted into dollars, because the bitcoin in between would turn back into dollars.',
-    )
-    jest.mocked(sparkGetStableBalance).mockResolvedValue(false)
-  })
-
-  test('a second leg that would spend more sats than arrived is not run', async () => {
-    jest.mocked(sparkConfirmConvertLeg).mockResolvedValue({ status: 'complete', receivedBaseUnits: 9_950 })
-    jest.mocked(sparkPrepareConvertBySpend).mockImplementation(async (fromId, toId, spend) =>
-      fromId === USDB.identifier
-        ? LEG1
-        : spend === 9_950
-        ? { handle: 'leg2b', spentBaseUnits: 9_990, receivedBaseUnits: 4_925_000_000, feeBaseUnits: 0 }
-        : LEG2,
-    )
-    const tree = await pair()
-    await reviewAndConfirm(tree)
-
-    expect(sparkConfirmConvert).not.toHaveBeenCalled()
-    expect(textStrings(tree)).toContain(STOPPED)
-  })
-
-  test('a second leg priced well below the review is not run', async () => {
-    jest.mocked(sparkPrepareConvertBySpend).mockImplementation(async (fromId, toId, spend) =>
-      fromId === USDB.identifier
-        ? LEG1
-        : spend === 9_950
-        ? { handle: 'leg2b', spentBaseUnits: 9_950, receivedBaseUnits: 4_700_000_000, feeBaseUnits: 0 }
-        : LEG2,
-    )
-    const tree = await pair()
-    await reviewAndConfirm(tree)
-
-    expect(sparkConfirmConvert).not.toHaveBeenCalled()
-    expect(textStrings(tree)).toContain(STOPPED)
-  })
-
-  // The value is bitcoin now, so the form offers the leg that is left instead of the one that ran.
-  test('after stopping halfway, the form is bitcoin to DePix', async () => {
-    jest.mocked(sparkConfirmConvert).mockResolvedValue('failed')
-    const tree = await pair()
-    await reviewAndConfirm(tree)
-
-    expect(cards(tree).map(card => card.props.asset.id)).toEqual(['btc', DEPIX.identifier])
-  })
-
-  // No exact output exists across two pools, so a typed receive spends the estimate, and once more
-  // scaled to what the first quote gave.
-  test('a receive typed on a pair is corrected once toward the amount asked for', async () => {
-    const tree = await pair()
-    jest.mocked(sparkPrepareConvertBySpend).mockClear()
-    await enterReceive(tree, 50)
-    await settleQuote()
-
-    const firstLegs = jest
-      .mocked(sparkPrepareConvertBySpend)
-      .mock.calls.filter(([fromId]) => fromId === USDB.identifier)
-      .map(([, , spend]) => spend)
-    // 50 DePix is 50 reais, which is 10 USDB; the first quote gave 49, so it asks for 50/49 more.
-    expect(firstLegs).toEqual([10_000_000, 10_204_082])
-  })
-
-  test('a pair with no rate can still be typed on the send side', async () => {
-    jest.mocked(sparkGetFiatRates).mockResolvedValue({})
-    const tree = await pair()
-    expect(cards(tree)[0]!.props.editable).toBe(true)
-  })
-
-  test('the minimum of a pair covers the second leg too', async () => {
-    jest.mocked(sparkConversionLimits).mockImplementation(async (fromId, toId) =>
-      fromId === USDB.identifier && toId === undefined
-        ? { minFromBaseUnits: 1_000_000, minToBaseUnits: 1_000 }
-        : fromId === undefined && toId === DEPIX.identifier
-        ? { minFromBaseUnits: 2_000, minToBaseUnits: 1_000_000_000 }
-        : {},
-    )
-    const tree = await pair()
-    jest.mocked(sparkPrepareConvertBySpend).mockClear()
-    await pressBtn(tree, 'Min')
-    await settleQuote()
-
-    // 2_000 sats is 2 USDB at 100_000 dollars per bitcoin, above the first leg's 1 USDB.
-    expect(jest.mocked(sparkPrepareConvertBySpend).mock.calls[0]?.[2]).toBe(2_000_000n)
-    jest.mocked(sparkConversionLimits).mockResolvedValue({})
-  })
-
-  test('a quote still in flight when the direction flips is dropped', async () => {
-    let land: (q: typeof LEG1) => void = () => {}
-    const tree = await pair()
-    jest.mocked(sparkPrepareConvertBySpend).mockImplementationOnce(
-      () => new Promise(resolve => (land = resolve)),
-    )
-    await enterSend(tree, 10)
-    await settleQuote()
-    const swapButton = tree.root.findAll(
-      n => n.props.accessibilityLabel === 'Swap direction' && typeof n.props.onPress === 'function',
-    )[0]!
-    await ReactTestRenderer.act(async () => swapButton.props.onPress())
-    await ReactTestRenderer.act(async () => land(LEG1))
-    await flush()
-
-    expect(sparkDiscardConvertQuote).toHaveBeenCalledWith('leg1')
-  })
-})
-
 // Under reduced motion the arrow between the sides does not turn, and the sides still swap.
 describe('the swap under reduced motion', () => {
   afterEach(() => {
@@ -1543,17 +1191,6 @@ describe('the swap under reduced motion', () => {
     expect(sides()).toEqual([...before].reverse())
     const spins = timing.mock.calls.filter(([, config]) => (config as { toValue?: unknown }).toValue === 180)
     expect(spins).toHaveLength(turns)
-  })
-})
-
-describe('formatPairRate', () => {
-  test('two places when one unit buys at least one', () => {
-    expect(formatPairRate(4.9)).toBe('4.90')
-  })
-
-  test('significant digits when one unit buys less than one, so it never reads 0.00', () => {
-    expect(formatPairRate(0.2016)).toBe('0.202')
-    expect(formatPairRate(0.00012)).toBe('0.00012')
   })
 })
 
@@ -1710,57 +1347,39 @@ describe('bitcoin in its own units', () => {
 
 // In dollar mode the wallet turns loose sats into USDB by itself, so a token becomes dollars by its first
 // leg alone, and the mode runs the second. At 100_000 USD and 500_000 BRL per bitcoin, 1 DePix is 200 sats.
-describe('a token into dollars, in dollar mode', () => {
-  beforeEach(() => {
-    mockDepixConverts = true
-  })
-  afterEach(() => {
-    mockDepixConverts = false
-  })
-
-  const RATES: Record<string, number> = { USD: 100_000, BRL: 500_000 }
-  const LEG1 = { handle: 'dleg1', spentBaseUnits: 100_000_000, receivedBaseUnits: 198, feeBaseUnits: 0 }
-  const LEG2 = { handle: 'dleg2', spentBaseUnits: 198, receivedBaseUnits: 196_000, feeBaseUnits: 0 }
-  const OTHER = { identifier: 'btkn1other', ticker: 'OTH', name: 'Other', decimals: 8 }
-  const wallet = (usdb: number, depix: number, sats = 0, other = 0) =>
+describe('the dollar wallet, and the mode changing under the screen', () => {
+  const DEPIX_HELD = { identifier: DEPIX.identifier, ticker: DEPIX.ticker, name: DEPIX.name, decimals: 8, balanceBaseUnits: 100_000_000 }
+  const wallet = (usdb: number, sats: number) =>
     jest.mocked(sparkGetWalletInfo).mockResolvedValue({
       sync: 'synced',
       recoverableSat: 0,
       balanceSat: sats,
       tokens: [
         { identifier: USDB.identifier, ticker: USDB.ticker, name: USDB.name, decimals: 6, balanceBaseUnits: usdb },
-        { identifier: DEPIX.identifier, ticker: DEPIX.ticker, name: DEPIX.name, decimals: 8, balanceBaseUnits: depix },
-        ...(other > 0 ? [{ ...OTHER, balanceBaseUnits: other }] : []),
+        DEPIX_HELD,
       ],
     })
 
-  beforeEach(async () => {
-    ;(RNFS as unknown as { __reset: () => void }).__reset()
-    mockDollarMode = true
-    jest.mocked(sparkGetStableBalance).mockResolvedValue(true)
-    wallet(10_000_000, 100_000_000)
-    jest
-      .mocked(sparkGetFiatRates)
-      .mockImplementation(async coins => Object.fromEntries(coins.filter(c => c in RATES).map(c => [c, RATES[c]])))
-    jest.mocked(sparkPrepareConvertBySpend).mockImplementation(async (fromId, toId) => {
-      if (fromId === DEPIX.identifier && toId === undefined) {
-        return LEG1
-      }
-      if (fromId === undefined && toId === USDB.identifier) {
-        return LEG2
-      }
-      throw new Error(`unexpected leg ${fromId} -> ${toId}`)
+  beforeEach(() => {
+    wallet(10_000_000, 500_000)
+    jest.mocked(sparkPrepareConvertBySpend).mockResolvedValue({
+      handle: 'h1',
+      spentBaseUnits: 5_000_000,
+      receivedBaseUnits: 4_950,
+      feeBaseUnits: 0,
     })
-    jest.mocked(sparkConfirmConvertLeg).mockResolvedValue({ status: 'complete', receivedBaseUnits: 198 })
   })
   afterEach(() => {
-    ;(RNFS as unknown as { __reset: () => void }).__reset()
     mockDollarMode = false
-    jest.mocked(sparkGetStableBalance).mockResolvedValue(false)
   })
 
   const cards = (tree: ReactTestRenderer.ReactTestRenderer) =>
     tree.root.findAll(n => 'onPickAsset' in n.props && n.props.asset !== undefined && 'onPressAmount' in n.props)
+  const sides = (tree: ReactTestRenderer.ReactTestRenderer) => cards(tree).map(card => card.props.asset.id)
+  const swapButton = (tree: ReactTestRenderer.ReactTestRenderer) =>
+    tree.root.findAll(
+      n => n.props.accessibilityLabel === 'Swap direction' && typeof n.props.onPress === 'function',
+    )[0]!
 
   async function opened(): Promise<ReactTestRenderer.ReactTestRenderer> {
     const tree = await render()
@@ -1769,435 +1388,42 @@ describe('a token into dollars, in dollar mode', () => {
     return tree
   }
 
-  async function confirmOne(tree: ReactTestRenderer.ReactTestRenderer): Promise<void> {
-    await enterSend(tree, 1)
-    await settleQuote()
-    await pressBtn(tree, 'Convert')
-    await pressBtn(tree, 'Confirm conversion')
+  async function sendUsdb(tree: ReactTestRenderer.ReactTestRenderer): Promise<void> {
+    await ReactTestRenderer.act(async () => cards(tree)[0]!.props.onPickAsset())
+    await ReactTestRenderer.act(async () => tree.root.findByType(AssetPickerSheet).props.onSelect(USDB.identifier))
   }
 
-  test('opens on the held token turning into USDB', async () => {
+  async function turnOn(tree: ReactTestRenderer.ReactTestRenderer): Promise<void> {
+    mockDollarMode = true
+    await ReactTestRenderer.act(async () => tree.update(<ConvertSpark />))
+    await flush()
+    await flush()
+  }
+
+  // The mode turns loose sats into dollars by itself, so the form has that one direction.
+  test('in dollar mode it goes from bitcoin into dollars, with nothing to pick and no swap', async () => {
+    mockDollarMode = true
     const tree = await opened()
-    expect(cards(tree).map(card => card.props.asset.id)).toEqual([DEPIX.identifier, USDB.identifier])
+    expect(sides(tree)).toEqual([SPARK_BTC.id, USDB.identifier])
+    expect(cards(tree).map(card => card.props.onPickAsset)).toEqual([undefined, undefined])
+    expect(swapButton(tree).props.disabled).toBe(true)
   })
 
-  // Sats waiting to become dollars are held too, and still not a source.
-  test('offers only tokens that can become dollars, and does not swap the other way', async () => {
-    wallet(10_000_000, 100_000_000, 500, 100_000_000)
+  test('with the mode off a held token does not change where it opens, and the swap works', async () => {
     const tree = await opened()
-    await ReactTestRenderer.act(async () => cards(tree)[0]!.props.onPickAsset())
-    const offered = tree.root.findByType(AssetPickerSheet).props.items.map((i: { assetId: string }) => i.assetId)
-    expect(offered).toEqual([DEPIX.identifier, OTHER.identifier])
-    expect(cards(tree)[1]!.props.onPickAsset).toBeUndefined()
-    const swapButton = tree.root.findAll(
-      n => n.props.accessibilityLabel === 'Swap direction' && typeof n.props.onPress === 'function',
-    )[0]!
-    expect(swapButton.props.disabled).toBe(true)
+    expect(sides(tree)).toEqual([SPARK_BTC.id, USDB.identifier])
+    expect(swapButton(tree).props.disabled).toBeFalsy()
   })
 
-  // The dollars are converted by the mode after the first leg, so the review can only estimate them.
-  test('the review reads the dollars that arrive as an estimate, with one fee', async () => {
+  // A side whose list holds only what it shows is drawn as a fact, without the chevron a picker carries.
+  test('the side with a choice draws the chevron, and the side with one asset does not', async () => {
     const tree = await opened()
-    await enterSend(tree, 1)
-    await settleQuote()
-    await pressBtn(tree, 'Convert')
-
-    const shown = textStrings(tree)
-    expect(shown).toContain('≈ 0.196 USDB')
-    expect(shown.filter(text => text === 'Fee')).toHaveLength(1)
+    const chevrons = cards(tree).map(card => card.findAll(n => n.props.name === 'chevron').length > 0)
+    expect(chevrons).toEqual([true, false])
   })
 
-  test('confirming runs the first leg alone and leaves the second to the dollar wallet', async () => {
-    const tree = await opened()
-    await confirmOne(tree)
-
-    expect(sparkConfirmConvertLeg).toHaveBeenCalledWith('dleg1')
-    expect(sparkDiscardConvertQuote).toHaveBeenCalledWith('dleg2')
-    expect(sparkConfirmConvert).not.toHaveBeenCalled()
-  })
-
-  test('once the dollars land, the success shows the USDB that arrived', async () => {
-    const tree = await opened()
-    jest.mocked(sparkConfirmConvertLeg).mockImplementation(async () => {
-      wallet(10_150_000, 0)
-      return { status: 'complete', receivedBaseUnits: 198 }
-    })
-    await confirmOne(tree)
-    await ReactTestRenderer.act(async () => {
-      await jest.advanceTimersByTimeAsync(2100)
-    })
-
-    const amount = tree.root.findByType(ReceivedOverlay).props.amount
-    expect(amount.unit).toBe('USDB')
-    expect(amount.value).toBeCloseTo(0.15, 6)
-  })
-
-  // The sweep lands 30 to 50 seconds after the leg as measured, so the wait runs a minute.
-  test('dollars that land 50 seconds after the leg still show as dollars', async () => {
-    const tree = await opened()
-    jest.mocked(sparkConfirmConvertLeg).mockImplementation(async () => {
-      wallet(10_000_000, 0, 198)
-      return { status: 'complete', receivedBaseUnits: 198 }
-    })
-    await confirmOne(tree)
-    await ReactTestRenderer.act(async () => {
-      await jest.advanceTimersByTimeAsync(48_000)
-    })
-    expect(overlayAmount(tree)).toBeUndefined()
-
-    wallet(10_196_000, 0, 0)
-    await ReactTestRenderer.act(async () => {
-      await jest.advanceTimersByTimeAsync(4_000)
-    })
-    expect(overlayAmount(tree).unit).toBe('USDB')
-    expect(overlayAmount(tree).value).toBeCloseTo(0.196, 6)
-  })
-
-  // Says only what arrived, since the sats still waiting are what the Home line then counts.
-  test('when the wait runs out first, the success shows the sats that arrived', async () => {
-    const tree = await opened()
-    jest.mocked(sparkConfirmConvertLeg).mockImplementation(async () => {
-      wallet(10_000_000, 0, 198)
-      return { status: 'complete', receivedBaseUnits: 198 }
-    })
-    await confirmOne(tree)
-    await ReactTestRenderer.act(async () => {
-      await jest.advanceTimersByTimeAsync(62_000)
-    })
-
-    const amount = tree.root.findByType(ReceivedOverlay).props.amount
-    expect(amount.unit).toBe('sats')
-    expect(amount.value).toBe(198)
-  })
-
-  const overlayAmount = (tree: ReactTestRenderer.ReactTestRenderer) =>
-    tree.root.findAllByType(ReceivedOverlay)[0]?.props.amount
-
-  test('a first leg that throws before the token left is an ordinary failure', async () => {
-    jest.mocked(sparkConfirmConvertLeg).mockRejectedValue(new Error('SdkError.Generic'))
-    const tree = await opened()
-    await confirmOne(tree)
-
-    expect(textStrings(tree)).toContain('Could not convert.')
-    expect(overlayAmount(tree)).toBeUndefined()
-  })
-
-  test('when the wallet cannot be read after a throw, it asks to check the balance', async () => {
-    jest.mocked(sparkConfirmConvertLeg).mockImplementation(async () => {
-      jest.mocked(sparkGetWalletInfo).mockRejectedValue(new Error('offline'))
-      throw new Error('SdkError.Generic')
-    })
-    const tree = await opened()
-    await confirmOne(tree)
-
-    expect(textStrings(tree)).toContain(
-      'Could not confirm whether the conversion went through. Check your balance before trying again.',
-    )
-  })
-
-  test('a first leg that throws after the token left still waits for the dollars', async () => {
-    jest.mocked(sparkConfirmConvertLeg).mockImplementation(async () => {
-      wallet(10_150_000, 0)
-      throw new Error('SdkError.Generic')
-    })
-    const tree = await opened()
-    await confirmOne(tree)
-    await ReactTestRenderer.act(async () => {
-      await jest.advanceTimersByTimeAsync(2100)
-    })
-
-    expect(textStrings(tree)).not.toContain('Could not convert.')
-    expect(overlayAmount(tree).unit).toBe('USDB')
-    expect(overlayAmount(tree).value).toBeCloseTo(0.15, 6)
-  })
-
-  // The throw hides how many sats arrived, so the success counts them from the balance.
-  test('after a throw, sats that arrive without turning into dollars are counted from the balance', async () => {
-    wallet(10_000_000, 100_000_000, 14)
-    jest.mocked(sparkConfirmConvertLeg).mockImplementation(async () => {
-      wallet(10_000_000, 0, 212)
-      throw new Error('SdkError.Generic')
-    })
-    const tree = await opened()
-    await confirmOne(tree)
-    await ReactTestRenderer.act(async () => {
-      await jest.advanceTimersByTimeAsync(62_000)
-    })
-
-    expect(overlayAmount(tree).unit).toBe('sats')
-    expect(overlayAmount(tree).value).toBe(198)
-  })
-
-  // Neither the dollars nor the sats showed up, so the screen cannot say where the value is.
-  test('after a throw, when nothing arrives, it asks to check the balance', async () => {
-    jest.mocked(sparkConfirmConvertLeg).mockImplementation(async () => {
-      wallet(10_000_000, 0)
-      throw new Error('SdkError.Generic')
-    })
-    const tree = await opened()
-    await confirmOne(tree)
-    await ReactTestRenderer.act(async () => {
-      await jest.advanceTimersByTimeAsync(62_000)
-    })
-
-    const shown = textStrings(tree)
-    expect(shown).toContain(
-      'Could not confirm whether the conversion went through. Check your balance before trying again.',
-    )
-    expect(shown).not.toContain('The conversion stopped halfway. The value is in bitcoin in your wallet.')
-    expect(overlayAmount(tree)).toBeUndefined()
-  })
-
-  test('a first leg that fails leaves the dollars alone and says so', async () => {
-    jest.mocked(sparkConfirmConvertLeg).mockResolvedValue({ status: 'failed', receivedBaseUnits: 0 })
-    const tree = await opened()
-    await confirmOne(tree)
-
-    expect(textStrings(tree)).toContain('Could not convert.')
-    expect(overlayAmount(tree)).toBeUndefined()
-    expect(sparkConfirmConvert).not.toHaveBeenCalled()
-  })
-
-  // Offline through the whole wait, the leg's own count is the only one there is.
-  test('when the wallet cannot be read after the leg, the success shows the sats the leg reported', async () => {
-    jest.mocked(sparkConfirmConvertLeg).mockImplementation(async () => {
-      jest.mocked(sparkGetWalletInfo).mockRejectedValue(new Error('offline'))
-      return { status: 'complete', receivedBaseUnits: 198 }
-    })
-    const tree = await opened()
-    await confirmOne(tree)
-    await ReactTestRenderer.act(async () => {
-      await jest.advanceTimersByTimeAsync(62_000)
-    })
-
-    expect(overlayAmount(tree).unit).toBe('sats')
-    expect(overlayAmount(tree).value).toBe(198)
-  })
-
-  test('a later conversion does not show the dollars of the one before', async () => {
-    const tree = await opened()
-    jest.mocked(sparkConfirmConvertLeg).mockImplementation(async () => {
-      wallet(12_000_000, 100_000_000)
-      return { status: 'complete', receivedBaseUnits: 198 }
-    })
-    await confirmOne(tree)
-    await ReactTestRenderer.act(async () => {
-      await jest.advanceTimersByTimeAsync(2100)
-    })
-    await ReactTestRenderer.act(async () => tree.root.findByType(ReceivedOverlay).props.onDone())
-
-    jest.mocked(sparkGetStableBalance).mockResolvedValue(false)
-    jest.mocked(sparkConfirmConvertLeg).mockResolvedValue({ status: 'complete', receivedBaseUnits: 198 })
-    jest.mocked(sparkConfirmConvert).mockImplementation(async () => {
-      wallet(12_196_000, 0)
-      return 'complete'
-    })
-    await confirmOne(tree)
-    await ReactTestRenderer.act(async () => {
-      await jest.advanceTimersByTimeAsync(2100)
-    })
-
-    expect(overlayAmount(tree).value).toBeCloseTo(0.196, 6)
-  })
-
-  // The review stays up with its spinner through the wait, and a requote there would bring Convert
-  // back over a warning about a conversion whose token already left.
-  test('Cancel does nothing while a confirm is running', async () => {
-    jest.mocked(sparkConfirmConvertLeg).mockImplementation(async () => {
-      wallet(10_000_000, 0)
-      throw new Error('SdkError.Generic')
-    })
-    const tree = await opened()
-    await confirmOne(tree)
-    jest.mocked(sparkPrepareConvertBySpend).mockClear()
-    await pressBtn(tree, 'Cancel')
-    await ReactTestRenderer.act(async () => {
-      await jest.advanceTimersByTimeAsync(62_000)
-    })
-
-    expect(textStrings(tree)).toContain(
-      'Could not confirm whether the conversion went through. Check your balance before trying again.',
-    )
-    expect(sparkPrepareConvertBySpend).not.toHaveBeenCalled()
-  })
-
-  // The range reads at two places, the minimum up and the maximum down, while the chips spend what
-  // each one means: Min the figure on the line, which clears the real minimum, and Max the whole balance.
-  describe('the range line', () => {
-    beforeEach(() => {
-      wallet(10_000_000, 791_144_120)
-      jest.mocked(sparkConversionLimits).mockImplementation(async (fromId, toId) =>
-        fromId === DEPIX.identifier && toId === undefined ? { minFromBaseUnits: 349_911_263 } : {},
-      )
-    })
-    afterEach(() => {
-      jest.mocked(sparkConversionLimits).mockResolvedValue({})
-    })
-
-    test('reads the minimum rounded up and the balance rounded down, at two places', async () => {
-      const tree = await opened()
-      expect(textStrings(tree)).toContain('Between 3.50 and 7.91 DePix')
-    })
-
-    test('Min spends the minimum the line shows', async () => {
-      const tree = await opened()
-      jest.mocked(sparkPrepareConvertBySpend).mockClear()
-      await pressBtn(tree, 'Min')
-      await settleQuote()
-      expect(jest.mocked(sparkPrepareConvertBySpend).mock.calls[0]?.[2]).toBe(350_000_000n)
-    })
-
-    test('Max spends the whole balance, not the figure on the line', async () => {
-      const tree = await opened()
-      jest.mocked(sparkPrepareConvertBySpend).mockClear()
-      await pressBtn(tree, 'Max')
-      await settleQuote()
-      expect(jest.mocked(sparkPrepareConvertBySpend).mock.calls[0]?.[2]).toBe(791_144_120n)
-    })
-  })
-
-  // A sweep that landed after the screen last read the wallet is not this conversion's.
-  test('the dollars counted are the rise from a read taken at confirm, not from the screen', async () => {
-    const tree = await opened()
-    wallet(10_500_000, 100_000_000)
-    jest.mocked(sparkConfirmConvertLeg).mockImplementation(async () => {
-      wallet(10_696_000, 0)
-      return { status: 'complete', receivedBaseUnits: 198 }
-    })
-    await confirmOne(tree)
-    await ReactTestRenderer.act(async () => {
-      await jest.advanceTimersByTimeAsync(2100)
-    })
-
-    expect(overlayAmount(tree).value).toBeCloseTo(0.196, 6)
-  })
-
-  // Dollars rising while the leg's sats are still loose come from other sats, so the wait goes on
-  // until the sweep has taken these.
-  test('a rise in dollars while the leg sats are still loose is not taken as this conversion', async () => {
-    const tree = await opened()
-    jest.mocked(sparkConfirmConvertLeg).mockImplementation(async () => {
-      wallet(10_700_000, 0, 198)
-      return { status: 'complete', receivedBaseUnits: 198 }
-    })
-    await confirmOne(tree)
-    await ReactTestRenderer.act(async () => {
-      await jest.advanceTimersByTimeAsync(4100)
-    })
-    expect(overlayAmount(tree)).toBeUndefined()
-
-    wallet(10_896_000, 0, 0)
-    await ReactTestRenderer.act(async () => {
-      await jest.advanceTimersByTimeAsync(2000)
-    })
-    expect(overlayAmount(tree).unit).toBe('USDB')
-    expect(overlayAmount(tree).value).toBeCloseTo(0.196, 6)
-  })
-
-  // After a throw the leg's sats are unknown, so they count as gone only once the sats are back where
-  // they were at confirm.
-  test('after a throw, a rise in dollars while sats are still above where they were is not this conversion', async () => {
-    jest.mocked(sparkConfirmConvertLeg).mockImplementation(async () => {
-      wallet(10_700_000, 0, 198)
-      throw new Error('SdkError.Generic')
-    })
-    const tree = await opened()
-    await confirmOne(tree)
-    await ReactTestRenderer.act(async () => {
-      await jest.advanceTimersByTimeAsync(4100)
-    })
-    expect(overlayAmount(tree)).toBeUndefined()
-
-    wallet(10_896_000, 0, 0)
-    await ReactTestRenderer.act(async () => {
-      await jest.advanceTimersByTimeAsync(2000)
-    })
-    expect(overlayAmount(tree).value).toBeCloseTo(0.196, 6)
-  })
-
-  // Sats already loose at confirm can be swept on their own while this leg's are still loose.
-  test('a sweep of sats that were loose before the conversion is not taken as this one', async () => {
-    wallet(10_000_000, 100_000_000, 50_000)
-    const tree = await opened()
-    jest.mocked(sparkConfirmConvertLeg).mockImplementation(async () => {
-      wallet(60_000_000, 0, 198)
-      return { status: 'complete', receivedBaseUnits: 198 }
-    })
-    await confirmOne(tree)
-    await ReactTestRenderer.act(async () => {
-      await jest.advanceTimersByTimeAsync(2100)
-    })
-    expect(overlayAmount(tree)).toBeUndefined()
-
-    wallet(60_196_000, 0, 0)
-    await ReactTestRenderer.act(async () => {
-      await jest.advanceTimersByTimeAsync(2000)
-    })
-    expect(overlayAmount(tree).value).toBeCloseTo(0.196, 6)
-  })
-
-  // One sweep converts every loose sat at one price, so this leg's share of the rise is its share of
-  // the sats swept, with a few sats already waiting when the leg lands.
-  test('sats swept together with this leg count only by this leg share of them', async () => {
-    wallet(10_000_000, 100_000_000, 14)
-    const tree = await opened()
-    jest.mocked(sparkConfirmConvertLeg).mockImplementation(async () => {
-      wallet(10_940_346, 0, 0)
-      return { status: 'complete', receivedBaseUnits: 1_114 }
-    })
-    await confirmOne(tree)
-    await ReactTestRenderer.act(async () => {
-      await jest.advanceTimersByTimeAsync(2100)
-    })
-
-    expect(overlayAmount(tree).value).toBeCloseTo(0.928675, 6)
-  })
-
-  // The sweep can leave a remainder, and dollars rising with fewer sats than the leg brought is the sweep
-  // having taken them.
-  test('a sweep that leaves a few of the leg sats behind still counts as this conversion', async () => {
-    const tree = await opened()
-    jest.mocked(sparkConfirmConvertLeg).mockImplementation(async () => {
-      wallet(10_189_000, 0, 8)
-      return { status: 'complete', receivedBaseUnits: 198 }
-    })
-    await confirmOne(tree)
-    await ReactTestRenderer.act(async () => {
-      await jest.advanceTimersByTimeAsync(2100)
-    })
-
-    expect(overlayAmount(tree).unit).toBe('USDB')
-    expect(overlayAmount(tree).value).toBeCloseTo(0.189, 6)
-  })
-
-  // The context can lag the SDK, which is the one that sweeps, so the SDK decides at confirm.
-  test('with the screen still thinking the mode is off, the SDK at confirm sends a pair into dollars down the dollar path', async () => {
-    mockDollarMode = false
-    const tree = await opened()
-    await ReactTestRenderer.act(async () => cards(tree)[0]!.props.onPickAsset())
-    await ReactTestRenderer.act(async () => tree.root.findByType(AssetPickerSheet).props.onSelect(DEPIX.identifier))
-    await ReactTestRenderer.act(async () => cards(tree)[1]!.props.onPickAsset())
-    await ReactTestRenderer.act(async () => tree.root.findByType(AssetPickerSheet).props.onSelect(USDB.identifier))
-    await confirmOne(tree)
-
-    expect(sparkConfirmConvertLeg).toHaveBeenCalledWith('dleg1')
-    expect(sparkDiscardConvertQuote).toHaveBeenCalledWith('dleg2')
-    expect(sparkConfirmConvert).not.toHaveBeenCalled()
-  })
-
-  test('with the mode off, a held token does not change where the screen opens, and the swap works', async () => {
-    mockDollarMode = false
-    const tree = await opened()
-    expect(cards(tree).map(card => card.props.asset.id)).toEqual([SPARK_BTC.id, USDB.identifier])
-    const swapButton = tree.root.findAll(
-      n => n.props.accessibilityLabel === 'Swap direction' && typeof n.props.onPress === 'function',
-    )[0]!
-    expect(swapButton.props.disabled).toBeFalsy()
-  })
-
-  // With the mode off the load only settles the receive side, so the typed spend keeps its meaning.
+  // The load only settles the receive side, so the typed spend keeps its meaning.
   test('an amount typed while the wallet loads stays once it has loaded', async () => {
-    mockDollarMode = false
     let release!: () => void
     const loaded = new Promise<void>(resolve => {
       release = resolve
@@ -2216,141 +1442,81 @@ describe('a token into dollars, in dollar mode', () => {
     expect(cards(tree)[0]!.props.value).toBe('1')
   })
 
-  // In dollar mode the load moves the send side off bitcoin, so sats typed meanwhile would become a token.
-  test('in dollar mode, an amount typed while the wallet loads goes when the send side moves', async () => {
-    let release!: () => void
-    const loaded = new Promise<void>(resolve => {
-      release = resolve
-    })
-    const info = jest.mocked(sparkGetWalletInfo).getMockImplementation()!
-    jest.mocked(sparkGetWalletInfo).mockImplementation(async () => {
-      await loaded
-      return info()
-    })
-    const tree = await render()
-    await enterSend(tree, 1000)
-    release()
-    await flush()
-    await flush()
-
-    expect(cards(tree).map(card => [card.props.asset.id, card.props.value])).toEqual([
-      [DEPIX.identifier, ''],
-      [USDB.identifier, ''],
-    ])
-  })
-
-  test('opens on a held token, past a pegged remainder under a cent listed before it', async () => {
-    wallet(10_000_000, 440_000, 0, 100_000_000)
+  // The sides change under whatever was typed or under review, so both go rather than pair with the
+  // new sides.
+  test('the mode turning on with USDB under review moves to bitcoin into dollars and drops the review', async () => {
     const tree = await opened()
-    expect(cards(tree).map(card => card.props.asset.id)).toEqual([OTHER.identifier, USDB.identifier])
-  })
-
-  test('opens on a held token, past a token at zero listed before it', async () => {
-    wallet(10_000_000, 0, 0, 100_000_000)
-    const tree = await opened()
-    expect(cards(tree).map(card => card.props.asset.id)).toEqual([OTHER.identifier, USDB.identifier])
-  })
-
-  // One held token is a fact on the send side too, drawn without the chevron a picker carries.
-  test('a send side with one choice is a fact, without a chevron', async () => {
-    const tree = await opened()
-    const sendCard = cards(tree)[0]!
-    expect(sendCard.props.onPickAsset).toBeUndefined()
-    expect(sendCard.findAll(n => n.props.name === 'chevron')).toHaveLength(0)
-  })
-
-  test('a side that can pick draws the chevron', async () => {
-    wallet(10_000_000, 100_000_000, 0, 100_000_000)
-    const tree = await opened()
-    expect(cards(tree)[0]!.findAll(n => n.props.name === 'chevron').length).toBeGreaterThan(0)
-  })
-
-  // The loading effect runs again when the context catches up, which the confirm's own leg can cause,
-  // and the review it would drop is the one being confirmed.
-  test('the mode catching up during a confirm leaves the review and the amounts alone', async () => {
-    mockDollarMode = false
-    let land!: () => void
-    jest.mocked(sparkConfirmConvertLeg).mockImplementation(
-      () =>
-        new Promise(resolve => {
-          land = () => {
-            wallet(10_196_000, 0)
-            resolve({ status: 'complete', receivedBaseUnits: 198 })
-          }
-        }),
-    )
-    const tree = await opened()
-    await ReactTestRenderer.act(async () => cards(tree)[0]!.props.onPickAsset())
-    await ReactTestRenderer.act(async () => tree.root.findByType(AssetPickerSheet).props.onSelect(DEPIX.identifier))
-    await ReactTestRenderer.act(async () => cards(tree)[1]!.props.onPickAsset())
-    await ReactTestRenderer.act(async () => tree.root.findByType(AssetPickerSheet).props.onSelect(USDB.identifier))
-    await confirmOne(tree)
-
-    mockDollarMode = true
-    await ReactTestRenderer.act(async () => tree.update(<ConvertSpark />))
-    await flush()
-    await flush()
-    expect(tree.root.findAll(n => n.props.closeLabel === 'Cancel')[0]!.props.visible).toBe(true)
-    expect(cards(tree)[0]!.props.value).not.toBe('')
-
-    await ReactTestRenderer.act(async () => land())
-    await ReactTestRenderer.act(async () => {
-      await jest.advanceTimersByTimeAsync(2100)
-    })
-    expect(overlayAmount(tree).value).toBeCloseTo(0.196, 6)
-  })
-
-  // With nothing to turn into dollars, the form is bitcoin into dollars, which the mode does anyway.
-  test('the mode turning on with no token to convert leaves bitcoin into dollars', async () => {
-    mockDollarMode = false
-    wallet(10_000_000, 0, 500_000)
-    const tree = await opened()
-    await ReactTestRenderer.act(async () => cards(tree)[0]!.props.onPickAsset())
-    await ReactTestRenderer.act(async () => tree.root.findByType(AssetPickerSheet).props.onSelect(USDB.identifier))
-
-    mockDollarMode = true
-    await ReactTestRenderer.act(async () => tree.update(<ConvertSpark />))
-    await flush()
-    await flush()
-
-    expect(cards(tree).map(card => card.props.asset.id)).toEqual([SPARK_BTC.id, USDB.identifier])
-  })
-
-  // The sides change under whatever was typed or under review, so both go rather than pair with the new sides.
-  test('the mode turning on with the screen open moves to a token into dollars and drops the review', async () => {
-    mockDollarMode = false
-    jest.mocked(sparkGetStableBalance).mockResolvedValue(false)
-    wallet(10_000_000, 100_000_000, 500_000)
-    jest.mocked(sparkPrepareConvertBySpend).mockResolvedValue({
-      handle: 'h1',
-      spentBaseUnits: 210_000,
-      receivedBaseUnits: 10_000_000,
-      feeBaseUnits: 0,
-    })
-    const tree = await opened()
-    await enterSend(tree, 210_000)
+    await sendUsdb(tree)
+    await enterSend(tree, 5)
     await settleQuote()
     await pressBtn(tree, 'Convert')
+    await turnOn(tree)
 
-    mockDollarMode = true
-    await ReactTestRenderer.act(async () => tree.update(<ConvertSpark />))
-    await flush()
-    await flush()
-
-    expect(cards(tree).map(card => card.props.asset.id)).toEqual([DEPIX.identifier, USDB.identifier])
+    expect(sides(tree)).toEqual([SPARK_BTC.id, USDB.identifier])
     expect(cards(tree).map(card => card.props.value)).toEqual(['', ''])
     expect(tree.root.findAll(n => n.props.closeLabel === 'Cancel')[0]!.props.visible).toBe(false)
     expect(sparkDiscardConvertQuote).toHaveBeenCalledWith('h1')
   })
 
-  test('with the mode off by the SDK at confirm, the pair runs both legs itself', async () => {
-    jest.mocked(sparkGetStableBalance).mockResolvedValue(false)
-    jest.mocked(sparkConfirmConvert).mockResolvedValue('complete')
+  // The loading effect runs again when the context catches up, and the review it would drop is the one
+  // being confirmed.
+  test('the mode catching up during a confirm leaves the review and the amounts alone', async () => {
+    let land!: () => void
+    jest.mocked(sparkConfirmConvert).mockImplementation(
+      () =>
+        new Promise(resolve => {
+          land = () => {
+            wallet(20_000_000, 0)
+            resolve('complete')
+          }
+        }),
+    )
     const tree = await opened()
-    await confirmOne(tree)
+    await enterReceive(tree, 10)
+    await settleQuote()
+    await pressBtn(tree, 'Convert')
+    await pressBtn(tree, 'Confirm conversion')
+    await turnOn(tree)
+    expect(tree.root.findAll(n => n.props.closeLabel === 'Cancel')[0]!.props.visible).toBe(true)
+    expect(cards(tree)[1]!.props.value).toBe('10')
 
-    expect(sparkConfirmConvertLeg).toHaveBeenCalledWith('dleg1')
-    expect(sparkConfirmConvert).toHaveBeenCalled()
+    await ReactTestRenderer.act(async () => land())
+    await ReactTestRenderer.act(async () => {
+      await jest.advanceTimersByTimeAsync(2100)
+    })
+    expect(tree.root.findByType(ReceivedOverlay).props.amount).toMatchObject({ value: 10, unit: 'USDB' })
+  })
+
+  // The range reads at two places, the minimum up and the maximum down, while the chips spend what
+  // each one means: Min the figure on the line, which clears the real minimum, and Max the whole balance.
+  describe('the range line', () => {
+    beforeEach(() => {
+      wallet(7_911_441, 500_000)
+      jest.mocked(sparkConversionLimits).mockImplementation(async (fromId, toId) =>
+        fromId === USDB.identifier && toId === undefined ? { minFromBaseUnits: 816_327 } : {},
+      )
+    })
+    afterEach(() => {
+      jest.mocked(sparkConversionLimits).mockResolvedValue({})
+    })
+
+    test('reads the minimum rounded up and the balance rounded down, at two places', async () => {
+      const tree = await opened()
+      await sendUsdb(tree)
+      expect(textStrings(tree)).toContain('Between 0.82 and 7.91\u00a0USDB')
+    })
+
+    test.each([
+      ['Min', 'the minimum the line shows', 820_000n],
+      ['Max', 'the whole balance, not the figure on the line', 7_911_441n],
+    ])('%s spends %s', async (chip, _what, base) => {
+      const tree = await opened()
+      await sendUsdb(tree)
+      jest.mocked(sparkPrepareConvertBySpend).mockClear()
+      await pressBtn(tree, chip)
+      await settleQuote()
+      expect(jest.mocked(sparkPrepareConvertBySpend).mock.calls[0]?.[2]).toBe(base)
+    })
   })
 })
 
@@ -2449,6 +1615,7 @@ describe('a typed token amount is converted as typed', () => {
   ]
 
   beforeEach(() => {
+    mockAlsoConverts.add(EIGHTEEN.identifier)
     jest.mocked(sparkGetWalletInfo).mockResolvedValue({
       sync: 'synced',
       recoverableSat: 0,
@@ -2457,6 +1624,9 @@ describe('a typed token amount is converted as typed', () => {
     })
     jest.mocked(sparkPrepareConvert).mockResolvedValue(QUOTE)
     jest.mocked(sparkPrepareConvertBySpend).mockResolvedValue({ ...QUOTE, expectedBaseUnits: 1 })
+  })
+  afterEach(() => {
+    mockAlsoConverts.clear()
   })
 
   async function choose(tree: ReactTestRenderer.ReactTestRenderer, side: 0 | 1, id: string): Promise<void> {
@@ -2523,48 +1693,5 @@ describe('a typed token amount is converted as typed', () => {
     await pressBtn(tree, 'Convert')
 
     expect(textStrings(tree)).toContain(`${drawn} EIGHT`)
-  })
-
-  // The first leg's exact amount is sats, so the pair takes the second leg's for what arrives.
-  test('a pair draws what arrives from its second leg', async () => {
-    jest.mocked(sparkPrepareConvertBySpend).mockImplementation(async from =>
-      from === undefined
-        ? {
-            ...QUOTE,
-            spentBaseUnits: 797,
-            spentExact: 797n,
-            receivedBaseUnits: Number(EXACT),
-            receivedExact: EXACT,
-            expectedBaseUnits: Number(EXACT),
-          }
-        : {
-            ...QUOTE,
-            spentBaseUnits: 1_000_001,
-            spentExact: 1_000_001n,
-            receivedBaseUnits: 797,
-            receivedExact: 797n,
-            expectedBaseUnits: 797,
-          },
-    )
-    const tree = await render()
-    await flush()
-    await choose(tree, 0, USDB.identifier)
-    await choose(tree, 1, EIGHTEEN.identifier)
-    await enterSend(tree, '1.000001')
-    await settleQuote()
-    await pressBtn(tree, 'Convert')
-
-    expect(textStrings(tree)).toContain(`${drawn} EIGHT`)
-  })
-
-  test.each(CASES)('at %i places a pair spends exactly the figure typed on its first leg', async (_places, id, typed, base) => {
-    const tree = await render()
-    await flush()
-    await choose(tree, 0, id)
-    await choose(tree, 1, id === USDB.identifier ? EIGHTEEN.identifier : USDB.identifier)
-    await enterSend(tree, typed)
-    await settleQuote()
-
-    expect(jest.mocked(sparkPrepareConvertBySpend).mock.calls[0]?.slice(0, 3)).toEqual([id, undefined, base])
   })
 })

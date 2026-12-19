@@ -130,49 +130,34 @@ install with it off never converts unasked. No field reaches across installs, so
 prevent this. `stable.deviceOnly`, a line of its own under the switch, and `stable.confirmOnBody` say
 so in every language.
 
-## Converting one token into another (USDB to DePix)
+## Converting between bitcoin and USDB
 
-**Convert does not offer DePix today, on either side.** The provider behind the SDK's conversions lists no
-pair of DePix with bitcoin, so every quote would fail. `isConvertible` in `tokens.ts` holds the list,
-which Convert reads for its sides and Home for showing Convert in dollar mode. DePix is held, sent and
-received as before. Taking it off that list, once the provider has the pair, brings back all that
-follows, which the tests still run with DePix offered again.
+**Convert offers bitcoin and USDB, nothing else.** The SDK converts only between bitcoin and a token
+(`ConversionType` is `FromBitcoin` or `ToBitcoin`), and it refuses every token that its provider does not
+pair with bitcoin. `isConvertible` in `tokens.ts` is the list of what converts, so a token that a person
+adds, and DePix, stay off both sides without being named. Home reads the same list before it shows
+Convert in dollar mode. The others are held, sent and received as any other.
 
-The SDK converts only between bitcoin and a token (`ConversionType` is `FromBitcoin` or `ToBitcoin`),
-so Convert runs a pair of tokens as two legs through bitcoin, each a send to the wallet's own Spark
-address, as every conversion here is.
+One side is therefore always bitcoin, and a conversion is one send to the wallet's own Spark address.
 
-- **Quote.** The first leg spends the typed amount of the source token for bitcoin, and the second
-  spends what the first gives for the destination token, both through `sparkPrepareConvertBySpend`.
-  A token spent into sats is quoted by its exact input: with the token id and an amount in its base
-  units the SDK quotes the sats for that input and converts exactly it at confirm (`AmountIn`), the
-  shape Breez's own mainnet tests use. An exact output reaches the spend only to within one sat of
-  token, which Max would leave behind. Bitcoin spent into a token keeps the search for the
-  output that costs the spend. No exact output exists across two pools, so a pair typed on the
-  receive side spends the source's estimate of it, then once more scaled by how far the first quote
-  fell short. The review keeps its rows: what leaves is the first leg's input, what arrives is the
-  second leg's output, the rate reads in the destination token, and the one fee row is the cost of
-  both legs together, read against the spot rates of each peg.
-- **Confirm.** Confirm first asks the SDK whether the stable balance is on, since the screen's context
-  can lag it. The first leg runs through `sparkConfirmConvertLeg`, which returns the amount that
-  arrived; a conversion to the wallet's own address returns once the converted side has landed (SDK
-  0.26, read from its source). The second leg is quoted again on those sats rather than on the
-  review's estimate, and it runs only if it spends no more than arrived and lands within 2% of what
-  the review showed, since each leg allows 1% of slippage.
-- **A throw is read against the balance.** The SDK can raise its 30 second wait after a swap already
-  ran. A first leg that throws with the source balance lower stops in bitcoin; one that throws with
-  the balance untouched is an ordinary failure. An ordinary failure, thrown or answered as `failed`,
-  keeps the amounts, says "Could not convert" and quotes them again, so Convert is offered once more
-  on a fresh handle (the old one is spent). A second leg that throws after its sats left waits
-  for the destination token like a success. When the wallet cannot be read at all, the screen asks the
-  user to check the balance instead of saying where the value is.
-- **Stopping in bitcoin.** When the second leg cannot run, the value is bitcoin in the wallet and the
-  screen says so, instead of "Could not convert", which would read as if nothing had moved. The form
-  then offers bitcoin to the destination token, the leg that is left.
-- **A single leg into bitcoin asks too.** A token into bitcoin leaves the sats the mode sweeps, so it
-  runs only on the SDK's own off. The mode on is refused with the same message as a pair, and an
-  unknown mode fails as any confirm does, with nothing spent. Bitcoin into a token leaves nothing
-  loose and asks nothing.
+- **Quote.** A token spent into sats is quoted by its exact input: with the token id and an amount in its
+  base units the SDK quotes the sats for that input and converts exactly it at confirm (`AmountIn`), the
+  shape Breez's own mainnet tests use. An exact output reaches the spend only to within one sat of token,
+  which Max would leave behind. Bitcoin spent into a token has no exact input in the SDK, so it is a
+  search for the output that costs the spend. The receive side is the SDK's own exact output.
+- **Confirm.** An ordinary failure, thrown or answered as `failed`, keeps the amounts, says "Could not
+  convert" and quotes them again, so Convert is offered once more on a fresh handle (the old one is
+  spent). Cancel does nothing while a confirm runs.
+- **A conversion into bitcoin asks for the mode first.** The stable balance sweeps loose sats into USDB
+  once they pass its threshold, so USDB into bitcoin would find its sats gone after paying twice. It runs
+  only on the SDK's own off, asked at confirm, since the screen's context can lag it. On is refused with a
+  message that does not suggest turning the mode off, because that converts the whole balance, and an
+  unknown mode fails as any confirm does, with nothing spent. Bitcoin into USDB leaves nothing loose and
+  asks nothing.
+- **In dollar mode the form is bitcoin into USDB**, which the mode does by itself anyway, with no swap
+  and no choice of sides. A run of the loading effect that moves the sides drops what was typed and any
+  review, except while a confirm runs. Home shows Convert in dollar mode only while the wallet holds a
+  token other than USDB that Convert offers, and there is none today.
 - **The switch has one writer and one sheet.** `useStableSwitch` is the only caller of
   `sparkSetStableBalance`, and moves only with the SDK connected to the active wallet.
   `StableConfirmSheet` stands in front of both directions from the dollar screen and from Home, and
@@ -193,50 +178,12 @@ address, as every conversion here is.
   is on, for Lightning and LNURL. `sparkPrepareSend` and `sparkPrepareLnurlPay` take `dollarBalance`
   for it and answer in sats. The SDK sweeps the sats too only when the amount still equals the balance
   at prepare, so the review states what the SDK says arrives, not what the person pressed for.
-- **In dollar mode, only into dollars.** The stable balance converts loose sats into USDB once the
-  balance passes its threshold, and between the legs the sats are loose. A pair into USDB therefore
-  runs its first leg alone and lets the mode do the second: the second leg's quote only sizes the
-  review, which shows what arrives as an estimate, and is discarded at confirm. Any other pair would
-  find its sats gone into USDB after two spreads were paid, so Convert does not offer it. The screen
-  opens on a held token into USDB, the send side lists held tokens other than USDB, and the receive
-  side is USDB. With no token to turn into dollars (the mode turning on while the screen is open) the
-  form is bitcoin into USDB, which the mode does anyway. The context can lag the SDK, so confirm asks
-  the SDK: on with a pair into USDB takes the dollar path, on with any other pair is refused with a
-  message that does not suggest turning the mode off, because that converts the whole balance. A run
-  of the loading effect that moves the sides drops what was typed and any review, except while a
-  confirm runs, since the confirm's own leg can be what brings the context up to date. Home shows
-  Convert in dollar mode only while the wallet holds a token other than USDB that Convert offers, and a
-  pegged remainder under a cent, which is what a conversion leaves behind, does not count.
-- **What the dollar success shows.** The sweep lands tens of seconds after the first leg, so the
-  screen waits on the balances for up to a minute, from a read taken at confirm, since the sweep lands
-  30 to 50 seconds after the leg and the 28 second wait of other conversions mostly ended on the sats.
-  The mode sweeps every loose sat at once, at one price. A rise in USDB while this leg's sats are still
-  loose comes from elsewhere, a sweep of sats that were already loose or an incoming payment, and moves
-  the baseline. Once fewer sats remain than the leg brought, the rise from the baseline is the sweep
-  that took them, and this leg's part of it is its part of the sats swept, so sats that were waiting
-  and went in the same sweep are not counted. When the wait runs out first the success shows the sats
-  that arrived, which the Home line then counts as waiting to become dollars. After a first leg that
-  threw once the token had left, the leg's sats are unknown, so they count as gone once the sats are
-  back where they were at confirm, and the sats shown are read from the balance. When neither balance
-  moved the screen asks the user to check it. Cancel does nothing while a confirm runs.
-- **Minimum and range.** The range and the Min chip take the larger of the two legs' minimums, the
-  second leg's sats priced in the source token. This holds for every conversion: the range line reads
-  a token at two places, the minimum rounded up and the balance rounded down, with more places only
-  when two would put them out of order (`rangeBounds`), so the figure shown as the minimum always
-  passes and the maximum never promises more than is held. Min fills that rounded-up figure, up to a
-  cent above the real minimum, and Max fills the exact balance.
+- **Minimum and range.** The range line reads a token at two places, the minimum rounded up and the
+  balance rounded down, with more places only when two would put them out of order (`rangeBounds`), so
+  the figure shown as the minimum always passes and the maximum never promises more than is held. Min
+  fills that rounded-up figure, up to a cent above the real minimum, and Max fills the exact balance.
 - **A single choice is a fact.** In either mode, a side whose list holds nothing but the asset it
   shows is drawn without a chevron and opens no list, per the design system.
-
-Measured in the iOS simulator against mainnet, DePix into USDB with the dollar wallet on, three runs
-of 4 to 5 DePix each. The USDB that arrived matched the review to within 0.0003 USDB, apart from one
-run where the sweep also took a few sats already waiting and arrived at the review's figure plus
-exactly those sats. The success showed 43 seconds after confirm, and in the three runs the sweep
-landed within the same minute as the first leg.
-
-Measured with the exact input: Max, and a typed amount of two decimals, each left 0 DePix in the
-wallet, where the exact output had left between 0.00016 and 0.0044 DePix. With the minute's wait the
-success showed 48 seconds after confirm, past where the old wait would have shown sats.
 
 **Timing the wait needs healthy JS timers.** With screen freezing on, React 19 loops on the hidden
 screens, as the Traps in `AGENTS.md` explain, and every JS timer stands still while it does. In a dev
@@ -245,11 +192,6 @@ dollar wallet held the success up for 14 to 54 seconds, against none of 22 befor
 freezing off, none of 18 did in the dev build and none of 18 in the release build, where 4 of 21 had
 before. Why the visit matters was not measured. Before timing anything in this path, record a 500 ms
 interval and check that it fires on time.
-
-Measured in the iOS simulator against mainnet, with a wallet not in dollar mode: about 1.5 USDB
-became the DePix amount the review showed, with the bitcoin balance unchanged before
-and after, so the second leg spent the first leg's sats whole. Not measured: a failure between the
-legs, which a device cannot be made to produce on demand.
 
 ## USDB rewards
 
@@ -441,7 +383,7 @@ on that chain, both read from `conversionInfo` (`Orchestra`).
 - sending and invoicing in USDB, including the format of a Spark token invoice;
 - the real unit of the fee on a token send, read from the types rather than observed;
 - turning the stable balance on and off, and the whole-balance conversion the switch triggers (the
-  sweep of loose sats is measured, see the token conversion above);
+  sweep of loose sats is measured, landing 30 to 50 seconds after them);
 - whether `getCrossChainRoutes` answers without `crossChainConfig` having been used before, how long
   a cross-chain quote (`expiresAt`) really lasts, and whether its `amount` is in fact sats at the
   source;

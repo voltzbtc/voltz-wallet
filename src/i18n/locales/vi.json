@@ -777,7 +777,6 @@
     "feeApprox": "≈ {{pct}}%",
     "rate": "Tỷ giá",
     "rateSats": "1 {{ticker}} = {{amount}} sats",
-    "ratePair": "1 {{from}} = {{amount}} {{to}}",
     "tapToEnter": "Chạm để nhập số tiền",
     "feeInPrice": "Đã tính trong giá",
     "action": "Chuyển đổi",
@@ -797,7 +796,6 @@
     "noAsset": "Không tìm thấy tài sản nào.",
     "min": "Tối thiểu",
     "pairNeedsBitcoin": "Khi ví đô la đang bật, token chỉ có thể chuyển đổi sang đô la, vì phần bitcoin ở giữa sẽ lại chuyển thành đô la.",
-    "stoppedInBitcoin": "Quá trình chuyển đổi đã dừng giữa chừng. Giá trị đó đang ở dạng bitcoin trong ví của bạn.",
     "checkBalance": "Không xác định được quá trình chuyển đổi đã hoàn tất hay chưa. Kiểm tra số dư trước khi thử lại."
   },
   "deposits": {

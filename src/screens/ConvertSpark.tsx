@@ -8,7 +8,6 @@ import {
   sparkPrepareConvertBySpend,
   sparkConfirmConvert,
   sparkDiscardConvertQuote,
-  sparkConfirmConvertLeg,
   sparkConversionLimits,
   sparkGetStableBalance,
   sparkSubscribeToPayments,
@@ -33,17 +32,14 @@ import {
   estimateSparkConvert,
   effectiveConvertCostPct,
   formatCostPct,
-  formatPairRate,
   SPARK_BTC,
   type SparkConvertAsset,
-  type BtcRates,
   rangeBounds,
 } from '../wallet/sparkConvert'
 import { loadCatalog } from '../wallet/tokenPrefs'
-import { KNOWN_TOKENS, USDB, isConvertible } from '../wallet/tokens'
-import { SpendHeldByExit, classifyWalletError, walletErrorKey } from '../wallet/errors'
-import { waitForChange, type SettleWatch } from '../wallet/settleWatch'
-import { isBelowCent } from '../wallet/assets'
+import { KNOWN_TOKENS, isConvertible } from '../wallet/tokens'
+import { classifyWalletError, walletErrorKey } from '../wallet/errors'
+import { waitForChange } from '../wallet/settleWatch'
 import { withUnit, formatSats, parseConvertAmount } from '../wallet/amount'
 import { assetFiatValue, formatFiat, localizeAmount, type FiatCurrency } from '../wallet/fiat'
 import { resolveDisplayCurrency } from '../wallet/fiatDisplay'
@@ -71,109 +67,9 @@ import { makeStyles, useColors } from '../hooks/useTheme'
 
 type Side = 'send' | 'recv'
 
-// Between two tokens the SDK has no pool, so the quote is two legs through bitcoin and holds both
-// handles. `spentBaseUnits` is the first leg's input and `receivedBaseUnits` the second leg's output.
-// The pair is kept with the quote, since the screen's sides can change while a confirm is running.
-type ConvertQuote = SparkConvertQuote & {
-  secondHandle?: string
-  pair?: { from: SparkConvertAsset; to: SparkConvertAsset }
-}
-
-// Each leg allows 1% of slippage when it runs, so a second leg quoted further than that below the
-// review means the price moved since, and the value waits in bitcoin rather than landing short.
-const PAIR_REQUOTE_FLOOR = 0.98
-
-// The dollar wallet's sweep lands 30 to 50 seconds after the first leg as measured, later than the
-// default wait, which ended on the sats most of the time.
-const DOLLAR_SETTLE_WATCH: SettleWatch = { attempts: 30, delayMs: 2000 }
-
 // Sats keep their own grouping in every language, while a token takes the language's separators.
 function drawAmount(asset: SparkConvertAsset, amount: string): string {
   return isBtc(asset) ? formatSats(Number(amount)) : localizeAmount(amount)
-}
-
-function discardQuote(q: ConvertQuote): void {
-  sparkDiscardConvertQuote(q.handle)
-  if (q.secondHandle) {
-    sparkDiscardConvertQuote(q.secondHandle)
-  }
-}
-
-function secondLeg(to: SparkConvertAsset, sats: number, rates: BtcRates): Promise<SparkConvertQuote> {
-  return sparkPrepareConvertBySpend(
-    undefined,
-    tokenIdOf(to),
-    sats,
-    estimateSparkConvert(SPARK_BTC, to, sats, rates) ?? sats,
-  )
-}
-
-// The first leg spends the typed amount of the source token for bitcoin, and the second spends what the
-// first gives for the destination token. No exact output exists across two pools, so a typed receive
-// spends the source's estimate of it, then once more scaled by how far the first quote fell short. A
-// typed spend goes into the first leg as `exactSpend`, its base units as typed, and `spend` prices it.
-async function preparePair(
-  from: SparkConvertAsset,
-  to: SparkConvertAsset,
-  spend: number | null,
-  rates: BtcRates,
-  target?: number,
-  exactSpend?: bigint,
-): Promise<ConvertQuote> {
-  if (spend === null || spend <= 0) {
-    throw new Error('pair not priceable')
-  }
-  const q = await pairOnce(from, to, spend, rates, exactSpend)
-  if (target === undefined || q.receivedBaseUnits <= 0 || q.receivedBaseUnits >= target) {
-    return q
-  }
-  discardQuote(q)
-  return pairOnce(from, to, Math.ceil((spend * target) / q.receivedBaseUnits), rates)
-}
-
-async function pairOnce(
-  from: SparkConvertAsset,
-  to: SparkConvertAsset,
-  spend: number,
-  rates: BtcRates,
-  exactSpend?: bigint,
-): Promise<ConvertQuote> {
-  const first = await sparkPrepareConvertBySpend(
-    tokenIdOf(from),
-    undefined,
-    exactSpend ?? spend,
-    estimateSparkConvert(from, SPARK_BTC, spend, rates) ?? spend,
-  )
-  const second = await secondLeg(to, first.receivedBaseUnits, rates).catch(cause => {
-    sparkDiscardConvertQuote(first.handle)
-    throw cause
-  })
-  // What the first leg gives past its floor reaches the second leg as well.
-  const lift = first.expectedBaseUnits ? first.expectedBaseUnits / first.receivedBaseUnits : 1
-  return {
-    ...first,
-    receivedBaseUnits: second.receivedBaseUnits,
-    receivedExact: second.receivedExact,
-    expectedBaseUnits: Math.round((second.expectedBaseUnits ?? second.receivedBaseUnits) * lift),
-    secondHandle: second.handle,
-    pair: { from, to },
-  }
-}
-
-// A pair's minimum is the larger of its two legs', the second's sats priced in the source token.
-function pairLimits(
-  first: SparkConvertLimits,
-  second: SparkConvertLimits,
-  from: SparkConvertAsset,
-  rates: BtcRates,
-): SparkConvertLimits {
-  const secondInSource =
-    second.minFromBaseUnits === undefined
-      ? null
-      : estimateSparkConvert(SPARK_BTC, from, second.minFromBaseUnits, rates)
-  const mins = [first.minFromBaseUnits, secondInSource === null ? undefined : Math.ceil(secondInSource)]
-  const known = mins.filter((m): m is number => m !== undefined)
-  return { ...first, minFromBaseUnits: known.length > 0 ? Math.max(...known) : undefined }
 }
 
 const isBtc = (a: SparkConvertAsset): boolean => a.id === SPARK_BTC.id
@@ -185,7 +81,6 @@ function rateCoins(currency: string): string[] {
 }
 
 // Swaps BTC <-> a Spark token through the Flashnet AMM, executed as a send to the wallet's own address.
-// Two tokens swap through bitcoin, in two legs.
 export function ConvertSpark(): React.JSX.Element {
   const styles = useStyles()
   const { t, i18n } = useTranslation()
@@ -208,24 +103,16 @@ export function ConvertSpark(): React.JSX.Element {
   const [send, setSend] = useState('')
   const [recv, setRecv] = useState('')
   const [edited, setEdited] = useState<Side>('recv')
-  const [quote, setQuote] = useState<ConvertQuote | null>(null)
+  const [quote, setQuote] = useState<SparkConvertQuote | null>(null)
   const [quoting, setQuoting] = useState(false)
   // Kept apart from the quote so a ready quote fills the cards without popping the sheet.
   const [reviewing, setReviewing] = useState(false)
   const [result, setResult] = useState<SparkSendStatus | null>(null)
-  // What the success shows when it is not the quote's output, as in dollar mode, where it is the USDB
-  // that arrived or the sats still waiting to turn into dollars.
-  const [landed, setLanded] = useState<{ asset: SparkConvertAsset; baseUnits: number } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [picking, setPicking] = useState<Side | null>(null)
   const [editing, setEditing] = useState<Side | null>(null)
   const [limits, setLimits] = useState<SparkConvertLimits | null>(null)
-  const tokenPair = !isBtc(from) && !isBtc(to)
-  // The dollar wallet converts loose sats into USDB, and between the two legs the sats are loose. So in
-  // dollar mode a token becomes dollars by its first leg alone, the mode running the second, and the
-  // pickers offer only that pair, since any other would find its sats gone into USDB.
-  const toDollar = tokenPair && stableOn && to.id === USDB.identifier
   // Bumped on each edit, so a slower in-flight quote can check it and drop its stale result.
   const quoteRun = useRef(0)
   const sidesChosen = useRef(false)
@@ -283,44 +170,26 @@ export function ConvertSpark(): React.JSX.Element {
       }
       setCurrency(priced.shown)
       setRates(priced.rate)
-      const list = sparkConvertAssets(tokens.tokens, catalog).filter(a => isConvertible(a.id))
+      const list = sparkConvertAssets(tokens.tokens, catalog).filter(a => isBtc(a) || isConvertible(a.id))
       setAssets(list)
       setSidesRead(true)
       // The context catching up is a later run, and the confirm's own leg can be what moves it.
       if (confirming.current) {
         return
       }
-      // Dollar mode opens on a held token turning into USDB, the one conversion the mode allows. A
-      // pegged remainder under a cent is what a conversion leaves behind, below any minimum.
-      const usdb = list.find(a => a.id === USDB.identifier)
-      const held = list.find(a => {
-        const base = tokens.balances[a.id] ?? 0
-        return (
-          !isBtc(a) &&
-          a.id !== USDB.identifier &&
-          base > 0 &&
-          !(a.fiatId !== undefined && isBelowCent(base, a.decimals))
-        )
-      })
-      const movesSend = stableOn && usdb !== undefined && held !== undefined
-      if (movesSend) {
-        setFrom(held)
-        setTo(usdb)
-      } else {
-        // With no token to turn into dollars, the form is bitcoin into dollars, which the mode does anyway.
-        if (stableOn) {
-          setFrom(SPARK_BTC)
-        }
-        setTo(list.find(a => !isBtc(a)) ?? SPARK_BTC)
+      // The dollar wallet turns loose sats into dollars by itself, so its form goes that one way.
+      if (stableOn) {
+        setFrom(SPARK_BTC)
       }
-      // A run that moves the send side, or any later run, changes the sides under whatever was typed or
-      // is under review, so both go. A first run in the mode off only settles the receive side.
-      if (sidesChosen.current || movesSend) {
+      setTo(list.find(a => !isBtc(a)) ?? SPARK_BTC)
+      // A later run changes the sides under whatever was typed or is under review, so both go. The
+      // first run only settles the receive side.
+      if (sidesChosen.current) {
         quoteRun.current += 1
         setReviewing(false)
         setQuote(prev => {
           if (prev) {
-            discardQuote(prev)
+            sparkDiscardConvertQuote(prev.handle)
           }
           return null
         })
@@ -337,17 +206,13 @@ export function ConvertSpark(): React.JSX.Element {
   // Best-effort, so missing limits just hide the Min chip and the range hint.
   useEffect(() => {
     let active = true
-    const load = tokenPair
-      ? Promise.all([
-          sparkConversionLimits(tokenIdOf(from), undefined),
-          sparkConversionLimits(undefined, tokenIdOf(to)),
-        ]).then(([first, second]) => pairLimits(first, second, from, rates))
-      : sparkConversionLimits(tokenIdOf(from), tokenIdOf(to))
-    load.then(l => active && setLimits(l)).catch(() => active && setLimits(null))
+    sparkConversionLimits(tokenIdOf(from), tokenIdOf(to))
+      .then(l => active && setLimits(l))
+      .catch(() => active && setLimits(null))
     return () => {
       active = false
     }
-  }, [from, to, tokenPair, rates])
+  }, [from, to])
 
   // The SDK converts BTC <-> token only, so both sides on one asset would quote a nonsensical ~100% cost.
   useEffect(() => {
@@ -376,22 +241,20 @@ export function ConvertSpark(): React.JSX.Element {
   // A quote still in flight belongs to the amounts and sides being left, so it is dropped when it lands.
   function reset() {
     quoteRun.current += 1
-    setLanded(null)
     setQuoting(false)
     setReviewing(false)
     setResult(null)
     setError(null)
     setQuote(prev => {
       if (prev) {
-        discardQuote(prev)
+        sparkDiscardConvertQuote(prev.handle)
       }
       return null
     })
   }
 
   // The send side honors an exact spend through the send-driven search, the receive side takes the SDK's
-  // native exact-out path, and a pair of tokens runs both legs through preparePair. A retry after a failed
-  // confirm passes clearError false to keep that error up.
+  // native exact-out path. A retry after a failed confirm passes clearError false to keep that error up.
   const prepareQuote = useCallback(
     async (clearError = true) => {
       const editedAsset = edited === 'send' ? from : to
@@ -413,7 +276,7 @@ export function ConvertSpark(): React.JSX.Element {
         setQuoting(false)
         setQuote(prev => {
           if (prev) {
-            discardQuote(prev)
+            sparkDiscardConvertQuote(prev.handle)
           }
           return null
         })
@@ -422,16 +285,7 @@ export function ConvertSpark(): React.JSX.Element {
       const run = ++quoteRun.current
       setQuoting(true)
       try {
-        const q: ConvertQuote = tokenPair
-          ? await preparePair(
-              from,
-              to,
-              edited === 'send' ? editedBase : estimateSparkConvert(to, from, editedBase, rates),
-              rates,
-              edited === 'send' ? undefined : editedBase,
-              edited === 'send' && typeof typed === 'bigint' ? typed : undefined,
-            )
-          : edited === 'send'
+        const q = edited === 'send'
           ? await sparkPrepareConvertBySpend(
               tokenIdOf(from),
               tokenIdOf(to),
@@ -442,7 +296,7 @@ export function ConvertSpark(): React.JSX.Element {
             )
           : await sparkPrepareConvert(tokenIdOf(from), tokenIdOf(to), typed)
         if (run !== quoteRun.current) {
-          discardQuote(q)
+          sparkDiscardConvertQuote(q.handle)
           return
         }
         if (clearError) {
@@ -450,7 +304,7 @@ export function ConvertSpark(): React.JSX.Element {
         }
         setQuote(prev => {
           if (prev && prev.handle !== q.handle) {
-            discardQuote(prev)
+            sparkDiscardConvertQuote(prev.handle)
           }
           return q
         })
@@ -466,7 +320,7 @@ export function ConvertSpark(): React.JSX.Element {
         }
       }
     },
-    [send, recv, edited, from, to, rates, t, tokenPair],
+    [send, recv, edited, from, to, rates, t],
   )
 
   useEffect(() => {
@@ -543,8 +397,6 @@ export function ConvertSpark(): React.JSX.Element {
           })
       : null
 
-  // The other side stays unless it is the asset just picked, in which case it moves to bitcoin, or to the
-  // first token when bitcoin is what was picked. Two different tokens convert through bitcoin.
   // The amounts belong to the conversion that ran, so the next one starts from an empty form.
   function finish() {
     reset()
@@ -552,14 +404,12 @@ export function ConvertSpark(): React.JSX.Element {
     setRecv('')
   }
 
-  function firstToken(): SparkConvertAsset {
-    return assets.find(a => !isBtc(a)) ?? SPARK_BTC
-  }
+  // One side is always bitcoin, the only asset the SDK converts a token into or out of.
   function otherSide(prev: SparkConvertAsset, picked: SparkConvertAsset): SparkConvertAsset {
-    if (prev.id !== picked.id) {
-      return prev
+    if (!isBtc(picked)) {
+      return SPARK_BTC
     }
-    return isBtc(picked) ? firstToken() : SPARK_BTC
+    return isBtc(prev) ? assets.find(a => !isBtc(a)) ?? SPARK_BTC : prev
   }
   function choose(side: Side, asset: SparkConvertAsset) {
     if (side === 'send') {
@@ -625,128 +475,17 @@ export function ConvertSpark(): React.JSX.Element {
     setReviewing(true)
   }
 
-  // Reads the wallet without refreshBalances' fallback, so a failed read is unknown rather than zero.
-  async function readBalances(): Promise<Record<string, number> | null> {
-    try {
-      const { balanceSat, tokens, sync } = await sparkGetWalletInfo()
-      const map: Record<string, number> = { [SPARK_BTC.id]: balanceSat }
-      for (const tk of tokens) {
-        map[tk.identifier] = tk.balanceBaseUnits
-      }
-      setBalances(map)
-      setBalancesSync(sync)
-      return map
-    } catch {
-      return null
-    }
-  }
-
   function stop(message: string) {
     setError(message)
     setReviewing(false)
     setQuote(null)
   }
 
-  // The value is bitcoin now, so the form offers the leg that is left instead of the one that ran.
-  function stopInBitcoin(pairTo: SparkConvertAsset) {
-    stop(t('convert.stoppedInBitcoin'))
-    setFrom(SPARK_BTC)
-    setTo(pairTo)
-    setSend('')
-    setRecv('')
-    setEdited('send')
-  }
-
-  // In dollar mode the wallet turns loose sats into USDB by itself, so only the first leg runs and the
-  // second is the mode's. The success shows what landed, the USDB once it arrives, or the sats still
-  // waiting to turn into dollars when the wait runs out first. It sets the result itself, so it
-  // returns null unless the first leg failed.
-  async function confirmToDollar(
-    q: ConvertQuote,
-    pairFrom: SparkConvertAsset,
-  ): Promise<SparkSendStatus | null> {
-    if (q.secondHandle) {
-      sparkDiscardConvertQuote(q.secondHandle)
-    }
-    // Read now rather than from the screen, which can predate a sweep that has landed since.
-    const base = (await readBalances()) ?? balances
-    const usdbBefore = base[USDB.identifier] ?? 0
-    const satsBefore = base[SPARK_BTC.id] ?? 0
-    const sourceBefore = base[pairFrom.id] ?? 0
-    // Null when the leg threw after the swap ran, which leaves the balance to say what arrived.
-    let arrivedSats: number | null
-    try {
-      const first = await sparkConfirmConvertLeg(q.handle)
-      if (first.status === 'failed') {
-        return 'failed'
-      }
-      arrivedSats = first.receivedBaseUnits
-    } catch (cause) {
-      // Refused before the SDK was called, so the source is whole and the balance has nothing to say.
-      if (cause instanceof SpendHeldByExit) {
-        throw cause
-      }
-      const after = await readBalances()
-      if (after === null) {
-        stop(t('convert.checkBalance'))
-        return null
-      }
-      if ((after[pairFrom.id] ?? 0) >= sourceBefore) {
-        throw cause
-      }
-      arrivedSats = null
-    }
-    // The mode sweeps every loose sat at once, at one price. Dollars that rise while this leg's sats are
-    // still loose come from elsewhere and move the baseline. Once fewer sats remain than the leg brought,
-    // the rise from the baseline is the sweep that took them, and this leg's part of it is its part of
-    // the sats swept, since sats already waiting go in the same sweep.
-    let last: Record<string, number> | null = null
-    let baseline = usdbBefore
-    let satsPrev = satsBefore + (arrivedSats ?? 0)
-    let credited = 0
-    await waitForChange(
-      async () => {
-        const now = await readBalances()
-        if (now === null) {
-          return credited
-        }
-        last = now
-        const usdb = now[USDB.identifier] ?? 0
-        const satsNow = now[SPARK_BTC.id] ?? 0
-        const gone = arrivedSats === null ? satsNow <= satsBefore : satsNow < arrivedSats
-        if (!gone) {
-          baseline = Math.max(baseline, usdb)
-          satsPrev = satsNow
-        } else if (usdb > baseline) {
-          const swept = satsPrev - satsNow
-          const part = arrivedSats !== null && swept > arrivedSats ? arrivedSats / swept : 1
-          credited = Math.round((usdb - baseline) * part)
-        }
-        return credited
-      },
-      0,
-      ms => new Promise(resolve => setTimeout(resolve, ms)),
-      DOLLAR_SETTLE_WATCH,
-    )
-    const sats = arrivedSats ?? Math.max(0, (last?.[SPARK_BTC.id] ?? satsBefore) - satsBefore)
-    if (credited > 0) {
-      setLanded({ asset: q.pair?.to ?? to, baseUnits: credited })
-    } else if (sats > 0) {
-      setLanded({ asset: SPARK_BTC, baseUnits: sats })
-    } else {
-      stop(t('convert.checkBalance'))
-      return null
-    }
-    setReviewing(false)
-    setResult('complete')
-    return null
-  }
-
   // The context can lag the SDK, which is the one that sweeps loose sats back into USDB, so a leg that
   // leaves sats runs only on the SDK's own off. An unknown mode fails as any confirm does, with nothing
   // spent. Null tells confirm the screen has already said why.
-  function refuseLooseSats(q: ConvertQuote, stable: boolean | null): null {
-    discardQuote(q)
+  function refuseLooseSats(q: SparkConvertQuote, stable: boolean | null): null {
+    sparkDiscardConvertQuote(q.handle)
     if (stable === null) {
       throw new Error('stable balance unknown')
     }
@@ -755,7 +494,7 @@ export function ConvertSpark(): React.JSX.Element {
   }
 
   // Only a leg into bitcoin asks. Sats going out into a token leave nothing loose for the mode to take.
-  async function confirmSingle(q: ConvertQuote): Promise<SparkSendStatus | null> {
+  async function confirmSingle(q: SparkConvertQuote): Promise<SparkSendStatus | null> {
     if (isBtc(to)) {
       const stable = await sparkGetStableBalance().catch(() => null)
       if (stable !== false) {
@@ -763,92 +502,6 @@ export function ConvertSpark(): React.JSX.Element {
       }
     }
     return sparkConfirmConvert(q.handle)
-  }
-
-  // The SDK can raise its wait for the converted side after the swap already ran, so a throw is read
-  // against the balance before the screen says where the value is. The second leg was sized on an
-  // estimate of the first, so it is quoted again on the sats that arrived, and checked against them
-  // and against the review. Null tells confirm there is nothing more to wait for.
-  async function confirmPair(q: ConvertQuote): Promise<SparkSendStatus | null> {
-    const pairFrom = q.pair?.from ?? from
-    const pairTo = q.pair?.to ?? to
-    const stable = await sparkGetStableBalance().catch(() => null)
-    if (stable === true && pairTo.id === USDB.identifier) {
-      return confirmToDollar(q, pairFrom)
-    }
-    if (stable !== false) {
-      return refuseLooseSats(q, stable)
-    }
-    const sourceBefore = balances[pairFrom.id] ?? 0
-    let first: { status: SparkSendStatus; receivedBaseUnits: number }
-    try {
-      first = await sparkConfirmConvertLeg(q.handle)
-    } catch (cause) {
-      if (q.secondHandle) {
-        sparkDiscardConvertQuote(q.secondHandle)
-      }
-      if (cause instanceof SpendHeldByExit) {
-        throw cause
-      }
-      const after = await readBalances()
-      if (after === null) {
-        stop(t('convert.checkBalance'))
-        return null
-      }
-      if ((after[pairFrom.id] ?? 0) < sourceBefore) {
-        stopInBitcoin(pairTo)
-        return null
-      }
-      throw cause
-    }
-    if (q.secondHandle) {
-      sparkDiscardConvertQuote(q.secondHandle)
-    }
-    if (first.status === 'failed') {
-      return 'failed'
-    }
-    let second: SparkConvertQuote
-    try {
-      second = await secondLeg(pairTo, first.receivedBaseUnits, rates)
-    } catch {
-      stopInBitcoin(pairTo)
-      return null
-    }
-    if (
-      second.spentBaseUnits > first.receivedBaseUnits ||
-      second.receivedBaseUnits < q.receivedBaseUnits * PAIR_REQUOTE_FLOOR
-    ) {
-      sparkDiscardConvertQuote(second.handle)
-      stopInBitcoin(pairTo)
-      return null
-    }
-    const satsBefore = (await readBalances())?.[SPARK_BTC.id]
-    setQuote({
-      ...q,
-      receivedBaseUnits: second.receivedBaseUnits,
-      receivedExact: second.receivedExact,
-      expectedBaseUnits: second.expectedBaseUnits,
-    })
-    try {
-      const status = await sparkConfirmConvert(second.handle)
-      if (status === 'failed') {
-        stopInBitcoin(pairTo)
-        return null
-      }
-      return status
-    } catch {
-      const after = await readBalances()
-      if (after === null || satsBefore === undefined) {
-        stop(t('convert.checkBalance'))
-        return null
-      }
-      // The sats left for the pool, so the destination token is on its way.
-      if ((after[SPARK_BTC.id] ?? 0) < satsBefore) {
-        return 'pending'
-      }
-      stopInBitcoin(pairTo)
-      return null
-    }
   }
 
   async function confirm() {
@@ -861,7 +514,7 @@ export function ConvertSpark(): React.JSX.Element {
     try {
       // What the destination held before the swap, so the wait below can tell arrival from silence.
       const before = balances[to.id] ?? 0
-      const status = quote.secondHandle ? await confirmPair(quote) : await confirmSingle(quote)
+      const status = await confirmSingle(quote)
       if (status === null) {
         return
       }
@@ -932,15 +585,15 @@ export function ConvertSpark(): React.JSX.Element {
   }
 
   if (result === 'complete' || result === 'pending') {
-    const shown = landed ?? { asset: to, baseUnits: quote?.receivedBaseUnits ?? 0 }
+    const received = quote?.receivedBaseUnits ?? 0
     return (
       <ReceivedOverlay
         visible
         // A token counts in its natural unit trimmed to 2 decimals, since base units churn the low digits.
         amount={{
-          value: isBtc(shown.asset) ? shown.baseUnits : shown.baseUnits / 10 ** shown.asset.decimals,
-          unit: shown.asset.ticker,
-          format: isBtc(shown.asset)
+          value: isBtc(to) ? received : received / 10 ** to.decimals,
+          unit: to.ticker,
+          format: isBtc(to)
             ? formatSats
             : (n: number) => localizeAmount(fromBaseUnits(Math.round(n * 100), 2)),
         }}
@@ -959,10 +612,9 @@ export function ConvertSpark(): React.JSX.Element {
   function pickerTitle(a: SparkConvertAsset): { ticker: string; name: string } {
     return isBtc(a) ? { ticker: a.name, name: '' } : { ticker: a.ticker, name: a.name }
   }
-  const sendChoices = assets.filter(
-    a => (balances[a.id] ?? 0) > 0 && (!stableOn || (!isBtc(a) && a.id !== USDB.identifier)),
-  )
-  const recvChoices = assets.filter(a => a.id !== from.id && (!stableOn || a.id === USDB.identifier))
+  // The dollar wallet's form has one direction, so it offers no other source.
+  const sendChoices = stableOn ? [] : assets.filter(a => (balances[a.id] ?? 0) > 0)
+  const recvChoices = assets.filter(a => a.id !== from.id)
   // A side whose list holds nothing but what it already shows is a fact, not a picker.
   const canPick = (choices: SparkConvertAsset[], current: SparkConvertAsset) =>
     choices.some(a => a.id !== current.id)
@@ -992,28 +644,13 @@ export function ConvertSpark(): React.JSX.Element {
     ? quotedFigure(quote.receivedBaseUnits, quote.receivedExact, to.decimals)
     : ''
   const spent = quote ? withUnit(drawAmount(from, spentFigure), from.ticker) : ''
-  const receivedAmount = quote ? withUnit(drawAmount(to, receivedFigure), to.ticker) : ''
-  // In dollar mode the second leg is the mode's own conversion, so what arrives is an estimate.
-  const received = toDollar ? t('send.approxAmount', { amount: receivedAmount }) : receivedAmount
-  // Sats per one token for a bitcoin swap, so the executed rate reads the same in both directions, and
-  // the destination token per source token for a pair.
+  const received = quote ? withUnit(drawAmount(to, receivedFigure), to.ticker) : ''
+  // Sats per one token, so the executed rate reads the same in both directions.
   const tokenAsset = isBtc(from) ? to : from
   const btcBase = quote ? (isBtc(from) ? quote.spentBaseUnits : quote.receivedBaseUnits) : 0
   const tokenBase = quote ? (isBtc(from) ? quote.receivedBaseUnits : quote.spentBaseUnits) : 0
   const rateLabel =
-    quote && tokenPair && quote.spentBaseUnits > 0
-      ? t('convert.ratePair', {
-          from: from.ticker,
-          to: to.ticker,
-          amount: localizeAmount(
-            formatPairRate(
-              quote.receivedBaseUnits /
-                10 ** to.decimals /
-                (quote.spentBaseUnits / 10 ** from.decimals),
-            ),
-          ),
-        })
-      : quote && tokenBase > 0
+    quote && tokenBase > 0
       ? t('convert.rateSats', {
           ticker: tokenAsset.ticker,
           amount: formatSats(Math.round((btcBase * 10 ** tokenAsset.decimals) / tokenBase)),
@@ -1082,7 +719,7 @@ export function ConvertSpark(): React.JSX.Element {
       <AmountField
         asset={from}
         value={sendDisplay}
-        editable={!spendUnpriced && (priceable || edited === 'send' || tokenPair)}
+        editable={!spendUnpriced && (priceable || edited === 'send')}
         fiat={fieldFiat(sendDisplay, from)}
         note={spendUnpriced ? t('convert.rateUnavailable') : undefined}
         onPickAsset={canPick(sendChoices, from) ? () => setPicking('send') : undefined}
@@ -1112,8 +749,7 @@ export function ConvertSpark(): React.JSX.Element {
         <AmountField
           asset={to}
           value={recvDisplay}
-          // A typed receive on a pair is spent through its estimate, which needs a rate.
-          editable={!(tokenPair && !priceable)}
+          editable
           fiat={fieldFiat(recvDisplay, to)}
           note={!priceable ? t('convert.rateUnavailable') : undefined}
           onPickAsset={canPick(recvChoices, to) ? () => setPicking('recv') : undefined}

@@ -6019,9 +6019,7 @@ export type SparkConvertQuote = {
   spentBaseUnits: number
   /** What arrives, in base units of the destination asset. */
   receivedBaseUnits: number
-  /** The two figures above as the SDK gave them, since a double drops a token's digits past
-   *  about 15. A figure is drawn from these only while it still equals its Number, so a pair that
-   *  replaces one leg's figure never draws the other leg's. */
+  /** The two figures above as the SDK gave them, since a double drops a token's digits past about 15. */
   spentExact?: bigint
   receivedExact?: bigint
   /** What the pool is expected to give when `receivedBaseUnits` is the floor of an exact input. */

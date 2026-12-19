@@ -777,7 +777,6 @@
     "feeApprox": "≈ {{pct}}%",
     "rate": "レート",
     "rateSats": "1 {{ticker}} = {{amount}} sats",
-    "ratePair": "1 {{from}} = {{amount}} {{to}}",
     "tapToEnter": "タップして金額を入力",
     "feeInPrice": "価格に含まれています",
     "action": "変換",
@@ -797,7 +796,6 @@
     "noAsset": "資産が見つかりません。",
     "min": "最小",
     "pairNeedsBitcoin": "ドルウォレットがオンの間は、トークンはドルにしか変換できません。途中のビットコインがドルに戻ってしまうためです。",
-    "stoppedInBitcoin": "変換が途中で止まりました。その分はビットコインとしてウォレットにあります。",
     "checkBalance": "変換が完了したかどうか確認できませんでした。もう一度試す前に残高を確認してください。"
   },
   "deposits": {
