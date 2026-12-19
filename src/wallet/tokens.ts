@@ -40,12 +40,13 @@ export const KNOWN_TOKENS: SparkKnownToken[] = [USDB, DEPIX]
 // international; it is one tap away in the suggestions and lists itself once held or added.
 export const DEFAULT_TOKENS: SparkKnownToken[] = [USDB]
 
-// Tokens Convert offers on neither side, since the provider the SDK converts through has no pair of them
-// with bitcoin and every quote would fail. They are held, sent and received as any other.
-const WITHOUT_CONVERSION: readonly string[] = [DEPIX.identifier]
+// The tokens Convert offers against bitcoin. A list of what converts and not of what does not, since a
+// person can add any token and the SDK refuses every other one at the quote. The rest are held, sent and
+// received as usual.
+const WITH_CONVERSION: readonly string[] = [USDB.identifier]
 
-export function isConvertible(assetId: string): boolean {
-  return !WITHOUT_CONVERSION.includes(assetId)
+export function isConvertible(tokenId: string): boolean {
+  return WITH_CONVERSION.includes(tokenId)
 }
 
 export function knownToken(identifier: string): SparkKnownToken | undefined {

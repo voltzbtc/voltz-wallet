@@ -95,14 +95,8 @@ describe('fromBaseUnits', () => {
 describe('quotedFigure', () => {
   const exact = 1_000_000_000_000_000_001n
 
-  it('draws the exact amount while it is still the figure', () => {
+  it('draws the exact amount when there is one', () => {
     expect(quotedFigure(Number(exact), exact, 18)).toBe('1.000000000000000001')
-  })
-
-  // A pair puts the second leg's figure over the first leg's, and the first leg's exact amount must
-  // never be drawn as the second's.
-  it('falls back to the figure when the exact amount is another one', () => {
-    expect(quotedFigure(2_500_000, 797n, 6)).toBe('2.5')
   })
 
   it('draws the figure when there is no exact amount', () => {

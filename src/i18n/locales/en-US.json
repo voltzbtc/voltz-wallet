@@ -792,7 +792,6 @@
     "fee": "Fee",
     "rate": "Rate",
     "rateSats": "1 {{ticker}} = {{amount}} sats",
-    "ratePair": "1 {{from}} = {{amount}} {{to}}",
     "tapToEnter": "Tap to enter an amount",
     "review": "Review",
     "feeApprox": "≈ {{pct}}%",
@@ -814,7 +813,6 @@
     "noAsset": "No asset found.",
     "min": "Min",
     "pairNeedsBitcoin": "With the dollar wallet on, a token can only be converted into dollars, because the bitcoin in between would turn back into dollars.",
-    "stoppedInBitcoin": "The conversion stopped halfway. The value is in bitcoin in your wallet.",
     "checkBalance": "Could not confirm whether the conversion went through. Check your balance before trying again."
   },
   "deposits": {

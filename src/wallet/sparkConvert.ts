@@ -131,13 +131,10 @@ export function fromBaseUnits(base: number, decimals: number, maxFraction = deci
   return s.replace(/\.?0+$/, '')
 }
 
-// A quoted figure from the SDK's exact amount while that still is the figure, since a double drops
-// a token's digits past about 15. A pair replaces a leg's figure, and the guard keeps the other
-// leg's exact amount from being drawn in its place.
+// A quoted figure from the SDK's exact amount when there is one, since a double drops a token's digits
+// past about 15.
 export function quotedFigure(base: number, exact: bigint | undefined, decimals: number): string {
-  return exact !== undefined && Number(exact) === base
-    ? formatBaseUnitsExact(exact, decimals)
-    : fromBaseUnits(base, decimals)
+  return exact !== undefined ? formatBaseUnitsExact(exact, decimals) : fromBaseUnits(base, decimals)
 }
 
 // The BTC price in each fiat code, the shape sparkGetFiatRates returns.
@@ -156,19 +153,6 @@ export function estimateSparkConvert(
     return null
   }
   return fromBtc(to, btc, rates)
-}
-
-// One unit of a token in another. Two places when it buys at least one, and otherwise enough places for
-// two digits past the first significant one, so a small rate never reads 0.00.
-export function formatPairRate(rate: number): string {
-  if (!(rate > 0) || !Number.isFinite(rate)) {
-    return '0'
-  }
-  if (rate >= 1) {
-    return rate.toFixed(2)
-  }
-  const places = Math.min(8, Math.ceil(-Math.log10(rate)) + 2)
-  return rate.toFixed(places).replace(/0+$/, '').replace(/\.$/, '')
 }
 
 // The allowed range at the fewest places from two that keep it in order: the minimum rounded up, so the
@@ -193,8 +177,9 @@ export function rangeBounds(
   return { minBase, maxBase, min: draw(minBase, decimals), max: draw(maxBase, decimals) }
 }
 
-// The Flashnet AMM reports a zero fee and no spread field, so the real cost is derived from the two
-// amounts against spot, and clamped at zero because that proxy can read a fair swap as negative.
+// The provider's fee and its spread are both inside the price, and the SDK reports only the fee, so the
+// cost is derived from the two amounts against spot. Clamped at zero, since the spot rate comes from
+// another source and can read a fair price as negative.
 export function effectiveConvertCostPct(
   from: SparkConvertAsset,
   to: SparkConvertAsset,

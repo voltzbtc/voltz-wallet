@@ -59,6 +59,7 @@ import {
   sparkConfirmConvert,
   sparkConfirmConvertLeg,
   sparkConversionLimits,
+  sparkConversionsInFlight,
   sparkListHistory,
   sparkListReceiveRoutes,
   sparkReceiveStable,
@@ -764,14 +765,133 @@ describe('sparkPrepareConvertBySpend', () => {
     expect(quote.spentBaseUnits).toBeLessThanOrEqual(100_000)
   })
 
-  test('does not overspend when the closest whole output overshoots the target (Flashnet stall)', async () => {
-    // With each output unit costing 809 source base units, no integer output spends exactly 645_259.
-    // The proportional step rounds the over-budget output back to itself and stalls, overspending.
-    armLinearAmm(809)
-    const quote = await sparkPrepareConvertBySpend(undefined, 'usdt', 645_259, 800)
-    expect(quote.spentBaseUnits).toBeLessThanOrEqual(645_259)
-    expect(quote.spentBaseUnits).toBe(644_773)
-    expect(quote.receivedBaseUnits).toBe(797)
+  // The provider's price as the SDK's own tests fake it: a fee of 0.1% with a cent at least, 0.1% more,
+  // whole cents delivered, and an input sized so the output survives a 1% move.
+  function armCentPrice(usdPerBtc: number): { prepares: () => number } {
+    const CENT = 10_000
+    const net = (sats: number) => {
+      const gross = Math.floor((sats * usdPerBtc) / 100)
+      return gross - Math.max(Math.floor(gross / 1000), CENT) - Math.floor(gross / 1000)
+    }
+    sdk.receivePayment.mockResolvedValue({ paymentRequest: 'sp1self', fee: 0n })
+    sdk.prepareSendPayment.mockReset()
+    sdk.prepareSendPayment.mockImplementation(async (req: { amount: bigint }) => {
+      const asked = Number(req.amount)
+      expect(asked % CENT).toBe(0)
+      const target = Math.ceil((asked * 10_000) / 9_900)
+      let sats = Math.ceil((target * 100) / usdPerBtc)
+      while (net(sats) < target) {
+        sats += Math.max(1, Math.floor(((target - net(sats)) * 100) / usdPerBtc))
+      }
+      return {
+        paymentMethod: { tag: 'SparkAddress', inner: {} },
+        amount: req.amount,
+        conversionEstimate: { amountIn: BigInt(sats), amountOut: BigInt(Math.floor(net(sats) / CENT) * CENT), fee: 0n },
+      }
+    })
+    return { prepares: () => sdk.prepareSendPayment.mock.calls.length }
+  }
+
+  const handleNumber = (handle: string) => Number(handle.replace('spark_conv_', ''))
+  // Handles are numbered in the order they are prepared, so the next one bounds what a search made. A
+  // freed handle is refused before the SDK is reached.
+  const expectFreedBefore = async (next: number, count: number, kept?: string) => {
+    for (let n = next - count; n < next; n++) {
+      const handle = `spark_conv_${n}`
+      if (handle !== kept) {
+        await expect(sparkConfirmConvert(handle)).rejects.toThrow('spark conversion not prepared')
+      }
+    }
+  }
+  const nextHandle = async () => handleNumber((await sparkPrepareConvert(undefined, USDB.identifier, 10_000)).handle)
+
+  // Spends from about a dollar to about a hundred thousand, seeded with the spot price, which is what the
+  // callers hand in, and with seeds a tenth off on each side, as a stale rate gives.
+  describe.each([40_000, 99_937, 250_000])('a spend into USDB at %i dollars a bitcoin', usdPerBtc => {
+    const spot = (sats: number) => (sats * usdPerBtc) / 100
+    const spends = Array.from({ length: 60 }, (_, i) => Math.round((1.21e8 / usdPerBtc) * 1.21 ** i) + (i * 7919) % 97)
+
+    test.each([
+      ['the spot price', 1],
+      ['a tenth under it', 0.9],
+      ['a tenth over it', 1.1],
+    ])('never costs more than was typed, in at most 3 prepares, from %s', async (_what, off) => {
+      for (const spend of spends) {
+        const price = armCentPrice(usdPerBtc)
+        const quote = await sparkPrepareConvertBySpend(undefined, USDB.identifier, spend, spot(spend) * off)
+        expect(price.prepares()).toBeLessThanOrEqual(3)
+        expect(quote.spentBaseUnits).toBeLessThanOrEqual(spend)
+        // What stays behind is under two cents and a half percent of the spend.
+        expect(spot(spend - quote.spentBaseUnits)).toBeLessThan(20_000 + spot(spend) * 0.005)
+        const made = price.prepares()
+        await expectFreedBefore(await nextHandle(), made, quote.handle)
+      }
+    })
+  })
+
+  test('fails when no quote fits the spend, and leaves no handle behind', async () => {
+    const price = armCentPrice(100_000)
+    // Ten sats are a cent, and a cent delivered costs more than that with the fee.
+    await expect(sparkPrepareConvertBySpend(undefined, USDB.identifier, 10, 10_000)).rejects.toThrow('no conversion fits the spend')
+    expect(price.prepares()).toBe(1)
+    await expectFreedBefore(await nextHandle(), 1)
+  })
+
+  // A price one sat over the spend whatever is asked, so no step ever fits, and three is where it stops.
+  test('gives up after 3 prepares rather than answer with one that overspends', async () => {
+    sdk.receivePayment.mockResolvedValue({ paymentRequest: 'sp1self', fee: 0n })
+    sdk.prepareSendPayment.mockReset()
+    sdk.prepareSendPayment.mockImplementation(async (req: { amount: bigint }) => ({
+      paymentMethod: { tag: 'SparkAddress', inner: {} },
+      amount: req.amount,
+      conversionEstimate: { amountIn: 100_001n, amountOut: req.amount, fee: 0n },
+    }))
+    await expect(sparkPrepareConvertBySpend(undefined, USDB.identifier, 100_000, 100_000_000)).rejects.toThrow('no conversion fits the spend')
+    expect(sdk.prepareSendPayment).toHaveBeenCalledTimes(3)
+    await expectFreedBefore(await nextHandle(), 3)
+  })
+
+  // Each prepare reads the price again, here worse by 0.05% every time, which one proportional step after
+  // another would trail forever.
+  test('a price moving against the spend between prepares still ends in a quote that fits', async () => {
+    let call = 0
+    sdk.receivePayment.mockResolvedValue({ paymentRequest: 'sp1self', fee: 0n })
+    sdk.prepareSendPayment.mockReset()
+    sdk.prepareSendPayment.mockImplementation(async (req: { amount: bigint }) => ({
+      paymentMethod: { tag: 'SparkAddress', inner: {} },
+      amount: req.amount,
+      conversionEstimate: { amountIn: BigInt(Math.ceil((Number(req.amount) / 1_000) * 1.01 * 1.0005 ** call++)), amountOut: req.amount, fee: 0n },
+    }))
+    const quote = await sparkPrepareConvertBySpend(undefined, USDB.identifier, 1_000_000, 1_000_000_000)
+    expect(call).toBe(3)
+    expect(quote.spentBaseUnits).toBeLessThanOrEqual(1_000_000)
+    expect(quote.spentBaseUnits).toBeGreaterThan(995_000)
+  })
+
+  test('a prepare that fails after one that fits fails the quote and leaves no handle behind', async () => {
+    armCentPrice(100_000)
+    const priced = sdk.prepareSendPayment.getMockImplementation()!
+    let call = 0
+    sdk.prepareSendPayment.mockImplementation(async (req: { amount: bigint }) => {
+      if (++call === 2) {
+        throw new Error('offline')
+      }
+      return priced(req)
+    })
+    await expect(sparkPrepareConvertBySpend(undefined, USDB.identifier, 100_000, 80_000_000)).rejects.toThrow('offline')
+    expect(call).toBe(2)
+    await expectFreedBefore(await nextHandle(), 1)
+  })
+
+  // Without an estimate the SDK would send, so there is no conversion to offer.
+  test('a prepare without an estimate is not a quote', async () => {
+    sdk.receivePayment.mockResolvedValue({ paymentRequest: 'sp1self', fee: 0n })
+    sdk.prepareSendPayment.mockReset()
+    sdk.prepareSendPayment.mockImplementation(async (req: { amount: bigint }) => ({
+      paymentMethod: { tag: 'SparkAddress', inner: {} },
+      amount: req.amount,
+    }))
+    await expect(sparkPrepareConvertBySpend(undefined, USDB.identifier, 100_000, 100_000_000)).rejects.toThrow('no conversion fits the spend')
   })
 
   // Sats are whole, so an exact output could only reach the spend to within one sat of token. With the
@@ -872,6 +992,82 @@ describe('sparkPrepareConvertBySpend', () => {
     sdk.sendPayment.mockResolvedValue({ payment: { status: 0 } })
     expect(await sparkConfirmConvert(quote.handle)).toBe('complete')
     expect(sdk.sendPayment).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('sparkConversionsInFlight', () => {
+  const PENDING = 0
+  const leg = (id: string, status: number, purpose: string | undefined, rail: 'Spark' | 'Token' = 'Spark') => ({
+    id,
+    paymentType: PaymentType.Send,
+    // The transfer to the provider completes at once, whatever became of the conversion.
+    status: 0,
+    amount: 1_000n,
+    details: {
+      tag: rail,
+      inner: {
+        conversionInfo: {
+          tag: 'Amm',
+          inner: { poolId: 'pool', conversionId: 'c1', status, purpose: purpose === undefined ? undefined : { tag: purpose } },
+        },
+      },
+    },
+  })
+  const bareSend = (id: string) => ({
+    id,
+    paymentType: PaymentType.Send,
+    status: 1,
+    amount: 1_000n,
+    details: { tag: 'Spark', inner: { conversionInfo: undefined } },
+  })
+
+  afterEach(() => {
+    jest.useRealTimers()
+    sdk.listPayments.mockReset().mockResolvedValue({ payments: [] })
+  })
+
+  test('names the legs that left for this wallet and have no end yet, on either rail', async () => {
+    sdk.listPayments.mockResolvedValue({
+      payments: [
+        leg('sats-out', PENDING, 'SelfTransfer'),
+        leg('usdb-out', PENDING, 'SelfTransfer', 'Token'),
+        // Completed, Failed, RefundNeeded, Refunded.
+        ...[1, 2, 3, 4].map(status => leg(`ended-${status}`, status, 'SelfTransfer')),
+        // The stable balance's own sweep and a payment's conversion are not a Convert.
+        leg('sweep', PENDING, 'AutoConversion'),
+        leg('funding', PENDING, 'OngoingPayment'),
+        leg('refund', PENDING, undefined),
+        bareSend('plain'),
+        { ...bareSend('no-details'), details: undefined },
+        { ...bareSend('cross'), details: { tag: 'Spark', inner: { conversionInfo: { tag: 'Orchestra', inner: { status: PENDING } } } } },
+      ],
+    })
+
+    expect(await sparkConversionsInFlight()).toEqual(new Set(['sats-out', 'usdb-out']))
+    const request = sdk.listPayments.mock.calls.at(-1)[0]
+    expect(request.typeFilter).toEqual([PaymentType.Send])
+    expect(request.statusFilter).toBeUndefined()
+  })
+
+  test('reads past a full page, so a leg behind many sends is not taken for a new one later', async () => {
+    const rows = [...Array.from({ length: 205 }, (_, i) => bareSend(`s${i}`)), leg('old', PENDING, 'SelfTransfer')]
+    sdk.listPayments.mockImplementation(async ({ offset, limit }: { offset: number; limit: number }) => ({
+      payments: rows.slice(offset, offset + limit),
+    }))
+    expect(await sparkConversionsInFlight()).toEqual(new Set(['old']))
+  })
+
+  test('a read that fails is null, not a wallet with nothing in flight', async () => {
+    sdk.listPayments.mockRejectedValue(new Error('storage'))
+    expect(await sparkConversionsInFlight()).toBeNull()
+  })
+
+  test('a read that never answers is null after its bound', async () => {
+    jest.useFakeTimers()
+    sdk.listPayments.mockReturnValue(new Promise(() => undefined))
+    const read = sparkConversionsInFlight()
+    await jest.advanceTimersByTimeAsync(5_000)
+    expect(await read).toBeNull()
   })
 })
 

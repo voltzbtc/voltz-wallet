@@ -851,14 +851,20 @@ export enum SdkError_Tags {
   DepositTooSmall = 'DepositTooSmall',
   StorageError = 'StorageError',
   Generic = 'Generic',
+  ConversionAmountOutOfRange = 'ConversionAmountOutOfRange',
 }
 
-// Only the variant the app reads by its tag. Like the real one, its message names the class alone.
+type ConversionOutOfRange = { reason: string; tooSmall: boolean; boundAmount: bigint | undefined; docsUrl: string }
+
+// Only the variants the app reads by their tag. Like the real one, the message names the class alone.
 export const SdkError = {
   instanceOf: (obj: { [TYPE_NAME]?: string }) => obj[TYPE_NAME] === 'SdkError',
   DepositTooSmall: function (inner: { tx: string; vout: number; docsUrl: string }) {
     return taggedError('SdkError', SdkError_Tags.DepositTooSmall, inner)
   } as unknown as new (inner: { tx: string; vout: number; docsUrl: string }) => Error,
+  ConversionAmountOutOfRange: function (inner: ConversionOutOfRange) {
+    return taggedError('SdkError', SdkError_Tags.ConversionAmountOutOfRange, inner)
+  } as unknown as new (inner: ConversionOutOfRange) => Error,
   StorageError: function (text: string) {
     return taggedError('SdkError', SdkError_Tags.StorageError, [text])
   } as unknown as new (text: string) => Error,

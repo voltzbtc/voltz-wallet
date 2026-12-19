@@ -777,7 +777,6 @@
     "feeApprox": "≈ {{pct}}%",
     "rate": "匯率",
     "rateSats": "1 {{ticker}} = {{amount}} sats",
-    "ratePair": "1 {{from}} = {{amount}} {{to}}",
     "tapToEnter": "點按以輸入金額",
     "feeInPrice": "已包含在價格中",
     "action": "兌換",
@@ -797,7 +796,6 @@
     "noAsset": "未找到資產。",
     "min": "最小",
     "pairNeedsBitcoin": "美元錢包開啟時，代幣只能兌換成美元，因為中途的比特幣會重新變回美元。",
-    "stoppedInBitcoin": "兌換中途停止了。這筆金額以比特幣的形式留在你的錢包中。",
     "checkBalance": "無法確認兌換是否已完成。請在重試前查看你的餘額。"
   },
   "deposits": {
