@@ -3602,7 +3602,7 @@ describe('sparkPrepareCrossChainSend', () => {
 
     test('goes in as USDB on a route that lists it, and comes back in USDB', async () => {
       const route = await routeFor({ acceptedAssets: [...pair.acceptedAssets, USDB_ASSET] })
-      sdk.prepareSendPayment.mockResolvedValue(quoted())
+      sdk.prepareSendPayment.mockResolvedValue({ ...quoted(), tokenIdentifier: USDB.identifier })
 
       const quote = await sparkPrepareCrossChainSend(route.id, 10_000_000, 'usdb')
 
@@ -3632,6 +3632,25 @@ describe('sparkPrepareCrossChainSend', () => {
       expect(req.amount).toBe(40_000n)
       expect(req.tokenIdentifier).toBeUndefined()
       expect(quote).toMatchObject({ source: 'sats', amountIn: 40_000 })
+    })
+
+    // A dollar wallet short of sats is answered in the stable token itself, with every figure in its base
+    // units, whatever the request named.
+    test('asked in sats and answered in USDB, the quote and its spend are in USDB (I9)', async () => {
+      const route = await routeFor({ acceptedAssets: [...pair.acceptedAssets, USDB_ASSET] })
+      sdk.prepareSendPayment.mockResolvedValue({ ...quoted(), tokenIdentifier: USDB.identifier })
+
+      const quote = await sparkPrepareCrossChainSend(route.id, 40_000, 'sats')
+
+      expect(sdk.prepareSendPayment.mock.calls[0][0].tokenIdentifier).toBeUndefined()
+      expect(quote).toMatchObject({ source: 'usdb', amountIn: 10_020_000, feeSat: 0, conversion: undefined })
+    })
+
+    test('an answer in a token the review has no unit for is refused, never drawn as sats (I9)', async () => {
+      const route = await routeFor({ acceptedAssets: [...pair.acceptedAssets, USDB_ASSET] })
+      sdk.prepareSendPayment.mockResolvedValue({ ...quoted(), tokenIdentifier: 'btkn1other' })
+
+      await expect(sparkPrepareCrossChainSend(route.id, 40_000, 'sats')).rejects.toThrow('cannot draw')
     })
 
     test('a token called USDB is not USDB', async () => {
@@ -3684,7 +3703,10 @@ describe('sparkPrepareCrossChainSend', () => {
     // A double holds about 15 digits, so an 18-decimal figure is off past the sixth place shown.
     test('ten dollars on 18 decimals reads ten at the six places shown', async () => {
       const route = await routeFor({ acceptedAssets: [...pair.acceptedAssets, USDB_ASSET] })
-      sdk.prepareSendPayment.mockResolvedValue(quoted({ estimatedOut: 10_000_000_000_000_000_123n }))
+      sdk.prepareSendPayment.mockResolvedValue({
+        ...quoted({ estimatedOut: 10_000_000_000_000_000_123n }),
+        tokenIdentifier: USDB.identifier,
+      })
 
       const { estimatedOut } = await sparkPrepareCrossChainSend(route.id, 10_000_000, 'usdb')
 

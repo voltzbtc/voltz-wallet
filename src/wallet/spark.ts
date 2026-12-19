@@ -3840,7 +3840,7 @@ export async function sparkPrepareSend(
 export type SparkCrossChainQuote = {
   handle: string
   routeId: string
-  /** What the prepare spends, which names the unit of amountIn. */
+  /** What the answer spends, which names the unit of amountIn and can differ from what was asked. */
   source: CrossChainSource
   /** What leaves, fees inside it: USDB base units with source usdb, otherwise sats. */
   amountIn: number
@@ -3858,6 +3858,20 @@ export type SparkCrossChainQuote = {
   expiresAt: string
   /** Present when the SDK funds a sats source by converting a token first. amountIn stays in sats. */
   conversion?: SparkSendConversion
+}
+
+// What a cross-chain answer spends. Asked in sats the wallet cannot cover, a dollar wallet is answered in
+// USDB on a route that takes it (direct_stable_token in prepare/cross_chain.rs, 0.32.0), with every figure
+// in USDB's base units, so the answer's own token names the unit and never the request. A token other
+// than USDB has no unit the review draws, so its quote is refused rather than drawn as sats.
+function crossChainSourceOf(prepared: PrepareSendPaymentResponse): CrossChainSource {
+  if (prepared.tokenIdentifier === undefined) {
+    return 'sats'
+  }
+  if (prepared.tokenIdentifier !== USDB.identifier) {
+    throw new Error('cross-chain quote in a token the review cannot draw')
+  }
+  return 'usdb'
 }
 
 // Step 2 of a cross-chain send. Confirm goes through sparkConfirmSend like any other prepared send.
@@ -3890,6 +3904,7 @@ export async function sparkPrepareCrossChainSend(
       feePolicy: undefined,
     }),
   )
+  const spends = crossChainSourceOf(prepared)
   const handle = `spark_xchain_${++sendHandleSeq}`
   preparedSends.set(handle, prepared)
   const method = prepared.paymentMethod
@@ -3897,7 +3912,7 @@ export async function sparkPrepareCrossChainSend(
   return {
     handle,
     routeId,
-    source,
+    source: spends,
     amountIn: inner ? Number(inner.amountIn) : Number(prepared.amount),
     feeSat: inner ? Number(inner.sourceTransferFeeSats) : 0,
     estimatedOut: inner ? Number(inner.estimatedOut) : 0,
@@ -4331,11 +4346,10 @@ function feeOfMethod(method: SendPaymentMethod, onchainSpeed: OnchainSpeed | und
 // What a prepared send takes out of the wallet. A send funded by selling a token is counted as the sats
 // it sends, which is how its record lists it; with fees included the amount already holds the fee. A
 // cross-chain send moves `amountIn` in its source's unit, plus the transfer to the provider in sats when
-// the source is sats; from a token the SDK reports the wallet's whole token debit as `amountIn`. With a
-// conversion ahead of it `amountIn` is the provider's invoice in sats. The SDK puts the token debit there
-// only on a send named in a token that it converts first, which takes conversion options or a token the
-// route does not take (prepare/cross_chain.rs at 0.29.0), and sparkPrepareCrossChainSend passes no
-// options and names USDB only where the route takes it.
+// the source is sats; from a token the SDK reports the wallet's whole token debit as `amountIn`. The
+// answer's own `tokenIdentifier` names that source, whatever the request named: a dollar wallet short of
+// sats is answered in USDB where the route takes it (prepare/cross_chain.rs, 0.32.0). With a conversion
+// ahead of it `amountIn` is the provider's invoice in sats and the answer names no token.
 function spendOfPrepared(prepared: PrepareSendPaymentResponse, onchainSpeed?: OnchainSpeed): Spend | null {
   const method = prepared.paymentMethod
   const estimate = prepared.conversionEstimate
