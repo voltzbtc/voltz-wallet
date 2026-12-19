@@ -268,7 +268,7 @@ What the SDK sends was read in its code at the 0.28.6 tag (`common/src/buy/moonp
   device's public IPv4 and IPv6 address. Breez learns those addresses and the time.
 - **One signing call to Breez.** The SDK then calls `SignUrl` on Breez's server
   (`bs1.breez.technology`) with the app's Breez API key as a bearer `authorization` header, the
-  Moonpay query (the wallet's static Bitcoin deposit address, the currency, the colour, the theme,
+  Moonpay query (a Bitcoin deposit address of the wallet's, new for each purchase, the currency, the colour, the theme,
   the redirect address and, when an amount is given, which Buy does not do, the amount), the two IP
   addresses, and the wallet's Spark identity public key. A lookup that failed goes as an empty
   string. Breez can thus tie the wallet's identity key and deposit address to the device's
@@ -369,7 +369,9 @@ SDK's own folder, `Documents/spark`, which holds the payments, the contacts and 
 address in the clear, is flagged out of backups at every connect (`connectInTurn` in
 `src/wallet/spark.ts`), and the network gives its content back. The `payment-notes` folder, one
 file per wallet with the notes the person wrote on payments, is flagged out of backups before every
-write (`src/wallet/paymentNotes.ts`), and nothing gives it back. The seeds, the passphrases, the
+write (`src/wallet/paymentNotes.ts`), and nothing gives it back. The `onchain-addresses` folder, one
+file per wallet with the on-chain addresses this device handed out and the outputs of the deposits it
+knew, is flagged out the same way (`src/wallet/onchainAddresses.ts`). The seeds, the passphrases, the
 PIN, and the mark and security wait that hold the words once biometric unlock has been on
 (`docs/app-lock.md`) are in the Keychain, stored `WHEN_UNLOCKED_THIS_DEVICE_ONLY`, which Apple says
 does not move to another device.

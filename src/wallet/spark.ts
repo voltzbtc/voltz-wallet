@@ -241,6 +241,16 @@ import { STABLE_BALANCE_LABEL, USDB } from './tokens'
 import { CHARGE_DESCRIPTION, CHARGE_EXPIRY_SECS, type ChargeRecord } from './merchant'
 import { announceResumed } from './resumeNotice'
 import {
+  handedOutEra,
+  needsNewAddress,
+  noteAddress,
+  noteDepositSeen,
+  readHandedOut,
+  retireAddress,
+  wasHandedOut,
+  type HandedOut,
+} from './onchainAddresses'
+import {
   dropUnknownSend,
   notePendingSend,
   readPendingSends,
@@ -284,6 +294,9 @@ type Connection = {
   // (guide/stable_balance.html, "On receive"). Both are off on a connection opened while the exit holds,
   // and such a connection is replaced once the hold reads none (liveToKeep).
   spendsOnItsOwn: boolean
+  // The deposits this connection's events named, each as its output. An automatic claim takes a deposit
+  // off the waiting list before its payment is stored (sdk/sync.rs), and in between only this has it.
+  deposits: Set<string>
 }
 let live: Connection | null = null
 let connectedWalletId: string | null = null
@@ -441,6 +454,7 @@ async function watchFirstSync(connection: Connection): Promise<void> {
         if (event.tag === SdkEvent_Tags.RecoverableFunds && live === connection) {
           recoverableListeners.forEach(cb => cb())
         }
+        heardDeposits(connection, event)
         heardSendEnd(connection, event)
         if (event.tag !== SdkEvent_Tags.Synced) {
           return
@@ -827,6 +841,7 @@ async function openInstance(
       heard: 0,
       onHeard: null,
       spendsOnItsOwn: !exitHeld,
+      deposits: new Set(),
     }
     await watchFirstSync(connection)
     // A registry that cannot be read leaves no instance running unpublished, and the request fails
@@ -2884,7 +2899,145 @@ export async function sparkReceive(
   description?: string,
   tokenIdentifier?: string,
 ): Promise<SparkReceiveQuote> {
-  return receiveOn(await receiverFreeOfExit(), method, amount, description, tokenIdentifier)
+  const connection = requireConnection()
+  const sdk = await receiverFreeOfExit()
+  return method === 'onchain'
+    ? handOutOnchain(connection)
+    : receiveOn(sdk, method, amount, description, tokenIdentifier)
+}
+
+// How long a hand-out waits for the deposits that say whether the active address was used. The wait for
+// the connection's sync is inside it, since a list read before the sync can lack one. A connection past
+// its own wait is not waited for (firstSyncOrWait), so this holds no receive with the network down.
+const DEPOSITS_WAIT_MS = 3_000
+// How long a hand-out or a purchase waits for a record to reach the disk.
+const RECORD_WAIT_MS = 2_000
+
+const outputOf = (txid: string, vout: number): string => `${txid}:${vout}`
+
+// A deposit in the history, as the output it paid, which is how the waiting list names it too (both
+// carry the transaction id and the index, at 0.29.0 and 0.32.0). The SDK stores one with no details until
+// its provider answers for it, and that one goes by its own id: it can cost one address more once the
+// output is known, where passing it over would hand out an address that was used.
+function depositOf(payment: Payment): string[] {
+  if (payment.paymentType !== PaymentType.Receive || payment.method !== SdkPaymentMethod.Deposit) {
+    return []
+  }
+  const details = payment.details
+  return [details?.tag === 'Deposit' ? outputOf(details.inner.txId, details.inner.vout) : payment.id]
+}
+
+function depositsIn(event: SdkEvent): string[] {
+  switch (event.tag) {
+    case SdkEvent_Tags.NewDeposits:
+      return event.inner.newDeposits.map(d => outputOf(d.txid, d.vout))
+    case SdkEvent_Tags.ClaimedDeposits:
+      return event.inner.claimedDeposits.map(d => outputOf(d.txid, d.vout))
+    case SdkEvent_Tags.PaymentPending:
+    case SdkEvent_Tags.PaymentSucceeded:
+      return depositOf(event.inner.payment)
+    default:
+      return []
+  }
+}
+
+function heardDeposits(connection: Connection, event: SdkEvent): void {
+  const heard = depositsIn(event).filter(id => !connection.deposits.has(id))
+  if (heard.length > 0) {
+    heard.forEach(id => connection.deposits.add(id))
+    noteDepositSeen()
+  }
+}
+
+type HandOutRead = { record: HandedOut; deposits: string[] }
+
+// Every deposit of the wallet, beside what its record knew. Null when the list can lack one, which a
+// connection not synced or whose sync failed says of itself. Rejects when either cannot be read.
+async function readForHandOut(connection: Connection): Promise<HandOutRead | null> {
+  const record = await readHandedOut(connection.walletId)
+  await firstSyncOrWait(connection)
+  if (live !== connection || !connection.synced || (await syncReportsFailure(connection))) {
+    return null
+  }
+  // In this order, since a claim moves a deposit from the first list to the second.
+  const { deposits } = await connection.sdk.listUnclaimedDeposits({})
+  // One read with no page, for the reason sparkReadHistoryForExport gives.
+  const { payments } = await connection.sdk.listPayments({
+    typeFilter: [PaymentType.Receive],
+    statusFilter: undefined,
+    assetFilter: new AssetFilter.Bitcoin(),
+    paymentDetailsFilter: undefined,
+    fromTimestamp: undefined,
+    toTimestamp: undefined,
+    offset: undefined,
+    limit: undefined,
+    sortAscending: undefined,
+  })
+  return {
+    record,
+    deposits: [
+      ...connection.deposits,
+      ...deposits.map(d => outputOf(d.txid, d.vout)),
+      ...payments.flatMap(depositOf),
+    ],
+  }
+}
+
+// Whether a write of the record was kept in time.
+async function keptInTime(write: Promise<void>): Promise<boolean> {
+  return (await answerWithin(write.then(() => true, () => false), RECORD_WAIT_MS)) === true
+}
+
+// The gate every receive passes, asked again for one that has been waiting: an exit can have started or
+// the wallet been switched meanwhile.
+async function stillReceiving(walletId: string): Promise<BreezSdkInterface> {
+  const sdk = await receiverFreeOfExit()
+  if (connectedWalletId !== walletId) {
+    throw new Error('spark not connected')
+  }
+  return sdk
+}
+
+// Requests that overlap share one hand-out, or each would find the same deposit and make an address for
+// it. The SDK ends a call to the operators after 60 s (grpc_client.rs), so none is shared for good.
+let handingOut: { connection: Connection; quote: Promise<SparkReceiveQuote> } | null = null
+
+function handOutOnchain(connection: Connection): Promise<SparkReceiveQuote> {
+  if (handingOut?.connection === connection) {
+    return handingOut.quote
+  }
+  const quote = activeOrNewAddress(connection).finally(() => {
+    if (handingOut?.quote === quote) {
+      handingOut = null
+    }
+  })
+  handingOut = { connection, quote }
+  return quote
+}
+
+// The wallet's active address, or a new one when the active one was used (onchainAddresses.ts). Anything
+// uncertain hands out the active one, which the SDK answered for this request either way. An address the
+// SDK archives keeps receiving, so a new one never costs a payment on its way.
+async function activeOrNewAddress(connection: Connection): Promise<SparkReceiveQuote> {
+  const { sdk, walletId } = connection
+  const era = handedOutEra(walletId)
+  const [active, read] = await Promise.all([
+    onchainAddress(sdk, false),
+    answerWithin(readForHandOut(connection).catch(() => null), DEPOSITS_WAIT_MS),
+  ])
+  let due = read !== null && needsNewAddress(read.record, read.deposits, active.destination)
+  if (read !== null && due) {
+    noteDepositSeen()
+    due = await keptInTime(retireAddress(walletId, active.destination, read.deposits, era))
+  }
+  const receiver = await stillReceiving(walletId)
+  const fresh = due ? await onchainAddress(receiver, true).catch(() => null) : null
+  const handed = fresh ?? active
+  await keptInTime(noteAddress(walletId, handed.destination, era))
+  if (connectedWalletId !== walletId) {
+    throw new Error('spark not connected')
+  }
+  return handed
 }
 
 // A charge of the charge mode is a BOLT11 invoice for the amount, payable for CHARGE_EXPIRY_SECS, with
@@ -2974,15 +3127,21 @@ export async function sparkFindChargeRecords(fromSec: number): Promise<ChargeRec
   }
 }
 
-// The wallet's own code read for the app's use alone, never shown: a conversion's own Spark address,
-// whose spend is held at its confirm, and the exit's check that its destination is not this wallet.
-function ownReceive(method: SparkReceiveMethod): Promise<SparkReceiveQuote> {
+// The wallet's own Spark address read for the app's use alone, never shown: a conversion's, whose spend
+// is held at its confirm.
+function ownReceive(method: 'spark'): Promise<SparkReceiveQuote> {
   return receiveOn(requireSdk(), method)
+}
+
+// The active on-chain address, or a new one, which archives it.
+async function onchainAddress(sdk: BreezSdkInterface, newAddress: boolean): Promise<SparkReceiveQuote> {
+  const res = await sdk.receivePayment({ paymentMethod: new ReceivePaymentMethod.BitcoinAddress({ newAddress }) })
+  return { destination: res.paymentRequest, feeSat: Number(res.fee) }
 }
 
 async function receiveOn(
   sdk: BreezSdkInterface,
-  method: SparkReceiveMethod,
+  method: Exclude<SparkReceiveMethod, 'onchain'>,
   amount?: number | bigint,
   description?: string,
   tokenIdentifier?: string,
@@ -2997,8 +3156,6 @@ async function receiveOn(
       receiverIdentityPublicKey: undefined,
       preimage: undefined,
     })
-  } else if (method === 'onchain') {
-    paymentMethod = new ReceivePaymentMethod.BitcoinAddress({ newAddress: undefined })
   } else if (amount !== undefined && BigInt(amount) > 0n) {
     paymentMethod = new ReceivePaymentMethod.SparkInvoice({
       amount: BigInt(amount),
@@ -5871,7 +6028,7 @@ export async function sparkExitDestination(input: string): Promise<SparkExitDest
   if (NOT_A_BARE_ADDRESS.test(text)) {
     return { status: 'refused', reason: 'uri' }
   }
-  const sdk = requireSdk()
+  const { sdk, walletId } = requireConnection()
   const parsed = await sdk.parse(text).catch(() => null)
   if (parsed?.tag !== 'BitcoinAddress') {
     return { status: 'refused', reason: 'notAddress' }
@@ -5880,17 +6037,21 @@ export async function sparkExitDestination(input: string): Promise<SparkExitDest
   if (network !== BitcoinNetwork.Bitcoin) {
     return { status: 'refused', reason: 'notAddress' }
   }
-  // Paying the wallet's own address hands the funds back to the operators the exit is leaving. They
-  // are the ones who answer this read, so with them gone it fails. That says nothing about the address
-  // and must not stop the exit on the day it exists for, so the person gets the choice.
-  const own = await answerWithin(ownReceive('onchain').catch(() => null), OWN_ADDRESS_WAIT_MS)
-  if (own === null) {
-    return { status: 'unchecked', address }
-  }
-  if (own.destination.toLowerCase() === address.toLowerCase()) {
+  // Paying an address of the wallet's own hands the funds back to the operators the exit is leaving, and
+  // one the SDK archived is as much the wallet's as the active one. The list of those handed out here is
+  // on the device and refuses with the operators gone.
+  const listed = await answerWithin(wasHandedOut(walletId, address), OWN_ADDRESS_WAIT_MS)
+  if (listed) {
     return { status: 'refused', reason: 'own' }
   }
-  return { status: 'ok', address }
+  // The operators answer this read, so with them gone it fails. That says nothing about the address and
+  // must not stop the exit on the day it exists for, so the person gets the choice. So does a list that
+  // could not be read.
+  const own = await answerWithin(onchainAddress(sdk, false).catch(() => null), OWN_ADDRESS_WAIT_MS)
+  if (own !== null && own.destination.toLowerCase() === address.toLowerCase()) {
+    return { status: 'refused', reason: 'own' }
+  }
+  return own === null || listed === null ? { status: 'unchecked', address } : { status: 'ok', address }
 }
 
 // --- Contacts (an address book of saved payees) ---
@@ -7141,15 +7302,31 @@ export async function sparkSubscribeToReceives(
 // Moonpay handles KYC and fiat collection and delivers BTC straight to the wallet, so no fiat or BTC
 // passes through Voltz and no spread is taken (condition #3). Unset delivery is bitcoin with no amount.
 // MoonpayDelivery.CrossChain buys USDC on Solana instead, which adds a provider to the leg.
-// The SDK hands Moonpay the wallet's static deposit address (buy.rs in SDK 0.28.0), so a purchase is a
-// receive and waits out an exit as every other receive does.
+// The SDK makes a new on-chain address for Moonpay and archives the active one (buy.rs at 0.29.0 and
+// 0.32.0), so a purchase is a receive and waits out an exit as every other receive does. Both addresses
+// join the list of those handed out, the active one before it is archived, since a wallet can have shown
+// it before the list existed. Neither is worth a purchase, so a failure there goes unsaid.
 export async function sparkBuyBitcoinUrl(amountSat?: number): Promise<string> {
-  const res = await (await receiverFreeOfExit()).buyBitcoin(
+  const { walletId } = requireConnection()
+  const era = handedOutEra(walletId)
+  const active = await answerWithin(
+    onchainAddress(await receiverFreeOfExit(), false).catch(() => null),
+    DEPOSITS_WAIT_MS,
+  )
+  if (active !== null) {
+    await keptInTime(noteAddress(walletId, active.destination, era))
+  }
+  const res = await (await stillReceiving(walletId)).buyBitcoin(
     new BuyBitcoinRequest.Moonpay({
       delivery: amountSat === undefined ? undefined : new MoonpayDelivery.Bitcoin({ amountSat: BigInt(amountSat) }),
       redirectUrl: undefined,
     }),
   )
+  // The SDK writes the address in the URL's query (common/src/buy/moonpay.rs at 0.29.0 and 0.32.0).
+  const paid = /[?&]walletAddress=([a-z0-9]+)(?:[&#]|$)/i.exec(res.url)?.[1]
+  if (paid !== undefined) {
+    await keptInTime(noteAddress(walletId, paid, era))
+  }
   return res.url
 }
 

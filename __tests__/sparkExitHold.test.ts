@@ -84,7 +84,8 @@ type Sdk = Record<
   | 'getLightningAddress'
   | 'checkLightningAddressAvailable'
   | 'registerLightningAddress'
-  | 'claimLightningAddressTransfer',
+  | 'claimLightningAddressTransfer'
+  | 'addEventListener',
   jest.Mock
 >
 const sdk = (jest.requireMock('@breeztech/breez-sdk-spark-react-native') as { __sdkInstance: Sdk })
@@ -620,7 +621,12 @@ async function stableRoute(): Promise<string> {
 // path that make no receive (the voucher's read, the route list) run before the plan is written.
 const receives: [string, () => Promise<() => Promise<unknown>>, keyof Sdk][] = [
   ['a Lightning invoice', async () => () => sparkReceive('lightning', 1000), 'receivePayment'],
-  ['a Bitcoin address', async () => () => sparkReceive('onchain'), 'receivePayment'],
+  // Synced first, or the request waits for the sync its deposits are read from.
+  ['a Bitcoin address', async () => {
+    const [listener] = sdk.addEventListener.mock.calls[0]
+    await listener.onEvent({ tag: 'Synced' })
+    return () => sparkReceive('onchain')
+  }, 'receivePayment'],
   ['a Spark address', async () => () => sparkReceive('spark'), 'receivePayment'],
   ['a token invoice', async () => () => sparkReceive('spark', 10n, undefined, 'btkn1usdb'), 'receivePayment'],
   ['the address a refund lands at', async () => () => sparkOwnSparkAddress(PUB), 'receivePayment'],
