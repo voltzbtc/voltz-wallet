@@ -43,6 +43,7 @@ export const __sdkInstance = {
   getPayment: jest.fn(async () => ({
     payment: { id: 'p0', paymentType: 1, status: 0, amount: 0n, fees: 0n, timestamp: 0n, method: 5 },
   })),
+  refundPendingConversions: jest.fn(async () => ({ refunded: 0, skipped: 0, failed: 0 })),
   listFiatRates: jest.fn(async () => ({ rates: [] })),
   listFiatCurrencies: jest.fn(async () => ({ currencies: [] })),
   buyBitcoin: jest.fn(async () => ({ url: 'https://buy.moonpay/session' })),

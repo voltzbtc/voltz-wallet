@@ -45,7 +45,10 @@ jest.mock('../src/components/ReceivedOverlay', () => {
 
 const sdk = (
   jest.requireMock('@breeztech/breez-sdk-spark-react-native') as {
-    __sdkInstance: Record<'addEventListener' | 'removeEventListener' | 'getPayment' | 'listPayments' | 'listFiatRates', jest.Mock>
+    __sdkInstance: Record<
+      'addEventListener' | 'removeEventListener' | 'getPayment' | 'refundPendingConversions' | 'listFiatRates',
+      jest.Mock
+    >
   }
 ).__sdkInstance
 
@@ -96,8 +99,13 @@ beforeEach(async () => {
     listener = l
     return 'listener_1'
   })
-  sdk.getPayment.mockImplementation(async () => ({ payment: bareSats() }))
-  sdk.listPayments.mockReset().mockResolvedValue({ payments: [] })
+  sdk.getPayment.mockImplementation(async ({ paymentId }: { paymentId: string }) => {
+    if (paymentId === receiveDepositId(ID)) {
+      throw new Error('not found')
+    }
+    return { payment: bareSats() }
+  })
+  sdk.refundPendingConversions.mockReset().mockResolvedValue({ refunded: 0, skipped: 0, failed: 0 })
   await disconnectSpark().catch(() => undefined)
   await connectSpark('abandon abandon abandon')
   jest.useFakeTimers()
@@ -106,6 +114,9 @@ beforeEach(async () => {
 afterEach(() => {
   jest.useRealTimers()
 })
+
+// The transfer's own reads, apart from those of the deposit dollar mode may have made of it.
+const transferReads = () => sdk.getPayment.mock.calls.filter(([{ paymentId }]) => paymentId === ID).length
 
 async function subscribe(): Promise<{ updates: ReceiveUpdate[]; off: () => void }> {
   const updates: ReceiveUpdate[] = []
@@ -147,7 +158,7 @@ describe('a bare receive that settled is read again before it is announced', () 
     await listener.onEvent({ tag: SdkEvent_Tags.PaymentPending, inner: { payment: { ...bare, status: 1 } } })
     await listener.onEvent(succeeded(bare))
     await jest.advanceTimersByTimeAsync(CONVERSION_INFO_WAIT_MS)
-    expect(sdk.getPayment).toHaveBeenCalledTimes(1)
+    expect(transferReads()).toBe(1)
     expect(updates).toEqual([])
   })
 
@@ -209,53 +220,32 @@ describe('a bare receive that settled is read again before it is announced', () 
   })
 })
 
-// The provider returns a deposit as a plain transfer, and the SDK names it only when it next reads the order,
-// so three seconds say nothing while a conversion is open.
+// The provider returns a deposit as a plain transfer, which the SDK names when it reads the order. Its pass over
+// the conversions with no end yet reads them all and says how many are left.
 describe('a bare receive while a conversion is open', () => {
-  const [PENDING, COMPLETED, FAILED, REFUND_NEEDED, REFUNDED] = [0, 1, 2, 3, 4]
-  const HOUR = 3_600
-  const NOW = 1_800_000_000
-  // A deposit that is a payment of its own: Convert, a sweep of the balance, one ahead of a send.
-  const sent = (status: number, over: object = {}) => ({
-    ...bareSats({ conversionInfo: amm('SelfTransfer', status) }),
-    id: 'deposit',
-    paymentType: PaymentType.Send,
-    amount: 31_500n,
-    timestamp: BigInt(NOW - 60),
-    ...over,
-  })
-  const tokenSent = (status: number, amount: bigint) =>
-    sent(status, { ...bareToken({ conversionInfo: amm('AutoConversion', status) }), id: 'deposit', paymentType: PaymentType.Send, amount })
-  // A receive that dollar mode converts. Its deposit is nested under it and in no list.
-  const converting = (status: number, over: object = {}) => ({
-    ...bareSats(),
-    id: 'deposit',
-    amount: 31_500n,
-    timestamp: BigInt(NOW - 60),
-    details: { tag: 'Lightning', inner: {} },
-    conversionDetails: { status, conversions: [] },
-    ...over,
-  })
-  const nested = (status: number) => sent(status, { id: receiveDepositId('deposit') })
-  const received = (over: object = {}) => ({ ...bareSats(), timestamp: BigInt(NOW), ...over })
-  const named = () => received({ details: bareSats({ conversionInfo: amm('SelfTransfer', REFUNDED) }).details })
+  const [PENDING, COMPLETED, REFUND_NEEDED, REFUNDED] = [0, 1, 3, 4]
+  const named = () => bareSats({ conversionInfo: amm('SelfTransfer', REFUNDED) })
+  const own = (info?: object) => ({ ...bareSats(info), id: receiveDepositId(ID), paymentType: PaymentType.Send })
+  const OPEN = { refunded: 0, skipped: 1, failed: 0 }
+  const NONE = { refunded: 0, skipped: 0, failed: 0 }
 
   // What the wallet's records say at each moment after the transfer settled.
-  const records = (at: (ms: number) => { transfer?: object; deposit?: object; nested?: object }, listed: object[]) => {
+  const records = (at: (ms: number) => { open?: object; transfer?: object; own?: object }) => {
     const start = Date.now()
-    sdk.listPayments.mockResolvedValue({ payments: listed })
+    const now = () => at(Date.now() - start)
+    sdk.refundPendingConversions.mockImplementation(async () => now().open ?? NONE)
     sdk.getPayment.mockImplementation(async ({ paymentId }: { paymentId: string }) => {
-      const now = at(Date.now() - start)
-      if (paymentId === receiveDepositId('deposit')) {
-        if (now.nested === undefined) {
-          throw new Error('not found')
-        }
-        return { payment: now.nested }
+      const { transfer, own: deposit } = now()
+      if (paymentId === ID) {
+        return { payment: transfer ?? bareSats() }
       }
-      return { payment: paymentId === ID ? now.transfer ?? received() : now.deposit ?? listed[0] }
+      if (paymentId !== receiveDepositId(ID) || deposit === undefined) {
+        throw new Error('not found')
+      }
+      return { payment: deposit }
     })
   }
-  const arrive = async (payment: object, ms: number) => {
+  const arrive = async (ms: number, payment: object = bareSats()) => {
     const { updates, off } = await subscribe()
     await listener.onEvent(succeeded(payment))
     await jest.advanceTimersByTimeAsync(ms)
@@ -263,188 +253,164 @@ describe('a bare receive while a conversion is open', () => {
   }
   const ALL = CONVERSION_INFO_WAIT_MS + REFUND_NAMED_WITHIN_MS + 60_000
 
-  describe.each([
-    ['a deposit of its own', sent(PENDING), sent(REFUNDED)],
-    ['a deposit of its own whose order already failed', sent(REFUND_NEEDED), sent(REFUNDED)],
-    ['a receive in dollar mode', converting(PENDING), converting(FAILED), nested(PENDING), nested(REFUNDED)],
-    ['a receive in dollar mode whose deposit is not stored', converting(PENDING), converting(FAILED)],
-    // Turning dollar mode off during the conversion fails the receive and leaves its deposit out.
-    ['a receive dollar mode was turned off on', converting(FAILED), converting(FAILED), nested(PENDING), nested(REFUNDED)],
-    ['a failed receive whose refund is awaited', converting(FAILED), converting(FAILED), nested(REFUND_NEEDED), nested(REFUNDED)],
-    ['a failed receive whose deposit has no info yet', converting(FAILED), converting(FAILED), { ...nested(PENDING), details: { tag: 'Spark', inner: {} } }, nested(REFUNDED)],
-  ])('from %s', (_, open, ended, deposit?, depositEnded?) => {
-    test.each([
-      ['4 s', 4_000],
-      ['75 s', 75_000],
-      ['one round of the SDK', 155_000],
-      ['the time another install is given, and one round', 750_000],
-    ])('a refund named after %s is never announced (I5)', async (_when, ms) => {
-      records(
-        now => (now >= ms ? { transfer: named(), deposit: ended, nested: depositEnded } : { nested: deposit }),
-        [open],
-      )
-      const { updates } = await arrive(received(), ALL)
-      expect(updates).toEqual([])
+  test.each([
+    ['still running', OPEN],
+    ['that failed with nothing back yet', { refunded: 0, skipped: 0, failed: 1 }],
+  ])('a refund named late, of a conversion %s, is never announced (I5)', async (_, open) => {
+    records(ms => (ms >= 75_000 ? { transfer: named() } : { open }))
+    const { updates } = await arrive(ALL)
+    expect(updates).toEqual([])
+  })
+
+  test('a refund named by the pass itself is never announced (I5)', async () => {
+    let refunded = false
+    records(() => (refunded ? { transfer: named() } : {}))
+    sdk.refundPendingConversions.mockImplementation(async () => {
+      refunded = true
+      return { refunded: 1, skipped: 0, failed: 0 }
     })
+    const { updates } = await arrive(ALL)
+    expect(updates).toEqual([])
   })
 
   test('a token refund named late is never announced (I5)', async () => {
-    const late = { ...bareToken({ conversionInfo: amm('AutoConversion', REFUNDED) }), timestamp: BigInt(NOW) }
-    const bare = { ...bareToken(), timestamp: BigInt(NOW) }
-    records(ms => ({ transfer: ms >= 75_000 ? late : bare }), [tokenSent(PENDING, 25_337_999n)])
-    const { updates } = await arrive(bare, ALL)
+    const late = bareToken({ conversionInfo: amm('AutoConversion', REFUNDED) })
+    records(ms => (ms >= 75_000 ? { transfer: late } : { open: OPEN, transfer: bareToken() }))
+    const { updates } = await arrive(ALL, bareToken())
     expect(updates).toEqual([])
   })
 
-  // The SDK can name the refund and end its deposit between any two reads, in that order.
-  test.each([
-    ['on the first read', 0],
-    ['on a later one', 20_000],
-  ])('a refund named between the two reads, %s, is not announced (I5)', async (_, from) => {
-    const start = Date.now()
-    let settled = false
-    const reading = <T,>(answer: () => T): T => {
-      const value = answer()
-      settled = settled || Date.now() - start >= from
-      return value
-    }
-    sdk.listPayments.mockImplementation(async () => reading(() => ({ payments: settled ? [] : [sent(PENDING)] })))
-    sdk.getPayment.mockImplementation(async ({ paymentId }: { paymentId: string }) =>
-      reading(() => ({ payment: paymentId === ID ? (settled ? named() : received()) : sent(settled ? REFUNDED : PENDING) })),
-    )
-    const { updates } = await arrive(received(), ALL)
-    expect(updates).toEqual([])
-  })
-
-  test.each([
-    ['a conversion', sent(PENDING), sent(COMPLETED)],
-    ['the conversion of another receive in dollar mode', converting(PENDING), converting(COMPLETED)],
-  ])('a transfer from someone is announced as soon as %s delivers', async (_, open, ended) => {
-    records(ms => (ms >= 20_000 ? { deposit: ended } : {}), [open])
-    const { updates } = await arrive(received(), 20_000)
+  test('a transfer from someone is announced as soon as nothing is open', async () => {
+    records(ms => (ms >= 20_000 ? {} : { open: OPEN }))
+    const { updates } = await arrive(20_000)
     expect(updates).toEqual([])
     await jest.advanceTimersByTimeAsync(REFUND_READ)
     expect(updates).toMatchObject([{ id: ID, stage: 'received', sat: 31_473 }])
   })
 
-  test('a transfer from someone waits for nothing but its own three seconds while dollar mode converts it', async () => {
-    const own = received({ conversionDetails: { status: PENDING, conversions: [] } })
-    records(() => ({ transfer: own }), [own])
-    const { updates } = await arrive(own, CONVERSION_INFO_WAIT_MS)
-    expect(updates).toHaveLength(1)
-  })
-
   test('a transfer from someone is announced, once, when the conversion never ends', async () => {
-    records(() => ({}), [sent(PENDING)])
-    const { updates } = await arrive(received(), CONVERSION_INFO_WAIT_MS + REFUND_NAMED_WITHIN_MS - 1)
+    records(() => ({ open: OPEN }))
+    const { updates } = await arrive(CONVERSION_INFO_WAIT_MS + REFUND_NAMED_WITHIN_MS - 1)
     expect(updates).toEqual([])
     await jest.advanceTimersByTimeAsync(60_000)
     expect(updates).toMatchObject([{ id: ID, stage: 'received' }])
   })
 
-  test('a conversion that starts during the wait does not prolong it', async () => {
-    records(ms => (ms >= 20_000 ? { deposit: sent(COMPLETED) } : {}), [sent(PENDING)])
-    const { updates } = await arrive(received(), CONVERSION_INFO_WAIT_MS)
-    sdk.listPayments.mockResolvedValue({ payments: [sent(PENDING, { id: 'later' })] })
-    await jest.advanceTimersByTimeAsync(30_000)
-    expect(updates).toHaveLength(1)
-  })
-
-  test('a deposit that cannot be read keeps the wait, and the transfer is still announced at its end', async () => {
-    sdk.listPayments.mockResolvedValue({ payments: [sent(PENDING)] })
-    sdk.getPayment.mockImplementation(async ({ paymentId }: { paymentId: string }) => {
-      if (paymentId !== ID) {
-        throw new Error('storage')
-      }
-      return { payment: received() }
+  // Dollar mode converts what arrived, and the pass counts that conversion with the others.
+  describe('the conversion dollar mode makes of the transfer itself', () => {
+    test.each([
+      ['with its info', own({ conversionInfo: amm('AutoConversion', PENDING) })],
+      ['before its info', own()],
+      ['waiting for its own refund', own({ conversionInfo: amm('AutoConversion', REFUND_NEEDED) })],
+    ])('does not hold it, %s', async (_, deposit) => {
+      records(() => ({ open: OPEN, own: deposit }))
+      const { updates } = await arrive(CONVERSION_INFO_WAIT_MS)
+      expect(updates).toHaveLength(1)
     })
-    const { updates } = await arrive(received(), 60_000)
-    expect(updates).toEqual([])
-    await jest.advanceTimersByTimeAsync(ALL)
-    expect(updates).toHaveLength(1)
+
+    test('does not hold it when another install makes it, which this one does not count', async () => {
+      records(() => ({ own: own() }))
+      const { updates } = await arrive(CONVERSION_INFO_WAIT_MS)
+      expect(updates).toHaveLength(1)
+    })
+
+    test('does not answer for another that is open', async () => {
+      records(() => ({ open: { refunded: 0, skipped: 2, failed: 0 }, own: own() }))
+      const { updates } = await arrive(60_000)
+      expect(updates).toEqual([])
+    })
+
+    // The one left in the count is then another conversion.
+    test.each([
+      ['ended before the pass', own({ conversionInfo: amm('AutoConversion', COMPLETED) })],
+      ['was refunded before the pass', own({ conversionInfo: amm('AutoConversion', REFUNDED) })],
+    ])('is not taken off the count once it %s', async (_, deposit) => {
+      records(() => ({ open: OPEN, own: deposit }))
+      const { updates } = await arrive(60_000)
+      expect(updates).toEqual([])
+    })
+
+    test.each([
+      ['started during the pass', undefined, own()],
+      ['ended during the pass', own(), own({ conversionInfo: amm('AutoConversion', COMPLETED) })],
+    ])('waits a round more when it %s', async (_, before, after) => {
+      let passes = 0
+      records(() => ({ own: passes === 0 ? before : after }))
+      sdk.refundPendingConversions.mockImplementation(async () => {
+        passes += 1
+        return passes === 1 ? OPEN : NONE
+      })
+      const { updates } = await arrive(CONVERSION_INFO_WAIT_MS)
+      expect(updates).toEqual([])
+      await jest.advanceTimersByTimeAsync(REFUND_READ)
+      expect(updates).toHaveLength(1)
+    })
   })
 
   test.each([
-    ['in another asset', tokenSent(PENDING, 99_000_000n)],
-    ['of less than what arrived', sent(PENDING, { amount: 31_472n })],
-    ['already delivered', sent(COMPLETED)],
-    ['already given back', sent(REFUNDED)],
-    ['that is a plain send', sent(PENDING, { details: { tag: 'Spark', inner: {} } })],
-    ['of a receive already converted', converting(COMPLETED)],
-    ['never made, of a receive that failed', converting(FAILED)],
-    ['of a receive that has not landed', converting(PENDING, { status: 1 })],
-    ['of a plain receive', converting(PENDING, { conversionDetails: undefined })],
-    ['of a conversion seen by its delivery', converting(PENDING, { details: bareSats({ conversionInfo: amm('SelfTransfer', PENDING) }).details })],
-  ])('a deposit %s holds nothing back', async (_, listed) => {
-    records(() => ({}), [listed])
-    const { updates } = await arrive(received(), CONVERSION_INFO_WAIT_MS)
-    expect(updates).toHaveLength(1)
-  })
-
-  test.each([
-    ['delivered', COMPLETED],
-    ['given back', REFUNDED],
-  ])('a failed receive whose deposit was %s holds nothing back', async (_, status) => {
-    records(() => ({ nested: nested(status) }), [converting(FAILED)])
-    const { updates } = await arrive(received(), CONVERSION_INFO_WAIT_MS)
-    expect(updates).toHaveLength(1)
-  })
-
-  test('deposits are looked for past the first page, and only as far back as the SDK follows an order', async () => {
-    const rows = [...Array.from({ length: 100 }, (_, i) => sent(COMPLETED, { id: `s${i}` })), sent(PENDING)]
-    records(() => ({}), rows)
-    sdk.listPayments.mockImplementation(async ({ offset, limit }: { offset: number; limit: number }) => ({
-      payments: rows.slice(offset, offset + limit),
-    }))
-    const { updates } = await arrive(received(), CONVERSION_INFO_WAIT_MS)
+    ['fails', async () => Promise.reject(new Error('offline'))],
+    ['never answers', () => new Promise<never>(() => undefined)],
+  ])('a pass that %s holds the transfer, which is still announced when the time is over', async (_, pass) => {
+    records(() => ({}))
+    sdk.refundPendingConversions.mockImplementation(pass)
+    const { updates } = await arrive(CONVERSION_INFO_WAIT_MS + REFUND_NAMED_WITHIN_MS - 1)
     expect(updates).toEqual([])
-    const { fromTimestamp, typeFilter } = sdk.listPayments.mock.calls[0][0]
-    expect(typeFilter).toEqual([PaymentType.Send, PaymentType.Receive])
-    expect(Number(fromTimestamp)).toBeLessThanOrEqual(NOW - 24 * HOUR)
-    expect(Number(fromTimestamp)).toBeGreaterThan(NOW - 48 * HOUR)
-  })
-
-  test('a list that cannot be read announces, since History holds the record', async () => {
-    records(() => ({}), [])
-    sdk.listPayments.mockRejectedValue(new Error('storage'))
-    const { updates } = await arrive(received(), CONVERSION_INFO_WAIT_MS)
+    await jest.advanceTimersByTimeAsync(1)
     expect(updates).toHaveLength(1)
   })
 
-  test('no read is made once the active wallet moved, with the connection still up', async () => {
-    records(() => ({}), [sent(PENDING)])
-    const { updates } = await arrive(received(), 30_000)
+  test('a pass with no answer is the only one', async () => {
+    records(() => ({}))
+    sdk.refundPendingConversions.mockImplementation(() => new Promise<never>(() => undefined))
+    await arrive(ALL)
+    expect(sdk.refundPendingConversions).toHaveBeenCalledTimes(1)
+  })
+
+  test('a pass that failed once is asked again', async () => {
+    records(() => ({}))
+    sdk.refundPendingConversions.mockRejectedValueOnce(new Error('offline'))
+    const { updates } = await arrive(CONVERSION_INFO_WAIT_MS)
+    expect(updates).toEqual([])
+    await jest.advanceTimersByTimeAsync(REFUND_READ)
+    expect(updates).toHaveLength(1)
+  })
+
+  test('nothing is asked once the active wallet moved, with the connection still up', async () => {
+    records(() => ({ open: OPEN }))
+    const { updates } = await arrive(30_000)
     jest.mocked(getActiveWalletId).mockResolvedValue('other')
-    const reads = sdk.getPayment.mock.calls.length
+    const [passes, reads] = [sdk.refundPendingConversions.mock.calls.length, sdk.getPayment.mock.calls.length]
     await jest.advanceTimersByTimeAsync(ALL)
+    expect(sdk.refundPendingConversions).toHaveBeenCalledTimes(passes)
     expect(sdk.getPayment).toHaveBeenCalledTimes(reads)
     expect(updates).toEqual([])
   })
 
   test('a wallet that moved while the last read was out is not told', async () => {
-    sdk.getPayment.mockImplementation(async () => {
-      jest.mocked(getActiveWalletId).mockResolvedValue('other')
-      return { payment: received() }
+    records(() => ({}))
+    sdk.getPayment.mockImplementation(async ({ paymentId }: { paymentId: string }) => {
+      if (paymentId === ID) {
+        jest.mocked(getActiveWalletId).mockResolvedValue('other')
+      }
+      return { payment: bareSats() }
     })
-    const { updates } = await arrive(received(), CONVERSION_INFO_WAIT_MS)
-    expect(sdk.getPayment).toHaveBeenCalledTimes(1)
+    const { updates } = await arrive(CONVERSION_INFO_WAIT_MS)
     expect(updates).toEqual([])
   })
 
-  test('ending the subscription ends the wait, and no read starts after one that was out', async () => {
-    records(() => ({}), [sent(PENDING)])
-    const { updates, off } = await arrive(received(), 30_000)
+  test('ending the subscription ends the wait, and no read starts after a pass that was out', async () => {
+    records(() => ({ open: OPEN }))
+    const { updates, off } = await arrive(30_000)
     let answer!: (value: object) => void
-    sdk.getPayment.mockReturnValueOnce(new Promise(resolve => (answer = resolve)))
+    sdk.refundPendingConversions.mockReturnValueOnce(new Promise(resolve => (answer = resolve)))
     await jest.advanceTimersByTimeAsync(REFUND_READ)
-    const reads = sdk.getPayment.mock.calls.length
+    const reads = transferReads()
     off()
-    answer({ payment: sent(PENDING) })
-    await jest.advanceTimersByTimeAsync(0)
-    expect(jest.getTimerCount()).toBe(0)
+    answer(NONE)
     await jest.advanceTimersByTimeAsync(ALL)
+    expect(jest.getTimerCount()).toBe(0)
     expect(updates).toEqual([])
-    expect(sdk.getPayment).toHaveBeenCalledTimes(reads)
+    expect(transferReads()).toBe(reads)
   })
 })
 
@@ -475,7 +441,7 @@ describe('one payment, one wallet', () => {
     await listener.onEvent(succeeded(bareSats()))
     await jest.advanceTimersByTimeAsync(CONVERSION_INFO_WAIT_MS)
     expect(updates).toHaveLength(1)
-    expect(sdk.getPayment).toHaveBeenCalledTimes(1)
+    expect(transferReads()).toBe(1)
   })
 
   test('two payments are two announcements', async () => {
@@ -535,11 +501,13 @@ describe('one payment, one wallet', () => {
 
   test('a reconnect that lands while the read is in flight announces nothing', async () => {
     let answer: (value: { payment: object }) => void = () => undefined
-    sdk.getPayment.mockReturnValue(new Promise(resolve => (answer = resolve)))
+    sdk.getPayment.mockImplementation(({ paymentId }: { paymentId: string }) =>
+      paymentId === ID ? new Promise(resolve => (answer = resolve)) : Promise.reject(new Error('not found')),
+    )
     const { updates } = await subscribe()
     await listener.onEvent(succeeded(bareSats()))
     await jest.advanceTimersByTimeAsync(CONVERSION_INFO_WAIT_MS)
-    expect(sdk.getPayment).toHaveBeenCalledTimes(1)
+    expect(transferReads()).toBe(1)
     await disconnectSpark()
     await connectSpark('abandon abandon abandon')
     answer({ payment: bareSats() })

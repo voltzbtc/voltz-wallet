@@ -109,28 +109,30 @@ is announced that much late, and a failed read announces it, since History holds
 moved or a connection changed during the wait announces nothing.
 
 A refund takes longer to name. It is a plain transfer until the SDK reads the order behind it, which it does
-for the conversion's first minute and then every 150 s, and for a conversion another install placed only once
-the deposit is 10 minutes old. So a transfer that is bare after the wait is held while the wallet has an open
-conversion it could be giving back, in the same asset and for no less than what arrived, and is read again
-every 10 s. Its deposit is a payment of its own, open while its AMM info reads Pending or RefundNeeded, or,
-for a receive that dollar mode converts, it is nested under that receive, where no list shows it. That one is
-read by its id, which the SDK derives from the receive's (`receiveDepositId`). The receive's own
-`conversionDetails` do not answer for it: turning dollar mode off during the conversion marks the receive
-Failed with the deposit still out. They only say whether a deposit not stored yet is expected. Each round reads
-the deposits before the transfer, since the SDK names a refund before it ends the deposit. Named as the
-wallet's own money, the transfer announces nothing. Still bare once those deposits ended, or after
-`REFUND_NAMED_WITHIN_MS`, it is announced. The price is a payment from someone else announced late, normally
-by the length of a conversion, while one of at least its size is open.
+for the conversion's first minute and then every 150 s. So before each read of the transfer the app asks the SDK
+for that pass itself (`refundPendingConversions`). The pass moves no money. It names what the provider has
+refunded by now and counts the conversions that have no end yet, and while it counts one the transfer is held
+and the two are read again every 10 s. The count goes first because the SDK names a refund before it drops the
+conversion, so a transfer still bare after a count of none is a payment. Named as the wallet's own money, it
+announces nothing. A pass that fails or does not answer counts as one open. After `REFUND_NAMED_WITHIN_MS` the
+transfer is announced whatever the count, since a quote whose deposit never left is counted for 24 hours.
+
+The payment list does not answer this. Dollar mode nests a deposit under the receive it converts, where no list
+shows it, a receive it stopped converting reads Failed with the deposit still out, and a receive claimed late
+carries the date it was sent. Dollar mode converts a payment from someone as well, and the pass counts that
+conversion. Its deposit is read by an id the SDK derives from the receive's (`receiveDepositId`), and it is taken
+off the count when it was open both before and after the pass. The price is that a payment from someone else,
+with no memo or amount, is announced late while any conversion of the wallet is open.
 
 Some refunds still read as a payment in the notice:
 
 - One whose order says refunded and names no transfer, or a token transfer that cannot be looked up. The SDK
   never names it, so History shows a payment as well.
-- One of a receive that another install was converting in dollar mode, while that install stays closed, since
-  it alone can name it.
-- One whose deposit left without its conversion info, because the call failed or the app closed between the
-  two, when it arrives before the SDK's next pass. Until then the deposit is a plain send, told apart from a
-  payment to someone by nothing the app can read. History corrects itself at that pass.
+- One of a receive that another install was converting in dollar mode, since it alone counts and names it, when
+  it does neither within the time above.
+- One of a conversion another install placed less than 10 minutes earlier, with that install closed. The SDK
+  leaves it to that install for that long.
+- One the provider sends more than 24 hours after the deposit, when the SDK has given the order up.
 
 Lightning, deposits, HTLC, cross-chain and a transfer whose invoice carries a memo or an amount announce at
 once. The amount is read from the invoice's own bytes (`sparkInvoice.ts`), since the SDK hands only its
