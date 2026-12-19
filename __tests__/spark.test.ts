@@ -1071,6 +1071,34 @@ describe('an event with no payment', () => {
     expect(onChange).toHaveBeenCalledTimes(1)
   })
 
+  // A settled conversion raises this alone, so it is what turns its two rows into one.
+  test('PaymentMetadataUpdated refreshes the lists, and announces nothing', async () => {
+    const leg = {
+      id: 'p1',
+      paymentType: PaymentType.Receive,
+      status: 0,
+      amount: 31_473n,
+      fees: 0n,
+      timestamp: 1n,
+      details: {
+        tag: 'Spark',
+        inner: { conversionInfo: { tag: 'Amm', inner: { status: 1, purpose: { tag: 'SelfTransfer' } } } },
+      },
+    }
+    const event = { tag: SdkEvent_Tags.PaymentMetadataUpdated, inner: { payment: leg } } as unknown as SdkEvent
+    const onChange = jest.fn()
+    const offPayments = await sparkSubscribeToPayments(onChange)
+    await lastListener().onEvent(event)
+    offPayments()
+    expect(onChange).toHaveBeenCalledTimes(1)
+
+    const onUpdate = jest.fn()
+    const offReceives = await sparkSubscribeToReceives(onUpdate)
+    await lastListener().onEvent(event)
+    offReceives()
+    expect(onUpdate).not.toHaveBeenCalled()
+  })
+
   // A listener's rejection reaches Rust as a panic in a library built to abort.
   test('a subscriber that throws, or an event that cannot be read, never rejects into the binding', async () => {
     const off = await sparkSubscribeToPayments(() => {
@@ -1259,7 +1287,7 @@ describe('receiveUpdateFromEvent', () => {
         tag: 'Token',
         inner: {
           metadata: { identifier: USDB.identifier, ticker: 'USDB', decimals: 6 },
-          invoiceDetails: { invoice: 'spark1invoice' },
+          invoiceDetails: { invoice: 'spark1invoice', description: 'Coffee' },
         },
       },
     }
@@ -1273,7 +1301,7 @@ describe('receiveUpdateFromEvent', () => {
     ['a Lightning receive', { details: { tag: 'Lightning', inner: {} } }, 'lightning'],
     ['an on-chain deposit', { details: { tag: 'Deposit', inner: {} } }, 'bitcoin'],
     ['a Spark transfer named only by its method', { method: 1 }, 'spark'],
-    // With an invoice on it, since a bare transfer's pending event may be a conversion's delivery.
+    // With a memo on it, since a transfer with neither memo nor amount may be a conversion's delivery.
     [
       'a token transfer',
       {
@@ -1281,7 +1309,7 @@ describe('receiveUpdateFromEvent', () => {
           tag: 'Token',
           inner: {
             metadata: { identifier: USDB.identifier, ticker: 'USDB', decimals: 6 },
-            invoiceDetails: { invoice: 'spark1invoice' },
+            invoiceDetails: { invoice: 'spark1invoice', description: 'Coffee' },
           },
         },
       },
@@ -1331,6 +1359,7 @@ describe('receiveUpdateFromEvent', () => {
     test.each([
       ['sats', sats({})],
       ['token', token({})],
+      ['invoiced', sats({ invoiceDetails: { invoice: 'spark1invoice' } })],
     ])('a bare pending %s transfer, which may be the pool delivering, is not announced', (_, payment) => {
       expect(receiveUpdateFromEvent(event(SdkEvent_Tags.PaymentPending, payment))).toBeNull()
     })
@@ -1342,7 +1371,7 @@ describe('receiveUpdateFromEvent', () => {
     })
 
     test('a transfer that says what paid it is still announced', () => {
-      const invoiced = sats({ invoiceDetails: { invoice: 'spark1invoice' } })
+      const invoiced = sats({ invoiceDetails: { invoice: 'spark1invoice', description: 'Coffee' } })
       const htlc = sats({ htlcDetails: { paymentHash: 'ab' } })
       const crossChain = token({ conversionInfo: { tag: 'Orchestra', inner: { chain: 'tron', asset: 'USDT' } } })
       for (const payment of [invoiced, htlc, crossChain]) {
@@ -4241,8 +4270,30 @@ describe('sparkListHistory', () => {
       expect(item.conversion?.to).toMatchObject({ amount: '7.91091799', fee: '0.015' })
     })
 
-    // A self-transfer, which is how Convert runs, links the sent leg away and writes no
-    // conversion_status, so the SDK builds no step, and the leg that arrived is all a list or a get can read
+    // A Convert of 0.32.0 nests the leg that left under the one that arrived and builds the step from
+    // both, so its row states each side with no note (may_have_amm_children in utils/payments.rs).
+    test('a Convert names both sides from the step, in one row', async () => {
+      const item = await one({
+        amount: 10_100_000n,
+        details: usdbDetails(amm(1, 'SelfTransfer', 12_000n)),
+        conversionDetails: {
+          status: 1,
+          conversions: [{ provider: 0, status: 1, from: satsSide(12_345n), to: usdbSide(10_100_000n, 12_000n) }],
+        },
+      })
+
+      expect(item).toMatchObject({
+        direction: 'converted',
+        status: 'complete',
+        conversion: {
+          from: { ticker: null, amount: '12345' },
+          to: { ticker: 'USDB', assetId: USDB.identifier, amount: '10.1', fee: '0.012' },
+        },
+      })
+    })
+
+    // Up to 0.29.0 a self-transfer wrote no conversion_status, so the SDK built no step, and the leg
+    // that arrived is all a list or a get can read of a Convert from then
     // (sdk/payments/conversion.rs, pre_link_conversion_children, complete_conversion_and_send).
     test('a Convert into a token knows it left sats, without saying how many', async () => {
       const item = await one({ amount: 25_337_999n, details: usdbDetails(amm(1, 'SelfTransfer', 50_956n)) })
@@ -4320,6 +4371,52 @@ describe('sparkListHistory', () => {
         from: { ticker: 'USDB', assetId: USDB.identifier, amount: '25.388955', fee: '0.05' },
       })
     })
+
+    // The deposit settled into the provider, which holds it until the order ends (settle_deposit and
+    // settle in orchestra.rs, 0.32.0).
+    test.each([
+      [0, 'pending', 'pending'],
+      [1, 'complete', 'complete'],
+      [2, 'failed', 'failed'],
+      [3, 'failed', 'refundPending'],
+      [4, 'failed', 'refunded'],
+    ])('a sent leg at conversion status %s reads %s, whatever its own transfer says (I4)', async (status, row, conversion) => {
+      for (const purpose of ['SelfTransfer', 'AutoConversion', 'OngoingPayment', undefined]) {
+        const item = await one({ paymentType: 0, amount: 31_191n, details: satsDetails(amm(status, purpose)) })
+        expect(item).toMatchObject({ direction: 'converted', status: row, conversion: { status: conversion } })
+      }
+    })
+
+    test.each(['SelfTransfer', 'AutoConversion'])('the arriving leg of a %s conversion still Pending reads pending (I4)', async purpose => {
+      const item = await one({ amount: 25_337_999n, details: usdbDetails(amm(0, purpose)) })
+
+      expect(item).toMatchObject({ direction: 'converted', status: 'pending', conversion: { status: 'pending' } })
+    })
+
+    test('a leg whose own transfer failed stays failed while its conversion is Pending', async () => {
+      const item = await one({ paymentType: 0, status: 2, amount: 31_191n, details: satsDetails(amm(0, 'SelfTransfer')) })
+
+      expect(item.status).toBe('failed')
+    })
+
+    // The refund leg copies the conversion's purpose, and the sent leg nested under it makes a step
+    // whose two sides are the one asset (settle_refunded and link_legs, 0.32.0).
+    test.each(['SelfTransfer', 'AutoConversion', 'OngoingPayment'])(
+      'the refund of a %s conversion is a receive that says it was a refund, never a failed conversion (I5)',
+      async purpose => {
+        const item = await one({
+          amount: 31_191n,
+          details: satsDetails(amm(4, purpose)),
+          conversionDetails: {
+            status: 4,
+            conversions: [{ provider: 0, status: 4, from: satsSide(31_191n), to: satsSide(31_191n) }],
+          },
+        })
+
+        expect(item).toMatchObject({ direction: 'received', status: 'complete', poolRefund: true })
+        expect(item.conversion?.status).toBe('refunded')
+      },
+    )
 
     test('the refund that follows stays a receive and says it was a refund', async () => {
       const item = await one({ amount: 31_473n, details: satsDetails(amm(4)) })

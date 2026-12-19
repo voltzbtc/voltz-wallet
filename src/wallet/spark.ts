@@ -137,6 +137,7 @@ import {
 import { conversionNotesEra, keepConversionNote, withConversionNotes } from './conversionNotes'
 import { exportNotesFor, withPaymentNotes } from './paymentNotes'
 import { formatBaseUnitsExact, toBaseUnitsExact } from './sparkConvert'
+import { sparkInvoiceNamesAmount } from './sparkInvoice'
 import { parseZap } from './history'
 import type {
   HistoryAsset,
@@ -6597,14 +6598,18 @@ function ammInfo(p: Payment) {
 // converted. The payment is the conversion when its asset is the conversion's destination, not its source.
 // Only an AMM step is the wallet swapping its own balance: the SDK also writes a cross-chain arrival
 // as a step (the paid asset on another chain in, the Spark asset out), and that is money arriving.
-// A conversion to the wallet's own address, which is how Convert runs, carries no conversionDetails:
-// its AMM info and purpose sit on the details, and the purpose names it. A refund from the pool has no
-// purpose, and it stays a receive. The leg that left is listed only until the SDK links it away, or
-// for good when the conversion did not finish, and a conversion is all it is.
+// The legs of a conversion to the wallet's own address, which is how Convert runs, carry the AMM info
+// and its purpose on their details. A receive whose info says Refunded is what the provider sent back,
+// which copies the conversion's purpose (settle_refunded in orchestra.rs, 0.32.0; a refund written before
+// 0.30 has none), and it stays a receive. The leg that left is listed only until the SDK links it under
+// the one that arrived, or for good when the conversion did not finish, and a conversion is all it is.
 function isConversionLeg(p: Payment): boolean {
   const info = ammInfo(p)
   if (info) {
-    return p.paymentType === PaymentType.Send || info.purpose !== undefined
+    return (
+      p.paymentType === PaymentType.Send ||
+      (info.purpose !== undefined && info.status !== ConversionStatus.Refunded)
+    )
   }
   if (p.paymentType !== PaymentType.Receive) {
     return false
@@ -6618,8 +6623,8 @@ function isConversionLeg(p: Payment): boolean {
   return steps.some(step => step.to.asset.identifier === asset && step.from.asset.identifier !== asset)
 }
 
-// The leg the pool sent back carries the AMM info on its own details. A real receive reaches the same
-// status only through the step of a child leg, which says nothing about the money it brought in.
+// The leg the provider sent back carries the AMM info on its own details. A real receive reaches the
+// same status only through the step of a child leg, which says nothing about the money it brought in.
 function isPoolRefund(p: Payment): boolean {
   return (
     p.paymentType === PaymentType.Receive &&
@@ -6737,8 +6742,9 @@ function undelivered(status: HistoryConversionStatus | undefined): boolean {
   return status === 'failed' || status === 'refundPending' || status === 'refunded'
 }
 
-// A payment's own status says the transfer settled, and on a conversion's leg that is the part that
-// went to the pool. When the conversion then did not deliver, the leg has to read as what it became.
+// A payment's own status says the transfer settled, and on the leg of a conversion that left, that is the
+// deposit reaching the provider, which holds the value until it delivers or refunds. So a leg reads as
+// pending while its conversion is, and as what it became when the conversion did not deliver.
 // A cross-chain send is the same on the provider's leg. A receive that a conversion failed after is
 // still money in, in sats, so only a conversion in flight holds it back.
 function legStatus(
@@ -6748,7 +6754,10 @@ function legStatus(
 ): HistoryStatus {
   const own = historyStatus(p.status)
   if (isConversionLeg(p)) {
-    return undelivered(conversion?.status) ? 'failed' : own
+    if (undelivered(conversion?.status)) {
+      return 'failed'
+    }
+    return own === 'complete' && conversion?.status === 'pending' ? 'pending' : own
   }
   if (undelivered(delivery)) {
     return 'failed'
@@ -6981,7 +6990,9 @@ export function sparkRefreshWallet(): Promise<void> {
   return done
 }
 
-// Fires on any SDK event, broad on purpose, favouring correctness over minimal refetches.
+// Fires on any SDK event, broad on purpose, favouring correctness over minimal refetches. A list needs
+// PaymentMetadataUpdated above all: a settled conversion raises no other event once its leg that left is
+// nested under the one that arrived, and two rows become one.
 export async function sparkSubscribeToPayments(onChange: () => void): Promise<() => void> {
   return sparkAddEventListener(() => onChange())
 }
@@ -7009,11 +7020,12 @@ function withAssetAndRail(p: Payment): { asset?: HistoryAsset; rail?: NoticeRail
   return { ...(asset ? { asset } : {}), ...(rail ? { rail } : {}) }
 }
 
-// The pool's delivery of a conversion starts its claim before the swap's answer lets the SDK write
-// the conversion's info on it, so its pending event is a bare transfer like any other, and the success
-// that would take an announcement down never comes, since the SDK holds back a conversion child's
-// events by then. Its success can land bare too, so sparkSubscribeToReceives reads it again before
-// announcing. Only a transfer with nothing else on it can be that delivery.
+// A conversion's value comes back as a Spark or token transfer, and its first events can come before the
+// SDK has written the conversion's info on it (guide/token_conversion.html, "Converting your own
+// balance"), which on another install of the wallet and for a refund is the rule.
+// A pending event of such a transfer announces nothing, and sparkSubscribeToReceives reads its success
+// again before announcing. The delivery pays an invoice the SDK makes with no memo and no amount
+// (delivery_invoice in orchestra.rs, 0.32.0), so an invoice that has either is someone's payment.
 function mayBeConversionDelivery(p: Payment): boolean {
   const details = p.details
   if (details?.tag !== 'Spark' && details?.tag !== 'Token') {
@@ -7021,7 +7033,15 @@ function mayBeConversionDelivery(p: Payment): boolean {
   }
   const { invoiceDetails, conversionInfo } = details.inner
   const htlc = 'htlcDetails' in details.inner ? details.inner.htlcDetails : undefined
-  return invoiceDetails === undefined && conversionInfo === undefined && htlc === undefined
+  const asked =
+    invoiceDetails !== undefined &&
+    (Boolean(invoiceDetails.description) || sparkInvoiceNamesAmount(invoiceDetails.invoice))
+  return !asked && conversionInfo === undefined && htlc === undefined
+}
+
+// Money the wallet already had, coming back from a conversion as its delivery or as its refund.
+function returnsOwnMoney(p: Payment): boolean {
+  return isConversionLeg(p) || isPoolRefund(p)
 }
 
 function receivedUpdate(p: Payment): ReceiveUpdate {
@@ -7031,27 +7051,26 @@ function receivedUpdate(p: Payment): ReceiveUpdate {
 export function receiveUpdateFromEvent(event: SdkEvent): ReceiveUpdate | null {
   if (event.tag === SdkEvent_Tags.PaymentSucceeded && event.inner.payment.paymentType === PaymentType.Receive) {
     const p = event.inner.payment
-    return isConversionLeg(p) ? null : receivedUpdate(p)
+    return returnsOwnMoney(p) ? null : receivedUpdate(p)
   }
   if (event.tag === SdkEvent_Tags.PaymentPending && event.inner.payment.paymentType === PaymentType.Receive) {
     const p = event.inner.payment
-    return isConversionLeg(p) || mayBeConversionDelivery(p)
+    return returnsOwnMoney(p) || mayBeConversionDelivery(p)
       ? null
       : { id: p.id, stage: 'incoming', sat: Number(p.amount), ...withAssetAndRail(p) }
   }
   if (event.tag === SdkEvent_Tags.PaymentFailed && event.inner.payment.paymentType === PaymentType.Receive) {
     const p = event.inner.payment
-    return isConversionLeg(p) ? null : { id: p.id, stage: 'failed', sat: Number(p.amount) }
+    return returnsOwnMoney(p) ? null : { id: p.id, stage: 'failed', sat: Number(p.amount) }
   }
   return null
 }
 
-// How long a bare transfer that settled waits before it is announced. The pool's delivery can settle
-// before the swap's answer lets the SDK write the conversion's info on it, or on another install before
-// real-time sync brings that info, and an overlay once up cannot be taken back. The swap's answer is
-// expected right after the pool sends the delivery, and this figure is a judgement rather than a
-// measured bound: an answer later than it announces the delivery as a payment, and a bare transfer from
-// someone is announced that much later.
+// How long a transfer that may be a conversion's waits, once settled, before it is announced. It can
+// settle on another install before real-time sync brings the conversion's info, and a refund can settle
+// before the order's answer names it, which the SDK asks for every 1 to 2 s; an overlay once up cannot be
+// taken back. This figure is a judgement rather than a measured bound: info later than it announces the
+// transfer as a payment, and a transfer from someone with no memo or amount is announced that much later.
 export const CONVERSION_INFO_WAIT_MS = 3_000
 
 // Enough to hold a burst of payments, and bounded since a subscription lives as long as its connection.
@@ -7092,7 +7111,7 @@ function announceAfterRecheck(
       .then(res => res.payment)
       .catch(() => payment)
     const active = await getActiveWalletId()
-    if (!isConversionLeg(current) && here() && (active ?? PRIMARY_ID) === walletId) {
+    if (!returnsOwnMoney(current) && here() && (active ?? PRIMARY_ID) === walletId) {
       onUpdate(receivedUpdate(current), walletId)
     }
   }

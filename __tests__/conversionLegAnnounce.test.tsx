@@ -13,6 +13,7 @@ import {
 } from '../src/wallet/spark'
 import { getActiveWalletId } from '../src/wallet/walletRegistry'
 import { USDB } from '../src/wallet/tokens'
+import { bech32m } from '@scure/base'
 
 jest.mock('../src/config', () => ({
   getBreezSparkApiKey: () => 'test-spark-api-key',
@@ -49,9 +50,9 @@ const sdk = (
 type Listener = { onEvent: (event: unknown) => Promise<void> }
 
 const ID = 'c5a2e1f0-0000-7000-8000-000000000001'
-const amm = (purpose: string) => ({
+const amm = (purpose: string, status = 0) => ({
   tag: 'Amm',
-  inner: { poolId: 'pool', conversionId: 'c1', status: 0, purpose: { tag: purpose } },
+  inner: { poolId: 'pool', conversionId: 'c1', status, purpose: { tag: purpose } },
 })
 const bareSats = (inner: object = {}) => ({
   id: ID,
@@ -67,6 +68,18 @@ const bareToken = (inner: object = {}) => ({
   amount: 25_337_999n,
   details: { tag: 'Token', inner: { metadata: { identifier: USDB.identifier, ticker: 'USDB', decimals: 6 }, ...inner } },
 })
+// The invoice the SDK makes for a conversion's delivery, with no memo and no amount.
+const DELIVERY_INVOICE = bech32m.encode(
+  'spark',
+  bech32m.toWords(
+    Uint8Array.from([0x0a, 33, 0x02, ...Array(32).fill(7), 0x12, 22, 0x08, 1, 0x12, 16, ...Array(16).fill(9), 0x22, 0]),
+  ),
+  false,
+)
+// 1000 sats, from the SDK's own tests (crates/spark/src/address/mod.rs, 0.32.0).
+const AMOUNT_INVOICE =
+  'sparkrt1pgss8cf4gru7ece2ryn8ym3vm3yz8leeend2589m7svq2mgv0xncfyx8zf8ssqgjzqqe5pmwfwyh9u4u6wgrepzk7j6j5prdv4kk7v3pqdur4y4c5nlcyr7lksm4mhrhdzakas9yt8gz4levtnfe49sgkqknywstpzxd8hk8qcgvp7x22q3qxz8gqudyp7rmuglc2axjqnlzz7d047gndmxff6ud02fvdgasdsq2en2aah6g52rq4qq7peler4s4d85s7prhm6sqzqj7gvc9nlzucy4yfh206fyqpk9zez'
+const invoiced = (invoice: string, description?: string) => ({ invoiceDetails: { invoice, description } })
 const succeeded = (payment: object) => ({ tag: SdkEvent_Tags.PaymentSucceeded, inner: { payment } })
 
 let listener: Listener
@@ -119,6 +132,43 @@ describe('a bare receive that settled is read again before it is announced', () 
     expect(updates).toEqual([])
   })
 
+  // The delivery of 0.32.0 pays an invoice the SDK made, and another install sees it before its info.
+  test.each([
+    ['sats', bareSats(invoiced(DELIVERY_INVOICE)), bareSats({ ...invoiced(DELIVERY_INVOICE), conversionInfo: amm('SelfTransfer') })],
+    ['a token', bareToken(invoiced(DELIVERY_INVOICE)), bareToken({ ...invoiced(DELIVERY_INVOICE), conversionInfo: amm('AutoConversion', 1) })],
+  ])('an invoiced delivery in %s announces nothing, neither on its way nor settled (I6)', async (_, bare, tagged) => {
+    sdk.getPayment.mockResolvedValue({ payment: tagged })
+    const { updates } = await subscribe()
+    await listener.onEvent({ tag: SdkEvent_Tags.PaymentPending, inner: { payment: { ...bare, status: 1 } } })
+    await listener.onEvent(succeeded(bare))
+    await jest.advanceTimersByTimeAsync(CONVERSION_INFO_WAIT_MS)
+    expect(sdk.getPayment).toHaveBeenCalledTimes(1)
+    expect(updates).toEqual([])
+  })
+
+  test('an invoiced receive with no memo and no amount is announced once it stays bare', async () => {
+    sdk.getPayment.mockResolvedValue({ payment: bareSats(invoiced(DELIVERY_INVOICE)) })
+    const { updates } = await subscribe()
+    await listener.onEvent(succeeded(bareSats(invoiced(DELIVERY_INVOICE))))
+    await jest.advanceTimersByTimeAsync(CONVERSION_INFO_WAIT_MS)
+    expect(updates).toMatchObject([{ id: ID, stage: 'received' }])
+  })
+
+  // The provider sends a refund as a plain transfer, and the SDK names it once the order says so.
+  test.each(['SelfTransfer', 'AutoConversion', 'OngoingPayment'])(
+    'the refund of a %s conversion announces nothing, bare first or named at once (I5)',
+    async purpose => {
+      const refund = bareSats({ conversionInfo: amm(purpose, 4) })
+      sdk.getPayment.mockResolvedValue({ payment: refund })
+      const { updates } = await subscribe()
+      await listener.onEvent(succeeded(bareSats()))
+      await listener.onEvent(succeeded({ ...refund, id: 'named' }))
+      await listener.onEvent({ tag: SdkEvent_Tags.PaymentPending, inner: { payment: { ...refund, id: 'coming', status: 1 } } })
+      await jest.advanceTimersByTimeAsync(CONVERSION_INFO_WAIT_MS)
+      expect(updates).toEqual([])
+    },
+  )
+
   test('a transfer that stays bare is announced once the wait ends', async () => {
     const { updates } = await subscribe()
     await listener.onEvent(succeeded(bareSats()))
@@ -156,8 +206,9 @@ describe('a bare receive that settled is read again before it is announced', () 
 
 describe('what says who paid is announced at once', () => {
   test.each([
-    ['an invoiced transfer', bareSats({ invoiceDetails: { invoice: 'spark1invoice' } })],
-    ['an invoiced token', bareToken({ invoiceDetails: { invoice: 'spark1invoice' } })],
+    ['an invoiced transfer with an amount', bareSats(invoiced(AMOUNT_INVOICE))],
+    ['an invoiced transfer with a description', bareSats(invoiced(DELIVERY_INVOICE, 'Coffee'))],
+    ['an invoiced token with a description', bareToken(invoiced(DELIVERY_INVOICE, 'Coffee'))],
     ['an HTLC', bareSats({ htlcDetails: { paymentHash: 'ab' } })],
     ['a cross-chain receive', bareToken({ conversionInfo: { tag: 'Orchestra', inner: { chain: 'tron', asset: 'USDT' } } })],
     ['a Lightning receive', { ...bareSats(), details: { tag: 'Lightning', inner: { destinationPubkey: '02x' } } }],
