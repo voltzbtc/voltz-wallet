@@ -1,4 +1,5 @@
 import {
+  Bolt11InvoiceDescription,
   connect,
   ConversionType_Tags,
   SparkAsset_Tags,
@@ -960,6 +961,7 @@ describe('connect config', () => {
     expect(ceiling?.onchain.tag).toBe(MaxOnchainFee_Tags.NetworkRecommended)
     expect(ceiling?.onchain.inner).toEqual({ leewaySatPerVbyte: 1n })
     expect(ceiling?.proportionalPpm).toBe(1000)
+    expect(ceiling).toHaveProperty('fixedSats', undefined)
 
     await connectSpark(MNEMONIC, 'primary')
   })
@@ -2264,12 +2266,13 @@ describe('on-chain deposits (claim / refund funds stuck at the deposit address)'
     await sparkClaimDeposit('a', 0, 1800)
 
     const req = sdk.claimDeposit.mock.calls.at(-1)?.[0] as {
-      maxFee: { onchain: { tag: string; inner: { amount: bigint } }; proportionalPpm: unknown }
+      maxFee: { onchain: { tag: string; inner: { amount: bigint } }; proportionalPpm: unknown; fixedSats: unknown }
     }
     expect(req.maxFee.onchain).toBeInstanceOf(MaxOnchainFee.Fixed)
     expect(req.maxFee.onchain.inner).toEqual({ amount: 1800n })
-    // The figure the person approved is the whole ceiling, with no share of the amount on top.
+    // The figure the person approved is the whole ceiling, with no share of the amount and no fixed part on top.
     expect(req.maxFee.proportionalPpm).toBeUndefined()
+    expect(req.maxFee).toHaveProperty('fixedSats', undefined)
   })
 
   test('sparkRefundDeposit refunds to an address at the fixed fee and returns the txid', async () => {
@@ -2433,8 +2436,15 @@ describe('sparkReceive', () => {
     expect(Object.keys(fieldsOf(arg.paymentMethod))).toContain('preimage')
     expect(fieldsOf(arg.paymentMethod).preimage).toBeUndefined()
     expect(fieldsOf(arg.paymentMethod).amountSats).toBe(1000n)
-    expect(fieldsOf(arg.paymentMethod).description).toBe('coffee')
+    expect(fieldsOf(arg.paymentMethod).description).toEqual(new Bolt11InvoiceDescription.Memo({ memo: 'coffee' }))
     expect(quote.destination).toBe('dest')
+  })
+
+  test('lightning with no description carries an empty memo, never a missing one', async () => {
+    await sparkReceive('lightning', 1000)
+    expect(fieldsOf(sdk.receivePayment.mock.calls[0][0].paymentMethod).description).toEqual(
+      new Bolt11InvoiceDescription.Memo({ memo: '' }),
+    )
   })
 
   test('onchain asks for a bitcoin deposit address', async () => {

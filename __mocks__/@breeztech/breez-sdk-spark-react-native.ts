@@ -351,9 +351,9 @@ export const MaxOnchainFee = {
 }
 
 export const MaxFee = {
-  create: (fields: object) => Object.freeze({ proportionalPpm: undefined, ...fields }),
-  new: (fields: object) => Object.freeze({ proportionalPpm: undefined, ...fields }),
-  defaults: () => ({ proportionalPpm: undefined }),
+  create: (fields: object) => Object.freeze({ proportionalPpm: undefined, fixedSats: undefined, ...fields }),
+  new: (fields: object) => Object.freeze({ proportionalPpm: undefined, fixedSats: undefined, ...fields }),
+  defaults: () => ({ proportionalPpm: undefined, fixedSats: undefined }),
 }
 
 // The fee variant carries the amount the operator asked for, which the manual claim has to clear.
@@ -588,7 +588,7 @@ export const SdkBuilder = jest.fn(function SdkBuilderMock(config: unknown, seed:
 // The SDK's own default carries a proportional part, so a config that keeps any of it shows here.
 export const defaultConfig = jest.fn(() => ({
   lnurlDomain: 'breez.tips',
-  maxDepositClaimFee: { onchain: new MaxOnchainFee.Rate({ satPerVbyte: 1n }), proportionalPpm: 1000 },
+  maxDepositClaimFee: { onchain: new MaxOnchainFee.Rate({ satPerVbyte: 1n }), proportionalPpm: 1000, fixedSats: undefined },
   // The SDK's defaults (LeafOptimizationConfig in the binding): on, multiplicity 1.
   leafOptimizationConfig: { autoEnabled: true, multiplicity: 1 },
   preferSparkOverLightning: false,
@@ -669,6 +669,29 @@ export enum StableBalanceConversionKind {
   PerReceive = 0,
   AutoConvert = 1,
   Deactivation = 2,
+}
+
+export enum Bolt11InvoiceDescription_Tags {
+  Memo = 'Memo',
+  Hash = 'Hash',
+}
+
+// What a Lightning invoice carries as its description: its text, or the hash of a text held elsewhere.
+export const Bolt11InvoiceDescription = {
+  Memo: class {
+    readonly tag = Bolt11InvoiceDescription_Tags.Memo
+    readonly inner: Readonly<{ memo: string }>
+    constructor(inner: { memo: string }) {
+      this.inner = Object.freeze({ ...inner })
+    }
+  },
+  Hash: class {
+    readonly tag = Bolt11InvoiceDescription_Tags.Hash
+    readonly inner: Readonly<{ hash: string }>
+    constructor(inner: { hash: string }) {
+      this.inner = Object.freeze({ ...inner })
+    }
+  },
 }
 
 export const ReceivePaymentMethod = {

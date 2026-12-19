@@ -46,6 +46,10 @@ export const __authenticator = {
   supported: true,
   // What createPasskey reports. null is the authenticator that says nothing.
   backupEligible: true as boolean | null,
+  // The user handle a sign-in answers, as the provider hands it: bytes, or nothing for an absent one.
+  userHandle: undefined as Uint8Array | null | undefined,
+  // The user handle each sign-in carried to Rust, as it crossed.
+  userIdsCrossed: [] as unknown[],
   // Whether the create ceremony evaluates PRF. Without it the SDK runs a second ceremony to derive.
   prfAtCreate: true,
   failures: { deriveSeeds: [] as Scripted[], createPasskey: [] as Scripted[] },
@@ -66,6 +70,8 @@ export const __authenticator = {
     this.credentials = []
     this.supported = true
     this.backupEligible = true
+    this.userHandle = undefined
+    this.userIdsCrossed = []
     this.prfAtCreate = true
     this.failures = { deriveSeeds: [], createPasskey: [] }
     this.afterCreate = []
@@ -186,7 +192,17 @@ Object.defineProperty(NativeModules, 'BreezSdkSparkPasskey', {
 
 const actual = jest.requireActual(`${LIB}/passkey-prf-provider.js`)
 
-export const PasskeyProvider = actual.PasskeyProvider
+// The provider of 0.32.0 also answers the asserted credential's user handle, which an older installed
+// package leaves out.
+export class PasskeyProvider extends actual.PasskeyProvider {
+  constructor(options: object) {
+    super(options)
+  }
+
+  async deriveSeeds(request: unknown) {
+    return { ...(await super.deriveSeeds(request)), userId: __authenticator.userHandle }
+  }
+}
 export const PasskeyPrfException = actual.PasskeyPrfException
 
 export const __panics: string[] = []
@@ -243,7 +259,7 @@ type Provider = {
     salts: string[]
     allowCredentials: ArrayBuffer[]
     preferImmediatelyAvailableCredentials?: boolean
-  }) => Promise<{ seeds: ArrayBuffer[]; credentialId?: ArrayBuffer }>
+  }) => Promise<{ seeds: ArrayBuffer[]; credentialId?: ArrayBuffer; userId?: ArrayBuffer }>
   isSupported: () => Promise<boolean>
   createPasskey: (
     exclude: ArrayBuffer[],
@@ -277,7 +293,7 @@ class FakeRustClient {
     label: string,
     allow: ArrayBuffer[],
     prefer: boolean | undefined,
-  ): Promise<{ seeds: ArrayBuffer[]; credentialId?: ArrayBuffer }> {
+  ): Promise<{ seeds: ArrayBuffer[]; credentialId?: ArrayBuffer; userId?: ArrayBuffer }> {
     return cross(
       'deriveSeeds',
       () =>
@@ -289,6 +305,8 @@ class FakeRustClient {
       value => {
         value.seeds.forEach(bytes)
         optional(value.credentialId, bytes)
+        optional(value.userId, bytes)
+        __authenticator.userIdsCrossed.push(value.userId)
       },
     )
   }
@@ -334,7 +352,7 @@ class FakeRustClient {
         wallet: { seed: seedOf(output.seeds[1]), label },
         labels: [],
         credential: output.credentialId
-          ? { credentialId: output.credentialId, userId: undefined, aaguid: undefined, backupEligible: undefined }
+          ? { credentialId: output.credentialId, userId: output.userId, aaguid: undefined, backupEligible: undefined }
           : undefined,
       }
     } catch (err) {

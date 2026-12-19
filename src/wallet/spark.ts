@@ -32,6 +32,7 @@ import { domainFor } from './lnurlDomainPref'
 import {
   AssetFilter,
   BitcoinNetwork,
+  Bolt11InvoiceDescription,
   BuyBitcoinRequest,
   connect,
   ConversionOptions,
@@ -513,9 +514,9 @@ export function connectedLnurlDomain(): string | undefined {
 }
 
 // The ceiling of a claim the person approved on the card: the fee they saw, in sats, and nothing on
-// top. proportionalPpm would add a share of the deposit to `onchain`, so it stays unset.
+// top. proportionalPpm and fixedSats would each add to `onchain`, so both stay unset.
 function flatClaimCeiling(amountSat: bigint): MaxFee {
-  return { onchain: new MaxOnchainFee.Fixed({ amount: amountSat }), proportionalPpm: undefined }
+  return { onchain: new MaxOnchainFee.Fixed({ amount: amountSat }), proportionalPpm: undefined, fixedSats: undefined }
 }
 
 function buildConfig(lnurlDomain: string | undefined, exitHeld: boolean): Config {
@@ -536,6 +537,7 @@ function buildConfig(lnurlDomain: string | undefined, exitHeld: boolean): Config
   config.maxDepositClaimFee = {
     onchain: new MaxOnchainFee.NetworkRecommended({ leewaySatPerVbyte: 1n }),
     proportionalPpm: 1000,
+    fixedSats: undefined,
   }
   // Assigning undefined blanks out the SDK's default domain (breez.tips), so only assign when set.
   if (lnurlDomain) {
@@ -2895,7 +2897,7 @@ export async function sparkCreateCharge(amountSat: number): Promise<string> {
   const sdk = await receiverFreeOfExit()
   const res = await sdk.receivePayment({
     paymentMethod: new ReceivePaymentMethod.Bolt11Invoice({
-      description: CHARGE_DESCRIPTION,
+      description: new Bolt11InvoiceDescription.Memo({ memo: CHARGE_DESCRIPTION }),
       amountSats: BigInt(amountSat),
       expirySecs: CHARGE_EXPIRY_SECS,
       paymentHash: undefined,
@@ -2990,7 +2992,7 @@ async function receiveOn(
   let paymentMethod: ReceivePaymentMethod
   if (method === 'lightning') {
     paymentMethod = new ReceivePaymentMethod.Bolt11Invoice({
-      description: description ?? '',
+      description: new Bolt11InvoiceDescription.Memo({ memo: description ?? '' }),
       amountSats: amount === undefined ? undefined : BigInt(amount),
       expirySecs: undefined,
       paymentHash: undefined,

@@ -194,6 +194,23 @@ describe('the crossing to Rust', () => {
     expect(__hangs).toEqual([])
   })
 
+  // A view into a longer buffer is how decoded bytes can come, and its whole buffer is not the handle.
+  test.each([
+    ['a view of a longer buffer', new Uint8Array([9, 1, 2, 3, 9]).subarray(1, 4), [1, 2, 3]],
+    ['absent', undefined, undefined],
+    ['null', null, undefined],
+  ])('a sign-in with its user handle %s crosses it as an ArrayBuffer or undefined, and gives the same words (I12)', async (_shape, handle, crossed) => {
+    const made = await passkeyAttempt('register')()
+    auth.userHandle = handle
+    const again = await passkeyAttempt('restore')()
+    expect(again.mnemonic).toBe(made.mnemonic)
+    expect(__hangs).toEqual([])
+    expect(auth.userIdsCrossed).toHaveLength(1)
+    const [userId] = auth.userIdsCrossed
+    expect(Object.prototype.toString.call(userId)).toBe(crossed ? '[object ArrayBuffer]' : '[object Undefined]')
+    expect(userId && [...new Uint8Array(userId as ArrayBuffer)]).toEqual(crossed)
+  })
+
   test('a fallback to a second ceremony is pinned to the new credential', async () => {
     auth.prfAtCreate = false
     const made = await passkeyAttempt('register')()

@@ -180,6 +180,7 @@ function bridgedProvider(inner: InstanceType<ProviderModule['PasskeyProvider']>,
         return {
           seeds: output.seeds.map(toArrayBuffer),
           credentialId: output.credentialId ? toArrayBuffer(output.credentialId) : undefined,
+          userId: output.userId ? toArrayBuffer(output.userId) : undefined,
         }
       } catch (err) {
         throw declaredError(err)
