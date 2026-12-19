@@ -10,7 +10,7 @@ import {
 import { __setEmergencyExitLiveForTests } from '../src/wallet/emergencyExit'
 import { ReceiveHeldByExit } from '../src/wallet/errors'
 import { saveExitPlan } from '../src/wallet/exitPlan'
-import { depositMark, readHandedOut } from '../src/wallet/onchainAddresses'
+import { depositMark, forgetHandedOut, readHandedOut } from '../src/wallet/onchainAddresses'
 import {
   connectSpark,
   disconnectSpark,
@@ -590,6 +590,37 @@ describe('one hand-out makes at most one address (R7)', () => {
       earlier.letGo()
       await expect(earlier.quote).rejects.toThrow('down')
       expect(await later).toBe('bc1qaddress1')
+    })
+
+    test('asks nothing and writes nothing for a wallet removed while it waited', async () => {
+      waiting = []
+      const earlier = await earlierHeld()
+      await heard()
+      const later = address()
+      await new Promise(resolve => setImmediate(resolve))
+      await disconnectSpark()
+      await forgetHandedOut('primary')
+      const asks = sdk.receivePayment.mock.calls.length
+      earlier.letGo()
+      await expect(earlier.quote).rejects.toThrow('spark not connected')
+      await expect(later).rejects.toThrow('spark not connected')
+      expect(sdk.receivePayment).toHaveBeenCalledTimes(asks)
+      expect(await RNFS.exists(`${DIR}/primary.json`)).toBe(false)
+    })
+
+    // The words come back under the same id, so the connection answers for a wallet with a new record.
+    test('writes nothing for a wallet removed and added again while it waited', async () => {
+      waiting = []
+      const earlier = await earlierHeld()
+      await heard()
+      const later = address()
+      await new Promise(resolve => setImmediate(resolve))
+      await disconnectSpark()
+      await forgetHandedOut('primary')
+      await connectSpark(MNEMONIC)
+      earlier.letGo()
+      await Promise.allSettled([earlier.quote, later])
+      expect(await RNFS.exists(`${DIR}/primary.json`)).toBe(false)
     })
   })
 

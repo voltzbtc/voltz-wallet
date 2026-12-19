@@ -3019,13 +3019,10 @@ function handOutOnchain(connection: Connection): Promise<SparkReceiveQuote> {
   if (earlier?.mark === mark) {
     return earlier.quote
   }
-  const started =
-    earlier === null
-      ? activeOrNewAddress(connection)
-      : earlier.quote.then(
-          () => activeOrNewAddress(connection),
-          () => activeOrNewAddress(connection),
-        )
+  // Taken now, so a request that waits writes nothing for a wallet removed meanwhile.
+  const era = handedOutEra(connection.walletId)
+  const handOut = () => activeOrNewAddress(connection, era)
+  const started = earlier === null ? handOut() : earlier.quote.then(handOut, handOut)
   const quote = started.finally(() => {
     if (handingOut?.quote === quote) {
       handingOut = null
@@ -3038,9 +3035,11 @@ function handOutOnchain(connection: Connection): Promise<SparkReceiveQuote> {
 // The wallet's active address, or a new one when the active one was used (onchainAddresses.ts). Anything
 // uncertain hands out the active one, which the SDK answered for this request either way. An address the
 // SDK archives keeps receiving, so a new one never costs a payment on its way.
-async function activeOrNewAddress(connection: Connection): Promise<SparkReceiveQuote> {
+async function activeOrNewAddress(connection: Connection, era: number): Promise<SparkReceiveQuote> {
   const { sdk, walletId } = connection
-  const era = handedOutEra(walletId)
+  if (connectedWalletId !== walletId) {
+    throw new Error('spark not connected')
+  }
   const [active, read] = await Promise.all([
     onchainAddress(sdk, false),
     answerWithin(readForHandOut(connection).catch(() => null), DEPOSITS_WAIT_MS),
