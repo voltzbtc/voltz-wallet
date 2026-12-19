@@ -108,17 +108,25 @@ nothing to take it down. Once settled it waits `CONVERSION_INFO_WAIT_MS` and is 
 is announced that much late, and a failed read announces it, since History holds the record. A wallet
 moved or a connection changed during the wait announces nothing.
 
-A refund takes longer to name. It is a plain transfer until the SDK reads the order behind it, every 1 to
-2 s in the conversion's first minute and then every 150 s (`run_conversion_refunder`,
-`sdk/runtime/client.rs`). So a transfer still bare after the wait is checked against the conversions this
-wallet sent and that have no end yet, in the same asset and for no less than what arrived. With none, it is
-announced there and then. With one, it is read again every 10 s: named as the wallet's own money, or with
-that conversion given back, it announces nothing, and once every such conversion has delivered, or after
-`REFUND_NAMED_WITHIN_MS`, it is announced. The price is a payment from someone else announced up to three
-minutes late, and only while a conversion of at least its size is open. Lightning, deposits, HTLC, cross-chain
-and a transfer whose invoice carries a memo or an amount announce at once. The amount is read from the
-invoice's own bytes (`sparkInvoice.ts`), since the SDK hands only its string. Each subscription announces
-a payment once, however many events arrive.
+A refund takes longer to name. It is a plain transfer until the SDK reads the order behind it, which it does
+for the conversion's first minute and then every 150 s, and for a conversion another install placed only once
+the deposit is 10 minutes old. So a transfer that is bare after the wait is held while the wallet has an open
+conversion it could be giving back, in the same asset and for no less than what arrived, and is read again
+every 10 s. An open conversion shows in one of two ways. Its deposit is a payment of its own whose AMM info
+reads Pending or RefundNeeded, or, for a receive that dollar mode converts, the deposit is nested under that
+receive, where no list shows it, and the receive's `conversionDetails` read Pending until the deposit ends.
+Each round reads the deposits before the transfer, since the SDK names a refund before it ends the deposit.
+Named as the wallet's own money, the transfer announces nothing. Still bare once those conversions ended, or
+after `REFUND_NAMED_WITHIN_MS`, it is announced. The price is a payment from someone else announced late,
+normally by the length of a conversion, while one of at least its size is open.
+
+Two refunds still read as a payment, in the notice and in History alike, because the SDK never names them. One
+belongs to an order that says refunded and gives no transfer. The other belongs to a receive that another
+install was converting in dollar mode and that install stays closed, since it alone can name it.
+
+Lightning, deposits, HTLC, cross-chain and a transfer whose invoice carries a memo or an amount announce at
+once. The amount is read from the invoice's own bytes (`sparkInvoice.ts`), since the SDK hands only its
+string. Each subscription announces a payment once, however many events arrive.
 
 ## Stable balance (the "dollar balance")
 
