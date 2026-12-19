@@ -3,6 +3,7 @@ package app.usevoltz
 import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.os.Build
 import app.usevoltz.age.NativeVoltzAgePackage
 import app.usevoltz.biometric.NativeVoltzBiometricPackage
 import app.usevoltz.browser.NativeVoltzBrowserPackage
@@ -55,7 +56,13 @@ class MainApplication : Application(), ReactApplication {
   //
   // Created here rather than from JS, because a message arriving while the app is not running has
   // no JS to run, and that is the case the notification exists for.
+  //
+  // The class itself is missing below Android 8, and minSdk is 24, so touching it there ends the app
+  // at launch. Those versions draw a notification without a channel.
   private fun createNotificationChannel() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+      return
+    }
     val id = getString(R.string.default_notification_channel_id)
     val channel =
       NotificationChannel(id, getString(R.string.default_notification_channel_name), NotificationManager.IMPORTANCE_HIGH)

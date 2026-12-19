@@ -294,3 +294,13 @@ test('an NFC card reaches the activity as a lightning: link and nothing else', (
     ['data', 'scheme', 'lightning'],
   ])
 })
+
+// NotificationChannel does not exist below Android 8 and minSdk is 24, so the class may be touched only
+// after the version check, and nowhere else in the app's own code.
+test('a notification channel is created on Android 8 and later only', () => {
+  const body = flat(method('MainApplication.kt', 'private fun createNotificationChannel() {'))
+  expect(body).toMatch(/^if \(Build\.VERSION\.SDK_INT < Build\.VERSION_CODES\.O\) \{ return \} /)
+  expect(body).toContain('NotificationChannel(id,')
+  const users = [...kotlin].filter(([, text]) => /\bNotificationChannel\(/.test(text)).map(([path]) => path)
+  expect(users).toEqual(['MainApplication.kt'])
+})
