@@ -20,6 +20,7 @@ import {
   sparkGetFiatRates,
   sparkGetWalletInfo,
   type SparkReceiveMethod,
+  type SparkReceiveQuote,
   type SparkLnAddress,
 } from '../wallet/spark'
 import { depositMark } from '../wallet/onchainAddresses'
@@ -368,6 +369,12 @@ export function ReceiveSpark({
       // A code from before a deposit holds an address that may be the one it paid, so it never answers
       // a later request.
       const key = `${request}|${depositMark()}`
+      const keep = (uri: string, onchain: SparkReceiveQuote) => {
+        // One that a deposit can already have paid stays on screen and answers nothing later.
+        if (!onchain.mayBeUsed) {
+          cache.set(key, uri)
+        }
+      }
       const cached = cache.get(key)
       if (cached) {
         draw(cached)
@@ -383,7 +390,7 @@ export function ReceiveSpark({
             sparkReceive('spark'),
           ])
           const uri = buildBip21({ address: onchain.destination, spark: spark.destination })
-          cache.set(key, uri)
+          keep(uri, onchain)
           if (seq === genSeq.current) {
             setOnchainFeeSat(onchain.feeSat)
             draw(uri)
@@ -401,7 +408,7 @@ export function ReceiveSpark({
           lightning: lightning.destination,
           spark: spark.destination,
         })
-        cache.set(key, uri)
+        keep(uri, onchain)
         if (seq === genSeq.current) {
           setOnchainFeeSat(onchain.feeSat)
           draw(uri)

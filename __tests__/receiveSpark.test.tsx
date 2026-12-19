@@ -512,6 +512,31 @@ describe('a deposit seen while the on-chain code is in use', () => {
     expect(shown(tree)).not.toContain('bc1qfirst')
   })
 
+  test.each([['with no amount', null], ['with an amount', 5000]])(
+    'a code whose address may have been used answers no later request, %s',
+    async (_name, amount) => {
+      let mayBeUsed: true | undefined = true
+      jest.mocked(sparkReceive).mockImplementation(async method => ({
+        destination: method === 'onchain' ? onchain : `${method}code`,
+        feeSat: 0,
+        ...(method === 'onchain' && mayBeUsed ? { mayBeUsed } : {}),
+      }))
+      const tree = await render()
+      await openRail(tree, i18n.t('receive.optionBitcoin'))
+      if (amount !== null) {
+        await enterAmount(tree, amount)
+      }
+      expect(shown(tree)).toContain('bc1qfirst')
+      await openRail(tree, i18n.t('receive.optionSpark'))
+      onchain = 'bc1qsecond'
+      mayBeUsed = undefined
+
+      await openRail(tree, i18n.t('receive.optionBitcoin'))
+
+      expect(shown(tree)).toContain('bc1qsecond')
+    },
+  )
+
   test('with none seen the code is kept, and coming back asks for nothing', async () => {
     const tree = await render()
     await openRail(tree, i18n.t('receive.optionBitcoin'))

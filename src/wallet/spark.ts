@@ -241,7 +241,9 @@ import { STABLE_BALANCE_LABEL, USDB } from './tokens'
 import { CHARGE_DESCRIPTION, CHARGE_EXPIRY_SECS, type ChargeRecord } from './merchant'
 import { announceResumed } from './resumeNotice'
 import {
+  depositMark,
   handedOutEra,
+  hasNewDeposit,
   needsNewAddress,
   noteAddress,
   noteDepositSeen,
@@ -2888,7 +2890,9 @@ export async function sparkAddEventListener(onEvent: (event: SdkEvent) => void):
 
 export type SparkReceiveMethod = 'lightning' | 'onchain' | 'spark'
 // feeSat is in sats, except on a token invoice, which the SDK denominates in the token's base units.
-export type SparkReceiveQuote = { destination: string; feeSat: number }
+// `mayBeUsed` is on an on-chain address a deposit can already have paid, so nothing keeps it for a later
+// request.
+export type SparkReceiveQuote = { destination: string; feeSat: number; mayBeUsed?: true }
 
 // `amount` is in sats, except when tokenIdentifier is set, where it is that token's base units, as a
 // bigint when typed, since a double cannot carry an 18-place figure. Held while the wallet's exit is
@@ -2906,9 +2910,9 @@ export async function sparkReceive(
     : receiveOn(sdk, method, amount, description, tokenIdentifier)
 }
 
-// How long a hand-out waits for the deposits that say whether the active address was used. The wait for
-// the connection's sync is inside it, since a list read before the sync can lack one. A connection past
-// its own wait is not waited for (firstSyncOrWait), so this holds no receive with the network down.
+// How long a hand-out waits for the deposits that say whether the active address was used, the wait for the
+// connection's sync included. A connection past its own wait is not waited for (firstSyncOrWait), so this
+// holds no receive with the network down.
 const DEPOSITS_WAIT_MS = 3_000
 // How long a hand-out or a purchase waits for a record to reach the disk.
 const RECORD_WAIT_MS = 2_000
@@ -2951,14 +2955,8 @@ function heardDeposits(connection: Connection, event: SdkEvent): void {
 
 type HandOutRead = { record: HandedOut; deposits: string[] }
 
-// Every deposit of the wallet, beside what its record knew. Null when the list can lack one, which a
-// connection not synced or whose sync failed says of itself. Rejects when either cannot be read.
-async function readForHandOut(connection: Connection): Promise<HandOutRead | null> {
-  const record = await readHandedOut(connection.walletId)
-  await firstSyncOrWait(connection)
-  if (live !== connection || !connection.synced || (await syncReportsFailure(connection))) {
-    return null
-  }
+// Every deposit this connection can see, stored or heard. Rejects when a list cannot be read.
+async function visibleDeposits(connection: Connection): Promise<string[]> {
   // In this order, since a claim moves a deposit from the first list to the second.
   const { deposits } = await connection.sdk.listUnclaimedDeposits({})
   // One read with no page, for the reason sparkReadHistoryForExport gives.
@@ -2973,14 +2971,25 @@ async function readForHandOut(connection: Connection): Promise<HandOutRead | nul
     limit: undefined,
     sortAscending: undefined,
   })
-  return {
-    record,
-    deposits: [
-      ...connection.deposits,
-      ...deposits.map(d => outputOf(d.txid, d.vout)),
-      ...payments.flatMap(depositOf),
-    ],
+  return [...connection.deposits, ...deposits.map(d => outputOf(d.txid, d.vout)), ...payments.flatMap(depositOf)]
+}
+
+// The wallet's deposits beside what its record knew. A list read before the sync can lack a deposit and
+// never holds one that was not made, so one the record did not know answers at once, and only finding none
+// waits for the sync. Null when one can still be missing: the connection is not synced, or its sync failed.
+async function readForHandOut(connection: Connection): Promise<HandOutRead | null> {
+  const record = await readHandedOut(connection.walletId)
+  // Before the read, since a sync that lands during it can bring what it missed.
+  const complete = connection.synced
+  const early = { record, deposits: await visibleDeposits(connection) }
+  if (hasNewDeposit(record, early.deposits)) {
+    return early
   }
+  await firstSyncOrWait(connection)
+  if (live !== connection || !connection.synced || (await syncReportsFailure(connection))) {
+    return null
+  }
+  return complete ? early : { record, deposits: await visibleDeposits(connection) }
 }
 
 // Whether a write of the record was kept in time.
@@ -2999,19 +3008,30 @@ async function stillReceiving(walletId: string): Promise<BreezSdkInterface> {
 }
 
 // Requests that overlap share one hand-out, or each would find the same deposit and make an address for
-// it. The SDK ends a call to the operators after 60 s (grpc_client.rs), so none is shared for good.
-let handingOut: { connection: Connection; quote: Promise<SparkReceiveQuote> } | null = null
+// it. One made after a deposit was heard waits for the hand-out before it instead, whose answer can be the
+// address that deposit paid. The SDK ends a call to the operators after 60 s (grpc_client.rs), so none is
+// shared for good.
+let handingOut: { connection: Connection; mark: number; quote: Promise<SparkReceiveQuote> } | null = null
 
 function handOutOnchain(connection: Connection): Promise<SparkReceiveQuote> {
-  if (handingOut?.connection === connection) {
-    return handingOut.quote
+  const mark = depositMark()
+  const earlier = handingOut?.connection === connection ? handingOut : null
+  if (earlier?.mark === mark) {
+    return earlier.quote
   }
-  const quote = activeOrNewAddress(connection).finally(() => {
+  const started =
+    earlier === null
+      ? activeOrNewAddress(connection)
+      : earlier.quote.then(
+          () => activeOrNewAddress(connection),
+          () => activeOrNewAddress(connection),
+        )
+  const quote = started.finally(() => {
     if (handingOut?.quote === quote) {
       handingOut = null
     }
   })
-  handingOut = { connection, quote }
+  handingOut = { connection, mark, quote }
   return quote
 }
 
@@ -3025,14 +3045,16 @@ async function activeOrNewAddress(connection: Connection): Promise<SparkReceiveQ
     onchainAddress(sdk, false),
     answerWithin(readForHandOut(connection).catch(() => null), DEPOSITS_WAIT_MS),
   ])
-  let due = read !== null && needsNewAddress(read.record, read.deposits, active.destination)
-  if (read !== null && due) {
+  const used = read !== null && needsNewAddress(read.record, read.deposits, active.destination)
+  let retired = false
+  if (read !== null && used) {
     noteDepositSeen()
-    due = await keptInTime(retireAddress(walletId, active.destination, read.deposits, era))
+    retired = await keptInTime(retireAddress(walletId, active.destination, read.deposits, era))
   }
   const receiver = await stillReceiving(walletId)
-  const fresh = due ? await onchainAddress(receiver, true).catch(() => null) : null
-  const handed = fresh ?? active
+  const fresh = retired ? await onchainAddress(receiver, true).catch(() => null) : null
+  const mayBeUsed = fresh === null && (read === null || used)
+  const handed: SparkReceiveQuote = fresh ?? (mayBeUsed ? { ...active, mayBeUsed } : active)
   await keptInTime(noteAddress(walletId, handed.destination, era))
   if (connectedWalletId !== walletId) {
     throw new Error('spark not connected')

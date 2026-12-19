@@ -207,7 +207,7 @@ describe('a new address after each use (R2)', () => {
   test('a new address that could not be made is owed to the next request', async () => {
     waiting = [{ txid: 'a', vout: 0 }]
     refuseNew = true
-    expect(await address()).toBe('bc1qaddress0')
+    expect(await sparkReceive('onchain')).toEqual({ destination: 'bc1qaddress0', feeSat: 0, mayBeUsed: true })
     refuseNew = false
 
     expect([await address(), await address()]).toEqual(['bc1qaddress1', 'bc1qaddress1'])
@@ -233,6 +233,10 @@ describe('an uncertain read hands out the active address and makes none (R3)', (
     waiting = [{ txid: 'a', vout: 0 }]
   })
 
+  const MAY_BE_USED = { destination: 'bc1qaddress0', feeSat: 0, mayBeUsed: true }
+  const syncFailed = () =>
+    sdk.getInfo.mockResolvedValue({ balanceSats: 0n, tokenBalances: new Map(), lastSyncError: { tag: 'Network' } })
+
   const refused = (path: string) => {
     const real = RNFS.readFile
     return jest
@@ -245,15 +249,50 @@ describe('an uncertain read hands out the active address and makes none (R3)', (
   test.each<[string, () => unknown]>([
     ['the waiting list failed', () => sdk.listUnclaimedDeposits.mockRejectedValue(new Error('db'))],
     ['the history failed', () => sdk.listPayments.mockRejectedValue(new Error('db'))],
-    [
-      'the last sync failed',
-      () => sdk.getInfo.mockResolvedValue({ balanceSats: 0n, tokenBalances: new Map(), lastSyncError: { tag: 'Network' } }),
-    ],
     ['the record is refused by the platform', () => refused('onchain-addresses')],
   ])('%s', async (_name, breaks) => {
     breaks()
-    expect(await address()).toBe('bc1qaddress0')
+    expect(await sparkReceive('onchain')).toEqual(MAY_BE_USED)
     expect(newAsked()).toBe(0)
+  })
+
+  test('the last sync failed and no deposit is in sight', async () => {
+    waiting = []
+    syncFailed()
+    expect(await sparkReceive('onchain')).toEqual(MAY_BE_USED)
+    expect(newAsked()).toBe(0)
+  })
+
+  // A sync brings deposits and takes none away, so one in sight needs no sync to count.
+  test.each<[string, () => unknown]>([
+    ['the last sync failed', () => syncFailed()],
+    ['the connection has not synced since the app came back', () => sparkNoteResumed()],
+    [
+      'the connection gave up waiting for its sync',
+      () => {
+        sparkNoteResumed()
+        const later = Date.now() + 13_000
+        jest.spyOn(Date, 'now').mockReturnValue(later)
+      },
+    ],
+  ])('a deposit in sight counts at once when %s (R2)', async (_name, stalls) => {
+    stalls()
+    jest.useFakeTimers({ doNotFake: ['Date', 'setImmediate', 'nextTick'] })
+    try {
+      // No timer is let run, so a wait for the sync would never end.
+      expect(await sparkReceive('onchain')).toEqual({ destination: 'bc1qaddress1', feeSat: 0 })
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
+  test('once a sync names no more deposits, the address handed out before it is not called used', async () => {
+    waiting = []
+    sparkNoteResumed()
+    const asked = sparkReceive('onchain')
+    await new Promise(resolve => setImmediate(resolve))
+    await synced()
+    expect(await asked).toEqual({ destination: 'bc1qaddress0', feeSat: 0 })
   })
 
   test('the record is torn, and it is kept aside', async () => {
@@ -266,15 +305,21 @@ describe('an uncertain read hands out the active address and makes none (R3)', (
   })
 
   test.each<[string, () => unknown]>([
-    ['a connection that has not synced', () => sparkNoteResumed()],
+    [
+      'a connection that has not synced',
+      () => {
+        waiting = []
+        sparkNoteResumed()
+      },
+    ],
     ['a list that never answers', () => sdk.listPayments.mockReturnValue(new Promise(() => undefined))],
   ])('%s holds the request no longer than its wait', async (_name, stalls) => {
     stalls()
     jest.useFakeTimers()
     try {
-      const asked = address()
+      const asked = sparkReceive('onchain')
       await jest.advanceTimersByTimeAsync(3_001)
-      expect(await asked).toBe('bc1qaddress0')
+      expect(await asked).toEqual(MAY_BE_USED)
       expect(newAsked()).toBe(0)
     } finally {
       jest.useRealTimers()
@@ -283,19 +328,33 @@ describe('an uncertain read hands out the active address and makes none (R3)', (
 
   // Past its own wait the connection is not waited for, so nothing but its unsynced mark stops the read.
   test('a connection that gave up waiting for its sync makes none, and holds nothing', async () => {
+    waiting = []
     sparkNoteResumed()
     const later = Date.now() + 13_000
     jest.spyOn(Date, 'now').mockReturnValue(later)
-    expect(await address()).toBe('bc1qaddress0')
+    expect(await sparkReceive('onchain')).toEqual(MAY_BE_USED)
     expect(newAsked()).toBe(0)
   })
 
-  test('a sync heard inside the wait lets the read count', async () => {
+  test('a deposit the sync brings inside the wait counts', async () => {
+    waiting = []
     sparkNoteResumed()
     const asked = address()
     await new Promise(resolve => setImmediate(resolve))
+    waiting = [{ txid: 'a', vout: 0 }]
     await synced()
     expect(await asked).toBe('bc1qaddress1')
+  })
+
+  test('a deposit brought by a sync that lands while the lists are read counts', async () => {
+    waiting = []
+    sparkNoteResumed()
+    sdk.listPayments.mockImplementationOnce(async () => {
+      waiting = [{ txid: 'a', vout: 0 }]
+      await synced()
+      return { payments: [] }
+    })
+    expect(await address()).toBe('bc1qaddress1')
   })
 })
 
@@ -476,6 +535,64 @@ describe('one hand-out makes at most one address (R7)', () => {
     expect(newAsked()).toBe(1)
   })
 
+  describe('one made after a deposit was heard, with an earlier one still out', () => {
+    const heard = () => hears({ tag: SdkEvent_Tags.NewDeposits, inner: { newDeposits: [{ txid: 'a', vout: 0 }] } })
+    // An earlier request whose lists were read, held at the operators' answer until it is let go.
+    const earlierHeld = async (fails?: Error) => {
+      const gate = deferred()
+      sdk.receivePayment.mockImplementationOnce(async () => {
+        const paymentRequest = active()
+        await gate.promise
+        if (fails) {
+          throw fails
+        }
+        return { paymentRequest, fee: 0n }
+      })
+      const quote = address()
+      await until(() => sdk.receivePayment.mock.calls.length > 0 && sdk.getInfo.mock.calls.length > asked)
+      await new Promise(resolve => setImmediate(resolve))
+      return { quote, letGo: gate.resolve }
+    }
+    let asked: number
+    beforeEach(() => {
+      asked = sdk.getInfo.mock.calls.length
+    })
+
+    test('does not take its answer', async () => {
+      waiting = []
+      const earlier = await earlierHeld()
+      await heard()
+      const later = [address(), address()]
+      await new Promise(resolve => setImmediate(resolve))
+      earlier.letGo()
+      expect(await earlier.quote).toBe('bc1qaddress0')
+      expect(await Promise.all(later)).toEqual(['bc1qaddress1', 'bc1qaddress1'])
+      expect(newAsked()).toBe(1)
+    })
+
+    test('makes no second address for the deposit the earlier one is replacing it for', async () => {
+      asked = -1
+      const earlier = await earlierHeld()
+      await heard()
+      const later = address()
+      await new Promise(resolve => setImmediate(resolve))
+      earlier.letGo()
+      expect(await Promise.all([earlier.quote, later])).toEqual(['bc1qaddress1', 'bc1qaddress1'])
+      expect(newAsked()).toBe(1)
+    })
+
+    test('does not fail with it', async () => {
+      waiting = []
+      const earlier = await earlierHeld(new Error('down'))
+      await heard()
+      const later = address()
+      await new Promise(resolve => setImmediate(resolve))
+      earlier.letGo()
+      await expect(earlier.quote).rejects.toThrow('down')
+      expect(await later).toBe('bc1qaddress1')
+    })
+  })
+
   test('a failed one is not shared with the next', async () => {
     sdk.receivePayment.mockRejectedValueOnce(new Error('down'))
     await expect(address()).rejects.toThrow('down')
@@ -485,6 +602,7 @@ describe('one hand-out makes at most one address (R7)', () => {
   test('a record that cannot be written makes no address, however often it is asked for', async () => {
     jest.spyOn(RNFS, 'writeFile').mockRejectedValue(new Error('full'))
     expect([await address(), await address(), await address()]).toEqual(Array(3).fill('bc1qaddress0'))
+    expect((await sparkReceive('onchain')).mayBeUsed).toBe(true)
     expect(newAsked()).toBe(0)
   })
 

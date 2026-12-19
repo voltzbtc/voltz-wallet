@@ -91,13 +91,18 @@ export function readHandedOut(walletId: string): Promise<HandedOut> {
   return serial(() => stored(walletId))
 }
 
+/** Whether one of these deposits was known to no hand-out. */
+export function hasNewDeposit(record: HandedOut, deposits: readonly string[]): boolean {
+  const known = new Set(record.known)
+  return deposits.some(id => !known.has(id))
+}
+
 /**
  * Whether the active address has to be replaced rather than handed out: the wallet holds a deposit no
  * hand-out knew of, or this very address was retired before and the new one was never made.
  */
 export function needsNewAddress(record: HandedOut, deposits: readonly string[], active: string): boolean {
-  const known = new Set(record.known)
-  return record.used === active || deposits.some(id => !known.has(id))
+  return record.used === active || hasNewDeposit(record, deposits)
 }
 
 const union = (a: readonly string[], b: readonly string[]): string[] => [...new Set([...a, ...b])]
