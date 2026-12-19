@@ -20,7 +20,7 @@ The file leaves the device only where the person sends it.
   connection makes no file and says the history may be incomplete.
 - One read in ascending order, with no page, under an upper bound fixed when the read starts (seconds,
   exclusive in the SDK, so the bound is the next second). The SDK orders by timestamp alone
-  (`persist/sqlite.rs` at 0.29.0), so two payments of one second could change places between two pages,
+  (`persist/sqlite.rs` at 0.32.0), so two payments of one second could change places between two pages,
   and paging could read one twice and the other never. A read that fails makes no file.
 - No status filter: `legStatus` can turn an SDK `Completed` leg into failed or pending, so the rows are
   mapped as the list maps them, with conversion notes and payment notes, and the CSV layer decides. The
@@ -37,7 +37,7 @@ tokens, which `__tests__/paymentNotes.test.ts` holds.
 | Date | UTC, `YYYY-MM-DD HH:mm:ss` |
 | Sent Amount, Sent Currency | a send's amount; a conversion's outgoing side |
 | Received Amount, Received Currency | a receive's amount; a conversion's side that arrived |
-| Fee Amount, Fee Currency | a send's fee in the asset it was charged in; on a conversion, only the fee of a bitcoin side that went in; never on a receive, never a pool's fee |
+| Fee Amount, Fee Currency | a send's fee in the asset it was charged in; on a conversion, only the fee of a bitcoin side that went in; never on a receive, never a conversion's fee |
 | Net Worth Amount, Net Worth Currency, Tag | empty |
 | Description | the person's note, else the invoice's description, then the markers: a conversion's outgoing side quoted or unknown, a conversion inside a payment |
 | TxHash | the txid, else the payment hash, else the Spark transfer or the token's txHash; empty on the row of a conversion inside a payment |
@@ -56,25 +56,24 @@ leg takes its amount and its fees, a receive leg brings its amount. `__tests__/h
 parses the file text back and checks the sum against the transfers for every conversion shape.
 
 - A conversion's two sides are the two transfers themselves (`build_amm_conversion` in the SDK). The
-  pool's fee is in token units on the token side and sits inside the rate between those transfers, so
+  conversion's fee is in token units on the token side and sits inside the rate between those transfers, so
   it never leaves the wallet on top of either and is never written. A token transfer's own fee is
   always 0 in the SDK.
 - A conversion row is Sent the side that went in, Received the side that arrived, and Fee only when
   the side that went in is bitcoin, which is that transfer's own fee. The side that arrived carries no
-  fee, as a receive does, and a quoted fee is the pool's, so it is never written either.
+  fee, as a receive does, and a quoted fee is the conversion's, so it is never written either.
 - A Convert is one row, on the leg that arrived. Its outgoing side is the SDK's figure, or the quote the
   Convert kept (`conversionNotes.ts`), and then the description says the amount is as quoted. With
   neither, or with a token side the quote cannot name by identifier (quotes kept before the identifier
   was), the row carries the received pair alone, with no fee, and the description says the outgoing
   side is unknown. A row whose own asset is not the side that arrived is the leg that left, which the
   SDK lists until it links it away, and is not written a second time.
-- The SDK (0.29.0) gives no figure for a Convert's outgoing side. It nests the leg that left under the
-  leg that arrived (`pre_link_conversion_children`), lists only payments with no parent, and attaches
-  children only to a payment with a stored conversion status, which a Convert's arriving leg never
-  gets; the link travels with real-time sync, so a restored wallet hides the leg too. The outgoing side
-  is therefore the quote kept on the device that ran the Convert, or unknown. A restored wallet keeps
-  no quote, so each of its Converts reads unknown, and the balance Koinly sums per asset differs from
-  the wallet's by those sides until the person fills them in.
+- The SDK (0.32.0) gives a Convert's outgoing side as a step on the leg that arrived, once the leg that
+  left is stored and linked to it (`may_have_amm_children` in `utils/payments.rs`), and the row then
+  writes both sides as charged. The quote kept on the device that ran the Convert covers a row with no
+  step, and with neither the side is unknown, so the balance Koinly sums per asset differs from the
+  wallet's by that side until the person fills it in. Up to 0.29 the SDK gave no step for a Convert. How
+  a restored wallet reads the Converts made before 0.30 is not measured.
 - A send the wallet funded by converting (dollar mode) and a receive stable balance converted are one
   payment in the SDK's list, which lists only payments with no parent, with the conversion as its step.
   Each writes the step as a conversion row of its own, at the payment's time: before the send, after
@@ -88,7 +87,7 @@ parses the file text back and checks the sum against the transfers for every con
 
 - Only what completed goes in: a payment whose status is complete, and the step of a payment whose
   conversion delivered. Pending rows, and a conversion still running, are counted on the sheet as left
-  out. Failed rows, a conversion that did not deliver and a pool's refund of one
+  out. Failed rows, a conversion that did not deliver and the refund of one
   stay out.
 - RFC 4180: CRLF line ends, a field with a comma, a quote or a line break is quoted, quotes doubled. A
   text field that starts with `=`, `+`, `-`, `@`, a tab or a CR gets a `'` in front and is quoted

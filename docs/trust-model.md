@@ -5,8 +5,8 @@ Spark address, a Bitcoin address or a Lightning invoice all go through the Breez
 on the device. The Spark network and the SDK have a trust model of their own, documented upstream at
 <https://sdk-doc-spark.breez.technology/>. This page states what the optional server side that
 serves lightning addresses can and cannot do, and closes with the parts that sit outside it,
-namely passkey wallets, the update notice, the emergency exit relay, payment notices, the stable
-balance rewards, buying bitcoin, the transport to the gateway and iOS backups. Each of those names at
+namely passkey wallets, the update notice, the emergency exit relay, payment notices, conversions, the
+stable balance rewards, buying bitcoin, the transport to the gateway and iOS backups. Each of those names at
 its start the release it applies from.
 
 ## When there is a server side at all
@@ -240,6 +240,35 @@ screen shows of it follows the system: on iOS the person's Show Previews setting
 lock screen setting. An app cannot make its own channel private on the lock screen: Android resets
 that field on every channel an app creates, so the text of a payment notice, amount included, shows
 on a locked screen whenever the person's setting shows notice contents.
+
+## Conversions
+
+Applies from the first release built on Breez SDK 0.32.0. Read in the SDK's code at that tag
+(`token_conversion/orchestra.rs` and `cross_chain/orchestra`), not captured on the wire.
+
+A conversion between bitcoin and USDB, whether from Convert, from the dollar balance on its own or ahead
+of a payment, is an order at Orchestra, a service run by Flashnet. The project runs nothing on this path
+and receives nothing of it.
+
+- **Who holds the money.** The device signs a Spark transfer to the provider's deposit address, and from
+  then until the provider delivers or refunds, the value is the provider's to return. The wallet holds
+  neither side in between, which the SDK waits out for up to 60 seconds and then follows in the
+  background. The delivery and a refund are ordinary Spark transfers to the wallet, claimed with the
+  wallet's own key. The refund is the provider's own act, with nothing for the wallet to sign. An order
+  priced outside the slippage allowed is refunded rather than delivered short. If the provider neither
+  delivers nor refunds, no key on the device brings the value back.
+- **What Orchestra learns.** Each order carries an invoice of the wallet, which names its Spark identity,
+  the asset and the amount, Breez's affiliate ids and a tag with the app's partner id. A deposit of
+  bitcoin also carries the wallet's Spark address. The request carries the device's IP address and its
+  time. Orchestra can thus tie every conversion of one wallet to its public identity key and to that
+  address. An order can be looked up by its id on Orchestra's public explorer.
+- **What a price asks.** The minimum is asked as Convert opens, with a sample amount, and the dollar
+  switch asks the price of the whole balance as its sheet opens, both before anything is confirmed. Each
+  price shown while an amount is typed is asked the same way. Those requests carry the assets, the amount
+  and the affiliate ids, with no key and no address of the wallet, and reach the provider from the
+  device's IP address.
+- **What Breez learns.** The SDK asks Breez's server for Orchestra's address and access key on the first
+  use in a session, with the app's API key and the device's IP address.
 
 ## Stable balance rewards
 

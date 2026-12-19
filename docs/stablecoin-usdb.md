@@ -7,7 +7,7 @@ Brazilian real, is a regular known token on Spark and not a stable balance.
 ## What exists on the network (measured, not assumed)
 
 The only dollar stablecoin on Spark is **USDB**, issued by **Brale** (a licensed US entity, backed
-1:1 by T-bills) and traded on **Flashnet**. The primary source is `flashnet.xyz/api/tokenlist`,
+1:1 by T-bills) and converted through **Flashnet**. The primary source is `flashnet.xyz/api/tokenlist`,
 which returns a single token. The stable balance stays on USDB alone (`buildConfig` passes it by name, never the whole
 registry, because the SDK refuses two tokens under one label).
 
@@ -52,38 +52,40 @@ finished on a figure the SDK reported, never on a quote. A conversion's own row 
 A token fee is `asset.fee`, in the token, and absent when the SDK recorded 0, which it writes on
 every token payment without working one out.
 
-A conversion reaches the history as a receive, the leg the AMM pays back, and reads as converted
-rather than received. The two kinds carry it differently, as read from a device on 2026-09-28. The
-stable balance sweep comes with `conversionDetails`, a step from sats to USDB. A conversion to the
-wallet's own address, which is how Convert runs, has no `conversionDetails`, only AMM
-`conversionInfo` on its details with the purpose `SelfTransfer`. The leg that paid into the pool is
-linked to it by the SDK and hidden from `listPayments`, so the row shows what arrived. A refund from
-the pool carries AMM info with no purpose and stays a receive. A conversion's amount carries no sign,
-in the list and in the detail, since nothing left the wallet.
+A conversion reaches the history as a receive, the leg the provider delivers, and reads as converted
+rather than received. Once the SDK has linked the leg that left under it, the row carries
+`conversionDetails` with one AMM step that names both sides, for a stable balance sweep and for a
+Convert alike (`may_have_amm_children` in `utils/payments.rs`). Before that it has only the AMM
+`conversionInfo` on its details, with the purpose `AutoConversion` or `SelfTransfer`. While the order is
+open the leg that left is a row of its own and reads pending, since its own transfer only reached the
+provider. It leaves the list when it is linked, and `PaymentMetadataUpdated` is what tells every list to
+read again. A refund copies the conversion's purpose, is told apart by its status `Refunded`, and stays a
+receive. A conversion's amount carries no sign, in the list and in the detail, since nothing left the
+wallet.
 
-What each kind says (read from the SDK source at 0.26.0, `utils/payments.rs` and
-`token_conversion/flashnet.rs`, not measured on a device):
+What each kind says (read from the SDK source at 0.32.0, `utils/payments.rs` and
+`token_conversion/orchestra.rs`, not measured on a device):
 
 | Row | `conversionDetails` | What the app can show |
 |---|---|---|
 | Dollar wallet on or off, the received leg | status and one AMM step | both sides, both amounts, the fee on its side, automatic |
-| Convert (`SelfTransfer`), the received leg | none | what arrived. A token that arrived was bought with sats, in an amount the SDK does not expose; sats that arrived do not say which token paid. The fee is on the token's leg, so it shows only when the token is what arrived. The conversion note below fills the rest on the device that ran it |
+| Convert (`SelfTransfer`), the received leg | the same, once its other leg is linked | both sides, both amounts, the fee on the token's side. Without the step, what arrived, and the conversion note below fills the rest on the device that ran it |
+| A conversion on its way | none, on the sent leg, `Pending` | the leg that left, reading pending |
 | A real receive dollar mode took | `Pending` with no steps, then `Completed` with the step, or `Failed` | a receive, with the conversion's state and, once done, its two sides |
 | A send funded by a conversion | status and the AMM step | a send, with the conversion's two sides |
-| A conversion that did not land | none, on the sent leg | the leg that left, marked `RefundNeeded` or `Refunded`, read as not delivered, and later a refund receive |
+| A conversion that did not land | none, on the sent leg | the leg that left, marked `RefundNeeded`, read as not delivered. Once the provider sent the value back, the refund receive, with the leg that left linked under it |
 
-The SDK links the two legs, but only a payment with a conversion status gets the step rebuilt, and
-a self-transfer never receives one, so the leg that left a Convert is out of reach of `listPayments`
-and `getPayment` alike. Each conversion is one row, the leg that arrived. Its fee is the one the SDK
-gave: a side's `fee` is 0 both when nothing was charged there and when the swap's fee was never
-learned, so a zero draws no line, and the leg's own `fees` is never shown as the conversion's cost.
+Each conversion is one row, the leg that arrived. Its fee is the one the SDK gave: a side's `fee` is 0
+both when nothing was charged there and when the conversion's fee was never learned, so a zero draws no
+line, and the leg's own `fees` is never shown as the conversion's cost.
 
-So the Convert path keeps a note of what the SDK quoted (`src/wallet/conversionNotes.ts`). Once
-`sendPayment` returns, it writes the estimate's `amountIn` and `fee` with the two assets, under the
-wallet that ran the send, keyed by the returned payment's id. For a self conversion that payment is
-the received leg, read back by its id (`complete_conversion_and_send`, `sdk/payments/conversion.rs`),
-and the sent leg's parent is that same id, so the id is the listed row's, in full: a transfer id for
-sats, `{hash}:{vout}` for a token. Nothing matches by time or amount.
+The Convert path also keeps a note of what the SDK quoted (`src/wallet/conversionNotes.ts`), which was the
+only record of what left before SDK 0.30 and fills a row whose step is missing. Once `sendPayment`
+returns, it writes the estimate's `amountIn` and `fee` with the two assets, under the wallet that ran the
+send, keyed by the returned payment's id. For a self conversion that payment is the received leg, read
+back by its id (`complete_conversion_and_send`, `sdk/payments/conversion.rs`), and the sent leg's parent
+is that same id, so the id is the listed row's, in full: a transfer id for sats, `{hash}:{vout}` for a
+token. Nothing matches by time or amount. A confirm that throws writes no note.
 
 - The SDK outranks the note field by field. The note fills what left and, only when the SDK reports
   no fee on either side, the fee. A row naming another asset than the note is not its conversion.
@@ -96,16 +98,18 @@ sats, `{hash}:{vout}` for a token. Nothing matches by time or amount.
   no note, as on a second install, after a restore or past the bound, the row shows what the SDK
   gives. `removeWallet` forgets a wallet's notes. Nothing syncs them.
 
-The pool's delivery starts its claim before the swap's answer lets the SDK write the AMM info on it,
-so `PaymentPending` reaches the app as a bare transfer, and the success is then held back as a
-conversion child. A bare Spark or token transfer is therefore not announced while pending, or the
-notice would stay up with nothing to take it down. Its success can land bare as well, before the
-swap's answer, or on a second install before real-time sync brings the info. So a bare Spark or token
-receive that settled waits `CONVERSION_INFO_WAIT_MS` and is read again through `getPayment`: conversion
-info on it means nothing is announced, still bare means it is announced that much late, and a failed
-read announces it, since History holds the record. A wallet moved or a connection changed during the
-wait announces nothing. Lightning, deposits, invoiced transfers, HTLC and cross-chain name who paid, so
-they announce at once. Each subscription announces a payment once, however many events arrive.
+The delivery can reach the app before the SDK writes the AMM info on it, since the provider pays it on
+its own time, and on a second install the info comes by real-time sync. It pays an invoice the SDK makes
+with no memo, no amount and no expiry (`delivery_invoice`, `token_conversion/orchestra.rs`), so an invoice
+alone does not say that somebody paid. A Spark or token transfer that is bare, or whose invoice carries
+neither memo nor amount, is therefore not announced while pending, or the notice would stay up with
+nothing to take it down. Once settled it waits `CONVERSION_INFO_WAIT_MS` and is read again through
+`getPayment`: conversion info on it, a refund's included, means nothing is announced, still bare means it
+is announced that much late, and a failed read announces it, since History holds the record. A wallet
+moved or a connection changed during the wait announces nothing. Lightning, deposits, HTLC, cross-chain
+and a transfer whose invoice carries a memo or an amount announce at once. The amount is read from the
+invoice's own bytes (`sparkInvoice.ts`), since the SDK hands only its string. Each subscription announces
+a payment once, however many events arrive.
 
 ## Stable balance (the "dollar balance")
 
@@ -119,8 +123,10 @@ Two distinct pieces, and confusing them breaks the feature:
 somebody's balance without asking, and deciding what a user holds is not a non-custodial wallet's job. Turning
 it off also moves funds, converting back to BTC, so both directions are the user's deliberate act.
 
-On, the SDK converts sats received above a threshold and converts back at payment time. The
-conversion is a swap on Flashnet's AMM, **signed on the device**.
+On, the SDK converts sats received above a threshold and converts back at payment time. Each
+conversion is an order at Orchestra, run by Flashnet. The device signs the deposit that opens it, and the
+provider holds the value from that deposit until it delivers or refunds
+([trust-model.md](trust-model.md#conversions)).
 
 **The switch belongs to one install, its effect to the whole seed.** The label lives in that install's
 SDK storage (`stable_balance_active_label`). It is not on Spark and not in real-time sync, whatever
@@ -296,21 +302,22 @@ chain and the asset, with the token's contract one press away.
 **Two providers on one chain and asset are one line on the list.** Both quote once the amount is in,
 waiting up to the 15 s of a quote refresh, and the review marks who delivers more, compared only on
 equal decimals. One that fails goes quietly. Whatever was quoted and not chosen leaves `preparedSends`
-through `sparkDiscardSendQuote`, a late answer included. Boltz is not registered at SDK 0.26.0, so
-today this path runs only in tests.
+through `sparkDiscardSendQuote`, a late answer included. The SDK has one provider from 0.30 on, so today
+this path runs only in tests.
 
-The providers are **Orchestra** (Flashnet, accepting sats or USDB as the source) and **Boltz** (sats
-only, through a reverse swap), on mainnet only.
+The one provider is **Orchestra** (Flashnet, accepting sats or USDB as the source), on mainnet only. The
+binding still names **Boltz**, whose code left the SDK in 0.30, so a payment sent through it before keeps
+its name in the history.
 
-**If a provider goes down**, `getCrossChainRoutes` returns fewer routes and the other provider's
-still work. With both down the list comes back empty and the screen says no network is available
-rather than breaking, and there is a test for that. **Nothing else in the app depends on Boltz.** On
-Spark, Lightning, on-chain, Spark transfers and the BTC to USDB conversion do not pass through it
-(Lightning uses Spark's own interop, and the conversion uses Flashnet's AMM).
+**If the provider goes down**, `getCrossChainRoutes` comes back empty and the screen says no network is
+available rather than breaking, and there is a test for that. The conversion between bitcoin and USDB goes
+through the same provider, so it stops too. On Spark, Lightning, on-chain and Spark transfers do not pass
+through it.
 
-A conversion that fails midway **needs no button**, because the SDK runs a periodic refunder
-(`refundPendingConversions`) on its own while `backgroundTasksEnabled` is `true`, which it is in the
-app's config (the SDK refuses a stable balance config otherwise).
+A conversion that fails midway **needs no button**. The provider returns the value on its own, as an
+ordinary transfer to the wallet, and no request of ours asks for it. The SDK follows each order while
+`backgroundTasksEnabled` is `true`, which it is in the app's config (the SDK refuses a stable balance
+config otherwise), and only the labels in the history depend on that.
 
 The route id **includes the address**. Without that, a stored id from an earlier destination would
 resolve to the right route with the **wrong address**, sending money to the wrong place with no
@@ -321,6 +328,12 @@ a route that lists USDB pays in USDB: `amount` is USDB base units, `tokenIdentif
 comes back with `source: 'usdb'` and its `amountIn` in USDB. Everywhere else `amount` is sats and no
 token goes in. A dollar wallet short of sats on a sats-only route still gets a quote, because the SDK
 adds the conversion on its own, and `conversion.amountIn` is what the balance is weighed against.
+
+**The answer names the unit, not the request.** Asked in sats the wallet cannot cover, with the dollar
+mode on in the SDK and a route that lists USDB, the SDK pays in USDB directly (`direct_stable_token`,
+`prepare/cross_chain.rs`, from 0.30) and answers with every figure in USDB base units. That is reached when
+the mode of the screen lags the SDK's. So `source` on the quote is read from the answer's
+`tokenIdentifier`, and an answer in any other token is refused, since the review has no unit for it.
 
 **A token never goes in on a route that takes only sats.** With the stable token active the SDK falls
 into `prepare_token_denominated_fees_excluded`, which reads `amount` in the route's decimals, 12 orders
