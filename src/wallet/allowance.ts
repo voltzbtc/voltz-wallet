@@ -672,9 +672,9 @@ const TERMINAL_PULL_REASONS: ReadonlySet<number> = new Set([
 ])
 
 // Whether a call heard from the operator, by a returned status or by a refusal the SDK classed as an
-// allowance one. The SDK turns a transport failure into SparkError (error.rs, From<SparkWalletError>),
-// the tag it also gives an operator answer it did not class, so no other error proves the call reached
-// the operator.
+// allowance one. An operator out of reach is a NetworkError and an answer the SDK did not class a
+// SparkError (error.rs, From<SparkWalletError>, 0.32.0). The first can come after the operator took the
+// pull and the second also covers the SDK's own failures, so no other error proves the call was answered.
 function operatorAnswered(answer: PullAnswer): boolean {
   return 'status' in answer || isTagged(answer.error, 'TokenAllowance')
 }
