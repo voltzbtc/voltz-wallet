@@ -106,7 +106,16 @@ neither memo nor amount, is therefore not announced while pending, or the notice
 nothing to take it down. Once settled it waits `CONVERSION_INFO_WAIT_MS` and is read again through
 `getPayment`: conversion info on it, a refund's included, means nothing is announced, still bare means it
 is announced that much late, and a failed read announces it, since History holds the record. A wallet
-moved or a connection changed during the wait announces nothing. Lightning, deposits, HTLC, cross-chain
+moved or a connection changed during the wait announces nothing.
+
+A refund takes longer to name. It is a plain transfer until the SDK reads the order behind it, every 1 to
+2 s in the conversion's first minute and then every 150 s (`run_conversion_refunder`,
+`sdk/runtime/client.rs`). So a transfer still bare after the wait is checked against the conversions this
+wallet sent and that have no end yet, in the same asset and for no less than what arrived. With none, it is
+announced there and then. With one, it is read again every 10 s: named as the wallet's own money, or with
+that conversion given back, it announces nothing, and once every such conversion has delivered, or after
+`REFUND_NAMED_WITHIN_MS`, it is announced. The price is a payment from someone else announced up to three
+minutes late, and only while a conversion of at least its size is open. Lightning, deposits, HTLC, cross-chain
 and a transfer whose invoice carries a memo or an amount announce at once. The amount is read from the
 invoice's own bytes (`sparkInvoice.ts`), since the SDK hands only its string. Each subscription announces
 a payment once, however many events arrive.

@@ -6314,33 +6314,37 @@ const CONVERSION_LEGS_READ_MS = 5_000
 // that failed or did not answer in time, which says nothing about what left.
 export function sparkConversionsInFlight(): Promise<ReadonlySet<string> | null> {
   const read = async () => {
-    const { sdk } = requireConnection()
-    const ids = new Set<string>()
-    for (let offset = 0; ; offset += PENDING_PAGE) {
-      const { payments } = await sdk.listPayments({
-        typeFilter: [PaymentType.Send],
-        // The leg's own transfer completes at once, while the conversion it paid for is still pending.
-        statusFilter: undefined,
-        assetFilter: undefined,
-        paymentDetailsFilter: undefined,
-        fromTimestamp: undefined,
-        toTimestamp: undefined,
-        offset,
-        limit: PENDING_PAGE,
-        sortAscending: undefined,
-      })
-      for (const p of payments) {
-        const info = ammInfo(p)
-        if (info?.status === ConversionStatus.Pending && info.purpose?.tag === ConversionPurpose_Tags.SelfTransfer) {
-          ids.add(p.id)
-        }
-      }
-      if (payments.length < PENDING_PAGE) {
-        return ids
-      }
-    }
+    const legs = await sentConversionLegs(requireConnection().sdk)
+    const ours = legs.filter(p => {
+      const info = ammInfo(p)
+      return info?.status === ConversionStatus.Pending && info.purpose?.tag === ConversionPurpose_Tags.SelfTransfer
+    })
+    return new Set(ours.map(p => p.id))
   }
   return answerWithin(read().catch(() => null), CONVERSION_LEGS_READ_MS)
+}
+
+// Every leg a conversion sent from this wallet and that the list still shows, read to the last page.
+async function sentConversionLegs(sdk: BreezSdkInterface, fromTimestamp?: bigint): Promise<Payment[]> {
+  const legs: Payment[] = []
+  for (let offset = 0; ; offset += PENDING_PAGE) {
+    const { payments } = await sdk.listPayments({
+      typeFilter: [PaymentType.Send],
+      // The leg's own transfer completes at once, while the conversion it paid for is still pending.
+      statusFilter: undefined,
+      assetFilter: undefined,
+      paymentDetailsFilter: undefined,
+      fromTimestamp,
+      toTimestamp: undefined,
+      offset,
+      limit: PENDING_PAGE,
+      sortAscending: undefined,
+    })
+    legs.push(...payments.filter(p => ammInfo(p) !== undefined))
+    if (payments.length < PENDING_PAGE) {
+      return legs
+    }
+  }
 }
 
 // minFrom is the least spendable in source base units, minTo the least receivable in destination units.
@@ -7122,11 +7126,35 @@ export function receiveUpdateFromEvent(event: SdkEvent): ReceiveUpdate | null {
 }
 
 // How long a transfer that may be a conversion's waits, once settled, before it is announced. It can
-// settle on another install before real-time sync brings the conversion's info, and a refund can settle
-// before the order's answer names it, which the SDK asks for every 1 to 2 s; an overlay once up cannot be
-// taken back. This figure is a judgement rather than a measured bound: info later than it announces the
-// transfer as a payment, and a transfer from someone with no memo or amount is announced that much later.
+// settle on another install before real-time sync brings the conversion's info, and an overlay once up
+// cannot be taken back. This figure is a judgement rather than a measured bound: info later than it
+// announces the transfer as a payment, and a transfer from someone with no memo or amount is announced
+// that much later.
 export const CONVERSION_INFO_WAIT_MS = 3_000
+
+// A refund is a plain transfer until the SDK reads the order that names it. It reads an order every 1 to
+// 2 s for the conversion's first minute and from then on every 150 s (run_conversion_refunder in
+// sdk/runtime/client.rs, 0.32.0). So a bare transfer that a conversion still open could be giving back is
+// read again until it is named, until that conversion ends, or past one whole round of the SDK's.
+const REFUND_READ_EVERY_MS = 10_000
+export const REFUND_NAMED_WITHIN_MS = 180_000
+
+// The SDK follows an order for 24 h (IN_FLIGHT_ABANDONED_SECS), so no older deposit is named a refund.
+const REFUND_LOOKBACK_SECS = 25 * 60 * 60
+
+const COULD_COME_BACK: ReadonlySet<ConversionStatus> = new Set([ConversionStatus.Pending, ConversionStatus.RefundNeeded])
+
+// The conversions still open whose deposit this transfer could be giving back: same asset, and no more
+// than what was deposited.
+async function depositsItCouldReturn(sdk: BreezSdkInterface, received: Payment): Promise<string[]> {
+  const since = BigInt(Math.max(0, Number(received.timestamp) - REFUND_LOOKBACK_SECS))
+  const asset = detailAsset(received)?.assetId
+  const legs = await sentConversionLegs(sdk, since)
+  return legs
+    .filter(leg => COULD_COME_BACK.has(ammInfo(leg)!.status))
+    .filter(leg => detailAsset(leg)?.assetId === asset && leg.amount >= received.amount)
+    .map(leg => leg.id)
+}
 
 // Enough to hold a burst of payments, and bounded since a subscription lives as long as its connection.
 const ANNOUNCED_MEMORY = 64
@@ -7152,22 +7180,60 @@ function announceAfterRecheck(
   walletId: string | null,
   payment: Payment,
   stopped: () => boolean,
+  later: (run: () => void, ms: number) => void,
   onUpdate: (update: ReceiveUpdate, walletId: string | null) => void,
 ): void {
   const here = () => !stopped() && live === connection
+  const read = async (paymentId: string) => (await connection.sdk.getPayment({ paymentId })).payment
+  // Null is the wallet's own money. A read that fails answers what the event said: a real receive with
+  // no notice is the worse of the two, and History holds the record.
+  const fromSomeone = async () => {
+    const current = await read(payment.id).catch(() => payment)
+    return returnsOwnMoney(current) ? null : current
+  }
+  const announce = async (current: Payment) => {
+    const active = await getActiveWalletId()
+    if (here() && (active ?? PRIMARY_ID) === walletId) {
+      onUpdate(receivedUpdate(current), walletId)
+    }
+  }
+  const follow = async (deposits: string[], leftMs: number) => {
+    if (!here()) {
+      return
+    }
+    const current = await fromSomeone()
+    if (current === null) {
+      return
+    }
+    const ends = await Promise.all(deposits.map(id => read(id).then(leg => ammInfo(leg)?.status, () => undefined)))
+    // Given back while this transfer still has no name, so this is what came back.
+    if (ends.includes(ConversionStatus.Refunded)) {
+      return
+    }
+    const open = deposits.filter((_, i) => ends[i] === undefined || COULD_COME_BACK.has(ends[i]))
+    if (open.length === 0 || leftMs <= 0) {
+      await announce(current)
+      return
+    }
+    followLater(open, leftMs)
+  }
+  const followLater = (deposits: string[], leftMs: number) =>
+    later(() => {
+      follow(deposits, leftMs - REFUND_READ_EVERY_MS).catch(() => undefined)
+    }, REFUND_READ_EVERY_MS)
   const check = async () => {
     if (!here()) {
       return
     }
-    // A read that fails announces what the event said: a real receive with no notice is the worse
-    // of the two, and History holds the record.
-    const current = await connection.sdk
-      .getPayment({ paymentId: payment.id })
-      .then(res => res.payment)
-      .catch(() => payment)
-    const active = await getActiveWalletId()
-    if (!returnsOwnMoney(current) && here() && (active ?? PRIMARY_ID) === walletId) {
-      onUpdate(receivedUpdate(current), walletId)
+    const current = await fromSomeone()
+    if (current === null) {
+      return
+    }
+    const deposits = await depositsItCouldReturn(connection.sdk, current).catch(() => [])
+    if (deposits.length > 0) {
+      followLater(deposits, REFUND_NAMED_WITHIN_MS)
+    } else {
+      await announce(current)
     }
   }
   check().catch(() => undefined)
@@ -7183,6 +7249,13 @@ export async function sparkSubscribeToReceives(
   const seen = new Set<string>()
   const waits = new Set<ReturnType<typeof setTimeout>>()
   let stopped = false
+  const later = (run: () => void, ms: number) => {
+    const wait = setTimeout(() => {
+      waits.delete(wait)
+      run()
+    }, ms)
+    waits.add(wait)
+  }
   const off = await sparkAddEventListener(event => {
     const update = receiveUpdateFromEvent(event)
     if (update === null) {
@@ -7200,11 +7273,7 @@ export async function sparkSubscribeToReceives(
       onUpdate(update, walletId)
       return
     }
-    const wait = setTimeout(() => {
-      waits.delete(wait)
-      announceAfterRecheck(connection, walletId, payment, () => stopped, onUpdate)
-    }, CONVERSION_INFO_WAIT_MS)
-    waits.add(wait)
+    later(() => announceAfterRecheck(connection, walletId, payment, () => stopped, later, onUpdate), CONVERSION_INFO_WAIT_MS)
   })
   return () => {
     stopped = true

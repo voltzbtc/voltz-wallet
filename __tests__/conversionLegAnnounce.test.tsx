@@ -6,6 +6,7 @@ import '../src/i18n'
 import { ReceivedOverlayHost } from '../src/components/ReceivedOverlayHost'
 import {
   CONVERSION_INFO_WAIT_MS,
+  REFUND_NAMED_WITHIN_MS,
   connectSpark,
   disconnectSpark,
   sparkSubscribeToReceives,
@@ -43,13 +44,15 @@ jest.mock('../src/components/ReceivedOverlay', () => {
 
 const sdk = (
   jest.requireMock('@breeztech/breez-sdk-spark-react-native') as {
-    __sdkInstance: Record<'addEventListener' | 'removeEventListener' | 'getPayment' | 'listFiatRates', jest.Mock>
+    __sdkInstance: Record<'addEventListener' | 'removeEventListener' | 'getPayment' | 'listPayments' | 'listFiatRates', jest.Mock>
   }
 ).__sdkInstance
 
 type Listener = { onEvent: (event: unknown) => Promise<void> }
 
 const ID = 'c5a2e1f0-0000-7000-8000-000000000001'
+// How often a transfer held back is read again.
+const REFUND_READ = 10_000
 const amm = (purpose: string, status = 0) => ({
   tag: 'Amm',
   inner: { poolId: 'pool', conversionId: 'c1', status, purpose: { tag: purpose } },
@@ -93,6 +96,7 @@ beforeEach(async () => {
     return 'listener_1'
   })
   sdk.getPayment.mockImplementation(async () => ({ payment: bareSats() }))
+  sdk.listPayments.mockReset().mockResolvedValue({ payments: [] })
   await disconnectSpark().catch(() => undefined)
   await connectSpark('abandon abandon abandon')
   jest.useFakeTimers()
@@ -201,6 +205,151 @@ describe('a bare receive that settled is read again before it is announced', () 
     await listener.onEvent(succeeded(bareSats()))
     await jest.advanceTimersByTimeAsync(CONVERSION_INFO_WAIT_MS)
     expect(updates).toEqual([{ id: ID, stage: 'received', sat: 31_473, rail: 'spark' }])
+  })
+})
+
+// The provider returns a deposit as a plain transfer, and past the first minute the SDK reads the order that
+// names it only every 150 s, so three seconds say nothing while a conversion is open.
+describe('a bare receive while a conversion is open', () => {
+  const [PENDING, COMPLETED, , REFUND_NEEDED, REFUNDED] = [0, 1, 2, 3, 4]
+  const HOUR = 3_600
+  const NOW = 1_800_000_000
+  const deposit = (status: number, over: object = {}, inner: object = {}) => ({
+    ...bareSats({ conversionInfo: amm('SelfTransfer', status), ...inner }),
+    id: 'deposit',
+    paymentType: PaymentType.Send,
+    amount: 31_500n,
+    timestamp: BigInt(NOW - 60),
+    ...over,
+  })
+  const tokenDeposit = (status: number, amount: bigint) => ({
+    ...bareToken({ conversionInfo: amm('AutoConversion', status) }),
+    id: 'deposit',
+    paymentType: PaymentType.Send,
+    amount,
+    timestamp: BigInt(NOW - 60),
+  })
+  const received = (inner: object = {}) => ({ ...bareSats(inner), timestamp: BigInt(NOW) })
+  const refunded = () => received({ conversionInfo: amm('SelfTransfer', REFUNDED) })
+
+  // What the wallet's records say at each moment after the transfer settled.
+  const records = (at: (ms: number) => { transfer?: object; deposit?: object }, listed: object[]) => {
+    const start = Date.now()
+    sdk.listPayments.mockResolvedValue({ payments: listed })
+    sdk.getPayment.mockImplementation(async ({ paymentId }: { paymentId: string }) => {
+      const now = at(Date.now() - start)
+      return { payment: paymentId === ID ? now.transfer ?? received() : now.deposit ?? listed[0] }
+    })
+  }
+  const arrive = async (payment: object, ms: number) => {
+    const { updates, off } = await subscribe()
+    await listener.onEvent(succeeded(payment))
+    await jest.advanceTimersByTimeAsync(ms)
+    return { updates, off }
+  }
+  const ALL = CONVERSION_INFO_WAIT_MS + REFUND_NAMED_WITHIN_MS + 60_000
+
+  test.each([
+    ['4 s', 4_000, PENDING],
+    ['75 s', 75_000, PENDING],
+    ['one round of the SDK', 155_000, PENDING],
+    ['75 s, with the order already failed', 75_000, REFUND_NEEDED],
+  ])('a refund named after %s is never announced (I5)', async (_, named, status) => {
+    records(ms => (ms >= named ? { transfer: refunded(), deposit: deposit(REFUNDED) } : {}), [deposit(status)])
+    const { updates } = await arrive(received(), ALL)
+    expect(updates).toEqual([])
+  })
+
+  test('a token refund named late is never announced (I5)', async () => {
+    const late = { ...bareToken({ conversionInfo: amm('AutoConversion', REFUNDED) }), timestamp: BigInt(NOW) }
+    const bare = { ...bareToken(), timestamp: BigInt(NOW) }
+    records(ms => ({ transfer: ms >= 75_000 ? late : bare }), [tokenDeposit(PENDING, 25_337_999n)])
+    const { updates } = await arrive(bare, ALL)
+    expect(updates).toEqual([])
+  })
+
+  test('a conversion given back with no transfer named is taken for this one (I5)', async () => {
+    records(ms => (ms >= 75_000 ? { deposit: deposit(REFUNDED) } : {}), [deposit(PENDING)])
+    const { updates } = await arrive(received(), ALL)
+    expect(updates).toEqual([])
+  })
+
+  test('a transfer from someone is announced as soon as the conversion delivers', async () => {
+    records(ms => (ms >= 20_000 ? { deposit: deposit(COMPLETED) } : {}), [deposit(PENDING)])
+    const { updates } = await arrive(received(), 20_000)
+    expect(updates).toEqual([])
+    await jest.advanceTimersByTimeAsync(REFUND_READ)
+    expect(updates).toMatchObject([{ id: ID, stage: 'received', sat: 31_473 }])
+  })
+
+  test('a transfer from someone is announced, once, when the conversion stays open past the SDK round', async () => {
+    records(() => ({}), [deposit(PENDING)])
+    const { updates } = await arrive(received(), CONVERSION_INFO_WAIT_MS + REFUND_NAMED_WITHIN_MS - 1)
+    expect(updates).toEqual([])
+    await jest.advanceTimersByTimeAsync(60_000)
+    expect(updates).toMatchObject([{ id: ID, stage: 'received' }])
+  })
+
+  test('a deposit that cannot be read keeps the wait, and the transfer is still announced at its end', async () => {
+    sdk.listPayments.mockResolvedValue({ payments: [deposit(PENDING)] })
+    sdk.getPayment.mockImplementation(async ({ paymentId }: { paymentId: string }) => {
+      if (paymentId !== ID) {
+        throw new Error('storage')
+      }
+      return { payment: received() }
+    })
+    const { updates } = await arrive(received(), 60_000)
+    expect(updates).toEqual([])
+    await jest.advanceTimersByTimeAsync(ALL)
+    expect(updates).toHaveLength(1)
+  })
+
+  test.each([
+    ['in another asset', tokenDeposit(PENDING, 99_000_000n)],
+    ['of less than what arrived', deposit(PENDING, { amount: 31_472n })],
+    ['already delivered', deposit(COMPLETED)],
+    ['already given back', deposit(REFUNDED)],
+    ['that is a plain send', { ...deposit(PENDING), details: { tag: 'Spark', inner: {} } }],
+  ])('a deposit %s holds nothing back', async (_, listed) => {
+    records(() => ({}), [listed])
+    const { updates } = await arrive(received(), CONVERSION_INFO_WAIT_MS)
+    expect(updates).toHaveLength(1)
+  })
+
+  test('deposits are looked for past the first page, and only as far back as the SDK follows an order', async () => {
+    const rows = [...Array.from({ length: 100 }, (_, i) => ({ ...deposit(COMPLETED), id: `s${i}` })), deposit(PENDING)]
+    records(() => ({}), rows)
+    sdk.listPayments.mockImplementation(async ({ offset, limit }: { offset: number; limit: number }) => ({
+      payments: rows.slice(offset, offset + limit),
+    }))
+    const { updates } = await arrive(received(), CONVERSION_INFO_WAIT_MS)
+    expect(updates).toEqual([])
+    const { fromTimestamp, typeFilter } = sdk.listPayments.mock.calls[0][0]
+    expect(typeFilter).toEqual([PaymentType.Send])
+    expect(Number(fromTimestamp)).toBeLessThanOrEqual(NOW - 24 * HOUR)
+    expect(Number(fromTimestamp)).toBeGreaterThan(NOW - 48 * HOUR)
+  })
+
+  test('a list that cannot be read announces, since History holds the record', async () => {
+    records(() => ({}), [])
+    sdk.listPayments.mockRejectedValue(new Error('storage'))
+    const { updates } = await arrive(received(), CONVERSION_INFO_WAIT_MS)
+    expect(updates).toHaveLength(1)
+  })
+
+  test('ending the subscription ends the wait, also while a read is out', async () => {
+    records(() => ({}), [deposit(PENDING)])
+    const { updates, off } = await arrive(received(), 30_000)
+    let answer!: (value: object) => void
+    sdk.getPayment.mockReturnValueOnce(new Promise(resolve => (answer = resolve)))
+    await jest.advanceTimersByTimeAsync(REFUND_READ)
+    off()
+    answer({ payment: received() })
+    await jest.advanceTimersByTimeAsync(0)
+    const reads = sdk.getPayment.mock.calls.length
+    await jest.advanceTimersByTimeAsync(ALL)
+    expect(updates).toEqual([])
+    expect(sdk.getPayment).toHaveBeenCalledTimes(reads)
   })
 })
 
