@@ -136,7 +136,7 @@ import {
 } from './crossChain'
 import { conversionNotesEra, keepConversionNote, withConversionNotes } from './conversionNotes'
 import { exportNotesFor, withPaymentNotes } from './paymentNotes'
-import { formatBaseUnitsExact, toBaseUnitsExact } from './sparkConvert'
+import { formatBaseUnitsExact, receiveDepositId, toBaseUnitsExact } from './sparkConvert'
 import { sparkInvoiceNamesAmount } from './sparkInvoice'
 import { parseZap } from './history'
 import type {
@@ -7146,17 +7146,36 @@ export const REFUND_NAMED_WITHIN_MS = 13 * 60_000
 // The SDK follows an order for 24 h (IN_FLIGHT_ABANDONED_SECS), so no older deposit is named a refund.
 const REFUND_LOOKBACK_SECS = 25 * 60 * 60
 
-// Whether this payment says that value left for a conversion with no end yet. The deposit of a receive that
-// dollar mode converts is nested under that receive before it leaves, and no list shows it. The receive reads
-// Pending instead, a refund awaited included (left_converting in stable_balance/mod.rs, 0.32.0).
-function holdsOpenDeposit(p: Payment): boolean {
+// Whether value that left for a conversion under this payment has no end yet.
+async function holdsOpenDeposit(sdk: BreezSdkInterface, p: Payment): Promise<boolean> {
+  const unsettled = (status?: ConversionStatus) =>
+    status === ConversionStatus.Pending || status === ConversionStatus.RefundNeeded
   if (p.paymentType === PaymentType.Send) {
-    const status = ammInfo(p)?.status
-    return status === ConversionStatus.Pending || status === ConversionStatus.RefundNeeded
+    return unsettled(ammInfo(p)?.status)
   }
-  // A delivery still Pending carries the info itself, and no deposit is nested under it.
-  const converting = p.conversionDetails?.status === ConversionStatus.Pending && ammInfo(p) === undefined
-  return converting && p.status === PaymentStatus.Completed
+  // The deposit of a receive that dollar mode converts is nested under that receive, so no list shows it.
+  // The receive's own status does not answer for it: turning dollar mode off during the conversion marks the
+  // receive Failed with its deposit still out (clear_for_token_change in stable_balance/queue.rs, 0.32.0).
+  const converting = p.conversionDetails?.status
+  if (
+    p.status !== PaymentStatus.Completed ||
+    ammInfo(p) !== undefined ||
+    converting === undefined ||
+    converting === ConversionStatus.Completed
+  ) {
+    return false
+  }
+  const deposit = await sdk.getPayment({ paymentId: receiveDepositId(p.id) }).then(
+    res => res.payment,
+    () => null,
+  )
+  if (deposit === null) {
+    // Not stored yet, or not read. Only the receive can say, and Failed with no deposit is one never made.
+    return converting === ConversionStatus.Pending
+  }
+  // Its id alone says what it is for, so one with no info yet is open too.
+  const info = ammInfo(deposit)
+  return info === undefined || unsettled(info.status)
 }
 
 // The payments whose open deposit this transfer could be giving back: same asset, and no less than what
@@ -7164,10 +7183,11 @@ function holdsOpenDeposit(p: Payment): boolean {
 async function depositsItCouldReturn(sdk: BreezSdkInterface, received: Payment): Promise<string[]> {
   const since = BigInt(Math.max(0, Number(received.timestamp) - REFUND_LOOKBACK_SECS))
   const asset = detailAsset(received)?.assetId
-  const couldReturn = (p: Payment) =>
-    p.id !== received.id && holdsOpenDeposit(p) && detailAsset(p)?.assetId === asset && p.amount >= received.amount
-  const found = await listedPayments(sdk, [PaymentType.Send, PaymentType.Receive], couldReturn, since)
-  return found.map(p => p.id)
+  const sizeable = (p: Payment) =>
+    p.id !== received.id && detailAsset(p)?.assetId === asset && p.amount >= received.amount
+  const found = await listedPayments(sdk, [PaymentType.Send, PaymentType.Receive], sizeable, since)
+  const open = await Promise.all(found.map(p => holdsOpenDeposit(sdk, p)))
+  return found.filter((_, i) => open[i]).map(p => p.id)
 }
 
 // Enough to hold a burst of payments, and bounded since a subscription lives as long as its connection.
@@ -7186,9 +7206,9 @@ function firstSighting(seen: Set<string>, id: string): boolean {
 }
 
 // A bare receive reaches the screen only after it is read again, on the connection it arrived on, and not
-// while a conversion that could be giving it back is open. A move of the active wallet during the wait leaves
-// that connection up until Home reconnects, so the registry is asked too, and a registry that cannot be read
-// announces nothing, since History holds the record either way.
+// while a conversion that could be giving it back is open. A move of the active wallet leaves that connection
+// up until Home reconnects, so each round asks the registry too, and one that cannot be read announces
+// nothing, since History holds the record either way.
 function announceAfterRecheck(
   connection: Connection,
   walletId: string | null,
@@ -7199,19 +7219,25 @@ function announceAfterRecheck(
 ): void {
   const { sdk } = connection
   const here = () => !stopped() && live === connection
+  const onThisWallet = async () => ((await getActiveWalletId()) ?? PRIMARY_ID) === walletId && here()
   const read = async (paymentId: string) => (await sdk.getPayment({ paymentId })).payment
   const stillOpen = async (deposits: string[]) => {
-    const open = await Promise.all(deposits.map(id => read(id).then(holdsOpenDeposit, () => true)))
+    const open = await Promise.all(
+      deposits.map(id => read(id).then(p => holdsOpenDeposit(sdk, p)).catch(() => true)),
+    )
     return deposits.filter((_, i) => open[i])
   }
   // The deposits are taken once, so a later payment never prolongs the wait.
   const check = async (deposits: string[] | null, leftMs: number): Promise<void> => {
-    if (!here()) {
+    if (!here() || !(await onThisWallet())) {
       return
     }
     // Before the transfer. The SDK names a refund and only then ends its deposit (settle_refunded in
     // orchestra.rs, 0.32.0), so a transfer still bare after its deposits ended is a payment.
     const open = deposits === null ? await depositsItCouldReturn(sdk, payment).catch(() => []) : await stillOpen(deposits)
+    if (!here()) {
+      return
+    }
     // A read that fails takes what the event said: a real receive with no notice is the worse of the two,
     // and History holds the record.
     const current = await read(payment.id).catch(() => payment)
@@ -7222,8 +7248,7 @@ function announceAfterRecheck(
       later(() => run(open, leftMs - REFUND_READ_EVERY_MS), REFUND_READ_EVERY_MS)
       return
     }
-    const active = await getActiveWalletId()
-    if (here() && (active ?? PRIMARY_ID) === walletId) {
+    if (await onThisWallet()) {
       onUpdate(receivedUpdate(current), walletId)
     }
   }

@@ -14,6 +14,7 @@ import {
 } from '../src/wallet/spark'
 import { getActiveWalletId } from '../src/wallet/walletRegistry'
 import { USDB } from '../src/wallet/tokens'
+import { receiveDepositId } from '../src/wallet/sparkConvert'
 import { bech32m } from '@scure/base'
 
 jest.mock('../src/config', () => ({
@@ -235,15 +236,22 @@ describe('a bare receive while a conversion is open', () => {
     conversionDetails: { status, conversions: [] },
     ...over,
   })
+  const nested = (status: number) => sent(status, { id: receiveDepositId('deposit') })
   const received = (over: object = {}) => ({ ...bareSats(), timestamp: BigInt(NOW), ...over })
   const named = () => received({ details: bareSats({ conversionInfo: amm('SelfTransfer', REFUNDED) }).details })
 
   // What the wallet's records say at each moment after the transfer settled.
-  const records = (at: (ms: number) => { transfer?: object; deposit?: object }, listed: object[]) => {
+  const records = (at: (ms: number) => { transfer?: object; deposit?: object; nested?: object }, listed: object[]) => {
     const start = Date.now()
     sdk.listPayments.mockResolvedValue({ payments: listed })
     sdk.getPayment.mockImplementation(async ({ paymentId }: { paymentId: string }) => {
       const now = at(Date.now() - start)
+      if (paymentId === receiveDepositId('deposit')) {
+        if (now.nested === undefined) {
+          throw new Error('not found')
+        }
+        return { payment: now.nested }
+      }
       return { payment: paymentId === ID ? now.transfer ?? received() : now.deposit ?? listed[0] }
     })
   }
@@ -258,15 +266,23 @@ describe('a bare receive while a conversion is open', () => {
   describe.each([
     ['a deposit of its own', sent(PENDING), sent(REFUNDED)],
     ['a deposit of its own whose order already failed', sent(REFUND_NEEDED), sent(REFUNDED)],
-    ['a receive in dollar mode', converting(PENDING), converting(FAILED)],
-  ])('from %s', (_, open, ended) => {
+    ['a receive in dollar mode', converting(PENDING), converting(FAILED), nested(PENDING), nested(REFUNDED)],
+    ['a receive in dollar mode whose deposit is not stored', converting(PENDING), converting(FAILED)],
+    // Turning dollar mode off during the conversion fails the receive and leaves its deposit out.
+    ['a receive dollar mode was turned off on', converting(FAILED), converting(FAILED), nested(PENDING), nested(REFUNDED)],
+    ['a failed receive whose refund is awaited', converting(FAILED), converting(FAILED), nested(REFUND_NEEDED), nested(REFUNDED)],
+    ['a failed receive whose deposit has no info yet', converting(FAILED), converting(FAILED), { ...nested(PENDING), details: { tag: 'Spark', inner: {} } }, nested(REFUNDED)],
+  ])('from %s', (_, open, ended, deposit?, depositEnded?) => {
     test.each([
       ['4 s', 4_000],
       ['75 s', 75_000],
       ['one round of the SDK', 155_000],
       ['the time another install is given, and one round', 750_000],
     ])('a refund named after %s is never announced (I5)', async (_when, ms) => {
-      records(now => (now >= ms ? { transfer: named(), deposit: ended } : {}), [open])
+      records(
+        now => (now >= ms ? { transfer: named(), deposit: ended, nested: depositEnded } : { nested: deposit }),
+        [open],
+      )
       const { updates } = await arrive(received(), ALL)
       expect(updates).toEqual([])
     })
@@ -355,11 +371,21 @@ describe('a bare receive while a conversion is open', () => {
     ['already given back', sent(REFUNDED)],
     ['that is a plain send', sent(PENDING, { details: { tag: 'Spark', inner: {} } })],
     ['of a receive already converted', converting(COMPLETED)],
+    ['never made, of a receive that failed', converting(FAILED)],
     ['of a receive that has not landed', converting(PENDING, { status: 1 })],
     ['of a plain receive', converting(PENDING, { conversionDetails: undefined })],
     ['of a conversion seen by its delivery', converting(PENDING, { details: bareSats({ conversionInfo: amm('SelfTransfer', PENDING) }).details })],
   ])('a deposit %s holds nothing back', async (_, listed) => {
     records(() => ({}), [listed])
+    const { updates } = await arrive(received(), CONVERSION_INFO_WAIT_MS)
+    expect(updates).toHaveLength(1)
+  })
+
+  test.each([
+    ['delivered', COMPLETED],
+    ['given back', REFUNDED],
+  ])('a failed receive whose deposit was %s holds nothing back', async (_, status) => {
+    records(() => ({ nested: nested(status) }), [converting(FAILED)])
     const { updates } = await arrive(received(), CONVERSION_INFO_WAIT_MS)
     expect(updates).toHaveLength(1)
   })
@@ -385,16 +411,36 @@ describe('a bare receive while a conversion is open', () => {
     expect(updates).toHaveLength(1)
   })
 
-  test('ending the subscription ends the wait, also while a read is out', async () => {
+  test('no read is made once the active wallet moved, with the connection still up', async () => {
+    records(() => ({}), [sent(PENDING)])
+    const { updates } = await arrive(received(), 30_000)
+    jest.mocked(getActiveWalletId).mockResolvedValue('other')
+    const reads = sdk.getPayment.mock.calls.length
+    await jest.advanceTimersByTimeAsync(ALL)
+    expect(sdk.getPayment).toHaveBeenCalledTimes(reads)
+    expect(updates).toEqual([])
+  })
+
+  test('a wallet that moved while the last read was out is not told', async () => {
+    sdk.getPayment.mockImplementation(async () => {
+      jest.mocked(getActiveWalletId).mockResolvedValue('other')
+      return { payment: received() }
+    })
+    const { updates } = await arrive(received(), CONVERSION_INFO_WAIT_MS)
+    expect(sdk.getPayment).toHaveBeenCalledTimes(1)
+    expect(updates).toEqual([])
+  })
+
+  test('ending the subscription ends the wait, and no read starts after one that was out', async () => {
     records(() => ({}), [sent(PENDING)])
     const { updates, off } = await arrive(received(), 30_000)
     let answer!: (value: object) => void
     sdk.getPayment.mockReturnValueOnce(new Promise(resolve => (answer = resolve)))
     await jest.advanceTimersByTimeAsync(REFUND_READ)
+    const reads = sdk.getPayment.mock.calls.length
     off()
     answer({ payment: sent(PENDING) })
     await jest.advanceTimersByTimeAsync(0)
-    const reads = sdk.getPayment.mock.calls.length
     expect(jest.getTimerCount()).toBe(0)
     await jest.advanceTimersByTimeAsync(ALL)
     expect(updates).toEqual([])

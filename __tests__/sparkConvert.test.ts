@@ -10,6 +10,7 @@ import {
   SPARK_BTC,
   KNOWN_SPARK_TOKENS,
   rangeBounds,
+  receiveDepositId,
   type SparkConvertAsset,
 } from '../src/wallet/sparkConvert'
 
@@ -256,5 +257,18 @@ describe('rangeBounds', () => {
       expect(b.maxBase).toBeLessThanOrEqual(max)
       expect(b.minBase).toBeLessThanOrEqual(b.maxBase)
     }
+  })
+})
+
+describe('receiveDepositId', () => {
+  // Answers of Python's uuid.uuid5(uuid.NAMESPACE_OID, 'receive_conversion:' + id).
+  test.each([
+    ['deposit', '8ba89989-c394-5bc7-b190-b0dc33e59080'],
+    ['01990000-0000-7000-8000-000000000001', '77a618a0-80b4-55c7-b0a3-a0c62492e61a'],
+    ['c5a2e1f0-0000-7000-8000-000000000001', 'edd0f707-b059-5a53-badb-c0a5b33e00bd'],
+    ['a', '5dca3d6b-2927-59aa-8340-6662d7144e45'],
+    ['b', '3e3fdac8-935a-5ed1-9c1a-c2df213cc584'],
+  ])('names the deposit that converts %s', (receive, deposit) => {
+    expect(receiveDepositId(receive)).toBe(deposit)
   })
 })

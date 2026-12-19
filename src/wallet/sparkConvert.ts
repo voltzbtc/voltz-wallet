@@ -1,3 +1,5 @@
+import { sha1 } from '@noble/hashes/legacy.js'
+import { bytesToHex, hexToBytes, utf8ToBytes } from '@noble/hashes/utils.js'
 import type { SparkToken } from './spark'
 import { localizeAmount } from './fiat'
 import type { CatalogToken } from './tokenPrefs'
@@ -15,6 +17,20 @@ export type SparkConvertAsset = {
 }
 
 const BTC_ID = 'btc'
+
+// RFC 9562's namespace for ISO object identifiers.
+const NAMESPACE_OID = hexToBytes('6ba7b8129dad11d180b400c04fd430c8')
+
+// The id of the deposit dollar mode makes to convert a receive, a version 5 UUID of the receive's own id
+// (per_receive_transfer_id in stable_balance/mod.rs, 0.32.0). The SDK answers that payment by its id and
+// lists it nowhere.
+export function receiveDepositId(receiveId: string): string {
+  const name = new Uint8Array([...NAMESPACE_OID, ...utf8ToBytes(`receive_conversion:${receiveId}`)])
+  const hex = bytesToHex(sha1(name))
+  // The version takes one digit, and the variant the two high bits of another.
+  const variant = ((parseInt(hex[16], 16) % 4) + 8).toString(16)
+  return [hex.slice(0, 8), hex.slice(8, 12), `5${hex.slice(13, 16)}`, variant + hex.slice(17, 20), hex.slice(20, 32)].join('-')
+}
 
 // Entered in sats, which IS the SDK's base unit for BTC, so decimals is 0 and '4200' is 4200 sats.
 export const SPARK_BTC: SparkConvertAsset = { id: BTC_ID, ticker: 'sats', name: 'Bitcoin', decimals: 0 }
