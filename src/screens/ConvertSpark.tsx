@@ -82,7 +82,8 @@ function rateCoins(currency: string): string[] {
   return Array.from(new Set([currency, ...pegs]))
 }
 
-// Swaps BTC <-> a Spark token through the Flashnet AMM, executed as a send to the wallet's own address.
+// Converts bitcoin into USDB and back, as a send to the wallet's own address. The SDK pays the provider,
+// Flashnet's Orchestra, which then delivers the other asset.
 export function ConvertSpark(): React.JSX.Element {
   const styles = useStyles()
   const { t, i18n } = useTranslation()
@@ -351,7 +352,7 @@ export function ConvertSpark(): React.JSX.Element {
   }
 
   // Once a quote lands both cards show its executed amounts, the edited side included, because a
-  // send-driven swap executes exact-out and the real spend can differ a hair from what was typed.
+  // spend of sats is quoted by its output, in whole cents, and lands a little under what was typed.
   const quotedSend = quote
     ? quotedFigure(quote.spentBaseUnits, quote.spentExact, from.decimals)
     : null
@@ -472,7 +473,7 @@ export function ConvertSpark(): React.JSX.Element {
   }
 
   // No re-prepare on tap. The debounced quote is seconds old and the confirm's slippage covers the drift,
-  // while a second prepare would add a failure point that makes the button look dead when the AMM pool
+  // while a second prepare would add a failure point that makes the button look dead when the provider
   // errors.
   function review() {
     if (quote === null || busy || from.id === to.id) {
@@ -544,7 +545,7 @@ export function ConvertSpark(): React.JSX.Element {
         }
       }
       const legs = await sparkConversionsInFlight()
-      // What the destination held before the swap, so the wait below can tell arrival from silence.
+      // What the destination held before the confirm, so the wait below can tell arrival from silence.
       const before = balances[to.id] ?? 0
       let status: SparkSendStatus
       try {
@@ -562,9 +563,9 @@ export function ConvertSpark(): React.JSX.Element {
         offerAgain(t('convert.failed'))
         return
       }
-      // The success animation waits for the wallet's own balance read to show the change rather than
-      // for the call, so it never runs over a stale number. A timed-out wait still celebrates, since
-      // the swap was accepted and this screen does not judge that.
+      // The call returns once the other side landed, and the balance read can trail it, so the success
+      // waits for that read to move and never runs over a stale number. A timed-out wait still
+      // celebrates, since the SDK's answer is the arrival and the balance only draws it.
       await waitForChange(
         async () => (await refreshBalances()).balances[to.id] ?? before,
         before,
@@ -684,9 +685,9 @@ export function ConvertSpark(): React.JSX.Element {
           amount: formatSats(Math.round((btcBase * 10 ** tokenAsset.decimals) / tokenBase)),
         })
       : ''
-  // The AMM's real cost is the spread baked into the price, so it comes from amountIn against what the
-  // pool gives at spot, never the floor an exact input signs. conversionEstimate.fee is unreliable,
-  // and can report ~1594 sats on a convert that costs about 7.
+  // The whole cost, fee and spread, is inside the price, so it comes from amountIn against what the
+  // provider gives at spot, never the floor an exact input signs. The estimate's own fee leaves the
+  // spread out.
   const costPct = quote
     ? effectiveConvertCostPct(from, to, quote.spentBaseUnits, quote.expectedBaseUnits ?? quote.receivedBaseUnits, rates)
     : null

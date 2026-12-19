@@ -6003,7 +6003,7 @@ export function sparkWebhookSession(walletId: string, pubkey: string): SparkWebh
   }
 }
 
-// The pools pair bitcoin with a token, so one token and the direction name both sides.
+// Every conversion has bitcoin on one side, so one token and the direction name both.
 type PreparedConversion = {
   prepared: PrepareSendPaymentResponse
   tokenId: string | undefined
@@ -6022,19 +6022,20 @@ export type SparkConvertQuote = {
   /** The two figures above as the SDK gave them, since a double drops a token's digits past about 15. */
   spentExact?: bigint
   receivedExact?: bigint
-  /** What the pool is expected to give when `receivedBaseUnits` is the floor of an exact input. */
+  /** What the provider is expected to give when `receivedBaseUnits` is the floor of an exact input. */
   expectedBaseUnits?: number
   /** Conversion fee, in sats when converting from BTC, else in token base units. */
   feeBaseUnits: number | undefined
 }
 
-// Slippage ceiling in basis points. The SDK's 0.1% default rejects real conversions, because the thin
-// Flashnet USDB pool drifts more than that between prepare and confirm.
+// How far the price may move between the review and the quote the SDK takes at confirm, in basis points.
+// An exact output is sized to survive the whole move, so it buys about this much more than was asked.
 const CONVERT_MAX_SLIPPAGE_BPS = 100
 
-// On an exact input the SDK's amountOut is the floor it signs, the pool's own answer cut by the
-// slippage allowed (ConversionAmount::AmountIn in flashnet.rs), so a cost read from it counts the
-// whole allowance as if the pool had charged it. The two exact-input calls here allow the same.
+// On an exact input the SDK's amountOut is the floor it accepts, the provider's estimate cut by the
+// slippage allowed (ConversionAmount::AmountIn in token_conversion/orchestra), so a cost read from it
+// counts the whole allowance as if the provider had charged it. The two exact-input calls here allow
+// the same.
 function expectedOfFloor(floor: bigint): number {
   return Math.round((Number(floor) * 10_000) / (10_000 - CONVERT_MAX_SLIPPAGE_BPS))
 }
@@ -6255,8 +6256,9 @@ function noteConversion(
 }
 
 // A conversion to the wallet's own address returns once the converted side has landed, so the
-// payment's amount is what arrived, in the destination's base units, which is the most a second leg
-// can spend. That payment is the leg that arrived, the one row the conversion has in the list.
+// payment's amount is what arrived, in the destination's base units. That payment is the leg that
+// arrived, the one row the conversion has in the list. It also throws with the provider already paid,
+// when the delivery outlasts the SDK's wait, so a throw is read through convertThrow.
 export async function sparkConfirmConvertLeg(
   handle: string,
 ): Promise<{ status: SparkSendStatus; receivedBaseUnits: number }> {

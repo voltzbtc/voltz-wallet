@@ -177,8 +177,9 @@ export function rangeBounds(
   return { minBase, maxBase, min: draw(minBase, decimals), max: draw(maxBase, decimals) }
 }
 
-// The Flashnet AMM reports a zero fee and no spread field, so the real cost is derived from the two
-// amounts against spot, and clamped at zero because that proxy can read a fair swap as negative.
+// The provider's fee and its spread are both inside the price, and the SDK reports only the fee, so the
+// cost is derived from the two amounts against spot. Clamped at zero, since the spot rate comes from
+// another source and can read a fair price as negative.
 export function effectiveConvertCostPct(
   from: SparkConvertAsset,
   to: SparkConvertAsset,

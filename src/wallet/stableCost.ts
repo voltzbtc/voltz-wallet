@@ -52,9 +52,9 @@ async function readCost(turningOn: boolean): Promise<SwitchCost> {
   const quote = await sparkPrepareConvertBySpend(tokenIdOf(from), tokenIdOf(to), spend, initialOut)
   // This only looks. Dropped as soon as it lands, which covers an answer no sheet still waits for.
   sparkDiscardConvertQuote(quote.handle)
-  // The AMM's cost is in the price, so it comes from the two amounts at spot and never from the
-  // quote's own fee field, which can read a hundred times too high (effectiveConvertCostPct). The
-  // figure is what the pool gives, or the two directions of one sheet differ by the slippage allowed.
+  // The whole cost is in the price, so it comes from the two amounts at spot and never from the quote's
+  // own fee, which leaves the spread out (effectiveConvertCostPct). The figure is what the provider is
+  // expected to give, or the two directions of one sheet differ by the slippage allowed.
   const received = quote.expectedBaseUnits ?? quote.receivedBaseUnits
   const pct = effectiveConvertCostPct(from, to, quote.spentBaseUnits, received, rates)
   return pct === null ? UNKNOWN : { kind: 'cost', pct }

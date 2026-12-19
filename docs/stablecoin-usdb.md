@@ -151,9 +151,9 @@ One side is therefore always bitcoin, and a conversion is one send to the wallet
   SDK's own exact output.
 - **The SDK prices bitcoin into USDB again at confirm**, for the same output, so what leaves can differ
   from the review by as much as the price moved. USDB into bitcoin converts exactly the input shown.
-- **Confirm.** The SDK pays the provider first and then waits about two minutes for it to deliver, so a
-  confirm that throws can have its value already out of the wallet. What the screen may say follows from
-  what is known (SDK 0.32.0, read from its source).
+- **Confirm.** The SDK pays the provider first and then waits for it to deliver, up to 60 seconds for the
+  order and 60 more for the transfer, so a confirm that throws can have its value already out of the
+  wallet. What the screen may say follows from what is known (SDK 0.32.0, read from its source).
   - **Refused before the deposit.** `convertThrow` in `convertOutcome.ts` holds the closed list: an exit
     that holds the wallet, a handle not prepared, no connection, and the SDK's `InvalidInput`,
     `InsufficientFunds`, `ConversionAmountOutOfRange`, `NetworkError` and the `Generic` that opens with

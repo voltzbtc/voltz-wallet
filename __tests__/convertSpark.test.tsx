@@ -787,7 +787,7 @@ describe('a confirm that throws', () => {
     expect(textStrings(tree)).toContain(i18n.t('convert.checkBalance'))
   })
 
-  // The controls: each of these comes before the deposit, so it is a failure and Convert comes back.
+  // Each of these comes before the deposit, so it is a failure and Convert comes back.
   test.each([
     ['InvalidInput', sdkError('InvalidInput')],
     ['InsufficientFunds', sdkError('InsufficientFunds')],
