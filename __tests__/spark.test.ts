@@ -58,6 +58,7 @@ import {
   sparkConfirmConvert,
   sparkConfirmConvertLeg,
   sparkConversionLimits,
+  sparkConversionsInFlight,
   sparkListHistory,
   sparkListReceiveRoutes,
   sparkReceiveStable,
@@ -990,6 +991,82 @@ describe('sparkPrepareConvertBySpend', () => {
     sdk.sendPayment.mockResolvedValue({ payment: { status: 0 } })
     expect(await sparkConfirmConvert(quote.handle)).toBe('complete')
     expect(sdk.sendPayment).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('sparkConversionsInFlight', () => {
+  const PENDING = 0
+  const leg = (id: string, status: number, purpose: string | undefined, rail: 'Spark' | 'Token' = 'Spark') => ({
+    id,
+    paymentType: PaymentType.Send,
+    // The transfer to the provider completes at once, whatever became of the conversion.
+    status: 0,
+    amount: 1_000n,
+    details: {
+      tag: rail,
+      inner: {
+        conversionInfo: {
+          tag: 'Amm',
+          inner: { poolId: 'pool', conversionId: 'c1', status, purpose: purpose === undefined ? undefined : { tag: purpose } },
+        },
+      },
+    },
+  })
+  const bareSend = (id: string) => ({
+    id,
+    paymentType: PaymentType.Send,
+    status: 1,
+    amount: 1_000n,
+    details: { tag: 'Spark', inner: { conversionInfo: undefined } },
+  })
+
+  afterEach(() => {
+    jest.useRealTimers()
+    sdk.listPayments.mockReset().mockResolvedValue({ payments: [] })
+  })
+
+  test('names the legs that left for this wallet and have no end yet, on either rail', async () => {
+    sdk.listPayments.mockResolvedValue({
+      payments: [
+        leg('sats-out', PENDING, 'SelfTransfer'),
+        leg('usdb-out', PENDING, 'SelfTransfer', 'Token'),
+        // Completed, Failed, RefundNeeded, Refunded.
+        ...[1, 2, 3, 4].map(status => leg(`ended-${status}`, status, 'SelfTransfer')),
+        // The stable balance's own sweep and a payment's conversion are not a Convert.
+        leg('sweep', PENDING, 'AutoConversion'),
+        leg('funding', PENDING, 'OngoingPayment'),
+        leg('refund', PENDING, undefined),
+        bareSend('plain'),
+        { ...bareSend('no-details'), details: undefined },
+        { ...bareSend('cross'), details: { tag: 'Spark', inner: { conversionInfo: { tag: 'Orchestra', inner: { status: PENDING } } } } },
+      ],
+    })
+
+    expect(await sparkConversionsInFlight()).toEqual(new Set(['sats-out', 'usdb-out']))
+    const request = sdk.listPayments.mock.calls.at(-1)[0]
+    expect(request.typeFilter).toEqual([PaymentType.Send])
+    expect(request.statusFilter).toBeUndefined()
+  })
+
+  test('reads past a full page, so a leg behind many sends is not taken for a new one later', async () => {
+    const rows = [...Array.from({ length: 205 }, (_, i) => bareSend(`s${i}`)), leg('old', PENDING, 'SelfTransfer')]
+    sdk.listPayments.mockImplementation(async ({ offset, limit }: { offset: number; limit: number }) => ({
+      payments: rows.slice(offset, offset + limit),
+    }))
+    expect(await sparkConversionsInFlight()).toEqual(new Set(['old']))
+  })
+
+  test('a read that fails is null, not a wallet with nothing in flight', async () => {
+    sdk.listPayments.mockRejectedValue(new Error('storage'))
+    expect(await sparkConversionsInFlight()).toBeNull()
+  })
+
+  test('a read that never answers is null after its bound', async () => {
+    jest.useFakeTimers()
+    sdk.listPayments.mockReturnValue(new Promise(() => undefined))
+    const read = sparkConversionsInFlight()
+    await jest.advanceTimersByTimeAsync(5_000)
+    expect(await read).toBeNull()
   })
 })
 

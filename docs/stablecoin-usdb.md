@@ -151,9 +151,24 @@ One side is therefore always bitcoin, and a conversion is one send to the wallet
   SDK's own exact output.
 - **The SDK prices bitcoin into USDB again at confirm**, for the same output, so what leaves can differ
   from the review by as much as the price moved. USDB into bitcoin converts exactly the input shown.
-- **Confirm.** An ordinary failure, thrown or answered as `failed`, keeps the amounts, says "Could not
-  convert" and quotes them again, so Convert is offered once more on a fresh handle (the old one is
-  spent). Cancel does nothing while a confirm runs.
+- **Confirm.** The SDK pays the provider first and then waits about two minutes for it to deliver, so a
+  confirm that throws can have its value already out of the wallet. What the screen may say follows from
+  what is known (SDK 0.32.0, read from its source).
+  - **Refused before the deposit.** `convertThrow` in `convertOutcome.ts` holds the closed list: an exit
+    that holds the wallet, a handle not prepared, no connection, and the SDK's `InvalidInput`,
+    `InsufficientFunds`, `ConversionAmountOutOfRange`, `NetworkError` and the `Generic` that opens with
+    "The price moved". The amounts stay, the screen says why, and Convert comes back on a fresh quote.
+    An entry goes on the list only once the SDK's `convert` was read and throws it nowhere after the
+    deposit.
+  - **Anything else is unknown.** The screen reads the conversions in flight before the confirm and again
+    after the throw (`sparkConversionsInFlight`, the sent legs with AMM info, the purpose `SelfTransfer`
+    and the status `Pending`). A leg that was not there before is this conversion, shown as on its way.
+    No new leg, or either read failed, asks to check the balance, with the amounts dropped so nothing
+    quotes them again. It is never called a failure, and no balance that moved is read as the place of the
+    value, since anything can have arrived.
+  - A new leg can be in flight and not be found: the SDK writes the sent leg's conversion right after the
+    deposit, and its payment row only with the delivery or the next sync.
+  - No quote starts while a confirm runs, and Cancel does nothing.
 - **A conversion into bitcoin asks for the mode first.** The stable balance sweeps loose sats into USDB
   once they pass its threshold, so USDB into bitcoin would find its sats gone after paying twice. It runs
   only on the SDK's own off, asked at confirm, since the screen's context can lag it. On is refused with a

@@ -9,6 +9,7 @@ import {
   sparkConfirmConvert,
   sparkDiscardConvertQuote,
   sparkConversionLimits,
+  sparkConversionsInFlight,
   sparkGetStableBalance,
   sparkSubscribeToPayments,
   type SparkToken,
@@ -38,6 +39,7 @@ import {
 } from '../wallet/sparkConvert'
 import { loadCatalog } from '../wallet/tokenPrefs'
 import { KNOWN_TOKENS, isConvertible } from '../wallet/tokens'
+import { convertThrow } from '../wallet/convertOutcome'
 import { classifyWalletError, walletErrorKey } from '../wallet/errors'
 import { waitForChange } from '../wallet/settleWatch'
 import { withUnit, formatSats, parseConvertAmount } from '../wallet/amount'
@@ -257,6 +259,10 @@ export function ConvertSpark(): React.JSX.Element {
   // native exact-out path. A retry after a failed confirm passes clearError false to keep that error up.
   const prepareQuote = useCallback(
     async (clearError = true) => {
+      // A rate that lands during a confirm asks for a quote too, and its Convert would outlive the confirm.
+      if (confirming.current) {
+        return
+      }
       const editedAsset = edited === 'send' ? from : to
       const editedStr = edited === 'send' ? send : recv
       // A double, for the estimates alone.
@@ -481,50 +487,79 @@ export function ConvertSpark(): React.JSX.Element {
     setQuote(null)
   }
 
-  // The context can lag the SDK, which is the one that sweeps loose sats back into USDB, so a leg that
-  // leaves sats runs only on the SDK's own off. An unknown mode fails as any confirm does, with nothing
-  // spent. Null tells confirm the screen has already said why.
-  function refuseLooseSats(q: SparkConvertQuote, stable: boolean | null): null {
-    sparkDiscardConvertQuote(q.handle)
-    if (stable === null) {
-      throw new Error('stable balance unknown')
-    }
-    stop(t('convert.pairNeedsBitcoin'))
-    return null
+  // Nothing left the wallet and the handle is spent, so the amounts stay and Convert comes back on a
+  // fresh quote.
+  function offerAgain(message: string) {
+    stop(message)
+    confirming.current = false
+    prepareQuote(false)
   }
 
-  // Only a leg into bitcoin asks. Sats going out into a token leave nothing loose for the mode to take.
-  async function confirmSingle(q: SparkConvertQuote): Promise<SparkSendStatus | null> {
-    if (isBtc(to)) {
-      const stable = await sparkGetStableBalance().catch(() => null)
-      if (stable !== false) {
-        return refuseLooseSats(q, stable)
-      }
+  // The context can lag the SDK, which is the one that sweeps loose sats back into USDB, so a leg that
+  // leaves sats runs only on the SDK's own off. An unknown mode fails as any refusal does, with nothing
+  // spent.
+  function refuseLooseSats(q: SparkConvertQuote, stable: boolean | null) {
+    sparkDiscardConvertQuote(q.handle)
+    if (stable === null) {
+      offerAgain(t('convert.failed'))
+    } else {
+      stop(t('convert.pairNeedsBitcoin'))
     }
-    return sparkConfirmConvert(q.handle)
+  }
+
+  // The confirm threw and the deposit may have left. A leg in flight that was not there before is this
+  // conversion, still on its way. Without one, or without both reads, the screen knows neither where the
+  // value is nor that nothing moved, so it says to check, and drops the amounts, which would quote
+  // themselves again and bring Convert back.
+  async function settleUnknown(before: ReadonlySet<string> | null) {
+    const now = before === null ? null : await sparkConversionsInFlight()
+    if (before !== null && now !== null && [...now].some(id => !before.has(id))) {
+      setResult('pending')
+      return
+    }
+    finish()
+    setError(t('convert.checkBalance'))
+    refreshBalances()
   }
 
   async function confirm() {
-    if (!quote || busy) {
+    // The ref as well as the state, which a second press before the next render still reads as idle. Its
+    // handle would be spent, and that refusal would offer Convert again over the first.
+    if (!quote || busy || confirming.current) {
       return
     }
     setBusy(true)
     confirming.current = true
+    // A quote in flight would land over the one being confirmed.
+    quoteRun.current += 1
+    setQuoting(false)
     setError(null)
     try {
+      // Only a leg into bitcoin asks. Sats going out into a token leave nothing loose for the mode to take.
+      if (isBtc(to)) {
+        const stable = await sparkGetStableBalance().catch(() => null)
+        if (stable !== false) {
+          refuseLooseSats(quote, stable)
+          return
+        }
+      }
+      const legs = await sparkConversionsInFlight()
       // What the destination held before the swap, so the wait below can tell arrival from silence.
       const before = balances[to.id] ?? 0
-      const status = await confirmSingle(quote)
-      if (status === null) {
+      let status: SparkSendStatus
+      try {
+        status = await sparkConfirmConvert(quote.handle)
+      } catch (cause) {
+        if (convertThrow(cause) === 'unknown') {
+          await settleUnknown(legs)
+          return
+        }
+        const code = classifyWalletError(cause)
+        offerAgain(code === 'unknown' ? t('convert.failed') : t(walletErrorKey(code)))
         return
       }
-      // Nothing moved and the handle is spent, so the screen keeps the amounts, says it failed, and
-      // offers Convert again on a fresh quote, as a confirm that throws does.
       if (status === 'failed') {
-        setError(t('convert.failed'))
-        setReviewing(false)
-        setQuote(null)
-        prepareQuote(false)
+        offerAgain(t('convert.failed'))
         return
       }
       // The success animation waits for the wallet's own balance read to show the change rather than
@@ -536,13 +571,6 @@ export function ConvertSpark(): React.JSX.Element {
         ms => new Promise(resolve => setTimeout(resolve, ms)),
       )
       setResult(status)
-    } catch (cause) {
-      const code = classifyWalletError(cause)
-      setError(code === 'unknown' ? t('convert.failed') : t(walletErrorKey(code)))
-      // The handle is consumed once send starts, so a failed confirm needs a fresh quote to retry with.
-      setReviewing(false)
-      setQuote(null)
-      prepareQuote(false)
     } finally {
       confirming.current = false
       setBusy(false)

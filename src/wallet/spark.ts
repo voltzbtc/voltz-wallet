@@ -6285,6 +6285,44 @@ export async function sparkConfirmConvertLeg(
   return { status, receivedBaseUnits: Number(res.payment.amount ?? 0) }
 }
 
+const CONVERSION_LEGS_READ_MS = 5_000
+
+// The conversions to the wallet's own address whose deposit left and whose end is not known, each by the
+// id of the leg that left. A conversion that settled has its leg folded under the side that arrived, and
+// one the wallet runs by itself has another purpose. Read to the last page, since a leg that settles
+// leaves the list and a fixed window would let an older one slide in as if it were new. Null is a read
+// that failed or did not answer in time, which says nothing about what left.
+export function sparkConversionsInFlight(): Promise<ReadonlySet<string> | null> {
+  const read = async () => {
+    const { sdk } = requireConnection()
+    const ids = new Set<string>()
+    for (let offset = 0; ; offset += PENDING_PAGE) {
+      const { payments } = await sdk.listPayments({
+        typeFilter: [PaymentType.Send],
+        // The leg's own transfer completes at once, while the conversion it paid for is still pending.
+        statusFilter: undefined,
+        assetFilter: undefined,
+        paymentDetailsFilter: undefined,
+        fromTimestamp: undefined,
+        toTimestamp: undefined,
+        offset,
+        limit: PENDING_PAGE,
+        sortAscending: undefined,
+      })
+      for (const p of payments) {
+        const info = ammInfo(p)
+        if (info?.status === ConversionStatus.Pending && info.purpose?.tag === ConversionPurpose_Tags.SelfTransfer) {
+          ids.add(p.id)
+        }
+      }
+      if (payments.length < PENDING_PAGE) {
+        return ids
+      }
+    }
+  }
+  return answerWithin(read().catch(() => null), CONVERSION_LEGS_READ_MS)
+}
+
 // minFrom is the least spendable in source base units, minTo the least receivable in destination units.
 export type SparkConvertLimits = { minFromBaseUnits?: number; minToBaseUnits?: number }
 

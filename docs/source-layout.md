@@ -19,6 +19,7 @@ src/
     history.ts payment.ts   history model, grouping, date and time formatting
     paymentNotice.ts    what an in-app payment notice says: the record's rail, the asset, the amount
     receipt.ts          what a payment's receipt may state, from the record alone, and how its lines fit
+    convertOutcome.ts   whether a Convert that threw was refused before its deposit, or may have left
     conversionNotes.ts      what the SDK quoted for a Convert, read only where it gives nothing else
     paymentNotes.ts     the note a person writes on a payment, one file per wallet, on the device only
     historyCsv.ts       the history export as Koinly's Universal CSV, pure, from the rows the export read
