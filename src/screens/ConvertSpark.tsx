@@ -10,6 +10,7 @@ import {
   sparkDiscardConvertQuote,
   sparkConversionLimits,
   sparkConversionsInFlight,
+  sparkRefreshWallet,
   sparkGetStableBalance,
   sparkSubscribeToPayments,
   type SparkToken,
@@ -508,12 +509,13 @@ export function ConvertSpark(): React.JSX.Element {
     }
   }
 
-  // The confirm threw and the deposit may have left. A leg in flight that was not there before is this
-  // conversion, still on its way. Without one, or without both reads, the screen knows neither where the
+  // The confirm ended without an arrival and the deposit may have left. A leg in flight that was not there
+  // before is this conversion, still on its way. The wallet lists the leg that left only once it syncs, so a
+  // bounded sync comes first. Without a new leg, or without both reads, the screen knows neither where the
   // value is nor that nothing moved, so it says to check, and drops the amounts, which would quote
   // themselves again and bring Convert back.
   async function settleUnknown(before: ReadonlySet<string> | null) {
-    const now = before === null ? null : await sparkConversionsInFlight()
+    const now = before === null ? null : await sparkRefreshWallet().then(sparkConversionsInFlight, () => null)
     if (before !== null && now !== null && [...now].some(id => !before.has(id))) {
       setResult('pending')
       return
@@ -559,8 +561,9 @@ export function ConvertSpark(): React.JSX.Element {
         offerAgain(code === 'unknown' ? t('convert.failed') : t(walletErrorKey(code)))
         return
       }
+      // The status is the arriving side's, so the deposit left and its delivery fell through.
       if (status === 'failed') {
-        offerAgain(t('convert.failed'))
+        await settleUnknown(legs)
         return
       }
       // The call returns once the other side landed, and the balance read can trail it, so the success

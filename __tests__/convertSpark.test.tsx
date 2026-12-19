@@ -24,6 +24,7 @@ import {
   sparkDiscardConvertQuote,
   sparkGetStableBalance,
   sparkListFiatCurrencies,
+  sparkRefreshWallet,
 } from '../src/wallet/spark'
 import { KNOWN_SPARK_TOKENS, SPARK_BTC } from '../src/wallet/sparkConvert'
 import { AssetPickerSheet } from '../src/components/AssetPickerSheet'
@@ -83,6 +84,7 @@ jest.mock('../src/wallet/spark', () => ({
   sparkDiscardConvertQuote: jest.fn(),
   sparkConversionLimits: jest.fn(async () => ({})),
   sparkConversionsInFlight: jest.fn(async () => new Set()),
+  sparkRefreshWallet: jest.fn(async () => undefined),
   sparkGetStableBalance: jest.fn(async () => false),
   sparkSubscribeToPayments: jest.fn().mockResolvedValue(() => undefined),
   sparkListFiatCurrencies: jest.fn(async () => []),
@@ -185,6 +187,7 @@ beforeEach(() => {
   })
   jest.mocked(sparkConfirmConvert).mockResolvedValue('complete')
   jest.mocked(sparkConversionsInFlight).mockReset().mockResolvedValue(new Set())
+  jest.mocked(sparkRefreshWallet).mockReset().mockResolvedValue(undefined)
 })
 
 afterEach(() => {
@@ -617,21 +620,6 @@ test.each(['the Cancel button', 'closing the sheet'])(
   },
 )
 
-test('a failed conversion surfaces the error inline instead of returning silently', async () => {
-  // A failed conversion resolves as a status rather than throwing, which makes it easy to swallow.
-  jest.mocked(sparkConfirmConvert).mockResolvedValue('failed')
-  const tree = await render()
-  await flush()
-
-  await enterReceive(tree, 10)
-  await settleQuote()
-  await pressBtn(tree, 'Convert')
-  await pressBtn(tree, 'Confirm conversion')
-
-  const shown = tree.root.findAllByType(Text).some(n => n.props.children === 'Could not convert.')
-  expect(shown).toBe(true)
-})
-
 // spark.ts refuses a conversion while an exit holds the wallet, and the screen says so in Send's words.
 test.each([
   ['exit', 'emergencyExit.spendHeld'],
@@ -651,33 +639,8 @@ test.each([
   expect(texts).not.toContain('Could not convert.')
 })
 
-// Nothing moved and the handle is spent, so the amounts stay and Convert comes back on a new quote.
-test('after a failed conversion Convert is offered again, on a fresh quote for the same amounts', async () => {
-  jest.mocked(sparkConfirmConvert).mockResolvedValueOnce('failed')
-  const tree = await render()
-  await flush()
-
-  await enterReceive(tree, 10)
-  await settleQuote()
-  await pressBtn(tree, 'Convert')
-  const quotes = jest.mocked(sparkPrepareConvert).mock.calls.length
-  await pressBtn(tree, 'Confirm conversion')
-  await settleQuote()
-
-  expect(jest.mocked(sparkPrepareConvert).mock.calls.length).toBe(quotes + 1)
-  expect(jest.mocked(sparkPrepareConvert).mock.calls.at(-1)).toEqual(jest.mocked(sparkPrepareConvert).mock.calls.at(-2))
-  const convert = tree.root.findAll(n => n.props.label === 'Convert' && 'disabled' in n.props)[0]
-  expect(convert?.props.disabled).toBe(false)
-  expect(tree.root.findAllByType(Text).some(n => n.props.children === 'Could not convert.')).toBe(true)
-
-  jest.mocked(sparkConfirmConvert).mockResolvedValueOnce('complete')
-  await pressBtn(tree, 'Convert')
-  await pressBtn(tree, 'Confirm conversion')
-  expect(sparkConfirmConvert).toHaveBeenCalledTimes(2)
-})
-
 // The SDK pays the provider first and waits for it to deliver, so a throw can come with the value gone.
-describe('a confirm that throws', () => {
+describe('a confirm that ends without an arrival', () => {
   const generic = (words: string) => new SdkError.Generic(words)
   const sdkError = (tag: string) => Object.assign(new Error(`SdkError.${tag}`), { tag, inner: ['said something'] })
   const OLD = 'leg-from-before'
@@ -710,18 +673,21 @@ describe('a confirm that throws', () => {
       await jest.advanceTimersByTimeAsync(60_000)
     })
 
-  const UNKNOWN: [string, unknown][] = [
-    ['Conversion pending', generic('Conversion pending: quote q1 has not settled')],
-    ['Deposit failed', generic('Deposit failed: the operators did not answer')],
-    ['Timeout waiting', generic('Timeout waiting for conversion to complete: no transfer')],
-    ['a Generic of no known words', generic('something else')],
-    ['a storage error', new SdkError.StorageError('disk full')],
+  const throwing = (cause: unknown) => () => jest.mocked(sparkConfirmConvert).mockRejectedValueOnce(cause)
+  // The last one is an answer and not a throw: the status is the arriving side's, so by then the deposit left.
+  const UNKNOWN: [string, () => unknown][] = [
+    ['Conversion pending', throwing(generic('Conversion pending: quote q1 has not settled'))],
+    ['Deposit failed', throwing(generic('Deposit failed: the operators did not answer'))],
+    ['Timeout waiting', throwing(generic('Timeout waiting for conversion to complete: no transfer'))],
+    ['a Generic of no known words', throwing(generic('something else'))],
+    ['a storage error', throwing(new SdkError.StorageError('disk full'))],
+    ['an answer that the delivery failed', () => jest.mocked(sparkConfirmConvert).mockResolvedValueOnce('failed')],
   ]
 
-  describe.each(UNKNOWN)('with "%s"', (_what, cause) => {
+  describe.each(UNKNOWN)('with "%s"', (_what, end) => {
     test('and a new leg in flight is on its way, with no Convert and no new quote', async () => {
       legs([OLD], [OLD, NEW])
-      jest.mocked(sparkConfirmConvert).mockRejectedValueOnce(cause)
+      end()
       const tree = await underReview()
       const quoted = prepares()
       await pressBtn(tree, 'Confirm conversion')
@@ -750,7 +716,7 @@ describe('a confirm that throws', () => {
       'and %s asks to check the balance, with no Convert and no new quote',
       async (_found, before, after) => {
         legs(before, after)
-        jest.mocked(sparkConfirmConvert).mockRejectedValueOnce(cause)
+        end()
         const tree = await underReview()
         const quoted = prepares()
         await pressBtn(tree, 'Confirm conversion')
@@ -816,11 +782,15 @@ describe('a confirm that throws', () => {
     expect(convertButton(tree)?.props.disabled).toBe(false)
   })
 
-  test('the legs are read before the confirm is asked for', async () => {
+  // The wallet lists the leg that left only once it syncs.
+  test('the legs are read before the confirm, and again after a sync', async () => {
     const order: string[] = []
     jest.mocked(sparkConversionsInFlight).mockImplementation(async () => {
       order.push('legs')
       return new Set()
+    })
+    jest.mocked(sparkRefreshWallet).mockImplementation(async () => {
+      order.push('sync')
     })
     jest.mocked(sparkConfirmConvert).mockImplementationOnce(async () => {
       order.push('confirm')
@@ -829,7 +799,18 @@ describe('a confirm that throws', () => {
     const tree = await underReview()
     await pressBtn(tree, 'Confirm conversion')
     await settleAll()
-    expect(order).toEqual(['legs', 'confirm', 'legs'])
+    expect(order).toEqual(['legs', 'confirm', 'sync', 'legs'])
+  })
+
+  test('a sync that fails ends in checking the balance, not in a sheet that never settles', async () => {
+    legs([], [NEW])
+    jest.mocked(sparkRefreshWallet).mockRejectedValueOnce(new Error('offline'))
+    jest.mocked(sparkConfirmConvert).mockRejectedValueOnce(generic('Conversion pending: quote q1 has not settled'))
+    const tree = await underReview()
+    await pressBtn(tree, 'Confirm conversion')
+    await settleAll()
+    expect(textStrings(tree)).toContain(i18n.t('convert.checkBalance'))
+    expect(convertButton(tree)?.props.disabled).toBe(true)
   })
 
   test('the sheet stays busy while the legs are read after the throw', async () => {
