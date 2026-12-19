@@ -19,8 +19,8 @@ export type SwitchCost =
 
 const USDB_ASSET: SparkConvertAsset = { ...USDB, id: USDB.identifier }
 
-// Asked of the pool on open, and the switch must never wait on it: leaving the mode cannot depend on a
-// provider being up. Quoting can take up to 8 prepares, and this time is a choice, not a measure.
+// Asked of the provider on open, and the switch must never wait on it: leaving the mode cannot depend
+// on a provider being up. Quoting can take up to 3 prepares, and this time is a choice, not a measure.
 export const SWITCH_COST_WAIT_MS = 10_000
 
 const UNKNOWN: SwitchCost = { kind: 'unknown' }

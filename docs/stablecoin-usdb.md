@@ -143,8 +143,14 @@ One side is therefore always bitcoin, and a conversion is one send to the wallet
 - **Quote.** A token spent into sats is quoted by its exact input: with the token id and an amount in its
   base units the SDK quotes the sats for that input and converts exactly it at confirm (`AmountIn`), the
   shape Breez's own mainnet tests use. An exact output reaches the spend only to within one sat of token,
-  which Max would leave behind. Bitcoin spent into a token has no exact input in the SDK, so it is a
-  search for the output that costs the spend. The receive side is the SDK's own exact output.
+  which Max would leave behind. Bitcoin spent into a token has no exact input in the SDK (a `FromBitcoin`
+  prepare always reads `amount` as the output wanted), so the output is stepped until its cost fits the
+  spend, in whole cents, which is how the provider delivers USDB, and in at most three prepares, since each
+  one is several price requests. The quote shown never costs more than was typed, up to two cents and a
+  fraction of a percent under it, and when none of the three fits the quote fails. The receive side is the
+  SDK's own exact output.
+- **The SDK prices bitcoin into USDB again at confirm**, for the same output, so what leaves can differ
+  from the review by as much as the price moved. USDB into bitcoin converts exactly the input shown.
 - **Confirm.** An ordinary failure, thrown or answered as `failed`, keeps the amounts, says "Could not
   convert" and quotes them again, so Convert is offered once more on a fresh handle (the old one is
   spent). Cancel does nothing while a confirm runs.

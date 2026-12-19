@@ -6098,9 +6098,6 @@ export function sparkPrepareConvert(
   })
 }
 
-// The SDK conversion is exact-OUT only, so a typed spend cannot be pinned and the output is
-// corrected instead until conversionEstimate.amountIn matches. A dust or minimum floor can push the
-// smallest valid swap past the target, in which case that quote is returned and shows a larger spend.
 // A token spent into sats takes its exact input. Sats are whole, so an exact output reaches the spend
 // only to within one sat of token, left behind as a remainder. With the token id and an amount in its
 // base units the SDK quotes the sats out for that input, the shape Breez's own mainnet tests use, and
@@ -6149,6 +6146,17 @@ export function sparkPrepareConvertBySpend(
   return sending(() => prepareConvertBySpend(fromTokenId, toTokenId, spendBaseUnits, initialOut))
 }
 
+// The provider delivers USDB in whole cents, so a finer output is the next cent's quote asked twice.
+const USDB_CENT = 10 ** (USDB.decimals - 2)
+
+// Each prepare is several price requests to the provider, and the person waits for them all.
+const MAX_SPEND_PREPARES = 3
+
+// Sats into a token have no exact input in the SDK, so the output is stepped until what it costs fits
+// the spend. The price is a fixed fee plus a rate. Scaled up from a quote that fits it still fits,
+// while scaled down from one that does not it can miss by part of the fee, hence the cent of margin.
+// Missing again means the price is moving between the prepares, so the last step goes two overshoots
+// below the spend. A quote over the spend is never an answer.
 async function prepareConvertBySpend(
   fromTokenId: string | undefined,
   toTokenId: string | undefined,
@@ -6159,51 +6167,45 @@ async function prepareConvertBySpend(
   if (fromTokenId !== undefined && toTokenId === undefined) {
     return prepareConvertForInput(selfAddress, fromTokenId, exactSpend)
   }
-  const spendBaseUnits = Number(exactSpend)
+  const spend = Number(exactSpend)
   const created: string[] = []
-  const seen = new Set<number>()
-  let out = Math.max(1, Math.round(initialOut))
-  let last: SparkConvertQuote | null = null
-  let best: SparkConvertQuote | null = null
-  for (let i = 0; i < 8; i++) {
-    // Stops the down-nudge below from oscillating between the last-over and first-under output.
-    if (seen.has(out)) {
-      break
-    }
-    seen.add(out)
-    const quote = await prepareConvertForOutput(selfAddress, fromTokenId, toTokenId, out)
-    created.push(quote.handle)
-    last = quote
-    const spent = quote.spentBaseUnits
-    // Largest quote that does not overspend. With none fitting, `last` stands in.
-    if (spent > 0 && spent <= spendBaseUnits && (best === null || spent > best.spentBaseUnits)) {
-      best = quote
-    }
-    if (spent === spendBaseUnits || spent <= 0) {
-      break
-    }
-    let next = Math.max(1, Math.round((out * spendBaseUnits) / spent))
-    if (next === out) {
-      // The proportional step rounds back to the same integer output near the target. A quote that
-      // still overspends would stall one unit over budget, so nudging down one reaches the largest that
-      // fits.
-      if (spent <= spendBaseUnits) {
+  let best: { quote: SparkConvertQuote; cents: number } | null = null
+  let chosen: string | null = null
+  let missed = false
+  let cents = Math.max(1, Math.floor(initialOut / USDB_CENT))
+  try {
+    for (let prepares = 0; prepares < MAX_SPEND_PREPARES; prepares++) {
+      const quote = await prepareConvertForOutput(selfAddress, fromTokenId, toTokenId, cents * USDB_CENT)
+      created.push(quote.handle)
+      const spent = quote.spentBaseUnits
+      // No estimate means the SDK would send, not convert.
+      if (spent <= 0) {
         break
       }
-      next = out - 1
+      if (spent <= spend) {
+        best = { quote, cents }
+        cents = Math.floor((cents * spend) / spent)
+      } else {
+        cents = Math.floor((cents * (missed ? 3 * spend - 2 * spent : spend)) / spent) - 1
+        missed = true
+      }
+      // Nothing between the best and the spend, or nothing left to ask for.
+      if (cents <= (best?.cents ?? 0)) {
+        break
+      }
     }
-    if (next < 1) {
-      break
+    if (best === null) {
+      throw new Error('no conversion fits the spend')
     }
-    out = next
+    chosen = best.quote.handle
+    return best.quote
+  } finally {
+    for (const handle of created) {
+      if (handle !== chosen) {
+        preparedConversions.delete(handle)
+      }
+    }
   }
-  const chosen = best ?? last ?? (await prepareConvertForOutput(selfAddress, fromTokenId, toTokenId, out))
-  for (const handle of created) {
-    if (handle !== chosen.handle) {
-      preparedConversions.delete(handle)
-    }
-  }
-  return chosen
 }
 
 // Frees a quote the UI dropped, so re-quoting on each keystroke does not pile responses up in memory.
