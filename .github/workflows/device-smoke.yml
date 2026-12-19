@@ -17,8 +17,17 @@ name: device-smoke
 #
 # Manual only, since a run takes most of an hour. The same walk runs locally before a release with
 # `node scripts/device-smoke.mjs --android --boot-only`.
+#
+# The oldest Android the app installs on is 24, where a class added later ends the app at launch, so a
+# change to native code is worth a second run with that level.
 on:
   workflow_dispatch:
+    inputs:
+      api-level:
+        description: Android API level of the emulator
+        type: choice
+        options: ['34', '24', '36']
+        default: '34'
 
 # The job only reads the checkout, so the token is given nothing it could write with.
 permissions:
@@ -108,7 +117,7 @@ jobs:
       # moved to point at anything after it is reviewed. The SHA is v2.38.0, read from the tags API.
       - uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
         with:
-          api-level: 34
+          api-level: ${{ inputs.api-level }}
           arch: x86_64
           disable-animations: true
           script: |
