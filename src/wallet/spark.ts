@@ -7333,14 +7333,17 @@ export const CONVERSION_INFO_WAIT_MS = 3_000
 // A refund is a plain transfer until the SDK reads the order that names it. So a bare transfer is held while a
 // conversion with no end yet could be giving it back, for as long as the provider can take to say so and
 // another install to name its own (it reads orders every 150 s, run_conversion_refunder in
-// sdk/runtime/client.rs, 0.32.0). No longer, since a quote whose deposit never left is counted for 24 h.
+// sdk/runtime/client.rs, 0.32.0). No longer, since a quote whose deposit never left, and an order that
+// failed with nothing returned, are counted for 24 h.
 const REFUND_READ_EVERY_MS = 10_000
 export const REFUND_NAMED_WITHIN_MS = 180_000
 
 // How many conversions could still be giving this transfer back. Asked of the SDK, which names what the
 // provider has refunded by now and counts the rest: each one this install placed, from before its deposit
-// leaves, and each deposit of another that the list shows (refund_local_pending in orchestra.rs, 0.32.0). The
-// history cannot answer, since dollar mode nests a deposit under the receive it converts, out of every list.
+// leaves, and each deposit of another install once its info has synced, nested ones included, since the
+// SDK's own filter lists them (AmmUnsettled in persist/mod.rs, refund_local_pending in orchestra.rs, 0.32.0).
+// The history cannot answer, since dollar mode nests a deposit under the receive it converts, out of the list
+// the app can ask for.
 // No answer, once the subscription ended or the connection changed, and nothing further is asked. A pass that
 // names a refund tells the open lists, which hear no event of it.
 async function conversionsStillOpen(
@@ -7371,17 +7374,19 @@ async function conversionsStillOpen(
     named()
   }
   const own = before && (await ownOpen())
-  // One that another install converts is nested here and counted only there.
+  // A receive another install converts counts here too once its deposit's info has synced, and that deposit
+  // then reads open by the same id, so it is taken off the same way. Before the sync neither sees it.
   return Math.max(0, skipped + failed - (own ? 1 : 0))
 }
 
 // The provider refunds a cross-chain send as a plain transfer, and the SDK writes the refund's hash on the
 // send alone (apply_terminal_status in cross_chain/orchestra/mod.rs, 0.32.0), so neither the transfer nor
 // the pass above ever names it. A bare transfer is therefore held while a cross-chain send of this wallet is
-// open, for at most 11 min. An install that did not start the send reads it on the idle monitor, every
-// 10 min (IDLE_MONITOR_INTERVAL in the same file), and the pass after a wake takes up to 30 s more
-// (MONITOR_INTERVAL in cross_chain/mod.rs). Past that the transfer is announced, since a payment from
-// someone left unsaid costs more than a late refund called received.
+// open, for at most 11 min: an install that did not start the send reads it on the idle monitor, every
+// 10 min (IDLE_MONITOR_INTERVAL in the same file), and the minute over that is a margin. Past that the
+// transfer is announced, since a payment from someone left unsaid costs more than a late refund called
+// received. A send the provider leaves Expired or Unfulfilled stays Pending, so it holds every bare payment
+// for 11 min, for as long as it is in the 24 h read.
 export const CROSS_CHAIN_REFUND_NAMED_WITHIN_MS = 11 * 60 * 1000
 const CROSS_CHAIN_PAGE = 100
 const CROSS_CHAIN_PAGES = 5
@@ -7405,7 +7410,9 @@ function refundKeysOf(p: Payment): Set<string> {
 type CrossChainSends = { names: boolean; open: boolean }
 
 // Whether a cross-chain send of the 24 h up to the transfer names it as its refund, and otherwise whether
-// one could still be giving it back, as Pending, RefundNeeded, or Refunded before the provider gave the hash.
+// one could still be giving it back, as Pending, RefundNeeded, or Refunded with no hash. The install that sent
+// it never polls a Refunded order again (poll_in_flight_sends, 0.32.0), so only another install's sync can
+// bring that hash, and here the hold only delays the notice.
 // The list is read to its end, since an open send on a later page holds as much as one on the first. Null
 // is a read that failed or ran past the page cap, which says nothing, and once the subscription ended or
 // the connection changed no page is asked.

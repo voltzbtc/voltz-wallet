@@ -115,7 +115,8 @@ refunded by now and counts the conversions that have no end yet, and while it co
 and the two are read again every 10 s. The count goes first because the SDK names a refund before it drops the
 conversion, so a transfer still bare after a count of none is a payment. Named as the wallet's own money, it
 announces nothing. A pass that fails or does not answer counts as one open. After `REFUND_NAMED_WITHIN_MS` the
-transfer is announced whatever the count, since a quote whose deposit never left is counted for 24 hours.
+transfer is announced whatever the count, since a quote whose deposit never left, and an order that failed
+with nothing returned, are counted for 24 hours.
 
 The payment list does not answer this. Dollar mode nests a deposit under the receive it converts, where no list
 shows it, a receive it stopped converting reads Failed with the deposit still out, and a receive claimed late
@@ -128,18 +129,42 @@ Some refunds still read as a payment in the notice:
 
 - One whose order says refunded and names no transfer, or a token transfer that cannot be looked up. The SDK
   never names it, so History shows a payment as well.
-- One of a receive that another install was converting in dollar mode, since it alone counts and names it, when
-  it does neither within the time above.
+- One of a receive that another install was converting in dollar mode, while the deposit's info has not synced
+  here and that install does not name the refund within the time above. Once the info has synced this install
+  counts the deposit too (the SDK's unsettled filter lists nested legs), and after the 10 minutes it leaves to
+  the install that placed it, it can settle the order and name the refund itself.
 - One of a conversion another install placed less than 10 minutes earlier, with that install closed. The SDK
   leaves it to that install for that long.
 - One the provider sends more than 24 hours after the deposit, when the SDK has given the order up.
 
+Running the pass every 10 s while a transfer is held makes a race in the SDK likelier. The pass takes its list of
+tracked conversions once and settles them one by one; if a live call finishes a later one meanwhile, the pass
+settles that one again from its old copy and nests its deposit under the delivery instead of the payment it
+served (`settle_unclaimed`, `token_conversion/orchestra.rs`). It needs two tracked conversions and a slow first
+one. No money moves and no amount changes, only how History groups that conversion; the app cannot order the
+SDK's writes, so it stays a known limit.
+
+When the recheck learns that a refund or a delivery was named, by its own pass or by finding the transfer named,
+it tells the open payment lists, since naming raises no event they hear. A naming after the hold, by the SDK's
+own pass, still waits for the next event to reach an open History.
+
 The refund of a cross-chain send is a plain transfer the SDK never stamps, since it writes the refund's hash on
-the send alone, so the app reads the wallet's sends of the 24 hours before the transfer and announces nothing for
-a transfer whose id or token hash is a send's `refundTxHash`. While a cross-chain send is open (Pending,
-RefundNeeded, or Refunded before the hash is known) a bare transfer is held for at most
-`CROSS_CHAIN_REFUND_NAMED_WITHIN_MS`, 11 minutes, because an install that did not start the send reads it on the
-SDK's idle monitor every 10 minutes and the pass after a wake takes up to 30 s more.
+the send alone, so the app reads the wallet's sends of the 24 hours up to the transfer, its own second included,
+and announces nothing for a transfer whose id or token hash is a send's `refundTxHash` when a read finds it so.
+While a cross-chain send is open (Pending, RefundNeeded, or Refunded with no hash) a bare transfer is held for at
+most `CROSS_CHAIN_REFUND_NAMED_WITHIN_MS`, 11 minutes: an install that did not start the send reads it on the
+SDK's idle monitor every 10 minutes, and the minute over that is a margin. The price is that a send stuck Pending
+holds every bare payment from someone for 11 minutes, for up to 24 hours; an order the provider leaves Expired,
+Unfulfilled or awaiting approval keeps its send Pending.
+
+Some cross-chain refunds still read as a payment in the notice:
+
+- One of a send older than 24 hours, or past the 500 sends the list reads.
+- One the list could not tell past the first 180 s, through a read that failed or did not answer in time.
+- One whose send reads Refunded with no hash. The install that sent it never polls a Refunded order again
+  (`poll_in_flight_sends` lists only orders not yet ended), so the hash can only come from another install's
+  sync, and on the sending install the hold only delays the notice by up to 11 minutes.
+- One named after the 11 minutes.
 
 Lightning, deposits, HTLC, cross-chain and a transfer whose invoice carries a memo or an amount announce at
 once. The amount is read from the invoice's own bytes (`sparkInvoice.ts`), since the SDK hands only its
