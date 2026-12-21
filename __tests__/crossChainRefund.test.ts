@@ -116,6 +116,8 @@ const refundSats = (id = TRANSFER): Stored => ({
   details: { tag: 'Spark', inner: { conversionInfo: undefined } },
 } as Stored)
 
+const AMM_LEG = { tag: 'Amm', inner: { poolId: 'p', conversionId: 'c', status: REFUNDED, purpose: { tag: 'SelfTransfer' } } }
+
 // The SDK's store as listPayments reads it: by type, asset and lower bound, newest first unless asked, then the
 // page. Only the reads of sends can be made to fail or wait.
 let store: Stored[] = []
@@ -302,6 +304,21 @@ describe('a refunded send', () => {
     } finally {
       clock.mockRestore()
     }
+  })
+
+  // A conversion's own leg carries its conversionInfo and is never a cross-chain refund, whatever its hash.
+  test.each([
+    ['token', sendToken(), { ...refundToken(), details: { tag: 'Token', inner: { metadata: USDB_META, txHash: HASH, conversionInfo: AMM_LEG } } }],
+    ['Spark', sendSats(), { ...refundSats(), details: { tag: 'Spark', inner: { conversionInfo: AMM_LEG } } }],
+  ])('is not returned by a %s conversion leg its hash names, read off its page', async (_, send, leg) => {
+    store = [send, leg as Stored]
+    await hear({ tag: SdkEvent_Tags.Synced })
+
+    const row = await sparkGetPayment(send.id)
+
+    expect(row.crossChainSend?.refund?.found).toBeUndefined()
+    expect(row.crossChainSend?.refund?.absent).toBe(true)
+    expect(historyStatusText(row, t)).toBe('history.conversionRefundPending')
   })
 
   test('found off the page it is listed on, by its own read', async () => {
