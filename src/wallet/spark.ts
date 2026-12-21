@@ -7379,7 +7379,7 @@ function refundKeysOf(p: Payment): Set<string> {
 
 type CrossChainSends = { names: boolean; open: boolean }
 
-// Whether a cross-chain send of the 24 h before the transfer names it as its refund, and otherwise whether
+// Whether a cross-chain send of the 24 h up to the transfer names it as its refund, and otherwise whether
 // one could still be giving it back, as Pending, RefundNeeded, or Refunded before the provider gave the hash.
 // The list is read to its end, since an open send on a later page holds as much as one on the first. Null
 // is a read that failed or ran past the page cap, which says nothing, and once the subscription ended or
@@ -7391,6 +7391,9 @@ async function crossChainSendsAbout(
 ): Promise<CrossChainSends | null> {
   const keys = refundKeysOf(received)
   const fromTimestamp = BigInt(Math.max(0, Number(received.timestamp) - CROSS_CHAIN_LOOKBACK_SEC))
+  // A send started after the transfer cannot be giving it back. The bound is exclusive (list_payments in
+  // persist/sqlite.rs, 0.32.0), so a send of the transfer's own second is still read.
+  const toTimestamp = BigInt(received.timestamp) + 1n
   let open = false
   for (let page = 0; page < CROSS_CHAIN_PAGES; page++) {
     if (!here()) {
@@ -7402,7 +7405,7 @@ async function crossChainSendsAbout(
       assetFilter: undefined,
       paymentDetailsFilter: undefined,
       fromTimestamp,
-      toTimestamp: undefined,
+      toTimestamp,
       offset: page * CROSS_CHAIN_PAGE,
       limit: CROSS_CHAIN_PAGE,
       sortAscending: undefined,

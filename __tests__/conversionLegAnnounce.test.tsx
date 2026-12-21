@@ -489,11 +489,15 @@ describe('a bare receive while a cross-chain send of this wallet is open', () =>
   const sparkTransfer = () => ({ ...bareSats(), timestamp: AT })
   const tokenTransfer = () => ({ ...bareToken({ txHash: HASH }), id: `${HASH}:1`, timestamp: AT })
 
-  // The wallet's sends at each moment after the transfer settled, read a page at a time.
-  const sends = (at: (ms: number) => object[]) => {
+  // The wallet's sends at each moment after the transfer settled, read a page at a time, within the bounds
+  // asked for as the SDK applies them (from inclusive, to exclusive).
+  type ListRequest = { offset: number; limit: number; fromTimestamp?: bigint; toTimestamp?: bigint }
+  const within = ({ fromTimestamp, toTimestamp }: ListRequest) => (p: { timestamp: bigint }) =>
+    (fromTimestamp === undefined || p.timestamp >= fromTimestamp) && (toTimestamp === undefined || p.timestamp < toTimestamp)
+  const sends = (at: (ms: number) => { timestamp: bigint }[]) => {
     const start = Date.now()
-    sdk.listPayments.mockImplementation(async ({ offset, limit }: { offset: number; limit: number }) => ({
-      payments: at(Date.now() - start).slice(offset, offset + limit),
+    sdk.listPayments.mockImplementation(async (req: ListRequest) => ({
+      payments: at(Date.now() - start).filter(within(req)).slice(req.offset, req.offset + req.limit),
     }))
   }
   const arrive = async (ms: number, transfer: { id: string } = sparkTransfer()) => {
@@ -583,11 +587,28 @@ describe('a bare receive while a cross-chain send of this wallet is open', () =>
     })
   })
 
-  test('the list asked is the sends of the 24 h before the transfer', async () => {
+  test('the list asked is the sends of the 24 h up to the transfer, its own second included', async () => {
     await arrive(CONVERSION_INFO_WAIT_MS)
     expect(sdk.listPayments).toHaveBeenCalledWith(
-      expect.objectContaining({ typeFilter: [PaymentType.Send], fromTimestamp: AT - 86_400n, offset: 0, limit: 100 }),
+      expect.objectContaining({
+        typeFilter: [PaymentType.Send],
+        fromTimestamp: AT - 86_400n,
+        toTimestamp: AT + 1n,
+        offset: 0,
+        limit: 100,
+      }),
     )
+  })
+
+  // A payment held by a conversion meanwhile, and a cross-chain send started 20 s after it arrived.
+  test('a send started after the transfer holds nothing once the AMM count ends', async () => {
+    const start = Date.now()
+    sdk.refundPendingConversions.mockImplementation(async () =>
+      Date.now() - start < 60_000 ? { refunded: 0, skipped: 1, failed: 0 } : { refunded: 0, skipped: 0, failed: 0 },
+    )
+    sends(ms => (ms >= 20_000 ? [{ ...send('later', PENDING), timestamp: AT + 20n }] : []))
+    const { updates } = await arrive(60_000 + REFUND_READ)
+    expect(updates).toMatchObject([{ id: ID, stage: 'received' }])
   })
 
   describe('the send list is read to its end, and a read with no end says nothing (X5)', () => {
