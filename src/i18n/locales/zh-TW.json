@@ -414,7 +414,21 @@
     "settingsTitle": "通知設定",
     "empty": "暫無通知。",
     "settingsIntro": "Voltz 通知在你的系統設定中管理。",
-    "openSystem": "打開系統設定"
+    "openSystem": "打開系統設定",
+    "sparkRow": "透過 Spark 收到錢時通知我",
+    "sparkOn": "Voltz 會查看這個錢包的餘額和付款，以便通知你。",
+    "sparkOff": "已關閉。",
+    "sparkTurningOff": "正在關閉。下次打開這個錢包時完成。",
+    "sparkOther": "這個錢包已經允許另一個查看者查看，所以無法開啟通知。",
+    "sparkUnread": "暫時無法讀取這項設定。",
+    "sparkNotChanged": "沒有任何改變。請重試。",
+    "sparkSheetTitle": "透過 Spark 收到錢時通知你嗎？",
+    "sparkSheetBody": "要在 App 關閉時通知你，Voltz 需要查看這個錢包。開啟後，在通知開啟期間，你允許 Voltz 的查看者看到它的比特幣餘額和所有付款。",
+    "sparkFactReader": "查看者只能看。它不會傳送、接收或移動你的錢。",
+    "sparkFactApp": "刪除 App 不會關閉它。請在這裡關閉，或在 Voltz 中還原錢包後關閉。",
+    "sparkFactEvery": "適用於所有手機上的這個錢包。",
+    "sparkTurnOn": "開啟通知",
+    "sparkNotNow": "暫時不要"
   },
   "pin": {
     "create": "建立 PIN 碼",
@@ -577,7 +591,11 @@
     "lnChangeWarning": "更改後 {{address}} 將立即停止收款。該名稱仍為此錢包保留，地址每天只能更改一次。",
     "lnChangeWarningLink": "更改後 {{address}} 及其連結將立即停止收款。請在所有分享過的地方更新。該名稱仍為此錢包保留，地址每天只能更改一次。",
     "lnChangeWarningUnread": "更改後您目前的地址及其任何連結將立即停止收款。請在所有分享過的地方更新。該名稱仍為此錢包保留，地址每天只能更改一次。",
-    "lnChangeConfirm": "繼續"
+    "lnChangeConfirm": "繼續",
+    "sparkNoticeTitle": "App 關閉時的通知",
+    "sparkNoticeBody": "開啟後，透過 Spark 收到錢時你會知道。通知開啟期間，Voltz 會查看這個錢包。",
+    "sparkNoticeSee": "查看",
+    "sparkNoticeLater": "暫時不要"
   },
   "send": {
     "title": "傳送",
@@ -1013,7 +1031,14 @@
     "onchainSentBody": "你透過 Bitcoin 網路的付款已送出",
     "onchainReceivedTitle": "收到付款",
     "onchainReceivedBody": "你透過 Bitcoin 網路收到了 {amount} 聰",
-    "onchainReceivedBodyPlain": "你透過 Bitcoin 網路收到了一筆付款"
+    "onchainReceivedBodyPlain": "你透過 Bitcoin 網路收到了一筆付款",
+    "sparkReceivedTitle": "透過 Spark 收到了錢",
+    "sparkReceivedBody": "你的錢包又多了 {amount} 聰。打開 Voltz 查看。",
+    "sparkReceivedBodyPlain": "打開 Voltz 查看。",
+    "tokenReceivedTitle": "透過 Spark 收到了 {token}",
+    "tokenReceivedTitlePlain": "透過 Spark 收到了錢",
+    "tokenReceivedBody": "你的錢包又多了 {amount} {token}。",
+    "tokenReceivedBodyPlain": "打開 Voltz 查看。"
   },
   "domain": {
     "title": "我的網域",

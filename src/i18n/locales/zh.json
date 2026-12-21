@@ -414,7 +414,21 @@
     "settingsTitle": "通知设置",
     "empty": "暂无通知。",
     "settingsIntro": "Voltz 通知在你的系统设置中管理。",
-    "openSystem": "打开系统设置"
+    "openSystem": "打开系统设置",
+    "sparkRow": "通过 Spark 收到钱时通知我",
+    "sparkOn": "Voltz 会查看这个钱包的余额和付款，以便通知你。",
+    "sparkOff": "已关闭。",
+    "sparkTurningOff": "正在关闭。下次打开这个钱包时完成。",
+    "sparkOther": "这个钱包已经允许另一个查看者查看，所以无法开启通知。",
+    "sparkUnread": "暂时无法读取这项设置。",
+    "sparkNotChanged": "什么都没有改变。请重试。",
+    "sparkSheetTitle": "通过 Spark 收到钱时通知你吗？",
+    "sparkSheetBody": "要在应用关闭时通知你，Voltz 需要查看这个钱包。开启后，在通知开启期间，你允许 Voltz 的查看者看到它的比特币余额和所有付款。",
+    "sparkFactReader": "查看者只能看。它不会发送、接收或移动你的钱。",
+    "sparkFactApp": "删除应用不会关闭它。请在这里关闭，或在 Voltz 中恢复钱包后关闭。",
+    "sparkFactEvery": "适用于所有手机上的这个钱包。",
+    "sparkTurnOn": "开启通知",
+    "sparkNotNow": "暂不"
   },
   "pin": {
     "create": "创建 PIN 码",
@@ -577,7 +591,11 @@
     "lnChangeWarning": "更改后 {{address}} 将立即停止收款。该名称仍为此钱包保留，地址每天只能更改一次。",
     "lnChangeWarningLink": "更改后 {{address}} 及其链接将立即停止收款。请在所有分享过的地方更新。该名称仍为此钱包保留，地址每天只能更改一次。",
     "lnChangeWarningUnread": "更改后您当前的地址及其任何链接将立即停止收款。请在所有分享过的地方更新。该名称仍为此钱包保留，地址每天只能更改一次。",
-    "lnChangeConfirm": "继续"
+    "lnChangeConfirm": "继续",
+    "sparkNoticeTitle": "应用关闭时的通知",
+    "sparkNoticeBody": "开启后，通过 Spark 收到钱时你会知道。通知开启期间，Voltz 会查看这个钱包。",
+    "sparkNoticeSee": "查看",
+    "sparkNoticeLater": "暂不"
   },
   "send": {
     "title": "发送",
@@ -1013,7 +1031,14 @@
     "onchainSentBody": "你通过 Bitcoin 网络的付款已发送",
     "onchainReceivedTitle": "收到付款",
     "onchainReceivedBody": "你通过 Bitcoin 网络收到了 {amount} 聪",
-    "onchainReceivedBodyPlain": "你通过 Bitcoin 网络收到了一笔付款"
+    "onchainReceivedBodyPlain": "你通过 Bitcoin 网络收到了一笔付款",
+    "sparkReceivedTitle": "通过 Spark 收到了钱",
+    "sparkReceivedBody": "你的钱包又多了 {amount} 聪。打开 Voltz 查看。",
+    "sparkReceivedBodyPlain": "打开 Voltz 查看。",
+    "tokenReceivedTitle": "通过 Spark 收到了 {token}",
+    "tokenReceivedTitlePlain": "通过 Spark 收到了钱",
+    "tokenReceivedBody": "你的钱包又多了 {amount} {token}。",
+    "tokenReceivedBodyPlain": "打开 Voltz 查看。"
   },
   "domain": {
     "title": "我的域名",

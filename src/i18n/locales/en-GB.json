@@ -418,7 +418,21 @@
     "settingsTitle": "Notification settings",
     "empty": "No notifications yet.",
     "settingsIntro": "Voltz notifications are managed in your system settings.",
-    "openSystem": "Open system settings"
+    "openSystem": "Open system settings",
+    "sparkRow": "Notify when money arrives over Spark",
+    "sparkOn": "Voltz sees this wallet's balance and payments to notify you.",
+    "sparkOff": "Off.",
+    "sparkTurningOff": "Turning off. It finishes the next time this wallet opens.",
+    "sparkOther": "This wallet already lets another reader see it, so the notice can't be turned on.",
+    "sparkUnread": "Couldn't read this setting right now.",
+    "sparkNotChanged": "Nothing changed. Try again.",
+    "sparkSheetTitle": "Get notified when money arrives over Spark?",
+    "sparkSheetBody": "To notify you with the app closed, Voltz has to see this wallet. Turning this on lets a Voltz reader see its bitcoin balance and every payment for as long as the notice stays on.",
+    "sparkFactReader": "The reader can only look. It cannot send, receive or move your money.",
+    "sparkFactApp": "Deleting the app does not turn this off. Turn it off here, or restore the wallet in Voltz and turn it off.",
+    "sparkFactEvery": "This applies to this wallet on every phone.",
+    "sparkTurnOn": "Turn on",
+    "sparkNotNow": "Not now"
   },
   "pin": {
     "create": "Create a PIN",
@@ -582,7 +596,11 @@
     "lnChangeWarning": "{{address}} stops receiving as soon as you change. The name stays reserved for this wallet, and the address can change only once a day.",
     "lnChangeWarningLink": "{{address}} and its link stop receiving as soon as you change. Update them wherever you shared them. The name stays reserved for this wallet, and the address can change only once a day.",
     "lnChangeWarningUnread": "Your current address and any link to it stop receiving as soon as you change. Update them wherever you shared them. The name stays reserved for this wallet, and the address can change only once a day.",
-    "lnChangeConfirm": "Continue"
+    "lnChangeConfirm": "Continue",
+    "sparkNoticeTitle": "Notice with the app closed",
+    "sparkNoticeBody": "Turn it on to know when money arrives over Spark. Voltz sees this wallet while the notice is on.",
+    "sparkNoticeSee": "See",
+    "sparkNoticeLater": "Not now"
   },
   "send": {
     "title": "Send",
@@ -1032,7 +1050,14 @@
     "onchainSentBody": "Your payment on the Bitcoin network was sent",
     "onchainReceivedTitle": "Payment received",
     "onchainReceivedBody": "You received {amount} sats on the Bitcoin network",
-    "onchainReceivedBodyPlain": "You received a payment on the Bitcoin network"
+    "onchainReceivedBodyPlain": "You received a payment on the Bitcoin network",
+    "sparkReceivedTitle": "Money arrived over Spark",
+    "sparkReceivedBody": "{amount} more sats in your wallet. Open Voltz to see them.",
+    "sparkReceivedBodyPlain": "Open Voltz to see it.",
+    "tokenReceivedTitle": "{token} arrived over Spark",
+    "tokenReceivedTitlePlain": "Money arrived over Spark",
+    "tokenReceivedBody": "{amount} more {token} in your wallet.",
+    "tokenReceivedBodyPlain": "Open Voltz to see it."
   },
   "domain": {
     "title": "My domain",

@@ -422,7 +422,21 @@
     "settingsTitle": "Réglages des notifications",
     "empty": "Aucune notification pour le moment.",
     "settingsIntro": "Les notifications Voltz sont gérées dans les réglages de votre système.",
-    "openSystem": "Ouvrir les réglages système"
+    "openSystem": "Ouvrir les réglages système",
+    "sparkRow": "Prévenir quand de l'argent arrive par Spark",
+    "sparkOn": "Voltz voit le solde et les paiements de ce portefeuille pour vous prévenir.",
+    "sparkOff": "Désactivé.",
+    "sparkTurningOff": "Désactivation en cours. Elle se termine à la prochaine ouverture de ce portefeuille.",
+    "sparkOther": "Ce portefeuille laisse déjà un autre lecteur le voir, donc l'avis ne peut pas être activé.",
+    "sparkUnread": "Impossible de lire ce réglage pour le moment.",
+    "sparkNotChanged": "Rien n'a changé. Réessayez.",
+    "sparkSheetTitle": "Être prévenu quand de l'argent arrive par Spark ?",
+    "sparkSheetBody": "Pour vous prévenir quand l'app est fermée, Voltz doit voir ce portefeuille. En l'activant, vous laissez un lecteur de Voltz voir son solde en bitcoin et tous ses paiements tant que l'avis reste activé.",
+    "sparkFactReader": "Le lecteur ne fait que regarder. Il n'envoie, ne reçoit et ne déplace rien de votre argent.",
+    "sparkFactApp": "Supprimer l'app ne le désactive pas. Désactivez-le ici, ou restaurez le portefeuille dans Voltz et désactivez-le.",
+    "sparkFactEvery": "Valable pour ce portefeuille sur tous les téléphones.",
+    "sparkTurnOn": "Activer l'avis",
+    "sparkNotNow": "Pas maintenant"
   },
   "pin": {
     "create": "Créer un PIN",
@@ -587,7 +601,11 @@
     "lnChangeWarning": "{{address}} cesse de recevoir dès le changement. Le nom reste réservé à ce portefeuille, et l'adresse ne peut changer qu'une fois par jour.",
     "lnChangeWarningLink": "{{address}} et son lien cessent de recevoir dès le changement. Mettez-les à jour partout où vous les avez partagés. Le nom reste réservé à ce portefeuille, et l'adresse ne peut changer qu'une fois par jour.",
     "lnChangeWarningUnread": "Votre adresse actuelle et tout lien vers elle cessent de recevoir dès le changement. Mettez-les à jour partout où vous les avez partagés. Le nom reste réservé à ce portefeuille, et l'adresse ne peut changer qu'une fois par jour.",
-    "lnChangeConfirm": "Continuer"
+    "lnChangeConfirm": "Continuer",
+    "sparkNoticeTitle": "Avis quand l'app est fermée",
+    "sparkNoticeBody": "Activez-le pour savoir quand de l'argent arrive par Spark. Voltz voit ce portefeuille tant que l'avis est activé.",
+    "sparkNoticeSee": "Voir",
+    "sparkNoticeLater": "Pas maintenant"
   },
   "send": {
     "title": "Envoyer",
@@ -1051,7 +1069,14 @@
     "onchainSentBody": "Votre paiement sur le réseau Bitcoin a été envoyé",
     "onchainReceivedTitle": "Paiement reçu",
     "onchainReceivedBody": "Vous avez reçu {amount} sats sur le réseau Bitcoin",
-    "onchainReceivedBodyPlain": "Vous avez reçu un paiement sur le réseau Bitcoin"
+    "onchainReceivedBodyPlain": "Vous avez reçu un paiement sur le réseau Bitcoin",
+    "sparkReceivedTitle": "De l'argent est arrivé par Spark",
+    "sparkReceivedBody": "{amount} sats de plus dans votre portefeuille. Ouvrez Voltz pour les voir.",
+    "sparkReceivedBodyPlain": "Ouvrez Voltz pour le voir.",
+    "tokenReceivedTitle": "Des {token} sont arrivés par Spark",
+    "tokenReceivedTitlePlain": "De l'argent est arrivé par Spark",
+    "tokenReceivedBody": "{amount} {token} de plus dans votre portefeuille.",
+    "tokenReceivedBodyPlain": "Ouvrez Voltz pour le voir."
   },
   "domain": {
     "title": "Mon domaine",

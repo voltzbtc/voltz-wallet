@@ -434,7 +434,21 @@
     "settingsTitle": "إعدادات الإشعارات",
     "empty": "لا توجد إشعارات بعد.",
     "settingsIntro": "تُدار إشعارات Voltz من إعدادات نظامك.",
-    "openSystem": "فتح إعدادات النظام"
+    "openSystem": "فتح إعدادات النظام",
+    "sparkRow": "أعلمني عند وصول أموال عبر Spark",
+    "sparkOn": "ترى Voltz رصيد هذه المحفظة ومدفوعاتها لتُعلمك.",
+    "sparkOff": "متوقف.",
+    "sparkTurningOff": "جارٍ الإيقاف. يكتمل في المرة القادمة التي تُفتح فيها هذه المحفظة.",
+    "sparkOther": "تسمح هذه المحفظة لقارئ آخر برؤيتها، لذا لا يمكن تشغيل الإشعار.",
+    "sparkUnread": "تعذّرت قراءة هذا الإعداد الآن.",
+    "sparkNotChanged": "لم يتغير شيء. حاول مرة أخرى.",
+    "sparkSheetTitle": "هل نُعلمك عند وصول أموال عبر Spark؟",
+    "sparkSheetBody": "لإعلامك والتطبيق مغلق، تحتاج Voltz إلى رؤية هذه المحفظة. عند التشغيل، تسمح لقارئ من Voltz برؤية رصيدها من البيتكوين وكل مدفوعاتها ما دام الإشعار مُشغّلًا.",
+    "sparkFactReader": "القارئ يطّلع فقط. لا يرسل ولا يستلم ولا يحرّك أموالك.",
+    "sparkFactApp": "حذف التطبيق لا يوقفه. أوقفه من هنا، أو استعد المحفظة في Voltz وأوقفه.",
+    "sparkFactEvery": "ينطبق على هذه المحفظة في كل الهواتف.",
+    "sparkTurnOn": "تشغيل الإشعار",
+    "sparkNotNow": "ليس الآن"
   },
   "pin": {
     "create": "أنشئ رمز PIN",
@@ -602,7 +616,11 @@
     "lnChangeWarning": "سيتوقف {{address}} عن الاستلام فور التغيير. يبقى الاسم محجوزًا لهذه المحفظة، ويمكن تغيير العنوان مرة واحدة في اليوم فقط.",
     "lnChangeWarningLink": "سيتوقف {{address}} ورابطه عن الاستلام فور التغيير. حدّثهما في كل مكان شاركتهما فيه. يبقى الاسم محجوزًا لهذه المحفظة، ويمكن تغيير العنوان مرة واحدة في اليوم فقط.",
     "lnChangeWarningUnread": "سيتوقف عنوانك الحالي وأي رابط له عن الاستلام فور التغيير. حدّثها في كل مكان شاركتها فيه. يبقى الاسم محجوزًا لهذه المحفظة، ويمكن تغيير العنوان مرة واحدة في اليوم فقط.",
-    "lnChangeConfirm": "متابعة"
+    "lnChangeConfirm": "متابعة",
+    "sparkNoticeTitle": "إشعار والتطبيق مغلق",
+    "sparkNoticeBody": "شغّله لتعرف متى تصل أموال عبر Spark. ترى Voltz هذه المحفظة ما دام الإشعار مُشغّلًا.",
+    "sparkNoticeSee": "عرض",
+    "sparkNoticeLater": "ليس الآن"
   },
   "send": {
     "title": "إرسال",
@@ -1108,7 +1126,14 @@
     "onchainSentBody": "تم إرسال دفعتك على شبكة Bitcoin",
     "onchainReceivedTitle": "تم استلام الدفعة",
     "onchainReceivedBody": "لقد استلمت {amount} ساتوشي عبر شبكة Bitcoin",
-    "onchainReceivedBodyPlain": "لقد استلمت دفعة عبر شبكة Bitcoin"
+    "onchainReceivedBodyPlain": "لقد استلمت دفعة عبر شبكة Bitcoin",
+    "sparkReceivedTitle": "وصلت أموال عبر Spark",
+    "sparkReceivedBody": "{amount} ساتوشي إضافية في محفظتك. افتح Voltz لرؤيتها.",
+    "sparkReceivedBodyPlain": "افتح Voltz لرؤيتها.",
+    "tokenReceivedTitle": "وصل {token} عبر Spark",
+    "tokenReceivedTitlePlain": "وصلت أموال عبر Spark",
+    "tokenReceivedBody": "{amount} {token} إضافية في محفظتك.",
+    "tokenReceivedBodyPlain": "افتح Voltz لرؤيتها."
   },
   "domain": {
     "title": "نطاقي",

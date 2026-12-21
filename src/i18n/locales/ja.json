@@ -414,7 +414,21 @@
     "settingsTitle": "通知設定",
     "empty": "まだ通知がありません。",
     "settingsIntro": "Voltzの通知はシステム設定で管理されます。",
-    "openSystem": "システム設定を開く"
+    "openSystem": "システム設定を開く",
+    "sparkRow": "Sparkでお金が届いたら通知する",
+    "sparkOn": "通知するために、Voltzがこのウォレットの残高と支払いを見ています。",
+    "sparkOff": "オフ。",
+    "sparkTurningOff": "オフにしています。次にこのウォレットを開いたときに完了します。",
+    "sparkOther": "このウォレットはすでに別のリーダーに見せているため、通知はオンにできません。",
+    "sparkUnread": "この設定を今は読み込めませんでした。",
+    "sparkNotChanged": "何も変わっていません。もう一度お試しください。",
+    "sparkSheetTitle": "Sparkでお金が届いたら通知しますか？",
+    "sparkSheetBody": "アプリを閉じていても通知するには、Voltzがこのウォレットを見る必要があります。オンにすると、通知がオンの間、Voltzのリーダーがビットコイン残高とすべての支払いを見られるようになります。",
+    "sparkFactReader": "リーダーは見るだけです。送金も受け取りもせず、お金を動かすこともありません。",
+    "sparkFactApp": "アプリを削除してもオフになりません。ここでオフにするか、Voltzでウォレットを復元してオフにしてください。",
+    "sparkFactEvery": "すべての端末のこのウォレットに適用されます。",
+    "sparkTurnOn": "オンにする",
+    "sparkNotNow": "後で"
   },
   "pin": {
     "create": "PINを作成",
@@ -577,7 +591,11 @@
     "lnChangeWarning": "変更すると {{address}} は受け取れなくなります。名前はこのウォレット用に予約されたままで、アドレスの変更は1日1回までです。",
     "lnChangeWarningLink": "変更すると {{address}} とそのリンクは受け取れなくなります。共有したすべての場所で更新してください。名前はこのウォレット用に予約されたままで、アドレスの変更は1日1回までです。",
     "lnChangeWarningUnread": "変更すると現在のアドレスと、それを指すリンクは受け取れなくなります。共有したすべての場所で更新してください。名前はこのウォレット用に予約されたままで、アドレスの変更は1日1回までです。",
-    "lnChangeConfirm": "続ける"
+    "lnChangeConfirm": "続ける",
+    "sparkNoticeTitle": "アプリを閉じていても通知",
+    "sparkNoticeBody": "オンにすると、Sparkでお金が届いたときにわかります。通知がオンの間、Voltzはこのウォレットを見ます。",
+    "sparkNoticeSee": "見る",
+    "sparkNoticeLater": "後で"
   },
   "send": {
     "title": "送る",
@@ -1013,7 +1031,14 @@
     "onchainSentBody": "Bitcoinネットワークでの送金を送信しました",
     "onchainReceivedTitle": "支払いを受け取りました",
     "onchainReceivedBody": "Bitcoinネットワークで {amount} sats を受け取りました",
-    "onchainReceivedBodyPlain": "Bitcoinネットワークで支払いを受け取りました"
+    "onchainReceivedBodyPlain": "Bitcoinネットワークで支払いを受け取りました",
+    "sparkReceivedTitle": "Sparkでお金が届きました",
+    "sparkReceivedBody": "ウォレットに {amount} sats 増えました。Voltzを開いて確認してください。",
+    "sparkReceivedBodyPlain": "Voltzを開いて確認してください。",
+    "tokenReceivedTitle": "Sparkで{token}が届きました",
+    "tokenReceivedTitlePlain": "Sparkでお金が届きました",
+    "tokenReceivedBody": "ウォレットに {amount} {token} 増えました。",
+    "tokenReceivedBodyPlain": "Voltzを開いて確認してください。"
   },
   "domain": {
     "title": "自分のドメイン",
