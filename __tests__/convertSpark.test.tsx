@@ -765,7 +765,7 @@ describe('a confirm that ends without an arrival', () => {
     ['the price moved', generic('The price moved: the quote delivers at least 5, below the 6 required')],
     ['a handle that was not prepared', new Error('spark conversion not prepared')],
     ['an exit that holds the wallet', new SpendHeldByExit('exit')],
-  ])('%s is a failure, never in progress, and Convert comes back on a fresh quote', async (_what, cause) => {
+  ])('%s is a failure, never in progress, and a fresh quote of the same amounts confirms', async (_what, cause) => {
     // A leg that shows up meanwhile belongs to something else, since this one never left.
     legs([], [NEW])
     jest.mocked(sparkConfirmConvert).mockRejectedValueOnce(cause)
@@ -779,7 +779,15 @@ describe('a confirm that ends without an arrival', () => {
     expect(shown).not.toContain(i18n.t('convert.checkBalance'))
     expect(shown).not.toContain(i18n.t('convert.onTheWay'))
     expect(prepares()).toBe(quoted + 1)
+    const calls = jest.mocked(sparkPrepareConvert).mock.calls
+    expect(calls.at(-1)).toEqual(calls.at(-2))
     expect(convertButton(tree)?.props.disabled).toBe(false)
+
+    // Nothing moved, so the fresh quote of the same amounts confirms like the first.
+    jest.mocked(sparkConfirmConvert).mockResolvedValueOnce('complete')
+    await pressBtn(tree, 'Convert')
+    await pressBtn(tree, 'Confirm conversion')
+    expect(sparkConfirmConvert).toHaveBeenCalledTimes(2)
   })
 
   // The wallet lists the leg that left only once it syncs.
