@@ -6,9 +6,10 @@ import { TransactionDetailSheet } from '../src/components/TransactionDetailSheet
 import { Touch } from '../src/components/Touch'
 import type { HistoryItem, HistoryLink } from '../src/wallet/payment'
 import { hasReceipt } from '../src/wallet/receipt'
+import { USDB as USDB_TOKEN } from '../src/wallet/tokens'
 
 const HASH = '0x9F2C4E0B7D1A3C5E8F60A2B4C6D8E0F1A3B5C7D9E1F3A5B7C9D1E3F5A7B9A81B'
-const USDB = { assetId: 'btkn1usdb', ticker: 'USDB', amount: '21', baseUnits: '21000000', decimals: 6 }
+const USDB = { assetId: USDB_TOKEN.identifier, ticker: 'USDB', amount: '21', baseUnits: '21000000', decimals: 6 }
 
 const send = (refund: NonNullable<NonNullable<HistoryItem['crossChainSend']>['refund']>): HistoryItem => ({
   id: 'aa11:0',
@@ -109,6 +110,8 @@ describe('the detail of a refund', () => {
 
     expect(shown(tree)).toContain('Returned')
     expect(shown(tree)).not.toContain('Received')
+    // The same transfer with nothing naming it has one, so only the link takes it away.
+    expect(hasReceipt({ ...REFUND, refundOf: undefined })).toBe(true)
     expect(hasReceipt(REFUND)).toBe(false)
     await ReactTestRenderer.act(async () => rowNamed(tree, 'Returned send')!.props.onPress())
 
