@@ -6090,7 +6090,7 @@ describe('sending to a contact by asset (I1, I2)', () => {
       fee: 0,
       tokenIdentifier: USDB.identifier,
     })
-    await setContactSparkAddress('w1', 'c1', ANA_SPARK)
+    await setContactSparkAddress('w1', 'c1', ANA_LN, ANA_SPARK)
   })
 
   test('starts in bitcoin to the Lightning address, with the asset row and no keypad over it', async () => {
@@ -6184,6 +6184,19 @@ describe('sending to a contact by asset (I1, I2)', () => {
 
     expect(texts(tree)).not.toContain(i18n.t('send.asset'))
     jest.restoreAllMocks()
+  })
+
+  test('a contact moved to another Lightning address is offered nothing kept for the old one (I9)', async () => {
+    mockRouteParams = { destination: 'bruno@example.com', contactName: 'Bruno', contactId: 'c1', picked: 1 } as typeof mockRouteParams
+    const tree = await render()
+
+    expect(texts(tree)).not.toContain(i18n.t('send.asset'))
+    expect(texts(tree)).not.toContain(ANA_SPARK)
+    expect(amountSheetOpen(tree)).toBe(true)
+    expect(sparkReadSparkAddress).not.toHaveBeenCalled()
+    await enterAmount(tree, 2100)
+    expect(sparkParseLnurlPay).toHaveBeenCalledWith('bruno@example.com')
+    expect(sparkPrepareSend).not.toHaveBeenCalled()
   })
 })
 

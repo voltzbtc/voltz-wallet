@@ -30,6 +30,7 @@ import {
   setContactSparkAddress,
   setFavourites,
   sparkAddressIn,
+  staleEntryIn,
   type ContactRecords,
 } from '../wallet/contactRecords'
 import {
@@ -296,7 +297,7 @@ export function ContactsScreen(): React.JSX.Element {
 
   // What the device keeps as the contact's Spark address, empty for none.
   function storedSpark(c: SparkContact | 'new'): string {
-    return c !== 'new' && records.status === 'ready' ? (sparkAddressIn(records.records, c.id) ?? '') : ''
+    return c !== 'new' && records.status === 'ready' ? (sparkAddressIn(records.records, c.id, c.address) ?? '') : ''
   }
 
   // Sets the field and reads it. `known` is a value already admitted, which needs no read.
@@ -387,7 +388,7 @@ export function ContactsScreen(): React.JSX.Element {
   const shown = searching ? searchContacts(unique, query) : unique
   const index = useMemo(() => contactIndex(i18n.language), [i18n.language])
   const sparkOf = (c: SparkContact): string[] => {
-    const kept = records.status === 'ready' ? sparkAddressIn(records.records, c.id) : null
+    const kept = records.status === 'ready' ? sparkAddressIn(records.records, c.id, c.address) : null
     return kept ? [c.address, kept] : [c.address]
   }
   // The letters show only in the name order, over a list long enough to need them, and never while
@@ -481,9 +482,15 @@ export function ContactsScreen(): React.JSX.Element {
         await sparkUpdateContact(editing.id, trimmedName, savedAddr)
         saved = { ...editing, name: trimmedName, address: savedAddr }
       }
-      if (sparkShown && sparkSaved !== null && sparkSaved !== storedSpark(editing)) {
+      // The entry is bound to the Lightning address, so a new address writes it again, and one kept
+      // beside an address the contact no longer has goes.
+      const rebind =
+        editing !== 'new' &&
+        records.status === 'ready' &&
+        (contactKey(savedAddr) !== contactKey(editing.address) || staleEntryIn(records.records, editing.id, editing.address))
+      if (sparkShown && sparkSaved !== null && (sparkSaved !== storedSpark(editing) || rebind)) {
         try {
-          await setContactSparkAddress(records.walletId, saved.id, sparkSaved || null, records.era)
+          await setContactSparkAddress(records.walletId, saved.id, savedAddr, sparkSaved || null, records.era)
         } catch (err) {
           // The contact itself is saved, so a second tap edits it rather than adding it again.
           if (mine === saveTurn.current) {

@@ -1144,11 +1144,12 @@ describe('the list follows the wallet', () => {
 
 describe("a contact's Spark address, kept on this device (I3, I4, I5)", () => {
   const SPARK = 'spark1pgss9qe7ugrhm5qmz8ctjqhwcknq9vtg7zc2k8n4w'
+  const ALICE = 'alice@breez.tips'
   const sparkField = (tree: ReactTestRenderer.ReactTestRenderer) =>
     sheetInputs(tree).find(input => input.props.accessibilityLabel === i18n.t('contacts.sparkLabel'))
   const saveOffered = (tree: ReactTestRenderer.ReactTestRenderer) =>
     !tree.root.findAllByType(GradientButton).find(node => node.props.label === i18n.t('contacts.save'))!.props.disabled
-  const stored = async (walletId = 'w1') => sparkAddressIn(await readContactRecords(walletId), 'c1')
+  const stored = async (walletId = 'w1', address = ALICE) => sparkAddressIn(await readContactRecords(walletId), 'c1', address)
   async function pressLabelled(tree: ReactTestRenderer.ReactTestRenderer, label: string): Promise<void> {
     const button = tree.root
       .findByType(Sheet)
@@ -1204,7 +1205,7 @@ describe("a contact's Spark address, kept on this device (I3, I4, I5)", () => {
   })
 
   test("a stored address opens in the field, and Save shows only once it differs (I6)", async () => {
-    await setContactSparkAddress('w1', 'c1', SPARK)
+    await setContactSparkAddress('w1', 'c1', ALICE, SPARK)
     const tree = await render()
     await pressBtn(tree, 'Alice')
     expect(sparkField(tree)!.props.value).toBe(SPARK)
@@ -1220,7 +1221,7 @@ describe("a contact's Spark address, kept on this device (I3, I4, I5)", () => {
   })
 
   test("clearing the field and saving drops the kept address", async () => {
-    await setContactSparkAddress('w1', 'c1', SPARK)
+    await setContactSparkAddress('w1', 'c1', ALICE, SPARK)
     const tree = await render()
     await pressBtn(tree, 'Alice')
     await pressLabelled(tree, i18n.t('send.clear'))
@@ -1230,7 +1231,7 @@ describe("a contact's Spark address, kept on this device (I3, I4, I5)", () => {
   })
 
   test("another wallet's record never shows (I4)", async () => {
-    await setContactSparkAddress('w2', 'c1', SPARK)
+    await setContactSparkAddress('w2', 'c1', ALICE, SPARK)
     const tree = await render()
     await pressBtn(tree, 'Alice')
 
@@ -1238,7 +1239,7 @@ describe("a contact's Spark address, kept on this device (I3, I4, I5)", () => {
   })
 
   test('a record that could not be read hides the field and a save writes nothing over it (I5)', async () => {
-    await setContactSparkAddress('w1', 'c1', SPARK)
+    await setContactSparkAddress('w1', 'c1', ALICE, SPARK)
     const before = await RNFS.readFile('/mock/Documents/contact-records/w1.json', 'utf8')
     const real = RNFS.readFile.bind(RNFS)
     const refused = jest.spyOn(RNFS, 'readFile').mockImplementation((async (at: string, encoding?: string) => {
@@ -1268,7 +1269,7 @@ describe("a contact's Spark address, kept on this device (I3, I4, I5)", () => {
   })
 
   test('removing the contact removes its record (I4)', async () => {
-    await setContactSparkAddress('w1', 'c1', SPARK)
+    await setContactSparkAddress('w1', 'c1', ALICE, SPARK)
     jest.mocked(sparkDeleteContact).mockResolvedValue(undefined)
     const tree = await render()
     await pressBtn(tree, 'Alice')
@@ -1277,6 +1278,72 @@ describe("a contact's Spark address, kept on this device (I3, I4, I5)", () => {
 
     expect(sparkDeleteContact).toHaveBeenCalledWith('c1')
     expect(await stored()).toBeNull()
+  })
+
+  describe('bound to the Lightning address it was saved beside (I9)', () => {
+    const OTHER = 'spark1pgss8xyzqwertzu7p0asdfghjklmn3vcxyqwertzu'
+    // The same contact id, renamed and pointed at someone else, as another device of the wallet can do.
+    const moved = () =>
+      jest.mocked(sparkListContacts).mockResolvedValue([{ id: 'c1', name: 'Bruno', address: 'bruno@x.com' }])
+
+    test('a contact moved to another address opens with the Spark field empty', async () => {
+      await setContactSparkAddress('w1', 'c1', ALICE, SPARK)
+      moved()
+      const tree = await render()
+      await pressBtn(tree, 'Bruno')
+
+      expect(sparkField(tree)!.props.value).toBe('')
+      expect(saveOffered(tree)).toBe(false)
+    })
+
+    test('a new name on the same address keeps the Spark address', async () => {
+      await setContactSparkAddress('w1', 'c1', ALICE, SPARK)
+      const tree = await render()
+      await pressBtn(tree, 'Alice')
+      await type(tree, 0, 'Alicia')
+      await pressBtn(tree, 'Save')
+
+      expect(sparkUpdateContact).toHaveBeenCalledWith('c1', 'Alicia', ALICE)
+      expect(await stored()).toBe(SPARK)
+    })
+
+    test('the next save of a moved contact writes the pairing for its address now, and the stale one goes', async () => {
+      await setContactSparkAddress('w1', 'c1', ALICE, SPARK)
+      moved()
+      jest.mocked(sparkReadSparkAddress).mockResolvedValue({ status: 'ok', address: OTHER })
+      const tree = await render()
+      await pressBtn(tree, 'Bruno')
+      await paste(tree, OTHER)
+      await pressBtn(tree, 'Save')
+
+      expect(await stored('w1', 'bruno@x.com')).toBe(OTHER)
+      expect(await stored('w1', ALICE)).toBeNull()
+    })
+
+    test('a name-only save of a moved contact drops the stale entry', async () => {
+      await setContactSparkAddress('w1', 'c1', ALICE, SPARK)
+      moved()
+      const tree = await render()
+      await pressBtn(tree, 'Bruno')
+      await type(tree, 0, 'Bruno B')
+      await pressBtn(tree, 'Save')
+
+      expect(sparkUpdateContact).toHaveBeenCalledWith('c1', 'Bruno B', 'bruno@x.com')
+      expect(await stored('w1', ALICE)).toBeNull()
+      expect((await readContactRecords('w1')).contacts).toEqual({})
+    })
+
+    test('a new Lightning address typed here takes the Spark address in the field along', async () => {
+      await setContactSparkAddress('w1', 'c1', ALICE, SPARK)
+      const tree = await render()
+      await pressBtn(tree, 'Alice')
+      await type(tree, 1, 'alice@new.example')
+      await pressBtn(tree, 'Save')
+
+      expect(sparkUpdateContact).toHaveBeenCalledWith('c1', 'Alice', 'alice@new.example')
+      expect(await stored('w1', 'alice@new.example')).toBe(SPARK)
+      expect(await stored('w1', ALICE)).toBeNull()
+    })
   })
 
   test("a new contact's address is kept under the id the SDK gave it", async () => {
@@ -1288,6 +1355,6 @@ describe("a contact's Spark address, kept on this device (I3, I4, I5)", () => {
     await paste(tree, SPARK)
     await pressBtn(tree, 'Save')
 
-    expect(sparkAddressIn(await readContactRecords('w1'), 'c2')).toBe(SPARK)
+    expect(sparkAddressIn(await readContactRecords('w1'), 'c2', 'bob@x.com')).toBe(SPARK)
   })
 })

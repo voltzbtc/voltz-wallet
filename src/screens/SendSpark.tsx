@@ -252,16 +252,17 @@ function bip353Heading(name: string): string {
 // A picked contact's two addresses, for a contact that keeps a Spark address.
 type ContactRails = { lightning: string; spark: string }
 
-// The contact's Spark address as this wallet keeps it, offered only when the SDK still reads it as a
-// mainnet Spark address now. Anything short of that (no wallet whose records may be read, a read that
-// failed, nothing kept, a value that no longer parses) is the Lightning address alone, as before.
+// The contact's Spark address as this wallet keeps it beside the Lightning address picked, offered only
+// when the SDK still reads it as a mainnet Spark address now. Anything short of that (no wallet whose
+// records may be read, a read that failed, nothing kept, one kept beside another address, a value that
+// no longer parses) is the Lightning address alone, as before.
 async function contactRailsOf(contactId: string, lightning: string): Promise<ContactRails | null> {
   try {
     const walletId = await sparkNotesWalletId()
     if (walletId === null) {
       return null
     }
-    const kept = sparkAddressIn(await readContactRecords(walletId), contactId)
+    const kept = sparkAddressIn(await readContactRecords(walletId), contactId, lightning)
     if (kept === null) {
       return null
     }

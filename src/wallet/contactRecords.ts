@@ -1,6 +1,7 @@
 import RNFS from 'react-native-fs'
 import { isUnreadableFile, readDurable, removeDurable, serialQueue, setAside, writeDurable } from './durableFile'
 import { isContactSort, type ContactSort } from './contactBook'
+import { contactKey } from './history'
 
 /**
  * What the app keeps about a contact beyond the SDK's record, which holds only an id, a name and one
@@ -13,13 +14,22 @@ import { isContactSort, type ContactSort } from './contactBook'
  * bytes kept, and the wallet starts again with none: losing an address costs a paste, never a payment. A
  * read the platform refuses says nothing about the records, so it rejects and nothing is written.
  *
+ * A contact's entry is bound to the Lightning address it was saved beside, as a pinned key is bound to
+ * the host it was made for. Contacts sync between a wallet's devices, so the same id can come back
+ * renamed and pointing at someone else; what was kept for the old address is then never offered, and
+ * the next save of the contact writes the entry for the address it has now.
+ *
  * The folder is out of iCloud and computer backups, as the SDK's is (spark.ts). Android backs up
  * nothing (`allowBackup="false"`).
+ *
+ * Version 1 changed shape in place, without a migration, since no release and no commit on main ever
+ * held this file.
  */
 
 const VERSION = 1
 
-type Entry = { sparkAddress?: string }
+// `forAddress` is the contactKey of the Lightning address the entry was saved beside.
+type Entry = { forAddress: string; sparkAddress?: string }
 
 type Stored = { version: number; walletId: string; contacts: Record<string, Entry>; favourites: string[]; sort?: ContactSort }
 
@@ -44,6 +54,7 @@ const isEntry = (value: unknown): boolean => {
     typeof entry === 'object' &&
     entry !== null &&
     !Array.isArray(entry) &&
+    typeof entry.forAddress === 'string' &&
     (entry.sparkAddress === undefined || typeof entry.sparkAddress === 'string')
   )
 }
@@ -114,13 +125,25 @@ export function readContactRecords(walletId: string): Promise<ContactRecords> {
   return serial(() => stored(walletId))
 }
 
+// The contact's entry, only while it was saved beside the Lightning address the contact has now.
+const boundEntry = (records: ContactRecords, contactId: string, address: string): Entry | undefined => {
+  const entry = own(records.contacts, contactId)
+  return entry !== undefined && entry.forAddress === contactKey(address) ? entry : undefined
+}
+
 /**
- * The contact's Spark address as kept, or null for none and for a value that cannot be a mainnet Spark
- * address, which is never offered as a destination whatever put it there.
+ * The contact's Spark address as kept beside `address`, its Lightning address now, or null: for none,
+ * for one kept beside another address, and for a value that cannot be a mainnet Spark address, which is
+ * never offered as a destination whatever put it there.
  */
-export function sparkAddressIn(records: ContactRecords, contactId: string): string | null {
-  const kept = own(records.contacts, contactId)?.sparkAddress
+export function sparkAddressIn(records: ContactRecords, contactId: string, address: string): string | null {
+  const kept = boundEntry(records, contactId, address)?.sparkAddress
   return typeof kept === 'string' && SPARK_SHAPE.test(kept) ? kept : null
+}
+
+/** True when the contact has an entry kept beside another Lightning address, which a save replaces. */
+export function staleEntryIn(records: ContactRecords, contactId: string, address: string): boolean {
+  return own(records.contacts, contactId) !== undefined && boundEntry(records, contactId, address) === undefined
 }
 
 // Applies `change` to the wallet's records in the queue, unless the wallet was forgotten since `era`.
@@ -134,12 +157,15 @@ function update(walletId: string, era: number, change: (records: ContactRecords)
 }
 
 /**
- * Keeps `address` as the contact's Spark address, or drops it for null. The caller passes only what
- * sparkReadSparkAddress admitted; a value of any other shape is refused here too and nothing is written.
+ * Keeps `address` as the contact's Spark address beside `lightning`, the Lightning address the contact is
+ * saved with, or drops it for null. An entry kept beside another Lightning address goes whole. The caller
+ * passes only what sparkReadSparkAddress admitted; a value of any other shape is refused here too and
+ * nothing is written.
  */
 export function setContactSparkAddress(
   walletId: string,
   contactId: string,
+  lightning: string,
   address: string | null,
   era = contactRecordsEra(walletId),
 ): Promise<void> {
@@ -148,13 +174,14 @@ export function setContactSparkAddress(
   }
   return update(walletId, era, records => {
     const next = { ...records.contacts }
-    const entry: Entry = { ...own(next, contactId) }
+    const entry: Entry = { ...boundEntry(records, contactId, lightning), forAddress: contactKey(lightning) }
     if (address === null) {
       delete entry.sparkAddress
     } else {
       entry.sparkAddress = address
     }
-    if (Object.keys(entry).length === 0) {
+    // An entry that binds nothing to its address is no entry.
+    if (entry.sparkAddress === undefined) {
       delete next[contactId]
     } else {
       next[contactId] = entry
