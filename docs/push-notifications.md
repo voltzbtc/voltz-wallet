@@ -46,6 +46,19 @@ with the app in front, FCM hands the message to the process instead,
   after the product's domain. A Firebase iOS app cannot change its bundle id after registration, so
   the id is fixed before anything registers it.
 - **The push provider is FCM** (`@react-native-firebase/messaging`), which covers Android and iOS.
+- **The Android small icon is `drawable/ic_notification`**, named in the manifest as Firebase's
+  `default_notification_icon`, with `default_notification_color` set to `notification_accent`
+  (#FF7A00, `color/primary` in Figma's `android/ic_notification-color`). The system draws a push
+  with no app code running, so the manifest is the only place that picks them; without them
+  Firebase falls back to the launcher icon. The gateway's message sets neither an icon nor a colour,
+  which would override the manifest. The icon is the Voltz symbol in orange, 22 of 24 dp and
+  centred, and the bolt is the gap between its two halves, never a shape of its own. A Samsung
+  phone shows the icon as shipped, orange with the bolt open; stock Android reads only its alpha and
+  paints the silhouette white or black, where anything opaque in the bolt would close it.
+  `react-native-firebase` declares the colour entry as `@color/white`, hence `tools:replace`.
+  `__tests__/notificationIcon.test.ts` holds the shape and both entries. Jest cannot draw it, so
+  each release that changes it is checked on a Galaxy and on a stock Android, in the status bar and
+  in the open shade, with a light and a dark wallpaper.
 
 ## What exists in the code
 

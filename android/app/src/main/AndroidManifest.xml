@@ -34,6 +34,17 @@
         android:name="com.google.firebase.messaging.default_notification_channel_id"
         android:value="@string/default_notification_channel_id"
         tools:replace="android:value" />
+      <!-- Without this Firebase draws the launcher icon, whose symbol is about 15 of 24 dp and
+           whose square fills the alpha that stock Android paints. -->
+      <meta-data
+        android:name="com.google.firebase.messaging.default_notification_icon"
+        android:resource="@drawable/ic_notification" />
+      <!-- tools:replace because react-native-firebase declares this same entry as @color/white, and
+           two values for one entry fail the manifest merge. This one tints the shade's circle. -->
+      <meta-data
+        android:name="com.google.firebase.messaging.default_notification_color"
+        android:resource="@color/notification_accent"
+        tools:replace="android:resource" />
       <!-- An empty taskAffinity leaves the app's task with no affinity for another app's activity to
            match, so none is placed in it by affinity (OWASP MASTG, task hijacking). singleTask
            still finds the running instance by its component, so a lightning: link or a tapped
