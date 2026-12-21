@@ -45,8 +45,13 @@ export function sparkNoticeAvailable(): boolean {
 
 // --- Wording -----------------------------------------------------------------------------------------
 
-// The two notices, in the order the gateway reads them by position.
-export const WATCH_EVENTS = ['sparkReceived', 'tokenReceived'] as const
+// The three notices, in the order the gateway reads them by position: bitcoin with an amount the watcher
+// verified, bitcoin without one, and a token. The gateway picks the second whenever the amount was not
+// proven, so a phone always has a wording for what arrived.
+export const WATCH_EVENTS = ['sparkReceived', 'sparkReceivedPlain', 'tokenReceived'] as const
+
+type WatchEvent = (typeof WATCH_EVENTS)[number]
+type Side = 'Title' | 'Body'
 
 const AMOUNT = '{amount}'
 const TOKEN = '{token}'
@@ -54,22 +59,26 @@ const FALLBACK_LOCALE = 'en-US'
 
 type Rule = { amount: boolean; token: boolean }
 
-// A body states the amount unless the set is plain, and a title never does. `{token}` belongs only to the
-// token notice, and a plain set names no token either, since a decoy wallet never received it.
-function ruleFor(event: (typeof WATCH_EVENTS)[number], part: 'Title' | 'Body', plain: boolean): Rule {
+// A body states the amount unless the set is plain or the notice is the unproven one, and a title never
+// does. `{token}` belongs only to the token notice, and a plain set names no token either, since a decoy
+// wallet never received it.
+function ruleFor(event: WatchEvent, side: Side, plain: boolean): Rule {
   return {
-    amount: part === 'Body' && !plain,
+    amount: side === 'Body' && !plain && event !== 'sparkReceivedPlain',
     token: event === 'tokenReceived' && !plain,
   }
 }
 
-function keyFor(event: (typeof WATCH_EVENTS)[number], part: 'Title' | 'Body', plain: boolean): string {
-  const key = `push.${event}${part}`
-  if (!plain) {
+function keyFor(event: WatchEvent, side: Side, plain: boolean): string {
+  // The unproven notice is the bitcoin notice's plain twin in every set.
+  const unproven = event === 'sparkReceivedPlain'
+  const base = unproven ? 'sparkReceived' : event
+  const key = `push.${base}${side}`
+  if (!plain && !unproven) {
     return key
   }
-  // The bitcoin title has no marker to drop, so its plain set reuses it.
-  return event === 'sparkReceived' && part === 'Title' ? key : `${key}Plain`
+  // The bitcoin title has no marker to drop, so its plain twin reuses it.
+  return base === 'sparkReceived' && side === 'Title' ? key : `${key}Plain`
 }
 
 function obeys(text: string, rule: Rule): boolean {
@@ -77,8 +86,8 @@ function obeys(text: string, rule: Rule): boolean {
 }
 
 /**
- * The wording of both notices, rendered now because the gateway sends them while the app is closed. A part
- * that breaks its rule falls back to English, and null when even English breaks one. While a decoy PIN
+ * The wording of the three notices, rendered now because the gateway sends them while the app is closed. A
+ * part that breaks its rule falls back to English, and null when even English breaks one. While a decoy PIN
  * exists (`plain`), no part states an amount or names a token.
  */
 export function sparkWatchTemplates(
@@ -86,9 +95,9 @@ export function sparkWatchTemplates(
   render: TemplateRenderer,
   plain: boolean,
 ): { titles: string; bodies: string } | null {
-  const part = (event: (typeof WATCH_EVENTS)[number], which: 'Title' | 'Body'): string | null => {
-    const rule = ruleFor(event, which, plain)
-    const key = keyFor(event, which, plain)
+  const part = (event: WatchEvent, side: Side): string | null => {
+    const rule = ruleFor(event, side, plain)
+    const key = keyFor(event, side, plain)
     const rendered = render(key, locale)
     if (obeys(rendered, rule)) {
       return rendered

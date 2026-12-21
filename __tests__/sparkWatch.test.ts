@@ -114,39 +114,70 @@ describe('the statements', () => {
   })
 })
 
+// D2: three parts in the order the gateway reads them, bitcoin with a proven amount, bitcoin without one,
+// and a token (I13).
 describe('the wording', () => {
   const parts = (joined: string) => joined.split(TEMPLATE_SEPARATOR)
+  // The markers each part may carry, as the gateway's wordingProblem allows them, and none in a plain set.
+  const MARKER = /\{[^{}\s]*\}/g
+  const ALLOWED = [['{amount}'], [], ['{amount}', '{token}']]
+  const markersOf = (part: string) => part.match(MARKER) ?? []
 
-  test('both bodies state the amount, and only the token pair names the token', () => {
+  test('a proven bitcoin amount and a token state the amount, the unproven notice states nothing', () => {
     const text = sparkWatchTemplates('en-US', render, false)!
-    const [btcTitle, tokenTitle] = parts(text.titles)
-    const [btcBody, tokenBody] = parts(text.bodies)
+    const [btcTitle, unprovenTitle, tokenTitle] = parts(text.titles)
+    const [btcBody, unprovenBody, tokenBody] = parts(text.bodies)
     expect(btcBody).toContain('{amount}')
     expect(tokenBody).toContain('{amount}')
+    expect(markersOf(unprovenTitle + unprovenBody)).toEqual([])
+    expect(unprovenBody).toBe(i18n.t('push.sparkReceivedBodyPlain', { lng: 'en-US' }))
     expect(tokenTitle + tokenBody).toContain('{token}')
     expect(btcTitle + btcBody).not.toContain('{token}')
-    expect(btcTitle + tokenTitle).not.toContain('{amount}')
+    expect(btcTitle + unprovenTitle + tokenTitle).not.toContain('{amount}')
   })
 
-  test('the plain set, while a decoy PIN exists, states no amount and names no token', () => {
+  test('the plain set, while a decoy PIN exists, carries no marker in any of the three parts', () => {
     const text = sparkWatchTemplates('pt-BR', render, true)!
-    expect(text.titles + text.bodies).not.toMatch(/\{amount\}|\{token\}/)
-    expect(parts(text.bodies)).toEqual(['Abra a Voltz para ver.', 'Abra a Voltz para ver.'])
+    expect(markersOf(text.titles + text.bodies)).toEqual([])
+    expect(parts(text.bodies)).toEqual(['Abra a Voltz para ver.', 'Abra a Voltz para ver.', 'Abra a Voltz para ver.'])
+    expect(parts(text.titles)).toEqual(['Chegou dinheiro pela Spark', 'Chegou dinheiro pela Spark', 'Chegou dinheiro pela Spark'])
   })
 
-  test('every locale words both sets, two parts each, within the gateway limits', () => {
+  test('every locale words both sets in three parts that the gateway accepts', () => {
     for (const { code } of LANGUAGES) {
       for (const plain of [false, true]) {
         const text = sparkWatchTemplates(code, render, plain)
         expect([code, plain, text === null]).toEqual([code, plain, false])
-        for (const part of [...parts(text!.titles), ...parts(text!.bodies)]) {
+        const titles = parts(text!.titles)
+        const bodies = parts(text!.bodies)
+        expect([code, plain, titles.length, bodies.length]).toEqual([code, plain, 3, 3])
+        for (const [i, part] of [...titles, ...bodies].entries()) {
           expect(part.length).toBeGreaterThan(0)
           expect(part.length).toBeLessThanOrEqual(120)
           expect(part).not.toContain('\n')
+          const allowed = plain ? [] : ALLOWED[i % 3]
+          for (const marker of markersOf(part)) {
+            expect([code, plain, i, allowed.includes(marker)]).toEqual([code, plain, i, true])
+          }
         }
-        expect(parts(text!.titles)).toHaveLength(2)
       }
     }
+  })
+
+  test('an unproven body that gained an amount falls back to English, in either set', () => {
+    const broken = (key: string, lng: string) =>
+      lng === 'xx' && key === 'push.sparkReceivedBodyPlain' ? 'Mais {amount} sats' : render(key, 'en-US')
+    const english = i18n.t('push.sparkReceivedBodyPlain', { lng: 'en-US' })
+    expect(parts(sparkWatchTemplates('xx', broken, false)!.bodies)[1]).toBe(english)
+    expect(parts(sparkWatchTemplates('xx', broken, true)!.bodies)).toEqual([english, english, english])
+  })
+
+  test('a bitcoin body that names a token falls back to English for that part', () => {
+    const broken = (key: string, lng: string) =>
+      lng === 'xx' && key === 'push.sparkReceivedBody' ? '{amount} {token} arrived' : render(key, 'en-US')
+    expect(parts(sparkWatchTemplates('xx', broken, false)!.bodies)[0]).toBe(
+      i18n.t('push.sparkReceivedBody', { lng: 'en-US' }),
+    )
   })
 
   test('a translation that lost its amount falls back to English for that part', () => {

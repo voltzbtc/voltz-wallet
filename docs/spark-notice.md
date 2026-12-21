@@ -41,11 +41,14 @@ voltz-spark-watch:v1\nwatch\n{domain}\n{pubkey}\n{reader}\n{platform}\n{token}\n
 voltz-spark-watch:v1\nforget\n{domain}\n{pubkey}\n{timestamp}
 ```
 
-- **Wording.** Two events, `sparkReceived` and `tokenReceived`, packed with U+001F as the Lightning
-  notices are. Both bodies carry `{amount}`, only the token pair carries `{token}`, and titles never
-  carry an amount. While a decoy PIN exists the plain twins go instead, with no amount and no token
-  name, since a lock screen is read by whoever holds the phone. A translation that breaks a rule falls
-  back to English for that part.
+- **Wording.** Three parts, packed with U+001F as the Lightning notices are, in the order the gateway
+  reads them: `sparkReceived` (bitcoin whose amount the watcher proved), `sparkReceivedPlain` (bitcoin
+  whose amount it could not prove) and `tokenReceived`. The first and last bodies carry `{amount}`, only
+  the token part carries `{token}`, the second carries no marker at all, and titles never carry an
+  amount. So every arrival finds a wording on every phone, and the gateway refuses with 400 a part that
+  breaks these rules. While a decoy PIN exists the plain twins go in all three parts, with no marker
+  anywhere, since a lock screen is read by whoever holds the phone. A translation that breaks a rule
+  falls back to English for that part.
 - **When.** Registration rides on `ensurePushRegistered`, after the device registration, so a new
   token, a locale change and a decoy PIN reach the gateway the way the Lightning notices do. It runs
   only for a wallet whose read shows the Voltz reader. A wallet naming none or another reader is never
@@ -83,4 +86,6 @@ wallet whose data it erases.
   `__tests__/sparkWatch.test.ts`, `__tests__/sparkNoticeRow.test.tsx`.
 - I8. Another reader is never overwritten or removed. `__tests__/sparkReader.test.ts`.
 - I10. A data deletion removes the Voltz reader first. `__tests__/deletion.test.ts`,
+  `__tests__/sparkWatch.test.ts`.
+- I13. The three parts keep the gateway's rules in every locale, and a decoy set carries no marker.
   `__tests__/sparkWatch.test.ts`.
