@@ -78,6 +78,12 @@ function drawAmount(asset: SparkConvertAsset, amount: string): string {
 
 const isBtc = (a: SparkConvertAsset): boolean => a.id === SPARK_BTC.id
 
+// The pending line is two sentences, 14 words in English and 16 in German and Hindi, and it fades in
+// about 2.1 s after the overlay opens. At a slow 150 words a minute that is 6.4 s of reading, past the
+// 7 s every other overlay with a line closes at, so this one stays 10 s, which leaves 7.9 s, about 19
+// words. A tap closes it sooner.
+const PENDING_HOLD_MS = 10_000
+
 // The display currency plus every peg, since a pegged token is priced by crossing its peg into it.
 function rateCoins(currency: string): string[] {
   const pegs = KNOWN_TOKENS.map(token => token.fiatId).filter((f): f is string => f !== undefined)
@@ -118,6 +124,11 @@ export function ConvertSpark(): React.JSX.Element {
   const [picking, setPicking] = useState<Side | null>(null)
   const [editing, setEditing] = useState<Side | null>(null)
   const [limits, setLimits] = useState<SparkConvertLimits | null>(null)
+  // The limits as the quote's failure reads them, with the pair they belong to, since a failure can
+  // land before a new pair's limits do.
+  const pairLimits = useRef<{ from: string; to: string; limits: SparkConvertLimits | null } | null>(null)
+  // The error on screen is a refused quote for an amount under the minimum, which no Convert follows.
+  const [belowMin, setBelowMin] = useState(false)
   // Bumped on each edit, so a slower in-flight quote can check it and drop its stale result.
   const quoteRun = useRef(0)
   const sidesChosen = useRef(false)
@@ -212,7 +223,12 @@ export function ConvertSpark(): React.JSX.Element {
   useEffect(() => {
     let active = true
     sparkConversionLimits(tokenIdOf(from), tokenIdOf(to))
-      .then(l => active && setLimits(l))
+      .then(l => {
+        if (active) {
+          pairLimits.current = { from: from.id, to: to.id, limits: l }
+          setLimits(l)
+        }
+      })
       .catch(() => active && setLimits(null))
     return () => {
       active = false
@@ -250,6 +266,7 @@ export function ConvertSpark(): React.JSX.Element {
     setReviewing(false)
     setResult(null)
     setError(null)
+    setBelowMin(false)
     setQuote(prev => {
       if (prev) {
         sparkDiscardConvertQuote(prev.handle)
@@ -311,6 +328,7 @@ export function ConvertSpark(): React.JSX.Element {
         if (clearError) {
           setError(null)
         }
+        setBelowMin(false)
         setQuote(prev => {
           if (prev && prev.handle !== q.handle) {
             sparkDiscardConvertQuote(prev.handle)
@@ -320,8 +338,23 @@ export function ConvertSpark(): React.JSX.Element {
       } catch (cause) {
         if (run === quoteRun.current) {
           setQuote(null)
-          const code = classifyWalletError(cause)
-          setError(code === 'unknown' ? t('convert.reviewFailed') : t(`errors.${code}`))
+          // An amount under the least the range line offers is said as such, with that figure, whatever
+          // the refusal's wording. The spend of a typed receive is its estimate at the rate.
+          const read = pairLimits.current
+          const least =
+            read && read.from === from.id && read.to === to.id
+              ? leastSpend(from, read.limits?.minFromBaseUnits)
+              : undefined
+          const spend = edited === 'send' ? editedBase : estimateSparkConvert(to, from, editedBase, rates)
+          if (least !== undefined && least > 0 && spend !== null && spend > 0 && spend < least) {
+            const min = rangeBounds(least, Number.MAX_SAFE_INTEGER, from.decimals).min
+            setError(t('convert.belowMinimum', { min: withUnit(drawAmount(from, min), from.ticker) }))
+            setBelowMin(true)
+          } else {
+            const code = classifyWalletError(cause)
+            setError(code === 'unknown' ? t('convert.reviewFailed') : t(`errors.${code}`))
+            setBelowMin(false)
+          }
         }
       } finally {
         if (run === quoteRun.current) {
@@ -635,8 +668,11 @@ export function ConvertSpark(): React.JSX.Element {
         label={t(result === 'pending' ? 'convert.onTheWay' : 'convert.done')}
         // A conversion with no end yet is not called converted. Unlike a send, no record follows it to
         // tell its end (sparkConfirmConvertLeg reads the status and keeps nothing), so the line points at
-        // the balance.
+        // the balance. The minute is the SDK's own wait for the order (DEFAULT_CONVERSION_TIMEOUT_SECS, 60 at
+        // 0.32.0). The line promises no return of the amount: a refund is the provider's act, and the SDK
+        // has an end for an order with no refund (Failed or Expired, left RefundNeeded).
         pending={result === 'pending' ? t('convert.pendingLine') : undefined}
+        holdMs={result === 'pending' ? PENDING_HOLD_MS : undefined}
         onDone={finish}
       />
     )
@@ -797,7 +833,7 @@ export function ConvertSpark(): React.JSX.Element {
 
       <View style={styles.action}>
         <ErrorBox message={error} />
-        {result === null && (
+        {result === null && !belowMin && (
           <GradientButton
             label={t('convert.action')}
             onPress={review}

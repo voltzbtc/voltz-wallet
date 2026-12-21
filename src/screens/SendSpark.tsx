@@ -2695,6 +2695,9 @@ function PlainReview({
   const fees = onchainTier ? onchainTier.totalSat : quote.fee
   const total = sendTotal(quote, onchainSpeed)
   const receives = sendReceives(quote, onchainSpeed)
+  // A send funded by a conversion waits for the provider first, up to a minute at SDK 0.32.0
+  // (DEFAULT_CONVERSION_TIMEOUT_SECS), so the row that would call it instant is left out.
+  const arrivalShown = !(conversion && instant)
   // A token's figures that follow from the amount are drawn from the SDK's exact one when it gave
   // it, since a double drops digits past about 15. Its fee is small enough to add as a number.
   const exactBase = token ? quote.amountBase : undefined
@@ -2811,15 +2814,17 @@ function PlainReview({
             </Txt>
           </FigureRow>
         )}
-        <FigureRow
-          label={t('send.arrival')}
-          labelRole="caption"
-          align="baseline"
-          style={[styles.drowPad, (onchainTier || receives !== undefined) && styles.drowBorder]}>
-          <Txt role="caption" tone={instant ? 'success' : 'default'} tabular>
-            {etaLabel}
-          </Txt>
-        </FigureRow>
+        {arrivalShown && (
+          <FigureRow
+            label={t('send.arrival')}
+            labelRole="caption"
+            align="baseline"
+            style={[styles.drowPad, (onchainTier || receives !== undefined) && styles.drowBorder]}>
+            <Txt role="caption" tone={instant ? 'success' : 'default'} tabular>
+              {etaLabel}
+            </Txt>
+          </FigureRow>
+        )}
         {onchainTier ? (
           <>
             {/* Voltz adds nothing on top, since a spread would characterize intermediation. */}
@@ -2859,7 +2864,7 @@ function PlainReview({
             label={t('send.fee')}
             labelRole="caption"
             align="baseline"
-            style={[styles.drowPad, styles.drowBorder]}>
+            style={[styles.drowPad, (arrivalShown || receives !== undefined) && styles.drowBorder]}>
             <Figure role="caption" tabular>
               {feeText}
             </Figure>

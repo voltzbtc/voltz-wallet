@@ -37,7 +37,7 @@ import {
 } from '../wallet/sparkConvert'
 import { loadCatalog } from '../wallet/tokenPrefs'
 import { withUnit, formatSats, formatBtcTrim, parseAmountSat, parseConvertAmount } from '../wallet/amount'
-import { bip21Address, buildBip21 } from '../wallet/bip21'
+import { bip21Address, buildBip21, type Bip21Parts } from '../wallet/bip21'
 import { satsToFiat, formatFiat, localizeAmount, type FiatCurrency } from '../wallet/fiat'
 import { resolveDefaultFiat } from '../wallet/deviceLocale'
 import { resolveDisplayCurrency } from '../wallet/fiatDisplay'
@@ -57,6 +57,7 @@ import { useAccent, useDollarMode } from '../wallet/dollarMode'
 import { Screen } from '../components/Screen'
 import { Sheet } from '../components/Sheet'
 import { Card } from '../components/Card'
+import { Notice } from '../components/Notice'
 import { Regroup } from '../components/Regroup'
 import { Row } from '../components/Row'
 import { Txt } from '../components/Txt'
@@ -93,6 +94,15 @@ let alertsDeferred = false
 
 const isCrossChainCoin = (key: string): key is CrossChainCoin =>
   (CROSS_CHAIN_COINS as string[]).includes(key)
+
+// A code and whether it carries the wallet's fixed Spark address, settled where the code is built so the
+// public-address notice can never drift from what the QR encodes.
+type ReceiveCode = { value: string; carriesSpark: boolean }
+
+// buildBip21 writes spark= only for a non-empty address, so the flag reads the very parts the URI is built from.
+function unifiedCode(parts: Bip21Parts): ReceiveCode {
+  return { value: buildBip21(parts), carriesSpark: Boolean(parts.spark) }
+}
 
 // A sheet dismissed or refused by the system has nothing to say to the person, who stays on the screen.
 function share(message: string): void {
@@ -215,7 +225,8 @@ export function ReceiveSpark({
   const uiRail: UiRail = tokenIdOf(asset) === undefined ? pickedRail : 'spark'
   const [picking, setPicking] = useState(false)
   const [optionsOpen, setOptionsOpen] = useState(false)
-  const [destination, setDestination] = useState<string | null>(null)
+  const [code, setCode] = useState<ReceiveCode | null>(null)
+  const destination = code?.value ?? null
   const [failed, setFailed] = useState(false)
   const [lnAddr, setLnAddr] = useState<SparkLnAddress | null>(null)
   const [lnLoaded, setLnLoaded] = useState(false)
@@ -242,7 +253,7 @@ export function ReceiveSpark({
   // Decided when the sheet opens: dollars for a dollar wallet whose rate is in. A rate landing later
   // waits for the next opening, or the sheet's fiat unit would change under what is being typed.
   const [sheetInDollars, setSheetInDollars] = useState(false)
-  const cache = useRef(new Map<string, string>()).current
+  const cache = useRef(new Map<string, ReceiveCode>()).current
   // Switching rail or amount overlaps the awaited sparkReceive calls, so only the latest may commit.
   const genSeq = useRef(0)
   // The request whose on-chain code is on screen, null under any other code or none.
@@ -326,17 +337,19 @@ export function ReceiveSpark({
       const key = `${method}|${base ?? ''}|${token ?? ''}`
       const cached = cache.get(key)
       if (cached) {
-        setDestination(cached)
+        setCode(cached)
         setFailed(false)
         return
       }
-      setDestination(null)
+      setCode(null)
       setFailed(false)
       try {
         const quote = await sparkReceive(method, base, undefined, token)
-        cache.set(key, quote.destination)
+        // A Spark invoice with an amount carries the same identity key as the address.
+        const fresh = { value: quote.destination, carriesSpark: method === 'spark' }
+        cache.set(key, fresh)
         if (seq === genSeq.current) {
-          setDestination(quote.destination)
+          setCode(fresh)
         }
       } catch (cause) {
         if (cause instanceof ReceiveHeldByExit) {
@@ -361,15 +374,15 @@ export function ReceiveSpark({
       }
       const seq = ++genSeq.current
       drawn.current = null
-      const draw = (uri: string) => {
+      const draw = (uri: ReceiveCode) => {
         drawn.current = request
-        setDestination(uri)
+        setCode(uri)
         setFailed(false)
       }
       // A code from before a deposit holds an address that may be the one it paid, so it never answers
       // a later request.
       const key = `${request}|${depositMark()}`
-      const keep = (uri: string, onchain: SparkReceiveQuote) => {
+      const keep = (uri: ReceiveCode, onchain: SparkReceiveQuote) => {
         // One that a deposit can already have paid stays on screen and answers nothing later.
         if (!onchain.mayBeUsed) {
           cache.set(key, uri)
@@ -380,7 +393,7 @@ export function ReceiveSpark({
         draw(cached)
         return
       }
-      setDestination(null)
+      setCode(null)
       setFailed(false)
       try {
         if (base === undefined) {
@@ -389,7 +402,7 @@ export function ReceiveSpark({
             sparkReceive('onchain'),
             sparkReceive('spark'),
           ])
-          const uri = buildBip21({ address: onchain.destination, spark: spark.destination })
+          const uri = unifiedCode({ address: onchain.destination, spark: spark.destination })
           keep(uri, onchain)
           if (seq === genSeq.current) {
             setOnchainFeeSat(onchain.feeSat)
@@ -402,7 +415,7 @@ export function ReceiveSpark({
           sparkReceive('lightning', base),
           sparkReceive('spark'),
         ])
-        const uri = buildBip21({
+        const uri = unifiedCode({
           address: onchain.destination,
           amountSat: base,
           lightning: lightning.destination,
@@ -441,7 +454,7 @@ export function ReceiveSpark({
       // late answer, a failure or a code would otherwise stand in for the address.
       genSeq.current += 1
       drawn.current = null
-      setDestination(null)
+      setCode(null)
       setFailed(false)
       return
     }
@@ -734,6 +747,15 @@ export function ReceiveSpark({
     ? t('receive.hintSpark')
     : t('receive.hintSparkToken', { ticker: asset.ticker })
 
+  // The Spark address is the wallet's identity key and never changes, and a Spark invoice with an amount
+  // carries the same key (SparkAddress.identity_public_key, spark-wallet create_spark_invoice at SDK
+  // 0.32.0). Token balances and swaps stay public on Sparkscan with private mode on or off (measured
+  // 01/12/2026 on two test wallets, with one as control), so the warning holds for every asset and
+  // amount, and for any code that carries the address, the Bitcoin tab's spark= included. It follows the
+  // code actually drawn, which the Voltz address and a cross-chain panel replace.
+  const sparkIdentityShown =
+    !crossChainCoin && !failed && !showLnAddress && code !== null && code.carriesSpark
+
   function amountLabel(): string {
     if (tokenBase !== null) {
       return withUnit(localizeAmount(formatBaseUnitsExact(tokenBase, asset.decimals)), asset.ticker)
@@ -844,6 +866,12 @@ export function ReceiveSpark({
           <Txt role="caption" tone="muted" style={styles.hint}>
             {hint}
           </Txt>
+        )}
+
+        {sparkIdentityShown && (
+          <Notice>
+            <Txt role="body">{t('receive.sparkAddressPublic')}</Txt>
+          </Notice>
         )}
 
         {/* The row is a line of text, so its own box falls under the 44pt target. */}

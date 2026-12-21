@@ -1384,6 +1384,8 @@ test('an on-chain fee the SDK only estimated is said to be one', async () => {
   expect(shown).toContain(i18n.t('send.converts'))
   expect(shown).toContain('22 USDB')
   expect(shown).toContain(i18n.t('send.speed'))
+  // On-chain the row names the block time, not an instant arrival, so a conversion leaves it in place.
+  expect(shown).toContain(i18n.t('send.arrival'))
 })
 
 describe('the review shows one fee, and the rail only where it is a choice', () => {
@@ -5496,6 +5498,28 @@ describe('a dollar wallet sending', () => {
 
     expect(sheet(tree).props.unit).toBe('USDB')
     expect(sheet(tree).props.initialDenom).toBeUndefined()
+  })
+
+  // The provider takes up to a minute to deliver before the payment leaves (SDK 0.32.0), so a review that
+  // converts first never says Instant, and keeps every other row.
+  test('a review that converts first has no arrival row, and the rest stay', async () => {
+    const tree = await toReview()
+    const shown = texts(tree)
+
+    expect(shown).not.toContain(i18n.t('send.arrival'))
+    expect(shown).not.toContain(i18n.t('send.etaInstant'))
+    expect(shown).toContain(i18n.t('send.fee'))
+    expect(shown).toContain(i18n.t('send.total'))
+    expect(shown).toContain(i18n.t('send.converts'))
+  })
+
+  test('sats that cover the send keep the arrival row and its Instant', async () => {
+    jest.mocked(sparkGetWalletInfo).mockResolvedValue(wallet(50_000, 0))
+    const tree = await toReview({ handle: 'p', amount: 12_300, fee: 7 })
+    const shown = texts(tree)
+
+    expect(shown).toContain(i18n.t('send.arrival'))
+    expect(shown).toContain(i18n.t('send.etaInstant'))
   })
 
   test('dollars made from sats carry ≈, and what converts is exact', async () => {
