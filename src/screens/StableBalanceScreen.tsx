@@ -184,6 +184,9 @@ export function StableBalanceScreen(): React.JSX.Element {
       <View style={styles.section}>
         <SectionLabel style={styles.label}>{t('stable.how')}</SectionLabel>
         <Txt role="caption">{t('stable.howBody', { ticker: USDB.ticker })}</Txt>
+        {/* Every conversion is an order at Flashnet's Orchestra, which holds the deposit until it delivers
+            or refunds (token_conversion/orchestra.rs at SDK 0.32.0, docs/trust-model.md#conversions). The
+            wait it names is the SDK's DEFAULT_CONVERSION_TIMEOUT_SECS, 60. */}
         <Txt role="caption">{t('stable.custody')}</Txt>
       </View>
 
