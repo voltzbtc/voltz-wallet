@@ -165,6 +165,13 @@ Skips so far:
   native archives match their declared checksums against a negative control, and the lock's
   integrity matches the tarball that was diffed. Its tag commit is unsigned and has no GitHub release,
   which the diff read above stands in for.
+- **0.32.0**, five days after its release (16/12/2026), because it moves token conversions from the Flashnet AMM, which no
+  longer answers, to Orchestra, and no earlier version converts. Against 0.29.0 the package differs in its version, the two native
+  checksums, the pinned `uniffi-bindgen-react-native` commit, the generated bindings, the passkey sources and
+  `scripts/post-ubrn.js`, which runs only when Breez generates the bindings. The passkey sources match the SDK at the tag, and
+  `postinstall.sh` is byte identical. It has the same publisher as 0.29.0, both native archives match their declared checksums
+  against a negative control, the lock's integrity matches the tarball that was diffed, and its tag commit is signed and verified
+  by GitHub. 0.31.0, published two hours earlier, is the same commit.
 - **cross-spawn 7.1.2**, three days after 7.1.0 (28/11/2026), for GHSA-ghv9-86vm-4v8m and the two Windows advisories
   published with it (GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f). It reaches the tree only through Node tooling
   (`@react-native/debugger-shell`, `execa`, `eslint`), nothing that ships in the app. Against 7.0.6 the code differs only in
