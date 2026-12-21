@@ -390,11 +390,13 @@ export function ConvertSpark(): React.JSX.Element {
   const minFromBase = leastSpend(from, limits?.minFromBaseUnits)
   const minField =
     minFromBase !== undefined && minFromBase > 0 ? fromBaseUnits(minFromBase, from.decimals) : null
-  // A balance under the pair's minimum would render the range inverted, so a hint replaces it.
-  const belowMinBalance = minFromBase !== undefined && maxBase > 0 && minFromBase > maxBase
+  // Only a balance under the SDK's own minimum cannot be quoted, so only that one gets the hint. Between it
+  // and the margin leastSpend adds the whole balance may still quote, and the range starts at the balance.
+  const sdkMin = limits?.minFromBaseUnits
+  const belowMinBalance = sdkMin !== undefined && maxBase > 0 && sdkMin > maxBase
   const bounds =
     minFromBase !== undefined && minFromBase > 0 && maxBase > 0 && !belowMinBalance
-      ? rangeBounds(minFromBase, maxBase, from.decimals)
+      ? rangeBounds(Math.min(minFromBase, maxBase), maxBase, from.decimals)
       : null
   const rangeHint =
     minField !== null && maxField !== null

@@ -1407,6 +1407,21 @@ describe('bitcoin in its own units', () => {
     jest.mocked(sparkConversionLimits).mockResolvedValue({})
   })
 
+  // The range starts at the minimum plus a margin, 840 here, but Max may quote down to the SDK's own 800.
+  test.each([
+    ['between the SDK minimum and its margin offers the balance as the range', 820, 'Between 820 and 820\u00a0sats'],
+    ['under the SDK minimum reads below the minimum', 790, i18n.t('convert.belowMinBalance')],
+  ])('a balance %s', async (_what, balanceSat, line) => {
+    jest.mocked(sparkGetWalletInfo).mockResolvedValue({ sync: 'synced', recoverableSat: 0, balanceSat, tokens: [] })
+    jest.mocked(sparkConversionLimits).mockResolvedValue({ minFromBaseUnits: 800 })
+    const tree = await render()
+    await flush()
+    await flush()
+
+    expect(textStrings(tree)).toContain(line)
+    jest.mocked(sparkConversionLimits).mockResolvedValue({})
+  })
+
   // The range is a sentence of amounts, and a cap of one line cut it mid-figure at the largest sizes
   // ("80…" in Turkish), so it wraps between words, and the chips go under it once they no longer fit.
   describe('the range line at every text size', () => {

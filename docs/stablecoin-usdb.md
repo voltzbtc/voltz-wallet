@@ -246,7 +246,9 @@ One side is therefore always bitcoin, and a conversion is one send to the wallet
   fills that rounded-up figure, up to a cent above the real minimum, and Max fills the exact balance.
   From bitcoin the minimum stands 5% over the SDK's (`leastSpend`). Sats have no exact input, so the
   search for a quote that fits steps down in whole cents and can end up to three of them under what was
-  typed, which at a minimum of some eighty cents the provider refuses.
+  typed, which at a minimum of some eighty cents the provider refuses. The line says the balance is below
+  the minimum only under the SDK's own figure, since the whole balance may still quote above it; between
+  the two the range starts and ends at the balance.
 - **A single choice is a fact.** In either mode, a side whose list holds nothing but the asset it
   shows is drawn without a chevron and opens no list, per the design system.
 
