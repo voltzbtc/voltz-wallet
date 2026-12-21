@@ -954,10 +954,51 @@ describe('the notice on the fixed Spark address', () => {
     expect(texts(tree)).not.toContain(notice())
   })
 
-  it('does not show on the Bitcoin code', async () => {
+  // The Bitcoin code folds the Spark address in as spark=, with and without an amount.
+  const bitcoinLegs = (spark: string) => async (method: string) => ({
+    destination: method === 'onchain' ? 'bc1qaddr' : method === 'lightning' ? 'lnbc1inv' : spark,
+    feeSat: 0,
+  })
+  const qr = (tree: ReactTestRenderer.ReactTestRenderer) => tree.root.findAllByType(QRCode)[0].props.value as string
+
+  it('shows on the Bitcoin code, whose QR carries the Spark address, with and without an amount', async () => {
+    jest.mocked(sparkReceive).mockImplementation(bitcoinLegs('spark1fixed'))
     const tree = await render()
     await openRail(tree, i18n.t('receive.optionBitcoin'))
-    expect(texts(tree)).toContain(i18n.t('receive.hintBitcoin'))
+    expect(qr(tree)).toBe('bitcoin:bc1qaddr?spark=spark1fixed')
+    expect(texts(tree)).toContain(notice())
+
+    await enterAmount(tree, 5000)
+    expect(qr(tree)).toContain('spark=spark1fixed')
+    expect(texts(tree).join('')).toContain('spark=spark1fixed')
+    expect(texts(tree)).toContain(notice())
+  })
+
+  it('follows the code, so a Bitcoin code built without the Spark address carries no notice', async () => {
+    jest.mocked(sparkReceive).mockImplementation(bitcoinLegs(''))
+    const tree = await render()
+    await openRail(tree, i18n.t('receive.optionBitcoin'))
+    expect(qr(tree)).toBe('bitcoin:bc1qaddr')
+    expect(texts(tree)).not.toContain(notice())
+
+    await enterAmount(tree, 5000)
+    expect(qr(tree)).not.toContain('spark=')
+    expect(texts(tree)).not.toContain(notice())
+  })
+
+  it('does not show over a Bitcoin code that failed', async () => {
+    const tree = await render()
+    jest.mocked(sparkReceive).mockRejectedValue(new Error('offline'))
+    await openRail(tree, i18n.t('receive.optionBitcoin'))
+    expect(texts(tree)).toContain(i18n.t('receive.failed'))
+    expect(texts(tree)).not.toContain(notice())
+  })
+
+  it('does not show before the Spark code arrives', async () => {
+    const tree = await render()
+    jest.mocked(sparkReceive).mockReturnValue(new Promise(() => {}))
+    await openRail(tree, i18n.t('receive.optionSpark'))
+    expect(tree.root.findAllByType(QRCode)).toHaveLength(0)
     expect(texts(tree)).not.toContain(notice())
   })
 
