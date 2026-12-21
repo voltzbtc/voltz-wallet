@@ -281,7 +281,11 @@
       "provider": "المزوّد",
       "message": "رسالة من المستلم",
       "arrivalEstimate": "المتوقع وصوله",
-      "destinationNetwork": "شبكة الوجهة"
+      "destinationNetwork": "شبكة الوجهة",
+      "refundLink": "الاسترداد",
+      "refundOf": "إرسال مُعاد",
+      "view": "عرض",
+      "refundNotYet": "لم يصل إلى المحفظة بعد"
     },
     "note": {
       "add": "إضافة",
@@ -319,7 +323,8 @@
       "unknownOutgoing": "المبلغ المُرسَل غير معروف",
       "conversionInPayment": "تحويل ضمن هذه الدفعة",
       "shareFailed": "تعذّرت مشاركة الملف. حاول مرة أخرى."
-    }
+    },
+    "refundFromSend": "من إرسال إلى {{chain}}"
   },
   "settings": {
     "language": "اللغة",

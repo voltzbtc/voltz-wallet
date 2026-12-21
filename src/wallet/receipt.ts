@@ -202,8 +202,9 @@ function qrOf(proof: Proof, t: Translate): ReceiptQr | null {
 }
 
 // Whether the payment has a receipt: completed, to or from someone, on a rail this module words. A
-// conversion between the wallet's own assets, the leg a pool sent back and a payment that crossed to
-// or from another chain (whose delivery is the provider's to report) have none.
+// conversion between the wallet's own assets, the leg a pool sent back, the refund of a cross-chain send
+// and a payment that crossed to or from another chain (whose delivery is the provider's to report) have
+// none.
 export function hasReceipt(item: HistoryItem): boolean {
   return receiptFor(item, key => key, { locale: 'en-US', use24Hour: true }) !== null
 }
@@ -212,7 +213,7 @@ export function receiptFor(item: HistoryItem, t: Translate, prefs: DateTimePrefs
   if (item.status !== 'complete' || item.direction === 'converted') {
     return null
   }
-  if (item.poolRefund || item.crossChain || item.crossChainSend || !item.method) {
+  if (item.poolRefund || item.refundOf || item.crossChain || item.crossChainSend || !item.method) {
     return null
   }
   const amount = amountText(item, t)

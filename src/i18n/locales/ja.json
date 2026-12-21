@@ -276,7 +276,11 @@
       "provider": "プロバイダー",
       "message": "受取人からのメッセージ",
       "arrivalEstimate": "到着見込み",
-      "destinationNetwork": "送金先ネットワーク"
+      "destinationNetwork": "送金先ネットワーク",
+      "refundLink": "返金",
+      "refundOf": "返却された送金",
+      "view": "表示",
+      "refundNotYet": "まだウォレットに届いていません"
     },
     "note": {
       "add": "追加",
@@ -309,7 +313,8 @@
       "unknownOutgoing": "送った額は不明",
       "conversionInPayment": "この支払いの中の変換",
       "shareFailed": "ファイルを共有できませんでした。もう一度お試しください。"
-    }
+    },
+    "refundFromSend": "{{chain}} への送金から"
   },
   "settings": {
     "language": "言語",

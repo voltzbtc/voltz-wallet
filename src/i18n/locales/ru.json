@@ -279,7 +279,11 @@
       "provider": "Провайдер",
       "message": "Сообщение от получателя",
       "arrivalEstimate": "Ожидается к зачислению",
-      "destinationNetwork": "Сеть получателя"
+      "destinationNetwork": "Сеть получателя",
+      "refundLink": "Возврат",
+      "refundOf": "Возвращённая отправка",
+      "view": "Открыть",
+      "refundNotYet": "Ещё не в кошельке"
     },
     "note": {
       "add": "Добавить",
@@ -315,7 +319,8 @@
       "unknownOutgoing": "Отправленная сумма неизвестна",
       "conversionInPayment": "Конвертация в рамках этого платежа",
       "shareFailed": "Не удалось поделиться файлом. Попробуйте ещё раз."
-    }
+    },
+    "refundFromSend": "Из отправки в {{chain}}"
   },
   "settings": {
     "language": "Язык",

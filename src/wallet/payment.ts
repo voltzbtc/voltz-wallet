@@ -43,7 +43,15 @@ export type HistoryCrossChainSend = {
   feeAmount?: string
   // Only Orchestra reports the transaction on the destination chain.
   txHash?: string
+  // An Orchestra send the provider refunded. `found` is the refund as a payment of this wallet, and
+  // `absent` a read that answered without it, or no hash to look for. Neither is a read that failed or
+  // has not answered, which says nothing.
+  refund?: { txHash?: string; found?: HistoryLink; absent?: true }
 }
+
+// A payment of the same wallet that a detail opens. `walletId` is the wallet it was read on, so a tap
+// after a switch opens nothing.
+export type HistoryLink = { paymentId: string; walletId: string | null }
 
 // One side of a conversion. `ticker` null is Bitcoin, whose amounts are whole sats; a token's amounts
 // are already in its own unit. What the SDK did not give is absent, never a zero: the fee on a side
@@ -119,6 +127,9 @@ export type HistoryItem = {
   // The payment is the leg the provider sent back. A real receive whose automatic conversion was refunded
   // is not one: `conversion` carries that status from a child leg, and its money stayed in the wallet.
   poolRefund?: true
+  // The payment is the refund of a cross-chain send of this wallet, which names it by its hash. The
+  // provider sends it back as a plain transfer, so nothing on the payment itself says so.
+  refundOf?: { send: HistoryLink; chain: string }
   // Present on a cross-chain send: where the leg past Spark stands, which the send's own status does
   // not say. The Spark side can be final while this is still pending or was refunded.
   delivery?: HistoryConversionStatus

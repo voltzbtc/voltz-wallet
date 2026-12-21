@@ -277,7 +277,11 @@
       "provider": "प्रदाता",
       "message": "प्राप्तकर्ता का संदेश",
       "arrivalEstimate": "अनुमानित प्राप्ति",
-      "destinationNetwork": "गंतव्य नेटवर्क"
+      "destinationNetwork": "गंतव्य नेटवर्क",
+      "refundLink": "रिफ़ंड",
+      "refundOf": "लौटाया गया भुगतान",
+      "view": "देखें",
+      "refundNotYet": "अभी वॉलेट में नहीं आया"
     },
     "note": {
       "add": "जोड़ें",
@@ -311,7 +315,8 @@
       "unknownOutgoing": "भेजी गई राशि अज्ञात",
       "conversionInPayment": "इस भुगतान के भीतर कन्वर्ज़न",
       "shareFailed": "फ़ाइल साझा नहीं हो सकी। फिर से कोशिश करें।"
-    }
+    },
+    "refundFromSend": "{{chain}} पर भेजे गए पैसे से"
   },
   "settings": {
     "language": "भाषा",

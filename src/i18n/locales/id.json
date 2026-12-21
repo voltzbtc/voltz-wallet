@@ -276,7 +276,11 @@
       "provider": "Penyedia",
       "message": "Pesan dari penerima",
       "arrivalEstimate": "Perkiraan tiba",
-      "destinationNetwork": "Jaringan tujuan"
+      "destinationNetwork": "Jaringan tujuan",
+      "refundLink": "Pengembalian",
+      "refundOf": "Pengiriman yang dikembalikan",
+      "view": "Lihat",
+      "refundNotYet": "Belum masuk ke dompet"
     },
     "note": {
       "add": "Tambah",
@@ -309,7 +313,8 @@
       "unknownOutgoing": "Jumlah terkirim tidak diketahui",
       "conversionInPayment": "Konversi dalam pembayaran ini",
       "shareFailed": "File tidak dapat dibagikan. Coba lagi."
-    }
+    },
+    "refundFromSend": "Dari pengiriman ke {{chain}}"
   },
   "settings": {
     "language": "Bahasa",
