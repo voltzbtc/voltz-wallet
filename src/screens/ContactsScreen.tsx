@@ -1,4 +1,5 @@
 import React, { useCallback, useRef, useState } from 'react'
+import Clipboard from '@react-native-clipboard/clipboard'
 import { FlatList, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useTranslation } from 'react-i18next'
@@ -14,10 +15,20 @@ import {
   sparkSyncState,
   sparkUpdateContact,
   sparkDeleteContact,
+  sparkNotesWalletId,
+  sparkReadSparkAddress,
   type BalanceSync,
   type SparkContact,
 } from '../wallet/spark'
 import { contactKey } from '../wallet/history'
+import {
+  contactRecordsEra,
+  forgetContactRecord,
+  readContactRecords,
+  setContactSparkAddress,
+  sparkAddressIn,
+  type ContactRecords,
+} from '../wallet/contactRecords'
 import {
   contactAddressOf,
   couldBeWholeAddress,
@@ -53,6 +64,19 @@ type ListState =
   | { status: 'ready'; contacts: SparkContact[]; sync: BalanceSync }
   | { status: 'failed' }
 
+// The device's own records of the contacts, read beside the list. Only `ready` lets the Spark field show
+// or be written: a read that failed or named no wallet is not an empty record, so the field stays away
+// rather than show a contact as having no Spark address, and a save never writes over what it could not
+// read.
+type RecordsState =
+  | { status: 'loading' }
+  | { status: 'ready'; walletId: string; era: number; records: ContactRecords }
+  | { status: 'failed' }
+
+// The read of the Spark field's text, kept with the text it answered, so an answer for older text is
+// never taken for the text on screen.
+type SparkCheck = { text: string; read: 'pending' | 'ok' | 'wrong' | 'unread'; address?: string }
+
 // Why a contact's address is not saved. A BIP-353 name is refused in the words Send uses, and none
 // says the name is not there, since its DNS proof may have met a network that is down.
 const CHECK_KEY: Record<Exclude<AddressCheck, 'ok'>, string> = {
@@ -74,11 +98,16 @@ export function ContactsScreen(): React.JSX.Element {
 
   const insets = useSafeAreaInsets()
   const [list, setList] = useState<ListState>({ status: 'loading' })
+  const [records, setRecords] = useState<RecordsState>({ status: 'loading' })
   // Null closes the sheet, a contact edits it, and 'new' adds one.
   const [editing, setEditing] = useState<SparkContact | 'new' | null>(null)
   const [name, setName] = useState('')
   const [address, setAddress] = useState('')
   const [addressFocused, setAddressFocused] = useState(false)
+  const [sparkText, setSparkText] = useState('')
+  const [sparkCheck, setSparkCheck] = useState<SparkCheck>({ text: '', read: 'ok' })
+  const [sparkFocused, setSparkFocused] = useState(false)
+  const sparkTurn = useRef(0)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [asking, setAsking] = useState<ConfirmRequest | null>(null)
@@ -95,6 +124,18 @@ export function ContactsScreen(): React.JSX.Element {
     const mine = ++latest.current
     // Taken before the read it qualifies, as a balance read does.
     const sync = sparkSyncState()
+    sparkNotesWalletId()
+      .then(async walletId => {
+        if (walletId === null) {
+          throw new Error('no wallet whose records may be read')
+        }
+        const era = contactRecordsEra(walletId)
+        return { status: 'ready' as const, walletId, era, records: await readContactRecords(walletId) }
+      })
+      .then(
+        read => mine === latest.current && setRecords(read),
+        () => mine === latest.current && setRecords(held => (background && held.status === 'ready' ? held : { status: 'failed' })),
+      )
     sparkListContacts().then(
       contacts => {
         if (mine === latest.current) {
@@ -155,6 +196,7 @@ export function ContactsScreen(): React.JSX.Element {
     setName('')
     setAddress('')
     setAddressFocused(false)
+    putSpark('', null)
   }
 
   function openEdit(c: SparkContact) {
@@ -163,6 +205,44 @@ export function ContactsScreen(): React.JSX.Element {
     setName(c.name)
     setAddress(c.address)
     setAddressFocused(false)
+    const kept = storedSpark(c)
+    putSpark(kept, kept)
+  }
+
+  // What the device keeps as the contact's Spark address, empty for none.
+  function storedSpark(c: SparkContact | 'new'): string {
+    return c !== 'new' && records.status === 'ready' ? (sparkAddressIn(records.records, c.id) ?? '') : ''
+  }
+
+  // Sets the field and reads it. `known` is a value already admitted, which needs no read.
+  function putSpark(text: string, known: string | null) {
+    const mine = ++sparkTurn.current
+    setSparkText(text)
+    const trimmed = text.trim()
+    if (trimmed.length === 0 || known !== null) {
+      setSparkCheck({ text, read: 'ok', address: trimmed || undefined })
+      return
+    }
+    setSparkCheck({ text, read: 'pending' })
+    sparkReadSparkAddress(trimmed).then(
+      answer => {
+        if (mine === sparkTurn.current) {
+          setSparkCheck(
+            answer.status === 'ok' ? { text, read: 'ok', address: answer.address } : { text, read: answer.status },
+          )
+        }
+      },
+      () => mine === sparkTurn.current && setSparkCheck({ text, read: 'unread' }),
+    )
+  }
+
+  // A paste reaches the field through here, since pasting into a controlled field fires no change.
+  async function pasteSpark() {
+    const text = (await Clipboard.getString()).trim()
+    // An empty read is what iOS answers while asking about the paste, and is nothing to do.
+    if (text.length > 0) {
+      putSpark(text, null)
+    }
   }
 
   function tapContact(c: SparkContact) {
@@ -187,10 +267,20 @@ export function ContactsScreen(): React.JSX.Element {
   const addressValid = isLightningAddress(savedAddr)
   // A contact that exists offers Save only once the name or address differs from what it holds, compared
   // as a save would write them; a new one has nothing to differ from.
+  // The Spark field only exists over records that were read, so a save never writes over records it
+  // could not read.
+  const sparkShown = records.status === 'ready'
+  const sparkCurrent = sparkCheck.text === sparkText ? sparkCheck : { text: sparkText, read: 'pending' as const }
+  // What a save would keep, or null while the text is not an admitted address.
+  const sparkSaved = sparkText.trim().length === 0 ? '' : sparkCurrent.read === 'ok' ? (sparkCurrent.address ?? null) : null
+  const sparkChanged = sparkShown && editing !== null && sparkSaved !== storedSpark(editing)
   const changed =
     editing === 'new' ||
-    (editing !== null && (trimmedName !== editing.name.trim() || savedAddr !== contactAddressOf(editing.address)))
-  const valid = trimmedName.length > 0 && addressValid && changed
+    (editing !== null &&
+      (trimmedName !== editing.name.trim() || savedAddr !== contactAddressOf(editing.address) || sparkChanged))
+  const valid = trimmedName.length > 0 && addressValid && changed && (!sparkShown || sparkSaved !== null)
+  // Judged as the address is, once the field is left, and at once for a paste, which arrives whole.
+  const sparkWrong = sparkCurrent.read === 'wrong' && !sparkFocused
   // An address under the keyboard is unfinished rather than wrong, so it is judged once the field is
   // left or once the text is as long as a whole address gets.
   const addressWrong =
@@ -223,10 +313,23 @@ export function ContactsScreen(): React.JSX.Element {
           return
         }
       }
+      let saved: SparkContact
       if (editing === 'new') {
-        await sparkAddContact(trimmedName, savedAddr)
+        saved = await sparkAddContact(trimmedName, savedAddr)
       } else {
         await sparkUpdateContact(editing.id, trimmedName, savedAddr)
+        saved = { ...editing, name: trimmedName, address: savedAddr }
+      }
+      if (sparkShown && sparkSaved !== null && sparkSaved !== storedSpark(editing)) {
+        try {
+          await setContactSparkAddress(records.walletId, saved.id, sparkSaved || null, records.era)
+        } catch (err) {
+          // The contact itself is saved, so a second tap edits it rather than adding it again.
+          if (mine === saveTurn.current) {
+            setEditing(saved)
+          }
+          throw err
+        }
       }
       if (mine === saveTurn.current) {
         setEditing(null)
@@ -266,6 +369,11 @@ export function ContactsScreen(): React.JSX.Element {
     setError(null)
     try {
       await sparkDeleteContact(editing.id)
+      if (records.status === 'ready') {
+        // The contact is gone either way, and an entry left by a write that failed is keyed by an id the
+        // SDK never hands out again, so it reaches no one.
+        await forgetContactRecord(records.walletId, editing.id, records.era).catch(() => undefined)
+      }
       setEditing(null)
       reload()
     } catch {
@@ -377,6 +485,33 @@ export function ContactsScreen(): React.JSX.Element {
               hint={t('contacts.addressHint')}
               error={addressWrong ? t('contacts.invalidAddress') : undefined}
             />
+            {sparkShown && (
+              <Field
+                label={t('contacts.sparkLabel')}
+                value={sparkText}
+                onChangeText={text => putSpark(text, null)}
+                onFocus={() => setSparkFocused(true)}
+                onBlur={() => setSparkFocused(false)}
+                editable={!busy}
+                autoCapitalize="none"
+                autoCorrect={false}
+                placeholder={t('contacts.sparkPlaceholder')}
+                accessibilityLabel={t('contacts.sparkLabel')}
+                hint={t('contacts.sparkHint')}
+                error={sparkWrong ? t('contacts.sparkInvalid') : undefined}
+                trailing={
+                  sparkText.length > 0 ? (
+                    <Touch onPress={() => putSpark('', null)} feedback="link" size={18} hitSlop={space.lg} label={t('send.clear')}>
+                      <TabIcon name="close" color={colors.textSecondary} size={18} />
+                    </Touch>
+                  ) : (
+                    <Touch onPress={pasteSpark} feedback="link" size={18} hitSlop={space.lg} label={t('send.paste')}>
+                      <TabIcon name="paste" color={colors.textSecondary} size={18} />
+                    </Touch>
+                  )
+                }
+              />
+            )}
             <ErrorBox message={error} />
             <GradientButton
               label={t('contacts.save')}

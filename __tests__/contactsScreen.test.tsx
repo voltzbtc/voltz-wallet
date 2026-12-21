@@ -1,4 +1,6 @@
 import React from 'react'
+import Clipboard from '@react-native-clipboard/clipboard'
+import RNFS from 'react-native-fs'
 import ReactTestRenderer from 'react-test-renderer'
 import { FlatList, ScrollView, StyleSheet, Text, TextInput } from 'react-native'
 import i18n from '../src/i18n'
@@ -11,10 +13,13 @@ import {
   sparkSubscribeToPayments,
   sparkSyncState,
   sparkUpdateContact,
+  sparkNotesWalletId,
+  sparkReadSparkAddress,
   type BalanceSync,
   type SparkContact,
   type SparkDestinationKind,
 } from '../src/wallet/spark'
+import { readContactRecords, setContactSparkAddress, sparkAddressIn } from '../src/wallet/contactRecords'
 import { AddRow } from '../src/components/AddRow'
 import { EmptyState } from '../src/components/EmptyState'
 import { GradientButton } from '../src/components/GradientButton'
@@ -42,6 +47,8 @@ jest.mock('../src/wallet/spark', () => ({
   sparkSubscribeToPayments: jest.fn(),
   sparkSyncState: jest.fn(),
   sparkSyncWaitLeftMs: () => 0,
+  sparkNotesWalletId: jest.fn(async () => 'w1'),
+  sparkReadSparkAddress: jest.fn(),
   onSparkConnected: (cb: () => void) => {
     mockConnected.add(cb)
     cb()
@@ -341,13 +348,13 @@ describe('the sheet scrolls what it holds', () => {
     ['an edited one', 'Alice', ['contacts.save', 'contacts.remove']],
   ]
 
-  test.each(open)('with %s, both fields and every button are inside one scroll', async (_name, label, buttons) => {
+  test.each(open)('with %s, every field and every button are inside one scroll', async (_name, label, buttons) => {
     const tree = await render()
     await pressBtn(tree, label)
     const sheet = tree.root.findByType(Sheet)
     const scroll = sheet.findByType(ScrollView)
-    expect(sheet.findAllByType(TextInput)).toHaveLength(2)
-    expect(scroll.findAllByType(TextInput)).toHaveLength(2)
+    expect(sheet.findAllByType(TextInput)).toHaveLength(3)
+    expect(scroll.findAllByType(TextInput)).toHaveLength(3)
     expect(scroll.findAllByType(GradientButton).map(button => button.props.label)).toEqual(buttons.map(key => i18n.t(key)))
     expect(sheet.findAllByType(GradientButton)).toHaveLength(buttons.length)
     // A button answers the first tap while the keyboard is up, instead of only closing it.
@@ -687,7 +694,7 @@ describe('when the store call fails', () => {
 
     expect(inSheet(tree)).toContain(i18n.t('contacts.saveFailed'))
     expect(tree.root.findByType(Sheet).props.visible).toBe(true)
-    expect(fields(tree)).toEqual(['Bob', 'bob@x.com'])
+    expect(fields(tree)).toEqual(['Bob', 'bob@x.com', ''])
     expect(tree.root.find(n => n.props.label === 'Save' && 'loading' in n.props).props.loading).toBe(false)
   })
 
@@ -701,7 +708,7 @@ describe('when the store call fails', () => {
 
     expect(sparkUpdateContact).toHaveBeenCalledWith('c1', 'Alice B', 'alice@breez.tips')
     expect(inSheet(tree)).toContain(i18n.t('contacts.saveFailed'))
-    expect(fields(tree)).toEqual(['Alice B', 'alice@breez.tips'])
+    expect(fields(tree)).toEqual(['Alice B', 'alice@breez.tips', ''])
   })
 
   test('a failed removal says so in the sheet and keeps it open', async () => {
@@ -952,7 +959,7 @@ describe('an address new to the list is checked before it is saved', () => {
 
     test('the fields hold what is being checked', async () => {
       const tree = await checking()
-      expect(tree.root.findAllByType(TextInput).map(input => input.props.editable)).toEqual([false, false])
+      expect(tree.root.findAllByType(TextInput).map(input => input.props.editable)).toEqual([false, false, false])
     })
 
     test('an answer after the sheet closed saves nothing and says nothing', async () => {
@@ -1127,4 +1134,154 @@ describe('the list follows the wallet', () => {
       expect(texts(tree)).not.toContain(i18n.t('home.notUpdated'))
     },
   )
+})
+
+describe("a contact's Spark address, kept on this device (I3, I4, I5)", () => {
+  const SPARK = 'spark1pgss9qe7ugrhm5qmz8ctjqhwcknq9vtg7zc2k8n4w'
+  const sparkField = (tree: ReactTestRenderer.ReactTestRenderer) =>
+    tree.root.findAllByType(TextInput).find(input => input.props.accessibilityLabel === i18n.t('contacts.sparkLabel'))
+  const saveOffered = (tree: ReactTestRenderer.ReactTestRenderer) =>
+    !tree.root.findAllByType(GradientButton).find(node => node.props.label === i18n.t('contacts.save'))!.props.disabled
+  const stored = async (walletId = 'w1') => sparkAddressIn(await readContactRecords(walletId), 'c1')
+  async function pressLabelled(tree: ReactTestRenderer.ReactTestRenderer, label: string): Promise<void> {
+    const button = tree.root
+      .findByType(Sheet)
+      .findAll(n => typeof n.props.onPress === 'function' && n.props.label === label)[0]
+    await ReactTestRenderer.act(async () => {
+      button.props.onPress()
+    })
+    await settle()
+  }
+  async function paste(tree: ReactTestRenderer.ReactTestRenderer, text: string): Promise<void> {
+    jest.mocked(Clipboard.getString).mockResolvedValueOnce(text)
+    await pressLabelled(tree, i18n.t('send.paste'))
+  }
+
+  beforeEach(() => {
+    ;(RNFS as unknown as { __reset: () => void }).__reset()
+    jest.mocked(sparkNotesWalletId).mockResolvedValue('w1')
+    jest.mocked(sparkReadSparkAddress).mockReset()
+    jest.mocked(sparkUpdateContact).mockResolvedValue(undefined)
+  })
+
+  test('a pasted Spark address is kept for the contact in the wallet it was read from', async () => {
+    jest.mocked(sparkReadSparkAddress).mockResolvedValue({ status: 'ok', address: SPARK })
+    const tree = await render()
+    await pressBtn(tree, 'Alice')
+    expect(saveOffered(tree)).toBe(false)
+
+    await paste(tree, SPARK.toUpperCase())
+    expect(sparkReadSparkAddress).toHaveBeenCalledWith(SPARK.toUpperCase())
+    expect(saveOffered(tree)).toBe(true)
+    await pressBtn(tree, 'Save')
+
+    expect(await stored('w1')).toBe(SPARK)
+    expect(await stored('w2')).toBeNull()
+  })
+
+  test.each(['wrong', 'unread'] as const)('text read as %s is never saved, and only wrong says so', async status => {
+    jest.mocked(sparkReadSparkAddress).mockResolvedValue({ status })
+    const tree = await render()
+    await pressBtn(tree, 'Alice')
+
+    await paste(tree, 'ana@example.com')
+
+    expect(texts(tree)).toEqual(
+      status === 'wrong'
+        ? expect.arrayContaining([i18n.t('contacts.sparkInvalid')])
+        : expect.not.arrayContaining([i18n.t('contacts.sparkInvalid')]),
+    )
+    expect(saveOffered(tree)).toBe(false)
+    await pressBtn(tree, 'Save')
+    expect(sparkUpdateContact).not.toHaveBeenCalled()
+    expect(await stored()).toBeNull()
+  })
+
+  test("a stored address opens in the field, and Save shows only once it differs (I6)", async () => {
+    await setContactSparkAddress('w1', 'c1', SPARK)
+    const tree = await render()
+    await pressBtn(tree, 'Alice')
+    expect(sparkField(tree)!.props.value).toBe(SPARK)
+    expect(saveOffered(tree)).toBe(false)
+
+    await pressLabelled(tree, i18n.t('send.clear'))
+    expect(sparkField(tree)!.props.value).toBe('')
+    expect(saveOffered(tree)).toBe(true)
+
+    jest.mocked(sparkReadSparkAddress).mockResolvedValue({ status: 'ok', address: SPARK })
+    await paste(tree, SPARK)
+    expect(saveOffered(tree)).toBe(false)
+  })
+
+  test("clearing the field and saving drops the kept address", async () => {
+    await setContactSparkAddress('w1', 'c1', SPARK)
+    const tree = await render()
+    await pressBtn(tree, 'Alice')
+    await pressLabelled(tree, i18n.t('send.clear'))
+    await pressBtn(tree, 'Save')
+
+    expect(await stored()).toBeNull()
+  })
+
+  test("another wallet's record never shows (I4)", async () => {
+    await setContactSparkAddress('w2', 'c1', SPARK)
+    const tree = await render()
+    await pressBtn(tree, 'Alice')
+
+    expect(sparkField(tree)!.props.value).toBe('')
+  })
+
+  test('a record that could not be read hides the field and a save writes nothing over it (I5)', async () => {
+    await setContactSparkAddress('w1', 'c1', SPARK)
+    const before = await RNFS.readFile('/mock/Documents/contact-records/w1.json', 'utf8')
+    const real = RNFS.readFile.bind(RNFS)
+    const refused = jest.spyOn(RNFS, 'readFile').mockImplementation((async (at: string, encoding?: string) => {
+      if (at.includes('contact-records')) {
+        throw new Error('EACCES')
+      }
+      return real(at, encoding)
+    }) as never)
+    const tree = await render()
+    await pressBtn(tree, 'Alice')
+    expect(sparkField(tree)).toBeUndefined()
+
+    await type(tree, 0, 'Alicia')
+    await pressBtn(tree, 'Save')
+    expect(sparkUpdateContact).toHaveBeenCalledWith('c1', 'Alicia', 'alice@breez.tips')
+
+    refused.mockRestore()
+    expect(await RNFS.readFile('/mock/Documents/contact-records/w1.json', 'utf8')).toBe(before)
+  })
+
+  test('with no wallet whose records may be read, the field stays away', async () => {
+    jest.mocked(sparkNotesWalletId).mockResolvedValue(null)
+    const tree = await render()
+    await pressBtn(tree, 'Alice')
+
+    expect(sparkField(tree)).toBeUndefined()
+  })
+
+  test('removing the contact removes its record (I4)', async () => {
+    await setContactSparkAddress('w1', 'c1', SPARK)
+    jest.mocked(sparkDeleteContact).mockResolvedValue(undefined)
+    const tree = await render()
+    await pressBtn(tree, 'Alice')
+    await pressBtn(tree, i18n.t('contacts.remove'))
+    await confirmRemoval(tree)
+
+    expect(sparkDeleteContact).toHaveBeenCalledWith('c1')
+    expect(await stored()).toBeNull()
+  })
+
+  test("a new contact's address is kept under the id the SDK gave it", async () => {
+    jest.mocked(sparkReadSparkAddress).mockResolvedValue({ status: 'ok', address: SPARK })
+    const tree = await render()
+    await pressBtn(tree, 'Add contact')
+    await type(tree, 0, 'Bob')
+    await type(tree, 1, 'bob@x.com')
+    await paste(tree, SPARK)
+    await pressBtn(tree, 'Save')
+
+    expect(sparkAddressIn(await readContactRecords('w1'), 'c2')).toBe(SPARK)
+  })
 })
