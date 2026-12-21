@@ -134,6 +134,13 @@ Some refunds still read as a payment in the notice:
   leaves it to that install for that long.
 - One the provider sends more than 24 hours after the deposit, when the SDK has given the order up.
 
+The refund of a cross-chain send is a plain transfer the SDK never stamps, since it writes the refund's hash on
+the send alone, so the app reads the wallet's sends of the 24 hours before the transfer and announces nothing for
+a transfer whose id or token hash is a send's `refundTxHash`. While a cross-chain send is open (Pending,
+RefundNeeded, or Refunded before the hash is known) a bare transfer is held for at most
+`CROSS_CHAIN_REFUND_NAMED_WITHIN_MS`, 11 minutes, because an install that did not start the send reads it on the
+SDK's idle monitor every 10 minutes and the pass after a wake takes up to 30 s more.
+
 Lightning, deposits, HTLC, cross-chain and a transfer whose invoice carries a memo or an amount announce at
 once. The amount is read from the invoice's own bytes (`sparkInvoice.ts`), since the SDK hands only its
 string. Each subscription announces a payment once, however many events arrive.

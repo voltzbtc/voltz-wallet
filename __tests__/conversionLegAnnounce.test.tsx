@@ -6,6 +6,7 @@ import '../src/i18n'
 import { ReceivedOverlayHost } from '../src/components/ReceivedOverlayHost'
 import {
   CONVERSION_INFO_WAIT_MS,
+  CROSS_CHAIN_REFUND_NAMED_WITHIN_MS,
   REFUND_NAMED_WITHIN_MS,
   connectSpark,
   disconnectSpark,
@@ -46,7 +47,12 @@ jest.mock('../src/components/ReceivedOverlay', () => {
 const sdk = (
   jest.requireMock('@breeztech/breez-sdk-spark-react-native') as {
     __sdkInstance: Record<
-      'addEventListener' | 'removeEventListener' | 'getPayment' | 'refundPendingConversions' | 'listFiatRates',
+      | 'addEventListener'
+      | 'removeEventListener'
+      | 'getPayment'
+      | 'refundPendingConversions'
+      | 'listFiatRates'
+      | 'listPayments',
       jest.Mock
     >
   }
@@ -106,6 +112,7 @@ beforeEach(async () => {
     return { payment: bareSats() }
   })
   sdk.refundPendingConversions.mockReset().mockResolvedValue({ refunded: 0, skipped: 0, failed: 0 })
+  sdk.listPayments.mockReset().mockResolvedValue({ payments: [] })
   await disconnectSpark().catch(() => undefined)
   await connectSpark('abandon abandon abandon')
   jest.useFakeTimers()
@@ -457,6 +464,191 @@ describe('a bare receive while a conversion is open', () => {
     expect(updates).toEqual([])
     expect(transferReads()).toBe(reads)
   })
+})
+
+// The provider refunds a cross-chain send as a plain transfer, and the SDK writes the refund's hash on the send
+// alone, so the sends of the wallet are what name it.
+describe('a bare receive while a cross-chain send of this wallet is open', () => {
+  const [PENDING, COMPLETED, FAILED, REFUND_NEEDED, REFUNDED] = [0, 1, 2, 3, 4]
+  const HASH = 'ab'.repeat(32)
+  const AT = 1_000_000n
+  const send = (id: string, status: number, refundTxHash?: string) => ({
+    id,
+    paymentType: PaymentType.Send,
+    status: 0,
+    amount: 30_000n,
+    fees: 0n,
+    timestamp: AT - 60n,
+    details: {
+      tag: 'Spark',
+      inner: { conversionInfo: { tag: 'Orchestra', inner: { chain: 'tron', asset: 'USDT', status, refundTxHash } } },
+    },
+  })
+  const plainSend = (id: string) => ({ ...send(id, COMPLETED), details: { tag: 'Spark', inner: {} } })
+  const many = (count: number, status = COMPLETED) => Array.from({ length: count }, (_, i) => send(`s${i}`, status))
+  const sparkTransfer = () => ({ ...bareSats(), timestamp: AT })
+  const tokenTransfer = () => ({ ...bareToken({ txHash: HASH }), id: `${HASH}:1`, timestamp: AT })
+
+  // The wallet's sends at each moment after the transfer settled, read a page at a time.
+  const sends = (at: (ms: number) => object[]) => {
+    const start = Date.now()
+    sdk.listPayments.mockImplementation(async ({ offset, limit }: { offset: number; limit: number }) => ({
+      payments: at(Date.now() - start).slice(offset, offset + limit),
+    }))
+  }
+  const arrive = async (ms: number, transfer: { id: string } = sparkTransfer()) => {
+    sdk.getPayment.mockImplementation(async ({ paymentId }: { paymentId: string }) => {
+      if (paymentId !== transfer.id) {
+        throw new Error('not found')
+      }
+      return { payment: transfer }
+    })
+    const { updates, off } = await subscribe()
+    await listener.onEvent(succeeded(transfer))
+    await jest.advanceTimersByTimeAsync(ms)
+    return { updates, off }
+  }
+  const WINDOW = CONVERSION_INFO_WAIT_MS + CROSS_CHAIN_REFUND_NAMED_WITHIN_MS
+  const ALL = WINDOW + 60_000
+
+  describe('a transfer a send names as its refund is never announced (X1)', () => {
+    test.each([
+      ['a sats refund, by its id', sparkTransfer, ID],
+      ['a token refund, by its hash', tokenTransfer, HASH],
+      ['a sats refund named with 0x and in upper case', sparkTransfer, `0x${ID.toUpperCase()}`],
+      ['a token refund named with 0x and in upper case', tokenTransfer, `0X${HASH.toUpperCase()}`],
+    ])('%s', async (_, transfer, refundTxHash) => {
+      sends(() => [plainSend('p1'), send('s1', REFUNDED, refundTxHash)])
+      const { updates } = await arrive(ALL, transfer())
+      expect(updates).toEqual([])
+    })
+
+    test.each([
+      ['Pending', PENDING, undefined],
+      ['RefundNeeded', REFUND_NEEDED, undefined],
+      ['Refunded with no hash yet', REFUNDED, undefined],
+    ])('named only once the send, %s before, turned Refunded late in the window', async (_, status, hash) => {
+      sends(ms => [send('s1', ms >= 8 * 60_000 ? REFUNDED : status, ms >= 8 * 60_000 ? ID : hash)])
+      const { updates } = await arrive(ALL)
+      expect(updates).toEqual([])
+    })
+  })
+
+  describe('an open send holds a bare transfer for its own window (X2)', () => {
+    test('one that completes lets the transfer through, once, at the next round', async () => {
+      sends(ms => [send('s1', ms >= 120_000 ? COMPLETED : PENDING)])
+      const { updates } = await arrive(120_000)
+      expect(updates).toEqual([])
+      await jest.advanceTimersByTimeAsync(REFUND_READ)
+      expect(updates).toMatchObject([{ id: ID, stage: 'received' }])
+      await jest.advanceTimersByTimeAsync(ALL)
+      expect(updates).toHaveLength(1)
+    })
+
+    test.each([
+      ['Pending', PENDING],
+      ['RefundNeeded', REFUND_NEEDED],
+      ['Refunded with no hash', REFUNDED],
+    ])('one %s for the whole window lets it through once, at the end', async (_, status) => {
+      sends(() => [send('s1', status)])
+      const { updates } = await arrive(WINDOW - 1)
+      expect(updates).toEqual([])
+      await jest.advanceTimersByTimeAsync(1)
+      expect(updates).toMatchObject([{ id: ID, stage: 'received' }])
+      await jest.advanceTimersByTimeAsync(60_000)
+      expect(updates).toHaveLength(1)
+    })
+
+    test('one refunded with this transfer at 5 min, past the AMM window, is never announced', async () => {
+      sends(ms => [ms >= 5 * 60_000 ? send('s1', REFUNDED, ID) : send('s1', PENDING)])
+      const { updates } = await arrive(ALL)
+      expect(updates).toEqual([])
+    })
+  })
+
+  describe('a send that cannot be giving it back holds nothing (X3)', () => {
+    test.each([
+      ['Completed', COMPLETED],
+      ['Failed', FAILED],
+    ])('a %s cross-chain send', async (_, status) => {
+      sends(() => [plainSend('p1'), send('s1', status)])
+      const { updates } = await arrive(CONVERSION_INFO_WAIT_MS)
+      expect(updates).toMatchObject([{ id: ID, stage: 'received', sat: 31_473 }])
+    })
+
+    test('a Refunded send that names another transfer', async () => {
+      sends(() => [send('s1', REFUNDED, 'ff'.repeat(32))])
+      const { updates } = await arrive(CONVERSION_INFO_WAIT_MS)
+      expect(updates).toHaveLength(1)
+    })
+  })
+
+  test('the list asked is the sends of the 24 h before the transfer', async () => {
+    await arrive(CONVERSION_INFO_WAIT_MS)
+    expect(sdk.listPayments).toHaveBeenCalledWith(
+      expect.objectContaining({ typeFilter: [PaymentType.Send], fromTimestamp: AT - 86_400n, offset: 0, limit: 100 }),
+    )
+  })
+
+  describe('the send list is read to its end, and a read with no end says nothing (X5)', () => {
+    test('a send on the second page names the transfer', async () => {
+      sends(() => [...many(100), send('s100', REFUNDED, ID)])
+      const { updates } = await arrive(ALL)
+      expect(updates).toEqual([])
+    })
+
+    test('a read that fails holds, and the transfer is announced once a later round answers', async () => {
+      sdk.listPayments.mockRejectedValueOnce(new Error('storage'))
+      const { updates } = await arrive(CONVERSION_INFO_WAIT_MS)
+      expect(updates).toEqual([])
+      await jest.advanceTimersByTimeAsync(REFUND_READ)
+      expect(updates).toHaveLength(1)
+    })
+
+    test.each([
+      ['never answers', () => sdk.listPayments.mockImplementation(() => new Promise<never>(() => undefined))],
+      ['runs past the page cap', () => sends(() => many(600))],
+    ])('a read that %s holds only within the AMM window', async (_, setUp) => {
+      setUp()
+      const { updates } = await arrive(CONVERSION_INFO_WAIT_MS + REFUND_NAMED_WITHIN_MS - 1)
+      expect(updates).toEqual([])
+      await jest.advanceTimersByTimeAsync(1)
+      expect(updates).toHaveLength(1)
+    })
+  })
+
+  test('a wallet that moved while the send list was out is not told', async () => {
+    sdk.listPayments.mockImplementation(async () => {
+      jest.mocked(getActiveWalletId).mockResolvedValue('other')
+      return { payments: [] }
+    })
+    const { updates } = await arrive(ALL)
+    expect(updates).toEqual([])
+  })
+
+  const leave = {
+    'ending the subscription': async (off: () => void) => off(),
+    'a disconnect': async () => {
+      await disconnectSpark()
+    },
+  }
+
+  test.each(Object.keys(leave) as (keyof typeof leave)[])(
+    'no page of the send list is read after %s while a page was out (X4)',
+    async how => {
+      sends(() => many(150, PENDING))
+      const { updates, off } = await arrive(30_000)
+      let answer!: (value: object) => void
+      sdk.listPayments.mockImplementationOnce(() => new Promise(resolve => (answer = resolve)))
+      await jest.advanceTimersByTimeAsync(REFUND_READ)
+      const pages = sdk.listPayments.mock.calls.length
+      await leave[how](off)
+      answer({ payments: many(100, PENDING) })
+      await jest.advanceTimersByTimeAsync(ALL)
+      expect(sdk.listPayments).toHaveBeenCalledTimes(pages)
+      expect(updates).toEqual([])
+    },
+  )
 })
 
 describe('what says who paid is announced at once', () => {

@@ -7350,6 +7350,86 @@ async function conversionsStillOpen(
   return Math.max(0, skipped + failed - (own ? 1 : 0))
 }
 
+// The provider refunds a cross-chain send as a plain transfer, and the SDK writes the refund's hash on the
+// send alone (apply_terminal_status in cross_chain/orchestra/mod.rs, 0.32.0), so neither the transfer nor
+// the pass above ever names it. A bare transfer is therefore held while a cross-chain send of this wallet is
+// open, for at most 11 min. An install that did not start the send reads it on the idle monitor, every
+// 10 min (IDLE_MONITOR_INTERVAL in the same file), and the pass after a wake takes up to 30 s more
+// (MONITOR_INTERVAL in cross_chain/mod.rs). Past that the transfer is announced, since a payment from
+// someone left unsaid costs more than a late refund called received.
+export const CROSS_CHAIN_REFUND_NAMED_WITHIN_MS = 11 * 60 * 1000
+const CROSS_CHAIN_PAGE = 100
+const CROSS_CHAIN_PAGES = 5
+const CROSS_CHAIN_LOOKBACK_SEC = 24 * 60 * 60
+
+// The provider may write a hash with `0x` and in either case.
+function refundKey(hash: string): string {
+  return hash.toLowerCase().replace(/^0x/, '')
+}
+
+// The hashes a refund can name this transfer by. A Spark transfer's id is its hash, and a token
+// payment's id is `<hash>:<vout>` (utils/token.rs, 0.32.0).
+function refundKeysOf(p: Payment): Set<string> {
+  const details = p.details
+  const hashes: Array<string | undefined> =
+    details?.tag === 'Token' ? [details.inner.txHash, p.id.split(':')[0]] : [p.id]
+  // A record read before its hash was written carries none, and an absent hash names nothing.
+  return new Set(hashes.filter((hash): hash is string => Boolean(hash)).map(refundKey))
+}
+
+type CrossChainSends = { names: boolean; open: boolean }
+
+// Whether a cross-chain send of the 24 h before the transfer names it as its refund, and otherwise whether
+// one could still be giving it back, as Pending, RefundNeeded, or Refunded before the provider gave the hash.
+// The list is read to its end, since an open send on a later page holds as much as one on the first. Null
+// is a read that failed or ran past the page cap, which says nothing, and once the subscription ended or
+// the connection changed no page is asked.
+async function crossChainSendsAbout(
+  sdk: BreezSdkInterface,
+  received: Payment,
+  here: () => boolean,
+): Promise<CrossChainSends | null> {
+  const keys = refundKeysOf(received)
+  const fromTimestamp = BigInt(Math.max(0, Number(received.timestamp) - CROSS_CHAIN_LOOKBACK_SEC))
+  let open = false
+  for (let page = 0; page < CROSS_CHAIN_PAGES; page++) {
+    if (!here()) {
+      return null
+    }
+    const { payments } = await sdk.listPayments({
+      typeFilter: [PaymentType.Send],
+      statusFilter: undefined,
+      assetFilter: undefined,
+      paymentDetailsFilter: undefined,
+      fromTimestamp,
+      toTimestamp: undefined,
+      offset: page * CROSS_CHAIN_PAGE,
+      limit: CROSS_CHAIN_PAGE,
+      sortAscending: undefined,
+    })
+    for (const p of payments) {
+      const details = p.details
+      const info = details && 'conversionInfo' in details.inner ? details.inner.conversionInfo : undefined
+      if (info?.tag !== ConversionInfo_Tags.Orchestra) {
+        continue
+      }
+      const refund = info.inner.refundTxHash ? refundKey(info.inner.refundTxHash) : undefined
+      if (refund !== undefined && keys.has(refund)) {
+        return { names: true, open }
+      }
+      const status = info.inner.status
+      open ||=
+        status === ConversionStatus.Pending ||
+        status === ConversionStatus.RefundNeeded ||
+        (status === ConversionStatus.Refunded && refund === undefined)
+    }
+    if (payments.length < CROSS_CHAIN_PAGE) {
+      return { names: false, open }
+    }
+  }
+  return null
+}
+
 // Enough to hold a burst of payments, and bounded since a subscription lives as long as its connection.
 const ANNOUNCED_MEMORY = 64
 
@@ -7368,7 +7448,9 @@ function firstSighting(seen: Set<string>, id: string): boolean {
 // A bare receive reaches the screen only after it is read again, on the connection it arrived on, and not
 // while a conversion could be giving it back. A move of the active wallet leaves that connection up until
 // Home reconnects, so each round asks the registry too, and one that cannot be read announces nothing,
-// since History holds the record either way.
+// since History holds the record either way. The two holds keep their own windows: an AMM count, or a
+// send list that did not answer, holds for REFUND_NAMED_WITHIN_MS, and an open cross-chain send for
+// CROSS_CHAIN_REFUND_NAMED_WITHIN_MS, both counted from the first round.
 function announceAfterRecheck(
   connection: Connection,
   walletId: string | null,
@@ -7380,17 +7462,28 @@ function announceAfterRecheck(
   const { sdk } = connection
   const here = () => !stopped() && live === connection
   const onThisWallet = async () => ((await getActiveWalletId()) ?? PRIMARY_ID) === walletId && here()
-  const over = performance.now() + REFUND_NAMED_WITHIN_MS
-  const left = () => over - performance.now()
+  const start = performance.now()
+  const ammLeft = () => start + REFUND_NAMED_WITHIN_MS - performance.now()
+  const crossLeft = () => start + CROSS_CHAIN_REFUND_NAMED_WITHIN_MS - performance.now()
   const check = async (): Promise<void> => {
     if (!here() || !(await onThisWallet())) {
       return
     }
     // Before the transfer is read. The SDK names a refund and only then drops its conversion
     // (settle_refunded in orchestra.rs, 0.32.0), so one still bare after a count of none is a payment. A
-    // count that failed or did not come says nothing, and is asked again while there is time.
-    const open = await answerWithin(conversionsStillOpen(sdk, payment, here).catch(() => null), left())
+    // count that failed or did not come says nothing, and is asked again while there is time. Past its
+    // window the count holds nothing, so it is not asked.
+    const ammOpen =
+      ammLeft() > 0 ? await answerWithin(conversionsStillOpen(sdk, payment, here).catch(() => null), ammLeft()) : 0
     if (!here()) {
+      return
+    }
+    // The list is local, so it answers offline too; a read past the AMM window still gets a moment.
+    const sends = await answerWithin(
+      crossChainSendsAbout(sdk, payment, here).catch(() => null),
+      Math.max(ammLeft(), CONVERSION_LEGS_READ_MS),
+    )
+    if (!here() || sends?.names === true) {
       return
     }
     // A read that fails takes what the event said: a real receive with no notice is the worse of the two,
@@ -7399,8 +7492,11 @@ function announceAfterRecheck(
     if (!here() || returnsOwnMoney(current)) {
       return
     }
-    if (open !== 0 && left() > 0) {
-      later(run, Math.min(REFUND_READ_EVERY_MS, left()))
+    const ammHolds = ammLeft() > 0 && (ammOpen !== 0 || sends === null)
+    const crossHolds = crossLeft() > 0 && sends?.open === true
+    if (ammHolds || crossHolds) {
+      const held = Math.max(ammHolds ? ammLeft() : 0, crossHolds ? crossLeft() : 0)
+      later(run, Math.min(REFUND_READ_EVERY_MS, held))
       return
     }
     if (await onThisWallet()) {
