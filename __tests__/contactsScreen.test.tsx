@@ -244,7 +244,7 @@ async function leaveAddress(tree: ReactTestRenderer.ReactTestRenderer): Promise<
   })
 }
 
-// The back button: the editor goes, and the list in front reads itself again.
+// Presses back, so the editor goes and the list in front of it reads itself again.
 async function goBack(): Promise<void> {
   await ReactTestRenderer.act(async () => {
     stackNavigation!.goBack()

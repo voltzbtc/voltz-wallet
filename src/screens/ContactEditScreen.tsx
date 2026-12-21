@@ -134,7 +134,7 @@ export function ContactEditScreen(): React.JSX.Element {
     return () => {
       alive = false
     }
-    // Once per screen: the contact handed in does not change under it.
+    // Read once per screen, since the contact handed in does not change under it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
