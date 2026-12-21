@@ -35,7 +35,7 @@ import {
   conversionLeft,
   rowTitle,
   withSavedNote,
-  historyStatusText,
+  rowStatusText,
   isAssetMovement,
   rowAmountText,
   type DateTimePrefs,
@@ -519,7 +519,7 @@ export function AssetDetailScreen(): React.JSX.Element {
                           <Txt role="caption" tone="muted" wholeWords>
                             {t('history.rowMeta', {
                               time: clearsAt(item.timestamp, prefs),
-                              status: historyStatusText(item, t),
+                              status: rowStatusText(item, t),
                             })}
                           </Txt>
                         </View>

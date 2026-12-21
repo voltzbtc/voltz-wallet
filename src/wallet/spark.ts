@@ -146,6 +146,7 @@ import type {
   HistoryConversionSide,
   HistoryConversionStatus,
   HistoryItem,
+  HistoryLink,
   HistoryStatus,
   HistorySuccessAction,
   PaymentMethod,
@@ -461,6 +462,7 @@ async function watchFirstSync(connection: Connection): Promise<void> {
         }
         heardDeposits(connection, event)
         heardSendEnd(connection, event)
+        heardForRefunds(connection, event)
         if (event.tag !== SdkEvent_Tags.Synced) {
           return
         }
@@ -6854,6 +6856,7 @@ function detailCrossChainSend(p: Payment): Pick<HistoryItem, 'crossChainSend' | 
   }
   const o = info.inner
   const figure = (value: bigint) => formatBaseUnitsExact(value, o.assetDecimals)
+  const refundHash = refundHashOf(p)
   return {
     destination: o.recipientAddress,
     crossChainSend: {
@@ -6864,6 +6867,11 @@ function detailCrossChainSend(p: Payment): Pick<HistoryItem, 'crossChainSend' | 
       // A zero is a provider's unset figure as often as a real one, and "0 USDT" would call it free.
       feeAmount: o.feeAmount ? figure(o.feeAmount) : undefined,
       txHash: 'externalTxHash' in o ? o.externalTxHash : undefined,
+      // With no hash nothing can name the refund, so it stays not found (guide/cross_chain.md, the hash
+      // is there only "when the provider reports one").
+      ...(refundHash === undefined
+        ? {}
+        : { refund: refundHash === null ? { absent: true as const } : { txHash: refundHash } }),
     },
   }
 }
@@ -7113,11 +7121,26 @@ function sparkPaymentToHistory(p: Payment): HistoryItem {
 
 // For a status refetch of one payment, or a notification deep-link that carries only the id.
 export async function sparkGetPayment(paymentId: string): Promise<HistoryItem> {
+  const connection = requireConnection()
   const walletId = connectedWalletId
-  const res = await requireSdk().getPayment({ paymentId })
-  const items = await withConversionNotes([sparkPaymentToHistory(res.payment)], walletId)
+  const res = await connection.sdk.getPayment({ paymentId })
+  const linked = await withCrossChainRefunds(connection, walletId, [res.payment], [sparkPaymentToHistory(res.payment)])
+  const items = await withConversionNotes(linked, walletId)
   const [item] = await withNotesOf(items, walletId)
   return item
+}
+
+/**
+ * The payment a detail's link names, or null when the wallet it was read on is no longer the connected
+ * one, before or after the read, so a tap after a switch opens nothing. A read that fails rejects.
+ */
+export async function sparkGetLinkedPayment(link: HistoryLink): Promise<HistoryItem | null> {
+  const connection = live
+  if (!connection || connectedWalletId !== link.walletId) {
+    return null
+  }
+  const item = await sparkGetPayment(link.paymentId)
+  return live === connection && connectedWalletId === link.walletId && item.id === link.paymentId ? item : null
 }
 
 /**
@@ -7172,8 +7195,9 @@ export async function sparkListHistory(
   asset?: HistoryAssetFilter,
   offset?: number,
 ): Promise<HistoryItem[]> {
+  const connection = requireConnection()
   const walletId = connectedWalletId
-  const res = await requireSdk().listPayments({
+  const res = await connection.sdk.listPayments({
     typeFilter: undefined,
     statusFilter: undefined,
     assetFilter: toAssetFilter(asset),
@@ -7184,7 +7208,8 @@ export async function sparkListHistory(
     limit,
     sortAscending: undefined,
   })
-  return withNotesOf(await withConversionNotes(res.payments.map(sparkPaymentToHistory), walletId), walletId)
+  const items = await withCrossChainRefunds(connection, walletId, res.payments, res.payments.map(sparkPaymentToHistory))
+  return withNotesOf(await withConversionNotes(items, walletId), walletId)
 }
 
 // What the history export may claim. Only a synced connection reads: a history read before the sync
@@ -7244,7 +7269,17 @@ export async function sparkReadHistoryForExport(): Promise<HistoryExportRead> {
   if (live !== connection || connectedWalletId !== walletId) {
     throw new ExportWalletNotActive()
   }
-  const items = await withConversionNotes(payments.map(sparkPaymentToHistory), walletId)
+  // Every payment is in hand, so each refund and its send name each other with no read of their own.
+  const named = refundsNamedBy(payments)
+  const found = new Map<string, string>()
+  for (const p of payments) {
+    const origin = namedRefundOf(p, named)
+    if (origin) {
+      found.set(origin.sendId, p.id)
+    }
+  }
+  const linked = withRefundLinks(payments.map(sparkPaymentToHistory), payments, walletId, named, id => found.get(id) ?? null)
+  const items = await withConversionNotes(linked, walletId)
   return { state: 'read', walletId, items: await withExportNotesOf(items, walletId) }
 }
 
@@ -7488,6 +7523,309 @@ function refundKeysOf(p: Payment): Set<string> {
     details?.tag === 'Token' ? [details.inner.txHash, p.id.split(':')[0]] : [p.id]
   // A record read before its hash was written carries none, and an absent hash names nothing.
   return new Set(hashes.filter((hash): hash is string => Boolean(hash)).map(refundKey))
+}
+
+// The refund hash an Orchestra send the provider refunded carries: the hash, null when the provider
+// reported none, undefined for any other payment. Boltz is left out, since nothing it reports names
+// the transfer that comes back.
+function refundHashOf(p: Payment): string | null | undefined {
+  if (p.paymentType !== PaymentType.Send) {
+    return undefined
+  }
+  const details = p.details
+  const info = details && 'conversionInfo' in details.inner ? details.inner.conversionInfo : undefined
+  if (info?.tag !== ConversionInfo_Tags.Orchestra || info.inner.status !== ConversionStatus.Refunded) {
+    return undefined
+  }
+  return info.inner.refundTxHash || null
+}
+
+// A receive the provider could have sent back: a Spark or token transfer that no conversion names.
+function mayBeCrossChainRefund(p: Payment): boolean {
+  const details = p.details
+  return (
+    p.paymentType === PaymentType.Receive &&
+    (details?.tag === 'Spark' || details?.tag === 'Token') &&
+    details.inner.conversionInfo === undefined
+  )
+}
+
+type NamedRefund = { sendId: string; chain: string }
+
+// Every refund the given sends name, by its key. The SDK writes the hash on the send alone
+// (apply_terminal_status in cross_chain/orchestra/mod.rs, 0.32.0), so the sends are the only way back.
+function refundsNamedBy(payments: readonly Payment[]): Map<string, NamedRefund> {
+  const named = new Map<string, NamedRefund>()
+  for (const p of payments) {
+    const hash = refundHashOf(p)
+    const details = p.details
+    const info = details && 'conversionInfo' in details.inner ? details.inner.conversionInfo : undefined
+    if (hash && info?.tag === ConversionInfo_Tags.Orchestra) {
+      named.set(refundKey(hash), { sendId: p.id, chain: info.inner.chain })
+    }
+  }
+  return named
+}
+
+// The send a receive is the refund of, matched by hash alone: never by amount, time, asset or sender.
+function namedRefundOf(p: Payment, named: ReadonlyMap<string, NamedRefund>): NamedRefund | undefined {
+  if (!mayBeCrossChainRefund(p)) {
+    return undefined
+  }
+  for (const key of refundKeysOf(p)) {
+    const send = named.get(key)
+    if (send) {
+      return send
+    }
+  }
+  return undefined
+}
+
+// What a connection knows of its cross-chain refunds. A refunded send with a hash is final, and a payment
+// never leaves the list, so both maps only grow: an index read before an event that added a send is
+// short, never wrong. Memory only, per connection, so another wallet's never answers.
+type RefundIndex = {
+  named: Map<string, NamedRefund>
+  // A send's refund once a read saw it in the wallet.
+  found: Map<string, string>
+  built: boolean
+  // Whether the last build covers every send. The first Synced after the connect clears it, since the
+  // list read before it can lack sends the network holds, and so does a send's own event.
+  current: boolean
+  builtAfterSync: boolean
+  building: Promise<boolean> | null
+  // A reader stopped waiting for the build in flight, so the lists read again once it lands.
+  late: boolean
+}
+
+const refundIndexes = new WeakMap<Connection, RefundIndex>()
+const REFUND_INDEX_PAGE = 100
+// How long a list waits for the index before it draws its rows as they read without it. The list is local,
+// so this is a margin; a build that lands later tells the open lists to read again.
+const REFUND_INDEX_WAIT_MS = 1_500
+
+function refundIndexOf(connection: Connection): RefundIndex {
+  let index = refundIndexes.get(connection)
+  if (!index) {
+    index = {
+      named: new Map(),
+      found: new Map(),
+      built: false,
+      current: false,
+      builtAfterSync: false,
+      building: null,
+      late: false,
+    }
+    refundIndexes.set(connection, index)
+  }
+  return index
+}
+
+// Every send, a page at a time, to the end: a cap would leave an old send's refund reading as received.
+// Resolves false on a read that failed or a connection no longer live, which leaves the index as it was.
+async function buildRefundIndex(connection: Connection, index: RefundIndex): Promise<boolean> {
+  const afterSync = connection.heard > 0
+  const sends: Payment[] = []
+  for (let offset = 0; ; offset += REFUND_INDEX_PAGE) {
+    if (live !== connection) {
+      return false
+    }
+    const { payments } = await connection.sdk.listPayments({
+      typeFilter: [PaymentType.Send],
+      statusFilter: undefined,
+      assetFilter: undefined,
+      paymentDetailsFilter: undefined,
+      fromTimestamp: undefined,
+      toTimestamp: undefined,
+      offset,
+      limit: REFUND_INDEX_PAGE,
+      sortAscending: undefined,
+    })
+    sends.push(...payments)
+    if (payments.length < REFUND_INDEX_PAGE) {
+      break
+    }
+  }
+  if (live !== connection) {
+    return false
+  }
+  refundsNamedBy(sends).forEach((send, key) => index.named.set(key, send))
+  index.built = true
+  index.current = true
+  index.builtAfterSync = afterSync
+  return true
+}
+
+// The index as it stands, rebuilt first when it is not current. A build slower than the wait answers with
+// the last one, or null before any, and tells the open lists once it lands. A build that failed does the
+// same, and the next read tries again.
+async function readRefundIndex(connection: Connection): Promise<RefundIndex | null> {
+  const index = refundIndexOf(connection)
+  if (index.current) {
+    return index
+  }
+  if (!index.building) {
+    const building = buildRefundIndex(connection, index).catch(() => false)
+    index.building = building
+    index.late = false
+    building.then(done => {
+      index.building = null
+      if (done && index.late) {
+        paymentsNamed(connection)
+      }
+    })
+  }
+  const done = await answerWithin(index.building.then(ok => ok || null), REFUND_INDEX_WAIT_MS)
+  if (done === null) {
+    index.late = true
+  }
+  return index.built ? index : null
+}
+
+// What can change the index: a send's own event, which carries its info as the SDK just wrote it, and the
+// first Synced, after which the list holds what the network had.
+function heardForRefunds(connection: Connection, event: SdkEvent): void {
+  const index = refundIndexes.get(connection)
+  if (!index) {
+    return
+  }
+  if (event.tag === SdkEvent_Tags.Synced) {
+    if (index.built && !index.builtAfterSync) {
+      index.current = false
+    }
+    return
+  }
+  if (
+    event.tag === SdkEvent_Tags.PaymentMetadataUpdated ||
+    event.tag === SdkEvent_Tags.PaymentSucceeded ||
+    event.tag === SdkEvent_Tags.PaymentFailed ||
+    event.tag === SdkEvent_Tags.PaymentPending
+  ) {
+    refundsNamedBy([event.inner.payment]).forEach((send, key) => index.named.set(key, send))
+  }
+}
+
+// The refund of a send, looked for among the wallet's receives of the send's asset since a day before
+// it (the two stamps come from two clocks, as in crossChainSendsAbout). The id, null when the list answered
+// without it. Rejects when a read fails or the connection is no longer live.
+async function findRefundOf(connection: Connection, send: Payment, hash: string): Promise<string | null> {
+  const key = refundKey(hash)
+  const details = send.details
+  const assetFilter =
+    details?.tag === 'Token'
+      ? new AssetFilter.Token({ tokenIdentifier: details.inner.metadata.identifier })
+      : new AssetFilter.Bitcoin()
+  const fromTimestamp = BigInt(Math.max(0, Number(send.timestamp) - CROSS_CHAIN_LOOKBACK_SEC))
+  for (let offset = 0; ; offset += REFUND_INDEX_PAGE) {
+    if (live !== connection) {
+      throw new Error('the connection changed')
+    }
+    const { payments } = await connection.sdk.listPayments({
+      typeFilter: [PaymentType.Receive],
+      statusFilter: undefined,
+      assetFilter,
+      paymentDetailsFilter: undefined,
+      fromTimestamp,
+      toTimestamp: undefined,
+      offset,
+      limit: REFUND_INDEX_PAGE,
+      sortAscending: undefined,
+    })
+    const refund = payments.find(p => mayBeCrossChainRefund(p) && refundKeysOf(p).has(key))
+    if (refund) {
+      return refund.id
+    }
+    if (payments.length < REFUND_INDEX_PAGE) {
+      return null
+    }
+  }
+}
+
+// An empty answer read before the connection's first sync, which says nothing yet of the refund.
+const UNSYNCED_EMPTY = Symbol('unsynced empty')
+
+// The rows with each refund named and each refunded send's refund looked for. `found` answers for a send
+// its refund: an id, null when a read on a synced connection answered without it, UNSYNCED_EMPTY when the
+// answer came before the first sync, or undefined when it failed, was not made or came stale, which leaves
+// the send as it read.
+function withRefundLinks(
+  items: HistoryItem[],
+  payments: readonly Payment[],
+  walletId: string | null,
+  named: ReadonlyMap<string, NamedRefund> | null,
+  found: (sendId: string) => string | null | typeof UNSYNCED_EMPTY | undefined,
+): HistoryItem[] {
+  const byId = new Map(payments.map(p => [p.id, p]))
+  return items.map(item => {
+    const p = byId.get(item.id)
+    const send = item.crossChainSend
+    if (!p) {
+      return item
+    }
+    if (send?.refund?.txHash !== undefined) {
+      const id = found(p.id)
+      if (id === undefined) {
+        return item
+      }
+      const settled =
+        id === UNSYNCED_EMPTY
+          ? { waiting: true as const }
+          : id === null
+            ? { absent: true as const }
+            : { found: { paymentId: id, walletId } }
+      return { ...item, crossChainSend: { ...send, refund: { txHash: send.refund.txHash, ...settled } } }
+    }
+    const origin = named ? namedRefundOf(p, named) : undefined
+    return origin ? { ...item, refundOf: { send: { paymentId: origin.sendId, walletId }, chain: origin.chain } } : item
+  })
+}
+
+// The list's rows with the cross-chain refunds named, on the connection they were read on. Reads only for
+// a page that has a transfer that could be a refund or a refunded send. Any read that fails, and any
+// answer once the connection changed, leaves the rows as they read.
+async function withCrossChainRefunds(
+  connection: Connection,
+  walletId: string | null,
+  payments: readonly Payment[],
+  items: HistoryItem[],
+): Promise<HistoryItem[]> {
+  const candidates = payments.some(mayBeCrossChainRefund)
+  const refunded = payments.filter(p => refundHashOf(p))
+  if (!candidates && refunded.length === 0) {
+    return items
+  }
+  const index = await readRefundIndex(connection).catch(() => null)
+  // A refund on this page is one found, so its send needs no read of its own.
+  if (index) {
+    for (const p of payments) {
+      const origin = namedRefundOf(p, index.named)
+      if (origin) {
+        index.found.set(origin.sendId, p.id)
+      }
+    }
+  }
+  // An empty list is current only on a synced connection (traps.md 20), so only then does an empty answer
+  // say the refund is not in the wallet. Taken before the reads, as the list's own state is. A stale one
+  // claims nothing, and the send keeps the provider's word alone.
+  const sync = syncOf(connection)
+  const looked = new Map<string, string | null | typeof UNSYNCED_EMPTY>()
+  await Promise.all(
+    refunded.map(async send => {
+      const hash = refundHashOf(send)
+      const known = index?.found.get(send.id)
+      const id = known ?? (hash ? await findRefundOf(connection, send, hash).catch(() => undefined) : undefined)
+      if (id) {
+        looked.set(send.id, id)
+        refundIndexOf(connection).found.set(send.id, id)
+      } else if (id === null && sync !== 'stale') {
+        looked.set(send.id, sync === 'synced' ? null : UNSYNCED_EMPTY)
+      }
+    }),
+  )
+  if (live !== connection) {
+    return items
+  }
+  return withRefundLinks(items, payments, walletId, index?.named ?? null, id => looked.get(id))
 }
 
 type CrossChainSends = { names: boolean; open: boolean }

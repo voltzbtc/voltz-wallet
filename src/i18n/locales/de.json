@@ -277,7 +277,11 @@
       "provider": "Anbieter",
       "message": "Nachricht des Empfängers",
       "arrivalEstimate": "Kommt voraussichtlich an",
-      "destinationNetwork": "Zielnetzwerk"
+      "destinationNetwork": "Zielnetzwerk",
+      "refundLink": "Rückerstattung",
+      "refundOf": "Zurückerstattete Sendung",
+      "view": "Ansehen",
+      "refundNotYet": "Noch nicht in der Wallet"
     },
     "note": {
       "add": "Hinzufügen",
@@ -311,7 +315,8 @@
       "unknownOutgoing": "Gesendeter Betrag unbekannt",
       "conversionInPayment": "Umwandlung innerhalb dieser Zahlung",
       "shareFailed": "Die Datei konnte nicht geteilt werden. Versuch es noch einmal."
-    }
+    },
+    "refundFromSend": "Aus einer Sendung nach {{chain}}"
   },
   "settings": {
     "language": "Sprache",

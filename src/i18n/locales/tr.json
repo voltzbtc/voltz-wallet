@@ -277,7 +277,11 @@
       "provider": "Sağlayıcı",
       "message": "Alıcının mesajı",
       "arrivalEstimate": "Tahmini varış",
-      "destinationNetwork": "Hedef ağ"
+      "destinationNetwork": "Hedef ağ",
+      "refundLink": "İade",
+      "refundOf": "İade edilen gönderim",
+      "view": "Görüntüle",
+      "refundNotYet": "Henüz cüzdanda değil"
     },
     "note": {
       "add": "Ekle",
@@ -311,7 +315,8 @@
       "unknownOutgoing": "Gönderilen tutar bilinmiyor",
       "conversionInPayment": "Bu ödeme içindeki dönüştürme",
       "shareFailed": "Dosya paylaşılamadı. Tekrar dene."
-    }
+    },
+    "refundFromSend": "{{chain}} ağına gönderimden"
   },
   "settings": {
     "language": "Dil",

@@ -277,7 +277,11 @@
       "provider": "Provider",
       "message": "Message from the recipient",
       "arrivalEstimate": "Expected to arrive",
-      "destinationNetwork": "Destination network"
+      "destinationNetwork": "Destination network",
+      "refundLink": "Refund",
+      "refundOf": "Returned send",
+      "view": "View",
+      "refundNotYet": "Not in the wallet yet"
     },
     "note": {
       "add": "Add",
@@ -311,7 +315,8 @@
       "unknownOutgoing": "Amount sent not known",
       "conversionInPayment": "Conversion within this payment",
       "shareFailed": "The file could not be shared. Try again."
-    }
+    },
+    "refundFromSend": "From a send to {{chain}}"
   },
   "settings": {
     "language": "Language",

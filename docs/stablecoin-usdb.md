@@ -173,6 +173,21 @@ Some cross-chain refunds still read as a payment in the notice:
   sync, and on the sending install the hold only delays the notice by up to 11 minutes.
 - One named after the 11 minutes.
 
+In History the same hash links the two both ways (`withCrossChainRefunds` in `spark.ts`). Each connection
+keeps in memory the hashes its Orchestra sends name once Refunded, read a page of 100 at a time to the end with no
+cap, read again once after the first Synced, and added to by a send's own event. A Spark or token receive whose
+`refundKeysOf` holds one of them reads "Returned", its caption names the send's network, it has no receipt, and
+its detail opens the send. Nothing else names a receive a refund: not the amount, the time, the asset or an open
+send. A refunded send reads "Returned" only once its refund is a payment of this wallet, found by reading the
+receives of the send's asset from a day before it; until then it reads "Refund in progress", and its detail
+says "Not in the wallet yet" only once that read answered without it on a synced connection (trap 20). An
+empty answer before the first sync draws a skeleton in that row, and one on a stale connection draws no row;
+the screen reads again on the sync through `useSyncRefresh`. A Refunded send with no hash stays so.
+Any read that fails, or answers after the wallet changed, leaves the rows as they read without it. An index
+slower than 1.5 s leaves the rows as they read and tells the open lists when it lands. The export holds every
+payment, so it links both from what it read, with no read of its own. Boltz sends are left out, since nothing
+they report names the transfer that returns.
+
 Lightning, deposits, HTLC, cross-chain and a transfer whose invoice carries a memo or an amount announce at
 once. The amount is read from the invoice's own bytes (`sparkInvoice.ts`), since the SDK hands only its
 string. Each subscription announces a payment once, however many events arrive.

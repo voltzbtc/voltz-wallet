@@ -3,6 +3,7 @@ import { withUnit, formatSats } from './amount'
 import { BITCOIN_ASSET_ID, cutToTwoPlaces, isBelowCent } from './assets'
 import { formatFiat, localizeAmount } from './fiat'
 import { knownToken } from './tokens'
+import { chainDisplayName } from './crossChain'
 import { CONVERT_MAX_SLIPPAGE_BPS } from './sparkConvert'
 import type { HistoryConversionSide, HistoryConversionStatus, HistoryItem, PaymentMethod } from './payment'
 import type { HistoryAssetFilter } from './spark'
@@ -354,7 +355,7 @@ export function directionLabel(item: HistoryItem, t: Translate, names?: ContactN
     return sentTitle(item, t, names)
   }
   if (item.direction === 'received') {
-    return t(item.poolRefund ? 'history.returned' : 'history.received')
+    return t(item.poolRefund || item.refundOf ? 'history.returned' : 'history.received')
   }
   const to = item.conversion?.to
   if (!to) {
@@ -400,7 +401,21 @@ export function historyStatusText(item: HistoryItem, t: Translate): string {
   if (item.direction === 'received' && item.crossChain?.refund) {
     return conversionStatusText('refunded', t)
   }
+  // A refunded send is returned only once its refund is a payment of this wallet: the provider's word
+  // alone does not put the money back where the person can see it.
+  const sendRefund = item.crossChainSend?.refund
+  if (sendRefund) {
+    return t(sendRefund.found ? 'history.returned' : 'history.conversionRefundPending')
+  }
   const undelivered = item.direction === 'converted' ? item.conversion?.status : item.delivery
   const refund = undelivered === 'refundPending' || undelivered === 'refunded'
   return conversionStatusText(refund ? undelivered : item.status, t)
+}
+
+// The status a row's caption carries. A cross-chain refund says which send it came back from instead,
+// and the detail keeps the status.
+export function rowStatusText(item: HistoryItem, t: Translate): string {
+  return item.refundOf
+    ? t('history.refundFromSend', { chain: chainDisplayName(item.refundOf.chain) })
+    : historyStatusText(item, t)
 }

@@ -279,7 +279,11 @@
       "provider": "Dostawca",
       "message": "Wiadomość od odbiorcy",
       "arrivalEstimate": "Przewidywana kwota",
-      "destinationNetwork": "Sieć docelowa"
+      "destinationNetwork": "Sieć docelowa",
+      "refundLink": "Zwrot",
+      "refundOf": "Zwrócona wysyłka",
+      "view": "Zobacz",
+      "refundNotYet": "Jeszcze nie ma w portfelu"
     },
     "note": {
       "add": "Dodaj",
@@ -315,7 +319,8 @@
       "unknownOutgoing": "Wysłana kwota nieznana",
       "conversionInPayment": "Przeliczenie w ramach tej płatności",
       "shareFailed": "Nie udało się udostępnić pliku. Spróbuj ponownie."
-    }
+    },
+    "refundFromSend": "Z wysyłki do sieci {{chain}}"
   },
   "settings": {
     "language": "Język",

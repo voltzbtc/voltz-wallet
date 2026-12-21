@@ -277,7 +277,11 @@
       "provider": "فراہم کنندہ",
       "message": "وصول کنندہ کا پیغام",
       "arrivalEstimate": "متوقع آمد",
-      "destinationNetwork": "منزل کا نیٹ ورک"
+      "destinationNetwork": "منزل کا نیٹ ورک",
+      "refundLink": "رقم کی واپسی",
+      "refundOf": "واپس آئی ادائیگی",
+      "view": "دیکھیں",
+      "refundNotYet": "ابھی والیٹ میں نہیں پہنچی"
     },
     "note": {
       "add": "شامل کریں",
@@ -311,7 +315,8 @@
       "unknownOutgoing": "بھیجی گئی رقم معلوم نہیں",
       "conversionInPayment": "اس ادائیگی کے اندر تبدیلی",
       "shareFailed": "فائل شیئر نہیں ہو سکی۔ دوبارہ کوشش کریں۔"
-    }
+    },
+    "refundFromSend": "{{chain}} پر بھیجی گئی رقم سے"
   },
   "settings": {
     "language": "زبان",

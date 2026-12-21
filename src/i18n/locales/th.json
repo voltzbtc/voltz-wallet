@@ -276,7 +276,11 @@
       "provider": "ผู้ให้บริการ",
       "message": "ข้อความจากผู้รับ",
       "arrivalEstimate": "คาดว่าจะได้รับ",
-      "destinationNetwork": "เครือข่ายปลายทาง"
+      "destinationNetwork": "เครือข่ายปลายทาง",
+      "refundLink": "การคืนเงิน",
+      "refundOf": "การส่งที่ถูกคืน",
+      "view": "ดู",
+      "refundNotYet": "ยังไม่เข้ากระเป๋า"
     },
     "note": {
       "add": "เพิ่ม",
@@ -309,7 +313,8 @@
       "unknownOutgoing": "ไม่ทราบจำนวนที่ส่ง",
       "conversionInPayment": "การแปลงภายในการชำระเงินนี้",
       "shareFailed": "แชร์ไฟล์ไม่ได้ ลองอีกครั้ง"
-    }
+    },
+    "refundFromSend": "จากการส่งไปยัง {{chain}}"
   },
   "settings": {
     "language": "ภาษา",

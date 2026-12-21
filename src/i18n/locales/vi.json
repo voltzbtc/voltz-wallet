@@ -276,7 +276,11 @@
       "provider": "Nhà cung cấp",
       "message": "Tin nhắn từ người nhận",
       "arrivalEstimate": "Dự kiến nhận được",
-      "destinationNetwork": "Mạng đích"
+      "destinationNetwork": "Mạng đích",
+      "refundLink": "Hoàn tiền",
+      "refundOf": "Lần gửi đã trả lại",
+      "view": "Xem",
+      "refundNotYet": "Chưa về ví"
     },
     "note": {
       "add": "Thêm",
@@ -309,7 +313,8 @@
       "unknownOutgoing": "Không rõ số tiền gửi",
       "conversionInPayment": "Chuyển đổi trong khoản thanh toán này",
       "shareFailed": "Không chia sẻ được tệp. Hãy thử lại."
-    }
+    },
+    "refundFromSend": "Từ một lần gửi đến {{chain}}"
   },
   "settings": {
     "language": "Ngôn ngữ",

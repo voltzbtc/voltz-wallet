@@ -278,7 +278,11 @@
       "provider": "ספק",
       "message": "הודעה מהנמען",
       "arrivalEstimate": "צפוי להגיע",
-      "destinationNetwork": "רשת היעד"
+      "destinationNetwork": "רשת היעד",
+      "refundLink": "החזר",
+      "refundOf": "שליחה שהוחזרה",
+      "view": "הצגה",
+      "refundNotYet": "עדיין לא בארנק"
     },
     "note": {
       "add": "הוספה",
@@ -313,7 +317,8 @@
       "unknownOutgoing": "הסכום שנשלח אינו ידוע",
       "conversionInPayment": "המרה בתוך התשלום הזה",
       "shareFailed": "לא ניתן היה לשתף את הקובץ. נסו שוב."
-    }
+    },
+    "refundFromSend": "משליחה אל {{chain}}"
   },
   "settings": {
     "language": "שפה",

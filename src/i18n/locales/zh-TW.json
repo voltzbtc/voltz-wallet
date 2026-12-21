@@ -276,7 +276,11 @@
       "provider": "服務商",
       "message": "收款方留言",
       "arrivalEstimate": "預計到達",
-      "destinationNetwork": "目標網路"
+      "destinationNetwork": "目標網路",
+      "refundLink": "退回",
+      "refundOf": "已退回的發送",
+      "view": "查看",
+      "refundNotYet": "尚未回到錢包"
     },
     "note": {
       "add": "新增",
@@ -309,7 +313,8 @@
       "unknownOutgoing": "送出金額不明",
       "conversionInPayment": "此付款中的轉換",
       "shareFailed": "無法分享檔案。請再試一次。"
-    }
+    },
+    "refundFromSend": "來自發送到 {{chain}} 的款項"
   },
   "settings": {
     "language": "語言",
