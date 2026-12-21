@@ -17,8 +17,10 @@ builds that carry the reader.
   its next connect.
 - **One write.** `sparkSetVoltzReader` in `spark.ts` is the only call that passes a defined
   `sparkMasterIdentityPublicKey`. It reads first and writes only over no reader or a retired Voltz
-  key, and removes only a Voltz key. A reader someone else named is never replaced or taken away
-  (`ReaderTaken`), and the row says so.
+  key, and removes only a Voltz key. A reader someone else named before the read is never replaced or
+  taken away (`ReaderTaken`), and the row says so. The read and the write are two calls, since the SDK
+  offers no compare-and-set, so one named elsewhere in the moment between them is replaced or removed,
+  and no read after it can tell.
 - **Reads are capped.** The settings read gives up after 10 s and answers unread (`ReaderUnread`),
   never "no reader". A write with no answer in 15 s says `noAnswer`, since it can still land, and the
   caller reads again before saying anything.
