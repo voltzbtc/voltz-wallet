@@ -511,6 +511,27 @@ describe('a link', () => {
     expect(await sparkGetLinkedPayment({ paymentId: `${HASH}:1`, walletId: 'primary' })).toBeNull()
   })
 
+  test('a list read across a wallet switch draws its rows as they read, with no link', async () => {
+    // Newest first, a page of two: a token refund whose send is off the page, then a Spark send whose
+    // refund is off it too, so the list reads the receives behind it, and the switch lands in that read.
+    store = [{ ...refundToken(), timestamp: BACK_AT + 2n }, { ...sendSats(), timestamp: BACK_AT + 1n }, refundSats(), sendToken()]
+    const read = sdk.listPayments.getMockImplementation()!
+    let switched = false
+    sdk.listPayments.mockImplementation(async (req: { typeFilter?: number[] }) => {
+      if (!switched && req.typeFilter?.length === 1 && req.typeFilter[0] === RECEIVE) {
+        switched = true
+        await connectSpark('abandon abandon abandon', 'other')
+      }
+      return read(req)
+    })
+
+    const items = await sparkListHistory(2)
+
+    expect(switched).toBe(true)
+    expect(byId(items, `${HASH}:1`).refundOf).toBeUndefined()
+    expect(byId(items, 'send-sats').crossChainSend?.refund).toEqual({ txHash: TRANSFER })
+  })
+
   test('an index of one connection is never read on the next', async () => {
     store = [sendToken(), refundToken()]
     await sparkListHistory()
