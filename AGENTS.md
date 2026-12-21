@@ -293,6 +293,8 @@ Checks to run before a pull request are in [CONTRIBUTING.md](CONTRIBUTING.md).
 - [docs/firebase.md](docs/firebase.md), the Firebase files kept out of git and their placeholders
 - [docs/push-notifications.md](docs/push-notifications.md), the notices sent while the app is closed,
   and the provider's payment webhook
+- [docs/spark-notice.md](docs/spark-notice.md), the notice for Spark payments, the Voltz reader a wallet
+  names for it and how off is made true
 - [docs/nfc.md](docs/nfc.md), reading a destination from an NFC tag, on Send and, on Android, outside it
 - [docs/onchain-address.md](docs/onchain-address.md), a new on-chain address after each use, and the record of
   those handed out

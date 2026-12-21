@@ -58,6 +58,11 @@ from Breez to whoever runs it. A server under someone else's control can do the 
 - **See metadata.** Which identity key holds which name or domain, the amount and time of payments
   made through an address, the comment a payer attaches, and the push token and notification wording
   a device registered.
+- **Read a wallet that turned the Spark notice on.** For as long as it stays on, the Voltz reader
+  that wallet named sees its bitcoin balance and every payment in and out, with amount, time and the
+  other side's Spark key. It cannot send, receive, claim or move anything. Token payments were
+  already public. Deleting the app does not end it; only the wallet's words do, under Notifications
+  or after restoring the wallet in Voltz ([spark-notice.md](spark-notice.md)).
 - **See the wallet's payment events, with notifications on.** The device registers a webhook with
   the Spark service provider (Lightspark), which then posts four events to the gateway, signed with a
   secret drawn on the device: a Lightning receive on an invoice the wallet made (its status, preimage,
@@ -151,7 +156,7 @@ while it is declared openly and kept narrow.
 
 ## What keeps it narrow
 
-An operator of the server side is expected to do five things.
+An operator of the server side is expected to do six things.
 
 - Run the upstream LNURL server unmodified, so its behaviour is the published one.
 - Restrict access to the processes and data that answer payers.
@@ -160,6 +165,8 @@ An operator of the server side is expected to do five things.
 - Alert when an invoice served for an address does not belong to the wallet behind it.
 - Charge, if at all, a fixed price for software, never a share of the payments (see
   [principles.md](principles.md)).
+- Keep the Spark reader's key in its own deployment, apart from the HTTP gateway, store nothing it
+  reads beyond what deduplicates a notice, and log no amount and no full key.
 
 ## Passkey wallets
 
@@ -230,7 +237,9 @@ notification block, and FCM reaches an iPhone through the Apple Push Notificatio
 carries the title and body in the wording the device registered, with the amount in sats filled in
 for a payment received at the lightning address, a Lightning payment received, sent or not
 completed, and an on-chain payment received, and with the domain filled in for the reminders about a domain
-of the wallet's own and the notice that it is serving. Google, and Apple for an iPhone, therefore see
+of the wallet's own and the notice that it is serving. A wallet with the Spark notice on also gets a
+notice for bitcoin and for USDB or DePix received over Spark, with the amount filled in, or in the
+plain wording with no amount and no token name while the phone has a decoy PIN. Google, and Apple for an iPhone, therefore see
 that text, the amount and the domain, the time, and the device's push token. A payment notice carries
 only that title and body, and a notice about a domain also carries its host, for the app to route the
 tap; none carries a key, an invoice, an address or a transaction id.
@@ -371,6 +380,9 @@ Each connect turns Spark private mode on for a wallet where it is off, so the Sp
 show the public the wallet's balance and payments. It is a setting the operators hold for the
 wallet's key, written by a request the wallet signs on the device; no key leaves it. It hides bitcoin
 only, and token balances stay public, as the next section says.
+
+A wallet with the Spark notice on names the Voltz reader in the same setting, which lets that one
+key read what private mode hides from everyone else. Private mode stays on.
 
 ## The Spark address
 

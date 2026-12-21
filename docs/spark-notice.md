@@ -1,0 +1,86 @@
+# The notice for Spark payments
+
+A notice when bitcoin or a known token arrives over Spark while the app is closed. No provider event
+reports a Spark transfer or a token payment (Breez's webhooks cover Lightning, on-chain sends and
+deposits only), so the wallet has to let someone watch it. With the person's consent it names a
+Voltz reader key at the Spark operators, which can read the wallet and nothing else, and a watcher
+that holds that key tells the gateway, which sends the push. Off by default, per wallet, and only in
+builds that carry the reader.
+
+## The reader
+
+- **One key, from the build.** `SPARK_READER_PUBKEY` in `.env`, read only by `src/config.ts`
+  (`getSparkReaderPubkey`), a compressed secp256k1 public key. Empty or malformed leaves the feature
+  out: no row, no card, no read, no registration. The key is never taken from a server's answer, so a
+  gateway that lies cannot name a reader of its own. Keys Voltz used before go in
+  `RETIRED_SPARK_READERS`, which is empty; a wallet that names one is moved to the current key on
+  its next connect.
+- **One write.** `sparkSetVoltzReader` in `spark.ts` is the only call that passes a defined
+  `sparkMasterIdentityPublicKey`. It reads first and writes only over no reader or a retired Voltz
+  key, and removes only a Voltz key. A reader someone else named is never replaced or taken away
+  (`ReaderTaken`), and the row says so.
+- **Reads are capped.** The settings read gives up after 10 s and answers unread (`ReaderUnread`),
+  never "no reader". A write with no answer in 15 s says `noAnswer`, since it can still land, and the
+  caller reads again before saying anything.
+- **An exit holds it.** While an exit's plan is alive, or unreadable, the reader is neither named nor
+  removed (`ReaderHeldByExit`), as every other request the wallet signs (trap 25).
+
+## The gateway
+
+`src/wallet/sparkWatch.ts` is the one client of both routes. Each request is signed by the wallet's
+identity key under its own namespace (trap 37), with the statement's fields joined by newlines and
+the timestamp last.
+
+- `POST /api/spark/watch` with `{pubkey, reader, platform, token, locale, titles, bodies, signature,
+  timestamp}`. 200 `{watching: true}`; 400 for a field out of shape, 401 for a signature, 409
+  `deleted`, `reader` or `device`. A 409 `deleted` notes the deletion as every other route does.
+- `POST /api/spark/watch/forget` with `{pubkey, signature, timestamp}`. 200 `{forgotten: true}`.
+
+```
+voltz-spark-watch:v1\nwatch\n{domain}\n{pubkey}\n{reader}\n{platform}\n{token}\n{locale}\n{titles}\n{bodies}\n{timestamp}
+voltz-spark-watch:v1\nforget\n{domain}\n{pubkey}\n{timestamp}
+```
+
+- **Wording.** Two events, `sparkReceived` and `tokenReceived`, packed with U+001F as the Lightning
+  notices are. Both bodies carry `{amount}`, only the token pair carries `{token}`, and titles never
+  carry an amount. While a decoy PIN exists the plain twins go instead, with no amount and no token
+  name, since a lock screen is read by whoever holds the phone. A translation that breaks a rule falls
+  back to English for that part.
+- **When.** Registration rides on `ensurePushRegistered`, after the device registration, so a new
+  token, a locale change and a decoy PIN reach the gateway the way the Lightning notices do. It runs
+  only for a wallet whose read shows the Voltz reader. A wallet naming none or another reader is never
+  registered.
+
+## Turning it off
+
+The reader is the wallet's setting at the operators, so off is not a local flag.
+
+1. A Keychain marker for the wallet's key is written first. While it lives nothing registers.
+2. The forget is signed at once and queued in the Keychain. It is sent now, on each start and each
+   return to the foreground, and leaves the queue only on a 200.
+3. The reader is unset, and read again. Only a read that shows no Voltz reader clears the marker and
+   says off. Anything else says turning off, and each connect finishes it.
+
+A data deletion runs the same steps before its request leaves the device, so Voltz stops reading a
+wallet whose data it erases.
+
+## Screens
+
+- **Notifications** shows a row for the connected wallet, named as the session lists it (trap 30). It
+  says what the operators answered: on, off, turning off, another reader, or unread. A read or a
+  change in flight shows skeletons. Turning on opens a sheet that says the reader sees the wallet, can
+  only look, does not end with the app and holds on every phone; only its button turns it on. Turning
+  on needs the system's notifications; turning off never waits on them.
+- **Receive** shows a card on its Spark option once per wallet, only when the system shows this app's
+  notifications and the wallet's notice is off, so it never sits beside the notifications card. The
+  record of wallets shown is `spark-notice-card.json` in the app's documents.
+
+## Invariants
+
+- I1. No key that can spend reaches the project. The Set call and the registration carry only the
+  build's public key. `__tests__/sparkReader.test.ts`, `__tests__/sparkWatch.test.ts`.
+- I3. Off ends the watching, and the row never says off before a read shows it.
+  `__tests__/sparkWatch.test.ts`, `__tests__/sparkNoticeRow.test.tsx`.
+- I8. Another reader is never overwritten or removed. `__tests__/sparkReader.test.ts`.
+- I10. A data deletion removes the Voltz reader first. `__tests__/deletion.test.ts`,
+  `__tests__/sparkWatch.test.ts`.
