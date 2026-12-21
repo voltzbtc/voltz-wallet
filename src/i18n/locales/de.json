@@ -686,7 +686,14 @@
     "favouritesHint": "Ziehen, um die Reihenfolge zu ändern.",
     "favouriteEarlier": "Nach vorne verschieben",
     "favouriteLater": "Nach hinten verschieben",
-    "favouriteMoved": "Auf Position {{position}} von {{total}} verschoben."
+    "favouriteMoved": "Auf Position {{position}} von {{total}} verschoben.",
+    "paysFromDollars": "Mit Dollar bezahlt. Der Empfänger erhält Bitcoin.",
+    "dollarPayNote": "Der Empfänger erhält Bitcoin. Das Umwandeln kann bis zu einer Minute dauern.",
+    "dollarMinimumNote": "Mindestens {{min}} werden umgewandelt. Der Rest, etwa {{rest}}, bleibt als Bitcoin in deiner Wallet.",
+    "dollarWholeNote": "Wandelt dein ganzes Dollarguthaben um, weil der Rest unter dem Mindestbetrag zum Umwandeln läge. Was die Zahlung übrig lässt, bleibt als Bitcoin.",
+    "dollarBelowMinimum": "Dein Dollarguthaben liegt unter dem Mindestbetrag zum Umwandeln, etwa {{min}}.",
+    "dollarUnconfirmed": "Die Zahlung konnte nicht bestätigt werden. Ein Teil deiner Dollar ist vielleicht schon Bitcoin in deiner Wallet. Sieh im Verlauf nach, bevor du es erneut versuchst.",
+    "batchUnderWay": "Eine Zahlung an mehrere Personen geht noch aus dieser Wallet hinaus. Zahle, wenn sie fertig ist."
   },
   "batch": {
     "title": "Mehrere auf einmal bezahlen",

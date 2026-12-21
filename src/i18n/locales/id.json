@@ -681,7 +681,14 @@
     "favouritesHint": "Seret untuk mengubah urutan.",
     "favouriteEarlier": "Pindahkan lebih awal",
     "favouriteLater": "Pindahkan lebih akhir",
-    "favouriteMoved": "Dipindahkan ke posisi {{position}} dari {{total}}."
+    "favouriteMoved": "Dipindahkan ke posisi {{position}} dari {{total}}.",
+    "paysFromDollars": "Dibayar dari dolar. Penerima mendapat bitcoin.",
+    "dollarPayNote": "Penerima mendapat bitcoin. Konversi bisa memakan waktu hingga satu menit.",
+    "dollarMinimumNote": "Jumlah terkecil yang dikonversi adalah {{min}}. Sisanya, sekitar {{rest}}, tetap dalam bitcoin di dompetmu.",
+    "dollarWholeNote": "Mengonversi seluruh saldo dolarmu, karena sisanya akan di bawah batas minimum konversi. Sisa dari pembayaran tetap dalam bitcoin.",
+    "dollarBelowMinimum": "Saldo dolarmu di bawah batas minimum konversi, sekitar {{min}}.",
+    "dollarUnconfirmed": "Pembayaran tidak dapat dikonfirmasi. Sebagian dolarmu mungkin sudah menjadi bitcoin di dompetmu. Periksa Riwayat sebelum mencoba lagi.",
+    "batchUnderWay": "Pembayaran ke beberapa orang masih keluar dari dompet ini. Bayar setelah selesai."
   },
   "batch": {
     "title": "Bayar beberapa orang sekaligus",

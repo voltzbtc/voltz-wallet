@@ -6098,6 +6098,12 @@ describe('sending to a contact by asset (I1, I2)', () => {
     mockRouteParams = { destination: ANA_LN, contactName: 'Ana', contactId: 'c1', picked: 1 } as typeof mockRouteParams
   }
   const amountSheetOpen = (tree: ReactTestRenderer.ReactTestRenderer) => tree.root.findByType(AmountSheet).props.visible
+  // A token only a Spark address carries. USDB would bring the row back on Lightning, as a sale (399-A).
+  const holdDepixOnly = () =>
+    jest.mocked(sparkGetWalletInfo).mockResolvedValue({
+      ...WITH_USDB,
+      tokens: [{ identifier: DEPIX.identifier, ticker: DEPIX.ticker, name: DEPIX.name, decimals: 8, balanceBaseUnits: 5_000_000_000 }],
+    })
 
   beforeEach(async () => {
     ;(RNFS as unknown as { __reset: () => void }).__reset()
@@ -6178,6 +6184,7 @@ describe('sending to a contact by asset (I1, I2)', () => {
   })
 
   test('a contact with no Spark address kept is today\'s screen: no asset row, the keypad at once', async () => {
+    holdDepixOnly()
     mockRouteParams = { destination: ANA_LN, contactName: 'Ana', contactId: 'c2', picked: 1 } as typeof mockRouteParams
     const tree = await render()
 
@@ -6186,6 +6193,7 @@ describe('sending to a contact by asset (I1, I2)', () => {
   })
 
   test('a kept value that no longer reads as a Spark address is never offered (I3)', async () => {
+    holdDepixOnly()
     jest.mocked(sparkReadSparkAddress).mockResolvedValue({ status: 'wrong' })
     pickAna()
     const tree = await render()
@@ -6195,6 +6203,7 @@ describe('sending to a contact by asset (I1, I2)', () => {
   })
 
   test("another wallet's record is not this wallet's contact (I4)", async () => {
+    holdDepixOnly()
     jest.mocked(sparkNotesWalletId).mockResolvedValue('w2')
     pickAna()
     const tree = await render()
@@ -6203,6 +6212,7 @@ describe('sending to a contact by asset (I1, I2)', () => {
   })
 
   test('a record that could not be read offers no Spark address (I5)', async () => {
+    holdDepixOnly()
     const real = RNFS.readFile.bind(RNFS)
     jest.spyOn(RNFS, 'readFile').mockImplementation((async (at: string, encoding?: string) => {
       if (at.includes('contact-records')) {
@@ -6310,6 +6320,7 @@ describe('sending to a contact by asset (I1, I2)', () => {
   })
 
   test('a contact moved to another Lightning address is offered nothing kept for the old one (I9)', async () => {
+    holdDepixOnly()
     mockRouteParams = { destination: 'bruno@example.com', contactName: 'Bruno', contactId: 'c1', picked: 1 } as typeof mockRouteParams
     const tree = await render()
 
@@ -6526,5 +6537,238 @@ describe('favourites on Send (398)', () => {
     await settle()
 
     expect(await kept('w1')).toEqual([])
+  })
+})
+
+describe('paying a Lightning destination from the dollar balance (399-A)', () => {
+  const RATE = 100_000
+  const LN = { handle: 'lnurl_1', minSat: 1, maxSat: 1_000_000, commentAllowed: 0, payee: 'ana@usevoltz.app' }
+  const holdings = (sync: BalanceSync = 'synced'): SparkWalletInfo => ({
+    sync,
+    recoverableSat: 0,
+    balanceSat: 100_000,
+    tokens: [
+      { identifier: USDB.identifier, ticker: USDB.ticker, name: USDB.name, decimals: USDB.decimals, balanceBaseUnits: 25_000_000 },
+      { identifier: DEPIX.identifier, ticker: DEPIX.ticker, name: DEPIX.name, decimals: 8, balanceBaseUnits: 5_000_000_000 },
+    ] as SparkWalletInfo['tokens'],
+  })
+  const conversion = (adjustment?: 'flooredToMin' | 'wholeBalance') => ({
+    tokenIdentifier: USDB.identifier,
+    amountIn: 21_100_000,
+    amountOut: 22_790,
+    fee: 84_000,
+    approximate: true,
+    ...(adjustment ? { adjustment } : {}),
+  })
+  const fromDollars = (adjustment?: 'flooredToMin' | 'wholeBalance'): SparkSendQuote => ({
+    handle: 'd1',
+    amount: 21_000,
+    fee: 20,
+    fromDollars: true,
+    conversion: conversion(adjustment),
+  })
+  const usdbFigure = (base: number) => i18n.t('send.tokenFee', { amount: (base / 1_000_000).toFixed(2), ticker: 'USDB' })
+
+  beforeEach(() => {
+    mockDollarMode = false
+    jest.mocked(sparkGetFiatRates).mockResolvedValue({ USD: RATE })
+    jest.mocked(sparkGetWalletInfo).mockResolvedValue(holdings())
+    jest.mocked(sparkInspectDestination).mockResolvedValue({ kind: 'lightningAddress' })
+    jest.mocked(sparkParseLnurlPay).mockResolvedValue(LN)
+    jest.mocked(sparkPrepareLnurlPay).mockResolvedValue(fromDollars())
+  })
+
+  afterEach(() => {
+    jest.mocked(sparkGetFiatRates).mockResolvedValue({})
+  })
+
+  const assetRow = (tree: ReactTestRenderer.ReactTestRenderer) =>
+    tree.root
+      .findAll(node => typeof node.props.onPress === 'function')
+      .find(node => String(node.props.label ?? '').endsWith(i18n.t('send.chooseAsset')))
+
+  async function openPicker(tree: ReactTestRenderer.ReactTestRenderer): Promise<PickerItem[]> {
+    const row = assetRow(tree)
+    if (!row) {
+      throw new Error('no asset row')
+    }
+    await ReactTestRenderer.act(async () => {
+      row.props.onPress()
+    })
+    await settle()
+    const sheet = tree.root.findAllByType(AssetPickerSheet).find(node => node.props.visible)
+    return sheet?.props.items ?? []
+  }
+
+  async function pickUsdb(tree: ReactTestRenderer.ReactTestRenderer): Promise<void> {
+    await openPicker(tree)
+    await pickFromSheet(tree, USDB.identifier)
+  }
+
+  async function toReview(quote: SparkSendQuote = fromDollars()): Promise<ReactTestRenderer.ReactTestRenderer> {
+    const tree = await render()
+    await pasteDestination(tree, 'ana@usevoltz.app')
+    await pickUsdb(tree)
+    jest.mocked(sparkPrepareLnurlPay).mockResolvedValue(quote)
+    await ReactTestRenderer.act(async () => {
+      tree.root.findByType(AmountSheet).props.onConfirm(21_000)
+    })
+    await settle()
+    return tree
+  }
+
+  const rowText = (tree: ReactTestRenderer.ReactTestRenderer, label: string): string => {
+    const row = tree.root.findAllByType(FigureRow).find(node => node.props.label === label)
+    if (!row) {
+      throw new Error(`no row: ${label}`)
+    }
+    return row
+      .findAllByType(Text)
+      .filter(node => node.props.children !== label)
+      .map(node => String(node.props.children))
+      .join('')
+  }
+
+  test('the asset row offers bitcoin and USDB only, never a token with no route to bitcoin (I7)', async () => {
+    const tree = await render()
+    await pasteDestination(tree, 'ana@usevoltz.app')
+    const items = await openPicker(tree)
+    expect(items.map(item => item.assetId)).toEqual([BITCOIN_ASSET_ID, USDB.identifier])
+  })
+
+  test('with the dollar mode on the row stays hidden, since stable balance pays Lightning itself', async () => {
+    mockDollarMode = true
+    const tree = await render()
+    await pasteDestination(tree, 'ana@usevoltz.app')
+    expect(assetRow(tree)).toBeUndefined()
+  })
+
+  test('with no USDB held there is no row', async () => {
+    jest.mocked(sparkGetWalletInfo).mockResolvedValue({ ...holdings(), tokens: [] })
+    const tree = await render()
+    await pasteDestination(tree, 'ana@usevoltz.app')
+    expect(assetRow(tree)).toBeUndefined()
+  })
+
+  test('picking USDB says what it does and asks the SDK in sats, from dollars (I1)', async () => {
+    const tree = await render()
+    await pasteDestination(tree, 'ana@usevoltz.app')
+    await pickUsdb(tree)
+    expect(texts(tree)).toContain(i18n.t('send.paysFromDollars'))
+    await ReactTestRenderer.act(async () => {
+      tree.root.findByType(AmountSheet).props.onConfirm(21_000)
+    })
+    await settle()
+    expect(sparkPrepareLnurlPay).toHaveBeenLastCalledWith('lnurl_1', 21_000, undefined, false, false, true)
+  })
+
+  test('the keypad locks nothing to the sats balance and names the dollars held', async () => {
+    const tree = await render()
+    await pasteDestination(tree, 'ana@usevoltz.app')
+    await pickUsdb(tree)
+    await ReactTestRenderer.act(async () => {
+      tree.root.findByType(AmountSheet).props.onClose()
+    })
+    const sheet = tree.root.findByType(AmountSheet)
+    expect(sheet.props.available).toBeUndefined()
+    expect(sheet.props.onUseAll).toBeUndefined()
+  })
+
+  test('the review states the recipient sats exactly and the dollars and USDB as estimates (I2, I10)', async () => {
+    const tree = await toReview()
+    expect(rowText(tree, i18n.t('send.receives'))).toBe(i18n.t('send.sats', { amount: formatSats(21_000) }))
+    expect(rowText(tree, i18n.t('send.converts'))).toBe(i18n.t('send.approxAmount', { amount: usdbFigure(21_100_000) }))
+    expect(rowText(tree, i18n.t('send.converts'))).toMatch(/^≈\s21\.10\sUSDB$/)
+    expect(rowText(tree, i18n.t('send.total')).startsWith('≈')).toBe(true)
+    expect(texts(tree)).toContain(i18n.t('send.dollarPayNote'))
+  })
+
+  test.each([
+    ['flooredToMin' as const, () => i18n.t('send.dollarMinimumNote', { min: usdbFigure(21_100_000), rest: i18n.t('send.sats', { amount: formatSats(22_790 - 21_000 - 20) }) })],
+    ['wholeBalance' as const, () => i18n.t('send.dollarWholeNote')],
+    [undefined, () => i18n.t('send.dollarPayNote')],
+  ])('the note under the review follows the estimate adjustment %s (I9)', async (adjustment, note) => {
+    const tree = await toReview(fromDollars(adjustment))
+    const shown = texts(tree)
+    expect(shown).toContain(note())
+    const notes = ['send.dollarMinimumNote', 'send.dollarWholeNote', 'send.dollarPayNote'].filter(key =>
+      shown.some(line => line.startsWith(i18n.t(key, { min: '', rest: '' }).slice(0, 12))),
+    )
+    expect(notes).toHaveLength(1)
+  })
+
+  test.each([
+    ['a wait for the sale that ran out', () => sdkError('Generic', ['Timeout waiting for conversion to complete'])],
+    ['a sale still pending', () => sdkError('Generic', ['Conversion pending, try again later'])],
+    ['a network that went silent', () => sdkError('NetworkError', ['connection reset'])],
+    ['an unknown failure', () => new Error('boom')],
+  ])('%s is never offered again, only History (I3)', async (_name, cause) => {
+    const tree = await toReview()
+    jest.mocked(sparkConfirmLnurlPay).mockRejectedValueOnce(cause())
+    await pressBtn(tree, i18n.t('send.confirm'))
+    const shown = texts(tree)
+    expect(shown).toContain(i18n.t('send.dollarUnconfirmed'))
+    expect(shown).not.toContain(i18n.t('common.retry'))
+    expect(shown).not.toContain(i18n.t('send.confirm'))
+    await pressBtn(tree, i18n.t('batch.seeHistory'))
+    expect(mockNavigate).toHaveBeenCalledWith('Main', { screen: 'Tabs', params: { screen: 'History' } })
+    expect(sparkConfirmLnurlPay).toHaveBeenCalledTimes(1)
+  })
+
+  test('a batch under way refuses it with nothing sent, and Confirm stays', async () => {
+    const tree = await toReview()
+    const { BatchInDoubt } = jest.requireActual('../src/wallet/errors')
+    jest.mocked(sparkConfirmLnurlPay).mockRejectedValueOnce(new BatchInDoubt())
+    await pressBtn(tree, i18n.t('send.confirm'))
+    expect(texts(tree)).toContain(i18n.t('send.batchUnderWay'))
+    expect(texts(tree)).not.toContain(i18n.t('send.dollarUnconfirmed'))
+    expect(texts(tree)).toContain(i18n.t('send.confirm'))
+  })
+
+  test('a balance under the conversion minimum is refused at the review step with the minimum in USDB', async () => {
+    const tree = await render()
+    await pasteDestination(tree, 'ana@usevoltz.app')
+    await pickUsdb(tree)
+    jest.mocked(sparkPrepareLnurlPay).mockRejectedValueOnce(
+      sdkError('ConversionAmountOutOfRange', { reason: 'too small', tooSmall: true, boundAmount: 2_010_000n, docsUrl: '' }),
+    )
+    await ReactTestRenderer.act(async () => {
+      tree.root.findByType(AmountSheet).props.onConfirm(210)
+    })
+    await settle()
+    expect(texts(tree)).toContain(i18n.t('send.dollarBelowMinimum', { min: usdbFigure(2_010_000) }))
+  })
+
+  test('changing the source after a quote lets the quote go and prices the same sats again (I8)', async () => {
+    const tree = await render()
+    await pasteDestination(tree, 'ana@usevoltz.app')
+    jest.mocked(sparkPrepareLnurlPay).mockResolvedValueOnce({ handle: 'b1', amount: 21_000, fee: 20 })
+    await ReactTestRenderer.act(async () => {
+      tree.root.findByType(AmountSheet).props.onConfirm(21_000)
+    })
+    await settle()
+    expect(sparkPrepareLnurlPay).toHaveBeenLastCalledWith('lnurl_1', 21_000, undefined)
+    await ReactTestRenderer.act(async () => {
+      mockPreventCb?.()
+    })
+    await settle()
+    await pickUsdb(tree)
+    expect(sparkDiscardSendQuote).toHaveBeenCalledWith('b1')
+    expect(sparkPrepareLnurlPay).toHaveBeenLastCalledWith('lnurl_1', 21_000, undefined, false, false, true)
+  })
+
+  test('a fixed invoice paid from dollars goes with no amount', async () => {
+    jest.mocked(sparkInspectDestination).mockResolvedValue({ kind: 'bolt11', amount: 21_000 })
+    jest.mocked(sparkPrepareSend).mockResolvedValueOnce({ handle: 'b2', amount: 21_000, fee: 20 })
+    const tree = await render()
+    await pasteDestination(tree, 'lnbc210u1fixed')
+    await ReactTestRenderer.act(async () => {
+      mockPreventCb?.()
+    })
+    await settle()
+    jest.mocked(sparkPrepareSend).mockResolvedValueOnce({ ...fromDollars(), handle: 'd2' })
+    await pickUsdb(tree)
+    expect(sparkDiscardSendQuote).toHaveBeenCalledWith('b2')
+    expect(sparkPrepareSend).toHaveBeenLastCalledWith('lnbc210u1fixed', undefined, undefined, false, false, true)
   })
 })

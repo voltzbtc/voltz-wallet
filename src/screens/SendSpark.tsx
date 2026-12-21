@@ -68,6 +68,7 @@ import {
   PREFER_SPARK_ROUTE,
   carriesToken,
   dustLimitSat,
+  isLightningKind,
   isOnchainKind,
   nothingArrives,
   payeeNote,
@@ -81,8 +82,10 @@ import { useNfcRead } from '../hooks/useNfcRead'
 import { useSideBySide } from '../hooks/useSideBySide'
 import { NfcReadSheet } from '../components/NfcReadSheet'
 import {
+  BatchInDoubt,
   SpendNotNoted,
   classifyWalletError,
+  conversionTooSmall,
   type WalletErrorCode,
   isExpiredInvoiceRefusal,
   isUsedInvoiceRefusal,
@@ -399,6 +402,7 @@ export function SendSpark(): React.JSX.Element {
     spendAll: boolean
     amountToken?: string
     dollarBalance?: boolean
+    fromDollars?: boolean
   } | null>(null)
   // The destination takes its amount from the person, so a way to give or change one stays on
   // screen while no quote is up (Breez's send UX guide).
@@ -426,6 +430,7 @@ export function SendSpark(): React.JSX.Element {
     spendAll: boolean
     amountToken?: string
     dollarBalance: boolean
+    fromDollars: boolean
   } | null>(null)
   // A send in doubt that Back left behind. Its line stays with the destination it was sent to, since
   // a second send there with the amount kept is a few taps away.
@@ -469,6 +474,26 @@ export function SendSpark(): React.JSX.Element {
   const sendTokenId = invoiceToken ?? (isBtcAsset ? undefined : tokenIdOf(asset))
   // For the steps before a quote. Once there is one, the review draws the asset the quote spends.
   const sendAsset = invoiceToken ? assetOfToken(invoiceToken, assets) ?? asset : asset
+  // USDB as the wallet holds it, only from a read that found a balance above zero: the asset list names
+  // the catalogue's tokens whatever is held.
+  const usdbAsset =
+    (tokenBalances[USDB.identifier] ?? 0) > 0
+      ? assets.find(item => item.id !== SPARK_BTC.id && tokenIdOf(item) === USDB.identifier)
+      : undefined
+  // A Lightning destination paid from the dollar balance: the SDK sells USDB for the payment's sats. The
+  // dollar mode funds Lightning on its own, so it never offers this.
+  const payingFromDollars =
+    isLightningKind(kind) && !dollarMode && usdbAsset !== undefined && asset.id === usdbAsset.id
+  // The handle of the last quote shown, which a change of source on Lightning lets go even after Back.
+  const lastQuoteHandle = useRef<string | null>(null)
+  const shownQuoteHandle = quote?.kind === 'plain' ? quote.value.handle : null
+  useEffect(() => {
+    if (shownQuoteHandle !== null) {
+      lastQuoteHandle.current = shownQuoteHandle
+    }
+  }, [shownQuoteHandle])
+  const usdbFigure = (base: number): string =>
+    t('send.tokenFee', { amount: localizeAmount(withCents(fromBaseUnits(base, USDB.decimals))), ticker: USDB.ticker })
 
   // Only the newest prepare answers. Contacts and Scan come back to this same screen, where an older
   // one can still be in flight for the destination it replaced.
@@ -675,6 +700,7 @@ export function SendSpark(): React.JSX.Element {
       _amountToken?: string,
       _dollarBalance?: boolean,
       _typed?: boolean,
+      _fromDollars?: boolean,
     ) => {},
   )
   runPrepare.current = async (
@@ -685,6 +711,7 @@ export function SendSpark(): React.JSX.Element {
     amountToken?: string,
     dollarBalance = false,
     typed = false,
+    fromDollars = false,
   ) => {
     const trimmed = dest.trim()
     if (trimmed.length === 0) {
@@ -702,7 +729,7 @@ export function SendSpark(): React.JSX.Element {
     setQuote(null)
     setFeeMoved(feeMovedNext.current)
     feeMovedNext.current = false
-    prepareAsked.current = { dest, amount, comment, spendAll, amountToken, dollarBalance }
+    prepareAsked.current = { dest, amount, comment, spendAll, amountToken, dollarBalance, fromDollars }
     setFieldHeld(typed)
     setPreparing(true)
     const seq = ++prepareSeq.current
@@ -779,6 +806,9 @@ export function SendSpark(): React.JSX.Element {
         setNeedsBitcoinMode(true)
         return
       }
+      // Only a Lightning destination sells USDB for its sats, and the dollar mode funds those itself.
+      const dollars = fromDollars && !dollarMode && isLightningKind(info.kind) && !dollarBalance && !spendAll
+      const funding = dollars ? ([false, false, true] as const) : all
       setKind(info.kind)
       setResolvedDest(info.resolved ?? trimmed)
       setBip353Name(info.bip353Name ?? null)
@@ -807,7 +837,7 @@ export function SendSpark(): React.JSX.Element {
           askAmount()
           return
         }
-        const priced = await sparkPrepareLnurlPay(lnurlRef.current.handle, amount, comment, ...all)
+        const priced = await sparkPrepareLnurlPay(lnurlRef.current.handle, amount, comment, ...funding)
         if (!replaced()) {
           setQuote({ kind: 'plain', value: priced })
         }
@@ -893,12 +923,10 @@ export function SendSpark(): React.JSX.Element {
       }
       const token = billed ?? amountToken
       // A BIP21 that named an amount supplies it through requestedAmount, since the resolved leg embeds none.
-      const preview = await sparkPrepareSend(
-        info.resolved ?? trimmed,
-        amount ?? info.requestedAmount,
-        token,
-        ...all,
-      )
+      // A fixed invoice names its own sats, so a sale for it goes with no amount (prepare/bolt11.rs).
+      const preview = dollars
+        ? await sparkPrepareSend(info.resolved ?? trimmed, amount, undefined, ...funding)
+        : await sparkPrepareSend(info.resolved ?? trimmed, amount ?? info.requestedAmount, token, ...all)
       if (replaced()) {
         return
       }
@@ -920,7 +948,13 @@ export function SendSpark(): React.JSX.Element {
         return
       }
       if (code === 'feeIncreased') {
-        setRetryable({ dest, amount, comment, spendAll, amountToken, dollarBalance })
+        setRetryable({ dest, amount, comment, spendAll, amountToken, dollarBalance, fromDollars })
+      }
+      // A prepare moves nothing, so a sale under the minimum is a plain refusal, with the minimum in USDB.
+      const tooSmall = fromDollars ? conversionTooSmall(cause) : null
+      if (tooSmall?.min !== undefined) {
+        setError(t('send.dollarBelowMinimum', { min: usdbFigure(Number(tooSmall.min)) }))
+        return
       }
       // A name read that ran out at the LNURL step is refused as one that ran out at the review.
       const key = code === 'nameTimedOut' ? walletErrorKey(code) : `errors.${code}`
@@ -1290,7 +1324,7 @@ export function SendSpark(): React.JSX.Element {
       unit: sheetUnit.current,
       shown: t('send.sats', { amount: formatSats(value) }),
     })
-    runPrepare.current(destination, value, comment, false, typedToken)
+    runPrepare.current(destination, value, comment, false, typedToken, false, false, payingFromDollars)
   }
 
   // An LNURL's keypad needs the bounds and the handle its endpoint answers, so an endpoint not read
@@ -1327,6 +1361,20 @@ export function SendSpark(): React.JSX.Element {
     setAsset(next)
     setQuote(null)
     setError(null)
+    // On Lightning the source changes what leaves, never the sats that arrive, so the amount stays. The
+    // quote priced for the other source is let go, and the same sats are priced again from this one.
+    if (isLightningKind(kind) && railsRef.current === null) {
+      if (lastQuoteHandle.current !== null) {
+        sparkDiscardSendQuote(lastQuoteHandle.current)
+        lastQuoteHandle.current = null
+      }
+      const asked = prepareAsked.current
+      const amount = asked && typeof asked.amount === 'number' && !asked.spendAll ? asked.amount : undefined
+      if (amount !== undefined || (kind === 'bolt11' && asked !== null)) {
+        runPrepare.current(destination, amount, asked?.comment, false, undefined, false, false, next.id === usdbAsset?.id)
+      }
+      return
+    }
     // The same digits are another value in another asset.
     setTypedAmount(null)
     // A contact's bitcoin goes to its Lightning address and a token to its Spark address, so the
@@ -1531,6 +1579,13 @@ export function SendSpark(): React.JSX.Element {
           sparkDropHeldSend(handle)
         }
       }
+      // spark.ts refuses a payment from dollars beside a token batch under way, before street protection
+      // and the SDK, so nothing left and the handle stays for a later press.
+      if (cause instanceof BatchInDoubt) {
+        letGo()
+        setError(t('send.batchUnderWay'))
+        return
+      }
       // The ledger note before the SDK could not be written, so nothing left, and spark.ts put the send
       // back under its handle. The review stays on this quote and Confirm sends it again.
       if (cause instanceof SpendNotNoted) {
@@ -1583,6 +1638,8 @@ export function SendSpark(): React.JSX.Element {
             again.spendAll,
             again.amountToken,
             again.dollarBalance,
+            false,
+            again.fromDollars,
           )
           return
         }
@@ -1598,7 +1655,12 @@ export function SendSpark(): React.JSX.Element {
       } else {
         letGo()
       }
-      setError(sendFailureLine(cause, code, converts, uncertain))
+      // A sale ahead of the payment may have run whatever the error says, and its sats stay in the wallet.
+      setError(
+        uncertain && quote.kind === 'plain' && quote.value.fromDollars
+          ? t('send.dollarUnconfirmed')
+          : sendFailureLine(cause, code, converts, uncertain),
+      )
     } finally {
       setSendStage(null)
       setPressedRates(null)
@@ -1704,9 +1766,14 @@ export function SendSpark(): React.JSX.Element {
   const tokenAmountEntry = kind === 'sparkAddress' && sendTokenId !== undefined
   // The token the sheet is showing, which is the unit of whatever it hands back.
   const typedToken = tokenAmountEntry ? sendTokenId : undefined
+  // A Lightning destination takes bitcoin or, with the dollar mode off and a USDB balance read, a sale
+  // of USDB. A balance not read since the app started shows no row rather than a zero.
+  const dollarsOnLightning =
+    isLightningKind(kind) && contactRails === null && !dollarMode && usdbAsset !== undefined && balanceSync !== 'waiting'
   const canPickAsset =
-    ((kind === 'sparkAddress' && invoiceToken === undefined) || (contactRails !== null && kind !== null)) &&
-    assets.some(item => item.id !== SPARK_BTC.id)
+    (((kind === 'sparkAddress' && invoiceToken === undefined) || (contactRails !== null && kind !== null)) &&
+      assets.some(item => item.id !== SPARK_BTC.id)) ||
+    dollarsOnLightning
   const canPickRoute = kind === 'crossChainAddress' && routes.length > 0
 
   // Decided as the sheet opens: dollars on a dollar wallet whose rate is in. A rate landing later waits
@@ -1753,8 +1820,10 @@ export function SendSpark(): React.JSX.Element {
   // In the sheet's unit, which for a token is the token itself. Only a figure read for this sheet from
   // a synced connection counts, and the dollar wallet spends a token the sheet cannot price yet.
   const tokenBalance = sendTokenId === undefined ? undefined : tokenBalances[sendTokenId]
+  // Paying from dollars spends USDB, which the keypad's sats cannot weigh, so it locks nothing and the
+  // review checks the sale against the USDB held.
   const trustedBalance =
-    sheetBalanceRead && balanceSync === 'synced' && !dollarMode
+    sheetBalanceRead && balanceSync === 'synced' && !dollarMode && !payingFromDollars
       ? tokenAmountEntry
         ? tokenBalance !== undefined && Number.isSafeInteger(tokenBalance)
           ? tokenBalance
@@ -1785,7 +1854,7 @@ export function SendSpark(): React.JSX.Element {
   const usdbHeldDollars = (usdbHeld ?? 0) / 10 ** USDB.decimals
   const dollarAvailable = !synced
     ? undefined
-    : sheetUsdb.current
+    : sheetUsdb.current || payingFromDollars
     ? t('send.approxFiat', { amount: formatSmallFiat(usdbHeldDollars, 'USD') })
     : dollarMode && usdRate !== undefined && !tokenAmountEntry
     ? t('send.approxFiat', {
@@ -1831,8 +1900,10 @@ export function SendSpark(): React.JSX.Element {
   const quotedAsset = quote?.kind === 'plain' ? assetOfToken(quote.value.tokenIdentifier, assets) : null
   const unnamed = quote?.kind === 'plain' && quotedAsset === null
 
+  // A payment from dollars reads in dollars too, its sats a tap away.
+  const quoteFromDollars = quote?.kind === 'plain' && quote.value.fromDollars === true
   const liveDollar: DollarReview | undefined =
-    dollarMode && usdRate !== undefined ? { rate: usdRate } : undefined
+    (dollarMode || quoteFromDollars) && usdRate !== undefined ? { rate: usdRate } : undefined
   const reviewDollar = pressedRates ? pressedRates.dollar : liveDollar
 
   function sentFigures(sending: Quote): Omit<Sent, 'status'> {
@@ -2030,7 +2101,9 @@ export function SendSpark(): React.JSX.Element {
   }))
   const markedGroup = routeGroups.find(group => group.routes.some(item => item.id === selectedRoute?.id))
   // Bitcoin is titled by name, as its card is, since its ticker here is the unit.
-  const assetItems: PickerItem[] = assets.map(item =>
+  // Only USDB has a route to bitcoin, so it is the one token a Lightning payment can be funded from.
+  const pickable = dollarsOnLightning ? assets.filter(item => item.id === SPARK_BTC.id || item.id === usdbAsset?.id) : assets
+  const assetItems: PickerItem[] = pickable.map(item =>
     item.id === SPARK_BTC.id
       ? { assetId: iconIdOf(item), ticker: item.name, name: '' }
       : { assetId: iconIdOf(item), ticker: item.ticker, name: item.name },
@@ -2050,6 +2123,25 @@ export function SendSpark(): React.JSX.Element {
   // becomes Try again, which asks the biometric and confirms the same handle.
   const streetRetry = quote !== null && streetRefused === quote.value.handle
   const streetLine = !streetRetry && streetAsks
+
+  // A payment from dollars whose answer never came: its sale may have run, so the screen offers History.
+  const dollarDoubt = quoteFromDollars && spentQuote?.uncertain === true
+  const openHistory = () => navigation.navigate('Main', { screen: 'Tabs', params: { screen: 'History' } })
+  // What the review says of the sale, before the press. The minimum's surplus stays as sats.
+  const plainConversion = quote?.kind === 'plain' && quoteFromDollars ? quote.value.conversion : undefined
+  const dollarNote =
+    plainConversion === undefined || quote?.kind !== 'plain' || spentQuote || sendStage !== null
+      ? null
+      : plainConversion.adjustment === 'flooredToMin'
+      ? t('send.dollarMinimumNote', {
+          min: usdbFigure(plainConversion.amountIn),
+          rest: t('send.sats', {
+            amount: formatSats(Math.max(0, plainConversion.amountOut - quote.value.amount - (quote.value.fee ?? 0))),
+          }),
+        })
+      : plainConversion.adjustment === 'wholeBalance'
+      ? t('send.dollarWholeNote')
+      : t('send.dollarPayNote')
 
   const reviewAction =
     quote && !preparing ? (
@@ -2074,7 +2166,8 @@ export function SendSpark(): React.JSX.Element {
             }
             style={styles.error}
           />
-          {(spentQuote?.uncertain || doubtLeft) && <ReviewNote>{t('send.checkHistory')}</ReviewNote>}
+          {(spentQuote?.uncertain || doubtLeft) && !dollarDoubt && <ReviewNote>{t('send.checkHistory')}</ReviewNote>}
+          {dollarNote !== null && <ReviewNote>{dollarNote}</ReviewNote>}
           {(feeMoved || quoteUpdated || quoteStale) && (
             <ReviewNote>
               {t(quoteStale ? 'send.quoteStale' : feeMoved ? 'send.feeMovedReview' : 'send.quoteUpdated')}
@@ -2109,6 +2202,9 @@ export function SendSpark(): React.JSX.Element {
               />
             </View>
           </>
+        ) : dollarDoubt ? (
+          // Trying again would sell dollars a second time, so the way on is History.
+          <GradientButton label={t('batch.seeHistory')} onPress={openHistory} />
         ) : spentQuote ? (
           <GradientButton label={t('send.backToDestination')} onPress={backToDestination} />
         ) : quoteStale ? (
@@ -2119,7 +2215,9 @@ export function SendSpark(): React.JSX.Element {
             icon={streetLine || streetRetry ? <TabIcon name={streetBiometry.icon} color={colors.onPrimary} size={18} /> : undefined}
             onPress={confirm}
             loading={busy}
-            disabled={insufficient || nothingLeft || belowDust || refreshing || unnamed}
+            disabled={
+              insufficient || nothingLeft || belowDust || refreshing || unnamed || (quoteFromDollars && balanceSync !== 'synced')
+            }
           />
         )}
       </View>
@@ -2299,6 +2397,11 @@ export function SendSpark(): React.JSX.Element {
                   onPress={() => setPickingAsset(true)}
                 />
               )}
+              {payingFromDollars && (
+                <Txt role="caption" tone="muted">
+                  {t('send.paysFromDollars')}
+                </Txt>
+              )}
               {canPickRoute && (
                 <ChoiceRow
                   label={t('send.route')}
@@ -2425,6 +2528,8 @@ export function SendSpark(): React.JSX.Element {
               retryable.spendAll,
               retryable.amountToken,
               retryable.dollarBalance,
+              false,
+              retryable.fromDollars,
             )
           }
         />
@@ -2694,7 +2799,8 @@ function PlainReview({
   const onchainTier = quote.onchainFees?.[onchainSpeed]
   const fees = onchainTier ? onchainTier.totalSat : quote.fee
   const total = sendTotal(quote, onchainSpeed)
-  const receives = sendReceives(quote, onchainSpeed)
+  // Paid from dollars, the payment's sats are the one figure the SDK fixes, so they arrive as drawn.
+  const receives = quote.fromDollars ? quote.amount : sendReceives(quote, onchainSpeed)
   // A send funded by a conversion waits for the provider first, up to a minute at SDK 0.32.0
   // (DEFAULT_CONVERSION_TIMEOUT_SECS), so the row that would call it instant is left out.
   const arrivalShown = !(conversion && instant)
@@ -2797,6 +2903,8 @@ function PlainReview({
                     amount: tokenFigure(receives, exactReceives),
                     ticker: asset.ticker,
                   })
+                : quote.fromDollars
+                ? t('send.sats', { amount: formatSats(receives) })
                 : satsFigure(receives)}
             </Figure>
           </FigureRow>
@@ -2888,7 +2996,12 @@ function PlainReview({
           </FigureRow>
         )}
         {conversion && conversionAsset && (
-          <ConversionRows conversion={conversion} asset={conversionAsset} usdRate={usdRate} />
+          <ConversionRows
+            conversion={conversion}
+            asset={conversionAsset}
+            usdRate={usdRate}
+            cents={quote.fromDollars === true && conversion.tokenIdentifier === USDB.identifier}
+          />
         )}
         {/* Below the total, since it splits the fee above and changes nothing the person pays. */}
         {onchainTier && (
@@ -2938,6 +3051,12 @@ function PlainReview({
   )
 }
 
+// A dollar token's figure written as dollars are, "21.10" rather than "21.1", never cut below its places.
+function withCents(figure: string): string {
+  const [whole, fraction = ''] = figure.split('.')
+  return fraction.length >= 2 ? figure : `${whole}.${fraction.padEnd(2, '0')}`
+}
+
 // What leaves the wallet when the amounts around it are sats and the spend is a token, drawn only with
 // both halves: the number alone reads as whatever the reader assumes. The AMM's cost is in the price,
 // so it reads the two amounts at spot, as the dollar sheet does, sits inside what converts and adds
@@ -2946,10 +3065,13 @@ function ConversionRows({
   conversion,
   asset,
   usdRate,
+  cents = false,
 }: {
   conversion: SparkSendConversion
   asset: SparkConvertAsset
   usdRate?: number
+  // Draws the token as dollars are written, with at least two places.
+  cents?: boolean
 }): React.JSX.Element {
   const styles = useStyles()
   const { t } = useTranslation()
@@ -2959,8 +3081,9 @@ function ConversionRows({
           USD: usdRate,
         })
       : null
+  const figure = fromBaseUnits(conversion.amountIn, asset.decimals)
   const converts = t('send.tokenFee', {
-    amount: localizeAmount(fromBaseUnits(conversion.amountIn, asset.decimals)),
+    amount: localizeAmount(cents ? withCents(figure) : figure),
     ticker: asset.ticker,
   })
   return (

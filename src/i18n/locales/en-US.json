@@ -686,7 +686,14 @@
     "favouritesHint": "Drag to change the order.",
     "favouriteEarlier": "Move earlier",
     "favouriteLater": "Move later",
-    "favouriteMoved": "Moved to position {{position}} of {{total}}."
+    "favouriteMoved": "Moved to position {{position}} of {{total}}.",
+    "paysFromDollars": "Paid from dollars. The recipient gets bitcoin.",
+    "dollarPayNote": "The recipient gets bitcoin. Converting can take up to a minute.",
+    "dollarMinimumNote": "The least that converts is {{min}}. What is left, about {{rest}}, stays in bitcoin in your wallet.",
+    "dollarWholeNote": "Converts your whole dollar balance, since what would remain is below the minimum to convert. What the payment leaves over stays in bitcoin.",
+    "dollarBelowMinimum": "Your dollar balance is below the minimum to convert, about {{min}}.",
+    "dollarUnconfirmed": "The payment could not be confirmed. Some of your dollars may already be bitcoin in your wallet. Check History before trying again.",
+    "batchUnderWay": "A payment to several people is still going out from this wallet. Pay when it finishes."
   },
   "batch": {
     "title": "Pay several at once",

@@ -691,7 +691,14 @@
     "favouritesHint": "Trascina per cambiare l’ordine.",
     "favouriteEarlier": "Sposta prima",
     "favouriteLater": "Sposta dopo",
-    "favouriteMoved": "Spostato in posizione {{position}} di {{total}}."
+    "favouriteMoved": "Spostato in posizione {{position}} di {{total}}.",
+    "paysFromDollars": "Pagato con dollari. Chi riceve ottiene bitcoin.",
+    "dollarPayNote": "Chi riceve ottiene bitcoin. La conversione può richiedere fino a un minuto.",
+    "dollarMinimumNote": "Il minimo che si converte è {{min}}. Quello che avanza, circa {{rest}}, resta in bitcoin nel tuo wallet.",
+    "dollarWholeNote": "Converte tutto il tuo saldo in dollari, perché quello che resterebbe è sotto il minimo da convertire. Quello che il pagamento lascia resta in bitcoin.",
+    "dollarBelowMinimum": "Il tuo saldo in dollari è sotto il minimo da convertire, circa {{min}}.",
+    "dollarUnconfirmed": "Non è stato possibile confermare il pagamento. Parte dei tuoi dollari potrebbe essere già bitcoin nel tuo wallet. Controlla la Cronologia prima di riprovare.",
+    "batchUnderWay": "Un pagamento a più persone sta ancora uscendo da questo wallet. Paga quando finisce."
   },
   "batch": {
     "title": "Paga più persone insieme",

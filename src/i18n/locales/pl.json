@@ -696,7 +696,14 @@
     "favouritesHint": "Przeciągnij, aby zmienić kolejność.",
     "favouriteEarlier": "Przenieś wcześniej",
     "favouriteLater": "Przenieś później",
-    "favouriteMoved": "Przeniesiono na pozycję {{position}} z {{total}}."
+    "favouriteMoved": "Przeniesiono na pozycję {{position}} z {{total}}.",
+    "paysFromDollars": "Płatność z dolarów. Odbiorca dostaje bitcoin.",
+    "dollarPayNote": "Odbiorca dostaje bitcoin. Przeliczenie może potrwać do minuty.",
+    "dollarMinimumNote": "Najmniejsza kwota do przeliczenia to {{min}}. Reszta, około {{rest}}, zostaje w bitcoinie w Twoim portfelu.",
+    "dollarWholeNote": "Przelicza całe Twoje saldo w dolarach, bo to, co by zostało, jest poniżej minimum do przeliczenia. To, co zostanie z płatności, zostaje w bitcoinie.",
+    "dollarBelowMinimum": "Twoje saldo w dolarach jest poniżej minimum do przeliczenia, około {{min}}.",
+    "dollarUnconfirmed": "Nie udało się potwierdzić płatności. Część Twoich dolarów może już być bitcoinem w portfelu. Sprawdź Historię, zanim spróbujesz ponownie.",
+    "batchUnderWay": "Płatność do kilku osób wciąż wychodzi z tego portfela. Zapłać, gdy się zakończy."
   },
   "batch": {
     "title": "Zapłać kilku osobom naraz",

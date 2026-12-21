@@ -686,7 +686,14 @@
     "favouritesHint": "Sırayı değiştirmek için sürükleyin.",
     "favouriteEarlier": "Öne taşı",
     "favouriteLater": "Arkaya taşı",
-    "favouriteMoved": "{{total}} içinde {{position}}. sıraya taşındı."
+    "favouriteMoved": "{{total}} içinde {{position}}. sıraya taşındı.",
+    "paysFromDollars": "Dolardan ödendi. Alıcı bitcoin alır.",
+    "dollarPayNote": "Alıcı bitcoin alır. Dönüştürme bir dakikaya kadar sürebilir.",
+    "dollarMinimumNote": "Dönüştürülebilecek en az tutar {{min}}. Kalan, yaklaşık {{rest}}, cüzdanında bitcoin olarak kalır.",
+    "dollarWholeNote": "Dolar bakiyenin tamamını dönüştürür, çünkü kalan tutar dönüştürme alt sınırının altında olurdu. Ödemeden artan bitcoin olarak kalır.",
+    "dollarBelowMinimum": "Dolar bakiyen dönüştürme alt sınırının altında, yaklaşık {{min}}.",
+    "dollarUnconfirmed": "Ödeme onaylanamadı. Dolarının bir kısmı cüzdanında zaten bitcoin olmuş olabilir. Tekrar denemeden önce Geçmiş'e bak.",
+    "batchUnderWay": "Birkaç kişiye yapılan bir ödeme hâlâ bu cüzdandan çıkıyor. Bitince öde."
   },
   "batch": {
     "title": "Birden fazla kişiye aynı anda öde",

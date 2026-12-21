@@ -681,7 +681,14 @@
     "favouritesHint": "ドラッグして順番を変更できます。",
     "favouriteEarlier": "前へ移動",
     "favouriteLater": "後ろへ移動",
-    "favouriteMoved": "{{total}}件中{{position}}番目に移動しました。"
+    "favouriteMoved": "{{total}}件中{{position}}番目に移動しました。",
+    "paysFromDollars": "ドルで支払い。受取人はビットコインを受け取ります。",
+    "dollarPayNote": "受取人はビットコインを受け取ります。変換には最大1分かかることがあります。",
+    "dollarMinimumNote": "変換できる最小額は{{min}}です。残り（約{{rest}}）はビットコインとしてウォレットに残ります。",
+    "dollarWholeNote": "残りが変換の最小額を下回るため、ドル残高をすべて変換します。支払いで余った分はビットコインとして残ります。",
+    "dollarBelowMinimum": "ドル残高が変換の最小額（約{{min}}）を下回っています。",
+    "dollarUnconfirmed": "支払いを確認できませんでした。ドルの一部がすでにウォレット内でビットコインになっている可能性があります。もう一度試す前に履歴を確認してください。",
+    "batchUnderWay": "複数の人への支払いがまだこのウォレットから送られています。完了してから支払ってください。"
   },
   "batch": {
     "title": "まとめて支払う",

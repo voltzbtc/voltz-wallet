@@ -66,6 +66,10 @@ export function sendReceives(quote: SparkSendQuote, speed: OnchainSpeed): number
 export const isOnchainKind = (kind: SparkDestinationKind | null): boolean =>
   kind === 'bitcoinAddress' || kind === 'silentPaymentAddress'
 
+// The destinations paid over Lightning in sats, which a sale of USDB can fund ahead of the payment.
+export const isLightningKind = (kind: SparkDestinationKind | null): boolean =>
+  kind === 'bolt11' || kind === 'lnurlPay' || kind === 'lightningAddress'
+
 // The least an on-chain output can be at each address type, which the SDK checks only as it sends
 // (`get_dust_limit_sats`), past a review that would have said what arrives.
 export function dustLimitSat(address: string): number {
