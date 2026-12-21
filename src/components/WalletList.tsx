@@ -13,12 +13,13 @@ import { WalletAvatar } from './WalletAvatar'
 import { TabIcon } from './TabIcon'
 import { formatFingerprint } from '../wallet/walletIdentity'
 import { walletCardHeight } from './walletCardHeight'
-import { alpha, layer, motion, radius, space } from '../theme'
+import { motion, radius, space } from '../theme'
 import { useAccent } from '../wallet/dollarMode'
 import { useTranslation } from 'react-i18next'
 import { Touch } from './Touch'
 import { Txt } from './Txt'
 import { motionFor, useReduceMotion } from '../hooks/useReduceMotion'
+import { useReorderDrag, type Positions } from '../hooks/useReorderDrag'
 import type { PhotoCrop } from '../wallet/photoCrop'
 import { makeStyles, useColors } from '../hooks/useTheme'
 import { useSideBySide } from '../hooks/useSideBySide'
@@ -39,8 +40,6 @@ const RIGHT_ICON = 20
 // Minus button plus gap, the amount cards shift right while editing.
 const REMOVE_SLOT = 34
 const SPRING = { mass: 0.7, damping: 20, stiffness: 300 }
-
-type Positions = Record<string, number>
 
 // One tree serves both modes, as in the Home asset list, so cards cross-fade rather than remount.
 type Props = {
@@ -170,42 +169,18 @@ function RowItem({
   const avatarShown = !editing || sideBySide
   const id = row.id
   const rowHeight = cardHeight + space.sm
-  const dragY = useSharedValue(0)
-  const startIndex = useSharedValue(0)
-
-  const pan = Gesture.Pan()
-    .enabled(editing)
-    .onStart(() => {
-      activeId.value = id
-      startIndex.value = positions.value[id]
-      dragY.value = startIndex.value * rowHeight
-    })
-    .onUpdate(event => {
-      dragY.value = startIndex.value * rowHeight + event.translationY
-      const target = Math.min(Math.max(Math.round(dragY.value / rowHeight), 0), count - 1)
-      const current = positions.value[id]
-      if (target !== current) {
-        const next: Positions = {}
-        for (const key in positions.value) {
-          next[key] = positions.value[key] === target ? current : positions.value[key]
-        }
-        next[id] = target
-        positions.value = next
-      }
-    })
-    .onEnd(() => {
-      dragY.value = withSpring(positions.value[id] * rowHeight, SPRING)
-      activeId.value = null
-      const order: string[] = []
-      for (let i = 0; i < count; i++) {
-        for (const key in positions.value) {
-          if (positions.value[key] === i) {
-            order.push(key)
-          }
-        }
-      }
-      runOnJS(onReorder)(order)
-    })
+  const { pan, slotStyle } = useReorderDrag({
+    id,
+    count,
+    step: rowHeight,
+    axis: 'y',
+    enabled: editing,
+    positions,
+    activeId,
+    spring: SPRING,
+    reduced,
+    onReorder,
+  })
 
   // A single wallet has nothing to reorder or remove.
   const longPress = Gesture.LongPress()
@@ -218,22 +193,6 @@ function RowItem({
     .onStart(() => runOnJS(onPressRow)(row))
 
   const gesture = editing ? pan : Gesture.Exclusive(longPress, tap)
-
-  const slotStyle = useAnimatedStyle(() => {
-    const idx = positions.value[id]
-    const isActive = activeId.value === id
-    const someone = activeId.value !== null
-    return {
-      // The rows a drag passes spring to their slots, or jump there under reduced motion.
-      top: isActive
-        ? dragY.value
-        : someone && !reduced
-        ? withSpring(idx * rowHeight, SPRING)
-        : idx * rowHeight,
-      zIndex: isActive ? layer.lifted : 0,
-      opacity: someone && !isActive ? alpha.receded : 1,
-    }
-  })
 
   const removeSlotStyle = useAnimatedStyle(() => ({
     width: progress.value * REMOVE_SLOT,

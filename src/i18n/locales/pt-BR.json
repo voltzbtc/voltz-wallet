@@ -144,7 +144,7 @@
     "receive": "Receber",
     "send": "Enviar",
     "convert": "Converter",
-    "done": "Concluído",
+    "done": "Pronto",
     "assets": "Ativos",
     "assetHint": "Abre o ativo. Segure para reordenar.",
     "addAsset": "Adicionar ativo",
@@ -686,7 +686,12 @@
     "nameUnpayable": "Este nome não lista nenhum jeito de pagar que a Voltz aceite. Peça uma fatura ou um endereço Bitcoin.",
     "nameUnverified": "A Voltz não conseguiu verificar como pagar este nome, então não vai enviar para ele.",
     "nameOffersOnchain": "Este nome também aceita uma oferta Lightning (BOLT12), que a Voltz ainda não paga, então este pagamento vai pela rede Bitcoin.",
-    "namePaysSpark": "Este pagamento vai pela Spark, então quem recebe vai ver o endereço Spark da sua carteira."
+    "namePaysSpark": "Este pagamento vai pela Spark, então quem recebe vai ver o endereço Spark da sua carteira.",
+    "favourites": "Favoritos",
+    "favouritesHint": "Arraste para mudar a ordem.",
+    "favouriteEarlier": "Mover para antes",
+    "favouriteLater": "Mover para depois",
+    "favouriteMoved": "Movido para a posição {{position}} de {{total}}."
   },
   "batch": {
     "title": "Pague várias pessoas de uma vez",

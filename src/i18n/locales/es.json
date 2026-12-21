@@ -686,7 +686,12 @@
     "nameUnpayable": "Este nombre no indica ninguna forma de pago que Voltz admita. Pide una factura o una dirección Bitcoin.",
     "nameUnverified": "Voltz no pudo verificar cómo pagar a este nombre, así que no le enviará nada.",
     "nameOffersOnchain": "Este nombre también acepta una oferta Lightning (BOLT12), que Voltz aún no puede pagar, así que este pago va por la red Bitcoin.",
-    "namePaysSpark": "Este pago va por Spark, así que quien recibe verá la dirección Spark de tu billetera."
+    "namePaysSpark": "Este pago va por Spark, así que quien recibe verá la dirección Spark de tu billetera.",
+    "favourites": "Favoritos",
+    "favouritesHint": "Arrastra para cambiar el orden.",
+    "favouriteEarlier": "Mover antes",
+    "favouriteLater": "Mover después",
+    "favouriteMoved": "Movido a la posición {{position}} de {{total}}."
   },
   "batch": {
     "title": "Paga a varios a la vez",

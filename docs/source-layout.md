@@ -23,6 +23,7 @@ src/
     paymentNotes.ts     the note a person writes on a payment, one file per wallet, on the device only
     contactRecords.ts   a contact's Spark address, the favourites and the list's sort, one file per wallet, its only writer
     contactBook.ts      the contact list's search, name and recent orders, and the index letters per language
+    favourites.ts       Send's favourites row: the tiles in the kept order, and the list a reorder or a removal writes
     onchainAddresses.ts the on-chain addresses handed out, one file per wallet, its only writer, and whether the next is new
     historyCsv.ts       the history export as Koinly's Universal CSV, pure, from the rows the export read
     batch.ts            a token batch's list: the parse, each line's check, the match of the prepare, the Pay gate

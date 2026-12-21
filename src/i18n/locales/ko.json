@@ -676,7 +676,12 @@
     "nameUnpayable": "이 이름에는 Voltz가 지원하는 결제 방법이 없습니다. 인보이스나 Bitcoin 주소를 요청하세요.",
     "nameUnverified": "Voltz가 이 이름으로 결제하는 방법을 검증하지 못해 보내지 않습니다.",
     "nameOffersOnchain": "이 이름은 Lightning 오퍼(BOLT12)도 받지만 Voltz는 아직 이를 지불할 수 없어, 이 결제는 Bitcoin 네트워크로 진행됩니다.",
-    "namePaysSpark": "이 결제는 Spark로 진행되므로, 받는 사람은 이 지갑의 Spark 주소를 보게 됩니다."
+    "namePaysSpark": "이 결제는 Spark로 진행되므로, 받는 사람은 이 지갑의 Spark 주소를 보게 됩니다.",
+    "favourites": "즐겨찾기",
+    "favouritesHint": "드래그해서 순서를 바꾸세요.",
+    "favouriteEarlier": "앞으로 이동",
+    "favouriteLater": "뒤로 이동",
+    "favouriteMoved": "{{total}}개 중 {{position}}번째로 이동했습니다."
   },
   "batch": {
     "title": "여러 명에게 한 번에 결제",

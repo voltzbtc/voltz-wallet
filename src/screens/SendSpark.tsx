@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { AccessibilityInfo, AppState, Keyboard, Platform, View } from 'react-native'
+import { AccessibilityInfo, AppState, Keyboard, Platform, ScrollView, View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import {
   useFocusEffect,
@@ -123,6 +123,9 @@ import { SaveContactSheet } from '../components/SaveContactSheet'
 import { Skeleton } from '../components/Skeleton'
 import { SendBalance } from '../components/SendBalance'
 import { useContacts } from '../hooks/useContacts'
+import { useFavourites } from '../hooks/useFavourites'
+import { FavoriteTiles } from '../components/FavoriteTiles'
+import { favouriteTiles, type FavouriteTile } from '../wallet/favourites'
 import { useSyncRefresh } from '../hooks/useSyncRefresh'
 import { ErrorBox } from '../components/ErrorBox'
 import { ReviewNote } from '../components/ReviewNote'
@@ -282,6 +285,23 @@ export function SendSpark(): React.JSX.Element {
   // The number of the last pick, the only one whose record read may land.
   const pickTurn = useRef(0)
   const { contacts, answered: contactsAnswered } = useContacts()
+  const favourites = useFavourites()
+  // Hold on a favourite enters this mode, and Pronto leaves it.
+  const [organising, setOrganising] = useState(false)
+  // Only from a contact read that answered and records that were read, so a failure of either draws no
+  // row rather than one saying there are no favourites. The row shows over an empty field alone.
+  const tiles =
+    contactsAnswered && favourites.read.status === 'ready' ? favouriteTiles(contacts, favourites.read.ids) : []
+  const favouritesShown = tiles.length > 0 && pickedContact === null && destination.length === 0
+  // Organise mode ends with the row, whether the last favourite went or something filled the field.
+  useEffect(() => {
+    if (!favouritesShown) {
+      setOrganising(false)
+    }
+  }, [favouritesShown])
+  // The same path as a contact picked in Contatos or a suggestion under the field.
+  const pickFavourite = (tile: FavouriteTile): void =>
+    navigation.setParams({ destination: tile.address, contactName: tile.name, contactId: tile.id, picked: Date.now() })
   const [quote, setQuote] = useState<Quote | null>(null)
   const [onchainSpeed, setOnchainSpeed] = useState<OnchainSpeed>('medium')
   const [kind, setKind] = useState<SparkDestinationKind | null>(null)
@@ -2157,6 +2177,43 @@ export function SendSpark(): React.JSX.Element {
             </Touch>
           )}
 
+          {favouritesShown && (
+            <View style={styles.favourites}>
+              <View style={styles.favouritesHeader}>
+                <SectionLabel>{t('send.favourites')}</SectionLabel>
+                {organising && (
+                  // Drawn 20 high; 12 of slop each side brings it to the 44 floor.
+                  <Touch onPress={() => setOrganising(false)} feedback="link" hitSlop={space.md}>
+                    <Txt role="labelStrong" tone="accent">
+                      {t('home.done')}
+                    </Txt>
+                  </Touch>
+                )}
+              </View>
+              {/* Bleeds past the screen's side padding, so the tile cut at the edge reads as more to
+                  scroll to. */}
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={styles.favouritesScroll}
+                contentContainerStyle={styles.favouritesContent}>
+                <FavoriteTiles
+                  tiles={tiles}
+                  organising={organising}
+                  onOrganise={() => setOrganising(true)}
+                  onPick={pickFavourite}
+                  onReorder={favourites.reorder}
+                  onRemove={favourites.remove}
+                />
+              </ScrollView>
+              {organising && (
+                <Txt role="caption" tone="muted" style={styles.favouritesHint}>
+                  {t('send.favouritesHint')}
+                </Txt>
+              )}
+            </View>
+          )}
+
           {/* Under the buttons, so a match that appears while typing never moves them. */}
           {suggestions.length > 0 && (
             <View style={styles.suggestions}>
@@ -3181,6 +3238,26 @@ const useStyles = makeStyles(colors => ({
   },
   contactChipAddress: {
     marginTop: space.xs,
+  },
+  favourites: {
+    marginTop: rhythm.section,
+  },
+  // The label's own height, which Pronto shares, so entering organise mode moves nothing. Pronto
+  // reaches the touch floor through its slop.
+  favouritesHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  favouritesScroll: {
+    marginTop: rhythm.sectionLabelToList,
+    marginHorizontal: -space.xl,
+  },
+  favouritesContent: {
+    paddingHorizontal: space.xl,
+  },
+  favouritesHint: {
+    marginTop: space.sm,
   },
   suggestions: {
     marginTop: space.sm,

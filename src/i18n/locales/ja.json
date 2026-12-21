@@ -676,7 +676,12 @@
     "nameUnpayable": "この名前にはVoltzが対応している支払い方法がありません。インボイスかBitcoinアドレスを依頼してください。",
     "nameUnverified": "この名前への支払い方法を検証できなかったため、Voltzは送金しません。",
     "nameOffersOnchain": "この名前はLightningオファー（BOLT12）も受け付けていますが、Voltzはまだ支払えないため、この支払いはBitcoinネットワークで送られます。",
-    "namePaysSpark": "この支払いはSparkで送られるため、受取人にはあなたのウォレットのSparkアドレスが見えます。"
+    "namePaysSpark": "この支払いはSparkで送られるため、受取人にはあなたのウォレットのSparkアドレスが見えます。",
+    "favourites": "お気に入り",
+    "favouritesHint": "ドラッグして順番を変更できます。",
+    "favouriteEarlier": "前へ移動",
+    "favouriteLater": "後ろへ移動",
+    "favouriteMoved": "{{total}}件中{{position}}番目に移動しました。"
   },
   "batch": {
     "title": "まとめて支払う",

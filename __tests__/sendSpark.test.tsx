@@ -43,8 +43,13 @@ import {
   type SparkWalletInfo,
   sparkNotesWalletId,
   sparkReadSparkAddress,
+  sparkListContacts,
+  sparkDeleteContact,
 } from '../src/wallet/spark'
-import { setContactSparkAddress } from '../src/wallet/contactRecords'
+import { readContactRecords, setContactSparkAddress, setFavourites } from '../src/wallet/contactRecords'
+import { FavoriteTiles } from '../src/components/FavoriteTiles'
+import * as walletModule from '../src/wallet/wallet'
+import { SectionLabel } from '../src/components/SectionLabel'
 import { setForegroundNoticeHandler } from '../src/wallet/pushRoute'
 import { formatSats } from '../src/wallet/amount'
 import { saveDisplayCurrency } from '../src/wallet/settings'
@@ -108,6 +113,7 @@ const mockConnected: { id: string | null } = { id: 'primary' }
 const mockSynced = new Set<() => void>()
 const mockNavigate = jest.fn()
 const mockReplace = jest.fn()
+const mockSetParams = jest.fn()
 jest.mock('../src/wallet/spark', () => ({
   onSparkConnected: () => () => undefined,
   onSparkSynced: (cb: () => void) => {
@@ -140,6 +146,11 @@ jest.mock('../src/wallet/spark', () => ({
   sparkListFiatCurrencies: jest.fn(async () => []),
   sparkNotesWalletId: jest.fn(async () => 'w1'),
   sparkReadSparkAddress: jest.fn(),
+  // Unanswered unless a test says otherwise, which is what the screen saw before it read contacts.
+  sparkListContacts: jest.fn(async () => {
+    throw new Error('contacts not read')
+  }),
+  sparkDeleteContact: jest.fn(),
 }))
 jest.mock('../src/wallet/nfc', () => ({
   nfcState: jest.fn(async () => 'unsupported'),
@@ -166,7 +177,13 @@ jest.mock('@react-navigation/native', () => ({
         }
       }
     }, [callback]),
-  useNavigation: () => ({ goBack: jest.fn(), navigate: mockNavigate, replace: mockReplace, setOptions: jest.fn() }),
+  useNavigation: () => ({
+    goBack: jest.fn(),
+    navigate: mockNavigate,
+    replace: mockReplace,
+    setOptions: jest.fn(),
+    setParams: mockSetParams,
+  }),
   useRoute: () => ({ params: mockRouteParams }),
   usePreventRemove: (active: boolean, cb: () => void) => {
     mockPreventActive = active
@@ -6133,5 +6150,198 @@ describe('sending to a contact by asset (I1, I2)', () => {
 
     expect(texts(tree)).not.toContain(i18n.t('send.asset'))
     jest.restoreAllMocks()
+  })
+})
+
+// Send's favourites row, option A (DESIGN section 2). The row itself is a stand-in here, so what the
+// screen hands it is read off its props; favoriteTiles.test.tsx covers the drag and the tiles.
+describe('favourites on Send (398)', () => {
+  const ANA = { id: 'c1', name: 'Ana Souza', address: 'ana@example.com' }
+  const BIA = { id: 'c2', name: 'Bia', address: 'bia@example.com' }
+  const CAIO = { id: 'c3', name: 'Caio', address: 'caio@example.com' }
+  const row = (tree: ReactTestRenderer.ReactTestRenderer) => tree.root.findAllByType(FavoriteTiles)[0]
+  const label = (tree: ReactTestRenderer.ReactTestRenderer) =>
+    tree.root.findAllByType(SectionLabel).some(node => node.props.children === i18n.t('send.favourites'))
+  const kept = async (walletId: string) => (await readContactRecords(walletId)).favourites
+  const act = async (fn: () => void) => {
+    await ReactTestRenderer.act(async () => fn())
+    await settle()
+  }
+
+  beforeEach(async () => {
+    ;(RNFS as unknown as { __reset: () => void }).__reset()
+    jest.mocked(sparkNotesWalletId).mockResolvedValue('w1')
+    jest.mocked(sparkListContacts).mockResolvedValue([ANA, BIA, CAIO])
+    jest.mocked(FavoriteTiles).mockClear()
+    mockSetParams.mockClear()
+    await setFavourites('w1', ['c2', 'c1'])
+  })
+
+  test('shows the kept favourites, in their order, under their label, with the field empty', async () => {
+    const tree = await render()
+
+    expect(label(tree)).toBe(true)
+    expect(row(tree)!.props.tiles.map((tile: { id: string }) => tile.id)).toEqual(['c2', 'c1'])
+    expect(row(tree)!.props.organising).toBe(false)
+  })
+
+  test('a tap picks the contact by the same path as Contatos', async () => {
+    const tree = await render()
+    const ana = row(tree)!.props.tiles.find((tile: { id: string }) => tile.id === 'c1')
+
+    await act(() => row(tree)!.props.onPick(ana))
+
+    expect(mockSetParams).toHaveBeenCalledWith(
+      expect.objectContaining({ destination: ANA.address, contactName: ANA.name, contactId: 'c1' }),
+    )
+  })
+
+  test('a contact read that failed draws no row and writes nothing (I5)', async () => {
+    jest.mocked(sparkListContacts).mockRejectedValue(new Error('offline'))
+    const tree = await render()
+
+    expect(row(tree)).toBeUndefined()
+    expect(label(tree)).toBe(false)
+    expect(await kept('w1')).toEqual(['c2', 'c1'])
+  })
+
+  test('a read that fails after one that answered takes the row away (I5)', async () => {
+    const tree = await render()
+    expect(row(tree)).toBeDefined()
+
+    jest.mocked(sparkListContacts).mockRejectedValue(new Error('offline'))
+    await ReactTestRenderer.act(async () => {
+      for (const [callback, cleanup] of [...mockFocusEffects]) {
+        if (typeof cleanup === 'function') {
+          cleanup()
+        }
+        mockFocusEffects.set(callback, callback())
+      }
+    })
+    await settle()
+
+    expect(row(tree)).toBeUndefined()
+    expect(label(tree)).toBe(false)
+  })
+
+  test('a wallet switch takes the row away at once (I4)', async () => {
+    const listeners = new Set<(id: string) => void>()
+    jest.spyOn(walletModule, 'onActiveWalletChanged').mockImplementation(cb => {
+      listeners.add(cb)
+      return () => listeners.delete(cb)
+    })
+    const tree = await render()
+    expect(row(tree)).toBeDefined()
+
+    await act(() => listeners.forEach(cb => cb('w2')))
+
+    expect(row(tree)).toBeUndefined()
+    jest.restoreAllMocks()
+  })
+
+  test('records that could not be read for this wallet draw no row (I4, I5)', async () => {
+    jest.mocked(sparkNotesWalletId).mockResolvedValue(null)
+    const tree = await render()
+
+    expect(row(tree)).toBeUndefined()
+    expect(label(tree)).toBe(false)
+  })
+
+  test("another wallet's favourites never show (I4)", async () => {
+    jest.mocked(sparkNotesWalletId).mockResolvedValue('w2')
+    const tree = await render()
+
+    expect(row(tree)).toBeUndefined()
+  })
+
+  test('with no favourite nothing is drawn', async () => {
+    await setFavourites('w1', [])
+    const tree = await render()
+
+    expect(row(tree)).toBeUndefined()
+    expect(label(tree)).toBe(false)
+  })
+
+  test('typing in the field takes the row away', async () => {
+    const tree = await render()
+
+    await act(() => tree.root.findAllByType(TextInput)[0]!.props.onChangeText('a'))
+
+    expect(row(tree)).toBeUndefined()
+  })
+
+  test('a hold enters organise mode, with Pronto and the hint, and Pronto leaves it', async () => {
+    const tree = await render()
+
+    await act(() => row(tree)!.props.onOrganise())
+    expect(row(tree)!.props.organising).toBe(true)
+    expect(texts(tree)).toEqual(expect.arrayContaining([i18n.t('home.done'), i18n.t('send.favouritesHint')]))
+
+    await pressBtn(tree, i18n.t('home.done'))
+    expect(row(tree)!.props.organising).toBe(false)
+    expect(texts(tree)).not.toContain(i18n.t('send.favouritesHint'))
+  })
+
+  test('the minus takes the contact out of the favourites of this wallet and never deletes it (I4)', async () => {
+    await setFavourites('w2', ['c1'])
+    const tree = await render()
+    await act(() => row(tree)!.props.onOrganise())
+
+    await act(() => row(tree)!.props.onRemove('c1'))
+
+    expect(await kept('w1')).toEqual(['c2'])
+    expect(await kept('w2')).toEqual(['c1'])
+    expect(row(tree)!.props.tiles.map((tile: { id: string }) => tile.id)).toEqual(['c2'])
+    expect(sparkDeleteContact).not.toHaveBeenCalled()
+  })
+
+  test('taking out the last favourite ends organise mode with the row', async () => {
+    await setFavourites('w1', ['c1'])
+    const tree = await render()
+    await act(() => row(tree)!.props.onOrganise())
+
+    await act(() => row(tree)!.props.onRemove('c1'))
+
+    expect(row(tree)).toBeUndefined()
+    expect(texts(tree)).not.toContain(i18n.t('home.done'))
+    expect(await kept('w1')).toEqual([])
+
+    // A favourite added in Contatos comes back at rest.
+    await setFavourites('w1', ['c2'])
+    await ReactTestRenderer.act(async () => {
+      for (const [callback, cleanup] of [...mockFocusEffects]) {
+        if (typeof cleanup === 'function') {
+          cleanup()
+        }
+        mockFocusEffects.set(callback, callback())
+      }
+    })
+    await settle()
+    expect(row(tree)!.props.organising).toBe(false)
+  })
+
+  test('a drag writes the new order, and a kept favourite missing from the read keeps its place', async () => {
+    await setFavourites('w1', ['c2', 'gone', 'c1', 'c3'])
+    const tree = await render()
+    expect(row(tree)!.props.tiles.map((tile: { id: string }) => tile.id)).toEqual(['c2', 'c1', 'c3'])
+
+    await act(() => row(tree)!.props.onReorder(['c3', 'c2', 'c1']))
+
+    expect(await kept('w1')).toEqual(['c3', 'gone', 'c2', 'c1'])
+  })
+
+  test('two removals in a row both stay out', async () => {
+    const tree = await render()
+    await act(() => row(tree)!.props.onOrganise())
+
+    await ReactTestRenderer.act(async () => {
+      row(tree)!.props.onRemove('c1')
+    })
+    await ReactTestRenderer.act(async () => {
+      row(tree)!.props.onRemove('c2')
+    })
+    await settle()
+
+    expect(await kept('w1')).toEqual([])
   })
 })

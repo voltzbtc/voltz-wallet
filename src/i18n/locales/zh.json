@@ -676,7 +676,12 @@
     "nameUnpayable": "此名称没有列出 Voltz 支持的付款方式。请索取发票或 Bitcoin 地址。",
     "nameUnverified": "Voltz 无法验证如何向此名称付款，因此不会发送。",
     "nameOffersOnchain": "此名称也接受 Lightning Offer（BOLT12），但 Voltz 暂时无法支付，因此这笔付款将通过 Bitcoin 网络发送。",
-    "namePaysSpark": "这笔付款将通过 Spark 发送，因此收款方会看到你钱包的 Spark 地址。"
+    "namePaysSpark": "这笔付款将通过 Spark 发送，因此收款方会看到你钱包的 Spark 地址。",
+    "favourites": "收藏",
+    "favouritesHint": "拖动即可更改顺序。",
+    "favouriteEarlier": "前移",
+    "favouriteLater": "后移",
+    "favouriteMoved": "已移到第 {{position}} 位，共 {{total}} 个。"
   },
   "batch": {
     "title": "一次付给多人",
