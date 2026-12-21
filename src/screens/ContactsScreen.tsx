@@ -185,7 +185,12 @@ export function ContactsScreen(): React.JSX.Element {
   // followed at the next send rather than an address it once resolved to.
   const savedAddr = contactAddressOf(address)
   const addressValid = isLightningAddress(savedAddr)
-  const valid = trimmedName.length > 0 && addressValid
+  // A contact that exists offers Save only once the name or address differs from what it holds, compared
+  // as a save would write them; a new one has nothing to differ from.
+  const changed =
+    editing === 'new' ||
+    (editing !== null && (trimmedName !== editing.name.trim() || savedAddr !== contactAddressOf(editing.address)))
+  const valid = trimmedName.length > 0 && addressValid && changed
   // An address under the keyboard is unfinished rather than wrong, so it is judged once the field is
   // left or once the text is as long as a whole address gets.
   const addressWrong =

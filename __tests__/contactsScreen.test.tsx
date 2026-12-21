@@ -627,6 +627,37 @@ test('a saved contact opens for editing with no address error', async () => {
   expect(texts(tree)).not.toContain(i18n.t('contacts.invalidAddress'))
 })
 
+// Save is there only while the name or the address differs from what the contact holds, compared as a
+// save would write them, and concealed in place so Remove under it stays put (I6).
+test('a saved contact offers Save only once something differs, and hides it when put back', async () => {
+  const tree = await render()
+  await pressBtn(tree, 'Alice')
+  const saveOffered = () =>
+    !tree.root.findAllByType(GradientButton).find(node => node.props.label === i18n.t('contacts.save'))!.props.disabled
+  expect(saveOffered()).toBe(false)
+  await type(tree, 0, 'Alicia')
+  expect(saveOffered()).toBe(true)
+  await type(tree, 0, ' Alice ')
+  expect(saveOffered()).toBe(false)
+  await type(tree, 1, 'alice2@breez.tips')
+  expect(saveOffered()).toBe(true)
+  await type(tree, 1, '₿alice@breez.tips')
+  expect(saveOffered()).toBe(false)
+  // A press that reaches it anyway saves nothing.
+  await pressBtn(tree, 'Save')
+  expect(sparkUpdateContact).not.toHaveBeenCalled()
+  expect(tree.root.findByType(Sheet).props.visible).toBe(true)
+})
+
+test('a new contact is not held back by having nothing to differ from', async () => {
+  const tree = await render()
+  await pressBtn(tree, 'Add contact')
+  await type(tree, 0, 'Bob')
+  await type(tree, 1, 'bob@x.com')
+  const save = tree.root.findAllByType(GradientButton).find(node => node.props.label === i18n.t('contacts.save'))!
+  expect(save.props.disabled).toBe(false)
+})
+
 // A store call that fails keeps the sheet open with what was typed and says so inside it, rather than
 // closing on nothing or doing nothing at all.
 describe('when the store call fails', () => {

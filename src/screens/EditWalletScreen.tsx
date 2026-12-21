@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { Keyboard, Linking, ScrollView, View } from 'react-native'
-import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-context'
+import { Keyboard, Linking, View } from 'react-native'
+import { useSafeAreaFrame } from 'react-native-safe-area-context'
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import { useTranslation } from 'react-i18next'
@@ -39,6 +39,8 @@ import { Skeleton } from '../components/Skeleton'
 import { Touch } from '../components/Touch'
 import { Sheet } from '../components/Sheet'
 import { MenuRow } from '../components/MenuRow'
+import { Screen } from '../components/Screen'
+import { SaveFooter } from '../components/SaveFooter'
 import { decoyRemovalNote } from '../wallet/decoyRemoval'
 import { makeStyles, useColors } from '../hooks/useTheme'
 import { useAllowanceRemovalWarning } from '../hooks/useAllowanceRemovalWarning'
@@ -96,7 +98,6 @@ export function EditWalletScreen(): React.JSX.Element {
   const [busy, setBusy] = useState(false)
   const saving = useRef(false)
   const [error, setError] = useState<string | null>(null)
-  const insets = useSafeAreaInsets()
   // The app's own window, which follows a split screen or a resize as the device's screen would not.
   const { width } = useSafeAreaFrame()
   const columns = swatchColumns(width)
@@ -369,13 +370,20 @@ export function EditWalletScreen(): React.JSX.Element {
   }
 
   return (
-    // The bottom inset keeps Remove clear of the home indicator once the content is scrolled to its end.
-    // With the name field focused, a ScrollView left at 'never' spends the first tap on hiding the
-    // keyboard, so the clear inside the field, Save and the swatches would each need two.
-    <ScrollView
-      keyboardShouldPersistTaps="handled"
-      style={styles.scroll}
-      contentContainerStyle={[styles.container, { paddingBottom: space.xl + insets.bottom }]}>
+    // `keyboard` keeps the footer above the keyboard (trap 15) and lets the first tap with the name field
+    // focused reach the clear, Save and the swatches, rather than only hide the keyboard.
+    <Screen
+      scroll
+      keyboard
+      contentStyle={styles.container}
+      footer={
+        <SaveFooter
+          shown={changed}
+          label={t('editWallet.save')}
+          onPress={save}
+          answer={error ? <ErrorBox message={error} /> : undefined}
+        />
+      }>
       <View style={styles.preview}>
         {read ? (
           <Touch onPress={editAvatar} feedback="surface" label={t('editWallet.photo')} style={styles.avatarWrap}>
@@ -460,17 +468,11 @@ export function EditWalletScreen(): React.JSX.Element {
         </View>
       </View>
 
-      <ErrorBox message={error} style={styles.error} />
-      {/* Concealed rather than unmounted, so its box holds Remove in place as it comes and goes. */}
-      <GradientButton label={t('editWallet.save')} onPress={save} disabled={!changed} />
-
       {passkeyLive() && walletId && <PasskeyCard walletId={walletId} style={styles.passkey} />}
 
       {/* The only wallet cannot be removed, and still reaches its data deletion through here. */}
       {(canRemove || deletionOffered) && (
-        <View style={styles.removeButton}>
-          <GradientButton label={t('editWallet.remove')} variant="danger" onPress={remove} />
-        </View>
+        <GradientButton label={t('editWallet.remove')} variant="danger" onPress={remove} />
       )}
       <ConfirmSheet request={asking} onClose={() => setAsking(null)} />
       <Sheet
@@ -499,7 +501,7 @@ export function EditWalletScreen(): React.JSX.Element {
           )}
         </View>
       </Sheet>
-    </ScrollView>
+    </Screen>
   )
 }
 
@@ -543,10 +545,6 @@ export function swatchColumns(windowWidth: number): number {
 }
 
 const useStyles = makeStyles(colors => ({
-  scroll: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
   container: {
     padding: space.xl,
   },
@@ -614,13 +612,9 @@ const useStyles = makeStyles(colors => ({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  // The swatches' own bottom margin is the gap above, as the design draws Remove one space.xl under
+  // them. Save no longer sits between, since it moved to the footer.
   passkey: {
-    marginTop: space.lg,
-  },
-  removeButton: {
-    marginTop: space.lg,
-  },
-  error: {
-    marginBottom: space.md,
+    marginBottom: space.lg,
   },
 }))

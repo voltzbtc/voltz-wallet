@@ -1,6 +1,6 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
-import { Keyboard, Modal, ScrollView, Text, TextInput } from 'react-native'
+import { Keyboard, Modal, ScrollView, Text, TextInput, View } from 'react-native'
 import RNFS from 'react-native-fs'
 import i18n from '../src/i18n'
 import { EditWalletScreen, SWATCH_NAMES, swatchColumns } from '../src/screens/EditWalletScreen'
@@ -23,6 +23,8 @@ import { answerQuestion, confirmQuestion, question } from './support/question'
 import { getBreezLnurlDomain } from '../src/config'
 import { Toggle } from '../src/components/Toggle'
 import { ConfirmBody } from '../src/components/ConfirmSheet'
+import { SaveFooter } from '../src/components/SaveFooter'
+import { pastSaveGuard } from './support/saveGuard'
 
 const mockNavigate = jest.fn()
 const mockGoBack = jest.fn()
@@ -124,9 +126,12 @@ async function press(label: string): Promise<void> {
   if (!target) {
     throw new Error(`no control labelled ${label}`)
   }
-  await ReactTestRenderer.act(async () => {
-    target.props.onPress()
-  })
+  // Save ignores a press as it appears, and a person sees it before pressing.
+  await pastSaveGuard(() =>
+    ReactTestRenderer.act(async () => {
+      target.props.onPress()
+    }),
+  )
   await settle()
 }
 
@@ -604,11 +609,15 @@ describe('the swatches', () => {
   })
 })
 
-// Remove is the last thing on the screen, so scrolled to the end it must clear the home indicator.
+// Remove is the last thing on the screen, so scrolled to the end it must clear the home indicator. With
+// nothing to save the footer is that gap alone, over the inset.
 test('the scroll ends above the home indicator', async () => {
   await render()
+  const footer = tree.root.findByType(SaveFooter)
+  expect(flat(footer.parent!.props.style).paddingBottom).toBe(34)
+  expect(flat(footer.findByType(View).props.style).height).toBe(space.xl)
   const scroll = tree.root.find(n => n.props.contentContainerStyle !== undefined)
-  expect(flat(scroll.props.contentContainerStyle).paddingBottom).toBe(space.xl + 34)
+  expect(flat(scroll.props.contentContainerStyle).paddingBottom).toBe(0)
 })
 
 test('removing a wallet is the danger variant', async () => {
