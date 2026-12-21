@@ -97,7 +97,7 @@ describe('which reader a wallet names', () => {
   })
 })
 
-// I1 and I8: the one write of a defined key passes the build's key, and never over another reader.
+// The one write of a defined key passes the build's key, and never over another reader (I1, I8).
 describe('naming the Voltz reader', () => {
   test('over no reader: Set with the build key and nothing else changed', async () => {
     await expect(sparkSetVoltzReader(IDENTITY, true)).resolves.toBe('answered')
@@ -181,7 +181,7 @@ describe('removing the Voltz reader', () => {
   })
 })
 
-// I1 at the source: one call in spark.ts passes a defined master identity key, and it is the build's.
+// One call in spark.ts passes a defined master identity key, and it is the build's (I1, read at the source).
 test('spark.ts passes a defined master identity key in one call only, from config', () => {
   const source = fs.readFileSync(path.join(__dirname, '../src/wallet/spark.ts'), 'utf8')
   const fields = [...source.matchAll(/sparkMasterIdentityPublicKey:\s*([^,\n]+)/g)].map(match => match[1].trim())

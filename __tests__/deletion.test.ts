@@ -281,6 +281,46 @@ describe('the request', () => {
     expect((await deletionMarkFor('primary'))?.state).toBe('pending')
   })
 
+  // The Voltz reader leaves with the data (I10 in docs/spark-notice.md), or the Voltz could go on reading a
+  // wallet whose data it erased.
+  test('takes the Voltz reader off the wallet before the request leaves the device', async () => {
+    await withKeychain(async () => {
+      const VOLTZ = '03' + 'a1'.repeat(32)
+      const named = (reader: string | undefined) => ({
+        sparkPrivateModeEnabled: true,
+        stableBalanceActiveLabel: undefined,
+        sparkMasterIdentityPublicKey: reader,
+      })
+      // The factory's object, the one src/ reads; a namespace import here would be a copy of it.
+      const config = jest.requireMock('../src/config') as typeof import('../src/config')
+      const reader = jest.spyOn(config, 'getSparkReaderPubkey').mockReturnValue(VOLTZ)
+      const order: string[] = []
+      sdk.getUserSettings.mockResolvedValueOnce(named(VOLTZ)).mockResolvedValueOnce(named(VOLTZ)).mockResolvedValue(named(undefined))
+      sdk.updateUserSettings.mockImplementationOnce(async (request: { sparkMasterIdentityPublicKey?: { tag: string } }) => {
+        order.push(String(request.sparkMasterIdentityPublicKey?.tag))
+      })
+      answers.request = [202, PENDING]
+      const real = fakeFetch.getMockImplementation()!
+      fakeFetch.mockImplementation(async (to, init) => {
+        if (to.endsWith('/api/wallet/delete')) {
+          order.push('request')
+        }
+        return real(to, init)
+      })
+
+      try {
+        expect(await requestDeletion(deps())).toMatchObject({ kind: 'pending' })
+      } finally {
+        fakeFetch.mockImplementation(real)
+        reader.mockRestore()
+        sdk.getUserSettings.mockReset()
+        sdk.getUserSettings.mockResolvedValue(named(undefined))
+      }
+
+      expect(order).toEqual(['Unset', 'request'])
+    })
+  })
+
   test("takes the wallet's webhook off the provider before the request leaves the device", async () => {
     await withKeychain(async () => {
       const GID = 'AbCdEfGhIjKlMnOpQrStUv'

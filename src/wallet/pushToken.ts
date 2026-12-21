@@ -15,6 +15,7 @@ import { identitySigner, walletSigner } from './identitySigner'
 import { deletionHolds } from './deletionMark'
 import { syncPaymentWebhook } from './paymentWebhook'
 import { sendDeviceForgets } from './deviceForget'
+import { keepSparkWatch, sendSparkWatchForgets, settleSparkNotice } from './sparkWatch'
 import { noteGatewayWebhookId, retireForgottenSecret, retireWebhookState, webhookStateFor } from './webhookSecret'
 import { loadRegistry } from './walletRegistry'
 import { getBreezLnurlDomain } from '../config'
@@ -34,10 +35,10 @@ import type { PushText } from './push'
 // While a decoy PIN exists, or when that cannot be read, the payment notices carry no amount, for
 // every wallet (push.ts). The gateway keeps the wording until the next registration, so a decoy that
 // comes, moves or goes registers again (App, onDecoyChanged).
-async function notificationText(): Promise<PushText> {
+const render = (key: string, lng: string): string => i18n.t(key, { lng })
+
+async function notificationText(plain: boolean): Promise<PushText> {
   const locale = i18n.language
-  const render = (key: string, lng: string): string => i18n.t(key, { lng })
-  const plain = await hasDecoyPin().catch(() => true)
   const payments = paymentTemplates(locale, render, plain)
   // Without its own wording the gateway words a payment with its defaults, which state the amount, so a
   // plain registration that cannot word them sends nothing.
@@ -264,14 +265,15 @@ export async function ensurePushRegistered(prompt = true): Promise<boolean> {
     // secret, sent while this registration is in flight, wins either way: the gateway removes what
     // the registration wrote, or refuses it as forgotten and this secret is retired.
     const hook = await webhookStateFor(signer.walletId, signer.pubkey)
-    return await registerPushDevice({
+    const plain = await hasDecoyPin().catch(() => true)
+    const registered = await registerPushDevice({
       gatewayUrl,
       domain,
       platform,
       token,
       identity: async () => signer.pubkey,
       sign: signer.sign,
-      text: await notificationText(),
+      text: await notificationText(plain),
       webhook: {
         secret: hook.secret,
         held: hook.webhookId !== undefined,
@@ -279,11 +281,19 @@ export async function ensurePushRegistered(prompt = true): Promise<boolean> {
         forgotten: () => retireForgottenSecret(signer.walletId, hook.secret, signer.pubkey),
       },
     })
+    // The Spark notice rides on the device row just written, and its wording follows the same decoy
+    // answer and language (sparkWatch.ts). A failure propagates, so a decoy change stays owed.
+    await keepSparkWatch({ gatewayUrl, domain, platform, token, signer, locale: i18n.language, render, plain })
+    return registered
   } finally {
     // On every connect whatever came before, a refusal included: a 409 deleted marks the wallet and
     // the pass then takes its webhook away, and a removal the provider has not confirmed is tried again.
     syncPaymentWebhook({ ...target, ...(token ? { token } : {}) }).catch(() => undefined)
     sendDeviceForgets().catch(() => undefined)
+    // A turn-off of the Spark notice this wallet still owes is finished whatever notifications say, a
+    // deletion included, since the reader stays named at the operators until it is removed.
+    settleSparkNotice(signer).catch(() => undefined)
+    sendSparkWatchForgets().catch(() => undefined)
   }
 }
 

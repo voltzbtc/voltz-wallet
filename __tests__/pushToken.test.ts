@@ -20,6 +20,8 @@ jest.mock('../src/config', () => ({
   getBreezLnurlDomain: jest.fn(() => 'lnurl.usevoltz.app'),
   getBreezSparkApiKey: jest.fn(() => 'key'),
   getBreezApiKey: jest.fn(() => 'key'),
+  // No reader in these builds, so the Spark notice stays out of every registration.
+  getSparkReaderPubkey: jest.fn(() => null),
 }))
 
 jest.mock('../src/wallet/spark', () => {

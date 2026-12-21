@@ -1,0 +1,387 @@
+import * as Keychain from 'react-native-keychain'
+import RNFS from 'react-native-fs'
+import i18n from '../src/i18n'
+import { LANGUAGES } from '../src/i18n/languages'
+import { sparkReadReader, sparkSetVoltzReader } from '../src/wallet/spark'
+import { ReaderHeldByExit, ReaderTaken } from '../src/wallet/errors'
+import { TEMPLATE_SEPARATOR } from '../src/wallet/push'
+import * as deletionMark from '../src/wallet/deletionMark'
+import {
+  forgetStatement,
+  keepSparkWatch,
+  loadWatchForgets,
+  readSparkNotice,
+  registerSparkWatch,
+  resetSparkWatchMemory,
+  retireSparkNoticeForDeletion,
+  sendSparkWatchForgets,
+  settleSparkNotice,
+  sparkWatchTemplates,
+  turnSparkNoticeOff,
+  turnSparkNoticeOn,
+  turningOff,
+  watchStatement,
+  type WatchDeps,
+} from '../src/wallet/sparkWatch'
+
+const READER = '03' + 'a1'.repeat(32)
+const PUBKEY = '02' + 'd4'.repeat(32)
+const DOMAIN = 'usevoltz.app'
+
+jest.mock('../src/config', () => ({
+  getBreezLnurlDomain: jest.fn(() => 'usevoltz.app'),
+  getSparkReaderPubkey: jest.fn(() => '03' + 'a1'.repeat(32)),
+  getRetiredSparkReaders: jest.fn(() => []),
+}))
+jest.mock('../src/wallet/spark', () => ({
+  sparkReadReader: jest.fn(async () => 'none'),
+  sparkSetVoltzReader: jest.fn(async () => 'answered'),
+}))
+
+const config = jest.requireMock('../src/config') as { getSparkReaderPubkey: jest.Mock; getBreezLnurlDomain: jest.Mock }
+const read = jest.mocked(sparkReadReader)
+const write = jest.mocked(sparkSetVoltzReader)
+
+// The Keychain as a store, in the order its writes happened, so a case can tell what came first.
+const keychain = new Map<string, string>()
+const order: string[] = []
+
+// DER hex, as the SDK signs, with the statement's length in it so two statements sign apart.
+const signer = { pubkey: PUBKEY, sign: jest.fn(async (message: string) => `3044${message.length.toString(16).padStart(8, '0')}`) }
+
+const render = (key: string, lng: string) => i18n.t(key, { lng })
+
+function okResponse(status = 200, body: unknown = { watching: true }): Response {
+  return { status, ok: status === 200, json: async () => body } as unknown as Response
+}
+
+function deps(over: Partial<WatchDeps> = {}): WatchDeps {
+  return {
+    gatewayUrl: `https://${DOMAIN}`,
+    domain: DOMAIN,
+    platform: 'ios',
+    token: 'fcm-token',
+    signer,
+    locale: 'en-US',
+    render,
+    plain: false,
+    now: () => 1_800_000_000_000,
+    request: jest.fn(async () => okResponse()),
+    ...over,
+  }
+}
+
+// No case reaches the network: the forgets a turn-off sends at once go here.
+const fetchMock = jest.fn(async (_url: string, _init?: RequestInit) => okResponse(500))
+global.fetch = fetchMock as unknown as typeof fetch
+
+beforeEach(() => {
+  jest.clearAllMocks()
+  fetchMock.mockResolvedValue(okResponse(500))
+  keychain.clear()
+  order.length = 0
+  ;(RNFS as unknown as { __reset: () => void }).__reset()
+  resetSparkWatchMemory()
+  config.getSparkReaderPubkey.mockReturnValue(READER)
+  config.getBreezLnurlDomain.mockReturnValue(DOMAIN)
+  read.mockResolvedValue('none')
+  write.mockImplementation(async () => {
+    order.push('write')
+    return 'answered'
+  })
+  jest.mocked(Keychain.getGenericPassword).mockImplementation(async options => {
+    const value = keychain.get(options?.service ?? '')
+    return value === undefined ? false : ({ username: 'sparkwatch', password: value, service: options?.service ?? '', storage: 'x' } as never)
+  })
+  jest.mocked(Keychain.setGenericPassword).mockImplementation(async (_user, password, options) => {
+    order.push(`set ${options?.service}`)
+    keychain.set(options?.service ?? '', password)
+    return false
+  })
+  jest.mocked(Keychain.resetGenericPassword).mockImplementation(async options => {
+    order.push(`reset ${options?.service}`)
+    keychain.delete(options?.service ?? '')
+    return true
+  })
+})
+
+describe('the statements', () => {
+  test('watch and forget, newline joined, timestamp last, in their own namespace', () => {
+    expect(watchStatement('d', 'p', 'r', 'ios', 't', 'pt-BR', 'a\u001fb', 'c\u001fd', 7)).toBe(
+      'voltz-spark-watch:v1\nwatch\nd\np\nr\nios\nt\npt-BR\na\u001fb\nc\u001fd\n7',
+    )
+    expect(forgetStatement('d', 'p', 7)).toBe('voltz-spark-watch:v1\nforget\nd\np\n7')
+  })
+})
+
+describe('the wording', () => {
+  const parts = (joined: string) => joined.split(TEMPLATE_SEPARATOR)
+
+  test('both bodies state the amount, and only the token pair names the token', () => {
+    const text = sparkWatchTemplates('en-US', render, false)!
+    const [btcTitle, tokenTitle] = parts(text.titles)
+    const [btcBody, tokenBody] = parts(text.bodies)
+    expect(btcBody).toContain('{amount}')
+    expect(tokenBody).toContain('{amount}')
+    expect(tokenTitle + tokenBody).toContain('{token}')
+    expect(btcTitle + btcBody).not.toContain('{token}')
+    expect(btcTitle + tokenTitle).not.toContain('{amount}')
+  })
+
+  test('the plain set, while a decoy PIN exists, states no amount and names no token', () => {
+    const text = sparkWatchTemplates('pt-BR', render, true)!
+    expect(text.titles + text.bodies).not.toMatch(/\{amount\}|\{token\}/)
+    expect(parts(text.bodies)).toEqual(['Abra a Voltz para ver.', 'Abra a Voltz para ver.'])
+  })
+
+  test('every locale words both sets, two parts each, within the gateway limits', () => {
+    for (const { code } of LANGUAGES) {
+      for (const plain of [false, true]) {
+        const text = sparkWatchTemplates(code, render, plain)
+        expect([code, plain, text === null]).toEqual([code, plain, false])
+        for (const part of [...parts(text!.titles), ...parts(text!.bodies)]) {
+          expect(part.length).toBeGreaterThan(0)
+          expect(part.length).toBeLessThanOrEqual(120)
+          expect(part).not.toContain('\n')
+        }
+        expect(parts(text!.titles)).toHaveLength(2)
+      }
+    }
+  })
+
+  test('a translation that lost its amount falls back to English for that part', () => {
+    const broken = (key: string, lng: string) => (lng === 'xx' && key === 'push.sparkReceivedBody' ? 'Money arrived' : render(key, 'en-US'))
+    const [btcBody] = parts(sparkWatchTemplates('xx', broken, false)!.bodies)
+    expect(btcBody).toBe(i18n.t('push.sparkReceivedBody', { lng: 'en-US' }))
+  })
+
+  test('null when even English breaks a rule', () => {
+    expect(sparkWatchTemplates('en-US', () => 'no amount here', false)).toBeNull()
+  })
+})
+
+// The registration carries the wallet's public key and the build's reader, and nothing else of the wallet (I1).
+describe('registering the watch', () => {
+  test('posts the signed statement with exactly its fields', async () => {
+    const d = deps()
+    await expect(registerSparkWatch(d)).resolves.toBe(true)
+    const [url, init] = jest.mocked(d.request!).mock.calls[0] as [string, RequestInit]
+    expect(url).toBe(`https://${DOMAIN}/api/spark/watch`)
+    const body = JSON.parse(String(init.body))
+    expect(Object.keys(body).sort()).toEqual(
+      ['bodies', 'locale', 'platform', 'pubkey', 'reader', 'signature', 'timestamp', 'titles', 'token'].sort(),
+    )
+    expect(body.reader).toBe(READER)
+    expect(body.pubkey).toBe(PUBKEY)
+    expect(body.timestamp).toBe(1_800_000_000)
+    const signed = signer.sign.mock.calls[0][0]
+    expect(signed).toBe(
+      watchStatement(DOMAIN, PUBKEY, READER, 'ios', 'fcm-token', 'en-US', body.titles, body.bodies, 1_800_000_000),
+    )
+  })
+
+  test('an unchanged registration is not sent twice in one process, and a changed one is', async () => {
+    const d = deps()
+    await registerSparkWatch(d)
+    await expect(registerSparkWatch(d)).resolves.toBe(false)
+    await registerSparkWatch({ ...d, plain: true })
+    expect(d.request).toHaveBeenCalledTimes(2)
+  })
+
+  test('a refusal throws and is sent again next time', async () => {
+    const d = deps({ request: jest.fn(async () => okResponse(409, { error: 'device' })) })
+    await expect(registerSparkWatch(d)).rejects.toThrow('409 device')
+    await expect(registerSparkWatch(d)).rejects.toThrow('409 device')
+    expect(d.request).toHaveBeenCalledTimes(2)
+  })
+
+  test('a 409 deleted is noted, so the status read writes the mark that holds the wallet', async () => {
+    const noted = jest.spyOn(deletionMark, 'noteGatewayDeleted')
+    const d = deps({ request: jest.fn(async () => okResponse(409, { error: 'deleted' })) })
+    await expect(registerSparkWatch(d)).rejects.toThrow()
+    expect(noted).toHaveBeenCalledWith({ pubkey: PUBKEY })
+    noted.mockRestore()
+  })
+
+  test('a build without a reader sends nothing', async () => {
+    config.getSparkReaderPubkey.mockReturnValue(null)
+    const d = deps()
+    await expect(keepSparkWatch(d)).resolves.toBe(false)
+    expect(d.request).not.toHaveBeenCalled()
+    expect(read).not.toHaveBeenCalled()
+  })
+
+  test('on connect, only a wallet that names the Voltz reader registers', async () => {
+    for (const reader of ['none', 'other'] as const) {
+      read.mockResolvedValueOnce(reader)
+      const d = deps()
+      await expect(keepSparkWatch(d)).resolves.toBe(false)
+      expect(d.request).not.toHaveBeenCalled()
+    }
+    read.mockResolvedValueOnce('voltz')
+    const d = deps()
+    await expect(keepSparkWatch(d)).resolves.toBe(true)
+    expect(d.request).toHaveBeenCalledTimes(1)
+    expect(write).not.toHaveBeenCalled()
+  })
+
+  test('a retired Voltz key is moved to the current one before registering', async () => {
+    read.mockResolvedValueOnce('retired').mockResolvedValueOnce('voltz')
+    await expect(keepSparkWatch(deps())).resolves.toBe(true)
+    expect(write).toHaveBeenCalledWith(PUBKEY, true)
+  })
+})
+
+// Off ends the watching, and the row never says off before a read shows no Voltz reader (I3).
+describe('turning the notice off', () => {
+  test('the marker is written before the reader is removed', async () => {
+    read.mockResolvedValue('none')
+    await expect(turnSparkNoticeOff(signer)).resolves.toBe('off')
+    const marker = order.indexOf('set com.voltz.wallet.sparkwatch.off')
+    expect(marker).toBeGreaterThanOrEqual(0)
+    expect(marker).toBeLessThan(order.indexOf('write'))
+    expect(write).toHaveBeenCalledWith(PUBKEY, false)
+    // The read showed no Voltz reader, so the marker went.
+    expect(await turningOff(PUBKEY)).toBe(false)
+  })
+
+  test('a read that still shows the Voltz reader says turning off, and the marker stays', async () => {
+    write.mockResolvedValue('noAnswer')
+    read.mockResolvedValue('voltz')
+    await expect(turnSparkNoticeOff(signer)).resolves.toBe('turningOff')
+    expect(await turningOff(PUBKEY)).toBe(true)
+    await expect(readSparkNotice(signer)).resolves.toBe('turningOff')
+  })
+
+  test('a read that does not answer says turning off, never off', async () => {
+    read.mockRejectedValue(new Error('unread'))
+    await expect(turnSparkNoticeOff(signer)).resolves.toBe('turningOff')
+    expect(await turningOff(PUBKEY)).toBe(true)
+  })
+
+  test('during an exit the removal waits, and the marker stays for the next connect', async () => {
+    write.mockRejectedValueOnce(new ReaderHeldByExit('exit'))
+    read.mockResolvedValue('voltz')
+    await expect(turnSparkNoticeOff(signer)).resolves.toBe('turningOff')
+    expect(await turningOff(PUBKEY)).toBe(true)
+
+    // The next connect, with the exit over, finishes it.
+    write.mockResolvedValue('answered')
+    read.mockResolvedValue('none')
+    await settleSparkNotice(signer)
+    expect(write).toHaveBeenLastCalledWith(PUBKEY, false)
+    expect(await turningOff(PUBKEY)).toBe(false)
+  })
+
+  test('while a turn-off is owed, a connect registers nothing', async () => {
+    read.mockResolvedValue('voltz')
+    write.mockResolvedValue('noAnswer')
+    await turnSparkNoticeOff(signer)
+    const d = deps()
+    await expect(keepSparkWatch(d)).resolves.toBe(false)
+    expect(d.request).not.toHaveBeenCalled()
+  })
+
+  test('the forget is signed now and queued until the gateway answers 200', async () => {
+    fetchMock.mockResolvedValue(okResponse(500))
+    await turnSparkNoticeOff(signer, () => 1_800_000_123_000)
+    await sendSparkWatchForgets()
+    const queued = await loadWatchForgets()
+    expect(queued).toEqual([
+      { pubkey: PUBKEY, domain: DOMAIN, signature: expect.any(String), timestamp: 1_800_000_123 },
+    ])
+    expect(signer.sign).toHaveBeenCalledWith(forgetStatement(DOMAIN, PUBKEY, 1_800_000_123))
+    const [url, init] = fetchMock.mock.calls.at(-1) as unknown as [string, RequestInit]
+    expect(url).toBe(`https://${DOMAIN}/api/spark/watch/forget`)
+    expect(JSON.parse(String(init.body))).toEqual({ pubkey: PUBKEY, signature: queued[0].signature, timestamp: 1_800_000_123 })
+
+    fetchMock.mockResolvedValue(okResponse(200, { forgotten: true }))
+    await sendSparkWatchForgets()
+    expect(await loadWatchForgets()).toEqual([])
+  })
+
+  test('the records survive an unparseable read by refusing, never by writing over', async () => {
+    keychain.set('com.voltz.wallet.sparkwatch.off', 'not json')
+    await expect(turningOff(PUBKEY)).rejects.toThrow('does not parse')
+    await expect(turnSparkNoticeOff(signer)).rejects.toThrow('does not parse')
+    expect(write).not.toHaveBeenCalled()
+    expect(keychain.get('com.voltz.wallet.sparkwatch.off')).toBe('not json')
+  })
+})
+
+describe('turning the notice on', () => {
+  test('a wallet that names another reader stays as it is', async () => {
+    write.mockRejectedValueOnce(new ReaderTaken())
+    await expect(turnSparkNoticeOn(signer)).resolves.toBe('other')
+  })
+
+  test('a write with no answer and a read that shows none is unknown, never off', async () => {
+    write.mockResolvedValueOnce('noAnswer')
+    read.mockResolvedValue('none')
+    await expect(turnSparkNoticeOn(signer)).resolves.toBe('unread')
+  })
+
+  test('a write that failed and a read that shows none is off', async () => {
+    write.mockRejectedValueOnce(new Error('network'))
+    read.mockResolvedValue('none')
+    await expect(turnSparkNoticeOn(signer)).resolves.toBe('off')
+  })
+
+  test('on once the read shows the Voltz reader, and a turn-off still owed is dropped', async () => {
+    read.mockResolvedValue('voltz')
+    write.mockResolvedValue('noAnswer')
+    await turnSparkNoticeOff(signer)
+    expect(await turningOff(PUBKEY)).toBe(true)
+    write.mockResolvedValue('answered')
+    await expect(turnSparkNoticeOn(signer)).resolves.toBe('on')
+    expect(await turningOff(PUBKEY)).toBe(false)
+  })
+})
+
+describe('the row as read', () => {
+  test.each([
+    ['none', 'off'],
+    ['voltz', 'on'],
+    ['retired', 'on'],
+    ['other', 'other'],
+  ] as const)('a wallet naming %s reads %s', async (reader, state) => {
+    read.mockResolvedValue(reader)
+    await expect(readSparkNotice(signer)).resolves.toBe(state)
+  })
+
+  test('no answer reads unread', async () => {
+    read.mockRejectedValue(new Error('unread'))
+    await expect(readSparkNotice(signer)).resolves.toBe('unread')
+  })
+
+  test('absent in a build without a reader', async () => {
+    config.getSparkReaderPubkey.mockReturnValue(null)
+    await expect(readSparkNotice(signer)).resolves.toBe('absent')
+  })
+})
+
+// Deleting the wallet's data at Voltz removes the Voltz reader too (I10).
+describe('before a data deletion', () => {
+  test('a wallet naming the Voltz reader has it removed, with the marker first', async () => {
+    read.mockResolvedValueOnce('voltz').mockResolvedValue('none')
+    await retireSparkNoticeForDeletion(PUBKEY)
+    expect(write).toHaveBeenCalledWith(PUBKEY, false)
+    expect(order.indexOf('set com.voltz.wallet.sparkwatch.off')).toBeLessThan(order.indexOf('write'))
+    expect(await turningOff(PUBKEY)).toBe(false)
+  })
+
+  test('a wallet naming no reader, or another one, is left alone', async () => {
+    for (const reader of ['none', 'other'] as const) {
+      read.mockResolvedValueOnce(reader)
+      await retireSparkNoticeForDeletion(PUBKEY)
+    }
+    expect(write).not.toHaveBeenCalled()
+  })
+
+  test('an unread setting leaves the marker, so the next connect removes it', async () => {
+    read.mockRejectedValue(new Error('unread'))
+    write.mockRejectedValue(new Error('network'))
+    await retireSparkNoticeForDeletion(PUBKEY)
+    expect(await turningOff(PUBKEY)).toBe(true)
+  })
+})
