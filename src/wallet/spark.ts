@@ -51,6 +51,7 @@ import {
   SkippedLeafReason_Tags,
   ConversionType,
   ConversionType_Tags,
+  AmountAdjustmentReason,
   CrossChainRouteFilter,
   defaultConfig,
   DepositClaimError,
@@ -3872,6 +3873,9 @@ export type SparkSendQuote = {
   /** Present when the SDK funds a Bitcoin send by converting a token first, which stable balance does
    *  on its own. `amount` stays the sats leaving, so a balance check must read conversion.amountIn. */
   conversion?: SparkSendConversion
+  /** A Lightning payment the person chose to fund from USDB, sized in sats: the recipient's figure is
+   *  exact and the USDB the sale takes is an estimate, since the SDK quotes it again at send. */
+  fromDollars?: true
 }
 
 /** The token leg of a Bitcoin send funded by a token (stable balance). */
@@ -3888,6 +3892,9 @@ export type SparkSendConversion = {
   /** Set when the send will size the conversion for another sats figure than this estimate did, so
    *  `amountIn` is near what converts rather than what converts: see routedQuote in sendAll.ts. */
   approximate?: boolean
+  /** Why the SDK sold more than the payment needs: the conversion minimum, or the whole balance since
+   *  what would remain is under that minimum. The surplus stays in the wallet as sats. */
+  adjustment?: 'flooredToMin' | 'wholeBalance'
 }
 
 // Both prepare responses carry the same estimate, so the mapping is shared rather than duplicated:
@@ -3895,6 +3902,7 @@ export type SparkSendConversion = {
 function sendConversionOf(
   prepared: { conversionEstimate?: ConversionEstimate },
   exactInput = false,
+  resized = false,
 ): SparkSendConversion | undefined {
   const est = prepared.conversionEstimate
   if (!est) {
@@ -3911,6 +3919,25 @@ function sendConversionOf(
     amountOut: Number(est.amountOut),
     ...(exactInput ? { expectedOut: expectedOfFloor(est.amountOut) } : {}),
     fee: Number(est.fee),
+    ...(resized ? { approximate: true } : {}),
+    ...(est.amountAdjustment === AmountAdjustmentReason.FlooredToMinLimit
+      ? { adjustment: 'flooredToMin' as const }
+      : est.amountAdjustment === AmountAdjustmentReason.IncreasedToAvoidDust
+      ? { adjustment: 'wholeBalance' as const }
+      : {}),
+  }
+}
+
+// Prepared answers of a Lightning payment funded from USDB at the person's choice. Held by identity, so
+// the confirm knows the source without trusting anything the screen hands back.
+const dollarSourced = new WeakSet<object>()
+
+// A token batch under way spends the same USDB through its own record, and a sale started beside it
+// could take what the batch counted on. Checked before street protection, so a refusal notes nothing
+// and keeps the handle.
+function refuseDollarSendDuringBatch(prepared: object | undefined): void {
+  if (prepared && dollarSourced.has(prepared) && connectedWalletId !== null && batchSendUnderWay(connectedWalletId)) {
+    throw new BatchInDoubt()
   }
 }
 
@@ -3977,6 +4004,9 @@ function feesIncludedQuote(
 // Step 1 of a send, which moves nothing. With tokenIdentifier set, amount and fee are that token's
 // base units, and only Spark destinations can carry a token. `dollarBalance` asks for a dollar
 // wallet's whole balance: `amount` then goes in as USDB base units, and the quote comes back in sats.
+// `fromDollars` pays an invoice in sats out of a sale of USDB: the request names no token and keeps
+// fees excluded, so the SDK sizes the sale to the sats the payment needs (prepare/bolt11.rs,
+// prepare_sats_denominated). A fixed invoice goes with no amount, the invoice naming it.
 // A typed token amount comes as a bigint, since a double cannot carry an 18-place figure.
 export async function sparkPrepareSend(
   destination: string,
@@ -3984,21 +4014,26 @@ export async function sparkPrepareSend(
   tokenIdentifier?: string,
   spendAll = false,
   dollarBalance = false,
+  fromDollars = false,
 ): Promise<SparkSendQuote> {
+  const dollars = fromDollars && !dollarBalance
   const prepared = await sending(() =>
     requireSdk().prepareSendPayment({
       paymentRequest: new PaymentRequest.Input({ input: paymentInput(destination) }),
       amount: amount === undefined ? undefined : BigInt(amount),
-      tokenIdentifier: dollarBalance ? USDB.identifier : tokenIdentifier,
-      conversionOptions: dollarBalance ? dollarSale() : undefined,
-      feePolicy: spendAll || dollarBalance ? FeePolicy.FeesIncluded : undefined,
+      tokenIdentifier: dollars ? undefined : dollarBalance ? USDB.identifier : tokenIdentifier,
+      conversionOptions: dollarBalance || dollars ? dollarSale() : undefined,
+      feePolicy: !dollars && (spendAll || dollarBalance) ? FeePolicy.FeesIncluded : undefined,
     }),
   )
   const handle = `spark_send_${++sendHandleSeq}`
   preparedSends.set(handle, prepared)
+  if (dollars) {
+    dollarSourced.add(prepared)
+  }
   const fee = sendFeeSat(prepared.paymentMethod)
   // What the SDK answered is sats on a dollar sale, whatever token went in.
-  const sentToken = dollarBalance
+  const sentToken = dollarBalance || dollars
     ? undefined
     : sendTokenIdentifier(prepared.paymentMethod) ?? tokenIdentifier
   return {
@@ -4011,7 +4046,8 @@ export async function sparkPrepareSend(
     onchainFees: onchainFeesOf(prepared.paymentMethod),
     description: sendDescription(prepared.paymentMethod),
     tokenIdentifier: sentToken,
-    conversion: sendConversionOf(prepared, dollarBalance),
+    conversion: sendConversionOf(prepared, dollarBalance, dollars),
+    ...(dollars ? { fromDollars: true as const } : {}),
   }
 }
 
@@ -4109,6 +4145,7 @@ export async function sparkPrepareCrossChainSend(
 // A quote compared and not chosen, so what it holds goes without a send.
 export function sparkDiscardSendQuote(handle: string): void {
   preparedSends.delete(handle)
+  lnurlPayPrepared.delete(handle)
 }
 
 // --- Cross-chain receives (USDT/USDC paid in on another chain, delivered to this wallet) ---
@@ -4611,6 +4648,7 @@ export async function sparkConfirmSend(
   preferSpark = false,
   street: StreetOptions = {},
 ): Promise<SparkSendStatus> {
+  refuseDollarSendDuringBatch(preparedSends.get(handle))
   const prepared = await takePrepared(handle, onchainSpeed, street)
   const walletId = connectedWalletId
   const res = await sending(async () =>
@@ -5108,14 +5146,17 @@ export async function sparkParseLnurlPay(destination: string): Promise<SparkLnur
 }
 
 // Step 1 of an LNURL pay, where the endpoint mints the invoice this quote covers. `dollarBalance` is
-// as in sparkPrepareSend, with the amount in USDB base units.
+// as in sparkPrepareSend, with the amount in USDB base units. `fromDollars` is as there too: the
+// amount stays sats, and the SDK sizes the sale to it and the fee (lnurl/pay.rs, MinAmountOut).
 export async function sparkPrepareLnurlPay(
   handle: string,
   amount: number,
   comment?: string,
   spendAll = false,
   dollarBalance = false,
+  fromDollars = false,
 ): Promise<SparkSendQuote> {
+  const dollars = fromDollars && !dollarBalance
   const payRequest = lnurlPayRequests.get(handle)
   if (!payRequest) {
     throw new Error('lnurl-pay not parsed')
@@ -5127,12 +5168,15 @@ export async function sparkPrepareLnurlPay(
       comment: comment && comment.length > 0 ? comment : undefined,
       validateSuccessActionUrl: undefined,
       tokenIdentifier: dollarBalance ? USDB.identifier : undefined,
-      conversionOptions: dollarBalance ? dollarSale() : undefined,
-      feePolicy: spendAll || dollarBalance ? FeePolicy.FeesIncluded : undefined,
+      conversionOptions: dollarBalance || dollars ? dollarSale() : undefined,
+      feePolicy: !dollars && (spendAll || dollarBalance) ? FeePolicy.FeesIncluded : undefined,
     }),
   )
   const payHandle = `lnurl_prep_${++lnurlHandleSeq}`
   lnurlPayPrepared.set(payHandle, prepared)
+  if (dollars) {
+    dollarSourced.add(prepared)
+  }
   const invoiceMsat = prepared.invoiceDetails?.amountMsat
   return {
     handle: payHandle,
@@ -5148,7 +5192,8 @@ export async function sparkPrepareLnurlPay(
     description: prepared.invoiceDetails?.description ?? undefined,
     // Without this a wallet holding only dollars reads as out of funds: the SDK has already prepared
     // the token sale, but the screen checks the balance against a conversion it never sees.
-    conversion: sendConversionOf(prepared, dollarBalance),
+    conversion: sendConversionOf(prepared, dollarBalance, dollars),
+    ...(dollars ? { fromDollars: true as const } : {}),
   }
 }
 
@@ -5169,6 +5214,7 @@ export async function sparkConfirmLnurlPay(
   if (key !== undefined && (!sparkSendTakesKey(handle) || !UUID.test(key))) {
     throw new Error('lnurl-pay takes no key')
   }
+  refuseDollarSendDuringBatch(prepared)
   await sending(() =>
     passStreet(handle, spendOfLnurl(prepared), street.approval, () => {
       if (lnurlPayPrepared.get(handle) !== prepared) {

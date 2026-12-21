@@ -623,6 +623,12 @@ export const ConversionType_Tags = {
   FromBitcoin: 'FromBitcoin',
 }
 
+// Numeric in the real binding, as there. Why a sale was sized above what the payment needs.
+export enum AmountAdjustmentReason {
+  FlooredToMinLimit = 0,
+  IncreasedToAvoidDust = 1,
+}
+
 // Numeric in the real binding. Only an AMM step is the wallet converting its own balance.
 export const ConversionProvider = { Amm: 0, Orchestra: 1, Boltz: 2 } as const
 export const ConversionStatus = { Pending: 0, Completed: 1, Failed: 2, RefundNeeded: 3, Refunded: 4 } as const
