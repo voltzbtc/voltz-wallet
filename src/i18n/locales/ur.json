@@ -452,7 +452,6 @@
     "title": "وصول کریں",
     "hintSparkLightning": "Lightning ایڈریس۔ ایک بار شیئر کریں، جب چاہیں وصول کریں۔",
     "hintInvoice": "ایک بار کا انوائس، صرف ایک ادائیگی کے لیے۔",
-    "hintSparkOnchain": "آن چین Bitcoin ایڈریس۔ دوبارہ استعمال کرنا محفوظ ہے۔",
     "hintSpark": "ایک Spark والٹ سے دوسرے میں براہِ راست جاتا ہے۔",
     "amount": "sats میں رقم",
     "range": "{{min}} اور {{max}} کے درمیان",

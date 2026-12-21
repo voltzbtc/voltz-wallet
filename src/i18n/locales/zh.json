@@ -448,7 +448,6 @@
     "title": "接收",
     "hintSparkLightning": "Lightning 地址。分享一次，随时接收。",
     "hintInvoice": "一次性发票，仅可支付一次。",
-    "hintSparkOnchain": "链上比特币地址，可安全重复使用。",
     "hintSpark": "直接从一个 Spark 钱包转到另一个。",
     "amount": "金额（sats）",
     "range": "介于 {{min}} 和 {{max}} 之间",

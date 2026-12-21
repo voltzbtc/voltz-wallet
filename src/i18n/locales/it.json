@@ -456,7 +456,6 @@
     "title": "Ricevi",
     "hintSparkLightning": "Indirizzo Lightning. Condividilo una volta, ricevi in qualsiasi momento.",
     "hintInvoice": "Una fattura una tantum, per un solo pagamento.",
-    "hintSparkOnchain": "Indirizzo Bitcoin onchain. Riutilizzabile in sicurezza.",
     "hintSpark": "Va direttamente da un portafoglio Spark a un altro.",
     "amount": "Importo in sats",
     "range": "Tra {{min}} e {{max}}",

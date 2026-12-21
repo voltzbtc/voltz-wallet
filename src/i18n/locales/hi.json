@@ -452,7 +452,6 @@
     "title": "प्राप्त करें",
     "hintSparkLightning": "Lightning पता। इसे एक बार साझा करें, कभी भी प्राप्त करें।",
     "hintInvoice": "एक बार का इनवॉइस, केवल एक भुगतान के लिए।",
-    "hintSparkOnchain": "ऑनचेन Bitcoin पता। दोबारा उपयोग करना सुरक्षित।",
     "hintSpark": "सीधे एक Spark वॉलेट से दूसरे में जाता है।",
     "amount": "राशि sats में",
     "range": "{{min}} और {{max}} के बीच",

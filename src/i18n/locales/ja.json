@@ -448,7 +448,6 @@
     "title": "受け取る",
     "hintSparkLightning": "Lightningアドレス。一度共有すれば、いつでも受け取れます。",
     "hintInvoice": "1回の支払いにのみ使える、使い切りのインボイスです。",
-    "hintSparkOnchain": "オンチェーンBitcoinアドレス。再利用しても安全です。",
     "hintSpark": "Sparkウォレットどうしで直接やり取りできます。",
     "amount": "金額（sats）",
     "range": "{{min}}から{{max}}の間",

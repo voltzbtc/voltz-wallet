@@ -456,7 +456,6 @@
     "title": "Receber",
     "hintSparkLightning": "Endereço Lightning. Partilhe uma vez, receba sempre.",
     "hintInvoice": "Uma fatura única, para um só pagamento.",
-    "hintSparkOnchain": "Endereço Bitcoin onchain. Pode reutilizar.",
     "hintSpark": "Vai diretamente de uma carteira Spark para outra.",
     "amount": "Valor em sats",
     "range": "Entre {{min}} e {{max}}",

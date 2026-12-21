@@ -452,7 +452,6 @@
     "title": "Receive",
     "hintSparkLightning": "Lightning address. Share it once, receive anytime.",
     "hintInvoice": "A one-off invoice, for a single payment.",
-    "hintSparkOnchain": "Onchain Bitcoin address. Safe to reuse.",
     "hintSpark": "Goes straight from one Spark wallet to another.",
     "amount": "Amount in sats",
     "range": "Between {{min}} and {{max}}",

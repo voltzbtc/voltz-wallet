@@ -456,7 +456,6 @@
     "title": "קבלה",
     "hintSparkLightning": "כתובת Lightning. שתף אותה פעם אחת, קבל מתי שתרצה.",
     "hintInvoice": "חשבונית חד-פעמית, לתשלום אחד בלבד.",
-    "hintSparkOnchain": "כתובת Bitcoin On-chain. בטוח לשימוש חוזר.",
     "hintSpark": "עובר ישירות מארנק Spark אחד לאחר.",
     "amount": "סכום ב-sats",
     "range": "בין {{min}} ל-{{max}}",

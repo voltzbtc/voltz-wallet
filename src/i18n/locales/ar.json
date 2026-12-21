@@ -468,7 +468,6 @@
     "title": "استلام",
     "hintSparkLightning": "عنوان Lightning. شاركه مرة واحدة، واستلم في أي وقت.",
     "hintInvoice": "فاتورة لمرة واحدة، لدفعة واحدة فقط.",
-    "hintSparkOnchain": "عنوان Bitcoin على السلسلة. آمن لإعادة الاستخدام.",
     "hintSpark": "ينتقل مباشرة من محفظة Spark إلى أخرى.",
     "amount": "المبلغ بـ sats",
     "range": "بين {{min}} و {{max}}",

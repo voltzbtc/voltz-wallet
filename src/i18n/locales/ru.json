@@ -460,7 +460,6 @@
     "title": "Получить",
     "hintSparkLightning": "Адрес Lightning. Поделитесь им один раз, получайте в любое время.",
     "hintInvoice": "Разовый счёт для одного платежа.",
-    "hintSparkOnchain": "Onchain-адрес Bitcoin. Можно использовать повторно.",
     "hintSpark": "Напрямую из одного кошелька Spark в другой.",
     "amount": "Сумма в sats",
     "range": "От {{min}} до {{max}}",

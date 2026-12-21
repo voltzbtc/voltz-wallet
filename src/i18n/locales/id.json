@@ -448,7 +448,6 @@
     "title": "Terima",
     "hintSparkLightning": "Alamat Lightning. Bagikan sekali, terima kapan saja.",
     "hintInvoice": "Invoice sekali pakai, untuk satu pembayaran.",
-    "hintSparkOnchain": "Alamat Bitcoin onchain. Aman untuk digunakan ulang.",
     "hintSpark": "Langsung dari satu dompet Spark ke dompet lainnya.",
     "amount": "Jumlah dalam sats",
     "range": "Antara {{min}} dan {{max}}",
