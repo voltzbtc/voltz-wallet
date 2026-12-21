@@ -369,7 +369,30 @@ leaves the device but the SDK's own traffic.
 
 Each connect turns Spark private mode on for a wallet where it is off, so the Spark operators do not
 show the public the wallet's balance and payments. It is a setting the operators hold for the
-wallet's key, written by a request the wallet signs on the device; no key leaves it.
+wallet's key, written by a request the wallet signs on the device; no key leaves it. It hides bitcoin
+only, and token balances stay public, as the next section says.
+
+## The Spark address
+
+A wallet's Spark address never changes, and part of what is held under it is public. Receive shows no
+notice about either on any option, so this is where both are written.
+
+- **It is the wallet's identity, and it stays the same.** The address carries the wallet's identity
+  public key (`identityPublicKey` in the SDK's `SparkAddressDetails`), which the SDK's types call a
+  stable, non-secret, per-wallet value. No SDK call gives the same wallet another one. The one input
+  that changes it is the account number in the derivation path (`m/8797555'/{account}'/...`), and a new
+  number changes every key, so the result is another wallet with its own balance, not a new address for
+  this one.
+- **Private mode hides bitcoin, not tokens.** Measured on 01/12/2026 on SDK 0.29.0 with two test
+  wallets, one of them as control. With private mode on, Sparkscan showed neither the bitcoin balance
+  nor bitcoin transfers, while token balances (USDB, DePix) and their conversions stayed public. Anyone
+  who has the address can therefore see those token balances and that history. This was not measured
+  again on SDK 0.32.0.
+- **Where Receive gives it out.** The Spark option shows the address, for bitcoin and for any token, and
+  a Spark invoice made there with an amount carries the same identity key. The Bitcoin option's code
+  carries it as `spark=`, so a payer whose wallet knows Spark pays over Spark. With no amount it rides in
+  the QR only, and what is drawn, copied and shared is the on-chain address alone. With an amount the
+  QR, the text, the copy and the share all carry it, beside the amount and the Lightning invoice.
 
 ## Transport to the gateway
 
