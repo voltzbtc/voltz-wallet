@@ -19,6 +19,7 @@ src/
     history.ts payment.ts   history model, grouping, date and time formatting
     paymentNotice.ts    what an in-app payment notice says: the record's rail, the asset, the amount
     receipt.ts          what a payment's receipt may state, from the record alone, and how its lines fit
+    convertOutcome.ts   whether a Convert that threw was refused before its deposit, or may have left
     conversionNotes.ts      what the SDK quoted for a Convert, read only where it gives nothing else
     paymentNotes.ts     the note a person writes on a payment, one file per wallet, on the device only
     contactRecords.ts   a contact's Spark address, the favourites and the list's sort, one file per wallet, its only writer
@@ -26,6 +27,7 @@ src/
     favourites.ts       Send's favourites row: the tiles in the kept order, and the list a reorder or a removal writes
     onchainAddresses.ts the on-chain addresses handed out, one file per wallet, its only writer, and whether the next is new
     historyCsv.ts       the history export as Koinly's Universal CSV, pure, from the rows the export read
+    sparkInvoice.ts     whether a Spark invoice names an amount, read from the invoice's own bytes
     batch.ts            a token batch's list: the parse, each line's check, the match of the prepare, the Pay gate
     batchInDoubt.ts     the record of a batch whose outcome is unknown, one file per wallet, its only writer
     merchant.ts merchantMode.ts   charge mode: the keypad's amount, the charge and which receive pays it,

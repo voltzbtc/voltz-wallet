@@ -72,6 +72,7 @@ import { __setEmergencyExitLiveForTests } from '../src/wallet/emergencyExit'
 import { forgetExitPlan, saveExitPlan } from '../src/wallet/exitPlan'
 import { SpendHeldByExit } from '../src/wallet/errors'
 import { planOf } from './support/exitFixtures'
+import { SDK_ERROR_TAGS, sdkError } from './support/sdkErrors'
 
 // The suite reads the dark palette, which every install opens in.
 const colors = palettes.dark
@@ -2114,6 +2115,39 @@ describe('Try again on a send in doubt (SND-02)', () => {
     expect(tryAgain(tree)).toBeDefined()
     expect(button(tree, 'send.backToDestination')).toBeDefined()
     expect(confirmButton(tree)).toBeUndefined()
+  })
+
+  // A NetworkError can be an operator that went silent after the send left, and its own words would ask
+  // for a second one. None of these words is a sentence the SDK says before it builds a transfer.
+  test.each(SDK_ERROR_TAGS)('a %s keeps the doubt in the words of a doubt, at the confirm and on Try again (I8)', async tag => {
+    const thrown = sdkError(tag, Object.freeze(['status: Unavailable, message: "tcp connect error"']))
+    jest.mocked(sparkConfirmSendHeld).mockRejectedValue(thrown)
+    jest.mocked(sparkRetryHeldSend).mockRejectedValue(thrown)
+    const tree = await inDoubt()
+    const doubted = () => {
+      expect(texts(tree)).toContain(i18n.t('send.failed'))
+      expect(texts(tree)).toContain(i18n.t('send.checkHistory'))
+      expect(texts(tree)).not.toContain(i18n.t('errors.offline'))
+      expect(tryAgain(tree)).toBeDefined()
+      expect(sparkDropHeldSend).not.toHaveBeenCalled()
+    }
+
+    doubted()
+    await pressBtn(tree, i18n.t('common.retry'))
+    expect(sparkRetryHeldSend).toHaveBeenCalledTimes(1)
+    doubted()
+  })
+
+  // With no key there is no Try again, so the line alone speaks for the doubt.
+  test('a send with no key says the same of a network that went silent (I8)', async () => {
+    jest.mocked(sparkSendTakesKey).mockReturnValue(false)
+    jest.mocked(sparkConfirmSend).mockRejectedValue(sdkError('NetworkError', Object.freeze(['transport error'])))
+    const tree = await inDoubt()
+
+    expect(texts(tree)).toContain(i18n.t('send.failed'))
+    expect(texts(tree)).toContain(i18n.t('send.checkHistory'))
+    expect(texts(tree)).not.toContain(i18n.t('errors.offline'))
+    expect(tryAgain(tree)).toBeUndefined()
   })
 
   test('Try again sends the held request under the key it first went out with, and prepares nothing', async () => {

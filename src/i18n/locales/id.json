@@ -782,7 +782,6 @@
     "feeApprox": "≈ {{pct}}%",
     "rate": "Kurs",
     "rateSats": "1 {{ticker}} = {{amount}} sats",
-    "ratePair": "1 {{from}} = {{amount}} {{to}}",
     "tapToEnter": "Ketuk untuk memasukkan jumlah",
     "feeInPrice": "Termasuk dalam harga",
     "action": "Konversi",
@@ -802,7 +801,6 @@
     "noAsset": "Aset tidak ditemukan.",
     "min": "Min",
     "pairNeedsBitcoin": "Saat dompet dolar aktif, token hanya bisa dikonversi menjadi dolar, karena bitcoin di tengah prosesnya akan kembali menjadi dolar.",
-    "stoppedInBitcoin": "Konversi berhenti di tengah jalan. Nilainya kini ada dalam bentuk bitcoin di dompet Anda.",
     "checkBalance": "Tidak dapat memastikan apakah konversi berhasil. Periksa saldo Anda sebelum mencoba lagi."
   },
   "deposits": {

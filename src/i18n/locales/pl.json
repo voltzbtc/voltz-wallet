@@ -833,7 +833,6 @@
     "feeApprox": "≈ {{pct}}%",
     "rate": "Kurs",
     "rateSats": "1 {{ticker}} = {{amount}} sats",
-    "ratePair": "1 {{from}} = {{amount}} {{to}}",
     "tapToEnter": "Dotknij, aby wpisać kwotę",
     "feeInPrice": "Wliczona w cenę",
     "action": "Przelicz",
@@ -853,7 +852,6 @@
     "noAsset": "Nie znaleziono aktywa.",
     "min": "Min",
     "pairNeedsBitcoin": "Przy włączonym portfelu dolarowym token można przeliczyć tylko na dolary, bo bitcoin po drodze znów zamieniłby się w dolary.",
-    "stoppedInBitcoin": "Przeliczenie zatrzymało się w połowie. Wartość jest w Twoim portfelu jako bitcoin.",
     "checkBalance": "Nie udało się potwierdzić, czy przeliczenie zostało wykonane. Sprawdź saldo, zanim spróbujesz ponownie."
   },
   "deposits": {

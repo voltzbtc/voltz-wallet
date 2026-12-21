@@ -816,7 +816,6 @@
     "feeApprox": "≈ {{pct}}%",
     "rate": "Cotización",
     "rateSats": "1 {{ticker}} = {{amount}} sats",
-    "ratePair": "1 {{from}} = {{amount}} {{to}}",
     "tapToEnter": "Toca para introducir un importe",
     "feeInPrice": "Incluida en el precio",
     "action": "Convertir",
@@ -836,7 +835,6 @@
     "noAsset": "Ningún activo encontrado.",
     "min": "Mín",
     "pairNeedsBitcoin": "Con la Cartera en dólares activada, un token solo se puede convertir en dólares, porque el bitcoin intermedio volvería a pasar a dólares.",
-    "stoppedInBitcoin": "La conversión se detuvo a mitad de camino. El valor quedó en bitcoin en tu cartera.",
     "checkBalance": "No se pudo confirmar si la conversión se realizó. Revisa tu saldo antes de volver a intentar."
   },
   "deposits": {

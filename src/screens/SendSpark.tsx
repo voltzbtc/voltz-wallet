@@ -82,6 +82,7 @@ import { NfcReadSheet } from '../components/NfcReadSheet'
 import {
   SpendNotNoted,
   classifyWalletError,
+  type WalletErrorCode,
   isExpiredInvoiceRefusal,
   isUsedInvoiceRefusal,
   walletErrorKey,
@@ -223,6 +224,13 @@ const REFUSAL_KEY: Record<Refusal, string> = {
   nameUnpayable: 'send.nameUnpayable',
   nameUnverified: 'send.nameUnverified',
 }
+
+// The codes read from a sentence the SDK says only before it builds a transfer (spark-wallet wallet.rs,
+// SelfPaymentNotAllowed and select_leaves_with_retry), so a send in doubt still says them.
+const SAID_BEFORE_A_TRANSFER: ReadonlySet<WalletErrorCode> = new Set<WalletErrorCode>([
+  'selfPayment',
+  'balanceSettling',
+])
 
 // The kinds Send never prepares, each of which says why through refusalOf.
 const REFUSED_KINDS: ReadonlySet<SparkDestinationKind> = new Set<SparkDestinationKind>([
@@ -1561,7 +1569,7 @@ export function SendSpark(): React.JSX.Element {
       } else {
         letGo()
       }
-      setError(sendFailureLine(cause, code, converts))
+      setError(sendFailureLine(cause, code, converts, uncertain))
     } finally {
       setSendStage(null)
       setPressedRates(null)
@@ -1571,12 +1579,20 @@ export function SendSpark(): React.JSX.Element {
 
   // The line for a send that threw, the same at a confirm and on Try again. An invoice already used is
   // named only on an invoice's send with no conversion ahead of it: a conversion's token leg answers
-  // AlreadyExists too (spark/src/token/allowance/error.rs), about no invoice at all.
-  function sendFailureLine(cause: unknown, code: ReturnType<typeof classifyWalletError>, converts: boolean) {
+  // AlreadyExists too (spark/src/token/allowance/error.rs), about no invoice at all. A send in doubt
+  // takes its line from no other code, since a NetworkError can be an operator that went silent after the
+  // send left, and "Try again" would ask for a second one.
+  function sendFailureLine(
+    cause: unknown,
+    code: WalletErrorCode,
+    converts: boolean,
+    uncertain: boolean,
+  ) {
     if (kind === 'bolt11' && !converts && isUsedInvoiceRefusal(cause)) {
       return t('errors.invoiceUsed')
     }
-    return code === 'unknown' ? t('send.failed') : t(walletErrorKey(code))
+    const told = !uncertain || (!converts && SAID_BEFORE_A_TRANSFER.has(code))
+    return told && code !== 'unknown' ? t(walletErrorKey(code)) : t('send.failed')
   }
 
   // What a send's answer shows, the same whether a confirm or Try again brought it.
@@ -1646,7 +1662,7 @@ export function SendSpark(): React.JSX.Element {
       // A retry turned away (a fee that moved, a lapsed invoice, an invoice that already has a payment,
       // which may be the first attempt's) says only that this attempt did not go. The first one's end is
       // still unknown, so the doubt and Try again stay.
-      setError(sendFailureLine(cause, code, quote.value.conversion !== undefined))
+      setError(sendFailureLine(cause, code, quote.value.conversion !== undefined, true))
     } finally {
       retrying.current = false
       setSendStage(null)

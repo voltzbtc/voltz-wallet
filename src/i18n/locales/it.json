@@ -816,7 +816,6 @@
     "feeApprox": "≈ {{pct}}%",
     "rate": "Tasso",
     "rateSats": "1 {{ticker}} = {{amount}} sats",
-    "ratePair": "1 {{from}} = {{amount}} {{to}}",
     "tapToEnter": "Tocca per inserire un importo",
     "feeInPrice": "Inclusa nel prezzo",
     "action": "Converti",
@@ -836,7 +835,6 @@
     "noAsset": "Nessun asset trovato.",
     "min": "Min",
     "pairNeedsBitcoin": "Con il Wallet in dollari attivo, un token si può convertire solo in dollari, perché il bitcoin intermedio si riconvertirebbe in dollari.",
-    "stoppedInBitcoin": "La conversione si è fermata a metà. Il valore è in bitcoin nel tuo wallet.",
     "checkBalance": "Impossibile confermare se la conversione è andata a buon fine. Controlla il saldo prima di riprovare."
   },
   "deposits": {

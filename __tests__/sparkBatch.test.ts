@@ -1,3 +1,5 @@
+import fs from 'fs'
+import { join } from 'path'
 import RNFS from 'react-native-fs'
 import { bech32m } from '@scure/base'
 import {
@@ -29,16 +31,19 @@ import {
   disconnectSpark,
   sparkFindBatch,
   sparkPrepareSendBatch,
+  sparkRecoveryRefused,
   sparkSendBatch,
   sparkStreetCheckBatch,
   sparkTokenBalance,
   __forgetNameReadsForTests,
 } from '../src/wallet/spark'
+import { ALLOWANCE_REASON, classifyPullOutcome } from '../src/wallet/allowance'
 import { approveSend } from '../src/wallet/streetGuard'
 import { getActiveWalletId } from '../src/wallet/walletRegistry'
 import { USDB } from '../src/wallet/tokens'
 import { installKeychainStore, type KeychainStore } from './support/keychainStore'
 import { planOf } from './support/exitFixtures'
+import { SDK_ERROR_TAGS, sdkError } from './support/sdkErrors'
 import NativeVoltzDurable from '../specs/NativeVoltzDurable'
 
 // The batch path in spark.ts, over the SDK mock: what reaches prepareSendBatch and sendBatch, what is
@@ -364,6 +369,41 @@ describe('the send', () => {
       expect(await refusal(sparkSendBatch(handle))).toBe(proven)
       expect(await readBatchInDoubt('primary')).toEqual({ kind: 'none' })
     }
+  })
+
+  // What each decider does with every variant, the held send's own being in sendSpark.test.tsx. The words
+  // and the reason are the ones that do clear, so only the variant can keep the record.
+  describe.each(SDK_ERROR_TAGS)('a %s (I8)', tag => {
+    it('clears a batch, a pull or a kept recovery only where that variant is the proof', async () => {
+      const handle = await prepared()
+      sdk.sendBatch.mockRejectedValueOnce(sdkError(tag, ['Invalid spark address']))
+      await refusal(sparkSendBatch(handle))
+      const batch = (await readBatchInDoubt('primary')).kind === 'none'
+
+      const stale = { reason: ALLOWANCE_REASON.PreparedPullStale, details: 'refused', docsUrl: '' }
+      const pull = classifyPullOutcome({ error: sdkError(tag, stale) }, 'first', false).kind !== 'checking'
+
+      expect({ batch, pull, recovery: sparkRecoveryRefused(sdkError(tag, ['bad'])) }).toEqual({
+        batch: tag === 'InvalidInput',
+        pull: tag === 'TokenAllowance',
+        recovery: tag === 'InvalidInput',
+      })
+    })
+  })
+
+  // A variant a later SDK adds has to be named in the list before it can ship unread.
+  it('the list of variants names every one the installed binding declares', () => {
+    const typings = fs.readFileSync(
+      join(
+        __dirname,
+        '../node_modules/@breeztech/breez-sdk-spark-react-native/lib/typescript/module/src/generated/breez_sdk_spark.d.ts',
+      ),
+      'utf8',
+    )
+    const block = /export declare enum SdkError_Tags \{([^}]*)\}/.exec(typings)
+    const declared = [...(block?.[1] ?? '').matchAll(/(\w+) = "/g)].map(([, name]) => name)
+    expect(declared.length).toBeGreaterThan(20)
+    expect(declared.filter(name => !SDK_ERROR_TAGS.some(known => known === name))).toEqual([])
   })
 
   it('signs nothing once an exit is alive, and clears the record it wrote (I3)', async () => {

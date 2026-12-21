@@ -816,7 +816,6 @@
     "feeApprox": "≈ {{pct}}%",
     "rate": "Taux",
     "rateSats": "1 {{ticker}} = {{amount}} sats",
-    "ratePair": "1 {{from}} = {{amount}} {{to}}",
     "tapToEnter": "Touchez pour saisir un montant",
     "feeInPrice": "Incluse dans le prix",
     "action": "Convertir",
@@ -836,7 +835,6 @@
     "noAsset": "Aucun actif trouvé.",
     "min": "Min",
     "pairNeedsBitcoin": "Quand le Portefeuille en dollars est activé, on ne peut convertir un token qu'en dollars, car le bitcoin intermédiaire se reconvertirait en dollars.",
-    "stoppedInBitcoin": "La conversion s'est arrêtée en cours de route. Le montant est en bitcoin dans votre portefeuille.",
     "checkBalance": "Impossible de confirmer si la conversion a été effectuée. Vérifiez votre solde avant de réessayer."
   },
   "deposits": {

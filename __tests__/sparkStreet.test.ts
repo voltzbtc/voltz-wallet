@@ -353,6 +353,29 @@ describe('what cannot be known asks (I2)', () => {
     expect(await sparkStreetCheck(await prepared(60_000n))).toMatchObject({ ask: true, reason: 'over' })
   })
 
+  // ConversionStatus: 0 Pending, 1 Completed, 2 Failed, 3 RefundNeeded, 4 Refunded.
+  it.each([0, 1, 2, 3, 4])('leaves a conversion leg out at conversion status %s, whatever its purpose and asset (I7)', async status => {
+    turnOn()
+    const purposes = [undefined, { tag: 'SelfTransfer' }, { tag: 'AutoConversion' }, { tag: 'OngoingPayment' }]
+    const legs = purposes.flatMap(purpose => {
+      const conversionInfo = { tag: 'Amm', inner: { poolId: 'orchestra:q1', status, purpose } }
+      return [
+        payment({ amount: 500_000n, details: { tag: 'Spark', inner: { conversionInfo } } }),
+        payment({
+          amount: 500_000_000n,
+          method: 2,
+          details: {
+            tag: 'Token',
+            inner: { metadata: { identifier: USDB.identifier, ticker: 'USDB', decimals: 6 }, conversionInfo },
+          },
+        }),
+      ]
+    })
+    sdk.listPayments.mockResolvedValue({ payments: legs })
+    expect(await sparkStreetSent()).toBe(0)
+    expect(await sparkStreetCheck(await prepared(60_000n))).toEqual({ ask: false })
+  })
+
   it('asks for every send while the setting cannot be read (I10)', async () => {
     store.entries.set(SETTING, '{"v":1,')
     const handle = await prepared(1n)

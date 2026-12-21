@@ -64,24 +64,24 @@ with a wallet nobody saw.
 ## The bridge to the SDK
 
 The provider is handed to the client through `bridgedProvider`, never left to the zero-config default.
-The package's JS does not meet the generated bridge in four places, read on 0.26.0 and with the same
-controls passing on 0.27.2, nor its own iOS module in a fifth, measured on 0.28.0:
+The package's JS does not meet the generated bridge in four places, read on 0.26.0 and again in the
+source of 0.32.0, nor its own iOS module in a fifth, measured on 0.28.0 and declared the same at 0.32.0:
 
 | What the provider does | What the bridge does with it |
 |---|---|
-| Rejects with `PasskeyPrfException` | `isErrorType` is `PrfProviderError.instanceOf`, so it is `CALL_UNEXPECTED_ERROR`. `PrfProviderError` has no `From<UnexpectedUniFFICallbackError>`, so `handle_callback_unexpected_error` panics, and `[profile.release]` sets `panic = "abort"` |
+| Rejects with `PasskeyPrfException` | `isErrorType` is `PrfProviderError.instanceOf`, so it is `CALL_UNEXPECTED_ERROR`. From 0.30 the SDK turns that into `PrfProviderError.Generic` (`from_unexpected_callback_error` in `error.rs`), so a dismissed sheet and an absent credential both lose their name. Before, with no such conversion, it panicked in a library built to abort |
 | Answers `null` for an absent field | `FfiConverterOptional` tests `value !== undefined`, so the item converter reads `null`. The throw lands in `handleSuccess`, past the promise, and the Rust future never completes |
 | Answers the domain check with `{ kind }` | The converter switches on `.tag`, with the same outcome as null |
 | Iterates `allowCredentials` as bytes | The bridge hands `ArrayBuffer`s, which are not iterable, so a pinned sign-in throws before the native call |
 | Asks the iOS domain check with `rpId` alone | `BreezSdkSparkPasskey.m` declares `rpId`, `teamId`, `resolve`, `reject`. The TurboModule hands the resolve block over as `teamId`, Swift's string bridge raises `NSInvalidArgumentException`, and the app ends at the first availability check. No JS `catch` sees it. `bridgedProvider` answers `Skipped` on iOS without crossing |
 
 `__tests__/passkey.test.ts` runs the package's real `PasskeyProvider` over a fake native module, and
-shows the panic, the hang and the pinned sign-in with the bare provider as controls. The double in
+shows the lost name, the hang and the pinned sign-in with the bare provider as controls. The double in
 `__mocks__/@breeztech/breez-sdk-spark-react-native/passkey-prf-provider.ts` applies the bridge's rules
 to whatever crosses it, so a value the real bridge would refuse fails there too.
 
-The first four were read in the generated code and in uniffi and reproduced under Node; the effect of
-the abort in particular is an inference from the profile and the conversion. The fifth was measured on
+The first four were read in the generated code and in uniffi and reproduced under Node, none of them on a
+device. The fifth was measured on
 the iOS 26.5 simulator in November 2026: with the switch on, a build without the guard closed itself as
 Welcome opened. `CredentialNotFound` is what `connectWithPasskey` falls through on, so without the
 mapping a first registration from Welcome could not happen at all.
@@ -91,7 +91,11 @@ and no passkey, iOS answers `.canceled`, the same code as a dismissed sheet, and
 `PasskeyAssertionCore.swift` reads a cancel under 300 ms as no credential and anything longer as the
 person's. Apple offers no way to tell the two apart, and a cold first tap can pass the 300 ms with no
 sheet shown, as one device did on the iOS 26.5 simulator while another answered in about 280 ms.
-Breez's rule and its 300 ms are the same from 0.28.0 to 0.28.5.
+Breez's rule and its 300 ms are the same from 0.28.0 to 0.32.0.
+
+A sign-in from 0.32.0 on also hands back the credential's user handle, `userId`, which crosses as an
+`ArrayBuffer` or `undefined` like the credential's id. It changes no salt, no order of seeds and no
+derivation, so a passkey made before gives the same words, and the app stores and reads none of it.
 
 So on iOS a refused connect on Welcome claims nothing about the person. Its line says only that the
 passkey did not open and asks which way to go. Try again runs the same connect, and Create a new

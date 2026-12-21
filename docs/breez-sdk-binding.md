@@ -87,7 +87,7 @@ ends as without a connection. `identitySigner` hands out the pubkey and a signer
 
 ## A refusal from the LNURL server arrives as `NetworkError`
 
-SDK 0.27.2 turns every answer of the LNURL server other than 2xx or 401 into `SdkError.NetworkError`
+The SDK turns every answer of the LNURL server other than 2xx or 401 into `SdkError.NetworkError`
 (a 401 becomes `InvalidInput`). On React Native the error's `message` is only the class name,
 `SdkError.NetworkError`, so a check on `err.message` never sees why the server refused. The status
 and the body travel in `inner[0]`:
@@ -103,7 +103,7 @@ got an answer. Moving an address between wallets reads its refusal this way. Eve
 to the LNURL server fails in the same shape, `registerLightningAddress` included.
 
 The wording comes from the SDK's `From<LnurlServerError> for SdkError`
-(`crates/breez-sdk/core/src/error.rs` at 0.27.2), not from the binding's types, so an SDK upgrade can
+(`crates/breez-sdk/core/src/error.rs`, the same from 0.27.2 to 0.32.0), not from the binding's types, so an SDK upgrade can
 change it without any compile error. The move then falls back to its generic message. The fixtures
 in `__tests__/lnRefusal.test.ts` and `__tests__/lnAddressScreen.test.tsx` copy the 0.27.2 wording,
 so the suite stays green through that change, and an SDK upgrade rereads that function.
@@ -112,7 +112,7 @@ so the suite stays green through that change, and an SDK upgrade rereads that fu
 
 Every call to the LNURL server (`getLightningAddress`, `checkLightningAddressAvailable`,
 `registerLightningAddress` and the rest) goes through the SDK's own HTTP client, whose requests time
-out after 60 s (`REQUEST_TIMEOUT` in `crates/platform-utils/src/http/mod.rs` at 0.27.2, applied per
+out after 60 s (`REQUEST_TIMEOUT` in `crates/platform-utils/src/http/mod.rs` at 0.32.0, applied per
 request in `http/client.rs`). A server that stops answering therefore holds each call for a minute,
 and the generated-name loop makes up to 15 of them. `spark.ts` runs every address change in one
 turn, so an automatic work stops starting calls `ADDRESS_TURN_LIMIT_MS` after its turn began and ends
@@ -125,7 +125,7 @@ run at once. The customer's own register is one call and is never cut.
 `parse` reads text with an `@` as a lightning address first: a GET to
 `https://<domain>/.well-known/lnurlp/<user>` under the 60 s timeout above. Only when that yields
 nothing does it look up the BIP-353 record `<user>.user._bitcoin-payment.<domain>` (`parse_core` and
-`parse_bip_353` in `common/src/input/parser/mod.rs` at 0.29.0). A leading `₿` is stripped for the
+`parse_bip_353` in `common/src/input/parser/mod.rs` at 0.32.0). A leading `₿` is stripped for the
 lookup only, and each label must be letters, digits, `-` or `_`, at most 63 long. The SDK proves the
 record with DNSSEC itself, over plain TCP to 1.1.1.1 on port 53, with no timeout of its own. A
 missing record, a proof that fails and a DNS server out of reach all answer `None`, so the parse
@@ -174,7 +174,7 @@ What the app does with it (`src/wallet/bip353.ts`, `src/wallet/spark.ts`, `SendS
   lightning address, then the Spark address, then a silent payment address, then the on-chain address.
   Spark comes after both Lightning legs because a Spark transfer shows the receiver the paying
   wallet's Spark address, and whenever it pays, whatever else the record lists, the review says so
-  (`send.namePaysSpark`). Only mainnet legs count. A Spark invoice, an offer (0.29.0 has no BOLT12
+  (`send.namePaysSpark`). Only mainnet legs count. A Spark invoice, an offer (0.32.0 has no BOLT12
   send) and an invoice that ran out are passed over, the last without the expired invoice prompt,
   which is for an invoice someone pasted. When a record lists an offer beside the on-chain leg
   chosen, the review says why the payment goes on-chain.
@@ -196,7 +196,7 @@ What the app does with it (`src/wallet/bip353.ts`, `src/wallet/spark.ts`, `SendS
 ## Private mode is set once by the SDK and kept by the app
 
 `private_enabled_default` (true by default) turns Spark private mode on at the first connect of a
-wallet's storage and marks that done (`sdk/init.rs` at 0.29.0), so a wallet first opened under an SDK
+wallet's storage and marks that done (`sdk/init.rs` at 0.32.0), so a wallet first opened under an SDK
 that did not, or switched off since, stays public. A throwaway 0.29.0 wallet read it on at once
 (01/12/2026). Each connect in `spark.ts` reads `getUserSettings()` and, when it is off, writes
 `sparkPrivateModeEnabled: true` with every other field undefined. Nothing waits for it, a failure is
@@ -218,11 +218,11 @@ without one.
 
 ## Only the first `Synced` says the wallet itself synced
 
-From 0.28.0, and unchanged at 0.29.0, the SDK holds back its first `SdkEvent::Synced` until the wallet part of a sync has
+From 0.28.0, and unchanged at 0.32.0, the SDK holds back its first `SdkEvent::Synced` until the wallet part of a sync has
 succeeded and, when real-time sync is on, until an incoming real-time sync has reported or failed
-(`crates/breez-sdk/core/src/events.rs`, lines 442 to 456, the condition at 447 to 451). Every later
+(`emit_synced` in `crates/breez-sdk/core/src/events.rs`). Every later
 one is sent when any part of a sync succeeded, the wallet, the wallet state, the deposits or the
-LNURL metadata, or when a real-time sync brought changes in (`any_non_zero`, checked at line 466).
+LNURL metadata, or when a real-time sync brought changes in (`any_non_zero`, in the same function).
 `sync_wallet_internal` logs a failed `spark_wallet.sync()` and still emits the event and returns `Ok`
 (`crates/breez-sdk/core/src/sdk/sync.rs`, lines 170 to 190 and 306 to 308). The binding's `Synced`
 carries no payload.
@@ -492,8 +492,8 @@ and its success action keeps the preimage an encrypted one needs.
 
 ## A cross-chain quote's `expiresAt` has two formats
 
-The binding's comment says ISO8601, which holds only for Orchestra (RFC3339). Boltz answers unix
-seconds as text (`cross_chain/boltz.rs`). `quoteExpiryMs` reads both and answers null for anything
+The binding's comment says ISO8601, which Orchestra follows (RFC3339). Boltz, the provider that left the
+SDK in 0.30, answered unix seconds as text. `quoteExpiryMs` reads both and answers null for anything
 else, which sets no timer and leaves the SDK's own check. That check runs when the provider's send
 starts and refuses with `SdkError.InvalidInput`, whose message is only the class name and whose
 `inner[0]` says "Cross-chain quote has expired. Please re-prepare." `classifyWalletError` reads that
@@ -506,10 +506,20 @@ send itself is safe only without a token leg (`cross_chain.md`), so nothing here
 ## A fee refused at send left nothing behind
 
 With fees included the SDK prices the fee again right before it pays and refuses a higher one, in a
-Generic saying "Fee increased" (`utils/fees.rs` from `payments/send/bolt11.rs` line 193 and
-`cross_chain/boltz.rs` line 699, and `lnurl/pay.rs` line 201). Each comes ahead of the payment, so
+Generic saying "Fee increased" (`utils/fees.rs` at 0.32.0, "since prepare" on a send and "between queries"
+on an LNURL pay). Each comes ahead of the payment, so
 `SendSpark` shows the refusal with no word about checking the history. A send funded with a conversion
 stays in doubt, since the conversion runs first; this is read from the source, not measured.
+
+## An operator out of reach is a `NetworkError`, which proves nothing about a send
+
+From 0.30 a spark-wallet error that says an operator or a provider did not answer (unavailable, a deadline,
+a 5xx, the transport) becomes `SdkError.NetworkError` (`error.rs`, `From<SparkWalletError>`), where it was a
+`SparkError`. It can come after the payment left. So it clears no batch, charge, kept recovery or held
+send, and a send in doubt keeps the words of a doubt rather than "No connection. Try again."
+(`sendFailureLine` in `SendSpark`). `__tests__/support/sdkErrors.ts` lists every variant of `SdkError`, the
+tables that read it are in `__tests__/sparkBatch.test.ts` and `__tests__/sendSpark.test.tsx`, and a variant
+a later SDK adds fails the first until it is listed.
 
 ## A send in doubt is asked for by its key before it goes again
 
