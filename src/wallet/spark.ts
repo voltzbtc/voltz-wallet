@@ -7450,10 +7450,11 @@ function firstSighting(seen: Set<string>, id: string): boolean {
 
 // A bare receive reaches the screen only after it is read again, on the connection it arrived on, and not
 // while a conversion could be giving it back. A move of the active wallet leaves that connection up until
-// Home reconnects, so each round asks the registry too, and one that cannot be read announces nothing,
-// since History holds the record either way. The two holds keep their own windows: an AMM count, or a
-// send list that did not answer, holds for REFUND_NAMED_WITHIN_MS, and an open cross-chain send for
-// CROSS_CHAIN_REFUND_NAMED_WITHIN_MS, both counted from the first round.
+// Home reconnects, so each round asks the registry too. A registry that cannot be read says nothing about
+// the round, as a count that failed, and is asked again while the transfer could still be held; one never
+// read announces nothing, since History holds the record either way. The two holds keep their own
+// windows: an AMM count, or a send list that did not answer, holds for REFUND_NAMED_WITHIN_MS, and an open
+// cross-chain send for CROSS_CHAIN_REFUND_NAMED_WITHIN_MS, both counted from the first round.
 function announceAfterRecheck(
   connection: Connection,
   walletId: string | null,
@@ -7464,12 +7465,31 @@ function announceAfterRecheck(
 ): void {
   const { sdk } = connection
   const here = () => !stopped() && live === connection
-  const onThisWallet = async () => ((await getActiveWalletId()) ?? PRIMARY_ID) === walletId && here()
+  // Null is a registry that could not be read.
+  const onThisWallet = (): Promise<boolean | null> =>
+    getActiveWalletId().then(
+      id => (id ?? PRIMARY_ID) === walletId && here(),
+      () => null,
+    )
   const start = performance.now()
   const ammLeft = () => start + REFUND_NAMED_WITHIN_MS - performance.now()
   const crossLeft = () => start + CROSS_CHAIN_REFUND_NAMED_WITHIN_MS - performance.now()
+  let crossOpen = false
+  const unread = () => {
+    const left = Math.max(ammLeft(), crossOpen ? crossLeft() : 0)
+    if (here() && left > 0) {
+      later(run, Math.min(REFUND_READ_EVERY_MS, left))
+    }
+  }
   const check = async (): Promise<void> => {
-    if (!here() || !(await onThisWallet())) {
+    if (!here()) {
+      return
+    }
+    const mine = await onThisWallet()
+    if (mine !== true) {
+      if (mine === null) {
+        unread()
+      }
       return
     }
     // Before the transfer is read. The SDK names a refund and only then drops its conversion
@@ -7492,6 +7512,7 @@ function announceAfterRecheck(
     if (!here() || sends?.names === true) {
       return
     }
+    crossOpen = sends?.open === true
     // A read that fails takes what the event said: a real receive with no notice is the worse of the two,
     // and History holds the record.
     const current = await sdk.getPayment({ paymentId: payment.id }).then(res => res.payment, () => payment)
@@ -7499,14 +7520,17 @@ function announceAfterRecheck(
       return
     }
     const ammHolds = ammLeft() > 0 && (ammOpen !== 0 || sends === null)
-    const crossHolds = crossLeft() > 0 && sends?.open === true
+    const crossHolds = crossLeft() > 0 && crossOpen
     if (ammHolds || crossHolds) {
       const held = Math.max(ammHolds ? ammLeft() : 0, crossHolds ? crossLeft() : 0)
       later(run, Math.min(REFUND_READ_EVERY_MS, held))
       return
     }
-    if (await onThisWallet()) {
+    const last = await onThisWallet()
+    if (last === true) {
       onUpdate(receivedUpdate(current), walletId)
+    } else if (last === null) {
+      unread()
     }
   }
   const run = () => {

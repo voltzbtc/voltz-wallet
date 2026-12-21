@@ -764,6 +764,34 @@ describe('one payment, one wallet', () => {
     expect(updates).toEqual([])
   })
 
+  // Each round asks the registry first, and once more before it announces.
+  test.each([
+    ['as a round starts', () => jest.mocked(getActiveWalletId).mockRejectedValueOnce(new Error('read'))],
+    [
+      'just before it announces',
+      () => jest.mocked(getActiveWalletId).mockResolvedValueOnce('primary').mockRejectedValueOnce(new Error('read')),
+    ],
+  ])('a registry that cannot be read once, %s, is asked again and the payment announced', async (_, fail) => {
+    fail()
+    const { updates } = await subscribe()
+    await listener.onEvent(succeeded(bareSats()))
+    await jest.advanceTimersByTimeAsync(CONVERSION_INFO_WAIT_MS)
+    expect(updates).toEqual([])
+    await jest.advanceTimersByTimeAsync(REFUND_READ)
+    expect(updates).toMatchObject([{ id: ID, stage: 'received' }])
+    await jest.advanceTimersByTimeAsync(REFUND_NAMED_WITHIN_MS)
+    expect(updates).toHaveLength(1)
+  })
+
+  test('a registry never read announces nothing, and stops asking when the time is over', async () => {
+    jest.mocked(getActiveWalletId).mockRejectedValue(new Error('read'))
+    const { updates } = await subscribe()
+    await listener.onEvent(succeeded(bareSats()))
+    await jest.advanceTimersByTimeAsync(CONVERSION_INFO_WAIT_MS + REFUND_NAMED_WITHIN_MS + 60_000)
+    expect(updates).toEqual([])
+    expect(jest.getTimerCount()).toBe(0)
+  })
+
   test('a disconnect during the wait announces nothing and reads nothing', async () => {
     const { updates } = await subscribe()
     await listener.onEvent(succeeded(bareSats()))
