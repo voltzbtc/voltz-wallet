@@ -45,7 +45,8 @@ import {
   type SparkSendStatus,
   type SparkLnurlPay,
 } from '../wallet/spark'
-import { readContactRecords, sparkAddressIn } from '../wallet/contactRecords'
+import { contactPhotoIn, readContactRecords, sparkAddressIn, type ContactPhoto } from '../wallet/contactRecords'
+import { ContactAvatar } from '../components/ContactAvatar'
 import { STREET_NOT_SENT, useStreetBiometry } from '../hooks/useStreetBiometry'
 import { StreetCaption, streetOptionsFor, useStreetAsk } from '../hooks/useStreetReview'
 import { mintSendKey } from '../wallet/sendKey'
@@ -252,24 +253,30 @@ function bip353Heading(name: string): string {
 // A picked contact's two addresses, for a contact that keeps a Spark address.
 type ContactRails = { lightning: string; spark: string }
 
-// The contact's Spark address as this wallet keeps it beside the Lightning address picked, offered only
-// when the SDK still reads it as a mainnet Spark address now. Anything short of that (no wallet whose
-// records may be read, a read that failed, nothing kept, one kept beside another address, a value that
-// no longer parses) is the Lightning address alone, as before.
-async function contactRailsOf(contactId: string, lightning: string): Promise<ContactRails | null> {
+// The photo this wallet keeps for a picked contact beside the Lightning address picked, and its Spark
+// address, offered only when the SDK still reads it as a mainnet Spark address now. Anything short
+// of that (no wallet whose records may be read, a read that failed, nothing kept, one kept beside another
+// address, a value that no longer parses) is the Lightning address alone and the monogram, as before.
+async function contactPickOf(
+  contactId: string,
+  lightning: string,
+): Promise<{ rails: ContactRails | null; photo: ContactPhoto | null }> {
+  const none = { rails: null, photo: null }
   try {
     const walletId = await sparkNotesWalletId()
     if (walletId === null) {
-      return null
+      return none
     }
-    const kept = sparkAddressIn(await readContactRecords(walletId), contactId, lightning)
+    const records = await readContactRecords(walletId)
+    const photo = contactPhotoIn(walletId, records, contactId, lightning)
+    const kept = sparkAddressIn(records, contactId, lightning)
     if (kept === null) {
-      return null
+      return { rails: null, photo }
     }
     const read = await sparkReadSparkAddress(kept)
-    return read.status === 'ok' ? { lightning, spark: read.address } : null
+    return { rails: read.status === 'ok' ? { lightning, spark: read.address } : null, photo }
   } catch {
-    return null
+    return none
   }
 }
 
@@ -286,6 +293,8 @@ export function SendSpark(): React.JSX.Element {
   const [destination, setDestination] = useState(route.params?.destination ?? '')
   // The name of a contact picked as the destination, which then stands in place of the field.
   const [pickedContact, setPickedContact] = useState<string | null>(null)
+  // The picked contact's photo, drawn beside its name once the records answer.
+  const [pickedPhoto, setPickedPhoto] = useState<ContactPhoto | null>(null)
   // The two addresses of a picked contact that keeps a Spark address: bitcoin goes to the Lightning one,
   // a token to the Spark one, and the asset row decides which is the destination. A ref beside the
   // state, since the prepare that follows the pick runs before the state lands.
@@ -299,8 +308,14 @@ export function SendSpark(): React.JSX.Element {
   const [organising, setOrganising] = useState(false)
   // Only from a contact read that answered and records that were read, so a failure of either draws no
   // row rather than one saying there are no favourites. The row shows over an empty field alone.
+  const favouritesRead = favourites.read
   const tiles =
-    contactsAnswered && favourites.read.status === 'ready' ? favouriteTiles(contacts, favourites.read.ids) : []
+    contactsAnswered && favouritesRead.status === 'ready'
+      ? favouriteTiles(contacts, favouritesRead.ids).map(tile => ({
+          ...tile,
+          photo: contactPhotoIn(favouritesRead.walletId, favouritesRead.records, tile.id, tile.address),
+        }))
+      : []
   const favouritesShown = tiles.length > 0 && pickedContact === null && destination.length === 0
   // Organise mode ends with the row, whether the last favourite went or something filled the field.
   useEffect(() => {
@@ -1118,6 +1133,7 @@ export function SendSpark(): React.JSX.Element {
       setSheetOpen(false)
       resetDerived()
       setPickedContact(route.params.contactName ?? null)
+      setPickedPhoto(null)
       const lightning = route.params.destination
       const contactId = route.params.contactId
       if (contactId === undefined) {
@@ -1125,10 +1141,11 @@ export function SendSpark(): React.JSX.Element {
         return
       }
       const mine = pickTurn.current
-      contactRailsOf(contactId, lightning).then(rails => {
+      contactPickOf(contactId, lightning).then(({ rails, photo }) => {
         if (mine !== pickTurn.current) {
           return
         }
+        setPickedPhoto(photo)
         railsRef.current = rails
         setContactRails(rails)
         // A token Send was opened on stays chosen for a contact whose Spark address carries it, so the
@@ -2119,6 +2136,7 @@ export function SendSpark(): React.JSX.Element {
           </Txt>
           {pickedContact !== null ? (
             <View style={styles.contactChip}>
+              <ContactAvatar name={pickedContact} photo={pickedPhoto} />
               <View style={styles.contactChipText}>
                 <Txt role="bodyStrong" lines={1}>
                   {pickedContact}

@@ -192,7 +192,7 @@ function Tile({
           accessibilityLabel={tile.name}
           accessibilityActions={actions}
           onAccessibilityAction={onAction}>
-          <ContactAvatar name={tile.name} size={PHOTO} />
+          <ContactAvatar name={tile.name} photo={tile.photo} size={PHOTO} />
           <Txt role="caption" lines={1} style={styles.name}>
             {tile.label}
           </Txt>

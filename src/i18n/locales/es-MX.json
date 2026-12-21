@@ -899,6 +899,7 @@
     "sparkLabel": "Dirección Spark (opcional)",
     "sparkPlaceholder": "Pega la dirección spark1...",
     "sparkHint": "Se queda solo en este celular. Quien tenga esta dirección ve el saldo en dólares de la persona.",
+    "photoHint": "La foto se queda solo en este celular.",
     "sparkInvalid": "No es una dirección Spark.",
     "addressNotFound": "No se encontró ninguna dirección Lightning aquí. Revísala e inténtalo de nuevo.",
     "addressUnreachable": "No se pudo comprobar esta dirección. Revisa tu conexión e inténtalo de nuevo.",

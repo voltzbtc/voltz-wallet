@@ -916,6 +916,7 @@
     "sparkLabel": "Adres Spark (opcjonalnie)",
     "sparkPlaceholder": "Wklej adres spark1...",
     "sparkHint": "Zostaje tylko na tym telefonie. Każdy, kto ma ten adres, widzi saldo tej osoby w dolarach.",
+    "photoHint": "Zdjęcie zostaje tylko na tym telefonie.",
     "sparkInvalid": "To nie jest adres Spark.",
     "addressNotFound": "Nie znaleziono tu adresu Lightning. Sprawdź go i spróbuj ponownie.",
     "addressUnreachable": "Nie udało się sprawdzić tego adresu. Sprawdź połączenie i spróbuj ponownie.",

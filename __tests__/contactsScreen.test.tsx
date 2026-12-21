@@ -21,7 +21,15 @@ import {
   type SparkContact,
   type SparkDestinationKind,
 } from '../src/wallet/spark'
-import { readContactRecords, setContactSparkAddress, sparkAddressIn } from '../src/wallet/contactRecords'
+import {
+  contactPhotoIn,
+  readContactRecords,
+  saveContactEntry,
+  setContactSparkAddress,
+  sparkAddressIn,
+} from '../src/wallet/contactRecords'
+import { pickWalletImage, takeWalletPhoto } from '../src/wallet/walletImage'
+import { ContactAvatar } from '../src/components/ContactAvatar'
 import { AddRow } from '../src/components/AddRow'
 import { EmptyState } from '../src/components/EmptyState'
 import { GradientButton } from '../src/components/GradientButton'
@@ -66,6 +74,12 @@ jest.mock('../src/wallet/spark', () => ({
     return () => mockSynced.delete(cb)
   },
 }))
+jest.mock('../src/wallet/walletImage', () => ({
+  deleteWalletImage: jest.fn(async () => undefined),
+  discardPickedImage: jest.fn(async () => undefined),
+  pickWalletImage: jest.fn(),
+  takeWalletPhoto: jest.fn(),
+}))
 // Each screen of the little stack below reads its route from this context. A focus effect runs while its
 // screen is in front and is cleaned up when another screen covers it, as React Navigation's does, so
 // the list goes on mounted under the editor and reads itself again when the editor goes back.
@@ -87,18 +101,24 @@ type StackRoute = { key: number; name: 'Contacts' | 'ContactEdit'; params: unkno
 const RouteContext = (Navigation as unknown as { __RouteContext: React.Context<unknown> }).__RouteContext
 const SCREENS = { Contacts: ContactsScreen, ContactEdit: ContactEditScreen }
 
-let stackNavigation: { goBack: () => void } | null = null
+let stackNavigation: { goBack: () => void; setParams: (params: object) => void } | null = null
 
 // The list, with the editor pushed over it by navigate and taken off by goBack.
 function ContactsStack(): React.JSX.Element {
   const [routes, setRoutes] = React.useState<StackRoute[]>([{ key: 0, name: 'Contacts', params: mockRouteParams }])
   const navigation = React.useMemo(
     () => ({
+      // A screen outside this stack, the photo's adjust step for one, is only recorded.
       navigate: (name: StackRoute['name'], params?: unknown) => {
         mockNavigate(name, params)
-        setRoutes(held => [...held, { key: held.length, name, params }])
+        if (name in SCREENS) {
+          setRoutes(held => [...held, { key: held.length, name, params }])
+        }
       },
       goBack: () => setRoutes(held => held.slice(0, -1)),
+      // Merged into the screen in front, as the adjust step's return and setParams both do.
+      setParams: (params: object) =>
+        setRoutes(held => held.map((route, at) => (at === held.length - 1 ? { ...route, params: { ...(route.params as object), ...params } } : route))),
       popTo: mockPopTo,
     }),
     [],
@@ -1532,5 +1552,236 @@ describe("a contact's Spark address, kept on this device (I3, I4, I5)", () => {
     await pressSave(tree)
 
     expect(sparkAddressIn(await readContactRecords('w1'), 'c2', 'bob@x.com')).toBe(SPARK)
+  })
+})
+
+describe("a contact's photo, kept on this device beside its Lightning address (M3, I9)", () => {
+  const ALICE = 'alice@breez.tips'
+  const PICKED = '/mock/Caches/picked.jpg'
+  const CROP = { x: 0.25, y: 0, w: 0.5, h: 1 }
+  const fs = RNFS as unknown as { __reset: () => void; __isDir: (dir: string) => boolean }
+  const photoFiles = async (): Promise<string[]> =>
+    fs.__isDir('/mock/Documents/contact-photos/w1')
+      ? (await RNFS.readDir('/mock/Documents/contact-photos/w1')).map(entry => entry.name)
+      : []
+  const kept = async (id = 'c1', address = ALICE) => contactPhotoIn('w1', await readContactRecords('w1'), id, address)
+
+  async function pickedFile(): Promise<string> {
+    await RNFS.mkdir('/mock/Caches')
+    await RNFS.writeFile(PICKED, 'picked bytes', 'utf8')
+    return `file://${PICKED}`
+  }
+  async function keepPhoto(address = ALICE): Promise<void> {
+    await saveContactEntry('w1', 'c1', { from: address, to: address }, { photo: { uri: await pickedFile(), crop: CROP } })
+  }
+
+  const editorAvatar = (tree: ReactTestRenderer.ReactTestRenderer) => editor(tree).findAllByType(ContactAvatar)[0]
+  const photoSheet = (tree: ReactTestRenderer.ReactTestRenderer) =>
+    editor(tree).findAllByType(Sheet).find(sheet => sheet.props.onDismiss)!
+  const sheetRows = (tree: ReactTestRenderer.ReactTestRenderer): string[] =>
+    photoSheet(tree).findAllByType(Text).map(node => String(node.props.children))
+
+  async function tapPhoto(tree: ReactTestRenderer.ReactTestRenderer): Promise<void> {
+    const avatar = editor(tree).findAll(
+      n => typeof n.props.onPress === 'function' && n.props.accessibilityLabel === i18n.t('editWallet.photo'),
+    )[0]
+    await ReactTestRenderer.act(async () => avatar.props.onPress())
+  }
+  // Picks a row of the photo's sheet and lets the sheet finish leaving, as iOS reports it.
+  async function chooseRow(tree: ReactTestRenderer.ReactTestRenderer, label: string): Promise<void> {
+    await tapPhoto(tree)
+    const sheet = photoSheet(tree)
+    const row = sheet
+      .findAll(n => typeof n.props.onPress === 'function')
+      .find(n => n.findAllByType(Text).some(txt => txt.props.children === label))!
+    await ReactTestRenderer.act(async () => row.props.onPress())
+    await ReactTestRenderer.act(async () => sheet.props.onDismiss())
+    await settle()
+  }
+  // The adjust step handing its photo back to the editor.
+  async function adjusted(tree: ReactTestRenderer.ReactTestRenderer): Promise<void> {
+    const uri = await pickedFile()
+    await chooseRow(tree, i18n.t('editWallet.choosePhoto'))
+    expect(mockNavigate).toHaveBeenCalledWith(
+      'AdjustWalletPhoto',
+      expect.objectContaining({ uri, returnTo: 'ContactEdit' }),
+    )
+    await ReactTestRenderer.act(async () => stackNavigation!.setParams({ photo: { uri, crop: CROP } }))
+    await settle()
+  }
+
+  beforeEach(() => {
+    fs.__reset()
+    jest.mocked(sparkNotesWalletId).mockResolvedValue('w1')
+    jest.mocked(sparkUpdateContact).mockResolvedValue(undefined)
+    jest.mocked(sparkDeleteContact).mockResolvedValue(undefined)
+    jest.mocked(pickWalletImage).mockResolvedValue({ kind: 'image', uri: `file://${PICKED}`, width: 1024, height: 768 })
+    jest.mocked(takeWalletPhoto).mockResolvedValue({ kind: 'image', uri: `file://${PICKED}`, width: 768, height: 1024 })
+  })
+
+  test('the editor draws the kept photo, with the hint, and offers to remove it', async () => {
+    await keepPhoto()
+    const tree = await render()
+    await pressBtn(tree, 'Alice')
+
+    expect(editorAvatar(tree).props.photo).toEqual(await kept())
+    expect(texts(editor(tree))).toContain(i18n.t('contacts.photoHint'))
+    await tapPhoto(tree)
+    expect(sheetRows(tree)).toContain(i18n.t('editWallet.removePhoto'))
+    expect(saveOffered(tree)).toBe(false)
+  })
+
+  test('a photo picked and adjusted shows Save, and Save keeps it with its crop', async () => {
+    const tree = await render()
+    await pressBtn(tree, 'Alice')
+    expect(saveOffered(tree)).toBe(false)
+
+    await adjusted(tree)
+    expect(editorAvatar(tree).props.photo).toEqual({ path: `file://${PICKED}`, crop: CROP })
+    expect(saveOffered(tree)).toBe(true)
+    await pressSave(tree)
+
+    expect((await kept())?.crop).toEqual(CROP)
+    expect(await photoFiles()).toHaveLength(1)
+    expect(editorOpen(tree)).toBe(false)
+  })
+
+  test('a new contact keeps the photo it was added with, under the id the SDK gave it', async () => {
+    const tree = await render()
+    await pressBtn(tree, 'Add contact')
+    await type(tree, 0, 'Bob')
+    await type(tree, 1, 'bob@x.com')
+    await adjusted(tree)
+    await pressSave(tree)
+
+    expect(await kept('c2', 'bob@x.com')).not.toBeNull()
+  })
+
+  test('Remove photo shows Save, and Save drops the photo and its file', async () => {
+    await keepPhoto()
+    const tree = await render()
+    await pressBtn(tree, 'Alice')
+
+    await chooseRow(tree, i18n.t('editWallet.removePhoto'))
+    expect(editorAvatar(tree).props.photo).toBeNull()
+    expect(saveOffered(tree)).toBe(true)
+    await pressSave(tree)
+
+    expect(await kept()).toBeNull()
+    expect(await photoFiles()).toEqual([])
+  })
+
+  test('a cancelled pick changes nothing and offers no Save', async () => {
+    jest.mocked(pickWalletImage).mockResolvedValue({ kind: 'cancelled' })
+    const tree = await render()
+    await pressBtn(tree, 'Alice')
+    await chooseRow(tree, i18n.t('editWallet.choosePhoto'))
+
+    expect(mockNavigate).not.toHaveBeenCalledWith('AdjustWalletPhoto', expect.anything())
+    expect(saveOffered(tree)).toBe(false)
+  })
+
+  test('a contact moved to another address opens with no photo and nothing to remove (I9)', async () => {
+    await keepPhoto()
+    jest.mocked(sparkListContacts).mockResolvedValue([{ id: 'c1', name: 'Bruno', address: 'bruno@x.com' }])
+    const tree = await render()
+    await pressBtn(tree, 'Bruno')
+
+    expect(editorAvatar(tree).props.photo).toBeNull()
+    await tapPhoto(tree)
+    expect(sheetRows(tree)).not.toContain(i18n.t('editWallet.removePhoto'))
+    expect(saveOffered(tree)).toBe(false)
+  })
+
+  test('the next save of a moved contact drops the stale photo and its file (I9)', async () => {
+    await keepPhoto()
+    jest.mocked(sparkListContacts).mockResolvedValue([{ id: 'c1', name: 'Bruno', address: 'bruno@x.com' }])
+    const tree = await render()
+    await pressBtn(tree, 'Bruno')
+    await type(tree, 0, 'Bruno S')
+    await pressSave(tree)
+
+    expect(await kept('c1', 'bruno@x.com')).toBeNull()
+    expect(await kept()).toBeNull()
+    expect(await photoFiles()).toEqual([])
+  })
+
+  test('a new name on the same address keeps the photo', async () => {
+    await keepPhoto()
+    const before = await kept()
+    const tree = await render()
+    await pressBtn(tree, 'Alice')
+    await type(tree, 0, 'Alicia')
+    await pressSave(tree)
+
+    expect(await kept()).toEqual(before)
+  })
+
+  test('a new Lightning address typed here takes the photo along', async () => {
+    await keepPhoto()
+    const before = await kept()
+    const tree = await render()
+    await pressBtn(tree, 'Alice')
+    await type(tree, 1, 'alicia@breez.tips')
+    await pressSave(tree)
+
+    expect(await kept('c1', 'alicia@breez.tips')).toEqual(before)
+    expect(await kept()).toBeNull()
+  })
+
+  test('removing the contact from the editor removes its photo file', async () => {
+    await keepPhoto()
+    const tree = await render()
+    await pressBtn(tree, 'Alice')
+    await pressBtn(tree, i18n.t('contacts.remove'))
+    await confirmRemoval(tree)
+
+    expect(sparkDeleteContact).toHaveBeenCalledWith('c1')
+    expect(await photoFiles()).toEqual([])
+  })
+
+  test('removing the contact from the hold sheet removes its photo file', async () => {
+    await keepPhoto()
+    const tree = await render()
+    const row = tree.root.findAllByType(ContactBookRow).find(r => r.props.name === 'Alice')!
+    await ReactTestRenderer.act(async () => row.props.onLongPress())
+    await settle()
+    await pressBtn(tree, i18n.t('contacts.removeConfirm'))
+    await confirmRemoval(tree)
+
+    expect(sparkDeleteContact).toHaveBeenCalledWith('c1')
+    expect(await photoFiles()).toEqual([])
+  })
+
+  test('records that could not be read draw the monogram with nothing to tap', async () => {
+    await keepPhoto()
+    jest.mocked(sparkNotesWalletId).mockResolvedValue(null)
+    const tree = await render()
+    await pressBtn(tree, 'Alice')
+
+    expect(editorAvatar(tree).props.photo ?? null).toBeNull()
+    expect(
+      editor(tree).findAll(n => typeof n.props.onPress === 'function' && n.props.accessibilityLabel === i18n.t('editWallet.photo')),
+    ).toHaveLength(0)
+    expect(texts(editor(tree))).not.toContain(i18n.t('contacts.photoHint'))
+  })
+
+  test('the list row and the hold sheet draw the photo, and a moved contact the monogram (I9)', async () => {
+    await keepPhoto()
+    const tree = await render()
+    const photo = await kept()
+    expect(tree.root.findAllByType(ContactBookRow).find(r => r.props.name === 'Alice')!.props.photo).toEqual(photo)
+    const row = tree.root.findAllByType(ContactBookRow).find(r => r.props.name === 'Alice')!
+    await ReactTestRenderer.act(async () => row.props.onLongPress())
+    await settle()
+    const sheetAvatar = tree.root
+      .findAllByType(Sheet)
+      .find(sheet => sheet.props.visible && sheet.props.ownScroll)!
+      .findAllByType(ContactAvatar)[0]
+    expect(sheetAvatar.props.photo).toEqual(photo)
+
+    jest.mocked(sparkListContacts).mockResolvedValue([{ id: 'c1', name: 'Bruno', address: 'bruno@x.com' }])
+    const moved = await render()
+    expect(moved.root.findAllByType(ContactBookRow).find(r => r.props.name === 'Bruno')!.props.photo).toBeNull()
   })
 })

@@ -118,8 +118,8 @@ export type RootStackParamList = {
   // `choose` opens the sheet that picks a name, for a screen that sends the owner here to choose one.
   LnAddress: { choose?: boolean } | undefined
   Contacts: { pick?: boolean } | undefined
-  // The contact to edit, as the list read it; none adds one.
-  ContactEdit: { contact?: SparkContact } | undefined
+  // The contact to edit, as the list read it; none adds one. `photo` is what the adjust step returns.
+  ContactEdit: { contact?: SparkContact; photo?: { uri: string; crop: PhotoCrop } } | undefined
   Explorers: undefined
   MerchantIntro: undefined
   Allowances: undefined
@@ -153,8 +153,9 @@ export type RootStackParamList = {
   DecoyTurnOff: undefined
   // `photo` is a photo the adjust step returns, with the square of it the avatar shows.
   EditWallet: { photo?: { uri: string; crop: PhotoCrop } } | undefined
-  // The picker's copy, with the size it reported for it.
-  AdjustWalletPhoto: { uri: string; width: number; height: number }
+  // The picker's copy, with the size it reported for it. `returnTo` is the screen that opened it, the
+  // wallet's by default.
+  AdjustWalletPhoto: { uri: string; width: number; height: number; returnTo?: 'EditWallet' | 'ContactEdit' }
   // `thenRemove` names the wallet to remove once Voltz holds the deletion request for it.
   DeleteData: { thenRemove?: string } | undefined
   Wallets: undefined

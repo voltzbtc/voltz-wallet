@@ -882,6 +882,7 @@
     "sparkLabel": "Spark-Adresse (optional)",
     "sparkPlaceholder": "spark1...-Adresse einfügen",
     "sparkHint": "Bleibt nur auf diesem Handy. Wer diese Adresse hat, sieht das Dollar-Guthaben der Person.",
+    "photoHint": "Das Foto bleibt nur auf diesem Handy.",
     "sparkInvalid": "Keine Spark-Adresse.",
     "addressNotFound": "Hier wurde keine Lightning-Adresse gefunden. Prüfe sie und versuche es noch einmal.",
     "addressUnreachable": "Diese Adresse konnte nicht geprüft werden. Prüfe deine Verbindung und versuche es noch einmal.",

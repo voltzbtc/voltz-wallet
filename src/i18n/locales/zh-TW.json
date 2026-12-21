@@ -865,6 +865,7 @@
     "sparkLabel": "Spark 地址（選填）",
     "sparkPlaceholder": "貼上 spark1... 地址",
     "sparkHint": "只保存在這支手機上。任何擁有這個地址的人都能看到對方的美元餘額。",
+    "photoHint": "照片只保存在這支手機上。",
     "sparkInvalid": "不是 Spark 地址。",
     "addressNotFound": "這裡找不到 Lightning 地址。請檢查後再試一次。",
     "addressUnreachable": "無法驗證這個地址。請檢查網路連線後再試一次。",

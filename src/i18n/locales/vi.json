@@ -865,6 +865,7 @@
     "sparkLabel": "Địa chỉ Spark (không bắt buộc)",
     "sparkPlaceholder": "Dán địa chỉ spark1...",
     "sparkHint": "Chỉ lưu trên điện thoại này. Ai có địa chỉ này đều thấy số dư đô la của người đó.",
+    "photoHint": "Ảnh chỉ lưu trên điện thoại này.",
     "sparkInvalid": "Không phải địa chỉ Spark.",
     "addressNotFound": "Không tìm thấy địa chỉ Lightning ở đây. Hãy kiểm tra rồi thử lại.",
     "addressUnreachable": "Không thể kiểm tra địa chỉ này. Hãy kiểm tra kết nối rồi thử lại.",

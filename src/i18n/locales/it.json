@@ -899,6 +899,7 @@
     "sparkLabel": "Indirizzo Spark (facoltativo)",
     "sparkPlaceholder": "Incolla l'indirizzo spark1...",
     "sparkHint": "Resta solo su questo telefono. Chi ha questo indirizzo vede il saldo in dollari della persona.",
+    "photoHint": "La foto resta solo su questo telefono.",
     "sparkInvalid": "Non è un indirizzo Spark.",
     "addressNotFound": "Nessun indirizzo Lightning trovato qui. Controllalo e riprova.",
     "addressUnreachable": "Impossibile verificare questo indirizzo. Controlla la connessione e riprova.",

@@ -865,6 +865,7 @@
     "sparkLabel": "Alamat Spark (opsional)",
     "sparkPlaceholder": "Tempel alamat spark1...",
     "sparkHint": "Hanya tersimpan di ponsel ini. Siapa pun yang punya alamat ini bisa melihat saldo dolar orang tersebut.",
+    "photoHint": "Foto hanya tersimpan di ponsel ini.",
     "sparkInvalid": "Bukan alamat Spark.",
     "addressNotFound": "Alamat Lightning tidak ditemukan di sini. Periksa lalu coba lagi.",
     "addressUnreachable": "Tidak bisa memeriksa alamat ini. Periksa koneksi lalu coba lagi.",

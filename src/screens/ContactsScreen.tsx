@@ -17,6 +17,7 @@ import {
   type SparkContact,
 } from '../wallet/spark'
 import {
+  contactPhotoIn,
   contactRecordsEra,
   forgetContactRecord,
   readContactRecords,
@@ -252,6 +253,9 @@ export function ContactsScreen(): React.JSX.Element {
 
   const favourites = records.status === 'ready' ? records.records.favourites : []
   const isFavourite = (c: SparkContact) => favourites.includes(c.id)
+  // Bound to the address the contact has now (I9), so one moved since draws its monogram.
+  const photoOf = (c: SparkContact) =>
+    records.status === 'ready' ? contactPhotoIn(records.walletId, records.records, c.id, c.address) : null
 
   function openHold(c: SparkContact) {
     setError(null)
@@ -461,6 +465,7 @@ export function ContactsScreen(): React.JSX.Element {
             <ContactBookRow
               name={item.contact.name}
               address={item.contact.address}
+              photo={photoOf(item.contact)}
               favourite={isFavourite(item.contact)}
               onPress={() => tapContact(item.contact)}
               onLongPress={() => openHold(item.contact)}
@@ -483,7 +488,7 @@ export function ContactsScreen(): React.JSX.Element {
         ) : heldShown ? (
           <SheetBody>
             <View style={styles.holdHead}>
-              <ContactAvatar name={heldShown.name} />
+              <ContactAvatar name={heldShown.name} photo={photoOf(heldShown)} />
               <View style={styles.rowText}>
                 <View style={styles.holdName}>
                   <Txt role="bodyStrong">{heldShown.name}</Txt>

@@ -206,3 +206,15 @@ describe('screen reader', () => {
     expect(h.onOrganise).not.toHaveBeenCalled()
   })
 })
+
+test("each tile draws its own contact's photo, and the monogram where it has none (M3)", async () => {
+  const { ContactAvatar } = jest.requireActual('../src/components/ContactAvatar')
+  const photo = { path: '/mock/Documents/contact-photos/w1/b-1.jpg', crop: null }
+  await ReactTestRenderer.act(async () => {
+    current = ReactTestRenderer.create(
+      <FavoriteTiles tiles={[THREE[0], { ...THREE[1], photo }, THREE[2]]} organising={false} {...handlers()} />,
+    )
+  })
+
+  expect(current!.root.findAllByType(ContactAvatar).map(avatar => avatar.props.photo ?? null)).toEqual([null, photo, null])
+})

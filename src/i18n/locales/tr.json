@@ -882,6 +882,7 @@
     "sparkLabel": "Spark adresi (isteğe bağlı)",
     "sparkPlaceholder": "spark1... adresini yapıştırın",
     "sparkHint": "Yalnızca bu telefonda kalır. Bu adrese sahip olan herkes kişinin dolar bakiyesini görür.",
+    "photoHint": "Fotoğraf yalnızca bu telefonda kalır.",
     "sparkInvalid": "Bu bir Spark adresi değil.",
     "addressNotFound": "Burada Lightning adresi bulunamadı. Kontrol edip tekrar deneyin.",
     "addressUnreachable": "Bu adres doğrulanamadı. Bağlantını kontrol edip tekrar dene.",

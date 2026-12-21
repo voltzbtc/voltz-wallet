@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import Clipboard from '@react-native-clipboard/clipboard'
-import { Keyboard, View } from 'react-native'
+import { Keyboard, Linking, View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
@@ -15,14 +15,18 @@ import {
 } from '../wallet/spark'
 import { contactKey } from '../wallet/history'
 import {
+  contactPhotoIn,
   contactRecordsEra,
   forgetContactRecord,
   readContactRecords,
-  setContactSparkAddress,
+  saveContactEntry,
   sparkAddressIn,
   staleEntryIn,
+  type ContactPhoto,
   type ContactRecords,
 } from '../wallet/contactRecords'
+import { sameCrop, usablePhotoSize, type PhotoCrop } from '../wallet/photoCrop'
+import { discardPickedImage, pickWalletImage, takeWalletPhoto, type WalletPhoto } from '../wallet/walletImage'
 import {
   contactAddressOf,
   couldBeWholeAddress,
@@ -32,6 +36,10 @@ import {
 } from '../wallet/lnaddress'
 import type { RootStackParamList } from '../navigation/RootNavigator'
 import { ConfirmSheet, type ConfirmRequest } from '../components/ConfirmSheet'
+import { ContactAvatar } from '../components/ContactAvatar'
+import { MenuRow } from '../components/MenuRow'
+import { Sheet } from '../components/Sheet'
+import { Txt } from '../components/Txt'
 import { ErrorBox } from '../components/ErrorBox'
 import { Field } from '../components/Field'
 import { GradientButton } from '../components/GradientButton'
@@ -64,6 +72,19 @@ type SparkCheck = { text: string; read: 'pending' | 'ok' | 'wrong' | 'unread'; a
 
 // Why a contact's address is not saved. A BIP-353 name is refused in the words Send uses, and none
 // says the name is not there, since its DNS proof may have met a network that is down.
+// The photo on screen, by the kept file's path or the picker's copy back from the adjust step.
+type ShownPhoto = { uri: string; crop: PhotoCrop | null }
+
+// What a photo that did not arrive says, in the wallet photo's words.
+type PhotoIssue = Extract<WalletPhoto['kind'], 'denied' | 'unavailable' | 'failed'>
+const PHOTO_ISSUE = {
+  denied: 'editWallet.cameraDenied',
+  unavailable: 'scan.noCamera',
+  failed: 'editWallet.photoFailed',
+} as const satisfies Record<PhotoIssue, string>
+
+const AVATAR = 96
+
 const CHECK_KEY: Record<Exclude<AddressCheck, 'ok'>, string> = {
   wrong: 'contacts.addressNotFound',
   unreachable: 'contacts.addressUnreachable',
@@ -80,7 +101,9 @@ export function ContactEditScreen(): React.JSX.Element {
   const colors = useColors()
   const { t } = useTranslation()
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList, 'ContactEdit'>>()
-  const handed = useRoute<RouteProp<RootStackParamList, 'ContactEdit'>>().params?.contact ?? null
+  const params = useRoute<RouteProp<RootStackParamList, 'ContactEdit'>>().params
+  const handed = params?.contact ?? null
+  const adjusted = params?.photo
   // The contact as this screen last saved it. A save whose Spark write failed already added the contact,
   // so the same tap then edits it rather than adding it again.
   const [editing, setEditing] = useState<SparkContact | 'new'>(handed ?? 'new')
@@ -95,6 +118,13 @@ export function ContactEditScreen(): React.JSX.Element {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [asking, setAsking] = useState<ConfirmRequest | null>(null)
+  const [photo, setPhoto] = useState<ShownPhoto | null>(null)
+  const [choosingSource, setChoosingSource] = useState(false)
+  // The row picked in the sheet, acted on once the sheet has left the screen.
+  const source = useRef<'camera' | 'library' | 'remove' | null>(null)
+  const [photoIssue, setPhotoIssue] = useState<PhotoIssue | null>(null)
+  // A picker answers after however long the person spends in it, by which time the screen may be gone.
+  const mounted = useRef(true)
   // The number of the last save started, which leaving the screen moves on, so a check that answers
   // after the screen has gone saves nothing and says nothing.
   const saveTurn = useRef(0)
@@ -103,6 +133,7 @@ export function ContactEditScreen(): React.JSX.Element {
     () => () => {
       saveTurn.current += 1
       sparkTurn.current += 1
+      mounted.current = false
     },
     [],
   )
@@ -128,6 +159,9 @@ export function ContactEditScreen(): React.JSX.Element {
           // The field is not drawn before this, so nothing typed is written over.
           const kept = handed ? (sparkAddressIn(read.records, handed.id, handed.address) ?? '') : ''
           putSpark(kept, kept)
+          // Bound to the address the contact has now (I9), so one kept beside another draws nothing.
+          const keptPhoto = handed ? contactPhotoIn(read.walletId, read.records, handed.id, handed.address) : null
+          setPhoto(held => held ?? (keptPhoto && { uri: keptPhoto.path, crop: keptPhoto.crop }))
         },
         () => alive && setRecords({ status: 'failed' }),
       )
@@ -138,12 +172,76 @@ export function ContactEditScreen(): React.JSX.Element {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // A question opened with a field focused would sit under the keyboard.
+  // A question or the photo's sheet opened with a field focused would sit under the keyboard.
   useEffect(() => {
-    if (asking) {
+    if (asking || choosingSource) {
       Keyboard.dismiss()
     }
-  }, [asking])
+  }, [asking, choosingSource])
+
+  // A photo back from the adjust step, taken once. It replaces the photo on screen and its crop.
+  useEffect(() => {
+    if (!adjusted) {
+      return
+    }
+    setPhoto(adjusted)
+    setPhotoIssue(null)
+    navigation.setParams({ photo: undefined })
+  }, [adjusted, navigation])
+
+  // The photo the device keeps for the contact, bound to the address it has now (I9).
+  function storedPhoto(c: SparkContact | 'new'): ContactPhoto | null {
+    return c !== 'new' && records.status === 'ready' ? contactPhotoIn(records.walletId, records.records, c.id, c.address) : null
+  }
+
+  function editPhoto() {
+    setPhotoIssue(null)
+    setChoosingSource(true)
+  }
+
+  function chooseSource(from: 'camera' | 'library' | 'remove') {
+    source.current = from
+    setChoosingSource(false)
+  }
+
+  // Nothing on screen changes until a photo comes back from the adjust step, so a cancelled pick, a
+  // refused camera or a failed picker leaves the photo as it was.
+  async function openSource() {
+    const from = source.current
+    source.current = null
+    if (!from) {
+      return
+    }
+    if (from === 'remove') {
+      setPhoto(null)
+      return
+    }
+    const picked = from === 'camera' ? await takeWalletPhoto() : await pickWalletImage()
+    if (!mounted.current) {
+      if (picked.kind === 'image') {
+        await discardPickedImage(picked.uri)
+      }
+      return
+    }
+    if (picked.kind === 'cancelled') {
+      return
+    }
+    if (picked.kind !== 'image') {
+      setPhotoIssue(picked.kind)
+      return
+    }
+    if (usablePhotoSize(picked.width, picked.height)) {
+      navigation.navigate('AdjustWalletPhoto', {
+        uri: picked.uri,
+        width: picked.width!,
+        height: picked.height!,
+        returnTo: 'ContactEdit',
+      })
+      return
+    }
+    // Without a size there is nothing to lay the circle over, so the photo is drawn centred.
+    setPhoto({ uri: picked.uri, crop: null })
+  }
 
   // What the device keeps as the contact's Spark address, empty for none. Bound to the address the
   // contact has now (I9), so one kept beside another address reads as none.
@@ -191,13 +289,18 @@ export function ContactEditScreen(): React.JSX.Element {
   // What a save would keep, or null while the text is not an admitted address.
   const sparkSaved = sparkText.trim().length === 0 ? '' : sparkCurrent.read === 'ok' ? (sparkCurrent.address ?? null) : null
   const sparkChanged = sparkShown && sparkSaved !== storedSpark(editing)
+  // The photo can be changed only where the records were read, as the Spark field.
+  const kept = storedPhoto(editing)
+  const photoChanged =
+    sparkShown && ((photo?.uri ?? null) !== (kept?.path ?? null) || !sameCrop(photo?.crop ?? null, kept?.crop ?? null))
   // A contact that exists shows Save once the name or address differs from what it holds, compared as a
   // save would write them, and hides it again when put back. A new one shows it from the start (I6).
   const changed =
     editing === 'new' ||
     trimmedName !== editing.name.trim() ||
     savedAddr !== contactAddressOf(editing.address) ||
-    sparkChanged
+    sparkChanged ||
+    photoChanged
   // Records still being read could hold an entry this save has to rebind or drop, so Save waits for them.
   const valid =
     trimmedName.length > 0 &&
@@ -243,9 +346,20 @@ export function ContactEditScreen(): React.JSX.Element {
         editing !== 'new' &&
         records.status === 'ready' &&
         (contactKey(savedAddr) !== contactKey(editing.address) || staleEntryIn(records.records, editing.id, editing.address))
-      if (records.status === 'ready' && sparkSaved !== null && (sparkSaved !== storedSpark(editing) || rebind)) {
+      if (
+        records.status === 'ready' &&
+        sparkSaved !== null &&
+        (sparkSaved !== storedSpark(editing) || rebind || photoChanged)
+      ) {
+        // Carried from the entry this screen showed, kept beside the address it opened with, so a photo
+        // left alone follows an address changed here, and nothing kept beside another address does.
+        const from = editing === 'new' ? savedAddr : editing.address
+        const change = {
+          sparkAddress: sparkSaved || null,
+          ...(photoChanged ? { photo: photo && { uri: photo.uri, crop: photo.crop } } : {}),
+        }
         try {
-          await setContactSparkAddress(records.walletId, saved.id, savedAddr, sparkSaved || null, records.era)
+          await saveContactEntry(records.walletId, saved.id, { from, to: savedAddr }, change, records.era)
         } catch (err) {
           if (mine === saveTurn.current) {
             setEditing(saved)
@@ -321,6 +435,50 @@ export function ContactEditScreen(): React.JSX.Element {
           answer={error ? <ErrorBox message={error} /> : undefined}
         />
       }>
+      <View style={styles.preview}>
+        {records.status === 'loading' ? (
+          <Skeleton width={AVATAR} height={AVATAR} borderRadius={radius.full} />
+        ) : sparkShown ? (
+          <>
+            <Touch
+              onPress={editPhoto}
+              feedback="surface"
+              label={t('editWallet.photo')}
+              disabled={busy}>
+              <ContactAvatar
+                name={trimmedName || (handed?.name ?? '')}
+                photo={photo && { path: photo.uri, crop: photo.crop }}
+                size={AVATAR}
+              />
+              <View style={styles.cameraBadge}>
+                <TabIcon name="camera" color={colors.text} size={16} />
+              </View>
+            </Touch>
+            <Txt role="caption" tone="muted" style={styles.photoHint}>
+              {t('contacts.photoHint')}
+            </Txt>
+          </>
+        ) : (
+          // Records that were not read cannot keep a photo, so there is nothing to tap.
+          <ContactAvatar name={trimmedName || (handed?.name ?? '')} size={AVATAR} />
+        )}
+        {photoIssue && (
+          <View style={styles.photoIssue}>
+            <ErrorBox message={t(PHOTO_ISSUE[photoIssue])} />
+            {photoIssue === 'denied' && (
+              // Settings that will not open leave the line and the link up, which say enough.
+              <Touch
+                onPress={() => Linking.openSettings().catch(() => undefined)}
+                feedback="link"
+                style={styles.settingsLink}>
+                <Txt role="bodyBold" tone="accent">
+                  {t('scan.openSettings')}
+                </Txt>
+              </Touch>
+            )}
+          </View>
+        )}
+      </View>
       <Field
         // The only free-text field in the app with no ceiling. A 300-character name is a list row ten
         // lines tall, because the row lets its text wrap rather than push.
@@ -380,12 +538,56 @@ export function ContactEditScreen(): React.JSX.Element {
         <GradientButton label={t('contacts.remove')} variant="danger" onPress={confirmRemove} disabled={busy} />
       )}
       <ConfirmSheet request={asking} onClose={() => setAsking(null)} />
+      <Sheet
+        visible={choosingSource}
+        onClose={() => setChoosingSource(false)}
+        onDismiss={openSource}
+        closeLabel={t('editWallet.cancel')}>
+        <View>
+          <MenuRow icon="camera" label={t('editWallet.takePhoto')} onPress={() => chooseSource('camera')} right={null} />
+          <MenuRow
+            icon="image"
+            label={t('editWallet.choosePhoto')}
+            onPress={() => chooseSource('library')}
+            right={null}
+            divider={photo !== null}
+          />
+          {photo !== null && (
+            <MenuRow
+              icon="close"
+              danger
+              label={t('editWallet.removePhoto')}
+              onPress={() => chooseSource('remove')}
+              right={null}
+              divider={false}
+            />
+          )}
+        </View>
+      </Sheet>
     </Screen>
   )
 }
 
-const useStyles = makeStyles(() => ({
+const useStyles = makeStyles(colors => ({
   // Fields 24 apart, and Remove one field's distance under the last, as DESIGN 4 draws them.
   body: { padding: space.xl, gap: space.xl },
   fieldSkeleton: { gap: space.sm },
+  // Centred, so the touch takes the photo's own size and the badge sits on its edge.
+  preview: { alignItems: 'center', gap: space.sm },
+  // On the circle's edge rather than across it, as on the wallet's photo. A 16 icon in space.sm all
+  // round draws the wallet's 32 badge.
+  cameraBadge: {
+    position: 'absolute',
+    right: 0,
+    bottom: 0,
+    padding: space.sm,
+    borderRadius: radius.full,
+    backgroundColor: colors.surfaceRaised,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  photoHint: { textAlign: 'center' },
+  photoIssue: { alignSelf: 'stretch', gap: space.sm },
+  // Touch holds the 44pt floor, which the padding alone misses by the text's leading.
+  settingsLink: { alignSelf: 'center', paddingVertical: space.md, paddingHorizontal: space.lg },
 }))

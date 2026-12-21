@@ -34,13 +34,13 @@ import { readCrop, type PhotoCrop } from './photoCrop'
 
 const VERSION = 1
 
-// The photo as kept: the name of its file in the wallet's photo folder, and the square to draw.
+// The photo as kept, by the name of its file in the wallet's photo folder and the square to draw.
 type StoredPhoto = { file: string; crop?: PhotoCrop }
 
 // `forAddress` is the contactKey of the Lightning address the entry was saved beside.
 type Entry = { forAddress: string; sparkAddress?: string; photo?: StoredPhoto }
 
-/** A contact's photo as drawn: the file's absolute path, and its crop or null to draw it centred. */
+/** A contact's photo as drawn, by its file's absolute path and its crop, null to draw it centred. */
 export type ContactPhoto = { path: string; crop: PhotoCrop | null }
 
 /**
@@ -178,8 +178,8 @@ export function sparkAddressIn(records: ContactRecords, contactId: string, addre
 }
 
 /**
- * The contact's photo as kept beside `address`, its Lightning address now, in the wallet's folder, or
- * null: for none, for one kept beside another address, and for a file name that is not one this module
+ * The contact's photo as kept beside `address`, its Lightning address now, in the wallet's folder. It is
+ * null for none, for one kept beside another address, and for a file name that is not one this module
  * gives that contact.
  */
 export function contactPhotoIn(

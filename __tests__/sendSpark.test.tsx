@@ -46,7 +46,14 @@ import {
   sparkListContacts,
   sparkDeleteContact,
 } from '../src/wallet/spark'
-import { readContactRecords, setContactSparkAddress, setFavourites } from '../src/wallet/contactRecords'
+import {
+  contactPhotoIn,
+  readContactRecords,
+  saveContactEntry,
+  setContactSparkAddress,
+  setFavourites,
+} from '../src/wallet/contactRecords'
+import { ContactAvatar } from '../src/components/ContactAvatar'
 import { FavoriteTiles } from '../src/components/FavoriteTiles'
 import * as walletModule from '../src/wallet/wallet'
 import { SectionLabel } from '../src/components/SectionLabel'
@@ -6251,6 +6258,33 @@ describe('sending to a contact by asset (I1, I2)', () => {
     })
   })
 
+  describe('the photo beside the name (M3)', () => {
+    const keepPhoto = async () => {
+      await RNFS.mkdir('/mock/Caches')
+      await RNFS.writeFile('/mock/Caches/ana.jpg', 'ana', 'utf8')
+      await saveContactEntry('w1', 'c1', { from: ANA_LN, to: ANA_LN }, { photo: { uri: 'file:///mock/Caches/ana.jpg', crop: null } })
+    }
+    const chipPhoto = (tree: ReactTestRenderer.ReactTestRenderer) => tree.root.findAllByType(ContactAvatar)[0]?.props.photo
+
+    test('the picked contact is drawn with the photo kept for it', async () => {
+      await keepPhoto()
+      pickAna()
+      const tree = await render()
+
+      expect(chipPhoto(tree)).toEqual(contactPhotoIn('w1', await readContactRecords('w1'), 'c1', ANA_LN))
+      expect(chipPhoto(tree)).not.toBeNull()
+    })
+
+    test('a contact moved to another Lightning address is drawn with its monogram (I9)', async () => {
+      await keepPhoto()
+      mockRouteParams = { destination: 'bruno@example.com', contactName: 'Bruno', contactId: 'c1', picked: 1 } as typeof mockRouteParams
+      const tree = await render()
+
+      expect(tree.root.findAllByType(ContactAvatar)).toHaveLength(1)
+      expect(chipPhoto(tree)).toBeNull()
+    })
+  })
+
   test('a contact moved to another Lightning address is offered nothing kept for the old one (I9)', async () => {
     mockRouteParams = { destination: 'bruno@example.com', contactName: 'Bruno', contactId: 'c1', picked: 1 } as typeof mockRouteParams
     const tree = await render()
@@ -6440,6 +6474,19 @@ describe('favourites on Send (398)', () => {
     await act(() => row(tree)!.props.onReorder(['c3', 'c2', 'c1']))
 
     expect(await kept('w1')).toEqual(['c3', 'gone', 'c2', 'c1'])
+  })
+
+  test('a tile carries the photo kept for its contact, and a contact moved since carries none (M3, I9)', async () => {
+    await RNFS.mkdir('/mock/Caches')
+    await RNFS.writeFile('/mock/Caches/p.jpg', 'p', 'utf8')
+    await saveContactEntry('w1', 'c1', { from: ANA.address, to: ANA.address }, { photo: { uri: 'file:///mock/Caches/p.jpg', crop: null } })
+    await saveContactEntry('w1', 'c2', { from: 'old@example.com', to: 'old@example.com' }, { photo: { uri: 'file:///mock/Caches/p.jpg', crop: null } })
+    const tree = await render()
+    const photoOf = (id: string) => row(tree)!.props.tiles.find((tile: { id: string }) => tile.id === id).photo
+
+    expect(photoOf('c1')).toEqual(contactPhotoIn('w1', await readContactRecords('w1'), 'c1', ANA.address))
+    expect(photoOf('c1')).not.toBeNull()
+    expect(photoOf('c2')).toBeNull()
   })
 
   test('two removals in a row both stay out', async () => {

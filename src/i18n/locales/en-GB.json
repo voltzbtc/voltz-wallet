@@ -882,6 +882,7 @@
     "sparkLabel": "Spark address (optional)",
     "sparkPlaceholder": "Paste the spark1... address",
     "sparkHint": "Stays on this phone only. Anyone with this address can see the person's dollar balance.",
+    "photoHint": "The photo stays on this phone only.",
     "sparkInvalid": "Not a Spark address.",
     "addressNotFound": "No Lightning address found here. Check it and try again.",
     "addressUnreachable": "Could not check this address. Check your connection and try again.",

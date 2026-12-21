@@ -1,3 +1,5 @@
+import type { ContactPhoto } from './contactRecords'
+
 // What Send's favourites row draws and writes, kept out of the screen so it is tested directly. The
 // favourites themselves live in contactRecords.ts, its single writer; this module only reads the list it
 // is given and returns the next one.
@@ -8,6 +10,8 @@ export type FavouriteTile = {
   address: string
   // The first name, with the surname's initial when another tile shares that first name.
   label: string
+  // Set by the screen from the records, bound to the address the contact has now (I9).
+  photo?: ContactPhoto | null
 }
 
 const words = (name: string): string[] => name.trim().split(/\s+/u).filter(word => word.length > 0)

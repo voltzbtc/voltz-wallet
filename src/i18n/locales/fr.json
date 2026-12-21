@@ -899,6 +899,7 @@
     "sparkLabel": "Adresse Spark (facultative)",
     "sparkPlaceholder": "Collez l'adresse spark1...",
     "sparkHint": "Reste uniquement sur ce téléphone. Quiconque a cette adresse voit le solde en dollars de la personne.",
+    "photoHint": "La photo reste uniquement sur ce téléphone.",
     "sparkInvalid": "Ce n'est pas une adresse Spark.",
     "addressNotFound": "Aucune adresse Lightning trouvée ici. Vérifiez-la et réessayez.",
     "addressUnreachable": "Impossible de vérifier cette adresse. Vérifie ta connexion et réessaie.",

@@ -2,14 +2,15 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useFocusEffect } from '@react-navigation/native'
 import { onSparkConnected, sparkNotesWalletId } from '../wallet/spark'
 import { onActiveWalletChanged } from '../wallet/wallet'
-import { contactRecordsEra, readContactRecords, setFavourites } from '../wallet/contactRecords'
+import { contactRecordsEra, readContactRecords, setFavourites, type ContactRecords } from '../wallet/contactRecords'
 import { reorderedFavourites, withoutFavourite } from '../wallet/favourites'
 
 // `none` covers a read in flight, one that failed, the decoy session and a switch in flight alike: each
 // draws no favourites and writes nothing, since none of them says what this wallet keeps.
 export type FavouritesRead =
   | { status: 'none' }
-  | { status: 'ready'; walletId: string; era: number; ids: readonly string[] }
+  // `records` as read, for the tiles' photos; `ids` follows the writes made here since.
+  | { status: 'ready'; walletId: string; era: number; ids: readonly string[]; records: ContactRecords }
 
 const NONE: FavouritesRead = { status: 'none' }
 
@@ -40,7 +41,7 @@ export function useFavourites(): Favourites {
       const era = contactRecordsEra(walletId)
       const records = await readContactRecords(walletId)
       if (mine === latest.current) {
-        setRead({ status: 'ready', walletId, era, ids: records.favourites })
+        setRead({ status: 'ready', walletId, era, ids: records.favourites, records })
       }
     } catch {
       if (mine === latest.current) {
