@@ -57,8 +57,8 @@ describe('ReviewNote', () => {
   })
 })
 
-// The six notes of Send's review sit between its ErrorBox and its first button, in this order. Read
-// from the source because no single state of the screen shows all six at once.
+// The seven notes of Send's review sit between its ErrorBox and its first button, in this order. Read
+// from the source because no single state of the screen shows all seven at once.
 describe("Send's review footer", () => {
   const source = fs.readFileSync(path.join(__dirname, '../src/screens/SendSpark.tsx'), 'utf8')
   const start = source.indexOf('const reviewAction =')
@@ -79,16 +79,20 @@ describe("Send's review footer", () => {
     )
 
     expect(notes).toEqual([
-      ['(spentQuote?.uncertain || doubtLeft)', "'send.checkHistory'"],
+      ['(spentQuote?.uncertain || doubtLeft) && !dollarDoubt', "'send.checkHistory'"],
       [
         '(feeMoved || quoteUpdated || quoteStale)',
         "quoteStale ? 'send.quoteStale' : feeMoved ? 'send.feeMovedReview' : 'send.quoteUpdated'",
       ],
-      ['assetMoved !== null', "'send.assetMoved', { ticker: assetMoved }"],
+      ['movedTicker !== null', "'send.assetMoved', { ticker: movedTicker }"],
       ['skippedOffer', "'send.nameOffersOnchain'"],
       ['paysRecordSpark', "'send.namePaysSpark'"],
       ['sendStage !== null', "sendStage === 'converting' ? 'send.stageConverting' : 'send.stageSending'"],
     ])
-    expect(footer.match(/<ReviewNote>/g)).toHaveLength(6)
+    // The dollar note is worded before render (the sale's floor or whole-balance case), so it holds text, not a t() call.
+    const dollar = footer.indexOf('{dollarNote !== null && <ReviewNote>{dollarNote}</ReviewNote>}')
+    expect(dollar).toBeGreaterThan(footer.indexOf("<ReviewNote>{t('send.checkHistory')}"))
+    expect(dollar).toBeLessThan(footer.indexOf('(feeMoved || quoteUpdated || quoteStale)'))
+    expect(footer.match(/<ReviewNote>/g)).toHaveLength(7)
   })
 })
