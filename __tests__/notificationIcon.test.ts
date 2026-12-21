@@ -7,7 +7,16 @@ import { join } from 'node:path'
 const MAIN = join(__dirname, '..', 'android/app/src/main')
 const RES = join(MAIN, 'res')
 const read = (path: string): string => readFileSync(path, 'utf8')
-const withoutComments = (xml: string): string => xml.replace(/<!--[\s\S]*?-->/g, '')
+// Removed until nothing changes, since one pass can join the halves of a comment into a new one.
+const withoutComments = (xml: string): string => {
+  let previous: string
+  let current = xml
+  do {
+    previous = current
+    current = current.replace(/<!--[\s\S]*?-->/g, '')
+  } while (current !== previous)
+  return current
+}
 const ORANGE = '#FF7A00'
 
 const metaData = (name: string): string => {
