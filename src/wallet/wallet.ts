@@ -50,6 +50,7 @@ import { forgetTokenPrefs } from './tokenPrefs'
 import { forgetExitPlan, isLivePlan, loadExitPlan, WalletHasLiveExit } from './exitPlan'
 import { forgetPendingSends } from './pendingSends'
 import { forgetBatchInDoubt } from './batchInDoubt'
+import { forgetHandedOut } from './onchainAddresses'
 import { forgetPullInDoubt } from './pullInDoubt'
 import { forgetAllowanceLegs } from './allowanceLegs'
 import { forgetAllowanceStore } from './allowanceStore'
@@ -564,6 +565,9 @@ export async function removeWallet(id: string, fingerprint: string): Promise<voi
   })
   await forgetExitPlan(id).catch((err: unknown) => {
     console.warn(`exit plan not cleared on removal: ${(err as Error)?.message ?? String(err)}`)
+  })
+  await forgetHandedOut(id).catch((err: unknown) => {
+    console.warn(`on-chain addresses not cleared on removal: ${(err as Error)?.message ?? String(err)}`)
   })
   await forgetTokenPrefs(id).catch((err: unknown) => {
     console.warn(`token lists not cleared on removal: ${(err as Error)?.message ?? String(err)}`)

@@ -20,6 +20,7 @@ import { AmountSheet } from '../src/components/AmountSheet'
 import { AssetPickerSheet } from '../src/components/AssetPickerSheet'
 import { DEPIX, USDB } from '../src/wallet/tokens'
 import { useDollarMode } from '../src/wallet/dollarMode'
+import { noteDepositSeen } from '../src/wallet/onchainAddresses'
 import { addToken } from '../src/wallet/tokenPrefs'
 import { saveDisplayCurrency } from '../src/wallet/settings'
 import RNFS from 'react-native-fs'
@@ -461,6 +462,115 @@ describe('what leaves the on-chain rail with no amount', () => {
 
     expect(Clipboard.setString).toHaveBeenLastCalledWith(qr)
     expect(qr).toContain('amount=')
+  })
+})
+
+describe('a deposit seen while the on-chain code is in use', () => {
+  const shown = (tree: ReactTestRenderer.ReactTestRenderer) => tree.root.findAllByType(QRCode)[0].props.value as string
+
+  // The address the SDK hands out next, and how many times one was asked for.
+  let onchain: string
+  const asked = () => jest.mocked(sparkReceive).mock.calls.filter(([method]) => method === 'onchain').length
+
+  beforeEach(() => {
+    onchain = 'bc1qfirst'
+    jest
+      .mocked(sparkReceive)
+      .mockImplementation(async method => ({ destination: method === 'onchain' ? onchain : `${method}code`, feeSat: 0 }))
+  })
+
+  test('the code on screen stays when something else asks for it again', async () => {
+    let answerName!: (address: typeof ALICE) => void
+    jest.mocked(sparkEnsureLnAddress).mockReturnValue(
+      new Promise(resolve => {
+        answerName = resolve
+      }) as never,
+    )
+    const tree = await render()
+    await openRail(tree, i18n.t('receive.optionBitcoin'))
+    expect(shown(tree)).toContain('bc1qfirst')
+    onchain = 'bc1qsecond'
+    noteDepositSeen()
+
+    await ReactTestRenderer.act(async () => answerName(ALICE))
+    await flush()
+
+    expect(shown(tree)).toContain('bc1qfirst')
+    expect(asked()).toBe(1)
+  })
+
+  test('a later request is never answered with the code from before it', async () => {
+    const tree = await render()
+    await openRail(tree, i18n.t('receive.optionBitcoin'))
+    await openRail(tree, i18n.t('receive.optionSpark'))
+    onchain = 'bc1qsecond'
+    noteDepositSeen()
+
+    await openRail(tree, i18n.t('receive.optionBitcoin'))
+
+    expect(shown(tree)).toContain('bc1qsecond')
+    expect(shown(tree)).not.toContain('bc1qfirst')
+  })
+
+  test.each([['with no amount', null], ['with an amount', 5000]])(
+    'a code whose address may have been used answers no later request, %s',
+    async (_name, amount) => {
+      let mayBeUsed: true | undefined = true
+      jest.mocked(sparkReceive).mockImplementation(async method => ({
+        destination: method === 'onchain' ? onchain : `${method}code`,
+        feeSat: 0,
+        ...(method === 'onchain' && mayBeUsed ? { mayBeUsed } : {}),
+      }))
+      const tree = await render()
+      await openRail(tree, i18n.t('receive.optionBitcoin'))
+      if (amount !== null) {
+        await enterAmount(tree, amount)
+      }
+      expect(shown(tree)).toContain('bc1qfirst')
+      await openRail(tree, i18n.t('receive.optionSpark'))
+      onchain = 'bc1qsecond'
+      mayBeUsed = undefined
+
+      await openRail(tree, i18n.t('receive.optionBitcoin'))
+
+      expect(shown(tree)).toContain('bc1qsecond')
+    },
+  )
+
+  test('the code comes back when an amount is cleared before its own code was made', async () => {
+    const tree = await render()
+    await openRail(tree, i18n.t('receive.optionBitcoin'))
+    jest.mocked(sparkReceive).mockImplementation(() => new Promise(() => undefined))
+    await enterAmount(tree, 5000)
+    expect(tree.root.findAllByType(QRCode)).toHaveLength(0)
+
+    await ReactTestRenderer.act(async () => tree.root.findByType(AmountSheet).props.onConfirm(undefined))
+    await flush()
+
+    expect(shown(tree)).toContain('bc1qfirst')
+  })
+
+  test('the code comes back after the lightning address took its place', async () => {
+    jest.mocked(sparkEnsureLnAddress).mockResolvedValue(ALICE as never)
+    const tree = await render()
+    await openRail(tree, i18n.t('receive.optionBitcoin'))
+    await openRail(tree, i18n.t('receive.optionLightning'))
+
+    await openRail(tree, i18n.t('receive.optionBitcoin'))
+
+    expect(shown(tree)).toContain('bc1qfirst')
+  })
+
+  test('with none seen the code is kept, and coming back asks for nothing', async () => {
+    const tree = await render()
+    await openRail(tree, i18n.t('receive.optionBitcoin'))
+    await openRail(tree, i18n.t('receive.optionSpark'))
+    onchain = 'bc1qsecond'
+
+    await openRail(tree, i18n.t('receive.optionBitcoin'))
+
+    expect(shown(tree)).toContain('bc1qfirst')
+    expect(asked()).toBe(1)
   })
 })
 
