@@ -449,7 +449,6 @@
     "hintSparkLightning": "Lightning 地址。分享一次，随时接收。",
     "hintInvoice": "一次性发票，仅可支付一次。",
     "hintSpark": "直接从一个 Spark 钱包转到另一个。",
-    "sparkAddressPublic": "这个地址永远不会变。任何拿到它的人都能看到你的美元余额和记录，所以只分享给你信任的人。",
     "amount": "金额（sats）",
     "range": "介于 {{min}} 和 {{max}} 之间",
     "outOfRange": "金额超出范围（{{min}} 至 {{max}}）。",

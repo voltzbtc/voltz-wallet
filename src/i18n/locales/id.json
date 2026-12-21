@@ -449,7 +449,6 @@
     "hintSparkLightning": "Alamat Lightning. Bagikan sekali, terima kapan saja.",
     "hintInvoice": "Invoice sekali pakai, untuk satu pembayaran.",
     "hintSpark": "Langsung dari satu dompet Spark ke dompet lainnya.",
-    "sparkAddressPublic": "Alamat ini tidak pernah berubah. Siapa pun yang memilikinya bisa melihat saldo dolar Anda beserta riwayatnya, jadi bagikan hanya kepada orang yang Anda percaya.",
     "amount": "Jumlah dalam sats",
     "range": "Antara {{min}} dan {{max}}",
     "outOfRange": "Jumlah di luar rentang ({{min}} sampai {{max}}).",

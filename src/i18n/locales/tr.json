@@ -453,7 +453,6 @@
     "hintSparkLightning": "Lightning adresi. Bir kez paylaşın, istediğiniz zaman alın.",
     "hintInvoice": "Tek bir ödeme için tek seferlik fatura.",
     "hintSpark": "Bir Spark cüzdanından diğerine doğrudan gider.",
-    "sparkAddressPublic": "Bu adres hiç değişmez. Ona sahip olan herkes dolar bakiyenizi ve geçmişini görebilir, bu yüzden yalnızca güvendiğiniz kişilerle paylaşın.",
     "amount": "sats cinsinden tutar",
     "range": "{{min}} ile {{max}} arasında",
     "outOfRange": "Tutar aralık dışında ({{min}} - {{max}}).",
