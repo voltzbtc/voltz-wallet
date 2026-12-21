@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The brand orange (color/primary in Figma). Kept apart from ic_launcher_background so a change
+         to the launcher's ground never recolours notifications by accident. -->
+    <color name="notification_accent">#FF7A00</color>
+</resources>
