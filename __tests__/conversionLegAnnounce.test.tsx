@@ -10,6 +10,7 @@ import {
   REFUND_NAMED_WITHIN_MS,
   connectSpark,
   disconnectSpark,
+  sparkSubscribeToPayments,
   sparkSubscribeToReceives,
   type ReceiveUpdate,
 } from '../src/wallet/spark'
@@ -285,6 +286,49 @@ describe('a bare receive while a conversion is open', () => {
     records(ms => (ms >= 75_000 ? { transfer: late } : { open: OPEN, transfer: bareToken() }))
     const { updates } = await arrive(ALL, bareToken())
     expect(updates).toEqual([])
+  })
+
+  // Naming a refund raises no event an open list hears, so the recheck that learns of it tells the list.
+  describe('an open list is told when a refund is named', () => {
+    // Subscribed before the receives, so the events the tests send reach the receive listener alone.
+    const openList = async () => {
+      const onChange = jest.fn()
+      await sparkSubscribeToPayments(onChange)
+      return onChange
+    }
+
+    // The refund it names is another transfer's, so this one is still announced.
+    test('by the pass the recheck runs', async () => {
+      const onChange = await openList()
+      records(ms => (ms >= 30_000 ? { open: { refunded: 1, skipped: 0, failed: 0 } } : { open: OPEN }))
+      const { updates } = await arrive(ALL)
+      expect(updates).toHaveLength(1)
+      expect(onChange).toHaveBeenCalledTimes(1)
+    })
+
+    test('by the SDK between two rounds', async () => {
+      const onChange = await openList()
+      records(ms => (ms >= 75_000 ? { transfer: named() } : { open: OPEN }))
+      await arrive(ALL)
+      expect(onChange).toHaveBeenCalledTimes(1)
+    })
+
+    test('and not when nothing was named', async () => {
+      const onChange = await openList()
+      records(ms => (ms >= 30_000 ? {} : { open: OPEN }))
+      const { updates } = await arrive(ALL)
+      expect(updates).toHaveLength(1)
+      expect(onChange).not.toHaveBeenCalled()
+    })
+
+    test('and not once the list was closed', async () => {
+      const onChange = jest.fn()
+      const close = await sparkSubscribeToPayments(onChange)
+      close()
+      records(ms => (ms >= 75_000 ? { transfer: named() } : { open: OPEN }))
+      await arrive(ALL)
+      expect(onChange).not.toHaveBeenCalled()
+    })
   })
 
   test('a transfer from someone is announced as soon as nothing is open', async () => {

@@ -7227,11 +7227,31 @@ export function sparkRefreshWallet(): Promise<void> {
   return done
 }
 
+// The lists open on each connection, told also when the recheck of a bare transfer learns that the SDK named
+// it, since naming a conversion's refund or delivery raises no event the app hears (the middleware drops
+// PaymentMetadataUpdated of a conversion leg, token_conversion/middleware.rs, 0.32.0).
+const paymentLists = new Set<{ connection: Connection; onChange: () => void }>()
+
+function paymentsNamed(connection: Connection): void {
+  paymentLists.forEach(list => {
+    if (list.connection === connection) {
+      list.onChange()
+    }
+  })
+}
+
 // Fires on any SDK event, broad on purpose, favouring correctness over minimal refetches. A list needs
 // PaymentMetadataUpdated above all: a settled conversion raises no other event once its leg that left is
 // nested under the one that arrived, and two rows become one.
 export async function sparkSubscribeToPayments(onChange: () => void): Promise<() => void> {
-  return sparkAddEventListener(() => onChange())
+  const connection = requireConnection()
+  const off = await sparkAddEventListener(() => onChange())
+  const list = { connection, onChange }
+  paymentLists.add(list)
+  return () => {
+    paymentLists.delete(list)
+    off()
+  }
 }
 
 // Only money arriving from someone produces an update. Extracted from the subscriber so it can be
@@ -7321,11 +7341,13 @@ export const REFUND_NAMED_WITHIN_MS = 180_000
 // provider has refunded by now and counts the rest: each one this install placed, from before its deposit
 // leaves, and each deposit of another that the list shows (refund_local_pending in orchestra.rs, 0.32.0). The
 // history cannot answer, since dollar mode nests a deposit under the receive it converts, out of every list.
-// No answer, once the subscription ended or the connection changed, and nothing further is asked.
+// No answer, once the subscription ended or the connection changed, and nothing further is asked. A pass that
+// names a refund tells the open lists, which hear no event of it.
 async function conversionsStillOpen(
   sdk: BreezSdkInterface,
   received: Payment,
   here: () => boolean,
+  named: () => void,
 ): Promise<number | null> {
   // Dollar mode converts a payment from someone too, and the SDK counts that one. Its deposit open both
   // before and after is what says it was in the count.
@@ -7341,9 +7363,12 @@ async function conversionsStillOpen(
   if (!here()) {
     return null
   }
-  const { skipped, failed } = await sdk.refundPendingConversions()
+  const { refunded, skipped, failed } = await sdk.refundPendingConversions()
   if (!here()) {
     return null
+  }
+  if (refunded > 0) {
+    named()
   }
   const own = before && (await ownOpen())
   // One that another install converts is nested here and counted only there.
@@ -7497,7 +7522,12 @@ function announceAfterRecheck(
     // count that failed or did not come says nothing, and is asked again while there is time. Past its
     // window the count holds nothing, so it is not asked.
     const ammOpen =
-      ammLeft() > 0 ? await answerWithin(conversionsStillOpen(sdk, payment, here).catch(() => null), ammLeft()) : 0
+      ammLeft() > 0
+        ? await answerWithin(
+            conversionsStillOpen(sdk, payment, here, () => paymentsNamed(connection)).catch(() => null),
+            ammLeft(),
+          )
+        : 0
     if (!here()) {
       return
     }
@@ -7516,7 +7546,12 @@ function announceAfterRecheck(
     // A read that fails takes what the event said: a real receive with no notice is the worse of the two,
     // and History holds the record.
     const current = await sdk.getPayment({ paymentId: payment.id }).then(res => res.payment, () => payment)
-    if (!here() || returnsOwnMoney(current)) {
+    if (!here()) {
+      return
+    }
+    // It arrived bare, so the SDK named it since, with no event the lists hear.
+    if (returnsOwnMoney(current)) {
+      paymentsNamed(connection)
       return
     }
     const ammHolds = ammLeft() > 0 && (ammOpen !== 0 || sends === null)
