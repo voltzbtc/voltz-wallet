@@ -128,10 +128,6 @@ export type WatchDeps = {
   request?: typeof fetch
 }
 
-// What the gateway last accepted in this process. A launch registers again, so a row the gateway dropped
-// meanwhile (a forget from another phone, a dead token) comes back on the next connect.
-let accepted: string | null = null
-
 async function refusalCode(response: Response): Promise<string | undefined> {
   try {
     const body = (await response.json()) as { error?: unknown } | null
@@ -143,8 +139,13 @@ async function refusalCode(response: Response): Promise<string | undefined> {
 
 /**
  * Tells the gateway to send this phone the wallet's Spark notices. Called only once the operators said the
- * wallet names the Voltz reader. Answers false when nothing had to be sent; throws when the gateway did not
- * take it, and the next connect tries again.
+ * wallet names the Voltz reader. Answers false only for a build without the reader or a wallet held by a
+ * deletion; throws when the gateway did not take it, and the next connect tries again.
+ *
+ * Sent on every call, never skipped as unchanged. The gateway drops this phone's row on paths the process
+ * never hears of (a turn-off on another phone and the watcher's withdrawal after it, the cascade when this
+ * phone's push row goes, a data erase), and only a new registration brings it back. A refresh of a live
+ * row keeps its opt-in time, so sending again moves no arrival out of the window.
  */
 export async function registerSparkWatch(deps: WatchDeps): Promise<boolean> {
   const reader = getSparkReaderPubkey()
@@ -160,10 +161,6 @@ export async function registerSparkWatch(deps: WatchDeps): Promise<boolean> {
     throw new Error('spark notices could not be worded')
   }
   const fields = { pubkey, reader, platform: deps.platform, token: deps.token, locale: deps.locale, ...text }
-  const key = JSON.stringify([deps.domain, fields])
-  if (accepted === key) {
-    return false
-  }
   const timestamp = Math.floor((deps.now ?? Date.now)() / 1000)
   const signature = await deps.signer.sign(
     watchStatement(deps.domain, pubkey, reader, deps.platform, deps.token, deps.locale, text.titles, text.bodies, timestamp),
@@ -174,20 +171,13 @@ export async function registerSparkWatch(deps: WatchDeps): Promise<boolean> {
     body: JSON.stringify({ ...fields, signature, timestamp }),
   })
   if (response.status !== 200) {
-    accepted = null
     const code = response.status === 409 ? await refusalCode(response) : undefined
     if (code === 'deleted') {
       noteGatewayDeleted({ pubkey })
     }
     throw new Error(`spark watch registration failed with ${response.status}${code ? ` ${code}` : ''}`)
   }
-  accepted = key
   return true
-}
-
-// Forgets what this process believes the gateway holds, so each test starts with nothing accepted.
-export function resetSparkWatchMemory(): void {
-  accepted = null
 }
 
 // --- Device records ------------------------------------------------------------------------------------

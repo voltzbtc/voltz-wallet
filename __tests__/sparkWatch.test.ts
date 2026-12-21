@@ -12,7 +12,6 @@ import {
   loadWatchForgets,
   readSparkNotice,
   registerSparkWatch,
-  resetSparkWatchMemory,
   retireSparkNoticeForDeletion,
   sendSparkWatchForgets,
   settleSparkNotice,
@@ -81,7 +80,6 @@ beforeEach(() => {
   keychain.clear()
   order.length = 0
   ;(RNFS as unknown as { __reset: () => void }).__reset()
-  resetSparkWatchMemory()
   config.getSparkReaderPubkey.mockReturnValue(READER)
   config.getBreezLnurlDomain.mockReturnValue(DOMAIN)
   read.mockResolvedValue('none')
@@ -114,8 +112,8 @@ describe('the statements', () => {
   })
 })
 
-// D2: three parts in the order the gateway reads them, bitcoin with a proven amount, bitcoin without one,
-// and a token (I13).
+// Three parts in the order the gateway reads them, bitcoin with a proven amount, bitcoin without one, and
+// a token (D2, I13).
 describe('the wording', () => {
   const parts = (joined: string) => joined.split(TEMPLATE_SEPARATOR)
   // The markers each part may carry, as the gateway's wordingProblem allows them, and none in a plain set.
@@ -211,11 +209,11 @@ describe('registering the watch', () => {
     )
   })
 
-  test('an unchanged registration is not sent twice in one process, and a changed one is', async () => {
+  // The gateway can drop the row where this process cannot see it, so nothing here stands in for its answer.
+  test('an unchanged registration is sent again on every call', async () => {
     const d = deps()
-    await registerSparkWatch(d)
-    await expect(registerSparkWatch(d)).resolves.toBe(false)
-    await registerSparkWatch({ ...d, plain: true })
+    await expect(registerSparkWatch(d)).resolves.toBe(true)
+    await expect(registerSparkWatch(d)).resolves.toBe(true)
     expect(d.request).toHaveBeenCalledTimes(2)
   })
 

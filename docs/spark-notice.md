@@ -52,7 +52,10 @@ voltz-spark-watch:v1\nforget\n{domain}\n{pubkey}\n{timestamp}
 - **When.** Registration rides on `ensurePushRegistered`, after the device registration, so a new
   token, a locale change and a decoy PIN reach the gateway the way the Lightning notices do. It runs
   only for a wallet whose read shows the Voltz reader. A wallet naming none or another reader is never
-  registered.
+  registered. It is sent on every call, never skipped as unchanged: the gateway drops this phone's row
+  on paths the app never hears of (a turn-off on another phone, the watcher's withdrawal, the cascade
+  when this phone's push row goes, a data erase), and only a new registration brings it back. A
+  refresh keeps the row's opt-in time.
 
 ## Turning it off
 
@@ -87,5 +90,7 @@ wallet whose data it erases.
 - I8. Another reader is never overwritten or removed. `__tests__/sparkReader.test.ts`.
 - I10. A data deletion removes the Voltz reader first. `__tests__/deletion.test.ts`,
   `__tests__/sparkWatch.test.ts`.
+- I11. Every removal of the row is followed by a new registration on the next call.
+  `__tests__/sparkWatchPaths.test.ts`.
 - I13. The three parts keep the gateway's rules in every locale, and a decoy set carries no marker.
   `__tests__/sparkWatch.test.ts`.
