@@ -248,7 +248,7 @@ export function ContactsScreen(): React.JSX.Element {
   function tapContact(c: SparkContact) {
     if (picking) {
       // Send is underneath, so going back to it keeps what is under it as the place a send ends up.
-      navigation.popTo('Send', { destination: c.address, contactName: c.name, picked: Date.now() })
+      navigation.popTo('Send', { destination: c.address, contactName: c.name, contactId: c.id, picked: Date.now() })
       return
     }
     openEdit(c)

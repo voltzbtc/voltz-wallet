@@ -41,7 +41,10 @@ import {
   type SparkSendQuote,
   type SparkCrossChainRoute,
   type SparkWalletInfo,
+  sparkNotesWalletId,
+  sparkReadSparkAddress,
 } from '../src/wallet/spark'
+import { setContactSparkAddress } from '../src/wallet/contactRecords'
 import { setForegroundNoticeHandler } from '../src/wallet/pushRoute'
 import { formatSats } from '../src/wallet/amount'
 import { saveDisplayCurrency } from '../src/wallet/settings'
@@ -135,6 +138,8 @@ jest.mock('../src/wallet/spark', () => ({
   sparkGetFiatRates: jest.fn(async () => ({})),
   sparkGetStableBalance: jest.fn(async () => false),
   sparkListFiatCurrencies: jest.fn(async () => []),
+  sparkNotesWalletId: jest.fn(async () => 'w1'),
+  sparkReadSparkAddress: jest.fn(),
 }))
 jest.mock('../src/wallet/nfc', () => ({
   nfcState: jest.fn(async () => 'unsupported'),
@@ -5999,5 +6004,134 @@ describe('an emergency exit under way', () => {
     expect(shownText(tree)).not.toContain(i18n.t('send.failed'))
     await pressBtn(tree, i18n.t('emergencyExit.sendHeldOpen'))
     expect(mockNavigate).toHaveBeenCalledWith('EmergencyExit', { selection: 'all' })
+  })
+})
+
+// A contact that keeps a Spark address can be paid in bitcoin, to its Lightning address, or in a token,
+// to its Spark address (DESIGN section 5).
+describe('sending to a contact by asset (I1, I2)', () => {
+  const ANA_LN = 'ana@example.com'
+  const ANA_SPARK = 'spark1pgss9qe7ugrhm5qmz8ctjqhwcknq9vtg7zc2k8n4w'
+  const pickAna = () => {
+    mockRouteParams = { destination: ANA_LN, contactName: 'Ana', contactId: 'c1', picked: 1 } as typeof mockRouteParams
+  }
+  const amountSheetOpen = (tree: ReactTestRenderer.ReactTestRenderer) => tree.root.findByType(AmountSheet).props.visible
+
+  beforeEach(async () => {
+    ;(RNFS as unknown as { __reset: () => void }).__reset()
+    jest.mocked(sparkNotesWalletId).mockResolvedValue('w1')
+    jest.mocked(sparkReadSparkAddress).mockImplementation(async text => ({ status: 'ok', address: text }))
+    jest.mocked(sparkGetWalletInfo).mockResolvedValue(WITH_USDB)
+    jest
+      .mocked(sparkInspectDestination)
+      .mockImplementation(async dest => ({ kind: dest === ANA_SPARK ? 'sparkAddress' : 'lightningAddress' }))
+    jest.mocked(sparkParseLnurlPay).mockResolvedValue({
+      handle: 'ana-lnurl',
+      minSat: 1,
+      maxSat: 1_000_000,
+      commentAllowed: 0,
+      payee: ANA_LN,
+    })
+    jest.mocked(sparkPrepareLnurlPay).mockResolvedValue({ handle: 'hb', amount: 2100, fee: 1 })
+    jest.mocked(sparkPrepareSend).mockResolvedValue({
+      handle: 'ht',
+      amount: 2_000_000,
+      fee: 0,
+      tokenIdentifier: USDB.identifier,
+    })
+    await setContactSparkAddress('w1', 'c1', ANA_SPARK)
+  })
+
+  test('starts in bitcoin to the Lightning address, with the asset row and no keypad over it', async () => {
+    pickAna()
+    const tree = await render()
+
+    expect(texts(tree)).toEqual(expect.arrayContaining(['Ana', ANA_LN, i18n.t('send.asset')]))
+    expect(amountSheetOpen(tree)).toBe(false)
+    await pressBtn(tree, i18n.t('send.addAmount'))
+    await enterAmount(tree, 2100)
+
+    expect(sparkParseLnurlPay).toHaveBeenCalledWith(ANA_LN)
+    expect(sparkPrepareLnurlPay).toHaveBeenCalledWith('ana-lnurl', 2100, undefined)
+    expect(sparkPrepareSend).not.toHaveBeenCalled()
+  })
+
+  test('a token goes to the Spark address, which then shows under the name', async () => {
+    pickAna()
+    const tree = await render()
+    await pressBtn(tree, i18n.t('send.asset'))
+    await pickFromSheet(tree, USDB.identifier)
+
+    expect(texts(tree)).toEqual(expect.arrayContaining(['Ana', ANA_SPARK]))
+    expect(texts(tree)).not.toContain(ANA_LN)
+    await pressBtn(tree, 'Amount in USDB')
+    await enterAmount(tree, 2)
+
+    expect(sparkPrepareSend).toHaveBeenCalledWith(ANA_SPARK, 2_000_000n, USDB.identifier)
+    expect(sparkPrepareLnurlPay).not.toHaveBeenCalled()
+    // The review names the person, the address the token goes to, the asset and the amount.
+    const review = texts(tree)
+    expect(review).toEqual(expect.arrayContaining([i18n.t('send.payTo', { name: 'Ana' }), 'USDB', '2']))
+    expect(review.join('').replace(/\s/g, '')).toContain(ANA_SPARK)
+  })
+
+  test('changing the asset clears a typed amount, and bitcoin goes back to the Lightning address', async () => {
+    pickAna()
+    const tree = await render()
+    await pressBtn(tree, i18n.t('send.addAmount'))
+    await enterAmount(tree, 2100)
+    await ReactTestRenderer.act(async () => mockPreventCb?.())
+    await settle()
+    await pressBtn(tree, i18n.t('send.asset'))
+    await pickFromSheet(tree, USDB.identifier)
+
+    // The 2 100 typed as sats is not carried over as USDB.
+    expect(texts(tree)).toContain('Amount in USDB')
+    expect(sparkPrepareSend).not.toHaveBeenCalled()
+
+    await pressBtn(tree, i18n.t('send.asset'))
+    await pickFromSheet(tree, BITCOIN_ASSET_ID)
+    expect(texts(tree)).toEqual(expect.arrayContaining([ANA_LN, i18n.t('send.addAmount')]))
+    expect(sparkParseLnurlPay).toHaveBeenLastCalledWith(ANA_LN)
+  })
+
+  test('a contact with no Spark address kept is today\'s screen: no asset row, the keypad at once', async () => {
+    mockRouteParams = { destination: ANA_LN, contactName: 'Ana', contactId: 'c2', picked: 1 } as typeof mockRouteParams
+    const tree = await render()
+
+    expect(texts(tree)).not.toContain(i18n.t('send.asset'))
+    expect(amountSheetOpen(tree)).toBe(true)
+  })
+
+  test('a kept value that no longer reads as a Spark address is never offered (I3)', async () => {
+    jest.mocked(sparkReadSparkAddress).mockResolvedValue({ status: 'wrong' })
+    pickAna()
+    const tree = await render()
+
+    expect(texts(tree)).not.toContain(i18n.t('send.asset'))
+    expect(sparkReadSparkAddress).toHaveBeenCalledWith(ANA_SPARK)
+  })
+
+  test("another wallet's record is not this wallet's contact (I4)", async () => {
+    jest.mocked(sparkNotesWalletId).mockResolvedValue('w2')
+    pickAna()
+    const tree = await render()
+
+    expect(texts(tree)).not.toContain(i18n.t('send.asset'))
+  })
+
+  test('a record that could not be read offers no Spark address (I5)', async () => {
+    const real = RNFS.readFile.bind(RNFS)
+    jest.spyOn(RNFS, 'readFile').mockImplementation((async (at: string, encoding?: string) => {
+      if (at.includes('contact-records')) {
+        throw new Error('EACCES')
+      }
+      return real(at, encoding)
+    }) as never)
+    pickAna()
+    const tree = await render()
+
+    expect(texts(tree)).not.toContain(i18n.t('send.asset'))
+    jest.restoreAllMocks()
   })
 })

@@ -98,7 +98,7 @@ export type RootStackParamList = {
   Receive: { assetId?: string } | undefined
   // `picked` tells a second choice of one address from no choice at all, the screen being the same
   // one each time.
-  Send: { destination?: string; contactName?: string; assetId?: string; picked?: number } | undefined
+  Send: { destination?: string; contactName?: string; contactId?: string; assetId?: string; picked?: number } | undefined
   Redeem: { destination?: string } | undefined
   // A site's sign-in request (LUD-04), as scanned, pasted or opened.
   Login: { destination?: string } | undefined

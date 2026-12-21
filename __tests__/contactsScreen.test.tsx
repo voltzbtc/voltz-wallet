@@ -316,6 +316,7 @@ test('in picking mode, tapping a contact fills the send destination', async () =
   expect(mockPopTo).toHaveBeenCalledWith('Send', {
     destination: 'alice@breez.tips',
     contactName: 'Alice',
+    contactId: 'c1',
     picked: expect.any(Number),
   })
   expect(mockNavigate).not.toHaveBeenCalled()

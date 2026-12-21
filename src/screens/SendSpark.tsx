@@ -13,6 +13,8 @@ import Clipboard from '@react-native-clipboard/clipboard'
 import {
   sparkClassify,
   sparkInspectDestination,
+  sparkNotesWalletId,
+  sparkReadSparkAddress,
   sparkConfirmSend,
   sparkConfirmSendHeld,
   sparkDropHeldSend,
@@ -43,6 +45,7 @@ import {
   type SparkSendStatus,
   type SparkLnurlPay,
 } from '../wallet/spark'
+import { readContactRecords, sparkAddressIn } from '../wallet/contactRecords'
 import { STREET_NOT_SENT, useStreetBiometry } from '../hooks/useStreetBiometry'
 import { StreetCaption, streetOptionsFor, useStreetAsk } from '../hooks/useStreetReview'
 import { mintSendKey } from '../wallet/sendKey'
@@ -235,6 +238,29 @@ function bip353Heading(name: string): string {
   return `₿${name.replace(/^₿/, '').toLowerCase()}`
 }
 
+// A picked contact's two addresses, for a contact that keeps a Spark address.
+type ContactRails = { lightning: string; spark: string }
+
+// The contact's Spark address as this wallet keeps it, offered only when the SDK still reads it as a
+// mainnet Spark address now. Anything short of that (no wallet whose records may be read, a read that
+// failed, nothing kept, a value that no longer parses) is the Lightning address alone, as before.
+async function contactRailsOf(contactId: string, lightning: string): Promise<ContactRails | null> {
+  try {
+    const walletId = await sparkNotesWalletId()
+    if (walletId === null) {
+      return null
+    }
+    const kept = sparkAddressIn(await readContactRecords(walletId), contactId)
+    if (kept === null) {
+      return null
+    }
+    const read = await sparkReadSparkAddress(kept)
+    return read.status === 'ok' ? { lightning, spark: read.address } : null
+  } catch {
+    return null
+  }
+}
+
 export function SendSpark(): React.JSX.Element {
   const styles = useStyles()
   const colors = useColors()
@@ -248,6 +274,13 @@ export function SendSpark(): React.JSX.Element {
   const [destination, setDestination] = useState(route.params?.destination ?? '')
   // The name of a contact picked as the destination, which then stands in place of the field.
   const [pickedContact, setPickedContact] = useState<string | null>(null)
+  // The two addresses of a picked contact that keeps a Spark address: bitcoin goes to the Lightning one,
+  // a token to the Spark one, and the asset row decides which is the destination. A ref beside the
+  // state, since the prepare that follows the pick runs before the state lands.
+  const [contactRails, setContactRails] = useState<ContactRails | null>(null)
+  const railsRef = useRef<ContactRails | null>(null)
+  // The number of the last pick, the only one whose record read may land.
+  const pickTurn = useRef(0)
   const { contacts, answered: contactsAnswered } = useContacts()
   const [quote, setQuote] = useState<Quote | null>(null)
   const [onchainSpeed, setOnchainSpeed] = useState<OnchainSpeed>('medium')
@@ -470,6 +503,9 @@ export function SendSpark(): React.JSX.Element {
     dropOffers()
     crossChainAsked.current = null
     setPickedContact(null)
+    pickTurn.current += 1
+    railsRef.current = null
+    setContactRails(null)
     setQuote(null)
     setError(null)
     setRefusal(null)
@@ -716,6 +752,11 @@ export function SendSpark(): React.JSX.Element {
           }
           lnurlRef.current = parsed
           setLnurlPay(parsed)
+        }
+        // A contact with a Spark address waits for a tap, as a Spark address does, so the asset row
+        // is answered before the amount.
+        if (amount === undefined && railsRef.current !== null && assetsRef.current.some(item => item.id !== SPARK_BTC.id)) {
+          return
         }
         // Sats only, so a token's base units ask for the amount again rather than pay as sats.
         if (amount === undefined || typeof amount === 'bigint') {
@@ -1048,9 +1089,23 @@ export function SendSpark(): React.JSX.Element {
       setSheetOpen(false)
       resetDerived()
       setPickedContact(route.params.contactName ?? null)
-      runPrepare.current(route.params.destination)
+      const lightning = route.params.destination
+      const contactId = route.params.contactId
+      if (contactId === undefined) {
+        runPrepare.current(lightning)
+        return
+      }
+      const mine = pickTurn.current
+      contactRailsOf(contactId, lightning).then(rails => {
+        if (mine !== pickTurn.current) {
+          return
+        }
+        railsRef.current = rails
+        setContactRails(rails)
+        runPrepare.current(lightning)
+      })
     }
-  }, [route.params?.destination, route.params?.contactName, route.params?.picked, resetDerived])
+  }, [route.params?.destination, route.params?.contactName, route.params?.contactId, route.params?.picked, resetDerived])
 
   // Each of these has its own list or keypad, and the keyboard of a field still mounted would cover it.
   useEffect(() => {
@@ -1221,6 +1276,21 @@ export function SendSpark(): React.JSX.Element {
     setError(null)
     // The same digits are another value in another asset.
     setTypedAmount(null)
+    // A contact's bitcoin goes to its Lightning address and a token to its Spark address, so the
+    // destination follows the asset, and the address under the name with it.
+    const rails = railsRef.current
+    if (rails !== null) {
+      const dest = next.id === SPARK_BTC.id ? rails.lightning : rails.spark
+      if (dest !== destination) {
+        lnurlRef.current = null
+        setLnurlPay(null)
+        setKind(null)
+        setTakesAmount(false)
+        setInvoiceToken(undefined)
+        setDestination(dest)
+        runPrepare.current(dest)
+      }
+    }
   }
 
   function pickOffer(next: SparkCrossChainQuote) {
@@ -1570,8 +1640,7 @@ export function SendSpark(): React.JSX.Element {
   // The token the sheet is showing, which is the unit of whatever it hands back.
   const typedToken = tokenAmountEntry ? sendTokenId : undefined
   const canPickAsset =
-    kind === 'sparkAddress' &&
-    invoiceToken === undefined &&
+    ((kind === 'sparkAddress' && invoiceToken === undefined) || (contactRails !== null && kind !== null)) &&
     assets.some(item => item.id !== SPARK_BTC.id)
   const canPickRoute = kind === 'crossChainAddress' && routes.length > 0
 
@@ -2098,6 +2167,7 @@ export function SendSpark(): React.JSX.Element {
                     navigation.setParams({
                       destination: item.address,
                       contactName: item.name,
+                      contactId: item.id,
                       picked: Date.now(),
                     })
                   }
