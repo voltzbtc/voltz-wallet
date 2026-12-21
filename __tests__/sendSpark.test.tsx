@@ -6186,6 +6186,71 @@ describe('sending to a contact by asset (I1, I2)', () => {
     jest.restoreAllMocks()
   })
 
+  describe('opened from a token, then a contact picked (H1)', () => {
+    const moved = () => i18n.t('send.assetMoved', { ticker: 'USDB' })
+    const openedOnUsdb = async () => {
+      mockRouteParams = { assetId: USDB.identifier } as typeof mockRouteParams
+      return render()
+    }
+    const pick = async (tree: ReactTestRenderer.ReactTestRenderer, contactId: string) => {
+      mockRouteParams = { assetId: USDB.identifier, destination: ANA_LN, contactName: 'Ana', contactId, picked: 2 } as typeof mockRouteParams
+      await ReactTestRenderer.act(async () => tree.update(<SendSpark />))
+      await settle()
+    }
+
+    test('a contact with a Spark address keeps the token, and the review names it, with no note', async () => {
+      const tree = await openedOnUsdb()
+      await pick(tree, 'c1')
+
+      expect(texts(tree)).toEqual(expect.arrayContaining(['Ana', ANA_SPARK]))
+      expect(texts(tree)).not.toContain(moved())
+      await pressBtn(tree, 'Amount in USDB')
+      await enterAmount(tree, 2)
+
+      expect(sparkPrepareSend).toHaveBeenCalledWith(ANA_SPARK, 2_000_000n, USDB.identifier)
+      expect(sparkPrepareLnurlPay).not.toHaveBeenCalled()
+      const review = texts(tree)
+      expect(review).toEqual(expect.arrayContaining([i18n.t('send.payTo', { name: 'Ana' }), 'USDB', '2']))
+      expect(review).not.toContain(moved())
+    })
+
+    test('a contact without one says the token cannot go, and bitcoin goes by Lightning', async () => {
+      const tree = await openedOnUsdb()
+      await pick(tree, 'c2')
+
+      expect(texts(tree)).toContain(moved())
+      await enterAmount(tree, 2100)
+
+      expect(sparkPrepareLnurlPay).toHaveBeenCalledWith('ana-lnurl', 2100, undefined)
+      expect(sparkPrepareSend).not.toHaveBeenCalled()
+      expect(texts(tree)).toContain(moved())
+    })
+
+    test('a note already said goes once the token is chosen for the Spark address', async () => {
+      // The opened asset lands while the Lightning address is being read, so that first read moves it.
+      let inspected: (value: { kind: 'lightningAddress' }) => void = () => undefined
+      jest.mocked(sparkInspectDestination).mockImplementation(async dest =>
+        dest === ANA_SPARK ? { kind: 'sparkAddress' } : new Promise(resolve => (inspected = resolve)),
+      )
+      let walletInfo: (value: typeof WITH_USDB) => void = () => undefined
+      jest.mocked(sparkGetWalletInfo).mockImplementation(() => new Promise(resolve => (walletInfo = resolve)))
+      mockRouteParams = { assetId: USDB.identifier, destination: ANA_LN, contactName: 'Ana', contactId: 'c1', picked: 1 } as typeof mockRouteParams
+      const tree = await render()
+      jest.mocked(sparkGetWalletInfo).mockResolvedValue(WITH_USDB)
+      await ReactTestRenderer.act(async () => walletInfo(WITH_USDB))
+      await settle()
+      await ReactTestRenderer.act(async () => inspected({ kind: 'lightningAddress' }))
+      await settle()
+      expect(texts(tree)).toContain(moved())
+
+      await pressBtn(tree, i18n.t('send.asset'))
+      await pickFromSheet(tree, USDB.identifier)
+
+      expect(texts(tree)).toContain(ANA_SPARK)
+      expect(texts(tree)).not.toContain(moved())
+    })
+  })
+
   test('a contact moved to another Lightning address is offered nothing kept for the old one (I9)', async () => {
     mockRouteParams = { destination: 'bruno@example.com', contactName: 'Bruno', contactId: 'c1', picked: 1 } as typeof mockRouteParams
     const tree = await render()

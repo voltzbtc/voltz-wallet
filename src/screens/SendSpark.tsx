@@ -1131,7 +1131,14 @@ export function SendSpark(): React.JSX.Element {
         }
         railsRef.current = rails
         setContactRails(rails)
-        runPrepare.current(lightning)
+        // A token Send was opened on stays chosen for a contact whose Spark address carries it, so the
+        // first read is of that address and nothing is moved to bitcoin.
+        const opened = firstDestinationRead.current ? null : fromAssetScreen.current
+        const first = rails !== null && opened !== null && tokenIdOf(opened) !== undefined ? rails.spark : lightning
+        if (first !== lightning) {
+          setDestination(first)
+        }
+        runPrepare.current(first)
       })
     }
   }, [route.params?.destination, route.params?.contactName, route.params?.contactId, route.params?.picked, resetDerived])
@@ -1310,6 +1317,10 @@ export function SendSpark(): React.JSX.Element {
     const rails = railsRef.current
     if (rails !== null) {
       const dest = next.id === SPARK_BTC.id ? rails.lightning : rails.spark
+      // The Spark address carries any token, so the asset the note says was moved is carried now.
+      if (dest === rails.spark) {
+        setAssetMoved(null)
+      }
       if (dest !== destination) {
         lnurlRef.current = null
         setLnurlPay(null)
