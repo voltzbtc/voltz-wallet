@@ -1,4 +1,5 @@
 import {
+  Bolt11InvoiceDescription,
   connect,
   ConversionType_Tags,
   SparkAsset_Tags,
@@ -58,6 +59,7 @@ import {
   sparkConfirmConvert,
   sparkConfirmConvertLeg,
   sparkConversionLimits,
+  sparkConversionsInFlight,
   sparkListHistory,
   sparkListReceiveRoutes,
   sparkReceiveStable,
@@ -108,7 +110,7 @@ import { loadPassphraseFor } from '../src/wallet/seed'
 import { fingerprintFromMnemonic, fingerprintFromMnemonicAsync } from '../src/wallet/fingerprint'
 import { DEPIX, STABLE_BALANCE_LABEL, USDB } from '../src/wallet/tokens'
 import { crossChainArrival, historyStatusText } from '../src/wallet/history'
-import { effectiveConvertCostPct, fromBaseUnits, SPARK_BTC } from '../src/wallet/sparkConvert'
+import { effectiveConvertCostPct, fromBaseUnits, leastSpend, SPARK_BTC } from '../src/wallet/sparkConvert'
 
 jest.mock('../src/config', () => ({
   getBreezSparkApiKey: () => 'test-spark-api-key',
@@ -763,14 +765,157 @@ describe('sparkPrepareConvertBySpend', () => {
     expect(quote.spentBaseUnits).toBeLessThanOrEqual(100_000)
   })
 
-  test('does not overspend when the closest whole output overshoots the target (Flashnet stall)', async () => {
-    // With each output unit costing 809 source base units, no integer output spends exactly 645_259.
-    // The proportional step rounds the over-budget output back to itself and stalls, overspending.
-    armLinearAmm(809)
-    const quote = await sparkPrepareConvertBySpend(undefined, 'usdt', 645_259, 800)
-    expect(quote.spentBaseUnits).toBeLessThanOrEqual(645_259)
-    expect(quote.spentBaseUnits).toBe(644_773)
-    expect(quote.receivedBaseUnits).toBe(797)
+  // The provider's price as the SDK's own tests fake it: a fee of 0.1% with a cent at least, 0.1% more,
+  // whole cents delivered, and an input sized so the output survives a 1% move.
+  function armCentPrice(usdPerBtc: number): { prepares: () => number } {
+    const CENT = 10_000
+    const net = (sats: number) => {
+      const gross = Math.floor((sats * usdPerBtc) / 100)
+      return gross - Math.max(Math.floor(gross / 1000), CENT) - Math.floor(gross / 1000)
+    }
+    sdk.receivePayment.mockResolvedValue({ paymentRequest: 'sp1self', fee: 0n })
+    sdk.prepareSendPayment.mockReset()
+    sdk.prepareSendPayment.mockImplementation(async (req: { amount: bigint }) => {
+      const asked = Number(req.amount)
+      expect(asked % CENT).toBe(0)
+      const target = Math.ceil((asked * 10_000) / 9_900)
+      let sats = Math.ceil((target * 100) / usdPerBtc)
+      while (net(sats) < target) {
+        sats += Math.max(1, Math.floor(((target - net(sats)) * 100) / usdPerBtc))
+      }
+      return {
+        paymentMethod: { tag: 'SparkAddress', inner: {} },
+        amount: req.amount,
+        conversionEstimate: { amountIn: BigInt(sats), amountOut: BigInt(Math.floor(net(sats) / CENT) * CENT), fee: 0n },
+      }
+    })
+    return { prepares: () => sdk.prepareSendPayment.mock.calls.length }
+  }
+
+  const handleNumber = (handle: string) => Number(handle.replace('spark_conv_', ''))
+  // Handles are numbered in the order they are prepared, so the next one bounds what a search made. A
+  // freed handle is refused before the SDK is reached.
+  const expectFreedBefore = async (next: number, count: number, kept?: string) => {
+    for (let n = next - count; n < next; n++) {
+      const handle = `spark_conv_${n}`
+      if (handle !== kept) {
+        await expect(sparkConfirmConvert(handle)).rejects.toThrow('spark conversion not prepared')
+      }
+    }
+  }
+  const nextHandle = async () => handleNumber((await sparkPrepareConvert(undefined, USDB.identifier, 10_000)).handle)
+
+  // Spends from about a dollar to about a hundred thousand, seeded with the spot price, which is what the
+  // callers hand in, and with seeds a tenth off on each side, as a stale rate gives.
+  describe.each([40_000, 99_937, 250_000])('a spend into USDB at %i dollars a bitcoin', usdPerBtc => {
+    const spot = (sats: number) => (sats * usdPerBtc) / 100
+    const spends = Array.from({ length: 60 }, (_, i) => Math.round((1.21e8 / usdPerBtc) * 1.21 ** i) + (i * 7919) % 97)
+
+    test.each([
+      ['the spot price', 1],
+      ['a tenth under it', 0.9],
+      ['a tenth over it', 1.1],
+    ])('never costs more than was typed, in at most 3 prepares, from %s', async (_what, off) => {
+      for (const spend of spends) {
+        const price = armCentPrice(usdPerBtc)
+        const quote = await sparkPrepareConvertBySpend(undefined, USDB.identifier, spend, spot(spend) * off)
+        expect(price.prepares()).toBeLessThanOrEqual(3)
+        expect(quote.spentBaseUnits).toBeLessThanOrEqual(spend)
+        // What stays behind is under two cents and a half percent of the spend.
+        expect(spot(spend - quote.spentBaseUnits)).toBeLessThan(20_000 + spot(spend) * 0.005)
+        const made = price.prepares()
+        await expectFreedBefore(await nextHandle(), made, quote.handle)
+      }
+    })
+  })
+
+  // The provider refuses an input worth less than 80 cents, and the SDK's limit stands 2% over that at the
+  // price it read. The offered minimum has to quote at that price and after a 2% move.
+  test('the least spend offered always quotes, with the provider refusing under its own minimum', async () => {
+    const FLOOR = 800_000
+    for (let usdPerBtc = 40_000; usdPerBtc <= 250_000; usdPerBtc += 1_013) {
+      const limit = Math.ceil((FLOOR * 1.02 * 100) / usdPerBtc)
+      const spend = leastSpend(SPARK_BTC, limit)!
+      for (const moved of [1, 0.98, 1.02]) {
+        const price = usdPerBtc * moved
+        armCentPrice(price)
+        const priced = sdk.prepareSendPayment.getMockImplementation()!
+        sdk.prepareSendPayment.mockImplementation(async (req: { amount: bigint }) => {
+          const answer = await priced(req)
+          if ((Number(answer.conversionEstimate.amountIn) * price) / 100 < FLOOR) {
+            throw new Error('amount too small')
+          }
+          return answer
+        })
+        const quote = await sparkPrepareConvertBySpend(undefined, USDB.identifier, spend, (spend * price) / 100)
+        expect(quote.spentBaseUnits).toBeLessThanOrEqual(spend)
+      }
+    }
+  })
+
+  test('fails when no quote fits the spend, and leaves no handle behind', async () => {
+    const price = armCentPrice(100_000)
+    // Ten sats are a cent, and a cent delivered costs more than that with the fee.
+    await expect(sparkPrepareConvertBySpend(undefined, USDB.identifier, 10, 10_000)).rejects.toThrow('no conversion fits the spend')
+    expect(price.prepares()).toBe(1)
+    await expectFreedBefore(await nextHandle(), 1)
+  })
+
+  // A price one sat over the spend whatever is asked, so no step ever fits, and three is where it stops.
+  test('gives up after 3 prepares rather than answer with one that overspends', async () => {
+    sdk.receivePayment.mockResolvedValue({ paymentRequest: 'sp1self', fee: 0n })
+    sdk.prepareSendPayment.mockReset()
+    sdk.prepareSendPayment.mockImplementation(async (req: { amount: bigint }) => ({
+      paymentMethod: { tag: 'SparkAddress', inner: {} },
+      amount: req.amount,
+      conversionEstimate: { amountIn: 100_001n, amountOut: req.amount, fee: 0n },
+    }))
+    await expect(sparkPrepareConvertBySpend(undefined, USDB.identifier, 100_000, 100_000_000)).rejects.toThrow('no conversion fits the spend')
+    expect(sdk.prepareSendPayment).toHaveBeenCalledTimes(3)
+    await expectFreedBefore(await nextHandle(), 3)
+  })
+
+  // Each prepare reads the price again, here worse by 0.05% every time, which one proportional step after
+  // another would trail forever.
+  test('a price moving against the spend between prepares still ends in a quote that fits', async () => {
+    let call = 0
+    sdk.receivePayment.mockResolvedValue({ paymentRequest: 'sp1self', fee: 0n })
+    sdk.prepareSendPayment.mockReset()
+    sdk.prepareSendPayment.mockImplementation(async (req: { amount: bigint }) => ({
+      paymentMethod: { tag: 'SparkAddress', inner: {} },
+      amount: req.amount,
+      conversionEstimate: { amountIn: BigInt(Math.ceil((Number(req.amount) / 1_000) * 1.01 * 1.0005 ** call++)), amountOut: req.amount, fee: 0n },
+    }))
+    const quote = await sparkPrepareConvertBySpend(undefined, USDB.identifier, 1_000_000, 1_000_000_000)
+    expect(call).toBe(3)
+    expect(quote.spentBaseUnits).toBeLessThanOrEqual(1_000_000)
+    expect(quote.spentBaseUnits).toBeGreaterThan(995_000)
+  })
+
+  test('a prepare that fails after one that fits fails the quote and leaves no handle behind', async () => {
+    armCentPrice(100_000)
+    const priced = sdk.prepareSendPayment.getMockImplementation()!
+    let call = 0
+    sdk.prepareSendPayment.mockImplementation(async (req: { amount: bigint }) => {
+      if (++call === 2) {
+        throw new Error('offline')
+      }
+      return priced(req)
+    })
+    await expect(sparkPrepareConvertBySpend(undefined, USDB.identifier, 100_000, 80_000_000)).rejects.toThrow('offline')
+    expect(call).toBe(2)
+    await expectFreedBefore(await nextHandle(), 1)
+  })
+
+  // Without an estimate the SDK would send, so there is no conversion to offer.
+  test('a prepare without an estimate is not a quote', async () => {
+    sdk.receivePayment.mockResolvedValue({ paymentRequest: 'sp1self', fee: 0n })
+    sdk.prepareSendPayment.mockReset()
+    sdk.prepareSendPayment.mockImplementation(async (req: { amount: bigint }) => ({
+      paymentMethod: { tag: 'SparkAddress', inner: {} },
+      amount: req.amount,
+    }))
+    await expect(sparkPrepareConvertBySpend(undefined, USDB.identifier, 100_000, 100_000_000)).rejects.toThrow('no conversion fits the spend')
   })
 
   // Sats are whole, so an exact output could only reach the spend to within one sat of token. With the
@@ -874,6 +1019,82 @@ describe('sparkPrepareConvertBySpend', () => {
   })
 })
 
+describe('sparkConversionsInFlight', () => {
+  const PENDING = 0
+  const leg = (id: string, status: number, purpose: string | undefined, rail: 'Spark' | 'Token' = 'Spark') => ({
+    id,
+    paymentType: PaymentType.Send,
+    // The transfer to the provider completes at once, whatever became of the conversion.
+    status: 0,
+    amount: 1_000n,
+    details: {
+      tag: rail,
+      inner: {
+        conversionInfo: {
+          tag: 'Amm',
+          inner: { poolId: 'pool', conversionId: 'c1', status, purpose: purpose === undefined ? undefined : { tag: purpose } },
+        },
+      },
+    },
+  })
+  const bareSend = (id: string) => ({
+    id,
+    paymentType: PaymentType.Send,
+    status: 1,
+    amount: 1_000n,
+    details: { tag: 'Spark', inner: { conversionInfo: undefined } },
+  })
+
+  afterEach(() => {
+    jest.useRealTimers()
+    sdk.listPayments.mockReset().mockResolvedValue({ payments: [] })
+  })
+
+  test('names the legs that left for this wallet and have no end yet, on either rail', async () => {
+    sdk.listPayments.mockResolvedValue({
+      payments: [
+        leg('sats-out', PENDING, 'SelfTransfer'),
+        leg('usdb-out', PENDING, 'SelfTransfer', 'Token'),
+        // Completed, Failed, RefundNeeded, Refunded.
+        ...[1, 2, 3, 4].map(status => leg(`ended-${status}`, status, 'SelfTransfer')),
+        // The stable balance's own sweep and a payment's conversion are not a Convert.
+        leg('sweep', PENDING, 'AutoConversion'),
+        leg('funding', PENDING, 'OngoingPayment'),
+        leg('refund', PENDING, undefined),
+        bareSend('plain'),
+        { ...bareSend('no-details'), details: undefined },
+        { ...bareSend('cross'), details: { tag: 'Spark', inner: { conversionInfo: { tag: 'Orchestra', inner: { status: PENDING } } } } },
+      ],
+    })
+
+    expect(await sparkConversionsInFlight()).toEqual(new Set(['sats-out', 'usdb-out']))
+    const request = sdk.listPayments.mock.calls.at(-1)[0]
+    expect(request.typeFilter).toEqual([PaymentType.Send])
+    expect(request.statusFilter).toBeUndefined()
+  })
+
+  test('reads past a full page, so a leg behind many sends is not taken for a new one later', async () => {
+    const rows = [...Array.from({ length: 205 }, (_, i) => bareSend(`s${i}`)), leg('old', PENDING, 'SelfTransfer')]
+    sdk.listPayments.mockImplementation(async ({ offset, limit }: { offset: number; limit: number }) => ({
+      payments: rows.slice(offset, offset + limit),
+    }))
+    expect(await sparkConversionsInFlight()).toEqual(new Set(['old']))
+  })
+
+  test('a read that fails is null, not a wallet with nothing in flight', async () => {
+    sdk.listPayments.mockRejectedValue(new Error('storage'))
+    expect(await sparkConversionsInFlight()).toBeNull()
+  })
+
+  test('a read that never answers is null after its bound', async () => {
+    jest.useFakeTimers()
+    sdk.listPayments.mockReturnValue(new Promise(() => undefined))
+    const read = sparkConversionsInFlight()
+    await jest.advanceTimersByTimeAsync(5_000)
+    expect(await read).toBeNull()
+  })
+})
+
 describe('sparkConversionLimits', () => {
   test('maps fetchConversionLimits to the pair min from/to base units', async () => {
     sdk.fetchConversionLimits.mockResolvedValue({ minFromAmount: 1000n, minToAmount: 500n })
@@ -943,7 +1164,7 @@ describe('connect config', () => {
     // An active label at connect converts the wallet's sats into the token on first receive,
     // unasked.
     expect(stable?.defaultActiveLabel).toBeUndefined()
-    // The SDK's 10 bps default rejects conversions on the thin USDB pool, breaking the auto-swap.
+    // The SDK's 10 bps default, the least it takes, has the provider refund more conversions.
     expect(stable?.maxSlippageBps).toBe(100)
 
     await connectSpark(MNEMONIC, 'primary') // restore the shared state the rest of the file assumes
@@ -960,6 +1181,7 @@ describe('connect config', () => {
     expect(ceiling?.onchain.tag).toBe(MaxOnchainFee_Tags.NetworkRecommended)
     expect(ceiling?.onchain.inner).toEqual({ leewaySatPerVbyte: 1n })
     expect(ceiling?.proportionalPpm).toBe(1000)
+    expect(ceiling).toHaveProperty('fixedSats', undefined)
 
     await connectSpark(MNEMONIC, 'primary')
   })
@@ -1067,6 +1289,34 @@ describe('an event with no payment', () => {
     offPayments()
     // Any event refreshes the screens on purpose, since a refresh costs a read and nothing else.
     expect(onChange).toHaveBeenCalledTimes(1)
+  })
+
+  // A settled conversion raises this alone, so it is what turns its two rows into one.
+  test('PaymentMetadataUpdated refreshes the lists, and announces nothing', async () => {
+    const leg = {
+      id: 'p1',
+      paymentType: PaymentType.Receive,
+      status: 0,
+      amount: 31_473n,
+      fees: 0n,
+      timestamp: 1n,
+      details: {
+        tag: 'Spark',
+        inner: { conversionInfo: { tag: 'Amm', inner: { status: 1, purpose: { tag: 'SelfTransfer' } } } },
+      },
+    }
+    const event = { tag: SdkEvent_Tags.PaymentMetadataUpdated, inner: { payment: leg } } as unknown as SdkEvent
+    const onChange = jest.fn()
+    const offPayments = await sparkSubscribeToPayments(onChange)
+    await lastListener().onEvent(event)
+    offPayments()
+    expect(onChange).toHaveBeenCalledTimes(1)
+
+    const onUpdate = jest.fn()
+    const offReceives = await sparkSubscribeToReceives(onUpdate)
+    await lastListener().onEvent(event)
+    offReceives()
+    expect(onUpdate).not.toHaveBeenCalled()
   })
 
   // A listener's rejection reaches Rust as a panic in a library built to abort.
@@ -1257,7 +1507,7 @@ describe('receiveUpdateFromEvent', () => {
         tag: 'Token',
         inner: {
           metadata: { identifier: USDB.identifier, ticker: 'USDB', decimals: 6 },
-          invoiceDetails: { invoice: 'spark1invoice' },
+          invoiceDetails: { invoice: 'spark1invoice', description: 'Coffee' },
         },
       },
     }
@@ -1271,7 +1521,7 @@ describe('receiveUpdateFromEvent', () => {
     ['a Lightning receive', { details: { tag: 'Lightning', inner: {} } }, 'lightning'],
     ['an on-chain deposit', { details: { tag: 'Deposit', inner: {} } }, 'bitcoin'],
     ['a Spark transfer named only by its method', { method: 1 }, 'spark'],
-    // With an invoice on it, since a bare transfer's pending event may be a conversion's delivery.
+    // With a memo on it, since a transfer with neither memo nor amount may be a conversion's delivery.
     [
       'a token transfer',
       {
@@ -1279,7 +1529,7 @@ describe('receiveUpdateFromEvent', () => {
           tag: 'Token',
           inner: {
             metadata: { identifier: USDB.identifier, ticker: 'USDB', decimals: 6 },
-            invoiceDetails: { invoice: 'spark1invoice' },
+            invoiceDetails: { invoice: 'spark1invoice', description: 'Coffee' },
           },
         },
       },
@@ -1329,6 +1579,7 @@ describe('receiveUpdateFromEvent', () => {
     test.each([
       ['sats', sats({})],
       ['token', token({})],
+      ['invoiced', sats({ invoiceDetails: { invoice: 'spark1invoice' } })],
     ])('a bare pending %s transfer, which may be the pool delivering, is not announced', (_, payment) => {
       expect(receiveUpdateFromEvent(event(SdkEvent_Tags.PaymentPending, payment))).toBeNull()
     })
@@ -1340,7 +1591,7 @@ describe('receiveUpdateFromEvent', () => {
     })
 
     test('a transfer that says what paid it is still announced', () => {
-      const invoiced = sats({ invoiceDetails: { invoice: 'spark1invoice' } })
+      const invoiced = sats({ invoiceDetails: { invoice: 'spark1invoice', description: 'Coffee' } })
       const htlc = sats({ htlcDetails: { paymentHash: 'ab' } })
       const crossChain = token({ conversionInfo: { tag: 'Orchestra', inner: { chain: 'tron', asset: 'USDT' } } })
       for (const payment of [invoiced, htlc, crossChain]) {
@@ -2264,12 +2515,13 @@ describe('on-chain deposits (claim / refund funds stuck at the deposit address)'
     await sparkClaimDeposit('a', 0, 1800)
 
     const req = sdk.claimDeposit.mock.calls.at(-1)?.[0] as {
-      maxFee: { onchain: { tag: string; inner: { amount: bigint } }; proportionalPpm: unknown }
+      maxFee: { onchain: { tag: string; inner: { amount: bigint } }; proportionalPpm: unknown; fixedSats: unknown }
     }
     expect(req.maxFee.onchain).toBeInstanceOf(MaxOnchainFee.Fixed)
     expect(req.maxFee.onchain.inner).toEqual({ amount: 1800n })
-    // The figure the person approved is the whole ceiling, with no share of the amount on top.
+    // The figure the person approved is the whole ceiling, with no share of the amount and no fixed part on top.
     expect(req.maxFee.proportionalPpm).toBeUndefined()
+    expect(req.maxFee).toHaveProperty('fixedSats', undefined)
   })
 
   test('sparkRefundDeposit refunds to an address at the fixed fee and returns the txid', async () => {
@@ -2433,8 +2685,15 @@ describe('sparkReceive', () => {
     expect(Object.keys(fieldsOf(arg.paymentMethod))).toContain('preimage')
     expect(fieldsOf(arg.paymentMethod).preimage).toBeUndefined()
     expect(fieldsOf(arg.paymentMethod).amountSats).toBe(1000n)
-    expect(fieldsOf(arg.paymentMethod).description).toBe('coffee')
+    expect(fieldsOf(arg.paymentMethod).description).toEqual(new Bolt11InvoiceDescription.Memo({ memo: 'coffee' }))
     expect(quote.destination).toBe('dest')
+  })
+
+  test('lightning with no description carries an empty memo, never a missing one', async () => {
+    await sparkReceive('lightning', 1000)
+    expect(fieldsOf(sdk.receivePayment.mock.calls[0][0].paymentMethod).description).toEqual(
+      new Bolt11InvoiceDescription.Memo({ memo: '' }),
+    )
   })
 
   test('onchain asks for a bitcoin deposit address', async () => {
@@ -3563,7 +3822,7 @@ describe('sparkPrepareCrossChainSend', () => {
 
     test('goes in as USDB on a route that lists it, and comes back in USDB', async () => {
       const route = await routeFor({ acceptedAssets: [...pair.acceptedAssets, USDB_ASSET] })
-      sdk.prepareSendPayment.mockResolvedValue(quoted())
+      sdk.prepareSendPayment.mockResolvedValue({ ...quoted(), tokenIdentifier: USDB.identifier })
 
       const quote = await sparkPrepareCrossChainSend(route.id, 10_000_000, 'usdb')
 
@@ -3593,6 +3852,25 @@ describe('sparkPrepareCrossChainSend', () => {
       expect(req.amount).toBe(40_000n)
       expect(req.tokenIdentifier).toBeUndefined()
       expect(quote).toMatchObject({ source: 'sats', amountIn: 40_000 })
+    })
+
+    // A dollar wallet short of sats is answered in the stable token itself, with every figure in its base
+    // units, whatever the request named.
+    test('asked in sats and answered in USDB, the quote and its spend are in USDB (I9)', async () => {
+      const route = await routeFor({ acceptedAssets: [...pair.acceptedAssets, USDB_ASSET] })
+      sdk.prepareSendPayment.mockResolvedValue({ ...quoted(), tokenIdentifier: USDB.identifier })
+
+      const quote = await sparkPrepareCrossChainSend(route.id, 40_000, 'sats')
+
+      expect(sdk.prepareSendPayment.mock.calls[0][0].tokenIdentifier).toBeUndefined()
+      expect(quote).toMatchObject({ source: 'usdb', amountIn: 10_020_000, feeSat: 0, conversion: undefined })
+    })
+
+    test('an answer in a token the review has no unit for is refused, never drawn as sats (I9)', async () => {
+      const route = await routeFor({ acceptedAssets: [...pair.acceptedAssets, USDB_ASSET] })
+      sdk.prepareSendPayment.mockResolvedValue({ ...quoted(), tokenIdentifier: 'btkn1other' })
+
+      await expect(sparkPrepareCrossChainSend(route.id, 40_000, 'sats')).rejects.toThrow('cannot draw')
     })
 
     test('a token called USDB is not USDB', async () => {
@@ -3645,7 +3923,10 @@ describe('sparkPrepareCrossChainSend', () => {
     // A double holds about 15 digits, so an 18-decimal figure is off past the sixth place shown.
     test('ten dollars on 18 decimals reads ten at the six places shown', async () => {
       const route = await routeFor({ acceptedAssets: [...pair.acceptedAssets, USDB_ASSET] })
-      sdk.prepareSendPayment.mockResolvedValue(quoted({ estimatedOut: 10_000_000_000_000_000_123n }))
+      sdk.prepareSendPayment.mockResolvedValue({
+        ...quoted({ estimatedOut: 10_000_000_000_000_000_123n }),
+        tokenIdentifier: USDB.identifier,
+      })
 
       const { estimatedOut } = await sparkPrepareCrossChainSend(route.id, 10_000_000, 'usdb')
 
@@ -4231,8 +4512,30 @@ describe('sparkListHistory', () => {
       expect(item.conversion?.to).toMatchObject({ amount: '7.91091799', fee: '0.015' })
     })
 
-    // A self-transfer, which is how Convert runs, links the sent leg away and writes no
-    // conversion_status, so the SDK builds no step, and the leg that arrived is all a list or a get can read
+    // A Convert of 0.32.0 nests the leg that left under the one that arrived and builds the step from
+    // both, so its row states each side with no note (may_have_amm_children in utils/payments.rs).
+    test('a Convert names both sides from the step, in one row', async () => {
+      const item = await one({
+        amount: 10_100_000n,
+        details: usdbDetails(amm(1, 'SelfTransfer', 12_000n)),
+        conversionDetails: {
+          status: 1,
+          conversions: [{ provider: 0, status: 1, from: satsSide(12_345n), to: usdbSide(10_100_000n, 12_000n) }],
+        },
+      })
+
+      expect(item).toMatchObject({
+        direction: 'converted',
+        status: 'complete',
+        conversion: {
+          from: { ticker: null, amount: '12345' },
+          to: { ticker: 'USDB', assetId: USDB.identifier, amount: '10.1', fee: '0.012' },
+        },
+      })
+    })
+
+    // Up to 0.29.0 a self-transfer wrote no conversion_status, so the SDK built no step, and the leg
+    // that arrived is all a list or a get can read of a Convert from then
     // (sdk/payments/conversion.rs, pre_link_conversion_children, complete_conversion_and_send).
     test('a Convert into a token knows it left sats, without saying how many', async () => {
       const item = await one({ amount: 25_337_999n, details: usdbDetails(amm(1, 'SelfTransfer', 50_956n)) })
@@ -4310,6 +4613,52 @@ describe('sparkListHistory', () => {
         from: { ticker: 'USDB', assetId: USDB.identifier, amount: '25.388955', fee: '0.05' },
       })
     })
+
+    // The deposit settled into the provider, which holds it until the order ends (settle_deposit and
+    // settle in orchestra.rs, 0.32.0).
+    test.each([
+      [0, 'pending', 'pending'],
+      [1, 'complete', 'complete'],
+      [2, 'failed', 'failed'],
+      [3, 'failed', 'refundPending'],
+      [4, 'failed', 'refunded'],
+    ])('a sent leg at conversion status %s reads %s, whatever its own transfer says (I4)', async (status, row, conversion) => {
+      for (const purpose of ['SelfTransfer', 'AutoConversion', 'OngoingPayment', undefined]) {
+        const item = await one({ paymentType: 0, amount: 31_191n, details: satsDetails(amm(status, purpose)) })
+        expect(item).toMatchObject({ direction: 'converted', status: row, conversion: { status: conversion } })
+      }
+    })
+
+    test.each(['SelfTransfer', 'AutoConversion'])('the arriving leg of a %s conversion still Pending reads pending (I4)', async purpose => {
+      const item = await one({ amount: 25_337_999n, details: usdbDetails(amm(0, purpose)) })
+
+      expect(item).toMatchObject({ direction: 'converted', status: 'pending', conversion: { status: 'pending' } })
+    })
+
+    test('a leg whose own transfer failed stays failed while its conversion is Pending', async () => {
+      const item = await one({ paymentType: 0, status: 2, amount: 31_191n, details: satsDetails(amm(0, 'SelfTransfer')) })
+
+      expect(item.status).toBe('failed')
+    })
+
+    // The refund leg copies the conversion's purpose, and the sent leg nested under it makes a step
+    // whose two sides are the one asset (settle_refunded and link_legs, 0.32.0).
+    test.each(['SelfTransfer', 'AutoConversion', 'OngoingPayment'])(
+      'the refund of a %s conversion is a receive that says it was a refund, never a failed conversion (I5)',
+      async purpose => {
+        const item = await one({
+          amount: 31_191n,
+          details: satsDetails(amm(4, purpose)),
+          conversionDetails: {
+            status: 4,
+            conversions: [{ provider: 0, status: 4, from: satsSide(31_191n), to: satsSide(31_191n) }],
+          },
+        })
+
+        expect(item).toMatchObject({ direction: 'received', status: 'complete', poolRefund: true })
+        expect(item.conversion?.status).toBe('refunded')
+      },
+    )
 
     test('the refund that follows stays a receive and says it was a refund', async () => {
       const item = await one({ amount: 31_473n, details: satsDetails(amm(4)) })

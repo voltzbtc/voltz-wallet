@@ -32,6 +32,7 @@ import { domainFor } from './lnurlDomainPref'
 import {
   AssetFilter,
   BitcoinNetwork,
+  Bolt11InvoiceDescription,
   BuyBitcoinRequest,
   connect,
   ConversionOptions,
@@ -135,7 +136,8 @@ import {
 } from './crossChain'
 import { conversionNotesEra, keepConversionNote, withConversionNotes } from './conversionNotes'
 import { exportNotesFor, withPaymentNotes } from './paymentNotes'
-import { formatBaseUnitsExact, toBaseUnitsExact } from './sparkConvert'
+import { formatBaseUnitsExact, receiveDepositId, toBaseUnitsExact } from './sparkConvert'
+import { sparkInvoiceNamesAmount } from './sparkInvoice'
 import { parseZap } from './history'
 import type {
   HistoryAsset,
@@ -429,8 +431,8 @@ function shielded(onEvent: (event: SdkEvent) => Promise<void> | void): {
   }
 }
 
-// A subscriber is started and not awaited. SDK 0.28 awaits each listener in turn under its listener
-// lock, so a promise a subscriber returned would hold the other listeners and the sync behind it. Its
+// A subscriber is started and not awaited. The SDK awaits each listener in turn under its listener
+// lock (`emit`, events.rs at 0.32.0), so a promise a subscriber returned would hold the other listeners and the sync behind it. Its
 // synchronous throw and its rejection are both caught, the rejection after this listener resolved.
 function detached(onEvent: (event: SdkEvent) => unknown): { onEvent: (event: SdkEvent) => Promise<void> } {
   return {
@@ -529,9 +531,9 @@ export function connectedLnurlDomain(): string | undefined {
 }
 
 // The ceiling of a claim the person approved on the card: the fee they saw, in sats, and nothing on
-// top. proportionalPpm would add a share of the deposit to `onchain`, so it stays unset.
+// top. proportionalPpm and fixedSats would each add to `onchain`, so both stay unset.
 function flatClaimCeiling(amountSat: bigint): MaxFee {
-  return { onchain: new MaxOnchainFee.Fixed({ amount: amountSat }), proportionalPpm: undefined }
+  return { onchain: new MaxOnchainFee.Fixed({ amount: amountSat }), proportionalPpm: undefined, fixedSats: undefined }
 }
 
 function buildConfig(lnurlDomain: string | undefined, exitHeld: boolean): Config {
@@ -552,6 +554,7 @@ function buildConfig(lnurlDomain: string | undefined, exitHeld: boolean): Config
   config.maxDepositClaimFee = {
     onchain: new MaxOnchainFee.NetworkRecommended({ leewaySatPerVbyte: 1n }),
     proportionalPpm: 1000,
+    fixedSats: undefined,
   }
   // Assigning undefined blanks out the SDK's default domain (breez.tips), so only assign when set.
   if (lnurlDomain) {
@@ -573,13 +576,14 @@ function buildConfig(lnurlDomain: string | undefined, exitHeld: boolean): Config
       tokens: [{ label: STABLE_BALANCE_LABEL, tokenIdentifier: USDB.identifier }],
       defaultActiveLabel: undefined,
       thresholdSats: undefined,
-      // The SDK default of 10 bps rejects real conversions on the thin USDB pool. Matches CONVERT_MAX_SLIPPAGE_BPS.
+      // The SDK's default of 10 bps is also the least it takes. Past this figure the provider refunds the
+      // conversion rather than deliver short. Matches CONVERT_MAX_SLIPPAGE_BPS.
       maxSlippageBps: 100,
     }
   }
   // Cross-chain sends stay disabled unless this config is passed. Undefined fields keep the SDK defaults.
   config.crossChainConfig = { defaultSlippageBps: undefined, defaultTargetOverpayBps: undefined }
-  // Set rather than left to the SDK's default (false in 0.29.0): with it on, every invoice the wallet
+  // Set rather than left to the SDK's default (false in 0.32.0): with it on, every invoice the wallet
   // makes carries a Spark route hint, a payer that prefers Spark pays by a plain transfer, and the
   // record of that receive names no invoice, so charge mode could no longer tie "Paid" to its code
   // (docs/merchant-mode.md). It also publishes the wallet's Spark address in each invoice.
@@ -883,7 +887,7 @@ async function openInstance(
 
 // Private mode keeps the wallet's balance and payments out of what the Spark operators show the public
 // about it. The SDK turns it on once, at the first connect of a wallet's storage, and marks that done
-// (private_enabled_default, sdk/init.rs at 0.29.0), so a wallet first opened under an SDK that did not,
+// (private_enabled_default, sdk/init.rs at 0.32.0), so a wallet first opened under an SDK that did not,
 // or switched off since, stays public. Each connect reads it and turns it on when off. A failure is
 // logged by kind and the next connect tries again, and nothing waits for it. A wallet an exit holds is
 // left alone, since the settings change is a request signed by the wallet in the middle of the exit.
@@ -3069,7 +3073,7 @@ export async function sparkCreateCharge(amountSat: number): Promise<string> {
   const sdk = await receiverFreeOfExit()
   const res = await sdk.receivePayment({
     paymentMethod: new ReceivePaymentMethod.Bolt11Invoice({
-      description: CHARGE_DESCRIPTION,
+      description: new Bolt11InvoiceDescription.Memo({ memo: CHARGE_DESCRIPTION }),
       amountSats: BigInt(amountSat),
       expirySecs: CHARGE_EXPIRY_SECS,
       paymentHash: undefined,
@@ -3170,7 +3174,7 @@ async function receiveOn(
   let paymentMethod: ReceivePaymentMethod
   if (method === 'lightning') {
     paymentMethod = new ReceivePaymentMethod.Bolt11Invoice({
-      description: description ?? '',
+      description: new Bolt11InvoiceDescription.Memo({ memo: description ?? '' }),
       amountSats: amount === undefined ? undefined : BigInt(amount),
       expirySecs: undefined,
       paymentHash: undefined,
@@ -3297,7 +3301,7 @@ function kindOfRefusal(cause: unknown, input: string): SparkDestinationKind {
 // there pays before the lightning address is asked. Otherwise the SDK parses the name itself, which
 // asks the lightning address at its domain first, waiting up to 60 s, and only when that answers
 // nothing reads the record again, through its own DNSSEC proof over plain TCP to 1.1.1.1 with no time
-// limit (parse_core and parse_bip_353, input/parser/mod.rs at 0.29.0). That parse never starts before
+// limit (parse_core and parse_bip_353, input/parser/mod.rs at 0.32.0). That parse never starts before
 // the record's read ends, and what the record offers after the lightning address still pays when the
 // parse fails or runs past NAME_READ_LIMIT_MS. A record that is absent or not proved is never read:
 // the SDK is handed the name, as every read was before the device proved records.
@@ -3565,7 +3569,7 @@ function toRoute(address: string, pair: CrossChainRoutePair): SparkCrossChainRou
   }
 }
 
-// The assets a send goes out in. At 0.29.0 the SDK lists only dollar stables (`list_routes` keeps
+// The assets a send goes out in. At 0.32.0 the SDK lists only dollar stables (`list_routes` keeps
 // `is_usd_stable_asset`, cross_chain/mod.rs), but its quote for any other asset puts the provider's
 // fee inside `amountIn` and answers a `feeAmount` of 0 that the review would state as the delivery
 // fee (`send_prepared`, orchestra/mod.rs), so the app keeps its own list in case the SDK's widens.
@@ -3661,7 +3665,7 @@ function liveBolt11Of(methods: readonly Method[]): Bolt11InvoiceDetails | undefi
 // (asked apart, between the two, by readName), the Spark address, a silent payment address, an address
 // on-chain. Paying by Spark hands the receiver this wallet's Spark identity, so it comes after both
 // Lightning legs. A Spark invoice is passed over, since what it bills a static record cannot carry,
-// an offer since this SDK has no BOLT12 send (0.29.0), and an invoice that ran out in silence, since
+// an offer since this SDK has no BOLT12 send (0.32.0), and an invoice that ran out in silence, since
 // the warning that one expired is for someone who pasted it. `nameOf` says whose record a leg is of.
 function recordLeg(parsed: { inner?: unknown }, nameOf: (method: Method) => string | undefined): SparkDestinationInfo {
   const details = bip21DetailsOf(parsed)
@@ -3718,7 +3722,7 @@ function recordLeg(parsed: { inner?: unknown }, nameOf: (method: Method) => stri
 // A unified BIP-21 carries several rails. They are tried cheapest and most instant first, Spark before a
 // still-valid bolt11, bolt11 before the on-chain address. A BIP-353 record is one of these, and its
 // name travels with the leg chosen, read from that leg's source. A BOLT12 offer is never chosen, since
-// this SDK has no BOLT12 send (0.29.0).
+// this SDK has no BOLT12 send (0.32.0).
 function bip21Leg(parsed: { inner?: unknown }): SparkDestinationInfo {
   const details = (parsed.inner as readonly [Bip21Details])[0]
   const amount = details.amountSat === undefined ? undefined : Number(details.amountSat)
@@ -3877,7 +3881,7 @@ export type SparkSendConversion = {
   amountIn: number
   /** Sats the conversion produces, or at least produces when `expectedOut` is set. */
   amountOut: number
-  /** What the pool is expected to give when `amountOut` is the floor of an exact input. */
+  /** What the provider is expected to give when `amountOut` is the floor of an exact input. */
   expectedOut?: number
   /** Conversion fee, in the token's base units, since the SDK denominates it on the input side. */
   fee: number
@@ -4015,7 +4019,7 @@ export async function sparkPrepareSend(
 export type SparkCrossChainQuote = {
   handle: string
   routeId: string
-  /** What the prepare spends, which names the unit of amountIn. */
+  /** What the answer spends, which names the unit of amountIn and can differ from what was asked. */
   source: CrossChainSource
   /** What leaves, fees inside it: USDB base units with source usdb, otherwise sats. */
   amountIn: number
@@ -4033,6 +4037,20 @@ export type SparkCrossChainQuote = {
   expiresAt: string
   /** Present when the SDK funds a sats source by converting a token first. amountIn stays in sats. */
   conversion?: SparkSendConversion
+}
+
+// What a cross-chain answer spends. Asked in sats the wallet cannot cover, a dollar wallet is answered in
+// USDB on a route that takes it (direct_stable_token in prepare/cross_chain.rs, 0.32.0), with every figure
+// in USDB's base units, so the answer's own token names the unit and never the request. A token other
+// than USDB has no unit the review draws, so its quote is refused rather than drawn as sats.
+function crossChainSourceOf(prepared: PrepareSendPaymentResponse): CrossChainSource {
+  if (prepared.tokenIdentifier === undefined) {
+    return 'sats'
+  }
+  if (prepared.tokenIdentifier !== USDB.identifier) {
+    throw new Error('cross-chain quote in a token the review cannot draw')
+  }
+  return 'usdb'
 }
 
 // Step 2 of a cross-chain send. Confirm goes through sparkConfirmSend like any other prepared send.
@@ -4065,6 +4083,7 @@ export async function sparkPrepareCrossChainSend(
       feePolicy: undefined,
     }),
   )
+  const spends = crossChainSourceOf(prepared)
   const handle = `spark_xchain_${++sendHandleSeq}`
   preparedSends.set(handle, prepared)
   const method = prepared.paymentMethod
@@ -4072,7 +4091,7 @@ export async function sparkPrepareCrossChainSend(
   return {
     handle,
     routeId,
-    source,
+    source: spends,
     amountIn: inner ? Number(inner.amountIn) : Number(prepared.amount),
     feeSat: inner ? Number(inner.sourceTransferFeeSats) : 0,
     estimatedOut: inner ? Number(inner.estimatedOut) : 0,
@@ -4506,11 +4525,10 @@ function feeOfMethod(method: SendPaymentMethod, onchainSpeed: OnchainSpeed | und
 // What a prepared send takes out of the wallet. A send funded by selling a token is counted as the sats
 // it sends, which is how its record lists it; with fees included the amount already holds the fee. A
 // cross-chain send moves `amountIn` in its source's unit, plus the transfer to the provider in sats when
-// the source is sats; from a token the SDK reports the wallet's whole token debit as `amountIn`. With a
-// conversion ahead of it `amountIn` is the provider's invoice in sats. The SDK puts the token debit there
-// only on a send named in a token that it converts first, which takes conversion options or a token the
-// route does not take (prepare/cross_chain.rs at 0.29.0), and sparkPrepareCrossChainSend passes no
-// options and names USDB only where the route takes it.
+// the source is sats; from a token the SDK reports the wallet's whole token debit as `amountIn`. The
+// answer's own `tokenIdentifier` names that source, whatever the request named: a dollar wallet short of
+// sats is answered in USDB where the route takes it (prepare/cross_chain.rs, 0.32.0). With a conversion
+// ahead of it `amountIn` is the provider's invoice in sats and the answer names no token.
 function spendOfPrepared(prepared: PrepareSendPaymentResponse, onchainSpeed?: OnchainSpeed): Spend | null {
   const method = prepared.paymentMethod
   const estimate = prepared.conversionEstimate
@@ -6185,7 +6203,7 @@ export function sparkWebhookSession(walletId: string, pubkey: string): SparkWebh
   }
 }
 
-// The pools pair bitcoin with a token, so one token and the direction name both sides.
+// Every conversion has bitcoin on one side, so one token and the direction name both.
 type PreparedConversion = {
   prepared: PrepareSendPaymentResponse
   tokenId: string | undefined
@@ -6201,24 +6219,23 @@ export type SparkConvertQuote = {
   spentBaseUnits: number
   /** What arrives, in base units of the destination asset. */
   receivedBaseUnits: number
-  /** The two figures above as the SDK gave them, since a double drops a token's digits past
-   *  about 15. A figure is drawn from these only while it still equals its Number, so a pair that
-   *  replaces one leg's figure never draws the other leg's. */
+  /** The two figures above as the SDK gave them, since a double drops a token's digits past about 15. */
   spentExact?: bigint
   receivedExact?: bigint
-  /** What the pool is expected to give when `receivedBaseUnits` is the floor of an exact input. */
+  /** What the provider is expected to give when `receivedBaseUnits` is the floor of an exact input. */
   expectedBaseUnits?: number
   /** Conversion fee, in sats when converting from BTC, else in token base units. */
   feeBaseUnits: number | undefined
 }
 
-// Slippage ceiling in basis points. The SDK's 0.1% default rejects real conversions, because the thin
-// Flashnet USDB pool drifts more than that between prepare and confirm.
+// How far the price may move between the review and the quote the SDK takes at confirm, in basis points.
+// An exact output is sized to survive the whole move, so it buys about this much more than was asked.
 const CONVERT_MAX_SLIPPAGE_BPS = 100
 
-// On an exact input the SDK's amountOut is the floor it signs, the pool's own answer cut by the
-// slippage allowed (ConversionAmount::AmountIn in flashnet.rs), so a cost read from it counts the
-// whole allowance as if the pool had charged it. The two exact-input calls here allow the same.
+// On an exact input the SDK's amountOut is the floor it accepts, the provider's estimate cut by the
+// slippage allowed (ConversionAmount::AmountIn in token_conversion/orchestra), so a cost read from it
+// counts the whole allowance as if the provider had charged it. The two exact-input calls here allow
+// the same.
 function expectedOfFloor(floor: bigint): number {
   return Math.round((Number(floor) * 10_000) / (10_000 - CONVERT_MAX_SLIPPAGE_BPS))
 }
@@ -6282,9 +6299,6 @@ export function sparkPrepareConvert(
   })
 }
 
-// The SDK conversion is exact-OUT only, so a typed spend cannot be pinned and the output is
-// corrected instead until conversionEstimate.amountIn matches. A dust or minimum floor can push the
-// smallest valid swap past the target, in which case that quote is returned and shows a larger spend.
 // A token spent into sats takes its exact input. Sats are whole, so an exact output reaches the spend
 // only to within one sat of token, left behind as a remainder. With the token id and an amount in its
 // base units the SDK quotes the sats out for that input, the shape Breez's own mainnet tests use, and
@@ -6333,6 +6347,17 @@ export function sparkPrepareConvertBySpend(
   return sending(() => prepareConvertBySpend(fromTokenId, toTokenId, spendBaseUnits, initialOut))
 }
 
+// The provider delivers USDB in whole cents, so a finer output is the next cent's quote asked twice.
+const USDB_CENT = 10 ** (USDB.decimals - 2)
+
+// Each prepare is several price requests to the provider, and the person waits for them all.
+const MAX_SPEND_PREPARES = 3
+
+// Sats into a token have no exact input in the SDK, so the output is stepped until what it costs fits
+// the spend. The price is a fixed fee plus a rate. Scaled up from a quote that fits it still fits,
+// while scaled down from one that does not it can miss by part of the fee, hence the cent of margin.
+// Missing again means the price is moving between the prepares, so the last step goes two overshoots
+// below the spend. A quote over the spend is never an answer.
 async function prepareConvertBySpend(
   fromTokenId: string | undefined,
   toTokenId: string | undefined,
@@ -6343,51 +6368,45 @@ async function prepareConvertBySpend(
   if (fromTokenId !== undefined && toTokenId === undefined) {
     return prepareConvertForInput(selfAddress, fromTokenId, exactSpend)
   }
-  const spendBaseUnits = Number(exactSpend)
+  const spend = Number(exactSpend)
   const created: string[] = []
-  const seen = new Set<number>()
-  let out = Math.max(1, Math.round(initialOut))
-  let last: SparkConvertQuote | null = null
-  let best: SparkConvertQuote | null = null
-  for (let i = 0; i < 8; i++) {
-    // Stops the down-nudge below from oscillating between the last-over and first-under output.
-    if (seen.has(out)) {
-      break
-    }
-    seen.add(out)
-    const quote = await prepareConvertForOutput(selfAddress, fromTokenId, toTokenId, out)
-    created.push(quote.handle)
-    last = quote
-    const spent = quote.spentBaseUnits
-    // Largest quote that does not overspend. With none fitting, `last` stands in.
-    if (spent > 0 && spent <= spendBaseUnits && (best === null || spent > best.spentBaseUnits)) {
-      best = quote
-    }
-    if (spent === spendBaseUnits || spent <= 0) {
-      break
-    }
-    let next = Math.max(1, Math.round((out * spendBaseUnits) / spent))
-    if (next === out) {
-      // The proportional step rounds back to the same integer output near the target. A quote that
-      // still overspends would stall one unit over budget, so nudging down one reaches the largest that
-      // fits.
-      if (spent <= spendBaseUnits) {
+  let best: { quote: SparkConvertQuote; cents: number } | null = null
+  let chosen: string | null = null
+  let missed = false
+  let cents = Math.max(1, Math.floor(initialOut / USDB_CENT))
+  try {
+    for (let prepares = 0; prepares < MAX_SPEND_PREPARES; prepares++) {
+      const quote = await prepareConvertForOutput(selfAddress, fromTokenId, toTokenId, cents * USDB_CENT)
+      created.push(quote.handle)
+      const spent = quote.spentBaseUnits
+      // No estimate means the SDK would send, not convert.
+      if (spent <= 0) {
         break
       }
-      next = out - 1
+      if (spent <= spend) {
+        best = { quote, cents }
+        cents = Math.floor((cents * spend) / spent)
+      } else {
+        cents = Math.floor((cents * (missed ? 3 * spend - 2 * spent : spend)) / spent) - 1
+        missed = true
+      }
+      // Nothing between the best and the spend, or nothing left to ask for.
+      if (cents <= (best?.cents ?? 0)) {
+        break
+      }
     }
-    if (next < 1) {
-      break
+    if (best === null) {
+      throw new Error('no conversion fits the spend')
     }
-    out = next
+    chosen = best.quote.handle
+    return best.quote
+  } finally {
+    for (const handle of created) {
+      if (handle !== chosen) {
+        preparedConversions.delete(handle)
+      }
+    }
   }
-  const chosen = best ?? last ?? (await prepareConvertForOutput(selfAddress, fromTokenId, toTokenId, out))
-  for (const handle of created) {
-    if (handle !== chosen.handle) {
-      preparedConversions.delete(handle)
-    }
-  }
-  return chosen
 }
 
 // Frees a quote the UI dropped, so re-quoting on each keystroke does not pile responses up in memory.
@@ -6437,8 +6456,9 @@ function noteConversion(
 }
 
 // A conversion to the wallet's own address returns once the converted side has landed, so the
-// payment's amount is what arrived, in the destination's base units, which is the most a second leg
-// can spend. That payment is the leg that arrived, the one row the conversion has in the list.
+// payment's amount is what arrived, in the destination's base units. That payment is the leg that
+// arrived, the one row the conversion has in the list. It also throws with the provider already paid,
+// when the delivery outlasts the SDK's wait, so a throw is read through convertThrow.
 export async function sparkConfirmConvertLeg(
   handle: string,
 ): Promise<{ status: SparkSendStatus; receivedBaseUnits: number }> {
@@ -6467,6 +6487,44 @@ export async function sparkConfirmConvertLeg(
   return { status, receivedBaseUnits: Number(res.payment.amount ?? 0) }
 }
 
+const CONVERSION_LEGS_READ_MS = 5_000
+
+// The conversions to the wallet's own address whose deposit left and whose end is not known, each by the
+// id of the leg that left. A conversion that settled has its leg folded under the side that arrived, and
+// one the wallet runs by itself has another purpose. Read to the last page, since a leg that settles
+// leaves the list and a fixed window would let an older one slide in as if it were new. Null is a read
+// that failed or did not answer in time, which says nothing about what left.
+export function sparkConversionsInFlight(): Promise<ReadonlySet<string> | null> {
+  const read = async () => {
+    const { sdk } = requireConnection()
+    const ids = new Set<string>()
+    for (let offset = 0; ; offset += PENDING_PAGE) {
+      const { payments } = await sdk.listPayments({
+        typeFilter: [PaymentType.Send],
+        // The leg's own transfer completes at once, while the conversion it paid for is still pending.
+        statusFilter: undefined,
+        assetFilter: undefined,
+        paymentDetailsFilter: undefined,
+        fromTimestamp: undefined,
+        toTimestamp: undefined,
+        offset,
+        limit: PENDING_PAGE,
+        sortAscending: undefined,
+      })
+      for (const p of payments) {
+        const info = ammInfo(p)
+        if (info?.status === ConversionStatus.Pending && info.purpose?.tag === ConversionPurpose_Tags.SelfTransfer) {
+          ids.add(p.id)
+        }
+      }
+      if (payments.length < PENDING_PAGE) {
+        return ids
+      }
+    }
+  }
+  return answerWithin(read().catch(() => null), CONVERSION_LEGS_READ_MS)
+}
+
 // minFrom is the least spendable in source base units, minTo the least receivable in destination units.
 export type SparkConvertLimits = { minFromBaseUnits?: number; minToBaseUnits?: number }
 
@@ -6486,8 +6544,9 @@ export async function sparkConversionLimits(
 }
 
 // --- Stable balance, holding the wallet's value in a dollar token instead of in BTC ---
-// Eligible tokens are declared at connect in buildConfig, and this is the runtime switch. Funds never
-// leave the device's control, as a conversion is an AMM swap signed here.
+// Eligible tokens are declared at connect in buildConfig, and this is the runtime switch. Each direction
+// is a conversion whose deposit the device signs, and the provider holds the value from that deposit
+// until it delivers or refunds (docs/trust-model.md, Conversions). Voltz holds it at no point.
 
 export async function sparkGetStableBalance(): Promise<boolean> {
   const settings = await requireSdk().getUserSettings()
@@ -6686,9 +6745,7 @@ function detailCrossChain(p: Payment): Pick<HistoryItem, 'crossChain'> {
     return {}
   }
   const o = info.inner
-  // The binding has the field from 0.28.6 on; the `in` keeps this compiling against 0.28.0, which lacks it.
-  const refundTxHash =
-    'refundTxHash' in o && typeof o.refundTxHash === 'string' && o.refundTxHash !== '' ? o.refundTxHash : undefined
+  const refundTxHash = o.refundTxHash || undefined
   const refunded = o.status === ConversionStatus.Refunded
   return {
     crossChain: {
@@ -6734,7 +6791,7 @@ const PROVIDER_NAME: Record<ConversionProvider, string> = {
   [ConversionProvider.Boltz]: 'Boltz',
 }
 
-// The cross-chain provider wins over the pool that funded the same send, since it is the one that
+// The cross-chain provider wins over the conversion that funded the same send, since it is the one that
 // delivered it. A conversion to the wallet's own address has only the info, with no step listed.
 function detailProvider(p: Payment): string | undefined {
   const details = p.details
@@ -6777,14 +6834,18 @@ function ammInfo(p: Payment) {
 // converted. The payment is the conversion when its asset is the conversion's destination, not its source.
 // Only an AMM step is the wallet swapping its own balance: the SDK also writes a cross-chain arrival
 // as a step (the paid asset on another chain in, the Spark asset out), and that is money arriving.
-// A conversion to the wallet's own address, which is how Convert runs, carries no conversionDetails:
-// its AMM info and purpose sit on the details, and the purpose names it. A refund from the pool has no
-// purpose, and it stays a receive. The leg that left is listed only until the SDK links it away, or
-// for good when the conversion did not finish, and a conversion is all it is.
+// The legs of a conversion to the wallet's own address, which is how Convert runs, carry the AMM info
+// and its purpose on their details. A receive whose info says Refunded is what the provider sent back,
+// which copies the conversion's purpose (settle_refunded in orchestra.rs, 0.32.0; a refund written before
+// 0.30 has none), and it stays a receive. The leg that left is listed only until the SDK links it under
+// the one that arrived, or for good when the conversion did not finish, and a conversion is all it is.
 function isConversionLeg(p: Payment): boolean {
   const info = ammInfo(p)
   if (info) {
-    return p.paymentType === PaymentType.Send || info.purpose !== undefined
+    return (
+      p.paymentType === PaymentType.Send ||
+      (info.purpose !== undefined && info.status !== ConversionStatus.Refunded)
+    )
   }
   if (p.paymentType !== PaymentType.Receive) {
     return false
@@ -6798,8 +6859,8 @@ function isConversionLeg(p: Payment): boolean {
   return steps.some(step => step.to.asset.identifier === asset && step.from.asset.identifier !== asset)
 }
 
-// The leg the pool sent back carries the AMM info on its own details. A real receive reaches the same
-// status only through the step of a child leg, which says nothing about the money it brought in.
+// The leg the provider sent back carries the AMM info on its own details. A real receive reaches the
+// same status only through the step of a child leg, which says nothing about the money it brought in.
 function isPoolRefund(p: Payment): boolean {
   return (
     p.paymentType === PaymentType.Receive &&
@@ -6822,8 +6883,8 @@ function conversionSide(side: ConversionSide): HistoryConversionSide {
   }
 }
 
-// The AMM fee sits on the token's leg and is in that token's base units, whichever way the conversion
-// ran (`FeeSplit` in the SDK), so a sats leg has only its own transfer fee.
+// The conversion's fee sits on the token's leg and is in that token's base units, whichever way the
+// conversion ran (token_conversion/orchestra.rs at 0.32.0), so a sats leg has only its own transfer fee.
 function ownSide(p: Payment, feeOnLeg: bigint | undefined): HistoryConversionSide {
   const details = p.details
   if (details?.tag === 'Token' && 'metadata' in details.inner) {
@@ -6877,7 +6938,7 @@ function detailConversion(p: Payment): HistoryConversion | undefined {
   if (p.paymentType === PaymentType.Send) {
     return { ...conversion, from: own }
   }
-  // The pools pair bitcoin with a token, so a token that arrived was bought with sats, while sats
+  // A conversion has bitcoin on one side, so a token that arrived was bought with sats, while sats
   // that arrived do not say which token paid for them.
   return own.ticker === null ? { ...conversion, to: own } : { ...conversion, from: { ticker: null }, to: own }
 }
@@ -6899,10 +6960,11 @@ function sendDelivery(p: Payment): HistoryConversionStatus | undefined {
   return status === undefined ? undefined : conversionStatusOf(status)
 }
 
-// How long a receive reads as pending for the conversion queued after it. The SDK can leave that
-// conversion pending for good (stable_balance/queue.rs, another install converted it; conversions.rs,
-// skipped with nothing written), so past this the receive's own status stands, and the detail still
-// names the conversion's. Ten times the queue's 120 s, a choice rather than a measure.
+// How long a receive reads as pending for the conversion queued after it. The SDK waits 60 s for the
+// provider and takes a conversion it could not settle up again after 120 s, at every sync, for as long as
+// no leg says how it ended (`Undetermined` in stable_balance/conversions.rs, 0.32.0), which can be for
+// good. So past this the receive's own status stands, and the detail still names the conversion's. The
+// figure is a choice rather than a measure, well past both waits.
 export const RECEIVE_CONVERSION_PENDING_MS = 10 * 60 * 1000
 
 function conversionStillRunning(p: Payment, conversion: HistoryConversion | undefined): boolean {
@@ -6917,8 +6979,9 @@ function undelivered(status: HistoryConversionStatus | undefined): boolean {
   return status === 'failed' || status === 'refundPending' || status === 'refunded'
 }
 
-// A payment's own status says the transfer settled, and on a conversion's leg that is the part that
-// went to the pool. When the conversion then did not deliver, the leg has to read as what it became.
+// A payment's own status says the transfer settled, and on the leg of a conversion that left, that is the
+// deposit reaching the provider, which holds the value until it delivers or refunds. So a leg reads as
+// pending while its conversion is, and as what it became when the conversion did not deliver.
 // A cross-chain send is the same on the provider's leg. A receive that a conversion failed after is
 // still money in, in sats, so only a conversion in flight holds it back.
 function legStatus(
@@ -6928,7 +6991,10 @@ function legStatus(
 ): HistoryStatus {
   const own = historyStatus(p.status)
   if (isConversionLeg(p)) {
-    return undelivered(conversion?.status) ? 'failed' : own
+    if (undelivered(conversion?.status)) {
+      return 'failed'
+    }
+    return own === 'complete' && conversion?.status === 'pending' ? 'pending' : own
   }
   if (undelivered(delivery)) {
     return 'failed'
@@ -7061,7 +7127,7 @@ export class ExportWalletNotActive extends Error {
  * connection is still the one it started on once the read answers, and again unless the wallet is still
  * the active one when its notes are read. One read, ascending, under an upper
  * bound taken at the start and with no page: the SDK orders by timestamp alone (persist/sqlite.rs,
- * list_payments, at 0.29.0), so two payments of one second can change places between two pages and one
+ * list_payments, at 0.32.0), so two payments of one second can change places between two pages and one
  * of them be read twice while the other is never read. A read that fails rejects.
  */
 export async function sparkReadHistoryForExport(): Promise<HistoryExportRead> {
@@ -7161,9 +7227,31 @@ export function sparkRefreshWallet(): Promise<void> {
   return done
 }
 
-// Fires on any SDK event, broad on purpose, favouring correctness over minimal refetches.
+// The lists open on each connection, told also when the recheck of a bare transfer learns that the SDK named
+// it, since naming a conversion's refund or delivery raises no event the app hears (the middleware drops
+// PaymentMetadataUpdated of a conversion leg, token_conversion/middleware.rs, 0.32.0).
+const paymentLists = new Set<{ connection: Connection; onChange: () => void }>()
+
+function paymentsNamed(connection: Connection): void {
+  paymentLists.forEach(list => {
+    if (list.connection === connection) {
+      list.onChange()
+    }
+  })
+}
+
+// Fires on any SDK event, broad on purpose, favouring correctness over minimal refetches. A list needs
+// PaymentMetadataUpdated above all: a settled conversion raises no other event once its leg that left is
+// nested under the one that arrived, and two rows become one.
 export async function sparkSubscribeToPayments(onChange: () => void): Promise<() => void> {
-  return sparkAddEventListener(() => onChange())
+  const connection = requireConnection()
+  const off = await sparkAddEventListener(() => onChange())
+  const list = { connection, onChange }
+  paymentLists.add(list)
+  return () => {
+    paymentLists.delete(list)
+    off()
+  }
 }
 
 // Only money arriving from someone produces an update. Extracted from the subscriber so it can be
@@ -7189,11 +7277,12 @@ function withAssetAndRail(p: Payment): { asset?: HistoryAsset; rail?: NoticeRail
   return { ...(asset ? { asset } : {}), ...(rail ? { rail } : {}) }
 }
 
-// The pool's delivery of a conversion starts its claim before the swap's answer lets the SDK write
-// the conversion's info on it, so its pending event is a bare transfer like any other, and the success
-// that would take an announcement down never comes, since the SDK holds back a conversion child's
-// events by then. Its success can land bare too, so sparkSubscribeToReceives reads it again before
-// announcing. Only a transfer with nothing else on it can be that delivery.
+// A conversion's value comes back as a Spark or token transfer, and its first events can come before the
+// SDK has written the conversion's info on it (guide/token_conversion.html, "Converting your own
+// balance"), which on another install of the wallet and for a refund is the rule.
+// A pending event of such a transfer announces nothing, and sparkSubscribeToReceives reads its success
+// again before announcing. The delivery pays an invoice the SDK makes with no memo and no amount
+// (delivery_invoice in orchestra.rs, 0.32.0), so an invoice that has either is someone's payment.
 function mayBeConversionDelivery(p: Payment): boolean {
   const details = p.details
   if (details?.tag !== 'Spark' && details?.tag !== 'Token') {
@@ -7201,7 +7290,15 @@ function mayBeConversionDelivery(p: Payment): boolean {
   }
   const { invoiceDetails, conversionInfo } = details.inner
   const htlc = 'htlcDetails' in details.inner ? details.inner.htlcDetails : undefined
-  return invoiceDetails === undefined && conversionInfo === undefined && htlc === undefined
+  const asked =
+    invoiceDetails !== undefined &&
+    (Boolean(invoiceDetails.description) || sparkInvoiceNamesAmount(invoiceDetails.invoice))
+  return !asked && conversionInfo === undefined && htlc === undefined
+}
+
+// Money the wallet already had, coming back from a conversion as its delivery or as its refund.
+function returnsOwnMoney(p: Payment): boolean {
+  return isConversionLeg(p) || isPoolRefund(p)
 }
 
 function receivedUpdate(p: Payment): ReceiveUpdate {
@@ -7211,28 +7308,163 @@ function receivedUpdate(p: Payment): ReceiveUpdate {
 export function receiveUpdateFromEvent(event: SdkEvent): ReceiveUpdate | null {
   if (event.tag === SdkEvent_Tags.PaymentSucceeded && event.inner.payment.paymentType === PaymentType.Receive) {
     const p = event.inner.payment
-    return isConversionLeg(p) ? null : receivedUpdate(p)
+    return returnsOwnMoney(p) ? null : receivedUpdate(p)
   }
   if (event.tag === SdkEvent_Tags.PaymentPending && event.inner.payment.paymentType === PaymentType.Receive) {
     const p = event.inner.payment
-    return isConversionLeg(p) || mayBeConversionDelivery(p)
+    return returnsOwnMoney(p) || mayBeConversionDelivery(p)
       ? null
       : { id: p.id, stage: 'incoming', sat: Number(p.amount), ...withAssetAndRail(p) }
   }
   if (event.tag === SdkEvent_Tags.PaymentFailed && event.inner.payment.paymentType === PaymentType.Receive) {
     const p = event.inner.payment
-    return isConversionLeg(p) ? null : { id: p.id, stage: 'failed', sat: Number(p.amount) }
+    return returnsOwnMoney(p) ? null : { id: p.id, stage: 'failed', sat: Number(p.amount) }
   }
   return null
 }
 
-// How long a bare transfer that settled waits before it is announced. The pool's delivery can settle
-// before the swap's answer lets the SDK write the conversion's info on it, or on another install before
-// real-time sync brings that info, and an overlay once up cannot be taken back. The swap's answer is
-// expected right after the pool sends the delivery, and this figure is a judgement rather than a
-// measured bound: an answer later than it announces the delivery as a payment, and a bare transfer from
-// someone is announced that much later.
+// How long a transfer that may be a conversion's waits, once settled, before it is announced. It can
+// settle on another install before real-time sync brings the conversion's info, and an overlay once up
+// cannot be taken back. This figure is a judgement rather than a measured bound: info later than it
+// announces the transfer as a payment, and a transfer from someone with no memo or amount is announced
+// that much later.
 export const CONVERSION_INFO_WAIT_MS = 3_000
+
+// A refund is a plain transfer until the SDK reads the order that names it. So a bare transfer is held while a
+// conversion with no end yet could be giving it back, for as long as the provider can take to say so and
+// another install to name its own (it reads orders every 150 s, run_conversion_refunder in
+// sdk/runtime/client.rs, 0.32.0). No longer, since a quote whose deposit never left, and an order that
+// failed with nothing returned, are counted for 24 h.
+const REFUND_READ_EVERY_MS = 10_000
+export const REFUND_NAMED_WITHIN_MS = 180_000
+
+// How many conversions could still be giving this transfer back. Asked of the SDK, which names what the
+// provider has refunded by now and counts the rest: each one this install placed, from before its deposit
+// leaves, and each deposit of another install once its info has synced, nested ones included, since the
+// SDK's own filter lists them (AmmUnsettled in persist/mod.rs, refund_local_pending in orchestra.rs, 0.32.0).
+// The history cannot answer, since dollar mode nests a deposit under the receive it converts, out of the list
+// the app can ask for.
+// No answer, once the subscription ended or the connection changed, and nothing further is asked. A pass that
+// names a refund tells the open lists, which hear no event of it.
+async function conversionsStillOpen(
+  sdk: BreezSdkInterface,
+  received: Payment,
+  here: () => boolean,
+  named: () => void,
+): Promise<number | null> {
+  // Dollar mode converts a payment from someone too, and the SDK counts that one. Its deposit open both
+  // before and after is what says it was in the count.
+  const ownOpen = () =>
+    sdk.getPayment({ paymentId: receiveDepositId(received.id) }).then(
+      ({ payment }) => {
+        const status = ammInfo(payment)?.status
+        return status !== ConversionStatus.Completed && status !== ConversionStatus.Refunded
+      },
+      () => false,
+    )
+  const before = await ownOpen()
+  if (!here()) {
+    return null
+  }
+  const { refunded, skipped, failed } = await sdk.refundPendingConversions()
+  if (!here()) {
+    return null
+  }
+  if (refunded > 0) {
+    named()
+  }
+  const own = before && (await ownOpen())
+  // A receive another install converts counts here too once its deposit's info has synced, and that deposit
+  // then reads open by the same id, so it is taken off the same way. Before the sync neither sees it.
+  return Math.max(0, skipped + failed - (own ? 1 : 0))
+}
+
+// The provider refunds a cross-chain send as a plain transfer, and the SDK writes the refund's hash on the
+// send alone (apply_terminal_status in cross_chain/orchestra/mod.rs, 0.32.0), so neither the transfer nor
+// the pass above ever names it. A bare transfer is therefore held while a cross-chain send of this wallet is
+// open, for at most 11 min: an install that did not start the send reads it on the idle monitor, every
+// 10 min (IDLE_MONITOR_INTERVAL in the same file), and the minute over that is a margin. Past that the
+// transfer is announced, since a payment from someone left unsaid costs more than a late refund called
+// received. A send the provider leaves Expired or Unfulfilled stays Pending, so it holds every bare payment
+// for 11 min, for as long as it is in the 24 h read.
+export const CROSS_CHAIN_REFUND_NAMED_WITHIN_MS = 11 * 60 * 1000
+const CROSS_CHAIN_PAGE = 100
+const CROSS_CHAIN_PAGES = 5
+const CROSS_CHAIN_LOOKBACK_SEC = 24 * 60 * 60
+
+// The provider may write a hash with `0x` and in either case.
+function refundKey(hash: string): string {
+  return hash.toLowerCase().replace(/^0x/, '')
+}
+
+// The hashes a refund can name this transfer by. A Spark transfer's id is its hash, and a token
+// payment's id is `<hash>:<vout>` (utils/token.rs, 0.32.0).
+function refundKeysOf(p: Payment): Set<string> {
+  const details = p.details
+  const hashes: Array<string | undefined> =
+    details?.tag === 'Token' ? [details.inner.txHash, p.id.split(':')[0]] : [p.id]
+  // A record read before its hash was written carries none, and an absent hash names nothing.
+  return new Set(hashes.filter((hash): hash is string => Boolean(hash)).map(refundKey))
+}
+
+type CrossChainSends = { names: boolean; open: boolean }
+
+// Whether a cross-chain send since 24 h before the transfer names it as its refund, and otherwise whether
+// one could still be giving it back, as Pending, RefundNeeded, or Refunded with no hash. The install that sent
+// it never polls a Refunded order again (poll_in_flight_sends, 0.32.0), so only another install's sync can
+// bring that hash, and here the hold only delays the notice.
+// The list is read to its end, since an open send on a later page holds as much as one on the first. Null
+// is a read that failed or ran past the page cap, which says nothing, and once the subscription ended or
+// the connection changed no page is asked.
+async function crossChainSendsAbout(
+  sdk: BreezSdkInterface,
+  received: Payment,
+  here: () => boolean,
+): Promise<CrossChainSends | null> {
+  const keys = refundKeysOf(received)
+  const fromTimestamp = BigInt(Math.max(0, Number(received.timestamp) - CROSS_CHAIN_LOOKBACK_SEC))
+  // No upper bound, since the two stamps come from two clocks. A token send carries the sending phone's own
+  // (client_created_timestamp in utils/token.rs, 0.32.0) and its refund the provider's, so on a phone whose
+  // clock runs ahead the send reads as later than its own refund. The price is that a cross-chain send
+  // started after the transfer holds it too, while open, for at most the 11 min above.
+  let open = false
+  for (let page = 0; page < CROSS_CHAIN_PAGES; page++) {
+    if (!here()) {
+      return null
+    }
+    const { payments } = await sdk.listPayments({
+      typeFilter: [PaymentType.Send],
+      statusFilter: undefined,
+      assetFilter: undefined,
+      paymentDetailsFilter: undefined,
+      fromTimestamp,
+      toTimestamp: undefined,
+      offset: page * CROSS_CHAIN_PAGE,
+      limit: CROSS_CHAIN_PAGE,
+      sortAscending: undefined,
+    })
+    for (const p of payments) {
+      const details = p.details
+      const info = details && 'conversionInfo' in details.inner ? details.inner.conversionInfo : undefined
+      if (info?.tag !== ConversionInfo_Tags.Orchestra) {
+        continue
+      }
+      const refund = info.inner.refundTxHash ? refundKey(info.inner.refundTxHash) : undefined
+      if (refund !== undefined && keys.has(refund)) {
+        return { names: true, open }
+      }
+      const status = info.inner.status
+      open ||=
+        status === ConversionStatus.Pending ||
+        status === ConversionStatus.RefundNeeded ||
+        (status === ConversionStatus.Refunded && refund === undefined)
+    }
+    if (payments.length < CROSS_CHAIN_PAGE) {
+      return { names: false, open }
+    }
+  }
+  return null
+}
 
 // Enough to hold a burst of payments, and bounded since a subscription lives as long as its connection.
 const ANNOUNCED_MEMORY = 64
@@ -7249,34 +7481,105 @@ function firstSighting(seen: Set<string>, id: string): boolean {
   return true
 }
 
-// A bare receive reaches the screen only after a second read of the payment, on the connection it
-// arrived on. A move of the active wallet during the wait leaves that connection up until Home
-// reconnects, so the registry is asked too, and a registry that cannot be read announces nothing,
-// since History holds the record either way.
+// A bare receive reaches the screen only after it is read again, on the connection it arrived on, and not
+// while a conversion could be giving it back. A move of the active wallet leaves that connection up until
+// Home reconnects, so each round asks the registry too. A registry that cannot be read says nothing about
+// the round, as a count that failed, and is asked again while the transfer could still be held; one never
+// read announces nothing, since History holds the record either way. The two holds keep their own
+// windows: an AMM count, or a send list that did not answer, holds for REFUND_NAMED_WITHIN_MS, and an open
+// cross-chain send for CROSS_CHAIN_REFUND_NAMED_WITHIN_MS, both counted from the first round.
 function announceAfterRecheck(
   connection: Connection,
   walletId: string | null,
   payment: Payment,
   stopped: () => boolean,
+  later: (run: () => void, ms: number) => void,
   onUpdate: (update: ReceiveUpdate, walletId: string | null) => void,
 ): void {
+  const { sdk } = connection
   const here = () => !stopped() && live === connection
-  const check = async () => {
+  // Null is a registry that could not be read.
+  const onThisWallet = (): Promise<boolean | null> =>
+    getActiveWalletId().then(
+      id => (id ?? PRIMARY_ID) === walletId && here(),
+      () => null,
+    )
+  const start = performance.now()
+  const ammLeft = () => start + REFUND_NAMED_WITHIN_MS - performance.now()
+  const crossLeft = () => start + CROSS_CHAIN_REFUND_NAMED_WITHIN_MS - performance.now()
+  let crossOpen = false
+  const unread = () => {
+    const left = Math.max(ammLeft(), crossOpen ? crossLeft() : 0)
+    if (here() && left > 0) {
+      later(run, Math.min(REFUND_READ_EVERY_MS, left))
+    }
+  }
+  const check = async (): Promise<void> => {
     if (!here()) {
       return
     }
-    // A read that fails announces what the event said: a real receive with no notice is the worse
-    // of the two, and History holds the record.
-    const current = await connection.sdk
-      .getPayment({ paymentId: payment.id })
-      .then(res => res.payment)
-      .catch(() => payment)
-    const active = await getActiveWalletId()
-    if (!isConversionLeg(current) && here() && (active ?? PRIMARY_ID) === walletId) {
+    const mine = await onThisWallet()
+    if (mine !== true) {
+      if (mine === null) {
+        unread()
+      }
+      return
+    }
+    // Before the transfer is read. The SDK names a refund and only then drops its conversion
+    // (settle_refunded in orchestra.rs, 0.32.0), so one still bare after a count of none is a payment. A
+    // count that failed or did not come says nothing, and is asked again while there is time. Past its
+    // window the count holds nothing, so it is not asked.
+    const ammOpen =
+      ammLeft() > 0
+        ? await answerWithin(
+            conversionsStillOpen(sdk, payment, here, () => paymentsNamed(connection)).catch(() => null),
+            ammLeft(),
+          )
+        : 0
+    if (!here()) {
+      return
+    }
+    // The list is local, so it answers offline too; a read past the AMM window still gets a moment. A read
+    // given up on asks no further page, since nothing waits for its answer.
+    let waiting = true
+    const sends = await answerWithin(
+      crossChainSendsAbout(sdk, payment, () => waiting && here()).catch(() => null),
+      Math.max(ammLeft(), CONVERSION_LEGS_READ_MS),
+    )
+    waiting = false
+    if (!here() || sends?.names === true) {
+      return
+    }
+    crossOpen = sends?.open === true
+    // A read that fails takes what the event said: a real receive with no notice is the worse of the two,
+    // and History holds the record.
+    const current = await sdk.getPayment({ paymentId: payment.id }).then(res => res.payment, () => payment)
+    if (!here()) {
+      return
+    }
+    // It arrived bare, so the SDK named it since, with no event the lists hear.
+    if (returnsOwnMoney(current)) {
+      paymentsNamed(connection)
+      return
+    }
+    const ammHolds = ammLeft() > 0 && (ammOpen !== 0 || sends === null)
+    const crossHolds = crossLeft() > 0 && crossOpen
+    if (ammHolds || crossHolds) {
+      const held = Math.max(ammHolds ? ammLeft() : 0, crossHolds ? crossLeft() : 0)
+      later(run, Math.min(REFUND_READ_EVERY_MS, held))
+      return
+    }
+    const last = await onThisWallet()
+    if (last === true) {
       onUpdate(receivedUpdate(current), walletId)
+    } else if (last === null) {
+      unread()
     }
   }
-  check().catch(() => undefined)
+  const run = () => {
+    check().catch(() => undefined)
+  }
+  run()
 }
 
 // Every update carries the id of the wallet whose connection this subscription was made on, which is
@@ -7289,6 +7592,13 @@ export async function sparkSubscribeToReceives(
   const seen = new Set<string>()
   const waits = new Set<ReturnType<typeof setTimeout>>()
   let stopped = false
+  const later = (run: () => void, ms: number) => {
+    const wait = setTimeout(() => {
+      waits.delete(wait)
+      run()
+    }, ms)
+    waits.add(wait)
+  }
   const off = await sparkAddEventListener(event => {
     const update = receiveUpdateFromEvent(event)
     if (update === null) {
@@ -7306,11 +7616,7 @@ export async function sparkSubscribeToReceives(
       onUpdate(update, walletId)
       return
     }
-    const wait = setTimeout(() => {
-      waits.delete(wait)
-      announceAfterRecheck(connection, walletId, payment, () => stopped, onUpdate)
-    }, CONVERSION_INFO_WAIT_MS)
-    waits.add(wait)
+    later(() => announceAfterRecheck(connection, walletId, payment, () => stopped, later, onUpdate), CONVERSION_INFO_WAIT_MS)
   })
   return () => {
     stopped = true
@@ -7426,7 +7732,7 @@ export function usernameOf(address: string): string {
 let addressTurn: Promise<unknown> = Promise.resolve()
 
 // How long an automatic work may keep starting calls once its turn began. Each LNURL server call
-// ends only at the SDK's own 60 s timeout (platform-utils REQUEST_TIMEOUT at 0.27.2), and the mint
+// ends only at the SDK's own 60 s timeout (platform-utils REQUEST_TIMEOUT at 0.32.0), and the mint
 // loop makes up to 15 of them, so a server that stops answering would otherwise hold the customer's
 // own register behind it for minutes. Past it the work ends with nothing, as when the memory moved;
 // a call already in flight is never abandoned, so the next work starts only after it settles and

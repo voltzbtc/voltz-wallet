@@ -318,8 +318,8 @@ export function withSavedNote(items: HistoryItem[], id: string, note: string | n
 // Shared by the rows and the detail. A conversion is named by the side it landed on, and the asset
 // that side holds is bitcoin, whatever unit its figure is in. Without that side it is only a
 // conversion: it may have failed, so "Converted" could say something false.
-// A refund from the pool is value coming back, not a payment from anyone, however the SDK files it. A
-// conversion that a real receive started and the pool refunded leaves that receive a receive.
+// A conversion's refund is value coming back, not a payment from anyone, however the SDK files it. A
+// conversion that a real receive started and the provider refunded leaves that receive a receive.
 export function directionLabel(item: HistoryItem, t: Translate, names?: ContactNames): string {
   if (item.direction === 'sent') {
     return sentTitle(item, t, names)

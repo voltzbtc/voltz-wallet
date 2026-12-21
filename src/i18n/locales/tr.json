@@ -794,7 +794,6 @@
     "feeApprox": "≈ {{pct}}%",
     "rate": "Kur",
     "rateSats": "1 {{ticker}} = {{amount}} sats",
-    "ratePair": "1 {{from}} = {{amount}} {{to}}",
     "tapToEnter": "Tutar girmek için dokunun",
     "feeInPrice": "Fiyata dahil",
     "action": "Dönüştür",
@@ -814,7 +813,6 @@
     "noAsset": "Varlık bulunamadı.",
     "min": "Min",
     "pairNeedsBitcoin": "Dolar cüzdanı açıkken bir token yalnızca dolara dönüştürülebilir, çünkü aradaki bitcoin yeniden dolara dönüşürdü.",
-    "stoppedInBitcoin": "Dönüşüm yarıda kaldı. Değer, cüzdanınızda bitcoin olarak duruyor.",
     "checkBalance": "Dönüşümün gerçekleşip gerçekleşmediği doğrulanamadı. Yeniden denemeden önce bakiyenizi kontrol edin."
   },
   "deposits": {

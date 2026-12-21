@@ -61,8 +61,8 @@ export type HistoryConversionSide = {
 export type HistoryConversionStatus = 'complete' | 'pending' | 'failed' | 'refundPending' | 'refunded'
 
 // `from` and `to` are absent when the SDK does not name that side. A conversion to the wallet's own
-// address hides the leg that left and links it where no reader can reach it, so only the leg that
-// arrived is known. A receive that dollar mode is about to convert has neither side yet.
+// address has both once the SDK links the leg that left to the one that arrived, and only its own side
+// before that. A receive that dollar mode is about to convert has neither side yet.
 export type HistoryConversion = {
   status: HistoryConversionStatus
   automatic: boolean
@@ -116,7 +116,7 @@ export type HistoryItem = {
   // Present when a conversion ran on this payment, whatever its direction: a real receive that dollar
   // mode converted and a send funded by one carry it too.
   conversion?: HistoryConversion
-  // The payment is the leg the pool sent back. A real receive whose automatic conversion was refunded
+  // The payment is the leg the provider sent back. A real receive whose automatic conversion was refunded
   // is not one: `conversion` carries that status from a child leg, and its money stayed in the wallet.
   poolRefund?: true
   // Present on a cross-chain send: where the leg past Spark stands, which the send's own status does

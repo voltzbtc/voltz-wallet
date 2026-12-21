@@ -43,6 +43,7 @@ export const __sdkInstance = {
   getPayment: jest.fn(async () => ({
     payment: { id: 'p0', paymentType: 1, status: 0, amount: 0n, fees: 0n, timestamp: 0n, method: 5 },
   })),
+  refundPendingConversions: jest.fn(async () => ({ refunded: 0, skipped: 0, failed: 0 })),
   listFiatRates: jest.fn(async () => ({ rates: [] })),
   listFiatCurrencies: jest.fn(async () => ({ currencies: [] })),
   buyBitcoin: jest.fn(async () => ({ url: 'https://buy.moonpay/session' })),
@@ -351,9 +352,9 @@ export const MaxOnchainFee = {
 }
 
 export const MaxFee = {
-  create: (fields: object) => Object.freeze({ proportionalPpm: undefined, ...fields }),
-  new: (fields: object) => Object.freeze({ proportionalPpm: undefined, ...fields }),
-  defaults: () => ({ proportionalPpm: undefined }),
+  create: (fields: object) => Object.freeze({ proportionalPpm: undefined, fixedSats: undefined, ...fields }),
+  new: (fields: object) => Object.freeze({ proportionalPpm: undefined, fixedSats: undefined, ...fields }),
+  defaults: () => ({ proportionalPpm: undefined, fixedSats: undefined }),
 }
 
 // The fee variant carries the amount the operator asked for, which the manual claim has to clear.
@@ -588,7 +589,7 @@ export const SdkBuilder = jest.fn(function SdkBuilderMock(config: unknown, seed:
 // The SDK's own default carries a proportional part, so a config that keeps any of it shows here.
 export const defaultConfig = jest.fn(() => ({
   lnurlDomain: 'breez.tips',
-  maxDepositClaimFee: { onchain: new MaxOnchainFee.Rate({ satPerVbyte: 1n }), proportionalPpm: 1000 },
+  maxDepositClaimFee: { onchain: new MaxOnchainFee.Rate({ satPerVbyte: 1n }), proportionalPpm: 1000, fixedSats: undefined },
   // The SDK's defaults (LeafOptimizationConfig in the binding): on, multiplicity 1.
   leafOptimizationConfig: { autoEnabled: true, multiplicity: 1 },
   preferSparkOverLightning: false,
@@ -669,6 +670,29 @@ export enum StableBalanceConversionKind {
   PerReceive = 0,
   AutoConvert = 1,
   Deactivation = 2,
+}
+
+export enum Bolt11InvoiceDescription_Tags {
+  Memo = 'Memo',
+  Hash = 'Hash',
+}
+
+// What a Lightning invoice carries as its description: its text, or the hash of a text held elsewhere.
+export const Bolt11InvoiceDescription = {
+  Memo: class {
+    readonly tag = Bolt11InvoiceDescription_Tags.Memo
+    readonly inner: Readonly<{ memo: string }>
+    constructor(inner: { memo: string }) {
+      this.inner = Object.freeze({ ...inner })
+    }
+  },
+  Hash: class {
+    readonly tag = Bolt11InvoiceDescription_Tags.Hash
+    readonly inner: Readonly<{ hash: string }>
+    constructor(inner: { hash: string }) {
+      this.inner = Object.freeze({ ...inner })
+    }
+  },
 }
 
 export const ReceivePaymentMethod = {
@@ -828,14 +852,20 @@ export enum SdkError_Tags {
   DepositTooSmall = 'DepositTooSmall',
   StorageError = 'StorageError',
   Generic = 'Generic',
+  ConversionAmountOutOfRange = 'ConversionAmountOutOfRange',
 }
 
-// Only the variant the app reads by its tag. Like the real one, its message names the class alone.
+type ConversionOutOfRange = { reason: string; tooSmall: boolean; boundAmount: bigint | undefined; docsUrl: string }
+
+// Only the variants the app reads by their tag. Like the real one, the message names the class alone.
 export const SdkError = {
   instanceOf: (obj: { [TYPE_NAME]?: string }) => obj[TYPE_NAME] === 'SdkError',
   DepositTooSmall: function (inner: { tx: string; vout: number; docsUrl: string }) {
     return taggedError('SdkError', SdkError_Tags.DepositTooSmall, inner)
   } as unknown as new (inner: { tx: string; vout: number; docsUrl: string }) => Error,
+  ConversionAmountOutOfRange: function (inner: ConversionOutOfRange) {
+    return taggedError('SdkError', SdkError_Tags.ConversionAmountOutOfRange, inner)
+  } as unknown as new (inner: ConversionOutOfRange) => Error,
   StorageError: function (text: string) {
     return taggedError('SdkError', SdkError_Tags.StorageError, [text])
   } as unknown as new (text: string) => Error,

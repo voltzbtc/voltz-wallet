@@ -33,16 +33,27 @@ not even for a moment in transit.
 - Buying bitcoin, on Android, opens the provider's own checkout (`BuyScreen`), and the bitcoin lands
   at the wallet's own address. Fiat goes from the buyer to the provider and never touches the project.
   The iOS app has no Buy tab, as the App Store asked.
-- A conversion between bitcoin and a token runs between the wallet and the pool the SDK selects.
+- A conversion between bitcoin and USDB runs between the wallet and Orchestra, the provider the SDK uses,
+  run by Flashnet. The wallet signs the deposit, and the provider holds the value until it delivers or
+  refunds it to the wallet's own address. The project is no party to it
+  ([trust-model.md](trust-model.md#conversions)).
 - A cross-chain receive is paid by the provider straight to the wallet's Spark address.
 
 No flow in the app routes funds through an account the project controls.
 
 ## 3. No spread on a swap or an exchange rate
 
-The app adds nothing to a conversion, a swap or an exchange rate, and the cost it shows is the one the
-SDK and the pool produce. What the app sells, such as a lightning address name or a custom domain, has
-a fixed price.
+The app adds nothing to a conversion, a swap or an exchange rate, and the cost it shows is the whole cost
+of the provider's quote. What the app sells, such as a lightning address name or a custom domain, has a
+fixed price.
+
+Others are paid inside that price. A conversion pays Flashnet's fee and a part for Breez, which the SDK
+names on every one by its own affiliate ids (`breez_sdk`, or `breez_sdk_stable` on those the dollar
+balance makes by itself). The quote the app shows holds both and does not break them down. The SDK can
+also name the app's own partner id, which charges nothing unless a fee is set for it in Breez's partner
+portal. A fee set there would be a spread in the project's name with no line of code changed, so this
+rule covers that setting as it covers the code, and no affiliate or fee field is passed anywhere in the
+app.
 
 ## Vocabulary in the interface
 

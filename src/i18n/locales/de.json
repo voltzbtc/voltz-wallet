@@ -794,7 +794,6 @@
     "feeApprox": "≈ {{pct}}%",
     "rate": "Kurs",
     "rateSats": "1 {{ticker}} = {{amount}} sats",
-    "ratePair": "1 {{from}} = {{amount}} {{to}}",
     "tapToEnter": "Tippen, um einen Betrag einzugeben",
     "feeInPrice": "Im Preis enthalten",
     "action": "Umwandeln",
@@ -814,7 +813,6 @@
     "noAsset": "Kein Wert gefunden.",
     "min": "Min",
     "pairNeedsBitcoin": "Solange die Dollar-Wallet aktiv ist, lässt sich ein Token nur in Dollar umwandeln, weil die Bitcoin im Zwischenschritt wieder zu Dollar würden.",
-    "stoppedInBitcoin": "Die Umwandlung ist auf halbem Weg stehen geblieben. Der Wert liegt jetzt als Bitcoin in deiner Wallet.",
     "checkBalance": "Ob die Umwandlung durchgegangen ist, ließ sich nicht bestätigen. Prüfe dein Guthaben, bevor du es erneut versuchst."
   },
   "deposits": {

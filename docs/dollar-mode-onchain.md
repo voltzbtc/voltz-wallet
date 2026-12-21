@@ -9,10 +9,15 @@ holds both.
 ## Why the guard exists
 
 A withdrawal is priced against bitcoin the wallet holds, and a wallet in dollar mode holds its value
-in USDB. The SDK then funds the withdrawal with a swap inside the send, converting USDB into sats in
-a Flashnet pool, claiming the proceeds as a Spark transfer and reserving leaves for the withdrawal.
+in USDB. The SDK then funds the withdrawal with a conversion inside the send, an order that turns USDB
+into sats at Orchestra, claims the delivery as a Spark transfer and reserves leaves for the withdrawal.
 
-Those two steps race. The leaf the swap produces can still be `TransferLocked` when the withdrawal
+Those two steps raced, as seen on an SDK before 0.30, when the conversion was a swap in a pool. From 0.30
+the send waits for the converted leg before it goes on (`complete_conversion_and_send`,
+`sdk/payments/conversion.rs`), which may have ended the race and has not been measured, so the guard
+stays. What follows is what was seen.
+
+The leaf the conversion produces can still be `TransferLocked` when the withdrawal
 reserves its leaves, so the reservation drops it and the send fails after the conversion has run. The
 stable balance sweeper then converts the sats back into USDB. Money moves twice, the history shows a
 conversion out and one back for a send that never happened, and the screen can only say the send
@@ -20,7 +25,10 @@ failed (`send.failed`), since the SDK's error carries no code the app can classi
 sequence reads as a claim answered `AlreadyExists`, then `leaf_lifecycle cancel_verify_dropped` with
 the dropped leaf in `status:TransferLocked`.
 
-The ordering between claiming the swap's proceeds and reserving them is the SDK's, not something the
+A second reason stands without the race. A conversion that outlives the SDK's 60 second wait leaves the
+withdrawal unsent and the sats in the wallet, which the dollar mode then sells back.
+
+The ordering between claiming the delivery and reserving it is the SDK's, not something the
 app can sequence, so the app refuses the address instead. Lifting the guard is the one condition on
 `isOnchainKind(info.kind) && dollarMode` in `SendSpark`.
 

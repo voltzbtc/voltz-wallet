@@ -32,7 +32,7 @@ What proves the payment, printed on the image in the monospace face and repeated
 The explorers are fixed public ones, never the explorer chosen in settings, which may be a host of
 the person's own. The app prints the links and never opens or fetches them.
 
-- **Pending, failed, conversions.** No receipt. Neither for a leg a pool sent back, a payment that
+- **Pending, failed, conversions.** No receipt. Neither for a conversion's refund, a payment that
   crossed to or from another chain (the provider reports its delivery, not the SDK), nor a token whose
   identifier the app does not know, since a ticker proves nothing.
 - **A receive** names nothing that leads to the receiving wallet: no invoice of its own, no Spark
