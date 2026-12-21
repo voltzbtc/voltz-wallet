@@ -899,6 +899,88 @@ describe('the Lightning hint', () => {
 })
 
 // The address read answers late, so the rail left behind can still answer while it is awaited.
+// The Spark address is the wallet's identity and never changes; an invoice on that rail carries the same
+// key. Token balances and swaps show on Sparkscan with private mode on or off (measured 01/12/2026).
+describe('the notice on the fixed Spark address', () => {
+  const notice = () => i18n.t('receive.sparkAddressPublic')
+  const BRLA = { identifier: 'btkn1brla', ticker: 'BRLA', name: 'Spark BRL', decimals: 6, balanceBaseUnits: 0 }
+
+  beforeEach(() => {
+    jest.mocked(sparkReceive).mockResolvedValue({ destination: 'spark1fixed', feeSat: 0 })
+  })
+
+  it('shows with the bitcoin Spark address, and stays once an amount makes it an invoice', async () => {
+    const tree = await render()
+    await openRail(tree, i18n.t('receive.optionSpark'))
+    expect(texts(tree)).toContain(notice())
+
+    jest.mocked(sparkReceive).mockResolvedValue({ destination: 'spark1invoice', feeSat: 0 })
+    await enterAmount(tree, 5000)
+    expect(texts(tree)).toContain(i18n.t('receive.hintInvoice'))
+    expect(texts(tree)).toContain(notice())
+  })
+
+  it('shows for a dollar token on the stable side, with and without an amount', async () => {
+    const tree = await render()
+    await pressRail(tree, 'Stablecoins')
+    expect(texts(tree)).toContain(notice())
+
+    await enterAmount(tree, 2)
+    expect(sparkReceive).toHaveBeenLastCalledWith('spark', 2_000_000n, undefined, USDB.identifier)
+    expect(texts(tree)).toContain(notice())
+  })
+
+  it('shows for a token with no peg', async () => {
+    mockRouteParams = { assetId: BRLA.identifier }
+    jest.mocked(sparkGetWalletInfo).mockResolvedValue({ sync: 'synced', recoverableSat: 0, balanceSat: 0, tokens: [BRLA] })
+    const tree = await render()
+    expect(texts(tree)).toContain(notice())
+  })
+
+  it('does not show with the Voltz address', async () => {
+    jest.mocked(sparkEnsureLnAddress).mockResolvedValue(ALICE)
+    const tree = await render()
+    expect(texts(tree).join('')).toContain('alice@breez.tips')
+    expect(texts(tree)).not.toContain(notice())
+  })
+
+  it('does not show with a Lightning invoice, with or without an amount', async () => {
+    jest.mocked(sparkReceive).mockResolvedValue({ destination: 'lnbc1default', feeSat: 0 })
+    const tree = await render()
+    expect(texts(tree).join('')).toContain('lnbc1default')
+    expect(texts(tree)).not.toContain(notice())
+
+    await enterAmount(tree, 5000)
+    expect(texts(tree)).not.toContain(notice())
+  })
+
+  it('does not show on the Bitcoin code', async () => {
+    const tree = await render()
+    await openRail(tree, i18n.t('receive.optionBitcoin'))
+    expect(texts(tree)).toContain(i18n.t('receive.hintBitcoin'))
+    expect(texts(tree)).not.toContain(notice())
+  })
+
+  it('does not show for a stablecoin received from another network', async () => {
+    const tree = await render()
+    await pressRail(tree, 'Stablecoins')
+    await ReactTestRenderer.act(async () => {
+      tree.root.findByType(AssetPickerSheet).props.onSelect('USDT')
+    })
+    await flush()
+    expect(texts(tree)).toContain(i18n.t('receive.hintStable', { asset: 'USDT' }))
+    expect(texts(tree)).not.toContain(notice())
+  })
+
+  it('does not show over a Spark code that failed', async () => {
+    const tree = await render()
+    jest.mocked(sparkReceive).mockRejectedValue(new Error('offline'))
+    await openRail(tree, i18n.t('receive.optionSpark'))
+    expect(texts(tree)).toContain(i18n.t('receive.failed'))
+    expect(texts(tree)).not.toContain(notice())
+  })
+})
+
 describe('while the address is being read', () => {
   type Addr = typeof ALICE | null
   let answer: (addr: Addr) => void

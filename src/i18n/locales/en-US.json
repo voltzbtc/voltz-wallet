@@ -453,6 +453,7 @@
     "hintSparkLightning": "Lightning address. Share it once, receive anytime.",
     "hintInvoice": "A one-off invoice, for a single payment.",
     "hintSpark": "Goes straight from one Spark wallet to another.",
+    "sparkAddressPublic": "This address never changes. Anyone who has it can see your dollar balance and history, so share it only with people you trust.",
     "amount": "Amount in sats",
     "range": "Between {{min}} and {{max}}",
     "outOfRange": "Amount out of range ({{min}} to {{max}}).",

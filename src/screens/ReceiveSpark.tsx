@@ -57,6 +57,7 @@ import { useAccent, useDollarMode } from '../wallet/dollarMode'
 import { Screen } from '../components/Screen'
 import { Sheet } from '../components/Sheet'
 import { Card } from '../components/Card'
+import { Notice } from '../components/Notice'
 import { Regroup } from '../components/Regroup'
 import { Row } from '../components/Row'
 import { Txt } from '../components/Txt'
@@ -734,6 +735,13 @@ export function ReceiveSpark({
     ? t('receive.hintSpark')
     : t('receive.hintSparkToken', { ticker: asset.ticker })
 
+  // The Spark address is the wallet's identity key and never changes, and a Spark invoice with an amount
+  // carries the same key (SparkAddress.identity_public_key, spark-wallet create_spark_invoice at SDK
+  // 0.32.0). Token balances and swaps stay public on Sparkscan with private mode on or off (measured
+  // 01/12/2026 on two test wallets, with one as control), so the warning holds for every asset and
+  // amount on this rail, and only while a code for it can be on screen.
+  const sparkIdentityShown = !crossChainCoin && uiRail === 'spark' && !failed
+
   function amountLabel(): string {
     if (tokenBase !== null) {
       return withUnit(localizeAmount(formatBaseUnitsExact(tokenBase, asset.decimals)), asset.ticker)
@@ -844,6 +852,12 @@ export function ReceiveSpark({
           <Txt role="caption" tone="muted" style={styles.hint}>
             {hint}
           </Txt>
+        )}
+
+        {sparkIdentityShown && (
+          <Notice>
+            <Txt role="body">{t('receive.sparkAddressPublic')}</Txt>
+          </Notice>
         )}
 
         {/* The row is a line of text, so its own box falls under the 44pt target. */}

@@ -457,6 +457,7 @@
     "hintSparkLightning": "Endereço Lightning. Compartilhe uma vez, receba sempre.",
     "hintInvoice": "Uma fatura única, para um só pagamento.",
     "hintSpark": "Vai direto de uma carteira Spark para outra.",
+    "sparkAddressPublic": "Esse endereço nunca muda. Quem tem ele vê seu saldo em dólar e o histórico, então passe só para quem você confia.",
     "amount": "Valor em sats",
     "range": "Entre {{min}} e {{max}}",
     "outOfRange": "Valor fora do limite ({{min}} a {{max}}).",

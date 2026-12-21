@@ -457,6 +457,7 @@
     "hintSparkLightning": "Indirizzo Lightning. Condividilo una volta, ricevi in qualsiasi momento.",
     "hintInvoice": "Una fattura una tantum, per un solo pagamento.",
     "hintSpark": "Va direttamente da un portafoglio Spark a un altro.",
+    "sparkAddressPublic": "Questo indirizzo non cambia mai. Chi lo ha può vedere il tuo saldo in dollari e la sua cronologia, quindi condividilo solo con persone di cui ti fidi.",
     "amount": "Importo in sats",
     "range": "Tra {{min}} e {{max}}",
     "outOfRange": "Importo fuori intervallo ({{min}} a {{max}}).",

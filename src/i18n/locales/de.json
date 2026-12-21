@@ -453,6 +453,7 @@
     "hintSparkLightning": "Lightning-Adresse. Einmal teilen, jederzeit empfangen.",
     "hintInvoice": "Eine einmalige Rechnung für genau eine Zahlung.",
     "hintSpark": "Geht direkt von einer Spark-Wallet zur anderen.",
+    "sparkAddressPublic": "Diese Adresse ändert sich nie. Wer sie hat, sieht dein Dollar-Guthaben und dessen Verlauf, also teile sie nur mit Menschen, denen du vertraust.",
     "amount": "Betrag in sats",
     "range": "Zwischen {{min}} und {{max}}",
     "outOfRange": "Betrag außerhalb des Bereichs ({{min}} bis {{max}}).",
