@@ -5,6 +5,7 @@ import {
   forgetContactRecord,
   forgetContactRecords,
   readContactRecords,
+  setContactSort,
   setContactSparkAddress,
   setFavourites,
   sparkAddressIn,
@@ -160,5 +161,45 @@ describe('a read that fails (I5)', () => {
 
     jest.restoreAllMocks()
     expect(await RNFS.readFile(PATH, 'utf8')).toBe(before)
+  })
+})
+
+describe('the sort, kept per device and per wallet (I8)', () => {
+  test('each wallet keeps its own, and none reads as the name order', async () => {
+    await setContactSort('w1', 'recent')
+
+    expect((await readContactRecords('w1')).sort).toBe('recent')
+    expect((await readContactRecords('w2')).sort).toBeUndefined()
+  })
+
+  test('an address or a favourite saved later keeps the sort, and the sort keeps them', async () => {
+    await setContactSparkAddress('w1', 'c1', SPARK)
+    await setContactSort('w1', 'recent')
+    await setFavourites('w1', ['c1'])
+    await forgetContactRecord('w1', 'c2')
+
+    const read = await readContactRecords('w1')
+    expect(read.sort).toBe('recent')
+    expect(read.favourites).toEqual(['c1'])
+    expect(sparkAddressIn(read, 'c1')).toBe(SPARK)
+  })
+
+  test('a sort alone keeps the file, and forgetting the wallet drops it', async () => {
+    await setContactSort('w1', 'recent')
+    expect(fs.__isFile(PATH)).toBe(true)
+
+    await forgetContactRecords('w1')
+    expect((await readContactRecords('w1')).sort).toBeUndefined()
+  })
+
+  test('a stored sort that is not one reads as none, and the addresses beside it stay', async () => {
+    await setContactSparkAddress('w1', 'c1', SPARK)
+    const file = JSON.parse(await RNFS.readFile(PATH, 'utf8'))
+    await RNFS.writeFile(PATH, JSON.stringify({ ...file, sort: 'loudest' }), 'utf8')
+
+    const read = await readContactRecords('w1')
+    expect(read.sort).toBeUndefined()
+    expect(sparkAddressIn(read, 'c1')).toBe(SPARK)
+    await expect(setContactSort('w1', 'loudest' as never)).rejects.toThrow()
   })
 })

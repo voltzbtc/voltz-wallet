@@ -887,6 +887,18 @@
     "refundDoneBody": "Po potwierdzeniu zniknie z Oczekujących środków i nie pojawi się w historii, więc zachowaj identyfikator transakcji."
   },
   "contacts": {
+    "search": "Szukaj nazwy lub adresu",
+    "sortBy": "Sortuj według",
+    "sortName": "Nazwa",
+    "sortRecent": "Ostatnie",
+    "favourite": "Dodaj do ulubionych",
+    "unfavourite": "Usuń z ulubionych",
+    "isFavourite": "Ulubiony",
+    "edit": "Edytuj",
+    "removeBody": "Zdjęcie i adres Spark zapisane na tym telefonie też zostaną usunięte. Twoje płatności zostają w Historii.",
+    "letters": "Indeks liter",
+    "holdHint": "Przytrzymaj, aby zobaczyć więcej opcji",
+    "noMatch": "Nie znaleziono kontaktu",
     "title": "Kontakty",
     "empty": "Brak kontaktów",
     "loadFailed": "Nie udało się wczytać kontaktów.",

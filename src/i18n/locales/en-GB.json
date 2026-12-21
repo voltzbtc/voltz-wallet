@@ -853,6 +853,18 @@
     "refundDoneBody": "Once confirmed it leaves Pending funds and does not show in History, so keep the transaction ID."
   },
   "contacts": {
+    "search": "Search name or address",
+    "sortBy": "Sort by",
+    "sortName": "Name",
+    "sortRecent": "Recent",
+    "favourite": "Add to favourites",
+    "unfavourite": "Remove from favourites",
+    "isFavourite": "Favourite",
+    "edit": "Edit",
+    "removeBody": "The photo and the Spark address kept on this phone go too. Your payments stay in History.",
+    "letters": "Letter index",
+    "holdHint": "Hold for more options",
+    "noMatch": "No contact found",
     "title": "Contacts",
     "empty": "No contacts yet",
     "loadFailed": "Could not load the contacts.",

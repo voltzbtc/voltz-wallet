@@ -870,6 +870,18 @@
     "refundDoneBody": "Une fois confirmé, il quitte Fonds en attente et n'apparaît pas dans l'historique : gardez l'identifiant de transaction."
   },
   "contacts": {
+    "search": "Rechercher un nom ou une adresse",
+    "sortBy": "Trier par",
+    "sortName": "Nom",
+    "sortRecent": "Récents",
+    "favourite": "Ajouter aux favoris",
+    "unfavourite": "Retirer des favoris",
+    "isFavourite": "Favori",
+    "edit": "Modifier",
+    "removeBody": "La photo et l’adresse Spark gardées sur ce téléphone partent aussi. Vos paiements restent dans l’Historique.",
+    "letters": "Index des lettres",
+    "holdHint": "Maintenez appuyé pour plus d’options",
+    "noMatch": "Aucun contact trouvé",
     "title": "Contacts",
     "empty": "Aucun contact pour le moment",
     "loadFailed": "Impossible de charger les contacts.",

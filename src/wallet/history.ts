@@ -263,7 +263,7 @@ export function contactKey(address: string): string {
 const MAX_CONTACT_MATCHES = 5
 
 // A name is typed however the keyboard is set, without the capital or the accent it was saved with.
-function foldedText(text: string): string {
+export function foldedText(text: string): string {
   return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 }
 

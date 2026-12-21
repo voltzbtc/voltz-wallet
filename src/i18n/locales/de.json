@@ -853,6 +853,18 @@
     "refundDoneBody": "Nach der Bestätigung verschwindet sie aus den ausstehenden Geldern und erscheint nicht im Verlauf. Bewahre die Transaktions-ID also auf."
   },
   "contacts": {
+    "search": "Name oder Adresse suchen",
+    "sortBy": "Sortieren nach",
+    "sortName": "Name",
+    "sortRecent": "Zuletzt",
+    "favourite": "Zu Favoriten hinzufügen",
+    "unfavourite": "Aus Favoriten entfernen",
+    "isFavourite": "Favorit",
+    "edit": "Bearbeiten",
+    "removeBody": "Das Foto und die auf diesem Handy gespeicherte Spark-Adresse werden mit entfernt. Deine Zahlungen bleiben im Verlauf.",
+    "letters": "Buchstabenindex",
+    "holdHint": "Gedrückt halten für weitere Optionen",
+    "noMatch": "Kein Kontakt gefunden",
     "title": "Kontakte",
     "empty": "Noch keine Kontakte",
     "loadFailed": "Die Kontakte konnten nicht geladen werden.",

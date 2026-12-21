@@ -21,6 +21,8 @@ src/
     receipt.ts          what a payment's receipt may state, from the record alone, and how its lines fit
     conversionNotes.ts      what the SDK quoted for a Convert, read only where it gives nothing else
     paymentNotes.ts     the note a person writes on a payment, one file per wallet, on the device only
+    contactRecords.ts   a contact's Spark address, the favourites and the list's sort, one file per wallet, its only writer
+    contactBook.ts      the contact list's search, name and recent orders, and the index letters per language
     onchainAddresses.ts the on-chain addresses handed out, one file per wallet, its only writer, and whether the next is new
     historyCsv.ts       the history export as Koinly's Universal CSV, pure, from the rows the export read
     batch.ts            a token batch's list: the parse, each line's check, the match of the prepare, the Pay gate

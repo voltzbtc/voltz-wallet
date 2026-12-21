@@ -836,6 +836,18 @@
     "refundDoneBody": "확인되면 대기 중인 자금에서 사라지고 내역에도 표시되지 않으므로 트랜잭션 ID를 보관하세요."
   },
   "contacts": {
+    "search": "이름 또는 주소 검색",
+    "sortBy": "정렬 기준",
+    "sortName": "이름",
+    "sortRecent": "최근",
+    "favourite": "즐겨찾기에 추가",
+    "unfavourite": "즐겨찾기에서 빼기",
+    "isFavourite": "즐겨찾기",
+    "edit": "편집",
+    "removeBody": "이 휴대폰에 저장된 사진과 Spark 주소도 함께 삭제됩니다. 결제 내역은 내역에 남습니다.",
+    "letters": "글자 색인",
+    "holdHint": "길게 눌러 더 많은 옵션 보기",
+    "noMatch": "연락처를 찾을 수 없습니다",
     "title": "연락처",
     "empty": "아직 연락처가 없습니다",
     "loadFailed": "연락처를 불러올 수 없습니다.",

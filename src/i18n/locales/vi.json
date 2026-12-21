@@ -836,6 +836,18 @@
     "refundDoneBody": "Sau khi xác nhận, khoản này rời khỏi Số tiền đang chờ và không hiện trong Lịch sử, nên hãy giữ mã giao dịch."
   },
   "contacts": {
+    "search": "Tìm tên hoặc địa chỉ",
+    "sortBy": "Sắp xếp theo",
+    "sortName": "Tên",
+    "sortRecent": "Gần đây",
+    "favourite": "Thêm vào yêu thích",
+    "unfavourite": "Bỏ khỏi yêu thích",
+    "isFavourite": "Yêu thích",
+    "edit": "Chỉnh sửa",
+    "removeBody": "Ảnh và địa chỉ Spark lưu trên điện thoại này cũng bị xóa theo. Các khoản thanh toán của bạn vẫn còn trong Lịch sử.",
+    "letters": "Chỉ mục chữ cái",
+    "holdHint": "Nhấn giữ để xem thêm tùy chọn",
+    "noMatch": "Không tìm thấy liên hệ",
     "title": "Danh bạ",
     "empty": "Chưa có liên hệ nào",
     "loadFailed": "Không thể tải danh sách liên hệ.",

@@ -853,6 +853,18 @@
     "refundDoneBody": "Onaylanınca Bekleyen fonlardan çıkar ve Geçmiş'te görünmez, bu yüzden işlem kimliğini sakla."
   },
   "contacts": {
+    "search": "Ad veya adres ara",
+    "sortBy": "Sırala",
+    "sortName": "Ad",
+    "sortRecent": "Son",
+    "favourite": "Favorilere ekle",
+    "unfavourite": "Favorilerden çıkar",
+    "isFavourite": "Favori",
+    "edit": "Düzenle",
+    "removeBody": "Bu telefonda saklanan fotoğraf ve Spark adresi de silinir. Ödemelerin Geçmiş’te kalır.",
+    "letters": "Harf dizini",
+    "holdHint": "Daha fazla seçenek için basılı tut",
+    "noMatch": "Kişi bulunamadı",
     "title": "Kişiler",
     "empty": "Henüz kişi yok",
     "loadFailed": "Kişiler yüklenemedi.",

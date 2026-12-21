@@ -836,6 +836,18 @@
     "refundDoneBody": "確認後它會從待處理資金中消失，也不會出現在紀錄裡，請保存交易 ID。"
   },
   "contacts": {
+    "search": "搜尋名稱或地址",
+    "sortBy": "排序方式",
+    "sortName": "名稱",
+    "sortRecent": "最近",
+    "favourite": "加入最愛",
+    "unfavourite": "從最愛移除",
+    "isFavourite": "最愛",
+    "edit": "編輯",
+    "removeBody": "儲存在這支手機上的照片和 Spark 地址也會一併刪除。你的付款仍保留在歷史中。",
+    "letters": "字母索引",
+    "holdHint": "長按以查看更多選項",
+    "noMatch": "找不到聯絡人",
     "title": "聯絡人",
     "empty": "暫無聯絡人",
     "loadFailed": "無法載入聯絡人。",

@@ -1,9 +1,11 @@
 import RNFS from 'react-native-fs'
 import { isUnreadableFile, readDurable, removeDurable, serialQueue, setAside, writeDurable } from './durableFile'
+import { isContactSort, type ContactSort } from './contactBook'
 
 /**
  * What the app keeps about a contact beyond the SDK's record, which holds only an id, a name and one
- * payment identifier: the contact's Spark address and the favourites with their order. One file per
+ * payment identifier: the contact's Spark address, the favourites with their order, and the order the
+ * list is sorted in. One file per
  * wallet, keyed by the wallet the contacts belong to, and this module is its only writer.
  *
  * It goes through durableFile because a write torn halfway could leave a Spark address that reads as
@@ -19,9 +21,10 @@ const VERSION = 1
 
 type Entry = { sparkAddress?: string }
 
-type Stored = { version: number; walletId: string; contacts: Record<string, Entry>; favourites: string[] }
+type Stored = { version: number; walletId: string; contacts: Record<string, Entry>; favourites: string[]; sort?: ContactSort }
 
-export type ContactRecords = { contacts: Record<string, Entry>; favourites: string[] }
+// `sort` is absent until the person picks one, which reads as the name order.
+export type ContactRecords = { contacts: Record<string, Entry>; favourites: string[]; sort?: ContactSort }
 
 const EMPTY: ContactRecords = { contacts: {}, favourites: [] }
 
@@ -78,7 +81,10 @@ async function stored(walletId: string): Promise<ContactRecords> {
   const path = pathOf(walletId)
   try {
     const value = (await readDurable(path, validFor(walletId))) as Stored | null
-    return value ? { contacts: value.contacts, favourites: value.favourites } : EMPTY
+    // A sort that is not one reads as none, rather than set aside the addresses beside it.
+    return value
+      ? { contacts: value.contacts, favourites: value.favourites, ...(isContactSort(value.sort) ? { sort: value.sort } : {}) }
+      : EMPTY
   } catch (err) {
     if (!isUnreadableFile(err)) {
       throw err
@@ -90,7 +96,7 @@ async function stored(walletId: string): Promise<ContactRecords> {
 
 async function write(walletId: string, records: ContactRecords): Promise<void> {
   const path = pathOf(walletId)
-  if (Object.keys(records.contacts).length === 0 && records.favourites.length === 0) {
+  if (Object.keys(records.contacts).length === 0 && records.favourites.length === 0 && records.sort === undefined) {
     await removeDurable(path)
     return
   }
@@ -140,8 +146,8 @@ export function setContactSparkAddress(
   if (address !== null && !SPARK_SHAPE.test(address)) {
     return Promise.reject(new Error('not a mainnet Spark address'))
   }
-  return update(walletId, era, ({ contacts, favourites }) => {
-    const next = { ...contacts }
+  return update(walletId, era, records => {
+    const next = { ...records.contacts }
     const entry: Entry = { ...own(next, contactId) }
     if (address === null) {
       delete entry.sparkAddress
@@ -153,22 +159,30 @@ export function setContactSparkAddress(
     } else {
       next[contactId] = entry
     }
-    return { contacts: next, favourites }
+    return { ...records, contacts: next }
   })
 }
 
 /** Keeps the favourites as `ids`, in that order, each once. Taking one out never touches the contact. */
 export function setFavourites(walletId: string, ids: readonly string[], era = contactRecordsEra(walletId)): Promise<void> {
   const once = [...new Set(ids)]
-  return update(walletId, era, ({ contacts }) => ({ contacts, favourites: once }))
+  return update(walletId, era, records => ({ ...records, favourites: once }))
+}
+
+/** Keeps the order the wallet's contact list is sorted in, on this device. */
+export function setContactSort(walletId: string, sort: ContactSort, era = contactRecordsEra(walletId)): Promise<void> {
+  if (!isContactSort(sort)) {
+    return Promise.reject(new Error('not a contact sort'))
+  }
+  return update(walletId, era, records => ({ ...records, sort }))
 }
 
 /** Drops everything kept about one contact, for its removal: its entry and its place among favourites. */
 export function forgetContactRecord(walletId: string, contactId: string, era = contactRecordsEra(walletId)): Promise<void> {
-  return update(walletId, era, ({ contacts, favourites }) => {
-    const next = { ...contacts }
+  return update(walletId, era, records => {
+    const next = { ...records.contacts }
     delete next[contactId]
-    return { contacts: next, favourites: favourites.filter(id => id !== contactId) }
+    return { ...records, contacts: next, favourites: records.favourites.filter(id => id !== contactId) }
   })
 }
 

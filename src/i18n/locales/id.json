@@ -836,6 +836,18 @@
     "refundDoneBody": "Setelah dikonfirmasi, ini hilang dari Dana tertunda dan tidak muncul di Riwayat, jadi simpan ID transaksinya."
   },
   "contacts": {
+    "search": "Cari nama atau alamat",
+    "sortBy": "Urutkan menurut",
+    "sortName": "Nama",
+    "sortRecent": "Terbaru",
+    "favourite": "Tambahkan ke favorit",
+    "unfavourite": "Hapus dari favorit",
+    "isFavourite": "Favorit",
+    "edit": "Edit",
+    "removeBody": "Foto dan alamat Spark yang disimpan di ponsel ini ikut terhapus. Pembayaran Anda tetap ada di Riwayat.",
+    "letters": "Indeks huruf",
+    "holdHint": "Tahan untuk opsi lainnya",
+    "noMatch": "Kontak tidak ditemukan",
     "title": "Kontak",
     "empty": "Belum ada kontak",
     "loadFailed": "Tidak dapat memuat kontak.",

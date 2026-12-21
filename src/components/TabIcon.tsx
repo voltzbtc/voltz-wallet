@@ -53,6 +53,9 @@ export type TabIconName =
   | 'alert'
   | 'search'
   | 'contrast'
+  | 'star'
+  | 'star-filled'
+  | 'trash'
 
 type Props = {
   name: TabIconName
@@ -278,6 +281,9 @@ export function TabIcon({ name, color, size = 24, strokeWidth = 2 }: Props): Rea
           d="M20 6H9.4a1 1 0 0 0-.75.34L4 12l4.65 5.66a1 1 0 0 0 .75.34H20a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1zM13 10l4 4M17 10l-4 4"
         />
       )}
+      {name === 'star' && <Path {...stroke} d="M12 3l2.78 5.63 6.22.9-4.5 4.39 1.06 6.2L12 17.2l-5.56 2.92 1.06-6.2L3 9.53l6.22-.9L12 3z" />}
+      {name === 'star-filled' && <Path {...stroke} fill={color} d="M12 3l2.78 5.63 6.22.9-4.5 4.39 1.06 6.2L12 17.2l-5.56 2.92 1.06-6.2L3 9.53l6.22-.9L12 3z" />}
+      {name === 'trash' && <Path {...stroke} d="M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3" />}
       {name === 'edit' && (
         <>
           <Path {...stroke} d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z" />

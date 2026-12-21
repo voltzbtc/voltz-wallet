@@ -41,6 +41,8 @@ jest.mock('../src/wallet/spark', () => ({
   sparkSyncState: jest.fn(() => 'synced'),
   sparkClassify: jest.fn(),
   sparkListContacts: jest.fn(),
+  sparkListHistory: jest.fn(async () => []),
+  sparkNotesWalletId: jest.fn(async () => 'w1'),
   sparkAddContact: jest.fn(),
   sparkUpdateContact: jest.fn(),
   sparkDeleteContact: jest.fn(),

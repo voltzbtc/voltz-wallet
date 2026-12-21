@@ -870,6 +870,18 @@
     "refundDoneBody": "Una volta confermata esce da Fondi in sospeso e non compare nella cronologia, quindi conserva l'ID della transazione."
   },
   "contacts": {
+    "search": "Cerca nome o indirizzo",
+    "sortBy": "Ordina per",
+    "sortName": "Nome",
+    "sortRecent": "Recenti",
+    "favourite": "Aggiungi ai preferiti",
+    "unfavourite": "Togli dai preferiti",
+    "isFavourite": "Preferito",
+    "edit": "Modifica",
+    "removeBody": "Anche la foto e l’indirizzo Spark salvati su questo telefono vengono rimossi. I tuoi pagamenti restano nella Cronologia.",
+    "letters": "Indice delle lettere",
+    "holdHint": "Tieni premuto per altre opzioni",
+    "noMatch": "Nessun contatto trovato",
     "title": "Contatti",
     "empty": "Ancora nessun contatto",
     "loadFailed": "Impossibile caricare i contatti.",

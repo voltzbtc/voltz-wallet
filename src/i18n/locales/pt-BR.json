@@ -870,6 +870,18 @@
     "refundDoneBody": "Depois de confirmar, sai de Fundos pendentes e não aparece no Histórico, então guarde o ID da transação."
   },
   "contacts": {
+    "search": "Buscar nome ou endereço",
+    "sortBy": "Ordenar por",
+    "sortName": "Nome",
+    "sortRecent": "Recentes",
+    "favourite": "Favoritar",
+    "unfavourite": "Tirar dos favoritos",
+    "isFavourite": "Favorito",
+    "edit": "Editar",
+    "removeBody": "A foto e o endereço Spark guardados neste celular saem junto. Seus pagamentos continuam no Histórico.",
+    "letters": "Índice de letras",
+    "holdHint": "Segure para mais opções",
+    "noMatch": "Nenhum contato encontrado",
     "title": "Contatos",
     "empty": "Nenhum contato ainda",
     "loadFailed": "Não foi possível carregar os contatos.",

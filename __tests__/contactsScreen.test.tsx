@@ -120,25 +120,30 @@ async function confirmRemoval(tree: ReactTestRenderer.ReactTestRenderer): Promis
   await settle()
 }
 
+// The sheet's fields, without the list's search above it.
+function sheetInputs(tree: ReactTestRenderer.ReactTestRenderer): ReactTestRenderer.ReactTestInstance[] {
+  return tree.root.findByType(Sheet).findAllByType(TextInput)
+}
+
 async function type(
   tree: ReactTestRenderer.ReactTestRenderer,
   index: number,
   value: string,
 ): Promise<void> {
   await ReactTestRenderer.act(async () => {
-    tree.root.findAllByType(TextInput)[index].props.onChangeText(value)
+    sheetInputs(tree)[index].props.onChangeText(value)
   })
 }
 
 async function focusAddress(tree: ReactTestRenderer.ReactTestRenderer): Promise<void> {
   await ReactTestRenderer.act(async () => {
-    tree.root.findAllByType(TextInput)[1].props.onFocus({})
+    sheetInputs(tree)[1].props.onFocus({})
   })
 }
 
 async function leaveAddress(tree: ReactTestRenderer.ReactTestRenderer): Promise<void> {
   await ReactTestRenderer.act(async () => {
-    tree.root.findAllByType(TextInput)[1].props.onBlur({})
+    sheetInputs(tree)[1].props.onBlur({})
   })
 }
 
@@ -675,7 +680,7 @@ describe('when the store call fails', () => {
       .findAllByType(Text)
       .map(node => String(node.props.children))
   const fields = (tree: ReactTestRenderer.ReactTestRenderer) =>
-    tree.root.findAllByType(TextInput).map(input => input.props.value)
+    sheetInputs(tree).map(input => input.props.value)
   async function openAlice(tree: ReactTestRenderer.ReactTestRenderer): Promise<void> {
     const row = tree.root
       .findAll(n => typeof n.props.onPress === 'function')
@@ -960,7 +965,7 @@ describe('an address new to the list is checked before it is saved', () => {
 
     test('the fields hold what is being checked', async () => {
       const tree = await checking()
-      expect(tree.root.findAllByType(TextInput).map(input => input.props.editable)).toEqual([false, false, false])
+      expect(sheetInputs(tree).map(input => input.props.editable)).toEqual([false, false, false])
     })
 
     test('an answer after the sheet closed saves nothing and says nothing', async () => {
@@ -985,7 +990,7 @@ describe('an address new to the list is checked before it is saved', () => {
 
       expect(sheetOpen(tree)).toBe(true)
       expect(texts(tree)).not.toContain(i18n.t('send.nameUnverified'))
-      expect(tree.root.findAllByType(TextInput)[0].props.editable).toBe(true)
+      expect(sheetInputs(tree)[0].props.editable).toBe(true)
     })
   })
 })
@@ -1034,7 +1039,7 @@ describe('the list follows the wallet', () => {
     await event()
 
     expect(tree.root.findByType(Sheet).props.visible).toBe(true)
-    expect(tree.root.findAllByType(TextInput)[0].props.value).toBe('Bo')
+    expect(sheetInputs(tree)[0].props.value).toBe('Bo')
     expect(texts(tree)).toContain('Bob')
   })
 
@@ -1140,7 +1145,7 @@ describe('the list follows the wallet', () => {
 describe("a contact's Spark address, kept on this device (I3, I4, I5)", () => {
   const SPARK = 'spark1pgss9qe7ugrhm5qmz8ctjqhwcknq9vtg7zc2k8n4w'
   const sparkField = (tree: ReactTestRenderer.ReactTestRenderer) =>
-    tree.root.findAllByType(TextInput).find(input => input.props.accessibilityLabel === i18n.t('contacts.sparkLabel'))
+    sheetInputs(tree).find(input => input.props.accessibilityLabel === i18n.t('contacts.sparkLabel'))
   const saveOffered = (tree: ReactTestRenderer.ReactTestRenderer) =>
     !tree.root.findAllByType(GradientButton).find(node => node.props.label === i18n.t('contacts.save'))!.props.disabled
   const stored = async (walletId = 'w1') => sparkAddressIn(await readContactRecords(walletId), 'c1')

@@ -836,6 +836,18 @@
     "refundDoneBody": "確認後は保留中の資金から消え、履歴にも表示されないため、トランザクションIDを保管してください。"
   },
   "contacts": {
+    "search": "名前またはアドレスで検索",
+    "sortBy": "並べ替え",
+    "sortName": "名前",
+    "sortRecent": "最近",
+    "favourite": "お気に入りに追加",
+    "unfavourite": "お気に入りから外す",
+    "isFavourite": "お気に入り",
+    "edit": "編集",
+    "removeBody": "この端末に保存された写真と Spark アドレスも一緒に削除されます。支払いは履歴に残ります。",
+    "letters": "文字インデックス",
+    "holdHint": "長押しでその他の操作",
+    "noMatch": "連絡先が見つかりません",
     "title": "連絡先",
     "empty": "まだ連絡先がありません",
     "loadFailed": "連絡先を読み込めませんでした。",
