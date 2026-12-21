@@ -7409,7 +7409,7 @@ function refundKeysOf(p: Payment): Set<string> {
 
 type CrossChainSends = { names: boolean; open: boolean }
 
-// Whether a cross-chain send of the 24 h up to the transfer names it as its refund, and otherwise whether
+// Whether a cross-chain send since 24 h before the transfer names it as its refund, and otherwise whether
 // one could still be giving it back, as Pending, RefundNeeded, or Refunded with no hash. The install that sent
 // it never polls a Refunded order again (poll_in_flight_sends, 0.32.0), so only another install's sync can
 // bring that hash, and here the hold only delays the notice.
@@ -7423,9 +7423,10 @@ async function crossChainSendsAbout(
 ): Promise<CrossChainSends | null> {
   const keys = refundKeysOf(received)
   const fromTimestamp = BigInt(Math.max(0, Number(received.timestamp) - CROSS_CHAIN_LOOKBACK_SEC))
-  // A send started after the transfer cannot be giving it back. The bound is exclusive (list_payments in
-  // persist/sqlite.rs, 0.32.0), so a send of the transfer's own second is still read.
-  const toTimestamp = BigInt(received.timestamp) + 1n
+  // No upper bound, since the two stamps come from two clocks. A token send carries the sending phone's own
+  // (client_created_timestamp in utils/token.rs, 0.32.0) and its refund the provider's, so on a phone whose
+  // clock runs ahead the send reads as later than its own refund. The price is that a cross-chain send
+  // started after the transfer holds it too, while open, for at most the 11 min above.
   let open = false
   for (let page = 0; page < CROSS_CHAIN_PAGES; page++) {
     if (!here()) {
@@ -7437,7 +7438,7 @@ async function crossChainSendsAbout(
       assetFilter: undefined,
       paymentDetailsFilter: undefined,
       fromTimestamp,
-      toTimestamp,
+      toTimestamp: undefined,
       offset: page * CROSS_CHAIN_PAGE,
       limit: CROSS_CHAIN_PAGE,
       sortAscending: undefined,

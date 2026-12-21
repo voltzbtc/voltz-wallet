@@ -149,13 +149,20 @@ it tells the open payment lists, since naming raises no event they hear. A namin
 own pass, still waits for the next event to reach an open History.
 
 The refund of a cross-chain send is a plain transfer the SDK never stamps, since it writes the refund's hash on
-the send alone, so the app reads the wallet's sends of the 24 hours up to the transfer, its own second included,
+the send alone, so the app reads the wallet's sends from 24 hours before the transfer on, with no upper bound,
 and announces nothing for a transfer whose id or token hash is a send's `refundTxHash` when a read finds it so.
 While a cross-chain send is open (Pending, RefundNeeded, or Refunded with no hash) a bare transfer is held for at
 most `CROSS_CHAIN_REFUND_NAMED_WITHIN_MS`, 11 minutes: an install that did not start the send reads it on the
 SDK's idle monitor every 10 minutes, and the minute over that is a margin. The price is that a send stuck Pending
 holds every bare payment from someone for 11 minutes, for up to 24 hours; an order the provider leaves Expired,
 Unfulfilled or awaiting approval keeps its send Pending.
+
+The read has no upper bound because the send and its refund are stamped by two clocks. A token send carries the
+sending phone's own time (`client_created_timestamp`, `utils/token.rs`) and its refund the provider's, so on a
+phone whose clock runs ahead a send can read as later than its own refund, and a bound at the transfer would drop
+it and announce the refund as received. The price is that a cross-chain send started after a payment from
+someone, while it is open, holds that payment too, until the send leaves its open states or for at most the
+11 minutes.
 
 Some cross-chain refunds still read as a payment in the notice:
 

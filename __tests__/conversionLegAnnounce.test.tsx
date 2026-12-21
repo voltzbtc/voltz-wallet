@@ -631,28 +631,64 @@ describe('a bare receive while a cross-chain send of this wallet is open', () =>
     })
   })
 
-  test('the list asked is the sends of the 24 h up to the transfer, its own second included', async () => {
+  test('the list asked is the sends from 24 h before the transfer on, with no upper bound', async () => {
     await arrive(CONVERSION_INFO_WAIT_MS)
     expect(sdk.listPayments).toHaveBeenCalledWith(
-      expect.objectContaining({
-        typeFilter: [PaymentType.Send],
-        fromTimestamp: AT - 86_400n,
-        toTimestamp: AT + 1n,
-        offset: 0,
-        limit: 100,
-      }),
+      expect.objectContaining({ typeFilter: [PaymentType.Send], fromTimestamp: AT - 86_400n, offset: 0, limit: 100 }),
     )
+    for (const [req] of sdk.listPayments.mock.calls) {
+      expect(req.toTimestamp).toBeUndefined()
+    }
   })
 
-  // A payment held by a conversion meanwhile, and a cross-chain send started 20 s after it arrived.
-  test('a send started after the transfer holds nothing once the AMM count ends', async () => {
-    const start = Date.now()
-    sdk.refundPendingConversions.mockImplementation(async () =>
-      Date.now() - start < 60_000 ? { refunded: 0, skipped: 1, failed: 0 } : { refunded: 0, skipped: 0, failed: 0 },
-    )
-    sends(ms => (ms >= 20_000 ? [{ ...send('later', PENDING), timestamp: AT + 20n }] : []))
-    const { updates } = await arrive(60_000 + REFUND_READ)
-    expect(updates).toMatchObject([{ id: ID, stage: 'received' }])
+  // A token send carries the sending phone's clock and its refund the provider's, so a phone running 5 min ahead
+  // stamps the send after its own refund.
+  describe('a send stamped after its own refund still names and holds it (X1)', () => {
+    const ahead = (status: number, refundTxHash?: string) => ({ ...send('s1', status, refundTxHash), timestamp: AT + 300n })
+
+    test('Refunded with this transfer, it is never announced', async () => {
+      sends(() => [ahead(REFUNDED, HASH)])
+      const { updates } = await arrive(ALL, tokenTransfer())
+      expect(updates).toEqual([])
+    })
+
+    test('still Pending, it holds the transfer', async () => {
+      sends(() => [ahead(PENDING)])
+      const { updates } = await arrive(WINDOW - 1, tokenTransfer())
+      expect(updates).toEqual([])
+    })
+  })
+
+  // The price of reading with no upper bound. A payment held by a conversion meanwhile, and a cross-chain send
+  // started 20 s after it arrived, which holds it while open.
+  describe('a send started after the transfer holds it while open', () => {
+    const later = (at: (ms: number) => number) => {
+      const start = Date.now()
+      sdk.refundPendingConversions.mockImplementation(async () =>
+        Date.now() - start < 60_000 ? { refunded: 0, skipped: 1, failed: 0 } : { refunded: 0, skipped: 0, failed: 0 },
+      )
+      sends(ms => (ms >= 20_000 ? [{ ...send('later', at(ms)), timestamp: AT + 20n }] : []))
+    }
+
+    test('and lets it through once, at the next round after the send completes', async () => {
+      later(ms => (ms >= 180_000 ? COMPLETED : PENDING))
+      const { updates } = await arrive(180_000)
+      expect(updates).toEqual([])
+      await jest.advanceTimersByTimeAsync(REFUND_READ)
+      expect(updates).toMatchObject([{ id: ID, stage: 'received' }])
+      await jest.advanceTimersByTimeAsync(ALL)
+      expect(updates).toHaveLength(1)
+    })
+
+    test('and lets it through once, at the end of the window, while it stays Pending', async () => {
+      later(() => PENDING)
+      const { updates } = await arrive(WINDOW - 1)
+      expect(updates).toEqual([])
+      await jest.advanceTimersByTimeAsync(1)
+      expect(updates).toMatchObject([{ id: ID, stage: 'received' }])
+      await jest.advanceTimersByTimeAsync(60_000)
+      expect(updates).toHaveLength(1)
+    })
   })
 
   describe('the send list is read to its end, and a read with no end says nothing (X5)', () => {
