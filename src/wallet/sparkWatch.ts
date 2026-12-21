@@ -170,7 +170,7 @@ export async function registerSparkWatch(deps: WatchDeps): Promise<boolean> {
     throw new Error('spark notices could not be worded')
   }
   const fields = { pubkey, reader, platform: deps.platform, token: deps.token, locale: deps.locale, ...text }
-  const timestamp = Math.floor((deps.now ?? Date.now)() / 1000)
+  const timestamp = await signedAfterForgets(pubkey, Math.floor((deps.now ?? Date.now)() / 1000))
   const signature = await deps.signer.sign(
     watchStatement(deps.domain, pubkey, reader, deps.platform, deps.token, deps.locale, text.titles, text.bodies, timestamp),
   )
@@ -187,6 +187,14 @@ export async function registerSparkWatch(deps: WatchDeps): Promise<boolean> {
     throw new Error(`spark watch registration failed with ${response.status}${code ? ` ${code}` : ''}`)
   }
   return true
+}
+
+// A forget removes every row signed at or before its own second, so a turn-on in the same second as a
+// turn-off whose forget is still queued signs one second after it. A queue that cannot be read sends no
+// forget, so none of it can remove this registration.
+async function signedAfterForgets(pubkey: string, now: number): Promise<number> {
+  const queued = await loadWatchForgets().catch((): WatchForget[] => [])
+  return queued.filter(entry => entry.pubkey === pubkey).reduce((at, entry) => Math.max(at, entry.timestamp + 1), now)
 }
 
 // --- Device records ------------------------------------------------------------------------------------

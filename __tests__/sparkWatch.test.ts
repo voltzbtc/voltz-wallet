@@ -254,6 +254,43 @@ describe('registering the watch', () => {
     holds.mockRestore()
   })
 
+  // A forget removes rows signed at or before its second, so a turn-on in that second would be removed by it.
+  describe('signed after a forget still queued', () => {
+    const signedAt = async (d: WatchDeps) => {
+      await registerSparkWatch(d)
+      const [, init] = jest.mocked(d.request!).mock.calls.at(-1) as [string, RequestInit]
+      return JSON.parse(String(init.body)).timestamp as number
+    }
+
+    test('the control: with none queued, the registration is signed now', async () => {
+      await expect(signedAt(deps({ now: () => 1_800_000_000_400 }))).resolves.toBe(1_800_000_000)
+    })
+
+    test('an off and an on in the same second sign the registration one second after the forget', async () => {
+      await turnSparkNoticeOff(signer, () => 1_800_000_000_100)
+      expect((await loadWatchForgets()).map(entry => entry.timestamp)).toEqual([1_800_000_000])
+      const d = deps({ now: () => 1_800_000_000_400 })
+      const at = await signedAt(d)
+      expect(at).toBe(1_800_000_001)
+      const body = JSON.parse(String((jest.mocked(d.request!).mock.calls[0][1] as RequestInit).body))
+      expect(signer.sign).toHaveBeenLastCalledWith(
+        watchStatement(DOMAIN, PUBKEY, READER, 'ios', 'fcm-token', 'en-US', body.titles, body.bodies, 1_800_000_001),
+      )
+    })
+
+    test('a forget of another wallet, or an older one, moves nothing', async () => {
+      const other = { pubkey: '03' + 'b2'.repeat(32), sign: signer.sign }
+      await turnSparkNoticeOff(other, () => 1_800_000_000_100)
+      await turnSparkNoticeOff(signer, () => 1_799_999_990_000)
+      await expect(signedAt(deps({ now: () => 1_800_000_000_400 }))).resolves.toBe(1_800_000_000)
+    })
+
+    test('a queue that cannot be read signs now, since it sends no forget', async () => {
+      keychain.set('com.voltz.wallet.sparkwatch.forget', 'not json')
+      await expect(signedAt(deps({ now: () => 1_800_000_000_400 }))).resolves.toBe(1_800_000_000)
+    })
+  })
+
   test('a build without a reader sends nothing', async () => {
     config.getSparkReaderPubkey.mockReturnValue(null)
     const d = deps()
