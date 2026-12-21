@@ -68,6 +68,10 @@ const sameQuote = (a: SparkDeposit, b: SparkDeposit): boolean =>
 const mayHaveBeenClaimed = (d: SparkDeposit): boolean =>
   d.claimable || d.refundable || refundNeedsHigherFee(d)
 
+// A deposit refused for dust waits on no one and has nothing to offer here, so on its own it keeps no
+// card up on Home: History sums it. Beside one that does, it is a line of its own.
+const keepsCardUp = (d: SparkDeposit): boolean => d.stage !== 'tooSmall'
+
 export function depositsRereadLimitMs(): number {
   return typeof SYNC_WAIT_MS === 'number' && SYNC_WAIT_MS > 0 ? SYNC_WAIT_MS : REREAD_LIMIT_FALLBACK_MS
 }
@@ -192,7 +196,9 @@ export function UnclaimedDepositsCard({
       .catch(() => {
         // A read that failed is not an empty list. The card stays, with its figure hidden until a read
         // answers, since the deposits may have been claimed meanwhile.
-        if (alive && seq === readSeq.current && held.current.some(mayHaveBeenClaimed)) {
+        // A list of small parts alone drew no card, so its failed refresh draws none either.
+        const vouchedFor = held.current.some(d => keepsCardUp(d) && mayHaveBeenClaimed(d))
+        if (alive && seq === readSeq.current && vouchedFor) {
           setFailure('unchecked')
         }
       })
@@ -209,12 +215,10 @@ export function UnclaimedDepositsCard({
   // The claim is refused above its ceiling, and the ceiling is the quote, so this is the floor.
   const leastSat = sum(quoted, d => d.amountSat) - feeSat
   const arrivingSat = sum(deposits.filter(d => d.stage === 'arriving' && !d.claimable), d => d.amountSat)
-  // Each line names its figure, since the card can hold deposits in different stages at once. A quote at
-  // or above the amount leaves nothing to receive, which is too small at today's fees as well.
-  const smallSat = sum(
-    deposits.filter(d => d.stage === 'tooSmall' || (d.claimable && !payable.includes(d))),
-    d => d.amountSat,
-  )
+  // Each line names its figure, since the card can hold deposits in different stages at once. The small
+  // parts are never in the arriving figure: the SDK refused them, and nothing says they will come in.
+  const small = deposits.filter(d => d.stage === 'tooSmall')
+  const smallSat = sum(small, d => d.amountSat)
   const stuckSat = sum(deposits.filter(d => d.stage === 'stuck'), d => d.amountSat)
   const returning = deposits.some(d => d.stage === 'returning' && !refundNeedsHigherFee(d))
   const stalled = deposits.some(refundNeedsHigherFee)
@@ -225,13 +229,14 @@ export function UnclaimedDepositsCard({
   const unchecked = failure === 'unchecked'
   // The detail lists what the latest read answered. A read that could not check, or one that lists
   // nothing, closes it and forgets it, so a later read never opens it with nobody tapping.
-  const canOpen = !unchecked && deposits.length > 0
+  const listedUp = deposits.some(keepsCardUp)
+  const canOpen = !unchecked && listedUp
   useEffect(() => {
     if (!canOpen) {
       setDetailOpen(false)
     }
   }, [canOpen])
-  const cardUp = deposits.length > 0 || unchecked
+  const cardUp = listedUp || unchecked
   // Called before the card can leave, and only for a line it draws.
   const failureKey =
     failure === 'unchecked'
@@ -496,7 +501,7 @@ export function UnclaimedDepositsCard({
             ]
           : []),
         ...(arrivingSat > 0 ? [t('deposits.arrivingAmount', { amount: show(arrivingSat) })] : []),
-        ...(smallSat > 0 ? [t('deposits.tooSmall', { amount: show(smallSat) })] : []),
+        ...(smallSat > 0 ? [t('deposits.smallHome', { amount: show(smallSat), count: small.length })] : []),
         ...(stuckSat > 0 ? [t('deposits.retrying', { amount: show(stuckSat) })] : []),
         ...(returning ? [t('deposits.returning')] : []),
         ...(stalled ? [t('deposits.refundStalled')] : []),

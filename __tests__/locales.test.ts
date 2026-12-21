@@ -636,6 +636,30 @@ test.each(codes)('%s words pending funds without claiming', code => {
   }
 })
 
+// A deposit refused for dust is claimed again on every sync and may come in if fees fall, or never, so
+// no line about it promises either, and the advised minimum on Receive is an estimate that names no
+// amount as sure to arrive.
+const SMALL_FUNDS_KEY = /^deposits\.(smallTitle|smallBody_\w+|smallBodyOne|tooSmallRow|smallHome_\w+)$|^receive\.onchainMinimum$/
+
+test.each(codes)('%s words funds too small to come in without a promise either way', code => {
+  const words = RECOVERY_WORDS[language(code)]
+  expect(words).toBeDefined()
+  const lines = Object.entries(load(code)).filter(([key]) => SMALL_FUNDS_KEY.test(key))
+  expect(lines.length).toBeGreaterThanOrEqual(6)
+  for (const [key, value] of lines) {
+    const lower = value.toLowerCase()
+    expect([key, words.filter(word => lower.includes(word))]).toEqual([key, []])
+  }
+  expect(load(code)['deposits.tooSmall']).toBeUndefined()
+})
+
+test.each([
+  ['en-US', /network|will arrive|lost|worth/i],
+  ['pt-BR', /rede|vai chegar|perdid|vale/i],
+])('%s names the advised minimum as advice, not the network\'s floor', (code, claim) => {
+  expect(load(code)['receive.onchainMinimum']).not.toMatch(claim)
+})
+
 // A live exit spends what sits at its fee address, child after child, so a line that sends the person
 // to open that address elsewhere belongs to the screen of a finished exit alone.
 test('only the end of an exit tells where the fee address opens', () => {
