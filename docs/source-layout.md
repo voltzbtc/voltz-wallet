@@ -22,6 +22,9 @@ src/
     convertOutcome.ts   whether a Convert that threw was refused before its deposit, or may have left
     conversionNotes.ts      what the SDK quoted for a Convert, read only where it gives nothing else
     paymentNotes.ts     the note a person writes on a payment, one file per wallet, on the device only
+    contactRecords.ts   a contact's Spark address, the favourites and the list's sort, one file per wallet, its only writer
+    contactBook.ts      the contact list's search, name and recent orders, and the index letters per language
+    favourites.ts       Send's favourites row: the tiles in the kept order, and the list a reorder or a removal writes
     onchainAddresses.ts the on-chain addresses handed out, one file per wallet, its only writer, and whether the next is new
     depositMinimum.ts   the smallest on-chain payment Receive advises, an estimate from the fee rate, pure
     historyCsv.ts       the history export as Koinly's Universal CSV, pure, from the rows the export read

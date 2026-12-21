@@ -240,8 +240,11 @@ export function AllowanceDetailScreen(): React.JSX.Element {
     })
   }
 
+  // The store keeps a name trimmed and an empty one as none, so the field is compared as it would be kept.
+  const renameChanged = renaming !== null && renaming.trim() !== (name ?? '')
+
   const saveName = () => {
-    if (renaming === null) {
+    if (renaming === null || !renameChanged) {
       return
     }
     if (walletId === null) {
@@ -377,7 +380,8 @@ export function AllowanceDetailScreen(): React.JSX.Element {
             maxLength={40}
           />
           {renameFailed && <ErrorBox message={t('allowance.detail.renameFailed')} />}
-          <GradientButton label={t('allowance.detail.save')} onPress={saveName} />
+          {/* Concealed rather than unmounted while nothing changed, so the sheet keeps one height. */}
+          <GradientButton label={t('allowance.detail.save')} onPress={saveName} disabled={!renameChanged} />
         </View>
       </Sheet>
     </Screen>

@@ -32,6 +32,7 @@ import { forgetPurchaseAsk } from './recover'
 import { forgetWalletLines } from './releasedLines'
 import { forgetConversionNotes } from './conversionNotes'
 import { forgetAllPaymentNotes, forgetPaymentNotes, forgetUnlistedPaymentNotes } from './paymentNotes'
+import { forgetAllContactRecords, forgetContactRecords } from './contactRecords'
 import { forgetLnAddress } from './lnAddressMemory'
 import { forgetDollarInviteSeen, forgetDollarMode } from './settings'
 import { clearDomainFor } from './lnurlDomainPref'
@@ -548,6 +549,9 @@ export async function removeWallet(id: string, fingerprint: string): Promise<voi
   await forgetPaymentNotes(id).catch((err: unknown) => {
     console.warn(`payment notes not cleared on removal: ${(err as Error)?.message ?? String(err)}`)
   })
+  await forgetContactRecords(id).catch((err: unknown) => {
+    console.warn(`contact records not cleared on removal: ${(err as Error)?.message ?? String(err)}`)
+  })
   // After the entry is gone, so a forget that failed here or on an earlier removal is tried again.
   await forgetUnlistedPaymentNotes(async () => (await loadAllWallets()).wallets.map(wallet => wallet.id)).catch(
     (err: unknown) => {
@@ -711,6 +715,9 @@ async function eraseEverything(): Promise<void> {
   // reached only by clearing the folder.
   await forgetAllPaymentNotes().catch((err: unknown) => {
     console.warn(`payment notes not cleared on erase: ${(err as Error)?.message ?? String(err)}`)
+  })
+  await forgetAllContactRecords().catch((err: unknown) => {
+    console.warn(`contact records not cleared on erase: ${(err as Error)?.message ?? String(err)}`)
   })
   await sparkEraseLocalData().catch((err: unknown) => {
     console.warn(`SDK folder not erased: ${(err as Error)?.message ?? String(err)}`)

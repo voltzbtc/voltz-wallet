@@ -6121,6 +6121,47 @@ export async function sparkDeleteContact(id: string): Promise<void> {
   await requireSdk().deleteContact(id)
 }
 
+export type SparkAddressRead = { status: 'ok'; address: string } | { status: 'wrong' } | { status: 'unread' }
+
+// Only text of a bare Spark address's shape reaches `parse`, so the parse is the SDK's offline bech32m
+// decode and never a server: an invoice, a lightning address, a URI or a Bitcoin address is refused
+// before it, with no network to be down.
+const SPARK_ADDRESS_TEXT = /^spark[a-z]*1[02-9ac-hj-np-z]+$/i
+
+/**
+ * What a contact's Spark address field holds: a mainnet Spark address, as the SDK reads it, or not one.
+ * A Spark invoice, another network's address and anything else is `wrong`. `unread` is a wallet not
+ * connected yet, which says nothing about the text.
+ */
+export async function sparkReadSparkAddress(text: string): Promise<SparkAddressRead> {
+  const input = text.trim()
+  if (!SPARK_ADDRESS_TEXT.test(input)) {
+    return { status: 'wrong' }
+  }
+  let sdk: BreezSdkInterface
+  try {
+    sdk = requireSdk()
+  } catch {
+    return { status: 'unread' }
+  }
+  let parsed: InputType
+  try {
+    parsed = await sdk.parse(input)
+  } catch {
+    return { status: 'wrong' }
+  }
+  if (parsed.tag !== 'SparkAddress') {
+    return { status: 'wrong' }
+  }
+  const details = (parsed.inner as readonly [SparkAddressDetails])[0]
+  // Bech32m is one case, so the kept form is lower case whatever case was pasted.
+  const address = details.address.toLowerCase()
+  if (details.network !== BitcoinNetwork.Bitcoin || address !== input.toLowerCase()) {
+    return { status: 'wrong' }
+  }
+  return { status: 'ok', address }
+}
+
 // A webhook the Spark provider holds for the wallet, which it POSTs the wallet's payment events to,
 // signed with the secret it was registered with (guide/webhooks.html). `events` are the binding's tags,
 // and an event this binding does not know reads as `Unknown:<name>`.

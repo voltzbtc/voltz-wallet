@@ -232,6 +232,35 @@ describe('the editor', () => {
     expect(await readNote('w_a', PAY.id)).toBeNull()
   })
 
+  // Save is there only while the note differs from the one kept, compared as it would be kept (I6).
+  test('offers Save only for a note other than the one kept, and hides it when put back', async () => {
+    await setNote('w_a', PAY.id, 'Old')
+    const tree = await render(PAY)
+    await press(noteRow(tree)!.props.onPress)
+    const saveOffered = () => !button(tree, 'Save').props.disabled
+    expect(saveOffered()).toBe(false)
+    await type(tree, 'Older')
+    expect(saveOffered()).toBe(true)
+    await type(tree, ' Old ')
+    expect(saveOffered()).toBe(false)
+    // A press that reaches it anyway writes nothing.
+    jest.spyOn(RNFS, 'writeFile')
+    await press(button(tree, 'Save').props.onPress)
+    expect(RNFS.writeFile).not.toHaveBeenCalled()
+    expect(tree.root.findAllByType(Field)).toHaveLength(1)
+  })
+
+  test('a payment with no note offers Save once something is typed, and not for spaces alone', async () => {
+    const tree = await render(PAY)
+    await press(noteRow(tree)!.props.onPress)
+    const saveOffered = () => !button(tree, 'Save').props.disabled
+    expect(saveOffered()).toBe(false)
+    await type(tree, '   ')
+    expect(saveOffered()).toBe(false)
+    await type(tree, 'Rent')
+    expect(saveOffered()).toBe(true)
+  })
+
   // With the keyboard up and the largest text the field and the two buttons pass the room left.
   test('scrolls whole, with both buttons inside', async () => {
     const tree = await render(PAY)

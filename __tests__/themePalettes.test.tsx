@@ -265,7 +265,11 @@ describe('a wallet avatar', () => {
   it('draws a chosen swatch check and a contact initial in the colour for their disc', () => {
     const editor = readFileSync(join(__dirname, '..', 'src', 'screens', 'EditWalletScreen.tsx'), 'utf8')
     expect(editor).toMatch(/<TabIcon name="check" color=\{colors\.onWalletColor\}/)
-    const contacts = readFileSync(join(__dirname, '..', 'src', 'screens', 'ContactsScreen.tsx'), 'utf8')
-    expect(contacts).toMatch(/<WalletAvatar color=\{colors\.surfaceRaised\} ink=\{colors\.text\}/)
+    // A contact's disc is drawn by ContactAvatar, for the list, the hold sheet and the editor alike.
+    const contacts = readFileSync(join(__dirname, '..', 'src', 'components', 'ContactAvatar.tsx'), 'utf8')
+    // Read as the element's attributes, so a line break between them does not matter.
+    const disc = contacts.match(/<WalletAvatar\b[^>]*>/)?.[0] ?? ''
+    expect(disc).toMatch(/\scolor=\{colors\.surfaceRaised\}(?=[\s/>])/)
+    expect(disc).toMatch(/\sink=\{colors\.text\}(?=[\s/>])/)
   })
 })

@@ -47,6 +47,7 @@ import { AuthorizeWalletScreen } from '../screens/AuthorizeWalletScreen'
 import { DomainAccessRequestScreen } from '../screens/DomainAccessRequestScreen'
 import { LnAddressScreen } from '../screens/LnAddressScreen'
 import { ContactsScreen } from '../screens/ContactsScreen'
+import { ContactEditScreen, contactEditTitleKey } from '../screens/ContactEditScreen'
 import { MerchantIntroScreen } from '../screens/MerchantIntroScreen'
 import { AllowancesScreen } from '../screens/AllowancesScreen'
 import { AllowanceDetailScreen } from '../screens/AllowanceDetailScreen'
@@ -68,6 +69,7 @@ import { EditWalletScreen } from '../screens/EditWalletScreen'
 import { DeleteDataScreen } from '../screens/DeleteDataScreen'
 import { AdjustWalletPhotoScreen } from '../screens/AdjustWalletPhotoScreen'
 import type { PhotoCrop } from '../wallet/photoCrop'
+import type { SparkContact } from '../wallet/spark'
 import { WalletsScreen } from '../screens/WalletsScreen'
 import { AddWalletScreen } from '../screens/AddWalletScreen'
 import { PinScreen } from '../screens/PinScreen'
@@ -98,7 +100,7 @@ export type RootStackParamList = {
   Receive: { assetId?: string } | undefined
   // `picked` tells a second choice of one address from no choice at all, the screen being the same
   // one each time.
-  Send: { destination?: string; contactName?: string; assetId?: string; picked?: number } | undefined
+  Send: { destination?: string; contactName?: string; contactId?: string; assetId?: string; picked?: number } | undefined
   Redeem: { destination?: string } | undefined
   // A site's sign-in request (LUD-04), as scanned, pasted or opened.
   Login: { destination?: string } | undefined
@@ -116,6 +118,8 @@ export type RootStackParamList = {
   // `choose` opens the sheet that picks a name, for a screen that sends the owner here to choose one.
   LnAddress: { choose?: boolean } | undefined
   Contacts: { pick?: boolean } | undefined
+  // The contact to edit, as the list read it; none adds one. `photo` is what the adjust step returns.
+  ContactEdit: { contact?: SparkContact; photo?: { uri: string; crop: PhotoCrop } } | undefined
   Explorers: undefined
   MerchantIntro: undefined
   Allowances: undefined
@@ -149,8 +153,9 @@ export type RootStackParamList = {
   DecoyTurnOff: undefined
   // `photo` is a photo the adjust step returns, with the square of it the avatar shows.
   EditWallet: { photo?: { uri: string; crop: PhotoCrop } } | undefined
-  // The picker's copy, with the size it reported for it.
-  AdjustWalletPhoto: { uri: string; width: number; height: number }
+  // The picker's copy, with the size it reported for it. `returnTo` is the screen that opened it, the
+  // wallet's by default.
+  AdjustWalletPhoto: { uri: string; width: number; height: number; returnTo?: 'EditWallet' | 'ContactEdit' }
   // `thenRemove` names the wallet to remove once Voltz holds the deletion request for it.
   DeleteData: { thenRemove?: string } | undefined
   Wallets: undefined
@@ -548,6 +553,11 @@ export function RootNavigator(): React.JSX.Element {
           name="Contacts"
           component={ContactsScreen}
           options={{ ...pushedScreenOptions, title: t('contacts.title') }}
+        />
+        <Stack.Screen
+          name="ContactEdit"
+          component={ContactEditScreen}
+          options={({ route }) => ({ ...pushedScreenOptions, title: t(contactEditTitleKey(route.params)) })}
         />
         {/* The title is the screen's own, above what the mode does. */}
         <Stack.Screen

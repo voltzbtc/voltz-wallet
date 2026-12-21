@@ -1,6 +1,7 @@
 import React from 'react'
 import { I18nManager, Modal, TextInput } from 'react-native'
 import ReactTestRenderer from 'react-test-renderer'
+import { GradientButton } from '../src/components/GradientButton'
 import RNFS from 'react-native-fs'
 // Rendering in isolation bypasses App.tsx, so i18n must be initialized or t() returns raw keys.
 import i18n from '../src/i18n'
@@ -708,4 +709,25 @@ test('a rename is kept on the device and names the screen', async () => {
   expect(read.kind === 'present' && read.record.names.get('allowance-1')).toBe('Gym')
   expect(texts(tree)[0]).toBe('Gym')
   expect(tree.root.findByType(ScreenTitle).props.identifier).toBe(false)
+})
+
+// Save is there only while the name differs from the one kept, compared as the store keeps it (I6).
+test('the rename sheet offers Save only for a name other than the one kept, and hides it when put back', async () => {
+  await setAllowanceName('wallet-a', 'allowance-1', 'Gym')
+  const tree = render()
+  await settle()
+  ReactTestRenderer.act(() => pressText(tree, 'Rename'))
+  const saveOffered = () =>
+    !tree.root.findAllByType(GradientButton).find(node => node.props.label === 'Save')!.props.disabled
+  expect(saveOffered()).toBe(false)
+  ReactTestRenderer.act(() => tree.root.findAllByType(TextInput)[0].props.onChangeText('Gym 2'))
+  expect(saveOffered()).toBe(true)
+  ReactTestRenderer.act(() => tree.root.findAllByType(TextInput)[0].props.onChangeText(' Gym '))
+  expect(saveOffered()).toBe(false)
+  // A press that reaches it anyway keeps the sheet and writes nothing.
+  const writes = jest.spyOn(RNFS, 'writeFile')
+  ReactTestRenderer.act(() => pressText(tree, 'Save'))
+  await settle()
+  expect(writes).not.toHaveBeenCalled()
+  expect(tree.root.findAllByType(TextInput)).toHaveLength(1)
 })

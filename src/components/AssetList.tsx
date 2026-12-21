@@ -16,8 +16,9 @@ import { AssetIcon } from './AssetIcon'
 import { NAME_LINES, assetRowHeight } from './assetRowHeight'
 import { TabIcon } from './TabIcon'
 import { formatRowAmount, type AssetRow } from '../wallet/assets'
-import { alpha, font, layer, motion, radius, space, stroke } from '../theme'
+import { font, motion, radius, space, stroke } from '../theme'
 import { motionFor, useReduceMotion } from '../hooks/useReduceMotion'
+import { useReorderDrag, type Positions } from '../hooks/useReorderDrag'
 import { Touch } from './Touch'
 import { Figure } from './Amount'
 import { Txt } from './Txt'
@@ -31,8 +32,6 @@ const REMOVE_SLOT = 34
 // Settles quicker and shorter than the reanimated default. Its animations opt out of Reanimated's own
 // reduce-motion rule, which reads the setting once at launch; useReduceMotion decides what moves.
 const SPRING = { mass: 0.7, damping: 20, stiffness: 300, reduceMotion: ReduceMotion.Never }
-
-type Positions = Record<string, number>
 
 // One tree serves both modes, so entering edit cross-fades the row's parts instead of remounting.
 type Props = {
@@ -162,42 +161,18 @@ function RowItem({
   const colors = useColors()
   const { t } = useTranslation()
   const id = asset.assetId
-  const dragY = useSharedValue(0)
-  const startIndex = useSharedValue(0)
-
-  const pan = Gesture.Pan()
-    .enabled(editing)
-    .onStart(() => {
-      activeId.value = id
-      startIndex.value = positions.value[id]
-      dragY.value = startIndex.value * rowHeight
-    })
-    .onUpdate(event => {
-      dragY.value = startIndex.value * rowHeight + event.translationY
-      const target = Math.min(Math.max(Math.round(dragY.value / rowHeight), 0), count - 1)
-      const current = positions.value[id]
-      if (target !== current) {
-        const next: Positions = {}
-        for (const key in positions.value) {
-          next[key] = positions.value[key] === target ? current : positions.value[key]
-        }
-        next[id] = target
-        positions.value = next
-      }
-    })
-    .onEnd(() => {
-      dragY.value = withSpring(positions.value[id] * rowHeight, SPRING)
-      activeId.value = null
-      const order: string[] = []
-      for (let i = 0; i < count; i++) {
-        for (const key in positions.value) {
-          if (positions.value[key] === i) {
-            order.push(key)
-          }
-        }
-      }
-      runOnJS(onReorder)(order)
-    })
+  const { pan, slotStyle } = useReorderDrag({
+    id,
+    count,
+    step: rowHeight,
+    axis: 'y',
+    enabled: editing,
+    positions,
+    activeId,
+    spring: SPRING,
+    reduced,
+    onReorder,
+  })
 
   const longPress = Gesture.LongPress()
     .enabled(!editing)
@@ -211,22 +186,6 @@ function RowItem({
     .onStart(() => runOnJS(onOpen)(asset))
 
   const gesture = editing ? pan : Gesture.Exclusive(longPress, tap)
-
-  const slotStyle = useAnimatedStyle(() => {
-    const idx = positions.value[id]
-    const isActive = activeId.value === id
-    const someone = activeId.value !== null
-    return {
-      // Static when idle, so rows do not jitter on mount, and springs only during a drag.
-      top: isActive
-        ? dragY.value
-        : someone && !reduced
-        ? withSpring(idx * rowHeight, SPRING)
-        : idx * rowHeight,
-      zIndex: isActive ? layer.lifted : 0,
-      opacity: someone && !isActive ? alpha.receded : 1,
-    }
-  })
 
   // A line of its own rather than the row's edge, since whichever row is on top after a drag has none.
   const dividerStyle = useAnimatedStyle(() => ({ opacity: positions.value[id] > 0 ? 1 : 0 }))

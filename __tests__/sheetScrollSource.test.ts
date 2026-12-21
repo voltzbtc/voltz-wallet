@@ -24,7 +24,7 @@ const OWN_SCROLL = [
   'src/components/WalletPickerSheet.tsx',
   // The question and the receipt take turns, each opening at its top.
   'src/components/WithdrawalSection.tsx',
-  // A question stands in the form's place.
+  // A question stands in the hold's rows.
   'src/screens/ContactsScreen.tsx',
 ].sort()
 
