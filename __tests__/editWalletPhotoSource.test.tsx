@@ -9,6 +9,7 @@ import { ErrorBox } from '../src/components/ErrorBox'
 import { GradientButton } from '../src/components/GradientButton'
 import { loadWalletMeta, saveWalletMeta } from '../src/wallet/walletMeta'
 import { discardPickedImage, persistWalletImage, pickWalletImage, takeWalletPhoto } from '../src/wallet/walletImage'
+import { pastSaveGuard } from './support/saveGuard'
 
 // Tapping the avatar asks where the photo comes from, in the app's own sheet. What the sheet picks opens
 // only once the sheet has left, and nothing on screen changes until a photo comes back adjusted.
@@ -313,8 +314,10 @@ describe('back from the adjust step', () => {
     expect(mockSetParams).toHaveBeenCalledWith({ photo: undefined })
     expect(saveShown()).toBe(true)
     const save = tree.root.findAllByType(GradientButton).find(b => b.props.label === i18n.t('editWallet.save'))!
-    await ReactTestRenderer.act(async () => save.props.onPress())
-    await settle()
+    await pastSaveGuard(async () => {
+      await ReactTestRenderer.act(async () => save.props.onPress())
+      await settle()
+    })
     expect(persistWalletImage).toHaveBeenCalledWith('aaaa1111', PICKED)
     expect(saveWalletMeta).toHaveBeenCalledWith('aaaa1111', {
       name: 'Daily',
