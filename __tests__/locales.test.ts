@@ -940,3 +940,16 @@ test('every locale names Flashnet as the holder during a conversion', () => {
     expect([code, load(code)['stable.custody'].includes('Flashnet')]).toEqual([code, true])
   }
 })
+
+// At SDK 0.32.0 an order can end Failed or Expired with nothing returned (RefundNeeded), so the line
+// names who holds the amount and promises neither a delivery nor a return.
+test('the custody line promises no return of a conversion', () => {
+  expect(load('en-US')['stable.custody']).toBe(
+    'Your keys stay on this device. Conversions are signed here, and Voltz neither holds nor moves your ' +
+      'funds. While a conversion runs, Flashnet holds that amount.',
+  )
+  expect(load('pt-BR')['stable.custody']).toBe(
+    'As chaves continuam neste aparelho. As conversões são assinadas aqui e a Voltz não guarda nem ' +
+      'movimenta seus fundos. Enquanto uma conversão acontece, esse valor fica com a Flashnet.',
+  )
+})

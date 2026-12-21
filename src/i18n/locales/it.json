@@ -958,7 +958,7 @@
     "unreadable": "Impossibile leggere questo codice di accesso."
   },
   "stable": {
-    "custody": "Le tue chiavi restano su questo dispositivo. Le conversioni vengono firmate qui e Voltz non custodisce né sposta i tuoi fondi. Mentre una conversione è in corso, Flashnet trattiene quell'importo finché non lo consegna o lo restituisce.",
+    "custody": "Le tue chiavi restano su questo dispositivo. Le conversioni vengono firmate qui e Voltz non custodisce né sposta i tuoi fondi. Mentre una conversione è in corso, Flashnet trattiene quell'importo.",
     "failed": "Impossibile aggiornare in questo momento.",
     "how": "Come funziona",
     "howBody": "Quello che ricevi diventa {{ticker}} da solo appena il saldo in sat supera un minimo; sotto quella soglia resta in bitcoin finché non si accumula. Quando paghi, l'app prima riconverte, il che può richiedere fino a un minuto, senza che tu debba fare nulla.",

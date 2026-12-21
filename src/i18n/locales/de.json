@@ -939,7 +939,7 @@
     "unreadable": "Dieser Anmeldecode konnte nicht gelesen werden."
   },
   "stable": {
-    "custody": "Deine Schlüssel bleiben auf diesem Gerät. Umwandlungen werden hier signiert, und Voltz verwahrt dein Guthaben nicht und bewegt es auch nicht. Während eine Umwandlung läuft, hält Flashnet diesen Betrag, bis es ihn ausliefert oder zurückgibt.",
+    "custody": "Deine Schlüssel bleiben auf diesem Gerät. Umwandlungen werden hier signiert, und Voltz verwahrt dein Guthaben nicht und bewegt es auch nicht. Während eine Umwandlung läuft, hält Flashnet diesen Betrag.",
     "failed": "Aktualisierung derzeit nicht möglich.",
     "how": "So funktioniert es",
     "howBody": "Was du empfängst, wird automatisch zu {{ticker}}, sobald dein Sat-Guthaben einen Mindestbetrag übersteigt; darunter bleibt es als Bitcoin liegen, bis genug zusammenkommt. Beim Bezahlen wandelt die App zuerst zurück, was bis zu einer Minute dauern kann, ohne dass du etwas tun musst.",

@@ -958,7 +958,7 @@
     "unreadable": "Impossible de lire ce code de connexion."
   },
   "stable": {
-    "custody": "Vos clés restent sur cet appareil. Les conversions sont signées ici, et Voltz ne détient ni ne déplace vos fonds. Pendant une conversion, Flashnet détient ce montant jusqu'à le livrer ou le rendre.",
+    "custody": "Vos clés restent sur cet appareil. Les conversions sont signées ici, et Voltz ne détient ni ne déplace vos fonds. Pendant une conversion, Flashnet détient ce montant.",
     "failed": "Impossible d'actualiser pour le moment.",
     "how": "Comment ça marche",
     "howBody": "Ce que vous recevez devient du {{ticker}} tout seul dès que votre solde en sats dépasse un minimum ; en dessous, il reste en bitcoin le temps de s'accumuler. Au moment de payer, l'app reconvertit d'abord, ce qui peut prendre jusqu'à une minute, sans rien à faire.",

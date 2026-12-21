@@ -946,7 +946,7 @@
     "deviceOnly": "This setting is only for this device. If another device with the same wallet has it on, that device keeps converting.",
     "how": "How it works",
     "howBody": "What you receive turns into {{ticker}} on its own once your sat balance passes a minimum; below that it stays in bitcoin until it adds up. When you pay, the app converts back first, which can take up to a minute, with nothing for you to do.",
-    "custody": "Your keys stay on this device. Conversions are signed here, and Voltz neither holds nor moves your funds. While a conversion runs, Flashnet holds that amount until it delivers or returns it.",
+    "custody": "Your keys stay on this device. Conversions are signed here, and Voltz neither holds nor moves your funds. While a conversion runs, Flashnet holds that amount.",
     "rewardsTitle": "{{ticker}} rewards",
     "rewardsToday": "Today's estimate",
     "rewardsBalance": "Balance counted",

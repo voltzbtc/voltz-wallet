@@ -965,7 +965,7 @@
     "deviceOnly": "Esta opção vale só para este aparelho. Se estiver ligada noutro aparelho com a mesma carteira, esse aparelho continua a converter.",
     "how": "Como funciona",
     "howBody": "O que recebe passa a {{ticker}} sozinho assim que o seu saldo em sats ultrapassa um mínimo; abaixo disso fica em bitcoin até juntar. Quando paga, a app converte de volta primeiro, o que pode demorar até um minuto, sem ter de fazer nada.",
-    "custody": "As chaves continuam neste aparelho. As conversões são assinadas aqui e a Voltz não guarda nem movimenta os seus fundos. Enquanto uma conversão decorre, a Flashnet retém esse valor até o entregar ou devolver.",
+    "custody": "As chaves continuam neste aparelho. As conversões são assinadas aqui e a Voltz não guarda nem movimenta os seus fundos. Enquanto uma conversão decorre, esse valor fica com a Flashnet.",
     "rewardsTitle": "Recompensas do {{ticker}}",
     "rewardsToday": "Estimativa de hoje",
     "rewardsBalance": "Saldo considerado",
