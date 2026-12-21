@@ -486,7 +486,7 @@ describe('no choice of rail on the first level', () => {
   })
 })
 
-test('the Bitcoin tab with no amount carries the on-chain address alone (no one-time Lightning, no Spark)', async () => {
+test('the Bitcoin tab with no amount carries the on-chain address + Spark leg (no one-time Lightning)', async () => {
   const tree = await render()
   jest.mocked(sparkReceive).mockClear()
   jest
@@ -500,16 +500,15 @@ test('the Bitcoin tab with no amount carries the on-chain address alone (no one-
   await openRail(tree, i18n.t('receive.optionBitcoin'))
 
   // No bolt11 here, since it is one-time and expiring and the SDK cannot mint a reusable BOLT12 offer.
-  // No Spark address either, since it never changes and this address rotates after each use.
   expect(sparkReceive).toHaveBeenCalledWith('onchain')
-  expect(sparkReceive).not.toHaveBeenCalledWith('spark')
+  expect(sparkReceive).toHaveBeenCalledWith('spark')
   expect(sparkReceive).not.toHaveBeenCalledWith('lightning', undefined)
   // The address is shown chunked, so the real encoded URI has to be read off the QR.
   const encoded = tree.root.findAllByType(QRCode)[0].props.value as string
-  expect(encoded).toBe('bitcoin:bc1qaddr')
+  expect(encoded).toBe('bitcoin:bc1qaddr?spark=sp1sparkaddr')
 })
 
-// A paste field takes an address, so what is copied and shared is the address without its scheme.
+// A paste field takes an address, and a Spark address riding in a copied URI is a rail nobody asked for.
 describe('what leaves the on-chain rail with no amount', () => {
   const onchainAnswers = async (method: string) =>
     method === 'onchain'
@@ -524,7 +523,7 @@ describe('what leaves the on-chain rail with no amount', () => {
     await pressAction(tree, i18n.t('receive.copy'))
 
     expect(Clipboard.setString).toHaveBeenLastCalledWith('bc1qaddr')
-    expect(tree.root.findAllByType(QRCode)[0].props.value).toBe('bitcoin:bc1qaddr')
+    expect(tree.root.findAllByType(QRCode)[0].props.value).toBe('bitcoin:bc1qaddr?spark=sp1sparkaddr')
     expect(texts(tree).join('')).not.toContain('sp1sparkaddr')
   })
 
@@ -667,7 +666,7 @@ describe('a deposit seen while the on-chain code is in use', () => {
   })
 })
 
-test('the Bitcoin tab with an amount builds a unified BIP21 of the address and the invoice', async () => {
+test('the Bitcoin tab with an amount builds a unified BIP21 folding all three rails', async () => {
   const tree = await render()
   await openRail(tree, i18n.t('receive.optionBitcoin'))
   jest
@@ -684,11 +683,11 @@ test('the Bitcoin tab with an amount builds a unified BIP21 of the address and t
 
   expect(sparkReceive).toHaveBeenCalledWith('onchain')
   expect(sparkReceive).toHaveBeenCalledWith('lightning', 5000)
-  expect(sparkReceive).not.toHaveBeenCalledWith('spark')
-  expect(tree.root.findAllByType(QRCode)[0].props.value).toBe('bitcoin:bc1qaddr?amount=0.00005&lightning=lnbc1inv')
+  expect(sparkReceive).toHaveBeenCalledWith('spark')
   const shown = texts(tree).join('')
+  expect(shown).toContain('bitcoin:bc1qaddr')
   expect(shown).toContain('lightning=lnbc1inv')
-  expect(shown).not.toContain('spark=')
+  expect(shown).toContain('spark=sp1sparkaddr')
 })
 
 test('does not show a destination when generation fails', async () => {
@@ -1047,27 +1046,36 @@ describe('the notice on the fixed Spark address', () => {
     expect(texts(tree)).not.toContain(notice())
   })
 
-  // Every rail answers, the Spark one included, so a code that asked for the Spark address would carry it.
-  const legs = async (method: string) => ({
-    destination: method === 'onchain' ? 'bc1qaddr' : method === 'lightning' ? 'lnbc1inv' : 'spark1fixed',
+  // The Bitcoin code folds the Spark address in as spark=, with and without an amount.
+  const bitcoinLegs = (spark: string) => async (method: string) => ({
+    destination: method === 'onchain' ? 'bc1qaddr' : method === 'lightning' ? 'lnbc1inv' : spark,
     feeSat: 0,
   })
   const qr = (tree: ReactTestRenderer.ReactTestRenderer) => tree.root.findAllByType(QRCode)[0].props.value as string
 
-  // The notice follows the code drawn, so of the three options only Spark's carries it.
-  it('shows on the Spark option and on neither the Lightning nor the Bitcoin one', async () => {
-    jest.mocked(sparkReceive).mockImplementation(legs)
+  it('shows on the Bitcoin code, whose QR carries the Spark address, with and without an amount', async () => {
+    jest.mocked(sparkReceive).mockImplementation(bitcoinLegs('spark1fixed'))
     const tree = await render()
-    expect(qr(tree)).toBe('lnbc1inv')
-    expect(texts(tree)).not.toContain(notice())
+    await openRail(tree, i18n.t('receive.optionBitcoin'))
+    expect(qr(tree)).toBe('bitcoin:bc1qaddr?spark=spark1fixed')
+    expect(texts(tree)).toContain(notice())
 
+    await enterAmount(tree, 5000)
+    expect(qr(tree)).toContain('spark=spark1fixed')
+    expect(texts(tree).join('')).toContain('spark=spark1fixed')
+    expect(texts(tree)).toContain(notice())
+  })
+
+  it('follows the code, so a Bitcoin code built without the Spark address carries no notice', async () => {
+    jest.mocked(sparkReceive).mockImplementation(bitcoinLegs(''))
+    const tree = await render()
     await openRail(tree, i18n.t('receive.optionBitcoin'))
     expect(qr(tree)).toBe('bitcoin:bc1qaddr')
     expect(texts(tree)).not.toContain(notice())
 
-    await openRail(tree, i18n.t('receive.optionSpark'))
-    expect(qr(tree)).toBe('spark1fixed')
-    expect(texts(tree)).toContain(notice())
+    await enterAmount(tree, 5000)
+    expect(qr(tree)).not.toContain('spark=')
+    expect(texts(tree)).not.toContain(notice())
   })
 
   it('does not show over a Bitcoin code that failed', async () => {
@@ -1103,108 +1111,6 @@ describe('the notice on the fixed Spark address', () => {
     await openRail(tree, i18n.t('receive.optionSpark'))
     expect(texts(tree)).toContain(i18n.t('receive.failed'))
     expect(texts(tree)).not.toContain(notice())
-  })
-})
-
-// The Spark address never changes and the on-chain one rotates after each use, so a code handed to anyone
-// for bitcoin never carries the former, in what is drawn, copied or shared.
-describe('the Bitcoin option and the Spark address', () => {
-  const notice = () => i18n.t('receive.sparkAddressPublic')
-  // Every rail answers, the Spark one included, so a code that asked for the Spark address would carry it.
-  const legs = async (method: string) => ({
-    destination: method === 'onchain' ? 'bc1qaddr' : method === 'lightning' ? 'lnbc1inv' : 'spark1fixed',
-    feeSat: 0,
-  })
-  const qr = (tree: ReactTestRenderer.ReactTestRenderer) => tree.root.findAllByType(QRCode)[0].props.value as string
-  let share: jest.SpyInstance
-
-  beforeEach(() => {
-    jest.mocked(useDollarMode).mockReturnValue(false)
-    jest.mocked(sparkConversionLimits).mockReset()
-    jest.mocked(sparkConversionLimits).mockResolvedValue({ minFromBaseUnits: 25_000 })
-    share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' })
-  })
-
-  afterEach(() => {
-    jest.mocked(useDollarMode).mockReturnValue(false)
-    share.mockRestore()
-  })
-
-  test.each([
-    ['without a dollar wallet', false],
-    ['with the dollar wallet on', true],
-  ])('never carries it, with or without an amount, %s', async (_name, dollar) => {
-    jest.mocked(useDollarMode).mockReturnValue(dollar)
-    jest.mocked(sparkReceive).mockImplementation(legs)
-    const tree = await render()
-    await openRail(tree, i18n.t('receive.optionBitcoin'))
-
-    expect(qr(tree)).toBe('bitcoin:bc1qaddr')
-    await pressAction(tree, i18n.t('receive.copy'))
-    expect(Clipboard.setString).toHaveBeenLastCalledWith('bc1qaddr')
-    expect(texts(tree).join('')).not.toContain('spark1fixed')
-    expect(texts(tree)).not.toContain(notice())
-
-    await enterAmount(tree, 5000)
-    const request = 'bitcoin:bc1qaddr?amount=0.00005&lightning=lnbc1inv'
-    expect(qr(tree)).toBe(request)
-    await pressAction(tree, i18n.t('receive.copy'))
-    expect(Clipboard.setString).toHaveBeenLastCalledWith(request)
-    await pressAction(tree, i18n.t('receive.share'))
-    expect(share).toHaveBeenLastCalledWith({ message: request })
-    expect(texts(tree).join('')).not.toContain('spark1fixed')
-    expect(texts(tree)).not.toContain(notice())
-
-    expect(sparkReceive).not.toHaveBeenCalledWith('spark')
-  })
-
-  // The code waits on the on-chain read alone, so a Spark read that hangs or fails holds nothing back.
-  test.each([
-    ['hangs', () => new Promise(() => undefined)],
-    ['fails', () => Promise.reject(new Error('offline'))],
-  ])('draws the address when the Spark read %s', async (_name, spark) => {
-    jest
-      .mocked(sparkReceive)
-      .mockImplementation(((method: string) => (method === 'spark' ? spark() : legs(method))) as never)
-    const tree = await render()
-    await openRail(tree, i18n.t('receive.optionBitcoin'))
-
-    expect(qr(tree)).toBe('bitcoin:bc1qaddr')
-    expect(texts(tree)).not.toContain(i18n.t('receive.failed'))
-  })
-
-  // In flight the card is the skeleton; a failed read offers Try again; neither names the Spark address.
-  it('shows the skeleton while the on-chain read is in flight, and Try again once it fails', async () => {
-    let fail!: (cause: Error) => void
-    jest.mocked(sparkReceive).mockImplementation(((method: string) =>
-      method === 'onchain' ? new Promise((_resolve, reject) => (fail = reject)) : legs(method)) as never)
-    const tree = await render()
-    await openRail(tree, i18n.t('receive.optionBitcoin'))
-    expect(tree.root.findAllByType(QRCode)).toHaveLength(0)
-    expect(tree.root.findAllByType(Skeleton).length).toBeGreaterThan(0)
-    expect(texts(tree)).not.toContain(notice())
-
-    await ReactTestRenderer.act(async () => fail(new Error('offline')))
-    await flush()
-    expect(texts(tree)).toContain(i18n.t('receive.failed'))
-    expect(tree.root.findAllByType(QRCode)).toHaveLength(0)
-    expect(texts(tree)).not.toContain(notice())
-  })
-
-  // An answer to the Bitcoin option that lands after a tap to Spark never takes the Spark code's place.
-  it('an on-chain read that answers after a tap to Spark leaves the Spark code and its notice', async () => {
-    let answer!: (quote: { destination: string; feeSat: number }) => void
-    jest.mocked(sparkReceive).mockImplementation(((method: string) =>
-      method === 'onchain' ? new Promise(resolve => (answer = resolve)) : legs(method)) as never)
-    const tree = await render()
-    await openRail(tree, i18n.t('receive.optionBitcoin'))
-    await openRail(tree, i18n.t('receive.optionSpark'))
-    expect(qr(tree)).toBe('spark1fixed')
-
-    await ReactTestRenderer.act(async () => answer({ destination: 'bc1qlate', feeSat: 0 }))
-    await flush()
-    expect(qr(tree)).toBe('spark1fixed')
-    expect(texts(tree)).toContain(notice())
   })
 })
 
@@ -1302,7 +1208,7 @@ describe('while the address is being read', () => {
     await answerWith(ALICE)
 
     expect(texts(tree).join('')).not.toContain('alice@breez.tips')
-    expect(tree.root.findAllByType(QRCode)[0].props.value).toBe('bitcoin:bc1qaddr')
+    expect(tree.root.findAllByType(QRCode)[0].props.value).toBe('bitcoin:bc1qaddr?spark=sp1sparkaddr')
   })
 })
 

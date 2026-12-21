@@ -11,8 +11,8 @@ export type Bip21Parts = {
   lightning?: string
   // Static Spark address in the `spark=` param. Non-standard, but per BIP-21 a param without the
   // `req-` prefix must be ignored by wallets that do not know it, so the on-chain and Lightning legs
-  // stay valid. Receive never sets it (unifiedCode in ReceiveSpark.tsx), since that address never
-  // changes and a Bitcoin code is handed to anyone.
+  // stay valid. Being reusable (unlike a one-time bolt11), it is the instant rail an amountless QR
+  // can still carry.
   spark?: string
 }
 

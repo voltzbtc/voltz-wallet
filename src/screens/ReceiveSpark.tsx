@@ -101,10 +101,9 @@ const isCrossChainCoin = (key: string): key is CrossChainCoin =>
 // public-address notice can never drift from what the QR encodes.
 type ReceiveCode = { value: string; carriesSpark: boolean }
 
-// The Bitcoin option's code never takes the Spark address, which never changes, while this code's address
-// rotates after each use. Anyone handed the code would otherwise learn the wallet's fixed public key.
-function unifiedCode(parts: Omit<Bip21Parts, 'spark'>): ReceiveCode {
-  return { value: buildBip21(parts), carriesSpark: false }
+// buildBip21 writes spark= only for a non-empty address, so the flag reads the very parts the URI is built from.
+function unifiedCode(parts: Bip21Parts): ReceiveCode {
+  return { value: buildBip21(parts), carriesSpark: Boolean(parts.spark) }
 }
 
 // A sheet dismissed or refused by the system has nothing to say to the person, who stays on the screen.
@@ -277,8 +276,7 @@ export function ReceiveSpark({
   const stableAssets = assets.filter(item => item.fiatId !== undefined)
   const bitcoinSideAssets = assets.filter(item => item.fiatId === undefined)
 
-  // Unified Bitcoin is one BIP21 of the address, with the invoice beside it for an amount; the other
-  // tabs use a single SDK method.
+  // Unified Bitcoin folds two legs into one BIP21, the other tabs use a single SDK method.
   const unified = uiRail === 'bitcoin'
 
   // Without an answer no minimum is named, since a guessed figure would be a claim about money.
@@ -397,8 +395,7 @@ export function ReceiveSpark({
     [cache, genSeq, onHeld],
   )
 
-  // Draws the address, and the invoice for an amount, in parallel and folds them into one BIP21 URI, keyed
-  // apart from the single-method rails.
+  // Draws both legs in parallel and folds them into one BIP21 URI, keyed apart from the single-method rails.
   const generateUnified = useCallback(
     async (base?: number) => {
       const request = `unified|${base ?? ''}`
@@ -432,9 +429,12 @@ export function ReceiveSpark({
       setFailed(false)
       try {
         if (base === undefined) {
-          // A bolt11 expires and there is no BOLT12, so an amountless request carries the address alone.
-          const onchain = await sparkReceive('onchain')
-          const uri = unifiedCode({ address: onchain.destination })
+          // A bolt11 expires and there is no BOLT12, so an amountless request pairs the address with Spark.
+          const [onchain, spark] = await Promise.all([
+            sparkReceive('onchain'),
+            sparkReceive('spark'),
+          ])
+          const uri = unifiedCode({ address: onchain.destination, spark: spark.destination })
           keep(uri, onchain)
           if (seq === genSeq.current) {
             setOnchainFeeSat(onchain.feeSat)
@@ -442,14 +442,16 @@ export function ReceiveSpark({
           }
           return
         }
-        const [onchain, lightning] = await Promise.all([
+        const [onchain, lightning, spark] = await Promise.all([
           sparkReceive('onchain'),
           sparkReceive('lightning', base),
+          sparkReceive('spark'),
         ])
         const uri = unifiedCode({
           address: onchain.destination,
           amountSat: base,
           lightning: lightning.destination,
+          spark: spark.destination,
         })
         keep(uri, onchain)
         if (seq === genSeq.current) {
@@ -781,8 +783,8 @@ export function ReceiveSpark({
   // carries the same key (SparkAddress.identity_public_key, spark-wallet create_spark_invoice at SDK
   // 0.32.0). Token balances and swaps stay public on Sparkscan with private mode on or off (measured
   // 01/12/2026 on two test wallets, with one as control), so the warning holds for every asset and
-  // amount on the Spark option. It follows the code actually drawn, which the Voltz address and a
-  // cross-chain panel replace, and the Bitcoin option's code never carries the address.
+  // amount, and for any code that carries the address, the Bitcoin tab's spark= included. It follows the
+  // code actually drawn, which the Voltz address and a cross-chain panel replace.
   const sparkIdentityShown =
     !crossChainCoin && !failed && !showLnAddress && code !== null && code.carriesSpark
 
