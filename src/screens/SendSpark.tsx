@@ -455,7 +455,7 @@ export function SendSpark(): React.JSX.Element {
   const fromAssetScreen = useRef<SparkConvertAsset | null>(null)
   const firstDestinationRead = useRef(false)
   // The token that first destination could not carry, which the step and its review say once.
-  const [assetMoved, setAssetMoved] = useState<string | null>(null)
+  const [assetMoved, setAssetMoved] = useState<SparkConvertAsset | null>(null)
   const [pickingAsset, setPickingAsset] = useState(false)
   // A Spark invoice can name its own token and the SDK rejects a mismatch, so the picker is hidden.
   const [invoiceToken, setInvoiceToken] = useState<string | undefined>(undefined)
@@ -788,7 +788,7 @@ export function SendSpark(): React.JSX.Element {
         if (pickedToken !== undefined && !carriesToken(info, pickedToken)) {
           setAsset(SPARK_BTC)
           if (info.tokenIdentifier === undefined && !(dollarMode && pickedToken === USDB.identifier)) {
-            setAssetMoved(picked?.ticker ?? null)
+            setAssetMoved(picked)
           }
         }
       }
@@ -1372,6 +1372,10 @@ export function SendSpark(): React.JSX.Element {
       }
       const asked = prepareAsked.current
       const amount = asked && typeof asked.amount === 'number' && !asked.spendAll ? asked.amount : undefined
+      // Dollars do reach this destination, so a note that the opened token could not is let go.
+      if (next.id === usdbAsset?.id) {
+        setAssetMoved(null)
+      }
       if (amount !== undefined || (kind === 'bolt11' && asked !== null)) {
         runPrepare.current(destination, amount, asked?.comment, false, undefined, false, false, next.id === usdbAsset?.id)
       }
@@ -1904,6 +1908,13 @@ export function SendSpark(): React.JSX.Element {
 
   // A payment from dollars reads in dollars too, its sats a tap away.
   const quoteFromDollars = quote?.kind === 'plain' && quote.value.fromDollars === true
+  // The note says the opened token cannot reach the destination, so bitcoin goes instead. USDB does reach
+  // a Lightning destination whose row offers it as the source, and picking it there lets the note go.
+  const movedTicker =
+    assetMoved === null ||
+    (dollarsOnLightning && tokenIdOf(assetMoved) === USDB.identifier)
+      ? null
+      : assetMoved.ticker
   const liveDollar: DollarReview | undefined =
     (dollarMode || quoteFromDollars) && usdRate !== undefined ? { rate: usdRate } : undefined
   const reviewDollar = pressedRates ? pressedRates.dollar : liveDollar
@@ -2175,9 +2186,7 @@ export function SendSpark(): React.JSX.Element {
               {t(quoteStale ? 'send.quoteStale' : feeMoved ? 'send.feeMovedReview' : 'send.quoteUpdated')}
             </ReviewNote>
           )}
-          {assetMoved !== null && (
-            <ReviewNote>{t('send.assetMoved', { ticker: assetMoved })}</ReviewNote>
-          )}
+          {movedTicker !== null && <ReviewNote>{t('send.assetMoved', { ticker: movedTicker })}</ReviewNote>}
           {skippedOffer && <ReviewNote>{t('send.nameOffersOnchain')}</ReviewNote>}
           {paysRecordSpark && <ReviewNote>{t('send.namePaysSpark')}</ReviewNote>}
           {/* A step of a money operation named beside its spinner, not a loading placeholder. */}
@@ -2482,9 +2491,9 @@ export function SendSpark(): React.JSX.Element {
           style={styles.errorStandalone}
         />
       )}
-      {!quote && assetMoved !== null && holdLine === null && (
+      {!quote && movedTicker !== null && holdLine === null && (
         <Txt role="caption" tone="muted" style={styles.errorStandalone}>
-          {t('send.assetMoved', { ticker: assetMoved })}
+          {t('send.assetMoved', { ticker: movedTicker })}
         </Txt>
       )}
       {!quote && doubtLeft && holdLine === null && (

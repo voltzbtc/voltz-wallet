@@ -6255,16 +6255,19 @@ describe('sending to a contact by asset (I1, I2)', () => {
       expect(review).not.toContain(moved())
     })
 
-    test('a contact without one says the token cannot go, and bitcoin goes by Lightning', async () => {
+    // USDB held reaches a Lightning address as a sale (399-A), so the row offers it and no note says
+    // it cannot go.
+    test('a contact without one pays bitcoin by Lightning, with no note while the row offers dollars', async () => {
       const tree = await openedOnUsdb()
       await pick(tree, 'c2')
 
-      expect(texts(tree)).toContain(moved())
+      expect(texts(tree)).not.toContain(moved())
+      expect(texts(tree)).toContain(i18n.t('send.asset'))
       await enterAmount(tree, 2100)
 
       expect(sparkPrepareLnurlPay).toHaveBeenCalledWith('ana-lnurl', 2100, undefined)
       expect(sparkPrepareSend).not.toHaveBeenCalled()
-      expect(texts(tree)).toContain(moved())
+      expect(texts(tree)).not.toContain(moved())
     })
 
     test('a note already said goes once the token is chosen for the Spark address', async () => {
@@ -6770,6 +6773,53 @@ describe('paying a Lightning destination from the dollar balance (399-A)', () =>
     await pickUsdb(tree)
     expect(sparkDiscardSendQuote).toHaveBeenCalledWith('b2')
     expect(sparkPrepareSend).toHaveBeenLastCalledWith('lnbc210u1fixed', undefined, undefined, false, false, true)
+  })
+
+  test('opened on USDB, a Lightning address says nothing about USDB not reaching it, and the dollar review neither', async () => {
+    const moved = i18n.t('send.assetMoved', { ticker: USDB.ticker })
+    mockRouteParams = { assetId: USDB.identifier } as typeof mockRouteParams
+    const tree = await render()
+    await pasteDestination(tree, 'ana@usevoltz.app')
+    expect(assetRow(tree)).toBeDefined()
+    expect(texts(tree)).not.toContain(moved)
+
+    await pickUsdb(tree)
+    expect(texts(tree)).toContain(i18n.t('send.paysFromDollars'))
+    expect(texts(tree)).not.toContain(moved)
+    await ReactTestRenderer.act(async () => {
+      tree.root.findByType(AmountSheet).props.onConfirm(21_000)
+    })
+    await settle()
+    expect(texts(tree)).toContain(i18n.t('send.dollarPayNote'))
+    expect(texts(tree)).not.toContain(moved)
+  })
+
+  test('opened on DePix, the note that it cannot go leaves once dollars fund the payment', async () => {
+    const moved = i18n.t('send.assetMoved', { ticker: DEPIX.ticker })
+    mockRouteParams = { assetId: DEPIX.identifier } as typeof mockRouteParams
+    const tree = await render()
+    await pasteDestination(tree, 'ana@usevoltz.app')
+    expect(texts(tree)).toContain(moved)
+
+    await pickUsdb(tree)
+    expect(texts(tree)).not.toContain(moved)
+    await ReactTestRenderer.act(async () => {
+      tree.root.findByType(AmountSheet).props.onConfirm(21_000)
+    })
+    await settle()
+    expect(texts(tree)).toContain(i18n.t('send.dollarPayNote'))
+    expect(texts(tree)).not.toContain(moved)
+
+    // Said once and let go: back on bitcoin, the note does not return.
+    await ReactTestRenderer.act(async () => {
+      mockPreventCb?.()
+    })
+    await settle()
+    jest.mocked(sparkPrepareLnurlPay).mockResolvedValueOnce({ handle: 'b9', amount: 21_000, fee: 20 })
+    await openPicker(tree)
+    await pickFromSheet(tree, BITCOIN_ASSET_ID)
+    expect(sparkPrepareLnurlPay).toHaveBeenLastCalledWith('lnurl_1', 21_000, undefined)
+    expect(texts(tree)).not.toContain(moved)
   })
 
   test('back from a fixed invoice priced in dollars, Review prices it from dollars again', async () => {
