@@ -20,8 +20,10 @@ import {
   sparkGetFiatRates,
   sparkGetWalletInfo,
   type SparkReceiveMethod,
+  type SparkReceiveQuote,
   type SparkLnAddress,
 } from '../wallet/spark'
+import { depositMark } from '../wallet/onchainAddresses'
 import { ensureLnAddressOrAdopt } from '../wallet/deletion'
 import {
   sparkConvertAssets,
@@ -243,6 +245,8 @@ export function ReceiveSpark({
   const cache = useRef(new Map<string, string>()).current
   // Switching rail or amount overlaps the awaited sparkReceive calls, so only the latest may commit.
   const genSeq = useRef(0)
+  // The request whose on-chain code is on screen, null under any other code or none.
+  const drawn = useRef<string | null>(null)
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const qrRef = useRef<View>(null)
@@ -317,6 +321,7 @@ export function ReceiveSpark({
   const generate = useCallback(
     async (method: SparkReceiveMethod, base?: number | bigint, token?: string) => {
       const seq = ++genSeq.current
+      drawn.current = null
       // The token belongs in the key, since an invoice for 10 USDB and one for 10 sats are asked for alike.
       const key = `${method}|${base ?? ''}|${token ?? ''}`
       const cached = cache.get(key)
@@ -348,12 +353,31 @@ export function ReceiveSpark({
   // Draws both legs in parallel and folds them into one BIP21 URI, keyed apart from the single-method rails.
   const generateUnified = useCallback(
     async (base?: number) => {
+      const request = `unified|${base ?? ''}`
+      // The person may be showing this very code, so an effect that asks for it again leaves it there,
+      // a deposit seen meanwhile included.
+      if (drawn.current === request) {
+        return
+      }
       const seq = ++genSeq.current
-      const key = `unified|${base ?? ''}`
+      drawn.current = null
+      const draw = (uri: string) => {
+        drawn.current = request
+        setDestination(uri)
+        setFailed(false)
+      }
+      // A code from before a deposit holds an address that may be the one it paid, so it never answers
+      // a later request.
+      const key = `${request}|${depositMark()}`
+      const keep = (uri: string, onchain: SparkReceiveQuote) => {
+        // One that a deposit can already have paid stays on screen and answers nothing later.
+        if (!onchain.mayBeUsed) {
+          cache.set(key, uri)
+        }
+      }
       const cached = cache.get(key)
       if (cached) {
-        setDestination(cached)
-        setFailed(false)
+        draw(cached)
         return
       }
       setDestination(null)
@@ -366,10 +390,10 @@ export function ReceiveSpark({
             sparkReceive('spark'),
           ])
           const uri = buildBip21({ address: onchain.destination, spark: spark.destination })
-          cache.set(key, uri)
+          keep(uri, onchain)
           if (seq === genSeq.current) {
             setOnchainFeeSat(onchain.feeSat)
-            setDestination(uri)
+            draw(uri)
           }
           return
         }
@@ -384,10 +408,10 @@ export function ReceiveSpark({
           lightning: lightning.destination,
           spark: spark.destination,
         })
-        cache.set(key, uri)
+        keep(uri, onchain)
         if (seq === genSeq.current) {
           setOnchainFeeSat(onchain.feeSat)
-          setDestination(uri)
+          draw(uri)
         }
       } catch (cause) {
         if (cause instanceof ReceiveHeldByExit) {
@@ -416,6 +440,7 @@ export function ReceiveSpark({
       // No code is asked for here, so a previous rail's request is dropped along with what it left: a
       // late answer, a failure or a code would otherwise stand in for the address.
       genSeq.current += 1
+      drawn.current = null
       setDestination(null)
       setFailed(false)
       return

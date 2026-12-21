@@ -83,7 +83,7 @@ wallet's plan is alive or unread: `sparkReceive` (a Lightning invoice, a Bitcoin
 address or invoice, in sats or a token), `sparkOwnSparkAddress` (where a refund from the gateway is
 asked to land), `sparkReceiveStable` (a cross-chain receive), `sparkParseLnurlWithdraw` and
 `sparkConfirmLnurlWithdraw` (a voucher pulled in), `sparkClaimDeposit`, and `sparkBuyBitcoinUrl`, since
-the SDK hands Moonpay the wallet's static deposit address (`buy.rs`, SDK 0.28). The wallet asked is the
+the SDK hands Moonpay a deposit address of the wallet's (`buy.rs`, SDK 0.29). The wallet asked is the
 connected one, captured before the read, since it is the one the SDK receives into, and a connection
 replaced during the read receives nothing. `classifyWalletError` maps the error to `receiveHeld` and
 `receiveHeldUnread`, which `walletErrorKey` says with the Receive lines. So a voucher scanned on a
@@ -326,9 +326,12 @@ in `done` or `closed` stays until its screen is closed, and starting a new exit 
   is no export of it.
 - There is no hand signer for the fee address. A coin no child spends, such as a payment after the
   build, joins a later build, or stays there after `done` or `closed`, where that screen names it.
-- Reading the wallet's own address goes through the operators. When that read fails the destination
-  answers `unchecked`, and the screen takes a second tap with a line saying so, because refusing would
-  stop the exit on the day it exists for.
+- The destination is refused when it is the wallet's active on-chain address or any other this device
+  handed out (`docs/onchain-address.md`). The list is on the device and refuses with the operators gone.
+  The active address is read through them. When that read fails, or the list cannot be read or was once
+  set aside, the destination answers `unchecked`, and the screen takes a second tap with a line saying
+  so, because refusing would stop the exit on the day it exists for. An address the list never held,
+  such as one another device showed, passes as a stranger's once it is archived.
 - `recoverFunds` has no limit of its own, since a limit would call a build that may still finish failed.
 - When the operators mark an exiting leaf as such, and so when the SDK's balance drops, was not
   measured: with 6 of 15 steps confirmed the SDK still counted the whole value of the exiting leaves.

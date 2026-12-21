@@ -22,6 +22,7 @@ src/
     convertOutcome.ts   whether a Convert that threw was refused before its deposit, or may have left
     conversionNotes.ts      what the SDK quoted for a Convert, read only where it gives nothing else
     paymentNotes.ts     the note a person writes on a payment, one file per wallet, on the device only
+    onchainAddresses.ts the on-chain addresses handed out, one file per wallet, its only writer, and whether the next is new
     historyCsv.ts       the history export as Koinly's Universal CSV, pure, from the rows the export read
     sparkInvoice.ts     whether a Spark invoice names an amount, read from the invoice's own bytes
     batch.ts            a token batch's list: the parse, each line's check, the match of the prepare, the Pay gate
