@@ -7139,7 +7139,12 @@ export const REFUND_NAMED_WITHIN_MS = 180_000
 // provider has refunded by now and counts the rest: each one this install placed, from before its deposit
 // leaves, and each deposit of another that the list shows (refund_local_pending in orchestra.rs, 0.32.0). The
 // history cannot answer, since dollar mode nests a deposit under the receive it converts, out of every list.
-async function conversionsStillOpen(sdk: BreezSdkInterface, received: Payment): Promise<number> {
+// No answer, once the subscription ended or the connection changed, and nothing further is asked.
+async function conversionsStillOpen(
+  sdk: BreezSdkInterface,
+  received: Payment,
+  here: () => boolean,
+): Promise<number | null> {
   // Dollar mode converts a payment from someone too, and the SDK counts that one. Its deposit open both
   // before and after is what says it was in the count.
   const ownOpen = () =>
@@ -7151,7 +7156,13 @@ async function conversionsStillOpen(sdk: BreezSdkInterface, received: Payment): 
       () => false,
     )
   const before = await ownOpen()
+  if (!here()) {
+    return null
+  }
   const { skipped, failed } = await sdk.refundPendingConversions()
+  if (!here()) {
+    return null
+  }
   const own = before && (await ownOpen())
   // One that another install converts is nested here and counted only there.
   return Math.max(0, skipped + failed - (own ? 1 : 0))
@@ -7196,7 +7207,7 @@ function announceAfterRecheck(
     // Before the transfer is read. The SDK names a refund and only then drops its conversion
     // (settle_refunded in orchestra.rs, 0.32.0), so one still bare after a count of none is a payment. A
     // count that failed or did not come says nothing, and is asked again while there is time.
-    const open = await answerWithin(conversionsStillOpen(sdk, payment).catch(() => null), left())
+    const open = await answerWithin(conversionsStillOpen(sdk, payment, here).catch(() => null), left())
     if (!here()) {
       return
     }

@@ -398,6 +398,51 @@ describe('a bare receive while a conversion is open', () => {
     expect(updates).toEqual([])
   })
 
+  // Every read of the deposit and every pass, counted, so that none starts once the notice has no wallet.
+  const asked = () => [sdk.refundPendingConversions.mock.calls.length, sdk.getPayment.mock.calls.length]
+  const leave = {
+    'ending the subscription': async (off: () => void) => off(),
+    'a disconnect': async () => {
+      await disconnectSpark()
+    },
+  }
+
+  test.each(Object.keys(leave) as (keyof typeof leave)[])(
+    'no pass starts after %s while the deposit read was out (F3)',
+    async how => {
+      records(() => ({ open: OPEN }))
+      const { updates, off } = await arrive(30_000)
+      let answer!: (value: object) => void
+      sdk.getPayment.mockImplementationOnce(() => new Promise(resolve => (answer = resolve)))
+      await jest.advanceTimersByTimeAsync(REFUND_READ)
+      const before = asked()
+      await leave[how](off)
+      answer({ payment: own({ conversionInfo: amm('AutoConversion', PENDING) }) })
+      await jest.advanceTimersByTimeAsync(ALL)
+      expect(asked()).toEqual(before)
+      expect(updates).toEqual([])
+    },
+  )
+
+  test.each(Object.keys(leave) as (keyof typeof leave)[])(
+    'no second deposit read starts after %s while the pass was out (F3)',
+    async how => {
+      // Its own deposit and one more, so that the transfer is still held when the pass goes out.
+      const TWO = { refunded: 0, skipped: 2, failed: 0 }
+      records(() => ({ open: TWO, own: own({ conversionInfo: amm('AutoConversion', PENDING) }) }))
+      const { updates, off } = await arrive(30_000)
+      let answer!: (value: object) => void
+      sdk.refundPendingConversions.mockReturnValueOnce(new Promise(resolve => (answer = resolve)))
+      await jest.advanceTimersByTimeAsync(REFUND_READ)
+      const before = asked()
+      await leave[how](off)
+      answer(TWO)
+      await jest.advanceTimersByTimeAsync(ALL)
+      expect(asked()).toEqual(before)
+      expect(updates).toEqual([])
+    },
+  )
+
   test('ending the subscription ends the wait, and no read starts after a pass that was out', async () => {
     records(() => ({ open: OPEN }))
     const { updates, off } = await arrive(30_000)
