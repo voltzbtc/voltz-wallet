@@ -202,6 +202,25 @@ install with it off never converts unasked. No field reaches across installs, so
 prevent this. `stable.deviceOnly`, a line of its own under the switch, and `stable.confirmOnBody` say
 so in every language.
 
+## Paying Lightning from USDB with the dollar mode off
+
+Send offers USDB on a lightning address, an LNURL or an invoice when the wallet holds a USDB balance and
+the dollar mode is off (with it on, stable balance funds Lightning already). The request stays in sats:
+`fromDollars` on `sparkPrepareSend` and `sparkPrepareLnurlPay` names no token, keeps fees excluded and
+passes `ToBitcoin{USDB}` at 100 bps, so the SDK sizes the sale with `MinAmountOut(amount + fee)`
+(prepare/bolt11.rs, lnurl/pay.rs at 0.32.0). A fixed invoice goes with no amount.
+
+- The recipient's sats are exact; the USDB that leaves is an estimate, since `sendPayment` quotes the sale
+  again and only the floor is checked (orchestra.rs). Every USDB and dollar figure on the review carries ≈.
+- `amountAdjustment` on the estimate says the sale was raised to the minimum (`FlooredToMinLimit`) or to the
+  whole balance (`IncreasedToAvoidDust`); the surplus stays as sats. A balance under the minimum throws
+  `ConversionAmountOutOfRange` at prepare, before anything moves.
+- A send with a conversion takes no idempotency key, so a throw at confirm is never retried by the app: the
+  sale may have run, and Send offers History. If the Lightning leg fails after the sale, the sats stay in
+  the wallet and History shows the conversion as its own row.
+- Street protection counts the sats out (amount + fee); the exit hold refuses it as a bitcoin send; a token
+  batch under way refuses it before street protection notes anything.
+
 ## Converting between bitcoin and USDB
 
 **Convert offers bitcoin and USDB, nothing else.** The SDK converts only between bitcoin and a token
