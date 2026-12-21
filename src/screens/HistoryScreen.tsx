@@ -38,7 +38,7 @@ import {
   conversionLeft,
   rowTitle,
   withSavedNote,
-  historyStatusText,
+  rowStatusText,
   rowAmountText,
   type HistoryGroup,
   type HistoryRow,
@@ -594,7 +594,7 @@ export function HistoryScreen({ assetId }: { assetId?: string }): React.JSX.Elem
                   <Txt role="caption" tone="muted" wholeWords>
                     {t('history.rowMeta', {
                       time: formatTime(item.timestamp, prefs),
-                      status: historyStatusText(item, t),
+                      status: rowStatusText(item, t),
                     })}
                   </Txt>
                 </View>
