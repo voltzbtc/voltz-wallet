@@ -364,6 +364,31 @@ test('a conversion row is titled by where it landed, draws what arrived and what
   expect(lines).toContain('from 25.38 USDB')
 })
 
+test('a Lightning send funded by a sale of USDB draws what it sent and the USDB that paid for it', async () => {
+  const send: HistoryItem = {
+    id: 's1',
+    direction: 'sent',
+    status: 'complete',
+    amountSat: 21_000,
+    feesSat: 20,
+    timestamp: NOW,
+    method: 'lightning',
+    asset: null,
+    conversion: {
+      status: 'complete',
+      automatic: false,
+      from: { ticker: 'USDB', amount: '21.104512', fee: '0.084000' },
+      to: { ticker: null, amount: '21020' },
+    },
+  }
+  jest.mocked(sparkListHistory).mockResolvedValue([send])
+
+  const lines = texts(await render())
+
+  expect(lines).toContain('Sent')
+  expect(lines).toContain('from 21.10 USDB')
+})
+
 const usdbArrived = (from: HistoryConversionSide | undefined): HistoryItem => ({
   id: 'c2',
   direction: 'converted',

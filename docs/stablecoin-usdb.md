@@ -218,6 +218,8 @@ passes `ToBitcoin{USDB}` at 100 bps, so the SDK sizes the sale with `MinAmountOu
 - A send with a conversion takes no idempotency key, so a throw at confirm is never retried by the app: the
   sale may have run, and Send offers History. If the Lightning leg fails after the sale, the sats stay in
   the wallet and History shows the conversion as its own row.
+- A send the SDK linked to its sale carries the sale's AMM step, and its History row reads "from 21.10 USDB"
+  (`conversionLeft`) only when that step completed and the send did not fail.
 - Street protection counts the sats out (amount + fee); the exit hold refuses it as a bitcoin send; a token
   batch under way refuses it before street protection notes anything.
 

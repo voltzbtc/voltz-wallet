@@ -261,6 +261,18 @@ describe('how a conversion reads', () => {
     expect(conversionLeft(entry({ conversion: quotedSats }), t)).toBe(`from ≈ ${formatSats(31_473)} sats`)
   })
 
+  it('a send funded by a sale draws what the sale took, and only once the sale and the send went through', () => {
+    const sale = { status: 'complete', automatic: false, from: { ticker: 'USDB', amount: '21.104512' }, to: SATS } as const
+    expect(conversionLeft(entry({ direction: 'sent', conversion: sale }), t)).toBe('from 21.10 USDB')
+    expect(conversionLeft(entry({ direction: 'sent', status: 'pending', conversion: sale }), t)).toBe('from 21.10 USDB')
+    expect(conversionLeft(entry({ direction: 'sent', status: 'failed', conversion: sale }), t)).toBeNull()
+    for (const status of ['pending', 'refundPending', 'refunded', 'failed'] as const) {
+      expect(conversionLeft(entry({ direction: 'sent', conversion: { ...sale, status } }), t)).toBeNull()
+    }
+    expect(conversionLeft(entry({ direction: 'sent', conversion: { ...sale, from: { ticker: 'USDB' } } }), t)).toBeNull()
+    expect(conversionLeft(entry({ direction: 'sent' }), t)).toBeNull()
+  })
+
   it('a row of a receive draws one amount, since the row is the receive', () => {
     const conversion = { status: 'complete', automatic: false, from: USDB, to: SATS } as const
     expect(conversionLeft(entry({ direction: 'received', conversion }), t)).toBeNull()

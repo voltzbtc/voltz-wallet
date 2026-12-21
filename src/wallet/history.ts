@@ -164,10 +164,12 @@ function cutTokenFigure(value: string, ticker: string): string {
 }
 
 // What left, as the caption of a row that draws what arrived. Nothing when nobody said how much left,
-// and a figure that is only the quote reads as approximate.
+// and a figure that is only the quote reads as approximate. A send names the sale that funded it only when
+// the sale completed and the send did not fail, so sats a sale left in the wallet never read as paid out.
 export function conversionLeft(item: HistoryItem, t: Translate): string | null {
-  const { from, to } = item.conversion ?? {}
-  if (item.direction !== 'converted' || from?.amount === undefined || to?.amount === undefined) {
+  const { from, to, status } = item.conversion ?? {}
+  const funded = item.direction === 'sent' && status === 'complete' && item.status !== 'failed'
+  if ((item.direction !== 'converted' && !funded) || from?.amount === undefined || to?.amount === undefined) {
     return null
   }
   const figure = from.ticker === null ? conversionFigure(from, from.amount, t) : cutTokenFigure(from.amount, from.ticker)
