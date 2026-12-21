@@ -6,11 +6,14 @@ import { ensurePushRegistered, recheckNotifications } from '../src/wallet/pushTo
 import { clearDeletionMark, writeDeletionMark } from '../src/wallet/deletionMark'
 import {
   retireSparkNoticeForDeletion,
+  sparkWatchTemplates,
   turnSparkNoticeOff,
   turnSparkNoticeOn,
 } from '../src/wallet/sparkWatch'
 import { sparkReadReader, sparkSetVoltzReader, sparkSignMessage } from '../src/wallet/spark'
 import { ReaderUnread } from '../src/wallet/errors'
+import * as pin from '../src/wallet/pin'
+import i18n from '../src/i18n'
 
 // Every path that removes this phone's watch row at the gateway is followed by a new registration the next
 // time the wallet names the Voltz reader and notifications are allowed (I11). Each case drives the real
@@ -204,3 +207,40 @@ describe('a reader setting the operators did not answer', () => {
   })
 })
 
+// The watch is worded with the same decoy answer and the same language as the device registration it rides
+// on (LIMPEZA-395 item 10).
+describe('the wording the watch carries', () => {
+  const render = (key: string, lng: string) => i18n.t(key, { lng })
+  const watchBodies = () =>
+    fetchMock.mock.calls
+      .filter(([url]) => url === WATCH_URL)
+      .map(([, init]) => JSON.parse(String((init as RequestInit).body)) as Record<string, unknown>)
+  let language: string
+
+  beforeEach(async () => {
+    language = i18n.language
+    await i18n.changeLanguage('pt-BR')
+  })
+
+  afterEach(async () => {
+    await i18n.changeLanguage(language)
+  })
+
+  test('the app language, and the amount only while no decoy PIN exists or could exist', async () => {
+    const decoy = jest.spyOn(pin, 'hasDecoyPin')
+    decoy.mockResolvedValueOnce(false)
+    await connect()
+    decoy.mockResolvedValueOnce(true)
+    await connect()
+    decoy.mockRejectedValueOnce(new Error('unreadable'))
+    await connect()
+    decoy.mockRestore()
+    const [full, plain, unknown] = watchBodies()
+    expect([full.locale, plain.locale, unknown.locale]).toEqual(['pt-BR', 'pt-BR', 'pt-BR'])
+    expect(full).toMatchObject(sparkWatchTemplates('pt-BR', render, false)!)
+    expect(plain).toMatchObject(sparkWatchTemplates('pt-BR', render, true)!)
+    expect(unknown).toMatchObject(sparkWatchTemplates('pt-BR', render, true)!)
+    expect(String(full.bodies)).toContain('{amount}')
+    expect(String(plain.bodies)).not.toContain('{amount}')
+  })
+})
