@@ -261,8 +261,8 @@ describe('how a conversion reads', () => {
     expect(conversionLeft(entry({ conversion: quotedSats }), t)).toBe(`from ≈ ${formatSats(31_473)} sats`)
   })
 
-  it('a send funded by a sale draws what the sale took, and only once the sale and the send went through', () => {
-    const sale = { status: 'complete', automatic: false, from: { ticker: 'USDB', amount: '21.104512' }, to: SATS } as const
+  it('a send funded by a sale that left change draws what the sale took, and only once the sale and the send went through', () => {
+    const sale = { status: 'complete', automatic: false, from: { ticker: 'USDB', amount: '21.104512' }, to: { ticker: null, amount: '40000' } } as const
     expect(conversionLeft(entry({ direction: 'sent', conversion: sale }), t)).toBe('from 21.10 USDB')
     expect(conversionLeft(entry({ direction: 'sent', status: 'pending', conversion: sale }), t)).toBe('from 21.10 USDB')
     expect(conversionLeft(entry({ direction: 'sent', status: 'failed', conversion: sale }), t)).toBeNull()
@@ -271,6 +271,13 @@ describe('how a conversion reads', () => {
     }
     expect(conversionLeft(entry({ direction: 'sent', conversion: { ...sale, from: { ticker: 'USDB' } } }), t)).toBeNull()
     expect(conversionLeft(entry({ direction: 'sent' }), t)).toBeNull()
+  })
+
+  it('a send funded by a sale with no change has no caption, since its figure is the sale', () => {
+    const sale = { status: 'complete', automatic: false, from: { ticker: 'USDB', amount: '21.104512' }, to: SATS } as const
+    expect(conversionLeft(entry({ direction: 'sent', conversion: sale }), t)).toBeNull()
+    expect(conversionLeft(entry({ direction: 'sent', conversion: { ...sale, to: { ticker: null } } }), t)).toBeNull()
+    expect(conversionLeft(entry({ direction: 'sent', conversion: { ...sale, to: { ticker: null, amount: '40000', quoted: true } } }), t)).toBeNull()
   })
 
   it('a row of a receive draws one amount, since the row is the receive', () => {
@@ -593,6 +600,74 @@ describe('the figure on a list row', () => {
 
     test('a token payment with its conversion still running does not read as money yet', () => {
       expect(rowAmountText({ ...converted('pending'), asset: usdb('10') }, t)).toBe('10 USDB')
+    })
+  })
+
+  // 1 000 sats to a Lightning address from USDB with dollar mode off, measured on iOS (21/12/2026): the SDK
+  // raised the sale to the whole 1.51899 USDB to avoid dust, it brought in 3 384 sats, and the payment took
+  // 1 005, so 2 379 stayed in the wallet.
+  describe('a send funded by a sale', () => {
+    const usdbSide = (amount: string): HistoryConversionSide => ({ ticker: 'USDB', assetId: USDB_TOKEN.identifier, amount })
+    const funded = (to: HistoryConversionSide, over: Partial<HistoryItem> = {}): HistoryItem => ({
+      ...row,
+      direction: 'sent',
+      method: 'lightning',
+      amountSat: 1_000,
+      feesSat: 5,
+      conversion: { status: 'complete', automatic: false, from: usdbSide('1.51899'), to },
+      ...over,
+    })
+    const device = funded({ ticker: null, amount: '3384' })
+
+    test('that left change reads as what the payment took, with the sale under it', () => {
+      expect(rowAmountText(device, t)).toBe(SATS(1_000))
+      expect(conversionLeft(device, t)).toBe(t('history.rowFrom', { amount: '1.51\u00a0USDB' }))
+    })
+
+    // 21 000 sats plus 20 of fee took 21 020; at 100 bps either way a sale with no change brings in at
+    // most 21 020 x 10 100 / 9 900, which is 21 444 sats.
+    const paid = (to: string): HistoryItem => ({
+      ...funded({ ticker: null, amount: to }, { amountSat: 21_000, feesSat: 20 }),
+      conversion: { status: 'complete', automatic: false, from: usdbSide('21.104512'), to: { ticker: null, amount: to } },
+    })
+
+    test('with no change keeps the sale as its figure and no caption, up to the bound', () => {
+      for (const to of ['21020', '21233', '21444']) {
+        expect(rowAmountText(paid(to), t)).toBe('$21.10')
+        expect(conversionLeft(paid(to), t)).toBeNull()
+      }
+    })
+
+    test('one sat past the bound reads as the payment, with the sale under it', () => {
+      expect(rowAmountText(paid('21445'), t)).toBe(SATS(21_000))
+      expect(conversionLeft(paid('21445'), t)).toBe(t('history.rowFrom', { amount: '21.10\u00a0USDB' }))
+    })
+
+    test('that failed draws the payment and no caption', () => {
+      const failed: HistoryItem = { ...device, status: 'failed' }
+      expect(rowAmountText(failed, t)).toBe(SATS(1_000))
+      expect(conversionLeft(failed, t)).toBeNull()
+    })
+
+    test('with no output reported proves no change and keeps the sale as its figure', () => {
+      for (const to of [{ ticker: null }, { ticker: null, amount: '3384', quoted: true }]) {
+        expect(rowAmountText(funded(to), t)).toBe('$1.52')
+        expect(conversionLeft(funded(to), t)).toBeNull()
+      }
+    })
+
+    test('with its sale still running or refunded draws the payment in sats and no caption', () => {
+      for (const status of ['pending', 'refunded'] as const) {
+        const unsettled: HistoryItem = { ...device, conversion: { ...device.conversion!, status } }
+        expect(rowAmountText(unsettled, t)).toBe(SATS(1_000))
+        expect(conversionLeft(unsettled, t)).toBeNull()
+      }
+    })
+
+    test('past Spark keeps the figures it had', () => {
+      const crossChain: HistoryItem = { ...device, crossChainSend: { chain: 'base', asset: 'USDC', estimatedOut: '1.4' } }
+      expect(rowAmountText(crossChain, t)).toBe('$1.52')
+      expect(conversionLeft(crossChain, t)).toBe(t('history.rowFrom', { amount: '1.51\u00a0USDB' }))
     })
   })
 

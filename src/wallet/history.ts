@@ -3,6 +3,7 @@ import { withUnit, formatSats } from './amount'
 import { BITCOIN_ASSET_ID, cutToTwoPlaces, isBelowCent } from './assets'
 import { formatFiat, localizeAmount } from './fiat'
 import { knownToken } from './tokens'
+import { CONVERT_MAX_SLIPPAGE_BPS } from './sparkConvert'
 import type { HistoryConversionSide, HistoryConversionStatus, HistoryItem, PaymentMethod } from './payment'
 import type { HistoryAssetFilter } from './spark'
 
@@ -163,12 +164,34 @@ function cutTokenFigure(value: string, ticker: string): string {
   return withUnit(localizeAmount(cutToTwoPlaces(value)), ticker)
 }
 
+// Whether the sale funding a send brought in more sats than the payment took, by more than a sale the SDK
+// did not adjust leaves. Breez SDK 0.32.0 sizes a sale for a required output so the output still covers it
+// after the whole slippage move (token_conversion/orchestra.rs:473-507). A price that moves the other way
+// fills above that estimate, which the SDK does not bound, so the same tolerance is allowed for it and up to
+// twice the tolerance is no change.
+// Past it the SDK raised the sale to its minimum or to the whole balance, and the rest stays as sats.
+// A sale with no reported output proves no change. Cross-chain sends keep their own figures.
+function saleLeftChange(item: HistoryItem): boolean {
+  const to = item.conversion?.to
+  if (item.direction !== 'sent' || item.crossChainSend || !to || to.ticker !== null || to.quoted) {
+    return false
+  }
+  const produced = Number(to.amount)
+  const took = item.amountSat + item.feesSat
+  return produced * (10_000 - CONVERT_MAX_SLIPPAGE_BPS) > took * (10_000 + CONVERT_MAX_SLIPPAGE_BPS)
+}
+
 // What left, as the caption of a row that draws what arrived. Nothing when nobody said how much left,
 // and a figure that is only the quote reads as approximate. A send names the sale that funded it only when
-// the sale completed and the send did not fail, so sats a sale left in the wallet never read as paid out.
+// the sale completed, the send did not fail, and the sale left change, since a sale with none is already
+// the row's figure in dollars.
 export function conversionLeft(item: HistoryItem, t: Translate): string | null {
   const { from, to, status } = item.conversion ?? {}
-  const funded = item.direction === 'sent' && status === 'complete' && item.status !== 'failed'
+  const funded =
+    item.direction === 'sent' &&
+    status === 'complete' &&
+    item.status !== 'failed' &&
+    (item.crossChainSend !== undefined || saleLeftChange(item))
   if ((item.direction !== 'converted' && !funded) || from?.amount === undefined || to?.amount === undefined) {
     return null
   }
@@ -219,8 +242,9 @@ export function exactAmountText(item: HistoryItem, t: Translate): string {
 
 // The token amount a list row can state as money, by identifier and never by ticker, since anyone can
 // issue a token called USDB. A send or a receive that converted is that token only once the
-// conversion finished, and only by a figure the SDK reports. A conversion keeps its own units, which
-// its title and its caption are read against.
+// conversion finished, and only by a figure the SDK reports. A send whose sale left change reads as
+// what the payment took, never as the whole sale. A conversion keeps its own units, which its title
+// and its caption are read against.
 function peggedFigure(item: HistoryItem): { assetId: string; amount: string } | null {
   const { direction, conversion, asset } = item
   if (direction === 'converted' || (conversion && conversion.status !== 'complete')) {
@@ -228,6 +252,9 @@ function peggedFigure(item: HistoryItem): { assetId: string; amount: string } | 
   }
   if (asset) {
     return asset
+  }
+  if (saleLeftChange(item)) {
+    return null
   }
   const side = direction === 'received' ? conversion?.to : conversion?.from
   return side?.assetId !== undefined && side.amount !== undefined && !side.quoted

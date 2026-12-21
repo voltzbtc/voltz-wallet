@@ -364,29 +364,44 @@ test('a conversion row is titled by where it landed, draws what arrived and what
   expect(lines).toContain('from 25.38 USDB')
 })
 
-test('a Lightning send funded by a sale of USDB draws what it sent and the USDB that paid for it', async () => {
-  const send: HistoryItem = {
-    id: 's1',
-    direction: 'sent',
+// Measured on iOS (21/12/2026): 1 000 sats to a Lightning address from USDB with dollar mode off. The SDK
+// raised the sale to the whole 1.51899 USDB, which brought in 3 384 sats for a payment that took 1 005.
+const fundedSend = (to: string, over: Partial<HistoryItem> = {}): HistoryItem => ({
+  id: 's1',
+  direction: 'sent',
+  status: 'complete',
+  amountSat: 1_000,
+  feesSat: 5,
+  timestamp: NOW,
+  method: 'lightning',
+  asset: null,
+  conversion: {
     status: 'complete',
-    amountSat: 21_000,
-    feesSat: 20,
-    timestamp: NOW,
-    method: 'lightning',
-    asset: null,
-    conversion: {
-      status: 'complete',
-      automatic: false,
-      from: { ticker: 'USDB', amount: '21.104512', fee: '0.084000' },
-      to: { ticker: null, amount: '21020' },
-    },
-  }
-  jest.mocked(sparkListHistory).mockResolvedValue([send])
+    automatic: false,
+    from: { ticker: 'USDB', assetId: USDB.identifier, amount: '1.51899' },
+    to: { ticker: null, amount: to },
+  },
+  ...over,
+})
+
+test('a Lightning send whose sale left change draws what the payment took and the USDB that paid for it', async () => {
+  jest.mocked(sparkListHistory).mockResolvedValue([fundedSend('3384')])
 
   const lines = texts(await render())
 
   expect(lines).toContain('Sent')
-  expect(lines).toContain('from 21.10 USDB')
+  expect(lines).toContain(`\u2212${i18n.t('home.sats', { amount: formatSats(1_000) })}`)
+  expect(lines).toContain('from 1.51\u00a0USDB')
+  expect(lines.join('\n')).not.toContain('$1.52')
+})
+
+test('a Lightning send whose sale left no change draws the sale in dollars and nothing under it', async () => {
+  jest.mocked(sparkListHistory).mockResolvedValue([fundedSend('1015')])
+
+  const lines = texts(await render())
+
+  expect(lines).toContain('\u2212$1.52')
+  expect(lines.join('\n')).not.toContain('from ')
 })
 
 const usdbArrived = (from: HistoryConversionSide | undefined): HistoryItem => ({
