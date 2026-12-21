@@ -8,6 +8,7 @@ import type {
   HistoryConversionStatus,
   HistoryConversionSide,
   HistoryItem,
+  HistoryLink,
   HistorySuccessAction,
 } from '../wallet/payment'
 import {
@@ -29,7 +30,7 @@ import {
 import { deviceDateTimePrefs } from '../wallet/deviceLocale'
 import { loadTxExplorers, resolveTxExplorerUrl, TX_EXPLORER_PRESETS } from '../wallet/settings'
 import { withUnit, formatSats } from '../wallet/amount'
-import { sparkGetPayment, sparkNotesWalletId, type SparkDeposit } from '../wallet/spark'
+import { sparkGetLinkedPayment, sparkGetPayment, sparkNotesWalletId, type SparkDeposit } from '../wallet/spark'
 import { capNote, NOTE_MAX, noteLength, noteText, paymentNotesEra, readNote, setNote } from '../wallet/paymentNotes'
 import { answerWithin } from '../wallet/answerWithin'
 import { hasReceipt, receiptFor, type Receipt } from '../wallet/receipt'
@@ -62,6 +63,8 @@ type Props = {
   readPayment?: (id: string) => Promise<HistoryItem>
   // Once a note is kept or removed, so the list's row takes the new title without another read.
   onNoteSaved?: (id: string, note: string | null) => void
+  // The read behind a link to another payment of the same wallet. Null opens nothing.
+  readLink?: (link: HistoryLink) => Promise<HistoryItem | null>
 }
 
 // How long Share receipt waits for the payment's own read before saying it could not check it.
@@ -174,10 +177,20 @@ export function TransactionDetailSheet({
   names,
   readPayment = sparkGetPayment,
   onNoteSaved,
+  readLink = sparkGetLinkedPayment,
 }: Props): React.JSX.Element {
   const { t } = useTranslation()
   const prefs = useMemo(() => deviceDateTimePrefs(), [])
-  const { copied, copy, reset, explorerBase, explore } = useDetailActions(t, item != null)
+  // The payment a link opened in place of the one the caller gave, until the caller gives another.
+  const [linked, setLinked] = useState<HistoryItem | null>(null)
+  const linkTurn = useRef(0)
+  const givenId = item?.id
+  useEffect(() => {
+    linkTurn.current += 1
+    setLinked(null)
+  }, [givenId])
+  const shown = item ? linked ?? item : null
+  const { copied, copy, reset, explorerBase, explore } = useDetailActions(t, shown != null)
   const [receipt, setReceipt] = useState<ReceiptState>({ phase: 'idle' })
   // Counts openings and closings, so a read that answers after the sheet moved on is dropped.
   const receiptTurn = useRef(0)
@@ -186,7 +199,7 @@ export function TransactionDetailSheet({
   const [editing, setEditing] = useState<Editing | null>(null)
   // As the receipt's turn: a note read or save that answers after the sheet moved on is dropped.
   const noteTurn = useRef(0)
-  const shownId = item?.id
+  const shownId = shown?.id
 
   // Another payment, or none, starts with its detail and no receipt.
   useEffect(() => {
@@ -211,6 +224,8 @@ export function TransactionDetailSheet({
   function close() {
     receiptTurn.current += 1
     noteTurn.current += 1
+    linkTurn.current += 1
+    setLinked(null)
     setEditing(null)
     reset()
     onClose()
@@ -251,40 +266,54 @@ export function TransactionDetailSheet({
   // The receipt states the payment as the SDK has it now, not as the list read it, so a press reads it
   // again and draws only a payment that is still completed. A read that fails or does not answer draws
   // nothing and says so.
-  function shareReceipt(shown: HistoryItem) {
+  function shareReceipt(payment: HistoryItem) {
     if (receipt.phase === 'checking') {
       return
     }
     const turn = ++receiptTurn.current
     setReceipt({ phase: 'checking' })
-    answerWithin(readPayment(shown.id).catch(() => null), RECEIPT_READ_MS).then(fresh => {
+    answerWithin(readPayment(payment.id).catch(() => null), RECEIPT_READ_MS).then(fresh => {
       if (turn !== receiptTurn.current) {
         return
       }
-      const made = fresh && fresh.id === shown.id ? receiptFor(fresh, t, prefs) : null
+      const made = fresh && fresh.id === payment.id ? receiptFor(fresh, t, prefs) : null
       setReceipt(made ? { phase: 'ready', receipt: made } : { phase: 'failed' })
     })
   }
 
+  // A link opens only what its read answers, and only while the sheet still shows what it was tapped on.
+  function openLink(link: HistoryLink) {
+    const turn = ++linkTurn.current
+    readLink(link).then(
+      found => {
+        if (turn === linkTurn.current && found) {
+          reset()
+          setLinked(found)
+        }
+      },
+      () => undefined,
+    )
+  }
+
   return (
-    <Sheet visible={item != null} onClose={close} closeLabel={t('history.detail.close')} keyboard ownScroll>
-        {item && receipt.phase === 'ready' ? <ReceiptShare receipt={receipt.receipt} /> : null}
+    <Sheet visible={shown != null} onClose={close} closeLabel={t('history.detail.close')} keyboard ownScroll>
+        {shown && receipt.phase === 'ready' ? <ReceiptShare receipt={receipt.receipt} /> : null}
         {/* The editor takes the sheet's body, as the receipt does, since iOS refuses a Modal over one. */}
-        {item && receipt.phase !== 'ready' && editing ? (
+        {shown && receipt.phase !== 'ready' && editing ? (
           <NoteEditor
             editing={editing}
             changed={note.phase === 'ready' && noteChanged(note.text, editing.text)}
             onChange={text => setEditing({ ...editing, text: capNote(text) })}
-            onSave={() => saveNote(item.id)}
+            onSave={() => saveNote(shown.id)}
             onCancel={() => setEditing(null)}
             t={t}
           />
         ) : null}
-        {item && receipt.phase !== 'ready' && !editing && (
+        {shown && receipt.phase !== 'ready' && !editing && (
           <Detail
             // A new payment starts with its technical details closed.
-            key={item.id}
-            item={item}
+            key={shown.id}
+            item={shown}
             names={names}
             copied={copied}
             onCopy={copy}
@@ -292,10 +321,11 @@ export function TransactionDetailSheet({
             prefs={prefs}
             explorerBase={explorerBase}
             onExplore={explore}
-            receipt={hasReceipt(item) ? receipt.phase : null}
-            onShareReceipt={() => shareReceipt(item)}
+            receipt={hasReceipt(shown) ? receipt.phase : null}
+            onShareReceipt={() => shareReceipt(shown)}
             note={note}
             onEditNote={editNote}
+            onOpenLink={openLink}
           />
         )}
     </Sheet>
@@ -315,6 +345,7 @@ function Detail({
   onShareReceipt,
   note,
   onEditNote,
+  onOpenLink,
 }: {
   item: HistoryItem
   names: ContactNames | undefined
@@ -329,6 +360,7 @@ function Detail({
   onShareReceipt: () => void
   note: NoteState
   onEditNote: () => void
+  onOpenLink: (link: HistoryLink) => void
 }): React.JSX.Element {
   const styles = useStyles()
   const colors = useColors()
@@ -428,6 +460,8 @@ function Detail({
             <InfoRow label={t('history.detail.destinationNetwork')} value={chainDisplayName(send.chain)} />
           ) : null}
           {item.destination ? copyRow('destination', t('history.detail.destination'), item.destination) : null}
+          {send?.refund ? <SendRefundRow refund={send.refund} onOpen={onOpenLink} t={t} /> : null}
+          {send?.refund?.txHash ? copyRow('refundTx', t('history.detail.refundTxid'), send.refund.txHash) : null}
           {item.crossChain ? (
             <InfoRow
               label={t('history.detail.from')}
@@ -450,6 +484,14 @@ function Detail({
           {send?.txHash
             ? copyRow('sourceTx', t('history.detail.sourceTx', { chain: chainDisplayName(send.chain) }), send.txHash)
             : null}
+          {item.refundOf ? (
+            <LinkRow
+              label={t('history.detail.refundOf')}
+              value={t('history.detail.view')}
+              onPress={() => item.refundOf && onOpenLink(item.refundOf.send)}
+              t={t}
+            />
+          ) : null}
           <NoteRow note={note} onPress={onEditNote} t={t} />
           {hasTechnicalDetails(item) ? (
             <DetailsFold label={t('history.detail.technical')}>
@@ -731,6 +773,58 @@ function InfoRow(
       )}
     </FigureRow>
   )
+}
+
+// A row that opens another payment of the same wallet, drawn as the note's Add.
+function LinkRow({
+  label,
+  value,
+  onPress,
+  t,
+}: {
+  label: string
+  value: string
+  onPress: () => void
+  t: (key: string, opts?: Record<string, unknown>) => string
+}): React.JSX.Element {
+  const listRow = useListRow()
+  return (
+    <Touch onPress={onPress} feedback="row" label={joinLabels(t, [label, value])}>
+      <FigureRow label={label} style={listRow}>
+        <Txt role="bodyStrong" tone="accent">
+          {value}
+        </Txt>
+      </FigureRow>
+    </Touch>
+  )
+}
+
+// Where a refunded send's refund stands: a link once it is a payment of this wallet, a line saying it is
+// not in the wallet once a synced read answered without it, a skeleton while the first sync is awaited,
+// and nothing while no read has answered.
+function SendRefundRow({
+  refund,
+  onOpen,
+  t,
+}: {
+  refund: NonNullable<NonNullable<HistoryItem['crossChainSend']>['refund']>
+  onOpen: (link: HistoryLink) => void
+  t: (key: string, opts?: Record<string, unknown>) => string
+}): React.JSX.Element | null {
+  const listRow = useListRow()
+  const label = t('history.detail.refundLink')
+  const found = refund.found
+  if (found) {
+    return <LinkRow label={label} value={t('history.detail.view')} onPress={() => onOpen(found)} t={t} />
+  }
+  if (refund.waiting) {
+    return (
+      <FigureRow label={label} style={listRow}>
+        <Skeleton width={120} height={font.leading.base} borderRadius={radius.full} />
+      </FigureRow>
+    )
+  }
+  return refund.absent ? <InfoRow label={label} value={t('history.detail.refundNotYet')} /> : null
 }
 
 // The person's note on the payment: Add, the text, a line saying it could not be read, or a skeleton

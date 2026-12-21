@@ -278,7 +278,11 @@
       "provider": "Proveedor",
       "message": "Mensaje del destinatario",
       "arrivalEstimate": "Llegada estimada",
-      "destinationNetwork": "Red de destino"
+      "destinationNetwork": "Red de destino",
+      "refundLink": "Devolución",
+      "refundOf": "Envío devuelto",
+      "view": "Ver",
+      "refundNotYet": "Aún no llega a la billetera"
     },
     "note": {
       "add": "Agregar",
@@ -313,7 +317,8 @@
       "unknownOutgoing": "Importe enviado desconocido",
       "conversionInPayment": "Conversión dentro de este pago",
       "shareFailed": "No se pudo compartir el archivo. Inténtalo de nuevo."
-    }
+    },
+    "refundFromSend": "De un envío a {{chain}}"
   },
   "settings": {
     "language": "Idioma",

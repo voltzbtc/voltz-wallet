@@ -2543,3 +2543,19 @@ describe('funds too small to come in', () => {
     }
   })
 })
+
+// A cross-chain refund is money that came back, so its row says from which send instead of a status.
+test('a cross-chain refund reads returned, from the send it came back from', async () => {
+  const refund: HistoryItem = {
+    ...btcReceive,
+    id: 'tx-refund',
+    refundOf: { send: { paymentId: 'tx-send', walletId: 'primary' }, chain: 'ethereum' },
+  }
+  jest.mocked(sparkListHistory).mockResolvedValue([refund])
+
+  const shown = texts(await render()).join('\n')
+
+  expect(shown).toContain(i18n.t('history.returned'))
+  expect(shown).toContain(i18n.t('history.refundFromSend', { chain: 'Ethereum' }))
+  expect(shown).not.toContain(i18n.t('history.received'))
+})
