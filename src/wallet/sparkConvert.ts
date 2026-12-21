@@ -32,6 +32,11 @@ export function receiveDepositId(receiveId: string): string {
   return [hex.slice(0, 8), hex.slice(8, 12), `5${hex.slice(13, 16)}`, variant + hex.slice(17, 20), hex.slice(20, 32)].join('-')
 }
 
+// How far the price may move between the review and the quote the SDK takes at confirm, in basis points,
+// for every sale the wallet asks for, the stable balance's included. A sale for an exact output is sized
+// to survive the whole move, so it buys about this much more than was asked.
+export const CONVERT_MAX_SLIPPAGE_BPS = 100
+
 // Entered in sats, which IS the SDK's base unit for BTC, so decimals is 0 and '4200' is 4200 sats.
 export const SPARK_BTC: SparkConvertAsset = { id: BTC_ID, ticker: 'sats', name: 'Bitcoin', decimals: 0 }
 

@@ -137,7 +137,7 @@ import {
 } from './crossChain'
 import { conversionNotesEra, keepConversionNote, withConversionNotes } from './conversionNotes'
 import { exportNotesFor, withPaymentNotes } from './paymentNotes'
-import { formatBaseUnitsExact, receiveDepositId, toBaseUnitsExact } from './sparkConvert'
+import { CONVERT_MAX_SLIPPAGE_BPS, formatBaseUnitsExact, receiveDepositId, toBaseUnitsExact } from './sparkConvert'
 import { sparkInvoiceNamesAmount } from './sparkInvoice'
 import { parseZap } from './history'
 import type {
@@ -578,8 +578,8 @@ function buildConfig(lnurlDomain: string | undefined, exitHeld: boolean): Config
       defaultActiveLabel: undefined,
       thresholdSats: undefined,
       // The SDK's default of 10 bps is also the least it takes. Past this figure the provider refunds the
-      // conversion rather than deliver short. Matches CONVERT_MAX_SLIPPAGE_BPS.
-      maxSlippageBps: 100,
+      // conversion rather than deliver short.
+      maxSlippageBps: CONVERT_MAX_SLIPPAGE_BPS,
     }
   }
   // Cross-chain sends stay disabled unless this config is passed. Undefined fields keep the SDK defaults.
@@ -6314,10 +6314,6 @@ export type SparkConvertQuote = {
   /** Conversion fee, in sats when converting from BTC, else in token base units. */
   feeBaseUnits: number | undefined
 }
-
-// How far the price may move between the review and the quote the SDK takes at confirm, in basis points.
-// An exact output is sized to survive the whole move, so it buys about this much more than was asked.
-const CONVERT_MAX_SLIPPAGE_BPS = 100
 
 // On an exact input the SDK's amountOut is the floor it accepts, the provider's estimate cut by the
 // slippage allowed (ConversionAmount::AmountIn in token_conversion/orchestra), so a cost read from it
