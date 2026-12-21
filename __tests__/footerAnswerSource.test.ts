@@ -16,6 +16,10 @@ const DIRS = [join(ROOT, 'src', 'screens'), join(ROOT, 'src', 'components')]
 const LAYOUT = new Set(['View', 'Row', 'FooterAction', 'Fragment'])
 // The actions themselves. What they hold is their own label.
 const ACTIONS = new Set(['GradientButton', 'Touch'])
+// A footer's actions that draw their own answer above them, inside one FooterAnswer, when given one.
+// What the screen passes as that answer is then inside FooterAnswer and is not read; the component's
+// own source is held to the rule below, so the rule moves with it.
+const ACTIONS_WITH_ANSWER = new Set(['SaveFooter'])
 // Drawn in the place of the action while it is not known which one it is, at that action's size, so
 // nothing stands under it to be pushed off.
 const IN_THE_ACTIONS_PLACE = ['src/screens/LoginScreen.tsx Skeleton']
@@ -30,6 +34,15 @@ function tsxFiles(dir: string): string[] {
   })
 }
 
+const hasAttribute = (node: ts.Node, attribute: string): boolean => {
+  const attributes = ts.isJsxElement(node)
+    ? node.openingElement.attributes
+    : ts.isJsxSelfClosingElement(node)
+      ? node.attributes
+      : undefined
+  return attributes?.properties.some(one => ts.isJsxAttribute(one) && one.name.getText() === attribute) ?? false
+}
+
 type Footer = {
   line: number
   // What the footer draws outside FooterAnswer that is neither a layout box nor an action.
@@ -39,9 +52,10 @@ type Footer = {
   answers: number
 }
 
-// Every footer of a file, following the names it reads (a footer kept in a const, a const inside a
-// footer, a helper that returns the button, a name assigned later) to what they hold in that file.
-function footersOf(source: string, name = 'source.tsx'): Footer[] {
+// Reads what a node of a file draws, following the names it reads (a footer kept in a const, a const
+// inside a footer, a helper that returns the button, a name assigned later) to what they hold in that file.
+// `drawn` names the props a component draws as they come, so one read outside FooterAnswer is loose.
+function readerOf(source: string, name: string, drawn: string[] = []) {
   const sf = ts.createSourceFile(name, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
   const held = new Map<string, ts.Node[]>()
   const hold = (key: string, node: ts.Node): void => {
@@ -89,6 +103,9 @@ function footersOf(source: string, name = 'source.tsx'): Footer[] {
     if (tag !== null && ACTIONS.has(tag)) {
       return 0
     }
+    if (tag !== null && ACTIONS_WITH_ANSWER.has(tag)) {
+      return hasAttribute(node, 'answer') ? 1 : 0
+    }
     if (tag !== null && !LAYOUT.has(tag.replace(/^React\./, ''))) {
       loose.push({ tag, line: lineOf(node) })
       return 0
@@ -104,6 +121,9 @@ function footersOf(source: string, name = 'source.tsx'): Footer[] {
       return read(node.right, loose, seen)
     }
     let answers = 0
+    if (ts.isIdentifier(node) && isReference(node) && drawn.includes(node.text)) {
+      loose.push({ tag: node.text, line: lineOf(node) })
+    }
     if (ts.isIdentifier(node) && isReference(node) && held.has(node.text) && !seen.has(node.text)) {
       const next = new Set(seen).add(node.text)
       answers += Math.max(...held.get(node.text)!.map(value => read(value, loose, next)))
@@ -114,6 +134,12 @@ function footersOf(source: string, name = 'source.tsx'): Footer[] {
     return answers
   }
 
+  return { sf, read, lineOf, tagOf }
+}
+
+// Every footer of a file, and what each one draws.
+function footersOf(source: string, name = 'source.tsx'): Footer[] {
+  const { sf, read, lineOf } = readerOf(source, name)
   const footers: Footer[] = []
   const visit = (node: ts.Node): void => {
     if (
@@ -212,6 +238,73 @@ test('the scan reads what a condition draws and not what it asks', () => {
 test('the scan counts the answers one state can draw, not those of two branches', () => {
   expect(footer('<View><FooterAnswer />{bad && <FooterAnswer />}<GradientButton /></View>')[0].answers).toBe(2)
   expect(footer('<View>{held ? <FooterAnswer /> : <FooterAnswer />}<GradientButton /></View>')[0].answers).toBe(1)
+})
+
+test('the scan reads SaveFooter as the actions, and its answer as the one FooterAnswer it draws', () => {
+  expect(footer('<SaveFooter shown label="Save" answer={error ? <ErrorBox message="x" /> : undefined} />')).toEqual([
+    { line: 1, loose: [], answers: 1 },
+  ])
+  expect(footer('<SaveFooter shown label="Save" />')).toEqual([{ line: 1, loose: [], answers: 0 }])
+  expect(footer('<View><FooterAnswer /><SaveFooter answer={<ErrorBox />} /></View>')[0].answers).toBe(2)
+  expect(footer('<View><Txt>x</Txt><SaveFooter /></View>')[0].loose).toEqual([{ tag: 'Txt', line: 1 }])
+})
+
+// What SaveFooter returns, read as a footer is: the scan above passes it as the actions, so this is what
+// holds it to the rule. A screen's answer reaches it as the `answer` prop.
+type Drawn = Footer & { tags: string[] }
+
+function saveFooterReturns(source: string): Drawn[] {
+  const { sf, read, lineOf, tagOf } = readerOf(source, 'SaveFooter.tsx', ['answer'])
+  const component = sf.statements.find(
+    (one): one is ts.FunctionDeclaration => ts.isFunctionDeclaration(one) && one.name?.text === 'SaveFooter',
+  )
+  const returns: ts.Expression[] = []
+  const visit = (node: ts.Node): void => {
+    if (ts.isReturnStatement(node) && node.expression) {
+      returns.push(node.expression)
+    }
+    // A return inside a nested function, an event handler, is not what the component draws.
+    if (!ts.isFunctionLike(node)) {
+      ts.forEachChild(node, visit)
+    }
+  }
+  if (component?.body) {
+    ts.forEachChild(component.body, visit)
+  }
+  return returns.map(expression => {
+    const loose: Footer['loose'] = []
+    const answers = read(expression, loose, new Set())
+    const tags: string[] = []
+    const collect = (node: ts.Node): void => {
+      const tag = tagOf(node)
+      if (tag !== null) {
+        tags.push(tag)
+      }
+      ts.forEachChild(node, collect)
+    }
+    collect(expression)
+    return { line: lineOf(expression), loose, answers, tags }
+  })
+}
+
+test('SaveFooter draws nothing above its button outside FooterAnswer, and one FooterAnswer at most', () => {
+  const returns = saveFooterReturns(readFileSync(join(ROOT, 'src', 'components', 'SaveFooter.tsx'), 'utf8'))
+  // The check reads the footer that holds the button and the answer, not only the empty gap.
+  const withButton = returns.filter(one => one.tags.includes('GradientButton'))
+  expect(withButton).toHaveLength(1)
+  expect(withButton[0].answers).toBe(1)
+  expect(returns.flatMap(one => one.loose.map(({ tag, line }) => `src/components/SaveFooter.tsx:${line} ${tag}`))).toEqual([])
+  expect(returns.filter(one => one.answers > 1)).toEqual([])
+})
+
+test('the SaveFooter check finds its answer or a line drawn outside FooterAnswer', () => {
+  const component = (body: string) =>
+    `export function SaveFooter({ shown, answer }) {\n  return (<View>${body}{shown ? <GradientButton /> : null}</View>)\n}`
+  expect(saveFooterReturns(component('{answer ? <FooterAnswer>{answer}</FooterAnswer> : null}'))[0].loose).toEqual([])
+  expect(saveFooterReturns(component('{answer}'))[0].loose).toEqual([{ tag: 'answer', line: 2 }])
+  expect(saveFooterReturns(component('<FooterAnswer>{answer}</FooterAnswer><Txt>x</Txt>'))[0].loose).toEqual([
+    { tag: 'Txt', line: 2 },
+  ])
 })
 
 describe('the footers of src/screens and src/components', () => {

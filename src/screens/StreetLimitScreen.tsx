@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { View } from 'react-native'
 import { useNavigation } from '@react-navigation/native'
 import { useTranslation } from 'react-i18next'
-import { FooterAction, FooterAnswer, Screen } from '../components/Screen'
+import { Screen } from '../components/Screen'
+import { SaveFooter } from '../components/SaveFooter'
 import { Field } from '../components/Field'
 import { ErrorBox } from '../components/ErrorBox'
-import { GradientButton } from '../components/GradientButton'
 import { Skeleton } from '../components/Skeleton'
 import { Txt } from '../components/Txt'
 import { useStreetBiometry, type StreetWord } from '../hooks/useStreetBiometry'
@@ -15,7 +15,7 @@ import { resolveDisplayCurrency } from '../wallet/fiatDisplay'
 import { resolveDefaultFiat } from '../wallet/deviceLocale'
 import { decimalMark, fiatAffixes, fiatFractionSize, type FiatCurrency } from '../wallet/fiat'
 import { STREET_NOT_CONFIRMED } from './StreetProtectionScreen'
-import { radius, space, touch } from '../theme'
+import { radius, touch } from '../theme'
 
 // Literal keys, so the locale test sees each one the screen asks for.
 const EDIT_HINT: Record<StreetWord, string> = {
@@ -78,16 +78,15 @@ export function StreetLimitScreen(): React.JSX.Element {
     typed ?? (limit.currency === currency ? limitInputText(limit.amount, decimalMark(), fraction) : '')
   const amount = parseLimitInput(text, decimalMark(), fraction)
   const affixes = fiatAffixes(currency)
+  // Save is there only for an amount other than the limit in force. A limit kept in another currency
+  // starts the field empty, so any amount typed there is a change.
+  const changed = amount !== null && !(currency === limit.currency && amount === limit.amount)
 
   async function save() {
-    if (amount === null) {
+    if (amount === null || !changed) {
       return
     }
     const next = { currency, amount }
-    if (next.currency === limit.currency && next.amount === limit.amount) {
-      navigation.goBack()
-      return
-    }
     setBusy(true)
     setFailure(null)
     try {
@@ -115,16 +114,13 @@ export function StreetLimitScreen(): React.JSX.Element {
       keyboard
       layout="padded"
       footer={
-        <View style={styles.footer}>
-          {failure !== null && (
-            <FooterAnswer>
-              <ErrorBox message={failure} style={styles.error} />
-            </FooterAnswer>
-          )}
-          <FooterAction concealed={amount === null}>
-            <GradientButton label={t('street.save')} loading={busy} disabled={amount === null} onPress={save} />
-          </FooterAction>
-        </View>
+        <SaveFooter
+          shown={changed}
+          label={t('street.save')}
+          loading={busy}
+          onPress={save}
+          answer={failure !== null ? <ErrorBox message={failure} /> : undefined}
+        />
       }>
       <Field
         accessibilityLabel={t('street.limitLabel')}
@@ -139,12 +135,3 @@ export function StreetLimitScreen(): React.JSX.Element {
     </Screen>
   )
 }
-
-const styles = StyleSheet.create({
-  footer: {
-    padding: space.xl,
-  },
-  error: {
-    marginBottom: space.md,
-  },
-})

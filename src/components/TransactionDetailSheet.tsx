@@ -224,7 +224,7 @@ export function TransactionDetailSheet({
 
   // A failed save keeps the editor and its text, so nothing typed is lost to a retry.
   function saveNote(paymentId: string) {
-    if (!editing || editing.saving || note.phase !== 'ready') {
+    if (!editing || editing.saving || note.phase !== 'ready' || !noteChanged(note.text, editing.text)) {
       return
     }
     const turn = noteTurn.current
@@ -273,6 +273,7 @@ export function TransactionDetailSheet({
         {item && receipt.phase !== 'ready' && editing ? (
           <NoteEditor
             editing={editing}
+            changed={note.phase === 'ready' && noteChanged(note.text, editing.text)}
             onChange={text => setEditing({ ...editing, text: capNote(text) })}
             onSave={() => saveNote(item.id)}
             onCancel={() => setEditing(null)}
@@ -772,14 +773,21 @@ function NoteRow({
 }
 
 // The note's editor, in the sheet's body. The count is in code points, as the limit is.
+// A note is kept trimmed and an empty one as none, so the text is compared as it would be kept.
+function noteChanged(kept: string | null, typed: string): boolean {
+  return noteText(typed) !== (kept ?? '')
+}
+
 function NoteEditor({
   editing,
+  changed,
   onChange,
   onSave,
   onCancel,
   t,
 }: {
   editing: Editing
+  changed: boolean
   onChange: (text: string) => void
   onSave: () => void
   onCancel: () => void
@@ -798,10 +806,11 @@ function NoteEditor({
         hint={t('history.note.count', { used: noteLength(editing.text), max: NOTE_MAX })}
       />
       <ErrorBox message={editing.failed ? t('history.note.saveFailed') : null} />
+      {/* Concealed rather than unmounted while nothing changed, so Cancel under it stays put. */}
       <GradientButton
         label={t('history.note.save')}
         loading={editing.saving}
-        disabled={editing.saving}
+        disabled={editing.saving || !changed}
         onPress={onSave}
       />
       <GradientButton

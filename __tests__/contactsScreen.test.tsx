@@ -1,8 +1,12 @@
 import React from 'react'
+import Clipboard from '@react-native-clipboard/clipboard'
+import RNFS from 'react-native-fs'
 import ReactTestRenderer from 'react-test-renderer'
-import { FlatList, ScrollView, StyleSheet, Text, TextInput } from 'react-native'
+import { FlatList, ScrollView, Text, TextInput, View } from 'react-native'
+import * as Navigation from '@react-navigation/native'
 import i18n from '../src/i18n'
 import { ContactsScreen } from '../src/screens/ContactsScreen'
+import { ContactEditScreen, contactEditTitleKey } from '../src/screens/ContactEditScreen'
 import {
   sparkInspectDestination,
   sparkListContacts,
@@ -11,15 +15,31 @@ import {
   sparkSubscribeToPayments,
   sparkSyncState,
   sparkUpdateContact,
+  sparkNotesWalletId,
+  sparkReadSparkAddress,
   type BalanceSync,
   type SparkContact,
   type SparkDestinationKind,
 } from '../src/wallet/spark'
+import {
+  contactPhotoIn,
+  readContactRecords,
+  saveContactEntry,
+  setContactSparkAddress,
+  sparkAddressIn,
+} from '../src/wallet/contactRecords'
+import { pickWalletImage, takeWalletPhoto } from '../src/wallet/walletImage'
+import { ContactAvatar } from '../src/components/ContactAvatar'
 import { AddRow } from '../src/components/AddRow'
 import { EmptyState } from '../src/components/EmptyState'
 import { GradientButton } from '../src/components/GradientButton'
+import { SaveFooter } from '../src/components/SaveFooter'
 import { Sheet } from '../src/components/Sheet'
+import { ConfirmBody, ConfirmSheet } from '../src/components/ConfirmSheet'
+import { ContactBookRow } from '../src/components/ContactBookRow'
+import { Screen } from '../src/components/Screen'
 import { answerAfterReading, answerQuestion, question } from './support/question'
+import { pastSaveGuard } from './support/saveGuard'
 import { Card } from '../src/components/Card'
 import { Skeleton } from '../src/components/Skeleton'
 import { font, palettes, radius, space } from '../src/theme'
@@ -42,6 +62,8 @@ jest.mock('../src/wallet/spark', () => ({
   sparkSubscribeToPayments: jest.fn(),
   sparkSyncState: jest.fn(),
   sparkSyncWaitLeftMs: () => 0,
+  sparkNotesWalletId: jest.fn(async () => 'w1'),
+  sparkReadSparkAddress: jest.fn(),
   onSparkConnected: (cb: () => void) => {
     mockConnected.add(cb)
     cb()
@@ -52,14 +74,71 @@ jest.mock('../src/wallet/spark', () => ({
     return () => mockSynced.delete(cb)
   },
 }))
+jest.mock('../src/wallet/walletImage', () => ({
+  deleteWalletImage: jest.fn(async () => undefined),
+  discardPickedImage: jest.fn(async () => undefined),
+  pickWalletImage: jest.fn(),
+  takeWalletPhoto: jest.fn(),
+}))
+// Each screen of the little stack below reads its route from this context. A focus effect runs while its
+// screen is in front and is cleaned up when another screen covers it, as React Navigation's does, so
+// the list goes on mounted under the editor and reads itself again when the editor goes back.
 jest.mock('@react-navigation/native', () => {
   const react = require('react')
+  const RouteContext = react.createContext(null)
   return {
-    useNavigation: () => ({ navigate: mockNavigate, popTo: mockPopTo }),
-    useRoute: () => ({ params: mockRouteParams }),
-    useFocusEffect: (cb: () => void) => react.useEffect(cb, []),
+    __RouteContext: RouteContext,
+    useNavigation: () => react.useContext(RouteContext).navigation,
+    useRoute: () => ({ params: react.useContext(RouteContext).params }),
+    useFocusEffect: (cb: () => void | (() => void)) => {
+      const { focused } = react.useContext(RouteContext)
+      react.useEffect(() => (focused ? cb() : undefined), [focused, cb])
+    },
   }
 })
+
+type StackRoute = { key: number; name: 'Contacts' | 'ContactEdit'; params: unknown }
+const RouteContext = (Navigation as unknown as { __RouteContext: React.Context<unknown> }).__RouteContext
+const SCREENS = { Contacts: ContactsScreen, ContactEdit: ContactEditScreen }
+
+let stackNavigation: { goBack: () => void; setParams: (params: object) => void } | null = null
+
+// The list, with the editor pushed over it by navigate and taken off by goBack.
+function ContactsStack(): React.JSX.Element {
+  const [routes, setRoutes] = React.useState<StackRoute[]>([{ key: 0, name: 'Contacts', params: mockRouteParams }])
+  const navigation = React.useMemo(
+    () => ({
+      // A screen outside this stack, the photo's adjust step for one, is only recorded.
+      navigate: (name: StackRoute['name'], params?: unknown) => {
+        mockNavigate(name, params)
+        if (name in SCREENS) {
+          setRoutes(held => [...held, { key: held.length, name, params }])
+        }
+      },
+      goBack: () => setRoutes(held => held.slice(0, -1)),
+      // Merged into the screen in front, as the adjust step's return and setParams both do.
+      setParams: (params: object) =>
+        setRoutes(held => held.map((route, at) => (at === held.length - 1 ? { ...route, params: { ...(route.params as object), ...params } } : route))),
+      popTo: mockPopTo,
+    }),
+    [],
+  )
+  stackNavigation = navigation
+  return (
+    <>
+      {routes.map((route, at) => {
+        const Shown = SCREENS[route.name]
+        return (
+          <RouteContext.Provider key={route.key} value={{ navigation, params: route.params, focused: at === routes.length - 1 }}>
+            <View testID={`screen:${route.name}`}>
+              <Shown />
+            </View>
+          </RouteContext.Provider>
+        )
+      })}
+    </>
+  )
+}
 
 async function settle(): Promise<void> {
   for (let i = 0; i < 6; i++) {
@@ -72,14 +151,15 @@ async function settle(): Promise<void> {
 async function render(): Promise<ReactTestRenderer.ReactTestRenderer> {
   let tree!: ReactTestRenderer.ReactTestRenderer
   await ReactTestRenderer.act(async () => {
-    tree = ReactTestRenderer.create(<ContactsScreen />)
+    tree = ReactTestRenderer.create(<ContactsStack />)
   })
   await settle()
   return tree
 }
 
-function texts(tree: ReactTestRenderer.ReactTestRenderer): string[] {
-  return tree.root.findAllByType(Text).flatMap(node => {
+function texts(tree: ReactTestRenderer.ReactTestRenderer | ReactTestRenderer.ReactTestInstance): string[] {
+  const root = 'root' in tree ? tree.root : tree
+  return root.findAllByType(Text).flatMap(node => {
     const children = node.props.children
     return (Array.isArray(children) ? children : [children]).filter(
       (child): child is string => typeof child === 'string',
@@ -87,15 +167,59 @@ function texts(tree: ReactTestRenderer.ReactTestRenderer): string[] {
   })
 }
 
+// The editor screen, or undefined while the list is in front.
+function editorOf(tree: ReactTestRenderer.ReactTestRenderer): ReactTestRenderer.ReactTestInstance | undefined {
+  return tree.root.findAll(n => n.props.testID === 'screen:ContactEdit' && typeof n.type === 'string')[0]
+}
+
+function editor(tree: ReactTestRenderer.ReactTestRenderer): ReactTestRenderer.ReactTestInstance {
+  const shown = editorOf(tree)
+  if (!shown) {
+    throw new Error('the editor is not open')
+  }
+  return shown
+}
+
+const editorOpen = (tree: ReactTestRenderer.ReactTestRenderer): boolean => editorOf(tree) !== undefined
+
 async function pressBtn(tree: ReactTestRenderer.ReactTestRenderer, label: string): Promise<void> {
-  const btn = tree.root
-    .findAll(n => typeof n.props.onPress === 'function')
+  // The editor in front takes the press when it has the label, as the list under it is covered.
+  const scope = editorOf(tree) ?? tree.root
+  const btn = scope
+    .findAll(n => typeof n.props.onPress === 'function' && n.type !== SaveFooter)
     .find(n => n.findAllByType(Text).some(txt => txt.props.children === label))
   if (!btn) {
     throw new Error(`button not found: ${label}`)
   }
   await ReactTestRenderer.act(async () => {
     btn.props.onPress()
+  })
+  await settle()
+}
+
+// The footer's Save, or undefined while it is not drawn.
+function saveButton(tree: ReactTestRenderer.ReactTestRenderer): ReactTestRenderer.ReactTestInstance | undefined {
+  return editorOf(tree)
+    ?.findAllByType(GradientButton)
+    .find(node => node.props.label === i18n.t('contacts.save'))
+}
+
+// Save is drawn and takes a press.
+const saveOffered = (tree: ReactTestRenderer.ReactTestRenderer): boolean => {
+  const save = saveButton(tree)
+  return save !== undefined && !save.props.disabled
+}
+
+// Presses the footer's Save as a person does, after it has been on screen past its guard.
+async function pressSave(tree: ReactTestRenderer.ReactTestRenderer): Promise<void> {
+  const save = saveButton(tree)
+  if (!save) {
+    throw new Error('Save is not drawn')
+  }
+  await pastSaveGuard(async () => {
+    await ReactTestRenderer.act(async () => {
+      save.props.onPress()
+    })
   })
   await settle()
 }
@@ -113,26 +237,39 @@ async function confirmRemoval(tree: ReactTestRenderer.ReactTestRenderer): Promis
   await settle()
 }
 
+// The editor's fields, without the list's search under it.
+function sheetInputs(tree: ReactTestRenderer.ReactTestRenderer): ReactTestRenderer.ReactTestInstance[] {
+  return editor(tree).findAllByType(TextInput)
+}
+
 async function type(
   tree: ReactTestRenderer.ReactTestRenderer,
   index: number,
   value: string,
 ): Promise<void> {
   await ReactTestRenderer.act(async () => {
-    tree.root.findAllByType(TextInput)[index].props.onChangeText(value)
+    sheetInputs(tree)[index].props.onChangeText(value)
   })
 }
 
 async function focusAddress(tree: ReactTestRenderer.ReactTestRenderer): Promise<void> {
   await ReactTestRenderer.act(async () => {
-    tree.root.findAllByType(TextInput)[1].props.onFocus({})
+    sheetInputs(tree)[1].props.onFocus({})
   })
 }
 
 async function leaveAddress(tree: ReactTestRenderer.ReactTestRenderer): Promise<void> {
   await ReactTestRenderer.act(async () => {
-    tree.root.findAllByType(TextInput)[1].props.onBlur({})
+    sheetInputs(tree)[1].props.onBlur({})
   })
+}
+
+// Presses back, so the editor goes and the list in front of it reads itself again.
+async function goBack(): Promise<void> {
+  await ReactTestRenderer.act(async () => {
+    stackNavigation!.goBack()
+  })
+  await settle()
 }
 
 beforeEach(() => {
@@ -173,7 +310,7 @@ test('adds a contact with a name and a lightning address', async () => {
   await type(tree, 0, 'Bob')
   await type(tree, 1, 'bob@x.com')
 
-  await pressBtn(tree, 'Save')
+  await pressSave(tree)
 
   expect(sparkAddContact).toHaveBeenCalledWith('Bob', 'bob@x.com')
 })
@@ -184,8 +321,7 @@ test('keeps Save disabled for a malformed lightning address', async () => {
   await type(tree, 0, 'Bob')
   await type(tree, 1, 'not-an-address') // no valid user@domain
 
-  const saveBtn = tree.root.find(n => n.props.label === 'Save' && 'disabled' in n.props)
-  expect(saveBtn.props.disabled).toBe(true)
+  expect(saveButton(tree)!.props.disabled).toBe(true)
   expect(sparkAddContact).not.toHaveBeenCalled()
 })
 
@@ -195,8 +331,7 @@ test('keeps Save disabled when the domain is junk (valid user, bad domain)', asy
   await type(tree, 0, 'Bob')
   await type(tree, 1, 'bob@!!!') // username is fine, domain is not a hostname
 
-  const saveBtn = tree.root.find(n => n.props.label === 'Save' && 'disabled' in n.props)
-  expect(saveBtn.props.disabled).toBe(true)
+  expect(saveButton(tree)!.props.disabled).toBe(true)
   expect(sparkAddContact).not.toHaveBeenCalled()
 })
 
@@ -223,11 +358,11 @@ describe('removing a contact', () => {
       confirm: i18n.t('contacts.removeConfirm'),
       danger: true,
     })
-    expect(tree.root.findAllByType(Sheet)).toHaveLength(1)
+    expect(editorOpen(tree)).toBe(true)
     expect(sparkDeleteContact).not.toHaveBeenCalled()
   })
 
-  test('Cancel deletes nothing and leaves the sheet open', async () => {
+  test('Cancel deletes nothing and leaves the editor open', async () => {
     const tree = await render()
     await openAliceRow(tree)
     await pressBtn(tree, 'Remove contact')
@@ -235,23 +370,23 @@ describe('removing a contact', () => {
     await reply(tree, i18n.t('common.cancel'))
 
     expect(sparkDeleteContact).not.toHaveBeenCalled()
-    expect(tree.root.findByType(Sheet).props.visible).toBe(true)
+    expect(editorOpen(tree)).toBe(true)
     expect(question(tree)).toBeNull()
   })
 
-  test('the backdrop ends the question and leaves the sheet open', async () => {
+  test('the backdrop ends the question and leaves the editor open', async () => {
     const tree = await render()
     await openAliceRow(tree)
     await pressBtn(tree, 'Remove contact')
 
-    await ReactTestRenderer.act(async () => tree.root.findByType(Sheet).props.onClose())
+    await ReactTestRenderer.act(async () => editor(tree).findByType(ConfirmSheet).props.onClose())
 
     expect(question(tree)).toBeNull()
     expect(sparkDeleteContact).not.toHaveBeenCalled()
-    expect(tree.root.findByType(Sheet).props.visible).toBe(true)
+    expect(editorOpen(tree)).toBe(true)
   })
 
-  test('the destructive answer deletes it once and reads the list again', async () => {
+  test('the destructive answer deletes it once, goes back, and the list reads again', async () => {
     const tree = await render()
     await openAliceRow(tree)
     await pressBtn(tree, 'Remove contact')
@@ -262,17 +397,29 @@ describe('removing a contact', () => {
     expect(sparkDeleteContact).toHaveBeenCalledTimes(1)
     expect(sparkDeleteContact).toHaveBeenCalledWith('c1')
     expect(jest.mocked(sparkListContacts).mock.calls.length).toBe(reads + 1)
-    expect(tree.root.findByType(Sheet).props.visible).toBe(false)
+    expect(editorOpen(tree)).toBe(false)
   })
 
-  // The question takes the place of the sheet's own buttons in a panel already open, so the second tap
-  // of a double tap on Remove contact lands where its confirm now is.
-  test('a confirm pressed as the question appears removes nothing, and one after 500 ms removes once', async () => {
+  // From the editor the question slides up in its own sheet, which takes no touch while it moves in, as
+  // the wallet's removal does.
+  test('from the editor the question is a sheet of its own that slides in', async () => {
+    const tree = await render()
+    await openAliceRow(tree)
+    await pressBtn(tree, 'Remove contact')
+    expect(editor(tree).findByType(ConfirmSheet).props.request).not.toBeNull()
+    expect(editor(tree).findByType(ConfirmBody).props.slidesIn).toBe(true)
+  })
+
+  // From the hold the question takes the place of the sheet's rows in a panel already open, so the
+  // second tap of a double tap on Remove lands where its confirm now is.
+  test('a confirm pressed as the question appears in the hold sheet removes nothing, and one after 500 ms removes once', async () => {
     jest.useFakeTimers()
     try {
       const tree = await render()
-      await openAliceRow(tree)
-      await pressBtn(tree, 'Remove contact')
+      const row = tree.root.findAllByType(ContactBookRow).find(r => r.props.name === 'Alice')!
+      await ReactTestRenderer.act(async () => row.props.onLongPress())
+      await settle()
+      await pressBtn(tree, i18n.t('contacts.removeConfirm'))
 
       await reply(tree, i18n.t('contacts.removeConfirm'))
       expect(sparkDeleteContact).not.toHaveBeenCalled()
@@ -309,6 +456,7 @@ test('in picking mode, tapping a contact fills the send destination', async () =
   expect(mockPopTo).toHaveBeenCalledWith('Send', {
     destination: 'alice@breez.tips',
     contactName: 'Alice',
+    contactId: 'c1',
     picked: expect.any(Number),
   })
   expect(mockNavigate).not.toHaveBeenCalled()
@@ -333,35 +481,107 @@ test('says nothing about being empty while it is still loading', async () => {
   expect(texts(tree).join(' ')).toContain(i18n.t('contacts.empty'))
 })
 
-// The sheet stops under the top of the screen, and at the largest text sizes two fields and two buttons
-// pass that, so what does not fit is reached by scrolling and not left below the edge.
-describe('the sheet scrolls what it holds', () => {
-  const open: [string, string, string[]][] = [
-    ['a new contact', i18n.t('contacts.add'), ['contacts.save']],
-    ['an edited one', 'Alice', ['contacts.save', 'contacts.remove']],
-  ]
+// The editor is a screen of its own (DESIGN 4): labelled fields in a scroll, Remove in the body, and Save
+// in a fixed footer, so Remove never moves when Save comes and goes.
+describe('the editor screen', () => {
+  const ALICE: SparkContact = { id: 'c1', name: 'Alice', address: 'alice@breez.tips' }
+  const labels = (tree: ReactTestRenderer.ReactTestRenderer) => sheetInputs(tree).map(input => input.props.accessibilityLabel)
+  const body = (tree: ReactTestRenderer.ReactTestRenderer) => editor(tree).findByType(ScrollView)
 
-  test.each(open)('with %s, both fields and every button are inside one scroll', async (_name, label, buttons) => {
+  test('Add contact opens it with no contact, titled as a new one', async () => {
     const tree = await render()
-    await pressBtn(tree, label)
-    const sheet = tree.root.findByType(Sheet)
-    const scroll = sheet.findByType(ScrollView)
-    expect(sheet.findAllByType(TextInput)).toHaveLength(2)
-    expect(scroll.findAllByType(TextInput)).toHaveLength(2)
-    expect(scroll.findAllByType(GradientButton).map(button => button.props.label)).toEqual(buttons.map(key => i18n.t(key)))
-    expect(sheet.findAllByType(GradientButton)).toHaveLength(buttons.length)
-    // A button answers the first tap while the keyboard is up, instead of only closing it.
-    expect(scroll.props.keyboardShouldPersistTaps).toBe('handled')
-    expect(flatStyle(scroll.props.contentContainerStyle).gap).toBe(space.lg)
+    await pressBtn(tree, i18n.t('contacts.add'))
+    expect(mockNavigate).toHaveBeenCalledWith('ContactEdit', undefined)
+    expect(contactEditTitleKey(undefined)).toBe('contacts.newTitle')
+    expect(contactEditTitleKey({})).toBe('contacts.newTitle')
   })
 
-  test('the question about removing it stands in for the fields, in the same sheet', async () => {
+  test('a tap on a contact opens it on that contact, titled as an edit', async () => {
+    const tree = await render()
+    await pressBtn(tree, 'Alice')
+    expect(mockNavigate).toHaveBeenCalledWith('ContactEdit', { contact: ALICE })
+    expect(contactEditTitleKey({ contact: ALICE })).toBe('contacts.editTitle')
+    expect(sheetInputs(tree).map(input => input.props.value)).toEqual(['Alice', 'alice@breez.tips', ''])
+  })
+
+  test.each([
+    ['a new contact', () => i18n.t('contacts.add')],
+    ['an edited one', () => 'Alice'],
+  ])('with %s, the three fields are labelled and inside the scroll, which the keyboard does not block', async (_name, label) => {
+    const tree = await render()
+    await pressBtn(tree, label())
+    expect(labels(tree)).toEqual([i18n.t('contacts.namePlaceholder'), i18n.t('contacts.addressLabel'), i18n.t('contacts.sparkLabel')])
+    expect(body(tree).findAllByType(TextInput)).toHaveLength(3)
+    const screen = editor(tree).findByType(Screen)
+    expect(screen.props.keyboard).toBe(true)
+    expect(screen.props.footer.type).toBe(SaveFooter)
+    // A button answers the first tap while the keyboard is up, instead of only closing it.
+    expect(body(tree).props.keyboardShouldPersistTaps).toBe('handled')
+    expect(flatStyle(screen.props.contentStyle).gap).toBe(space.xl)
+  })
+
+  test('a new contact has Save in view from the start, unusable until the form is, and no Remove', async () => {
+    const tree = await render()
+    await pressBtn(tree, i18n.t('contacts.add'))
+    expect(saveButton(tree)).toBeDefined()
+    expect(saveOffered(tree)).toBe(false)
+    expect(texts(editor(tree))).not.toContain(i18n.t('contacts.remove'))
+
+    await type(tree, 0, 'Bob')
+    await type(tree, 1, 'bob@x.com')
+    expect(saveOffered(tree)).toBe(true)
+  })
+
+  test('a contact that exists draws no Save until something differs, and Remove sits in the body, not the footer', async () => {
+    const tree = await render()
+    await pressBtn(tree, 'Alice')
+    expect(saveButton(tree)).toBeUndefined()
+    const removeOf = () => body(tree).findAllByType(GradientButton).find(node => node.props.label === i18n.t('contacts.remove'))
+    expect(removeOf()?.props.variant).toBe('danger')
+    const placeBefore = body(tree).findAllByType(GradientButton).indexOf(removeOf()!)
+
+    await type(tree, 0, 'Alicia')
+
+    expect(saveOffered(tree)).toBe(true)
+    expect(editor(tree).findByType(SaveFooter).findAllByType(GradientButton).map(node => node.props.label)).toEqual([
+      i18n.t('contacts.save'),
+    ])
+    expect(body(tree).findAllByType(GradientButton).indexOf(removeOf()!)).toBe(placeBefore)
+  })
+
+  test('a Save pressed inside its first half second saves nothing', async () => {
+    const tree = await render()
+    await pressBtn(tree, 'Alice')
+    await type(tree, 0, 'Alicia')
+    await ReactTestRenderer.act(async () => saveButton(tree)!.props.onPress())
+    await settle()
+    expect(sparkUpdateContact).not.toHaveBeenCalled()
+
+    await pressSave(tree)
+    expect(sparkUpdateContact).toHaveBeenCalledWith('c1', 'Alicia', 'alice@breez.tips')
+  })
+
+  test('the question about removing it opens over the editor, which keeps its fields', async () => {
     const tree = await render()
     await pressBtn(tree, 'Alice')
     await pressBtn(tree, i18n.t('contacts.remove'))
     expect(question(tree)).not.toBeNull()
-    expect(tree.root.findByType(Sheet).findAllByType(TextInput)).toHaveLength(0)
-    expect(tree.root.findByType(Sheet).findAllByType(ScrollView)).toHaveLength(1)
+    expect(editor(tree).findAllByType(ConfirmBody)).toHaveLength(1)
+    expect(sheetInputs(tree)).toHaveLength(3)
+  })
+
+  test('the hold sheet\'s Edit opens it once the sheet has gone', async () => {
+    const tree = await render()
+    const row = tree.root.findAllByType(ContactBookRow).find(r => r.props.name === 'Alice')!
+    await ReactTestRenderer.act(async () => row.props.onLongPress())
+    await settle()
+    await pressBtn(tree, i18n.t('contacts.edit'))
+    expect(mockNavigate).not.toHaveBeenCalled()
+
+    await ReactTestRenderer.act(async () => tree.root.findByType(Sheet).props.onDismiss())
+    await settle()
+    expect(mockNavigate).toHaveBeenCalledWith('ContactEdit', { contact: ALICE })
+    expect(sheetInputs(tree).map(input => input.props.value)).toEqual(['Alice', 'alice@breez.tips', ''])
   })
 })
 
@@ -418,7 +638,7 @@ describe('when the list read fails', () => {
     await type(tree, 0, 'Bob')
     await type(tree, 1, 'bob@x.com')
 
-    await pressBtn(tree, 'Save')
+    await pressSave(tree)
 
     expect(sparkAddContact).toHaveBeenCalledWith('Bob', 'bob@x.com')
     expect(texts(tree)).toContain(loadFailed())
@@ -448,7 +668,7 @@ describe('only the last read started lands', () => {
     await pressBtn(tree, 'Add contact')
     await type(tree, 0, 'Bob')
     await type(tree, 1, 'bob@x.com')
-    await pressBtn(tree, 'Save')
+    await pressSave(tree)
     expect(texts(tree)).toContain('Bob')
     return { tree, first }
   }
@@ -470,26 +690,6 @@ describe('only the last read started lands', () => {
   })
 })
 
-test('keeps the remove button away from the save button rather than one gap from it', async () => {
-  // The sheet lays its children out on one uniform gap, so without this the destructive action sits
-  // exactly as far from Save as the title sits from the first field. That distance is worth choosing.
-  jest
-    .mocked(sparkListContacts)
-    .mockResolvedValue([{ id: 'c1', name: 'Alice', address: 'alice@breez.tips' }])
-  const tree = await render()
-  const row = tree.root
-    .findAll(n => typeof n.props.onPress === 'function')
-    .find(n => n.findAllByType(Text).some(x => x.props.children === 'Alice'))!
-  await ReactTestRenderer.act(async () => row.props.onPress())
-  await settle()
-
-  const remove = tree.root
-    .findAllByType(GradientButton)
-    .find(button => button.props.label === i18n.t('contacts.remove'))!
-  expect(remove.props.variant).toBe('danger')
-  expect(StyleSheet.flatten(remove.parent!.props.style).marginTop).toBeGreaterThan(0)
-})
-
 // The line's own style, flattened, from the pressable that holds `label`.
 function lineStyleOf(tree: ReactTestRenderer.ReactTestRenderer, label: string): Record<string, unknown> {
   const line = tree.root
@@ -508,8 +708,8 @@ test('a contact line lays its avatar, name and chevron across', async () => {
   expect(style.alignItems).toBe('center')
 })
 
-// Save stays hidden while the address does not parse, and the placeholder naming the format is gone
-// once typing starts, so the field itself says why the sheet has no Save, once the person is done.
+// Save stays unusable while the address does not parse, so the field itself says why, once the person
+// is done.
 test.each([
   ['a Spark address', 'spark1testaddr'],
   ['a Lightning invoice', 'lnbc1invoice'],
@@ -579,7 +779,7 @@ test('says nothing about the address while it is empty or once it is a lightning
   expect(texts(tree)).not.toContain(error)
 })
 
-// The line under the field is taken from the start, so Save arriving moves nothing in the sheet.
+// The line under the field is taken from the start, so the body keeps one height as the address is typed.
 test('the line under the address stands before typing and when Save appears', async () => {
   const hint = i18n.t('contacts.addressHint')
   const tree = await render()
@@ -617,63 +817,85 @@ test('says so when an edit breaks a saved contact address, and not once it parse
 
 test('a saved contact opens for editing with no address error', async () => {
   const tree = await render()
-  const row = tree.root
-    .findAll(n => typeof n.props.onPress === 'function')
-    .find(n => n.findAllByType(Text).some(x => x.props.children === 'Alice'))!
-  await ReactTestRenderer.act(async () => row.props.onPress())
-  await settle()
+  await pressBtn(tree, 'Alice')
 
-  expect(texts(tree)).toContain(i18n.t('contacts.editTitle'))
+  expect(editorOpen(tree)).toBe(true)
   expect(texts(tree)).not.toContain(i18n.t('contacts.invalidAddress'))
+})
+
+// Save is drawn only while the name or the address differs from what the contact holds, compared as a
+// save would write them, and goes when put back (I6).
+test('a saved contact offers Save only once something differs, and hides it when put back', async () => {
+  const tree = await render()
+  await pressBtn(tree, 'Alice')
+  expect(saveButton(tree)).toBeUndefined()
+  await type(tree, 0, 'Alicia')
+  expect(saveOffered(tree)).toBe(true)
+  await type(tree, 0, ' Alice ')
+  expect(saveButton(tree)).toBeUndefined()
+  await type(tree, 1, 'alice2@breez.tips')
+  expect(saveOffered(tree)).toBe(true)
+  await type(tree, 1, '₿alice@breez.tips')
+  expect(saveButton(tree)).toBeUndefined()
+  expect(sparkUpdateContact).not.toHaveBeenCalled()
+  expect(editorOpen(tree)).toBe(true)
+})
+
+test('an edit that differs but no longer holds a name shows Save unusable, and a press saves nothing', async () => {
+  const tree = await render()
+  await pressBtn(tree, 'Alice')
+  await type(tree, 0, '  ')
+  expect(saveButton(tree)).toBeDefined()
+  expect(saveOffered(tree)).toBe(false)
+  await pressSave(tree)
+  expect(sparkUpdateContact).not.toHaveBeenCalled()
+})
+
+test('a new contact is not held back by having nothing to differ from', async () => {
+  const tree = await render()
+  await pressBtn(tree, 'Add contact')
+  await type(tree, 0, 'Bob')
+  await type(tree, 1, 'bob@x.com')
+  expect(saveOffered(tree)).toBe(true)
 })
 
 // A store call that fails keeps the sheet open with what was typed and says so inside it, rather than
 // closing on nothing or doing nothing at all.
 describe('when the store call fails', () => {
-  const inSheet = (tree: ReactTestRenderer.ReactTestRenderer): string[] =>
-    tree.root
-      .findByType(Sheet)
-      .findAllByType(Text)
-      .map(node => String(node.props.children))
+  const inEditor = (tree: ReactTestRenderer.ReactTestRenderer): string[] => texts(editor(tree))
   const fields = (tree: ReactTestRenderer.ReactTestRenderer) =>
-    tree.root.findAllByType(TextInput).map(input => input.props.value)
-  async function openAlice(tree: ReactTestRenderer.ReactTestRenderer): Promise<void> {
-    const row = tree.root
-      .findAll(n => typeof n.props.onPress === 'function')
-      .find(n => n.findAllByType(Text).some(x => x.props.children === 'Alice'))!
-    await ReactTestRenderer.act(async () => row.props.onPress())
-    await settle()
-  }
+    sheetInputs(tree).map(input => input.props.value)
+  const openAlice = (tree: ReactTestRenderer.ReactTestRenderer) => pressBtn(tree, 'Alice')
 
-  test('a failed add says so in the sheet and keeps the fields', async () => {
+  test('a failed add says so on the editor and keeps the fields', async () => {
     jest.mocked(sparkAddContact).mockRejectedValueOnce(new Error('storage'))
     const tree = await render()
     await pressBtn(tree, 'Add contact')
     await type(tree, 0, 'Bob')
     await type(tree, 1, 'bob@x.com')
 
-    await pressBtn(tree, 'Save')
+    await pressSave(tree)
 
-    expect(inSheet(tree)).toContain(i18n.t('contacts.saveFailed'))
-    expect(tree.root.findByType(Sheet).props.visible).toBe(true)
-    expect(fields(tree)).toEqual(['Bob', 'bob@x.com'])
-    expect(tree.root.find(n => n.props.label === 'Save' && 'loading' in n.props).props.loading).toBe(false)
+    expect(inEditor(tree)).toContain(i18n.t('contacts.saveFailed'))
+    expect(editorOpen(tree)).toBe(true)
+    expect(fields(tree)).toEqual(['Bob', 'bob@x.com', ''])
+    expect(saveButton(tree)!.props.loading).toBe(false)
   })
 
-  test('a failed edit says so in the sheet and keeps the fields', async () => {
+  test('a failed edit says so on the editor and keeps the fields', async () => {
     jest.mocked(sparkUpdateContact).mockRejectedValueOnce(new Error('storage'))
     const tree = await render()
     await openAlice(tree)
     await type(tree, 0, 'Alice B')
 
-    await pressBtn(tree, 'Save')
+    await pressSave(tree)
 
     expect(sparkUpdateContact).toHaveBeenCalledWith('c1', 'Alice B', 'alice@breez.tips')
-    expect(inSheet(tree)).toContain(i18n.t('contacts.saveFailed'))
-    expect(fields(tree)).toEqual(['Alice B', 'alice@breez.tips'])
+    expect(inEditor(tree)).toContain(i18n.t('contacts.saveFailed'))
+    expect(fields(tree)).toEqual(['Alice B', 'alice@breez.tips', ''])
   })
 
-  test('a failed removal says so in the sheet and keeps it open', async () => {
+  test('a failed removal says so on the editor and keeps it open', async () => {
     jest.mocked(sparkDeleteContact).mockRejectedValueOnce(new Error('storage'))
     const tree = await render()
     await openAlice(tree)
@@ -681,30 +903,29 @@ describe('when the store call fails', () => {
     await pressBtn(tree, i18n.t('contacts.remove'))
     await confirmRemoval(tree)
 
-    expect(inSheet(tree)).toContain(i18n.t('contacts.removeFailed'))
-    expect(tree.root.findByType(Sheet).props.visible).toBe(true)
+    expect(inEditor(tree)).toContain(i18n.t('contacts.removeFailed'))
+    expect(editorOpen(tree)).toBe(true)
   })
 
-  test('the error is gone when the sheet opens again', async () => {
+  test('the error is gone when the editor opens again', async () => {
     jest.mocked(sparkDeleteContact).mockRejectedValueOnce(new Error('storage'))
     const tree = await render()
     await openAlice(tree)
     await pressBtn(tree, i18n.t('contacts.remove'))
     await confirmRemoval(tree)
-    expect(inSheet(tree)).toContain(i18n.t('contacts.removeFailed'))
-    await ReactTestRenderer.act(async () => tree.root.findByType(Sheet).props.onClose())
-    await settle()
+    expect(inEditor(tree)).toContain(i18n.t('contacts.removeFailed'))
+    await goBack()
 
     await openAlice(tree)
 
-    expect(inSheet(tree)).not.toContain(i18n.t('contacts.removeFailed'))
+    expect(inEditor(tree)).not.toContain(i18n.t('contacts.removeFailed'))
   })
 })
 
 const flatStyle = (raw: unknown): Record<string, unknown> =>
   Object.assign({}, ...[raw].flat(Infinity).filter(x => x && typeof x === 'object'))
 
-describe('the list as it loads, empty, and under the sheet', () => {
+describe('the list as it loads and empty', () => {
   afterEach(() => {
     jest.restoreAllMocks()
   })
@@ -779,10 +1000,10 @@ describe('an address new to the list is checked before it is saved', () => {
     await pressBtn(tree, 'Add contact')
     await type(tree, 0, 'Bob')
     await type(tree, 1, 'bob@x.com')
-    await pressBtn(tree, 'Save')
+    await pressSave(tree)
     return tree
   }
-  const sheetOpen = (tree: ReactTestRenderer.ReactTestRenderer) => tree.root.findByType(Sheet).props.visible
+  const sheetOpen = editorOpen
 
   test('an address the SDK can read saves', async () => {
     const tree = await addBob()
@@ -793,7 +1014,7 @@ describe('an address new to the list is checked before it is saved', () => {
 
   // bob@x.com can also name a BIP-353 record, whose DNS proof may have met a network that is down, so
   // a server's denial of the lightning address does not make the name wrong (invariant B4).
-  test('a server saying there is no such address keeps the sheet, saves nothing, and calls nothing wrong', async () => {
+  test('a server saying there is no such address keeps the editor, saves nothing, and calls nothing wrong', async () => {
     jest.mocked(sparkInspectDestination).mockResolvedValue({ kind: 'other' })
     fetching.mockResolvedValue({ status: 404 })
     const tree = await addBob()
@@ -819,7 +1040,7 @@ describe('an address new to the list is checked before it is saved', () => {
     jest.mocked(sparkInspectDestination).mockResolvedValueOnce({ kind: 'other' })
     fetching.mockRejectedValue(new TypeError('Network request failed'))
     const tree = await addBob()
-    await pressBtn(tree, 'Save')
+    await pressSave(tree)
 
     expect(texts(tree)).not.toContain(i18n.t('contacts.addressUnreachable'))
     expect(sparkAddContact).toHaveBeenCalledTimes(1)
@@ -830,7 +1051,7 @@ describe('an address new to the list is checked before it is saved', () => {
     await pressBtn(tree, 'Add contact')
     await type(tree, 0, 'Matt')
     await type(tree, 1, name)
-    await pressBtn(tree, 'Save')
+    await pressSave(tree)
     return tree
   }
 
@@ -876,7 +1097,7 @@ describe('an address new to the list is checked before it is saved', () => {
     await pressBtn(tree, 'Alice')
     await type(tree, 0, newName)
     await type(tree, 1, newAddress)
-    await pressBtn(tree, 'Save')
+    await pressSave(tree)
     return tree
   }
 
@@ -911,7 +1132,7 @@ describe('an address new to the list is checked before it is saved', () => {
 
     test('a second tap saves once', async () => {
       const tree = await checking()
-      await pressBtn(tree, 'Save')
+      await pressSave(tree)
       expect(sparkInspectDestination).toHaveBeenCalledTimes(1)
 
       await ReactTestRenderer.act(async () => answer({ kind: 'lightningAddress' }))
@@ -921,12 +1142,12 @@ describe('an address new to the list is checked before it is saved', () => {
 
     test('the fields hold what is being checked', async () => {
       const tree = await checking()
-      expect(tree.root.findAllByType(TextInput).map(input => input.props.editable)).toEqual([false, false])
+      expect(sheetInputs(tree).map(input => input.props.editable)).toEqual([false, false, false])
     })
 
-    test('an answer after the sheet closed saves nothing and says nothing', async () => {
+    test('an answer after leaving the editor saves nothing and says nothing', async () => {
       const tree = await checking()
-      await ReactTestRenderer.act(async () => tree.root.findByType(Sheet).props.onClose())
+      await goBack()
       await ReactTestRenderer.act(async () => answer({ kind: 'lightningAddress' }))
       await settle()
 
@@ -934,19 +1155,19 @@ describe('an address new to the list is checked before it is saved', () => {
       expect(sheetOpen(tree)).toBe(false)
     })
 
-    test('a sheet opened after the close is not touched by that answer', async () => {
+    test('an editor opened after leaving is not touched by that answer', async () => {
       jest.mocked(sparkInspectDestination).mockResolvedValue({ kind: 'other' })
       fetching.mockResolvedValue({ status: 404 })
       const tree = await checking()
       jest.mocked(sparkInspectDestination).mockReturnValue(new Promise(resolve => (answer = resolve)))
-      await ReactTestRenderer.act(async () => tree.root.findByType(Sheet).props.onClose())
+      await goBack()
       await pressBtn(tree, 'Add contact')
       await ReactTestRenderer.act(async () => answer({ kind: 'other' }))
       await settle()
 
       expect(sheetOpen(tree)).toBe(true)
       expect(texts(tree)).not.toContain(i18n.t('send.nameUnverified'))
-      expect(tree.root.findAllByType(TextInput)[0].props.editable).toBe(true)
+      expect(sheetInputs(tree)[0].props.editable).toBe(true)
     })
   })
 })
@@ -987,15 +1208,17 @@ describe('the list follows the wallet', () => {
     expect(texts(tree)).toContain(i18n.t('contacts.loadFailed'))
   })
 
-  test('an event with the sheet open keeps the sheet and what was typed', async () => {
+  test('an event with the editor in front keeps what was typed, and the list has it once back', async () => {
     const tree = await render()
     await pressBtn(tree, 'Add contact')
     await type(tree, 0, 'Bo')
     jest.mocked(sparkListContacts).mockResolvedValue([BOB])
     await event()
 
-    expect(tree.root.findByType(Sheet).props.visible).toBe(true)
-    expect(tree.root.findAllByType(TextInput)[0].props.value).toBe('Bo')
+    expect(editorOpen(tree)).toBe(true)
+    expect(sheetInputs(tree)[0].props.value).toBe('Bo')
+
+    await goBack()
     expect(texts(tree)).toContain('Bob')
   })
 
@@ -1096,4 +1319,469 @@ describe('the list follows the wallet', () => {
       expect(texts(tree)).not.toContain(i18n.t('home.notUpdated'))
     },
   )
+})
+
+describe("a contact's Spark address, kept on this device (I3, I4, I5)", () => {
+  const SPARK = 'spark1pgss9qe7ugrhm5qmz8ctjqhwcknq9vtg7zc2k8n4w'
+  const ALICE = 'alice@breez.tips'
+  const sparkField = (tree: ReactTestRenderer.ReactTestRenderer) =>
+    sheetInputs(tree).find(input => input.props.accessibilityLabel === i18n.t('contacts.sparkLabel'))
+  const stored = async (walletId = 'w1', address = ALICE) => sparkAddressIn(await readContactRecords(walletId), 'c1', address)
+  async function pressLabelled(tree: ReactTestRenderer.ReactTestRenderer, label: string): Promise<void> {
+    const button = editor(tree)
+      .findAll(n => typeof n.props.onPress === 'function' && n.props.label === label)[0]
+    await ReactTestRenderer.act(async () => {
+      button.props.onPress()
+    })
+    await settle()
+  }
+  async function paste(tree: ReactTestRenderer.ReactTestRenderer, text: string): Promise<void> {
+    jest.mocked(Clipboard.getString).mockResolvedValueOnce(text)
+    await pressLabelled(tree, i18n.t('send.paste'))
+  }
+
+  beforeEach(() => {
+    ;(RNFS as unknown as { __reset: () => void }).__reset()
+    jest.mocked(sparkNotesWalletId).mockResolvedValue('w1')
+    jest.mocked(sparkReadSparkAddress).mockReset()
+    jest.mocked(sparkUpdateContact).mockResolvedValue(undefined)
+  })
+
+  test('a pasted Spark address is kept for the contact in the wallet it was read from', async () => {
+    jest.mocked(sparkReadSparkAddress).mockResolvedValue({ status: 'ok', address: SPARK })
+    const tree = await render()
+    await pressBtn(tree, 'Alice')
+    expect(saveOffered(tree)).toBe(false)
+
+    await paste(tree, SPARK.toUpperCase())
+    expect(sparkReadSparkAddress).toHaveBeenCalledWith(SPARK.toUpperCase())
+    expect(saveOffered(tree)).toBe(true)
+    await pressSave(tree)
+
+    expect(await stored('w1')).toBe(SPARK)
+    expect(await stored('w2')).toBeNull()
+  })
+
+  test.each(['wrong', 'unread'] as const)('text read as %s is never saved, and only wrong says so', async status => {
+    jest.mocked(sparkReadSparkAddress).mockResolvedValue({ status })
+    const tree = await render()
+    await pressBtn(tree, 'Alice')
+
+    await paste(tree, 'ana@example.com')
+
+    expect(texts(tree)).toEqual(
+      status === 'wrong'
+        ? expect.arrayContaining([i18n.t('contacts.sparkInvalid')])
+        : expect.not.arrayContaining([i18n.t('contacts.sparkInvalid')]),
+    )
+    expect(saveOffered(tree)).toBe(false)
+    await pressSave(tree)
+    expect(sparkUpdateContact).not.toHaveBeenCalled()
+    expect(await stored()).toBeNull()
+  })
+
+  test("a stored address opens in the field, and Save shows only once it differs (I6)", async () => {
+    await setContactSparkAddress('w1', 'c1', ALICE, SPARK)
+    const tree = await render()
+    await pressBtn(tree, 'Alice')
+    expect(sparkField(tree)!.props.value).toBe(SPARK)
+    expect(saveOffered(tree)).toBe(false)
+
+    await pressLabelled(tree, i18n.t('send.clear'))
+    expect(sparkField(tree)!.props.value).toBe('')
+    expect(saveOffered(tree)).toBe(true)
+
+    jest.mocked(sparkReadSparkAddress).mockResolvedValue({ status: 'ok', address: SPARK })
+    await paste(tree, SPARK)
+    expect(saveOffered(tree)).toBe(false)
+  })
+
+  test("clearing the field and saving drops the kept address", async () => {
+    await setContactSparkAddress('w1', 'c1', ALICE, SPARK)
+    const tree = await render()
+    await pressBtn(tree, 'Alice')
+    await pressLabelled(tree, i18n.t('send.clear'))
+    await pressSave(tree)
+
+    expect(await stored()).toBeNull()
+  })
+
+  test("another wallet's record never shows (I4)", async () => {
+    await setContactSparkAddress('w2', 'c1', ALICE, SPARK)
+    const tree = await render()
+    await pressBtn(tree, 'Alice')
+
+    expect(sparkField(tree)!.props.value).toBe('')
+  })
+
+  test('a record that could not be read hides the field and a save writes nothing over it (I5)', async () => {
+    await setContactSparkAddress('w1', 'c1', ALICE, SPARK)
+    const before = await RNFS.readFile('/mock/Documents/contact-records/w1.json', 'utf8')
+    const real = RNFS.readFile.bind(RNFS)
+    const refused = jest.spyOn(RNFS, 'readFile').mockImplementation((async (at: string, encoding?: string) => {
+      if (at.includes('contact-records')) {
+        throw new Error('EACCES')
+      }
+      return real(at, encoding)
+    }) as never)
+    const tree = await render()
+    await pressBtn(tree, 'Alice')
+    expect(sparkField(tree)).toBeUndefined()
+
+    await type(tree, 0, 'Alicia')
+    await pressSave(tree)
+    expect(sparkUpdateContact).toHaveBeenCalledWith('c1', 'Alicia', 'alice@breez.tips')
+
+    refused.mockRestore()
+    expect(await RNFS.readFile('/mock/Documents/contact-records/w1.json', 'utf8')).toBe(before)
+  })
+
+  // The list reads the records too, so the editor's own read is held by the first call after it opens.
+  test('while the records are read the field is a skeleton and Save waits, then the kept address fills it', async () => {
+    await setContactSparkAddress('w1', 'c1', ALICE, SPARK)
+    let answer!: (id: string) => void
+    const tree = await render()
+    jest.mocked(sparkNotesWalletId).mockReturnValueOnce(new Promise(resolve => (answer = resolve)))
+    await pressBtn(tree, 'Alice')
+    expect(sparkField(tree)).toBeUndefined()
+    expect(editor(tree).findAllByType(Skeleton).length).toBeGreaterThan(0)
+    await type(tree, 0, 'Alicia')
+    expect(saveButton(tree)).toBeDefined()
+    expect(saveOffered(tree)).toBe(false)
+
+    await ReactTestRenderer.act(async () => answer('w1'))
+    await settle()
+    expect(sparkField(tree)!.props.value).toBe(SPARK)
+    expect(editor(tree).findAllByType(Skeleton)).toHaveLength(0)
+    expect(saveOffered(tree)).toBe(true)
+  })
+
+  test('with no wallet whose records may be read, the field stays away', async () => {
+    jest.mocked(sparkNotesWalletId).mockResolvedValue(null)
+    const tree = await render()
+    await pressBtn(tree, 'Alice')
+
+    expect(sparkField(tree)).toBeUndefined()
+  })
+
+  test('removing the contact removes its record (I4)', async () => {
+    await setContactSparkAddress('w1', 'c1', ALICE, SPARK)
+    jest.mocked(sparkDeleteContact).mockResolvedValue(undefined)
+    const tree = await render()
+    await pressBtn(tree, 'Alice')
+    await pressBtn(tree, i18n.t('contacts.remove'))
+    await confirmRemoval(tree)
+
+    expect(sparkDeleteContact).toHaveBeenCalledWith('c1')
+    expect(await stored()).toBeNull()
+  })
+
+  describe('bound to the Lightning address it was saved beside (I9)', () => {
+    const OTHER = 'spark1pgss8xyzqwertzu7p0asdfghjklmn3vcxyqwertzu'
+    // The same contact id, renamed and pointed at someone else, as another device of the wallet can do.
+    const moved = () =>
+      jest.mocked(sparkListContacts).mockResolvedValue([{ id: 'c1', name: 'Bruno', address: 'bruno@x.com' }])
+
+    test('a contact moved to another address opens with the Spark field empty', async () => {
+      await setContactSparkAddress('w1', 'c1', ALICE, SPARK)
+      moved()
+      const tree = await render()
+      await pressBtn(tree, 'Bruno')
+
+      expect(sparkField(tree)!.props.value).toBe('')
+      expect(saveOffered(tree)).toBe(false)
+    })
+
+    test('a new name on the same address keeps the Spark address', async () => {
+      await setContactSparkAddress('w1', 'c1', ALICE, SPARK)
+      const tree = await render()
+      await pressBtn(tree, 'Alice')
+      await type(tree, 0, 'Alicia')
+      await pressSave(tree)
+
+      expect(sparkUpdateContact).toHaveBeenCalledWith('c1', 'Alicia', ALICE)
+      expect(await stored()).toBe(SPARK)
+    })
+
+    test('the next save of a moved contact writes the pairing for its address now, and the stale one goes', async () => {
+      await setContactSparkAddress('w1', 'c1', ALICE, SPARK)
+      moved()
+      jest.mocked(sparkReadSparkAddress).mockResolvedValue({ status: 'ok', address: OTHER })
+      const tree = await render()
+      await pressBtn(tree, 'Bruno')
+      await paste(tree, OTHER)
+      await pressSave(tree)
+
+      expect(await stored('w1', 'bruno@x.com')).toBe(OTHER)
+      expect(await stored('w1', ALICE)).toBeNull()
+    })
+
+    test('a name-only save of a moved contact drops the stale entry', async () => {
+      await setContactSparkAddress('w1', 'c1', ALICE, SPARK)
+      moved()
+      const tree = await render()
+      await pressBtn(tree, 'Bruno')
+      await type(tree, 0, 'Bruno B')
+      await pressSave(tree)
+
+      expect(sparkUpdateContact).toHaveBeenCalledWith('c1', 'Bruno B', 'bruno@x.com')
+      expect(await stored('w1', ALICE)).toBeNull()
+      expect((await readContactRecords('w1')).contacts).toEqual({})
+    })
+
+    test('a new Lightning address typed here takes the Spark address in the field along', async () => {
+      await setContactSparkAddress('w1', 'c1', ALICE, SPARK)
+      const tree = await render()
+      await pressBtn(tree, 'Alice')
+      await type(tree, 1, 'alice@new.example')
+      await pressSave(tree)
+
+      expect(sparkUpdateContact).toHaveBeenCalledWith('c1', 'Alice', 'alice@new.example')
+      expect(await stored('w1', 'alice@new.example')).toBe(SPARK)
+      expect(await stored('w1', ALICE)).toBeNull()
+    })
+  })
+
+  test("a new contact's address is kept under the id the SDK gave it", async () => {
+    jest.mocked(sparkReadSparkAddress).mockResolvedValue({ status: 'ok', address: SPARK })
+    const tree = await render()
+    await pressBtn(tree, 'Add contact')
+    await type(tree, 0, 'Bob')
+    await type(tree, 1, 'bob@x.com')
+    await paste(tree, SPARK)
+    await pressSave(tree)
+
+    expect(sparkAddressIn(await readContactRecords('w1'), 'c2', 'bob@x.com')).toBe(SPARK)
+  })
+})
+
+describe("a contact's photo, kept on this device beside its Lightning address (M3, I9)", () => {
+  const ALICE = 'alice@breez.tips'
+  const PICKED = '/mock/Caches/picked.jpg'
+  const CROP = { x: 0.25, y: 0, w: 0.5, h: 1 }
+  const fs = RNFS as unknown as { __reset: () => void; __isDir: (dir: string) => boolean }
+  const photoFiles = async (): Promise<string[]> =>
+    fs.__isDir('/mock/Documents/contact-photos/w1')
+      ? (await RNFS.readDir('/mock/Documents/contact-photos/w1')).map(entry => entry.name)
+      : []
+  const kept = async (id = 'c1', address = ALICE) => contactPhotoIn('w1', await readContactRecords('w1'), id, address)
+
+  async function pickedFile(): Promise<string> {
+    await RNFS.mkdir('/mock/Caches')
+    await RNFS.writeFile(PICKED, 'picked bytes', 'utf8')
+    return `file://${PICKED}`
+  }
+  async function keepPhoto(address = ALICE): Promise<void> {
+    await saveContactEntry('w1', 'c1', { from: address, to: address }, { photo: { uri: await pickedFile(), crop: CROP } })
+  }
+
+  const editorAvatar = (tree: ReactTestRenderer.ReactTestRenderer) => editor(tree).findAllByType(ContactAvatar)[0]
+  const photoSheet = (tree: ReactTestRenderer.ReactTestRenderer) =>
+    editor(tree).findAllByType(Sheet).find(sheet => sheet.props.onDismiss)!
+  const sheetRows = (tree: ReactTestRenderer.ReactTestRenderer): string[] =>
+    photoSheet(tree).findAllByType(Text).map(node => String(node.props.children))
+
+  async function tapPhoto(tree: ReactTestRenderer.ReactTestRenderer): Promise<void> {
+    const avatar = editor(tree).findAll(
+      n => typeof n.props.onPress === 'function' && n.props.accessibilityLabel === i18n.t('editWallet.photo'),
+    )[0]
+    await ReactTestRenderer.act(async () => avatar.props.onPress())
+  }
+  // Picks a row of the photo's sheet and lets the sheet finish leaving, as iOS reports it.
+  async function chooseRow(tree: ReactTestRenderer.ReactTestRenderer, label: string): Promise<void> {
+    await tapPhoto(tree)
+    const sheet = photoSheet(tree)
+    const row = sheet
+      .findAll(n => typeof n.props.onPress === 'function')
+      .find(n => n.findAllByType(Text).some(txt => txt.props.children === label))!
+    await ReactTestRenderer.act(async () => row.props.onPress())
+    await ReactTestRenderer.act(async () => sheet.props.onDismiss())
+    await settle()
+  }
+  // The adjust step handing its photo back to the editor.
+  async function adjusted(tree: ReactTestRenderer.ReactTestRenderer): Promise<void> {
+    const uri = await pickedFile()
+    await chooseRow(tree, i18n.t('editWallet.choosePhoto'))
+    expect(mockNavigate).toHaveBeenCalledWith(
+      'AdjustWalletPhoto',
+      expect.objectContaining({ uri, returnTo: 'ContactEdit' }),
+    )
+    await ReactTestRenderer.act(async () => stackNavigation!.setParams({ photo: { uri, crop: CROP } }))
+    await settle()
+  }
+
+  beforeEach(() => {
+    fs.__reset()
+    jest.mocked(sparkNotesWalletId).mockResolvedValue('w1')
+    jest.mocked(sparkUpdateContact).mockResolvedValue(undefined)
+    jest.mocked(sparkDeleteContact).mockResolvedValue(undefined)
+    jest.mocked(pickWalletImage).mockResolvedValue({ kind: 'image', uri: `file://${PICKED}`, width: 1024, height: 768 })
+    jest.mocked(takeWalletPhoto).mockResolvedValue({ kind: 'image', uri: `file://${PICKED}`, width: 768, height: 1024 })
+  })
+
+  test('the editor draws the kept photo, with the hint, and offers to remove it', async () => {
+    await keepPhoto()
+    const tree = await render()
+    await pressBtn(tree, 'Alice')
+
+    expect(editorAvatar(tree).props.photo).toEqual(await kept())
+    expect(texts(editor(tree))).toContain(i18n.t('contacts.photoHint'))
+    await tapPhoto(tree)
+    expect(sheetRows(tree)).toContain(i18n.t('editWallet.removePhoto'))
+    expect(saveOffered(tree)).toBe(false)
+  })
+
+  test('a photo picked and adjusted shows Save, and Save keeps it with its crop', async () => {
+    const tree = await render()
+    await pressBtn(tree, 'Alice')
+    expect(saveOffered(tree)).toBe(false)
+
+    await adjusted(tree)
+    expect(editorAvatar(tree).props.photo).toEqual({ path: `file://${PICKED}`, crop: CROP })
+    expect(saveOffered(tree)).toBe(true)
+    await pressSave(tree)
+
+    expect((await kept())?.crop).toEqual(CROP)
+    expect(await photoFiles()).toHaveLength(1)
+    expect(editorOpen(tree)).toBe(false)
+  })
+
+  test('a new contact keeps the photo it was added with, under the id the SDK gave it', async () => {
+    const tree = await render()
+    await pressBtn(tree, 'Add contact')
+    await type(tree, 0, 'Bob')
+    await type(tree, 1, 'bob@x.com')
+    await adjusted(tree)
+    await pressSave(tree)
+
+    expect(await kept('c2', 'bob@x.com')).not.toBeNull()
+  })
+
+  test('Remove photo shows Save, and Save drops the photo and its file', async () => {
+    await keepPhoto()
+    const tree = await render()
+    await pressBtn(tree, 'Alice')
+
+    await chooseRow(tree, i18n.t('editWallet.removePhoto'))
+    expect(editorAvatar(tree).props.photo).toBeNull()
+    expect(saveOffered(tree)).toBe(true)
+    await pressSave(tree)
+
+    expect(await kept()).toBeNull()
+    expect(await photoFiles()).toEqual([])
+  })
+
+  test('a cancelled pick changes nothing and offers no Save', async () => {
+    jest.mocked(pickWalletImage).mockResolvedValue({ kind: 'cancelled' })
+    const tree = await render()
+    await pressBtn(tree, 'Alice')
+    await chooseRow(tree, i18n.t('editWallet.choosePhoto'))
+
+    expect(mockNavigate).not.toHaveBeenCalledWith('AdjustWalletPhoto', expect.anything())
+    expect(saveOffered(tree)).toBe(false)
+  })
+
+  test('a contact moved to another address opens with no photo and nothing to remove (I9)', async () => {
+    await keepPhoto()
+    jest.mocked(sparkListContacts).mockResolvedValue([{ id: 'c1', name: 'Bruno', address: 'bruno@x.com' }])
+    const tree = await render()
+    await pressBtn(tree, 'Bruno')
+
+    expect(editorAvatar(tree).props.photo).toBeNull()
+    await tapPhoto(tree)
+    expect(sheetRows(tree)).not.toContain(i18n.t('editWallet.removePhoto'))
+    expect(saveOffered(tree)).toBe(false)
+  })
+
+  test('the next save of a moved contact drops the stale photo and its file (I9)', async () => {
+    await keepPhoto()
+    jest.mocked(sparkListContacts).mockResolvedValue([{ id: 'c1', name: 'Bruno', address: 'bruno@x.com' }])
+    const tree = await render()
+    await pressBtn(tree, 'Bruno')
+    await type(tree, 0, 'Bruno S')
+    await pressSave(tree)
+
+    expect(await kept('c1', 'bruno@x.com')).toBeNull()
+    expect(await kept()).toBeNull()
+    expect(await photoFiles()).toEqual([])
+  })
+
+  test('a new name on the same address keeps the photo', async () => {
+    await keepPhoto()
+    const before = await kept()
+    const tree = await render()
+    await pressBtn(tree, 'Alice')
+    await type(tree, 0, 'Alicia')
+    await pressSave(tree)
+
+    expect(await kept()).toEqual(before)
+  })
+
+  test('a new Lightning address typed here takes the photo along', async () => {
+    await keepPhoto()
+    const before = await kept()
+    const tree = await render()
+    await pressBtn(tree, 'Alice')
+    await type(tree, 1, 'alicia@breez.tips')
+    await pressSave(tree)
+
+    expect(await kept('c1', 'alicia@breez.tips')).toEqual(before)
+    expect(await kept()).toBeNull()
+  })
+
+  test('removing the contact from the editor removes its photo file', async () => {
+    await keepPhoto()
+    const tree = await render()
+    await pressBtn(tree, 'Alice')
+    await pressBtn(tree, i18n.t('contacts.remove'))
+    await confirmRemoval(tree)
+
+    expect(sparkDeleteContact).toHaveBeenCalledWith('c1')
+    expect(await photoFiles()).toEqual([])
+  })
+
+  test('removing the contact from the hold sheet removes its photo file', async () => {
+    await keepPhoto()
+    const tree = await render()
+    const row = tree.root.findAllByType(ContactBookRow).find(r => r.props.name === 'Alice')!
+    await ReactTestRenderer.act(async () => row.props.onLongPress())
+    await settle()
+    await pressBtn(tree, i18n.t('contacts.removeConfirm'))
+    await confirmRemoval(tree)
+
+    expect(sparkDeleteContact).toHaveBeenCalledWith('c1')
+    expect(await photoFiles()).toEqual([])
+  })
+
+  test('records that could not be read draw the monogram with nothing to tap', async () => {
+    await keepPhoto()
+    jest.mocked(sparkNotesWalletId).mockResolvedValue(null)
+    const tree = await render()
+    await pressBtn(tree, 'Alice')
+
+    expect(editorAvatar(tree).props.photo ?? null).toBeNull()
+    expect(
+      editor(tree).findAll(n => typeof n.props.onPress === 'function' && n.props.accessibilityLabel === i18n.t('editWallet.photo')),
+    ).toHaveLength(0)
+    expect(texts(editor(tree))).not.toContain(i18n.t('contacts.photoHint'))
+  })
+
+  test('the list row and the hold sheet draw the photo, and a moved contact the monogram (I9)', async () => {
+    await keepPhoto()
+    const tree = await render()
+    const photo = await kept()
+    expect(tree.root.findAllByType(ContactBookRow).find(r => r.props.name === 'Alice')!.props.photo).toEqual(photo)
+    const row = tree.root.findAllByType(ContactBookRow).find(r => r.props.name === 'Alice')!
+    await ReactTestRenderer.act(async () => row.props.onLongPress())
+    await settle()
+    const sheetAvatar = tree.root
+      .findAllByType(Sheet)
+      .find(sheet => sheet.props.visible && sheet.props.ownScroll)!
+      .findAllByType(ContactAvatar)[0]
+    expect(sheetAvatar.props.photo).toEqual(photo)
+
+    jest.mocked(sparkListContacts).mockResolvedValue([{ id: 'c1', name: 'Bruno', address: 'bruno@x.com' }])
+    const moved = await render()
+    expect(moved.root.findAllByType(ContactBookRow).find(r => r.props.name === 'Bruno')!.props.photo).toBeNull()
+  })
 })

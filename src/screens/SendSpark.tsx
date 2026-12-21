@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { AccessibilityInfo, AppState, Keyboard, Platform, View } from 'react-native'
+import { AccessibilityInfo, AppState, Keyboard, Platform, ScrollView, View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import {
   useFocusEffect,
@@ -13,6 +13,8 @@ import Clipboard from '@react-native-clipboard/clipboard'
 import {
   sparkClassify,
   sparkInspectDestination,
+  sparkNotesWalletId,
+  sparkReadSparkAddress,
   sparkConfirmSend,
   sparkConfirmSendHeld,
   sparkDropHeldSend,
@@ -43,6 +45,8 @@ import {
   type SparkSendStatus,
   type SparkLnurlPay,
 } from '../wallet/spark'
+import { contactPhotoIn, readContactRecords, sparkAddressIn, type ContactPhoto } from '../wallet/contactRecords'
+import { ContactAvatar } from '../components/ContactAvatar'
 import { STREET_NOT_SENT, useStreetBiometry } from '../hooks/useStreetBiometry'
 import { StreetCaption, streetOptionsFor, useStreetAsk } from '../hooks/useStreetReview'
 import { mintSendKey } from '../wallet/sendKey'
@@ -121,6 +125,9 @@ import { SaveContactSheet } from '../components/SaveContactSheet'
 import { Skeleton } from '../components/Skeleton'
 import { SendBalance } from '../components/SendBalance'
 import { useContacts } from '../hooks/useContacts'
+import { useFavourites } from '../hooks/useFavourites'
+import { FavoriteTiles } from '../components/FavoriteTiles'
+import { favouriteTiles, type FavouriteTile } from '../wallet/favourites'
 import { useSyncRefresh } from '../hooks/useSyncRefresh'
 import { ErrorBox } from '../components/ErrorBox'
 import { ReviewNote } from '../components/ReviewNote'
@@ -243,6 +250,36 @@ function bip353Heading(name: string): string {
   return `₿${name.replace(/^₿/, '').toLowerCase()}`
 }
 
+// A picked contact's two addresses, for a contact that keeps a Spark address.
+type ContactRails = { lightning: string; spark: string }
+
+// The photo this wallet keeps for a picked contact beside the Lightning address picked, and its Spark
+// address, offered only when the SDK still reads it as a mainnet Spark address now. Anything short
+// of that (no wallet whose records may be read, a read that failed, nothing kept, one kept beside another
+// address, a value that no longer parses) is the Lightning address alone and the monogram, as before.
+async function contactPickOf(
+  contactId: string,
+  lightning: string,
+): Promise<{ rails: ContactRails | null; photo: ContactPhoto | null }> {
+  const none = { rails: null, photo: null }
+  try {
+    const walletId = await sparkNotesWalletId()
+    if (walletId === null) {
+      return none
+    }
+    const records = await readContactRecords(walletId)
+    const photo = contactPhotoIn(walletId, records, contactId, lightning)
+    const kept = sparkAddressIn(records, contactId, lightning)
+    if (kept === null) {
+      return { rails: null, photo }
+    }
+    const read = await sparkReadSparkAddress(kept)
+    return { rails: read.status === 'ok' ? { lightning, spark: read.address } : null, photo }
+  } catch {
+    return none
+  }
+}
+
 export function SendSpark(): React.JSX.Element {
   const styles = useStyles()
   const colors = useColors()
@@ -256,7 +293,39 @@ export function SendSpark(): React.JSX.Element {
   const [destination, setDestination] = useState(route.params?.destination ?? '')
   // The name of a contact picked as the destination, which then stands in place of the field.
   const [pickedContact, setPickedContact] = useState<string | null>(null)
+  // The picked contact's photo, drawn beside its name once the records answer.
+  const [pickedPhoto, setPickedPhoto] = useState<ContactPhoto | null>(null)
+  // The two addresses of a picked contact that keeps a Spark address: bitcoin goes to the Lightning one,
+  // a token to the Spark one, and the asset row decides which is the destination. A ref beside the
+  // state, since the prepare that follows the pick runs before the state lands.
+  const [contactRails, setContactRails] = useState<ContactRails | null>(null)
+  const railsRef = useRef<ContactRails | null>(null)
+  // The number of the last pick, the only one whose record read may land.
+  const pickTurn = useRef(0)
   const { contacts, answered: contactsAnswered } = useContacts()
+  const favourites = useFavourites()
+  // Hold on a favourite enters this mode, and Pronto leaves it.
+  const [organising, setOrganising] = useState(false)
+  // Only from a contact read that answered and records that were read, so a failure of either draws no
+  // row rather than one saying there are no favourites. The row shows over an empty field alone.
+  const favouritesRead = favourites.read
+  const tiles =
+    contactsAnswered && favouritesRead.status === 'ready'
+      ? favouriteTiles(contacts, favouritesRead.ids).map(tile => ({
+          ...tile,
+          photo: contactPhotoIn(favouritesRead.walletId, favouritesRead.records, tile.id, tile.address),
+        }))
+      : []
+  const favouritesShown = tiles.length > 0 && pickedContact === null && destination.length === 0
+  // Organise mode ends with the row, whether the last favourite went or something filled the field.
+  useEffect(() => {
+    if (!favouritesShown) {
+      setOrganising(false)
+    }
+  }, [favouritesShown])
+  // The same path as a contact picked in Contatos or a suggestion under the field.
+  const pickFavourite = (tile: FavouriteTile): void =>
+    navigation.setParams({ destination: tile.address, contactName: tile.name, contactId: tile.id, picked: Date.now() })
   const [quote, setQuote] = useState<Quote | null>(null)
   const [onchainSpeed, setOnchainSpeed] = useState<OnchainSpeed>('medium')
   const [kind, setKind] = useState<SparkDestinationKind | null>(null)
@@ -478,6 +547,9 @@ export function SendSpark(): React.JSX.Element {
     dropOffers()
     crossChainAsked.current = null
     setPickedContact(null)
+    pickTurn.current += 1
+    railsRef.current = null
+    setContactRails(null)
     setQuote(null)
     setError(null)
     setRefusal(null)
@@ -724,6 +796,11 @@ export function SendSpark(): React.JSX.Element {
           }
           lnurlRef.current = parsed
           setLnurlPay(parsed)
+        }
+        // A contact with a Spark address waits for a tap, as a Spark address does, so the asset row
+        // is answered before the amount.
+        if (amount === undefined && railsRef.current !== null && assetsRef.current.some(item => item.id !== SPARK_BTC.id)) {
+          return
         }
         // Sats only, so a token's base units ask for the amount again rather than pay as sats.
         if (amount === undefined || typeof amount === 'bigint') {
@@ -1056,9 +1133,32 @@ export function SendSpark(): React.JSX.Element {
       setSheetOpen(false)
       resetDerived()
       setPickedContact(route.params.contactName ?? null)
-      runPrepare.current(route.params.destination)
+      setPickedPhoto(null)
+      const lightning = route.params.destination
+      const contactId = route.params.contactId
+      if (contactId === undefined) {
+        runPrepare.current(lightning)
+        return
+      }
+      const mine = pickTurn.current
+      contactPickOf(contactId, lightning).then(({ rails, photo }) => {
+        if (mine !== pickTurn.current) {
+          return
+        }
+        setPickedPhoto(photo)
+        railsRef.current = rails
+        setContactRails(rails)
+        // A token Send was opened on stays chosen for a contact whose Spark address carries it, so the
+        // first read is of that address and nothing is moved to bitcoin.
+        const opened = firstDestinationRead.current ? null : fromAssetScreen.current
+        const first = rails !== null && opened !== null && tokenIdOf(opened) !== undefined ? rails.spark : lightning
+        if (first !== lightning) {
+          setDestination(first)
+        }
+        runPrepare.current(first)
+      })
     }
-  }, [route.params?.destination, route.params?.contactName, route.params?.picked, resetDerived])
+  }, [route.params?.destination, route.params?.contactName, route.params?.contactId, route.params?.picked, resetDerived])
 
   // Each of these has its own list or keypad, and the keyboard of a field still mounted would cover it.
   useEffect(() => {
@@ -1229,6 +1329,25 @@ export function SendSpark(): React.JSX.Element {
     setError(null)
     // The same digits are another value in another asset.
     setTypedAmount(null)
+    // A contact's bitcoin goes to its Lightning address and a token to its Spark address, so the
+    // destination follows the asset, and the address under the name with it.
+    const rails = railsRef.current
+    if (rails !== null) {
+      const dest = next.id === SPARK_BTC.id ? rails.lightning : rails.spark
+      // The Spark address carries any token, so the asset the note says was moved is carried now.
+      if (dest === rails.spark) {
+        setAssetMoved(null)
+      }
+      if (dest !== destination) {
+        lnurlRef.current = null
+        setLnurlPay(null)
+        setKind(null)
+        setTakesAmount(false)
+        setInvoiceToken(undefined)
+        setDestination(dest)
+        runPrepare.current(dest)
+      }
+    }
   }
 
   function pickOffer(next: SparkCrossChainQuote) {
@@ -1586,8 +1705,7 @@ export function SendSpark(): React.JSX.Element {
   // The token the sheet is showing, which is the unit of whatever it hands back.
   const typedToken = tokenAmountEntry ? sendTokenId : undefined
   const canPickAsset =
-    kind === 'sparkAddress' &&
-    invoiceToken === undefined &&
+    ((kind === 'sparkAddress' && invoiceToken === undefined) || (contactRails !== null && kind !== null)) &&
     assets.some(item => item.id !== SPARK_BTC.id)
   const canPickRoute = kind === 'crossChainAddress' && routes.length > 0
 
@@ -2018,6 +2136,7 @@ export function SendSpark(): React.JSX.Element {
           </Txt>
           {pickedContact !== null ? (
             <View style={styles.contactChip}>
+              <ContactAvatar name={pickedContact} photo={pickedPhoto} />
               <View style={styles.contactChipText}>
                 <Txt role="bodyStrong" lines={1}>
                   {pickedContact}
@@ -2104,6 +2223,43 @@ export function SendSpark(): React.JSX.Element {
             </Touch>
           )}
 
+          {favouritesShown && (
+            <View style={styles.favourites}>
+              <View style={styles.favouritesHeader}>
+                <SectionLabel>{t('send.favourites')}</SectionLabel>
+                {organising && (
+                  // Drawn 20 high; 12 of slop each side brings it to the 44 floor.
+                  <Touch onPress={() => setOrganising(false)} feedback="link" hitSlop={space.md}>
+                    <Txt role="labelStrong" tone="accent">
+                      {t('home.done')}
+                    </Txt>
+                  </Touch>
+                )}
+              </View>
+              {/* Bleeds past the screen's side padding, so the tile cut at the edge reads as more to
+                  scroll to. */}
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={styles.favouritesScroll}
+                contentContainerStyle={styles.favouritesContent}>
+                <FavoriteTiles
+                  tiles={tiles}
+                  organising={organising}
+                  onOrganise={() => setOrganising(true)}
+                  onPick={pickFavourite}
+                  onReorder={favourites.reorder}
+                  onRemove={favourites.remove}
+                />
+              </ScrollView>
+              {organising && (
+                <Txt role="caption" tone="muted" style={styles.favouritesHint}>
+                  {t('send.favouritesHint')}
+                </Txt>
+              )}
+            </View>
+          )}
+
           {/* Under the buttons, so a match that appears while typing never moves them. */}
           {suggestions.length > 0 && (
             <View style={styles.suggestions}>
@@ -2114,6 +2270,7 @@ export function SendSpark(): React.JSX.Element {
                     navigation.setParams({
                       destination: item.address,
                       contactName: item.name,
+                      contactId: item.id,
                       picked: Date.now(),
                     })
                   }
@@ -3132,6 +3289,26 @@ const useStyles = makeStyles(colors => ({
   },
   contactChipAddress: {
     marginTop: space.xs,
+  },
+  favourites: {
+    marginTop: rhythm.section,
+  },
+  // The label's own height, which Pronto shares, so entering organise mode moves nothing. Pronto
+  // reaches the touch floor through its slop.
+  favouritesHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  favouritesScroll: {
+    marginTop: rhythm.sectionLabelToList,
+    marginHorizontal: -space.xl,
+  },
+  favouritesContent: {
+    paddingHorizontal: space.xl,
+  },
+  favouritesHint: {
+    marginTop: space.sm,
   },
   suggestions: {
     marginTop: space.sm,

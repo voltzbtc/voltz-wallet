@@ -25,6 +25,7 @@ import {
 import { getBiometryKind, isBiometricUnlockEnabled } from '../src/wallet/biometrics'
 import { sparkGetFiatRates, sparkStreetSent } from '../src/wallet/spark'
 import { LOOSEN_WAIT_MS } from '../src/wallet/streetLimit'
+import { pastSaveGuard } from './support/saveGuard'
 
 jest.mock('../src/wallet/streetGuard', () => {
   const actual = jest.requireActual('../src/wallet/streetGuard')
@@ -356,9 +357,23 @@ describe('editing the limit', () => {
     await ReactTestRenderer.act(async () => {
       root.root.findByType(Field).props.onChangeText(text)
     })
-    await press(root, i18n.t('street.save'))
+    await pastSaveGuard(() => press(root, i18n.t('street.save')))
     return root
   }
+
+  // Save is there only for an amount other than the limit in force (I6).
+  it('offers Save only for another amount, and hides it when the limit is typed back', async () => {
+    const root = await render(<StreetLimitScreen />)
+    expect(button(root, i18n.t('street.save'))).toBeUndefined()
+    await ReactTestRenderer.act(async () => {
+      root.root.findByType(Field).props.onChangeText('50')
+    })
+    expect(button(root, i18n.t('street.save'))).toBeDefined()
+    await ReactTestRenderer.act(async () => {
+      root.root.findByType(Field).props.onChangeText('100')
+    })
+    expect(button(root, i18n.t('street.save'))).toBeUndefined()
+  })
 
   it('lowers at once and asks nothing', async () => {
     await save('50')

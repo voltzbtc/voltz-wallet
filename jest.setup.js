@@ -21,6 +21,13 @@ jest.mock('./src/components/AssetList', () => ({ AssetList: () => null }))
 // Same drag-to-reorder case; the reorder helper in wallet/walletRegistry is covered directly.
 jest.mock('./src/components/WalletList', () => ({ WalletList: () => null }))
 
+// Same drag-to-reorder case. A screen reads what Send hands the row through this stand-in's props, and
+// favoriteTiles.test.tsx covers the row itself.
+jest.mock('./src/components/FavoriteTiles', () => ({
+  FavoriteTiles: jest.fn(() => null),
+  favouriteTilesWidth: count => (count === 0 ? 0 : count * 72 + (count - 1) * 12),
+}))
+
 // Enters through reanimated, whose entry a suite cannot run. reenter.test.tsx covers it directly, and a
 // screen is read through the `beat` prop this stand-in receives.
 jest.mock('./src/components/Reenter', () => ({ Reenter: ({ children }) => children }))

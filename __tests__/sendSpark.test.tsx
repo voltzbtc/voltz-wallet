@@ -41,7 +41,22 @@ import {
   type SparkSendQuote,
   type SparkCrossChainRoute,
   type SparkWalletInfo,
+  sparkNotesWalletId,
+  sparkReadSparkAddress,
+  sparkListContacts,
+  sparkDeleteContact,
 } from '../src/wallet/spark'
+import {
+  contactPhotoIn,
+  readContactRecords,
+  saveContactEntry,
+  setContactSparkAddress,
+  setFavourites,
+} from '../src/wallet/contactRecords'
+import { ContactAvatar } from '../src/components/ContactAvatar'
+import { FavoriteTiles } from '../src/components/FavoriteTiles'
+import * as walletModule from '../src/wallet/wallet'
+import { SectionLabel } from '../src/components/SectionLabel'
 import { setForegroundNoticeHandler } from '../src/wallet/pushRoute'
 import { formatSats } from '../src/wallet/amount'
 import { saveDisplayCurrency } from '../src/wallet/settings'
@@ -106,6 +121,7 @@ const mockConnected: { id: string | null } = { id: 'primary' }
 const mockSynced = new Set<() => void>()
 const mockNavigate = jest.fn()
 const mockReplace = jest.fn()
+const mockSetParams = jest.fn()
 jest.mock('../src/wallet/spark', () => ({
   onSparkConnected: () => () => undefined,
   onSparkSynced: (cb: () => void) => {
@@ -136,6 +152,13 @@ jest.mock('../src/wallet/spark', () => ({
   sparkGetFiatRates: jest.fn(async () => ({})),
   sparkGetStableBalance: jest.fn(async () => false),
   sparkListFiatCurrencies: jest.fn(async () => []),
+  sparkNotesWalletId: jest.fn(async () => 'w1'),
+  sparkReadSparkAddress: jest.fn(),
+  // Unanswered unless a test says otherwise, which is what the screen saw before it read contacts.
+  sparkListContacts: jest.fn(async () => {
+    throw new Error('contacts not read')
+  }),
+  sparkDeleteContact: jest.fn(),
 }))
 jest.mock('../src/wallet/nfc', () => ({
   nfcState: jest.fn(async () => 'unsupported'),
@@ -162,7 +185,13 @@ jest.mock('@react-navigation/native', () => ({
         }
       }
     }, [callback]),
-  useNavigation: () => ({ goBack: jest.fn(), navigate: mockNavigate, replace: mockReplace, setOptions: jest.fn() }),
+  useNavigation: () => ({
+    goBack: jest.fn(),
+    navigate: mockNavigate,
+    replace: mockReplace,
+    setOptions: jest.fn(),
+    setParams: mockSetParams,
+  }),
   useRoute: () => ({ params: mockRouteParams }),
   usePreventRemove: (active: boolean, cb: () => void) => {
     mockPreventActive = active
@@ -6057,5 +6086,445 @@ describe('an emergency exit under way', () => {
     expect(shownText(tree)).not.toContain(i18n.t('send.failed'))
     await pressBtn(tree, i18n.t('emergencyExit.sendHeldOpen'))
     expect(mockNavigate).toHaveBeenCalledWith('EmergencyExit', { selection: 'all' })
+  })
+})
+
+// A contact that keeps a Spark address can be paid in bitcoin, to its Lightning address, or in a token,
+// to its Spark address (DESIGN section 5).
+describe('sending to a contact by asset (I1, I2)', () => {
+  const ANA_LN = 'ana@example.com'
+  const ANA_SPARK = 'spark1pgss9qe7ugrhm5qmz8ctjqhwcknq9vtg7zc2k8n4w'
+  const pickAna = () => {
+    mockRouteParams = { destination: ANA_LN, contactName: 'Ana', contactId: 'c1', picked: 1 } as typeof mockRouteParams
+  }
+  const amountSheetOpen = (tree: ReactTestRenderer.ReactTestRenderer) => tree.root.findByType(AmountSheet).props.visible
+
+  beforeEach(async () => {
+    ;(RNFS as unknown as { __reset: () => void }).__reset()
+    jest.mocked(sparkNotesWalletId).mockResolvedValue('w1')
+    jest.mocked(sparkReadSparkAddress).mockImplementation(async text => ({ status: 'ok', address: text }))
+    jest.mocked(sparkGetWalletInfo).mockResolvedValue(WITH_USDB)
+    jest
+      .mocked(sparkInspectDestination)
+      .mockImplementation(async dest => ({ kind: dest === ANA_SPARK ? 'sparkAddress' : 'lightningAddress' }))
+    jest.mocked(sparkParseLnurlPay).mockResolvedValue({
+      handle: 'ana-lnurl',
+      minSat: 1,
+      maxSat: 1_000_000,
+      commentAllowed: 0,
+      payee: ANA_LN,
+    })
+    jest.mocked(sparkPrepareLnurlPay).mockResolvedValue({ handle: 'hb', amount: 2100, fee: 1 })
+    jest.mocked(sparkPrepareSend).mockResolvedValue({
+      handle: 'ht',
+      amount: 2_000_000,
+      fee: 0,
+      tokenIdentifier: USDB.identifier,
+    })
+    await setContactSparkAddress('w1', 'c1', ANA_LN, ANA_SPARK)
+  })
+
+  test('starts in bitcoin to the Lightning address, with the asset row and no keypad over it', async () => {
+    pickAna()
+    const tree = await render()
+
+    expect(texts(tree)).toEqual(expect.arrayContaining(['Ana', ANA_LN, i18n.t('send.asset')]))
+    expect(amountSheetOpen(tree)).toBe(false)
+    await pressBtn(tree, i18n.t('send.addAmount'))
+    await enterAmount(tree, 2100)
+
+    expect(sparkParseLnurlPay).toHaveBeenCalledWith(ANA_LN)
+    expect(sparkPrepareLnurlPay).toHaveBeenCalledWith('ana-lnurl', 2100, undefined)
+    expect(sparkPrepareSend).not.toHaveBeenCalled()
+  })
+
+  test('a token goes to the Spark address, which then shows under the name', async () => {
+    pickAna()
+    const tree = await render()
+    await pressBtn(tree, i18n.t('send.asset'))
+    await pickFromSheet(tree, USDB.identifier)
+
+    expect(texts(tree)).toEqual(expect.arrayContaining(['Ana', ANA_SPARK]))
+    expect(texts(tree)).not.toContain(ANA_LN)
+    await pressBtn(tree, 'Amount in USDB')
+    await enterAmount(tree, 2)
+
+    expect(sparkPrepareSend).toHaveBeenCalledWith(ANA_SPARK, 2_000_000n, USDB.identifier)
+    expect(sparkPrepareLnurlPay).not.toHaveBeenCalled()
+    // The review names the person, the address the token goes to, the asset and the amount.
+    const review = texts(tree)
+    expect(review).toEqual(expect.arrayContaining([i18n.t('send.payTo', { name: 'Ana' }), 'USDB', '2']))
+    expect(review.join('').replace(/\s/g, '')).toContain(ANA_SPARK)
+  })
+
+  test('changing the asset clears a typed amount, and bitcoin goes back to the Lightning address', async () => {
+    pickAna()
+    const tree = await render()
+    await pressBtn(tree, i18n.t('send.addAmount'))
+    await enterAmount(tree, 2100)
+    await ReactTestRenderer.act(async () => mockPreventCb?.())
+    await settle()
+    await pressBtn(tree, i18n.t('send.asset'))
+    await pickFromSheet(tree, USDB.identifier)
+
+    // The 2 100 typed as sats is not carried over as USDB.
+    expect(texts(tree)).toContain('Amount in USDB')
+    expect(sparkPrepareSend).not.toHaveBeenCalled()
+
+    await pressBtn(tree, i18n.t('send.asset'))
+    await pickFromSheet(tree, BITCOIN_ASSET_ID)
+    expect(texts(tree)).toEqual(expect.arrayContaining([ANA_LN, i18n.t('send.addAmount')]))
+    expect(sparkParseLnurlPay).toHaveBeenLastCalledWith(ANA_LN)
+  })
+
+  test('a contact with no Spark address kept is today\'s screen: no asset row, the keypad at once', async () => {
+    mockRouteParams = { destination: ANA_LN, contactName: 'Ana', contactId: 'c2', picked: 1 } as typeof mockRouteParams
+    const tree = await render()
+
+    expect(texts(tree)).not.toContain(i18n.t('send.asset'))
+    expect(amountSheetOpen(tree)).toBe(true)
+  })
+
+  test('a kept value that no longer reads as a Spark address is never offered (I3)', async () => {
+    jest.mocked(sparkReadSparkAddress).mockResolvedValue({ status: 'wrong' })
+    pickAna()
+    const tree = await render()
+
+    expect(texts(tree)).not.toContain(i18n.t('send.asset'))
+    expect(sparkReadSparkAddress).toHaveBeenCalledWith(ANA_SPARK)
+  })
+
+  test("another wallet's record is not this wallet's contact (I4)", async () => {
+    jest.mocked(sparkNotesWalletId).mockResolvedValue('w2')
+    pickAna()
+    const tree = await render()
+
+    expect(texts(tree)).not.toContain(i18n.t('send.asset'))
+  })
+
+  test('a record that could not be read offers no Spark address (I5)', async () => {
+    const real = RNFS.readFile.bind(RNFS)
+    jest.spyOn(RNFS, 'readFile').mockImplementation((async (at: string, encoding?: string) => {
+      if (at.includes('contact-records')) {
+        throw new Error('EACCES')
+      }
+      return real(at, encoding)
+    }) as never)
+    pickAna()
+    const tree = await render()
+
+    expect(texts(tree)).not.toContain(i18n.t('send.asset'))
+    jest.restoreAllMocks()
+  })
+
+  describe('opened from a token, then a contact picked (H1)', () => {
+    const moved = () => i18n.t('send.assetMoved', { ticker: 'USDB' })
+    const openedOnUsdb = async () => {
+      mockRouteParams = { assetId: USDB.identifier } as typeof mockRouteParams
+      return render()
+    }
+    const pick = async (tree: ReactTestRenderer.ReactTestRenderer, contactId: string) => {
+      mockRouteParams = { assetId: USDB.identifier, destination: ANA_LN, contactName: 'Ana', contactId, picked: 2 } as typeof mockRouteParams
+      await ReactTestRenderer.act(async () => tree.update(<SendSpark />))
+      await settle()
+    }
+
+    test('a contact with a Spark address keeps the token, and the review names it, with no note', async () => {
+      const tree = await openedOnUsdb()
+      await pick(tree, 'c1')
+
+      expect(texts(tree)).toEqual(expect.arrayContaining(['Ana', ANA_SPARK]))
+      expect(texts(tree)).not.toContain(moved())
+      await pressBtn(tree, 'Amount in USDB')
+      await enterAmount(tree, 2)
+
+      expect(sparkPrepareSend).toHaveBeenCalledWith(ANA_SPARK, 2_000_000n, USDB.identifier)
+      expect(sparkPrepareLnurlPay).not.toHaveBeenCalled()
+      const review = texts(tree)
+      expect(review).toEqual(expect.arrayContaining([i18n.t('send.payTo', { name: 'Ana' }), 'USDB', '2']))
+      expect(review).not.toContain(moved())
+    })
+
+    test('a contact without one says the token cannot go, and bitcoin goes by Lightning', async () => {
+      const tree = await openedOnUsdb()
+      await pick(tree, 'c2')
+
+      expect(texts(tree)).toContain(moved())
+      await enterAmount(tree, 2100)
+
+      expect(sparkPrepareLnurlPay).toHaveBeenCalledWith('ana-lnurl', 2100, undefined)
+      expect(sparkPrepareSend).not.toHaveBeenCalled()
+      expect(texts(tree)).toContain(moved())
+    })
+
+    test('a note already said goes once the token is chosen for the Spark address', async () => {
+      // The opened asset lands while the Lightning address is being read, so that first read moves it.
+      let inspected: (value: { kind: 'lightningAddress' }) => void = () => undefined
+      jest.mocked(sparkInspectDestination).mockImplementation(async dest =>
+        dest === ANA_SPARK ? { kind: 'sparkAddress' } : new Promise(resolve => (inspected = resolve)),
+      )
+      let walletInfo: (value: typeof WITH_USDB) => void = () => undefined
+      jest.mocked(sparkGetWalletInfo).mockImplementation(() => new Promise(resolve => (walletInfo = resolve)))
+      mockRouteParams = { assetId: USDB.identifier, destination: ANA_LN, contactName: 'Ana', contactId: 'c1', picked: 1 } as typeof mockRouteParams
+      const tree = await render()
+      jest.mocked(sparkGetWalletInfo).mockResolvedValue(WITH_USDB)
+      await ReactTestRenderer.act(async () => walletInfo(WITH_USDB))
+      await settle()
+      await ReactTestRenderer.act(async () => inspected({ kind: 'lightningAddress' }))
+      await settle()
+      expect(texts(tree)).toContain(moved())
+
+      await pressBtn(tree, i18n.t('send.asset'))
+      await pickFromSheet(tree, USDB.identifier)
+
+      expect(texts(tree)).toContain(ANA_SPARK)
+      expect(texts(tree)).not.toContain(moved())
+    })
+  })
+
+  describe('the photo beside the name (M3)', () => {
+    const keepPhoto = async () => {
+      await RNFS.mkdir('/mock/Caches')
+      await RNFS.writeFile('/mock/Caches/ana.jpg', 'ana', 'utf8')
+      await saveContactEntry('w1', 'c1', { from: ANA_LN, to: ANA_LN }, { photo: { uri: 'file:///mock/Caches/ana.jpg', crop: null } })
+    }
+    const chipPhoto = (tree: ReactTestRenderer.ReactTestRenderer) => tree.root.findAllByType(ContactAvatar)[0]?.props.photo
+
+    test('the picked contact is drawn with the photo kept for it', async () => {
+      await keepPhoto()
+      pickAna()
+      const tree = await render()
+
+      expect(chipPhoto(tree)).toEqual(contactPhotoIn('w1', await readContactRecords('w1'), 'c1', ANA_LN))
+      expect(chipPhoto(tree)).not.toBeNull()
+    })
+
+    test('a contact moved to another Lightning address is drawn with its monogram (I9)', async () => {
+      await keepPhoto()
+      mockRouteParams = { destination: 'bruno@example.com', contactName: 'Bruno', contactId: 'c1', picked: 1 } as typeof mockRouteParams
+      const tree = await render()
+
+      expect(tree.root.findAllByType(ContactAvatar)).toHaveLength(1)
+      expect(chipPhoto(tree)).toBeNull()
+    })
+  })
+
+  test('a contact moved to another Lightning address is offered nothing kept for the old one (I9)', async () => {
+    mockRouteParams = { destination: 'bruno@example.com', contactName: 'Bruno', contactId: 'c1', picked: 1 } as typeof mockRouteParams
+    const tree = await render()
+
+    expect(texts(tree)).not.toContain(i18n.t('send.asset'))
+    expect(texts(tree)).not.toContain(ANA_SPARK)
+    expect(amountSheetOpen(tree)).toBe(true)
+    expect(sparkReadSparkAddress).not.toHaveBeenCalled()
+    await enterAmount(tree, 2100)
+    expect(sparkParseLnurlPay).toHaveBeenCalledWith('bruno@example.com')
+    expect(sparkPrepareSend).not.toHaveBeenCalled()
+  })
+})
+
+// Send's favourites row, option A (DESIGN section 2). The row itself is a stand-in here, so what the
+// screen hands it is read off its props; favoriteTiles.test.tsx covers the drag and the tiles.
+describe('favourites on Send (398)', () => {
+  const ANA = { id: 'c1', name: 'Ana Souza', address: 'ana@example.com' }
+  const BIA = { id: 'c2', name: 'Bia', address: 'bia@example.com' }
+  const CAIO = { id: 'c3', name: 'Caio', address: 'caio@example.com' }
+  const row = (tree: ReactTestRenderer.ReactTestRenderer) => tree.root.findAllByType(FavoriteTiles)[0]
+  const label = (tree: ReactTestRenderer.ReactTestRenderer) =>
+    tree.root.findAllByType(SectionLabel).some(node => node.props.children === i18n.t('send.favourites'))
+  const kept = async (walletId: string) => (await readContactRecords(walletId)).favourites
+  const act = async (fn: () => void) => {
+    await ReactTestRenderer.act(async () => fn())
+    await settle()
+  }
+
+  beforeEach(async () => {
+    ;(RNFS as unknown as { __reset: () => void }).__reset()
+    jest.mocked(sparkNotesWalletId).mockResolvedValue('w1')
+    jest.mocked(sparkListContacts).mockResolvedValue([ANA, BIA, CAIO])
+    jest.mocked(FavoriteTiles).mockClear()
+    mockSetParams.mockClear()
+    await setFavourites('w1', ['c2', 'c1'])
+  })
+
+  test('shows the kept favourites, in their order, under their label, with the field empty', async () => {
+    const tree = await render()
+
+    expect(label(tree)).toBe(true)
+    expect(row(tree)!.props.tiles.map((tile: { id: string }) => tile.id)).toEqual(['c2', 'c1'])
+    expect(row(tree)!.props.organising).toBe(false)
+  })
+
+  test('a tap picks the contact by the same path as Contatos', async () => {
+    const tree = await render()
+    const ana = row(tree)!.props.tiles.find((tile: { id: string }) => tile.id === 'c1')
+
+    await act(() => row(tree)!.props.onPick(ana))
+
+    expect(mockSetParams).toHaveBeenCalledWith(
+      expect.objectContaining({ destination: ANA.address, contactName: ANA.name, contactId: 'c1' }),
+    )
+  })
+
+  test('a contact read that failed draws no row and writes nothing (I5)', async () => {
+    jest.mocked(sparkListContacts).mockRejectedValue(new Error('offline'))
+    const tree = await render()
+
+    expect(row(tree)).toBeUndefined()
+    expect(label(tree)).toBe(false)
+    expect(await kept('w1')).toEqual(['c2', 'c1'])
+  })
+
+  test('a read that fails after one that answered takes the row away (I5)', async () => {
+    const tree = await render()
+    expect(row(tree)).toBeDefined()
+
+    jest.mocked(sparkListContacts).mockRejectedValue(new Error('offline'))
+    await ReactTestRenderer.act(async () => {
+      for (const [callback, cleanup] of [...mockFocusEffects]) {
+        if (typeof cleanup === 'function') {
+          cleanup()
+        }
+        mockFocusEffects.set(callback, callback())
+      }
+    })
+    await settle()
+
+    expect(row(tree)).toBeUndefined()
+    expect(label(tree)).toBe(false)
+  })
+
+  test('a wallet switch takes the row away at once (I4)', async () => {
+    const listeners = new Set<(id: string) => void>()
+    jest.spyOn(walletModule, 'onActiveWalletChanged').mockImplementation(cb => {
+      listeners.add(cb)
+      return () => listeners.delete(cb)
+    })
+    const tree = await render()
+    expect(row(tree)).toBeDefined()
+
+    await act(() => listeners.forEach(cb => cb('w2')))
+
+    expect(row(tree)).toBeUndefined()
+    jest.restoreAllMocks()
+  })
+
+  test('records that could not be read for this wallet draw no row (I4, I5)', async () => {
+    jest.mocked(sparkNotesWalletId).mockResolvedValue(null)
+    const tree = await render()
+
+    expect(row(tree)).toBeUndefined()
+    expect(label(tree)).toBe(false)
+  })
+
+  test("another wallet's favourites never show (I4)", async () => {
+    jest.mocked(sparkNotesWalletId).mockResolvedValue('w2')
+    const tree = await render()
+
+    expect(row(tree)).toBeUndefined()
+  })
+
+  test('with no favourite nothing is drawn', async () => {
+    await setFavourites('w1', [])
+    const tree = await render()
+
+    expect(row(tree)).toBeUndefined()
+    expect(label(tree)).toBe(false)
+  })
+
+  test('typing in the field takes the row away', async () => {
+    const tree = await render()
+
+    await act(() => tree.root.findAllByType(TextInput)[0]!.props.onChangeText('a'))
+
+    expect(row(tree)).toBeUndefined()
+  })
+
+  test('a hold enters organise mode, with Pronto and the hint, and Pronto leaves it', async () => {
+    const tree = await render()
+
+    await act(() => row(tree)!.props.onOrganise())
+    expect(row(tree)!.props.organising).toBe(true)
+    expect(texts(tree)).toEqual(expect.arrayContaining([i18n.t('home.done'), i18n.t('send.favouritesHint')]))
+
+    await pressBtn(tree, i18n.t('home.done'))
+    expect(row(tree)!.props.organising).toBe(false)
+    expect(texts(tree)).not.toContain(i18n.t('send.favouritesHint'))
+  })
+
+  test('the minus takes the contact out of the favourites of this wallet and never deletes it (I4)', async () => {
+    await setFavourites('w2', ['c1'])
+    const tree = await render()
+    await act(() => row(tree)!.props.onOrganise())
+
+    await act(() => row(tree)!.props.onRemove('c1'))
+
+    expect(await kept('w1')).toEqual(['c2'])
+    expect(await kept('w2')).toEqual(['c1'])
+    expect(row(tree)!.props.tiles.map((tile: { id: string }) => tile.id)).toEqual(['c2'])
+    expect(sparkDeleteContact).not.toHaveBeenCalled()
+  })
+
+  test('taking out the last favourite ends organise mode with the row', async () => {
+    await setFavourites('w1', ['c1'])
+    const tree = await render()
+    await act(() => row(tree)!.props.onOrganise())
+
+    await act(() => row(tree)!.props.onRemove('c1'))
+
+    expect(row(tree)).toBeUndefined()
+    expect(texts(tree)).not.toContain(i18n.t('home.done'))
+    expect(await kept('w1')).toEqual([])
+
+    // A favourite added in Contatos comes back at rest.
+    await setFavourites('w1', ['c2'])
+    await ReactTestRenderer.act(async () => {
+      for (const [callback, cleanup] of [...mockFocusEffects]) {
+        if (typeof cleanup === 'function') {
+          cleanup()
+        }
+        mockFocusEffects.set(callback, callback())
+      }
+    })
+    await settle()
+    expect(row(tree)!.props.organising).toBe(false)
+  })
+
+  test('a drag writes the new order, and a kept favourite missing from the read keeps its place', async () => {
+    await setFavourites('w1', ['c2', 'gone', 'c1', 'c3'])
+    const tree = await render()
+    expect(row(tree)!.props.tiles.map((tile: { id: string }) => tile.id)).toEqual(['c2', 'c1', 'c3'])
+
+    await act(() => row(tree)!.props.onReorder(['c3', 'c2', 'c1']))
+
+    expect(await kept('w1')).toEqual(['c3', 'gone', 'c2', 'c1'])
+  })
+
+  test('a tile carries the photo kept for its contact, and a contact moved since carries none (M3, I9)', async () => {
+    await RNFS.mkdir('/mock/Caches')
+    await RNFS.writeFile('/mock/Caches/p.jpg', 'p', 'utf8')
+    await saveContactEntry('w1', 'c1', { from: ANA.address, to: ANA.address }, { photo: { uri: 'file:///mock/Caches/p.jpg', crop: null } })
+    await saveContactEntry('w1', 'c2', { from: 'old@example.com', to: 'old@example.com' }, { photo: { uri: 'file:///mock/Caches/p.jpg', crop: null } })
+    const tree = await render()
+    const photoOf = (id: string) => row(tree)!.props.tiles.find((tile: { id: string }) => tile.id === id).photo
+
+    expect(photoOf('c1')).toEqual(contactPhotoIn('w1', await readContactRecords('w1'), 'c1', ANA.address))
+    expect(photoOf('c1')).not.toBeNull()
+    expect(photoOf('c2')).toBeNull()
+  })
+
+  test('two removals in a row both stay out', async () => {
+    const tree = await render()
+    await act(() => row(tree)!.props.onOrganise())
+
+    await ReactTestRenderer.act(async () => {
+      row(tree)!.props.onRemove('c1')
+    })
+    await ReactTestRenderer.act(async () => {
+      row(tree)!.props.onRemove('c2')
+    })
+    await settle()
+
+    expect(await kept('w1')).toEqual([])
   })
 })

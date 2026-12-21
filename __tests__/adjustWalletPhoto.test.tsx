@@ -13,7 +13,11 @@ import { space } from '../src/theme'
 
 const mockGoBack = jest.fn()
 const mockPopTo = jest.fn()
-let mockParams = { uri: 'file:///cache/picked.jpg', width: 1000, height: 1000 }
+let mockParams: { uri: string; width: number; height: number; returnTo?: 'EditWallet' | 'ContactEdit' } = {
+  uri: 'file:///cache/picked.jpg',
+  width: 1000,
+  height: 1000,
+}
 
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ goBack: mockGoBack, popTo: mockPopTo }),
@@ -108,6 +112,21 @@ describe('leaving', () => {
     expect(used()).toEqual({ uri: 'file:///cache/picked.jpg', crop: { x: 0, y: 0, w: 1, h: 1 } })
     await ReactTestRenderer.act(async () => tree.unmount())
     expect(discardPickedImage).not.toHaveBeenCalled()
+  })
+
+  test("Use goes back to the wallet's screen by default and to the contact's when that opened it", async () => {
+    await render()
+    await press(i18n.t('adjustPhoto.use'))
+    expect(mockPopTo).toHaveBeenLastCalledWith('EditWallet', expect.anything(), { merge: true })
+
+    mockParams = { ...mockParams, returnTo: 'ContactEdit' }
+    await render()
+    await press(i18n.t('adjustPhoto.use'))
+    expect(mockPopTo).toHaveBeenLastCalledWith(
+      'ContactEdit',
+      { photo: { uri: 'file:///cache/picked.jpg', crop: { x: 0, y: 0, w: 1, h: 1 } } },
+      { merge: true },
+    )
   })
 })
 

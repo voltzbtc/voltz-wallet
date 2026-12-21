@@ -24,13 +24,13 @@ type Touchpoint = { pageX: number; pageY: number }
 type Gesture = { start: CropView; from: Point; spread: number; fingers: number }
 
 // The photo just picked or taken, moved and zoomed inside the circle its avatar will be. Use hands the
-// crop back to Edit wallet; leaving any other way (Cancel, back, the swipe) drops the picker's copy and
-// leaves the wallet's photo as it was.
+// crop back to the screen that opened it, Edit wallet or a contact's; leaving any other way (Cancel, back,
+// the swipe) drops the picker's copy and leaves the photo there as it was.
 export function AdjustWalletPhotoScreen(): React.JSX.Element {
   const colors = useColors()
   const { t } = useTranslation()
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>()
-  const { uri, width, height } = useRoute<RouteProp<RootStackParamList, 'AdjustWalletPhoto'>>().params
+  const { uri, width, height, returnTo } = useRoute<RouteProp<RootStackParamList, 'AdjustWalletPhoto'>>().params
   const { width: stageWidth } = useSafeAreaFrame()
   const diameter = Math.min(stageWidth - space.xl * 2, MAX_CIRCLE)
   const stageHeight = diameter + space.xl * 2
@@ -58,7 +58,13 @@ export function AdjustWalletPhotoScreen(): React.JSX.Element {
 
   function use() {
     settled.current = true
-    navigation.popTo('EditWallet', { photo: { uri, crop: cropRect(current.current, width, height) } }, { merge: true })
+    const photo = { uri, crop: cropRect(current.current, width, height) }
+    // Merged, so the contact the editor was opened on stays its params.
+    if (returnTo === 'ContactEdit') {
+      navigation.popTo('ContactEdit', { photo }, { merge: true })
+    } else {
+      navigation.popTo('EditWallet', { photo }, { merge: true })
+    }
   }
 
   // In circle diameters from the circle's centre, the unit the crop math works in.
