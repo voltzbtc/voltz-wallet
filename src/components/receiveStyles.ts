@@ -25,6 +25,13 @@ export const useReceiveStyles = makeStyles(colors => ({
     gap: space.sm,
     paddingVertical: space.md,
   },
+  // The two answers to the Spark notice card, side by side at its start.
+  sparkNoticeActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xl,
+    paddingTop: space.xs,
+  },
   copyHint: {
     flexDirection: 'row',
     alignItems: 'center',

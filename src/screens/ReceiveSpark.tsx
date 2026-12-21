@@ -51,7 +51,9 @@ import { AssetPickerSheet, type PickerItem } from '../components/AssetPickerShee
 import { ChunkedAddress } from '../components/ChunkedAddress'
 import { TabIcon } from '../components/TabIcon'
 import { Skeleton } from '../components/Skeleton'
-import { ensurePushRegistered, pushPromptDue } from '../wallet/pushToken'
+import { ensurePushRegistered, pushPromptDue, requestNotificationPermission } from '../wallet/pushToken'
+import { noteSparkNoticeCardShown, sparkNoticeCardDue } from '../wallet/sparkWatch'
+import { walletSigner } from '../wallet/identitySigner'
 import { useReduceMotion } from '../hooks/useReduceMotion'
 import { useSideBySide } from '../hooks/useSideBySide'
 import { dividerBottom, font, motion, qrFrame, qrFrameLarge, radius, rhythm, space, touch } from '../theme'
@@ -223,6 +225,8 @@ export function ReceiveSpark({
   const [lnLoaded, setLnLoaded] = useState(false)
   const [alertsOffer, setAlertsOffer] = useState(false)
   const [alertsOpen, setAlertsOpen] = useState(false)
+  // The wallet whose Receive offers the notice for Spark payments, once (sparkWatch.ts), or null.
+  const [sparkCardFor, setSparkCardFor] = useState<string | null>(null)
   // The value a copy took, so a code that changes under the label never reads as copied.
   const [copiedValue, setCopiedValue] = useState<string | null>(null)
   const [amount, setAmount] = useState('')
@@ -541,9 +545,19 @@ export function ReceiveSpark({
         ensurePushRegistered(false)
           .catch(() => false)
           .then(() => (addr && !alertsDeferred ? pushPromptDue() : false))
-          .then(due => {
+          .then(async due => {
             if (mounted.current && due && !alertsDeferred) {
               setAlertsOffer(true)
+              return
+            }
+            // The Spark notice is offered only once the system shows this app's notifications, so the
+            // screen never carries two bells, and only to a wallet whose notice is off and can be turned on.
+            if (due || !(await requestNotificationPermission(false))) {
+              return
+            }
+            const signer = await walletSigner()
+            if (mounted.current && (await sparkNoticeCardDue(signer.walletId, signer))) {
+              setSparkCardFor(signer.walletId)
             }
           })
           .catch(() => undefined)
@@ -662,6 +676,14 @@ export function ReceiveSpark({
     setAlertsOpen(false)
     ensurePushRegistered(true).catch(() => undefined)
   }
+
+  const sparkCardShown = sparkCardFor !== null && !crossChainCoin && uiRail === 'spark'
+  // Shown once per wallet: the first time it is on screen counts, whatever is tapped after.
+  useEffect(() => {
+    if (sparkCardShown && sparkCardFor) {
+      noteSparkNoticeCardShown(sparkCardFor).catch(() => undefined)
+    }
+  }, [sparkCardShown, sparkCardFor])
 
   function deferAlerts() {
     alertsDeferred = true
@@ -892,6 +914,27 @@ export function ReceiveSpark({
           </Touch>
         )}
       </View>
+
+      {sparkCardShown && (
+        <Card gap="sm">
+          <Txt role="bodyBold">{t('receive.sparkNoticeTitle')}</Txt>
+          <Txt role="caption" tone="muted">
+            {t('receive.sparkNoticeBody')}
+          </Txt>
+          <View style={receiveStyles.sparkNoticeActions}>
+            <Touch onPress={() => navigation.navigate('NotificationSettings')} feedback="link" hitSlop={space.sm}>
+              <Txt role="label" tone="accent">
+                {t('receive.sparkNoticeSee')}
+              </Txt>
+            </Touch>
+            <Touch onPress={() => setSparkCardFor(null)} feedback="link" hitSlop={space.sm}>
+              <Txt role="label" tone="muted">
+                {t('receive.sparkNoticeLater')}
+              </Txt>
+            </Touch>
+          </View>
+        </Card>
+      )}
 
       {crossChainCoin ? (
         <StableReceivePanel coin={crossChainCoin} onShareable={setStableShare} heldAtPress={heldAtPress} />

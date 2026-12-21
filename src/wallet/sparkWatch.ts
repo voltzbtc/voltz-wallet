@@ -176,7 +176,7 @@ export async function registerSparkWatch(deps: WatchDeps): Promise<boolean> {
   return true
 }
 
-// Test seam: forgets what this process believes the gateway holds.
+// Forgets what this process believes the gateway holds, so each test starts with nothing accepted.
 export function resetSparkWatchMemory(): void {
   accepted = null
 }
