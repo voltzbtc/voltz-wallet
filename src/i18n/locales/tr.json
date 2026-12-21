@@ -803,7 +803,7 @@
     "confirm": "Dönüşümü onayla",
     "done": "Dönüştürüldü",
     "onTheWay": "Yolda",
-    "pendingLine": "Ulaştığında bakiyenizde görünecek.",
+    "pendingLine": "Genellikle bir dakikadan kısa sürer. Ulaştığında bakiyenizde görünecek.",
     "failed": "Dönüştürülemedi.",
     "reviewFailed": "Bu dönüşüm için fiyat alınamadı.",
     "belowMinBalance": "Minimumun altında",

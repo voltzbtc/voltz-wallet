@@ -786,7 +786,7 @@
     "confirm": "変換を確定",
     "done": "変換しました",
     "onTheWay": "送金中",
-    "pendingLine": "届くと残高に表示されます。",
+    "pendingLine": "通常は1分以内に終わります。届くと残高に表示されます。",
     "failed": "変換できませんでした。",
     "reviewFailed": "この変換の見積もりを取得できませんでした。",
     "belowMinBalance": "最小額を下回っています",

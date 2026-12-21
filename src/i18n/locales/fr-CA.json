@@ -820,7 +820,7 @@
     "confirm": "Confirmer la conversion",
     "done": "Converti",
     "onTheWay": "En route",
-    "pendingLine": "Cela apparaîtra dans votre solde à son arrivée.",
+    "pendingLine": "Cela prend généralement moins d'une minute. Cela apparaîtra dans votre solde à son arrivée.",
     "failed": "Impossible de convertir.",
     "reviewFailed": "Impossible d'établir un devis pour cette conversion.",
     "belowMinBalance": "En dessous du minimum",

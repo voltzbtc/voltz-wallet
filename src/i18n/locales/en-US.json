@@ -803,7 +803,7 @@
     "confirm": "Confirm conversion",
     "done": "Converted",
     "onTheWay": "On the way",
-    "pendingLine": "It shows in your balance once it arrives.",
+    "pendingLine": "It usually takes under a minute. It shows in your balance once it arrives.",
     "failed": "Could not convert.",
     "reviewFailed": "Could not quote this conversion.",
     "belowMinBalance": "Below the minimum",

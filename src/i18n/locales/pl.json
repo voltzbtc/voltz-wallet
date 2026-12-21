@@ -837,7 +837,7 @@
     "confirm": "Potwierdź przeliczenie",
     "done": "Przeliczono",
     "onTheWay": "W drodze",
-    "pendingLine": "Pojawi się w saldzie, gdy dotrze.",
+    "pendingLine": "Zwykle trwa to krócej niż minutę. Pojawi się w saldzie, gdy dotrze.",
     "failed": "Nie udało się przeliczyć.",
     "reviewFailed": "Nie udało się wycenić tego przeliczenia.",
     "belowMinBalance": "Poniżej minimum",

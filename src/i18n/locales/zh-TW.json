@@ -786,7 +786,7 @@
     "confirm": "確認兌換",
     "done": "已兌換",
     "onTheWay": "在途中",
-    "pendingLine": "到帳後會顯示在你的餘額中。",
+    "pendingLine": "通常不到一分鐘。到帳後會顯示在你的餘額中。",
     "failed": "無法兌換。",
     "reviewFailed": "無法為此兌換報價。",
     "belowMinBalance": "低於最低限額",

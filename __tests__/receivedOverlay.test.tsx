@@ -350,6 +350,25 @@ describe('a payment still pending', () => {
     await ReactTestRenderer.act(async () => tree.unmount())
   })
 
+  test('a longer line can ask for a longer stay', async () => {
+    const done = jest.fn()
+    let tree!: ReactTestRenderer.ReactTestRenderer
+    await ReactTestRenderer.act(async () => {
+      tree = ReactTestRenderer.create(
+        <ReceivedOverlay visible amount={amount} label="On the way" pending={told} holdMs={10_000} onDone={done} />,
+      )
+    })
+    await ReactTestRenderer.act(async () => {
+      jest.advanceTimersByTime(9_999)
+    })
+    expect(done).not.toHaveBeenCalled()
+    await ReactTestRenderer.act(async () => {
+      jest.advanceTimersByTime(1)
+    })
+    expect(done).toHaveBeenCalledTimes(1)
+    await ReactTestRenderer.act(async () => tree.unmount())
+  })
+
   test('the overlay stays up long enough to read the line', async () => {
     const done = jest.fn()
     let tree!: ReactTestRenderer.ReactTestRenderer

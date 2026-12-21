@@ -58,6 +58,9 @@ type Props = {
   // Set while the payment has no end yet: the line that says how its end will be told. The badge then
   // shows a clock rather than the check, which stands for a payment that completed.
   pending?: string
+  // How long the overlay stays, for a line longer than NOTE_HOLD_MS gives time to read. A tap still
+  // closes it at once.
+  holdMs?: number
   onDone: () => void
 }
 
@@ -71,6 +74,7 @@ export function ReceivedOverlay({
   zap,
   note,
   pending,
+  holdMs,
   onDone,
 }: Props): React.JSX.Element {
   const styles = useStyles()
@@ -205,7 +209,7 @@ export function ReceivedOverlay({
     const settleTimer = setTimeout(() => setCount(value), 1480 + 800)
     timers.current.push(settleTimer)
 
-    const doneTimer = setTimeout(onDone, note || pending ? NOTE_HOLD_MS : HOLD_MS)
+    const doneTimer = setTimeout(onDone, holdMs ?? (note || pending ? NOTE_HOLD_MS : HOLD_MS))
     timers.current.push(doneTimer)
 
     return () => {

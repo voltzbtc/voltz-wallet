@@ -431,10 +431,11 @@ test('confirms the prepared conversion through its handle', async () => {
 
 // A conversion with no end yet is drawn with the clock, never called converted, and points at the
 // balance, since no record follows it to tell its end.
+// The pending line is two sentences, so its overlay stays 10 s, and a completed one keeps the default.
 test.each([
-  ['pending', 'convert.onTheWay', 'convert.pendingLine'],
-  ['complete', 'convert.done', undefined],
-] as const)('a conversion the SDK calls %s is drawn as such', async (status, label, line) => {
+  ['pending', 'convert.onTheWay', 'convert.pendingLine', 10_000],
+  ['complete', 'convert.done', undefined, undefined],
+] as const)('a conversion the SDK calls %s is drawn as such', async (status, label, line, hold) => {
   jest.mocked(sparkConfirmConvert).mockImplementation(async () => {
     jest.mocked(sparkGetWalletInfo).mockResolvedValue({
       sync: 'synced',
@@ -459,6 +460,15 @@ test.each([
   const overlay = tree.root.findByType(ReceivedOverlay)
   expect(overlay.props.label).toBe(i18n.t(label))
   expect(overlay.props.pending).toBe(line === undefined ? undefined : i18n.t(line))
+  expect(overlay.props.holdMs).toBe(hold)
+})
+
+// The SDK waits up to a minute for the provider (DEFAULT_CONVERSION_TIMEOUT_SECS at 0.32.0), and the line
+// says that, and where the amount shows, in every language.
+test('the pending line says how long a conversion usually takes and where it shows', () => {
+  expect(i18n.t('convert.pendingLine')).toBe(
+    'It usually takes under a minute. It shows in your balance once it arrives.',
+  )
 })
 
 // The amounts belong to the conversion that just ran; left in place they read as a second one waiting,

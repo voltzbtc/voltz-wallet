@@ -820,7 +820,7 @@
     "confirm": "Confirmar conversión",
     "done": "Convertido",
     "onTheWay": "En camino",
-    "pendingLine": "Aparecerá en tu saldo cuando llegue.",
+    "pendingLine": "Suele tardar menos de un minuto. Aparecerá en tu saldo cuando llegue.",
     "failed": "No se pudo convertir.",
     "reviewFailed": "No se pudo cotizar esta conversión.",
     "belowMinBalance": "Saldo por debajo del mínimo",

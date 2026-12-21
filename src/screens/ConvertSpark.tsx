@@ -78,6 +78,12 @@ function drawAmount(asset: SparkConvertAsset, amount: string): string {
 
 const isBtc = (a: SparkConvertAsset): boolean => a.id === SPARK_BTC.id
 
+// The pending line is two sentences, 14 words in English and 16 in German and Hindi, and it fades in
+// about 2.1 s after the overlay opens. At a slow 150 words a minute that is 6.4 s of reading, past the
+// 7 s every other overlay with a line closes at, so this one stays 10 s, which leaves 7.9 s, about 19
+// words. A tap closes it sooner.
+const PENDING_HOLD_MS = 10_000
+
 // The display currency plus every peg, since a pegged token is priced by crossing its peg into it.
 function rateCoins(currency: string): string[] {
   const pegs = KNOWN_TOKENS.map(token => token.fiatId).filter((f): f is string => f !== undefined)
@@ -662,8 +668,11 @@ export function ConvertSpark(): React.JSX.Element {
         label={t(result === 'pending' ? 'convert.onTheWay' : 'convert.done')}
         // A conversion with no end yet is not called converted. Unlike a send, no record follows it to
         // tell its end (sparkConfirmConvertLeg reads the status and keeps nothing), so the line points at
-        // the balance.
+        // the balance. The minute is the SDK's own wait for the order (DEFAULT_CONVERSION_TIMEOUT_SECS, 60 at
+        // 0.32.0). The line promises no return of the amount: a refund is the provider's act, and the SDK
+        // has an end for an order with no refund (Failed or Expired, left RefundNeeded).
         pending={result === 'pending' ? t('convert.pendingLine') : undefined}
+        holdMs={result === 'pending' ? PENDING_HOLD_MS : undefined}
         onDone={finish}
       />
     )

@@ -786,7 +786,7 @@
     "confirm": "전환 확인",
     "done": "전환됨",
     "onTheWay": "전송 중",
-    "pendingLine": "도착하면 잔액에 표시됩니다.",
+    "pendingLine": "보통 1분 안에 끝납니다. 도착하면 잔액에 표시됩니다.",
     "failed": "전환할 수 없습니다.",
     "reviewFailed": "이 전환의 견적을 낼 수 없습니다.",
     "belowMinBalance": "최소 금액 미만",
