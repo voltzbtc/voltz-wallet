@@ -876,6 +876,7 @@
     "editTitle": "संपर्क संपादित करें",
     "namePlaceholder": "नाम",
     "addressPlaceholder": "Lightning पता (name@domain)",
+    "addressLabel": "Lightning पता",
     "addressHint": "name@domain का उपयोग करें।",
     "invalidAddress": "यह Lightning पता नहीं है। name@domain का उपयोग करें।",
     "sparkLabel": "Spark पता (वैकल्पिक)",

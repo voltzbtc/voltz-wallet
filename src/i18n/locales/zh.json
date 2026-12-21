@@ -859,6 +859,7 @@
     "editTitle": "编辑联系人",
     "namePlaceholder": "名称",
     "addressPlaceholder": "Lightning 地址（name@domain）",
+    "addressLabel": "Lightning 地址",
     "addressHint": "请使用 name@domain 格式。",
     "invalidAddress": "这不是 Lightning 地址。请使用 name@domain 格式。",
     "sparkLabel": "Spark 地址（可选）",

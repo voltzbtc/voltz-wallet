@@ -40,10 +40,11 @@ jest.mock('../src/wallet/spark', () => ({
   },
   onSparkSynced: () => () => undefined,
 }))
+const mockNavigate = jest.fn()
 jest.mock('@react-navigation/native', () => {
   const react = require('react')
   return {
-    useNavigation: () => ({ navigate: jest.fn(), popTo: jest.fn() }),
+    useNavigation: () => ({ navigate: mockNavigate, popTo: jest.fn() }),
     useRoute: () => ({ params: {} }),
     useFocusEffect: (cb: () => void) => react.useEffect(cb, []),
   }
@@ -327,11 +328,27 @@ describe('holding a contact', () => {
     expect(sheetTexts(tree)).toContain(i18n.t('contacts.edit'))
   })
 
-  test('Edit opens the editor on the contact', async () => {
+  // The editor is its own screen, opened once the hold sheet has left, since iOS shows nothing new over
+  // a Modal still dismissing.
+  test('Edit closes the sheet and opens the editor screen on the contact once it has gone', async () => {
     const tree = await render()
     await hold(tree, 'Maju')
+    mockNavigate.mockClear()
     await pressInSheet(tree, i18n.t('contacts.edit'))
-    expect(sheetTexts(tree)).toContain(i18n.t('contacts.editTitle'))
+    expect(tree.root.findByType(Sheet).props.visible).toBe(false)
+    expect(mockNavigate).not.toHaveBeenCalled()
+
+    await ReactTestRenderer.act(async () => tree.root.findByType(Sheet).props.onDismiss())
+    expect(mockNavigate).toHaveBeenCalledWith('ContactEdit', { contact: { id: 'b', name: 'Maju', address: 'majoca@example.com' } })
+  })
+
+  test('a sheet closed without Edit opens nothing once it has gone', async () => {
+    const tree = await render()
+    await hold(tree, 'Maju')
+    mockNavigate.mockClear()
+    await ReactTestRenderer.act(async () => tree.root.findByType(Sheet).props.onClose())
+    await ReactTestRenderer.act(async () => tree.root.findByType(Sheet).props.onDismiss())
+    expect(mockNavigate).not.toHaveBeenCalled()
   })
 
   test('Remove asks first, saying what goes with it, and removes the contact and its record once confirmed', async () => {

@@ -876,6 +876,7 @@
     "editTitle": "رابطے میں ترمیم کریں",
     "namePlaceholder": "نام",
     "addressPlaceholder": "Lightning ایڈریس (name@domain)",
+    "addressLabel": "Lightning ایڈریس",
     "addressHint": "name@domain استعمال کریں۔",
     "invalidAddress": "یہ Lightning ایڈریس نہیں ہے۔ name@domain استعمال کریں۔",
     "sparkLabel": "Spark ایڈریس (اختیاری)",

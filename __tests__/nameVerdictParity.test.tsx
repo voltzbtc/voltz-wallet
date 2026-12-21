@@ -3,7 +3,9 @@ import ReactTestRenderer from 'react-test-renderer'
 import { Keyboard, Text, TextInput } from 'react-native'
 import Clipboard from '@react-native-clipboard/clipboard'
 import i18n from '../src/i18n'
-import { ContactsScreen } from '../src/screens/ContactsScreen'
+import { ContactEditScreen } from '../src/screens/ContactEditScreen'
+import { GradientButton } from '../src/components/GradientButton'
+import { pastSaveGuard } from './support/saveGuard'
 import { SendSpark } from '../src/screens/SendSpark'
 import {
   sparkAddContact,
@@ -106,18 +108,6 @@ function texts(tree: ReactTestRenderer.ReactTestRenderer): string[] {
   })
 }
 
-async function press(tree: ReactTestRenderer.ReactTestRenderer, label: string): Promise<void> {
-  const button = tree.root
-    .findAll(node => typeof node.props.onPress === 'function')
-    .find(node => node.findAllByType(Text).some(text => text.props.children === label))
-  if (!button) {
-    throw new Error(`no button named ${label}`)
-  }
-  await ReactTestRenderer.act(async () => {
-    button.props.onPress()
-  })
-}
-
 // Every line either screen says a destination with, so a verdict is the lines of that set on screen.
 const VERDICTS = [
   'send.nameTimedOut',
@@ -149,18 +139,23 @@ async function sendTo(name: string, elapse = 0): Promise<ReactTestRenderer.React
 async function saveContact(name: string, elapse = 0): Promise<ReactTestRenderer.ReactTestRenderer> {
   mockRouteParams = {}
   let tree!: ReactTestRenderer.ReactTestRenderer
+  // The editor with no contact handed in, as Add contact opens it.
   await ReactTestRenderer.act(async () => {
-    tree = ReactTestRenderer.create(<ContactsScreen />)
+    tree = ReactTestRenderer.create(<ContactEditScreen />)
   })
   await settle()
-  await press(tree, 'Add contact')
   await ReactTestRenderer.act(async () => {
     tree.root.findAllByType(TextInput)[0].props.onChangeText('Matt')
   })
   await ReactTestRenderer.act(async () => {
     tree.root.findAllByType(TextInput)[1].props.onChangeText(name)
   })
-  await press(tree, 'Save')
+  const save = tree.root.findAllByType(GradientButton).find(node => node.props.label === i18n.t('contacts.save'))!
+  await pastSaveGuard(async () => {
+    await ReactTestRenderer.act(async () => {
+      save.props.onPress()
+    })
+  })
   await ReactTestRenderer.act(async () => {
     await jest.advanceTimersByTimeAsync(elapse)
   })

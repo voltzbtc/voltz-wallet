@@ -910,6 +910,7 @@
     "editTitle": "Edytuj kontakt",
     "namePlaceholder": "Imię",
     "addressPlaceholder": "Adres Lightning (nazwa@domena)",
+    "addressLabel": "Adres Lightning",
     "addressHint": "Użyj formatu nazwa@domena.",
     "invalidAddress": "To nie jest adres Lightning. Użyj formatu nazwa@domena.",
     "sparkLabel": "Adres Spark (opcjonalnie)",

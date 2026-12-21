@@ -876,6 +876,7 @@
     "editTitle": "Kişiyi düzenle",
     "namePlaceholder": "Ad",
     "addressPlaceholder": "Lightning adresi (ad@alanadı)",
+    "addressLabel": "Lightning adresi",
     "addressHint": "ad@alanadı biçiminde yazın.",
     "invalidAddress": "Lightning adresi ad@alanadı biçiminde olmalı.",
     "sparkLabel": "Spark adresi (isteğe bağlı)",

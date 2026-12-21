@@ -859,6 +859,7 @@
     "editTitle": "連絡先を編集",
     "namePlaceholder": "名前",
     "addressPlaceholder": "Lightningアドレス（name@domain）",
+    "addressLabel": "Lightningアドレス",
     "addressHint": "name@domain の形式で入力してください。",
     "invalidAddress": "Lightningアドレスではありません。name@domain の形式で入力してください。",
     "sparkLabel": "Sparkアドレス（任意）",

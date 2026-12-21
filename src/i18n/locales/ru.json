@@ -910,6 +910,7 @@
     "editTitle": "Изменить контакт",
     "namePlaceholder": "Имя",
     "addressPlaceholder": "Адрес Lightning (name@domain)",
+    "addressLabel": "Адрес Lightning",
     "addressHint": "Используйте формат name@domain.",
     "invalidAddress": "Это не адрес Lightning. Используйте формат name@domain.",
     "sparkLabel": "Адрес Spark (необязательно)",

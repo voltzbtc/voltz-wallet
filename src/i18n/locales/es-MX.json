@@ -893,6 +893,7 @@
     "editTitle": "Editar contacto",
     "namePlaceholder": "Nombre",
     "addressPlaceholder": "Dirección Lightning (nombre@dominio)",
+    "addressLabel": "Dirección Lightning",
     "addressHint": "Usa nombre@dominio.",
     "invalidAddress": "No es una dirección Lightning. Usa nombre@dominio.",
     "sparkLabel": "Dirección Spark (opcional)",

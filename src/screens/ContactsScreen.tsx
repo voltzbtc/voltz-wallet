@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import Clipboard from '@react-native-clipboard/clipboard'
 import { FlatList, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useTranslation } from 'react-i18next'
@@ -8,29 +7,22 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import { Skeleton } from '../components/Skeleton'
 import {
   onSparkConnected,
-  sparkInspectDestination,
   sparkListContacts,
-  sparkAddContact,
   sparkSubscribeToPayments,
   sparkSyncState,
-  sparkUpdateContact,
   sparkDeleteContact,
   sparkNotesWalletId,
-  sparkReadSparkAddress,
   sparkListHistory,
   type BalanceSync,
   type SparkContact,
 } from '../wallet/spark'
-import { contactKey } from '../wallet/history'
 import {
   contactRecordsEra,
   forgetContactRecord,
   readContactRecords,
   setContactSort,
-  setContactSparkAddress,
   setFavourites,
   sparkAddressIn,
-  staleEntryIn,
   type ContactRecords,
 } from '../wallet/contactRecords'
 import {
@@ -43,13 +35,6 @@ import {
   searchContacts,
   type ContactSort,
 } from '../wallet/contactBook'
-import {
-  contactAddressOf,
-  couldBeWholeAddress,
-  isLightningAddress,
-  verifyLightningAddress,
-  type AddressCheck,
-} from '../wallet/lnaddress'
 import { useSyncRefresh } from '../hooks/useSyncRefresh'
 import { AddRow } from '../components/AddRow'
 import { Card } from '../components/Card'
@@ -67,12 +52,10 @@ import type { RootStackParamList } from '../navigation/RootNavigator'
 import { dividerBottom, font, radius, space } from '../theme'
 import { Screen } from '../components/Screen'
 import { Txt } from '../components/Txt'
-import { Touch } from '../components/Touch'
 import { Sheet, SheetBody } from '../components/Sheet'
 import { EmptyState } from '../components/EmptyState'
-import { Field } from '../components/Field'
 import { ErrorBox } from '../components/ErrorBox'
-import { makeStyles, useColors } from '../hooks/useTheme'
+import { makeStyles } from '../hooks/useTheme'
 
 type Nav = NativeStackNavigationProp<RootStackParamList, 'Contacts'>
 
@@ -84,10 +67,9 @@ type ListState =
   | { status: 'ready'; contacts: SparkContact[]; sync: BalanceSync }
   | { status: 'failed' }
 
-// The device's own records of the contacts, read beside the list. Only `ready` lets the Spark field show
-// or be written: a read that failed or named no wallet is not an empty record, so the field stays away
-// rather than show a contact as having no Spark address, and a save never writes over what it could not
-// read.
+// The device's own records of the contacts, read beside the list. Only `ready` draws a favourite or a
+// kept sort, or writes one: a read that failed or named no wallet is not an empty record, so nothing is
+// written over what could not be read.
 type RecordsState =
   | { status: 'loading' }
   | { status: 'ready'; walletId: string; era: number; records: ContactRecords }
@@ -100,25 +82,9 @@ type RecentState = { status: 'idle' | 'loading' | 'failed' } | { status: 'ready'
 // A row of the list: a letter heading inside the card, or a contact.
 type BookRow = { kind: 'letter'; key: string; letter: string } | { kind: 'contact'; key: string; contact: SparkContact }
 
-// The read of the Spark field's text, kept with the text it answered, so an answer for older text is
-// never taken for the text on screen.
-type SparkCheck = { text: string; read: 'pending' | 'ok' | 'wrong' | 'unread'; address?: string }
-
-// Why a contact's address is not saved. A BIP-353 name is refused in the words Send uses, and none
-// says the name is not there, since its DNS proof may have met a network that is down.
-const CHECK_KEY: Record<Exclude<AddressCheck, 'ok'>, string> = {
-  wrong: 'contacts.addressNotFound',
-  unreachable: 'contacts.addressUnreachable',
-  offerOnly: 'send.nameOffersOnly',
-  nameUnpayable: 'send.nameUnpayable',
-  unverified: 'send.nameUnverified',
-  timedOut: 'send.nameTimedOut',
-}
-
 // Doubles as a picker for Send, where `pick` fills the destination instead of opening the editor.
 export function ContactsScreen(): React.JSX.Element {
   const styles = useStyles()
-  const colors = useColors()
   const { t, i18n } = useTranslation()
   const { accent } = useAccent()
   const navigation = useNavigation<Nav>()
@@ -133,22 +99,16 @@ export function ContactsScreen(): React.JSX.Element {
   const [picked, setPicked] = useState<{ walletId: string | null; sort: ContactSort } | null>(null)
   // The contact whose hold sheet is open.
   const [holding, setHolding] = useState<SparkContact | null>(null)
+  // The contact the hold sheet last drew, kept while the sheet slides out so its panel does not empty.
+  const lastHeld = useRef<SparkContact | null>(null)
+  lastHeld.current = holding ?? lastHeld.current
+  const heldShown = lastHeld.current
+  // The contact whose Edit was picked in the hold sheet, opened once the sheet is gone.
+  const editAfterHold = useRef<SparkContact | null>(null)
   const listRef = useRef<FlatList<BookRow>>(null)
-  // Null closes the sheet, a contact edits it, and 'new' adds one.
-  const [editing, setEditing] = useState<SparkContact | 'new' | null>(null)
-  const [name, setName] = useState('')
-  const [address, setAddress] = useState('')
-  const [addressFocused, setAddressFocused] = useState(false)
-  const [sparkText, setSparkText] = useState('')
-  const [sparkCheck, setSparkCheck] = useState<SparkCheck>({ text: '', read: 'ok' })
-  const [sparkFocused, setSparkFocused] = useState(false)
-  const sparkTurn = useRef(0)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [asking, setAsking] = useState<ConfirmRequest | null>(null)
-  // The number of the last save started, which closing the sheet moves on, so a check that answers
-  // after the close says nothing to a sheet that has gone.
-  const saveTurn = useRef(0)
 
   // The number of the last read started, the only one whose answer lands. Focus, a save, a removal
   // and Try again each start one, and an older read answering late would draw over a newer list.
@@ -276,59 +236,9 @@ export function ContactsScreen(): React.JSX.Element {
     }, [reload]),
   )
 
-  function openAdd() {
-    setError(null)
-    setEditing('new')
-    setName('')
-    setAddress('')
-    setAddressFocused(false)
-    putSpark('', null)
-  }
-
-  function openEdit(c: SparkContact) {
-    setError(null)
-    setEditing(c)
-    setName(c.name)
-    setAddress(c.address)
-    setAddressFocused(false)
-    const kept = storedSpark(c)
-    putSpark(kept, kept)
-  }
-
-  // What the device keeps as the contact's Spark address, empty for none.
-  function storedSpark(c: SparkContact | 'new'): string {
-    return c !== 'new' && records.status === 'ready' ? (sparkAddressIn(records.records, c.id, c.address) ?? '') : ''
-  }
-
-  // Sets the field and reads it. `known` is a value already admitted, which needs no read.
-  function putSpark(text: string, known: string | null) {
-    const mine = ++sparkTurn.current
-    setSparkText(text)
-    const trimmed = text.trim()
-    if (trimmed.length === 0 || known !== null) {
-      setSparkCheck({ text, read: 'ok', address: trimmed || undefined })
-      return
-    }
-    setSparkCheck({ text, read: 'pending' })
-    sparkReadSparkAddress(trimmed).then(
-      answer => {
-        if (mine === sparkTurn.current) {
-          setSparkCheck(
-            answer.status === 'ok' ? { text, read: 'ok', address: answer.address } : { text, read: answer.status },
-          )
-        }
-      },
-      () => mine === sparkTurn.current && setSparkCheck({ text, read: 'unread' }),
-    )
-  }
-
-  // A paste reaches the field through here, since pasting into a controlled field fires no change.
-  async function pasteSpark() {
-    const text = (await Clipboard.getString()).trim()
-    // An empty read is what iOS answers while asking about the paste, and is nothing to do.
-    if (text.length > 0) {
-      putSpark(text, null)
-    }
+  // The editor is its own screen, and this list reads itself again when it is back in front.
+  function openEditor(c?: SparkContact) {
+    navigation.navigate('ContactEdit', c ? { contact: { id: c.id, name: c.name, address: c.address } } : undefined)
   }
 
   function tapContact(c: SparkContact) {
@@ -337,7 +247,7 @@ export function ContactsScreen(): React.JSX.Element {
       navigation.popTo('Send', { destination: c.address, contactName: c.name, contactId: c.id, picked: Date.now() })
       return
     }
-    openEdit(c)
+    openEditor(c)
   }
 
   const favourites = records.status === 'ready' ? records.records.favourites : []
@@ -377,10 +287,19 @@ export function ContactsScreen(): React.JSX.Element {
     }
   }
 
-  // The same sheet goes from the hold to the editor, rather than one sheet closing as another opens.
+  // The editor opens once the sheet has left the screen, since iOS shows nothing new while a Modal is
+  // still dismissing.
   function editHeld(c: SparkContact) {
+    editAfterHold.current = c
     setHolding(null)
-    openEdit(c)
+  }
+
+  function sheetGone() {
+    const c = editAfterHold.current
+    editAfterHold.current = null
+    if (c) {
+      openEditor(c)
+    }
   }
 
   const unique = list.status === 'ready' ? searchContacts(list.contacts, '') : []
@@ -420,105 +339,10 @@ export function ContactsScreen(): React.JSX.Element {
   // The line and the way out are one block in the middle of the screen, rather than a line and a row
   // that keeps the list's left edge.
   const noContacts = list.status === 'ready' && list.contacts.length === 0 && list.sync !== 'waiting'
-  const addRow = <AddRow label={t('contacts.add')} onPress={openAdd} style={styles.add} />
-  const trimmedName = name.trim()
-  const trimmedAddr = address.trim()
-  // What the contact keeps: a lightning address, or a BIP-353 name as typed, so a record that changes is
-  // followed at the next send rather than an address it once resolved to.
-  const savedAddr = contactAddressOf(address)
-  const addressValid = isLightningAddress(savedAddr)
-  // A contact that exists offers Save only once the name or address differs from what it holds, compared
-  // as a save would write them; a new one has nothing to differ from.
-  // The Spark field only exists over records that were read, so a save never writes over records it
-  // could not read.
-  const sparkShown = records.status === 'ready'
-  const sparkCurrent = sparkCheck.text === sparkText ? sparkCheck : { text: sparkText, read: 'pending' as const }
-  // What a save would keep, or null while the text is not an admitted address.
-  const sparkSaved = sparkText.trim().length === 0 ? '' : sparkCurrent.read === 'ok' ? (sparkCurrent.address ?? null) : null
-  const sparkChanged = sparkShown && editing !== null && sparkSaved !== storedSpark(editing)
-  const changed =
-    editing === 'new' ||
-    (editing !== null &&
-      (trimmedName !== editing.name.trim() || savedAddr !== contactAddressOf(editing.address) || sparkChanged))
-  const valid = trimmedName.length > 0 && addressValid && changed && (!sparkShown || sparkSaved !== null)
-  // Judged as the address is, once the field is left, and at once for a paste, which arrives whole.
-  const sparkWrong = sparkCurrent.read === 'wrong' && !sparkFocused
-  // An address under the keyboard is unfinished rather than wrong, so it is judged once the field is
-  // left or once the text is as long as a whole address gets.
-  const addressWrong =
-    trimmedAddr.length > 0 &&
-    !addressValid &&
-    (!addressFocused || couldBeWholeAddress(trimmedAddr))
-
-  function closeSheet() {
-    saveTurn.current += 1
-    setBusy(false)
-    setEditing(null)
-  }
-
-  async function save() {
-    if (!valid || busy || !editing) {
-      return
-    }
-    const mine = ++saveTurn.current
-    setBusy(true)
-    setError(null)
-    try {
-      // A new name on the same address has nothing to check, and that address needs no network.
-      if (editing === 'new' || contactKey(editing.address) !== contactKey(savedAddr)) {
-        const check = await verifyLightningAddress(trimmedAddr, sparkInspectDestination)
-        if (mine !== saveTurn.current) {
-          return
-        }
-        if (check !== 'ok') {
-          setError(t(CHECK_KEY[check]))
-          return
-        }
-      }
-      let saved: SparkContact
-      if (editing === 'new') {
-        saved = await sparkAddContact(trimmedName, savedAddr)
-      } else {
-        await sparkUpdateContact(editing.id, trimmedName, savedAddr)
-        saved = { ...editing, name: trimmedName, address: savedAddr }
-      }
-      // The entry is bound to the Lightning address, so a new address writes it again, and one kept
-      // beside an address the contact no longer has goes.
-      const rebind =
-        editing !== 'new' &&
-        records.status === 'ready' &&
-        (contactKey(savedAddr) !== contactKey(editing.address) || staleEntryIn(records.records, editing.id, editing.address))
-      if (sparkShown && sparkSaved !== null && (sparkSaved !== storedSpark(editing) || rebind)) {
-        try {
-          await setContactSparkAddress(records.walletId, saved.id, savedAddr, sparkSaved || null, records.era)
-        } catch (err) {
-          // The contact itself is saved, so a second tap edits it rather than adding it again.
-          if (mine === saveTurn.current) {
-            setEditing(saved)
-          }
-          throw err
-        }
-      }
-      if (mine === saveTurn.current) {
-        setEditing(null)
-      }
-      reload()
-    } catch {
-      // The sheet stays open with what was typed, so the same tap can try again.
-      if (mine === saveTurn.current) {
-        setError(t('contacts.saveFailed'))
-      }
-    } finally {
-      if (mine === saveTurn.current) {
-        setBusy(false)
-      }
-    }
-  }
-
-  // Asked first, naming the contact, since a removal cannot be undone. From the editor the button sits
-  // under Save; from the hold it is the last item.
-  function confirmRemove(c: SparkContact | 'new' | null = editing) {
-    if (c === 'new' || !c || busy) {
+  const addRow = <AddRow label={t('contacts.add')} onPress={() => openEditor()} style={styles.add} />
+  // Asked first, naming the contact, since a removal cannot be undone. From the hold it is the last item.
+  function confirmRemove(c: SparkContact) {
+    if (busy) {
       return
     }
     setAsking({
@@ -544,7 +368,6 @@ export function ContactsScreen(): React.JSX.Element {
         // SDK never hands out again, so it reaches no one.
         await forgetContactRecord(records.walletId, c.id, records.era).catch(() => undefined)
       }
-      setEditing(null)
       setHolding(null)
       reload()
     } catch {
@@ -650,42 +473,42 @@ export function ContactsScreen(): React.JSX.Element {
       </View>
 
       <Sheet
-        visible={editing !== null || holding !== null}
-        onClose={asking ? () => setAsking(null) : holding ? closeHold : closeSheet}
+        visible={holding !== null}
+        onClose={asking ? () => setAsking(null) : closeHold}
+        onDismiss={sheetGone}
         closeLabel={asking ? asking.cancel : t('contacts.close')}
-        keyboard
         ownScroll>
         {asking ? (
           <ConfirmBody request={asking} onClose={() => setAsking(null)} />
-        ) : holding ? (
+        ) : heldShown ? (
           <SheetBody>
             <View style={styles.holdHead}>
-              <ContactAvatar name={holding.name} />
+              <ContactAvatar name={heldShown.name} />
               <View style={styles.rowText}>
                 <View style={styles.holdName}>
-                  <Txt role="bodyStrong">{holding.name}</Txt>
-                  {isFavourite(holding) && <TabIcon name="star-filled" color={accent} size={14} />}
+                  <Txt role="bodyStrong">{heldShown.name}</Txt>
+                  {isFavourite(heldShown) && <TabIcon name="star-filled" color={accent} size={14} />}
                 </View>
                 <Txt role="caption" tone="muted" lines={1}>
-                  {holding.address}
+                  {heldShown.address}
                 </Txt>
               </View>
             </View>
             <View>
               {records.status === 'ready' && (
                 <MenuRow
-                  icon={isFavourite(holding) ? 'star-filled' : 'star'}
-                  label={isFavourite(holding) ? t('contacts.unfavourite') : t('contacts.favourite')}
-                  onPress={() => toggleFavourite(holding)}
+                  icon={isFavourite(heldShown) ? 'star-filled' : 'star'}
+                  label={isFavourite(heldShown) ? t('contacts.unfavourite') : t('contacts.favourite')}
+                  onPress={() => toggleFavourite(heldShown)}
                   disabled={busy}
                   right={null}
                 />
               )}
-              <MenuRow icon="edit" label={t('contacts.edit')} onPress={() => editHeld(holding)} disabled={busy} right={null} />
+              <MenuRow icon="edit" label={t('contacts.edit')} onPress={() => editHeld(heldShown)} disabled={busy} right={null} />
               <MenuRow
                 icon="trash"
                 label={t('contacts.removeConfirm')}
-                onPress={() => confirmRemove(holding)}
+                onPress={() => confirmRemove(heldShown)}
                 disabled={busy}
                 danger
                 divider={false}
@@ -694,78 +517,7 @@ export function ContactsScreen(): React.JSX.Element {
             </View>
             <ErrorBox message={error} />
           </SheetBody>
-        ) : (
-          <SheetBody>
-            <Txt role="subheading" wholeWords unspacedWraps>
-              {editing === 'new' ? t('contacts.newTitle') : t('contacts.editTitle')}
-            </Txt>
-            <Field
-              // The only free-text field in the app with no ceiling. A 300-character name is a list
-              // row ten lines tall, because the row lets its text wrap rather than push.
-              maxLength={40}
-              value={name}
-              onChangeText={setName}
-              editable={!busy}
-              placeholder={t('contacts.namePlaceholder')}
-              accessibilityLabel={t('contacts.namePlaceholder')}
-            />
-            <Field
-              value={address}
-              onChangeText={setAddress}
-              onFocus={() => setAddressFocused(true)}
-              onBlur={() => setAddressFocused(false)}
-              editable={!busy}
-              autoCapitalize="none"
-              autoCorrect={false}
-              placeholder={t('contacts.addressPlaceholder')}
-              accessibilityLabel={t('contacts.addressPlaceholder')}
-              // Save stays hidden until the address parses, and the placeholder that names the format
-              // is gone once typing starts, so this line is what says why. The hint holds the line
-              // that an error takes over, so the sheet stays one height while Save comes and goes.
-              hint={t('contacts.addressHint')}
-              error={addressWrong ? t('contacts.invalidAddress') : undefined}
-            />
-            {sparkShown && (
-              <Field
-                label={t('contacts.sparkLabel')}
-                value={sparkText}
-                onChangeText={text => putSpark(text, null)}
-                onFocus={() => setSparkFocused(true)}
-                onBlur={() => setSparkFocused(false)}
-                editable={!busy}
-                autoCapitalize="none"
-                autoCorrect={false}
-                placeholder={t('contacts.sparkPlaceholder')}
-                accessibilityLabel={t('contacts.sparkLabel')}
-                hint={t('contacts.sparkHint')}
-                error={sparkWrong ? t('contacts.sparkInvalid') : undefined}
-                trailing={
-                  sparkText.length > 0 ? (
-                    <Touch onPress={() => putSpark('', null)} feedback="link" size={18} hitSlop={space.lg} label={t('send.clear')}>
-                      <TabIcon name="close" color={colors.textSecondary} size={18} />
-                    </Touch>
-                  ) : (
-                    <Touch onPress={pasteSpark} feedback="link" size={18} hitSlop={space.lg} label={t('send.paste')}>
-                      <TabIcon name="paste" color={colors.textSecondary} size={18} />
-                    </Touch>
-                  )
-                }
-              />
-            )}
-            <ErrorBox message={error} />
-            <GradientButton
-              label={t('contacts.save')}
-              onPress={save}
-              disabled={!valid}
-              loading={busy}
-            />
-            {editing !== 'new' && (
-              <View style={styles.removeRow}>
-                <GradientButton label={t('contacts.remove')} variant="danger" onPress={() => confirmRemove()} />
-              </View>
-            )}
-          </SheetBody>
-        )}
+        ) : null}
       </Sheet>
     </Screen>
   )
@@ -814,11 +566,6 @@ const useStyles = makeStyles(colors => ({
   },
   rowText: { flex: 1, gap: space.xs },
   add: { marginTop: space.xs },
-  // Pushed away from the save button on purpose. The sheet spaces everything at space.lg, and a
-  // destructive action one gap from the primary one is a distance nobody chose. This is the only
-  // place in the sheet that adds to it, which is what makes it read as separation rather than as
-  // rhythm.
-  removeRow: { marginTop: space.md },
   error: {
     marginBottom: space.md,
   },

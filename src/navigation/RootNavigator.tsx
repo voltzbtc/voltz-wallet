@@ -47,6 +47,7 @@ import { AuthorizeWalletScreen } from '../screens/AuthorizeWalletScreen'
 import { DomainAccessRequestScreen } from '../screens/DomainAccessRequestScreen'
 import { LnAddressScreen } from '../screens/LnAddressScreen'
 import { ContactsScreen } from '../screens/ContactsScreen'
+import { ContactEditScreen, contactEditTitleKey } from '../screens/ContactEditScreen'
 import { MerchantIntroScreen } from '../screens/MerchantIntroScreen'
 import { AllowancesScreen } from '../screens/AllowancesScreen'
 import { AllowanceDetailScreen } from '../screens/AllowanceDetailScreen'
@@ -68,6 +69,7 @@ import { EditWalletScreen } from '../screens/EditWalletScreen'
 import { DeleteDataScreen } from '../screens/DeleteDataScreen'
 import { AdjustWalletPhotoScreen } from '../screens/AdjustWalletPhotoScreen'
 import type { PhotoCrop } from '../wallet/photoCrop'
+import type { SparkContact } from '../wallet/spark'
 import { WalletsScreen } from '../screens/WalletsScreen'
 import { AddWalletScreen } from '../screens/AddWalletScreen'
 import { PinScreen } from '../screens/PinScreen'
@@ -116,6 +118,8 @@ export type RootStackParamList = {
   // `choose` opens the sheet that picks a name, for a screen that sends the owner here to choose one.
   LnAddress: { choose?: boolean } | undefined
   Contacts: { pick?: boolean } | undefined
+  // The contact to edit, as the list read it; none adds one.
+  ContactEdit: { contact?: SparkContact } | undefined
   Explorers: undefined
   MerchantIntro: undefined
   Allowances: undefined
@@ -548,6 +552,11 @@ export function RootNavigator(): React.JSX.Element {
           name="Contacts"
           component={ContactsScreen}
           options={{ ...pushedScreenOptions, title: t('contacts.title') }}
+        />
+        <Stack.Screen
+          name="ContactEdit"
+          component={ContactEditScreen}
+          options={({ route }) => ({ ...pushedScreenOptions, title: t(contactEditTitleKey(route.params)) })}
         />
         {/* The title is the screen's own, above what the mode does. */}
         <Stack.Screen

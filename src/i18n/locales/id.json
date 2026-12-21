@@ -859,6 +859,7 @@
     "editTitle": "Edit kontak",
     "namePlaceholder": "Nama",
     "addressPlaceholder": "Alamat Lightning (nama@domain)",
+    "addressLabel": "Alamat Lightning",
     "addressHint": "Gunakan nama@domain.",
     "invalidAddress": "Bukan alamat Lightning. Gunakan nama@domain.",
     "sparkLabel": "Alamat Spark (opsional)",

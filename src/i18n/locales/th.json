@@ -859,6 +859,7 @@
     "editTitle": "แก้ไขรายชื่อติดต่อ",
     "namePlaceholder": "ชื่อ",
     "addressPlaceholder": "ที่อยู่ Lightning (name@domain)",
+    "addressLabel": "ที่อยู่ Lightning",
     "addressHint": "ใช้รูปแบบ name@domain",
     "invalidAddress": "ไม่ใช่ที่อยู่ Lightning ใช้รูปแบบ name@domain",
     "sparkLabel": "ที่อยู่ Spark (ไม่บังคับ)",

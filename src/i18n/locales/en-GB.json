@@ -876,6 +876,7 @@
     "editTitle": "Edit contact",
     "namePlaceholder": "Name",
     "addressPlaceholder": "Lightning address (name@domain)",
+    "addressLabel": "Lightning address",
     "addressHint": "Use name@domain.",
     "invalidAddress": "Not a Lightning address. Use name@domain.",
     "sparkLabel": "Spark address (optional)",

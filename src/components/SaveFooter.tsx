@@ -27,12 +27,15 @@ export function SaveFooter({
   label,
   onPress,
   loading = false,
+  disabled = false,
   answer,
 }: {
   shown: boolean
   label: string
   onPress: () => void
   loading?: boolean
+  // For a form shown with Save from the start, a new contact's, while what it holds cannot be saved yet.
+  disabled?: boolean
   // What the last save or removal answered, drawn above Save, and kept when Save goes.
   answer?: React.ReactNode
 }): React.JSX.Element {
@@ -43,7 +46,7 @@ export function SaveFooter({
   }, [shown])
 
   function press() {
-    if (shownAt.current === null || steadyNow() - shownAt.current < SAVE_APPEAR_GUARD_MS) {
+    if (disabled || shownAt.current === null || steadyNow() - shownAt.current < SAVE_APPEAR_GUARD_MS) {
       return
     }
     onPress()
@@ -56,7 +59,7 @@ export function SaveFooter({
   return (
     <View style={styles.footer}>
       {answer ? <FooterAnswer>{answer}</FooterAnswer> : null}
-      {shown ? <GradientButton label={label} onPress={press} loading={loading} /> : null}
+      {shown ? <GradientButton label={label} onPress={press} loading={loading} disabled={disabled} /> : null}
     </View>
   )
 }

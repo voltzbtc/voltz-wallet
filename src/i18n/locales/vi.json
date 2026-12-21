@@ -859,6 +859,7 @@
     "editTitle": "Chỉnh sửa liên hệ",
     "namePlaceholder": "Tên",
     "addressPlaceholder": "Địa chỉ Lightning (tên@miền)",
+    "addressLabel": "Địa chỉ Lightning",
     "addressHint": "Hãy dùng tên@miền.",
     "invalidAddress": "Không phải địa chỉ Lightning. Hãy dùng tên@miền.",
     "sparkLabel": "Địa chỉ Spark (không bắt buộc)",

@@ -859,6 +859,7 @@
     "editTitle": "연락처 편집",
     "namePlaceholder": "이름",
     "addressPlaceholder": "Lightning 주소 (name@domain)",
+    "addressLabel": "Lightning 주소",
     "addressHint": "name@domain 형식을 사용하세요.",
     "invalidAddress": "Lightning 주소가 아닙니다. name@domain 형식을 사용하세요.",
     "sparkLabel": "Spark 주소 (선택)",

@@ -893,6 +893,7 @@
     "editTitle": "עריכת איש קשר",
     "namePlaceholder": "שם",
     "addressPlaceholder": "כתובת Lightning (name@domain)",
+    "addressLabel": "כתובת Lightning",
     "addressHint": "יש להשתמש בתבנית name@domain.",
     "invalidAddress": "זו לא כתובת Lightning. יש להשתמש בתבנית name@domain.",
     "sparkLabel": "כתובת Spark (לא חובה)",

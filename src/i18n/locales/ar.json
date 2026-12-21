@@ -944,6 +944,7 @@
     "editTitle": "تعديل جهة الاتصال",
     "namePlaceholder": "الاسم",
     "addressPlaceholder": "عنوان Lightning (name@domain)",
+    "addressLabel": "عنوان Lightning",
     "addressHint": "استخدم الصيغة name@domain.",
     "invalidAddress": "هذا ليس عنوان Lightning. استخدم الصيغة name@domain.",
     "sparkLabel": "عنوان Spark (اختياري)",
