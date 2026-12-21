@@ -232,6 +232,16 @@ describe('registering the watch', () => {
     noted.mockRestore()
   })
 
+  test('a wallet held by a deletion signs and sends nothing', async () => {
+    const holds = jest.spyOn(deletionMark, 'deletionHolds').mockResolvedValueOnce(true)
+    const d = deps()
+    await expect(registerSparkWatch(d)).resolves.toBe(false)
+    expect(holds).toHaveBeenCalledWith({ pubkey: PUBKEY })
+    expect(signer.sign).not.toHaveBeenCalled()
+    expect(d.request).not.toHaveBeenCalled()
+    holds.mockRestore()
+  })
+
   test('a build without a reader sends nothing', async () => {
     config.getSparkReaderPubkey.mockReturnValue(null)
     const d = deps()
@@ -393,6 +403,14 @@ describe('the row as read', () => {
 describe('before a data deletion', () => {
   test('a wallet naming the Voltz reader has it removed, with the marker first', async () => {
     read.mockResolvedValueOnce('voltz').mockResolvedValue('none')
+    await retireSparkNoticeForDeletion(PUBKEY)
+    expect(write).toHaveBeenCalledWith(PUBKEY, false)
+    expect(order.indexOf('set com.voltz.wallet.sparkwatch.off')).toBeLessThan(order.indexOf('write'))
+    expect(await turningOff(PUBKEY)).toBe(false)
+  })
+
+  test('a wallet naming a retired Voltz key has it removed too', async () => {
+    read.mockResolvedValueOnce('retired').mockResolvedValue('none')
     await retireSparkNoticeForDeletion(PUBKEY)
     expect(write).toHaveBeenCalledWith(PUBKEY, false)
     expect(order.indexOf('set com.voltz.wallet.sparkwatch.off')).toBeLessThan(order.indexOf('write'))
