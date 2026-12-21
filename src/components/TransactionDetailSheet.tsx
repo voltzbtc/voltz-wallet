@@ -800,7 +800,8 @@ function LinkRow({
 }
 
 // Where a refunded send's refund stands: a link once it is a payment of this wallet, a line saying it is
-// not in the wallet once a read answered without it, and nothing while no read has answered.
+// not in the wallet once a synced read answered without it, a skeleton while the first sync is awaited,
+// and nothing while no read has answered.
 function SendRefundRow({
   refund,
   onOpen,
@@ -810,10 +811,18 @@ function SendRefundRow({
   onOpen: (link: HistoryLink) => void
   t: (key: string, opts?: Record<string, unknown>) => string
 }): React.JSX.Element | null {
+  const listRow = useListRow()
   const label = t('history.detail.refundLink')
   const found = refund.found
   if (found) {
     return <LinkRow label={label} value={t('history.detail.view')} onPress={() => onOpen(found)} t={t} />
+  }
+  if (refund.waiting) {
+    return (
+      <FigureRow label={label} style={listRow}>
+        <Skeleton width={120} height={font.leading.base} borderRadius={radius.full} />
+      </FigureRow>
+    )
   }
   return refund.absent ? <InfoRow label={label} value={t('history.detail.refundNotYet')} /> : null
 }

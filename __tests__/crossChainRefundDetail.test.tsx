@@ -4,6 +4,8 @@ import { Text } from 'react-native'
 import i18n from '../src/i18n'
 import { TransactionDetailSheet } from '../src/components/TransactionDetailSheet'
 import { Touch } from '../src/components/Touch'
+import { Skeleton } from '../src/components/Skeleton'
+import { FigureRow } from '../src/components/FigureRow'
 import type { HistoryItem, HistoryLink } from '../src/wallet/payment'
 import { hasReceipt } from '../src/wallet/receipt'
 import { USDB as USDB_TOKEN } from '../src/wallet/tokens'
@@ -84,6 +86,16 @@ describe('the detail of a refunded send', () => {
     expect(shown(tree)).toContain('Refund in progress')
     expect(shown(tree)).toContain('Not in the wallet yet')
     expect(shown(tree)).toContain('Return transaction ID')
+    expect(rowNamed(tree, 'Refund')).toBeUndefined()
+  })
+
+  test('with an empty read before the first sync draws a skeleton and claims nothing', async () => {
+    const tree = await render(send({ txHash: HASH, waiting: true }))
+
+    expect(shown(tree)).toContain('Refund in progress')
+    expect(shown(tree)).not.toContain('Not in the wallet yet')
+    const row = tree.root.findAllByType(FigureRow).find(node => node.props.label === 'Refund')
+    expect(row?.findAllByType(Skeleton)).toHaveLength(1)
     expect(rowNamed(tree, 'Refund')).toBeUndefined()
   })
 

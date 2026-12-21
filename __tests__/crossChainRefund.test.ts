@@ -7,6 +7,8 @@ import {
   sparkListHistory,
   sparkReadHistoryForExport,
   sparkSubscribeToPayments,
+  sparkSyncState,
+  SYNC_WAIT_MS,
 } from '../src/wallet/spark'
 import { directionLabel, historyStatusText, rowStatusText } from '../src/wallet/history'
 import type { HistoryItem } from '../src/wallet/payment'
@@ -259,13 +261,47 @@ describe('a refunded send', () => {
   test.each([
     ['token', sendToken()],
     ['Spark', sendSats()],
-  ])('with no %s refund in the wallet reads as a refund in progress, not in the wallet', async (_, send) => {
+  ])('with no %s refund in a synced wallet reads as a refund in progress, not in the wallet', async (_, send) => {
     store = [send, refundToken(OTHER), refundSats('another-transfer')]
+    await hear({ tag: SdkEvent_Tags.Synced })
 
     const row = byId(await sparkListHistory(), send.id)
 
     expect(row.crossChainSend?.refund).toEqual({ txHash: expect.any(String), absent: true })
     expect(historyStatusText(row, t)).toBe('history.conversionRefundPending')
+  })
+
+  // Traps.md 20: an empty answer read before the first sync can lack what the network holds.
+  test('with no refund before the first sync claims nothing yet, and a synced read that finds it reads returned', async () => {
+    store = [sendToken()]
+
+    const before = byId(await sparkListHistory(), 'aa11:0')
+
+    expect(before.crossChainSend?.refund).toEqual({ txHash: `0x${HASH.toUpperCase()}`, waiting: true })
+    expect(historyStatusText(before, t)).toBe('history.conversionRefundPending')
+
+    store = [sendToken(), refundToken()]
+    await hear({ tag: SdkEvent_Tags.Synced })
+    const after = byId(await sparkListHistory(), 'aa11:0')
+
+    expect(after.crossChainSend?.refund?.found?.paymentId).toBe(`${HASH}:1`)
+    expect(historyStatusText(after, t)).toBe('history.returned')
+  })
+
+  test('with no refund on a connection past the wait without a sync claims nothing', async () => {
+    store = [sendSats()]
+    const now = Date.now()
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(now + SYNC_WAIT_MS)
+    try {
+      expect(sparkSyncState()).toBe('stale')
+
+      const row = byId(await sparkListHistory(), 'send-sats')
+
+      expect(row.crossChainSend?.refund).toEqual({ txHash: TRANSFER })
+      expect(historyStatusText(row, t)).toBe('history.conversionRefundPending')
+    } finally {
+      clock.mockRestore()
+    }
   })
 
   test('found off the page it is listed on, by its own read', async () => {

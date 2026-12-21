@@ -7699,15 +7699,19 @@ async function findRefundOf(connection: Connection, send: Payment, hash: string)
   }
 }
 
+// An empty answer read before the connection's first sync, which says nothing yet of the refund.
+const UNSYNCED_EMPTY = Symbol('unsynced empty')
+
 // The rows with each refund named and each refunded send's refund looked for. `found` answers for a send
-// its refund: an id, null when the read answered without it, or undefined when it failed or was not made,
-// which leaves the send as it read.
+// its refund: an id, null when a read on a synced connection answered without it, UNSYNCED_EMPTY when the
+// answer came before the first sync, or undefined when it failed, was not made or came stale, which leaves
+// the send as it read.
 function withRefundLinks(
   items: HistoryItem[],
   payments: readonly Payment[],
   walletId: string | null,
   named: ReadonlyMap<string, NamedRefund> | null,
-  found: (sendId: string) => string | null | undefined,
+  found: (sendId: string) => string | null | typeof UNSYNCED_EMPTY | undefined,
 ): HistoryItem[] {
   const byId = new Map(payments.map(p => [p.id, p]))
   return items.map(item => {
@@ -7721,7 +7725,12 @@ function withRefundLinks(
       if (id === undefined) {
         return item
       }
-      const settled = id === null ? { absent: true as const } : { found: { paymentId: id, walletId } }
+      const settled =
+        id === UNSYNCED_EMPTY
+          ? { waiting: true as const }
+          : id === null
+            ? { absent: true as const }
+            : { found: { paymentId: id, walletId } }
       return { ...item, crossChainSend: { ...send, refund: { txHash: send.refund.txHash, ...settled } } }
     }
     const origin = named ? namedRefundOf(p, named) : undefined
@@ -7753,17 +7762,21 @@ async function withCrossChainRefunds(
       }
     }
   }
-  const looked = new Map<string, string | null>()
+  // An empty list is current only on a synced connection (traps.md 20), so only then does an empty answer
+  // say the refund is not in the wallet. Taken before the reads, as the list's own state is. A stale one
+  // claims nothing, and the send keeps the provider's word alone.
+  const sync = syncOf(connection)
+  const looked = new Map<string, string | null | typeof UNSYNCED_EMPTY>()
   await Promise.all(
     refunded.map(async send => {
       const hash = refundHashOf(send)
       const known = index?.found.get(send.id)
       const id = known ?? (hash ? await findRefundOf(connection, send, hash).catch(() => undefined) : undefined)
-      if (id !== undefined) {
-        looked.set(send.id, id)
-      }
       if (id) {
+        looked.set(send.id, id)
         refundIndexOf(connection).found.set(send.id, id)
+      } else if (id === null && sync !== 'stale') {
+        looked.set(send.id, sync === 'synced' ? null : UNSYNCED_EMPTY)
       }
     }),
   )

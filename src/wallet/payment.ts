@@ -44,9 +44,10 @@ export type HistoryCrossChainSend = {
   // Only Orchestra reports the transaction on the destination chain.
   txHash?: string
   // An Orchestra send the provider refunded. `found` is the refund as a payment of this wallet, and
-  // `absent` a read that answered without it, or no hash to look for. Neither is a read that failed or
-  // has not answered, which says nothing.
-  refund?: { txHash?: string; found?: HistoryLink; absent?: true }
+  // `absent` a read on a synced connection that answered without it, or no hash to look for. `waiting` is
+  // an empty answer before the first sync, which proves nothing yet. None of them is a read that failed,
+  // has not answered or came on a stale connection, which says nothing.
+  refund?: { txHash?: string; found?: HistoryLink; absent?: true; waiting?: true }
 }
 
 // A payment of the same wallet that a detail opens. `walletId` is the wallet it was read on, so a tap

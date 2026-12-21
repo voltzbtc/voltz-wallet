@@ -180,7 +180,9 @@ cap, read again once after the first Synced, and added to by a send's own event.
 its detail opens the send. Nothing else names a receive a refund: not the amount, the time, the asset or an open
 send. A refunded send reads "Returned" only once its refund is a payment of this wallet, found by reading the
 receives of the send's asset from a day before it; until then it reads "Refund in progress", and its detail
-says "Not in the wallet yet" only once that read answered without it. A Refunded send with no hash stays so.
+says "Not in the wallet yet" only once that read answered without it on a synced connection (trap 20). An
+empty answer before the first sync draws a skeleton in that row, and one on a stale connection draws no row;
+the screen reads again on the sync through `useSyncRefresh`. A Refunded send with no hash stays so.
 Any read that fails, or answers after the wallet changed, leaves the rows as they read without it. An index
 slower than 1.5 s leaves the rows as they read and tells the open lists when it lands. The export holds every
 payment, so it links both from what it read, with no read of its own. Boltz sends are left out, since nothing
