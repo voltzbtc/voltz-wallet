@@ -894,3 +894,25 @@ test.each(codes)('%s joins an amount placeholder and its unit with a no-break sp
     .map(([key]) => key)
   expect(offenders).toEqual([])
 })
+
+// Receive hands out a new on-chain address after each use (docs/onchain-address.md), so no copy may
+// call an address safe to use again. The one line that did sat on a key no screen read.
+test('no locale calls an on-chain address safe to reuse', () => {
+  for (const code of codes) {
+    expect([code, Object.keys(load(code)).filter(key => key === 'receive.hintSparkOnchain')]).toEqual([code, []])
+  }
+  for (const code of ['en-US', 'en-GB']) {
+    const claims = Object.entries(load(code)).filter(
+      ([, text]) => /\bre-?us/i.test(text) && /on-?chain|bitcoin address/i.test(text),
+    )
+    expect([code, claims]).toEqual([code, []])
+  }
+})
+
+// Who holds the value while a conversion runs is a fact about money, so the party stays named in every
+// language: Flashnet runs Orchestra, where each conversion is an order (docs/trust-model.md#conversions).
+test('every locale names Flashnet as the holder during a conversion', () => {
+  for (const code of codes) {
+    expect([code, load(code)['stable.custody'].includes('Flashnet')]).toEqual([code, true])
+  }
+})
