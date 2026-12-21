@@ -807,6 +807,7 @@
     "failed": "Could not convert.",
     "reviewFailed": "Could not quote this conversion.",
     "belowMinBalance": "Below the minimum",
+    "belowMinimum": "This is below the minimum to convert, about {{min}}.",
     "swap": "Swap direction",
     "search": "Search asset",
     "close": "Close",

@@ -807,6 +807,7 @@
     "failed": "Dönüştürülemedi.",
     "reviewFailed": "Bu dönüşüm için fiyat alınamadı.",
     "belowMinBalance": "Minimumun altında",
+    "belowMinimum": "Bu, dönüştürme için alt sınırın altında; alt sınır yaklaşık {{min}}.",
     "swap": "Yönü değiştir",
     "search": "Varlık ara",
     "close": "Kapat",

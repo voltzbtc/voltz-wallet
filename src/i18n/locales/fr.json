@@ -824,6 +824,7 @@
     "failed": "Impossible de convertir.",
     "reviewFailed": "Impossible d'établir un devis pour cette conversion.",
     "belowMinBalance": "En dessous du minimum",
+    "belowMinimum": "C'est en dessous du minimum pour convertir, environ {{min}}.",
     "swap": "Inverser le sens",
     "search": "Rechercher un actif",
     "close": "Fermer",

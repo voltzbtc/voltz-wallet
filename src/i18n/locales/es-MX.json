@@ -824,6 +824,7 @@
     "failed": "No se pudo convertir.",
     "reviewFailed": "No se pudo cotizar esta conversión.",
     "belowMinBalance": "Saldo por debajo del mínimo",
+    "belowMinimum": "Esto está por debajo del mínimo para convertir, unos {{min}}.",
     "swap": "Invertir",
     "search": "Buscar activo",
     "close": "Cerrar",

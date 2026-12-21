@@ -790,6 +790,7 @@
     "failed": "Không thể chuyển đổi.",
     "reviewFailed": "Không thể báo giá cho chuyển đổi này.",
     "belowMinBalance": "Dưới mức tối thiểu",
+    "belowMinimum": "Số này thấp hơn mức tối thiểu để chuyển đổi, khoảng {{min}}.",
     "swap": "Đảo chiều",
     "search": "Tìm tài sản",
     "close": "Đóng",

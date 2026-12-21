@@ -824,6 +824,7 @@
     "failed": "Não foi possível converter.",
     "reviewFailed": "Não foi possível cotar essa conversão.",
     "belowMinBalance": "Saldo abaixo do mínimo",
+    "belowMinimum": "Isso está abaixo do mínimo para converter, cerca de {{min}}.",
     "swap": "Inverter",
     "search": "Buscar ativo",
     "close": "Fechar",

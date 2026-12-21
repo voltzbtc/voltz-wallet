@@ -790,6 +790,7 @@
     "failed": "Tidak dapat mengonversi.",
     "reviewFailed": "Tidak dapat menghitung konversi ini.",
     "belowMinBalance": "Di bawah minimum",
+    "belowMinimum": "Ini di bawah minimum untuk konversi, sekitar {{min}}.",
     "swap": "Balik arah",
     "search": "Cari aset",
     "close": "Tutup",

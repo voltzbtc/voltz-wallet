@@ -790,6 +790,7 @@
     "failed": "无法兑换。",
     "reviewFailed": "无法为此兑换报价。",
     "belowMinBalance": "低于最低限额",
+    "belowMinimum": "低于转换的最低金额，最低约 {{min}}。",
     "swap": "交换方向",
     "search": "搜索资产",
     "close": "关闭",

@@ -824,6 +824,7 @@
     "failed": "Impossibile convertire.",
     "reviewFailed": "Impossibile quotare questa conversione.",
     "belowMinBalance": "Sotto il minimo",
+    "belowMinimum": "È sotto il minimo per convertire, circa {{min}}.",
     "swap": "Inverti direzione",
     "search": "Cerca asset",
     "close": "Chiudi",

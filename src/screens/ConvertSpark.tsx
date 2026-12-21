@@ -118,6 +118,11 @@ export function ConvertSpark(): React.JSX.Element {
   const [picking, setPicking] = useState<Side | null>(null)
   const [editing, setEditing] = useState<Side | null>(null)
   const [limits, setLimits] = useState<SparkConvertLimits | null>(null)
+  // The limits as the quote's failure reads them, with the pair they belong to, since a failure can
+  // land before a new pair's limits do.
+  const pairLimits = useRef<{ from: string; to: string; limits: SparkConvertLimits | null } | null>(null)
+  // The error on screen is a refused quote for an amount under the minimum, which no Convert follows.
+  const [belowMin, setBelowMin] = useState(false)
   // Bumped on each edit, so a slower in-flight quote can check it and drop its stale result.
   const quoteRun = useRef(0)
   const sidesChosen = useRef(false)
@@ -212,7 +217,12 @@ export function ConvertSpark(): React.JSX.Element {
   useEffect(() => {
     let active = true
     sparkConversionLimits(tokenIdOf(from), tokenIdOf(to))
-      .then(l => active && setLimits(l))
+      .then(l => {
+        if (active) {
+          pairLimits.current = { from: from.id, to: to.id, limits: l }
+          setLimits(l)
+        }
+      })
       .catch(() => active && setLimits(null))
     return () => {
       active = false
@@ -250,6 +260,7 @@ export function ConvertSpark(): React.JSX.Element {
     setReviewing(false)
     setResult(null)
     setError(null)
+    setBelowMin(false)
     setQuote(prev => {
       if (prev) {
         sparkDiscardConvertQuote(prev.handle)
@@ -311,6 +322,7 @@ export function ConvertSpark(): React.JSX.Element {
         if (clearError) {
           setError(null)
         }
+        setBelowMin(false)
         setQuote(prev => {
           if (prev && prev.handle !== q.handle) {
             sparkDiscardConvertQuote(prev.handle)
@@ -320,8 +332,23 @@ export function ConvertSpark(): React.JSX.Element {
       } catch (cause) {
         if (run === quoteRun.current) {
           setQuote(null)
-          const code = classifyWalletError(cause)
-          setError(code === 'unknown' ? t('convert.reviewFailed') : t(`errors.${code}`))
+          // An amount under the least the range line offers is said as such, with that figure, whatever
+          // the refusal's wording. The spend of a typed receive is its estimate at the rate.
+          const read = pairLimits.current
+          const least =
+            read && read.from === from.id && read.to === to.id
+              ? leastSpend(from, read.limits?.minFromBaseUnits)
+              : undefined
+          const spend = edited === 'send' ? editedBase : estimateSparkConvert(to, from, editedBase, rates)
+          if (least !== undefined && least > 0 && spend !== null && spend > 0 && spend < least) {
+            const min = rangeBounds(least, Number.MAX_SAFE_INTEGER, from.decimals).min
+            setError(t('convert.belowMinimum', { min: withUnit(drawAmount(from, min), from.ticker) }))
+            setBelowMin(true)
+          } else {
+            const code = classifyWalletError(cause)
+            setError(code === 'unknown' ? t('convert.reviewFailed') : t(`errors.${code}`))
+            setBelowMin(false)
+          }
         }
       } finally {
         if (run === quoteRun.current) {
@@ -797,7 +824,7 @@ export function ConvertSpark(): React.JSX.Element {
 
       <View style={styles.action}>
         <ErrorBox message={error} />
-        {result === null && (
+        {result === null && !belowMin && (
           <GradientButton
             label={t('convert.action')}
             onPress={review}

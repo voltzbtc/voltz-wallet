@@ -841,6 +841,7 @@
     "failed": "Nie udało się przeliczyć.",
     "reviewFailed": "Nie udało się wycenić tego przeliczenia.",
     "belowMinBalance": "Poniżej minimum",
+    "belowMinimum": "To mniej niż minimum do konwersji, około {{min}}.",
     "swap": "Zamień kierunek",
     "search": "Szukaj aktywa",
     "close": "Zamknij",

@@ -790,6 +790,7 @@
     "failed": "전환할 수 없습니다.",
     "reviewFailed": "이 전환의 견적을 낼 수 없습니다.",
     "belowMinBalance": "최소 금액 미만",
+    "belowMinimum": "변환 최소 금액(약 {{min}})보다 적습니다.",
     "swap": "방향 바꾸기",
     "search": "자산 검색",
     "close": "닫기",

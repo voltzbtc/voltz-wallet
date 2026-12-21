@@ -790,6 +790,7 @@
     "failed": "無法兌換。",
     "reviewFailed": "無法為此兌換報價。",
     "belowMinBalance": "低於最低限額",
+    "belowMinimum": "低於轉換的最低金額，最低約 {{min}}。",
     "swap": "交換方向",
     "search": "搜尋資產",
     "close": "關閉",

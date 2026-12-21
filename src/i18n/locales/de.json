@@ -807,6 +807,7 @@
     "failed": "Umwandlung nicht möglich.",
     "reviewFailed": "Diese Umwandlung konnte nicht angeboten werden.",
     "belowMinBalance": "Unter dem Minimum",
+    "belowMinimum": "Das liegt unter dem Mindestbetrag für eine Umwandlung, etwa {{min}}.",
     "swap": "Richtung tauschen",
     "search": "Wert suchen",
     "close": "Schließen",

@@ -790,6 +790,7 @@
     "failed": "変換できませんでした。",
     "reviewFailed": "この変換の見積もりを取得できませんでした。",
     "belowMinBalance": "最小額を下回っています",
+    "belowMinimum": "変換できる最低額（約{{min}}）を下回っています。",
     "swap": "方向を入れ替え",
     "search": "資産を検索",
     "close": "閉じる",

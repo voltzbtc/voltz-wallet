@@ -1375,6 +1375,111 @@ test('the send list marks the asset the convert spends, then the one picked', as
 // The SDK converts only between bitcoin and a token, so USDB to DePix runs as USDB to bitcoin and then
 // bitcoin to DePix. At 100_000 USD and 500_000 BRL per bitcoin, 10 USDB is 10_000 sats and 50 DePix.
 // Under reduced motion the arrow between the sides does not turn, and the sides still swap.
+// A quote refused for an amount under the minimum says so with the figure the range line starts at, and no
+// Convert follows it. The minimum is the one the screen read (sparkConversionLimits), with the sats margin.
+describe('an amount under the minimum', () => {
+  const TOO_SMALL = new SdkError.ConversionAmountOutOfRange({ reason: 'under', tooSmall: true, boundAmount: 800n, docsUrl: '' })
+  const convertButtons = (tree: ReactTestRenderer.ReactTestRenderer) =>
+    tree.root.findAll(n => n.props.label === 'Convert' && 'disabled' in n.props)
+  const belowLine = (min: string) => i18n.t('convert.belowMinimum', { min })
+
+  beforeEach(() => {
+    jest.mocked(sparkGetWalletInfo).mockResolvedValue({ sync: 'synced', recoverableSat: 0, balanceSat: 47_112, tokens: [] })
+    jest.mocked(sparkConversionLimits).mockResolvedValue({ minFromBaseUnits: 800 })
+  })
+
+  afterEach(() => {
+    jest.mocked(sparkConversionLimits).mockResolvedValue({})
+  })
+
+  async function refused(side: 'send' | 'recv', value: number | string, limits = true) {
+    if (!limits) {
+      jest.mocked(sparkConversionLimits).mockResolvedValue({})
+    }
+    jest.mocked(sparkPrepareConvertBySpend).mockRejectedValue(TOO_SMALL)
+    jest.mocked(sparkPrepareConvert).mockRejectedValue(TOO_SMALL)
+    const tree = await render()
+    await flush()
+    await flush()
+    await (side === 'send' ? enterSend(tree, value) : enterReceive(tree, value))
+    await settleQuote()
+    return tree
+  }
+
+  test('a typed spend under it reads the minimum, and no Convert is offered', async () => {
+    const tree = await refused('send', 210)
+
+    expect(textStrings(tree)).toContain(belowLine('840\u00a0sats'))
+    expect(textStrings(tree)).not.toContain(i18n.t('convert.reviewFailed'))
+    expect(convertButtons(tree)).toHaveLength(0)
+  })
+
+  test('a typed receive whose spend comes to less reads it too', async () => {
+    // 0.1 USDB at 100 000 dollars a bitcoin is about 100 sats.
+    const tree = await refused('recv', 0.1)
+
+    expect(textStrings(tree)).toContain(belowLine('840\u00a0sats'))
+    expect(convertButtons(tree)).toHaveLength(0)
+  })
+
+  test('a refusal above it keeps the quote failure and Convert', async () => {
+    const tree = await refused('send', 900)
+
+    expect(textStrings(tree)).toContain(i18n.t('convert.reviewFailed'))
+    expect(textStrings(tree)).not.toContain(belowLine('840\u00a0sats'))
+    expect(convertButtons(tree)).toHaveLength(1)
+  })
+
+  test('with no minimum read, nothing names one', async () => {
+    const tree = await refused('send', 210, false)
+
+    expect(textStrings(tree)).toContain(i18n.t('convert.reviewFailed'))
+    expect(textStrings(tree)).not.toContain(belowLine('840\u00a0sats'))
+    expect(textStrings(tree)).not.toContain(belowLine('800\u00a0sats'))
+    expect(convertButtons(tree)).toHaveLength(1)
+  })
+
+  test('a new amount takes the line away and brings Convert back', async () => {
+    const tree = await refused('send', 210)
+    jest.mocked(sparkPrepareConvertBySpend).mockResolvedValue({
+      handle: 'h9',
+      spentBaseUnits: 900,
+      receivedBaseUnits: 850_000,
+      feeBaseUnits: 0,
+    })
+    await enterSend(tree, 900)
+    await settleQuote()
+
+    expect(textStrings(tree)).not.toContain(belowLine('840\u00a0sats'))
+    expect(convertButtons(tree)).toHaveLength(1)
+    expect(convertButtons(tree)[0]!.props.disabled).toBe(false)
+  })
+
+  test('a token spent under its own minimum reads it in the token', async () => {
+    jest.mocked(sparkGetWalletInfo).mockResolvedValue({
+      sync: 'synced',
+      recoverableSat: 0,
+      balanceSat: 5_000,
+      tokens: [
+        { identifier: USDB.identifier, ticker: USDB.ticker, name: USDB.name, decimals: 6, balanceBaseUnits: 10_000_000 },
+      ],
+    })
+    jest.mocked(sparkConversionLimits).mockResolvedValue({ minFromBaseUnits: 500_000 })
+    jest.mocked(sparkPrepareConvertBySpend).mockRejectedValue(TOO_SMALL)
+    const tree = await render()
+    await flush()
+    const send = tree.root.findAll(n => 'onPickAsset' in n.props && n.props.asset !== undefined)[0]!
+    await ReactTestRenderer.act(async () => send.props.onPickAsset())
+    await ReactTestRenderer.act(async () => tree.root.findByType(AssetPickerSheet).props.onSelect(USDB.identifier))
+    await flush()
+    await enterSend(tree, '0.2')
+    await settleQuote()
+
+    expect(textStrings(tree)).toContain(belowLine('0.50\u00a0USDB'))
+    expect(convertButtons(tree)).toHaveLength(0)
+  })
+})
+
 describe('the swap under reduced motion', () => {
   afterEach(() => {
     jest.restoreAllMocks()
