@@ -270,3 +270,10 @@ describe('refusals the SDK gives no variant of its own', () => {
     expect(classifyWalletError(new SdkSentence('Generic', words))).toBe('unknown')
   })
 })
+
+// A conversion under the provider's minimum has no words of its own yet, and it must not borrow another
+// reason's from a rule that reads the variant's name.
+test('a conversion amount out of range keeps the generic line', () => {
+  const inner = { reason: 'balance 5 is under 10', tooSmall: true, boundAmount: 10n, docsUrl: '' }
+  expect(classifyWalletError(sdkError('ConversionAmountOutOfRange', inner))).toBe('unknown')
+})

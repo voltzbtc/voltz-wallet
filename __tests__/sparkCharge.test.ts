@@ -1,4 +1,5 @@
 import {
+  Bolt11InvoiceDescription,
   connect,
   defaultConfig,
   PaymentDetailsFilter,
@@ -75,7 +76,7 @@ test('a charge is a BOLT11 invoice for the sats, valid 600 s, with the neutral d
   const arg = sdk.receivePayment.mock.calls[0][0]
   expect(arg.paymentMethod).toBeInstanceOf(ReceivePaymentMethod.Bolt11Invoice)
   expect(fieldsOf(arg.paymentMethod)).toEqual({
-    description: CHARGE_DESCRIPTION,
+    description: new Bolt11InvoiceDescription.Memo({ memo: CHARGE_DESCRIPTION }),
     amountSats: 7852n,
     expirySecs: CHARGE_EXPIRY_SECS,
     paymentHash: undefined,

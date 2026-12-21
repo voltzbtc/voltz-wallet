@@ -55,7 +55,7 @@ function deliveredStep(item: HistoryItem): Step | null {
 }
 
 // Whether a row goes in the file, is counted as pending, or stays out. A conversion still running reads
-// as pending even when its leg settled, and a pool's refund stays out with the failed leg it returns,
+// as pending even when its leg settled, and a conversion's refund stays out with the failed leg it returns,
 // so neither side of a conversion that did not happen reaches the file. A send that failed after the
 // conversion funding it delivered still goes in, since the wallet holds what that conversion brought.
 export function exportStatus(item: HistoryItem): ExportStatus {
@@ -165,8 +165,8 @@ type Row = {
 
 // A trade from its two sides. Koinly books each row as Received minus Sent minus Fee, so a fee goes in
 // only where it leaves the wallet on top of a side: the bitcoin transfer that went in. A token side's
-// fee is the pool's, already inside the rate between the two transfers, and the side that arrived is
-// what arrived. A quoted fee is the pool's too, and never goes in.
+// fee is the conversion's, already inside the rate between the two transfers, and the side that arrived is
+// what arrived. A quoted fee is the conversion's too, and never goes in.
 function tradeRow(from: HistoryConversionSide | undefined, to: HistoryConversionSide, markers: CsvMarkers): Row | null {
   const received = sidePair(to)
   if (!received) {

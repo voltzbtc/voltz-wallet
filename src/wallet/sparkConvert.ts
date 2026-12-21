@@ -1,3 +1,5 @@
+import { sha1 } from '@noble/hashes/legacy.js'
+import { bytesToHex, hexToBytes, utf8ToBytes } from '@noble/hashes/utils.js'
 import type { SparkToken } from './spark'
 import { localizeAmount } from './fiat'
 import type { CatalogToken } from './tokenPrefs'
@@ -15,6 +17,20 @@ export type SparkConvertAsset = {
 }
 
 const BTC_ID = 'btc'
+
+// RFC 9562's namespace for ISO object identifiers.
+const NAMESPACE_OID = hexToBytes('6ba7b8129dad11d180b400c04fd430c8')
+
+// The id of the deposit dollar mode makes to convert a receive, a version 5 UUID of the receive's own id
+// (per_receive_transfer_id in stable_balance/mod.rs, 0.32.0). The SDK answers that payment by its id and
+// lists it nowhere.
+export function receiveDepositId(receiveId: string): string {
+  const name = new Uint8Array([...NAMESPACE_OID, ...utf8ToBytes(`receive_conversion:${receiveId}`)])
+  const hex = bytesToHex(sha1(name))
+  // The version takes one digit, and the variant the two high bits of another.
+  const variant = ((parseInt(hex[16], 16) % 4) + 8).toString(16)
+  return [hex.slice(0, 8), hex.slice(8, 12), `5${hex.slice(13, 16)}`, variant + hex.slice(17, 20), hex.slice(20, 32)].join('-')
+}
 
 // Entered in sats, which IS the SDK's base unit for BTC, so decimals is 0 and '4200' is 4200 sats.
 export const SPARK_BTC: SparkConvertAsset = { id: BTC_ID, ticker: 'sats', name: 'Bitcoin', decimals: 0 }
@@ -75,6 +91,15 @@ export function iconIdOf(asset: SparkConvertAsset): string {
   return asset.id === BTC_ID ? BITCOIN_ASSET_ID : asset.id
 }
 
+// The least to offer as a spend. Sats have no exact input in the SDK, so their quote steps down in whole
+// cents and lands up to three of them under what was typed, which on the provider's minimum of some eighty
+// is a refusal. The margin covers that and a price that moves after the minimum was read.
+const SATS_SPEND_MARGIN = 1.05
+
+export function leastSpend(from: SparkConvertAsset, minFromBase: number | undefined): number | undefined {
+  return from.id === BTC_ID && minFromBase !== undefined ? Math.ceil(minFromBase * SATS_SPEND_MARGIN) : minFromBase
+}
+
 // A display amount ("1.5", "4200") to the SDK's base units.
 export function toBaseUnits(display: string, decimals: number): number {
   const value = Number(display)
@@ -131,13 +156,10 @@ export function fromBaseUnits(base: number, decimals: number, maxFraction = deci
   return s.replace(/\.?0+$/, '')
 }
 
-// A quoted figure from the SDK's exact amount while that still is the figure, since a double drops
-// a token's digits past about 15. A pair replaces a leg's figure, and the guard keeps the other
-// leg's exact amount from being drawn in its place.
+// A quoted figure from the SDK's exact amount when there is one, since a double drops a token's digits
+// past about 15.
 export function quotedFigure(base: number, exact: bigint | undefined, decimals: number): string {
-  return exact !== undefined && Number(exact) === base
-    ? formatBaseUnitsExact(exact, decimals)
-    : fromBaseUnits(base, decimals)
+  return exact !== undefined ? formatBaseUnitsExact(exact, decimals) : fromBaseUnits(base, decimals)
 }
 
 // The BTC price in each fiat code, the shape sparkGetFiatRates returns.
@@ -156,19 +178,6 @@ export function estimateSparkConvert(
     return null
   }
   return fromBtc(to, btc, rates)
-}
-
-// One unit of a token in another. Two places when it buys at least one, and otherwise enough places for
-// two digits past the first significant one, so a small rate never reads 0.00.
-export function formatPairRate(rate: number): string {
-  if (!(rate > 0) || !Number.isFinite(rate)) {
-    return '0'
-  }
-  if (rate >= 1) {
-    return rate.toFixed(2)
-  }
-  const places = Math.min(8, Math.ceil(-Math.log10(rate)) + 2)
-  return rate.toFixed(places).replace(/0+$/, '').replace(/\.$/, '')
 }
 
 // The allowed range at the fewest places from two that keep it in order: the minimum rounded up, so the
@@ -193,8 +202,9 @@ export function rangeBounds(
   return { minBase, maxBase, min: draw(minBase, decimals), max: draw(maxBase, decimals) }
 }
 
-// The Flashnet AMM reports a zero fee and no spread field, so the real cost is derived from the two
-// amounts against spot, and clamped at zero because that proxy can read a fair swap as negative.
+// The provider's fee and its spread are both inside the price, and the SDK reports only the fee, so the
+// cost is derived from the two amounts against spot. Clamped at zero, since the spot rate comes from
+// another source and can read a fair price as negative.
 export function effectiveConvertCostPct(
   from: SparkConvertAsset,
   to: SparkConvertAsset,

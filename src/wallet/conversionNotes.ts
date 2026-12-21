@@ -4,15 +4,17 @@ import type { HistoryConversionSide, HistoryItem } from './payment'
 import { formatBaseUnitsExact } from './sparkConvert'
 
 /**
- * What the SDK quoted for a Convert, kept because it gives nothing else.
+ * What the SDK quoted for a Convert, kept for the rows it gives nothing else for.
  *
- * A self conversion has no conversion status, and the leg that left is hidden from every read, so the
- * row of a Convert knows only what arrived. The quote is the one record of what left and of the fee.
- * It is a quote: a conversion by minimum output is priced again at send, so every figure read from
- * here is drawn as quoted, and whatever the SDK says outranks it.
+ * Up to 0.29 a self conversion had no conversion status, and the leg that left was hidden from every
+ * read, so the row of a Convert knew only what arrived and the quote was the one record of what left and
+ * of the fee. From 0.30 the row that arrived carries a step with both sides (`may_have_amm_children`,
+ * utils/payments.rs at 0.32.0), once the leg that left is linked to it, and the note fills what the step
+ * lacks. It is a quote: a conversion by minimum output is priced again at send, so every figure read
+ * from here is drawn as quoted, and whatever the SDK says outranks it.
  *
  * Keyed by wallet and by the id `sendPayment` returns, which for a self conversion is the id of the
- * leg that arrived, the row the list shows (`complete_conversion_and_send`, SDK 0.27.2). Nothing matches
+ * leg that arrived, the row the list shows (`complete_conversion_and_send`, SDK 0.32.0). Nothing matches
  * by time or amount, so a note can only ever reach the payment it was written for.
  *
  * One file through `durableFile`, as the address memory: a process killed mid write leaves every

@@ -81,7 +81,7 @@ SDK was reached, or an `SdkError.InvalidInput` whose words are exactly one of `t
 two sentences ("Invalid spark address", or one starting "A batch cannot send sats yet, so address ").
 Other `InvalidInput`s reach the binding from the wallet library and from a storage `NotFound` while the
 sent payments are saved, the second after the transaction left (`error.rs`, `From<StorageError>` and
-`From<SparkWalletError>` at SDK 0.29.0), so they leave the batch in doubt like every other error.
+`From<SparkWalletError>` at SDK 0.32.0), so they leave the batch in doubt like every other error.
 
 The record of a wallet is read with the connected wallet's id, so a decoy session sees and pays from
 its own wallet alone, and removing a wallet forgets its record.

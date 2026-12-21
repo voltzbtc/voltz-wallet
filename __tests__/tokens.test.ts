@@ -1,4 +1,4 @@
-import { DEPIX, USDB, byAssetOrder, knownToken, lookalikeOf } from '../src/wallet/tokens'
+import { DEPIX, USDB, byAssetOrder, isConvertible, knownToken, lookalikeOf } from '../src/wallet/tokens'
 
 const OTHER_ID = `btkn1${'p'.repeat(58)}`
 
@@ -26,6 +26,13 @@ describe('knownToken', () => {
   it('finds DePix by its identifier with the real as its peg', () => {
     expect(knownToken(DEPIX.identifier)?.fiatId).toBe('BRL')
     expect(knownToken(OTHER_ID)).toBeUndefined()
+  })
+})
+
+// Any token can be added by its identifier, so the list names what converts.
+describe('isConvertible', () => {
+  it('takes USDB alone', () => {
+    expect([USDB.identifier, DEPIX.identifier, OTHER_ID].map(isConvertible)).toEqual([true, false, false])
   })
 })
 

@@ -293,8 +293,9 @@ kept and a delete meanwhile is not undone.
 ## 23. The SDK's passkey provider does not fit its own bridge
 
 It rejects with an exception the generated
-callback does not recognise, which reaches Rust as a panic in a library built to abort, so a sheet
-the person closed could take the app down; it answers absent fields with null and the domain check
+callback does not recognise. Up to SDK 0.29 that reached Rust as a panic in a library built to abort, so
+a sheet the person closed could take the app down; from 0.30 the SDK turns it into a `Generic` with no
+name, as its source says and no device run has shown. It answers absent fields with null and the domain check
 with a plain object, which never lower, so the Rust call never answers; and it iterates the
 ArrayBuffers of a pinned sign-in. `bridgedProvider` in `passkey.ts` is what crosses, and
 `PasskeyClient` built with no provider is never used. All of it is read in the generated code and
@@ -349,7 +350,8 @@ again after an unknown outcome may pay everyone twice. `sparkSendBatch` writes t
 `batchInDoubt.ts` before `sendBatch`, and clears it on a failure only when nothing reached the SDK or
 the error is an `SdkError.InvalidInput` with exactly one of `to_token_recipients`'s two sentences.
 Every other error, other `InvalidInput`s included (a storage `NotFound` maps to one after the
-transaction left), throws `BatchOutcomeUnknown` and keeps the record, and `BatchScreen` shows the doubt
+transaction left) and a `NetworkError` too (an operator that went silent can have taken the batch),
+throws `BatchOutcomeUnknown` and keeps the record, and `BatchScreen` shows the doubt
 with See History and Start over, never a retry. While the send has not answered, only the send clears its
 record (`clearBatch` takes its ticket) and nothing else is prepared or paid from the wallet. See
 [docs/batch-send.md](batch-send.md).
