@@ -686,7 +686,14 @@
     "favouritesHint": "드래그해서 순서를 바꾸세요.",
     "favouriteEarlier": "앞으로 이동",
     "favouriteLater": "뒤로 이동",
-    "favouriteMoved": "{{total}}개 중 {{position}}번째로 이동했습니다."
+    "favouriteMoved": "{{total}}개 중 {{position}}번째로 이동했습니다.",
+    "paysFromDollars": "달러로 결제합니다. 받는 사람은 비트코인을 받습니다.",
+    "dollarPayNote": "받는 사람은 비트코인을 받습니다. 변환에는 최대 1분이 걸릴 수 있습니다.",
+    "dollarMinimumNote": "변환 최소 금액은 {{min}}입니다. 남는 약 {{rest}}는 지갑에 비트코인으로 남습니다.",
+    "dollarWholeNote": "남을 금액이 변환 최소 금액보다 적어서 달러 잔액 전체를 변환합니다. 결제 후 남는 금액은 비트코인으로 남습니다.",
+    "dollarBelowMinimum": "달러 잔액이 변환 최소 금액(약 {{min}})보다 적습니다.",
+    "dollarUnconfirmed": "결제를 확인할 수 없습니다. 달러 일부가 이미 지갑에서 비트코인이 되었을 수 있습니다. 다시 시도하기 전에 내역을 확인하세요.",
+    "batchUnderWay": "여러 사람에게 보내는 결제가 아직 이 지갑에서 나가는 중입니다. 끝난 뒤 결제하세요."
   },
   "batch": {
     "title": "여러 명에게 한 번에 결제",

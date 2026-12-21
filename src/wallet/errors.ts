@@ -332,6 +332,20 @@ function isVariant(cause: unknown, tag: string): boolean {
   return typeof cause === 'object' && cause !== null && (cause as { tag?: unknown }).tag === tag
 }
 
+// The SDK's refusal of a sale under the conversion minimum, with that minimum in the base units of the
+// token sold when it knows it (SdkError.ConversionAmountOutOfRange, token_conversion/orchestra.rs). A
+// prepare throws it before anything moves. Null for any other cause, and for a sale above the maximum.
+export function conversionTooSmall(cause: unknown): { min?: bigint } | null {
+  if (!isVariant(cause, 'ConversionAmountOutOfRange')) {
+    return null
+  }
+  const inner = (cause as { inner?: { tooSmall?: unknown; boundAmount?: unknown } }).inner
+  if (inner?.tooSmall !== true) {
+    return null
+  }
+  return typeof inner.boundAmount === 'bigint' ? { min: inner.boundAmount } : {}
+}
+
 // The operators turn away a Lightning send whose invoice already has a payment registered with them,
 // paid or still in flight, with gRPC AlreadyExists. It reaches the binding as a SparkError carrying
 // tonic's display of the status, "status: AlreadyExists, message: ..." (tonic 0.12 status.rs, through

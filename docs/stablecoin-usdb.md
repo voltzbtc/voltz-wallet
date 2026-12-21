@@ -217,6 +217,33 @@ install with it off never converts unasked. No field reaches across installs, so
 prevent this. `stable.deviceOnly`, a line of its own under the switch, and `stable.confirmOnBody` say
 so in every language.
 
+## Paying Lightning from USDB with the dollar mode off
+
+Send offers USDB on a lightning address, an LNURL or an invoice when the wallet holds a USDB balance and
+the dollar mode is off (with it on, stable balance funds Lightning already). The request stays in sats:
+`fromDollars` on `sparkPrepareSend` and `sparkPrepareLnurlPay` names no token, keeps fees excluded and
+passes `ToBitcoin{USDB}` at 100 bps, so the SDK sizes the sale with `MinAmountOut(amount + fee)`
+(prepare/bolt11.rs, lnurl/pay.rs at 0.32.0). A fixed invoice goes with no amount.
+
+- The recipient's sats are exact; the USDB that leaves is an estimate, since `sendPayment` quotes the sale
+  again and only the floor is checked (orchestra.rs). Every USDB and dollar figure on the review carries ≈.
+- `amountAdjustment` on the estimate says the sale was raised to the minimum (`FlooredToMinLimit`) or to the
+  whole balance (`IncreasedToAvoidDust`); the surplus stays as sats. A balance under the minimum throws
+  `ConversionAmountOutOfRange` at prepare, before anything moves.
+- A send with a conversion takes no idempotency key, so a throw at confirm is never retried by the app: the
+  sale may have run, and Send offers History. If the Lightning leg fails after the sale, the sats stay in
+  the wallet and History shows the conversion as its own row.
+- A send the SDK linked to its sale carries the sale's AMM step. When that step completed, the row's figure
+  depends on whether the sale left change, which `saleLeftChange` in `history.ts` decides from the sats the
+  sale brought in against what the payment took (amount + fee). Up to twice `CONVERT_MAX_SLIPPAGE_BPS` is no
+  change: the SDK sizes an unadjusted sale one tolerance above the need (orchestra.rs `price` at 0.32.0), and
+  a fill can land above that estimate by as much again. With no change the row reads as the sale in dollars,
+  as in the dollar mode, with no caption. With change (a raised sale) the row reads as the payment in sats,
+  and the caption "from 1.51 USDB" (`conversionLeft`) names the sale, unless the send failed. A send past
+  Spark keeps its own figures.
+- Street protection counts the sats out (amount + fee); the exit hold refuses it as a bitcoin send; a token
+  batch under way refuses it before street protection notes anything.
+
 ## Converting between bitcoin and USDB
 
 **Convert offers bitcoin and USDB, nothing else.** The SDK converts only between bitcoin and a token

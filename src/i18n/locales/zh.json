@@ -686,7 +686,14 @@
     "favouritesHint": "拖动即可更改顺序。",
     "favouriteEarlier": "前移",
     "favouriteLater": "后移",
-    "favouriteMoved": "已移到第 {{position}} 位，共 {{total}} 个。"
+    "favouriteMoved": "已移到第 {{position}} 位，共 {{total}} 个。",
+    "paysFromDollars": "用美元支付。收款人收到比特币。",
+    "dollarPayNote": "收款人收到比特币。兑换可能需要最多一分钟。",
+    "dollarMinimumNote": "最低兑换金额为 {{min}}。剩余约 {{rest}} 以比特币留在你的钱包中。",
+    "dollarWholeNote": "兑换你全部的美元余额，因为剩余部分会低于最低兑换金额。付款剩下的部分以比特币保留。",
+    "dollarBelowMinimum": "你的美元余额低于最低兑换金额，约 {{min}}。",
+    "dollarUnconfirmed": "无法确认这笔付款。你的部分美元可能已在钱包中变成比特币。再次尝试前请先查看历史。",
+    "batchUnderWay": "一笔给多人的付款仍在从这个钱包发出。请在它完成后再付款。"
   },
   "batch": {
     "title": "一次付给多人",

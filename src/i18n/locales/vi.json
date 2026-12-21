@@ -686,7 +686,14 @@
     "favouritesHint": "Kéo để đổi thứ tự.",
     "favouriteEarlier": "Chuyển lên trước",
     "favouriteLater": "Chuyển ra sau",
-    "favouriteMoved": "Đã chuyển đến vị trí {{position}} trên {{total}}."
+    "favouriteMoved": "Đã chuyển đến vị trí {{position}} trên {{total}}.",
+    "paysFromDollars": "Trả bằng đô la. Người nhận nhận bitcoin.",
+    "dollarPayNote": "Người nhận nhận bitcoin. Việc chuyển đổi có thể mất đến một phút.",
+    "dollarMinimumNote": "Mức tối thiểu để chuyển đổi là {{min}}. Phần còn lại, khoảng {{rest}}, vẫn là bitcoin trong ví của bạn.",
+    "dollarWholeNote": "Chuyển đổi toàn bộ số dư đô la, vì phần còn lại sẽ thấp hơn mức tối thiểu để chuyển đổi. Phần dư của khoản thanh toán vẫn là bitcoin.",
+    "dollarBelowMinimum": "Số dư đô la của bạn thấp hơn mức tối thiểu để chuyển đổi, khoảng {{min}}.",
+    "dollarUnconfirmed": "Không thể xác nhận khoản thanh toán. Một phần đô la của bạn có thể đã thành bitcoin trong ví. Hãy xem Lịch sử trước khi thử lại.",
+    "batchUnderWay": "Một khoản thanh toán cho nhiều người vẫn đang đi ra từ ví này. Hãy thanh toán khi nó xong."
   },
   "batch": {
     "title": "Trả cho nhiều người cùng lúc",

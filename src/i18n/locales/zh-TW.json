@@ -686,7 +686,14 @@
     "favouritesHint": "拖曳即可變更順序。",
     "favouriteEarlier": "往前移",
     "favouriteLater": "往後移",
-    "favouriteMoved": "已移到第 {{position}} 位，共 {{total}} 個。"
+    "favouriteMoved": "已移到第 {{position}} 位，共 {{total}} 個。",
+    "paysFromDollars": "用美元支付。收款人收到比特幣。",
+    "dollarPayNote": "收款人收到比特幣。兌換可能需要最多一分鐘。",
+    "dollarMinimumNote": "最低兌換金額為 {{min}}。剩餘約 {{rest}} 以比特幣留在你的錢包中。",
+    "dollarWholeNote": "兌換你全部的美元餘額，因為剩餘部分會低於最低兌換金額。付款剩下的部分以比特幣保留。",
+    "dollarBelowMinimum": "你的美元餘額低於最低兌換金額，約 {{min}}。",
+    "dollarUnconfirmed": "無法確認這筆付款。你的部分美元可能已在錢包中變成比特幣。再次嘗試前請先查看歷史。",
+    "batchUnderWay": "一筆給多人的付款仍在從這個錢包送出。請在它完成後再付款。"
   },
   "batch": {
     "title": "一次付給多人",

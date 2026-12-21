@@ -454,6 +454,32 @@ describe('movement rows', () => {
     expect(lines).toContain(`from ${formatSats(31_191)} sats`)
   })
 
+  // The send measured on iOS (21/12/2026): the sale took the whole 1.51899 USDB and brought in 3 384 sats
+  // for a payment of 1 000 sats and 5 of fee, so the row is the payment and the sale goes under it. The send
+  // carries no token of its own, so it is a bitcoin movement.
+  it('draws a send whose sale left change as History does, the payment and the USDB under it', async () => {
+    const funded: HistoryItem = {
+      ...btcReceive,
+      id: 'funded-send',
+      direction: 'sent',
+      amountSat: 1_000,
+      feesSat: 5,
+      method: 'lightning',
+      conversion: {
+        status: 'complete',
+        automatic: false,
+        from: { ticker: 'USDB', assetId: USDB.identifier, amount: '1.51899' },
+        to: { ticker: null, amount: '3384' },
+      },
+    }
+    jest.mocked(sparkListHistory).mockResolvedValue([funded])
+    const lines = texts(await render())
+
+    expect(lines).toContain(i18n.t('asset.amountOut', { amount: i18n.t('home.sats', { amount: formatSats(1_000) }) }))
+    expect(lines).toContain('from 1.51\u00a0USDB')
+    expect(lines.join('|')).not.toContain('$1.52')
+  })
+
   // The sign travels with the amount through the locale, so a language can place it where it reads.
   it('signs a movement through the locale rather than gluing a sign before it', async () => {
     mockParams = { assetId: USDB.identifier, name: USDB.name }
