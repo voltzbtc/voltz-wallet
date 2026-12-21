@@ -493,7 +493,8 @@ export async function settleSparkNotice(signer: IdentitySigner): Promise<void> {
  * Run on every registration of this phone (connect, a decoy PIN that came or went, a language change):
  * registers the wallet's watch when the operators say it names the Voltz reader, with the wording of now.
  * A wallet that names a retired Voltz key is moved to the current one first, which its owner agreed to.
- * Nothing for a wallet with the notice off, or one whose turn-off is still owed.
+ * Nothing for a wallet with the notice off, or one whose turn-off is still owed. A gateway that did not
+ * take the watch throws, so a decoy change stays owed; a reader setting that could not be read does not.
  */
 export async function keepSparkWatch(deps: WatchDeps): Promise<boolean> {
   if (!sparkNoticeAvailable()) {
@@ -502,15 +503,27 @@ export async function keepSparkWatch(deps: WatchDeps): Promise<boolean> {
   if (await turningOff(deps.signer.pubkey)) {
     return false
   }
-  let reader = await sparkReadReader(deps.signer.pubkey)
-  if (reader === 'retired') {
-    await sparkSetVoltzReader(deps.signer.pubkey, true)
-    reader = await sparkReadReader(deps.signer.pubkey)
-  }
-  if (reader !== 'voltz') {
+  if (!(await namesVoltzReader(deps.signer.pubkey))) {
     return false
   }
   return registerSparkWatch(deps)
+}
+
+// Whether the wallet names the current Voltz reader, moved off a retired one first. False, never a throw,
+// when the operators gave no answer in time or the connection is another wallet's: the device
+// registration this rides on has already landed, and the next connect reads again.
+async function namesVoltzReader(pubkey: string): Promise<boolean> {
+  try {
+    let reader = await sparkReadReader(pubkey)
+    if (reader === 'retired') {
+      await sparkSetVoltzReader(pubkey, true)
+      reader = await sparkReadReader(pubkey)
+    }
+    return reader === 'voltz'
+  } catch (error) {
+    console.warn(`spark reader not read: ${(error as Error)?.name ?? 'Error'}`)
+    return false
+  }
 }
 
 /**

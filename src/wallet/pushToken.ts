@@ -282,7 +282,8 @@ export async function ensurePushRegistered(prompt = true): Promise<boolean> {
       },
     })
     // The Spark notice rides on the device row just written, and its wording follows the same decoy
-    // answer and language (sparkWatch.ts). A failure propagates, so a decoy change stays owed.
+    // answer and language (sparkWatch.ts). A watch the gateway did not take propagates, so a decoy change
+    // stays owed; a reader setting the operators did not answer is no failure of this registration.
     await keepSparkWatch({ gatewayUrl, domain, platform, token, signer, locale: i18n.language, render, plain })
     return registered
   } finally {

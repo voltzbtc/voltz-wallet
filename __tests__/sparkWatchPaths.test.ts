@@ -4,8 +4,13 @@ import * as Keychain from 'react-native-keychain'
 import { AuthorizationStatus, hasPermission } from '@react-native-firebase/messaging'
 import { ensurePushRegistered, recheckNotifications } from '../src/wallet/pushToken'
 import { clearDeletionMark, writeDeletionMark } from '../src/wallet/deletionMark'
-import { retireSparkNoticeForDeletion, turnSparkNoticeOff, turnSparkNoticeOn } from '../src/wallet/sparkWatch'
+import {
+  retireSparkNoticeForDeletion,
+  turnSparkNoticeOff,
+  turnSparkNoticeOn,
+} from '../src/wallet/sparkWatch'
 import { sparkReadReader, sparkSetVoltzReader, sparkSignMessage } from '../src/wallet/spark'
+import { ReaderUnread } from '../src/wallet/errors'
 
 // Every path that removes this phone's watch row at the gateway is followed by a new registration the next
 // time the wallet names the Voltz reader and notifications are allowed (I11). Each case drives the real
@@ -165,3 +170,37 @@ test('an unchanged registration is sent again on every call, never answered from
   await connect()
   expect(watchRegistrations()).toBe(3)
 })
+
+// The reader read rides on a device registration that already landed, so its failure ends neither that
+// registration nor the decoy change it may carry (LIMPEZA-395 item 1).
+describe('a reader setting the operators did not answer', () => {
+  test.each([
+    ['no answer in time', new ReaderUnread()],
+    ['the connection is another wallet', new Error('spark connected as another identity')],
+  ])('%s: the device registration still answers, and no watch goes', async (_case, failure) => {
+    jest.mocked(sparkReadReader).mockRejectedValue(failure)
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    await expect(ensurePushRegistered(false)).resolves.toBe(true)
+    await drain()
+    expect(fetchMock.mock.calls.some(([url]) => url === `https://${DOMAIN}/api/device`)).toBe(true)
+    expect(watchRegistrations()).toBe(0)
+    warn.mockRestore()
+  })
+
+  test('a retired key whose move fails is no failure either', async () => {
+    jest.mocked(sparkReadReader).mockResolvedValue('retired')
+    jest.mocked(sparkSetVoltzReader).mockRejectedValue(new ReaderUnread())
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    await expect(ensurePushRegistered(false)).resolves.toBe(true)
+    expect(watchRegistrations()).toBe(0)
+    warn.mockRestore()
+  })
+
+  test('the control: a watch the gateway did not take still fails the call, so a decoy change stays owed', async () => {
+    fetchMock.mockImplementation(async (url: string) =>
+      url === WATCH_URL ? answer(503, {}) : answer(200, { registered: true, webhookId: 'AbCdEfGhIjKlMnOpQrStUv' }),
+    )
+    await expect(ensurePushRegistered(false)).rejects.toThrow('spark watch registration failed with 503')
+  })
+})
+
