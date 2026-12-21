@@ -184,6 +184,18 @@ describe('the wording', () => {
     expect(btcBody).toBe(i18n.t('push.sparkReceivedBody', { lng: 'en-US' }))
   })
 
+  // The gateway refuses with 400 any marker it does not fill, which would end every notice of the phone.
+  test.each([
+    ['a title', 'push.tokenReceivedTitle', 'titles', 2, 'Chegou {montant}'],
+    ['a body that kept its amount', 'push.tokenReceivedBody', 'bodies', 2, 'Mais {amount} {jeton}'],
+    ['a plain body', 'push.sparkReceivedBodyPlain', 'bodies', 1, 'Abra a {app}'],
+    ['an empty pair of braces', 'push.sparkReceivedBody', 'bodies', 0, 'Mais {amount} sats {}'],
+  ] as const)('%s with a marker the gateway does not fill falls back to English for that part', (_case, key, side, i, text) => {
+    const broken = (k: string, lng: string) => (lng === 'xx' && k === key ? text : render(k, 'en-US'))
+    const english = sparkWatchTemplates('en-US', render, false)!
+    expect(parts(sparkWatchTemplates('xx', broken, false)![side])[i]).toBe(parts(english[side])[i])
+  })
+
   test('null when even English breaks a rule', () => {
     expect(sparkWatchTemplates('en-US', () => 'no amount here', false)).toBeNull()
   })

@@ -49,8 +49,8 @@ voltz-spark-watch:v1\nforget\n{domain}\n{pubkey}\n{timestamp}
   the token part carries `{token}`, the second carries no marker at all, and titles never carry an
   amount. So every arrival finds a wording on every phone, and the gateway refuses with 400 a part that
   breaks these rules. While a decoy PIN exists the plain twins go in all three parts, with no marker
-  anywhere, since a lock screen is read by whoever holds the phone. A translation that breaks a rule
-  falls back to English for that part.
+  anywhere, since a lock screen is read by whoever holds the phone. A translation that breaks a rule,
+  or carries a marker other than these two, falls back to English for that part.
 - **When.** Registration rides on `ensurePushRegistered`, after the device registration, so a new
   token, a locale change and a decoy PIN reach the gateway the way the Lightning notices do. It runs
   only for a wallet whose read shows the Voltz reader. A wallet naming none or another reader is never

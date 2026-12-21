@@ -81,8 +81,17 @@ function keyFor(event: WatchEvent, side: Side, plain: boolean): string {
   return base === 'sparkReceived' && side === 'Title' ? key : `${key}Plain`
 }
 
+// Anything the gateway reads as a marker, by its own pattern. It fills only `{amount}` and `{token}` and
+// refuses any other, which a translation can bring in (`{montant}`), so such a part falls back to English.
+const MARKER = /\{[^{}\s]*\}/g
+
 function obeys(text: string, rule: Rule): boolean {
-  return isValidTemplate(text) && text.includes(AMOUNT) === rule.amount && (rule.token || !text.includes(TOKEN))
+  return (
+    isValidTemplate(text) &&
+    (text.match(MARKER) ?? []).every(marker => marker === AMOUNT || marker === TOKEN) &&
+    text.includes(AMOUNT) === rule.amount &&
+    (rule.token || !text.includes(TOKEN))
+  )
 }
 
 /**
