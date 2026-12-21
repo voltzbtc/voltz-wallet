@@ -84,6 +84,7 @@ import {
   SdkEvent_Tags,
   SendPaymentMethod_Tags,
   SendPaymentOptions,
+  SparkMasterIdentityPublicKey,
   StableBalanceActiveLabel,
   WebhookEventType,
   WebhookEventType_Tags,
@@ -126,7 +127,7 @@ import {
   TokenAllowanceStatus,
   type TokenAllowance,
 } from '@breeztech/breez-sdk-spark-react-native'
-import { getBreezSparkApiKey, getSatsfactionPartnerId } from '../config'
+import { getBreezSparkApiKey, getRetiredSparkReaders, getSatsfactionPartnerId, getSparkReaderPubkey } from '../config'
 import { formatAssetAmount } from './assets'
 import {
   pickReceiveLanding,
@@ -160,6 +161,9 @@ import {
   BatchOutcomeUnknown,
   ChargeInDoubt,
   ChargeNotPrepared,
+  ReaderHeldByExit,
+  ReaderTaken,
+  ReaderUnread,
   ReceiveHeldByExit,
   SparkNameReadTimeout,
   SpendHeldByExit,
@@ -2834,6 +2838,98 @@ export async function sparkSignMessage(message: string, as: string): Promise<str
     throw new Error('spark connected as another identity')
   }
   return signed.signature
+}
+
+// --- The Voltz reader, for the notice of Spark payments with the app closed (docs/spark-notice.md) ---
+
+// Which reader the wallet names at the operators: none, the Voltz key this build carries, a Voltz key an
+// earlier build carried, or someone else's.
+export type SparkReaderState = 'none' | 'voltz' | 'retired' | 'other'
+
+// The read gives up after this long and the write after its own wait; neither call is cut, and a write
+// that gave no answer may still land (measured in Node, DESIGN-395 P9), so its caller reads again.
+export const READER_READ_MS = 10_000
+export const READER_WRITE_MS = 15_000
+
+export function readerStateOf(named: string | undefined, voltz: string, retired: readonly string[]): SparkReaderState {
+  const key = named?.trim().toLowerCase()
+  if (!key) {
+    return 'none'
+  }
+  if (key === voltz) {
+    return 'voltz'
+  }
+  return retired.includes(key) ? 'retired' : 'other'
+}
+
+// The live connection, refused as without one when it is another wallet's, so a setting is never read
+// from or written to a wallet the caller did not name.
+async function connectionAs(as: string): Promise<Connection> {
+  const connection = requireConnection()
+  const identity = connection.identity ?? (await identityOf(connection))
+  if (identity !== as) {
+    throw new Error('spark connected as another identity')
+  }
+  return connection
+}
+
+function voltzReader(): string {
+  const voltz = getSparkReaderPubkey()
+  if (!voltz) {
+    throw new Error('this build names no reader')
+  }
+  return voltz
+}
+
+async function readerOn(connection: Connection, voltz: string): Promise<SparkReaderState> {
+  const settings = await answerWithin(connection.sdk.getUserSettings().catch(() => null), READER_READ_MS)
+  if (!settings) {
+    throw new ReaderUnread()
+  }
+  return readerStateOf(settings.sparkMasterIdentityPublicKey, voltz, getRetiredSparkReaders())
+}
+
+/** The reader the wallet whose identity is `as` names, or ReaderUnread when the operators did not answer. */
+export async function sparkReadReader(as: string): Promise<SparkReaderState> {
+  const voltz = voltzReader()
+  return readerOn(await connectionAs(as), voltz)
+}
+
+/**
+ * Names the Voltz reader on the wallet whose identity is `as` (`on`), or removes it. The one call in the
+ * app that passes a defined master identity key, and the key is always the one this build carries.
+ *
+ * Reads first and writes only over no reader or a Voltz one: naming the Voltz key replaces nothing but a
+ * retired Voltz key, and removing never touches someone else's reader (ReaderTaken). A wallet already in
+ * the asked state is left alone. Held while an exit is alive, since the change is a request the wallet
+ * signs. Answers `noAnswer` when the write gave none in time, which says nothing about whether it landed.
+ */
+export async function sparkSetVoltzReader(as: string, on: boolean): Promise<'answered' | 'noAnswer'> {
+  const voltz = voltzReader()
+  const connection = await connectionAs(as)
+  const hold = await exitHoldOnSigner(connection.walletId)
+  if (hold !== 'none') {
+    throw new ReaderHeldByExit(hold)
+  }
+  const now = await readerOn(connection, voltz)
+  if (now === 'other') {
+    throw new ReaderTaken()
+  }
+  if ((on && now === 'voltz') || (!on && now === 'none')) {
+    return 'answered'
+  }
+  if (live !== connection) {
+    throw new Error('spark not connected')
+  }
+  const write = connection.sdk.updateUserSettings({
+    sparkPrivateModeEnabled: undefined,
+    stableBalanceActiveLabel: undefined,
+    sparkMasterIdentityPublicKey: on
+      ? new SparkMasterIdentityPublicKey.Set({ publicKey: voltz })
+      : new SparkMasterIdentityPublicKey.Unset(),
+  })
+  const answered = await answerWithin(write.then(() => true as const), READER_WRITE_MS)
+  return answered ? 'answered' : 'noAnswer'
 }
 
 // The Spark address of the wallet whose identity is `as`, read on one connection and refused, as

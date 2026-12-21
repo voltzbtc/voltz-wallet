@@ -75,6 +75,37 @@ export class ReceiveHeldByExit extends Error {
   }
 }
 
+// What spark.ts throws when the wallet already names a reader that is not a Voltz key, before any write:
+// the operators keep one reader per wallet, and naming the Voltz one, or removing a reader, would take
+// that one's access away (docs/spark-notice.md).
+export class ReaderTaken extends Error {
+  constructor() {
+    super('the wallet names another reader')
+    this.name = 'ReaderTaken'
+  }
+}
+
+// What spark.ts throws when the wallet's reader setting gave no answer in time, or failed, so nothing is
+// known about it and nothing was written.
+export class ReaderUnread extends Error {
+  constructor() {
+    super('the reader setting could not be read')
+    this.name = 'ReaderUnread'
+  }
+}
+
+// What spark.ts throws before it names or removes the Voltz reader while the wallet holds an emergency
+// exit that is alive, or a plan it could not read, since the change is a request the wallet signs.
+export class ReaderHeldByExit extends Error {
+  readonly hold: 'exit' | 'unread'
+
+  constructor(hold: 'exit' | 'unread') {
+    super(`reader change held by an emergency exit: ${hold}`)
+    this.name = 'ReaderHeldByExit'
+    this.hold = hold
+  }
+}
+
 // A batch of the wallet was sent and its outcome is not known, so no other batch is prepared or paid
 // from it until the person resolves that one (batchInDoubt.ts). Nothing reached the SDK.
 export class BatchInDoubt extends Error {
