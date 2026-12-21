@@ -890,10 +890,10 @@
     "unreadable": "Không đọc được mã đăng nhập này."
   },
   "stable": {
-    "custody": "Khóa của bạn luôn ở trên thiết bị này. Các giao dịch chuyển đổi được ký tại đây, và Voltz không giữ cũng không di chuyển tiền của bạn.",
+    "custody": "Khóa của bạn luôn ở trên thiết bị này. Các giao dịch chuyển đổi được ký tại đây, và Voltz không giữ cũng không di chuyển tiền của bạn. Trong lúc chuyển đổi, Flashnet giữ số tiền đó cho đến khi chuyển đến hoặc trả lại.",
     "failed": "Không thể làm mới ngay bây giờ.",
     "how": "Cách hoạt động",
-    "howBody": "Số bạn nhận tự thành {{ticker}} ngay khi số dư sats vượt một mức tối thiểu; dưới mức đó nó nằm ở bitcoin cho đến khi gom đủ. Khi bạn thanh toán, ứng dụng chuyển ngược lại ngay, bạn không phải làm gì.",
+    "howBody": "Số bạn nhận tự thành {{ticker}} ngay khi số dư sats vượt một mức tối thiểu; dưới mức đó nó nằm ở bitcoin cho đến khi gom đủ. Khi bạn thanh toán, ứng dụng chuyển ngược lại trước, có thể mất đến một phút, bạn không phải làm gì.",
     "intro": "Giữ số dư của bạn bằng {{ticker}}, một đô la kỹ thuật số trên mạng Spark, để biến động của bitcoin không ảnh hưởng đến nó.",
     "payoutPending": "đang chờ",
     "payouts": "Các khoản chi trả gần đây",

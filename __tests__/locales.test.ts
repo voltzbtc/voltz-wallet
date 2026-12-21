@@ -908,3 +908,11 @@ test('no locale calls an on-chain address safe to reuse', () => {
     expect([code, claims]).toEqual([code, []])
   }
 })
+
+// Who holds the value while a conversion runs is a fact about money, so the party stays named in every
+// language: Flashnet runs Orchestra, where each conversion is an order (docs/trust-model.md#conversions).
+test('every locale names Flashnet as the holder during a conversion', () => {
+  for (const code of codes) {
+    expect([code, load(code)['stable.custody'].includes('Flashnet')]).toEqual([code, true])
+  }
+})

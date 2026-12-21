@@ -941,10 +941,10 @@
     "unreadable": "Nie udało się odczytać tego kodu logowania."
   },
   "stable": {
-    "custody": "Twoje klucze pozostają na tym urządzeniu. Konwersje są tutaj podpisywane, a Voltz nie przechowuje ani nie przenosi Twoich środków.",
+    "custody": "Twoje klucze pozostają na tym urządzeniu. Konwersje są tutaj podpisywane, a Voltz nie przechowuje ani nie przenosi Twoich środków. Podczas konwersji Flashnet trzyma tę kwotę, dopóki jej nie dostarczy albo nie zwróci.",
     "failed": "Nie udało się teraz odświeżyć.",
     "how": "Jak to działa",
-    "howBody": "To, co otrzymujesz, samo zmienia się w {{ticker}}, gdy saldo w satoshi przekroczy minimum; poniżej zostaje w bitcoinie, aż się uzbiera. Przy płatności aplikacja przelicza z powrotem od razu, bez żadnych działań z Twojej strony.",
+    "howBody": "To, co otrzymujesz, samo zmienia się w {{ticker}}, gdy saldo w satoshi przekroczy minimum; poniżej zostaje w bitcoinie, aż się uzbiera. Przy płatności aplikacja najpierw przelicza z powrotem, co może potrwać do minuty, bez żadnych działań z Twojej strony.",
     "intro": "Trzymaj swoje saldo w {{ticker}}, cyfrowym dolarze w sieci Spark, aby wahania bitcoina go nie dotykały.",
     "payoutPending": "oczekuje",
     "payouts": "Ostatnio otrzymane nagrody",
