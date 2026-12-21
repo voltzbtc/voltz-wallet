@@ -45,3 +45,26 @@ The address shown is always the SDK's answer to that request. The record is neve
 A code on screen is never swapped. Receive keeps the codes it drew under `depositMark()`, which moves
 with each deposit heard of or found, so a later request never gets a code from before one. A code whose
 address may have been used is not kept, since the sync can confirm the deposit without naming a new one.
+
+## Too small to come in
+
+A deposit whose credit after the provider's claim fee falls below the 330 sat dust limit is refused as
+`DepositTooSmall`. No ceiling clears it, and the SDK quotes it again on every sync, so it may come in if
+fees fall, or never. No copy promises either, says it is lost, or calls it worth less than the fee.
+
+- The group is the deposits at stage `tooSmall`: mature, refused for dust, no return started and not
+  credited early (`depositStage` in `spark.ts`). A deposit still young reads as arriving until it matures
+  and a pass records the refusal. A later pass can overwrite the refusal with another error, and the
+  deposit then leaves the group as stuck.
+- History sums them in a card above the pending rows (`SmallFundsCard`), with no button. Each part keeps
+  its row, labelled Too small, and its detail. The card follows the rows' read and stale mark, and a read
+  that fails or no longer lists them takes it away. Nothing about them is stored.
+- History re-reads on focus, on the first sync, on pull and on a payment while focused, and listens to no
+  deposit event, so an open History can keep the card until the next of those.
+- Home draws its card only for a deposit at another stage, with the small parts as a line of their own,
+  never in the arriving figure. Small parts alone draw no card, and neither does a failed refresh after
+  them. A hidden balance hides their figure.
+- Receive names a smallest amount under the Bitcoin address (`src/wallet/depositMinimum.ts`). No SDK call
+  prices a payment that has not arrived, so it is an estimate from the fastest fee rate, read once per code
+  drawn, and the copy calls it advice. Without an answer for the code on screen it names nothing. Beside the
+  dollar minimum only the higher figure shows.
