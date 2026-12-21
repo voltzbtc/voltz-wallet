@@ -457,7 +457,6 @@
     "hintSparkLightning": "Adresse Lightning. Partagez-la une fois, recevez à tout moment.",
     "hintInvoice": "Une facture unique, pour un seul paiement.",
     "hintSpark": "Va directement d'un portefeuille Spark à un autre.",
-    "sparkAddressPublic": "Cette adresse ne change jamais. Quiconque l'a peut voir votre solde en dollars et son historique, alors ne la partagez qu'avec des personnes de confiance.",
     "amount": "Montant en sats",
     "range": "Entre {{min}} et {{max}}",
     "outOfRange": "Montant hors limites ({{min}} à {{max}}).",
@@ -958,7 +957,7 @@
     "unreadable": "Impossible de lire ce code de connexion."
   },
   "stable": {
-    "custody": "Vos clés restent sur cet appareil. Les conversions sont signées ici, et Voltz ne détient ni ne déplace vos fonds. Pendant une conversion, Flashnet détient ce montant jusqu'à le livrer ou le rendre.",
+    "custody": "Vos clés restent sur cet appareil. Les conversions sont signées ici, et Voltz ne détient ni ne déplace vos fonds. Pendant une conversion, Flashnet détient ce montant.",
     "failed": "Impossible d'actualiser pour le moment.",
     "how": "Comment ça marche",
     "howBody": "Ce que vous recevez devient du {{ticker}} tout seul dès que votre solde en sats dépasse un minimum ; en dessous, il reste en bitcoin le temps de s'accumuler. Au moment de payer, l'app reconvertit d'abord, ce qui peut prendre jusqu'à une minute, sans rien à faire.",

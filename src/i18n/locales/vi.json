@@ -449,7 +449,6 @@
     "hintSparkLightning": "Địa chỉ Lightning. Chia sẻ một lần, nhận bất cứ lúc nào.",
     "hintInvoice": "Một hóa đơn dùng một lần, cho một khoản thanh toán duy nhất.",
     "hintSpark": "Đi thẳng từ ví Spark này sang ví Spark khác.",
-    "sparkAddressPublic": "Địa chỉ này không bao giờ thay đổi. Ai có nó cũng xem được số dư đô la và lịch sử của bạn, nên chỉ chia sẻ với người bạn tin tưởng.",
     "amount": "Số tiền tính bằng sats",
     "range": "Từ {{min}} đến {{max}}",
     "outOfRange": "Số tiền ngoài phạm vi ({{min}} đến {{max}}).",
@@ -920,7 +919,7 @@
     "unreadable": "Không đọc được mã đăng nhập này."
   },
   "stable": {
-    "custody": "Khóa của bạn luôn ở trên thiết bị này. Các giao dịch chuyển đổi được ký tại đây, và Voltz không giữ cũng không di chuyển tiền của bạn. Trong lúc chuyển đổi, Flashnet giữ số tiền đó cho đến khi chuyển đến hoặc trả lại.",
+    "custody": "Khóa của bạn luôn ở trên thiết bị này. Các giao dịch chuyển đổi được ký tại đây, và Voltz không giữ cũng không di chuyển tiền của bạn. Trong lúc chuyển đổi, Flashnet giữ số tiền đó.",
     "failed": "Không thể làm mới ngay bây giờ.",
     "how": "Cách hoạt động",
     "howBody": "Số bạn nhận tự thành {{ticker}} ngay khi số dư sats vượt một mức tối thiểu; dưới mức đó nó nằm ở bitcoin cho đến khi gom đủ. Khi bạn thanh toán, ứng dụng chuyển ngược lại trước, có thể mất đến một phút, bạn không phải làm gì.",

@@ -449,7 +449,6 @@
     "hintSparkLightning": "Alamat Lightning. Bagikan sekali, terima kapan saja.",
     "hintInvoice": "Invoice sekali pakai, untuk satu pembayaran.",
     "hintSpark": "Langsung dari satu dompet Spark ke dompet lainnya.",
-    "sparkAddressPublic": "Alamat ini tidak pernah berubah. Siapa pun yang memilikinya bisa melihat saldo dolar Anda beserta riwayatnya, jadi bagikan hanya kepada orang yang Anda percaya.",
     "amount": "Jumlah dalam sats",
     "range": "Antara {{min}} dan {{max}}",
     "outOfRange": "Jumlah di luar rentang ({{min}} sampai {{max}}).",
@@ -920,7 +919,7 @@
     "unreadable": "Kode masuk ini tidak bisa dibaca."
   },
   "stable": {
-    "custody": "Kunci Anda tetap di perangkat ini. Konversi ditandatangani di sini, dan Voltz tidak menyimpan maupun memindahkan dana Anda. Selama konversi berjalan, Flashnet memegang jumlah itu sampai mengirimkannya atau mengembalikannya.",
+    "custody": "Kunci Anda tetap di perangkat ini. Konversi ditandatangani di sini, dan Voltz tidak menyimpan maupun memindahkan dana Anda. Selama konversi berjalan, Flashnet memegang jumlah itu.",
     "failed": "Tidak dapat menyegarkan saat ini.",
     "how": "Cara kerjanya",
     "howBody": "Yang Anda terima menjadi {{ticker}} dengan sendirinya begitu saldo sat Anda melewati batas minimum; di bawah itu tetap dalam bitcoin sampai terkumpul. Saat Anda membayar, aplikasi mengonversi kembali lebih dulu, yang bisa memakan waktu hingga satu menit, tanpa perlu Anda lakukan apa pun.",
