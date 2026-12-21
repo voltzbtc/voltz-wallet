@@ -449,7 +449,6 @@
     "hintSparkLightning": "Lightning 地址。分享一次，隨時接收。",
     "hintInvoice": "一次性發票，僅可付款一次。",
     "hintSpark": "直接從一個 Spark 錢包轉到另一個。",
-    "sparkAddressPublic": "這個地址永遠不會變。任何拿到它的人都能看到你的美元餘額和紀錄，所以只分享給你信任的人。",
     "amount": "金額（sats）",
     "range": "介於 {{min}} 和 {{max}} 之間",
     "outOfRange": "金額超出範圍（{{min}} 至 {{max}}）。",
@@ -920,7 +919,7 @@
     "unreadable": "無法讀取此登入代碼。"
   },
   "stable": {
-    "custody": "你的密鑰保留在本裝置上。轉換在此簽名，Voltz 既不保管也不轉移你的資金。轉換進行期間，Flashnet 會持有這筆金額，直到交付或退回。",
+    "custody": "你的密鑰保留在本裝置上。轉換在此簽名，Voltz 既不保管也不轉移你的資金。轉換進行期間，這筆金額由 Flashnet 持有。",
     "failed": "暫時無法重新整理。",
     "how": "運作方式",
     "howBody": "你收到的款項在 sats 餘額超過最低額後會自動變成 {{ticker}}；未達門檻則先留在比特幣，等累積夠了再換。付款時 App 會先換回，可能需要最多一分鐘，你不用做任何事。",

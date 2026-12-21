@@ -461,7 +461,6 @@
     "hintSparkLightning": "Adres Lightning. Udostępnij raz, odbieraj kiedykolwiek.",
     "hintInvoice": "Jednorazowa faktura na jedną płatność.",
     "hintSpark": "Idzie prosto z jednego portfela Spark do drugiego.",
-    "sparkAddressPublic": "Ten adres nigdy się nie zmienia. Każdy, kto go ma, widzi Twoje saldo w dolarach i jego historię, więc udostępniaj go tylko zaufanym osobom.",
     "amount": "Kwota w sats",
     "range": "Od {{min}} do {{max}}",
     "outOfRange": "Kwota poza zakresem (od {{min}} do {{max}}).",
@@ -977,7 +976,7 @@
     "unreadable": "Nie udało się odczytać tego kodu logowania."
   },
   "stable": {
-    "custody": "Twoje klucze pozostają na tym urządzeniu. Konwersje są tutaj podpisywane, a Voltz nie przechowuje ani nie przenosi Twoich środków. Podczas konwersji Flashnet trzyma tę kwotę, dopóki jej nie dostarczy albo nie zwróci.",
+    "custody": "Twoje klucze pozostają na tym urządzeniu. Konwersje są tutaj podpisywane, a Voltz nie przechowuje ani nie przenosi Twoich środków. Podczas konwersji Flashnet trzyma tę kwotę.",
     "failed": "Nie udało się teraz odświeżyć.",
     "how": "Jak to działa",
     "howBody": "To, co otrzymujesz, samo zmienia się w {{ticker}}, gdy saldo w satoshi przekroczy minimum; poniżej zostaje w bitcoinie, aż się uzbiera. Przy płatności aplikacja najpierw przelicza z powrotem, co może potrwać do minuty, bez żadnych działań z Twojej strony.",

@@ -8,6 +8,7 @@ import i18n from '../src/i18n'
 import { ReceiveSpark } from '../src/screens/ReceiveSpark'
 import { GradientButton } from '../src/components/GradientButton'
 import { Txt } from '../src/components/Txt'
+import { Notice } from '../src/components/Notice'
 import {
   sparkConversionLimits,
   sparkRecommendedFees,
@@ -990,111 +991,117 @@ describe('the Lightning hint', () => {
   })
 })
 
-// The address read answers late, so the rail left behind can still answer while it is awaited.
-// The Spark address is the wallet's identity and never changes; an invoice on that rail carries the same
-// key. Token balances and swaps show on Sparkscan with private mode on or off (measured 01/12/2026).
-describe('the notice on the fixed Spark address', () => {
-  const notice = () => i18n.t('receive.sparkAddressPublic')
-  const BRLA = { identifier: 'btkn1brla', ticker: 'BRLA', name: 'Spark BRL', decimals: 6, balanceBaseUnits: 0 }
-
-  beforeEach(() => {
-    jest.mocked(sparkReceive).mockResolvedValue({ destination: 'spark1fixed', feeSat: 0 })
-  })
-
-  it('shows with the bitcoin Spark address, and stays once an amount makes it an invoice', async () => {
-    const tree = await render()
-    await openRail(tree, i18n.t('receive.optionSpark'))
-    expect(texts(tree)).toContain(notice())
-
-    jest.mocked(sparkReceive).mockResolvedValue({ destination: 'spark1invoice', feeSat: 0 })
-    await enterAmount(tree, 5000)
-    expect(texts(tree)).toContain(i18n.t('receive.hintInvoice'))
-    expect(texts(tree)).toContain(notice())
-  })
-
-  it('shows for a dollar token on the stable side, with and without an amount', async () => {
-    const tree = await render()
-    await pressRail(tree, 'Stablecoins')
-    expect(texts(tree)).toContain(notice())
-
-    await enterAmount(tree, 2)
-    expect(sparkReceive).toHaveBeenLastCalledWith('spark', 2_000_000n, undefined, USDB.identifier)
-    expect(texts(tree)).toContain(notice())
-  })
-
-  it('shows for a token with no peg', async () => {
-    mockRouteParams = { assetId: BRLA.identifier }
-    jest.mocked(sparkGetWalletInfo).mockResolvedValue({ sync: 'synced', recoverableSat: 0, balanceSat: 0, tokens: [BRLA] })
-    const tree = await render()
-    expect(texts(tree)).toContain(notice())
-  })
-
-  it('does not show with the Voltz address', async () => {
-    jest.mocked(sparkEnsureLnAddress).mockResolvedValue(ALICE)
-    const tree = await render()
-    expect(texts(tree).join('')).toContain('alice@breez.tips')
-    expect(texts(tree)).not.toContain(notice())
-  })
-
-  it('does not show with a Lightning invoice, with or without an amount', async () => {
-    jest.mocked(sparkReceive).mockResolvedValue({ destination: 'lnbc1default', feeSat: 0 })
-    const tree = await render()
-    expect(texts(tree).join('')).toContain('lnbc1default')
-    expect(texts(tree)).not.toContain(notice())
-
-    await enterAmount(tree, 5000)
-    expect(texts(tree)).not.toContain(notice())
-  })
-
-  // The Bitcoin code folds the Spark address in as spark=, with and without an amount.
-  const bitcoinLegs = (spark: string) => async (method: string) => ({
-    destination: method === 'onchain' ? 'bc1qaddr' : method === 'lightning' ? 'lnbc1inv' : spark,
+// The Bitcoin option offers the Spark address as spark=, so a payer whose wallet speaks Spark pays there.
+// What the QR encodes, what is drawn and what is copied stay as they are, with and without an amount.
+describe('the Bitcoin code carries the Spark address', () => {
+  const legs = async (method: string) => ({
+    destination: method === 'onchain' ? 'bc1qaddr' : method === 'lightning' ? 'lnbc1inv' : 'spark1fixed',
     feeSat: 0,
   })
   const qr = (tree: ReactTestRenderer.ReactTestRenderer) => tree.root.findAllByType(QRCode)[0].props.value as string
 
-  it('shows on the Bitcoin code, whose QR carries the Spark address, with and without an amount', async () => {
-    jest.mocked(sparkReceive).mockImplementation(bitcoinLegs('spark1fixed'))
+  beforeEach(() => {
+    jest.mocked(sparkReceive).mockImplementation(legs as never)
+  })
+
+  it('with no amount, in the QR, while the address alone is drawn and copied', async () => {
     const tree = await render()
     await openRail(tree, i18n.t('receive.optionBitcoin'))
+
     expect(qr(tree)).toBe('bitcoin:bc1qaddr?spark=spark1fixed')
-    expect(texts(tree)).toContain(notice())
-
-    await enterAmount(tree, 5000)
-    expect(qr(tree)).toContain('spark=spark1fixed')
-    expect(texts(tree).join('')).toContain('spark=spark1fixed')
-    expect(texts(tree)).toContain(notice())
+    expect(texts(tree).join('')).not.toContain('spark1fixed')
+    await pressAction(tree, i18n.t('receive.copy'))
+    expect(Clipboard.setString).toHaveBeenLastCalledWith('bc1qaddr')
   })
 
-  it('follows the code, so a Bitcoin code built without the Spark address carries no notice', async () => {
-    jest.mocked(sparkReceive).mockImplementation(bitcoinLegs(''))
+  it('with an amount, beside the amount and the invoice, in the QR, the text and the copy', async () => {
     const tree = await render()
     await openRail(tree, i18n.t('receive.optionBitcoin'))
-    expect(qr(tree)).toBe('bitcoin:bc1qaddr')
-    expect(texts(tree)).not.toContain(notice())
+    await enterAmount(tree, 5000)
+
+    const uri = 'bitcoin:bc1qaddr?amount=0.00005&lightning=lnbc1inv&spark=spark1fixed'
+    expect(qr(tree)).toBe(uri)
+    expect(texts(tree).join('')).toContain(uri)
+    await pressAction(tree, i18n.t('receive.copy'))
+    expect(Clipboard.setString).toHaveBeenLastCalledWith(uri)
+  })
+})
+
+// That the Spark address never changes and what it shows to others is written in docs/trust-model.md, and
+// Receive draws no notice about it on any option, whatever the asset or the amount.
+describe('no notice about the Spark address', () => {
+  const BRLA = { identifier: 'btkn1brla', ticker: 'BRLA', name: 'Spark BRL', decimals: 6, balanceBaseUnits: 0 }
+  const legs = async (method: string) => ({
+    destination: method === 'onchain' ? 'bc1qaddr' : method === 'lightning' ? 'lnbc1inv' : 'spark1fixed',
+    feeSat: 0,
+  })
+  // A Notice of any kind, or the removed line's words under any key.
+  const expectNoNotice = (tree: ReactTestRenderer.ReactTestRenderer) => {
+    expect(tree.root.findAllByType(Notice)).toHaveLength(0)
+    expect(texts(tree).join(' ')).not.toMatch(/never changes|balance and history|people you trust/i)
+  }
+
+  beforeEach(() => {
+    jest.mocked(sparkReceive).mockImplementation(legs as never)
+  })
+
+  it('on Lightning, with and without an amount', async () => {
+    const tree = await render()
+    expect(texts(tree).join('')).toContain('lnbc1inv')
+    expectNoNotice(tree)
 
     await enterAmount(tree, 5000)
-    expect(qr(tree)).not.toContain('spark=')
-    expect(texts(tree)).not.toContain(notice())
+    expectNoNotice(tree)
   })
 
-  it('does not show over a Bitcoin code that failed', async () => {
+  it('on the Voltz address', async () => {
+    jest.mocked(sparkEnsureLnAddress).mockResolvedValue(ALICE)
     const tree = await render()
-    jest.mocked(sparkReceive).mockRejectedValue(new Error('offline'))
+    expect(texts(tree).join('')).toContain('alice@breez.tips')
+    expectNoNotice(tree)
+  })
+
+  it('on Bitcoin, with and without an amount', async () => {
+    const tree = await render()
     await openRail(tree, i18n.t('receive.optionBitcoin'))
-    expect(texts(tree)).toContain(i18n.t('receive.failed'))
-    expect(texts(tree)).not.toContain(notice())
+    expect(tree.root.findAllByType(QRCode)[0].props.value).toContain('spark=spark1fixed')
+    expectNoNotice(tree)
+
+    await enterAmount(tree, 5000)
+    expect(tree.root.findAllByType(QRCode)[0].props.value).toContain('spark=spark1fixed')
+    expectNoNotice(tree)
   })
 
-  it('does not show before the Spark code arrives', async () => {
+  it('on Spark, with and without an amount', async () => {
     const tree = await render()
-    jest.mocked(sparkReceive).mockReturnValue(new Promise(() => {}))
     await openRail(tree, i18n.t('receive.optionSpark'))
-    expect(tree.root.findAllByType(QRCode)).toHaveLength(0)
-    expect(texts(tree)).not.toContain(notice())
+    expect(tree.root.findAllByType(QRCode)[0].props.value).toBe('spark1fixed')
+    expectNoNotice(tree)
+
+    await enterAmount(tree, 5000)
+    expect(texts(tree)).toContain(i18n.t('receive.hintInvoice'))
+    expectNoNotice(tree)
   })
 
-  it('does not show for a stablecoin received from another network', async () => {
+  it('on a dollar token, with and without an amount', async () => {
+    const tree = await render()
+    await pressRail(tree, 'Stablecoins')
+    expectNoNotice(tree)
+
+    await enterAmount(tree, 2)
+    expect(sparkReceive).toHaveBeenLastCalledWith('spark', 2_000_000n, undefined, USDB.identifier)
+    expectNoNotice(tree)
+  })
+
+  it('on a token with no peg', async () => {
+    mockRouteParams = { assetId: BRLA.identifier }
+    jest.mocked(sparkGetWalletInfo).mockResolvedValue({ sync: 'synced', recoverableSat: 0, balanceSat: 0, tokens: [BRLA] })
+    const tree = await render()
+    expect(tree.root.findAllByType(QRCode)).not.toHaveLength(0)
+    expectNoNotice(tree)
+  })
+
+  it('on a stablecoin from another network', async () => {
     const tree = await render()
     await pressRail(tree, 'Stablecoins')
     await ReactTestRenderer.act(async () => {
@@ -1102,18 +1109,11 @@ describe('the notice on the fixed Spark address', () => {
     })
     await flush()
     expect(texts(tree)).toContain(i18n.t('receive.hintStable', { asset: 'USDT' }))
-    expect(texts(tree)).not.toContain(notice())
-  })
-
-  it('does not show over a Spark code that failed', async () => {
-    const tree = await render()
-    jest.mocked(sparkReceive).mockRejectedValue(new Error('offline'))
-    await openRail(tree, i18n.t('receive.optionSpark'))
-    expect(texts(tree)).toContain(i18n.t('receive.failed'))
-    expect(texts(tree)).not.toContain(notice())
+    expectNoNotice(tree)
   })
 })
 
+// The address read answers late, so the rail left behind can still answer while it is awaited.
 describe('while the address is being read', () => {
   type Addr = typeof ALICE | null
   let answer: (addr: Addr) => void

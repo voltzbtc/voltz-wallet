@@ -453,7 +453,6 @@
     "hintSparkLightning": "Lightning adresi. Bir kez paylaşın, istediğiniz zaman alın.",
     "hintInvoice": "Tek bir ödeme için tek seferlik fatura.",
     "hintSpark": "Bir Spark cüzdanından diğerine doğrudan gider.",
-    "sparkAddressPublic": "Bu adres hiç değişmez. Ona sahip olan herkes dolar bakiyenizi ve geçmişini görebilir, bu yüzden yalnızca güvendiğiniz kişilerle paylaşın.",
     "amount": "sats cinsinden tutar",
     "range": "{{min}} ile {{max}} arasında",
     "outOfRange": "Tutar aralık dışında ({{min}} - {{max}}).",
@@ -939,7 +938,7 @@
     "unreadable": "Bu giriş kodu okunamadı."
   },
   "stable": {
-    "custody": "Anahtarlarınız bu cihazda kalır. Dönüştürmeler burada imzalanır ve Voltz paranızı ne saklar ne de hareket ettirir. Bir dönüştürme sürerken Flashnet bu tutarı teslim edene ya da iade edene kadar elinde tutar.",
+    "custody": "Anahtarlarınız bu cihazda kalır. Dönüştürmeler burada imzalanır ve Voltz paranızı ne saklar ne de hareket ettirir. Bir dönüştürme sürerken Flashnet bu tutarı elinde tutar.",
     "failed": "Şu anda yenilenemedi.",
     "how": "Nasıl çalışır",
     "howBody": "Aldığınız tutar, sat bakiyeniz bir alt sınırı aştığı anda kendiliğinden {{ticker}} olur; altındaysa birikene kadar bitcoin olarak kalır. Ödeme yaparken uygulama önce geri dönüştürür; bu bir dakikaya kadar sürebilir, size bir iş düşmez.",
