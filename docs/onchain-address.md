@@ -46,6 +46,13 @@ A code on screen is never swapped. Receive keeps the codes it drew under `deposi
 with each deposit heard of or found, so a later request never gets a code from before one. A code whose
 address may have been used is not kept, since the sync can confirm the deposit without naming a new one.
 
+The Bitcoin option's code is `bitcoin:<address>`, with `amount` and `lightning` added when an amount is
+typed, and never the wallet's Spark address (`spark=`). That address never changes, and the wallet's token
+balances and history are public under it, so a code whose address rotates after each use would still hand
+everyone who gets it the same fixed key. The code waits on the on-chain read alone, and on the invoice with
+an amount, and the public-address notice stays on the Spark option. Scanning a code from another wallet
+still reads its `spark=` (`docs/breez-sdk-binding.md`).
+
 ## Too small to come in
 
 A deposit whose credit after the provider's claim fee falls below the 330 sat dust limit is refused as

@@ -179,7 +179,8 @@ What the app does with it (`src/wallet/bip353.ts`, `src/wallet/spark.ts`, `SendS
   which is for an invoice someone pasted. When a record lists an offer beside the on-chain leg
   chosen, the review says why the payment goes on-chain.
   A `bitcoin:` URI pasted or scanned keeps its own order: `spark=`, a BOLT11 still valid, a silent
-  payment address, the on-chain address.
+  payment address, the on-chain address. Receive never writes `spark=` into its own Bitcoin code
+  (`docs/onchain-address.md`).
 - **The refusals.** A record with only an offer is `offerOnly`, one with nothing the SDK pays
   `nameUnpayable`, and a record that answered and does not read as a BIP-21 `nameUnverified`, whoever
   proved it; any other failure of the SDK while it parses a proved record leaves the name read as with
