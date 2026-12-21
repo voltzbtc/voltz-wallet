@@ -140,7 +140,7 @@ test('a wallet that comes back after a data deletion and turns the notice on reg
   await writeDeletionMark('w1', { pubkey: PUB, state: 'pending', askedAt: 1_800_000_000 })
   await connect()
   expect(watchRegistrations()).toBe(1)
-  // Back: the mark is dropped, and the owner turns the notice on again.
+  // The wallet comes back, so the mark is dropped, and its owner turns the notice on again.
   await clearDeletionMark('w1')
   expect(await turnSparkNoticeOn(signer)).toBe('on')
   await connect()
@@ -149,8 +149,9 @@ test('a wallet that comes back after a data deletion and turns the notice on reg
 
 test('a connect after another phone turned the notice off and on again registers again', async () => {
   await connect()
-  // On another phone: off unsets the reader and the watcher withdraws every row of the wallet, then on
-  // names it again and registers that phone's row only. This phone runs nothing in between.
+  // Another phone turns it off, which unsets the reader and has the watcher withdraw every row of the
+  // wallet, then on, which names it again and registers that phone's row only. This phone runs nothing in
+  // between.
   await sparkSetVoltzReader(PUB, false)
   await sparkSetVoltzReader(PUB, true)
   await connect()
