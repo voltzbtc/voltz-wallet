@@ -54,7 +54,7 @@ test('withoutFavourite drops that id only', () => {
   expect(withoutFavourite(['a'], 'x')).toEqual(['a'])
 })
 
-// Open question 9: one word leaves organise mode on Home, Carteiras, Exploradores and Send's favourites.
+// One word leaves organise mode on Home, Carteiras, Exploradores and Send's favourites (open question 9).
 test('Portuguese leaves organise mode with Pronto', () => {
   expect(i18n.getFixedT('pt-BR')('home.done')).toBe('Pronto')
 })

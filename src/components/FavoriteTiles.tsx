@@ -27,7 +27,7 @@ const MINUS = 22
 export const TILE_WIDTH = PHOTO + 2 * space.sm
 export const TILE_HEIGHT = PHOTO + space.sm + font.leading.sm
 const STEP = TILE_WIDTH + space.md
-// As in AssetList: quicker than the default, and motion decided by useReduceMotion rather than read once.
+// Quicker than the default, as in AssetList, with motion decided by useReduceMotion rather than read once.
 const SPRING = { mass: 0.7, damping: 20, stiffness: 300, reduceMotion: ReduceMotion.Never }
 
 type Props = {
