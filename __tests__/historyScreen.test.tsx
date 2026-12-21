@@ -2485,3 +2485,61 @@ describe('the header', () => {
     expect(mockSetOptions).not.toHaveBeenCalled()
   })
 })
+
+// Deposits refused for dust are summed above the rows, with no button and no promise, and nothing about
+// them is kept: the first read that no longer lists them, or that fails, takes the card away.
+describe('funds too small to come in', () => {
+  const part = (txid: string): SparkDeposit => ({
+    txid,
+    vout: 0,
+    amountSat: 840,
+    claimable: false,
+    stage: 'tooSmall',
+    refundable: true,
+  })
+  const title = () => i18n.t('deposits.smallTitle')
+
+  test('are summed above the rows, and each part reads as too small, not waiting', async () => {
+    jest.mocked(sparkListHistory).mockResolvedValue([btcReceive])
+    jest.mocked(sparkListUnclaimedDeposits).mockResolvedValue([part('a'), part('b')])
+    const shown = texts(await render())
+
+    expect(shown).toContain('Funds too small')
+    expect(shown).toContain(
+      '1\u00a0680\u00a0sats arrived in 2 transfers. At the current network fee each one is too small to come in, so they stay out of your balance.',
+    )
+    expect(shown.filter(line => line === 'Too small')).toHaveLength(2)
+    expect(shown).not.toContain(i18n.t('deposits.waiting'))
+  })
+
+  test('one part has its own sentence', async () => {
+    jest.mocked(sparkListHistory).mockResolvedValue([btcReceive])
+    jest.mocked(sparkListUnclaimedDeposits).mockResolvedValue([{ ...part('a'), amountSat: 500 }])
+    const shown = texts(await render())
+
+    expect(shown).toContain(
+      '500\u00a0sats arrived in one transfer too small to come in at the current network fee, so they stay out of your balance.',
+    )
+  })
+
+  test.each([
+    ['no longer lists them', () => jest.mocked(sparkListUnclaimedDeposits).mockResolvedValue([])],
+    ['fails', () => jest.mocked(sparkListUnclaimedDeposits).mockRejectedValue(new Error('read failed'))],
+  ])('leave with the first read that %s, never for the empty line', async (_case, next) => {
+    jest.mocked(sparkListHistory).mockResolvedValue([])
+    jest.mocked(sparkListUnclaimedDeposits).mockResolvedValue([part('a'), part('b')])
+    const tree = await render()
+    expect(texts(tree)).toContain(title())
+
+    next()
+    await ReactTestRenderer.act(async () => {
+      tree.root.findByType(ScrollView).props.refreshControl.props.onRefresh()
+    })
+    await drain()
+
+    expect(texts(tree)).not.toContain(title())
+    if (_case === 'fails') {
+      expect(texts(tree)).not.toContain(i18n.t('history.empty'))
+    }
+  })
+})

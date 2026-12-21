@@ -18,12 +18,14 @@ import {
   sparkReceive,
   sparkConversionLimits,
   sparkGetFiatRates,
+  sparkRecommendedFees,
   sparkGetWalletInfo,
   type SparkReceiveMethod,
   type SparkReceiveQuote,
   type SparkLnAddress,
 } from '../wallet/spark'
 import { depositMark } from '../wallet/onchainAddresses'
+import { receiveMinimumSat } from '../wallet/depositMinimum'
 import { ensureLnAddressOrAdopt } from '../wallet/deletion'
 import {
   sparkConvertAssets,
@@ -247,6 +249,8 @@ export function ReceiveSpark({
   const [fiatRate, setFiatRate] = useState<number | null>(null)
   const [onchainFeeSat, setOnchainFeeSat] = useState(0)
   const [dollarMinSat, setDollarMinSat] = useState<number | null>(null)
+  // The advised on-chain minimum with the code it was read for, so an answer never outlives its code.
+  const [onchainMin, setOnchainMin] = useState<{ code: string; sat: number } | null>(null)
   const dollarMode = useDollarMode()
   const [fiatCurrency, setFiatCurrency] = useState<FiatCurrency>(resolveDefaultFiat(i18n.language))
   const [usdRate, setUsdRate] = useState<number | null>(null)
@@ -316,6 +320,34 @@ export function ReceiveSpark({
   // An amountless on-chain code keeps its BIP21 in the QR, while what is read, copied and shared is
   // the address alone, which is what a paste field takes. With an amount the URI is the request.
   const bareOnchain = unified && !hasAmount && destination !== null
+  // The advised minimum, an estimate from the fee rate (src/wallet/depositMinimum.ts). Read once per
+  // on-chain code drawn, never on a timer; in flight, failed or answered for another code it names no
+  // figure, and no fallback stands in, since a guessed figure would be a claim about money.
+  const onchainCode = unified && !failed ? qrValue : null
+  useEffect(() => {
+    if (onchainCode === null) {
+      return
+    }
+    let alive = true
+    Promise.resolve()
+      .then(() => sparkRecommendedFees())
+      .then(rates => receiveMinimumSat(rates.fast))
+      .then(
+        sat => alive && setOnchainMin(sat === null ? null : { code: onchainCode, sat }),
+        () => alive && setOnchainMin(null),
+      )
+    return () => {
+      alive = false
+    }
+  }, [onchainCode])
+  const onchainMinSat =
+    onchainCode !== null && onchainMin !== null && onchainMin.code === onchainCode ? onchainMin.sat : null
+  const dollarMinShown = dollarMode && dollarMinSat !== null && dollarMinSat > 0 ? dollarMinSat : null
+  // Two floors on one tab would contradict each other, so only the higher one is named.
+  const minimumLine =
+    onchainMinSat !== null && (dollarMinShown === null || onchainMinSat > dollarMinShown)
+      ? t('receive.onchainMinimum', { min: formatSats(onchainMinSat) })
+      : null
   const displayValue =
     showLnAddress && lnAddr
       ? lnAddr.address
@@ -961,14 +993,19 @@ export function ReceiveSpark({
             ))}
 
           {/* Only for the code that names a Bitcoin address, since no other rail pays this way. */}
+          {unified && qrValue !== null && !failed && minimumLine !== null && (
+            <Txt role="caption" tone="muted" style={styles.centered}>
+              {minimumLine}
+            </Txt>
+          )}
           {unified && qrValue !== null && !failed && (
             <Txt role="caption" tone="muted" style={styles.centered}>
               {joinSentences(t, [
                 onchainFeeSat > 0
                   ? t('receive.onchainFeeAmount', { amount: formatSats(onchainFeeSat) })
                   : t('receive.onchainFeeNote'),
-                dollarMode && dollarMinSat !== null && dollarMinSat > 0
-                  ? t('receive.dollarMinimum', { amount: formatSats(dollarMinSat) })
+                dollarMinShown !== null && minimumLine === null
+                  ? t('receive.dollarMinimum', { amount: formatSats(dollarMinShown) })
                   : null,
               ])}
             </Txt>

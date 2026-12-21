@@ -26,6 +26,7 @@ src/
     contactBook.ts      the contact list's search, name and recent orders, and the index letters per language
     favourites.ts       Send's favourites row: the tiles in the kept order, and the list a reorder or a removal writes
     onchainAddresses.ts the on-chain addresses handed out, one file per wallet, its only writer, and whether the next is new
+    depositMinimum.ts   the smallest on-chain payment Receive advises, an estimate from the fee rate, pure
     historyCsv.ts       the history export as Koinly's Universal CSV, pure, from the rows the export read
     sparkInvoice.ts     whether a Spark invoice names an amount, read from the invoice's own bytes
     batch.ts            a token batch's list: the parse, each line's check, the match of the prepare, the Pay gate

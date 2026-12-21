@@ -11,6 +11,7 @@ import { Figure } from './Amount'
 import { FigureRow } from './FigureRow'
 import { GradientButton } from './GradientButton'
 import { Row } from './Row'
+import { SmallFundsCard } from './SmallFundsCard'
 import { Touch } from './Touch'
 import { Txt } from './Txt'
 
@@ -29,7 +30,8 @@ type Props = {
 const STAGE_LABEL: Record<DepositStage, string> = {
   arriving: 'deposits.arriving',
   needsFee: 'deposits.waiting',
-  tooSmall: 'deposits.waiting',
+  // Nothing the person does claims it, so it is not waiting on them.
+  tooSmall: 'deposits.tooSmallRow',
   stuck: 'deposits.waiting',
   returning: 'deposits.returning',
 }
@@ -42,7 +44,8 @@ export function depositStatusKey(deposit: SparkDeposit): string {
 // A deposit has no date, so it sits above the days rather than in one. The figure is the gross amount
 // and nothing here is in the balance, which is why it reads approximate and pending, never received.
 // A return the network refused will not end on its own, so its row says so and offers the way out,
-// as Home's card does, rather than reading as in progress.
+// as Home's card does, rather than reading as in progress. Deposits refused for dust are summed above
+// the rows, under the same read and the same stale mark, and each keeps its own row and detail.
 export function PendingDepositRows({
   deposits,
   stale = false,
@@ -61,6 +64,7 @@ export function PendingDepositRows({
           {t('home.notUpdated')}
         </Txt>
       ) : null}
+      <SmallFundsCard deposits={deposits} style={styles.small} />
       <Card padding="inset" style={style}>
         {deposits.map((deposit, index) => {
           const refused = refundNeedsHigherFee(deposit)
@@ -105,6 +109,9 @@ export function PendingDepositRows({
 }
 
 const styles = StyleSheet.create({
+  small: {
+    marginBottom: space.md,
+  },
   stale: {
     marginBottom: space.sm,
     textAlign: 'center',

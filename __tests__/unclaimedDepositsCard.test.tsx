@@ -117,11 +117,13 @@ describe('what the card offers by stage', () => {
     expect(tree.root.findAllByType(GradientButton)).toHaveLength(1)
   })
 
-  test('at or above the amount the fee is not offered, and the deposit reads as too small', async () => {
+  // The SDK refuses a deposit below dust before any fee check, so a quote at or above the amount does
+  // not occur at 0.32.0, and such a deposit is not called too small: only the refusal says that.
+  test('at or above the amount the fee is not offered, and the deposit is not called too small', async () => {
     const tree = await mountWith([costly])
     expect(texts(tree)).not.toContain('Accept the fee and receive')
     expect(texts(tree).join(' ')).not.toContain('at least')
-    expect(texts(tree)).toContain(i18n.t('deposits.tooSmall', { amount: formatSats(50_000) }))
+    expect(texts(tree).join(' ')).not.toContain('too small')
     // Nothing to act on: the one pressable left is the summary, which only opens the detail.
     expect(tree.root.findAllByType(GradientButton)).toHaveLength(0)
     expect(
@@ -148,18 +150,64 @@ describe('what the card offers by stage', () => {
     expect(texts(tree).join(' ')).toContain(`You receive at least ${formatSats(49_000)} sats`)
   })
 
-  test('a deposit too small to claim says how much and why, offering only its detail', async () => {
-    const tree = await mountWith([small])
+  // Nothing on Home waits for the person when only small parts are listed; History sums them.
+  test('only deposits too small to come in draw no card', async () => {
+    const tree = await mountWith([small, { ...small, txid: 'small2' }])
+    expect(tree.toJSON()).toBeNull()
+  })
 
-    expect(texts(tree)).toContain(i18n.t('deposits.tooSmall', { amount: formatSats(50_000) }))
-    expect(texts(tree).join(' ')).not.toContain(i18n.t('deposits.retrying', { amount: formatSats(50_000) }))
-    // Nothing to act on: the one pressable left is the summary, which only opens the detail.
-    expect(tree.root.findAllByType(GradientButton)).toHaveLength(0)
-    expect(
-      tree.root
-        .findAll(n => n.props.accessibilityRole === 'button')
-        .every(n => n.props.accessibilityHint === i18n.t('history.detail.depositHint')),
-    ).toBe(true)
+  // A failed refresh keeps a card up only for deposits that drew one, and small parts alone drew none.
+  test('a failed refresh after only small parts draws nothing, and after a stuck one says unchecked', async () => {
+    for (const [list, drawn] of [[[small], false], [[stuck], true]] as const) {
+      jest.mocked(sparkListUnclaimedDeposits).mockReset().mockResolvedValueOnce([...list]).mockRejectedValue(new Error('offline'))
+      let tree!: ReactTestRenderer.ReactTestRenderer
+      await ReactTestRenderer.act(async () => {
+        tree = ReactTestRenderer.create(<UnclaimedDepositsCard refreshKey={0} />)
+      })
+      await settle()
+      await ReactTestRenderer.act(async () => {
+        tree.update(<UnclaimedDepositsCard refreshKey={1} />)
+      })
+      await settle()
+      expect([list[0].stage, tree.toJSON() !== null]).toEqual([list[0].stage, drawn])
+      if (drawn) {
+        expect(texts(tree)).toContain(i18n.t('deposits.unchecked'))
+      }
+      tree.unmount()
+    }
+  })
+
+  describe('small parts beside a deposit on its way', () => {
+    const arriving: SparkDeposit = { ...base, txid: 'young', amountSat: 1_000, claimable: false, stage: 'arriving', refundable: false }
+    const parts: SparkDeposit[] = [
+      { ...small, amountSat: 500 },
+      { ...small, txid: 'small2', amountSat: 500 },
+    ]
+
+    afterEach(async () => {
+      await i18n.changeLanguage('en-US')
+    })
+
+    test('are a line of their own, never in the arriving figure (en-US)', async () => {
+      const tree = await mountWith([arriving, ...parts])
+      const shown = texts(tree)
+      expect(shown).toContain('≈ 1 000 sats arriving')
+      expect(shown).toContain('1 000 sats came in transfers too small for the current network fee')
+      expect(shown.join(' ')).not.toContain('2 000')
+    })
+
+    test('are a line of their own, never in the arriving figure (pt-BR)', async () => {
+      await i18n.changeLanguage('pt-BR')
+      const tree = await mountWith([arriving, ...parts])
+      const shown = texts(tree)
+      expect(shown).toContain('1 000 sats vieram em envios pequenos demais para a taxa da rede de agora')
+      expect(shown.join(' ')).not.toContain('2 000')
+    })
+
+    test('one part reads as one', async () => {
+      const tree = await mountWith([arriving, parts[0]])
+      expect(texts(tree)).toContain('500 sats came in a transfer too small for the current network fee')
+    })
   })
 
   // The claim can pass the list's check and still be refused when fees rose, and the SDK records that
@@ -177,8 +225,8 @@ describe('what the card offers by stage', () => {
     await pressBtn(tree, i18n.t('deposits.claim'))
 
     expect(jest.mocked(sparkClaimDeposit).mock.calls.map(call => call[0])).toEqual(['first', 'second'])
-    expect(texts(tree)).toContain(i18n.t('deposits.tooSmall', { amount: formatSats(50_000) }))
-    expect(texts(tree)).not.toContain(i18n.t('deposits.claimFailed'))
+    // What is left is a small part alone, which History sums, so Home draws nothing, not a failure.
+    expect(tree.toJSON()).toBeNull()
   })
 
   // The SDK claims it again on every sync, and the first failure is often a read that failed on the
@@ -708,15 +756,14 @@ describe('Try again on a failed claim', () => {
     expect(sparkClaimDeposit).not.toHaveBeenCalled()
   })
 
-  test('a deposit the try found too small says how much', async () => {
+  test('a deposit the try found too small leaves Home to History', async () => {
     const small: SparkDeposit = { ...stuck, stage: 'tooSmall' }
     jest.mocked(sparkListUnclaimedDeposits).mockResolvedValueOnce([stuck]).mockResolvedValueOnce([stuck]).mockResolvedValue([small])
     const tree = await mount()
 
     await pressBtn(tree, i18n.t('common.retry'))
 
-    expect(texts(tree)).toContain(i18n.t('deposits.tooSmall', { amount: formatSats(50_000) }))
-    expect(texts(tree)).not.toContain(i18n.t('common.retry'))
+    expect(tree.toJSON()).toBeNull()
   })
 
   test('a hidden balance hides the failed and the too small figures', async () => {
@@ -726,7 +773,7 @@ describe('Try again on a failed claim', () => {
 
     const shown = texts(tree).join(' ')
     expect(shown).toContain(i18n.t('deposits.retrying', { amount: '••••' }))
-    expect(shown).toContain(i18n.t('deposits.tooSmall', { amount: '••••' }))
+    expect(shown).toContain(i18n.t('deposits.smallHome', { amount: '••••', count: 1 }))
     expect(shown).not.toContain(formatSats(50_000))
     expect(shown).not.toContain('600')
   })
@@ -1313,7 +1360,6 @@ describe('the read before a claim run', () => {
     await pressBtn(tree, i18n.t('deposits.acceptFee'))
 
     expect(sparkClaimDeposit).not.toHaveBeenCalled()
-    expect(texts(tree)).toContain(i18n.t('deposits.tooSmall', { amount: formatSats(50_000) }))
     expect(texts(tree)).not.toContain(i18n.t('deposits.acceptFee'))
   })
 

@@ -27,13 +27,19 @@ const asked = (key: string): string[] => {
   return [...new Set(strings.flatMap(s => [...s.matchAll(/\{\{\s*([^},\s]+)/g)].map(match => match[1]!)))]
 }
 
-// The names an object literal hands over, or null where it spreads another one.
+// The names an object literal hands over, or null where it spreads another one. An object under
+// `replace` is the only source i18next interpolates from, the outer names included, so its names are
+// the ones given.
 function given(node: ts.Expression | undefined): string[] | null {
   if (!node) {
     return []
   }
   if (!ts.isObjectLiteralExpression(node) || node.properties.some(ts.isSpreadAssignment)) {
     return null
+  }
+  const replace = node.properties.find(p => p.name?.getText().replace(/['"]/g, '') === 'replace')
+  if (replace) {
+    return ts.isPropertyAssignment(replace) ? given(replace.initializer) : null
   }
   return node.properties.flatMap(p => (p.name ? [p.name.getText().replace(/['"]/g, '')] : []))
 }
@@ -80,6 +86,9 @@ test('the reading sees a value left out, with other values given or none', () =>
   expect(missing("i18n.t('domain.useSharedTitle', { name })")).toEqual(['a.tsx domain.useSharedTitle without domain'])
   expect(missing("t('domain.useSharedTitle', { domain })")).toEqual([])
   expect(missing("t('domain.useSharedTitle', { domain: shared })")).toEqual([])
+  expect(missing("t('domain.useSharedTitle', { count, replace: { domain } })")).toEqual([])
+  expect(missing("t('domain.useSharedTitle', { domain, replace: { name } })")).toEqual(['a.tsx domain.useSharedTitle without domain'])
+  expect(missing("t('domain.useSharedTitle', { replace: values })")).toEqual([])
   expect(missing("t('common.cancel')")).toEqual([])
   const without = ['a.tsx domain.useSharedTitle without domain']
   expect(missing("t(ok ? 'domain.useSharedTitle' : 'common.cancel')")).toEqual(without)

@@ -2399,6 +2399,21 @@ describe('on-chain deposits (claim / refund funds stuck at the deposit address)'
     ])
   })
 
+  // The group Home and History call too small is exactly a mature refusal for dust that nothing else
+  // explains: a return under way, an early credit or a younger deposit stand elsewhere.
+  test.each([
+    ['immature with no error', { isMature: false }, 'arriving'],
+    ['refused on price', { claimError: { tag: 'MaxDepositClaimFeeExceeded', inner: { requiredFeeSats: 1n } } }, 'needsFee'],
+    ['refused for another reason', { claimError: { tag: 'Generic', inner: { message: 'no' } } }, 'stuck'],
+    ['refused for dust while a return is under way', { claimError: tooSmall, refundTxId: 'r1' }, 'returning'],
+    ['refused for dust but credited early', { claimError: tooSmall, instantClaimStatus: { tag: 'Submitted', inner: { claimId: 'c' } } }, 'arriving'],
+    ['refused for dust while still young', { isMature: false, claimError: tooSmall }, 'arriving'],
+    ['refused for dust, mature', { claimError: tooSmall }, 'tooSmall'],
+  ])('too small only when it should be: %s', async (_name, over, stage) => {
+    sdk.listUnclaimedDeposits.mockResolvedValue({ deposits: [dep('x', over)] })
+    expect((await sparkListUnclaimedDeposits())[0].stage).toBe(stage)
+  })
+
   // No ceiling makes it claimable, so no fee is offered, and the SDK retries on every pass.
   test('a deposit too small to claim offers no claim and can still be sent back', async () => {
     sdk.listUnclaimedDeposits.mockResolvedValue({ deposits: [dep('small', { claimError: tooSmall })] })

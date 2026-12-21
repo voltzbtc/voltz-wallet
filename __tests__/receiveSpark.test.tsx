@@ -10,6 +10,7 @@ import { GradientButton } from '../src/components/GradientButton'
 import { Txt } from '../src/components/Txt'
 import {
   sparkConversionLimits,
+  sparkRecommendedFees,
   sparkReceive,
   sparkGetFiatRates,
   sparkEnsureLnAddress,
@@ -46,6 +47,7 @@ jest.mock('../src/wallet/spark', () => ({
   sparkListReceiveRoutes: jest.fn(() => new Promise(() => undefined)),
   sparkReceive: jest.fn(),
   sparkConversionLimits: jest.fn(),
+  sparkRecommendedFees: jest.fn(),
   sparkGetFiatRates: jest.fn(async () => ({})),
   sparkEnsureLnAddress: jest.fn(async () => null),
   sparkGetWalletInfo: jest.fn(async () => ({ sync: 'synced', balanceSat: 0, tokens: [] })),
@@ -338,6 +340,96 @@ describe('the line under the Bitcoin address', () => {
   test('outside dollar mode the minimum is not even asked for', async () => {
     await bitcoinRail()
     expect(sparkConversionLimits).not.toHaveBeenCalled()
+  })
+})
+
+// An estimate from the fee rate, so it shows only from an answer for the code on screen, and it never
+// stands beside a second floor that says something else.
+describe('the advised minimum under the Bitcoin address', () => {
+  const LINE = `Send at least 1 400 sats at a time. Less than that may not reach your balance.`
+  const mockDollar = (on: boolean) => jest.mocked(useDollarMode).mockReturnValue(on)
+  const rates = (fast: number) => ({ fast, medium: fast, slow: fast })
+
+  async function bitcoinRail(): Promise<ReactTestRenderer.ReactTestRenderer> {
+    const tree = await render()
+    await openRail(tree, i18n.t('receive.optionBitcoin'))
+    return tree
+  }
+
+  beforeEach(() => {
+    mockDollar(false)
+    jest.mocked(sparkRecommendedFees).mockReset()
+    jest.mocked(sparkRecommendedFees).mockResolvedValue(rates(4))
+    jest.mocked(sparkConversionLimits).mockReset()
+    jest.mocked(sparkReceive).mockImplementation(async method => ({
+      destination: method === 'onchain' ? 'bc1qmin' : 'sp1dest',
+      feeSat: 0,
+    }))
+  })
+
+  afterEach(async () => {
+    mockDollar(false)
+    await i18n.changeLanguage('en-US')
+  })
+
+  test('names the figure the fee rate gives, beside the fee note', async () => {
+    const tree = await bitcoinRail()
+    expect(texts(tree)).toContain(LINE)
+    expect(texts(tree).join(' ')).toContain('A network fee is taken from the amount when it arrives.')
+  })
+
+  test('in the words the board approved (pt-BR)', async () => {
+    await i18n.changeLanguage('pt-BR')
+    const tree = await bitcoinRail()
+    expect(texts(tree)).toContain(
+      'Mande pelo menos 1 400 sats de cada vez. Menos que isso pode não entrar no seu saldo.',
+    )
+  })
+
+  test('is not asked for off the Bitcoin address', async () => {
+    const tree = await render()
+    expect(sparkRecommendedFees).not.toHaveBeenCalled()
+    expect(texts(tree).join(' ')).not.toContain('Send at least')
+  })
+
+  test.each([
+    ['a fee read that fails', () => Promise.reject(new Error('offline'))],
+    ['a fee read with no answer', () => new Promise(() => undefined)],
+    ['an answer with no rate', () => Promise.resolve({})],
+  ])('%s names no minimum', async (_name, answer) => {
+    jest.mocked(sparkRecommendedFees).mockImplementation(answer as never)
+    const tree = await bitcoinRail()
+    expect(texts(tree).join(' ')).not.toContain('Send at least')
+  })
+
+  test('an answer that lands after the rail changed names nothing', async () => {
+    let answer: ((value: ReturnType<typeof rates>) => void) | undefined
+    jest
+      .mocked(sparkRecommendedFees)
+      .mockImplementationOnce(() => new Promise(resolve => (answer = resolve)))
+      .mockImplementation(() => new Promise(() => undefined))
+    const tree = await bitcoinRail()
+    await openRail(tree, i18n.t('receive.optionLightning'))
+    await openRail(tree, i18n.t('receive.optionBitcoin'))
+
+    await ReactTestRenderer.act(async () => {
+      answer?.(rates(4))
+    })
+    await flush()
+
+    expect(answer).toBeDefined()
+    expect(texts(tree).join(' ')).not.toContain('Send at least')
+  })
+
+  test.each([
+    ['higher', 25_000, 'Below', 'Send at least'],
+    ['lower', 500, 'Send at least', 'Below'],
+  ])('in dollar mode a %s dollar floor leaves one line, the higher figure', async (_case, floor, kept, dropped) => {
+    mockDollar(true)
+    jest.mocked(sparkConversionLimits).mockResolvedValue({ minFromBaseUnits: floor })
+    const tree = await bitcoinRail()
+    expect(texts(tree).join(' ')).toContain(kept)
+    expect(texts(tree).join(' ')).not.toContain(dropped)
   })
 })
 

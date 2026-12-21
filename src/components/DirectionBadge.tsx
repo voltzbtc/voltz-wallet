@@ -9,11 +9,13 @@ type Props = {
   direction: HistoryDirection
   /** Badge diameter. The arrow scales with it. */
   size?: number
+  // Money that reached the wallet's address but not its balance keeps the arrow and drops the green.
+  muted?: boolean
 }
 
 // Only received is green, since it is the one thing worth spotting while scrolling. A conversion
 // stays muted and carries the swap arrows so it never passes for money arriving.
-export function DirectionBadge({ direction, size = 40 }: Props): React.JSX.Element {
+export function DirectionBadge({ direction, size = 40, muted = false }: Props): React.JSX.Element {
   const styles = useStyles()
   const colors = useColors()
   const received = direction === 'received'
@@ -22,7 +24,7 @@ export function DirectionBadge({ direction, size = 40 }: Props): React.JSX.Eleme
     <View style={[styles.badge, { width: size, height: size }]}>
       <TabIcon
         name={converted ? 'convert' : received ? 'receive' : 'send'}
-        color={received ? colors.success : colors.textSecondary}
+        color={received && !muted ? colors.success : colors.textSecondary}
         size={Math.round(size * 0.5)}
         strokeWidth={3}
       />
