@@ -7481,11 +7481,14 @@ function announceAfterRecheck(
     if (!here()) {
       return
     }
-    // The list is local, so it answers offline too; a read past the AMM window still gets a moment.
+    // The list is local, so it answers offline too; a read past the AMM window still gets a moment. A read
+    // given up on asks no further page, since nothing waits for its answer.
+    let waiting = true
     const sends = await answerWithin(
-      crossChainSendsAbout(sdk, payment, here).catch(() => null),
+      crossChainSendsAbout(sdk, payment, () => waiting && here()).catch(() => null),
       Math.max(ammLeft(), CONVERSION_LEGS_READ_MS),
     )
+    waiting = false
     if (!here() || sends?.names === true) {
       return
     }

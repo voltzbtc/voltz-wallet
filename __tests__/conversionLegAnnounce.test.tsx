@@ -638,6 +638,22 @@ describe('a bare receive while a cross-chain send of this wallet is open', () =>
     })
   })
 
+  // Each page answers in 4 s and the list runs past the cap, so the last round gives up on a read in flight.
+  test('a read given up on asks no further page', async () => {
+    sdk.listPayments.mockImplementation(
+      ({ offset, limit }: ListRequest) =>
+        new Promise(resolve => setTimeout(() => resolve({ payments: many(600, PENDING).slice(offset, offset + limit) }), 4_000)),
+    )
+    const { updates } = await arrive(0)
+    for (let waited = 0; updates.length === 0 && waited < ALL; waited += 1_000) {
+      await jest.advanceTimersByTimeAsync(1_000)
+    }
+    expect(updates).toHaveLength(1)
+    const pages = sdk.listPayments.mock.calls.length
+    await jest.advanceTimersByTimeAsync(60_000)
+    expect(sdk.listPayments).toHaveBeenCalledTimes(pages)
+  })
+
   test('a wallet that moved while the send list was out is not told', async () => {
     sdk.listPayments.mockImplementation(async () => {
       jest.mocked(getActiveWalletId).mockResolvedValue('other')
