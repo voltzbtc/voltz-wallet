@@ -419,6 +419,8 @@
     "sparkOn": "Voltz thấy số dư và các khoản thanh toán của ví này để báo cho bạn.",
     "sparkOff": "Tắt.",
     "sparkTurningOff": "Đang tắt. Sẽ xong vào lần tới ví này được mở.",
+    "sparkTurningOffExit": "Đang tắt. Sẽ xong khi lối thoát khẩn cấp kết thúc.",
+    "sparkExitHeld": "Lối thoát khẩn cấp của ví này đang chạy. Bạn có thể bật thông báo khi nó kết thúc.",
     "sparkOther": "Ví này đã cho một trình đọc khác xem, nên không thể bật thông báo.",
     "sparkUnread": "Không đọc được cài đặt này lúc này.",
     "sparkNotChanged": "Không có gì thay đổi. Hãy thử lại.",

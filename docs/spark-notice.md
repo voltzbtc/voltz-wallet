@@ -25,7 +25,10 @@ builds that carry the reader.
   never "no reader". A write with no answer in 15 s says `noAnswer`, since it can still land, and the
   caller reads again before saying anything.
 - **An exit holds it.** While an exit's plan is alive, or unreadable, the reader is neither named nor
-  removed (`ReaderHeldByExit`), as every other request the wallet signs (trap 25).
+  removed (`ReaderHeldByExit`), as every other request the wallet signs (trap 25). For an exit under
+  way the row says so: a turn-on it refused reads that the notice can be turned on once the exit ends,
+  and a turn-off reads that it finishes then, not on the next open. A plan that could not be read may
+  be no exit, so the row then says off or turning off as usual.
 
 ## The gateway
 
@@ -75,10 +78,11 @@ wallet whose data it erases.
 ## Screens
 
 - **Notifications** shows a row for the connected wallet, named as the session lists it (trap 30). It
-  says what the operators answered: on, off, turning off, another reader, or unread. A read or a
-  change in flight shows skeletons. Turning on opens a sheet that says the reader sees the wallet, can
-  only look, does not end with the app and holds on every phone; only its button turns it on. Turning
-  on needs the system's notifications; turning off never waits on them.
+  says what the operators answered: on, off, turning off (until the next open, or until an exit ends),
+  another reader, unread, or a turn-on an exit refused. A read or a change in flight shows skeletons.
+  Turning on opens a sheet that says the reader sees the wallet, can only look, does not end with the
+  app and holds on every phone; only its button turns it on. Turning on needs the system's
+  notifications; turning off never waits on them.
 - **Receive** shows a card on its Spark option once per wallet, only when the system shows this app's
   notifications and the wallet's notice is off, so it never sits beside the notifications card. The
   record of wallets shown is `spark-notice-card.json` in the app's documents.

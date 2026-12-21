@@ -419,6 +419,8 @@
     "sparkOn": "Voltz melihat saldo dan pembayaran dompet ini untuk memberi tahu Anda.",
     "sparkOff": "Mati.",
     "sparkTurningOff": "Sedang dimatikan. Selesai saat dompet ini dibuka berikutnya.",
+    "sparkTurningOffExit": "Sedang dimatikan. Selesai setelah jalur darurat berakhir.",
+    "sparkExitHeld": "Jalur darurat dompet ini sedang berjalan. Pemberitahuan bisa dinyalakan setelah jalur itu selesai.",
     "sparkOther": "Dompet ini sudah mengizinkan pembaca lain melihatnya, jadi pemberitahuan tidak bisa dinyalakan.",
     "sparkUnread": "Pengaturan ini tidak bisa dibaca sekarang.",
     "sparkNotChanged": "Tidak ada yang berubah. Coba lagi.",

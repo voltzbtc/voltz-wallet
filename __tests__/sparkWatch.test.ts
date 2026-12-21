@@ -2,7 +2,7 @@ import * as Keychain from 'react-native-keychain'
 import RNFS from 'react-native-fs'
 import i18n from '../src/i18n'
 import { LANGUAGES } from '../src/i18n/languages'
-import { sparkReadReader, sparkSetVoltzReader } from '../src/wallet/spark'
+import { sparkReadReader, sparkReaderHeldByExit, sparkSetVoltzReader } from '../src/wallet/spark'
 import { ReaderHeldByExit, ReaderTaken } from '../src/wallet/errors'
 import { TEMPLATE_SEPARATOR } from '../src/wallet/push'
 import * as deletionMark from '../src/wallet/deletionMark'
@@ -35,11 +35,13 @@ jest.mock('../src/config', () => ({
 jest.mock('../src/wallet/spark', () => ({
   sparkReadReader: jest.fn(async () => 'none'),
   sparkSetVoltzReader: jest.fn(async () => 'answered'),
+  sparkReaderHeldByExit: jest.fn(async () => false),
 }))
 
 const config = jest.requireMock('../src/config') as { getSparkReaderPubkey: jest.Mock; getBreezLnurlDomain: jest.Mock }
 const read = jest.mocked(sparkReadReader)
 const write = jest.mocked(sparkSetVoltzReader)
+const exitHeld = jest.mocked(sparkReaderHeldByExit)
 
 // The Keychain as a store, in the order its writes happened, so a case can tell what came first.
 const keychain = new Map<string, string>()
@@ -83,6 +85,7 @@ beforeEach(() => {
   config.getSparkReaderPubkey.mockReturnValue(READER)
   config.getBreezLnurlDomain.mockReturnValue(DOMAIN)
   read.mockResolvedValue('none')
+  exitHeld.mockResolvedValue(false)
   write.mockImplementation(async () => {
     order.push('write')
     return 'answered'
@@ -347,11 +350,15 @@ describe('turning the notice off', () => {
     expect(await turningOff(PUBKEY)).toBe(true)
   })
 
-  test('during an exit the removal waits, and the marker stays for the next connect', async () => {
+  test('during an exit the removal waits, says it ends with the exit, and the marker stays for the next connect', async () => {
     write.mockRejectedValueOnce(new ReaderHeldByExit('exit'))
     read.mockResolvedValue('voltz')
-    await expect(turnSparkNoticeOff(signer)).resolves.toBe('turningOff')
+    await expect(turnSparkNoticeOff(signer)).resolves.toBe('turningOffExit')
     expect(await turningOff(PUBKEY)).toBe(true)
+    // The row read again while the exit lives says the same.
+    exitHeld.mockResolvedValue(true)
+    await expect(readSparkNotice(signer)).resolves.toBe('turningOffExit')
+    exitHeld.mockResolvedValue(false)
 
     // The next connect, with the exit over, finishes it.
     write.mockResolvedValue('answered')
@@ -359,6 +366,38 @@ describe('turning the notice off', () => {
     await settleSparkNotice(signer)
     expect(write).toHaveBeenLastCalledWith(PUBKEY, false)
     expect(await turningOff(PUBKEY)).toBe(false)
+  })
+
+  // A plan that could not be read holds the removal too, but may be no exit, so the row does not say one.
+  test('an unreadable exit plan holds the removal and says turning off', async () => {
+    write.mockRejectedValueOnce(new ReaderHeldByExit('unread'))
+    read.mockResolvedValue('voltz')
+    await expect(turnSparkNoticeOff(signer)).resolves.toBe('turningOff')
+    expect(await turningOff(PUBKEY)).toBe(true)
+  })
+
+  test('a turn-off still owed reads as ending with the exit only while one is under way', async () => {
+    write.mockResolvedValue('noAnswer')
+    read.mockResolvedValue('voltz')
+    await turnSparkNoticeOff(signer)
+    await expect(readSparkNotice(signer)).resolves.toBe('turningOff')
+    exitHeld.mockResolvedValue(true)
+    await expect(readSparkNotice(signer)).resolves.toBe('turningOffExit')
+    expect(exitHeld).toHaveBeenLastCalledWith(PUBKEY)
+    // No answer for the reader either: still owed, still the exit's.
+    read.mockRejectedValue(new Error('unread'))
+    await expect(readSparkNotice(signer)).resolves.toBe('turningOffExit')
+    // An exit read that fails says the next open, as before.
+    exitHeld.mockRejectedValue(new Error('spark connected as another identity'))
+    await expect(readSparkNotice(signer)).resolves.toBe('turningOff')
+  })
+
+  test('the control: with no turn-off owed, an exit under way changes no read', async () => {
+    exitHeld.mockResolvedValue(true)
+    for (const [reader, state] of [['none', 'off'], ['voltz', 'on'], ['other', 'other']] as const) {
+      read.mockResolvedValue(reader)
+      await expect(readSparkNotice(signer)).resolves.toBe(state)
+    }
   })
 
   test('while a turn-off is owed, a connect registers nothing', async () => {
@@ -413,6 +452,19 @@ describe('turning the notice on', () => {
     write.mockRejectedValueOnce(new Error('network'))
     read.mockResolvedValue('none')
     await expect(turnSparkNoticeOn(signer)).resolves.toBe('off')
+  })
+
+  // Trying again cannot help while the exit lives, so the row says what it waits for, not "nothing changed".
+  test('a turn-on an exit refused says so, and a plan that could not be read says off', async () => {
+    read.mockResolvedValue('none')
+    write.mockRejectedValueOnce(new ReaderHeldByExit('exit'))
+    await expect(turnSparkNoticeOn(signer)).resolves.toBe('exitHeld')
+    write.mockRejectedValueOnce(new ReaderHeldByExit('unread'))
+    await expect(turnSparkNoticeOn(signer)).resolves.toBe('off')
+    // A wallet that already names the reader is on, whatever held the write.
+    read.mockResolvedValue('voltz')
+    write.mockRejectedValueOnce(new ReaderHeldByExit('exit'))
+    await expect(turnSparkNoticeOn(signer)).resolves.toBe('on')
   })
 
   test('on once the read shows the Voltz reader, and a turn-off still owed is dropped', async () => {

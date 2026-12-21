@@ -52,8 +52,10 @@ const STATE_TEXT: Record<Exclude<SparkNoticeState, 'absent'>, string> = {
   off: 'notifications.sparkOff',
   on: 'notifications.sparkOn',
   turningOff: 'notifications.sparkTurningOff',
+  turningOffExit: 'notifications.sparkTurningOffExit',
   other: 'notifications.sparkOther',
   unread: 'notifications.sparkUnread',
+  exitHeld: 'notifications.sparkExitHeld',
 }
 
 // The OS owns notification permission, so the first control is a shortcut to its settings. Below it, in
@@ -143,7 +145,7 @@ export function NotificationSettingsScreen(): React.JSX.Element {
   }
 
   // Turning on needs the system's notifications; turning off never waits on them. A turn-off under way,
-  // another reader and an unread setting leave nothing to switch.
+  // another reader, an unread setting and a turn-on an exit refused leave nothing to switch.
   const canToggle = state === 'on' || (state === 'off' && allowed)
 
   return (

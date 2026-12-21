@@ -2896,6 +2896,16 @@ export async function sparkReadReader(as: string): Promise<SparkReaderState> {
 }
 
 /**
+ * Whether an exit under way on the wallet whose identity is `as` holds a change of its reader, as
+ * sparkSetVoltzReader would refuse it. False for a plan that could not be read, which holds the change
+ * too but may be no exit at all.
+ */
+export async function sparkReaderHeldByExit(as: string): Promise<boolean> {
+  const connection = await connectionAs(as)
+  return (await exitHoldOnSigner(connection.walletId)) === 'exit'
+}
+
+/**
  * Names the Voltz reader on the wallet whose identity is `as` (`on`), or removes it. The one call in the
  * app that passes a defined master identity key, and the key is always the one this build carries.
  *

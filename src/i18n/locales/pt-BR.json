@@ -427,6 +427,8 @@
     "sparkOn": "A Voltz vê o saldo e os pagamentos desta carteira para avisar você.",
     "sparkOff": "Desligado.",
     "sparkTurningOff": "Desligando. Termina na próxima vez que esta carteira abrir.",
+    "sparkTurningOffExit": "Desligando. Termina quando a saída de emergência acabar.",
+    "sparkExitHeld": "A saída de emergência desta carteira está em andamento. Dá para ligar o aviso quando ela terminar.",
     "sparkOther": "Esta carteira já deixa outro leitor ver o saldo, então o aviso não pode ser ligado.",
     "sparkUnread": "Não deu para ler este ajuste agora.",
     "sparkNotChanged": "Não mudou nada. Tente de novo.",

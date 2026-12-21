@@ -6,6 +6,7 @@ import {
   readerStateOf,
   sparkConnectedIdentity,
   sparkReadReader,
+  sparkReaderHeldByExit,
   sparkSetVoltzReader,
 } from '../src/wallet/spark'
 import * as exitHold from '../src/wallet/exitHold'
@@ -94,6 +95,26 @@ describe('which reader a wallet names', () => {
   test('another wallet connected is refused before any read', async () => {
     await expect(sparkReadReader(OTHER)).rejects.toThrow('another identity')
     expect(sdk.getUserSettings).not.toHaveBeenCalled()
+  })
+})
+
+// What the row says of a turn-off still owed: the exit's own words only for an exit, never for a plan that
+// could not be read, and only for the connected wallet.
+describe('whether an exit holds the reader', () => {
+  test.each([
+    ['exit', true],
+    ['unread', false],
+    ['none', false],
+  ] as const)('a hold of %s answers %s, asked of the connected wallet', async (hold, held) => {
+    const asked = jest.spyOn(exitHold, 'exitHoldOnSigner').mockResolvedValueOnce(hold)
+    await expect(sparkReaderHeldByExit(IDENTITY)).resolves.toBe(held)
+    expect(asked).toHaveBeenCalledWith('primary')
+  })
+
+  test('another wallet connected is refused before any read', async () => {
+    const asked = jest.spyOn(exitHold, 'exitHoldOnSigner')
+    await expect(sparkReaderHeldByExit(OTHER)).rejects.toThrow('another identity')
+    expect(asked).not.toHaveBeenCalled()
   })
 })
 

@@ -4,7 +4,7 @@ import { getBreezLnurlDomain, getSparkReaderPubkey } from '../config'
 import { answerWithin } from './answerWithin'
 import { deletionHolds, noteGatewayDeleted } from './deletionMark'
 import { ReaderHeldByExit, ReaderTaken } from './errors'
-import { sparkReadReader, sparkSetVoltzReader, type SparkReaderState } from './spark'
+import { sparkReadReader, sparkReaderHeldByExit, sparkSetVoltzReader, type SparkReaderState } from './spark'
 import { TEMPLATE_SEPARATOR, isValidTemplate, type PushPlatform, type TemplateRenderer } from './push'
 import type { IdentitySigner } from './identitySigner'
 
@@ -367,8 +367,18 @@ export function sendSparkWatchForgets(request: typeof fetch = fetch): Promise<vo
 // --- The row's state -----------------------------------------------------------------------------------
 
 // What the Notificações row says. `unread` when the operators gave no answer, or a write gave none and the
-// read after it still shows what was there before, since that write may yet land.
-export type SparkNoticeState = 'absent' | 'off' | 'on' | 'turningOff' | 'other' | 'unread'
+// read after it still shows what was there before, since that write may yet land. An exit under way holds
+// every change of the reader until it ends: `exitHeld` is a turn-on it refused, and `turningOffExit` a
+// turn-off that finishes once the exit does, never on the next open.
+export type SparkNoticeState =
+  | 'absent'
+  | 'off'
+  | 'on'
+  | 'turningOff'
+  | 'turningOffExit'
+  | 'other'
+  | 'unread'
+  | 'exitHeld'
 
 const isVoltz = (reader: SparkReaderState): boolean => reader === 'voltz' || reader === 'retired'
 
@@ -395,6 +405,11 @@ async function readOrNull(pubkey: string): Promise<SparkReaderState | null> {
   }
 }
 
+// A turn-off still owed, worded for what ends it: the exit under way, or else the next open.
+async function owedOff(pubkey: string): Promise<SparkNoticeState> {
+  return (await sparkReaderHeldByExit(pubkey).catch(() => false)) ? 'turningOffExit' : 'turningOff'
+}
+
 /** The state of the connected wallet's notice, as the operators say it now. */
 export async function readSparkNotice(signer: IdentitySigner): Promise<SparkNoticeState> {
   if (!sparkNoticeAvailable()) {
@@ -405,10 +420,8 @@ export async function readSparkNotice(signer: IdentitySigner): Promise<SparkNoti
   if (off === null) {
     return 'unread'
   }
-  if (reader === null) {
-    return off ? 'turningOff' : 'unread'
-  }
-  return stateFor(signer.pubkey, reader, off)
+  const state = reader === null ? (off ? 'turningOff' : 'unread') : await stateFor(signer.pubkey, reader, off)
+  return state === 'turningOff' ? owedOff(signer.pubkey) : state
 }
 
 /**
@@ -420,14 +433,15 @@ export async function turnSparkNoticeOn(signer: IdentitySigner): Promise<SparkNo
   if (!sparkNoticeAvailable()) {
     return 'absent'
   }
-  let wrote: 'answered' | 'noAnswer' | 'failed'
+  let wrote: 'answered' | 'noAnswer' | 'failed' | 'exitHeld'
   try {
     wrote = await sparkSetVoltzReader(signer.pubkey, true)
   } catch (error) {
     if (error instanceof ReaderTaken) {
       return 'other'
     }
-    wrote = 'failed'
+    // Trying again cannot help while the exit lives; a plan that could not be read may be no exit.
+    wrote = error instanceof ReaderHeldByExit && error.hold === 'exit' ? 'exitHeld' : 'failed'
   }
   const reader = await readOrNull(signer.pubkey)
   if (reader === null) {
@@ -440,6 +454,9 @@ export async function turnSparkNoticeOn(signer: IdentitySigner): Promise<SparkNo
   }
   if (reader === 'other') {
     return 'other'
+  }
+  if (wrote === 'exitHeld') {
+    return 'exitHeld'
   }
   return wrote === 'noAnswer' ? 'unread' : 'off'
 }
@@ -481,7 +498,7 @@ async function finishOff(pubkey: string): Promise<SparkNoticeState> {
     await sparkSetVoltzReader(pubkey, false)
   } catch (error) {
     if (error instanceof ReaderHeldByExit) {
-      return 'turningOff'
+      return error.hold === 'exit' ? 'turningOffExit' : 'turningOff'
     }
     if (error instanceof ReaderTaken) {
       // Someone else's reader replaced the Voltz one: nothing of the Voltz is left to remove.

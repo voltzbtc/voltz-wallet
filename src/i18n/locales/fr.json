@@ -427,6 +427,8 @@
     "sparkOn": "Voltz voit le solde et les paiements de ce portefeuille pour vous prévenir.",
     "sparkOff": "Désactivé.",
     "sparkTurningOff": "Désactivation en cours. Elle se termine à la prochaine ouverture de ce portefeuille.",
+    "sparkTurningOffExit": "Désactivation en cours. Elle se termine à la fin de la sortie d'urgence.",
+    "sparkExitHeld": "La sortie d'urgence de ce portefeuille est en cours. Vous pourrez activer l'avis quand elle sera terminée.",
     "sparkOther": "Ce portefeuille laisse déjà un autre lecteur le voir, donc l'avis ne peut pas être activé.",
     "sparkUnread": "Impossible de lire ce réglage pour le moment.",
     "sparkNotChanged": "Rien n'a changé. Réessayez.",

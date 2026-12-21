@@ -90,6 +90,8 @@ test.each([
   ['off', 'notifications.sparkOff', false, false],
   ['on', 'notifications.sparkOn', true, false],
   ['turningOff', 'notifications.sparkTurningOff', false, true],
+  ['turningOffExit', 'notifications.sparkTurningOffExit', false, true],
+  ['exitHeld', 'notifications.sparkExitHeld', false, true],
   ['other', 'notifications.sparkOther', false, true],
   ['unread', 'notifications.sparkUnread', false, true],
 ] as const)('a wallet read as %s says so, switch %s', async (state, key, value, disabled) => {
@@ -170,6 +172,18 @@ describe('turning it on', () => {
     expect(ensurePushRegistered).not.toHaveBeenCalled()
   })
 
+  test('a turn-on an exit refused says what it waits for, never that nothing changed', async () => {
+    on.mockResolvedValueOnce('exitHeld')
+    const tree = await render()
+    await ReactTestRenderer.act(async () => toggle(tree)[0].props.onValueChange(true))
+    await ReactTestRenderer.act(async () => sheet(tree).props.onTurnOn())
+    expect(texts(tree)).toContain(i18n.t('notifications.sparkExitHeld'))
+    expect(error(tree)).toBeNull()
+    expect(toggle(tree)[0].props.value).toBe(false)
+    expect(toggle(tree)[0].props.disabled).toBe(true)
+    expect(ensurePushRegistered).not.toHaveBeenCalled()
+  })
+
   test('a wallet found naming another reader shows that, and registers nothing', async () => {
     on.mockResolvedValueOnce('other')
     const tree = await render()
@@ -200,6 +214,16 @@ describe('turning it off', () => {
     await ReactTestRenderer.act(async () => toggle(tree)[0].props.onValueChange(false))
     expect(texts(tree)).toContain(i18n.t('notifications.sparkTurningOff'))
     expect(texts(tree)).not.toContain(i18n.t('notifications.sparkOff'))
+    expect(toggle(tree)[0].props.disabled).toBe(true)
+  })
+
+  test('during an exit says it ends with the exit', async () => {
+    off.mockResolvedValueOnce('turningOffExit')
+    const tree = await render()
+    await ReactTestRenderer.act(async () => toggle(tree)[0].props.onValueChange(false))
+    expect(texts(tree)).toContain(i18n.t('notifications.sparkTurningOffExit'))
+    expect(texts(tree)).not.toContain(i18n.t('notifications.sparkTurningOff'))
+    expect(error(tree)).toBeNull()
     expect(toggle(tree)[0].props.disabled).toBe(true)
   })
 

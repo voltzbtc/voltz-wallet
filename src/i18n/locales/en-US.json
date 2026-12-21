@@ -423,6 +423,8 @@
     "sparkOn": "Voltz sees this wallet's balance and payments to notify you.",
     "sparkOff": "Off.",
     "sparkTurningOff": "Turning off. It finishes the next time this wallet opens.",
+    "sparkTurningOffExit": "Turning off. It finishes once the emergency exit ends.",
+    "sparkExitHeld": "This wallet's emergency exit is running. You can turn the notice on once it ends.",
     "sparkOther": "This wallet already lets another reader see it, so the notice can't be turned on.",
     "sparkUnread": "Couldn't read this setting right now.",
     "sparkNotChanged": "Nothing changed. Try again.",
