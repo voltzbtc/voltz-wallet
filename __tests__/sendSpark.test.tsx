@@ -6771,4 +6771,28 @@ describe('paying a Lightning destination from the dollar balance (399-A)', () =>
     expect(sparkDiscardSendQuote).toHaveBeenCalledWith('b2')
     expect(sparkPrepareSend).toHaveBeenLastCalledWith('lnbc210u1fixed', undefined, undefined, false, false, true)
   })
+
+  test('back from a fixed invoice priced in dollars, Review prices it from dollars again', async () => {
+    jest.mocked(sparkInspectDestination).mockResolvedValue({ kind: 'bolt11', amount: 21_000 })
+    jest.mocked(sparkPrepareSend).mockResolvedValueOnce({ handle: 'b3', amount: 21_000, fee: 20 })
+    const tree = await render()
+    await pasteDestination(tree, 'lnbc210u1fixed')
+    await ReactTestRenderer.act(async () => {
+      mockPreventCb?.()
+    })
+    await settle()
+    jest.mocked(sparkPrepareSend).mockResolvedValue({ ...fromDollars(), handle: 'd3' })
+    await pickUsdb(tree)
+    await ReactTestRenderer.act(async () => {
+      mockPreventCb?.()
+    })
+    await settle()
+    expect(texts(tree)).toContain(i18n.t('send.paysFromDollars'))
+    jest.mocked(sparkPrepareSend).mockClear()
+
+    await pressBtn(tree, i18n.t('send.review'))
+
+    expect(sparkPrepareSend).toHaveBeenCalledTimes(1)
+    expect(sparkPrepareSend).toHaveBeenLastCalledWith('lnbc210u1fixed', undefined, undefined, false, false, true)
+  })
 })

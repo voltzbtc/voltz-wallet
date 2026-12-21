@@ -690,7 +690,9 @@ export function SendSpark(): React.JSX.Element {
   // a typed amount's token travels with it as `amountToken`. A token typed on the keypad comes as a
   // bigint, since a double cannot carry an 18-place figure, and only a Spark address takes one.
   // Nothing here reads the chosen asset: a destination handed in resets it in the same render, and
-  // an amount the destination names is never in a token the person picked.
+  // an amount the destination names is never in a token the person picked. So a caller that prices the
+  // same Lightning destination again passes the source on the row as `fromDollars`, or the review
+  // would price from bitcoin under a row that says dollars.
   const runPrepare = useRef(
     async (
       _dest: string,
@@ -2453,7 +2455,9 @@ export function SendSpark(): React.JSX.Element {
             refusal === null &&
             retryable === null && (
               <Touch
-                onPress={() => runPrepare.current(destination)}
+                onPress={() =>
+                  runPrepare.current(destination, undefined, undefined, false, undefined, false, false, payingFromDollars)
+                }
                 feedback="link"
                 hitSlop={space.sm}
                 style={styles.addAmount}>
