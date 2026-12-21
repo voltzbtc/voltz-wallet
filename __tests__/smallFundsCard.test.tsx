@@ -3,6 +3,7 @@ import ReactTestRenderer from 'react-test-renderer'
 import { Text } from 'react-native'
 import i18n from '../src/i18n'
 import { SmallFundsCard } from '../src/components/SmallFundsCard'
+import { DirectionBadge } from '../src/components/DirectionBadge'
 import type { SparkDeposit } from '../src/wallet/spark'
 
 const deposit = (txid: string, stage: SparkDeposit['stage'], amountSat: number): SparkDeposit => ({
@@ -60,4 +61,13 @@ test('a hidden balance shows no digits', () => {
 
 test('draws nothing without a part refused for dust', () => {
   expect(texts([deposit('young', 'arriving', 500), deposit('stuck', 'stuck', 500)])).toEqual([])
+})
+
+// Green marks money that arrived in the balance, which these parts did not.
+test('its arrow is not the green of a payment received', () => {
+  let tree!: ReactTestRenderer.ReactTestRenderer
+  ReactTestRenderer.act(() => {
+    tree = ReactTestRenderer.create(<SmallFundsCard deposits={parts} />)
+  })
+  expect(tree.root.findByType(DirectionBadge).props).toMatchObject({ direction: 'received', muted: true })
 })

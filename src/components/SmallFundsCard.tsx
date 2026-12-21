@@ -1,12 +1,11 @@
 import React from 'react'
-import { View, type StyleProp, type ViewStyle } from 'react-native'
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import type { SparkDeposit } from '../wallet/spark'
 import { formatSats } from '../wallet/amount'
-import { radius, space } from '../theme'
-import { makeStyles, useColors } from '../hooks/useTheme'
+import { space } from '../theme'
 import { Card } from './Card'
-import { TabIcon } from './TabIcon'
+import { DirectionBadge } from './DirectionBadge'
 import { Txt } from './Txt'
 
 type Props = {
@@ -22,8 +21,6 @@ type Props = {
 // the current fee: no button, no promise that they arrive and none that they are lost. Nothing is
 // stored, so the card leaves on the first read that no longer lists them.
 export function SmallFundsCard({ deposits, hidden = false, style }: Props): React.JSX.Element | null {
-  const styles = useStyles()
-  const colors = useColors()
   const { t } = useTranslation()
   const small = deposits.filter(d => d.stage === 'tooSmall')
   if (small.length === 0) {
@@ -42,9 +39,7 @@ export function SmallFundsCard({ deposits, hidden = false, style }: Props): Reac
         })
   return (
     <Card style={[styles.card, style]}>
-      <View style={styles.icon}>
-        <TabIcon name="receive" color={colors.textSecondary} size={18} />
-      </View>
+      <DirectionBadge direction="received" muted />
       <View style={styles.text}>
         <Txt role="bodyBold">{t('deposits.smallTitle')}</Txt>
         <Txt role="caption" tone="muted">
@@ -55,25 +50,14 @@ export function SmallFundsCard({ deposits, hidden = false, style }: Props): Reac
   )
 }
 
-// The size of a direction badge, the disc this stands beside in a list.
-const ICON_DISC = 40
-
-const useStyles = makeStyles(colors => ({
+const styles = StyleSheet.create({
   card: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: space.md,
   },
-  icon: {
-    width: ICON_DISC,
-    height: ICON_DISC,
-    borderRadius: radius.full,
-    backgroundColor: colors.surfaceVariant,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   text: {
     flex: 1,
     gap: space.xs,
   },
-}))
+})
