@@ -386,8 +386,9 @@ notice about either on any option, so this is where both are written.
 - **Private mode hides bitcoin, not tokens.** Measured on 01/12/2026 on SDK 0.29.0 with two test
   wallets, one of them as control. With private mode on, Sparkscan showed neither the bitcoin balance
   nor bitcoin transfers, while token balances (USDB, DePix) and their conversions stayed public. Anyone
-  who has the address can therefore see those token balances and that history. This was not measured
-  again on SDK 0.32.0.
+  who has the address can therefore see those token balances and that history. Measured again on
+  21/12/2026 on SDK 0.32.0 with one test wallet holding 12 634 sats and 1.51899 USDB: Sparkscan's
+  address API gave a bitcoin balance of 0 and the full USDB balance, with 72 transactions counted.
 - **Where Receive gives it out.** The Spark option shows the address, for bitcoin and for any token, and
   a Spark invoice made there with an amount carries the same identity key. The Bitcoin option's code
   carries it as `spark=`, so a payer whose wallet knows Spark pays over Spark. With no amount it rides in
