@@ -259,8 +259,8 @@ final class VoltzStoreCoreTests: XCTestCase {
     XCTAssertEqual(try purchase(of: result)["verified"] as? Bool, false)
   }
 
-  // The app declares no scene manifest, so iOS 17 and later take purchase(confirmIn:) only when UIKit
-  // still hands it an implicit window scene.
+  // iOS 17 and later take purchase(confirmIn:), which needs a window scene; the host app has the one
+  // its scene manifest declares.
   func testTheHostAppHasAWindowSceneToConfirmIn() async {
     let scene = await MainActor.run { VoltzStoreCore.activeScene() }
     XCTAssertNotNil(scene)
