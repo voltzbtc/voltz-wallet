@@ -94,6 +94,11 @@ jobs:
           KEYSTORE_PROPERTIES: ${{ secrets.RELEASE_KEYSTORE_PROPERTIES }}
           DOTENV: ${{ secrets.RELEASE_DOTENV }}
           GOOGLE_SERVICES_JSON: ${{ secrets.RELEASE_GOOGLE_SERVICES_JSON }}
+          # The reader's public key (docs/spark-notice.md), a variable of the release environment rather
+          # than a secret, so it can be read back and held equal to the gateway's. Named apart from the
+          # .env key, because the dotenv plugin lets the process environment override .env, and a copy
+          # under the same name moved to the job's env would reach the bundle past the check below.
+          SPARK_READER: ${{ vars.SPARK_READER_PUBKEY }}
         run: |
           umask 077
           D="$RUNNER_TEMP/release-inputs"
@@ -110,6 +115,11 @@ jobs:
           # reproducible build's .env (docs/reproducible-build.md) leaves it unset. Bash's -e skips a
           # command negated with !, so each refusal exits on its own.
           if grep -qE '^SATSFACTION_PARTNER_ID_DEV=.+' .env; then echo "::error::.env sets SATSFACTION_PARTNER_ID_DEV"; exit 1; fi
+          # The reader key has one source, the variable, so RELEASE_DOTENV may not name it in any form
+          # dotenv reads. The whole value is matched, since grep would pass a value with a second line.
+          if grep -q SPARK_READER_PUBKEY .env; then echo "::error::RELEASE_DOTENV names SPARK_READER_PUBKEY, which comes from the variable SPARK_READER_PUBKEY alone"; exit 1; fi
+          if ! [[ "$SPARK_READER" =~ ^0[23][0123456789abcdef]{64}$ ]]; then echo "::error::the variable SPARK_READER_PUBKEY of the release environment is unset or not a compressed public key in lower-case hex"; exit 1; fi
+          printf 'SPARK_READER_PUBKEY=%s\n' "$SPARK_READER" >> .env
           if cmp -s android/app/google-services.json android/app/google-services.example.json; then echo "::error::google-services.json is the placeholder"; exit 1; fi
           node -e "const j=require('./android/app/google-services.json'); if (!j.client.some(c => c.client_info.android_client_info.package_name === 'app.usevoltz')) process.exit(1)"
 
