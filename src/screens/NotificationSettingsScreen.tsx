@@ -17,6 +17,7 @@ import { loadWalletMeta } from '../wallet/walletMeta'
 import { resolveWalletDisplay } from '../wallet/walletIdentity'
 import { ensurePushRegistered, pushPromptDue, requestNotificationPermission } from '../wallet/pushToken'
 import {
+  noteSparkNoticeCardShown,
   readSparkNotice,
   sparkNoticeAvailable,
   turnSparkNoticeOff,
@@ -151,6 +152,8 @@ export function NotificationSettingsScreen(): React.JSX.Element {
     setSystemOff(false)
     const next = await turnSparkNoticeOn(wallet.signer).catch((): SparkNoticeState => 'unread')
     if (next === 'on') {
+      // Receive's card would only explain what this person just turned on.
+      noteSparkNoticeCardShown(wallet.signer.walletId).catch(() => undefined)
       // The phone registers its watch with the gateway once the operators name the reader.
       ensurePushRegistered(false).catch(() => undefined)
     }
@@ -167,6 +170,8 @@ export function NotificationSettingsScreen(): React.JSX.Element {
     const mine = ++latest.current
     setState(null)
     setNotChanged(false)
+    // Whatever the operators answer, this person knows the notice, so Receive's card has nothing to add.
+    noteSparkNoticeCardShown(wallet.signer.walletId).catch(() => undefined)
     const next = await turnSparkNoticeOff(wallet.signer).catch((): SparkNoticeState => 'unread')
     if (mine === latest.current) {
       setNotChanged(next === 'on')

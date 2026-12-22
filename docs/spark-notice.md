@@ -94,7 +94,9 @@ wallet whose data it erases.
   (https://developer.apple.com/design/human-interface-guidelines/managing-notifications).
 - **Receive** shows a card on its Spark option once per wallet, only when the system shows this app's
   notifications and the wallet's notice is off, so it never sits beside the notifications card. The
-  record of wallets shown is `spark-notice-card.json` in the app's documents.
+  record of wallets shown is `spark-notice-card.json` in the app's documents. A turn-on that lands,
+  or any turn-off, from the row under Notifications enters the wallet there too, since the person
+  already knows the notice; a turn-on that did not land leaves the card due.
 
 ## Invariants
 
@@ -115,3 +117,5 @@ wallet whose data it erases.
   `__tests__/sparkNoticeRow.test.tsx`.
 - I16. A turn-on the system's notifications stop says so until a return to the app finds them
   allowed. `__tests__/sparkNoticeRow.test.tsx`.
+- I17. A turn-on that lands and any turn-off from the row mark Receive's card shown for that wallet.
+  `__tests__/sparkNoticeRow.test.tsx`.

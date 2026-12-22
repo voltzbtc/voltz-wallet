@@ -8,7 +8,13 @@ import { Toggle } from '../src/components/Toggle'
 import { Skeleton } from '../src/components/Skeleton'
 import { ErrorBox } from '../src/components/ErrorBox'
 import { GradientButton } from '../src/components/GradientButton'
-import { readSparkNotice, sparkNoticeAvailable, turnSparkNoticeOff, turnSparkNoticeOn } from '../src/wallet/sparkWatch'
+import {
+  noteSparkNoticeCardShown,
+  readSparkNotice,
+  sparkNoticeAvailable,
+  turnSparkNoticeOff,
+  turnSparkNoticeOn,
+} from '../src/wallet/sparkWatch'
 import { ensurePushRegistered, pushPromptDue, requestNotificationPermission } from '../src/wallet/pushToken'
 import { loadRegistry } from '../src/wallet/walletRegistry'
 
@@ -18,6 +24,7 @@ jest.mock('../src/wallet/sparkWatch', () => ({
   readSparkNotice: jest.fn(async () => 'off'),
   turnSparkNoticeOn: jest.fn(async () => 'on'),
   turnSparkNoticeOff: jest.fn(async () => 'off'),
+  noteSparkNoticeCardShown: jest.fn(async () => undefined),
 }))
 jest.mock('../src/wallet/spark', () => ({ connectActiveSpark: jest.fn(async () => undefined) }))
 jest.mock('../src/wallet/identitySigner', () => ({
@@ -38,6 +45,7 @@ const on = jest.mocked(turnSparkNoticeOn)
 const off = jest.mocked(turnSparkNoticeOff)
 const allowed = jest.mocked(requestNotificationPermission)
 const promptDue = jest.mocked(pushPromptDue)
+const cardShown = jest.mocked(noteSparkNoticeCardShown)
 
 async function render(): Promise<ReactTestRenderer.ReactTestRenderer> {
   let tree!: ReactTestRenderer.ReactTestRenderer
@@ -165,6 +173,29 @@ describe('turning it on', () => {
     expect(allowed).not.toHaveBeenCalledWith(true)
   })
 
+  // Receive's card has nothing to add for a wallet whose notice was turned on here (I17).
+  test('a turn-on marks Receive\'s card shown for that wallet', async () => {
+    const tree = await render()
+    await switchOn(tree)
+    expect(cardShown).toHaveBeenCalledWith('primary')
+  })
+
+  test.each(['off', 'other', 'exitHeld', 'unread'] as const)('a turn-on that ends %s leaves the card due', async next => {
+    on.mockResolvedValueOnce(next)
+    const tree = await render()
+    await switchOn(tree)
+    expect(on).toHaveBeenCalledTimes(1)
+    expect(cardShown).not.toHaveBeenCalled()
+  })
+
+  test('a turn-on that throws leaves the card due', async () => {
+    on.mockRejectedValueOnce(new Error('keychain'))
+    const tree = await render()
+    await switchOn(tree)
+    expect(texts(tree)).toContain(i18n.t('notifications.sparkUnread'))
+    expect(cardShown).not.toHaveBeenCalled()
+  })
+
   test('while the change is out the row shows skeletons, never on', async () => {
     const pending = deferred<'on'>()
     on.mockReturnValueOnce(pending.promise)
@@ -212,8 +243,8 @@ describe('turning it on', () => {
   })
 })
 
-// G1: the switch never sits dead while the phone does not allow notifications. Its sheet asks the system
-// when the system still would, and names the reader only once notifications are allowed.
+// The switch never sits dead while the phone does not allow notifications. Its sheet asks the system when
+// the system still would, and names the reader only once notifications are allowed.
 describe('when the phone does not allow notifications', () => {
   let listeners: ((state: string) => void)[]
   let appState: jest.SpyInstance
@@ -249,6 +280,7 @@ describe('when the phone does not allow notifications', () => {
     expect(toggle(tree)[0].props.value).toBe(true)
     expect(texts(tree)).toContain(i18n.t('notifications.sparkOn'))
     expect(ensurePushRegistered).toHaveBeenCalledWith(false)
+    expect(cardShown).toHaveBeenCalledWith('primary')
   })
 
   // I14
@@ -259,6 +291,7 @@ describe('when the phone does not allow notifications', () => {
     expect(allowed).toHaveBeenCalledWith(true)
     expect(on).not.toHaveBeenCalled()
     expect(ensurePushRegistered).not.toHaveBeenCalled()
+    expect(cardShown).not.toHaveBeenCalled()
     expect(sheet(tree).props.visible).toBe(false)
     expect(texts(tree)).toContain(i18n.t('notifications.sparkSystemOff'))
     expect(texts(tree)).not.toContain(i18n.t('notifications.sparkOff'))
@@ -333,6 +366,18 @@ describe('turning it off', () => {
     expect(sheet(tree).props.visible).toBe(false)
     expect(off).toHaveBeenCalledTimes(1)
     expect(texts(tree)).toContain(i18n.t('notifications.sparkOff'))
+  })
+
+  // Whatever the operators answer, a person who turns the notice off knows it (I17).
+  test.each([
+    ['answers off', () => off.mockResolvedValueOnce('off')],
+    ['is still under way', () => off.mockResolvedValueOnce('turningOff')],
+    ['throws', () => off.mockRejectedValueOnce(new Error('keychain'))],
+  ])('a turn-off that %s marks Receive\'s card shown for that wallet', async (_, arrange) => {
+    arrange()
+    const tree = await render()
+    await ReactTestRenderer.act(async () => toggle(tree)[0].props.onValueChange(false))
+    expect(cardShown).toHaveBeenCalledWith('primary')
   })
 
   test('says turning off, not off, while the reader is still named', async () => {
