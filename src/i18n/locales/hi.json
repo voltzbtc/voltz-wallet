@@ -314,6 +314,9 @@
       "quotedOutgoing": "भेजी गई राशि कोटेशन के अनुसार",
       "unknownOutgoing": "भेजी गई राशि अज्ञात",
       "conversionInPayment": "इस भुगतान के भीतर कन्वर्ज़न",
+      "refundOfSend": "{{chain}} पर भेजे गए भुगतान का रिफ़ंड",
+      "refundedSend": "{{chain}} पर भेजा गया भुगतान, रिफ़ंड हो गया",
+      "notReturned": "{{chain}} पर भेजे गए भुगतान का वह हिस्सा जो रिफ़ंड नहीं हुआ",
       "shareFailed": "फ़ाइल साझा नहीं हो सकी। फिर से कोशिश करें।"
     },
     "refundFromSend": "{{chain}} पर भेजे गए पैसे से"

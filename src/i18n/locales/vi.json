@@ -312,6 +312,9 @@
       "quotedOutgoing": "Số tiền gửi theo báo giá",
       "unknownOutgoing": "Không rõ số tiền gửi",
       "conversionInPayment": "Chuyển đổi trong khoản thanh toán này",
+      "refundOfSend": "Hoàn tiền của lần gửi đến {{chain}}",
+      "refundedSend": "Lần gửi đến {{chain}}, đã hoàn tiền",
+      "notReturned": "Phần không được hoàn lại của lần gửi đến {{chain}}",
       "shareFailed": "Không chia sẻ được tệp. Hãy thử lại."
     },
     "refundFromSend": "Từ một lần gửi đến {{chain}}"

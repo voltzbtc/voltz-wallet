@@ -312,6 +312,9 @@
       "quotedOutgoing": "送出金額依報價計",
       "unknownOutgoing": "送出金額不明",
       "conversionInPayment": "此付款中的轉換",
+      "refundOfSend": "發送到 {{chain}} 的退回款",
+      "refundedSend": "發送到 {{chain}}，已退回",
+      "notReturned": "發送到 {{chain}} 未退回的部分",
       "shareFailed": "無法分享檔案。請再試一次。"
     },
     "refundFromSend": "來自發送到 {{chain}} 的款項"

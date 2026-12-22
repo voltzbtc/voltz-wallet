@@ -312,6 +312,9 @@
       "quotedOutgoing": "送った額は見積もりの値",
       "unknownOutgoing": "送った額は不明",
       "conversionInPayment": "この支払いの中の変換",
+      "refundOfSend": "{{chain}} への送金の返金",
+      "refundedSend": "{{chain}} への送金、返金済み",
+      "notReturned": "{{chain}} への送金のうち返金されなかった分",
       "shareFailed": "ファイルを共有できませんでした。もう一度お試しください。"
     },
     "refundFromSend": "{{chain}} への送金から"

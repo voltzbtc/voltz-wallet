@@ -314,6 +314,9 @@
       "quotedOutgoing": "Gönderilen tutar fiyat teklifine göre",
       "unknownOutgoing": "Gönderilen tutar bilinmiyor",
       "conversionInPayment": "Bu ödeme içindeki dönüştürme",
+      "refundOfSend": "{{chain}} ağına gönderimin iadesi",
+      "refundedSend": "{{chain}} ağına gönderim, iade edildi",
+      "notReturned": "{{chain}} ağına gönderimin iade edilmeyen kısmı",
       "shareFailed": "Dosya paylaşılamadı. Tekrar dene."
     },
     "refundFromSend": "{{chain}} ağına gönderimden"

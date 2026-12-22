@@ -318,6 +318,9 @@
       "quotedOutgoing": "Отправленная сумма по котировке",
       "unknownOutgoing": "Отправленная сумма неизвестна",
       "conversionInPayment": "Конвертация в рамках этого платежа",
+      "refundOfSend": "Возврат отправки в {{chain}}",
+      "refundedSend": "Отправка в {{chain}}, возвращена",
+      "notReturned": "Невозвращённая часть отправки в {{chain}}",
       "shareFailed": "Не удалось поделиться файлом. Попробуйте ещё раз."
     },
     "refundFromSend": "Из отправки в {{chain}}"

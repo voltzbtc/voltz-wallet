@@ -316,6 +316,9 @@
       "quotedOutgoing": "הסכום שנשלח לפי הצעת המחיר",
       "unknownOutgoing": "הסכום שנשלח אינו ידוע",
       "conversionInPayment": "המרה בתוך התשלום הזה",
+      "refundOfSend": "החזר של שליחה אל {{chain}}",
+      "refundedSend": "שליחה אל {{chain}}, הוחזרה",
+      "notReturned": "החלק שלא הוחזר משליחה אל {{chain}}",
       "shareFailed": "לא ניתן היה לשתף את הקובץ. נסו שוב."
     },
     "refundFromSend": "משליחה אל {{chain}}"

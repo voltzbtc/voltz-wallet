@@ -312,6 +312,9 @@
       "quotedOutgoing": "จำนวนที่ส่งตามใบเสนอราคา",
       "unknownOutgoing": "ไม่ทราบจำนวนที่ส่ง",
       "conversionInPayment": "การแปลงภายในการชำระเงินนี้",
+      "refundOfSend": "การคืนเงินของการส่งไปยัง {{chain}}",
+      "refundedSend": "การส่งไปยัง {{chain}} คืนเงินแล้ว",
+      "notReturned": "ส่วนที่ไม่ได้คืนจากการส่งไปยัง {{chain}}",
       "shareFailed": "แชร์ไฟล์ไม่ได้ ลองอีกครั้ง"
     },
     "refundFromSend": "จากการส่งไปยัง {{chain}}"

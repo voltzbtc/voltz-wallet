@@ -314,6 +314,9 @@
       "quotedOutgoing": "بھیجی گئی رقم قیمت کی پیشکش کے مطابق",
       "unknownOutgoing": "بھیجی گئی رقم معلوم نہیں",
       "conversionInPayment": "اس ادائیگی کے اندر تبدیلی",
+      "refundOfSend": "{{chain}} پر بھیجی گئی ادائیگی کی واپسی",
+      "refundedSend": "{{chain}} پر بھیجی گئی ادائیگی، واپس ہو گئی",
+      "notReturned": "{{chain}} پر بھیجی گئی ادائیگی کا وہ حصہ جو واپس نہیں ہوا",
       "shareFailed": "فائل شیئر نہیں ہو سکی۔ دوبارہ کوشش کریں۔"
     },
     "refundFromSend": "{{chain}} پر بھیجی گئی رقم سے"

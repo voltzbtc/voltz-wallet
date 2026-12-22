@@ -125,6 +125,40 @@ test('empty: completed items that write no row offer no export', async () => {
   expect(button(tree, 'Export CSV')).toBeUndefined()
 })
 
+// A send to another network the provider refunded, and its refund, linked as the export read links them.
+const refundedSend: HistoryItem = {
+  ...item('send', 'failed'),
+  amountSat: 30_000,
+  transferRef: 'send-transfer',
+  crossChainSend: { chain: 'bsc', asset: 'USDT', estimatedOut: '20', refund: { txHash: 'h', found: { paymentId: 'back', walletId: 'w_b' } } },
+}
+const refundOf = (amountSat: number): HistoryItem => ({
+  ...item('back', 'complete'),
+  direction: 'received',
+  amountSat,
+  timestamp: 1_765_003_600,
+  refundOf: { send: { paymentId: 'send', walletId: 'w_b' }, chain: 'bsc' },
+})
+
+test('a send returned whole counts and writes nothing, and one returned short is a cost in the language', async () => {
+  jest.mocked(sparkReadHistoryForExport).mockResolvedValue({ state: 'read', walletId: 'w_b', items: [refundedSend, refundOf(30_000)] })
+  expect(shown(await render())).toContain('No completed payments')
+
+  jest.mocked(sparkReadHistoryForExport).mockResolvedValue({
+    state: 'read',
+    walletId: 'w_b',
+    items: [item('a', 'complete'), refundedSend, refundOf(29_000)],
+  })
+  const tree = await render()
+  expect(tree.root.findAllByType(Text).map(node => String(node.props.children))).toContain('2')
+  await ReactTestRenderer.act(async () => {
+    button(tree, 'Export CSV')!.props.onPress()
+  })
+  const lines = jest.mocked(shareCsvFile).mock.calls[0][0].split('\r\n').filter(Boolean)
+  expect(lines).toHaveLength(3)
+  expect(lines[2]).toBe('2025-12-06 06:46:40,0.00001000,BTC,,,,,,,cost,Part of a send to BNB Chain that was not refunded,send-transfer')
+})
+
 test('export shares only the completed rows, and a second tap while it runs is ignored', async () => {
   let finish!: () => void
   jest.mocked(shareCsvFile).mockImplementation(() => new Promise<void>(resolve => (finish = resolve)))

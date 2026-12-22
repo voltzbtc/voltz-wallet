@@ -185,7 +185,8 @@ empty answer before the first sync draws a skeleton in that row, and one on a st
 the screen reads again on the sync through `useSyncRefresh`. A Refunded send with no hash stays so.
 Any read that fails, or answers after the wallet changed, leaves the rows as they read without it. An index
 slower than 1.5 s leaves the rows as they read and tells the open lists when it lands. The export holds every
-payment, so it links both from what it read, with no read of its own. Boltz sends are left out, since nothing
+payment, so it links both from what it read, with no read of its own, and the file states the two together
+([history-export.md](history-export.md)). Boltz sends are left out, since nothing
 they report names the transfer that returns.
 
 Lightning, deposits, HTLC, cross-chain and a transfer whose invoice carries a memo or an amount announce at
@@ -240,7 +241,10 @@ passes `ToBitcoin{USDB}` at 100 bps, so the SDK sizes the sale with `MinAmountOu
   a fill can land above that estimate by as much again. With no change the row reads as the sale in dollars,
   as in the dollar mode, with no caption. With change (a raised sale) the row reads as the payment in sats,
   and the caption "from 1.51 USDB" (`conversionLeft`) names the sale, unless the send failed. A send past
-  Spark keeps its own figures.
+  Spark keeps its own figures. The upper tolerance is an inference from the SDK source, not a documented bound.
+  Two effects are accepted: a Lightning fee that settles below the estimate can tip an ordinary sale into
+  "change", and in dollar mode a sale the SDK raised shows the sats paid with the caption "from X USDB"
+  instead of the pegged dollar figure.
 - Street protection counts the sats out (amount + fee); the exit hold refuses it as a bitcoin send; a token
   batch under way refuses it before street protection notes anything.
 

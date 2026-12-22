@@ -312,6 +312,9 @@
       "quotedOutgoing": "보낸 금액은 견적 기준",
       "unknownOutgoing": "보낸 금액 알 수 없음",
       "conversionInPayment": "이 결제 안의 전환",
+      "refundOfSend": "{{chain}}(으)로 보낸 송금의 환불",
+      "refundedSend": "{{chain}}(으)로 보낸 송금, 환불됨",
+      "notReturned": "{{chain}}(으)로 보낸 송금 중 환불되지 않은 금액",
       "shareFailed": "파일을 공유할 수 없습니다. 다시 시도하세요."
     },
     "refundFromSend": "{{chain}}(으)로 보낸 송금에서"
