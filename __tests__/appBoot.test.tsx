@@ -488,3 +488,74 @@ describe('the registration a decoy change owes', () => {
     ReactTestRenderer.act(() => tree.unmount())
   })
 })
+
+// I6 through the App: the registration a decoy change owes runs the real registration, which reads the
+// decoy PIN as the change left it, so a decoy turned on owes a v5 and a decoy turned off owes a v6.
+describe('what the registration a decoy change owes signs', () => {
+  const { Platform } = require('react-native') as typeof import('react-native')
+  const messaging = require('@react-native-firebase/messaging') as typeof import('@react-native-firebase/messaging')
+  const spark = require('../src/wallet/spark') as typeof import('../src/wallet/spark')
+  const config = require('../src/config') as typeof import('../src/config')
+  const pin = require('../src/wallet/pin') as typeof import('../src/wallet/pin')
+  const pushToken = require('../src/wallet/pushToken') as typeof import('../src/wallet/pushToken')
+  const { noteDecoyChanged } = require('../src/wallet/decoy') as typeof import('../src/wallet/decoy')
+  const PUB = '02' + 'd4'.repeat(32)
+  let signed: string[]
+
+  beforeEach(() => {
+    Object.defineProperty(Platform, 'OS', { value: 'android', configurable: true })
+    Object.defineProperty(Platform, 'Version', { value: 34, configurable: true })
+    installKeychainStore()
+    jest.mocked(messaging.hasPermission).mockResolvedValue(messaging.AuthorizationStatus.AUTHORIZED)
+    jest.spyOn(config, 'getBreezLnurlDomain').mockReturnValue('usevoltz.app')
+    jest.spyOn(config, 'getSparkReaderPubkey').mockReturnValue(null)
+    jest.spyOn(spark, 'sparkConnectedIdentity').mockResolvedValue({ walletId: 'w7', pubkey: PUB })
+    signed = []
+    jest.spyOn(spark, 'sparkSignMessage').mockImplementation(async message => {
+      signed.push(message)
+      return '3044aa'
+    })
+    global.fetch = jest.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ registered: true, webhookId: 'AbCdEfGhIjKlMnOpQrStUv', applied: true }),
+    })) as unknown as typeof fetch
+  })
+
+  afterEach(() => {
+    jest.restoreAllMocks()
+    jest.mocked(pin.hasDecoyPin).mockResolvedValue(false)
+  })
+
+  // Runs the debt a change queues and waits for the registration it started.
+  const owed = async (): Promise<string> => {
+    const register = jest.spyOn(pushToken, 'ensurePushRegistered')
+    await ReactTestRenderer.act(async () => {
+      noteDecoyChanged()
+    })
+    expect(register).toHaveBeenCalledTimes(1)
+    expect(register).toHaveBeenCalledWith(false)
+    await ReactTestRenderer.act(async () => {
+      await register.mock.results[0]!.value
+    })
+    register.mockRestore()
+    const statements = signed.filter(statement => statement.startsWith('voltz-push:'))
+    expect(statements).toHaveLength(1)
+    signed = []
+    return statements[0]!
+  }
+
+  test('a decoy turned on owes a v5 with no amount, and a decoy turned off owes a v6', async () => {
+    const tree = await boot()
+    jest.mocked(pin.hasDecoyPin).mockResolvedValue(true)
+    const on = await owed()
+    expect(on.startsWith('voltz-push:v5\n')).toBe(true)
+    expect(on).not.toContain('{amount}')
+
+    jest.mocked(pin.hasDecoyPin).mockResolvedValue(false)
+    const off = await owed()
+    expect(off.startsWith('voltz-push:v6\n')).toBe(true)
+    expect(off).toContain('{amount}')
+    ReactTestRenderer.act(() => tree.unmount())
+  })
+})
