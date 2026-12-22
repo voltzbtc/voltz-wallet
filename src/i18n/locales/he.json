@@ -432,6 +432,7 @@
     "decoyOpenWallet": "כש-PIN ההסוואה פעיל, רק הארנק הפתוח מקבל התראות.",
     "openSystem": "פתיחת הגדרות המערכת",
     "inWallet": "בארנק {{wallet}}",
+    "inUnnamedWallet": "בארנק {{fingerprint}}",
     "sparkRow": "להודיע כשמגיע כסף דרך Spark",
     "sparkOn": "Voltz רואה את היתרה והתשלומים של הארנק הזה כדי להודיע לך.",
     "sparkOff": "כבוי.",

@@ -432,6 +432,7 @@
     "decoyOpenWallet": "Con il PIN civetta attivo, solo il wallet aperto riceve gli avvisi.",
     "openSystem": "Apri impostazioni di sistema",
     "inWallet": "Nel wallet {{wallet}}",
+    "inUnnamedWallet": "Nel wallet {{fingerprint}}",
     "sparkRow": "Avvisa quando arrivano soldi via Spark",
     "sparkOn": "Voltz vede il saldo e i pagamenti di questo wallet per avvisarti.",
     "sparkOff": "Disattivato.",

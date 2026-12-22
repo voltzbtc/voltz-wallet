@@ -428,6 +428,7 @@
     "decoyOpenWallet": "Mit eingeschalteter Tarn-PIN bekommt nur die geöffnete Wallet Benachrichtigungen.",
     "openSystem": "Systemeinstellungen öffnen",
     "inWallet": "In der Wallet {{wallet}}",
+    "inUnnamedWallet": "In der Wallet {{fingerprint}}",
     "sparkRow": "Benachrichtigen, wenn Geld über Spark ankommt",
     "sparkOn": "Voltz sieht Guthaben und Zahlungen dieser Wallet, um dich zu benachrichtigen.",
     "sparkOff": "Aus.",

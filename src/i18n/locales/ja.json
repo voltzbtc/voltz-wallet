@@ -424,6 +424,7 @@
     "decoyOpenWallet": "ダミーPINがオンの間は、通知が届くのは開いているウォレットだけです。",
     "openSystem": "システム設定を開く",
     "inWallet": "ウォレット「{{wallet}}」",
+    "inUnnamedWallet": "ウォレット {{fingerprint}}",
     "sparkRow": "Sparkでお金が届いたら通知する",
     "sparkOn": "通知するために、Voltzがこのウォレットの残高と支払いを見ています。",
     "sparkOff": "オフ。",

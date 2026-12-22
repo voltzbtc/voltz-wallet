@@ -436,6 +436,7 @@
     "decoyOpenWallet": "Gdy PIN-przynęta jest włączony, powiadomienia dostaje tylko otwarty portfel.",
     "openSystem": "Otwórz ustawienia systemu",
     "inWallet": "W portfelu {{wallet}}",
+    "inUnnamedWallet": "W portfelu {{fingerprint}}",
     "sparkRow": "Powiadamiaj, gdy pieniądze przyjdą przez Spark",
     "sparkOn": "Voltz widzi saldo i płatności tego portfela, żeby cię powiadomić.",
     "sparkOff": "Wyłączone.",

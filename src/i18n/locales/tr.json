@@ -428,6 +428,7 @@
     "decoyOpenWallet": "Sahte PIN açıkken bildirimleri yalnızca açık olan cüzdan alır.",
     "openSystem": "Sistem ayarlarını aç",
     "inWallet": "{{wallet}} cüzdanında",
+    "inUnnamedWallet": "{{fingerprint}} cüzdanında",
     "sparkRow": "Spark üzerinden para gelince bildir",
     "sparkOn": "Voltz, seni bilgilendirmek için bu cüzdanın bakiyesini ve ödemelerini görür.",
     "sparkOff": "Kapalı.",

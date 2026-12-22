@@ -444,6 +444,7 @@
     "decoyOpenWallet": "مع تشغيل رمز PIN التمويهي، لا تصلك إلا تنبيهات المحفظة المفتوحة.",
     "openSystem": "فتح إعدادات النظام",
     "inWallet": "في محفظة {{wallet}}",
+    "inUnnamedWallet": "في المحفظة {{fingerprint}}",
     "sparkRow": "أعلمني عند وصول أموال عبر Spark",
     "sparkOn": "ترى Voltz رصيد هذه المحفظة ومدفوعاتها لتُعلمك.",
     "sparkOff": "متوقف.",

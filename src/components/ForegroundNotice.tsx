@@ -1,6 +1,5 @@
 import React, { useEffect, useRef } from 'react'
 import { AccessibilityInfo, Animated, PanResponder, Pressable, View } from 'react-native'
-import { useTranslation } from 'react-i18next'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { layer, radius, space } from '../theme'
 import { animateTo } from './animateTo'
@@ -14,9 +13,10 @@ import { makeStyles } from '../hooks/useTheme'
 type Props = {
   title: string
   body: string
-  // The wallet the notice is about when it is not the open one, named on a line of its own, since the
-  // gateway's words name no wallet.
-  wallet?: string
+  // The line naming the wallet the notice is about when it is not the open one, worded by the caller,
+  // since only the caller knows whether the wallet has a name. A line of its own, because the gateway's
+  // words name no wallet.
+  walletLine?: string
   onPress: () => void
   onDismiss: () => void
 }
@@ -41,10 +41,9 @@ const SWIPE_SLOP = 8
 const SWIPE_DISMISS = 32
 const FLICK = 0.5
 
-export function ForegroundNotice({ title, body, wallet, onPress, onDismiss }: Props): React.JSX.Element {
-  const { t } = useTranslation()
+export function ForegroundNotice({ title, body, walletLine, onPress, onDismiss }: Props): React.JSX.Element {
   const styles = useStyles()
-  const where = wallet === undefined ? null : t('notifications.inWallet', { wallet })
+  const where = walletLine ?? null
   const insets = useSafeAreaInsets()
   // The card is a tap target, so its mark follows the wallet's accent as every action does.
   const { accent } = useAccent()

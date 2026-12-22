@@ -199,21 +199,21 @@ describe('with reduced motion', () => {
 })
 
 // A notice about another wallet of the phone names it on a line of its own under the gateway's words,
-// read aloud with them; one about the open wallet keeps the two lines it had.
+// worded by the navigator and read aloud with them; one about the open wallet keeps the two lines it had.
 describe('the wallet line', () => {
   const lines = (tree: ReactTestRenderer.ReactTestRenderer) =>
     tree.root.findAllByType(Txt).map(node => node.props.children as string)
 
-  test('names the wallet under the words, and is read with them', () => {
+  test('draws the wallet line under the words, and is read with them', () => {
     const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility')
+    const where = i18n.t('notifications.inWallet', { wallet: 'Savings' })
+    expect(where).toContain('Savings')
     let tree!: ReactTestRenderer.ReactTestRenderer
     ReactTestRenderer.act(() => {
       tree = ReactTestRenderer.create(
-        <ForegroundNotice title="Payment received" body="21 sats" wallet="Savings" onPress={jest.fn()} onDismiss={jest.fn()} />,
+        <ForegroundNotice title="Payment received" body="21 sats" walletLine={where} onPress={jest.fn()} onDismiss={jest.fn()} />,
       )
     })
-    const where = i18n.t('notifications.inWallet', { wallet: 'Savings' })
-    expect(where).toContain('Savings')
     expect(lines(tree)).toEqual(['Payment received', '21 sats', where])
     expect(announce).toHaveBeenLastCalledWith(`Payment received, 21 sats, ${where}`)
     ReactTestRenderer.act(() => tree.unmount())

@@ -24,6 +24,7 @@ import {
 } from '../wallet/pushRoute'
 import { sparkBusy } from '../wallet/spark'
 import { switchWalletAndConnect } from '../wallet/wallet'
+import { formatFingerprint } from '../wallet/walletIdentity'
 import { ForegroundNotice } from '../components/ForegroundNotice'
 import { useSettledSendNotice } from '../hooks/useSettledSendNotice'
 import { useStoreReview } from '../hooks/useStoreReview'
@@ -430,6 +431,16 @@ export function RootNavigator(): React.JSX.Element {
   // The end of a send the confirm screen left on the way.
   useSettledSendNotice(setNotice)
 
+  // The card's line for another wallet of the session. Every unnamed wallet shares the default label, so
+  // one is named by its fingerprint, as the drawer tells them apart.
+  const noticeWallet = notice?.wallet
+  const walletLine =
+    noticeWallet === undefined
+      ? undefined
+      : noticeWallet.name !== null
+        ? t('notifications.inWallet', { wallet: noticeWallet.name })
+        : t('notifications.inUnnamedWallet', { fingerprint: formatFingerprint(noticeWallet.fingerprint) })
+
   const pushedScreenOptions = {
     headerShown: true,
     headerStyle: { backgroundColor: colors.background },
@@ -759,7 +770,7 @@ export function RootNavigator(): React.JSX.Element {
       <ForegroundNotice
         title={notice.title}
         body={notice.body}
-        wallet={notice.wallet ? notice.wallet.name ?? t('drawer.walletName') : undefined}
+        walletLine={walletLine}
         onPress={() => {
           setNotice(null)
           followNoticeTap(notice, tapSteps()).catch(() => undefined)

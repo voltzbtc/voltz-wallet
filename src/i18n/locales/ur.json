@@ -428,6 +428,7 @@
     "decoyOpenWallet": "فرضی PIN آن ہونے پر اطلاعات صرف کھلے والٹ کو ملتی ہیں۔",
     "openSystem": "سسٹم سیٹنگز کھولیں",
     "inWallet": "والٹ {{wallet}} میں",
+    "inUnnamedWallet": "والٹ {{fingerprint}} میں",
     "sparkRow": "Spark سے پیسے آنے پر مطلع کریں",
     "sparkOn": "آپ کو مطلع کرنے کے لیے Voltz اس والٹ کا بیلنس اور ادائیگیاں دیکھتا ہے۔",
     "sparkOff": "بند۔",

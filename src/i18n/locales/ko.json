@@ -424,6 +424,7 @@
     "decoyOpenWallet": "미끼 PIN이 켜져 있으면 열려 있는 지갑만 알림을 받습니다.",
     "openSystem": "시스템 설정 열기",
     "inWallet": "{{wallet}} 지갑",
+    "inUnnamedWallet": "{{fingerprint}} 지갑",
     "sparkRow": "Spark로 돈이 오면 알림",
     "sparkOn": "알려 드리기 위해 Voltz가 이 지갑의 잔액과 결제를 봅니다.",
     "sparkOff": "꺼짐.",

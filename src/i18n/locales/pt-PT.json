@@ -432,6 +432,7 @@
     "decoyOpenWallet": "Com o PIN de fachada ativo, só a carteira aberta avisa.",
     "openSystem": "Abrir definições do sistema",
     "inWallet": "Na carteira {{wallet}}",
+    "inUnnamedWallet": "Na carteira {{fingerprint}}",
     "sparkRow": "Avisar quando chegar dinheiro pela Spark",
     "sparkOn": "A Voltz vê o saldo e os pagamentos desta carteira para o avisar.",
     "sparkOff": "Desligado.",

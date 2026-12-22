@@ -311,15 +311,15 @@ describe('a message that names its wallet by reference', () => {
         routeForegroundMessage(message(type, pushRef(SAVINGS.secret)))
         await flush()
         expect(seen).toHaveLength(1)
-        expect(seen[0]!.wallet).toEqual({ id: SAVINGS.id, name: 'Savings' })
+        expect(seen[0]!.wallet).toEqual({ id: SAVINGS.id, name: 'Savings', fingerprint: 'fp-savings' })
         expect(seen[0]!.title).toBe('Payment received')
       },
     )
 
-    test("a wallet with no name of its own is shown with none, which the card words as the default", async () => {
+    test('a wallet with no name of its own is shown with none and with its fingerprint, which the card names it by', async () => {
       routeForegroundMessage(message('payment', pushRef(HIDDEN.secret)))
       await flush()
-      expect(seen.map(n => n.wallet)).toEqual([{ id: HIDDEN.id, name: null }])
+      expect(seen.map(n => n.wallet)).toEqual([{ id: HIDDEN.id, name: null, fingerprint: 'fp-hidden' }])
     })
 
     test("the open wallet's payment drops, since its SDK announces it, and its domain and operator notices show as before", async () => {
@@ -523,7 +523,7 @@ describe('a message that names its wallet by reference', () => {
     test('a tap on the in-app card switches to its wallet first, and one with no wallet opens as before', async () => {
       const { log, value } = steps({ moved: () => true })
       const card = { title: 't', body: 'b', destination: 'LnAddress' as const }
-      await followNoticeTap({ ...card, wallet: { id: SAVINGS.id, name: 'Savings' } }, value)
+      await followNoticeTap({ ...card, wallet: { id: SAVINGS.id, name: 'Savings', fingerprint: 'fp-savings' } }, value)
       await followNoticeTap(card, value)
       await followNoticeTap({ ...card, destination: null }, value)
       expect(log).toEqual([`switch ${SAVINGS.id}`, 'open LnAddress', 'open LnAddress'])

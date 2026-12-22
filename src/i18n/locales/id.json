@@ -424,6 +424,7 @@
     "decoyOpenWallet": "Saat PIN umpan aktif, hanya dompet yang terbuka yang menerima pemberitahuan.",
     "openSystem": "Buka pengaturan sistem",
     "inWallet": "Di dompet {{wallet}}",
+    "inUnnamedWallet": "Di dompet {{fingerprint}}",
     "sparkRow": "Beri tahu saat uang masuk lewat Spark",
     "sparkOn": "Voltz melihat saldo dan pembayaran dompet ini untuk memberi tahu Anda.",
     "sparkOff": "Mati.",

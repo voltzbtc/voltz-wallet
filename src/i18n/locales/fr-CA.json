@@ -432,6 +432,7 @@
     "decoyOpenWallet": "Avec le PIN leurre activé, seul le portefeuille ouvert prévient.",
     "openSystem": "Ouvrir les réglages système",
     "inWallet": "Dans le portefeuille {{wallet}}",
+    "inUnnamedWallet": "Dans le portefeuille {{fingerprint}}",
     "sparkRow": "Prévenir quand de l'argent arrive par Spark",
     "sparkOn": "Voltz voit le solde et les paiements de ce portefeuille pour vous prévenir.",
     "sparkOff": "Désactivé.",

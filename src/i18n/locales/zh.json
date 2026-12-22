@@ -424,6 +424,7 @@
     "decoyOpenWallet": "开启诱饵 PIN 码时，只有打开的钱包会收到通知。",
     "openSystem": "打开系统设置",
     "inWallet": "在钱包「{{wallet}}」",
+    "inUnnamedWallet": "在钱包 {{fingerprint}}",
     "sparkRow": "通过 Spark 收到钱时通知我",
     "sparkOn": "Voltz 会查看这个钱包的余额和付款，以便通知你。",
     "sparkOff": "已关闭。",

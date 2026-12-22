@@ -424,6 +424,7 @@
     "decoyOpenWallet": "Khi bật mã PIN mồi, chỉ ví đang mở nhận được thông báo.",
     "openSystem": "Mở cài đặt hệ thống",
     "inWallet": "Trong ví {{wallet}}",
+    "inUnnamedWallet": "Trong ví {{fingerprint}}",
     "sparkRow": "Báo khi có tiền đến qua Spark",
     "sparkOn": "Voltz thấy số dư và các khoản thanh toán của ví này để báo cho bạn.",
     "sparkOff": "Tắt.",

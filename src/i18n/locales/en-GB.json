@@ -428,6 +428,7 @@
     "decoyOpenWallet": "With the decoy PIN on, only the open wallet notifies.",
     "openSystem": "Open system settings",
     "inWallet": "In {{wallet}}",
+    "inUnnamedWallet": "In wallet {{fingerprint}}",
     "sparkRow": "Notify when money arrives over Spark",
     "sparkOn": "Voltz sees this wallet's balance and payments to notify you.",
     "sparkOff": "Off.",

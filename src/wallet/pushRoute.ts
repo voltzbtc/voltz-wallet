@@ -84,9 +84,9 @@ export type ForegroundNotice = {
   title: string
   body: string
   destination: PushDestination | null
-  // The session's wallet the message is about when it is not the open one. The card names it, and a tap
-  // switches to it before opening the destination.
-  wallet?: { id: string; name: string | null }
+  // The session's wallet the message is about when it is not the open one. The card names it, by its
+  // fingerprint when it has no name, and a tap switches to it before opening the destination.
+  wallet?: { id: string; name: string | null; fingerprint: string }
 }
 
 type Parsed = { notice: ForegroundNotice; type: string; ref: string | null | undefined }
@@ -154,7 +154,11 @@ async function showResolved(parsed: Parsed, ref: string | null): Promise<void> {
   if (!found || gen !== sessionGen || announcedBySdk(parsed, found.open)) {
     return
   }
-  noticeHandler?.(found.open ? parsed.notice : { ...parsed.notice, wallet: { id: found.id, name: found.name } })
+  noticeHandler?.(
+    found.open
+      ? parsed.notice
+      : { ...parsed.notice, wallet: { id: found.id, name: found.name, fingerprint: found.fingerprint } },
+  )
 }
 
 // Dropped rather than stashed, unlike a tap. A tap is somebody asking to go somewhere, and it has to

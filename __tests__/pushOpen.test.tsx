@@ -16,6 +16,7 @@ import RNFS from 'react-native-fs'
 import * as Keychain from 'react-native-keychain'
 import i18n from '../src/i18n'
 import { ForegroundNotice } from '../src/components/ForegroundNotice'
+import { Txt } from '../src/components/Txt'
 import { pushRef } from '../src/wallet/pushRef'
 import { saveWalletMeta } from '../src/wallet/walletMeta'
 import { switchWalletAndConnect } from '../src/wallet/wallet'
@@ -457,6 +458,9 @@ describe('the navigator, before it is ready', () => {
 describe('a message that names its wallet by reference', () => {
   const DAILY = { id: 'w-daily', secret: '1a'.repeat(32) }
   const SAVINGS = { id: 'w-savings', secret: '2b'.repeat(32) }
+  // Two wallets the person never named, whose fingerprints differ, one stored in capitals.
+  const SPARE = { id: 'w-spare', secret: '3c'.repeat(32), fingerprint: '9F3A61C2' }
+  const TRAVEL = { id: 'w-travel', secret: '5e'.repeat(32), fingerprint: '4e07b8d5' }
   const keychain = new Map<string, string>()
   const message = (type: string, ref: string) =>
     ({ notification: { title: 'Payment received', body: 'You received 2 600 sats' }, data: { type, ref } }) as unknown as RemoteMessage
@@ -469,12 +473,17 @@ describe('a message that names its wallet by reference', () => {
     }
   }
   const cards = (tree: ReactTestRenderer.ReactTestRenderer) => tree.root.findAllByType(ForegroundNotice)
+  // What the card reads, line by line: the gateway's title and body, then the line naming the wallet.
+  const words = (tree: ReactTestRenderer.ReactTestRenderer) =>
+    cards(tree)[0].findAllByType(Txt).map(node => node.props.children as string)
 
   beforeEach(async () => {
     ;(RNFS as unknown as { __reset: () => void }).__reset()
     keychain.clear()
     keychain.set(`com.voltz.wallet.pushwebhook.${DAILY.id}`, JSON.stringify({ secret: DAILY.secret }))
     keychain.set(`com.voltz.wallet.pushwebhook.${SAVINGS.id}`, JSON.stringify({ secret: SAVINGS.secret }))
+    keychain.set(`com.voltz.wallet.pushwebhook.${SPARE.id}`, JSON.stringify({ secret: SPARE.secret }))
+    keychain.set(`com.voltz.wallet.pushwebhook.${TRAVEL.id}`, JSON.stringify({ secret: TRAVEL.secret }))
     jest.mocked(Keychain.getGenericPassword).mockImplementation((async (options?: { service?: string }) => {
       const password = keychain.get(options?.service ?? '')
       return password === undefined ? false : { username: 'u', password }
@@ -486,6 +495,8 @@ describe('a message that names its wallet by reference', () => {
         wallets: [
           { id: DAILY.id, fingerprint: 'fp-daily' },
           { id: SAVINGS.id, fingerprint: 'fp-savings' },
+          { id: SPARE.id, fingerprint: SPARE.fingerprint },
+          { id: TRAVEL.id, fingerprint: TRAVEL.fingerprint },
         ],
       }),
       'utf8',
@@ -502,14 +513,45 @@ describe('a message that names its wallet by reference', () => {
     await ReactTestRenderer.act(async () => arrived()(message(type, pushRef(SAVINGS.secret))))
     await wait()
     expect(cards(tree)).toHaveLength(1)
-    expect(cards(tree)[0].props.wallet).toBe('Savings')
-    expect(tree.root.findAll(node => node.props.children === i18n.t('notifications.inWallet', { wallet: 'Savings' }))).not.toHaveLength(0)
+    expect(words(tree)).toEqual([
+      'Payment received',
+      'You received 2 600 sats',
+      i18n.t('notifications.inWallet', { wallet: 'Savings' }),
+    ])
 
     await ReactTestRenderer.act(async () => cards(tree)[0].props.onPress())
     await wait()
     expect(switchWalletAndConnect).toHaveBeenCalledWith(SAVINGS.id)
     expect(mockNavigate.mock.calls).toEqual([[destination]])
     expect(cards(tree)).toHaveLength(0)
+  })
+
+  // The drawer tells unnamed wallets apart by the fingerprint under the default label, so the card names
+  // one by it too, rather than by a label every unnamed wallet shares.
+  it("an unnamed wallet's notice names it by its fingerprint, lowercased as the drawer shows it", async () => {
+    const tree = await boot()
+    await ReactTestRenderer.act(async () => arrived()(message('payment', pushRef(SPARE.secret))))
+    await wait()
+    const [title, body, line] = words(tree)
+    expect(line).toContain('9f3a61c2')
+    expect([title, body, line]).toEqual([
+      'Payment received',
+      'You received 2 600 sats',
+      i18n.t('notifications.inUnnamedWallet', { fingerprint: '9f3a61c2' }),
+    ])
+  })
+
+  it('two unnamed wallets read apart on the card', async () => {
+    const tree = await boot()
+    await ReactTestRenderer.act(async () => arrived()(message('payment', pushRef(SPARE.secret))))
+    await wait()
+    const spare = words(tree)[2]
+    await ReactTestRenderer.act(async () => cards(tree)[0].props.onDismiss())
+    await ReactTestRenderer.act(async () => arrived()(message('payment', pushRef(TRAVEL.secret))))
+    await wait()
+    const travel = words(tree)[2]
+    expect(travel).not.toBe(spare)
+    expect(travel).toBe(i18n.t('notifications.inUnnamedWallet', { fingerprint: '4e07b8d5' }))
   })
 
   it.each(['payment', 'domain', 'operator_alert'])('a %s whose reference the session does not know draws nothing and a tap on it routes nowhere', async type => {

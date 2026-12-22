@@ -233,8 +233,10 @@ before. The words stay the gateway's, with no wallet in them, so the lock screen
   and a reference the session does not know drop the message, whatever its type, so the decoy session
   never draws a hidden wallet's notice. The open wallet's payment drops, since the wallet announces it
   from the SDK; its domain and operator notices show as before. Another wallet's message shows on the
-  card with a line naming that wallet (`notifications.inWallet`), and a tap on the card switches to it,
-  then opens where the type leads.
+  card with a line naming that wallet (`notifications.inWallet`), or, for a wallet the person never
+  named, its fingerprint as the drawer shows it (`notifications.inUnnamedWallet`), since every unnamed
+  wallet shares the default label. The line is drawn on the phone only. A tap on the card switches to
+  that wallet, then opens where the type leads.
 - **On a tap** from outside, the reference rides in the slot that holds the destination until a PIN
   opens a session, so an unlock into the other session and the exit from charge mode drop it with the
   tap. It is then resolved against that session. Unknown or unreadable, the app opens as it is, with no
@@ -252,9 +254,10 @@ registration signed latest, so of two registrations the one that started later w
 second of the clock. The decoy PIN is read inside the turn, after the registration before it ended.
 
 - **Every slow step is bounded at 30 s**, as a forget run is: the push token, each signature, the
-  reader read, each request and the body of each answer, a 409 or 410 refusal's included. A step that runs out ends that registration with nothing more signed
-  or sent, and the turn passes on. A request the app gave up on can still land, but it was signed
-  earlier than every later registration, so it loses there.
+  reader read, each request and the body of each answer, a 409 or 410 refusal's included. A step that
+  runs out ends that registration with nothing more signed or sent, and the turn passes on. A request
+  the app gave up on can still land, but it was signed earlier than every later registration, so it
+  loses there.
 - **The permission dialog is answered before the turn is taken**, so a dialog left open holds no
   registration behind it.
 
