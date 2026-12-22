@@ -500,6 +500,80 @@ describe('a message that names its wallet by reference', () => {
       expect(log).toEqual([])
     })
 
+    // The read is held by hand, as a JS thread stalled after a cold unlock holds it.
+    const holdFirstRead = () => {
+      let answer!: () => void
+      const held = read.getMockImplementation()!
+      read.mockImplementationOnce(options => new Promise(resolve => (answer = () => resolve(held(options)))))
+      return () => answer()
+    }
+
+    test('a read that ends long after the tap still switches while the person stays put', async () => {
+      jest.useFakeTimers()
+      const answer = holdFirstRead()
+      const { log, value } = steps()
+      const done = followPushTap(tapOf('payment', pushRef(SAVINGS.secret)), value)
+      await jest.advanceTimersByTimeAsync(30_000)
+      answer()
+      await done
+      expect(log).toEqual([`switch ${SAVINGS.id}`, 'open Main'])
+    })
+
+    test.each([
+      ['another wallet', SAVINGS.secret],
+      ['the open wallet', DAILY.secret],
+    ])('a read that ends after the person left the screen opens nothing for %s', async (_, secret) => {
+      let away = false
+      const answer = holdFirstRead()
+      const { log, value } = steps({ moved: () => away })
+      const done = followPushTap(tapOf('domain', pushRef(secret)), value)
+      await flush()
+      away = true
+      answer()
+      await done
+      expect(log).toEqual([])
+    })
+
+    test('a later tap takes over from one whose read is still running', async () => {
+      const answer = holdFirstRead()
+      const { log, value } = steps()
+      const first = followPushTap(tapOf('payment', pushRef(SAVINGS.secret)), value)
+      await flush()
+      await followPushTap(tapOf('domain', pushRef(DAILY.secret)), value)
+      answer()
+      await first
+      expect(log).toEqual(['open LnAddress'])
+    })
+
+    test('the screen the person must stay on is the one in front at the tap, not after the read', async () => {
+      let route = 'home'
+      let first: string | null = null
+      const answer = holdFirstRead()
+      const { log, value } = steps({
+        moved: () => {
+          first = first ?? route
+          return route !== first
+        },
+      })
+      const done = followPushTap(tapOf('payment', pushRef(SAVINGS.secret)), value)
+      await flush()
+      route = 'send'
+      answer()
+      await done
+      expect(log).toEqual([])
+    })
+
+    test("a session that changes while the tap's read runs gets nothing", async () => {
+      const answer = holdFirstRead()
+      const { log, value } = steps()
+      const done = followPushTap(tapOf('payment', pushRef(SAVINGS.secret)), value)
+      await flush()
+      setSession({ kind: 'decoy', wallet: DAILY.id })
+      answer()
+      await done
+      expect(log).toEqual([])
+    })
+
     test('a switch that fails opens nothing', async () => {
       const { log, value } = steps({
         switchTo: async () => {
