@@ -4,12 +4,19 @@ import React_RCTAppDelegate
 import ReactAppDependencyProvider
 import FirebaseCore
 
+// What lives once per process. The window and React Native's start belong to SceneDelegate, since
+// UIKit connects the app's scene only after didFinishLaunching returns.
 @main
 class AppDelegate: UIResponder, UIApplicationDelegate {
+  // The connected scene's window, set by SceneDelegate. The age range sheet presents over it, and RNFB
+  // and React Native's profiler read it too.
   var window: UIWindow?
 
   var reactNativeDelegate: ReactNativeDelegate?
   var reactNativeFactory: RCTReactNativeFactory?
+  // The root React Native made in the first scene. A scene connected later in the same process takes
+  // this one, because a second start would run a second JS app beside the first.
+  var reactRoot: UIViewController?
 
   func application(
     _ application: UIApplication,
@@ -20,10 +27,17 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     // from the bundle, and raises when that file is missing.
     FirebaseApp.configure()
 
+    // Apple asks for the notification center's delegate before launch finishes, or the tap that
+    // launched the app may not reach it. RNFB sets it on UIApplicationDidFinishLaunchingNotification,
+    // which nothing orders against a scene's delivery; its own later call finds this done.
+    RNFBMessagingUNUserNotificationCenter.sharedInstance().observe()
+
     // Before the React tree as well. Apple delivers the transactions left unfinished to the
     // Transaction.updates listener right after launch, and the store module is created much later,
     // so the core listens from here and queues until the JS side drains it.
     VoltzStoreCore.shared.start()
+
+    VoltzPrivacyCover.shared.start()
 
     let delegate = ReactNativeDelegate()
     let factory = RCTReactNativeFactory(delegate: delegate)
@@ -32,38 +46,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     reactNativeDelegate = delegate
     reactNativeFactory = factory
 
-    window = UIWindow(frame: UIScreen.main.bounds)
-    VoltzPrivacyCover.shared.install(host: window)
-
-    factory.startReactNative(
-      withModuleName: "VoltzWallet",
-      in: window,
-      launchOptions: launchOptions
-    )
-
     return true
-  }
-
-  // Stamps the leave and raises the cover before UIKit takes the switcher snapshot it writes to disk
-  // and shows again on the return. The cover waits for didEnterBackground rather than resigning
-  // active, which the Face ID prompt and Control Center also do without leaving the app, and stays
-  // until the JS side has decided whether to ask the PIN (src/hooks/useRelock.ts).
-  func applicationDidEnterBackground(_ application: UIApplication) {
-    VoltzPrivacyCover.shared.didEnterBackground()
-  }
-
-  func applicationDidBecomeActive(_ application: UIApplication) {
-    VoltzPrivacyCover.shared.didBecomeActive()
-  }
-
-  // Forward inbound URLs (a nostr client opening a `lightning:` zap invoice) to React Native's Linking
-  // module, so JS's Linking.getInitialURL()/'url' event fire and the app routes to Send.
-  func application(
-    _ app: UIApplication,
-    open url: URL,
-    options: [UIApplication.OpenURLOptionsKey: Any] = [:]
-  ) -> Bool {
-    return RCTLinkingManager.application(app, open: url, options: options)
   }
 }
 

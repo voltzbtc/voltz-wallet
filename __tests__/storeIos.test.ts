@@ -49,14 +49,25 @@ test('the iOS adapter answers the name the spec asks for, under the class codege
 })
 
 // Apple hands the transactions left unfinished to the first Transaction.updates listener right after
-// launch, so the core starts before React Native does.
-test('the app delegate starts the store listener before React Native', () => {
-  const source = code(read('ios/VoltzWallet/AppDelegate.swift'))
-  const start = source.indexOf('VoltzStoreCore.shared.start()')
-  const react = source.indexOf('factory.startReactNative(')
-  expect(start).toBeGreaterThan(-1)
-  expect(react).toBeGreaterThan(-1)
-  expect(start).toBeLessThan(react)
+// launch, so the core starts before React Native does. React Native starts in the scene UIKit connects
+// once didFinishLaunching has returned, so the core and Firebase start inside that method, and the app
+// delegate starts no React at all.
+test('the app delegate starts the store listener and Firebase before React Native', () => {
+  const app = code(read('ios/VoltzWallet/AppDelegate.swift'))
+  const launch = app.indexOf('didFinishLaunchingWithOptions')
+  const done = app.indexOf('return true', launch)
+  const store = app.indexOf('VoltzStoreCore.shared.start()')
+  const firebase = app.indexOf('FirebaseApp.configure()')
+  expect(launch).toBeGreaterThan(-1)
+  for (const at of [store, firebase]) {
+    expect(at).toBeGreaterThan(launch)
+    expect(at).toBeLessThan(done)
+  }
+  expect(app).not.toContain('startReactNative')
+  expect(code(read('ios/VoltzWallet/SceneDelegate.swift'))).toMatch(/startReactNative\(/)
+  expect(read('ios/VoltzWallet/Info.plist')).toMatch(
+    /<key>UISceneDelegateClassName<\/key>\s*<string>\$\(PRODUCT_MODULE_NAME\)\.SceneDelegate<\/string>/,
+  )
 })
 
 // The refund sheet is Apple's own and shows on the window scene a purchase sheet would use; the core

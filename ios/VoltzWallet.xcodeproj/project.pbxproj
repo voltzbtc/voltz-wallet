@@ -11,6 +11,7 @@
 		0C80B921A6F3F58F76C31292 /* libPods-VoltzWallet.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 5DCACB8F33CDC322A6C60F78 /* libPods-VoltzWallet.a */; };
 		13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB51A68108700A75B9A /* Images.xcassets */; };
 		761780ED2CA45674006654EE /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 761780EC2CA45674006654EE /* AppDelegate.swift */; };
+		5CE4E5CE4E5CE4E5CE4E5001 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CE4E5CE4E5CE4E5CE4E5002 /* SceneDelegate.swift */; };
 		5CE4E5CE4E5CE4E5CE4E5004 /* VoltzPrivacyCoverTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CE4E5CE4E5CE4E5CE4E5005 /* VoltzPrivacyCoverTests.swift */; };
 		7F361298F9CB2FDD28660400 /* VoltzStoreCoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC842AA8B15DE8EB63D6E26D /* VoltzStoreCoreTests.swift */; };
 		81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */; };
@@ -66,6 +67,8 @@
 		68320E3D995C35E4853E936A /* VoltzWallet.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; name = VoltzWallet.entitlements; path = VoltzWallet/VoltzWallet.entitlements; sourceTree = "<group>"; };
 		6A5964DEFC3F702D679FC099 /* zh-Hant */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = "zh-Hant"; path = "VoltzWallet/zh-Hant.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
 		761780EC2CA45674006654EE /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppDelegate.swift; path = VoltzWallet/AppDelegate.swift; sourceTree = "<group>"; };
+		5CE4E5CE4E5CE4E5CE4E5002 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SceneDelegate.swift; path = VoltzWallet/SceneDelegate.swift; sourceTree = "<group>"; };
+		5CE4E5CE4E5CE4E5CE4E5003 /* VoltzWallet-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = "VoltzWallet-Bridging-Header.h"; path = "VoltzWallet/VoltzWallet-Bridging-Header.h"; sourceTree = "<group>"; };
 		5CE4E5CE4E5CE4E5CE4E5005 /* VoltzPrivacyCoverTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = VoltzPrivacyCoverTests.swift; sourceTree = "<group>"; };
 		81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = LaunchScreen.storyboard; path = VoltzWallet/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		928983201C67A9D62C489364 /* fr */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = fr; path = VoltzWallet/fr.lproj/InfoPlist.strings; sourceTree = "<group>"; };
@@ -134,6 +137,8 @@
 			children = (
 				13B07FB51A68108700A75B9A /* Images.xcassets */,
 				761780EC2CA45674006654EE /* AppDelegate.swift */,
+				5CE4E5CE4E5CE4E5CE4E5002 /* SceneDelegate.swift */,
+				5CE4E5CE4E5CE4E5CE4E5003 /* VoltzWallet-Bridging-Header.h */,
 				13B07FB61A68108700A75B9A /* Info.plist */,
 				81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */,
 				13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */,
@@ -532,6 +537,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				761780ED2CA45674006654EE /* AppDelegate.swift in Sources */,
+				5CE4E5CE4E5CE4E5CE4E5001 /* SceneDelegate.swift in Sources */,
 				A810DE70BBAA0D0669FD93E7 /* VoltzStoreCore.swift in Sources */,
 				D7F04EE1EBA714E9167E30F1 /* RCTNativeVoltzStore.mm in Sources */,
 				ABD0D10DEE71F176BA717B07 /* RCTNativeVoltzNotifications.mm in Sources */,
@@ -633,6 +639,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = app.usevoltz;
 				PRODUCT_NAME = VoltzWallet;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_OBJC_BRIDGING_HEADER = "VoltzWallet/VoltzWallet-Bridging-Header.h";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 1;
@@ -667,6 +674,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = app.usevoltz;
 				PRODUCT_NAME = VoltzWallet;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_OBJC_BRIDGING_HEADER = "VoltzWallet/VoltzWallet-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 1;
 				VERSIONING_SYSTEM = "apple-generic";
