@@ -127,7 +127,7 @@ export function NotificationSettingsScreen(): React.JSX.Element {
           return
         }
         // A list that cannot be read shows no line, since a guessed one could name the wrong wallets.
-        const names = await walletsStillToOpen(t('drawer.walletName')).catch((): string[] => [])
+        const names = await walletsStillToOpen().catch((): string[] => [])
         if (live) {
           setToOpen(names)
         }

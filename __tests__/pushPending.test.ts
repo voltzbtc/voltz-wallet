@@ -18,7 +18,6 @@ const EPOCH_DIR = `${RNFS.DocumentDirectoryPath}/push-epoch`
 const EPOCH_FILE = `${EPOCH_DIR}/epoch`
 const EPOCH = 'ab'.repeat(16)
 const OLDER = 'cd'.repeat(16)
-const DEFAULT_NAME = 'Wallet'
 
 const WALLETS = [
   { id: 'daily', fingerprint: 'f1' },
@@ -67,12 +66,32 @@ test('names each other wallet whose last registration signed an older epoch, a v
   states.savings = registered(OLDER)
   states.travel = registered()
   states.spare = null
-  // The unnamed one goes by the default name, as every screen shows it.
-  expect(await walletsStillToOpen(DEFAULT_NAME)).toEqual(['Savings', 'Travel', DEFAULT_NAME])
+  // The unnamed one goes by its fingerprint.
+  expect(await walletsStillToOpen()).toEqual(['Savings', 'Travel', 'f5'])
+})
+
+// Every unnamed wallet shares the default label, so the line names one by its fingerprint, as the
+// in-app notice card does, and two of them never read the same.
+test('names each wallet the person never named by its fingerprint, as the drawer shows it', async () => {
+  jest.mocked(loadRegistry).mockResolvedValue({
+    wallets: [
+      { id: 'daily', fingerprint: 'f1' },
+      { id: 'first', fingerprint: ' B1BD9E68 ' },
+      { id: 'second', fingerprint: '367b18a8' },
+      { id: 'blank', fingerprint: '2535f74e' },
+    ],
+    active: 'daily',
+  })
+  states.first = null
+  states.second = registered(OLDER)
+  states.blank = null
+  // A name of spaces is no name.
+  jest.mocked(loadWalletMeta).mockImplementation(async fp => (fp === '2535f74e' ? { name: '   ' } : {}))
+  expect(await walletsStillToOpen()).toEqual(['b1bd9e68', '367b18a8', '2535f74e'])
 })
 
 test('names nothing once every wallet registered in the current epoch', async () => {
-  expect(await walletsStillToOpen(DEFAULT_NAME)).toEqual([])
+  expect(await walletsStillToOpen()).toEqual([])
 })
 
 // "Open Savings once so it notifies too" holds only while the phone notifies every wallet registered in
@@ -84,7 +103,7 @@ test.each([
 ])('names nothing while the open wallet holds %s', async (_label, open) => {
   states.daily = open
   states.savings = null
-  expect(await walletsStillToOpen(DEFAULT_NAME)).toEqual([])
+  expect(await walletsStillToOpen()).toEqual([])
 })
 
 test('never names the open wallet, even when its state changes between two reads, nor reads a list with no open wallet', async () => {
@@ -97,9 +116,9 @@ test('never names the open wallet, even when its state changes between two reads
     }
     return states[id] ?? null
   })
-  expect(await walletsStillToOpen(DEFAULT_NAME)).toEqual(['Savings'])
+  expect(await walletsStillToOpen()).toEqual(['Savings'])
   jest.mocked(loadRegistry).mockResolvedValue({ wallets: WALLETS, active: null })
-  expect(await walletsStillToOpen(DEFAULT_NAME)).toEqual([])
+  expect(await walletsStillToOpen()).toEqual([])
 })
 
 test.each([
@@ -116,7 +135,7 @@ test.each([
   states.savings = null
   const writes = jest.spyOn(RNFS, 'writeFile')
   const mkdir = jest.spyOn(RNFS, 'mkdir')
-  expect(await walletsStillToOpen(DEFAULT_NAME)).toEqual([])
+  expect(await walletsStillToOpen()).toEqual([])
   expect(writes).not.toHaveBeenCalled()
   expect(mkdir).not.toHaveBeenCalled()
   expect(await RNFS.exists(EPOCH_FILE)).toBe(content !== null)
@@ -127,7 +146,7 @@ test('a wallet held by a deletion is never named', async () => {
   states.savings = null
   states.travel = null
   held.add('savings')
-  expect(await walletsStillToOpen(DEFAULT_NAME)).toEqual(['Travel'])
+  expect(await walletsStillToOpen()).toEqual(['Travel'])
 })
 
 test.each([
@@ -145,14 +164,14 @@ test.each([
   states.savings = null
   states.travel = null
   refuse()
-  await expect(walletsStillToOpen(DEFAULT_NAME)).rejects.toThrow()
+  await expect(walletsStillToOpen()).rejects.toThrow()
 })
 
 test('the decoy session names nothing and reads nothing', async () => {
   states.savings = null
   setSession({ kind: 'decoy', wallet: 'daily' })
   const exists = jest.spyOn(RNFS, 'exists')
-  expect(await walletsStillToOpen(DEFAULT_NAME)).toEqual([])
+  expect(await walletsStillToOpen()).toEqual([])
   expect(exists).not.toHaveBeenCalled()
   expect(loadRegistry).not.toHaveBeenCalled()
   expect(loadWebhookState).not.toHaveBeenCalled()

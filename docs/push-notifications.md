@@ -211,7 +211,9 @@ and a wallet the person does not open stays out until it connects once.
   registration did not sign. It shows only while the open wallet's own last registration signed the
   epoch on file, since "so it notifies too" holds only then; an absent or torn epoch file, a v5, and
   no registration at all (notifications off, no token, no gateway domain) show none. A wallet held by
-  a deletion registers nothing, so it is never named, and a read that fails shows no line. Beside a
+  a deletion registers nothing, so it is never named, and a read that fails shows no line. A wallet the
+  person never named goes by its fingerprint, as on the notice card, so two unnamed wallets never read
+  the same. Beside a
   decoy PIN the same place says that only the open wallet notifies instead, and when whether one
   exists cannot be read it says nothing, since registrations are then v5 and the cause is not proven.
   The decoy session shows neither. The line is read when the screen opens, so it can be one

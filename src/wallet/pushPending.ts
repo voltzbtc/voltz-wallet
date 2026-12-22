@@ -3,7 +3,7 @@ import { epochOnFile } from './pushEpoch'
 import { inDecoy } from './session'
 import { loadWalletMeta } from './walletMeta'
 import { loadRegistry } from './walletRegistry'
-import { resolveWalletDisplay } from './walletIdentity'
+import { formatFingerprint } from './walletIdentity'
 import { loadWebhookState } from './webhookSecret'
 
 // Which wallets of this phone the gateway does not notify yet, for the line under Notifications
@@ -13,7 +13,8 @@ import { loadWebhookState } from './webhookSecret'
 
 /**
  * The names of the listed wallets, other than the open one, whose last registration did not sign the
- * install's current epoch, in list order, with `defaultName` for one the person never named. The line
+ * install's current epoch, in list order. A wallet the person never named goes by its fingerprint, as
+ * the in-app notice card names it, since every unnamed wallet shares the default label. The line
  * tells the person to open them once so they notify too, which holds only while the phone notifies
  * every wallet that registered in this epoch, so the answer is empty unless the open wallet's own last
  * registration signed it: an epoch absent or unparseable, a v5 (which keeps no epoch), or no
@@ -22,7 +23,7 @@ import { loadWebhookState } from './webhookSecret'
  * Empty in the decoy session, which must look like a phone with one wallet and no decoy. A read that
  * throws propagates, since a guessed list is worse than none.
  */
-export async function walletsStillToOpen(defaultName: string): Promise<string[]> {
+export async function walletsStillToOpen(): Promise<string[]> {
   if (inDecoy()) {
     return []
   }
@@ -42,7 +43,8 @@ export async function walletsStillToOpen(defaultName: string): Promise<string[]>
     if (await deletionHolds({ walletId: wallet.id })) {
       continue
     }
-    names.push(resolveWalletDisplay(wallet.fingerprint, await loadWalletMeta(wallet.fingerprint), defaultName).name)
+    const name = (await loadWalletMeta(wallet.fingerprint))?.name?.trim()
+    names.push(name || formatFingerprint(wallet.fingerprint))
   }
   return names
 }

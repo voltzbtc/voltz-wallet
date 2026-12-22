@@ -80,9 +80,15 @@ describe('the line under the intro', () => {
     await language('en-US')
   })
 
-  test('names nothing when every wallet notifies, and asks with the default name for an unnamed one', async () => {
+  test('names nothing when every wallet notifies', async () => {
     expect(between(await render())).toEqual([])
-    expect(toOpen).toHaveBeenCalledWith(i18n.t('drawer.walletName'))
+    expect(toOpen).toHaveBeenCalledTimes(1)
+  })
+
+  // An unnamed wallet comes back as its fingerprint, and the line shows it as given.
+  test('names unnamed wallets by the fingerprints it is given', async () => {
+    toOpen.mockResolvedValue(['b1bd9e68', 'Savings', '367b18a8'])
+    expect(between(await render())).toEqual(['Open b1bd9e68, Savings and 367b18a8 once so they notify too.'])
   })
 
   test.each([
