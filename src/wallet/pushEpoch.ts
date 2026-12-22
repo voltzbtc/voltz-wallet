@@ -85,16 +85,17 @@ const MARK_SERVICE = 'com.voltz.wallet.pushv6'
 let markHeld = false
 
 /**
- * Writes the mark unless it is already there. An entry the read finds is remembered for the process; any
- * other answer, a read that throws included, writes it. Throws when the write fails, and the
- * registration is then a v5, since a v6 signed without the mark would let a later decoy save believe no
- * wallet of this phone counts at the gateway.
+ * Writes the mark unless it is already there. An entry the read finds is remembered for the process, and
+ * only the Keychain's answer that there is none writes it. Throws when the read throws or the write
+ * fails, and the registration is then a v5, since a v6 signed without the mark would let a later decoy
+ * save believe no wallet of this phone counts at the gateway. A read that throws never reaches the write:
+ * on iOS the write deletes the item before adding it, so an add that then fails would lose the mark.
  */
 export async function keepV6Mark(): Promise<void> {
   if (markHeld) {
     return
   }
-  const held = await Keychain.getGenericPassword({ service: MARK_SERVICE }).catch(() => false as const)
+  const held = await Keychain.getGenericPassword({ service: MARK_SERVICE })
   if (!held) {
     await Keychain.setGenericPassword('pushv6', 'v6', {
       service: MARK_SERVICE,

@@ -179,9 +179,10 @@ and a wallet the person does not open stays out until it connects once.
   same epoch. Each wallet keeps, beside its webhook id, the epoch its last registration signed.
 - **The v6 mark** is a Keychain entry, `com.voltz.wallet.pushv6`, kept on this device only and written
   before the first v6 is signed. Nothing deletes it, so its absence proves no registration of this
-  phone was ever a v6 (docs/decoy-pin.md).
+  phone was ever a v6 (docs/decoy-pin.md). It is written only when the Keychain answers that there is
+  none, never after a read that throws, since on iOS the write deletes the item before adding it.
 - **A v5 instead** is sent beside a decoy PIN (or when the decoy PIN cannot be read), when the epoch
-  cannot be read or written, and when the mark cannot be written. The v5 puts the phone back in the
+  cannot be read or written, and when the mark cannot be read or written. The v5 puts the phone back in the
   mode that notifies the wallet that registered last, with the wording the decoy read chose.
 - **The epoch is deleted** by Forgot PIN, right after the decoy PIN, and by every retire that ends, by a
   return or a throw, before its secret's forget is queued (`underReset` in `wallet/webhookSecret.ts`,

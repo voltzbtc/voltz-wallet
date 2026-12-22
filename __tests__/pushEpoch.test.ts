@@ -192,13 +192,17 @@ describe('the v6 mark', () => {
     expect(bodies[0]!.epoch).toBeUndefined()
   })
 
-  test('a mark the read finds is not written again, and a read that throws writes it', async () => {
+  test('a mark the read finds is not written again', async () => {
     keychain.set(MARK, 'v6')
     await ensurePushRegistered(false)
     expect(markWrites()).toBe(0)
+    expect(statements()[0]!.startsWith('voltz-push:v6\n')).toBe(true)
+  })
 
-    __forgetV6MarkReadForTests()
-    keychain.clear()
+  // On iOS the write deletes the item before adding it, so a write after a refused read could lose a mark
+  // that stands, and a later decoy save with no token would then find none.
+  test('a mark read that throws writes nothing and signs v5 with the wording the decoy read chose', async () => {
+    keychain.set(MARK, 'v6')
     const read = jest.mocked(Keychain.getGenericPassword).getMockImplementation()!
     jest.mocked(Keychain.getGenericPassword).mockImplementation(async options => {
       if (options?.service === MARK) {
@@ -206,9 +210,13 @@ describe('the v6 mark', () => {
       }
       return read(options)
     })
-    await ensurePushRegistered(false)
-    expect(markWrites()).toBe(1)
-    expect(statements()[1]!.startsWith('voltz-push:v6\n')).toBe(true)
+    await expect(ensurePushRegistered(false)).resolves.toBe(true)
+    expect(markWrites()).toBe(0)
+    expect(keychain.get(MARK)).toBe('v6')
+    expect(statements()).toHaveLength(1)
+    expect(statements()[0]!.startsWith('voltz-push:v5\n')).toBe(true)
+    expect(statements()[0]).toContain('{amount}')
+    expect(bodies[0]!.epoch).toBeUndefined()
   })
 
   // A decoy saved with no push token trusts the mark's absence, so nothing but its write may touch it.
