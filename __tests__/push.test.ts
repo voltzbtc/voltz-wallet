@@ -212,6 +212,19 @@ describe('a step that never answers', () => {
     expect(sent).toHaveLength(1)
     expect(saved).toEqual([])
   })
+
+  // A refusal's body is read inside the registration turn, so one that never completes would hold every
+  // later registration and the decoy save.
+  test.each([409, 410])('a %i whose body never completes ends the work at 30 s, keeping nothing', async status => {
+    const request = (async () =>
+      ({ ok: false, status, json: () => new Promise(() => undefined) }) as unknown as Response) as unknown as typeof fetch
+    const { d, saved, forgotten } = deps({ request })
+    const outcome = registerPushDevice(d).catch((error: unknown) => error)
+    await jest.advanceTimersByTimeAsync(30_000)
+    expect(await outcome).toBeInstanceOf(StepTimedOut)
+    expect(saved).toEqual([])
+    expect(forgotten).toEqual([])
+  })
 })
 
 // The gateway fills {amount} in; i18next must not have eaten the braces on the way here.

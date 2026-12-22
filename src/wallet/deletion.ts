@@ -460,12 +460,12 @@ function statusOf(body: Record<string, unknown>): StatusReply {
 /**
  * Drops this device's own copies of one wallet's records at Voltz. Runs only after the gateway said
  * `done`. Every step is keyed by this wallet's id, so another wallet's records are written back as
- * they were, except the legacy push record, which no build reads any more and which goes whole. Each
+ * they were, except the legacy push record, which no build reads and which goes whole. Each
  * step is idempotent and the first failure stops the run, which the next status read repeats.
  */
 export async function dropLocalRecords(walletId: string, pubkey: string, ownedHosts: string[] = []): Promise<void> {
   await forgetLnAddress(walletId)
-  // An older build's record of its last registration, which can name this key and no build reads now.
+  // An older build's record of its last registration, which can name this key and no build reads.
   await dropLegacyPushRecord()
   // The gateway dropped the webhook id and its secret with the rest, so this device's copy goes too,
   // into the removal marker first: the provider can still hold the webhook, and the marker keeps what

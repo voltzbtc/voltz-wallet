@@ -250,7 +250,7 @@ registration signed latest, so of two registrations the one that started later w
 second of the clock. The decoy PIN is read inside the turn, after the registration before it ended.
 
 - **Every slow step is bounded at 30 s**, as a forget run is: the push token, each signature, the
-  reader read and each request. A step that runs out ends that registration with nothing more signed
+  reader read, each request and the body of each answer, a 409 or 410 refusal's included. A step that runs out ends that registration with nothing more signed
   or sent, and the turn passes on. A request the app gave up on can still land, but it was signed
   earlier than every later registration, so it loses there.
 - **The permission dialog is answered before the turn is taken**, so a dialog left open holds no

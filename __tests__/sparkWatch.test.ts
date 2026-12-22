@@ -5,7 +5,7 @@ import { LANGUAGES } from '../src/i18n/languages'
 import { sparkReadReader, sparkReaderHeldByExit, sparkSetVoltzReader } from '../src/wallet/spark'
 import { ReaderHeldByExit, ReaderTaken } from '../src/wallet/errors'
 import { TEMPLATE_SEPARATOR } from '../src/wallet/push'
-import { __resetRegistrationTurnForTests } from '../src/wallet/pushTurn'
+import { StepTimedOut, __resetRegistrationTurnForTests } from '../src/wallet/pushTurn'
 import * as deletionMark from '../src/wallet/deletionMark'
 import {
   forgetStatement,
@@ -232,6 +232,22 @@ describe('registering the watch', () => {
     await expect(registerSparkWatch(d)).resolves.toBe(true)
     await expect(registerSparkWatch(d)).resolves.toBe(true)
     expect(d.request).toHaveBeenCalledTimes(2)
+  })
+
+  // The body is read inside the registration turn, so one that never completes would hold every later
+  // registration and the decoy save.
+  test('a 409 whose body never completes throws at 30 s', async () => {
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask', 'Date'] })
+    try {
+      const d = deps({
+        request: jest.fn(async () => ({ status: 409, ok: false, json: () => new Promise(() => undefined) }) as unknown as Response),
+      })
+      const outcome = registerSparkWatch(d).catch((error: unknown) => error)
+      await jest.advanceTimersByTimeAsync(30_000)
+      expect(await outcome).toBeInstanceOf(StepTimedOut)
+    } finally {
+      jest.useRealTimers()
+    }
   })
 
   test('a refusal throws and is sent again next time', async () => {

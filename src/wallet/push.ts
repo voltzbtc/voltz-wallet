@@ -388,8 +388,8 @@ async function refusalCode(response: Response): Promise<string | undefined> {
 }
 
 // Earlier builds kept the last registration the gateway accepted in this file (the push token, a
-// wallet's identity key, the domain and the wording), to skip an unchanged one. Every connect now
-// registers, so a file left behind only goes, and this is the one function that takes it: run by every
+// wallet's identity key, the domain and the wording), to skip an unchanged one. Every connect registers,
+// so a file left behind only goes, and this is the one function that takes it: run by every
 // registration, notifications off included, and by a data deletion. It is in iCloud backups.
 const LEGACY_FILE = `${RNFS.DocumentDirectoryPath}/push-registration.json`
 
@@ -463,7 +463,11 @@ export async function registerPushDevice(deps: PushDeps): Promise<DeviceRegistra
     'the device registration',
   )
   if (!response.ok) {
-    const code = response.status === 409 || response.status === 410 ? await refusalCode(response) : undefined
+    // The body is read inside the turn, so it is bounded as the request is.
+    const code =
+      response.status === 409 || response.status === 410
+        ? await withinStep(refusalCode(response), 'the device registration refusal')
+        : undefined
     // The gateway refuses a deleted wallet's key with 409 `deleted`, which says this device may hold
     // no mark for it yet; the status read that follows writes one (deletionMark.ts).
     if (response.status === 409 && code === 'deleted') {

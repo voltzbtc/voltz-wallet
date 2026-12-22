@@ -189,7 +189,8 @@ export async function registerSparkWatch(deps: WatchDeps): Promise<boolean> {
     'the watch registration',
   )
   if (response.status !== 200) {
-    const code = response.status === 409 ? await refusalCode(response) : undefined
+    // The body is read inside the registration turn, so it is bounded as the request is.
+    const code = response.status === 409 ? await withinStep(refusalCode(response), 'the watch refusal') : undefined
     if (code === 'deleted') {
       noteGatewayDeleted({ pubkey })
     }
