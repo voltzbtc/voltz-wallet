@@ -859,7 +859,7 @@ describe('a registration refused as forgotten', () => {
   }
 
   // A gateway whose next registration is refused as forgotten, after `meanwhile` ran, and that
-  // accepts every request after it.
+  // applies every request after it, so the epoch of the fresh one is kept beside its id.
   function refuseNextRegistration(meanwhile: () => void = () => undefined) {
     let refused = false
     fetchMock.mockImplementation(async (url: string) => {
@@ -868,7 +868,11 @@ describe('a registration refused as forgotten', () => {
         meanwhile()
         return { ok: false, status: 410, json: async () => ({ error: 'forgotten' }) }
       }
-      return { ok: true, status: 200, json: async () => ({ registered: true, webhookId: 'AbCdEfGhIjKlMnOpQrStUv' }) }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ registered: true, webhookId: 'AbCdEfGhIjKlMnOpQrStUv', applied: true }),
+      }
     })
   }
 
