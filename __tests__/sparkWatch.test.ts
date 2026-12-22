@@ -5,6 +5,7 @@ import { LANGUAGES } from '../src/i18n/languages'
 import { sparkReadReader, sparkReaderHeldByExit, sparkSetVoltzReader } from '../src/wallet/spark'
 import { ReaderHeldByExit, ReaderTaken } from '../src/wallet/errors'
 import { TEMPLATE_SEPARATOR } from '../src/wallet/push'
+import { __resetRegistrationTurnForTests } from '../src/wallet/pushTurn'
 import * as deletionMark from '../src/wallet/deletionMark'
 import {
   forgetStatement,
@@ -77,6 +78,7 @@ const fetchMock = jest.fn(async (_url: string, _init?: RequestInit) => okRespons
 global.fetch = fetchMock as unknown as typeof fetch
 
 beforeEach(() => {
+  __resetRegistrationTurnForTests()
   jest.clearAllMocks()
   fetchMock.mockResolvedValue(okResponse(500))
   keychain.clear()
@@ -283,9 +285,20 @@ describe('registering the watch', () => {
 
     test('a forget of another wallet, or an older one, moves nothing', async () => {
       const other = { pubkey: '03' + 'b2'.repeat(32), sign: signer.sign }
+      // Each signed by an earlier process, whose last signed second the next one does not carry.
       await turnSparkNoticeOff(other, () => 1_800_000_000_100)
+      __resetRegistrationTurnForTests()
       await turnSparkNoticeOff(signer, () => 1_799_999_990_000)
+      __resetRegistrationTurnForTests()
       await expect(signedAt(deps({ now: () => 1_800_000_000_400 }))).resolves.toBe(1_800_000_000)
+    })
+
+    // The forget removes rows signed at or before its own second, so it has to land past a watch the
+    // process signed in the same wall-clock second, or that watch outlives the turn-off.
+    test('a turn-off in the same second as a watch registration signs its forget past it', async () => {
+      await expect(signedAt(deps({ now: () => 1_800_000_000_400 }))).resolves.toBe(1_800_000_000)
+      await turnSparkNoticeOff(signer, () => 1_800_000_000_500)
+      expect((await loadWatchForgets()).map(entry => entry.timestamp)).toEqual([1_800_000_001])
     })
 
     test('a queue that cannot be read signs now, since it sends no forget', async () => {

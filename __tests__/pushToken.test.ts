@@ -11,7 +11,8 @@ import {
 } from '@react-native-firebase/messaging'
 import type * as BridgeDouble from '../specs/__mocks__/NativeVoltzNotifications'
 import { ensurePushRegistered, pushPromptDue, requestNotificationPermission } from '../src/wallet/pushToken'
-import { loadRegistration, registerPushDevice } from '../src/wallet/push'
+import { __resetRegistrationTurnForTests } from '../src/wallet/pushTurn'
+import { __forgetV6MarkReadForTests } from '../src/wallet/pushEpoch'
 import { clearDeletionMark, writeDeletionMark } from '../src/wallet/deletionMark'
 import { loadWebhookState } from '../src/wallet/webhookSecret'
 import * as Keychain from 'react-native-keychain'
@@ -58,10 +59,8 @@ let fetchMock: jest.Mock
 
 beforeEach(async () => {
   jest.clearAllMocks()
-  const file = `${RNFS.DocumentDirectoryPath}/push-registration.json`
-  if (await RNFS.exists(file)) {
-    await RNFS.unlink(file)
-  }
+  __resetRegistrationTurnForTests()
+  __forgetV6MarkReadForTests()
   setPlatform('android', 34)
   getBreezLnurlDomain.mockReturnValue('lnurl.usevoltz.app')
   ;(PermissionsAndroid.request as unknown as jest.Mock) = jest.fn(async () => 'granted')
@@ -95,18 +94,17 @@ test('a granted permission leads to a signed registration', async () => {
   expect(await ensurePushRegistered()).toBe(true)
   expect(getToken).toHaveBeenCalled()
   // The statement carries the wording this device wants on its lock screen, inside the signature, so
-  // the app stays the only place the 24 translations live. v5 is what a build with every kind of
-  // wording and a payment webhook secret sends, and the older versions stay reachable for a device
-  // that cannot render all of it.
+  // the app stays the only place the 24 translations live. With no decoy PIN it is a v6, which asks the
+  // gateway to notify every wallet registered on this phone in the install's epoch.
   expect(sparkSignMessage).toHaveBeenCalledWith(
-    expect.stringContaining('voltz-push:v5\nregister-device\nlnurl.usevoltz.app'),
+    expect.stringContaining('voltz-push:v6\nregister-device\nlnurl.usevoltz.app'),
     PUB,
   )
   const signed = (sparkSignMessage as unknown as jest.Mock).mock.calls[0][0] as string
   expect(signed).toContain('Payment received')
   expect(signed).toContain('{amount}')
   expect(fetchMock.mock.calls[0][0]).toBe('https://lnurl.usevoltz.app/api/device')
-  expect((await loadRegistration())?.token).toBe('fcm-token-from-device')
+  expect(JSON.parse((fetchMock.mock.calls[0][1] as { body: string }).body).token).toBe('fcm-token-from-device')
 })
 
 // While a decoy PIN exists, or when that cannot be read, no notice this registration words states an
@@ -118,6 +116,7 @@ describe('the wording beside a decoy PIN', () => {
   test('carries no amount while a decoy PIN exists', async () => {
     keychain.set(DECOY, '246810')
     expect(await ensurePushRegistered()).toBe(true)
+    expect(signed().startsWith('voltz-push:v5\n')).toBe(true)
     expect(signed()).toContain('Payment received')
     expect(signed()).toContain('You received a payment over Lightning')
     expect(signed()).not.toContain('{amount}')
@@ -132,16 +131,19 @@ describe('the wording beside a decoy PIN', () => {
       return read(options)
     })
     expect(await ensurePushRegistered()).toBe(true)
+    expect(signed().startsWith('voltz-push:v5\n')).toBe(true)
     expect(signed()).not.toContain('{amount}')
   })
 
-  test('a decoy that comes changes the wording, which registers again', async () => {
+  test('a decoy that comes turns the next registration into a v5 with plain wording', async () => {
     jest.mocked(hasPermission).mockResolvedValue(AuthorizationStatus.AUTHORIZED)
     expect(await ensurePushRegistered(false)).toBe(true)
-    expect(await ensurePushRegistered(false)).toBe(false)
     keychain.set(DECOY, '246810')
     expect(await ensurePushRegistered(false)).toBe(true)
-    expect((await loadRegistration())?.text?.bodyTemplate).toBe('You received a payment')
+    const bodies = fetchMock.mock.calls.map(call => JSON.parse((call[1] as { body: string }).body))
+    expect(bodies.map(body => body.epoch !== undefined)).toEqual([true, false])
+    expect(bodies[1].bodyTemplate).toBe('You received a payment')
+    expect(bodies[1].sparkTitles).toBeUndefined()
   })
 })
 
@@ -201,24 +203,15 @@ test('without a custom domain nothing is registered', async () => {
   expect(fetchMock).not.toHaveBeenCalled()
 })
 
-test('a second call after a successful one sends nothing', async () => {
+test('a second call registers again, since nothing is skipped as unchanged', async () => {
   expect(await ensurePushRegistered()).toBe(true)
-  expect(await ensurePushRegistered()).toBe(false)
-  expect(fetchMock).toHaveBeenCalledTimes(1)
+  expect(await ensurePushRegistered()).toBe(true)
+  expect(fetchMock).toHaveBeenCalledTimes(2)
 })
 
-test('a wallet switch re-points the device without raising a dialog', async () => {
-  // The gateway holds one wallet per device token, so a switch has to re-register. Prompting there
-  // would put a permission dialog in front of someone who only changed wallets.
-  await registerPushDevice({
-    gatewayUrl: 'https://lnurl.usevoltz.app',
-    domain: DOMAIN,
-    platform: 'android',
-    token: 'fcm-token-from-device',
-    identity: async () => PUB,
-    sign: async () => 'sig',
-    request: (async () => ({ ok: true, status: 200 }) as Response) as unknown as typeof fetch,
-  })
+test('a wallet switch registers the new wallet without raising a dialog', async () => {
+  // Each wallet registers itself on its connect. Prompting there would put a permission dialog in front
+  // of someone who only changed wallets.
   jest.mocked(hasPermission).mockResolvedValue(AuthorizationStatus.AUTHORIZED)
   const { sparkGetIdentityPubkey } = jest.requireMock('../src/wallet/spark')
   sparkGetIdentityPubkey.mockResolvedValue('03'.padEnd(66, 'c'))
@@ -226,7 +219,7 @@ test('a wallet switch re-points the device without raising a dialog', async () =
   expect(await ensurePushRegistered(false)).toBe(true)
   expect(PermissionsAndroid.request).not.toHaveBeenCalled()
   expect(hasPermission).toHaveBeenCalled()
-  expect((await loadRegistration())?.pubkey).toBe('03'.padEnd(66, 'c'))
+  expect(JSON.parse((fetchMock.mock.calls[0][1] as { body: string }).body).pubkey).toBe('03'.padEnd(66, 'c'))
 })
 
 test('silent mode registers nothing when the user never granted notifications', async () => {
@@ -263,7 +256,7 @@ describe('iOS', () => {
     expect(hasPermission).not.toHaveBeenCalled()
     expect(PermissionsAndroid.request).not.toHaveBeenCalled()
     expect(signedLines().slice(0, 6)).toEqual([
-      'voltz-push:v5',
+      'voltz-push:v6',
       'register-device',
       DOMAIN,
       PUB,
@@ -272,7 +265,6 @@ describe('iOS', () => {
     ])
     expect(fetchMock.mock.calls[0][0]).toBe('https://lnurl.usevoltz.app/api/device')
     expect(sentBody().platform).toBe('ios')
-    expect((await loadRegistration())?.platform).toBe('ios')
   })
 
   test('a provisional grant registers too, since those notifications are delivered', async () => {
@@ -673,7 +665,6 @@ describe('Firebase starts only after notifications are allowed', () => {
       expect(bridge.registerForRemoteNotifications).toHaveBeenCalledTimes(1)
       expect(order(bridge.registerForRemoteNotifications)).toBeLessThan(order(getToken))
       expect(sentBody().pubkey).toBe(other)
-      expect((await loadRegistration())?.pubkey).toBe(other)
     })
 
     // On a fresh install the read is refused until the first registration completes, then answers
@@ -767,7 +758,6 @@ describe('a registration refused as forgotten', () => {
     const [forgotten] = secretsSent()
     expect(forgotten).toMatch(/^[0-9a-f]{64}$/)
     expect(await loadWebhookState('w1')).toBeNull()
-    expect(await loadRegistration()).toBeNull()
 
     await expect(ensurePushRegistered()).resolves.toBe(true)
     const sent = secretsSent()
@@ -777,6 +767,7 @@ describe('a registration refused as forgotten', () => {
       secret: sent[1],
       webhookId: 'AbCdEfGhIjKlMnOpQrStUv',
       pubkey: PUB,
+      epoch: expect.stringMatching(/^[0-9a-f]{32}$/),
     })
   })
 

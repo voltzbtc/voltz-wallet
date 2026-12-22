@@ -14,7 +14,6 @@ import { getActiveWalletId } from './walletRegistry'
 import { reconnectActiveWallet } from './wallet'
 import { forgetLnAddress } from './lnAddressMemory'
 import { clearDomainFor, domainFor, storedDomainFor } from './lnurlDomainPref'
-import { forgetRegistrationOf } from './push'
 import { retireWebhookState } from './webhookSecret'
 import { sendDeviceForgets } from './deviceForget'
 import { retirePaymentWebhook } from './paymentWebhook'
@@ -459,13 +458,12 @@ function statusOf(body: Record<string, unknown>): StatusReply {
 
 /**
  * Drops this device's own copies of one wallet's records at Voltz. Runs only after the gateway said
- * `done`. Every step is keyed by this wallet's id, or by its key for the one file the device shares
- * between wallets, so another wallet's records are written back as they were. Each step is
+ * `done`. Every step is keyed by this wallet's id, so another wallet's records are written back as
+ * they were. Each step is
  * idempotent and the first failure stops the run, which the next status read repeats.
  */
 export async function dropLocalRecords(walletId: string, pubkey: string, ownedHosts: string[] = []): Promise<void> {
   await forgetLnAddress(walletId)
-  await forgetRegistrationOf(pubkey)
   // The gateway dropped the webhook id and its secret with the rest, so this device's copy goes too,
   // into the removal marker first: the provider can still hold the webhook, and the marker keeps what
   // the next pass on this key needs to take it off. The forget it queues finds nothing left and is

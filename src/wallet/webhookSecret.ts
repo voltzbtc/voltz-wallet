@@ -13,9 +13,12 @@ import { forgetProof, isWebhookSecret } from './webhook'
 // next pass replaces the webhook rather than keep one the gateway would refuse as unsigned.
 export type WebhookState = {
   secret: string
-  // The gateway's id for this wallet, device and secret, from the last v5 registration it accepted. The
+  // The gateway's id for this wallet, device and secret, from the last registration it accepted. The
   // gateway keeps one record per secret, so a secret drawn again is answered a new id.
   webhookId?: string
+  // The install's epoch that registration was a v6 in (pushEpoch.ts), none after a v5. Read only to tell
+  // which wallets have not registered in the current epoch yet.
+  epoch?: string
   // The SDK webhook this device registered with this secret, and the URL it was registered for.
   sdk?: { id: string; url: string }
   // The identity key the secret was drawn for, which is the key every registration with it names. It
@@ -58,7 +61,7 @@ function parse(raw: string): WebhookState | null {
   if (typeof value !== 'object' || value === null) {
     return null
   }
-  const { secret, webhookId, sdk, pubkey } = value as Record<string, unknown>
+  const { secret, webhookId, sdk, pubkey, epoch } = value as Record<string, unknown>
   if (!isWebhookSecret(secret)) {
     return null
   }
@@ -68,6 +71,9 @@ function parse(raw: string): WebhookState | null {
   }
   if (typeof pubkey === 'string') {
     state.pubkey = pubkey
+  }
+  if (typeof epoch === 'string') {
+    state.epoch = epoch
   }
   const marker = sdk as { id?: unknown; url?: unknown } | undefined
   if (typeof marker?.id === 'string' && typeof marker.url === 'string') {
@@ -145,8 +151,19 @@ function update(walletId: string, secret: string, change: (state: WebhookState) 
   })
 }
 
-export function noteGatewayWebhookId(walletId: string, secret: string, webhookId: string, pubkey: string): Promise<void> {
-  return update(walletId, secret, state => ({ ...state, webhookId, pubkey }))
+// The epoch goes with the id it was answered in, and a v5's answer drops the one an earlier v6 left.
+export function noteGatewayWebhookId(
+  walletId: string,
+  secret: string,
+  webhookId: string,
+  pubkey: string,
+  epoch?: string,
+): Promise<void> {
+  return update(walletId, secret, state => {
+    const next: WebhookState = { ...state, webhookId, pubkey }
+    delete next.epoch
+    return epoch ? { ...next, epoch } : next
+  })
 }
 
 export function noteSdkWebhook(walletId: string, secret: string, sdk: { id: string; url: string }): Promise<void> {
