@@ -11,6 +11,7 @@ import {
   SYNC_WAIT_MS,
 } from '../src/wallet/spark'
 import { directionLabel, historyStatusText, rowStatusText } from '../src/wallet/history'
+import { historyCsv } from '../src/wallet/historyCsv'
 import type { HistoryItem } from '../src/wallet/payment'
 import { getActiveWalletId } from '../src/wallet/walletRegistry'
 import { USDB } from '../src/wallet/tokens'
@@ -558,4 +559,41 @@ test('the export names a refund and its send as the list does', async () => {
   expect(byId(items, 'send-sats').crossChainSend?.refund?.absent).toBe(true)
   expect(byId(items, 'another-transfer').refundOf).toBeUndefined()
   expect(sdk.listPayments).toHaveBeenCalledTimes(1)
+})
+
+// Q3. The file states a refunded send against its refund from the export's own links. What came back
+// whole writes nothing, and what did not is one cost row.
+describe('the export file of a refunded send', () => {
+  const markers = {
+    quotedOutgoing: 'q',
+    unknownOutgoing: 'u',
+    conversionInPayment: 'c',
+    refundOfSend: (chain: string) => `refund ${chain}`,
+    refundedSend: (chain: string) => `refunded ${chain}`,
+    notReturned: (chain: string) => `kept ${chain}`,
+  }
+  const fileOf = async (): Promise<string[]> => {
+    await hear({ tag: SdkEvent_Tags.Synced })
+    const read = await sparkReadHistoryForExport()
+    if (read.state !== 'read') {
+      throw new Error(read.state)
+    }
+    return historyCsv(read.items, markers).split('\r\n').slice(1, -1)
+  }
+
+  test.each([
+    ['token', sendToken(), refundToken()],
+    ['Spark', sendSats(), refundSats()],
+  ])('a %s refund returned whole writes neither row', async (_, send, refund) => {
+    store = [send, refund]
+    expect(await fileOf()).toEqual([])
+  })
+
+  // The binding's token details carry every key, so the send names its transfer as on a device.
+  const named = (p: Stored): Stored => ({ ...p, details: { ...p.details!, inner: { ...p.details!.inner, invoiceDetails: undefined } } })
+
+  test('a token refund short of the send writes what did not come back, as a cost on its day', async () => {
+    store = [named(sendToken()), { ...refundToken(), amount: 20_500_000n } as Stored]
+    expect(await fileOf()).toEqual(['2025-12-21 14:32:00,0.5,USDB,,,,,,,cost,kept ethereum,aa11'])
+  })
 })

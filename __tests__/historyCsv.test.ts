@@ -7,6 +7,9 @@ const MARKERS = {
   quotedOutgoing: 'outgoing as quoted',
   unknownOutgoing: 'outgoing unknown',
   conversionInPayment: 'conversion within',
+  refundOfSend: (chain: string) => `refund of a send to ${chain}`,
+  refundedSend: (chain: string) => `send to ${chain} refunded`,
+  notReturned: (chain: string) => `not returned from a send to ${chain}`,
 }
 const HEADER =
   'Date,Sent Amount,Sent Currency,Received Amount,Received Currency,Fee Amount,Fee Currency,Net Worth Amount,Net Worth Currency,Tag,Description,TxHash'
@@ -647,5 +650,268 @@ describe('text fields', () => {
   test('TxHash is the txid, else the payment hash, else the transfer', () => {
     expect(field(rows([{ ...base, paymentHash: 'ph', transferRef: 'tr' }])[0], 'TxHash')).toBe('ph')
     expect(field(rows([{ ...base, transferRef: 'tr' }])[0], 'TxHash')).toBe('tr')
+  })
+})
+
+// A send to another network the provider refunded, and its refund, as the export read links them. The send
+// is failed and names its refund, and the refund is a plain receive that names the send.
+describe('a refunded send to another network and its refund', () => {
+  const BACK = AT + 3_600
+  const found = { txHash: 'refund-hash', found: { paymentId: 'refund', walletId: 'w' } }
+  const refundedSend = (extra: Partial<HistoryItem> = {}): HistoryItem => ({
+    ...base,
+    id: 'send',
+    status: 'failed',
+    amountSat: 30_000,
+    feesSat: 0,
+    transferRef: 'send-transfer',
+    delivery: 'refunded',
+    crossChainSend: { chain: 'ethereum', asset: 'USDT', estimatedOut: '20', refund: found },
+    ...extra,
+  })
+  const refund = (extra: Partial<HistoryItem> = {}): HistoryItem => ({
+    ...base,
+    id: 'refund',
+    direction: 'received',
+    amountSat: 30_000,
+    feesSat: 0,
+    timestamp: BACK,
+    transferRef: 'refund-transfer',
+    refundOf: { send: { paymentId: 'send', walletId: 'w' }, chain: 'ethereum' },
+    ...extra,
+  })
+  const usdbSend = (units: string, fee?: string) =>
+    refundedSend({ amountSat: 0, asset: usdb(units, fee === undefined ? {} : { fee }) })
+  const usdbRefund = (units: string) => refund({ amountSat: 0, asset: usdb(units) })
+
+  // What the pair moved, as transfers apart from the file.
+  const pairMoved = (send: Transfer, back: Transfer) => moved([send, back])
+
+  describe('in one asset, set against all the send took out (I1, I2)', () => {
+    test.each([
+      ['bitcoin', refundedSend(), refund(), sendLeg('BTC', 30_000n), receiveLeg('BTC', 30_000n)],
+      [
+        'bitcoin with a fee',
+        refundedSend({ feesSat: 5 }),
+        refund({ amountSat: 30_005 }),
+        sendLeg('BTC', 30_000n, 5n),
+        receiveLeg('BTC', 30_005n),
+      ],
+      ['USDB', usdbSend('21000000'), usdbRefund('21000000'), sendLeg('USDB', 21_000_000n), receiveLeg('USDB', 21_000_000n)],
+      [
+        'USDB with a fee',
+        usdbSend('21000000', '0.000001'),
+        usdbRefund('21000001'),
+        sendLeg('USDB', 21_000_000n, 1n),
+        receiveLeg('USDB', 21_000_001n),
+      ],
+    ])('returned whole in %s, writes neither row', (_, send, back, out, came) => {
+      const items = [send, back]
+      expect(items.map(exportStatus)).toEqual(['complete', 'complete'])
+      expect(rows(items)).toEqual([])
+      expect(exportedRowCount(items)).toBe(0)
+      expect(koinlyBalance(historyCsv(items, MARKERS))).toEqual(new Map())
+      expect([...pairMoved(out, came).values()]).toEqual([0n])
+    })
+
+    test.each([
+      ['bitcoin, 1 sat short', refundedSend(), refund({ amountSat: 29_999 }), '0.00000001', 'BTC', sendLeg('BTC', 30_000n), receiveLeg('BTC', 29_999n)],
+      [
+        'bitcoin with a fee',
+        refundedSend({ feesSat: 7 }),
+        refund({ amountSat: 29_000 }),
+        '0.00001007',
+        'BTC',
+        sendLeg('BTC', 30_000n, 7n),
+        receiveLeg('BTC', 29_000n),
+      ],
+      [
+        'bitcoin, the amount back but not the fee',
+        refundedSend({ feesSat: 7 }),
+        refund(),
+        '0.00000007',
+        'BTC',
+        sendLeg('BTC', 30_000n, 7n),
+        receiveLeg('BTC', 30_000n),
+      ],
+      ['USDB, 1 base unit short', usdbSend('21000000'), usdbRefund('20999999'), '0.000001', 'USDB', sendLeg('USDB', 21_000_000n), receiveLeg('USDB', 20_999_999n)],
+      [
+        'USDB with a fee',
+        usdbSend('21000000', '0.5'),
+        usdbRefund('20000000'),
+        '1.5',
+        'USDB',
+        sendLeg('USDB', 21_000_000n, 500_000n),
+        receiveLeg('USDB', 20_000_000n),
+      ],
+      [
+        'USDB past 2^53 base units',
+        usdbSend('9007199254740993000'),
+        usdbRefund('9007199254740992999'),
+        '0.000001',
+        'USDB',
+        sendLeg('USDB', 9_007_199_254_740_993_000n),
+        receiveLeg('USDB', 9_007_199_254_740_992_999n),
+      ],
+    ])('short in %s, writes one cost row of what did not come back', (_, send, back, amount, currency, out, came) => {
+      const items = [send, back]
+      const written = rows(items)
+      expect(written).toHaveLength(1)
+      const [row] = written
+      expect([field(row, 'Sent Amount'), field(row, 'Sent Currency')]).toEqual([amount, currency])
+      for (const name of ['Received Amount', 'Received Currency', 'Fee Amount', 'Fee Currency'] as const) {
+        expect(field(row, name)).toBe('')
+      }
+      expect(field(row, 'Date')).toBe('2026-12-07 13:34:56')
+      expect(field(row, 'Tag')).toBe('cost')
+      expect(field(row, 'TxHash')).toBe('send-transfer')
+      expect(field(row, 'Description')).toBe('not returned from a send to ethereum')
+      expect(exportedRowCount(items)).toBe(1)
+      expect(koinlyBalance(historyCsv(items, MARKERS))).toEqual(pairMoved(out, came))
+    })
+
+    test("the cost row carries the send's note, then what it is", () => {
+      const [row] = rows([refundedSend({ note: 'Rent' }), refund({ amountSat: 29_000, note: 'back' })])
+      expect(field(row, 'Description')).toBe('Rent; not returned from a send to ethereum')
+    })
+
+    test('a send funded by a conversion keeps its step, and the pair still nets', () => {
+      const send = refundedSend({ amountSat: 1_000, feesSat: 3, conversion: dollarSend.conversion })
+      const written = rows([send, refund({ amountSat: 1_003 })])
+      expect(written).toHaveLength(1)
+      expect(field(written[0], 'Description')).toBe('conversion within')
+      expect(field(written[0], 'Tag')).toBe('')
+    })
+  })
+
+  // Only one asset on both sides, and a refund no larger than what left, nets (I5).
+  describe('across assets, or with more back than left, both rows stay', () => {
+    const unknownToken = (units: string) =>
+      refund({ amountSat: 0, asset: { assetId: 'btkn1other', ticker: 'USDB', amount: 'x', baseUnits: units, decimals: 6 } })
+
+    test.each([
+      ['a refund larger than the send', refundedSend(), refund({ amountSat: 30_001 }), ['0.00030000', 'BTC', '', ''], ['', '', '0.00030001', 'BTC']],
+      ['a bitcoin send refunded in USDB', refundedSend(), usdbRefund('21000000'), ['0.00030000', 'BTC', '', ''], ['', '', '21', 'USDB']],
+      ['a USDB send refunded in another token', usdbSend('21000000'), unknownToken('20000000'), ['21', 'USDB', '', ''], ['', '', '20', 'btkn1other']],
+    ])('%s', (_, send, back, sent, received) => {
+      const items = [send, back]
+      const [first, second] = rows(items)
+      expect(rows(items)).toHaveLength(2)
+      expect(first.slice(1, 5)).toEqual(sent)
+      expect([field(first, 'Date'), field(first, 'TxHash'), field(first, 'Description')]).toEqual([
+        '2026-12-07 12:34:56',
+        'send-transfer',
+        'send to ethereum refunded',
+      ])
+      expect(second.slice(1, 5)).toEqual(received)
+      expect([field(second, 'Date'), field(second, 'TxHash'), field(second, 'Description')]).toEqual([
+        '2026-12-07 13:34:56',
+        'refund-transfer',
+        'refund of a send to ethereum',
+      ])
+      expect([field(first, 'Tag'), field(second, 'Tag')]).toEqual(['', ''])
+      expect(exportedRowCount(items)).toBe(2)
+    })
+
+    test('a send row that nets nothing keeps its fee beside it', () => {
+      const [first] = rows([refundedSend({ feesSat: 4 }), refund({ amountSat: 30_005 })])
+      expect([field(first, 'Fee Amount'), field(first, 'Fee Currency')]).toEqual(['0.00000004', 'BTC'])
+    })
+  })
+
+  describe('with one side missing, each row as it was', () => {
+    test('a send whose refund is not in the file writes nothing of its own, as before', () => {
+      expect(exportStatus(refundedSend())).toBe('complete')
+      expect(rows([refundedSend()])).toEqual([])
+      expect(rows([refundedSend(), refund({ status: 'pending' })])).toEqual([])
+      expect(exportedRowCount([refundedSend(), refund({ status: 'pending' })])).toBe(0)
+      expect(exportStatus(refund({ status: 'pending' }))).toBe('pending')
+    })
+
+    test('a refunded send whose refund was not found stays out, as before', () => {
+      for (const refunded of [{ txHash: 'h', absent: true as const }, { txHash: 'h', waiting: true as const }, { txHash: 'h' }]) {
+        const send = refundedSend({ crossChainSend: { chain: 'ethereum', asset: 'USDT', estimatedOut: '20', refund: refunded } })
+        expect(exportStatus(send)).toBe('left')
+      }
+    })
+
+    test('a refund whose send is not in the file keeps its row and says it is a refund', () => {
+      const [row] = rows([refund({ amountSat: 29_000 })])
+      expect(row.slice(1, 5)).toEqual(['', '', '0.00029000', 'BTC'])
+      expect([field(row, 'Tag'), field(row, 'Description'), field(row, 'TxHash')]).toEqual([
+        '',
+        'refund of a send to ethereum',
+        'refund-transfer',
+      ])
+    })
+
+    test('a link on one side alone pairs nothing', () => {
+      const elsewhere = { txHash: 'h', found: { paymentId: 'another', walletId: 'w' } }
+      const send = refundedSend({ crossChainSend: { chain: 'ethereum', asset: 'USDT', estimatedOut: '20', refund: elsewhere } })
+      const written = rows([send, refund()])
+      expect(written).toHaveLength(1)
+      expect(written[0].slice(1, 5)).toEqual(['', '', '0.00030000', 'BTC'])
+      expect(field(written[0], 'Description')).toBe('refund of a send to ethereum')
+    })
+  })
+
+  // No refund reads as income, so the only tag the file writes is cost, on a row that only sends (I6).
+  test('no refund row carries a tag, and cost sits only on a row that sends', () => {
+    const files = [
+      [refundedSend(), refund({ amountSat: 29_000 })],
+      [refundedSend(), refund({ amountSat: 30_001 })],
+      [refundedSend(), usdbRefund('21000000')],
+      [refund()],
+      [usdbSend('21000000', '0.5'), usdbRefund('20000000')],
+    ]
+    const written = files.flatMap(rows)
+    expect(written.map(row => field(row, 'Tag')).sort()).toEqual(['', '', '', '', '', 'cost', 'cost'])
+    for (const row of written) {
+      if (field(row, 'Received Amount') !== '') {
+        expect(field(row, 'Tag')).toBe('')
+      }
+      if (field(row, 'Tag') !== '') {
+        expect([field(row, 'Tag'), field(row, 'Received Amount')]).toEqual(['cost', ''])
+        expect(field(row, 'Sent Amount')).not.toBe('')
+      }
+    }
+  })
+
+  // Every other row is the text it was, and the pair's rows sit at their own times (I3).
+  test('a file mixing a pair with other rows changes only the pair', () => {
+    const others: HistoryItem[] = [
+      { ...base, id: 'early', timestamp: AT - 60, txId: 'tx0', note: 'Coffee' },
+      { ...dollarSend, timestamp: AT + 60 },
+      { ...stableReceive, timestamp: BACK + 60 },
+      { ...base, id: 'late', direction: 'received', timestamp: BACK + 120, paymentHash: 'ph-late' },
+    ]
+    const before = historyCsv(others, MARKERS).split('\r\n')
+    const whole = historyCsv([...others, refundedSend(), refund()], MARKERS).split('\r\n')
+    const short = historyCsv([...others, refundedSend(), refund({ amountSat: 29_000 })], MARKERS).split('\r\n')
+    expect(whole).toEqual(before)
+    const cost = short.findIndex(line => line.includes(',cost,'))
+    expect(short.filter((_, i) => i !== cost)).toEqual(before)
+    expect(short[cost - 1]).toBe(before[cost - 1])
+    expect(short[cost - 1].startsWith('2026-12-07 12:35:56')).toBe(true)
+    expect(short[cost].startsWith('2026-12-07 13:34:56')).toBe(true)
+    expect(short[cost + 1].startsWith('2026-12-07 13:35:56')).toBe(true)
+  })
+
+  // The sheet counts and shares only the completed items, so the pair has to form among them (I4).
+  test('the completed items alone write the same file and count', () => {
+    const items = [
+      base,
+      refundedSend(),
+      refund({ amountSat: 29_000 }),
+      refundedSend({ id: 'send-2', crossChainSend: { chain: 'base', asset: 'USDC', estimatedOut: '1', refund: { txHash: 'x', found: { paymentId: 'refund-2', walletId: 'w' } } } }),
+      refund({ id: 'refund-2', refundOf: { send: { paymentId: 'send-2', walletId: 'w' }, chain: 'base' } }),
+      refund({ id: 'orphan', refundOf: { send: { paymentId: 'gone', walletId: 'w' }, chain: 'base' } }),
+      refundedSend({ id: 'send-3', crossChainSend: { chain: 'base', asset: 'USDC', estimatedOut: '1', refund: { txHash: 'y', found: { paymentId: 'refund-3', walletId: 'w' } } } }),
+      refund({ id: 'refund-3', status: 'pending', refundOf: { send: { paymentId: 'send-3', walletId: 'w' }, chain: 'base' } }),
+    ]
+    const complete = items.filter(item => exportStatus(item) === 'complete')
+    expect(historyCsv(complete, MARKERS)).toBe(historyCsv(items, MARKERS))
+    expect(exportedRowCount(complete)).toBe(rows(items).length)
+    expect(exportedRowCount(items)).toBe(3)
   })
 })

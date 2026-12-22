@@ -185,7 +185,8 @@ empty answer before the first sync draws a skeleton in that row, and one on a st
 the screen reads again on the sync through `useSyncRefresh`. A Refunded send with no hash stays so.
 Any read that fails, or answers after the wallet changed, leaves the rows as they read without it. An index
 slower than 1.5 s leaves the rows as they read and tells the open lists when it lands. The export holds every
-payment, so it links both from what it read, with no read of its own. Boltz sends are left out, since nothing
+payment, so it links both from what it read, with no read of its own, and the file states the two together
+([history-export.md](history-export.md)). Boltz sends are left out, since nothing
 they report names the transfer that returns.
 
 Lightning, deposits, HTLC, cross-chain and a transfer whose invoice carries a memo or an amount announce at

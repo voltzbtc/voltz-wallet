@@ -312,6 +312,9 @@
       "quotedOutgoing": "Jumlah terkirim sesuai kuotasi",
       "unknownOutgoing": "Jumlah terkirim tidak diketahui",
       "conversionInPayment": "Konversi dalam pembayaran ini",
+      "refundOfSend": "Pengembalian pengiriman ke {{chain}}",
+      "refundedSend": "Pengiriman ke {{chain}}, dikembalikan",
+      "notReturned": "Bagian yang tidak dikembalikan dari pengiriman ke {{chain}}",
       "shareFailed": "File tidak dapat dibagikan. Coba lagi."
     },
     "refundFromSend": "Dari pengiriman ke {{chain}}"

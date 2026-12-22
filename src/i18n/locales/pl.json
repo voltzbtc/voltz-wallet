@@ -318,6 +318,9 @@
       "quotedOutgoing": "Wysłana kwota według wyceny",
       "unknownOutgoing": "Wysłana kwota nieznana",
       "conversionInPayment": "Przeliczenie w ramach tej płatności",
+      "refundOfSend": "Zwrot wysyłki do {{chain}}",
+      "refundedSend": "Wysyłka do {{chain}}, zwrócona",
+      "notReturned": "Niezwrócona część wysyłki do {{chain}}",
       "shareFailed": "Nie udało się udostępnić pliku. Spróbuj ponownie."
     },
     "refundFromSend": "Z wysyłki do sieci {{chain}}"

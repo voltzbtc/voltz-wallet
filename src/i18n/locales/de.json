@@ -314,6 +314,9 @@
       "quotedOutgoing": "Gesendeter Betrag laut Angebot",
       "unknownOutgoing": "Gesendeter Betrag unbekannt",
       "conversionInPayment": "Umwandlung innerhalb dieser Zahlung",
+      "refundOfSend": "Rückerstattung einer Sendung an {{chain}}",
+      "refundedSend": "Sendung an {{chain}}, zurückerstattet",
+      "notReturned": "Nicht zurückerstatteter Teil einer Sendung an {{chain}}",
       "shareFailed": "Die Datei konnte nicht geteilt werden. Versuch es noch einmal."
     },
     "refundFromSend": "Aus einer Sendung nach {{chain}}"

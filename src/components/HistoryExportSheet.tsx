@@ -13,6 +13,7 @@ import { useSyncRefresh } from '../hooks/useSyncRefresh'
 import { exportedRowCount, exportStatus, historyCsv, historyCsvName } from '../wallet/historyCsv'
 import type { HistoryItem } from '../wallet/payment'
 import { shareCsvFile } from '../wallet/addressCard'
+import { chainDisplayName } from '../wallet/crossChain'
 import { sparkReadHistoryForExport } from '../wallet/spark'
 import { getActiveWalletId, loadRegistry } from '../wallet/walletRegistry'
 import { loadWalletMeta } from '../wallet/walletMeta'
@@ -118,6 +119,9 @@ export function HistoryExportSheet({ visible, onClose }: Props): React.JSX.Eleme
         quotedOutgoing: t('history.export.quotedOutgoing'),
         unknownOutgoing: t('history.export.unknownOutgoing'),
         conversionInPayment: t('history.export.conversionInPayment'),
+        refundOfSend: chain => t('history.export.refundOfSend', { chain: chainDisplayName(chain) }),
+        refundedSend: chain => t('history.export.refundedSend', { chain: chainDisplayName(chain) }),
+        notReturned: chain => t('history.export.notReturned', { chain: chainDisplayName(chain) }),
       })
       await shareCsvFile(text, historyCsvName(Date.now()), t('history.export.title'))
     } catch (err) {

@@ -51,6 +51,9 @@ type Stored = {
 }
 type Page = { toTimestamp?: bigint; offset?: number; limit?: number; sortAscending?: boolean; statusFilter?: unknown }
 
+const none = () => ''
+const MARKERS = { quotedOutgoing: 'q', unknownOutgoing: 'u', conversionInPayment: 'c', refundOfSend: none, refundedSend: none, notReturned: none }
+
 const T0 = 1_765_000_000
 // More than the hundred a page of the old read held, so a read that pages would show it.
 const MANY = 150
@@ -203,7 +206,7 @@ test('pending and failed rows, an SDK Completed leg among them, never reach the 
   }
   const statuses = read.items.map(exportStatus)
   expect(statuses).toEqual(['complete', 'pending', 'left', 'left', 'pending'])
-  const file = historyCsv(read.items, { quotedOutgoing: 'q', unknownOutgoing: 'u', conversionInPayment: 'c' })
+  const file = historyCsv(read.items, MARKERS)
   expect(file.split('\r\n').filter(Boolean)).toHaveLength(2)
 })
 
@@ -227,7 +230,7 @@ test('a send funded by a conversion and a receive stable balance converted each 
   if (read.state !== 'read') {
     throw new Error(read.state)
   }
-  const file = historyCsv(read.items, { quotedOutgoing: 'q', unknownOutgoing: 'u', conversionInPayment: 'c' })
+  const file = historyCsv(read.items, MARKERS)
   const amounts = file
     .split('\r\n')
     .slice(1, -1)
