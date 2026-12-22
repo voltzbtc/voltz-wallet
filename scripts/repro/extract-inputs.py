@@ -7,7 +7,10 @@ A release build compiles both into the APK, so whoever holds the APK holds them:
   - .env, which react-native-dotenv inlines into the JavaScript bundle. The bundle is Hermes
     bytecode, and hbc-strings.py reads its string table. The Breez API key is the one entry that is
     a base64 DER structure; the LNURL domain is the domain of the app's lightning addresses and is
-    only checked to be an entry of the table.
+    only checked to be an entry of the table. SPARK_READER_PUBKEY, the reader key of the notice for
+    Spark payments, is the one entry that is a compressed public key in lower-case hex, and is
+    written only when the bundle holds one, since a release from before the notice was built without
+    it and an unset key compiles differently from a set one.
   - android/app/google-services.json, which the google-services Gradle plugin turns into string
     resources. aapt2 reads them back from resources.arsc, and the file is rebuilt with the fields
     the plugin reads, in the layout of android/app/google-services.example.json.
@@ -31,6 +34,9 @@ import zipfile
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
 BASE64_DER = re.compile(r'^MI[A-Za-z0-9+/]{60,}={0,2}$')
+# The shape the release workflow lets into .env, matched whole, since $ also matches before a final
+# newline.
+READER_KEY = re.compile(r'0[23][0-9a-f]{64}')
 FIREBASE = ('gcm_defaultSenderId', 'google_api_key', 'google_app_id', 'google_crash_reporting_api_key',
             'google_storage_bucket', 'project_id', 'default_web_client_id', 'firebase_database_url',
             'ga_trackingId')
@@ -58,7 +64,15 @@ def env_values(apk, key_name, domain):
         raise SystemExit(f'expected one base64 DER string in the bundle, found {len(keys)}')
     if domain not in table:
         raise SystemExit('the LNURL domain is not an entry of the bundle\'s string table')
-    return {key_name: keys[0], 'BREEZ_LNURL_DOMAIN': domain}
+    env = {key_name: keys[0], 'BREEZ_LNURL_DOMAIN': domain}
+    # The release bundles before the notice hold no entry of this shape (0 of 90121 in 1.0.13), so a
+    # second one is something other than the reader, and no rule here could tell which is which.
+    readers = [s for s in table if READER_KEY.fullmatch(s)]
+    if len(readers) > 1:
+        raise SystemExit(f'expected at most one compressed public key in the bundle, found {len(readers)}')
+    if readers:
+        env['SPARK_READER_PUBKEY'] = readers[0]
+    return env
 
 
 def firebase_values(apk, aapt2):
