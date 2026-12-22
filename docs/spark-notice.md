@@ -15,6 +15,15 @@ builds that carry the reader.
   gateway that lies cannot name a reader of its own. Keys Voltz used before go in
   `RETIRED_SPARK_READERS`, which is empty; a wallet that names one is moved to the current key on
   its next connect.
+- **In a release.** The key must equal the gateway's and the watcher's, or every turn-on answers
+  409 `reader`. An Android release takes it from the variable `SPARK_READER_PUBKEY` of the `release`
+  environment, a variable rather than a secret since the key is public and has to be read back to be
+  compared. `release-android.yml` appends it to the `.env` it writes from `RELEASE_DOTENV`, and fails
+  before the build when the variable is unset or not a compressed public key in lower-case hex, or when
+  `RELEASE_DOTENV` names the key itself, so the key has one source. An iPhone release is built from a
+  `.env` holding the line, and its archive step refuses one that lacks it, holds it twice or out of
+  shape, and an archived bundle that does not carry it. The reproducible build takes the key back out of
+  the published APK ([reproducible-build](reproducible-build.md)).
 - **One write.** `sparkSetVoltzReader` in `spark.ts` is the only call that passes a defined
   `sparkMasterIdentityPublicKey`. It reads first and writes only over no reader or a retired Voltz
   key, and removes only a Voltz key. A reader someone else named before the read is never replaced or
