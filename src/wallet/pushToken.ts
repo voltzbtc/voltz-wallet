@@ -514,8 +514,9 @@ async function registerForDecoyOn(platform: 'android' | 'ios', domain: string): 
   }
   const token = await withinStep(startMessaging(platform), 'the push token').catch(() => null)
   if (!token) {
-    // A missing token cannot be told from a phone offline or one that never gets a token. Only the mark's
-    // absence proves no wallet of this phone counts at the gateway; a read the Keychain refuses proves nothing.
+    // A missing token cannot be told from a phone offline or one that never gets a token. Only the
+    // mark's absence proves no wallet of this phone counts at the gateway; a read the Keychain refuses
+    // proves nothing.
     if (await v6MarkStands().catch(() => true)) {
       throw new DecoyNeedsNotificationService()
     }

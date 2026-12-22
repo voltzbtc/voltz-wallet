@@ -236,9 +236,10 @@ export function receivedTemplates(
 }
 
 // The wording of every notice, then the secret the provider signs this wallet's payment events with.
-// Each field before the payment notices keeps the line the gateway's older statements give it. The secret is inside the signature because whoever could swap it for one of
-// their own could sign payment notices for this wallet, and the wording is for the same reason as
-// before: a token holder must not choose what a lock screen says about money.
+// Each field before the payment notices keeps the line the gateway's older statements give it. The
+// secret is inside the signature because whoever could swap it for one of their own could sign payment
+// notices for this wallet, and the wording is there so that a token holder cannot choose what a lock
+// screen says about money.
 export function registerDeviceMessageV5(
   domain: string,
   pubkey: string,
@@ -491,8 +492,9 @@ export async function registerPushDevice(deps: PushDeps): Promise<DeviceRegistra
     throw new Error('device registration answered without a webhook id')
   }
   // A gateway that does not say `applied` (an image from before it) proves nothing, so the
-  // registration counts as one that lost. A v6 that lost keeps no epoch beside the id, since the gateway
-  // moves a wallet's row only into the phone's current epoch, and a lost v6 does not prove that is its own.
+  // registration counts as one that lost. A v6 that lost keeps no epoch beside the id, since the
+  // gateway moves a wallet's row only into the phone's current epoch, and a lost v6 does not prove that
+  // is its own.
   await webhook.save(answer.webhookId, answer.applied ? every?.epoch : undefined)
   return answer.applied ? 'applied' : 'lost'
 }

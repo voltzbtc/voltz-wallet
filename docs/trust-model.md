@@ -451,7 +451,11 @@ knew, is flagged out the same way (`src/wallet/onchainAddresses.ts`), and so is 
 folder, with the random epoch a v6 push registration carries (`src/wallet/pushEpoch.ts`). The seeds, the passphrases, the
 PIN, and the mark and security wait that hold the words once biometric unlock has been on
 (`docs/app-lock.md`) are in the Keychain, stored `WHEN_UNLOCKED_THIS_DEVICE_ONLY`, which Apple says
-does not move to another device.
+does not move to another device. So is the install's v6 push mark, `com.voltz.wallet.pushv6`
+(`src/wallet/pushEpoch.ts`), which says only that a registration of this phone was once a v6 and holds
+no key, wallet or token. Nothing in the app deletes it, Forgot PIN included, so on iOS it outlives an
+uninstall as Keychain items do, and it stays in the phone's own encrypted backup, which gives it back
+only to that phone.
 
 Every other file the app keeps in Documents still crosses, and none holds a key that can sign or
 spend. They are the following, grouped by what they hold.
