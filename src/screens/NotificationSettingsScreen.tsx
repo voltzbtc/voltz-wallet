@@ -13,6 +13,8 @@ import { SparkNoticeSheet } from '../components/SparkNoticeSheet'
 import { connectActiveSpark } from '../wallet/spark'
 import { walletSigner, type WalletSigner } from '../wallet/identitySigner'
 import { loadRegistry } from '../wallet/walletRegistry'
+import { hasDecoyPin } from '../wallet/pin'
+import { inDecoy } from '../wallet/session'
 import { loadWalletMeta } from '../wallet/walletMeta'
 import { resolveWalletDisplay } from '../wallet/walletIdentity'
 import { ensurePushRegistered, pushPromptDue, requestNotificationPermission } from '../wallet/pushToken'
@@ -85,6 +87,21 @@ export function NotificationSettingsScreen(): React.JSX.Element {
   const [systemOff, setSystemOff] = useState(false)
   const [asking, setAsking] = useState(false)
   const [notChanged, setNotChanged] = useState(false)
+  // Beside a decoy PIN the phone notifies only the open wallet, which the sheet says in the full session
+  // alone. A read that fails counts as a decoy, as every registration counts it (pushToken.ts).
+  const [decoyFact, setDecoyFact] = useState(false)
+  useEffect(() => {
+    if (inDecoy()) {
+      return
+    }
+    let live = true
+    hasDecoyPin()
+      .catch(() => true)
+      .then(found => live && setDecoyFact(found))
+    return () => {
+      live = false
+    }
+  }, [])
   // The number of the last read or change started, the only one whose answer lands.
   const latest = useRef(0)
 
@@ -240,7 +257,7 @@ export function NotificationSettingsScreen(): React.JSX.Element {
           <ErrorBox message={notChanged ? t('notifications.sparkNotChanged') : null} />
         </View>
       )}
-      <SparkNoticeSheet visible={asking} onTurnOn={turnOn} onClose={() => setAsking(false)} />
+      <SparkNoticeSheet visible={asking} decoyFact={decoyFact} onTurnOn={turnOn} onClose={() => setAsking(false)} />
     </Screen>
   )
 }

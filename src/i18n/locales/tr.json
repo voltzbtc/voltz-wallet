@@ -437,7 +437,7 @@
     "sparkFactReader": "Okuyucu yalnızca bakar. Para göndermez, almaz ve paranı hareket ettirmez.",
     "sparkFactApp": "Uygulamayı silmek bunu kapatmaz. Buradan kapat ya da cüzdanı Voltz'ta geri yükleyip kapat.",
     "sparkFactEvery": "Bu cüzdan için her telefonda geçerlidir.",
-    "sparkFactOpenWallet": "Bu telefonda birden fazla cüzdan varsa bildirimi yalnızca açık olan alır.",
+    "sparkFactOpenWallet": "Sahte PIN açıkken bildirimi yalnızca açık olan cüzdan alır.",
     "sparkTurnOn": "Aç",
     "sparkNotNow": "Şimdi değil"
   },

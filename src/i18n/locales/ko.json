@@ -433,7 +433,7 @@
     "sparkFactReader": "리더는 보기만 합니다. 돈을 보내거나 받거나 옮기지 않습니다.",
     "sparkFactApp": "앱을 삭제해도 꺼지지 않습니다. 여기서 끄거나, Voltz에서 지갑을 복구한 뒤 끄세요.",
     "sparkFactEvery": "모든 휴대폰의 이 지갑에 적용됩니다.",
-    "sparkFactOpenWallet": "이 휴대폰에 지갑이 여러 개 있으면 열려 있는 지갑만 알림을 받습니다.",
+    "sparkFactOpenWallet": "미끼 PIN이 켜져 있으면 열려 있는 지갑만 알림을 받습니다.",
     "sparkTurnOn": "알림 켜기",
     "sparkNotNow": "나중에"
   },

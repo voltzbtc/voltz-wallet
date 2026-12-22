@@ -17,6 +17,8 @@ import {
 } from '../src/wallet/sparkWatch'
 import { ensurePushRegistered, pushPromptDue, requestNotificationPermission } from '../src/wallet/pushToken'
 import { loadRegistry } from '../src/wallet/walletRegistry'
+import { hasDecoyPin } from '../src/wallet/pin'
+import { setSession } from '../src/wallet/session'
 
 // The row under Notifications for the connected wallet, state by state, over the module that answers it.
 jest.mock('../src/wallet/sparkWatch', () => ({
@@ -32,6 +34,10 @@ jest.mock('../src/wallet/identitySigner', () => ({
 }))
 jest.mock('../src/wallet/walletRegistry', () => ({
   loadRegistry: jest.fn(async () => ({ wallets: [{ id: 'primary', fingerprint: 'f1' }], activeId: 'primary' })),
+}))
+jest.mock('../src/wallet/pin', () => ({
+  ...jest.requireActual('../src/wallet/pin'),
+  hasDecoyPin: jest.fn(async () => false),
 }))
 jest.mock('../src/wallet/walletMeta', () => ({ loadWalletMeta: jest.fn(async () => ({ name: 'Daily' })) }))
 jest.mock('../src/wallet/pushToken', () => ({
@@ -130,7 +136,6 @@ test('with notifications refused, off still opens the sheet, and on can still be
   await ReactTestRenderer.act(async () => toggle(tree)[0].props.onValueChange(true))
   expect(sheet(tree).props.visible).toBe(true)
   expect(texts(tree)).toContain(i18n.t('notifications.sparkFactEvery'))
-  expect(texts(tree)).toContain(i18n.t('notifications.sparkFactOpenWallet'))
   expect(on).not.toHaveBeenCalled()
 
   read.mockResolvedValue('on')
@@ -162,15 +167,11 @@ describe('turning it on', () => {
     const tree = await render()
     await ReactTestRenderer.act(async () => toggle(tree)[0].props.onValueChange(true))
     const words = texts(tree)
-    for (const key of ['sparkSheetTitle', 'sparkSheetBody', 'sparkFactReader', 'sparkFactApp', 'sparkFactEvery', 'sparkFactOpenWallet']) {
+    for (const key of ['sparkSheetTitle', 'sparkSheetBody', 'sparkFactReader', 'sparkFactApp', 'sparkFactEvery']) {
       expect(words).toContain(i18n.t(`notifications.${key}`))
     }
-    // Only the open wallet gets the notice on a phone with several, and the sheet says so right after
-    // the fact it qualifies. A string sits on several nested nodes, so the order is read deduplicated.
-    const order = [...new Set(words)]
-    expect(order.indexOf(i18n.t('notifications.sparkFactOpenWallet'))).toBe(
-      order.indexOf(i18n.t('notifications.sparkFactEvery')) + 1,
-    )
+    // With no decoy PIN the phone notifies every wallet, so the decoy fact is not said.
+    expect(words).not.toContain(i18n.t('notifications.sparkFactOpenWallet'))
     await ReactTestRenderer.act(async () => sheetButton(tree).props.onPress())
     expect(on).toHaveBeenCalledTimes(1)
     expect(ensurePushRegistered).toHaveBeenCalledWith(false)
@@ -413,5 +414,42 @@ describe('turning it off', () => {
     await ReactTestRenderer.act(async () => toggle(tree)[0].props.onValueChange(false))
     expect(texts(tree)).toContain(i18n.t('notifications.sparkUnread'))
     expect(texts(tree)).not.toContain(i18n.t('notifications.sparkOff'))
+  })
+})
+
+// Beside a decoy PIN the phone notifies only the open wallet, and the sheet says so in the full session
+// alone, since the decoy session has to look like a phone with one wallet and no decoy.
+describe('the decoy fact', () => {
+  const decoy = jest.mocked(hasDecoyPin)
+  const sheetWords = async (): Promise<string[]> => {
+    const tree = await render()
+    await ReactTestRenderer.act(async () => toggle(tree)[0].props.onValueChange(true))
+    expect(sheet(tree).props.visible).toBe(true)
+    return [...new Set(texts(tree))]
+  }
+
+  afterEach(() => {
+    decoy.mockResolvedValue(false)
+    setSession({ kind: 'full' })
+  })
+
+  test('shows in the full session beside a decoy PIN, right after the fact it qualifies', async () => {
+    decoy.mockResolvedValue(true)
+    const order = await sheetWords()
+    expect(order.indexOf(i18n.t('notifications.sparkFactOpenWallet'))).toBe(
+      order.indexOf(i18n.t('notifications.sparkFactEvery')) + 1,
+    )
+  })
+
+  test('shows in the full session when whether a decoy PIN exists cannot be read', async () => {
+    decoy.mockRejectedValue(new Error('keychain'))
+    expect(await sheetWords()).toContain(i18n.t('notifications.sparkFactOpenWallet'))
+  })
+
+  test('never shows in the decoy session, and the decoy PIN is not even read there', async () => {
+    decoy.mockResolvedValue(true)
+    setSession({ kind: 'decoy', wallet: 'primary' })
+    expect(await sheetWords()).not.toContain(i18n.t('notifications.sparkFactOpenWallet'))
+    expect(decoy).not.toHaveBeenCalled()
   })
 })

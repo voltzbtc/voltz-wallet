@@ -17,6 +17,9 @@ import { clearDeletionMark, writeDeletionMark } from '../src/wallet/deletionMark
 import { loadWebhookState } from '../src/wallet/webhookSecret'
 import * as Keychain from 'react-native-keychain'
 import { setSession } from '../src/wallet/session'
+import i18n from '../src/i18n'
+import { LANGUAGES } from '../src/i18n/languages'
+import { sparkWatchTemplates } from '../src/wallet/sparkWatch'
 
 jest.mock('../src/config', () => ({
   getBreezLnurlDomain: jest.fn(() => 'lnurl.usevoltz.app'),
@@ -145,6 +148,40 @@ describe('the wording beside a decoy PIN', () => {
     expect(bodies.map(body => body.epoch !== undefined)).toEqual([true, false])
     expect(bodies[1].bodyTemplate).toBe('You received a payment')
     expect(bodies[1].sparkTitles).toBeUndefined()
+  })
+})
+
+// The Spark parts a v6 carries word every wallet's arrival on this phone, so they are the watch's full
+// set, which keeps the gateway's rules in every locale (docs/spark-notice.md I13, held for that set in
+// __tests__/sparkWatch.test.ts). A plain set never rides a v6, and a v5 carries none.
+describe('the Spark parts of the device registration (I13)', () => {
+  const render = (key: string, lng: string): string => i18n.t(key, { lng })
+  const sent = () => fetchMock.mock.calls.map(call => JSON.parse((call[1] as { body: string }).body))
+  const start = i18n.language
+
+  afterEach(async () => {
+    await i18n.changeLanguage(start)
+  })
+
+  test('in every locale a v6 sends the full set the watch sends', async () => {
+    jest.mocked(hasPermission).mockResolvedValue(AuthorizationStatus.AUTHORIZED)
+    for (const { code } of LANGUAGES) {
+      await i18n.changeLanguage(code)
+      fetchMock.mockClear()
+      expect(await ensurePushRegistered(false)).toBe(true)
+      const full = sparkWatchTemplates(code, render, false)!
+      const [body] = sent()
+      expect([code, body.sparkTitles, body.sparkBodies]).toEqual([code, full.titles, full.bodies])
+      expect([code, body.sparkBodies]).not.toEqual([code, sparkWatchTemplates(code, render, true)!.bodies])
+    }
+  })
+
+  test('beside a decoy PIN the v5 carries no Spark part', async () => {
+    jest.mocked(hasPermission).mockResolvedValue(AuthorizationStatus.AUTHORIZED)
+    keychain.set('com.voltz.wallet.pin.decoy', '246810')
+    expect(await ensurePushRegistered(false)).toBe(true)
+    const [body] = sent()
+    expect([body.sparkTitles, body.sparkBodies, body.epoch]).toEqual([undefined, undefined, undefined])
   })
 })
 

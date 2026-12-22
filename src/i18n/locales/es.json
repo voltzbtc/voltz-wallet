@@ -441,7 +441,7 @@
     "sparkFactReader": "El lector solo mira. No envía, no recibe ni mueve tu dinero.",
     "sparkFactApp": "Borrar la app no lo desactiva. Desactívalo aquí, o restaura la cartera en Voltz y desactívalo.",
     "sparkFactEvery": "Vale para esta cartera en todos los teléfonos.",
-    "sparkFactOpenWallet": "Con más de una cartera en este teléfono, solo la que esté abierta recibe el aviso.",
+    "sparkFactOpenWallet": "Con el PIN señuelo activado, solo la cartera abierta recibe el aviso.",
     "sparkTurnOn": "Activar aviso",
     "sparkNotNow": "Ahora no"
   },

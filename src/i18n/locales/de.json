@@ -437,7 +437,7 @@
     "sparkFactReader": "Der Leser kann nur lesen. Er sendet nichts, empfängt nichts und bewegt kein Geld.",
     "sparkFactApp": "Die App zu löschen schaltet das nicht aus. Schalte es hier aus, oder stelle die Wallet in Voltz wieder her und schalte es dort aus.",
     "sparkFactEvery": "Gilt für diese Wallet auf jedem Telefon.",
-    "sparkFactOpenWallet": "Mit mehr als einer Wallet auf diesem Telefon bekommt nur die geöffnete die Benachrichtigung.",
+    "sparkFactOpenWallet": "Mit eingeschalteter Tarn-PIN bekommt nur die geöffnete Wallet die Benachrichtigung.",
     "sparkTurnOn": "Einschalten",
     "sparkNotNow": "Nicht jetzt"
   },

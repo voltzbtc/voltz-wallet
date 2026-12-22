@@ -433,7 +433,7 @@
     "sparkFactReader": "Pembaca hanya melihat. Ia tidak mengirim, tidak menerima, dan tidak memindahkan uang Anda.",
     "sparkFactApp": "Menghapus aplikasi tidak mematikannya. Matikan di sini, atau pulihkan dompet di Voltz lalu matikan.",
     "sparkFactEvery": "Berlaku untuk dompet ini di setiap ponsel.",
-    "sparkFactOpenWallet": "Jika ada lebih dari satu dompet di ponsel ini, hanya dompet yang terbuka yang menerima pemberitahuan.",
+    "sparkFactOpenWallet": "Saat PIN umpan aktif, hanya dompet yang terbuka yang menerima pemberitahuan.",
     "sparkTurnOn": "Nyalakan",
     "sparkNotNow": "Nanti saja"
   },
