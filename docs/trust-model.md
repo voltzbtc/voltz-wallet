@@ -436,7 +436,8 @@ address in the clear, is flagged out of backups at every connect (`connectInTurn
 file per wallet with the notes the person wrote on payments, is flagged out of backups before every
 write (`src/wallet/paymentNotes.ts`), and nothing gives it back. The `onchain-addresses` folder, one
 file per wallet with the on-chain addresses this device handed out and the outputs of the deposits it
-knew, is flagged out the same way (`src/wallet/onchainAddresses.ts`). The seeds, the passphrases, the
+knew, is flagged out the same way (`src/wallet/onchainAddresses.ts`), and so is the `push-epoch`
+folder, with the random epoch a v6 push registration carries (`src/wallet/pushEpoch.ts`). The seeds, the passphrases, the
 PIN, and the mark and security wait that hold the words once biometric unlock has been on
 (`docs/app-lock.md`) are in the Keychain, stored `WHEN_UNLOCKED_THIS_DEVICE_ONLY`, which Apple says
 does not move to another device.
@@ -462,8 +463,7 @@ spend. They are the following, grouped by what they hold.
 - **Purchases.** `purchases.json` and the older `purchase-<kind>.json` (the proof of a name or domain
   bought in sats, with its reference and amount), `purchase-asked.json` (when each wallet last asked
   what it is owed) and `store-orders.json` (orders opened with the App Store or Google Play).
-- **Notices and deletion.** `push-registration.json` (the push token, the wallet's identity key, the
-  domain and the wording last registered), `notification-asked.json`, and `deletion.json`,
+- **Notices and deletion.** `notification-asked.json`, and `deletion.json`,
   `deletion-read.json` and `deletion-check.json` (the marks of wallets whose data was deleted at
   Voltz, and when their status was read).
 - **Preferences.** `settings.json` (currency, language, explorer, the dollar wallet and similar

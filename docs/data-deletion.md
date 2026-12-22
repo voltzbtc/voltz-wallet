@@ -195,9 +195,8 @@ next pass through the remove flow removes it on the focus read. The cases are in
 
 ## The local cleanup
 
-`dropLocalRecords` runs only after `done` and is keyed by the wallet id, or by its key for the push
-registration the device shares between wallets: the address memory, `push-registration.json` when it
-is this key's, the payment webhook's secret and id in the Keychain (`webhookSecret.ts`, moved into the
+`dropLocalRecords` runs only after `done` and is keyed by the wallet id: the address memory, the
+payment webhook's secret and id in the Keychain (`webhookSecret.ts`, moved into the
 removal marker first, which stays until the provider confirms, with the secret's forget queued), this
 wallet's orders and checks in
 `store-orders.json`, its entries in

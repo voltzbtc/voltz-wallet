@@ -70,6 +70,9 @@ src/
                         the secret kept in the Keychain per wallet, the removal marker kept per key
                         until the provider confirms, and the pass each connect runs
     deviceForget.ts     the one sender of the forgets the gateway is still owed
+    pushTurn.ts         the registration turn: one registration at a time, each slow step bounded at
+                        30 s, and the last signed second every signature goes past
+    pushEpoch.ts        the install's epoch file and v6 mark, their one reader and writer
     sparkWatch.ts       the Spark notice: the gateway's watch and forget, the turn-off marker and the
                         forget queue in the Keychain, and the Receive card's record; spark.ts names the reader
     ageSignal.ts        the stores' age signal, asked once per launch, kept in memory as a verdict
