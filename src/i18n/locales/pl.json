@@ -445,6 +445,7 @@
     "sparkFactReader": "Czytnik tylko patrzy. Nie wysyła, nie odbiera i nie rusza twoich pieniędzy.",
     "sparkFactApp": "Usunięcie aplikacji tego nie wyłącza. Wyłącz to tutaj albo przywróć portfel w Voltz i wyłącz.",
     "sparkFactEvery": "Dotyczy tego portfela na każdym telefonie.",
+    "sparkFactOpenWallet": "Gdy na tym telefonie jest więcej niż jeden portfel, powiadomienie dostaje tylko otwarty.",
     "sparkTurnOn": "Włącz",
     "sparkNotNow": "Nie teraz"
   },

@@ -433,6 +433,7 @@
     "sparkFactReader": "查看者只能看。它不会发送、接收或移动你的钱。",
     "sparkFactApp": "删除应用不会关闭它。请在这里关闭，或在 Voltz 中恢复钱包后关闭。",
     "sparkFactEvery": "适用于所有手机上的这个钱包。",
+    "sparkFactOpenWallet": "这部手机上有多个钱包时，只有打开的钱包会收到通知。",
     "sparkTurnOn": "开启通知",
     "sparkNotNow": "暂不"
   },

@@ -81,7 +81,8 @@ wallet whose data it erases.
   says what the operators answered: on, off, turning off (until the next open, or until an exit ends),
   another reader, unread, or a turn-on an exit refused. A read or a change in flight shows skeletons.
   Turning on opens a sheet that says the reader sees the wallet, can only look, does not end with the
-  app and holds on every phone; only its button turns it on. From off the switch always opens the
+  app, holds on every phone, and that with several wallets on the phone only the open one gets the
+  notice; only its button turns it on. From off the switch always opens the
   sheet, whatever the system says, and its button names the reader only while the system shows this
   app's notifications. When they are off and the system would still show its dialog (`pushPromptDue`),
   the button asks through it and turns the notice on only on a yes. When the system will not ask, or
@@ -97,6 +98,12 @@ wallet whose data it erases.
   record of wallets shown is `spark-notice-card.json` in the app's documents. A turn-on that lands,
   or any turn-off, from the row under Notifications enters the wallet there too, since the person
   already knows the notice; a turn-on that did not land leaves the card due.
+- **Several wallets on one phone.** Only the wallet that is open gets the notice, as with the
+  Lightning notices. The gateway holds one wallet per device token (`docs/push-notifications.md`),
+  and each connect registers the phone again for the wallet it opened, so a wallet that is not open
+  gets no notice on that phone even when its notice is on. The sheet says so in its last fact, worded
+  as a condition so it stays true on a phone with one wallet; it shows always, and no wallet count is
+  read for it.
 
 ## Invariants
 
