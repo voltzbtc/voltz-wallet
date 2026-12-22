@@ -72,9 +72,14 @@ hidden wallet's payment never reaches the lock screen of a phone opened with the
 
 - With notifications allowed and a push token, the open wallet registers a v5 with plain wording inside
   the registration turn, and the PIN is written in that same turn only after the gateway answered 200
-  with `applied: true`. No registration of this install runs between the answer and the write.
-- With notifications off, the save sends the forgets the app owes and writes once none is left, with no
-  registration.
+  with `applied: true`. The v5 is device only, and a phone that notifies one wallet words its Spark
+  notices from that wallet's watch row, so when the wallet's Spark notice is on the save also registers
+  its watch with plain wording after the v5, and a watch the gateway did not take writes nothing. No
+  registration of this install runs between the answers and the write.
+- With notifications off, the save retires every listed wallet, sends the forgets the app owes and
+  writes once none is left, with no registration. A wallet list that cannot be read, or any wallet's
+  retire that fails (`PushResetFailed` included), writes nothing, since such a wallet may still count at
+  the gateway with no forget queued.
 - With no push token, the save writes as before only while the install's v6 mark is absent
   (`pushEpoch.ts`), which proves no registration of this phone was ever a v6. With the mark, or a mark
   read the Keychain refuses, it writes nothing and throws `DecoyNeedsNotificationService`. Its message

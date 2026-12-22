@@ -67,7 +67,9 @@ voltz-spark-watch:v1\nforget\n{domain}\n{pubkey}\n{timestamp}
   token, a locale change and a decoy PIN reach the gateway the way the Lightning notices do. On a phone
   with no decoy PIN the device registration is a v6, which carries the same three parts for the whole
   phone, so the gateway words every watched wallet's arrival there with the phone's latest set and
-  reads this route's `titles` and `bodies` only for a phone that notifies one wallet. It runs
+  reads this route's `titles` and `bodies` only for a phone that notifies one wallet. A decoy PIN
+  turned on or moved registers the open wallet's watch with the plain twins inside its save, right after
+  the save's device v5 and before the PIN is written (`docs/decoy-pin.md`). It runs
   only for a wallet whose read shows the Voltz reader. A wallet naming none or another reader is never
   registered. It is sent on every call, never skipped as unchanged: the gateway drops this phone's row
   on paths the app never hears of (a turn-off on another phone, the watcher's withdrawal, the cascade

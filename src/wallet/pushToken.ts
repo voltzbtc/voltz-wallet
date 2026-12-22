@@ -376,13 +376,25 @@ function webhookOf(signer: { walletId: string; pubkey: string }, secret: string)
 
 // Notifications are off for the device, not for one wallet, so every wallet listed here stops being
 // notified. The connected one first, since its key is the one that can also take the provider's webhook
-// down now. A wallet whose state cannot be read keeps it, and the next run tries again.
-async function retireEveryWallet(walletId: string, pubkey: string): Promise<void> {
+// down now; its failure propagates. A wallet whose state cannot be read keeps it, and the next run tries
+// again. Answers false when the list could not be read or another wallet's retire failed, which a
+// connect lets go and the decoy save cannot, since such a wallet may still count at the gateway with no
+// forget owed.
+async function retireEveryWallet(walletId: string, pubkey: string): Promise<boolean> {
   await retireWebhookState(walletId, pubkey)
-  const { wallets } = await loadRegistry().catch(() => ({ wallets: [] as { id: string }[] }))
-  for (const wallet of wallets.filter(w => w.id !== walletId)) {
-    await retireWebhookState(wallet.id).catch(() => undefined)
+  let wallets: { id: string }[]
+  try {
+    ;({ wallets } = await loadRegistry())
+  } catch {
+    return false
   }
+  let whole = true
+  for (const wallet of wallets.filter(w => w.id !== walletId)) {
+    await retireWebhookState(wallet.id).catch(() => {
+      whole = false
+    })
+  }
+  return whole
 }
 
 // The last answer the system gave about notifications, read silently on every registration. Null
@@ -431,7 +443,8 @@ export class DecoyNeedsNotificationService extends Error {
 /**
  * Writes a decoy PIN turned on or moved (decoy.ts), inside the registration turn and only after this
  * phone's registration was proven to notify no hidden wallet: a v5 with plain wording that the gateway
- * answered as applied, or, with notifications off, every forget owed answered. With no push token it
+ * answered as applied, with the open wallet's watch worded plain, or, with notifications off, every
+ * wallet retired and every forget owed answered. With no push token it
  * writes only when the install never signed a v6 (pushEpoch.ts, the v6 mark). A phone with no push
  * platform, no gateway domain or an iOS build without the bridge registers nothing and writes as before.
  * No registration of this install runs between the answer and the write, so none signs a v6 it decided
@@ -487,7 +500,9 @@ async function registerForDecoyOn(platform: 'android' | 'ios', domain: string): 
   if (!allowed) {
     // The system shows nothing now, but the gateway keeps notifying until every forget lands, and turning
     // notifications back on would draw those notices before the first registration.
-    await retireEveryWallet(signer.walletId, signer.pubkey)
+    if (!(await retireEveryWallet(signer.walletId, signer.pubkey))) {
+      throw new Error('a wallet of the phone could not be retired')
+    }
     await withinStep(sendDeviceForgets(), 'the device forgets')
     if ((await loadDeviceForgets()).length > 0) {
       throw new Error('a forget is still owed')
@@ -503,9 +518,10 @@ async function registerForDecoyOn(platform: 'android' | 'ios', domain: string): 
     }
     return 'none'
   }
+  const gatewayUrl = `https://${domain}`
   const hook = await webhookStateFor(signer.walletId, signer.pubkey)
   const registered = await registerPushDevice({
-    gatewayUrl: `https://${domain}`,
+    gatewayUrl,
     domain,
     platform,
     token,
@@ -518,5 +534,9 @@ async function registerForDecoyOn(platform: 'android' | 'ios', domain: string): 
   if (registered !== 'applied') {
     throw new Error(`the v5 was ${registered === 'lost' ? 'kept behind a later registration' : 'refused'}`)
   }
+  // The v5 is device only, and a phone in the mode that notifies one wallet words that wallet's Spark
+  // notices from its watch row, so the row is worded plain too before the PIN exists. A watch the
+  // gateway did not take refuses the save.
+  await keepSparkWatch({ gatewayUrl, domain, platform, token, signer, locale: i18n.language, render, plain: true })
   return 'moved'
 }

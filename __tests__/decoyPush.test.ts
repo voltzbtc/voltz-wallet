@@ -15,7 +15,8 @@ import { __resetRegistrationTurnForTests, inRegistrationTurn } from '../src/wall
 import { __forgetV6MarkReadForTests } from '../src/wallet/pushEpoch'
 import { writeDeletionMark } from '../src/wallet/deletionMark'
 import { loadDeviceForgets, webhookStateFor } from '../src/wallet/webhookSecret'
-import { sparkConnectedIdentity, sparkSignMessage } from '../src/wallet/spark'
+import { sparkConnectedIdentity, sparkReadReader, sparkSignMessage } from '../src/wallet/spark'
+import { loadRegistry } from '../src/wallet/walletRegistry'
 
 // The decoy save (I13): turning the decoy PIN on, or moving it, writes the PIN inside the registration
 // turn only after a v5 with plain wording was answered as applied, or, with notifications off, after every
@@ -65,11 +66,13 @@ jest.mock('../src/wallet/walletRegistry', () => {
   }
 })
 
-const { getBreezLnurlDomain } = jest.requireMock('../src/config')
+const { getBreezLnurlDomain, getSparkReaderPubkey } = jest.requireMock('../src/config')
 const notifications: typeof BridgeDouble = jest.requireMock('../specs/NativeVoltzNotifications')
 
 const DEVICE_URL = 'https://usevoltz.app/api/device'
 const FORGET_URL = 'https://usevoltz.app/api/device/forget'
+const WATCH_URL = 'https://usevoltz.app/api/spark/watch'
+const EPOCH_FILE = `${RNFS.DocumentDirectoryPath}/push-epoch/epoch`
 const PIN = 'com.voltz.wallet.pin'
 const DECOY = 'com.voltz.wallet.pin.decoy'
 const MARK = 'com.voltz.wallet.pushv6'
@@ -84,6 +87,7 @@ let sent: { url: string; body: Record<string, unknown> }[] = []
 let deviceAnswer: () => Promise<Response>
 let hold: Promise<void> | null = null
 let forgetStatus = 200
+let watchStatus = 200
 
 const response = (status: number, body: unknown): Response =>
   ({ ok: status >= 200 && status < 300, status, json: async () => body } as unknown as Response)
@@ -137,6 +141,8 @@ beforeEach(() => {
   sent = []
   hold = null
   forgetStatus = 200
+  watchStatus = 200
+  getSparkReaderPubkey.mockReturnValue(null)
   deviceAnswer = applied
   global.fetch = jest.fn(async (url: string, init: RequestInit) => {
     sent.push({ url, body: JSON.parse(String(init.body ?? '{}')) })
@@ -147,7 +153,7 @@ beforeEach(() => {
     if (url === FORGET_URL) {
       return response(forgetStatus, {})
     }
-    return response(200, { watching: true })
+    return response(watchStatus, { watching: watchStatus === 200 })
   }) as unknown as typeof fetch
   heard = 0
   stopHearing = onDecoyChanged(() => (heard += 1))
@@ -238,6 +244,38 @@ describe('with notifications allowed and a token', () => {
     expect(decoyNow()).toEqual({ pin: FAKE, wallet: 'w_a' })
     expect(statements().map(statement => statement.slice(0, 13))).toEqual(['voltz-push:v5'])
     expect(heard).toBe(1)
+  })
+
+  // The v5 is device only, and the gateway words a phone's one wallet's Spark notices from its watch row,
+  // so a row left with amounts would carry them past the save.
+  describe('with the Spark notice on for the open wallet', () => {
+    beforeEach(() => {
+      getSparkReaderPubkey.mockReturnValue('03' + 'a1'.repeat(32))
+      jest.mocked(sparkReadReader).mockResolvedValue('voltz')
+    })
+
+    test('the save words the watch plain in its own turn, after the v5 and before the PIN', async () => {
+      await turnOnDecoy('w_d', REAL, FAKE)
+      expect(decoyNow()).toEqual({ pin: FAKE, wallet: 'w_d' })
+      expect(sent.map(request => request.url)).toEqual([DEVICE_URL, WATCH_URL])
+      const watch = sent[1]!.body
+      expect(watch.pubkey).toBe(PUB)
+      expect(String(watch.titles)).not.toContain('{amount}')
+      expect(String(watch.bodies)).not.toContain('{amount}')
+      const watchedAt = jest.mocked(global.fetch).mock.invocationCallOrder[1]!
+      const writes = jest.mocked(Keychain.setGenericPassword).mock
+      const writtenAt =
+        writes.invocationCallOrder[writes.calls.findIndex(call => call[2]?.service === DECOY)]!
+      expect(writtenAt).toBeGreaterThan(watchedAt)
+    })
+
+    test('a watch the gateway did not take writes no PIN and throws DecoyNeedsConnection', async () => {
+      watchStatus = 500
+      await expect(turnOnDecoy('w_d', REAL, FAKE)).rejects.toBeInstanceOf(DecoyNeedsConnection)
+      expect(store.entries.has(DECOY)).toBe(false)
+      expect(heard).toBe(0)
+      expect(sent.map(request => request.url)).toEqual([DEVICE_URL, WATCH_URL])
+    })
   })
 
   test('a registration queued while the save runs reads the new PIN and signs v5', async () => {
@@ -391,6 +429,30 @@ describe('with notifications off', () => {
     expect(store.entries.has(DECOY)).toBe(false)
     expect(sent.map(request => request.url)).toEqual([FORGET_URL])
     expect(await loadDeviceForgets()).toHaveLength(1)
+  })
+
+  // Such a wallet may still count at the gateway with no forget queued, so an empty queue proves nothing.
+  test('a wallet list that cannot be read writes no PIN', async () => {
+    jest.mocked(loadRegistry).mockRejectedValueOnce(new Error('unreadable'))
+    await expect(turnOnDecoy('w_d', REAL, FAKE)).rejects.toBeInstanceOf(DecoyNeedsConnection)
+    expect(store.entries.has(DECOY)).toBe(false)
+    expect(heard).toBe(0)
+  })
+
+  test.each([
+    ['its state read refused', false],
+    ['its state read refused and the epoch delete failing, a PushResetFailed', true],
+  ])('another wallet whose retire fails, %s, writes no PIN', async (_case, resetFails) => {
+    store.fail('com.voltz.wallet.pushwebhook.w_d', 'get')
+    if (resetFails) {
+      await RNFS.mkdir(`${RNFS.DocumentDirectoryPath}/push-epoch`)
+      await RNFS.writeFile(EPOCH_FILE, 'ab'.repeat(16), 'utf8')
+      jest.spyOn(RNFS, 'unlink').mockRejectedValue(new Error('EPERM'))
+    }
+    await expect(turnOnDecoy('w_d', REAL, FAKE)).rejects.toBeInstanceOf(DecoyNeedsConnection)
+    expect(store.entries.has(DECOY)).toBe(false)
+    expect(heard).toBe(0)
+    expect(await RNFS.exists(EPOCH_FILE)).toBe(resetFails)
   })
 
   test.each([
