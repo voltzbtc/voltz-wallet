@@ -43,6 +43,15 @@ export async function epochForRegistration(): Promise<string> {
   return epoch
 }
 
+/**
+ * The epoch on file, for the line under Notifications and nothing that signs: null when the file is
+ * absent or does not parse. It never draws, so a read outside the registration turn cannot start an epoch
+ * a registration did not sign. Throws when the platform refuses the read.
+ */
+export function epochOnFile(): Promise<string | null> {
+  return readEpoch()
+}
+
 // The epoch file is still there after a reset asked for its delete. A retire that queued no forget stops
 // with this, since going on would leave the wallet counted at the gateway for as long as the token lives.
 export class PushResetFailed extends Error {

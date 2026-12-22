@@ -201,6 +201,16 @@ and a wallet the person does not open stays out until it connects once.
   older gateway, counts as not applied.
 - **`push-registration.json`**, the record an older build kept to skip an unchanged registration, is
   deleted by the first registration of this build and no longer written.
+- **The line under Notifications** names, in the full session, the wallets that still need one open
+  (`wallet/pushPending.ts`): every listed wallet but the open one whose kept epoch is not the one on
+  file, read through a read of `pushEpoch.ts` that never draws, so the screen starts no epoch a
+  registration did not sign. It shows only while the open wallet's own last registration signed the
+  epoch on file, since "so it notifies too" holds only then; an absent or torn epoch file, a v5, and
+  no registration at all (notifications off, no token, no gateway domain) show none. A wallet held by
+  a deletion registers nothing, so it is never named, and a read that fails shows no line. Beside a
+  decoy PIN, or when that cannot be read, the same place says that only the open wallet notifies
+  instead. The decoy session shows neither. The line is read when the screen opens, so it can be one
+  registration behind until it opens again; it decides nothing and writes nothing.
 
 ## Which wallet a notice is about
 

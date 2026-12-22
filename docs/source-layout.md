@@ -75,6 +75,8 @@ src/
     pushEpoch.ts        the install's epoch file and v6 mark, their one reader and writer
     pushRef.ts          the reference a notice names its wallet by, and the session's wallet it names;
                         reads secrets, never draws one
+    pushPending.ts      the wallets the line under Notifications names, those not registered in the
+                        install's epoch; reads the epoch without drawing one, writes nothing
     sparkWatch.ts       the Spark notice: the gateway's watch and forget, the turn-off marker and the
                         forget queue in the Keychain, and the Receive card's record; spark.ts names the reader
     ageSignal.ts        the stores' age signal, asked once per launch, kept in memory as a verdict

@@ -60,8 +60,9 @@ so the phone notifies only the wallet that registered last, its open one, and pa
 amount (`pushToken.ts`, the `push.*Plain` keys). Without one the phone notifies every wallet that opened
 on it (`docs/push-notifications.md`, Every wallet). The decoy session never shows a notice about a
 wallet outside it: a message whose reference it does not know is dropped in front and a tap on one opens
-the decoy wallet with no switch. The full session says that only the open wallet is notified in the
-Spark notice sheet, and the decoy session never does. The gateway keeps the wording until the device
+the decoy wallet with no switch. The full session says that only the open wallet is notified, under
+the intro of the Notifications settings and in the Spark notice sheet, and the decoy session never
+does; it shows no line naming wallets still to open either. The gateway keeps the wording until the device
 registers again, so a decoy that comes, moves or goes owes a registration, which `App.tsx` retries on each return
 to the foreground and on each `Synced` until one succeeds.
 
