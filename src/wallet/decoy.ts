@@ -132,9 +132,11 @@ export async function changeSessionPin(newPin: string): Promise<void> {
   noteDecoyChanged()
 }
 
-// The decoy goes with its wallet, before anything of the wallet is touched: a decoy PIN whose wallet is
-// gone opens nothing, and the same words added again may take the same id back, which must not bring the
-// decoy back with them. Rejects when the read or the delete fails, and the removal then removes nothing.
+// The decoy goes with its wallet, before anything else of the wallet is touched but the payment webhook's
+// retire (wallet.ts, removeWallet). A decoy PIN whose wallet is gone opens nothing, and the same words
+// added again may take the same id back, which must not bring the decoy back with them. Rejects when the
+// read or the delete fails, and the removal then removes nothing more; the retired webhook draws a fresh
+// secret at the wallet's next connect.
 export async function forgetDecoyOf(walletId: string): Promise<void> {
   if ((await decoyWalletId()) !== walletId) {
     return

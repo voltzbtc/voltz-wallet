@@ -107,10 +107,15 @@ export const RETIRE_WAIT_MS = 10_000
  * goes again on every start, connect and return to the foreground until the gateway answers it. The
  * provider's removal is what waits, at most `wait`, and runs now only when the connection is this
  * wallet's; a wallet removed while another one is connected keeps its marker until its key connects
- * again. Rejects only when the marker or the forget could not be written, and then nothing was dropped.
+ * again. Rejects only when the retire could not read or write the Keychain, or could not delete the epoch
+ * it had to (PushResetFailed), and then the secret was not dropped.
+ *
+ * Answers what retireWebhookState answered, whether the install's epoch was deleted, once its other
+ * steps are done, and rejects with the retire's own error, which carries the same answer
+ * (RetireFailedAfterReset), so a removal can register the connected wallet in the new epoch.
  */
-export async function retirePaymentWebhook(walletId: string, pubkey?: string, wait = RETIRE_WAIT_MS): Promise<void> {
-  await retireWebhookState(walletId, pubkey)
+export async function retirePaymentWebhook(walletId: string, pubkey?: string, wait = RETIRE_WAIT_MS): Promise<boolean> {
+  const reset = await retireWebhookState(walletId, pubkey)
   sendDeviceForgets().catch(() => undefined)
   await answerWithin(
     removeFromProvider(walletId, pubkey).then(
@@ -119,6 +124,7 @@ export async function retirePaymentWebhook(walletId: string, pubkey?: string, wa
     ),
     wait,
   )
+  return reset
 }
 
 async function removeFromProvider(walletId: string, pubkey?: string): Promise<void> {

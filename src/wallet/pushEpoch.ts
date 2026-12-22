@@ -28,7 +28,9 @@ async function readEpoch(): Promise<string | null> {
 /**
  * The epoch a v6 signs, drawn and written first when the file is absent or does not parse. Called only
  * inside the registration turn (pushTurn.ts), so two registrations never draw two epochs. Throws when the
- * platform refuses the read or the draw cannot be written, and the registration is then a v5.
+ * platform refuses the read or the draw cannot be written, and the registration is then a v5. A reset
+ * that lands between the draw and the signature costs nothing, since this registration signs the epoch
+ * it drew and the next one draws again and signs later.
  */
 export async function epochForRegistration(): Promise<string> {
   const held = await readEpoch()
@@ -39,6 +41,30 @@ export async function epochForRegistration(): Promise<string> {
   await RNFS.mkdir(DIR, { NSURLIsExcludedFromBackupKey: true })
   await RNFS.writeFile(FILE, epoch, 'utf8')
   return epoch
+}
+
+// The epoch file is still there after a reset asked for its delete. A retire that queued no forget stops
+// with this, since going on would leave the wallet counted at the gateway for as long as the token lives.
+export class PushResetFailed extends Error {
+  constructor(readonly reason: unknown) {
+    super('the notification epoch could not be deleted')
+    this.name = 'PushResetFailed'
+  }
+}
+
+/**
+ * Deletes the epoch, so the next registration draws a new one and every wallet that has not registered
+ * in it stops counting at the gateway. Run by a retire that ends with no forget queued (webhookSecret.ts)
+ * and by Forgot PIN, never inside the registration turn. Throws PushResetFailed when the file stays.
+ */
+export async function resetEpoch(): Promise<void> {
+  try {
+    if (await RNFS.exists(FILE)) {
+      await RNFS.unlink(FILE)
+    }
+  } catch (error) {
+    throw new PushResetFailed(error)
+  }
 }
 
 // The install's v6 mark: a Keychain entry written before the first v6 is signed and deleted by nothing,

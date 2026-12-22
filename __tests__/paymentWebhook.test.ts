@@ -547,7 +547,8 @@ describe('the webhook comes off the provider, and is named until it does', () =>
       mockProvider.hang = true
       const retired = retirePaymentWebhook('w1', undefined, 1_000)
       await jest.advanceTimersByTimeAsync(1_000)
-      await expect(retired).resolves.toBeUndefined()
+      // Its forget is queued, so the install's epoch stays.
+      await expect(retired).resolves.toBe(false)
       expect(await loadRetiring(PK1)).not.toBeNull()
       mockProvider.hang = false
       await jest.advanceTimersByTimeAsync(PASS_WAIT_MS)

@@ -373,3 +373,60 @@ test('a wallet created after an erase asks for a PIN of its own', async () => {
   expect(keychain.get(PIN)).toBe('135790')
   expect(allText(tree)).toContain('NAVIGATOR')
 })
+
+describe("the install's epoch and v6 mark", () => {
+  const EPOCH_DIR = `${RNFS.DocumentDirectoryPath}/push-epoch`
+  const EPOCH_FILE = `${EPOCH_DIR}/epoch`
+  const MARK = 'com.voltz.wallet.pushv6'
+
+  const plantEpoch = async (): Promise<void> => {
+    await RNFS.mkdir(EPOCH_DIR)
+    await RNFS.writeFile(EPOCH_FILE, 'e0'.repeat(16), 'utf8')
+  }
+
+  test('Forgot PIN deletes the epoch and a delete that fails stops the erase, as its other steps do', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    await deviceWith('primary', 'w2')
+    await plantEpoch()
+    const unlink = RNFS.unlink
+    const refuse = jest.spyOn(RNFS, 'unlink').mockImplementation(async (path: string) => {
+      if (path === EPOCH_FILE) {
+        throw new Error('EPERM')
+      }
+      return unlink(path)
+    })
+    const tree = await boot()
+    await press(tree, t('pin.forgot'))
+    await press(tree, t('pin.forgotErase'))
+
+    expect(allText(tree)).toContain(t('pin.forgotFailed'))
+    expect(keychain.get(PIN)).toBe('123456')
+    expect(seeds()).toEqual([SEED, `${SEED}.w2`])
+    expect(await RNFS.exists(EPOCH_FILE)).toBe(true)
+
+    refuse.mockRestore()
+    await press(tree, t('common.retry'))
+
+    expect(await RNFS.exists(EPOCH_FILE)).toBe(false)
+    expect(allText(tree)).toContain(t('welcome.create'))
+    warn.mockRestore()
+  })
+
+  // Its absence would tell a later decoy save that no wallet of this phone ever counted at the gateway.
+  test('the v6 mark outlives the erase and the first PIN after it', async () => {
+    await deviceWith('primary')
+    keychain.set(MARK, 'v6')
+    const tree = await boot()
+    await press(tree, t('pin.forgot'))
+    await press(tree, t('pin.forgotErase'))
+    await press(tree, t('welcome.create'))
+    await press(tree, t('backup.confirm'))
+    for (const digit of '135790135790') {
+      await press(tree, digit)
+    }
+
+    expect(keychain.get(PIN)).toBe('135790')
+    expect(keychain.get(MARK)).toBe('v6')
+    expect(deleted).not.toContain(MARK)
+  })
+})

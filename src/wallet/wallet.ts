@@ -57,6 +57,9 @@ import { forgetAllowanceLegs } from './allowanceLegs'
 import { forgetAllowanceStore } from './allowanceStore'
 import { forgetStoreReview } from './storeReview'
 import { retirePaymentWebhook } from './paymentWebhook'
+import { PushResetFailed, resetEpoch } from './pushEpoch'
+import { ensurePushRegistered } from './pushToken'
+import { epochResetBy } from './webhookSecret'
 import { endChargeMode } from './merchantMode'
 import {
   forgetPasskeyWallet,
@@ -498,11 +501,12 @@ export async function settleActiveWallet(): Promise<boolean> {
 // Its purchase proofs are kept, since they stand for money paid. Its unconfirmed mark goes after the
 // seed: a removal that fails before that leaves the wallet here, and a wallet still here keeps its mark.
 //
-// Refused in the decoy session, whatever the wallet. The decoy PIN goes first when this wallet is the
-// decoy, or when the removal leaves fewer than two listed wallets, and a decoy that cannot be read or
-// deleted removes nothing.
+// Refused in the decoy session, whatever the wallet. The payment webhook's retire goes first
+// (retireOnRemoval), then the decoy PIN when this wallet is the decoy, or when the removal leaves fewer
+// than two listed wallets, and a decoy that cannot be read or deleted removes nothing else.
 export async function removeWallet(id: string, fingerprint: string): Promise<void> {
   refuseInDecoy('removing a wallet')
+  const reset = await retireOnRemoval(id)
   await forgetDecoyOf(id)
   await turnOffDecoyBelowTwo(id)
   // Before the seed goes, so a removal cut in the middle leaves the words able to come back past the
@@ -516,18 +520,16 @@ export async function removeWallet(id: string, fingerprint: string): Promise<voi
   await clearImportCheck(id).catch((err: unknown) => {
     console.warn(`import check not cleared on removal: ${(err as Error)?.message ?? String(err)}`)
   })
-  // The secret signs this wallet's payment notices at the gateway, so it does not outlive the wallet
-  // here: a forget proved with it is queued and sent, needing neither the secret nor the words again,
-  // and what the provider may still hold moves to the removal marker, which stays until a connect of
-  // this key removes it. A re-added wallet draws a new secret. Only the provider's removal on this
-  // wallet's own connection is waited on, bounded, and nothing that fails stops the removal.
-  await retirePaymentWebhook(id).catch((err: unknown) => {
-    console.warn(`payment webhook not retired on removal: ${(err as Error)?.message ?? String(err)}`)
-  })
   await deleteSeedFor(id)
   await deletePassphraseFor(id)
   await deleteWalletImage(fingerprint).catch(() => undefined)
   await removeWalletEntry(id)
+  // A deleted epoch leaves every wallet of the phone out at the gateway until it registers again, so the
+  // connected one does at once rather than at its next connect. After the entry is gone, and the
+  // connected wallet is never this one, since removeActiveWallet switches away before it calls this.
+  if (reset) {
+    ensurePushRegistered(false).catch(() => undefined)
+  }
   await clearUnconfirmed(id).catch((err: unknown) => {
     console.warn(`unconfirmed mark not cleared on removal: ${(err as Error)?.message ?? String(err)}`)
   })
@@ -598,9 +600,32 @@ export async function removeWallet(id: string, fingerprint: string): Promise<voi
   await forgetLnAddress(id)
 }
 
+// The secret signs this wallet's payment notices at the gateway, so it does not outlive the wallet here.
+// A forget proved with it is queued and sent, needing neither the secret nor the words again, and what the
+// provider may still hold moves to the removal marker, which stays until a connect of this key removes it.
+// A re-added wallet draws a new secret. Only the provider's removal on this wallet's own connection is
+// waited on, bounded.
+//
+// It runs before anything else of the wallet. A retire that queued no forget and could not delete the
+// install's epoch stops the removal (PushResetFailed), because going on would leave a wallet the person
+// removed notified on this phone for as long as the token lives. Every other failure is logged and the
+// removal goes on, as a wallet the person asked to remove goes anyway. Answers whether the epoch was
+// deleted, on a return or a failure it lets go.
+async function retireOnRemoval(id: string): Promise<boolean> {
+  try {
+    return await retirePaymentWebhook(id)
+  } catch (err) {
+    if (err instanceof PushResetFailed) {
+      throw err
+    }
+    console.warn(`payment webhook not retired on removal: ${(err as Error)?.message ?? String(err)}`)
+    return epochResetBy(err)
+  }
+}
+
 // A decoy stands only over two listed wallets, as turning one on requires (DecoyNeedsTwoWallets), so a
-// removal that leaves fewer takes the decoy PIN away before anything of the wallet goes. Either read
-// failing throws, and the removal touches nothing.
+// removal that leaves fewer takes the decoy PIN away before anything else of the wallet goes, the
+// webhook's retire aside. Either read failing throws, and the removal touches nothing more.
 async function turnOffDecoyBelowTwo(removing: string): Promise<void> {
   if (!(await hasDecoyPin())) {
     return
@@ -653,13 +678,12 @@ export async function removeActiveWallet(): Promise<void> {
     throw new WalletSeedAbsent(others[0].id)
   }
   const removed = reg.wallets.find(w => w.id === activeId)
+  // The connection is this wallet's last, so its webhook comes off the provider now. One the provider
+  // does not confirm in time stays in the removal marker. First, as in removeWallet, whose own retire
+  // then finds no entry. After a deleted epoch, the other wallet's connect starts the new one.
+  await retireOnRemoval(activeId)
   // Before the switch, so a decoy that cannot be taken away leaves the active wallet where it was.
   await turnOffDecoyBelowTwo(activeId)
-  // The connection is this wallet's last, so its webhook comes off the provider now. One the provider
-  // does not confirm in time stays in the removal marker.
-  await retirePaymentWebhook(activeId).catch((err: unknown) => {
-    console.warn(`payment webhook not retired on removal: ${(err as Error)?.message ?? String(err)}`)
-  })
   await disconnectSpark().catch(() => undefined)
   await activate(other.id)
   await removeWallet(activeId, removed?.fingerprint ?? '')
@@ -697,6 +721,9 @@ async function eraseEverything(): Promise<void> {
   // Charge mode opens without the PIN, so its file goes before anything a later wallet could reuse.
   await endChargeMode()
   await deleteDecoyPin()
+  // The install's epoch goes too, so the first wallet after the erase starts a new one and none of the
+  // erased wallets is counted at the gateway past that registration. The v6 mark stays (pushEpoch.ts).
+  await resetEpoch()
   const { wallets } = await loadAllWallets()
   const ids = new Set([
     PRIMARY_ID,
