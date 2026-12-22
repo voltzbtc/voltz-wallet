@@ -129,6 +129,8 @@ test('with notifications refused, off still opens the sheet, and on can still be
   expect(toggle(tree)[0].props.disabled).toBe(false)
   await ReactTestRenderer.act(async () => toggle(tree)[0].props.onValueChange(true))
   expect(sheet(tree).props.visible).toBe(true)
+  expect(texts(tree)).toContain(i18n.t('notifications.sparkFactEvery'))
+  expect(texts(tree)).toContain(i18n.t('notifications.sparkFactOpenWallet'))
   expect(on).not.toHaveBeenCalled()
 
   read.mockResolvedValue('on')
@@ -160,9 +162,15 @@ describe('turning it on', () => {
     const tree = await render()
     await ReactTestRenderer.act(async () => toggle(tree)[0].props.onValueChange(true))
     const words = texts(tree)
-    for (const key of ['sparkSheetTitle', 'sparkSheetBody', 'sparkFactReader', 'sparkFactApp', 'sparkFactEvery']) {
+    for (const key of ['sparkSheetTitle', 'sparkSheetBody', 'sparkFactReader', 'sparkFactApp', 'sparkFactEvery', 'sparkFactOpenWallet']) {
       expect(words).toContain(i18n.t(`notifications.${key}`))
     }
+    // Only the open wallet gets the notice on a phone with several, and the sheet says so right after
+    // the fact it qualifies. A string sits on several nested nodes, so the order is read deduplicated.
+    const order = [...new Set(words)]
+    expect(order.indexOf(i18n.t('notifications.sparkFactOpenWallet'))).toBe(
+      order.indexOf(i18n.t('notifications.sparkFactEvery')) + 1,
+    )
     await ReactTestRenderer.act(async () => sheetButton(tree).props.onPress())
     expect(on).toHaveBeenCalledTimes(1)
     expect(ensurePushRegistered).toHaveBeenCalledWith(false)

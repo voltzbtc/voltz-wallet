@@ -441,6 +441,7 @@
     "sparkFactReader": "Il lettore può solo guardare. Non invia, non riceve e non sposta i tuoi soldi.",
     "sparkFactApp": "Eliminare l'app non lo disattiva. Disattivalo qui, oppure ripristina il wallet in Voltz e disattivalo.",
     "sparkFactEvery": "Vale per questo wallet su ogni telefono.",
+    "sparkFactOpenWallet": "Con più di un wallet su questo telefono, solo quello aperto riceve l'avviso.",
     "sparkTurnOn": "Attiva avviso",
     "sparkNotNow": "Non ora"
   },

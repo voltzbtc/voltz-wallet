@@ -441,6 +441,7 @@
     "sparkFactReader": "Le lecteur ne fait que regarder. Il n'envoie, ne reçoit et ne déplace rien de votre argent.",
     "sparkFactApp": "Supprimer l'app ne le désactive pas. Désactivez-le ici, ou restaurez le portefeuille dans Voltz et désactivez-le.",
     "sparkFactEvery": "Valable pour ce portefeuille sur tous les téléphones.",
+    "sparkFactOpenWallet": "Avec plus d'un portefeuille sur ce téléphone, seul celui qui est ouvert reçoit l'avis.",
     "sparkTurnOn": "Activer l'avis",
     "sparkNotNow": "Pas maintenant"
   },

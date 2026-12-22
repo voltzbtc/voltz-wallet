@@ -437,6 +437,7 @@
     "sparkFactReader": "The reader can only look. It cannot send, receive or move your money.",
     "sparkFactApp": "Deleting the app does not turn this off. Turn it off here, or restore the wallet in Voltz and turn it off.",
     "sparkFactEvery": "This applies to this wallet on every phone.",
+    "sparkFactOpenWallet": "With more than one wallet on this phone, only the open one gets the notice.",
     "sparkTurnOn": "Turn on",
     "sparkNotNow": "Not now"
   },

@@ -433,6 +433,7 @@
     "sparkFactReader": "Trình đọc chỉ xem. Nó không gửi, không nhận và không di chuyển tiền của bạn.",
     "sparkFactApp": "Xóa ứng dụng không tắt được. Hãy tắt ở đây, hoặc khôi phục ví trong Voltz rồi tắt.",
     "sparkFactEvery": "Áp dụng cho ví này trên mọi điện thoại.",
+    "sparkFactOpenWallet": "Nếu điện thoại này có nhiều hơn một ví, chỉ ví đang mở nhận được thông báo.",
     "sparkTurnOn": "Bật thông báo",
     "sparkNotNow": "Để sau"
   },
