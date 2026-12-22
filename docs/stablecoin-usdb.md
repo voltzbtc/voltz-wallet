@@ -240,7 +240,10 @@ passes `ToBitcoin{USDB}` at 100 bps, so the SDK sizes the sale with `MinAmountOu
   a fill can land above that estimate by as much again. With no change the row reads as the sale in dollars,
   as in the dollar mode, with no caption. With change (a raised sale) the row reads as the payment in sats,
   and the caption "from 1.51 USDB" (`conversionLeft`) names the sale, unless the send failed. A send past
-  Spark keeps its own figures.
+  Spark keeps its own figures. The upper tolerance is an inference from the SDK source, not a documented bound.
+  Two effects are accepted: a Lightning fee that settles below the estimate can tip an ordinary sale into
+  "change", and in dollar mode a sale the SDK raised shows the sats paid with the caption "from X USDB"
+  instead of the pegged dollar figure.
 - Street protection counts the sats out (amount + fee); the exit hold refuses it as a bitcoin send; a token
   batch under way refuses it before street protection notes anything.
 
