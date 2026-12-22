@@ -1,5 +1,6 @@
 import RNFS from 'react-native-fs'
 import { deletionHolds, noteGatewayDeleted } from './deletionMark'
+import { signedSecond, withinStep } from './pushTurn'
 import { isWebhookId, isWebhookSecret } from './webhook'
 
 export type PushPlatform = 'ios' | 'android'
@@ -7,26 +8,11 @@ export type PushPlatform = 'ios' | 'android'
 // Statement the wallet's identity key signs to say where it wants to be notified. The gateway
 // rebuilds it to verify the signature, so the two must stay byte-identical or every registration
 // is rejected as an invalid signature. Its own namespace keeps a signature made here from being
-// replayed against the LNURL server's `breez-lnurl:` routes.
-const MESSAGE_VERSION = 'voltz-push:v1'
-const MESSAGE_VERSION_V2 = 'voltz-push:v2'
-const MESSAGE_VERSION_V3 = 'voltz-push:v3'
-const MESSAGE_VERSION_V4 = 'voltz-push:v4'
+// replayed against the LNURL server's `breez-lnurl:` routes. The gateway still takes v1 to v4 from
+// older builds; this one signs only v5 and v6, since any of them would put the phone back in the mode
+// that notifies one wallet (docs/push-notifications.md, Every wallet).
 const MESSAGE_VERSION_V5 = 'voltz-push:v5'
-
-export function registerDeviceMessage(
-  domain: string,
-  pubkey: string,
-  platform: PushPlatform,
-  token: string,
-  timestamp: number,
-): string {
-  // The token is part of the signed statement so an intercepted signature cannot be replayed with a
-  // different token to redirect someone else's payment notifications.
-  return [MESSAGE_VERSION, 'register-device', domain, pubkey, platform, token, String(timestamp)].join(
-    '\n',
-  )
-}
+const MESSAGE_VERSION_V6 = 'voltz-push:v6'
 
 // How this device wants a notification worded. It is sent to the gateway rather than translated
 // there, because this app already carries 24 locales, and a second copy on the server is the copy
@@ -57,7 +43,7 @@ export type PushText = {
   paymentBodies?: string
 }
 
-// A `PushText` carrying the domain expiry reminders, which is what the v3 statement requires.
+// The parts a v5 and a v6 sign, built up from the reminders to the payment notices.
 export type PushExpiryText = PushText & { expiryTitles: string; expiryBodies: string }
 export type PushReadyText = PushExpiryText & { readyTitle: string; readyBody: string }
 export type PushPaymentText = PushReadyText & { paymentTitles: string; paymentBodies: string }
@@ -145,7 +131,7 @@ export function joinPaymentTemplates(parts: readonly string[]): string {
 // without the native modules `pushToken` pulls in.
 export type TemplateRenderer = (key: string, locale: string) => string
 
-// English is what the gateway falls back to for a device that registered before v3, so a part
+// English is what the gateway falls back to for a device that registered without reminders, so a part
 // replaced here lands on the same wording the server would have used anyway.
 const FALLBACK_LOCALE = 'en-US'
 
@@ -166,8 +152,7 @@ export function expiryTemplates(
   const titles = EXPIRY_STAGES.map(stage => part(`${EXPIRY_KEYS[stage]}Title`))
   const bodies = EXPIRY_STAGES.map(stage => part(`${EXPIRY_KEYS[stage]}Body`))
   if (![...titles, ...bodies].every(isValidTemplate)) {
-    // Nothing valid left to sign, so the device registers as v2 and the gateway supplies its own
-    // English defaults. That loses the translation and keeps the reminder.
+    // Nothing valid left to sign, so the device registers nothing (pushToken.ts).
     return null
   }
   return { expiryTitles: joinExpiryTemplates(titles), expiryBodies: joinExpiryTemplates(bodies) }
@@ -175,8 +160,7 @@ export function expiryTemplates(
 
 // The one-off notice that a domain started serving. Rendered here for the same reason the five above
 // are: the gateway sends it whenever the thing happens and does not know what language this owner
-// reads. Null when even English is unusable, which drops the device to v3 and loses only this
-// notice, never a reminder.
+// reads. Null when even English is unusable, and the device then registers nothing (pushToken.ts).
 export function readyTemplates(
   locale: string,
   render: TemplateRenderer,
@@ -199,8 +183,8 @@ const plainKey = (key: string): string => `${key}Plain`
 // The five payment notices, rendered now because the gateway sends them while the app is closed. A
 // part falls back to English as the reminders do, a body also does when its translation lost the
 // amount, and a title or a body does when it asks for an amount its event has no field for, or when
-// `plain` asks for none. Null when even English is unusable, which keeps the device on v4: the
-// lightning address notice and the reminders go on, and only these five are missing.
+// `plain` asks for none. Null when even English is unusable, and the device then registers nothing
+// (pushToken.ts).
 export function paymentTemplates(
   locale: string,
   render: TemplateRenderer,
@@ -251,92 +235,11 @@ export function receivedTemplates(
   return { titleTemplate: part('push.receivedTitle'), bodyTemplate: part(plainKey('push.receivedBody')) }
 }
 
-// Adds the wording to the signed statement. Without it inside the signature, whoever holds the token
-// could choose what appears on the owner's lock screen.
-export function registerDeviceMessageV2(
-  domain: string,
-  pubkey: string,
-  platform: PushPlatform,
-  token: string,
-  text: PushText,
-  timestamp: number,
-): string {
-  return [
-    MESSAGE_VERSION_V2,
-    'register-device',
-    domain,
-    pubkey,
-    platform,
-    token,
-    text.locale,
-    text.titleTemplate,
-    text.bodyTemplate,
-    String(timestamp),
-  ].join('\n')
-}
-
-// The same statement with the expiry reminders appended. Each joined string is one field here,
-// which is why the five parts inside it are separated by the unit separator and not by `\n`.
-export function registerDeviceMessageV3(
-  domain: string,
-  pubkey: string,
-  platform: PushPlatform,
-  token: string,
-  text: PushExpiryText,
-  timestamp: number,
-): string {
-  return [
-    MESSAGE_VERSION_V3,
-    'register-device',
-    domain,
-    pubkey,
-    platform,
-    token,
-    text.locale,
-    text.titleTemplate,
-    text.bodyTemplate,
-    text.expiryTitles,
-    text.expiryBodies,
-    String(timestamp),
-  ].join('\n')
-}
-
-// Appends the ready wording to what v3 already signs, in two fields at the end. The expiry pair
-// keeps its position and its length, so the gateway's five-part parse is untouched and a device
-// still on v3 stays registered: it goes on receiving every expiry warning and simply never gets this
-// one. Silence is the right degradation here, since a missed warning costs a domain and a missed
-// "it is live" costs opening the app.
-export function registerDeviceMessageV4(
-  domain: string,
-  pubkey: string,
-  platform: PushPlatform,
-  token: string,
-  text: PushReadyText,
-  timestamp: number,
-): string {
-  return [
-    MESSAGE_VERSION_V4,
-    'register-device',
-    domain,
-    pubkey,
-    platform,
-    token,
-    text.locale,
-    text.titleTemplate,
-    text.bodyTemplate,
-    text.expiryTitles,
-    text.expiryBodies,
-    text.readyTitle,
-    text.readyBody,
-    String(timestamp),
-  ].join('\n')
-}
-
-// Appends the payment webhook to what v4 signs: the five payment notices, then the secret the provider
-// signs this wallet's payment events with. Every v4 field keeps its line, so the gateway's v4 parse
-// reads them unchanged. The secret is inside the signature because whoever could swap it for one of
-// their own could sign payment notices for this wallet, and the wording is for the same reason as
-// before: a token holder must not choose what a lock screen says about money.
+// The wording of every notice, then the secret the provider signs this wallet's payment events with.
+// Each field before the payment notices keeps the line the gateway's older statements give it. The
+// secret is inside the signature because whoever could swap it for one of their own could sign payment
+// notices for this wallet, and the wording is there so that a token holder cannot choose what a lock
+// screen says about money.
 export function registerDeviceMessageV5(
   domain: string,
   pubkey: string,
@@ -367,100 +270,79 @@ export function registerDeviceMessageV5(
   ].join('\n')
 }
 
-function hasExpiryWording(text: PushText): text is PushExpiryText {
-  return typeof text.expiryTitles === 'string' && typeof text.expiryBodies === 'string'
-}
+// What a v6 adds to a v5: the wording of the three Spark notices, in `WATCH_EVENTS` order (sparkWatch.ts),
+// which the gateway words every wallet of the phone with, and the install's epoch (pushEpoch.ts).
+export type PushEvery = { sparkTitles: string; sparkBodies: string; epoch: string }
 
-function hasReadyWording(text: PushText): text is PushReadyText {
-  return hasExpiryWording(text) && typeof text.readyTitle === 'string' && typeof text.readyBody === 'string'
+// The v5 statement with the Spark wording and the epoch between the payment wording and the secret. The
+// gateway pins the same string and digest. Signing it asks the gateway to notify every wallet registered
+// on this phone in this epoch, and the epoch inside the signature keeps a token holder from adding a
+// wallet of their own to it.
+export function registerDeviceMessageV6(
+  domain: string,
+  pubkey: string,
+  platform: PushPlatform,
+  token: string,
+  text: PushPaymentText,
+  every: PushEvery,
+  webhookSecret: string,
+  timestamp: number,
+): string {
+  return [
+    MESSAGE_VERSION_V6,
+    'register-device',
+    domain,
+    pubkey,
+    platform,
+    token,
+    text.locale,
+    text.titleTemplate,
+    text.bodyTemplate,
+    text.expiryTitles,
+    text.expiryBodies,
+    text.readyTitle,
+    text.readyBody,
+    text.paymentTitles,
+    text.paymentBodies,
+    every.sparkTitles,
+    every.sparkBodies,
+    every.epoch,
+    webhookSecret,
+    String(timestamp),
+  ].join('\n')
 }
 
 function hasPaymentWording(text: PushText): text is PushPaymentText {
-  return (
-    hasReadyWording(text) && typeof text.paymentTitles === 'string' && typeof text.paymentBodies === 'string'
-  )
+  return [
+    text.expiryTitles,
+    text.expiryBodies,
+    text.readyTitle,
+    text.readyBody,
+    text.paymentTitles,
+    text.paymentBodies,
+  ].every(part => typeof part === 'string')
 }
 
-// What was last accepted by the gateway. Registration is otherwise a network round trip on every
-// launch, and FCM only issues a new token on install, restore or a server-side rotation.
-export type PushRegistration = {
-  pubkey: string
-  platform: PushPlatform
-  token: string
-  domain: string
-  text?: PushText
+const EPOCH = /^[0-9a-f]{32}$/
+const SPARK_PARTS = 3
+
+const sparkWordingUsable = (joined: string): boolean => {
+  const parts = joined.split(TEMPLATE_SEPARATOR)
+  return parts.length === SPARK_PARTS && parts.every(isValidTemplate)
 }
 
-const FILE = `${RNFS.DocumentDirectoryPath}/push-registration.json`
-
-export async function loadRegistration(): Promise<PushRegistration | null> {
-  try {
-    if (!(await RNFS.exists(FILE))) {
-      return null
-    }
-    const parsed = JSON.parse(await RNFS.readFile(FILE, 'utf8'))
-    return typeof parsed?.token === 'string' ? (parsed as PushRegistration) : null
-  } catch {
-    return null
-  }
-}
-
-export async function saveRegistration(registration: PushRegistration): Promise<void> {
-  await RNFS.writeFile(FILE, JSON.stringify(registration), 'utf8')
-}
-
-// Drops the record of what the gateway accepted, only when it was this key's. The file holds one
-// registration for the whole device, and another wallet's must survive this wallet's deletion.
-export async function forgetRegistrationOf(pubkey: string): Promise<void> {
-  const stored = await loadRegistration()
-  if (stored?.pubkey.toLowerCase() === pubkey.trim().toLowerCase()) {
-    await RNFS.unlink(FILE)
-  }
-}
-
-export function needsRegistration(
-  stored: PushRegistration | null,
-  next: PushRegistration,
-): boolean {
-  // The pubkey is in the comparison because switching wallets has to re-point this device, even
-  // though FCM handed back the very same token.
-  // The wording is compared too, so switching the app language re-points the notification instead of
-  // leaving the device addressed in the language it was set up in. The reminder wording is in the
-  // comparison for the same reason, and it matters more: the gateway keeps it for a year.
-  return (
-    stored === null ||
-    stored.token !== next.token ||
-    stored.pubkey !== next.pubkey ||
-    stored.platform !== next.platform ||
-    stored.domain !== next.domain ||
-    stored.text?.locale !== next.text?.locale ||
-    stored.text?.titleTemplate !== next.text?.titleTemplate ||
-    stored.text?.bodyTemplate !== next.text?.bodyTemplate ||
-    stored.text?.expiryTitles !== next.text?.expiryTitles ||
-    stored.text?.expiryBodies !== next.text?.expiryBodies ||
-    // Compared for the same reason as the rest, and the reason it must not be forgotten is the
-    // version: this file decides re-registration field by field, so wording added in a new statement
-    // version changes nothing here, and every device already registered would stay on the old one
-    // forever with no way to notice.
-    stored.text?.readyTitle !== next.text?.readyTitle ||
-    stored.text?.readyBody !== next.text?.readyBody ||
-    stored.text?.paymentTitles !== next.text?.paymentTitles ||
-    stored.text?.paymentBodies !== next.text?.paymentBodies
-  )
+function everyUsable(every: PushEvery): boolean {
+  return EPOCH.test(every.epoch) && sparkWordingUsable(every.sparkTitles) && sparkWordingUsable(every.sparkBodies)
 }
 
 // The payment webhook's part of a registration. The secret lives in the Keychain and travels only in
-// the request; it is never written to the registration file, which is why a held id stands in for it
-// when deciding whether to register again.
+// the request.
 export type PushWebhook = {
   // 64 hex characters, drawn on this device for this wallet.
   secret: string
-  // Whether the gateway already answered a v5 registration with an id for this secret. Without one
-  // the device registers again whatever the file says, since a secret the gateway never accepted
-  // makes every payment notice fail its signature there.
-  held: boolean
-  // Keeps the id the gateway answered with.
-  save: (webhookId: string) => Promise<void>
+  // Keeps the id the gateway answered with, and the epoch of a v6 it answered as applied, none for a v5
+  // or a v6 that lost.
+  save: (webhookId: string, epoch?: string) => Promise<void>
   // Retires the secret, for a registration the gateway refused because a forget had named it. The
   // gateway refuses a marked secret while it keeps the mark, and the app never sends a retired secret
   // again, so keeping it would only repeat the refusal.
@@ -474,47 +356,27 @@ export type PushDeps = {
   token: string
   identity: () => Promise<string>
   sign: (message: string) => Promise<string>
-  // Absent only in a test; the app always knows its own language.
-  text?: PushText
-  webhook?: PushWebhook
+  text: PushText
+  webhook: PushWebhook
+  // Present for a v6, absent for a v5.
+  every?: PushEvery
   now?: () => number
   request?: typeof fetch
 }
 
-// v5 needs both the wording and a secret, and without either the device stays on v4.
-function paymentWebhookOf(deps: PushDeps): { text: PushPaymentText; webhook: PushWebhook } | null {
-  const { text, webhook } = deps
-  return text && webhook && hasPaymentWording(text) && isWebhookSecret(webhook.secret)
-    ? { text, webhook }
-    : null
-}
+// What a registration came to. `none` when nothing was sent (a wallet held by a deletion) or the gateway
+// refused the secret as forgotten; `applied` when the gateway wrote the phone's row, and `lost` when it
+// answered 200 and kept a registration of this phone signed later, which a 200 alone does not tell apart.
+export type DeviceRegistration = 'none' | 'applied' | 'lost'
 
-// The version follows what this device actually has to say. An app that cannot render the reminders
-// still registers on an older statement, which the gateway keeps accepting.
-function statementFor(deps: PushDeps, pubkey: string, token: string, timestamp: number): string {
-  const { domain, platform, text } = deps
-  if (!text) {
-    return registerDeviceMessage(domain, pubkey, platform, token, timestamp)
-  }
-  const payment = paymentWebhookOf(deps)
-  if (payment) {
-    return registerDeviceMessageV5(domain, pubkey, platform, token, payment.text, payment.webhook.secret, timestamp)
-  }
-  if (!hasExpiryWording(text)) {
-    return registerDeviceMessageV2(domain, pubkey, platform, token, text, timestamp)
-  }
-  if (!hasReadyWording(text)) {
-    return registerDeviceMessageV3(domain, pubkey, platform, token, text, timestamp)
-  }
-  return registerDeviceMessageV4(domain, pubkey, platform, token, text, timestamp)
-}
+type Answer = { webhookId: string | null; applied: boolean }
 
-async function webhookIdOf(response: Response): Promise<string | null> {
+async function answerOf(response: Response): Promise<Answer> {
   try {
-    const body = (await response.json()) as { webhookId?: unknown } | null
-    return isWebhookId(body?.webhookId) ? body.webhookId : null
+    const body = (await response.json()) as { webhookId?: unknown; applied?: unknown } | null
+    return { webhookId: isWebhookId(body?.webhookId) ? body.webhookId : null, applied: body?.applied === true }
   } catch {
-    return null
+    return { webhookId: null, applied: false }
   }
 }
 
@@ -527,57 +389,87 @@ async function refusalCode(response: Response): Promise<string | undefined> {
   }
 }
 
-// Tells the gateway where to notify this wallet. Returns false when nothing had to be sent, so a
-// caller can run this on every launch without producing a request each time, and when the gateway
-// refused the secret as forgotten, which is no failure: the secret is retired and the next connect
-// registers a fresh one.
-export async function registerPushDevice(deps: PushDeps): Promise<boolean> {
+// Earlier builds kept the last registration the gateway accepted in this file (the push token, a
+// wallet's identity key, the domain and the wording), to skip an unchanged one. Every connect registers,
+// so a file left behind only goes, and this is the one function that takes it: run by every
+// registration, notifications off included, and by a data deletion. It is in iCloud backups.
+const LEGACY_FILE = `${RNFS.DocumentDirectoryPath}/push-registration.json`
+
+export async function dropLegacyPushRecord(): Promise<void> {
+  if (await RNFS.exists(LEGACY_FILE)) {
+    await RNFS.unlink(LEGACY_FILE)
+  }
+}
+
+/**
+ * Tells the gateway where to notify this wallet, as a v6 when `every` is given and a v5 otherwise. Sent on
+ * every call: the gateway keeps the registration signed latest, so a repeat changes nothing there. Runs
+ * inside the registration turn (pushTurn.ts), signs one second past the last signature of the process,
+ * and gives the signature and the request STEP_WAIT_MS each.
+ *
+ * Refuses, sending nothing, wording that is not whole and a secret that is not 64 hex characters: a
+ * registration without them would be a v1 to v4, which puts the phone back in the mode that notifies one
+ * wallet and lets the gateway word a payment with its own defaults, amount included.
+ */
+export async function registerPushDevice(deps: PushDeps): Promise<DeviceRegistration> {
   const token = deps.token.trim()
   if (!token) {
     throw new Error('push token is required')
   }
+  const { text, webhook, every } = deps
+  if (!hasPaymentWording(text) || !isWebhookSecret(webhook.secret)) {
+    throw new Error('device registration needs every notice worded and a webhook secret')
+  }
+  if (every && !everyUsable(every)) {
+    throw new Error('device registration needs the Spark wording and the epoch whole')
+  }
+  await dropLegacyPushRecord().catch(() => undefined)
   const pubkey = await deps.identity()
   // A wallet that asked for its data to be deleted, or gave its address up, points no device at
   // itself until it asks for the address back. The gateway refuses such a key too; stopping here
   // keeps the request from being made at all.
   if (await deletionHolds({ pubkey })) {
-    return false
+    return 'none'
   }
-  const payment = paymentWebhookOf(deps)
-  // The wording stored is the wording signed: payment parts that went out on v4 for want of a secret
-  // are left out, so the file never claims a v5 registration the gateway did not get.
-  const text = deps.text && !payment ? withoutPaymentWording(deps.text) : deps.text
-  const next: PushRegistration = {
-    pubkey,
-    platform: deps.platform,
-    token,
-    domain: deps.domain,
-    ...(text ? { text } : {}),
-  }
-  const owed = payment !== null && !payment.webhook.held
-  if (!owed && !needsRegistration(await loadRegistration(), next)) {
-    return false
-  }
-  const timestamp = Math.floor((deps.now ?? Date.now)() / 1000)
-  const signature = await deps.sign(statementFor(deps, pubkey, token, timestamp))
+  const timestamp = signedSecond(Math.floor((deps.now ?? Date.now)() / 1000))
+  const statement = every
+    ? registerDeviceMessageV6(deps.domain, pubkey, deps.platform, token, text, every, webhook.secret, timestamp)
+    : registerDeviceMessageV5(deps.domain, pubkey, deps.platform, token, text, webhook.secret, timestamp)
+  const signature = await withinStep(deps.sign(statement), 'the registration signature')
   const request = deps.request ?? fetch
   // /api is the prefix the edge routes to the gateway; a path at the root answers from the LNURL
   // server instead, which accepts the request and does nothing with it.
-  const response = await request(`${deps.gatewayUrl.replace(/\/+$/, '')}/api/device`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({
-      pubkey,
-      platform: deps.platform,
-      token,
-      signature,
-      timestamp,
-      ...(text ?? {}),
-      ...(payment ? { webhookSecret: payment.webhook.secret } : {}),
+  const response = await withinStep(
+    request(`${deps.gatewayUrl.replace(/\/+$/, '')}/api/device`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        pubkey,
+        platform: deps.platform,
+        token,
+        signature,
+        timestamp,
+        locale: text.locale,
+        titleTemplate: text.titleTemplate,
+        bodyTemplate: text.bodyTemplate,
+        expiryTitles: text.expiryTitles,
+        expiryBodies: text.expiryBodies,
+        readyTitle: text.readyTitle,
+        readyBody: text.readyBody,
+        paymentTitles: text.paymentTitles,
+        paymentBodies: text.paymentBodies,
+        ...(every ?? {}),
+        webhookSecret: webhook.secret,
+      }),
     }),
-  })
+    'the device registration',
+  )
   if (!response.ok) {
-    const code = response.status === 409 || response.status === 410 ? await refusalCode(response) : undefined
+    // The body is read inside the turn, so it is bounded as the request is.
+    const code =
+      response.status === 409 || response.status === 410
+        ? await withinStep(refusalCode(response), 'the device registration refusal')
+        : undefined
     // The gateway refuses a deleted wallet's key with 409 `deleted`, which says this device may hold
     // no mark for it yet; the status read that follows writes one (deletionMark.ts).
     if (response.status === 409 && code === 'deleted') {
@@ -587,30 +479,22 @@ export async function registerPushDevice(deps: PushDeps): Promise<boolean> {
     // registration: a forget and a registration made with one secret end the same whichever arrives
     // first, since the forget's mark wins (a remove-wins set, as the 2P-Set in Shapiro et al., INRIA
     // RR-7506). Nothing is raised and nothing is sent again with this secret.
-    if (response.status === 410 && code === 'forgotten' && payment) {
-      await payment.webhook.forgotten()
-      return false
+    if (response.status === 410 && code === 'forgotten') {
+      await webhook.forgotten()
+      return 'none'
     }
-    // Not persisted on failure, so the next launch tries again rather than believing it is
-    // registered while the gateway has no row.
     throw new Error(`device registration failed with ${response.status}`)
   }
-  if (payment) {
-    // An accepted v5 answers with the id the provider will post to. Without a usable one the file is
-    // not written, so the next connect registers again rather than hold a secret nothing can use.
-    const webhookId = await webhookIdOf(response)
-    if (!webhookId) {
-      throw new Error('device registration answered without a webhook id')
-    }
-    await payment.webhook.save(webhookId)
+  const answer = await withinStep(answerOf(response), 'the device registration')
+  // An accepted registration answers with the id the provider will post to. Without a usable one
+  // nothing is kept, so the next connect registers again rather than hold a secret nothing can use.
+  if (!answer.webhookId) {
+    throw new Error('device registration answered without a webhook id')
   }
-  await saveRegistration(next)
-  return true
-}
-
-function withoutPaymentWording(text: PushText): PushText {
-  const rest = { ...text }
-  delete rest.paymentTitles
-  delete rest.paymentBodies
-  return rest
+  // A gateway that does not say `applied` (an image from before it) proves nothing, so the
+  // registration counts as one that lost. A v6 that lost keeps no epoch beside the id, since the
+  // gateway moves a wallet's row only into the phone's current epoch, and a lost v6 does not prove that
+  // is its own.
+  await webhook.save(answer.webhookId, answer.applied ? every?.epoch : undefined)
+  return answer.applied ? 'applied' : 'lost'
 }

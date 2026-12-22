@@ -9,19 +9,37 @@ import {
   setAutoInitEnabled,
 } from '@react-native-firebase/messaging'
 import NativeVoltzNotifications from '../../specs/NativeVoltzNotifications'
-import { expiryTemplates, paymentTemplates, readyTemplates, receivedTemplates, registerPushDevice } from './push'
+import {
+  expiryTemplates,
+  dropLegacyPushRecord,
+  paymentTemplates,
+  readyTemplates,
+  receivedTemplates,
+  registerPushDevice,
+  type DeviceRegistration,
+  type PushEvery,
+  type PushPaymentText,
+  type PushWebhook,
+} from './push'
 import { hasDecoyPin } from './pin'
 import { identitySigner, walletSigner } from './identitySigner'
 import { deletionHolds } from './deletionMark'
 import { syncPaymentWebhook } from './paymentWebhook'
 import { sendDeviceForgets } from './deviceForget'
-import { keepSparkWatch, sendSparkWatchForgets, settleSparkNotice } from './sparkWatch'
-import { noteGatewayWebhookId, retireForgottenSecret, retireWebhookState, webhookStateFor } from './webhookSecret'
+import { keepSparkWatch, sendSparkWatchForgets, settleSparkNotice, sparkWatchTemplates } from './sparkWatch'
+import {
+  loadDeviceForgets,
+  noteGatewayWebhookId,
+  retireForgottenSecret,
+  retireWebhookState,
+  webhookStateFor,
+} from './webhookSecret'
 import { loadRegistry } from './walletRegistry'
 import { getBreezLnurlDomain } from '../config'
 import { asOwnActivity } from './relock'
+import { epochForRegistration, keepV6Mark, v6MarkStands } from './pushEpoch'
+import { inRegistrationTurn, inRegistrationTurnWithin, withinStep } from './pushTurn'
 import i18n from '../i18n'
-import type { PushText } from './push'
 
 // The lock screen wording, rendered here and sent to the gateway. Translating it there would mean a
 // second copy of 24 locales, and that copy is the one that goes stale. `{amount}` and `{domain}`
@@ -37,20 +55,46 @@ import type { PushText } from './push'
 // comes, moves or goes registers again (App, onDecoyChanged).
 const render = (key: string, lng: string): string => i18n.t(key, { lng })
 
-async function notificationText(plain: boolean): Promise<PushText> {
+// A notice that cannot be worded sends nothing. Leaving its wording out would make the registration a v1
+// to v4, which puts the phone back in the mode that notifies one wallet and lets the gateway word a
+// payment with its own defaults, amount included. Logged, since nothing on screen says it.
+function unworded(what: string): Error {
+  console.warn(`device registration not sent: ${what} could not be worded`)
+  return new Error(`${what} could not be worded`)
+}
+
+function notificationText(plain: boolean): PushPaymentText {
   const locale = i18n.language
+  const expiry = expiryTemplates(locale, render)
+  const ready = readyTemplates(locale, render)
   const payments = paymentTemplates(locale, render, plain)
-  // Without its own wording the gateway words a payment with its defaults, which state the amount, so a
-  // plain registration that cannot word them sends nothing.
-  if (plain && payments === null) {
-    throw new Error('payment notices could not be worded without the amount')
+  if (!expiry || !ready || !payments) {
+    throw unworded('the notices')
   }
-  return {
-    locale,
-    ...receivedTemplates(locale, render, plain),
-    ...(expiryTemplates(locale, render) ?? {}),
-    ...(readyTemplates(locale, render) ?? {}),
-    ...(payments ?? {}),
+  return { locale, ...receivedTemplates(locale, render, plain), ...expiry, ...ready, ...payments }
+}
+
+// The Spark wording a v6 carries, which the gateway words every wallet's arrival with on this phone.
+function sparkWording(): { sparkTitles: string; sparkBodies: string } {
+  const spark = sparkWatchTemplates(i18n.language, render, false)
+  if (!spark) {
+    throw unworded('the Spark notices')
+  }
+  return { sparkTitles: spark.titles, sparkBodies: spark.bodies }
+}
+
+// The epoch a v6 signs, with the install's v6 mark written before it (pushEpoch.ts). Null when the epoch
+// cannot be read or written, or the mark cannot be written: the registration is then a v5 with the
+// wording the decoy read chose, which keeps the phone in the mode that notifies one wallet, and so also
+// leaves out every wallet a new epoch was meant to leave out.
+async function keptEpoch(): Promise<string | null> {
+  try {
+    const epoch = await epochForRegistration()
+    await keepV6Mark()
+    return epoch
+  } catch (error) {
+    console.warn(`registering as v5, the epoch could not be kept: ${(error as Error)?.name ?? 'Error'}`)
+    return null
   }
 }
 
@@ -103,8 +147,8 @@ async function requestIosPermission(prompt: boolean): Promise<boolean> {
 // is ever shown. The platform API is the one that actually asks.
 //
 // `prompt` false answers from what was already granted, without showing anything. That is what lets
-// a wallet switch re-point the device silently, while the dialog stays on the screen where a person
-// asks to be paid.
+// a wallet that connects register silently, while the dialog stays on the screen where a person asks
+// to be paid.
 export async function requestNotificationPermission(prompt = true): Promise<boolean> {
   if (Platform.OS === 'ios') {
     return requestIosPermission(prompt)
@@ -209,13 +253,19 @@ async function startMessaging(platform: 'android' | 'ios'): Promise<string | nul
 
 // Points this device at the gateway so a payment to the wallet's lightning address can reach it
 // while the app is closed. Returns false when nothing was sent, which covers the ordinary cases:
-// permission refused, an unchanged registration, an APNs token that did not arrive, or a platform
-// without push. It also returns false, raising nothing, when the gateway refused the wallet's secret
-// as forgotten; that secret is retired and the next connect registers a fresh one.
+// permission refused, an APNs token that did not arrive, or a platform without push. It also returns
+// false, raising nothing, when the gateway refused the wallet's secret as forgotten; that secret is
+// retired and the next connect registers a fresh one.
 //
-// The gateway holds one wallet per device token, so this has to run again whenever the active wallet
-// changes. Otherwise the device keeps pointing at the wallet it was registered for and the new one
-// is never notified.
+// Each wallet registers itself, on every connect, and the gateway notifies every wallet registered on
+// this phone in the install's epoch (pushEpoch.ts) for as long as this registration is a v6. Beside a
+// decoy PIN, or when that cannot be read, it is a v5 with plain wording, and the gateway then notifies
+// only the wallet that registered last (docs/push-notifications.md, Every wallet).
+//
+// Everything that decides and signs runs in the registration turn (pushTurn.ts), one registration at a
+// time, the decoy read included, so a decoy saved meanwhile is read by every registration that starts
+// after it. The system's dialog is answered before the turn is taken, so a dialog left open holds no
+// registration queued behind it.
 //
 // The registration also carries the wallet's payment webhook secret, and each run ends by queueing the
 // pass that keeps the provider's webhook in line with the id the gateway answered (paymentWebhook.ts),
@@ -234,29 +284,49 @@ export async function ensurePushRegistered(prompt = true): Promise<boolean> {
     // Voltz gateway, so there would be nothing for it to notify about.
     return false
   }
+  const asked = prompt ? await askFirst() : null
+  return (await inRegistrationTurn(() => registerInTurn(platform, domain, asked))) !== 'none'
+}
+
+// The dialog, for a wallet not held by a deletion, which is not asked for a permission it has no use
+// for. Null when it was not shown.
+async function askFirst(): Promise<boolean | null> {
+  const signer = await walletSigner()
+  if (await deletionHolds({ pubkey: signer.pubkey })) {
+    return null
+  }
+  return requestNotificationPermission(true)
+}
+
+async function registerInTurn(
+  platform: 'android' | 'ios',
+  domain: string,
+  asked: boolean | null,
+): Promise<DeviceRegistration> {
   const gatewayUrl = `https://${domain}`
-  // Read before the permission, so a wallet held by a deletion is not asked for a permission it has
-  // no use for.
+  // First, so a phone with notifications off, or whose open wallet is held by a deletion, loses it too.
+  await dropLegacyPushRecord().catch(() => undefined)
+  // The wallet connected now, which a switch during the dialog or the wait for the turn may have changed.
   const signer = await walletSigner()
   const target = { walletId: signer.walletId, pubkey: signer.pubkey, gatewayBase: gatewayUrl }
   let token: string | null = null
   try {
     if (await deletionHolds({ pubkey: signer.pubkey })) {
       // Its webhook goes as well, through the pass below, since a held wallet notifies no device.
-      return false
+      return 'none'
     }
-    const allowed = await requestNotificationPermission(prompt)
+    const allowed = asked ?? (await requestNotificationPermission(false))
     lastAllowed = allowed
     if (!allowed) {
       // With notifications off the provider stops posting this wallet's payments to the gateway, and
       // the gateway is asked to forget every registration made with each wallet's secret. Turned on
       // again, a new secret is drawn and registered, and a new webhook made.
       await retireEveryWallet(signer.walletId, signer.pubkey)
-      return false
+      return 'none'
     }
-    token = await startMessaging(platform)
+    token = await withinStep(startMessaging(platform), 'the push token')
     if (!token) {
-      return false
+      return 'none'
     }
     // A secret that cannot be read or drawn sends nothing: registering without it would tell the
     // gateway this wallet has no payment webhook, and the next connect tries again. A forget still
@@ -266,6 +336,10 @@ export async function ensurePushRegistered(prompt = true): Promise<boolean> {
     // the registration wrote, or refuses it as forgotten and this secret is retired.
     const hook = await webhookStateFor(signer.walletId, signer.pubkey)
     const plain = await hasDecoyPin().catch(() => true)
+    const text = notificationText(plain)
+    const spark = plain ? null : sparkWording()
+    const epoch = spark ? await keptEpoch() : null
+    const every: PushEvery | undefined = spark && epoch ? { ...spark, epoch } : undefined
     const registered = await registerPushDevice({
       gatewayUrl,
       domain,
@@ -273,13 +347,9 @@ export async function ensurePushRegistered(prompt = true): Promise<boolean> {
       token,
       identity: async () => signer.pubkey,
       sign: signer.sign,
-      text: await notificationText(plain),
-      webhook: {
-        secret: hook.secret,
-        held: hook.webhookId !== undefined,
-        save: webhookId => noteGatewayWebhookId(signer.walletId, hook.secret, webhookId, signer.pubkey),
-        forgotten: () => retireForgottenSecret(signer.walletId, hook.secret, signer.pubkey),
-      },
+      text,
+      ...(every ? { every } : {}),
+      webhook: webhookOf(signer, hook.secret),
     })
     // The Spark notice rides on the device row just written, and its wording follows the same decoy
     // answer and language (sparkWatch.ts). A watch the gateway did not take propagates, so a decoy change
@@ -298,15 +368,36 @@ export async function ensurePushRegistered(prompt = true): Promise<boolean> {
   }
 }
 
+// The payment webhook's part of a registration made with this wallet's secret.
+function webhookOf(signer: { walletId: string; pubkey: string }, secret: string): PushWebhook {
+  return {
+    secret,
+    save: (webhookId, kept) => noteGatewayWebhookId(signer.walletId, secret, webhookId, signer.pubkey, kept),
+    forgotten: () => retireForgottenSecret(signer.walletId, secret, signer.pubkey),
+  }
+}
+
 // Notifications are off for the device, not for one wallet, so every wallet listed here stops being
 // notified. The connected one first, since its key is the one that can also take the provider's webhook
-// down now. A wallet whose state cannot be read keeps it, and the next run tries again.
-async function retireEveryWallet(walletId: string, pubkey: string): Promise<void> {
+// down now; its failure propagates. A wallet whose state cannot be read keeps it, and the next run tries
+// again. Answers false when the list could not be read or another wallet's retire failed, which a
+// connect lets go and the decoy save cannot, since such a wallet may still count at the gateway with no
+// forget owed.
+async function retireEveryWallet(walletId: string, pubkey: string): Promise<boolean> {
   await retireWebhookState(walletId, pubkey)
-  const { wallets } = await loadRegistry().catch(() => ({ wallets: [] as { id: string }[] }))
-  for (const wallet of wallets.filter(w => w.id !== walletId)) {
-    await retireWebhookState(wallet.id).catch(() => undefined)
+  let wallets: { id: string }[]
+  try {
+    ;({ wallets } = await loadRegistry())
+  } catch {
+    return false
   }
+  let whole = true
+  for (const wallet of wallets.filter(w => w.id !== walletId)) {
+    await retireWebhookState(wallet.id).catch(() => {
+      whole = false
+    })
+  }
+  return whole
 }
 
 // The last answer the system gave about notifications, read silently on every registration. Null
@@ -328,4 +419,128 @@ export async function recheckNotifications(): Promise<void> {
     return
   }
   await ensurePushRegistered(false)
+}
+
+// --- The decoy save ---------------------------------------------------------------------------------
+
+// A decoy PIN turned on or moved is written only once this phone's registration is proven to notify no
+// wallet but the open one, in plain wording (docs/decoy-pin.md, Notifications). This says it could not be
+// proven, and nothing was written.
+export class DecoyNeedsConnection extends Error {
+  constructor(readonly reason?: unknown) {
+    super('the decoy change needs the gateway to answer first')
+    this.name = 'DecoyNeedsConnection'
+  }
+}
+
+// No push token came, and this install has signed a v6, so wallets of this phone may still count at the
+// gateway. A phone that can never get a token never gets past this, so the screen names turning
+// notifications off as the way through rather than a connection.
+export class DecoyNeedsNotificationService extends Error {
+  constructor() {
+    super('no push token, and this install has signed a v6')
+    this.name = 'DecoyNeedsNotificationService'
+  }
+}
+
+/**
+ * Writes a decoy PIN turned on or moved (decoy.ts), inside the registration turn and only after this
+ * phone's registration was proven to notify no hidden wallet: a v5 with plain wording that the gateway
+ * answered as applied, with the open wallet's watch worded plain, or, with notifications off, every
+ * wallet retired and every forget owed answered. With no push token it
+ * writes only when the install never signed a v6 (pushEpoch.ts, the v6 mark). A phone with no push
+ * platform, no gateway domain or an iOS build without the bridge registers nothing and writes as before.
+ * No registration of this install runs between the answer and the write, so none signs a v6 it decided
+ * on before the PIN existed. Waits STEP_WAIT_MS at most for the turn; a save that gave up writes nothing
+ * when its turn comes. The write's own failure propagates as it is.
+ */
+export async function saveDecoyAfterRegistering(write: () => Promise<void>): Promise<void> {
+  let turned = false
+  try {
+    await inRegistrationTurnWithin(async () => {
+      turned = true
+      await registerForDecoy()
+      await write()
+    }, 'the registration turn')
+  } catch (error) {
+    throw turned ? error : new DecoyNeedsConnection(error)
+  }
+}
+
+// `moved` when the gateway answered that this phone's v5 applied, `none` when nothing had to be sent.
+// Must run inside the registration turn. Throws DecoyNeedsNotificationService or DecoyNeedsConnection.
+async function registerForDecoy(): Promise<'moved' | 'none'> {
+  const platform = Platform.OS
+  if (platform !== 'android' && platform !== 'ios') {
+    return 'none'
+  }
+  const domain = getBreezLnurlDomain()
+  if (!domain) {
+    return 'none'
+  }
+  // Such a build never gets a token, so it never registered with the gateway.
+  if (platform === 'ios' && !NativeVoltzNotifications) {
+    return 'none'
+  }
+  try {
+    return await registerForDecoyOn(platform, domain)
+  } catch (error) {
+    if (error instanceof DecoyNeedsNotificationService) {
+      throw error
+    }
+    throw new DecoyNeedsConnection(error)
+  }
+}
+
+async function registerForDecoyOn(platform: 'android' | 'ios', domain: string): Promise<'moved' | 'none'> {
+  // No connected wallet throws here, before the token is read.
+  const signer = await walletSigner()
+  if (await deletionHolds({ pubkey: signer.pubkey })) {
+    throw new Error('the open wallet is held by a deletion')
+  }
+  const allowed = await requestNotificationPermission(false)
+  lastAllowed = allowed
+  if (!allowed) {
+    // The system shows nothing now, but the gateway keeps notifying until every forget lands, and turning
+    // notifications back on would draw those notices before the first registration.
+    if (!(await retireEveryWallet(signer.walletId, signer.pubkey))) {
+      throw new Error('a wallet of the phone could not be retired')
+    }
+    await withinStep(sendDeviceForgets(), 'the device forgets')
+    if ((await loadDeviceForgets()).length > 0) {
+      throw new Error('a forget is still owed')
+    }
+    return 'none'
+  }
+  const token = await withinStep(startMessaging(platform), 'the push token').catch(() => null)
+  if (!token) {
+    // A missing token cannot be told from a phone offline or one that never gets a token. Only the
+    // mark's absence proves no wallet of this phone counts at the gateway; a read the Keychain refuses
+    // proves nothing.
+    if (await v6MarkStands().catch(() => true)) {
+      throw new DecoyNeedsNotificationService()
+    }
+    return 'none'
+  }
+  const gatewayUrl = `https://${domain}`
+  const hook = await webhookStateFor(signer.walletId, signer.pubkey)
+  const registered = await registerPushDevice({
+    gatewayUrl,
+    domain,
+    platform,
+    token,
+    identity: async () => signer.pubkey,
+    sign: signer.sign,
+    // The PIN is not written yet, so the wording is made plain here rather than by the decoy read.
+    text: notificationText(true),
+    webhook: webhookOf(signer, hook.secret),
+  })
+  if (registered !== 'applied') {
+    throw new Error(`the v5 was ${registered === 'lost' ? 'kept behind a later registration' : 'refused'}`)
+  }
+  // The v5 is device only, and a phone in the mode that notifies one wallet words that wallet's Spark
+  // notices from its watch row, so the row is worded plain too before the PIN exists. A watch the
+  // gateway did not take refuses the save.
+  await keepSparkWatch({ gatewayUrl, domain, platform, token, signer, locale: i18n.language, render, plain: true })
+  return 'moved'
 }

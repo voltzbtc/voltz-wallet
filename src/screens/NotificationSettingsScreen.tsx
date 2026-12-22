@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { AppState, Linking, StyleSheet, View } from 'react-native'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { MenuRow } from '../components/MenuRow'
 import { Screen } from '../components/Screen'
 import { Txt } from '../components/Txt'
@@ -13,8 +14,11 @@ import { SparkNoticeSheet } from '../components/SparkNoticeSheet'
 import { connectActiveSpark } from '../wallet/spark'
 import { walletSigner, type WalletSigner } from '../wallet/identitySigner'
 import { loadRegistry } from '../wallet/walletRegistry'
+import { hasDecoyPin } from '../wallet/pin'
+import { inDecoy } from '../wallet/session'
 import { loadWalletMeta } from '../wallet/walletMeta'
 import { resolveWalletDisplay } from '../wallet/walletIdentity'
+import { walletsStillToOpen } from '../wallet/pushPending'
 import { ensurePushRegistered, pushPromptDue, requestNotificationPermission } from '../wallet/pushToken'
 import {
   noteSparkNoticeCardShown,
@@ -59,6 +63,20 @@ const STATE_TEXT: Record<Exclude<SparkNoticeState, 'absent'>, string> = {
   exitHeld: 'notifications.sparkExitHeld',
 }
 
+// The line naming the wallets still to open, or null for none. Hermes has no Intl.ListFormat, so each
+// locale gives the separator and the last joint of the list itself.
+function stillToOpenLine(t: TFunction, names: string[]): string | null {
+  if (names.length === 0) {
+    return null
+  }
+  if (names.length === 1) {
+    return t('notifications.toOpenOne', { wallet: names[0] })
+  }
+  const rest = names.slice(0, -1).join(t('notifications.toOpenSeparator'))
+  const wallets = t('notifications.toOpenLast', { rest, last: names[names.length - 1] })
+  return t('notifications.toOpenMany', { wallets })
+}
+
 // Whether the system shows this app's notifications, asking with its own dialog only while it still would
 // (pushPromptDue): iOS and Android show it once, and after that only the system settings change the answer.
 async function systemAllows(): Promise<boolean> {
@@ -85,6 +103,40 @@ export function NotificationSettingsScreen(): React.JSX.Element {
   const [systemOff, setSystemOff] = useState(false)
   const [asking, setAsking] = useState(false)
   const [notChanged, setNotChanged] = useState(false)
+  // Beside a decoy PIN the phone notifies only the open wallet, which the line under the intro and the
+  // sheet say in the full session alone. Without one the line names the wallets the phone does not
+  // notify yet (pushPending.ts), read only once the decoy read said none, so the two lines never show
+  // together. A decoy read that fails shows neither, since every registration then counts a decoy
+  // (pushToken.ts), which makes the second line false, and the first could name a decoy PIN that does
+  // not exist.
+  const [decoyFact, setDecoyFact] = useState(false)
+  const [toOpen, setToOpen] = useState<string[]>([])
+  useEffect(() => {
+    if (inDecoy()) {
+      return
+    }
+    let live = true
+    hasDecoyPin()
+      .catch(() => null)
+      .then(async found => {
+        if (!live) {
+          return
+        }
+        setDecoyFact(found === true)
+        if (found !== false) {
+          return
+        }
+        // A list that cannot be read shows no line, since a guessed one could name the wrong wallets.
+        const names = await walletsStillToOpen(t('drawer.walletName')).catch((): string[] => [])
+        if (live) {
+          setToOpen(names)
+        }
+      })
+    return () => {
+      live = false
+    }
+  }, [t])
+  const line = decoyFact ? t('notifications.decoyOpenWallet') : stillToOpenLine(t, toOpen)
   // The number of the last read or change started, the only one whose answer lands.
   const latest = useRef(0)
 
@@ -198,6 +250,11 @@ export function NotificationSettingsScreen(): React.JSX.Element {
       <Txt role="caption" tone="muted" style={styles.intro}>
         {t('notifications.settingsIntro')}
       </Txt>
+      {line && (
+        <Txt role="caption" tone="muted" style={styles.intro}>
+          {line}
+        </Txt>
+      )}
       <MenuRow
         bleed
         divider={false}
@@ -240,7 +297,7 @@ export function NotificationSettingsScreen(): React.JSX.Element {
           <ErrorBox message={notChanged ? t('notifications.sparkNotChanged') : null} />
         </View>
       )}
-      <SparkNoticeSheet visible={asking} onTurnOn={turnOn} onClose={() => setAsking(false)} />
+      <SparkNoticeSheet visible={asking} decoyFact={decoyFact} onTurnOn={turnOn} onClose={() => setAsking(false)} />
     </Screen>
   )
 }

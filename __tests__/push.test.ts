@@ -7,36 +7,44 @@ import {
   isValidTemplate,
   joinExpiryTemplates,
   joinPaymentTemplates,
-  loadRegistration,
-  needsRegistration,
   paymentTemplates,
   receivedTemplates,
-  registerDeviceMessage,
-  registerDeviceMessageV3,
-  registerDeviceMessageV4,
   registerDeviceMessageV5,
+  registerDeviceMessageV6,
   registerPushDevice,
-  saveRegistration,
   type PushDeps,
+  type PushEvery,
   type PushExpiryText,
   type PushPaymentText,
-  type PushRegistration,
 } from '../src/wallet/push'
+import { StepTimedOut, __resetRegistrationTurnForTests } from '../src/wallet/pushTurn'
 import { consoleLines } from './support/consoleLines'
 
 const DOMAIN = 'lnurl.usevoltz.app'
 const PUB = '02'.padEnd(66, 'a')
 
-function reg(over: Partial<PushRegistration> = {}): PushRegistration {
-  return { pubkey: PUB, platform: 'android', token: 'tok-1', domain: DOMAIN, ...over }
+const SECRET = '0123456789abcdef'.repeat(4)
+const WEBHOOK_ID = 'AbCdEfGhIjKlMnOpQrStUv'
+const EPOCH = '00112233445566778899aabbccddeeff'
+const LEGACY_FILE = `${RNFS.DocumentDirectoryPath}/push-registration.json`
+
+// A gateway that answers every registration 200 with this body, keeping each request.
+function gateway(answer: unknown = { registered: true, webhookId: WEBHOOK_ID, applied: true }) {
+  const sent: string[] = []
+  const request = (async (url: string, init: RequestInit) => {
+    sent.push(`${url}|${String(init.body)}`)
+    return { ok: true, status: 200, json: async () => answer } as unknown as Response
+  }) as unknown as typeof fetch
+  return { sent, request }
 }
 
-function deps(over: Partial<PushDeps> = {}): PushDeps & { sent: string[]; signed: string[] } {
-  const sent: string[] = []
+// Every notice worded, a secret drawn and a gateway that applies, as the app always registers.
+function deps(over: Partial<PushDeps> = {}) {
   const signed: string[] = []
-  return {
-    sent,
-    signed,
+  const saved: [string, string | undefined][] = []
+  const forgotten: number[] = []
+  const g = gateway()
+  const d: PushDeps = {
     gatewayUrl: 'https://lnurl.usevoltz.app/',
     domain: DOMAIN,
     platform: 'android',
@@ -46,152 +54,178 @@ function deps(over: Partial<PushDeps> = {}): PushDeps & { sent: string[]; signed
       signed.push(message)
       return 'deadbeef'
     },
+    text: fullText(),
+    webhook: {
+      secret: SECRET,
+      save: async (id, epoch) => {
+        saved.push([id, epoch])
+      },
+      forgotten: async () => {
+        forgotten.push(1)
+      },
+    },
     now: () => 1_700_000_000_000,
-    request: (async (url: string, init: RequestInit) => {
-      sent.push(`${url}|${String(init.body)}`)
-      return { ok: true, status: 200 } as Response
-    }) as unknown as typeof fetch,
+    request: g.request,
     ...over,
   }
+  return { d, signed, saved, forgotten, sent: g.sent }
 }
 
+const bodyOf = (sent: string): Record<string, unknown> => JSON.parse(sent.split('|')[1]!)
+
 beforeEach(async () => {
-  const file = `${RNFS.DocumentDirectoryPath}/push-registration.json`
-  if (await RNFS.exists(file)) {
-    await RNFS.unlink(file)
+  __resetRegistrationTurnForTests()
+  if (await RNFS.exists(LEGACY_FILE)) {
+    await RNFS.unlink(LEGACY_FILE)
   }
 })
 
-test('the signed statement pins the domain, wallet, platform and token', () => {
-  const message = registerDeviceMessage(DOMAIN, PUB, 'android', 'tok-1', 1700)
-  expect(message.split('\n')).toEqual([
-    'voltz-push:v1',
-    'register-device',
-    DOMAIN,
-    PUB,
-    'android',
-    'tok-1',
-    '1700',
+test('a registration signs and posts a v5 on every call, each a second past the last', async () => {
+  // Nothing is skipped as unchanged: the gateway keeps the registration signed latest, so a repeat
+  // changes nothing there, and only a registration on every connect brings back what it dropped.
+  const { d, signed, sent, saved } = deps()
+  expect(await registerPushDevice(d)).toBe('applied')
+  expect(await registerPushDevice(d)).toBe('applied')
+  expect(signed).toHaveLength(2)
+  expect(signed[0]!.startsWith('voltz-push:v5\nregister-device\nlnurl.usevoltz.app\n')).toBe(true)
+  expect(sent[0]).toContain('https://lnurl.usevoltz.app/api/device')
+  expect(bodyOf(sent[0]!)).toMatchObject({ pubkey: PUB, platform: 'android', token: 'tok-1', signature: 'deadbeef' })
+  expect(sent.map(line => bodyOf(line).timestamp)).toEqual([1_700_000_000, 1_700_000_001])
+  expect(saved).toEqual([
+    [WEBHOOK_ID, undefined],
+    [WEBHOOK_ID, undefined],
   ])
 })
 
-test('a first registration signs and posts', async () => {
-  const d = deps()
-  expect(await registerPushDevice(d)).toBe(true)
-  expect(d.signed).toHaveLength(1)
-  expect(d.sent[0]).toContain('https://lnurl.usevoltz.app/api/device')
-  const body = JSON.parse(d.sent[0].split('|')[1])
-  expect(body).toMatchObject({ pubkey: PUB, platform: 'android', token: 'tok-1', signature: 'deadbeef' })
-  expect(body.timestamp).toBe(1_700_000_000)
+test('a registration given the epoch signs a v6, sends the Spark wording and keeps the epoch beside the id', async () => {
+  const { d, signed, sent, saved } = deps({ every: every() })
+  expect(await registerPushDevice(d)).toBe('applied')
+  expect(signed[0]!.startsWith('voltz-push:v6\n')).toBe(true)
+  expect(signed[0]).toContain(`\n${EPOCH}\n${SECRET}\n`)
+  expect(bodyOf(sent[0]!)).toMatchObject({ ...every(), webhookSecret: SECRET, paymentTitles: PAY_TITLES.join(US) })
+  expect(saved).toEqual([[WEBHOOK_ID, EPOCH]])
 })
 
-test('an unchanged registration sends nothing on the next launch', async () => {
-  const d = deps()
-  await registerPushDevice(d)
-  const again = deps()
-  expect(await registerPushDevice(again)).toBe(false)
-  expect(again.sent).toHaveLength(0)
-  expect(again.signed).toHaveLength(0)
+// `applied` is what a decoy PIN's save waits for, and a 200 alone also answers a registration that lost
+// to one signed later; a gateway from before the field proves nothing either. A v6 that lost keeps no
+// epoch beside the id, since the gateway moves a wallet's row only into the phone's current epoch and the
+// line under Notifications must not count the wallet as registered in this one.
+test('only an answer that says applied true counts as applied, and only it keeps the epoch', async () => {
+  const answers: [unknown, string][] = [
+    [{ registered: true, webhookId: WEBHOOK_ID, applied: true }, 'applied'],
+    [{ registered: true, webhookId: WEBHOOK_ID, applied: false }, 'lost'],
+    [{ registered: true, webhookId: WEBHOOK_ID }, 'lost'],
+    [{ registered: true, webhookId: WEBHOOK_ID, applied: 'true' }, 'lost'],
+    [{ registered: true, webhookId: WEBHOOK_ID, applied: 1 }, 'lost'],
+  ]
+  for (const [answer, outcome] of answers) {
+    const { d, saved } = deps({ every: every(), request: gateway(answer).request })
+    expect(await registerPushDevice(d)).toBe(outcome)
+    expect(saved).toEqual([[WEBHOOK_ID, outcome === 'applied' ? EPOCH : undefined]])
+  }
 })
 
-test('switching wallets re-points the same device', async () => {
-  // The phone keeps its FCM token across a wallet switch, so comparing the token alone
-  // would leave the new wallet with no route for its payments.
-  await saveRegistration(reg())
-  const other = '03'.padEnd(66, 'b')
-  const d = deps({ identity: async () => other })
-  expect(await registerPushDevice(d)).toBe(true)
-  expect((await loadRegistration())?.pubkey).toBe(other)
+// A registration without every part would be a v1 to v4, which puts the phone back in the mode that
+// notifies one wallet and lets the gateway word a payment with its own defaults, amount included. A v6
+// whose own parts are not whole is never sent as the v5 inside it, which would do the same.
+test('no wording fallback produces a v1 to v4 statement, nor a v5 for a v6 that is not whole', async () => {
+  const broken: Partial<PushDeps>[] = [
+    { text: { locale: 'pt-BR', titleTemplate: 'Pagamento recebido', bodyTemplate: 'Voce recebeu {amount} sats' } },
+    { text: v3Text() },
+    { text: { ...fullText(), readyBody: undefined } },
+    { text: { ...fullText(), paymentTitles: undefined } },
+    { text: { ...fullText(), paymentBodies: undefined } },
+    { webhook: { secret: 'not-hex', save: async () => undefined, forgotten: async () => undefined } },
+    { every: { ...every(), epoch: EPOCH.toUpperCase() } },
+    { every: { ...every(), epoch: EPOCH.slice(2) } },
+    { every: { ...every(), sparkTitles: ['A', 'B'].join(US) } },
+    { every: { ...every(), sparkBodies: ['A', '', 'C'].join(US) } },
+  ]
+  for (const over of broken) {
+    const { d, signed, sent } = deps(over)
+    await expect(registerPushDevice(d)).rejects.toThrow('device registration needs')
+    expect(signed).toEqual([])
+    expect(sent).toEqual([])
+  }
 })
 
-test('a rotated token is registered again', async () => {
-  await saveRegistration(reg())
-  const d = deps({ token: 'tok-2' })
-  expect(await registerPushDevice(d)).toBe(true)
+test('the file an earlier build kept goes with the first registration', async () => {
+  await RNFS.writeFile(LEGACY_FILE, JSON.stringify({ pubkey: PUB, platform: 'android', token: 'tok-1', domain: DOMAIN }), 'utf8')
+  expect(await registerPushDevice(deps().d)).toBe('applied')
+  expect(await RNFS.exists(LEGACY_FILE)).toBe(false)
 })
 
-test('a rejected registration is not remembered as done', async () => {
-  const d = deps({
+test('a rejected registration keeps no id', async () => {
+  const { d, saved } = deps({
     request: (async () => ({ ok: false, status: 401 }) as Response) as unknown as typeof fetch,
   })
   await expect(registerPushDevice(d)).rejects.toThrow('401')
-  expect(await loadRegistration()).toBeNull()
+  expect(saved).toEqual([])
 })
 
 test('an empty token is refused before anything is signed', async () => {
-  const d = deps({ token: '   ' })
+  const { d, signed, sent } = deps({ token: '   ' })
   await expect(registerPushDevice(d)).rejects.toThrow()
-  expect(d.signed).toHaveLength(0)
-  expect(d.sent).toHaveLength(0)
-})
-
-test('a corrupt stored registration is treated as none, not as a crash', async () => {
-  await RNFS.writeFile(`${RNFS.DocumentDirectoryPath}/push-registration.json`, '{oops', 'utf8')
-  expect(await loadRegistration()).toBeNull()
-  expect(needsRegistration(null, reg())).toBe(true)
-})
-
-test('wording added in a new statement version re-registers the device', () => {
-  // Registration is decided field by field, so wording introduced by a later version changes nothing
-  // here unless it is compared. Left out, every device already registered stays on the old statement
-  // for good: it goes on receiving the expiry warnings and never the notice this version adds, with
-  // nothing anywhere to notice that it did not move.
-  const text = { ...v3Text(), readyTitle: 'T-ready', readyBody: 'B-ready' }
-  const stored = { ...reg(), text: v3Text() }
-
-  expect(needsRegistration(stored, { ...reg(), text })).toBe(true)
-  expect(needsRegistration({ ...reg(), text }, { ...reg(), text })).toBe(false)
-})
-
-test('the signed statement matches the gateway byte for byte', () => {
-  // The gateway's own tests pin this same golden vector. Both sides build this exact string; drift
-  // on either end shows up in production only as rejected signatures.
-  const pubkey = '02' + 'a'.repeat(64)
-  expect(registerDeviceMessage('lnurl.usevoltz.app', pubkey, 'android', 'tok-1', 1700)).toBe(
-    'voltz-push:v1\nregister-device\nlnurl.usevoltz.app\n02aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nandroid\ntok-1\n1700',
-  )
+  expect(signed).toHaveLength(0)
+  expect(sent).toHaveLength(0)
 })
 
 test('the namespace stays outside the one the SDK refuses to sign', () => {
   // breez/spark-sdk rejects any message whose prefix matches lnurl_models RESERVED_NAMESPACE
   // ("breez-lnurl:", ASCII case-insensitive), so a version string that drifted into it would make
   // every registration fail at signMessage rather than at the gateway.
-  const message = registerDeviceMessage(DOMAIN, PUB, 'android', 'tok-1', 1700)
-  expect(message.slice(0, 12).toLowerCase()).not.toBe('breez-lnurl:')
+  for (const message of [
+    registerDeviceMessageV5(DOMAIN, PUB, 'android', 'tok-1', fullText(), SECRET, 1700),
+    registerDeviceMessageV6(DOMAIN, PUB, 'android', 'tok-1', fullText(), every(), SECRET, 1700),
+  ]) {
+    expect(message.slice(0, 12).toLowerCase()).not.toBe('breez-lnurl:')
+  }
 })
 
-describe('notification wording', () => {
-  const text = {
-    locale: 'pt-BR',
-    titleTemplate: 'Pagamento recebido',
-    bodyTemplate: 'Você recebeu {amount} sats',
-  }
-
-  it('signs the wording, so a token holder cannot choose it', async () => {
-    const d = deps({ text })
-    await registerPushDevice(d)
-    expect(d.signed[0]).toContain('voltz-push:v2')
-    expect(d.signed[0]).toContain('Você recebeu {amount} sats')
-    expect(JSON.parse(d.sent[0]!.split('|')[1]!).bodyTemplate).toBe('Você recebeu {amount} sats')
+describe('a step that never answers', () => {
+  beforeEach(() => {
+    jest.useFakeTimers()
+  })
+  afterEach(() => {
+    jest.useRealTimers()
   })
 
-  it('keeps the older form when the app sends no wording', async () => {
-    const d = deps()
-    await registerPushDevice(d)
-    expect(d.signed[0]).toContain('voltz-push:v1')
-    expect(JSON.parse(d.sent[0]!.split('|')[1]!).bodyTemplate).toBeUndefined()
+  test('a signature that never answers ends the work at 30 s with nothing sent', async () => {
+    const { d, sent, saved } = deps({ sign: () => new Promise<string>(() => undefined) })
+    const outcome = registerPushDevice(d).catch((error: unknown) => error)
+    await jest.advanceTimersByTimeAsync(29_999)
+    expect(sent).toEqual([])
+    await jest.advanceTimersByTimeAsync(1)
+    expect(await outcome).toBeInstanceOf(StepTimedOut)
+    expect(sent).toEqual([])
+    expect(saved).toEqual([])
   })
 
-  it('re-registers when the app language changes', async () => {
-    // Otherwise the device stays addressed in whatever language it was set up in.
-    await saveRegistration({ ...reg(), text })
-    expect(needsRegistration(await loadRegistration(), { ...reg(), text })).toBe(false)
-    expect(
-      needsRegistration(await loadRegistration(), {
-        ...reg(),
-        text: { locale: 'en-US', titleTemplate: 'Payment received', bodyTemplate: 'You received {amount} sats' },
-      }),
-    ).toBe(true)
+  test('a request that never answers is abandoned at 30 s and keeps no id', async () => {
+    const sent: string[] = []
+    const request = (async (url: string, init: RequestInit) => {
+      sent.push(`${url}|${String(init.body)}`)
+      return new Promise<Response>(() => undefined)
+    }) as unknown as typeof fetch
+    const { d, saved } = deps({ request })
+    const outcome = registerPushDevice(d).catch((error: unknown) => error)
+    await jest.advanceTimersByTimeAsync(30_000)
+    expect(await outcome).toBeInstanceOf(StepTimedOut)
+    expect(sent).toHaveLength(1)
+    expect(saved).toEqual([])
+  })
+
+  // A refusal's body is read inside the registration turn, so one that never completes would hold every
+  // later registration and the decoy save.
+  test.each([409, 410])('a %i whose body never completes ends the work at 30 s, keeping nothing', async status => {
+    const request = (async () =>
+      ({ ok: false, status, json: () => new Promise(() => undefined) }) as unknown as Response) as unknown as typeof fetch
+    const { d, saved, forgotten } = deps({ request })
+    const outcome = registerPushDevice(d).catch((error: unknown) => error)
+    await jest.advanceTimersByTimeAsync(30_000)
+    expect(await outcome).toBeInstanceOf(StepTimedOut)
+    expect(saved).toEqual([])
+    expect(forgotten).toEqual([])
   })
 })
 
@@ -222,6 +256,29 @@ function v3Text(over: Partial<PushExpiryText> = {}): PushExpiryText {
   }
 }
 
+const PAY_TITLES = ['T-lnReceived', 'T-lnSent', 'T-lnSendFailed', 'T-onchainSent', 'T-onchainReceived']
+const PAY_BODIES = ['B-lnReceived', 'B-lnSent', 'B-lnSendFailed', 'B-onchainSent', 'B-onchainReceived']
+
+function fullText(over: Partial<PushPaymentText> = {}): PushPaymentText {
+  return {
+    ...v3Text(),
+    readyTitle: 'T-ready',
+    readyBody: 'B-ready',
+    paymentTitles: PAY_TITLES.join(US),
+    paymentBodies: PAY_BODIES.join(US),
+    ...over,
+  }
+}
+
+function every(over: Partial<PushEvery> = {}): PushEvery {
+  return {
+    sparkTitles: ['T-sparkReceived', 'T-sparkReceivedPlain', 'T-tokenReceived'].join(US),
+    sparkBodies: ['B-sparkReceived {amount}', 'B-sparkReceivedPlain', 'B-tokenReceived {amount} {token}'].join(US),
+    epoch: EPOCH,
+    ...over,
+  }
+}
+
 describe('domain expiry reminders', () => {
   it('pins the ceiling and the separator to the values the gateway was built against', () => {
     // The gateway holds both as constants of its own, refusing a longer part and splitting the
@@ -235,66 +292,14 @@ describe('domain expiry reminders', () => {
     expect(TEMPLATE_SEPARATOR).toBe(US)
   })
 
-  it('the v3 statement matches the gateway byte for byte', () => {
-    // The gateway's own tests pin this same golden vector. Written out rather than rebuilt from the
-    // helpers the implementation uses, since a helper that changed would move both sides of the
-    // comparison and assert nothing.
-    const pubkey = '02' + 'a'.repeat(64)
-    expect(
-      registerDeviceMessageV3('lnurl.usevoltz.app', pubkey, 'android', 'tok-1', v3Text(), 1700),
-    ).toBe(
-      'voltz-push:v3\nregister-device\nlnurl.usevoltz.app\n' +
-        '02aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n' +
-        'android\ntok-1\npt-BR\nPagamento recebido\nVoce recebeu {amount} sats\n' +
-        'T-month\u001fT-week\u001fT-lastDay\u001fT-stopped\u001fT-stillOff\n' +
-        'B-month\u001fB-week\u001fB-lastDay\u001fB-stopped\u001fB-stillOff\n' +
-        '1700',
-    )
-  })
-
-  it('hashes to what the gateway hashes, so both ends build one string', () => {
-    // The vector above says what the string looks like; this says it is the same string the other
-    // side builds. The gateway's own tests pin the same sha256, 294 bytes over 14 lines, so this is
-    // the part that keeps failing if either end moves a byte.
-    const pubkey = '02' + 'a'.repeat(64)
-    const ready = { ...v3Text(), readyTitle: 'T-ready', readyBody: 'B-ready' }
-    const message = registerDeviceMessageV4('lnurl.usevoltz.app', pubkey, 'android', 'tok-1', ready, 1700)
-
-    expect(message.split('\n')).toHaveLength(14)
-    expect(Buffer.byteLength(message, 'utf8')).toBe(294)
-    expect(createHash('sha256').update(message, 'utf8').digest('hex')).toBe(
-      'c6676f0feff75d81bf1ceba24baaf3ea1bb2236f305ecafa899f210322048fd1',
-    )
-  })
-
-  it('appends the ready wording at the end, leaving every earlier field where it was', () => {
-    // Compared byte for byte, like the v3 vector above and for the same reason, since the gateway
-    // verifies against exactly these bytes and a field moved by one line rejects every
-    // registration. The point of this one is the shape, not the wording: the expiry pair keeps its
-    // position and its five parts, and the two new fields sit after it and before the timestamp.
-    const pubkey = '02' + 'a'.repeat(64)
-    const ready = { ...v3Text(), readyTitle: 'T-ready', readyBody: 'B-ready' }
-    expect(registerDeviceMessageV4('lnurl.usevoltz.app', pubkey, 'android', 'tok-1', ready, 1700)).toBe(
-      'voltz-push:v4\nregister-device\nlnurl.usevoltz.app\n' +
-        '02aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n' +
-        'android\ntok-1\npt-BR\nPagamento recebido\nVoce recebeu {amount} sats\n' +
-        'T-month\u001fT-week\u001fT-lastDay\u001fT-stopped\u001fT-stillOff\n' +
-        'B-month\u001fB-week\u001fB-lastDay\u001fB-stopped\u001fB-stillOff\n' +
-        'T-ready\nB-ready\n' +
-        '1700',
-    )
-  })
-
   it('separates the statement by newline and the reminders by the unit separator', () => {
     // Swapping the two produces a statement that still looks fine here and that every device is
     // refused on, because the field count the gateway reads no longer matches.
-    const fields = registerDeviceMessageV3(DOMAIN, PUB, 'android', 'tok-1', v3Text(), 1700).split(
-      '\n',
-    )
-    expect(fields).toHaveLength(12)
+    const fields = registerDeviceMessageV5(DOMAIN, PUB, 'android', 'tok-1', fullText(), SECRET, 1700).split('\n')
+    expect(fields).toHaveLength(17)
     expect(fields[9]!.split(US)).toEqual(STAGE_TITLES)
     expect(fields[10]!.split(US)).toEqual(STAGE_BODIES)
-    for (const index of [0, 1, 2, 3, 4, 5, 6, 7, 8, 11]) {
+    for (const index of [0, 1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 15, 16]) {
       expect(fields[index]).not.toContain(US)
     }
   })
@@ -366,117 +371,6 @@ describe('domain expiry reminders', () => {
     expect(expiryTemplates('de', () => '')).toBeNull()
     expect(expiryTemplates('de', () => 'x'.repeat(TEMPLATE_MAX + 1))).toBeNull()
   })
-
-  it('registers on the older statement when the reminders had to be dropped', async () => {
-    // The gateway keeps accepting v2 and answers it with its own English defaults, so a device
-    // that cannot word the reminders still gets them, and still gets its payments.
-    const d = deps({
-      text: {
-        locale: 'pt-BR',
-        titleTemplate: 'Pagamento recebido',
-        bodyTemplate: 'Voce recebeu {amount} sats',
-      },
-    })
-    expect(await registerPushDevice(d)).toBe(true)
-    expect(d.signed[0]).toContain('voltz-push:v2\n')
-    expect(JSON.parse(d.sent[0]!.split('|')[1]!).expiryTitles).toBeUndefined()
-  })
-
-  it('signs and sends the reminders when they are there', async () => {
-    const d = deps({ text: v3Text() })
-    expect(await registerPushDevice(d)).toBe(true)
-    expect(d.signed[0]).toContain('voltz-push:v3\n')
-    expect(JSON.parse(d.sent[0]!.split('|')[1]!).expiryBodies).toBe(STAGE_BODIES.join(US))
-  })
-
-  it('re-registers when only the reminder wording changed', async () => {
-    // The payment wording follows the app language on its own; without the reminders in the
-    // comparison they stay in the language the device was set up in, for a year.
-    await saveRegistration({ ...reg(), text: v3Text() })
-    expect(needsRegistration(await loadRegistration(), { ...reg(), text: v3Text() })).toBe(false)
-    expect(
-      needsRegistration(await loadRegistration(), {
-        ...reg(),
-        text: v3Text({ expiryTitles: STAGE_TITLES.map(t => `de:${t}`).join(US) }),
-      }),
-    ).toBe(true)
-    expect(
-      needsRegistration(await loadRegistration(), {
-        ...reg(),
-        text: v3Text({ expiryBodies: STAGE_BODIES.map(b => `de:${b}`).join(US) }),
-      }),
-    ).toBe(true)
-  })
-
-  it('follows a real change of app language, and goes quiet once it has', async () => {
-    // Synthetic wording cannot show this. It takes two real locales to prove the renderings differ
-    // at all, and the same locale twice to prove the app is not posting on every launch for the
-    // rest of the year, which is how long the gateway keeps the reminders.
-    const i18n = require('../src/i18n').default as typeof import('../src/i18n').default
-    const textFor = (locale: string): PushExpiryText => ({
-      locale,
-      titleTemplate: i18n.t('push.receivedTitle', { lng: locale }),
-      bodyTemplate: i18n.t('push.receivedBody', { lng: locale }),
-      ...expiryTemplates(locale, (key, lng) => i18n.t(key, { lng }))!,
-    })
-
-    const first = deps({ text: textFor('pt-BR') })
-    expect(await registerPushDevice(first)).toBe(true)
-    expect(first.signed[0]).toContain('voltz-push:v3\n')
-
-    const relaunch = deps({ text: textFor('pt-BR') })
-    expect(await registerPushDevice(relaunch)).toBe(false)
-    expect(relaunch.sent).toHaveLength(0)
-
-    const switched = deps({ text: textFor('ja') })
-    expect(await registerPushDevice(switched)).toBe(true)
-    const stored = await loadRegistration()
-    expect(stored?.text?.expiryTitles).toBe(textFor('ja').expiryTitles)
-    expect(stored?.text?.expiryTitles).not.toBe(textFor('pt-BR').expiryTitles)
-    expect(stored?.text?.expiryBodies).not.toBe(textFor('pt-BR').expiryBodies)
-
-    const settled = deps({ text: textFor('ja') })
-    expect(await registerPushDevice(settled)).toBe(false)
-
-    const back = deps({ text: textFor('pt-BR') })
-    expect(await registerPushDevice(back)).toBe(true)
-    expect(await registerPushDevice(deps({ text: textFor('pt-BR') }))).toBe(false)
-  })
-
-  it('signs nothing when the device has no token, reminders included', async () => {
-    const d = deps({ token: '   ', text: v3Text() })
-    await expect(registerPushDevice(d)).rejects.toThrow()
-    expect(d.signed).toHaveLength(0)
-    expect(d.sent).toHaveLength(0)
-  })
-
-  it('leaves the previous wording stored when the gateway refuses, so the next launch retries', async () => {
-    await registerPushDevice(deps({ text: v3Text() }))
-    const changed = v3Text({
-      locale: 'de',
-      expiryTitles: STAGE_TITLES.map(t => `de:${t}`).join(US),
-    })
-    const failing = deps({
-      text: changed,
-      request: (async () => ({ ok: false, status: 500 }) as Response) as unknown as typeof fetch,
-    })
-    await expect(registerPushDevice(failing)).rejects.toThrow('500')
-    expect((await loadRegistration())?.text?.expiryTitles).toBe(STAGE_TITLES.join(US))
-    expect(needsRegistration(await loadRegistration(), { ...reg(), text: changed })).toBe(true)
-  })
-
-  it('reports a dead gateway to the caller instead of resolving as registered', async () => {
-    // App.tsx:89 and ReceiveSpark.tsx:241 call this as fire and forget with .catch, so a gateway
-    // that is down must not take the screen with it, and must not be remembered as done.
-    const d = deps({
-      text: v3Text(),
-      request: (async () => {
-        throw new Error('network down')
-      }) as unknown as typeof fetch,
-    })
-    await expect(registerPushDevice(d).catch(() => 'handled')).resolves.toBe('handled')
-    expect(await loadRegistration()).toBeNull()
-  })
 })
 
 // The gateway substitutes {domain} when it sends the reminder, months later. A renderer that
@@ -501,56 +395,14 @@ it('every locale renders five usable reminders that still carry the domain place
   }
 })
 
-// Version 5 adds the payment notices and the secret the provider signs the wallet's payment events with.
-describe('payment webhook registration (v5)', () => {
-  const SECRET = '0123456789abcdef'.repeat(4)
-  const WEBHOOK_ID = 'AbCdEfGhIjKlMnOpQrStUv'
-  const PAY_TITLES = ['T-lnReceived', 'T-lnSent', 'T-lnSendFailed', 'T-onchainSent', 'T-onchainReceived']
-  const PAY_BODIES = ['B-lnReceived', 'B-lnSent', 'B-lnSendFailed', 'B-onchainSent', 'B-onchainReceived']
-
-  function v5Text(over: Partial<PushPaymentText> = {}): PushPaymentText {
-    return {
-      ...v3Text(),
-      readyTitle: 'T-ready',
-      readyBody: 'B-ready',
-      paymentTitles: PAY_TITLES.join(US),
-      paymentBodies: PAY_BODIES.join(US),
-      ...over,
-    }
-  }
-
-  // A gateway that accepts v5 and answers the id the provider will post to.
-  function gateway(answer: unknown = { registered: true, webhookId: WEBHOOK_ID }) {
-    const sent: string[] = []
-    const request = (async (url: string, init: RequestInit) => {
-      sent.push(`${url}|${String(init.body)}`)
-      return { ok: true, status: 200, json: async () => answer } as unknown as Response
-    }) as unknown as typeof fetch
-    return { sent, request }
-  }
-
-  function v5Deps(over: Partial<PushDeps> = {}) {
-    const saved: string[] = []
-    const forgotten: number[] = []
-    const g = gateway()
-    const d = deps({
-      text: v5Text(),
-      request: g.request,
-      webhook: { secret: SECRET, held: false, save: async id => {
-        saved.push(id)
-      }, forgotten: async () => {
-        forgotten.push(1)
-      } },
-      ...over,
-    })
-    return { d, saved, forgotten, sent: g.sent }
-  }
-
+// Version 5 adds the payment notices and the secret the provider signs the wallet's payment events with,
+// and version 6 the Spark wording and the install's epoch.
+describe('the v5 and v6 statements', () => {
   it('the v5 statement matches the gateway byte for byte', () => {
     // The gateway's own test pins this same string and digest, written out on both sides rather than
     // rebuilt from helpers, so a field moved on either end fails here instead of in production.
     const pubkey = '02' + 'a'.repeat(64)
-    const message = registerDeviceMessageV5('lnurl.usevoltz.app', pubkey, 'android', 'tok-1', v5Text(), SECRET, 1700)
+    const message = registerDeviceMessageV5('lnurl.usevoltz.app', pubkey, 'android', 'tok-1', fullText(), SECRET, 1700)
     expect(message).toBe(
       'voltz-push:v5\nregister-device\nlnurl.usevoltz.app\n' +
         '02aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n' +
@@ -569,102 +421,58 @@ describe('payment webhook registration (v5)', () => {
     )
   })
 
-  it('signs every new field, so none can be swapped under the same signature', () => {
+  // Every signed field, in the order the gateway rebuilds it (test/devices.test.ts there pins the same
+  // string and digest). The epoch is the one value v6 adds that is not wording, and it names nothing the
+  // token does not already name.
+  it('the v6 statement matches the gateway byte for byte', () => {
     const pubkey = '02' + 'a'.repeat(64)
-    const base = registerDeviceMessageV5(DOMAIN, pubkey, 'android', 'tok-1', v5Text(), SECRET, 1700)
+    const message = registerDeviceMessageV6('lnurl.usevoltz.app', pubkey, 'android', 'tok-1', fullText(), every(), SECRET, 1700)
+    expect(message).toBe(
+      'voltz-push:v6\nregister-device\nlnurl.usevoltz.app\n' +
+        '02aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n' +
+        'android\ntok-1\npt-BR\nPagamento recebido\nVoce recebeu {amount} sats\n' +
+        'T-month\u001fT-week\u001fT-lastDay\u001fT-stopped\u001fT-stillOff\n' +
+        'B-month\u001fB-week\u001fB-lastDay\u001fB-stopped\u001fB-stillOff\n' +
+        'T-ready\nB-ready\n' +
+        'T-lnReceived\u001fT-lnSent\u001fT-lnSendFailed\u001fT-onchainSent\u001fT-onchainReceived\n' +
+        'B-lnReceived\u001fB-lnSent\u001fB-lnSendFailed\u001fB-onchainSent\u001fB-onchainReceived\n' +
+        'T-sparkReceived\u001fT-sparkReceivedPlain\u001fT-tokenReceived\n' +
+        'B-sparkReceived {amount}\u001fB-sparkReceivedPlain\u001fB-tokenReceived {amount} {token}\n' +
+        '00112233445566778899aabbccddeeff\n' +
+        '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n' +
+        '1700',
+    )
+    expect(message.split('\n')).toHaveLength(20)
+    expect(createHash('sha256').update(message, 'utf8').digest('hex')).toBe(
+      '9fd62cd5570b84af041ac35890d9dc6dae6b73f071474b9767fa02a82cfa52c3',
+    )
+  })
+
+  it('signs every field v5 and v6 add, so none can be swapped under the same signature', () => {
+    const pubkey = '02' + 'a'.repeat(64)
+    const base = registerDeviceMessageV6(DOMAIN, pubkey, 'android', 'tok-1', fullText(), every(), SECRET, 1700)
     const swapped = [
-      registerDeviceMessageV5(DOMAIN, pubkey, 'android', 'tok-1', v5Text(), 'f'.repeat(64), 1700),
-      registerDeviceMessageV5(DOMAIN, pubkey, 'android', 'tok-1', v5Text({ paymentTitles: 'x' }), SECRET, 1700),
-      registerDeviceMessageV5(DOMAIN, pubkey, 'android', 'tok-1', v5Text({ paymentBodies: 'x' }), SECRET, 1700),
+      registerDeviceMessageV6(DOMAIN, pubkey, 'android', 'tok-1', fullText(), every(), 'f'.repeat(64), 1700),
+      registerDeviceMessageV6(DOMAIN, pubkey, 'android', 'tok-1', fullText({ paymentTitles: 'x' }), every(), SECRET, 1700),
+      registerDeviceMessageV6(DOMAIN, pubkey, 'android', 'tok-1', fullText({ paymentBodies: 'x' }), every(), SECRET, 1700),
+      registerDeviceMessageV6(DOMAIN, pubkey, 'android', 'tok-1', fullText(), every({ sparkTitles: 'x' }), SECRET, 1700),
+      registerDeviceMessageV6(DOMAIN, pubkey, 'android', 'tok-1', fullText(), every({ sparkBodies: 'x' }), SECRET, 1700),
+      registerDeviceMessageV6(DOMAIN, pubkey, 'android', 'tok-1', fullText(), every({ epoch: 'f'.repeat(32) }), SECRET, 1700),
     ]
     for (const other of swapped) {
       expect(other).not.toBe(base)
     }
-    // The v4 lines stay where v4 has them, so the gateway's older parse is untouched.
-    const v4 = registerDeviceMessageV4(DOMAIN, pubkey, 'android', 'tok-1', v5Text(), 1700).split('\n')
-    expect(base.split('\n').slice(1, 13)).toEqual(v4.slice(1, 13))
-  })
-
-  it('signs v5 with the secret and the wording, and sends the same fields', async () => {
-    const { d, sent } = v5Deps()
-    expect(await registerPushDevice(d)).toBe(true)
-    expect(d.signed[0]!.startsWith('voltz-push:v5\n')).toBe(true)
-    expect(d.signed[0]).toContain(SECRET)
-    const body = JSON.parse(sent[0]!.split('|')[1]!)
-    expect(body).toMatchObject({
-      webhookSecret: SECRET,
-      paymentTitles: PAY_TITLES.join(US),
-      paymentBodies: PAY_BODIES.join(US),
-      readyTitle: 'T-ready',
-    })
-  })
-
-  it('keeps the id the gateway answered, and never writes the secret to the registration file', async () => {
-    const { d, saved } = v5Deps()
-    await registerPushDevice(d)
-    expect(saved).toEqual([WEBHOOK_ID])
-    const file = await RNFS.readFile(`${RNFS.DocumentDirectoryPath}/push-registration.json`, 'utf8')
-    expect(file).not.toContain(SECRET)
-    expect(JSON.parse(file).text.paymentTitles).toBe(PAY_TITLES.join(US))
-  })
-
-  it('registers again while no id is held for the secret, however unchanged the file is', async () => {
-    // A secret drawn again after a removal or a deletion has to reach the gateway, or every notice
-    // signed with it is refused there.
-    await registerPushDevice(v5Deps().d)
-    const again = v5Deps()
-    expect(await registerPushDevice(again.d)).toBe(true)
-    const held = v5Deps({
-      webhook: { secret: SECRET, held: true, save: async () => undefined, forgotten: async () => undefined },
-    })
-    expect(await registerPushDevice(held.d)).toBe(false)
-    expect(held.sent).toHaveLength(0)
-  })
-
-  it('re-registers when only the payment wording changed', () => {
-    const stored = { ...reg(), text: v5Text() }
-    expect(needsRegistration(stored, { ...reg(), text: v5Text() })).toBe(false)
-    expect(needsRegistration(stored, { ...reg(), text: v5Text({ paymentTitles: 'other' }) })).toBe(true)
-    expect(needsRegistration(stored, { ...reg(), text: v5Text({ paymentBodies: 'other' }) })).toBe(true)
+    // The v5 lines up to the payment wording stay where v5 has them.
+    const v5 = registerDeviceMessageV5(DOMAIN, pubkey, 'android', 'tok-1', fullText(), SECRET, 1700).split('\n')
+    expect(base.split('\n').slice(1, 15)).toEqual(v5.slice(1, 15))
   })
 
   it('remembers nothing when the gateway accepts without a usable id, so the next connect retries', async () => {
-    for (const answer of [{ registered: true }, { webhookId: '../device' }, null]) {
-      const g = gateway(answer)
-      const saved: string[] = []
-      const d = deps({
-        text: v5Text(),
-        request: g.request,
-        webhook: { secret: SECRET, held: false, save: async id => {
-        saved.push(id)
-      }, forgotten: async () => undefined },
-      })
+    for (const answer of [{ registered: true, applied: true }, { webhookId: '../device', applied: true }, null]) {
+      const { d, saved } = deps({ request: gateway(answer).request })
       await expect(registerPushDevice(d)).rejects.toThrow('without a webhook id')
       expect(saved).toEqual([])
-      expect(await loadRegistration()).toBeNull()
     }
-  })
-
-  it('stays on v4 without a secret, and stores no payment wording it did not sign', async () => {
-    const d = deps({ text: v5Text(), request: gateway().request })
-    expect(await registerPushDevice(d)).toBe(true)
-    expect(d.signed[0]!.startsWith('voltz-push:v4\n')).toBe(true)
-    expect((await loadRegistration())?.text?.paymentTitles).toBeUndefined()
-    // The secret arriving later is then a change, and moves the device to v5.
-    const later = v5Deps()
-    expect(await registerPushDevice(later.d)).toBe(true)
-    expect(later.d.signed[0]!.startsWith('voltz-push:v5\n')).toBe(true)
-  })
-
-  it('never signs a secret that is not 64 hex characters', async () => {
-    const d = deps({
-      text: v5Text(),
-      request: gateway().request,
-      webhook: { secret: 'not-hex', held: false, save: async () => undefined, forgotten: async () => undefined },
-    })
-    await registerPushDevice(d)
-    expect(d.signed[0]!.startsWith('voltz-push:v4\n')).toBe(true)
-    expect(d.signed[0]).not.toContain('not-hex')
   })
 
   // A gateway that answers every registration with one refusal, counting the requests.
@@ -678,21 +486,23 @@ describe('payment webhook registration (v5)', () => {
   }
 
   it('raises nothing for a secret the gateway refused as forgotten, retires it once and keeps nothing', async () => {
-    const g = refusing(410, () => ({ error: 'forgotten' }))
-    const { d, saved, forgotten } = v5Deps({ request: g.request })
+    for (const over of [{}, { every: every() }]) {
+      const g = refusing(410, () => ({ error: 'forgotten' }))
+      const { d, saved, forgotten } = deps({ ...over, request: g.request })
 
-    expect(await registerPushDevice(d)).toBe(false)
+      expect(await registerPushDevice(d)).toBe('none')
 
-    expect(forgotten).toHaveLength(1)
-    expect(g.sent).toHaveLength(1)
-    expect(saved).toEqual([])
-    expect(await loadRegistration()).toBeNull()
+      expect(forgotten).toHaveLength(1)
+      expect(g.sent).toHaveLength(1)
+      expect(saved).toEqual([])
+    }
   })
 
   it('never logs the secret, whatever the gateway answers', async () => {
     const lines = await consoleLines(async () => {
-      await registerPushDevice(v5Deps().d)
-      await registerPushDevice(v5Deps({ request: refusing(410, () => ({ error: 'forgotten' })).request }).d)
+      await registerPushDevice(deps().d)
+      await registerPushDevice(deps({ every: every() }).d)
+      await registerPushDevice(deps({ request: refusing(410, () => ({ error: 'forgotten' })).request }).d)
       for (const request of [
         refusing(500, () => ({ error: 'internal' })).request,
         refusing(410, () => {
@@ -703,7 +513,7 @@ describe('payment webhook registration (v5)', () => {
           throw new Error('network down')
         }) as unknown as typeof fetch,
       ]) {
-        await registerPushDevice(v5Deps({ request }).d).catch(() => undefined)
+        await registerPushDevice(deps({ request }).d).catch(() => undefined)
       }
     })
     for (const line of lines) {
@@ -723,11 +533,21 @@ describe('payment webhook registration (v5)', () => {
       [500, () => ({ error: 'forgotten' })],
     ] as const) {
       const g = refusing(status, body)
-      const { d, saved, forgotten } = v5Deps({ request: g.request })
+      const { d, saved, forgotten } = deps({ request: g.request })
       await expect(registerPushDevice(d)).rejects.toThrow(`device registration failed with ${status}`)
       expect(forgotten).toEqual([])
       expect(saved).toEqual([])
     }
+  })
+
+  it('reports a dead gateway to the caller instead of resolving as registered', async () => {
+    const { d, saved } = deps({
+      request: (async () => {
+        throw new Error('network down')
+      }) as unknown as typeof fetch,
+    })
+    await expect(registerPushDevice(d)).rejects.toThrow('network down')
+    expect(saved).toEqual([])
   })
 })
 

@@ -55,6 +55,7 @@ import {
   sparkRegisterLnAddress,
 } from '../src/wallet/spark'
 import { registerPushDevice } from '../src/wallet/push'
+import { pushText, pushWebhook } from './support/pushDeps'
 import { lastLnAddress, rememberLnAddress } from '../src/wallet/lnAddressMemory'
 import { openStoreOrder, recordSpendIntent } from '../src/wallet/storePurchase'
 import { quoteName } from '../src/wallet/namePurchase'
@@ -385,6 +386,20 @@ describe('the request', () => {
     })
   })
 
+  // A decoy saved with no push token trusts the mark's absence, so a deletion may not take it.
+  test('leaves the v6 mark', async () => {
+    await withKeychain(async () => {
+      await Keychain.setGenericPassword('pushv6', 'v6', { service: 'com.voltz.wallet.pushv6' })
+      await webhookStateFor('primary', PUBKEY)
+      answers.request = [202, PENDING]
+
+      expect(await requestDeletion(deps())).toMatchObject({ kind: 'pending' })
+      await deviceForgetSettled()
+
+      expect(await Keychain.getGenericPassword({ service: 'com.voltz.wallet.pushv6' })).toMatchObject({ password: 'v6' })
+    })
+  })
+
   test('sends the forget with the key and the proof only, and drops it once answered', async () => {
     await withKeychain(async () => {
       const { secret } = await webhookStateFor('primary', PUBKEY)
@@ -584,18 +599,17 @@ describe('the local cleanup on the device touches only this wallet', () => {
     },
   }
 
-  async function write(registrationOf: string) {
+  async function write() {
     for (const [file, value] of Object.entries(seed)) {
       await RNFS.writeFile(`${DOCS}/${file}`, JSON.stringify(value), 'utf8')
     }
-    await RNFS.writeFile(`${DOCS}/push-registration.json`, JSON.stringify({ pubkey: registrationOf, platform: 'ios', token: 't', domain: 'usevoltz.app' }), 'utf8')
   }
 
   const read = async (file: string) =>
     (await RNFS.exists(`${DOCS}/${file}`)) ? JSON.parse(await RNFS.readFile(`${DOCS}/${file}`, 'utf8')) : null
 
   test("every file keeps the other wallet's entry as it was, and loses this one's", async () => {
-    await write(PUBKEY)
+    await write()
     await dropLocalRecords('primary', PUBKEY)
     for (const file of ['ln-address-last.json', 'purchases.json', 'purchase-asked.json', 'domain-tier.json', 'domain-mine.json', 'domain-purchase.json', 'lnurl-domain.json', 'released-lines.json']) {
       expect([file, await read(file)]).toEqual([file, { other: (seed[file] as Record<string, unknown>).other }])
@@ -611,13 +625,12 @@ describe('the local cleanup on the device touches only this wallet', () => {
     })
     // This wallet owned its domain and no other wallet here owns one, so the labels it gave go too.
     expect(await read('domain-wallet-labels.json')).toBeNull()
-    expect(await read('push-registration.json')).toBeNull()
   })
 
   // A cleanup that failed on a file it cannot read would stay pending for good, since every status
   // read runs it again from the start; one that wrote over the file would lose another wallet's proof.
   test('goes past a proof file or store book it cannot read, leaving each byte of it', async () => {
-    await write(PUBKEY)
+    await write()
     const torn: Record<string, string> = {
       'store-orders.json': '{"orders": {"o1": "primary"',
       'purchases.json': '{"primary": {"name": {"reference": "n',
@@ -637,18 +650,24 @@ describe('the local cleanup on the device touches only this wallet', () => {
     }
   })
 
-  test("another wallet's push registration and an owner's labels survive", async () => {
-    await write(OTHER)
+  // An older build's record of its last registration, which can name this key and is in iCloud backups.
+  test('the push record an older build kept goes too', async () => {
+    await RNFS.writeFile(`${DOCS}/push-registration.json`, JSON.stringify({ pubkey: PUBKEY, token: 'tok' }), 'utf8')
+    await dropLocalRecords('primary', PUBKEY)
+    expect(await RNFS.exists(`${DOCS}/push-registration.json`)).toBe(false)
+  })
+
+  test("an owner's labels survive while another wallet here owns a domain", async () => {
+    await write()
     const tier = seed['domain-tier.json'] as Record<string, { state: { role: string } }>
     await RNFS.writeFile(`${DOCS}/domain-tier.json`, JSON.stringify({ ...tier, other: { ...tier.other, state: { role: 'owner' } } }), 'utf8')
     await dropLocalRecords('primary', PUBKEY)
-    expect((await read('push-registration.json'))?.pubkey).toBe(OTHER)
     expect(await read('domain-wallet-labels.json')).toEqual({ [OTHER]: 'Mom' })
   })
 
   test("forgets this wallet's payment webhook secret and id, and keeps another wallet's", async () => {
     await withKeychain(async () => {
-      await write(PUBKEY)
+      await write()
       const mine = await webhookStateFor('primary', PUBKEY)
       await noteGatewayWebhookId('primary', mine.secret, 'AbCdEfGhIjKlMnOpQrStUv', PUBKEY)
       const OTHER_KEY = '03'.padEnd(66, 'c')
@@ -678,7 +697,7 @@ describe('the local cleanup on the device touches only this wallet', () => {
   })
 
   test('a guest keeps the domain it was pointed at, since the domain was not its own', async () => {
-    await write(PUBKEY)
+    await write()
     const tier = seed['domain-tier.json'] as Record<string, { state: { role: string } }>
     await RNFS.writeFile(`${DOCS}/domain-tier.json`, JSON.stringify({ ...tier, primary: { ...tier.primary, state: { role: 'member' } } }), 'utf8')
     await dropLocalRecords('primary', PUBKEY)
@@ -734,7 +753,7 @@ describe('nothing on the device recreates the account while held', () => {
     await writeDeletionMark('primary', { pubkey: PUBKEY, state: 'asked', askedAt: NOW })
     const sign = jest.fn(async () => 'sig')
     const request = fakeFetch as unknown as typeof fetch
-    expect(await registerPushDevice({ gatewayUrl: 'https://usevoltz.app', domain: 'usevoltz.app', platform: 'ios', token: 't', identity: async () => PUBKEY, sign, request })).toBe(false)
+    expect(await registerPushDevice({ gatewayUrl: 'https://usevoltz.app', domain: 'usevoltz.app', platform: 'ios', token: 't', identity: async () => PUBKEY, sign, request, text: pushText(), webhook: pushWebhook() })).toBe('none')
     const store = { gatewayUrl: 'https://usevoltz.app', domain: 'usevoltz.app', pubkey: PUBKEY, sign, request }
     expect(await openStoreOrder(store, 'apple', 'name', 'alice')).toEqual({ kind: 'refused', status: 409, code: 'deleted' })
     expect(await recordSpendIntent(store, 'alice')).toEqual({ kind: 'refused', status: 409, code: 'deleted' })
@@ -1244,8 +1263,10 @@ describe('one lookup of the mark, and a seed deleted from another device', () =>
       identity: async () => PUBKEY,
       sign: async () => 'sig',
       request: fakeFetch as unknown as typeof fetch,
+      text: pushText(),
+      webhook: pushWebhook(),
     })
-    expect(push).toBe(false)
+    expect(push).toBe('none')
     expect(calls.filter(c => c.url.endsWith('/api/device'))).toEqual([])
   })
 

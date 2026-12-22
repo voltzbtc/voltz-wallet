@@ -1,5 +1,6 @@
 import * as Keychain from 'react-native-keychain'
 import { getBreezLnurlDomain } from '../config'
+import { resetEpoch } from './pushEpoch'
 import { secureBytes, toHex } from './secureRandom'
 import { forgetProof, isWebhookSecret } from './webhook'
 
@@ -13,9 +14,12 @@ import { forgetProof, isWebhookSecret } from './webhook'
 // next pass replaces the webhook rather than keep one the gateway would refuse as unsigned.
 export type WebhookState = {
   secret: string
-  // The gateway's id for this wallet, device and secret, from the last v5 registration it accepted. The
+  // The gateway's id for this wallet, device and secret, from the last registration it accepted. The
   // gateway keeps one record per secret, so a secret drawn again is answered a new id.
   webhookId?: string
+  // The install's epoch that registration was a v6 in (pushEpoch.ts), none after a v5. Read only to tell
+  // which wallets have not registered in the current epoch yet.
+  epoch?: string
   // The SDK webhook this device registered with this secret, and the URL it was registered for.
   sdk?: { id: string; url: string }
   // The identity key the secret was drawn for, which is the key every registration with it names. It
@@ -58,7 +62,7 @@ function parse(raw: string): WebhookState | null {
   if (typeof value !== 'object' || value === null) {
     return null
   }
-  const { secret, webhookId, sdk, pubkey } = value as Record<string, unknown>
+  const { secret, webhookId, sdk, pubkey, epoch } = value as Record<string, unknown>
   if (!isWebhookSecret(secret)) {
     return null
   }
@@ -68,6 +72,9 @@ function parse(raw: string): WebhookState | null {
   }
   if (typeof pubkey === 'string') {
     state.pubkey = pubkey
+  }
+  if (typeof epoch === 'string') {
+    state.epoch = epoch
   }
   const marker = sdk as { id?: unknown; url?: unknown } | undefined
   if (typeof marker?.id === 'string' && typeof marker.url === 'string') {
@@ -125,7 +132,12 @@ export function webhookStateFor(walletId: string, pubkey: string): Promise<Webho
       return held
     }
     if (held) {
-      await retireHeld(walletId, held, held.pubkey ?? pubkey)
+      // Only the retire is under the reset, since a read that fails before it drops nothing and registers
+      // nothing.
+      await underReset(async retire => {
+        await retireHeld(walletId, held, held.pubkey ?? pubkey, retire)
+        return true
+      })
     }
     const fresh: WebhookState = { secret: drawWebhookSecret(), pubkey }
     await write(walletId, fresh)
@@ -145,8 +157,19 @@ function update(walletId: string, secret: string, change: (state: WebhookState) 
   })
 }
 
-export function noteGatewayWebhookId(walletId: string, secret: string, webhookId: string, pubkey: string): Promise<void> {
-  return update(walletId, secret, state => ({ ...state, webhookId, pubkey }))
+// The epoch goes with the id it was answered in, and a v5's answer drops the one an earlier v6 left.
+export function noteGatewayWebhookId(
+  walletId: string,
+  secret: string,
+  webhookId: string,
+  pubkey: string,
+  epoch?: string,
+): Promise<void> {
+  return update(walletId, secret, state => {
+    const next: WebhookState = { ...state, webhookId, pubkey }
+    delete next.epoch
+    return epoch ? { ...next, epoch } : next
+  })
 }
 
 export function noteSdkWebhook(walletId: string, secret: string, sdk: { id: string; url: string }): Promise<void> {
@@ -237,14 +260,23 @@ export function loadRetiring(pubkey: string): Promise<RetiringWebhook | null> {
  * `pubkey` is the wallet's identity key when the caller knows it, and the one written with the secret
  * otherwise. A state that names something the provider may hold with no key to file it under is left as
  * it is, since dropping it would lose the only record of that webhook.
+ *
+ * Runs under the epoch reset (underReset), its own read included, and answers whether it deleted the
+ * epoch; a throw after the delete is a RetireFailedAfterReset.
  */
-export function retireWebhookState(walletId: string, pubkey?: string): Promise<void> {
-  return inTurn(async () => {
-    const state = await loadWebhookState(walletId)
-    if (state) {
-      await retireHeld(walletId, state, pubkey)
-    }
-  })
+export function retireWebhookState(walletId: string, pubkey?: string): Promise<boolean> {
+  return inTurn(() =>
+    underReset(async retire => {
+      const found = await readEntry(walletId)
+      if (found === null) {
+        return false
+      }
+      if (found.state) {
+        await retireHeld(walletId, found.state, pubkey, retire)
+      }
+      return true
+    }),
+  )
 }
 
 /**
@@ -253,18 +285,92 @@ export function retireWebhookState(walletId: string, pubkey?: string): Promise<v
  * refuses a marked secret while it keeps the mark, and the app never sends a retired secret again, so
  * retiring it is what makes the next connect draw a fresh one. A state retired or drawn again meanwhile
  * is another registration's and stays. The forget this queues finds the secret already marked and
- * changes nothing there.
+ * changes nothing there. Runs under the epoch reset as retireWebhookState does, so an entry that holds
+ * another secret, which queues no forget, deletes the epoch too.
  */
 export function retireForgottenSecret(walletId: string, secret: string, pubkey: string): Promise<void> {
   return inTurn(async () => {
-    const state = await loadWebhookState(walletId)
-    if (state?.secret === secret) {
-      await retireHeld(walletId, state, pubkey)
-    }
+    await underReset(async retire => {
+      const found = await readEntry(walletId)
+      if (found === null) {
+        return false
+      }
+      if (found.state?.secret === secret) {
+        await retireHeld(walletId, found.state, pubkey, retire)
+      }
+      return true
+    })
   })
 }
 
-async function retireHeld(walletId: string, state: WebhookState, pubkey?: string): Promise<void> {
+// The wallet's entry as the Keychain answers it, null only when it holds none (its false, P25), which
+// loadWebhookState folds together with an entry that does not parse. Such an entry is `{ state: null }`.
+async function readEntry(walletId: string): Promise<{ state: WebhookState | null } | null> {
+  const creds = await Keychain.getGenericPassword({ service: serviceFor(walletId) })
+  return creds ? { state: parse(creds.password) } : null
+}
+
+// How far one retire got, for the epoch reset at its boundary.
+type Retire = {
+  // The retired secret's forget is written to the queue.
+  forgotten: boolean
+  // The epoch file is deleted.
+  reset: boolean
+}
+
+// A retire that threw after it deleted the epoch, with what it threw. A removal that lets the failure go
+// still registers the connected wallet, so the new epoch does not wait for the next connect.
+export class RetireFailedAfterReset extends Error {
+  constructor(readonly reason: unknown) {
+    super(reason instanceof Error ? reason.message : String(reason))
+    this.name = 'RetireFailedAfterReset'
+  }
+}
+
+// Whether a retire's failure came after it deleted the epoch.
+export const epochResetBy = (error: unknown): boolean => error instanceof RetireFailedAfterReset
+
+async function resetUnlessForgotten(retire: Retire): Promise<void> {
+  if (retire.forgotten || retire.reset) {
+    return
+  }
+  await resetEpoch()
+  retire.reset = true
+}
+
+/**
+ * Runs one entry into retireHeld under the epoch reset (pushEpoch.ts), which every entry takes, and
+ * answers whether the epoch was deleted. A retire that ends, by a return or a throw, before the retired
+ * secret's forget is written would leave the gateway counting the wallet in the install's epoch with
+ * nothing queued to take it off, so the epoch goes first and the next registration starts a new one. A
+ * delete that fails throws PushResetFailed in place of whatever ended the retire.
+ *
+ * `work` answers false when its read found no entry, the one exit that deletes nothing, since retireHeld
+ * drops the entry only after its forget is written or the epoch deleted, so no entry means the last secret
+ * was forgotten or reset already. Removing the open wallet retires it twice, and the second always finds
+ * none.
+ */
+async function underReset(work: (retire: Retire) => Promise<boolean>): Promise<boolean> {
+  const retire: Retire = { forgotten: false, reset: false }
+  let found: boolean
+  try {
+    found = await work(retire)
+  } catch (error) {
+    await resetUnlessForgotten(retire)
+    throw retire.reset ? new RetireFailedAfterReset(error) : error
+  }
+  if (found) {
+    await resetUnlessForgotten(retire)
+  }
+  return retire.reset
+}
+
+async function retireHeld(
+  walletId: string,
+  state: WebhookState,
+  pubkey: string | undefined,
+  retire: Retire,
+): Promise<void> {
   const entry: RetiringWebhook = {
     webhookIds: state.webhookId ? [state.webhookId] : [],
     sdkIds: state.sdk ? [state.sdk.id] : [],
@@ -291,8 +397,13 @@ async function retireHeld(walletId: string, state: WebhookState, pubkey?: string
   const domain = getBreezLnurlDomain()
   const keys = [...new Set([state.pubkey, pubkey].filter((k): k is string => typeof k === 'string'))]
   if (domain && keys.length > 0) {
-    await addForgets(keys.map(k => ({ pubkey: k.trim().toLowerCase(), proof: forgetProof(domain, k, state.secret) })))
+    retire.forgotten = await addForgets(
+      keys.map(k => ({ pubkey: k.trim().toLowerCase(), proof: forgetProof(domain, k, state.secret) })),
+    )
   }
+  // The entry outlives the retire until its forget is queued or the epoch is gone, so a later retire that
+  // finds no entry has nothing left to reset.
+  await resetUnlessForgotten(retire)
   await Keychain.resetGenericPassword({ service: serviceFor(walletId) })
 }
 
@@ -372,13 +483,15 @@ async function writeForgets(entries: DeviceForget[]): Promise<void> {
 }
 
 // A key the gateway would refuse as malformed is never queued, since its forget could never be answered.
-async function addForgets(entries: DeviceForget[]): Promise<void> {
+// Answers whether a forget was written, false when the filter left none.
+async function addForgets(entries: DeviceForget[]): Promise<boolean> {
   const fresh = entries.filter(entry => PUBKEY.test(entry.pubkey) && PROOF.test(entry.proof))
   if (fresh.length === 0) {
-    return
+    return false
   }
   const held = await readForgets()
   await writeForgets([...held.filter(other => !fresh.some(entry => sameForget(other, entry))), ...fresh])
+  return true
 }
 
 // Whether a queued forget was made with this state's secret, under any key.

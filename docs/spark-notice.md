@@ -64,7 +64,12 @@ voltz-spark-watch:v1\nforget\n{domain}\n{pubkey}\n{timestamp}
   anywhere, since a lock screen is read by whoever holds the phone. A translation that breaks a rule,
   or carries a marker other than these two, falls back to English for that part.
 - **When.** Registration rides on `ensurePushRegistered`, after the device registration, so a new
-  token, a locale change and a decoy PIN reach the gateway the way the Lightning notices do. It runs
+  token, a locale change and a decoy PIN reach the gateway the way the Lightning notices do. On a phone
+  with no decoy PIN the device registration is a v6, which carries the same three parts for the whole
+  phone, so the gateway words every watched wallet's arrival there with the phone's latest set and
+  reads this route's `titles` and `bodies` only for a phone that notifies one wallet. A decoy PIN
+  turned on or moved registers the open wallet's watch with the plain twins inside its save, right after
+  the save's device v5 and before the PIN is written (`docs/decoy-pin.md`). It runs
   only for a wallet whose read shows the Voltz reader. A wallet naming none or another reader is never
   registered. It is sent on every call, never skipped as unchanged: the gateway drops this phone's row
   on paths the app never hears of (a turn-off on another phone, the watcher's withdrawal, the cascade
@@ -90,8 +95,7 @@ wallet whose data it erases.
   says what the operators answered: on, off, turning off (until the next open, or until an exit ends),
   another reader, unread, or a turn-on an exit refused. A read or a change in flight shows skeletons.
   Turning on opens a sheet that says the reader sees the wallet, can only look, does not end with the
-  app, holds on every phone, and that with several wallets on the phone only the open one gets the
-  notice; only its button turns it on. From off the switch always opens the
+  app, and holds on every phone; only its button turns it on. From off the switch always opens the
   sheet, whatever the system says, and its button names the reader only while the system shows this
   app's notifications. When they are off and the system would still show its dialog (`pushPromptDue`),
   the button asks through it and turns the notice on only on a yes. When the system will not ask, or
@@ -107,12 +111,12 @@ wallet whose data it erases.
   record of wallets shown is `spark-notice-card.json` in the app's documents. A turn-on that lands,
   or any turn-off, from the row under Notifications enters the wallet there too, since the person
   already knows the notice; a turn-on that did not land leaves the card due.
-- **Several wallets on one phone.** Only the wallet that is open gets the notice, as with the
-  Lightning notices. The gateway holds one wallet per device token (`docs/push-notifications.md`),
-  and each connect registers the phone again for the wallet it opened, so a wallet that is not open
-  gets no notice on that phone even when its notice is on. The sheet says so in its last fact, worded
-  as a condition so it stays true on a phone with one wallet; it shows always, and no wallet count is
-  read for it.
+- **Several wallets on one phone.** Every wallet whose notice is on gets it, as with the Lightning
+  notices, once it has opened on the phone in the install's current epoch
+  (`docs/push-notifications.md`, Every wallet), whichever wallet is open. Beside a decoy PIN the phone
+  notifies only the wallet that registered last, its open one, and the sheet says so in a last fact,
+  shown in the full session while a decoy PIN exists, and never in the decoy session,
+  which has to look like a phone with one wallet and no decoy.
 
 ## Invariants
 
@@ -125,8 +129,9 @@ wallet whose data it erases.
   `__tests__/sparkWatch.test.ts`.
 - I11. Every removal of the row is followed by a new registration on the next call.
   `__tests__/sparkWatchPaths.test.ts`.
-- I13. The three parts keep the gateway's rules in every locale, and a decoy set carries no marker.
-  `__tests__/sparkWatch.test.ts`.
+- I13. The three parts keep the gateway's rules in every locale, and a decoy set carries no marker. A
+  v6 device registration carries the full set the watch sends, and a v5 beside a decoy PIN carries
+  none. `__tests__/sparkWatch.test.ts`, `__tests__/pushToken.test.ts`.
 - I14. The reader is never named while the phone's notifications are not allowed at the turn-on.
   `__tests__/sparkNoticeRow.test.tsx`.
 - I15. A phone never asked turns the notice on from Notifications through the system's dialog.

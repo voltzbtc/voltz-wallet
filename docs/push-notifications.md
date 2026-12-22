@@ -27,8 +27,9 @@ with the app in front, FCM hands the message to the process instead,
 ## Design
 
 - **The sender is the lightning address gateway**, which runs next to the LNURL server on the
-  wallet's domain (see `docs/custom-domain.md`). It holds one wallet per device token, which is why
-  the device registers again every time a wallet connects.
+  wallet's domain (see `docs/custom-domain.md`). Each wallet registers itself on every connect, and
+  the gateway notifies every wallet registered on the phone in the install's current epoch, or, beside
+  a decoy PIN, only the wallet that registered last (Every wallet).
 - **No `setBackgroundMessageHandler`.** Every message the gateway sends carries a notification block
   that the system draws on its own while the app is away, so a background handler would add an
   execution surface and change nothing.
@@ -67,7 +68,8 @@ with the app in front, FCM hands the message to the process instead,
   on iOS, where only an authorized or provisional answer counts), reads the FCM token, and calls
   `registerPushDevice` in `wallet/push.ts` with the platform it runs on. It returns `false` when the
   app has no custom lightning address domain, when permission is refused or not yet given, and when
-  the registration is unchanged.
+  the gateway took nothing (a wallet held by a deletion, or a secret it forgot). Nothing is skipped as
+  unchanged: every call registers, so a connect always puts its wallet back in the phone's set.
 - `App.tsx` calls it without prompting whenever a wallet connects, and `ReceiveSpark.tsx` does the
   same once the wallet has an address someone can pay. While the system's dialog is still to come,
   Receive shows its own card first, and only its Turn on calls it with the prompt; Not now keeps the
@@ -95,16 +97,16 @@ wallet turns on ([spark-notice.md](spark-notice.md)), and a conversion sends non
 
 - **The secret is drawn on the device**, 32 bytes from `crypto.getRandomValues`, and kept in the
   Keychain per wallet with the gateway's webhook id and a marker of the SDK webhook made with it
-  (`wallet/webhookSecret.ts`). It travels only inside the signed `voltz-push:v5` registration and in
-  `registerWebhook`. The registration file never holds it.
+  (`wallet/webhookSecret.ts`). It travels only inside the signed `voltz-push:v5` or `voltz-push:v6`
+  registration and in `registerWebhook`.
 - **The v5 statement** is v4 with the five payment notices (`PAYMENT_EVENTS` in `wallet/push.ts`, in
   that order, joined by the unit separator) and then the secret, before the timestamp.
   `__tests__/push.test.ts` pins a golden vector and digest that the gateway has to build byte for
-  byte. A device that cannot render the notices stays on v4. One whose secret cannot be read or
-  drawn sends no registration at all, the lightning address notices
-  included, and the next connect tries again (`ensurePushRegistered` in `wallet/pushToken.ts`). The
-  gateway answers v5 with `{ webhookId }`, which is kept; an answer without a usable one leaves the
-  registration unsaved, so the next connect sends it again.
+  byte, for v5 and for v6. A device that cannot word every notice, or whose secret cannot be read or
+  drawn, sends no registration at all, the lightning address notices included, and the next connect
+  tries again (`ensurePushRegistered` in `wallet/pushToken.ts`); it never falls back to v1 to v4. The
+  gateway answers with `{ webhookId, applied }`, and the id is kept with the epoch the registration
+  signed; an answer without a usable id keeps nothing.
 - **The webhook URL** is `https://<domain>/api/push/spark/<webhookId>`. The push token never goes in
   it, since the provider is a third party.
 - **Each connect runs one pass** (`wallet/paymentWebhook.ts`) after the registration, never awaited:
@@ -128,7 +130,8 @@ wallet turns on ([spark-notice.md](spark-notice.md)), and a conversion sends non
   signs its deliveries with, pinned by a golden vector in `__tests__/deviceForget.test.ts`. Every drop
   of a secret goes through `retireHeld` in `wallet/webhookSecret.ts`, reached from
   `retireWebhookState`, `retireForgottenSecret` and `webhookStateFor`, and it queues the key and the
-  proof in the Keychain before it drops the secret, whether or not a webhook id came back; drawing a
+  proof in the Keychain, or deletes the install's epoch when it cannot (Every wallet), before it drops
+  the secret, whether or not a webhook id came back; drawing a
   secret refuses one a
   queued forget names, so a forget never matches a later registration. Notifications off retires
   every wallet listed here, since they are off for the device. The queue needs neither the secret
@@ -157,11 +160,106 @@ wallet turns on ([spark-notice.md](spark-notice.md)), and a conversion sends non
   wallet on one device the forget that lands last takes it.
 - **The device row keeps the registration signed latest** by the device's own clock: the gateway
   stores the timestamp each registration signs, and one signed earlier than the stored one changes
-  nothing. A registration that stalled for a wallet the person switched away from cannot take the
-  device back from the wallet in front, which would otherwise lose its notices with nothing on the
-  device to say so, since the saved registration did not change. A clock set back between two
+  nothing of the phone's wording, its mode, its epoch or the wallet a phone beside a decoy PIN
+  notifies. A registration that stalled cannot undo a newer one, which would otherwise leave the phone
+  on wording or a wallet it left with nothing on the device to say so. A clock set back between two
   registrations that reach the gateway under 20 minutes apart, by more than the time between them,
-  leaves the newer one out until the next registration with a change.
+  leaves the newer one out until the next registration.
+
+## Every wallet
+
+With no decoy PIN, the registration is a `voltz-push:v6`: the v5 fields, then the Spark notices' titles
+and bodies and the install's epoch, then the secret and the timestamp. The gateway notifies every wallet
+registered from this phone in the phone's current epoch, so each wallet joins the set on its own connect
+and a wallet the person does not open stays out until it connects once.
+
+- **The epoch** is 16 random bytes written as 32 lowercase hex characters in `push-epoch/epoch`, a
+  folder kept out of backups (`wallet/pushEpoch.ts`, its one reader and writer). A file that is absent
+  or does not parse is drawn again inside the registration turn, so two registrations at once sign the
+  same epoch. Each wallet keeps, beside its webhook id, the epoch its last registration signed when
+  the gateway answered that it applied, and none after a v6 that lost.
+- **The v6 mark** is a Keychain entry, `com.voltz.wallet.pushv6`, kept on this device only and written
+  before the first v6 is signed. Nothing deletes it, so its absence proves no registration of this
+  phone was ever a v6 (docs/decoy-pin.md). It is written only when the Keychain answers that there is
+  none, never after a read that throws, since on iOS the write deletes the item before adding it.
+- **A v5 instead** is sent beside a decoy PIN (or when the decoy PIN cannot be read), when the epoch
+  cannot be read or written, and when the mark cannot be read or written. The v5 puts the phone back
+  in the mode that notifies the wallet that registered last, with the wording the decoy read chose.
+- **The epoch is deleted** by Forgot PIN, right after the decoy PIN, and by every retire that ends, by a
+  return or a throw, before its secret's forget is queued (`underReset` in `wallet/webhookSecret.ts`,
+  around each entry into `retireHeld`, the entry's own state read included). The next registration
+  draws a new epoch, and every wallet it does not name stops counting until it registers again, so a
+  wallet dropped with no forget owed is not notified past that registration. A retire whose read finds
+  no entry deletes nothing, since the entry goes only after its forget is queued or the epoch is
+  deleted, and removing the open wallet retires it twice. A delete that fails throws `PushResetFailed`
+  and keeps the entry for the next retire.
+- **A removal retires first.** Both removals run the retire before the decoy PIN, the marks and the
+  words, and stop on `PushResetFailed`, since finishing would leave a removed wallet notified for as
+  long as the token lives; any other retire failure is logged and the removal goes on. When the retire
+  deleted the epoch, `removeWallet` registers the connected wallet once the removed one is unlisted, so
+  the new epoch does not wait for the next connect. The erase stops on the failed delete as on any of
+  its steps, and the v6 mark stays.
+- **The answer's `applied`** says whether the gateway wrote the phone's row. A 200 without it, from an
+  older gateway, counts as not applied.
+- **`push-registration.json`**, the record an older build kept to skip an unchanged registration, is
+  no longer written. Every connect removes it, with notifications off and for a wallet held by a
+  deletion too, and so does a data deletion, through `dropLegacyPushRecord`, since it holds the push
+  token and an identity key and crosses in iCloud backups.
+- **The line under Notifications** names, in the full session, the wallets that still need one open
+  (`wallet/pushPending.ts`): every listed wallet but the open one whose kept epoch is not the one on
+  file, read through a read of `pushEpoch.ts` that never draws, so the screen starts no epoch a
+  registration did not sign. It shows only while the open wallet's own last registration signed the
+  epoch on file, since "so it notifies too" holds only then; an absent or torn epoch file, a v5, and
+  no registration at all (notifications off, no token, no gateway domain) show none. A wallet held by
+  a deletion registers nothing, so it is never named, and a read that fails shows no line. Beside a
+  decoy PIN the same place says that only the open wallet notifies instead, and when whether one
+  exists cannot be read it says nothing, since registrations are then v5 and the cause is not proven.
+  The decoy session shows neither. The line is read when the screen opens, so it can be one
+  registration behind until it opens again; it decides nothing and writes nothing.
+
+## Which wallet a notice is about
+
+A phone that notifies every wallet gets a `ref` in the `data` of every message, whatever its `type`,
+and a payment notice gets `{type: 'payment', ref}`. The gateway derives it from the secret this phone
+drew for that wallet, as the first 16 hex characters of an HMAC-SHA256 keyed with the secret over
+`voltz-push-ref:v1`, and the app derives the same value (`wallet/pushRef.ts`, golden vector in
+`__tests__/pushRef.test.ts`, pinned by the gateway too). It names no key and no label, and changes
+with the secret. A message with no `ref` comes from a phone that notifies one wallet and is handled as
+before. The words stay the gateway's, with no wallet in them, so the lock screen names none.
+
+- **In front** (`routeForegroundMessage` in `wallet/pushRoute.ts`), a message with a `ref` is shown
+  only once the session's own list (`loadRegistry`) and each listed wallet's secret, read and never
+  drawn, name its wallet. A read that fails or takes more than 2 s, a session that changed meanwhile,
+  and a reference the session does not know drop the message, whatever its type, so the decoy session
+  never draws a hidden wallet's notice. The open wallet's payment drops, since the wallet announces it
+  from the SDK; its domain and operator notices show as before. Another wallet's message shows on the
+  card with a line naming that wallet (`notifications.inWallet`), or, for a wallet the person never
+  named, its fingerprint as the drawer shows it (`notifications.inUnnamedWallet`), since every unnamed
+  wallet shares the default label. The line is drawn on the phone only. A tap on the card switches to
+  that wallet, then opens where the type leads.
+- **On a tap** from outside, the reference rides in the slot that holds the destination until a PIN
+  opens a session, so an unlock into the other session and the exit from charge mode drop it with the
+  tap. It is then resolved against that session. Unknown or unreadable, the app opens as it is, with no
+  switch and no destination; the open wallet's goes where its type leads; another wallet's switches to
+  it through `switchWalletAndConnect` (trap 17), once no send, prepare or address change runs on the
+  connection, and not at all once the person has left the screen the tap found. A payment leads to
+  Home and a domain notice to the address screen, now of the wallet the domain belongs to.
+
+## The registration turn
+
+Every registration this install signs, the device's and the Spark watch's, runs in one turn
+(`wallet/pushTurn.ts`), one at a time, and each signature takes the later of now and one second past the
+last one this process signed; the watch's forgets take the same floor. The gateway keeps the
+registration signed latest, so of two registrations the one that started later wins, even inside one
+second of the clock. The decoy PIN is read inside the turn, after the registration before it ended.
+
+- **Every slow step is bounded at 30 s**, as a forget run is: the push token, each signature, the
+  reader read, each request and the body of each answer, a 409 or 410 refusal's included. A step that
+  runs out ends that registration with nothing more signed or sent, and the turn passes on. A request
+  the app gave up on can still land, but it was signed earlier than every later registration, so it
+  loses there.
+- **The permission dialog is answered before the turn is taken**, so a dialog left open holds no
+  registration behind it.
 
 ## APNs on iOS
 

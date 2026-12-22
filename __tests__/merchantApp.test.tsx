@@ -11,6 +11,8 @@ import { activeWalletOwingWords } from '../src/wallet/passkey'
 import { startChargeMode } from '../src/wallet/merchantMode'
 import { routeLightningUrl, setDeeplinkHandler, settleDeeplinkHold } from '../src/wallet/deeplink'
 import { routePushNotification, setPushHandler } from '../src/wallet/pushRoute'
+import { pushRef } from '../src/wallet/pushRef'
+import { getActiveWalletId } from '../src/wallet/walletRegistry'
 import { disconnectSpark } from '../src/wallet/spark'
 import { currentSession, setSession } from '../src/wallet/session'
 import { FREE_ATTEMPTS, pinWaitLeft } from '../src/wallet/pin'
@@ -315,6 +317,29 @@ describe('the exit (I2)', () => {
     setPushHandler(tap)
     expect(link).not.toHaveBeenCalled()
     expect(tap).not.toHaveBeenCalled()
+  })
+
+  // A customer's tap on a notice of another wallet of the phone carries that wallet's reference, which
+  // the exit drops with the tap, so it switches no wallet once the owner is back.
+  test("a tap carrying another wallet's reference during the mode switches no wallet after it", async () => {
+    const other = '2b'.repeat(32)
+    keychain.set('com.voltz.wallet.pushwebhook.w2', JSON.stringify({ secret: other }))
+    const tree = await bootIntoMode()
+    await ReactTestRenderer.act(async () => {
+      routePushNotification({ type: 'payment', ref: pushRef(other) })
+      routePushNotification({ type: 'domain', ref: pushRef(other) })
+    })
+    await pressId(tree, 'charge-exit')
+    await typePin(tree, '123456')
+    expect(allText(tree)).toContain('NAVIGATOR')
+
+    const switched = jest.spyOn(walletModule, 'switchWalletAndConnect')
+    const tap = jest.fn()
+    setPushHandler(tap)
+    await settle()
+    expect(tap).not.toHaveBeenCalled()
+    expect(switched).not.toHaveBeenCalled()
+    expect(await getActiveWalletId()).toBe('primary')
   })
 
   test('Forgot PIN offers the erase, as at the lock', async () => {

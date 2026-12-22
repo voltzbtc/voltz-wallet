@@ -16,6 +16,7 @@ import {
   writeDeletionMark,
 } from '../src/wallet/deletionMark'
 import { registerPushDevice } from '../src/wallet/push'
+import { pushText, pushWebhook } from './support/pushDeps'
 import { confirmName, quoteName } from '../src/wallet/namePurchase'
 import { claimDomain, confirmDomain, quoteDomain } from '../src/wallet/domainOnboard'
 import { openStoreOrder, recordSpendIntent } from '../src/wallet/storePurchase'
@@ -121,6 +122,8 @@ const pushDeps = (pubkey = PUBKEY) => ({
   token: 'device-token',
   identity: async () => pubkey,
   sign,
+  text: pushText(),
+  webhook: pushWebhook(),
 })
 
 beforeEach(async () => {
@@ -357,7 +360,7 @@ describe('once the mark is written', () => {
   test('push registration stops without a request', async () => {
     await registerPushDevice(pushDeps()).catch(() => undefined)
     await settle()
-    expect(await registerPushDevice(pushDeps())).toBe(false)
+    expect(await registerPushDevice(pushDeps())).toBe('none')
     expect(callsTo('/api/device')).toBe(1)
   })
 })

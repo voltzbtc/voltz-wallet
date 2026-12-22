@@ -1,6 +1,7 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
 import { AccessibilityInfo, StyleSheet } from 'react-native'
+import i18n from '../src/i18n'
 import { ForegroundNotice } from '../src/components/ForegroundNotice'
 import { TabIcon } from '../src/components/TabIcon'
 import { Txt } from '../src/components/Txt'
@@ -194,5 +195,38 @@ describe('with reduced motion', () => {
     expect(onDismiss).not.toHaveBeenCalled()
     expect(drag(handlers, -80)).toBe(true)
     expect(onDismiss).toHaveBeenCalledTimes(1)
+  })
+})
+
+// A notice about another wallet of the phone names it on a line of its own under the gateway's words,
+// worded by the navigator and read aloud with them; one about the open wallet keeps the two lines it had.
+describe('the wallet line', () => {
+  const lines = (tree: ReactTestRenderer.ReactTestRenderer) =>
+    tree.root.findAllByType(Txt).map(node => node.props.children as string)
+
+  test('draws the wallet line under the words, and is read with them', () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility')
+    const where = i18n.t('notifications.inWallet', { wallet: 'Savings' })
+    expect(where).toContain('Savings')
+    let tree!: ReactTestRenderer.ReactTestRenderer
+    ReactTestRenderer.act(() => {
+      tree = ReactTestRenderer.create(
+        <ForegroundNotice title="Payment received" body="21 sats" walletLine={where} onPress={jest.fn()} onDismiss={jest.fn()} />,
+      )
+    })
+    expect(lines(tree)).toEqual(['Payment received', '21 sats', where])
+    expect(announce).toHaveBeenLastCalledWith(`Payment received, 21 sats, ${where}`)
+    ReactTestRenderer.act(() => tree.unmount())
+  })
+
+  test('is absent for the open wallet', () => {
+    let tree!: ReactTestRenderer.ReactTestRenderer
+    ReactTestRenderer.act(() => {
+      tree = ReactTestRenderer.create(
+        <ForegroundNotice title="Payment received" body="21 sats" onPress={jest.fn()} onDismiss={jest.fn()} />,
+      )
+    })
+    expect(lines(tree)).toEqual(['Payment received', '21 sats'])
+    ReactTestRenderer.act(() => tree.unmount())
   })
 })

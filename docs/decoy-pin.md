@@ -55,10 +55,44 @@ with it inside an open session.
 
 ## Notifications
 
-While a decoy PIN exists, or when that cannot be read, payment notices carry no amount for every wallet
-(`pushToken.ts`, the `push.*Plain` keys). The gateway keeps the wording until the device registers
-again, so a decoy that comes, moves or goes owes a registration, which `App.tsx` retries on each return
+While a decoy PIN exists, or when that cannot be read, every registration of either session is a v5,
+so the phone notifies only the wallet that registered last, its open one, and payment notices carry no
+amount (`pushToken.ts`, the `push.*Plain` keys). Without one the phone notifies every wallet that opened
+on it (`docs/push-notifications.md`, Every wallet). The decoy session never shows a notice about a
+wallet outside it: a message whose reference it does not know is dropped in front and a tap on one opens
+the decoy wallet with no switch. The full session says that only the open wallet is notified, under
+the intro of the Notifications settings and in the Spark notice sheet, and the decoy session never
+does; it shows no line naming wallets still to open either. The gateway keeps the wording until the device
+registers again, so a decoy that comes, moves or goes owes a registration, which `App.tsx` retries on each return
 to the foreground and on each `Synced` until one succeeds.
+
+Turning the decoy PIN on, or moving it to another wallet, writes the PIN only once this phone's
+registration is proven to notify no hidden wallet (`saveDecoyAfterRegistering` in `pushToken.ts`), so a
+hidden wallet's payment never reaches the lock screen of a phone opened with the decoy PIN.
+
+- With notifications allowed and a push token, the open wallet registers a v5 with plain wording inside
+  the registration turn, and the PIN is written in that same turn only after the gateway answered 200
+  with `applied: true`. The v5 is device only, and a phone that notifies one wallet words its Spark
+  notices from that wallet's watch row, so when the wallet's Spark notice is on the save also registers
+  its watch with plain wording after the v5, and a watch the gateway did not take writes nothing. No
+  registration of this install runs between the answers and the write.
+- With notifications off, the save retires every listed wallet, sends the forgets the app owes and
+  writes once none is left, with no registration. A wallet list that cannot be read, or any wallet's
+  retire that fails (`PushResetFailed` included), writes nothing, since such a wallet may still count at
+  the gateway with no forget queued.
+- With no push token, the save writes as before only while the install's v6 mark is absent
+  (`pushEpoch.ts`), which proves no registration of this phone was ever a v6. With the mark, or a mark
+  read the Keychain refuses, it writes nothing and throws `DecoyNeedsNotificationService`. Its message
+  names turning notifications off as the way through, since a phone that never gets a token would
+  otherwise never pass.
+- With no push platform, no gateway domain or an iOS build without the notification bridge, nothing is
+  registered and the save writes as before.
+- Anything else writes nothing and throws `DecoyNeedsConnection`. The keypad says either refusal when
+  turning the decoy on, and the settings say it under the caption when moving it.
+
+The save waits at most 30 s for the turn and 30 s for each of its own steps. Changing the decoy PIN on
+the same wallet, and turning it off, change no wallet the decoy opens and keep the registration owed
+above. `__tests__/decoyPush.test.ts` holds the save.
 
 ## Removing wallets
 
@@ -72,3 +106,5 @@ wallet in both sessions, as before.
   reinstall on iOS.
 - No biometric offered at the lock on a device with Face ID or a fingerprint enrolled.
 - A notice from the gateway with no amount, on a device, after the decoy is turned on.
+- Turning the decoy on in airplane mode refuses with one of the two messages and writes no PIN; an
+  Android build without Google Play, never registered as a v6, saves it.

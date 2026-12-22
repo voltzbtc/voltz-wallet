@@ -4,6 +4,7 @@ import {
   NoDecoyPin,
   PinsMustDiffer,
   changePinInDecoySession,
+  checkDecoyPin,
   decoyWalletId,
   deleteDecoyPin,
   isDecoyPin,
@@ -13,6 +14,7 @@ import {
   verifyPin,
 } from './pin'
 import { hasSeedFor } from './seed'
+import { saveDecoyAfterRegistering } from './pushToken'
 import { DecoySessionRefuses, currentSession } from './session'
 import { loadAllWallets } from './walletRegistry'
 
@@ -79,20 +81,28 @@ async function requireDecoyWallet(walletId: string): Promise<void> {
   }
 }
 
+// Turning the decoy on and moving it write the PIN only after this phone's registration was proven to
+// notify no wallet but the open one, in plain wording, or else write nothing and throw
+// DecoyNeedsConnection or DecoyNeedsNotificationService (pushToken.ts, saveDecoyAfterRegistering).
+// Otherwise a hidden wallet's payment could reach the lock screen of a phone opened with the decoy PIN.
+// The announcement that follows still registers again, as after every change.
 export async function turnOnDecoy(walletId: string, realPin: string, decoyPin: string): Promise<void> {
   await fullWithRealPin(realPin, 'turning the decoy on')
   await requireDecoyWallet(walletId)
-  await saveDecoyPin(walletId, decoyPin)
+  await checkDecoyPin(walletId, decoyPin)
+  await saveDecoyAfterRegistering(() => saveDecoyPin(walletId, decoyPin))
   noteDecoyChanged()
 }
 
 export async function changeDecoyWallet(walletId: string, realPin: string): Promise<void> {
   await fullWithRealPin(realPin, 'changing the decoy wallet')
   await requireDecoyWallet(walletId)
-  await moveDecoyPin(walletId)
+  await saveDecoyAfterRegistering(() => moveDecoyPin(walletId))
   noteDecoyChanged()
 }
 
+// Changing the decoy PIN on the same wallet, and turning it off, change no wallet the decoy opens, so
+// they register only through the announcement, as before.
 export async function changeDecoyPin(decoyPin: string, realPin: string): Promise<void> {
   await fullWithRealPin(realPin, 'changing the decoy PIN')
   const walletId = await decoyWalletId()
@@ -132,9 +142,11 @@ export async function changeSessionPin(newPin: string): Promise<void> {
   noteDecoyChanged()
 }
 
-// The decoy goes with its wallet, before anything of the wallet is touched: a decoy PIN whose wallet is
-// gone opens nothing, and the same words added again may take the same id back, which must not bring the
-// decoy back with them. Rejects when the read or the delete fails, and the removal then removes nothing.
+// The decoy goes with its wallet, before anything else of the wallet is touched but the payment webhook's
+// retire (wallet.ts, removeWallet). A decoy PIN whose wallet is gone opens nothing, and the same words
+// added again may take the same id back, which must not bring the decoy back with them. Rejects when the
+// read or the delete fails, and the removal then removes nothing more; the retired webhook draws a fresh
+// secret at the wallet's next connect.
 export async function forgetDecoyOf(walletId: string): Promise<void> {
   if ((await decoyWalletId()) !== walletId) {
     return

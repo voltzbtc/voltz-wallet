@@ -13,6 +13,10 @@ import { makeStyles } from '../hooks/useTheme'
 type Props = {
   title: string
   body: string
+  // The line naming the wallet the notice is about when it is not the open one, worded by the caller,
+  // since only the caller knows whether the wallet has a name. A line of its own, because the gateway's
+  // words name no wallet.
+  walletLine?: string
   onPress: () => void
   onDismiss: () => void
 }
@@ -27,7 +31,7 @@ type Props = {
 //
 // Shaped after IncomingBanner, the app's other floating banner, with the same corner from the top,
 // the same surface with no rim and the same 260ms entrance. It is a card rather than a pill because
-// it carries two lines and a tap, and radius.lg is what theme.ts gives a card.
+// it carries two or three lines and a tap, and radius.lg is what theme.ts gives a card.
 const SHOWN_MS = 6000
 
 // It sits over the navigation header, back button included, so a swipe up puts it away before its
@@ -37,8 +41,9 @@ const SWIPE_SLOP = 8
 const SWIPE_DISMISS = 32
 const FLICK = 0.5
 
-export function ForegroundNotice({ title, body, onPress, onDismiss }: Props): React.JSX.Element {
+export function ForegroundNotice({ title, body, walletLine, onPress, onDismiss }: Props): React.JSX.Element {
   const styles = useStyles()
+  const where = walletLine ?? null
   const insets = useSafeAreaInsets()
   // The card is a tap target, so its mark follows the wallet's accent as every action does.
   const { accent } = useAccent()
@@ -71,9 +76,9 @@ export function ForegroundNotice({ title, body, onPress, onDismiss }: Props): Re
   const underLock = useUnderLock()
   useEffect(() => {
     if (!underLock) {
-      AccessibilityInfo.announceForAccessibility(`${title}, ${body}`)
+      AccessibilityInfo.announceForAccessibility(where ? `${title}, ${body}, ${where}` : `${title}, ${body}`)
     }
-  }, [underLock, title, body])
+  }, [underLock, title, body, where])
 
   useEffect(() => {
     animateTo(enter, 1).start()
@@ -135,6 +140,11 @@ export function ForegroundNotice({ title, body, onPress, onDismiss }: Props): Re
           <Txt role="caption" tone="muted" lines={2}>
             {body}
           </Txt>
+          {where !== null && (
+            <Txt role="caption" tone="muted" lines={1}>
+              {where}
+            </Txt>
+          )}
         </View>
       </Pressable>
     </Animated.View>

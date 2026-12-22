@@ -57,7 +57,9 @@ from Breez to whoever runs it. A server under someone else's control can do the 
   are protocol data, and the server must never log or cache them.
 - **See metadata.** Which identity key holds which name or domain, the amount and time of payments
   made through an address, the comment a payer attaches, and the push token and notification wording
-  a device registered.
+  a device registered. Each wallet registers itself on a phone with the phone's one push token, so the
+  gateway can tell which wallets share a phone, and a phone with no decoy PIN also sends a random
+  value of the app install, its epoch, which names nothing the token does not.
 - **Read a wallet that turned the Spark notice on.** For as long as it stays on, the Voltz reader
   that wallet named sees its bitcoin balance and every payment in and out, with amount, time and the
   other side's Spark key. It cannot send, receive, claim or move anything. Token payments were
@@ -83,8 +85,11 @@ from Breez to whoever runs it. A server under someone else's control can do the 
   off the device's own clock, and a registration signed earlier changes nothing of the row, its wallet,
   wording, locale or timestamp. So a registration that stalled for a wallet the person has since left
   cannot point the device back at that wallet, and a late copy cannot bring back wording the device
-  replaced; the late one still keeps its own record, which pushes nothing while the device names
-  another wallet. Only one install's clock is compared with itself, since a push token belongs to one
+  replaced; the late one still keeps its own record. Beside a decoy PIN that record pushes nothing
+  while the device names another wallet. Without one the phone is notified for every wallet that
+  registered on it in the install's current epoch, and the app starts a new epoch whenever it drops a
+  wallet without its forget queued, so a wallet it no longer holds stops counting at its next
+  registration. Only one install's clock is compared with itself, since a push token belongs to one
   install. When the clock is set back between two registrations that reach the gateway under 20
   minutes apart, by more than the time between them, the newer one is left out until the app registers
   again with a change. Of two that arrive 20 minutes or more apart the row always keeps the newer,
@@ -104,7 +109,8 @@ from Breez to whoever runs it. A server under someone else's control can do the 
   device row of each of those tokens, its wording with it, while that row still names the wallet and
   no record of the wallet under another secret is left on it; so of two secrets of one wallet on one
   device, whichever forget lands last takes the device row. A device that moved to another wallet, and
-  a record made with another secret, stay as they are. It answers 410 to any later delivery to a
+  a record made with another secret, stay as they are. On a phone notified for every wallet, the forget
+  takes only that wallet off the phone, and the device row goes only when no other wallet is left on it. It answers 410 to any later delivery to a
   deleted webhook id, answers every well formed forget with the same bytes whether anything matched,
   as a token revocation is answered (RFC 7009, section 2.2), and logs nothing of it. The time it takes
   is not the same: a key with registrations costs a read of its rows and one HMAC per stored record
@@ -242,7 +248,12 @@ notice for bitcoin and for USDB or DePix received over Spark, with the amount fi
 plain wording with no amount and no token name while the phone has a decoy PIN. Google, and Apple for an iPhone, therefore see
 that text, the amount and the domain, the time, and the device's push token. A payment notice carries
 only that title and body, and a notice about a domain also carries its host, for the app to route the
-tap; none carries a key, an invoice, an address or a transaction id.
+tap; none carries a key, an invoice, an address or a transaction id. On a phone notified for every
+wallet each message also carries a reference to the wallet it is about, the first 16 hex characters of
+an HMAC-SHA256 keyed with that wallet's notification secret on that phone over `voltz-push-ref:v1`,
+which the app derives again to find the wallet. Google and Apple see an opaque value per wallet and
+phone, which changes with the secret and names no key, so they can count the wallets of a phone that
+receive payments.
 
 While the app is away the system draws the notice itself and no app code runs, so what a locked
 screen shows of it follows the system: on iOS the person's Show Previews setting, and on Android the
@@ -436,10 +447,15 @@ address in the clear, is flagged out of backups at every connect (`connectInTurn
 file per wallet with the notes the person wrote on payments, is flagged out of backups before every
 write (`src/wallet/paymentNotes.ts`), and nothing gives it back. The `onchain-addresses` folder, one
 file per wallet with the on-chain addresses this device handed out and the outputs of the deposits it
-knew, is flagged out the same way (`src/wallet/onchainAddresses.ts`). The seeds, the passphrases, the
+knew, is flagged out the same way (`src/wallet/onchainAddresses.ts`), and so is the `push-epoch`
+folder, with the random epoch a v6 push registration carries (`src/wallet/pushEpoch.ts`). The seeds, the passphrases, the
 PIN, and the mark and security wait that hold the words once biometric unlock has been on
 (`docs/app-lock.md`) are in the Keychain, stored `WHEN_UNLOCKED_THIS_DEVICE_ONLY`, which Apple says
-does not move to another device.
+does not move to another device. So is the install's v6 push mark, `com.voltz.wallet.pushv6`
+(`src/wallet/pushEpoch.ts`), which says only that a registration of this phone was once a v6 and holds
+no key, wallet or token. Nothing in the app deletes it, Forgot PIN included, so on iOS it outlives an
+uninstall as Keychain items do, and it stays in the phone's own encrypted backup, which gives it back
+only to that phone.
 
 Every other file the app keeps in Documents still crosses, and none holds a key that can sign or
 spend. They are the following, grouped by what they hold.
@@ -462,10 +478,12 @@ spend. They are the following, grouped by what they hold.
 - **Purchases.** `purchases.json` and the older `purchase-<kind>.json` (the proof of a name or domain
   bought in sats, with its reference and amount), `purchase-asked.json` (when each wallet last asked
   what it is owed) and `store-orders.json` (orders opened with the App Store or Google Play).
-- **Notices and deletion.** `push-registration.json` (the push token, the wallet's identity key, the
-  domain and the wording last registered), `notification-asked.json`, and `deletion.json`,
+- **Notices and deletion.** `notification-asked.json`, and `deletion.json`,
   `deletion-read.json` and `deletion-check.json` (the marks of wallets whose data was deleted at
-  Voltz, and when their status was read).
+  Voltz, and when their status was read). `push-registration.json` (the push token, a wallet's
+  identity key, the domain and the wording an older build last registered) crosses only until this
+  build removes it, at the first connect, whether notifications are allowed or off, or at a data
+  deletion (`dropLegacyPushRecord` in `src/wallet/push.ts`); no build writes it any more.
 - **Preferences.** `settings.json` (currency, language, explorer, the dollar wallet and similar
   choices), `token-prefs.json` (the tokens each wallet added or hid), `biometric-offer.json`,
   `store-review.json` (the wallet ids the store's review card was asked for) and `price-cache.json`

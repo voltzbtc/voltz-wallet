@@ -195,12 +195,11 @@ next pass through the remove flow removes it on the focus read. The cases are in
 
 ## The local cleanup
 
-`dropLocalRecords` runs only after `done` and is keyed by the wallet id, or by its key for the push
-registration the device shares between wallets: the address memory, `push-registration.json` when it
-is this key's, the payment webhook's secret and id in the Keychain (`webhookSecret.ts`, moved into the
-removal marker first, which stays until the provider confirms, with the secret's forget queued), this
-wallet's orders and checks in
-`store-orders.json`, its entries in
+`dropLocalRecords` runs only after `done` and is keyed by the wallet id: the address memory,
+`push-registration.json` if an older build left it (whole, since it can name this key and no build
+reads it any more; every connect removes it too), the payment webhook's secret and id in the Keychain
+(`webhookSecret.ts`, moved into the removal marker first, which stays until the provider confirms,
+with the secret's forget queued), this wallet's orders and checks in `store-orders.json`, its entries in
 `purchases.json`, `purchase-asked.json`, `released-lines.json`, `domain-tier.json`, `domain-mine.json`
 and `domain-purchase.json`, and `lnurl-domain.json` when the domain was its own. Removing a wallet from
 the device drops its entry in `released-lines.json` too, since each line names an address or a host and

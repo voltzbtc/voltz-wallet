@@ -38,22 +38,50 @@ const reason = (err: unknown): string => (err as Error)?.message ?? String(err)
 // Read by name, which survives any transpilation of the class (wallet/pin.ts, PinsMustDiffer).
 export const isPinsMustDiffer = (err: unknown): boolean => (err as Error | null)?.name === 'PinsMustDiffer'
 
+// The decoy save's refusals (wallet/pushToken.ts, saveDecoyAfterRegistering), read by name: nothing was
+// written because this phone's notifications could not be proven to name no hidden wallet.
+type SaveRefusal = 'needsConnection' | 'needsNotificationService'
+
+function saveRefusalOf(err: unknown): SaveRefusal | undefined {
+  switch ((err as Error | null)?.name) {
+    case 'DecoyNeedsConnection':
+      return 'needsConnection'
+    case 'DecoyNeedsNotificationService':
+      return 'needsNotificationService'
+    default:
+      return undefined
+  }
+}
+
+function saveRefusalText(t: TFunction, refusal: SaveRefusal | undefined): string | null {
+  switch (refusal) {
+    case 'needsConnection':
+      return t('decoy.needsConnection')
+    case 'needsNotificationService':
+      return t('decoy.needsNotificationService')
+    default:
+      return null
+  }
+}
+
 // The size of a MenuRow's mark, and about what its label takes, as on the PIN settings.
 const ROW_ICON = 22
 const ROW_LABEL = 150
 
 // The keypad that sets a PIN. A PIN the rules refuse for being the other PIN starts the keypad over with
-// `refusal` in its error line, rather than offer Try again on a PIN that can never be saved; any other
-// rejection is a write that failed, which the keypad itself says.
+// `refusal` in its error line, rather than offer Try again on a PIN that can never be saved, and so does a
+// rejection `refuses` words; any other rejection is a write that failed, which the keypad itself says.
 export function SetPinPad({
   setup,
   title,
   refusal,
+  refuses,
   onDone,
 }: {
   setup: 'create' | 'change'
   title?: string
   refusal: string
+  refuses?: (err: unknown) => string | null
   onDone: (pin: string) => Promise<void>
 }): React.JSX.Element {
   return (
@@ -61,7 +89,7 @@ export function SetPinPad({
       mode="set"
       setup={setup}
       title={title}
-      refusal={err => (isPinsMustDiffer(err) ? refusal : null)}
+      refusal={err => (isPinsMustDiffer(err) ? refusal : (refuses?.(err) ?? null))}
       onDone={onDone}
     />
   )
@@ -197,6 +225,7 @@ function DecoyTurnOn(): React.JSX.Element {
           setup="create"
           title={t('decoy.create')}
           refusal={t('decoy.sameAsPin')}
+          refuses={err => saveRefusalText(t, saveRefusalOf(err))}
           onDone={async pin => {
             await turnOnDecoy(state.wallet.id, state.realPin, pin)
             const fingerprint = await fingerprintOf(state.wallet.id).catch(() => null)
@@ -264,11 +293,13 @@ async function decoyWalletName(
 }
 
 // The decoy's settings once it is on (D9 to D11). A change that could not be saved comes back here with
-// `failed`, said under the caption until another row is pressed.
+// `failed`, and with `refused` when the decoy save refused it, said under the caption until another row
+// is pressed.
 function DecoySettings(): React.JSX.Element | null {
   const { t } = useTranslation()
   const navigation = useNavigation<Nav>()
-  const failed = useRoute<RouteProp<RootStackParamList, 'DecoyPin'>>().params?.failed
+  const params = useRoute<RouteProp<RootStackParamList, 'DecoyPin'>>().params
+  const failed = params?.failed
   const [decoy, setDecoy] = useState<Decoy>({ state: 'loading' })
   const [asking, setAsking] = useState<ConfirmRequest | null>(null)
   const [dismissed, setDismissed] = useState<number | undefined>(undefined)
@@ -370,7 +401,11 @@ function DecoySettings(): React.JSX.Element | null {
         {t('decoy.manageCaption', { wallet: decoy.label })}
       </Txt>
       <ErrorBox
-        message={failed !== undefined && failed !== dismissed ? t('decoy.saveFailed') : null}
+        message={
+          failed !== undefined && failed !== dismissed
+            ? (saveRefusalText(t, params?.refused) ?? t('decoy.saveFailed'))
+            : null
+        }
         style={styles.errorBelow}
       />
       <ConfirmSheet request={asking} onClose={() => setAsking(null)} />
@@ -413,7 +448,7 @@ function DecoyWallet(): React.JSX.Element {
           () => navigation.goBack(),
           (err: unknown) => {
             console.warn(`decoy wallet not changed: ${reason(err)}`)
-            navigation.popTo('DecoyPin', { failed: Date.now() })
+            navigation.popTo('DecoyPin', { failed: Date.now(), refused: saveRefusalOf(err) })
           },
         )
       }}

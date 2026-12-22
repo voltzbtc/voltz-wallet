@@ -6,6 +6,7 @@ import { deletionHolds, noteGatewayDeleted } from './deletionMark'
 import { ReaderHeldByExit, ReaderTaken } from './errors'
 import { sparkReadReader, sparkReaderHeldByExit, sparkSetVoltzReader, type SparkReaderState } from './spark'
 import { TEMPLATE_SEPARATOR, isValidTemplate, type PushPlatform, type TemplateRenderer } from './push'
+import { signedSecond, withinStep } from './pushTurn'
 import type { IdentitySigner } from './identitySigner'
 
 // The notice that Spark money arrived while the app was closed (docs/spark-notice.md). The wallet names
@@ -170,17 +171,26 @@ export async function registerSparkWatch(deps: WatchDeps): Promise<boolean> {
     throw new Error('spark notices could not be worded')
   }
   const fields = { pubkey, reader, platform: deps.platform, token: deps.token, locale: deps.locale, ...text }
-  const timestamp = await signedAfterForgets(pubkey, Math.floor((deps.now ?? Date.now)() / 1000))
-  const signature = await deps.signer.sign(
-    watchStatement(deps.domain, pubkey, reader, deps.platform, deps.token, deps.locale, text.titles, text.bodies, timestamp),
+  // Past the last second the process signed (pushTurn.ts), so it lands after the device registration it
+  // rides on and after every forget queued before it.
+  const timestamp = signedSecond(await signedAfterForgets(pubkey, Math.floor((deps.now ?? Date.now)() / 1000)))
+  const signature = await withinStep(
+    deps.signer.sign(
+      watchStatement(deps.domain, pubkey, reader, deps.platform, deps.token, deps.locale, text.titles, text.bodies, timestamp),
+    ),
+    'the watch signature',
   )
-  const response = await (deps.request ?? fetch)(`${deps.gatewayUrl.replace(/\/+$/, '')}/api/spark/watch`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ ...fields, signature, timestamp }),
-  })
+  const response = await withinStep(
+    (deps.request ?? fetch)(`${deps.gatewayUrl.replace(/\/+$/, '')}/api/spark/watch`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ ...fields, signature, timestamp }),
+    }),
+    'the watch registration',
+  )
   if (response.status !== 200) {
-    const code = response.status === 409 ? await refusalCode(response) : undefined
+    // The body is read inside the registration turn, so it is bounded as the request is.
+    const code = response.status === 409 ? await withinStep(refusalCode(response), 'the watch refusal') : undefined
     if (code === 'deleted') {
       noteGatewayDeleted({ pubkey })
     }
@@ -481,7 +491,9 @@ async function queueForgetOf(signer: IdentitySigner, now: () => number): Promise
     return
   }
   try {
-    const timestamp = Math.floor(now() / 1000)
+    // Past the last second the process signed, so the forget also takes a watch registration signed in
+    // the same wall-clock second just before it (pushTurn.ts).
+    const timestamp = signedSecond(Math.floor(now() / 1000))
     const signature = await signer.sign(forgetStatement(domain, signer.pubkey, timestamp))
     await queueWatchForget({ pubkey: signer.pubkey, domain, signature, timestamp })
   } catch (error) {
@@ -545,15 +557,19 @@ export async function keepSparkWatch(deps: WatchDeps): Promise<boolean> {
 
 // Whether the wallet names the current Voltz reader, moved off a retired one first. False, never a throw,
 // when the operators gave no answer in time or the connection is another wallet's: the device
-// registration this rides on has already landed, and the next connect reads again.
+// registration this rides on has already landed, and the next connect reads again. Bounded as every step
+// of the registration turn is (pushTurn.ts).
 async function namesVoltzReader(pubkey: string): Promise<boolean> {
-  try {
-    let reader = await sparkReadReader(pubkey)
-    if (reader === 'retired') {
-      await sparkSetVoltzReader(pubkey, true)
-      reader = await sparkReadReader(pubkey)
+  const read = async (): Promise<SparkReaderState> => {
+    const reader = await sparkReadReader(pubkey)
+    if (reader !== 'retired') {
+      return reader
     }
-    return reader === 'voltz'
+    await sparkSetVoltzReader(pubkey, true)
+    return sparkReadReader(pubkey)
+  }
+  try {
+    return (await withinStep(read(), 'the reader read')) === 'voltz'
   } catch (error) {
     console.warn(`spark reader not read: ${(error as Error)?.name ?? 'Error'}`)
     return false
