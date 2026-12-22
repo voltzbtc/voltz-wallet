@@ -1,13 +1,14 @@
 import UIKit
 
 // The cover over the app while it is away, and the stamp of the leave on the clock that times the
-// trip. AppDelegate calls `didEnterBackground` and `didBecomeActive`; RCTNativeVoltzPrivacy is the JS
-// side's way in, and src/wallet/relock.ts its one reader.
+// trip. SceneDelegate calls `didEnterBackground` and `didBecomeActive`, and installs, covers and
+// detaches the window of its scene; AppDelegate calls `start`. RCTNativeVoltzPrivacy is the JS side's
+// way in, and src/wallet/relock.ts its one reader.
 //
 // The stamp is taken here because a JS 'background' handler runs only on the return when iOS suspends
 // the process first, which reads a long trip as none. The cover is shown here because UIKit takes the
-// switcher snapshot once applicationDidEnterBackground returns and shows it again on the return, before
-// any JS runs. It is a window of its own above `.alert`, as in MetaMask mobile's PrivacyCover (PR
+// switcher snapshot once sceneDidEnterBackground returns and shows it again on the return, before any
+// JS runs. It is a window of its own above `.alert`, as in MetaMask mobile's PrivacyCover (PR
 // 37256), so it sits over React Native Modals and anything UIKit presented, and it stays up until the
 // JS side has decided, so the first frame back is never the wallet and a touch never reaches it.
 // `inactive` alone (the app switcher, Control Center, the Face ID prompt) raises nothing.
@@ -38,6 +39,7 @@ final class VoltzPrivacyCover: NSObject {
   private var shownAt: UInt64 = 0
   private var away = false
   private var leaves = 0
+  private var activeObserver: NSObjectProtocol?
 
   private override init() {
     super.init()
@@ -50,8 +52,42 @@ final class VoltzPrivacyCover: NSObject {
     clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)
   }
 
+  // Under scenes UIKit still posts didBecomeActiveNotification, and React Native's 'active' comes from
+  // that post, but nothing orders sceneDidBecomeActive before it. Clearing `away` on the post itself,
+  // synchronously on main, puts it ahead of the answer whenInFront gives once JS hears 'active', so a
+  // return never reads as a new leave and leaves the cover up.
+  @objc func start() {
+    guard activeObserver == nil else {
+      return
+    }
+    activeObserver = NotificationCenter.default.addObserver(
+      forName: UIApplication.didBecomeActiveNotification,
+      object: nil,
+      queue: nil
+    ) { [weak self] _ in
+      self?.didBecomeActive()
+    }
+  }
+
   @objc func install(host window: UIWindow?) {
     host = window
+  }
+
+  // A scene that connects while a leave is pending draws the cover on its first frame, so the window
+  // it brings back is never the wallet. It adds no stamp and no leave; the return's 'active' decides.
+  @objc func coverIfAway() {
+    guard away else {
+      return
+    }
+    show()
+  }
+
+  // The host's scene is going away. show() already remakes a cover whose scene is gone, so this only
+  // lets both windows go early; `away` and the stamp stay for the scene that connects next.
+  @objc func detach() {
+    cover?.isHidden = true
+    cover = nil
+    host = nil
   }
 
   @objc func didEnterBackground() {
@@ -66,8 +102,8 @@ final class VoltzPrivacyCover: NSObject {
     show()
   }
 
-  // Before React Native posts 'active', so the hide the JS side sends after it is not taken for one
-  // left over from an earlier return.
+  // Before the answer whenInFront gives after 'active' (see start), so the hide the JS side sends
+  // after it is not taken for one left over from an earlier return. Each return calls it twice.
   @objc func didBecomeActive() {
     away = false
   }
@@ -142,8 +178,16 @@ final class VoltzPrivacyCover: NSObject {
     // The keyboard is a window above every app window and would come back over the cover on the
     // return, with what was being typed.
     UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-    guard let scene = cover?.windowScene ?? host?.windowScene else {
+    // UIKit photographs the host's scene. With no host there is no app window to hide.
+    guard let scene = host?.windowScene else {
       return
+    }
+    // A window's scene is weak, so a cover left from a scene UIKit released has none, and one shown
+    // there draws nothing over the snapshot. A cover belongs to one scene and is made again for
+    // another.
+    if let stale = cover, stale.windowScene !== scene {
+      stale.isHidden = true
+      cover = nil
     }
     let window = cover ?? makeCover(for: scene)
     // The app's appearance reaches its windows through Appearance.setColorScheme, which sets this on

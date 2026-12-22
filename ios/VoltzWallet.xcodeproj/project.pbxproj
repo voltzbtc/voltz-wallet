@@ -11,6 +11,7 @@
 		0C80B921A6F3F58F76C31292 /* libPods-VoltzWallet.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 5DCACB8F33CDC322A6C60F78 /* libPods-VoltzWallet.a */; };
 		13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB51A68108700A75B9A /* Images.xcassets */; };
 		761780ED2CA45674006654EE /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 761780EC2CA45674006654EE /* AppDelegate.swift */; };
+		5CE4E5CE4E5CE4E5CE4E5004 /* VoltzPrivacyCoverTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CE4E5CE4E5CE4E5CE4E5005 /* VoltzPrivacyCoverTests.swift */; };
 		7F361298F9CB2FDD28660400 /* VoltzStoreCoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC842AA8B15DE8EB63D6E26D /* VoltzStoreCoreTests.swift */; };
 		81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */; };
 		9B0D69F0A6E6B5CC9081D4DA /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 1F206ED51455E488D32F6ADD /* InfoPlist.strings */; };
@@ -65,6 +66,7 @@
 		68320E3D995C35E4853E936A /* VoltzWallet.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; name = VoltzWallet.entitlements; path = VoltzWallet/VoltzWallet.entitlements; sourceTree = "<group>"; };
 		6A5964DEFC3F702D679FC099 /* zh-Hant */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = "zh-Hant"; path = "VoltzWallet/zh-Hant.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
 		761780EC2CA45674006654EE /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppDelegate.swift; path = VoltzWallet/AppDelegate.swift; sourceTree = "<group>"; };
+		5CE4E5CE4E5CE4E5CE4E5005 /* VoltzPrivacyCoverTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = VoltzPrivacyCoverTests.swift; sourceTree = "<group>"; };
 		81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = LaunchScreen.storyboard; path = VoltzWallet/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		928983201C67A9D62C489364 /* fr */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = fr; path = VoltzWallet/fr.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		9825DC0B191A536236DD42BD /* ar */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = ar; path = VoltzWallet/ar.lproj/InfoPlist.strings; sourceTree = "<group>"; };
@@ -164,6 +166,7 @@
 			isa = PBXGroup;
 			children = (
 				FC842AA8B15DE8EB63D6E26D /* VoltzStoreCoreTests.swift */,
+				5CE4E5CE4E5CE4E5CE4E5005 /* VoltzPrivacyCoverTests.swift */,
 			);
 			name = VoltzWalletTests;
 			path = VoltzWalletTests;
@@ -551,6 +554,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				7F361298F9CB2FDD28660400 /* VoltzStoreCoreTests.swift in Sources */,
+				5CE4E5CE4E5CE4E5CE4E5004 /* VoltzPrivacyCoverTests.swift in Sources */,
 				057278F44A02C58D6446EB34 /* VoltzStoreCore.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
