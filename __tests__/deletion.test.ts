@@ -386,6 +386,20 @@ describe('the request', () => {
     })
   })
 
+  // A decoy saved with no push token trusts the mark's absence, so a deletion may not take it.
+  test('leaves the v6 mark', async () => {
+    await withKeychain(async () => {
+      await Keychain.setGenericPassword('pushv6', 'v6', { service: 'com.voltz.wallet.pushv6' })
+      await webhookStateFor('primary', PUBKEY)
+      answers.request = [202, PENDING]
+
+      expect(await requestDeletion(deps())).toMatchObject({ kind: 'pending' })
+      await deviceForgetSettled()
+
+      expect(await Keychain.getGenericPassword({ service: 'com.voltz.wallet.pushv6' })).toMatchObject({ password: 'v6' })
+    })
+  })
+
   test('sends the forget with the key and the proof only, and drops it once answered', async () => {
     await withKeychain(async () => {
       const { secret } = await webhookStateFor('primary', PUBKEY)

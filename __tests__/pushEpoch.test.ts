@@ -211,6 +211,16 @@ describe('the v6 mark', () => {
     expect(statements()[1]!.startsWith('voltz-push:v6\n')).toBe(true)
   })
 
+  // A decoy saved with no push token trusts the mark's absence, so nothing but its write may touch it.
+  test('notifications off leaves the mark', async () => {
+    await ensurePushRegistered(false)
+    expect(keychain.get(MARK)).toBe('v6')
+    jest.mocked(hasPermission).mockResolvedValue(AuthorizationStatus.DENIED)
+    await ensurePushRegistered(false)
+    expect(keychain.get(MARK)).toBe('v6')
+    expect(jest.mocked(Keychain.resetGenericPassword).mock.calls.map(call => call[0]?.service)).not.toContain(MARK)
+  })
+
   test('beside a decoy PIN nothing draws an epoch or writes the mark', async () => {
     keychain.set(DECOY, '246810')
     await ensurePushRegistered(false)

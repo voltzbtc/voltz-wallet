@@ -80,6 +80,7 @@ const OPEN = { walletId: 'w_open', pubkey: '02' + 'd4'.repeat(32) }
 const GONE = { walletId: 'w_gone', pubkey: '03' + 'e5'.repeat(32) }
 
 // Each Keychain item with the user it was written under, which the decoy PIN keeps its wallet in.
+const MARK = 'com.voltz.wallet.pushv6'
 const keychain = new Map<string, { username: string; password: string }>()
 
 // Every device registration the gateway got, with whether the registry still listed the removed wallet
@@ -282,6 +283,21 @@ test('removing the open wallet, whose second retire finds no entry, leaves the e
   expect(keychain.has(STATE(GONE.walletId))).toBe(false)
   expect(await RNFS.readFile(EPOCH_FILE, 'utf8')).toBe(EPOCH)
   expect(sent).toEqual([])
+})
+
+// A decoy saved with no push token trusts the mark's absence, so no removal may take it.
+test.each(['queued its forget', 'reset the epoch'])('a removal whose retire %s leaves the v6 mark', async retire => {
+  keychain.set(MARK, { username: 'pushv6', password: 'v6' })
+  await listWallets(OPEN.walletId, OPEN.walletId, GONE.walletId)
+  holdState(GONE.walletId, retire === 'reset the epoch' ? 'not json' : { pubkey: GONE.pubkey })
+
+  await removeWallet(GONE.walletId, `fp${GONE.walletId}`)
+  await registrationsSettled()
+
+  expect(await listed()).toEqual([OPEN.walletId])
+  expect(keychain.get(MARK)?.password).toBe('v6')
+  // The registration after a reset writes a missing mark again, so its delete is checked as well.
+  expect(jest.mocked(Keychain.resetGenericPassword).mock.calls.map(call => call[0]?.service)).not.toContain(MARK)
 })
 
 test('a removed wallet never signs a registration again', async () => {
