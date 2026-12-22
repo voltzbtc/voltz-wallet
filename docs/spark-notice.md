@@ -95,8 +95,7 @@ wallet whose data it erases.
   says what the operators answered: on, off, turning off (until the next open, or until an exit ends),
   another reader, unread, or a turn-on an exit refused. A read or a change in flight shows skeletons.
   Turning on opens a sheet that says the reader sees the wallet, can only look, does not end with the
-  app, holds on every phone, and that with several wallets on the phone only the open one gets the
-  notice; only its button turns it on. From off the switch always opens the
+  app, and holds on every phone; only its button turns it on. From off the switch always opens the
   sheet, whatever the system says, and its button names the reader only while the system shows this
   app's notifications. When they are off and the system would still show its dialog (`pushPromptDue`),
   the button asks through it and turns the notice on only on a yes. When the system will not ask, or
@@ -116,7 +115,7 @@ wallet whose data it erases.
   notices, once it has opened on the phone in the install's current epoch
   (`docs/push-notifications.md`, Every wallet), whichever wallet is open. Beside a decoy PIN the phone
   notifies only the wallet that registered last, its open one, and the sheet says so in a last fact,
-  shown in the full session while a decoy PIN exists or cannot be read, and never in the decoy session,
+  shown in the full session while a decoy PIN exists, and never in the decoy session,
   which has to look like a phone with one wallet and no decoy.
 
 ## Invariants

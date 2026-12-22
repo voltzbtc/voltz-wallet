@@ -182,8 +182,8 @@ and a wallet the person does not open stays out until it connects once.
   phone was ever a v6 (docs/decoy-pin.md). It is written only when the Keychain answers that there is
   none, never after a read that throws, since on iOS the write deletes the item before adding it.
 - **A v5 instead** is sent beside a decoy PIN (or when the decoy PIN cannot be read), when the epoch
-  cannot be read or written, and when the mark cannot be read or written. The v5 puts the phone back in the
-  mode that notifies the wallet that registered last, with the wording the decoy read chose.
+  cannot be read or written, and when the mark cannot be read or written. The v5 puts the phone back
+  in the mode that notifies the wallet that registered last, with the wording the decoy read chose.
 - **The epoch is deleted** by Forgot PIN, right after the decoy PIN, and by every retire that ends, by a
   return or a throw, before its secret's forget is queued (`underReset` in `wallet/webhookSecret.ts`,
   around each entry into `retireHeld`, the entry's own state read included). The next registration
@@ -211,8 +211,9 @@ and a wallet the person does not open stays out until it connects once.
   epoch on file, since "so it notifies too" holds only then; an absent or torn epoch file, a v5, and
   no registration at all (notifications off, no token, no gateway domain) show none. A wallet held by
   a deletion registers nothing, so it is never named, and a read that fails shows no line. Beside a
-  decoy PIN, or when that cannot be read, the same place says that only the open wallet notifies
-  instead. The decoy session shows neither. The line is read when the screen opens, so it can be one
+  decoy PIN the same place says that only the open wallet notifies instead, and when whether one
+  exists cannot be read it says nothing, since registrations are then v5 and the cause is not proven.
+  The decoy session shows neither. The line is read when the screen opens, so it can be one
   registration behind until it opens again; it decides nothing and writes nothing.
 
 ## Which wallet a notice is about

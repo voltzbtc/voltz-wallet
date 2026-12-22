@@ -104,9 +104,11 @@ export function NotificationSettingsScreen(): React.JSX.Element {
   const [asking, setAsking] = useState(false)
   const [notChanged, setNotChanged] = useState(false)
   // Beside a decoy PIN the phone notifies only the open wallet, which the line under the intro and the
-  // sheet say in the full session alone. A read that fails counts as a decoy, as every registration
-  // counts it (pushToken.ts). Without one the line names the wallets the phone does not notify yet
-  // (pushPending.ts), read only once the decoy read said none, so the two lines never show together.
+  // sheet say in the full session alone. Without one the line names the wallets the phone does not
+  // notify yet (pushPending.ts), read only once the decoy read said none, so the two lines never show
+  // together. A decoy read that fails shows neither, since every registration then counts a decoy
+  // (pushToken.ts), which makes the second line false, and the first could name a decoy PIN that does
+  // not exist.
   const [decoyFact, setDecoyFact] = useState(false)
   const [toOpen, setToOpen] = useState<string[]>([])
   useEffect(() => {
@@ -115,13 +117,13 @@ export function NotificationSettingsScreen(): React.JSX.Element {
     }
     let live = true
     hasDecoyPin()
-      .catch(() => true)
+      .catch(() => null)
       .then(async found => {
         if (!live) {
           return
         }
-        setDecoyFact(found)
-        if (found) {
+        setDecoyFact(found === true)
+        if (found !== false) {
           return
         }
         // A list that cannot be read shows no line, since a guessed one could name the wrong wallets.

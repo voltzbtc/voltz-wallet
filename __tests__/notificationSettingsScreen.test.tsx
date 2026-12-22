@@ -131,10 +131,14 @@ describe('the line under the intro', () => {
     expect(between(tree)).toEqual(['With the decoy PIN on, only the open wallet notifies.'])
   })
 
-  test('says the decoy line when whether a decoy PIN exists cannot be read, as a registration counts it', async () => {
+  // Every registration then counts a decoy, so a list of wallets to open would be false, and the decoy
+  // line would name a decoy PIN that may not exist.
+  test('says nothing about the decoy PIN, and names no wallet, when whether one exists cannot be read', async () => {
     decoy.mockRejectedValue(new Error('keychain'))
     toOpen.mockResolvedValue(['Savings'])
-    expect(between(await render())).toEqual([i18n.t('notifications.decoyOpenWallet')])
+    const tree = await render()
+    expect(between(tree)).toEqual([])
+    expect(texts(tree)).not.toContain(i18n.t('notifications.decoyOpenWallet'))
     expect(toOpen).not.toHaveBeenCalled()
   })
 

@@ -441,9 +441,12 @@ describe('the decoy fact', () => {
     )
   })
 
-  test('shows in the full session when whether a decoy PIN exists cannot be read', async () => {
+  // The fact names a decoy PIN as its cause, which a read that fails does not prove.
+  test('does not show when whether a decoy PIN exists cannot be read', async () => {
     decoy.mockRejectedValue(new Error('keychain'))
-    expect(await sheetWords()).toContain(i18n.t('notifications.sparkFactOpenWallet'))
+    const words = await sheetWords()
+    expect(words).toContain(i18n.t('notifications.sparkFactEvery'))
+    expect(words).not.toContain(i18n.t('notifications.sparkFactOpenWallet'))
   })
 
   test('never shows in the decoy session, and the decoy PIN is not even read there', async () => {
