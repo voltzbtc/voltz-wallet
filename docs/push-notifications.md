@@ -201,7 +201,9 @@ and a wallet the person does not open stays out until it connects once.
 - **The answer's `applied`** says whether the gateway wrote the phone's row. A 200 without it, from an
   older gateway, counts as not applied.
 - **`push-registration.json`**, the record an older build kept to skip an unchanged registration, is
-  deleted by the first registration of this build and no longer written.
+  no longer written. Every connect removes it, with notifications off and for a wallet held by a
+  deletion too, and so does a data deletion, through `dropLegacyPushRecord`, since it holds the push
+  token and an identity key and crosses in iCloud backups.
 - **The line under Notifications** names, in the full session, the wallets that still need one open
   (`wallet/pushPending.ts`): every listed wallet but the open one whose kept epoch is not the one on
   file, read through a read of `pushEpoch.ts` that never draws, so the screen starts no epoch a

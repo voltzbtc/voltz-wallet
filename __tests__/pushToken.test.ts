@@ -320,6 +320,35 @@ test('silent mode registers nothing when the user never granted notifications', 
   expect(PermissionsAndroid.request).not.toHaveBeenCalled()
 })
 
+// An older build's record holds the push token, an identity key, the domain and the wording, and is in
+// iCloud backups, so a phone with notifications off, or whose open wallet is held, must not keep it.
+describe('the record an older build kept goes on every connect', () => {
+  const LEGACY_FILE = `${RNFS.DocumentDirectoryPath}/push-registration.json`
+
+  beforeEach(async () => {
+    await RNFS.writeFile(LEGACY_FILE, JSON.stringify({ pubkey: '02'.padEnd(66, 'a'), token: 'tok' }), 'utf8')
+  })
+
+  test('with notifications off', async () => {
+    jest.mocked(hasPermission).mockResolvedValue(AuthorizationStatus.DENIED)
+    expect(await ensurePushRegistered(false)).toBe(false)
+    expect(await RNFS.exists(LEGACY_FILE)).toBe(false)
+    expect(fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/api/device'))).toHaveLength(0)
+  })
+
+  test('with the open wallet held by a deletion', async () => {
+    jest.mocked(hasPermission).mockResolvedValue(AuthorizationStatus.AUTHORIZED)
+    const { sparkGetIdentityPubkey } = jest.requireMock('../src/wallet/spark')
+    await writeDeletionMark('primary', { pubkey: await sparkGetIdentityPubkey(), state: 'pending', askedAt: 1_800_000_000 })
+    try {
+      expect(await ensurePushRegistered(false)).toBe(false)
+      expect(await RNFS.exists(LEGACY_FILE)).toBe(false)
+    } finally {
+      await clearDeletionMark('primary')
+    }
+  })
+})
+
 // iOS asks through the app's notification bridge, which shows the system dialog. Only an answer that
 // delivers notifications leads to a token, and the platform the gateway is told is the one that is
 // running.

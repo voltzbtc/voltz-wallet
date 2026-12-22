@@ -476,7 +476,10 @@ spend. They are the following, grouped by what they hold.
   what it is owed) and `store-orders.json` (orders opened with the App Store or Google Play).
 - **Notices and deletion.** `notification-asked.json`, and `deletion.json`,
   `deletion-read.json` and `deletion-check.json` (the marks of wallets whose data was deleted at
-  Voltz, and when their status was read).
+  Voltz, and when their status was read). `push-registration.json` (the push token, a wallet's
+  identity key, the domain and the wording an older build last registered) crosses only until this
+  build removes it, at the first connect, whether notifications are allowed or off, or at a data
+  deletion (`dropLegacyPushRecord` in `src/wallet/push.ts`); no build writes it any more.
 - **Preferences.** `settings.json` (currency, language, explorer, the dollar wallet and similar
   choices), `token-prefs.json` (the tokens each wallet added or hid), `biometric-offer.json`,
   `store-review.json` (the wallet ids the store's review card was asked for) and `price-cache.json`

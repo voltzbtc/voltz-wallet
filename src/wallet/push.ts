@@ -387,11 +387,13 @@ async function refusalCode(response: Response): Promise<string | undefined> {
   }
 }
 
-// Earlier builds kept the last registration the gateway accepted in this file, to skip an unchanged
-// one. Every connect now registers, so a file left behind only goes.
+// Earlier builds kept the last registration the gateway accepted in this file (the push token, a
+// wallet's identity key, the domain and the wording), to skip an unchanged one. Every connect now
+// registers, so a file left behind only goes, and this is the one function that takes it: run by every
+// registration, notifications off included, and by a data deletion. It is in iCloud backups.
 const LEGACY_FILE = `${RNFS.DocumentDirectoryPath}/push-registration.json`
 
-async function dropLegacyRecord(): Promise<void> {
+export async function dropLegacyPushRecord(): Promise<void> {
   if (await RNFS.exists(LEGACY_FILE)) {
     await RNFS.unlink(LEGACY_FILE)
   }
@@ -419,7 +421,7 @@ export async function registerPushDevice(deps: PushDeps): Promise<DeviceRegistra
   if (every && !everyUsable(every)) {
     throw new Error('device registration needs the Spark wording and the epoch whole')
   }
-  await dropLegacyRecord().catch(() => undefined)
+  await dropLegacyPushRecord().catch(() => undefined)
   const pubkey = await deps.identity()
   // A wallet that asked for its data to be deleted, or gave its address up, points no device at
   // itself until it asks for the address back. The gateway refuses such a key too; stopping here

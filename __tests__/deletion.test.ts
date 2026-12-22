@@ -650,6 +650,13 @@ describe('the local cleanup on the device touches only this wallet', () => {
     }
   })
 
+  // An older build's record of its last registration, which can name this key and is in iCloud backups.
+  test('the push record an older build kept goes too', async () => {
+    await RNFS.writeFile(`${DOCS}/push-registration.json`, JSON.stringify({ pubkey: PUBKEY, token: 'tok' }), 'utf8')
+    await dropLocalRecords('primary', PUBKEY)
+    expect(await RNFS.exists(`${DOCS}/push-registration.json`)).toBe(false)
+  })
+
   test("an owner's labels survive while another wallet here owns a domain", async () => {
     await write()
     const tier = seed['domain-tier.json'] as Record<string, { state: { role: string } }>

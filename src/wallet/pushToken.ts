@@ -11,6 +11,7 @@ import {
 import NativeVoltzNotifications from '../../specs/NativeVoltzNotifications'
 import {
   expiryTemplates,
+  dropLegacyPushRecord,
   paymentTemplates,
   readyTemplates,
   receivedTemplates,
@@ -303,6 +304,8 @@ async function registerInTurn(
   asked: boolean | null,
 ): Promise<DeviceRegistration> {
   const gatewayUrl = `https://${domain}`
+  // First, so a phone with notifications off, or whose open wallet is held by a deletion, loses it too.
+  await dropLegacyPushRecord().catch(() => undefined)
   // The wallet connected now, which a switch during the dialog or the wait for the turn may have changed.
   const signer = await walletSigner()
   const target = { walletId: signer.walletId, pubkey: signer.pubkey, gatewayBase: gatewayUrl }
