@@ -418,6 +418,7 @@
     "empty": "まだ通知がありません。",
     "settingsIntro": "Voltzの通知はシステム設定で管理されます。",
     "openSystem": "システム設定を開く",
+    "inWallet": "ウォレット「{{wallet}}」",
     "sparkRow": "Sparkでお金が届いたら通知する",
     "sparkOn": "通知するために、Voltzがこのウォレットの残高と支払いを見ています。",
     "sparkOff": "オフ。",

@@ -1,11 +1,22 @@
+import RNFS from 'react-native-fs'
+import * as Keychain from 'react-native-keychain'
 import {
+  dropPendingPush,
+  followNoticeTap,
+  followPushTap,
   pushDestination,
   routeForegroundMessage,
   routePushNotification,
   setForegroundNoticeHandler,
   showForegroundNotice,
   setPushHandler,
+  type ForegroundNotice,
+  type PushTap,
+  type TapSteps,
 } from '../src/wallet/pushRoute'
+import { pushRef } from '../src/wallet/pushRef'
+import { saveWalletMeta } from '../src/wallet/walletMeta'
+import { setSession } from '../src/wallet/session'
 
 const NUL = String.fromCharCode(0)
 
@@ -45,8 +56,9 @@ const REJECTED: [string, unknown][] = [
 ]
 
 describe('pushDestination (the allowlist)', () => {
-  it('maps the one shipped type to the one shipped destination', () => {
+  it('maps the two shipped types to their destinations', () => {
     expect(pushDestination({ type: 'domain' })).toBe('LnAddress')
+    expect(pushDestination({ type: 'payment' })).toBe('Main')
   })
 
   it('ignores the rest of the payload, which is informational', () => {
@@ -95,7 +107,7 @@ describe('push router (stash + replay)', () => {
 
   it('routes a recognised payload and drops the rest', () => {
     const seen: string[] = []
-    setPushHandler(d => seen.push(d))
+    setPushHandler(d => seen.push(String(d.destination)))
     routePushNotification({ type: 'domain' })
     routePushNotification({ type: 'Send' })
     routePushNotification(null)
@@ -106,15 +118,15 @@ describe('push router (stash + replay)', () => {
     const seen: string[] = []
     routePushNotification({ type: 'domain', host: 'pay.bakery.com.br' }) // app still locked
     expect(seen).toEqual([])
-    setPushHandler(d => seen.push(d)) // navigator becomes ready
+    setPushHandler(d => seen.push(String(d.destination))) // navigator becomes ready
     expect(seen).toEqual(['LnAddress'])
   })
 
   it('replays the stashed destination once, not to every later handler', () => {
     const seen: string[] = []
     routePushNotification({ type: 'domain' })
-    setPushHandler(d => seen.push(d))
-    setPushHandler(d => seen.push(d)) // a second registration must not re-fire
+    setPushHandler(d => seen.push(String(d.destination)))
+    setPushHandler(d => seen.push(String(d.destination))) // a second registration must not re-fire
     expect(seen).toEqual(['LnAddress'])
   })
 
@@ -122,8 +134,8 @@ describe('push router (stash + replay)', () => {
     const seen: string[] = []
     routePushNotification({ type: 'domain' })
     setPushHandler(d => {
-      seen.push(`first:${d}`)
-      setPushHandler(next => seen.push(`second:${next}`))
+      seen.push(`first:${d.destination}`)
+      setPushHandler(next => seen.push(`second:${next.destination}`))
     })
     expect(seen).toEqual(['first:LnAddress'])
   })
@@ -131,17 +143,17 @@ describe('push router (stash + replay)', () => {
   it('stashes nothing for a payload the table refuses', () => {
     const seen: string[] = []
     routePushNotification({ type: 'Send' })
-    setPushHandler(d => seen.push(d))
+    setPushHandler(d => seen.push(String(d.destination)))
     expect(seen).toEqual([])
   })
 
   it('stashes again after the navigator unmounts', () => {
     const seen: string[] = []
-    setPushHandler(d => seen.push(`first:${d}`))
+    setPushHandler(d => seen.push(`first:${d.destination}`))
     setPushHandler(null)
     routePushNotification({ type: 'domain' })
     expect(seen).toEqual([])
-    setPushHandler(d => seen.push(`second:${d}`))
+    setPushHandler(d => seen.push(`second:${d.destination}`))
     expect(seen).toEqual(['second:LnAddress'])
   })
 })
@@ -232,5 +244,289 @@ describe('a message that arrives while the app is in front', () => {
     setForegroundNoticeHandler(n => seen.push(n))
 
     expect(seen).toEqual([])
+  })
+})
+
+// A phone that notifies every wallet sends a `ref` on every message, which names the wallet by a value
+// derived from the secret this phone drew for it (pushRef.ts). The app shows or follows a message only
+// once the session's own list names the wallet (READS 8 and 9 of the design, I2).
+describe('a message that names its wallet by reference', () => {
+  const DAILY = { id: 'w-daily', secret: '1a'.repeat(32) }
+  const SAVINGS = { id: 'w-savings', secret: '2b'.repeat(32) }
+  const HIDDEN = { id: 'w-hidden', secret: '3c'.repeat(32) }
+  const keychain = new Map<string, string>()
+  const service = (id: string) => `com.voltz.wallet.pushwebhook.${id}`
+  const flush = async () => {
+    for (let i = 0; i < 10; i++) {
+      await new Promise(resolve => setTimeout(resolve, 0))
+    }
+  }
+  const message = (type: string, ref: unknown, title = 'Payment received') => ({
+    notification: { title, body: 'You received 2 600 sats' },
+    data: { type, ref },
+  })
+  let seen: ForegroundNotice[]
+  let read: jest.Mock
+
+  beforeEach(async () => {
+    ;(RNFS as unknown as { __reset: () => void }).__reset()
+    keychain.clear()
+    for (const wallet of [DAILY, SAVINGS, HIDDEN]) {
+      keychain.set(service(wallet.id), JSON.stringify({ secret: wallet.secret }))
+    }
+    read = jest.fn(async (options?: { service?: string }) => {
+      const password = keychain.get(options?.service ?? '')
+      return password === undefined ? false : { username: 'webhook', password }
+    })
+    jest.mocked(Keychain.getGenericPassword).mockImplementation(read as never)
+    await RNFS.writeFile(
+      `${RNFS.DocumentDirectoryPath}/wallets.json`,
+      JSON.stringify({
+        active: DAILY.id,
+        wallets: [
+          { id: DAILY.id, fingerprint: 'fp-daily' },
+          { id: SAVINGS.id, fingerprint: 'fp-savings' },
+          { id: HIDDEN.id, fingerprint: 'fp-hidden' },
+        ],
+      }),
+      'utf8',
+    )
+    await saveWalletMeta('fp-savings', { name: 'Savings' })
+    seen = []
+    setForegroundNoticeHandler(n => seen.push(n))
+  })
+
+  afterEach(() => {
+    jest.useRealTimers()
+    setSession({ kind: 'full' })
+    setForegroundNoticeHandler(null)
+    setPushHandler(() => undefined)
+    setPushHandler(null)
+  })
+
+  describe('in front', () => {
+    test.each(['payment', 'domain', 'operator_alert'])(
+      "another session wallet's %s shows, naming that wallet",
+      async type => {
+        routeForegroundMessage(message(type, pushRef(SAVINGS.secret)))
+        await flush()
+        expect(seen).toHaveLength(1)
+        expect(seen[0]!.wallet).toEqual({ id: SAVINGS.id, name: 'Savings' })
+        expect(seen[0]!.title).toBe('Payment received')
+      },
+    )
+
+    test("a wallet with no name of its own is shown with none, which the card words as the default", async () => {
+      routeForegroundMessage(message('payment', pushRef(HIDDEN.secret)))
+      await flush()
+      expect(seen.map(n => n.wallet)).toEqual([{ id: HIDDEN.id, name: null }])
+    })
+
+    test("the open wallet's payment drops, since its SDK announces it, and its domain and operator notices show as before", async () => {
+      routeForegroundMessage(message('payment', pushRef(DAILY.secret)))
+      routeForegroundMessage(message('domain', pushRef(DAILY.secret), 'example.com is live'))
+      routeForegroundMessage(message('operator_alert', pushRef(DAILY.secret), 'Check your wallet'))
+      await flush()
+      expect(seen.map(n => [n.title, n.wallet])).toEqual([
+        ['example.com is live', undefined],
+        ['Check your wallet', undefined],
+      ])
+    })
+
+    test.each(['payment', 'domain', 'operator_alert'])(
+      'a %s whose reference the session does not know drops (I2)',
+      async type => {
+        routeForegroundMessage(message(type, pushRef('4d'.repeat(32))))
+        setSession({ kind: 'decoy', wallet: DAILY.id })
+        routeForegroundMessage(message(type, pushRef(SAVINGS.secret)))
+        await flush()
+        expect(seen).toEqual([])
+      },
+    )
+
+    test('a reference that is not one drops, and never reads as a message with none', async () => {
+      for (const ref of ['', 'zz', 7, null, {}, pushRef(SAVINGS.secret).toUpperCase()]) {
+        routeForegroundMessage(message('domain', ref))
+      }
+      await flush()
+      expect(seen).toEqual([])
+    })
+
+    test('a payment with no reference is the open wallet\'s, and drops', async () => {
+      routeForegroundMessage({ notification: { title: 'Payment received' }, data: { type: 'payment' } })
+      await flush()
+      expect(seen).toEqual([])
+    })
+
+    test('a read that fails drops the message', async () => {
+      read.mockRejectedValue(new Error('keychain'))
+      routeForegroundMessage(message('payment', pushRef(SAVINGS.secret)))
+      await flush()
+      expect(seen).toEqual([])
+    })
+
+    test('a read past 2 s drops the message, also when it answers later', async () => {
+      jest.useFakeTimers()
+      let answer!: () => void
+      read.mockImplementation(
+        options =>
+          new Promise(resolve => {
+            answer = () => resolve({ username: 'webhook', password: keychain.get(options?.service ?? '') })
+          }),
+      )
+      routeForegroundMessage(message('payment', pushRef(DAILY.secret)))
+      routeForegroundMessage(message('domain', pushRef(DAILY.secret)))
+      await jest.advanceTimersByTimeAsync(2001)
+      answer()
+      read.mockImplementation(async options => ({ username: 'webhook', password: keychain.get(options?.service ?? '') }))
+      await jest.advanceTimersByTimeAsync(10)
+      expect(seen).toEqual([])
+    })
+
+    test('a session that changes while the read runs drops the message', async () => {
+      let answer!: () => void
+      const held = read.getMockImplementation()!
+      read.mockImplementationOnce(options => new Promise(resolve => (answer = () => resolve(held(options)))))
+      routeForegroundMessage(message('domain', pushRef(DAILY.secret)))
+      await flush()
+      setSession({ kind: 'decoy', wallet: DAILY.id })
+      answer()
+      await flush()
+      expect(seen).toEqual([])
+    })
+
+    test('the listener is the one there when the read ends, and each message resolves on its own', async () => {
+      setForegroundNoticeHandler(null)
+      let answer!: () => void
+      const held = read.getMockImplementation()!
+      read.mockImplementationOnce(options => new Promise(resolve => (answer = () => resolve(held(options)))))
+      routeForegroundMessage(message('domain', pushRef(DAILY.secret), 'first'))
+      routeForegroundMessage(message('domain', pushRef(DAILY.secret), 'second'))
+      setForegroundNoticeHandler(n => seen.push(n))
+      await flush()
+      expect(seen.map(n => n.title)).toEqual(['second'])
+      answer()
+      await flush()
+      expect(seen.map(n => n.title)).toEqual(['second', 'first'])
+    })
+  })
+
+  describe('on a tap', () => {
+    const steps = (over: Partial<TapSteps> = {}) => {
+      const log: string[] = []
+      const value: TapSteps = {
+        moved: () => false,
+        busy: () => false,
+        switchTo: async id => {
+          log.push(`switch ${id}`)
+        },
+        open: destination => {
+          log.push(`open ${destination}`)
+        },
+        ...over,
+      }
+      return { log, value }
+    }
+    const tapOf = (type: string, ref: unknown): PushTap => {
+      let held: PushTap | null = null
+      setPushHandler(tap => (held = tap))
+      routePushNotification({ type, ref })
+      setPushHandler(null)
+      return held!
+    }
+
+    test.each([
+      ['payment', 'Main'],
+      ['domain', 'LnAddress'],
+      ['operator_alert', 'Main'],
+    ])("another session wallet's %s switches to it, then opens %s", async (type, destination) => {
+      const { log, value } = steps()
+      await followPushTap(tapOf(type, pushRef(SAVINGS.secret)), value)
+      expect(log).toEqual([`switch ${SAVINGS.id}`, `open ${destination}`])
+    })
+
+    test("the open wallet's tap opens where its type leads, with no switch", async () => {
+      const { log, value } = steps()
+      await followPushTap(tapOf('domain', pushRef(DAILY.secret)), value)
+      await followPushTap(tapOf('operator_alert', pushRef(DAILY.secret)), value)
+      expect(log).toEqual(['open LnAddress'])
+    })
+
+    test.each(['payment', 'domain', 'operator_alert'])(
+      'a %s whose reference is outside the session, unknown or unreadable routes nowhere (I2)',
+      async type => {
+        const { log, value } = steps()
+        await followPushTap(tapOf(type, pushRef('4d'.repeat(32))), value)
+        read.mockRejectedValueOnce(new Error('keychain'))
+        await followPushTap(tapOf(type, pushRef(SAVINGS.secret)), value)
+        setSession({ kind: 'decoy', wallet: DAILY.id })
+        await followPushTap(tapOf(type, pushRef(SAVINGS.secret)), value)
+        expect(log).toEqual([])
+      },
+    )
+
+    test('a reference that is not one is never held', () => {
+      const taps: PushTap[] = []
+      routePushNotification({ type: 'domain', ref: 'not-a-ref' })
+      routePushNotification({ type: 'domain', ref: 7 })
+      setPushHandler(tap => taps.push(tap))
+      expect(taps).toEqual([])
+    })
+
+    test('a send in flight holds the switch until it ends', async () => {
+      jest.useFakeTimers()
+      let sending = true
+      const { log, value } = steps({ busy: () => sending })
+      const done = followPushTap(tapOf('payment', pushRef(SAVINGS.secret)), value)
+      await jest.advanceTimersByTimeAsync(1000)
+      expect(log).toEqual([])
+      sending = false
+      await jest.advanceTimersByTimeAsync(300)
+      await done
+      expect(log).toEqual([`switch ${SAVINGS.id}`, 'open Main'])
+    })
+
+    test('a person who left the first screen gets no switch, also while a send ran', async () => {
+      jest.useFakeTimers()
+      let away = false
+      let sending = true
+      const { log, value } = steps({ moved: () => away, busy: () => sending })
+      const done = followPushTap(tapOf('payment', pushRef(SAVINGS.secret)), value)
+      await jest.advanceTimersByTimeAsync(500)
+      away = true
+      sending = false
+      await jest.advanceTimersByTimeAsync(500)
+      await done
+      expect(log).toEqual([])
+    })
+
+    test('a switch that fails opens nothing', async () => {
+      const { log, value } = steps({
+        switchTo: async () => {
+          throw new Error('seed absent')
+        },
+      })
+      await followPushTap(tapOf('domain', pushRef(SAVINGS.secret)), value)
+      expect(log).toEqual([])
+    })
+
+    test('the held reference goes with an unlock into the other session and with the exit from charge mode', () => {
+      const taps: PushTap[] = []
+      routePushNotification({ type: 'payment', ref: pushRef(SAVINGS.secret) })
+      setSession({ kind: 'decoy', wallet: DAILY.id })
+      routePushNotification({ type: 'operator_alert', ref: pushRef(SAVINGS.secret) })
+      dropPendingPush()
+      setPushHandler(tap => taps.push(tap))
+      expect(taps).toEqual([])
+    })
+
+    test('a tap on the in-app card switches to its wallet first, and one with no wallet opens as before', async () => {
+      const { log, value } = steps({ moved: () => true })
+      const card = { title: 't', body: 'b', destination: 'LnAddress' as const }
+      await followNoticeTap({ ...card, wallet: { id: SAVINGS.id, name: 'Savings' } }, value)
+      await followNoticeTap(card, value)
+      await followNoticeTap({ ...card, destination: null }, value)
+      expect(log).toEqual([`switch ${SAVINGS.id}`, 'open LnAddress', 'open LnAddress'])
+    })
   })
 })

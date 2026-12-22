@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react'
 import { AccessibilityInfo, Animated, PanResponder, Pressable, View } from 'react-native'
+import { useTranslation } from 'react-i18next'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { layer, radius, space } from '../theme'
 import { animateTo } from './animateTo'
@@ -13,6 +14,9 @@ import { makeStyles } from '../hooks/useTheme'
 type Props = {
   title: string
   body: string
+  // The wallet the notice is about when it is not the open one, named on a line of its own, since the
+  // gateway's words name no wallet.
+  wallet?: string
   onPress: () => void
   onDismiss: () => void
 }
@@ -27,7 +31,7 @@ type Props = {
 //
 // Shaped after IncomingBanner, the app's other floating banner, with the same corner from the top,
 // the same surface with no rim and the same 260ms entrance. It is a card rather than a pill because
-// it carries two lines and a tap, and radius.lg is what theme.ts gives a card.
+// it carries two or three lines and a tap, and radius.lg is what theme.ts gives a card.
 const SHOWN_MS = 6000
 
 // It sits over the navigation header, back button included, so a swipe up puts it away before its
@@ -37,8 +41,10 @@ const SWIPE_SLOP = 8
 const SWIPE_DISMISS = 32
 const FLICK = 0.5
 
-export function ForegroundNotice({ title, body, onPress, onDismiss }: Props): React.JSX.Element {
+export function ForegroundNotice({ title, body, wallet, onPress, onDismiss }: Props): React.JSX.Element {
+  const { t } = useTranslation()
   const styles = useStyles()
+  const where = wallet === undefined ? null : t('notifications.inWallet', { wallet })
   const insets = useSafeAreaInsets()
   // The card is a tap target, so its mark follows the wallet's accent as every action does.
   const { accent } = useAccent()
@@ -71,9 +77,9 @@ export function ForegroundNotice({ title, body, onPress, onDismiss }: Props): Re
   const underLock = useUnderLock()
   useEffect(() => {
     if (!underLock) {
-      AccessibilityInfo.announceForAccessibility(`${title}, ${body}`)
+      AccessibilityInfo.announceForAccessibility(where ? `${title}, ${body}, ${where}` : `${title}, ${body}`)
     }
-  }, [underLock, title, body])
+  }, [underLock, title, body, where])
 
   useEffect(() => {
     animateTo(enter, 1).start()
@@ -135,6 +141,11 @@ export function ForegroundNotice({ title, body, onPress, onDismiss }: Props): Re
           <Txt role="caption" tone="muted" lines={2}>
             {body}
           </Txt>
+          {where !== null && (
+            <Txt role="caption" tone="muted" lines={1}>
+              {where}
+            </Txt>
+          )}
         </View>
       </Pressable>
     </Animated.View>

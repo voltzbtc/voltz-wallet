@@ -418,6 +418,7 @@
     "empty": "Chưa có thông báo nào.",
     "settingsIntro": "Thông báo của Voltz được quản lý trong cài đặt hệ thống của bạn.",
     "openSystem": "Mở cài đặt hệ thống",
+    "inWallet": "Trong ví {{wallet}}",
     "sparkRow": "Báo khi có tiền đến qua Spark",
     "sparkOn": "Voltz thấy số dư và các khoản thanh toán của ví này để báo cho bạn.",
     "sparkOff": "Tắt.",

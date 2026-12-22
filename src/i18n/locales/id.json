@@ -418,6 +418,7 @@
     "empty": "Belum ada notifikasi.",
     "settingsIntro": "Notifikasi Voltz dikelola di pengaturan sistem Anda.",
     "openSystem": "Buka pengaturan sistem",
+    "inWallet": "Di dompet {{wallet}}",
     "sparkRow": "Beri tahu saat uang masuk lewat Spark",
     "sparkOn": "Voltz melihat saldo dan pembayaran dompet ini untuk memberi tahu Anda.",
     "sparkOff": "Mati.",

@@ -146,8 +146,8 @@ async function requestIosPermission(prompt: boolean): Promise<boolean> {
 // is ever shown. The platform API is the one that actually asks.
 //
 // `prompt` false answers from what was already granted, without showing anything. That is what lets
-// a wallet switch re-point the device silently, while the dialog stays on the screen where a person
-// asks to be paid.
+// a wallet that connects register silently, while the dialog stays on the screen where a person asks
+// to be paid.
 export async function requestNotificationPermission(prompt = true): Promise<boolean> {
   if (Platform.OS === 'ios') {
     return requestIosPermission(prompt)

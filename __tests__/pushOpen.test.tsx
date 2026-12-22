@@ -12,6 +12,13 @@ import App from '../App'
 import { RootNavigator } from '../src/navigation/RootNavigator'
 import { routePushNotification, setPushHandler, type PushDestination } from '../src/wallet/pushRoute'
 import { hasPin } from '../src/wallet/pin'
+import RNFS from 'react-native-fs'
+import * as Keychain from 'react-native-keychain'
+import i18n from '../src/i18n'
+import { ForegroundNotice } from '../src/components/ForegroundNotice'
+import { pushRef } from '../src/wallet/pushRef'
+import { saveWalletMeta } from '../src/wallet/walletMeta'
+import { switchWalletAndConnect } from '../src/wallet/wallet'
 
 // The container renders no children, which keeps this file on the wiring under test (the effect,
 // the allowlist, the stash and the ready drain) instead of the whole screen tree. `onReady` is held
@@ -40,6 +47,7 @@ jest.mock('../src/components/ReceivedOverlayHost', () => ({ ReceivedOverlayHost:
 jest.mock('../src/wallet/wallet', () => ({
   ...jest.requireActual('../src/wallet/wallet'),
   settleActiveWallet: jest.fn(async () => true),
+  switchWalletAndConnect: jest.fn(async () => undefined),
 }))
 jest.mock('../src/wallet/pin', () => ({
   ...jest.requireActual('../src/wallet/pin'),
@@ -388,9 +396,9 @@ describe('a tap on a locked app', () => {
 
     // Nothing is lost, since the first handler to register gets it, and only the first.
     const seen: PushDestination[] = []
-    setPushHandler(destination => seen.push(destination))
+    setPushHandler(pushed => seen.push(pushed.destination!))
     expect(seen).toEqual(['LnAddress'])
-    setPushHandler(destination => seen.push(destination))
+    setPushHandler(pushed => seen.push(pushed.destination!))
     expect(seen).toEqual(['LnAddress'])
   })
 })
@@ -428,7 +436,7 @@ describe('the navigator, before it is ready', () => {
     expect(mockNavigate).not.toHaveBeenCalled()
 
     const seen: PushDestination[] = []
-    setPushHandler(destination => seen.push(destination))
+    setPushHandler(pushed => seen.push(pushed.destination!))
     expect(seen).toEqual(['LnAddress'])
   })
 
@@ -440,5 +448,106 @@ describe('the navigator, before it is ready', () => {
     })
     const tree = await boot()
     expect(tree.toJSON()).not.toBeNull()
+  })
+})
+
+// A phone that notifies every wallet names the wallet on each message by a reference (pushRef.ts). The
+// composed path: a message off the network, through the effect and the session's own list, onto the card
+// or into a switch and navigate (READS 8 and 9 of the design, I2).
+describe('a message that names its wallet by reference', () => {
+  const DAILY = { id: 'w-daily', secret: '1a'.repeat(32) }
+  const SAVINGS = { id: 'w-savings', secret: '2b'.repeat(32) }
+  const keychain = new Map<string, string>()
+  const message = (type: string, ref: string) =>
+    ({ notification: { title: 'Payment received', body: 'You received 2 600 sats' }, data: { type, ref } }) as unknown as RemoteMessage
+  const arrived = (): ((m: RemoteMessage) => void) => jest.mocked(onMessage).mock.calls[0][1] as (m: RemoteMessage) => void
+  const wait = async () => {
+    for (let i = 0; i < 10; i++) {
+      await ReactTestRenderer.act(async () => {
+        await new Promise(resolve => setTimeout(resolve, 0))
+      })
+    }
+  }
+  const cards = (tree: ReactTestRenderer.ReactTestRenderer) => tree.root.findAllByType(ForegroundNotice)
+
+  beforeEach(async () => {
+    ;(RNFS as unknown as { __reset: () => void }).__reset()
+    keychain.clear()
+    keychain.set(`com.voltz.wallet.pushwebhook.${DAILY.id}`, JSON.stringify({ secret: DAILY.secret }))
+    keychain.set(`com.voltz.wallet.pushwebhook.${SAVINGS.id}`, JSON.stringify({ secret: SAVINGS.secret }))
+    jest.mocked(Keychain.getGenericPassword).mockImplementation((async (options?: { service?: string }) => {
+      const password = keychain.get(options?.service ?? '')
+      return password === undefined ? false : { username: 'u', password }
+    }) as never)
+    await RNFS.writeFile(
+      `${RNFS.DocumentDirectoryPath}/wallets.json`,
+      JSON.stringify({
+        active: DAILY.id,
+        wallets: [
+          { id: DAILY.id, fingerprint: 'fp-daily' },
+          { id: SAVINGS.id, fingerprint: 'fp-savings' },
+        ],
+      }),
+      'utf8',
+    )
+    await saveWalletMeta('fp-savings', { name: 'Savings' })
+  })
+
+  it.each([
+    ['payment', 'Main'],
+    ['domain', 'LnAddress'],
+    ['operator_alert', 'Main'],
+  ])("another wallet's %s shows on a card naming it, and a tap on the card switches, then opens %s", async (type, destination) => {
+    const tree = await boot()
+    await ReactTestRenderer.act(async () => arrived()(message(type, pushRef(SAVINGS.secret))))
+    await wait()
+    expect(cards(tree)).toHaveLength(1)
+    expect(cards(tree)[0].props.wallet).toBe('Savings')
+    expect(tree.root.findAll(node => node.props.children === i18n.t('notifications.inWallet', { wallet: 'Savings' }))).not.toHaveLength(0)
+
+    await ReactTestRenderer.act(async () => cards(tree)[0].props.onPress())
+    await wait()
+    expect(switchWalletAndConnect).toHaveBeenCalledWith(SAVINGS.id)
+    expect(mockNavigate.mock.calls).toEqual([[destination]])
+    expect(cards(tree)).toHaveLength(0)
+  })
+
+  it.each(['payment', 'domain', 'operator_alert'])('a %s whose reference the session does not know draws nothing and a tap on it routes nowhere', async type => {
+    const tree = await boot()
+    await ReactTestRenderer.act(async () => arrived()(message(type, pushRef('4d'.repeat(32)))))
+    ReactTestRenderer.act(() => openedListener()(message(type, pushRef('4d'.repeat(32)))))
+    await wait()
+    expect(cards(tree)).toHaveLength(0)
+    expect(switchWalletAndConnect).not.toHaveBeenCalled()
+    expect(mockNavigate).not.toHaveBeenCalled()
+  })
+
+  it("the open wallet's payment draws nothing, since the wallet announces it", async () => {
+    const tree = await boot()
+    await ReactTestRenderer.act(async () => arrived()(message('payment', pushRef(DAILY.secret))))
+    await wait()
+    expect(cards(tree)).toHaveLength(0)
+  })
+
+  it.each([
+    ['payment', 'Main'],
+    ['domain', 'LnAddress'],
+  ])("a tap on another wallet's %s from outside switches to it, then opens %s", async (type, destination) => {
+    await boot()
+    ReactTestRenderer.act(() => openedListener()(message(type, pushRef(SAVINGS.secret))))
+    await wait()
+    expect(switchWalletAndConnect).toHaveBeenCalledWith(SAVINGS.id)
+    expect(mockNavigate.mock.calls).toEqual([[destination]])
+  })
+
+  it('a tap that started the process on a locked app is held, and switches once the PIN opens the session', async () => {
+    jest.mocked(hasPin).mockResolvedValue(true)
+    jest.mocked(getInitialNotification).mockResolvedValue(message('domain', pushRef(SAVINGS.secret)))
+    await boot()
+    expect(switchWalletAndConnect).not.toHaveBeenCalled()
+
+    const seen: PushDestination[] = []
+    setPushHandler(pushed => seen.push(pushed.destination!))
+    expect(seen).toEqual(['LnAddress'])
   })
 })

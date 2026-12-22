@@ -430,6 +430,7 @@
     "empty": "Brak powiadomień.",
     "settingsIntro": "Powiadomienia Voltz są zarządzane w ustawieniach systemu.",
     "openSystem": "Otwórz ustawienia systemu",
+    "inWallet": "W portfelu {{wallet}}",
     "sparkRow": "Powiadamiaj, gdy pieniądze przyjdą przez Spark",
     "sparkOn": "Voltz widzi saldo i płatności tego portfela, żeby cię powiadomić.",
     "sparkOff": "Wyłączone.",

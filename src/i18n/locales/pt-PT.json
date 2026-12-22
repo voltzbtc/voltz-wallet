@@ -426,6 +426,7 @@
     "empty": "Nenhuma notificação ainda.",
     "settingsIntro": "As notificações da Voltz são geridas pelas definições do sistema.",
     "openSystem": "Abrir definições do sistema",
+    "inWallet": "Na carteira {{wallet}}",
     "sparkRow": "Avisar quando chegar dinheiro pela Spark",
     "sparkOn": "A Voltz vê o saldo e os pagamentos desta carteira para o avisar.",
     "sparkOff": "Desligado.",

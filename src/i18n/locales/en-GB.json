@@ -422,6 +422,7 @@
     "empty": "No notifications yet.",
     "settingsIntro": "Voltz notifications are managed in your system settings.",
     "openSystem": "Open system settings",
+    "inWallet": "In {{wallet}}",
     "sparkRow": "Notify when money arrives over Spark",
     "sparkOn": "Voltz sees this wallet's balance and payments to notify you.",
     "sparkOff": "Off.",

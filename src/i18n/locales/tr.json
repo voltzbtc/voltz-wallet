@@ -422,6 +422,7 @@
     "empty": "Henüz bildirim yok.",
     "settingsIntro": "Voltz bildirimleri sistem ayarlarınızdan yönetilir.",
     "openSystem": "Sistem ayarlarını aç",
+    "inWallet": "{{wallet}} cüzdanında",
     "sparkRow": "Spark üzerinden para gelince bildir",
     "sparkOn": "Voltz, seni bilgilendirmek için bu cüzdanın bakiyesini ve ödemelerini görür.",
     "sparkOff": "Kapalı.",

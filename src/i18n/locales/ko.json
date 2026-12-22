@@ -418,6 +418,7 @@
     "empty": "아직 알림이 없습니다.",
     "settingsIntro": "Voltz 알림은 시스템 설정에서 관리됩니다.",
     "openSystem": "시스템 설정 열기",
+    "inWallet": "{{wallet}} 지갑",
     "sparkRow": "Spark로 돈이 오면 알림",
     "sparkOn": "알려 드리기 위해 Voltz가 이 지갑의 잔액과 결제를 봅니다.",
     "sparkOff": "꺼짐.",

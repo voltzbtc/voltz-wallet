@@ -422,6 +422,7 @@
     "empty": "Noch keine Benachrichtigungen.",
     "settingsIntro": "Voltz-Benachrichtigungen werden in deinen Systemeinstellungen verwaltet.",
     "openSystem": "Systemeinstellungen öffnen",
+    "inWallet": "In der Wallet {{wallet}}",
     "sparkRow": "Benachrichtigen, wenn Geld über Spark ankommt",
     "sparkOn": "Voltz sieht Guthaben und Zahlungen dieser Wallet, um dich zu benachrichtigen.",
     "sparkOff": "Aus.",

@@ -27,8 +27,9 @@ with the app in front, FCM hands the message to the process instead,
 ## Design
 
 - **The sender is the lightning address gateway**, which runs next to the LNURL server on the
-  wallet's domain (see `docs/custom-domain.md`). It holds one wallet per device token, which is why
-  the device registers again every time a wallet connects.
+  wallet's domain (see `docs/custom-domain.md`). Each wallet registers itself on every connect, and
+  the gateway notifies every wallet registered on the phone in the install's current epoch, or, beside
+  a decoy PIN, only the wallet that registered last (Every wallet).
 - **No `setBackgroundMessageHandler`.** Every message the gateway sends carries a notification block
   that the system draws on its own while the app is away, so a background handler would add an
   execution surface and change nothing.
@@ -159,11 +160,11 @@ wallet turns on ([spark-notice.md](spark-notice.md)), and a conversion sends non
   wallet on one device the forget that lands last takes it.
 - **The device row keeps the registration signed latest** by the device's own clock: the gateway
   stores the timestamp each registration signs, and one signed earlier than the stored one changes
-  nothing. A registration that stalled for a wallet the person switched away from cannot take the
-  device back from the wallet in front, which would otherwise lose its notices with nothing on the
-  device to say so, since the saved registration did not change. A clock set back between two
+  nothing of the phone's wording, its mode, its epoch or the wallet a phone beside a decoy PIN
+  notifies. A registration that stalled cannot undo a newer one, which would otherwise leave the phone
+  on wording or a wallet it left with nothing on the device to say so. A clock set back between two
   registrations that reach the gateway under 20 minutes apart, by more than the time between them,
-  leaves the newer one out until the next registration with a change.
+  leaves the newer one out until the next registration.
 
 ## Every wallet
 
@@ -200,6 +201,32 @@ and a wallet the person does not open stays out until it connects once.
   older gateway, counts as not applied.
 - **`push-registration.json`**, the record an older build kept to skip an unchanged registration, is
   deleted by the first registration of this build and no longer written.
+
+## Which wallet a notice is about
+
+A phone that notifies every wallet gets a `ref` in the `data` of every message, whatever its `type`,
+and a payment notice gets `{type: 'payment', ref}`. The gateway derives it from the secret this phone
+drew for that wallet, as the first 16 hex characters of an HMAC-SHA256 keyed with the secret over
+`voltz-push-ref:v1`, and the app derives the same value (`wallet/pushRef.ts`, golden vector in
+`__tests__/pushRef.test.ts`, pinned by the gateway too). It names no key and no label, and changes
+with the secret. A message with no `ref` comes from a phone that notifies one wallet and is handled as
+before. The words stay the gateway's, with no wallet in them, so the lock screen names none.
+
+- **In front** (`routeForegroundMessage` in `wallet/pushRoute.ts`), a message with a `ref` is shown
+  only once the session's own list (`loadRegistry`) and each listed wallet's secret, read and never
+  drawn, name its wallet. A read that fails or takes more than 2 s, a session that changed meanwhile,
+  and a reference the session does not know drop the message, whatever its type, so the decoy session
+  never draws a hidden wallet's notice. The open wallet's payment drops, since the wallet announces it
+  from the SDK; its domain and operator notices show as before. Another wallet's message shows on the
+  card with a line naming that wallet (`notifications.inWallet`), and a tap on the card switches to it,
+  then opens where the type leads.
+- **On a tap** from outside, the reference rides in the slot that holds the destination until a PIN
+  opens a session, so an unlock into the other session and the exit from charge mode drop it with the
+  tap. It is then resolved against that session. Unknown or unreadable, the app opens as it is, with no
+  switch and no destination; the open wallet's goes where its type leads; another wallet's switches to
+  it through `switchWalletAndConnect` (trap 17), once no send, prepare or address change runs on the
+  connection, and not at all once the person has left the screen the tap found. A payment leads to
+  Home and a domain notice to the address screen, now of the wallet the domain belongs to.
 
 ## The registration turn
 

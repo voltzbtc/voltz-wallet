@@ -55,9 +55,14 @@ with it inside an open session.
 
 ## Notifications
 
-While a decoy PIN exists, or when that cannot be read, payment notices carry no amount for every wallet
-(`pushToken.ts`, the `push.*Plain` keys). The gateway keeps the wording until the device registers
-again, so a decoy that comes, moves or goes owes a registration, which `App.tsx` retries on each return
+While a decoy PIN exists, or when that cannot be read, every registration of either session is a v5,
+so the phone notifies only the wallet that registered last, its open one, and payment notices carry no
+amount (`pushToken.ts`, the `push.*Plain` keys). Without one the phone notifies every wallet that opened
+on it (`docs/push-notifications.md`, Every wallet). The decoy session never shows a notice about a
+wallet outside it: a message whose reference it does not know is dropped in front and a tap on one opens
+the decoy wallet with no switch. The full session says that only the open wallet is notified in the
+Spark notice sheet, and the decoy session never does. The gateway keeps the wording until the device
+registers again, so a decoy that comes, moves or goes owes a registration, which `App.tsx` retries on each return
 to the foreground and on each `Synced` until one succeeds.
 
 Turning the decoy PIN on, or moving it to another wallet, writes the PIN only once this phone's

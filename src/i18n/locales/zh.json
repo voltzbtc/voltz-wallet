@@ -418,6 +418,7 @@
     "empty": "暂无通知。",
     "settingsIntro": "Voltz 通知在你的系统设置中管理。",
     "openSystem": "打开系统设置",
+    "inWallet": "在钱包「{{wallet}}」",
     "sparkRow": "通过 Spark 收到钱时通知我",
     "sparkOn": "Voltz 会查看这个钱包的余额和付款，以便通知你。",
     "sparkOff": "已关闭。",

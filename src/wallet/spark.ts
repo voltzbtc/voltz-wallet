@@ -1164,6 +1164,12 @@ function busy(): boolean {
   return sendsInFlight > 0 || addressWorks > 0
 }
 
+// Whether anything a dropped connection would take down runs now, the wait an unlock and a notice's
+// wallet switch make before replacing the connection.
+export function sparkBusy(): boolean {
+  return busy()
+}
+
 // Whether a send, a prepare or the stable balance switch is running now, for a prompt that must never
 // come up over one.
 export function sparkSpendInFlight(): boolean {

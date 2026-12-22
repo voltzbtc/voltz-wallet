@@ -275,9 +275,9 @@ function App(): React.JSX.Element {
 
   // Links must be captured from the moment the app is alive, including while locked, since the
   // navigator that routes them mounts later and drains what it finds.
-  // Re-points this device whenever the active wallet connects, since the gateway holds one wallet
-  // per device token. It is silent by design and answers from the permission already granted, so a
-  // wallet switch never raises a dialog. The dialog belongs on the receive screen, where the user
+  // Registers the wallet that connects, which puts it in this phone's set at the gateway, or, beside a
+  // decoy PIN, makes it the one wallet the phone is notified for. It is silent by design and answers
+  // from the permission already granted, so a wallet switch never raises a dialog. The dialog belongs on the receive screen, where the user
   // just asked to be paid.
   useEffect(() => onSparkConnected(() => {
     ensurePushRegistered(false).catch(() => undefined)

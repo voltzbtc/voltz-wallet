@@ -13,11 +13,17 @@ import type { HomeTabsParamList } from './HomeTabs'
 import { releaseDeeplinksAfterUnlock, setDeeplinkHandler } from '../wallet/deeplink'
 import { isLnurlAuthText, loginRouteId } from '../wallet/lnurlAuth'
 import {
+  followNoticeTap,
+  followPushTap,
   setForegroundNoticeHandler,
   setPushHandler,
   type ForegroundNotice as ForegroundNoticeData,
   type PushDestination,
+  type PushTap,
+  type TapSteps,
 } from '../wallet/pushRoute'
+import { sparkBusy } from '../wallet/spark'
+import { switchWalletAndConnect } from '../wallet/wallet'
 import { ForegroundNotice } from '../components/ForegroundNotice'
 import { useSettledSendNotice } from '../hooks/useSettledSendNotice'
 import { useStoreReview } from '../hooks/useStoreReview'
@@ -388,10 +394,29 @@ export function RootNavigator(): React.JSX.Element {
     },
     [navRef],
   )
+  // What a tap needs to switch to another wallet of the session first (pushRoute.ts). The screen in front
+  // when the tap came is the one the person must still be on, read by its route key; before the container
+  // is ready nobody has moved anywhere.
+  const tapSteps = React.useCallback((): TapSteps => {
+    const here = (): string | null => (navRef.isReady() ? navRef.getCurrentRoute()?.key ?? null : null)
+    let first = here()
+    return {
+      moved: () => {
+        const now = here()
+        first = first ?? now
+        return now !== first
+      },
+      busy: sparkBusy,
+      switchTo: switchWalletAndConnect,
+      open: goToPushDestination,
+    }
+  }, [navRef, goToPushDestination])
   React.useEffect(() => {
-    setPushHandler(goToPushDestination)
+    setPushHandler((tap: PushTap) => {
+      followPushTap(tap, tapSteps()).catch(() => undefined)
+    })
     return () => setPushHandler(null)
-  }, [goToPushDestination])
+  }, [tapSteps])
 
   // The same message the system would have drawn had the app been away. It is shown here rather
   // than by a screen because it can arrive on any of them, and because this is where the tap
@@ -734,11 +759,10 @@ export function RootNavigator(): React.JSX.Element {
       <ForegroundNotice
         title={notice.title}
         body={notice.body}
+        wallet={notice.wallet ? notice.wallet.name ?? t('drawer.walletName') : undefined}
         onPress={() => {
           setNotice(null)
-          if (notice.destination) {
-            goToPushDestination(notice.destination)
-          }
+          followNoticeTap(notice, tapSteps()).catch(() => undefined)
         }}
         onDismiss={() => setNotice(null)}
       />
