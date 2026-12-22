@@ -1699,6 +1699,8 @@
     "manageCaption": "No ecrã de bloqueio, o PIN de fachada abre a Voltz só com {{wallet}}. Qualquer alteração aqui pede o seu PIN.",
     "walletWithId": "{{name}} ({{id}})",
     "saveFailed": "Não foi possível guardar isto no telemóvel. Nada mudou. Tente de novo.",
+    "needsConnection": "Não foi possível atualizar as notificações do PIN de fachada, por isso nada mudou. Confirme a sua ligação e tente de novo.",
+    "needsNotificationService": "Não foi possível atualizar as notificações do PIN de fachada, por isso nada mudou. Tente de novo dentro de momentos. Se continuar a acontecer, desligue as notificações da Voltz nas definições do telemóvel e tente outra vez.",
     "readFailed": "Não foi possível ler o PIN de fachada neste telemóvel. Tente de novo.",
     "removeDecoyWallet": "Esta carteira abre com o PIN de fachada, por isso o PIN de fachada também é desligado. Sem a frase de recuperação dela guardada, os fundos perdem-se para sempre.",
     "removeLeavesOne": "Ficaria só uma carteira, por isso o PIN de fachada também é desligado. Sem a frase de recuperação dela guardada, os fundos perdem-se para sempre."

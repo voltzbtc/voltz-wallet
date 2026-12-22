@@ -1679,6 +1679,8 @@
     "manageCaption": "At the lock, the decoy PIN opens Voltz with only {{wallet}}. Changing anything here asks for your PIN.",
     "walletWithId": "{{name}} ({{id}})",
     "saveFailed": "Couldn't save this on the phone. Nothing changed. Try again.",
+    "needsConnection": "Couldn't update notifications for the decoy PIN, so nothing changed. Check your connection and try again.",
+    "needsNotificationService": "Couldn't update notifications for the decoy PIN, so nothing changed. Try again in a moment. If it keeps happening, turn off notifications for Voltz in your phone's settings, then try again.",
     "readFailed": "Couldn't read the decoy PIN on this phone. Try again.",
     "removeDecoyWallet": "This wallet opens with the decoy PIN, so the decoy PIN turns off too. Without its recovery phrase saved, its funds are lost for good.",
     "removeLeavesOne": "Only one wallet would be left, so the decoy PIN turns off too. Without its recovery phrase saved, its funds are lost for good."

@@ -1659,6 +1659,8 @@
     "manageCaption": "잠금 화면에서 미끼 PIN은 {{wallet}}만으로 Voltz를 엽니다. 여기서 무엇이든 바꾸려면 PIN이 필요합니다.",
     "walletWithId": "{{name}}({{id}})",
     "saveFailed": "휴대폰에 저장하지 못했습니다. 바뀐 것은 없습니다. 다시 시도하세요.",
+    "needsConnection": "미끼 PIN의 알림을 업데이트하지 못해 바뀐 것은 없습니다. 연결을 확인하고 다시 시도하세요.",
+    "needsNotificationService": "미끼 PIN의 알림을 업데이트하지 못해 바뀐 것은 없습니다. 잠시 후 다시 시도하세요. 계속 이런다면 휴대폰 설정에서 Voltz 알림을 끈 다음 다시 시도하세요.",
     "readFailed": "이 휴대폰에서 미끼 PIN을 읽지 못했습니다. 다시 시도하세요.",
     "removeDecoyWallet": "이 지갑은 미끼 PIN으로 열리므로 미끼 PIN도 꺼집니다. 복구 문구를 저장해 두지 않았다면 자금을 영구히 잃게 됩니다.",
     "removeLeavesOne": "지갑이 하나만 남게 되므로 미끼 PIN도 꺼집니다. 복구 문구를 저장해 두지 않았다면 자금을 영구히 잃게 됩니다."

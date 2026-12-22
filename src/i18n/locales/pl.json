@@ -1719,6 +1719,8 @@
     "manageCaption": "Na blokadzie PIN-przynęta otwiera Voltz tylko z portfelem {{wallet}}. Każda zmiana tutaj wymaga Twojego PIN-u.",
     "walletWithId": "{{name}} ({{id}})",
     "saveFailed": "Nie udało się zapisać tego na telefonie. Nic się nie zmieniło. Spróbuj ponownie.",
+    "needsConnection": "Nie udało się zaktualizować powiadomień dla PIN-u-przynęty, więc nic się nie zmieniło. Sprawdź połączenie i spróbuj ponownie.",
+    "needsNotificationService": "Nie udało się zaktualizować powiadomień dla PIN-u-przynęty, więc nic się nie zmieniło. Spróbuj ponownie za chwilę. Jeśli to się powtarza, wyłącz powiadomienia Voltz w ustawieniach telefonu i spróbuj jeszcze raz.",
     "readFailed": "Nie udało się odczytać PIN-u-przynęty na tym telefonie. Spróbuj ponownie.",
     "removeDecoyWallet": "Ten portfel otwiera się PIN-em-przynętą, więc PIN-przynęta też zostanie wyłączony. Bez zapisanej frazy odzyskiwania jego środki przepadną na zawsze.",
     "removeLeavesOne": "Zostałby tylko jeden portfel, więc PIN-przynęta też zostanie wyłączony. Bez zapisanej frazy odzyskiwania jego środki przepadną na zawsze."

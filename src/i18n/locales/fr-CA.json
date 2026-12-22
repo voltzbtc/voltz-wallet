@@ -1699,6 +1699,8 @@
     "manageCaption": "Au verrouillage, le PIN leurre ouvre Voltz avec seulement {{wallet}}. Tout changement ici demande votre PIN.",
     "walletWithId": "{{name}} ({{id}})",
     "saveFailed": "Impossible d'enregistrer ceci sur le téléphone. Rien n'a changé. Réessayez.",
+    "needsConnection": "Impossible de mettre à jour les notifications du PIN leurre, donc rien n'a changé. Vérifiez votre connexion et réessayez.",
+    "needsNotificationService": "Impossible de mettre à jour les notifications du PIN leurre, donc rien n'a changé. Réessayez dans un instant. Si cela continue, désactivez les notifications de Voltz dans les réglages du téléphone, puis réessayez.",
     "readFailed": "Impossible de lire le PIN leurre sur ce téléphone. Réessayez.",
     "removeDecoyWallet": "Ce portefeuille s'ouvre avec le PIN leurre, donc le PIN leurre est aussi désactivé. Sans sa phrase de récupération sauvegardée, ses fonds sont perdus pour de bon.",
     "removeLeavesOne": "Il ne resterait qu'un portefeuille, donc le PIN leurre est aussi désactivé. Sans sa phrase de récupération sauvegardée, ses fonds sont perdus pour de bon."

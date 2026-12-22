@@ -16,6 +16,7 @@ import { __forgetV6MarkReadForTests } from '../src/wallet/pushEpoch'
 import { clearDeletionMark, writeDeletionMark } from '../src/wallet/deletionMark'
 import { loadWebhookState } from '../src/wallet/webhookSecret'
 import * as Keychain from 'react-native-keychain'
+import { setSession } from '../src/wallet/session'
 
 jest.mock('../src/config', () => ({
   getBreezLnurlDomain: jest.fn(() => 'lnurl.usevoltz.app'),
@@ -145,6 +146,60 @@ describe('the wording beside a decoy PIN', () => {
     expect(bodies[1].bodyTemplate).toBe('You received a payment')
     expect(bodies[1].sparkTitles).toBeUndefined()
   })
+})
+
+// Both sessions register alike beside a decoy PIN, so the gateway never learns which session or wallet is
+// the decoy, and the phone stays in the mode that notifies only the wallet that registered last (I6).
+describe.each(['full', 'decoy'] as const)('in the %s session', kind => {
+  const DECOY = 'com.voltz.wallet.pin.decoy'
+  const signed = (): string => (sparkSignMessage as unknown as jest.Mock).mock.calls[0][0] as string
+
+  beforeEach(() => {
+    jest.mocked(hasPermission).mockResolvedValue(AuthorizationStatus.AUTHORIZED)
+    setSession(kind === 'full' ? { kind: 'full' } : { kind: 'decoy', wallet: 'w1' })
+  })
+
+  afterEach(() => setSession({ kind: 'full' }))
+
+  test.each([
+    ['a decoy PIN', 'v5'],
+    ['a decoy read that throws', 'v5'],
+    ['no decoy PIN', 'v6'],
+  ])('with %s it registers %s', async (decoy, version) => {
+    if (decoy === 'a decoy PIN') {
+      keychain.set(DECOY, '246810')
+    }
+    if (decoy === 'a decoy read that throws') {
+      const read = jest.mocked(Keychain.getGenericPassword).getMockImplementation()!
+      jest.mocked(Keychain.getGenericPassword).mockImplementation(async options => {
+        if (options?.service === DECOY) {
+          throw new Error('keychain')
+        }
+        return read(options)
+      })
+    }
+    expect(await ensurePushRegistered(false)).toBe(true)
+    expect(signed().startsWith(`voltz-push:${version}\n`)).toBe(true)
+    // Plain exactly when the decoy read says one exists or cannot tell.
+    expect(signed().includes('{amount}')).toBe(version === 'v6')
+  })
+})
+
+// The decoy session signs for the wallet it opens alone, since activate refuses any other there (I2).
+test('the decoy session registers the decoy wallet alone, with v5', async () => {
+  jest.mocked(hasPermission).mockResolvedValue(AuthorizationStatus.AUTHORIZED)
+  keychain.set('com.voltz.wallet.pin.decoy', '246810')
+  setSession({ kind: 'decoy', wallet: 'w1' })
+  try {
+    expect(await ensurePushRegistered(false)).toBe(true)
+  } finally {
+    setSession({ kind: 'full' })
+  }
+  const calls = (sparkSignMessage as unknown as jest.Mock).mock.calls as [string, string][]
+  expect(calls.map(([, key]) => key)).toEqual([PUB])
+  expect(calls[0]![0].startsWith('voltz-push:v5\n')).toBe(true)
+  const devices = fetchMock.mock.calls.filter(call => call[0] === `https://${DOMAIN}/api/device`)
+  expect(devices.map(call => JSON.parse((call[1] as { body: string }).body).pubkey)).toEqual([PUB])
 })
 
 test('a refused permission registers nothing', async () => {

@@ -73,6 +73,13 @@ export async function decoyWalletId(): Promise<string | null> {
 // the real PIN is read, since its refusal of a PIN equal to the real one would name the real PIN there;
 // that session changes its PIN through `changePinInDecoySession`, which counts the attempt.
 export async function saveDecoyPin(walletId: string, pin: string): Promise<void> {
+  await checkDecoyPin(walletId, pin)
+  await writeDecoy(walletId, pin)
+}
+
+// The rules saveDecoyPin applies, writing nothing, so a PIN they refuse is refused before the decoy save
+// asks the gateway anything (decoy.ts).
+export async function checkDecoyPin(walletId: string, pin: string): Promise<void> {
   refuseInDecoy('setting the decoy PIN')
   if (!validatePinFormat(pin)) {
     throw new InvalidPin()
@@ -83,7 +90,6 @@ export async function saveDecoyPin(walletId: string, pin: string): Promise<void>
   if ((await readRealPin()) === pin) {
     throw new PinsMustDiffer()
   }
-  await writeDecoy(walletId, pin)
 }
 
 // The real PIN, for a rule that compares against it. Rejects with no PIN, which a decoy never stands

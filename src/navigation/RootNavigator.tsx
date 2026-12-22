@@ -146,7 +146,8 @@ export type RootStackParamList = {
   ChangePin: undefined
   EnableBiometrics: undefined
   // The decoy PIN's settings once it is on. `failed` is when a change made from them could not be saved.
-  DecoyPin: { failed?: number } | undefined
+  // `refused` names the decoy save's refusal (DecoyPinScreens.tsx), shown in place of the plain failure.
+  DecoyPin: { failed?: number; refused?: 'needsConnection' | 'needsNotificationService' } | undefined
   DecoyTurnOn: undefined
   DecoyWallet: undefined
   DecoyChangePin: undefined

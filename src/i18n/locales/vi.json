@@ -1659,6 +1659,8 @@
     "manageCaption": "Ở màn hình khóa, mã PIN mồi mở Voltz chỉ với {{wallet}}. Mọi thay đổi ở đây đều hỏi mã PIN của bạn.",
     "walletWithId": "{{name}} ({{id}})",
     "saveFailed": "Không lưu được điều này trên điện thoại. Không có gì thay đổi. Hãy thử lại.",
+    "needsConnection": "Không cập nhật được thông báo cho mã PIN mồi, nên không có gì thay đổi. Hãy kiểm tra kết nối rồi thử lại.",
+    "needsNotificationService": "Không cập nhật được thông báo cho mã PIN mồi, nên không có gì thay đổi. Hãy thử lại sau giây lát. Nếu vẫn xảy ra, hãy tắt thông báo của Voltz trong phần cài đặt của điện thoại, rồi thử lại.",
     "readFailed": "Không đọc được mã PIN mồi trên điện thoại này. Hãy thử lại.",
     "removeDecoyWallet": "Ví này mở bằng mã PIN mồi, nên mã PIN mồi cũng sẽ tắt. Nếu chưa lưu cụm từ khôi phục của ví, số tiền trong ví sẽ mất vĩnh viễn.",
     "removeLeavesOne": "Sẽ chỉ còn lại một ví, nên mã PIN mồi cũng sẽ tắt. Nếu chưa lưu cụm từ khôi phục của ví, số tiền trong ví sẽ mất vĩnh viễn."

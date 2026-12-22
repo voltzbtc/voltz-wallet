@@ -95,6 +95,18 @@ export async function keepV6Mark(): Promise<void> {
   markHeld = true
 }
 
+/**
+ * Whether the mark stands, for a decoy save that got no push token (pushToken.ts). False only when the
+ * Keychain finds no entry; rejects when the read is refused, which the save takes as a mark, never as
+ * none.
+ */
+export async function v6MarkStands(): Promise<boolean> {
+  if (markHeld) {
+    return true
+  }
+  return (await Keychain.getGenericPassword({ service: MARK_SERVICE })) !== false
+}
+
 // A fresh process for a test.
 export function __forgetV6MarkReadForTests(): void {
   markHeld = false

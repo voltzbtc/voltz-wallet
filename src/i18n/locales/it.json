@@ -1699,6 +1699,8 @@
     "manageCaption": "Al blocco, il PIN civetta apre Voltz solo con {{wallet}}. Ogni modifica qui chiede il tuo PIN.",
     "walletWithId": "{{name}} ({{id}})",
     "saveFailed": "Non è stato possibile salvare questo sul telefono. Non è cambiato nulla. Riprova.",
+    "needsConnection": "Non è stato possibile aggiornare le notifiche del PIN civetta, quindi non è cambiato nulla. Controlla la connessione e riprova.",
+    "needsNotificationService": "Non è stato possibile aggiornare le notifiche del PIN civetta, quindi non è cambiato nulla. Riprova tra un momento. Se continua a succedere, disattiva le notifiche di Voltz nelle impostazioni del telefono, poi riprova.",
     "readFailed": "Non è stato possibile leggere il PIN civetta su questo telefono. Riprova.",
     "removeDecoyWallet": "Questo wallet si apre con il PIN civetta, quindi anche il PIN civetta viene disattivato. Senza la sua frase di recupero salvata, i suoi fondi sono persi per sempre.",
     "removeLeavesOne": "Resterebbe un solo wallet, quindi anche il PIN civetta viene disattivato. Senza la sua frase di recupero salvata, i suoi fondi sono persi per sempre."

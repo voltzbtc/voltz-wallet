@@ -1659,6 +1659,8 @@
     "manageCaption": "Di layar kunci, PIN umpan membuka Voltz hanya dengan {{wallet}}. Setiap perubahan di sini meminta PIN Anda.",
     "walletWithId": "{{name}} ({{id}})",
     "saveFailed": "Ini tidak dapat disimpan di ponsel. Tidak ada yang berubah. Coba lagi.",
+    "needsConnection": "Notifikasi untuk PIN umpan tidak dapat diperbarui, jadi tidak ada yang berubah. Periksa koneksi lalu coba lagi.",
+    "needsNotificationService": "Notifikasi untuk PIN umpan tidak dapat diperbarui, jadi tidak ada yang berubah. Coba lagi sebentar lagi. Jika terus terjadi, matikan notifikasi Voltz di pengaturan ponsel Anda, lalu coba lagi.",
     "readFailed": "PIN umpan tidak dapat dibaca di ponsel ini. Coba lagi.",
     "removeDecoyWallet": "Dompet ini terbuka dengan PIN umpan, jadi PIN umpan juga dinonaktifkan. Tanpa frasa pemulihannya tersimpan, dananya hilang selamanya.",
     "removeLeavesOne": "Hanya satu dompet yang akan tersisa, jadi PIN umpan juga dinonaktifkan. Tanpa frasa pemulihannya tersimpan, dananya hilang selamanya."

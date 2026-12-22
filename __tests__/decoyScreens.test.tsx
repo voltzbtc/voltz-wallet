@@ -20,6 +20,7 @@ import { ErrorBox } from '../src/components/ErrorBox'
 import { MenuRow } from '../src/components/MenuRow'
 import { Notice } from '../src/components/Notice'
 import { changeSessionPin } from '../src/wallet/decoy'
+import { DecoyNeedsConnection, DecoyNeedsNotificationService, saveDecoyAfterRegistering } from '../src/wallet/pushToken'
 import { setSession } from '../src/wallet/session'
 
 // The decoy PIN's screens over the real PIN, decoy and registry modules, a Keychain that keeps what it is
@@ -29,7 +30,7 @@ import { setSession } from '../src/wallet/session'
 const mockNavigate = jest.fn()
 const mockGoBack = jest.fn()
 const mockPopTo = jest.fn()
-let mockParams: { failed?: number } | undefined
+let mockParams: { failed?: number; refused?: string } | undefined
 jest.mock('@react-navigation/native', () => {
   const react = require('react')
   return {
@@ -54,6 +55,13 @@ jest.mock('../src/components/WalletList', () => ({
     return null
   },
 }))
+
+// The decoy save over the real one, which with no gateway domain in these builds writes as before; a test
+// makes it refuse as it does when this phone's notifications cannot be updated (decoyPush.test.ts).
+jest.mock('../src/wallet/pushToken', () => {
+  const actual = jest.requireActual('../src/wallet/pushToken')
+  return { ...actual, saveDecoyAfterRegistering: jest.fn(actual.saveDecoyAfterRegistering) }
+})
 
 const NAMES: Record<string, string> = { 'fp-a': 'Main', 'fp-b': 'Savings', 'fp-d': 'Daily', 'fp-e': 'Daily' }
 jest.mock('../src/wallet/walletMeta', () => ({
@@ -355,6 +363,57 @@ describe('turning the decoy on', () => {
     await typePin(t, FAKE)
     await typePin(t, FAKE)
     expect(decoyNow()).toEqual({ pin: FAKE, wallet: D.id })
+  })
+})
+
+// The two refusals of the decoy save, each with what it says (COPY).
+const saveRefusals: Array<[string, () => Error, string]> = [
+  [
+    'DecoyNeedsConnection',
+    () => new DecoyNeedsConnection(),
+    "Couldn't update notifications for the decoy PIN, so nothing changed. Check your connection and try again.",
+  ],
+  [
+    'DecoyNeedsNotificationService',
+    () => new DecoyNeedsNotificationService(),
+    "Couldn't update notifications for the decoy PIN, so nothing changed. Try again in a moment. If it keeps happening, turn off notifications for Voltz in your phone's settings, then try again.",
+  ],
+]
+
+describe('the decoy save refused', () => {
+  test.each(saveRefusals)('turning it on, %s is said on the keypad, which starts over, and nothing is written', async (_name, refusal, said) => {
+    jest.mocked(saveDecoyAfterRegistering).mockRejectedValueOnce(refusal())
+    const t = await render(<DecoyTurnOnScreen />)
+    await pick(D.id)
+    await typePin(t, REAL)
+    await typePin(t, FAKE)
+    await typePin(t, FAKE)
+    expect(texts(t)).toContain(said)
+    expect(texts(t)).toContain('Create the decoy PIN')
+    expect(texts(t)).not.toContain(i18n.t('pin.saveFailed'))
+    expect(store.entries.has(DECOY)).toBe(false)
+    await typePin(t, FAKE)
+    await typePin(t, FAKE)
+    expect(decoyNow()).toEqual({ pin: FAKE, wallet: D.id })
+  })
+
+  test.each(saveRefusals)('moving it, %s is said under the caption of the settings, and the decoy stays', async (name, refusal, said) => {
+    withDecoy()
+    jest.mocked(saveDecoyAfterRegistering).mockRejectedValueOnce(refusal())
+    const t = await render(<DecoyWalletScreen />)
+    await pick(B.id)
+    await typePin(t, REAL)
+    expect(mockPopTo).toHaveBeenCalledWith('DecoyPin', {
+      failed: expect.any(Number),
+      refused: name === 'DecoyNeedsConnection' ? 'needsConnection' : 'needsNotificationService',
+    })
+    expect(decoyNow()).toEqual({ pin: FAKE, wallet: D.id })
+
+    mockParams = mockPopTo.mock.calls[0][1]
+    const settings = await render(<DecoyPinScreen />)
+    expect(settings.root.findAllByType(ErrorBox).map(box => box.props.message)).toEqual([said])
+    await pressRow(settings, 'Change decoy PIN')
+    expect(settings.root.findAllByType(ErrorBox).map(box => box.props.message)).toEqual([null])
   })
 })
 

@@ -1679,6 +1679,8 @@
     "manageCaption": "Bei der Sperre öffnet die Tarn-PIN Voltz nur mit {{wallet}}. Jede Änderung hier fragt nach deiner PIN.",
     "walletWithId": "{{name}} ({{id}})",
     "saveFailed": "Das ließ sich auf dem Handy nicht speichern. Nichts hat sich geändert. Versuch es noch einmal.",
+    "needsConnection": "Die Benachrichtigungen für die Tarn-PIN ließen sich nicht aktualisieren, daher hat sich nichts geändert. Prüfe deine Verbindung und versuch es noch einmal.",
+    "needsNotificationService": "Die Benachrichtigungen für die Tarn-PIN ließen sich nicht aktualisieren, daher hat sich nichts geändert. Versuch es gleich noch einmal. Wenn es weiter passiert, schalte die Benachrichtigungen für Voltz in den Einstellungen deines Telefons aus und versuch es dann erneut.",
     "readFailed": "Die Tarn-PIN ließ sich auf diesem Handy nicht lesen. Versuch es noch einmal.",
     "removeDecoyWallet": "Diese Wallet öffnet sich mit der Tarn-PIN, also wird die Tarn-PIN auch ausgeschaltet. Ohne gespeicherte Wiederherstellungsphrase ist ihr Guthaben für immer verloren.",
     "removeLeavesOne": "Es bliebe nur eine Wallet übrig, also wird die Tarn-PIN auch ausgeschaltet. Ohne gespeicherte Wiederherstellungsphrase ist ihr Guthaben für immer verloren."

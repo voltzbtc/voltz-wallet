@@ -1679,6 +1679,8 @@
     "manageCaption": "Kilit ekranında sahte PIN, Voltz'u yalnızca {{wallet}} ile açar. Buradaki her değişiklik PIN'inizi ister.",
     "walletWithId": "{{name}} ({{id}})",
     "saveFailed": "Bu, telefona kaydedilemedi. Hiçbir şey değişmedi. Tekrar deneyin.",
+    "needsConnection": "Sahte PIN için bildirimler güncellenemedi, bu yüzden hiçbir şey değişmedi. Bağlantınızı kontrol edip tekrar deneyin.",
+    "needsNotificationService": "Sahte PIN için bildirimler güncellenemedi, bu yüzden hiçbir şey değişmedi. Biraz sonra tekrar deneyin. Bu sürerse telefonunuzun ayarlarından Voltz bildirimlerini kapatın, sonra tekrar deneyin.",
     "readFailed": "Sahte PIN bu telefonda okunamadı. Tekrar deneyin.",
     "removeDecoyWallet": "Bu cüzdan sahte PIN ile açılıyor, bu yüzden sahte PIN de kapanır. Kurtarma ifadesi kayıtlı değilse fonları sonsuza dek kaybolur.",
     "removeLeavesOne": "Geriye tek bir cüzdan kalır, bu yüzden sahte PIN de kapanır. Kurtarma ifadesi kayıtlı değilse fonları sonsuza dek kaybolur."

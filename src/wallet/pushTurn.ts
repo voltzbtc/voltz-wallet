@@ -25,6 +25,38 @@ export function inRegistrationTurn<T>(work: () => Promise<T>): Promise<T> {
   return run
 }
 
+/**
+ * The turn for work a person waits on, such as a decoy save on its keypad: rejects with StepTimedOut when
+ * the turn has not come within STEP_WAIT_MS, and the work then does nothing when its turn comes. Work that
+ * started runs to its own end, each of its slow steps bounded on its own.
+ */
+export function inRegistrationTurnWithin<T>(work: () => Promise<T>, what: string): Promise<T> {
+  let gaveUp = false
+  let started = false
+  let came: () => void = () => undefined
+  const turnCame = new Promise<void>(resolve => {
+    came = resolve
+  })
+  const run = inRegistrationTurn(async (): Promise<T | undefined> => {
+    if (gaveUp) {
+      return undefined
+    }
+    started = true
+    came()
+    return work()
+  }) as Promise<T>
+  return withinStep(turnCame, what).then(
+    () => run,
+    (error: unknown) => {
+      if (started) {
+        return run
+      }
+      gaveUp = true
+      throw error
+    },
+  )
+}
+
 // The step's answer, or a StepTimedOut once STEP_WAIT_MS pass without one. The step itself keeps running:
 // a request abandoned here can still reach the gateway, signed before every later signature, so it loses
 // there.
