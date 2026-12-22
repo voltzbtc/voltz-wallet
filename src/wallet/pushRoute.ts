@@ -44,12 +44,16 @@ function refOf(data: unknown): string | null | undefined {
   return isPushRef(ref) ? ref : null
 }
 
-// A reference is read from the Keychain and the wallet list, and a message that waits longer than this
-// is dropped rather than shown late, over a screen that may have moved on.
+// A reference is read from the Keychain and the wallet list, and a message in front that waits longer
+// than this is dropped rather than shown late, over a screen that may have moved on. A tap has no such
+// clock (followPushTap).
 const RESOLVE_MS = 2000
 
 // Bumped on every change of session, so a resolution that started in one session lands in none other.
 let sessionGen = 0
+
+// Bumped by every tap, so only the latest one acts once its read ends.
+let tapGen = 0
 
 // The session's wallet a reference names, or null when the session lists none with it. Rejects when a
 // read fails or takes longer than RESOLVE_MS.
@@ -289,6 +293,7 @@ async function switchThenOpen(
 // opens the app as it is, with no switch and no destination; the open wallet's goes where its type
 // leads; another session wallet's switches to it first.
 export async function followPushTap(tap: PushTap, steps: TapSteps): Promise<void> {
+  const mine = ++tapGen
   if (tap.ref === null) {
     if (tap.destination) {
       steps.open(tap.destination)
@@ -296,13 +301,19 @@ export async function followPushTap(tap: PushTap, steps: TapSteps): Promise<void
     return
   }
   const gen = sessionGen
+  // Read once now, so the screen the person must stay on is the one in front at the tap.
+  steps.moved()
+  const left = { ...steps, moved: () => mine !== tapGen || steps.moved() }
   let found: RefWallet | null
   try {
-    found = await resolveRef(tap.ref)
+    // This read has no clock. Right after a cold unlock the JS thread can stall for seconds, and a timer
+    // that comes due inside the stall runs first when it ends, dropping the tap. A later tap, another
+    // session or a screen the person left is what makes the tap stale, and each is checked before acting.
+    found = await walletOfRef(tap.ref)
   } catch {
     return
   }
-  if (!found || gen !== sessionGen) {
+  if (!found || gen !== sessionGen || left.moved()) {
     return
   }
   if (found.open) {
@@ -311,13 +322,14 @@ export async function followPushTap(tap: PushTap, steps: TapSteps): Promise<void
     }
     return
   }
-  await switchThenOpen(found.id, tap.destination, steps, gen)
+  await switchThenOpen(found.id, tap.destination, left, gen)
 }
 
 // A tap on the in-app card, whose wallet was resolved when it was drawn. The person is looking at the
 // card, so no screen they left stops it, and a session that changed since takes the card down with the
 // navigator.
 export async function followNoticeTap(notice: ForegroundNotice, steps: TapSteps): Promise<void> {
+  tapGen += 1
   if (!notice.wallet) {
     if (notice.destination) {
       steps.open(notice.destination)

@@ -243,7 +243,11 @@ before. The words stay the gateway's, with no wallet in them, so the lock screen
   switch and no destination; the open wallet's goes where its type leads; another wallet's switches to
   it through `switchWalletAndConnect` (trap 17), once no send, prepare or address change runs on the
   connection, and not at all once the person has left the screen the tap found. A payment leads to
-  Home and a domain notice to the address screen, now of the wallet the domain belongs to.
+  Home and a domain notice to the address screen, now of the wallet the domain belongs to. The tap's
+  read has no clock, unlike the 2 s a message in front waits. Right after a cold unlock the JS thread
+  can stall for seconds (24 s measured on an Android emulator), and a timer that comes due inside the
+  stall runs first when it ends, so it would drop the tap. A later tap, another session, or leaving the
+  screen that was in front at the tap drops it instead, checked before the switch and before opening.
 
 ## The registration turn
 
