@@ -441,6 +441,7 @@
     "sparkFactReader": "O leitor só lê. Não envia, não recebe e não mexe no seu dinheiro.",
     "sparkFactApp": "Apagar a app não desliga. Desligue aqui, ou restaure a carteira na Voltz e desligue.",
     "sparkFactEvery": "Vale para esta carteira em todos os dispositivos.",
+    "sparkFactOpenWallet": "Com mais de uma carteira neste telemóvel, só a que estiver aberta recebe o aviso.",
     "sparkTurnOn": "Ligar aviso",
     "sparkNotNow": "Agora não"
   },
