@@ -5,6 +5,12 @@ import i18n from '../src/i18n'
 import { NotificationSettingsScreen } from '../src/screens/NotificationSettingsScreen'
 import { MenuRow } from '../src/components/MenuRow'
 
+// A build without the Spark reader, whatever the local .env says; the row it adds is sparkNoticeRow.test.tsx's.
+jest.mock('../src/config', () => ({
+  ...jest.requireActual('../src/config'),
+  getSparkReaderPubkey: () => null,
+}))
+
 async function render(): Promise<ReactTestRenderer.ReactTestRenderer> {
   let tree!: ReactTestRenderer.ReactTestRenderer
   await ReactTestRenderer.act(async () => {

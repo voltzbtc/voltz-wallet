@@ -18,6 +18,7 @@ import { forgetRegistrationOf } from './push'
 import { retireWebhookState } from './webhookSecret'
 import { sendDeviceForgets } from './deviceForget'
 import { retirePaymentWebhook } from './paymentWebhook'
+import { retireSparkNoticeForDeletion } from './sparkWatch'
 import { forgetWalletPurchases } from './purchase'
 import { forgetWalletLines } from './releasedLines'
 import { forgetPurchaseAsk } from './recover'
@@ -372,6 +373,12 @@ export async function requestDeletion(deps: DeletionDeps, ownedHosts: string[] =
     // written leaves the state for the held pass to remove from, so neither stops the request.
     await retirePaymentWebhook(deps.walletId, deps.pubkey).catch((err: unknown) => {
       console.warn(`payment webhook not retired before the deletion request: ${(err as Error)?.message ?? String(err)}`)
+    })
+    // The Voltz reader leaves the wallet too, or the Voltz could go on reading a wallet whose data it
+    // erased; the gateway erases the watch rows itself. One that does not leave now leaves on the next
+    // connect of the key (sparkWatch.ts), so neither stops the request.
+    await retireSparkNoticeForDeletion(deps.pubkey).catch((err: unknown) => {
+      console.warn(`spark reader not removed before the deletion request: ${(err as Error)?.message ?? String(err)}`)
     })
     const reply = await send(deps, 'request')
     if (reply.kind === 'none') {

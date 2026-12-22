@@ -70,6 +70,8 @@ src/
                         the secret kept in the Keychain per wallet, the removal marker kept per key
                         until the provider confirms, and the pass each connect runs
     deviceForget.ts     the one sender of the forgets the gateway is still owed
+    sparkWatch.ts       the Spark notice: the gateway's watch and forget, the turn-off marker and the
+                        forget queue in the Keychain, and the Receive card's record; spark.ts names the reader
     ageSignal.ts        the stores' age signal, asked once per launch, kept in memory as a verdict
     storeReview.ts      the store's review card, asked once per wallet after an announced receive
     satsfactionWidget.ts onRamps.ts   the one statement the wallet signs for Satsfaction's purchase

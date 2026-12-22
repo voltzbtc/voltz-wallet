@@ -417,7 +417,24 @@
     "settingsTitle": "Pengaturan notifikasi",
     "empty": "Belum ada notifikasi.",
     "settingsIntro": "Notifikasi Voltz dikelola di pengaturan sistem Anda.",
-    "openSystem": "Buka pengaturan sistem"
+    "openSystem": "Buka pengaturan sistem",
+    "sparkRow": "Beri tahu saat uang masuk lewat Spark",
+    "sparkOn": "Voltz melihat saldo dan pembayaran dompet ini untuk memberi tahu Anda.",
+    "sparkOff": "Mati.",
+    "sparkTurningOff": "Sedang dimatikan. Selesai saat dompet ini dibuka berikutnya.",
+    "sparkTurningOffExit": "Sedang dimatikan. Selesai setelah jalur darurat berakhir.",
+    "sparkExitHeld": "Jalur darurat dompet ini sedang berjalan. Pemberitahuan bisa dinyalakan setelah jalur itu selesai.",
+    "sparkSystemOff": "Notifikasi Voltz mati di ponsel ini. Nyalakan di pengaturan sistem untuk memakai pemberitahuan.",
+    "sparkOther": "Dompet ini sudah mengizinkan pembaca lain melihatnya, jadi pemberitahuan tidak bisa dinyalakan.",
+    "sparkUnread": "Pengaturan ini tidak bisa dibaca sekarang.",
+    "sparkNotChanged": "Tidak ada yang berubah. Coba lagi.",
+    "sparkSheetTitle": "Beri tahu saat uang masuk lewat Spark?",
+    "sparkSheetBody": "Untuk memberi tahu Anda saat aplikasi tertutup, Voltz perlu melihat dompet ini. Dengan menyalakannya, Anda mengizinkan pembaca Voltz melihat saldo bitcoin dan semua pembayarannya selama pemberitahuan menyala.",
+    "sparkFactReader": "Pembaca hanya melihat. Ia tidak mengirim, tidak menerima, dan tidak memindahkan uang Anda.",
+    "sparkFactApp": "Menghapus aplikasi tidak mematikannya. Matikan di sini, atau pulihkan dompet di Voltz lalu matikan.",
+    "sparkFactEvery": "Berlaku untuk dompet ini di setiap ponsel.",
+    "sparkTurnOn": "Nyalakan",
+    "sparkNotNow": "Nanti saja"
   },
   "pin": {
     "create": "Buat PIN",
@@ -580,7 +597,11 @@
     "lnChangeWarning": "{{address}} berhenti menerima begitu Anda mengubahnya. Nama tetap dicadangkan untuk dompet ini, dan alamat hanya bisa diubah sekali sehari.",
     "lnChangeWarningLink": "{{address}} dan tautannya berhenti menerima begitu Anda mengubahnya. Perbarui keduanya di mana pun Anda membagikannya. Nama tetap dicadangkan untuk dompet ini, dan alamat hanya bisa diubah sekali sehari.",
     "lnChangeWarningUnread": "Alamat Anda saat ini dan tautan apa pun ke alamat itu berhenti menerima begitu Anda mengubahnya. Perbarui di mana pun Anda membagikannya. Nama tetap dicadangkan untuk dompet ini, dan alamat hanya bisa diubah sekali sehari.",
-    "lnChangeConfirm": "Lanjutkan"
+    "lnChangeConfirm": "Lanjutkan",
+    "sparkNoticeTitle": "Pemberitahuan saat aplikasi tertutup",
+    "sparkNoticeBody": "Nyalakan untuk tahu saat uang masuk lewat Spark. Voltz melihat dompet ini selama pemberitahuan menyala.",
+    "sparkNoticeSee": "Lihat",
+    "sparkNoticeLater": "Nanti saja"
   },
   "send": {
     "title": "Kirim",
@@ -1016,7 +1037,14 @@
     "onchainSentBody": "Pembayaran Anda di jaringan Bitcoin telah terkirim",
     "onchainReceivedTitle": "Pembayaran diterima",
     "onchainReceivedBody": "Anda menerima {amount} sats lewat jaringan Bitcoin",
-    "onchainReceivedBodyPlain": "Anda menerima pembayaran lewat jaringan Bitcoin"
+    "onchainReceivedBodyPlain": "Anda menerima pembayaran lewat jaringan Bitcoin",
+    "sparkReceivedTitle": "Uang masuk lewat Spark",
+    "sparkReceivedBody": "Tambah {amount} sats di dompet Anda. Buka Voltz untuk melihatnya.",
+    "sparkReceivedBodyPlain": "Buka Voltz untuk melihatnya.",
+    "tokenReceivedTitle": "{token} masuk lewat Spark",
+    "tokenReceivedTitlePlain": "Uang masuk lewat Spark",
+    "tokenReceivedBody": "Tambah {amount} {token} di dompet Anda.",
+    "tokenReceivedBodyPlain": "Buka Voltz untuk melihatnya."
   },
   "domain": {
     "title": "Domain saya",

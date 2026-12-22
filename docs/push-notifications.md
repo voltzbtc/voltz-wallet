@@ -90,7 +90,8 @@ The LNURL server tells the gateway only about lightning address receives. Every 
 the provider knows reaches the gateway through a webhook the wallet registers with it: a Lightning
 receive on an invoice the wallet made, a Lightning send that finished either way (a hold invoice that
 settles hours later included), an on-chain send and an on-chain deposit claimed. The provider has no
-other event, so a Spark transfer, a token payment and a conversion still send no push.
+other event, so a Spark transfer and a token payment send a push only through the Spark notice a
+wallet turns on ([spark-notice.md](spark-notice.md)), and a conversion sends none.
 
 - **The secret is drawn on the device**, 32 bytes from `crypto.getRandomValues`, and kept in the
   Keychain per wallet with the gateway's webhook id and a marker of the SDK webhook made with it

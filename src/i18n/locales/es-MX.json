@@ -425,7 +425,24 @@
     "settingsTitle": "Configuración de notificaciones",
     "empty": "Aún no hay notificaciones.",
     "settingsIntro": "Las notificaciones de Voltz se gestionan en la configuración del sistema.",
-    "openSystem": "Abrir configuración del sistema"
+    "openSystem": "Abrir configuración del sistema",
+    "sparkRow": "Avisar cuando llegue dinero por Spark",
+    "sparkOn": "Voltz ve el saldo y los pagos de esta cartera para avisarte.",
+    "sparkOff": "Desactivado.",
+    "sparkTurningOff": "Desactivando. Termina la próxima vez que se abra esta cartera.",
+    "sparkTurningOffExit": "Desactivando. Termina cuando acabe la salida de emergencia.",
+    "sparkExitHeld": "La salida de emergencia de esta cartera está en curso. Puedes activar el aviso cuando termine.",
+    "sparkSystemOff": "Las notificaciones de Voltz están desactivadas en este teléfono. Actívalas en la configuración del sistema para usar el aviso.",
+    "sparkOther": "Esta cartera ya deja que otro lector vea el saldo, así que el aviso no se puede activar.",
+    "sparkUnread": "No se pudo leer este ajuste ahora.",
+    "sparkNotChanged": "No cambió nada. Inténtalo de nuevo.",
+    "sparkSheetTitle": "¿Avisar cuando llegue dinero por Spark?",
+    "sparkSheetBody": "Para avisarte con la app cerrada, Voltz necesita ver esta cartera. Al activarlo, dejas que un lector de Voltz vea su saldo en bitcoin y todos sus pagos mientras el aviso esté activado.",
+    "sparkFactReader": "El lector solo mira. No envía, no recibe ni mueve tu dinero.",
+    "sparkFactApp": "Borrar la app no lo desactiva. Desactívalo aquí, o restaura la cartera en Voltz y desactívalo.",
+    "sparkFactEvery": "Vale para esta cartera en todos los teléfonos.",
+    "sparkTurnOn": "Activar aviso",
+    "sparkNotNow": "Ahora no"
   },
   "pin": {
     "create": "Crea un PIN",
@@ -590,7 +607,11 @@
     "lnChangeWarning": "{{address}} deja de recibir en cuanto cambies. El nombre queda reservado para esta cartera, y la dirección solo se puede cambiar una vez al día.",
     "lnChangeWarningLink": "{{address}} y su enlace dejan de recibir en cuanto cambies. Actualízalos donde los hayas compartido. El nombre queda reservado para esta cartera, y la dirección solo se puede cambiar una vez al día.",
     "lnChangeWarningUnread": "Tu dirección actual y cualquier enlace a ella dejan de recibir en cuanto cambies. Actualízalos donde los hayas compartido. El nombre queda reservado para esta cartera, y la dirección solo se puede cambiar una vez al día.",
-    "lnChangeConfirm": "Continuar"
+    "lnChangeConfirm": "Continuar",
+    "sparkNoticeTitle": "Aviso con la app cerrada",
+    "sparkNoticeBody": "Actívalo para saber cuándo llega dinero por Spark. Voltz ve esta cartera mientras el aviso esté activado.",
+    "sparkNoticeSee": "Ver",
+    "sparkNoticeLater": "Ahora no"
   },
   "send": {
     "title": "Enviar",
@@ -1054,7 +1075,14 @@
     "onchainSentBody": "Tu pago en la red Bitcoin se envió",
     "onchainReceivedTitle": "Pago recibido",
     "onchainReceivedBody": "Recibiste {amount} sats por la red Bitcoin",
-    "onchainReceivedBodyPlain": "Recibiste un pago por la red Bitcoin"
+    "onchainReceivedBodyPlain": "Recibiste un pago por la red Bitcoin",
+    "sparkReceivedTitle": "Llegó dinero por Spark",
+    "sparkReceivedBody": "{amount} sats más en tu cartera. Abre Voltz para verlos.",
+    "sparkReceivedBodyPlain": "Abre Voltz para verlo.",
+    "tokenReceivedTitle": "Llegó {token} por Spark",
+    "tokenReceivedTitlePlain": "Llegó dinero por Spark",
+    "tokenReceivedBody": "{amount} {token} más en tu cartera.",
+    "tokenReceivedBodyPlain": "Abre Voltz para verlo."
   },
   "domain": {
     "title": "Mi dominio",

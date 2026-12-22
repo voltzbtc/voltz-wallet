@@ -425,7 +425,24 @@
     "settingsTitle": "הגדרות התראות",
     "empty": "עדיין אין התראות.",
     "settingsIntro": "ההתראות של Voltz מנוהלות בהגדרות המערכת שלך.",
-    "openSystem": "פתיחת הגדרות המערכת"
+    "openSystem": "פתיחת הגדרות המערכת",
+    "sparkRow": "להודיע כשמגיע כסף דרך Spark",
+    "sparkOn": "Voltz רואה את היתרה והתשלומים של הארנק הזה כדי להודיע לך.",
+    "sparkOff": "כבוי.",
+    "sparkTurningOff": "בכיבוי. זה יסתיים בפעם הבאה שהארנק הזה ייפתח.",
+    "sparkTurningOffExit": "בכיבוי. זה יסתיים כשיציאת החירום תסתיים.",
+    "sparkExitHeld": "יציאת החירום של הארנק הזה מתבצעת. אפשר להפעיל את ההודעה כשהיא תסתיים.",
+    "sparkSystemOff": "ההתראות של Voltz כבויות בטלפון הזה. אפשר להפעיל אותן בהגדרות המערכת כדי להשתמש בהודעה.",
+    "sparkOther": "הארנק הזה כבר מאפשר לקורא אחר לראות אותו, ולכן אי אפשר להפעיל את ההודעה.",
+    "sparkUnread": "לא הצלחנו לקרוא את ההגדרה הזו כרגע.",
+    "sparkNotChanged": "שום דבר לא השתנה. נסה שוב.",
+    "sparkSheetTitle": "להודיע כשמגיע כסף דרך Spark?",
+    "sparkSheetBody": "כדי להודיע לך כשהאפליקציה סגורה, Voltz צריכה לראות את הארנק הזה. בהפעלה, אתה מאפשר לקורא של Voltz לראות את יתרת הביטקוין שלו ואת כל התשלומים שלו כל עוד ההודעה פעילה.",
+    "sparkFactReader": "הקורא רק מסתכל. הוא לא שולח, לא מקבל ולא מזיז את הכסף שלך.",
+    "sparkFactApp": "מחיקת האפליקציה לא מכבה את זה. כבה כאן, או שחזר את הארנק ב-Voltz וכבה.",
+    "sparkFactEvery": "תקף לארנק הזה בכל הטלפונים.",
+    "sparkTurnOn": "הפעלה",
+    "sparkNotNow": "לא עכשיו"
   },
   "pin": {
     "create": "יצירת PIN",
@@ -590,7 +607,11 @@
     "lnChangeWarning": "{{address}} יפסיק לקבל מיד עם השינוי. השם נשאר שמור לארנק הזה, ואפשר לשנות את הכתובת רק פעם ביום.",
     "lnChangeWarningLink": "{{address}} והקישור שלו יפסיקו לקבל מיד עם השינוי. עדכן אותם בכל מקום ששיתפת אותם. השם נשאר שמור לארנק הזה, ואפשר לשנות את הכתובת רק פעם ביום.",
     "lnChangeWarningUnread": "הכתובת הנוכחית וכל קישור אליה יפסיקו לקבל מיד עם השינוי. עדכן אותם בכל מקום ששיתפת אותם. השם נשאר שמור לארנק הזה, ואפשר לשנות את הכתובת רק פעם ביום.",
-    "lnChangeConfirm": "המשך"
+    "lnChangeConfirm": "המשך",
+    "sparkNoticeTitle": "הודעה כשהאפליקציה סגורה",
+    "sparkNoticeBody": "הפעל כדי לדעת מתי מגיע כסף דרך Spark. Voltz רואה את הארנק הזה כל עוד ההודעה פעילה.",
+    "sparkNoticeSee": "הצג",
+    "sparkNoticeLater": "לא עכשיו"
   },
   "send": {
     "title": "שליחה",
@@ -1054,7 +1075,14 @@
     "onchainSentBody": "התשלום שלך ברשת Bitcoin נשלח",
     "onchainReceivedTitle": "התקבל תשלום",
     "onchainReceivedBody": "קיבלת {amount} סאטס ברשת Bitcoin",
-    "onchainReceivedBodyPlain": "קיבלת תשלום ברשת Bitcoin"
+    "onchainReceivedBodyPlain": "קיבלת תשלום ברשת Bitcoin",
+    "sparkReceivedTitle": "הגיע כסף דרך Spark",
+    "sparkReceivedBody": "עוד {amount} סאטס בארנק שלך. פתח את Voltz כדי לראות.",
+    "sparkReceivedBodyPlain": "פתח את Voltz כדי לראות.",
+    "tokenReceivedTitle": "הגיע {token} דרך Spark",
+    "tokenReceivedTitlePlain": "הגיע כסף דרך Spark",
+    "tokenReceivedBody": "עוד {amount} {token} בארנק שלך.",
+    "tokenReceivedBodyPlain": "פתח את Voltz כדי לראות."
   },
   "domain": {
     "title": "הדומיין שלי",

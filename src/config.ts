@@ -3,6 +3,7 @@ import {
   BREEZ_SPARK_API_KEY,
   BREEZ_LNURL_DOMAIN,
   SATSFACTION_PARTNER_ID_DEV,
+  SPARK_READER_PUBKEY,
   VOLTZ_DISTRIBUTION,
 } from '@env'
 import { PARTNER_ID } from './wallet/satsfactionWidget'
@@ -60,4 +61,28 @@ export function satsfactionPartnerIdFor(
 
 export function getSatsfactionPartnerId(): string | null {
   return satsfactionPartnerIdFor(SATSFACTION_PARTNER_ID, SATSFACTION_PARTNER_ID_DEV, __DEV__)
+}
+
+// A compressed secp256k1 public key in lower-case hex, the only shape the operators and the gateway take.
+const READER_KEY = /^0[23][0-9a-f]{64}$/
+
+// The Voltz reader a wallet names, by its owner's choice, so the notice for Spark payments can reach a
+// phone while the app is closed (docs/spark-notice.md). A build value and never a server's answer, since
+// a reader named from an answer would let whoever wrote the answer read the wallet. Null, unset or out of
+// shape, leaves the notice out of the build.
+export function sparkReaderFor(value: string | undefined): string | null {
+  const key = value?.trim().toLowerCase() ?? ''
+  return READER_KEY.test(key) ? key : null
+}
+
+export function getSparkReaderPubkey(): string | null {
+  return sparkReaderFor(SPARK_READER_PUBKEY)
+}
+
+// Voltz reader keys a wallet may still name from an earlier build, which the current one may replace or
+// remove. Any other key a wallet names is someone else's reader and is never written over.
+const RETIRED_SPARK_READERS: readonly string[] = []
+
+export function getRetiredSparkReaders(): readonly string[] {
+  return RETIRED_SPARK_READERS
 }

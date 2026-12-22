@@ -421,7 +421,24 @@
     "settingsTitle": "Bildirim ayarları",
     "empty": "Henüz bildirim yok.",
     "settingsIntro": "Voltz bildirimleri sistem ayarlarınızdan yönetilir.",
-    "openSystem": "Sistem ayarlarını aç"
+    "openSystem": "Sistem ayarlarını aç",
+    "sparkRow": "Spark üzerinden para gelince bildir",
+    "sparkOn": "Voltz, seni bilgilendirmek için bu cüzdanın bakiyesini ve ödemelerini görür.",
+    "sparkOff": "Kapalı.",
+    "sparkTurningOff": "Kapatılıyor. Bu cüzdan bir sonraki açılışta tamamlanır.",
+    "sparkTurningOffExit": "Kapatılıyor. Acil çıkış bitince tamamlanır.",
+    "sparkExitHeld": "Bu cüzdanın acil çıkışı sürüyor. Bildirimi çıkış bitince açabilirsin.",
+    "sparkSystemOff": "Voltz bildirimleri bu telefonda kapalı. Bildirimi kullanmak için sistem ayarlarından aç.",
+    "sparkOther": "Bu cüzdan zaten başka bir okuyucuya görünüyor, bu yüzden bildirim açılamaz.",
+    "sparkUnread": "Bu ayar şu anda okunamadı.",
+    "sparkNotChanged": "Hiçbir şey değişmedi. Tekrar dene.",
+    "sparkSheetTitle": "Spark üzerinden para gelince bildirilsin mi?",
+    "sparkSheetBody": "Uygulama kapalıyken bildirmek için Voltz'un bu cüzdanı görmesi gerekir. Açarsan, bildirim açık kaldığı sürece bir Voltz okuyucusu bu cüzdanın bitcoin bakiyesini ve tüm ödemelerini görür.",
+    "sparkFactReader": "Okuyucu yalnızca bakar. Para göndermez, almaz ve paranı hareket ettirmez.",
+    "sparkFactApp": "Uygulamayı silmek bunu kapatmaz. Buradan kapat ya da cüzdanı Voltz'ta geri yükleyip kapat.",
+    "sparkFactEvery": "Bu cüzdan için her telefonda geçerlidir.",
+    "sparkTurnOn": "Aç",
+    "sparkNotNow": "Şimdi değil"
   },
   "pin": {
     "create": "Bir PIN oluştur",
@@ -585,7 +602,11 @@
     "lnChangeWarning": "{{address}} değiştirdiğin anda ödeme almayı bırakır. Ad bu cüzdan için ayrılmış kalır ve adres günde yalnızca bir kez değişebilir.",
     "lnChangeWarningLink": "{{address}} ve bağlantısı değiştirdiğin anda ödeme almayı bırakır. Onları paylaştığın her yerde güncelle. Ad bu cüzdan için ayrılmış kalır ve adres günde yalnızca bir kez değişebilir.",
     "lnChangeWarningUnread": "Mevcut adresin ve ona giden her bağlantı değiştirdiğin anda ödeme almayı bırakır. Onları paylaştığın her yerde güncelle. Ad bu cüzdan için ayrılmış kalır ve adres günde yalnızca bir kez değişebilir.",
-    "lnChangeConfirm": "Devam et"
+    "lnChangeConfirm": "Devam et",
+    "sparkNoticeTitle": "Uygulama kapalıyken bildirim",
+    "sparkNoticeBody": "Spark üzerinden para gelince haberin olsun diye aç. Bildirim açıkken Voltz bu cüzdanı görür.",
+    "sparkNoticeSee": "Gör",
+    "sparkNoticeLater": "Şimdi değil"
   },
   "send": {
     "title": "Gönder",
@@ -1035,7 +1056,14 @@
     "onchainSentBody": "Bitcoin ağı üzerindeki ödemeniz gönderildi",
     "onchainReceivedTitle": "Ödeme alındı",
     "onchainReceivedBody": "Bitcoin ağı üzerinden {amount} sat aldınız",
-    "onchainReceivedBodyPlain": "Bitcoin ağı üzerinden bir ödeme aldınız"
+    "onchainReceivedBodyPlain": "Bitcoin ağı üzerinden bir ödeme aldınız",
+    "sparkReceivedTitle": "Spark üzerinden para geldi",
+    "sparkReceivedBody": "Cüzdanında {amount} sat daha var. Görmek için Voltz'u aç.",
+    "sparkReceivedBodyPlain": "Görmek için Voltz'u aç.",
+    "tokenReceivedTitle": "Spark üzerinden {token} geldi",
+    "tokenReceivedTitlePlain": "Spark üzerinden para geldi",
+    "tokenReceivedBody": "Cüzdanında {amount} {token} daha var.",
+    "tokenReceivedBodyPlain": "Görmek için Voltz'u aç."
   },
   "domain": {
     "title": "Alan adım",

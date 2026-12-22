@@ -429,7 +429,24 @@
     "settingsTitle": "Ustawienia powiadomień",
     "empty": "Brak powiadomień.",
     "settingsIntro": "Powiadomienia Voltz są zarządzane w ustawieniach systemu.",
-    "openSystem": "Otwórz ustawienia systemu"
+    "openSystem": "Otwórz ustawienia systemu",
+    "sparkRow": "Powiadamiaj, gdy pieniądze przyjdą przez Spark",
+    "sparkOn": "Voltz widzi saldo i płatności tego portfela, żeby cię powiadomić.",
+    "sparkOff": "Wyłączone.",
+    "sparkTurningOff": "Wyłączanie. Skończy się przy następnym otwarciu tego portfela.",
+    "sparkTurningOffExit": "Wyłączanie. Skończy się, gdy zakończy się wyjście awaryjne.",
+    "sparkExitHeld": "Wyjście awaryjne tego portfela jest w toku. Powiadomienie można włączyć, gdy się zakończy.",
+    "sparkSystemOff": "Powiadomienia Voltz są wyłączone na tym telefonie. Włącz je w ustawieniach systemu, aby korzystać z powiadomienia.",
+    "sparkOther": "Ten portfel pozwala już innemu czytnikowi go widzieć, więc powiadomienia nie da się włączyć.",
+    "sparkUnread": "Nie udało się teraz odczytać tego ustawienia.",
+    "sparkNotChanged": "Nic się nie zmieniło. Spróbuj ponownie.",
+    "sparkSheetTitle": "Powiadamiać, gdy pieniądze przyjdą przez Spark?",
+    "sparkSheetBody": "Aby powiadomić cię przy zamkniętej aplikacji, Voltz musi widzieć ten portfel. Włączając to, pozwalasz czytnikowi Voltz widzieć jego saldo w bitcoinie i wszystkie jego płatności, dopóki powiadomienie jest włączone.",
+    "sparkFactReader": "Czytnik tylko patrzy. Nie wysyła, nie odbiera i nie rusza twoich pieniędzy.",
+    "sparkFactApp": "Usunięcie aplikacji tego nie wyłącza. Wyłącz to tutaj albo przywróć portfel w Voltz i wyłącz.",
+    "sparkFactEvery": "Dotyczy tego portfela na każdym telefonie.",
+    "sparkTurnOn": "Włącz",
+    "sparkNotNow": "Nie teraz"
   },
   "pin": {
     "create": "Utwórz PIN",
@@ -595,7 +612,11 @@
     "lnChangeWarning": "{{address}} przestanie odbierać zaraz po zmianie. Nazwa pozostaje zarezerwowana dla tego portfela, a adres można zmienić tylko raz dziennie.",
     "lnChangeWarningLink": "{{address}} i jego link przestaną odbierać zaraz po zmianie. Zaktualizuj je wszędzie, gdzie zostały udostępnione. Nazwa pozostaje zarezerwowana dla tego portfela, a adres można zmienić tylko raz dziennie.",
     "lnChangeWarningUnread": "Obecny adres i każdy link do niego przestaną odbierać zaraz po zmianie. Zaktualizuj je wszędzie, gdzie zostały udostępnione. Nazwa pozostaje zarezerwowana dla tego portfela, a adres można zmienić tylko raz dziennie.",
-    "lnChangeConfirm": "Dalej"
+    "lnChangeConfirm": "Dalej",
+    "sparkNoticeTitle": "Powiadomienie przy zamkniętej aplikacji",
+    "sparkNoticeBody": "Włącz, aby wiedzieć, gdy pieniądze przyjdą przez Spark. Voltz widzi ten portfel, dopóki powiadomienie jest włączone.",
+    "sparkNoticeSee": "Zobacz",
+    "sparkNoticeLater": "Nie teraz"
   },
   "send": {
     "title": "Wyślij",
@@ -1073,7 +1094,14 @@
     "onchainSentBody": "Twoja płatność w sieci Bitcoin została wysłana",
     "onchainReceivedTitle": "Otrzymano płatność",
     "onchainReceivedBody": "Otrzymałeś {amount} satoshi w sieci Bitcoin",
-    "onchainReceivedBodyPlain": "Otrzymałeś płatność w sieci Bitcoin"
+    "onchainReceivedBodyPlain": "Otrzymałeś płatność w sieci Bitcoin",
+    "sparkReceivedTitle": "Pieniądze przyszły przez Spark",
+    "sparkReceivedBody": "{amount} satoshi więcej w twoim portfelu. Otwórz Voltz, aby zobaczyć.",
+    "sparkReceivedBodyPlain": "Otwórz Voltz, aby zobaczyć.",
+    "tokenReceivedTitle": "{token} przyszło przez Spark",
+    "tokenReceivedTitlePlain": "Pieniądze przyszły przez Spark",
+    "tokenReceivedBody": "{amount} {token} więcej w twoim portfelu.",
+    "tokenReceivedBodyPlain": "Otwórz Voltz, aby zobaczyć."
   },
   "domain": {
     "title": "Moja domena",

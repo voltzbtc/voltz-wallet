@@ -156,6 +156,7 @@ export const __sdkInstance = {
   getUserSettings: jest.fn(async () => ({
     sparkPrivateModeEnabled: true,
     stableBalanceActiveLabel: undefined as string | undefined,
+    sparkMasterIdentityPublicKey: undefined as string | undefined,
   })),
   updateUserSettings: jest.fn(async () => undefined),
   getCrossChainRoutes: jest.fn(async () => []),
@@ -789,6 +790,16 @@ export const StableBalanceActiveLabel = {
   Set: class {
     readonly tag = 'Set'
     constructor(public inner: { label: string }) {}
+  },
+  Unset: class {
+    readonly tag = 'Unset'
+  },
+}
+
+export const SparkMasterIdentityPublicKey = {
+  Set: class {
+    readonly tag = 'Set'
+    constructor(public inner: { publicKey: string }) {}
   },
   Unset: class {
     readonly tag = 'Unset'

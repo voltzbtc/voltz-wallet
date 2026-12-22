@@ -421,7 +421,24 @@
     "settingsTitle": "Benachrichtigungseinstellungen",
     "empty": "Noch keine Benachrichtigungen.",
     "settingsIntro": "Voltz-Benachrichtigungen werden in deinen Systemeinstellungen verwaltet.",
-    "openSystem": "Systemeinstellungen öffnen"
+    "openSystem": "Systemeinstellungen öffnen",
+    "sparkRow": "Benachrichtigen, wenn Geld über Spark ankommt",
+    "sparkOn": "Voltz sieht Guthaben und Zahlungen dieser Wallet, um dich zu benachrichtigen.",
+    "sparkOff": "Aus.",
+    "sparkTurningOff": "Wird ausgeschaltet. Das endet, wenn diese Wallet das nächste Mal geöffnet wird.",
+    "sparkTurningOffExit": "Wird ausgeschaltet. Das endet, sobald der Notausgang beendet ist.",
+    "sparkExitHeld": "Der Notausgang dieser Wallet läuft gerade. Du kannst die Benachrichtigung einschalten, sobald er beendet ist.",
+    "sparkSystemOff": "Voltz-Benachrichtigungen sind auf diesem Telefon ausgeschaltet. Schalte sie in den Systemeinstellungen ein, um die Benachrichtigung zu nutzen.",
+    "sparkOther": "Diese Wallet lässt schon einen anderen Leser zu, deshalb kann die Benachrichtigung nicht eingeschaltet werden.",
+    "sparkUnread": "Diese Einstellung ließ sich gerade nicht lesen.",
+    "sparkNotChanged": "Nichts wurde geändert. Versuch es noch einmal.",
+    "sparkSheetTitle": "Benachrichtigen, wenn Geld über Spark ankommt?",
+    "sparkSheetBody": "Damit du auch bei geschlossener App benachrichtigt wirst, muss Voltz diese Wallet sehen. Schaltest du es ein, sieht ein Leser von Voltz ihr Bitcoin-Guthaben und alle ihre Zahlungen, solange die Benachrichtigung an ist.",
+    "sparkFactReader": "Der Leser kann nur lesen. Er sendet nichts, empfängt nichts und bewegt kein Geld.",
+    "sparkFactApp": "Die App zu löschen schaltet das nicht aus. Schalte es hier aus, oder stelle die Wallet in Voltz wieder her und schalte es dort aus.",
+    "sparkFactEvery": "Gilt für diese Wallet auf jedem Telefon.",
+    "sparkTurnOn": "Einschalten",
+    "sparkNotNow": "Nicht jetzt"
   },
   "pin": {
     "create": "PIN erstellen",
@@ -585,7 +602,11 @@
     "lnChangeWarning": "{{address}} empfängt nach dem Wechsel nichts mehr. Der Name bleibt für diese Wallet reserviert, und die Adresse lässt sich nur einmal am Tag ändern.",
     "lnChangeWarningLink": "{{address}} und der zugehörige Link empfangen nach dem Wechsel nichts mehr. Aktualisiere sie überall, wo du sie geteilt hast. Der Name bleibt für diese Wallet reserviert, und die Adresse lässt sich nur einmal am Tag ändern.",
     "lnChangeWarningUnread": "Deine aktuelle Adresse und jeder Link darauf empfangen nach dem Wechsel nichts mehr. Aktualisiere sie überall, wo du sie geteilt hast. Der Name bleibt für diese Wallet reserviert, und die Adresse lässt sich nur einmal am Tag ändern.",
-    "lnChangeConfirm": "Weiter"
+    "lnChangeConfirm": "Weiter",
+    "sparkNoticeTitle": "Benachrichtigung bei geschlossener App",
+    "sparkNoticeBody": "Schalte sie ein, um zu erfahren, wann Geld über Spark ankommt. Voltz sieht diese Wallet, solange sie an ist.",
+    "sparkNoticeSee": "Ansehen",
+    "sparkNoticeLater": "Nicht jetzt"
   },
   "send": {
     "title": "Senden",
@@ -1035,7 +1056,14 @@
     "onchainSentBody": "Deine Zahlung im Bitcoin-Netzwerk wurde gesendet",
     "onchainReceivedTitle": "Zahlung erhalten",
     "onchainReceivedBody": "Du hast {amount} Sats über das Bitcoin-Netzwerk erhalten",
-    "onchainReceivedBodyPlain": "Du hast eine Zahlung über das Bitcoin-Netzwerk erhalten"
+    "onchainReceivedBodyPlain": "Du hast eine Zahlung über das Bitcoin-Netzwerk erhalten",
+    "sparkReceivedTitle": "Geld über Spark angekommen",
+    "sparkReceivedBody": "{amount} Sats mehr in deiner Wallet. Öffne Voltz, um sie zu sehen.",
+    "sparkReceivedBodyPlain": "Öffne Voltz, um es zu sehen.",
+    "tokenReceivedTitle": "{token} über Spark angekommen",
+    "tokenReceivedTitlePlain": "Geld über Spark angekommen",
+    "tokenReceivedBody": "{amount} {token} mehr in deiner Wallet.",
+    "tokenReceivedBodyPlain": "Öffne Voltz, um es zu sehen."
   },
   "domain": {
     "title": "Meine Domain",

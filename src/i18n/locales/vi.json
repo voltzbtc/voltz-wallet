@@ -417,7 +417,24 @@
     "settingsTitle": "Cài đặt thông báo",
     "empty": "Chưa có thông báo nào.",
     "settingsIntro": "Thông báo của Voltz được quản lý trong cài đặt hệ thống của bạn.",
-    "openSystem": "Mở cài đặt hệ thống"
+    "openSystem": "Mở cài đặt hệ thống",
+    "sparkRow": "Báo khi có tiền đến qua Spark",
+    "sparkOn": "Voltz thấy số dư và các khoản thanh toán của ví này để báo cho bạn.",
+    "sparkOff": "Tắt.",
+    "sparkTurningOff": "Đang tắt. Sẽ xong vào lần tới ví này được mở.",
+    "sparkTurningOffExit": "Đang tắt. Sẽ xong khi lối thoát khẩn cấp kết thúc.",
+    "sparkExitHeld": "Lối thoát khẩn cấp của ví này đang chạy. Bạn có thể bật thông báo khi nó kết thúc.",
+    "sparkSystemOff": "Thông báo của Voltz đang tắt trên điện thoại này. Hãy bật trong cài đặt hệ thống để dùng thông báo.",
+    "sparkOther": "Ví này đã cho một trình đọc khác xem, nên không thể bật thông báo.",
+    "sparkUnread": "Không đọc được cài đặt này lúc này.",
+    "sparkNotChanged": "Không có gì thay đổi. Hãy thử lại.",
+    "sparkSheetTitle": "Báo khi có tiền đến qua Spark?",
+    "sparkSheetBody": "Để báo cho bạn khi ứng dụng đang đóng, Voltz cần thấy ví này. Khi bật, bạn cho một trình đọc của Voltz xem số dư bitcoin và mọi khoản thanh toán của ví trong lúc thông báo còn bật.",
+    "sparkFactReader": "Trình đọc chỉ xem. Nó không gửi, không nhận và không di chuyển tiền của bạn.",
+    "sparkFactApp": "Xóa ứng dụng không tắt được. Hãy tắt ở đây, hoặc khôi phục ví trong Voltz rồi tắt.",
+    "sparkFactEvery": "Áp dụng cho ví này trên mọi điện thoại.",
+    "sparkTurnOn": "Bật thông báo",
+    "sparkNotNow": "Để sau"
   },
   "pin": {
     "create": "Tạo mã PIN",
@@ -580,7 +597,11 @@
     "lnChangeWarning": "{{address}} sẽ ngừng nhận ngay khi bạn đổi. Tên vẫn được giữ cho ví này, và mỗi ngày chỉ đổi được địa chỉ một lần.",
     "lnChangeWarningLink": "{{address}} và liên kết của nó sẽ ngừng nhận ngay khi bạn đổi. Hãy cập nhật chúng ở mọi nơi bạn đã chia sẻ. Tên vẫn được giữ cho ví này, và mỗi ngày chỉ đổi được địa chỉ một lần.",
     "lnChangeWarningUnread": "Địa chỉ hiện tại và mọi liên kết tới nó sẽ ngừng nhận ngay khi bạn đổi. Hãy cập nhật chúng ở mọi nơi bạn đã chia sẻ. Tên vẫn được giữ cho ví này, và mỗi ngày chỉ đổi được địa chỉ một lần.",
-    "lnChangeConfirm": "Tiếp tục"
+    "lnChangeConfirm": "Tiếp tục",
+    "sparkNoticeTitle": "Thông báo khi ứng dụng đóng",
+    "sparkNoticeBody": "Bật để biết khi có tiền đến qua Spark. Voltz thấy ví này trong lúc thông báo còn bật.",
+    "sparkNoticeSee": "Xem",
+    "sparkNoticeLater": "Để sau"
   },
   "send": {
     "title": "Gửi",
@@ -1016,7 +1037,14 @@
     "onchainSentBody": "Khoản thanh toán của bạn trên mạng Bitcoin đã được gửi",
     "onchainReceivedTitle": "Đã nhận thanh toán",
     "onchainReceivedBody": "Bạn đã nhận {amount} sats trên mạng Bitcoin",
-    "onchainReceivedBodyPlain": "Bạn đã nhận một khoản thanh toán trên mạng Bitcoin"
+    "onchainReceivedBodyPlain": "Bạn đã nhận một khoản thanh toán trên mạng Bitcoin",
+    "sparkReceivedTitle": "Có tiền đến qua Spark",
+    "sparkReceivedBody": "Thêm {amount} sats trong ví của bạn. Mở Voltz để xem.",
+    "sparkReceivedBodyPlain": "Mở Voltz để xem.",
+    "tokenReceivedTitle": "{token} đã đến qua Spark",
+    "tokenReceivedTitlePlain": "Có tiền đến qua Spark",
+    "tokenReceivedBody": "Thêm {amount} {token} trong ví của bạn.",
+    "tokenReceivedBodyPlain": "Mở Voltz để xem."
   },
   "domain": {
     "title": "Tên miền của tôi",
