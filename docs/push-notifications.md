@@ -129,7 +129,8 @@ wallet turns on ([spark-notice.md](spark-notice.md)), and a conversion sends non
   signs its deliveries with, pinned by a golden vector in `__tests__/deviceForget.test.ts`. Every drop
   of a secret goes through `retireHeld` in `wallet/webhookSecret.ts`, reached from
   `retireWebhookState`, `retireForgottenSecret` and `webhookStateFor`, and it queues the key and the
-  proof in the Keychain before it drops the secret, whether or not a webhook id came back; drawing a
+  proof in the Keychain, or deletes the install's epoch when it cannot (Every wallet), before it drops
+  the secret, whether or not a webhook id came back; drawing a
   secret refuses one a
   queued forget names, so a forget never matches a later registration. Notifications off retires
   every wallet listed here, since they are off for the device. The queue needs neither the secret
@@ -181,6 +182,20 @@ and a wallet the person does not open stays out until it connects once.
 - **A v5 instead** is sent beside a decoy PIN (or when the decoy PIN cannot be read), when the epoch
   cannot be read or written, and when the mark cannot be written. The v5 puts the phone back in the
   mode that notifies the wallet that registered last, with the wording the decoy read chose.
+- **The epoch is deleted** by Forgot PIN, right after the decoy PIN, and by every retire that ends, by a
+  return or a throw, before its secret's forget is queued (`underReset` in `wallet/webhookSecret.ts`,
+  around each entry into `retireHeld`, the entry's own state read included). The next registration
+  draws a new epoch, and every wallet it does not name stops counting until it registers again, so a
+  wallet dropped with no forget owed is not notified past that registration. A retire whose read finds
+  no entry deletes nothing, since the entry goes only after its forget is queued or the epoch is
+  deleted, and removing the open wallet retires it twice. A delete that fails throws `PushResetFailed`
+  and keeps the entry for the next retire.
+- **A removal retires first.** Both removals run the retire before the decoy PIN, the marks and the
+  words, and stop on `PushResetFailed`, since finishing would leave a removed wallet notified for as
+  long as the token lives; any other retire failure is logged and the removal goes on. When the retire
+  deleted the epoch, `removeWallet` registers the connected wallet once the removed one is unlisted, so
+  the new epoch does not wait for the next connect. The erase stops on the failed delete as on any of
+  its steps, and the v6 mark stays.
 - **The answer's `applied`** says whether the gateway wrote the phone's row. A 200 without it, from an
   older gateway, counts as not applied.
 - **`push-registration.json`**, the record an older build kept to skip an unchanged registration, is
