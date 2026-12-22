@@ -122,6 +122,16 @@ found.
   `VOLTZ_DISTRIBUTION` unset, which is what the script writes. Two other keys in that `.env`
   (`FALLBACK_BITCOIN_EXPLORER`, `FALLBACK_LIQUID_EXPLORER`) are imported by no module and reach no
   output.
+- **SPARK_READER_PUBKEY.** The public key of the reader the notice for Spark payments names
+  ([spark-notice](spark-notice.md)). An Android release appends it to its `.env` from a variable of
+  the release environment, and the bundle holds it as the one entry of its string table that is a
+  compressed public key in lower-case hex (`0[23]` and 64 hex digits). The script writes it when it
+  finds exactly one such entry, and leaves it out when it finds none, as for every release before the
+  notice, since an unset key compiles differently from a set one. It refuses two. Release 1.0.13
+  holds none in its 90121 entries, so a second would be something other than the reader. The bundle of
+  `64022d0b`, made with Metro and `hermesc` and the key in its `.env`, holds exactly one, the key.
+  `python3 scripts/repro/test_extract_inputs.py` runs the tests of this part, on string tables written
+  by hand with none, one and two keys.
 - **google-services.json.** `aapt2 dump resources` prints the string resources the plugin
   generated (`google_app_id`, `gcm_defaultSenderId`, `google_api_key`,
   `google_crash_reporting_api_key`, `google_storage_bucket`, `project_id`), and the script writes
