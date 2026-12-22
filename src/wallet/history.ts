@@ -166,10 +166,10 @@ function cutTokenFigure(value: string, ticker: string): string {
 }
 
 // Whether the sale funding a send brought in more sats than the payment took, by more than a sale the SDK
-// did not adjust leaves. Breez SDK 0.32.0 sizes a sale for a required output so the output still covers it
-// after the whole slippage move (token_conversion/orchestra.rs:473-507). A price that moves the other way
-// fills above that estimate, which the SDK does not bound, so the same tolerance is allowed for it and up to
-// twice the tolerance is no change.
+// did not adjust leaves. Breez SDK 0.32.0 sizes a MinAmountOut sale so the output still covers the need after
+// the whole slippage move (token_conversion/orchestra.rs:473-507), and floors only the fill; it states no
+// ceiling. The second tolerance, for a fill above that estimate, is an inference from that source and not a
+// documented bound, so up to twice the tolerance is read as no change.
 // Past it the SDK raised the sale to its minimum or to the whole balance, and the rest stays as sats.
 // A sale with no reported output proves no change. Cross-chain sends keep their own figures.
 function saleLeftChange(item: HistoryItem): boolean {
