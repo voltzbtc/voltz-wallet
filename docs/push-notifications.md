@@ -176,7 +176,8 @@ and a wallet the person does not open stays out until it connects once.
 - **The epoch** is 16 random bytes written as 32 lowercase hex characters in `push-epoch/epoch`, a
   folder kept out of backups (`wallet/pushEpoch.ts`, its one reader and writer). A file that is absent
   or does not parse is drawn again inside the registration turn, so two registrations at once sign the
-  same epoch. Each wallet keeps, beside its webhook id, the epoch its last registration signed.
+  same epoch. Each wallet keeps, beside its webhook id, the epoch its last registration signed when
+  the gateway answered that it applied, and none after a v6 that lost.
 - **The v6 mark** is a Keychain entry, `com.voltz.wallet.pushv6`, kept on this device only and written
   before the first v6 is signed. Nothing deletes it, so its absence proves no registration of this
   phone was ever a v6 (docs/decoy-pin.md). It is written only when the Keychain answers that there is

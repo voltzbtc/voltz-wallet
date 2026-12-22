@@ -339,7 +339,8 @@ function everyUsable(every: PushEvery): boolean {
 export type PushWebhook = {
   // 64 hex characters, drawn on this device for this wallet.
   secret: string
-  // Keeps the id the gateway answered with, and the epoch of the v6 it answered, none for a v5.
+  // Keeps the id the gateway answered with, and the epoch of a v6 it answered as applied, none for a v5
+  // or a v6 that lost.
   save: (webhookId: string, epoch?: string) => Promise<void>
   // Retires the secret, for a registration the gateway refused because a forget had named it. The
   // gateway refuses a marked secret while it keeps the mark, and the app never sends a retired secret
@@ -489,8 +490,9 @@ export async function registerPushDevice(deps: PushDeps): Promise<DeviceRegistra
   if (!answer.webhookId) {
     throw new Error('device registration answered without a webhook id')
   }
-  await webhook.save(answer.webhookId, every?.epoch)
   // A gateway that does not say `applied` (an image from before it) proves nothing, so the
-  // registration counts as one that lost.
+  // registration counts as one that lost. A v6 that lost keeps no epoch beside the id, since the gateway
+  // moves a wallet's row only into the phone's current epoch, and a lost v6 does not prove that is its own.
+  await webhook.save(answer.webhookId, answer.applied ? every?.epoch : undefined)
   return answer.applied ? 'applied' : 'lost'
 }

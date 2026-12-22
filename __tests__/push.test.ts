@@ -107,8 +107,10 @@ test('a registration given the epoch signs a v6, sends the Spark wording and kee
 })
 
 // `applied` is what a decoy PIN's save waits for, and a 200 alone also answers a registration that lost
-// to one signed later; a gateway from before the field proves nothing either.
-test('only an answer that says applied true counts as applied', async () => {
+// to one signed later; a gateway from before the field proves nothing either. A v6 that lost keeps no
+// epoch beside the id, since the gateway moves a wallet's row only into the phone's current epoch and the
+// line under Notifications must not count the wallet as registered in this one.
+test('only an answer that says applied true counts as applied, and only it keeps the epoch', async () => {
   const answers: [unknown, string][] = [
     [{ registered: true, webhookId: WEBHOOK_ID, applied: true }, 'applied'],
     [{ registered: true, webhookId: WEBHOOK_ID, applied: false }, 'lost'],
@@ -119,7 +121,7 @@ test('only an answer that says applied true counts as applied', async () => {
   for (const [answer, outcome] of answers) {
     const { d, saved } = deps({ every: every(), request: gateway(answer).request })
     expect(await registerPushDevice(d)).toBe(outcome)
-    expect(saved).toEqual([[WEBHOOK_ID, EPOCH]])
+    expect(saved).toEqual([[WEBHOOK_ID, outcome === 'applied' ? EPOCH : undefined]])
   }
 })
 
