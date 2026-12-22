@@ -421,6 +421,7 @@
     "sparkTurningOff": "正在关闭。下次打开这个钱包时完成。",
     "sparkTurningOffExit": "正在关闭。紧急退出结束后完成。",
     "sparkExitHeld": "这个钱包的紧急退出正在进行。结束后即可开启通知。",
+    "sparkSystemOff": "这部手机上的 Voltz 通知已关闭。请在系统设置中开启，才能使用此通知。",
     "sparkOther": "这个钱包已经允许另一个查看者查看，所以无法开启通知。",
     "sparkUnread": "暂时无法读取这项设置。",
     "sparkNotChanged": "什么都没有改变。请重试。",

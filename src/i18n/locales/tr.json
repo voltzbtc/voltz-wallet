@@ -425,6 +425,7 @@
     "sparkTurningOff": "Kapatılıyor. Bu cüzdan bir sonraki açılışta tamamlanır.",
     "sparkTurningOffExit": "Kapatılıyor. Acil çıkış bitince tamamlanır.",
     "sparkExitHeld": "Bu cüzdanın acil çıkışı sürüyor. Bildirimi çıkış bitince açabilirsin.",
+    "sparkSystemOff": "Voltz bildirimleri bu telefonda kapalı. Bildirimi kullanmak için sistem ayarlarından aç.",
     "sparkOther": "Bu cüzdan zaten başka bir okuyucuya görünüyor, bu yüzden bildirim açılamaz.",
     "sparkUnread": "Bu ayar şu anda okunamadı.",
     "sparkNotChanged": "Hiçbir şey değişmedi. Tekrar dene.",

@@ -421,6 +421,7 @@
     "sparkTurningOff": "Sedang dimatikan. Selesai saat dompet ini dibuka berikutnya.",
     "sparkTurningOffExit": "Sedang dimatikan. Selesai setelah jalur darurat berakhir.",
     "sparkExitHeld": "Jalur darurat dompet ini sedang berjalan. Pemberitahuan bisa dinyalakan setelah jalur itu selesai.",
+    "sparkSystemOff": "Notifikasi Voltz mati di ponsel ini. Nyalakan di pengaturan sistem untuk memakai pemberitahuan.",
     "sparkOther": "Dompet ini sudah mengizinkan pembaca lain melihatnya, jadi pemberitahuan tidak bisa dinyalakan.",
     "sparkUnread": "Pengaturan ini tidak bisa dibaca sekarang.",
     "sparkNotChanged": "Tidak ada yang berubah. Coba lagi.",

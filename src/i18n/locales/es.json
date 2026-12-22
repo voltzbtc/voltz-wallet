@@ -429,6 +429,7 @@
     "sparkTurningOff": "Desactivando. Termina la próxima vez que se abra esta cartera.",
     "sparkTurningOffExit": "Desactivando. Termina cuando acabe la salida de emergencia.",
     "sparkExitHeld": "La salida de emergencia de esta cartera está en curso. Puedes activar el aviso cuando termine.",
+    "sparkSystemOff": "Las notificaciones de Voltz están desactivadas en este teléfono. Actívalas en los ajustes del sistema para usar el aviso.",
     "sparkOther": "Esta cartera ya deja que otro lector vea el saldo, así que el aviso no se puede activar.",
     "sparkUnread": "No se pudo leer este ajuste ahora.",
     "sparkNotChanged": "No cambió nada. Inténtalo de nuevo.",

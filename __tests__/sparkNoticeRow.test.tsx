@@ -1,5 +1,6 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
+import { AppState } from 'react-native'
 import i18n from '../src/i18n'
 import { NotificationSettingsScreen } from '../src/screens/NotificationSettingsScreen'
 import { SparkNoticeSheet } from '../src/components/SparkNoticeSheet'
@@ -8,7 +9,7 @@ import { Skeleton } from '../src/components/Skeleton'
 import { ErrorBox } from '../src/components/ErrorBox'
 import { GradientButton } from '../src/components/GradientButton'
 import { readSparkNotice, sparkNoticeAvailable, turnSparkNoticeOff, turnSparkNoticeOn } from '../src/wallet/sparkWatch'
-import { ensurePushRegistered, requestNotificationPermission } from '../src/wallet/pushToken'
+import { ensurePushRegistered, pushPromptDue, requestNotificationPermission } from '../src/wallet/pushToken'
 import { loadRegistry } from '../src/wallet/walletRegistry'
 
 // The row under Notifications for the connected wallet, state by state, over the module that answers it.
@@ -29,12 +30,14 @@ jest.mock('../src/wallet/walletMeta', () => ({ loadWalletMeta: jest.fn(async () 
 jest.mock('../src/wallet/pushToken', () => ({
   ensurePushRegistered: jest.fn(async () => true),
   requestNotificationPermission: jest.fn(async () => true),
+  pushPromptDue: jest.fn(async () => false),
 }))
 
 const read = jest.mocked(readSparkNotice)
 const on = jest.mocked(turnSparkNoticeOn)
 const off = jest.mocked(turnSparkNoticeOff)
 const allowed = jest.mocked(requestNotificationPermission)
+const promptDue = jest.mocked(pushPromptDue)
 
 async function render(): Promise<ReactTestRenderer.ReactTestRenderer> {
   let tree!: ReactTestRenderer.ReactTestRenderer
@@ -50,6 +53,15 @@ const toggle = (tree: ReactTestRenderer.ReactTestRenderer) => tree.root.findAllB
 const skeletons = (tree: ReactTestRenderer.ReactTestRenderer) => tree.root.findAllByType(Skeleton).length
 const sheet = (tree: ReactTestRenderer.ReactTestRenderer) => tree.root.findByType(SparkNoticeSheet)
 const error = (tree: ReactTestRenderer.ReactTestRenderer) => tree.root.findByType(ErrorBox).props.message
+const sheetButton = (tree: ReactTestRenderer.ReactTestRenderer) =>
+  sheet(tree).findAllByType(GradientButton).find(b => b.props.label === i18n.t('notifications.sparkTurnOn'))!
+
+// Switch, sheet and its "turn on" button, the way a person turns the notice on.
+async function switchOn(tree: ReactTestRenderer.ReactTestRenderer): Promise<void> {
+  await ReactTestRenderer.act(async () => toggle(tree)[0].props.onValueChange(true))
+  expect(sheet(tree).props.visible).toBe(true)
+  await ReactTestRenderer.act(async () => sheetButton(tree).props.onPress())
+}
 
 function deferred<T>() {
   let resolve!: (value: T) => void
@@ -64,6 +76,7 @@ beforeEach(() => {
   jest.mocked(sparkNoticeAvailable).mockReturnValue(true)
   read.mockResolvedValue('off')
   allowed.mockResolvedValue(true)
+  promptDue.mockResolvedValue(false)
 })
 
 test('a build without the reader shows no row and reads nothing', async () => {
@@ -102,10 +115,13 @@ test.each([
   expect(toggle(tree)[0].props.disabled).toBe(disabled)
 })
 
-test('with notifications refused, off cannot be switched on, and on can still be switched off', async () => {
+test('with notifications refused, off still opens the sheet, and on can still be switched off', async () => {
   allowed.mockResolvedValue(false)
   const tree = await render()
-  expect(toggle(tree)[0].props.disabled).toBe(true)
+  expect(toggle(tree)[0].props.disabled).toBe(false)
+  await ReactTestRenderer.act(async () => toggle(tree)[0].props.onValueChange(true))
+  expect(sheet(tree).props.visible).toBe(true)
+  expect(on).not.toHaveBeenCalled()
 
   read.mockResolvedValue('on')
   const again = await render()
@@ -139,13 +155,14 @@ describe('turning it on', () => {
     for (const key of ['sparkSheetTitle', 'sparkSheetBody', 'sparkFactReader', 'sparkFactApp', 'sparkFactEvery']) {
       expect(words).toContain(i18n.t(`notifications.${key}`))
     }
-    const turnOn = sheet(tree).findAllByType(GradientButton).find(b => b.props.label === i18n.t('notifications.sparkTurnOn'))!
-    await ReactTestRenderer.act(async () => turnOn.props.onPress())
+    await ReactTestRenderer.act(async () => sheetButton(tree).props.onPress())
     expect(on).toHaveBeenCalledTimes(1)
     expect(ensurePushRegistered).toHaveBeenCalledWith(false)
     expect(toggle(tree)[0].props.value).toBe(true)
     expect(texts(tree)).toContain(i18n.t('notifications.sparkOn'))
     expect(error(tree)).toBeNull()
+    // Notifications were already allowed, so the system was not asked again.
+    expect(allowed).not.toHaveBeenCalledWith(true)
   })
 
   test('while the change is out the row shows skeletons, never on', async () => {
@@ -192,6 +209,116 @@ describe('turning it on', () => {
     expect(texts(tree)).toContain(i18n.t('notifications.sparkOther'))
     expect(toggle(tree)[0].props.disabled).toBe(true)
     expect(ensurePushRegistered).not.toHaveBeenCalled()
+  })
+})
+
+// G1: the switch never sits dead while the phone does not allow notifications. Its sheet asks the system
+// when the system still would, and names the reader only once notifications are allowed.
+describe('when the phone does not allow notifications', () => {
+  let listeners: ((state: string) => void)[]
+  let appState: jest.SpyInstance
+  const appStates = async (...states: string[]) => {
+    await ReactTestRenderer.act(async () => {
+      states.forEach(state => listeners.slice().forEach(listener => listener(state)))
+    })
+  }
+
+  beforeEach(() => {
+    listeners = []
+    appState = jest.spyOn(AppState, 'addEventListener').mockImplementation(((_: string, cb: (state: string) => void) => {
+      listeners.push(cb)
+      return { remove: () => (listeners = listeners.filter(l => l !== cb)) }
+    }) as never)
+    allowed.mockResolvedValue(false)
+  })
+
+  afterEach(() => {
+    appState.mockRestore()
+  })
+
+  // I15
+  test('a phone never asked turns it on here: switch, sheet, the system dialog, on', async () => {
+    promptDue.mockResolvedValue(true)
+    allowed.mockImplementation(async prompt => prompt === true)
+    const tree = await render()
+    await switchOn(tree)
+    expect(allowed).toHaveBeenCalledWith(true)
+    expect(on).toHaveBeenCalledTimes(1)
+    const asked = allowed.mock.invocationCallOrder[allowed.mock.calls.findIndex(([prompt]) => prompt === true)]
+    expect(asked).toBeLessThan(on.mock.invocationCallOrder[0])
+    expect(toggle(tree)[0].props.value).toBe(true)
+    expect(texts(tree)).toContain(i18n.t('notifications.sparkOn'))
+    expect(ensurePushRegistered).toHaveBeenCalledWith(false)
+  })
+
+  // I14
+  test('a refusal in the system dialog names no reader and says where notifications are turned on', async () => {
+    promptDue.mockResolvedValue(true)
+    const tree = await render()
+    await switchOn(tree)
+    expect(allowed).toHaveBeenCalledWith(true)
+    expect(on).not.toHaveBeenCalled()
+    expect(ensurePushRegistered).not.toHaveBeenCalled()
+    expect(sheet(tree).props.visible).toBe(false)
+    expect(texts(tree)).toContain(i18n.t('notifications.sparkSystemOff'))
+    expect(texts(tree)).not.toContain(i18n.t('notifications.sparkOff'))
+    expect(toggle(tree)[0].props.value).toBe(false)
+    expect(toggle(tree)[0].props.disabled).toBe(true)
+    expect(error(tree)).toBeNull()
+  })
+
+  // I14, I16
+  test('when the system will not ask again, nothing is asked or named, and the row says where to turn them on', async () => {
+    const tree = await render()
+    await switchOn(tree)
+    expect(allowed).not.toHaveBeenCalledWith(true)
+    expect(on).not.toHaveBeenCalled()
+    expect(ensurePushRegistered).not.toHaveBeenCalled()
+    expect(sheet(tree).props.visible).toBe(false)
+    expect(texts(tree)).toContain(i18n.t('notifications.sparkSystemOff'))
+    expect(toggle(tree)[0].props.disabled).toBe(true)
+    // The way there stays the row that opens the system settings.
+    expect(texts(tree)).toContain(i18n.t('notifications.openSystem'))
+  })
+
+  test.each([
+    ['the prompt check', () => promptDue.mockRejectedValue(new Error('registry'))],
+    ['the dialog', () => {
+      promptDue.mockResolvedValue(true)
+      allowed.mockImplementation(async prompt => {
+        if (prompt) {
+          throw new Error('no activity')
+        }
+        return false
+      })
+    }],
+  ])('%s failing names no reader', async (_, arrange) => {
+    arrange()
+    const tree = await render()
+    await switchOn(tree)
+    expect(on).not.toHaveBeenCalled()
+    expect(texts(tree)).toContain(i18n.t('notifications.sparkSystemOff'))
+  })
+
+  // I16
+  test('the wording stays until a return to the app finds notifications allowed, and then the switch works', async () => {
+    const tree = await render()
+    await switchOn(tree)
+    expect(texts(tree)).toContain(i18n.t('notifications.sparkSystemOff'))
+
+    await appStates('background', 'active')
+    expect(texts(tree)).toContain(i18n.t('notifications.sparkSystemOff'))
+
+    allowed.mockResolvedValue(true)
+    await appStates('background', 'active')
+    expect(texts(tree)).not.toContain(i18n.t('notifications.sparkSystemOff'))
+    expect(texts(tree)).toContain(i18n.t('notifications.sparkOff'))
+    expect(toggle(tree)[0].props.disabled).toBe(false)
+    expect(on).not.toHaveBeenCalled()
+
+    await switchOn(tree)
+    expect(on).toHaveBeenCalledTimes(1)
+    expect(toggle(tree)[0].props.value).toBe(true)
   })
 })
 

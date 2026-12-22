@@ -429,6 +429,7 @@
     "sparkTurningOff": "Disattivazione in corso. Finisce la prossima volta che apri questo wallet.",
     "sparkTurningOffExit": "Disattivazione in corso. Finisce quando termina l'uscita di emergenza.",
     "sparkExitHeld": "L'uscita di emergenza di questo wallet è in corso. Puoi attivare l'avviso quando sarà terminata.",
+    "sparkSystemOff": "Le notifiche di Voltz sono disattivate su questo telefono. Attivale nelle impostazioni di sistema per usare l'avviso.",
     "sparkOther": "Questo wallet lascia già vedere a un altro lettore, quindi l'avviso non si può attivare.",
     "sparkUnread": "Non è stato possibile leggere questa impostazione ora.",
     "sparkNotChanged": "Non è cambiato nulla. Riprova.",

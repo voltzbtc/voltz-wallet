@@ -81,8 +81,17 @@ wallet whose data it erases.
   says what the operators answered: on, off, turning off (until the next open, or until an exit ends),
   another reader, unread, or a turn-on an exit refused. A read or a change in flight shows skeletons.
   Turning on opens a sheet that says the reader sees the wallet, can only look, does not end with the
-  app and holds on every phone; only its button turns it on. Turning on needs the system's
-  notifications; turning off never waits on them.
+  app and holds on every phone; only its button turns it on. From off the switch always opens the
+  sheet, whatever the system says, and its button names the reader only while the system shows this
+  app's notifications. When they are off and the system would still show its dialog (`pushPromptDue`),
+  the button asks through it and turns the notice on only on a yes. When the system will not ask, or
+  the person refused, nothing is named and the row says notifications are off on this phone and are
+  turned on in the system settings, which the row above opens; that wording stays until a return to
+  the app finds them allowed. Turning off never waits on notifications. This follows Apple's guidance
+  to ask while the person uses the feature that needs it
+  (https://developer.apple.com/design/human-interface-guidelines/privacy#Requesting-permission), and
+  that after the answer only the system settings change it
+  (https://developer.apple.com/design/human-interface-guidelines/managing-notifications).
 - **Receive** shows a card on its Spark option once per wallet, only when the system shows this app's
   notifications and the wallet's notice is off, so it never sits beside the notifications card. The
   record of wallets shown is `spark-notice-card.json` in the app's documents.
@@ -100,3 +109,9 @@ wallet whose data it erases.
   `__tests__/sparkWatchPaths.test.ts`.
 - I13. The three parts keep the gateway's rules in every locale, and a decoy set carries no marker.
   `__tests__/sparkWatch.test.ts`.
+- I14. The reader is never named while the phone's notifications are not allowed at the turn-on.
+  `__tests__/sparkNoticeRow.test.tsx`.
+- I15. A phone never asked turns the notice on from Notifications through the system's dialog.
+  `__tests__/sparkNoticeRow.test.tsx`.
+- I16. A turn-on the system's notifications stop says so until a return to the app finds them
+  allowed. `__tests__/sparkNoticeRow.test.tsx`.

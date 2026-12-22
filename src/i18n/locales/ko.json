@@ -421,6 +421,7 @@
     "sparkTurningOff": "끄는 중. 다음에 이 지갑을 열 때 끝납니다.",
     "sparkTurningOffExit": "끄는 중. 긴급 탈출이 끝나면 완료됩니다.",
     "sparkExitHeld": "이 지갑의 긴급 탈출이 진행 중입니다. 끝나면 알림을 켤 수 있습니다.",
+    "sparkSystemOff": "이 휴대폰에서 Voltz 알림이 꺼져 있습니다. 알림을 사용하려면 시스템 설정에서 켜세요.",
     "sparkOther": "이 지갑은 이미 다른 리더가 볼 수 있게 되어 있어 알림을 켤 수 없습니다.",
     "sparkUnread": "지금은 이 설정을 읽을 수 없습니다.",
     "sparkNotChanged": "바뀐 것이 없습니다. 다시 시도하세요.",

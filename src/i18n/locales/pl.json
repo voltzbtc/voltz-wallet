@@ -433,6 +433,7 @@
     "sparkTurningOff": "Wyłączanie. Skończy się przy następnym otwarciu tego portfela.",
     "sparkTurningOffExit": "Wyłączanie. Skończy się, gdy zakończy się wyjście awaryjne.",
     "sparkExitHeld": "Wyjście awaryjne tego portfela jest w toku. Powiadomienie można włączyć, gdy się zakończy.",
+    "sparkSystemOff": "Powiadomienia Voltz są wyłączone na tym telefonie. Włącz je w ustawieniach systemu, aby korzystać z powiadomienia.",
     "sparkOther": "Ten portfel pozwala już innemu czytnikowi go widzieć, więc powiadomienia nie da się włączyć.",
     "sparkUnread": "Nie udało się teraz odczytać tego ustawienia.",
     "sparkNotChanged": "Nic się nie zmieniło. Spróbuj ponownie.",

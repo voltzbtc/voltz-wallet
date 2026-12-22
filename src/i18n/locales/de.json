@@ -425,6 +425,7 @@
     "sparkTurningOff": "Wird ausgeschaltet. Das endet, wenn diese Wallet das nächste Mal geöffnet wird.",
     "sparkTurningOffExit": "Wird ausgeschaltet. Das endet, sobald der Notausgang beendet ist.",
     "sparkExitHeld": "Der Notausgang dieser Wallet läuft gerade. Du kannst die Benachrichtigung einschalten, sobald er beendet ist.",
+    "sparkSystemOff": "Voltz-Benachrichtigungen sind auf diesem Telefon ausgeschaltet. Schalte sie in den Systemeinstellungen ein, um die Benachrichtigung zu nutzen.",
     "sparkOther": "Diese Wallet lässt schon einen anderen Leser zu, deshalb kann die Benachrichtigung nicht eingeschaltet werden.",
     "sparkUnread": "Diese Einstellung ließ sich gerade nicht lesen.",
     "sparkNotChanged": "Nichts wurde geändert. Versuch es noch einmal.",
