@@ -37,10 +37,11 @@ tokens, which `__tests__/paymentNotes.test.ts` holds.
 | Date | UTC, `YYYY-MM-DD HH:mm:ss` |
 | Sent Amount, Sent Currency | a send's amount; a conversion's outgoing side |
 | Received Amount, Received Currency | a receive's amount; a conversion's side that arrived |
-| Fee Amount, Fee Currency | a send's fee in the asset it was charged in; on a conversion, only the fee of a bitcoin side that went in; never on a receive, never a conversion's fee |
-| Net Worth Amount, Net Worth Currency, Tag | empty |
-| Description | the person's note, else the invoice's description, then the markers: a conversion's outgoing side quoted or unknown, a conversion inside a payment |
-| TxHash | the txid, else the payment hash, else the Spark transfer or the token's txHash; empty on the row of a conversion inside a payment |
+| Fee Amount, Fee Currency | a send's fee in the asset it was charged in; on a conversion, only the fee of a bitcoin side that went in; never on a receive, never a conversion's fee, never on the cost row of a refunded send |
+| Net Worth Amount, Net Worth Currency | empty |
+| Tag | `cost` on the row of what a refunded send did not get back, empty on every other row |
+| Description | the person's note, else the invoice's description, then the markers: a conversion's outgoing side quoted or unknown, a conversion inside a payment, a refund of a send to another network, a send to another network that was refunded, the part of one that was not refunded |
+| TxHash | the txid, else the payment hash, else the Spark transfer or the token's txHash; empty on the row of a conversion inside a payment; the send's on the cost row of a refunded send |
 
 - Bitcoin is `BTC` with 8 places (`0.00021000`), never sats. A token is its exact base units over its
   own decimals (`HistoryAsset.baseUnits`, never the display amount, so a figure past 2^53 stays exact),
@@ -83,12 +84,34 @@ parses the file text back and checks the sum against the transfers for every con
   send that failed after its step delivered writes the step alone, since the wallet holds what that
   conversion brought. A payment still pending writes neither row and counts once as pending.
 
+### A refunded send to another network
+
+The provider returns a refunded Orchestra send as a plain transfer, and `sparkReadHistoryForExport` links
+the two, the send's `crossChainSend.refund.found` naming the refund and the refund's `refundOf` the send.
+The send's own status is failed, but what it took out left the wallet, so it goes in when its refund was
+found. The two are stated together only when both are in the file and each names the other.
+
+- In one asset, the refund is set against all the send took out, its fee included, in exact base units.
+  Returned whole, neither row is written, which is the outcome Koinly documents for a refund through its
+  pool tags (intercom.help/koinly/en/articles/9490061), tags a CSV cannot carry.
+- Returned short, one row states what did not come back, all of it in Sent, with no fee and nothing
+  received. It is dated at the refund, with the send's TxHash, Tag `cost`, and a description saying it
+  is the part of a send to that network that was not refunded. Koinly records a standalone fee this way
+  (intercom.help/koinly/en/articles/9489976). The fee goes inside the amount, since a refund that covers
+  the amount but not the fee would otherwise leave Sent at zero, which Koinly refuses.
+- A refund larger than what left, or in another asset, nets nothing. The send is a Sent row with its
+  fee and the refund a Received row, each description naming the other.
+- A refunded send whose refund was not found stays out, and a refund whose send is not in the file keeps
+  its Received row with a description saying it is a refund. No refund row carries a tag, so none reads
+  as income (intercom.help/koinly/en/articles/9490023).
+- A conversion that funded the send keeps its own row whatever the pair writes.
+
 ### Status and text
 
-- Only what completed goes in: a payment whose status is complete, and the step of a payment whose
-  conversion delivered. Pending rows, and a conversion still running, are counted on the sheet as left
-  out. Failed rows, a conversion that did not deliver and the refund of one
-  stay out.
+- Only what completed goes in: a payment whose status is complete, the step of a payment whose
+  conversion delivered, and a refunded send whose refund was found. Pending rows, and a conversion still
+  running, are counted on the sheet as left out. Failed rows, a conversion that did not deliver and the
+  refund of one stay out.
 - RFC 4180: CRLF line ends, a field with a comma, a quote or a line break is quoted, quotes doubled. A
   text field that starts with `=`, `+`, `-`, `@`, a tab or a CR gets a `'` in front and is quoted
   (OWASP CSV injection), since an invoice description is text from whoever was paid. No BOM.
@@ -116,5 +139,9 @@ folder goes once the sheet closes. A share sheet closed without a choice is not 
 
 - The Kotlin `shareFile` and its codegen spec on a device, and which apps take a `text/csv`.
 - The test file imported into Koinly, including whether `USDB` lands on this token, since Koinly takes
-  an ambiguous ticker for the most popular token with that symbol.
+  an ambiguous ticker for the most popular token with that symbol, and how the `cost` row of a refunded
+  send lands.
+- A file made before refunded sends were stated together holds the refund as a plain receive. Koinly
+  skips only exact duplicates (intercom.help/koinly/en/articles/9789363), so importing a newer file beside
+  it keeps that old row until it is deleted there.
 - Read time for a long history on an entry level Android.

@@ -316,6 +316,9 @@
       "quotedOutgoing": "Montant envoyé selon la cotation",
       "unknownOutgoing": "Montant envoyé inconnu",
       "conversionInPayment": "Conversion au sein de ce paiement",
+      "refundOfSend": "Remboursement d'un envoi vers {{chain}}",
+      "refundedSend": "Envoi vers {{chain}}, remboursé",
+      "notReturned": "Part non remboursée d'un envoi vers {{chain}}",
       "shareFailed": "Le fichier n'a pas pu être partagé. Réessayez."
     },
     "refundFromSend": "D’un envoi vers {{chain}}"

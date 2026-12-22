@@ -322,6 +322,9 @@
       "quotedOutgoing": "المبلغ المُرسَل حسب التسعير",
       "unknownOutgoing": "المبلغ المُرسَل غير معروف",
       "conversionInPayment": "تحويل ضمن هذه الدفعة",
+      "refundOfSend": "استرداد إرسال إلى {{chain}}",
+      "refundedSend": "إرسال إلى {{chain}}، تم استرداده",
+      "notReturned": "الجزء غير المُسترد من إرسال إلى {{chain}}",
       "shareFailed": "تعذّرت مشاركة الملف. حاول مرة أخرى."
     },
     "refundFromSend": "من إرسال إلى {{chain}}"

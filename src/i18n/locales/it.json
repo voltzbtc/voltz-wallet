@@ -316,6 +316,9 @@
       "quotedOutgoing": "Importo inviato secondo la quotazione",
       "unknownOutgoing": "Importo inviato sconosciuto",
       "conversionInPayment": "Conversione all'interno di questo pagamento",
+      "refundOfSend": "Rimborso di un invio a {{chain}}",
+      "refundedSend": "Invio a {{chain}}, rimborsato",
+      "notReturned": "Parte non rimborsata di un invio a {{chain}}",
       "shareFailed": "Impossibile condividere il file. Riprova."
     },
     "refundFromSend": "Da un invio verso {{chain}}"

@@ -314,6 +314,9 @@
       "quotedOutgoing": "Amount sent as quoted",
       "unknownOutgoing": "Amount sent not known",
       "conversionInPayment": "Conversion within this payment",
+      "refundOfSend": "Refund of a send to {{chain}}",
+      "refundedSend": "Send to {{chain}}, refunded",
+      "notReturned": "Part of a send to {{chain}} that was not refunded",
       "shareFailed": "The file could not be shared. Try again."
     },
     "refundFromSend": "From a send to {{chain}}"
