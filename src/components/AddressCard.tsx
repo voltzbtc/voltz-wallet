@@ -1,7 +1,9 @@
 import React, { forwardRef } from 'react'
-import Svg, { G, Path, Rect, Text as SvgText } from 'react-native-svg'
+import { I18nManager } from 'react-native'
+import Svg, { G, Path, Rect } from 'react-native-svg'
 import { font, palettes, radius, space } from '../theme'
 import { CARD_SIZE, cardAddressFontSize, cardQrPath } from '../wallet/addressCard'
+import { DrawnText } from './DrawnText'
 import { BOLT_D, GROUP_TRANSLATE, LETTERS_D, VB_H, VB_W } from './wordmark'
 
 type Props = {
@@ -57,15 +59,16 @@ export const AddressCard = forwardRef<Svg, Props>(function DrawnCard(
           <Path d={BOLT_D} fill={colors.primary} />
         </G>
       </G>
-      <SvgText
+      <DrawnText
         x={CARD_SIZE / 2}
         y={INVITE_BASELINE}
-        fontSize={INVITE_SIZE}
-        fontWeight={font.weight.medium}
+        anchor="middle"
+        size={INVITE_SIZE}
+        weight={font.weight.medium}
         fill={colors.textSecondary}
-        textAnchor="middle">
+        rtl={I18nManager.isRTL}>
         {invite}
-      </SvgText>
+      </DrawnText>
       <Rect
         x={FRAME_LEFT}
         y={FRAME_TOP}
@@ -78,15 +81,15 @@ export const AddressCard = forwardRef<Svg, Props>(function DrawnCard(
       <G transform={`translate(${FRAME_LEFT + FRAME_PAD} ${FRAME_TOP + FRAME_PAD})`}>
         <Path d={cardQrPath(qrValue, QR_SIDE)} fill={colors.background} testID="address-card-qr" />
       </G>
-      <SvgText
+      <DrawnText
         x={CARD_SIZE / 2}
         y={ADDRESS_BASELINE}
-        fontSize={addressSize}
-        fontWeight={font.weight.semibold}
-        fill={colors.text}
-        textAnchor="middle">
+        anchor="middle"
+        size={addressSize}
+        weight={font.weight.semibold}
+        fill={colors.text}>
         {address}
-      </SvgText>
+      </DrawnText>
     </Svg>
   )
 })

@@ -2,6 +2,7 @@ import { AppState, PixelRatio, Platform, Share, type ShareContent, type ShareOpt
 import RNFS from 'react-native-fs'
 import { create } from 'qrcode'
 import NativeVoltzShare from '../../specs/NativeVoltzShare'
+import { textWidth } from './receipt'
 
 // The card a lightning address is shared as: a square PNG with the address, its QR and the mark, and
 // a line of text beside it. This module draws the QR's modules, writes the PNG, and is the one reader
@@ -87,10 +88,9 @@ export function cardQrPath(value: string, side: number, level: 'L' | 'M' = QR_LE
 }
 
 // The address in the largest type that keeps it on one line across `width`, up to `max` so a short
-// name does not outweigh the code. Latin glyphs of the system font average about 0.6 of their size.
+// name does not outweigh the code.
 export function cardAddressFontSize(address: string, width: number, max: number): number {
-  const fit = width / (Math.max(address.length, 1) * 0.6)
-  return Math.min(Math.floor(fit), max)
+  return address ? Math.min(Math.floor(width / textWidth(address, 1)), max) : max
 }
 
 // What toDataURL is asked to draw. Android counts pixels; iOS counts points and multiplies by the

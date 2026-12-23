@@ -1,9 +1,11 @@
 import React, { forwardRef } from 'react'
 import { I18nManager } from 'react-native'
-import Svg, { G, Path, Rect, Text as SvgText } from 'react-native-svg'
+import Svg, { G, Path, Rect } from 'react-native-svg'
+import { opensRTL } from '../i18n/direction'
 import { font, palettes, rhythm, space } from '../theme'
 import { cardQrPath, qrModuleCount } from '../wallet/addressCard'
 import { fitRowValue, textWidth } from '../wallet/receipt'
+import { DrawnText } from './DrawnText'
 import { wrapWords, type ReceiptCardView } from './ReceiptCard'
 import { BOLT_D, GROUP_TRANSLATE, LETTERS_D, VB_H, VB_W } from './wordmark'
 
@@ -37,23 +39,29 @@ export const PAPER_GAPS = {
 
 type Part = 'shop' | 'title' | 'amount' | 'label' | 'value' | 'id' | 'note' | 'footnote'
 
-const PARTS: Record<Part, { size: number; line: number; weight: '400' | '700'; centred: boolean; mono?: true }> = {
+// `spoken` is what the app says, in its language's direction. A name, a figure or an identifier reads in
+// the direction of its own first letter.
+const PARTS: Record<
+  Part,
+  { size: number; line: number; weight: '400' | '700'; centred: boolean; mono?: true; spoken?: true }
+> = {
   shop: { size: font.size.xxl, line: font.leading.xxl, weight: font.weight.bold, centred: true },
-  title: { size: font.size.xxl, line: font.leading.xxl, weight: font.weight.regular, centred: true },
+  title: { size: font.size.xxl, line: font.leading.xxl, weight: font.weight.regular, centred: true, spoken: true },
   amount: { size: font.size.display, line: font.leading.display, weight: font.weight.bold, centred: true },
-  label: { size: font.size.xxl, line: font.leading.xxl, weight: font.weight.regular, centred: false },
+  label: { size: font.size.xxl, line: font.leading.xxl, weight: font.weight.regular, centred: false, spoken: true },
   value: { size: font.size.xxl, line: font.leading.xxl, weight: font.weight.bold, centred: false },
   id: { size: font.size.xl, line: font.leading.xxl, weight: font.weight.regular, centred: false, mono: true },
-  note: { size: font.size.xl, line: font.leading.xxl, weight: font.weight.regular, centred: true },
-  footnote: { size: font.size.xl, line: font.leading.xxl, weight: font.weight.regular, centred: true },
+  note: { size: font.size.xl, line: font.leading.xxl, weight: font.weight.regular, centred: true, spoken: true },
+  footnote: { size: font.size.xl, line: font.leading.xxl, weight: font.weight.regular, centred: true, spoken: true },
 }
 
 // Characters of the monospace face on one line, whose glyphs are 0.6 of the size on both platforms.
 const MONO_CHARS = Math.floor(INNER / (font.size.xl * 0.6))
 
-// A letter with the marks that sit on it, and an emoji with what it is joined to. A line broken inside
-// one draws a loose mark at the start of the next.
-const CLUSTER = /[\s\S]\p{M}*(?:\u200D[\s\S]\p{M}*)*/gu
+// A letter with the marks that sit on it, an emoji with what it is joined to, and a Thai or Lao consonant
+// with the vowels written before and after it. A line broken inside one leaves a loose piece on the
+// other.
+const CLUSTER = /[\u0E40-\u0E44\u0EC0-\u0EC4]?[\s\S][\p{M}\u0E30-\u0E33\u0E45\u0EB0-\u0EB3]*(?:\u200D[\s\S]\p{M}*)*/gu
 
 // The text in lines that fit, broken at spaces, and between letters only where one word is wider than
 // the paper, as a name written without spaces is. Nothing is cut, since a receipt states its lines whole.
@@ -83,7 +91,7 @@ function monoLines(value: string): string[] {
   return lines
 }
 
-type PaperLine = { part: Part; text: string; size: number; top: number }
+type PaperLine = { part: Part; text: string; size: number; top: number; rtl: boolean }
 
 // Where each line starts and how tall the paper is, from the view alone, so the size of the PNG is
 // known before it is drawn.
@@ -91,8 +99,9 @@ export function paperReceiptLayout(view: ReceiptCardView) {
   const lines: PaperLine[] = []
   let cursor = PAPER_GAPS.edge + MARK_BOX
   const add = (part: Part, texts: readonly string[], size = PARTS[part].size): void => {
+    const rtl = PARTS[part].spoken ? I18nManager.isRTL : opensRTL(texts.join(' '))
     for (const text of texts) {
-      lines.push({ part, text, size, top: cursor })
+      lines.push({ part, text, size, top: cursor, rtl })
       cursor += PARTS[part].line
     }
   }
@@ -149,9 +158,6 @@ type Props = {
 // two, since a thermal head has no grey. One Svg, so react-native-svg's toDataURL turns exactly what is
 // on screen into the PNG, and one drawing for every output, since a printer's own text mode shapes
 // neither Arabic nor most other scripts.
-//
-// Each text is drawn as it is, with no direction mark: react-native-svg lays a line out by its own first
-// strong letter on both platforms, so a name typed in another script holds together without an isolate.
 export const PaperReceipt = forwardRef<Svg, Props>(function DrawnPaper({ view, width, mark, label }, ref) {
   // Paper is white whatever the theme of the phone that draws it.
   const colors = palettes.light
@@ -175,22 +181,23 @@ export const PaperReceipt = forwardRef<Svg, Props>(function DrawnPaper({ view, w
           <Path d={BOLT_D} fill={markFill} />
         </G>
       </G>
-      {layout.lines.map(({ part, text, size, top }, at) => {
+      {layout.lines.map(({ part, text, size, top, rtl: lineRTL }, at) => {
         const { line, weight, centred, mono } = PARTS[part]
         return (
-          <SvgText
+          <DrawnText
             key={`line-${at}`}
             x={centred ? CENTRE : rtl ? PAPER_WIDTH - space.md : space.md}
             // Latin capitals and most scripts sit about 0.35 of the size above the middle of their line.
             y={top + line / 2 + size * 0.35}
-            fontSize={size}
-            fontWeight={weight}
-            fontFamily={mono ? font.mono : undefined}
+            anchor={centred ? 'middle' : rtl ? 'right' : 'left'}
+            size={size}
+            weight={weight}
+            mono={mono}
             fill={colors.text}
-            textAnchor={centred ? 'middle' : rtl ? 'end' : 'start'}
+            rtl={lineRTL}
             testID={`paper-receipt-${part}`}>
             {text}
-          </SvgText>
+          </DrawnText>
         )
       })}
       {view.qr && layout.qr ? (

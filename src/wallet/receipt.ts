@@ -1,6 +1,7 @@
 import { sha256 } from '@noble/hashes/sha2.js'
 import { create } from 'qrcode'
 import { bytesToHex, hexToBytes } from '@noble/hashes/utils.js'
+import { holdDirection, holdFigure, holdName, opensRTL } from '../i18n/direction'
 import { withUnit, formatSats } from './amount'
 import { formatFiat, localizeAmount } from './fiat'
 import { formatDate, formatTime, type DateTimePrefs } from './history'
@@ -286,7 +287,11 @@ export function chargeReceiptFor(
     rows.push({ key: 'received', value: sats(paid.amountSat) })
   }
   if (charge.fiat !== null) {
-    const price = formatFiat(charge.fiat.rate, charge.fiat.currency)
+    const figure = formatFiat(charge.fiat.rate, charge.fiat.currency)
+    // `1 BTC` opens the line left to right, and a figure that reads the other way is held apart from it, or
+    // it parts from its symbol. Its pieces are held first, since the placeholder leaves a value that carries
+    // an isolate as it is.
+    const price = opensRTL(figure) ? holdName(holdDirection(figure)) : figure
     rows.push({ key: 'priceUsed', value: t('home.priceOfOneBitcoin', { price }) })
   }
   if (paid.madeAt !== null) {
@@ -295,7 +300,7 @@ export function chargeReceiptFor(
   rows.push({ key: 'network', value: t('history.network.lightning') })
   return {
     direction: 'received',
-    amount: chargedFigure(charge, t),
+    amount: holdFigure(chargedFigure(charge, t)),
     rows,
     ids: paid.paymentHash !== null ? [{ key: 'paymentHash', value: paid.paymentHash }] : [],
     invoice: null,
@@ -384,19 +389,50 @@ export function receiptText(receipt: Receipt, t: Translate): string {
   return lines.join('\n')
 }
 
-// Glyph widths as a share of the font size, close enough to fit one line of the card: Latin and most
-// scripts average about 0.6, and CJK and other wide scripts take a full em.
-function glyphWidth(char: string): number {
-  const code = char.codePointAt(0) ?? 0
-  return code >= 0x2e80 ? 1 : 0.6
+// Widths as a share of the font size, close to the widest letter of each kind in the bold of Roboto and
+// San Francisco. A mark that sits on another letter takes none.
+const NO_WIDTH = /[\p{Mn}\p{Me}\p{Cf}]/u
+const EMOJI = /[\u2600-\u27BF\u{1F000}-\u{1FAFF}]/u
+const WIDE = /[MWmw@&%ÆŒæœΜΦΨφψωЖМФШЩЫЮжфшщыю₩₪\u0B80-\u0DFF]/
+const CAPITAL = /\p{Lu}/u
+const DIGIT = /[0-9]/
+const POINT_OR_SPACE = /[\p{P}\p{Z}]/u
+
+function letterWidth(char: string): number {
+  if (EMOJI.test(char)) {
+    return 1.3
+  }
+  if (WIDE.test(char)) {
+    return 1
+  }
+  if (CAPITAL.test(char)) {
+    return 0.76
+  }
+  if (DIGIT.test(char)) {
+    return 0.65
+  }
+  return POINT_OR_SPACE.test(char) ? 0.4 : 0.53
 }
 
+// The wider of two estimates, since a line that measures more than its estimate leaves the card. A
+// sentence averages about 0.6 a character, and CJK takes a full em. A name in capitals passes that
+// average, and is added up letter by letter.
 export function textWidth(text: string, size: number): number {
-  let width = 0
+  let full = 0
+  let average = 0
+  let lettered = 0
   for (const char of text) {
-    width += glyphWidth(char) * size
+    if (NO_WIDTH.test(char)) {
+      continue
+    }
+    if ((char.codePointAt(0) ?? 0) >= 0x2e80 && !EMOJI.test(char)) {
+      full += 1
+    } else {
+      average += 1
+      lettered += letterWidth(char)
+    }
   }
-  return width
+  return (full + Math.max(average * 0.6, lettered)) * size
 }
 
 // A row's value on one line beside its label: in the largest size from `max` down to `min` that fits

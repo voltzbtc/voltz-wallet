@@ -92,3 +92,22 @@ export function holdMoneyPlaceholder(value: unknown, placeholder: string | undef
   }
   return ISOLATE.test(value) ? value : holdDirection(value)
 }
+
+const ISOLATED = /[\u2066-\u2068][^\u2069]*\u2069?/g
+const STRONG = /[\p{L}\u200E\u200F\u061C]/u
+// The Hebrew and Arabic blocks, their presentation forms, the scripts above the basic plane that run the
+// same way, and the two marks that stand for a right-to-left letter.
+const RTL_LETTER = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFE\u200F\u061C\u{10800}-\u{10FFF}\u{1E800}-\u{1EFFF}]/u
+
+// Whether a text reads right to left by its own first strong letter, what an isolate holds left out
+// (UAX #9, rules P2 and P3). A text with no such letter, a bare figure, reads left to right.
+export function opensRTL(text: string): boolean {
+  const first = STRONG.exec(text.replace(ISOLATED, ''))
+  return first !== null && RTL_LETTER.test(first[0])
+}
+
+// A figure on a line of its own, with its symbol and its sign held where the line reads right to left.
+// One that reads left to right is in order as it stands.
+export function holdFigure(figure: string): string {
+  return opensRTL(figure) ? holdDirection(figure) : figure
+}
