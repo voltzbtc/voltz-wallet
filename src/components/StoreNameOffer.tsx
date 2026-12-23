@@ -18,6 +18,7 @@ import {
   recordSpendIntent,
   storeCredits,
   storeOrderViews,
+  storePressStart,
   syncStorePurchases,
   type NameCheck,
   type StoreBuyOutcome,
@@ -609,9 +610,16 @@ function Offer({
           holdCheck({ domain: deps.domain, name: target, after: 'settled', attempt: [] })
         } else if (creditFor(list, deps.domain, target)) {
           await spend(target, deps, list)
+        } else {
+          // What settled left no credit for this name, as when it is spent already. The line answers the
+          // press, and the next Buy asks the store again.
+          say(t('store.errorAlreadyOwned'))
         }
         return
       }
+      case 'earlier':
+        setView(viewOf(outcome.order))
+        return
       case 'settled':
         switch (outcome.result.kind) {
           case 'delivered': {
@@ -673,6 +681,7 @@ function Offer({
   // I3). A name on the customer's own domain costs nothing and is registered directly.
   const act = (using: boolean): Promise<void> =>
     guarded(async () => {
+      const since = storePressStart()
       if (namesFree) {
         await registerFree(name)
         return
@@ -708,7 +717,7 @@ function Offer({
       if (closed.current) {
         return
       }
-      await settle(name, await buyInStore('name', name, undefined, false, () => !closed.current), deps)
+      await settle(name, await buyInStore('name', name, undefined, false, () => !closed.current, since), deps)
     })
 
   // Settles what the store holds open, then spends the credit the purchase delivered, if it has. A

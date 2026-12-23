@@ -996,6 +996,682 @@ describe('what an order showed, kept for its screen', () => {
   })
 })
 
+// StoreKit can answer a purchase with the transaction of an earlier order it still holds, which carries
+// that order's reference (docs/store-bridge.md, "The store opens once per order"). REF is the earlier
+// order and REF_B the one the press opens. Google's answer always carries the order's own reference.
+describe('an earlier order the store hands back', () => {
+  const HERE = 'pay.bakery.com'
+  const ELSEWHERE = 'shop.example'
+  const LINE = { kind: 'failed', code: 'alreadyOwned' }
+
+  const yearOrder = () =>
+    json(200, { reference: REF_B, productId: 'domain_year', state: 'held', kind: 'tier', subject: HERE, appAccountToken: REF_B })
+  const yearDelivered = (reference: string, host: string) =>
+    json(200, { state: 'delivered', reference, kind: 'tier', host, days: 365, expiresAt: 1_900_000_000, frozen: false })
+  const refusal = (status: number, error: string) => json(status, { error })
+  const year = (over: Partial<NativePurchase> = {}) => applePurchase({ productIds: ['domain_year'], ...over })
+
+  const sheets = () => double.control.state.calls.buy.length
+  const bookNow = async (): Promise<Record<string, Record<string, unknown>>> => JSON.parse((await disk())[BOOK] ?? '{}')
+
+  // What the book keeps of the earlier order once its wait was left with Stop waiting.
+  const left = (kind: 'name' | 'tier', place: string, subject: string, opener = 'w_a', over: object = {}) => ({
+    [BOOK]: JSON.stringify({
+      orders: { [REF]: opener },
+      about: { [REF]: { kind, place, subject, ...(kind === 'tier' ? { renewal: true } : {}) } },
+      ...over,
+    }),
+  })
+
+  // The store hands the earlier transaction back for as long as it holds one, and sells once it is
+  // finished.
+  function storeHolds(earlier: NativePurchase): void {
+    double.control.state.open = [earlier]
+    double.control.scriptBuy((productId, reference) => {
+      const [held] = double.control.state.open
+      return bought(held ?? applePurchase({ productIds: [productId], key: 'tx-2', reference: reference.toUpperCase() }))
+    })
+  }
+
+  const buyYear = (ctx = context()) => sp.buyInStore('tier', HERE, ctx, true)
+  const buyName = () => sp.buyInStore('name', 'bobby1', context())
+
+  type Told =
+    | 'the year'
+    | 'its credit'
+    | 'the line'
+    | 'its wait'
+    | 'its refusal'
+    | 'support'
+    | 'a sale'
+
+  function told(outcome: StorePurchaseModule.StoreBuyOutcome, subject: string): Told | object {
+    const views: Array<[Told, object]> = [
+      ['the year', { kind: 'settled', reference: REF, result: { kind: 'delivered' } }],
+      ['its credit', { kind: 'settledMeanwhile', reference: REF }],
+      ['the line', LINE],
+      ['its wait', { kind: 'earlier', order: { reference: REF, subject, outcome: { kind: 'waiting' } } }],
+      ['its refusal', { kind: 'earlier', order: { reference: REF, subject, outcome: { kind: 'refused', refusal: '409 refused' } } }],
+      ['support', { kind: 'earlier', order: { reference: REF, subject, outcome: { kind: 'support' } } }],
+      ['a sale', { kind: 'settled', reference: REF_B, result: { kind: 'delivered' } }],
+    ]
+    return views.find(([, shape]) => {
+      try {
+        expect(outcome).toMatchObject(shape)
+        return true
+      } catch {
+        return false
+      }
+    })?.[0] ?? outcome
+  }
+
+  const ANSWERS: Record<string, () => Answer[]> = {
+    retry: () => ['network', 'network', 'network', 'network'],
+    later: () => [refusal(500, 'boom')],
+    notVerified: () => [refusal(402, 'not_paid')],
+    pending: () => [refusal(402, 'purchase_pending')],
+    refused: () => [refusal(409, 'refused')],
+    support: () => [refusal(409, 'wrong_product')],
+    unknownOrder: () => [refusal(409, 'unknown_order')],
+  }
+
+  // Each verdict of the earlier order, whether the book knows it, the place it was for, what this press
+  // and the next one answer, and what the book then keeps under the earlier reference.
+  type Row = [verdict: string, known: boolean, place: string, first: Told, next: Told, kept: { bought?: string; outcome?: string }]
+  const YEARS: Row[] = [
+    ['delivered', true, HERE, 'the year', 'a sale', { outcome: 'delivered' }],
+    ['delivered', true, ELSEWHERE, 'the line', 'a sale', { outcome: 'delivered' }],
+    ['delivered', false, HERE, 'the year', 'a sale', {}],
+    ['delivered', false, ELSEWHERE, 'the line', 'a sale', {}],
+    ...['retry', 'later', 'notVerified', 'pending'].flatMap((verdict): Row[] => [
+      [verdict, true, HERE, 'its wait', 'its wait', { bought: 'purchased' }],
+      [verdict, true, ELSEWHERE, 'the line', 'the line', { bought: 'purchased' }],
+    ]),
+    // The wait before asking again tells nothing about an order the book does not know.
+    ...(
+      [
+        ['retry', 'the line'],
+        ['pending', 'the line'],
+        ['later', 'support'],
+        ['notVerified', 'support'],
+      ] as Array<[string, Told]>
+    ).flatMap(([verdict, next]): Row[] => [
+      [verdict, false, HERE, 'the line', next, {}],
+      [verdict, false, ELSEWHERE, 'the line', next, {}],
+    ]),
+    ...[HERE, ELSEWHERE].flatMap((place): Row[] => [
+      ['refused', true, place, 'its refusal', 'a sale', { outcome: 'refused' }],
+      ['refused', false, place, 'its refusal', 'a sale', {}],
+      ['support', true, place, 'support', 'support', { outcome: 'support' }],
+      ['support', false, place, 'support', 'support', {}],
+      ['unknownOrder', true, place, 'support', 'support', { outcome: 'support' }],
+      ['unknownOrder', false, place, 'support', 'support', {}],
+    ]),
+  ]
+
+  test.each(YEARS)('a year %s, known %s, for %s, answers %s and then %s', async (verdict, known, place, first, next, kept) => {
+    await boot('ios', known ? left('tier', place, place) : {})
+    storeHolds(year())
+    const ask = (): Answer[] => (verdict === 'delivered' ? [yearDelivered(REF, place)] : ANSWERS[verdict]!())
+
+    answers['/api/store/order'] = [yearOrder()]
+    answers['/api/store/confirm'] = ask()
+    expect(told(await buyYear(), known ? place : '')).toBe(first)
+    expect(sheets()).toBe(1)
+    // Only the reference and the transaction the store handed back are ever sent.
+    expect(confirms().length).toBeGreaterThan(0)
+    expect(confirms().map(c => [c.body.reference, c.body.transactionId])).toEqual(confirms().map(() => [REF, 'tx-1']))
+    const book = await bookNow()
+    expect({ bought: book.bought, outcomes: Object.keys(book.outcomes!) }).toEqual({
+      bought: kept.bought ? { [REF]: kept.bought } : {},
+      outcomes: kept.outcome ? [REF] : [],
+    })
+    expect(book.outcomes![REF]).toEqual(kept.outcome ? expect.objectContaining({ kind: kept.outcome }) : undefined)
+
+    calls = []
+    answers['/api/store/order'] = [yearOrder()]
+    answers['/api/store/confirm'] = next === 'a sale' ? [yearDelivered(REF_B, HERE)] : ask()
+    expect(told(await buyYear(), known ? place : '')).toBe(next)
+    expect(sheets()).toBe(2)
+    expect(confirms().map(c => c.body.reference)).toEqual(confirms().map(() => (next === 'a sale' ? REF_B : REF)))
+    if (next !== 'a sale') {
+      const after = await bookNow()
+      expect(after.bought![REF_B]).toBeUndefined()
+      expect(after.outcomes![REF_B]).toBeUndefined()
+    }
+  })
+
+  // A delivered name is a credit of its tier and domain, which pays for any name of both, so its
+  // delivery answers for the name being bought.
+  test.each<[string, boolean, Told, Told]>([
+    ['delivered', true, 'its credit', 'a sale'],
+    ['delivered', false, 'its credit', 'a sale'],
+    ['notVerified', true, 'its wait', 'its wait'],
+    ['notVerified', false, 'the line', 'support'],
+    ['refused', true, 'its refusal', 'a sale'],
+    ['refused', false, 'its refusal', 'a sale'],
+    ['support', true, 'support', 'support'],
+    ['support', false, 'support', 'support'],
+    ['unknownOrder', true, 'support', 'support'],
+    ['unknownOrder', false, 'support', 'support'],
+  ])('a name %s, known %s, answers %s and then %s', async (verdict, known, first, next) => {
+    await boot('ios', known ? left('name', DOMAIN, 'alice') : {})
+    storeHolds(applePurchase())
+    for (const [press, answer] of [first, next].entries()) {
+      answers['/api/store/order'] = [appleOrder(REF_B)]
+      answers['/api/store/confirm'] =
+        answer === 'a sale' ? [deliveredFor(REF_B)] : verdict === 'delivered' ? [deliveredFor(REF)] : ANSWERS[verdict]!()
+      expect(told(await buyName(), known ? 'alice' : '')).toBe(answer)
+      expect(sheets()).toBe(press + 1)
+      if (answer !== 'a sale') {
+        const book = await bookNow()
+        expect([book.bought![REF_B], book.outcomes![REF_B]]).toEqual([undefined, undefined])
+      }
+    }
+  })
+
+  // The wallet that opened it signs for it once it connects. Nothing of it is told or written here.
+  test.each([
+    ['the same host', HERE],
+    ['another host', ELSEWHERE],
+  ])("another wallet's order for %s names nothing and asks nothing", async (_label, place) => {
+    const before = left('tier', place, place, 'w_b', { bought: { [REF]: 'pending' } })
+    await boot('ios', before)
+    storeHolds(year())
+    for (let press = 0; press < 2; press += 1) {
+      answers['/api/store/order'] = [yearOrder()]
+      expect(await buyYear()).toEqual(LINE)
+    }
+    expect(confirms()).toEqual([])
+    const book = await bookNow()
+    expect(book.bought).toEqual({ [REF]: 'pending' })
+    expect(book.outcomes).toEqual({})
+    expect(book.about![REF]).toEqual(JSON.parse(before[BOOK]!).about[REF])
+  })
+
+  // A removed wallet's note says nothing about who signs, so the connected wallet asks, and what that
+  // wallet bought stays unnamed.
+  test("a removed wallet's order is asked about and named to nobody", async () => {
+    await boot('ios', left('tier', HERE, HERE, 'w_gone'))
+    storeHolds(year())
+    answers['/api/store/order'] = [yearOrder()]
+    answers['/api/store/confirm'] = [refusal(409, 'refused')]
+    expect(await buyYear()).toEqual({
+      kind: 'earlier',
+      order: { reference: REF, subject: '', renewal: false, outcome: { kind: 'refused', refusal: '409 refused' } },
+    })
+    expect(confirms()).toHaveLength(1)
+  })
+
+  test.each([
+    ['none connected', null],
+    ['another connected', 'w_b'],
+  ])('its wait shows with %s once the sheet closes', async (_label, connected) => {
+    await boot('ios', left('tier', HERE, HERE))
+    storeHolds(year())
+    const hold = double.control.state.buy!
+    double.control.scriptBuy((...args) => {
+      spark.connected = connected
+      return hold(...args)
+    })
+    answers['/api/store/order'] = [yearOrder()]
+    expect(told(await buyYear(), HERE)).toBe('its wait')
+    expect(confirms()).toEqual([])
+    expect((await bookNow()).bought).toEqual({ [REF]: 'purchased' })
+  })
+
+  // The store has just handed the purchase back as paid, so its own screen shows the wait again, even
+  // when the press that met it was for something else.
+  test.each([
+    ['the same host', HERE],
+    ['another host', ELSEWHERE],
+  ])('a wait left for %s is back after a restart', async (_label, place) => {
+    await boot('ios', left('tier', place, place))
+    storeHolds(year())
+    expect(await sp.storeOrderViews('tier', place, context())).toEqual([])
+    answers['/api/store/order'] = [yearOrder()]
+    answers['/api/store/confirm'] = [refusal(402, 'not_paid')]
+    await buyYear()
+    await boot('ios', await disk())
+    double.control.state.open = [year()]
+    expect(await sp.storeOrderViews('tier', place, context())).toEqual([
+      { reference: REF, subject: place, renewal: true, outcome: { kind: 'waiting' } },
+    ])
+  })
+
+  // An outcome the book already keeps for the order is what its screen shows, and a confirmation that
+  // does not answer takes nothing from it.
+  test('an outcome kept for it stays when the gateway does not answer', async () => {
+    const kept = { kind: 'delivered', host: HERE, expiresAt: 1_900_000_000, frozen: false }
+    await boot('ios', left('tier', HERE, HERE, 'w_a', { outcomes: { [REF]: kept } }))
+    storeHolds(year())
+    answers['/api/store/order'] = [yearOrder()]
+    answers['/api/store/confirm'] = ANSWERS.retry!()
+    expect(await buyYear()).toEqual(LINE)
+    const book = await bookNow()
+    expect(book.bought).toEqual({})
+    expect(book.outcomes).toEqual({ [REF]: kept })
+  })
+
+  test.each<[string, { status: number; text: string }, Told]>([
+    ['delivered', yearDelivered(REF, HERE), 'the year'],
+    ['refused', refusal(409, 'refused'), 'its refusal'],
+  ])('one the sync is confirming is confirmed once and answered %s', async (_verdict, answer, answered) => {
+    await boot('ios')
+    storeHolds(year())
+    let settle!: (reply: { status: number; text: string }) => void
+    answers['/api/store/confirm'] = [new Promise(resolve => (settle = resolve))]
+    const off = sp.startStoreSync(context())
+    await flush()
+    answers['/api/store/order'] = [yearOrder()]
+    const press = buyYear()
+    await flush()
+    expect(sheets()).toBe(1)
+    settle(answer)
+    expect(told(await press, '')).toBe(answered)
+    expect(confirms()).toHaveLength(1)
+    off()
+  })
+
+  // Reports of StoreKit replaying a finished transaction exist, and its answer is then no news. A
+  // person sent to support has a way out that a line repeated for ever does not give.
+  test.each<[string, { status: number; text: string }, Told]>([
+    ['delivered', yearDelivered(REF, HERE), 'the year'],
+    ['refused', refusal(409, 'refused'), 'its refusal'],
+  ])('one %s and handed back for ever needs support from the second press', async (_verdict, answer, first) => {
+    await boot('ios')
+    double.control.scriptBuy(() => bought(year()))
+    for (const answered of [first, 'support', 'support'] as Told[]) {
+      answers['/api/store/order'] = [yearOrder()]
+      answers['/api/store/confirm'] = [answer]
+      expect(told(await buyYear(), '')).toBe(answered)
+    }
+    expect(sheets()).toBe(3)
+    expect(finished()).toHaveLength(3)
+    expect((await bookNow()).bought).toEqual({})
+  })
+
+  test('one the sync concluded before the press needs support', async () => {
+    await boot('ios')
+    double.control.state.open = [year()]
+    answers['/api/store/confirm'] = [yearDelivered(REF, HERE), yearDelivered(REF, HERE)]
+    await sp.syncStorePurchases(context())
+    double.control.scriptBuy(() => bought(year()))
+    answers['/api/store/order'] = [yearOrder()]
+    expect(told(await buyYear(), '')).toBe('support')
+  })
+
+  describe('with the book out of reach once the store answered', () => {
+    let restore: Array<() => void> = []
+    afterEach(() => {
+      restore.splice(0).forEach(undo => undo())
+    })
+
+    // The platform refuses every read or every write of the book from the moment the store answers.
+    function refuseBook(method: 'readFile' | 'writeFile'): void {
+      const RNFS = require('react-native-fs').default
+      const real = RNFS[method].bind(RNFS)
+      let refusing = false
+      const spy = jest.spyOn(RNFS, method).mockImplementation(async (...args: unknown[]) => {
+        if (refusing && String(args[0]).startsWith(BOOK)) {
+          throw new Error('EACCES: permission denied')
+        }
+        return real(...args)
+      })
+      restore.push(() => spy.mockRestore())
+      const hold = double.control.state.buy!
+      double.control.scriptBuy((...args) => {
+        refusing = true
+        return hold(...args)
+      })
+    }
+
+    test.each<['readFile' | 'writeFile', string, Told]>([
+      ['readFile', 'notVerified', 'the line'],
+      ['readFile', 'refused', 'its refusal'],
+      ['writeFile', 'notVerified', 'its wait'],
+    ])('%s failing, a year %s answers %s', async (method, verdict, answered) => {
+      await boot('ios', left('tier', HERE, HERE))
+      storeHolds(year())
+      refuseBook(method)
+      answers['/api/store/order'] = [yearOrder()]
+      answers['/api/store/confirm'] = ANSWERS[verdict]!()
+      expect(told(await buyYear(), method === 'readFile' ? '' : HERE)).toBe(answered)
+    })
+  })
+
+  // A purchase the store hands back with no reference names no order, so nothing tells the gateway
+  // whose it is.
+  describe('with no reference', () => {
+    const nameless = () => year({ reference: null, key: 'tx-9' })
+
+    test('is not put on the new order when the store listed it before the sheet', async () => {
+      await boot('ios')
+      storeHolds(nameless())
+      for (let press = 0; press < 2; press += 1) {
+        answers['/api/store/order'] = [yearOrder()]
+        expect(await buyYear()).toMatchObject({
+          kind: 'earlier',
+          order: { reference: 'tx-9', subject: '', outcome: { kind: 'support', key: 'tx-9' } },
+        })
+      }
+      expect(sheets()).toBe(2)
+      expect(confirms()).toEqual([])
+      const book = await bookNow()
+      expect([book.bought, book.outcomes]).toEqual([{}, {}])
+    })
+
+    test('is kept as a support case of the order when only the sheet brought it, and never as paid', async () => {
+      await boot('ios')
+      double.control.scriptBuy(() => {
+        double.control.state.open = [nameless()]
+        return bought(nameless())
+      })
+      // The note made before the store opens is lost, and the case still needs what the order sells.
+      const RNFS = require('react-native-fs').default
+      const failing = jest.spyOn(RNFS, 'writeFile').mockRejectedValueOnce(new Error('ENOSPC: no space left on device'))
+      answers['/api/store/order'] = [yearOrder()]
+      expect(await buyYear()).toEqual({ kind: 'settled', reference: REF_B, result: { kind: 'noReference' } })
+      failing.mockRestore()
+      expect(confirms()).toEqual([])
+      expect((await bookNow()).bought).toEqual({})
+      expect(await sp.storeOrderViews('tier', HERE, context())).toEqual([
+        { reference: REF_B, subject: HERE, renewal: true, outcome: { kind: 'support', code: 'no_reference', key: 'tx-9' } },
+      ])
+    })
+  })
+
+  // The root's sync can bring the earlier purchase while a press is still on its way to the store, which
+  // no longer holds it by then and would sell the same year or the same credit again.
+  describe('delivered while the press is on its way to the store', () => {
+    type On = 'apple' | 'google'
+    type Reply = { status: number; text: string }
+    // What a press waits on before it opens the store, in its order, from the screen's own reads on.
+    const STEPS = [
+      "the screen's own reads",
+      'the age signal',
+      'the identity',
+      'the order',
+      'the note of the order',
+      "the store's list",
+      'the read of the book',
+    ] as const
+    type Step = (typeof STEPS)[number]
+    const REF_C = '9f1c2d3e-4a5b-4c6d-8e7f-0a1b2c3d4e5f'
+
+    const PRODUCT = { tier: 'domain_year', name: 'name_standard' }
+    const orderOf = (kind: 'name' | 'tier') =>
+      json(200, {
+        reference: REF_B,
+        productId: PRODUCT[kind],
+        state: 'held',
+        kind,
+        subject: kind === 'tier' ? HERE : 'bobby1',
+        appAccountToken: REF_B,
+        obfuscatedProfileId: REF_B,
+        obfuscatedAccountId: HMAC,
+      })
+    const creditOn = (domain: string) =>
+      json(200, { state: 'delivered', reference: REF, kind: 'name', credit: { domain, tier: 'standard' } })
+
+    let restore: Array<() => void> = []
+    afterEach(() => {
+      restore.splice(0).forEach(undo => undo())
+    })
+
+    // Google refuses the product while it is owned, and opens its sheet once the gateway consumed it.
+    function googleHolds(purchase: NativePurchase): void {
+      double.control.state.open = [purchase]
+      double.control.scriptBuy(() => {
+        const code = double.control.state.open.length > 0 ? '7' : '1'
+        return { status: 'failed', code, subCode: null, message: null, purchase: null }
+      })
+    }
+
+    // The root's sync asking about what the store lists, its answer held until the call it returns.
+    async function asking(answer: Reply, on: On = 'apple', ctx = context()): Promise<() => Promise<void>> {
+      let reply!: (value: Reply) => void
+      const asked = confirms().length
+      answers['/api/store/confirm'] = [new Promise<Reply>(resolve => (reply = resolve))]
+      sp.syncStorePurchases(ctx).catch(() => undefined)
+      await flush()
+      expect(confirms()).toHaveLength(asked + 1)
+      return async () => {
+        if (on === 'google') {
+          double.control.state.open = []
+        }
+        reply(answer)
+        await flush()
+      }
+    }
+
+    // Runs `once` inside the next call of `method`, before it answers.
+    function during(target: Record<string, (...args: never[]) => Promise<unknown>>, method: string, once: () => Promise<void>, when = () => true): void {
+      const real = target[method]!.bind(target)
+      let done = false
+      const spy = jest.spyOn(target, method).mockImplementation(async (...args) => {
+        if (!done && when()) {
+          done = true
+          await once()
+        }
+        return real(...args)
+      })
+      restore.push(() => spy.mockRestore())
+    }
+
+    // One press, with `land` run while it waits on `step`.
+    async function pressWith(kind: 'name' | 'tier', step: Step, land: () => Promise<void>): Promise<StorePurchaseModule.StoreBuyOutcome> {
+      const RNFS = require('react-native-fs').default
+      const since = sp.storePressStart()
+      let ctx = context()
+      let order: Answer = orderOf(kind)
+      let landed = false
+      const once = async (): Promise<void> => {
+        expect(sheets()).toBe(0)
+        await land()
+        landed = true
+      }
+      if (step === "the screen's own reads") {
+        await once()
+      } else if (step === 'the age signal') {
+        during(jest.requireMock('../specs/NativeVoltzAge').default, 'regulated', once)
+      } else if (step === 'the identity') {
+        ctx = { ...ctx, gateway: () => once().then(() => context().gateway()) }
+      } else if (step === 'the order') {
+        order = flush().then(once).then(() => orderOf(kind))
+      } else if (step === 'the note of the order') {
+        during(RNFS, 'writeFile', once)
+      } else {
+        const listed = double.control.state.calls.openPurchases
+        if (step === "the store's list") {
+          during(double.default as never, 'openPurchases', once)
+        } else {
+          during(RNFS, 'readFile', once, () => double.control.state.calls.openPurchases > listed)
+        }
+      }
+      answers['/api/store/order'] = [order]
+      const outcome = await sp.buyInStore(kind, kind === 'tier' ? HERE : 'bobby1', ctx, kind === 'tier', undefined, since)
+      expect(landed).toBe(true)
+      return outcome
+    }
+
+    const everyStep = (['apple', 'google'] as const).flatMap(on =>
+      (['tier', 'name'] as const).flatMap(kind => STEPS.map((step): [On, 'tier' | 'name', Step] => [on, kind, step])),
+    )
+    test.each(everyStep)('on %s, a %s delivered during %s is what the press answers, and the store never opens', async (on, kind, step) => {
+      await boot(on === 'apple' ? 'ios' : 'android')
+      if (on === 'apple') {
+        storeHolds(applePurchase({ productIds: [PRODUCT[kind]] }))
+      } else {
+        googleHolds(googlePurchase({ productIds: [PRODUCT[kind]] }))
+      }
+      const land = await asking(kind === 'tier' ? yearDelivered(REF, HERE) : deliveredFor(REF), on)
+      expect(told(await pressWith(kind, step, land), '')).toBe(kind === 'tier' ? 'the year' : 'its credit')
+      expect(sheets()).toBe(0)
+      expect(confirms().map(c => c.body.reference)).toEqual([REF])
+      expect((await bookNow()).bought ?? {}).toEqual({})
+    })
+
+    // The screen reads the book right after, and Pay must not be back while the purchase is still open.
+    test('the press answers only once the delivery is finished and in the book', async () => {
+      await boot('ios', left('tier', HERE, HERE))
+      storeHolds(year())
+      let finish!: () => void
+      during(double.default as never, 'finish', () => new Promise<void>(resolve => (finish = resolve)))
+      const land = await asking(yearDelivered(REF, HERE))
+      let answered = false
+      const press = pressWith('tier', 'the order', land).then(outcome => {
+        answered = true
+        return outcome
+      })
+      await flush()
+      await flush()
+      await flush()
+      expect([answered, sheets()]).toEqual([false, 0])
+      finish()
+      expect(told(await press, '')).toBe('the year')
+      expect((await bookNow()).outcomes![REF]).toMatchObject({ kind: 'delivered', host: HERE })
+    })
+
+    // The gateway answered, and the settle is still finishing the purchase or writing the book, so no
+    // screen has heard of the year and its price can still be pressed.
+    test.each<[On, string]>([
+      ['apple', 'finish'],
+      ['google', 'writeFile'],
+    ])('on %s, a year delivered just before the press and not heard of yet is what it answers, with %s still out', async (on, method) => {
+      await boot(on === 'apple' ? 'ios' : 'android', left('tier', HERE, HERE))
+      if (on === 'apple') {
+        storeHolds(year())
+      } else {
+        googleHolds(googlePurchase({ productIds: ['domain_year'] }))
+      }
+      const land = await asking(yearDelivered(REF, HERE), on)
+      let release!: () => void
+      during(on === 'apple' ? (double.default as never) : require('react-native-fs').default, method, () => new Promise<void>(resolve => (release = resolve)))
+      const heard: string[] = []
+      restore.push(sp.onStoreSettled(reference => heard.push(reference)))
+      await land()
+      expect(heard).toEqual([])
+      answers['/api/store/order'] = [orderOf('tier')]
+      const press = buyYear()
+      await flush()
+      release()
+      expect(told(await press, '')).toBe('the year')
+      expect(heard).toEqual([REF])
+      expect(sheets()).toBe(0)
+    })
+
+    // What came does not cover this press, so the store sells.
+    test.each<[string, 'name' | 'tier', NativePurchase, Reply]>([
+      ['a year of another host', 'tier', year(), yearDelivered(REF, ELSEWHERE)],
+      ['a refusal for good', 'tier', year(), refusal(409, 'refused')],
+      ['a name of another product', 'name', applePurchase({ productIds: ['name_four'] }), deliveredFor(REF)],
+      ['a name on another domain', 'name', applePurchase(), creditOn(ELSEWHERE)],
+    ])('%s leaves the press to the store', async (_label, kind, earlier, answer) => {
+      await boot('ios')
+      storeHolds(earlier)
+      const land = await asking(answer)
+      answers['/api/store/confirm']!.push(kind === 'tier' ? yearDelivered(REF_B, HERE) : deliveredFor(REF_B))
+      expect(told(await pressWith(kind, 'the order', land), '')).toBe('a sale')
+      expect(sheets()).toBe(1)
+    })
+
+    // A delivery confirmed again, as when the store kept the purchase open, gives nothing new.
+    test('one delivered before the press and confirmed again during it leaves the press to the store', async () => {
+      await boot('ios')
+      storeHolds(applePurchase())
+      double.control.failNext('finish', 'unknown')
+      const first = await asking(deliveredFor(REF))
+      await first()
+      expect(double.control.state.open).toHaveLength(1)
+      const again = await asking(deliveredFor(REF))
+      answers['/api/store/confirm']!.push(deliveredFor(REF_B))
+      expect(told(await pressWith('name', 'the order', again), '')).toBe('a sale')
+      expect(sheets()).toBe(1)
+    })
+
+    test('of two years delivered to the host, the press answers the later one', async () => {
+      await boot('ios')
+      storeHolds(year())
+      double.control.state.open.push(year({ key: 'tx-3', reference: REF_C.toUpperCase() }))
+      const land = await asking(yearDelivered(REF, HERE))
+      const later = json(200, { state: 'delivered', reference: REF_C, kind: 'tier', host: HERE, days: 365, expiresAt: 1_931_536_000, frozen: false })
+      answers['/api/store/confirm']!.push(later)
+      expect(await pressWith('tier', 'the order', land)).toMatchObject({
+        kind: 'settled',
+        reference: REF_C,
+        result: { kind: 'delivered', body: { expiresAt: 1_931_536_000 } },
+      })
+      expect(sheets()).toBe(0)
+    })
+
+    describe('with two wallets on the phone', () => {
+      // Each wallet signs with a key of its own, which is what the gateway delivers to.
+      const keyed = (): StorePurchaseModule.StoreContext => {
+        const ctx = context()
+        return { ...ctx, gateway: async () => ({ ...(await ctx.gateway()), pubkey: `03${spark.connected!.slice(-1).repeat(64)}` }) }
+      }
+
+      async function pressedByA(kind: 'name' | 'tier', answer: Reply, meanwhile: () => void = () => undefined): Promise<StorePurchaseModule.StoreBuyOutcome> {
+        const land = await asking(answer, 'apple', keyed())
+        meanwhile()
+        const since = sp.storePressStart()
+        answers['/api/store/order'] = [flush().then(land).then(() => orderOf(kind))]
+        answers['/api/store/confirm']!.push(kind === 'tier' ? yearDelivered(REF_B, HERE) : deliveredFor(REF_B))
+        return sp.buyInStore(kind, kind === 'tier' ? HERE : 'bobby1', keyed(), kind === 'tier', undefined, since)
+      }
+
+      test("another wallet's credit pays for nothing here, so the store sells", async () => {
+        await boot('ios')
+        storeHolds(applePurchase())
+        spark.connected = 'w_b'
+        const outcome = await pressedByA('name', deliveredFor(REF), () => (spark.connected = 'w_a'))
+        expect(told(outcome, '')).toBe('a sale')
+        expect(sheets()).toBe(1)
+      })
+
+      // The host is that wallet's from then on, so a sale here would buy a year of a domain this one
+      // cannot have, and showing that year would tell of the other wallet.
+      test("a year of the host delivered to another wallet opens no store and names nothing, and the gateway answers the next press", async () => {
+        await boot('ios')
+        storeHolds(year())
+        spark.connected = 'w_b'
+        expect(await pressedByA('tier', yearDelivered(REF, HERE), () => (spark.connected = 'w_a'))).toEqual(LINE)
+        answers['/api/store/order'] = [refusal(409, 'domain_belongs_to_another_wallet')]
+        expect(await sp.buyInStore('tier', HERE, keyed(), true)).toEqual({ kind: 'orderRefused', status: 409, code: 'domain_belongs_to_another_wallet' })
+        expect(sheets()).toBe(0)
+      })
+
+      test.each<['name' | 'tier', Reply, Told]>([
+        ['name', deliveredFor(REF), 'its credit'],
+        ['tier', yearDelivered(REF, HERE), 'the year'],
+      ])('a wallet switched to during the press leaves it the %s it was brought', async (kind, answer, answered) => {
+        await boot('ios')
+        storeHolds(applePurchase({ productIds: [PRODUCT[kind]] }))
+        during(double.default as never, 'openPurchases', async () => {
+          spark.connected = 'w_b'
+        }, () => calls.some(c => c.path === '/api/store/order'))
+        expect(told(await pressedByA(kind, answer), '')).toBe(answered)
+        expect(spark.connected).toBe('w_b')
+        expect(sheets()).toBe(0)
+      })
+    })
+  })
+
+  // The order's own purchase and an Ask to Buy are the only answers that write under the order.
+  test.each<[string, NativeBuyResult, object]>([
+    ['its own purchase', bought(year({ key: 'tx-2', reference: REF_B.toUpperCase() })), { [REF_B]: 'purchased' }],
+    ['an Ask to Buy', { status: 'pending', code: null, subCode: null, message: null, purchase: null }, { [REF_B]: 'pending' }],
+  ])('%s is noted under the order', async (_label, answer, noted) => {
+    await boot('ios')
+    double.control.scriptBuy(() => answer)
+    answers['/api/store/order'] = [yearOrder()]
+    answers['/api/store/confirm'] = [refusal(402, 'not_paid')]
+    await buyYear()
+    expect((await bookNow()).bought).toEqual(noted)
+  })
+})
+
 // A name whose fate a failed read left open is kept beside the orders, so its sheet shows the check
 // again after a reopen or a restart (docs/store-bridge.md).
 describe('a name kept as a check', () => {

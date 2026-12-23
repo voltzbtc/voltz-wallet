@@ -49,9 +49,12 @@ import {
   keptOrderViews,
   liveStoreContext,
   onStoreSettled,
+  samePlace,
   storeOrderViews,
+  storePressStart,
   syncStorePurchases,
   type DeliveredYear,
+  type SettleResult,
   type StoreOrderView,
 } from '../wallet/storePurchase'
 import { phaseOf } from '../wallet/domainTier'
@@ -128,7 +131,8 @@ const POLL_REFUSALS: Readonly<Record<string, string>> = {
 }
 
 // What takes the screen over while a store purchase of the year is out of the owner's hands. Each
-// names the host its order is for, which the first-year form may not be showing.
+// names the host its order is for, which the first-year form may not be showing. A refusal and a
+// support case of an earlier purchase the book says nothing of have none, and their host is empty.
 type StoreView =
   // Ask to Buy, a slow payment, or a paid purchase the gateway has not confirmed yet.
   | { kind: 'waiting'; host: string; reference: string; still: boolean }
@@ -777,6 +781,7 @@ export function UseMyDomainScreen(): React.JSX.Element {
       return
     }
     seq.current += 1
+    const since = storePressStart()
     let owes: boolean | null = null
     try {
       owes = await owed()
@@ -822,7 +827,7 @@ export function UseMyDomainScreen(): React.JSX.Element {
           setError(reason(t, refusal ?? '', false, false, 'store.retry'))
           return
         }
-        await buyYear(host, false)
+        await buyYear(host, false, since)
         return
       }
       setQuote(await quoteDomain(d, host))
@@ -1079,7 +1084,8 @@ export function UseMyDomainScreen(): React.JSX.Element {
   // Shows an order as its kept outcome showed it, and answers whether anything took the screen. A
   // delivered year is the truth until the year is due again, and then the price is. `restore` is the
   // open, where the first-year form names no host until one is typed and takes the host back from the
-  // order; a press shows an order of the host the form already names.
+  // order. A press shows an order of the host the form names, or an earlier one the store handed back,
+  // and the form keeps the host typed for once that is closed.
   async function showOrder(order: StoreOrderView, still = false, restore = false): Promise<boolean> {
     const { outcome, reference } = order
     if (restore && renewHost === null && outcome.kind !== 'delivered') {
@@ -1126,15 +1132,16 @@ export function UseMyDomainScreen(): React.JSX.Element {
   // this press. This is the only step a store that cannot price closes, and the price line already
   // says it is not available; a store still pricing says so here, since its Skeleton says nothing
   // about the press. Its outcome shows whatever was pressed since, being what the store and the book
-  // now hold for the host.
-  async function buyYear(buying: string, renewing: boolean): Promise<void> {
+  // now hold for the host. A screen left behind the press opens no order and no store sheet.
+  // `since` is read as the press begins, so a year delivered while it asked the claim is still its own.
+  async function buyYear(buying: string, renewing: boolean, since: number): Promise<void> {
     if (!storePriced) {
       if (storePrice === null) {
         setError(t('store.stillPricing'))
       }
       return
     }
-    const outcome = await buyInStore('tier', buying, undefined, renewing)
+    const outcome = await buyInStore('tier', buying, undefined, renewing, () => mounted.current, since)
     switch (outcome.kind) {
       case 'unavailable':
         setError(t('store.unavailable'))
@@ -1170,6 +1177,9 @@ export function UseMyDomainScreen(): React.JSX.Element {
         }
         return
       }
+      case 'earlier':
+        await showOrder(outcome.order)
+        return
       case 'settled':
         switch (outcome.result.kind) {
           case 'delivered':
@@ -1203,13 +1213,14 @@ export function UseMyDomainScreen(): React.JSX.Element {
       return
     }
     seq.current += 1
+    const since = storePressStart()
     let owes: boolean | null = null
     try {
       owes = await owed()
       if (owes) {
         return
       }
-      await buyYear(renewHost, true)
+      await buyYear(renewHost, true, since)
     } catch (err) {
       // What throws here ran before any order opened, since buyInStore answers each of its failures
       // as an outcome. A failure before the file of a payment owed answered may sit beside that
@@ -1257,10 +1268,10 @@ export function UseMyDomainScreen(): React.JSX.Element {
       // A press holding the screen keeps it until it is done, so its own outcome is never the one that
       // lands last, and no way out shows beside a purchase still running.
       if (working.current !== null) {
-        setHeard(prev => new Set(prev).add(reference))
+        setHeard(prev => new Map(prev).set(reference, result))
         return
       }
-      takeSettled(new Set([reference]), named)
+      takeSettled(new Map([[reference, result]]), named)
     })
     // Subscribes per screen state; the handlers read only what that state carries and the refs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1268,12 +1279,12 @@ export function UseMyDomainScreen(): React.JSX.Element {
 
   // Answers of the root's sync about another order, heard while a press held the screen, and taken
   // once the press is done, if the screen is still on the price or the form.
-  const [heard, setHeard] = useState<ReadonlySet<string>>(() => new Set())
+  const [heard, setHeard] = useState<ReadonlyMap<string, SettleResult>>(() => new Map())
   useEffect(() => {
     if (busy || heard.size === 0) {
       return
     }
-    setHeard(new Set())
+    setHeard(new Map())
     if (storeView === null && awaiting === null && step !== 'dns') {
       takeSettled(heard, host)
     }
@@ -1281,18 +1292,32 @@ export function UseMyDomainScreen(): React.JSX.Element {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [busy, heard])
 
-  // Shows the first order of `references` the book keeps settled for this screen, unless the sequence
-  // moved while the book was read, and takes the line an earlier press left, which is about that press
-  // and not about the order now on screen. `named` is the host the form named when the answer arrived.
-  function takeSettled(references: ReadonlySet<string>, named: string | null): void {
+  // Shows the first order of `settled` the book keeps for this screen, unless the sequence moved while
+  // the book was read, and takes the line an earlier press left, which is about that press and not about
+  // the order now on screen. `named` is the host the form named when the answer arrived.
+  //
+  // A year delivered to the host being renewed shows from the answer itself, whether or not the book
+  // knows its order, as after a reinstall. With the price left up, the next Pay would buy a year the
+  // owner already has. The first-year form needs no such rule, since Continue asks the claim first. The
+  // form's host gives way to a delivered year's, which is what the steps and their status are about.
+  function takeSettled(settled: ReadonlyMap<string, SettleResult>, named: string | null): void {
+    for (const [reference, result] of settled) {
+      const year = result.kind === 'delivered' ? deliveredYearOf('', result.body) : null
+      if (year !== null && renewHost !== null && samePlace(year.host, renewHost)) {
+        seq.current += 1
+        setError(null)
+        yearDelivered(reference, year)
+        return
+      }
+    }
     const at = seq.current
     keptOrderViews('tier', renewHost)
       .then(async views => {
-        const order = views.find(v => references.has(v.reference) && v.outcome.kind !== 'waiting' && shownHere(v))
+        const order = views.find(v => settled.has(v.reference) && v.outcome.kind !== 'waiting' && shownHere(v))
         if (order && seq.current === at) {
           seq.current += 1
           setError(null)
-          await showOrder(order, false, named === null)
+          await showOrder(order, false, named === null || order.outcome.kind === 'delivered')
         }
       })
       .catch(() => undefined)
@@ -1569,9 +1594,7 @@ export function UseMyDomainScreen(): React.JSX.Element {
 
       {awaiting === null && storeView?.kind === 'refused' && (
         <>
-          <Txt role="label" tone="muted">
-            {storeView.host}
-          </Txt>
+          <HostLabel host={storeView.host} />
           <Txt role="bodyStrong" tone="default">
             {t('store.refusedTitle')}
           </Txt>
@@ -1590,9 +1613,7 @@ export function UseMyDomainScreen(): React.JSX.Element {
 
       {awaiting === null && storeView?.kind === 'support' && (
         <>
-          <Txt role="label" tone="muted">
-            {storeView.host}
-          </Txt>
+          <HostLabel host={storeView.host} />
           <Txt role="body" tone="default">
             {t('store.support')}
           </Txt>
@@ -1950,6 +1971,14 @@ export function UseMyDomainScreen(): React.JSX.Element {
           its line would say the app still finishes it. */}
       <ErrorBox message={awaiting !== null && isFinal(awaiting.line) ? null : error} style={styles.error} />
     </Screen>
+  )
+}
+
+function HostLabel({ host }: { host: string }): React.JSX.Element | null {
+  return host === '' ? null : (
+    <Txt role="label" tone="muted">
+      {host}
+    </Txt>
   )
 }
 

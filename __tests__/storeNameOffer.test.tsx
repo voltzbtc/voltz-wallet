@@ -1847,6 +1847,304 @@ describe('an order the sync settles while Buy waits on the gateway', () => {
   })
 })
 
+// The store can hand an earlier order's purchase back to Buy (docs/store-bridge.md, "The store opens
+// once per order"). Nothing was then paid for the name typed, and the sheet says only what that purchase
+// shows. Each test has an earlier reference of its own, since the session remembers which orders were
+// settled for good.
+describe('an earlier name the store hands back', () => {
+  const BOOK_FILE = `${RNFS.DocumentDirectoryPath}/store-orders.json`
+  const OWN = '7d444840-9dc0-11d1-b245-5ffdce74fad2'
+  let turn = 0
+  let earlier = ''
+
+  beforeEach(() => {
+    turn += 1
+    earlier = `5a1b4c0e-2f3d-4e5f-8a9b-${String(turn).padStart(12, '0')}`
+    // Apple hands the earlier transaction back while it holds one, and sells once it is finished.
+    double.control.state.open = [applePurchase({ reference: earlier.toUpperCase(), key: `tx-${earlier}` })]
+    double.control.scriptBuy((_product, asked) => {
+      const [held] = double.control.state.open
+      return {
+        status: 'purchased',
+        code: null,
+        subCode: null,
+        message: null,
+        purchase: held ?? applePurchase({ reference: asked.toUpperCase(), key: `tx-own-${turn}` }),
+      }
+    })
+  })
+
+  const refusal = (status: number, error: string): Reply => ({ status, body: { error } })
+  const creditOf = (reference: string): Reply => ({
+    status: 200,
+    body: { state: 'delivered', reference, kind: 'name', credit: { domain: DOMAIN, tier: 'standard' } },
+  })
+  const ownOrder = (): Reply => ({
+    status: 200,
+    body: { reference: OWN, productId: 'name_standard', state: 'held', kind: 'name', subject: 'bobby1', appAccountToken: OWN },
+  })
+  const waitingFor = (name: string): string => copy(en.store.waitingBody!, { name })
+  const sheets = (): number => double.control.state.calls.buy.length
+  const confirmed = (): string[] => calls.filter(c => c.startsWith('/api/store/confirm')).map(c => c.split(' ')[1]!)
+
+  // The book after Stop waiting, which keeps who opened the earlier order and what it sells.
+  const left = (): Promise<void> =>
+    RNFS.writeFile(
+      BOOK_FILE,
+      JSON.stringify({ orders: { [earlier]: 'w_a' }, about: { [earlier]: { kind: 'name', place: DOMAIN, subject: 'alice1' } } }),
+      'utf8',
+    )
+
+  // Buys bobby1, with the gateway answering about the earlier order and `after` what the credits then
+  // show. A reply that delivers is what puts the credit in the list.
+  async function buy(reply: Reply, after: Ledger = [], onRegistered = jest.fn()): Promise<ReactTestRenderer.ReactTestRenderer> {
+    const tree = await render(onRegistered)
+    await type(tree, 'bobby1')
+    answers['/api/store/order'] = [ownOrder()]
+    let confirm!: () => void
+    answers['/api/store/confirm'] = [new Promise<Reply>(resolve => (confirm = () => resolve(reply)))]
+    await press(tree, en.store.buyName!)
+    ledger = after
+    await ReactTestRenderer.act(async () => confirm())
+    await settle()
+    expect(sheets()).toBe(1)
+    expect(confirmed()).toEqual([earlier])
+    return tree
+  }
+
+  test.each([
+    ['known', true],
+    ['unknown', false],
+  ])('delivered, %s to the book, pays for the name typed with one charge', async (_label, known) => {
+    if (known) {
+      await left()
+    }
+    const onRegistered = jest.fn()
+    await buy(creditOf(earlier), [credit()], onRegistered)
+    expect(onRegistered.mock.calls.map(([held]) => held.username)).toEqual(['bobby1'])
+    expect(sheets()).toBe(1)
+  })
+
+  // The credit it brought may be spent already, and a press then says so rather than nothing, with Buy
+  // still there and the store free for it.
+  test('delivered with its credit already spent, says so, and the next Buy buys', async () => {
+    const spent = credit({ state: 'spent', name: 'carol1' })
+    ledger = [spent]
+    const onRegistered = jest.fn()
+    const tree = await buy(creditOf(earlier), [spent], onRegistered)
+    expect(texts(tree)).toContain(en.store.errorAlreadyOwned)
+    expect(onRegistered).not.toHaveBeenCalled()
+    answers['/api/store/order'] = [ownOrder()]
+    answers['/api/store/confirm'] = [creditOf(OWN)]
+    reads = [[spent], [spent, credit({ grantedAt: 1_800_000_500 })]]
+    await press(tree, en.store.buyName!)
+    expect(sheets()).toBe(2)
+    expect(onRegistered.mock.calls.map(([held]) => held.username)).toEqual(['bobby1'])
+  })
+
+  test('delivered with the credits out of reach, checks the name, and a reopen still does', async () => {
+    const tree = await buy(creditOf(earlier), 'down')
+    expect(texts(tree)).toContain(copy(en.store.checking!, { name: 'bobby1' }))
+    expect(button(tree, en.store.buyName!)).toBeUndefined()
+    await reopen(tree)
+    expect(texts(tree)).toContain(copy(en.store.checking!, { name: 'bobby1' }))
+  })
+
+  test('not confirmed, waits by its own name, after a restart too', async () => {
+    await left()
+    const tree = await buy(refusal(402, 'not_paid'))
+    expect(texts(tree)).toContain(waitingFor('alice1'))
+    expect(texts(tree)).not.toContain(waitingFor('bobby1'))
+    expect(button(tree, en.store.stopWaiting!)).toBeDefined()
+    expect(texts(await restart(tree))).toContain(waitingFor('alice1'))
+  })
+
+  test('not confirmed and unknown to the book, says an earlier purchase is not finished', async () => {
+    const tree = await buy(refusal(402, 'purchase_pending'))
+    expect(texts(tree)).toContain(en.store.errorAlreadyOwned)
+    expect(texts(tree)).not.toContain(en.store.waitingTitle)
+    expect(button(tree, en.store.buyName!)).toBeDefined()
+  })
+
+  test.each([
+    ['known', true],
+    ['unknown', false],
+  ])('refused for good, %s to the book, shows its refusal, and once closed the name is for sale', async (_label, known) => {
+    if (known) {
+      await left()
+    }
+    const onRegistered = jest.fn()
+    const tree = await buy(refusal(409, 'refused'), [], onRegistered)
+    expect(texts(tree)).toContain(en.store.refusedTitle)
+    expect(texts(tree)).toContain(refusedLine('409 refused', 'apple'))
+    await press(tree, en.common.close!)
+    await reopen(tree, onRegistered)
+    expect(texts(tree)).not.toContain(en.store.refusedTitle)
+    await type(tree, 'bobby1')
+    answers['/api/store/order'] = [ownOrder()]
+    answers['/api/store/confirm'] = [creditOf(OWN)]
+    reads = [[], [credit()]]
+    await press(tree, en.store.buyName!)
+    expect(sheets()).toBe(2)
+    expect(onRegistered.mock.calls.map(([held]) => held.username)).toEqual(['bobby1'])
+  })
+
+  test.each([
+    ['unknown to the gateway', 'unknown_order'],
+    ['that needs support', 'wrong_product'],
+  ])('%s goes to support under its own reference', async (_label, code) => {
+    const tree = await buy(refusal(409, code))
+    expect(texts(tree)).toContain(en.store.support)
+    expect(button(tree, en.store.buyName!)).toBeUndefined()
+    await press(tree, en.recover.sendToSupport!)
+    const body = mailBody(jest.mocked(Linking.openURL).mock.calls[0]?.[0])
+    expect(body).toContain(earlier)
+    expect(body).not.toContain(OWN)
+  })
+})
+
+// The root's sync can deliver an earlier name while Buy is on its way to the store. Its credit pays for
+// the name typed, and the store, which no longer holds that purchase, would sell another.
+describe.each(['apple', 'google'] as const)('an earlier name the sync delivers before the store opens, on %s', store => {
+  const os = Platform.OS
+  const OWN = REF_B
+  let turn = 0
+  let earlier = ''
+
+  beforeEach(() => {
+    turn += 1
+    earlier = `6b2c5d1f-3a4e-4f60-9b8c-${store === 'apple' ? 'a' : 'b'}${String(turn).padStart(11, '0')}`
+    Object.defineProperty(Platform, 'OS', { value: store === 'apple' ? 'ios' : 'android', configurable: true })
+    const held =
+      store === 'apple'
+        ? applePurchase({ reference: earlier.toUpperCase(), key: `tx-${earlier}` })
+        : applePurchase({ reference: earlier, key: `token-${earlier}`, state: '1' })
+    double.control.state.open = [held]
+    // While the store holds it, Apple hands it back and Google refuses the product. After that the
+    // sheet opens, which the person here closes.
+    double.control.scriptBuy(() => {
+      const [open] = double.control.state.open
+      const answer = { code: null, subCode: null, message: null, purchase: null }
+      if (store === 'apple') {
+        return open ? { ...answer, status: 'purchased', purchase: open } : { ...answer, status: 'cancelled' }
+      }
+      return { ...answer, status: 'failed', code: open ? '7' : '1' }
+    })
+  })
+  afterEach(() => {
+    Object.defineProperty(Platform, 'OS', { value: os, configurable: true })
+  })
+
+  const ownOrder = (): Reply => ({
+    status: 200,
+    body: {
+      reference: OWN,
+      productId: 'name_standard',
+      state: 'held',
+      kind: 'name',
+      subject: 'bobby1',
+      appAccountToken: OWN,
+      obfuscatedProfileId: OWN,
+      obfuscatedAccountId: 'h'.repeat(43),
+    },
+  })
+  const sheets = (): number => double.control.state.calls.buy.length
+  const confirmed = (): string[] => calls.filter(c => c.startsWith('/api/store/confirm')).map(c => c.split(' ')[1]!)
+
+  async function brought(): Promise<void> {
+    answers['/api/store/confirm'] = [
+      { status: 200, body: { state: 'delivered', reference: earlier, kind: 'name', credit: { domain: DOMAIN, tier: 'standard' } } },
+    ]
+    await ReactTestRenderer.act(async () => {
+      await syncStorePurchases(liveStoreContext())
+    })
+    if (store === 'google') {
+      double.control.state.open = []
+    }
+  }
+
+  // Buys bobby1 and holds the order until the earlier name came, with `after` what the credits then show.
+  async function buyAcross(tree: ReactTestRenderer.ReactTestRenderer, after: Ledger): Promise<void> {
+    let answer!: (reply: Reply) => void
+    answers['/api/store/order'] = [new Promise<Reply>(resolve => (answer = resolve))]
+    await press(tree, en.store.buyName!)
+    await brought()
+    ledger = after
+    await ReactTestRenderer.act(async () => answer(ownOrder()))
+    await settle()
+  }
+
+  test('a first Buy registers the name with its credit', async () => {
+    const onRegistered = jest.fn()
+    const tree = await render(onRegistered)
+    await type(tree, 'bobby1')
+    await buyAcross(tree, [credit()])
+    expect(onRegistered.mock.calls.map(([held]) => held.username)).toEqual(['bobby1'])
+    expect(sheets()).toBe(0)
+    expect(confirmed()).toEqual([earlier])
+  })
+
+  // The line of the first press asks for this one.
+  test('a second Buy, after a first that could not confirm it, registers the name with its credit', async () => {
+    const onRegistered = jest.fn()
+    const tree = await render(onRegistered)
+    await type(tree, 'bobby1')
+    answers['/api/store/order'] = [ownOrder()]
+    answers['/api/store/confirm'] = [{ status: 402, body: { error: 'purchase_pending' } }]
+    await press(tree, en.store.buyName!)
+    expect(texts(tree)).toContain(en.store.errorAlreadyOwned)
+    expect(sheets()).toBe(1)
+    await buyAcross(tree, [credit()])
+    expect(onRegistered.mock.calls.map(([held]) => held.username)).toEqual(['bobby1'])
+    expect(sheets()).toBe(1)
+    expect(confirmed()).toEqual([earlier, earlier])
+  })
+
+  // The credits were answered before the name came, so they still show none for it.
+  test('a Buy whose credits are still being read registers the name with its credit', async () => {
+    const onRegistered = jest.fn()
+    const tree = await render(onRegistered)
+    await type(tree, 'bobby1')
+    creditsRead = 'hold'
+    reads = [[]]
+    await press(tree, en.store.buyName!)
+    await brought()
+    ledger = [credit()]
+    creditsRead = 'answer'
+    answers['/api/store/order'] = [ownOrder()]
+    await ReactTestRenderer.act(async () => releases.splice(0).forEach(release => release()))
+    await settle()
+    expect(onRegistered.mock.calls.map(([held]) => held.username)).toEqual(['bobby1'])
+    expect(sheets()).toBe(0)
+  })
+
+  test('with the credits out of reach, checks the name, and Check again registers it', async () => {
+    const onRegistered = jest.fn()
+    const tree = await render(onRegistered)
+    await type(tree, 'bobby1')
+    await buyAcross(tree, 'down')
+    expect(texts(tree)).toContain(copy(en.store.checking!, { name: 'bobby1' }))
+    expect(button(tree, en.store.buyName!)).toBeUndefined()
+    ledger = [credit()]
+    await press(tree, en.receive.lnCheckAgain!)
+    expect(onRegistered.mock.calls.map(([held]) => held.username)).toEqual(['bobby1'])
+    expect(sheets()).toBe(0)
+  })
+
+  // A credit already spent pays for nothing. The press says so, and the next one reaches the store.
+  test('with its credit already spent, says so, and the next Buy opens the store', async () => {
+    const spent = credit({ state: 'spent', name: 'carol1' })
+    const tree = await render()
+    await type(tree, 'bobby1')
+    await buyAcross(tree, [spent])
+    expect(texts(tree)).toContain(en.store.errorAlreadyOwned)
+    expect(sheets()).toBe(0)
+    answers['/api/store/order'] = [ownOrder()]
+    await press(tree, en.store.buyName!)
+    expect(sheets()).toBe(1)
+  })
+})
+
 // A name another wallet's credit blocks, or another wallet holds while it pays, clears on its own,
 // and the gateway answers when (`retry_at`). The sheet says when, keeps the offer, and the next press
 // is the person's, however soon the name clears.
