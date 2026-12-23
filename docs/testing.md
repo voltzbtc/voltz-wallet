@@ -161,6 +161,7 @@ CI runs that on an Android emulator. The rest of the walk needs a wallet that al
 lightning address, so it runs on a machine that has one.
 
 On a pull request that touches native iOS code, `.github/workflows/ios-check.yml` builds the app with
-Xcode 26.6 and with Xcode 27.3, runs the XCTest suite on an iPhone simulator of each, and checks that
-a Release build is still running 20 seconds after launch, with its screenshot and the zipped app among
+Xcode 26.6 and with Xcode 27.3, runs the XCTest suite on an iPhone simulator of each, where a test
+that hangs fails after a minute and the rest still run, and checks on a second, fresh simulator that a
+Release build is still running 20 seconds after launch, with its screenshot and the zipped app among
 the run's artifacts. It can also be started by hand from the Actions tab.

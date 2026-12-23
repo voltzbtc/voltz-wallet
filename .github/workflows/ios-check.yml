@@ -1,9 +1,9 @@
 name: ios-check
 
-# Builds the iOS app, runs its XCTest suite on a simulator, and starts a Release build on the same
-# simulator. No other job compiles the app's native iOS code. app-check runs Jest on Linux, where
-# every native module is a mock, so a change to ios/ or to a native spec would otherwise reach a phone
-# without having been built.
+# Builds the iOS app, runs its XCTest suite on a simulator, and starts a Release build on a second
+# simulator that no test touched. No other job compiles the app's native iOS code. app-check runs Jest
+# on Linux, where every native module is a mock, so a change to ios/ or to a native spec would otherwise
+# reach a phone without having been built.
 #
 # Two toolchains, one leg each. Xcode 26.6 with the iOS 26.5 SDK builds what ships today. Xcode 27.3
 # builds against the iOS 27 SDK, which App Store uploads need from April 2027 and under which an app
@@ -11,11 +11,11 @@ name: ios-check
 # build. A change has to pass both until the app ships from Xcode 27, and one leg failing never
 # cancels the other.
 #
-# What it does not cover. The StoreKit cases of VoltzWalletTests skip on the iOS 26.5 runtime
-# (docs/store-bridge.md), so that leg says nothing about them. The launch check proves the process is
-# alive 20 s after launch, not what it draws; the screenshot it uploads is for a person to look at. A
-# simulator has no push token, NFC, camera, Face ID or the App Store's own sheet, so those still need a
-# real iPhone.
+# What it does not cover. On the iOS 26.5 runtime the StoreKit cases skip their reads of the unfinished
+# list after a purchase (docs/store-bridge.md), so that leg says nothing about those. The launch check
+# proves the process is alive 20 s after launch, not what it draws; the screenshot it uploads is for a
+# person to look at. A simulator has no push token, NFC, camera, Face ID or the App Store's own sheet, so
+# those still need a real iPhone.
 #
 # No API key is needed. .env is the example, whose values are all empty. The first screen renders
 # before the app connects to anything, and a missing key reads as undefined (src/config.ts) rather
@@ -154,30 +154,86 @@ jobs:
           echo "$DEVICE $UDID on iOS $RUNTIME_VERSION ($RUNTIME_BUILD)"
           {
             echo "UDID=$UDID"
+            echo "RUNTIME_ID=$RUNTIME_ID"
+            echo "DEVICE_TYPE=$DEVICE_TYPE"
             echo "RUNTIME_VERSION=$RUNTIME_VERSION"
             echo "RUNTIME_BUILD=$RUNTIME_BUILD"
           } >> "$GITHUB_ENV"
           df -h / | tail -n 1
 
-      # The command docs/store-bridge.md gives, on the device picked above and for its one architecture.
-      # The full log goes to a file, uploaded if anything fails; the job log keeps the errors and its end.
-      - name: XCTest suite
+      # The command docs/store-bridge.md gives, on the device picked above and for its one architecture,
+      # in its two halves so that the long compile and the short run are each held to their own time. The
+      # full logs go to files, uploaded if anything fails; the job log keeps the errors and their end.
+      # Nothing on a runner reads the index that a Debug build writes for the editor, so it is left out.
+      - name: build the XCTest suite
+        id: suite
         timeout-minutes: 70
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/logs"
-          LOG="$RUNNER_TEMP/logs/test.log"
-          if ! xcodebuild test \
+          LOG="$RUNNER_TEMP/logs/test-build.log"
+          if ! xcodebuild build-for-testing \
               -workspace ios/VoltzWallet.xcworkspace -scheme VoltzWallet \
               -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd" \
-              -resultBundlePath "$RUNNER_TEMP/VoltzWalletTests.xcresult" \
-              ARCHS=arm64 ONLY_ACTIVE_ARCH=YES > "$LOG" 2>&1; then
-            awk '/error:|\*\* (BUILD|TEST) FAILED \*\*|Testing failed|Test Case .* failed/ && n++ < 200' "$LOG" >&2
+              ARCHS=arm64 ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO > "$LOG" 2>&1; then
+            awk '/error:|\*\* (TEST )?BUILD FAILED \*\*/ && n++ < 200' "$LOG" >&2
+            tail -n 40 "$LOG" >&2
+            exit 1
+          fi
+          tail -n 5 "$LOG"
+          grep -qx '\*\* TEST BUILD SUCCEEDED \*\*' "$LOG"
+
+      # A test that hangs fails at its allowance of one minute, and xcodebuild starts the app again for
+      # the tests after it. Diagnostics stay on, since with them off (-collect-test-diagnostics never)
+      # Xcode 27.3 can pass the allowance and keep waiting. The pid is kept because a step cut at its own
+      # limit leaves xcodebuild running.
+      - name: XCTest suite
+        timeout-minutes: 30
+        run: |
+          set -euo pipefail
+          LOG="$RUNNER_TEMP/logs/test.log"
+          xcodebuild test-without-building \
+            -workspace ios/VoltzWallet.xcworkspace -scheme VoltzWallet \
+            -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd" \
+            -resultBundlePath "$RUNNER_TEMP/VoltzWalletTests.xcresult" \
+            -test-timeouts-enabled YES \
+            -default-test-execution-time-allowance 60 -maximum-test-execution-time-allowance 60 \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES > "$LOG" 2>&1 &
+          SUITE_PID=$!
+          echo "$SUITE_PID" > "$RUNNER_TEMP/suite.pid"
+          if ! wait "$SUITE_PID"; then
+            awk '/error:|\*\* TEST (EXECUTE )?FAILED \*\*|Testing failed|Test Case .* (failed|exceeded)/ && n++ < 200' "$LOG" >&2
             tail -n 40 "$LOG" >&2
             exit 1
           fi
           tail -n 20 "$LOG"
-          grep -qx '\*\* TEST SUCCEEDED \*\*' "$LOG"
+          grep -qx '\*\* TEST EXECUTE SUCCEEDED \*\*' "$LOG"
+
+      # An xcodebuild that outlives its step starts the app again on its simulator whenever it recovers,
+      # in the middle of whatever runs there next. It is ended here, with the simulator it drove, and the
+      # job fails if it will not go.
+      - name: nothing left of the suite
+        if: ${{ !cancelled() && steps.suite.outcome == 'success' }}
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          PID=$(cat "$RUNNER_TEMP/suite.pid")
+          is_suite() { ps -p "$PID" -o command= | grep -q 'xcodebuild test-without-building'; }
+          for SIGNAL in TERM KILL; do
+            if ! is_suite; then break; fi
+            echo "::warning::the suite's xcodebuild ($PID) outlived its step, sending $SIGNAL"
+            pkill "-$SIGNAL" -P "$PID" || true
+            kill "-$SIGNAL" "$PID" || true
+            for _ in {1..15}; do
+              if ! is_suite; then break; fi
+              sleep 1
+            done
+          done
+          if is_suite; then
+            echo "the suite's xcodebuild ($PID) is still running" >&2
+            exit 1
+          fi
+          xcrun simctl shutdown "$UDID"
 
       - name: test summary
         if: ${{ !cancelled() && steps.sim.outcome == 'success' }}
@@ -235,7 +291,7 @@ jobs:
           if ! xcodebuild build \
               -workspace ios/VoltzWallet.xcworkspace -scheme VoltzWallet -configuration Release \
               -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd" \
-              ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
+              ARCHS=arm64 ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO \
               CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= \
               > "$LOG" 2>&1; then
             awk '/error:|\*\* BUILD FAILED \*\*/ && n++ < 200' "$LOG" >&2
@@ -252,15 +308,20 @@ jobs:
           echo "APP=$APP" >> "$GITHUB_ENV"
           df -h / | tail -n 1
 
-      - name: launch on the simulator, alive after 20 s
+      # A simulator of its own, so nothing a test left behind, such as a system sheet, a store session or
+      # an app started for a test, is there when the app starts.
+      - name: launch on a fresh simulator, alive after 20 s
         if: ${{ !cancelled() && steps.release.outcome == 'success' }}
-        timeout-minutes: 10
+        timeout-minutes: 15
         run: |
           set -euo pipefail
           OUT="$RUNNER_TEMP/launch"
+          FRESH=$(xcrun simctl create "launch check" "$DEVICE_TYPE" "$RUNTIME_ID")
+          xcrun simctl boot "$FRESH"
+          xcrun simctl bootstatus "$FRESH" -b > /dev/null
           BUNDLE_ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")
-          xcrun simctl install "$UDID" "$APP"
-          LAUNCHED=$(xcrun simctl launch "$UDID" "$BUNDLE_ID")
+          xcrun simctl install "$FRESH" "$APP"
+          LAUNCHED=$(xcrun simctl launch "$FRESH" "$BUNDLE_ID")
           echo "$LAUNCHED"
           PID="${LAUNCHED##*: }"
           if ! [[ "$PID" =~ ^[0-9]+$ ]]; then
@@ -268,8 +329,8 @@ jobs:
             exit 1
           fi
           sleep 20
-          xcrun simctl io "$UDID" screenshot "$OUT/launch.png"
-          xcrun simctl spawn "$UDID" log show --last 2m --info --debug --style compact \
+          xcrun simctl io "$FRESH" screenshot "$OUT/launch.png"
+          xcrun simctl spawn "$FRESH" log show --last 2m --info --debug --style compact \
             --predicate 'process == "VoltzWallet"' > "$OUT/launch.log"
           # A simulator app is a process of the host, so the pid simctl gave is read here, and it has to
           # still be the app's own binary rather than a pid the system handed to something else.
