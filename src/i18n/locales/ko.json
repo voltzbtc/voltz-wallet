@@ -1716,7 +1716,25 @@
     "codeLabel": "{{amount}} 결제 코드",
     "decimal": "소수점 구분 기호",
     "approxSats": "≈ {{amount}} sats",
-    "sats": "{{amount}} sats"
+    "sats": "{{amount}} sats",
+    "cardHint": "또는 Lightning 카드를 대세요",
+    "cardNfcOff": "Lightning 카드를 받으려면 NFC를 켜세요",
+    "cardTap": "카드 태그하기",
+    "cardPrompt": "카드를 iPhone 윗부분에 가까이 대세요",
+    "cardSending": "카드로 결제 요청을 보내는 중…",
+    "cardAccepted": "카드가 수락했습니다. 결제를 기다리는 중입니다.",
+    "cardDeclined": "카드가 거절했습니다. 코드로 결제하세요.",
+    "cardDeclinedSays": "카드가 거절했습니다. 카드 서버의 응답은 “{{reason}}”입니다. 코드로 결제하세요.",
+    "cardBelowMin": "이 카드는 {{amount}}부터 결제합니다. 코드로 결제하세요.",
+    "cardAboveMax": "이 카드는 {{amount}}까지 결제합니다. 코드로 결제하세요.",
+    "cardNoAnswer": "카드 서버에서 응답이 없습니다. 연결을 확인하고 다시 시도하세요.",
+    "cardUnknown": "카드 서버가 확인해 주지 않았습니다. 결제되면 이 화면에 “결제 완료”가 표시됩니다.",
+    "cardCannotPay": "이 카드는 여기서 결제할 수 없습니다. 코드로 결제하세요.",
+    "cardNotRead": "카드를 읽지 못했습니다. 다시 시도하세요.",
+    "cardLeaveTitle": "카드가 아직 이 코드를 결제할 수 있습니다",
+    "cardLeaveBody": "이후에 결제되면 결제는 들어오지만, 이 화면에 “결제 완료”가 표시되지 않습니다.",
+    "cardCancelConfirm": "코드 취소",
+    "cardLeaveKeep": "계속 기다리기"
   },
   "allowance": {
     "remove": {

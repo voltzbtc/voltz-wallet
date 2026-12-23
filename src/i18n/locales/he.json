@@ -1756,7 +1756,25 @@
     "codeLabel": "קוד תשלום עבור {{amount}}",
     "decimal": "מפריד עשרוני",
     "approxSats": "≈ {{amount}} sats",
-    "sats": "{{amount}} sats"
+    "sats": "{{amount}} sats",
+    "cardHint": "או הצמד כרטיס Lightning",
+    "cardNfcOff": "הפעל NFC כדי לקבל כרטיסי Lightning",
+    "cardTap": "הצמדת כרטיס",
+    "cardPrompt": "קרב את הכרטיס לחלק העליון של ה-iPhone",
+    "cardSending": "שולח את הגבייה לכרטיס…",
+    "cardAccepted": "הכרטיס אישר. ממתין לתשלום שלו.",
+    "cardDeclined": "הכרטיס סירב. שלם עם הקוד.",
+    "cardDeclinedSays": "הכרטיס סירב. השרת שלו אומר \"{{reason}}\". שלם עם הקוד.",
+    "cardBelowMin": "הכרטיס הזה משלם החל מ-{{amount}}. שלם עם הקוד.",
+    "cardAboveMax": "הכרטיס הזה משלם עד {{amount}}. שלם עם הקוד.",
+    "cardNoAnswer": "אין תשובה מהשרת של הכרטיס. בדוק את החיבור ונסה שוב.",
+    "cardUnknown": "השרת של הכרטיס לא אישר. אם הוא ישלם, המסך הזה יציג \"שולם\".",
+    "cardCannotPay": "הכרטיס הזה לא יכול לשלם כאן. שלם עם הקוד.",
+    "cardNotRead": "הכרטיס לא נקרא. נסה שוב.",
+    "cardLeaveTitle": "כרטיס עדיין יכול לשלם את הקוד הזה",
+    "cardLeaveBody": "אם הוא ישלם אחרי זה, התשלום יגיע, אבל המסך הזה לא יציג \"שולם\".",
+    "cardCancelConfirm": "ביטול הקוד",
+    "cardLeaveKeep": "להמשיך להמתין"
   },
   "allowance": {
     "remove": {

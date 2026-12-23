@@ -1716,7 +1716,25 @@
     "codeLabel": "{{amount}}の支払いコード",
     "decimal": "小数点",
     "approxSats": "≈ {{amount}} sats",
-    "sats": "{{amount}} sats"
+    "sats": "{{amount}} sats",
+    "cardHint": "またはLightningカードをかざしてください",
+    "cardNfcOff": "Lightningカードを受け付けるにはNFCをオンにしてください",
+    "cardTap": "カードをかざす",
+    "cardPrompt": "カードをiPhoneの上部に近づけてください",
+    "cardSending": "カードに請求を送信しています…",
+    "cardAccepted": "カードが承諾しました。支払いを待っています。",
+    "cardDeclined": "カードが拒否しました。コードで支払ってください。",
+    "cardDeclinedSays": "カードが拒否しました。カードのサーバーからの応答は「{{reason}}」です。コードで支払ってください。",
+    "cardBelowMin": "このカードの支払いは{{amount}}からです。コードで支払ってください。",
+    "cardAboveMax": "このカードの支払いは{{amount}}までです。コードで支払ってください。",
+    "cardNoAnswer": "カードのサーバーから応答がありません。接続を確認して、もう一度お試しください。",
+    "cardUnknown": "カードのサーバーの確認が取れませんでした。支払われた場合は、この画面に「支払い済み」と表示されます。",
+    "cardCannotPay": "このカードはここでは支払えません。コードで支払ってください。",
+    "cardNotRead": "カードを読み取れませんでした。もう一度お試しください。",
+    "cardLeaveTitle": "カードがまだこのコードに支払う可能性があります",
+    "cardLeaveBody": "この後に支払われた場合、支払いは届きますが、この画面に「支払い済み」とは表示されません。",
+    "cardCancelConfirm": "コードをキャンセル",
+    "cardLeaveKeep": "引き続き待つ"
   },
   "allowance": {
     "remove": {

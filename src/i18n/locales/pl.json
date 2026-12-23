@@ -1776,7 +1776,25 @@
     "codeLabel": "Kod płatności na {{amount}}",
     "decimal": "Separator dziesiętny",
     "approxSats": "≈ {{amount}} sats",
-    "sats": "{{amount}} sats"
+    "sats": "{{amount}} sats",
+    "cardHint": "Lub zbliż kartę Lightning",
+    "cardNfcOff": "Włącz NFC, aby przyjmować karty Lightning",
+    "cardTap": "Zbliż kartę",
+    "cardPrompt": "Zbliż kartę do górnej części iPhone'a",
+    "cardSending": "Wysyłanie żądania zapłaty do karty…",
+    "cardAccepted": "Karta zaakceptowała. Czekam na jej płatność.",
+    "cardDeclined": "Karta odmówiła. Zapłać kodem.",
+    "cardDeclinedSays": "Karta odmówiła. Jej serwer podaje „{{reason}}”. Zapłać kodem.",
+    "cardBelowMin": "Ta karta płaci od {{amount}}. Zapłać kodem.",
+    "cardAboveMax": "Ta karta płaci do {{amount}}. Zapłać kodem.",
+    "cardNoAnswer": "Brak odpowiedzi serwera karty. Sprawdź połączenie i spróbuj ponownie.",
+    "cardUnknown": "Serwer karty nie potwierdził. Jeśli zapłaci, ten ekran pokaże „Zapłacono”.",
+    "cardCannotPay": "Ta karta nie może tu zapłacić. Zapłać kodem.",
+    "cardNotRead": "Karta nie została odczytana. Spróbuj ponownie.",
+    "cardLeaveTitle": "Karta może jeszcze zapłacić za ten kod",
+    "cardLeaveBody": "Jeśli zapłaci później, płatność dotrze, ale ten ekran nie pokaże „Zapłacono”.",
+    "cardCancelConfirm": "Anuluj kod",
+    "cardLeaveKeep": "Czekaj dalej"
   },
   "allowance": {
     "remove": {
