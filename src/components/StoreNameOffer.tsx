@@ -612,6 +612,9 @@ function Offer({
         }
         return
       }
+      case 'earlier':
+        setView(viewOf(outcome.order))
+        return
       case 'settled':
         switch (outcome.result.kind) {
           case 'delivered': {

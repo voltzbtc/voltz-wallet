@@ -128,7 +128,8 @@ const POLL_REFUSALS: Readonly<Record<string, string>> = {
 }
 
 // What takes the screen over while a store purchase of the year is out of the owner's hands. Each
-// names the host its order is for, which the first-year form may not be showing.
+// names the host its order is for, which the first-year form may not be showing. A refusal and a
+// support case of an earlier purchase the book says nothing of have none, and their host is empty.
 type StoreView =
   // Ask to Buy, a slow payment, or a paid purchase the gateway has not confirmed yet.
   | { kind: 'waiting'; host: string; reference: string; still: boolean }
@@ -1079,7 +1080,8 @@ export function UseMyDomainScreen(): React.JSX.Element {
   // Shows an order as its kept outcome showed it, and answers whether anything took the screen. A
   // delivered year is the truth until the year is due again, and then the price is. `restore` is the
   // open, where the first-year form names no host until one is typed and takes the host back from the
-  // order; a press shows an order of the host the form already names.
+  // order. A press shows an order of the host the form names, or an earlier one the store handed back,
+  // and the form keeps the host typed for once that is closed.
   async function showOrder(order: StoreOrderView, still = false, restore = false): Promise<boolean> {
     const { outcome, reference } = order
     if (restore && renewHost === null && outcome.kind !== 'delivered') {
@@ -1170,6 +1172,9 @@ export function UseMyDomainScreen(): React.JSX.Element {
         }
         return
       }
+      case 'earlier':
+        await showOrder(outcome.order)
+        return
       case 'settled':
         switch (outcome.result.kind) {
           case 'delivered':
@@ -1569,9 +1574,7 @@ export function UseMyDomainScreen(): React.JSX.Element {
 
       {awaiting === null && storeView?.kind === 'refused' && (
         <>
-          <Txt role="label" tone="muted">
-            {storeView.host}
-          </Txt>
+          <HostLabel host={storeView.host} />
           <Txt role="bodyStrong" tone="default">
             {t('store.refusedTitle')}
           </Txt>
@@ -1590,9 +1593,7 @@ export function UseMyDomainScreen(): React.JSX.Element {
 
       {awaiting === null && storeView?.kind === 'support' && (
         <>
-          <Txt role="label" tone="muted">
-            {storeView.host}
-          </Txt>
+          <HostLabel host={storeView.host} />
           <Txt role="body" tone="default">
             {t('store.support')}
           </Txt>
@@ -1950,6 +1951,14 @@ export function UseMyDomainScreen(): React.JSX.Element {
           its line would say the app still finishes it. */}
       <ErrorBox message={awaiting !== null && isFinal(awaiting.line) ? null : error} style={styles.error} />
     </Screen>
+  )
+}
+
+function HostLabel({ host }: { host: string }): React.JSX.Element | null {
+  return host === '' ? null : (
+    <Txt role="label" tone="muted">
+      {host}
+    </Txt>
   )
 }
 

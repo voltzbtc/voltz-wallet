@@ -1006,9 +1006,93 @@ export type StoreBuyOutcome =
   | { kind: 'paidElsewhere'; reference: string }
   // The root's sync settled the order after the gateway handed it out, so the store never opened. It is
   // answered once that settle wrote the book, and the screen shows what the sync settled, as the book
-  // keeps it.
+  // keeps it. A name of an earlier order that the store handed back and the gateway delivered ends here
+  // too, since its credit pays for the name being bought.
   | { kind: 'settledMeanwhile'; reference: string }
+  // The reference is the one the settled purchase carries. A year delivered under an earlier order of
+  // the same host ends here too, being the year this press asked for.
   | { kind: 'settled'; reference: string; result: SettleResult }
+  // The store handed back another purchase in place of this order's, and nothing was paid for this one.
+  // The view is what that purchase shows, with no subject when the book does not say what it was for.
+  | { kind: 'earlier'; order: StoreOrderView }
+
+// An earlier purchase still holds the product, and the next press may find it settled.
+const STILL_FINISHING: StoreBuyOutcome = { kind: 'failed', code: 'alreadyOwned' }
+
+// Settles a purchase the store handed back under another order's reference, and answers what the press
+// shows for it. StoreKit can answer a purchase with a transaction it still holds unfinished, whose
+// token names the order it was bought for (docs/store-bridge.md). `sells` is what the press was buying,
+// and `since` is where the session's conclusions stood when it began.
+//
+// The store never opens a second time in the press, which ends as it does when Google refuses a product
+// still owned. The same purchase can come back again, and a person who has just read what became of an
+// earlier one decides whether to buy.
+async function settleEarlier(
+  purchase: StorePurchase & { reference: string },
+  sells: About,
+  wallet: string,
+  ctx: StoreContext,
+  since: number,
+): Promise<StoreBuyOutcome> {
+  const { reference } = purchase
+  // Handed back although the gateway settled it for good before this press, so the store may repeat it
+  // on every press, and only a person can end that.
+  const again = (concluded.get(reference) ?? Infinity) <= since
+  let result = await settleStorePurchase(purchase, ctx)
+  if (result.kind === 'waiting' && result.why === 'inFlight') {
+    result = (await settling.get(reference)?.catch(() => undefined)) ?? result
+  }
+  if (result.kind === 'delivered' && !again) {
+    // A name's delivery is a credit, which pays for the name of this press as well. A year is the
+    // host's, so it is the one this press asked for only when the gateway delivered it to that host.
+    if (sells.kind === 'name') {
+      return { kind: 'settledMeanwhile', reference }
+    }
+    return samePlace(deliveredYearOf('', result.body).host, sells.place) ? { kind: 'settled', reference, result } : STILL_FINISHING
+  }
+  let outcome: StoreOrderView['outcome'] | null = null
+  if (result.kind === 'refused' && !again) {
+    outcome = { kind: 'refused', refusal: `${result.status} ${result.code}` }
+  } else if (result.kind === 'support') {
+    outcome = { kind: 'support', code: result.code }
+  } else if (result.kind === 'unknownOrder') {
+    outcome = { kind: 'support', code: 'unknown_order' }
+  } else if (result.kind === 'refused' || result.kind === 'delivered') {
+    outcome = { kind: 'support', code: 'handed_back' }
+  }
+  const asked = result.kind === 'waiting' && result.why === 'backoff'
+  // What it was for, only when this wallet opened it, so no other wallet's order is named here.
+  let known: About | undefined
+  await updateBook(b => {
+    known = b.orders[reference] === wallet ? b.about[reference] : undefined
+    if (outcome) {
+      return false
+    }
+    const kept = b.outcomes[reference]
+    if (known && kept?.kind === 'support') {
+      outcome = kept
+      return false
+    }
+    // Asked about already and undecided, for an order the book says nothing of. A slow confirmation and
+    // a case that needs a person read the same here, and only support is a way out of both.
+    if (!known && asked) {
+      outcome = { kind: 'support', code: 'not_confirmed' }
+      return false
+    }
+    if (!known || kept) {
+      return false
+    }
+    // The store holds it as paid, so its own screen shows the wait again after Stop waiting. This
+    // press shows it only for the same place, since Check again follows the order to what it delivers.
+    b.bought[reference] = 'purchased'
+    if (samePlace(known.place, sells.place)) {
+      outcome = { kind: 'waiting' }
+    }
+  }).catch(() => undefined)
+  return outcome
+    ? { kind: 'earlier', order: { reference, subject: known?.subject ?? '', renewal: known?.renewal === true, outcome } }
+    : STILL_FINISHING
+}
 
 // `renewal` marks a year bought from the renewal, whose delivered year the first-year form leaves to
 // the renewal. `wanted` is asked before each step that leaves the device, the order, the store's list,
@@ -1057,17 +1141,17 @@ export async function buyInStore(
   // connected wallet. An order handed back keeps what the book already holds for it, since the gateway
   // keys a year by its host alone and the renewal and the first-year form reach the same order, whose
   // delivered year the screen that opened it still places.
-  await updateBook(b => {
+  const sells: About = {
+    kind,
+    place: kind === 'name' ? deps.domain : order.subject,
+    subject: order.subject,
+    ...(kind === 'tier' ? { renewal } : {}),
+  }
+  const noteOrder = (b: Book): void => {
     b.orders[order.reference] = wallet
-    if (!b.about[order.reference]) {
-      b.about[order.reference] = {
-        kind,
-        place: kind === 'name' ? deps.domain : order.subject,
-        subject: order.subject,
-        ...(kind === 'tier' ? { renewal } : {}),
-      }
-    }
-  }).catch(() => undefined)
+    b.about[order.reference] ??= sells
+  }
+  await updateBook(noteOrder).catch(() => undefined)
   // An order handed back may already have a purchase in the store, paid, pending or never confirmed,
   // and opening the store again for the same reference would charge twice. A list that cannot be
   // read is not an empty one.
@@ -1122,6 +1206,27 @@ export async function buyInStore(
     return { kind: 'failed', code: 'cancelled' }
   }
   const result = await buy(order.productId, { reference: order.storeReference, accountId: order.accountId ?? undefined })
+  // Whose purchase came back is read before anything is noted, since the order is bought, pending or
+  // delivered only by a purchase that carries its reference.
+  if (result.kind === 'purchased' && result.purchase.reference !== order.reference) {
+    const { reference, key } = result.purchase
+    if (reference !== null) {
+      return settleEarlier({ ...result.purchase, reference }, sells, wallet, ctx, since)
+    }
+    // With no reference it is never confirmed, and support finds it by the store's own id. One the store
+    // listed before its sheet opened is an earlier purchase. Any other is kept under this order, for the
+    // screen to show while support places it, with the opener note again in the same write, since a
+    // first one that failed would leave the case out of the book and the store free to open.
+    const outcome: StoreOutcome = { kind: 'support', code: 'no_reference', key }
+    if (open.some(p => p.key === key)) {
+      return { kind: 'earlier', order: { reference: key, subject: '', renewal: false, outcome } }
+    }
+    await updateBook(b => {
+      noteOrder(b)
+      b.outcomes[order.reference] = outcome
+    }).catch(() => undefined)
+    return { kind: 'settled', reference: order.reference, result: { kind: 'noReference' } }
+  }
   if (result.kind === 'pending' || result.kind === 'purchased') {
     // A note that fails to write leaves the store free to open again for this order.
     await updateBook(b => {
@@ -1139,19 +1244,10 @@ export async function buyInStore(
     }
     return { kind: 'failed', code: result.code }
   }
-  const settled = await settleStorePurchase(result.purchase, ctx)
-  // A purchase that came back without the order's reference is never confirmed, so it is kept under
-  // the order by the store's own id, for the screen to show while support places it.
-  if (settled.kind === 'noReference') {
-    const key = result.purchase.key
-    await updateBook(b => remember(b, order.reference, { kind: 'support', code: 'no_reference', key })).catch(
-      () => undefined,
-    )
-  }
-  return { kind: 'settled', reference: order.reference, result: settled }
+  return { kind: 'settled', reference: order.reference, result: await settleStorePurchase(result.purchase, ctx) }
 }
 
-const samePlace = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase()
+export const samePlace = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase()
 
 // An order this wallet opened here and what its screen shows for it, which is the outcome the book
 // kept, or the wait while the store still holds the purchase or may still take money for it.
@@ -1253,8 +1349,9 @@ async function orderViews(kind: StoreKind, place: string | null, ctx: StoreConte
 
 // Leaves the wait for a purchase still out with the store, whatever it last answered. Apple never
 // reports a parent declining or letting an Ask to Buy lapse, and a paid purchase the gateway has not
-// confirmed is still confirmed by the sync. The next Buy opens the store, and a request approved
-// later is a second purchase, which the person chose.
+// confirmed is still confirmed by the sync. The next Buy asks the store, which hands back or refuses
+// the product while it holds a paid purchase of it, and a request approved later is a second purchase,
+// which the person chose.
 export async function dropStoreWait(reference: string): Promise<void> {
   await updateBook(b => {
     delete b.bought[reference]

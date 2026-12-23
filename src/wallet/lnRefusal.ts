@@ -281,7 +281,7 @@ const STORE = new Map<string, string>([
   ['notAllowed', 'store.errorNotAllowed'],
   ['declined', 'store.errorDeclined'],
   ['notVerified', 'store.errorNotVerified'],
-  // Google refuses a product an earlier purchase still holds, which the sync is now confirming.
+  // The store still holds the product for an earlier purchase, which the press or the sync confirms.
   ['alreadyOwned', 'store.errorAlreadyOwned'],
 ])
 
