@@ -86,16 +86,45 @@ function endpoint(gatewayUrl: string, path: string): string {
   return `${gatewayUrl.replace(/\/+$/, '')}${path}`
 }
 
-export async function post(deps: StoreGatewayDeps, path: string, body: Record<string, unknown>): Promise<Reply> {
-  let response: Response
-  let text: string
+// Runs a request for at most `limitMs`, then aborts it and fails as the network does. An answer that
+// comes after the cut is dropped.
+async function within<T>(limitMs: number, run: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const controller = new AbortController()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const cut = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      controller.abort()
+      reject(new Error('no answer in time'))
+    }, limitMs)
+  })
   try {
-    response = await (deps.request ?? fetch)(endpoint(deps.gatewayUrl, path), {
+    return await Promise.race([run(controller.signal), cut])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+// `limitMs` is how long the gateway has to answer. React Native sets no limit of its own, so without
+// one the request lasts as long as the connection does.
+export async function post(
+  deps: StoreGatewayDeps,
+  path: string,
+  body: Record<string, unknown>,
+  limitMs?: number,
+): Promise<Reply> {
+  const ask = async (signal?: AbortSignal): Promise<{ response: Response; text: string }> => {
+    const answered = await (deps.request ?? fetch)(endpoint(deps.gatewayUrl, path), {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
+      ...(signal ? { signal } : {}),
     })
-    text = await response.text()
+    return { response: answered, text: await answered.text() }
+  }
+  let response: Response
+  let text: string
+  try {
+    ;({ response, text } = await (limitMs === undefined ? ask() : within(limitMs, ask)))
   } catch {
     return { kind: 'network' }
   }
@@ -137,11 +166,12 @@ function retriable(reply: Reply): boolean {
 
 // Sends a signed request, signed afresh on every try, retrying in this session what the gateway
 // could not serve and a 401 once, since a clock that drifted past the signature window refuses a
-// signature that a new timestamp makes good.
+// signature that a new timestamp makes good. `limitMs` is for each try.
 export async function sendSigned(
   deps: StoreGatewayDeps,
   path: string,
   build: (timestamp: number) => { message: string; body: Record<string, unknown> },
+  limitMs?: number,
 ): Promise<Reply> {
   const sleep = deps.sleep ?? defaultSleep
   let waits = 0
@@ -152,7 +182,7 @@ export async function sendSigned(
     let reply: Reply
     try {
       const signature = await deps.sign(message)
-      reply = await post(deps, path, { ...body, pubkey: deps.pubkey, signature, timestamp })
+      reply = await post(deps, path, { ...body, pubkey: deps.pubkey, signature, timestamp }, limitMs)
     } catch {
       // A wallet that cannot sign right now has not reached the gateway.
       reply = { kind: 'network' }
@@ -357,6 +387,13 @@ function confirmVerdict(reply: Reply, reference: string): ConfirmVerdict {
   return { kind: 'later', status, code }
 }
 
+// How long the gateway has for each try of a confirmation. A purchase being confirmed keeps its product
+// refused on Google (buyInStore), so a request that never ends would refuse it until the app restarts.
+// It stays above the two calls to Google a delivery makes at the gateway, each good for 10 s, and a
+// slower answer that is cut costs only asking again, since the gateway answers a purchase it already
+// delivered the same way.
+export const CONFIRM_LIMIT_MS = 30_000
+
 // Asks the gateway to deliver a purchase. The reference sent is the one the store handed back inside
 // the purchase, never one remembered by the app, and the Apple JWS never travels: the gateway asks
 // the App Store for the transaction by its id.
@@ -365,13 +402,14 @@ export async function confirmStorePurchase(
   purchase: StorePurchase & { reference: string },
 ): Promise<ConfirmVerdict> {
   const { store, reference, key } = purchase
-  const reply = await sendSigned(deps, '/api/store/confirm', timestamp => ({
+  const build = (timestamp: number) => ({
     message: storeConfirmMessage(deps.domain, deps.pubkey, store, reference, key, timestamp),
     body:
       store === 'apple'
         ? { host: deps.domain, store, reference, transactionId: key }
         : { host: deps.domain, store, reference, purchaseToken: key },
-  }))
+  })
+  const reply = await sendSigned(deps, '/api/store/confirm', build, CONFIRM_LIMIT_MS)
   return confirmVerdict(reply, reference)
 }
 
@@ -805,8 +843,9 @@ async function finishQuietly(purchase: StorePurchase): Promise<void> {
 }
 
 // The same purchase reaches the app up to three times (the purchase itself, the store's update
-// stream and its list of open purchases), and only the first of them in flight is confirmed.
-const inFlight = new Set<string>()
+// stream and its list of open purchases), and only the first of them in flight is confirmed. Each is
+// kept with its product, which the store is not asked to sell on Google meanwhile (buyInStore).
+const inFlight = new Map<string, string>()
 
 // The orders the gateway answered delivered or refused for good, each with its place in the order of
 // those answers, so a purchase in progress can tell an order settled while it was out.
@@ -865,7 +904,7 @@ export async function settleStorePurchase(purchase: StorePurchase, ctx: StoreCon
   if (inFlight.has(key)) {
     return { kind: 'waiting', why: 'inFlight' }
   }
-  inFlight.add(key)
+  inFlight.set(key, purchase.productId)
   const run = settleAndTell({ ...purchase, reference }, ctx, key)
   settling.set(reference, run)
   return run
@@ -1238,7 +1277,7 @@ export async function buyInStore(
   }
   // An earlier order delivered since the press began may already give what is being bought, a year of
   // the host or this wallet's credit for a name of the product. The store no longer holds its purchase
-  // and would sell the same again, so this is asked last, with nothing awaited between it and the
+  // and would sell the same again, so this is asked at the end, with nothing awaited between it and the
   // store. The latest carries the year's end date as it now stands. A host whose year went to another
   // wallet is neither this one's to buy nor to be told about, so the press names nothing and the next
   // one asks the gateway again.
@@ -1258,6 +1297,13 @@ export async function buyInStore(
       return STILL_FINISHING
     }
     return kind === 'name' ? { kind: 'settledMeanwhile', reference } : { kind: 'settled', reference, result }
+  }
+  // The gateway consumes a Play purchase before it answers, so one still being confirmed can be off
+  // Google's list, its product for sale again, with nothing heard of it here. Whichever wallet or host
+  // it is for, the press ends as it does while Google holds the product. Apple keeps a purchase until
+  // the phone finishes it, and hands it back in place of a sale.
+  if (currentStore() === 'google' && [...inFlight.values()].includes(order.productId)) {
+    return STILL_FINISHING
   }
   if (!wanted()) {
     return { kind: 'failed', code: 'cancelled' }

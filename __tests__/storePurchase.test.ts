@@ -1832,3 +1832,191 @@ test.each([
   })
   expect(double.control.state.calls.buy).toHaveLength(1)
 })
+
+// The gateway delivers a Play purchase, consumes it and only then answers, so the list Google keeps can
+// be empty, and its sheet open again, while the phone has not heard (docs/store-bridge.md).
+describe('a Google purchase whose answer has not come', () => {
+  const HERE = 'pay.bakery.com'
+  type Kind = 'name' | 'tier'
+  const PRODUCT = { tier: 'domain_year', name: 'name_standard' }
+  const LINE = { kind: 'failed', code: 'alreadyOwned' }
+
+  const orderOf = (kind: Kind, reference: string, place = HERE) =>
+    json(200, {
+      reference,
+      productId: PRODUCT[kind],
+      state: 'held',
+      kind,
+      subject: kind === 'tier' ? place : 'alice',
+      appAccountToken: reference,
+      obfuscatedProfileId: reference,
+      obfuscatedAccountId: HMAC,
+    })
+  const deliveredOf = (kind: Kind, reference: string, place = HERE) =>
+    kind === 'name'
+      ? deliveredFor(reference)
+      : json(200, { state: 'delivered', reference, kind: 'tier', host: place, days: 365, expiresAt: 1_900_000_000, frozen: false })
+
+  const sheets = () => double.control.state.calls.buy.length
+  const sent = () => confirms().map(c => [c.body.reference, c.body.purchaseToken ?? c.body.transactionId])
+
+  // Google lists a purchase and refuses its product until it is consumed. Consumption empties the list
+  // and makes the product buyable, and nothing else does.
+  function googleSells(): void {
+    let sold = 0
+    double.control.scriptBuy((productId, reference) => {
+      if (double.control.state.open.some(p => p.productIds.includes(productId))) {
+        return { status: 'failed', code: '7', subCode: null, message: null, purchase: null }
+      }
+      sold += 1
+      const purchase = googlePurchase({ productIds: [productId], key: `token-${sold}`, reference })
+      double.control.state.open.push(purchase)
+      setImmediate(() => double.control.emit(double.update([purchase], '0')))
+      return launched
+    })
+  }
+  const consumed = (): void => {
+    double.control.state.open = []
+  }
+
+  const buyOf = (kind: Kind, place = HERE, ctx = context()) => sp.buyInStore(kind, kind === 'tier' ? place : 'alice', ctx, kind === 'tier')
+
+  // The sync asking about a purchase the store lists, its answer held until the call this returns. The
+  // gateway has delivered it by then, and Google holds nothing of what it consumed.
+  async function asking(kind: Kind, answer: { status: number; text: string }, ctx = context()): Promise<() => Promise<unknown>> {
+    let land!: () => void
+    answers['/api/store/confirm'] = [new Promise(resolve => (land = () => resolve(answer)))]
+    const syncing = sp.syncStorePurchases(ctx)
+    await flush()
+    expect(sent()).toHaveLength(1)
+    if (require('react-native').Platform.OS === 'android') {
+      consumed()
+    }
+    return () => {
+      land()
+      return syncing
+    }
+  }
+
+  test.each<Kind>(['tier', 'name'])('a %s being confirmed opens no sheet, and its answer is heard', async kind => {
+    await boot('android')
+    googleSells()
+    double.control.state.open = [googlePurchase({ productIds: [PRODUCT[kind]] })]
+    const land = await asking(kind, deliveredOf(kind, REF))
+    const heard: Array<[string, string]> = []
+    const off = sp.onStoreSettled((reference, result) => heard.push([reference, result.kind]))
+    answers['/api/store/order'] = [orderOf(kind, REF_B)]
+    expect(await buyOf(kind)).toEqual(LINE)
+    expect(sheets()).toBe(0)
+    expect(sent()).toEqual([[REF, 'token-1']])
+    await land()
+    off()
+    expect(heard).toEqual([[REF, 'delivered']])
+    expect(sheets()).toBe(0)
+  })
+
+  // Google sells one of a product at a time to an account, whoever in the app it is for.
+  test.each([
+    ['another host', 'pay.other.com', 'w_a'],
+    ['another wallet', HERE, 'w_b'],
+  ])('a year being confirmed for %s opens no sheet for its product either', async (_label, place, buyer) => {
+    await boot('android')
+    googleSells()
+    spark.connected = buyer
+    double.control.state.open = [googlePurchase({ productIds: [PRODUCT.tier] })]
+    const land = await asking('tier', deliveredOf('tier', REF, place))
+    spark.connected = 'w_a'
+    answers['/api/store/order'] = [orderOf('tier', REF_B)]
+    expect(await buyOf('tier')).toEqual(LINE)
+    expect(sheets()).toBe(0)
+    await land()
+  })
+
+  test('a purchase of another product being confirmed leaves the press to the store', async () => {
+    await boot('android')
+    googleSells()
+    double.control.state.open = [googlePurchase({ productIds: [PRODUCT.name], key: 'token-0' })]
+    const land = await asking('name', deliveredOf('name', REF))
+    answers['/api/store/order'] = [orderOf('tier', REF_B)]
+    answers['/api/store/confirm']!.push(deliveredOf('tier', REF_B))
+    expect(await buyOf('tier')).toMatchObject({ kind: 'settled', reference: REF_B, result: { kind: 'delivered' } })
+    expect(sheets()).toBe(1)
+    await land()
+  })
+
+  // Apple keeps a purchase until the phone finishes it and hands it back in place of a sale.
+  test('on Apple the sheet opens while a purchase is being confirmed, and hands it back', async () => {
+    await boot('ios')
+    const held = applePurchase({ productIds: [PRODUCT.tier] })
+    double.control.state.open = [held]
+    double.control.scriptBuy(() => bought(held))
+    const land = await asking('tier', deliveredOf('tier', REF))
+    answers['/api/store/order'] = [orderOf('tier', REF_B)]
+    const press = buyOf('tier')
+    await flush()
+    expect(sheets()).toBe(1)
+    await land()
+    expect(await press).toMatchObject({ kind: 'settled', reference: REF, result: { kind: 'delivered' } })
+    expect(sent()).toEqual([[REF, 'tx-1']])
+  })
+
+  describe('with a gateway that never answers', () => {
+    afterEach(() => {
+      jest.useRealTimers()
+    })
+
+    test('each try is cut at its limit, and the product sells again once the gateway answers', async () => {
+      await boot('android')
+      googleSells()
+      jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick'] })
+      double.control.state.open = [googlePurchase({ productIds: [PRODUCT.tier] })]
+      const silent = new Promise<never>(() => undefined)
+      answers['/api/store/confirm'] = [silent, silent, silent, silent]
+      const signals: Array<[string, AbortSignal | undefined]> = []
+      const ctx = context()
+      const gateway = ctx.gateway
+      ctx.gateway = async () => {
+        const deps = await gateway()
+        return {
+          ...deps,
+          request: (async (url: string, init: RequestInit) => {
+            signals.push([new URL(url).pathname, init.signal ?? undefined])
+            return deps.request!(url, init)
+          }) as typeof fetch,
+        }
+      }
+      let results: unknown
+      const syncing = sp.syncStorePurchases(ctx).then(r => (results = r))
+      await flush()
+      answers['/api/store/order'] = [orderOf('tier', REF_B), orderOf('tier', REF_B)]
+      expect(await buyOf('tier', HERE, ctx)).toEqual(LINE)
+      for (let tried = 1; tried <= 4; tried += 1) {
+        expect(sent()).toHaveLength(tried)
+        await jest.advanceTimersByTimeAsync(sp.CONFIRM_LIMIT_MS - 1)
+        await flush()
+        expect(sent()).toHaveLength(tried)
+        expect(results).toBeUndefined()
+        await jest.advanceTimersByTimeAsync(1)
+        await flush()
+      }
+      await syncing
+      expect(results).toEqual([{ kind: 'retry' }])
+      expect(jest.getTimerCount()).toBe(0)
+      // The order has a person looking at a busy button, and keeps the limit of the connection.
+      expect(signals.map(([path, signal]) => [path, signal?.aborted])).toEqual([
+        ['/api/store/confirm', true],
+        ['/api/store/order', undefined],
+        ['/api/store/confirm', true],
+        ['/api/store/confirm', true],
+        ['/api/store/confirm', true],
+      ])
+      expect(sheets()).toBe(0)
+
+      answers['/api/store/confirm'] = [deliveredOf('tier', REF), deliveredOf('tier', REF_B)]
+      await sp.syncStorePurchases(ctx)
+      consumed()
+      expect(await buyOf('tier', HERE, ctx)).toMatchObject({ kind: 'settled', reference: REF_B, result: { kind: 'delivered' } })
+      expect(sheets()).toBe(1)
+    })
+  })
+})

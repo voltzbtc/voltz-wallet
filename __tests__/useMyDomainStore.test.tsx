@@ -2236,3 +2236,96 @@ describe('a sats wait whose proof another reader gave up', () => {
     expect(confirmDomain).toHaveBeenCalledTimes(1)
   })
 })
+
+// The gateway delivers a Play purchase, consumes it and only then answers, so Google can sell the year
+// again while this screen has not heard of the first one.
+describe('a year paid on Google whose answer has not come', () => {
+  const os = Platform.OS
+  const UNTIL = Math.floor(Date.now() / 1000) + 365 * 86_400
+  const renewed = (until: number): string =>
+    fill(en.useDomain.renewDone!, { domain: HOST, date: formatDate(until, deviceDateTimePrefs()) })
+  const sheets = (): number => double.control.state.calls.buy.length
+  const confirmed = (): string[] => calls.filter(c => c.startsWith('/api/store/confirm')).map(c => c.split(' ')[1]!)
+  let turn = 0
+  let first = ''
+  let second = ''
+
+  beforeEach(() => {
+    turn += 1
+    first = `3c2b1a09-2f3d-4e5f-8a9b-${String(turn).padStart(12, '0')}`
+    second = `4d3c2b1a-9dc0-11d1-b245-${String(turn).padStart(12, '0')}`
+    Object.defineProperty(Platform, 'OS', { value: 'android', configurable: true })
+    // Google lists a purchase and refuses its product until it is consumed. Consumption empties the
+    // list and makes the product buyable, and nothing else does.
+    double.control.scriptBuy((productId, reference) => {
+      if (double.control.state.open.length > 0) {
+        return { status: 'failed', code: '7', subCode: null, message: null, purchase: null }
+      }
+      const purchase: NativePurchase = {
+        productIds: [productId],
+        key: `token-${reference}`,
+        reference,
+        state: '1',
+        purchasedAt: 1,
+        verified: true,
+        revoked: false,
+      }
+      double.control.state.open.push(purchase)
+      setImmediate(() => double.control.emit(double.update([purchase], '0')))
+      return { status: 'launched', code: null, subCode: null, message: null, purchase: null }
+    })
+  })
+  afterEach(() => {
+    Object.defineProperty(Platform, 'OS', { value: os, configurable: true })
+  })
+
+  const orderFor = (reference: string): Reply => ({
+    status: 200,
+    body: {
+      reference,
+      productId: 'domain_year',
+      state: 'held',
+      kind: 'tier',
+      subject: HOST,
+      obfuscatedProfileId: reference,
+      obfuscatedAccountId: 'c'.repeat(64),
+    },
+  })
+  const yearFor = (reference: string, expiresAt: number): Reply => ({
+    status: 200,
+    body: { state: 'delivered', reference, kind: 'tier', host: HOST, days: 365, expiresAt, frozen: false },
+  })
+  const consumed = (): void => {
+    double.control.state.open = []
+  }
+
+  test('shows once the answer lands, and a Pay before that opens no sheet', async () => {
+    const tree = await render()
+    let land!: () => void
+    answers['/api/store/confirm'] = [new Promise<Reply>(resolve => (land = () => resolve(yearFor(first, UNTIL))))]
+    double.control.state.open = [
+      { productIds: ['domain_year'], key: 'token-1', reference: first, state: '1', purchasedAt: 1, verified: true, revoked: false },
+    ]
+    let syncing!: Promise<unknown>
+    await ReactTestRenderer.act(async () => {
+      syncing = syncStorePurchases(liveStoreContext())
+    })
+    await settle()
+    consumed()
+    answers['/api/store/order'] = [orderFor(second)]
+    await press(tree, en.useDomain.pay!)
+    expect(texts(tree)).toContain(en.store.errorAlreadyOwned)
+    expect(button(tree, en.useDomain.pay!)).toBeDefined()
+    expect(sheets()).toBe(0)
+    await ReactTestRenderer.act(async () => {
+      land()
+      await syncing
+    })
+    await settle()
+    expect(texts(tree)).toContain(renewed(UNTIL))
+    expect(texts(tree)).not.toContain(en.store.errorAlreadyOwned)
+    expect(button(tree, en.useDomain.pay!)).toBeUndefined()
+    expect(confirmed()).toEqual([first])
+    expect(sheets()).toBe(0)
+  })
+})
