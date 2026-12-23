@@ -22,7 +22,7 @@ import {
   removeWallet,
   isWalletSeedAbsent,
 } from '../src/wallet/wallet'
-import { saveDollarMode } from '../src/wallet/settings'
+import { loadReceiptPrefs, saveDollarMode, saveReceiptPrefs } from '../src/wallet/settings'
 import { keepConversionNote } from '../src/wallet/conversionNotes'
 import { readNote, setNote } from '../src/wallet/paymentNotes'
 import { notePendingSend, readPendingSends } from '../src/wallet/pendingSends'
@@ -743,6 +743,18 @@ describe('removeWallet', () => {
     expect(removeWalletEntry).toHaveBeenCalledWith('w_gone')
   })
 
+  // The first wallet's id is taken again by the next one, which would print this shop's name and open the
+  // phone's screens at its counter.
+  test("drops the removed wallet's receipt settings and keeps every other wallet's", async () => {
+    await saveReceiptPrefs('w_gone', { shopName: 'Mercearia 21', phoneScreens: true })
+    await saveReceiptPrefs('w_kept', { shopName: 'Padaria', phoneScreens: true })
+
+    await removeWallet('w_gone', 'fp')
+
+    expect(await loadReceiptPrefs('w_gone')).toEqual({ shopName: null, phoneScreens: false })
+    expect(await loadReceiptPrefs('w_kept')).toEqual({ shopName: 'Padaria', phoneScreens: true })
+  })
+
   test("drops when the removed wallet last asked about purchases and keeps every other wallet's", async () => {
     await removeWallet('w_gone', 'fp')
 
@@ -751,8 +763,10 @@ describe('removeWallet', () => {
 
   test.each([
     ['dollar mode', SETTINGS],
+    ['receipt settings', SETTINGS],
     ['purchase ask', ASKED],
   ])('a %s that cannot be written is logged, and the removal and the other step go on', async (what, path) => {
+    await saveReceiptPrefs('w_gone', { phoneScreens: true })
     const realWrite = RNFS.writeFile.bind(RNFS)
     // The settings file is written whole to its temporary copy first, so that is the write a full
     // disk refuses.

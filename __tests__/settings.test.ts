@@ -25,6 +25,11 @@ import {
   saveDismissedUpdate,
   loadHeroUnit,
   saveHeroUnit,
+  loadReceiptPrefs,
+  saveReceiptPrefs,
+  forgetReceiptPrefs,
+  NO_RECEIPT_PREFS,
+  SHOP_NAME_MAX,
 } from '../src/wallet/settings'
 
 const FILE = `${RNFS.DocumentDirectoryPath}/settings.json`
@@ -186,6 +191,84 @@ test('the invitation value is kept per wallet and forgotten with the wallet', as
   expect(await loadDollarInviteSeen('w2')).toBe(5)
 })
 
+describe('the receipts of charge mode', () => {
+  test('start with no shop name and the phone screens shut to the counter (I7)', async () => {
+    expect(await loadReceiptPrefs('w1')).toEqual({ shopName: null, phoneScreens: false })
+    expect(NO_RECEIPT_PREFS).toEqual({ shopName: null, phoneScreens: false })
+  })
+
+  test('are kept per wallet, so one shop never prints another one’s name', async () => {
+    await saveReceiptPrefs('w1', { shopName: 'Mercearia 21', phoneScreens: true })
+    await saveReceiptPrefs('w2', { shopName: 'Padaria' })
+
+    expect(await loadReceiptPrefs('w1')).toEqual({ shopName: 'Mercearia 21', phoneScreens: true })
+    expect(await loadReceiptPrefs('w2')).toEqual({ shopName: 'Padaria', phoneScreens: false })
+    expect(await loadReceiptPrefs('w3')).toEqual(NO_RECEIPT_PREFS)
+  })
+
+  test('a change of one leaves the other, saved at once or in turn', async () => {
+    await Promise.all([
+      saveReceiptPrefs('w1', { shopName: 'Mercearia 21' }),
+      saveReceiptPrefs('w1', { phoneScreens: true }),
+    ])
+    expect(await loadReceiptPrefs('w1')).toEqual({ shopName: 'Mercearia 21', phoneScreens: true })
+
+    await saveReceiptPrefs('w1', { phoneScreens: false })
+    expect(await loadReceiptPrefs('w1')).toEqual({ shopName: 'Mercearia 21', phoneScreens: false })
+    await saveReceiptPrefs('w1', { shopName: null })
+    expect(await loadReceiptPrefs('w1')).toEqual(NO_RECEIPT_PREFS)
+  })
+
+  test('hold a name as one line of at most SHOP_NAME_MAX characters, and a blank one as none', async () => {
+    await saveReceiptPrefs('w1', { shopName: '  Mercearia\n 21\t' })
+    expect((await loadReceiptPrefs('w1')).shopName).toBe('Mercearia 21')
+
+    await saveReceiptPrefs('w1', { shopName: '\u{1F34E}'.repeat(SHOP_NAME_MAX + 5) })
+    expect((await loadReceiptPrefs('w1')).shopName).toBe('\u{1F34E}'.repeat(SHOP_NAME_MAX))
+
+    await saveReceiptPrefs('w1', { shopName: ' \n ' })
+    expect((await loadReceiptPrefs('w1')).shopName).toBeNull()
+  })
+
+  test.each([['yes'], [1], [null], [{}]])('a stored %p never opens the phone screens (I7)', async phoneScreens => {
+    await RNFS.writeFile(FILE, JSON.stringify({ receiptPrefs: { w1: { shopName: 21, phoneScreens } } }), 'utf8')
+
+    expect(await loadReceiptPrefs('w1')).toEqual(NO_RECEIPT_PREFS)
+  })
+
+  test('a read the platform refuses keeps the phone screens shut (I7)', async () => {
+    await saveReceiptPrefs('w1', { shopName: 'Mercearia 21', phoneScreens: true })
+    const refused = jest.spyOn(RNFS, 'readFile').mockRejectedValue(new Error('refused'))
+    try {
+      expect(await loadReceiptPrefs('w1')).toEqual(NO_RECEIPT_PREFS)
+    } finally {
+      refused.mockRestore()
+    }
+    expect((await loadReceiptPrefs('w1')).phoneScreens).toBe(true)
+  })
+
+  test('a switch that cannot be written rejects and leaves what was set', async () => {
+    await saveReceiptPrefs('w1', { phoneScreens: true })
+    const full = jest.spyOn(RNFS, 'writeFile').mockRejectedValue(new Error('disk full'))
+    try {
+      await expect(saveReceiptPrefs('w1', { phoneScreens: false })).rejects.toThrow('disk full')
+    } finally {
+      full.mockRestore()
+    }
+    expect((await loadReceiptPrefs('w1')).phoneScreens).toBe(true)
+  })
+
+  test('go with the wallet, and every other wallet keeps its own', async () => {
+    await saveReceiptPrefs('w1', { shopName: 'Mercearia 21', phoneScreens: true })
+    await saveReceiptPrefs('w2', { shopName: 'Padaria', phoneScreens: true })
+
+    await forgetReceiptPrefs('w1')
+
+    expect(await loadReceiptPrefs('w1')).toEqual(NO_RECEIPT_PREFS)
+    expect(await loadReceiptPrefs('w2')).toEqual({ shopName: 'Padaria', phoneScreens: true })
+  })
+})
+
 describe('dismissed update', () => {
   test('nothing dismissed reads as nothing', async () => {
     expect(await loadDismissedUpdate()).toBeNull()
@@ -256,6 +339,7 @@ describe('the file on disk', () => {
 
   test('forgetting a wallet with no entry writes no file', async () => {
     await forgetDollarInviteSeen('w1')
+    await forgetReceiptPrefs('w1')
 
     expect(await RNFS.exists(FILE)).toBe(false)
   })

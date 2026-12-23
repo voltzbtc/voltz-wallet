@@ -34,7 +34,7 @@ import { forgetConversionNotes } from './conversionNotes'
 import { forgetAllPaymentNotes, forgetPaymentNotes, forgetUnlistedPaymentNotes } from './paymentNotes'
 import { forgetAllContactRecords, forgetContactRecords } from './contactRecords'
 import { forgetLnAddress } from './lnAddressMemory'
-import { forgetDollarInviteSeen, forgetDollarMode } from './settings'
+import { forgetDollarInviteSeen, forgetDollarMode, forgetReceiptPrefs } from './settings'
 import { clearDomainFor } from './lnurlDomainPref'
 import { forgetDomainAsk, forgetDomainCache } from './domainTier'
 import { clearUnconfirmed, countUnconfirmed, markUnconfirmed } from './backupMark'
@@ -538,6 +538,9 @@ export async function removeWallet(id: string, fingerprint: string): Promise<voi
   })
   await forgetDollarInviteSeen(id).catch((err: unknown) => {
     console.warn(`dollar invitation not cleared on removal: ${(err as Error)?.message ?? String(err)}`)
+  })
+  await forgetReceiptPrefs(id).catch((err: unknown) => {
+    console.warn(`receipt settings not cleared on removal: ${(err as Error)?.message ?? String(err)}`)
   })
   await forgetPurchaseAsk(id).catch((err: unknown) => {
     console.warn(`purchase ask not cleared on removal: ${(err as Error)?.message ?? String(err)}`)
