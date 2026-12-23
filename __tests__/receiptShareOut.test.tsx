@@ -306,6 +306,18 @@ describe('the room the preview takes', () => {
       expect(drawn()).toBeGreaterThan(size.height * 0.2)
     })
 
+    // Android's Arabic face stands taller than its Latin one, which takes a button of one line past its least
+    // height, and the title with it.
+    test('a script that draws its buttons and its title taller leaves the four whole', async () => {
+      await openOn(size, insets)
+      const [tallTitle, taller] = [29, 4 * 56 + 3 * space.lg]
+      expect(taller).toBeGreaterThan(FOUR)
+      await lays(title(), tallTitle)
+      await lays(host('receipt-actions'), taller)
+      expect(tallTitle + space.lg + drawn() + space.lg + taller).toBeLessThanOrEqual(roomOn(size.height, insets.bottom))
+      expect(drawn()).toBeGreaterThan(size.height * 0.2)
+    })
+
     // The longest answer, the German one, takes three lines on each of them.
     test('the longest answer over them leaves them whole too', async () => {
       await openOn(size, insets)
