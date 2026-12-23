@@ -1,7 +1,7 @@
 import { AppState, Platform } from 'react-native'
 import RNFS from 'react-native-fs'
 import NativeVoltzReceipt from '../../specs/NativeVoltzReceipt'
-import { openShareFolder, RECEIPT_PREFIX, writeCardImage } from './addressCard'
+import { openShareFolder, withPrintImage } from './addressCard'
 import { answerWithin } from './answerWithin'
 import type { LockState } from './merchant'
 import { asOwnActivity } from './relock'
@@ -136,13 +136,14 @@ export async function printReceipt(png: string, name: string): Promise<PrintAnsw
     return 'failed'
   }
   const native = NativeVoltzReceipt
-  const file = await writeCardImage(png, RECEIPT_PREFIX)
-  try {
-    const word = await overPrintScreen(() => native.print(file, name, RECEIPT_WIDTH_MM))
-    return PRINT_ANSWERS.find(answer => answer === word) ?? 'unsent'
-  } catch {
-    return 'failed'
-  }
+  return withPrintImage(png, async file => {
+    try {
+      const word = await overPrintScreen(() => native.print(file, name, RECEIPT_WIDTH_MM))
+      return PRINT_ANSWERS.find(answer => answer === word) ?? 'unsent'
+    } catch {
+      return 'failed'
+    }
+  })
 }
 
 // Whether a printer can be picked ahead for the counter to print on with no print screen. Android has no
@@ -178,12 +179,12 @@ export async function printReceiptTo(png: string, name: string, url: string): Pr
   } catch {
     return 'unavailable'
   }
-  // Written once the printer is there, since a share started during the wait removes earlier files.
-  const file = await writeCardImage(png, RECEIPT_PREFIX)
-  try {
-    const word = await native.printTo(file, name, RECEIPT_WIDTH_MM, url)
-    return word === 'unavailable' ? word : (PRINT_ANSWERS.find(answer => answer === word) ?? 'unsent')
-  } catch {
-    return 'failed'
-  }
+  return withPrintImage(png, async file => {
+    try {
+      const word = await native.printTo(file, name, RECEIPT_WIDTH_MM, url)
+      return word === 'unavailable' ? word : (PRINT_ANSWERS.find(answer => answer === word) ?? 'unsent')
+    } catch {
+      return 'failed'
+    }
+  })
 }

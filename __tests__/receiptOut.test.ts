@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { AppState, Platform, Share } from 'react-native'
 import RNFS from 'react-native-fs'
-import { CARD_DIR, RECEIPT_PREFIX, shareCardImage, sharePdfFile, writeCardImage } from '../src/wallet/addressCard'
+import { CARD_DIR, RECEIPT_PREFIX, shareCardImage, sharePdfFile } from '../src/wallet/addressCard'
 import { counterOffers } from '../src/wallet/merchant'
 import {
   canPickPrinter,
@@ -182,15 +182,6 @@ describe('the print screen', () => {
     expect(printer.jobs()).toEqual([{ name: PDF, widthMm: RECEIPT_WIDTH_MM, image: PNG }])
   })
 
-  test('prints from a file in the share folder, which the next share removes', async () => {
-    Platform.OS = 'android'
-    await printReceipt(PNG, PDF)
-    const [file] = await RNFS.readDir(CARD_DIR)
-    expect(file.name.startsWith(RECEIPT_PREFIX)).toBe(true)
-    await shareCardImage(PNG, 'text', 'title')
-    expect(await RNFS.exists(file.path)).toBe(false)
-  })
-
   test.each([...PRINT_ANSWERS])('hands over %s as the platform says it', async word => {
     printer.answers(word)
     expect(await printReceipt(PNG, PDF)).toBe(word)
@@ -347,14 +338,15 @@ describe('a print on the printer picked', () => {
     expect(printer.jobs()).toEqual([])
   })
 
-  test('is written once the printer is there, so a share in between does not take its file', async () => {
+  test('writes nothing for a printer that has not answered yet', async () => {
+    const write = jest.spyOn(RNFS, 'writeFile')
     const answer = picked.holdsReach()
     const printed = print()
     await flush()
-    await writeCardImage(PNG, RECEIPT_PREFIX)
+    expect(write).not.toHaveBeenCalled()
     answer(true)
     expect(await printed).toBe('completed')
-    expect(printer.jobs()).toHaveLength(1)
+    expect(write).toHaveBeenCalledTimes(1)
   })
 
   test.each([...PRINT_ANSWERS, 'unavailable'])('hands over %s as the platform says it', async word => {
@@ -374,6 +366,87 @@ describe('a print on the printer picked', () => {
     await expect(print()).rejects.toThrow('ENOSPC')
     expect(printer.jobs().map(job => job.url)).toEqual([COUNTER.url])
   })
+})
+
+describe.each<[string, () => Promise<string>]>([
+  ['the print screen', () => printReceipt(PNG, PDF)],
+  ['the printer picked', () => printReceiptTo(PNG, PDF, COUNTER.url)],
+])('the file of a print on %s', (_, print) => {
+  // What is in the share folder. Nothing, before the first share or print makes it.
+  const kept = async (): Promise<string[]> =>
+    (await RNFS.readDir(CARD_DIR).catch(() => [])).map(entry => entry.path)
+
+  test('takes nothing from a share whose sheet is still open', async () => {
+    Platform.OS = 'ios'
+    const share = jest.spyOn(Share, 'share').mockReturnValue(new Promise(() => undefined))
+    shareCardImage(PNG, 'text', 'title').catch(() => undefined)
+    await flush()
+    const image = (share.mock.calls[0][0] as { url: string }).url.replace('file://', '')
+    expect(await print()).toBe('completed')
+    expect(await kept()).toEqual([image])
+  })
+
+  test('takes nothing from a PDF an app may still be reading', async () => {
+    const file = await writeReceiptPdf(PNG, PDF)
+    expect(await print()).toBe('completed')
+    expect(await RNFS.exists(file)).toBe(true)
+  })
+
+  test('is still there when a share starts between its writing and the print', async () => {
+    Platform.OS = 'android'
+    const write = RNFS.writeFile
+    jest.spyOn(RNFS, 'writeFile').mockImplementationOnce(async (path, content, encoding) => {
+      await write(path, content, encoding as string)
+      await shareCardImage('AAAA', 'text', 'title')
+    })
+    expect(await print()).toBe('completed')
+    expect(printer.jobs()[0].image).toBe(PNG)
+    expect(await kept()).toEqual(shareSheet.shared().map(entry => entry.path))
+  })
+
+  test('stays until the print is answered for, whatever share comes meanwhile, and goes then', async () => {
+    Platform.OS = 'android'
+    const ends = printer.holds()
+    const printed = print()
+    await flush()
+    const [file] = await kept()
+    expect(file.startsWith(`${CARD_DIR}/${RECEIPT_PREFIX}`)).toBe(true)
+    await shareCardImage('AAAA', 'text', 'title')
+    await writeReceiptPdf('AAAA', PDF)
+    expect(await kept()).toContain(file)
+    ends('noAnswer')
+    await printed
+    expect(await kept()).not.toContain(file)
+  })
+
+  test.each<[string, () => void]>([
+    ['that went out', () => printer.answers('completed')],
+    ['that did not start', () => printer.fails()],
+  ])('leaves nothing behind after a print %s', async (__, arrange) => {
+    arrange()
+    await print()
+    expect(await kept()).toEqual([])
+  })
+
+  test('that was cut short is not left behind, and the caller hears of it', async () => {
+    Platform.OS = 'android'
+    const write = RNFS.writeFile
+    jest.spyOn(RNFS, 'writeFile').mockImplementationOnce(async (path, _content, encoding) => {
+      await write(path, 'cut short', encoding as string)
+      throw new Error('ENOSPC')
+    })
+    await expect(print()).rejects.toThrow('ENOSPC')
+    expect(await kept()).toEqual([])
+  })
+})
+
+// As a process leaves it by ending before its print did.
+test('a print’s file left behind goes with the next share', async () => {
+  Platform.OS = 'android'
+  await RNFS.mkdir(CARD_DIR)
+  await RNFS.writeFile(`${CARD_DIR}/${RECEIPT_PREFIX}1766491200000-1.png`, PNG, 'base64')
+  await shareCardImage(PNG, 'text', 'title')
+  expect((await RNFS.readDir(CARD_DIR)).map(entry => entry.path)).toEqual(shareSheet.shared().map(entry => entry.path))
 })
 
 test('receiptOut.ts is the one reader of the receipt module', () => {

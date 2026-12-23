@@ -197,6 +197,12 @@ The page is the receipt at 58 mm wide, at the top of the printable area and cent
 the paper is and never larger. A 58 mm head prints 48 mm of its paper, so the drawing's 384 units land on
 its 384 dots.
 
+The PNG stands in `Caches/share` only while the print has no answer (`withPrintImage` in `addressCard.ts`).
+A print is no share and takes nothing from that folder, since a share sheet may still be open or the app it
+sent to may still be reading, and a share started meanwhile leaves the print its file. Both platforms read
+the whole image as the print starts, so the print removes the file once it is answered for, and `blocked` and
+`noAnswer` still have their page. One left by a process that ended first goes with the next share.
+
 What the answer means (`PrintAnswer`):
 
 - `completed`, a printer's service says it is done. It is no proof that paper came out, so the app may say
@@ -263,8 +269,7 @@ without its print screen, so there `canPickPrinter` is false and none is offered
 system for the printer at that URL and prints on it once it answers. A printer that cannot be reached, or
 that is still not heard from after 35 seconds, is `unavailable` with nothing sent, and an answer that comes
 later prints nothing. Neither that nor a print that fails opens the print screen, which would show the
-owner's things to whoever holds the phone. The file is written after the printer answered, since a share
-started meanwhile removes earlier ones.
+owner's things to whoever holds the phone. No file is written before the printer answered.
 
 iOS answers for a printer it has printed on before without asking it, so with that printer off the app does
 not say it is unavailable. The job goes to the phone's queue, the app says it was sent to the printer, and

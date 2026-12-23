@@ -32,6 +32,9 @@ const SHARE_FOLDER = /^\d+-\d+$/
 
 let cardCount = 0
 
+// The files of the prints that have no answer yet, which no share removes (withPrintImage).
+const printing = new Set<string>()
+
 // A name no earlier share used, in this run or a previous one.
 export function newCardFile(prefix: string = CARD_PREFIX): string {
   cardCount += 1
@@ -45,8 +48,9 @@ export function newShareFolder(): string {
 }
 
 // Removes everything an earlier share left, images of either kind and the folders of shared files,
-// the newest included, so a grant an app still holds never reaches a later share. A failure leaves
-// them for the next share, since an old file is only a file in the cache.
+// the newest included, so a grant an app still holds never reaches a later share. It leaves the file of
+// a print under way, and takes one that a process left behind by ending before its print did. A failure
+// leaves them for the next share, since an old file is only a file in the cache.
 async function pruneCards(): Promise<void> {
   try {
     const files = await RNFS.readDir(CARD_DIR)
@@ -55,6 +59,7 @@ async function pruneCards(): Promise<void> {
         .filter(
           file => SHARE_PREFIXES.some(prefix => file.name.startsWith(prefix)) || SHARE_FOLDER.test(file.name),
         )
+        .filter(file => !printing.has(`${CARD_DIR}/${file.name}`))
         .map(file => RNFS.unlink(file.path).catch(() => undefined)),
     )
   } catch {
@@ -141,12 +146,29 @@ async function shareUntilBack(content: ShareContent, options?: ShareOptions): Pr
 
 // Removes what the earlier shares left and writes the PNG under a name none of them used, which it
 // answers with.
-export async function writeCardImage(png: string, prefix: string = CARD_PREFIX): Promise<string> {
+async function writeCardImage(png: string, prefix: string): Promise<string> {
   await RNFS.mkdir(CARD_DIR)
   await pruneCards()
   const file = newCardFile(prefix)
   await RNFS.writeFile(file, png, 'base64')
   return file
+}
+
+// Writes the PNG of a receipt for `print`, answers what it answers, and removes the file after it. A print
+// is no share. It takes nothing away, since a share may still be open or its file still being read by the
+// app it went to, and a share started meanwhile leaves the print its file. Rejects when the file cannot be
+// written, with `print` never called, or when `print` rejects.
+export async function withPrintImage<T>(png: string, print: (file: string) => Promise<T>): Promise<T> {
+  await RNFS.mkdir(CARD_DIR)
+  const file = newCardFile(RECEIPT_PREFIX)
+  printing.add(file)
+  try {
+    await RNFS.writeFile(file, png, 'base64')
+    return await print(file)
+  } finally {
+    await RNFS.unlink(file).catch(() => undefined)
+    printing.delete(file)
+  }
 }
 
 // Removes what the earlier shares left and makes a folder none of them used, which it answers with.
