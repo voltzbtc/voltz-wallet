@@ -803,8 +803,9 @@ shows against any gateway. The rest depends on fields of the gateway's answers:
   locally with
   `xcodebuild test -workspace ios/VoltzWallet.xcworkspace -scheme VoltzWallet -destination 'platform=iOS Simulator,name=<simulator>'`
   under Xcode 27.3 or later, since on macOS 27.2 the test runner of Xcode 26.6 hangs before it
-  connects. `.github/workflows/ios-check.yml` runs the same suite on GitHub's runners with Xcode 26.6
-  and with Xcode 27.3, on every pull request that touches native iOS code.
+  connects. `.github/workflows/ios-check.yml` runs the same suite on GitHub's runner with Xcode 27.3, on
+  every pull request that touches native iOS code. No CI run covers iOS 26, so what is said of it below
+  holds for a local run.
   The gateway refuses the Xcode environment, so this tests the bridge and never a delivery.
 - **A listing does not prove the test session is in force.** The real store lists these products to any
   build with this bundle identifier, at its own prices, and a purchase made with no session in force

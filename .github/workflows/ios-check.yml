@@ -1,21 +1,19 @@
 name: ios-check
 
-# Builds the iOS app, runs its XCTest suite on a simulator, and starts a Release build on a second
-# simulator that no test touched. No other job compiles the app's native iOS code. app-check runs Jest
-# on Linux, where every native module is a mock, so a change to ios/ or to a native spec would otherwise
-# reach a phone without having been built.
+# Two jobs at the same time, one that runs the app's XCTest suite on a simulator and one that starts a
+# Release build on another machine's simulator. No other job compiles the app's native iOS code.
+# app-check runs Jest on Linux, where every native module is a mock, so a change to ios/ or to a native
+# spec would otherwise reach a phone without having been built.
 #
-# Two toolchains, one leg each. Xcode 26.6 with the iOS 26.5 SDK builds what ships today. Xcode 27.3
-# builds against the iOS 27 SDK, which App Store uploads need from April 2027 and under which an app
+# One toolchain, Xcode 27.3 with the iOS 27 SDK, which is what the app ships from. Under that SDK an app
 # without the UIKit scene life cycle does not launch and a Pods resource bundle below iOS 15 does not
-# build. A change has to pass both until the app ships from Xcode 27, and one leg failing never
-# cancels the other.
+# build.
 #
-# What it does not cover. On the iOS 26.5 runtime the StoreKit cases skip their reads of the unfinished
-# list after a purchase (docs/store-bridge.md), so that leg says nothing about those. The launch check
-# proves the process is alive 20 s after launch, not what it draws; the screenshot it uploads is for a
-# person to look at. A simulator has no push token, NFC, camera, Face ID or the App Store's own sheet, so
-# those still need a real iPhone.
+# What it does not cover. No build with Xcode 26 and the iOS 26 SDK, and no run on iOS 26 or older, so a
+# call that iOS 27 has and an older one lacks, or answers differently there, shows only on a phone or a
+# local simulator with that version. The launch check proves the process is alive 20 s after launch, not
+# what it draws; the screenshot it uploads is for a person to look at. A simulator has no push token,
+# NFC, camera, Face ID or the App Store's own sheet, so those still need a real iPhone.
 #
 # No API key is needed. .env is the example, whose values are all empty. The first screen renders
 # before the app connects to anything, and a missing key reads as undefined (src/config.ts) rather
@@ -37,7 +35,7 @@ on:
       - .github/workflows/ios-check.yml
   workflow_dispatch:
 
-# The job only reads the checkout, so the token is given nothing it could write with.
+# The jobs only read the checkout, so the token is given nothing it could write with.
 permissions:
   contents: read
 
@@ -48,30 +46,19 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
-    name: xcode-${{ matrix.xcode }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          # GitHub's runner image readmes (actions/runner-images, images/macos) list what each label
-          # carries. The runtime named here is preferred; when the image lacks it, the newest runtime of
-          # the same major version runs and the run says so in a warning.
-          - runner: macos-26
-            xcode: '26.6'
-            ios: '26.5'
-          - runner: xcode-27
-            xcode: '27.3'
-            ios: '27.3'
-    runs-on: ${{ matrix.runner }}
-    # React Native is compiled from source (ios/Podfile says why), once for the suite and once for the
-    # Release build.
-    timeout-minutes: 150
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_${{ matrix.xcode }}.app/Contents/Developer
-      XCODE_VERSION: ${{ matrix.xcode }}
-      IOS_RUNTIME: ${{ matrix.ios }}
-      LEG: xcode-${{ matrix.xcode }}
+  suite:
+    name: XCTest suite
+    # GitHub's image readme (actions/runner-images, images/macos) lists what the label carries.
+    runs-on: xcode-27
+    # React Native is compiled from source (ios/Podfile says why).
+    timeout-minutes: 130
+    # Everything a YAML anchor names here is the setup both jobs share.
+    env: &env
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
+      XCODE_VERSION: '27.3'
+      # Preferred; when the image lacks it, the newest runtime of the same major version runs and the
+      # run says so in a warning.
+      IOS_RUNTIME: '27.3'
       DEVICE: iPhone 17
       # CocoaPods stops on a locale that is not UTF-8.
       LANG: en_US.UTF-8
@@ -81,23 +68,26 @@ jobs:
       BUNDLE_JOBS: '4'
       BUNDLE_RETRY: '3'
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - &checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           # Nothing here pushes, so the token is not left in .git/config for later steps to read.
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - &node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22'
           cache: npm
           cache-dependency-path: package-lock.json
 
-      - name: toolchain
+      - &toolchain
+        name: toolchain
         run: |
           set -euo pipefail
           xcodebuild -version | tee "$RUNNER_TEMP/xcode-version.txt"
           # DEVELOPER_DIR names an alias on the image, so the Xcode it resolves to is checked here.
           if ! grep -qx "Xcode $XCODE_VERSION" "$RUNNER_TEMP/xcode-version.txt"; then
-            echo "DEVELOPER_DIR gives $(head -n 1 "$RUNNER_TEMP/xcode-version.txt"), this leg wants Xcode $XCODE_VERSION" >&2
+            echo "DEVELOPER_DIR gives $(head -n 1 "$RUNNER_TEMP/xcode-version.txt"), this job wants Xcode $XCODE_VERSION" >&2
             exit 1
           fi
           echo "XCODE_BUILD=$(sed -n 's/^Build version //p' "$RUNNER_TEMP/xcode-version.txt")" >> "$GITHUB_ENV"
@@ -108,17 +98,23 @@ jobs:
 
       # npm ci without dependency scripts, the Breez SDK's native artifacts, the Firebase placeholder
       # and the record verifier's framework, all from public sources; nothing here needs a secret.
-      - run: npm run setup
-      - run: cp .env.example .env
-      - run: bundle install
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - &setup
+        run: npm run setup
+      - &dotenv
+        run: cp .env.example .env
+      - &gems
+        run: bundle install
+      - &podscache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ios/Pods
           key: pods-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('ios/Podfile.lock') }}
-      - run: bundle exec pod install
+      - &pods
+        run: bundle exec pod install
         working-directory: ios
 
-      - name: the simulator, by name and runtime
+      - &simulator
+        name: the simulator, by name and runtime
         id: sim
         run: |
           set -euo pipefail
@@ -142,7 +138,7 @@ jobs:
           fi
           read -r RUNTIME_ID RUNTIME_VERSION RUNTIME_BUILD DEVICE_TYPE <<< "$PICK"
           if [ "$RUNTIME_VERSION" != "$IOS_RUNTIME" ]; then
-            echo "::warning::iOS $IOS_RUNTIME is not installed on this image, so this leg runs on iOS $RUNTIME_VERSION"
+            echo "::warning::iOS $IOS_RUNTIME is not installed on this image, so this job runs on iOS $RUNTIME_VERSION"
           fi
           UDID=$(xcrun simctl list devices available -j | jq -r --arg runtime "$RUNTIME_ID" --arg device "$DEVICE" '
             [(.devices[$runtime] // [])[] | select(.name == $device) | .udid] | first // empty')
@@ -154,8 +150,6 @@ jobs:
           echo "$DEVICE $UDID on iOS $RUNTIME_VERSION ($RUNTIME_BUILD)"
           {
             echo "UDID=$UDID"
-            echo "RUNTIME_ID=$RUNTIME_ID"
-            echo "DEVICE_TYPE=$DEVICE_TYPE"
             echo "RUNTIME_VERSION=$RUNTIME_VERSION"
             echo "RUNTIME_BUILD=$RUNTIME_BUILD"
           } >> "$GITHUB_ENV"
@@ -166,7 +160,6 @@ jobs:
       # full logs go to files, uploaded if anything fails; the job log keeps the errors and their end.
       # Nothing on a runner reads the index that a Debug build writes for the editor, so it is left out.
       - name: build the XCTest suite
-        id: suite
         timeout-minutes: 70
         run: |
           set -euo pipefail
@@ -185,55 +178,25 @@ jobs:
 
       # A test that hangs fails at its allowance of one minute, and xcodebuild starts the app again for
       # the tests after it. Diagnostics stay on, since with them off (-collect-test-diagnostics never)
-      # Xcode 27.3 can pass the allowance and keep waiting. The pid is kept because a step cut at its own
-      # limit leaves xcodebuild running.
+      # Xcode 27.3 can pass the allowance and keep waiting.
       - name: XCTest suite
         timeout-minutes: 30
         run: |
           set -euo pipefail
           LOG="$RUNNER_TEMP/logs/test.log"
-          xcodebuild test-without-building \
-            -workspace ios/VoltzWallet.xcworkspace -scheme VoltzWallet \
-            -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd" \
-            -resultBundlePath "$RUNNER_TEMP/VoltzWalletTests.xcresult" \
-            -test-timeouts-enabled YES \
-            -default-test-execution-time-allowance 60 -maximum-test-execution-time-allowance 60 \
-            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES > "$LOG" 2>&1 &
-          SUITE_PID=$!
-          echo "$SUITE_PID" > "$RUNNER_TEMP/suite.pid"
-          if ! wait "$SUITE_PID"; then
+          if ! xcodebuild test-without-building \
+              -workspace ios/VoltzWallet.xcworkspace -scheme VoltzWallet \
+              -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd" \
+              -resultBundlePath "$RUNNER_TEMP/VoltzWalletTests.xcresult" \
+              -test-timeouts-enabled YES \
+              -default-test-execution-time-allowance 60 -maximum-test-execution-time-allowance 60 \
+              ARCHS=arm64 ONLY_ACTIVE_ARCH=YES > "$LOG" 2>&1; then
             awk '/error:|\*\* TEST (EXECUTE )?FAILED \*\*|Testing failed|Test Case .* (failed|exceeded)/ && n++ < 200' "$LOG" >&2
             tail -n 40 "$LOG" >&2
             exit 1
           fi
           tail -n 20 "$LOG"
           grep -qx '\*\* TEST EXECUTE SUCCEEDED \*\*' "$LOG"
-
-      # An xcodebuild that outlives its step starts the app again on its simulator whenever it recovers,
-      # in the middle of whatever runs there next. It is ended here, with the simulator it drove, and the
-      # job fails if it will not go.
-      - name: nothing left of the suite
-        if: ${{ !cancelled() && steps.suite.outcome == 'success' }}
-        timeout-minutes: 5
-        run: |
-          set -euo pipefail
-          PID=$(cat "$RUNNER_TEMP/suite.pid")
-          is_suite() { ps -p "$PID" -o command= | grep -q 'xcodebuild test-without-building'; }
-          for SIGNAL in TERM KILL; do
-            if ! is_suite; then break; fi
-            echo "::warning::the suite's xcodebuild ($PID) outlived its step, sending $SIGNAL"
-            pkill "-$SIGNAL" -P "$PID" || true
-            kill "-$SIGNAL" "$PID" || true
-            for _ in {1..15}; do
-              if ! is_suite; then break; fi
-              sleep 1
-            done
-          done
-          if is_suite; then
-            echo "the suite's xcodebuild ($PID) is still running" >&2
-            exit 1
-          fi
-          xcrun simctl shutdown "$UDID"
 
       - name: test summary
         if: ${{ !cancelled() && steps.sim.outcome == 'success' }}
@@ -274,15 +237,39 @@ jobs:
             exit 1
           fi
 
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: ios-check-suite-failure
+          path: |
+            ${{ runner.temp }}/VoltzWalletTests.xcresult
+            ${{ runner.temp }}/logs/
+          retention-days: 14
+          if-no-files-found: warn
+
+  release:
+    name: Release launch
+    runs-on: xcode-27
+    timeout-minutes: 110
+    env: *env
+    steps:
+      - *checkout
+      - *node
+      - *toolchain
+      - *setup
+      - *dotenv
+      - *gems
+      - *podscache
+      - *pods
+      - *simulator
+
       # Signed ad hoc with no team. A build that is not signed has no entitlements, cannot read the
       # Keychain and never leaves its first dark screen while its process stays alive, so the launch
       # check would pass on it. Without a team the Keychain group is the one a local ad hoc build uses,
       # so the zip, unzipped and installed with `xcrun simctl install`, keeps the wallets such a build
-      # left on a simulator, and a walk needs no local build. It runs after a failed suite too, since
-      # whether the app starts is its own answer.
+      # left on a simulator, and a walk needs no local build.
       - name: Release build for the simulator, signed ad hoc
         id: release
-        if: ${{ !cancelled() && steps.sim.outcome == 'success' }}
         timeout-minutes: 70
         run: |
           set -euo pipefail
@@ -304,24 +291,20 @@ jobs:
           SIGNATURE=$(codesign -dv "$APP" 2>&1)
           echo "$SIGNATURE"
           grep -qx 'Signature=adhoc' <<< "$SIGNATURE"
-          ditto -c -k --sequesterRsrc --keepParent "$APP" "$RUNNER_TEMP/launch/VoltzWallet-$LEG-Release-iphonesimulator.zip"
+          ditto -c -k --sequesterRsrc --keepParent "$APP" "$RUNNER_TEMP/launch/VoltzWallet-xcode-$XCODE_VERSION-Release-iphonesimulator.zip"
           echo "APP=$APP" >> "$GITHUB_ENV"
           df -h / | tail -n 1
 
-      # A simulator of its own, so nothing a test left behind, such as a system sheet, a store session or
-      # an app started for a test, is there when the app starts.
-      - name: launch on a fresh simulator, alive after 20 s
-        if: ${{ !cancelled() && steps.release.outcome == 'success' }}
+      # No test runs on this machine, so nothing a test leaves behind, such as a system sheet, a store
+      # session or an app started for a test, is there when the app starts.
+      - name: launch, alive after 20 s
         timeout-minutes: 15
         run: |
           set -euo pipefail
           OUT="$RUNNER_TEMP/launch"
-          FRESH=$(xcrun simctl create "launch check" "$DEVICE_TYPE" "$RUNTIME_ID")
-          xcrun simctl boot "$FRESH"
-          xcrun simctl bootstatus "$FRESH" -b > /dev/null
           BUNDLE_ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")
-          xcrun simctl install "$FRESH" "$APP"
-          LAUNCHED=$(xcrun simctl launch "$FRESH" "$BUNDLE_ID")
+          xcrun simctl install "$UDID" "$APP"
+          LAUNCHED=$(xcrun simctl launch "$UDID" "$BUNDLE_ID")
           echo "$LAUNCHED"
           PID="${LAUNCHED##*: }"
           if ! [[ "$PID" =~ ^[0-9]+$ ]]; then
@@ -329,8 +312,8 @@ jobs:
             exit 1
           fi
           sleep 20
-          xcrun simctl io "$FRESH" screenshot "$OUT/launch.png"
-          xcrun simctl spawn "$FRESH" log show --last 2m --info --debug --style compact \
+          xcrun simctl io "$UDID" screenshot "$OUT/launch.png"
+          xcrun simctl spawn "$UDID" log show --last 2m --info --debug --style compact \
             --predicate 'process == "VoltzWallet"' > "$OUT/launch.log"
           # A simulator app is a process of the host, so the pid simctl gave is read here, and it has to
           # still be the app's own binary rather than a pid the system handed to something else.
@@ -351,16 +334,14 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() && steps.release.outcome == 'success' }}
         with:
-          name: VoltzWallet-${{ env.LEG }}-simulator
+          name: VoltzWallet-xcode-${{ env.XCODE_VERSION }}-simulator
           path: ${{ runner.temp }}/launch/
           retention-days: 14
           if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
-          name: ios-check-${{ env.LEG }}-failure
-          path: |
-            ${{ runner.temp }}/VoltzWalletTests.xcresult
-            ${{ runner.temp }}/logs/
+          name: ios-check-release-failure
+          path: ${{ runner.temp }}/logs/
           retention-days: 14
           if-no-files-found: warn
