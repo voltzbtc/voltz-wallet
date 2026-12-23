@@ -7,9 +7,10 @@ Send, described under "A card touched outside Send".
 
 ## Code
 
-- `wallet/nfc.ts`, `nfcState()`, `openNfcSettings()`, `readNfcDestination()` and `cancelNfcRead()`,
-  isolating `react-native-nfc-manager` the way `wallet/spark.ts` isolates the SDK. Tests in
-  `__tests__/nfc.test.ts`.
+- `wallet/nfc.ts`, `nfcState()`, `openNfcSettings()`, `readNfcDestination()`, `cancelNfcRead()`,
+  `isNfcSheetTimeout()` and `listenForCards()`, isolating `react-native-nfc-manager` the way
+  `wallet/spark.ts` isolates the SDK. `isNfcSheetTimeout()` tells the iPhone's sheet closing on its own
+  time from a read that failed. Tests in `__tests__/nfc.test.ts`.
 - `SendSpark.tsx` hides the chip where the phone has no NFC or the check fails. With NFC switched
   off (Android only, since the library answers enabled on iOS) the chip says to turn it on and a tap
   opens the system NFC setting (`goToNfcSetting`) instead of reading. The state is asked again on
@@ -73,9 +74,9 @@ pays nothing on its own. `__tests__/androidActivity.test.ts` holds the filter to
 ## Listening in charge mode
 
 `listenForCards(onTag)` in `wallet/nfc.ts` keeps the Android reader on, so a card touched to the phone
-is read with nothing pressed first. It is made for charge mode, and no screen calls it yet. `onTag`
-gets the first address on each tag, picked by the rule Send's read uses, or null for a tag with none,
-such as a bank card.
+is read with nothing pressed first. Its one caller is `hooks/useChargeCard.ts`, on the charge screen
+([merchant-mode.md](merchant-mode.md), "A card at the counter"). `onTag` gets the first address on each
+tag, picked by the rule Send's read uses, or null for a tag with none, such as a bank card.
 
 It registers the library in reader mode, not in the foreground dispatch Send's read uses. Foreground
 dispatch pauses the activity on every tag, and the app covers its screen on a pause it did not start
@@ -97,7 +98,8 @@ Android from opening another app for the same card.
 
 It is for Android only. On iOS the same library call opens an `NFCNDEFReaderSession`, which needs the
 `NDEF` format the entitlement above leaves out, and Core NFC reads only inside a sheet the app opens.
-An iPhone reads a card with `readNfcDestination`, one press for each card.
+An iPhone reads a card with `readNfcDestination`, one press for each card, and `useChargeCard` never
+registers there.
 
 ## Trying it on a device
 
@@ -109,5 +111,5 @@ phone with NFC on, an iPhone 7 or newer on iOS.
 - Touch it to the phone with Send open. The destination field fills and review opens. Cancelling the
   read shows no error.
 
-Jest covers the module, the hook and the sheet. On Android a Galaxy S23 read a text record from an
-NTAG 424 DNA card on Send, and on 16/12/2026 an iPhone read an NTAG 424 DNA card.
+Jest covers the module, the hooks and the sheet. On Send a Galaxy S23 and an iPhone have each read a text
+record from an NTAG 424 DNA card. No card has been read in charge mode on a device yet.

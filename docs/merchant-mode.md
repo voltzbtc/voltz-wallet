@@ -68,6 +68,42 @@ The screen hears the SDK's success event and reads the payment again with `getPa
 charge less a minute, in pages of 100), so a charge paid while the app was closed or offline shows
 Paid when it comes back.
 
+## A card at the counter
+
+A customer can pay the code with a Lightning card, an NFC card that carries an `lnurlw://` link (LUD-03,
+the kind Bolt Card describes). The code stays on screen the whole time, and either pays it.
+
+- On Android the reader listens for as long as the mode is on, so a card is touched to the phone with
+  nothing pressed, and the line under the code says so. With NFC off it says to turn it on. On an iPhone
+  Tap a card opens the system's reading sheet, one press for each card.
+- The card's server is asked what it pays. When the charge fits, that server is sent the code's own
+  invoice, once, to pay as any other payer would. Which hosts are asked, and what that server learns, are
+  in [trust-model.md](trust-model.md).
+- Paid still comes only from the Lightning receive of the code's invoice. A server's OK reads as the card
+  accepting, and a refusal or a silence leaves the code on screen to be paid.
+- Until the invoice leaves the phone, a card that was refused, did not answer or cannot pay here lets the
+  next one in. Once it left, the code takes no other card, whatever the server says, because an answer of
+  "failed" can come before the payment does. On an iPhone the button goes out of sight and keeps its place.
+- A payment of a code that has left the screen shows no Paid, so while a card's server holds the code,
+  Cancel, New code and Exit ask first. Going back from the exit PIN finds the code as it was, still held.
+- Cancel over a card that has only been read asks nothing, and its server's first answer is then dropped.
+
+`src/hooks/useChargeCard.ts` holds the one tap and the reader, `src/wallet/cardTap.ts` has the rules, and
+`src/components/ChargeCardLine.tsx` words the line. The screen gives the hook `codeNow`, which answers for the
+instant it is called and not for the last frame, since a card and its server's answers land between two.
+
+The line's place is never shorter than a notice of two lines, and the body hangs from its top, so the code
+does not move when the line changes. An answer that ends under the footer is scrolled into view, never so
+far that the top of the code leaves the screen (`useRevealAnswer`). At the largest text sizes the line comes
+right under the code, before the time left and the sats. A server's own words are a stranger's, so they are
+quoted inside the refusal, held apart from a right-to-left sentence, and never logged.
+
+What was asked of a card is not on disk. A restart draws the code again with no memory of the card, as it
+has none of a customer who scanned the code and is still paying.
+
+`__tests__/merchantCard.test.tsx` drives the real screen with each answer held back past the code it was for.
+No Lightning card has paid a charge on a device yet.
+
 ## The receipt
 
 Paid can offer Send receipt over New charge. It draws the receipt in Paid's place, on paper white
@@ -105,7 +141,7 @@ closed, opens on the keypad.
 
 ## Leaving
 
-Exit asks the PIN on the keypad. It accepts the decoy PIN as the lock does, never offers the
+Exit asks the PIN on the keypad, after the question a card's hold on the code brings up. It accepts the decoy PIN as the lock does, never offers the
 biometric, and counts every wrong PIN in `pin.ts` with the same wait. Forgot PIN leads to the erase,
 as on the lock. Android's back closes the PIN and stays in the mode. A `lightning:` link or a
 notification tap that arrives during the mode is dropped on the way out, never opened.
