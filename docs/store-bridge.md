@@ -46,6 +46,26 @@ delivers anything.
   purchase press back, the sheet by reading the book and the credits, the domain screen by reading
   the book for the order, so a Pay pressed in between never opens a second order.
 
+  The sync can as well deliver an earlier order that already gives what is being bought, a year of the
+  same host or a credit for a name of the same product and domain. The store no longer holds that
+  purchase either, so every delivery of the session is kept with its product, its place and the wallet
+  it went to, and the last thing `buyInStore` does before it opens the store is to ask whether one
+  came after the press began. If so it waits for that settle and answers the year (`settled`) or the
+  credit (`settledMeanwhile`) under the earlier reference, and the store does not open.
+
+  - The press begins where the person pressed. Both screens read that place (`storePressStart`) before
+    the credits, the claim or the payment owed, and hand it to `buyInStore`.
+  - A delivery counts as after the press until the screens have heard it, since a price stays up while
+    the settle finishes the purchase and writes the book.
+  - One confirmed again gives nothing new and keeps its first place, so it stops no later press.
+  - Another wallet's credit pays for nothing here, and the store opens. A year of the host that went to
+    another wallet opens no store either, and the press says `store.errorAlreadyOwned` and shows
+    nothing of it. The gateway answers the next press, and refuses a host another wallet holds.
+  - A confirmation still in flight when the store opens is not waited for, since that request has no
+    timeout and the press might never end. While the store still holds that purchase, StoreKit can hand
+    it back and Google refuses the product, as below. A delivery the app hears once the sheet was asked
+    for does not close it.
+
   The purchase that comes back is noted and settled only under the reference it carries. StoreKit can
   answer a purchase with a transaction it still holds from an earlier order of the same product,
   whose token names that order. The order just opened is then neither bought, pending nor delivered,
@@ -57,8 +77,10 @@ delivers anything.
   - Not confirmed, of an order this wallet opened, it shows its own wait when it was for the same host
     or a name of the same domain. For another host the press says the line below, and that host's
     screen shows the wait again.
-  - Not confirmed, of an order the book says nothing of, it says the line below, and goes to support
-    once an earlier confirmation was left undecided as well.
+  - Not confirmed, of an order the book says nothing of, it says the line below. It goes to support
+    only when the press finds it in the wait before the gateway is asked again, which `later` and
+    `notVerified` leave. After `retry` and `pending`, which leave no wait, and once a wait has passed,
+    the press asks again and says the line again.
   - Refused, unknown to the gateway or needing a person, it shows that under its own reference.
   - Settled for good before the press and handed back all the same, it goes to support, since the
     store may repeat it on every press.
@@ -302,6 +324,8 @@ These changes came after the base count, and are counted the same way.
 - On `settledMeanwhile` the domain screen reads the book and shows the order it finds, two `await`,
   and `buyInStore` waits for the sync's settle, one `await` in `storePurchase.ts`. An answer of the
   sync heard during a press adds none, since it runs the same book read once the press is done.
+- An earlier order the sync delivers while a press is on its way to the store is waited for in
+  `buyInStore`, one `await` and one `.catch` in `storePurchase.ts`.
 - An earlier order's purchase handed back by the store is settled in `settleEarlier`, three `await` and
   two `.catch` in `storePurchase.ts`, and the domain screen shows its view, one `await`.
 - The sheet's two free registers go through `registerFree`, which holds the one register and its
@@ -327,7 +351,7 @@ The site counts in the rows below are the base count, and the rows name the outc
 | The store's open list | 7, 4 | holds the purchase; does not; never answers; fails | the first three. A list that fails reads as held in `storeOrderViews` and as empty in the sync, which `listed` and `empty` show |
 | The credits, `storeCredits` | 12, 0 | a list covering the name; a list not covering it; no list (a 500, an answer not the gateway's, the connection, a row this build cannot read); never | all four |
 | The price, `loadProducts` (and `fetchPrices` in sats) | 2, 5 | prices; a product missing; fails; never | prices, held in every order. The other three keep the purchase press off by the price check itself, which the hand-written tests drive |
-| The purchase, `buyInStore`, which holds the three rows after it | 1, 1 | as those rows; the order settled by the sync while it was out (`settledMeanwhile`); an earlier order's purchase in its place (`earlier`); the screen no longer wanting it | as those rows; `settledMeanwhile` in both files' sync another group, and a sheet closed behind Buy in the name file's closing group. Every answer about an earlier order's purchase is driven by storePurchase.test.ts, and by storeNameOffer.test.tsx and useMyDomainStore.test.tsx on their screens |
+| The purchase, `buyInStore`, which holds the three rows after it | 1, 1 | as those rows; the order settled by the sync while it was out (`settledMeanwhile`); an earlier order that gives the same, delivered by the sync while it was out (`settledMeanwhile`, `settled`); an earlier order's purchase in its place (`earlier`); the screen no longer wanting it | as those rows; `settledMeanwhile` in both files' sync another group, and a sheet closed behind Buy in the name file's closing group. An earlier order delivered on the way to the store, and every answer about an earlier order's purchase, are driven by storePurchase.test.ts, and by storeNameOffer.test.tsx and useMyDomainStore.test.tsx on their screens |
 | The order route, `openStoreOrder` | inside `buyInStore` | an order held, handed back or new; an order paid; a refusal; a refusal with `retry_at`; no answer | the order handed back or new. A paid order shows the wait `paidElsewhere` shows; a refusal and no answer each set one line and open nothing, and a refusal with `retry_at` says when (hand-written tests) |
 | The store's sheet, `buy` | inside `buyInStore` | purchased; purchased under an earlier order's reference; purchased with no reference; pending; pending from an OK with the product and no reference, or with no purchase; cancelled; already owned; any other failure | pending. The others each set one line, open no order again, or settle through the sync the harness drives (hand-written tests) |
 | The confirmation, `confirmStorePurchase` | inside `buyInStore`, and 1, 1 through the sync in Check again | delivered; refused for good; support; unknown order; pending; not verified; later; retry | all eight, in Check again and in the root's sync. Retry is a 503 whose retries inside `sendSigned` answer at once |
@@ -345,7 +369,7 @@ The site counts in the rows below are the base count, and the rows name the outc
 | The wallet's reconnect | 0, 5 | answers; fails | both |
 | Share | 0, 2 | done; fails | neither; its failure is caught and changes nothing a purchase reads |
 
-Of the 104 outcomes found, the harness plays 52 and leaves out 52, each for the reason in its row.
+Of the 105 outcomes found, the harness plays 52 and leaves out 53, each for the reason in its row.
 Beside the outcomes, the harness inserts the events the screens can meet, which are the root's sync
 with no press, a second press at every position after the first (its reads out or answered), typing
 another name or another domain, the place toggle, Close and Send to support on both screens, the
