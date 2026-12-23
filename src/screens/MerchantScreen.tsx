@@ -9,7 +9,6 @@ import { Txt } from '../components/Txt'
 import { Figure, Amount } from '../components/Amount'
 import { Touch } from '../components/Touch'
 import { Card } from '../components/Card'
-import { Row } from '../components/Row'
 import { Notice } from '../components/Notice'
 import { Skeleton } from '../components/Skeleton'
 import { SuccessMark } from '../components/SuccessMark'
@@ -19,6 +18,7 @@ import { cardAnswer, ChargeCardLine } from '../components/ChargeCardLine'
 import { ConfirmSheet, type ConfirmRequest } from '../components/ConfirmSheet'
 import { drawnPng } from '../components/drawnPng'
 import { ExportCopy } from '../components/ExportCopy'
+import { FigureRow } from '../components/FigureRow'
 import { PaperCopy, type PaperCopyHandle } from '../components/PaperCopy'
 import { PAPER_WIDTH, paperExportSize, PaperReceipt } from '../components/PaperReceipt'
 import { printsAgain, ReceiptAnswer } from '../components/ReceiptAnswer'
@@ -765,7 +765,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
         onPress={() => leave('exit')}
         feedback="link"
         hitSlop={space.sm}
-        style={styles.exit}>
+        style={[styles.exit, !large && styles.exitAtEnd]}>
         <Txt role="labelStrong" tone="accent">
           {t('merchant.exit')}
         </Txt>
@@ -917,12 +917,9 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
             </Figure>
           </View>
           <Card style={styles.receivedCard}>
-            <Row spread>
-              <Txt role="label" tone="muted">
-                {t('merchant.received')}
-              </Txt>
+            <FigureRow label={t('merchant.received')} labelRole="label">
               <Figure role="labelStrong">{t('merchant.sats', { amount: formatSats(paid.record.amountSat) })}</Figure>
-            </Row>
+            </FigureRow>
           </Card>
           {large && (line !== null || showPrint || showSend) && (
             <View style={styles.receiptActions}>
@@ -1209,6 +1206,12 @@ const styles = StyleSheet.create({
   exit: {
     minHeight: touch.min,
     justifyContent: 'center',
+  },
+  // The word is narrower than its target, so it is held at the target's end, and the target at the header's,
+  // under the title too.
+  exitAtEnd: {
+    alignItems: 'flex-end',
+    marginStart: 'auto',
   },
   keypadBody: {
     flex: 1,

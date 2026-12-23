@@ -9,11 +9,13 @@ import {
   Platform,
   ScrollView,
   Share,
+  StyleSheet,
   Text,
 } from 'react-native'
 import Svg from 'react-native-svg'
 import RNFS from 'react-native-fs'
 import i18n from '../src/i18n'
+import { FigureRow } from '../src/components/FigureRow'
 import { GradientButton } from '../src/components/GradientButton'
 import { Notice } from '../src/components/Notice'
 import { PaperReceipt, paperReceiptLayout } from '../src/components/PaperReceipt'
@@ -451,6 +453,10 @@ describe('what Paid offers', () => {
           .map(node => node.props.label as string)
       expect(scrolled()).toEqual([t('receipt.printAgain'), t('merchant.sendReceipt')])
       expect(tree!.root.findByType(ScrollView).findAllByType(ReceiptAnswer).length).toBe(1)
+      // The sats received go under their name, where a row for both would break either.
+      const received = tree!.root.findAllByType(FigureRow).find(row => row.props.label === t('merchant.received'))!
+      const row = received.findAll(node => typeof node.type === 'string')[0]!
+      expect(StyleSheet.flatten(row.props.style).flexDirection).toBe('column')
       // Each button once, New charge in the footer alone.
       expect(labels()).toEqual([t('receipt.printAgain'), t('merchant.sendReceipt'), t('merchant.newCharge')])
       await toReceipt()
