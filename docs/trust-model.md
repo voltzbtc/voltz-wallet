@@ -386,8 +386,8 @@ server twice, and the project runs nothing on the path.
 - **Which servers are called.** Only a link written for cards (`lnurlw`) is followed, over https, and never
   to an IP address, a local name or an onion name. The first answer has to come from the host in the card's
   link and the second request has to go to that same host, or no invoice is sent. The app judges the name
-  and not the address it resolves to, and React Native follows a redirect with no way to refuse one, so a
-  server can still send the second request on to another host.
+  and not the address it resolves to. The SDK follows a redirect on the first request and React Native on the
+  second, neither with a way for the app to refuse one, so a server can still send either on to another host.
 - **What its answer is worth.** Its OK means it took the invoice. Its ERROR does not prove that it will not
   pay, since a server can answer ERROR for a payment still in flight. Neither is shown as Paid, which
   comes only from the wallet's own receive of that invoice.
@@ -511,8 +511,9 @@ spend. They are the following, grouped by what they hold.
   identity key, the domain and the wording an older build last registered) crosses only until this
   build removes it, at the first connect, whether notifications are allowed or off, or at a data
   deletion (`dropLegacyPushRecord` in `src/wallet/push.ts`); no build writes it any more.
-- **Preferences.** `settings.json` (currency, language, explorer, the dollar wallet and similar
-  choices), `token-prefs.json` (the tokens each wallet added or hid), `biometric-offer.json`,
+- **Preferences.** `settings.json` (currency, language, explorer, the dollar wallet, the shop's name and
+  the printer charge mode prints with, and similar choices), `token-prefs.json` (the tokens each wallet
+  added or hid), `biometric-offer.json`,
   `store-review.json` (the wallet ids the store's review card was asked for) and `price-cache.json`
   (the bitcoin price series).
 

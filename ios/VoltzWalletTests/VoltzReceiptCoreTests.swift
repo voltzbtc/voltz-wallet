@@ -207,7 +207,7 @@ final class VoltzReceiptCoreTests: XCTestCase {
     let first = printOpen()
     let page = try XCTUnwrap(prints.printPageRenderer)
     let second = printOpen()
-    XCTAssertEqual(second.word, "noAnswer")
+    XCTAssertEqual(second.word, "failed")
     XCTAssertIdentical(prints.printPageRenderer, page)
     XCTAssertEqual(prints.screens, 1)
     prints.end(false, nil)

@@ -30,8 +30,8 @@ export interface Spec extends TurboModule {
   // is gone and left it behind, or since the app was away for ten minutes or lost its activity.
   //
   // iOS answers as its print screen closes. Its 'completed' is the phone's own queue having the job for the
-  // printer the person chose, 'unsent' is a receipt shared or saved from that screen, 'cancelled' and
-  // 'failed' are as above, and 'noAnswer' is a print asked for while the last one has not ended.
+  // printer the person chose, 'unsent' is a receipt shared or saved from that screen, and 'cancelled' and
+  // 'failed' are as above. A print asked for while the last one has not ended is 'failed' too.
   print(png: string, name: string, widthMm: number): Promise<string>
   // iPhone only, since Android has no public call that prints without its print screen. Shows the system's
   // list of printers, with the one at `current` chosen, and answers the one picked, or null when the list

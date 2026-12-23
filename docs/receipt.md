@@ -230,9 +230,10 @@ can fail a job and stay up. What each state means then:
 - Completed and cancelled are ends, and so is failed at a printer.
 
 The time on the print screen has no limit of its own, but the watch ends after ten minutes with the app away
-(`RELOCK_AFTER_OWN_MS`, after which the return is locked), and as soon as the activity that printed is
-destroyed, since the job holds that activity. A job no printer had by then is `unsent`, and one that reaches
-a printer later is not spoken of. A process that dies takes the watch with it, and nothing about the job is
+(`RELOCK_AFTER_OWN_MS`), and as soon as the activity that printed is destroyed, since the job holds that
+activity. A return after those minutes meets the lock in the history. Charge mode has no lock on a return, so
+there the receipt is still on screen and says nothing of its print. A job no printer had by then is `unsent`,
+and one that reaches a printer later is not spoken of. A process that dies takes the watch with it, and nothing about the job is
 on disk, so the next one says nothing either.
 
 iOS answers in the words above as its print screen closes, with nothing to follow
@@ -244,10 +245,11 @@ iOS answers in the words above as its print screen closes, with nothing to follo
 - Its completed is the phone's own queue having the job. With the printer off, the screen says so, still
   prints, and the app says the receipt was sent to the printer. While the printer's name is still announced
   on the network, iOS then shows an alert of its own, over whatever app is in front, with the job to cancel
-  or try again.
+  or try again. A job stuck in that queue holds the ones after it, so with the printer back on a receipt
+  still reads as sent and no paper comes until the person cancels the stuck one.
 - Closed by the person or by the lock it is `cancelled`, and one that ends in an error is `failed`.
-- `noAnswer` is a print asked for while the last one has not ended. The system has one print controller, and
-  a second receipt set on it would take the place of the first.
+- A print asked for while the last one has not ended is `failed`, with nothing sent. The system has one print
+  controller, and a second receipt set on it would take the place of the first.
 
 The page is drawn by a `UIPrintPageRenderer` and not handed over as a PDF, whose size on the paper the
 system would choose. Nothing chooses the paper, since `UIPrintPaper.bestPaper` takes the smallest one that
@@ -281,8 +283,8 @@ spelling it has never printed on. The print goes to the printer's own URL and ne
 iOS would remember from then on. An address in numbers has one spelling and is asked as it is, so there the
 answer can still be a memory.
 
-Read on an iOS 27.3 simulator against `ippeveprinter`, with a printer iOS had already printed on and a new
-process for each answer:
+Read on an iOS 27.3 simulator against `ippeveprinter`, with a printer iOS had already printed on, both with a
+new process for each answer and in one that stayed up through all four:
 
 | The printer | Its own URL | The other spelling | The receipt |
 |---|---|---|---|

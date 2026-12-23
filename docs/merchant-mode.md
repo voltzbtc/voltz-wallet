@@ -178,9 +178,9 @@ closed, opens on the keypad.
 
 ## Leaving
 
-Exit asks the PIN on the keypad, after the question a card's hold on the code brings up. It accepts the decoy PIN as the lock does, never offers the
-biometric, and counts every wrong PIN in `pin.ts` with the same wait. Forgot PIN leads to the erase,
-as on the lock. Android's back closes the PIN and stays in the mode. A `lightning:` link or a
+Exit asks the PIN on the keypad, after the question a card's hold on the code brings up. It accepts the
+decoy PIN as the lock does, never offers the biometric, and counts every wrong PIN in `pin.ts` with the
+same wait. Forgot PIN leads to the erase, as on the lock. Android's back closes the PIN and stays in the mode. A `lightning:` link or a
 notification tap that arrives during the mode is dropped on the way out, never opened.
 
 The relock does not run in the mode, since the screen holds nothing a returning person could misuse.
