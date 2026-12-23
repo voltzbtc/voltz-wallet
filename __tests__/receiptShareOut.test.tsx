@@ -1,6 +1,6 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
-import { Platform, ScrollView, Share, Text } from 'react-native'
+import { Dimensions, Platform, ScrollView, Share, Text } from 'react-native'
 import Svg from 'react-native-svg'
 import RNFS from 'react-native-fs'
 import i18n from '../src/i18n'
@@ -8,9 +8,11 @@ import { ErrorBox } from '../src/components/ErrorBox'
 import { GradientButton } from '../src/components/GradientButton'
 import { Notice } from '../src/components/Notice'
 import { PaperReceipt, paperReceiptLayout } from '../src/components/PaperReceipt'
-import { ReceiptCard } from '../src/components/ReceiptCard'
+import { ReceiptCard, receiptCardLayout } from '../src/components/ReceiptCard'
 import { TransactionDetailSheet } from '../src/components/TransactionDetailSheet'
+import { space } from '../src/theme'
 import type { HistoryItem } from '../src/wallet/payment'
+import { RECEIPT_WIDTH } from '../src/wallet/receipt'
 import { RECEIPT_WIDTH_MM } from '../src/wallet/receiptOut'
 
 // Share as PDF and Print on the receipt of a payment in the history, in a build that has the receipt's
@@ -232,6 +234,42 @@ test('while it prints it says nothing, takes no second print, and still shares',
   expect(said()).toEqual([])
   expect(button('receipt.print')!.props).toMatchObject({ loading: false, disabled: false })
   expect(printer.jobs()).toHaveLength(1)
+})
+
+// The sheet stands at its tallest under a receipt with a proof, so what an answer adds would push the last
+// buttons out of sight.
+test('an answer over the buttons takes its height from the preview, which has it back at the next press', async () => {
+  const start = Dimensions.get('window')
+  await ReactTestRenderer.act(async () => {
+    const phoneSize = { ...start, width: 411, height: 914 }
+    Dimensions.set({ window: phoneSize, screen: phoneSize })
+  })
+  try {
+    await openReceipt()
+    const drawn = (): number => {
+      const { view, width } = tree.root.findAllByType(ReceiptCard).at(-1)!.props
+      return (width * receiptCardLayout(view).height) / RECEIPT_WIDTH
+    }
+    const saysAt = async (height: number): Promise<void> => {
+      const [answer] = tree.root.findAll(n => n.props.testID === 'receipt-answer' && typeof n.type === 'string')
+      await ReactTestRenderer.act(async () => answer!.props.onLayout({ nativeEvent: { layout: { height } } }))
+    }
+    const alone = drawn()
+    expect(alone).toBeCloseTo(914 * 0.45)
+    printer.answers('noAnswer')
+    await printPaper()
+    expect(said()).toEqual(['receipt.printNoAnswer'])
+    await saysAt(79)
+    expect(drawn()).toBeCloseTo(alone - 79 - space.lg)
+    // Never less than half of it, over an answer of the largest text.
+    await saysAt(400)
+    expect(drawn()).toBeCloseTo(alone / 2)
+    await press('receipt.printAgain')
+    expect(said()).toEqual([])
+    expect(drawn()).toBeCloseTo(alone)
+  } finally {
+    await ReactTestRenderer.act(async () => Dimensions.set({ window: start, screen: start }))
+  }
 })
 
 test('an answer after the sheet moved to another payment, or closed, says nothing', async () => {

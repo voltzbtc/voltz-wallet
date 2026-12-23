@@ -1,4 +1,4 @@
-import React, { useMemo, useRef } from 'react'
+import React, { useMemo, useRef, useState } from 'react'
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native'
 import type Svg from 'react-native-svg'
 import { useTranslation } from 'react-i18next'
@@ -24,6 +24,9 @@ const PREVIEW_MAX = 280
 // Nor taller than this share of the window, so the buttons stay in view under a receipt whose proof and QR
 // make it tall.
 const PREVIEW_MAX_HEIGHT = 0.45
+// The share of that height it keeps over the tallest answer, which at the largest text sizes scrolls with
+// the buttons.
+const PREVIEW_LEAST = 0.5
 
 type Props = {
   receipt: Receipt
@@ -54,11 +57,11 @@ export function ReceiptShare({ receipt, madeAt }: Props): React.JSX.Element {
   const view = useMemo(() => receiptCardView(receipt, t), [receipt, t])
   const height = receiptCardLayout(view).height
   const exportSize = exportSizeFor(RECEIPT_WIDTH, height)
-  const width = Math.min(
-    window.width - space.lg * 2,
-    PREVIEW_MAX,
-    (window.height * PREVIEW_MAX_HEIGHT * RECEIPT_WIDTH) / height,
-  )
+  // An answer takes its height, and the gap under it, from the preview, so it moves no button off the screen.
+  const [answerHeight, setAnswerHeight] = useState(0)
+  const tallest = window.height * PREVIEW_MAX_HEIGHT
+  const room = line === null ? tallest : Math.max(tallest - answerHeight - space.lg, tallest * PREVIEW_LEAST)
+  const width = Math.min(window.width - space.lg * 2, PREVIEW_MAX, (room * RECEIPT_WIDTH) / height)
   const label = t('receipt.cardLabel', { title: view.title, amount: receipt.amount })
 
   const shareText = (): Promise<void> =>
@@ -109,8 +112,11 @@ export function ReceiptShare({ receipt, madeAt }: Props): React.JSX.Element {
         )}
         <ReceiptCard ref={preview} view={view} width={width} label={label} />
       </View>
-      {line === 'notMade' && <ErrorBox message={t('receipt.failed')} />}
-      {line !== null && line !== 'notMade' && <ReceiptAnswer line={line} />}
+      {line !== null && (
+        <View testID="receipt-answer" onLayout={event => setAnswerHeight(event.nativeEvent.layout.height)}>
+          {line === 'notMade' ? <ErrorBox message={t('receipt.failed')} /> : <ReceiptAnswer line={line} />}
+        </View>
+      )}
       <GradientButton
         label={t('receipt.shareImage')}
         loading={sharing === 'image'}
