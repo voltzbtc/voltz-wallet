@@ -7,7 +7,7 @@ import { join, relative } from 'path'
 
 const ROOT = join(__dirname, '..')
 const CARD_TAP = 'src/wallet/cardTap.ts'
-// The charge screen's hook, the one owner of a tap. Its rules bind from the commit that adds it.
+// The charge screen's hook, the one owner of a tap.
 const HOOK = 'src/hooks/useChargeCard.ts'
 
 function sources(dir: string): string[] {
@@ -24,8 +24,9 @@ const files = [...sources(join(ROOT, 'src')), join(ROOT, 'App.tsx'), join(ROOT, 
   name: relative(ROOT, path),
   text: readFileSync(path, 'utf8'),
 }))
-const textOf = (name: string): string | undefined => files.find(file => file.name === name)?.text
-const cardTap = textOf(CARD_TAP) ?? ''
+const textOf = (name: string): string => files.find(file => file.name === name)?.text ?? ''
+const cardTap = textOf(CARD_TAP)
+const hook = textOf(HOOK)
 
 const IMPORTS_CARD_TAP = /(?:from|require\(|import\()\s*['"][./]*(?:wallet\/)?cardTap['"]/
 // A callback URL being put together. The comments that name the parameter have no `=` after it.
@@ -47,42 +48,46 @@ function tapWritesOutsideWrite(text: string): string[] {
   return [...text.replace(write, '').matchAll(/^.*tapNow\.current =(?!=).*$/gm)].map(match => match[0].trim())
 }
 
-test('the scan reads the app source, the card module among it', () => {
+// What each call of `sendChargeToCard` is given.
+const handedToServer = (text: string): string[] =>
+  [...text.matchAll(/\bsendChargeToCard\(([^)]*)\)/g)].map(match => match[1])
+
+test('the scan reads the app source, the card module and its hook among it', () => {
   expect(files.length).toBeGreaterThan(100)
-  expect(files.map(file => file.name)).toEqual(expect.arrayContaining([CARD_TAP, 'App.tsx']))
+  expect(files.map(file => file.name)).toEqual(expect.arrayContaining([CARD_TAP, HOOK, 'App.tsx']))
 })
 
-test("only the charge screen's hook takes the card module (I9)", () => {
+test("only the charge screen's hook takes the card module", () => {
   const importers = files.filter(file => IMPORTS_CARD_TAP.test(file.text)).map(file => file.name)
-  expect(importers).toEqual(textOf(HOOK) === undefined ? [] : [HOOK])
+  expect(importers).toEqual([HOOK])
 })
 
-test('one request goes to a card server, and only one module builds its callback (I9)', () => {
+test('one request goes to a card server, and only one module builds its callback', () => {
   expect(cardTap.match(/\bfetch\(/g)).toHaveLength(1)
   expect(cardTap).not.toMatch(/XMLHttpRequest|WebSocket|sendBeacon/)
   expect(files.filter(file => WITHDRAW_CALLBACK.test(file.text)).map(file => file.name)).toEqual([CARD_TAP])
 })
 
-test('the card module writes no charge and logs nothing (I9)', () => {
+test('the card module writes no charge and logs nothing', () => {
   expect(cardTap).not.toMatch(/merchantMode'/)
   expect(cardTap).not.toMatch(/\bconsole\b/)
 })
 
-test('the invoice a card server is sent is the one its tap was made with (I2, I3)', () => {
+test('the invoice a card server is sent is the one its tap was made with', () => {
   expect(invoicesGiven(cardTap)).toEqual(['from.invoice'])
   expect(screenInvoiceUses(cardTap)).toEqual([])
   expect(cardTap.match(/pr=[^`]*/g)).toEqual(['pr=${encodeURIComponent(invoice)}'])
+  expect(handedToServer(hook)).toEqual(['out.send'])
 })
 
-test('the current tap is written in one place, the hook (2.1)', () => {
+test('the current tap is written in one place, the hook', () => {
   const writers = files.filter(file => /tapNow\.current =(?!=)/.test(file.text)).map(file => file.name)
-  const hook = textOf(HOOK)
-  expect(writers).toEqual(hook === undefined ? [] : [HOOK])
-  expect(tapWritesOutsideWrite(hook ?? '')).toEqual([])
+  expect(writers).toEqual([HOOK])
+  expect(tapWritesOutsideWrite(hook)).toEqual([])
 })
 
-test('the hook names the code only through what the screen hands it (2.1)', () => {
-  expect(textOf(HOOK) ?? '').not.toMatch(/\.charge\.invoice|phaseNow/)
+test('the hook names the code only through what the screen hands it', () => {
+  expect(hook).not.toMatch(/\.charge\.invoice|phaseNow/)
 })
 
 test('the checks fail on what they are for', () => {
@@ -94,6 +99,10 @@ test('the checks fail on what they are for', () => {
   expect(invoicesGiven('send: { callback, k1, invoice: code.invoice }')).toEqual(['code.invoice'])
   expect(screenInvoiceUses('  const invoice = code.invoice')).toEqual(['const invoice = code.invoice'])
   expect(screenInvoiceUses('  return tap.invoice === code.invoice')).toEqual([])
+
+  expect(handedToServer('sendChargeToCard({ ...out.send, invoice: now.invoice })')).toEqual([
+    '{ ...out.send, invoice: now.invoice }',
+  ])
 
   const write = 'const write = useCallback((next: Tap | null) => {\n    tapNow.current = next\n    setTap(next)\n  }, [])\n'
   expect(tapWritesOutsideWrite(write)).toEqual([])
