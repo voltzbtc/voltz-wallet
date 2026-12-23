@@ -47,7 +47,7 @@ afterEach(() => {
   Platform.OS = realOs
 })
 
-describe('the lock state (I7)', () => {
+describe('the lock state', () => {
   test.each(['none', 'pinned', 'locked', 'guided'])('hands over %s as the platform says it', async state => {
     phone.lock(state)
     expect(await lockState()).toBe(state)
@@ -104,7 +104,7 @@ describe('the PDF', () => {
     expect((await RNFS.readDir(folder)).map(entry => entry.name)).toEqual([PDF])
   })
 
-  test('opens nothing, since the counter reads the lock between it and the share (I7)', async () => {
+  test('opens nothing, since the counter reads the lock between it and the share', async () => {
     Platform.OS = 'android'
     const share = jest.spyOn(Share, 'share')
     const file = await writeReceiptPdf(PNG, PDF)
@@ -114,7 +114,7 @@ describe('the PDF', () => {
     expect(shareSheet.shared().map(entry => entry.path)).toEqual([file])
   })
 
-  test('removes the receipt an earlier share left, and goes with the next share itself (I11)', async () => {
+  test('removes the receipt an earlier share left, and goes with the next share itself', async () => {
     Platform.OS = 'android'
     const first = await writeReceiptPdf(PNG, PDF)
     const second = await writeReceiptPdf(PNG, PDF)
@@ -178,7 +178,7 @@ describe('the print screen', () => {
     expect(printer.jobs()).toEqual([{ name: PDF, widthMm: RECEIPT_WIDTH_MM, image: PNG }])
   })
 
-  test('prints from a file in the share folder, which the next share removes (I11)', async () => {
+  test('prints from a file in the share folder, which the next share removes', async () => {
     Platform.OS = 'android'
     await printReceipt(PNG, PDF)
     const [file] = await RNFS.readDir(CARD_DIR)
@@ -193,7 +193,7 @@ describe('the print screen', () => {
   })
 
   test.each(['', 'COMPLETED', 'complete', 'unavailable'])(
-    'the answer %p, which this build does not know, is no answer and never a print that went out (I2)',
+    'the answer %p, which this build does not know, is no answer and never a print that went out',
     async word => {
       printer.answers(word)
       expect(await printReceipt(PNG, PDF)).toBe('noAnswer')

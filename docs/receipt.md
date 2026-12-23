@@ -176,7 +176,7 @@ that the counter reads the phone's lock between them. The file is named by its d
 `printReceipt` in `receiptOut.ts` hands the same PNG to `PrintManager`, which opens the phone's print
 screen. That screen shows the owner's printers, and its Save as PDF the owner's files, so at the counter
 it is as open as the share sheet and waits for the same switch and the same lock read. `canPrint` says
-whether the phone has such a screen at all. An iPhone build has no native side yet, so there it is no.
+whether the phone has such a screen at all. An iPhone build has no native side yet, so there it answers no.
 
 The page is the receipt at 58 mm wide, at the top of the printable area and centred, smaller only where
 the paper is and never larger. A 58 mm head prints 48 mm of its paper, so the drawing's 384 units land on

@@ -16,7 +16,7 @@ afterEach(() => {
   delete require('react-native').NativeModules.NativeVoltzReceipt
 })
 
-test('a binary without the module loads, its lock state is unknown, and it makes no PDF and no print (I7)', async () => {
+test('a binary without the module loads, its lock state is unknown, and it makes no PDF and no print', async () => {
   const { spec, lockState, writeReceiptPdf, canPrint, printReceipt } = build()
   expect(spec).toBeNull()
   expect(await lockState()).toBe('unknown')

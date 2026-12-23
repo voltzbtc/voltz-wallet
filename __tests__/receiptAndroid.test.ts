@@ -27,7 +27,7 @@ test('the module registers under the name the spec asks for, in the package the 
   expect(code(read('android/app/src/main/java/app/usevoltz/MainApplication.kt'))).toContain(`add(${asked}Package())`)
 })
 
-test('each lock state goes over in its own word, and only no lock at all goes over as none (I7)', () => {
+test('each lock state goes over in its own word, and only no lock at all goes over as none', () => {
   expect(branches(MODULE, 'ActivityManager\\.LOCK_TASK_MODE_')).toEqual([
     ['NONE', 'none'],
     ['PINNED', 'pinned'],
@@ -49,7 +49,7 @@ test('a PDF that could not be written whole is removed before the failure goes o
   expect(source).toMatch(/file\.delete\(\) promise\.reject\(E_FAILED/)
 })
 
-test('only a completed job goes over as completed, and each end in its own word (I2)', () => {
+test('only a completed job goes over as completed, and each end in its own word', () => {
   expect(branches(PRINT, 'PrintJobInfo\\.STATE_')).toEqual([
     ['COMPLETED', 'completed'],
     ['FAILED', 'failed'],
