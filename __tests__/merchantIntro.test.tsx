@@ -316,6 +316,24 @@ describe('the Receipts card', () => {
     expect((await settings.loadReceiptPrefs('w2')).phoneScreens).toBe(false)
   })
 
+  test('a start that fails after a refused setting says both', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    await mount()
+    jest.spyOn(settings, 'saveReceiptPrefs').mockRejectedValueOnce(new Error('ENOSPC'))
+    await flip(true)
+    const write = jest.spyOn(RNFS, 'writeFile').mockRejectedValue(new Error('ENOSPC'))
+    try {
+      await ReactTestRenderer.act(async () => {
+        start()[0].props.onPress()
+      })
+      await settle()
+    } finally {
+      write.mockRestore()
+    }
+    const said = tree!.root.findByType(FooterAnswer).findAllByType(ErrorBox).map(box => box.props.message)
+    expect(said).toEqual([NOT_SAVED(), i18n.t('merchant.startFailed')])
+  })
+
   test('takes one flip at a time', async () => {
     let land!: () => void
     await mount()

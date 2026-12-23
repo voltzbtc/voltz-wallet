@@ -231,8 +231,6 @@ export function MerchantIntroScreen(): React.JSX.Element {
   ]
 
   const held = hold === 'exit' || hold === 'unread'
-  // A setting that was not written holds Start as a start that failed does, so both answer over it.
-  const refusal = receipts.notSaved ? t('street.writeFailed') : failed ? t('merchant.startFailed') : null
 
   return (
     <Screen
@@ -241,10 +239,12 @@ export function MerchantIntroScreen(): React.JSX.Element {
       layout="padded"
       footer={
         <View style={styles.footer}>
-          {(held || refusal !== null) && (
+          {(held || receipts.notSaved || failed) && (
             <FooterAnswer>
               <View style={styles.answers}>
-                <ErrorBox message={refusal} />
+                {/* A setting that was not written holds Start as a start that failed does, so both answer over it. */}
+                {receipts.notSaved && <ErrorBox message={t('street.writeFailed')} />}
+                {failed && <ErrorBox message={t('merchant.startFailed')} />}
                 {held && (
                   <Notice>
                     <Txt role="caption">{t(hold === 'exit' ? 'merchant.exitHeld' : 'merchant.exitUnknown')}</Txt>
