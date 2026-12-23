@@ -37,6 +37,8 @@ src/
     merchant.ts merchantMode.ts   charge mode: the keypad's amount, the charge, which receive pays it and what
                         the counter is offered for its receipt, and the mode's one file, its only writer, with the
                         boot's rule for opening into it
+    cardTap.ts          a Lightning card on a charge: which texts are a card, the one caller of a card's server, and
+                        the rules by which a tap takes an answer, pure
     allowance.ts        authorized charges: the switch, the form, the states and the words, free of the SDK
     allowanceFormat.ts  a USDB amount as the charges screens write it, and an authorization as a navigation param
     allowanceIdentity.ts  the keys of the wallet's accounts 1 and 2, derived from its words, the one proof of which opened
