@@ -1355,11 +1355,15 @@ describe('an earlier year the store hands back', () => {
     })
   }
 
-  // Google refuses the product while an earlier purchase of it is not consumed.
+  // Google refuses the product while an earlier purchase of it is not consumed, and once it is the
+  // sheet opens, which the person here closes.
   function googleHolds(): void {
     Object.defineProperty(Platform, 'OS', { value: 'android', configurable: true })
     double.control.state.open = [purchase(earlier, `token-${earlier}`, '1')]
-    double.control.scriptBuy(() => ({ status: 'failed', code: '7', subCode: null, message: null, purchase: null }))
+    double.control.scriptBuy(() => {
+      const code = double.control.state.open.length > 0 ? '7' : '1'
+      return { status: 'failed', code, subCode: null, message: null, purchase: null }
+    })
   }
 
   // The book after Stop waiting, which keeps who opened the earlier order and what it sells.
@@ -1552,6 +1556,125 @@ describe('an earlier year the store hands back', () => {
       expect(texts(tree)).not.toContain(en.store.retry)
       expect(button(tree, en.useDomain.pay!)).toBeUndefined()
       expect(sheets()).toBe(0)
+    })
+  })
+
+  // The sync can bring the year while a press that goes on to the store is out. The store holds nothing
+  // of it by then, so its sheet would sell the host the same year again.
+  describe.each(['apple', 'google'] as const)('delivered by the sync before the store opens, on %s', store => {
+    let foreground: () => Promise<void>
+    beforeEach(() => {
+      if (store === 'apple') {
+        appleHolds(earlier)
+      } else {
+        googleHolds()
+      }
+      foreground = root()
+    })
+
+    // The app comes back in front, and the gateway delivers the year and has Google consume it.
+    async function brought(): Promise<void> {
+      answers['/api/store/confirm'] = [deliveredTo(earlier, HOST), deliveredTo(own, HOST, LATER)]
+      await foreground()
+      if (store === 'google') {
+        double.control.state.open = []
+      }
+    }
+
+    // Presses `label` and holds the order until the year came.
+    async function pressAcross(tree: ReactTestRenderer.ReactTestRenderer, label: string): Promise<void> {
+      let answer!: (reply: Reply) => void
+      answers['/api/store/order'] = [new Promise<Reply>(resolve => (answer = resolve))]
+      await press(tree, label)
+      await brought()
+      await ReactTestRenderer.act(async () => answer(ownOrder()))
+      await settle()
+    }
+
+    test.each([
+      ['known', true],
+      ['unknown', false],
+    ])('a first Pay, with the order %s to the book, shows the year', async (_label, known) => {
+      if (known) {
+        await left(HOST, true)
+      }
+      const tree = await render()
+      await pressAcross(tree, en.useDomain.pay!)
+      expect(texts(tree)).toContain(renewed(HOST))
+      expect(button(tree, en.useDomain.pay!)).toBeUndefined()
+      expect(sheets()).toBe(0)
+      expect(confirmed()).toEqual([earlier])
+    })
+
+    // The line of the first press asks for this one.
+    test('a second Pay, after a first that could not confirm it, shows the year', async () => {
+      const tree = await render()
+      answers['/api/store/order'] = [ownOrder()]
+      answers['/api/store/confirm'] = [refusal(402, 'purchase_pending')]
+      await press(tree, en.useDomain.pay!)
+      expect(texts(tree)).toContain(line)
+      expect(sheets()).toBe(1)
+      await pressAcross(tree, en.useDomain.pay!)
+      expect(texts(tree)).toContain(renewed(HOST))
+      expect(texts(tree)).not.toContain(line)
+      expect(sheets()).toBe(1)
+      expect(confirmed()).toEqual([earlier, earlier])
+    })
+
+    // Pay reads the file of a payment owed before it reaches the store.
+    test('while Pay still reads the payment owed, shows the year', async () => {
+      const tree = await render()
+      let answer!: () => void
+      const reading = jest
+        .spyOn(jest.requireMock('../src/wallet/domainOnboard') as { loadPendingPurchase(): Promise<null> }, 'loadPendingPurchase')
+        .mockImplementationOnce(() => new Promise(resolve => (answer = () => resolve(null))))
+      await press(tree, en.useDomain.pay!)
+      await brought()
+      answers['/api/store/order'] = [ownOrder()]
+      await ReactTestRenderer.act(async () => answer())
+      await settle()
+      reading.mockRestore()
+      expect(texts(tree)).toContain(renewed(HOST))
+      expect(sheets()).toBe(0)
+    })
+
+    describe('on the first-year form', () => {
+      beforeEach(() => {
+        mockParams = undefined
+        jest.mocked(claimDomain).mockRejectedValue(new Error('domain_tier_not_paid'))
+      })
+
+      async function typed(): Promise<ReactTestRenderer.ReactTestRenderer> {
+        const tree = await render()
+        await ReactTestRenderer.act(async () => {
+          tree.root.findAllByType(TextInput)[0]!.props.onChangeText('bakery.com.br')
+        })
+        await settle()
+        return tree
+      }
+
+      test('while the order is out, Continue shows the steps', async () => {
+        const tree = await typed()
+        await pressAcross(tree, en.useDomain.continue!)
+        expect(texts(tree)).toContain(en.useDomain.stepsTitle)
+        expect(sheets()).toBe(0)
+      })
+
+      // The claim was answered before the year came, so it still says the year is unpaid.
+      test('while the claim is out, Continue shows the steps', async () => {
+        const tree = await typed()
+        let answer!: () => void
+        jest
+          .mocked(claimDomain)
+          .mockImplementationOnce(() => new Promise((_resolve, reject) => (answer = () => reject(new Error('domain_tier_not_paid')))))
+        await press(tree, en.useDomain.continue!)
+        await brought()
+        answers['/api/store/order'] = [ownOrder()]
+        await ReactTestRenderer.act(async () => answer())
+        await settle()
+        expect(texts(tree)).toContain(en.useDomain.stepsTitle)
+        expect(sheets()).toBe(0)
+      })
     })
   })
 

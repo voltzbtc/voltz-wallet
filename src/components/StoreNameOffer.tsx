@@ -18,6 +18,7 @@ import {
   recordSpendIntent,
   storeCredits,
   storeOrderViews,
+  storePressStart,
   syncStorePurchases,
   type NameCheck,
   type StoreBuyOutcome,
@@ -680,6 +681,7 @@ function Offer({
   // I3). A name on the customer's own domain costs nothing and is registered directly.
   const act = (using: boolean): Promise<void> =>
     guarded(async () => {
+      const since = storePressStart()
       if (namesFree) {
         await registerFree(name)
         return
@@ -715,7 +717,7 @@ function Offer({
       if (closed.current) {
         return
       }
-      await settle(name, await buyInStore('name', name, undefined, false, () => !closed.current), deps)
+      await settle(name, await buyInStore('name', name, undefined, false, () => !closed.current, since), deps)
     })
 
   // Settles what the store holds open, then spends the credit the purchase delivered, if it has. A

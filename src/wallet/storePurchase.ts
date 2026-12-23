@@ -813,6 +813,31 @@ const inFlight = new Set<string>()
 const concluded = new Map<string, number>()
 let conclusions = 0
 
+// What each order delivered in the session gave, a year on its host or a credit for a name of its
+// product on a domain, to the wallet that confirmed it. `at` is where the session's answers stood as
+// the screens heard it, and past them all until then, since a price still up may be pressed while the
+// settle writes the book. Confirmed again it gives nothing new, so an order keeps its first place.
+type Delivery = {
+  at: number
+  pubkey: string
+  productId: string
+  place: string
+  result: Extract<ConfirmVerdict, { kind: 'delivered' }>
+}
+const deliveries = new Map<string, Delivery>()
+
+// Where a delivery landed, as the gateway names it, the host of a year or the domain of a credit.
+function placeGiven(body: Record<string, unknown>): string {
+  const place = body.host ?? (body.credit as { domain?: unknown } | null | undefined)?.domain
+  return typeof place === 'string' ? place : ''
+}
+
+// Where the session's answers stand, which a press reads as it begins and hands to `buyInStore`. What
+// the root's sync delivers while the screen still reads the credits or the claim belongs to the press.
+export function storePressStart(): number {
+  return conclusions
+}
+
 // The latest settle of each order, by reference, kept for the session as `concluded` is. Each ends once
 // the book holds its answer and the screens heard it.
 const settling = new Map<string, Promise<SettleResult>>()
@@ -855,6 +880,10 @@ async function settleAndTell(purchase: StorePurchase & { reference: string }, ct
     result = { kind: 'retry' }
   } finally {
     inFlight.delete(key)
+  }
+  const given = deliveries.get(purchase.reference)
+  if (given?.at === Infinity) {
+    given.at = ++conclusions
   }
   settledListeners.forEach(cb => cb(purchase.reference, result))
   return result
@@ -916,6 +945,10 @@ async function settleOnce(purchase: StorePurchase & { reference: string }, ctx: 
   // Only a delivery or a refusal the gateway gives as final finishes, and finish reaches only Apple.
   if (verdict.kind === 'delivered' || verdict.kind === 'refused') {
     concluded.set(reference, ++conclusions)
+    if (verdict.kind === 'delivered' && !deliveries.has(reference)) {
+      const { productId } = purchase
+      deliveries.set(reference, { at: Infinity, pubkey: deps.pubkey, productId, place: placeGiven(verdict.body), result: verdict })
+    }
     await finishQuietly(purchase)
   }
   if (verdict.kind === 'delivered') {
@@ -1006,11 +1039,11 @@ export type StoreBuyOutcome =
   | { kind: 'paidElsewhere'; reference: string }
   // The root's sync settled the order after the gateway handed it out, so the store never opened. It is
   // answered once that settle wrote the book, and the screen shows what the sync settled, as the book
-  // keeps it. A name of an earlier order that the store handed back and the gateway delivered ends here
-  // too, since its credit pays for the name being bought.
+  // keeps it. A name of an earlier order delivered during the press, by the sync or once the store
+  // handed it back, ends here too, since its credit pays for the name being bought.
   | { kind: 'settledMeanwhile'; reference: string }
-  // The reference is the one the settled purchase carries. A year delivered under an earlier order of
-  // the same host ends here too, being the year this press asked for.
+  // The reference is the one the settled purchase carries. A year delivered during the press under an
+  // earlier order of the same host ends here too, being the year this press asked for.
   | { kind: 'settled'; reference: string; result: SettleResult }
   // The store handed back another purchase in place of this order's, and nothing was paid for this one.
   // The view is what that purchase shows, with no subject when the book does not say what it was for.
@@ -1098,13 +1131,15 @@ async function settleEarlier(
 // the renewal. `wanted` is asked before each step that leaves the device, the order, the store's list,
 // the confirmation of a purchase it lists and the store's sheet, so a screen closed behind its press
 // goes no further and ends as a cancel, whose order's hold lapses on its own. What follows the store's
-// sheet runs whatever `wanted` says, since the money already left.
+// sheet runs whatever `wanted` says, since the money already left. `since` is where the session's
+// answers stood when the person pressed (`storePressStart`).
 export async function buyInStore(
   kind: StoreKind,
   subject: string,
   ctx: StoreContext = liveStoreContext(),
   renewal = false,
   wanted: () => boolean = () => true,
+  since = storePressStart(),
 ): Promise<StoreBuyOutcome> {
   const wallet = ctx.walletId()
   if (!storeAvailable() || !wallet) {
@@ -1113,7 +1148,6 @@ export async function buyInStore(
   if (await minorBySignal()) {
     return { kind: 'adultsOnly' }
   }
-  const since = conclusions
   let deps: StoreGatewayDeps
   try {
     deps = await ctx.gateway()
@@ -1201,6 +1235,29 @@ export async function buyInStore(
   if ((concluded.get(order.reference) ?? 0) > since) {
     await settling.get(order.reference)?.catch(() => undefined)
     return { kind: 'settledMeanwhile', reference: order.reference }
+  }
+  // An earlier order delivered since the press began may already give what is being bought, a year of
+  // the host or this wallet's credit for a name of the product. The store no longer holds its purchase
+  // and would sell the same again, so this is asked last, with nothing awaited between it and the
+  // store. The latest carries the year's end date as it now stands. A host whose year went to another
+  // wallet is neither this one's to buy nor to be told about, so the press names nothing and the next
+  // one asks the gateway again.
+  const given = [...deliveries]
+    .filter(
+      ([, d]) =>
+        d.at > since &&
+        d.productId === order.productId &&
+        samePlace(d.place, sells.place) &&
+        (kind === 'tier' || d.pubkey === deps.pubkey),
+    )
+    .pop()
+  if (given) {
+    const [reference, { pubkey, result }] = given
+    await settling.get(reference)?.catch(() => undefined)
+    if (pubkey !== deps.pubkey) {
+      return STILL_FINISHING
+    }
+    return kind === 'name' ? { kind: 'settledMeanwhile', reference } : { kind: 'settled', reference, result }
   }
   if (!wanted()) {
     return { kind: 'failed', code: 'cancelled' }

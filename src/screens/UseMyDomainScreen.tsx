@@ -51,6 +51,7 @@ import {
   onStoreSettled,
   samePlace,
   storeOrderViews,
+  storePressStart,
   syncStorePurchases,
   type DeliveredYear,
   type SettleResult,
@@ -780,6 +781,7 @@ export function UseMyDomainScreen(): React.JSX.Element {
       return
     }
     seq.current += 1
+    const since = storePressStart()
     let owes: boolean | null = null
     try {
       owes = await owed()
@@ -825,7 +827,7 @@ export function UseMyDomainScreen(): React.JSX.Element {
           setError(reason(t, refusal ?? '', false, false, 'store.retry'))
           return
         }
-        await buyYear(host, false)
+        await buyYear(host, false, since)
         return
       }
       setQuote(await quoteDomain(d, host))
@@ -1131,14 +1133,15 @@ export function UseMyDomainScreen(): React.JSX.Element {
   // says it is not available; a store still pricing says so here, since its Skeleton says nothing
   // about the press. Its outcome shows whatever was pressed since, being what the store and the book
   // now hold for the host. A screen left behind the press opens no order and no store sheet.
-  async function buyYear(buying: string, renewing: boolean): Promise<void> {
+  // `since` is read as the press begins, so a year delivered while it asked the claim is still its own.
+  async function buyYear(buying: string, renewing: boolean, since: number): Promise<void> {
     if (!storePriced) {
       if (storePrice === null) {
         setError(t('store.stillPricing'))
       }
       return
     }
-    const outcome = await buyInStore('tier', buying, undefined, renewing, () => mounted.current)
+    const outcome = await buyInStore('tier', buying, undefined, renewing, () => mounted.current, since)
     switch (outcome.kind) {
       case 'unavailable':
         setError(t('store.unavailable'))
@@ -1210,13 +1213,14 @@ export function UseMyDomainScreen(): React.JSX.Element {
       return
     }
     seq.current += 1
+    const since = storePressStart()
     let owes: boolean | null = null
     try {
       owes = await owed()
       if (owes) {
         return
       }
-      await buyYear(renewHost, true)
+      await buyYear(renewHost, true, since)
     } catch (err) {
       // What throws here ran before any order opened, since buyInStore answers each of its failures
       // as an outcome. A failure before the file of a payment owed answered may sit beside that
