@@ -51,9 +51,10 @@ const PARTS: Record<Part, { size: number; line: number; weight: '400' | '700'; c
 // Characters of the monospace face on one line, whose glyphs are 0.6 of the size on both platforms.
 const MONO_CHARS = Math.floor(INNER / (font.size.xl * 0.6))
 
-// A letter with the marks that sit on it, and an emoji with what it is joined to. A line broken inside
-// one draws a loose mark at the start of the next.
-const CLUSTER = /[\s\S]\p{M}*(?:\u200D[\s\S]\p{M}*)*/gu
+// A letter with the marks that sit on it, an emoji with what it is joined to, and a Thai or Lao consonant
+// with the vowels written before and after it. A line broken inside one leaves a loose piece on the
+// other.
+const CLUSTER = /[\u0E40-\u0E44\u0EC0-\u0EC4]?[\s\S][\p{M}\u0E30-\u0E33\u0E45\u0EB0-\u0EB3]*(?:\u200D[\s\S]\p{M}*)*/gu
 
 // The text in lines that fit, broken at spaces, and between letters only where one word is wider than
 // the paper, as a name written without spaces is. Nothing is cut, since a receipt states its lines whole.
