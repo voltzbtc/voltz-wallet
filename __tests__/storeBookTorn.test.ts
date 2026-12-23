@@ -46,7 +46,7 @@ const ctx: StoreContext = {
 }
 
 const CHECK: NameCheck = { domain: 'usevoltz.app', name: 'alice', after: 'register', attempt: ['c-1'] }
-const EMPTY = { orders: {}, bought: {}, waits: {}, unknown: {}, about: {}, outcomes: {}, checks: {} }
+const EMPTY = { orders: {}, bought: {}, waits: {}, asked: {}, unknown: {}, about: {}, outcomes: {}, checks: {} }
 
 // Jest maps the spec to its in-memory double, which is never null.
 const Durable = NativeVoltzDurable as NonNullable<typeof NativeVoltzDurable>

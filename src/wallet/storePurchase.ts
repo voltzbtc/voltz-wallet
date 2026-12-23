@@ -395,8 +395,9 @@ function confirmVerdict(reply: Reply, reference: string): ConfirmVerdict {
 export const CONFIRM_LIMIT_MS = 30_000
 
 // Asks the gateway to deliver a purchase. The reference sent is the one the store handed back inside
-// the purchase, never one remembered by the app, and the Apple JWS never travels: the gateway asks
-// the App Store for the transaction by its id.
+// the purchase, which the book keeps with it when it is asked about again, never the order a press just
+// opened. The Apple JWS never travels, since the gateway asks the App Store for the transaction by its
+// id.
 export async function confirmStorePurchase(
   deps: StoreGatewayDeps,
   purchase: StorePurchase & { reference: string },
@@ -538,20 +539,24 @@ export function laterWait(attempts: number): number {
 }
 
 // Which wallet opened each order, what the store last answered a purchase for it, when a purchase
-// may be asked about again, and which wallets the gateway told it does not know an order. Nothing in
-// it is secret and none of it is the source of truth, which is the gateway's: a lost file only costs
-// trying the connected wallet.
+// may be asked about again, which Play purchases the gateway has not answered about, and which wallets
+// the gateway told it does not know an order. Nothing in it is secret, the token of a Play purchase
+// included, since only the order's wallet can sign for it. None of it is the source of truth, which is
+// the gateway's: a lost file only costs trying the connected wallet.
 //
 // So a book that cannot be read is read by the screens as empty, as a lost one is, and is never
 // refused: settleOnce writes it on every confirmation and the deletion cleanup forgets rows in it,
 // and a refusal would stop both for good. It is set aside on the first write instead
 // (store-orders.json.unreadable), never written over nor deleted, so what it held stays on the device
-// for support, and Support reads it as unread while it is there (storeBookEvidence). The one payment
-// fact only the book holds, an Ask to Buy still pending on Apple, goes with it, and the store's sheet
-// can open again for that order (docs/store-bridge.md).
+// for support, and Support reads it as unread while it is there (storeBookEvidence). The two payment
+// facts only the book holds go with it, an Ask to Buy still pending on Apple and a Play purchase the
+// gateway has not answered about, and the store's sheet can open again after them
+// (docs/store-bridge.md).
 const BOOK = `${RNFS.DocumentDirectoryPath}/store-orders.json`
 
 type Wait = { attempts: number; nextAt: number }
+// A Play purchase as the store handed it back, under the token Google knows it by.
+type Asked = { key: string; productId: string }
 // What an order sells, so a screen opened again finds it. `place` is the domain a name is bought on,
 // or the host a year is bought for, and `renewal` marks a year bought from the renewal.
 type About = { kind: StoreKind; place: string; subject: string; renewal?: boolean }
@@ -593,7 +598,12 @@ type Book = {
   orders: Record<string, string>
   // Only the answers after which the store holds or may still take money for the order.
   bought: Record<string, 'pending' | 'purchased'>
+  // Keyed by wallet and reference, as `asked` is.
   waits: Record<string, Wait>
+  // What the gateway was asked about a Play purchase and has not answered. It consumes the purchase
+  // before it answers, and Google then lists nothing and sells the product again, so only this note says
+  // there is something left to hear. Apple's list keeps a purchase until the phone finishes it.
+  asked: Record<string, Asked>
   unknown: Record<string, string[]>
   about: Record<string, About>
   outcomes: Record<string, StoreOutcome>
@@ -601,7 +611,7 @@ type Book = {
   checks: Record<string, NameCheck & { wallet: string }>
 }
 
-const emptyBook = (): Book => ({ orders: {}, bought: {}, waits: {}, unknown: {}, about: {}, outcomes: {}, checks: {} })
+const emptyBook = (): Book => ({ orders: {}, bought: {}, waits: {}, asked: {}, unknown: {}, about: {}, outcomes: {}, checks: {} })
 
 function isMap(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -619,6 +629,7 @@ function bookOf(value: unknown): Book {
     orders: record(raw.orders),
     bought: record(raw.bought),
     waits: record(raw.waits),
+    asked: record(raw.asked),
     unknown: record(raw.unknown),
     about: record(raw.about),
     outcomes: record(raw.outcomes),
@@ -636,10 +647,12 @@ const serial = serialQueue()
 // from an empty book then, and what a change adds to one is acted on only once the write resolved (the
 // opener note buyInStore writes before the store's sheet opens), or is a fact the store or the gateway
 // keeps and answers again: a purchase the store lists until the gateway delivers, an answer of the
-// gateway that the next confirmation asks for again, a name check the credits list settles. The one
-// fact only the book holds, an Ask to Buy still pending on Apple, is noted after the opener note, so
-// its write is the first only when that note failed to write; the screens read an unreadable book as
-// empty too, so they treat the lost note the same either way (docs/store-bridge.md).
+// gateway that the next confirmation asks for again, a name check the credits list settles. That the
+// gateway was asked about a Play purchase is noted before the request leaves, so a write cut there
+// leaves the purchase on Google's list. The one fact noted after what it tells of, an Ask to Buy still
+// pending on Apple, is noted after the opener note, so its write is the first only when that note failed
+// to write; the screens read an unreadable book as empty too, so they treat the lost note the same
+// either way (docs/store-bridge.md).
 const FIRST_WRITE_CUT = 'nothing'
 
 // Throws UnreadableFile when the book, or a finished write's copy beside it, cannot be read.
@@ -684,11 +697,45 @@ function forget(book: Book, reference: string): void {
   delete book.unknown[reference]
   delete book.about[reference]
   delete book.outcomes[reference]
-  for (const key of Object.keys(book.waits)) {
-    if (key.endsWith(`:${reference}`)) {
-      delete book.waits[key]
-    }
+  dropKeyed(book.waits, reference)
+  dropKeyed(book.asked, reference)
+}
+
+// Drops what a map keyed by wallet and reference keeps of an order, for every wallet, and answers false
+// when it kept nothing.
+function dropKeyed(map: Record<string, unknown>, reference: string): void | false {
+  const keys = Object.keys(map).filter(key => key.endsWith(`:${reference}`))
+  if (keys.length === 0) {
+    return false
   }
+  keys.forEach(key => delete map[key])
+}
+
+// The Play purchases the gateway has not answered about, each as the store handed it back, or only
+// those `wallet` asked about.
+function unanswered(book: Book, wallet?: string): Array<StorePurchase & { reference: string }> {
+  const found = new Map<string, StorePurchase & { reference: string }>()
+  for (const [at, asked] of Object.entries(book.asked)) {
+    const cut = at.lastIndexOf(':')
+    const reference = at.slice(cut + 1)
+    if (wallet !== undefined && at.slice(0, cut) !== wallet) {
+      continue
+    }
+    if (typeof asked?.key !== 'string' || typeof asked.productId !== 'string') {
+      continue
+    }
+    found.set(reference, {
+      store: 'google',
+      productId: asked.productId,
+      state: 'purchased',
+      purchasedAt: 0,
+      reference,
+      key: asked.key,
+      verified: true,
+      revoked: false,
+    })
+  }
+  return [...found.values()]
 }
 
 // Keeps an outcome for an order a screen can still show, one opened here and not yet closed by the
@@ -769,8 +816,8 @@ function postpone(book: Book, key: string, now: number): void {
 }
 
 // Drops what the book keeps about this wallet once the gateway said its data is gone: the orders it
-// opened, its name checks and its place in the lists of wallets an order was unknown to. Whatever
-// another wallet opened or checks is written back as it was.
+// opened, the purchases it asked about, its name checks and its place in the lists of wallets an order
+// was unknown to. Whatever another wallet opened or checks is written back as it was.
 //
 // The opener of an order goes with no tombstone left. That is safe because a deletion never reaches
 // an order the gateway still counts as open: its store_order_open blocker refuses the request until
@@ -792,6 +839,12 @@ export function forgetWalletOrders(walletId: string): Promise<void> {
         } else {
           delete book.unknown[reference]
         }
+        changed = true
+      }
+    }
+    for (const key of Object.keys(book.asked)) {
+      if (key.startsWith(`${walletId}:`)) {
+        delete book.asked[key]
         changed = true
       }
     }
@@ -832,6 +885,17 @@ export function liveStoreContext(): StoreContext {
 // Verdicts that decided nothing final and are asked about again after a wait. A Play purchase
 // refused for good stays on the store's list until Google refunds it, so it waits too.
 const POSTPONED: ReadonlySet<SettleResult['kind']> = new Set(['later', 'notVerified', 'support', 'unknownOrder', 'refused'])
+
+// Whether a verdict says anything of the purchase. No reply, a reply that is not the gateway's, a
+// signature or a rate it refused and its own failures leave the purchase as unheard of as it was, and it
+// may have been delivered all the same.
+function answersPurchase(verdict: ConfirmVerdict): boolean {
+  if (verdict.kind !== 'later') {
+    return verdict.kind !== 'retry'
+  }
+  const { status, code } = verdict
+  return code !== null && status !== null && status < 500 && status !== 401 && status !== 429
+}
 
 async function finishQuietly(purchase: StorePurchase): Promise<void> {
   try {
@@ -957,14 +1021,29 @@ async function settleOnce(purchase: StorePurchase & { reference: string }, ctx: 
     return { kind: 'waiting', why: 'otherWallet' }
   }
   const now = (ctx.now ?? Date.now)()
-  const waitKey = `${wallet}:${reference}`
-  if ((book.waits[waitKey]?.nextAt ?? 0) > now) {
+  const noteKey = `${wallet}:${reference}`
+  if ((book.waits[noteKey]?.nextAt ?? 0) > now) {
     return { kind: 'waiting', why: 'backoff' }
   }
   const deps = await ctx.gateway()
   // The identity is read after the owner check, and a reconnect in between makes it another wallet's.
   if (ctx.walletId() !== wallet) {
     return { kind: 'retry' }
+  }
+  if (purchase.store === 'google') {
+    // Noted before the request leaves, since Google may list nothing by the time an answer is due. A
+    // note that cannot be written never holds a confirmation back.
+    const { key, productId } = purchase
+    await noteVerdict(b => {
+      if (b.asked[noteKey]?.key === key) {
+        return false
+      }
+      b.asked[noteKey] = { key, productId }
+    })
+    // The write gave a reconnect room again.
+    if (ctx.walletId() !== wallet) {
+      return { kind: 'retry' }
+    }
   }
   const verdict = await confirmStorePurchase(deps, purchase)
   if (verdict.kind === 'unknownOrder') {
@@ -976,7 +1055,9 @@ async function settleOnce(purchase: StorePurchase & { reference: string }, ctx: 
     }
     await noteVerdict(b => {
       b.unknown[reference] = refused
-      postpone(b, waitKey, now)
+      // Only this wallet has heard, and the order may be another's here.
+      delete b.asked[noteKey]
+      postpone(b, noteKey, now)
       remember(b, reference, { kind: 'support', code: 'unknown_order' })
     })
     return verdict
@@ -996,7 +1077,10 @@ async function settleOnce(purchase: StorePurchase & { reference: string }, ctx: 
     await noteVerdict(b => conclude(b, reference, { kind: 'refused', refusal: `${verdict.status} ${verdict.code}` }))
   } else if (POSTPONED.has(verdict.kind)) {
     await noteVerdict(b => {
-      postpone(b, waitKey, now)
+      postpone(b, noteKey, now)
+      if (answersPurchase(verdict)) {
+        dropKeyed(b.asked, reference)
+      }
       if (verdict.kind === 'refused') {
         // A final refusal on Google waits for Google's own refund, and no screen waits on it.
         delete b.bought[reference]
@@ -1005,6 +1089,8 @@ async function settleOnce(purchase: StorePurchase & { reference: string }, ctx: 
         remember(b, reference, { kind: 'support', code: verdict.code })
       }
     })
+  } else if (purchase.store === 'google' && answersPurchase(verdict)) {
+    await noteVerdict(b => dropKeyed(b.asked, reference))
   }
   return verdict
 }
@@ -1018,9 +1104,10 @@ function yearOutcome(about: About | undefined, body: Record<string, unknown>): S
   return year.expiresAt === null ? null : { kind: 'delivered', ...year }
 }
 
-// Every purchase the store still holds open, confirmed one at a time, since each confirmation spends
-// the gateway's rate window. Runs when the app opens, returns to the foreground and connects a
-// wallet, which together recover what a killed app or a lost answer left behind.
+// Every purchase the store still holds open, and then every Play purchase it let go of before the
+// gateway answered, confirmed one at a time, since each confirmation spends the gateway's rate window.
+// Runs when the app opens, returns to the foreground and connects a wallet, which together recover what
+// a killed app or a lost answer left behind.
 export async function syncStorePurchases(ctx: StoreContext): Promise<SettleResult[]> {
   if (!storeAvailable()) {
     return []
@@ -1034,6 +1121,11 @@ export async function syncStorePurchases(ctx: StoreContext): Promise<SettleResul
   const results: SettleResult[] = []
   for (const purchase of open) {
     results.push(await settleStorePurchase(purchase, ctx))
+  }
+  for (const purchase of currentStore() === 'google' ? unanswered(await readBook()) : []) {
+    if (!open.some(p => p.reference === purchase.reference)) {
+      results.push(await settleStorePurchase(purchase, ctx))
+    }
   }
   return results
 }
@@ -1091,10 +1183,11 @@ export type StoreBuyOutcome =
 // An earlier purchase still holds the product, and the next press may find it settled.
 const STILL_FINISHING: StoreBuyOutcome = { kind: 'failed', code: 'alreadyOwned' }
 
-// Settles a purchase the store handed back under another order's reference, and answers what the press
-// shows for it. StoreKit can answer a purchase with a transaction it still holds unfinished, whose
-// token names the order it was bought for (docs/store-bridge.md). `sells` is what the press was buying,
-// and `since` is where the session's conclusions stood when it began.
+// Settles an earlier purchase that stands before the one pressed for, and answers what the press shows
+// for it. StoreKit can answer a purchase with a transaction it still holds unfinished, whose token names
+// the order it was bought for, and the book keeps a Play purchase the gateway has not answered about
+// (docs/store-bridge.md). `sells` is what the press was buying, and `since` is where the session's
+// conclusions stood when it began.
 //
 // The store never opens a second time in the press, which ends as it does when Google refuses a product
 // still owned. The same purchase can come back again, and a person who has just read what became of an
@@ -1154,8 +1247,13 @@ async function settleEarlier(
     if (!known || kept) {
       return false
     }
-    // The store holds it as paid, so its own screen shows the wait again after Stop waiting. This
-    // press shows it only for the same place, since Check again follows the order to what it delivers.
+    // Answered now with nothing paid, and Google no longer lists it, so nothing holds a wait.
+    if (purchase.store === 'google' && !(`${wallet}:${reference}` in b.asked)) {
+      return false
+    }
+    // It was paid and nobody has said what became of it, so its own screen shows the wait again after
+    // Stop waiting. This press shows it only for the same place, since Check again follows the order to
+    // what it delivers.
     b.bought[reference] = 'purchased'
     if (samePlace(known.place, sells.place)) {
       outcome = { kind: 'waiting' }
@@ -1255,12 +1353,13 @@ export async function buyInStore(
   // The store already took the money for this order, or was asked to and may still take it. An Ask to
   // Buy still waiting on Apple is in no list but the book's, so a book that cannot be read answers a
   // retry rather than read as one without the note.
-  let last: Book['bought'][string] | undefined
+  let book: Book
   try {
-    last = (await serial(readBookStrict)).bought[order.reference]
+    book = await serial(readBookStrict)
   } catch {
     return { kind: 'orderRetry' }
   }
+  const last = book.bought[order.reference]
   if (order.state === 'paid' || last === 'purchased') {
     return { kind: 'paidElsewhere', reference: order.reference }
   }
@@ -1307,6 +1406,20 @@ export async function buyInStore(
   }
   if (!wanted()) {
     return { kind: 'failed', code: 'cancelled' }
+  }
+  // One this wallet asked about and never heard of may be delivered, with Google selling its product
+  // again, so it is asked about in place of the sale. One the book gives no place for may be for this
+  // one. A question the gateway answered in the session is no longer open, whatever the book could write.
+  const unheard = unanswered(book, wallet).find(p => {
+    const place = book.about[p.reference]?.place
+    return (
+      p.productId === order.productId &&
+      (place === undefined || samePlace(place, sells.place)) &&
+      !concluded.has(p.reference)
+    )
+  })
+  if (unheard) {
+    return settleEarlier(unheard, sells, wallet, ctx, since)
   }
   const result = await buy(order.productId, { reference: order.storeReference, accountId: order.accountId ?? undefined })
   // Whose purchase came back is read before anything is noted, since the order is bought, pending or
@@ -1370,7 +1483,8 @@ const RANK: Record<StoreOrderView['outcome']['kind'], number> = { support: 0, wa
 // ones under the order's reference, or an Ask to Buy on Apple, which has no transaction until it is
 // approved, so a screen that finds one never opens the store for a second charge. A purchase that
 // needs support stays while the store still lists it, which it stops doing once the purchase is
-// delivered from another device or refunded.
+// delivered from another device or refunded. A Play purchase the gateway has not answered about counts
+// as listed, since Google lets go of it before the answer.
 export function storeOrderViews(
   kind: StoreKind,
   place: string | null,
@@ -1409,11 +1523,16 @@ async function orderViews(kind: StoreKind, place: string | null, ctx: StoreConte
   // A list that cannot be read, or is not read, is not an empty one, so every purchase on it is still
   // held.
   const open = !listing ? null : needed ? await openPurchases().catch(() => null) : []
+  // Read after the list, since the note of a question is written before the gateway can consume what it
+  // is about.
+  const { asked } = listing && needed && currentStore() === 'google' ? await readBook() : book
   const listed = (reference: string, key?: string): boolean =>
-    open === null || open.some(p => p.reference === reference || (key !== undefined && p.key === key))
-  // A paid purchase the store no longer lists was let go, as it is once the gateway finished it or the
-  // store refunded it, so the note that it was paid stops standing and the next press asks the store
-  // again rather than showing a wait nothing holds.
+    open === null ||
+    `${wallet}:${reference}` in asked ||
+    open.some(p => p.reference === reference || (key !== undefined && p.key === key))
+  // A paid purchase the store no longer lists, and the gateway owes no answer about, was let go, as it
+  // is once the gateway finished it or the store refunded it, so the note that it was paid stops standing
+  // and the next press asks the store again rather than showing a wait nothing holds.
   const gone = mine.filter(r => open !== null && book.outcomes[r] === undefined && book.bought[r] === 'purchased' && !listed(r))
   // A support case ends once the store stops listing its purchase, delivered from another device or
   // refunded, so the case and the note of the purchase leave the book rather than staying there
@@ -1452,9 +1571,9 @@ async function orderViews(kind: StoreKind, place: string | null, ctx: StoreConte
 
 // Leaves the wait for a purchase still out with the store, whatever it last answered. Apple never
 // reports a parent declining or letting an Ask to Buy lapse, and a paid purchase the gateway has not
-// confirmed is still confirmed by the sync. The next Buy asks the store, which hands back or refuses
-// the product while it holds a paid purchase of it, and a request approved later is a second purchase,
-// which the person chose.
+// confirmed is still confirmed by the sync. The next Buy asks the gateway about a Play purchase it has
+// not answered, and otherwise asks the store, which hands back or refuses the product while it holds a
+// paid purchase of it. A request approved later is a second purchase, which the person chose.
 export async function dropStoreWait(reference: string): Promise<void> {
   await updateBook(b => {
     delete b.bought[reference]

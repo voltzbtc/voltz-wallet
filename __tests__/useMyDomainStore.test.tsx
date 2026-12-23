@@ -53,6 +53,14 @@ jest.mock('../src/wallet/domainOnboard', () => {
 
 type Double = typeof import('../specs/__mocks__/NativeVoltzStore')
 const double = jest.requireMock('../specs/NativeVoltzStore') as Double
+// The app subscribes to the store once, and the double's reset forgets who listens, so what subscribed
+// is kept for a test of Google's sheet, whose answer comes only through it.
+const listening: Array<Parameters<typeof double.default.onUpdate>[0]> = []
+const subscribe = double.default.onUpdate
+jest.spyOn(double.default, 'onUpdate').mockImplementation(handler => {
+  listening.push(handler)
+  return subscribe(handler)
+})
 
 const RNFS = (require('react-native-fs') as {
   default: {
@@ -2242,6 +2250,7 @@ describe('a sats wait whose proof another reader gave up', () => {
 describe('a year paid on Google whose answer has not come', () => {
   const os = Platform.OS
   const UNTIL = Math.floor(Date.now() / 1000) + 365 * 86_400
+  const LATER = UNTIL + 365 * 86_400
   const renewed = (until: number): string =>
     fill(en.useDomain.renewDone!, { domain: HOST, date: formatDate(until, deviceDateTimePrefs()) })
   const sheets = (): number => double.control.state.calls.buy.length
@@ -2249,12 +2258,20 @@ describe('a year paid on Google whose answer has not come', () => {
   let turn = 0
   let first = ''
   let second = ''
+  let waits: jest.SpyInstance
 
   beforeEach(() => {
     turn += 1
     first = `3c2b1a09-2f3d-4e5f-8a9b-${String(turn).padStart(12, '0')}`
     second = `4d3c2b1a-9dc0-11d1-b245-${String(turn).padStart(12, '0')}`
     Object.defineProperty(Platform, 'OS', { value: 'android', configurable: true })
+    listening.forEach(handler => double.control.state.handlers.add(handler))
+    double.control.state.direct = listening.length > 0
+    // The waits between the tries of a confirmation, taken at once.
+    const real = global.setTimeout
+    waits = jest
+      .spyOn(global, 'setTimeout')
+      .mockImplementation(((run: () => void, ms = 0) => real(run, storePurchase.SESSION_WAITS_MS.includes(ms) ? 0 : ms)) as typeof setTimeout)
     // Google lists a purchase and refuses its product until it is consumed. Consumption empties the
     // list and makes the product buyable, and nothing else does.
     double.control.scriptBuy((productId, reference) => {
@@ -2276,6 +2293,7 @@ describe('a year paid on Google whose answer has not come', () => {
     })
   })
   afterEach(() => {
+    waits.mockRestore()
     Object.defineProperty(Platform, 'OS', { value: os, configurable: true })
   })
 
@@ -2327,5 +2345,43 @@ describe('a year paid on Google whose answer has not come', () => {
     expect(button(tree, en.useDomain.pay!)).toBeUndefined()
     expect(confirmed()).toEqual([first])
     expect(sheets()).toBe(0)
+  })
+
+  // Pay, with the gateway delivering the year and no try hearing of it.
+  async function paidUnheard(): Promise<ReactTestRenderer.ReactTestRenderer> {
+    const tree = await render()
+    answers['/api/store/order'] = [orderFor(first)]
+    await press(tree, en.useDomain.pay!)
+    expect(sheets()).toBe(1)
+    expect(confirmed()).toEqual([first, first, first, first])
+    expect(texts(tree)).toContain(en.store.waitingTitle)
+    consumed()
+    calls = []
+    return tree
+  }
+
+  test('is asked about by the next Pay, which shows it and opens no sheet', async () => {
+    const tree = await paidUnheard()
+    await press(tree, en.store.stopWaiting!)
+    answers['/api/store/order'] = [orderFor(second)]
+    answers['/api/store/confirm'] = [yearFor(first, UNTIL), yearFor(second, LATER)]
+    await press(tree, en.useDomain.pay!)
+    expect(sheets()).toBe(1)
+    expect(confirmed()).toEqual([first])
+    expect(texts(tree)).toContain(renewed(UNTIL))
+    expect(button(tree, en.useDomain.pay!)).toBeUndefined()
+  })
+
+  test('keeps its wait on Check again while nobody answers, and shows once somebody does', async () => {
+    const tree = await paidUnheard()
+    await press(tree, en.receive.lnCheckAgain!)
+    expect(confirmed()).toEqual([first, first, first, first])
+    expect(texts(tree)).toContain(en.store.waitingTitle)
+    expect(button(tree, en.useDomain.pay!)).toBeUndefined()
+    answers['/api/store/confirm'] = [yearFor(first, UNTIL)]
+    await press(tree, en.receive.lnCheckAgain!)
+    expect(texts(tree)).toContain(renewed(UNTIL))
+    expect(button(tree, en.useDomain.pay!)).toBeUndefined()
+    expect(sheets()).toBe(1)
   })
 })
