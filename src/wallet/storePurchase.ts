@@ -904,15 +904,21 @@ export function liveStoreContext(): StoreContext {
 // refused for good stays on the store's list until Google refunds it, so it waits too.
 const POSTPONED: ReadonlySet<SettleResult['kind']> = new Set(['later', 'notVerified', 'support', 'unknownOrder', 'refused'])
 
+// Refusals of the host a request acts on, which the gateway gives before it reads what the request asks.
+const HOST_REFUSALS: ReadonlySet<string> = new Set(['400 not_a_domain', '404 unknown domain'])
+
 // Whether a verdict says anything of the purchase. No reply, a reply that is not the gateway's, a
-// signature or a rate it refused and its own failures leave the purchase as unheard of as it was, and it
-// may have been delivered all the same.
+// signature, a rate or a host it refused and its own failures leave the purchase as unheard of as it was,
+// and it may have been delivered all the same.
 function answersPurchase(verdict: ConfirmVerdict): boolean {
   if (verdict.kind !== 'later') {
     return verdict.kind !== 'retry'
   }
   const { status, code } = verdict
-  return code !== null && status !== null && status < 500 && status !== 401 && status !== 429
+  if (code === null || status === null || HOST_REFUSALS.has(`${status} ${code}`)) {
+    return false
+  }
+  return status < 500 && status !== 401 && status !== 429
 }
 
 async function finishQuietly(purchase: StorePurchase): Promise<void> {

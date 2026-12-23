@@ -2211,6 +2211,8 @@ describe('a Google purchase whose answer has not come', () => {
       ['a rate refused', () => [refusal(429, 'too many requests')]],
       ['a signature refused twice', () => [refusal(401, 'invalid_signature'), refusal(401, 'invalid_signature')]],
       ['a 200 that names no delivery', () => [json(200, { state: 'held' })]],
+      ['a host the gateway does not serve', () => [refusal(404, 'unknown domain')]],
+      ['a host it cannot read as a domain', () => [refusal(400, 'not_a_domain')]],
     ])('%s says nothing of the purchase, so no press opens the store until it is answered', async (_label, silence) => {
       await lost('tier')
       for (let press = 0; press < 2; press += 1) {

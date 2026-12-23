@@ -104,8 +104,9 @@ delivers anything.
   finishes it.
 
   - Only an answer about the purchase takes it out. No reply, a body that is not the gateway's, a
-    failure of its own (any 5xx), a signature or a rate it refused (401, 429) leave it. An unknown order
-    is an answer for the wallet that was told so, and leaves what another wallet here asked.
+    failure of its own (any 5xx), a signature or a rate it refused (401, 429) and a host it refused
+    (404 `unknown domain`, 400 `not_a_domain`) leave it. An unknown order is an answer for the wallet that
+    was told so, and leaves what another wallet here asked.
   - The sync asks again about each one Google no longer lists, under the same growing wait. One whose
     wallet is off the device is asked about by nobody, since another wallet's signature would tie the two
     at the gateway, and it leaves the book when that wallet is removed (`forgetWalletQuestions`).
