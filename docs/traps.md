@@ -561,3 +561,32 @@ the delegate before launch finishes, or the tap that launched the app may not re
 hook on `UIApplicationDidFinishLaunchingNotification` is not ordered against a scene's delivery.
 `__tests__/sceneLifecycle.test.ts` holds all three. See [docs/app-lock.md](app-lock.md) and
 [docs/push-notifications.md](push-notifications.md).
+
+## 46. A card's OK is not a payment, its ERROR is not a refusal, and its server is a host the card's writer chose
+
+A Lightning card touched to a charge is a link (`lnurlw`, LUD-03) to a server that pays whatever invoice
+it is sent. Its OK comes before it pays, so it never shows Paid, which stays with the Lightning receive of
+the charge's own invoice (trap 28). Its ERROR can come after a payment left or while one is in flight. The
+LNbits Bolt Card extension answers "Payment failed or is still pending." and its withdraw extension
+answers one ERROR for the payment and for every step after it, and no answer says which server wrote it.
+So from the moment the invoice is sent the code is handed out. It takes no other card, whatever the server
+answers, and only a failure before that moment lets the next card in.
+
+The charge's own invoice is what the server is sent. The SDK's `lnurlWithdraw` takes no invoice and mints
+a second one, which leaves two payable invoices for one sale.
+
+An answer belongs to the tap that asked for it and to the code that tap was made for. After Cancel and a
+new charge there is a code on screen again, so checking that some code is up lets the first card's answer
+send the second sale's invoice. `cardStep` in `src/wallet/cardTap.ts` compares the tap itself, the code's
+number and its invoice before it reads the answer, and the invoice sent is the one the tap was made with.
+
+The SDK's `parse` files a server's refusal under `InvalidInput`, in the words "Lnurl error: endpoint
+error:", and not under the `LnurlError` an LNURL payment throws, so `cardReadFailure` in
+`src/wallet/errors.ts` reads the words. It takes a card only as its `lnurlw://` text, since a bare https
+URL is no destination to it.
+
+The host is the card writer's choice, so the app judges the whole URL with its own pattern (React
+Native's `URL` finds a host in almost any text), asks https names only and keeps the second request on the
+card's own host. The link and its `k1` let whoever holds them ask that server for money, so neither is
+ever logged. `__tests__/cardTap.test.ts`, `__tests__/cardTapSource.test.ts` and
+`__tests__/sparkCard.test.ts` hold it. See [docs/trust-model.md](trust-model.md).
