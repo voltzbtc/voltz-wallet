@@ -12,6 +12,7 @@ import {
   StyleSheet,
   Text,
 } from 'react-native'
+import QRCode from 'react-native-qrcode-svg'
 import Svg from 'react-native-svg'
 import RNFS from 'react-native-fs'
 import i18n from '../src/i18n'
@@ -253,6 +254,17 @@ const LINES = [
 const said = (): string[] => LINES.filter(key => has(t(key)))
 const spins = (key: string): boolean => button(key)!.props.loading === true
 
+// Exit's own target, whose style places it in the header.
+const exitStyle = (): Record<string, unknown> => {
+  const [exit] = tree!.root.findAll(
+    node =>
+      typeof node.type === 'string' &&
+      node.props.accessibilityRole === 'button' &&
+      node.findAllByType(Text).some(n => n.props.children === t('merchant.exit')),
+  )
+  return StyleSheet.flatten(exit!.props.style) as Record<string, unknown>
+}
+
 async function pressExit(): Promise<void> {
   const [exit] = tree!.root.findAll(
     node =>
@@ -487,6 +499,32 @@ describe('what Paid offers', () => {
       await ReactTestRenderer.act(async () => Dimensions.set({ window: start, screen: start }))
     }
   })
+})
+
+// Named by start and end, which the layout engine turns around in a language read from the right.
+test.each([1, 3.571])('at a text size of %s Exit is at the end margin on the keypad, the code, Paid and the receipt', async fontScale => {
+  const start = Dimensions.get('window')
+  const size = { ...start, width: 402, height: 874, fontScale }
+  await ReactTestRenderer.act(async () => Dimensions.set({ window: size, screen: size }))
+  const atEnd = { alignItems: 'flex-end', marginStart: 'auto' }
+  try {
+    await allow()
+    await mount()
+    expect(exitStyle()).toMatchObject(atEnd)
+    mockSdk.invoices = ['lnbc78520n1shown']
+    await typeDigits('2', '1')
+    await press('merchant.charge')
+    expect(tree!.root.findAllByType(QRCode)).toHaveLength(1)
+    expect(exitStyle()).toMatchObject(atEnd)
+    await hear(paidRecord('lnbc78520n1shown'))
+    expectPaid()
+    expect(exitStyle()).toMatchObject(atEnd)
+    await toReceipt()
+    expect(button('merchant.sendPhoto')).toBeDefined()
+    expect(exitStyle()).toMatchObject(atEnd)
+  } finally {
+    await ReactTestRenderer.act(async () => Dimensions.set({ window: start, screen: start }))
+  }
 })
 
 describe('the receipt', () => {

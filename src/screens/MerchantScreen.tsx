@@ -765,7 +765,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
         onPress={() => leave('exit')}
         feedback="link"
         hitSlop={space.sm}
-        style={[styles.exit, !large && styles.exitAtEnd]}>
+        style={styles.exit}>
         <Txt role="labelStrong" tone="accent">
           {t('merchant.exit')}
         </Txt>
@@ -1203,13 +1203,11 @@ const styles = StyleSheet.create({
   headerTitle: {
     flexShrink: 1,
   },
+  // The word is narrower than its target, so it is held at the target's end, and the target at the header's,
+  // beside the title, wrapped under it and stacked under it.
   exit: {
     minHeight: touch.min,
     justifyContent: 'center',
-  },
-  // The word is narrower than its target, so it is held at the target's end, and the target at the header's,
-  // under the title too.
-  exitAtEnd: {
     alignItems: 'flex-end',
     marginStart: 'auto',
   },

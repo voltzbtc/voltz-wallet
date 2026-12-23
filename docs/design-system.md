@@ -259,14 +259,14 @@ and 2 times on Android, and every screen is checked at both.
   it rather than running past the edge. A half-width button that cannot wrap between
   words takes `singleLine`, so its label shrinks on one line, and a header with a control across from
   its label wraps, so the control drops under it instead of leaving the screen. The charge header goes
-  further below that width: its title keeps one line that shrinks to fit, with Exit under it at its
-  full size, since a title on two lines would take the height the amount is read in. Import's word grid
-  goes to one column, each word across the grid. Send's Paste, Scan and Contacts, and the tag button
-  under them, each take a row across the screen, with `space.lg` at the sides. A row with a control
-  beside its text (the received allowance's Cobrar, the balance card's link and actions) stacks the
-  control under the text below the same width, across the row, so the text keeps the whole width. An
-  authorization row's status is a label and not a control, so it goes under the text at its own width,
-  on the start side.
+  further below that width: its title keeps one line that shrinks to fit, with Exit under it at the
+  end margin and at its full size, since a title on two lines would take the height the amount is
+  read in. Import's word grid goes to one column, each word across the grid. Send's Paste, Scan and
+  Contacts, and the tag button under them, each take a row across the screen, with `space.lg` at the
+  sides. A row with a control beside its text (the received allowance's Cobrar, the balance card's
+  link and actions) stacks the control under the text below the same width, across the row, so the
+  text keeps the whole width. An authorization row's status is a label and not a control, so it goes
+  under the text at its own width, on the start side.
   A group that regroups is drawn with `Regroup` (`components/Regroup.tsx`), which mounts it again on
   each side, since a view kept across a live size change carries its height in the column as its
   width in the row and pushes the control off the screen. What must stay mounted, as Import's fields
