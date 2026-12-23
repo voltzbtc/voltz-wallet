@@ -2164,6 +2164,77 @@ describe('a Google purchase whose answer has not come', () => {
       expect(sent()).toEqual([[REF, 'token-1']])
     })
 
+    describe('and whose note the book could not take', () => {
+      let refusals: jest.SpyInstance[]
+      const refuse = (method: 'writeFile' | 'readFile', message: string): void => {
+        refusals.push(jest.spyOn(require('react-native-fs').default, method).mockRejectedValue(new Error(message)))
+      }
+      const allow = (): void => refusals.splice(0).forEach(spy => spy.mockRestore())
+      beforeEach(() => {
+        refusals = []
+      })
+      afterEach(allow)
+
+      // Asked about with the book out of reach, delivered and consumed at the gateway, and nothing heard.
+      async function unnoted(method: 'writeFile' | 'readFile', message: string): Promise<void> {
+        await boot('android', { [BOOK]: '{}' })
+        googleSells()
+        double.control.state.open = [googlePurchase({ productIds: [PRODUCT.tier] })]
+        answers['/api/store/confirm'] = [...LOST]
+        refuse(method, message)
+        expect(await sp.syncStorePurchases(context())).toEqual([{ kind: 'retry' }])
+        consumed()
+        calls = []
+      }
+
+      test.each([
+        ['no room to write it', 'writeFile' as const, 'ENOSPC: no space left on device'],
+        ['the book refused by the platform', 'readFile' as const, 'EACCES: permission denied'],
+      ])('is asked about before a sale for the rest of the session, with %s', async (_label, method, message) => {
+        await unnoted(method, message)
+        allow()
+        answers['/api/store/order'] = [orderOf('tier', REF_B)]
+        answers['/api/store/confirm'] = [deliveredOf('tier', REF)]
+        expect(await buyOf('tier')).toMatchObject(told('tier', REF))
+        expect(sheets()).toBe(0)
+        expect(sent()).toEqual([[REF, 'token-1']])
+        expect((await bookNow()).asked).toEqual({})
+      })
+
+      test('goes into the book once it can be written, and outlives a restart from then on', async () => {
+        await unnoted('writeFile', 'ENOSPC: no space left on device')
+        allow()
+        answers['/api/store/confirm'] = [...LOST]
+        expect(await sp.syncStorePurchases(context())).toEqual([{ kind: 'retry' }])
+        expect((await bookNow()).asked).toEqual(noted('tier'))
+        await reopened()
+        calls = []
+        answers['/api/store/order'] = [orderOf('tier', REF_B)]
+        answers['/api/store/confirm'] = [deliveredOf('tier', REF)]
+        expect(await buyOf('tier')).toMatchObject(told('tier', REF))
+        expect(sheets()).toBe(0)
+      })
+
+      test('ends on an answer the book cannot note either, and the next press reaches the store', async () => {
+        await unnoted('writeFile', 'ENOSPC: no space left on device')
+        answers['/api/store/order'] = [orderOf('tier', REF_B), orderOf('tier', REF_B)]
+        answers['/api/store/confirm'] = [refusal(402, 'not_paid')]
+        expect(await buyOf('tier')).toEqual(LINE)
+        expect(sheets()).toBe(0)
+        answers['/api/store/confirm'] = [deliveredOf('tier', REF_B)]
+        expect(await buyOf('tier')).toMatchObject({ kind: 'settled', reference: REF_B, result: { kind: 'delivered' } })
+        expect(sheets()).toBe(1)
+      })
+
+      test('goes with its wallet, whose id the next first wallet can take', async () => {
+        await unnoted('writeFile', 'ENOSPC: no space left on device')
+        await expect(sp.forgetWalletQuestions('w_a')).rejects.toThrow('ENOSPC')
+        allow()
+        expect(await sp.syncStorePurchases(context())).toEqual([])
+        expect(sent()).toEqual([])
+      })
+    })
+
     // The screens heard the year, so a note the book could not let go of stops no press.
     test('and then came, with the book unable to note it, leaves the next press to the store', async () => {
       await lost('tier')

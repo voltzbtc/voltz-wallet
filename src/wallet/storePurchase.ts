@@ -611,7 +611,11 @@ type Book = {
   checks: Record<string, NameCheck & { wallet: string }>
 }
 
-const emptyBook = (): Book => ({ orders: {}, bought: {}, waits: {}, asked: {}, unknown: {}, about: {}, outcomes: {}, checks: {} })
+// The questions the book could not take, kept for the session. Every read of the book carries them, so the
+// next write that lands takes them in, and a change that ends one ends it here whether it lands or not.
+const unwritten = new Map<string, Asked>()
+
+const emptyBook = (): Book => bookOf({})
 
 function isMap(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -629,7 +633,7 @@ function bookOf(value: unknown): Book {
     orders: record(raw.orders),
     bought: record(raw.bought),
     waits: record(raw.waits),
-    asked: record(raw.asked),
+    asked: { ...record<Asked>(raw.asked), ...Object.fromEntries(unwritten) },
     unknown: record(raw.unknown),
     about: record(raw.about),
     outcomes: record(raw.outcomes),
@@ -681,7 +685,10 @@ function updateBook(change: (book: Book) => void | false): Promise<void> {
       book = emptyBook()
       unreadable = true
     }
-    if (change(book) === false) {
+    const held = Object.keys(book.asked)
+    const changed = change(book)
+    held.filter(at => !(at in book.asked)).forEach(at => unwritten.delete(at))
+    if (changed === false) {
       return
     }
     if (unreadable) {
@@ -1018,11 +1025,16 @@ async function settleAndTell(purchase: Referenced, ctx: StoreContext, key: strin
 
 // What settleOnce writes once the gateway answered. The answer is the gateway's, and Apple's purchase
 // may already be finished on it, so a book that cannot be written loses only its note of the answer,
-// which the screens read as a lost book, and the answer still reaches them rather than a retry.
-async function noteVerdict(change: (book: Book) => void | false): Promise<void> {
-  await updateBook(change).catch((err: unknown) => {
+// which the screens read as a lost book, and the answer still reaches them rather than a retry. Answers
+// whether the book took it.
+async function noteVerdict(change: (book: Book) => void | false): Promise<boolean> {
+  try {
+    await updateBook(change)
+    return true
+  } catch (err) {
     console.warn(`store book note lost: ${(err as Error)?.message ?? String(err)}`)
-  })
+    return false
+  }
 }
 
 async function settleOnce(purchase: Referenced, ctx: StoreContext): Promise<SettleResult> {
@@ -1061,14 +1073,17 @@ async function settleOnce(purchase: Referenced, ctx: StoreContext): Promise<Sett
   }
   if (purchase.store === 'google') {
     // Noted before the request leaves, since Google may list nothing by the time an answer is due. A
-    // note that cannot be written never holds a confirmation back.
+    // note that cannot be written never holds a confirmation back, and stands for the session.
     const { key, productId } = purchase
-    await noteVerdict(b => {
-      if (b.asked[noteKey]?.key === key) {
+    const taken = await noteVerdict(b => {
+      if (b.asked[noteKey]?.key === key && !unwritten.has(noteKey)) {
         return false
       }
       b.asked[noteKey] = { key, productId }
     })
+    if (!taken) {
+      unwritten.set(noteKey, { key, productId })
+    }
     // The write gave a reconnect room again.
     if (ctx.walletId() !== wallet) {
       return { kind: 'retry' }

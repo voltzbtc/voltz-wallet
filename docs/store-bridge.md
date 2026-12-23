@@ -100,8 +100,8 @@ delivers anything.
   has it, so an answer that is lost leaves nothing on Google's list to ask about. The book keeps the
   purchase for that (`asked`), its token and product under the wallet that asked and the order's
   reference. It is written before the request leaves, and a note that cannot be written never holds a
-  confirmation back. On Apple nothing is kept, since the store lists a purchase until the phone
-  finishes it.
+  confirmation back. It is then kept for the session, and the next write of the book takes it in. On
+  Apple nothing is kept, since the store lists a purchase until the phone finishes it.
 
   - Only an answer about the purchase takes it out. No reply, a body that is not the gateway's, a
     failure of its own (any 5xx), a signature or a rate it refused (401, 429) and a host it refused
