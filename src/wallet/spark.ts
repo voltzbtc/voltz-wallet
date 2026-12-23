@@ -173,8 +173,10 @@ import {
   AllowanceNotReady,
   AllowanceRefused,
   AllowanceTransferUnknown,
+  CardNotPayable,
   WalletNotActive,
   WalletNotConnected,
+  cardReadFailure,
   errorKind,
   sdkWords,
 } from './errors'
@@ -5680,6 +5682,36 @@ export async function sparkConfirmLnurlWithdraw(
     }),
   )
   return res.payment === undefined ? 'pending' : toSendStatus(res.payment.status)
+}
+
+// The first answer of a Lightning card's server, as it came, amounts in millisats. Charge mode sends that
+// server the charge's own invoice (cardTap.ts), because `lnurlWithdraw` takes none and mints another,
+// which would leave two payable invoices for one sale.
+export type SparkCardRequest = {
+  /** The URL the SDK fetched, which says whose answer this is. */
+  url: string
+  callback: string
+  k1: string
+  minMsat: bigint
+  maxMsat: bigint
+}
+
+// Reads a card from its `lnurlw://` text, the one form the SDK takes a card in, since it reads a bare
+// `https://` URL as no destination at all. The request carries the card's own URL and nothing of the
+// charge. Throws CardRefused, CardNotPayable, or whatever kept the server from being read.
+export async function sparkReadCard(input: string): Promise<SparkCardRequest> {
+  const sdk = await receiverFreeOfExit()
+  const parsed = await sdk.parse(input).catch((cause: unknown) => {
+    throw cardReadFailure(cause)
+  })
+  const tag: string = parsed.tag
+  if (tag !== 'LnurlWithdraw') {
+    throw new CardNotPayable()
+  }
+  const { url, callback, k1, minWithdrawable, maxWithdrawable } = (
+    parsed.inner as [LnurlWithdrawRequestDetails]
+  )[0]
+  return { url, callback, k1, minMsat: minWithdrawable, maxMsat: maxWithdrawable }
 }
 
 // LNURL-auth per LUD-04 and LUD-05: the SDK derives a key for the site's domain from the wallet's
