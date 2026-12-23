@@ -445,9 +445,11 @@ describe('what Paid offers', () => {
           .map(node => node.props.label as string)
       expect(scrolled()).toEqual([t('receipt.printAgain'), t('merchant.sendReceipt')])
       expect(tree!.root.findByType(ScrollView).findAllByType(ReceiptAnswer)).toHaveLength(1)
-      expect(labels()).toContain(t('merchant.newCharge'))
+      // Each button once, New charge in the footer alone.
+      expect(labels()).toEqual([t('receipt.printAgain'), t('merchant.sendReceipt'), t('merchant.newCharge')])
       await toReceipt()
       expect(scrolled()).toEqual([t('merchant.sendPhoto'), t('merchant.sendPdf'), t('common.back')])
+      expect(labels()).toEqual(scrolled())
     } finally {
       await ReactTestRenderer.act(async () => Dimensions.set({ window: start, screen: start }))
     }
@@ -801,14 +803,14 @@ test('a Paid nobody touches draws, prints and shares nothing', async () => {
 })
 
 describe('the print', () => {
-  const PAYMENT_DAY = 'voltz-receipt-2026-12-08.pdf'
+  const PAYMENT_DAY = 'voltz-receipt-2026-12-06.pdf'
 
   test('hands over the charge that was paid, in black ink, twice the paper’s dots wide', async () => {
     Object.defineProperty(Platform, 'OS', { value: 'android', configurable: true })
     await settings.saveReceiptPrefs(WALLET, { phoneScreens: true, shopName: 'Padaria 21' })
     await mount()
     // The job is named by the day the payment was made, not the day it is printed.
-    await toPaid({ madeAt: Date.UTC(2026, 11, 8, 12) / 1000 })
+    await toPaid({ madeAt: Date.UTC(2026, 11, 6, 12) / 1000 })
     await press('merchant.printReceipt')
     const [paper, ...others] = tree!.root.findAllByType(PaperReceipt)
     expect(others).toEqual([])
@@ -1104,6 +1106,41 @@ describe('the print', () => {
     expect(said()).toEqual([])
   })
 
+  // A read of the lock for the print that was left would replace the one Send waits on.
+  test('a drawing that answers while Send reads the lock does not take that read from it', async () => {
+    await allow()
+    await mount()
+    await toPaid()
+    let drawn!: (png: string) => void
+    await printPaper(done => (drawn = done))
+    const lock = phone.holdsLock()
+    await press('merchant.sendReceipt')
+    const before = phone.reads
+    await ReactTestRenderer.act(async () => drawn(PNG))
+    await settle()
+    expect(phone.reads).toBe(before)
+    await ReactTestRenderer.act(async () => lock('none'))
+    await settle()
+    expect(tree!.root.findAllByType(PaperReceipt).length).toBeGreaterThan(0)
+    expect(button('merchant.sendPhoto')).toBeDefined()
+    expect(printer.jobs()).toEqual([])
+  })
+
+  test('a press on Print while Send reads the lock starts none', async () => {
+    await allow()
+    await mount()
+    await toPaid()
+    const lock = phone.holdsLock()
+    await press('merchant.sendReceipt')
+    await press('merchant.printReceipt')
+    expect(tree!.root.findAllByType(PaperReceipt)).toEqual([])
+    expect(spins('merchant.printReceipt')).toBe(false)
+    await ReactTestRenderer.act(async () => lock('none'))
+    await settle()
+    expect(button('merchant.sendPhoto')).toBeDefined()
+    expect(printer.jobs()).toEqual([])
+  })
+
   test('a lock that answers after New charge opens no print screen over the keypad', async () => {
     await allow()
     await mount()
@@ -1181,13 +1218,13 @@ describe('the PDF', () => {
     Object.defineProperty(Platform, 'OS', { value: 'android', configurable: true })
     await allow()
     await mount()
-    await toPaid({ madeAt: Date.UTC(2026, 11, 8, 12) / 1000 })
+    await toPaid({ madeAt: Date.UTC(2026, 11, 6, 12) / 1000 })
     await toReceipt()
     expect(tree!.root.findAllByType(PaperReceipt).map(node => node.props.mark)).toEqual(['brand'])
     await press('merchant.sendPdf')
     const [shared, ...others] = shareSheet.shared()
     expect(others).toEqual([])
-    expect(shared!.path).toMatch(/\/voltz-receipt-2026-12-08\.pdf$/)
+    expect(shared!.path).toMatch(/\/voltz-receipt-2026-12-06\.pdf$/)
     expect(shared).toMatchObject({
       mime: 'application/pdf',
       title: t('receipt.share'),
