@@ -84,7 +84,8 @@ describe('what it states', () => {
     const lines = texts({ ...VIEW, shop: japanese }, 'shop')
     expect(lines.length).toBeGreaterThan(1)
     expect(lines.join('')).toBe(japanese)
-    const thai = 'ร้านกาแฟคั่วสดเจ้าเก่าริมน้ำท่าเตียนวัดโพธิ์'
+    // Every second character is a mark, so a line filled to the last character would end between the two.
+    const thai = 'กิ'.repeat(20)
     const thaiLines = texts({ ...VIEW, shop: thai }, 'shop')
     expect(thaiLines.length).toBeGreaterThan(1)
     expect(thaiLines.join('')).toBe(thai)
