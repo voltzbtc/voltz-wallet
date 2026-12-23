@@ -1,6 +1,7 @@
 import { sha256 } from '@noble/hashes/sha2.js'
 import { create } from 'qrcode'
 import { bytesToHex, hexToBytes } from '@noble/hashes/utils.js'
+import { holdName } from '../i18n/direction'
 import { withUnit, formatSats } from './amount'
 import { formatFiat, localizeAmount } from './fiat'
 import { formatDate, formatTime, type DateTimePrefs } from './history'
@@ -286,7 +287,8 @@ export function chargeReceiptFor(
     rows.push({ key: 'received', value: sats(paid.amountSat) })
   }
   if (charge.fiat !== null) {
-    const price = formatFiat(charge.fiat.rate, charge.fiat.currency)
+    // Held apart, or `1 BTC` turns the figure left to right and parts a Hebrew one from its symbol.
+    const price = holdName(formatFiat(charge.fiat.rate, charge.fiat.currency))
     rows.push({ key: 'priceUsed', value: t('home.priceOfOneBitcoin', { price }) })
   }
   if (paid.madeAt !== null) {

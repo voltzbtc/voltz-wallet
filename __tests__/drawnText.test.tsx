@@ -9,7 +9,10 @@ import { AddressCard } from '../src/components/AddressCard'
 import { DrawnText } from '../src/components/DrawnText'
 import { PaperReceipt, paperReceiptLayout } from '../src/components/PaperReceipt'
 import { ReceiptCard, type ReceiptCardView } from '../src/components/ReceiptCard'
+import { configureFiatFormats, formatFiat } from '../src/wallet/fiat'
+import { newCharge } from '../src/wallet/merchant'
 import {
+  chargeReceiptFor,
   receiptIdLabel,
   receiptQrNote,
   receiptRowLabel,
@@ -33,7 +36,7 @@ const ROWS: ReceiptRowKey[] = ['fee', 'madeOn', 'network', 'destination', 'outpu
 const IDS: ReceiptIdKey[] = ['preimage', 'paymentHash', 'txid', 'tokenTx', 'paymentId']
 const NOTES: ReceiptQrKind[] = ['proof', 'mempool', 'sparkscan']
 
-const t = (key: string): string => i18n.t(key)
+const t = (key: string, options?: Record<string, unknown>): string => i18n.t(key, options)
 
 function viewIn(shop: string | null = null): ReceiptCardView {
   return {
@@ -209,6 +212,17 @@ describe('the direction a line reads in', () => {
     const lines = linesOf(<PaperReceipt view={{ ...viewIn(), amount }} width={384} mark="brand" label="receipt" />)
     expect(lines.map(line => line.text)).toContain(RLM + amount)
     expect(lines.filter(line => line.text === 'seunome@usevoltz.app')).toHaveLength(ROWS.length)
+  })
+
+  test('of the price keeps a Hebrew figure beside its symbol', async () => {
+    await speak('he')
+    configureFiatFormats([{ id: 'ILS', symbol: '₪', fractionSize: 2 }], 'he')
+    const charge = newCharge('lnbc21', 7852, { typed: '21.00', currency: 'ILS', rate: 267449 }, 0)
+    const paid = { direction: 'receive', completed: true, invoice: 'lnbc21', amountSat: 7852, paymentHash: HASH, madeAt: null } as const
+    const receipt = chargeReceiptFor(charge, paid, { shopName: null }, t, { locale: 'he', use24Hour: true })!
+    const price = receipt.rows.find(row => row.key === 'priceUsed')!.value
+    expect(price).toBe(`1\u00A0BTC = \u2068${formatFiat(267449, 'ILS')}\u2069`)
+    configureFiatFormats([], 'en-US')
   })
 
   test('is one for every line of a name', () => {
