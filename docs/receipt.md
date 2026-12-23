@@ -197,22 +197,42 @@ its 384 dots.
 
 What the answer means (`PrintAnswer`):
 
-- `completed`, the print service says it is done. It is no proof that paper came out, so the app may say
+- `completed`, a printer's service says it is done. It is no proof that paper came out, so the app may say
   the receipt was sent to the printer and never that it was printed.
+- `saved`, the job ended as a file. The print screen's Save as PDF completes a job as a printer would, and
+  what tells it apart is the printer's local id, `PDF printer`, which AOSP's `PrintActivity` gives it from
+  Android 7 to 16. A job completed with no printer named counts as one too.
 - `cancelled`, the person closed the screen or stopped the job.
+- `unsent`, no printer was seen to take the job. The print screen is gone and left it behind, its state could
+  not be read, or this build does not know the word.
 - `failed`, the job failed, or the screen did not open.
-- `blocked`, the job still stands blocked 30 seconds after the screen closed, as with no paper. A printer
-  that recovers sooner ends as `completed`.
-- `noAnswer`, no end in those 30 seconds, a state that could not be read, or a word this build does not
-  know. The person has to look at the printer.
+- `blocked`, the job still stands blocked 30 seconds after a printer's service took it, as with no paper. A
+  printer that recovers sooner ends as `completed`.
+- `noAnswer`, no end in those 30 seconds. The person has to look at the printer.
 
-Android gives an app no listener for its own job, so the state is polled. The time the person spends on
-the print screen has no limit. After `blocked` and `noAnswer` the job stays in the phone's print queue and
-can still print there, so the app never sends one again by itself, and Print again can leave two copies.
+Android gives an app no listener for its own job, so `PrintJobWatch` reads the state again every half
+second, and only with the app in front. A state read behind the print screen is no end, since that screen
+can fail a job and stay up. What each state means then:
+
+- Created is a job no printer has. The print screen writes a state as it closes, but the app's icon takes it
+  down from behind, with nothing written, and the job stays created for good. Three seconds after the return
+  it is `unsent`, a margin for a state still on its way. Where the app never left the front, no print screen
+  came up, and after 30 seconds it is `failed`.
+- Queued, started and blocked are a job at a printer, from which the 30 seconds count, the app away or not.
+- Completed and cancelled are ends, and so is failed at a printer.
+
+The time on the print screen has no limit of its own, but the watch ends after ten minutes with the app away
+(`RELOCK_AFTER_OWN_MS`, after which the return is locked), and as soon as the activity that printed is
+destroyed, since the job holds that activity. A job no printer had by then is `unsent`, and one that reaches
+a printer later is not spoken of. A process that dies takes the watch with it, and nothing about the job is
+on disk, so the next one says nothing either.
+
+After `blocked` and `noAnswer` the job stays in the phone's print queue and can still print there, so the
+app never sends one again by itself, and Print again can leave two copies.
 
 The line and the label each answer leaves are the same in the history and at the counter
-([merchant-mode.md](merchant-mode.md)). Save as PDF on the print screen also ends as `completed`, so there
-the app says the receipt was sent to the printer when it went to a file.
+([merchant-mode.md](merchant-mode.md)). `saved`, `cancelled` and `unsent` leave none, since the person ended
+those jobs or left them behind.
 
 ## Not measured yet
 
@@ -221,8 +241,12 @@ the app says the receipt was sent to the printer when it went to a file.
 - A phone scanning the QR from another phone's screen, for a long invoice.
 - The PDF on a device, opened by a reader and attached by a mail app.
 - The unseen paper of `PaperCopy` on a device, whether it is drawn in full at zero opacity.
-- A print on a device: the job's states for a print, a cancel, a printer that is off and one with no paper,
-  and whether a terminal's own print service takes the page at its paper's width.
+- A print on a device: the job's states for a print, a printer that is off and one with no paper, and whether
+  a terminal's own print service takes the page at its paper's width.
+- Home pressed right after Print, with the print screen still preparing the page. By AOSP's source that
+  screen then closes with no state written, so nothing prints and the app says nothing.
+- Whether a maker's own print screen gives its Save as PDF another id than AOSP's. There the app would say
+  the receipt was sent to the printer when it went to a file.
 - The charge receipt's photo on a device, and whether a 24 dot text is legible on 58 mm paper.
 - That the amount of a charge's receive equals the sats it asked for, and that its hash is the invoice's.
 - That a Spark transfer's `Payment.id` is the same on the sender's and the receiver's record. The SDK

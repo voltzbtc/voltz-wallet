@@ -92,54 +92,107 @@ internal class ReceiptPrintAdapter(
   }
 }
 
-// Follows a print job to its end, on the main thread. The platform has no listener for an app's own job,
-// only a state to read again. `inFront` says whether the app is the screen in front.
+// Follows a print job until there is something true to say of it, on the main thread. The platform has no
+// listener for an app's own job, only a state to read again. `inFront` says whether the app is the screen in
+// front, and `gone` whether the activity that opened the print screen is destroyed.
 internal class PrintJobWatch(
   private val job: PrintJob,
   private val handler: Handler,
   private val inFront: () -> Boolean,
+  private val gone: () -> Boolean,
   private val onAnswer: (String) -> Unit,
 ) : Runnable {
 
-  private var deadline = SystemClock.elapsedRealtime() + WAIT_MS
+  // Whether the job was seen in a print service's hands. Until then no printer has anything to answer.
+  private var sent = false
+  // Whether the app left the front since the call, which is the print screen opening.
+  private var left = false
+  private var frontAt = SystemClock.elapsedRealtime()
+  // Where the wait under way began, at the call, at the first read after the app's return or at the job's
+  // handover. None behind the print screen, where the person's time has no limit of its own.
+  private var since: Long? = frontAt
 
   override fun run() {
-    val state =
-      try {
-        job.info.state
-      } catch (error: RuntimeException) {
-        // The job was handed over, so a state that cannot be read is no proof that it did not print.
-        onAnswer("noAnswer")
-        return
-      }
-    val ended =
-      when (state) {
-        PrintJobInfo.STATE_COMPLETED -> "completed"
-        PrintJobInfo.STATE_FAILED -> "failed"
-        PrintJobInfo.STATE_CANCELED -> "cancelled"
-        else -> null
-      }
-    if (ended != null) {
-      onAnswer(ended)
-      return
+    val answer = answer()
+    if (answer == null) {
+      handler.postDelayed(this, POLL_MS)
+    } else {
+      onAnswer(answer)
     }
+  }
+
+  private fun answer(): String? {
     val now = SystemClock.elapsedRealtime()
-    // The person may stay on the print screen for as long as they like. The wait is the printer's alone, so
-    // it starts when that screen is gone.
-    if (state == PrintJobInfo.STATE_CREATED && !inFront()) {
-      deadline = now + WAIT_MS
+    val front = inFront()
+    if (front) {
+      frontAt = now
     }
-    if (now >= deadline) {
-      // A blocked job goes on by itself once the printer is ready, so it counts only when it stands blocked
-      // at the end. It stays in the phone's print queue.
-      onAnswer(if (state == PrintJobInfo.STATE_BLOCKED) "blocked" else "noAnswer")
-      return
+    // The job holds the activity that printed, so the watch ends with it, and after a long time away.
+    val last = gone() || now - frontAt >= AWAY_MS
+    if (last && !sent) {
+      return "unsent"
     }
-    handler.postDelayed(this, POLL_MS)
+    if (!front && !last) {
+      // A state read behind the print screen is no end, since that screen can fail a job and stay up.
+      if (!sent) {
+        left = true
+        since = null
+      }
+      return null
+    }
+    val info =
+      try {
+        job.info
+      } catch (error: RuntimeException) {
+        null
+      }
+    when (info?.state) {
+      PrintJobInfo.STATE_COMPLETED ->
+        return when (info.printerId?.localId) {
+          null,
+          PDF_PRINTER -> "saved"
+          else -> "completed"
+        }
+      PrintJobInfo.STATE_CANCELED -> return "cancelled"
+      PrintJobInfo.STATE_QUEUED,
+      PrintJobInfo.STATE_STARTED,
+      PrintJobInfo.STATE_BLOCKED ->
+        if (!sent) {
+          sent = true
+          since = now
+        }
+    }
+    val waited = now - (since ?: now.also { since = it })
+    if (sent) {
+      return when {
+        info?.state == PrintJobInfo.STATE_FAILED -> "failed"
+        waited < WAIT_MS && !last -> null
+        // A blocked job goes on by itself once the printer is ready, and it stays in the phone's queue.
+        info?.state == PrintJobInfo.STATE_BLOCKED -> "blocked"
+        else -> "noAnswer"
+      }
+    }
+    return when {
+      waited < (if (left) SETTLE_MS else WAIT_MS) -> null
+      info?.state == PrintJobInfo.STATE_FAILED -> "failed"
+      // The print screen never came up, and the one intent that opens it is spent.
+      info?.state == PrintJobInfo.STATE_CREATED && !left -> "failed"
+      // The app's icon takes the print screen down from behind, and the platform then leaves the job as
+      // created for good. Nothing sends it any more.
+      else -> "unsent"
+    }
   }
 
   private companion object {
-    const val WAIT_MS = 30_000L
+    // The print screen's own Save as PDF, which completes a job as a printer would. AOSP's PrintActivity
+    // gives it this local id, and nothing else public says that the job went to a file.
+    const val PDF_PRINTER = "PDF printer"
     const val POLL_MS = 500L
+    // For the printer, once it has the job.
+    const val WAIT_MS = 30_000L
+    // For the print screen's last word, which reaches the app a moment after the app is back in front.
+    const val SETTLE_MS = 3_000L
+    // RELOCK_AFTER_OWN_MS in src/wallet/relock.ts. A later return meets the lock, with no receipt behind it.
+    const val AWAY_MS = 600_000L
   }
 }

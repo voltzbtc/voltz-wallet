@@ -200,6 +200,8 @@ test('the print goes to the print screen alone, by the day of the payment', asyn
 test.each<[string, string[], string, 'warning' | 'danger' | null]>([
   ['completed', ['receipt.sentToPrinter'], 'receipt.print', null],
   ['cancelled', [], 'receipt.print', null],
+  ['saved', [], 'receipt.print', null],
+  ['unsent', [], 'receipt.print', null],
   ['failed', ['receipt.notPrinted'], 'receipt.printAgain', 'danger'],
   ['blocked', ['receipt.printNoAnswer'], 'receipt.printAgain', 'warning'],
   ['noAnswer', ['receipt.printNoAnswer'], 'receipt.printAgain', 'warning'],

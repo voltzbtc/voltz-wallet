@@ -137,11 +137,12 @@ What is said of a print is what the printer side answered to this Paid's own (`p
 | The answer | The line | The button |
 |---|---|---|
 | `completed` | Sent to the printer, never printed, since no platform knows that paper came out | Print receipt |
-| `cancelled` | none, the person closed the print screen | Print receipt |
+| `saved` | none, the receipt went to a file and not to a printer | Print receipt |
+| `cancelled`, `unsent` | none, the person closed the print screen or left it behind | Print receipt |
 | `failed` | The receipt did not print | Print again |
 | `blocked`, `noAnswer` | The printer has not answered, look at the paper first. Either job can still print | Print again |
 
-The answer can come half a minute after the print screen closed. Until then Print shows its spinner and
+The answer can come half a minute after a printer took the job. Until then Print shows its spinner and
 takes no other press, or one job more would leave two copies, while Send and New charge go on. The latest
 action owns the line, so an answer that comes after New charge, Exit or Send is dropped and never speaks
 under another customer's Paid. The next Paid has a print of its own and does not wait for the last one's.

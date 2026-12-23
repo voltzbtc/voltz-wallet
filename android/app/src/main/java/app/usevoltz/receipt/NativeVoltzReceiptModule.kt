@@ -105,6 +105,7 @@ class NativeVoltzReceiptModule(reactContext: ReactApplicationContext) : NativeVo
           job = job,
           handler = main,
           inFront = { reactApplicationContext.lifecycleState == LifecycleState.RESUMED },
+          gone = { activity?.isDestroyed != false },
           onAnswer = promise::resolve,
         )
         .run()

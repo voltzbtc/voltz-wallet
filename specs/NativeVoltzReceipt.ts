@@ -22,10 +22,12 @@ export interface Spec extends TurboModule {
   // saved from that screen takes.
   //
   // Rejects when nothing was handed over, since the image cannot be read or that screen cannot open.
-  // Otherwise answers what became of the job. 'completed' is the print service saying it is done, which is
-  // no proof that paper came out. 'cancelled' and 'failed' are ends too. 'blocked' is a job that stands
-  // blocked, and 'noAnswer' one with no end yet, both 30 seconds after the print screen closed. Either can
-  // still print later, from the phone's own queue. The time the person spends on that screen has no limit.
+  // Otherwise answers what became of the job, once the app is back in front. 'completed' is a printer's
+  // service saying it is done, which is no proof that paper came out. 'cancelled' and 'failed' are ends too,
+  // and so is 'saved', a job that ended as a file. 'blocked' is a job that stands blocked, and 'noAnswer'
+  // one with no end yet, both 30 seconds after a printer's service took it. Either can still print later,
+  // from the phone's own queue. 'unsent' is a job that no printer was seen to take, since the print screen
+  // is gone and left it behind, or since the app was away for ten minutes or lost its activity.
   print(png: string, name: string, widthMm: number): Promise<string>
 }
 

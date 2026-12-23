@@ -193,10 +193,10 @@ describe('the print screen', () => {
   })
 
   test.each(['', 'COMPLETED', 'complete', 'unavailable'])(
-    'the answer %p, which this build does not know, is no answer and never a print that went out',
+    'the answer %p, which this build does not know, is no print that went out and no printer that is waited for',
     async word => {
       printer.answers(word)
-      expect(await printReceipt(PNG, PDF)).toBe('noAnswer')
+      expect(await printReceipt(PNG, PDF)).toBe('unsent')
     },
   )
 

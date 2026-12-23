@@ -75,9 +75,10 @@ export async function writeReceiptPdf(png: string, name: string): Promise<string
 
 // What became of a receipt handed to the phone's print screen. Only `completed` is the printer side saying
 // it is done, and even that is no proof that paper came out. `cancelled` is the person closing the screen
-// or stopping the job. After `blocked` and `noAnswer` the job may still print by itself, so nothing here
-// sends one again.
-export const PRINT_ANSWERS = ['completed', 'cancelled', 'failed', 'blocked', 'noAnswer'] as const
+// or stopping the job, `saved` a receipt that ended as a file, and `unsent` one that no printer was seen to
+// take, as when the person leaves the print screen for good. `blocked` and `noAnswer` are a printer's alone.
+// After either the job may still print by itself, so nothing here sends one again.
+export const PRINT_ANSWERS = ['completed', 'saved', 'cancelled', 'unsent', 'failed', 'blocked', 'noAnswer'] as const
 export type PrintAnswer = (typeof PRINT_ANSWERS)[number]
 
 // Whether the phone has a print screen to open. A read that fails or does not answer is no.
@@ -124,7 +125,7 @@ async function overPrintScreen(start: () => Promise<string>): Promise<string> {
 // Opens the phone's print screen on the receipt drawn in `png`, base64, and answers what became of it. It
 // shows the owner's printers and files, so at the counter the lock is read right before the call. Rejects
 // only when the receipt's own file could not be written, with nothing opened. A screen that did not open
-// is `failed`, and a word this build does not know is `noAnswer`, which claims neither way.
+// is `failed`, and a word this build does not know is `unsent`, since it proves no printer.
 export async function printReceipt(png: string, name: string): Promise<PrintAnswer> {
   if (!NativeVoltzReceipt) {
     return 'failed'
@@ -133,7 +134,7 @@ export async function printReceipt(png: string, name: string): Promise<PrintAnsw
   const file = await writeCardImage(png, RECEIPT_PREFIX)
   try {
     const word = await overPrintScreen(() => native.print(file, name, RECEIPT_WIDTH_MM))
-    return PRINT_ANSWERS.find(answer => answer === word) ?? 'noAnswer'
+    return PRINT_ANSWERS.find(answer => answer === word) ?? 'unsent'
   } catch {
     return 'failed'
   }

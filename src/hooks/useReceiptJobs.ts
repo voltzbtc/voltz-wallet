@@ -7,8 +7,10 @@ export type ReceiptLine = 'sent' | 'notPrinted' | 'noAnswer' | 'notMade'
 
 const PRINT_LINE: Record<PrintAnswer, ReceiptLine | null> = {
   completed: 'sent',
-  // The person closed the print screen and knows it.
+  // The person ended these or left them behind, which takes no word from the app.
+  saved: null,
   cancelled: null,
+  unsent: null,
   failed: 'notPrinted',
   // A blocked job is not over and can still print, so the paper is looked at first.
   blocked: 'noAnswer',

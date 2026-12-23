@@ -842,10 +842,12 @@ describe('the print', () => {
   test.each<[string, string[], string, 'warning' | 'danger' | null]>([
     ['completed', ['receipt.sentToPrinter'], 'merchant.printReceipt', null],
     ['cancelled', [], 'merchant.printReceipt', null],
+    ['saved', [], 'merchant.printReceipt', null],
+    ['unsent', [], 'merchant.printReceipt', null],
     ['failed', ['receipt.notPrinted'], 'receipt.printAgain', 'danger'],
     ['blocked', ['receipt.printNoAnswer'], 'receipt.printAgain', 'warning'],
     ['noAnswer', ['receipt.printNoAnswer'], 'receipt.printAgain', 'warning'],
-    ['aWordOfAnotherVersion', ['receipt.printNoAnswer'], 'receipt.printAgain', 'warning'],
+    ['aWordOfAnotherVersion', [], 'merchant.printReceipt', null],
   ])('answered %s, says %j over %s', async (word, lines, label, tone) => {
     await allow()
     await mount()
