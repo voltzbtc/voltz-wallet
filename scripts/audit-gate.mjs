@@ -1,9 +1,9 @@
 // The CI supply-chain gate fails on any high/critical npm advisory except an explicit, documented
 // allowlist. The allowlist is only for advisories in code that cannot reach the shipped app
-// (build-time tooling, or a dependency's Node-only build that Metro never resolves) and that has no
-// patched version reachable under the locked dep tree; anything that ships (runtime deps) still
-// fails the build. Kept in-repo rather than using a third-party audit tool so the gate itself adds
-// nothing to audit.
+// (build-time tooling, a dependency's Node-only build that Metro never resolves, or a module
+// metro.config.js leaves out of the bundle) and that has no patched version reachable under the locked
+// dep tree; anything that ships (runtime deps) still fails the build. Kept in-repo rather than using a
+// third-party audit tool so the gate itself adds nothing to audit.
 import { execFileSync } from 'node:child_process'
 
 // GHSA ids ignored on purpose, each pinned to the package it was cleared for. Adding one is a
@@ -38,6 +38,21 @@ const ALLOW = {
   'GHSA-m9gg-hp2v-232j': {
     package: '@grpc/grpc-js',
     why: '@grpc/grpc-js auth context flaw via @firebase/firestore (Node build only, pinned ~1.9.0)',
+  },
+  // domutils is css-select's, and react-native-svg/css is what brings css-select in at run time. The one
+  // import of that entry sits in react-native-qrcode-svg's LogoSVG, which metro.config.js resolves to an
+  // empty module, so the source maps of both release bundles list no module of domutils or css-select.
+  // __tests__/metroConfig.test.tsx fails when the rule stops matching or another runtime dependency asks
+  // for the same code, and then these two entries are no longer true. svgo, which also takes domutils,
+  // compiles the svg files at build time. The fix is in 4.1.0, outside the ^3 that css-select 5 asks for,
+  // and css-select 5 is what react-native-svg 15 and svgo 3 ask for. Not shipped.
+  'GHSA-42h4-gpjh-8xhf': {
+    package: 'domutils',
+    why: 'domutils removeSubsets DoS via css-select (left out of the bundles by metro.config.js, no compatible patch)',
+  },
+  'GHSA-67qx-9g9r-35qr': {
+    package: 'domutils',
+    why: 'domutils getFeed DoS via css-select (left out of the bundles by metro.config.js, no compatible patch)',
   },
 }
 

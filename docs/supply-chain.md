@@ -127,6 +127,12 @@ can only be validated with a full Android build. See the end of `docs/release-si
    transitive dependencies it drags in. A three line helper pulling 40 packages is 40 maintainer
    accounts that can be hijacked.
 
+## What the audit gate clears on the bundle's word
+
+`scripts/audit-gate.mjs` clears two `domutils` advisories because `metro.config.js` resolves react-native-qrcode-svg's
+`LogoSVG` to an empty module, which leaves css-select and domutils out of both release bundles. A QR code therefore never
+takes `logoSVG`, and `__tests__/metroConfig.test.tsx` fails when a dependency bump opens another way in.
+
 ## Skipping the quarantine, on purpose
 
 The quarantine is time for someone else to notice a hijacked release. Skipping it means doing by
