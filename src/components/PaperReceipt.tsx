@@ -67,24 +67,52 @@ const MONO_CHARS = Math.floor(INNER / (font.size.xl * 0.6))
 // other.
 const CLUSTER = /[\u0E40-\u0E44\u0EC0-\u0EC4]?[\s\S][\p{M}\u0E30-\u0E33\u0E45\u0EB0-\u0EB3]*(?:\u200D[\s\S]\p{M}*)*/gu
 
-// The text in lines that fit, broken at spaces, and between letters only where one word is wider than
-// the paper, as a name written without spaces is. Nothing is cut, since a receipt states its lines whole.
-function wrap(text: string, size: number): string[] {
+const fits = (text: string, size: number): boolean => textWidth(text, size) <= INNER
+
+// The text in lines that fit, broken at spaces, and inside a word only where one word is wider than the
+// paper, as a name written without spaces is. That word breaks between the pieces `piecesOf` names, and
+// between letters where a piece is wider than the paper too. Nothing is cut, since a receipt states its lines
+// whole.
+function wrap(text: string, size: number, piecesOf = (word: string): string[] => [word]): string[] {
   return wrapWords(text, INNER, size).flatMap(line => {
-    if (textWidth(line, size) <= INNER) {
+    if (fits(line, size)) {
       return [line]
     }
     const lines: string[] = []
     let current = ''
-    for (const cluster of line.match(CLUSTER) ?? [line]) {
-      if (current && textWidth(current + cluster, size) > INNER) {
+    for (const piece of piecesOf(line).flatMap(whole => (fits(whole, size) ? [whole] : (whole.match(CLUSTER) ?? [whole])))) {
+      if (current && !fits(current + piece, size)) {
         lines.push(current)
         current = ''
       }
-      current += cluster
+      current += piece
     }
     return [...lines, current]
   })
+}
+
+// The pieces of an address, each with the mark that ends it. A line that ends after a mark reads as an address
+// that goes on, and one that ends inside the last piece can read as another address.
+const ADDRESS_PIECE = /[^@.]*[@.][@.\p{M}]*|[^@.]+/gu
+const addressPieces = (word: string): string[] => word.match(ADDRESS_PIECE) ?? [word]
+
+// The least size of a row's value, that of the identifiers, so no value is smaller than the rest of the paper.
+const VALUE_MIN = PARTS.id.size
+
+// A row's value, and one of a single word in the fewest lines, at the largest size that takes so few. textWidth
+// is wider than what is drawn, so an address it finds a little too wide has room at a smaller size. A size at
+// which every piece of an address fits comes before one that breaks a piece.
+function wrapValue(value: string): { lines: string[]; size: number } {
+  const own = PARTS.value.size
+  const least = value.includes(' ') ? own : VALUE_MIN
+  const tries: { lines: string[]; size: number }[] = []
+  for (let size = own; size >= least; size -= 1) {
+    tries.push({ lines: wrap(value, size, addressPieces), size })
+  }
+  const whole = tries.filter(({ size }) => addressPieces(value).every(piece => fits(piece, size)))
+  return (whole.length > 0 ? whole : tries).reduce((best, next) =>
+    next.lines.length < best.lines.length ? next : best,
+  )
 }
 
 function monoLines(value: string): string[] {
@@ -121,13 +149,16 @@ export function paperReceiptLayout(view: ReceiptCardView) {
   head('amount', [amount.text], amount.size)
 
   cursor += PAPER_GAPS.headToRows
-  const row = (at: number, label: string, part: 'value' | 'id', texts: readonly string[]): void => {
+  const row = (at: number, label: string, part: 'value' | 'id', texts: readonly string[], size?: number): void => {
     cursor += at > 0 ? PAPER_GAPS.rowToRow : 0
     add('label', wrap(label, PARTS.label.size))
     cursor += PAPER_GAPS.labelToValue
-    add(part, texts)
+    add(part, texts, size)
   }
-  view.rows.forEach((line, at) => row(at, line.label, 'value', wrap(line.value, PARTS.value.size)))
+  view.rows.forEach((line, at) => {
+    const { lines: texts, size } = wrapValue(line.value)
+    row(at, line.label, 'value', texts, size)
+  })
   view.ids.forEach((line, at) => row(view.rows.length + at, line.label, 'id', monoLines(line.value)))
 
   let qr: { top: number; side: number } | null = null

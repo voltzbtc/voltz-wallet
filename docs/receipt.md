@@ -69,10 +69,15 @@ its name and its balance included.
 
 `PaperReceipt` draws it for paper: one column 384 units wide, one for each dot of a 58 mm head, scaled
 to 576 for 80 mm, in black on white with no grey and no divider, since a thermal head has one ink. Each
-label stands over its value. A name or a value too long for the line wraps, between letters where a
-word alone is wider than the paper, and a large figure shrinks, so nothing is cut. Its spaces come from
-`space` and `rhythm` (`PAPER_GAPS`), and `__tests__/paperReceipt.test.tsx` holds them. The caller picks
-the wordmark's colour: the brand orange for an image and a PDF, black for printed paper alone. The photo
+label stands over its value. A name too long for the line wraps, between letters where a word alone is wider
+than the paper, and a large figure shrinks, so nothing is cut. A value of one word shrinks first, from 24 dots
+to no less than the 20 of the identifiers, in as few lines as those sizes allow. Where it still has to break,
+a lightning address breaks after its `@` or a dot, since a line that ends inside the ending reads as another
+address, and between letters only where one part is wider than the paper. A hash or an on-chain address has no
+such mark and fills as many lines as it needs.
+
+The spaces of the paper come from `space` and `rhythm` (`PAPER_GAPS`), and `__tests__/paperReceipt.test.tsx`
+holds them. The caller picks the wordmark's colour: the brand orange for an image and a PDF, black for printed paper alone. The photo
 is drawn 768 pixels wide and leaves by the path below, with the same text beside it.
 
 ## How it is drawn and shared
