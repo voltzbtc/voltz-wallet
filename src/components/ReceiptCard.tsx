@@ -1,9 +1,10 @@
 import React, { forwardRef } from 'react'
 import { I18nManager } from 'react-native'
-import Svg, { G, Path, Rect, Text as SvgText } from 'react-native-svg'
+import Svg, { G, Path, Rect } from 'react-native-svg'
 import { font, palettes, radius, rhythm, space } from '../theme'
 import { cardQrPath, qrModuleCount } from '../wallet/addressCard'
 import { fitRowValue, RECEIPT_WIDTH, textWidth } from '../wallet/receipt'
+import { DrawnText } from './DrawnText'
 import { BOLT_D, GROUP_TRANSLATE, LETTERS_D, VB_H, VB_W } from './wordmark'
 
 export type ReceiptCardLine = { label: string; value: string }
@@ -188,11 +189,9 @@ export const ReceiptCard = forwardRef<Svg, Props>(function DrawnReceipt({ view, 
   const colors = palettes.dark
   const rtl = I18nManager.isRTL
   // The label stands at the start of the line and the value at its end, mirrored for a right to left
-  // language. Anchoring each at its own edge keeps that whatever script the text is in.
-  const startX = rtl ? RECEIPT_WIDTH - PAD : PAD
-  const endX = rtl ? PAD : RECEIPT_WIDTH - PAD
-  const startAnchor = rtl ? 'end' : 'start'
-  const endAnchor = rtl ? 'start' : 'end'
+  // language. Holding each at its own edge keeps that whatever script the text is in.
+  const start: Edge = rtl ? RIGHT : LEFT
+  const end: Edge = rtl ? LEFT : RIGHT
 
   const layout = receiptCardLayout(view)
   const amountFit = fitRowValue(view.amount, INNER, AMOUNT_MAX, AMOUNT_MIN)
@@ -215,31 +214,32 @@ export const ReceiptCard = forwardRef<Svg, Props>(function DrawnReceipt({ view, 
           <Path d={BOLT_D} fill={colors.primary} />
         </G>
       </G>
-      <SvgText
+      <DrawnText
         x={RECEIPT_WIDTH / 2}
         y={baseline(layout.titleTop, TITLE_LINE, TITLE_SIZE)}
-        fontSize={TITLE_SIZE}
-        fontWeight={font.weight.regular}
+        size={TITLE_SIZE}
+        weight={font.weight.regular}
         fill={colors.textSecondary}
-        textAnchor="middle">
+        anchor="middle"
+        rtl={rtl}>
         {view.title}
-      </SvgText>
-      <SvgText
+      </DrawnText>
+      <DrawnText
         x={RECEIPT_WIDTH / 2}
         y={baseline(layout.amountTop, AMOUNT_LINE, amountFit.size)}
-        fontSize={amountFit.size}
-        fontWeight={font.weight.bold}
+        size={amountFit.size}
+        weight={font.weight.bold}
         fill={colors.text}
-        textAnchor="middle"
+        anchor="middle"
         testID="receipt-card-amount">
         {amountFit.text}
-      </SvgText>
+      </DrawnText>
       {layout.entries.map((entry, index) => (
         <G key={`entry-${index}`}>
           {entry.kind === 'row' ? (
-            <RowText entry={entry} startX={startX} endX={endX} startAnchor={startAnchor} endAnchor={endAnchor} />
+            <RowText entry={entry} start={start} end={end} />
           ) : (
-            <IdText entry={entry} startX={startX} startAnchor={startAnchor} />
+            <IdText entry={entry} start={start} />
           )}
           {index < last ? (
             <Rect x={PAD} y={entry.top + entry.height - DIVIDER} width={INNER} height={DIVIDER} fill={colors.divider} />
@@ -265,16 +265,17 @@ export const ReceiptCard = forwardRef<Svg, Props>(function DrawnReceipt({ view, 
             />
           </G>
           {layout.noteLines.map((text, at) => (
-            <SvgText
+            <DrawnText
               key={`note-${at}`}
               x={RECEIPT_WIDTH / 2}
               y={baseline(layout.noteTop + at * NOTE_LINE, NOTE_LINE, NOTE_SIZE)}
-              fontSize={NOTE_SIZE}
-              fontWeight={font.weight.regular}
+              size={NOTE_SIZE}
+              weight={font.weight.regular}
               fill={colors.textSecondary}
-              textAnchor="middle">
+              anchor="middle"
+              rtl={rtl}>
               {text}
-            </SvgText>
+            </DrawnText>
           ))}
         </G>
       ) : null}
@@ -282,45 +283,43 @@ export const ReceiptCard = forwardRef<Svg, Props>(function DrawnReceipt({ view, 
   )
 })
 
-type Anchor = 'start' | 'end'
+type Edge = { x: number; anchor: 'left' | 'right' }
+const LEFT: Edge = { x: PAD, anchor: 'left' }
+const RIGHT: Edge = { x: RECEIPT_WIDTH - PAD, anchor: 'right' }
 
 // A label and its whole value on one line, the value at the size receiptCardLayout found for it.
 function RowText({
   entry,
-  startX,
-  endX,
-  startAnchor,
-  endAnchor,
+  start,
+  end,
 }: {
   entry: Extract<ListEntry, { kind: 'row' }>
-  startX: number
-  endX: number
-  startAnchor: Anchor
-  endAnchor: Anchor
+  start: Edge
+  end: Edge
 }): React.JSX.Element {
   const colors = palettes.dark
+  const rtl = I18nManager.isRTL
   const top = entry.top + RECEIPT_GAPS.rowPadding * UNIT
   return (
     <>
-      <SvgText
-        x={startX}
+      <DrawnText
+        {...start}
         y={baseline(top, ROW_LINE, ROW_SIZE)}
-        fontSize={ROW_SIZE}
-        fontWeight={font.weight.regular}
+        size={ROW_SIZE}
+        weight={font.weight.regular}
         fill={colors.textSecondary}
-        textAnchor={startAnchor}>
+        rtl={rtl}>
         {entry.label}
-      </SvgText>
-      <SvgText
-        x={endX}
+      </DrawnText>
+      <DrawnText
+        {...end}
         y={baseline(top, ROW_LINE, entry.size)}
-        fontSize={entry.size}
-        fontWeight={font.weight.medium}
+        size={entry.size}
+        weight={font.weight.medium}
         fill={colors.text}
-        textAnchor={endAnchor}
         testID="receipt-card-value">
         {entry.value}
-      </SvgText>
+      </DrawnText>
     </>
   )
 }
@@ -328,39 +327,37 @@ function RowText({
 // A label over a full identifier, or a row value too long to sit beside its label, in the monospace face.
 function IdText({
   entry,
-  startX,
-  startAnchor,
+  start,
 }: {
   entry: Extract<ListEntry, { kind: 'id' }>
-  startX: number
-  startAnchor: Anchor
+  start: Edge
 }): React.JSX.Element {
   const colors = palettes.dark
+  const rtl = I18nManager.isRTL
   const top = entry.top + RECEIPT_GAPS.rowPadding * UNIT
   const valueTop = top + ID_LABEL_LINE + RECEIPT_GAPS.labelToValue * UNIT
   return (
     <>
-      <SvgText
-        x={startX}
+      <DrawnText
+        {...start}
         y={baseline(top, ID_LABEL_LINE, ID_LABEL_SIZE)}
-        fontSize={ID_LABEL_SIZE}
-        fontWeight={font.weight.regular}
+        size={ID_LABEL_SIZE}
+        weight={font.weight.regular}
         fill={colors.textSecondary}
-        textAnchor={startAnchor}>
+        rtl={rtl}>
         {entry.label}
-      </SvgText>
+      </DrawnText>
       {entry.lines.map((text, at) => (
-        <SvgText
+        <DrawnText
           key={`line-${at}`}
-          x={startX}
+          {...start}
           y={baseline(valueTop + at * MONO_LINE, MONO_LINE, MONO_SIZE)}
-          fontSize={MONO_SIZE}
-          fontFamily={font.mono}
+          size={MONO_SIZE}
+          mono
           fill={colors.text}
-          textAnchor={startAnchor}
           testID="receipt-card-id">
           {text}
-        </SvgText>
+        </DrawnText>
       ))}
     </>
   )

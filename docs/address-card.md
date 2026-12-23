@@ -14,6 +14,11 @@ to be paid in bitcoin, the QR on its white frame, and the address in the largest
 on one line. It is laid out as a 360 point screen drawn at 3x, so every measure comes from
 `src/theme.ts`, and it is square at 1080 pixels, so a status that crops to a square loses nothing.
 
+Both lines of text go through `DrawnText`, since react-native-svg draws a text letter by letter and the
+invite then comes out unjoined in Arabic and Urdu and open in Hindi. [receipt.md](receipt.md#how-a-line-is-drawn)
+says how a line is drawn. The size of the address comes from `textWidth`, the receipts' estimate, which
+counts an `m` or a `w` as a full em, so a name of wide letters stays inside the card.
+
 The two platforms draw the PNG differently. Android maps the viewBox onto the bitmap `toDataURL` is
 asked for (`SvgView.drawChildren`), so the preview the sheet shows is exported at 1080 pixels. iOS
 maps it onto the view's own bounds whatever size it is asked for (`RNSVGSvgView drawToContext`), and
@@ -118,11 +123,8 @@ leaves both buttons ready.
 
 ## Not measured yet
 
-- The PNG itself on a device: `toDataURL` at 1080 pixels on iOS and Android, and how the system font
-  draws the invite line in Arabic, Hebrew, Urdu, Hindi and Thai inside an `Svg`. The iOS copy at the
-  export size follows from react-native-svg's source (15.15.5, `RNSVGSvgView.mm` and
-  `RNSVGSvgViewModule.mm`) and is held under Jest by the size of the Svg it exports; a PNG from a
-  simulator, its side and its corners, is still to be read.
+- The PNG on an iPhone in the hand. `toDataURL` at 1080 pixels was read on a simulator and on an Android
+  emulator, in every language.
 - Save Image from the iOS share sheet with the prompt in place.
 - The Android chooser handing the image and the text to real apps, and which apps keep the text when
   an image is attached.

@@ -91,7 +91,8 @@ two points, so a long invoice still scans; the proof QR uses level L to leave it
 too long for any QR goes in the text alone. A row value too long for its line shrinks to the caption
 size, and one that still does not fit beside its label, such as an on-chain address, goes under the
 label in full in the monospace face, like an identifier, so the receipt never cuts what it states.
-Labels and values swap sides for a right to left language. The preview is at most 280 points wide and
+Labels and values swap sides for a right to left language, and each line is drawn as
+[How a line is drawn](#how-a-line-is-drawn) says. The preview is at most 280 points wide and
 45% of the window high, so both buttons stay in view.
 
 The preview replaces the detail inside the same sheet, so no second Modal opens over the first, which
@@ -106,12 +107,47 @@ the `voltz-receipt-` prefix): a file of its own in `Caches/share`, the system sh
 removes every image an earlier one left, receipts and address cards alike. Nothing goes through the
 network. See [address-card.md](address-card.md).
 
+## How a line is drawn
+
+The history receipt, the charge receipt and the address card draw every line of text through
+`src/components/DrawnText.tsx`, never through `SvgText`. react-native-svg (15.15.5) places the letters
+of a text one by one:
+
+- Android asks for the outline of each character by itself (`TSpanView.getLinePath`). An Arabic or Urdu
+  word comes out in letters that do not join, a Hindi conjunct comes out open, and a Thai mark lands
+  beside its letter.
+- iOS shapes the word but sets each glyph by its advance alone (`RNSVGTSpan.mm`), so a mark leaves its
+  letter, and a line that carries a direction mark is drawn twice. Arabic and Hebrew amounts carry one.
+
+A `TSpan` with an `inlineSize` takes the library's other path, which hands the whole line to the
+platform's own text layout, the one that draws the rest of the app. `inlineSize` on the `Text` does
+nothing, since the library does not pass it on to the span it makes for a bare string. Releases up to
+15.16.2 leave the letter by letter path as it is, so an upgrade does not replace this.
+
+`DrawnText` sends there only a line that needs it, and Latin, Cyrillic, Chinese, Japanese and Korean stay
+on the letter by letter path. On Android the platform's layout thickens bold Latin from weight 600 up,
+beside rows that are not thickened, so Hebrew letters and marked figures stay on the first path there
+too. Inside an `inlineSize`, `start` is where the line's own direction begins on Android and always the
+left on iOS, and `DrawnText` takes `left`, `middle` or `right` instead.
+
+What the app says reads in its language's direction, even where it opens with `QR` or `sats`. A value or a
+name reads in the direction of its own first letter (`opensRTL` in `src/i18n/direction.ts`), and a name
+wrapped in two lines has one direction for both.
+
+Lines are broken and sized by `textWidth`, an estimate, since nothing in the app measures text before it
+is drawn. It takes the wider of 0.6 em a character and a sum by kind of letter, close to what Roboto and
+San Francisco draw in bold, since a name in capitals passes 0.6 em. Thai has no spaces between words and
+Hermes has no `Intl.Segmenter`, so a long Thai name can still break inside a word, never inside a
+syllable's letter and marks.
+
+`__tests__/drawnText.test.tsx` holds every line of the three cards, in every language and on both
+platforms, to the path its letters need. A picture is the only proof of the shapes, so a change here is
+looked at in an exported PNG in Arabic, Urdu, Hebrew, Hindi and Thai.
+
 ## Not measured yet
 
-- The PNG on a device, on both platforms, and Arabic, Hebrew, Urdu, Hindi and Thai inside the `Svg`,
-  the same open point as the address card.
-- `fitRowValue` and the identifier lines estimate glyph widths (0.6 em, a full em for wide scripts);
-  a real font can run wider, which the device run checks.
+- The images on an iPhone in the hand. They were read on a simulator, and on an Android 16 emulator.
+- Urdu on an iPhone whose own language is Urdu, where the system may choose the Nastaliq face.
 - A phone scanning the QR from another phone's screen, for a long invoice.
 - The charge receipt's photo on a device, and whether a 24 dot text is legible on 58 mm paper.
 - That the amount of a charge's receive equals the sats it asked for, and that its hash is the invoice's.
