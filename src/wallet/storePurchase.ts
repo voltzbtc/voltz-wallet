@@ -389,9 +389,9 @@ function confirmVerdict(reply: Reply, reference: string): ConfirmVerdict {
 
 // How long the gateway has for each try of a confirmation. A purchase being confirmed keeps its product
 // refused on Google (buyInStore), so a request that never ends would refuse it until the app restarts.
-// It stays above the two calls to Google a delivery makes at the gateway, each good for 10 s, and a
-// slower answer that is cut costs only asking again, since the gateway answers a purchase it already
-// delivered the same way.
+// A delivery makes two calls to Google at the gateway, and a third when it holds no access token, each
+// good for 10 s, so a slow answer can still be a good one. One that is cut costs only asking again, since
+// the gateway answers a purchase it already delivered the same way.
 export const CONFIRM_LIMIT_MS = 30_000
 
 // Asks the gateway to deliver a purchase. The reference sent is the one the store handed back inside
