@@ -28,7 +28,22 @@ export interface Spec extends TurboModule {
   // one with no end yet, both 30 seconds after a printer's service took it. Either can still print later,
   // from the phone's own queue. 'unsent' is a job that no printer was seen to take, since the print screen
   // is gone and left it behind, or since the app was away for ten minutes or lost its activity.
+  //
+  // iOS answers as its print screen closes. Its 'completed' is the phone's own queue having the job for the
+  // printer the person chose, 'unsent' is a receipt shared or saved from that screen, 'cancelled' and
+  // 'failed' are as above, and 'noAnswer' is a print asked for while the last one has not ended.
   print(png: string, name: string, widthMm: number): Promise<string>
+  // iPhone only, since Android has no public call that prints without its print screen. Shows the system's
+  // list of printers, with the one at `current` chosen, and answers the one picked, or null when the list
+  // is closed without a choice. Rejects when it cannot open.
+  pickPrinter(current: string | null): Promise<{ url: string; name: string } | null>
+  // Whether the system can reach the printer at `url`, which it can take 30 seconds to say. It answers yes
+  // for a printer it has printed on before, even with that printer off.
+  reachPrinter(url: string): Promise<boolean>
+  // Prints as `print` does, on the printer at `url` and with no print screen. Only on a printer that
+  // `pickPrinter` or `reachPrinter` answered for since the app started, and 'unavailable', with nothing
+  // sent, on any other.
+  printTo(png: string, name: string, widthMm: number, url: string): Promise<string>
 }
 
 // `get`, not `getEnforcing`: a binary built before the module reads as a lock state nobody knows, which

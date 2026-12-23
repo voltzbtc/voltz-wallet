@@ -112,6 +112,20 @@ class NativeVoltzReceiptModule(reactContext: ReactApplicationContext) : NativeVo
     }
   }
 
+  // The iPhone's printer picked ahead, which prints with no print screen. PrintManager has no such call, so
+  // here no printer is picked, none is reached and nothing is sent.
+  override fun pickPrinter(current: String?, promise: Promise) {
+    promise.resolve(null)
+  }
+
+  override fun reachPrinter(url: String, promise: Promise) {
+    promise.resolve(false)
+  }
+
+  override fun printTo(png: String, name: String, widthMm: Double, url: String, promise: Promise) {
+    promise.resolve("unavailable")
+  }
+
   // A job still followed has nobody left to answer.
   override fun invalidate() {
     main.removeCallbacksAndMessages(null)
