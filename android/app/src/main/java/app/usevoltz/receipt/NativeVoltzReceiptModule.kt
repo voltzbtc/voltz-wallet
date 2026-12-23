@@ -1,10 +1,16 @@
 package app.usevoltz.receipt
 
 import android.app.ActivityManager
+import android.content.pm.PackageManager
 import android.graphics.pdf.PdfDocument
+import android.os.Handler
+import android.os.Looper
+import android.print.PrintManager
 import app.usevoltz.store.NativeVoltzReceiptSpec
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
+import com.facebook.react.bridge.UiThreadUtil
+import com.facebook.react.common.LifecycleState
 import java.io.File
 import java.io.FileOutputStream
 import kotlin.math.ceil
@@ -14,6 +20,8 @@ import kotlin.math.ceil
 // draws nothing of its own either. Every output is the one PNG that JS drew, and a second layout here
 // would drift from the receipt the person was shown.
 class NativeVoltzReceiptModule(reactContext: ReactApplicationContext) : NativeVoltzReceiptSpec(reactContext) {
+
+  private val main = Handler(Looper.getMainLooper())
 
   override fun lockState(promise: Promise) {
     val state =
@@ -62,6 +70,51 @@ class NativeVoltzReceiptModule(reactContext: ReactApplicationContext) : NativeVo
       file.delete()
       promise.reject(E_FAILED, error.message, error)
     }
+  }
+
+  // PrintManager answers null to every call on a phone without this feature.
+  override fun printAvailable(promise: Promise) {
+    promise.resolve(reactApplicationContext.packageManager.hasSystemFeature(PackageManager.FEATURE_PRINTING))
+  }
+
+  override fun print(png: String, name: String, widthMm: Double, promise: Promise) {
+    // Read before the print screen opens and held by the job, since that screen asks for the page later,
+    // when the file may be gone.
+    val image = ReceiptImage.read(png, widthMm)
+    if (image == null) {
+      promise.reject(E_FAILED, "the receipt's image could not be read")
+      return
+    }
+    UiThreadUtil.runOnUiThread {
+      // The print screen opens over an activity, and PrintManager refuses any other context.
+      val activity = reactApplicationContext.currentActivity
+      val job =
+        try {
+          activity
+            ?.getSystemService(PrintManager::class.java)
+            ?.print(name, ReceiptPrintAdapter(activity, name, image), null)
+        } catch (error: Exception) {
+          promise.reject(E_FAILED, error.message, error)
+          return@runOnUiThread
+        }
+      if (job == null) {
+        promise.reject(E_FAILED, "the print screen could not open")
+        return@runOnUiThread
+      }
+      PrintJobWatch(
+          job = job,
+          handler = main,
+          inFront = { reactApplicationContext.lifecycleState == LifecycleState.RESUMED },
+          onAnswer = promise::resolve,
+        )
+        .run()
+    }
+  }
+
+  // A job still followed has nobody left to answer.
+  override fun invalidate() {
+    main.removeCallbacksAndMessages(null)
+    super.invalidate()
   }
 
   companion object {

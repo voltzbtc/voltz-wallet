@@ -1,8 +1,10 @@
+import { AppState } from 'react-native'
 import RNFS from 'react-native-fs'
 import NativeVoltzReceipt from '../../specs/NativeVoltzReceipt'
-import { openShareFolder } from './addressCard'
+import { openShareFolder, RECEIPT_PREFIX, writeCardImage } from './addressCard'
 import { answerWithin } from './answerWithin'
 import type { LockState } from './merchant'
+import { asOwnActivity } from './relock'
 
 // How a receipt leaves the app beyond its image, and the one reader of specs/NativeVoltzReceipt.ts. What
 // Paid may offer at the counter from the lock state read here is counterOffers' to say (merchant.ts).
@@ -64,4 +66,70 @@ export async function writeReceiptPdf(png: string, name: string): Promise<string
   }
   await RNFS.unlink(image).catch(() => undefined)
   return file
+}
+
+// What became of a receipt handed to the phone's print screen. Only `completed` is the printer side saying
+// it is done, and even that is no proof that paper came out. `cancelled` is the person closing the screen
+// or stopping the job. After `blocked` and `noAnswer` the job may still print by itself, so nothing here
+// sends one again.
+export const PRINT_ANSWERS = ['completed', 'cancelled', 'failed', 'blocked', 'noAnswer'] as const
+export type PrintAnswer = (typeof PRINT_ANSWERS)[number]
+
+// Whether the phone has a print screen to open. A read that fails or does not answer is no.
+export async function canPrint(): Promise<boolean> {
+  if (!NativeVoltzReceipt) {
+    return false
+  }
+  try {
+    return (await answerWithin(NativeVoltzReceipt.printAvailable(), LOCK_READ_MS)) === true
+  } catch {
+    return false
+  }
+}
+
+// Runs a print as an activity of the app's own, since Android pauses the app under the print screen. The
+// answer can come long after that screen has closed, so the return to the front ends the bracket and not
+// the answer, or a real leave meanwhile would be timed as part of the print (docs/app-lock.md).
+async function overPrintScreen(start: () => Promise<string>): Promise<string> {
+  let left = false
+  let back: () => void = () => undefined
+  const returned = new Promise<void>(resolve => {
+    back = resolve
+  })
+  const sub = AppState.addEventListener('change', state => {
+    if (state !== 'active') {
+      left = true
+    } else if (left) {
+      back()
+    }
+  })
+  try {
+    // Inside an object, since a promise that a promise resolves to is waited for.
+    const { job } = await asOwnActivity(async () => {
+      const started = start()
+      await Promise.race([started, returned])
+      return { job: started }
+    })
+    return await job
+  } finally {
+    sub.remove()
+  }
+}
+
+// Opens the phone's print screen on the receipt drawn in `png`, base64, and answers what became of it. It
+// shows the owner's printers and files, so at the counter the lock is read right before the call. Rejects
+// only when the receipt's own file could not be written, with nothing opened. A screen that did not open
+// is `failed`, and a word this build does not know is `noAnswer`, which claims neither way.
+export async function printReceipt(png: string, name: string): Promise<PrintAnswer> {
+  if (!NativeVoltzReceipt) {
+    return 'failed'
+  }
+  const native = NativeVoltzReceipt
+  const file = await writeCardImage(png, RECEIPT_PREFIX)
+  try {
+    const word = await overPrintScreen(() => native.print(file, name, RECEIPT_WIDTH_MM))
+    return PRINT_ANSWERS.find(answer => answer === word) ?? 'noAnswer'
+  } catch {
+    return 'failed'
+  }
 }

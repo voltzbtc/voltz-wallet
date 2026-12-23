@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { PRINT_ANSWERS } from '../src/wallet/receiptOut'
 
 // Jest runs the receipt's native side through a double, so what the Kotlin module answers is read from
 // its source here and held to what src/wallet/receiptOut.ts understands. Each check also finds something
@@ -11,6 +12,7 @@ const code = (source: string): string => source.replace(/\/\*[\s\S]*?\*\//g, '')
 
 const FOLDER = 'android/app/src/main/java/app/usevoltz/receipt'
 const MODULE = code(read(`${FOLDER}/NativeVoltzReceiptModule.kt`))
+const PRINT = code(read(`${FOLDER}/ReceiptPrint.kt`))
 const flat = (source: string): string => source.replace(/\s+/g, ' ')
 
 // The branches of the `when` that turn a platform's constant into a word, as [constant, word].
@@ -45,4 +47,39 @@ test('the PDF is the image alone at its size on paper, on a page never smaller t
 test('a PDF that could not be written whole is removed before the failure goes over', () => {
   const source = flat(MODULE)
   expect(source).toMatch(/file\.delete\(\) promise\.reject\(E_FAILED/)
+})
+
+test('only a completed job goes over as completed, and each end in its own word (I2)', () => {
+  expect(branches(PRINT, 'PrintJobInfo\\.STATE_')).toEqual([
+    ['COMPLETED', 'completed'],
+    ['FAILED', 'failed'],
+    ['CANCELED', 'cancelled'],
+  ])
+  expect(PRINT.match(/"completed"/g)).toHaveLength(1)
+  expect(MODULE).not.toContain('"completed"')
+})
+
+test('the words a job goes over in are the ones receiptOut.ts knows, and no other', () => {
+  // The follower's words are its answers and the ends of its branches, so a new one joins this list.
+  const said = [...PRINT.matchAll(/(?:onAnswer\(|->|\)|else)\s*"(\w+)"/g)].map(match => match[1])
+  expect([...new Set(said)].sort()).toEqual([...PRINT_ANSWERS].sort())
+})
+
+test('the wait is the printer\'s alone, so it starts again for as long as the print screen is up', () => {
+  const source = flat(PRINT)
+  expect(source).toContain('if (state == PrintJobInfo.STATE_CREATED && !inFront()) { deadline = now + WAIT_MS }')
+  expect(source).toContain('WAIT_MS = 30_000L')
+  expect(source).toContain('onAnswer(if (state == PrintJobInfo.STATE_BLOCKED) "blocked" else "noAnswer")')
+  expect(flat(MODULE)).toContain('inFront = { reactApplicationContext.lifecycleState == LifecycleState.RESUMED }')
+})
+
+test('a print keeps its size on paper, shrinks only to fit and never grows', () => {
+  expect(flat(PRINT)).toContain(
+    'val scale = minOf(1f, area.width() / image.width, area.height() / image.height)',
+  )
+})
+
+test('a print is asked for once, and only by a call from JS', () => {
+  expect(MODULE.match(/\?\.print\(/g)).toHaveLength(1)
+  expect(PRINT).not.toMatch(/\.restart\(|\.print\(/)
 })

@@ -1,13 +1,16 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
-import { Platform, Share } from 'react-native'
+import { AppState, Platform, Share } from 'react-native'
 import RNFS from 'react-native-fs'
-import { CARD_DIR, shareCardImage, sharePdfFile } from '../src/wallet/addressCard'
+import { CARD_DIR, RECEIPT_PREFIX, shareCardImage, sharePdfFile } from '../src/wallet/addressCard'
 import { counterOffers } from '../src/wallet/merchant'
 import {
+  canPrint,
   LOCK_READ_MS,
   lockState,
   PDF_WRITE_MS,
+  PRINT_ANSWERS,
+  printReceipt,
   RECEIPT_WIDTH_MM,
   receiptPdfName,
   writeReceiptPdf,
@@ -16,10 +19,12 @@ import {
 jest.mock('../specs/NativeVoltzReceipt')
 jest.mock('../specs/NativeVoltzShare')
 
-const { phone, pdf } = jest.requireMock('../specs/NativeVoltzReceipt') as {
+const { phone, pdf, printer } = jest.requireMock('../specs/NativeVoltzReceipt') as {
   phone: typeof import('../specs/__mocks__/NativeVoltzReceipt').phone
   pdf: typeof import('../specs/__mocks__/NativeVoltzReceipt').pdf
+  printer: typeof import('../specs/__mocks__/NativeVoltzReceipt').printer
 }
+const device: { ownDepth: number } = jest.requireMock('../specs/NativeVoltzPrivacy').device
 const { shareSheet } = jest.requireMock('../specs/NativeVoltzShare') as {
   shareSheet: typeof import('../specs/__mocks__/NativeVoltzShare').shareSheet
 }
@@ -38,6 +43,7 @@ beforeEach(() => {
 
 afterEach(() => {
   jest.useRealTimers()
+  jest.restoreAllMocks()
   Platform.OS = realOs
 })
 
@@ -138,6 +144,131 @@ describe('the PDF', () => {
   test("is named by the day on the phone's own calendar", () => {
     expect(receiptPdfName(new Date(2026, 0, 5, 23, 59).getTime())).toBe('voltz-receipt-2026-01-05.pdf')
     expect(receiptPdfName(new Date(2026, 11, 21, 0, 1).getTime())).toBe(PDF)
+  })
+})
+
+describe('whether the phone can print', () => {
+  test('is what the phone says', async () => {
+    expect(await canPrint()).toBe(true)
+    printer.absent()
+    expect(await canPrint()).toBe(false)
+  })
+
+  test('is no while nobody knows, on a read that fails and on one that never answers', async () => {
+    printer.availabilityFails()
+    expect(await canPrint()).toBe(false)
+
+    jest.useFakeTimers()
+    const answers = printer.holdsAvailability()
+    const settled = jest.fn()
+    const read = canPrint().then(settled)
+    await jest.advanceTimersByTimeAsync(LOCK_READ_MS)
+    await read
+    answers(true)
+    await jest.advanceTimersByTimeAsync(LOCK_READ_MS)
+    expect(settled.mock.calls).toEqual([[false]])
+  })
+})
+
+describe('the print screen', () => {
+  const flush = (): Promise<void> => new Promise(resolve => setImmediate(resolve))
+
+  test('opens once on the drawn image, at the paper width and under the name asked for', async () => {
+    await printReceipt(PNG, PDF)
+    expect(printer.jobs()).toEqual([{ name: PDF, widthMm: RECEIPT_WIDTH_MM, image: PNG }])
+  })
+
+  test('prints from a file in the share folder, which the next share removes (I11)', async () => {
+    Platform.OS = 'android'
+    await printReceipt(PNG, PDF)
+    const [file] = await RNFS.readDir(CARD_DIR)
+    expect(file.name.startsWith(RECEIPT_PREFIX)).toBe(true)
+    await shareCardImage(PNG, 'text', 'title')
+    expect(await RNFS.exists(file.path)).toBe(false)
+  })
+
+  test.each([...PRINT_ANSWERS])('hands over %s as the platform says it', async word => {
+    printer.answers(word)
+    expect(await printReceipt(PNG, PDF)).toBe(word)
+  })
+
+  test.each(['', 'COMPLETED', 'complete', 'unavailable'])(
+    'the answer %p, which this build does not know, is no answer and never a print that went out (I2)',
+    async word => {
+      printer.answers(word)
+      expect(await printReceipt(PNG, PDF)).toBe('noAnswer')
+    },
+  )
+
+  test('one that does not open is a failure, and is not tried again', async () => {
+    printer.fails()
+    expect(await printReceipt(PNG, PDF)).toBe('failed')
+    expect(printer.jobs()).toHaveLength(1)
+  })
+
+  test('nothing opens when the file cannot be written, and the caller hears of it', async () => {
+    jest.spyOn(RNFS, 'writeFile').mockRejectedValueOnce(new Error('ENOSPC'))
+    await expect(printReceipt(PNG, PDF)).rejects.toThrow('ENOSPC')
+    expect(printer.jobs()).toEqual([])
+  })
+
+  test('waits for as long as the platform does, since the person may stay on that screen', async () => {
+    jest.useFakeTimers()
+    const ends = printer.holds()
+    const settled = jest.fn()
+    printReceipt(PNG, PDF).then(settled)
+    await jest.advanceTimersByTimeAsync(3_600_000)
+    expect(settled).not.toHaveBeenCalled()
+    ends('completed')
+    await jest.advanceTimersByTimeAsync(0)
+    expect(settled).toHaveBeenCalledWith('completed')
+  })
+
+  describe('is an activity of the app', () => {
+    let listeners: ((state: string) => void)[]
+    const appState = (state: string): void => listeners.slice().forEach(listener => listener(state))
+    beforeEach(() => {
+      listeners = []
+      jest.spyOn(AppState, 'addEventListener').mockImplementation(((_: string, cb: (state: string) => void) => {
+        listeners.push(cb)
+        return { remove: () => (listeners = listeners.filter(listener => listener !== cb)) }
+      }) as never)
+    })
+
+    test('from before it opens until the app is back in front, and not until the printer answers', async () => {
+      const ends = printer.holds()
+      const print = printReceipt(PNG, PDF)
+      await flush()
+      expect(printer.jobs()).toHaveLength(1)
+      expect(device.ownDepth).toBe(1)
+
+      // An active with no leave before it is not a return.
+      appState('active')
+      await flush()
+      expect(device.ownDepth).toBe(1)
+
+      appState('background')
+      await flush()
+      expect(device.ownDepth).toBe(1)
+      appState('active')
+      await flush()
+      expect(device.ownDepth).toBe(0)
+
+      ends('completed')
+      expect(await print).toBe('completed')
+      expect(device.ownDepth).toBe(0)
+      expect(listeners).toEqual([])
+    })
+
+    test.each<[string, () => void]>([
+      ['answers at once', () => printer.answers('cancelled')],
+      ['does not open', () => printer.fails()],
+    ])('and leaves nothing behind when it %s', async (_, arrange) => {
+      arrange()
+      await printReceipt(PNG, PDF)
+      expect(device.ownDepth).toBe(0)
+      expect(listeners).toEqual([])
+    })
   })
 })
 

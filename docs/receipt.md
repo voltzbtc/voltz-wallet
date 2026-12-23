@@ -171,12 +171,40 @@ file's path. It opens nothing. `sharePdfFile` in `addressCard.ts` then opens the
 that the counter reads the phone's lock between them. The file is named by its day alone
 (`voltz-receipt-2026-12-21.pdf`), and the next share of any kind removes it.
 
+## Through the phone's print screen
+
+`printReceipt` in `receiptOut.ts` hands the same PNG to `PrintManager`, which opens the phone's print
+screen. That screen shows the owner's printers, and its Save as PDF the owner's files, so at the counter
+it is as open as the share sheet and waits for the same switch and the same lock read. `canPrint` says
+whether the phone has such a screen at all. An iPhone build has no native side yet, so there it is no.
+
+The page is the receipt at 58 mm wide, at the top of the printable area and centred, smaller only where
+the paper is and never larger. A 58 mm head prints 48 mm of its paper, so the drawing's 384 units land on
+its 384 dots.
+
+What the answer means (`PrintAnswer`):
+
+- `completed`, the print service says it is done. It is no proof that paper came out, so the app may say
+  the receipt was sent to the printer and never that it was printed.
+- `cancelled`, the person closed the screen or stopped the job.
+- `failed`, the job failed, or the screen did not open.
+- `blocked`, the job still stands blocked 30 seconds after the screen closed, as with no paper. A printer
+  that recovers sooner ends as `completed`.
+- `noAnswer`, no end in those 30 seconds, a state that could not be read, or a word this build does not
+  know. The person has to look at the printer.
+
+Android gives an app no listener for its own job, so the state is polled. The time the person spends on
+the print screen has no limit. After `blocked` and `noAnswer` the job stays in the phone's print queue and
+can still print there, so the app never sends one again by itself, and Print again can leave two copies.
+
 ## Not measured yet
 
 - The images on an iPhone in the hand. They were read on a simulator, and on an Android 16 emulator.
 - Urdu on an iPhone whose own language is Urdu, where the system may choose the Nastaliq face.
 - A phone scanning the QR from another phone's screen, for a long invoice.
 - The PDF on a device, opened by a reader and attached by a mail app.
+- A print on a device: the job's states for a print, a cancel, a printer that is off and one with no paper,
+  and whether a terminal's own print service takes the page at its paper's width.
 - The charge receipt's photo on a device, and whether a 24 dot text is legible on 58 mm paper.
 - That the amount of a charge's receive equals the sats it asked for, and that its hash is the invoice's.
 - That a Spark transfer's `Payment.id` is the same on the sender's and the receiver's record. The SDK
