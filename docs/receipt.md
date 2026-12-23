@@ -1,8 +1,8 @@
 # Payment receipt
 
 Share receipt on the detail of a completed payment turns what the SDK recorded into a portrait PNG
-and a text, for a chat. A screenshot of the detail shows whatever else is on the screen, the private
-note included; the receipt holds only what is listed here.
+and a text, for a chat, and into a PDF or a paper from a printer. A screenshot of the detail shows
+whatever else is on the screen, the private note included; the receipt holds only what is listed here.
 
 ## What it states
 
@@ -72,8 +72,8 @@ to 576 for 80 mm, in black on white with no grey and no divider, since a thermal
 label stands over its value. A name or a value too long for the line wraps, between letters where a
 word alone is wider than the paper, and a large figure shrinks, so nothing is cut. Its spaces come from
 `space` and `rhythm` (`PAPER_GAPS`), and `__tests__/paperReceipt.test.tsx` holds them. The caller picks
-the wordmark's colour: the brand orange for an image, black for printed paper alone. The photo is drawn
-768 pixels wide and leaves by the path below, with the same text beside it.
+the wordmark's colour: the brand orange for an image and a PDF, black for printed paper alone. The photo
+is drawn 768 pixels wide and leaves by the path below, with the same text beside it.
 
 ## How it is drawn and shared
 
@@ -94,6 +94,9 @@ label in full in the monospace face, like an identifier, so the receipt never cu
 Labels and values swap sides for a right to left language, and each line is drawn as
 [How a line is drawn](#how-a-line-is-drawn) says. The preview is at most 280 points wide and
 45% of the window high, so both buttons stay in view.
+
+Labels and values swap sides for a right to left language. The preview is at most 280 points wide and
+45% of the window high, so the buttons stay in view.
 
 The preview replaces the detail inside the same sheet, so no second Modal opens over the first, which
 iOS refuses while one is still dismissing. Share receipt reads the payment again first
@@ -160,9 +163,17 @@ emoji and with a price in `US$`.
 ## As a PDF
 
 `src/wallet/receiptOut.ts` is the one reader of the receipt's native side (`specs/NativeVoltzReceipt.ts`,
-`android/app/src/main/java/app/usevoltz/receipt/`). An iPhone build has none yet, so there it makes no PDF.
-Every output is the PNG that JS drew, never a layout of the native side's own, which would drift from the
-receipt the person was shown.
+`android/app/src/main/java/app/usevoltz/receipt/`). An iPhone build has none yet, so there it makes no PDF,
+and with `canMakePdf` false no button offers one, in the history or at the counter. Every output is the
+PNG that JS drew, never a layout of the native side's own, which would drift from the receipt the person
+was shown.
+
+A PDF and a print are drawn on paper white by `PaperReceipt`, since a dark page wastes a printer's ink,
+from the same view as the image (`receiptCardView`), its proof QR included. The history's image stays the
+dark card. Where the screen shows no paper, which is Paid and the history's sheet, `PaperCopy` draws one
+unseen for that press and drops it after. It asks for the PNG once the copy is laid out, since iOS answers
+nothing for a view it has not mounted yet, and it stands beside the buttons, since Android draws nothing
+that is scrolled out of sight.
 
 `writeReceiptPdf` writes the PNG to a folder of its own under `Caches/share`, has `PdfDocument` turn it
 into one page 58 mm wide and as tall as the drawing is at that width, removes the PNG and answers the
@@ -176,7 +187,9 @@ that the counter reads the phone's lock between them. The file is named by its d
 `printReceipt` in `receiptOut.ts` hands the same PNG to `PrintManager`, which opens the phone's print
 screen. That screen shows the owner's printers, and its Save as PDF the owner's files, so at the counter
 it is as open as the share sheet and waits for the same switch and the same lock read. `canPrint` says
-whether the phone has such a screen at all. An iPhone build has no native side yet, so there it answers no.
+whether the phone has such a screen at all, and no button offers a print where it answers no. An iPhone
+build has no native side yet, so there it always answers no. From the history no lock is read and no switch
+is asked for, since there the phone is in its owner's hands.
 
 The page is the receipt at 58 mm wide, at the top of the printable area and centred, smaller only where
 the paper is and never larger. A 58 mm head prints 48 mm of its paper, so the drawing's 384 units land on
@@ -197,12 +210,17 @@ Android gives an app no listener for its own job, so the state is polled. The ti
 the print screen has no limit. After `blocked` and `noAnswer` the job stays in the phone's print queue and
 can still print there, so the app never sends one again by itself, and Print again can leave two copies.
 
+The line and the label each answer leaves are the same in the history and at the counter
+([merchant-mode.md](merchant-mode.md)). Save as PDF on the print screen also ends as `completed`, so there
+the app says the receipt was sent to the printer when it went to a file.
+
 ## Not measured yet
 
 - The images on an iPhone in the hand. They were read on a simulator, and on an Android 16 emulator.
 - Urdu on an iPhone whose own language is Urdu, where the system may choose the Nastaliq face.
 - A phone scanning the QR from another phone's screen, for a long invoice.
 - The PDF on a device, opened by a reader and attached by a mail app.
+- The unseen paper of `PaperCopy` on a device, whether it is drawn in full at zero opacity.
 - A print on a device: the job's states for a print, a cancel, a printer that is off and one with no paper,
   and whether a terminal's own print service takes the page at its paper's width.
 - The charge receipt's photo on a device, and whether a 24 dot text is legible on 58 mm paper.

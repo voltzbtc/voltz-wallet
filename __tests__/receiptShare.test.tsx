@@ -13,7 +13,8 @@ import { RECEIPT_WIDTH } from '../src/wallet/receipt'
 import type { HistoryItem } from '../src/wallet/payment'
 
 // Share receipt on a payment's detail: read the payment again, draw the receipt in place of the
-// detail, and send the PNG and the text only through the system share sheet.
+// detail, and send the PNG and the text only through the system share sheet. This suite runs without the
+// receipt's native side, as an iPhone build does. receiptShareOut.test.tsx has the PDF and the print.
 
 jest.mock('../specs/NativeVoltzShare')
 
@@ -201,6 +202,16 @@ describe('the preview and what leaves', () => {
     return tree
   }
 
+  test.each(['ios', 'android'])('offers neither a PDF nor a print on a %s build that has no native side for them', async os => {
+    Object.defineProperty(Platform, 'OS', { value: os, configurable: true })
+    const tree = await opened()
+    await flush()
+    expect(tree.root.findAllByType(GradientButton).map(node => node.props.label)).toEqual([
+      i18n.t('receipt.shareImage'),
+      i18n.t('receipt.shareText'),
+    ])
+  })
+
   // The card alone is most of a phone's height, so the buttons under it pass the sheet's cap.
   test('scrolls the card and both buttons as one', async () => {
     const tree = await opened()
@@ -276,7 +287,10 @@ describe('the preview and what leaves', () => {
       ;(node.instance as Svg).toDataURL = () => undefined
     }
     jest.useFakeTimers()
-    await ReactTestRenderer.act(async () => button(tree, 'receipt.shareImage')?.props.onPress())
+    // The press answers only once the drawing gives up, so it is not waited for.
+    await ReactTestRenderer.act(async () => {
+      button(tree, 'receipt.shareImage')?.props.onPress()
+    })
     await ReactTestRenderer.act(async () => {
       jest.advanceTimersByTime(5_000)
     })
