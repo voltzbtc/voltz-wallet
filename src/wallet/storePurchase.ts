@@ -1568,8 +1568,9 @@ async function orderViews(kind: StoreKind, place: string | null, ctx: StoreConte
   // held.
   const open = !listing ? null : needed ? await openPurchases().catch(() => null) : []
   // Read after the list, since the note of a question is written before the gateway can consume what it
-  // is about.
-  const { asked } = listing && needed && currentStore() === 'google' ? await readBook() : book
+  // is about. A read that fails here leaves what the first one found, since an empty book would let go of a
+  // wait nobody has answered.
+  const { asked } = listing && needed && currentStore() === 'google' ? await serial(readBookStrict).catch(() => book) : book
   const listed = (reference: string, key?: string): boolean =>
     open === null ||
     `${wallet}:${reference}` in asked ||

@@ -115,7 +115,8 @@ delivers anything.
     what the purchase shows, by the rules of `settleEarlier` above. When the answer is that nothing was
     paid, no wait is noted, the press says `store.errorAlreadyOwned`, and the next one reaches the
     store.
-  - It counts as listed for a screen (`storeOrderViews`), so its wait stays until somebody answers.
+  - It counts as listed for a screen (`storeOrderViews`), so its wait stays until somebody answers. The
+    book is read again after Google's list, and when that read fails what the first one found stands.
     Stop waiting takes the wait off the screen and leaves the question in the book.
 - **A screen opened again shows what the order's answer showed.** See the invariant below.
 - **Only the wallet that opened an order confirms it, while that wallet is on the device.**

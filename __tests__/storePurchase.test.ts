@@ -2150,6 +2150,31 @@ describe('a Google purchase whose answer has not come', () => {
       expect((await bookNow()).bought).toEqual({ [REF]: 'purchased' })
     })
 
+    // The book is read once more after Google's list, and a read that fails there says nothing new.
+    test('keeps its wait when the book cannot be read again after the list', async () => {
+      await lost('tier')
+      const RNFS = require('react-native-fs').default
+      const read = RNFS.readFile.bind(RNFS)
+      let refusing = false
+      const reading = jest.spyOn(RNFS, 'readFile').mockImplementation(async (...args: unknown[]) => {
+        if (refusing && args[0] === BOOK) {
+          // The platform is asked for the bytes too before a read counts as refused.
+          refusing = args[1] !== 'base64'
+          throw new Error('EACCES: permission denied')
+        }
+        return read(...args)
+      })
+      jest.spyOn(double.default, 'openPurchases').mockImplementationOnce(async () => {
+        refusing = true
+        return []
+      })
+      const views = await sp.storeOrderViews('tier', HERE, context())
+      reading.mockRestore()
+      expect(refusing).toBe(false)
+      expect(views).toEqual([waitingFor(HERE)])
+      expect((await bookNow()).bought).toEqual({ [REF]: 'purchased' })
+    })
+
     test('is confirmed all the same when the book takes no note of it', async () => {
       await boot('android')
       const RNFS = require('react-native-fs').default
