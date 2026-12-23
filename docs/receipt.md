@@ -94,9 +94,12 @@ label in full in the monospace face, like an identifier, so the receipt never cu
 Labels and values swap sides for a right to left language, and each line is drawn as
 [How a line is drawn](#how-a-line-is-drawn) says.
 
-The preview is at most 280 points wide and 45% of the window high, which leaves the four buttons in view
-on a window of 411 by 914. A shorter window, or a larger text, scrolls the preview and the buttons as one.
-An answer over the buttons takes its height from the preview, down to half of it, so it moves no button.
+The preview is at most 280 points wide and as high as what the title and the buttons leave of the sheet
+(`sheetRoom`), so the four buttons are whole at rest under a receipt of any height. At the default text that
+is about 375 points on a window of 402 by 874 and 222 on one of 375 by 667. The title and the buttons are measured,
+since a label can take two lines, and added up from the tokens until they are laid out. An answer over the
+buttons takes its height from the preview, down to half of it, so it moves no button. A larger text leaves the
+preview less, down to a fifth of the window, and from there the preview and the buttons scroll as one.
 
 The preview replaces the detail inside the same sheet, so no second Modal opens over the first, which
 iOS refuses while one is still dismissing. Share receipt reads the payment again first

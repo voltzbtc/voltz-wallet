@@ -1,11 +1,12 @@
 import React, { useMemo, useRef, useState } from 'react'
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type Svg from 'react-native-svg'
 import { useTranslation } from 'react-i18next'
 import { exportSizeFor, RECEIPT_PREFIX, shareAddressText, shareCardImage, sharePdfFile } from '../wallet/addressCard'
 import { RECEIPT_WIDTH, receiptText, type Receipt } from '../wallet/receipt'
 import { canMakePdf, printReceipt, receiptPdfName, writeReceiptPdf } from '../wallet/receiptOut'
-import { space } from '../theme'
+import { font, space, touch } from '../theme'
 import { drawnPng } from './drawnPng'
 import { ErrorBox } from './ErrorBox'
 import { ExportCopy } from './ExportCopy'
@@ -13,7 +14,7 @@ import { GradientButton } from './GradientButton'
 import { PaperCopy, type PaperCopyHandle } from './PaperCopy'
 import { printsAgain, ReceiptAnswer } from './ReceiptAnswer'
 import { ReceiptCard, receiptCardLayout, receiptCardView } from './ReceiptCard'
-import { SheetBody } from './Sheet'
+import { SheetBody, sheetRoom } from './Sheet'
 import { TabIcon } from './TabIcon'
 import { Txt } from './Txt'
 import { printLine, useCanPrint, useReceiptJobs } from '../hooks/useReceiptJobs'
@@ -21,18 +22,22 @@ import { useColors } from '../hooks/useTheme'
 
 // The card is never drawn wider than this, so it stays a preview above the buttons.
 const PREVIEW_MAX = 280
-// Nor taller than this share of the window, so the buttons stay in view under a receipt whose proof and QR
-// make it tall.
-const PREVIEW_MAX_HEIGHT = 0.45
-// The share of that height it keeps over the tallest answer, which at the largest text sizes scrolls with
+// Nor taller than what the title and the buttons leave of the sheet, so a receipt whose proof and QR make it
+// tall cuts no button. It keeps this share of the window where the largest text leaves less, and the sheet
+// scrolls.
+const PREVIEW_LEAST = 0.2
+// The share of its height it keeps over the tallest answer, which at the largest text sizes scrolls with
 // the buttons.
-const PREVIEW_LEAST = 0.5
+const PREVIEW_UNDER_ANSWER = 0.5
 
 type Props = {
   receipt: Receipt
   // When the payment was made, in seconds, whose day names the PDF and the print.
   madeAt: number
 }
+
+// The height of one line of a text that names no leading, before it is laid out.
+const lineOf = (size: number, fontScale: number): number => size * font.naturalLine * fontScale
 
 // The receipt as it will leave the device, drawn in the detail sheet in place of the detail, so the
 // person sees what goes out before choosing where. One sheet rather than a second Modal over the
@@ -45,6 +50,7 @@ export function ReceiptShare({ receipt, madeAt }: Props): React.JSX.Element {
   const colors = useColors()
   const { t } = useTranslation()
   const window = useWindowDimensions()
+  const insets = useSafeAreaInsets()
   const preview = useRef<Svg>(null)
   const exportCopy = useRef<Svg>(null)
   const paper = useRef<PaperCopyHandle>(null)
@@ -57,10 +63,22 @@ export function ReceiptShare({ receipt, madeAt }: Props): React.JSX.Element {
   const view = useMemo(() => receiptCardView(receipt, t), [receipt, t])
   const height = receiptCardLayout(view).height
   const exportSize = exportSizeFor(RECEIPT_WIDTH, height)
+  const showPrint = printing || phonePrints
+  const showPdf = canMakePdf()
+  const buttons = 2 + (showPdf ? 1 : 0) + (showPrint ? 1 : 0)
+  // A label can take two lines, so what stands around the preview is measured. Until it is, and in the render
+  // that adds Print, it is added up as if each label took one line.
+  const [titleHeight, setTitleHeight] = useState<number | null>(null)
+  const [actions, setActions] = useState<{ buttons: number; height: number } | null>(null)
+  const title = titleHeight ?? lineOf(font.size.lg, window.fontScale)
+  const button = Math.max(touch.action, 2 * touch.actionPad + lineOf(font.size.base, window.fontScale))
+  const actionsHeight = actions?.buttons === buttons ? actions.height : buttons * (button + space.lg) - space.lg
+  // Whole points, so rounding to the screen's pixels never makes a body that fits scroll.
+  const left = Math.floor(sheetRoom(window.height, insets.bottom) - title - actionsHeight - 2 * space.lg)
+  const tallest = Math.max(left, window.height * PREVIEW_LEAST)
   // An answer takes its height, and the gap under it, from the preview, so it moves no button off the screen.
   const [answerHeight, setAnswerHeight] = useState(0)
-  const tallest = window.height * PREVIEW_MAX_HEIGHT
-  const room = line === null ? tallest : Math.max(tallest - answerHeight - space.lg, tallest * PREVIEW_LEAST)
+  const room = line === null ? tallest : Math.max(tallest - answerHeight - space.lg, tallest * PREVIEW_UNDER_ANSWER)
   const width = Math.min(window.width - space.lg * 2, PREVIEW_MAX, (room * RECEIPT_WIDTH) / height)
   const label = t('receipt.cardLabel', { title: view.title, amount: receipt.amount })
 
@@ -99,11 +117,15 @@ export function ReceiptShare({ receipt, madeAt }: Props): React.JSX.Element {
     })
 
   const busy = sharing !== null
-  const showPrint = printing || phonePrints
-  const showPdf = canMakePdf()
   return (
     <SheetBody>
-      <Txt role="subheading" wholeWords unspacedWraps>{t('receipt.share')}</Txt>
+      <Txt
+        role="subheading"
+        wholeWords
+        unspacedWraps
+        onLayout={event => setTitleHeight(event.nativeEvent.layout.height)}>
+        {t('receipt.share')}
+      </Txt>
       <View style={styles.preview}>
         {fromCopy && (
           <ExportCopy testID="receipt-card-export">
@@ -117,43 +139,48 @@ export function ReceiptShare({ receipt, madeAt }: Props): React.JSX.Element {
           {line === 'notMade' ? <ErrorBox message={t('receipt.failed')} /> : <ReceiptAnswer line={line} />}
         </View>
       )}
-      <GradientButton
-        label={t('receipt.shareImage')}
-        loading={sharing === 'image'}
-        disabled={sharing === 'image'}
-        icon={<TabIcon name="share" color={colors.onPrimary} size={18} />}
-        onPress={shareImage}
-      />
-      {(showPdf || showPrint) && (
-        // The paper is drawn beside the buttons that ask for it, which are on screen when they are pressed.
-        <View style={styles.paper}>
-          <PaperCopy ref={paper} />
-          {showPdf && (
-            <GradientButton
-              label={t('receipt.sharePdf')}
-              variant="secondary"
-              loading={sharing === 'pdf'}
-              disabled={busy}
-              onPress={sharePdf}
-            />
-          )}
-          {showPrint && (
-            <GradientButton
-              label={t(printsAgain(line) ? 'receipt.printAgain' : 'receipt.print')}
-              variant="secondary"
-              loading={printing}
-              disabled={busy || printing}
-              onPress={printPaper}
-            />
-          )}
-        </View>
-      )}
-      <GradientButton
-        label={t('receipt.shareText')}
-        variant="secondary"
-        disabled={busy}
-        onPress={shareText}
-      />
+      <View
+        testID="receipt-actions"
+        style={styles.buttons}
+        onLayout={event => setActions({ buttons, height: event.nativeEvent.layout.height })}>
+        <GradientButton
+          label={t('receipt.shareImage')}
+          loading={sharing === 'image'}
+          disabled={sharing === 'image'}
+          icon={<TabIcon name="share" color={colors.onPrimary} size={18} />}
+          onPress={shareImage}
+        />
+        {(showPdf || showPrint) && (
+          // The paper is drawn beside the buttons that ask for it, which are on screen when they are pressed.
+          <View style={styles.buttons}>
+            <PaperCopy ref={paper} />
+            {showPdf && (
+              <GradientButton
+                label={t('receipt.sharePdf')}
+                variant="secondary"
+                loading={sharing === 'pdf'}
+                disabled={busy}
+                onPress={sharePdf}
+              />
+            )}
+            {showPrint && (
+              <GradientButton
+                label={t(printsAgain(line) ? 'receipt.printAgain' : 'receipt.print')}
+                variant="secondary"
+                loading={printing}
+                disabled={busy || printing}
+                onPress={printPaper}
+              />
+            )}
+          </View>
+        )}
+        <GradientButton
+          label={t('receipt.shareText')}
+          variant="secondary"
+          disabled={busy}
+          onPress={shareText}
+        />
+      </View>
     </SheetBody>
   )
 }
@@ -163,7 +190,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   // The space SheetBody puts between its children.
-  paper: {
+  buttons: {
     gap: space.lg,
   },
 })
