@@ -5,7 +5,7 @@ import { TurboModuleRegistry } from 'react-native'
 // src/wallet/relock.ts is the one reader.
 //
 // The native side stamps the leave and raises the cover inside the platform's own callback
-// (applicationDidEnterBackground on iOS, Activity.onPause before super on Android), because a stamp
+// (sceneDidEnterBackground on iOS, Activity.onPause before super on Android), because a stamp
 // taken in the JS 'background' handler arrives only on the return when iOS suspends the process first,
 // and a cover drawn from JS is drawn after the snapshot and after the first frame back. The clock counts
 // sleep and nothing can set it: SystemClock.elapsedRealtime on Android, CLOCK_MONOTONIC_RAW on iOS.

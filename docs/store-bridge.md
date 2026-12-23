@@ -26,7 +26,8 @@ delivers anything.
   direct emission under one lock; a JS reload calls `invalidate`, which puts the native side back to
   queueing. The queue keeps the newest 100, since the store's list of open purchases is the source.
 - **The iOS listener starts in `AppDelegate`, before React Native.** Apple hands transactions left
-  unfinished to `Transaction.updates` right after launch.
+  unfinished to `Transaction.updates` right after launch. A sheet shows in the foreground window scene
+  the app's manifest declares (`activeScene()`), which UIKit connects after launch returns.
 - **The Play client starts on the first call from JS**, waits only for its first connection, and
   relies on `enableAutoServiceReconnection()` afterwards.
 
@@ -806,7 +807,8 @@ shows against any gateway. The rest depends on fields of the gateway's answers:
   (FB22237318, https://developer.apple.com/forums/thread/826971). Every `SKTestSession` call logs
   `SKInternalErrorDomain Code=3` and StoreKit lists no product, while storekitd logs that the app "is
   not installed for development". The StoreKit cases skip on that runtime and fail on any other where
-  no product loads. The queue, the error map, the reference check and the window scene run anywhere.
+  no product loads. The queue, the error map, the reference check and the window scene run anywhere;
+  the scene test finds the one the host app's `UIApplicationSceneManifest` declares.
 - Nothing here runs a real store. The sandbox, a licence tester on Play and a device are still
   needed for the cases the documentation leaves open.
 

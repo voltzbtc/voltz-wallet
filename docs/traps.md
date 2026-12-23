@@ -183,7 +183,8 @@ problem.
 
 A JS `'background'` handler runs
 only on the return when iOS suspends first, and a cover drawn from JS comes after the snapshot and
-the first frame back. So `applicationDidEnterBackground` and `MainActivity.onPause` (before super)
+the first frame back. So `sceneDidEnterBackground` (in `SceneDelegate`, since the app adopted scenes)
+and `MainActivity.onPause` (before super)
 stamp the leave on the boot clock (`CLOCK_MONOTONIC_RAW`, `elapsedRealtime`) and raise a native
 cover above every Modal, and `useRelock` decides on `'active'` through
 `specs/NativeVoltzPrivacy.ts`: under `RELOCK_AFTER_MS` it only lowers the cover; at the limit it draws
@@ -537,3 +538,26 @@ let a second charge through; a clock refusal tested before `PreparedPullStale` h
 charged; and a second `pullPayment` on one answer at the same time is held to one call in flight per wallet.
 `__tests__/sparkPull.test.ts`, `__tests__/pullDeadline.test.ts` and `__tests__/allowance.test.ts` hold it.
 See [docs/allowances.md](allowances.md).
+
+## 45. React starts once per process, the cover clears on the app notification, and the notification center's delegate is set inside didFinishLaunching
+
+With a scene manifest UIKit connects the window scene only after `didFinishLaunching` returns, and it
+can release a scene while the process stays and connect another later. So three things live in
+different places.
+
+React Native's factory and the root it makes belong to the process: `AppDelegate` holds
+`reactRoot`, and `SceneDelegate` starts React only when there is none. A scene that connects later
+takes the same root, so a second start never runs a second JS app beside the first, and a link that
+brings the scene back takes the warm way (`openURLContexts`).
+
+The cover's away flag clears on `UIApplication.didBecomeActiveNotification`, observed from
+`VoltzPrivacyCover.start()`, because React Native's `'active'` comes from that post and nothing orders
+`sceneDidBecomeActive` before it. Cleared only in the scene callback, a return could read as a new
+leave and leave the cover up. A scene that connects while a leave is pending calls `coverIfAway()`
+before it is visible, and `detach()` lets a released scene's cover go while `away` and the stamp stay.
+
+RNFB's `observe()` sets the notification center's delegate inside `didFinishLaunching`. Apple asks for
+the delegate before launch finishes, or the tap that launched the app may not reach it, and RNFB's own
+hook on `UIApplicationDidFinishLaunchingNotification` is not ordered against a scene's delivery.
+`__tests__/sceneLifecycle.test.ts` holds all three. See [docs/app-lock.md](app-lock.md) and
+[docs/push-notifications.md](push-notifications.md).

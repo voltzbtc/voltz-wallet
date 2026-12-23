@@ -82,7 +82,11 @@ with the app in front, FCM hands the message to the process instead,
   Its `GoogleService-Info.plist`, like the Android `google-services.json`, stays out of git and is
   replaced by a placeholder in a checkout without one
   (see [firebase.md](firebase.md)), and `AppDelegate.swift` calls `FirebaseApp.configure()` before
-  the React tree.
+  the React tree. It then calls RNFB's `observe()`, which sets the notification center's delegate
+  inside `didFinishLaunching`: Apple asks for it before launch finishes, or the tap that launched the
+  app may not reach it, and RNFB's own hook on `UIApplicationDidFinishLaunchingNotification` is not
+  ordered against a scene's delivery, so the app does not leave it to that hook
+  ([traps.md](traps.md), 45).
 - Payment notices beyond the lightning address come from the Spark provider's own webhooks
   (`guide/webhooks.html`), described in the next section.
 
