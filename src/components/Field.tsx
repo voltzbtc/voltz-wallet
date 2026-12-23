@@ -165,7 +165,7 @@ export function Field({
             accessibilityElementsHidden
             importantForAccessibility="no-hide-descendants"
             style={styles.atRest}>
-            <Txt lines={1} ellipsizeMode="middle">
+            <Txt lines={1} ellipsizeMode="middle" maxFontSizeMultiplier={cap} style={styles.atRestLine}>
               {value}
             </Txt>
           </View>
@@ -234,6 +234,9 @@ const useStyles = makeStyles(colors => ({
     right: space.lg,
     justifyContent: 'center',
   },
+  // The input names no line height, so the box grows with the face's own. The body's is taller, and a line
+  // taller than the box is laid out from the top and cut at the bottom.
+  atRestLine: { lineHeight: undefined },
   // Fixed rather than a minimum, because iOS caches the native contentSize of a multiline input.
   inputMultiline: {
     height: touch.multiline,

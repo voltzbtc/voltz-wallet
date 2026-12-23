@@ -76,6 +76,35 @@ it('draws a long value at rest with both its ends, and hands the line to the inp
   expect(line()).toBeDefined()
 })
 
+// The box is as tall as the input's own line or the floor of a row, whichever is taller, and a line over the
+// input taller than that is cut at its lower edge. Yoga runs on a device alone, so its bound is worked out.
+it('draws a value at rest on the input’s own size and line, at every text size and under a caller’s cap', () => {
+  const NAME = 'Padaria Joaquim'
+  const start = Dimensions.get('window')
+  const lineOf = (node: ReactTestRenderer.ReactTestInstance, fontScale: number): { size: number; height: number } => {
+    const { fontSize, lineHeight } = flat(node.props.style) as { fontSize: number; lineHeight?: number }
+    const scale = Math.min(fontScale, (node.props.maxFontSizeMultiplier as number | undefined) ?? fontScale)
+    return { size: fontSize * scale, height: (lineHeight ?? fontSize * font.naturalLine) * scale }
+  }
+  // iOS from the default size to the largest one, and Android at 200%.
+  for (const fontScale of [1, 1.353, 1.786, 2, 2.143, 2.643, 3.143, 3.571]) {
+    ReactTestRenderer.act(() => Dimensions.set({ window: { ...start, fontScale }, screen: { ...start, fontScale } }))
+    for (const maxFontSizeMultiplier of [undefined, 1.4]) {
+      const tree = render(
+        <FontScaleProvider>
+          <Field value={NAME} onChangeText={() => undefined} endsAtRest maxFontSizeMultiplier={maxFontSizeMultiplier} />
+        </FontScaleProvider>,
+      )
+      const typed = lineOf(input(tree), fontScale)
+      const shown = lineOf(tree.root.findAllByType(Text).find(n => n.props.children === NAME)!, fontScale)
+      expect([fontScale, shown]).toEqual([fontScale, typed])
+      expect(shown.height).toBeLessThanOrEqual(Math.max(touch.selector, typed.height))
+      ReactTestRenderer.act(() => tree.unmount())
+    }
+  }
+  ReactTestRenderer.act(() => Dimensions.set({ window: start, screen: start }))
+})
+
 it('leaves an empty field to its placeholder, and every other field to its input', () => {
   for (const props of [{ value: '', endsAtRest: true }, { value: 'Padaria' }]) {
     const tree = field(props)

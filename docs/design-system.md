@@ -713,7 +713,7 @@ screens keep their `Notice`, since there the warning is about the step in front 
 Beyond the one-line box it takes `multiline` (a top-aligned box of a fixed `touch.multiline`, fixed
 because iOS caches the native contentSize of a multiline input), `leading` and `trailing` inside the
 box, `progress` for a read the typed value started, `invalid` for a fill with no line under the box,
-`endsAtRest` for a value a person checks at rest by both its ends, cut in the middle, and a `ref`. At rest the placeholder or the label says what the field is for, so a field with neither
+`endsAtRest` for a value a person checks at rest by both its ends, cut in the middle on the input's own size and line, and a `ref`. At rest the placeholder or the label says what the field is for, so a field with neither
 is a mistake, and a field with no label passes `accessibilityLabel`.
 
 **One search.** A list's search is `SearchField`, built on `Field`, with the same box, keyboard and
