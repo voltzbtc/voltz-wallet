@@ -782,15 +782,12 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
   const offers = counterOffers(prefs, lock, PRINTER)
   // At the largest text sizes a receipt's buttons and their answer scroll with the body, since a footer
   // that holds them all grows past a short window and takes its last button along.
-  const receiptAnswer =
-    line !== null &&
-    (large ? (
+  const answerInBody = line !== null && <ReceiptAnswer line={line} />
+  const answerInFooter = line !== null && (
+    <FooterAnswer>
       <ReceiptAnswer line={line} />
-    ) : (
-      <FooterAnswer>
-        <ReceiptAnswer line={line} />
-      </FooterAnswer>
-    ))
+    </FooterAnswer>
+  )
 
   if (phase.kind === 'receipt') {
     const open = phase
@@ -798,7 +795,6 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
     const label = t('receipt.cardLabel', { title: view.title, amount: view.amount })
     const actions = (
       <>
-        {receiptAnswer}
         <GradientButton
           label={t('merchant.sendPhoto')}
           loading={sharing === 'photo'}
@@ -824,7 +820,14 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
           key="receipt"
           layout="center"
           contentStyle={styles.paidBody}
-          footer={large ? undefined : <View style={styles.footer}>{actions}</View>}>
+          footer={
+            large ? undefined : (
+              <View style={styles.footer}>
+                {answerInFooter}
+                {actions}
+              </View>
+            )
+          }>
           <Card>
             {fromCopy && (
               <ExportCopy testID="counter-receipt-export">
@@ -839,7 +842,12 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
             )}
             <PaperReceipt ref={preview} view={view} width={PREVIEW_WIDTH} mark="brand" label={label} />
           </Card>
-          {large && <View style={styles.receiptActions}>{actions}</View>}
+          {large && (
+            <View style={styles.receiptActions}>
+              {answerInBody}
+              {actions}
+            </View>
+          )}
         </Screen>
       </View>
     )
@@ -852,7 +860,6 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
     const showSend = sharing === 'open' || offers.send
     const actions = (
       <>
-        {receiptAnswer}
         {showPrint && (
           <GradientButton
             label={t(printsAgain(line) ? 'receipt.printAgain' : 'merchant.printReceipt')}
@@ -883,6 +890,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
           contentStyle={styles.paidBody}
           footer={
             <View style={styles.footer}>
+              {!large && answerInFooter}
               {!large && actions}
               <GradientButton label={t('merchant.newCharge')} onPress={() => toKeypad(true)} />
             </View>
@@ -902,7 +910,12 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
               <Figure role="labelStrong">{t('merchant.sats', { amount: formatSats(paid.record.amountSat) })}</Figure>
             </Row>
           </Card>
-          {large && (line !== null || showPrint || showSend) && <View style={styles.receiptActions}>{actions}</View>}
+          {large && (line !== null || showPrint || showSend) && (
+            <View style={styles.receiptActions}>
+              {answerInBody}
+              {actions}
+            </View>
+          )}
         </Screen>
       </View>
     )
