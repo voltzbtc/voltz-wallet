@@ -30,6 +30,9 @@ type Props = {
   // Keeps the label on one line, shrinking it to fit, for a button too narrow to wrap it between
   // words, where the platform would otherwise break the word itself ("Envi / ar").
   singleLine?: boolean
+  // Takes a button that has nothing to do out of sight, touch and screen readers and keeps its box, so
+  // the buttons beside it stay put. A disabled primary button does it by itself.
+  concealed?: boolean
 }
 
 // The design system bans ActivityIndicator, and a skeleton is for content rather than an action.
@@ -83,6 +86,7 @@ export function GradientButton({
   gradient,
   accessibilityLabel,
   singleLine = false,
+  concealed: concealedByCaller = false,
 }: Props): React.JSX.Element {
   const styles = useStyles()
   const colors = useColors()
@@ -97,13 +101,13 @@ export function GradientButton({
   // the screen moves when it turns on, and it leaves touch, focus and screen readers. Loading keeps
   // it in sight at full strength, since the spinner is what says the action is under way, and a
   // faded spinner reads as a stuck one.
-  const concealed = disabled && !loading && variant === 'primary'
   const faded = disabled && !loading
+  const concealed = concealedByCaller || (faded && variant === 'primary')
 
   return (
     <Pressable
       onPress={onPress}
-      disabled={disabled || loading}
+      disabled={disabled || loading || concealed}
       accessibilityRole="button"
       accessibilityState={{ disabled, busy: loading }}
       accessibilityLabel={accessibilityLabel ?? label}

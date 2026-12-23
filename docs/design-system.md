@@ -726,7 +726,8 @@ itself, so a screen passes only the value and the handler.
 primary button at `alpha.concealed` (zero), out of touch, focus and screen readers, and keeps its
 box, so the screen does not move when it turns on. Loading keeps it in sight at full strength with
 its spinner. The secondary variant still dims, because it sits beside a filled button rather than
-ending the screen. The kept box gives way only while the keyboard is up, where it would be an
+ending the screen. One that has nothing to do passes `concealed` and is absent the same way, as Tap a
+card is on the charge screen while a card holds the code, so Cancel stays where it was. The kept box gives way only while the keyboard is up, where it would be an
 empty band over the content right above the keyboard: a footer wraps such a button in `FooterAction`
 (from `Screen.tsx`) with the same condition that conceals it, as Add asset does. Import has no button
 at all until the last word is in, since its long grid would stop short of the screen above the kept
