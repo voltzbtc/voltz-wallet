@@ -13,12 +13,14 @@ import { GradientButton } from '../src/components/GradientButton'
 import {
   CARD_DIR,
   shareCsvFile,
+  sharePdfFile,
   CARD_PREFIX,
   RECEIPT_PREFIX,
   CARD_SIZE,
   cardAddressFontSize,
   cardExportSize,
   cardQrPath,
+  openShareFolder,
   shareAddressText,
   shareCardImage,
 } from '../src/wallet/addressCard'
@@ -366,7 +368,64 @@ describe('the history CSV', () => {
   })
 })
 
-test('the native share takes only the two kinds of file the app writes', async () => {
+describe("a receipt's PDF", () => {
+  const NAME = 'voltz-receipt-2026-12-21.pdf'
+  const TEXT = 'Payment receipt\n21 sats'
+  const isFile = (RNFS as unknown as { __isFile: (p: string) => boolean }).__isFile
+  const written = async (): Promise<string> => {
+    const file = `${await openShareFolder()}/${NAME}`
+    await RNFS.writeFile(file, '%PDF', 'utf8')
+    return file
+  }
+
+  test('on Android goes as application/pdf under its own name, with its text and the subject of a mail', async () => {
+    onAndroid()
+    const file = await written()
+    expect(file).toMatch(new RegExp(`^${CARD_DIR}/\\d+-\\d+/${NAME}$`))
+    await sharePdfFile(file, TEXT, 'Share receipt', 'Payment receipt')
+    expect(shareSheet.shared()).toEqual([
+      {
+        path: file,
+        mime: 'application/pdf',
+        text: TEXT,
+        title: 'Share receipt',
+        subject: 'Payment receipt',
+        content: '%PDF',
+      },
+    ])
+    expect(isFile(file)).toBe(true)
+  })
+
+  test('goes with the next share of any kind, as the image does', async () => {
+    onAndroid()
+    const file = await written()
+    await sharePdfFile(file, TEXT, 'Share receipt', 'Payment receipt')
+    await shareCardImage(PNG, ADDRESS, 'title')
+    expect(isFile(file)).toBe(false)
+  })
+
+  test('on iOS goes as a file URL with the text and the subject, and goes once the sheet closes', async () => {
+    const file = await written()
+    let presentAtShare = false
+    const share = jest.spyOn(Share, 'share').mockImplementation(async () => {
+      presentAtShare = isFile(file)
+      return { action: 'sharedAction' } as never
+    })
+    await sharePdfFile(file, TEXT, 'Share receipt', 'Payment receipt')
+    expect(share).toHaveBeenCalledWith({ url: `file://${file}`, message: TEXT }, { subject: 'Payment receipt' })
+    expect(presentAtShare).toBe(true)
+    expect(isFile(file)).toBe(false)
+  })
+
+  test('a refused share reaches the caller', async () => {
+    onAndroid()
+    const file = await written()
+    shareSheet.rejects('E_FAILED')
+    await expect(sharePdfFile(file, TEXT, 'title', 'subject')).rejects.toThrow('E_FAILED')
+  })
+})
+
+test('the native share takes only the kinds of file the app writes', async () => {
   const native = jest.requireMock('../specs/NativeVoltzShare').default as {
     shareFile: (path: string, mime: string, text: string, title: string) => Promise<void>
   }

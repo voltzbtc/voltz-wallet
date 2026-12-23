@@ -23,8 +23,15 @@ test('the Kotlin module shares exactly the types the app hands it, and the doubl
   expect(kotlin).not.toBeNull()
   expect(double).not.toBeNull()
   expect(handed.length).toBeGreaterThanOrEqual(2)
+  expect(quoted(kotlin![1])).toEqual(['application/pdf', 'image/png', 'text/csv'])
   expect(quoted(kotlin![1])).toEqual([...new Set(handed)].sort())
   expect(quoted(double![1])).toEqual(quoted(kotlin![1]))
+})
+
+test('the Kotlin module puts a text and a subject on the intent only when there is one', () => {
+  const source = code(read(KOTLIN)).replace(/\s+/g, ' ')
+  expect(source).toContain('if (text.isNotEmpty()) { putExtra(Intent.EXTRA_TEXT, text) }')
+  expect(source).toContain('if (subject.isNotEmpty()) { putExtra(Intent.EXTRA_SUBJECT, subject) }')
 })
 
 test('the Kotlin module refuses a type outside its list before it builds the intent', () => {
