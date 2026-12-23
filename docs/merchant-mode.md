@@ -20,7 +20,9 @@ The same screen holds the owner's two settings for the receipt, kept per wallet 
 shop's name printed over it, and whether the counter may open the phone's own print and share screens,
 off until the owner turns it on. The switch is written at once and the name when its field or the screen
 is left. A switch the file refused goes back to what the file holds, and Start waits for every write and
-does not start on one that failed. The mode reads both at its start and never writes them.
+does not start on one that failed. The mode reads both at its start and never writes them. A build with
+no native side for the receipt draws neither (`counterHasReceipts` in `src/wallet/receiptOut.ts`), since
+nothing at its counter would follow them.
 
 ## What a charge is
 

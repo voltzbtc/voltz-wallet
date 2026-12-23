@@ -11,6 +11,10 @@ export const LOCK_READ_MS = 2_000
 
 const KNOWN: readonly string[] = ['none', 'pinned', 'locked', 'guided'] satisfies LockState[]
 
+// Whether this binary can hand over a receipt at the counter at all. Without the native side every lock
+// read is `unknown`, so the owner's settings for the receipt would govern nothing and are not offered.
+export const counterHasReceipts = (): boolean => Boolean(NativeVoltzReceipt)
+
 // Never rejects, and never answers `none` unless the platform just said so: a binary without the module, a
 // failed read, one that does not answer and a word this build does not know are all `unknown`, which
 // closes the phone's screens as a lock does.

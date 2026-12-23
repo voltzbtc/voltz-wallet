@@ -24,6 +24,7 @@ import { getActiveWalletId } from '../wallet/walletRegistry'
 import { PRIMARY_ID } from '../wallet/seed'
 import { ChargeModeHeldByExit, startChargeMode } from '../wallet/merchantMode'
 import { exitHoldOnSigner, type SendHold } from '../wallet/exitHold'
+import { counterHasReceipts } from '../wallet/receiptOut'
 import { loadReceiptPrefs, saveReceiptPrefs, SHOP_NAME_MAX, type ReceiptPrefs } from '../wallet/settings'
 
 // The platform switch's own size, so the row keeps its shape when the setting is read.
@@ -233,47 +234,51 @@ export function MerchantIntroScreen(): React.JSX.Element {
       <Txt role="caption" tone="muted" style={styles.tip}>
         {t(Platform.OS === 'ios' ? 'merchant.introPinIos' : 'merchant.introPinAndroid')}
       </Txt>
-      <SectionLabel style={styles.receiptsLabel}>{t('merchant.receipts')}</SectionLabel>
-      <Card gap="lg">
-        {receipts.loaded ? (
-          <Field
-            label={t('merchant.shopName')}
-            value={receipts.shopName}
-            onChangeText={receipts.setShopName}
-            onBlur={receipts.saveName}
-            placeholder={t('merchant.shopNameOptional')}
-            maxLength={SHOP_NAME_MAX}
-            autoCapitalize="words"
-            returnKeyType="done"
-          />
-        ) : (
-          <View style={styles.fieldSkeleton}>
-            <Skeleton width="60%" height={font.leading.sm} />
-            <Skeleton height={touch.selector} borderRadius={radius.lg} />
-          </View>
-        )}
-        <View style={styles.phoneScreens}>
-          <Row gap="md">
-            <Txt role="body" style={styles.factText}>
-              {t('merchant.phoneScreens')}
-            </Txt>
+      {counterHasReceipts() && (
+        <>
+          <SectionLabel style={styles.receiptsLabel}>{t('merchant.receipts')}</SectionLabel>
+          <Card gap="lg">
             {receipts.loaded ? (
-              <Toggle
-                value={receipts.phoneScreens}
-                onValueChange={receipts.switchPhoneScreens}
-                disabled={receipts.switching}
-                accessibilityLabel={t('merchant.phoneScreens')}
+              <Field
+                label={t('merchant.shopName')}
+                value={receipts.shopName}
+                onChangeText={receipts.setShopName}
+                onBlur={receipts.saveName}
+                placeholder={t('merchant.shopNameOptional')}
+                maxLength={SHOP_NAME_MAX}
+                autoCapitalize="words"
+                returnKeyType="done"
               />
             ) : (
-              <Skeleton width={SWITCH_WIDTH} height={SWITCH_HEIGHT} borderRadius={radius.full} />
+              <View style={styles.fieldSkeleton}>
+                <Skeleton width="60%" height={font.leading.sm} />
+                <Skeleton height={touch.selector} borderRadius={radius.lg} />
+              </View>
             )}
-          </Row>
-          <Txt role="caption" tone="muted">
-            {t(Platform.OS === 'ios' ? 'merchant.phoneScreensIos' : 'merchant.phoneScreensAndroid')}
-          </Txt>
-        </View>
-        <ErrorBox message={receipts.notSaved ? t('street.writeFailed') : null} />
-      </Card>
+            <View style={styles.phoneScreens}>
+              <Row gap="md">
+                <Txt role="body" style={styles.factText}>
+                  {t('merchant.phoneScreens')}
+                </Txt>
+                {receipts.loaded ? (
+                  <Toggle
+                    value={receipts.phoneScreens}
+                    onValueChange={receipts.switchPhoneScreens}
+                    disabled={receipts.switching}
+                    accessibilityLabel={t('merchant.phoneScreens')}
+                  />
+                ) : (
+                  <Skeleton width={SWITCH_WIDTH} height={SWITCH_HEIGHT} borderRadius={radius.full} />
+                )}
+              </Row>
+              <Txt role="caption" tone="muted">
+                {t(Platform.OS === 'ios' ? 'merchant.phoneScreensIos' : 'merchant.phoneScreensAndroid')}
+              </Txt>
+            </View>
+            <ErrorBox message={receipts.notSaved ? t('street.writeFailed') : null} />
+          </Card>
+        </>
+      )}
     </Screen>
   )
 }

@@ -10,6 +10,7 @@ import { FooterAnswer } from '../src/components/Screen'
 import { Toggle } from '../src/components/Toggle'
 import { exitHoldOnSigner } from '../src/wallet/exitHold'
 import { onChargeModeChanged, readChargeMode } from '../src/wallet/merchantMode'
+import { counterHasReceipts } from '../src/wallet/receiptOut'
 import * as settings from '../src/wallet/settings'
 
 // `mockFocus.again()` stands for the screen gaining focus once more.
@@ -26,6 +27,10 @@ jest.mock('@react-navigation/native', () => {
   }
 })
 jest.mock('../src/wallet/exitHold', () => ({ exitHoldOnSigner: jest.fn(async () => 'none') }))
+jest.mock('../src/wallet/receiptOut', () => ({
+  ...jest.requireActual('../src/wallet/receiptOut'),
+  counterHasReceipts: jest.fn(() => true),
+}))
 jest.mock('../src/wallet/fiatDisplay', () => ({ resolveDisplayCurrency: jest.fn(async () => 'BRL') }))
 
 type Tree = ReactTestRenderer.ReactTestRenderer
@@ -200,6 +205,23 @@ describe('the Receipts card', () => {
         : ['merchant.phoneScreensAndroid', 'merchant.phoneScreensIos']
     expect(text()).toContain(i18n.t(here!))
     expect(text()).not.toContain(i18n.t(there!))
+  })
+
+  test('is not there on a build that cannot hand over a receipt, and Start still starts', async () => {
+    jest.mocked(counterHasReceipts).mockReturnValue(false)
+    try {
+      await mount()
+      expect(text()).not.toContain(i18n.t('merchant.receipts'))
+      expect(tree!.root.findAllByType(Field)).toHaveLength(0)
+      expect(tree!.root.findAllByType(Toggle)).toHaveLength(0)
+      await ReactTestRenderer.act(async () => {
+        start()[0].props.onPress()
+      })
+      await settle()
+      expect(await readChargeMode()).toMatchObject({ kind: 'on' })
+    } finally {
+      jest.mocked(counterHasReceipts).mockReturnValue(true)
+    }
   })
 
   test('opens on what this wallet keeps, and draws no switch before it is read', async () => {
