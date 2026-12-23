@@ -108,10 +108,13 @@ final class VoltzReceiptCoreTests: XCTestCase {
       XCTAssertTrue(refused)
       XCTAssertFalse(FileManager.default.fileExists(atPath: pdf.path))
     }
+    // A file that refuses the write stands for one cut short, which a share would otherwise send.
+    try Data("%PDF cut short".utf8).write(to: pdf)
+    try FileManager.default.setAttributes([.posixPermissions: 0o444], ofItemAtPath: pdf.path)
     var refused = false
-    let nowhere = folder.appendingPathComponent("no/folder.pdf").path
-    core.writePdf(png, pdf: nowhere, widthMm: 58, resolve: { XCTFail("wrote nowhere") }, reject: { _, _ in refused = true })
+    core.writePdf(png, pdf: pdf.path, widthMm: 58, resolve: { XCTFail("wrote over it") }, reject: { _, _ in refused = true })
     XCTAssertTrue(refused)
+    XCTAssertFalse(FileManager.default.fileExists(atPath: pdf.path))
   }
 
   // The phone's print screen
@@ -381,6 +384,7 @@ final class VoltzReceiptCoreTests: XCTestCase {
 // The system's print controller, which starts nothing and ends a print when the case says how.
 private final class FakePrints: UIPrintInteractionController {
   var opens = true
+  // Each time the print screen was asked for, opened or not.
   var screens = 0
   var sentTo: [String] = []
   private var ended: UIPrintInteractionController.CompletionHandler?
@@ -389,7 +393,7 @@ private final class FakePrints: UIPrintInteractionController {
     animated: Bool,
     completionHandler completion: UIPrintInteractionController.CompletionHandler? = nil
   ) -> Bool {
-    screens += opens ? 1 : 0
+    screens += 1
     ended = completion
     return opens
   }
