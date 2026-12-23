@@ -48,6 +48,8 @@ type NfcApi = {
   // What a Cancel on the iOS reading sheet rejects with. Read off the loaded module for the same
   // reason as the rest, and absent when the package does not export it.
   UserCancel?: new (...args: never[]) => Error
+  // What the iOS sheet closing itself after its own time rejects with.
+  Timeout?: new (...args: never[]) => Error
 }
 
 // undefined = not tried yet; null = tried and unavailable.
@@ -74,6 +76,7 @@ function loadNfc(): NfcApi | null {
       events: mod.NfcEvents,
       readerFlags: mod.NfcAdapter,
       UserCancel: mod.NfcError?.UserCancel,
+      Timeout: mod.NfcError?.Timeout,
     }
   } catch {
     cached = null
@@ -248,6 +251,14 @@ export async function readNfcDestination(alertMessage: string): Promise<NfcRead>
       inTurn(() => released)
     }
   }
+}
+
+// Whether a read failed only because the iOS sheet ran out of its own time with no card, which is an
+// end nobody chose and no failure of a card. The rejection carries no message, so its class is all that
+// tells it apart, and only this file knows the library's classes.
+export function isNfcSheetTimeout(cause: unknown): boolean {
+  const timeout = loadNfc()?.Timeout
+  return timeout !== undefined && cause instanceof timeout
 }
 
 // Ends the read in flight, if any, and answers nothing: the read itself resolves as cancelled and lets

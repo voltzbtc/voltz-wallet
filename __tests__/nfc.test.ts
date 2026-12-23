@@ -1,6 +1,7 @@
 import NfcManager, { Ndef, NfcError, NfcEvents, NfcTech } from 'react-native-nfc-manager'
 import {
   cancelNfcRead,
+  isNfcSheetTimeout,
   listenForCards,
   nfcState,
   openNfcSettings,
@@ -112,6 +113,17 @@ test('a failure that is not a cancel still rejects', async () => {
 
   await expect(readNfcDestination(PROMPT)).rejects.toThrow('session invalidated')
   expect(NfcManager.cancelTechnologyRequest).toHaveBeenCalled()
+})
+
+test('the sheet running out of time still rejects, and is told apart from every other failure', async () => {
+  jest.mocked(NfcManager.requestTechnology).mockRejectedValueOnce(new NfcError.Timeout())
+
+  const cause = await readNfcDestination(PROMPT).catch((err: unknown) => err)
+
+  expect(isNfcSheetTimeout(cause)).toBe(true)
+  expect(isNfcSheetTimeout(new NfcError.UserCancel())).toBe(false)
+  expect(isNfcSheetTimeout(new Error('session invalidated'))).toBe(false)
+  expect(isNfcSheetTimeout(undefined)).toBe(false)
 })
 
 // What the library does with a request that waits for a tag: it answers when a tag arrives or when

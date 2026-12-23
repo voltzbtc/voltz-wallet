@@ -26,7 +26,9 @@ export type NdefRecord = { tnf: number; type: number[]; payload: number[] }
 // What the library rejects with when the iOS reading sheet is cancelled. Its own class, with no
 // message, as the real one is.
 class UserCancel extends Error {}
-export const NfcError = { UserCancel }
+// The same sheet closing on its own time.
+class Timeout extends Error {}
+export const NfcError = { UserCancel, Timeout }
 
 const NfcManager = {
   start: jest.fn(async () => {}),
