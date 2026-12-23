@@ -232,8 +232,8 @@ export async function sendChargeToCard(send: CardCallback): Promise<CardAnswer> 
 /** The steps at which a card's server has, or may have, the code's invoice. No step leads out of them. */
 export const HANDED_OUT: ReadonlySet<TapStep> = new Set(['sent', 'accepted', 'unknown', 'declined'])
 
-// A tap that ended before the invoice left the phone, so its server can pay nothing.
-const OPEN_ENDINGS: ReadonlySet<TapStep> = new Set([
+/** The steps of a tap that ended before the invoice left the phone, so its server can pay nothing. */
+export const OPEN_ENDINGS: ReadonlySet<TapStep> = new Set([
   'refused',
   'outOfRange',
   'noAnswer',
