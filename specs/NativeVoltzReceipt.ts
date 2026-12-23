@@ -37,8 +37,9 @@ export interface Spec extends TurboModule {
   // list of printers, with the one at `current` chosen, and answers the one picked, or null when the list
   // is closed without a choice. Rejects when it cannot open.
   pickPrinter(current: string | null): Promise<{ url: string; name: string } | null>
-  // Whether the system can reach the printer at `url`, which it can take 30 seconds to say. It answers yes
-  // for a printer it has printed on before, even with that printer off.
+  // Whether the printer at `url` answers, which can take 30 seconds to say. A printer that is off is a no,
+  // also where the system has printed on it before and would answer for it from memory, except at an address
+  // in numbers (docs/receipt.md).
   reachPrinter(url: string): Promise<boolean>
   // Prints as `print` does, on the printer at `url` and with no print screen. Only on a printer that
   // `pickPrinter` or `reachPrinter` answered for since the app started, and 'unavailable', with nothing

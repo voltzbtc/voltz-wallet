@@ -14,7 +14,10 @@ final class VoltzReceiptCoreTests: XCTestCase {
   private var png: String!
   private var prints: FakePrints!
   private var lists: [FakeList] = []
+  // The printers that are on, under the URL each was picked with.
   private var reachable: Set<String> = []
+  // Every URL the system was asked about.
+  private var asked: [String] = []
   private var presenter: UIViewController?
   private var guided = false
   private var core: VoltzReceiptCore!
@@ -26,8 +29,13 @@ final class VoltzReceiptCoreTests: XCTestCase {
     prints = FakePrints()
     lists = []
     reachable = []
+    asked = []
     presenter = UIViewController()
-    core = VoltzReceiptCore(
+    core = newProcess()
+  }
+
+  @MainActor private func newProcess() -> VoltzReceiptCore {
+    VoltzReceiptCore(
       controller: { self.prints },
       picker: { shown in
         let list = FakeList()
@@ -35,10 +43,18 @@ final class VoltzReceiptCoreTests: XCTestCase {
         self.lists.append(list)
         return list
       },
-      contact: { $1(self.reachable.contains($0.url.absoluteString)) },
+      contact: { $1(self.contact($0.url.absoluteString)) },
       presenter: { self.presenter },
       guided: { self.guided }
     )
+  }
+
+  // As iOS 27.3 answers. A URL it has printed on is a yes from memory, and any other is asked of the printer,
+  // which answers to its name with and without the final dot.
+  private func contact(_ url: String) -> Bool {
+    let bare = { (url: String) in url.replacingOccurrences(of: ".:", with: ":") }
+    asked.append(url)
+    return prints.sentTo.contains(url) || reachable.contains { bare($0) == bare(url) }
   }
 
   override func tearDownWithError() throws {
@@ -219,6 +235,73 @@ final class VoltzReceiptCoreTests: XCTestCase {
     XCTAssertEqual(reach(""), false)
     XCTAssertEqual(prints.sentTo, [])
     XCTAssertEqual(prints.screens, 0)
+  }
+
+  // The system says yes from memory for a URL it has printed on, in a new process too.
+  @MainActor func testAPrinterPrintedOnBeforeIsAskedAgainAndPrintsNothingWhileItIsOff() throws {
+    for own in [Self.counter, "ipp://counter.local:631/ipp/print"] {
+      reachable = [own]
+      XCTAssertEqual(reach(own), true)
+      _ = printTo(own)
+      prints.end(true, nil)
+      let sent = prints.sentTo
+
+      reachable = []
+      XCTAssertTrue(contact(own))
+      XCTAssertEqual(reach(own), false, own)
+      core = newProcess()
+      XCTAssertEqual(reach(own), false, own)
+      XCTAssertEqual(printTo(own).word, "unavailable")
+      XCTAssertEqual(prints.sentTo, sent)
+
+      reachable = [own]
+      XCTAssertEqual(reach(own), true)
+      _ = printTo(own)
+      prints.end(true, nil)
+      XCTAssertEqual(prints.sentTo, sent + [own])
+    }
+  }
+
+  // A print on the spelling asked about would make the system answer for it from memory from then on.
+  @MainActor func testThePrintGoesToThePrintersOwnUrlAndNeverToTheSpellingAskedAbout() throws {
+    let spellings = [Self.counter, "ipps://counter.local:631/ipp/print"]
+    for (own, other) in [(spellings[0], spellings[1]), (spellings[1], spellings[0])] {
+      prints.sentTo = []
+      asked = []
+      core = newProcess()
+      reachable = [own]
+      XCTAssertEqual(reach(own), true)
+      _ = printTo(own)
+      prints.end(true, nil)
+      XCTAssertEqual(asked, [other])
+      XCTAssertEqual(prints.sentTo, [own])
+    }
+  }
+
+  func testTheOtherSpellingMovesTheFinalDotOfANameAndNothingElse() {
+    let cases = [
+      ("ipp://counter.local.:631/ipp/print", "ipp://counter.local:631/ipp/print"),
+      ("ipps://Counter.local./ipp/print?a=b%2Fc.", "ipps://Counter.local/ipp/print?a=b%2Fc."),
+      ("ipp://counter.example.com/ipp/print", "ipp://counter.example.com./ipp/print"),
+      (
+        "ipps://Counter%20%282nd%20floor%29._ipps._tcp.local.:631/",
+        "ipps://Counter%20%282nd%20floor%29._ipps._tcp.local:631/"
+      ),
+    ]
+    for (one, other) in cases {
+      XCTAssertEqual(VoltzReceiptCore.otherSpelling(one), other)
+      XCTAssertEqual(VoltzReceiptCore.otherSpelling(other), one)
+    }
+  }
+
+  @MainActor func testAnAddressInNumbersHasNoOtherSpellingAndIsAskedAsItIs() throws {
+    for url in ["ipp://192.168.0.21:631/ipp/print", "ipp://[fe80::1%25en0]:631/ipp/print", "ipp://[::1]/ipp/print"] {
+      XCTAssertNil(VoltzReceiptCore.otherSpelling(url), url)
+      asked = []
+      reachable = [url]
+      XCTAssertEqual(reach(url), true, url)
+      XCTAssertEqual(asked, [url])
+    }
   }
 
   @MainActor func testAPrintToThePickedPrinterThatDoesNotStartOpensNoPrintScreen() throws {

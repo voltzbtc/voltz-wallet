@@ -1,3 +1,4 @@
+import Network
 import UIKit
 
 // The receipt's native side, for src/wallet/receiptOut.ts. It relays what the platform says and decides
@@ -17,8 +18,8 @@ import UIKit
   private let presenter: @MainActor () -> UIViewController?
   private let guided: @MainActor () -> Bool
 
-  // Main thread only. The printers this process picked or reached, by URL. A printer made from its URL knows
-  // nothing of its paper until it is contacted.
+  // Main thread only. The printers this process picked or reached, by URL. One made from its URL alone takes a
+  // print as well, since the system then asks it for its paper.
   private var printers: [String: UIPrinter] = [:]
   private var job: ReceiptPrintJob?
   private var pick: PrinterPick?
@@ -121,9 +122,10 @@ import UIKit
     }
   }
 
-  // Whether the system can reach the printer, which can take 30 seconds, per UIPrinter.contactPrinter. The
-  // system remembers a printer it has printed on and answers yes for it with the printer off as well. It
-  // then takes the job into its own queue and shows an alert of its own over the app.
+  // Whether the printer itself answers, which can take 30 seconds, per UIPrinter.contactPrinter. The system
+  // answers yes from memory for a URL it has printed on, with the printer off as well, so the question goes
+  // out under the other spelling of the printer's name. Nothing prints on that spelling, or the system would
+  // answer for it from memory too.
   public func reachPrinter(_ url: String, resolve: @escaping (Bool) -> Void) {
     DispatchQueue.main.async {
       guard let address = URL(string: url) else {
@@ -131,7 +133,8 @@ import UIKit
         return
       }
       let printer = self.printers[url] ?? UIPrinter(url: address)
-      self.contact(printer) { available in
+      let asked = Self.otherSpelling(url).flatMap(URL.init).map(UIPrinter.init) ?? printer
+      self.contact(asked) { available in
         DispatchQueue.main.async {
           if available {
             self.printers[url] = printer
@@ -140,6 +143,22 @@ import UIKit
         }
       }
     }
+  }
+
+  // The same printer with the final dot of its host dropped, or added where there is none. Both names lead to
+  // one host, and what the system remembers is the exact URL. Nil for an address in numbers, which has one
+  // spelling alone.
+  static func otherSpelling(_ url: String) -> String? {
+    guard let parts = URLComponents(string: url), let host = parts.rangeOfHost, var other = parts.string else {
+      return nil
+    }
+    let dotted = other[host].hasSuffix(".")
+    let name = String(dotted ? other[host].dropLast() : other[host])
+    guard !name.isEmpty, !name.contains(":"), IPv4Address(name) == nil else {
+      return nil
+    }
+    other.replaceSubrange(host, with: dotted ? name : name + ".")
+    return other
   }
 
   // Prints on a printer that was picked or reached in this process, and on no other. It never opens the

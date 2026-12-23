@@ -242,8 +242,9 @@ iOS answers in the words above as its print screen closes, with nothing to follo
   share button of that screen ends the print as completed too, after a Copy or a Save to Files, and names
   none.
 - Its completed is the phone's own queue having the job. With the printer off, the screen says so, still
-  prints, and the app says the receipt was sent to the printer. iOS then shows an alert of its own, over
-  whatever app is in front, with the job to cancel or try again.
+  prints, and the app says the receipt was sent to the printer. While the printer's name is still announced
+  on the network, iOS then shows an alert of its own, over whatever app is in front, with the job to cancel
+  or try again.
 - Closed by the person or by the lock it is `cancelled`, and one that ends in an error is `failed`.
 - `noAnswer` is a print asked for while the last one has not ended. The system has one print controller, and
   a second receipt set on it would take the place of the first.
@@ -266,16 +267,35 @@ with no print screen ([merchant-mode.md](merchant-mode.md)). Android has no publ
 without its print screen, so there `canPickPrinter` is false and none is offered.
 
 `pickPrinter` opens the system's list and answers the printer's URL and name. `printReceiptTo` asks the
-system for the printer at that URL and prints on it once it answers. A printer that cannot be reached, or
+printer at that URL whether it is there and prints on it once it answers. A printer that cannot be reached, or
 that is still not heard from after 35 seconds, is `unavailable` with nothing sent, and an answer that comes
 later prints nothing. Neither that nor a print that fails opens the print screen, which would show the
 owner's things to whoever holds the phone. No file is written before the printer answered.
 
-iOS answers for a printer it has printed on before without asking it, so with that printer off the app does
-not say it is unavailable. The job goes to the phone's queue, the app says it was sent to the printer, and
-the alert above is what tells of it. A printer never printed on is asked, and one that is off is
-`unavailable` at once. The app cannot ask a printer itself without the local network permission, whose
-prompt has no place at a counter.
+`UIPrinter.contactPrinter` answers yes from memory for the exact URL iOS has printed on, in a new process and
+with the printer off as well, and a print then completes into the phone's own queue. The alert above does not
+make up for it, since a printer whose name is gone from the network brings none. So `reachPrinter` asks under
+the other spelling of the same host, without its final dot, or with one where the URL has none
+(`ipp://name.local:631/ipp/print` for `ipp://name.local.:631/ipp/print`). iOS asks the printer itself under a
+spelling it has never printed on. The print goes to the printer's own URL and never to that spelling, which
+iOS would remember from then on. An address in numbers has one spelling and is asked as it is, so there the
+answer can still be a memory.
+
+Read on an iOS 27.3 simulator against `ippeveprinter`, with a printer iOS had already printed on and a new
+process for each answer:
+
+| The printer | Its own URL | The other spelling | The receipt |
+|---|---|---|---|
+| on | yes | yes, within 0.2 s | printed |
+| off, its name still announced, so the connection is refused | yes | no, within 0.1 s | `unavailable`, nothing sent |
+| off, its name gone from the network | yes | no, after 30 s | `unavailable`, nothing sent |
+| on again | yes | yes, within 0.2 s | printed |
+
+The list gave host names with the final dot, over `ipp` and `ipps`, and both read alike. It never gave a
+service's own name (`Name._ipp._tcp.local.`), which `contactPrinter` refuses in either spelling with the
+printer on. The question needs no local network permission, which Apple does not ask of printing through
+UIKit ([TN3179](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy)).
+A simulator has no such permission, so that is read and not measured.
 
 ## Not measured yet
 
@@ -286,6 +306,8 @@ prompt has no place at a counter.
 - The unseen paper of `PaperCopy` on a device, whether it is drawn in full at zero opacity.
 - A print from an iPhone to a real AirPrint printer. The above was read on an iOS 27.3 simulator against
   CUPS's `ippeveprinter` on the same Mac, with letter paper, envelopes and an 80 mm roll.
+- Whether a real AirPrint printer answers to the other spelling of its name while on, and stays silent or
+  refuses while off, asleep or on another network.
 - Guided Access on an iPhone, which a simulator does not have, and whether it lets the print screen's alert
   or a print on a chosen printer through.
 - A print on an Android device: the job's states for a print, a printer that is off and one with no paper, and whether
