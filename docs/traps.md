@@ -85,6 +85,25 @@ screen that draws words goes through `useScreenCapture`, which keeps them off th
 first read answers and while the screen is recorded or mirrored, and takes the confirm with them.
 A screenshot cannot be undone, only asked to be deleted. Android has no such module.
 
+Two sources can say that the screen is captured, and UIKit documents no order between them. One is the
+screen's `isCaptured`, deprecated from iOS 27.0 and the only source below iOS 17. The other, from iOS
+17, is each window scene's `traitCollection.sceneCaptureState`. Two triggers send the state to JS, and
+either can fire while the other source still holds its old value. `UIScreenCapturedDidChangeNotification`
+names the screen whose value changed, and from iOS 17 a trait change registration on every window
+scene, one that connects later included, fires when its `sceneCaptureState` changes.
+`ios/VoltzWallet/Capture/VoltzCaptureWatch.m` owns both triggers and the one read, `VoltzCaptured`,
+and the rule is **captured while any source says so**. A late "not captured" from one source never
+clears a capture another source still reports, so the words come back only when both say not captured
+at once, and with no window scene to ask the answer is captured. The promise behind `readCaptured` and
+every event carry that same read, and each return to the app reads again. The screen is read through
+the notification's object and each window scene, never `UIScreen.mainScreen`, which the iOS 26 SDK
+deprecates and which need not be the scene's screen while the phone is mirrored.
+
+`__tests__/captureWatch.test.ts` reads those rules from the source, and
+`ios/VoltzWalletTests/VoltzCaptureWatchTests.swift` drives the trait and the notification in both
+orders on a simulator. A simulator's screen never says captured, so the case of a screen that says so
+ahead of a late trait is proven only by a recording on a device.
+
 Android stops a capture with `FLAG_SECURE`, a flag of the whole window, and the app sets it only while
 a secret is up, so that any other screen can be photographed. A screen that draws or takes the words, a
 passphrase or a PIN is wrapped in `SecretScreen` (`src/components/SecretScreen.tsx`), with the secret
