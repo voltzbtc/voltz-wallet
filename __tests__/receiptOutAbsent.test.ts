@@ -1,19 +1,11 @@
 // The spec and its reader as a binary runs them, with no double, so the module is what the platform
 // registered: nothing on a build made before it.
-interface Build {
-  spec: unknown
-  lockState: () => Promise<string>
-  counterHasReceipts: () => boolean
-}
-
+type Build = Pick<typeof import('../src/wallet/receiptOut'), 'lockState' | 'writeReceiptPdf'> & { spec: unknown }
 function build(): Build {
   let loaded: Build | undefined
   jest.isolateModules(() => {
-    loaded = {
-      spec: require('../specs/NativeVoltzReceipt').default,
-      lockState: require('../src/wallet/receiptOut').lockState,
-      counterHasReceipts: require('../src/wallet/receiptOut').counterHasReceipts,
-    }
+    const { lockState, writeReceiptPdf } = require('../src/wallet/receiptOut')
+    loaded = { spec: require('../specs/NativeVoltzReceipt').default, lockState, writeReceiptPdf }
   })
   return loaded!
 }
@@ -22,18 +14,24 @@ afterEach(() => {
   delete require('react-native').NativeModules.NativeVoltzReceipt
 })
 
-test('a binary without the module loads, and its lock state is unknown (I7)', async () => {
-  const { spec, lockState, counterHasReceipts } = build()
+test('a binary without the module loads, its lock state is unknown and it makes no PDF (I7)', async () => {
+  const { spec, lockState, writeReceiptPdf } = build()
   expect(spec).toBeNull()
   expect(await lockState()).toBe('unknown')
-  expect(counterHasReceipts()).toBe(false)
+  await expect(writeReceiptPdf('png', 'receipt.pdf')).rejects.toThrow('pdf unavailable')
+})
+
+test('a binary whose module only reads the lock makes no PDF, and says so by failing', async () => {
+  require('react-native').NativeModules.NativeVoltzReceipt = { lockState: async () => 'none' }
+  const { lockState, writeReceiptPdf } = build()
+  expect(await lockState()).toBe('none')
+  await expect(writeReceiptPdf('png', 'receipt.pdf')).rejects.toThrow()
 })
 
 test('a binary with the module is read, which makes the null above an absence', async () => {
   const registered = { lockState: jest.fn(async () => 'none') }
   require('react-native').NativeModules.NativeVoltzReceipt = registered
-  const { spec, lockState, counterHasReceipts } = build()
+  const { spec, lockState } = build()
   expect(spec).toBe(registered)
   expect(await lockState()).toBe('none')
-  expect(counterHasReceipts()).toBe(true)
 })

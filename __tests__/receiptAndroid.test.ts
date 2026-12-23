@@ -11,6 +11,7 @@ const code = (source: string): string => source.replace(/\/\*[\s\S]*?\*\//g, '')
 
 const FOLDER = 'android/app/src/main/java/app/usevoltz/receipt'
 const MODULE = code(read(`${FOLDER}/NativeVoltzReceiptModule.kt`))
+const flat = (source: string): string => source.replace(/\s+/g, ' ')
 
 // The branches of the `when` that turn a platform's constant into a word, as [constant, word].
 const branches = (source: string, prefix: string): string[][] =>
@@ -31,4 +32,17 @@ test('each lock state goes over in its own word, and only no lock at all goes ov
     ['LOCKED', 'locked'],
   ])
   expect(MODULE).toMatch(/else -> "unknown"/)
+})
+
+test('the PDF is the image alone at its size on paper, on a page never smaller than it', () => {
+  const source = flat(MODULE)
+  expect(source).toContain('PageInfo.Builder(ceil(image.width).toInt(), ceil(image.height).toInt(), 1)')
+  expect(source).toContain('image.draw(page.canvas, 0f, 1f)')
+  // One drawing for every output, so no text and no shape is laid out here.
+  expect(source).not.toMatch(/drawText|drawLine|drawRect/)
+})
+
+test('a PDF that could not be written whole is removed before the failure goes over', () => {
+  const source = flat(MODULE)
+  expect(source).toMatch(/file\.delete\(\) promise\.reject\(E_FAILED/)
 })

@@ -1,22 +1,44 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
+import { Platform, Share } from 'react-native'
+import RNFS from 'react-native-fs'
+import { CARD_DIR, shareCardImage, sharePdfFile } from '../src/wallet/addressCard'
 import { counterOffers } from '../src/wallet/merchant'
-import { LOCK_READ_MS, lockState } from '../src/wallet/receiptOut'
+import {
+  LOCK_READ_MS,
+  lockState,
+  PDF_WRITE_MS,
+  RECEIPT_WIDTH_MM,
+  receiptPdfName,
+  writeReceiptPdf,
+} from '../src/wallet/receiptOut'
 
 jest.mock('../specs/NativeVoltzReceipt')
+jest.mock('../specs/NativeVoltzShare')
 
-const { phone } = jest.requireMock('../specs/NativeVoltzReceipt') as {
+const { phone, pdf } = jest.requireMock('../specs/NativeVoltzReceipt') as {
   phone: typeof import('../specs/__mocks__/NativeVoltzReceipt').phone
+  pdf: typeof import('../specs/__mocks__/NativeVoltzReceipt').pdf
+}
+const { shareSheet } = jest.requireMock('../specs/NativeVoltzShare') as {
+  shareSheet: typeof import('../specs/__mocks__/NativeVoltzShare').shareSheet
 }
 
 const ALLOWED = { phoneScreens: true }
+const PNG = 'iVBORw0KGgo='
+const PDF = 'voltz-receipt-2026-12-21.pdf'
+
+const realOs = Platform.OS
 
 beforeEach(() => {
   phone.reset()
+  shareSheet.reset()
+  ;(RNFS as unknown as { __reset: () => void }).__reset()
 })
 
 afterEach(() => {
   jest.useRealTimers()
+  Platform.OS = realOs
 })
 
 describe('the lock state (I7)', () => {
@@ -59,6 +81,63 @@ describe('the lock state (I7)', () => {
     answers('none')
     await jest.advanceTimersByTimeAsync(LOCK_READ_MS)
     expect(settled).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('the PDF', () => {
+  test('is the drawn image on a page of the paper width, under its own name in a folder of its own', async () => {
+    const file = await writeReceiptPdf(PNG, PDF)
+    expect(file).toMatch(new RegExp(`^${CARD_DIR}/\\d+-\\d+/${PDF}$`))
+    expect(pdf.written()).toEqual([{ path: file, widthMm: RECEIPT_WIDTH_MM, image: PNG }])
+    expect(await RNFS.exists(file)).toBe(true)
+  })
+
+  test('leaves nothing beside it in its folder, so the image it was made from is not kept', async () => {
+    const file = await writeReceiptPdf(PNG, PDF)
+    const folder = file.slice(0, file.lastIndexOf('/'))
+    expect((await RNFS.readDir(folder)).map(entry => entry.name)).toEqual([PDF])
+  })
+
+  test('opens nothing, since the counter reads the lock between it and the share (I7)', async () => {
+    Platform.OS = 'android'
+    const share = jest.spyOn(Share, 'share')
+    const file = await writeReceiptPdf(PNG, PDF)
+    expect(shareSheet.shared()).toEqual([])
+    expect(share).not.toHaveBeenCalled()
+    await sharePdfFile(file, 'text', 'title', 'subject')
+    expect(shareSheet.shared().map(entry => entry.path)).toEqual([file])
+  })
+
+  test('removes the receipt an earlier share left, and goes with the next share itself (I11)', async () => {
+    Platform.OS = 'android'
+    const first = await writeReceiptPdf(PNG, PDF)
+    const second = await writeReceiptPdf(PNG, PDF)
+    expect(second).not.toBe(first)
+    expect(await RNFS.exists(first)).toBe(false)
+    await shareCardImage(PNG, 'text', 'title')
+    expect(await RNFS.exists(second)).toBe(false)
+  })
+
+  test('one the platform could not write reaches the caller', async () => {
+    pdf.fails()
+    await expect(writeReceiptPdf(PNG, PDF)).rejects.toThrow('E_FAILED')
+  })
+
+  test('one the platform never answers is a failure in the end, not a wait with no end', async () => {
+    jest.useFakeTimers()
+    pdf.holds()
+    const settled = jest.fn()
+    const write = writeReceiptPdf(PNG, PDF).catch(settled)
+    await jest.advanceTimersByTimeAsync(PDF_WRITE_MS - 1)
+    expect(settled).not.toHaveBeenCalled()
+    await jest.advanceTimersByTimeAsync(1)
+    await write
+    expect(settled).toHaveBeenCalledWith(new Error('pdf not written'))
+  })
+
+  test("is named by the day on the phone's own calendar", () => {
+    expect(receiptPdfName(new Date(2026, 0, 5, 23, 59).getTime())).toBe('voltz-receipt-2026-01-05.pdf')
+    expect(receiptPdfName(new Date(2026, 11, 21, 0, 1).getTime())).toBe(PDF)
   })
 })
 

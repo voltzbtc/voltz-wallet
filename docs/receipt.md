@@ -157,11 +157,26 @@ platforms, to the path its letters need. A picture is the only proof of the shap
 looked at in an exported PNG in Arabic, Urdu, Hebrew, Hindi and Thai, with a short name that ends in an
 emoji and with a price in `US$`.
 
+## As a PDF
+
+`src/wallet/receiptOut.ts` is the one reader of the receipt's native side (`specs/NativeVoltzReceipt.ts`,
+`android/app/src/main/java/app/usevoltz/receipt/`). An iPhone build has none yet, so there it makes no PDF.
+Every output is the PNG that JS drew, never a layout of the native side's own, which would drift from the
+receipt the person was shown.
+
+`writeReceiptPdf` writes the PNG to a folder of its own under `Caches/share`, has `PdfDocument` turn it
+into one page 58 mm wide and as tall as the drawing is at that width, removes the PNG and answers the
+file's path. It opens nothing. `sharePdfFile` in `addressCard.ts` then opens the share sheet on it, as
+`application/pdf`, with the receipt's text as the body and a subject for a mail app. The two are apart so
+that the counter reads the phone's lock between them. The file is named by its day alone
+(`voltz-receipt-2026-12-21.pdf`), and the next share of any kind removes it.
+
 ## Not measured yet
 
 - The images on an iPhone in the hand. They were read on a simulator, and on an Android 16 emulator.
 - Urdu on an iPhone whose own language is Urdu, where the system may choose the Nastaliq face.
 - A phone scanning the QR from another phone's screen, for a long invoice.
+- The PDF on a device, opened by a reader and attached by a mail app.
 - The charge receipt's photo on a device, and whether a 24 dot text is legible on 58 mm paper.
 - That the amount of a charge's receive equals the sats it asked for, and that its hash is the invoice's.
 - That a Spark transfer's `Payment.id` is the same on the sender's and the receiver's record. The SDK
