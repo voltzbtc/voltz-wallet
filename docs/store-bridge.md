@@ -825,9 +825,11 @@ shows against any gateway. The rest depends on fields of the gateway's answers:
 - On the iOS 27.3 runtime, buying a product whose last purchase is still unfinished charges nothing and
   hands the first transaction back, under the first order's reference. iOS 26.5 makes a second
   transaction. Which of the two the App Store does is not measured.
-- In the first test process after a simulator boots, the test environment sometimes never sends the
-  update of an interrupted purchase once it is resolved, on either runtime, so
-  `testAnInterruptedPurchaseArrivesThroughUpdatesOnceResolved` can fail there. No longer wait brings it.
+- **StoreKit hands an update only to a listener that is already on**, and a later one never gets it,
+  however long it waits. The core listens on a background task, which a busy machine can take seconds to
+  run. So a case about an update first makes a purchase outside the app
+  (`SKTestSession.buyProduct`), waits for the core to relay it, and only then acts. A core that relays
+  nothing fails there. In the app, `openPurchases` reads what a listener missed.
 - The scene test finds the one the host app's `UIApplicationSceneManifest` declares.
 - Nothing here runs a real store. The sandbox, a licence tester on Play and a device are still
   needed for the cases the documentation leaves open.

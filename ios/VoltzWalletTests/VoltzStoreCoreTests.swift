@@ -128,6 +128,40 @@ final class VoltzStoreCoreTests: XCTestCase {
     return await XCTWaiter().fulfillment(of: [arrived], timeout: timeout)
   }
 
+  // Starts the core's listener and returns once an update has come through it. StoreKit hands an update
+  // only to the listeners already there, and the core listens on a background task that a busy machine
+  // can take seconds to run, so a case that acts right after start() can lose the update it is about.
+  // A purchase made outside the app arrives as an update, so one that is relayed proves the listener is
+  // on. A core that never relays fails here.
+  private func startListening() async throws {
+    guard #available(iOS 17.0, *) else { throw XCTSkip("buyProduct(identifier:options:) needs iOS 17") }
+    core.start()
+    let deadline = Date().addingTimeInterval(20)
+    var relayed = false
+    while !relayed, Date() < deadline {
+      let outside = String(try await session.buyProduct(identifier: "name_long").id)
+      relayed = await waitForUpdate(timeout: 2, seen: UpdateLog()) { $0["key"] as? String == outside } == .completed
+      session.clearTransactions()
+    }
+    // What arrives from here on waits in the queue for the case's own wait.
+    core.detach()
+    guard relayed else {
+      throw StoreFailure(code: "notListening", message: "no purchase made outside the app was relayed within 20 s")
+    }
+  }
+
+  // The list of unfinished purchases follows a change a moment later, so a case that made one reads the
+  // list until it says what the case expects, for up to 10 s, and asserts on the last read.
+  private func open(until expected: ([[String: Any]]) -> Bool) async throws -> [[String: Any]] {
+    let deadline = Date().addingTimeInterval(10)
+    var found = await open()
+    while !expected(found), Date() < deadline {
+      try await Task.sleep(nanoseconds: 100_000_000)
+      found = await open()
+    }
+    return found
+  }
+
   private final class UpdateLog {
     private let lock = NSLock()
     private var items: [[String: Any]] = []
@@ -222,7 +256,7 @@ final class VoltzStoreCoreTests: XCTestCase {
     XCTAssertEqual(Set(keys(before)), [first, second])
     let finished = await finish(first)
     XCTAssertTrue(finished)
-    let after = await open()
+    let after = try await open { keys($0) == [second] }
     XCTAssertEqual(keys(after), [second])
     // A repeated finish finds nothing, which is what makes repeating it harmless.
     let again = await finish(first)
@@ -322,8 +356,8 @@ final class VoltzStoreCoreTests: XCTestCase {
 
   func testAskToBuyPendsAndTheApprovalArrivesThroughUpdates() async throws {
     try await requireStoreKitTesting()
+    try await startListening()
     session.askToBuyEnabled = true
-    core.start()
     let result = await buy("name_standard", reference)
     XCTAssertEqual(result["status"] as? String, "pending")
     let beforeApproval = await open()
@@ -345,8 +379,8 @@ final class VoltzStoreCoreTests: XCTestCase {
   // and nothing may be left open to confirm.
   func testAskToBuyDeclinedLeavesNothingOpen() async throws {
     try await requireStoreKitTesting()
+    try await startListening()
     session.askToBuyEnabled = true
-    core.start()
     let result = await buy("name_standard", reference)
     XCTAssertEqual(result["status"] as? String, "pending")
     let asked = try XCTUnwrap(session.allTransactions().first { $0.pendingAskToBuyConfirmation })
@@ -362,8 +396,8 @@ final class VoltzStoreCoreTests: XCTestCase {
   // through Transaction.updates, not as the answer to the purchase.
   func testAnInterruptedPurchaseArrivesThroughUpdatesOnceResolved() async throws {
     try await requireStoreKitTesting()
+    try await startListening()
     session.interruptedPurchasesEnabled = true
-    core.start()
     let result = await buy("name_four", reference)
     print("VOLTZ-STORE-RECORD interrupted purchase answered \(result)")
     XCTAssertNotEqual(result["status"] as? String, "purchased")
@@ -407,14 +441,8 @@ final class VoltzStoreCoreTests: XCTestCase {
     let key = try XCTUnwrap(bought["key"] as? String)
     try session.refundTransaction(identifier: try XCTUnwrap(UInt(key)))
     try requireAnUnfinishedListThatHolds()
-    // The refund reaches the list a moment after the session takes it.
-    var found: [String: Any]?
-    let deadline = Date().addingTimeInterval(10)
-    repeat {
-      found = await open().first { $0["key"] as? String == key }
-      if found?["revoked"] as? Bool == true { break }
-      try await Task.sleep(nanoseconds: 100_000_000)
-    } while Date() < deadline
+    let isRevoked: ([String: Any]) -> Bool = { $0["key"] as? String == key && $0["revoked"] as? Bool == true }
+    let found = try await open { $0.contains(where: isRevoked) }.first { $0["key"] as? String == key }
     print("VOLTZ-STORE-RECORD refunded unfinished purchase reads \(String(describing: found))")
     XCTAssertEqual(try XCTUnwrap(found)["revoked"] as? Bool, true)
   }
