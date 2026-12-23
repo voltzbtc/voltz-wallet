@@ -127,8 +127,16 @@ nothing, since the library does not pass it on to the span it makes for a bare s
 `DrawnText` sends there only a line that needs it, and Latin, Cyrillic, Chinese, Japanese and Korean stay
 on the letter by letter path. On Android the platform's layout thickens bold Latin from weight 600 up,
 beside rows that are not thickened, so Hebrew letters and marked figures stay on the first path there
-too. Inside an `inlineSize`, `start` is where the line's own direction begins on Android and always the
-left on iOS, and `DrawnText` takes `left`, `middle` or `right` instead.
+too. An emoji or another symbol on a line whose letters stand apart stays on the first path on both
+platforms, which draws it as it should. A line that turns around, or whose letters join, takes its emoji to
+the platform's layout with it. Inside an `inlineSize`, `start` is where the line's own direction begins on
+Android and always the left on iOS, and `DrawnText` takes `left`, `middle` or `right` instead.
+
+On Android a line that goes to the platform's layout sits in a `TextPath` whose `href` names nothing. The
+library walks the letters of every `TSpan` before it draws it, one with an `inlineSize` too, and puts a
+glyph that has no outline, as an emoji's is, on the canvas during that walk. A path of no length ends the
+walk before the first letter, and the layout never reads the path. iOS measures such a line by its box and
+draws nothing on the way.
 
 What the app says reads in its language's direction, even where it opens with `QR` or `sats`. A value or a
 name reads in the direction of its own first letter (`opensRTL` in `src/i18n/direction.ts`), and a name
@@ -142,7 +150,8 @@ syllable's letter and marks.
 
 `__tests__/drawnText.test.tsx` holds every line of the three cards, in every language and on both
 platforms, to the path its letters need. A picture is the only proof of the shapes, so a change here is
-looked at in an exported PNG in Arabic, Urdu, Hebrew, Hindi and Thai.
+looked at in an exported PNG in Arabic, Urdu, Hebrew, Hindi and Thai, with a short name that ends in an
+emoji.
 
 ## Not measured yet
 

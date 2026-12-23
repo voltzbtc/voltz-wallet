@@ -1,7 +1,7 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
 import { I18nManager, Platform } from 'react-native'
-import { Text as SvgText, TSpan } from 'react-native-svg'
+import { Text as SvgText, TextPath, TSpan } from 'react-native-svg'
 import i18n from '../src/i18n'
 import { opensRTL } from '../src/i18n/direction'
 import { isRTL, LANGUAGES } from '../src/i18n/languages'
@@ -50,7 +50,9 @@ function viewIn(shop: string | null = null): ReceiptCardView {
   }
 }
 
-type Line = { text: string; props: Record<string, unknown>; inlineSize: number | undefined }
+// `follows` is the path the line is told to follow, which nothing in the drawing defines.
+type Line = { text: string; props: Record<string, unknown>; inlineSize: number | undefined; follows: string | undefined }
+type Inner = React.ReactElement<{ inlineSize?: number; href?: string; children: string | Inner }>
 
 const trees: ReactTestRenderer.ReactTestRenderer[] = []
 
@@ -62,14 +64,15 @@ function linesOf(element: React.ReactElement): Line[] {
   })
   trees.push(tree)
   return tree.root.findAllByType(SvgText).map(node => {
-    const inner = React.isValidElement<{ inlineSize?: number; children: string }>(node.props.children)
-      ? node.props.children
-      : null
-    return {
-      text: inner ? inner.props.children : String(node.props.children),
-      props: node.props,
-      inlineSize: inner?.type === TSpan ? inner.props.inlineSize : undefined,
+    let inner: string | Inner = node.props.children
+    let follows: string | undefined
+    let inlineSize: number | undefined
+    while (typeof inner !== 'string') {
+      follows = inner.type === TextPath ? inner.props.href : follows
+      inlineSize = inner.type === TSpan ? inner.props.inlineSize : inlineSize
+      inner = inner.props.children
     }
+    return { text: inner, props: node.props, inlineSize, follows }
   })
 }
 
@@ -108,6 +111,8 @@ describe('the three cards, in every language', () => {
     // Two titles, an invite, the notes and each label twice, so a card that stops drawing its labels
     // through here does not pass by drawing none.
     expect(shaped.length > 25).toBe(['ar', 'ur', 'hi', 'th'].includes(code))
+    const whole = lines.filter(line => line.inlineSize !== undefined)
+    expect(whole.filter(line => (line.follows === undefined) !== (os === 'ios')).map(line => line.text)).toEqual([])
     for (const line of shaped) {
       expect(line.inlineSize).toBeGreaterThan(textWidth(line.text, line.props.fontSize as number) * 1.4)
     }
@@ -142,11 +147,44 @@ describe('a line', () => {
     }
   })
 
-  test.each(['android', 'ios'] as const)('with a mark or an emoji goes whole to the platform, on %s', os => {
+  test.each(['android', 'ios'] as const)('with a mark goes whole to the platform, on %s', os => {
     on(os)
-    for (const text of ['cafe\u0301', 'שָׁלוֹם', 'शुल्क', 'ค่าธรรมเนียม', 'Padaria ☕️', '👨‍👩‍👧', 'কফি']) {
+    for (const text of ['cafe\u0301', 'שָׁלוֹם', 'शुल्क', 'ค่าธรรมเนียม', 'কফি']) {
       expect([text, draw({ children: text }).inlineSize]).toEqual([text, expect.any(Number)])
     }
+  })
+
+  test.each(['android', 'ios'] as const)('with an emoji among letters that stand apart keeps its drawing, on %s', os => {
+    on(os)
+    const texts = ['Pizza 🍕', '🍕', '☕️ Voltz', '❤️ 喫茶', '⏰ 24h →', 'Bar 1️⃣', 'Brasil 🇧🇷', '👨‍👩‍👧', 'Ok 👍🏽', 'Pub 🏴󠁧󠁢󠁥󠁮󠁧󠁿', '㊗ 開店', 'Кафе ⭐']
+    for (const text of texts) {
+      const kept = draw({ children: text, anchor: 'middle' })
+      expect([kept.text, kept.inlineSize, kept.props.x, kept.props.textAnchor]).toEqual([text, undefined, 100, 'middle'])
+    }
+  })
+
+  // Turned around with the letters on Android, the two halves of an emoji trade places and neither draws.
+  test.each(['android', 'ios'] as const)('with an emoji goes whole to the platform where the line turns or its letters join, on %s', os => {
+    on(os)
+    for (const text of ['פיצה 🍕', 'مقهى ☕️', 'चाय 🍕', 'กาแฟ 🍕', 'cafe\u0301 ☕️', '\u2066R$\u2069 🍕']) {
+      expect([text, draw({ children: text }).inlineSize]).toEqual([text, expect.any(Number)])
+    }
+    // The last line of a name that opened right to left.
+    expect(draw({ children: 'Voltz 🥐', rtl: true }).inlineSize).toEqual(expect.any(Number))
+  })
+
+  // Android's library walks the letters of a line it hands to the platform too, and draws an emoji on the
+  // way. Every such line follows a path that is not there, which ends the walk before it starts.
+  test('handed to the platform on Android is told to follow a path that nothing defines', () => {
+    on('android')
+    for (const anchor of ['left', 'middle', 'right'] as const) {
+      for (const text of ['चाय ☕️', 'مقهى 🍕', 'กาแฟ', 'الرسوم']) {
+        const line = draw({ children: text, anchor })
+        expect([text, line.inlineSize, line.follows]).toEqual([text, expect.any(Number), '#none'])
+      }
+    }
+    on('ios')
+    expect(draw({ children: 'चाय ☕️' }).follows).toBeUndefined()
   })
 
   // The two platforms part here. Android thickens bold Latin on its own layout, and orders these right
