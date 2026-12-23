@@ -18,7 +18,10 @@ src/
     tokens.ts assets.ts known Spark tokens, the Home asset list and its order
     history.ts payment.ts   history model, grouping, date and time formatting
     paymentNotice.ts    what an in-app payment notice says: the record's rail, the asset, the amount
-    receipt.ts          what a payment's receipt may state, from the record alone, and how its lines fit
+    receipt.ts          what a payment's receipt may state, from the record alone, and a charge's, from the charge
+                        and the record that paid it, and how its lines fit
+    receiptOut.ts       how a receipt leaves the counter: the receipt bridge's one reader, today the lock state
+                        that shuts the phone's own screens there
     convertOutcome.ts   whether a Convert that threw was refused before its deposit, or may have left
     conversionNotes.ts      what the SDK quoted for a Convert, read only where it gives nothing else
     paymentNotes.ts     the note a person writes on a payment, one file per wallet, on the device only
@@ -31,8 +34,9 @@ src/
     sparkInvoice.ts     whether a Spark invoice names an amount, read from the invoice's own bytes
     batch.ts            a token batch's list: the parse, each line's check, the match of the prepare, the Pay gate
     batchInDoubt.ts     the record of a batch whose outcome is unknown, one file per wallet, its only writer
-    merchant.ts merchantMode.ts   charge mode: the keypad's amount, the charge and which receive pays it,
-                        and the mode's one file, its only writer, with the boot's rule for opening into it
+    merchant.ts merchantMode.ts   charge mode: the keypad's amount, the charge, which receive pays it and what
+                        the counter is offered for its receipt, and the mode's one file, its only writer, with the
+                        boot's rule for opening into it
     allowance.ts        authorized charges: the switch, the form, the states and the words, free of the SDK
     allowanceFormat.ts  a USDB amount as the charges screens write it, and an authorization as a navigation param
     allowanceIdentity.ts  the keys of the wallet's accounts 1 and 2, derived from its words, the one proof of which opened

@@ -9,6 +9,7 @@ import {
   chargeSats,
   chargedFigure,
   chargesToWatch,
+  counterOffers,
   hasExpired,
   msLeft,
   newCharge,
@@ -19,7 +20,10 @@ import {
   type Charge,
   type ChargeRecord,
   type ChargeUnit,
+  type ClosedPrinter,
+  type CounterOffers,
   type KeypadKey,
+  type LockState,
 } from '../src/wallet/merchant'
 
 const BRL: ChargeUnit = { kind: 'fiat', currency: 'BRL' }
@@ -241,4 +245,42 @@ describe('time', () => {
     expect(watchedSince([])).toBeNull()
     expect(watchedSince([charge('a', NOW), charge('b', NOW - 90_500)])).toBe(Math.floor((NOW - 90_500) / 1000))
   })
+})
+
+describe('what the counter is offered (I7)', () => {
+  const LOCKS: LockState[] = ['none', 'pinned', 'locked', 'guided', 'unknown']
+  const PRINTERS: ClosedPrinter[] = ['reading', 'none', 'ready']
+  const cells = [true, false].flatMap(phoneScreens =>
+    LOCKS.flatMap(lock => PRINTERS.map(printer => ({ phoneScreens, lock, printer }))),
+  )
+  // Written out by cell rather than worked out by the same rule: every cell not named here offers nothing.
+  const OFFERED: Record<string, CounterOffers> = {
+    'true none reading': { print: null, send: true },
+    'true none none': { print: 'open', send: true },
+    'true none ready': { print: 'closed', send: true },
+    'true pinned ready': { print: 'closed', send: false },
+    'true locked ready': { print: 'closed', send: false },
+    'true guided ready': { print: 'closed', send: false },
+    'true unknown ready': { print: 'closed', send: false },
+    'false none ready': { print: 'closed', send: false },
+    'false pinned ready': { print: 'closed', send: false },
+    'false locked ready': { print: 'closed', send: false },
+    'false guided ready': { print: 'closed', send: false },
+    'false unknown ready': { print: 'closed', send: false },
+  }
+
+  test('the table names cells that exist', () => {
+    const names = cells.map(({ phoneScreens, lock, printer }) => `${phoneScreens} ${lock} ${printer}`)
+    expect(names).toHaveLength(30)
+    expect(names).toEqual(expect.arrayContaining(Object.keys(OFFERED)))
+  })
+
+  test.each(cells)(
+    'phone screens $phoneScreens, lock $lock, printer $printer',
+    ({ phoneScreens, lock, printer }) => {
+      expect(counterOffers({ phoneScreens }, lock, printer)).toEqual(
+        OFFERED[`${phoneScreens} ${lock} ${printer}`] ?? { print: null, send: false },
+      )
+    },
+  )
 })

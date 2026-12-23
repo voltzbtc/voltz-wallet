@@ -136,6 +136,8 @@ no module, as Android runs for capture and an older binary for the gallery. A re
 double stays in flight until the test answers it, and the QR double reads a file, so code that
 deletes the picked image first fails as on a phone. `NativeVoltzShare.ts`, the Android file share,
 is asked for the same way, and its double also reads the file it is handed and keeps what it found.
+So is `NativeVoltzReceipt.ts`, whose double answers a phone held by nothing until the test pins it, fails
+the read or leaves it in flight; without it the lock state reads as unknown, as on an older binary.
 
 Every `.svg` import resolves to `__mocks__/svgMock.js` through `moduleNameMapper`, since Jest does not
 run the SVG transformer that Metro uses. `react-native-restart` is mocked in `jest.setup.js`.

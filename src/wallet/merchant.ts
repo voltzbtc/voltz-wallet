@@ -196,3 +196,37 @@ export function chargePaidBy(charges: readonly Charge[], record: ChargeRecord): 
   const invoice = record.invoice.toLowerCase()
   return charges.find(charge => charge.invoice.toLowerCase() === invoice) ?? null
 }
+
+/**
+ * Whether the system keeps the person holding the phone inside the app: `pinned` and `locked` are
+ * Android's app pinning and lock task, `guided` is iOS's Guided Access. `unknown` is a read in flight, one
+ * that failed, and a binary that cannot tell.
+ */
+export type LockState = 'none' | 'pinned' | 'locked' | 'guided' | 'unknown'
+
+/**
+ * Whether the owner set up a printer that prints with no system screen. `reading` until the search
+ * answers, so a slow one never sends a press to the phone's print screen.
+ */
+export type ClosedPrinter = 'reading' | 'none' | 'ready'
+
+/** What Paid offers: a print that shows no system screen, one through the phone's print screen, or none. */
+export type CounterOffers = { print: 'closed' | 'open' | null; send: boolean }
+
+/**
+ * The phone's print screen and its share sheet show the owner's apps, files and contacts to whoever holds
+ * it, so both wait for the owner's switch and for a lock state read as `none`. Every other state shuts
+ * them, `unknown` included: pinning and Guided Access say the holder stays in the app, and a read without
+ * an answer says nothing. A printer set up by the owner needs neither.
+ */
+export function counterOffers(
+  prefs: { phoneScreens: boolean },
+  lock: LockState,
+  printer: ClosedPrinter,
+): CounterOffers {
+  const open = prefs.phoneScreens && lock === 'none'
+  if (printer === 'ready') {
+    return { print: 'closed', send: open }
+  }
+  return { print: printer === 'none' && open ? 'open' : null, send: open }
+}
