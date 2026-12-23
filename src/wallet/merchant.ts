@@ -1,4 +1,5 @@
-import { fiatFractionSize, fiatToSats, type FiatCurrency } from './fiat'
+import { formatSats } from './amount'
+import { fiatFractionSize, fiatToSats, formatFiat, type FiatCurrency } from './fiat'
 
 /**
  * The charge mode's rules, apart from React and the SDK: the amount typed on its keypad, what it
@@ -127,6 +128,18 @@ export function newCharge(
   return { invoice, sats, fiat, createdAt: now, expiresAt: now + CHARGE_EXPIRY_SECS * 1000 }
 }
 
+type Translate = (key: string, opts?: Record<string, unknown>) => string
+
+/**
+ * The figure a charge was made for, in the unit it was typed in. Paid and the receipt both take it from
+ * here, so the paper never states another amount than the screen did.
+ */
+export function chargedFigure(charge: Charge, t: Translate): string {
+  return charge.fiat !== null
+    ? formatFiat(Number(charge.fiat.typed), charge.fiat.currency)
+    : t('merchant.sats', { amount: formatSats(charge.sats) })
+}
+
 /** Milliseconds until the charge's invoice expires, never below 0. */
 export function msLeft(charge: Charge, now: number): number {
   return Math.max(0, charge.expiresAt - now)
@@ -158,13 +171,17 @@ export function watchedSince(charges: readonly Charge[]): number | null {
 
 /**
  * What a payment record says that bears on a charge. `invoice` is the BOLT11 of a Lightning record and
- * null for every other kind, `completed` is the record's own status.
+ * null for every other kind, `completed` is the record's own status. The hash and the time are the
+ * receipt's alone: a record that lacks one still pays its charge, and the receipt leaves that line out.
  */
 export type ChargeRecord = {
   direction: 'receive' | 'send'
   completed: boolean
   invoice: string | null
   amountSat: number
+  paymentHash: string | null
+  /** Unix seconds the payment was made at. */
+  madeAt: number | null
 }
 
 /**
@@ -178,4 +195,38 @@ export function chargePaidBy(charges: readonly Charge[], record: ChargeRecord): 
   }
   const invoice = record.invoice.toLowerCase()
   return charges.find(charge => charge.invoice.toLowerCase() === invoice) ?? null
+}
+
+/**
+ * Whether the system keeps the person holding the phone inside the app: `pinned` and `locked` are
+ * Android's app pinning and lock task, `guided` is iOS's Guided Access. `unknown` is a read in flight, one
+ * that failed, and a binary that cannot tell.
+ */
+export type LockState = 'none' | 'pinned' | 'locked' | 'guided' | 'unknown'
+
+/**
+ * Whether the owner set up a printer that prints with no system screen. `reading` until the search
+ * answers, so a slow one never sends a press to the phone's print screen.
+ */
+export type ClosedPrinter = 'reading' | 'none' | 'ready'
+
+/** The buttons Paid draws. A `closed` print shows no system screen, and an `open` one is the phone's print screen. */
+export type CounterOffers = { print: 'closed' | 'open' | null; send: boolean }
+
+/**
+ * The phone's print screen and its share sheet show the owner's apps, files and contacts to whoever holds
+ * it, so both wait for the owner's switch and for a lock state read as `none`. Every other state shuts
+ * them, `unknown` included: pinning and Guided Access say the holder stays in the app, and a read without
+ * an answer says nothing. A printer set up by the owner needs neither.
+ */
+export function counterOffers(
+  prefs: { phoneScreens: boolean },
+  lock: LockState,
+  printer: ClosedPrinter,
+): CounterOffers {
+  const open = prefs.phoneScreens && lock === 'none'
+  if (printer === 'ready') {
+    return { print: 'closed', send: open }
+  }
+  return { print: printer === 'none' && open ? 'open' : null, send: open }
 }

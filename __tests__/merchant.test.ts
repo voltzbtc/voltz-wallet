@@ -1,3 +1,4 @@
+import i18n from '../src/i18n'
 import {
   CHARGE_EXPIRY_SECS,
   MAX_CHARGE_SATS,
@@ -6,7 +7,9 @@ import {
   WATCH_AFTER_EXPIRY_MS,
   chargePaidBy,
   chargeSats,
+  chargedFigure,
   chargesToWatch,
+  counterOffers,
   hasExpired,
   msLeft,
   newCharge,
@@ -17,7 +20,10 @@ import {
   type Charge,
   type ChargeRecord,
   type ChargeUnit,
+  type ClosedPrinter,
+  type CounterOffers,
   type KeypadKey,
+  type LockState,
 } from '../src/wallet/merchant'
 
 const BRL: ChargeUnit = { kind: 'fiat', currency: 'BRL' }
@@ -156,6 +162,8 @@ const record = (over: Partial<ChargeRecord> = {}): ChargeRecord => ({
   completed: true,
   invoice: 'lnbc78520n1shown',
   amountSat: 7852,
+  paymentHash: '21'.repeat(32),
+  madeAt: NOW / 1000 + 100,
   ...over,
 })
 
@@ -177,6 +185,10 @@ describe('which receive pays a charge (I3)', () => {
     expect(chargePaidBy([shown], record({ invoice: null }))).toBeNull()
   })
 
+  test('a record with no hash or no time still pays its charge', () => {
+    expect(chargePaidBy([shown], record({ paymentHash: null, madeAt: null }))).toBe(shown)
+  })
+
   test('a send of the same invoice pays nothing', () => {
     expect(chargePaidBy([shown], record({ direction: 'send' }))).toBeNull()
   })
@@ -184,6 +196,26 @@ describe('which receive pays a charge (I3)', () => {
   test('an earlier charge still watched is the one paid when its invoice lands', () => {
     const earlier = charge('lnbc1earlier', NOW - 700_000)
     expect(chargePaidBy([earlier, shown], record({ invoice: 'lnbc1earlier' }))).toBe(earlier)
+  })
+})
+
+describe('the figure a charge was made for (I4)', () => {
+  const t = i18n.t.bind(i18n)
+  const made = (typed: string, currency: string, rate: number): Charge =>
+    newCharge('lnbc1', 7852, { typed, currency, rate }, NOW)
+
+  beforeAll(async () => {
+    await i18n.changeLanguage('en-US')
+  })
+
+  test('is the typed amount in its own currency, with that currency’s decimals', () => {
+    expect(chargedFigure(made('21.5', 'BRL', 623_456.78), t)).toBe('R$21.50')
+    expect(chargedFigure(made('2100', 'JPY', 14_210_000), t)).toBe('JPY\u00a02,100')
+    expect(chargedFigure(made('1.234', 'KWD', 28_121.021), t)).toBe('KWD\u00a01.234')
+  })
+
+  test('is the sats of a charge made in sats', () => {
+    expect(chargedFigure(charge('lnbc1'), t)).toBe('7\u00a0852\u00a0sats')
   })
 })
 
@@ -213,4 +245,42 @@ describe('time', () => {
     expect(watchedSince([])).toBeNull()
     expect(watchedSince([charge('a', NOW), charge('b', NOW - 90_500)])).toBe(Math.floor((NOW - 90_500) / 1000))
   })
+})
+
+describe('what the counter is offered (I7)', () => {
+  const LOCKS: LockState[] = ['none', 'pinned', 'locked', 'guided', 'unknown']
+  const PRINTERS: ClosedPrinter[] = ['reading', 'none', 'ready']
+  const cells = [true, false].flatMap(phoneScreens =>
+    LOCKS.flatMap(lock => PRINTERS.map(printer => ({ phoneScreens, lock, printer }))),
+  )
+  // Written out by cell rather than worked out by the same rule: every cell not named here offers nothing.
+  const OFFERED: Record<string, CounterOffers> = {
+    'true none reading': { print: null, send: true },
+    'true none none': { print: 'open', send: true },
+    'true none ready': { print: 'closed', send: true },
+    'true pinned ready': { print: 'closed', send: false },
+    'true locked ready': { print: 'closed', send: false },
+    'true guided ready': { print: 'closed', send: false },
+    'true unknown ready': { print: 'closed', send: false },
+    'false none ready': { print: 'closed', send: false },
+    'false pinned ready': { print: 'closed', send: false },
+    'false locked ready': { print: 'closed', send: false },
+    'false guided ready': { print: 'closed', send: false },
+    'false unknown ready': { print: 'closed', send: false },
+  }
+
+  test('the table names cells that exist', () => {
+    const names = cells.map(({ phoneScreens, lock, printer }) => `${phoneScreens} ${lock} ${printer}`)
+    expect(names).toHaveLength(30)
+    expect(names).toEqual(expect.arrayContaining(Object.keys(OFFERED)))
+  })
+
+  test.each(cells)(
+    'phone screens $phoneScreens, lock $lock, printer $printer',
+    ({ phoneScreens, lock, printer }) => {
+      expect(counterOffers({ phoneScreens }, lock, printer)).toEqual(
+        OFFERED[`${phoneScreens} ${lock} ${printer}`] ?? { print: null, send: false },
+      )
+    },
+  )
 })

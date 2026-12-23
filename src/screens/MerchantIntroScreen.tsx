@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { Platform, View } from 'react-native'
 import { useFocusEffect } from '@react-navigation/native'
 import { useTranslation } from 'react-i18next'
@@ -11,7 +11,11 @@ import { TabIcon, type TabIconName } from '../components/TabIcon'
 import { Txt } from '../components/Txt'
 import { GradientButton } from '../components/GradientButton'
 import { ErrorBox } from '../components/ErrorBox'
-import { space, stackedFooter } from '../theme'
+import { Field } from '../components/Field'
+import { SectionLabel } from '../components/SectionLabel'
+import { Skeleton } from '../components/Skeleton'
+import { Toggle } from '../components/Toggle'
+import { font, radius, rhythm, space, stackedFooter, touch } from '../theme'
 import { makeStyles } from '../hooks/useTheme'
 import { useAccent } from '../wallet/dollarMode'
 import { resolveDisplayCurrency } from '../wallet/fiatDisplay'
@@ -20,6 +24,12 @@ import { getActiveWalletId } from '../wallet/walletRegistry'
 import { PRIMARY_ID } from '../wallet/seed'
 import { ChargeModeHeldByExit, startChargeMode } from '../wallet/merchantMode'
 import { exitHoldOnSigner, type SendHold } from '../wallet/exitHold'
+import { counterHasReceipts } from '../wallet/receiptOut'
+import { loadReceiptPrefs, saveReceiptPrefs, SHOP_NAME_MAX, type ReceiptPrefs } from '../wallet/settings'
+
+// The platform switch's own size, so the row keeps its shape when the setting is read.
+const SWITCH_WIDTH = 51
+const SWITCH_HEIGHT = 31
 
 // The active wallet's exit, as startChargeMode asks it. A read that fails or never answers is 'unread',
 // which holds the start as an exit does and is never shown as one.
@@ -27,6 +37,102 @@ const readHold = (): Promise<SendHold> =>
   getActiveWalletId()
     .then(id => exitHoldOnSigner(id ?? PRIMARY_ID))
     .catch((): SendHold => 'unread')
+
+const LANDED = Promise.resolve(true)
+
+// The owner's receipt settings of the active wallet, as the file holds them and as the card draws them.
+// Null until they are read, since a switch drawn off before that would say the phone's screens are
+// closed when the file has them open.
+function useReceiptSettings() {
+  const [stored, setStored] = useState<(ReceiptPrefs & { walletId: string }) | null>(null)
+  const [shopName, setShopName] = useState('')
+  const [phoneScreens, setPhoneScreens] = useState(false)
+  const [switching, setSwitching] = useState(false)
+  const [notSaved, setNotSaved] = useState(false)
+  const alive = useRef(true)
+  // Whether every write so far landed, for Start to wait on. A failure is answered once, to whoever
+  // waited on it, and does not hold the next Start.
+  const writes = useRef<Promise<boolean>>(LANDED)
+
+  useEffect(() => {
+    alive.current = true
+    getActiveWalletId()
+      .then(async id => {
+        const walletId = id ?? PRIMARY_ID
+        const read = await loadReceiptPrefs(walletId)
+        if (alive.current) {
+          setStored({ ...read, walletId })
+          setShopName(read.shopName ?? '')
+          setPhoneScreens(read.phoneScreens)
+        }
+      })
+      .catch((err: unknown) => console.warn(`receipt settings not read: ${(err as Error)?.name ?? 'unknown'}`))
+    return () => {
+      alive.current = false
+    }
+  }, [])
+
+  function save(change: Partial<ReceiptPrefs>): Promise<boolean> {
+    if (stored === null) {
+      return LANDED
+    }
+    setNotSaved(false)
+    const write = saveReceiptPrefs(stored.walletId, change).then(
+      () => {
+        setStored(current => current && { ...current, ...change })
+        return true
+      },
+      (err: unknown) => {
+        console.warn(`receipt settings not saved: ${(err as Error)?.name ?? 'unknown'}`)
+        setNotSaved(true)
+        return false
+      },
+    )
+    const all = Promise.all([writes.current, write]).then(([before, now]) => before && now)
+    writes.current = all
+    all.then(() => {
+      if (writes.current === all) {
+        writes.current = LANDED
+      }
+    })
+    return write
+  }
+
+  const saveName = (): void => {
+    if (stored !== null && shopName !== (stored.shopName ?? '')) {
+      save({ shopName })
+    }
+  }
+  // A name typed and left by the back gesture never loses focus first, so leaving the screen writes it.
+  const leave = useRef(saveName)
+  leave.current = saveName
+  useEffect(() => () => leave.current(), [])
+
+  return {
+    loaded: stored !== null,
+    shopName,
+    setShopName,
+    saveName,
+    phoneScreens,
+    switching,
+    // A switch the file refused goes back to what the file holds, which is what the counter would get.
+    async switchPhoneScreens(on: boolean): Promise<void> {
+      setPhoneScreens(on)
+      setSwitching(true)
+      if (!(await save({ phoneScreens: on }))) {
+        setPhoneScreens(!on)
+      }
+      setSwitching(false)
+    },
+    notSaved,
+    // Everything on the card, written. False when some of it was not, so the mode never starts on
+    // settings other than the ones the owner sees.
+    settled(): Promise<boolean> {
+      saveName()
+      return writes.current
+    },
+  }
+}
 
 // What turning charge mode on means, read before the phone is handed over, and its one way on. Once
 // the mode starts, App takes the navigator down for the charge screen (App.tsx, onChargeModeChanged),
@@ -40,6 +146,7 @@ export function MerchantIntroScreen(): React.JSX.Element {
   const [hold, setHold] = useState<SendHold | null>(null)
   const [starting, setStarting] = useState(false)
   const [failed, setFailed] = useState(false)
+  const receipts = useReceiptSettings()
 
   useEffect(() => {
     let live = true
@@ -64,6 +171,10 @@ export function MerchantIntroScreen(): React.JSX.Element {
   async function start(): Promise<void> {
     setStarting(true)
     setFailed(false)
+    if (!(await receipts.settled())) {
+      setStarting(false)
+      return
+    }
     try {
       await startChargeMode((await getActiveWalletId()) ?? PRIMARY_ID)
     } catch (err) {
@@ -87,6 +198,7 @@ export function MerchantIntroScreen(): React.JSX.Element {
   return (
     <Screen
       scroll
+      keyboard
       layout="padded"
       footer={
         <View style={styles.footer}>
@@ -122,6 +234,51 @@ export function MerchantIntroScreen(): React.JSX.Element {
       <Txt role="caption" tone="muted" style={styles.tip}>
         {t(Platform.OS === 'ios' ? 'merchant.introPinIos' : 'merchant.introPinAndroid')}
       </Txt>
+      {counterHasReceipts() && (
+        <>
+          <SectionLabel style={styles.receiptsLabel}>{t('merchant.receipts')}</SectionLabel>
+          <Card gap="lg">
+            {receipts.loaded ? (
+              <Field
+                label={t('merchant.shopName')}
+                value={receipts.shopName}
+                onChangeText={receipts.setShopName}
+                onBlur={receipts.saveName}
+                placeholder={t('merchant.shopNameOptional')}
+                maxLength={SHOP_NAME_MAX}
+                autoCapitalize="words"
+                returnKeyType="done"
+              />
+            ) : (
+              <View style={styles.fieldSkeleton}>
+                <Skeleton width="60%" height={font.leading.sm} />
+                <Skeleton height={touch.selector} borderRadius={radius.lg} />
+              </View>
+            )}
+            <View style={styles.phoneScreens}>
+              <Row gap="md">
+                <Txt role="body" style={styles.factText}>
+                  {t('merchant.phoneScreens')}
+                </Txt>
+                {receipts.loaded ? (
+                  <Toggle
+                    value={receipts.phoneScreens}
+                    onValueChange={receipts.switchPhoneScreens}
+                    disabled={receipts.switching}
+                    accessibilityLabel={t('merchant.phoneScreens')}
+                  />
+                ) : (
+                  <Skeleton width={SWITCH_WIDTH} height={SWITCH_HEIGHT} borderRadius={radius.full} />
+                )}
+              </Row>
+              <Txt role="caption" tone="muted">
+                {t(Platform.OS === 'ios' ? 'merchant.phoneScreensIos' : 'merchant.phoneScreensAndroid')}
+              </Txt>
+            </View>
+            <ErrorBox message={receipts.notSaved ? t('street.writeFailed') : null} />
+          </Card>
+        </>
+      )}
     </Screen>
   )
 }
@@ -133,6 +290,16 @@ const useStyles = makeStyles(colors => ({
   },
   tip: {
     marginTop: space.sm,
+  },
+  receiptsLabel: {
+    marginTop: rhythm.titleToContent,
+    marginBottom: rhythm.sectionLabelToList,
+  },
+  fieldSkeleton: {
+    gap: space.sm,
+  },
+  phoneScreens: {
+    gap: space.sm,
   },
   footer: stackedFooter,
 }))

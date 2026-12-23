@@ -4,9 +4,14 @@ import { Platform, Text } from 'react-native'
 import RNFS from 'react-native-fs'
 import i18n from '../src/i18n'
 import { MerchantIntroScreen } from '../src/screens/MerchantIntroScreen'
+import { ErrorBox } from '../src/components/ErrorBox'
+import { Field } from '../src/components/Field'
 import { FooterAnswer } from '../src/components/Screen'
+import { Toggle } from '../src/components/Toggle'
 import { exitHoldOnSigner } from '../src/wallet/exitHold'
 import { onChargeModeChanged, readChargeMode } from '../src/wallet/merchantMode'
+import { counterHasReceipts } from '../src/wallet/receiptOut'
+import * as settings from '../src/wallet/settings'
 
 // `mockFocus.again()` stands for the screen gaining focus once more.
 const mockFocus = { again: () => undefined as void }
@@ -22,6 +27,10 @@ jest.mock('@react-navigation/native', () => {
   }
 })
 jest.mock('../src/wallet/exitHold', () => ({ exitHoldOnSigner: jest.fn(async () => 'none') }))
+jest.mock('../src/wallet/receiptOut', () => ({
+  ...jest.requireActual('../src/wallet/receiptOut'),
+  counterHasReceipts: jest.fn(() => true),
+}))
 jest.mock('../src/wallet/fiatDisplay', () => ({ resolveDisplayCurrency: jest.fn(async () => 'BRL') }))
 
 type Tree = ReactTestRenderer.ReactTestRenderer
@@ -163,4 +172,152 @@ test('a start refused on an unread plan says it could not check, not that an exi
   expect(text()).toContain(i18n.t('merchant.exitUnknown'))
   expect(text()).not.toContain(i18n.t('merchant.exitHeld'))
   expect(await readChargeMode()).toEqual({ kind: 'off' })
+})
+
+// The one place the owner says what a receipt at the counter may do, before the phone is handed over.
+describe('the Receipts card', () => {
+  const NOT_SAVED = (): string => i18n.t('street.writeFailed')
+  const field = () => tree!.root.findByType(Field)
+  const toggle = () => tree!.root.findByType(Toggle)
+  const type = (name: string) => ReactTestRenderer.act(async () => field().props.onChangeText(name))
+  const flip = async (on: boolean) => {
+    await ReactTestRenderer.act(async () => {
+      toggle().props.onValueChange(on)
+    })
+    await settle()
+  }
+  const pressStart = async () => {
+    await ReactTestRenderer.act(async () => {
+      start()[0].props.onPress()
+    })
+    await settle()
+  }
+
+  afterEach(() => jest.restoreAllMocks())
+
+  test('starts with no name and the phone’s screens shut, and says what they show on this phone', async () => {
+    await mount()
+    expect(field().props).toMatchObject({ value: '', label: i18n.t('merchant.shopName'), maxLength: settings.SHOP_NAME_MAX })
+    expect(toggle().props.value).toBe(false)
+    const [here, there] =
+      Platform.OS === 'ios'
+        ? ['merchant.phoneScreensIos', 'merchant.phoneScreensAndroid']
+        : ['merchant.phoneScreensAndroid', 'merchant.phoneScreensIos']
+    expect(text()).toContain(i18n.t(here!))
+    expect(text()).not.toContain(i18n.t(there!))
+  })
+
+  test('is not there on a build that cannot hand over a receipt, and Start still starts', async () => {
+    jest.mocked(counterHasReceipts).mockReturnValue(false)
+    try {
+      await mount()
+      expect(text()).not.toContain(i18n.t('merchant.receipts'))
+      expect(tree!.root.findAllByType(Field)).toHaveLength(0)
+      expect(tree!.root.findAllByType(Toggle)).toHaveLength(0)
+      await ReactTestRenderer.act(async () => {
+        start()[0].props.onPress()
+      })
+      await settle()
+      expect(await readChargeMode()).toMatchObject({ kind: 'on' })
+    } finally {
+      jest.mocked(counterHasReceipts).mockReturnValue(true)
+    }
+  })
+
+  test('opens on what this wallet keeps, and draws no switch before it is read', async () => {
+    await settings.saveReceiptPrefs('w1', { shopName: 'Other wallet', phoneScreens: false })
+    await settings.saveReceiptPrefs('w2', { shopName: 'Padaria 21', phoneScreens: true })
+    let answer!: (prefs: settings.ReceiptPrefs) => void
+    const read = jest
+      .spyOn(settings, 'loadReceiptPrefs')
+      .mockImplementationOnce(() => new Promise(resolve => (answer = resolve)))
+    await mount()
+    expect(tree!.root.findAllByType(Toggle)).toHaveLength(0)
+    expect(tree!.root.findAllByType(Field)).toHaveLength(0)
+    read.mockRestore()
+    await ReactTestRenderer.act(async () => answer(await settings.loadReceiptPrefs('w2')))
+    await settle()
+    expect(field().props.value).toBe('Padaria 21')
+    expect(toggle().props.value).toBe(true)
+  })
+
+  test('keeps the switch at once, and the name when its field is left', async () => {
+    await mount()
+    await flip(true)
+    expect(await settings.loadReceiptPrefs('w2')).toEqual({ shopName: null, phoneScreens: true })
+    await type('Padaria 21')
+    expect((await settings.loadReceiptPrefs('w2')).shopName).toBeNull()
+    await ReactTestRenderer.act(async () => field().props.onBlur())
+    await settle()
+    expect(await settings.loadReceiptPrefs('w2')).toEqual({ shopName: 'Padaria 21', phoneScreens: true })
+    expect(await settings.loadReceiptPrefs('w1')).toEqual(settings.NO_RECEIPT_PREFS)
+  })
+
+  test('keeps a name typed and left by going back', async () => {
+    await mount()
+    await type('Padaria 21')
+    await ReactTestRenderer.act(async () => tree?.unmount())
+    tree = null
+    await settle()
+    expect((await settings.loadReceiptPrefs('w2')).shopName).toBe('Padaria 21')
+  })
+
+  // A switch drawn off over a file that kept it on would open those screens at the counter unseen.
+  test('a switch that could not be saved goes back and says so', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    await settings.saveReceiptPrefs('w2', { phoneScreens: true })
+    await mount()
+    jest.spyOn(settings, 'saveReceiptPrefs').mockRejectedValueOnce(new Error('ENOSPC'))
+    await flip(false)
+    expect(toggle().props).toMatchObject({ value: true, disabled: false })
+    expect(tree!.root.findAllByType(ErrorBox).map(box => box.props.message)).toContain(NOT_SAVED())
+    await flip(false)
+    expect(toggle().props.value).toBe(false)
+    expect(text()).not.toContain(NOT_SAVED())
+    expect((await settings.loadReceiptPrefs('w2')).phoneScreens).toBe(false)
+  })
+
+  test('takes one flip at a time', async () => {
+    let land!: () => void
+    await mount()
+    jest.spyOn(settings, 'saveReceiptPrefs').mockImplementationOnce(() => new Promise(resolve => (land = resolve)))
+    await flip(true)
+    expect(toggle().props).toMatchObject({ value: true, disabled: true })
+    await ReactTestRenderer.act(async () => land())
+    await settle()
+    expect(toggle().props).toMatchObject({ value: true, disabled: false })
+  })
+
+  test('Start writes a name still being typed, and waits for it', async () => {
+    await mount()
+    await type('Padaria 21')
+    let nameAtStart: string | null | undefined
+    const stop = onChargeModeChanged(() => {
+      settings.loadReceiptPrefs('w2').then(prefs => (nameAtStart = prefs.shopName))
+    })
+    await pressStart()
+    stop()
+    expect(nameAtStart).toBe('Padaria 21')
+    expect(await readChargeMode()).toMatchObject({ kind: 'on' })
+  })
+
+  test('Start does not start over a flip that is not saved yet, nor over one that fails', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    await settings.saveReceiptPrefs('w2', { phoneScreens: true })
+    await mount()
+    let refuse!: (err: Error) => void
+    jest
+      .spyOn(settings, 'saveReceiptPrefs')
+      .mockImplementationOnce(() => new Promise((_resolve, reject) => (refuse = reject)))
+    await flip(false)
+    await pressStart()
+    expect(await readChargeMode()).toEqual({ kind: 'off' })
+    await ReactTestRenderer.act(async () => refuse(new Error('ENOSPC')))
+    await settle()
+    expect(await readChargeMode()).toEqual({ kind: 'off' })
+    expect(toggle().props.value).toBe(true)
+    expect(text()).toContain(NOT_SAVED())
+    await pressStart()
+    expect(await readChargeMode()).toMatchObject({ kind: 'on' })
+  })
 })

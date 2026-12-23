@@ -357,6 +357,11 @@ person picks, and is kept per device. A save that fails still applies the choice
 - the address card and the receipt, which leave the app as images and must not depend on a setting
   of the phone that drew them (`palettes.dark` read directly).
 
+**What stays white in both themes.** The paper receipt (`PaperReceipt`), since paper is white: black
+text on `qrSurface`, from `palettes.light` read directly, with no grey, line or fill between the two,
+which a thermal head cannot print. Its wordmark is the brand orange on a photo and black only on
+printed paper, whose head has one ink.
+
 **Ink and fill.** The brand orange and green are the same fill in both themes, under black content
 (`onPrimary`). On a light ground they stand under 4.5:1 as text, so each has an ink, `primaryInk` and
 `dollarInk`, which is the fill in dark and a darker shade in light. `useAccent()` returns both:

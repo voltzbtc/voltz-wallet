@@ -1,0 +1,207 @@
+import React, { forwardRef } from 'react'
+import { I18nManager } from 'react-native'
+import Svg, { G, Path, Rect, Text as SvgText } from 'react-native-svg'
+import { font, palettes, rhythm, space } from '../theme'
+import { cardQrPath, qrModuleCount } from '../wallet/addressCard'
+import { fitRowValue, textWidth } from '../wallet/receipt'
+import { wrapWords, type ReceiptCardView } from './ReceiptCard'
+import { BOLT_D, GROUP_TRANSLATE, LETTERS_D, VB_H, VB_W } from './wordmark'
+
+// The width of the drawing, one unit for each dot of a 58 mm head at 203 dpi, so the tokens below are
+// dots and a text of 24 is 3 mm tall on the paper.
+export const PAPER_WIDTH = 384
+
+// The dots across each paper the drawing is made for. The layout is one, scaled to the width asked for.
+export const PAPER_DOTS = { 58: PAPER_WIDTH, 80: 576 } as const
+
+const INNER = PAPER_WIDTH - space.md * 2
+const CENTRE = PAPER_WIDTH / 2
+const MARK_W = 96
+const MARK_H = (MARK_W * VB_H) / VB_W
+// The mark sits centred in a box a whole 32 dots high, so what follows it lands on the grid.
+const MARK_BOX = space.xxl
+// The side of a QR's module at most, a millimetre on the paper.
+const QR_MODULE_MAX = space.sm
+
+// The spaces between the parts, each from the design system.
+export const PAPER_GAPS = {
+  edge: space.xl,
+  headLine: space.sm,
+  headToRows: rhythm.titleToContent,
+  rowToRow: space.md,
+  labelToValue: space.xs,
+  rowsToQr: rhythm.titleToContent,
+  qrToNote: space.sm,
+  toFootnote: rhythm.titleToContent,
+} as const
+
+type Part = 'shop' | 'title' | 'amount' | 'label' | 'value' | 'id' | 'note' | 'footnote'
+
+const PARTS: Record<Part, { size: number; line: number; weight: '400' | '700'; centred: boolean; mono?: true }> = {
+  shop: { size: font.size.xxl, line: font.leading.xxl, weight: font.weight.bold, centred: true },
+  title: { size: font.size.xxl, line: font.leading.xxl, weight: font.weight.regular, centred: true },
+  amount: { size: font.size.display, line: font.leading.display, weight: font.weight.bold, centred: true },
+  label: { size: font.size.xxl, line: font.leading.xxl, weight: font.weight.regular, centred: false },
+  value: { size: font.size.xxl, line: font.leading.xxl, weight: font.weight.bold, centred: false },
+  id: { size: font.size.xl, line: font.leading.xxl, weight: font.weight.regular, centred: false, mono: true },
+  note: { size: font.size.xl, line: font.leading.xxl, weight: font.weight.regular, centred: true },
+  footnote: { size: font.size.xl, line: font.leading.xxl, weight: font.weight.regular, centred: true },
+}
+
+// Characters of the monospace face on one line, whose glyphs are 0.6 of the size on both platforms.
+const MONO_CHARS = Math.floor(INNER / (font.size.xl * 0.6))
+
+// A letter with the marks that sit on it, and an emoji with what it is joined to. A line broken inside
+// one draws a loose mark at the start of the next.
+const CLUSTER = /[\s\S]\p{M}*(?:\u200D[\s\S]\p{M}*)*/gu
+
+// The text in lines that fit, broken at spaces, and between letters only where one word is wider than
+// the paper, as a name written without spaces is. Nothing is cut, since a receipt states its lines whole.
+function wrap(text: string, size: number): string[] {
+  return wrapWords(text, INNER, size).flatMap(line => {
+    if (textWidth(line, size) <= INNER) {
+      return [line]
+    }
+    const lines: string[] = []
+    let current = ''
+    for (const cluster of line.match(CLUSTER) ?? [line]) {
+      if (current && textWidth(current + cluster, size) > INNER) {
+        lines.push(current)
+        current = ''
+      }
+      current += cluster
+    }
+    return [...lines, current]
+  })
+}
+
+function monoLines(value: string): string[] {
+  const lines: string[] = []
+  for (let at = 0; at < value.length; at += MONO_CHARS) {
+    lines.push(value.slice(at, at + MONO_CHARS))
+  }
+  return lines
+}
+
+type PaperLine = { part: Part; text: string; size: number; top: number }
+
+// Where each line starts and how tall the paper is, from the view alone, so the size of the PNG is
+// known before it is drawn.
+export function paperReceiptLayout(view: ReceiptCardView) {
+  const lines: PaperLine[] = []
+  let cursor = PAPER_GAPS.edge + MARK_BOX
+  const add = (part: Part, texts: readonly string[], size = PARTS[part].size): void => {
+    for (const text of texts) {
+      lines.push({ part, text, size, top: cursor })
+      cursor += PARTS[part].line
+    }
+  }
+  const head = (part: Part, texts: readonly string[], size?: number): void => {
+    cursor += PAPER_GAPS.headLine
+    add(part, texts, size)
+  }
+  if (view.shop) {
+    head('shop', wrap(view.shop, PARTS.shop.size))
+  }
+  head('title', wrap(view.title, PARTS.title.size))
+  const amount = fitRowValue(view.amount, INNER, PARTS.amount.size, font.size.base)
+  head('amount', [amount.text], amount.size)
+
+  cursor += PAPER_GAPS.headToRows
+  const row = (at: number, label: string, part: 'value' | 'id', texts: readonly string[]): void => {
+    cursor += at > 0 ? PAPER_GAPS.rowToRow : 0
+    add('label', wrap(label, PARTS.label.size))
+    cursor += PAPER_GAPS.labelToValue
+    add(part, texts)
+  }
+  view.rows.forEach((line, at) => row(at, line.label, 'value', wrap(line.value, PARTS.value.size)))
+  view.ids.forEach((line, at) => row(view.rows.length + at, line.label, 'id', monoLines(line.value)))
+
+  let qr: { top: number; side: number } | null = null
+  if (view.qr) {
+    // Whole dots for each module, since a head prints no part of one.
+    const modules = qrModuleCount(view.qr.payload, view.qr.level)
+    const side = modules * Math.min(QR_MODULE_MAX, Math.max(1, Math.floor(INNER / modules)))
+    qr = { top: cursor + PAPER_GAPS.rowsToQr, side }
+    cursor = qr.top + side + PAPER_GAPS.qrToNote
+    add('note', wrap(view.qr.note, PARTS.note.size))
+  }
+  if (view.footnote) {
+    cursor += PAPER_GAPS.toFootnote
+    add('footnote', wrap(view.footnote, PARTS.footnote.size))
+  }
+  return { height: cursor + PAPER_GAPS.edge, markTop: PAPER_GAPS.edge, lines, qr }
+}
+
+// The wordmark's colour. `brand` is the orange, for an image a person looks at. `ink` is the black of
+// the text, only for printed paper, since a one bit head turns the orange into scattered dots.
+export type PaperMark = 'brand' | 'ink'
+
+type Props = {
+  view: ReceiptCardView
+  // The width it is drawn at. The PNG is drawn from the same viewBox at the width its output needs.
+  width: number
+  mark: PaperMark
+  label: string
+}
+
+// A receipt as it goes on paper, in one narrow column, white with black ink and nothing between the
+// two, since a thermal head has no grey. One Svg, so react-native-svg's toDataURL turns exactly what is
+// on screen into the PNG, and one drawing for every output, since a printer's own text mode shapes
+// neither Arabic nor most other scripts.
+//
+// Each text is drawn as it is, with no direction mark: react-native-svg lays a line out by its own first
+// strong letter on both platforms, so a name typed in another script holds together without an isolate.
+export const PaperReceipt = forwardRef<Svg, Props>(function DrawnPaper({ view, width, mark, label }, ref) {
+  // Paper is white whatever the theme of the phone that draws it.
+  const colors = palettes.light
+  const rtl = I18nManager.isRTL
+  const markFill = mark === 'brand' ? colors.primary : colors.text
+  const layout = paperReceiptLayout(view)
+  return (
+    <Svg
+      ref={ref}
+      width={width}
+      height={(width * layout.height) / PAPER_WIDTH}
+      viewBox={`0 0 ${PAPER_WIDTH} ${layout.height}`}
+      accessible
+      accessibilityRole="image"
+      accessibilityLabel={label}>
+      <Rect x={0} y={0} width={PAPER_WIDTH} height={layout.height} fill={colors.qrSurface} />
+      <G
+        transform={`translate(${CENTRE - MARK_W / 2} ${layout.markTop + (MARK_BOX - MARK_H) / 2}) scale(${MARK_W / VB_W})`}>
+        <G transform={GROUP_TRANSLATE}>
+          <Path d={LETTERS_D} fill={markFill} />
+          <Path d={BOLT_D} fill={markFill} />
+        </G>
+      </G>
+      {layout.lines.map(({ part, text, size, top }, at) => {
+        const { line, weight, centred, mono } = PARTS[part]
+        return (
+          <SvgText
+            key={`line-${at}`}
+            x={centred ? CENTRE : rtl ? PAPER_WIDTH - space.md : space.md}
+            // Latin capitals and most scripts sit about 0.35 of the size above the middle of their line.
+            y={top + line / 2 + size * 0.35}
+            fontSize={size}
+            fontWeight={weight}
+            fontFamily={mono ? font.mono : undefined}
+            fill={colors.text}
+            textAnchor={centred ? 'middle' : rtl ? 'end' : 'start'}
+            testID={`paper-receipt-${part}`}>
+            {text}
+          </SvgText>
+        )
+      })}
+      {view.qr && layout.qr ? (
+        <G transform={`translate(${CENTRE - layout.qr.side / 2} ${layout.qr.top})`}>
+          <Path
+            d={cardQrPath(view.qr.payload, layout.qr.side, view.qr.level)}
+            fill={colors.text}
+            testID="paper-receipt-qr"
+          />
+        </G>
+      ) : null}
+    </Svg>
+  )
+})

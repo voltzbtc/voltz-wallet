@@ -32,15 +32,18 @@ const MNEMONIC =
 const fieldsOf = (value: unknown): Record<string, unknown> =>
   (value as { fields: Record<string, unknown> }).fields
 
+const HASH = '21'.repeat(32)
+const MADE_AT = 1_796_750_100
+
 const lightning = (invoice: string, over: Record<string, unknown> = {}) => ({
   id: `p-${invoice}`,
   paymentType: PaymentType.Receive,
   status: PaymentStatus.Completed,
   amount: 7852n,
   fees: 0n,
-  timestamp: 1_796_750_100n,
+  timestamp: BigInt(MADE_AT),
   method: 0,
-  details: { tag: 'Lightning', inner: { invoice, htlcDetails: { paymentHash: 'ab', status: 2 } } },
+  details: { tag: 'Lightning', inner: { invoice, htlcDetails: { paymentHash: HASH, preimage: 'c0'.repeat(32), status: 2 } } },
   ...over,
 })
 
@@ -99,7 +102,30 @@ describe('what a record says of a charge', () => {
       completed: true,
       invoice: 'lnbc1a',
       amountSat: 7852,
+      paymentHash: HASH,
+      madeAt: MADE_AT,
     })
+  })
+
+  // Paid waits on the record alone, so what only the receipt reads can be missing without a throw.
+  test.each([
+    ['no HTLC details', { inner: { invoice: 'lnbc1a' } }],
+    ['an empty hash', { inner: { invoice: 'lnbc1a', htlcDetails: { paymentHash: '', status: 2 } } }],
+  ])('a receive with %s still completes its invoice, with no hash', (_, details) => {
+    expect(chargeRecordOf(lightning('lnbc1a', { details: { tag: 'Lightning', ...details } }) as never)).toEqual({
+      direction: 'receive',
+      completed: true,
+      invoice: 'lnbc1a',
+      amountSat: 7852,
+      paymentHash: null,
+      madeAt: MADE_AT,
+    })
+  })
+
+  test.each([[undefined], [0n]])('a receive made at %s has no time and still completes its invoice', timestamp => {
+    const record = chargeRecordOf(lightning('lnbc1a', { timestamp }) as never)
+    expect(record.madeAt).toBeNull()
+    expect(record).toMatchObject({ completed: true, invoice: 'lnbc1a' })
   })
 
   test('a pending one is not completed', () => {
@@ -108,7 +134,7 @@ describe('what a record says of a charge', () => {
 
   test('a Spark transfer names no invoice', () => {
     const spark = lightning('x', { details: { tag: 'Spark', inner: { invoiceDetails: undefined } } })
-    expect(chargeRecordOf(spark as never).invoice).toBeNull()
+    expect(chargeRecordOf(spark as never)).toMatchObject({ invoice: null, paymentHash: null })
   })
 
   test('a send is a send', () => {
@@ -140,7 +166,16 @@ describe('watching charges', () => {
     await flush()
 
     expect(sdk.getPayment).toHaveBeenCalledWith({ paymentId: 'p-lnbc1shown' })
-    expect(heard).toEqual([{ direction: 'receive', completed: true, invoice: 'lnbc1shown', amountSat: 7852 }])
+    expect(heard).toEqual([
+      {
+        direction: 'receive',
+        completed: true,
+        invoice: 'lnbc1shown',
+        amountSat: 7852,
+        paymentHash: HASH,
+        madeAt: MADE_AT,
+      },
+    ])
   })
 
   test('a pending receive and a send are not handed on', async () => {
@@ -178,7 +213,14 @@ describe('reading the history for charges', () => {
     sdk.listPayments.mockResolvedValue({ payments: [lightning('lnbc1a')] })
 
     expect(await sparkFindChargeRecords(1_796_750_000)).toEqual([
-      { direction: 'receive', completed: true, invoice: 'lnbc1a', amountSat: 7852 },
+      {
+        direction: 'receive',
+        completed: true,
+        invoice: 'lnbc1a',
+        amountSat: 7852,
+        paymentHash: HASH,
+        madeAt: MADE_AT,
+      },
     ])
     const req = sdk.listPayments.mock.calls[0][0]
     expect(req.typeFilter).toEqual([PaymentType.Receive])

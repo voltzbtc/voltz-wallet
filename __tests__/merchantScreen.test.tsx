@@ -8,6 +8,7 @@ import { formatSats } from '../src/wallet/amount'
 import { readChargeMode, startChargeMode, noteCharge } from '../src/wallet/merchantMode'
 import { CHARGE_EXPIRY_SECS, MAX_CHARGE_SATS, newCharge, type ChargeRecord } from '../src/wallet/merchant'
 import { fiatToSats } from '../src/wallet/fiat'
+import { saveReceiptPrefs } from '../src/wallet/settings'
 import { font, radius, space, textScale, touch } from '../src/theme'
 import { FontScaleProvider } from '../src/components/Text'
 import { FooterAnswer } from '../src/components/Screen'
@@ -16,6 +17,8 @@ import { AmountKeypad } from '../src/components/AmountKeypad'
 import { PadKey } from '../src/components/PadKey'
 import { Skeleton } from '../src/components/Skeleton'
 
+// The phone is held by nothing here, so what keeps a receipt button off is the screen alone.
+jest.mock('../specs/NativeVoltzReceipt')
 jest.mock('../src/wallet/exitHold', () => ({ exitHoldOnSigner: jest.fn(async () => 'none') }))
 jest.mock('../src/wallet/fiatDisplay', () => ({ resolveDisplayCurrency: jest.fn(async () => 'BRL') }))
 
@@ -192,6 +195,8 @@ const completed = (invoice: string | null, over: Partial<ChargeRecord> = {}): Ch
   completed: true,
   invoice,
   amountSat: 7852,
+  paymentHash: '21'.repeat(32),
+  madeAt: 1_796_750_100,
   ...over,
 })
 
@@ -632,6 +637,52 @@ describe('Paid (I3)', () => {
     await press(t('merchant.newCharge'))
     expect(has('R$ 0')).toBe(true)
   })
+})
+
+// A receipt speaks of a payment, so only Paid offers one, with the owner's switch on all along.
+test('no receipt button stands in any state but Paid', async () => {
+  const send = (): boolean => has(t('merchant.sendReceipt')) || has(t('merchant.sendPhoto'))
+  await saveReceiptPrefs('b1bd', { phoneScreens: true })
+  const shown = newCharge('lnbc78520n1shown', 7852, null, NOW)
+  await noteCharge('b1bd', shown, NOW)
+  let history!: (records: ChargeRecord[]) => void
+  spark.sparkFindChargeRecords.mockImplementationOnce(() => new Promise(resolve => (history = resolve)))
+  await mount()
+  expect(qr()).toEqual([])
+  expect(send()).toBe(false)
+  await ReactTestRenderer.act(async () => history([]))
+  await settle()
+  expect(qr()).toEqual(['lnbc78520n1shown'])
+  expect(send()).toBe(false)
+  await foreground()
+  expect(send()).toBe(false)
+  await press(t('common.cancel'))
+  expect(has(t('merchant.charge'))).toBe(true)
+  expect(send()).toBe(false)
+
+  await keys('2', '1')
+  let answer!: (invoice: string) => void
+  spark.sparkCreateCharge.mockImplementationOnce(() => new Promise<string>(resolve => (answer = resolve)))
+  await press(t('merchant.charge'))
+  expect(send()).toBe(false)
+  await ReactTestRenderer.act(async () => answer('lnbc78520n1next'))
+  await settle()
+  wall = NOW + CHARGE_EXPIRY_SECS * 1000
+  await ReactTestRenderer.act(async () => {
+    await new Promise(resolve => setTimeout(resolve, 1100))
+  })
+  expect(has(t('merchant.expired'))).toBe(true)
+  expect(send()).toBe(false)
+
+  await hear(completed('lnbc78520n1next'))
+  expect(has(t('merchant.paid'))).toBe(true)
+  expect(send()).toBe(true)
+  // The next sale, with the phone last read as held by nothing.
+  await press(t('merchant.newCharge'))
+  expect(send()).toBe(false)
+  await chargeTwentyOne('lnbc78520n1after')
+  expect(qr()).toEqual(['lnbc78520n1after'])
+  expect(send()).toBe(false)
 })
 
 describe('time and the connection (I7)', () => {

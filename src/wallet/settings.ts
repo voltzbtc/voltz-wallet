@@ -43,6 +43,8 @@ type Settings = {
   dollarMode?: Record<string, boolean>
   /** Keyed by wallet id: the USDB base units the dollar invitation was last answered at. */
   dollarInviteSeen?: Record<string, number>
+  /** Keyed by wallet id: what the owner set for the receipts of charge mode. */
+  receiptPrefs?: Record<string, Partial<ReceiptPrefs>>
   /** The stablecoin network last received on, so the next receive opens on it. */
   lastReceiveRoute?: string
   /** The layout direction a restart was started for, read by the boot after it (i18n/direction.ts). */
@@ -56,6 +58,18 @@ type Settings = {
 }
 
 export type LayoutDirection = 'ltr' | 'rtl'
+
+export type ReceiptPrefs = {
+  /** Printed at the top of the receipt and nowhere else; null for none. */
+  shopName: string | null
+  /** Whether the counter may open the phone's own print and share screens, which show the owner's apps and files. */
+  phoneScreens: boolean
+}
+
+export const NO_RECEIPT_PREFS: ReceiptPrefs = { shopName: null, phoneScreens: false }
+
+/** Characters a shop's name takes, two lines of a 58 mm receipt. */
+export const SHOP_NAME_MAX = 40
 
 // Every read and write of the file waits its turn in this one queue, so a patch always merges onto the
 // last one written, and a read never lands in the gap a write leaves between its copy and the file.
@@ -165,6 +179,41 @@ export async function forgetDollarMode(walletId: string): Promise<void> {
   await update(current => {
     const rest = without(current.dollarMode, walletId)
     return rest === null ? null : { dollarMode: rest }
+  })
+}
+
+// A line break in the name would read as a line of the receipt, so every run of space becomes one.
+function shopNameOf(value: unknown): string | null {
+  if (typeof value !== 'string') {
+    return null
+  }
+  const name = Array.from(value.replace(/\s+/g, ' ').trim()).slice(0, SHOP_NAME_MAX).join('').trim()
+  return name === '' ? null : name
+}
+
+// Written outside charge mode alone, and the mode only reads it. Only a stored true opens the phone's
+// screens to the counter: a read that failed, a wallet with nothing set and a damaged value keep them shut.
+export async function loadReceiptPrefs(walletId: string): Promise<ReceiptPrefs> {
+  const stored = (await read()).receiptPrefs?.[walletId]
+  return { shopName: shopNameOf(stored?.shopName), phoneScreens: stored?.phoneScreens === true }
+}
+
+// Rejects when the file cannot be written, since a switch turned off that stays on in the file would
+// open those screens at the counter.
+export async function saveReceiptPrefs(walletId: string, change: Partial<ReceiptPrefs>): Promise<void> {
+  const patch = 'shopName' in change ? { ...change, shopName: shopNameOf(change.shopName) } : change
+  await update(current => ({
+    receiptPrefs: {
+      ...current.receiptPrefs,
+      [walletId]: { ...current.receiptPrefs?.[walletId], ...patch },
+    },
+  }))
+}
+
+export async function forgetReceiptPrefs(walletId: string): Promise<void> {
+  await update(current => {
+    const rest = without(current.receiptPrefs, walletId)
+    return rest === null ? null : { receiptPrefs: rest }
   })
 }
 

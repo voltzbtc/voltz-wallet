@@ -4,6 +4,7 @@ import { join, relative } from 'path'
 import { StyleSheet } from 'react-native'
 import ReactTestRenderer from 'react-test-renderer'
 import { AddressCard } from '../src/components/AddressCard'
+import { PaperReceipt } from '../src/components/PaperReceipt'
 import { ReceiptCard } from '../src/components/ReceiptCard'
 import { SegmentedControl } from '../src/components/SegmentedControl'
 import { WalletAvatar } from '../src/components/WalletAvatar'
@@ -196,10 +197,21 @@ describe('an image that leaves the app', () => {
     expect(JSON.stringify(light.toJSON())).toBe(JSON.stringify(dark.toJSON()))
     expect(ground(light)).toBe(palettes.dark.background)
   })
+
+  it('draws the paper receipt the same in both themes, black on white', () => {
+    const view = { title: 'Payment receipt', amount: 'R$ 21,00', rows: [{ label: 'Network', value: 'Lightning' }], ids: [], qr: null }
+    const paper = <PaperReceipt view={view} width={300} mark="brand" label="receipt" />
+    const dark = drawIn('dark', paper)
+    const light = drawIn('light', paper)
+    expect(JSON.stringify(light.toJSON())).toBe(JSON.stringify(dark.toJSON()))
+    expect(ground(light)).toBe('#ffffff')
+  })
 })
 
 // The wordmark is the brand orange wherever it is drawn: never white, never the darker ink. A mask
-// that cuts the splash's shine to its shape draws nothing of its own, so it is left out.
+// that cuts the splash's shine to its shape draws nothing of its own, so it is left out. Printed paper
+// has one ink, so the paper receipt alone takes its colour from the caller, and paperReceipt.test.tsx
+// holds the two it can be.
 it('draws the wordmark only in the brand orange', () => {
   const files: string[] = []
   const walk = (dir: string) => {
@@ -225,8 +237,12 @@ it('draws the wordmark only in the brand orange', () => {
       }))
   })
   expect(marks.length).toBeGreaterThanOrEqual(8)
+  const OWN_PAINT: Record<string, string[] | undefined> = {
+    [join('src', 'components', 'ReceivedOverlay.tsx')]: ['fill', 'none'],
+    [join('src', 'components', 'PaperReceipt.tsx')]: ['markFill'],
+  }
   for (const mark of marks) {
-    const allowed = mark.file === join('src', 'components', 'ReceivedOverlay.tsx') ? ['fill', 'none'] : ['colors.primary']
+    const allowed = OWN_PAINT[mark.file] ?? ['colors.primary']
     expect(mark.paints.length).toBeGreaterThan(0)
     for (const paint of mark.paints) {
       expect({ file: mark.file, allowed: allowed.includes(paint) ? true : paint }).toEqual({ file: mark.file, allowed: true })
