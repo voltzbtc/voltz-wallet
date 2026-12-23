@@ -2,10 +2,11 @@ import { sha256 } from '@noble/hashes/sha2.js'
 import { create } from 'qrcode'
 import { bytesToHex, hexToBytes } from '@noble/hashes/utils.js'
 import { withUnit, formatSats } from './amount'
-import { localizeAmount } from './fiat'
+import { formatFiat, localizeAmount } from './fiat'
 import { formatDate, formatTime, type DateTimePrefs } from './history'
+import { chargedFigure, chargePaidBy, type Charge, type ChargeRecord } from './merchant'
 import type { HistoryItem } from './payment'
-import { TX_EXPLORER_PRESETS } from './settings'
+import { TX_EXPLORER_PRESETS, type ReceiptPrefs } from './settings'
 import { knownToken } from './tokens'
 
 // The receipt of a payment to or from someone: what the image and the text say, built only from the
@@ -14,6 +15,9 @@ import { knownToken } from './tokens'
 // name. A receive gives away nothing that identifies the receiving wallet: no invoice, no Spark or
 // on-chain address of its own, and no Spark transfer id or deposit txid, which an explorer resolves to
 // that wallet's address.
+//
+// A charge of charge mode has a receipt of its own (chargeReceiptFor), under the same rule for a
+// receive. It does state the currency and the price, since the charge kept the rate it was made at.
 
 type Translate = (key: string, opts?: Record<string, unknown>) => string
 
@@ -25,7 +29,15 @@ export const RECEIPT_WIDTH = 1080
 
 // The label of each line, as the history detail already words it, except the date, which names the
 // moment the payment was made (`Payment.timestamp` is its creation), never a confirmation.
-export type ReceiptRowKey = 'fee' | 'madeOn' | 'network' | 'destination' | 'output'
+export type ReceiptRowKey =
+  | 'fee'
+  | 'madeOn'
+  | 'network'
+  | 'destination'
+  | 'output'
+  | 'amountInSats'
+  | 'received'
+  | 'priceUsed'
 export type ReceiptRow = { key: ReceiptRowKey; value: string }
 
 // An identifier printed in full, on the image and in the text. Only a preimage that hashes to the
@@ -52,6 +64,9 @@ export type Receipt = {
   // The public page of the transaction, for an on-chain or a token send.
   link: string | null
   qr: ReceiptQr | null
+  // On a charge's receipt alone, the one handed to a customer: it takes a title and a footnote of its
+  // own, and the shop's name over them when the owner set one.
+  counter?: { shop: string | null }
 }
 
 const HEX_64 = /^[0-9a-f]{64}$/i
@@ -209,6 +224,10 @@ export function hasReceipt(item: HistoryItem): boolean {
   return receiptFor(item, key => key, { locale: 'en-US', use24Hour: true }) !== null
 }
 
+function madeOnRow(timestampSeconds: number, prefs: DateTimePrefs): ReceiptRow {
+  return { key: 'madeOn', value: `${formatDate(timestampSeconds, prefs)} · ${formatTime(timestampSeconds, prefs)}` }
+}
+
 export function receiptFor(item: HistoryItem, t: Translate, prefs: DateTimePrefs): Receipt | null {
   if (item.status !== 'complete' || item.direction === 'converted') {
     return null
@@ -225,7 +244,7 @@ export function receiptFor(item: HistoryItem, t: Translate, prefs: DateTimePrefs
   if (fee) {
     rows.push({ key: 'fee', value: fee })
   }
-  rows.push({ key: 'madeOn', value: `${formatDate(item.timestamp, prefs)} · ${formatTime(item.timestamp, prefs)}` })
+  rows.push(madeOnRow(item.timestamp, prefs))
   rows.push({ key: 'network', value: t(`history.network.${item.method}`) })
   const destination = destinationOf(item)
   if (destination) {
@@ -247,12 +266,54 @@ export function receiptFor(item: HistoryItem, t: Translate, prefs: DateTimePrefs
   }
 }
 
+// The receipt of a charge, from the charge and the record that paid it, or null when that record does
+// not pay that charge: the payment of another code, for the same amount or not, and one still pending.
+// Every figure is the charge's own or the record's. What arrived is stated beside the amount asked only
+// when the two differ, and a hash or a time the record lacks drops its line.
+export function chargeReceiptFor(
+  charge: Charge,
+  paid: ChargeRecord,
+  prefs: Pick<ReceiptPrefs, 'shopName'>,
+  t: Translate,
+  datePrefs: DateTimePrefs,
+): Receipt | null {
+  if (chargePaidBy([charge], paid) === null) {
+    return null
+  }
+  const sats = (amount: number): string => t('merchant.sats', { amount: formatSats(amount) })
+  const rows: ReceiptRow[] = [{ key: 'amountInSats', value: sats(charge.sats) }]
+  if (paid.amountSat !== charge.sats) {
+    rows.push({ key: 'received', value: sats(paid.amountSat) })
+  }
+  if (charge.fiat !== null) {
+    const price = formatFiat(charge.fiat.rate, charge.fiat.currency)
+    rows.push({ key: 'priceUsed', value: t('home.priceOfOneBitcoin', { price }) })
+  }
+  if (paid.madeAt !== null) {
+    rows.push(madeOnRow(paid.madeAt, datePrefs))
+  }
+  rows.push({ key: 'network', value: t('history.network.lightning') })
+  return {
+    direction: 'received',
+    amount: chargedFigure(charge, t),
+    rows,
+    ids: paid.paymentHash !== null ? [{ key: 'paymentHash', value: paid.paymentHash }] : [],
+    invoice: null,
+    link: null,
+    qr: null,
+    counter: { shop: prefs.shopName },
+  }
+}
+
 const ROW_LABEL: Record<ReceiptRowKey, string> = {
   fee: 'history.detail.fee',
   madeOn: 'receipt.madeOn',
   network: 'history.detail.network',
   destination: 'history.detail.destination',
   output: 'receipt.output',
+  amountInSats: 'receipt.amountInSats',
+  received: 'merchant.received',
+  priceUsed: 'receipt.priceUsed',
 }
 
 const ID_LABEL: Record<ReceiptIdKey, string> = {
@@ -274,7 +335,15 @@ function line(label: string, value: string, t: Translate): string {
 }
 
 export function receiptTitle(receipt: Receipt, t: Translate): string {
+  if (receipt.counter) {
+    return t('receipt.counterTitle')
+  }
   return t(receipt.direction === 'sent' ? 'receipt.sent' : 'receipt.received')
+}
+
+// The line that closes a receipt handed to a customer, who could take the paper for a tax document.
+export function receiptFootnote(receipt: Receipt, t: Translate): string | null {
+  return receipt.counter ? t('receipt.notTax') : null
 }
 
 export function receiptRowLabel(key: ReceiptRowKey, t: Translate): string {
@@ -293,6 +362,9 @@ export function receiptQrNote(kind: ReceiptQrKind, t: Translate): string {
 // check, so whoever receives it can verify the payment.
 export function receiptText(receipt: Receipt, t: Translate): string {
   const lines = [receiptTitle(receipt, t), receipt.amount]
+  if (receipt.counter?.shop) {
+    lines.unshift(receipt.counter.shop)
+  }
   for (const row of receipt.rows) {
     lines.push(line(receiptRowLabel(row.key, t), row.value, t))
   }
@@ -304,6 +376,10 @@ export function receiptText(receipt: Receipt, t: Translate): string {
   }
   if (receipt.link) {
     lines.push(line(t('receipt.checkAt'), receipt.link, t))
+  }
+  const footnote = receiptFootnote(receipt, t)
+  if (footnote !== null) {
+    lines.push(footnote)
   }
   return lines.join('\n')
 }

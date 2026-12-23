@@ -1,12 +1,17 @@
 import i18n from '../src/i18n'
 import { DEPIX, USDB } from '../src/wallet/tokens'
+import { chargedFigure, newCharge, type Charge, type ChargeRecord } from '../src/wallet/merchant'
 import type { HistoryItem } from '../src/wallet/payment'
 import {
+  chargeReceiptFor,
   fitRowValue,
   hasReceipt,
   mempoolTxUrl,
   preimageProves,
+  receiptFootnote,
   receiptFor,
+  receiptIdLabel,
+  receiptRowLabel,
   receiptText,
   receiptTitle,
   sparkscanTxUrl,
@@ -337,6 +342,141 @@ describe('the text', () => {
   it('names public explorers only, in lowercase', () => {
     expect(mempoolTxUrl('AB'.repeat(32))).toBe(`https://mempool.space/tx/${'ab'.repeat(32)}`)
     expect(sparkscanTxUrl('CD'.repeat(32))).toBe(`https://sparkscan.io/tx/${'cd'.repeat(32)}?network=mainnet`)
+  })
+})
+
+describe('the receipt of a charge', () => {
+  const CHARGE_INVOICE = 'lnbc78520n1pthechargeinvoice'
+  const NO_SHOP = { shopName: null }
+  const ONE_BTC = (price: string) => `1${NB}BTC = ${price}`
+
+  const brl: Charge = newCharge(CHARGE_INVOICE, 3_449, { typed: '21.5', currency: 'BRL', rate: 623_456.78 }, TS * 1000)
+  const inSats: Charge = newCharge(CHARGE_INVOICE, 21_021, null, TS * 1000)
+  const paidBy = (charge: Charge, over: Partial<ChargeRecord> = {}): ChargeRecord => ({
+    direction: 'receive',
+    completed: true,
+    invoice: charge.invoice,
+    amountSat: charge.sats,
+    paymentHash: HASH,
+    madeAt: TS,
+    ...over,
+  })
+  const receiptOf = (charge: Charge, over: Partial<ChargeRecord> = {}, shop: { shopName: string | null } = NO_SHOP) =>
+    chargeReceiptFor(charge, paidBy(charge, over), shop, t, prefs)
+  const valueOf = (r: Receipt | null, key: string) => r?.rows.find(row => row.key === key)?.value
+  // Every string the image draws, the labels included.
+  const drawn = (r: Receipt): string =>
+    [
+      r.counter?.shop,
+      receiptTitle(r, t),
+      r.amount,
+      ...r.rows.flatMap(row => [receiptRowLabel(row.key, t), row.value]),
+      ...r.ids.flatMap(id => [receiptIdLabel(id.key, t), id.value]),
+      receiptFootnote(r, t),
+    ].join('\n')
+
+  it('states a currency charge by its own figures: what was typed, its sats and the price it was made at (I4)', () => {
+    const r = receiptOf(brl)
+    expect(r?.amount).toBe('R$21.50')
+    expect(r?.amount).toBe(chargedFigure(brl, t))
+    expect(r?.rows).toEqual([
+      { key: 'amountInSats', value: `3${NB}449${NB}sats` },
+      { key: 'priceUsed', value: ONE_BTC('R$623,456.78') },
+      { key: 'madeOn', value: expect.stringContaining('12/01/2026') },
+      { key: 'network', value: 'Lightning' },
+    ])
+  })
+
+  it.each([
+    ['JPY', '2100', 14_210_000, `JPY${NB}2,100`, ONE_BTC(`JPY${NB}14,210,000`)],
+    ['KWD', '1.234', 28_121.021, `KWD${NB}1.234`, ONE_BTC(`KWD${NB}28,121.021`)],
+  ])('takes the decimals of %s (I4)', (currency, typed, rate, amount, price) => {
+    const r = receiptOf(newCharge(CHARGE_INVOICE, 14_779, { typed, currency, rate }, TS * 1000))
+    expect(r?.amount).toBe(amount)
+    expect(valueOf(r, 'priceUsed')).toBe(price)
+  })
+
+  it('states a sats charge in sats, with no currency and no price (I4)', () => {
+    const r = receiptOf(inSats)
+    expect(r?.amount).toBe(`21${NB}021${NB}sats`)
+    expect(rowKeys(r)).toEqual(['amountInSats', 'madeOn', 'network'])
+    expect(text(r)).not.toMatch(/\$|BTC/)
+  })
+
+  it('states what arrived only when it is not what was asked, and never in place of it (I4)', () => {
+    expect(rowKeys(receiptOf(brl))).not.toContain('received')
+    const r = receiptOf(brl, { amountSat: 3_450 })
+    expect(valueOf(r, 'amountInSats')).toBe(`3${NB}449${NB}sats`)
+    expect(valueOf(r, 'received')).toBe(`3${NB}450${NB}sats`)
+    expect(r?.amount).toBe('R$21.50')
+  })
+
+  it('has none unless the record is the completed receive of that charge’s own invoice (I5)', () => {
+    expect(receiptOf(brl, { completed: false })).toBeNull()
+    expect(receiptOf(brl, { direction: 'send' })).toBeNull()
+    expect(receiptOf(brl, { invoice: null })).toBeNull()
+    // The same amount on the next customer's code, paid while this one is on screen.
+    const next = newCharge('lnbc78520n1pthenextcustomer', brl.sats, brl.fiat, TS * 1000 + 60_000)
+    expect(chargeReceiptFor(brl, paidBy(next), NO_SHOP, t, prefs)).toBeNull()
+    expect(chargeReceiptFor(next, paidBy(brl), NO_SHOP, t, prefs)).toBeNull()
+  })
+
+  it('names nothing that leads to the receiving wallet or describes it (I3)', () => {
+    const marked = {
+      ...paidBy(brl),
+      id: 'MARK-transfer',
+      preimage: 'MARK-preimage',
+      description: 'MARK-description',
+      lnAddress: 'MARK-address',
+      walletName: 'MARK-wallet',
+      balanceSat: 'MARK-balance',
+    }
+    const r = chargeReceiptFor(brl, marked, { shopName: 'Mercearia 21' }, t, prefs)!
+    expect(r.ids).toEqual([{ key: 'paymentHash', value: HASH }])
+    expect(r.invoice).toBeNull()
+    expect(r.link).toBeNull()
+    expect(r.qr).toBeNull()
+    for (const said of [text(r), drawn(r), JSON.stringify(r)]) {
+      expect(said).toContain(HASH)
+      expect(said).not.toContain('MARK')
+      expect(said).not.toContain(CHARGE_INVOICE)
+      // The description every charge's invoice carries.
+      expect(said).not.toContain('Voltz')
+    }
+  })
+
+  it('drops the line of a hash or a time the record lacks, and nothing else', () => {
+    const r = receiptOf(brl, { paymentHash: null, madeAt: null })
+    expect(r?.ids).toEqual([])
+    expect(rowKeys(r)).toEqual(['amountInSats', 'priceUsed', 'network'])
+    expect(r?.amount).toBe('R$21.50')
+  })
+
+  it('reads shop, title, amount, the lines, the hash and the footnote', () => {
+    expect(text(receiptOf(brl, { amountSat: 3_450 }, { shopName: 'Mercearia 21' })).split('\n')).toEqual([
+      'Mercearia 21',
+      t('receipt.counterTitle'),
+      'R$21.50',
+      `${t('receipt.amountInSats')}: 3${NB}449${NB}sats`,
+      `Received: 3${NB}450${NB}sats`,
+      `${t('receipt.priceUsed')}: ${ONE_BTC('R$623,456.78')}`,
+      expect.stringMatching(/^Made on: 12\/01\/2026 · \d{1,2}:21/),
+      'Network: Lightning',
+      `Payment hash: ${HASH}`,
+      t('receipt.notTax'),
+    ])
+  })
+
+  it('opens on the title when no shop is set', () => {
+    expect(text(receiptOf(brl)).split('\n')[0]).toBe(t('receipt.counterTitle'))
+  })
+
+  it('leaves a payment’s own receipt with its title and no footnote or shop (I12)', () => {
+    const r = receiptFor(lightningReceive, t, prefs)!
+    expect(r.counter).toBeUndefined()
+    expect(receiptTitle(r, t)).toBe('Payment received')
+    expect(receiptFootnote(r, t)).toBeNull()
+    expect(text(r).split('\n')).toHaveLength(5)
   })
 })
 
