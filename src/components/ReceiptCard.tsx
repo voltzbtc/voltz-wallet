@@ -18,6 +18,10 @@ export type ReceiptCardView = {
   ids: readonly ReceiptCardLine[]
   // The QR and the line under it that says what it holds. `level` L leaves room for a long invoice.
   qr: { payload: string; level: 'L' | 'M'; note: string } | null
+  // On the receipt of a charge alone, drawn on paper (PaperReceipt): the shop's name over the title, and
+  // the line that closes it.
+  shop?: string | null
+  footnote?: string | null
 }
 
 // Laid out as a 360 point wide screen drawn at 3x, so its measures come from the app's tokens, and

@@ -77,16 +77,18 @@ const RAW_COLOUR = [
 ]
 
 // A screen draws from the theme in front, through useColors or makeStyles (src/hooks/useTheme.tsx), so
-// a change of theme repaints it. A palette read by name holds one theme for good, which only what stays
-// dark in both themes may do: the camera and its header, and the cards that leave the app as images.
+// a change of theme repaints it. A palette read by name holds one theme for good, which only what looks
+// the same in both themes may do: the camera and its header, and what leaves the app as an image, the
+// cards on the dark ground and the paper receipt on white.
 const FIXED_PALETTE = {
   selector: 'ImportDeclaration[source.value=/(^|\\/)theme$/] > ImportSpecifier[imported.name=/^(palettes|themes)$/]',
   message:
-    'Read colours from the theme in front (useColors or makeStyles, src/hooks/useTheme.tsx); a palette by name is only for what stays dark in both themes (see docs/design-system.md).',
+    'Read colours from the theme in front (useColors or makeStyles, src/hooks/useTheme.tsx); a palette by name is only for what looks the same in both themes (see docs/design-system.md).',
 }
 const FIXED_PALETTE_FILES = [
   'src/hooks/useTheme.tsx',
   'src/components/AddressCard.tsx',
+  'src/components/PaperReceipt.tsx',
   'src/components/ReceiptCard.tsx',
   'src/navigation/RootNavigator.tsx',
   'src/screens/ScanScreen.tsx',
