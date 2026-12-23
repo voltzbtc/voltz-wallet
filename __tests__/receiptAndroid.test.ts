@@ -86,10 +86,11 @@ test('a job the person cancelled goes over as that at once', () => {
 })
 
 test('a job is at a printer only from the states the print screen leaves behind it', () => {
-  expect(WATCH.match(/sent = true/g)).toHaveLength(1)
-  expect(WATCH).toContain(
-    'PrintJobInfo.STATE_QUEUED, PrintJobInfo.STATE_STARTED, PrintJobInfo.STATE_BLOCKED -> if (!sent) { sent = true since = now }',
+  // The whole list, since a created job among these is one the print screen never sent.
+  expect(between('PrintJobInfo.STATE_CANCELED -> return "cancelled"', '-> if (!sent) { sent = true since = now } }')).toBe(
+    'PrintJobInfo.STATE_QUEUED, PrintJobInfo.STATE_STARTED, PrintJobInfo.STATE_BLOCKED',
   )
+  expect(WATCH.match(/sent = true/g)).toHaveLength(1)
 })
 
 test('the printer is said not to answer only of a job it has, thirty seconds after it took it', () => {

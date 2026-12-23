@@ -178,7 +178,7 @@ internal class PrintJobWatch(
       // The print screen never came up, and the one intent that opens it is spent.
       info?.state == PrintJobInfo.STATE_CREATED && !left -> "failed"
       // The app's icon takes the print screen down from behind, and the platform then leaves the job as
-      // created for good. Nothing sends it any more.
+      // created for good, with nothing left that could send it.
       else -> "unsent"
     }
   }
