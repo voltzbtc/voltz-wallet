@@ -35,6 +35,38 @@ test('the local StoreKit configuration sells exactly the app products, all consu
   expect(config.nonRenewingSubscriptions).toEqual([])
 })
 
+// The iOS 26.5 runtime refuses the StoreKit test session to an app without get-task-allow, and a refused
+// session sends the suite's purchases to the real store. A Debug build for a simulator gets it from its
+// own entitlements file, which otherwise says what the app's says. No device build and no Release build
+// is signed with it, since it lets a debugger attach.
+describe('the simulator entitlements', () => {
+  const PBXPROJ = 'ios/VoltzWallet.xcodeproj/project.pbxproj'
+  const GRANT = /\s*<key>get-task-allow<\/key>\s*<true\/>/
+
+  test('are the app entitlements and get-task-allow, and nothing else', () => {
+    const simulator = read('ios/VoltzWallet/VoltzWalletSimulator.entitlements')
+    const app = read('ios/VoltzWallet/VoltzWallet.entitlements')
+    expect(simulator).toMatch(GRANT)
+    expect(simulator.replace(GRANT, '')).toBe(app)
+    expect(app).not.toContain('get-task-allow')
+  })
+
+  test('sign only the Debug build for a simulator', () => {
+    const configurations = [
+      ...read(PBXPROJ).matchAll(/isa = XCBuildConfiguration;([\s\S]*?)\n\t\t\tname = (\w+);/g),
+    ].map(([, settings, name]) => ({ name, lines: settings!.match(/^.*CODE_SIGN_ENTITLEMENTS.*$/gm) ?? [] }))
+    const signed = configurations.filter(c => c.lines.length > 0)
+    const app = 'CODE_SIGN_ENTITLEMENTS = VoltzWallet/VoltzWallet.entitlements;'
+    expect(signed.map(c => ({ name: c.name, lines: c.lines.map(line => line.trim()) }))).toEqual([
+      {
+        name: 'Debug',
+        lines: [app, '"CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]" = VoltzWallet/VoltzWalletSimulator.entitlements;'],
+      },
+      { name: 'Release', lines: [app] },
+    ])
+  })
+})
+
 // iOS finds the module by name at run time, through the class codegen maps it to, so a drift here
 // leaves the store unavailable on every iPhone with no build error.
 test('the iOS adapter answers the name the spec asks for, under the class codegen maps', () => {

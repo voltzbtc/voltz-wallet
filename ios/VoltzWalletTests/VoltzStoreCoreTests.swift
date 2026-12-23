@@ -6,6 +6,7 @@ import XCTest
 // The test target compiles the core's own source, so each case drives the code the app ships.
 // Delivery is never exercised here: the gateway refuses the Xcode environment.
 final class VoltzStoreCoreTests: XCTestCase {
+  private var configuration: URL!
   private var session: SKTestSession!
   private var core: VoltzStoreCore!
 
@@ -15,8 +16,8 @@ final class VoltzStoreCoreTests: XCTestCase {
   private let products = ["name_long", "name_standard", "name_five", "name_four", "name_short", "domain_year"]
 
   override func setUpWithError() throws {
-    let url = try XCTUnwrap(Bundle(for: VoltzStoreCoreTests.self).url(forResource: "VoltzStore", withExtension: "storekit"))
-    session = try SKTestSession(contentsOf: url)
+    configuration = try XCTUnwrap(Bundle(for: VoltzStoreCoreTests.self).url(forResource: "VoltzStore", withExtension: "storekit"))
+    session = try SKTestSession(contentsOf: configuration)
     session.resetToDefaultState()
     session.disableDialogs = true
     session.clearTransactions()
@@ -31,19 +32,41 @@ final class VoltzStoreCoreTests: XCTestCase {
 
   // Helpers
 
-  // Apple's iOS 26.5 simulator runtime refuses SKTestSession's configuration outside an Xcode debug
-  // session (FB22237318, developer.apple.com/forums/thread/826971). Every session call then logs
-  // SKInternalErrorDomain Code=3 and StoreKit lists no product. Only that runtime is skipped. On any
-  // other, a store that lists none of the configured products fails the test, since every case below
-  // would otherwise pass or fail against an empty store.
+  // Apple's real store lists these products too, at its own prices, to any build with this bundle
+  // identifier, so a listing does not prove the test session is in force. With no session in force a
+  // purchase opens the real store's sign-in sheet and never answers. The iOS 26.5 runtime refuses the
+  // session, in the log alone, to an app without get-task-allow in its simulator entitlements, which
+  // VoltzWalletSimulator.entitlements carries. A refused session names no storefront. Every case that
+  // reaches the store asks this first, and fails here rather than skip.
   private func requireStoreKitTesting() async throws {
-    let listed = (try? await Product.products(for: ["name_long"])) ?? []
-    guard listed.isEmpty else { return }
+    guard !session.storefront.isEmpty else {
+      throw StoreFailure(code: "noTestSession", message: "the StoreKit test session is not in force")
+    }
+    let listed = try await Product.products(for: ["name_long"]).first?.price
+    guard let listed, listed == (try configuredPrice("name_long")) else {
+      throw StoreFailure(
+        code: "notTheTestStore",
+        message: "name_long lists at \(listed.map { "\($0)" } ?? "nothing"), which is not the price in VoltzStore.storekit"
+      )
+    }
+  }
+
+  private func configuredPrice(_ productId: String) throws -> Decimal {
+    let config = try JSONSerialization.jsonObject(with: Data(contentsOf: configuration)) as? [String: Any]
+    let products = try XCTUnwrap(config?["products"] as? [[String: Any]])
+    let product = try XCTUnwrap(products.first { $0["productID"] as? String == productId })
+    return try XCTUnwrap(Decimal(string: try XCTUnwrap(product["displayPrice"] as? String), locale: Locale(identifier: "en_US")))
+  }
+
+  // The iOS 26.5 runtime's test environment lists a purchase in Transaction.unfinished about a second
+  // after it is made and drops it about a second later, though nothing finished it. The iOS 27.3
+  // runtime lists it at once and keeps it. A case calls this after everything it can assert on both,
+  // so only its reads of that list are skipped, and only on iOS 26.5.
+  private func requireAnUnfinishedListThatHolds() throws {
     let os = ProcessInfo.processInfo.operatingSystemVersion
     if os.majorVersion == 26, os.minorVersion == 5 {
-      throw XCTSkip("StoreKit testing does not load on the iOS 26.5 simulator runtime (FB22237318)")
+      throw XCTSkip("Transaction.unfinished drops an unfinished purchase on the iOS 26.5 simulator runtime")
     }
-    throw StoreFailure(code: "noProducts", message: "StoreKit lists none of the products in VoltzStore.storekit")
   }
 
   private func buy(_ productId: String, _ reference: String) async -> [String: Any] {
@@ -147,7 +170,9 @@ final class VoltzStoreCoreTests: XCTestCase {
     guard case .failure(let failure) = result else {
       return XCTFail("loaded despite the simulated error: \(result)")
     }
-    XCTAssertEqual(failure.code, "networkError")
+    // The iOS 26.5 runtime throws the simulated error as it is, and iOS 27.3 throws a systemError in
+    // its place. What the bridge owes is the case name of whichever StoreKit threw.
+    XCTAssertTrue(["networkError", "systemError"].contains(failure.code), failure.code)
   }
 
   // Purchase
@@ -164,6 +189,7 @@ final class VoltzStoreCoreTests: XCTestCase {
     XCTAssertEqual(bought["revoked"] as? Bool, false)
     let key = try XCTUnwrap(bought["key"] as? String)
     // Nothing finishes on its own: the transaction is still open for the gateway's verdict.
+    try requireAnUnfinishedListThatHolds()
     let stillOpen = await open()
     XCTAssertEqual(keys(stillOpen), [key])
   }
@@ -174,6 +200,7 @@ final class VoltzStoreCoreTests: XCTestCase {
     try await requireStoreKitTesting()
     let bought = try purchase(of: await buy("domain_year", reference))
     let key = try XCTUnwrap(bought["key"] as? String)
+    try requireAnUnfinishedListThatHolds()
     let fresh = VoltzStoreCore()
     let recovered = await withCheckedContinuation { done in
       fresh.openPurchases { done.resume(returning: $0) }
@@ -189,6 +216,8 @@ final class VoltzStoreCoreTests: XCTestCase {
     let four = await buy("name_four", reference)
     let first = try XCTUnwrap(try purchase(of: long)["key"] as? String)
     let second = try XCTUnwrap(try purchase(of: four)["key"] as? String)
+    XCTAssertNotEqual(first, second)
+    try requireAnUnfinishedListThatHolds()
     let before = await open()
     XCTAssertEqual(Set(keys(before)), [first, second])
     let finished = await finish(first)
@@ -223,9 +252,10 @@ final class VoltzStoreCoreTests: XCTestCase {
     guard #available(iOS 17.0, *) else { throw XCTSkip("setSimulatedError needs iOS 17") }
     try await session.setSimulatedError(.generic(.userCancelled), forAPI: .purchase)
     let result = await buy("name_standard", reference)
-    XCTAssertEqual(result["status"] as? String, "failed")
-    XCTAssertEqual(result["code"] as? String, "userCancelled")
-    XCTAssertTrue(session.allTransactions().isEmpty)
+    // StoreKit answers a simulated cancel as it answers the sheet's own, with the result and no error.
+    XCTAssertEqual(result["status"] as? String, "cancelled")
+    // The iOS 26.5 runtime keeps a failed transaction for the cancel, and iOS 27.3 keeps none.
+    XCTAssertFalse(session.allTransactions().contains { $0.state != .failed })
     let stillOpen = await open()
     XCTAssertTrue(stillOpen.isEmpty)
   }
@@ -306,6 +336,7 @@ final class VoltzStoreCoreTests: XCTestCase {
     XCTAssertEqual(waited, .completed, "no update for the approved purchase; saw \(seen.all)")
     let approved = try XCTUnwrap(seen.all.flatMap { $0["purchases"] as? [[String: Any]] ?? [] }.first(where: isApproved))
     XCTAssertEqual(approved["reference"] as? String, reference.lowercased())
+    try requireAnUnfinishedListThatHolds()
     let afterApproval = await open()
     XCTAssertEqual(keys(afterApproval), [try XCTUnwrap(approved["key"] as? String)])
   }
@@ -342,23 +373,32 @@ final class VoltzStoreCoreTests: XCTestCase {
     let waited = await waitForUpdate(timeout: 20, seen: seen) { $0["productIds"] as? [String] == ["name_four"] }
     print("VOLTZ-STORE-RECORD interrupted purchase relayed \(seen.all)")
     XCTAssertEqual(waited, .completed)
+    try requireAnUnfinishedListThatHolds()
     let stillOpen = await open()
     XCTAssertEqual(stillOpen.count, 1)
   }
 
-  // Checks that an unfinished consumable does not block buying it again, and records the answer local
-  // StoreKit testing gives; the sandbox answer can differ.
+  // Buying a product whose last purchase is still unfinished answers purchased, and the local test
+  // environment's two runtimes differ on what it answers. iOS 26.5 makes a second transaction with the
+  // second order's reference. iOS 27.3 charges nothing and hands the first transaction back, under the
+  // first order's reference, so an answer to buy() can belong to another order. The App Store's own
+  // answer is not measured here.
   func testBuyingAProductStillUnfinishedAgain() async throws {
     try await requireStoreKitTesting()
-    let initial = await buy("name_standard", reference)
-    let first = try XCTUnwrap(try purchase(of: initial)["key"] as? String)
-    let second = await buy("name_standard", reference)
-    print("VOLTZ-STORE-RECORD second purchase of an unfinished consumable answered \(second)")
-    XCTAssertEqual(second["status"] as? String, "purchased")
-    let secondKey = try XCTUnwrap(try purchase(of: second)["key"] as? String)
-    XCTAssertNotEqual(secondKey, first)
+    let nextReference = "7f9619ff-8b86-d011-b42d-00c04fc964ff"
+    let first = try purchase(of: await buy("name_standard", reference))
+    let again = await buy("name_standard", nextReference)
+    print("VOLTZ-STORE-RECORD second purchase of an unfinished consumable answered \(again)")
+    XCTAssertEqual(again["status"] as? String, "purchased")
+    let second = try purchase(of: again)
+    let firstKey = try XCTUnwrap(first["key"] as? String)
+    let secondKey = try XCTUnwrap(second["key"] as? String)
+    // A transaction always reads with the reference it was bought under.
+    XCTAssertEqual(second["reference"] as? String, secondKey == firstKey ? reference.lowercased() : nextReference)
+    XCTAssertEqual(session.allTransactions().count, Set([firstKey, secondKey]).count)
+    try requireAnUnfinishedListThatHolds()
     let stillOpen = await open()
-    XCTAssertEqual(Set(keys(stillOpen)), [first, secondKey])
+    XCTAssertEqual(Set(keys(stillOpen)), [firstKey, secondKey])
   }
 
   func testARefundedUnfinishedPurchaseIsRelayedAsRevoked() async throws {
@@ -366,7 +406,15 @@ final class VoltzStoreCoreTests: XCTestCase {
     let bought = try purchase(of: await buy("name_five", reference))
     let key = try XCTUnwrap(bought["key"] as? String)
     try session.refundTransaction(identifier: try XCTUnwrap(UInt(key)))
-    let found = await open().first { $0["key"] as? String == key }
+    try requireAnUnfinishedListThatHolds()
+    // The refund reaches the list a moment after the session takes it.
+    var found: [String: Any]?
+    let deadline = Date().addingTimeInterval(10)
+    repeat {
+      found = await open().first { $0["key"] as? String == key }
+      if found?["revoked"] as? Bool == true { break }
+      try await Task.sleep(nanoseconds: 100_000_000)
+    } while Date() < deadline
     print("VOLTZ-STORE-RECORD refunded unfinished purchase reads \(String(describing: found))")
     XCTAssertEqual(try XCTUnwrap(found)["revoked"] as? Bool, true)
   }
