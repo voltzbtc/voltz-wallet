@@ -210,7 +210,7 @@ export type LockState = 'none' | 'pinned' | 'locked' | 'guided' | 'unknown'
  */
 export type ClosedPrinter = 'reading' | 'none' | 'ready'
 
-/** What Paid offers: a print that shows no system screen, one through the phone's print screen, or none. */
+/** The buttons Paid draws. A `closed` print shows no system screen, and an `open` one is the phone's print screen. */
 export type CounterOffers = { print: 'closed' | 'open' | null; send: boolean }
 
 /**
