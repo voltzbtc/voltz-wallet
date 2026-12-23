@@ -1,7 +1,7 @@
 import { sha256 } from '@noble/hashes/sha2.js'
 import { create } from 'qrcode'
 import { bytesToHex, hexToBytes } from '@noble/hashes/utils.js'
-import { holdName } from '../i18n/direction'
+import { holdDirection, holdFigure, holdName, opensRTL } from '../i18n/direction'
 import { withUnit, formatSats } from './amount'
 import { formatFiat, localizeAmount } from './fiat'
 import { formatDate, formatTime, type DateTimePrefs } from './history'
@@ -287,8 +287,11 @@ export function chargeReceiptFor(
     rows.push({ key: 'received', value: sats(paid.amountSat) })
   }
   if (charge.fiat !== null) {
-    // Held apart, or `1 BTC` turns the figure left to right and parts a Hebrew one from its symbol.
-    const price = holdName(formatFiat(charge.fiat.rate, charge.fiat.currency))
+    const figure = formatFiat(charge.fiat.rate, charge.fiat.currency)
+    // `1 BTC` opens the line left to right, and a figure that reads the other way is held apart from it, or
+    // it parts from its symbol. Its pieces are held first, since the placeholder leaves a value that carries
+    // an isolate as it is.
+    const price = opensRTL(figure) ? holdName(holdDirection(figure)) : figure
     rows.push({ key: 'priceUsed', value: t('home.priceOfOneBitcoin', { price }) })
   }
   if (paid.madeAt !== null) {
@@ -297,7 +300,7 @@ export function chargeReceiptFor(
   rows.push({ key: 'network', value: t('history.network.lightning') })
   return {
     direction: 'received',
-    amount: chargedFigure(charge, t),
+    amount: holdFigure(chargedFigure(charge, t)),
     rows,
     ids: paid.paymentHash !== null ? [{ key: 'paymentHash', value: paid.paymentHash }] : [],
     invoice: null,

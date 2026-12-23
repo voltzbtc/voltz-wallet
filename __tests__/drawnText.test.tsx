@@ -1,6 +1,7 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
 import { I18nManager, Platform } from 'react-native'
+import { getCurrencies } from 'react-native-localize'
 import { Text as SvgText, TextPath, TSpan } from 'react-native-svg'
 import i18n from '../src/i18n'
 import { opensRTL } from '../src/i18n/direction'
@@ -9,7 +10,7 @@ import { AddressCard } from '../src/components/AddressCard'
 import { DrawnText } from '../src/components/DrawnText'
 import { PaperReceipt, paperReceiptLayout } from '../src/components/PaperReceipt'
 import { ReceiptCard, type ReceiptCardView } from '../src/components/ReceiptCard'
-import { configureFiatFormats, formatFiat } from '../src/wallet/fiat'
+import { configureFiatFormats, setLocalCurrency } from '../src/wallet/fiat'
 import { newCharge } from '../src/wallet/merchant'
 import {
   chargeReceiptFor,
@@ -252,17 +253,6 @@ describe('the direction a line reads in', () => {
     expect(lines.filter(line => line.text === 'seunome@usevoltz.app')).toHaveLength(ROWS.length)
   })
 
-  test('of the price keeps a Hebrew figure beside its symbol', async () => {
-    await speak('he')
-    configureFiatFormats([{ id: 'ILS', symbol: '₪', fractionSize: 2 }], 'he')
-    const charge = newCharge('lnbc21', 7852, { typed: '21.00', currency: 'ILS', rate: 267449 }, 0)
-    const paid = { direction: 'receive', completed: true, invoice: 'lnbc21', amountSat: 7852, paymentHash: HASH, madeAt: null } as const
-    const receipt = chargeReceiptFor(charge, paid, { shopName: null }, t, { locale: 'he', use24Hour: true })!
-    const price = receipt.rows.find(row => row.key === 'priceUsed')!.value
-    expect(price).toBe(`1\u00A0BTC = \u2068${formatFiat(267449, 'ILS')}\u2069`)
-    configureFiatFormats([], 'en-US')
-  })
-
   test('is one for every line of a name', () => {
     const shop = 'مقهى الحي القديم في الرياض Voltz Coffee Roasters'
     const lines = paperReceiptLayout(viewIn(shop)).lines.filter(line => line.part === 'shop')
@@ -278,5 +268,66 @@ describe('the direction a line reads in', () => {
     for (const text of ['Voltz الرياض', '21 000', '', '٢١', '\u2067ر.س\u2069 Voltz', `${LRM}الرياض`, '1 BTC = \u2067ر.س\u2069']) {
       expect([text, opensRTL(text)]).toEqual([text, false])
     }
+  })
+})
+
+// A figure with its marks made visible. `(` opens a piece held left to right and `{` one that takes the
+// direction of its own first letter, `)` closes either, `<` is the right-to-left mark and `_` a no-break space.
+const MARKS: Record<string, string> = { '\u2066': '(', '\u2068': '{', '\u2069': ')', [RLM]: '<', '\u00A0': '_' }
+const spelled = (text: string): string => text.replace(/[\u2066\u2068\u2069\u200F\u00A0]/g, mark => MARKS[mark]!)
+
+describe('a symbol that mixes letters and signs, on a charge’s receipt', () => {
+  const COINS = [
+    { id: 'USD', symbol: '$', fractionSize: 2 },
+    { id: 'BRL', symbol: 'R$', fractionSize: 2 },
+    { id: 'AUD', symbol: 'A$', fractionSize: 2 },
+    { id: 'ILS', symbol: '₪', fractionSize: 2 },
+    { id: 'SAR', symbol: 'ر.س', fractionSize: 2 },
+  ]
+
+  // Off a phone whose own currency is the dollar, USD is written US$ in every language.
+  beforeEach(() => setLocalCurrency(['EUR']))
+  afterEach(() => {
+    setLocalCurrency(getCurrencies())
+    configureFiatFormats([], 'en-US')
+  })
+
+  async function figures(code: string, currency: string): Promise<[string, string]> {
+    await speak(code)
+    configureFiatFormats(COINS, code)
+    const charge = newCharge('lnbc21', 7852, { typed: '21.00', currency, rate: 267449 }, 0)
+    const paid = { direction: 'receive', completed: true, invoice: 'lnbc21', amountSat: 7853, paymentHash: HASH, madeAt: null } as const
+    const receipt = chargeReceiptFor(charge, paid, { shopName: null }, t, { locale: code, use24Hour: true })!
+    const view = { ...viewIn(), amount: receipt.amount, rows: receipt.rows.map(({ key, value }) => ({ label: receiptRowLabel(key, t), value })) }
+    const drawn = linesOf(<PaperReceipt view={view} width={384} mark="brand" label="receipt" />).map(line => line.text)
+    const price = receipt.rows.find(row => row.key === 'priceUsed')!.value
+    // The amount is one line. A price too long for the paper breaks after the equals sign.
+    expect(drawn.some(text => text.endsWith(receipt.amount))).toBe(true)
+    expect(drawn.join(' ')).toContain(price)
+    // Sats and a word beside figures hold together, and carry no mark.
+    expect(receipt.rows.filter(row => row.key !== 'priceUsed').map(row => row.value).join()).not.toMatch(/[\u2066-\u2069]/)
+    return [spelled(receipt.amount), spelled(price)]
+  }
+
+  // Where the figure reads right to left, the symbol after it is held whole, or `US$` reads `$US`.
+  test.each([
+    ['ar', 'USD', '<21.00_(US$)', '1_BTC = {<267,449.00_(US$))'],
+    ['ar', 'BRL', '<21.00_(R$)', '1_BTC = {<267,449.00_(R$))'],
+    ['ar', 'AUD', '<21.00_(A$)', '1_BTC = {<267,449.00_(A$))'],
+    ['ar', 'SAR', '<21.00_ر.س', '1_BTC = {<267,449.00_ر.س)'],
+    ['he', 'USD', '<21.00_<(US$)', '1_BTC = {<267,449.00_<(US$))'],
+    ['he', 'BRL', '<21.00_<(R$)', '1_BTC = {<267,449.00_<(R$))'],
+    ['he', 'AUD', '<21.00_<(A$)', '1_BTC = {<267,449.00_<(A$))'],
+    ['he', 'ILS', '<21.00_<₪', '1_BTC = {<267,449.00_<₪)'],
+    // Urdu writes the symbol first, so the figure opens and reads left to right, as `1 BTC` does.
+    ['ur', 'USD', 'US$21.00', '1_BTC = (US$267,449.00)'],
+    ['ur', 'BRL', 'R$21.00', '1_BTC = (R$267,449.00)'],
+    ['ur', 'AUD', 'A$21.00', '1_BTC = (A$267,449.00)'],
+    ['ur', 'ILS', '₪21.00', '1_BTC = ₪267,449.00'],
+    ['pt-BR', 'USD', 'US$_21,00', '1_BTC = US$_267.449,00'],
+    ['pt-BR', 'BRL', 'R$_21,00', '1_BTC = R$_267.449,00'],
+    ['de', 'AUD', '21,00_A$', '1_BTC = 267.449,00_A$'],
+  ])('%s, %s', async (code, currency, amount, price) => {
+    expect(await figures(code, currency)).toEqual([amount, price])
   })
 })

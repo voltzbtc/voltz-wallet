@@ -140,7 +140,11 @@ draws nothing on the way.
 
 What the app says reads in its language's direction, even where it opens with `QR` or `sats`. A value or a
 name reads in the direction of its own first letter (`opensRTL` in `src/i18n/direction.ts`), and a name
-wrapped in two lines has one direction for both.
+wrapped in two lines has one direction for both. A price or an amount that reads right to left has a symbol
+of letters and signs held whole (`holdFigure`), so `US$` and `R$` read the same in Arabic and Hebrew as in
+English. The price is also held apart from the `1 BTC` before it, which opens its line left to right.
+`chargeReceiptFor` does both for the charge's figures, and the history receipt states sats and tokens alone,
+whose units are plain words.
 
 Lines are broken and sized by `textWidth`, an estimate, since nothing in the app measures text before it
 is drawn. It takes the wider of 0.6 em a character and a sum by kind of letter, close to what Roboto and
@@ -151,7 +155,7 @@ syllable's letter and marks.
 `__tests__/drawnText.test.tsx` holds every line of the three cards, in every language and on both
 platforms, to the path its letters need. A picture is the only proof of the shapes, so a change here is
 looked at in an exported PNG in Arabic, Urdu, Hebrew, Hindi and Thai, with a short name that ends in an
-emoji.
+emoji and with a price in `US$`.
 
 ## Not measured yet
 

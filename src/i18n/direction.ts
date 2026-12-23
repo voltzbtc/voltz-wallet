@@ -105,3 +105,9 @@ export function opensRTL(text: string): boolean {
   const first = STRONG.exec(text.replace(ISOLATED, ''))
   return first !== null && RTL_LETTER.test(first[0])
 }
+
+// A figure on a line of its own, with its symbol and its sign held where the line reads right to left.
+// One that reads left to right is in order as it stands.
+export function holdFigure(figure: string): string {
+  return opensRTL(figure) ? holdDirection(figure) : figure
+}
