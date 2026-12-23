@@ -383,7 +383,7 @@ describe('what Paid offers', () => {
     phone.lock('pinned')
     await press('merchant.sendReceipt')
     expectPaid()
-    expect(tree!.root.findAllByType(PaperReceipt)).toHaveLength(0)
+    expect(tree!.root.findAllByType(PaperReceipt).length).toBe(0)
     expect(offered()).toEqual([])
     expect(has(t('merchant.receiptFailed'))).toBe(false)
   })
@@ -444,7 +444,7 @@ describe('what Paid offers', () => {
           .flatMap(list => list.findAllByType(GradientButton))
           .map(node => node.props.label as string)
       expect(scrolled()).toEqual([t('receipt.printAgain'), t('merchant.sendReceipt')])
-      expect(tree!.root.findByType(ScrollView).findAllByType(ReceiptAnswer)).toHaveLength(1)
+      expect(tree!.root.findByType(ScrollView).findAllByType(ReceiptAnswer).length).toBe(1)
       // Each button once, New charge in the footer alone.
       expect(labels()).toEqual([t('receipt.printAgain'), t('merchant.sendReceipt'), t('merchant.newCharge')])
       await toReceipt()
@@ -581,7 +581,7 @@ describe('the phone’s lock over the receipt', () => {
     await toReceipt()
     phone.lock(state)
     await foreground()
-    expect(tree!.root.findAllByType(PaperReceipt)).toHaveLength(0)
+    expect(tree!.root.findAllByType(PaperReceipt).length).toBe(0)
     expectPaid()
     expect(button('merchant.sendReceipt')).toBeUndefined()
   })
@@ -720,7 +720,7 @@ describe('Paid stands whatever the receipt does', () => {
     await press('merchant.newCharge')
     await ReactTestRenderer.act(async () => answer('none'))
     await settle()
-    expect(tree!.root.findAllByType(PaperReceipt)).toHaveLength(0)
+    expect(tree!.root.findAllByType(PaperReceipt).length).toBe(0)
     expect(button('merchant.charge')).toBeDefined()
   })
 
@@ -796,7 +796,7 @@ test('a Paid nobody touches draws, prints and shares nothing', async () => {
   await mount()
   await toPaid()
   await foreground()
-  expect(tree!.root.findAllByType(PaperReceipt)).toHaveLength(0)
+  expect(tree!.root.findAllByType(PaperReceipt).length).toBe(0)
   expect(printer.jobs()).toEqual([])
   expect(pdf.written()).toEqual([])
   expect(shares()).toBe(0)
@@ -813,7 +813,7 @@ describe('the print', () => {
     await toPaid({ madeAt: Date.UTC(2026, 11, 6, 12) / 1000 })
     await press('merchant.printReceipt')
     const [paper, ...others] = tree!.root.findAllByType(PaperReceipt)
-    expect(others).toEqual([])
+    expect(others.length).toBe(0)
     expect(paper!.props.mark).toBe('ink')
     const { view } = paper!.props
     expect([view.shop, view.amount, view.ids[0].value]).toEqual(['Padaria 21', FIGURE(), HASH])
@@ -825,7 +825,7 @@ describe('the print', () => {
     expect(sizes).toEqual([{ width: 768, height: paperReceiptLayout(view).height * 2 }])
     expect(printer.jobs()).toEqual([{ name: PAYMENT_DAY, widthMm: receiptOut.RECEIPT_WIDTH_MM, image: PNG }])
     expect(shares()).toBe(0)
-    expect(tree!.root.findAllByType(PaperReceipt)).toHaveLength(0)
+    expect(tree!.root.findAllByType(PaperReceipt).length).toBe(0)
   })
 
   test('carries neither the invoice nor the wallet', async () => {
@@ -1133,7 +1133,7 @@ describe('the print', () => {
     const lock = phone.holdsLock()
     await press('merchant.sendReceipt')
     await press('merchant.printReceipt')
-    expect(tree!.root.findAllByType(PaperReceipt)).toEqual([])
+    expect(tree!.root.findAllByType(PaperReceipt).length).toBe(0)
     expect(spins('merchant.printReceipt')).toBe(false)
     await ReactTestRenderer.act(async () => lock('none'))
     await settle()
@@ -1195,7 +1195,7 @@ describe('the print', () => {
     }
     await settle()
     expect(said()).toEqual(['merchant.receiptFailed'])
-    expect(tree!.root.findAllByType(PaperReceipt)).toHaveLength(0)
+    expect(tree!.root.findAllByType(PaperReceipt).length).toBe(0)
     expectPaid()
     await press('merchant.newCharge')
     expect(button('merchant.charge')).toBeDefined()
@@ -1236,7 +1236,7 @@ describe('the PDF', () => {
       { image: PNG, widthMm: receiptOut.RECEIPT_WIDTH_MM },
     ])
     expect(said()).toEqual([])
-    expect(tree!.root.findAllByType(PaperReceipt)).toHaveLength(1)
+    expect(tree!.root.findAllByType(PaperReceipt).length).toBe(1)
   })
 
   test('a phone locked while it is written shares nothing and closes the receipt', async () => {

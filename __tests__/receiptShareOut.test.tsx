@@ -126,10 +126,10 @@ test('offers the PDF and the print between the image and the text, in the one bo
   await openReceipt()
   expect(labels()).toEqual(named('receipt.shareImage', 'receipt.sharePdf', 'receipt.print', 'receipt.shareText'))
   const [body, ...others] = tree.root.findAllByType(ScrollView)
-  expect(others).toEqual([])
-  expect(body!.findAllByType(GradientButton)).toHaveLength(4)
+  expect(others.length).toBe(0)
+  expect(body!.findAllByType(GradientButton).length).toBe(4)
   // Nothing goes to paper before a press.
-  expect(tree.root.findAllByType(PaperReceipt)).toEqual([])
+  expect(tree.root.findAllByType(PaperReceipt).length).toBe(0)
 })
 
 test('offers no print on a phone with no print screen', async () => {
@@ -155,7 +155,7 @@ test.each([
   const image = tree.root.findAllByType(ReceiptCard)[0]!.props.view
   await press(key)
   const [paper, ...others] = tree.root.findAllByType(PaperReceipt)
-  expect(others).toEqual([])
+  expect(others.length).toBe(0)
   expect(paper!.props.mark).toBe(mark)
   expect(paper!.props.view).toEqual(image)
   // The proof goes to paper with it.
@@ -167,7 +167,7 @@ test.each([
     done(PNG)
   })
   expect(sizes).toEqual([{ width: 768, height: Math.round(paperReceiptLayout(image).height * 2) }])
-  expect(tree.root.findAllByType(PaperReceipt)).toEqual([])
+  expect(tree.root.findAllByType(PaperReceipt).length).toBe(0)
   // The image on screen stays the dark card.
   expect(tree.root.findAllByType(ReceiptCard).map(node => node.props.view)).toEqual([image])
 })
@@ -220,7 +220,7 @@ test('while it prints it says nothing, takes no second print, and still shares',
   expect(said()).toEqual([])
   expect(button('receipt.print')!.props).toMatchObject({ loading: true, disabled: true })
   await press('receipt.print')
-  expect(tree.root.findAllByType(PaperReceipt)).toEqual([])
+  expect(tree.root.findAllByType(PaperReceipt).length).toBe(0)
   jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' } as never)
   await press('receipt.shareText')
   expect(Share.share).toHaveBeenCalledTimes(1)
