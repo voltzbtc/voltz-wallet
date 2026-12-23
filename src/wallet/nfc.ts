@@ -9,6 +9,7 @@ import { NativeModules } from 'react-native'
 
 // Only what this file reads. The record is passed opaquely to Ndef.isType, which inspects tnf/type.
 type NdefRecordLike = { payload?: number[]; tnf?: number; type?: number[] }
+type TagLike = { ndefMessage?: NdefRecordLike[] } | null
 
 type NfcApi = {
   manager: {
@@ -16,8 +17,15 @@ type NfcApi = {
     isSupported(): Promise<boolean>
     isEnabled(): Promise<boolean>
     requestTechnology(tech: unknown, options: { alertMessage: string }): Promise<unknown>
-    getTag(): Promise<{ ndefMessage?: NdefRecordLike[] } | null>
+    getTag(): Promise<TagLike>
     cancelTechnologyRequest(): Promise<void>
+    registerTagEvent(options: {
+      isReaderModeEnabled: boolean
+      readerModeFlags: number
+    }): Promise<void>
+    unregisterTagEvent(): Promise<void>
+    // One listener per event name, replaced by the next one set and dropped by null.
+    setEventListener(name: string, listener: ((tag: TagLike) => void) | null): void
     // Android only; the iOS manager has no such method, since iOS has no NFC switch.
     goToNfcSetting?(): Promise<boolean>
   }
@@ -30,6 +38,13 @@ type NfcApi = {
     text: { decodePayload(data: Uint8Array): string }
   }
   tech: { Ndef: unknown }
+  events: { DiscoverTag: string }
+  readerFlags: {
+    FLAG_READER_NFC_A: number
+    FLAG_READER_NFC_B: number
+    FLAG_READER_NFC_F: number
+    FLAG_READER_NFC_V: number
+  }
   // What a Cancel on the iOS reading sheet rejects with. Read off the loaded module for the same
   // reason as the rest, and absent when the package does not export it.
   UserCancel?: new (...args: never[]) => Error
@@ -52,7 +67,14 @@ function loadNfc(): NfcApi | null {
   try {
     const mod = require('react-native-nfc-manager')
     const manager = mod.default ?? mod
-    cached = { manager, Ndef: mod.Ndef, tech: mod.NfcTech, UserCancel: mod.NfcError?.UserCancel }
+    cached = {
+      manager,
+      Ndef: mod.Ndef,
+      tech: mod.NfcTech,
+      events: mod.NfcEvents,
+      readerFlags: mod.NfcAdapter,
+      UserCancel: mod.NfcError?.UserCancel,
+    }
   } catch {
     cached = null
   }
@@ -132,9 +154,23 @@ type Session = { cancelled: boolean; aborted: Promise<void>; abort: () => void }
 // The read that holds the reader. Android keeps one request and answers a second with an error, and
 // it has no timeout or interface of its own, so the guard lives here, whatever a screen draws.
 let reading: Session | null = null
-// The reader's release, which Android holds for a second before it unregisters. A request made inside
-// that second would be unregistered under its feet, so the next read waits for it.
-let released: Promise<void> = Promise.resolve()
+
+type Listening = { stopped: boolean; registered: boolean }
+
+// The session that listens for cards, if any. It and a read exclude each other, since the library has
+// one registration and the first to end would take it from the other.
+let listening: Listening | null = null
+
+// Every change of the library's one registration, in the order it was asked for. Android holds a
+// read's release for a second before it unregisters, and a registration made inside that second would
+// be undone under its feet, so whoever registers next waits here first. A link that fails is dropped,
+// or it would refuse every one after it.
+let registration: Promise<void> = Promise.resolve()
+
+function inTurn(link: () => Promise<void>): Promise<void> {
+  registration = registration.then(link).catch(() => undefined)
+  return registration
+}
 
 function openSession(): Session {
   let abort = () => {}
@@ -170,14 +206,14 @@ export async function readNfcDestination(alertMessage: string): Promise<NfcRead>
   if (!nfc) {
     return CANCELLED
   }
-  if (reading) {
+  if (reading || listening) {
     return BUSY
   }
   const session = openSession()
   reading = session
   let requested = false
   try {
-    await Promise.race([Promise.all([ensureStarted(nfc), released]), session.aborted])
+    await Promise.race([Promise.all([ensureStarted(nfc), registration]), session.aborted])
     if (session.cancelled) {
       return CANCELLED
     }
@@ -208,7 +244,8 @@ export async function readNfcDestination(alertMessage: string): Promise<NfcRead>
   } finally {
     reading = null
     if (requested) {
-      released = nfc.manager.cancelTechnologyRequest().catch(() => {})
+      const released = nfc.manager.cancelTechnologyRequest().catch(() => {})
+      inTurn(() => released)
     }
   }
 }
@@ -220,4 +257,88 @@ export function cancelNfcRead(): void {
     reading.cancelled = true
     reading.abort()
   }
+}
+
+export type CardListening = {
+  // True once the reader listens for this session, false when it never will. Never rejects.
+  ready: Promise<boolean>
+  stop: () => void
+}
+
+// Keeps the Android reader on and hands `onTag` the first address of each tag, or null for a tag that
+// carries none, such as a bank card. Android only, since the same call on iOS opens a reading session
+// of a format the app has no entitlement for.
+//
+// Reader mode and not the foreground dispatch a read uses. The dispatch pauses the activity on every
+// tag, which raises the privacy cover over the screen, and reader mode also keeps Android from opening
+// another app for the same tag.
+//
+// The library turns the reader back on at every resume for as long as it is registered, so a session
+// that nobody stops outlives its screen. `stop` works at any point, a registration still in flight
+// included, and a refused session holds nothing to stop.
+export function listenForCards(onTag: (text: string | null) => void): CardListening {
+  const nfc = loadNfc()
+  if (!nfc || reading || listening) {
+    return { ready: Promise.resolve(false), stop: () => undefined }
+  }
+  const session: Listening = { stopped: false, registered: false }
+  listening = session
+  return {
+    ready: inTurn(() => register(nfc, session, onTag)).then(
+      () => session.registered && !session.stopped,
+    ),
+    stop: () => {
+      if (session.stopped) {
+        return
+      }
+      session.stopped = true
+      if (listening === session) {
+        listening = null
+      }
+      inTurn(() => unregister(nfc, session))
+    },
+  }
+}
+
+async function register(
+  nfc: NfcApi,
+  session: Listening,
+  onTag: (text: string | null) => void,
+): Promise<void> {
+  try {
+    await ensureStarted(nfc)
+    if (session.stopped) {
+      return
+    }
+    // Set before the registration, or a card already on the phone could be reported to nobody. A tag
+    // reported between a stop and its unregister belongs to a session that is over.
+    nfc.manager.setEventListener(nfc.events.DiscoverTag, tag => {
+      if (!session.stopped) {
+        onTag(firstAddress(nfc, tag?.ndefMessage ?? []))
+      }
+    })
+    const { FLAG_READER_NFC_A, FLAG_READER_NFC_B, FLAG_READER_NFC_F, FLAG_READER_NFC_V } =
+      nfc.readerFlags
+    await nfc.manager.registerTagEvent({
+      isReaderModeEnabled: true,
+      readerModeFlags:
+        // eslint-disable-next-line no-bitwise
+        FLAG_READER_NFC_A | FLAG_READER_NFC_B | FLAG_READER_NFC_F | FLAG_READER_NFC_V,
+    })
+    session.registered = true
+  } catch {
+    if (listening === session) {
+      listening = null
+    }
+    nfc.manager.setEventListener(nfc.events.DiscoverTag, null)
+  }
+}
+
+async function unregister(nfc: NfcApi, session: Listening): Promise<void> {
+  if (!session.registered) {
+    return
+  }
+  // The listener goes first, so an unregister that fails still leaves a tag with nobody to reach.
+  nfc.manager.setEventListener(nfc.events.DiscoverTag, null)
+  await nfc.manager.unregisterTagEvent()
 }

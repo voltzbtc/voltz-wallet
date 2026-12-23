@@ -2,6 +2,16 @@
 // per case.
 export const NfcTech = { Ndef: 'Ndef' as const }
 
+export const NfcEvents = { DiscoverTag: 'NfcManagerDiscoverTag' as const }
+
+// The library's own values, which are Android's.
+export const NfcAdapter = {
+  FLAG_READER_NFC_A: 0x1,
+  FLAG_READER_NFC_B: 0x2,
+  FLAG_READER_NFC_F: 0x4,
+  FLAG_READER_NFC_V: 0x8,
+}
+
 export const Ndef = {
   TNF_WELL_KNOWN: 0x01,
   RTD_TEXT: 'T',
@@ -26,6 +36,9 @@ const NfcManager = {
   getTag: jest.fn(async () => null),
   cancelTechnologyRequest: jest.fn(async () => {}),
   goToNfcSetting: jest.fn(async () => true),
+  registerTagEvent: jest.fn(async () => {}),
+  unregisterTagEvent: jest.fn(async () => {}),
+  setEventListener: jest.fn(),
 }
 
 export default NfcManager
