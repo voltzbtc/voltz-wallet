@@ -138,8 +138,8 @@ What is said of a print is what the printer side answered to this Paid's own (`p
 |---|---|---|
 | `completed` | Sent to the printer, never printed, since no platform knows that paper came out | Print receipt |
 | `cancelled` | none, the person closed the print screen | Print receipt |
-| `failed`, `blocked` | The receipt did not print | Print again |
-| `noAnswer` | The printer has not answered, look at the paper first | Print again |
+| `failed` | The receipt did not print | Print again |
+| `blocked`, `noAnswer` | The printer has not answered, look at the paper first. Either job can still print | Print again |
 
 The answer can come half a minute after the print screen closed. Until then Print shows its spinner and
 takes no other press, or one job more would leave two copies, while Send and New charge go on. The latest

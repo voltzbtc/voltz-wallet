@@ -201,7 +201,7 @@ test.each<[string, string[], string, 'warning' | 'danger' | null]>([
   ['completed', ['receipt.sentToPrinter'], 'receipt.print', null],
   ['cancelled', [], 'receipt.print', null],
   ['failed', ['receipt.notPrinted'], 'receipt.printAgain', 'danger'],
-  ['blocked', ['receipt.notPrinted'], 'receipt.printAgain', 'danger'],
+  ['blocked', ['receipt.printNoAnswer'], 'receipt.printAgain', 'warning'],
   ['noAnswer', ['receipt.printNoAnswer'], 'receipt.printAgain', 'warning'],
 ])('a print answered %s says %j over %s', async (word, lines, label, tone) => {
   await openReceipt()

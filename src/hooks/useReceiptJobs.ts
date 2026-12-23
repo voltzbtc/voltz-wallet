@@ -10,7 +10,8 @@ const PRINT_LINE: Record<PrintAnswer, ReceiptLine | null> = {
   // The person closed the print screen and knows it.
   cancelled: null,
   failed: 'notPrinted',
-  blocked: 'notPrinted',
+  // A blocked job is not over and can still print, so the paper is looked at first.
+  blocked: 'noAnswer',
   noAnswer: 'noAnswer',
 }
 

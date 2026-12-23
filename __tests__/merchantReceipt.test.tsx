@@ -843,7 +843,7 @@ describe('the print', () => {
     ['completed', ['receipt.sentToPrinter'], 'merchant.printReceipt', null],
     ['cancelled', [], 'merchant.printReceipt', null],
     ['failed', ['receipt.notPrinted'], 'receipt.printAgain', 'danger'],
-    ['blocked', ['receipt.notPrinted'], 'receipt.printAgain', 'danger'],
+    ['blocked', ['receipt.printNoAnswer'], 'receipt.printAgain', 'warning'],
     ['noAnswer', ['receipt.printNoAnswer'], 'receipt.printAgain', 'warning'],
     ['aWordOfAnotherVersion', ['receipt.printNoAnswer'], 'receipt.printAgain', 'warning'],
   ])('answered %s, says %j over %s', async (word, lines, label, tone) => {
@@ -1012,7 +1012,7 @@ describe('the print', () => {
     expect(said()).toEqual([])
     await ReactTestRenderer.act(async () => answer('blocked'))
     await settle()
-    expect(said()).toEqual(['receipt.notPrinted'])
+    expect(said()).toEqual(['receipt.printNoAnswer'])
     expect(offered()).toEqual(['merchant.sendReceipt'])
     expect(button('receipt.printAgain')).toBeDefined()
   })
