@@ -16,7 +16,7 @@ import { formatSats } from '../src/wallet/amount'
 import { formatFiat } from '../src/wallet/fiat'
 import { CHARGE_EXPIRY_SECS, newCharge, type ChargeRecord } from '../src/wallet/merchant'
 import { noteCharge, setAsideCharge, startChargeMode } from '../src/wallet/merchantMode'
-import { connectSpark } from '../src/wallet/spark'
+import { connectSpark, sparkCreateCharge } from '../src/wallet/spark'
 import { answerQuestion, question } from './support/question'
 
 // A Lightning card tapped on the real charge screen. The card reader, the first answer of a card's server and
@@ -481,6 +481,7 @@ describe('leaving a code a card may still pay', () => {
     expect(mockWallet.invoices).toEqual([TWO])
     await answer(t('merchant.again'))
     expect(qr()).toEqual([TWO])
+    expect(sparkCreateCharge).toHaveBeenLastCalledWith(7852)
     expect(listening()).toBe(true)
   })
 
@@ -844,6 +845,19 @@ describe('how the line is drawn', () => {
       await layout(said(), 0, 72)
       expect(scrollTo()).toHaveBeenCalledTimes(1)
       expect(scrollTo()).toHaveBeenCalledWith({ y: 126 + 272 + 72 - 410, animated: true })
+    })
+
+    test('waits for the height of the body it has to fit in', async () => {
+      await mountWithCode()
+      scrollTo().mockClear()
+      await layout(block(), 126, 372)
+      await layout(place(), 272, 72)
+      await tag()
+      await firstRefuses(0, 'Limite')
+      await layout(said(), 0, 72)
+      expect(scrollTo()).not.toHaveBeenCalled()
+      await act(() => list().props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 354, height: 600 } } }))
+      expect(scrollTo()).not.toHaveBeenCalled()
     })
 
     test('never takes the top of the code off the screen', async () => {

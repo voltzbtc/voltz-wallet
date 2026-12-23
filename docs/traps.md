@@ -589,4 +589,5 @@ The host is the card writer's choice, so the app judges the whole URL with its o
 Native's `URL` finds a host in almost any text), asks https names only and keeps the second request on the
 card's own host. The link and its `k1` let whoever holds them ask that server for money, so neither is
 ever logged. `__tests__/cardTap.test.ts`, `__tests__/cardTapSource.test.ts` and
-`__tests__/sparkCard.test.ts` hold it. See [docs/trust-model.md](trust-model.md).
+`__tests__/sparkCard.test.ts` hold it, and `__tests__/merchantCard.test.tsx` lands each answer late on the
+real screen. See [docs/trust-model.md](trust-model.md).
