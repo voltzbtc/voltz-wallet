@@ -159,3 +159,8 @@ holding the answer in a promise and sending the event itself, as `refreshWallet.
 (through `adb`). With `--boot-only` it asserts that the app starts and draws a screen of its own, and
 CI runs that on an Android emulator. The rest of the walk needs a wallet that already holds a
 lightning address, so it runs on a machine that has one.
+
+On a pull request that touches native iOS code, `.github/workflows/ios-check.yml` builds the app with
+Xcode 26.6 and with Xcode 27.3, runs the XCTest suite on an iPhone simulator of each, and checks that
+a Release build is still running 20 seconds after launch, with its screenshot and the zipped app among
+the run's artifacts. It can also be started by hand from the Actions tab.

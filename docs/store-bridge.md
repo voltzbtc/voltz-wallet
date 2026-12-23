@@ -800,8 +800,12 @@ shows against any gateway. The rest depends on fields of the gateway's answers:
   `ios/VoltzWallet/Store/VoltzStore.storekit`. It holds cases for purchase, finish by id, cancel,
   network failure, Ask to Buy approved and declined, interrupted purchase, refund and the queue. The
   StoreKit ones among them skip on the iOS 26.5 runtime (below), so a green run there says nothing
-  about them. The target compiles the core's own source and has no CocoaPods integration. Run it with
-  `xcodebuild test -workspace ios/VoltzWallet.xcworkspace -scheme VoltzWallet -destination 'platform=iOS Simulator,name=<simulator>'`.
+  about them. The target compiles the core's own source and has no CocoaPods integration. Run it
+  locally with
+  `xcodebuild test -workspace ios/VoltzWallet.xcworkspace -scheme VoltzWallet -destination 'platform=iOS Simulator,name=<simulator>'`
+  under Xcode 27.3 or later, since on macOS 27.2 the test runner of Xcode 26.6 hangs before it
+  connects. `.github/workflows/ios-check.yml` runs the same suite on GitHub's runners with Xcode 26.6
+  and with Xcode 27.3, on every pull request that touches native iOS code.
   The gateway refuses the Xcode environment, so this tests the bridge and never a delivery.
 - On the iOS 26.5 simulator runtime StoreKit testing does not load outside an Xcode debug session
   (FB22237318, https://developer.apple.com/forums/thread/826971). Every `SKTestSession` call logs
