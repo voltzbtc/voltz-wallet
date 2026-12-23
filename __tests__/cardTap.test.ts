@@ -138,6 +138,8 @@ describe('which hosts may be asked', () => {
     'https://10.1/ln',
     'https://0x7f.0.0.1/ln',
     'https://10.0.0.0x1/ln',
+    'https://0xc0.0xa8.0.1/ln',
+    'https://192.168.0.0x/ln',
     'https://[::1]/ln',
     'https://[fe80::1]:443/ln',
     'https://localhost/ln',
@@ -153,7 +155,7 @@ describe('which hosts may be asked', () => {
   })
 })
 
-describe('which texts are a card (I4, I13)', () => {
+describe('which texts are a card', () => {
   test.each([
     'lnurlw://card.example.com/ln?p=A&c=B',
     'lnurlw:card.example.com/ln?p=A&c=B',
@@ -164,6 +166,17 @@ describe('which texts are a card (I4, I13)', () => {
     '  lnurlw://card.example.com/ln?p=A&c=B\n',
   ])('%j is one, in the form the SDK reads', text => {
     expect(cardLink(text)).toEqual(LINK)
+  })
+
+  test('a host in capitals is the same host, and the rest of its link stays as written', () => {
+    expect(cardLink('LNURLW://CARD.Example.COM/Ln?p=A&C=B')).toEqual({
+      input: 'lnurlw://card.example.com/Ln?p=A&C=B',
+      url: 'https://card.example.com/Ln?p=A&C=B',
+    })
+    expect(cardLink('lnurlw://Card.example.com@EVIL.example/ln')).toBeNull()
+    expect(cardLink('lnurlw://X.LOCAL/ln')).toBeNull()
+    // A letter that folds to an ASCII one is not that letter.
+    expect(cardLink('lnurlw://\u212aard.example.com/ln')).toBeNull()
   })
 
   test('the rest of the link keeps its case and its escapes', () => {
@@ -201,7 +214,7 @@ describe('which texts are a card (I4, I13)', () => {
   })
 })
 
-describe('where the invoice may go (I6, I13)', () => {
+describe('where the invoice may go', () => {
   test('to a callback on the host of the card', () => {
     expect(callbackFor(REQUEST, LINK.url)).toEqual({
       callback: 'https://card.example.com/cb?id=7',
@@ -249,7 +262,7 @@ describe('where the invoice may go (I6, I13)', () => {
   })
 })
 
-describe('the request that carries the invoice (I2)', () => {
+describe('the request that carries the invoice', () => {
   test('it keeps the query the callback already has', () => {
     expect(callbackUrl({ callback: 'https://card.example.com/cb?id=7', k1: 'k-1', invoice: INVOICE })).toBe(
       `https://card.example.com/cb?id=7&k1=k-1&pr=${INVOICE}`,
@@ -316,7 +329,7 @@ describe("what a card's server answered", () => {
   })
 })
 
-describe("a server's reason (I8)", () => {
+describe("a server's reason", () => {
   test.each([
     ['Daily limit', 'Daily limit'],
     ['  a \t\n\r b\u2028c\u00a0d ', 'a b c d'],
@@ -324,6 +337,7 @@ describe("a server's reason (I8)", () => {
     ['a\u202e b\u2066c\u2069\u200f\u200e\u061cd', 'a bcd'],
     ['a \u202e b', 'a b'],
     ['Paid ✓', 'Paid ✓'],
+    ['Da\u200bily\u2060 li\ufeffmit', 'Daily limit'],
     ['یک\u200cدو', 'یک\u200cدو'],
   ])('%j reads %j', (reason, line) => {
     expect(cleanReason(reason)).toBe(line)
@@ -335,7 +349,7 @@ describe("a server's reason (I8)", () => {
     expect(cleanReason(`${'a'.repeat(79)} b`)).toBe('a'.repeat(79))
   })
 
-  test.each([undefined, null, 7, {}, '', '   ', '\u202e\u0000'])('%j is no reason', reason => {
+  test.each([undefined, null, 7, {}, '', '   ', '\u202e\u0000', '\u200b\ufeff'])('%j is no reason', reason => {
     expect(cleanReason(reason)).toBeUndefined()
   })
 })
@@ -421,7 +435,7 @@ describe("sending the charge to the card's server", () => {
   })
 })
 
-describe('who may start a tap (C7)', () => {
+describe('who may start a tap', () => {
   test('nobody without a code that can be paid by a card now', () => {
     expect(letsIn(null, null, NOW)).toBe(false)
     expect(letsIn(null, code({ expired: true }), NOW)).toBe(false)
@@ -462,7 +476,7 @@ describe('who may start a tap (C7)', () => {
 })
 
 describe('an answer nobody waits for', () => {
-  test.each(ANSWERS)('C1 of a tap that is not the current one is dropped ($asks, $answer)', ({ asks, answer }) => {
+  test.each(ANSWERS)('of a tap that is not the current one is dropped ($asks, $answer)', ({ asks, answer }) => {
     const from = tap(asks)
     expect(step(from, answer, code(), null)).toBe('drop')
     expect(step(from, answer, code(), tap('reading', { id: 2 }))).toBe('drop')
@@ -472,7 +486,7 @@ describe('an answer nobody waits for', () => {
     expect(step(from, answer)).not.toBe('drop')
   })
 
-  test.each(ANSWERS)('C2 of a code no longer on screen is dropped ($asks, $answer)', ({ asks, answer }) => {
+  test.each(ANSWERS)('of a code no longer on screen is dropped ($asks, $answer)', ({ asks, answer }) => {
     const from = tap(asks)
     expect(step(from, answer, null)).toBe('drop')
     // Each half on its own, with the other one equal.
@@ -480,7 +494,7 @@ describe('an answer nobody waits for', () => {
     expect(step(from, answer, code({ invoice: 'lnbc210u1pother' }))).toBe('drop')
   })
 
-  test.each(ANSWERS)('C3 of a step that did not ask it is dropped ($asks, $answer)', ({ asks, answer }) => {
+  test.each(ANSWERS)('of a step that did not ask it is dropped ($asks, $answer)', ({ asks, answer }) => {
     for (const at of STEPS.filter(other => other !== asks)) {
       expect({ at, out: step(tap(at), answer) }).toEqual({ at, out: 'drop' })
     }
@@ -489,7 +503,7 @@ describe('an answer nobody waits for', () => {
 
 describe('before the invoice leaves the phone', () => {
   test.each(ANSWERS.filter(({ asks }) => asks !== 'sent'))(
-    'C4 an expired code or the exit PIN ends the tap and asks nothing ($asks, $answer)',
+    'an expired code or the exit PIN ends the tap and asks nothing ($asks, $answer)',
     ({ asks, answer }) => {
       expect(step(tap(asks), answer, code({ expired: true }))).toEqual({ tap: null })
       expect(step(tap(asks), answer, code({ covered: true }))).toEqual({ tap: null })
@@ -514,7 +528,7 @@ describe('before the invoice leaves the phone', () => {
     expect(step(from, answer)).toEqual({ tap: ends === null ? null : { ...from, step: ends } })
   })
 
-  test('C6 a card that can pay is handed the invoice its tap was made with', () => {
+  test('a card that can pay is handed the invoice its tap was made with', () => {
     const from = tap('reading')
     const out = step(from, { kind: 'parsed', request: REQUEST })
 
@@ -588,7 +602,7 @@ describe('after the invoice left the phone', () => {
     ['on screen', code()],
     ['expired', code({ expired: true })],
     ['under the exit PIN', code({ covered: true })],
-  ])('C5 the answer is written with the code %s', (_name, now) => {
+  ])('the answer is written with the code %s', (_name, now) => {
     const from = tap('sent')
     expect(step(from, { kind: 'answered', answer: { kind: 'accepted' } }, now)).toEqual({
       tap: { ...from, step: 'accepted' },
@@ -601,8 +615,8 @@ describe('after the invoice left the phone', () => {
     })
   })
 
-  // I5. Nothing hands a code back once a server may hold its invoice, and nothing sends it twice.
-  test('C8 no answer takes the tap back to a step that lets another card in, or asks anything more', () => {
+  // Nothing hands a code back once a server may hold its invoice, and nothing sends it twice.
+  test('no answer takes the tap back to a step that lets another card in, or asks anything more', () => {
     let written = 0
     for (const at of AFTER_THE_INVOICE_LEFT) {
       for (const { answer } of ANSWERS) {
