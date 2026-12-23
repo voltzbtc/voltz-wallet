@@ -101,6 +101,18 @@ describe('a purchase settled across a reconnect', () => {
     expect(await bookOnDisk()).toBe(before)
   })
 
+  test('stops before the confirmation when the reconnect lands as the question is noted', async () => {
+    const RNFS = require('react-native-fs').default
+    const write = RNFS.writeFile.bind(RNFS)
+    const noting = jest.spyOn(RNFS, 'writeFile').mockImplementation(async (...args: unknown[]) => {
+      reconnect()
+      return write(...args)
+    })
+    expect(await sp.settleStorePurchase(paid, context())).toEqual({ kind: 'retry' })
+    noting.mockRestore()
+    expect(requests).toEqual([])
+  })
+
   test('without a reconnect the confirmation goes out as today', async () => {
     expect(await sp.settleStorePurchase(paid, context())).toEqual({ kind: 'unknownOrder' })
     expect(requests).toEqual(['/api/store/confirm'])

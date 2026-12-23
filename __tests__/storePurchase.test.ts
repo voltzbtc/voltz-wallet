@@ -1832,3 +1832,594 @@ test.each([
   })
   expect(double.control.state.calls.buy).toHaveLength(1)
 })
+
+// The gateway delivers a Play purchase, consumes it and only then answers, so the list Google keeps can
+// be empty, and its sheet open again, while the phone has not heard (docs/store-bridge.md).
+describe('a Google purchase whose answer has not come', () => {
+  const HERE = 'pay.bakery.com'
+  type Kind = 'name' | 'tier'
+  const PRODUCT = { tier: 'domain_year', name: 'name_standard' }
+  const LINE = { kind: 'failed', code: 'alreadyOwned' }
+
+  const orderOf = (kind: Kind, reference: string, place = HERE) =>
+    json(200, {
+      reference,
+      productId: PRODUCT[kind],
+      state: 'held',
+      kind,
+      subject: kind === 'tier' ? place : 'alice',
+      appAccountToken: reference,
+      obfuscatedProfileId: reference,
+      obfuscatedAccountId: HMAC,
+    })
+  const deliveredOf = (kind: Kind, reference: string, place = HERE) =>
+    kind === 'name'
+      ? deliveredFor(reference)
+      : json(200, { state: 'delivered', reference, kind: 'tier', host: place, days: 365, expiresAt: 1_900_000_000, frozen: false })
+
+  const sheets = () => double.control.state.calls.buy.length
+  const sent = () => confirms().map(c => [c.body.reference, c.body.purchaseToken ?? c.body.transactionId])
+
+  // Google lists a purchase and refuses its product until it is consumed. Consumption empties the list
+  // and makes the product buyable, and nothing else does.
+  function googleSells(): void {
+    let sold = 0
+    double.control.scriptBuy((productId, reference) => {
+      if (double.control.state.open.some(p => p.productIds.includes(productId))) {
+        return { status: 'failed', code: '7', subCode: null, message: null, purchase: null }
+      }
+      sold += 1
+      const purchase = googlePurchase({ productIds: [productId], key: `token-${sold}`, reference })
+      double.control.state.open.push(purchase)
+      setImmediate(() => double.control.emit(double.update([purchase], '0')))
+      return launched
+    })
+  }
+  const consumed = (): void => {
+    double.control.state.open = []
+  }
+
+  const buyOf = (kind: Kind, place = HERE, ctx = context()) => sp.buyInStore(kind, kind === 'tier' ? place : 'alice', ctx, kind === 'tier')
+
+  // The sync asking about a purchase the store lists, its answer held until the call this returns. The
+  // gateway has delivered it by then, and Google holds nothing of what it consumed.
+  async function asking(kind: Kind, answer: { status: number; text: string }, ctx = context()): Promise<() => Promise<unknown>> {
+    let land!: () => void
+    answers['/api/store/confirm'] = [new Promise(resolve => (land = () => resolve(answer)))]
+    const syncing = sp.syncStorePurchases(ctx)
+    await flush()
+    expect(sent()).toHaveLength(1)
+    if (require('react-native').Platform.OS === 'android') {
+      consumed()
+    }
+    return () => {
+      land()
+      return syncing
+    }
+  }
+
+  test.each<Kind>(['tier', 'name'])('a %s being confirmed opens no sheet, and its answer is heard', async kind => {
+    await boot('android')
+    googleSells()
+    double.control.state.open = [googlePurchase({ productIds: [PRODUCT[kind]] })]
+    const land = await asking(kind, deliveredOf(kind, REF))
+    const heard: Array<[string, string]> = []
+    const off = sp.onStoreSettled((reference, result) => heard.push([reference, result.kind]))
+    answers['/api/store/order'] = [orderOf(kind, REF_B)]
+    expect(await buyOf(kind)).toEqual(LINE)
+    expect(sheets()).toBe(0)
+    expect(sent()).toEqual([[REF, 'token-1']])
+    await land()
+    off()
+    expect(heard).toEqual([[REF, 'delivered']])
+    expect(sheets()).toBe(0)
+  })
+
+  // Google sells one of a product at a time to an account, whoever in the app it is for.
+  test.each([
+    ['another host', 'pay.other.com', 'w_a'],
+    ['another wallet', HERE, 'w_b'],
+  ])('a year being confirmed for %s opens no sheet for its product either', async (_label, place, buyer) => {
+    await boot('android')
+    googleSells()
+    spark.connected = buyer
+    double.control.state.open = [googlePurchase({ productIds: [PRODUCT.tier] })]
+    const land = await asking('tier', deliveredOf('tier', REF, place))
+    spark.connected = 'w_a'
+    answers['/api/store/order'] = [orderOf('tier', REF_B)]
+    expect(await buyOf('tier')).toEqual(LINE)
+    expect(sheets()).toBe(0)
+    await land()
+  })
+
+  test('a purchase of another product being confirmed leaves the press to the store', async () => {
+    await boot('android')
+    googleSells()
+    double.control.state.open = [googlePurchase({ productIds: [PRODUCT.name], key: 'token-0' })]
+    const land = await asking('name', deliveredOf('name', REF))
+    answers['/api/store/order'] = [orderOf('tier', REF_B)]
+    answers['/api/store/confirm']!.push(deliveredOf('tier', REF_B))
+    expect(await buyOf('tier')).toMatchObject({ kind: 'settled', reference: REF_B, result: { kind: 'delivered' } })
+    expect(sheets()).toBe(1)
+    await land()
+  })
+
+  // Apple keeps a purchase until the phone finishes it and hands it back in place of a sale.
+  test('on Apple the sheet opens while a purchase is being confirmed, and hands it back', async () => {
+    await boot('ios')
+    const held = applePurchase({ productIds: [PRODUCT.tier] })
+    double.control.state.open = [held]
+    double.control.scriptBuy(() => bought(held))
+    const land = await asking('tier', deliveredOf('tier', REF))
+    answers['/api/store/order'] = [orderOf('tier', REF_B)]
+    const press = buyOf('tier')
+    await flush()
+    expect(sheets()).toBe(1)
+    await land()
+    expect(await press).toMatchObject({ kind: 'settled', reference: REF, result: { kind: 'delivered' } })
+    expect(sent()).toEqual([[REF, 'tx-1']])
+  })
+
+  describe('with a gateway that never answers', () => {
+    afterEach(() => {
+      jest.useRealTimers()
+    })
+
+    test('each try is cut at its limit, and the product sells again once the gateway answers', async () => {
+      await boot('android')
+      googleSells()
+      jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick'] })
+      double.control.state.open = [googlePurchase({ productIds: [PRODUCT.tier] })]
+      const silent = new Promise<never>(() => undefined)
+      answers['/api/store/confirm'] = [silent, silent, silent, silent]
+      const signals: Array<[string, AbortSignal | undefined]> = []
+      const ctx = context()
+      const gateway = ctx.gateway
+      ctx.gateway = async () => {
+        const deps = await gateway()
+        return {
+          ...deps,
+          request: (async (url: string, init: RequestInit) => {
+            signals.push([new URL(url).pathname, init.signal ?? undefined])
+            return deps.request!(url, init)
+          }) as typeof fetch,
+        }
+      }
+      let results: unknown
+      const syncing = sp.syncStorePurchases(ctx).then(r => (results = r))
+      await flush()
+      answers['/api/store/order'] = [orderOf('tier', REF_B), orderOf('tier', REF_B)]
+      expect(await buyOf('tier', HERE, ctx)).toEqual(LINE)
+      for (let tried = 1; tried <= 4; tried += 1) {
+        expect(sent()).toHaveLength(tried)
+        await jest.advanceTimersByTimeAsync(sp.CONFIRM_LIMIT_MS - 1)
+        await flush()
+        expect(sent()).toHaveLength(tried)
+        expect(results).toBeUndefined()
+        await jest.advanceTimersByTimeAsync(1)
+        await flush()
+      }
+      await syncing
+      expect(results).toEqual([{ kind: 'retry' }])
+      expect(jest.getTimerCount()).toBe(0)
+      // The order has a person looking at a busy button, and keeps the limit of the connection.
+      expect(signals.map(([path, signal]) => [path, signal?.aborted])).toEqual([
+        ['/api/store/confirm', true],
+        ['/api/store/order', undefined],
+        ['/api/store/confirm', true],
+        ['/api/store/confirm', true],
+        ['/api/store/confirm', true],
+      ])
+      expect(sheets()).toBe(0)
+
+      answers['/api/store/confirm'] = [deliveredOf('tier', REF), deliveredOf('tier', REF_B)]
+      await sp.syncStorePurchases(ctx)
+      consumed()
+      expect(await buyOf('tier', HERE, ctx)).toMatchObject({ kind: 'settled', reference: REF_B, result: { kind: 'delivered' } })
+      expect(sheets()).toBe(1)
+    })
+  })
+
+  const LOST: Answer[] = ['network', 'network', 'network', 'network']
+  const refusal = (status: number, error: string) => json(status, { error })
+  const bookNow = async (): Promise<Record<string, Record<string, unknown>>> => JSON.parse((await disk())[BOOK] ?? '{}')
+  const told = (kind: Kind, reference: string) =>
+    kind === 'name' ? { kind: 'settledMeanwhile', reference } : { kind: 'settled', reference, result: { kind: 'delivered' } }
+  const noted = (kind: Kind, wallet = 'w_a') => ({ [`${wallet}:${REF}`]: { key: 'token-1', productId: PRODUCT[kind] } })
+  const waitingFor = (subject: string) => ({ reference: REF, subject, renewal: true, outcome: { kind: 'waiting' } })
+
+  // A purchase paid here that the gateway delivered and consumed, and no try to confirm it heard of.
+  async function lost(kind: Kind): Promise<void> {
+    await boot('android')
+    googleSells()
+    answers['/api/store/order'] = [orderOf(kind, REF)]
+    answers['/api/store/confirm'] = [...LOST]
+    expect(await buyOf(kind)).toEqual({ kind: 'settled', reference: REF, result: { kind: 'retry' } })
+    expect(sheets()).toBe(1)
+    expect((await bookNow()).asked).toEqual(noted(kind))
+    consumed()
+    calls = []
+  }
+
+  // The app killed and opened again, with what `change` leaves of the book.
+  async function reopened(change: (book: Record<string, Record<string, unknown>>) => void = () => undefined): Promise<void> {
+    const book = await bookNow()
+    change(book)
+    await boot('android', { [BOOK]: JSON.stringify(book) })
+    googleSells()
+  }
+
+  describe('whose answer never came', () => {
+    test.each<[Kind, string]>([
+      ['tier', 'in the same session'],
+      ['tier', 'after a restart'],
+      ['name', 'in the same session'],
+      ['name', 'after a restart'],
+    ])('a %s is asked about before the store opens again, %s', async (kind, when) => {
+      await lost(kind)
+      const before = sheets()
+      if (when === 'after a restart') {
+        await reopened()
+      }
+      answers['/api/store/order'] = [orderOf(kind, REF_B)]
+      answers['/api/store/confirm'] = [deliveredOf(kind, REF)]
+      expect(await buyOf(kind)).toMatchObject(told(kind, REF))
+      expect(sheets()).toBe(when === 'after a restart' ? 0 : before)
+      expect(sent()).toEqual([[REF, 'token-1']])
+      // Only the answer ends the note, and the phone finishes nothing on Google.
+      expect((await bookNow()).asked).toEqual({})
+      expect(double.control.state.calls.finish).toEqual([])
+
+      answers['/api/store/order'] = [orderOf(kind, REF_B)]
+      answers['/api/store/confirm'] = [deliveredOf(kind, REF_B)]
+      expect(await buyOf(kind)).toMatchObject({ kind: 'settled', reference: REF_B, result: { kind: 'delivered' } })
+    })
+
+    // Nothing after the request runs on this phone, so only what was noted before it can say it was made.
+    test.each<Kind>(['tier', 'name'])('a %s the app was closed on with the request out is asked about before a sale', async kind => {
+      await boot('android')
+      googleSells()
+      let land!: () => void
+      answers['/api/store/order'] = [orderOf(kind, REF)]
+      answers['/api/store/confirm'] = [new Promise(resolve => (land = () => resolve(deliveredOf(kind, REF))))]
+      const cut = buyOf(kind)
+      await flush()
+      expect(sheets()).toBe(1)
+      expect(sent()).toEqual([[REF, 'token-1']])
+      await reopened()
+      calls = []
+      answers['/api/store/order'] = [orderOf(kind, REF_B)]
+      answers['/api/store/confirm'] = [deliveredOf(kind, REF)]
+      expect(await buyOf(kind)).toMatchObject(told(kind, REF))
+      expect(sheets()).toBe(0)
+      expect(sent()).toEqual([[REF, 'token-1']])
+      land()
+      await cut
+    })
+
+    test('is asked about before the store opens when the gateway hands the same order back', async () => {
+      await lost('tier')
+      await sp.dropStoreWait(REF)
+      answers['/api/store/order'] = [orderOf('tier', REF)]
+      answers['/api/store/confirm'] = [deliveredOf('tier', REF)]
+      expect(await buyOf('tier')).toMatchObject(told('tier', REF))
+      expect(sheets()).toBe(1)
+    })
+
+    test('is never asked about for a screen left while the order was out', async () => {
+      await lost('tier')
+      answers['/api/store/order'] = [orderOf('tier', REF_B)]
+      let asks = 0
+      const outcome = await sp.buyInStore('tier', HERE, context(), true, () => (asks += 1) < 3)
+      expect(outcome).toEqual({ kind: 'failed', code: 'cancelled' })
+      expect(sent()).toEqual([])
+      expect(sheets()).toBe(1)
+    })
+
+    test('keeps its wait while nobody answers, and becomes its year once somebody does', async () => {
+      await lost('tier')
+      answers['/api/store/confirm'] = [...LOST]
+      expect(await sp.syncStorePurchases(context())).toEqual([{ kind: 'retry' }])
+      expect(sent()).toHaveLength(4)
+      expect(await sp.storeOrderViews('tier', HERE, context())).toEqual([waitingFor(HERE)])
+      expect((await bookNow()).bought).toEqual({ [REF]: 'purchased' })
+      answers['/api/store/confirm'] = [deliveredOf('tier', REF)]
+      await sp.syncStorePurchases(context())
+      expect(await sp.storeOrderViews('tier', HERE, context())).toEqual([
+        { reference: REF, subject: HERE, renewal: true, outcome: { kind: 'delivered', host: HERE, expiresAt: 1_900_000_000, frozen: false } },
+      ])
+    })
+
+    // The screen reads the book, and the purchase is asked about and let go before Google's list comes.
+    test('keeps its wait when it is asked about while the list is read', async () => {
+      await lost('tier')
+      await reopened(book => (book.asked = {}))
+      let list!: () => void
+      jest.spyOn(double.default, 'openPurchases').mockImplementationOnce(async () => {
+        await new Promise<void>(resolve => (list = resolve))
+        return []
+      })
+      const views = sp.storeOrderViews('tier', HERE, context())
+      await flush()
+      double.control.state.open = [googlePurchase({ productIds: [PRODUCT.tier] })]
+      answers['/api/store/confirm'] = [...LOST]
+      await sp.syncStorePurchases(context())
+      consumed()
+      list()
+      expect(await views).toEqual([waitingFor(HERE)])
+      expect((await bookNow()).bought).toEqual({ [REF]: 'purchased' })
+    })
+
+    // The book is read once more after Google's list, and a read that fails there says nothing new.
+    test('keeps its wait when the book cannot be read again after the list', async () => {
+      await lost('tier')
+      const RNFS = require('react-native-fs').default
+      const read = RNFS.readFile.bind(RNFS)
+      let refusing = false
+      const reading = jest.spyOn(RNFS, 'readFile').mockImplementation(async (...args: unknown[]) => {
+        if (refusing && args[0] === BOOK) {
+          // The platform is asked for the bytes too before a read counts as refused.
+          refusing = args[1] !== 'base64'
+          throw new Error('EACCES: permission denied')
+        }
+        return read(...args)
+      })
+      jest.spyOn(double.default, 'openPurchases').mockImplementationOnce(async () => {
+        refusing = true
+        return []
+      })
+      const views = await sp.storeOrderViews('tier', HERE, context())
+      reading.mockRestore()
+      expect(refusing).toBe(false)
+      expect(views).toEqual([waitingFor(HERE)])
+      expect((await bookNow()).bought).toEqual({ [REF]: 'purchased' })
+    })
+
+    test('is confirmed all the same when the book takes no note of it', async () => {
+      await boot('android')
+      const RNFS = require('react-native-fs').default
+      const writing = jest.spyOn(RNFS, 'writeFile').mockRejectedValue(new Error('ENOSPC: no space left on device'))
+      double.control.state.open = [googlePurchase({ productIds: [PRODUCT.tier] })]
+      answers['/api/store/confirm'] = [deliveredOf('tier', REF)]
+      try {
+        expect(await sp.syncStorePurchases(context())).toMatchObject([{ kind: 'delivered' }])
+      } finally {
+        writing.mockRestore()
+      }
+      expect(sent()).toEqual([[REF, 'token-1']])
+    })
+
+    describe('and whose note the book could not take', () => {
+      let refusals: jest.SpyInstance[]
+      const refuse = (method: 'writeFile' | 'readFile', message: string): void => {
+        refusals.push(jest.spyOn(require('react-native-fs').default, method).mockRejectedValue(new Error(message)))
+      }
+      const allow = (): void => refusals.splice(0).forEach(spy => spy.mockRestore())
+      beforeEach(() => {
+        refusals = []
+      })
+      afterEach(allow)
+
+      // Asked about with the book out of reach, delivered and consumed at the gateway, and nothing heard.
+      async function unnoted(method: 'writeFile' | 'readFile', message: string): Promise<void> {
+        await boot('android', { [BOOK]: '{}' })
+        googleSells()
+        double.control.state.open = [googlePurchase({ productIds: [PRODUCT.tier] })]
+        answers['/api/store/confirm'] = [...LOST]
+        refuse(method, message)
+        expect(await sp.syncStorePurchases(context())).toEqual([{ kind: 'retry' }])
+        consumed()
+        calls = []
+      }
+
+      test.each([
+        ['no room to write it', 'writeFile' as const, 'ENOSPC: no space left on device'],
+        ['the book refused by the platform', 'readFile' as const, 'EACCES: permission denied'],
+      ])('is asked about before a sale for the rest of the session, with %s', async (_label, method, message) => {
+        await unnoted(method, message)
+        allow()
+        answers['/api/store/order'] = [orderOf('tier', REF_B)]
+        answers['/api/store/confirm'] = [deliveredOf('tier', REF)]
+        expect(await buyOf('tier')).toMatchObject(told('tier', REF))
+        expect(sheets()).toBe(0)
+        expect(sent()).toEqual([[REF, 'token-1']])
+        expect((await bookNow()).asked).toEqual({})
+      })
+
+      test('goes into the book once it can be written, and outlives a restart from then on', async () => {
+        await unnoted('writeFile', 'ENOSPC: no space left on device')
+        allow()
+        answers['/api/store/confirm'] = [...LOST]
+        expect(await sp.syncStorePurchases(context())).toEqual([{ kind: 'retry' }])
+        expect((await bookNow()).asked).toEqual(noted('tier'))
+        await reopened()
+        calls = []
+        answers['/api/store/order'] = [orderOf('tier', REF_B)]
+        answers['/api/store/confirm'] = [deliveredOf('tier', REF)]
+        expect(await buyOf('tier')).toMatchObject(told('tier', REF))
+        expect(sheets()).toBe(0)
+      })
+
+      test('ends on an answer the book cannot note either, and the next press reaches the store', async () => {
+        await unnoted('writeFile', 'ENOSPC: no space left on device')
+        answers['/api/store/order'] = [orderOf('tier', REF_B), orderOf('tier', REF_B)]
+        answers['/api/store/confirm'] = [refusal(402, 'not_paid')]
+        expect(await buyOf('tier')).toEqual(LINE)
+        expect(sheets()).toBe(0)
+        answers['/api/store/confirm'] = [deliveredOf('tier', REF_B)]
+        expect(await buyOf('tier')).toMatchObject({ kind: 'settled', reference: REF_B, result: { kind: 'delivered' } })
+        expect(sheets()).toBe(1)
+      })
+
+      test('goes with its wallet, whose id the next first wallet can take', async () => {
+        await unnoted('writeFile', 'ENOSPC: no space left on device')
+        await expect(sp.forgetWalletQuestions('w_a')).rejects.toThrow('ENOSPC')
+        allow()
+        expect(await sp.syncStorePurchases(context())).toEqual([])
+        expect(sent()).toEqual([])
+      })
+    })
+
+    // The screens heard the year, so a note the book could not let go of stops no press.
+    test('and then came, with the book unable to note it, leaves the next press to the store', async () => {
+      await lost('tier')
+      const RNFS = require('react-native-fs').default
+      const writing = jest.spyOn(RNFS, 'writeFile').mockRejectedValue(new Error('ENOSPC: no space left on device'))
+      answers['/api/store/confirm'] = [deliveredOf('tier', REF)]
+      await sp.syncStorePurchases(context())
+      writing.mockRestore()
+      expect((await bookNow()).asked).toEqual(noted('tier'))
+      answers['/api/store/order'] = [orderOf('tier', REF_B)]
+      answers['/api/store/confirm'] = [deliveredOf('tier', REF_B)]
+      expect(await buyOf('tier')).toMatchObject({ kind: 'settled', reference: REF_B, result: { kind: 'delivered' } })
+      expect(sheets()).toBe(2)
+    })
+
+    // What the gateway says of the purchase ends the question, whatever it says.
+    test.each<[string, Answer, object]>([
+      ['a token Google cannot read', refusal(400, 'invalid_purchase_token'), LINE],
+      ['a purchase Google does not find', refusal(402, 'purchase_not_found'), LINE],
+      ['a purchase not paid', refusal(402, 'not_paid'), LINE],
+      ['a purchase cancelled', refusal(402, 'purchase_cancelled'), LINE],
+      ['a purchase still pending', refusal(402, 'purchase_pending'), LINE],
+      ['a purchase refunded', refusal(409, 'refunded'), { kind: 'earlier', order: { outcome: { kind: 'refused' } } }],
+      ['a refusal that needs support', refusal(409, 'wrong_product'), { kind: 'earlier', order: { outcome: { kind: 'support' } } }],
+      ['an unknown order', refusal(409, 'unknown_order'), { kind: 'earlier', order: { outcome: { kind: 'support' } } }],
+      ['a refusal of a later gateway', refusal(409, 'something_new'), LINE],
+    ])('%s ends the question, and the next press reaches the store', async (_label, answer, shown) => {
+      await lost('tier')
+      answers['/api/store/order'] = [orderOf('tier', REF_B)]
+      answers['/api/store/confirm'] = [answer]
+      expect(await buyOf('tier')).toMatchObject(shown)
+      expect(sheets()).toBe(1)
+      expect((await bookNow()).asked).toEqual({})
+      answers['/api/store/order'] = [orderOf('tier', REF_B)]
+      answers['/api/store/confirm'] = [deliveredOf('tier', REF_B)]
+      expect(await buyOf('tier')).toMatchObject({ kind: 'settled', reference: REF_B, result: { kind: 'delivered' } })
+      expect(sheets()).toBe(2)
+    })
+
+    test.each<[string, () => Answer[]]>([
+      ['no reply', () => [...LOST]],
+      ['a store the gateway cannot ask', () => LOST.map(() => refusal(503, 'store_unavailable'))],
+      ['a failure of the gateway', () => [refusal(500, 'boom')]],
+      ['a page of the edge', () => [{ status: 403, text: HTML }]],
+      ['a rate refused', () => [refusal(429, 'too many requests')]],
+      ['a signature refused twice', () => [refusal(401, 'invalid_signature'), refusal(401, 'invalid_signature')]],
+      ['a 200 that names no delivery', () => [json(200, { state: 'held' })]],
+      ['a host the gateway does not serve', () => [refusal(404, 'unknown domain')]],
+      ['a host it cannot read as a domain', () => [refusal(400, 'not_a_domain')]],
+    ])('%s says nothing of the purchase, so no press opens the store until it is answered', async (_label, silence) => {
+      await lost('tier')
+      for (let press = 0; press < 2; press += 1) {
+        answers['/api/store/order'] = [orderOf('tier', REF_B)]
+        answers['/api/store/confirm'] = silence()
+        expect(await buyOf('tier')).toMatchObject({ kind: 'earlier', order: waitingFor(HERE) })
+        expect(answers['/api/store/confirm']).toEqual([])
+        expect((await bookNow()).asked).toEqual(noted('tier'))
+        clock += sp.LATER_CEILING_MS
+      }
+      expect(sheets()).toBe(1)
+      answers['/api/store/order'] = [orderOf('tier', REF_B)]
+      answers['/api/store/confirm'] = [deliveredOf('tier', REF)]
+      expect(await buyOf('tier')).toMatchObject(told('tier', REF))
+      expect(sheets()).toBe(1)
+    })
+
+    test.each<[string, string, string]>([
+      ['a year of another host', 'pay.other.com', 'w_a'],
+      ['another wallet', HERE, 'w_b'],
+    ])('leaves %s to the store', async (_label, place, buyer) => {
+      await lost('tier')
+      spark.connected = buyer
+      answers['/api/store/order'] = [orderOf('tier', REF_B, place)]
+      answers['/api/store/confirm'] = [deliveredOf('tier', REF_B, place)]
+      expect(await buyOf('tier', place)).toMatchObject({ kind: 'settled', reference: REF_B, result: { kind: 'delivered' } })
+      expect(sheets()).toBe(2)
+      expect(sent()).toEqual([[REF_B, 'token-2']])
+      expect((await bookNow()).asked).toEqual(noted('tier'))
+    })
+
+    test('leaves another product to the store', async () => {
+      await lost('name')
+      answers['/api/store/order'] = [orderOf('tier', REF_B)]
+      answers['/api/store/confirm'] = [deliveredOf('tier', REF_B)]
+      await buyOf('tier')
+      expect(sheets()).toBe(2)
+      expect(sent()).toEqual([[REF_B, 'token-2']])
+    })
+
+    // Bought on another phone or before a reinstall, so this book never held whose or for what it was.
+    test('is asked about for any host when the book does not say what it was for', async () => {
+      await lost('tier')
+      await reopened(book => Object.assign(book, { orders: {}, about: {}, bought: {} }))
+      answers['/api/store/order'] = [orderOf('tier', REF_B, 'pay.other.com')]
+      answers['/api/store/confirm'] = [deliveredOf('tier', REF)]
+      expect(await buyOf('tier', 'pay.other.com')).toEqual(LINE)
+      expect(sheets()).toBe(0)
+      expect(sent()).toEqual([[REF, 'token-1']])
+      expect((await bookNow()).asked).toEqual({})
+    })
+
+    // The gateway tells a wallet only that the order is not its own, which answers nothing for another.
+    test('stays unanswered for the wallet that asked when another hears it does not know the order', async () => {
+      await lost('tier')
+      await reopened(book => Object.assign(book, { orders: {}, about: {}, bought: {} }))
+      spark.connected = 'w_b'
+      answers['/api/store/confirm'] = [refusal(409, 'unknown_order')]
+      expect(await sp.syncStorePurchases(context())).toEqual([{ kind: 'unknownOrder' }])
+      expect((await bookNow()).asked).toEqual(noted('tier'))
+      spark.connected = 'w_a'
+      answers['/api/store/order'] = [orderOf('tier', REF_B)]
+      answers['/api/store/confirm'] = [deliveredOf('tier', REF)]
+      expect(await buyOf('tier')).toMatchObject(told('tier', REF))
+      expect(sheets()).toBe(0)
+    })
+
+    // Another wallet's signature about it would tie the two at the gateway and hear nothing of the purchase.
+    test('is asked about by nobody once the wallet that asked is off the device', async () => {
+      await lost('tier')
+      spark.connected = 'w_b'
+      const left = () => context(['w_b'])
+      expect(await sp.syncStorePurchases(left())).toEqual([{ kind: 'waiting', why: 'otherWallet' }])
+      answers['/api/store/order'] = [orderOf('tier', REF_B)]
+      answers['/api/store/confirm'] = [deliveredOf('tier', REF_B)]
+      expect(await buyOf('tier', HERE, left())).toMatchObject({ kind: 'settled', reference: REF_B, result: { kind: 'delivered' } })
+      expect(sent()).toEqual([[REF_B, 'token-2']])
+    })
+
+    // Apple lists a purchase until the phone finishes it, so a list without it says it is gone.
+    test('is not kept on Apple, whose list alone says what is asked and what is sold', async () => {
+      await boot('ios')
+      double.control.scriptBuy((productId, reference) =>
+        bought(applePurchase({ productIds: [productId], key: `tx-${sheets()}`, reference: reference.toUpperCase() })),
+      )
+      answers['/api/store/order'] = [orderOf('tier', REF), orderOf('tier', REF_B)]
+      answers['/api/store/confirm'] = [...LOST, deliveredOf('tier', REF_B)]
+      expect(await buyOf('tier')).toEqual({ kind: 'settled', reference: REF, result: { kind: 'retry' } })
+      expect((await bookNow()).asked).toEqual({})
+      expect(await sp.syncStorePurchases(context())).toEqual([])
+      expect(await buyOf('tier')).toMatchObject({ kind: 'settled', reference: REF_B, result: { kind: 'delivered' } })
+      expect(sheets()).toBe(2)
+      expect(sent()).toEqual([...LOST.map(() => [REF, 'tx-1']), [REF_B, 'tx-2']])
+    })
+  })
+})
+
+// A build reads the maps it knows and writes them alone, so one it does not know is all a book loses to
+// an older build.
+test('a map this build does not know leaves the book, and every other map stays as it was', async () => {
+  const book = {
+    orders: { [REF]: 'w_a', [REF_B]: 'w_a' },
+    bought: { [REF]: 'purchased', [REF_B]: 'pending' },
+    waits: { [`w_a:${REF}`]: { attempts: 1, nextAt: 1 } },
+    asked: { [`w_a:${REF}`]: { key: 'token-1', productId: 'domain_year' } },
+    unknown: { [REF_B]: ['w_b'] },
+    about: { [REF]: { kind: 'tier', place: 'pay.bakery.com', subject: 'pay.bakery.com', renewal: true } },
+    outcomes: { [REF_B]: { kind: 'refused', refusal: '409 refused' } },
+    checks: { a: { wallet: 'w_a', domain: DOMAIN, name: 'alice1', after: 'register', attempt: [] } },
+  }
+  await boot('android', { [BOOK]: JSON.stringify({ ...book, later: { [REF]: 1 } }) })
+  await sp.dropStoreWait(REF_B)
+  expect(JSON.parse((await disk())[BOOK]!)).toEqual({ ...book, bought: { [REF]: 'purchased' } })
+})

@@ -61,10 +61,15 @@ delivers anything.
   - Another wallet's credit pays for nothing here, and the store opens. A year of the host that went to
     another wallet opens no store either, and the press says `store.errorAlreadyOwned` and shows
     nothing of it. The gateway answers the next press, and refuses a host another wallet holds.
-  - A confirmation still in flight when the store opens is not waited for, since that request has no
-    timeout and the press might never end. While the store still holds that purchase, StoreKit can hand
-    it back and Google refuses the product, as below. A delivery the app hears once the sheet was asked
-    for does not close it.
+  - On Google the store does not open while a purchase of the product is being confirmed, whichever
+    host or wallet it is for, and the press says `store.errorAlreadyOwned`. The gateway consumes a
+    purchase before it answers, so Google may no longer list it while nobody here has heard. The screen
+    shows what it brought once the answer lands. Each try of a confirmation is cut after 30 seconds
+    (`CONFIRM_LIMIT_MS`) and counts as a network failure, since a request with no end would keep the
+    product refused until the app restarts.
+  - On Apple a confirmation still in flight when the store opens is not waited for. While the store
+    still holds that purchase, StoreKit can hand it back, as below.
+  - A delivery the app hears once the sheet was asked for does not close it.
 
   The purchase that comes back is noted and settled only under the reference it carries. StoreKit can
   answer a purchase with a transaction it still holds from an earlier order of the same product,
@@ -90,11 +95,35 @@ delivers anything.
   time in the press, since it can hand the same purchase back again. A purchase that comes back with
   no reference is never confirmed. It is kept as a support case of the order by the store's own id,
   unless the store listed it before its sheet opened, and then it is shown and not kept.
+- **A Play purchase the gateway has not answered about comes before a sale of its product.** The
+  gateway delivers a purchase, has Google consume it and only then answers, as Google's own guidance
+  has it, so an answer that is lost leaves nothing on Google's list to ask about. The book keeps the
+  purchase for that (`asked`), its token and product under the wallet that asked and the order's
+  reference. It is written before the request leaves, and a note that cannot be written never holds a
+  confirmation back. It is then kept for the session, and the next write of the book takes it in. On
+  Apple nothing is kept, since the store lists a purchase until the phone finishes it.
+
+  - Only an answer about the purchase takes it out. No reply, a body that is not the gateway's, a
+    failure of its own (any 5xx), a signature or a rate it refused (401, 429) and a host it refused
+    (404 `unknown domain`, 400 `not_a_domain`) leave it. An unknown order is an answer for the wallet that
+    was told so, and leaves what another wallet here asked.
+  - The sync asks again about each one Google no longer lists, under the same growing wait. One whose
+    wallet is off the device is asked about by nobody, since another wallet's signature would tie the two
+    at the gateway, and it leaves the book when that wallet is removed (`forgetWalletQuestions`).
+  - A press asks about it in place of the store's sheet when the connected wallet asked about it, for
+    the same product and for the same host or domain, or for one the book does not name. It ends with
+    what the purchase shows, by the rules of `settleEarlier` above. When the answer is that nothing was
+    paid, no wait is noted, the press says `store.errorAlreadyOwned`, and the next one reaches the
+    store.
+  - It counts as listed for a screen (`storeOrderViews`), so its wait stays until somebody answers. The
+    book is read again after Google's list, and when that read fails what the first one found stands.
+    Stop waiting takes the wait off the screen and leaves the question in the book.
+  - The support mail names the order by its reference (`storeBookEvidence`), never the purchase's token.
 - **A screen opened again shows what the order's answer showed.** See the invariant below.
 - **Only the wallet that opened an order confirms it, while that wallet is on the device.**
   `store-orders.json` keeps the wallet id, and ids are new on every add, so a removed wallet's note
-  is read as no note and the connected wallet asks. The gateway delivers to whichever wallet holds
-  the order's key.
+  is read as no note and the connected wallet asks about a purchase the store still lists. The gateway
+  delivers to whichever wallet holds the order's key.
 - **A Play OK answers the tap only when it is the flow's answer.** Google answers a purchase flow
   through the listener that also reports every other purchase of the app. An OK call with the tap's
   own purchase, the product asked for with the order's reference, answers as it always did. One with
@@ -115,16 +144,17 @@ delivers anything.
   the signature is refused as without a connection, and the order, the confirmation, the credits and
   the spend end as a lost connection does, before any request. The settle and the press also check
   the book against the connected wallet, so each stops the same way, with the book untouched, when
-  the wallet connected after the identity read is not the one checked.
+  the wallet connected after the identity read is not the one checked. The settle of a Play purchase
+  checks once more after it noted the question.
 
 ## What a purchase screen shows again
 
 **The invariant.** What a purchase screen shows after a close, a reopen or an app restart is what it
 showed when the outcome first arrived, for every outcome an order can reach. Each outcome is kept
 where the screen reads it back on opening. The book (`store-orders.json`) keeps what the store and
-the gateway answered, beside the order and what it sells, and the gateway's own lists keep what it
-delivered. When a screen finds several orders, `storeOrderViews` puts one that needs support first,
-then a wait, a refusal and a delivered year.
+the gateway answered, beside the order and what it sells, with each Play purchase the gateway has not
+answered about. The gateway's own lists keep what it delivered. When a screen finds several orders,
+`storeOrderViews` puts one that needs support first, then a wait, a refusal and a delivered year.
 
 **The rules.** Every row of the table follows from these, and a case that fits none of them is a
 missing rule, not a missing patch.
@@ -187,7 +217,8 @@ missing rule, not a missing patch.
 | `failed` as `alreadyOwned`, with the product still held for an earlier purchase | the offer or the price, with `store.errorAlreadyOwned` for that press | |
 
 - **Stop waiting leaves nothing held.** `dropStoreWait` takes the order off the wait whatever the
-  store last answered, so the next Buy asks the store. A purchase the store still lists for the
+  store last answered, so the next Buy asks the store, after the gateway when it still owes an answer
+  about a Play purchase of the product. A purchase the store still lists for the
   same order is settled rather than bought again, and kept as the order's wait again. One it holds for
   another order of the product is confirmed by that Buy in place of a sale. Apple hands it back, which
   notes it as its own order's wait again, and Google refuses the product and leaves it to the sync,
@@ -203,7 +234,9 @@ missing rule, not a missing patch.
   each of which keeps the year's outcome or ends the name's order. A refund or a revocation gives the
   money back, and Family Sharing does not reach a consumable (every product in `VoltzStore.storekit`
   is a consumable with `familyShareable` false). On Google an unconsumed purchase stays listed, and
-  buying it again answers `alreadyOwned`. On either store a paid purchase it still holds is its own
+  buying it again answers `alreadyOwned`. A consumed one leaves the list before the gateway has
+  answered, so its wait stands and its product is not sold again until the gateway answers, which the
+  book keeps track of (`asked`, above). On either store a paid purchase it still holds is its own
   order's, and its note is dropped only once the store lets it go. Whatever the note says,
   `buyInStore` asks the gateway for the order first, which answers `paid` for a purchase it saw paid
   and hands back an order whose listed purchase is settled instead of bought again.
@@ -328,6 +361,9 @@ These changes came after the base count, and are counted the same way.
   `buyInStore`, one `await` and one `.catch` in `storePurchase.ts`.
 - An earlier order's purchase handed back by the store is settled in `settleEarlier`, three `await` and
   two `.catch` in `storePurchase.ts`, and the domain screen shows its view, one `await`.
+- A try of a confirmation runs against its limit, two `await` in `storePurchase.ts`. On Google the
+  settle notes the question and its end, the sync reads the book and settles what Google no longer
+  lists, and the views read the book once more after the list, five `await` there.
 - The sheet's two free registers go through `registerFree`, which holds the one register and its
   `.catch`, so the sheet has one `await` more and one `.catch` fewer.
 - The domain screen's `askAbout` puts a payment on screen before `settle` asks the gateway about it,
@@ -347,14 +383,14 @@ The site counts in the rows below are the base count, and the rows name the outc
 |---|---|---|---|
 | Identity, `getInfo` through `currentDeps` and `deps()` | 7, 7 | answers; fails | both, held and at once, failing on the open and from the first press on |
 | The book, read | 9, 11 | a book; a file that cannot be read (cut mid write, or not a map), which `readBook` reads as empty; a torn copy with no book, which is a first write that was cut and reads as no book; a file whose fields this build cannot read, as a later build may write, which fails the views read. Every read waits in the book's queue, behind any write | every starting book; the unreadable file plays as the empty book (storeBookTorn.test.ts). The unreadable fields fail a domain Check again, whose `store.retry` shows only while its sequence is current (useMyDomainStore.test.tsx). Support reads a book that cannot be read, or one set aside, as unread (`storeBookEvidence`). A purchase press reads the book strictly before the store's sheet (`buyInStore`), and a read the platform refuses answers `orderRetry` rather than an empty book, so an order only the book noted (an Ask to Buy waiting for approval) is not bought again (storePurchase.test.ts). A torn book is already set aside by the note written just before that read, so a note only it held is still lost |
-| The book, written | (in the sites above) | lands; fails | lands. Written whole to `store-orders.json.tmp`, read back and moved in (`durableFile.ts`), so a cut leaves the book from before or after. The first write over a book that cannot be read sets it aside as `store-orders.json.unreadable` (a stamped name when that is taken), never over it nor deleted, and writes the change to an empty book; a change that changes nothing sets nothing aside. A first write cut mid copy leaves a torn copy with no book, whose last finished state is no book: it reads as none, Support reads nothing unread from it, and the next write removes it (`FirstWriteCut` in `durableFile.ts`). What a change adds to an empty book is acted on only once its write settled, landed or failed (the opener note, whose write settles before the store's sheet opens) or is kept by the store or the gateway, apart from an Ask to Buy note whose write was the first because the opener note failed to write, which the screens lose as they lose it from a book that cannot be read. Residue: an Ask to Buy still pending on Apple that only the set-aside book noted is lost, and the store's sheet can open again for that order. A failed write leaves the book as it was; a settle whose note of the gateway's answer fails still answers that answer, never a retry (`noteVerdict`), and the screens catch every one but the sheet's `dropStoreWait`, whose `store.retry` is driven by `storeNameOffer.test.tsx` |
+| The book, written | (in the sites above) | lands; fails | lands. Written whole to `store-orders.json.tmp`, read back and moved in (`durableFile.ts`), so a cut leaves the book from before or after. The first write over a book that cannot be read sets it aside as `store-orders.json.unreadable` (a stamped name when that is taken), never over it nor deleted, and writes the change to an empty book; a change that changes nothing sets nothing aside. A first write cut mid copy leaves a torn copy with no book, whose last finished state is no book: it reads as none, Support reads nothing unread from it, and the next write removes it (`FirstWriteCut` in `durableFile.ts`). What a change adds to an empty book is acted on only once its write settled, landed or failed (the opener note, whose write settles before the store's sheet opens) or is kept by the store or the gateway, apart from an Ask to Buy note whose write was the first because the opener note failed to write, which the screens lose as they lose it from a book that cannot be read. Residue: an Ask to Buy still pending on Apple, or a Play purchase not answered about, that only the set-aside book noted is lost, and the store's sheet can open again after it. A failed write leaves the book as it was; a settle whose note of the gateway's answer fails still answers that answer, never a retry (`noteVerdict`), and the screens catch every one but the sheet's `dropStoreWait`, whose `store.retry` is driven by `storeNameOffer.test.tsx` |
 | The store's open list | 7, 4 | holds the purchase; does not; never answers; fails | the first three. A list that fails reads as held in `storeOrderViews` and as empty in the sync, which `listed` and `empty` show |
 | The credits, `storeCredits` | 12, 0 | a list covering the name; a list not covering it; no list (a 500, an answer not the gateway's, the connection, a row this build cannot read); never | all four |
 | The price, `loadProducts` (and `fetchPrices` in sats) | 2, 5 | prices; a product missing; fails; never | prices, held in every order. The other three keep the purchase press off by the price check itself, which the hand-written tests drive |
 | The purchase, `buyInStore`, which holds the three rows after it | 1, 1 | as those rows; the order settled by the sync while it was out (`settledMeanwhile`); an earlier order that gives the same, delivered by the sync while it was out (`settledMeanwhile`, `settled`); an earlier order's purchase in its place (`earlier`); the screen no longer wanting it | as those rows; `settledMeanwhile` in both files' sync another group, and a sheet closed behind Buy in the name file's closing group. An earlier order delivered on the way to the store, and every answer about an earlier order's purchase, are driven by storePurchase.test.ts, and by storeNameOffer.test.tsx and useMyDomainStore.test.tsx on their screens |
 | The order route, `openStoreOrder` | inside `buyInStore` | an order held, handed back or new; an order paid; a refusal; a refusal with `retry_at`; no answer | the order handed back or new. A paid order shows the wait `paidElsewhere` shows; a refusal and no answer each set one line and open nothing, and a refusal with `retry_at` says when (hand-written tests) |
 | The store's sheet, `buy` | inside `buyInStore` | purchased; purchased under an earlier order's reference; purchased with no reference; pending; pending from an OK with the product and no reference, or with no purchase; cancelled; already owned; any other failure | pending. The others each set one line, open no order again, or settle through the sync the harness drives (hand-written tests) |
-| The confirmation, `confirmStorePurchase` | inside `buyInStore`, and 1, 1 through the sync in Check again | delivered; refused for good; support; unknown order; pending; not verified; later; retry | all eight, in Check again and in the root's sync. Retry is a 503 whose retries inside `sendSigned` answer at once |
+| The confirmation, `confirmStorePurchase` | inside `buyInStore`, and 1, 1 through the sync in Check again | delivered; refused for good; support; unknown order; pending; not verified; later; retry | all eight, in Check again and in the root's sync. Retry is a 503 whose retries inside `sendSigned` answer at once. A try that reaches its limit, and what the book keeps of a Play purchase left without an answer, are driven by storePurchase.test.ts |
 | `finish` on Apple | inside the confirmation | lands; fails | lands. A failed finish is only logged, and the next open asks the gateway again, which answers the same |
 | The root's sync, through `onStoreSettled` | 1, 1 | every verdict above; `noReference`; the waits `inFlight`, `otherWallet`, `noWallet`, `backoff` | every verdict, `inFlight` (a sync beside a Check again) and `backoff` (a second confirmation after a postponed one). `noReference` is answered before any listener hears it; the wallet is always the opener here, and storePurchase.test.ts drives the other two |
 | The spend intent | 1, 0 | recorded; too many requests; another refusal; no answer | recorded. The others each set one line (hand-written tests) |

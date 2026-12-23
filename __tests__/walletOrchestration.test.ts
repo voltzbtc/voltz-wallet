@@ -848,6 +848,42 @@ describe('removeWallet', () => {
     expect(removeWalletEntry).toHaveBeenCalledWith('w_gone')
   })
 
+  // No other wallet asks what became of the removed wallet's Play purchase, and the primary id passes to the
+  // next first wallet, which would ask it as its own. What the book says was paid stays with the proofs.
+  test("drops what the removed wallet asked of a Play purchase and keeps the rest of the store's book", async () => {
+    const BOOK = `${DOCS}/store-orders.json`
+    const asked = { key: 'token-k', productId: 'domain_year' }
+    const book = {
+      orders: { 'ref-2': 'w_gone', 'ref-k': 'w_kept' },
+      bought: { 'ref-2': 'purchased', 'ref-k': 'purchased' },
+      asked: { 'w_gone:ref-2': { key: 'token-g', productId: 'domain_year' }, 'w_kept:ref-k': asked },
+    }
+    await RNFS.writeFile(BOOK, JSON.stringify(book), 'utf8')
+
+    await removeWallet('w_gone', 'fp')
+
+    expect(JSON.parse(await RNFS.readFile(BOOK, 'utf8'))).toMatchObject({ ...book, asked: { 'w_kept:ref-k': asked } })
+    expect(Object.keys(JSON.parse(await RNFS.readFile(BOOK, 'utf8')).asked)).toEqual(['w_kept:ref-k'])
+  })
+
+  test("a store's book that cannot be written is logged, and the removal goes on", async () => {
+    const BOOK = `${DOCS}/store-orders.json`
+    await RNFS.writeFile(BOOK, JSON.stringify({ asked: { 'w_gone:ref-2': { key: 'token-g', productId: 'domain_year' } } }), 'utf8')
+    const realWrite = RNFS.writeFile.bind(RNFS)
+    jest.spyOn(RNFS, 'writeFile').mockImplementation((async (to: string, text: string, encoding?: string) => {
+      if (to.startsWith(BOOK)) {
+        throw new Error('disk full')
+      }
+      return realWrite(to, text, encoding)
+    }) as never)
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+
+    await expect(removeWallet('w_gone', 'fp')).resolves.toBeUndefined()
+
+    expect(warn).toHaveBeenCalledWith('store questions not cleared on removal: disk full')
+    expect(removeWalletEntry).toHaveBeenCalledWith('w_gone')
+  })
+
   test('leaves the purchase proofs as they were', async () => {
     for (const [path, text] of Object.entries(PROOFS)) {
       await RNFS.writeFile(path, text, 'utf8')
