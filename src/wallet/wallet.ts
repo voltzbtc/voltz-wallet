@@ -30,6 +30,7 @@ import { carryWalletMeta } from './walletMeta'
 import { clearDeletionMark, clearImportCheck, noteImportCheck } from './deletionMark'
 import { forgetPurchaseAsk } from './recover'
 import { forgetWalletLines } from './releasedLines'
+import { forgetWalletQuestions } from './storePurchase'
 import { forgetConversionNotes } from './conversionNotes'
 import { forgetAllPaymentNotes, forgetPaymentNotes, forgetUnlistedPaymentNotes } from './paymentNotes'
 import { forgetAllContactRecords, forgetContactRecords } from './contactRecords'
@@ -498,8 +499,9 @@ export async function settleActiveWallet(): Promise<boolean> {
 // own-domain choice goes as well: the primary id passes to the next first wallet, which would connect
 // on a domain it may not register on and never hold an address. The same words get the domain back
 // from the gateway only when they own it and it is not frozen; a member's place on one is chosen again.
-// Its purchase proofs are kept, since they stand for money paid. Its unconfirmed mark goes after the
-// seed: a removal that fails before that leaves the wallet here, and a wallet still here keeps its mark.
+// Its purchase proofs are kept, since they stand for money paid. What it asked of a Play purchase and
+// nobody answered goes, as no other wallet asks it. Its unconfirmed mark goes after the seed: a removal
+// that fails before that leaves the wallet here, and a wallet still here keeps its mark.
 //
 // Refused in the decoy session, whatever the wallet. The payment webhook's retire goes first
 // (retireOnRemoval), then the decoy PIN when this wallet is the decoy, or when the removal leaves fewer
@@ -547,6 +549,9 @@ export async function removeWallet(id: string, fingerprint: string): Promise<voi
   })
   await forgetWalletLines(id).catch((err: unknown) => {
     console.warn(`released lines not cleared on removal: ${(err as Error)?.message ?? String(err)}`)
+  })
+  await forgetWalletQuestions(id).catch((err: unknown) => {
+    console.warn(`store questions not cleared on removal: ${(err as Error)?.message ?? String(err)}`)
   })
   await forgetConversionNotes(id).catch((err: unknown) => {
     console.warn(`conversion notes not cleared on removal: ${(err as Error)?.message ?? String(err)}`)

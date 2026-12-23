@@ -2278,6 +2278,18 @@ describe('a Google purchase whose answer has not come', () => {
       expect(sheets()).toBe(0)
     })
 
+    // Another wallet's signature about it would tie the two at the gateway and hear nothing of the purchase.
+    test('is asked about by nobody once the wallet that asked is off the device', async () => {
+      await lost('tier')
+      spark.connected = 'w_b'
+      const left = () => context(['w_b'])
+      expect(await sp.syncStorePurchases(left())).toEqual([{ kind: 'waiting', why: 'otherWallet' }])
+      answers['/api/store/order'] = [orderOf('tier', REF_B)]
+      answers['/api/store/confirm'] = [deliveredOf('tier', REF_B)]
+      expect(await buyOf('tier', HERE, left())).toMatchObject({ kind: 'settled', reference: REF_B, result: { kind: 'delivered' } })
+      expect(sent()).toEqual([[REF_B, 'token-2']])
+    })
+
     // Apple lists a purchase until the phone finishes it, so a list without it says it is gone.
     test('is not kept on Apple, whose list alone says what is asked and what is sold', async () => {
       await boot('ios')

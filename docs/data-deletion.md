@@ -201,9 +201,10 @@ reads it any more; every connect removes it too), the payment webhook's secret a
 (`webhookSecret.ts`, moved into the removal marker first, which stays until the provider confirms,
 with the secret's forget queued), this wallet's orders, checks and unanswered Play purchases in
 `store-orders.json`, its entries in `purchases.json`, `purchase-asked.json`, `released-lines.json`,
-`domain-tier.json`, `domain-mine.json` and `domain-purchase.json`, and `lnurl-domain.json` when the domain was its own. Removing a wallet from
-the device drops its entry in `released-lines.json` too, since each line names an address or a host and
-owes nothing here, while its purchase proofs stay. Labels in
+`domain-tier.json`, `domain-mine.json` and `domain-purchase.json`, and `lnurl-domain.json` when the
+domain was its own. Removing a wallet from the device drops its entry in `released-lines.json` too,
+since each line names an address or a host and owes nothing here, and its unanswered Play purchases,
+which no other wallet asks about, while its purchase proofs stay. Labels in
 `domain-wallet-labels.json` go only when this wallet owned a domain and no other wallet on the device
 owns one, since the file does not say which owner wrote them. A failed step leaves the mark pending,
 and the next read runs the cleanup again. A step over `purchases.json`, `released-lines.json`,

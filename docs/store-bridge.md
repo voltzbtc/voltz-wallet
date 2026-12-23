@@ -106,7 +106,9 @@ delivers anything.
   - Only an answer about the purchase takes it out. No reply, a body that is not the gateway's, a
     failure of its own (any 5xx), a signature or a rate it refused (401, 429) leave it. An unknown order
     is an answer for the wallet that was told so, and leaves what another wallet here asked.
-  - The sync asks again about each one Google no longer lists, under the same growing wait.
+  - The sync asks again about each one Google no longer lists, under the same growing wait. One whose
+    wallet is off the device is asked about by nobody, since another wallet's signature would tie the two
+    at the gateway, and it leaves the book when that wallet is removed (`forgetWalletQuestions`).
   - A press asks about it in place of the store's sheet when the connected wallet asked about it, for
     the same product and for the same host or domain, or for one the book does not name. It ends with
     what the purchase shows, by the rules of `settleEarlier` above. When the answer is that nothing was
@@ -117,8 +119,8 @@ delivers anything.
 - **A screen opened again shows what the order's answer showed.** See the invariant below.
 - **Only the wallet that opened an order confirms it, while that wallet is on the device.**
   `store-orders.json` keeps the wallet id, and ids are new on every add, so a removed wallet's note
-  is read as no note and the connected wallet asks. The gateway delivers to whichever wallet holds
-  the order's key.
+  is read as no note and the connected wallet asks about a purchase the store still lists. The gateway
+  delivers to whichever wallet holds the order's key.
 - **A Play OK answers the tap only when it is the flow's answer.** Google answers a purchase flow
   through the listener that also reports every other purchase of the app. An OK call with the tap's
   own purchase, the product asked for with the order's reference, answers as it always did. One with

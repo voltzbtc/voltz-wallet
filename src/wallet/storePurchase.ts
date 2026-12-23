@@ -711,14 +711,27 @@ function dropKeyed(map: Record<string, unknown>, reference: string): void | fals
   keys.forEach(key => delete map[key])
 }
 
+// Drops what `wallet` asked and nobody answered, and answers false when it asked nothing.
+function dropAskedBy(book: Book, wallet: string): void | false {
+  const keys = Object.keys(book.asked).filter(key => key.startsWith(`${wallet}:`))
+  if (keys.length === 0) {
+    return false
+  }
+  keys.forEach(key => delete book.asked[key])
+}
+
+// A purchase that names its order. One the book keeps a question about names the wallet that asked.
+type Referenced = StorePurchase & { reference: string; askedBy?: string }
+
 // The Play purchases the gateway has not answered about, each as the store handed it back, or only
 // those `wallet` asked about.
-function unanswered(book: Book, wallet?: string): Array<StorePurchase & { reference: string }> {
-  const found = new Map<string, StorePurchase & { reference: string }>()
+function unanswered(book: Book, wallet?: string): Referenced[] {
+  const found = new Map<string, Referenced>()
   for (const [at, asked] of Object.entries(book.asked)) {
     const cut = at.lastIndexOf(':')
     const reference = at.slice(cut + 1)
-    if (wallet !== undefined && at.slice(0, cut) !== wallet) {
+    const askedBy = at.slice(0, cut)
+    if (wallet !== undefined && askedBy !== wallet) {
       continue
     }
     if (typeof asked?.key !== 'string' || typeof asked.productId !== 'string') {
@@ -733,6 +746,7 @@ function unanswered(book: Book, wallet?: string): Array<StorePurchase & { refere
       key: asked.key,
       verified: true,
       revoked: false,
+      askedBy,
     })
   }
   return [...found.values()]
@@ -842,11 +856,8 @@ export function forgetWalletOrders(walletId: string): Promise<void> {
         changed = true
       }
     }
-    for (const key of Object.keys(book.asked)) {
-      if (key.startsWith(`${walletId}:`)) {
-        delete book.asked[key]
-        changed = true
-      }
+    if (dropAskedBy(book, walletId) !== false) {
+      changed = true
     }
     for (const [key, check] of Object.entries(book.checks)) {
       if (check?.wallet === walletId) {
@@ -856,6 +867,13 @@ export function forgetWalletOrders(walletId: string): Promise<void> {
     }
     return changed ? undefined : false
   })
+}
+
+// Drops what a wallet asked and nobody answered, once it is removed from the device. No other wallet asks
+// it, and the primary id passes to the next first wallet, which would ask it as its own. The rest of the
+// book stays, since it says what was paid.
+export function forgetWalletQuestions(walletId: string): Promise<void> {
+  return updateBook(book => dropAskedBy(book, walletId))
 }
 
 export type SettleResult =
@@ -974,7 +992,7 @@ export async function settleStorePurchase(purchase: StorePurchase, ctx: StoreCon
   return run
 }
 
-async function settleAndTell(purchase: StorePurchase & { reference: string }, ctx: StoreContext, key: string): Promise<SettleResult> {
+async function settleAndTell(purchase: Referenced, ctx: StoreContext, key: string): Promise<SettleResult> {
   let result: SettleResult
   try {
     result = await settleOnce(purchase, ctx)
@@ -1001,7 +1019,7 @@ async function noteVerdict(change: (book: Book) => void | false): Promise<void> 
   })
 }
 
-async function settleOnce(purchase: StorePurchase & { reference: string }, ctx: StoreContext): Promise<SettleResult> {
+async function settleOnce(purchase: Referenced, ctx: StoreContext): Promise<SettleResult> {
   const wallet = ctx.walletId()
   if (!wallet) {
     return { kind: 'waiting', why: 'noWallet' }
@@ -1009,6 +1027,11 @@ async function settleOnce(purchase: StorePurchase & { reference: string }, ctx: 
   const { reference } = purchase
   const book = await readBook()
   const wallets = await ctx.wallets()
+  // A question whose wallet is off this device is asked by no other. Another key hears only that the
+  // gateway does not know the order, and its signature ties the two wallets there.
+  if (purchase.askedBy !== undefined && !wallets.includes(purchase.askedBy)) {
+    return { kind: 'waiting', why: 'otherWallet' }
+  }
   const opener = book.orders[reference]
   // A removed wallet never connects again, and adding its words back gives it a new id, so a note
   // naming a wallet no longer on this device says nothing about who can sign.
