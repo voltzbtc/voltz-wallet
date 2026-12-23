@@ -2075,6 +2075,28 @@ describe('a Google purchase whose answer has not come', () => {
       expect(await buyOf(kind)).toMatchObject({ kind: 'settled', reference: REF_B, result: { kind: 'delivered' } })
     })
 
+    // Nothing after the request runs on this phone, so only what was noted before it can say it was made.
+    test.each<Kind>(['tier', 'name'])('a %s the app was closed on with the request out is asked about before a sale', async kind => {
+      await boot('android')
+      googleSells()
+      let land!: () => void
+      answers['/api/store/order'] = [orderOf(kind, REF)]
+      answers['/api/store/confirm'] = [new Promise(resolve => (land = () => resolve(deliveredOf(kind, REF))))]
+      const cut = buyOf(kind)
+      await flush()
+      expect(sheets()).toBe(1)
+      expect(sent()).toEqual([[REF, 'token-1']])
+      await reopened()
+      calls = []
+      answers['/api/store/order'] = [orderOf(kind, REF_B)]
+      answers['/api/store/confirm'] = [deliveredOf(kind, REF)]
+      expect(await buyOf(kind)).toMatchObject(told(kind, REF))
+      expect(sheets()).toBe(0)
+      expect(sent()).toEqual([[REF, 'token-1']])
+      land()
+      await cut
+    })
+
     test('is asked about before the store opens when the gateway hands the same order back', async () => {
       await lost('tier')
       await sp.dropStoreWait(REF)
