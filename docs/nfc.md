@@ -70,6 +70,35 @@ pays nothing on its own. `__tests__/androidActivity.test.ts` holds the filter to
 - iOS reads a card outside the app only when it carries an `https` link the app is associated with,
   so nothing opens there.
 
+## Listening in charge mode
+
+`listenForCards(onTag)` in `wallet/nfc.ts` keeps the Android reader on, so a card touched to the phone
+is read with nothing pressed first. It is made for charge mode, and no screen calls it yet. `onTag`
+gets the first address on each tag, picked by the rule Send's read uses, or null for a tag with none,
+such as a bank card.
+
+It registers the library in reader mode, not in the foreground dispatch Send's read uses. Foreground
+dispatch pauses the activity on every tag, and the app covers its screen on a pause it did not start
+([app-lock.md](app-lock.md)), so each card would raise the cover over the code. Reader mode also keeps
+Android from opening another app for the same card.
+
+- `listenForCards` answers at once with a session of two parts. `ready` answers true once the reader
+  listens and false when it never will, and never rejects. `stop()` ends it.
+- The library turns the reader off when the activity pauses and on again when it resumes, for as long
+  as it is registered. A trip away needs nothing from the caller, and a session nobody stops outlives
+  its screen, so the screen that starts one stops it as it leaves.
+- One session at a time, and never beside a read. While a session is held `readNfcDestination` answers
+  `busy`, and a session asked for during a read or another session registers nothing and answers false.
+- Every change of the library's registration runs in one queue, a read's release included. A stop that
+  lands before, during or after the registration ends unregistered, and what comes next waits for the
+  change before it. Android takes a second to release a read.
+- A tag reported after `stop()` reaches nobody, whether or not the library has unregistered by then.
+- A registration that fails frees the reader, so the caller can ask again.
+
+It is for Android only. On iOS the same library call opens an `NFCNDEFReaderSession`, which needs the
+`NDEF` format the entitlement above leaves out, and Core NFC reads only inside a sheet the app opens.
+An iPhone reads a card with `readNfcDestination`, one press for each card.
+
 ## Trying it on a device
 
 The iOS simulator has no NFC and the Android emulator does not read a tag, so a read needs a physical
