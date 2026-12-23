@@ -609,6 +609,10 @@ function Offer({
           holdCheck({ domain: deps.domain, name: target, after: 'settled', attempt: [] })
         } else if (creditFor(list, deps.domain, target)) {
           await spend(target, deps, list)
+        } else {
+          // What settled left no credit for this name, as when it is spent already. The line answers the
+          // press, and the next Buy asks the store again.
+          say(t('store.errorAlreadyOwned'))
         }
         return
       }
