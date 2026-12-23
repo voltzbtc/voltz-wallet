@@ -130,7 +130,7 @@ export function Field({
             { minWidth: font.size.base * typeScale * INPUT_MIN_EMS },
             leadingInput(),
             ltr && styles.inputLtr,
-            atRest && styles.unseen,
+            ...(atRest ? [styles.unseen] : []),
           ]}
           // The label above is a separate text, so a screen reader on the input hears it only through
           // this. Before the spread, so a caller can still name the input another way.
