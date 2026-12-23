@@ -14,7 +14,7 @@ import { Skeleton } from '../components/Skeleton'
 import { SuccessMark } from '../components/SuccessMark'
 import { GradientButton } from '../components/GradientButton'
 import { AMOUNT_KEYPAD, AmountKeypad } from '../components/AmountKeypad'
-import { cardAnswer, ChargeCardLine } from '../components/ChargeCardLine'
+import { cardWords, ChargeCardLine } from '../components/ChargeCardLine'
 import { ConfirmSheet, type ConfirmRequest } from '../components/ConfirmSheet'
 import { drawnPng } from '../components/drawnPng'
 import { ExportCopy } from '../components/ExportCopy'
@@ -781,8 +781,8 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
   const codeDrawn =
     phase.kind === 'code' ? { invoice: phase.charge.invoice, expired: hasExpired(phase.charge, now) } : null
   const card = useChargeCard(codeNow, codeDrawn, t('merchant.cardPrompt'))
-  const said = cardAnswer(card.line, t)
-  useAnnounced(said?.words)
+  const said = cardWords(card.line, t)
+  useAnnounced(said?.words, card.line?.kind === 'tap' ? card.line.tap.id : undefined)
   const reveal = useRevealAnswer(said !== null)
   // The area was scrolled to the notice, and an offset past what is left of its content would keep the
   // amount out of view once the notice goes.
@@ -974,7 +974,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
               {expired && <GradientButton label={t('merchant.again')} onPress={() => leave('again')} />}
               {/* An iPhone reads a card only under a press. While a card holds the code the button keeps its
                   box, so Cancel stays under the same finger. */}
-              {!expired && Platform.OS === 'ios' && (
+              {!expired && card.tapReads && (
                 <GradientButton
                   label={t('merchant.cardTap')}
                   variant="secondary"

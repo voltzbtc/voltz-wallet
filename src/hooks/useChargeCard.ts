@@ -41,7 +41,9 @@ export type CardLine =
 
 export type ChargeCard = {
   line: CardLine | null
-  /** Whether to offer the iPhone's press, which reads one card. Android listens and needs none. */
+  /** Whether a press reads a card here, which takes an iPhone with a reader. Android listens and needs none. */
+  tapReads: boolean
+  /** Whether to offer that press now. */
   canTap: boolean
   tapCard: () => void
   /**
@@ -54,6 +56,13 @@ export type ChargeCard = {
 // How long the card's first answer is waited for. No request carries the invoice before it, so giving up
 // costs nothing.
 const CARD_READ_WAIT_MS = 10_000
+
+// The endings a second read of the same card repeats. After no answer the line asks for another try, which
+// is taken at once, and a refusal rests by its own record.
+const REPEATS: ReadonlySet<TapStep> = new Set(['outOfRange', 'cannotPay'])
+
+// A card writes a new query at every read, so what comes before it is what a card held still repeats.
+const cardOf = (text: string | null): string | undefined => text?.split('?')[0]
 
 // Neither of these two rejects, so however a question ends, the tap that asked it hears.
 async function firstAnswer(input: string): Promise<TapAnswer> {
@@ -91,12 +100,16 @@ export function useChargeCard(
 ): ChargeCard {
   const [tap, setTap] = useState<Tap | null>(null)
   const [reader, setReader] = useState<'listening' | 'nfcOff' | null>(null)
+  const [tapReads, setTapReads] = useState(false)
   const latest = useRef({ codeNow, prompt })
   latest.current = { codeNow, prompt }
 
   const mounted = useRef(true)
   const tapNow = useRef<Tap | null>(null)
   const tapCount = useRef(0)
+  // The card Android read last, and the last tap that ended in one of REPEATS, with when it did.
+  const lastCard = useRef<string | undefined>(undefined)
+  const ended = useRef<{ tap: Tap | null; at: number }>({ tap: null, at: 0 })
   const session = useRef<CardListening | null>(null)
   // Moved by every read of the NFC state, so an older answer never undoes what a newer one did.
   const armSeq = useRef(0)
@@ -105,6 +118,9 @@ export function useChargeCard(
   // only draws. Nothing clears it when the code changes, since a tap of a code that left the screen is
   // nobody's and its answers are dropped.
   const write = useCallback((next: Tap | null) => {
+    if (next !== null && REPEATS.has(next.step)) {
+      ended.current = { tap: next, at: Date.now() }
+    }
     tapNow.current = next
     setTap(next)
   }, [])
@@ -151,8 +167,18 @@ export function useChargeCard(
 
   const onTag = useCallback(
     (text: string | null): void => {
+      // A card still held to the phone rests on the code it ended on. Another kind of card is read at once.
+      const code = latest.current.codeNow()
+      const { tap: last, at } = ended.current
+      const held = last !== null && last === tapNow.current && code !== null && isTapOf(last, code)
+      if (held && cardOf(text) === lastCard.current && Date.now() < at + REFUSED_REST_MS) {
+        return
+      }
       const link = text === null ? null : cardLink(text)
       const made = makeTap(link, link === null ? 'cannotPay' : 'reading')
+      if (made !== null) {
+        lastCard.current = cardOf(text)
+      }
       if (made !== null && link !== null) {
         firstAnswer(link.input).then(answer => apply(made, answer))
       }
@@ -240,6 +266,9 @@ export function useChargeCard(
         : []
     if (Platform.OS === 'android') {
       arm()
+    } else {
+      // A device with no reader is offered no press, as Send hides its chip.
+      nfcState().then(state => mounted.current && setTapReads(state === 'on'))
     }
     return () => {
       mounted.current = false
@@ -268,8 +297,7 @@ export function useChargeCard(
       : expired || reader === null
         ? null
         : { kind: reader }
-  const canTap =
-    Platform.OS === 'ios' && !expired && (mine === null || OPEN_ENDINGS.has(mine.step))
+  const canTap = tapReads && !expired && (mine === null || OPEN_ENDINGS.has(mine.step))
 
-  return { line, canTap, tapCard, tryLeave }
+  return { line, tapReads, canTap, tapCard, tryLeave }
 }

@@ -482,6 +482,41 @@ describe('a card on Android', () => {
     },
   )
 
+  // The query of a card changes at every read, so the one held still does not repeat its text.
+  test.each<[string, string | null, string | null, Record<string, unknown> | null]>([
+    ['a card its limit keeps out', CARD, SECOND_CARD, { maxWithdrawable: 1_000n }],
+    ['a card with no text', null, null, null],
+    ['a tag that is no card', 'https://example.com/a?n=1', 'https://example.com/a?n=2', null],
+  ])('%s and held still rests, and a new code reads it at once', async (_name, first, again, over) => {
+    await mountWithCode()
+    await tagArrives(first)
+    if (over !== null) {
+      await firstAnswers(0, 'k-1', over)
+    }
+    const id = () => {
+      const drawn = line() as { tap?: { id: number } } | null
+      return drawn?.tap?.id
+    }
+    const [ended, asked] = [id(), parses.length]
+    await pass(2_400)
+    await tagArrives(again)
+    expect(id()).toBe(ended)
+    expect(parses).toHaveLength(asked)
+
+    await pass(100)
+    await tagArrives(again)
+    expect(id()).not.toBe(ended)
+    const last = id()
+    if (over !== null) {
+      await firstAnswers(1, 'k-2', over)
+    }
+    await act(() => screen().show('lnbc1two'))
+    expect(id()).toBeUndefined()
+    await tagArrives(again)
+    expect(id()).toBe(last! + 1)
+    expect(calls).toHaveLength(0)
+  })
+
   test('an answer that names another host is sent nothing', async () => {
     await mountWithCode()
     await tagArrives(CARD)
@@ -763,6 +798,12 @@ describe('a card on iPhone', () => {
     // iOS's AppState refuses the type, which a debug build raises as an error.
     expect(appEvents.map(e => e.type)).not.toContain('focus')
     expect(line()).toBeNull()
+  })
+
+  test.each(['unsupported', 'off'] as const)('with a reader that is %s no press is offered', async state => {
+    nfcIs(state)
+    await mountWithCode()
+    expect(screen().card).toMatchObject({ tapReads: false, canTap: false, line: null })
   })
 
   test('the press is offered only on a code that a card can pay', async () => {

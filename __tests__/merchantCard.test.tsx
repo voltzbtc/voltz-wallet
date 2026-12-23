@@ -692,6 +692,13 @@ describe('a card on iPhone', () => {
     await act(() => reads[index].resolve('Ndef'))
   }
 
+  test('an iPad, or an iPhone with no reader, offers no press', async () => {
+    jest.mocked(NfcManager.isSupported).mockResolvedValue(false)
+    await mountWithCode()
+    expect(button(t('merchant.cardTap'))).toBeUndefined()
+    expect(button(t('common.cancel'))).toBeDefined()
+  })
+
   test('a press reads one card, and the button is out of sight while a card holds the code', async () => {
     await mountWithCode()
     expect(has(t('merchant.waiting'))).toBe(true)
@@ -915,6 +922,18 @@ describe('how the line is drawn', () => {
     await serverSays(0, OK)
     await pass(3_000)
     expect(say.mock.calls.map(call => call[0])).toEqual([t('merchant.cardSending'), t('merchant.cardAccepted')])
+  })
+
+  test('a second tag that ends in the same line is said too', async () => {
+    const say = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined)
+    await mountWithCode()
+    say.mockClear()
+    await tag('https://example.com/a')
+    await pass(3_000)
+    await tag('https://example.com/b')
+    await pass(3_000)
+    const cannotPay = t('merchant.cardCannotPay')
+    expect(say.mock.calls.map(call => call[0])).toEqual([cannotPay, cannotPay])
   })
 
   test("in a right-to-left language the server's words are held apart from the sentence", async () => {

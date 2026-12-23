@@ -78,7 +78,8 @@ the kind Bolt Card describes). The code stays on screen the whole time, and eith
 
 - On Android the reader listens for as long as the mode is on, so a card is touched to the phone with
   nothing pressed, and the line under the code says so. With NFC off it says to turn it on. On an iPhone
-  Tap a card opens the system's reading sheet, one press for each card.
+  Tap a card opens the system's reading sheet, one press for each card. An iPhone or iPad with no reader
+  is offered no press, by the question Send asks before its own chip (`nfcState`).
 - The card's server is asked what it pays. When the charge fits, that server is sent the code's own
   invoice, once, to pay as any other payer would. Which hosts are asked, and what that server learns, are
   in [trust-model.md](trust-model.md).
@@ -87,6 +88,9 @@ the kind Bolt Card describes). The code stays on screen the whole time, and eith
 - Until the invoice leaves the phone, a card that was refused, did not answer or cannot pay here lets the
   next one in. Once it left, the code takes no other card, whatever the server says, because an answer of
   "failed" can come before the payment does. On an iPhone the button goes out of sight and keeps its place.
+- On Android a card that was refused, or cannot pay this charge, rests for two and a half seconds, so one
+  still held to the phone is not read over and over. The same card is told by its link before the query,
+  which changes at every read. After no answer the line asks for another try, so nothing rests.
 - A payment of a code that has left the screen shows no Paid, so while a card's server holds the code,
   Cancel, New code and Exit ask first. Going back from the exit PIN finds the code as it was, still held.
 - Cancel over a card that has only been read asks nothing, and its server's first answer is then dropped.

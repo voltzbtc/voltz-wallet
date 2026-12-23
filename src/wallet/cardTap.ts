@@ -257,7 +257,7 @@ export function letsIn(current: Tap | null, code: CodeNow | null, now: number): 
   return OPEN_ENDINGS.has(current.step) && now >= (current.restUntil ?? 0)
 }
 
-/** How long a refused card rests on Android, so one still held to the phone is not read again at once. */
+/** How long a card that cannot pay, or was refused, rests on Android, so one held there is not read again at once. */
 export const REFUSED_REST_MS = 2_500
 
 const ASKED_AT: Record<TapAnswer['kind'], TapStep> = {
