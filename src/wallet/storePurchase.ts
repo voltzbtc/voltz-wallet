@@ -803,9 +803,10 @@ export function storeOrdersOpenedBy(wallet: string): Promise<Set<string>> {
 
 /**
  * The references the book keeps for money the store may hold, for Support: an order the store was
- * paid for or asked to charge, an order whose answer needs a person or was a refusal, and the store
- * key of a purchase that came back with no reference. `unread` when the book cannot be read or one was
- * set aside, since what it held is then not known. Given `only`, just the orders that wallet opened.
+ * paid for or asked to charge, one whose Play purchase the gateway has not answered about, an order
+ * whose answer needs a person or was a refusal, and the store key of a purchase that came back with no
+ * reference. `unread` when the book cannot be read or one was set aside, since what it held is then not
+ * known. Given `only`, just the orders that wallet opened.
  */
 export function storeBookEvidence(only?: string): Promise<{ references: string[]; unread: boolean }> {
   return serial(async () => {
@@ -815,7 +816,7 @@ export function storeBookEvidence(only?: string): Promise<{ references: string[]
       return { references: [], unread: true }
     }
     const opened = (reference: string): boolean => only === undefined || book.orders[reference] === only
-    const references = Object.keys(book.bought).filter(opened)
+    const references = [...Object.keys(book.bought), ...unanswered(book).map(p => p.reference)].filter(opened)
     for (const [reference, outcome] of Object.entries(book.outcomes)) {
       if (!opened(reference)) {
         continue

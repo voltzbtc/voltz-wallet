@@ -819,6 +819,13 @@ describe('somewhere to go when nothing was found', () => {
     expect((await paymentEvidence(async () => PUBKEY)).references).toEqual(['ord-1'])
   })
 
+  // Google lists nothing the gateway consumed, and Stop waiting takes the note that it was paid, so what is
+  // left of a purchase nobody answered is the question. Its reference finds it, and its token is not said.
+  test('names a Play purchase the gateway has not answered about', async () => {
+    await RNFS.writeFile(BOOK, JSON.stringify({ asked: { 'w_a:ord-1': { key: 'token-1', productId: 'domain_year' } } }), 'utf8')
+    expect(await paymentEvidence(async () => PUBKEY)).toEqual({ pubkey: PUBKEY, references: ['ord-1'], unread: false })
+  })
+
   // A torn file beside a good proof hides neither: the good one is carried and the torn one is unread.
   test('keeps a name proof that reads beside a domain record that does not', async () => {
     await savePending({ kind: 'name', subject: 'alice', reference: 'ref-name', amountSats: 1 })
@@ -899,6 +906,17 @@ describe('somewhere to go when nothing was found', () => {
       expect((await paymentEvidence(async () => PUBKEY)).references.sort()).toEqual(
         ['ref-a', 'ref-d', 'ref-old', 'ref-a-tier', 'ref-d-tier', 'ord-a', 'ord-d', 'ord-nobody', 'ord-d-help', 'txn-d', 'ord-a-no', 'txn-3'].sort(),
       )
+    })
+
+    test('names only an unanswered Play purchase of an order it opened', async () => {
+      const token = { key: 'token-1', productId: 'domain_year' }
+      await RNFS.writeFile(
+        BOOK,
+        JSON.stringify({ orders: { 'ord-a': 'w_a', 'ord-d': 'w_d' }, asked: { 'w_a:ord-a': token, 'w_d:ord-d': token, 'w_a:ord-nobody': token } }),
+        'utf8',
+      )
+      setSession({ kind: 'decoy', wallet: 'w_d' })
+      expect(await paymentEvidence(async () => PUBKEY)).toEqual({ pubkey: PUBKEY, references: ['ord-d'], unread: false })
     })
 
     test("leaves an unkeyed domain record out, and another wallet's torn one unsaid", async () => {

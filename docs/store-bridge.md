@@ -118,6 +118,7 @@ delivers anything.
   - It counts as listed for a screen (`storeOrderViews`), so its wait stays until somebody answers. The
     book is read again after Google's list, and when that read fails what the first one found stands.
     Stop waiting takes the wait off the screen and leaves the question in the book.
+  - The support mail names the order by its reference (`storeBookEvidence`), never the purchase's token.
 - **A screen opened again shows what the order's answer showed.** See the invariant below.
 - **Only the wallet that opened an order confirms it, while that wallet is on the device.**
   `store-orders.json` keeps the wallet id, and ids are new on every add, so a removed wallet's note
