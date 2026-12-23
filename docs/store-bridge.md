@@ -804,8 +804,9 @@ shows against any gateway. The rest depends on fields of the gateway's answers:
   `xcodebuild test -workspace ios/VoltzWallet.xcworkspace -scheme VoltzWallet -destination 'platform=iOS Simulator,name=<simulator>'`
   under Xcode 27.3 or later, since on macOS 27.2 the test runner of Xcode 26.6 hangs before it
   connects. `.github/workflows/ios-check.yml` runs the same suite on GitHub's runner with Xcode 27.3, on
-  every pull request that touches native iOS code. No CI run covers iOS 26, so what is said of it below
-  holds for a local run.
+  every pull request that touches native iOS code, and says which tests failed in one run and passed in
+  another ([testing.md](testing.md)). No CI run covers iOS 26, so what is said of it below holds for a
+  local run.
   The gateway refuses the Xcode environment, so this tests the bridge and never a delivery.
 - **A listing does not prove the test session is in force.** The real store lists these products to any
   build with this bundle identifier, at its own prices, and a purchase made with no session in force
@@ -831,6 +832,10 @@ shows against any gateway. The rest depends on fields of the gateway's answers:
   run. So a case about an update first makes a purchase outside the app
   (`SKTestSession.buyProduct`), waits for the core to relay it, and only then acts. A core that relays
   nothing fails there. In the app, `openPurchases` reads what a listener missed.
+- In the first test process after a simulator boots, the session is not saved yet when the app connects
+  to StoreKit, and the first purchase can go to the App Store's sandbox, whose sign-in sheet is never
+  answered. GitHub's iOS 27.2 runtime did this. `ios-check.yml` runs one case in a process of its own
+  before the suite, so the suite's first process finds the session saved.
 - The scene test finds the one the host app's `UIApplicationSceneManifest` declares.
 - Nothing here runs a real store. The sandbox, a licence tester on Play and a device are still
   needed for the cases the documentation leaves open.

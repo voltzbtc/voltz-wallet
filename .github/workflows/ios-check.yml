@@ -176,21 +176,37 @@ jobs:
           tail -n 5 "$LOG"
           grep -qx '\*\* TEST BUILD SUCCEEDED \*\*' "$LOG"
 
+      # The first test process after a simulator boots is a small one of its own. In that process
+      # StoreKit's test session is not saved yet when the app connects, and the first purchase can open
+      # the App Store's sign-in sheet and never answer. A later process finds the session saved. Nothing
+      # is judged on the small one, whose only case runs again in the suite.
+      #
+      # While a test has failed, xcodebuild runs the suite again in a new process, up to three runs in all,
+      # because StoreKit's test environment is a service of the simulator and its answers can come late.
+      # A test that cannot pass fails every run and fails the job. A test that failed in one run and
+      # passed in another does not fail the job, and the summary and a warning name it.
+      #
       # A test that hangs fails at its allowance of one minute, and xcodebuild starts the app again for
       # the tests after it. Diagnostics stay on, since with them off (-collect-test-diagnostics never)
       # Xcode 27.3 can pass the allowance and keep waiting.
       - name: XCTest suite
-        timeout-minutes: 30
+        timeout-minutes: 40
         run: |
           set -euo pipefail
-          LOG="$RUNNER_TEMP/logs/test.log"
-          if ! xcodebuild test-without-building \
+          run_tests() {
+            xcodebuild test-without-building \
               -workspace ios/VoltzWallet.xcworkspace -scheme VoltzWallet \
               -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd" \
-              -resultBundlePath "$RUNNER_TEMP/VoltzWalletTests.xcresult" \
               -test-timeouts-enabled YES \
               -default-test-execution-time-allowance 60 -maximum-test-execution-time-allowance 60 \
-              ARCHS=arm64 ONLY_ACTIVE_ARCH=YES > "$LOG" 2>&1; then
+              "${@:2}" ARCHS=arm64 ONLY_ACTIVE_ARCH=YES > "$1" 2>&1
+          }
+          run_tests "$RUNNER_TEMP/logs/first-process.log" \
+            -only-testing:VoltzWalletTests/VoltzStoreCoreTests/testLoadsTheSixConsumablesAndLeavesAnUnknownIdOut \
+            || echo "the first process did not pass, which the suite answers for"
+          LOG="$RUNNER_TEMP/logs/test.log"
+          if ! run_tests "$LOG" -resultBundlePath "$RUNNER_TEMP/VoltzWalletTests.xcresult" \
+              -retry-tests-on-failure -test-iterations 3 -test-repetition-relaunch-enabled YES; then
             awk '/error:|\*\* TEST (EXECUTE )?FAILED \*\*|Testing failed|Test Case .* (failed|exceeded)/ && n++ < 200' "$LOG" >&2
             tail -n 40 "$LOG" >&2
             exit 1
@@ -220,6 +236,22 @@ jobs:
             ' "$RUNNER_TEMP/test-results.json" >> "$GITHUB_STEP_SUMMARY"
             OUTCOME=$(jq -r '.result' "$RUNNER_TEMP/test-results.json")
             EXECUTED=$(jq '.totalTestCount - .skippedTests' "$RUNNER_TEMP/test-results.json")
+            xcrun xcresulttool get test-results tests --path "$RESULT" --compact > "$RUNNER_TEMP/tests.json"
+            jq '[.. | objects | select(.nodeType? == "Test Case")
+              | {id: .nodeIdentifier, result, runs: [.children[]? | select(.nodeType == "Repetition")]}
+              | select(any(.runs[]; .result == "Failed"))]' "$RUNNER_TEMP/tests.json" > "$RUNNER_TEMP/retried.json"
+            if [ "$(jq length "$RUNNER_TEMP/retried.json")" -gt 0 ]; then
+              {
+                echo
+                echo "The suite ran again after a failure. Tests that failed in at least one run:"
+                echo
+                jq -r '.[] | "- `\(.id)`: \([.runs[].result] | join(", "))\(
+                  [.runs[].children[]? | select(.nodeType == "Failure Message") | .name | gsub("\\s+"; " ")] | unique
+                  | map("; " + .) | join(""))"' "$RUNNER_TEMP/retried.json"
+              } >> "$GITHUB_STEP_SUMMARY"
+              jq -r '.[] | select(.result == "Passed")
+                | "::warning::\(.id) failed in one run of the suite and passed in another"' "$RUNNER_TEMP/retried.json"
+            fi
           else
             echo "The result bundle holds no test results." >> "$GITHUB_STEP_SUMMARY"
             OUTCOME=none

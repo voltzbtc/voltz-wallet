@@ -162,7 +162,10 @@ lightning address, so it runs on a machine that has one.
 
 On a pull request that touches native iOS code, `.github/workflows/ios-check.yml` builds the app with
 Xcode 27.3 in two jobs that run at the same time. One runs the XCTest suite on an iPhone simulator. A
-test that hangs fails after a minute and the rest still run. The other
+test that hangs fails after a minute and the rest still run. While a test has failed, the suite runs
+again in a new process, up to three runs in all, since StoreKit's test environment does not answer the
+same way every time. A test that cannot pass fails every run and fails the job. One that failed in a
+run and passed in another is named in a warning and in the job summary, with each run's result. The other
 job checks that a Release build is still running 20 seconds after launch on a simulator no test
 touched, with its screenshot and the zipped app among the run's artifacts. Neither builds with Xcode
 26 nor runs on iOS 26 or older. The workflow can also be started by hand from the Actions tab.
