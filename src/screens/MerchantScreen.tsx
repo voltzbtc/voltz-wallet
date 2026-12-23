@@ -65,7 +65,14 @@ import {
 } from '../wallet/merchant'
 import { dropCharge, noteCharge, readChargeMode, setAsideCharge } from '../wallet/merchantMode'
 import { chargeReceiptFor, receiptText, receiptTitle, type Receipt } from '../wallet/receipt'
-import { canMakePdf, lockState, printReceipt, receiptPdfName, writeReceiptPdf } from '../wallet/receiptOut'
+import {
+  canMakePdf,
+  lockState,
+  printReceipt,
+  printReceiptTo,
+  receiptPdfName,
+  writeReceiptPdf,
+} from '../wallet/receiptOut'
 import { loadReceiptPrefs, NO_RECEIPT_PREFS, type ReceiptPrefs } from '../wallet/settings'
 import {
   SYNC_WAIT_MS,
@@ -92,9 +99,9 @@ const RATE_RETRY_MS = 30_000
 // Yoga takes a shortage out of every child in proportion to its size times its shrink.
 const SCROLL_SHRINK = 1e-4
 const PREVIEW_WIDTH = PAPER_WIDTH * 0.6
-// No printer can be set up outside the mode, so every print goes through the phone's print screen and
-// waits for the owner's switch and the lock as the share sheet does.
-const PRINTER: ClosedPrinter = 'none'
+// With no printer chosen before Start, every print goes through the phone's print screen and waits for the
+// owner's switch and the lock as the share sheet does.
+const printerFor = ({ printer }: ReceiptPrefs): ClosedPrinter => (printer === null ? 'none' : 'ready')
 const NO_OFFERS: CounterOffers = { print: null, send: false }
 
 type Rate = { kind: 'reading' } | { kind: 'known'; value: number } | { kind: 'none' }
@@ -460,7 +467,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
       return NO_OFFERS
     }
     setLock(state)
-    const read = counterOffers(prefsNow.current, state, PRINTER)
+    const read = counterOffers(prefsNow.current, state, printerFor(prefsNow.current))
     if (!read.send) {
       closeReceipt()
     }
@@ -615,12 +622,19 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
 
   const printPaid = (paid: PaidPhase): Promise<void> =>
     jobs.print(async live => {
+      const { printer } = prefsNow.current
+      const name = receiptPdfName(madeAtMs(paid.record))
       const png = await paper.current!.png(receiptCardView(receiptOf(paid), t), 'ink')
+      // The owner's own printer opens nothing over the app, so neither the lock nor a New charge pressed
+      // meanwhile keeps the paper back. When it fails, the print screen is no way around it.
+      if (printer !== null) {
+        return printLine(await printReceiptTo(png, name, printer.url))
+      }
       // Read after the drawing, right before the print screen, since a phone can be locked in between.
       if (!live() || (await offersNow()).print !== 'open' || !live()) {
         return null
       }
-      return printLine(await printReceipt(png, receiptPdfName(madeAtMs(paid.record))))
+      return printLine(await printReceipt(png, name))
     })
 
   const openReceipt = (paid: PaidPhase): Promise<void> =>
@@ -779,7 +793,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
   }, [failed])
 
   const { line, sharing, printing } = jobs
-  const offers = counterOffers(prefs, lock, PRINTER)
+  const offers = counterOffers(prefs, lock, printerFor(prefs))
   // At the largest text sizes a receipt's buttons and their answer scroll with the body, since a footer
   // that holds them all grows past a short window and takes its last button along.
   const answerInBody = line !== null && <ReceiptAnswer line={line} />

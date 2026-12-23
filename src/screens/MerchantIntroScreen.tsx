@@ -6,6 +6,7 @@ import { FooterAnswer, Screen } from '../components/Screen'
 import { ScreenTitle } from '../components/ScreenTitle'
 import { Card } from '../components/Card'
 import { Row } from '../components/Row'
+import { MenuRow } from '../components/MenuRow'
 import { Notice } from '../components/Notice'
 import { TabIcon, type TabIconName } from '../components/TabIcon'
 import { Txt } from '../components/Txt'
@@ -24,8 +25,14 @@ import { getActiveWalletId } from '../wallet/walletRegistry'
 import { PRIMARY_ID } from '../wallet/seed'
 import { ChargeModeHeldByExit, startChargeMode } from '../wallet/merchantMode'
 import { exitHoldOnSigner, type SendHold } from '../wallet/exitHold'
-import { counterHasReceipts } from '../wallet/receiptOut'
-import { loadReceiptPrefs, saveReceiptPrefs, SHOP_NAME_MAX, type ReceiptPrefs } from '../wallet/settings'
+import { canPickPrinter, counterHasReceipts, pickPrinter } from '../wallet/receiptOut'
+import {
+  loadReceiptPrefs,
+  saveReceiptPrefs,
+  SHOP_NAME_MAX,
+  type PickedPrinter,
+  type ReceiptPrefs,
+} from '../wallet/settings'
 
 // The platform switch's own size, so the row keeps its shape when the setting is read.
 const SWITCH_WIDTH = 51
@@ -48,6 +55,8 @@ function useReceiptSettings() {
   const [shopName, setShopName] = useState('')
   const [phoneScreens, setPhoneScreens] = useState(false)
   const [switching, setSwitching] = useState(false)
+  const [printer, setPrinter] = useState<PickedPrinter | null>(null)
+  const [savingPrinter, setSavingPrinter] = useState(false)
   const [notSaved, setNotSaved] = useState(false)
   const alive = useRef(true)
   // Whether every write so far landed, for Start to wait on. A failure is answered once, to whoever
@@ -64,6 +73,7 @@ function useReceiptSettings() {
           setStored({ ...read, walletId })
           setShopName(read.shopName ?? '')
           setPhoneScreens(read.phoneScreens)
+          setPrinter(read.printer)
         }
       })
       .catch((err: unknown) => console.warn(`receipt settings not read: ${(err as Error)?.name ?? 'unknown'}`))
@@ -108,6 +118,16 @@ function useReceiptSettings() {
   leave.current = saveName
   useEffect(() => () => leave.current(), [])
 
+  // As the switch below, a printer the file refused goes back to the one the counter would print on.
+  async function keepPrinter(next: PickedPrinter | null): Promise<void> {
+    setPrinter(next)
+    setSavingPrinter(true)
+    if (!(await save({ printer: next }))) {
+      setPrinter(printer)
+    }
+    setSavingPrinter(false)
+  }
+
   return {
     loaded: stored !== null,
     shopName,
@@ -124,6 +144,21 @@ function useReceiptSettings() {
       }
       setSwitching(false)
     },
+    printer,
+    savingPrinter,
+    // A list closed without a choice leaves the printer as it was, and so does one that answers after the
+    // screen is gone, since the mode may have started on the settings of before.
+    async choosePrinter(): Promise<void> {
+      try {
+        const picked = await pickPrinter(printer)
+        if (picked !== null && alive.current) {
+          await keepPrinter(picked)
+        }
+      } catch (err) {
+        console.warn(`printers not listed: ${(err as Error | null)?.name ?? 'unknown'}`)
+      }
+    },
+    removePrinter: (): Promise<void> => keepPrinter(null),
     notSaved,
     // Everything on the card, written. False when some of it was not, so the mode never starts on
     // settings other than the ones the owner sees.
@@ -275,6 +310,35 @@ export function MerchantIntroScreen(): React.JSX.Element {
                 {t(Platform.OS === 'ios' ? 'merchant.phoneScreensIos' : 'merchant.phoneScreensAndroid')}
               </Txt>
             </View>
+            {canPickPrinter() && (
+              <View style={styles.printer}>
+                {receipts.loaded ? (
+                  <MenuRow
+                    label={t('merchant.printer')}
+                    value={receipts.printer?.name ?? t('merchant.choosePrinter')}
+                    onPress={receipts.choosePrinter}
+                    disabled={receipts.savingPrinter}
+                    divider={receipts.printer !== null}
+                  />
+                ) : (
+                  <MenuRow
+                    label={t('merchant.printer')}
+                    right={<Skeleton width="40%" height={font.leading.base} />}
+                    divider={false}
+                  />
+                )}
+                {receipts.printer !== null && (
+                  <MenuRow
+                    danger
+                    label={t('merchant.removePrinter')}
+                    onPress={receipts.removePrinter}
+                    disabled={receipts.savingPrinter}
+                    right={null}
+                    divider={false}
+                  />
+                )}
+              </View>
+            )}
             <ErrorBox message={receipts.notSaved ? t('street.writeFailed') : null} />
           </Card>
         </>
@@ -300,6 +364,10 @@ const useStyles = makeStyles(colors => ({
   },
   phoneScreens: {
     gap: space.sm,
+  },
+  // The rows bring their own space above and below, in place of the card's.
+  printer: {
+    marginVertical: -space.lg,
   },
   footer: stackedFooter,
 }))

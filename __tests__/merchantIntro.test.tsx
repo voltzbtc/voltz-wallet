@@ -6,11 +6,12 @@ import i18n from '../src/i18n'
 import { MerchantIntroScreen } from '../src/screens/MerchantIntroScreen'
 import { ErrorBox } from '../src/components/ErrorBox'
 import { Field } from '../src/components/Field'
+import { MenuRow } from '../src/components/MenuRow'
 import { FooterAnswer } from '../src/components/Screen'
 import { Toggle } from '../src/components/Toggle'
 import { exitHoldOnSigner } from '../src/wallet/exitHold'
 import { onChargeModeChanged, readChargeMode } from '../src/wallet/merchantMode'
-import { counterHasReceipts } from '../src/wallet/receiptOut'
+import { canPickPrinter, counterHasReceipts, pickPrinter } from '../src/wallet/receiptOut'
 import * as settings from '../src/wallet/settings'
 
 // `mockFocus.again()` stands for the screen gaining focus once more.
@@ -30,6 +31,8 @@ jest.mock('../src/wallet/exitHold', () => ({ exitHoldOnSigner: jest.fn(async () 
 jest.mock('../src/wallet/receiptOut', () => ({
   ...jest.requireActual('../src/wallet/receiptOut'),
   counterHasReceipts: jest.fn(() => true),
+  canPickPrinter: jest.fn(() => false),
+  pickPrinter: jest.fn(async () => null),
 }))
 jest.mock('../src/wallet/fiatDisplay', () => ({ resolveDisplayCurrency: jest.fn(async () => 'BRL') }))
 
@@ -244,12 +247,12 @@ describe('the Receipts card', () => {
   test('keeps the switch at once, and the name when its field is left', async () => {
     await mount()
     await flip(true)
-    expect(await settings.loadReceiptPrefs('w2')).toEqual({ shopName: null, phoneScreens: true })
+    expect(await settings.loadReceiptPrefs('w2')).toEqual({ shopName: null, phoneScreens: true, printer: null })
     await type('Padaria 21')
     expect((await settings.loadReceiptPrefs('w2')).shopName).toBeNull()
     await ReactTestRenderer.act(async () => field().props.onBlur())
     await settle()
-    expect(await settings.loadReceiptPrefs('w2')).toEqual({ shopName: 'Padaria 21', phoneScreens: true })
+    expect(await settings.loadReceiptPrefs('w2')).toEqual({ shopName: 'Padaria 21', phoneScreens: true, printer: null })
     expect(await settings.loadReceiptPrefs('w1')).toEqual(settings.NO_RECEIPT_PREFS)
   })
 
@@ -319,5 +322,116 @@ describe('the Receipts card', () => {
     expect(text()).toContain(NOT_SAVED())
     await pressStart()
     expect(await readChargeMode()).toMatchObject({ kind: 'on' })
+  })
+
+  // The printer the counter prints on with no screen of the phone's, chosen here since the mode opens no list.
+  describe('Printer', () => {
+    const COUNTER = { url: 'ipps://counter.local.:631/ipp/print', name: 'Counter' }
+    const OFFICE = { url: 'ipps://office.local.:631/ipp/print', name: 'Office' }
+    const row = (key: string) => tree!.root.findAllByType(MenuRow).find(node => node.props.label === i18n.t(key))
+    const press = async (key: string) => {
+      await ReactTestRenderer.act(async () => {
+        row(key)!.props.onPress()
+      })
+      await settle()
+    }
+    const kept = async () => (await settings.loadReceiptPrefs('w2')).printer
+    const NONE = (): string => i18n.t('merchant.choosePrinter')
+
+    beforeEach(() => {
+      jest.mocked(canPickPrinter).mockReturnValue(true)
+      jest.mocked(pickPrinter).mockReset().mockResolvedValue(null)
+    })
+    afterEach(() => jest.mocked(canPickPrinter).mockReturnValue(false))
+
+    test('is not there on a phone that prints through its print screen alone', async () => {
+      jest.mocked(canPickPrinter).mockReturnValue(false)
+      await mount()
+      expect(text()).toContain(i18n.t('merchant.receipts'))
+      expect(tree!.root.findAllByType(MenuRow)).toHaveLength(0)
+    })
+
+    test('is chosen from the list, named, kept for this wallet and removed', async () => {
+      await mount()
+      expect(row('merchant.printer')!.props.value).toBe(NONE())
+      expect(row('merchant.removePrinter')).toBeUndefined()
+      expect(pickPrinter).not.toHaveBeenCalled()
+
+      jest.mocked(pickPrinter).mockResolvedValueOnce(COUNTER)
+      await press('merchant.printer')
+      expect(pickPrinter).toHaveBeenLastCalledWith(null)
+      expect(row('merchant.printer')!.props.value).toBe('Counter')
+      expect(await kept()).toEqual(COUNTER)
+      expect(await settings.loadReceiptPrefs('w1')).toEqual(settings.NO_RECEIPT_PREFS)
+
+      await press('merchant.removePrinter')
+      expect(row('merchant.printer')!.props.value).toBe(NONE())
+      expect(row('merchant.removePrinter')).toBeUndefined()
+      expect(await kept()).toBeNull()
+    })
+
+    test('opens the list on the one it holds, and a list closed without a choice, or not opened, changes nothing', async () => {
+      jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+      await settings.saveReceiptPrefs('w2', { printer: COUNTER })
+      await mount()
+      expect(row('merchant.printer')!.props.value).toBe('Counter')
+      await press('merchant.printer')
+      expect(pickPrinter).toHaveBeenLastCalledWith(COUNTER)
+      jest.mocked(pickPrinter).mockRejectedValueOnce(new Error('E_FAILED'))
+      await press('merchant.printer')
+      expect(row('merchant.printer')!.props.value).toBe('Counter')
+      expect(await kept()).toEqual(COUNTER)
+    })
+
+    test('names no printer and opens no list before the settings are read', async () => {
+      jest.spyOn(settings, 'loadReceiptPrefs').mockImplementationOnce(() => new Promise(() => undefined))
+      await mount()
+      expect(row('merchant.printer')!.props.onPress).toBeUndefined()
+      expect(text()).not.toContain(NONE())
+    })
+
+    // The counter prints on what the file holds, so the row never names another.
+    test('one the file refused, chosen or removed, goes back and says so', async () => {
+      jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+      await settings.saveReceiptPrefs('w2', { printer: COUNTER })
+      await mount()
+      const refuse = () => jest.spyOn(settings, 'saveReceiptPrefs').mockRejectedValueOnce(new Error('ENOSPC'))
+      refuse()
+      jest.mocked(pickPrinter).mockResolvedValueOnce(OFFICE)
+      await press('merchant.printer')
+      expect(row('merchant.printer')!.props).toMatchObject({ value: 'Counter', disabled: false })
+      expect(text()).toContain(NOT_SAVED())
+      refuse()
+      await press('merchant.removePrinter')
+      expect(row('merchant.printer')!.props.value).toBe('Counter')
+      expect(text()).toContain(NOT_SAVED())
+      expect(await kept()).toEqual(COUNTER)
+    })
+
+    test('takes one change at a time, and Start waits for it', async () => {
+      await settings.saveReceiptPrefs('w2', { printer: COUNTER })
+      await mount()
+      let land!: () => void
+      jest.spyOn(settings, 'saveReceiptPrefs').mockImplementationOnce(() => new Promise(resolve => (land = resolve)))
+      await press('merchant.removePrinter')
+      expect(row('merchant.printer')!.props.disabled).toBe(true)
+      await pressStart()
+      expect(await readChargeMode()).toEqual({ kind: 'off' })
+      await ReactTestRenderer.act(async () => land())
+      await settle()
+      expect(await readChargeMode()).toMatchObject({ kind: 'on' })
+    })
+
+    test('one picked after the screen is gone is not kept', async () => {
+      let answer!: (printer: typeof COUNTER) => void
+      jest.mocked(pickPrinter).mockImplementationOnce(() => new Promise(resolve => (answer = resolve)))
+      await mount()
+      await press('merchant.printer')
+      await ReactTestRenderer.act(async () => tree?.unmount())
+      tree = null
+      answer(COUNTER)
+      await settle()
+      expect(await kept()).toBeNull()
+    })
   })
 })
