@@ -1,6 +1,6 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
-import { Switch } from 'react-native'
+import { StyleSheet, Switch } from 'react-native'
 import { Toggle } from '../src/components/Toggle'
 import { palettes } from '../src/theme'
 
@@ -33,6 +33,16 @@ it('keeps the track off a card when off, on both platforms', () => {
   const props = drawn(false).props
   expect(props.trackColor.false).toBe(colors.surfaceRaised)
   expect(props.ios_backgroundColor).toBe(colors.surfaceRaised)
+})
+
+// React Native's own style for the iOS switch would hold it at the top of a row whose label takes two lines.
+it('sits at the middle of its row, over the style iOS gives it', () => {
+  let tree!: ReactTestRenderer.ReactTestRenderer
+  ReactTestRenderer.act(() => {
+    tree = ReactTestRenderer.create(<Toggle value onValueChange={() => undefined} />)
+  })
+  const host = tree.root.findAll(node => typeof node.type === 'string').at(-1)!
+  expect(StyleSheet.flatten(host.props.style).alignSelf).toBe('center')
 })
 
 it('answers a change with the new value', () => {

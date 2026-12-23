@@ -40,9 +40,9 @@ deliberately, which is roomier. That is the app's standard, and it is not mixed 
   cuts what rises above it, which on Home took the top off Hindi vowel signs, Thai tone marks and
   Vietnamese stacked accents, and the digits on the same line with them. `rules.hugLineHeight` in
   `scripts/design-metrics.mjs` holds that at zero.
-- **Control height** of a button is `minHeight: touch.min` (44), declared rather than
-  computed. The `paddingVertical: 14` alongside it is breathing room and nothing more. Padding cannot
-  guarantee the target, because a box is as tall as its **line height**, not its font size, and a sum
+- **Control height** of a button is `minHeight: touch.action` (52), and of any other target
+  `touch.min` (44), declared rather than computed. The `paddingVertical: 14` in a button is breathing
+  room and nothing more. Padding cannot guarantee the height, because a box is as tall as its **line height**, not its font size, and a sum
   such as 14 + 16 + 14 assumes the text stays 16pt and the device never scales type. A declared
   floor holds when neither assumption does.
 - **Selector height** (a segmented track, a picker row or a text field) is `touch.selector` (48),
@@ -204,7 +204,7 @@ and 2 times on Android, and every screen is checked at both.
   text does, and when a line break lands inside a word it lowers its own font size by the share of
   the word that fit, until the word fits whole, never below the default size. When the word it came
   down for leaves the screen it starts over from the full size, so a short title never keeps the size
-  a long one needed.
+  a long one needed. A label in capitals (`SectionLabel`) is read in capitals, as its lines come back.
   It shrinks by size and not by `maxFontSizeMultiplier`: React Native's text measure cache tells
   layouts apart by size and multiplier but not by that cap (`TextMeasureCache.h`), so a cap alone
   draws the smaller glyphs in the box measured for the larger ones, measured on the simulator as a
@@ -721,7 +721,7 @@ clear on every list. It takes no style: on a screen it keeps the gutter while th
 edges, and in a sheet it passes `inSheet` and leaves the space to the sheet. It stays up while a list
 loads, and a search that finds nothing says so with `EmptyState`.
 
-**One switch.** On and off is `Toggle`, on the platform `Switch`, with a white thumb (`toggleThumb`)
+**One switch.** On and off is `Toggle`, on the platform `Switch`, at the middle of its row, with a white thumb (`toggleThumb`)
 in both states and the track in the wallet's accent, or `surfaceRaised` when off. It takes the accent
 itself, so a screen passes only the value and the handler.
 

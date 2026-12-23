@@ -4,7 +4,7 @@ import ReactTestRenderer from 'react-test-renderer'
 import LinearGradient from 'react-native-linear-gradient'
 import { GradientButton } from '../src/components/GradientButton'
 import { Ring } from '../src/components/Ring'
-import { alpha, gradients, palettes, press } from '../src/theme'
+import { alpha, gradients, palettes, press, touch } from '../src/theme'
 
 // The suite reads the dark palette, which every install opens in.
 const colors = palettes.dark
@@ -118,6 +118,12 @@ test('the unseen button keeps the same box and content, so nothing moves when it
   expect(hiddenBox).toEqual(styleOf(shown))
   expect(hidden.root.findByType(Text).props.children).toBe('Pay')
   expect(hidden.root.findAllByType(LinearGradient)).toHaveLength(1)
+})
+
+// Declared, since the line's own height differs between the platforms and with an icon beside the label.
+test.each(['primary', 'secondary', 'danger'] as const)('the %s button stands at the action height, with an icon or without', variant => {
+  expect(styleOf(render({ variant })).minHeight).toBe(touch.action)
+  expect(styleOf(render({ variant, icon: <Text>+</Text> })).minHeight).toBe(touch.action)
 })
 
 test('an enabled button carries none of the concealment and no dimming', () => {

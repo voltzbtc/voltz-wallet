@@ -9,6 +9,7 @@ import { Field } from '../src/components/Field'
 import { MenuRow } from '../src/components/MenuRow'
 import { FooterAnswer } from '../src/components/Screen'
 import { Toggle } from '../src/components/Toggle'
+import { Txt } from '../src/components/Txt'
 import { exitHoldOnSigner } from '../src/wallet/exitHold'
 import { onChargeModeChanged, readChargeMode } from '../src/wallet/merchantMode'
 import { canPickPrinter, counterHasReceipts, pickPrinter } from '../src/wallet/receiptOut'
@@ -208,6 +209,14 @@ describe('the Receipts card', () => {
         : ['merchant.phoneScreensAndroid', 'merchant.phoneScreensIos']
     expect(text()).toContain(i18n.t(here!))
     expect(text()).not.toContain(i18n.t(there!))
+  })
+
+  test('its title and its switch keep their words whole at any text size', async () => {
+    await mount()
+    for (const key of ['merchant.receipts', 'merchant.phoneScreens']) {
+      const [line] = tree!.root.findAllByType(Txt).filter(node => node.props.children === i18n.t(key))
+      expect(line!.props).toMatchObject({ wholeWords: true, unspacedWraps: true })
+    }
   })
 
   test('is not there on a build that cannot hand over a receipt, and Start still starts', async () => {

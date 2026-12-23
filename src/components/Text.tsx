@@ -157,14 +157,16 @@ function WholeWordsText({
   onFit: ((multiplier: number) => void) | undefined
   fitAt: number | undefined
 }): React.JSX.Element {
-  const text = plainText(props.children)
+  const flat = StyleSheet.flatten(style) ?? {}
+  const written = plainText(props.children)
+  // The lines come back in the case they are drawn in.
+  const text = flat.textTransform === 'uppercase' ? (written?.toUpperCase() ?? null) : written
   // The multiplier the system text size gives the label, and the one it draws at. The second stops at
   // the default size, and goes under it only for a caller that allows it.
   const own =
     maxFontSizeMultiplier != null && maxFontSizeMultiplier >= 1
       ? Math.min(fontScale, maxFontSizeMultiplier)
       : fontScale
-  const flat = StyleSheet.flatten(style) ?? {}
   const size = flat.fontSize ?? DEFAULT_SIZE
   // The multiplier the label came down to, kept with the word that asked for it and the size it was
   // measured for. Words that still hold that word keep it, since it is as wide as before. Without it,

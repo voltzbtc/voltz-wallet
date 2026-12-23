@@ -292,7 +292,7 @@ export function MerchantIntroScreen(): React.JSX.Element {
             )}
             <View style={styles.phoneScreens}>
               <Row gap="md">
-                <Txt role="body" style={styles.factText}>
+                <Txt role="body" wholeWords unspacedWraps style={styles.factText}>
                   {t('merchant.phoneScreens')}
                 </Txt>
                 {receipts.loaded ? (
