@@ -2,15 +2,17 @@ import type { CodegenTypes, TurboModule } from 'react-native'
 import { TurboModuleRegistry } from 'react-native'
 
 // The codegen spec of the iOS capture bridge. iOS cannot block a screenshot or a recording, it can only
-// say that one happened, so the native side relays UIKit's two signals and src/wallet/screenCapture.ts
-// is the one reader. Android has no implementation: FLAG_SECURE blocks both on every screen inside
-// SecretScreen (privacy/SecureWindow.kt).
+// say that one happened, so the native side relays UIKit's capture and screenshot signals and
+// src/wallet/screenCapture.ts is the one reader. Android has no implementation: FLAG_SECURE blocks both
+// on every screen inside SecretScreen (privacy/SecureWindow.kt).
 
 export interface Spec extends TurboModule {
-  // UIScreen isCaptured, read on the main thread: true while the screen is recorded, mirrored or sent
-  // over AirPlay.
+  // True while any of two sources says captured, the screen's isCaptured or, from iOS 17, a window
+  // scene's sceneCaptureState, read together on the main thread. Captured means recorded, mirrored or
+  // sent over AirPlay.
   isCaptured(): Promise<boolean>
-  // UIScreen capturedDidChangeNotification, with the value after the change.
+  // The same read, sent on UIScreen capturedDidChangeNotification and, from iOS 17, on every change of a
+  // window scene's sceneCaptureState, an unchanged value included.
   readonly onCapturedChange: CodegenTypes.EventEmitter<boolean>
   // UIApplication userDidTakeScreenshotNotification, which arrives after the shot was taken.
   readonly onScreenshot: CodegenTypes.EventEmitter<void>

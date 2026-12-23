@@ -85,6 +85,25 @@ screen that draws words goes through `useScreenCapture`, which keeps them off th
 first read answers and while the screen is recorded or mirrored, and takes the confirm with them.
 A screenshot cannot be undone, only asked to be deleted. Android has no such module.
 
+Two sources can say that the screen is captured, and UIKit documents no order between them. One is the
+screen's `isCaptured`, deprecated from iOS 27.0 and the only source below iOS 17. The other, from iOS
+17, is each window scene's `traitCollection.sceneCaptureState`. Two triggers send the state to JS, and
+either can fire while the other source still holds its old value. `UIScreenCapturedDidChangeNotification`
+names the screen whose value changed, and from iOS 17 a trait change registration on every window
+scene, one that connects later included, fires when its `sceneCaptureState` changes.
+`ios/VoltzWallet/Capture/VoltzCaptureWatch.m` owns both triggers and the one read, `VoltzCaptured`,
+and the rule is **captured while any source says so**. A late "not captured" from one source never
+clears a capture another source still reports, so the words come back only when both say not captured
+at once, and with no window scene to ask the answer is captured. The promise behind `readCaptured` and
+every event carry that same read, and each return to the app reads again. The screen is read through
+the notification's object and each window scene, never `UIScreen.mainScreen`, which the iOS 26 SDK
+deprecates and which need not be the scene's screen while the phone is mirrored.
+
+`__tests__/captureWatch.test.ts` reads those rules from the source, and
+`ios/VoltzWalletTests/VoltzCaptureWatchTests.swift` drives the trait and the notification in both
+orders on a simulator. A simulator's screen never says captured, so the case of a screen that says so
+ahead of a late trait is proven only by a recording on a device.
+
 Android stops a capture with `FLAG_SECURE`, a flag of the whole window, and the app sets it only while
 a secret is up, so that any other screen can be photographed. A screen that draws or takes the words, a
 passphrase or a PIN is wrapped in `SecretScreen` (`src/components/SecretScreen.tsx`), with the secret
@@ -164,7 +183,8 @@ problem.
 
 A JS `'background'` handler runs
 only on the return when iOS suspends first, and a cover drawn from JS comes after the snapshot and
-the first frame back. So `applicationDidEnterBackground` and `MainActivity.onPause` (before super)
+the first frame back. So `sceneDidEnterBackground` (in `SceneDelegate`, since the app adopted scenes)
+and `MainActivity.onPause` (before super)
 stamp the leave on the boot clock (`CLOCK_MONOTONIC_RAW`, `elapsedRealtime`) and raise a native
 cover above every Modal, and `useRelock` decides on `'active'` through
 `specs/NativeVoltzPrivacy.ts`: under `RELOCK_AFTER_MS` it only lowers the cover; at the limit it draws
@@ -518,3 +538,26 @@ let a second charge through; a clock refusal tested before `PreparedPullStale` h
 charged; and a second `pullPayment` on one answer at the same time is held to one call in flight per wallet.
 `__tests__/sparkPull.test.ts`, `__tests__/pullDeadline.test.ts` and `__tests__/allowance.test.ts` hold it.
 See [docs/allowances.md](allowances.md).
+
+## 45. React starts once per process, the cover clears on the app notification, and the notification center's delegate is set inside didFinishLaunching
+
+With a scene manifest UIKit connects the window scene only after `didFinishLaunching` returns, and it
+can release a scene while the process stays and connect another later. So three things live in
+different places.
+
+React Native's factory and the root it makes belong to the process: `AppDelegate` holds
+`reactRoot`, and `SceneDelegate` starts React only when there is none. A scene that connects later
+takes the same root, so a second start never runs a second JS app beside the first, and a link that
+brings the scene back takes the warm way (`openURLContexts`).
+
+The cover's away flag clears on `UIApplication.didBecomeActiveNotification`, observed from
+`VoltzPrivacyCover.start()`, because React Native's `'active'` comes from that post and nothing orders
+`sceneDidBecomeActive` before it. Cleared only in the scene callback, a return could read as a new
+leave and leave the cover up. A scene that connects while a leave is pending calls `coverIfAway()`
+before it is visible, and `detach()` lets a released scene's cover go while `away` and the stamp stay.
+
+RNFB's `observe()` sets the notification center's delegate inside `didFinishLaunching`. Apple asks for
+the delegate before launch finishes, or the tap that launched the app may not reach it, and RNFB's own
+hook on `UIApplicationDidFinishLaunchingNotification` is not ordered against a scene's delivery.
+`__tests__/sceneLifecycle.test.ts` holds all three. See [docs/app-lock.md](app-lock.md) and
+[docs/push-notifications.md](push-notifications.md).

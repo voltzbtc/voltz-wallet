@@ -73,7 +73,7 @@ export const device = {
     device.heldLift = null
     device.covered = false
   },
-  // applicationDidEnterBackground, or onPause before super: the first leave of each kind since the last
+  // sceneDidEnterBackground, or onPause before super: the first leave of each kind since the last
   // take keeps its stamp, and a leave to the app's own activity raises nothing.
   leave(): void {
     // A leave drops a hide still held, as the native side drops one queued before it.

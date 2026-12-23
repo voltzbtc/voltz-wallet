@@ -12,9 +12,13 @@ cover and where the decision runs).
 The native side, `specs/NativeVoltzPrivacy.ts`, acts in the platform's own leave callback, before any
 JS runs:
 
-- **iOS**: `applicationDidEnterBackground` in `AppDelegate.swift` calls `VoltzPrivacyCover`, which
-  stamps the leave and shows a window of its own at `.alert + 1`. UIKit takes the switcher snapshot
-  once that callback returns, so the snapshot and the first frame back are the cover.
+- **iOS**: `sceneDidEnterBackground` in `SceneDelegate.swift` calls `VoltzPrivacyCover`, which stamps
+  the leave and shows a window of its own at `.alert + 1`, in the host window's scene. UIKit takes the
+  switcher snapshot once that callback returns, so the snapshot and the first frame back are the
+  cover. The away flag clears on `UIApplication.didBecomeActiveNotification`, which the cover observes
+  from `start()` in `AppDelegate`, since UIKit does not order `sceneDidBecomeActive` against the post
+  React Native's `'active'` comes from. A scene that connects while a leave is pending is covered
+  before its first frame (`coverIfAway`), and one UIKit releases lets its cover go (`detach`).
 - **Android**: `MainActivity.onPause`, before `super.onPause`, calls `PrivacyCover`, which stamps the
   leave and adds a decor-view child and a full-screen `Dialog` with `FLAG_SECURE`, shown after any open
   Dialog. A decor child alone sits under React Native Modals, which are Dialog windows of their own.

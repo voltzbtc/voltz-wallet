@@ -35,6 +35,38 @@ test('the local StoreKit configuration sells exactly the app products, all consu
   expect(config.nonRenewingSubscriptions).toEqual([])
 })
 
+// The iOS 26.5 runtime refuses the StoreKit test session to an app without get-task-allow, and a refused
+// session sends the suite's purchases to the real store. A Debug build for a simulator gets it from its
+// own entitlements file, which otherwise says what the app's says. No device build and no Release build
+// is signed with it, since it lets a debugger attach.
+describe('the simulator entitlements', () => {
+  const PBXPROJ = 'ios/VoltzWallet.xcodeproj/project.pbxproj'
+  const GRANT = /\s*<key>get-task-allow<\/key>\s*<true\/>/
+
+  test('are the app entitlements and get-task-allow, and nothing else', () => {
+    const simulator = read('ios/VoltzWallet/VoltzWalletSimulator.entitlements')
+    const app = read('ios/VoltzWallet/VoltzWallet.entitlements')
+    expect(simulator).toMatch(GRANT)
+    expect(simulator.replace(GRANT, '')).toBe(app)
+    expect(app).not.toContain('get-task-allow')
+  })
+
+  test('sign only the Debug build for a simulator', () => {
+    const configurations = [
+      ...read(PBXPROJ).matchAll(/isa = XCBuildConfiguration;([\s\S]*?)\n\t\t\tname = (\w+);/g),
+    ].map(([, settings, name]) => ({ name, lines: settings!.match(/^.*CODE_SIGN_ENTITLEMENTS.*$/gm) ?? [] }))
+    const signed = configurations.filter(c => c.lines.length > 0)
+    const app = 'CODE_SIGN_ENTITLEMENTS = VoltzWallet/VoltzWallet.entitlements;'
+    expect(signed.map(c => ({ name: c.name, lines: c.lines.map(line => line.trim()) }))).toEqual([
+      {
+        name: 'Debug',
+        lines: [app, '"CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]" = VoltzWallet/VoltzWalletSimulator.entitlements;'],
+      },
+      { name: 'Release', lines: [app] },
+    ])
+  })
+})
+
 // iOS finds the module by name at run time, through the class codegen maps it to, so a drift here
 // leaves the store unavailable on every iPhone with no build error.
 test('the iOS adapter answers the name the spec asks for, under the class codegen maps', () => {
@@ -49,14 +81,25 @@ test('the iOS adapter answers the name the spec asks for, under the class codege
 })
 
 // Apple hands the transactions left unfinished to the first Transaction.updates listener right after
-// launch, so the core starts before React Native does.
-test('the app delegate starts the store listener before React Native', () => {
-  const source = code(read('ios/VoltzWallet/AppDelegate.swift'))
-  const start = source.indexOf('VoltzStoreCore.shared.start()')
-  const react = source.indexOf('factory.startReactNative(')
-  expect(start).toBeGreaterThan(-1)
-  expect(react).toBeGreaterThan(-1)
-  expect(start).toBeLessThan(react)
+// launch, so the core starts before React Native does. React Native starts in the scene UIKit connects
+// once didFinishLaunching has returned, so the core and Firebase start inside that method, and the app
+// delegate starts no React at all.
+test('the app delegate starts the store listener and Firebase before React Native', () => {
+  const app = code(read('ios/VoltzWallet/AppDelegate.swift'))
+  const launch = app.indexOf('didFinishLaunchingWithOptions')
+  const done = app.indexOf('return true', launch)
+  const store = app.indexOf('VoltzStoreCore.shared.start()')
+  const firebase = app.indexOf('FirebaseApp.configure()')
+  expect(launch).toBeGreaterThan(-1)
+  for (const at of [store, firebase]) {
+    expect(at).toBeGreaterThan(launch)
+    expect(at).toBeLessThan(done)
+  }
+  expect(app).not.toContain('startReactNative')
+  expect(code(read('ios/VoltzWallet/SceneDelegate.swift'))).toMatch(/startReactNative\(/)
+  expect(read('ios/VoltzWallet/Info.plist')).toMatch(
+    /<key>UISceneDelegateClassName<\/key>\s*<string>\$\(PRODUCT_MODULE_NAME\)\.SceneDelegate<\/string>/,
+  )
 })
 
 // The refund sheet is Apple's own and shows on the window scene a purchase sheet would use; the core

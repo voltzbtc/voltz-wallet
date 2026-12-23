@@ -81,4 +81,4 @@ phone with NFC on, an iPhone 7 or newer on iOS.
   read shows no error.
 
 Jest covers the module, the hook and the sheet. On Android a Galaxy S23 read a text record from an
-NTAG 424 DNA card on Send. No tag has been read on an iPhone yet.
+NTAG 424 DNA card on Send, and on 16/12/2026 an iPhone read an NTAG 424 DNA card.

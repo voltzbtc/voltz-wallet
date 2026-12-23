@@ -167,8 +167,9 @@ before changing the code a trap names, and change both files together.
     keyboard only through `keyboard` on `Screen` or `Sheet`. An emulator on Android 14 or earlier
     hides the problem.
 16. **The leave is stamped and covered natively, and JS only decides.** Never draw the cover or time
-    the leave from a JS `'background'` handler. Every Modal calls `useCloseOnLock`, and a prompt or
-    picker the app starts goes through `asOwnActivity`. [app-lock](docs/app-lock.md)
+    the leave from a JS `'background'` handler; on iOS the callback is `sceneDidEnterBackground`, not
+    the app delegate's. Every Modal calls `useCloseOnLock`, and a prompt or picker the app starts goes
+    through `asOwnActivity`. [app-lock](docs/app-lock.md)
 17. **Switching wallets does not reconnect the SDK.** A flow that switches and then calls the SDK
     without navigating uses `switchWalletAndConnect`, or it signs with the previous wallet. The
     pointer moves only through `activate`, never a bare `setActiveWallet`.
@@ -263,6 +264,13 @@ before changing the code a trap names, and change both files together.
     the same prepared answer charges once, a new prepare for the same payer and token can charge twice.
     `pullInDoubt.ts` holds the whole answer on disk before `pullPayment`. Only an answer that settles
     the charge frees the pair, or Start over once the deadline has passed. [allowances](docs/allowances.md)
+45. **React starts once per process, the cover clears on the app notification, and the notification
+    center's delegate is set inside `didFinishLaunching`.** UIKit connects the scene after launch
+    returns and can release it and connect another in the same process, so `SceneDelegate` reuses
+    `AppDelegate.reactRoot` and never starts React twice. `UIApplication.didBecomeActiveNotification`
+    clears the cover's away flag, since nothing orders it against `sceneDidBecomeActive`. RNFB's
+    `observe()` runs in `didFinishLaunching` because the tap that launched the app may miss a delegate
+    set later. [app-lock](docs/app-lock.md), [push-notifications](docs/push-notifications.md)
 
 ## Tests
 

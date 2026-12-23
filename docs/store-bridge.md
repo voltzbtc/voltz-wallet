@@ -26,7 +26,8 @@ delivers anything.
   direct emission under one lock; a JS reload calls `invalidate`, which puts the native side back to
   queueing. The queue keeps the newest 100, since the store's list of open purchases is the source.
 - **The iOS listener starts in `AppDelegate`, before React Native.** Apple hands transactions left
-  unfinished to `Transaction.updates` right after launch.
+  unfinished to `Transaction.updates` right after launch. A sheet shows in the foreground window scene
+  the app's manifest declares (`activeScene()`), which UIKit connects after launch returns.
 - **The Play client starts on the first call from JS**, waits only for its first connection, and
   relies on `enableAutoServiceReconnection()` afterwards.
 
@@ -798,15 +799,44 @@ shows against any gateway. The rest depends on fields of the gateway's answers:
 - `VoltzWalletTests` runs `VoltzStoreCore` against StoreKit's local test environment with
   `ios/VoltzWallet/Store/VoltzStore.storekit`. It holds cases for purchase, finish by id, cancel,
   network failure, Ask to Buy approved and declined, interrupted purchase, refund and the queue. The
-  StoreKit ones among them skip on the iOS 26.5 runtime (below), so a green run there says nothing
-  about them. The target compiles the core's own source and has no CocoaPods integration. Run it with
-  `xcodebuild test -workspace ios/VoltzWallet.xcworkspace -scheme VoltzWallet -destination 'platform=iOS Simulator,name=<simulator>'`.
+  target compiles the core's own source and has no CocoaPods integration. Run it
+  locally with
+  `xcodebuild test -workspace ios/VoltzWallet.xcworkspace -scheme VoltzWallet -destination 'platform=iOS Simulator,name=<simulator>'`
+  under Xcode 27.3 or later, since on macOS 27.2 the test runner of Xcode 26.6 hangs before it
+  connects. `.github/workflows/ios-check.yml` runs the same suite on GitHub's runner with Xcode 27.3, on
+  every pull request that touches native iOS code, and says which tests failed in one run and passed in
+  another ([testing.md](testing.md)). No CI run covers iOS 26, so what is said of it below holds for a
+  local run.
   The gateway refuses the Xcode environment, so this tests the bridge and never a delivery.
-- On the iOS 26.5 simulator runtime StoreKit testing does not load outside an Xcode debug session
-  (FB22237318, https://developer.apple.com/forums/thread/826971). Every `SKTestSession` call logs
-  `SKInternalErrorDomain Code=3` and StoreKit lists no product, while storekitd logs that the app "is
-  not installed for development". The StoreKit cases skip on that runtime and fail on any other where
-  no product loads. The queue, the error map, the reference check and the window scene run anywhere.
+- **A listing does not prove the test session is in force.** The real store lists these products to any
+  build with this bundle identifier, at its own prices, and a purchase made with no session in force
+  opens the "Sign in to Apple Account" sheet and never answers. So every case that reaches the store
+  first checks that the session names a storefront and that the price listed is the one in
+  `VoltzStore.storekit`, and fails on anything else. No case skips over a missing session.
+- The iOS 26.5 simulator runtime refuses the session to an app without `get-task-allow` in its
+  simulator entitlements. Every `SKTestSession` call then logs `SKInternalErrorDomain Code=3` and
+  throws nothing, while storekitd logs that the app "is not installed for development" (FB22237318,
+  https://developer.apple.com/forums/thread/826971). A Debug build for a simulator is signed with
+  `VoltzWalletSimulator.entitlements`, the app's own entitlements and that key, and the session is in
+  force there. The iOS 27.3 runtime takes the session either way.
+- On the iOS 26.5 runtime the test environment lists a purchase in `Transaction.unfinished` about a
+  second after it is made and drops it about a second later, with nothing having finished it. The
+  cases that read that list after a purchase assert everything else first and skip the read on that
+  runtime alone, so a green run there says nothing about it. iOS 27.3 lists a purchase at once and
+  keeps it.
+- On the iOS 27.3 runtime, buying a product whose last purchase is still unfinished charges nothing and
+  hands the first transaction back, under the first order's reference. iOS 26.5 makes a second
+  transaction. Which of the two the App Store does is not measured.
+- **StoreKit hands an update only to a listener that is already on**, and a later one never gets it,
+  however long it waits. The core listens on a background task, which a busy machine can take seconds to
+  run. So a case about an update first makes a purchase outside the app
+  (`SKTestSession.buyProduct`), waits for the core to relay it, and only then acts. A core that relays
+  nothing fails there. In the app, `openPurchases` reads what a listener missed.
+- In the first test process after a simulator boots, the session is not saved yet when the app connects
+  to StoreKit, and the first purchase can go to the App Store's sandbox, whose sign-in sheet is never
+  answered. GitHub's iOS 27.2 runtime did this. `ios-check.yml` runs one case in a process of its own
+  before the suite, so the suite's first process finds the session saved.
+- The scene test finds the one the host app's `UIApplicationSceneManifest` declares.
 - Nothing here runs a real store. The sandbox, a licence tester on Play and a device are still
   needed for the cases the documentation leaves open.
 

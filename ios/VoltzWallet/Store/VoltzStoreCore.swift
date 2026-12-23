@@ -193,7 +193,8 @@ import UIKit
     ["status": status, "code": code ?? NSNull(), "message": message ?? NSNull()]
   }
 
-  // The app declares no UIApplicationSceneManifest, so UIKit gives it one implicit window scene.
+  // The app declares one window scene in its UIApplicationSceneManifest; the foreground one is where a
+  // sheet can show, and any connected one is the answer while none is in the foreground.
   @MainActor public static func activeScene() -> UIWindowScene? {
     let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
     return scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
