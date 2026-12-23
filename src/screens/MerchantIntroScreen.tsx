@@ -48,8 +48,8 @@ const readHold = (): Promise<SendHold> =>
 const LANDED = Promise.resolve(true)
 
 // The owner's receipt settings of the active wallet, as the file holds them and as the card draws them.
-// Null until they are read, since a switch drawn off before that would say the phone's screens are
-// closed when the file has them open.
+// Null until they are read, a read the platform refused included, since a switch drawn off before that
+// would say the phone's screens are closed when the file has them open.
 function useReceiptSettings() {
   const [stored, setStored] = useState<(ReceiptPrefs & { walletId: string }) | null>(null)
   const [shopName, setShopName] = useState('')
@@ -68,7 +68,7 @@ function useReceiptSettings() {
     getActiveWalletId()
       .then(async id => {
         const walletId = id ?? PRIMARY_ID
-        const read = await loadReceiptPrefs(walletId)
+        const read = await loadReceiptPrefs(walletId, 'rejects')
         if (alive.current) {
           setStored({ ...read, walletId })
           setShopName(read.shopName ?? '')
@@ -230,28 +230,31 @@ export function MerchantIntroScreen(): React.JSX.Element {
     { icon: 'lock', text: t('merchant.introExit') },
   ]
 
+  const held = hold === 'exit' || hold === 'unread'
+  // A setting that was not written holds Start as a start that failed does, so both answer over it.
+  const refusal = receipts.notSaved ? t('street.writeFailed') : failed ? t('merchant.startFailed') : null
+
   return (
     <Screen
       scroll
-      keyboard
+      keyboard={counterHasReceipts()}
       layout="padded"
       footer={
         <View style={styles.footer}>
-          {hold === 'exit' || hold === 'unread' ? (
+          {(held || refusal !== null) && (
             <FooterAnswer>
-              <Notice>
-                <Txt role="caption">{t(hold === 'exit' ? 'merchant.exitHeld' : 'merchant.exitUnknown')}</Txt>
-              </Notice>
+              <View style={styles.answers}>
+                <ErrorBox message={refusal} />
+                {held && (
+                  <Notice>
+                    <Txt role="caption">{t(hold === 'exit' ? 'merchant.exitHeld' : 'merchant.exitUnknown')}</Txt>
+                  </Notice>
+                )}
+              </View>
             </FooterAnswer>
-          ) : (
-            <>
-              {failed && (
-                <FooterAnswer>
-                  <ErrorBox message={t('merchant.startFailed')} />
-                </FooterAnswer>
-              )}
-              <GradientButton label={t('merchant.start')} disabled={hold !== 'none'} loading={starting} onPress={start} />
-            </>
+          )}
+          {!held && (
+            <GradientButton label={t('merchant.start')} disabled={hold !== 'none'} loading={starting} onPress={start} />
           )}
         </View>
       }>
@@ -282,6 +285,8 @@ export function MerchantIntroScreen(): React.JSX.Element {
                 placeholder={t('merchant.shopNameOptional')}
                 maxLength={SHOP_NAME_MAX}
                 autoCapitalize="words"
+                autoCorrect={false}
+                endsAtRest
                 returnKeyType="done"
               />
             ) : (
@@ -339,7 +344,6 @@ export function MerchantIntroScreen(): React.JSX.Element {
                 )}
               </View>
             )}
-            <ErrorBox message={receipts.notSaved ? t('street.writeFailed') : null} />
           </Card>
         </>
       )}
@@ -370,4 +374,7 @@ const useStyles = makeStyles(colors => ({
     marginVertical: -space.lg,
   },
   footer: stackedFooter,
+  answers: {
+    gap: space.md,
+  },
 }))

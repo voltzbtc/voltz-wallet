@@ -7,7 +7,7 @@ import { MerchantIntroScreen } from '../src/screens/MerchantIntroScreen'
 import { ErrorBox } from '../src/components/ErrorBox'
 import { Field } from '../src/components/Field'
 import { MenuRow } from '../src/components/MenuRow'
-import { FooterAnswer } from '../src/components/Screen'
+import { FooterAnswer, Screen } from '../src/components/Screen'
 import { Toggle } from '../src/components/Toggle'
 import { Txt } from '../src/components/Txt'
 import { exitHoldOnSigner } from '../src/wallet/exitHold'
@@ -219,10 +219,21 @@ describe('the Receipts card', () => {
     }
   })
 
-  test('is not there on a build that cannot hand over a receipt, and Start still starts', async () => {
+  // It is printed for the customer as typed, and it is longer than its line on most phones.
+  test('the shop’s name is never corrected, and shows both its ends at rest', async () => {
+    await settings.saveReceiptPrefs('w2', { shopName: 'Padaria e Confeitaria Vinte e Um' })
+    await mount()
+    expect(field().props).toMatchObject({ autoCorrect: false, endsAtRest: true })
+  })
+
+  test('is not there on a build that cannot hand over a receipt, and Start still starts and writes none of it', async () => {
     jest.mocked(counterHasReceipts).mockReturnValue(false)
+    const kept = { shopName: 'Padaria 21', phoneScreens: true, printer: null }
+    await settings.saveReceiptPrefs('w2', kept)
+    const saved = jest.spyOn(settings, 'saveReceiptPrefs')
     try {
       await mount()
+      expect(tree!.root.findByType(Screen).props.keyboard).toBe(false)
       expect(text()).not.toContain(i18n.t('merchant.receipts'))
       expect(tree!.root.findAllByType(Field)).toHaveLength(0)
       expect(tree!.root.findAllByType(Toggle)).toHaveLength(0)
@@ -231,6 +242,8 @@ describe('the Receipts card', () => {
       })
       await settle()
       expect(await readChargeMode()).toMatchObject({ kind: 'on' })
+      expect(saved).not.toHaveBeenCalled()
+      expect(await settings.loadReceiptPrefs('w2')).toEqual(kept)
     } finally {
       jest.mocked(counterHasReceipts).mockReturnValue(true)
     }
@@ -251,6 +264,20 @@ describe('the Receipts card', () => {
     await settle()
     expect(field().props.value).toBe('Padaria 21')
     expect(toggle().props.value).toBe(true)
+  })
+
+  test('draws no switch over a file the platform refuses to read, which may hold it on', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    await settings.saveReceiptPrefs('w2', { phoneScreens: true })
+    const readFile = RNFS.readFile
+    jest
+      .spyOn(RNFS, 'readFile')
+      .mockImplementation((path: string, ...rest: unknown[]) =>
+        path.includes('settings') ? Promise.reject(new Error('refused')) : readFile(path, ...(rest as [])),
+      )
+    await mount()
+    expect(tree!.root.findAllByType(Toggle)).toHaveLength(0)
+    expect(tree!.root.findAllByType(Field)).toHaveLength(0)
   })
 
   test('keeps the switch at once, and the name when its field is left', async () => {
@@ -311,6 +338,23 @@ describe('the Receipts card', () => {
     stop()
     expect(nameAtStart).toBe('Padaria 21')
     expect(await readChargeMode()).toMatchObject({ kind: 'on' })
+  })
+
+  // The card is out of view at the largest text sizes when Start is pressed.
+  test('a name that cannot be written holds Start and says so over it, with an exit under way too', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    await mount()
+    await type('Padaria 21')
+    jest.spyOn(settings, 'saveReceiptPrefs').mockRejectedValueOnce(new Error('ENOSPC'))
+    await pressStart()
+    expect(await readChargeMode()).toEqual({ kind: 'off' })
+    const said = () => tree!.root.findByType(FooterAnswer).findAllByType(ErrorBox).map(box => box.props.message)
+    expect(said()).toEqual([NOT_SAVED()])
+    jest.mocked(exitHoldOnSigner).mockResolvedValue('exit')
+    await ReactTestRenderer.act(async () => mockFocus.again())
+    await settle()
+    expect(said()).toEqual([NOT_SAVED()])
+    expect(text()).toContain(i18n.t('merchant.exitHeld'))
   })
 
   test('Start does not start over a flip that is not saved yet, nor over one that fails', async () => {

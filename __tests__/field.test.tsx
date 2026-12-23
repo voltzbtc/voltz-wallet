@@ -55,6 +55,35 @@ it('reports what was typed', () => {
   expect(typed).toEqual(['abc'])
 })
 
+// A TextInput cuts a value longer than its line at one end, and says nothing of the cut.
+it('draws a long value at rest with both its ends, and hands the line to the input once it is typed in', () => {
+  const NAME = 'Padaria e Confeitaria Vinte e Um'
+  const tree = field({ value: NAME, endsAtRest: true })
+  const line = () => tree.root.findAllByType(Text).find(n => n.props.children === NAME)
+  const colour = () => flat(input(tree).props.style).color
+  expect(line()!.props).toMatchObject({ numberOfLines: 1, ellipsizeMode: 'middle' })
+  expect(colour()).toBe('transparent')
+  // Nothing takes the touch or the screen reader from the input under it.
+  const over = tree.root.findAll(n => typeof n.type === 'string' && n.props.pointerEvents === 'none')
+  expect(over[0]!.props).toMatchObject({
+    accessibilityElementsHidden: true,
+    importantForAccessibility: 'no-hide-descendants',
+  })
+  ReactTestRenderer.act(() => input(tree).props.onFocus({}))
+  expect(line()).toBeUndefined()
+  expect(colour()).toBe(colors.text)
+  ReactTestRenderer.act(() => input(tree).props.onBlur({}))
+  expect(line()).toBeDefined()
+})
+
+it('leaves an empty field to its placeholder, and every other field to its input', () => {
+  for (const props of [{ value: '', endsAtRest: true }, { value: 'Padaria' }]) {
+    const tree = field(props)
+    expect(tree.root.findAllByType(Text)).toHaveLength(0)
+    expect(flat(input(tree).props.style).color).toBe(colors.text)
+  }
+})
+
 it('is as tall and as padded as a picker row, by declaring it rather than by adding padding', () => {
   // A hand-written `paddingVertical: 14` reaches a height only through the line height it pads, and
   // stops holding the moment the device scales type, so the height is declared instead.

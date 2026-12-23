@@ -33,6 +33,9 @@ type Props = {
   // A thin bar over the box's lower edge, for a read the typed value started, so nothing around the
   // field moves.
   progress?: boolean
+  // Draws the value at rest cut in the middle, so its start and its end both show. A TextInput cuts a value
+  // longer than its line at one end, with no mark, and Android keeps the end it was typed to.
+  endsAtRest?: boolean
   // Holds the box left to right in every language, for a value that reads that way whatever the
   // layout, such as a name followed by its domain suffix, which a mirrored row would put first.
   ltr?: boolean
@@ -69,6 +72,7 @@ export function Field({
   leading,
   trailing,
   progress = false,
+  endsAtRest = false,
   ltr = false,
   ref,
   style,
@@ -91,6 +95,7 @@ export function Field({
   // The size the input draws at, which a caller's cap holds under the system's.
   const cap = rest.maxFontSizeMultiplier
   const typeScale = cap ? Math.min(fontScale, cap) : fontScale
+  const atRest = endsAtRest && !focused && value !== ''
   const group = useRef<View>(null)
   const multiline = rest.multiline === true
   // The box holds three lines at the size it draws, which touch.multiline is at the default size. Left
@@ -125,6 +130,7 @@ export function Field({
             { minWidth: font.size.base * typeScale * INPUT_MIN_EMS },
             leadingInput(),
             ltr && styles.inputLtr,
+            atRest && styles.unseen,
           ]}
           // The label above is a separate text, so a screen reader on the input hears it only through
           // this. Before the spread, so a caller can still name the input another way.
@@ -152,6 +158,18 @@ export function Field({
           }}
         />
         {multiline && trailing ? <View style={styles.trailingTop}>{trailing}</View> : trailing}
+        {atRest && (
+          // The input under it takes the touch and is what a screen reader reads.
+          <View
+            pointerEvents="none"
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            style={styles.atRest}>
+            <Txt lines={1} ellipsizeMode="middle">
+              {value}
+            </Txt>
+          </View>
+        )}
         {progress && (
           <View style={styles.progress}>
             <Skeleton height={space.xs} />
@@ -205,6 +223,16 @@ const useStyles = makeStyles(colors => ({
     // Removes the extra vertical space Android reserves for a hint line, which otherwise makes the
     // same field taller there than on iOS.
     paddingVertical: 0,
+  },
+  // Its colour and not its opacity, since iOS gives no touch to a view drawn at none.
+  unseen: { color: 'transparent' },
+  atRest: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: space.lg,
+    right: space.lg,
+    justifyContent: 'center',
   },
   // Fixed rather than a minimum, because iOS caches the native contentSize of a multiline input.
   inputMultiline: {

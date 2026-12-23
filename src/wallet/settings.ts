@@ -204,9 +204,14 @@ function printerOf(value: unknown): PickedPrinter | null {
 
 // Written outside charge mode alone, and the mode only reads it. Only a stored true opens the phone's
 // screens to the counter: a read that failed, a wallet with nothing set and a damaged value keep them shut.
-// The same three are no printer.
-export async function loadReceiptPrefs(walletId: string): Promise<ReceiptPrefs> {
-  const stored = (await read()).receiptPrefs?.[walletId]
+// The same three are no printer. The screen that sets them asks for a read the platform refused to reject,
+// since a switch it drew off could be on in the file.
+export async function loadReceiptPrefs(
+  walletId: string,
+  refused: 'defaults' | 'rejects' = 'defaults',
+): Promise<ReceiptPrefs> {
+  const all = refused === 'rejects' ? await serial(readNow) : await read()
+  const stored = all.receiptPrefs?.[walletId]
   return {
     shopName: shopNameOf(stored?.shopName),
     phoneScreens: stored?.phoneScreens === true,

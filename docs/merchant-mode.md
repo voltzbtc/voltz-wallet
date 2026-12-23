@@ -22,7 +22,8 @@ until the owner turns it on, and on an iPhone the printer the counter prints on 
 row opens the system's list, names the printer chosen and lets it be removed. The list shows what is on the
 owner's network, so the mode never opens it. The switch and the printer are written at once and the name
 when its field or the screen is left. A switch or a printer the file refused goes back to what the file
-holds, and Start waits for every write and does not start on one that failed. The mode reads them at its
+holds, and Start waits for every write and does not start on one that failed, which it says over the
+button. A file the platform refuses to read leaves the settings undrawn, since the switch may be on in it. The mode reads them at its
 start and never writes them. A build with no native side for the receipt draws none of them
 (`counterHasReceipts` in `src/wallet/receiptOut.ts`), since nothing at its counter would follow them.
 
