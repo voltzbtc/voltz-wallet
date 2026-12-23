@@ -3,7 +3,18 @@ import { I18nManager } from 'react-native'
 import Svg, { G, Path, Rect } from 'react-native-svg'
 import { font, palettes, radius, rhythm, space } from '../theme'
 import { cardQrPath, qrModuleCount } from '../wallet/addressCard'
-import { fitRowValue, RECEIPT_WIDTH, textWidth } from '../wallet/receipt'
+import {
+  fitRowValue,
+  RECEIPT_WIDTH,
+  receiptFootnote,
+  receiptIdLabel,
+  receiptQrLevel,
+  receiptQrNote,
+  receiptRowLabel,
+  receiptTitle,
+  textWidth,
+  type Receipt,
+} from '../wallet/receipt'
 import { DrawnText } from './DrawnText'
 import { BOLT_D, GROUP_TRANSLATE, LETTERS_D, VB_H, VB_W } from './wordmark'
 
@@ -23,6 +34,22 @@ export type ReceiptCardView = {
   // the line that closes it.
   shop?: string | null
   footnote?: string | null
+}
+
+// A receipt in the language of `t`. Its image, its PDF and its paper are all drawn from this one view, so
+// they state the same.
+export function receiptCardView(receipt: Receipt, t: (key: string) => string): ReceiptCardView {
+  return {
+    shop: receipt.counter?.shop,
+    title: receiptTitle(receipt, t),
+    amount: receipt.amount,
+    rows: receipt.rows.map(row => ({ label: receiptRowLabel(row.key, t), value: row.value })),
+    ids: receipt.ids.map(id => ({ label: receiptIdLabel(id.key, t), value: id.value })),
+    qr: receipt.qr
+      ? { payload: receipt.qr.payload, level: receiptQrLevel(receipt.qr.kind), note: receiptQrNote(receipt.qr.kind, t) }
+      : null,
+    footnote: receiptFootnote(receipt, t),
+  }
 }
 
 // Laid out as a 360 point wide screen drawn at 3x, so its measures come from the app's tokens, and

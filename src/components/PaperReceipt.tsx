@@ -3,7 +3,7 @@ import { I18nManager } from 'react-native'
 import Svg, { G, Path, Rect } from 'react-native-svg'
 import { opensRTL } from '../i18n/direction'
 import { font, palettes, rhythm, space } from '../theme'
-import { cardQrPath, qrModuleCount } from '../wallet/addressCard'
+import { cardQrPath, exportSizeFor, qrModuleCount } from '../wallet/addressCard'
 import { fitRowValue, textWidth } from '../wallet/receipt'
 import { DrawnText } from './DrawnText'
 import { wrapWords, type ReceiptCardView } from './ReceiptCard'
@@ -15,6 +15,10 @@ export const PAPER_WIDTH = 384
 
 // The dots across each paper the drawing is made for. The layout is one, scaled to the width asked for.
 export const PAPER_DOTS = { 58: PAPER_WIDTH, 80: 576 } as const
+
+// The width in pixels of a receipt that leaves as an image, in a PDF or for the phone's print screen: twice
+// the paper's dots, so it stays sharp when it is opened large.
+export const PAPER_EXPORT_WIDTH = PAPER_WIDTH * 2
 
 const INNER = PAPER_WIDTH - space.md * 2
 const CENTRE = PAPER_WIDTH / 2
@@ -140,6 +144,11 @@ export function paperReceiptLayout(view: ReceiptCardView) {
     add('footnote', wrap(view.footnote, PARTS.footnote.size))
   }
   return { height: cursor + PAPER_GAPS.edge, markTop: PAPER_GAPS.edge, lines, qr }
+}
+
+// What toDataURL is asked for to draw `view` at PAPER_EXPORT_WIDTH, whole.
+export function paperExportSize(view: ReceiptCardView): { width: number; height: number } {
+  return exportSizeFor(PAPER_EXPORT_WIDTH, (paperReceiptLayout(view).height * PAPER_EXPORT_WIDTH) / PAPER_WIDTH)
 }
 
 // The wordmark's colour. `brand` is the orange, for an image a person looks at. `ink` is the black of

@@ -49,6 +49,11 @@ export function receiptPdfName(ms: number): string {
   return `voltz-receipt-${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}.pdf`
 }
 
+// Whether this build can make a PDF at all, so that no button offers one where it cannot.
+export function canMakePdf(): boolean {
+  return NativeVoltzReceipt !== null
+}
+
 // Writes the receipt drawn in `png`, base64, as a PDF named `name`, and answers its path for sharePdfFile
 // (addressCard.ts). It opens nothing, so at the counter the lock is read after it and right before the
 // share. Rejects when there is no PDF to share.

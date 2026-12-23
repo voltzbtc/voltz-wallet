@@ -2,7 +2,7 @@
 // registered: nothing on a build made before it.
 type Build = Pick<
   typeof import('../src/wallet/receiptOut'),
-  'lockState' | 'writeReceiptPdf' | 'canPrint' | 'printReceipt'
+  'lockState' | 'canMakePdf' | 'writeReceiptPdf' | 'canPrint' | 'printReceipt'
 > & { spec: unknown }
 function build(): Build {
   let loaded: Build | undefined
@@ -17,9 +17,10 @@ afterEach(() => {
 })
 
 test('a binary without the module loads, its lock state is unknown, and it makes no PDF and no print', async () => {
-  const { spec, lockState, writeReceiptPdf, canPrint, printReceipt } = build()
+  const { spec, lockState, canMakePdf, writeReceiptPdf, canPrint, printReceipt } = build()
   expect(spec).toBeNull()
   expect(await lockState()).toBe('unknown')
+  expect(canMakePdf()).toBe(false)
   await expect(writeReceiptPdf('png', 'receipt.pdf')).rejects.toThrow('pdf unavailable')
   expect(await canPrint()).toBe(false)
   expect(await printReceipt('png', 'receipt.pdf')).toBe('failed')

@@ -6,13 +6,22 @@ import { alpha } from '../theme'
 // preview: unseen, untouchable and out of the accessibility tree. iOS draws an Svg's viewBox onto the
 // view's own bounds whatever size toDataURL is asked for, and renders this copy from those bounds,
 // which take no account of the layer's opacity (docs/address-card.md).
-export function ExportCopy({ testID, children }: { testID: string; children: React.ReactNode }): React.JSX.Element {
+export function ExportCopy({
+  testID,
+  onLayout,
+  children,
+}: {
+  testID: string
+  onLayout?: () => void
+  children: React.ReactNode
+}): React.JSX.Element {
   return (
     <View
       style={styles.copy}
       pointerEvents="none"
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
+      onLayout={onLayout}
       testID={testID}>
       {children}
     </View>
