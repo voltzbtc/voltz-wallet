@@ -477,7 +477,8 @@ spend. They are the following, grouped by what they hold.
   `domain-purchase.json` (a domain purchase under way).
 - **Purchases.** `purchases.json` and the older `purchase-<kind>.json` (the proof of a name or domain
   bought in sats, with its reference and amount), `purchase-asked.json` (when each wallet last asked
-  what it is owed) and `store-orders.json` (orders opened with the App Store or Google Play).
+  what it is owed) and `store-orders.json` (orders opened with the App Store or Google Play, and on
+  Android, never on iOS, the token of each Play purchase the gateway has not answered about yet).
 - **Notices and deletion.** `notification-asked.json`, and `deletion.json`,
   `deletion-read.json` and `deletion-check.json` (the marks of wallets whose data was deleted at
   Voltz, and when their status was read). `push-registration.json` (the push token, a wallet's
