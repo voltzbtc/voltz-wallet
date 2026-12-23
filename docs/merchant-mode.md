@@ -16,6 +16,12 @@ A wallet whose emergency exit is alive or unreadable cannot start it, the same h
 read (`exitHold.ts`). The screen says an exit is under way only when one is; a plan it could not read
 says the wallet could not be checked, and the next focus reads it again.
 
+The same screen holds the owner's two settings for the receipt, kept per wallet in `settings.ts`: the
+shop's name printed over it, and whether the counter may open the phone's own print and share screens,
+off until the owner turns it on. The switch is written at once and the name when its field or the screen
+is left. A switch the file refused goes back to what the file holds, and Start waits for every write and
+does not start on one that failed. The mode reads both at its start and never writes them.
+
 ## What a charge is
 
 - The keypad types in the display currency, or in sats when no rate for that currency is known. The
@@ -60,6 +66,31 @@ The screen hears the SDK's success event and reads the payment again with `getPa
 charge less a minute, in pages of 100), so a charge paid while the app was closed or offline shows
 Paid when it comes back.
 
+## The receipt
+
+Paid can offer Send receipt over New charge. It draws the receipt in Paid's place, on paper white
+(`PaperReceipt`, [receipt.md](receipt.md)), with Send as photo and Back. What the receipt states comes
+from the charge that was paid and the record that paid it, both kept with Paid, so neither the code of a
+later charge nor the payment of an earlier one reaches it.
+
+The share sheet shows the owner's apps, files and contacts to whoever holds the phone, so it opens only
+while both of these hold (`counterOffers` in `src/wallet/merchant.ts`):
+
+- the owner's switch was on before Start;
+- the phone answers that it is held by nothing. Android's app pinning and lock task and iOS's Guided
+  Access all shut it, and so does a read still in flight, one that failed or did not answer in 2 seconds,
+  and a build with no native side to ask (`lockState` in `src/wallet/receiptOut.ts`).
+
+The lock is read when Paid is drawn, at each return to the app, at the press on Send receipt, and once
+more between the drawing of the photo and the share sheet. An answer that shuts the sheet closes the
+receipt back to Paid. No build has the native side yet, so on a phone every read answers `unknown` and
+Paid offers no receipt. Print and Send as PDF have no button, since no build can do either.
+
+Paid waits for none of it. The receipt is built at the press and not with Paid, and a drawing or a share
+that fails or never answers leaves a line over the buttons, with Paid, its figure and New charge as they
+were. New charge, Back and Exit drop a receipt still on its way, so its share sheet never opens over
+another screen. One press is answered at a time, and nothing starts by itself.
+
 ## Offline and expired
 
 The screen never says a code is unpaid. With the connection stale, the code shows a line saying a
@@ -94,6 +125,7 @@ removes the file before anything a later wallet could reuse.
 
 ## What it does not do
 
+- From the receipt it opens no setup screen, asks for no permission and writes no setting.
 - It never shows the balance, the history, the lightning address, the wallet's name, or the notice of
   another receive.
 - It switches no wallet and offers no picker.

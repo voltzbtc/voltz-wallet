@@ -50,6 +50,31 @@ the person's own. The app prints the links and never opens or fetches them.
   sender's Spark address on an explorer, and a txid shows the transaction's change; the person sees
   them in the preview before choosing to share.
 
+## The receipt of a charge
+
+The receipt a shop gives a customer from [charge mode](merchant-mode.md) is the same `Receipt`, built by
+`chargeReceiptFor` from the charge and the record that paid it, or null when that record is not the
+completed receive of the charge's own invoice. It is titled Payment receipt and states:
+
+- the figure Paid shows, from the same function (`chargedFigure`), and the amount in sats asked for;
+- what was received, only when it differs from what was asked;
+- the bitcoin price used, only for a charge typed in a currency, which kept the rate it was made at.
+  This is why it can state a currency and the history's receipt cannot;
+- when the payment was made, the network and the payment hash. A time or a hash the record lacks drops
+  its line;
+- the shop's name over it, when the owner set one, and at its foot that it is not a tax document.
+
+Being a receive, it follows the rule above: no invoice, no transfer id, no QR, and nothing of the wallet,
+its name and its balance included.
+
+`PaperReceipt` draws it for paper: one column 384 units wide, one for each dot of a 58 mm head, scaled
+to 576 for 80 mm, in black on white with no grey and no divider, since a thermal head has one ink. Each
+label stands over its value. A name or a value too long for the line wraps, between letters where a
+word alone is wider than the paper, and a large figure shrinks, so nothing is cut. Its spaces come from
+`space` and `rhythm` (`PAPER_GAPS`), and `__tests__/paperReceipt.test.tsx` holds them. The caller picks
+the wordmark's colour: the brand orange for an image, black for printed paper alone. The photo is drawn
+768 pixels wide and leaves by the path below, with the same text beside it.
+
 ## How it is drawn and shared
 
 `ReceiptCard` is one `Svg`, laid out as a 360 point wide screen drawn at 3x: 1080 pixels wide and as
@@ -88,5 +113,7 @@ network. See [address-card.md](address-card.md).
 - `fitRowValue` and the identifier lines estimate glyph widths (0.6 em, a full em for wide scripts);
   a real font can run wider, which the device run checks.
 - A phone scanning the QR from another phone's screen, for a long invoice.
+- The charge receipt's photo on a device, and whether a 24 dot text is legible on 58 mm paper.
+- That the amount of a charge's receive equals the sats it asked for, and that its hash is the invoice's.
 - That a Spark transfer's `Payment.id` is the same on the sender's and the receiver's record. The SDK
   sets it from the transfer's own id (`adaptors.rs`, `id: transfer.id`), which is read, not measured.
