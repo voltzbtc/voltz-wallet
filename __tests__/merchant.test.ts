@@ -1,3 +1,4 @@
+import i18n from '../src/i18n'
 import {
   CHARGE_EXPIRY_SECS,
   MAX_CHARGE_SATS,
@@ -6,6 +7,7 @@ import {
   WATCH_AFTER_EXPIRY_MS,
   chargePaidBy,
   chargeSats,
+  chargedFigure,
   chargesToWatch,
   hasExpired,
   msLeft,
@@ -156,6 +158,8 @@ const record = (over: Partial<ChargeRecord> = {}): ChargeRecord => ({
   completed: true,
   invoice: 'lnbc78520n1shown',
   amountSat: 7852,
+  paymentHash: '21'.repeat(32),
+  madeAt: NOW / 1000 + 100,
   ...over,
 })
 
@@ -177,6 +181,10 @@ describe('which receive pays a charge (I3)', () => {
     expect(chargePaidBy([shown], record({ invoice: null }))).toBeNull()
   })
 
+  test('a record with no hash or no time still pays its charge', () => {
+    expect(chargePaidBy([shown], record({ paymentHash: null, madeAt: null }))).toBe(shown)
+  })
+
   test('a send of the same invoice pays nothing', () => {
     expect(chargePaidBy([shown], record({ direction: 'send' }))).toBeNull()
   })
@@ -184,6 +192,26 @@ describe('which receive pays a charge (I3)', () => {
   test('an earlier charge still watched is the one paid when its invoice lands', () => {
     const earlier = charge('lnbc1earlier', NOW - 700_000)
     expect(chargePaidBy([earlier, shown], record({ invoice: 'lnbc1earlier' }))).toBe(earlier)
+  })
+})
+
+describe('the figure a charge was made for (I4)', () => {
+  const t = i18n.t.bind(i18n)
+  const made = (typed: string, currency: string, rate: number): Charge =>
+    newCharge('lnbc1', 7852, { typed, currency, rate }, NOW)
+
+  beforeAll(async () => {
+    await i18n.changeLanguage('en-US')
+  })
+
+  test('is the typed amount in its own currency, with that currency’s decimals', () => {
+    expect(chargedFigure(made('21.5', 'BRL', 623_456.78), t)).toBe('R$21.50')
+    expect(chargedFigure(made('2100', 'JPY', 14_210_000), t)).toBe('JPY\u00a02,100')
+    expect(chargedFigure(made('1.234', 'KWD', 28_121.021), t)).toBe('KWD\u00a01.234')
+  })
+
+  test('is the sats of a charge made in sats', () => {
+    expect(chargedFigure(charge('lnbc1'), t)).toBe('7\u00a0852\u00a0sats')
   })
 })
 

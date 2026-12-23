@@ -1,4 +1,5 @@
-import { fiatFractionSize, fiatToSats, type FiatCurrency } from './fiat'
+import { formatSats } from './amount'
+import { fiatFractionSize, fiatToSats, formatFiat, type FiatCurrency } from './fiat'
 
 /**
  * The charge mode's rules, apart from React and the SDK: the amount typed on its keypad, what it
@@ -127,6 +128,18 @@ export function newCharge(
   return { invoice, sats, fiat, createdAt: now, expiresAt: now + CHARGE_EXPIRY_SECS * 1000 }
 }
 
+type Translate = (key: string, opts?: Record<string, unknown>) => string
+
+/**
+ * The figure a charge was made for, in the unit it was typed in. Paid and the receipt both take it from
+ * here, so the paper never states another amount than the screen did.
+ */
+export function chargedFigure(charge: Charge, t: Translate): string {
+  return charge.fiat !== null
+    ? formatFiat(Number(charge.fiat.typed), charge.fiat.currency)
+    : t('merchant.sats', { amount: formatSats(charge.sats) })
+}
+
 /** Milliseconds until the charge's invoice expires, never below 0. */
 export function msLeft(charge: Charge, now: number): number {
   return Math.max(0, charge.expiresAt - now)
@@ -158,13 +171,17 @@ export function watchedSince(charges: readonly Charge[]): number | null {
 
 /**
  * What a payment record says that bears on a charge. `invoice` is the BOLT11 of a Lightning record and
- * null for every other kind, `completed` is the record's own status.
+ * null for every other kind, `completed` is the record's own status. The hash and the time are the
+ * receipt's alone: a record that lacks one still pays its charge, and the receipt leaves that line out.
  */
 export type ChargeRecord = {
   direction: 'receive' | 'send'
   completed: boolean
   invoice: string | null
   amountSat: number
+  paymentHash: string | null
+  /** Unix seconds the payment was made at. */
+  madeAt: number | null
 }
 
 /**

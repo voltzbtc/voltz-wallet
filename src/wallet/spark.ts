@@ -3200,14 +3200,18 @@ export async function sparkCreateCharge(amountSat: number): Promise<string> {
 }
 
 // What a record says that bears on a charge (merchant.ts decides which charge it pays). Only a
-// Lightning record names an invoice.
+// Lightning record names an invoice. Paid waits on this, so a hash or a time the record lacks reads as
+// null and never throws, whatever the binding's types promise. The preimage and the record's own id
+// stay behind: the receipt built from this never states them.
 export function chargeRecordOf(p: Payment): ChargeRecord {
-  const details = p.details
+  const lightning = p.details?.tag === 'Lightning' ? p.details.inner : null
   return {
     direction: p.paymentType === PaymentType.Receive ? 'receive' : 'send',
     completed: p.status === PaymentStatus.Completed,
-    invoice: details?.tag === 'Lightning' ? details.inner.invoice : null,
+    invoice: lightning?.invoice ?? null,
     amountSat: Number(p.amount),
+    paymentHash: lightning?.htlcDetails?.paymentHash || null,
+    madeAt: p.timestamp > 0n ? Number(p.timestamp) : null,
   }
 }
 
