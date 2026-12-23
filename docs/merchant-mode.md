@@ -121,8 +121,9 @@ while both of these hold (`counterOffers` in `src/wallet/merchant.ts`):
 
 The lock is read when Paid is drawn, at each return to the app, at the press on Send receipt, and once
 more between the drawing of the photo and the share sheet. An answer that shuts the sheet closes the
-receipt back to Paid. No build has the native side yet, so on a phone every read answers `unknown` and
-Paid offers no receipt. Print and Send as PDF have no button, since no build can do either.
+receipt back to Paid. Android answers `ActivityManager.getLockTaskModeState()`. An iPhone build has no
+native side yet, so every read there answers `unknown` and Paid offers no receipt. Print and Send as PDF
+have no button.
 
 Paid waits for none of it. The receipt is built at the press and not with Paid, and a drawing or a share
 that fails or never answers leaves a line over the buttons, with Paid, its figure and New charge as they
