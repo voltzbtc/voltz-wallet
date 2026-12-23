@@ -1,6 +1,6 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
-import { Platform, Text } from 'react-native'
+import { Platform, Text, TextInput } from 'react-native'
 import RNFS from 'react-native-fs'
 import i18n from '../src/i18n'
 import { MerchantIntroScreen } from '../src/screens/MerchantIntroScreen'
@@ -181,7 +181,9 @@ test('a start refused on an unread plan says it could not check, not that an exi
 // The one place the owner says what a receipt at the counter may do, before the phone is handed over.
 describe('the Receipts card', () => {
   const NOT_SAVED = (): string => i18n.t('street.writeFailed')
+  const NAME = 'Padaria e Confeitaria Vinte e Um'
   const field = () => tree!.root.findByType(Field)
+  const input = () => field().findByType(TextInput)
   const toggle = () => tree!.root.findByType(Toggle)
   const type = (name: string) => ReactTestRenderer.act(async () => field().props.onChangeText(name))
   const flip = async (on: boolean) => {
@@ -220,10 +222,48 @@ describe('the Receipts card', () => {
   })
 
   // It is printed for the customer as typed, and it is longer than its line on most phones.
-  test('the shop’s name is never corrected, and shows both its ends at rest', async () => {
-    await settings.saveReceiptPrefs('w2', { shopName: 'Padaria e Confeitaria Vinte e Um' })
+  test('the shop’s name is never corrected, and is drawn by its field alone', async () => {
+    await settings.saveReceiptPrefs('w2', { shopName: NAME })
     await mount()
-    expect(field().props).toMatchObject({ autoCorrect: false, endsAtRest: true })
+    expect(input().props).toMatchObject({ value: NAME, autoCorrect: false })
+    expect(text()).not.toContain(NAME)
+  })
+
+  // Android scrolls the line to the caret, and leaves both where the name was typed to.
+  describe('a name longer than its line', () => {
+    const START = { start: 0, end: 0 }
+    const fires = (event: 'onFocus' | 'onSelectionChange' | 'onBlur') =>
+      ReactTestRenderer.act(async () => input().props[event]({ nativeEvent: { selection: { start: 7, end: 7 } } }))
+
+    beforeEach(() => settings.saveReceiptPrefs('w2', { shopName: NAME }))
+
+    test('shows its start on Android at rest, and leaves the caret to the touch while in use', async () => {
+      jest.replaceProperty(Platform, 'OS', 'android')
+      await mount()
+      expect(input().props.selection).toEqual(START)
+      await fires('onFocus')
+      expect(input().props.selection).toBeUndefined()
+      await fires('onSelectionChange')
+      expect(input().props.selection).toBeUndefined()
+      await fires('onBlur')
+      expect(input().props.selection).toEqual(START)
+    })
+
+    test('lets go of the caret at the touch’s own report of it, which Android sends before the focus', async () => {
+      jest.replaceProperty(Platform, 'OS', 'android')
+      await mount()
+      await fires('onSelectionChange')
+      expect(input().props.selection).toBeUndefined()
+    })
+
+    test('is left to iOS, which shows its start by itself', async () => {
+      jest.replaceProperty(Platform, 'OS', 'ios')
+      await mount()
+      expect(input().props.selection).toBeUndefined()
+      await fires('onFocus')
+      await fires('onBlur')
+      expect(input().props.selection).toBeUndefined()
+    })
   })
 
   test('is not there on a build that cannot hand over a receipt, and Start still starts and writes none of it', async () => {

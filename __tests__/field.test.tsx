@@ -55,62 +55,17 @@ it('reports what was typed', () => {
   expect(typed).toEqual(['abc'])
 })
 
-// A TextInput cuts a value longer than its line at one end, and says nothing of the cut.
-it('draws a long value at rest with both its ends, and hands the line to the input once it is typed in', () => {
-  const NAME = 'Padaria e Confeitaria Vinte e Um'
-  const tree = field({ value: NAME, endsAtRest: true })
-  const line = () => tree.root.findAllByType(Text).find(n => n.props.children === NAME)
-  const colour = () => flat(input(tree).props.style).color
-  expect(line()!.props).toMatchObject({ numberOfLines: 1, ellipsizeMode: 'middle' })
-  expect(colour()).toBe('transparent')
-  // Nothing takes the touch or the screen reader from the input under it.
-  const over = tree.root.findAll(n => typeof n.type === 'string' && n.props.pointerEvents === 'none')
-  expect(over[0]!.props).toMatchObject({
-    accessibilityElementsHidden: true,
-    importantForAccessibility: 'no-hide-descendants',
-  })
-  ReactTestRenderer.act(() => input(tree).props.onFocus({}))
-  expect(line()).toBeUndefined()
-  expect(colour()).toBe(colors.text)
-  ReactTestRenderer.act(() => input(tree).props.onBlur({}))
-  expect(line()).toBeDefined()
-})
-
-// The box is as tall as the input's own line or the floor of a row, whichever is taller, and a line over the
-// input taller than that is cut at its lower edge. Yoga runs on a device alone, so its bound is worked out.
-it('draws a value at rest on the input’s own size and line, at every text size and under a caller’s cap', () => {
-  const NAME = 'Padaria Joaquim'
-  const start = Dimensions.get('window')
-  const lineOf = (node: ReactTestRenderer.ReactTestInstance, fontScale: number): { size: number; height: number } => {
-    const { fontSize, lineHeight } = flat(node.props.style) as { fontSize: number; lineHeight?: number }
-    const scale = Math.min(fontScale, (node.props.maxFontSizeMultiplier as number | undefined) ?? fontScale)
-    return { size: fontSize * scale, height: (lineHeight ?? fontSize * font.naturalLine) * scale }
-  }
-  // iOS from the default size to the largest one, and Android at 200%.
-  for (const fontScale of [1, 1.353, 1.786, 2, 2.143, 2.643, 3.143, 3.571]) {
-    ReactTestRenderer.act(() => Dimensions.set({ window: { ...start, fontScale }, screen: { ...start, fontScale } }))
-    for (const maxFontSizeMultiplier of [undefined, 1.4]) {
-      const tree = render(
-        <FontScaleProvider>
-          <Field value={NAME} onChangeText={() => undefined} endsAtRest maxFontSizeMultiplier={maxFontSizeMultiplier} />
-        </FontScaleProvider>,
-      )
-      const typed = lineOf(input(tree), fontScale)
-      const shown = lineOf(tree.root.findAllByType(Text).find(n => n.props.children === NAME)!, fontScale)
-      expect([fontScale, shown]).toEqual([fontScale, typed])
-      expect(shown.height).toBeLessThanOrEqual(Math.max(touch.selector, typed.height))
-      ReactTestRenderer.act(() => tree.unmount())
-    }
-  }
-  ReactTestRenderer.act(() => Dimensions.set({ window: start, screen: start }))
-})
-
-it('leaves an empty field to its placeholder, and every other field to its input', () => {
-  for (const props of [{ value: '', endsAtRest: true }, { value: 'Padaria' }]) {
-    const tree = field(props)
+it('draws its value once, in the input and in its own colour, at rest and in use', () => {
+  const tree = field({ value: 'Padaria e Confeitaria Vinte e Um' })
+  const once = () => {
     expect(tree.root.findAllByType(Text)).toHaveLength(0)
     expect(flat(input(tree).props.style).color).toBe(colors.text)
   }
+  once()
+  ReactTestRenderer.act(() => input(tree).props.onFocus({}))
+  once()
+  ReactTestRenderer.act(() => input(tree).props.onBlur({}))
+  once()
 })
 
 it('is as tall and as padded as a picker row, by declaring it rather than by adding padding', () => {

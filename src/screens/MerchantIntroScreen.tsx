@@ -47,6 +47,8 @@ const readHold = (): Promise<SendHold> =>
 
 const LANDED = Promise.resolve(true)
 
+const AT_START = { start: 0, end: 0 }
+
 // The owner's receipt settings of the active wallet, as the file holds them and as the card draws them.
 // Null until they are read, a read the platform refused included, since a switch drawn off before that
 // would say the phone's screens are closed when the file has them open.
@@ -182,6 +184,7 @@ export function MerchantIntroScreen(): React.JSX.Element {
   const [starting, setStarting] = useState(false)
   const [failed, setFailed] = useState(false)
   const receipts = useReceiptSettings()
+  const [nameAtRest, setNameAtRest] = useState(true)
 
   useEffect(() => {
     let live = true
@@ -281,12 +284,20 @@ export function MerchantIntroScreen(): React.JSX.Element {
                 label={t('merchant.shopName')}
                 value={receipts.shopName}
                 onChangeText={receipts.setShopName}
-                onBlur={receipts.saveName}
+                // Android scrolls a name longer than its line to the caret, which stays where typing left it,
+                // and iOS goes back to the start by itself. So the caret is held at the start at rest. A touch
+                // reports where it put the caret before the focus, and a hold still on by then moves it back.
+                selection={Platform.OS === 'android' && nameAtRest ? AT_START : undefined}
+                onSelectionChange={() => setNameAtRest(false)}
+                onFocus={() => setNameAtRest(false)}
+                onBlur={() => {
+                  setNameAtRest(true)
+                  receipts.saveName()
+                }}
                 placeholder={t('merchant.shopNameOptional')}
                 maxLength={SHOP_NAME_MAX}
                 autoCapitalize="words"
                 autoCorrect={false}
-                endsAtRest
                 returnKeyType="done"
               />
             ) : (
