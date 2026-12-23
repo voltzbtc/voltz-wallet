@@ -128,15 +128,23 @@ async function overPrintScreen(start: () => Promise<string>): Promise<string> {
 }
 
 // Opens the phone's print screen on the receipt drawn in `png`, base64, and answers what became of it. It
-// shows the owner's printers and files, so at the counter the lock is read right before the call. Rejects
-// only when the receipt's own file could not be written, with nothing opened. A screen that did not open
-// is `failed`, and a word this build does not know is `unsent`, since it proves no printer.
-export async function printReceipt(png: string, name: string): Promise<PrintAnswer> {
+// shows the owner's printers and files, so `mayOpen` is asked with the file written, right before the call,
+// and a no is `unsent` with nothing opened. Rejects only when the receipt's own file could not be written,
+// or `mayOpen` rejects. A screen that did not open is `failed`, and a word this build does not know is
+// `unsent`, since it proves no printer.
+export async function printReceipt(
+  png: string,
+  name: string,
+  mayOpen: () => boolean | Promise<boolean> = () => true,
+): Promise<PrintAnswer> {
   if (!NativeVoltzReceipt) {
     return 'failed'
   }
   const native = NativeVoltzReceipt
   return withPrintImage(png, async file => {
+    if (!(await mayOpen())) {
+      return 'unsent'
+    }
     try {
       const word = await overPrintScreen(() => native.print(file, name, RECEIPT_WIDTH_MM))
       return PRINT_ANSWERS.find(answer => answer === word) ?? 'unsent'

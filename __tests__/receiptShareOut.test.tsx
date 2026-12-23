@@ -300,6 +300,29 @@ test.each([
   expect(shareSheet.shared()).toEqual([])
 })
 
+test.each<[string, () => Promise<void>]>([
+  ['receipt.print', () => drawsPaper()],
+  ['receipt.shareImage', async () => undefined],
+])('the image %s writes after the sheet closed goes nowhere', async (key, draws) => {
+  await openReceipt()
+  for (const node of tree.root.findAllByType(Svg)) {
+    ;(node.instance as Svg).toDataURL = drawsPng as never
+  }
+  const write = RNFS.writeFile
+  let release!: () => void
+  jest.spyOn(RNFS, 'writeFile').mockImplementationOnce(async (...args) => {
+    await new Promise<void>(resolve => (release = resolve))
+    return write(...args)
+  })
+  await press(key)
+  await draws()
+  await ReactTestRenderer.act(async () => tree.update(sheet(null)))
+  await ReactTestRenderer.act(async () => release())
+  await settle()
+  expect(printer.jobs()).toEqual([])
+  expect(shareSheet.shared()).toEqual([])
+})
+
 test('a PDF written after the sheet closed is not shared', async () => {
   await openReceipt()
   const write = pdf.holds()

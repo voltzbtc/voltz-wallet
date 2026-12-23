@@ -128,7 +128,7 @@ the phone, so either opens only while both of these hold (`counterOffers` in `sr
   and a build with no native side to ask (`lockState` in `src/wallet/receiptOut.ts`).
 
 The lock is read when Paid is drawn, at each return to the app, at the press on Send receipt, and once
-more right before either screen opens, after the receipt is drawn and its PDF written. An answer that
+more right before either screen opens, after the receipt is drawn and its file written. An answer that
 shuts them closes the receipt back to Paid. Android answers `ActivityManager.getLockTaskModeState()` and iOS
 `UIAccessibility.isGuidedAccessEnabled`. Print also needs a phone that can print at all (`canPrint`), asked
 at each Paid.

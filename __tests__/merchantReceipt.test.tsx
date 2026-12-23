@@ -24,7 +24,7 @@ import { MerchantScreen } from '../src/screens/MerchantScreen'
 import { palettes } from '../src/theme'
 import { formatSats } from '../src/wallet/amount'
 import { formatFiat } from '../src/wallet/fiat'
-import { RECEIPT_PREFIX } from '../src/wallet/addressCard'
+import { CARD_DIR, RECEIPT_PREFIX } from '../src/wallet/addressCard'
 import { startChargeMode } from '../src/wallet/merchantMode'
 import type { ChargeRecord, LockState } from '../src/wallet/merchant'
 import * as receiptOut from '../src/wallet/receiptOut'
@@ -208,6 +208,27 @@ async function drawsPaper(draw: Draw = drawsPng): Promise<void> {
     copy.props.onLayout()
   })
   await settle()
+}
+
+// Holds the write of the receipt's image, which the file system answers after the press has come and gone.
+function heldImage(): { file: () => string | undefined; written: () => Promise<void> } {
+  const write = RNFS.writeFile
+  let file: string | undefined
+  let release!: () => void
+  jest.spyOn(RNFS, 'writeFile').mockImplementation(async (path: string, ...rest) => {
+    if (path.startsWith(CARD_DIR)) {
+      file = path
+      await new Promise<void>(resolve => (release = resolve))
+    }
+    return write(path, ...rest)
+  })
+  return {
+    file: () => file,
+    written: async () => {
+      await ReactTestRenderer.act(async () => release())
+      await settle()
+    },
+  }
 }
 
 async function printPaper(draw: Draw = drawsPng): Promise<void> {
@@ -627,6 +648,58 @@ describe('the phone’s lock over the receipt', () => {
     expect(shares()).toBe(0)
     expectPaid()
     expect(has(t('merchant.receiptFailed'))).toBe(false)
+  })
+
+  // Back reads the lock again, which replaces the read under way. Exit does not.
+  test.each([
+    ['Back', () => press('common.back')],
+    ['Exit', pressExit],
+  ])('%s while the press reads the lock shares nothing', async (_name, leave) => {
+    await allow()
+    await mount()
+    await toPaid()
+    await toReceipt()
+    const answer = phone.holdsLock()
+    await press('merchant.sendPhoto')
+    await leave()
+    await ReactTestRenderer.act(async () => answer('none'))
+    await settle()
+    expect(shares()).toBe(0)
+  })
+
+  test.each([
+    ['Back', () => press('common.back')],
+    ['Exit', pressExit],
+  ])('a photo drawn after %s writes no file', async (_name, leave) => {
+    await allow()
+    await mount()
+    await toPaid()
+    let drawn!: (png: string) => void
+    await toReceipt(done => (drawn = done))
+    const image = heldImage()
+    await press('merchant.sendPhoto')
+    await leave()
+    await ReactTestRenderer.act(async () => drawn(PNG))
+    await settle()
+    expect(image.file()).toBeUndefined()
+  })
+
+  test.each([
+    ['Back', () => press('common.back')],
+    ['a phone pinned', async () => phone.lock('pinned')],
+  ])('a photo written after %s is not shared, and is removed', async (_name, leave) => {
+    await allow()
+    await mount()
+    await toPaid()
+    await toReceipt()
+    const image = heldImage()
+    await press('merchant.sendPhoto')
+    await leave()
+    await image.written()
+    expect(shares()).toBe(0)
+    expect(await RNFS.exists(image.file()!)).toBe(false)
+    expect(has(t('merchant.receiptFailed'))).toBe(false)
+    expectPaid()
   })
 
   test('a read that never answers shares nothing', async () => {
@@ -1120,6 +1193,45 @@ describe('the print', () => {
     expect(said()).toEqual([])
   })
 
+  test('a drawing that answers after New charge writes no file', async () => {
+    await allow()
+    await mount()
+    await toPaid()
+    let drawn!: (png: string) => void
+    await printPaper(done => (drawn = done))
+    const image = heldImage()
+    await press('merchant.newCharge')
+    await ReactTestRenderer.act(async () => drawn(PNG))
+    await settle()
+    expect(image.file()).toBeUndefined()
+  })
+
+  test('an image written after New charge opens no print screen, and is removed', async () => {
+    await allow()
+    await mount()
+    await toPaid()
+    const image = heldImage()
+    await printPaper()
+    await press('merchant.newCharge')
+    await image.written()
+    expect(printer.jobs()).toEqual([])
+    expect(await RNFS.exists(image.file()!)).toBe(false)
+    expect(button('merchant.charge')).toBeDefined()
+  })
+
+  test('a phone pinned while the image is written opens no print screen', async () => {
+    await allow()
+    await mount()
+    await toPaid()
+    const image = heldImage()
+    await printPaper()
+    phone.lock('pinned')
+    await image.written()
+    expect(printer.jobs()).toEqual([])
+    expect(said()).toEqual([])
+    expectPaid()
+  })
+
   // A read of the lock for the print that was left would replace the one Send waits on.
   test('a drawing that answers while Send reads the lock does not take that read from it', async () => {
     await allow()
@@ -1329,6 +1441,18 @@ describe('the printer the owner chose', () => {
     expect(picked.reached()).toHaveLength(1)
     expect(sentTo()).toEqual([COUNTER.url])
     expect(said()).toEqual(['receipt.sentToPrinter'])
+  })
+
+  test('New charge pressed as the drawing answers still brings the paper', async () => {
+    await choose()
+    await mount()
+    await toPaid()
+    await printPaper(done => {
+      done(PNG)
+      button('merchant.newCharge')!.props.onPress()
+    })
+    expect(button('merchant.charge')).toBeDefined()
+    expect(sentTo()).toEqual([COUNTER.url])
   })
 
   test('the paper still comes after New charge, and says nothing under the next Paid', async () => {

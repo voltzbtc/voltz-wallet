@@ -630,11 +630,12 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
       if (printer !== null) {
         return printLine(await printReceiptTo(png, name, printer.url))
       }
-      // Read after the drawing, right before the print screen, since a phone can be locked in between.
-      if (!live() || (await offersNow()).print !== 'open' || !live()) {
+      if (!live()) {
         return null
       }
-      return printLine(await printReceipt(png, name))
+      // Read with the file written, right before the print screen, since a phone can be locked in between.
+      const mayOpen = async (): Promise<boolean> => live() && (await offersNow()).print === 'open' && live()
+      return printLine(await printReceipt(png, name, mayOpen))
     })
 
   const openReceipt = (paid: PaidPhase): Promise<void> =>
@@ -652,17 +653,16 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
       if (!live()) {
         return null
       }
-      const file = as === 'pdf' ? await writeReceiptPdf(png, receiptPdfName(madeAtMs(record))) : null
-      // Read after the drawing and the writing, right before the sheet, since a phone can be locked in
-      // between.
-      if (!live() || !(await offersNow()).send || !live()) {
+      // Read with the file written, right before the sheet, since a phone can be locked in between.
+      const mayOpen = async (): Promise<boolean> => live() && (await offersNow()).send && live()
+      const text = receiptText(receipt, t)
+      if (as === 'photo') {
+        await shareCardImage(png, text, t('receipt.share'), RECEIPT_PREFIX, mayOpen)
         return null
       }
-      const text = receiptText(receipt, t)
-      if (file !== null) {
+      const file = await writeReceiptPdf(png, receiptPdfName(madeAtMs(record)))
+      if (await mayOpen()) {
         await sharePdfFile(file, text, t('receipt.share'), receiptTitle(receipt, t))
-      } else {
-        await shareCardImage(png, text, t('receipt.share'), RECEIPT_PREFIX)
       }
       return null
     })

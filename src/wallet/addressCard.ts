@@ -182,14 +182,20 @@ export async function openShareFolder(): Promise<string> {
 
 // Writes the PNG and opens the system share sheet on it with `message` beside it, so an app that takes
 // only text still gets the address. Rejects when the file cannot be written or the sheet cannot open;
-// a sheet the person closes is not a failure.
+// a sheet the person closes is not a failure. `mayOpen` is asked with the file written, since the person can
+// leave while it is, and a no removes the file and opens nothing.
 export async function shareCardImage(
   png: string,
   message: string,
   title: string,
   prefix: string = CARD_PREFIX,
+  mayOpen: () => boolean | Promise<boolean> = () => true,
 ): Promise<void> {
   const file = await writeCardImage(png, prefix)
+  if (!(await mayOpen())) {
+    await RNFS.unlink(file).catch(() => undefined)
+    return
+  }
   if (Platform.OS === 'android') {
     if (!NativeVoltzShare) {
       throw new Error('image share unavailable')

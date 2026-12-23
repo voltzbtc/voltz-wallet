@@ -74,7 +74,7 @@ export function ReceiptShare({ receipt, madeAt }: Props): React.JSX.Element {
     share('image', async live => {
       const png = await drawnPng((fromCopy ? exportCopy : preview).current, exportSize)
       if (live()) {
-        await shareCardImage(png, receiptText(receipt, t), t('receipt.share'), RECEIPT_PREFIX)
+        await shareCardImage(png, receiptText(receipt, t), t('receipt.share'), RECEIPT_PREFIX, live)
       }
       return null
     })
@@ -95,7 +95,7 @@ export function ReceiptShare({ receipt, madeAt }: Props): React.JSX.Element {
   const printPaper = (): Promise<void> =>
     print(async live => {
       const png = await paper.current!.png(view, 'ink')
-      return live() ? printLine(await printReceipt(png, receiptPdfName(madeAt * 1000))) : null
+      return live() ? printLine(await printReceipt(png, receiptPdfName(madeAt * 1000), live)) : null
     })
 
   const busy = sharing !== null
