@@ -49,9 +49,11 @@ import {
   keptOrderViews,
   liveStoreContext,
   onStoreSettled,
+  samePlace,
   storeOrderViews,
   syncStorePurchases,
   type DeliveredYear,
+  type SettleResult,
   type StoreOrderView,
 } from '../wallet/storePurchase'
 import { phaseOf } from '../wallet/domainTier'
@@ -1128,7 +1130,7 @@ export function UseMyDomainScreen(): React.JSX.Element {
   // this press. This is the only step a store that cannot price closes, and the price line already
   // says it is not available; a store still pricing says so here, since its Skeleton says nothing
   // about the press. Its outcome shows whatever was pressed since, being what the store and the book
-  // now hold for the host.
+  // now hold for the host. A screen left behind the press opens no order and no store sheet.
   async function buyYear(buying: string, renewing: boolean): Promise<void> {
     if (!storePriced) {
       if (storePrice === null) {
@@ -1136,7 +1138,7 @@ export function UseMyDomainScreen(): React.JSX.Element {
       }
       return
     }
-    const outcome = await buyInStore('tier', buying, undefined, renewing)
+    const outcome = await buyInStore('tier', buying, undefined, renewing, () => mounted.current)
     switch (outcome.kind) {
       case 'unavailable':
         setError(t('store.unavailable'))
@@ -1262,10 +1264,10 @@ export function UseMyDomainScreen(): React.JSX.Element {
       // A press holding the screen keeps it until it is done, so its own outcome is never the one that
       // lands last, and no way out shows beside a purchase still running.
       if (working.current !== null) {
-        setHeard(prev => new Set(prev).add(reference))
+        setHeard(prev => new Map(prev).set(reference, result))
         return
       }
-      takeSettled(new Set([reference]), named)
+      takeSettled(new Map([[reference, result]]), named)
     })
     // Subscribes per screen state; the handlers read only what that state carries and the refs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1273,12 +1275,12 @@ export function UseMyDomainScreen(): React.JSX.Element {
 
   // Answers of the root's sync about another order, heard while a press held the screen, and taken
   // once the press is done, if the screen is still on the price or the form.
-  const [heard, setHeard] = useState<ReadonlySet<string>>(() => new Set())
+  const [heard, setHeard] = useState<ReadonlyMap<string, SettleResult>>(() => new Map())
   useEffect(() => {
     if (busy || heard.size === 0) {
       return
     }
-    setHeard(new Set())
+    setHeard(new Map())
     if (storeView === null && awaiting === null && step !== 'dns') {
       takeSettled(heard, host)
     }
@@ -1286,18 +1288,32 @@ export function UseMyDomainScreen(): React.JSX.Element {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [busy, heard])
 
-  // Shows the first order of `references` the book keeps settled for this screen, unless the sequence
-  // moved while the book was read, and takes the line an earlier press left, which is about that press
-  // and not about the order now on screen. `named` is the host the form named when the answer arrived.
-  function takeSettled(references: ReadonlySet<string>, named: string | null): void {
+  // Shows the first order of `settled` the book keeps for this screen, unless the sequence moved while
+  // the book was read, and takes the line an earlier press left, which is about that press and not about
+  // the order now on screen. `named` is the host the form named when the answer arrived.
+  //
+  // A year delivered to the host being renewed shows from the answer itself, whether or not the book
+  // knows its order, as after a reinstall. With the price left up, the next Pay would buy a year the
+  // owner already has. The first-year form needs no such rule, since Continue asks the claim first. The
+  // form's host gives way to a delivered year's, which is what the steps and their status are about.
+  function takeSettled(settled: ReadonlyMap<string, SettleResult>, named: string | null): void {
+    for (const [reference, result] of settled) {
+      const year = result.kind === 'delivered' ? deliveredYearOf('', result.body) : null
+      if (year !== null && renewHost !== null && samePlace(year.host, renewHost)) {
+        seq.current += 1
+        setError(null)
+        yearDelivered(reference, year)
+        return
+      }
+    }
     const at = seq.current
     keptOrderViews('tier', renewHost)
       .then(async views => {
-        const order = views.find(v => references.has(v.reference) && v.outcome.kind !== 'waiting' && shownHere(v))
+        const order = views.find(v => settled.has(v.reference) && v.outcome.kind !== 'waiting' && shownHere(v))
         if (order && seq.current === at) {
           seq.current += 1
           setError(null)
-          await showOrder(order, false, named === null)
+          await showOrder(order, false, named === null || order.outcome.kind === 'delivered')
         }
       })
       .catch(() => undefined)

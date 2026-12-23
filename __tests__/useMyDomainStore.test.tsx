@@ -1,6 +1,6 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
-import { Linking, Text, TextInput } from 'react-native'
+import { AppState, Linking, Platform, Text, TextInput, type AppStateStatus } from 'react-native'
 import fs from 'fs'
 import path from 'path'
 import '../src/i18n'
@@ -1285,6 +1285,383 @@ describe('the root sync settling another order of the host', () => {
     await settle()
     expect(texts(tree)).toContain(en.store.refusedTitle)
     expect(texts(tree)).not.toContain(en.store.retry)
+  })
+})
+
+// The store can hand an earlier order's purchase back to Pay (docs/store-bridge.md, "The store opens
+// once per order"). Nothing was then paid for the year pressed for, and the screen says only what that
+// purchase shows. Each test has references of its own, since the session remembers which orders were
+// settled for good.
+describe('an earlier year the store hands back', () => {
+  const OTHER = 'pay.other.com.br'
+  const BOOK_FILE = `${RNFS.DocumentDirectoryPath}/store-orders.json`
+  const UNTIL = Math.floor(Date.now() / 1000) + 365 * 86_400
+  const LATER = UNTIL + 365 * 86_400
+  const os = Platform.OS
+  let turn = 0
+  let earlier = ''
+  let own = ''
+  let ends: Array<() => void> = []
+
+  beforeEach(() => {
+    turn += 1
+    earlier = `5a1b4c0e-2f3d-4e5f-8a9b-${String(turn).padStart(12, '0')}`
+    own = `7d444840-9dc0-11d1-b245-${String(turn).padStart(12, '0')}`
+  })
+  afterEach(() => {
+    ends.splice(0).forEach(end => end())
+    Object.defineProperty(Platform, 'OS', { value: os, configurable: true })
+  })
+
+  const refusal = (status: number, error: string): Reply => ({ status, body: { error } })
+  const deliveredTo = (reference: string, host: string, expiresAt = UNTIL): Reply => ({
+    status: 200,
+    body: { state: 'delivered', reference, kind: 'tier', host, days: 365, expiresAt, frozen: false },
+  })
+  const ownOrder = (): Reply => ({
+    status: 200,
+    body: {
+      reference: own,
+      productId: 'domain_year',
+      state: 'held',
+      kind: 'tier',
+      subject: HOST,
+      appAccountToken: own,
+      obfuscatedProfileId: own,
+      obfuscatedAccountId: 'c'.repeat(64),
+    },
+  })
+  const renewed = (host: string, until = UNTIL): string =>
+    fill(en.useDomain.renewDone!, { domain: host, date: formatDate(until, deviceDateTimePrefs()) })
+  const waitingFor = (host: string): string => fill(en.store.waitingBody!, { name: host })
+  const line = en.store.errorAlreadyOwned!
+  const sheets = (): number => double.control.state.calls.buy.length
+  const confirmed = (): string[] => calls.filter(c => c.startsWith('/api/store/confirm')).map(c => c.split(' ')[1]!)
+
+  function purchase(reference: string | null, key: string, state = 'purchased'): NativePurchase {
+    return { productIds: ['domain_year'], key, reference, state, purchasedAt: 1, verified: true, revoked: false }
+  }
+
+  // Apple hands the earlier transaction back while it holds one, and sells once it is finished.
+  function appleHolds(reference: string | null): void {
+    double.control.state.open = [purchase(reference === null ? null : reference.toUpperCase(), `tx-${earlier}`)]
+    double.control.scriptBuy((_product, asked) => {
+      const [held] = double.control.state.open
+      const answer = held ?? purchase(asked.toUpperCase(), `tx-${asked}`)
+      if (!held) {
+        double.control.state.open.push(answer)
+      }
+      return { status: 'purchased', code: null, subCode: null, message: null, purchase: answer }
+    })
+  }
+
+  // Google refuses the product while an earlier purchase of it is not consumed.
+  function googleHolds(): void {
+    Object.defineProperty(Platform, 'OS', { value: 'android', configurable: true })
+    double.control.state.open = [purchase(earlier, `token-${earlier}`, '1')]
+    double.control.scriptBuy(() => ({ status: 'failed', code: '7', subCode: null, message: null, purchase: null }))
+  }
+
+  // The book after Stop waiting, which keeps who opened the earlier order and what it sells.
+  const left = (host: string, renewal: boolean): Promise<void> =>
+    RNFS.writeFile(
+      BOOK_FILE,
+      JSON.stringify({
+        orders: { [earlier]: 'w_a' },
+        about: { [earlier]: { kind: 'tier', place: host, subject: host, renewal } },
+      }),
+      'utf8',
+    )
+
+  // The app's root, and what brings the app back in front of it.
+  function root(): () => Promise<void> {
+    let front!: (state: AppStateStatus) => void
+    const listen = AppState.addEventListener
+    AppState.addEventListener = ((_type: string, cb: (state: AppStateStatus) => void) => {
+      front = cb
+      return { remove: () => undefined }
+    }) as unknown as typeof AppState.addEventListener
+    ends.push(storePurchase.startStoreSync())
+    AppState.addEventListener = listen
+    return async () => {
+      await ReactTestRenderer.act(async () => front('active'))
+      await settle()
+    }
+  }
+
+  async function pay(reply: Reply): Promise<ReactTestRenderer.ReactTestRenderer> {
+    root()
+    const tree = await render()
+    answers['/api/store/order'] = [ownOrder()]
+    answers['/api/store/confirm'] = [reply]
+    await press(tree, en.useDomain.pay!)
+    expect(sheets()).toBe(1)
+    expect(confirmed()).toEqual([earlier])
+    return tree
+  }
+
+  test.each([
+    ['known', true],
+    ['unknown', false],
+  ])('for another host and delivered, %s to the book, renews nothing here, and the next Pay buys', async (_label, known) => {
+    if (known) {
+      await left(OTHER, true)
+    }
+    appleHolds(earlier)
+    const tree = await pay(deliveredTo(earlier, OTHER))
+    expect(texts(tree)).toContain(line)
+    expect(texts(tree)).not.toContain(renewed(OTHER))
+    expect(texts(tree)).not.toContain(renewed(HOST))
+    answers['/api/store/order'] = [ownOrder()]
+    answers['/api/store/confirm'] = [deliveredTo(own, HOST, LATER)]
+    await press(tree, en.useDomain.pay!)
+    expect(texts(tree)).toContain(renewed(HOST, LATER))
+    expect(sheets()).toBe(2)
+  })
+
+  test.each([
+    ['known', true],
+    ['unknown', false],
+  ])('for this host and delivered, %s to the book, is the year pressed for', async (_label, known) => {
+    if (known) {
+      await left(HOST, true)
+    }
+    appleHolds(earlier)
+    const tree = await pay(deliveredTo(earlier, HOST))
+    expect(texts(tree)).toContain(renewed(HOST))
+    expect(button(tree, en.useDomain.pay!)).toBeUndefined()
+  })
+
+  test.each([
+    ['another host', OTHER],
+    ['no host the book knows', null],
+  ])('refused for good, says so for %s and never for this one', async (_label, host) => {
+    if (host) {
+      await left(host, true)
+    }
+    appleHolds(earlier)
+    const tree = await pay(refusal(409, 'refused'))
+    expect(texts(tree)).toContain(en.store.refusedTitle)
+    expect(texts(tree)).toContain(refusedLine('409 refused'))
+    expect(texts(tree)).not.toContain(HOST)
+    expect(texts(tree).includes(OTHER)).toBe(host !== null)
+    // A label with nothing in it would leave a gap over the title.
+    expect(texts(tree)).not.toContain('')
+    await press(tree, en.common.close!)
+    expect(button(tree, en.useDomain.pay!)).toBeDefined()
+  })
+
+  test.each([
+    ['an unknown order of another host', 'unknown_order', OTHER],
+    ['an unknown order the book does not know', 'unknown_order', null],
+    ['one that needs support, of another host', 'wrong_product', OTHER],
+  ])('%s goes to support under its own reference', async (_label, code, host) => {
+    if (host) {
+      await left(host, true)
+    }
+    appleHolds(earlier)
+    const tree = await pay(refusal(409, code))
+    expect(texts(tree)).toContain(en.store.support)
+    expect(texts(tree)).not.toContain(HOST)
+    expect(texts(tree).includes(OTHER)).toBe(host !== null)
+    expect(texts(tree)).not.toContain('')
+    expect(button(tree, en.useDomain.pay!)).toBeUndefined()
+    await press(tree, en.recover.sendToSupport!)
+    const body = mailBody(jest.mocked(Linking.openURL).mock.calls[0]?.[0])
+    expect(body).toContain(earlier)
+    expect(body).not.toContain(own)
+  })
+
+  test('with no reference and listed before the sheet goes to support under the store id', async () => {
+    appleHolds(null)
+    const tree = await render()
+    answers['/api/store/order'] = [ownOrder()]
+    await press(tree, en.useDomain.pay!)
+    expect(texts(tree)).toContain(en.store.support)
+    expect(texts(tree)).not.toContain(HOST)
+    await press(tree, en.recover.sendToSupport!)
+    const body = mailBody(jest.mocked(Linking.openURL).mock.calls[0]?.[0])
+    expect(body).toContain(`tx-${earlier}`)
+    expect(body).not.toContain(own)
+    expect(confirmed()).toEqual([])
+  })
+
+  test('for this host and not confirmed waits, survives a reopen, and Check again brings its year', async () => {
+    await left(HOST, true)
+    appleHolds(earlier)
+    const first = await pay(refusal(402, 'purchase_pending'))
+    expect(texts(first)).toContain(waitingFor(HOST))
+    await ReactTestRenderer.act(async () => trees.splice(0).forEach(tree => tree.unmount()))
+    const again = await render()
+    expect(texts(again)).toContain(waitingFor(HOST))
+    expect(button(again, en.useDomain.pay!)).toBeUndefined()
+    answers['/api/store/confirm'] = [deliveredTo(earlier, HOST)]
+    await press(again, en.receive.lnCheckAgain!)
+    expect(texts(again)).toContain(renewed(HOST))
+    expect(sheets()).toBe(1)
+  })
+
+  test('for another host and not confirmed says so here and waits on its own screen', async () => {
+    await left(OTHER, true)
+    appleHolds(earlier)
+    const tree = await pay(refusal(402, 'purchase_pending'))
+    expect(texts(tree)).toContain(line)
+    expect(texts(tree)).not.toContain(en.store.waitingTitle)
+    expect(button(tree, en.useDomain.pay!)).toBeDefined()
+    await ReactTestRenderer.act(async () => trees.splice(0).forEach(open => open.unmount()))
+    mockParams = { renew: OTHER }
+    expect(texts(await render())).toContain(waitingFor(OTHER))
+    mockParams = { renew: HOST }
+    expect(texts(await render())).not.toContain(en.store.waitingTitle)
+  })
+
+  describe.each(['apple', 'google'] as const)('for this host, unknown to the book, on %s', store => {
+    beforeEach(() => (store === 'apple' ? appleHolds(earlier) : googleHolds()))
+
+    // The line asks for another press, so the year has to be on screen before that press can buy it
+    // a second time.
+    test('and undecided at the press, the year the foreground brings is shown and never sold again', async () => {
+      const foreground = root()
+      const tree = await render()
+      answers['/api/store/order'] = [ownOrder()]
+      answers['/api/store/confirm'] = [refusal(402, 'purchase_pending'), deliveredTo(earlier, HOST)]
+      await press(tree, en.useDomain.pay!)
+      expect(texts(tree)).toContain(line)
+      expect(button(tree, en.useDomain.pay!)).toBeDefined()
+      await foreground()
+      expect(texts(tree)).toContain(renewed(HOST))
+      expect(texts(tree)).not.toContain(line)
+      expect(button(tree, en.useDomain.pay!)).toBeUndefined()
+      expect(sheets()).toBe(1)
+      expect(confirmed()).toEqual([earlier, earlier])
+    })
+
+    // The sync can deliver it under a press that then comes back with nothing of its own.
+    test('and delivered while a press is out, the year is shown once the press is done', async () => {
+      const foreground = root()
+      const tree = await render()
+      let answer!: (reply: Reply) => void
+      answers['/api/store/order'] = [new Promise<Reply>(resolve => (answer = resolve))]
+      answers['/api/store/confirm'] = [deliveredTo(earlier, HOST)]
+      await press(tree, en.useDomain.pay!)
+      await foreground()
+      expect(texts(tree)).not.toContain(renewed(HOST))
+      await ReactTestRenderer.act(async () => answer(refusal(503, 'store_unavailable')))
+      await settle()
+      expect(texts(tree)).toContain(renewed(HOST))
+      expect(texts(tree)).not.toContain(en.store.retry)
+      expect(button(tree, en.useDomain.pay!)).toBeUndefined()
+      expect(sheets()).toBe(0)
+    })
+  })
+
+  // Google answers that the product is still owned, and the press confirms what is owned before it
+  // ends.
+  test('for this host on Google, delivered by the press that found it owned, is shown and not sold again', async () => {
+    googleHolds()
+    root()
+    const tree = await render()
+    answers['/api/store/order'] = [ownOrder()]
+    answers['/api/store/confirm'] = [deliveredTo(earlier, HOST)]
+    await press(tree, en.useDomain.pay!)
+    expect(texts(tree)).toContain(renewed(HOST))
+    expect(texts(tree)).not.toContain(line)
+    expect(button(tree, en.useDomain.pay!)).toBeUndefined()
+    expect(sheets()).toBe(1)
+  })
+
+  test('for another host, delivered by the sync, leaves the price of this one', async () => {
+    appleHolds(earlier)
+    const foreground = root()
+    const tree = await render()
+    answers['/api/store/confirm'] = [deliveredTo(earlier, OTHER)]
+    await foreground()
+    expect(confirmed()).toEqual([earlier])
+    expect(button(tree, en.useDomain.pay!)).toBeDefined()
+    expect(texts(tree)).not.toContain(renewed(OTHER))
+  })
+
+  test.each(['apple', 'google'] as const)('a screen left while the order is out opens no sheet on %s', async store => {
+    if (store === 'apple') {
+      appleHolds(earlier)
+    } else {
+      googleHolds()
+    }
+    const tree = await render()
+    let answer!: (reply: Reply) => void
+    answers['/api/store/order'] = [new Promise<Reply>(resolve => (answer = resolve))]
+    await press(tree, en.useDomain.pay!)
+    await ReactTestRenderer.act(async () => trees.splice(0).forEach(open => open.unmount()))
+    await ReactTestRenderer.act(async () => answer(ownOrder()))
+    await settle()
+    expect(sheets()).toBe(0)
+  })
+
+  describe('on the first-year form', () => {
+    beforeEach(() => {
+      mockParams = undefined
+      jest.mocked(claimDomain).mockImplementation(async (_deps, host) => {
+        calls.push(`claim ${host}`)
+        if (host === OTHER) {
+          return { ...live(), host: OTHER }
+        }
+        throw new Error('domain_tier_not_paid')
+      })
+    })
+
+    async function typed(): Promise<ReactTestRenderer.ReactTestRenderer> {
+      const tree = await render()
+      await ReactTestRenderer.act(async () => {
+        tree.root.findAllByType(TextInput)[0]!.props.onChangeText('bakery.com.br')
+      })
+      await settle()
+      return tree
+    }
+
+    // Money taken ends in what was bought, so the steps are the other host's and the status asks about
+    // it, whatever the form names.
+    test.each([
+      ['by Continue', true],
+      ['by the sync', false],
+    ])('a first year of another host delivered %s shows the steps of that host', async (_label, pressed) => {
+      await left(OTHER, false)
+      appleHolds(earlier)
+      const foreground = root()
+      const tree = await typed()
+      answers['/api/store/order'] = [ownOrder()]
+      answers['/api/store/confirm'] = [deliveredTo(earlier, OTHER)]
+      calls = []
+      await (pressed ? press(tree, en.useDomain.continue!) : foreground())
+      await settle()
+      expect(texts(tree)).toContain(en.useDomain.stepsTitle)
+      expect(calls[calls.length - 1]).toBe(`claim ${OTHER}`)
+      expect(texts(tree).join(' ')).toContain(live().target)
+      expect(texts(tree)).not.toContain(line)
+      expect(sheets()).toBe(pressed ? 1 : 0)
+    })
+
+    test('one of this host, unknown to the book, shows its steps', async () => {
+      appleHolds(earlier)
+      const tree = await typed()
+      answers['/api/store/order'] = [ownOrder()]
+      answers['/api/store/confirm'] = [deliveredTo(earlier, HOST)]
+      await press(tree, en.useDomain.continue!)
+      expect(texts(tree)).toContain(en.useDomain.stepsTitle)
+      expect(sheets()).toBe(1)
+    })
+
+    test('a refusal of another host names it, and Close gives back the host the form named', async () => {
+      await left(OTHER, false)
+      appleHolds(earlier)
+      const tree = await typed()
+      answers['/api/store/order'] = [ownOrder()]
+      answers['/api/store/confirm'] = [refusal(409, 'refused')]
+      await press(tree, en.useDomain.continue!)
+      expect(texts(tree)).toContain(en.store.refusedTitle)
+      expect(texts(tree)).toContain(OTHER)
+      await press(tree, en.common.close!)
+      expect(tree.root.findAllByType(TextInput).map(input => input.props.value)).toEqual(['bakery.com.br', 'pay'])
+    })
   })
 })
 
