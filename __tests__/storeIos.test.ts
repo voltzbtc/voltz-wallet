@@ -102,6 +102,14 @@ test('the app delegate starts the store listener and Firebase before React Nativ
   )
 })
 
+// At background priority the listener relayed next to nothing on a busy machine (docs/store-bridge.md),
+// and the XCTest suite can still pass there on a quiet one.
+test('the iOS core listens at utility priority', () => {
+  const start = code(read(CORE)).match(/public func start\(\) \{[\s\S]*?\n {2}\}/)?.[0]
+  expect(start).toContain('Transaction.updates')
+  expect(start).toMatch(/Task\.detached\(priority: \.utility\)/)
+})
+
 // The refund sheet is Apple's own and shows on the window scene a purchase sheet would use; the core
 // relays what became of it and decides nothing.
 test('the iOS core opens the refund sheet for the id asked, on the active scene', () => {

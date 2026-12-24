@@ -23,11 +23,14 @@ import UIKit
 
   // Apple hands the transactions left unfinished to Transaction.updates once, right after launch, so
   // the listener starts from the app delegate, before the JS runtime and this module exist.
+  //
+  // Utility, not the background priority of Apple's sample. At background priority this listener relayed
+  // next to nothing on a busy machine (docs/store-bridge.md).
   public func start() {
     lock.lock()
     defer { lock.unlock() }
     guard listening == nil else { return }
-    listening = Task.detached(priority: .background) { [weak self] in
+    listening = Task.detached(priority: .utility) { [weak self] in
       for await result in Transaction.updates {
         self?.relay(VoltzStoreCore.update([VoltzStoreCore.purchase(result)]))
       }
