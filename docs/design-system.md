@@ -278,9 +278,12 @@ and 2 times on Android, and every screen is checked at both.
   `FooterAnswer` grows with what it holds up to a third of the window and scrolls inside past it.
   Where the summary's rows stack it takes that height alone, so the answer stands before it there
   (the batch list). What a person presses, such as Import's word suggestions, is an action and stays
-  outside. A footer under a keypad is the one exception, below `useSideBySide`'s width: an answer there
+  outside. A footer under a keypad is an exception, below `useSideBySide`'s width: an answer there
   would take its height out of the keys, so the charge screen puts a failure in the scrolling area
-  above them, scrolls to it and says it to a screen reader. `footerAnswerSource.test.ts` reads every `footer=` and fails on anything but an action left
+  above them, scrolls to it and says it to a screen reader. What became of a card on the charge screen
+  is another. It takes the place of the line that waits for the payment, under the code the customer is
+  looking at, and `useRevealAnswer` scrolls it above the footer through `Screen`'s `scroller`.
+  `footerAnswerSource.test.ts` reads every `footer=` and fails on anything but an action left
   outside it, and on a second one drawn at the same time. An answer drawn in the body is held by the
   screen's own test, since a source scan cannot tell it from a state of the screen.
 - **A field keeps room for what is typed.** `Field` holds its input to four ems at the size it
@@ -726,11 +729,12 @@ itself, so a screen passes only the value and the handler.
 primary button at `alpha.concealed` (zero), out of touch, focus and screen readers, and keeps its
 box, so the screen does not move when it turns on. Loading keeps it in sight at full strength with
 its spinner. The secondary variant still dims, because it sits beside a filled button rather than
-ending the screen. The kept box gives way only while the keyboard is up, where it would be an
-empty band over the content right above the keyboard: a footer wraps such a button in `FooterAction`
-(from `Screen.tsx`) with the same condition that conceals it, as Add asset does. Import has no button
-at all until the last word is in, since its long grid would stop short of the screen above the kept
-box.
+ending the screen. One that has nothing to do passes `concealed` and is absent the same way, as Tap
+a card is on the charge screen while a card holds the code, so Cancel stays where it was. The kept
+box gives way only while the keyboard is up, where it would be an empty band over the content right
+above the keyboard: a footer wraps such a button in `FooterAction` (from `Screen.tsx`) with the same
+condition that conceals it, as Add asset does. Import has no button at all until the last word is
+in, since its long grid would stop short of the screen above the kept box.
 
 **A question before an action is `ConfirmSheet`**, never the system's dialog, which is the one light
 thing in a black app and follows the phone's theme rather than the app's. What an action could not

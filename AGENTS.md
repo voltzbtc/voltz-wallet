@@ -271,6 +271,10 @@ before changing the code a trap names, and change both files together.
     clears the cover's away flag, since nothing orders it against `sceneDidBecomeActive`. RNFB's
     `observe()` runs in `didFinishLaunching` because the tap that launched the app may miss a delegate
     set later. [app-lock](docs/app-lock.md), [push-notifications](docs/push-notifications.md)
+46. **A card's OK is not a payment, its ERROR is not a refusal, and its server is a host the card's
+    writer chose.** Once a card's server is sent a code's invoice, that code takes no other card. Only
+    `cardTap.ts` sends it, and every answer goes through `cardStep`, which drops one whose tap or code is
+    no longer there. [trust-model](docs/trust-model.md)
 
 ## Tests
 

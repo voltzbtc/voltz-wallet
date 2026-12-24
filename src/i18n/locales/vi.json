@@ -1716,7 +1716,25 @@
     "codeLabel": "Mã thanh toán cho {{amount}}",
     "decimal": "Dấu phân cách thập phân",
     "approxSats": "≈ {{amount}} sats",
-    "sats": "{{amount}} sats"
+    "sats": "{{amount}} sats",
+    "cardHint": "Hoặc chạm thẻ Lightning",
+    "cardNfcOff": "Bật NFC để nhận thẻ Lightning",
+    "cardTap": "Chạm thẻ",
+    "cardPrompt": "Đưa thẻ lại gần phần trên của iPhone",
+    "cardSending": "Đang gửi khoản thu đến thẻ…",
+    "cardAccepted": "Thẻ đã chấp nhận. Đang chờ thẻ thanh toán.",
+    "cardDeclined": "Thẻ đã từ chối. Hãy thanh toán bằng mã.",
+    "cardDeclinedSays": "Thẻ đã từ chối. Máy chủ của thẻ báo “{{reason}}”. Hãy thanh toán bằng mã.",
+    "cardBelowMin": "Thẻ này thanh toán từ {{amount}} trở lên. Hãy thanh toán bằng mã.",
+    "cardAboveMax": "Thẻ này thanh toán tối đa {{amount}}. Hãy thanh toán bằng mã.",
+    "cardNoAnswer": "Máy chủ của thẻ không trả lời. Hãy kiểm tra kết nối và thử lại.",
+    "cardUnknown": "Máy chủ của thẻ chưa xác nhận. Nếu thẻ thanh toán, màn hình này sẽ hiện “Đã thanh toán”.",
+    "cardCannotPay": "Thẻ này không thanh toán được ở đây. Hãy thanh toán bằng mã.",
+    "cardNotRead": "Chưa đọc được thẻ. Hãy thử lại.",
+    "cardLeaveTitle": "Thẻ vẫn có thể thanh toán mã này",
+    "cardLeaveBody": "Nếu thẻ thanh toán sau bước này, khoản thanh toán vẫn đến, nhưng màn hình này sẽ không hiện “Đã thanh toán”.",
+    "cardCancelConfirm": "Hủy mã",
+    "cardLeaveKeep": "Tiếp tục chờ"
   },
   "allowance": {
     "remove": {

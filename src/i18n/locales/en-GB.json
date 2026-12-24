@@ -1736,7 +1736,25 @@
     "codeLabel": "Payment code for {{amount}}",
     "decimal": "Decimal separator",
     "approxSats": "≈ {{amount}} sats",
-    "sats": "{{amount}} sats"
+    "sats": "{{amount}} sats",
+    "cardHint": "Or tap a Lightning card",
+    "cardNfcOff": "Turn on NFC to take Lightning cards",
+    "cardTap": "Tap a card",
+    "cardPrompt": "Hold the card near the top of the iPhone",
+    "cardSending": "Sending the charge to the card…",
+    "cardAccepted": "The card accepted. Waiting for its payment.",
+    "cardDeclined": "The card declined. Pay with the code.",
+    "cardDeclinedSays": "The card declined. Its server says “{{reason}}”. Pay with the code.",
+    "cardBelowMin": "This card pays from {{amount}}. Pay with the code.",
+    "cardAboveMax": "This card pays up to {{amount}}. Pay with the code.",
+    "cardNoAnswer": "No answer from the card's server. Check the connection and try again.",
+    "cardUnknown": "The card's server did not confirm. If it pays, this screen shows Paid.",
+    "cardCannotPay": "This card can't pay here. Pay with the code.",
+    "cardNotRead": "The card was not read. Try again.",
+    "cardLeaveTitle": "A card may still pay this code",
+    "cardLeaveBody": "If it pays after this, the payment arrives, but this screen will not show Paid.",
+    "cardCancelConfirm": "Cancel code",
+    "cardLeaveKeep": "Keep waiting"
   },
   "allowance": {
     "remove": {

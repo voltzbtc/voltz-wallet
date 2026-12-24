@@ -1756,7 +1756,25 @@
     "codeLabel": "Código de pagamento de {{amount}}",
     "decimal": "Separador decimal",
     "approxSats": "≈ {{amount}} sats",
-    "sats": "{{amount}} sats"
+    "sats": "{{amount}} sats",
+    "cardHint": "Ou aproxime um cartão Lightning",
+    "cardNfcOff": "Ative o NFC para aceitar cartões Lightning",
+    "cardTap": "Aproximar cartão",
+    "cardPrompt": "Aproxime o cartão da parte de cima do iPhone",
+    "cardSending": "A enviar a cobrança ao cartão…",
+    "cardAccepted": "O cartão aceitou. A aguardar o pagamento.",
+    "cardDeclined": "O cartão recusou. Pague com o código.",
+    "cardDeclinedSays": "O cartão recusou. O servidor dele diz “{{reason}}”. Pague com o código.",
+    "cardBelowMin": "Este cartão paga a partir de {{amount}}. Pague com o código.",
+    "cardAboveMax": "Este cartão paga até {{amount}}. Pague com o código.",
+    "cardNoAnswer": "Sem resposta do servidor do cartão. Verifique a ligação e tente de novo.",
+    "cardUnknown": "O servidor do cartão não confirmou. Se ele pagar, este ecrã mostra Pago.",
+    "cardCannotPay": "Este cartão não paga aqui. Pague com o código.",
+    "cardNotRead": "O cartão não foi lido. Tente de novo.",
+    "cardLeaveTitle": "Um cartão ainda pode pagar este código",
+    "cardLeaveBody": "Se ele pagar depois disto, o pagamento chega, mas este ecrã não vai mostrar Pago.",
+    "cardCancelConfirm": "Cancelar código",
+    "cardLeaveKeep": "Continuar a aguardar"
   },
   "allowance": {
     "remove": {

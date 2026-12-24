@@ -366,6 +366,32 @@ made from, and with it whatever Spark shows publicly for that key; the review sa
 is sent. The project runs nothing on this path and receives nothing of it. What the record lists is
 public, and the address the app pays is what the review shows before anything is sent.
 
+## A Lightning card in charge mode
+
+Not active in any released build yet.
+
+A Lightning card is an NFC tag that carries a link to its own server, and that server, chosen by whoever
+wrote the card, pays the invoice it is sent. A card touched to a charge makes the shop's phone call that
+server twice, and the project runs nothing on the path.
+
+- **What the server learns.** The first request, made by the SDK, carries the card's own link and nothing
+  of the charge. The second, made by `src/wallet/cardTap.ts`, carries the charge's invoice, which names the
+  amount, the payment hash, the description `Voltz`, the expiry and the route to the operators' node. Both
+  show the phone's IP address, the time and the User-Agent of what sent them. A customer who pays by the
+  code sees the same invoice. What is new is the phone's address and the time, on a server the customer's
+  side picked.
+- **What it never gets.** No key, no Spark address, no lightning address, no wallet name and no balance.
+  The invoice carries no Spark address, as [merchant-mode.md](merchant-mode.md) explains, and the second
+  request sends no cookies.
+- **Which servers are called.** Only a link written for cards (`lnurlw`) is followed, over https, and never
+  to an IP address, a local name or an onion name. The first answer has to come from the host in the card's
+  link and the second request has to go to that same host, or no invoice is sent. The app judges the name
+  and not the address it resolves to, and React Native follows a redirect with no way to refuse one, so a
+  server can still send the second request on to another host.
+- **What its answer is worth.** Its OK means it took the invoice. Its ERROR does not prove that it will not
+  pay, since a server can answer ERROR for a payment still in flight. Neither is shown as Paid, which
+  comes only from the wallet's own receive of that invoice.
+
 ## Authorized charges
 
 From the release that adds the Authorized charges screen (`docs/allowances.md`). Charges are paid from a

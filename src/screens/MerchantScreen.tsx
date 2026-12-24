@@ -15,14 +15,21 @@ import { Skeleton } from '../components/Skeleton'
 import { SuccessMark } from '../components/SuccessMark'
 import { GradientButton } from '../components/GradientButton'
 import { AMOUNT_KEYPAD, AmountKeypad } from '../components/AmountKeypad'
+import { cardAnswer, ChargeCardLine } from '../components/ChargeCardLine'
+import { ConfirmSheet, type ConfirmRequest } from '../components/ConfirmSheet'
 import { ExportCopy } from '../components/ExportCopy'
 import { PAPER_WIDTH, PaperReceipt, paperReceiptLayout } from '../components/PaperReceipt'
 import type { ReceiptCardView } from '../components/ReceiptCard'
 import { Regroup } from '../components/Regroup'
+import { TabIcon } from '../components/TabIcon'
 import { useFontScale } from '../components/Text'
+import { useUnderLock } from '../components/UnderLock'
 import { RECEIVE_QR_SIZE } from '../components/receiveStyles'
 import { useAnnounced } from '../hooks/useAnnounced'
+import { useChargeCard, type CodeNow, type LeaveAsked } from '../hooks/useChargeCard'
+import { useRevealAnswer } from '../hooks/useRevealAnswer'
 import { useSideBySide } from '../hooks/useSideBySide'
+import { useColors } from '../hooks/useTheme'
 import { font, qrFrame, radius, rhythm, space, textScale, touch } from '../theme'
 import { exportSizeFor, RECEIPT_PREFIX, shareCardImage } from '../wallet/addressCard'
 import { answerWithin } from '../wallet/answerWithin'
@@ -166,8 +173,10 @@ function paperView(receipt: Receipt, t: (key: string) => string): ReceiptCardVie
  */
 export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
   const { t, i18n } = useTranslation()
+  const colors = useColors()
   const large = !useSideBySide()
   const fontScale = useFontScale()
+  const figureCap = large ? textScale.aboveKeypadMax : undefined
   const figures = useRef<ScrollView>(null)
   const areaHeight = useRef(0)
   // The content height last flashed for, so each height that passes the area flashes once.
@@ -192,6 +201,34 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
   currencyNow.current = currency
   // Moved by every create, Cancel and Paid, so a create that answers after any of them is dropped.
   const createSeq = useRef(0)
+  // Whether the exit's PIN is over the screen. Exit writes it ahead of the lock's own render, so a card at
+  // the reader in between finds the screen covered, and the lock writes it only when it changes, so no
+  // other render takes that back.
+  const covered = useUnderLock()
+  const coveredDrawn = useRef(covered)
+  const coveredNow = useRef(covered)
+  if (coveredDrawn.current !== covered) {
+    coveredDrawn.current = covered
+    coveredNow.current = covered
+  }
+  // The code on screen at the instant it is asked for, since a card and its server's answers land between
+  // two renders.
+  const codeNow = useCallback((): CodeNow | null => {
+    const current = phaseNow.current
+    if (current.kind !== 'code') {
+      return null
+    }
+    const { charge: up } = current
+    return {
+      seq: createSeq.current,
+      invoice: up.invoice,
+      sats: up.sats,
+      expired: hasExpired(up, Date.now()),
+      covered: coveredNow.current,
+    }
+  }, [])
+  // The press that is waiting on the sheet, with the code it was pressed on.
+  const [leaving, setLeaving] = useState<LeaveAsked | null>(null)
   // The charges this run still watches, oldest first, with those of the file it found at mount.
   const watched = useRef<Charge[]>([])
   const fileRead = useRef(false)
@@ -279,6 +316,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
       createSeq.current += 1
       // What the phone answered at the last sale says nothing of this one, not even in its first frame.
       setLock('unknown')
+      setLeaving(null)
       show({ kind: 'paid', charge: paid, record })
     },
     [walletId, show],
@@ -650,6 +688,64 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
     )
   }
 
+  function go(way: LeaveAsked['press']): void {
+    if (way === 'cancel') {
+      toKeypad(false)
+      return
+    }
+    if (way === 'exit') {
+      // A receipt still being drawn would open the share sheet over the PIN.
+      dropReceiptJob()
+      coveredNow.current = true
+      onExit()
+      return
+    }
+    const current = phaseNow.current
+    if (current.kind === 'code') {
+      const { fiat, sats } = current.charge
+      charge(fiat?.typed ?? String(sats), fiat ? { kind: 'fiat', currency: fiat.currency } : { kind: 'sats' })
+    }
+  }
+
+  // Cancel, New code and Exit all take the code off the screen, so each asks first when a card's server may
+  // still pay it, since that payment would land with nothing here to say Paid.
+  function leave(way: LeaveAsked['press']): void {
+    const code = card.tryLeave() === 'ask' ? codeNow() : null
+    if (code === null) {
+      go(way)
+    } else {
+      setLeaving({ press: way, seq: code.seq, invoice: code.invoice })
+    }
+  }
+
+  // The answer counts only for the code it was asked about. Paid can land between the press and this call,
+  // and the sheet then has nothing left to leave. The tap is kept, since a code under the exit's PIN is on
+  // screen again if the person goes back.
+  function confirmLeave(asked: LeaveAsked): void {
+    const code = codeNow()
+    if (code !== null && code.seq === asked.seq && code.invoice === asked.invoice) {
+      go(asked.press)
+    }
+  }
+  const confirmLeaveNow = useRef(confirmLeave)
+  confirmLeaveNow.current = confirmLeave
+  // One object for as long as the question stands, since the screen draws again every second and the sheet
+  // takes a new one for another question.
+  const leaveRequest = useMemo<ConfirmRequest | null>(
+    () =>
+      leaving === null
+        ? null
+        : {
+            title: t('merchant.cardLeaveTitle'),
+            body: t('merchant.cardLeaveBody'),
+            confirm: t(LEAVE_LABEL[leaving.press]),
+            cancel: t('merchant.cardLeaveKeep'),
+            danger: true,
+            onConfirm: () => confirmLeaveNow.current(leaving),
+          },
+    [leaving, t],
+  )
+
   const header = (
     <Regroup style={[styles.header, large && styles.headerStacked]}>
       {/* A title that wraps at the largest text sizes leaves the figures under it no height on a short
@@ -675,11 +771,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
         </Txt>
       )}
       <Touch
-        onPress={() => {
-          // A receipt still being drawn would open the share sheet over the PIN.
-          dropReceiptJob()
-          onExit()
-        }}
+        onPress={() => leave('exit')}
         feedback="link"
         hitSlop={space.sm}
         style={styles.exit}>
@@ -690,30 +782,18 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
     </Regroup>
   )
 
-  // The figure a charge was made for, and its sats under it when it was made in a currency.
-  const chargeFigures = (c: Charge): React.JSX.Element => (
-    <View style={styles.figures}>
-      {c.fiat !== null ? (
-        <>
-          <Figure role="display" style={styles.centred}>
-            {chargedFigure(c, t)}
-          </Figure>
-          <Figure role="label" tone="muted" style={styles.centred}>
-            {t('merchant.approxSats', { amount: formatSats(c.sats) })}
-          </Figure>
-        </>
-      ) : (
-        <Amount value={formatSats(c.sats)} unit={t('common.sats')} role="display" style={styles.centredBox} />
-      )}
-    </View>
-  )
-
   const stale = sync === 'stale'
   const paidLine = phase.kind === 'paid' ? t('merchant.paid') : null
   useAnnounced(paidLine)
   useAnnounced(receiptFailed ? t('merchant.receiptFailed') : null)
   const failed = phase.kind === 'keypad' && phase.failed
   useAnnounced(failed ? t('merchant.createFailed') : null)
+  const codeDrawn =
+    phase.kind === 'code' ? { invoice: phase.charge.invoice, expired: hasExpired(phase.charge, now) } : null
+  const card = useChargeCard(codeNow, codeDrawn, t('merchant.cardPrompt'))
+  const said = cardAnswer(card.line, t)
+  useAnnounced(said?.words)
+  const reveal = useRevealAnswer(said !== null)
   // The area was scrolled to the notice, and an offset past what is left of its content would keep the
   // amount out of view once the notice goes.
   useEffect(() => {
@@ -815,59 +895,110 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
   if (phase.kind === 'code') {
     const c = phase.charge
     const expired = hasExpired(c, now)
+    // The sats a currency's charge comes to. At the largest text sizes they go last, so the code is whole on
+    // the screen it opens on.
+    const inSats = c.fiat !== null && (
+      <Figure role="label" tone="muted" style={styles.centred}>
+        {t('merchant.approxSats', { amount: formatSats(c.sats) })}
+      </Figure>
+    )
+    const about = (
+      <>
+        {!expired && (
+          <Txt role="caption" tone="muted" style={styles.centred}>
+            {t('merchant.expiresIn', { time: formatClock(msLeft(c, now), i18n.language) })}
+          </Txt>
+        )}
+        {/* Offline the screen never reads as unpaid: a payment of this code shows once the
+            connection is back. */}
+        {stale && (
+          <Txt role="caption" tone="muted" style={styles.centred}>
+            {t('merchant.offline')}
+          </Txt>
+        )}
+      </>
+    )
+    const cardLine = (
+      <ChargeCardLine line={card.line} expired={expired} onPlace={reveal.onPlace} onAnswer={reveal.onAnswer} />
+    )
     return (
       <View style={styles.root}>
         {header}
         <Screen
           scroll
           layout="padded"
+          contentStyle={styles.codeBody}
+          scroller={reveal.scroller}
           footer={
             <View style={styles.footer}>
-              {expired && <GradientButton label={t('merchant.again')} onPress={() => charge(c.fiat?.typed ?? String(c.sats), c.fiat ? { kind: 'fiat', currency: c.fiat.currency } : { kind: 'sats' })} />}
-              <GradientButton label={t('common.cancel')} variant="secondary" onPress={() => toKeypad(false)} />
+              {expired && <GradientButton label={t('merchant.again')} onPress={() => leave('again')} />}
+              {/* An iPhone reads a card only under a press. While a card holds the code the button keeps its
+                  box, so Cancel stays under the same finger. */}
+              {!expired && Platform.OS === 'ios' && (
+                <GradientButton
+                  label={t('merchant.cardTap')}
+                  variant="secondary"
+                  singleLine={large}
+                  concealed={!card.canTap}
+                  icon={<TabIcon name="nfc" color={colors.text} size={22} />}
+                  onPress={card.tapCard}
+                />
+              )}
+              <GradientButton label={t('common.cancel')} variant="secondary" onPress={() => leave('cancel')} />
             </View>
           }>
-          {chargeFigures(c)}
-          {expired ? (
-            <Card centered gap="sm" style={styles.codeCard} padding="roomy">
-              <Txt role="labelStrong" style={styles.centred}>
-                {t('merchant.expired')}
-              </Txt>
-              <Txt role="caption" tone="muted" style={styles.centred}>
-                {t('merchant.expiredBody')}
-              </Txt>
-            </Card>
-          ) : (
-            <Card centered style={styles.codeCard}>
-              <View
-                accessible
-                accessibilityRole="image"
-                accessibilityLabel={t('merchant.codeLabel', { amount: chargedFigure(c, t) })}
-                style={qrFrame}>
-                <QRCode value={c.invoice} size={RECEIVE_QR_SIZE} />
-              </View>
-            </Card>
-          )}
-          <View style={styles.status}>
-            {!expired && (
-              <>
-                <Txt role="caption" tone="muted" style={styles.centred}>
-                  {t('merchant.expiresIn', { time: formatClock(msLeft(c, now), i18n.language) })}
-                </Txt>
-                <Txt role="label" style={styles.centred}>
-                  {t('merchant.waiting')}
-                </Txt>
-              </>
+          <View style={styles.figures}>
+            {c.fiat !== null ? (
+              <Figure role="display" maxFontSizeMultiplier={figureCap} style={styles.centred}>
+                {chargedFigure(c, t)}
+              </Figure>
+            ) : (
+              <Amount
+                value={formatSats(c.sats)}
+                unit={t('common.sats')}
+                role="display"
+                maxFontSizeMultiplier={figureCap}
+                style={styles.centredBox}
+              />
             )}
-            {/* Offline the screen never reads as unpaid: a payment of this code shows once the
-                connection is back. */}
-            {stale && (
-              <Txt role="caption" tone="muted" style={styles.centred}>
-                {t('merchant.offline')}
-              </Txt>
+            {!large && inSats}
+          </View>
+          <View style={styles.code} onLayout={reveal.onBlock}>
+            {expired ? (
+              <Card centered gap="sm" style={styles.codeCard} padding="roomy">
+                <Txt role="labelStrong" style={styles.centred}>
+                  {t('merchant.expired')}
+                </Txt>
+                <Txt role="caption" tone="muted" style={styles.centred}>
+                  {t('merchant.expiredBody')}
+                </Txt>
+              </Card>
+            ) : (
+              <Card centered style={styles.codeCard}>
+                <View
+                  accessible
+                  accessibilityRole="image"
+                  accessibilityLabel={t('merchant.codeLabel', { amount: chargedFigure(c, t) })}
+                  style={qrFrame}>
+                  <QRCode value={c.invoice} size={RECEIVE_QR_SIZE} />
+                </View>
+              </Card>
+            )}
+            {large ? (
+              <>
+                {cardLine}
+                {about}
+                {inSats}
+              </>
+            ) : (
+              <>
+                {about}
+                {cardLine}
+              </>
             )}
           </View>
         </Screen>
+        <ConfirmSheet request={leaveRequest} onClose={() => setLeaving(null)} />
       </View>
     )
   }
@@ -881,7 +1012,6 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
     unit !== null &&
     (unit.kind === 'fiat' && knownRate === null ? typedValue(typed) > 0 : chargeSats(typed, unit, knownRate) !== null)
 
-  const figureCap = large ? textScale.aboveKeypadMax : undefined
   const figureHeight = font.leading.display * Math.min(fontScale, figureCap ?? fontScale)
   const lineHeight = font.leading.sm * fontScale
   const notice = (
@@ -1001,6 +1131,13 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
   )
 }
 
+// The sheet's confirm says what the press that opened it does.
+const LEAVE_LABEL = {
+  cancel: 'merchant.cardCancelConfirm',
+  again: 'merchant.again',
+  exit: 'merchant.exit',
+} as const
+
 const FIGURE_SKELETON = 160
 const LINE_SKELETON = 96
 
@@ -1042,11 +1179,17 @@ const styles = StyleSheet.create({
     paddingTop: 0,
     gap: rhythm.section,
   },
+  // Held from the top, so the code stays where it is whatever the line under it says.
+  codeBody: {
+    paddingTop: rhythm.headerToContent,
+    gap: rhythm.section,
+  },
   figures: {
     alignItems: 'center',
     gap: space.sm,
-    marginTop: rhythm.headerToContent,
-    marginBottom: rhythm.section,
+  },
+  code: {
+    gap: space.sm,
   },
   figuresArea: {
     flexGrow: 0,
@@ -1091,11 +1234,6 @@ const styles = StyleSheet.create({
   },
   codeCard: {
     minHeight: RECEIVE_QR_SIZE + space.lg * 2,
-  },
-  status: {
-    alignItems: 'center',
-    gap: space.sm,
-    marginTop: space.sm,
   },
   // Screen's footer spans the screen's width, so the footer pads its own action.
   footer: {

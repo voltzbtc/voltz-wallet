@@ -1716,7 +1716,25 @@
     "codeLabel": "Kode pembayaran untuk {{amount}}",
     "decimal": "Pemisah desimal",
     "approxSats": "≈ {{amount}} sats",
-    "sats": "{{amount}} sats"
+    "sats": "{{amount}} sats",
+    "cardHint": "Atau tempelkan kartu Lightning",
+    "cardNfcOff": "Aktifkan NFC untuk menerima kartu Lightning",
+    "cardTap": "Tempelkan kartu",
+    "cardPrompt": "Dekatkan kartu ke bagian atas iPhone",
+    "cardSending": "Mengirim tagihan ke kartu…",
+    "cardAccepted": "Kartu menyetujui. Menunggu pembayarannya.",
+    "cardDeclined": "Kartu menolak. Bayar dengan kode.",
+    "cardDeclinedSays": "Kartu menolak. Servernya menjawab “{{reason}}”. Bayar dengan kode.",
+    "cardBelowMin": "Kartu ini membayar mulai dari {{amount}}. Bayar dengan kode.",
+    "cardAboveMax": "Kartu ini membayar hingga {{amount}}. Bayar dengan kode.",
+    "cardNoAnswer": "Tidak ada jawaban dari server kartu. Periksa koneksi dan coba lagi.",
+    "cardUnknown": "Server kartu tidak mengonfirmasi. Jika kartu membayar, layar ini menampilkan Lunas.",
+    "cardCannotPay": "Kartu ini tidak bisa membayar di sini. Bayar dengan kode.",
+    "cardNotRead": "Kartu tidak terbaca. Coba lagi.",
+    "cardLeaveTitle": "Kartu masih bisa membayar kode ini",
+    "cardLeaveBody": "Jika kartu membayar setelah ini, pembayarannya masuk, tetapi layar ini tidak akan menampilkan Lunas.",
+    "cardCancelConfirm": "Batalkan kode",
+    "cardLeaveKeep": "Tetap menunggu"
   },
   "allowance": {
     "remove": {

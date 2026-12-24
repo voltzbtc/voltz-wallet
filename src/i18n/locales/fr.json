@@ -1756,7 +1756,25 @@
     "codeLabel": "Code de paiement pour {{amount}}",
     "decimal": "Séparateur décimal",
     "approxSats": "≈ {{amount}} sats",
-    "sats": "{{amount}} sats"
+    "sats": "{{amount}} sats",
+    "cardHint": "Ou approchez une carte Lightning",
+    "cardNfcOff": "Activez le NFC pour accepter les cartes Lightning",
+    "cardTap": "Approcher une carte",
+    "cardPrompt": "Approchez la carte du haut de l'iPhone",
+    "cardSending": "Envoi de l'encaissement à la carte…",
+    "cardAccepted": "La carte a accepté. En attente de son paiement.",
+    "cardDeclined": "La carte a refusé. Payez avec le code.",
+    "cardDeclinedSays": "La carte a refusé. Son serveur indique « {{reason}} ». Payez avec le code.",
+    "cardBelowMin": "Cette carte paie à partir de {{amount}}. Payez avec le code.",
+    "cardAboveMax": "Cette carte paie jusqu'à {{amount}}. Payez avec le code.",
+    "cardNoAnswer": "Pas de réponse du serveur de la carte. Vérifiez la connexion et réessayez.",
+    "cardUnknown": "Le serveur de la carte n'a pas confirmé. S'il paie, cet écran affichera Payé.",
+    "cardCannotPay": "Cette carte ne peut pas payer ici. Payez avec le code.",
+    "cardNotRead": "La carte n'a pas été lue. Réessayez.",
+    "cardLeaveTitle": "Une carte peut encore payer ce code",
+    "cardLeaveBody": "Si elle paie après cela, le paiement arrivera, mais cet écran n'affichera pas Payé.",
+    "cardCancelConfirm": "Annuler le code",
+    "cardLeaveKeep": "Continuer d'attendre"
   },
   "allowance": {
     "remove": {

@@ -1736,7 +1736,25 @@
     "codeLabel": "{{amount}} için ödeme kodu",
     "decimal": "Ondalık ayırıcı",
     "approxSats": "≈ {{amount}} sats",
-    "sats": "{{amount}} sats"
+    "sats": "{{amount}} sats",
+    "cardHint": "Ya da bir Lightning kartı yaklaştırın",
+    "cardNfcOff": "Lightning kartı kabul etmek için NFC'yi açın",
+    "cardTap": "Kart yaklaştır",
+    "cardPrompt": "Kartı iPhone'un üst kısmına yaklaştırın",
+    "cardSending": "Tahsilat karta gönderiliyor…",
+    "cardAccepted": "Kart kabul etti. Ödemesi bekleniyor.",
+    "cardDeclined": "Kart reddetti. Kodla ödeyin.",
+    "cardDeclinedSays": "Kart reddetti. Sunucusu “{{reason}}” diyor. Kodla ödeyin.",
+    "cardBelowMin": "Bu kart en az {{amount}} öder. Kodla ödeyin.",
+    "cardAboveMax": "Bu kart en fazla {{amount}} öder. Kodla ödeyin.",
+    "cardNoAnswer": "Kartın sunucusundan yanıt yok. Bağlantıyı kontrol edip tekrar deneyin.",
+    "cardUnknown": "Kartın sunucusu teyit etmedi. Öderse bu ekran Ödendi gösterir.",
+    "cardCannotPay": "Bu kart burada ödeme yapamaz. Kodla ödeyin.",
+    "cardNotRead": "Kart okunamadı. Tekrar deneyin.",
+    "cardLeaveTitle": "Bir kart bu kodu hâlâ ödeyebilir",
+    "cardLeaveBody": "Bundan sonra öderse ödeme gelir, ama bu ekran Ödendi göstermez.",
+    "cardCancelConfirm": "Kodu iptal et",
+    "cardLeaveKeep": "Beklemeye devam et"
   },
   "allowance": {
     "remove": {

@@ -161,6 +161,20 @@ test('the secondary variant also draws at full strength while it loads, even whe
   expect(StyleSheet.flatten(host.props.style).opacity).toBeUndefined()
 })
 
+test('a secondary button its caller conceals is out of sight, touch and screen readers, in the same box', () => {
+  const tree = render({ variant: 'secondary', concealed: true })
+  const host = hostOf(tree)
+  const { opacity, ...box } = styleOf(tree)
+
+  expect(opacity).toBe(alpha.concealed)
+  expect(box).toEqual(styleOf(render({ variant: 'secondary' })))
+  expect(host.props.pointerEvents).toBe('none')
+  expect(host.props.focusable).toBe(false)
+  expect(host.props.accessibilityElementsHidden).toBe(true)
+  expect(host.props.importantForAccessibility).toBe('no-hide-descendants')
+  expect(pressableOf(tree).props.disabled).toBe(true)
+})
+
 // Too narrow to wrap between words, Home's half-width actions broke the word itself ("Envi / ar") at
 // the largest text size. A single-line button shrinks its label instead.
 test('a single-line button keeps its label on one line that shrinks to fit', () => {

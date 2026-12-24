@@ -1816,7 +1816,25 @@
     "codeLabel": "رمز الدفع لمبلغ {{amount}}",
     "decimal": "الفاصلة العشرية",
     "approxSats": "≈ {{amount}} sats",
-    "sats": "{{amount}} sats"
+    "sats": "{{amount}} sats",
+    "cardHint": "أو قرّب بطاقة Lightning",
+    "cardNfcOff": "شغّل NFC لقبول بطاقات Lightning",
+    "cardTap": "قرّب البطاقة",
+    "cardPrompt": "قرّب البطاقة من أعلى iPhone",
+    "cardSending": "جارٍ إرسال طلب التحصيل إلى البطاقة…",
+    "cardAccepted": "قبلت البطاقة. بانتظار دفعها.",
+    "cardDeclined": "رفضت البطاقة الدفع. ادفع بالرمز.",
+    "cardDeclinedSays": "رفضت البطاقة الدفع. يقول خادمها «{{reason}}». ادفع بالرمز.",
+    "cardBelowMin": "تدفع هذه البطاقة ابتداءً من {{amount}}. ادفع بالرمز.",
+    "cardAboveMax": "تدفع هذه البطاقة حتى {{amount}}. ادفع بالرمز.",
+    "cardNoAnswer": "لا رد من خادم البطاقة. تحقق من الاتصال وحاول مرة أخرى.",
+    "cardUnknown": "لم يؤكد خادم البطاقة. إذا دفعت البطاقة، فستعرض هذه الشاشة «تم الدفع».",
+    "cardCannotPay": "لا يمكن لهذه البطاقة الدفع هنا. ادفع بالرمز.",
+    "cardNotRead": "تعذّرت قراءة البطاقة. حاول مرة أخرى.",
+    "cardLeaveTitle": "ما زال بإمكان بطاقة أن تدفع هذا الرمز",
+    "cardLeaveBody": "إذا دفعت البطاقة بعد ذلك، فستصل الدفعة، لكن هذه الشاشة لن تعرض «تم الدفع».",
+    "cardCancelConfirm": "إلغاء الرمز",
+    "cardLeaveKeep": "مواصلة الانتظار"
   },
   "allowance": {
     "remove": {

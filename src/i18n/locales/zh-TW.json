@@ -1716,7 +1716,25 @@
     "codeLabel": "{{amount}} 的付款碼",
     "decimal": "小數點",
     "approxSats": "≈ {{amount}} sats",
-    "sats": "{{amount}} sats"
+    "sats": "{{amount}} sats",
+    "cardHint": "或將 Lightning 卡貼近手機",
+    "cardNfcOff": "開啟 NFC 以接受 Lightning 卡",
+    "cardTap": "感應卡片",
+    "cardPrompt": "將卡片靠近 iPhone 頂部",
+    "cardSending": "正在將收款要求傳送給卡片…",
+    "cardAccepted": "卡片已接受。正在等待它付款。",
+    "cardDeclined": "卡片已拒絕。請用此碼付款。",
+    "cardDeclinedSays": "卡片已拒絕。其伺服器回覆「{{reason}}」。請用此碼付款。",
+    "cardBelowMin": "此卡最低支付 {{amount}}。請用此碼付款。",
+    "cardAboveMax": "此卡最高支付 {{amount}}。請用此碼付款。",
+    "cardNoAnswer": "卡片的伺服器沒有回應。請檢查連線後再試一次。",
+    "cardUnknown": "卡片的伺服器未確認。如果它付款，此畫面會顯示「已付款」。",
+    "cardCannotPay": "此卡無法在這裡付款。請用此碼付款。",
+    "cardNotRead": "未能讀取卡片。請再試一次。",
+    "cardLeaveTitle": "卡片仍可能為此碼付款",
+    "cardLeaveBody": "如果它在此之後付款，付款仍會送達，但此畫面不會顯示「已付款」。",
+    "cardCancelConfirm": "取消此碼",
+    "cardLeaveKeep": "繼續等待"
   },
   "allowance": {
     "remove": {
