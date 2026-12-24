@@ -33,8 +33,10 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  # The toolchain the artifacts are built with; a change here is a change of artifact.
-  RUST_TOOLCHAIN: 1.97.1
+  # The toolchain the artifacts are built with; a change here is a change of artifact. 1.98 or
+  # later, since an older one strips an Apple dylib into a form that Xcode 27's linker refuses
+  # (rust-lang/rust#157750).
+  RUST_TOOLCHAIN: 1.100.1
   CARGO_TERM_COLOR: never
 
 jobs:
