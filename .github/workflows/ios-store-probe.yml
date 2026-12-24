@@ -40,7 +40,7 @@ jobs:
           {
             echo "iOS $VERSION, $(sysctl -n hw.ncpu) cpus"
             echo
-            echo "| run | class | priority | passed | failed | relayed | lost | |"
+            echo "| run | class | priority | passed | failed | relayed at once | relayed later | |"
             echo "| --- | --- | --- | --- | --- | --- | --- | --- |"
           } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: build
@@ -53,51 +53,31 @@ jobs:
             -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd" ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
             -only-testing:MiniTests/VoltzStoreCoreTests/testLoadsTheSixConsumablesAndLeavesAnUnknownIdOut \
             > "$RUNNER_TEMP/first.log" 2>&1 || echo "the first process did not pass"
-      - name: open after no update at all
+      - name: fixed
         if: ${{ !cancelled() }}
         continue-on-error: true
-        timeout-minutes: 10
-        run: probe/run.sh open-deaf NextTests deaf 5 testWhatNoUpdateToldIsStillOpen
-      - name: before, background
+        timeout-minutes: 25
+        run: probe/run.sh fixed VoltzStoreCoreTests utility 12
+      - name: a core that relays nothing
         if: ${{ !cancelled() }}
         continue-on-error: true
-        timeout-minutes: 20
-        run: probe/run.sh before-background VoltzStoreCoreTests background 5
-      - name: before, utility
-        if: ${{ !cancelled() }}
-        continue-on-error: true
-        timeout-minutes: 20
-        run: probe/run.sh before-utility VoltzStoreCoreTests utility 5
-      - name: after, background
-        if: ${{ !cancelled() }}
-        continue-on-error: true
-        timeout-minutes: 20
-        run: probe/run.sh after-background NextTests background 5
-      - name: after, a core that relays nothing
-        if: ${{ !cancelled() }}
-        continue-on-error: true
-        timeout-minutes: 10
-        run: probe/run.sh after-deaf NextTests deaf 1
+        timeout-minutes: 25
+        run: probe/run.sh deaf VoltzStoreCoreTests deaf 2
       - name: load
         if: ${{ !cancelled() }}
         run: |
           for _ in $(seq "$(( $(sysctl -n hw.ncpu) * 2 ))"); do nohup yes > /dev/null 2>&1 & done
           sleep 1; uptime
-      - name: before, background, loaded
+      - name: fixed, loaded
         if: ${{ !cancelled() }}
         continue-on-error: true
-        timeout-minutes: 20
-        run: probe/run.sh loaded-before-background VoltzStoreCoreTests background 4
-      - name: before, utility, loaded
+        timeout-minutes: 25
+        run: probe/run.sh loaded-fixed VoltzStoreCoreTests utility 12
+      - name: at background priority, loaded
         if: ${{ !cancelled() }}
         continue-on-error: true
-        timeout-minutes: 20
-        run: probe/run.sh loaded-before-utility VoltzStoreCoreTests utility 4
-      - name: after, background, loaded
-        if: ${{ !cancelled() }}
-        continue-on-error: true
-        timeout-minutes: 20
-        run: probe/run.sh loaded-after-background NextTests background 4
+        timeout-minutes: 25
+        run: probe/run.sh loaded-background VoltzStoreCoreTests background 3
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

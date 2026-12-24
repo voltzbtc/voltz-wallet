@@ -23,12 +23,16 @@ import UIKit
 
   // Apple hands the transactions left unfinished to Transaction.updates once, right after launch, so
   // the listener starts from the app delegate, before the JS runtime and this module exist.
+  //
+  // Utility, not the background priority of Apple's sample. StoreKit reads an update at the listener's
+  // priority, and a busy machine leaves background work waiting for tens of seconds, during which it
+  // drops the notices that follow.
   public func start() {
     lock.lock()
     defer { lock.unlock() }
     guard listening == nil else { return }
     let named = ProcessInfo.processInfo.environment["CORE_PRIORITY"]
-    let priority: TaskPriority? = named == "utility" ? .utility : named == "default" ? nil : .background
+    let priority: TaskPriority = named == "background" ? .background : .utility
     listening = Task.detached(priority: priority) { [weak self] in
       for await result in Transaction.updates {
         if named == "deaf" { continue }
