@@ -51,7 +51,7 @@ test('the words a print goes over in are ones receiptOut.ts knows', () => {
     ...[...CORE.matchAll(/\bresolve\("(\w+)"\)/g)].map(match => match[1]),
     ...[...CORE.matchAll(/job\.answer\(([^\n]*)\)/g)].flatMap(match => match[1].match(/(?<=")\w+(?=")/g) ?? []),
   ]
-  expect([...new Set(said)].sort()).toEqual(['cancelled', 'completed', 'failed', 'noAnswer', 'unavailable', 'unsent'])
+  expect([...new Set(said)].sort()).toEqual(['cancelled', 'completed', 'failed', 'unavailable', 'unsent'])
   for (const word of said.filter(each => each !== 'unavailable')) {
     expect(PRINT_ANSWERS).toContain(word)
   }

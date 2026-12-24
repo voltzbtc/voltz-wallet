@@ -21,8 +21,10 @@ shop's name printed over it, whether the counter may open the phone's own print 
 until the owner turns it on, and on an iPhone the printer the counter prints on without them. The Printer
 row opens the system's list, names the printer chosen and lets it be removed. The list shows what is on the
 owner's network, so the mode never opens it. The switch and the printer are written at once and the name
-when its field or the screen is left. A switch or a printer the file refused goes back to what the file
-holds, and Start waits for every write and does not start on one that failed. The mode reads them at its
+when its field or the screen is left. A name longer than its line shows its start at rest, which on Android
+takes holding the caret there until the field is in use. A switch or a printer the file refused goes back to what the file
+holds, and Start waits for every write and does not start on one that failed, which it says over the
+button. A file the platform refuses to read leaves the settings undrawn, since the switch may be on in it. The mode reads them at its
 start and never writes them. A build with no native side for the receipt draws none of them
 (`counterHasReceipts` in `src/wallet/receiptOut.ts`), since nothing at its counter would follow them.
 
@@ -77,7 +79,8 @@ the kind Bolt Card describes). The code stays on screen the whole time, and eith
 
 - On Android the reader listens for as long as the mode is on, so a card is touched to the phone with
   nothing pressed, and the line under the code says so. With NFC off it says to turn it on. On an iPhone
-  Tap a card opens the system's reading sheet, one press for each card.
+  Tap a card opens the system's reading sheet, one press for each card. An iPhone or iPad with no reader
+  is offered no press, by the question Send asks before its own chip (`nfcState`).
 - The card's server is asked what it pays. When the charge fits, that server is sent the code's own
   invoice, once, to pay as any other payer would. Which hosts are asked, and what that server learns, are
   in [trust-model.md](trust-model.md).
@@ -86,6 +89,9 @@ the kind Bolt Card describes). The code stays on screen the whole time, and eith
 - Until the invoice leaves the phone, a card that was refused, did not answer or cannot pay here lets the
   next one in. Once it left, the code takes no other card, whatever the server says, because an answer of
   "failed" can come before the payment does. On an iPhone the button goes out of sight and keeps its place.
+- On Android a card that was refused, or cannot pay this charge, rests for two and a half seconds, so one
+  still held to the phone is not read over and over. The same card is told by its link before the query,
+  which changes at every read. After no answer the line asks for another try, so nothing rests.
 - A payment of a code that has left the screen shows no Paid, so while a card's server holds the code,
   Cancel, New code and Exit ask first. Going back from the exit PIN finds the code as it was, still held.
 - Cancel over a card that has only been read asks nothing, and its server's first answer is then dropped.
@@ -123,7 +129,7 @@ the phone, so either opens only while both of these hold (`counterOffers` in `sr
   and a build with no native side to ask (`lockState` in `src/wallet/receiptOut.ts`).
 
 The lock is read when Paid is drawn, at each return to the app, at the press on Send receipt, and once
-more right before either screen opens, after the receipt is drawn and its PDF written. An answer that
+more right before either screen opens, after the receipt is drawn and its file written. An answer that
 shuts them closes the receipt back to Paid. Android answers `ActivityManager.getLockTaskModeState()` and iOS
 `UIAccessibility.isGuidedAccessEnabled`. Print also needs a phone that can print at all (`canPrint`), asked
 at each Paid.
@@ -173,9 +179,9 @@ closed, opens on the keypad.
 
 ## Leaving
 
-Exit asks the PIN on the keypad, after the question a card's hold on the code brings up. It accepts the decoy PIN as the lock does, never offers the
-biometric, and counts every wrong PIN in `pin.ts` with the same wait. Forgot PIN leads to the erase,
-as on the lock. Android's back closes the PIN and stays in the mode. A `lightning:` link or a
+Exit asks the PIN on the keypad, after the question a card's hold on the code brings up. It accepts the
+decoy PIN as the lock does, never offers the biometric, and counts every wrong PIN in `pin.ts` with the
+same wait. Forgot PIN leads to the erase, as on the lock. Android's back closes the PIN and stays in the mode. A `lightning:` link or a
 notification tap that arrives during the mode is dropped on the way out, never opened.
 
 The relock does not run in the mode, since the screen holds nothing a returning person could misuse.

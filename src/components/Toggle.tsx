@@ -5,6 +5,9 @@ import { Switch } from 'react-native'
 import { useAccent } from '../wallet/dollarMode'
 import { useColors } from '../hooks/useTheme'
 
+// React Native pins the iOS switch to the top of its row, whatever the row says of its children.
+const CENTRED = { alignSelf: 'center' } as const
+
 type Props = {
   value: boolean
   onValueChange: (value: boolean) => void
@@ -28,6 +31,7 @@ export function Toggle({ value, onValueChange, disabled, accessibilityLabel }: P
       thumbColor={colors.toggleThumb}
       trackColor={{ true: accent, false: colors.surfaceRaised }}
       ios_backgroundColor={colors.surfaceRaised}
+      style={CENTRED}
     />
   )
 }

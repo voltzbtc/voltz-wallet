@@ -122,7 +122,8 @@ export function cardLink(text: string): CardLink | null {
   if (scheme === undefined) {
     return null
   }
-  const rest = bare.slice(scheme.length)
+  // A host reads the same in any case and the app's checks take it in lower, while the path keeps its own.
+  const rest = bare.slice(scheme.length).replace(/^[A-Za-z0-9.-]+/, host => host.toLowerCase())
   const url = `https://${rest}`
   return acceptedHost(url) === null ? null : { input: `lnurlw://${rest}`, url }
 }
@@ -158,10 +159,10 @@ export function callbackUrl({ callback, k1, invoice }: CardCallback): string {
 
 const MAX_REASON_CHARS = 80
 const FIRST_CHARS = new RegExp(`^.{0,${MAX_REASON_CHARS}}`, 'u')
-// Every control but those `\s` folds, and the marks that reorder text, which could draw the server's
-// words over the app's.
+// Every control but those `\s` folds, the marks that reorder text, which could draw the server's words over
+// the app's, and the marks with no width. The two joiners stay, since Persian and Hindi are written with them.
 // eslint-disable-next-line no-control-regex
-const UNSEEN = /[\u0000-\u0008\u000e-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g
+const UNSEEN = /[\u0000-\u0008\u000e-\u001f\u007f-\u009f\u061c\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/g
 
 /** A server's reason fit to be quoted on one line, or undefined when it gave none. */
 export function cleanReason(reason: unknown): string | undefined {
@@ -257,7 +258,7 @@ export function letsIn(current: Tap | null, code: CodeNow | null, now: number): 
   return OPEN_ENDINGS.has(current.step) && now >= (current.restUntil ?? 0)
 }
 
-/** How long a refused card rests on Android, so one still held to the phone is not read again at once. */
+/** How long a card that cannot pay, or was refused, rests on Android, so one held there is not read again at once. */
 export const REFUSED_REST_MS = 2_500
 
 const ASKED_AT: Record<TapAnswer['kind'], TapStep> = {

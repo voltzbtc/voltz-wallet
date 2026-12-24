@@ -55,6 +55,19 @@ it('reports what was typed', () => {
   expect(typed).toEqual(['abc'])
 })
 
+it('draws its value once, in the input and in its own colour, at rest and in use', () => {
+  const tree = field({ value: 'Padaria e Confeitaria Vinte e Um' })
+  const once = () => {
+    expect(tree.root.findAllByType(Text)).toHaveLength(0)
+    expect(flat(input(tree).props.style).color).toBe(colors.text)
+  }
+  once()
+  ReactTestRenderer.act(() => input(tree).props.onFocus({}))
+  once()
+  ReactTestRenderer.act(() => input(tree).props.onBlur({}))
+  once()
+})
+
 it('is as tall and as padded as a picker row, by declaring it rather than by adding padding', () => {
   // A hand-written `paddingVertical: 14` reaches a height only through the line height it pads, and
   // stops holding the moment the device scales type, so the height is declared instead.

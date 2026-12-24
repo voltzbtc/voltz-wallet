@@ -1,6 +1,6 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
-import { Platform, ScrollView, Share, Text } from 'react-native'
+import { Dimensions, Platform, ScrollView, Share, Text } from 'react-native'
 import Svg from 'react-native-svg'
 import RNFS from 'react-native-fs'
 import i18n from '../src/i18n'
@@ -8,14 +8,18 @@ import { ErrorBox } from '../src/components/ErrorBox'
 import { GradientButton } from '../src/components/GradientButton'
 import { Notice } from '../src/components/Notice'
 import { PaperReceipt, paperReceiptLayout } from '../src/components/PaperReceipt'
-import { ReceiptCard } from '../src/components/ReceiptCard'
+import { ReceiptCard, receiptCardLayout } from '../src/components/ReceiptCard'
 import { TransactionDetailSheet } from '../src/components/TransactionDetailSheet'
+import { space, touch } from '../src/theme'
 import type { HistoryItem } from '../src/wallet/payment'
+import { RECEIPT_WIDTH } from '../src/wallet/receipt'
 import { RECEIPT_WIDTH_MM } from '../src/wallet/receiptOut'
 
 // Share as PDF and Print on the receipt of a payment in the history, in a build that has the receipt's
 // native side. Both draw on paper the receipt the image states, and leave the image as it is.
 
+let mockInsets = { top: 0, right: 0, bottom: 0, left: 0 }
+jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => mockInsets }))
 jest.mock('../specs/NativeVoltzReceipt')
 jest.mock('../specs/NativeVoltzShare')
 
@@ -70,7 +74,7 @@ afterEach(async () => {
 })
 
 const sheet = (item: HistoryItem | null) => (
-  <TransactionDetailSheet item={item} onClose={() => undefined} readPayment={async id => ({ ...SENT, id })} />
+  <TransactionDetailSheet item={item} onClose={() => undefined} readPayment={async id => ({ ...(item ?? SENT), id })} />
 )
 
 async function settle(): Promise<void> {
@@ -98,9 +102,9 @@ async function press(key: string): Promise<void> {
   await settle()
 }
 
-async function openReceipt(): Promise<void> {
+async function openReceipt(item: HistoryItem = SENT): Promise<void> {
   await ReactTestRenderer.act(async () => {
-    tree = ReactTestRenderer.create(sheet(SENT))
+    tree = ReactTestRenderer.create(sheet(item))
   })
   await press('receipt.share')
 }
@@ -234,6 +238,138 @@ test('while it prints it says nothing, takes no second print, and still shares',
   expect(printer.jobs()).toHaveLength(1)
 })
 
+describe('the room the preview takes', () => {
+  // Phones by their window and the insets iOS, or Android with a gesture bar, reports.
+  const PHONES = [
+    ['402 x 874', { width: 402, height: 874 }, { top: 62, bottom: 34 }],
+    ['411 x 914', { width: 411, height: 914 }, { top: 24, bottom: 24 }],
+    ['393 x 852', { width: 393, height: 852 }, { top: 59, bottom: 34 }],
+    ['375 x 667', { width: 375, height: 667 }, { top: 20, bottom: 0 }],
+  ] as const
+  const start = Dimensions.get('window')
+  // One line of the 18 point title, and of the button that is its least height.
+  const TITLE = 18 * 1.2
+  const FOUR = 4 * touch.action + 3 * space.lg
+
+  const resize = (size: typeof start): Promise<void> =>
+    ReactTestRenderer.act(async () => Dimensions.set({ window: size, screen: size }))
+
+  async function openOn(
+    size: { width: number; height: number },
+    insets: { top: number; bottom: number },
+    { item = SENT, fontScale = 1 } = {},
+  ): Promise<void> {
+    mockInsets = { ...insets, left: 0, right: 0 }
+    await resize({ ...start, ...size, fontScale })
+    await openReceipt(item)
+  }
+
+  // What a sheet at 90% of the window leaves its body, under the 44 of the handle and over the 24 of the
+  // panel's padding and the inset.
+  const roomOn = (height: number, bottom: number): number => height * 0.9 - 44 - 24 - bottom
+
+  const drawn = (): number => {
+    const { view, width } = tree.root.findAllByType(ReceiptCard).at(-1)!.props
+    return (width * receiptCardLayout(view).height) / RECEIPT_WIDTH
+  }
+
+  const lays = async (node: ReactTestRenderer.ReactTestInstance, height: number): Promise<void> => {
+    await ReactTestRenderer.act(async () => node.props.onLayout({ nativeEvent: { layout: { height } } }))
+  }
+  const host = (testID: string): ReactTestRenderer.ReactTestInstance =>
+    tree.root.findAll(n => n.props.testID === testID && typeof n.type === 'string')[0]!
+  const title = (): ReactTestRenderer.ReactTestInstance =>
+    tree.root.findAllByType(Text).find(n => n.props.children === i18n.t('receipt.share'))!
+
+  afterEach(async () => {
+    mockInsets = { top: 0, right: 0, bottom: 0, left: 0 }
+    await resize(start)
+  })
+
+  // The walked receipt, one with every line a send can state over the densest QR, and one with none of them.
+  const RECEIPTS: [string, HistoryItem][] = [
+    ['a payment sent', SENT],
+    ['a payment sent with the longest lines', { ...SENT, invoice: `lnbc${'2'.repeat(1500)}`, lnAddress: `${'nome'.repeat(12)}@usevoltz.app` }],
+    ['a payment received', { ...SENT, direction: 'received', destination: undefined, lnAddress: undefined, preimage: undefined }],
+  ]
+
+  describe.each(PHONES)('on %s', (_name, size, insets) => {
+    test.each(RECEIPTS)('%s leaves its four buttons whole, laid out or not', async (_receipt, item) => {
+      await openOn(size, insets, { item })
+      expect(labels()).toHaveLength(4)
+      const room = roomOn(size.height, insets.bottom)
+      expect(TITLE + space.lg + drawn() + space.lg + FOUR).toBeLessThanOrEqual(room)
+      // Android draws the title taller.
+      await lays(title(), 24)
+      await lays(host('receipt-actions'), FOUR)
+      expect(24 + space.lg + drawn() + space.lg + FOUR).toBeLessThanOrEqual(room)
+      expect(drawn()).toBeGreaterThan(size.height * 0.2)
+    })
+
+    // Android's Arabic face stands taller than its Latin one, which takes a button of one line past its least
+    // height, and the title with it.
+    test('a script that draws its buttons and its title taller leaves the four whole', async () => {
+      await openOn(size, insets)
+      const [tallTitle, taller] = [29, 4 * 56 + 3 * space.lg]
+      expect(taller).toBeGreaterThan(FOUR)
+      await lays(title(), tallTitle)
+      await lays(host('receipt-actions'), taller)
+      expect(tallTitle + space.lg + drawn() + space.lg + taller).toBeLessThanOrEqual(roomOn(size.height, insets.bottom))
+      expect(drawn()).toBeGreaterThan(size.height * 0.2)
+    })
+
+    // The longest answer, the German one, takes three lines on each of them.
+    test('the longest answer over them leaves them whole too', async () => {
+      await openOn(size, insets)
+      await lays(title(), TITLE)
+      await lays(host('receipt-actions'), FOUR)
+      printer.answers('noAnswer')
+      await printPaper()
+      await lays(host('receipt-answer'), 92)
+      expect(TITLE + space.lg + drawn() + space.lg + 92 + space.lg + FOUR).toBeLessThanOrEqual(
+        roomOn(size.height, insets.bottom),
+      )
+    })
+  })
+
+  test('a tall receipt takes all that is left, and gives it up to a label of two lines', async () => {
+    await openOn({ width: 402, height: 874 }, { top: 62, bottom: 34 })
+    const left = roomOn(874, 34) - TITLE - FOUR - 2 * space.lg
+    expect(drawn()).toBeGreaterThan(left - 1)
+    await lays(host('receipt-actions'), FOUR + 19)
+    expect(drawn()).toBeGreaterThan(left - 20)
+    expect(drawn()).toBeLessThanOrEqual(left - 19)
+  })
+
+  test('at the largest text it keeps a fifth of the window, and the sheet scrolls', async () => {
+    await openOn({ width: 402, height: 874 }, { top: 62, bottom: 34 }, { fontScale: 3.571 })
+    expect(drawn()).toBeCloseTo(874 / 5)
+    await lays(host('receipt-actions'), 777)
+    expect(drawn()).toBeCloseTo(874 / 5)
+    const [body] = tree.root.findAllByType(ScrollView)
+    expect(body!.findAllByType(GradientButton)).toHaveLength(4)
+  })
+
+  // The sheet stands at its tallest under a receipt with a proof, so what an answer adds would push the last
+  // buttons out of sight.
+  test('an answer over the buttons takes its height from the preview, which has it back at the next press', async () => {
+    await openOn({ width: 411, height: 914 }, { top: 0, bottom: 0 })
+    const alone = drawn()
+    expect(alone).toBeCloseTo(Math.floor(roomOn(914, 0) - TITLE - FOUR - 2 * space.lg))
+    printer.answers('noAnswer')
+    await printPaper()
+    expect(said()).toEqual(['receipt.printNoAnswer'])
+    await lays(host('receipt-answer'), 79)
+    expect(drawn()).toBeCloseTo(alone - 79 - space.lg)
+    // Never less than half of it, over an answer of the largest text.
+    await lays(host('receipt-answer'), 400)
+    expect(drawn()).toBeCloseTo(alone / 2)
+    await press('receipt.printAgain')
+    expect(said()).toEqual([])
+    expect(drawn()).toBeCloseTo(alone)
+  })
+})
+
 test('an answer after the sheet moved to another payment, or closed, says nothing', async () => {
   await openReceipt()
   const answer = printer.holds()
@@ -259,6 +395,29 @@ test.each([
   await ReactTestRenderer.act(async () => answer(PNG))
   await settle()
   expect(out()).toEqual([])
+  expect(shareSheet.shared()).toEqual([])
+})
+
+test.each<[string, () => Promise<void>]>([
+  ['receipt.print', () => drawsPaper()],
+  ['receipt.shareImage', async () => undefined],
+])('the image %s writes after the sheet closed goes nowhere', async (key, draws) => {
+  await openReceipt()
+  for (const node of tree.root.findAllByType(Svg)) {
+    ;(node.instance as Svg).toDataURL = drawsPng as never
+  }
+  const write = RNFS.writeFile
+  let release!: () => void
+  jest.spyOn(RNFS, 'writeFile').mockImplementationOnce(async (...args) => {
+    await new Promise<void>(resolve => (release = resolve))
+    return write(...args)
+  })
+  await press(key)
+  await draws()
+  await ReactTestRenderer.act(async () => tree.update(sheet(null)))
+  await ReactTestRenderer.act(async () => release())
+  await settle()
+  expect(printer.jobs()).toEqual([])
   expect(shareSheet.shared()).toEqual([])
 })
 

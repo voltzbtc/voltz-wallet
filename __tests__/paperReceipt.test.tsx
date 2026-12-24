@@ -103,6 +103,81 @@ describe('what it states', () => {
   })
 })
 
+// A row's value states where the money went, so a line that ends inside the ending of an address would read as
+// another address.
+describe('a value too wide for the paper', () => {
+  const drawn = (value: string): { size: number; text: string }[] =>
+    paperReceiptLayout({ ...VIEW, rows: [{ label: 'Destination', value }] })
+      .lines.filter(line => line.part === 'value')
+      .map(({ size, text }) => ({ size, text }))
+
+  function whole(value: string): { sizes: number[]; lines: string[] } {
+    const lines = drawn(value)
+    expect(lines.map(line => line.text).join('')).toBe(value)
+    for (const { text, size } of lines) {
+      expect([text, textWidth(text, size) <= INNER]).toEqual([text, true])
+      // Never under the identifiers, the smallest text of the paper.
+      expect(size).toBeGreaterThanOrEqual(font.size.xl)
+    }
+    return { sizes: [...new Set(lines.map(line => line.size))], lines: lines.map(line => line.text) }
+  }
+
+  test('keeps its size and its line when it fits', () => {
+    expect(whole('seunome@usevoltz.app')).toEqual({ sizes: [font.size.xxl], lines: ['seunome@usevoltz.app'] })
+  })
+
+  test('shrinks on one line when it is a little too wide, and is drawn at that size', () => {
+    const address = 'mellowpanda55@usevoltz.app'
+    expect(textWidth(address, font.size.xxl)).toBeGreaterThan(INNER)
+    const { sizes, lines } = whole(address)
+    expect(lines).toEqual([address])
+    // The largest size at which it fits.
+    expect(textWidth(address, sizes[0]! + 1)).toBeGreaterThan(INNER)
+    const view = { ...VIEW, rows: [{ label: 'Destination', value: address }] }
+    const [text] = draw({ view }).findAll(node => node.type === SvgText && node.props.testID === 'paper-receipt-value')
+    expect(text!.props.fontSize).toBe(sizes[0])
+  })
+
+  test.each([
+    ['umnomebemlonguinho@usevoltz.app', ['umnomebemlonguinho@', 'usevoltz.app']],
+    ['umnomebemcomprido@restaurantedobairro.com.br', ['umnomebemcomprido@', 'restaurantedobairro.com.br']],
+    // Its name fits a line of its own only at a smaller size.
+    ['nomebemcompridodeverdade@restaurante.com.br', ['nomebemcompridodeverdade@', 'restaurante.com.br']],
+    ['caixa@umrestaurantemuitocomprido.bairro.com.br', ['caixa@', 'umrestaurantemuitocomprido.', 'bairro.com.br']],
+  ])('%s breaks after its marks, with each part whole', (address, lines) => {
+    expect(whole(address).lines).toEqual(lines)
+  })
+
+  test('a part wider than the paper breaks between letters, and the parts after it stay whole', () => {
+    const { lines } = whole(`${'nome'.repeat(12)}@usevoltz.app`)
+    expect(lines.length).toBeGreaterThan(1)
+    expect(lines.at(-1)).toMatch(/usevoltz\.app$/)
+  })
+
+  test('one with no mark, as an invoice or an on-chain address is, fills as many lines as it needs', () => {
+    const invoice = `lnbc210u1p${'q7'.repeat(150)}`
+    expect(whole(invoice).lines.length).toBeGreaterThan(5)
+    const taproot = 'bc1p5d7rjq7g6rdk2yhzks9smlaqtedr4dekq08ge8ztwac72sfr9rusxg3297'
+    // A smaller size would take three lines too.
+    expect(whole(taproot)).toMatchObject({ sizes: [font.size.xxl], lines: { length: 3 } })
+  })
+
+  test('of several words wraps at its spaces and keeps its size', () => {
+    const lines = drawn('1\u00a0BTC = IDR\u00a01.700.000.000,00')
+    expect(lines).toEqual([
+      { size: font.size.xxl, text: '1\u00a0BTC =' },
+      { size: font.size.xxl, text: 'IDR\u00a01.700.000.000,00' },
+    ])
+  })
+
+  test('a name of one word over it keeps the size and the breaks of a name', () => {
+    const shop = 'www.padariadonamariadobairro.com.br'
+    const lines = paperReceiptLayout({ ...VIEW, shop }).lines.filter(line => line.part === 'shop')
+    expect(lines.map(line => line.text)).toEqual(['www.padariadonamariadobai', 'rro.com.br'])
+    expect(lines.map(line => line.size)).toEqual([font.size.xxl, font.size.xxl])
+  })
+})
+
 describe('how it is laid out', () => {
   test('takes each space from space or rhythm, and draws the parts that far apart', () => {
     const tokens = new Set<number>([...Object.values(space), ...Object.values(rhythm)])

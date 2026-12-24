@@ -41,7 +41,7 @@ afterEach(() => {
   jest.restoreAllMocks()
 })
 
-test("the SDK is handed the card's lnurlw text exactly, never an https URL (I13)", async () => {
+test("the SDK is handed the card's lnurlw text exactly, never an https URL", async () => {
   sdk.parse.mockResolvedValue({ tag: 'LnurlWithdraw', inner: [DETAILS] })
 
   await sparkReadCard(CARD)

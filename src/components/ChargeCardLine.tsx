@@ -11,14 +11,14 @@ import { useFontScale } from './Text'
 import { Txt } from './Txt'
 
 /** What became of a card, in the words the screen draws and says. */
-export type CardAnswer = { tone: 'status' | 'warning' | 'danger'; words: string }
+export type CardWords = { tone: 'status' | 'warning' | 'danger'; words: string }
 
 /**
  * Null while the tap has nothing to say, as under the iPhone's own reading sheet. A card's yes is a status
  * and never a success, since only the payment itself is Paid, and `unknown` is the one ending that is not a
  * refusal, because its server may still pay.
  */
-export function cardAnswer(line: CardLine | null, t: TFunction): CardAnswer | null {
+export function cardWords(line: CardLine | null, t: TFunction): CardWords | null {
   if (line?.kind !== 'tap') {
     return null
   }
@@ -75,7 +75,7 @@ type Props = {
 export function ChargeCardLine({ line, expired, onPlace, onAnswer }: Props): React.JSX.Element | null {
   const { t } = useTranslation()
   const fontScale = useFontScale()
-  const answer = cardAnswer(line, t)
+  const answer = cardWords(line, t)
   if (answer === null && expired) {
     return null
   }

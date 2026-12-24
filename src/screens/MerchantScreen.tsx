@@ -9,16 +9,16 @@ import { Txt } from '../components/Txt'
 import { Figure, Amount } from '../components/Amount'
 import { Touch } from '../components/Touch'
 import { Card } from '../components/Card'
-import { Row } from '../components/Row'
 import { Notice } from '../components/Notice'
 import { Skeleton } from '../components/Skeleton'
 import { SuccessMark } from '../components/SuccessMark'
 import { GradientButton } from '../components/GradientButton'
 import { AMOUNT_KEYPAD, AmountKeypad } from '../components/AmountKeypad'
-import { cardAnswer, ChargeCardLine } from '../components/ChargeCardLine'
+import { cardWords, ChargeCardLine } from '../components/ChargeCardLine'
 import { ConfirmSheet, type ConfirmRequest } from '../components/ConfirmSheet'
 import { drawnPng } from '../components/drawnPng'
 import { ExportCopy } from '../components/ExportCopy'
+import { FigureRow } from '../components/FigureRow'
 import { PaperCopy, type PaperCopyHandle } from '../components/PaperCopy'
 import { PAPER_WIDTH, paperExportSize, PaperReceipt } from '../components/PaperReceipt'
 import { printsAgain, ReceiptAnswer } from '../components/ReceiptAnswer'
@@ -630,11 +630,12 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
       if (printer !== null) {
         return printLine(await printReceiptTo(png, name, printer.url))
       }
-      // Read after the drawing, right before the print screen, since a phone can be locked in between.
-      if (!live() || (await offersNow()).print !== 'open' || !live()) {
+      if (!live()) {
         return null
       }
-      return printLine(await printReceipt(png, name))
+      // Read with the file written, right before the print screen, since a phone can be locked in between.
+      const mayOpen = async (): Promise<boolean> => live() && (await offersNow()).print === 'open' && live()
+      return printLine(await printReceipt(png, name, mayOpen))
     })
 
   const openReceipt = (paid: PaidPhase): Promise<void> =>
@@ -652,17 +653,16 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
       if (!live()) {
         return null
       }
-      const file = as === 'pdf' ? await writeReceiptPdf(png, receiptPdfName(madeAtMs(record))) : null
-      // Read after the drawing and the writing, right before the sheet, since a phone can be locked in
-      // between.
-      if (!live() || !(await offersNow()).send || !live()) {
+      // Read with the file written, right before the sheet, since a phone can be locked in between.
+      const mayOpen = async (): Promise<boolean> => live() && (await offersNow()).send && live()
+      const text = receiptText(receipt, t)
+      if (as === 'photo') {
+        await shareCardImage(png, text, t('receipt.share'), RECEIPT_PREFIX, mayOpen)
         return null
       }
-      const text = receiptText(receipt, t)
-      if (file !== null) {
+      const file = await writeReceiptPdf(png, receiptPdfName(madeAtMs(record)))
+      if (await mayOpen()) {
         await sharePdfFile(file, text, t('receipt.share'), receiptTitle(receipt, t))
-      } else {
-        await shareCardImage(png, text, t('receipt.share'), RECEIPT_PREFIX)
       }
       return null
     })
@@ -781,8 +781,8 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
   const codeDrawn =
     phase.kind === 'code' ? { invoice: phase.charge.invoice, expired: hasExpired(phase.charge, now) } : null
   const card = useChargeCard(codeNow, codeDrawn, t('merchant.cardPrompt'))
-  const said = cardAnswer(card.line, t)
-  useAnnounced(said?.words)
+  const said = cardWords(card.line, t)
+  useAnnounced(said?.words, card.line?.kind === 'tap' ? card.line.tap.id : undefined)
   const reveal = useRevealAnswer(said !== null)
   // The area was scrolled to the notice, and an offset past what is left of its content would keep the
   // amount out of view once the notice goes.
@@ -917,12 +917,9 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
             </Figure>
           </View>
           <Card style={styles.receivedCard}>
-            <Row spread>
-              <Txt role="label" tone="muted">
-                {t('merchant.received')}
-              </Txt>
+            <FigureRow label={t('merchant.received')} labelRole="label">
               <Figure role="labelStrong">{t('merchant.sats', { amount: formatSats(paid.record.amountSat) })}</Figure>
-            </Row>
+            </FigureRow>
           </Card>
           {large && (line !== null || showPrint || showSend) && (
             <View style={styles.receiptActions}>
@@ -977,7 +974,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
               {expired && <GradientButton label={t('merchant.again')} onPress={() => leave('again')} />}
               {/* An iPhone reads a card only under a press. While a card holds the code the button keeps its
                   box, so Cancel stays under the same finger. */}
-              {!expired && Platform.OS === 'ios' && (
+              {!expired && card.tapReads && (
                 <GradientButton
                   label={t('merchant.cardTap')}
                   variant="secondary"
@@ -1206,9 +1203,13 @@ const styles = StyleSheet.create({
   headerTitle: {
     flexShrink: 1,
   },
+  // The word is narrower than its target, so it is held at the target's end, and the target at the header's,
+  // beside the title, wrapped under it and stacked under it.
   exit: {
     minHeight: touch.min,
     justifyContent: 'center',
+    alignItems: 'flex-end',
+    marginStart: 'auto',
   },
   keypadBody: {
     flex: 1,

@@ -189,9 +189,9 @@ import UIKit
     reject: @escaping Reject
   ) {
     // The system has one print controller, and what is set on it now would change the page of a print it
-    // has not ended yet.
+    // has not ended yet. This receipt went nowhere, so there is no paper of it to look for.
     guard job == nil else {
-      resolve("noAnswer")
+      resolve("failed")
       return
     }
     guard let receipt = ReceiptImage(path: png, widthMm: widthMm) else {

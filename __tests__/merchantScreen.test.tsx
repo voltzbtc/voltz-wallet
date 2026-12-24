@@ -819,6 +819,18 @@ test('its header wraps, so Exit drops under a title that needs the whole width',
   expect(row.style.flexWrap).toBe('wrap')
 })
 
+// Its target is wider than a short word, and at the start of it the word would end short of the margin.
+test('Exit ends at the margin, beside its title and under it', async () => {
+  await mount()
+  const [exit] = tree!.root.findAll(
+    n =>
+      typeof n.type === 'string' &&
+      n.props.accessibilityRole === 'button' &&
+      n.findAllByType(Text).some(child => child.props.children === t('merchant.exit')),
+  )
+  expect(StyleSheet.flatten(exit.props.style)).toMatchObject({ alignItems: 'flex-end', marginStart: 'auto' })
+})
+
 // Jest measures nothing, so what follows reads the styles that decide each height and does the sum the
 // layout engine does with them.
 describe('the keypad, the amount and the button at any text size', () => {

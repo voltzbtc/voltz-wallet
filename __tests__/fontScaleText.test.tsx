@@ -4,6 +4,7 @@ import { Dimensions, Platform, StyleSheet, Text as NativeText } from 'react-nati
 import { FontScaleProvider, Text, TextInput, brokenWord } from '../src/components/Text'
 import { Field } from '../src/components/Field'
 import { ScreenTitle } from '../src/components/ScreenTitle'
+import { SectionLabel } from '../src/components/SectionLabel'
 import { Txt } from '../src/components/Txt'
 import de from '../src/i18n/locales/de.json'
 
@@ -168,6 +169,23 @@ describe('a label that keeps its words whole', () => {
       laidOut(tree, ['r', 'ecuperação'])
     }
     expect(size(tree)).toBeCloseTo(16 / 3.12)
+  })
+
+  it('shrinks a label drawn in capitals, whose lines come back in capitals', () => {
+    setWindow({ fontScale: 3.12 })
+    let tree!: ReactTestRenderer.ReactTestRenderer
+    ReactTestRenderer.act(() => {
+      tree = ReactTestRenderer.create(
+        <FontScaleProvider>
+          <SectionLabel>Comprovantes</SectionLabel>
+        </FontScaleProvider>,
+      )
+    })
+    const own = size(tree)
+    laidOut(tree, ['COMPROVANT', 'ES'])
+    expect(size(tree)).toBeCloseTo(own * (10 / 12) * 0.95)
+    laidOut(tree, ['COMPROVANTES'])
+    expect(size(tree)).toBeCloseTo(own * (10 / 12) * 0.95)
   })
 
   it('goes under the default size only where it is let to, and only once the default size broke too', () => {

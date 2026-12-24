@@ -192,7 +192,8 @@ internal class PrintJobWatch(
     const val WAIT_MS = 30_000L
     // For the print screen's last word, which reaches the app a moment after the app is back in front.
     const val SETTLE_MS = 3_000L
-    // RELOCK_AFTER_OWN_MS in src/wallet/relock.ts. A later return meets the lock, with no receipt behind it.
+    // RELOCK_AFTER_OWN_MS in src/wallet/relock.ts. A later return meets the lock, or in charge mode, which has
+    // none, a receipt that says nothing of its print.
     const val AWAY_MS = 600_000L
   }
 }
