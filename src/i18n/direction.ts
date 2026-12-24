@@ -116,10 +116,11 @@ const BARE_SIGN_AMOUNT = /^\p{Sc}[0-9.,]+$/u
 const escapeRe = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 // A resolved line of a right-to-left language, with each amount of a currency held whole where the line
-// would take it apart, so its symbol keeps the side it has on a line of its own. An amount that opens with
-// the right-to-left mark (CLDR, ar and he) turns around in a line that runs left to right, as one that
-// opens with `1 BTC` does, and one whose symbol is a loose word (`CHF`) parts from it beside other Latin
-// text. It is held in its own direction (UAX #9, isolates).
+// would take it apart, so its symbol keeps the side it has on a line of its own. An amount that reads right
+// to left by itself, by the mark CLDR opens it with (ar and he) or by an Arabic symbol (the riyal in ur),
+// turns around in a line that runs left to right, as one that opens with `1 BTC` does, and one whose symbol
+// is a loose word (`CHF`) parts from it beside other Latin text. It is held in its own direction (UAX #9,
+// isolates).
 //
 // Over the whole line and not where the placeholder is filled in, which sees a value and never the line
 // it lands in. An isolate hides the mark from the paragraph (rules P2 and P3), so a line whose only strong
@@ -134,8 +135,11 @@ export function holdAmountsInLine(line: string, values: Readonly<Record<string, 
     if (typeof placed !== 'string') {
       continue
     }
-    const marked = placed.startsWith(RTL_MARK)
-    if (marked ? !runsRTL || LETTER.test(placed.replace(ISOLATED, '')) : hasRTL && BARE_SIGN_AMOUNT.test(placed)) {
+    if (
+      opensRTL(placed)
+        ? !runsRTL || LETTER.test(placed.replace(ISOLATED, ''))
+        : hasRTL && BARE_SIGN_AMOUNT.test(placed)
+    ) {
       parted.add(placed)
     }
   }
@@ -145,7 +149,7 @@ export function holdAmountsInLine(line: string, values: Readonly<Record<string, 
   // Longest first and in one pass, since `¥1` is also the start of `¥12`.
   const amounts = [...parted].sort((a, b) => b.length - a.length).map(escapeRe)
   return line.replace(new RegExp(amounts.join('|'), 'g'), amount => {
-    if (!amount.startsWith(RTL_MARK)) {
+    if (!opensRTL(amount)) {
       return `${LTR_ISOLATE}${amount}${POP_ISOLATE}`
     }
     // The mark stays outside too where it may be what makes the line run right to left.

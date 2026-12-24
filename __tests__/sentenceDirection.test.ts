@@ -75,6 +75,10 @@ const COINS = [
   { id: 'EUR', symbol: '€', fractionSize: 2 },
   { id: 'JPY', symbol: '¥', fractionSize: 0 },
   { id: 'CHF', symbol: 'CHF', fractionSize: 2 },
+  // As the SDK's feed writes them, some with a full stop in front and some without.
+  { id: 'SAR', symbol: '.\u0631.\u0633', fractionSize: 2 },
+  { id: 'KWD', symbol: '.\u062F.\u0643', fractionSize: 3 },
+  { id: 'AED', symbol: '\u062F.\u0625', fractionSize: 2 },
 ]
 
 async function speak(language: string): Promise<void> {
@@ -88,7 +92,7 @@ async function speak(language: string): Promise<void> {
 describe('an amount in a line that runs the other way', () => {
   test.each(['ar', 'he'])('in %s a line that opens with Latin letters holds it whole', async language => {
     await speak(language)
-    for (const currency of ['USD', 'BRL', 'EUR', 'JPY', 'CHF']) {
+    for (const currency of ['USD', 'BRL', 'EUR', 'JPY', 'CHF', 'SAR']) {
       const price = formatFiat(48_628.89, currency)
       expect(i18n.t('home.priceOfOneBitcoin', { price })).toBe(`1\u00A0BTC = ${wholeRTL(holdDirection(price))}`)
       const amount = `${formatSats(1234)} sats`
@@ -139,6 +143,19 @@ describe('an amount in a line that runs the other way', () => {
     expect(i18n.t('home.bitcoinPrice', { price })).toContain(wholeLTR(price))
     expect(i18n.t('street.bioOffFace', { limit: price })).toContain(wholeLTR(price))
     expect(i18n.t('home.priceOfOneBitcoin', { price })).toBe(`1\u00A0BTC = ${price}`)
+    expect(i18n.t('send.approxFiat', { amount: price })).toBe(`≈ ${price}`)
+  })
+
+  // Loose, the symbol's full stop goes to the other side of the digits, where it reads as a decimal mark.
+  test.each(['SAR', 'KWD', 'AED'])('in ur an amount in %s is held whole where the line runs left to right', async currency => {
+    await speak('ur')
+    const price = formatFiat(48_628.89, currency)
+    expect(price.startsWith(`${COINS.find(coin => coin.id === currency)?.symbol}\u00A048,628.89`)).toBe(true)
+    expect(i18n.t('home.priceOfOneBitcoin', { price })).toBe(`1\u00A0BTC = ${wholeRTL(price)}`)
+    const amount = `${formatSats(1234)} sats`
+    expect(i18n.t('notice.withFiat', { amount, fiat: price })).toBe(`${amount} (≈ ${wholeRTL(price)})`)
+    // In a line that runs its own way it reads right as it stands.
+    expect(i18n.t('home.bitcoinPrice', { price })).not.toMatch(ISOLATES)
     expect(i18n.t('send.approxFiat', { amount: price })).toBe(`≈ ${price}`)
   })
 
