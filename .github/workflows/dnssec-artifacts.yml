@@ -114,12 +114,13 @@ jobs:
           if-no-files-found: error
 
   ios:
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 30
     env:
-      # The Xcode the app is built with. Its linker refuses a fourth personality routine in one image,
-      # where Xcode 16's links it, so the link check and its control mean something only with it.
-      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      # The Xcode the app is built with, the one ios-check.yml names. Its linker refuses a fourth
+      # personality routine in one image, where Xcode 16's links it, so the link check and its control
+      # mean something only with it.
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
