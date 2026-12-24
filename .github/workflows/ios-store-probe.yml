@@ -1,0 +1,101 @@
+name: ios-store-probe
+
+# A measurement on a throwaway branch: how often StoreKit's test environment hands an update to the
+# store core's listener, by listener priority and by test shape, idle and under load.
+on:
+  push:
+    branches: [probe/ios-store-updates]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    runs-on: xcode-27
+    timeout-minutes: 170
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
+      DEVICE: iPhone 17
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: simulator
+        run: |
+          set -euo pipefail
+          PICK=$(xcrun simctl list runtimes available -j | jq -r --arg device "$DEVICE" '
+            [.runtimes[] | select(.platform == "iOS" and .isAvailable) | select((.version | split(".")[0]) == "27")
+              | select(any(.supportedDeviceTypes[]; .name == $device))]
+            | sort_by(.version | split(".") | map(tonumber)) | last
+            | "\(.identifier) \(.version) \(first(.supportedDeviceTypes[] | select(.name == $device)) | .identifier)"')
+          read -r RUNTIME VERSION TYPE <<< "$PICK"
+          UDID=$(xcrun simctl create probe "$TYPE" "$RUNTIME")
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b > /dev/null
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          {
+            echo "iOS $VERSION, $(sysctl -n hw.ncpu) cpus"
+            echo
+            echo "| run | class | priority | passed | failed | relayed | lost | |"
+            echo "| --- | --- | --- | --- | --- | --- | --- | --- |"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: build
+        run: |
+          set -euo pipefail
+          xcodebuild build-for-testing -project probe/store-updates/Mini.xcodeproj -scheme Mini \
+            -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd" ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
+            > "$RUNNER_TEMP/build.log" 2>&1 || { grep -E "error:" "$RUNNER_TEMP/build.log" | head -40; tail -n 30 "$RUNNER_TEMP/build.log"; exit 1; }
+          xcodebuild test-without-building -project probe/store-updates/Mini.xcodeproj -scheme Mini \
+            -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd" ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
+            -only-testing:MiniTests/VoltzStoreCoreTests/testLoadsTheSixConsumablesAndLeavesAnUnknownIdOut \
+            > "$RUNNER_TEMP/first.log" 2>&1 || echo "the first process did not pass"
+      - name: before, background
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 20
+        run: probe/run.sh before-background VoltzStoreCoreTests background 5
+      - name: before, utility
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 20
+        run: probe/run.sh before-utility VoltzStoreCoreTests utility 5
+      - name: after, background
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 20
+        run: probe/run.sh after-background NextTests background 5
+      - name: after, a core that relays nothing
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 10
+        run: probe/run.sh after-deaf NextTests deaf 1
+      - name: load
+        if: ${{ !cancelled() }}
+        run: |
+          for _ in $(seq "$(( $(sysctl -n hw.ncpu) * 2 ))"); do nohup yes > /dev/null 2>&1 & done
+          sleep 1; uptime
+      - name: before, background, loaded
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 20
+        run: probe/run.sh loaded-before-background VoltzStoreCoreTests background 4
+      - name: before, utility, loaded
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 20
+        run: probe/run.sh loaded-before-utility VoltzStoreCoreTests utility 4
+      - name: after, background, loaded
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 20
+        run: probe/run.sh loaded-after-background NextTests background 4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ios-store-probe
+          path: ${{ runner.temp }}/out/
+          retention-days: 7
