@@ -1,12 +1,22 @@
 import i18n from 'i18next'
 import '../src/i18n'
-import { holdDirection } from '../src/i18n/direction'
-import { formatFiat } from '../src/wallet/fiat'
+import { holdAmountsInLine, holdDirection, opensRTL } from '../src/i18n/direction'
+import { LANGUAGES, isRTL } from '../src/i18n/languages'
+import ar from '../src/i18n/locales/ar.json'
+import he from '../src/i18n/locales/he.json'
+import ur from '../src/i18n/locales/ur.json'
+import { configureFiatFormats, formatFiat, setLocalCurrency } from '../src/wallet/fiat'
 import { formatSats } from '../src/wallet/amount'
 
 const ISOLATES = /[⁦-⁩]/g
+const RLM = '\u200F'
+// Held whole, in its own direction.
+const wholeRTL = (amount: string) => `\u2067${amount}\u2069`
+const wholeLTR = (amount: string) => `\u2066${amount}\u2069`
 
 afterEach(async () => {
+  setLocalCurrency([])
+  configureFiatFormats([], 'en-US')
   await i18n.changeLanguage('en-US')
 })
 
@@ -61,8 +71,131 @@ describe.each(['ar', 'he', 'ur'])('in %s', language => {
   })
 })
 
-test('a left-to-right language places money as it is', async () => {
-  await i18n.changeLanguage('pt-BR')
-  const price = formatFiat(421_691.66, 'BRL')
-  expect(i18n.t('home.bitcoinPrice', { price })).not.toMatch(ISOLATES)
+const COINS = [
+  { id: 'EUR', symbol: '€', fractionSize: 2 },
+  { id: 'JPY', symbol: '¥', fractionSize: 0 },
+  { id: 'CHF', symbol: 'CHF', fractionSize: 2 },
+]
+
+async function speak(language: string): Promise<void> {
+  await i18n.changeLanguage(language)
+  configureFiatFormats(COINS as Parameters<typeof configureFiatFormats>[0], language)
+}
+
+// Measured with java.text.Bidi and CoreText over every money line of the three languages, in the
+// direction each platform gives the paragraph (docs/i18n.md). `1 BTC = 48,628.89 US$` stood beside a
+// balance that reads `US$ 48,628.89`.
+describe('an amount in a line that runs the other way', () => {
+  test.each(['ar', 'he'])('in %s a line that opens with Latin letters holds it whole', async language => {
+    await speak(language)
+    for (const currency of ['USD', 'BRL', 'EUR', 'JPY', 'CHF']) {
+      const price = formatFiat(48_628.89, currency)
+      expect(i18n.t('home.priceOfOneBitcoin', { price })).toBe(`1\u00A0BTC = ${wholeRTL(holdDirection(price))}`)
+      const amount = `${formatSats(1234)} sats`
+      expect(i18n.t('notice.withFiat', { amount, fiat: price })).toBe(`${amount} (≈ ${wholeRTL(holdDirection(price))})`)
+      expect(i18n.t('street.bioOffFace', { limit: price })).toContain(wholeRTL(holdDirection(price)))
+    }
+  })
+
+  // The line reads right to left in the locale file, and left to right once a Latin name opens it.
+  test.each(['ar', 'he'])('in %s the line is judged with its values in', async language => {
+    await speak(language)
+    const amount = formatFiat(21, 'USD')
+    const bought = (item: string) => i18n.t('withdrawal.purchaseAmount', { item, date: '12/01/2026', amount })
+    expect(bought('alice@usevoltz.app')).toContain(wholeRTL(holdDirection(amount)))
+    expect(bought(language === 'ar' ? 'اسم' : 'שם')).not.toMatch(/\u2067/)
+  })
+
+  // Every line of the locale files, so one added later is covered. The other values are sats.
+  test.each([
+    ['ar', ar],
+    ['he', he],
+    ['ur', ur],
+  ])('in %s no line that opens with Latin letters leaves an amount loose', async (language, file) => {
+    await speak(language)
+    const keys: string[] = []
+    const collect = (node: object, path: string): void =>
+      Object.entries(node).forEach(([key, value]) =>
+        typeof value === 'string' ? keys.push(`${path}${key}`) : collect(value, `${path}${key}.`),
+      )
+    collect(file, '')
+    const price = formatFiat(48_628.89, 'EUR')
+    let turned = 0
+    for (const key of keys) {
+      const line = i18n.t(key, { price, limit: price, sent: price, fiat: price, amount: formatSats(1234), name: 'Alice' })
+      if (line.includes(price) && (language === 'ur' ? /[\u0600-\u06FF]/.test(line) : !opensRTL(line))) {
+        turned += 1
+        expect([key, line]).toEqual([key, expect.stringContaining(language === 'ur' ? wholeLTR(price) : wholeRTL(price))])
+      }
+    }
+    expect(turned).toBeGreaterThanOrEqual(3)
+  })
+
+  // After an Arabic letter the digits no longer take the sign with them, so `€12.50` read `12.50€`.
+  test('in ur a bare sign is held to its digits beside Urdu, and left alone where no Urdu stands', async () => {
+    await speak('ur')
+    const price = formatFiat(12.5, 'EUR')
+    expect(price).toBe('€12.50')
+    expect(i18n.t('home.bitcoinPrice', { price })).toContain(wholeLTR(price))
+    expect(i18n.t('street.bioOffFace', { limit: price })).toContain(wholeLTR(price))
+    expect(i18n.t('home.priceOfOneBitcoin', { price })).toBe(`1\u00A0BTC = ${price}`)
+    expect(i18n.t('send.approxFiat', { amount: price })).toBe(`≈ ${price}`)
+  })
+
+  test('in ur an amount that opens another is not cut out of it', async () => {
+    await speak('ur')
+    const [min, max] = [formatFiat(1, 'JPY'), formatFiat(12, 'JPY')]
+    expect([min, max]).toEqual(['¥1', '¥12'])
+    const line = i18n.t('receive.range', { min, max })
+    expect(line).toContain(wholeLTR(max))
+    expect(line.split(wholeLTR(min))).toHaveLength(2)
+    expect(line.match(ISOLATES)).toHaveLength(4)
+  })
+
+  // `CHF` has no sign to hold it, so beside `Face ID` it went with those words and left its digits.
+  test('a symbol that is a word stays with its digits in a line that runs right to left', async () => {
+    await speak('ar')
+    const limit = formatFiat(21, 'CHF')
+    const line = i18n.t('street.offWaitingFace', { when: 'غداً', limit })
+    expect(line).toContain(`${RLM}${wholeRTL(limit)}`)
+    expect(i18n.t('street.offWaitingFace', { when: 'غداً', limit: formatFiat(21, 'EUR') })).not.toMatch(ISOLATES)
+  })
+
+  test('a line that already reads right keeps every character', async () => {
+    await speak('ar')
+    const amount = formatFiat(12.5, 'USD')
+    // No letter but the amount's own mark says which way this line runs, so it stays in sight.
+    expect(i18n.t('send.approxFiat', { amount })).toBe(`≈ ${holdDirection(amount)}`)
+    expect(i18n.t('home.bitcoinPrice', { price: amount })).not.toMatch(/\u2067/)
+  })
+
+  test.each(['ar', 'he', 'ur'])('in %s sats and tokens carry no mark, whatever opens the line', async language => {
+    await speak(language)
+    for (const key of ['convert.rateSats', 'receive.sats', 'merchant.approxSats']) {
+      expect(i18n.t(key, { ticker: 'USDB', amount: formatSats(1234) })).not.toMatch(ISOLATES)
+    }
+    expect(i18n.t('stable.usdbBalance', { ticker: 'USDB', amount: '0' })).toBe('0\u00A0USDB')
+  })
+
+  test('a line passes through Figure and through a second sentence unchanged', async () => {
+    await speak('he')
+    const price = formatFiat(48_628.89, 'USD')
+    const line = i18n.t('home.priceOfOneBitcoin', { price })
+    expect(holdDirection(line)).toBe(line)
+    expect(holdAmountsInLine(line, { amount: line })).toBe(line)
+  })
 })
+
+test.each(LANGUAGES.map(language => language.code).filter(code => !isRTL(code)))(
+  'in %s money is placed as it is',
+  async language => {
+    await speak(language)
+    for (const currency of ['BRL', 'USD', 'EUR', 'CHF']) {
+      const price = formatFiat(421_691.66, currency)
+      expect(i18n.t('home.priceOfOneBitcoin', { price })).toBe(`1\u00A0BTC = ${price}`)
+      expect(i18n.t('home.bitcoinPrice', { price })).toContain(price)
+      expect(i18n.t('street.bioOffFace', { limit: price })).not.toMatch(ISOLATES)
+      expect(i18n.t('store.namePrice', { name: 'سارة', price })).not.toMatch(ISOLATES)
+    }
+  },
+)
