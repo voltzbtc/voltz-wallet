@@ -4,10 +4,11 @@ import { version } from '../package.json'
 import { APP_VERSION } from '../src/wallet/appVersion'
 
 // The side menu shows package.json's version, while the stores read versionName on Android and
-// MARKETING_VERSION on iOS. The three have to name the same release, or a reviewer sees two numbers.
+// MARKETING_VERSION on iOS. All of them have to name the same release, or a reviewer sees two numbers.
 const root = join(__dirname, '..')
 const gradle = readFileSync(join(root, 'android/app/build.gradle'), 'utf8')
 const pbxproj = readFileSync(join(root, 'ios/VoltzWallet.xcodeproj/project.pbxproj'), 'utf8')
+const plist = readFileSync(join(root, 'ios/VoltzWallet/Info.plist'), 'utf8')
 const lock = JSON.parse(readFileSync(join(root, 'package-lock.json'), 'utf8'))
 
 test('the side menu, Android and iOS name the same release', () => {
@@ -32,7 +33,14 @@ test('the constant the notice reads is the version each store ships', () => {
   expect(new Set(marketing)).toEqual(new Set([APP_VERSION]))
 })
 
-// docs/versioning.md: always three numbers, so 1.1.0 is written the same in every place and never as 1.1.
+// A suffix in Gradle or a number typed into Info.plist would change what one store shows and leave the
+// names above as they are.
+test('nothing between the names and the stores changes the number', () => {
+  expect(gradle).not.toMatch(/versionNameSuffix/)
+  expect(plist).toMatch(/<key>CFBundleShortVersionString<\/key>\s*<string>\$\(MARKETING_VERSION\)<\/string>/)
+})
+
+// Always three numbers (docs/versioning.md), so 1.1.0 is written the same in every place and never as 1.1.
 test('the version is three whole numbers', () => {
   expect(APP_VERSION).toMatch(/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/)
 })
