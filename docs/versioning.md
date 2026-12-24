@@ -24,7 +24,7 @@ A version is always three numbers, major, minor and patch, zeros included (`1.1.
 
 ## The two stores
 
-- Android and iPhone share the number, and a change on one of them alone still counts for it.
+- Android and iPhone share the number, and a change on only one of them counts when it is chosen.
 - The same number in production in both stores means the same shared code. The iPhone build of a version
   may come from a later commit than the Android one only when everything added that ships is in the iOS
   project.
