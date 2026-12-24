@@ -192,7 +192,7 @@ test('the invitation value is kept per wallet and forgotten with the wallet', as
 })
 
 describe('the receipts of charge mode', () => {
-  test('start with no shop name and the phone screens shut to the counter (I7)', async () => {
+  test('start with no shop name and the phone screens shut to the counter', async () => {
     expect(await loadReceiptPrefs('w1')).toEqual({ shopName: null, phoneScreens: false })
     expect(NO_RECEIPT_PREFS).toEqual({ shopName: null, phoneScreens: false })
   })
@@ -230,13 +230,13 @@ describe('the receipts of charge mode', () => {
     expect((await loadReceiptPrefs('w1')).shopName).toBeNull()
   })
 
-  test.each([['yes'], [1], [null], [{}]])('a stored %p never opens the phone screens (I7)', async phoneScreens => {
+  test.each([['yes'], [1], [null], [{}]])('a stored %p never opens the phone screens', async phoneScreens => {
     await RNFS.writeFile(FILE, JSON.stringify({ receiptPrefs: { w1: { shopName: 21, phoneScreens } } }), 'utf8')
 
     expect(await loadReceiptPrefs('w1')).toEqual(NO_RECEIPT_PREFS)
   })
 
-  test('a read the platform refuses keeps the phone screens shut (I7)', async () => {
+  test('a read the platform refuses keeps the phone screens shut', async () => {
     await saveReceiptPrefs('w1', { shopName: 'Mercearia 21', phoneScreens: true })
     const refused = jest.spyOn(RNFS, 'readFile').mockRejectedValue(new Error('refused'))
     try {

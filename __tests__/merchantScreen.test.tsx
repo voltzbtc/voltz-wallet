@@ -641,7 +641,14 @@ describe('Paid (I3)', () => {
 
 // A receipt speaks of a payment, so only Paid offers one, with the owner's switch on all along.
 test('no receipt button stands in any state but Paid', async () => {
-  const send = (): boolean => has(t('merchant.sendReceipt')) || has(t('merchant.sendPhoto'))
+  const RECEIPT_BUTTONS = [
+    'merchant.printReceipt',
+    'receipt.printAgain',
+    'merchant.sendReceipt',
+    'merchant.sendPhoto',
+    'merchant.sendPdf',
+  ]
+  const send = (): boolean => RECEIPT_BUTTONS.some(key => has(t(key)))
   await saveReceiptPrefs('b1bd', { phoneScreens: true })
   const shown = newCharge('lnbc78520n1shown', 7852, null, NOW)
   await noteCharge('b1bd', shown, NOW)

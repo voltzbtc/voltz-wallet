@@ -1,8 +1,8 @@
 # Payment receipt
 
 Share receipt on the detail of a completed payment turns what the SDK recorded into a portrait PNG
-and a text, for a chat. A screenshot of the detail shows whatever else is on the screen, the private
-note included; the receipt holds only what is listed here.
+and a text, for a chat, and into a PDF or a paper from a printer. A screenshot of the detail shows
+whatever else is on the screen, the private note included; the receipt holds only what is listed here.
 
 ## What it states
 
@@ -72,8 +72,8 @@ to 576 for 80 mm, in black on white with no grey and no divider, since a thermal
 label stands over its value. A name or a value too long for the line wraps, between letters where a
 word alone is wider than the paper, and a large figure shrinks, so nothing is cut. Its spaces come from
 `space` and `rhythm` (`PAPER_GAPS`), and `__tests__/paperReceipt.test.tsx` holds them. The caller picks
-the wordmark's colour: the brand orange for an image, black for printed paper alone. The photo is drawn
-768 pixels wide and leaves by the path below, with the same text beside it.
+the wordmark's colour: the brand orange for an image and a PDF, black for printed paper alone. The photo
+is drawn 768 pixels wide and leaves by the path below, with the same text beside it.
 
 ## How it is drawn and shared
 
@@ -94,6 +94,9 @@ label in full in the monospace face, like an identifier, so the receipt never cu
 Labels and values swap sides for a right to left language, and each line is drawn as
 [How a line is drawn](#how-a-line-is-drawn) says. The preview is at most 280 points wide and
 45% of the window high, so both buttons stay in view.
+
+Labels and values swap sides for a right to left language. The preview is at most 280 points wide and
+45% of the window high, so the buttons stay in view.
 
 The preview replaces the detail inside the same sheet, so no second Modal opens over the first, which
 iOS refuses while one is still dismissing. Share receipt reads the payment again first
@@ -157,11 +160,93 @@ platforms, to the path its letters need. A picture is the only proof of the shap
 looked at in an exported PNG in Arabic, Urdu, Hebrew, Hindi and Thai, with a short name that ends in an
 emoji and with a price in `US$`.
 
+## As a PDF
+
+`src/wallet/receiptOut.ts` is the one reader of the receipt's native side (`specs/NativeVoltzReceipt.ts`,
+`android/app/src/main/java/app/usevoltz/receipt/`). An iPhone build has none yet, so there it makes no PDF,
+and with `canMakePdf` false no button offers one, in the history or at the counter. Every output is the
+PNG that JS drew, never a layout of the native side's own, which would drift from the receipt the person
+was shown.
+
+A PDF and a print are drawn on paper white by `PaperReceipt`, since a dark page wastes a printer's ink,
+from the same view as the image (`receiptCardView`), its proof QR included. The history's image stays the
+dark card. Where the screen shows no paper, which is Paid and the history's sheet, `PaperCopy` draws one
+unseen for that press and drops it after. It asks for the PNG once the copy is laid out, since iOS answers
+nothing for a view it has not mounted yet, and it stands beside the buttons, since Android draws nothing
+that is scrolled out of sight.
+
+`writeReceiptPdf` writes the PNG to a folder of its own under `Caches/share`, has `PdfDocument` turn it
+into one page 58 mm wide and as tall as the drawing is at that width, removes the PNG and answers the
+file's path. It opens nothing. `sharePdfFile` in `addressCard.ts` then opens the share sheet on it, as
+`application/pdf`, with the receipt's text as the body and a subject for a mail app. The two are apart so
+that the counter reads the phone's lock between them. The file is named by its day alone
+(`voltz-receipt-2026-12-21.pdf`), and the next share of any kind removes it.
+
+## Through the phone's print screen
+
+`printReceipt` in `receiptOut.ts` hands the same PNG to `PrintManager`, which opens the phone's print
+screen. That screen shows the owner's printers, and its Save as PDF the owner's files, so at the counter
+it is as open as the share sheet and waits for the same switch and the same lock read. `canPrint` says
+whether the phone has such a screen at all, and no button offers a print where it answers no. An iPhone
+build has no native side yet, so there it always answers no. From the history no lock is read and no switch
+is asked for, since there the phone is in its owner's hands.
+
+The page is the receipt at 58 mm wide, at the top of the printable area and centred, smaller only where
+the paper is and never larger. A 58 mm head prints 48 mm of its paper, so the drawing's 384 units land on
+its 384 dots.
+
+What the answer means (`PrintAnswer`):
+
+- `completed`, a printer's service says it is done. It is no proof that paper came out, so the app may say
+  the receipt was sent to the printer and never that it was printed.
+- `saved`, the job ended as a file. The print screen's Save as PDF completes a job as a printer would, and
+  what tells it apart is the printer's local id, `PDF printer`, which AOSP's `PrintActivity` gives it from
+  Android 7 to 16. A job completed with no printer named counts as one too.
+- `cancelled`, the person closed the screen or stopped the job.
+- `unsent`, no printer was seen to take the job. The print screen is gone and left it behind, its state could
+  not be read, or this build does not know the word.
+- `failed`, the job failed, or the screen did not open.
+- `blocked`, the job still stands blocked 30 seconds after a printer's service took it, as with no paper. A
+  printer that recovers sooner ends as `completed`.
+- `noAnswer`, no end in those 30 seconds. The person has to look at the printer.
+
+Android gives an app no listener for its own job, so `PrintJobWatch` reads the state again every half
+second, and only with the app in front. A state read behind the print screen is no end, since that screen
+can fail a job and stay up. What each state means then:
+
+- Created is a job no printer has. The print screen writes a state as it closes, but the app's icon takes it
+  down from behind, with nothing written, and the job stays created for good. Three seconds after the return
+  it is `unsent`, a margin for a state still on its way. Where the app never left the front, no print screen
+  came up, and after 30 seconds it is `failed`.
+- Queued, started and blocked are a job at a printer, from which the 30 seconds count, the app away or not.
+- Completed and cancelled are ends, and so is failed at a printer.
+
+The time on the print screen has no limit of its own, but the watch ends after ten minutes with the app away
+(`RELOCK_AFTER_OWN_MS`, after which the return is locked), and as soon as the activity that printed is
+destroyed, since the job holds that activity. A job no printer had by then is `unsent`, and one that reaches
+a printer later is not spoken of. A process that dies takes the watch with it, and nothing about the job is
+on disk, so the next one says nothing either.
+
+After `blocked` and `noAnswer` the job stays in the phone's print queue and can still print there, so the
+app never sends one again by itself, and Print again can leave two copies.
+
+The line and the label each answer leaves are the same in the history and at the counter
+([merchant-mode.md](merchant-mode.md)). `saved`, `cancelled` and `unsent` leave none, since the person ended
+those jobs or left them behind.
+
 ## Not measured yet
 
 - The images on an iPhone in the hand. They were read on a simulator, and on an Android 16 emulator.
 - Urdu on an iPhone whose own language is Urdu, where the system may choose the Nastaliq face.
 - A phone scanning the QR from another phone's screen, for a long invoice.
+- The PDF on a device, opened by a reader and attached by a mail app.
+- The unseen paper of `PaperCopy` on a device, whether it is drawn in full at zero opacity.
+- A print on a device: the job's states for a print, a printer that is off and one with no paper, and whether
+  a terminal's own print service takes the page at its paper's width.
+- Home pressed right after Print, with the print screen still preparing the page. By AOSP's source that
+  screen then closes with no state written, so nothing prints and the app says nothing.
+- Whether a maker's own print screen gives its Save as PDF another id than AOSP's. There the app would say
+  the receipt was sent to the printer when it went to a file.
 - The charge receipt's photo on a device, and whether a 24 dot text is legible on 58 mm paper.
 - That the amount of a charge's receive equals the sats it asked for, and that its hash is the invoice's.
 - That a Spark transfer's `Payment.id` is the same on the sender's and the receiver's record. The SDK

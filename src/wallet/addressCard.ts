@@ -6,7 +6,8 @@ import { textWidth } from './receipt'
 
 // The card a lightning address is shared as: a square PNG with the address, its QR and the mark, and
 // a line of text beside it. This module draws the QR's modules, writes the PNG, and is the one reader
-// of specs/NativeVoltzShare.ts, which the history export's CSV goes through too (shareCsvFile).
+// of specs/NativeVoltzShare.ts, which the history export's CSV (shareCsvFile) and a receipt's PDF
+// (sharePdfFile) go through too.
 // Nothing here calls the network: the image, the file and the text leave the device only through the
 // system share sheet, to the app the person picks there.
 
@@ -25,8 +26,8 @@ export const CARD_PREFIX = 'voltz-address-'
 // A payment receipt (ReceiptShare) shares through the same folder and the same path.
 export const RECEIPT_PREFIX = 'voltz-receipt-'
 const SHARE_PREFIXES = [CARD_PREFIX, RECEIPT_PREFIX]
-// A shared file whose name the other app shows (the history CSV) goes in a folder of its own, named
-// like this, so the name stays clean while the path stays new.
+// A shared file whose name the other app shows (the history CSV, a receipt's PDF) goes in a folder of its
+// own, named like this, so the name stays clean while the path stays new.
 const SHARE_FOLDER = /^\d+-\d+$/
 
 let cardCount = 0
@@ -138,6 +139,25 @@ async function shareUntilBack(content: ShareContent, options?: ShareOptions): Pr
   }
 }
 
+// Removes what the earlier shares left and writes the PNG under a name none of them used, which it
+// answers with.
+export async function writeCardImage(png: string, prefix: string = CARD_PREFIX): Promise<string> {
+  await RNFS.mkdir(CARD_DIR)
+  await pruneCards()
+  const file = newCardFile(prefix)
+  await RNFS.writeFile(file, png, 'base64')
+  return file
+}
+
+// Removes what the earlier shares left and makes a folder none of them used, which it answers with.
+export async function openShareFolder(): Promise<string> {
+  await RNFS.mkdir(CARD_DIR)
+  await pruneCards()
+  const folder = newShareFolder()
+  await RNFS.mkdir(folder)
+  return folder
+}
+
 // Writes the PNG and opens the system share sheet on it with `message` beside it, so an app that takes
 // only text still gets the address. Rejects when the file cannot be written or the sheet cannot open;
 // a sheet the person closes is not a failure.
@@ -147,15 +167,12 @@ export async function shareCardImage(
   title: string,
   prefix: string = CARD_PREFIX,
 ): Promise<void> {
-  await RNFS.mkdir(CARD_DIR)
-  await pruneCards()
-  const file = newCardFile(prefix)
-  await RNFS.writeFile(file, png, 'base64')
+  const file = await writeCardImage(png, prefix)
   if (Platform.OS === 'android') {
     if (!NativeVoltzShare) {
       throw new Error('image share unavailable')
     }
-    await NativeVoltzShare.shareFile(file, 'image/png', message, title)
+    await NativeVoltzShare.shareFile(file, 'image/png', message, title, '')
     return
   }
   let remove = true
@@ -173,17 +190,14 @@ export async function shareCardImage(
 // the person closes is not a failure. iOS removes the folder once its sheet closes, and Android keeps
 // it until the next share, as the card's file.
 export async function shareCsvFile(text: string, name: string, title: string): Promise<void> {
-  await RNFS.mkdir(CARD_DIR)
-  await pruneCards()
-  const folder = newShareFolder()
-  await RNFS.mkdir(folder)
+  const folder = await openShareFolder()
   const file = `${folder}/${name}`
   await RNFS.writeFile(file, text, 'utf8')
   if (Platform.OS === 'android') {
     if (!NativeVoltzShare) {
       throw new Error('file share unavailable')
     }
-    await NativeVoltzShare.shareFile(file, 'text/csv', '', title)
+    await NativeVoltzShare.shareFile(file, 'text/csv', '', title, '')
     return
   }
   let remove = true
@@ -192,6 +206,28 @@ export async function shareCsvFile(text: string, name: string, title: string): P
   } finally {
     if (remove) {
       await RNFS.unlink(folder).catch(() => undefined)
+    }
+  }
+}
+
+// Opens the system share sheet on a PDF already written in a folder of its own (openShareFolder), with
+// `message` beside it and `subject` for a mail app. `title` heads the chooser on Android, and iOS shows
+// none. Rejects when the sheet cannot open; a sheet the person closes is not a failure. iOS removes the
+// file once its sheet closes, and Android keeps it until the next share, as the card's file.
+export async function sharePdfFile(file: string, message: string, title: string, subject: string): Promise<void> {
+  if (Platform.OS === 'android') {
+    if (!NativeVoltzShare) {
+      throw new Error('file share unavailable')
+    }
+    await NativeVoltzShare.shareFile(file, 'application/pdf', message, title, subject)
+    return
+  }
+  let remove = true
+  try {
+    remove = await shareUntilBack({ url: `file://${file}`, message }, { subject })
+  } finally {
+    if (remove) {
+      await RNFS.unlink(file).catch(() => undefined)
     }
   }
 }

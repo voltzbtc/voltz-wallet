@@ -375,7 +375,7 @@ describe('the receipt of a charge', () => {
       receiptFootnote(r, t),
     ].join('\n')
 
-  it('states a currency charge by its own figures: what was typed, its sats and the price it was made at (I4)', () => {
+  it('states a currency charge by its own figures: what was typed, its sats and the price it was made at', () => {
     const r = receiptOf(brl)
     expect(r?.amount).toBe('R$21.50')
     expect(r?.amount).toBe(chargedFigure(brl, t))
@@ -390,20 +390,20 @@ describe('the receipt of a charge', () => {
   it.each([
     ['JPY', '2100', 14_210_000, `JPY${NB}2,100`, ONE_BTC(`JPY${NB}14,210,000`)],
     ['KWD', '1.234', 28_121.021, `KWD${NB}1.234`, ONE_BTC(`KWD${NB}28,121.021`)],
-  ])('takes the decimals of %s (I4)', (currency, typed, rate, amount, price) => {
+  ])('takes the decimals of %s', (currency, typed, rate, amount, price) => {
     const r = receiptOf(newCharge(CHARGE_INVOICE, 14_779, { typed, currency, rate }, TS * 1000))
     expect(r?.amount).toBe(amount)
     expect(valueOf(r, 'priceUsed')).toBe(price)
   })
 
-  it('states a sats charge in sats, with no currency and no price (I4)', () => {
+  it('states a sats charge in sats, with no currency and no price', () => {
     const r = receiptOf(inSats)
     expect(r?.amount).toBe(`21${NB}021${NB}sats`)
     expect(rowKeys(r)).toEqual(['amountInSats', 'madeOn', 'network'])
     expect(text(r)).not.toMatch(/\$|BTC/)
   })
 
-  it('states what arrived only when it is not what was asked, and never in place of it (I4)', () => {
+  it('states what arrived only when it is not what was asked, and never in place of it', () => {
     expect(rowKeys(receiptOf(brl))).not.toContain('received')
     const r = receiptOf(brl, { amountSat: 3_450 })
     expect(valueOf(r, 'amountInSats')).toBe(`3${NB}449${NB}sats`)
@@ -411,7 +411,7 @@ describe('the receipt of a charge', () => {
     expect(r?.amount).toBe('R$21.50')
   })
 
-  it('has none unless the record is the completed receive of that charge’s own invoice (I5)', () => {
+  it('has none unless the record is the completed receive of that charge’s own invoice', () => {
     expect(receiptOf(brl, { completed: false })).toBeNull()
     expect(receiptOf(brl, { direction: 'send' })).toBeNull()
     expect(receiptOf(brl, { invoice: null })).toBeNull()
@@ -421,7 +421,7 @@ describe('the receipt of a charge', () => {
     expect(chargeReceiptFor(next, paidBy(brl), NO_SHOP, t, prefs)).toBeNull()
   })
 
-  it('names nothing that leads to the receiving wallet or describes it (I3)', () => {
+  it('names nothing that leads to the receiving wallet or describes it', () => {
     const marked = {
       ...paidBy(brl),
       id: 'MARK-transfer',
@@ -471,7 +471,7 @@ describe('the receipt of a charge', () => {
     expect(text(receiptOf(brl)).split('\n')[0]).toBe(t('receipt.counterTitle'))
   })
 
-  it('leaves a payment’s own receipt with its title and no footnote or shop (I12)', () => {
+  it('leaves a payment’s own receipt with its title and no footnote or shop', () => {
     const r = receiptFor(lightningReceive, t, prefs)!
     expect(r.counter).toBeUndefined()
     expect(receiptTitle(r, t)).toBe('Payment received')

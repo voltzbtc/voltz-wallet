@@ -106,13 +106,14 @@ No Lightning card has paid a charge on a device yet.
 
 ## The receipt
 
-Paid can offer Send receipt over New charge. It draws the receipt in Paid's place, on paper white
-(`PaperReceipt`, [receipt.md](receipt.md)), with Send as photo and Back. What the receipt states comes
-from the charge that was paid and the record that paid it, both kept with Paid, so neither the code of a
-later charge nor the payment of an earlier one reaches it.
+Paid can offer Print receipt and Send receipt over New charge. Print hands the receipt to the phone's
+print screen. Send draws it in Paid's place, on paper white (`PaperReceipt`, [receipt.md](receipt.md)),
+with Send as photo, Send as PDF and Back. What the receipt states comes from the charge that was paid and
+the record that paid it, both kept with Paid, so neither the code of a later charge nor the payment of an
+earlier one reaches it. The photo and the PDF carry the orange wordmark and the print the black one.
 
-The share sheet shows the owner's apps, files and contacts to whoever holds the phone, so it opens only
-while both of these hold (`counterOffers` in `src/wallet/merchant.ts`):
+The print screen and the share sheet show the owner's apps, files, printers and contacts to whoever holds
+the phone, so either opens only while both of these hold (`counterOffers` in `src/wallet/merchant.ts`):
 
 - the owner's switch was on before Start;
 - the phone answers that it is held by nothing. Android's app pinning and lock task and iOS's Guided
@@ -120,14 +121,35 @@ while both of these hold (`counterOffers` in `src/wallet/merchant.ts`):
   and a build with no native side to ask (`lockState` in `src/wallet/receiptOut.ts`).
 
 The lock is read when Paid is drawn, at each return to the app, at the press on Send receipt, and once
-more between the drawing of the photo and the share sheet. An answer that shuts the sheet closes the
-receipt back to Paid. No build has the native side yet, so on a phone every read answers `unknown` and
-Paid offers no receipt. Print and Send as PDF have no button, since no build can do either.
+more right before either screen opens, after the receipt is drawn and its PDF written. An answer that
+shuts them closes the receipt back to Paid. Android answers `ActivityManager.getLockTaskModeState()`. An
+iPhone build has no native side yet, so every read there answers `unknown` and Paid offers no receipt.
+Print also needs a phone that can print at all (`canPrint`), asked at each Paid.
 
-Paid waits for none of it. The receipt is built at the press and not with Paid, and a drawing or a share
-that fails or never answers leaves a line over the buttons, with Paid, its figure and New charge as they
-were. New charge, Back and Exit drop a receipt still on its way, so its share sheet never opens over
-another screen. One press is answered at a time, and nothing starts by itself.
+Paid waits for none of it. The receipt is built at the press and not with Paid, and a drawing, a print or
+a share that fails or never answers leaves a line over the buttons, with Paid, its figure and New charge
+as they were. New charge, Back and Exit drop a receipt still on its way, so no screen of the phone's opens
+over another of the app's.
+
+What is said of a print is what the printer side answered to this Paid's own (`printLine` in
+`src/hooks/useReceiptJobs.ts`):
+
+| The answer | The line | The button |
+|---|---|---|
+| `completed` | Sent to the printer, never printed, since no platform knows that paper came out | Print receipt |
+| `saved` | none, the receipt went to a file and not to a printer | Print receipt |
+| `cancelled`, `unsent` | none, the person closed the print screen or left it behind | Print receipt |
+| `failed` | The receipt did not print | Print again |
+| `blocked`, `noAnswer` | The printer has not answered, look at the paper first. Either job can still print | Print again |
+
+The answer can come half a minute after a printer took the job. Until then Print shows its spinner and
+takes no other press, or one job more would leave two copies, while Send and New charge go on. The latest
+action owns the line, so an answer that comes after New charge, Exit or Send is dropped and never speaks
+under another customer's Paid. The next Paid has a print of its own and does not wait for the last one's.
+Nothing starts by itself and no print is sent again but by a press on Print again.
+
+At the largest text sizes the receipt's buttons and their line scroll with the body, and New charge alone
+stays in the footer, which has no cap and would otherwise lose it past a short window's edge.
 
 ## Offline and expired
 

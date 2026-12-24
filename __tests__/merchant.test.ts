@@ -199,7 +199,7 @@ describe('which receive pays a charge (I3)', () => {
   })
 })
 
-describe('the figure a charge was made for (I4)', () => {
+describe('the figure a charge was made for', () => {
   const t = i18n.t.bind(i18n)
   const made = (typed: string, currency: string, rate: number): Charge =>
     newCharge('lnbc1', 7852, { typed, currency, rate }, NOW)
@@ -247,7 +247,7 @@ describe('time', () => {
   })
 })
 
-describe('what the counter is offered (I7)', () => {
+describe('what the counter is offered', () => {
   const LOCKS: LockState[] = ['none', 'pinned', 'locked', 'guided', 'unknown']
   const PRINTERS: ClosedPrinter[] = ['reading', 'none', 'ready']
   const cells = [true, false].flatMap(phoneScreens =>

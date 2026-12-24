@@ -297,7 +297,7 @@ export function TransactionDetailSheet({
 
   return (
     <Sheet visible={shown != null} onClose={close} closeLabel={t('history.detail.close')} keyboard ownScroll>
-        {shown && receipt.phase === 'ready' ? <ReceiptShare receipt={receipt.receipt} /> : null}
+        {shown && receipt.phase === 'ready' ? <ReceiptShare receipt={receipt.receipt} madeAt={shown.timestamp} /> : null}
         {/* The editor takes the sheet's body, as the receipt does, since iOS refuses a Modal over one. */}
         {shown && receipt.phase !== 'ready' && editing ? (
           <NoteEditor

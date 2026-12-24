@@ -20,8 +20,8 @@ src/
     paymentNotice.ts    what an in-app payment notice says: the record's rail, the asset, the amount
     receipt.ts          what a payment's receipt may state, from the record alone, and a charge's, from the charge
                         and the record that paid it, and how its lines fit
-    receiptOut.ts       how a receipt leaves the counter: the receipt bridge's one reader, today the lock state
-                        that shuts the phone's own screens there
+    receiptOut.ts       how a receipt leaves the app beyond its image, the receipt bridge's one reader, for the PDF,
+                        the print and the lock state that shuts the phone's own screens at the counter
     convertOutcome.ts   whether a Convert that threw was refused before its deposit, or may have left
     conversionNotes.ts      what the SDK quoted for a Convert, read only where it gives nothing else
     paymentNotes.ts     the note a person writes on a payment, one file per wallet, on the device only

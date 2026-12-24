@@ -74,8 +74,10 @@ nothing.
 Android pauses the app for every activity the app starts, and React Native calls that
 `'background'`. `asOwnActivity` brackets each of them on the native side: the biometric prompts, the
 device check, the photo pickers, the camera and its permission dialog, the notification permission,
-the passkey sheet and the store's purchase sheet. A configuration change's recreation counts the same
-way. Share, links and the system settings are not bracketed: they lead to another app.
+the passkey sheet, the store's purchase sheet and the phone's print screen. A configuration change's
+recreation counts the same way. Share, links and the system settings are not bracketed: they lead to
+another app. A print is answered up to 30 seconds after its screen closed, so its bracket ends when the
+app is back in front and not at the answer.
 
 A pause inside the bracket raises no cover, and is stamped apart. Nothing more reaches the app when
 Home is pressed inside one of these activities, so its trip is timed from the activity's start, against
