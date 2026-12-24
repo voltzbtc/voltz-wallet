@@ -1,10 +1,10 @@
 # Deleting a wallet's data at Voltz
 
 `DeleteDataScreen` asks the gateway to delete what Voltz holds for the active wallet: its names on
-every domain, the devices registered for push, the payments and comments kept for its addresses. The
-deletion does not touch the seed, the bitcoin or the history, which live on the device and on Spark;
-from the remove flow the wallet then leaves the device, and its recovery phrase opens the bitcoin
-again.
+every domain, its registration on the devices that get push, the payments and comments kept for its
+addresses. A device that also notifies of another wallet keeps its own record there. The deletion does
+not touch the seed, the bitcoin or the history, which live on the device and on Spark; from the remove
+flow the wallet then leaves the device, and its recovery phrase opens the bitcoin again.
 
 The way in is Edit wallet's Remove wallet, in a build with a domain. For a wallet that can be removed,
 the remove question carries a switch, Also delete my data at Voltz, off each time it opens. Off, the
