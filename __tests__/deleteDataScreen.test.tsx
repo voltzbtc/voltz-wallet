@@ -2,6 +2,7 @@ import React from 'react'
 import ReactTestRenderer, { act, type ReactTestRenderer as Renderer } from 'react-test-renderer'
 import { Linking, Text } from 'react-native'
 import i18n from '../src/i18n'
+import { LANGUAGES } from '../src/i18n/languages'
 import { expectMailFallback, expectNoMailFallback, mailBody, pressCopy } from './support/mailFallback'
 import { DeleteDataScreen } from '../src/screens/DeleteDataScreen'
 import { GradientButton } from '../src/components/GradientButton'
@@ -223,6 +224,44 @@ describe('the address the screen says goes', () => {
     )
     act(() => screen.unmount())
   })
+})
+
+// A phone that also notifies of another wallet keeps its own record at the gateway, so what goes is this
+// wallet's registration on it, never the phone.
+const REGISTRATION: [string, string][] = [
+  ['ar', 'وتسجيلها على الأجهزة التي تتلقى الإشعارات'],
+  ['de', 'seine Registrierung auf den Geräten, die Benachrichtigungen bekommen'],
+  ['en-GB', 'its registration on the devices that get notifications'],
+  ['en-US', 'its registration on the devices that get notifications'],
+  ['es', 'su registro en los dispositivos que reciben avisos'],
+  ['es-MX', 'su registro en los dispositivos que reciben avisos'],
+  ['fr', 'son inscription sur les appareils qui reçoivent les notifications'],
+  ['fr-CA', 'son inscription sur les appareils qui reçoivent les notifications'],
+  ['he', 'את הרישום שלו במכשירים שמקבלים התראות'],
+  ['hi', 'सूचनाएँ पाने वाले डिवाइस पर इसका पंजीकरण'],
+  ['id', 'pendaftarannya di perangkat yang menerima notifikasi'],
+  ['it', 'la sua registrazione sui dispositivi che ricevono le notifiche'],
+  ['ja', '通知を受け取るデバイスでのこのウォレットの登録'],
+  ['ko', '알림을 받는 기기에 있는 이 지갑의 등록'],
+  ['pl', 'jego rejestrację na urządzeniach, które dostają powiadomienia'],
+  ['pt-BR', 'o registro dela nos aparelhos que recebem avisos'],
+  ['pt-PT', 'o registo dela nos dispositivos que recebem avisos'],
+  ['ru', 'его регистрацию на устройствах, получающих уведомления'],
+  ['th', 'การลงทะเบียนของกระเป๋านี้บนอุปกรณ์ที่รับการแจ้งเตือน'],
+  ['tr', 'bildirim alan cihazlardaki kaydını'],
+  ['ur', 'اطلاعات پانے والے آلات پر اس کی رجسٹریشن'],
+  ['vi', 'bản đăng ký của ví trên các thiết bị nhận thông báo'],
+  ['zh', '它在接收通知的设备上的注册'],
+  ['zh-TW', '它在接收通知的裝置上的註冊'],
+]
+
+test('every shipped language is in the list of registrations', () => {
+  expect(REGISTRATION.map(([code]) => code).sort()).toEqual(LANGUAGES.map(language => language.code).sort())
+})
+
+test.each(REGISTRATION)("in %s what goes is the wallet's registration on the devices", (lng, registration) => {
+  expect(i18n.t('deleteData.whatGoes', { lng, address: 'alice@usevoltz.app' })).toContain(registration)
+  expect(i18n.t('deleteData.whatGoesNoAddress', { lng })).toContain(registration)
 })
 
 // Both refund rows mail support with the sats references, and a phone with no app for mailto

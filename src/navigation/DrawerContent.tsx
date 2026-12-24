@@ -154,10 +154,10 @@ export function DrawerContent(props: DrawerContentComponentProps): React.JSX.Ele
   return (
     <DrawerContentScrollView
       {...props}
-      contentContainerStyle={[
-        styles.container,
-        { paddingTop: insets.top + space.lg, paddingBottom: insets.bottom + space.lg },
-      ]}>
+      // The scroll starts at the safe area, so its rows are cut there. The library's own top inset is
+      // padding inside the content, which goes up with the rows and lets them pass under the clock.
+      style={{ marginTop: insets.top }}
+      contentContainerStyle={[styles.container, { paddingBottom: insets.bottom + space.lg }]}>
       <View style={styles.menu}>
         {/* The row is exactly as tall as the avatar, so a tap a pixel outside needs the slop. */}
         <Touch
@@ -324,6 +324,7 @@ const styles = StyleSheet.create({
   // padding, which left the rows off the app's gutter.
   container: {
     flexGrow: 1,
+    paddingTop: space.lg,
     paddingStart: space.xl,
     paddingEnd: space.xl,
   },

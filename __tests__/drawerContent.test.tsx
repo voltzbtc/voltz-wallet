@@ -18,14 +18,19 @@ import { getCurrencies } from 'react-native-localize'
 
 const mockNavigate = jest.fn()
 const mockScrollStyle: { current: unknown } = { current: null }
+// The style of the scroll itself, whose box is what cuts the rows.
+const mockScrollBox: { current: unknown } = { current: null }
 jest.mock('@react-navigation/drawer', () => ({
   DrawerContentScrollView: ({
     children,
+    style,
     contentContainerStyle,
   }: {
     children: React.ReactNode
+    style: unknown
     contentContainerStyle: unknown
   }) => {
+    mockScrollBox.current = style
     mockScrollStyle.current = contentContainerStyle
     return children
   },
@@ -44,8 +49,9 @@ jest.mock('@react-navigation/native', () => {
     },
   }
 })
+const mockInsets = { top: 0, bottom: 0, left: 0, right: 0 }
 jest.mock('react-native-safe-area-context', () => ({
-  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+  useSafeAreaInsets: () => mockInsets,
 }))
 jest.mock('../src/wallet/pin', () => ({ hasPin: jest.fn(async () => false) }))
 jest.mock('../src/wallet/settings', () => ({ loadDisplayCurrency: jest.fn(async () => null) }))
@@ -133,6 +139,23 @@ test('the rows hold the app gutter through the two sides the scroll sets itself'
   const style = StyleSheet.flatten(mockScrollStyle.current as object[]) as Record<string, number>
   expect(style.paddingStart).toBe(space.xl)
   expect(style.paddingEnd).toBe(space.xl)
+})
+
+// An inset inside the scrolled content goes up with it, and the rows then pass under the clock.
+test('the scroll starts at the safe area, with the first row and the end of the list where they were', async () => {
+  Object.assign(mockInsets, { top: 62, bottom: 34 })
+  try {
+    await renderDrawer()
+    const box = StyleSheet.flatten(mockScrollBox.current as object) as Record<string, number>
+    const content = StyleSheet.flatten(mockScrollStyle.current as object[]) as Record<string, number>
+    expect(box).toEqual({ marginTop: 62 })
+    // Set here, or the library's own inset would come back as padding.
+    expect(content.paddingTop).toBe(space.lg)
+    expect(content.paddingBottom).toBe(34 + space.lg)
+    expect(content.flexGrow).toBe(1)
+  } finally {
+    Object.assign(mockInsets, { top: 0, bottom: 0 })
+  }
 })
 
 test('re-derives the locale default on re-focus after the language changes', async () => {
