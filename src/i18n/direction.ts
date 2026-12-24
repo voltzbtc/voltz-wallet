@@ -113,6 +113,10 @@ export function opensRTL(text: string): boolean {
 // rule W2), the sign no longer goes with them, and `€12.50` reads `12.50€`.
 const BARE_SIGN_AMOUNT = /^\p{Sc}[0-9.,]+$/u
 
+// A letter of any script that runs left to right, Han and Armenian among them, since a symbol can be `元`.
+const hasLTRLetter = (text: string): boolean =>
+  Array.from(text).some(char => /\p{L}/u.test(char) && !RTL_LETTER.test(char))
+
 const escapeRe = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 // A resolved line of a right-to-left language, with each amount of a currency held whole where the line
@@ -120,7 +124,8 @@ const escapeRe = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '
 // to left by itself, by the mark CLDR opens it with (ar and he) or by an Arabic symbol (the riyal in ur),
 // turns around in a line that runs left to right, as one that opens with `1 BTC` does, and one whose symbol
 // is a loose word (`CHF`) parts from it beside other Latin text. It is held in its own direction (UAX #9,
-// isolates).
+// isolates). A sign that itself runs right to left (`؋`) keeps its digits and stays loose, since it may be
+// all that says which way the line runs.
 //
 // Over the whole line and not where the placeholder is filled in, which sees a value and never the line
 // it lands in. An isolate hides the mark from the paragraph (rules P2 and P3), so a line whose only strong
@@ -137,8 +142,8 @@ export function holdAmountsInLine(line: string, values: Readonly<Record<string, 
     }
     if (
       opensRTL(placed)
-        ? !runsRTL || LETTER.test(placed.replace(ISOLATED, ''))
-        : hasRTL && BARE_SIGN_AMOUNT.test(placed)
+        ? !runsRTL || hasLTRLetter(placed.replace(ISOLATED, ''))
+        : hasRTL && BARE_SIGN_AMOUNT.test(placed) && !RTL_LETTER.test(placed)
     ) {
       parted.add(placed)
     }

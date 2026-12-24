@@ -79,6 +79,9 @@ const COINS = [
   { id: 'SAR', symbol: '.\u0631.\u0633', fractionSize: 2 },
   { id: 'KWD', symbol: '.\u062F.\u0643', fractionSize: 3 },
   { id: 'AED', symbol: '\u062F.\u0625', fractionSize: 2 },
+  { id: 'AFN', symbol: '\u060B', fractionSize: 2 },
+  { id: 'CNY', symbol: '元', fractionSize: 2 },
+  { id: 'AMD', symbol: 'դր.', fractionSize: 2 },
 ]
 
 async function speak(language: string): Promise<void> {
@@ -87,8 +90,8 @@ async function speak(language: string): Promise<void> {
 }
 
 // Measured with java.text.Bidi and CoreText over every money line of the three languages, in the
-// direction each platform gives the paragraph (docs/i18n.md). `1 BTC = 48,628.89 US$` stood beside a
-// balance that reads `US$ 48,628.89`.
+// direction each platform gives the paragraph (docs/i18n.md). The balance reads `US$ 48,628.89`, and the
+// line below it has to agree.
 describe('an amount in a line that runs the other way', () => {
   test.each(['ar', 'he'])('in %s a line that opens with Latin letters holds it whole', async language => {
     await speak(language)
@@ -104,10 +107,10 @@ describe('an amount in a line that runs the other way', () => {
   // The line reads right to left in the locale file, and left to right once a Latin name opens it.
   test.each(['ar', 'he'])('in %s the line is judged with its values in', async language => {
     await speak(language)
-    const amount = formatFiat(21, 'USD')
-    const bought = (item: string) => i18n.t('withdrawal.purchaseAmount', { item, date: '12/01/2026', amount })
-    expect(bought('alice@usevoltz.app')).toContain(wholeRTL(holdDirection(amount)))
-    expect(bought(language === 'ar' ? 'اسم' : 'שם')).not.toMatch(/\u2067/)
+    const price = formatFiat(21, 'USD')
+    const sold = (name: string) => i18n.t('store.namePrice', { name, price })
+    expect(sold('alice@usevoltz.app')).toContain(wholeRTL(holdDirection(price)))
+    expect(sold(language === 'ar' ? 'اسم' : 'שם')).not.toMatch(/\u2067/)
   })
 
   // Every line of the locale files, so one added later is covered. The other values are sats.
@@ -135,7 +138,7 @@ describe('an amount in a line that runs the other way', () => {
     expect(turned).toBeGreaterThanOrEqual(3)
   })
 
-  // After an Arabic letter the digits no longer take the sign with them, so `€12.50` read `12.50€`.
+  // After an Arabic letter the digits do not take the sign with them, and a loose `€12.50` reads `12.50€`.
   test('in ur a bare sign is held to its digits beside Urdu, and left alone where no Urdu stands', async () => {
     await speak('ur')
     const price = formatFiat(12.5, 'EUR')
@@ -169,13 +172,22 @@ describe('an amount in a line that runs the other way', () => {
     expect(line.match(ISOLATES)).toHaveLength(4)
   })
 
-  // `CHF` has no sign to hold it, so beside `Face ID` it went with those words and left its digits.
-  test('a symbol that is a word stays with its digits in a line that runs right to left', async () => {
+  // A word has no sign to hold it, so beside `Face ID` a loose one goes with those words.
+  test.each(['CHF', 'CNY', 'AMD'])('the symbol of %s, a word, stays with its digits in a line that runs right to left', async currency => {
     await speak('ar')
-    const limit = formatFiat(21, 'CHF')
+    const limit = formatFiat(21, currency)
     const line = i18n.t('street.offWaitingFace', { when: 'غداً', limit })
     expect(line).toContain(`${RLM}${wholeRTL(limit)}`)
     expect(i18n.t('street.offWaitingFace', { when: 'غداً', limit: formatFiat(21, 'EUR') })).not.toMatch(ISOLATES)
+  })
+
+  // The sign is the one strong character of the line, and an isolate would hide it from the paragraph.
+  test('in ur a sign that runs right to left itself stays loose', async () => {
+    await speak('ur')
+    const amount = formatFiat(12.5, 'AFN')
+    expect(amount).toBe('\u060B12.50')
+    expect(i18n.t('send.approxFiat', { amount })).toBe(`≈ ${amount}`)
+    expect(i18n.t('home.bitcoinPrice', { price: amount })).not.toMatch(ISOLATES)
   })
 
   test('a line that already reads right keeps every character', async () => {
