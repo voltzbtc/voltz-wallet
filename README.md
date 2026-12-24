@@ -283,6 +283,7 @@ Start with [docs/principles.md](docs/principles.md) and [docs/trust-model.md](do
 - [traps](docs/traps.md), what breaks without breaking the tests
 - [testing](docs/testing.md), conventions and known traps of the suite
 - [supply-chain](docs/supply-chain.md), how dependencies are installed and changed
+- [versioning](docs/versioning.md), which number rises in a release, and the build numbers of the two stores
 - [release-signing](docs/release-signing.md), how Android release builds are signed
 - [reproducible-build](docs/reproducible-build.md), rebuilding the Android release and comparing it with the published APK
 
@@ -292,7 +293,8 @@ Start with [docs/principles.md](docs/principles.md) and [docs/trust-model.md](do
 
 The public history of this repository starts on 2026-11-20, when the source was published. Every
 release is tagged here, and from 1.0.2 on its GitHub release carries the Android APK, a `SHA256SUMS`
-file and that file's PGP signature (`SHA256SUMS.asc`).
+file and that file's PGP signature (`SHA256SUMS.asc`). How a release gets its number is in
+[docs/versioning.md](docs/versioning.md).
 
 ## Contributing
 

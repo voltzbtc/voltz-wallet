@@ -336,5 +336,6 @@ Checks to run before a pull request are in [CONTRIBUTING.md](CONTRIBUTING.md).
   shared failure count
 - [docs/breez-sdk-binding.md](docs/breez-sdk-binding.md), [docs/i18n.md](docs/i18n.md),
   [docs/testing.md](docs/testing.md)
+- [docs/versioning.md](docs/versioning.md), which number rises in a release and every place it is written
 - [docs/design-system.md](docs/design-system.md), [docs/supply-chain.md](docs/supply-chain.md),
   [docs/release-signing.md](docs/release-signing.md)
