@@ -934,10 +934,14 @@ shows against any gateway. The rest depends on fields of the gateway's answers:
   asked the store again and was answered with nothing, and in one it did not ask again. So a case about
   an update makes its purchase again, under a new reference, until one is relayed or 35 s pass. A core
   that relays nothing fails there.
+- **The test store itself can stand still.** In one of 24 rounds of the approved, declined, interrupted
+  and lost update cases it settled none of 9 purchases in a row for 45 s, so there was no update and
+  nothing to list, and two cases failed. The other 94 passed. `ios-check.yml` runs a failing case again,
+  up to three times, with the app started anew each time.
 - **A purchase whose update never came stays in `Transaction.unfinished`**, which `openPurchases` reads
   and `startStoreSync` settles when the app opens, returns to the foreground and connects a wallet. All
-  36 whose update was not relayed in that measurement, and were looked up, were still listed. A case
-  reads and finishes one from a core that never listens.
+  36 looked up after 5 s or 20 s without their update were still listed. A case reads and finishes one
+  from a core that never listens.
 - In the first test process after a simulator boots, the session is not saved yet when the app connects
   to StoreKit, and the first purchase can go to the App Store's sandbox, whose sign-in sheet is never
   answered. GitHub's iOS 27.2 runtime did this. `ios-check.yml` runs one case in a process of its own
