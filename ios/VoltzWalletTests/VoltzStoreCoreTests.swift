@@ -61,7 +61,8 @@ final class VoltzStoreCoreTests: XCTestCase {
   // The iOS 26.5 runtime's test environment lists a purchase in Transaction.unfinished about a second
   // after it is made and drops it about a second later, though nothing finished it. The iOS 27.3
   // runtime lists it at once and keeps it. A case calls this after everything it can assert on both,
-  // so only its reads of that list are skipped, and only on iOS 26.5.
+  // so only its reads of that list are skipped, and only on iOS 26.5. A case that is about the list
+  // alone calls it first.
   private func requireAnUnfinishedListThatHolds() throws {
     let os = ProcessInfo.processInfo.operatingSystemVersion
     if os.majorVersion == 26, os.minorVersion == 5 {
@@ -128,26 +129,58 @@ final class VoltzStoreCoreTests: XCTestCase {
     return await XCTWaiter().fulfillment(of: [arrived], timeout: timeout)
   }
 
-  // Starts the core's listener and returns once an update has come through it. StoreKit hands an update
-  // only to the listeners already there, and the core listens on a background task that a busy machine
-  // can take seconds to run, so a case that acts right after start() can lose the update it is about.
-  // A purchase made outside the app arrives as an update, so one that is relayed proves the listener is
-  // on. A core that never relays fails here.
-  private func startListening() async throws {
-    guard #available(iOS 17.0, *) else { throw XCTSkip("buyProduct(identifier:options:) needs iOS 17") }
+  // Runs `make`, which leaves a purchase of `productId` for the store to report on its own, and answers
+  // that purchase as the core's listener relayed it.
+  //
+  // StoreKit's test environment does not report every change. One made right after another can go
+  // unreported for longer than a case may wait (docs/store-bridge.md), so the purchase is then cleared
+  // and made again. Each has a reference of its own, so what is answered is the purchase its own `make`
+  // left. A core that relays nothing, or relays another reference, fails here.
+  private func relayed(_ productId: String, make: (_ reference: String) async throws -> Void) async throws -> [String: Any] {
     core.start()
-    let deadline = Date().addingTimeInterval(20)
-    var relayed = false
-    while !relayed, Date() < deadline {
-      let outside = String(try await session.buyProduct(identifier: "name_long").id)
-      relayed = await waitForUpdate(timeout: 2, seen: UpdateLog()) { $0["key"] as? String == outside } == .completed
+    let seen = UpdateLog()
+    let deadline = Date().addingTimeInterval(35)
+    var made = 0
+    repeat {
       session.clearTransactions()
-    }
-    // What arrives from here on waits in the queue for the case's own wait.
-    core.detach()
-    guard relayed else {
-      throw StoreFailure(code: "notListening", message: "no purchase made outside the app was relayed within 20 s")
-    }
+      made += 1
+      let reference = UUID().uuidString.lowercased()
+      let isMine: ([String: Any]) -> Bool = {
+        $0["productIds"] as? [String] == [productId] && $0["reference"] as? String == reference
+      }
+      try await make(reference)
+      let waited = await waitForUpdate(timeout: 4, seen: seen, match: isMine)
+      core.detach()
+      if waited == .completed {
+        print("VOLTZ-STORE-RECORD \(productId) relayed, purchase \(made)")
+        return try XCTUnwrap(seen.all.flatMap { $0["purchases"] as? [[String: Any]] ?? [] }.first(where: isMine))
+      }
+    } while Date() < deadline
+    throw StoreFailure(
+      code: "notRelayed",
+      message: "\(made) purchases of \(productId) and none relayed under its own reference; saw \(seen.all)"
+    )
+  }
+
+  // Leaves a purchase of `productId` pending on a parent, and approves it.
+  private func buyApprovedLater(_ productId: String, _ reference: String) async throws {
+    session.askToBuyEnabled = true
+    let result = await buy(productId, reference)
+    XCTAssertEqual(result["status"] as? String, "pending")
+    let beforeApproval = try await open { $0.isEmpty }
+    XCTAssertTrue(beforeApproval.isEmpty)
+    let asked = try XCTUnwrap(session.allTransactions().first { $0.pendingAskToBuyConfirmation })
+    try session.approveAskToBuyTransaction(identifier: asked.identifier)
+  }
+
+  // Leaves a purchase of `productId` interrupted, and resolves what interrupted it.
+  private func buyResolvedLater(_ productId: String, _ reference: String) async throws {
+    session.interruptedPurchasesEnabled = true
+    let result = await buy(productId, reference)
+    print("VOLTZ-STORE-RECORD interrupted purchase answered \(result)")
+    XCTAssertNotEqual(result["status"] as? String, "purchased")
+    let interrupted = try XCTUnwrap(session.allTransactions().first { $0.productIdentifier == productId })
+    try session.resolveIssueForTransaction(identifier: interrupted.identifier)
   }
 
   // The list of unfinished purchases follows a change a moment later, so a case that made one reads the
@@ -356,30 +389,23 @@ final class VoltzStoreCoreTests: XCTestCase {
 
   func testAskToBuyPendsAndTheApprovalArrivesThroughUpdates() async throws {
     try await requireStoreKitTesting()
-    try await startListening()
-    session.askToBuyEnabled = true
-    let result = await buy("name_standard", reference)
-    XCTAssertEqual(result["status"] as? String, "pending")
-    let beforeApproval = await open()
-    XCTAssertTrue(beforeApproval.isEmpty)
-    let asked = try XCTUnwrap(session.allTransactions().first { $0.pendingAskToBuyConfirmation })
-    try session.approveAskToBuyTransaction(identifier: asked.identifier)
-    let seen = UpdateLog()
-    let isApproved: ([String: Any]) -> Bool = { $0["productIds"] as? [String] == ["name_standard"] }
-    let waited = await waitForUpdate(timeout: 20, seen: seen, match: isApproved)
-    XCTAssertEqual(waited, .completed, "no update for the approved purchase; saw \(seen.all)")
-    let approved = try XCTUnwrap(seen.all.flatMap { $0["purchases"] as? [[String: Any]] ?? [] }.first(where: isApproved))
-    XCTAssertEqual(approved["reference"] as? String, reference.lowercased())
+    let approved = try await relayed("name_standard") { try await self.buyApprovedLater("name_standard", $0) }
     try requireAnUnfinishedListThatHolds()
-    let afterApproval = await open()
+    let afterApproval = try await open { !$0.isEmpty }
     XCTAssertEqual(keys(afterApproval), [try XCTUnwrap(approved["key"] as? String)])
   }
 
   // Apple does not tell the app about a declined request. Whatever arrives is printed for the record,
-  // and nothing may be left open to confirm.
+  // and nothing may be left open to confirm. A purchase made outside the app is relayed first, so the
+  // record is that of a core that was listening.
   func testAskToBuyDeclinedLeavesNothingOpen() async throws {
+    guard #available(iOS 17.0, *) else { throw XCTSkip("buyProduct(identifier:options:) needs iOS 17") }
     try await requireStoreKitTesting()
-    try await startListening()
+    _ = try await relayed("name_long") { reference in
+      let token = try XCTUnwrap(UUID(uuidString: reference))
+      _ = try await self.session.buyProduct(identifier: "name_long", options: [.appAccountToken(token)])
+    }
+    session.clearTransactions()
     session.askToBuyEnabled = true
     let result = await buy("name_standard", reference)
     XCTAssertEqual(result["status"] as? String, "pending")
@@ -396,20 +422,34 @@ final class VoltzStoreCoreTests: XCTestCase {
   // through Transaction.updates, not as the answer to the purchase.
   func testAnInterruptedPurchaseArrivesThroughUpdatesOnceResolved() async throws {
     try await requireStoreKitTesting()
-    try await startListening()
-    session.interruptedPurchasesEnabled = true
-    let result = await buy("name_four", reference)
-    print("VOLTZ-STORE-RECORD interrupted purchase answered \(result)")
-    XCTAssertNotEqual(result["status"] as? String, "purchased")
-    let interrupted = try XCTUnwrap(session.allTransactions().first { $0.productIdentifier == "name_four" })
-    try session.resolveIssueForTransaction(identifier: interrupted.identifier)
-    let seen = UpdateLog()
-    let waited = await waitForUpdate(timeout: 20, seen: seen) { $0["productIds"] as? [String] == ["name_four"] }
-    print("VOLTZ-STORE-RECORD interrupted purchase relayed \(seen.all)")
-    XCTAssertEqual(waited, .completed)
+    let resolved = try await relayed("name_four") { try await self.buyResolvedLater("name_four", $0) }
+    print("VOLTZ-STORE-RECORD interrupted purchase relayed \(resolved)")
     try requireAnUnfinishedListThatHolds()
-    let stillOpen = await open()
-    XCTAssertEqual(stillOpen.count, 1)
+    let stillOpen = try await open { !$0.isEmpty }
+    XCTAssertEqual(keys(stillOpen), [try XCTUnwrap(resolved["key"] as? String)])
+  }
+
+  // An update can be lost, so the app reads the open purchases again when it launches, returns to the
+  // foreground and connects a wallet. This core never listens, and what was approved or resolved later
+  // is listed under its own reference and finished from there. The host app's own core may still hear
+  // the update, so the case holds the list and the finish, whatever the listeners heard.
+  func testAPurchaseNoUpdateReportedIsStillOpen() async throws {
+    try await requireStoreKitTesting()
+    try requireAnUnfinishedListThatHolds()
+    for make in [buyApprovedLater, buyResolvedLater] {
+      session.resetToDefaultState()
+      session.disableDialogs = true
+      session.clearTransactions()
+      let reference = UUID().uuidString.lowercased()
+      try await make("name_standard", reference)
+      let isMine: ([[String: Any]]) -> Bool = { $0.map { $0["reference"] as? String } == [reference] }
+      let listed = try await open(until: isMine)
+      XCTAssertTrue(isMine(listed), "the open purchases read \(listed)")
+      let finished = await finish(try XCTUnwrap(listed.first?["key"] as? String))
+      XCTAssertTrue(finished)
+      let afterFinishing = try await open { $0.isEmpty }
+      XCTAssertTrue(afterFinishing.isEmpty)
+    }
   }
 
   // Buying a product whose last purchase is still unfinished answers purchased, and the local test

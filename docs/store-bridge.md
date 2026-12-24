@@ -895,9 +895,9 @@ shows against any gateway. The rest depends on fields of the gateway's answers:
   `storeIos.test.ts` read the native sources for the rules above.
 - `VoltzWalletTests` runs `VoltzStoreCore` against StoreKit's local test environment with
   `ios/VoltzWallet/Store/VoltzStore.storekit`. It holds cases for purchase, finish by id, cancel,
-  network failure, Ask to Buy approved and declined, interrupted purchase, refund and the queue. The
-  target compiles the core's own source and has no CocoaPods integration. Run it
-  locally with
+  network failure, Ask to Buy approved and declined, interrupted purchase, a purchase whose update
+  never came, refund and the queue. The target compiles the core's own source and has no CocoaPods
+  integration. Run it locally with
   `xcodebuild test -workspace ios/VoltzWallet.xcworkspace -scheme VoltzWallet -destination 'platform=iOS Simulator,name=<simulator>'`
   under Xcode 27.3 or later, since on macOS 27.2 the test runner of Xcode 26.6 hangs before it
   connects. `.github/workflows/ios-check.yml` runs the same suite on GitHub's runner with Xcode 27.3, on
@@ -919,16 +919,29 @@ shows against any gateway. The rest depends on fields of the gateway's answers:
 - On the iOS 26.5 runtime the test environment lists a purchase in `Transaction.unfinished` about a
   second after it is made and drops it about a second later, with nothing having finished it. The
   cases that read that list after a purchase assert everything else first and skip the read on that
-  runtime alone, so a green run there says nothing about it. iOS 27.3 lists a purchase at once and
-  keeps it.
+  runtime alone, and the case about the list alone is skipped whole, so a green run there says nothing
+  about it. iOS 27.3 lists a purchase at once and keeps it.
 - On the iOS 27.3 runtime, buying a product whose last purchase is still unfinished charges nothing and
   hands the first transaction back, under the first order's reference. iOS 26.5 makes a second
   transaction. Which of the two the App Store does is not measured.
-- **StoreKit hands an update only to a listener that is already on**, and a later one never gets it,
-  however long it waits. The core listens on a background task, which a busy machine can take seconds to
-  run. So a case about an update first makes a purchase outside the app
-  (`SKTestSession.buyProduct`), waits for the core to relay it, and only then acts. A core that relays
-  nothing fails there. In the app, `openPurchases` reads what a listener missed.
+- **The core listens at utility priority, above the background one of Apple's sample.** Measured on
+  GitHub's runner with this core in a small app on an iOS 27.2 simulator, a listener at background
+  priority relayed within 2 s 11 of 128 purchases made outside the app, and 3 of 143 with the
+  processors busy. At utility priority it relayed all 27, busy or not. Where the update stops is not
+  known, and a phone is not measured.
+- **StoreKit's test environment does not report every change.** At utility priority too, 4 of 18
+  purchases approved or resolved right after another change were not relayed in 20 s. In three the app
+  asked the store again and was answered with nothing, and in one it did not ask again. So a case about
+  an update makes its purchase again, under a new reference, until one is relayed or 35 s pass. A core
+  that relays nothing fails there.
+- **The test store itself can stand still.** In one of 24 rounds of the approved, declined, interrupted
+  and lost update cases it settled none of 9 purchases in a row for 45 s, so there was no update and
+  nothing to list, and two cases failed. The other 94 passed. `ios-check.yml` runs a failing case again,
+  up to three times, with the app started anew each time.
+- **A purchase whose update never came stays in `Transaction.unfinished`**, which `openPurchases` reads
+  and `startStoreSync` settles when the app opens, returns to the foreground and connects a wallet. All
+  36 looked up after 5 s or 20 s without their update were still listed. A case reads and finishes one
+  from a core that never listens.
 - In the first test process after a simulator boots, the session is not saved yet when the app connects
   to StoreKit, and the first purchase can go to the App Store's sandbox, whose sign-in sheet is never
   answered. GitHub's iOS 27.2 runtime did this. `ios-check.yml` runs one case in a process of its own
