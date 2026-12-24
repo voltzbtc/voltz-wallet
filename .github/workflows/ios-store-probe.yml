@@ -53,6 +53,11 @@ jobs:
             -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd" ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
             -only-testing:MiniTests/VoltzStoreCoreTests/testLoadsTheSixConsumablesAndLeavesAnUnknownIdOut \
             > "$RUNNER_TEMP/first.log" 2>&1 || echo "the first process did not pass"
+      - name: open after no update at all
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 10
+        run: probe/run.sh open-deaf NextTests deaf 5 testWhatNoUpdateToldIsStillOpen
       - name: before, background
         if: ${{ !cancelled() }}
         continue-on-error: true

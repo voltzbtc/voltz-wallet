@@ -368,6 +368,10 @@ final class VoltzStoreCoreTests: XCTestCase {
     let seen = UpdateLog()
     let isApproved: ([String: Any]) -> Bool = { $0["productIds"] as? [String] == ["name_standard"] }
     let waited = await waitForUpdate(timeout: 20, seen: seen, match: isApproved)
+    if waited != .completed {
+      let left = await open()
+      print("PROBE-OPEN \(name) lost and \(left.count) still open, references \(left.compactMap { $0["reference"] as? String })")
+    }
     XCTAssertEqual(waited, .completed, "no update for the approved purchase; saw \(seen.all)")
     let approved = try XCTUnwrap(seen.all.flatMap { $0["purchases"] as? [[String: Any]] ?? [] }.first(where: isApproved))
     XCTAssertEqual(approved["reference"] as? String, reference.lowercased())
@@ -407,6 +411,10 @@ final class VoltzStoreCoreTests: XCTestCase {
     let seen = UpdateLog()
     let waited = await waitForUpdate(timeout: 20, seen: seen) { $0["productIds"] as? [String] == ["name_four"] }
     print("VOLTZ-STORE-RECORD interrupted purchase relayed \(seen.all)")
+    if waited != .completed {
+      let left = await open()
+      print("PROBE-OPEN \(name) lost and \(left.count) still open, references \(left.compactMap { $0["reference"] as? String })")
+    }
     XCTAssertEqual(waited, .completed)
     try requireAnUnfinishedListThatHolds()
     let stillOpen = await open()

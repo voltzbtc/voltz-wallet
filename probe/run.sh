@@ -1,15 +1,17 @@
 #!/bin/bash
-# run.sh <name> <class> <priority> <iterations>: the three update cases, each iteration in a new process.
+# run.sh <name> <class> <priority> <iterations> [case]: the three update cases, or the one named, each
+# iteration in a new process.
 set -uo pipefail
-NAME=$1; CLASS=$2; PRIO=$3; N=$4; OUT=$RUNNER_TEMP/out; mkdir -p "$OUT"
+NAME=$1; CLASS=$2; PRIO=$3; N=$4
+CASES=(testAskToBuyPendsAndTheApprovalArrivesThroughUpdates testAskToBuyDeclinedLeavesNothingOpen testAnInterruptedPurchaseArrivesThroughUpdatesOnceResolved)
+[ -n "${5:-}" ] && CASES=("$5")
+OUT=$RUNNER_TEMP/out; mkdir -p "$OUT"
 FROM=$(date '+%Y-%m-%d %H:%M:%S')
 TEST_RUNNER_CORE_PRIORITY=$PRIO TEST_RUNNER_LISTEN=1 xcodebuild test-without-building \
   -project probe/store-updates/Mini.xcodeproj -scheme Mini -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd" \
   -test-timeouts-enabled YES -default-test-execution-time-allowance 60 -maximum-test-execution-time-allowance 60 \
   -test-iterations "$N" -test-repetition-relaunch-enabled YES \
-  "-only-testing:MiniTests/$CLASS/testAskToBuyPendsAndTheApprovalArrivesThroughUpdates" \
-  "-only-testing:MiniTests/$CLASS/testAskToBuyDeclinedLeavesNothingOpen" \
-  "-only-testing:MiniTests/$CLASS/testAnInterruptedPurchaseArrivesThroughUpdatesOnceResolved" \
+  "${CASES[@]/#/-only-testing:MiniTests/$CLASS/}" \
   ARCHS=arm64 ONLY_ACTIVE_ARCH=YES > "$OUT/$NAME.log" 2>&1
 CODE=$?
 P=$(grep -cE "^Test Case .* passed \(" "$OUT/$NAME.log"); F=$(grep -cE "^Test Case .* failed \(" "$OUT/$NAME.log")

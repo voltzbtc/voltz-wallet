@@ -144,6 +144,8 @@ final class NextTests: XCTestCase {
       if waited == .completed, let found = seen.all.flatMap({ $0["purchases"] as? [[String: Any]] ?? [] }).first(where: mine) {
         return found
       }
+      let left = await open().filter(mine)
+      print("PROBE-OPEN \(name) attempt \(attempt) lost and \(left.count) still open, reference \(left.first?["reference"] ?? "none")")
       attempt += 1
     } while Date() < deadline
     throw StoreFailure(code: "notRelayed", message: "\(attempt) purchases of \(productId) and none was relayed")
@@ -375,6 +377,38 @@ final class NextTests: XCTestCase {
   }
 
   // Ask to Buy and other late outcomes
+
+  // What the app reads on its next foreground, connect or launch, when no update ever reached it.
+  func testWhatNoUpdateToldIsStillOpen() async throws {
+    try await requireStoreKitTesting()
+    core.start()
+    for (product, interrupted) in [("name_standard", false), ("name_four", true)] {
+      session.clearTransactions()
+      session.askToBuyEnabled = !interrupted
+      session.interruptedPurchasesEnabled = interrupted
+      let asked = UUID().uuidString
+      let result = await buy(product, asked)
+      XCTAssertNotEqual(result["status"] as? String, "purchased")
+      let made = try XCTUnwrap(session.allTransactions().first { $0.productIdentifier == product })
+      if interrupted {
+        try session.resolveIssueForTransaction(identifier: made.identifier)
+      } else {
+        try session.approveAskToBuyTransaction(identifier: made.identifier)
+      }
+      let from = Date()
+      let found = try await open { $0.contains { $0["reference"] as? String == asked.lowercased() } }
+      print("PROBE-OPEN \(name) \(product) listed \(found.count) after \(Date().timeIntervalSince(from)) s")
+      let seen = UpdateLog()
+      let relayed = await waitForUpdate(timeout: 3, seen: seen) { _ in true }
+      core.detach()
+      print("PROBE-OPEN \(name) \(product) relayed \(relayed == .completed)")
+      XCTAssertEqual(found.compactMap { $0["reference"] as? String }, [asked.lowercased()])
+      let finished = await finish(try XCTUnwrap(found.first?["key"] as? String))
+      XCTAssertTrue(finished)
+      let after = try await open { $0.isEmpty }
+      XCTAssertTrue(after.isEmpty)
+    }
+  }
 
   func testAskToBuyPendsAndTheApprovalArrivesThroughUpdates() async throws {
     try await requireStoreKitTesting()
