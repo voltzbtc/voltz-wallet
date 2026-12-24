@@ -751,8 +751,8 @@ describe('removeWallet', () => {
 
     await removeWallet('w_gone', 'fp')
 
-    expect(await loadReceiptPrefs('w_gone')).toEqual({ shopName: null, phoneScreens: false })
-    expect(await loadReceiptPrefs('w_kept')).toEqual({ shopName: 'Padaria', phoneScreens: true })
+    expect(await loadReceiptPrefs('w_gone')).toEqual({ shopName: null, phoneScreens: false, printer: null })
+    expect(await loadReceiptPrefs('w_kept')).toEqual({ shopName: 'Padaria', phoneScreens: true, printer: null })
   })
 
   test("drops when the removed wallet last asked about purchases and keeps every other wallet's", async () => {

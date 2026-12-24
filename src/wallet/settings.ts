@@ -59,14 +59,19 @@ type Settings = {
 
 export type LayoutDirection = 'ltr' | 'rtl'
 
+/** A printer as iOS lists it, reached again by its URL. */
+export type PickedPrinter = { url: string; name: string }
+
 export type ReceiptPrefs = {
   /** Printed at the top of the receipt and nowhere else; null for none. */
   shopName: string | null
   /** Whether the counter may open the phone's own print and share screens, which show the owner's apps and files. */
   phoneScreens: boolean
+  /** The printer the counter prints on with no screen of the phone's; null for none. Set on an iPhone alone. */
+  printer: PickedPrinter | null
 }
 
-export const NO_RECEIPT_PREFS: ReceiptPrefs = { shopName: null, phoneScreens: false }
+export const NO_RECEIPT_PREFS: ReceiptPrefs = { shopName: null, phoneScreens: false, printer: null }
 
 /** Characters a shop's name takes, two lines of a 58 mm receipt. */
 export const SHOP_NAME_MAX = 40
@@ -191,11 +196,22 @@ function shopNameOf(value: unknown): string | null {
   return name === '' ? null : name
 }
 
+// A printer with no URL cannot be printed on, and one with no name cannot be told apart from another.
+function printerOf(value: unknown): PickedPrinter | null {
+  const { url, name } = (value ?? {}) as Partial<Record<keyof PickedPrinter, unknown>>
+  return typeof url === 'string' && url !== '' && typeof name === 'string' && name !== '' ? { url, name } : null
+}
+
 // Written outside charge mode alone, and the mode only reads it. Only a stored true opens the phone's
 // screens to the counter: a read that failed, a wallet with nothing set and a damaged value keep them shut.
+// The same three are no printer.
 export async function loadReceiptPrefs(walletId: string): Promise<ReceiptPrefs> {
   const stored = (await read()).receiptPrefs?.[walletId]
-  return { shopName: shopNameOf(stored?.shopName), phoneScreens: stored?.phoneScreens === true }
+  return {
+    shopName: shopNameOf(stored?.shopName),
+    phoneScreens: stored?.phoneScreens === true,
+    printer: printerOf(stored?.printer),
+  }
 }
 
 // Rejects when the file cannot be written, since a switch turned off that stays on in the file would

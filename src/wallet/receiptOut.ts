@@ -1,10 +1,11 @@
-import { AppState } from 'react-native'
+import { AppState, Platform } from 'react-native'
 import RNFS from 'react-native-fs'
 import NativeVoltzReceipt from '../../specs/NativeVoltzReceipt'
-import { openShareFolder, RECEIPT_PREFIX, writeCardImage } from './addressCard'
+import { openShareFolder, withPrintImage } from './addressCard'
 import { answerWithin } from './answerWithin'
 import type { LockState } from './merchant'
 import { asOwnActivity } from './relock'
+import type { PickedPrinter } from './settings'
 
 // How a receipt leaves the app beyond its image, and the one reader of specs/NativeVoltzReceipt.ts. What
 // Paid may offer at the counter from the lock state read here is counterOffers' to say (merchant.ts).
@@ -14,6 +15,10 @@ import { asOwnActivity } from './relock'
 export const LOCK_READ_MS = 2_000
 // One page with one image. A write still out after this is a failure, so the button that waits on it settles.
 export const PDF_WRITE_MS = 5_000
+
+// UIPrinter.contactPrinter can take 30 seconds, per its documentation. A printer still not heard from after
+// this one is not available, and an answer that comes later prints nothing.
+export const PRINTER_REACH_MS = 35_000
 
 // The width a receipt has outside the screen, that of the narrow paper it is drawn for. A head of 58 mm
 // paper prints 48 of them, 384 dots, and a page this wide shrinks onto those exactly, a dot for each unit
@@ -131,11 +136,55 @@ export async function printReceipt(png: string, name: string): Promise<PrintAnsw
     return 'failed'
   }
   const native = NativeVoltzReceipt
-  const file = await writeCardImage(png, RECEIPT_PREFIX)
-  try {
-    const word = await overPrintScreen(() => native.print(file, name, RECEIPT_WIDTH_MM))
-    return PRINT_ANSWERS.find(answer => answer === word) ?? 'unsent'
-  } catch {
+  return withPrintImage(png, async file => {
+    try {
+      const word = await overPrintScreen(() => native.print(file, name, RECEIPT_WIDTH_MM))
+      return PRINT_ANSWERS.find(answer => answer === word) ?? 'unsent'
+    } catch {
+      return 'failed'
+    }
+  })
+}
+
+// Whether a printer can be picked ahead for the counter to print on with no print screen. Android has no
+// public call for it, so there every print opens the print screen.
+export const canPickPrinter = (): boolean => Platform.OS === 'ios' && Boolean(NativeVoltzReceipt)
+
+// Opens the system's list of printers, on `current` when there is one, and answers the printer picked, or
+// null when the list was closed without a choice. The list shows what is on the owner's network, so charge
+// mode never opens it. Rejects when it cannot open.
+export async function pickPrinter(current: PickedPrinter | null): Promise<PickedPrinter | null> {
+  if (!NativeVoltzReceipt) {
+    throw new Error('printers unavailable')
+  }
+  const native = NativeVoltzReceipt
+  const picked = await asOwnActivity(() => native.pickPrinter(current?.url ?? null))
+  // A printer that gives no name is told apart by its address.
+  return picked && { url: picked.url, name: picked.name.trim() || picked.url }
+}
+
+// Prints the receipt drawn in `png`, base64, on the printer at `url`, with no screen of the phone's. A
+// printer that cannot be reached is `unavailable`, with nothing sent, and neither that nor a failure ever
+// opens the print screen, which would show the owner's things to whoever holds the phone. Rejects only
+// when the receipt's own file could not be written.
+export async function printReceiptTo(png: string, name: string, url: string): Promise<PrintAnswer | 'unavailable'> {
+  if (!NativeVoltzReceipt) {
     return 'failed'
   }
+  const native = NativeVoltzReceipt
+  try {
+    if ((await answerWithin(native.reachPrinter(url), PRINTER_REACH_MS)) !== true) {
+      return 'unavailable'
+    }
+  } catch {
+    return 'unavailable'
+  }
+  return withPrintImage(png, async file => {
+    try {
+      const word = await native.printTo(file, name, RECEIPT_WIDTH_MM, url)
+      return word === 'unavailable' ? word : (PRINT_ANSWERS.find(answer => answer === word) ?? 'unsent')
+    } catch {
+      return 'failed'
+    }
+  })
 }

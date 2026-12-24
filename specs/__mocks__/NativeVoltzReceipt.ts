@@ -6,12 +6,20 @@ import type { Spec } from '../NativeVoltzReceipt'
 // and a print completes. A test pins the phone, makes a call fail, or leaves one in flight until it says
 // how it ends.
 
+type PickedPrinter = { url: string; name: string }
+// `url` is set for a print that went straight to a printer, with no print screen.
+type PrintJob = { name: string; widthMm: number; image: string; url?: string }
+
 let answer: () => Promise<string> = async () => 'none'
 let write: () => Promise<void> = async () => undefined
 let written: { path: string; widthMm: number; image: string }[] = []
 let available: () => Promise<boolean> = async () => true
 let end: () => Promise<string> = async () => 'completed'
-let jobs: { name: string; widthMm: number; image: string }[] = []
+let jobs: PrintJob[] = []
+let choose: () => Promise<PickedPrinter | null> = async () => null
+let lists: (string | null)[] = []
+let reach: () => Promise<boolean> = async () => true
+let reached: string[] = []
 
 // Leaves the calls of one kind in flight, and hands back what settles them all.
 function held<T>(install: (call: () => Promise<T>) => void): (value: T) => void {
@@ -46,6 +54,10 @@ export const phone = {
     available = async () => true
     end = async () => 'completed'
     jobs = []
+    choose = async () => null
+    lists = []
+    reach = async () => true
+    reached = []
     phone.reads = 0
   },
 }
@@ -64,8 +76,8 @@ export const pdf = {
 }
 
 export const printer = {
-  // Each time the print screen opened, with the width asked for and the bytes of the image it was handed.
-  jobs: (): { name: string; widthMm: number; image: string }[] => jobs,
+  // Each print handed over, with the width asked for and the bytes of the image it was handed.
+  jobs: (): PrintJob[] => jobs,
   // A phone with no print screen at all.
   absent(): void {
     available = async () => false
@@ -93,6 +105,38 @@ export const printer = {
   },
 }
 
+// The iPhone's list of printers, and the printer picked from it.
+export const picked = {
+  // Each time the list opened, with the printer it opened on.
+  lists: (): (string | null)[] => lists,
+  // The printer every list from now on answers, or null for one closed with no choice.
+  chooses(choice: PickedPrinter | null): void {
+    choose = async () => choice
+  },
+  listFails(): void {
+    choose = async () => {
+      throw new Error('E_FAILED: the list of printers could not open')
+    }
+  },
+  holdsList(): (choice: PickedPrinter | null) => void {
+    return held<PickedPrinter | null>(call => (choose = call))
+  },
+  // Each printer asked for, reached or not.
+  reached: (): string[] => reached,
+  // The printer is off, or on another network.
+  gone(): void {
+    reach = async () => false
+  },
+  reachFails(): void {
+    reach = async () => {
+      throw new Error('the contact failed')
+    }
+  },
+  holdsReach(): (there: boolean) => void {
+    return held<boolean>(call => (reach = call))
+  },
+}
+
 const NativeVoltzReceipt: Spec = {
   lockState: () => {
     phone.reads += 1
@@ -111,6 +155,19 @@ const NativeVoltzReceipt: Spec = {
   print: async (png, name, widthMm) => {
     const image = await RNFS.readFile(png)
     jobs.push({ name, widthMm, image })
+    return end()
+  },
+  pickPrinter: current => {
+    lists.push(current)
+    return choose()
+  },
+  reachPrinter: url => {
+    reached.push(url)
+    return reach()
+  },
+  printTo: async (png, name, widthMm, url) => {
+    const image = await RNFS.readFile(png)
+    jobs.push({ name, widthMm, image, url })
     return end()
   },
 }

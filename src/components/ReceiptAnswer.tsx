@@ -10,6 +10,7 @@ const TEXT: Record<ReceiptLine, string> = {
   sent: 'receipt.sentToPrinter',
   notPrinted: 'receipt.notPrinted',
   noAnswer: 'receipt.printNoAnswer',
+  unavailable: 'receipt.printerUnavailable',
   notMade: 'merchant.receiptFailed',
 }
 
@@ -35,7 +36,7 @@ export function ReceiptAnswer({ line }: { line: ReceiptLine }): React.JSX.Elemen
 
 // Whether the next press on Print is another go at the same paper, which its label says.
 export function printsAgain(line: ReceiptLine | null): boolean {
-  return line === 'notPrinted' || line === 'noAnswer'
+  return line === 'notPrinted' || line === 'noAnswer' || line === 'unavailable'
 }
 
 const styles = StyleSheet.create({

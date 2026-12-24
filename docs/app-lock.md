@@ -38,12 +38,13 @@ Then:
 
 - **under two minutes**: the cover comes down and nothing else happens; every screen and every sheet
   is as it was;
-- **at two minutes or more**, once a PIN was entered or set in this process: what UIKit presented over
-  the app (the share sheet, `ActionSheetIOS`, the photo picker) is dismissed, and the commit that draws
-  the lock closes every open Modal (`useCloseOnLock`), as a dismissal by the person would; one its
-  owner keeps open stays off the screen until the unlock. The cover comes down only when the lock
-  reports its first layout, and then through `hideCoverAfterModals`, which on Android also waits for
-  every Modal window under the cover to close and for its exit animation to end.
+- **at two minutes or more**, once a PIN was entered or set in this process: what UIKit presented
+  over the app (the share sheet, `ActionSheetIOS`, the photo picker, the print screen and the list of
+  printers) is dismissed, and the commit that draws the lock closes every open Modal
+  (`useCloseOnLock`), as a dismissal by the person would; one its owner keeps open stays off the
+  screen until the unlock. The cover comes down only when the lock reports its first layout, and then
+  through `hideCoverAfterModals`, which on Android also waits for every Modal window under the cover
+  to close and for its exit animation to end.
 
 Android removes a closed Dialog's window after the app has let go of it and plays the exit animation
 then, with the theme fixed when the Dialog was made, so the `'none'` animation a Sheet takes under the
@@ -77,7 +78,8 @@ device check, the photo pickers, the camera and its permission dialog, the notif
 the passkey sheet, the store's purchase sheet and the phone's print screen. A configuration change's
 recreation counts the same way. Share, links and the system settings are not bracketed: they lead to
 another app. A print is answered up to 30 seconds after its screen closed, so its bracket ends when the
-app is back in front and not at the answer.
+app is back in front and not at the answer. iOS shows the print screen and the list of printers inside the
+app, over its own window and under the cover, so nothing leaves and the bracket is ignored there.
 
 A pause inside the bracket raises no cover, and is stamped apart. Nothing more reaches the app when
 Home is pressed inside one of these activities, so its trip is timed from the activity's start, against

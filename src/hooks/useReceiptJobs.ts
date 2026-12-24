@@ -2,10 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { canPrint, type PrintAnswer } from '../wallet/receiptOut'
 
 // What a receipt's buttons say once a job ends. `sent` is the printer side saying it is done, never that
-// paper came out, and `notMade` is a receipt that could not be drawn, written or handed over.
-export type ReceiptLine = 'sent' | 'notPrinted' | 'noAnswer' | 'notMade'
+// paper came out, `unavailable` is the owner's own printer out of reach, and `notMade` is a receipt that
+// could not be drawn, written or handed over.
+export type ReceiptLine = 'sent' | 'notPrinted' | 'noAnswer' | 'unavailable' | 'notMade'
 
-const PRINT_LINE: Record<PrintAnswer, ReceiptLine | null> = {
+const PRINT_LINE: Record<PrintAnswer | 'unavailable', ReceiptLine | null> = {
   completed: 'sent',
   // The person ended these or left them behind, which takes no word from the app.
   saved: null,
@@ -15,9 +16,10 @@ const PRINT_LINE: Record<PrintAnswer, ReceiptLine | null> = {
   // A blocked job is not over and can still print, so the paper is looked at first.
   blocked: 'noAnswer',
   noAnswer: 'noAnswer',
+  unavailable: 'unavailable',
 }
 
-export function printLine(answer: PrintAnswer): ReceiptLine | null {
+export function printLine(answer: PrintAnswer | 'unavailable'): ReceiptLine | null {
   return PRINT_LINE[answer]
 }
 

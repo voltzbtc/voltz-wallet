@@ -74,9 +74,9 @@ jest.mock('../src/wallet/spark', () => ({
   sparkFindChargeRecords: jest.fn(async () => []),
 }))
 
-const { phone, pdf, printer } = jest.requireMock('../specs/NativeVoltzReceipt') as Pick<
+const { phone, pdf, printer, picked } = jest.requireMock('../specs/NativeVoltzReceipt') as Pick<
   typeof import('../specs/__mocks__/NativeVoltzReceipt'),
-  'phone' | 'pdf' | 'printer'
+  'phone' | 'pdf' | 'printer' | 'picked'
 >
 const { shareSheet } = jest.requireMock('../specs/NativeVoltzShare') as Pick<
   typeof import('../specs/__mocks__/NativeVoltzShare'),
@@ -220,7 +220,13 @@ const BOTH = ['merchant.printReceipt', 'merchant.sendReceipt']
 const offered = (): string[] => BOTH.filter(key => button(key) !== undefined)
 
 // Every line a receipt can leave over the buttons, of those now on screen.
-const LINES = ['receipt.sentToPrinter', 'receipt.notPrinted', 'receipt.printNoAnswer', 'merchant.receiptFailed']
+const LINES = [
+  'receipt.sentToPrinter',
+  'receipt.notPrinted',
+  'receipt.printNoAnswer',
+  'receipt.printerUnavailable',
+  'merchant.receiptFailed',
+]
 const said = (): string[] => LINES.filter(key => has(t(key)))
 const spins = (key: string): boolean => button(key)!.props.loading === true
 
@@ -326,7 +332,7 @@ describe('what Paid offers', () => {
     await toPaid()
     expectPaid()
     expect(offered()).toEqual([])
-    await ReactTestRenderer.act(async () => answer({ shopName: null, phoneScreens: true }))
+    await ReactTestRenderer.act(async () => answer({ ...settings.NO_RECEIPT_PREFS, phoneScreens: true }))
     await settle()
     expect(offered()).toEqual(BOTH)
 
@@ -1212,6 +1218,126 @@ describe('the print', () => {
     expect(said()).toEqual(['merchant.receiptFailed'])
     expect(printer.jobs()).toEqual([])
     expectPaid()
+  })
+})
+
+// Chosen before Start, on an iPhone. It prints with no screen of the phone's, so neither the owner's switch
+// nor the lock keeps it back, and nothing it does opens one.
+describe('the printer the owner chose', () => {
+  const COUNTER = { url: 'ipps://counter.local.:631/ipp/print', name: 'Counter' }
+  const choose = (phoneScreens = false): Promise<void> =>
+    settings.saveReceiptPrefs(WALLET, { printer: COUNTER, phoneScreens })
+  const sentTo = (): (string | undefined)[] => printer.jobs().map(job => job.url)
+
+  afterEach(() => expect(picked.lists()).toEqual([]))
+
+  test.each<[boolean, string, string[]]>([
+    [false, 'none', ['merchant.printReceipt']],
+    [false, 'guided', ['merchant.printReceipt']],
+    [true, 'guided', ['merchant.printReceipt']],
+    [true, 'unknown', ['merchant.printReceipt']],
+    [true, 'none', BOTH],
+  ])('with the switch %s and the phone %s, Paid offers %j, and the print goes to it', async (on, lock, offers) => {
+    await choose(on)
+    phone.lock(lock)
+    await mount()
+    await toPaid()
+    expect(offered()).toEqual(offers)
+    await printPaper()
+    expect(sentTo()).toEqual([COUNTER.url])
+    expect(said()).toEqual(['receipt.sentToPrinter'])
+    expect(shares()).toBe(0)
+    expectPaid()
+  })
+
+  test('prints without waiting on a lock that never answers', async () => {
+    await choose(true)
+    const answer = phone.holdsLock()
+    await mount()
+    await toPaid()
+    expect(offered()).toEqual(['merchant.printReceipt'])
+    await printPaper()
+    expect(sentTo()).toEqual([COUNTER.url])
+    // Ends the read, whose wait would outlive the test.
+    await ReactTestRenderer.act(async () => answer('guided'))
+  })
+
+  test('is not there until the settings are read, nor when that read fails', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    await choose()
+    let refuse!: (err: Error) => void
+    jest.spyOn(settings, 'loadReceiptPrefs').mockImplementationOnce(() => new Promise((_, reject) => (refuse = reject)))
+    await mount()
+    await toPaid()
+    expect(offered()).toEqual([])
+    await ReactTestRenderer.act(async () => refuse(new Error('EIO')))
+    await settle()
+    expect(offered()).toEqual([])
+  })
+
+  // With the switch on and the phone free, the print screen could open, and it still does not.
+  test('one that cannot be reached says so, opens nothing, and is tried again at the press alone', async () => {
+    await choose(true)
+    await mount()
+    await toPaid()
+    picked.gone()
+    await printPaper()
+    expect(said()).toEqual(['receipt.printerUnavailable'])
+    expect(tree!.root.findAllByType(Notice).map(node => node.props.tone)).toEqual(['danger'])
+    expect(labels()).toEqual([t('receipt.printAgain'), t('merchant.sendReceipt'), t('merchant.newCharge')])
+    expectPaid()
+    await settle()
+    expect(picked.reached()).toEqual([COUNTER.url])
+    await printPaper()
+    expect(picked.reached()).toEqual([COUNTER.url, COUNTER.url])
+    expect(printer.jobs()).toEqual([])
+    expect(shares()).toBe(0)
+  })
+
+  test.each<[string, () => void]>([
+    ['does not start', () => printer.fails()],
+    ['fails', () => printer.answers('failed')],
+  ])('a print that %s did not print, and opens no print screen', async (_, arrange) => {
+    await choose(true)
+    await mount()
+    await toPaid()
+    arrange()
+    await printPaper()
+    expect(said()).toEqual(['receipt.notPrinted'])
+    expect(sentTo()).toEqual([COUNTER.url])
+    expectPaid()
+  })
+
+  test('a second press while it is being reached sends no second copy, and Paid stays free', async () => {
+    await choose()
+    await mount()
+    await toPaid()
+    const reach = picked.holdsReach()
+    await printPaper()
+    expect(spins('merchant.printReceipt')).toBe(true)
+    expectPaid()
+    await ReactTestRenderer.act(async () => button('merchant.printReceipt')!.props.onPress())
+    await settle()
+    await ReactTestRenderer.act(async () => reach(true))
+    await settle()
+    expect(picked.reached()).toHaveLength(1)
+    expect(sentTo()).toEqual([COUNTER.url])
+    expect(said()).toEqual(['receipt.sentToPrinter'])
+  })
+
+  test('the paper still comes after New charge, and says nothing under the next Paid', async () => {
+    await choose()
+    await mount()
+    await toPaid()
+    const reach = picked.holdsReach()
+    await printPaper()
+    await press('merchant.newCharge')
+    await toPaid({}, 'lnbc78520n1second')
+    await ReactTestRenderer.act(async () => reach(true))
+    await settle()
+    expect(sentTo()).toEqual([COUNTER.url])
+    expect(said()).toEqual([])
+    expect(spins('merchant.printReceipt')).toBe(false)
   })
 })
 
