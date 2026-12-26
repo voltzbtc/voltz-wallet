@@ -299,6 +299,9 @@ and 2 times on Android, and every screen is checked at both.
   scroll stands still while the content fits. `plain` and `padded` scroll only with `scroll`, since a
   list may be inside them. A component that draws one of several screens gives each centred one its own
   `key` (`centredScreenSource.test.ts`), so each opens at its top.
+- **The drawer's scroll starts at the safe area.** It has no header to hold the top inset, so the scroll
+  itself takes it as a margin and its rows are cut there. As padding inside the content, which is where
+  the library puts it, the inset goes up with the rows and they pass under the status bar's clock.
 - **A wallet card follows the text** (`walletCardHeight`), 68 at the default size plus what the name's
   and the id's lines grow by. Every card is as tall as the others, since the drag moves them by whole
   slots, and the rows that stand in while the list loads take the same height.

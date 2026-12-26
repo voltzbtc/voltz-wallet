@@ -27,7 +27,9 @@ export function leadingInput(): TextStyle | undefined {
   return I18nManager.isRTL ? LEADING_INPUT_RTL : LEADING_INPUT_LTR
 }
 
+const RTL_MARK = '\u200F'
 const LTR_ISOLATE = '\u2066'
+const RTL_ISOLATE = '\u2067'
 const FIRST_STRONG_ISOLATE = '\u2068'
 const POP_ISOLATE = '\u2069'
 const ISOLATE = /[\u2066-\u2069]/
@@ -104,6 +106,60 @@ const RTL_LETTER = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFE\u200F\u061C\u{10800
 export function opensRTL(text: string): boolean {
   const first = STRONG.exec(text.replace(ISOLATED, ''))
   return first !== null && RTL_LETTER.test(first[0])
+}
+
+// A currency sign set against its digits, which fallsApart leaves loose since it has no letter. In a
+// left-to-right line it reads as written. After an Arabic letter the digits become Arabic numbers (UAX #9,
+// rule W2), the sign no longer goes with them, and `€12.50` reads `12.50€`.
+const BARE_SIGN_AMOUNT = /^\p{Sc}[0-9.,]+$/u
+
+// A letter of any script that runs left to right, Han and Armenian among them, since a symbol can be `元`.
+const hasLTRLetter = (text: string): boolean =>
+  Array.from(text).some(char => /\p{L}/u.test(char) && !RTL_LETTER.test(char))
+
+const escapeRe = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+// A resolved line of a right-to-left language, with each amount of a currency held whole where the line
+// would take it apart, so its symbol keeps the side it has on a line of its own. An amount that reads right
+// to left by itself, by the mark CLDR opens it with (ar and he) or by an Arabic symbol (the riyal in ur),
+// turns around in a line that runs left to right, as one that opens with `1 BTC` does, and one whose symbol
+// is a loose word (`CHF`) parts from it beside other Latin text. It is held in its own direction (UAX #9,
+// isolates). A sign that itself runs right to left (`؋`) keeps its digits and stays loose, since it may be
+// all that says which way the line runs.
+//
+// Over the whole line and not where the placeholder is filled in, which sees a value and never the line
+// it lands in. An isolate hides the mark from the paragraph (rules P2 and P3), so a line whose only strong
+// character is that mark, `≈ {{amount}}`, would turn around, and a line that already reads right is also
+// text that gets shared, which stays as it is.
+export function holdAmountsInLine(line: string, values: Readonly<Record<string, unknown>>): string {
+  const runsRTL = opensRTL(line)
+  const hasRTL = RTL_LETTER.test(line.replace(ISOLATED, ''))
+  const parted = new Set<string>()
+  for (const name of MONEY_PLACEHOLDERS) {
+    const placed = holdMoneyPlaceholder(values[name], name, true)
+    if (typeof placed !== 'string') {
+      continue
+    }
+    if (
+      opensRTL(placed)
+        ? !runsRTL || hasLTRLetter(placed.replace(ISOLATED, ''))
+        : hasRTL && BARE_SIGN_AMOUNT.test(placed) && !RTL_LETTER.test(placed)
+    ) {
+      parted.add(placed)
+    }
+  }
+  if (parted.size === 0) {
+    return line
+  }
+  // Longest first and in one pass, since `¥1` is also the start of `¥12`.
+  const amounts = [...parted].sort((a, b) => b.length - a.length).map(escapeRe)
+  return line.replace(new RegExp(amounts.join('|'), 'g'), amount => {
+    if (!opensRTL(amount)) {
+      return `${LTR_ISOLATE}${amount}${POP_ISOLATE}`
+    }
+    // The mark stays outside too where it may be what makes the line run right to left.
+    return `${runsRTL ? RTL_MARK : ''}${RTL_ISOLATE}${amount}${POP_ISOLATE}`
+  })
 }
 
 // A figure on a line of its own, with its symbol and its sign held where the line reads right to left.

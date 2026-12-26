@@ -1,9 +1,9 @@
-import i18n, { type FormatterModule } from 'i18next'
+import i18n, { type FormatterModule, type PostProcessorModule } from 'i18next'
 import { AppState } from 'react-native'
 import { initReactI18next } from 'react-i18next'
 import * as RNLocalize from 'react-native-localize'
 import { setLocalCurrency, setNumberLanguage } from '../wallet/fiat'
-import { holdMoneyPlaceholder } from './direction'
+import { holdAmountsInLine, holdMoneyPlaceholder } from './direction'
 import { isRTL } from './languages'
 import { installPluralRules } from './pluralRules'
 
@@ -88,13 +88,23 @@ const moneyHeld: FormatterModule = {
     holdMoneyPlaceholder(value, options?.interpolationkey, lng !== undefined && isRTL(lng)) as string,
 }
 
-i18n.use(initReactI18next).use(moneyHeld).init({
+// Runs on every line once its values are in, the one place where an amount and the line it stands in are
+// both known (holdAmountsInLine in direction.ts).
+const amountsHeld: PostProcessorModule = {
+  type: 'postProcessor',
+  name: 'amountsHeld',
+  process: (line, _key, options) =>
+    options.lng !== undefined && isRTL(options.lng) ? holdAmountsInLine(line, options) : line,
+}
+
+i18n.use(initReactI18next).use(moneyHeld).use(amountsHeld).init({
   resources,
   // English both for a device no bundled locale matches and for a key a locale lacks, since it is
   // readable to more people.
   lng: best?.languageTag ?? 'en-US',
   fallbackLng: 'en-US',
   interpolation: { escapeValue: false, alwaysFormat: true },
+  postProcess: amountsHeld.name,
 })
 
 export default i18n
