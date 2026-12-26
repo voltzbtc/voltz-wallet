@@ -1,9 +1,6 @@
 {
   "note": "One entry per configuration. `job` groups the ones that share a runner. `device` names a list under `devices`, and the first the runner offers is used and named in the manifest. `app` is how the prebuilt iOS app is patched before it is signed again: shipped (as built), rotates (every orientation declared for iPhone) or ipad (device family 1,2 and the four iPad orientations). `hinge` is in degrees, 0 closed and 180 open. `screens` limits an entry to a few screens. `only` limits a whole run, and an empty list means everything.",
-  "only": {
-    "configs": ["iphone-duo-closed-portrait", "iphone-duo-half-landscape", "iphone-duo-open-landscape-as-shipped", "ipad-mini-landscape", "iphone-small-portrait", "android-small-portrait", "android-tablet-landscape", "android-phone-font-2.0"],
-    "screens": ["home", "home-scrolled", "pin", "drawer", "receive-bitcoin", "send-amount", "send-review", "receipt-share", "charge-amount", "charge-paid-no-answer"]
-  },
+  "only": { "configs": [], "screens": [] },
   "devices": {
     "duo": ["iPhone Duo"],
     "ipad-mini": ["iPad mini (A20 Pro)", "iPad mini (A17 Pro)", "iPad mini (6th generation)"],

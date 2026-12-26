@@ -93,7 +93,9 @@ jobs:
           cd "$RUNNER_TEMP/app"
           find . -name '*.zip' -exec ditto -x -k {} . \;
           test -d VoltzWallet.app
+      # The limit is on the step, below the job's, so what was photographed by then is still uploaded.
       - name: walk
+        timeout-minutes: 95
         run: |
           node layout-walk/ios/run.mjs "${{ matrix.job }}" "$RUNNER_TEMP/app/VoltzWallet.app" \
             "$RUNNER_TEMP/bundle/ios" "$RUNNER_TEMP/work" "$RUNNER_TEMP/photos"
@@ -180,6 +182,7 @@ jobs:
         run: gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n walk-apk -D "$RUNNER_TEMP/apk"
       # v2.38.0, pinned by commit because the action is not from GitHub.
       - uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        timeout-minutes: 95
         with:
           api-level: 36
           arch: x86_64
