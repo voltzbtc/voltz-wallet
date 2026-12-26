@@ -1,0 +1,53 @@
+// The state each launch starts from, written through the app's own modules before the app renders. The two
+// wallets are entropies of the public BIP-39 vectors, and nothing here writes or prints the words.
+import RNFS from 'react-native-fs'
+import * as bip39 from 'bip39'
+import { markBiometricOffered } from '../../src/wallet/biometrics'
+import { setFavourites } from '../../src/wallet/contactRecords'
+import { newCharge } from '../../src/wallet/merchant'
+import { noteCharge, startChargeMode } from '../../src/wallet/merchantMode'
+import { savePin } from '../../src/wallet/pin'
+import { PRIMARY_ID, saveSeedFor } from '../../src/wallet/seed'
+import { saveReceiptPrefs } from '../../src/wallet/settings'
+import { saveWalletMeta } from '../../src/wallet/walletMeta'
+import { ensureRegistered, setActiveWallet } from '../../src/wallet/walletRegistry'
+import { CHARGE, CONTACTS, INVOICE } from './figures'
+
+const WALLETS = [
+  { id: PRIMARY_ID, entropy: '00', fingerprint: '73c5da0a', name: 'Everyday' },
+  { id: 'w_walk2', entropy: '7f', fingerprint: 'b8688df1', name: 'Corner shop' },
+]
+const TEST_PIN = '123456'
+
+async function startEmpty() {
+  const left = await RNFS.readDir(RNFS.DocumentDirectoryPath).catch(() => [])
+  for (const item of left) {
+    await RNFS.unlink(item.path).catch(() => undefined)
+  }
+}
+
+export async function seedState(screen) {
+  await startEmpty()
+  if (screen.boot === 'welcome' || screen.boot === 'metrics') {
+    return
+  }
+  for (const wallet of WALLETS) {
+    await saveSeedFor(wallet.id, bip39.entropyToMnemonic(wallet.entropy.repeat(16)))
+    await ensureRegistered(wallet.id, wallet.fingerprint)
+    await saveWalletMeta(wallet.fingerprint, { name: wallet.name })
+  }
+  await setActiveWallet(PRIMARY_ID)
+  await savePin(TEST_PIN)
+  await markBiometricOffered()
+  await setFavourites(PRIMARY_ID, CONTACTS.slice(0, 5).map(c => c.id))
+  await saveReceiptPrefs(PRIMARY_ID, {
+    shopName: 'Corner Bakery', phoneScreens: true, printer: { url: 'ipp://printer.example/ipp/print', name: 'Counter printer' },
+  })
+  if (screen.boot === 'charge') {
+    await startChargeMode(PRIMARY_ID)
+    if (screen.charge === 'code' || screen.charge === 'paid') {
+      const { typed, currency, rate, sats } = CHARGE
+      await noteCharge(PRIMARY_ID, newCharge(INVOICE, sats, { typed, currency, rate }, Date.now() - 21_000))
+    }
+  }
+}
