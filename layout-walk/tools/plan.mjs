@@ -22,6 +22,16 @@ export function words(marker) {
   return text.split(/\{\{[^}]*\}\}/).map(part => part.trim()).sort((a, b) => b.length - a.length)[0]
 }
 
+// No photo may show recovery words, so no entry opens a route that draws them or taps the way to one.
+const WORDS_ROUTES = ['RecoveryPhrase', 'AddWallet']
+const WORDS_TAPS = /^(welcome\.create|settings\.recoveryPhrase|backup|addWallet|passkey|wordsGuard|securityWait)/
+for (const screen of screens) {
+  const taps = (screen.steps ?? []).flatMap(step => step.tap?.key ?? [])
+  if (WORDS_ROUTES.includes(screen.open?.route) || taps.some(key => WORDS_TAPS.test(key))) {
+    throw new Error(`${screen.name} leads to a screen with recovery words`)
+  }
+}
+
 export function screensFor(platform, config) {
   const wanted = [config.screens, configs.only.screens].filter(list => list?.length)
   return screens

@@ -25,17 +25,17 @@ function photo(source, target, quality) {
 function sheet(config, shots, target) {
   const wide = shots.filter(s => s.size.width > s.size.height).length > shots.length / 2
   const phone = shots.every(s => Math.max(s.size.width, s.size.height) / Math.min(s.size.width, s.size.height) > 1.6)
-  const columns = Math.min(wide ? 5 : phone ? 9 : 7, Math.max(shots.length, 3))
+  const columns = Math.min(wide ? 5 : phone ? 8 : 6, Math.max(shots.length, 3))
   const width = Math.floor(SHEET_WIDTH / columns) - GAP * 2
   const tiles = shots.flatMap(s => [
-    '(', join(to, s.path), '-resize', `${width}x`, '-set', 'label', s.status === 'ok' ? s.name : `${s.name}: ${s.status.toUpperCase()}`, ')',
+    '(', join(to, s.path), '-resize', `${width}x`, '-set', 'label', s.status === 'ok' ? s.name : `FAILED ${s.name}`, ')',
   ])
   const { window, insets } = config.metrics ?? {}
   const about = [config.name, config.device, config.runtime, window && `window ${window.width}x${window.height}`,
     insets && `insets ${['top', 'right', 'bottom', 'left'].map(side => Math.round(insets[side])).join('/')}`].filter(Boolean).join('   ')
   magick('montage', [
     ...tiles, '-tile', `${columns}x`, '-geometry', `+${GAP}+${GAP}`, '-background', '#d9d9d9', '-fill', '#101010',
-    '-font', 'DejaVu-Sans', '-pointsize', '15', '-title', about, '-quality', '80', target,
+    '-font', 'DejaVu-Sans', '-pointsize', '13', '-title', about, '-quality', '80', target,
   ])
 }
 
