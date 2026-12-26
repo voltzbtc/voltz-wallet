@@ -1,5 +1,5 @@
 "NSFaceIDUsageDescription" = "Voltz cüzdanınızın kilidini açmak, kurtarma ifadenizi görmeden önce siz olduğunuzu doğrulamak ve sokak koruması limitinizin üzerindeki gönderimleri onaylamak için Face ID kullanın.";
 "NSCameraUsageDescription" = "Voltz, ödeme QR kodlarını taramak ve cüzdan fotoğrafı çekmek için kamerayı kullanır.";
 "NSPhotoLibraryUsageDescription" = "Voltz, bir cüzdan görseli ayarlamak için fotoğraflarınızı kullanır.";
-"NSPhotoLibraryAddUsageDescription" = "Voltz, kaydetmeyi seçtiğinizde adres kartını fotoğraflarınıza ekler.";
+"NSPhotoLibraryAddUsageDescription" = "Voltz, kaydetmeyi seçtiğinizde görseli fotoğraflarınıza ekler.";
 "NFCReaderUsageDescription" = "Voltz, bir ödeme hedefi yüklemek için NFC etiketlerini okur.";

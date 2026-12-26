@@ -101,6 +101,7 @@ never reads a later card from it. The app
 itself never writes to the photo library; the person may save the card from the system sheet, and on
 iOS that is Save Image, which is why `Info.plist` carries `NSPhotoLibraryAddUsageDescription`,
 localized in every `InfoPlist.strings`, since iOS ends an app that adds to the library without it.
+One text covers address cards and payment receipts, so it names neither.
 
 - iOS: React Native's `Share` takes the file URL and the text. The file is removed once the sheet
   closes, whether it shared or failed. The promise stays pending when an activity is picked and then
