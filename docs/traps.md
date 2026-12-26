@@ -481,7 +481,7 @@ signed, readable answer shows nothing, nothing about the answer is stored, and n
 the navigator imports it, so at no level can it stand between a person and their funds. The read
 waits for Home's first frame and `@noble/curves` loads on first use through Metro's `inlineRequires`,
 because the signature check is pure JS on the JS thread. A release moves `APP_VERSION` together with
-`versionName` and `MARKETING_VERSION`, and `__tests__/appVersion.test.ts` holds the three.
+`versionName` and `MARKETING_VERSION`, and `__tests__/appVersion.test.ts` holds them equal.
 
 ## 40. The age signal stops a new wallet and a purchase, never a wallet that exists
 

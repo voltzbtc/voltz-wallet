@@ -385,3 +385,14 @@ test('the repository manifest is well formed and every place it installs to stay
     expect(installed).toContain(abi)
   }
 })
+
+// The link check means something only with the linker the app ships from, and ios-check.yml builds the
+// app with it. Each workflow names its Xcode by hand, so one can move without the other.
+test('the workflow links the framework with the Xcode the app is built with', () => {
+  const xcodes = (name: string) => {
+    const workflow = readFileSync(join(ROOT, '.github/workflows', name), 'utf8')
+    return [...new Set(workflow.match(/^ *DEVELOPER_DIR: .+$/gm)?.map((line) => line.trim()))]
+  }
+  expect(xcodes('ios-check.yml')).toHaveLength(1)
+  expect(xcodes('dnssec-artifacts.yml')).toEqual(xcodes('ios-check.yml'))
+})
