@@ -4,7 +4,7 @@ import ReactTestRenderer from 'react-test-renderer'
 import LinearGradient from 'react-native-linear-gradient'
 import { GradientButton } from '../src/components/GradientButton'
 import { Ring } from '../src/components/Ring'
-import { alpha, gradients, palettes, press } from '../src/theme'
+import { alpha, gradients, palettes, press, touch } from '../src/theme'
 
 // The suite reads the dark palette, which every install opens in.
 const colors = palettes.dark
@@ -120,6 +120,12 @@ test('the unseen button keeps the same box and content, so nothing moves when it
   expect(hidden.root.findAllByType(LinearGradient)).toHaveLength(1)
 })
 
+// Declared, since the line's own height differs between the platforms and with an icon beside the label.
+test.each(['primary', 'secondary', 'danger'] as const)('the %s button stands at the action height, with an icon or without', variant => {
+  expect(styleOf(render({ variant })).minHeight).toBe(touch.action)
+  expect(styleOf(render({ variant, icon: <Text>+</Text> })).minHeight).toBe(touch.action)
+})
+
 test('an enabled button carries none of the concealment and no dimming', () => {
   const host = hostOf(render())
 
@@ -159,6 +165,20 @@ test('the secondary variant also draws at full strength while it loads, even whe
 
   expectInSight(host)
   expect(StyleSheet.flatten(host.props.style).opacity).toBeUndefined()
+})
+
+test('a secondary button its caller conceals is out of sight, touch and screen readers, in the same box', () => {
+  const tree = render({ variant: 'secondary', concealed: true })
+  const host = hostOf(tree)
+  const { opacity, ...box } = styleOf(tree)
+
+  expect(opacity).toBe(alpha.concealed)
+  expect(box).toEqual(styleOf(render({ variant: 'secondary' })))
+  expect(host.props.pointerEvents).toBe('none')
+  expect(host.props.focusable).toBe(false)
+  expect(host.props.accessibilityElementsHidden).toBe(true)
+  expect(host.props.importantForAccessibility).toBe('no-hide-descendants')
+  expect(pressableOf(tree).props.disabled).toBe(true)
 })
 
 // Too narrow to wrap between words, Home's half-width actions broke the word itself ("Envi / ar") at

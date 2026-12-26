@@ -40,9 +40,9 @@ deliberately, which is roomier. That is the app's standard, and it is not mixed 
   cuts what rises above it, which on Home took the top off Hindi vowel signs, Thai tone marks and
   Vietnamese stacked accents, and the digits on the same line with them. `rules.hugLineHeight` in
   `scripts/design-metrics.mjs` holds that at zero.
-- **Control height** of a button is `minHeight: touch.min` (44), declared rather than
-  computed. The `paddingVertical: 14` alongside it is breathing room and nothing more. Padding cannot
-  guarantee the target, because a box is as tall as its **line height**, not its font size, and a sum
+- **Control height** of a button is `minHeight: touch.action` (52), and of any other target
+  `touch.min` (44), declared rather than computed. The `paddingVertical: 14` in a button is breathing
+  room and nothing more. Padding cannot guarantee the height, because a box is as tall as its **line height**, not its font size, and a sum
   such as 14 + 16 + 14 assumes the text stays 16pt and the device never scales type. A declared
   floor holds when neither assumption does.
 - **Selector height** (a segmented track, a picker row or a text field) is `touch.selector` (48),
@@ -204,7 +204,7 @@ and 2 times on Android, and every screen is checked at both.
   text does, and when a line break lands inside a word it lowers its own font size by the share of
   the word that fit, until the word fits whole, never below the default size. When the word it came
   down for leaves the screen it starts over from the full size, so a short title never keeps the size
-  a long one needed.
+  a long one needed. A label in capitals (`SectionLabel`) is read in capitals, as its lines come back.
   It shrinks by size and not by `maxFontSizeMultiplier`: React Native's text measure cache tells
   layouts apart by size and multiplier but not by that cap (`TextMeasureCache.h`), so a cap alone
   draws the smaller glyphs in the box measured for the larger ones, measured on the simulator as a
@@ -259,14 +259,14 @@ and 2 times on Android, and every screen is checked at both.
   it rather than running past the edge. A half-width button that cannot wrap between
   words takes `singleLine`, so its label shrinks on one line, and a header with a control across from
   its label wraps, so the control drops under it instead of leaving the screen. The charge header goes
-  further below that width: its title keeps one line that shrinks to fit, with Exit under it at its
-  full size, since a title on two lines would take the height the amount is read in. Import's word grid
-  goes to one column, each word across the grid. Send's Paste, Scan and Contacts, and the tag button
-  under them, each take a row across the screen, with `space.lg` at the sides. A row with a control
-  beside its text (the received allowance's Cobrar, the balance card's link and actions) stacks the
-  control under the text below the same width, across the row, so the text keeps the whole width. An
-  authorization row's status is a label and not a control, so it goes under the text at its own width,
-  on the start side.
+  further below that width: its title keeps one line that shrinks to fit, with Exit under it at the
+  end margin and at its full size, since a title on two lines would take the height the amount is
+  read in. Import's word grid goes to one column, each word across the grid. Send's Paste, Scan and
+  Contacts, and the tag button under them, each take a row across the screen, with `space.lg` at the
+  sides. A row with a control beside its text (the received allowance's Cobrar, the balance card's
+  link and actions) stacks the control under the text below the same width, across the row, so the
+  text keeps the whole width. An authorization row's status is a label and not a control, so it goes
+  under the text at its own width, on the start side.
   A group that regroups is drawn with `Regroup` (`components/Regroup.tsx`), which mounts it again on
   each side, since a view kept across a live size change carries its height in the column as its
   width in the row and pushes the control off the screen. What must stay mounted, as Import's fields
@@ -278,9 +278,12 @@ and 2 times on Android, and every screen is checked at both.
   `FooterAnswer` grows with what it holds up to a third of the window and scrolls inside past it.
   Where the summary's rows stack it takes that height alone, so the answer stands before it there
   (the batch list). What a person presses, such as Import's word suggestions, is an action and stays
-  outside. A footer under a keypad is the one exception, below `useSideBySide`'s width: an answer there
+  outside. A footer under a keypad is an exception, below `useSideBySide`'s width: an answer there
   would take its height out of the keys, so the charge screen puts a failure in the scrolling area
-  above them, scrolls to it and says it to a screen reader. `footerAnswerSource.test.ts` reads every `footer=` and fails on anything but an action left
+  above them, scrolls to it and says it to a screen reader. What became of a card on the charge screen
+  is another. It takes the place of the line that waits for the payment, under the code the customer is
+  looking at, and `useRevealAnswer` scrolls it above the footer through `Screen`'s `scroller`.
+  `footerAnswerSource.test.ts` reads every `footer=` and fails on anything but an action left
   outside it, and on a second one drawn at the same time. An answer drawn in the body is held by the
   screen's own test, since a source scan cannot tell it from a state of the screen.
 - **A field keeps room for what is typed.** `Field` holds its input to four ems at the size it
@@ -721,7 +724,7 @@ clear on every list. It takes no style: on a screen it keeps the gutter while th
 edges, and in a sheet it passes `inSheet` and leaves the space to the sheet. It stays up while a list
 loads, and a search that finds nothing says so with `EmptyState`.
 
-**One switch.** On and off is `Toggle`, on the platform `Switch`, with a white thumb (`toggleThumb`)
+**One switch.** On and off is `Toggle`, on the platform `Switch`, at the middle of its row, with a white thumb (`toggleThumb`)
 in both states and the track in the wallet's accent, or `surfaceRaised` when off. It takes the accent
 itself, so a screen passes only the value and the handler.
 
@@ -729,11 +732,12 @@ itself, so a screen passes only the value and the handler.
 primary button at `alpha.concealed` (zero), out of touch, focus and screen readers, and keeps its
 box, so the screen does not move when it turns on. Loading keeps it in sight at full strength with
 its spinner. The secondary variant still dims, because it sits beside a filled button rather than
-ending the screen. The kept box gives way only while the keyboard is up, where it would be an
-empty band over the content right above the keyboard: a footer wraps such a button in `FooterAction`
-(from `Screen.tsx`) with the same condition that conceals it, as Add asset does. Import has no button
-at all until the last word is in, since its long grid would stop short of the screen above the kept
-box.
+ending the screen. One that has nothing to do passes `concealed` and is absent the same way, as Tap
+a card is on the charge screen while a card holds the code, so Cancel stays where it was. The kept
+box gives way only while the keyboard is up, where it would be an empty band over the content right
+above the keyboard: a footer wraps such a button in `FooterAction` (from `Screen.tsx`) with the same
+condition that conceals it, as Add asset does. Import has no button at all until the last word is
+in, since its long grid would stop short of the screen above the kept box.
 
 **A question before an action is `ConfirmSheet`**, never the system's dialog, which is the one light
 thing in a black app and follows the phone's theme rather than the app's. What an action could not

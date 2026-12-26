@@ -12,6 +12,7 @@ import {
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { ScrollGesture } from '../hooks/usePullFeedback'
+import type { Scroller } from '../hooks/useRevealAnswer'
 import { useRevealFocused } from '../hooks/useRevealFocused'
 import { space, textScale } from '../theme'
 import { makeStyles } from '../hooks/useTheme'
@@ -49,6 +50,9 @@ type Props = {
   onTouchStart?: () => void
   // The drag and the glide of a scrolling Screen, which a view around it never hears.
   scrollGesture?: ScrollGesture
+  // The scroll view of a scrolling Screen, for a hook that moves it. Never with `keyboard`, whose own
+  // reveal holds the same ref and handlers.
+  scroller?: Scroller
 }
 
 // The app's screen root is `{ flex: 1, backgroundColor: colors.background }` plus one of three
@@ -71,6 +75,7 @@ export function Screen({
   contentStyle,
   onTouchStart,
   scrollGesture,
+  scroller,
 }: Props): React.JSX.Element {
   const styles = useStyles()
   const insets = useSafeAreaInsets()
@@ -100,7 +105,8 @@ export function Screen({
       alwaysBounceVertical={scroll ? undefined : false}
       // Only when this screen says it has a keyboard. See the note on the prop.
       keyboardShouldPersistTaps={keyboard || !scroll ? 'handled' : 'never'}
-      {...reveal.scrollProps}>
+      {...reveal.scrollProps}
+      {...scroller}>
       {children}
     </ScrollView>
   ) : (

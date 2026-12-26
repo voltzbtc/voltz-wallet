@@ -97,7 +97,7 @@ domain, a customer's own included, has no link.
 Nothing goes through the network. The PNG is written to a file of its own for each share, `Caches/share/voltz-address-<time>-<n>.png`,
 and leaves only through the system share sheet, to the app the person picks. Each share removes every
 image the earlier ones left before it writes, address cards and payment receipts alike ([receipt.md](receipt.md)), so an app still holding the grant for an earlier URI
-never reads a later card from it. The app
+never reads a later card from it. The file of a print under way is no share's, and it stays. The app
 itself never writes to the photo library; the person may save the card from the system sheet, and on
 iOS that is Save Image, which is why `Info.plist` carries `NSPhotoLibraryAddUsageDescription`,
 localized in every `InfoPlist.strings`, since iOS ends an app that adds to the library without it.
@@ -108,9 +108,10 @@ localized in every `InfoPlist.strings`, since iOS ends an app that adds to the l
   back; the file is then left to the next share's prune, since the picked app may still be reading it.
 - Android: React Native's `Share` sends text alone, so `specs/NativeVoltzShare.ts`
   (`android/app/src/main/java/app/usevoltz/share/`) sends an `ACTION_SEND` through `shareFile(path,
-  mime, text, title)`, here with `image/png` and the text as `EXTRA_TEXT`. The module shares
-  `image/png` and `text/csv` (the history export) and refuses any other type, since the intent's type
-  picks the apps the chooser offers, and it adds `EXTRA_TEXT` only when the text is not empty. The
+  mime, text, title, subject)`, here with `image/png` and the text as `EXTRA_TEXT`. The module shares
+  `image/png`, `text/csv` (the history export) and `application/pdf` (a receipt) and refuses any other
+  type, since the intent's type picks the apps the chooser offers, and it adds `EXTRA_TEXT` and
+  `EXTRA_SUBJECT`, which a mail app reads, only when they are not empty. The
   file goes through a content URI from `ShareFileProvider`, following
   [Sharing files](https://developer.android.com/training/secure-file-sharing). The provider is not
   exported, serves the cache's `share` folder and nothing else (`res/xml/share_paths.xml`), and the

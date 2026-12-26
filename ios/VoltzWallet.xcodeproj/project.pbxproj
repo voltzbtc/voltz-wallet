@@ -27,6 +27,12 @@
 		A6E1A6E1A6E1A6E1A6E1A002 /* VoltzAgeCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6E1A6E1A6E1A6E1A6E1A005 /* VoltzAgeCore.swift */; };
 		B7E2B7E2B7E2B7E2B7E2B001 /* RCTNativeVoltzReview.mm in Sources */ = {isa = PBXBuildFile; fileRef = B7E2B7E2B7E2B7E2B7E2B004 /* RCTNativeVoltzReview.mm */; };
 		B7E2B7E2B7E2B7E2B7E2B002 /* VoltzReviewCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7E2B7E2B7E2B7E2B7E2B005 /* VoltzReviewCore.swift */; };
+		C9A4642ED0D211758219CAAC /* RCTNativeVoltzReceipt.mm in Sources */ = {isa = PBXBuildFile; fileRef = C9A48296637DE21FD4D1053B /* RCTNativeVoltzReceipt.mm */; };
+		C9A4D00C71C32988F74C0915 /* VoltzReceiptCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9A4A56866DC72D194050CBC /* VoltzReceiptCore.swift */; };
+		C9A43E3F439F85131C07152C /* VoltzReceiptPrint.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9A498889471A67EEA0B1369 /* VoltzReceiptPrint.swift */; };
+		C9A4B39468E3F6F19036467B /* VoltzReceiptCoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9A45B221587139530D8D704 /* VoltzReceiptCoreTests.swift */; };
+		C9A41CFAFD348D74C816828F /* VoltzReceiptCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9A4A56866DC72D194050CBC /* VoltzReceiptCore.swift */; };
+		C9A4D274A52D4ACE2FAC43E6 /* VoltzReceiptPrint.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9A498889471A67EEA0B1369 /* VoltzReceiptPrint.swift */; };
 		D1B8E2C3F4A5B6C7D8E9F101 /* RCTNativeVoltzDurable.mm in Sources */ = {isa = PBXBuildFile; fileRef = D1B8E2C3F4A5B6C7D8E9F103 /* RCTNativeVoltzDurable.mm */; };
 		D5EC0D5EC0D5EC0D5EC0D001 /* RCTNativeVoltzDnssec.mm in Sources */ = {isa = PBXBuildFile; fileRef = D5EC0D5EC0D5EC0D5EC0D003 /* RCTNativeVoltzDnssec.mm */; };
 		D7F04EE1EBA714E9167E30F1 /* RCTNativeVoltzStore.mm in Sources */ = {isa = PBXBuildFile; fileRef = EB2AE05E81B5A48DBBD91C52 /* RCTNativeVoltzStore.mm */; };
@@ -100,6 +106,11 @@
 		B7E2B7E2B7E2B7E2B7E2B003 /* RCTNativeVoltzReview.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = RCTNativeVoltzReview.h; sourceTree = "<group>"; };
 		B7E2B7E2B7E2B7E2B7E2B004 /* RCTNativeVoltzReview.mm */ = {isa = PBXFileReference; includeInIndex = 1; path = RCTNativeVoltzReview.mm; sourceTree = "<group>"; };
 		B7E2B7E2B7E2B7E2B7E2B005 /* VoltzReviewCore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = VoltzReviewCore.swift; sourceTree = "<group>"; };
+		C9A432C379B2F4DE13FF273B /* RCTNativeVoltzReceipt.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = RCTNativeVoltzReceipt.h; sourceTree = "<group>"; };
+		C9A48296637DE21FD4D1053B /* RCTNativeVoltzReceipt.mm */ = {isa = PBXFileReference; includeInIndex = 1; path = RCTNativeVoltzReceipt.mm; sourceTree = "<group>"; };
+		C9A4A56866DC72D194050CBC /* VoltzReceiptCore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = VoltzReceiptCore.swift; sourceTree = "<group>"; };
+		C9A498889471A67EEA0B1369 /* VoltzReceiptPrint.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = VoltzReceiptPrint.swift; sourceTree = "<group>"; };
+		C9A45B221587139530D8D704 /* VoltzReceiptCoreTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = VoltzReceiptCoreTests.swift; sourceTree = "<group>"; };
 		D1B8E2C3F4A5B6C7D8E9F102 /* RCTNativeVoltzDurable.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = RCTNativeVoltzDurable.h; sourceTree = "<group>"; };
 		D1B8E2C3F4A5B6C7D8E9F103 /* RCTNativeVoltzDurable.mm */ = {isa = PBXFileReference; includeInIndex = 1; path = RCTNativeVoltzDurable.mm; sourceTree = "<group>"; };
 		D5EC0D5EC0D5EC0D5EC0D002 /* RCTNativeVoltzDnssec.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = RCTNativeVoltzDnssec.h; sourceTree = "<group>"; };
@@ -155,6 +166,7 @@
 				D1B8E2C3F4A5B6C7D8E9F006 /* QrImage */,
 				A6E1A6E1A6E1A6E1A6E1A006 /* Age */,
 				B7E2B7E2B7E2B7E2B7E2B006 /* Review */,
+				C9A43842640E98E1DFAF0D2E /* Receipt */,
 				D1B8E2C3F4A5B6C7D8E9F104 /* Durable */,
 				D5EC0D5EC0D5EC0D5EC0D004 /* Dnssec */,
 				E2C9F3D4A5B6C7D8E9F0A104 /* Privacy */,
@@ -176,6 +188,7 @@
 			isa = PBXGroup;
 			children = (
 				FC842AA8B15DE8EB63D6E26D /* VoltzStoreCoreTests.swift */,
+				C9A45B221587139530D8D704 /* VoltzReceiptCoreTests.swift */,
 				5CE4E5CE4E5CE4E5CE4E5005 /* VoltzPrivacyCoverTests.swift */,
 				C0A7F1D2E3B4C5D6E7F8A908 /* VoltzCaptureWatchTests.swift */,
 			);
@@ -297,6 +310,18 @@
 			);
 			name = Review;
 			path = VoltzWallet/Review;
+			sourceTree = "<group>";
+		};
+		C9A43842640E98E1DFAF0D2E /* Receipt */ = {
+			isa = PBXGroup;
+			children = (
+				C9A4A56866DC72D194050CBC /* VoltzReceiptCore.swift */,
+				C9A498889471A67EEA0B1369 /* VoltzReceiptPrint.swift */,
+				C9A432C379B2F4DE13FF273B /* RCTNativeVoltzReceipt.h */,
+				C9A48296637DE21FD4D1053B /* RCTNativeVoltzReceipt.mm */,
+			);
+			name = Receipt;
+			path = VoltzWallet/Receipt;
 			sourceTree = "<group>";
 		};
 		D1B8E2C3F4A5B6C7D8E9F104 /* Durable */ = {
@@ -557,6 +582,9 @@
 				A6E1A6E1A6E1A6E1A6E1A001 /* RCTNativeVoltzAge.mm in Sources */,
 				B7E2B7E2B7E2B7E2B7E2B002 /* VoltzReviewCore.swift in Sources */,
 				B7E2B7E2B7E2B7E2B7E2B001 /* RCTNativeVoltzReview.mm in Sources */,
+				C9A4D00C71C32988F74C0915 /* VoltzReceiptCore.swift in Sources */,
+				C9A43E3F439F85131C07152C /* VoltzReceiptPrint.swift in Sources */,
+				C9A4642ED0D211758219CAAC /* RCTNativeVoltzReceipt.mm in Sources */,
 				D1B8E2C3F4A5B6C7D8E9F101 /* RCTNativeVoltzDurable.mm in Sources */,
 				D5EC0D5EC0D5EC0D5EC0D001 /* RCTNativeVoltzDnssec.mm in Sources */,
 				E2C9F3D4A5B6C7D8E9F0A101 /* RCTNativeVoltzPrivacy.mm in Sources */,
@@ -569,9 +597,12 @@
 			buildActionMask = 2147483647;
 			files = (
 				7F361298F9CB2FDD28660400 /* VoltzStoreCoreTests.swift in Sources */,
+				C9A4B39468E3F6F19036467B /* VoltzReceiptCoreTests.swift in Sources */,
 				5CE4E5CE4E5CE4E5CE4E5004 /* VoltzPrivacyCoverTests.swift in Sources */,
 				C0A7F1D2E3B4C5D6E7F8A909 /* VoltzCaptureWatchTests.swift in Sources */,
 				057278F44A02C58D6446EB34 /* VoltzStoreCore.swift in Sources */,
+				C9A41CFAFD348D74C816828F /* VoltzReceiptCore.swift in Sources */,
+				C9A4D274A52D4ACE2FAC43E6 /* VoltzReceiptPrint.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

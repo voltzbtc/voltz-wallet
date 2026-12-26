@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The one folder ShareFileProvider serves: the cache's share folder, where src/wallet/addressCard.ts
-     writes what the person shares (the address card, a receipt, the history CSV) and nothing else. -->
+     writes what the person shares (the address card, a receipt as an image or a PDF, the history CSV)
+     and nothing else. -->
 <paths>
     <cache-path name="share" path="share/" />
 </paths>
