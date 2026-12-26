@@ -103,8 +103,8 @@ final class WalkTests: XCTestCase {
         save(report)
 
         for screen in plan.screens {
-            if Date() > deadline {
-                report.shots.append(Shot(name: screen.name, status: "missing", notes: ["out of time"], remarks: [], seconds: 0))
+            if let why = reasonToStop(report, deadline) {
+                report.shots.append(Shot(name: screen.name, status: "missing", notes: [why], remarks: [], seconds: 0))
                 continue
             }
             report.shots.append(walk(screen, out: out))
@@ -112,6 +112,21 @@ final class WalkTests: XCTestCase {
         }
         save(report)
         app.terminate()
+    }
+
+    // A configuration that shows nothing would hold the runner through every timeout, so it ends early and
+    // the rest of its screens are listed as missing.
+    private func reasonToStop(_ report: Report, _ deadline: Date) -> String? {
+        if Date() > deadline {
+            return "out of time"
+        }
+        if report.metrics == nil {
+            return "not tried, the app never drew its first page"
+        }
+        if report.shots.count >= 5, !report.shots.contains(where: { $0.status == "ok" }) {
+            return "not tried, the first five screens all failed"
+        }
+        return nil
     }
 
     private func walk(_ screen: Screen, out: URL) -> Shot {

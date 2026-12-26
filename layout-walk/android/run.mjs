@@ -156,8 +156,20 @@ async function walk(config) {
   } catch (err) {
     report.notes.push(err.message)
   }
+  // A configuration that shows nothing would hold the runner through every timeout, so it ends early and
+  // the rest of its screens are listed as missing.
+  const reasonToStop = () => {
+    if (!report.metrics) {
+      return 'not tried, the app never drew its first page'
+    }
+    const allFailed = report.shots.length >= 5 && report.shots.every(s => s.status !== 'ok')
+    return allFailed ? 'not tried, the first five screens all failed' : null
+  }
   for (const screen of screensFor('android', config)) {
-    report.shots.push(await shoot(screen, dir, size))
+    const why = reasonToStop()
+    report.shots.push(
+      why ? { name: screen.name, status: 'missing', notes: [why], remarks: [], seconds: 0 } : await shoot(screen, dir, size),
+    )
     writeFileSync(join(dir, 'report.json'), JSON.stringify(report, null, 1))
   }
   const count = status => report.shots.filter(s => s.status === status).length

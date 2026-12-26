@@ -10,6 +10,9 @@ const locale = read(join(WALK, '../src/i18n/locales/en-US.json'))
 export const { screens, leftOut } = read(join(WALK, 'screens.json'))
 export const configs = read(join(WALK, 'configs.json'))
 
+// XCUITest refuses some queries by text above 128 characters, and the start of a sentence names it.
+const LONGEST = 90
+
 // A string with a value in it is looked for by its longest fixed part.
 export function words(marker) {
   if (marker.text !== undefined) {
@@ -19,7 +22,7 @@ export function words(marker) {
   if (typeof text !== 'string') {
     throw new Error(`no string ${marker.key} in the English locale`)
   }
-  return text.split(/\{\{[^}]*\}\}/).map(part => part.trim()).sort((a, b) => b.length - a.length)[0]
+  return text.split(/\{\{[^}]*\}\}/).map(part => part.trim()).sort((a, b) => b.length - a.length)[0].slice(0, LONGEST)
 }
 
 // No photo may show recovery words, so no entry opens a route that draws them or taps the way to one.
