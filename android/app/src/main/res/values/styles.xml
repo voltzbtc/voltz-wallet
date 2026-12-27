@@ -1,4 +1,4 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Base application theme. -->
     <style name="AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
@@ -7,6 +7,15 @@
         <!-- OLED-black launch window so the native cold-start screen matches the app's black
              splash (no white flash before the JS bundle mounts). -->
         <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:textViewStyle">@style/AppText</item>
+    </style>
+
+    <!-- From Android 15 a TextView breaks a line where its ink passes the width, while React Native
+         measures the same line by its advances. A label a pixel wider in ink then wraps when it is
+         drawn, and its last word falls outside the box with nothing to show for it. React Native
+         turns the ink rule off itself from 0.89. -->
+    <style name="AppText" parent="@android:style/Widget.Material.TextView">
+        <item name="android:useBoundsForWidth" tools:targetApi="35">false</item>
     </style>
 
 </resources>
