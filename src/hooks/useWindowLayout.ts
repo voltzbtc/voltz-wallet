@@ -24,6 +24,9 @@ export type WindowLayout = {
   usable: number
   capped: boolean
   inset: Sides
+  // The middle of the usable width from the window's left edge in both directions, for what is placed
+  // against a measured position.
+  centre: number
 }
 
 export type SidePadding = { paddingStart: number; paddingEnd: number }
@@ -61,6 +64,7 @@ export function windowLayout(
     usable,
     capped: usable >= layout.column || insets.left > 0 || insets.right > 0,
     inset: readingSides(insets, rtl),
+    centre: insets.left + usable / 2,
   }
 }
 
@@ -99,6 +103,8 @@ export type SheetSides = {
   margin: Sides | undefined
   // From the panel's edges to what it holds.
   padding: Sides
+  // The part of that padding that is not an inset, the same on both sides.
+  gutter: number
 }
 
 // A sheet stops at the column's width and gives what it holds the step's. In a window narrower than
@@ -110,11 +116,12 @@ export function sheetSides(page: WindowLayout): SheetSides | undefined {
   const panel = Math.min(page.usable, layout.column)
   const gutter = Math.max(space.xl, (panel - layout.step) / 2)
   if (page.usable >= layout.column) {
-    return { margin: around(page, layout.column), padding: { start: gutter, end: gutter } }
+    return { margin: around(page, layout.column), padding: { start: gutter, end: gutter }, gutter }
   }
   return {
     margin: undefined,
     padding: { start: page.inset.start + gutter, end: page.inset.end + gutter },
+    gutter,
   }
 }
 

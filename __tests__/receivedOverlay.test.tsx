@@ -3,9 +3,11 @@ import ReactTestRenderer from 'react-test-renderer'
 import { AccessibilityInfo, Dimensions, StyleSheet, Text } from 'react-native'
 import { FontScaleProvider } from '../src/components/Text'
 import { figuresIn, textOf } from './support/figureFit'
+import { restoreWindow, setWindow } from './support/window'
 import i18n from '../src/i18n'
 import { formatSats } from '../src/wallet/amount'
-import { font, space } from '../src/theme'
+import * as SafeArea from 'react-native-safe-area-context'
+import { font, layout, space } from '../src/theme'
 
 // jest.setup stubs this component out for every other suite, since its worklets do not run here.
 // This one exercises it directly, so the animation libraries are replaced with inert stand-ins that
@@ -386,5 +388,42 @@ describe('a payment still pending', () => {
     })
     expect(done).toHaveBeenCalledTimes(1)
     await ReactTestRenderer.act(async () => tree.unmount())
+  })
+})
+
+// Everything it says is centred in one block, which a long note or a large figure takes to its edges.
+describe('the sides of the block', () => {
+  const sidesAt = async (width: number, insets: { left: number; right: number }) => {
+    const spy = jest.spyOn(SafeArea, 'useSafeAreaInsets').mockReturnValue({ top: 0, bottom: 0, ...insets })
+    setWindow(width, 700)
+    let tree!: ReactTestRenderer.ReactTestRenderer
+    try {
+      await ReactTestRenderer.act(async () => {
+        tree = ReactTestRenderer.create(<ReceivedOverlay visible amount={{ value: 21, unit: 'sats', format: formatSats }} onDone={() => undefined} />)
+      })
+      return StyleSheet.flatten(
+        tree.root.findAll(n => typeof n.props.onPress === 'function' && n.props.accessibilityLabel)[0]!.props.style,
+      )
+    } finally {
+      await ReactTestRenderer.act(async () => tree?.unmount())
+      spy.mockRestore()
+      restoreWindow()
+    }
+  }
+
+  test('are none on a phone, as the block has always been drawn', async () => {
+    const style = await sidesAt(390, { left: 0, right: 0 })
+    expect(style.paddingStart).toBeUndefined()
+    expect(style.paddingEnd).toBeUndefined()
+  })
+
+  test('clear an inset by its own value', async () => {
+    expect(await sidesAt(466, { left: 0, right: 62 })).toMatchObject({ paddingStart: 0, paddingEnd: 62 })
+  })
+
+  // The figure and the notes pad themselves by the gutter inside it.
+  test('leave the step and its gutters in a window with width to spare', async () => {
+    const style = await sidesAt(1024, { left: 0, right: 0 })
+    expect(1024 - Number(style.paddingStart) - Number(style.paddingEnd)).toBe(layout.step + 2 * space.xl)
   })
 })

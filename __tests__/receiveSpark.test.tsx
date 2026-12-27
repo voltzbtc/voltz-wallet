@@ -1,6 +1,7 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
 import { AccessibilityInfo, Dimensions, Share, StyleSheet, Text } from 'react-native'
+import * as SafeArea from 'react-native-safe-area-context'
 import { rhythm, space } from '../src/theme'
 import Clipboard from '@react-native-clipboard/clipboard'
 import QRCode from 'react-native-qrcode-svg'
@@ -1866,6 +1867,55 @@ describe('the enlarged code', () => {
       ).map(step => Object.values(step)[0]._config?.outputRange[0])
       expect(translateX).toBe(10 + 100 - 500)
       expect(translateY).toBe(20 + 100 - 350)
+    } finally {
+      ReactTestRenderer.act(() => Dimensions.set({ window: before }))
+    }
+  })
+
+  // Flown from a place measured from the window's left edge, whatever side the inset is on.
+  it.each([
+    [{ left: 0, right: 62 }, (466 - 62) / 2],
+    [{ left: 62, right: 0 }, 62 + (466 - 62) / 2],
+  ])('stands in the middle of the usable width with an inset of %j', async (sides, middle) => {
+    const before = Dimensions.get('window')
+    const insets = jest.spyOn(SafeArea, 'useSafeAreaInsets').mockReturnValue({ top: 0, bottom: 0, ...sides })
+    try {
+      const tree = await renderMeasured()
+      await ReactTestRenderer.act(async () => {
+        Dimensions.set({ window: { ...before, width: 466, height: 700 } })
+      })
+      await ReactTestRenderer.act(async () => qrButton(tree).props.onPress())
+      await flush()
+      const card = tree.root.find(
+        n => Array.isArray(n.props.style) && n.props.style.some((part: { transform?: unknown }) => part?.transform),
+      )
+      expect(StyleSheet.flatten(card.parent!.props.style)).toMatchObject({
+        paddingStart: sides.left,
+        paddingEnd: sides.right,
+      })
+      const [flight] = card.props.style.find((part: { transform?: unknown }) => part?.transform).transform
+      expect(flight.translateX._config.outputRange[0]).toBe(10 + 100 - middle)
+    } finally {
+      insets.mockRestore()
+      ReactTestRenderer.act(() => Dimensions.set({ window: before }))
+    }
+  })
+
+  // The card is 348 with its frame. It keeps that wherever it fits, and narrower the code gives way.
+  it.each([
+    [390, 300],
+    [348, 300],
+    [320, 320 - 2 * space.xl],
+  ])('fits the window at %i wide', async (width, code) => {
+    const before = Dimensions.get('window')
+    const tree = await renderMeasured()
+    try {
+      await ReactTestRenderer.act(async () => {
+        Dimensions.set({ window: { ...before, width, height: 700 } })
+      })
+      await ReactTestRenderer.act(async () => qrButton(tree).props.onPress())
+      await flush()
+      expect(tree.root.findAll(n => n.type === QRCode).map(n => n.props.size)).toContain(code)
     } finally {
       ReactTestRenderer.act(() => Dimensions.set({ window: before }))
     }

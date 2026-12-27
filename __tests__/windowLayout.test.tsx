@@ -129,6 +129,7 @@ describe('the sheet', () => {
     expect(sheetSides(page(466, { left: 0, right: 62 }))).toEqual({
       margin: undefined,
       padding: { start: space.xl, end: 62 + space.xl },
+      gutter: space.xl,
     })
   })
 })
@@ -183,7 +184,14 @@ describe('read by a component', () => {
     Object.assign(mockInsets, { left: 10, right: 60 })
     setWindow(700, 900)
     render()
-    expect(seen).toEqual({ width: 700, height: 900, usable: 630, capped: true, inset: { start: 60, end: 10 } })
+    expect(seen).toEqual({
+      width: 700,
+      height: 900,
+      usable: 630,
+      capped: true,
+      inset: { start: 60, end: 10 },
+      centre: 10 + 315,
+    })
   })
 
   it('puts a pair side by side by the smaller of the window and the column', () => {
