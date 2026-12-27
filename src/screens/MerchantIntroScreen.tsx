@@ -372,7 +372,7 @@ const useStyles = makeStyles(colors => ({
     marginTop: space.sm,
   },
   receiptsLabel: {
-    marginTop: rhythm.titleToContent,
+    marginTop: rhythm.section,
     marginBottom: rhythm.sectionLabelToList,
   },
   fieldSkeleton: {
