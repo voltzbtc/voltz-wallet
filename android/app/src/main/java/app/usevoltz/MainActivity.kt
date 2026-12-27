@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Bundle
 import android.view.View
 import androidx.core.view.WindowInsetsControllerCompat
+import app.usevoltz.display.WindowSize
 import app.usevoltz.privacy.PrivacyCover
 import app.usevoltz.privacy.SecureWindow
 import com.facebook.react.ReactActivity
@@ -79,6 +80,7 @@ class MainActivity : ReactActivity() {
   // StatusBar component in JS.
   override fun onConfigurationChanged(newConfig: Configuration) {
     super.onConfigurationChanged(newConfig)
+    WindowSize.sendAgain(this)
     PrivacyCover.repaint(this)
     val dark = (newConfig.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
     val bars = WindowInsetsControllerCompat(window, window.decorView)

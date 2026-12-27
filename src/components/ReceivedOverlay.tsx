@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { AccessibilityInfo, Modal, Pressable, View } from 'react-native'
-import { Text, useFontScale } from './Text'
+import { Text, useTextKey } from './Text'
 import { Txt } from './Txt'
 import { Figure } from './Amount'
 import Animated, {
@@ -82,7 +82,7 @@ export function ReceivedOverlay({
   const styles = useStyles()
   const colors = useColors()
   const { t } = useTranslation()
-  const fontScale = useFontScale()
+  const textKey = useTextKey()
   const { accent, fill } = useAccent()
   // With reduced motion the same pieces only fade, on the same timing: the ring keeps its size, the
   // badge and the amount do not grow or rise, and the bolt and the check are drawn whole. A style sets
@@ -356,7 +356,7 @@ export function ReceivedOverlay({
         </View>
 
         {/* Keyed by the font scale like the app's Text, which these animated ones are not. */}
-        <Animated.Text key={`title-${fontScale}`} style={[leadingText(), styles.label, labelStyle]}>
+        <Animated.Text key={`title-${textKey}`} style={[leadingText(), styles.label, labelStyle]}>
           {title}
         </Animated.Text>
         <Animated.View style={[styles.amountBox, amountStyle]}>
@@ -368,7 +368,7 @@ export function ReceivedOverlay({
         {/* User text, never through t(), and capped because this overlay auto-dismisses. */}
         {words ? (
           <Animated.Text
-            key={`comment-${fontScale}`}
+            key={`comment-${textKey}`}
             style={[leadingText(), styles.zapComment, fiatStyle]}
             numberOfLines={3}>
             {words}

@@ -304,3 +304,28 @@ test('a notification channel is created on Android 8 and later only', () => {
   const users = [...kotlin].filter(([, text]) => /\bNotificationChannel\(/.test(text)).map(([path]) => path)
   expect(users).toEqual(['MainApplication.kt'])
 })
+
+// A foldable's two displays can differ in density, and Android makes again an activity that does not
+// declare a change it meets: the app starts over at the lock and what was typed is gone.
+test('a fold, a rotation or a window of another size or density never makes the activity again', () => {
+  const manifest = readFileSync(join(ROOT, 'android/app/src/main/AndroidManifest.xml'), 'utf8').replace(/<!--[\s\S]*?-->/g, '')
+  const activity = /<activity\s+android:name="\.MainActivity"[^>]*>/.exec(manifest)?.[0] ?? ''
+  const handled = /android:configChanges="([^"]*)"/.exec(activity)?.[1].split('|') ?? []
+  expect(handled).toEqual(
+    expect.arrayContaining(['density', 'orientation', 'screenLayout', 'screenSize', 'smallestScreenSize']),
+  )
+})
+
+// React Native learns a window's size only when its pixels change, so an activity that stays through a
+// new density sends the size again, after super has read the density.
+test('the activity sends the window its size again once React Native has the new density', () => {
+  expect(method('MainActivity.kt', 'override fun onConfigurationChanged(newConfig: Configuration) {')).toMatch(
+    /^\s*super\.onConfigurationChanged\(newConfig\)\s*WindowSize\.sendAgain\(this\)/,
+  )
+  expect(flat(method('display/WindowSize.kt', 'private fun visit(view: View) {'))).toBe(
+    'if (view is ReactRootView) { view.requestLayout() } ' +
+      'if (view is ReactModalHostView) { val root = view.getChildAt(0)?.parent ' +
+      'if (root is ReactModalHostView.DialogRootViewGroup && root.width > 0) { root.updateState(root.width, root.height) } } ' +
+      'if (view is ViewGroup) { for (index in 0 until view.childCount) { view.getChildAt(index)?.let { visit(it) } } }',
+  )
+})
