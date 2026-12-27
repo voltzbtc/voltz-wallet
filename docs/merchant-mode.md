@@ -16,13 +16,17 @@ A wallet whose emergency exit is alive or unreadable cannot start it, the same h
 read (`exitHold.ts`). The screen says an exit is under way only when one is; a plan it could not read
 says the wallet could not be checked, and the next focus reads it again.
 
-The same screen holds the owner's two settings for the receipt, kept per wallet in `settings.ts`: the
-shop's name printed over it, and whether the counter may open the phone's own print and share screens,
-off until the owner turns it on. The switch is written at once and the name when its field or the screen
-is left. A switch the file refused goes back to what the file holds, and Start waits for every write and
-does not start on one that failed. The mode reads both at its start and never writes them. A build with
-no native side for the receipt draws neither (`counterHasReceipts` in `src/wallet/receiptOut.ts`), since
-nothing at its counter would follow them.
+The same screen holds the owner's settings for the receipt, kept per wallet in `settings.ts`: the
+shop's name printed over it, whether the counter may open the phone's own print and share screens, off
+until the owner turns it on, and on an iPhone the printer the counter prints on without them. The Printer
+row opens the system's list, names the printer chosen and lets it be removed. The list shows what is on the
+owner's network, so the mode never opens it. The switch and the printer are written at once and the name
+when its field or the screen is left. A name longer than its line shows its start at rest, which on Android
+takes holding the caret there until the field is in use. A switch or a printer the file refused goes back to what the file
+holds, and Start waits for every write and does not start on one that failed, which it says over the
+button. A file the platform refuses to read leaves the settings undrawn, since the switch may be on in it. The mode reads them at its
+start and never writes them. A build with no native side for the receipt draws none of them
+(`counterHasReceipts` in `src/wallet/receiptOut.ts`), since nothing at its counter would follow them.
 
 ## What a charge is
 
@@ -68,15 +72,56 @@ The screen hears the SDK's success event and reads the payment again with `getPa
 charge less a minute, in pages of 100), so a charge paid while the app was closed or offline shows
 Paid when it comes back.
 
+## A card at the counter
+
+A customer can pay the code with a Lightning card, an NFC card that carries an `lnurlw://` link (LUD-03,
+the kind Bolt Card describes). The code stays on screen the whole time, and either pays it.
+
+- On Android the reader listens for as long as the mode is on, so a card is touched to the phone with
+  nothing pressed, and the line under the code says so. With NFC off it says to turn it on. On an iPhone
+  Tap a card opens the system's reading sheet, one press for each card. An iPhone or iPad with no reader
+  is offered no press, by the question Send asks before its own chip (`nfcState`).
+- The card's server is asked what it pays. When the charge fits, that server is sent the code's own
+  invoice, once, to pay as any other payer would. Which hosts are asked, and what that server learns, are
+  in [trust-model.md](trust-model.md).
+- Paid still comes only from the Lightning receive of the code's invoice. A server's OK reads as the card
+  accepting, and a refusal or a silence leaves the code on screen to be paid.
+- Until the invoice leaves the phone, a card that was refused, did not answer or cannot pay here lets the
+  next one in. Once it left, the code takes no other card, whatever the server says, because an answer of
+  "failed" can come before the payment does. On an iPhone the button goes out of sight and keeps its place.
+- On Android a card that was refused, or cannot pay this charge, rests for two and a half seconds, so one
+  still held to the phone is not read over and over. The same card is told by its link before the query,
+  which changes at every read. After no answer the line asks for another try, so nothing rests.
+- A payment of a code that has left the screen shows no Paid, so while a card's server holds the code,
+  Cancel, New code and Exit ask first. Going back from the exit PIN finds the code as it was, still held.
+- Cancel over a card that has only been read asks nothing, and its server's first answer is then dropped.
+
+`src/hooks/useChargeCard.ts` holds the one tap and the reader, `src/wallet/cardTap.ts` has the rules, and
+`src/components/ChargeCardLine.tsx` words the line. The screen gives the hook `codeNow`, which answers for the
+instant it is called and not for the last frame, since a card and its server's answers land between two.
+
+The line's place is never shorter than a notice of two lines, and the body hangs from its top, so the code
+does not move when the line changes. An answer that ends under the footer is scrolled into view, never so
+far that the top of the code leaves the screen (`useRevealAnswer`). At the largest text sizes the line comes
+right under the code, before the time left and the sats. A server's own words are a stranger's, so they are
+quoted inside the refusal, held apart from a right-to-left sentence, and never logged.
+
+What was asked of a card is not on disk. A restart draws the code again with no memory of the card, as it
+has none of a customer who scanned the code and is still paying.
+
+`__tests__/merchantCard.test.tsx` drives the real screen with each answer held back past the code it was for.
+No Lightning card has paid a charge on a device yet.
+
 ## The receipt
 
-Paid can offer Send receipt over New charge. It draws the receipt in Paid's place, on paper white
-(`PaperReceipt`, [receipt.md](receipt.md)), with Send as photo and Back. What the receipt states comes
-from the charge that was paid and the record that paid it, both kept with Paid, so neither the code of a
-later charge nor the payment of an earlier one reaches it.
+Paid can offer Print receipt and Send receipt over New charge. Print hands the receipt to the phone's
+print screen, or to the printer the owner chose. Send draws it in Paid's place, on paper white (`PaperReceipt`, [receipt.md](receipt.md)),
+with Send as photo, Send as PDF and Back. What the receipt states comes from the charge that was paid and
+the record that paid it, both kept with Paid, so neither the code of a later charge nor the payment of an
+earlier one reaches it. The photo and the PDF carry the orange wordmark and the print the black one.
 
-The share sheet shows the owner's apps, files and contacts to whoever holds the phone, so it opens only
-while both of these hold (`counterOffers` in `src/wallet/merchant.ts`):
+The print screen and the share sheet show the owner's apps, files, printers and contacts to whoever holds
+the phone, so either opens only while both of these hold (`counterOffers` in `src/wallet/merchant.ts`):
 
 - the owner's switch was on before Start;
 - the phone answers that it is held by nothing. Android's app pinning and lock task and iOS's Guided
@@ -84,14 +129,43 @@ while both of these hold (`counterOffers` in `src/wallet/merchant.ts`):
   and a build with no native side to ask (`lockState` in `src/wallet/receiptOut.ts`).
 
 The lock is read when Paid is drawn, at each return to the app, at the press on Send receipt, and once
-more between the drawing of the photo and the share sheet. An answer that shuts the sheet closes the
-receipt back to Paid. No build has the native side yet, so on a phone every read answers `unknown` and
-Paid offers no receipt. Print and Send as PDF have no button, since no build can do either.
+more right before either screen opens, after the receipt is drawn and its file written. An answer that
+shuts them closes the receipt back to Paid. Android answers `ActivityManager.getLockTaskModeState()` and iOS
+`UIAccessibility.isGuidedAccessEnabled`. Print also needs a phone that can print at all (`canPrint`), asked
+at each Paid.
 
-Paid waits for none of it. The receipt is built at the press and not with Paid, and a drawing or a share
-that fails or never answers leaves a line over the buttons, with Paid, its figure and New charge as they
-were. New charge, Back and Exit drop a receipt still on its way, so its share sheet never opens over
-another screen. One press is answered at a time, and nothing starts by itself.
+A printer the owner chose before Start needs neither the switch nor the lock, since its print opens no
+screen of the phone's, so Paid can offer Print alone. It prints on the printer the settings name and on no
+other. When that printer cannot be reached or the print fails, Paid says so and keeps Print again, and the
+print screen never opens in its place, whatever the switch and the lock say. How it is reached, and what iOS
+does not tell of it, is in [receipt.md](receipt.md).
+
+Paid waits for none of it. The receipt is built at the press and not with Paid, and a drawing, a print or
+a share that fails or never answers leaves a line over the buttons, with Paid, its figure and New charge
+as they were. New charge, Back and Exit drop a receipt still on its way, so no screen of the phone's opens
+over another of the app's. A print on the printer the owner chose opens none, so once drawn it goes on, and
+the customer who asked for the paper gets it.
+
+What is said of a print is what the printer side answered to this Paid's own (`printLine` in
+`src/hooks/useReceiptJobs.ts`):
+
+| The answer | The line | The button |
+|---|---|---|
+| `completed` | Sent to the printer, never printed, since no platform knows that paper came out | Print receipt |
+| `saved` | none, the receipt went to a file and not to a printer | Print receipt |
+| `cancelled`, `unsent` | none, the person closed the print screen or left it behind | Print receipt |
+| `failed` | The receipt did not print | Print again |
+| `unavailable`, on a printer the owner chose alone | The printer is not available, look at whether it is on and on the same Wi-Fi | Print again |
+| `blocked`, `noAnswer` | The printer has not answered, look at the paper first. Either job can still print | Print again |
+
+The answer can come half a minute after a printer took the job. Until then Print shows its spinner and
+takes no other press, or one job more would leave two copies, while Send and New charge go on. The latest
+action owns the line, so an answer that comes after New charge, Exit or Send is dropped and never speaks
+under another customer's Paid. The next Paid has a print of its own and does not wait for the last one's.
+Nothing starts by itself and no print is sent again but by a press on Print again.
+
+At the largest text sizes the receipt's buttons and their line scroll with the body, and New charge alone
+stays in the footer, which has no cap and would otherwise lose it past a short window's edge.
 
 ## Offline and expired
 
@@ -105,9 +179,9 @@ closed, opens on the keypad.
 
 ## Leaving
 
-Exit asks the PIN on the keypad. It accepts the decoy PIN as the lock does, never offers the
-biometric, and counts every wrong PIN in `pin.ts` with the same wait. Forgot PIN leads to the erase,
-as on the lock. Android's back closes the PIN and stays in the mode. A `lightning:` link or a
+Exit asks the PIN on the keypad, after the question a card's hold on the code brings up. It accepts the
+decoy PIN as the lock does, never offers the biometric, and counts every wrong PIN in `pin.ts` with the
+same wait. Forgot PIN leads to the erase, as on the lock. Android's back closes the PIN and stays in the mode. A `lightning:` link or a
 notification tap that arrives during the mode is dropped on the way out, never opened.
 
 The relock does not run in the mode, since the screen holds nothing a returning person could misuse.

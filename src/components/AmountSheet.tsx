@@ -131,7 +131,7 @@ function largeShares(window: { height: number; fontScale: number }, bottomInset:
   const { height, fontScale } = window
   const figure = font.leading.display * Math.min(fontScale, textScale.aboveKeypadMax)
   const title = font.size.lg * font.naturalLine * Math.min(fontScale, textScale.sheetTitleMax) + space.lg
-  const confirm = 2 * touch.actionPad + font.size.base * font.naturalLine * fontScale
+  const confirm = Math.max(touch.action, 2 * touch.actionPad + font.size.base * font.naturalLine * fontScale)
   const keypad = space.lg + KEYPAD_FLOOR + space.sm + space.lg
   const left = sheetRoom(height, bottomInset) - figure - keypad - confirm
   // On a window too short for both, the title scrolls, since a scroll of no height hides the unit

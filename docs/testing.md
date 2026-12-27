@@ -136,8 +136,12 @@ no module, as Android runs for capture and an older binary for the gallery. A re
 double stays in flight until the test answers it, and the QR double reads a file, so code that
 deletes the picked image first fails as on a phone. `NativeVoltzShare.ts`, the Android file share,
 is asked for the same way, and its double also reads the file it is handed and keeps what it found.
-So is `NativeVoltzReceipt.ts`, whose double answers a phone held by nothing until the test pins it, fails
-the read or leaves it in flight; without it the lock state reads as unknown, as on an older binary.
+So is `NativeVoltzReceipt.ts`, whose double answers a phone held by nothing until the test pins it, and
+makes a PDF or a completed print of the image file it is handed; a test fails any of its calls or leaves
+it in flight, and says how a print ends, which printer is picked and whether one is reached. Without it the
+lock state reads as unknown and nothing prints, as on an older binary. What its Kotlin answers is read from
+the source by `receiptAndroid.test.ts`. `receiptIos.test.ts` reads the iOS side, whose core
+`VoltzReceiptCoreTests.swift` drives with the system's print controller and list of printers stood in for.
 
 Every `.svg` import resolves to `__mocks__/svgMock.js` through `moduleNameMapper`, since Jest does not
 run the SVG transformer that Metro uses. `react-native-restart` is mocked in `jest.setup.js`.

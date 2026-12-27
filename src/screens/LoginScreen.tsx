@@ -271,7 +271,7 @@ function LoginFlow({ destination }: { destination: string | undefined }): React.
         request ? (
           <GradientButton label={t(ACTION[request.action])} onPress={signIn} loading={signing} />
         ) : (
-          <Skeleton height={touch.min} borderRadius={radius.md} />
+          <Skeleton height={touch.action} borderRadius={radius.md} />
         ),
       )}>
       {request ? (

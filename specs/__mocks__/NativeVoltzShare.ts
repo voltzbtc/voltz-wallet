@@ -6,9 +6,17 @@ import type { Spec } from '../NativeVoltzShare'
 // chooser started, rejects here as it would on a phone, and it refuses a type the module does not
 // share. Each share is kept with the bytes it found.
 
-export type SharedImage = { path: string; mime: string; text: string; title: string; content: string }
+// `subject` is there only when the share carried one, as the extra on the platform's intent is.
+export type SharedImage = {
+  path: string
+  mime: string
+  text: string
+  title: string
+  content: string
+  subject?: string
+}
 
-const SHARED_TYPES = ['image/png', 'text/csv']
+const SHARED_TYPES = ['image/png', 'text/csv', 'application/pdf']
 
 let shared: SharedImage[] = []
 let failure: string | null = null
@@ -25,7 +33,7 @@ export const shareSheet = {
 }
 
 const NativeVoltzShare: Pick<Spec, 'shareFile'> = {
-  shareFile: async (path, mime, text, title) => {
+  shareFile: async (path, mime, text, title, subject) => {
     if (failure !== null) {
       throw new Error(failure)
     }
@@ -35,7 +43,8 @@ const NativeVoltzShare: Pick<Spec, 'shareFile'> = {
     if (!(await RNFS.exists(path))) {
       throw new Error('E_FAILED: no such file')
     }
-    shared.push({ path, mime, text, title, content: await RNFS.readFile(path) })
+    const content = await RNFS.readFile(path)
+    shared.push({ path, mime, text, title, content, ...(subject ? { subject } : {}) })
   },
 }
 

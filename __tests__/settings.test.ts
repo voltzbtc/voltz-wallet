@@ -192,17 +192,17 @@ test('the invitation value is kept per wallet and forgotten with the wallet', as
 })
 
 describe('the receipts of charge mode', () => {
-  test('start with no shop name and the phone screens shut to the counter (I7)', async () => {
-    expect(await loadReceiptPrefs('w1')).toEqual({ shopName: null, phoneScreens: false })
-    expect(NO_RECEIPT_PREFS).toEqual({ shopName: null, phoneScreens: false })
+  test('start with no shop name and the phone screens shut to the counter', async () => {
+    expect(await loadReceiptPrefs('w1')).toEqual({ shopName: null, phoneScreens: false, printer: null })
+    expect(NO_RECEIPT_PREFS).toEqual({ shopName: null, phoneScreens: false, printer: null })
   })
 
   test('are kept per wallet, so one shop never prints another one’s name', async () => {
     await saveReceiptPrefs('w1', { shopName: 'Mercearia 21', phoneScreens: true })
     await saveReceiptPrefs('w2', { shopName: 'Padaria' })
 
-    expect(await loadReceiptPrefs('w1')).toEqual({ shopName: 'Mercearia 21', phoneScreens: true })
-    expect(await loadReceiptPrefs('w2')).toEqual({ shopName: 'Padaria', phoneScreens: false })
+    expect(await loadReceiptPrefs('w1')).toEqual({ shopName: 'Mercearia 21', phoneScreens: true, printer: null })
+    expect(await loadReceiptPrefs('w2')).toEqual({ shopName: 'Padaria', phoneScreens: false, printer: null })
     expect(await loadReceiptPrefs('w3')).toEqual(NO_RECEIPT_PREFS)
   })
 
@@ -211,10 +211,10 @@ describe('the receipts of charge mode', () => {
       saveReceiptPrefs('w1', { shopName: 'Mercearia 21' }),
       saveReceiptPrefs('w1', { phoneScreens: true }),
     ])
-    expect(await loadReceiptPrefs('w1')).toEqual({ shopName: 'Mercearia 21', phoneScreens: true })
+    expect(await loadReceiptPrefs('w1')).toEqual({ shopName: 'Mercearia 21', phoneScreens: true, printer: null })
 
     await saveReceiptPrefs('w1', { phoneScreens: false })
-    expect(await loadReceiptPrefs('w1')).toEqual({ shopName: 'Mercearia 21', phoneScreens: false })
+    expect(await loadReceiptPrefs('w1')).toEqual({ shopName: 'Mercearia 21', phoneScreens: false, printer: null })
     await saveReceiptPrefs('w1', { shopName: null })
     expect(await loadReceiptPrefs('w1')).toEqual(NO_RECEIPT_PREFS)
   })
@@ -230,13 +230,33 @@ describe('the receipts of charge mode', () => {
     expect((await loadReceiptPrefs('w1')).shopName).toBeNull()
   })
 
-  test.each([['yes'], [1], [null], [{}]])('a stored %p never opens the phone screens (I7)', async phoneScreens => {
+  test.each([['yes'], [1], [null], [{}]])('a stored %p never opens the phone screens', async phoneScreens => {
     await RNFS.writeFile(FILE, JSON.stringify({ receiptPrefs: { w1: { shopName: 21, phoneScreens } } }), 'utf8')
 
     expect(await loadReceiptPrefs('w1')).toEqual(NO_RECEIPT_PREFS)
   })
 
-  test('a read the platform refuses keeps the phone screens shut (I7)', async () => {
+  test('hold the printer picked, until it is removed', async () => {
+    const printer = { url: 'ipps://counter.local.:631/ipp/print', name: 'Counter' }
+    await saveReceiptPrefs('w1', { shopName: 'Mercearia 21' })
+    await saveReceiptPrefs('w1', { printer })
+    expect(await loadReceiptPrefs('w1')).toEqual({ shopName: 'Mercearia 21', phoneScreens: false, printer })
+    expect((await loadReceiptPrefs('w2')).printer).toBeNull()
+
+    await saveReceiptPrefs('w1', { printer: null })
+    expect(await loadReceiptPrefs('w1')).toEqual({ shopName: 'Mercearia 21', phoneScreens: false, printer: null })
+  })
+
+  test.each([['ipp://x'], [1], [null], [{}], [{ url: 'ipp://x' }], [{ url: '', name: 'x' }], [{ url: 'ipp://x', name: '' }], [{ url: 21, name: 'x' }]])(
+    'a stored %j is no printer',
+    async printer => {
+      await RNFS.writeFile(FILE, JSON.stringify({ receiptPrefs: { w1: { printer } } }), 'utf8')
+
+      expect(await loadReceiptPrefs('w1')).toEqual(NO_RECEIPT_PREFS)
+    },
+  )
+
+  test('a read the platform refuses keeps the phone screens shut', async () => {
     await saveReceiptPrefs('w1', { shopName: 'Mercearia 21', phoneScreens: true })
     const refused = jest.spyOn(RNFS, 'readFile').mockRejectedValue(new Error('refused'))
     try {
@@ -265,7 +285,7 @@ describe('the receipts of charge mode', () => {
     await forgetReceiptPrefs('w1')
 
     expect(await loadReceiptPrefs('w1')).toEqual(NO_RECEIPT_PREFS)
-    expect(await loadReceiptPrefs('w2')).toEqual({ shopName: 'Padaria', phoneScreens: true })
+    expect(await loadReceiptPrefs('w2')).toEqual({ shopName: 'Padaria', phoneScreens: true, printer: null })
   })
 })
 

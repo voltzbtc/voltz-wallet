@@ -12,13 +12,15 @@ import { useUnderLock } from '../components/UnderLock'
 //
 // Nothing is said while the lock is up over its screen, and a line still drawn when the lock lifts is
 // said then.
-export function useAnnounced(line: string | null | undefined): void {
+//
+// `event` tells apart two events that end in the same line, for a caller where the second is news too.
+export function useAnnounced(line: string | null | undefined, event?: number): void {
   const underLock = useUnderLock()
   useEffect(() => {
     if (line && !underLock) {
       AccessibilityInfo.announceForAccessibility(line)
     }
-  }, [line, underLock])
+  }, [line, event, underLock])
 }
 
 // Says a line in answer to something that lands later (a pull, a read), only while no lock is up over

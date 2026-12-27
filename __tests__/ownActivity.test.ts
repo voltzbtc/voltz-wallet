@@ -9,12 +9,14 @@ import { pickFullImage, pickWalletImage, takeWalletPhoto } from '../src/wallet/w
 import { requestNotificationPermission } from '../src/wallet/pushToken'
 import { buy } from '../src/wallet/store'
 import { __setPasskeyLiveForTests, passkeyAttempt } from '../src/wallet/passkey'
+import { printReceipt } from '../src/wallet/receiptOut'
 import { RELOCK_AFTER_OWN_MS } from '../src/wallet/relock'
 
 // Every prompt and picker the app starts runs inside the bracket the native side reads, so the pause
 // Android makes under it is timed against the longer limit of src/wallet/relock.ts. Each
 // native call here records the bracket's depth at the moment it runs.
 
+jest.mock('../specs/NativeVoltzReceipt')
 jest.mock('react-native-image-picker', () => ({ launchImageLibrary: jest.fn(), launchCamera: jest.fn() }))
 jest.mock('react-native-vision-camera', () => ({
   Camera: { getCameraPermissionStatus: jest.fn(), requestCameraPermission: jest.fn() },
@@ -120,6 +122,19 @@ test("the store's purchase sheet runs inside it", async () => {
   storeDouble.control.scriptBuy(sheet.call)
   await buy('name_year' as never, { reference: 'ref' })
   expect(sheet.depths).toEqual([1])
+  expect(device.ownDepth).toBe(0)
+})
+
+test("the phone's print screen runs inside it", async () => {
+  const screen = seen('completed')
+  const native = jest.requireMock('../specs/NativeVoltzReceipt').default as { print: () => Promise<string> }
+  const print = jest.spyOn(native, 'print').mockImplementation(screen.call)
+  try {
+    expect(await printReceipt('png', 'receipt.pdf')).toBe('completed')
+  } finally {
+    print.mockRestore()
+  }
+  expect(screen.depths).toEqual([1])
   expect(device.ownDepth).toBe(0)
 })
 

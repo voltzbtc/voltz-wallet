@@ -224,9 +224,10 @@ export const press = {
 // so stacked choices read as one column. 48 is a picker row's own height (12 + a 24pt line + 12), and a
 // track at 48 leaves its segments 40 with 4pt of slop each way.
 //
-// `action` is the height of a filled button (`actionPad` + a 24pt line + `actionPad`), which the round
+// `action` is the least height of a button (`actionPad` + a 24pt line + `actionPad`), which the round
 // scan control between Send and Receive takes too, so the three sit as one row and its skeleton matches
-// it. `actionPad` is off the spacing scale because the two of them and the line have to make that 52.
+// it. It is declared because a line is as tall as its face, 19 or 20pt at the default size, and the
+// padding alone would stop short of it. `actionPad` is off the spacing scale for the same sum.
 //
 // `multiline` is the height of a field that holds a pasted address, three 24pt lines and their
 // padding. Fixed rather than a minimum, since iOS caches the native contentSize of a multiline input.
