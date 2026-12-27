@@ -3,6 +3,7 @@ import ReactTestRenderer from 'react-test-renderer'
 import { AccessibilityInfo, Linking, ScrollView, StyleSheet, Text, View } from 'react-native'
 import Clipboard from '@react-native-clipboard/clipboard'
 import i18n from '../src/i18n'
+import { TransactionDetail } from '../src/components/TransactionDetail'
 import { TransactionDetailSheet } from '../src/components/TransactionDetailSheet'
 import { Row } from '../src/components/Row'
 import { FigureRow } from '../src/components/FigureRow'
@@ -848,6 +849,45 @@ describe('a detail taller than the screen', () => {
     expect(inside).toContain('Received')
     expect(inside.some(s => s.includes('Great talk'))).toBe(true)
     expect(inside).toContain('Proof of payment')
+  })
+
+  // The sheet gives the scroll, so the body can stand in another one without a scroll inside a scroll.
+  test('has no scroll of its own', async () => {
+    let tree!: ReactTestRenderer.ReactTestRenderer
+    await ReactTestRenderer.act(async () => {
+      tree = ReactTestRenderer.create(
+        <TransactionDetail
+          item={TALL}
+          names={undefined}
+          copied={null}
+          onCopy={() => undefined}
+          t={i18n.t}
+          prefs={{ locale: 'en-US', use24Hour: true }}
+          explorerBase={null}
+          onExplore={() => undefined}
+          receipt={null}
+          onShareReceipt={() => undefined}
+          note={{ phase: 'loading' }}
+          onEditNote={() => undefined}
+          onOpenLink={() => undefined}
+        />,
+      )
+    })
+    expect(shown(tree)).toContain('Great talk')
+    expect(tree.root.findAllByType(ScrollView)).toHaveLength(0)
+  })
+
+  test('starts at its top for another payment', async () => {
+    const tree = await render(TALL)
+    const first = tree.root.findByType(ScrollView).instance
+    await ReactTestRenderer.act(async () => {
+      tree.update(<TransactionDetailSheet item={{ ...TALL, amountSat: 42_000 }} onClose={() => undefined} />)
+    })
+    expect(tree.root.findByType(ScrollView).instance === first).toBe(true)
+    await ReactTestRenderer.act(async () => {
+      tree.update(<TransactionDetailSheet item={RECEIVED} onClose={() => undefined} />)
+    })
+    expect(tree.root.findByType(ScrollView).instance === first).toBe(false)
   })
 
   test('sits under the sheet cap, so the backdrop stays above it', async () => {

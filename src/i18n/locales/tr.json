@@ -226,6 +226,7 @@
   "history": {
     "title": "Geçmiş",
     "empty": "Henüz işlem yok.",
+    "choose": "Ayrıntılarını görmek için bir ödeme seçin",
     "received": "Alındı",
     "sent": "Gönderildi",
     "zap": "Zap",

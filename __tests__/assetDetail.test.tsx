@@ -26,11 +26,13 @@ import { GradientButton } from '../src/components/GradientButton'
 import { DirectionBadge } from '../src/components/DirectionBadge'
 import { SectionLabel } from '../src/components/SectionLabel'
 import { MenuRow } from '../src/components/MenuRow'
+import { Touch } from '../src/components/Touch'
 import { TransactionDetailSheet } from '../src/components/TransactionDetailSheet'
 import { palettes } from '../src/theme'
 import {
   connectActiveSpark,
   sparkGetFiatRates,
+  sparkGetLinkedPayment,
   sparkGetWalletInfo,
   sparkListHistory,
   type SparkToken,
@@ -53,6 +55,7 @@ jest.mock('../src/wallet/spark', () => ({
   },
   sparkGetWalletInfo: jest.fn(),
   sparkGetFiatRates: jest.fn(),
+  sparkGetLinkedPayment: jest.fn(),
   sparkListHistory: jest.fn(),
   sparkSubscribeToPayments: jest.fn(async (cb: () => void) => {
     mockPayment.fire = cb
@@ -817,6 +820,21 @@ describe('a movement', () => {
     await ReactTestRenderer.act(async () => sheet(tree).props.onNoteSaved('btc-1', 'Bonus'))
     expect(texts(tree)).toContain('Bonus')
     expect(texts(tree)).not.toContain('Salary')
+  })
+
+  it('a link inside the detail makes its payment the one shown', async () => {
+    const send: HistoryItem = { ...btcReceive, id: 'send-1', direction: 'sent' }
+    const link = { paymentId: 'send-1', walletId: 'primary' }
+    jest.mocked(sparkGetLinkedPayment).mockResolvedValue(send)
+    jest.mocked(sparkListHistory).mockResolvedValue([{ ...btcReceive, refundOf: { send: link, chain: 'ethereum' } }])
+    const tree = await render()
+    await open(tree)
+
+    const view = tree.root.findAllByType(Touch).find(n => String(n.props.label).endsWith('View'))!
+    await ReactTestRenderer.act(async () => view.props.onPress())
+
+    expect(sparkGetLinkedPayment).toHaveBeenCalledWith(link)
+    expect(sheet(tree).props.item).toBe(send)
   })
 
   it('opens the same detail as History on one tap', async () => {

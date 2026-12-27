@@ -57,9 +57,10 @@ it('would refuse the white the orange used to carry', () => {
 // `button` is an icon handed to a primary GradientButton, which the scan below checks it is.
 // `fill` is a mark on a view filled with the accent's fill (useAccent), the nearest fill written
 // before it. The accent's ink is for text and marks on the page, and darkens in the light theme.
+// `orange` is a mark on the brand orange itself, which a chosen option keeps in dollar mode.
 // `self` is GradientButton, which gates its own uses to the primary variant, held by the render
 // tests at the end.
-const SITES: Record<string, { uses: number; on: 'button' | 'fill' | 'self' }> = {
+const SITES: Record<string, { uses: number; on: 'button' | 'fill' | 'orange' | 'self' }> = {
   'src/components/GradientButton.tsx': { uses: 3, on: 'self' },
   'src/components/AddressShareSheet.tsx': { uses: 1, on: 'button' },
   'src/components/ReceiptShare.tsx': { uses: 1, on: 'button' },
@@ -76,6 +77,7 @@ const SITES: Record<string, { uses: number; on: 'button' | 'fill' | 'self' }> = 
   'src/components/CheckBox.tsx': { uses: 1, on: 'fill' },
   'src/components/SuccessMark.tsx': { uses: 1, on: 'fill' },
   'src/components/ReceivedOverlay.tsx': { uses: 1, on: 'fill' },
+  'src/components/DirectionBadge.tsx': { uses: 1, on: 'orange' },
 }
 
 const ROOT = join(__dirname, '..')
@@ -122,14 +124,18 @@ it.each(Object.keys(SITES).filter(file => SITES[file]!.on === 'button'))(
   },
 )
 
-it.each(Object.keys(SITES).filter(file => SITES[file]!.on === 'fill'))(
-  'draws each onPrimary mark in %s on a view filled with the accent',
-  file => {
+it.each(
+  Object.entries(SITES).flatMap(([file, { on }]) =>
+    on === 'fill' ? [[file, 'the accent', 'fill']] : on === 'orange' ? [[file, 'the orange', 'colors.primary']] : [],
+  ),
+)(
+  'draws each onPrimary mark in %s on a view filled with %s',
+  (file, _name, filled) => {
     const text = read(file)
     for (const at of offsets(text)) {
       const before = text.slice(0, at)
       const fills = [...before.matchAll(/backgroundColor: ([\w.]+)/g)]
-      expect(fills.at(-1)?.[1]).toBe('fill')
+      expect(fills.at(-1)?.[1]).toBe(filled)
     }
   },
 )

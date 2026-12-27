@@ -37,6 +37,7 @@ screen, a sheet and a list ask it for a measure and never read a side inset or a
 | `column` | 600 | a screen's content, its two gutters of 24 included, and the panel of a sheet |
 | `step`   | 500 | the field and the action of a screen that asks for one thing, and what a sheet holds, with the gutters outside |
 | `drawer` | 320 | the menu, over the inset of the side it opens from |
+| `list`   | 360 | the list that stands beside its detail, its gutters outside |
 
 - **A phone keeps every style it has.** The widths act from 600 of usable width, and in any window with a
   side inset. Everywhere else the hook answers undefined, so nothing is added to a style
@@ -74,6 +75,31 @@ screen, a sheet and a list ask it for a measure and never read a side inset or a
   density, and a change of Display size in the settings, both take that path. React Native 0.87 measures text
   by density (react-native#57084), so an upgrade is when to measure this again. `androidActivity.test.ts`
   holds the list.
+
+### A list beside its detail
+
+In a window with room for both, History and the asset's own list show the payments on one side and the
+chosen one's detail on the other (`historyPanes.test.tsx`). Every other window keeps the detail in a sheet.
+
+- **The form is one answer**, `panes()` in `useWindowLayout.ts`, from the window's own width and height
+  and the text size: 840 by 560 or more, with text up to 1.36. It never reads an inset, which moves with the
+  way a device is held and would change the form of a window that did not change size. The insets only move
+  the widths. The list has 360, the gap and the outer gutters are 24, and the detail has the rest up to 500.
+- **Each side groups its rows by its own width**, which `HeldWidth` hands to `useSideBySide`. A sheet over
+  both goes back to the window's.
+- **Nothing is chosen for the person.** Until a row is touched the other side says to choose one
+  (`history.choose`). A new payment, a refresh, a next page and a fold keep the choice, by the payment's id.
+- **The choice ends** when History is left, the app locks, the wallet changes or the payment's row leaves the
+  list, and nothing takes its place. It is gone in the frame that brings the lock, since the detail is no
+  Modal and nothing else would close it under the PIN.
+- **The detail is drawn once**, beside the list or in the sheet. The note's editor and the receipt stay in
+  the sheet in both forms, and closing one beside the list keeps the payment. A payment a link finds that the
+  list does not hold opens in the sheet and marks no row.
+- **A window that changes form keeps the list, the sheet and what they hold.** Going to one side, the detail
+  opens in its sheet only with no other Modal up, or the choice ends. Going to two, a chosen row that fell
+  outside the list is brought back once, with no movement.
+- **The status bar's tap belongs to the list.** iOS scrolls neither of two scrolls that both ask for it, so
+  the detail's has `scrollsToTop={false}`.
 
 ### Vertical rhythm
 
@@ -356,6 +382,10 @@ and 2 times on Android, and every screen is checked at both.
   brings a `SheetBody`, a list or a `ConfirmBody` itself. `sheetScrollSource.test.ts` reads every
   `<Sheet>`, holds the list of those that do with the reason, and fails on a scroll inside the
   default one.
+- **A sheet that opens on a field takes the keyboard through `useFocusOnShow`**, never `autoFocus`, which
+  runs before the sheet's window is on screen. The hook asks 150 ms after `onShow`, since at `onShow` itself
+  Android drops the request and leaves the focus, and once more when no keyboard came. The lightning address
+  sheet alone does it another way: its field is mounted again, with `autoFocus`, once the sheet is shown.
 - **A centred screen scrolls without being asked.** `layout="center"` holds a message and its buttons,
   and centring pushes what does not fit past both edges, so the last button would have no way back. The
   scroll stands still while the content fits. `plain` and `padded` scroll only with `scroll`, since a
@@ -488,6 +518,7 @@ Without a line, a state has to be carried by something else, and it is never col
 | Reminder on Home | `surface`, as a card | the icon in the accent, a chevron (`BackupCard`) |
 | Alarm, error box | `dangerSoft` | the alert icon (`Notice tone="danger"`, `ErrorBox`) |
 | Chosen option | `primarySoft` | a check |
+| Row whose detail stands beside its list | `surfaceVariant` | the badge's disc in the orange under a black arrow, the selected state |
 | Checkbox | `surfaceRaised`, the accent when on | a check (`CheckBox`) |
 
 The soft fills are 0.24 strong in dark, which `softPairs.test.ts` holds by contrast: 1.38:1 and 1.32:1
@@ -496,6 +527,11 @@ text at 11:1 or more on all of them. White masks a tint more than black does, so
 fill is 0.28 strong and the floor is 1.25:1 off a card. Those are figures of arithmetic over the
 theme's own colours, not a reading off a panel. Red text on the danger fill is 5.2:1 on a page and 4.6:1 on a sheet and falls to
 about 4:1 on a card, so an error box sits outside a card.
+
+The row beside its detail does not take the chosen option's fill, since a row holds figures in colour. On
+`primarySoft` over a card the red of a failed amount falls to 3.81:1 in dark and the green of a received one
+to 3.90:1 in light. `surfaceVariant` keeps every ink of the row and is faint in light, so the disc is what
+shows there. The disc stays orange in dollar mode, as every chosen option does.
 
 A secondary button is `surfaceRaised` everywhere, the one fill that holds on a card. A card inside a
 sheet or inside a card takes `surfaceVariant`, as `surface` stands only 1.11:1 off a sheet and not at

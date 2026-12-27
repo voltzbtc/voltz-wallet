@@ -43,12 +43,13 @@ const STEP = [
 const MIXED: Record<string, number> = { StreetProtectionScreen: 1 }
 
 // The screens of a body that does not scroll. Four host a list of their own, one draws nothing, and the
-// other two fit their drawing to the window. Any other body can pass a short window or a large text size, and
+// other two fit their drawing to the window. History hosts one for its rows and one for their skeleton where
+// the window has room for a pane beside them. Any other body can pass a short window or a large text size, and
 // what passes it is then out of reach.
 const STILL: Record<string, number> = {
   ContactsScreen: 1,
   CurrencyScreen: 1,
-  HistoryScreen: 1,
+  HistoryScreen: 2,
   LanguageScreen: 1,
   SendSpark: 1,
   AdjustWalletPhotoScreen: 1,

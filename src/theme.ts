@@ -365,6 +365,12 @@ export const layout = {
   step: 500,
   // The menu, over the inset of the side it opens from.
   drawer: 320,
+  // A list with the detail of what is chosen beside it, the gutters outside. With them it is the list of a
+  // phone 408 wide, so its rows are drawn as they are there.
+  list: 360,
+  // The least window that takes the two side by side. A phone lying down is wide enough and up to 527
+  // high, and an open foldable is down to 589 once the system bars are out of it.
+  panes: { wide: 840, tall: 560 },
 } as const
 
 // Radii follow the Apple HIG component scale, 8 small controls, 12 buttons, 16 cards, 20 sheets.

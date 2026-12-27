@@ -225,6 +225,7 @@
   "history": {
     "title": "내역",
     "empty": "아직 거래 내역이 없습니다.",
+    "choose": "결제를 선택하면 세부 정보가 표시됩니다",
     "received": "받음",
     "sent": "보냄",
     "zap": "Zap",

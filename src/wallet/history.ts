@@ -333,6 +333,16 @@ export function rowTitle(
   return item.note ? { title: item.note, label: joinLabels(t, [kind, item.note]) } : { title: kind }
 }
 
+/**
+ * The rows with the next page under them, less the payments the page repeats. The SDK orders by timestamp
+ * alone, so two payments of one second can change places between two pages, and a new payment moves every
+ * row down. The row already listed stays, so no payment stands twice.
+ */
+export function withNextPage(items: readonly HistoryItem[], page: readonly HistoryItem[]): HistoryItem[] {
+  const listed = new Set(items.map(item => item.id))
+  return [...items, ...page.filter(item => !listed.has(item.id))]
+}
+
 /** The rows with one payment's note as just saved, so its title follows without another read. */
 export function withSavedNote(items: HistoryItem[], id: string, note: string | null): HistoryItem[] {
   return items.map(item => {

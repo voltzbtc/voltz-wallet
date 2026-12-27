@@ -134,7 +134,7 @@ export function AssetDetailScreen(): React.JSX.Element {
   const prefs = useMemo<DateTimePrefs>(() => deviceDateTimePrefs(), [])
 
   const [state, setState] = useState<State>({ status: 'loading' })
-  const [selected, select] = useSelectedItem(state.status === 'ready' ? state.movements : null)
+  const [selected, select, follow] = useSelectedItem(state.status === 'ready' ? state.movements : null)
   const [period, setPeriod] = useState<PricePeriod>('1D')
   const [series, setSeries] = useState<PricePoint[]>([])
   const [seriesLoading, setSeriesLoading] = useState(isBitcoin)
@@ -553,6 +553,7 @@ export function AssetDetailScreen(): React.JSX.Element {
         item={selected}
         names={names}
         onClose={() => select(null)}
+        onFollow={follow}
         onNoteSaved={(id, note) =>
           setState(prev =>
             prev.status === 'ready' && prev.movements

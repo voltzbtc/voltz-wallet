@@ -228,6 +228,7 @@
   "history": {
     "title": "Historia",
     "empty": "Brak transakcji.",
+    "choose": "Wybierz płatność, aby zobaczyć jej szczegóły",
     "received": "Otrzymano",
     "sent": "Wysłano",
     "zap": "Zap",

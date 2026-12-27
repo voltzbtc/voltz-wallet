@@ -27,6 +27,7 @@ import { Skeleton } from '../src/components/Skeleton'
 import {
   connectActiveSpark,
   onSparkConnected,
+  sparkGetLinkedPayment,
   sparkListContacts,
   sparkListHistory,
   sparkListUnclaimedDeposits,
@@ -37,7 +38,7 @@ import {
   type SparkDeposit,
 } from '../src/wallet/spark'
 import type { HistoryConversionSide, HistoryItem } from '../src/wallet/payment'
-import { font, palettes, space, touch } from '../src/theme'
+import { font, layout, palettes, space, touch } from '../src/theme'
 import { formatSats } from '../src/wallet/amount'
 
 // The suite reads the dark palette, which every install opens in.
@@ -47,6 +48,7 @@ jest.mock('../src/wallet/spark', () => ({
   SYNC_WAIT_MS: 12_000,
   connectActiveSpark: jest.fn(),
   onSparkConnected: jest.fn(),
+  sparkGetLinkedPayment: jest.fn(),
   sparkListContacts: jest.fn(async () => []),
   sparkListHistory: jest.fn(),
   sparkListUnclaimedDeposits: jest.fn(),
@@ -551,6 +553,30 @@ test('reaching the end loads the next page and appends it', async () => {
   expect(sparkListHistory).toHaveBeenLastCalledWith(30, undefined, 30)
   const rows = listOf(tree).props.data as { key: string }[]
   expect(rows.filter(r => !r.key.startsWith('h-'))).toHaveLength(60)
+})
+
+// The SDK orders by timestamp alone, so a page can give again a payment the page before it gave.
+test('a payment the next page repeats stands once, and the page after starts where the reads stopped', async () => {
+  jest
+    .mocked(sparkListHistory)
+    .mockResolvedValueOnce(page(30, 0))
+    .mockResolvedValueOnce(page(30, 28))
+    .mockResolvedValueOnce([])
+  const tree = await render()
+
+  await ReactTestRenderer.act(async () => {
+    listOf(tree).props.onEndReached()
+  })
+  await drain()
+
+  const keys = (listOf(tree).props.data as { key: string }[]).map(r => r.key).filter(key => !key.startsWith('h-'))
+  expect(keys).toEqual(page(58, 0).map(item => item.id))
+
+  await ReactTestRenderer.act(async () => {
+    listOf(tree).props.onEndReached()
+  })
+  await drain()
+  expect(sparkListHistory).toHaveBeenLastCalledWith(30, undefined, 60)
 })
 
 test('a short page means the end, so no further request is made', async () => {
@@ -2215,6 +2241,63 @@ describe('an open detail', () => {
     expect(sheetOf(tree).props.item.id).toBe('moving')
   })
 
+  describe('a link inside it', () => {
+    const refund: HistoryItem = {
+      ...btcReceive,
+      id: 'tx-refund',
+      refundOf: { send: { paymentId: 'moving', walletId: 'primary' }, chain: 'ethereum' },
+    }
+
+    async function pressLink(): Promise<{
+      tree: ReactTestRenderer.ReactTestRenderer
+      answer: (item: HistoryItem | null) => Promise<void>
+    }> {
+      let resolve!: (item: HistoryItem | null) => void
+      jest.mocked(sparkGetLinkedPayment).mockReturnValue(new Promise(done => (resolve = done)))
+      jest.mocked(sparkListHistory).mockResolvedValue([refund, waiting])
+      const tree = await render()
+      await tapRow(tree, i18n.t('history.returned'))
+      await tapRow(tree, i18n.t('history.detail.view'))
+      expect(sparkGetLinkedPayment).toHaveBeenCalledWith(refund.refundOf!.send)
+      return {
+        tree,
+        answer: async item => {
+          await ReactTestRenderer.act(async () => resolve(item))
+        },
+      }
+    }
+
+    test('makes its payment the choice, which then follows the list as a tapped row does', async () => {
+      const { tree, answer } = await pressLink()
+      expect(sheetOf(tree).props.item.id).toBe('tx-refund')
+      await answer({ ...waiting, status: 'pending' })
+      expect(sheetOf(tree).props.item.id).toBe('moving')
+
+      jest.mocked(sparkListHistory).mockResolvedValue([refund, { ...waiting, status: 'complete' }])
+      await ReactTestRenderer.act(async () => firePayment?.())
+      await drain()
+      expect(sheetOf(tree).props.item.status).toBe('complete')
+
+      await ReactTestRenderer.act(async () => sheetOf(tree).props.onClose())
+      expect(sheetOf(tree).props.item).toBeNull()
+    })
+
+    test('answered after the detail closed opens nothing', async () => {
+      const { tree, answer } = await pressLink()
+      await ReactTestRenderer.act(async () => sheetOf(tree).props.onClose())
+      await answer(waiting)
+      expect(sheetOf(tree).props.item).toBeNull()
+    })
+
+    test('answered after a wallet switch opens nothing', async () => {
+      const { tree, answer } = await pressLink()
+      await ReactTestRenderer.act(async () => mockSwitch.fire?.())
+      await answer(waiting)
+      await drain()
+      expect(sheetOf(tree).props.item).toBeNull()
+    })
+  })
+
   test('a wallet switch closes it', async () => {
     const tree = await openOn(waiting)
 
@@ -2649,7 +2732,10 @@ describe('in every window', () => {
     expect(StyleSheet.flatten(listOf(tree).props.contentContainerStyle)).toEqual({ padding: space.xl, paddingBottom: space.xl })
   })
 
-  test.each(WIDE)('$name holds the rows to the column and clears both sides', async window => {
+  // A window with room for the detail beside the list draws two panes, which historyPanes.test.tsx holds.
+  const oneAtATime = WIDE.filter(({ width, height }) => width < layout.panes.wide || height < layout.panes.tall)
+
+  test.each(oneAtATime)('$name holds the rows to the column and clears both sides', async window => {
     setWindow(window.width, window.height)
     setSideInsets(window.left, window.right)
     const tree = await render()

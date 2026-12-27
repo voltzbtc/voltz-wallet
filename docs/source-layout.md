@@ -94,7 +94,11 @@ src/
     gifts.ts            Bitrefill's address, with nothing that attributes the visit, and the platform that offers it
   hooks/  navigation/  components/  screens/
     hooks/useWindowLayout.ts   the one reader of a side inset, and what turns a window into the widths
-                        and side padding a screen, a sheet, a list and the menu are drawn at
+                        and side padding a screen, a sheet, a list and the menu are drawn at, and whether a
+                        list and its detail stand side by side
+    hooks/useSelectedItem.ts   the one holder of the payment an open detail shows, chosen by a row or found by a
+                        link, and whether the list still holds it
+    hooks/useFocusOnShow.ts   the keyboard for a sheet that opens on a field
     hooks/usePinLayout.ts   how the PIN screen stands in the height it gets, and how tall its keys are
   assets/               bundled flags, asset and network marks, logos
 native/dnssec/          the Rust crate that proves a BIP-353 record on the device, behind a C interface and JNI

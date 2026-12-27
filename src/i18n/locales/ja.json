@@ -225,6 +225,7 @@
   "history": {
     "title": "履歴",
     "empty": "まだ履歴がありません。",
+    "choose": "支払いを選択すると詳細が表示されます",
     "received": "受取",
     "sent": "送金",
     "zap": "Zap",

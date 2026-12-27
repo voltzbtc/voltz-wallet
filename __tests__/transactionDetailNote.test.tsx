@@ -1,6 +1,7 @@
-import React from 'react'
+import React, { useLayoutEffect } from 'react'
 import ReactTestRenderer from 'react-test-renderer'
 import { Modal, ScrollView, Text } from 'react-native'
+import Clipboard from '@react-native-clipboard/clipboard'
 import RNFS from 'react-native-fs'
 import '../src/i18n'
 import { TransactionDetailSheet } from '../src/components/TransactionDetailSheet'
@@ -10,6 +11,7 @@ import { GradientButton } from '../src/components/GradientButton'
 import { Sheet } from '../src/components/Sheet'
 import { Skeleton } from '../src/components/Skeleton'
 import { Touch } from '../src/components/Touch'
+import { formatSats } from '../src/wallet/amount'
 import type { HistoryItem } from '../src/wallet/payment'
 import { readNote, setNote } from '../src/wallet/paymentNotes'
 import { sparkNotesWalletId } from '../src/wallet/spark'
@@ -184,6 +186,172 @@ describe('the note row', () => {
 
     expect(shown(tree)).not.toContain('Note of the first payment')
     expect(noteRow(tree)?.props.label).toBe('Your note, Add')
+  })
+})
+
+// The detail of one payment gives its place to another's with no close between them, by a link and beside
+// the list, and a payment can be closed and opened again while a read of it is still out.
+describe('what belongs to one payment', () => {
+  const A: HistoryItem = { ...PAY, destination: 'spark1destinationofthefirstpayment' }
+  const B: HistoryItem = { ...OTHER, amountSat: 42_000, destination: 'spark1destinationofthesecondpayment' }
+  const copyRow = (tree: Tree) =>
+    tree.root.findAllByType(Touch).find(n => String(n.props.label).startsWith('Destination'))!
+
+  test('Copied stays with the payment it was copied from', async () => {
+    const tree = await render(A)
+    await press(copyRow(tree).props.onPress)
+    expect(Clipboard.setString).toHaveBeenLastCalledWith(A.destination)
+    expect(copyRow(tree).findAllByType(Text).map(n => n.props.children)).toContain('Copied')
+
+    await ReactTestRenderer.act(async () => {
+      tree.update(<TransactionDetailSheet item={B} onClose={() => undefined} />)
+    })
+
+    const row = copyRow(tree).findAllByType(Text).map(n => n.props.children)
+    expect(row).not.toContain('Copied')
+    expect(row).toContain('spark1destin…dpayment')
+  })
+
+  test('a payment opened again reads its address, not the Copied line it closed on', async () => {
+    const tree = await render(A)
+    await press(copyRow(tree).props.onPress)
+    await ReactTestRenderer.act(async () => tree.update(<TransactionDetailSheet item={null} onClose={() => undefined} />))
+    await ReactTestRenderer.act(async () => tree.update(<TransactionDetailSheet item={A} onClose={() => undefined} />))
+
+    expect(copyRow(tree).findAllByType(Text).map(n => n.props.children)).toContain('spark1destin…tpayment')
+  })
+
+  // Read at each commit, since a reset made by an effect comes one commit after the other payment is drawn.
+  test('no commit draws the note, the Copied line or the failed receipt of one payment under another', async () => {
+    await setNote('w_a', A.id, 'Note of the first payment')
+    let tree!: Tree
+    const commits: string[] = []
+    function Watch({ item }: { item: HistoryItem }): React.JSX.Element {
+      useLayoutEffect(() => {
+        if (tree) {
+          commits.push(shown(tree))
+        }
+      })
+      return (
+        <TransactionDetailSheet
+          item={item}
+          onClose={() => undefined}
+          readPayment={async () => {
+            throw new Error('offline')
+          }}
+        />
+      )
+    }
+    await ReactTestRenderer.act(async () => {
+      tree = ReactTestRenderer.create(<Watch item={A} />)
+    })
+    await press(button(tree, 'Share receipt').props.onPress)
+    await press(copyRow(tree).props.onPress)
+    const failed = tree.root.findByType(ErrorBox).props.message as string
+    expect(shown(tree)).toContain('Note of the first payment')
+    expect(shown(tree)).toContain('Copied')
+    expect(shown(tree)).toContain(failed)
+
+    commits.length = 0
+    await ReactTestRenderer.act(async () => {
+      tree.update(<Watch item={B} />)
+    })
+
+    expect(commits.length).toBeGreaterThan(0)
+    for (const drawn of commits) {
+      expect(drawn).toContain(formatSats(B.amountSat))
+      expect(drawn).not.toContain('Note of the first payment')
+      expect(drawn).not.toContain('Copied')
+      expect(drawn).not.toContain(failed)
+    }
+  })
+
+  test('a note being written never moves to another payment', async () => {
+    const tree = await render(A)
+    await press(noteRow(tree)!.props.onPress)
+    await type(tree, 'Rent')
+
+    await ReactTestRenderer.act(async () => {
+      tree.update(<TransactionDetailSheet item={B} onClose={() => undefined} />)
+    })
+
+    expect(tree.root.findAllByType(Field)).toHaveLength(0)
+    await press(noteRow(tree)!.props.onPress)
+    expect(tree.root.findByType(Field).props.value).toBe('')
+  })
+
+  test('a note read still out when the payment is opened again gives way to the newer one', async () => {
+    let answerFirst!: (id: string | null) => void
+    jest
+      .mocked(sparkNotesWalletId)
+      .mockReturnValueOnce(new Promise(resolve => (answerFirst = resolve)))
+      .mockResolvedValue('w_a')
+    const tree = await render(A)
+    await ReactTestRenderer.act(async () => tree.update(<TransactionDetailSheet item={null} onClose={() => undefined} />))
+    await ReactTestRenderer.act(async () => tree.update(<TransactionDetailSheet item={A} onClose={() => undefined} />))
+    expect(noteRow(tree)?.props.label).toBe('Your note, Add')
+
+    await ReactTestRenderer.act(async () => answerFirst(null))
+
+    expect(shown(tree)).not.toContain('Could not be read')
+    expect(noteRow(tree)?.props.label).toBe('Your note, Add')
+  })
+
+  describe('a save still under way when the payment closes', () => {
+    async function closeWhileSaving(saved: jest.Mock) {
+      let settle!: { kept: () => void; refused: (cause: Error) => void }
+      const disk = new Promise<void>((resolve, reject) => (settle = { kept: resolve, refused: reject }))
+      const write = RNFS.writeFile
+      jest.spyOn(RNFS, 'writeFile').mockImplementationOnce((...file) => disk.then(() => write(...file)))
+      const sheet = (item: HistoryItem | null) => (
+        <TransactionDetailSheet item={item} onClose={() => undefined} onNoteSaved={saved} />
+      )
+      const tree = await render(A, saved)
+      await press(noteRow(tree)!.props.onPress)
+      await type(tree, 'Rent')
+      await press(button(tree, 'Save').props.onPress)
+      await ReactTestRenderer.act(async () => tree.update(sheet(null)))
+      return { tree, settle, open: () => ReactTestRenderer.act(async () => tree.update(sheet(A))) }
+    }
+
+    // The list can be another wallet's by then, and two wallets can hold one id.
+    test('tells the list nothing', async () => {
+      const saved = jest.fn()
+      const { settle } = await closeWhileSaving(saved)
+      await ReactTestRenderer.act(async () => settle.kept())
+      expect(await readNote('w_a', A.id)).toBe('Rent')
+      expect(saved).not.toHaveBeenCalled()
+    })
+
+    test('and fails with it open again, opens no editor by itself', async () => {
+      const { tree, settle, open } = await closeWhileSaving(jest.fn())
+      await open()
+      await ReactTestRenderer.act(async () => settle.refused(new Error('ENOSPC')))
+      expect(tree.root.findAllByType(Field)).toHaveLength(0)
+      expect(noteRow(tree)?.props.label).toBe('Your note, Add')
+    })
+  })
+
+  test('a receipt still being checked when the payment is closed never opens on it again', async () => {
+    let answer!: (item: HistoryItem) => void
+    const sheet = (item: HistoryItem | null) => (
+      <TransactionDetailSheet
+        item={item}
+        onClose={() => undefined}
+        readPayment={() => new Promise(resolve => (answer = resolve))}
+      />
+    )
+    let tree!: Tree
+    await ReactTestRenderer.act(async () => {
+      tree = ReactTestRenderer.create(sheet(A))
+    })
+    await press(button(tree, 'Share receipt').props.onPress)
+    await ReactTestRenderer.act(async () => tree.update(sheet(null)))
+    await ReactTestRenderer.act(async () => tree.update(sheet(A)))
+    await ReactTestRenderer.act(async () => answer(A))
+
+    expect(button(tree, 'Share receipt').props.loading).toBe(false)
+    expect(noteRow(tree)).toBeDefined()
   })
 })
 

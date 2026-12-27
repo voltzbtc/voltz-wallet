@@ -225,6 +225,7 @@
   "history": {
     "title": "Riwayat",
     "empty": "Belum ada transaksi.",
+    "choose": "Pilih pembayaran untuk melihat detailnya",
     "received": "Diterima",
     "sent": "Terkirim",
     "zap": "Zap",

@@ -225,6 +225,7 @@
   "history": {
     "title": "歷史",
     "empty": "暫無交易。",
+    "choose": "選擇一筆付款以查看詳情",
     "received": "已接收",
     "sent": "已傳送",
     "zap": "Zap",

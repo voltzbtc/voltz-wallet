@@ -1,7 +1,7 @@
 import { createContext } from 'react'
 import { I18nManager, StyleSheet, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { layout, space } from '../theme'
+import { layout, space, textScale } from '../theme'
 
 // The one place that turns a window and its side insets into the widths the app draws at. A screen
 // asks for a measure and spreads what comes back on its style; it never reads an inset or a cap itself.
@@ -156,15 +156,59 @@ export function footerFollows(page: WindowLayout): boolean {
   return page.width >= FOLLOW.wide && page.height >= FOLLOW.tall
 }
 
+// `width` is the pane's, from the window's edge to the middle of the gap, so a scroll as wide as its pane
+// keeps its indicator off the text. `content` is what the pane's content adds inside, the gutter included.
+export type Pane = { width: number; content: SidePadding }
+export type Panes = { list: Pane; detail: Pane }
+
+// A list and the detail of what is chosen in it side by side, or null where a screen shows one of them at
+// a time. The one answer to that question: what draws the panes, what a row marks and what ends a choice
+// all ask it here.
+//
+// The form comes from the window's own size and the text size. An inset can arrive after the size it
+// belongs to, so it moves the widths and never the form, or a screen would turn with nothing moved. The
+// text stops where a row of the list would put its figure under its label, which one wider column still
+// keeps beside it.
+export function panes(page: WindowLayout, fontScale: number): Panes | null {
+  const held = layout.list + 2 * space.xl
+  if (
+    page.width < layout.panes.wide ||
+    page.height < layout.panes.tall ||
+    held / fontScale < textScale.sideBySideFrom
+  ) {
+    return null
+  }
+  const gap = space.xl
+  const room = page.usable - held - gap
+  const detail = Math.min(room, layout.step)
+  const spare = (room - detail) / 2
+  const start = page.inset.start + spare + space.xl
+  const end = page.inset.end + spare + space.xl
+  return {
+    list: { width: start + layout.list + gap / 2, content: { paddingStart: start, paddingEnd: gap / 2 } },
+    detail: { width: gap / 2 + detail + end, content: { paddingStart: gap / 2, paddingEnd: end } },
+  }
+}
+
 // The window's width as a container narrower than the column stands for it, the menu for one. Read by
 // useSideBySide, whose rule is written for a window.
 export const HeldWidth = createContext(Infinity)
+
+// The window a pane's content would fill, with a phone's gutters, for the rows in it.
+export function paneWindow(pane: Pane): number {
+  return pane.width - pane.content.paddingStart - pane.content.paddingEnd + 2 * space.xl
+}
 
 // Read on every render, so a fold, a rotation or a dragged window redraws at once with nothing mounted
 // afresh.
 export function useWindowLayout(): WindowLayout {
   const { width, height } = useWindowDimensions()
   return windowLayout({ width, height }, useSafeAreaInsets(), I18nManager.isRTL)
+}
+
+export function usePanes(): Panes | null {
+  const { fontScale } = useWindowDimensions()
+  return panes(useWindowLayout(), fontScale)
 }
 
 // What a block that reaches the window's edges adds inside itself to line up with a screen's column: a
