@@ -6,7 +6,13 @@ import type { HistoryItem, HistoryLink } from '../wallet/payment'
 import type { ContactNames } from '../wallet/history'
 import { deviceDateTimePrefs } from '../wallet/deviceLocale'
 import { loadTxExplorers, resolveTxExplorerUrl, TX_EXPLORER_PRESETS } from '../wallet/settings'
-import { sparkGetLinkedPayment, sparkGetPayment, sparkNotesWalletId, type SparkDeposit } from '../wallet/spark'
+import {
+  sparkConnectedWalletId,
+  sparkGetLinkedPayment,
+  sparkGetPayment,
+  sparkNotesWalletId,
+  type SparkDeposit,
+} from '../wallet/spark'
 import { capNote, NOTE_MAX, noteLength, noteText, paymentNotesEra, readNote, setNote } from '../wallet/paymentNotes'
 import { answerWithin } from '../wallet/answerWithin'
 import { hasReceipt, receiptFor, type Receipt } from '../wallet/receipt'
@@ -31,7 +37,8 @@ type Props = {
   names?: ContactNames
   // The read of one payment that Share receipt asks before it draws anything. The SDK's by default.
   readPayment?: (id: string) => Promise<HistoryItem>
-  // Once a note is kept or removed, so the list's row takes the new title without another read.
+  // Once a note is kept or removed, so the list's row takes the new title without another read. The payment
+  // can be another than the one shown by then, and one the list no longer holds.
   onNoteSaved?: (id: string, note: string | null) => void
   // The read behind a link to another payment of the same wallet. Null opens nothing.
   readLink?: (link: HistoryLink) => Promise<HistoryItem | null>
@@ -228,6 +235,9 @@ export function TransactionDetailSheet({
     }
   }
 
+  // A save that lands after the detail moved on still tells the list, or its row would keep the old title
+  // until the next read. It does not once the connection is on another wallet, since a payment between two
+  // wallets has one id in both and the note is of one.
   // A failed save keeps the editor and its text, so nothing typed is lost to a retry. One whose editor
   // was closed meanwhile puts the note back as it was and opens nothing.
   function saveNote(paymentId: string) {
@@ -239,12 +249,14 @@ export function TransactionDetailSheet({
     hold(paymentId, { editing: { text, saving: true, failed: false } })
     setNote(note.walletId, paymentId, text, note.era).then(
       () => {
-        if (mine !== turn.current) {
-          return
-        }
         const kept = noteText(text) || null
-        hold(paymentId, { note: { ...note, text: kept }, editing: null })
-        onNoteSaved?.(paymentId, kept)
+        const here = mine === turn.current
+        if (here) {
+          hold(paymentId, { note: { ...note, text: kept }, editing: null })
+        }
+        if (here || sparkConnectedWalletId() === note.walletId) {
+          onNoteSaved?.(paymentId, kept)
+        }
       },
       () => {
         if (mine === turn.current) {

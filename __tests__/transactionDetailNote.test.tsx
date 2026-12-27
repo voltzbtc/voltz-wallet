@@ -14,12 +14,13 @@ import { Touch } from '../src/components/Touch'
 import { formatSats } from '../src/wallet/amount'
 import type { HistoryItem } from '../src/wallet/payment'
 import { readNote, setNote } from '../src/wallet/paymentNotes'
-import { sparkNotesWalletId } from '../src/wallet/spark'
+import { sparkConnectedWalletId, sparkNotesWalletId } from '../src/wallet/spark'
 
 // The wallet whose notes the sheet may reach. Null is no such wallet, as in the decoy session with the
 // SDK still on the wallet before it.
 jest.mock('../src/wallet/spark', () => ({
   ...jest.requireActual('../src/wallet/spark'),
+  sparkConnectedWalletId: jest.fn(),
   sparkNotesWalletId: jest.fn(),
 }))
 
@@ -315,12 +316,17 @@ describe('what belongs to one payment', () => {
     }
 
     // The list can be another wallet's by then, and two wallets can hold one id.
-    test('tells the list nothing', async () => {
+    test.each([
+      ['tells the list', 'w_a', [[A.id, 'Rent']]],
+      ['tells the list of another wallet nothing', 'w_b', []],
+      ['tells it nothing with no connection to say whose it is', null, []],
+    ])('%s', async (_name, connected, told) => {
       const saved = jest.fn()
       const { settle } = await closeWhileSaving(saved)
+      jest.mocked(sparkConnectedWalletId).mockReturnValue(connected)
       await ReactTestRenderer.act(async () => settle.kept())
       expect(await readNote('w_a', A.id)).toBe('Rent')
-      expect(saved).not.toHaveBeenCalled()
+      expect(saved.mock.calls).toEqual(told)
     })
 
     test('and fails with it open again, opens no editor by itself', async () => {

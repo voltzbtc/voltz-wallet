@@ -30,6 +30,7 @@ import { formatSats } from '../src/wallet/amount'
 import type { HistoryItem } from '../src/wallet/payment'
 import { readNote, setNote } from '../src/wallet/paymentNotes'
 import {
+  sparkConnectedWalletId,
   sparkGetLinkedPayment,
   sparkGetPayment,
   sparkListHistory,
@@ -48,6 +49,7 @@ jest.mock('../src/wallet/spark', () => ({
   SYNC_WAIT_MS: 12_000,
   connectActiveSpark: jest.fn(async () => undefined),
   onSparkConnected: jest.fn(() => () => undefined),
+  sparkConnectedWalletId: jest.fn(),
   onSparkSynced: jest.fn(() => () => undefined),
   sparkGetLinkedPayment: jest.fn(),
   sparkGetPayment: jest.fn(),
@@ -123,6 +125,7 @@ beforeEach(() => {
   jest.mocked(sparkListUnclaimedDeposits).mockResolvedValue([])
   jest.mocked(sparkNotesWalletId).mockReset()
   jest.mocked(sparkNotesWalletId).mockResolvedValue('w_a')
+  jest.mocked(sparkConnectedWalletId).mockReturnValue('w_a')
   jest.mocked(sparkGetPayment).mockReset()
   jest.mocked(sparkGetLinkedPayment).mockReset()
   jest.mocked(sparkSyncState).mockReturnValue('synced')
@@ -646,6 +649,26 @@ describe('the sheet over both panes', () => {
       expect(noteRow(tree)!.props.label).toBe('Your note, Rent for December')
       expect(textsOf(rowOf(tree, 'a'))).toContain('Rent for December')
       expect(up(tree)).toBe(false)
+    })
+
+    test('and another payment chosen, the note lands on its own row and nowhere else', async () => {
+      const { tree, settle } = await closeWhileSaving()
+      await touch(tree, 'b')
+      await act(() => settle.kept())
+      expect(textsOf(rowOf(tree, 'a'))).toContain('Rent for December')
+      expect(noteRow(tree)!.props.label).toBe('Your note, Add')
+      expect(textsOf(rowOf(tree, 'b'))).not.toContain('Rent for December')
+      expect(choice(tree)).toEqual(beside('b'))
+    })
+
+    // A payment between two wallets of the app is one id in both.
+    test('and the wallet switched, the row of the same id in the next wallet keeps its title', async () => {
+      const { tree, settle } = await closeWhileSaving()
+      await act(() => [...mockSwitch].forEach(fire => fire()))
+      jest.mocked(sparkConnectedWalletId).mockReturnValue('w_b')
+      await act(() => settle.kept())
+      expect(await readNote('w_a', 'a')).toBe('Rent for December')
+      expect(textsOf(rowOf(tree, 'a'))).not.toContain('Rent for December')
     })
 
     test('a save that fails leaves the note as it was and opens nothing', async () => {
