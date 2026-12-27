@@ -226,6 +226,7 @@
   "history": {
     "title": "History",
     "empty": "No transactions yet.",
+    "choose": "Choose a payment to see its details",
     "received": "Received",
     "sent": "Sent",
     "zap": "Zap",

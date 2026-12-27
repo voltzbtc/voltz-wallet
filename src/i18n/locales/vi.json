@@ -225,6 +225,7 @@
   "history": {
     "title": "Lịch sử",
     "empty": "Chưa có giao dịch nào.",
+    "choose": "Chọn một thanh toán để xem chi tiết",
     "received": "Đã nhận",
     "sent": "Đã gửi",
     "zap": "Zap",
