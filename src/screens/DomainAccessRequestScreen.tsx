@@ -74,7 +74,7 @@ export function DomainAccessRequestScreen(): React.JSX.Element {
   }
 
   return (
-    <Screen scroll layout="padded" contentStyle={styles.content}>
+    <Screen scroll layout="padded" measure="step" contentStyle={styles.content}>
       <Txt role="caption" tone="muted">
         {t('domain.requestHint')}
       </Txt>

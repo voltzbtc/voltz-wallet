@@ -256,7 +256,7 @@ export function AddWalletScreen(): React.JSX.Element {
   // any other (wallet.ts). The wallets already on the device are not here, and keep working.
   if (minor && TOWARD_NEW.has(stage)) {
     return (
-      <Screen key="adults" layout="center">
+      <Screen key="adults" layout="center" measure="step">
         <AdultsOnly restore={{ label: t('addWallet.import'), onPress: () => setStage('import') }} />
       </Screen>
     )
@@ -264,7 +264,7 @@ export function AddWalletScreen(): React.JSX.Element {
 
   if (stage === 'failed') {
     return (
-      <Screen key="failed" layout="center">
+      <Screen key="failed" layout="center" measure="step">
         <CenterStack>
           <ErrorBox message={t('addWallet.failed')} />
           <GradientButton label={t('common.back')} onPress={() => navigation.goBack()} />
@@ -275,7 +275,7 @@ export function AddWalletScreen(): React.JSX.Element {
 
   if (stage === 'twin' && twin) {
     return (
-      <Screen key="twin" layout="center">
+      <Screen key="twin" layout="center" measure="step">
         <CenterStack>
           <ErrorBox message={t('addWallet.alreadyAdded', { name: twin.name, fingerprint: twin.fingerprint })} />
           <GradientButton label={t('common.back')} onPress={() => setStage(twin.back)} />
@@ -338,7 +338,7 @@ export function AddWalletScreen(): React.JSX.Element {
 
   return (
     // The header already says Add wallet, so the step opens on what the choice is.
-    <Screen key="choose" layout="center">
+    <Screen key="choose" layout="center" measure="step">
       <Txt role="body" tone="muted" textBreakStrategy="balanced" lineBreakStrategyIOS="standard" style={styles.subtitle}>
         {t('addWallet.subtitle')}
       </Txt>

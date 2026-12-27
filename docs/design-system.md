@@ -25,6 +25,37 @@ code is right.
 Apple's rule puts the horizontal content margin on mobile at 16pt. The app uses **24 (`xl`)**
 deliberately, which is roomier. That is the app's standard, and it is not mixed with 16.
 
+### How wide things are drawn
+
+A tablet, a foldable and a split window have more width than the app has to say, and a window can have a
+side inset, where the system covers a strip on one side alone. `layout` in `theme.ts` holds the widths
+and `hooks/useWindowLayout.ts` is the one place that turns a window and its insets into padding. A
+screen, a sheet and a list ask it for a measure and never read a side inset or a cap themselves.
+
+| Token | pt | What it holds |
+|-------|----|---------------|
+| `column` | 600 | a screen's content, its two gutters of 24 included, and the panel of a sheet |
+| `step`   | 500 | the field and the action of a screen that asks for one thing, and what a sheet holds, with the gutters outside |
+| `drawer` | 320 | the menu, over the inset of the side it opens from |
+
+- **A phone keeps every style it has.** The widths act from 600 of usable width, and in any window with a
+  side inset. Everywhere else the hook answers undefined, so nothing is added to a style
+  (`windowScreens.test.tsx` holds one screen of each kind to the containers it had).
+- **Every width is centred in the usable width**, the window less its two side insets, each counted for
+  what it is. A closed foldable can have 84 on one side and nothing on the other, so the middle of the
+  content is not the middle of the window.
+- **A fill runs to the window's edges and what a person reads or presses does not.** The background, the
+  scroll area, the header, the price band, the tab bar and the scrim cover the strip under an inset. Text
+  and controls stop at it.
+- **The step is for a screen that asks for one thing**, a payment, a form or the first run. `Screen` takes
+  it as `measure="step"`, and every other screen is on the column. `screenMeasure.test.ts` holds the
+  list, so a new form is added there.
+- **A list that scrolls by itself pads its content, never the list**, with `useColumnSides`, so it scrolls
+  from any point of the window and its indicator stays at the edge. What stands over it (the search, the
+  sort, the letters) takes the same sides.
+- **A size worked out from a width takes the width it is drawn in**, from `boxWidth` or from `onLayout`,
+  never the window's: the swatches, the word grid, the photo to adjust.
+
 ### Vertical rhythm
 
 - **Header to first content** is the container's margin (`space.xl`) and nothing else, on every
@@ -227,12 +258,13 @@ and 2 times on Android, and every screen is checked at both.
   width beside a figure that gives way leaves the figure a few points at the largest sizes (a
   confirm figure drawn at a tenth of its size in pt-BR, none at all in Turkish), and a label that
   shrinks from its own width shrinks in step with the figure and still takes most of the row.
-  `FigureRow` owns both halves of the rule. While the window holds `textScale.sideBySideFrom`
+  `FigureRow` owns both halves of the rule. While the width it is drawn in holds `textScale.sideBySideFrom`
   (300pt) per unit of font scale (`useSideBySide`), as a 375pt or 402pt iPhone does up to its
   second largest standard size (1.235) but not at the largest (1.353), and a 411dp Android at 1.3,
   the figure side keeps its own width up to `cap` (60% by default, 65% on Home's asset rows, 70% for
   the price beside its change) and never shrinks, and the label grows into the rest and wraps there,
-  whole-word when it is a string. Below that width the figure goes under the label and each has the
+  whole-word when it is a string. That width is the window's on a phone, stops at the column in a wider
+  one, and in the menu is that of the phone the menu would fit. Below it the figure goes under the label and each has the
   row to itself. Inside a box that sizes itself to its content, as the incoming banner's pill, the
   row passes `hug`, so neither it nor the label grows into free space and the pill stays as wide as
   what it says. `figureFirst` puts the figure ahead of its label,
@@ -301,7 +333,9 @@ and 2 times on Android, and every screen is checked at both.
   and centring pushes what does not fit past both edges, so the last button would have no way back. The
   scroll stands still while the content fits. `plain` and `padded` scroll only with `scroll`, since a
   list may be inside them. A component that draws one of several screens gives each centred one its own
-  `key` (`centredScreenSource.test.ts`), so each opens at its top.
+  `key` (`centredScreenSource.test.ts`), so each opens at its top. `screenMeasure.test.ts` holds the closed
+  list of the bodies that stand still, those that host a list or are a drawing or a few rows, since
+  anything else can pass a short window.
 - **The drawer's scroll starts at the safe area.** It has no header to hold the top inset, so the scroll
   itself takes it as a margin and its rows are cut there. As padding inside the content, which is where
   the library puts it, the inset goes up with the rows and they pass under the status bar's clock.
@@ -639,7 +673,7 @@ it, so there the whole screen is wrapped in `SecretScreen` and the words are dra
 
 **One grid for the recovery phrase.** The backup and recovery phrase screens draw the words through
 `SeedWordGrid`, so a person checking one sheet of paper against both sees the same cells. It draws
-three columns from about 380pt of window per unit of font scale and two below that, the number takes
+three columns from about 380pt of the screen's own width per unit of font scale and two below that, the number takes
 a floor that grows with the type and a gap before the word, and the word stays on one line, shrinking
 to its cell rather than wrapping. A seed word is never cut. The grid draws only as many columns as
 still hold "mushroom", the widest English BIP39 word, at 0.6 of its size, which is one column at the
@@ -797,7 +831,10 @@ sheet stops at 90% of the window.** `Sheet` caps every panel there unless the ca
 lower cap, so the backdrop above it always shows and always closes it. While the keyboard is up in a
 sheet with a field, the default cap is the whole room above the keyboard instead, since 90% of that
 room takes a line from the field or a button that would otherwise fit. Content past the cap scrolls
-inside the sheet (see Large text). On Android, back with the keyboard
+inside the sheet (see Large text). **It stops at 600 wide**, centred over the bottom edge, with what it
+holds 500 wide, and the backdrop fills the window behind it so the strips at its sides close it too. In a
+narrower window with a side inset its fill runs under the inset and only its content clears it. On
+Android, back with the keyboard
 up hides the keyboard and keeps the sheet with what was typed in it; the next back closes it. The
 amount sheet is a `Sheet` too: what sits above its keypad scrolls, the key rows shrink towards the
 44pt floor so Confirm stays on a 667pt screen, an amount error stands beside Confirm outside the
@@ -819,6 +856,15 @@ from 72 down to the 44pt floor, with the width and the full radius kept (`Amount
 `useSideBySide`'s width the area above them takes its height from the window and the text size and
 never from what it holds, so a longer amount, a late rate or a failure notice moves no key. On the PIN screen the error line and the rows under the keypad are held whether they show or
 not, so a reject never moves a key from under the finger.
+
+**A footer follows its content in a tall and wide window.** From 600 wide and 900 high, `Screen` stands the
+footer under what it acts on, `rhythm.groupToAction` apart, since at the bottom of a tablet it would be a
+hand's width away. It does so only where the body scrolls, so content past the window gives the height back
+and the footer stays on screen. Everywhere else it is at the bottom, under the thumb.
+
+**The menu is 85% of the window up to 320.** The inset of the side it opens from is added to that, so its
+fill covers the strip and its rows start after it. Its rows regroup as on the phone
+whose window it would be 85% of, and not by the tablet around it.
 
 **A name the person must compare is drawn whole and large.** A site's sign-in (Figma: Components,
 "Sign in v2") opens on `SignInBadge`, a key on the soft accent at SuccessMark's size, then the site's

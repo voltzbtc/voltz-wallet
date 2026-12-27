@@ -22,6 +22,7 @@ import { useAccent } from '../wallet/dollarMode'
 import { font, motion, radius, space, touch } from '../theme'
 import { useAnnounced } from '../hooks/useAnnounced'
 import { useReduceMotion } from '../hooks/useReduceMotion'
+import { sidePadding, useWindowLayout } from '../hooks/useWindowLayout'
 import { makeStyles, useColors } from '../hooks/useTheme'
 
 const PIN_LENGTH = 6
@@ -67,6 +68,8 @@ type Props =
 // Format and storage logic lives in wallet/pin.ts.
 export function PinScreen(props: Props): React.JSX.Element {
   const styles = useStyles()
+  // Here rather than around it, since the PIN is drawn by the stages and by screens of the navigator alike.
+  const sides = sidePadding(useWindowLayout(), 'step', styles.container)
   const colors = useColors()
   const { t, i18n } = useTranslation()
   // Orange outside DollarModeProvider, which is where the boot lock and onboarding draw this screen.
@@ -338,7 +341,7 @@ export function PinScreen(props: Props): React.JSX.Element {
 
   return (
     <SecretScreen>
-      <View style={styles.container}>
+      <View style={[styles.container, sides]}>
         <Txt role="heading" style={styles.title}>
           {title}
         </Txt>

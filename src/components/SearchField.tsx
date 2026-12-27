@@ -6,6 +6,7 @@ import { Field } from './Field'
 import { TabIcon } from './TabIcon'
 import { FieldClear } from './FieldClear'
 import { useColors } from '../hooks/useTheme'
+import { useColumnSides } from '../hooks/useWindowLayout'
 
 type Props = {
   value: string
@@ -18,11 +19,12 @@ type Props = {
 
 // The search over a list, the same box, keyboard and clear on every list. It takes no style, so a
 // screen cannot choose its own space: on a screen it holds the content margin while the rows reach
-// the edges, and leaves `rhythm.searchToList` under it.
+// the edges, keeps the list's column in a wide window, and leaves `rhythm.searchToList` under it.
 export function SearchField({ value, onChangeText, label, inSheet = false }: Props): React.JSX.Element {
   const colors = useColors()
   const { t } = useTranslation()
-  const style: StyleProp<ViewStyle> = inSheet ? undefined : styles.onScreen
+  const sides = useColumnSides(styles.onScreen)
+  const style: StyleProp<ViewStyle> = inSheet ? undefined : { ...styles.onScreen, ...sides }
   return (
     <Field
       style={style}

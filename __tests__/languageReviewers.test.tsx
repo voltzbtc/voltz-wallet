@@ -2,14 +2,17 @@ import fs from 'fs'
 import path from 'path'
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
-import { Linking } from 'react-native'
+import { FlatList, Linking, StyleSheet } from 'react-native'
 import { Field } from '../src/components/Field'
 import { MenuRow } from '../src/components/MenuRow'
 import { Touch } from '../src/components/Touch'
 import i18n from '../src/i18n'
 import type { Reviewer } from '../src/i18n/reviewers'
 import { LanguageScreen } from '../src/screens/LanguageScreen'
+import { space } from '../src/theme'
 import { handledRefusal } from './support/handledRefusal'
+import { clearance, COLUMN_CONTENT, expectHeld, PHONES, setSideInsets, WIDE } from './support/clearance'
+import { restoreWindow, setWindow } from './support/window'
 
 jest.mock('../src/wallet/settings', () => ({
   saveDisplayLanguage: jest.fn(async () => undefined),
@@ -84,6 +87,11 @@ async function search(tree: ReactTestRenderer.ReactTestRenderer, query: string):
 // tree, on arrival and after a search that finds nothing. A deliberate change to a shared component
 // amends only the nodes it draws, by hand, and the file is never regenerated.
 describe('with no reviewer listed, the picker draws what it drew before credits', () => {
+  // Under the width where the caps act, at the suite's text size, so what was recorded is also what a phone
+  // keeps drawing.
+  beforeEach(() => setWindow(599, 1334, 2))
+  afterEach(restoreWindow)
+
   test('on arrival', async () => {
     expect(drawnTree(await open())).toMatchSnapshot()
   })
@@ -218,5 +226,28 @@ describe('what a name opens', () => {
     expect(rows[0].onPress).toBeUndefined()
     expect(creditSection(screen)?.findAllByType(Touch)).toEqual([])
     expect(opened).not.toHaveBeenCalled()
+  })
+})
+
+// The list fills the window, so its rows scroll with its indicator at the edge, and its content is the
+// column that the search above it keeps.
+describe('in every window', () => {
+  afterEach(() => {
+    setSideInsets(0, 0)
+    restoreWindow()
+  })
+
+  test.each(PHONES)('$name keeps the content the list had', async ({ width, height }) => {
+    setWindow(width, height)
+    const tree = await open()
+    expect(StyleSheet.flatten(tree.root.findByType(FlatList).props.contentContainerStyle)).toEqual({ paddingHorizontal: space.xl, paddingBottom: space.xl })
+  })
+
+  test.each(WIDE)('$name holds the rows to the column and clears both sides', async window => {
+    setWindow(window.width, window.height)
+    setSideInsets(window.left, window.right)
+    const tree = await open()
+    expectHeld(tree.root, window, COLUMN_CONTENT)
+    expect(clearance(tree.root.findByType(FlatList))).toEqual({ start: 0, end: 0 })
   })
 })

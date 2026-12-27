@@ -16,6 +16,7 @@ import { Text } from './Text'
 import { Touch } from './Touch'
 import { Txt, useTones } from './Txt'
 import { makeStyles } from '../hooks/useTheme'
+import { useColumnSides } from '../hooks/useWindowLayout'
 
 // The band's height for the text size: its lines and the air above and below them, at the touch
 // floor or above. Side by side each column holds two lines on the same two leadings, the name over
@@ -41,7 +42,8 @@ type Props = {
 }
 
 // The bitcoin price, a band fixed under Home's content and joined to the tab bar: the bar's fill,
-// full width, square and flush on it, so the two read as one block. The band keeps its height and
+// full width, square and flush on it, so the two read as one block, with what it holds in the
+// content's column. The band keeps its height and
 // its fill with a figure or without one, so a price that comes and goes never moves the screen
 // above it nor the edge of that block, and with no price at all it draws nothing inside. A price
 // that stopped being current has no change beside it, since a change states what is happening now,
@@ -61,16 +63,17 @@ export function PriceStrip({ onOpen, focused, beat, stale }: Props): React.JSX.E
   // As drawn, so the sign and colour follow the digits and a fall that rounds away is never red.
   const change = measured === null ? null : shownPercent(measured)
   const height = priceStripHeight(fontScale, sideBySide)
+  const sides = useColumnSides(styles.band)
 
   if (line.status === 'first') {
     return (
-      <View style={[styles.band, { height }]}>
+      <View style={[styles.band, { height }, sides]}>
         <BandSkeleton fontScale={fontScale} sideBySide={sideBySide} />
       </View>
     )
   }
   if (line.status === 'none') {
-    return <View style={[styles.band, { height }]} />
+    return <View style={[styles.band, { height }, sides]} />
   }
   const price = formatFiat(line.rate, line.currency)
   const delta =
@@ -92,7 +95,7 @@ export function PriceStrip({ onOpen, focused, beat, stale }: Props): React.JSX.E
           ? said
           : t('home.bitcoinPriceChange', { price, change: delta })
       }
-      style={[styles.band, { height }]}>
+      style={[styles.band, { height }, sides]}>
       <Reenter beat={beat} order={2}>
         {/* The name and the price share the label's box, the price under the name, and that box
             gives way to the change, so the price has every point the change leaves. Side by side

@@ -5,6 +5,7 @@ import i18n from '../src/i18n'
 import { BackupScreen } from '../src/screens/BackupScreen'
 import { Skeleton } from '../src/components/Skeleton'
 import { space, font } from '../src/theme'
+import { restoreWindow, setWindow } from './support/window'
 import { formatFingerprint } from '../src/wallet/walletIdentity'
 
 const PHRASE =
@@ -329,32 +330,34 @@ describe('the word grid', () => {
   })
 
   it('regroups when the window or the text size changes while it is on screen', () => {
-    windowOf(402, 1)
-    let changed: Parameters<typeof Dimensions.addEventListener>[1] | undefined
-    const listen = jest.spyOn(Dimensions, 'addEventListener').mockImplementation((type, handler) => {
-      if (type === 'change') {
-        changed = handler
-      }
-      return { remove: () => undefined } as never
-    })
+    setWindow(402, 800)
     try {
       const tree = render()
-      expect(new Set(wordCells(tree).map(c => c.width))).toEqual(new Set(['33.33%']))
-      const fire = (width: number, fontScale: number) =>
-        ReactTestRenderer.act(() => {
-          const window = { width, height: 800, scale: 3, fontScale }
-          changed!({ window, screen: window })
-        })
+      const shares = () => new Set(wordCells(tree).map(c => c.width))
+      expect(shares()).toEqual(new Set(['33.33%']))
       // A larger text size in the system settings.
-      fire(402, 1.3)
-      expect(new Set(wordCells(tree).map(c => c.width))).toEqual(new Set(['50%']))
-      fire(402, 1)
-      expect(new Set(wordCells(tree).map(c => c.width))).toEqual(new Set(['33.33%']))
+      setWindow(402, 800, 1.3)
+      expect(shares()).toEqual(new Set(['50%']))
+      setWindow(402, 800)
+      expect(shares()).toEqual(new Set(['33.33%']))
       // A narrower window, such as a split screen.
-      fire(360, 1)
-      expect(new Set(wordCells(tree).map(c => c.width))).toEqual(new Set(['50%']))
+      setWindow(360, 800)
+      expect(shares()).toEqual(new Set(['50%']))
     } finally {
-      listen.mockRestore()
+      restoreWindow()
+    }
+  })
+
+  // The window is wide at both sizes and the screen's column is not, so the words get three columns only
+  // while the column holds them.
+  it('counts its columns from the screen column, not from a wide window', () => {
+    try {
+      setWindow(1280, 800)
+      expect(new Set(wordCells(render()).map(c => c.width))).toEqual(new Set(['33.33%']))
+      setWindow(1280, 800, 1.6)
+      expect(new Set(wordCells(render()).map(c => c.width))).toEqual(new Set(['50%']))
+    } finally {
+      restoreWindow()
     }
   })
 

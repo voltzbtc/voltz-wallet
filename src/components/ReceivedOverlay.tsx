@@ -19,6 +19,8 @@ import { useTranslation } from 'react-i18next'
 import { useAccent } from '../wallet/dollarMode'
 import { font, radius, space } from '../theme'
 import { useReduceMotion } from '../hooks/useReduceMotion'
+import { sidePadding, useWindowLayout } from '../hooks/useWindowLayout'
+import { MODAL_ORIENTATIONS } from './modalOrientations'
 import { useCloseOnLock } from './UnderLock'
 import { Ring } from './Ring'
 import { leadingText } from '../i18n/direction'
@@ -278,11 +280,22 @@ export function ReceivedOverlay({
   }))
   const fiatStyle = useAnimatedStyle(() => ({ opacity: fiatO.value }))
   const words = note ?? zap?.comment
+  // The lines that can reach the edge pad themselves, so the block adds no gutter of its own.
+  const sides = sidePadding(useWindowLayout(), 'step')
 
   return (
-    <Modal visible={visible && !underLock} transparent animationType="none" onRequestClose={onDone}>
+    <Modal
+      visible={visible && !underLock}
+      transparent
+      supportedOrientations={MODAL_ORIENTATIONS}
+      animationType="none"
+      onRequestClose={onDone}>
       <Animated.View style={[styles.scrim, scrimStyle]} />
-      <Pressable style={styles.center} onPress={onDone} accessibilityRole="button" accessibilityLabel={spoken}>
+      <Pressable
+        style={[styles.center, sides]}
+        onPress={onDone}
+        accessibilityRole="button"
+        accessibilityLabel={spoken}>
         <View style={styles.iconSlot}>
           <Animated.View style={[styles.ring, ringStyle]}>
             <Ring size={RING_SIZE} width={RING_WIDTH} color={accent} />

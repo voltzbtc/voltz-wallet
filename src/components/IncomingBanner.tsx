@@ -14,6 +14,7 @@ import { font, layer, motion, radius, space } from '../theme'
 import { useReduceMotion } from '../hooks/useReduceMotion'
 import { useUnderLock } from './UnderLock'
 import { makeStyles } from '../hooks/useTheme'
+import { useColumnSides } from '../hooks/useWindowLayout'
 
 type Props = {
   visible: boolean
@@ -33,6 +34,7 @@ export function IncomingBanner({ visible, amountSat, asset, rail, dollars }: Pro
   const { t } = useTranslation()
   const { accent } = useAccent()
   const insets = useSafeAreaInsets()
+  const sides = useColumnSides(styles.wrap)
   // With reduced motion the pill only fades in and its dot holds still.
   const reduced = useReduceMotion()
   const enter = useRef(new Animated.Value(0)).current
@@ -92,6 +94,7 @@ export function IncomingBanner({ visible, amountSat, asset, rail, dollars }: Pro
         styles.wrap,
         { top: insets.top + space.sm, opacity: enter },
         !reduced && { transform: [{ translateY }] },
+        sides,
       ]}>
       <View style={styles.pill}>
         <Animated.View style={[styles.dot, { opacity: dotOpacity, backgroundColor: accent }]} />

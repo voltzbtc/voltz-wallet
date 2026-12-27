@@ -283,7 +283,7 @@ export function StreetProtectionScreen(): React.JSX.Element {
 
   if (shown.step === 'reading') {
     return (
-      <Screen layout="padded" contentStyle={styles.rows}>
+      <Screen scroll layout="padded" contentStyle={styles.rows}>
         <View style={styles.skelRow} testID="street-skeleton">
           <Skeleton width={SKEL_LABEL} height={font.leading.base} />
           <Skeleton width={SKEL_SWITCH} height={font.leading.base} borderRadius={radius.full} />
@@ -294,7 +294,7 @@ export function StreetProtectionScreen(): React.JSX.Element {
 
   if (shown.step === 'unreadable') {
     return (
-      <Screen layout="padded">
+      <Screen key="unreadable" scroll layout="padded">
         <ErrorBox message={t(UNREADABLE[word])} />
         <View style={styles.retry}>
           <GradientButton label={t('common.retry')} onPress={reread} />
@@ -334,6 +334,7 @@ export function StreetProtectionScreen(): React.JSX.Element {
         scroll
         keyboard
         layout="padded"
+        measure="step"
         footer={
           <View style={styles.footer}>
             {failed}

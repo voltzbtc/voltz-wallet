@@ -240,6 +240,7 @@ export function MerchantIntroScreen(): React.JSX.Element {
       scroll
       keyboard={counterHasReceipts()}
       layout="padded"
+      measure="step"
       footer={
         <View style={styles.footer}>
           {(held || receipts.notSaved || failed) && (

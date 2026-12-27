@@ -7,7 +7,6 @@ import {
   Share,
   StyleSheet,
   View,
-  useWindowDimensions,
 } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native'
@@ -76,6 +75,8 @@ import { BITCOIN_ASSET_ID } from '../wallet/assets'
 import { byAssetOrder, USDB } from '../wallet/tokens'
 import { joinLabels, joinSentences } from '../i18n/join'
 import { useCloseOnLock } from '../components/UnderLock'
+import { MODAL_ORIENTATIONS } from '../components/modalOrientations'
+import { sidePadding, useWindowLayout } from '../hooks/useWindowLayout'
 import { makeStyles, useColors } from '../hooks/useTheme'
 
 const QR_SIZE = RECEIVE_QR_SIZE
@@ -197,7 +198,9 @@ export function ReceiveSpark({
   const { accent } = useAccent()
   // Read on every render, so the zoomed code still flies from its place after a rotation or a split
   // screen resize.
-  const screen = useWindowDimensions()
+  const page = useWindowLayout()
+  // As wide as the usable width at most, with the code giving way and the frame round it kept.
+  const zoomCard = Math.min(ZOOM_CARD, page.usable)
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList, 'Receive'>>()
   const route = useRoute<RouteProp<RootStackParamList, 'Receive'>>()
   const [receiveAsset, setReceiveAsset] = useState<ReceiveAsset>('bitcoin')
@@ -862,7 +865,7 @@ export function ReceiveSpark({
   )
 
   return (
-    <Screen scroll layout="padded" contentStyle={styles.container}>
+    <Screen scroll layout="padded" measure="step" contentStyle={styles.container}>
       {/* What arrives and how much, one group above the code. */}
       <View style={styles.group}>
         <SegmentedControl<ReceiveAsset>
@@ -1117,8 +1120,13 @@ export function ReceiveSpark({
         onClose={() => setOptionsOpen(false)}
       />
 
-      <Modal visible={zoomOpen && !underLock} transparent animationType="none" onRequestClose={closeZoom}>
-        <Animated.View style={[styles.zoomBackdrop, { opacity: zoom }]}>
+      <Modal
+        visible={zoomOpen && !underLock}
+        transparent
+        supportedOrientations={MODAL_ORIENTATIONS}
+        animationType="none"
+        onRequestClose={closeZoom}>
+        <Animated.View style={[styles.zoomBackdrop, sidePadding(page, 'usable'), { opacity: zoom }]}>
           <Pressable
             style={StyleSheet.absoluteFill}
             accessibilityRole="button"
@@ -1134,25 +1142,25 @@ export function ReceiveSpark({
                     {
                       translateX: zoom.interpolate({
                         inputRange: [0, 1],
-                        outputRange: [source.cx - screen.width / 2, 0],
+                        outputRange: [source.cx - page.centre, 0],
                       }),
                     },
                     {
                       translateY: zoom.interpolate({
                         inputRange: [0, 1],
-                        outputRange: [source.cy - screen.height / 2, 0],
+                        outputRange: [source.cy - page.height / 2, 0],
                       }),
                     },
                     {
                       scale: zoom.interpolate({
                         inputRange: [0, 1],
-                        outputRange: [source.size / ZOOM_CARD, 1],
+                        outputRange: [source.size / zoomCard, 1],
                       }),
                     },
                   ],
                 },
               ]}>
-              <QRCode value={qrValue} size={ZOOM_QR} />
+              <QRCode value={qrValue} size={zoomCard - 2 * space.xl} />
             </Animated.View>
           )}
         </Animated.View>

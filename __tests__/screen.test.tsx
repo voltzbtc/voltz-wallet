@@ -15,6 +15,7 @@ import { Screen, useStyles } from '../src/components/Screen'
 import { readInTheme } from './support/themeHook'
 import { Field } from '../src/components/Field'
 import { palettes, space } from '../src/theme'
+import { restoreWindow, setWindow } from './support/window'
 
 // The suite reads the dark palette, which every install opens in.
 const colors = palettes.dark
@@ -24,6 +25,10 @@ jest.mock('react-native-safe-area-context', () => ({
   // component added the inset or forgot it.
   useSafeAreaInsets: () => ({ top: 47, bottom: 34, left: 0, right: 0 }),
 }))
+
+// A phone. What a wider window adds is in screenWindow.test.tsx.
+beforeEach(() => setWindow(390, 844))
+afterAll(restoreWindow)
 
 function render(node: React.JSX.Element): ReactTestRenderer.ReactTestRenderer {
   let tree!: ReactTestRenderer.ReactTestRenderer

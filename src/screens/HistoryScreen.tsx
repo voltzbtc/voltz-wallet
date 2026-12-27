@@ -66,6 +66,7 @@ import { movementLook } from '../components/movementLook'
 import { FigureRow } from '../components/FigureRow'
 import { classifyWalletError, type WalletErrorCode } from '../wallet/errors'
 import { makeStyles, useColors } from '../hooks/useTheme'
+import { useColumnSides } from '../hooks/useWindowLayout'
 
 type State =
   | { status: 'loading' }
@@ -152,6 +153,7 @@ export function HistoryScreen({ assetId }: { assetId?: string }): React.JSX.Elem
   // As a tab the bar below holds the inset, as it does under Home, so only the asset's own list,
   // pushed on the stack, adds it.
   const insets = useSafeAreaInsets()
+  const sides = useColumnSides(styles.container)
   const inTab = useContext(BottomTabBarHeightContext) !== undefined
   const bottom = { paddingBottom: space.xl + (inTab ? 0 : insets.bottom) }
   // No time zone handling is needed, since Intl and the day grouping both work in the device zone.
@@ -627,7 +629,7 @@ export function HistoryScreen({ assetId }: { assetId?: string }): React.JSX.Elem
           keyExtractor={row => row.key}
           renderItem={renderRow}
           style={styles.list}
-          contentContainerStyle={[styles.container, bottom]}
+          contentContainerStyle={[styles.container, bottom, sides]}
           onEndReached={loadMore}
           onEndReachedThreshold={0.6}
           refreshControl={refreshControl}

@@ -17,6 +17,7 @@ import { settleDirection } from '../i18n/directionRestart'
 import { pinBundleLanguage } from '../i18n/bundleLanguage'
 import { useAccent } from '../wallet/dollarMode'
 import { useTransitionDone } from '../hooks/useTransitionDone'
+import { useColumnSides } from '../hooks/useWindowLayout'
 import { rhythm, space } from '../theme'
 import { Screen } from '../components/Screen'
 
@@ -26,6 +27,7 @@ export function LanguageScreen(): React.JSX.Element {
   const [query, setQuery] = useState('')
   const { accent } = useAccent()
   const insets = useSafeAreaInsets()
+  const sides = useColumnSides(styles.list)
   // Held from a tap that needs a restart until the restart starts, which ends this screen. A second
   // tap meanwhile would save a language the restarting runtime was not started for.
   const restarting = useRef(false)
@@ -63,10 +65,7 @@ export function LanguageScreen(): React.JSX.Element {
           maxToRenderPerBatch={9}
           windowSize={5}
           removeClippedSubviews
-          contentContainerStyle={{
-            paddingHorizontal: space.xl,
-            paddingBottom: space.xl + insets.bottom,
-          }}
+          contentContainerStyle={{ ...styles.list, paddingBottom: space.xl + insets.bottom, ...sides }}
           renderItem={({ item, index }) => (
             <MenuRow
               bleed
@@ -141,6 +140,9 @@ const styles = StyleSheet.create({
   container: {
     paddingTop: space.xl,
     paddingBottom: 0,
+  },
+  list: {
+    paddingHorizontal: space.xl,
   },
   credits: {
     marginTop: rhythm.section,

@@ -312,7 +312,7 @@ export function AssetDetailScreen(): React.JSX.Element {
 
   if (state.status === 'loading') {
     return (
-      <Screen layout="padded">
+      <Screen scroll layout="padded">
         <View style={styles.hero}>
           <Skeleton width={HERO_ICON} height={HERO_ICON} borderRadius={radius.full} />
           <Skeleton width={180} height={font.size.xxxl} borderRadius={radius.md} />
@@ -358,7 +358,7 @@ export function AssetDetailScreen(): React.JSX.Element {
 
   if (state.status === 'error') {
     return (
-      <Screen layout="padded">
+      <Screen key="error" scroll layout="padded">
         <Txt role="labelStrong" tone="danger" style={styles.errorTitle}>
           {t('home.connectionError')}
         </Txt>

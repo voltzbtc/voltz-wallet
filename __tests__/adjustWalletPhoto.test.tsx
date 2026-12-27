@@ -5,7 +5,9 @@ import i18n from '../src/i18n'
 import { AdjustWalletPhotoScreen } from '../src/screens/AdjustWalletPhotoScreen'
 import { GradientButton } from '../src/components/GradientButton'
 import { discardPickedImage } from '../src/wallet/walletImage'
-import { space } from '../src/theme'
+import { layout, space } from '../src/theme'
+import { restoreWindow, setWindow } from './support/window'
+import { clearance, setSideInsets, WIDE } from './support/clearance'
 
 // The adjust step hands Edit wallet a crop on Use and nothing else. Any other way out drops the
 // picker's copy, so the wallet's photo, crop and colour stay as they were, which Edit wallet holds by
@@ -25,7 +27,7 @@ jest.mock('@react-navigation/native', () => ({
 }))
 jest.mock('../src/wallet/walletImage', () => ({ discardPickedImage: jest.fn(async () => undefined) }))
 
-// The mocked window is 320 wide, so the circle is 320 less the gutters, centred on a stage 320 wide.
+// The window is 320 wide, so the circle is 320 less the gutters, centred on a stage 320 wide.
 const DIAMETER = 320 - space.xl * 2
 // Where the stage sits on the page, and so the circle's centre there.
 const STAGE_TOP = 100
@@ -84,8 +86,14 @@ const near = (crop: Record<string, number>, expected: Record<string, number>) =>
 }
 
 beforeEach(() => {
+  setWindow(320, 640)
   jest.clearAllMocks()
   mockParams = { uri: 'file:///cache/picked.jpg', width: 1000, height: 1000 }
+})
+
+afterEach(() => {
+  setSideInsets(0, 0)
+  restoreWindow()
 })
 
 describe('leaving', () => {
@@ -195,6 +203,54 @@ describe('the gestures', () => {
       [{ x: CENTRE.x + 100, y: CENTRE.y }],
       [{ x: CENTRE.x + 100, y: CENTRE.y }],
     )
+    await press(i18n.t('adjustPhoto.use'))
+    near(used().crop, { x: 0.25, y: 0.25, w: 0.5, h: 0.5 })
+  })
+})
+
+// The photo, its mask and the touch centre all come from one width, which is the one the stage is given.
+describe('the stage in a wide window', () => {
+  const drawnPath = () => tree.root.findAll(node => node.props.fillRule === 'evenodd')[0]!.props.d as string
+  const giveWidth = async (width: number): Promise<void> => {
+    await ReactTestRenderer.act(async () => {
+      tree.root
+        .find(n => n.props.testID === 'adjust-stage' && typeof n.type === 'string')
+        .props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width, height: 400 } } })
+    })
+  }
+
+  test.each(WIDE)('$name keeps it to the width of the form it opens from, and clear of both sides', async window => {
+    setWindow(window.width, window.height)
+    setSideInsets(window.left, window.right)
+    await render()
+    const usable = window.width - window.left - window.right
+    const width = Math.min(usable, layout.step + 2 * space.xl)
+    const spare = (usable - width) / 2
+    expect(clearance(tree.root.find(n => n.props.testID === 'adjust-stage' && typeof n.type === 'string'))).toEqual({
+      start: window.left + spare,
+      end: window.right + spare,
+    })
+    expect(drawnPath()).toMatch(new RegExp(`^M0 0H${width}V`))
+  })
+
+  test('follows the width it is given over the one the window would give', async () => {
+    setWindow(834, 1210)
+    await render()
+    await giveWidth(500)
+    expect(drawnPath()).toMatch(/^M0 0H500V/)
+    await giveWidth(300)
+    // The circle gives way too, its gutters kept.
+    expect(drawnPath()).toContain(`M${150 - (300 - 2 * space.xl) / 2} `)
+  })
+
+  test('a resize in the middle keeps the zoom and the place of the photo', async () => {
+    setWindow(834, 1210)
+    await render()
+    await giveWidth(600)
+    const middle = { x: 300, y: STAGE_TOP + 180 + space.xl }
+    await gesture([{ x: middle.x - 40, y: middle.y }, { x: middle.x + 40, y: middle.y }], [{ x: middle.x - 80, y: middle.y }, { x: middle.x + 80, y: middle.y }])
+    setWindow(390, 844)
+    await giveWidth(390)
     await press(i18n.t('adjustPhoto.use'))
     near(used().crop, { x: 0.25, y: 0.25, w: 0.5, h: 0.5 })
   })

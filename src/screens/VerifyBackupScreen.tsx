@@ -103,7 +103,7 @@ export function VerifyBackupScreen({
 
   return (
     <SecretScreen>
-      <Screen scroll layout="padded">
+      <Screen scroll layout="padded" measure="step">
         {/* The question names a number and no word, so it stays with its way back while a recording
             takes the options off the screen. */}
         {question && (

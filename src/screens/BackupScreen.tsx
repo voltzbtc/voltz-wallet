@@ -89,7 +89,7 @@ export function BackupScreen({
 
   return (
     <SecretScreen>
-      <Screen scroll keyboard={offerPassphrase} layout="padded">
+      <Screen scroll keyboard={offerPassphrase} layout="padded" measure="step">
         {!headerTitled && <ScreenTitle title={t('backup.title')} onBack={onBack} />}
 
         {/* The id comes from the words and the passphrase, so a passphrase being typed makes this one wrong. */}

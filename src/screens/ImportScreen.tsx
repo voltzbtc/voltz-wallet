@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { Platform, View } from 'react-native'
+import { Platform, useWindowDimensions, View } from 'react-native'
 import { type TextInputRef } from '../components/Text'
 import { useTranslation } from 'react-i18next'
 import Clipboard from '@react-native-clipboard/clipboard'
@@ -24,7 +24,7 @@ import { ErrorBox } from '../components/ErrorBox'
 import { CaptureNotice } from '../components/CaptureNotice'
 import { useScreenCapture } from '../hooks/useScreenCapture'
 import { useSideBySide } from '../hooks/useSideBySide'
-import { indexFloor, useWindow } from '../components/SeedWordGrid'
+import { indexFloor } from '../components/SeedWordGrid'
 import { makeStyles, useColors } from '../hooks/useTheme'
 
 type Props = {
@@ -57,7 +57,7 @@ export function ImportScreen({ onImported, onBack, initial, above, headerTitled 
   // Green under the dollar wallet when Add wallet opens this step, orange in the first run.
   // The number column takes the word grid's floor, which grows with the type, so the inputs still
   // line up down the columns at one digit or two at a large text size.
-  const { fontScale } = useWindow()
+  const { fontScale } = useWindowDimensions()
   // A word that outgrows its cell scrolls inside the input, where a wrong letter cannot be checked
   // against the paper. Below the width for two columns each word has the whole grid, and past the cap
   // it and its number stop growing, which leaves the longest word room on the narrowest phone.
@@ -242,6 +242,7 @@ export function ImportScreen({ onImported, onBack, initial, above, headerTitled 
         scroll
         keyboard
         layout="padded"
+        measure="step"
         contentStyle={styles.container}
         footer={
           <>

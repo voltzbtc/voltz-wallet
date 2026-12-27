@@ -114,6 +114,17 @@ describe('iOS permission prompts', () => {
     expect(KNOWN_REGIONS).toContain(lprojOf(code))
   })
 
+  // Address cards and payment receipts both reach the photo library through Save Image, so the prompt
+  // names neither: iOS shows one text for every image the app hands over.
+  it('asks for the photo library without naming one kind of image', () => {
+    expect(strings('en').NSPhotoLibraryAddUsageDescription).toBe('Voltz adds an image to your photos when you choose to save it.')
+    expect(infoPlist).toContain(`<string>${strings('en').NSPhotoLibraryAddUsageDescription}</string>`)
+    const card = /address|adress|direcci|adresse|endere|indirizzo|alamat|адрес|العنوان|הכתובת|पते|アドレス|주소|ที่อยู่|địa chỉ|地址|ایڈریس/i
+    for (const code of ALL) {
+      expect(strings(lprojOf(code)).NSPhotoLibraryAddUsageDescription).not.toMatch(card)
+    }
+  })
+
   it('ships the strings as a resource of the app', () => {
     const phases = /Begin PBXResourcesBuildPhase section \*\/([\s\S]*?)End PBXResourcesBuildPhase/.exec(PBXPROJ)
     expect(phases?.[1]).toMatch(/InfoPlist\.strings in Resources/)

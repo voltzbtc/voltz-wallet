@@ -246,7 +246,7 @@ export function NotificationSettingsScreen(): React.JSX.Element {
   const canToggle = state === 'on' || (state === 'off' && !systemOff)
 
   return (
-    <Screen layout="padded">
+    <Screen scroll layout="padded">
       <Txt role="caption" tone="muted" style={styles.intro}>
         {t('notifications.settingsIntro')}
       </Txt>

@@ -183,7 +183,7 @@ export function RedeemSpark(): React.JSX.Element {
   ) : undefined
 
   return (
-    <Screen scroll layout="padded" footer={reviewAction}>
+    <Screen scroll layout="padded" measure="step" footer={reviewAction}>
       {parsing && (
         // The review's shape, its figure and then the source card, so nothing jumps when the voucher
         // answers.

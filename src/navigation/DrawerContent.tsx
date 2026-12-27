@@ -13,6 +13,7 @@ import { languageLabel } from '../i18n/languages'
 import { GiftsSheet } from '../components/GiftsSheet'
 import { APPEARANCE_LABEL } from '../screens/AppearanceScreen'
 import { useAppearancePref, useColors } from '../hooks/useTheme'
+import { drawerWindow, HeldWidth, useWindowLayout } from '../hooks/useWindowLayout'
 import { MenuRow } from '../components/MenuRow'
 import { TabIcon } from '../components/TabIcon'
 import { emergencyExitLive } from '../wallet/emergencyExit'
@@ -51,7 +52,20 @@ type RowScreen =
   | 'Support'
   | 'Legal'
 
+// The rows regroup by the menu, which on a tablet is a third of the window around it.
 export function DrawerContent(props: DrawerContentComponentProps): React.JSX.Element {
+  const page = useWindowLayout()
+  return (
+    <HeldWidth.Provider value={drawerWindow(page)}>
+      <Menu {...props} startInset={page.inset.start} />
+    </HeldWidth.Provider>
+  )
+}
+
+function Menu({
+  startInset,
+  ...props
+}: DrawerContentComponentProps & { startInset: number }): React.JSX.Element {
   const colors = useColors()
   const { t } = useTranslation()
   const appearance = useAppearancePref()
@@ -157,7 +171,13 @@ export function DrawerContent(props: DrawerContentComponentProps): React.JSX.Ele
       // The scroll starts at the safe area, so its rows are cut there. The library's own top inset is
       // padding inside the content, which goes up with the rows and lets them pass under the clock.
       style={{ marginTop: insets.top }}
-      contentContainerStyle={[styles.container, { paddingBottom: insets.bottom + space.lg }]}>
+      contentContainerStyle={[
+        styles.container,
+        { paddingBottom: insets.bottom + space.lg },
+        // The menu opens from the side a line starts on, so that is the one inset its rows can meet. Its
+        // fill runs under it.
+        startInset > 0 && { paddingStart: space.xl + startInset },
+      ]}>
       <View style={styles.menu}>
         {/* The row is exactly as tall as the avatar, so a tap a pixel outside needs the slop. */}
         <Touch

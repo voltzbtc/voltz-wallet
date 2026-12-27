@@ -680,10 +680,9 @@ export function AmountSheet(props: Props): React.JSX.Element {
         </View>
       )}
 
-      {/* Keyed by the side it is on, as the keypad is, since a view kept across a live text size change
-          keeps the share it had. */}
+      {/* Without a key of its own, so a window that changes under the note keeps the field and its keyboard.
+          The scroll names no flex basis, and Yoga works that one out again on every pass. */}
       <ScrollView
-        key={large ? 'fields-large' : 'fields'}
         ref={scroll}
         style={styles.scroll}
         keyboardShouldPersistTaps="handled"
@@ -774,6 +773,7 @@ export function AmountSheet(props: Props): React.JSX.Element {
       </ScrollView>
 
       {!typingNote && (
+        // Keyed by its side, since only one of them names a flex basis (see Regroup).
         <View key={large ? 'keypad-large' : 'keypad'} style={[styles.keypad, large && styles.keypadLarge]}>
           {rows.map((row, r) => (
             <View key={r} style={styles.row}>
