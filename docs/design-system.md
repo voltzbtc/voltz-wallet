@@ -91,7 +91,8 @@ chosen one's detail on the other (`historyPanes.test.tsx`). Every other window k
   (`history.choose`). A new payment, a refresh, a next page and a fold keep the choice, by the payment's id.
 - **The choice ends** when History is left, the app locks, the wallet changes or the payment's row leaves the
   list, and nothing takes its place. It is gone in the frame that brings the lock, since the detail is no
-  Modal and nothing else would close it under the PIN.
+  Modal and nothing else would close it under the PIN. A row that leaves under the note's editor or the
+  receipt waits for that sheet to close, so a read of the list never takes the text being typed.
 - **The detail is drawn once**, beside the list or in the sheet. The note's editor and the receipt stay in
   the sheet in both forms, and closing one beside the list keeps the payment. A payment a link finds that the
   list does not hold opens in the sheet and marks no row.

@@ -657,6 +657,143 @@ describe('the sheet over both panes', () => {
   })
 })
 
+// A new payment pushes the oldest row out of the page read again, and a list can come back with none at all.
+describe.each<[string, HistoryItem[]]>([
+  ['leaves the list', [B, C]],
+  ['was the only one', []],
+])('a chosen payment whose row %s', (_name, left) => {
+  // Whether each commit drew the detail with no sheet over it, from the first touch on.
+  const bare: boolean[] = []
+  let mounted = false
+  const app = (locked = false) => (
+    <UnderLock locked={locked}>
+      <React.Profiler id="history" onRender={() => mounted && bare.push(alone())}>
+        <HistoryScreen />
+      </React.Profiler>
+    </UnderLock>
+  )
+  let tree: Tree
+  const alone = () => tree.root.findAllByType(TransactionDetail).length > 0 && !up(tree)
+  const gone = async () => {
+    bare.length = 0
+    list(...left)
+    await act(() => firePayment())
+  }
+  const field = () => tree.root.findAllByType(Field).map(one => one.props.value)
+  const nothing = () => {
+    expect(tree.root.findAllByType(TransactionDetail)).toHaveLength(0)
+    expect(field()).toEqual([])
+    expect(tree.root.findAllByType(ReceiptShare)).toHaveLength(0)
+    expect(tree.root.findAllByType(Modal).filter(one => one.props.visible)).toHaveLength(0)
+  }
+  // The row that comes back is one like any other.
+  const back = async () => {
+    list(A, B, C)
+    await act(() => firePayment())
+  }
+
+  async function open(): Promise<void> {
+    if (left.length === 0) {
+      list(A)
+    }
+    mounted = false
+    tree = await render(app())
+    mounted = true
+    await touch(tree, 'a')
+  }
+  async function write(): Promise<void> {
+    await open()
+    await act(() => noteRow(tree)!.props.onPress())
+    await act(() => tree.root.findByType(Field).props.onChangeText('Rent for'))
+  }
+
+  test('goes with it in the same commit when nothing is open over it', async () => {
+    await open()
+    await gone()
+    nothing()
+    expect(bare.length).toBeGreaterThan(0)
+    expect(bare).not.toContain(true)
+    await back()
+    expect(choice(tree)).toEqual(NOTHING)
+  })
+
+  test.each<[string, () => Promise<unknown>]>([
+    ['Cancel', () => press(tree, i18n.t('history.note.cancel'))],
+    ['the backdrop', () => act(() => detailSheet(tree).props.onClose())],
+  ])('keeps the note being written until %s, and goes in that commit', async (_way, close) => {
+    await write()
+    const input = tree.root.findByType(TextInput).instance
+    await gone()
+    expect(up(tree)).toBe(true)
+    expect(field()).toEqual(['Rent for'])
+    // A field mounted again would drop the keyboard and the caret.
+    expect(tree.root.findByType(TextInput).instance === input).toBe(true)
+    bare.length = 0
+    await close()
+    nothing()
+    expect(bare.length).toBeGreaterThan(0)
+    expect(bare).not.toContain(true)
+    await back()
+    expect(choice(tree)).toEqual(NOTHING)
+  })
+
+  test('keeps the note through a save that fails, and goes once one lands', async () => {
+    await write()
+    await gone()
+    jest.spyOn(RNFS, 'writeFile').mockRejectedValueOnce(new Error('ENOSPC'))
+    await press(tree, i18n.t('history.note.save'))
+    expect(up(tree)).toBe(true)
+    expect(field()).toEqual(['Rent for'])
+    bare.length = 0
+    await press(tree, i18n.t('history.note.save'))
+    expect(await readNote('w_a', 'a')).toBe('Rent for')
+    nothing()
+    expect(bare).not.toContain(true)
+  })
+
+  test('keeps its receipt until it is closed', async () => {
+    jest.mocked(sparkGetPayment).mockResolvedValue(A)
+    await open()
+    await press(tree, 'Share receipt')
+    await gone()
+    expect(up(tree)).toBe(true)
+    expect(detailSheet(tree).findAllByType(ReceiptShare)).toHaveLength(1)
+    await act(() => detailSheet(tree).props.onClose())
+    nothing()
+  })
+
+  test('is chosen still when its row is back before the note is closed', async () => {
+    await write()
+    await gone()
+    await back()
+    expect(field()).toEqual(['Rent for'])
+    await press(tree, i18n.t('history.note.cancel'))
+    expect(choice(tree)).toEqual(beside('a'))
+  })
+
+  test.each<[string, () => Promise<unknown>]>([
+    ['the lock', () => act(() => tree.update(app(true)))],
+    ['leaving History', () => act(() => mockFocus.set!(false))],
+  ])('ends at once with %s, the note with it', async (_way, end) => {
+    await write()
+    await gone()
+    await end()
+    nothing()
+  })
+
+  test('stays in its sheet in a window that shows one at a time, with the note being written', async () => {
+    setWindow(402, 874)
+    await write()
+    await gone()
+    expect(up(tree)).toBe(true)
+    expect(field()).toEqual(['Rent for'])
+    await press(tree, i18n.t('history.note.cancel'))
+    expect(detailSheet(tree).findByType(TransactionDetail).props.item.id).toBe('a')
+    await act(() => detailSheet(tree).props.onClose())
+    nothing()
+  })
+})
+
 describe('a window that changes form', () => {
   const wide = () => act(() => setWindow(1280, 800))
   const narrow = () => act(() => setWindow(600, 960))

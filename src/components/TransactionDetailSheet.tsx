@@ -23,6 +23,7 @@ import type { TextInputRef } from './Text'
 import { space } from '../theme'
 import { useFocusOnShow } from '../hooks/useFocusOnShow'
 import { HeldWidth, paneWindow, type Pane } from '../hooks/useWindowLayout'
+import type { Standing } from '../hooks/useSelectedItem'
 
 type Props = {
   item: HistoryItem | null
@@ -41,9 +42,10 @@ type Props = {
   // receipt stay in the sheet there too, over both panes. Null is a window that shows one at a time.
   pane?: Pane | null
   paneBottom?: number
-  // Whether the list holds the payment. One it does not hold is never drawn beside it, where it would
-  // read as a row that is not there, so it opens in the sheet in every window.
-  listed?: boolean
+  // Where the payment stands in the list. One the list never held is not drawn beside it, where it would
+  // read as a row that is not there, so it opens in the sheet in every window. One whose row left is
+  // dropped from beside it, once the note's editor or the receipt over it is closed.
+  standing?: Standing | null
   // Moves with every touch on a row. A touch on the payment already shown reads again a note that could not
   // be read, which closing the sheet and opening it does everywhere else.
   touches?: number
@@ -154,7 +156,7 @@ function useDetailActions(t: (key: string) => string, open: boolean) {
 }
 
 export function TransactionDetailSheet({
-  item: shown,
+  item,
   onClose,
   names,
   readPayment = sparkGetPayment,
@@ -163,15 +165,21 @@ export function TransactionDetailSheet({
   onFollow,
   pane = null,
   paneBottom = 0,
-  listed = true,
+  standing = 'listed',
   touches = 0,
 }: Props): React.JSX.Element {
   const { t } = useTranslation()
   const prefs = useMemo(() => deviceDateTimePrefs(), [])
-  const shownId = shown?.id
-  const { copied, copy, reset, explorerBase, explore } = useDetailActions(t, shown != null)
+  const shownId = item?.id
   const [held, setHeld] = useState(() => startOf(shownId))
   const { note, editing, receipt } = held.id === shownId ? held : startOf(shownId)
+  const over = editing !== null || receipt.phase === 'ready'
+  // Beside the list a last copy could go on saying Pending with no row to correct it, so the choice ends in
+  // the render that takes the row away, or in the one that closes what is open over it, since a read of the
+  // list must not take the text being typed. A sheet keeps that copy, since it is read and closed.
+  const ended = pane !== null && standing === 'left' && !over
+  const shown = ended ? null : item
+  const { copied, copy, reset, explorerBase, explore } = useDetailActions(t, shown != null)
   const hold = useCallback((id: string, part: Partial<Omit<Held, 'id'>>) => {
     setHeld(prev => (prev.id === id ? { ...prev, ...part } : prev))
   }, [])
@@ -272,7 +280,7 @@ export function TransactionDetailSheet({
     })
   }
 
-  const beside = pane !== null && listed
+  const beside = pane !== null && standing !== 'elsewhere'
   const besideNow = useRef(beside)
   besideNow.current = beside
 
@@ -280,12 +288,12 @@ export function TransactionDetailSheet({
   // another Modal up it cannot, since iOS refuses a second one and drops it with no error, so the choice
   // ends there. Whether one is up is asked only then, and of the last frame: this sheet counts too.
   const drawn = useRef({ beside, up: false })
-  const wanted = shown != null && (!beside || editing !== null || receipt.phase === 'ready')
+  const wanted = shown != null && (!beside || over)
   const refused = wanted && !beside && drawn.current.beside && !drawn.current.up && openModalCount() > 0
   const inSheet = wanted && !refused
   useLayoutEffect(() => {
     drawn.current = { beside, up: inSheet }
-    if (refused) {
+    if (refused || (ended && item != null)) {
       onClose()
     }
   })

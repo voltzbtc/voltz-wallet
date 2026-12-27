@@ -169,11 +169,10 @@ export function HistoryScreen({ assetId }: { assetId?: string }): React.JSX.Elem
   const [state, setState] = useState<State>({ status: 'loading' })
   const [held, select, follow, standing] = useSelectedItem(state.status === 'ready' ? state.items : null)
   const [touches, setTouches] = useState(0)
-  // The choice as it is drawn, which ends in the render that brings the lock, or that takes its row out of
-  // the list beside it, where a last copy could go on saying Pending with no row to correct it. A sheet
-  // keeps that copy, since it is read and closed.
+  // The choice as it is drawn, which ends in the render that brings the lock. What a row leaving the list
+  // does to it is the detail's to say, which knows whether a note is being written over it.
   const underLock = useUnderLock()
-  const selected = underLock || (split !== null && standing === 'left') ? null : held
+  const selected = underLock ? null : held
   useEffect(() => {
     if (held !== null && selected === null) {
       select(null)
@@ -519,8 +518,10 @@ export function HistoryScreen({ assetId }: { assetId?: string }): React.JSX.Elem
   // about the wallet list only once its deposits answered, since bitcoin on its way draws rows there.
   // That read is bounded, and only the first one holds the screen, so a pull never brings this back.
   const depositsUnread = assetId === undefined && depositsStanding === 'unread'
-  const nothingYet =
-    state.status === 'ready' && state.items.length === 0 && (awaitingSync(state) || depositsUnread)
+  // A list that empties under an open detail keeps its form until that detail is closed, since the sheet and
+  // the note typed in it are mounted there.
+  const empty = state.status === 'ready' && state.items.length === 0 && selected === null
+  const nothingYet = empty && (awaitingSync(state) || depositsUnread)
 
   if (state.status === 'loading' || nothingYet) {
     const lines = (
@@ -572,7 +573,7 @@ export function HistoryScreen({ assetId }: { assetId?: string }): React.JSX.Elem
   // Only a read that resolved with nothing on a synced connection says there is nothing. Past the wait
   // for a sync the screen says the same as a balance: not updated, and nothing about the wallet.
   // Scrolling, or there would be nothing to pull.
-  if (state.items.length === 0) {
+  if (empty) {
     return (
       <>
         <View style={styles.list} {...feedback.touch}>
@@ -763,7 +764,7 @@ export function HistoryScreen({ assetId }: { assetId?: string }): React.JSX.Elem
             onFollow={follow}
             pane={split?.detail}
             paneBottom={bottom.paddingBottom}
-            listed={standing !== 'elsewhere'}
+            standing={standing}
             touches={touches}
             onNoteSaved={(id, note) =>
               setState(prev => (prev.status === 'ready' ? { ...prev, items: withSavedNote(prev.items, id, note) } : prev))
