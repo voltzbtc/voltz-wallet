@@ -10,6 +10,7 @@ import { useReduceMotion } from '../hooks/useReduceMotion'
 import { makeStyles } from '../hooks/useTheme'
 import { sidePadding, useWindowLayout } from '../hooks/useWindowLayout'
 import { motion, qrFrame, qrFrameLarge } from '../theme'
+import { qrText } from '../wallet/qrText'
 
 const LARGE_SIZE = 300
 const LARGE_FRAME = LARGE_SIZE + 2 * qrFrameLarge.padding
@@ -80,7 +81,7 @@ export function EnlargeableCode({ value, label, news = null }: Props): React.JSX
         label={label ?? t('receive.enlargeQr')}
         hint={label === undefined ? undefined : t('receive.enlargeQr')}
         style={styles.small}>
-        <QRCode value={value} size={RECEIVE_QR_SIZE} />
+        <QRCode value={qrText(value)} size={RECEIVE_QR_SIZE} />
       </Touch>
       <Modal
         visible={open && !underLock}
@@ -107,7 +108,7 @@ export function EnlargeableCode({ value, label, news = null }: Props): React.JSX
                   ],
                 },
               ]}>
-              <QRCode value={value} size={frame - 2 * qrFrameLarge.padding} />
+              <QRCode value={qrText(value)} size={frame - 2 * qrFrameLarge.padding} />
             </Animated.View>
           )}
         </Animated.View>

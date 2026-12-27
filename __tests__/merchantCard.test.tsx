@@ -20,6 +20,7 @@ import { noteCharge, setAsideCharge, startChargeMode } from '../src/wallet/merch
 import { connectSpark, sparkCreateCharge } from '../src/wallet/spark'
 import { answerQuestion, question } from './support/question'
 import { entryFigures } from './support/entryFigure'
+import { pastSwapGuard } from './support/swapGuard'
 
 // A Lightning card tapped on the real charge screen. The card reader, the first answer of a card's server and
 // the request that carries the invoice are held by the test, so each can land after the code it was for has
@@ -133,8 +134,9 @@ const words = (): string[] =>
     .flatMap(node => node.props.children)
     .filter((child): child is string => typeof child === 'string')
 const has = (line: string): boolean => words().includes(line)
+// The invoice each code on screen carries, read as a scanner does, since the code itself is in capitals.
 const qr = (): string[] =>
-  tree!.root.findAll(node => (node.type as unknown) === 'QRCode').map(node => node.props.value)
+  tree!.root.findAll(node => (node.type as unknown) === 'QRCode').map(node => node.props.value.toLowerCase())
 const button = (label: string): Node | undefined =>
   tree!.root.findAllByType(GradientButton).find(node => node.props.label === label)
 
@@ -145,7 +147,8 @@ async function press(label: string): Promise<void> {
   if (!node) {
     throw new Error(`not found: ${label}`)
   }
-  await act(() => node.props.onPress())
+  const now = () => act(() => node.props.onPress())
+  await (label === t('merchant.newCharge') ? pastSwapGuard(now) : now())
 }
 async function answer(label: string): Promise<void> {
   await act(() => answerQuestion(tree!, label))

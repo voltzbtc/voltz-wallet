@@ -91,10 +91,11 @@ type Props = {
 // and its content clears it. The grabber centres with the content.
 //
 // The scrim fills the window behind the panel, so what shows past its round corners, beside a panel
-// narrower than the window and under one being dragged is dimmed too. It closes the sheet wherever the
-// panel's own rectangle does not take the touch. What a screen reader or a keyboard finds is the strip
-// above the panel alone: iOS activates an element by touching its middle, which for the whole window can
-// fall on the panel. Android takes whichever of `accessible` and `focusable` arrives last, so both say no.
+// narrower than the window and under one being dragged is dimmed too. It closes the sheet wherever
+// neither the panel nor its fill under the keyboard takes the touch. What a screen reader or a keyboard
+// finds is the strip above the panel alone: iOS activates an element by touching its middle, which for the
+// whole window can fall on the panel. Android takes whichever of `accessible` and `focusable` arrives last,
+// so both say no.
 //
 // `style` wins over everything here except padding. `styles.sheet` writes `paddingHorizontal`, the
 // handle carries the top padding and the array writes `paddingBottom`, and Yoga resolves those over a
@@ -129,7 +130,8 @@ export function Sheet({
 }: Props): React.JSX.Element {
   const styles = useStyles()
   const insets = useSafeAreaInsets()
-  const sides = sheetSides(useWindowLayout())
+  const page = useWindowLayout()
+  const sides = sheetSides(page)
   const keyboardHidAt = useRef<number | null>(null)
   // The keyboard's top edge while it is up in a sheet with a field, and null while it is down.
   const [keyboardTop, setKeyboardTop] = useState<number | null>(null)
@@ -252,6 +254,11 @@ export function Sheet({
         },
         style,
       ]}>
+      {/* The avoider lifts the panel to the keyboard's top edge, and since iOS 26 that edge has round
+          corners. The panel's colour goes on under the keyboard, so no scrim shows past them. First, since
+          Yoga measures the 100% without the padding: the fill starts inside the panel, where what it holds
+          can reach in a short window. It takes the touch, or a tap on it would close the sheet. */}
+      {keyboard && <View style={[styles.underKeyboard, { height: page.height }]} />}
       <View style={[styles.handle, sides && { marginHorizontal: -sides.gutter }]} {...handle.panHandlers}>
         <View style={styles.grabber} />
       </View>
@@ -350,6 +357,7 @@ const useStyles = makeStyles(colors => ({
     paddingHorizontal: space.xl,
     gap: space.lg,
   },
+  underKeyboard: { position: 'absolute', top: '100%', left: 0, right: 0, backgroundColor: colors.sheet },
   // The panel's top padding above the grabber and the gap below it, so the strip is 44pt tall and
   // the first child still starts where it did. The negative bottom margin gives the gap back.
   handle: {

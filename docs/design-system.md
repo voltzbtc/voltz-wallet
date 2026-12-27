@@ -859,7 +859,8 @@ so a sheet that has to ask does it in its own panel with `ConfirmBody`, as Voltz
 contact and the wallet picker do. Such a question stands where the button that raised it was, with
 nothing sliding in, so it ignores its confirm for 500 ms from when it appears, as any question does
 after it changes. The second tap of a double tap never answers it, and its way out is never held. A
-question closes before it acts, so a refusal that comes back afterwards lands in an `ErrorBox`, never
+button that comes up where another stood waits the same way, through `useSwapGuard`, which goes by when the
+touch starts, since a press fires as the finger lifts. Save and the charge screen's steps do. A question closes before it acts, so a refusal that comes back afterwards lands in an `ErrorBox`, never
 in another sheet. A sheet's choice that opens a system picker or the camera waits for `Sheet`'s
 `onDismiss`, since iOS refuses the present while the sheet is still leaving, as Edit wallet's photo
 sheet does.
@@ -912,6 +913,7 @@ room takes a line from the field or a button that would otherwise fit. Content p
 inside the sheet (see Large text). **The scrim fills the window
 behind the panel**, so what shows past its round corners, at its sides or under a panel being dragged is
 dimmed. A tap above the panel or at its sides closes it, and a screen reader finds only the strip above.
+In a sheet with a field the panel's colour goes on under the keyboard, whose top corners are round on iOS.
 **It stops at 600 wide**, centred over the bottom edge, with what it holds 500 wide. In a
 narrower window with a side inset its fill runs under the inset and only its content clears it. On
 Android, back with the keyboard

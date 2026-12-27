@@ -109,7 +109,7 @@ describe('the code on the card', () => {
       path.join(__dirname, '..', 'src', 'screens', 'LnAddressScreen.tsx'),
       'utf8',
     )
-    expect(screen).toMatch(/<QRCode value=\{lnAddr\.lnurl\} size=\{QR_SIZE\} \/>/)
+    expect(screen).toMatch(/<QRCode value=\{qrText\(lnAddr\.lnurl\)\} size=\{QR_SIZE\} \/>/)
   })
 
   test('the drawn card carries the code of the text it is given and the address in type', () => {

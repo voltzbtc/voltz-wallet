@@ -8,6 +8,7 @@ import { Sheet } from '../src/components/Sheet'
 import { Skeleton } from '../src/components/Skeleton'
 import { Toggle } from '../src/components/Toggle'
 import { Txt } from '../src/components/Txt'
+import { touchReaches } from './support/swapGuard'
 
 const request = (over: Partial<ConfirmRequest> = {}): ConfirmRequest => ({
   title: 'Remove?',
@@ -212,6 +213,19 @@ describe('a question that changes in the same sheet', () => {
     await press(tree, 'Remove')
     expect(next.onConfirm).toHaveBeenCalledTimes(1)
     expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  // A press fires as the finger lifts, so a slow one that started too soon must not reach the confirm.
+  test('a touch that starts inside the 500 ms never reaches the confirm, and the way out is never held', async () => {
+    const tree = await leadingTo(request(), jest.fn())
+    expect(touchReaches(button(tree, 'Remove anyway'))).toBe(true)
+
+    await press(tree, 'Remove anyway')
+    await wait(499)
+    expect(touchReaches(button(tree, 'Remove'))).toBe(false)
+    expect(touchReaches(button(tree, request().cancel))).toBe(true)
+    await wait(1)
+    expect(touchReaches(button(tree, 'Remove'))).toBe(true)
   })
 
   test.each([

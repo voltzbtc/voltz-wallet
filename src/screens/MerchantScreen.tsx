@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { AppState, BackHandler, Platform, ScrollView, StyleSheet, View } from 'react-native'
 import type Svg from 'react-native-svg'
 import { useTranslation } from 'react-i18next'
@@ -37,6 +37,7 @@ import { useChargeCard, type CodeNow, type LeaveAsked } from '../hooks/useCharge
 import { useRevealAnswer } from '../hooks/useRevealAnswer'
 import { printLine, useCanPrint, useReceiptJobs } from '../hooks/useReceiptJobs'
 import { useSideBySide } from '../hooks/useSideBySide'
+import { useSwapGuard } from '../hooks/useSwapGuard'
 import { sidePadding, useWindowLayout } from '../hooks/useWindowLayout'
 import { useColors } from '../hooks/useTheme'
 import { font, qrFrame, radius, rhythm, space, textScale, touch } from '../theme'
@@ -707,9 +708,19 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
     )
   }
 
+  // A press from a screen reader comes with no touch for the footer to take.
+  function newChargePressed(): void {
+    if (!guard.early()) {
+      toKeypad(true)
+    }
+  }
+
   function go(way: LeaveAsked['press']): void {
     if (way === 'cancel') {
-      toKeypad(false)
+      // The payment can be heard between the press and the frame that draws Paid, which stays.
+      if (phaseNow.current.kind === 'code') {
+        toKeypad(false)
+      }
       return
     }
     if (way === 'exit') {
@@ -815,6 +826,13 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
   const codeDrawn =
     phase.kind === 'code' ? { invoice: phase.charge.invoice, expired: hasExpired(phase.charge, now) } : null
   const card = useChargeCard(codeNow, codeDrawn, t('merchant.cardPrompt'))
+  // One button under a finger becomes another with each step: Charge, Cancel, New charge and Back stand in
+  // one place, and New code where a card's button was. A touch meant for the last step answers nothing in the
+  // next, so a payment landing under a finger on its way to Cancel never costs Paid, and a double tap on
+  // Cancel never makes a second code for the same amount.
+  const guard = useSwapGuard()
+  const step = codeDrawn?.expired ? 'expired' : phase.kind === 'creating' || phase.kind === 'restoring' ? 'keypad' : phase.kind
+  useLayoutEffect(() => guard.arm(), [step, guard])
   const said = cardWords(card.line, t)
   const tap = card.line?.kind === 'tap' ? card.line.tap : null
   useAnnounced(said?.words, tap?.id)
@@ -863,7 +881,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
           measure="step"
           footer={
             large ? undefined : (
-              <View style={styles.footer}>
+              <View style={styles.footer} onStartShouldSetResponderCapture={guard.early}>
                 {answerInFooter}
                 {actions}
               </View>
@@ -884,7 +902,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
             <PaperReceipt ref={preview} view={view} width={PREVIEW_WIDTH} mark="brand" label={label} />
           </Card>
           {large && (
-            <View style={styles.receiptActions}>
+            <View style={styles.receiptActions} onStartShouldSetResponderCapture={guard.early}>
               {answerInBody}
               {actions}
             </View>
@@ -950,10 +968,10 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
             onLayout: event => restPaid({ room: event.nativeEvent.layout.height }),
           }}
           footer={
-            <View style={styles.footer}>
+            <View style={styles.footer} onStartShouldSetResponderCapture={guard.early}>
               {!large && answerInFooter}
               {!large && actions}
-              <GradientButton label={t('merchant.newCharge')} onPress={() => toKeypad(true)} />
+              <GradientButton label={t('merchant.newCharge')} onPress={newChargePressed} />
             </View>
           }>
           <View
@@ -978,7 +996,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
                 </FigureRow>
               </Card>
               {large && (line !== null || showPrint || showSend) && (
-                <View style={styles.receiptActions}>
+                <View style={styles.receiptActions} onStartShouldSetResponderCapture={guard.early}>
                   {answerInBody}
                   {actions}
                 </View>
@@ -1038,7 +1056,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
           contentStyle={styles.codeBody}
           scroller={reveal.scroller}
           footer={
-            <View style={styles.footer}>
+            <View style={styles.footer} onStartShouldSetResponderCapture={guard.early}>
               {made === null && (
                 <GradientButton label={t('merchant.charge')} singleLine={large} loading onPress={() => undefined} />
               )}
@@ -1180,7 +1198,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
         measure="step"
         contentStyle={styles.amountBody}
         footer={
-          <View style={styles.footer}>
+          <View style={styles.footer} onStartShouldSetResponderCapture={guard.early}>
             <GradientButton
               label={t('merchant.charge')}
               // A label on two lines takes from a short window the height the amount is read in.

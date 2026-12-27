@@ -5,7 +5,7 @@ import Clipboard from '@react-native-clipboard/clipboard'
 import i18n from '../src/i18n'
 import { ContactEditScreen } from '../src/screens/ContactEditScreen'
 import { GradientButton } from '../src/components/GradientButton'
-import { pastSaveGuard } from './support/saveGuard'
+import { pastSwapGuard } from './support/swapGuard'
 import { SendSpark } from '../src/screens/SendSpark'
 import {
   sparkAddContact,
@@ -151,7 +151,7 @@ async function saveContact(name: string, elapse = 0): Promise<ReactTestRenderer.
     tree.root.findAllByType(TextInput)[1].props.onChangeText(name)
   })
   const save = tree.root.findAllByType(GradientButton).find(node => node.props.label === i18n.t('contacts.save'))!
-  await pastSaveGuard(async () => {
+  await pastSwapGuard(async () => {
     await ReactTestRenderer.act(async () => {
       save.props.onPress()
     })

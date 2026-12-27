@@ -55,6 +55,7 @@ src/
     lnurlAuth.ts        a site's sign-in (LUD-04): the action's verb, the xn-- warning, and the device's read of a sign-in code
     bip353.ts           the DNSSEC bridge's one reader: a name's record over DNS-over-HTTPS, proved by native/dnssec
     addressCard.ts      the shared address card's code and PNG, and the Android image share's one reader
+    qrText.ts           what a QR carries: a Lightning invoice or an LNURL in capitals, any other text as written
     price.ts            bitcoin price series for the asset screen
     errors.ts           raw SDK errors mapped to stable codes that screens translate
     store.ts storePurchase.ts   the store bridge's one reader, and a store purchase's talk with the gateway
