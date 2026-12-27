@@ -129,3 +129,26 @@ describe('a link', () => {
     expect(chosen()).toBe(B)
   })
 })
+
+// A payment with no row is told apart by whether it ever had one, since one that lost its row and one a
+// link found are drawn in different places.
+test('says whether the choice has its row, lost it, or never had one', async () => {
+  const standing = () => held[3]
+  const tree = await render([A, B])
+  expect(standing()).toBeNull()
+
+  await act(() => choose(A))
+  expect(standing()).toBe('listed')
+  await act(() => tree.update(<Probe items={[B]} />))
+  expect(standing()).toBe('left')
+
+  await act(() => follow(Promise.resolve(LINKED)))
+  expect(standing()).toBe('elsewhere')
+  await act(() => tree.update(<Probe items={[B, LINKED]} />))
+  expect(standing()).toBe('listed')
+  await act(() => tree.update(<Probe items={[B]} />))
+  expect(standing()).toBe('left')
+
+  await act(() => choose(null))
+  expect(standing()).toBeNull()
+})

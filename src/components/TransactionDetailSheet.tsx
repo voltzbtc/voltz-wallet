@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AccessibilityInfo, Linking } from 'react-native'
+import { AccessibilityInfo, Linking, ScrollView, StyleSheet, View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import Clipboard from '@react-native-clipboard/clipboard'
 import type { HistoryItem, HistoryLink } from '../wallet/payment'
@@ -10,6 +10,7 @@ import { sparkGetLinkedPayment, sparkGetPayment, sparkNotesWalletId, type SparkD
 import { capNote, NOTE_MAX, noteLength, noteText, paymentNotesEra, readNote, setNote } from '../wallet/paymentNotes'
 import { answerWithin } from '../wallet/answerWithin'
 import { hasReceipt, receiptFor, type Receipt } from '../wallet/receipt'
+import { EmptyState } from './EmptyState'
 import { ErrorBox } from './ErrorBox'
 import { ReceiptShare } from './ReceiptShare'
 import { DepositDetails, TransactionDetail, type NoteState } from './TransactionDetail'
@@ -17,6 +18,8 @@ import { GradientButton } from './GradientButton'
 import { Field } from './Field'
 import { Sheet, SheetBody } from './Sheet'
 import { Txt } from './Txt'
+import { space } from '../theme'
+import { HeldWidth, paneWindow, type Pane } from '../hooks/useWindowLayout'
 
 type Props = {
   item: HistoryItem | null
@@ -31,6 +34,13 @@ type Props = {
   // Given that read when a link is pressed. What it finds becomes `item`, so the payment shown has one
   // holder, the caller.
   onFollow?: (read: Promise<HistoryItem | null>) => void
+  // Where the detail stands beside the list, in a window with room for both. The note's editor and the
+  // receipt stay in the sheet there too, over both panes. Null is a window that shows one at a time.
+  pane?: Pane | null
+  paneBottom?: number
+  // Whether the list holds the payment. One it does not hold is never drawn beside it, where it would
+  // read as a row that is not there, so it opens in the sheet in every window.
+  listed?: boolean
 }
 
 // How long Share receipt waits for the payment's own read before saying it could not check it.
@@ -145,6 +155,9 @@ export function TransactionDetailSheet({
   onNoteSaved,
   readLink = sparkGetLinkedPayment,
   onFollow,
+  pane = null,
+  paneBottom = 0,
+  listed = true,
 }: Props): React.JSX.Element {
   const { t } = useTranslation()
   const prefs = useMemo(() => deviceDateTimePrefs(), [])
@@ -183,7 +196,8 @@ export function TransactionDetailSheet({
     }
   }
 
-  // A failed save keeps the editor and its text, so nothing typed is lost to a retry.
+  // A failed save keeps the editor and its text, so nothing typed is lost to a retry. One whose editor
+  // was closed meanwhile puts the note back as it was and opens nothing.
   function saveNote(paymentId: string) {
     if (!editing || editing.saving || note.phase !== 'ready' || !noteChanged(note.text, editing.text)) {
       return
@@ -202,7 +216,13 @@ export function TransactionDetailSheet({
       },
       () => {
         if (mine === turn.current) {
-          hold(paymentId, { editing: { text, saving: false, failed: true } })
+          setHeld(prev =>
+            prev.id !== paymentId
+              ? prev
+              : prev.editing
+                ? { ...prev, editing: { text, saving: false, failed: true } }
+                : { ...prev, note },
+          )
         }
       },
     )
@@ -226,8 +246,64 @@ export function TransactionDetailSheet({
     })
   }
 
+  const beside = pane !== null && listed
+  const inSheet = shown != null && (!beside || editing !== null || receipt.phase === 'ready')
+
+  // Beside the list a close ends what the sheet holds and keeps the payment. A save under way still
+  // lands, so until it does the note reads as loading and no editor can open on the text it replaces.
+  function close() {
+    if (!beside || !shown) {
+      onClose()
+    } else if (receipt.phase === 'ready') {
+      hold(shown.id, { receipt: { phase: 'idle' } })
+    } else {
+      hold(shown.id, editing?.saving ? { editing: null, note: { phase: 'loading' } } : { editing: null })
+    }
+  }
+
+  const body = shown && (
+    <TransactionDetail
+      item={shown}
+      names={names}
+      copied={copied}
+      onCopy={copy}
+      t={t}
+      prefs={prefs}
+      explorerBase={explorerBase}
+      onExplore={explore}
+      receipt={!hasReceipt(shown) ? null : receipt.phase === 'ready' ? 'idle' : receipt.phase}
+      onShareReceipt={() => shareReceipt(shown)}
+      note={note}
+      onEditNote={() => editNote(shown.id)}
+      onOpenLink={link => onFollow?.(readLink(link))}
+      heading={beside}
+    />
+  )
+
   return (
-    <Sheet visible={shown != null} onClose={onClose} closeLabel={t('history.detail.close')} keyboard ownScroll>
+    <>
+      {pane && (
+        <View testID="detail-pane" style={styles.pane}>
+          <HeldWidth.Provider value={paneWindow(pane)}>
+            {beside && shown ? (
+              // Another payment starts at its top, as in the sheet. The tap on the status bar stays the
+              // list's, since iOS scrolls neither while two scrolls on the screen ask for it.
+              <ScrollView
+                key={shown.id}
+                scrollsToTop={false}
+                alwaysBounceVertical={false}
+                contentContainerStyle={[styles.paneBody, { paddingBottom: paneBottom }, pane.content]}>
+                {body}
+              </ScrollView>
+            ) : (
+              <View style={[styles.paneEmpty, pane.content]}>
+                <EmptyState icon="history" message={t('history.choose')} />
+              </View>
+            )}
+          </HeldWidth.Provider>
+        </View>
+      )}
+      <Sheet visible={inSheet} onClose={close} closeLabel={t('history.detail.close')} keyboard ownScroll>
         {shown && receipt.phase === 'ready' ? <ReceiptShare receipt={receipt.receipt} madeAt={shown.timestamp} /> : null}
         {/* The editor takes the sheet's body, as the receipt does, since iOS refuses a Modal over one. */}
         {shown && receipt.phase !== 'ready' && editing ? (
@@ -240,27 +316,12 @@ export function TransactionDetailSheet({
             t={t}
           />
         ) : null}
-        {shown && receipt.phase !== 'ready' && !editing && (
+        {shown && !beside && receipt.phase !== 'ready' && !editing && (
           // A new payment starts at its top, with its technical details closed.
-          <SheetBody key={shown.id}>
-            <TransactionDetail
-              item={shown}
-              names={names}
-              copied={copied}
-              onCopy={copy}
-              t={t}
-              prefs={prefs}
-              explorerBase={explorerBase}
-              onExplore={explore}
-              receipt={hasReceipt(shown) ? receipt.phase : null}
-              onShareReceipt={() => shareReceipt(shown)}
-              note={note}
-              onEditNote={() => editNote(shown.id)}
-              onOpenLink={link => onFollow?.(readLink(link))}
-            />
-          </SheetBody>
+          <SheetBody key={shown.id}>{body}</SheetBody>
         )}
-    </Sheet>
+      </Sheet>
+    </>
   )
 }
 
@@ -353,3 +414,10 @@ function NoteEditor({
     </SheetBody>
   )
 }
+
+const styles = StyleSheet.create({
+  pane: { flex: 1 },
+  // The list's own room above its first line, so its first day and the detail's title start on one line.
+  paneBody: { paddingTop: space.xl },
+  paneEmpty: { flex: 1, justifyContent: 'center' },
+})

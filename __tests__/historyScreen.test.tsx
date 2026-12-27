@@ -38,7 +38,7 @@ import {
   type SparkDeposit,
 } from '../src/wallet/spark'
 import type { HistoryConversionSide, HistoryItem } from '../src/wallet/payment'
-import { font, palettes, space, touch } from '../src/theme'
+import { font, layout, palettes, space, touch } from '../src/theme'
 import { formatSats } from '../src/wallet/amount'
 
 // The suite reads the dark palette, which every install opens in.
@@ -2732,7 +2732,10 @@ describe('in every window', () => {
     expect(StyleSheet.flatten(listOf(tree).props.contentContainerStyle)).toEqual({ padding: space.xl, paddingBottom: space.xl })
   })
 
-  test.each(WIDE)('$name holds the rows to the column and clears both sides', async window => {
+  // A window with room for the detail beside the list draws two panes, which historyPanes.test.tsx holds.
+  const oneAtATime = WIDE.filter(({ width, height }) => width < layout.panes.wide || height < layout.panes.tall)
+
+  test.each(oneAtATime)('$name holds the rows to the column and clears both sides', async window => {
     setWindow(window.width, window.height)
     setSideInsets(window.left, window.right)
     const tree = await render()

@@ -1,0 +1,535 @@
+import React from 'react'
+import ReactTestRenderer from 'react-test-renderer'
+import { FlatList, Modal, ScrollView, StyleSheet, Text } from 'react-native'
+import RNFS from 'react-native-fs'
+import Clipboard from '@react-native-clipboard/clipboard'
+import i18n from '../src/i18n'
+import { clearance, setSideInsets } from './support/clearance'
+import { hostParent } from './support/figureFit'
+import { restoreWindow, setWindow } from './support/window'
+import { HistoryScreen } from '../src/screens/HistoryScreen'
+import { DepositDetailSheet } from '../src/components/TransactionDetailSheet'
+import { TransactionDetail } from '../src/components/TransactionDetail'
+import { DirectionBadge } from '../src/components/DirectionBadge'
+import { EmptyState } from '../src/components/EmptyState'
+import { Field } from '../src/components/Field'
+import { GradientButton } from '../src/components/GradientButton'
+import { PendingDepositRows } from '../src/components/PendingDepositRows'
+import { Regroup } from '../src/components/Regroup'
+import { ReceiptShare } from '../src/components/ReceiptShare'
+import { FadeInLine } from '../src/components/FadeInLine'
+import { Sheet } from '../src/components/Sheet'
+import { Skeleton } from '../src/components/Skeleton'
+import { TabIcon } from '../src/components/TabIcon'
+import { Touch } from '../src/components/Touch'
+import * as dollarMode from '../src/wallet/dollarMode'
+import { formatSats } from '../src/wallet/amount'
+import type { HistoryItem } from '../src/wallet/payment'
+import { readNote, setNote } from '../src/wallet/paymentNotes'
+import {
+  sparkGetLinkedPayment,
+  sparkGetPayment,
+  sparkListHistory,
+  sparkListUnclaimedDeposits,
+  sparkNotesWalletId,
+  sparkSubscribeToPayments,
+  sparkSyncState,
+  type SparkDeposit,
+} from '../src/wallet/spark'
+import { layout, palettes, space } from '../src/theme'
+
+// The suite reads the dark palette, which every install opens in.
+const colors = palettes.dark
+
+jest.mock('../src/wallet/spark', () => ({
+  SYNC_WAIT_MS: 12_000,
+  connectActiveSpark: jest.fn(async () => undefined),
+  onSparkConnected: jest.fn(() => () => undefined),
+  onSparkSynced: jest.fn(() => () => undefined),
+  sparkGetLinkedPayment: jest.fn(),
+  sparkGetPayment: jest.fn(),
+  sparkListContacts: jest.fn(async () => []),
+  sparkListHistory: jest.fn(),
+  sparkListUnclaimedDeposits: jest.fn(),
+  sparkNotesWalletId: jest.fn(),
+  sparkRefreshWallet: jest.fn(async () => undefined),
+  sparkSubscribeToPayments: jest.fn(),
+  sparkSyncState: jest.fn(),
+  sparkSyncWaitLeftMs: jest.fn(() => 0),
+}))
+
+const mockSwitch: Array<() => void> = []
+jest.mock('../src/wallet/wallet', () => ({
+  onActiveWalletChanged: (cb: () => void) => {
+    mockSwitch.push(cb)
+    return () => {
+      mockSwitch.splice(mockSwitch.indexOf(cb), 1)
+    }
+  },
+}))
+
+// A focus the tests take away and give back, as a tab bar does with the tab still mounted.
+const mockFocus: { set?: (on: boolean) => void } = {}
+jest.mock('@react-navigation/native', () => {
+  const react = require('react')
+  const navigation = { navigate: jest.fn(), setOptions: jest.fn() }
+  return {
+    ...jest.requireActual('@react-navigation/native'),
+    useFocusEffect: (cb: () => void | (() => void)) => {
+      const [on, setOn] = react.useState(true)
+      react.useEffect(() => {
+        const before = mockFocus.set
+        mockFocus.set = value => {
+          before?.(value)
+          setOn(value)
+        }
+      }, [])
+      react.useEffect(() => (on ? cb() : undefined), [cb, on])
+    },
+    useNavigation: () => navigation,
+  }
+})
+
+type Tree = ReactTestRenderer.ReactTestRenderer
+type Node = ReactTestRenderer.ReactTestInstance
+
+const NOW = Math.floor(Date.now() / 1000)
+const pay = (id: string, amountSat: number, more: Partial<HistoryItem> = {}): HistoryItem => ({
+  id,
+  direction: 'sent',
+  status: 'complete',
+  amountSat,
+  feesSat: 0,
+  timestamp: NOW,
+  method: 'spark',
+  asset: null,
+  destination: `spark1destinationof${id}`,
+  ...more,
+})
+const A = pay('a', 21_000)
+const B = pay('b', 2_100, { direction: 'received' })
+const C = pay('c', 210)
+const deposit: SparkDeposit = { txid: 'de'.repeat(32), vout: 0, amountSat: 30_000, claimable: false, stage: 'arriving', refundable: false }
+
+let firePayment: () => void = () => undefined
+const list = (...items: HistoryItem[]) => jest.mocked(sparkListHistory).mockResolvedValue(items)
+
+beforeEach(() => {
+  ;(RNFS as unknown as { __reset: () => void }).__reset()
+  mockSwitch.length = 0
+  mockFocus.set = undefined
+  jest.mocked(sparkListHistory).mockReset()
+  list(A, B, C)
+  jest.mocked(sparkListUnclaimedDeposits).mockReset()
+  jest.mocked(sparkListUnclaimedDeposits).mockResolvedValue([])
+  jest.mocked(sparkNotesWalletId).mockReset()
+  jest.mocked(sparkNotesWalletId).mockResolvedValue('w_a')
+  jest.mocked(sparkGetPayment).mockReset()
+  jest.mocked(sparkGetLinkedPayment).mockReset()
+  jest.mocked(sparkSyncState).mockReturnValue('synced')
+  jest.mocked(sparkSubscribeToPayments).mockImplementation(async cb => {
+    firePayment = cb
+    return () => undefined
+  })
+  setWindow(1280, 800)
+})
+
+afterEach(() => {
+  setSideInsets(0, 0)
+  restoreWindow()
+})
+
+const act = (run: () => unknown) =>
+  ReactTestRenderer.act(async () => {
+    run()
+    await new Promise<void>(resolve => setTimeout(resolve, 0))
+  })
+
+async function render(screen: React.JSX.Element = <HistoryScreen />): Promise<Tree> {
+  let tree!: Tree
+  await act(() => {
+    tree = ReactTestRenderer.create(screen)
+  })
+  return tree
+}
+
+const textsOf = (node: Node): string[] =>
+  node.findAllByType(Text).flatMap(one => [one.props.children].flat().filter((part): part is string => typeof part === 'string'))
+const flat = (style: unknown) => (StyleSheet.flatten(style as never) ?? {}) as Record<string, unknown>
+
+const AMOUNTS: Record<string, number> = { a: A.amountSat, b: B.amountSat, c: C.amountSat }
+const rows = (tree: Tree): Node[] => tree.root.findByType(FlatList).findAllByType(Touch).filter(row => row.findAllByType(DirectionBadge).length > 0)
+const rowOf = (tree: Tree, id: string): Node =>
+  rows(tree).find(row => textsOf(row).some(text => text.replace(/^\D/, '') === i18n.t('home.sats', { amount: formatSats(AMOUNTS[id]!) })))!
+const touch = (tree: Tree, id: string) => act(() => rowOf(tree, id).props.onPress())
+
+const pane = (tree: Tree): Node | undefined => tree.root.findAll(n => n.props.testID === 'detail-pane' && typeof n.type === 'string')[0]
+const detailSheet = (tree: Tree): Node => tree.root.findAllByType(Sheet).find(sheet => sheet.props.ownScroll && sheet.props.keyboard)!
+const up = (tree: Tree): boolean => detailSheet(tree).findByType(Modal).props.visible
+
+// What the screen says is chosen, read off the tree: the marked rows, and the payment of the one body with
+// where it stands. The rules that hold after every event are checked on the way.
+function choice(tree: Tree): { marked: string[]; pane: string | null; sheet: string | null } {
+  const marked = Object.keys(AMOUNTS).filter(id => rowOf(tree, id)?.props.state?.selected)
+  const bodies = tree.root.findAllByType(TransactionDetail)
+  expect(bodies.length).toBeLessThanOrEqual(1)
+  const inPane = pane(tree)?.findAllByType(TransactionDetail)[0]?.props.item.id ?? null
+  const inSheet = detailSheet(tree).findAllByType(TransactionDetail)[0]?.props.item.id ?? null
+  if (!up(tree)) {
+    // iOS goes on drawing what a leaving Modal is handed, which this double does not.
+    expect([detailSheet(tree).props.children].flat().filter(Boolean)).toHaveLength(0)
+  }
+  if (pane(tree)) {
+    expect(marked).toEqual(inPane === null ? [] : [inPane])
+    expect(textsOf(pane(tree)!).includes(i18n.t('history.choose'))).toBe(inPane === null)
+  } else {
+    expect(marked).toEqual([])
+  }
+  return { marked, pane: inPane, sheet: inSheet }
+}
+const NOTHING = { marked: [], pane: null, sheet: null }
+const beside = (id: string) => ({ marked: [id], pane: id, sheet: null })
+
+const press = (tree: Tree, label: string) =>
+  act(() => tree.root.findAllByType(GradientButton).find(n => n.props.label === label)!.props.onPress())
+const noteRow = (tree: Tree) => tree.root.findAllByType(Touch).find(n => String(n.props.label).startsWith('Your note'))
+
+describe('a window with room for both', () => {
+  test('opens with nothing chosen, and says what to do', async () => {
+    const tree = await render()
+    expect(choice(tree)).toEqual(NOTHING)
+    expect(pane(tree)!.findByType(EmptyState).props.icon).toBe('history')
+    expect(up(tree)).toBe(false)
+  })
+
+  test('a row touched is marked and shown beside the list, with no sheet', async () => {
+    const tree = await render()
+    await touch(tree, 'a')
+    expect(choice(tree)).toEqual(beside('a'))
+    await touch(tree, 'b')
+    expect(choice(tree)).toEqual(beside('b'))
+    expect(up(tree)).toBe(false)
+  })
+
+  test('the mark is the row fill, the disc under a black arrow and the selected state, and no outline', async () => {
+    const accent = jest.spyOn(dollarMode, 'useAccent').mockReturnValue({ accent: colors.dollarInk, fill: colors.dollar, gradient: ['#000', '#000'] })
+    const tree = await render()
+    await touch(tree, 'b')
+    const drawn = (id: string) => {
+      const row = rowOf(tree, id)
+      let line = row.parent!
+      while (line.type !== FadeInLine) {
+        line = line.parent!
+      }
+      const arrow = row.findByType(DirectionBadge).findByType(TabIcon)
+      return {
+        fill: flat(line.props.style).backgroundColor,
+        disc: flat(hostParent(arrow)!.props.style).backgroundColor,
+        arrow: arrow.props.color,
+        selected: row.props.state.selected,
+        outline: [line, row, hostParent(arrow)!].flatMap(node =>
+          Object.keys(flat(node.props.style)).filter(key => /^border(?!.*Radius|Curve|Bottom)/.test(key)),
+        ),
+      }
+    }
+    // The brand orange in dollar mode too.
+    expect(drawn('b')).toEqual({ fill: colors.surfaceVariant, disc: colors.primary, arrow: colors.onPrimary, selected: true, outline: [] })
+    expect(drawn('a')).toEqual({ fill: colors.surface, disc: colors.surfaceVariant, arrow: colors.textSecondary, selected: false, outline: [] })
+    accent.mockRestore()
+  })
+
+  test("the pane starts at the list's top, clears its sides, and leaves the status bar's tap to the list", async () => {
+    setWindow(951, 669)
+    setSideInsets(0, 84)
+    const tree = await render()
+    await touch(tree, 'a')
+    const rowsList = tree.root.findByType(FlatList)
+    expect(flat(rowsList.props.contentContainerStyle)).toMatchObject({ paddingStart: space.xl, paddingEnd: space.xl / 2 })
+    let frame = rowsList.parent!
+    while (typeof frame.type !== 'string') {
+      frame = frame.parent!
+    }
+    expect(flat(frame.props.style)).toEqual({ width: space.xl + layout.list + space.xl / 2 })
+    const scroll = pane(tree)!.findByType(ScrollView)
+    expect(scroll.props.scrollsToTop).toBe(false)
+    expect(flat(scroll.props.contentContainerStyle)).toEqual({
+      paddingTop: space.xl,
+      paddingBottom: space.xl,
+      paddingStart: space.xl / 2,
+      paddingEnd: 84 + space.xl,
+    })
+    expect(clearance(scroll)).toEqual({ start: 0, end: 0 })
+  })
+
+  test('a screen reader reaches the detail by its heading, which the sheet does not take', async () => {
+    const heading = (tree: Tree) => tree.root.findByType(TransactionDetail).findAllByType(Text)[0]!.props.accessibilityRole
+    const wide = await render()
+    await touch(wide, 'a')
+    expect(heading(wide)).toBe('header')
+    setWindow(402, 874)
+    const phone = await render()
+    await touch(phone, 'a')
+    expect(heading(phone)).toBeUndefined()
+  })
+
+  // At 1.3 the list still keeps a label beside its figure, and the narrowest detail does not.
+  test('each pane groups its rows by its own width', async () => {
+    setWindow(840, 669, 1.3)
+    setSideInsets(0, 84)
+    const tree = await render()
+    await touch(tree, 'a')
+    const directions = (node: Node) => [...new Set(node.findAllByType(Regroup).map(row => flat(row.props.style).flexDirection))]
+    expect(directions(tree.root.findByType(FlatList))).toEqual(['row'])
+    expect(directions(pane(tree)!)).toEqual(['column'])
+  })
+
+  test.each([
+    ['too narrow', 839, 900, 1],
+    ['a phone lying down', 1173, 527, 1],
+    ['text past 1.36', 1280, 800, 1.37],
+  ])('%s keeps the sheet and marks no row', async (_name, width, height, fontScale) => {
+    setWindow(width, height, fontScale)
+    const tree = await render()
+    expect(pane(tree)).toBeUndefined()
+    await touch(tree, 'a')
+    expect(choice(tree)).toEqual({ marked: [], pane: null, sheet: 'a' })
+    expect(rowOf(tree, 'a').props.state).toBeUndefined()
+    expect(up(tree)).toBe(true)
+  })
+})
+
+describe('what the detail says', () => {
+  const failed = pay('a', 21_000, { status: 'failed' })
+  const waiting = pay('a', 21_000, { status: 'pending', txId: 'a'.repeat(64), method: 'bitcoin' })
+  const zap = pay('a', 21_000, { direction: 'received', zap: { comment: 'gm' }, description: 'Dinner for two' })
+  test.each([
+    ['a completed one', A],
+    ['a failed one', failed],
+    ['one on its way', waiting],
+    ['a zap', zap],
+  ])('is the same in the sheet and beside the list, for %s', async (_name, item) => {
+    list(item, B, C)
+    await setNote('w_a', 'a', 'Rent for December')
+    const body = async (width: number, height: number) => {
+      setWindow(width, height)
+      const tree = await render()
+      await touch(tree, 'a')
+      return textsOf(tree.root.findByType(TransactionDetail))
+    }
+    const phone = await body(402, 874)
+    expect(phone).toContain('Rent for December')
+    expect(await body(1280, 800)).toEqual(phone)
+  })
+
+  test('Copied stays with the payment it was copied from when another row is touched', async () => {
+    const tree = await render()
+    const destination = () => tree.root.findAllByType(Touch).find(n => String(n.props.label).startsWith('Destination'))!
+    await touch(tree, 'a')
+    await act(() => destination().props.onPress())
+    expect(Clipboard.setString).toHaveBeenLastCalledWith(A.destination)
+    expect(textsOf(destination())).toContain('Copied')
+    await touch(tree, 'b')
+    expect(textsOf(destination())).not.toContain('Copied')
+    expect(String(destination().props.label)).toContain('ationofb')
+  })
+})
+
+describe('the list moving under the choice', () => {
+  const page = Array.from({ length: 30 }, (_, i) => pay(`p${i}`, 1_000_000 + i))
+
+  // Only a touch chooses, so an empty choice is as firm as a made one.
+  test.each([['with one made', 'a'], ['with none made', null]])('a new payment, a refresh and a next page keep the choice, %s', async (_name, id) => {
+    const kept = id === null ? NOTHING : beside(id)
+    list(A, B, C, ...page.slice(3))
+    const tree = await render()
+    if (id !== null) {
+      await touch(tree, id)
+    }
+    expect(choice(tree)).toEqual(kept)
+
+    list(pay('new', 42), A, B, C, ...page.slice(3))
+    await act(() => firePayment())
+    expect(choice(tree)).toEqual(kept)
+
+    await act(() => tree.root.findByType(FlatList).props.refreshControl.props.onRefresh())
+    expect(choice(tree)).toEqual(kept)
+
+    list(pay('older', 43))
+    await act(() => tree.root.findByType(FlatList).props.onEndReached())
+    expect(sparkListHistory).toHaveBeenLastCalledWith(30, undefined, 31)
+    expect(choice(tree)).toEqual(kept)
+  })
+
+  // Read at every commit, since two halves that settle one commit apart look the same once it is over.
+  test('a payment that settles changes in its row and beside the list in one render', async () => {
+    list(pay('a', 21_000, { status: 'pending' }), B, C)
+    const seen: string[] = []
+    let tree: Tree | null = null
+    const read = () => {
+      if (tree && pane(tree)?.findAllByType(TransactionDetail).length) {
+        const says = (node: Node) => (textsOf(node).some(text => text.includes(i18n.t('history.pending'))) ? 'pending' : 'done')
+        seen.push(`${says(rowOf(tree, 'a'))} ${says(pane(tree)!)}`)
+      }
+    }
+    tree = await render(
+      <React.Profiler id="history" onRender={read}>
+        <HistoryScreen />
+      </React.Profiler>,
+    )
+    await touch(tree, 'a')
+    list(A, B, C)
+    await act(() => firePayment())
+    expect(new Set(seen)).toEqual(new Set(['pending pending', 'done done']))
+  })
+})
+
+describe('a link in the detail beside the list', () => {
+  const refund = pay('b', 2_100, { direction: 'received', refundOf: { send: { paymentId: 'x', walletId: 'primary' }, chain: 'ethereum' } })
+  async function follow(found: HistoryItem | null) {
+    list(A, refund, C)
+    jest.mocked(sparkGetLinkedPayment).mockResolvedValue(found)
+    const tree = await render()
+    await touch(tree, 'b')
+    const link = pane(tree)!.findAllByType(Touch).find(n => textsOf(n).includes(i18n.t('history.detail.view')))!
+    await act(() => link.props.onPress())
+    return tree
+  }
+
+  test('moves the mark with the payment it opens', async () => {
+    expect(choice(await follow(A))).toEqual(beside('a'))
+  })
+
+  // Beside the list it would read as a payment whose row is not there.
+  test('to a payment the list does not hold opens the sheet, and no row is marked', async () => {
+    const tree = await follow(pay('older', 77))
+    expect(choice(tree)).toEqual({ marked: [], pane: null, sheet: 'older' })
+    expect(up(tree)).toBe(true)
+    await act(() => detailSheet(tree).props.onClose())
+    expect(choice(tree)).toEqual(NOTHING)
+    expect(up(tree)).toBe(false)
+  })
+
+  test('that finds nothing leaves the choice', async () => {
+    expect(choice(await follow(null))).toEqual(beside('b'))
+  })
+})
+
+describe('the sheet over both panes', () => {
+  const backdrop = (tree: Tree) =>
+    act(() => detailSheet(tree).findAll(n => n.props.accessibilityLabel === i18n.t('history.detail.close') && n.props.onPress)[0]!.props.onPress())
+  const back = (tree: Tree) => act(() => detailSheet(tree).findByType(Modal).props.onRequestClose())
+
+  async function editing(): Promise<Tree> {
+    const tree = await render()
+    await touch(tree, 'a')
+    await act(() => noteRow(tree)!.props.onPress())
+    return tree
+  }
+  const type = (tree: Tree, text: string) => act(() => tree.root.findByType(Field).props.onChangeText(text))
+
+  test.each([['the backdrop', backdrop], ['Back', back], ['Cancel', (tree: Tree) => press(tree, i18n.t('history.note.cancel'))]])(
+    '%s closes the note editor and keeps the choice',
+    async (_name, close) => {
+      const tree = await editing()
+      expect(up(tree)).toBe(true)
+      expect(detailSheet(tree).findAllByType(Field)).toHaveLength(1)
+      expect(choice(tree)).toEqual(beside('a'))
+      await close(tree)
+      expect(up(tree)).toBe(false)
+      expect(tree.root.findAllByType(Field)).toHaveLength(0)
+      expect(choice(tree)).toEqual(beside('a'))
+    },
+  )
+
+  test.each([['the backdrop', backdrop], ['Back', back]])('%s closes the receipt and keeps the choice', async (_name, close) => {
+    jest.mocked(sparkGetPayment).mockResolvedValue(A)
+    const tree = await render()
+    await touch(tree, 'a')
+    await press(tree, 'Share receipt')
+    expect(up(tree)).toBe(true)
+    expect(detailSheet(tree).findAllByType(ReceiptShare)).toHaveLength(1)
+    expect(choice(tree)).toEqual(beside('a'))
+    // The button under it waits for nothing.
+    expect(pane(tree)!.findByType(GradientButton).props.loading).toBe(false)
+    await close(tree)
+    expect(up(tree)).toBe(false)
+    expect(choice(tree)).toEqual(beside('a'))
+  })
+
+  describe('closed while a note is being saved', () => {
+    async function closeWhileSaving() {
+      let settle!: { kept: () => void; refused: (cause: Error) => void }
+      const disk = new Promise<void>((resolve, reject) => (settle = { kept: resolve, refused: reject }))
+      await setNote('w_a', 'a', 'Rent')
+      const tree = await editing()
+      await type(tree, 'Rent for December')
+      const write = RNFS.writeFile
+      jest.spyOn(RNFS, 'writeFile').mockImplementationOnce((...file) => disk.then(() => write(...file)))
+      await press(tree, i18n.t('history.note.save'))
+      await backdrop(tree)
+      return { tree, settle }
+    }
+
+    // Until it lands nothing offers the text it replaces, which an editor would write back over it.
+    test('the note lands in the detail and on the row', async () => {
+      const { tree, settle } = await closeWhileSaving()
+      expect(up(tree)).toBe(false)
+      expect(noteRow(tree)).toBeUndefined()
+      expect(textsOf(pane(tree)!)).not.toContain('Rent')
+      await act(() => settle.kept())
+      expect(await readNote('w_a', 'a')).toBe('Rent for December')
+      expect(noteRow(tree)!.props.label).toBe('Your note, Rent for December')
+      expect(textsOf(rowOf(tree, 'a'))).toContain('Rent for December')
+      expect(up(tree)).toBe(false)
+    })
+
+    test('a save that fails leaves the note as it was and opens nothing', async () => {
+      const { tree, settle } = await closeWhileSaving()
+      await act(() => settle.refused(new Error('ENOSPC')))
+      expect(noteRow(tree)!.props.label).toBe('Your note, Rent')
+      expect(up(tree)).toBe(false)
+    })
+  })
+})
+
+describe('with no payment to choose', () => {
+  test('the first read draws its skeleton at the width of the list and nothing beside it', async () => {
+    jest.mocked(sparkListHistory).mockReturnValue(new Promise(() => undefined))
+    const tree = await render()
+    const [scroll, ...others] = tree.root.findAllByType(ScrollView)
+    expect(others).toEqual([])
+    expect(scroll!.findAllByType(Skeleton)).toHaveLength(tree.root.findAllByType(Skeleton).length)
+    const lines = scroll!.findAllByType(Skeleton).length
+    expect(lines).toBeGreaterThan(5)
+    expect(textsOf(tree.root)).toEqual([])
+    const { width } = flat(scroll!.props.style) as { width: number }
+    const { paddingStart, paddingEnd } = flat(scroll!.props.contentContainerStyle) as { paddingStart: number; paddingEnd: number }
+    expect(width - paddingStart - paddingEnd).toBe(layout.list)
+  })
+
+  test('an empty history, one that could not be read and one with only bitcoin on its way keep one column', async () => {
+    list()
+    const empty = await render()
+    expect(textsOf(empty.root)).toContain(i18n.t('history.empty'))
+    expect(pane(empty)).toBeUndefined()
+
+    jest.mocked(sparkListUnclaimedDeposits).mockResolvedValue([deposit])
+    const coming = await render()
+    expect(coming.root.findAllByType(PendingDepositRows)).toHaveLength(1)
+    expect(pane(coming)).toBeUndefined()
+
+    jest.mocked(sparkListHistory).mockRejectedValue(new Error('offline'))
+    const failed = await render()
+    expect(failed.root.findAllByType(GradientButton).map(n => n.props.label)).toEqual([i18n.t('common.retry')])
+    expect(pane(failed)).toBeUndefined()
+  })
+
+  test("a deposit's detail opens in its sheet and leaves the choice alone", async () => {
+    jest.mocked(sparkListUnclaimedDeposits).mockResolvedValue([deposit])
+    const tree = await render()
+    await touch(tree, 'a')
+    await act(() => tree.root.findByType(PendingDepositRows).props.onOpen(deposit))
+    expect(tree.root.findByType(DepositDetailSheet).props.deposits).toHaveLength(1)
+    expect(choice(tree)).toEqual(beside('a'))
+  })
+})

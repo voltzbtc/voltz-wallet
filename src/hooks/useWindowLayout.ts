@@ -194,11 +194,21 @@ export function panes(page: WindowLayout, fontScale: number): Panes | null {
 // useSideBySide, whose rule is written for a window.
 export const HeldWidth = createContext(Infinity)
 
+// The window a pane's content would fill, with a phone's gutters, for the rows in it.
+export function paneWindow(pane: Pane): number {
+  return pane.width - pane.content.paddingStart - pane.content.paddingEnd + 2 * space.xl
+}
+
 // Read on every render, so a fold, a rotation or a dragged window redraws at once with nothing mounted
 // afresh.
 export function useWindowLayout(): WindowLayout {
   const { width, height } = useWindowDimensions()
   return windowLayout({ width, height }, useSafeAreaInsets(), I18nManager.isRTL)
+}
+
+export function usePanes(): Panes | null {
+  const { fontScale } = useWindowDimensions()
+  return panes(useWindowLayout(), fontScale)
 }
 
 // What a block that reaches the window's edges adds inside itself to line up with a screen's column: a

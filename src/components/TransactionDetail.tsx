@@ -74,6 +74,7 @@ export function TransactionDetail({
   note,
   onEditNote,
   onOpenLink,
+  heading = false,
 }: {
   item: HistoryItem
   names: ContactNames | undefined
@@ -89,6 +90,8 @@ export function TransactionDetail({
   note: NoteState
   onEditNote: () => void
   onOpenLink: (link: HistoryLink) => void
+  // Beside a list, where a screen reader reaches the detail by its headings.
+  heading?: boolean
 }): React.JSX.Element {
   const styles = useStyles()
   const colors = useColors()
@@ -125,7 +128,7 @@ export function TransactionDetail({
 
   return (
     <View style={styles.body}>
-      <Txt role="section" tone="muted">
+      <Txt role="section" tone="muted" accessibilityRole={heading ? 'header' : undefined}>
         {directionLabel(item, t, names)}
       </Txt>
       <Figure role="title" tabular style={{ color: amountColor }}>
