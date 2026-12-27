@@ -1,23 +1,26 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
 import Svg from 'react-native-svg'
-import { Linking, Text, TextInput, View } from 'react-native'
+import { I18nManager, Linking, Text, TextInput, View } from 'react-native'
 import i18n from '../src/i18n'
 import Clipboard from '@react-native-clipboard/clipboard'
 import { ScanScreen } from '../src/screens/ScanScreen'
 import { sparkClassify } from '../src/wallet/spark'
-import { palettes, space, touch } from '../src/theme'
+import { palettes, radius, space, touch } from '../src/theme'
 import { Field } from '../src/components/Field'
 import { Touch } from '../src/components/Touch'
+import { clearance, COLUMN_CONTENT, expectHeld, PHONES, WIDE } from './support/clearance'
+import { restoreWindow, setWindow } from './support/window'
 
 // The suite reads the dark palette, which every install opens in.
 const colors = palettes.dark
 
 jest.mock('../src/wallet/spark', () => ({ sparkClassify: jest.fn() }))
 // A phone with a home indicator, so the bar's clearance over it is visible to the test.
+const mockInsets = { top: 59, right: 0, bottom: 34, left: 0 }
 jest.mock('react-native-safe-area-context', () => ({
   ...jest.requireActual('../__mocks__/react-native-safe-area-context'),
-  useSafeAreaInsets: () => ({ top: 59, right: 0, bottom: 34, left: 0 }),
+  useSafeAreaInsets: () => mockInsets,
 }))
 
 const mockReplace = jest.fn()
@@ -422,3 +425,90 @@ describe('without the camera permission', () => {
   })
 })
 
+describe('in every window', () => {
+  const open = async (width: number, height: number): Promise<ReactTestRenderer.ReactTestRenderer> => {
+    setWindow(width, height)
+    const tree = await render()
+    const host = tree.root.findAll(node => typeof node.props.onLayout === 'function')[0]!
+    await ReactTestRenderer.act(async () => {
+      host.props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width, height: height - 180 } } })
+    })
+    return tree
+  }
+  // The hole's top left corner, whose x is the square's own past its corner's radius, in a path that
+  // starts a point outside the area.
+  const holeX = (tree: ReactTestRenderer.ReactTestRenderer): number => {
+    const path = tree.root.findAll(node => node.props.fillRule === 'evenodd')[0]!.props.d as string
+    return Number(/Z\s*M([\d.]+) /.exec(path)![1]) - radius.xl - 1
+  }
+  const square = (tree: ReactTestRenderer.ReactTestRenderer) =>
+    tree.root.findAll(node => node.type === Svg && node.props.width === 240)[0]!
+
+  afterEach(() => {
+    Object.assign(mockInsets, { left: 0, right: 0 })
+    restoreWindow()
+  })
+
+  test.each(PHONES)('$name keeps the square in the middle and the bar at its sides', async ({ width, height }) => {
+    const tree = await open(width, height)
+    expect(holeX(tree)).toBe((width - 240) / 2)
+    expect(clearance(square(tree))).toEqual({ start: 0, end: 0 })
+    const bar = tree.root.findAll(node => node.type === View && flat(node.props.style).paddingBottom === space.xl + 34)[0]!
+    expect(flat(bar.props.style)).toEqual({
+      backgroundColor: colors.background,
+      paddingHorizontal: space.xl,
+      paddingTop: space.lg,
+      gap: space.sm,
+      paddingBottom: space.xl + 34,
+    })
+  })
+
+  // The square, the hole under it and the words are one drawing, so they move together.
+  test.each(WIDE)('$name stands the square, its hole and the words in what the insets leave', async window => {
+    Object.assign(mockInsets, { left: window.left, right: window.right })
+    const tree = await open(window.width, window.height)
+    const middle = window.left + (window.width - window.left - window.right) / 2
+    expect(holeX(tree) + 120).toBe(middle)
+    expect(clearance(square(tree))).toEqual({ start: window.left, end: window.right })
+    expect(holeX(tree)).toBeGreaterThanOrEqual(window.left)
+    expect(holeX(tree) + 240).toBeLessThanOrEqual(window.width - window.right)
+    expectHeld(tree.root, window, COLUMN_CONTENT)
+  })
+
+  test('right to left the hole stays over the square, on the same side of the screen', async () => {
+    Object.defineProperty(I18nManager, 'isRTL', { configurable: true, value: true })
+    try {
+      Object.assign(mockInsets, { left: 84 })
+      const tree = await open(678, 466)
+      expect(holeX(tree) + 120).toBe(84 + (678 - 84) / 2)
+      expect(clearance(square(tree))).toEqual({ start: 0, end: 84 })
+    } finally {
+      Object.defineProperty(I18nManager, 'isRTL', { configurable: true, value: false })
+    }
+  })
+
+  test.each(WIDE)('$name holds the words that stand for the camera', async window => {
+    Object.assign(mockInsets, { left: window.left, right: window.right })
+    setWindow(window.width, window.height)
+    const vision = require('react-native-vision-camera')
+    const permission = jest.spyOn(vision, 'useCameraPermission').mockReturnValue({
+      hasPermission: false,
+      requestPermission: jest.fn(async () => false),
+    })
+    try {
+      const tree = await render()
+      expect(texts(tree)).toContain(i18n.t('scan.permission'))
+      expectHeld(tree.root, window, COLUMN_CONTENT)
+    } finally {
+      permission.mockRestore()
+    }
+    const camera = jest.spyOn(vision, 'useCameraDevice').mockReturnValue(undefined)
+    try {
+      const tree = await render()
+      expect(texts(tree)).toContain(i18n.t('scan.noCamera'))
+      expectHeld(tree.root, window, COLUMN_CONTENT)
+    } finally {
+      camera.mockRestore()
+    }
+  })
+})

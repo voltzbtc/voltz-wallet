@@ -12,6 +12,7 @@ import {
   readingSides,
   sheetSides,
   sidePadding,
+  sideReach,
   useWindowLayout,
   windowLayout,
   type WindowLayout,
@@ -122,6 +123,17 @@ describe('the width a block is worked out from', () => {
     expect(boxWidth(page(1024), 'step')).toBe(layout.step + 2 * space.xl)
     expect(boxWidth(page(466, { left: 0, right: 84 }), 'step')).toBe(382)
     expect(boxWidth(page(1024, { left: 20, right: 0 }), 'usable')).toBe(1004)
+  })
+})
+
+describe('how far a sideways row reaches', () => {
+  it('goes back over the padding of its screen to the insets, and over nothing on a phone', () => {
+    expect(sideReach(page(599), 'step')).toBeUndefined()
+    for (const [width, insets] of [[600, none], [1280, none], [466, { left: 0, right: 84 }], [900, { left: 84, right: 10 }]] as const) {
+      const reach = sideReach(page(width, insets), 'step')!
+      const content = sidePadding(page(width, insets), 'step', { paddingHorizontal: space.xl })!
+      expect([content.paddingStart - reach, content.paddingEnd - reach]).toEqual([insets.left, insets.right])
+    }
   })
 })
 

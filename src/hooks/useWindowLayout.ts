@@ -105,6 +105,12 @@ export function sidePadding(
   }
 }
 
+// How far a row that scrolls sideways reaches past its screen's content on each side, so the tile cut
+// there reads as more to scroll to. To the insets and no further, since a tile under one could be pressed.
+export function sideReach(page: WindowLayout, measure: Measure): number | undefined {
+  return page.capped ? space.xl + (page.usable - boxWidth(page, measure)) / 2 : undefined
+}
+
 export type SheetSides = {
   // From the window's edges to the panel, and undefined while the panel's fill reaches them.
   margin: Sides | undefined

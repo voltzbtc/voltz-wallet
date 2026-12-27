@@ -39,6 +39,7 @@ import { Sheet } from '../components/Sheet'
 import { ErrorBox } from '../components/ErrorBox'
 import { useUnderLock } from '../components/UnderLock'
 import { ThemeScope, makeStyles, useColors } from '../hooks/useTheme'
+import { sidePadding, useWindowLayout } from '../hooks/useWindowLayout'
 
 // A failure from the gallery, in the words each one needs.
 type GalleryIssue = Exclude<GalleryQr['kind'], 'read' | 'cancelled'>
@@ -85,6 +86,7 @@ function ScanView(): React.JSX.Element {
   const isFocused = useIsFocused()
   const underLock = useUnderLock()
   const insets = useSafeAreaInsets()
+  const page = useWindowLayout()
   // A QR stays in frame across many callbacks, so only the first read may act.
   const handled = useRef(false)
   const [checking, setChecking] = useState(false)
@@ -264,7 +266,7 @@ function ScanView(): React.JSX.Element {
   function cameraArea(): React.JSX.Element {
     if (!hasPermission) {
       return (
-        <View style={styles.center}>
+        <View style={[styles.center, sidePadding(page, 'column', styles.center)]}>
           <Txt role="bodyStrong" style={styles.centered}>
             {t('scan.permission')}
           </Txt>
@@ -282,7 +284,7 @@ function ScanView(): React.JSX.Element {
     }
     if (device == null) {
       return (
-        <View style={styles.center}>
+        <View style={[styles.center, sidePadding(page, 'column', styles.center)]}>
           <Txt role="bodyStrong" style={styles.centered}>
             {t('scan.noCamera')}
           </Txt>
@@ -304,12 +306,14 @@ function ScanView(): React.JSX.Element {
           style={StyleSheet.absoluteFill}
           pointerEvents="none"
           onLayout={({ nativeEvent }) => setArea(nativeEvent.layout)}>
-          <CameraMask area={area} />
-          <View style={styles.finder}>
+          {/* The camera and the black over it fill the window. The square and the words under it stand in the
+              middle of what the side insets leave, so nothing covers them. */}
+          <CameraMask area={area} shift={page.centre - page.width / 2} />
+          <View style={[styles.finder, sidePadding(page, 'usable')]}>
             <Viewfinder color={accent} />
           </View>
           {/* On the mask, under the square, where the camera shows only darkened behind the words. */}
-          <View style={styles.instruction}>
+          <View style={[styles.instruction, sidePadding(page, 'column', styles.instruction)]}>
             <Txt role="bodyStrong" style={styles.centered}>
               {checking
                 ? t('scan.checking')
@@ -329,7 +333,7 @@ function ScanView(): React.JSX.Element {
 
       {/* The bar ends the screen, so it owns the bottom inset as Screen does, or on a phone with a
           home indicator the chips sit on top of it. */}
-      <View style={[styles.bar, { paddingBottom: space.xl + insets.bottom }]}>
+      <View style={[styles.bar, { paddingBottom: space.xl + insets.bottom }, sidePadding(page, 'column', styles.bar)]}>
         <ErrorBox
           message={
             invalid === null || checking
@@ -404,8 +408,15 @@ const FINDER_ARM = 48
 
 // Darkened everywhere but the square, so the one thing to look at is where the code goes while the
 // person still sees what the camera points at. The hole is the viewfinder's shape, and until the area
-// is measured the whole of it is darkened the same way.
-function CameraMask({ area }: { area: { width: number; height: number } | null }): React.JSX.Element {
+// is measured the whole of it is darkened the same way. `shift` moves the hole from the middle of the area
+// to where the viewfinder stands, to the right in both reading directions, as a path's x is.
+function CameraMask({
+  area,
+  shift,
+}: {
+  area: { width: number; height: number } | null
+  shift: number
+}): React.JSX.Element {
   const styles = useStyles()
   const colors = useColors()
   if (area === null) {
@@ -413,7 +424,7 @@ function CameraMask({ area }: { area: { width: number; height: number } | null }
   }
   const width = area.width + 2 * MASK_BLEED
   const height = area.height + 2 * MASK_BLEED
-  const left = (width - FINDER) / 2
+  const left = (width - FINDER) / 2 + shift
   const top = (height - FINDER) / 2
   const r = radius.xl
   const inner = FINDER - r * 2

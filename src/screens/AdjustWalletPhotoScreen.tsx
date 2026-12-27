@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Image, StyleSheet, View, type GestureResponderEvent } from 'react-native'
+import { Image, StyleSheet, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native'
 import Svg, { Path } from 'react-native-svg'
-import { useSafeAreaFrame } from 'react-native-safe-area-context'
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import { useTranslation } from 'react-i18next'
@@ -13,6 +12,7 @@ import { Screen } from '../components/Screen'
 import { Txt } from '../components/Txt'
 import { space } from '../theme'
 import { useColors } from '../hooks/useTheme'
+import { boxWidth, sidePadding, useWindowLayout } from '../hooks/useWindowLayout'
 
 // The largest the circle grows on a wide window, so the photo stays one glance on a tablet.
 const MAX_CIRCLE = 360
@@ -31,7 +31,11 @@ export function AdjustWalletPhotoScreen(): React.JSX.Element {
   const { t } = useTranslation()
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>()
   const { uri, width, height, returnTo } = useRoute<RouteProp<RootStackParamList, 'AdjustWalletPhoto'>>().params
-  const { width: stageWidth } = useSafeAreaFrame()
+  const page = useWindowLayout()
+  // The width the stage is given, since its photo, its mask and the touches on it are all placed from the
+  // middle. The width the screen holds its content to stands for it until the first layout.
+  const [given, setGiven] = useState<number | null>(null)
+  const stageWidth = given ?? boxWidth(page, 'step')
   const diameter = Math.min(stageWidth - space.xl * 2, MAX_CIRCLE)
   const stageHeight = diameter + space.xl * 2
   const [view, setView] = useState<CropView>(CENTRED)
@@ -129,6 +133,8 @@ export function AdjustWalletPhotoScreen(): React.JSX.Element {
 
   return (
     <Screen
+      measure="step"
+      contentStyle={sidePadding(page, 'step')}
       footer={
         <View style={styles.actions}>
           <GradientButton label={t('adjustPhoto.use')} onPress={use} />
@@ -138,6 +144,7 @@ export function AdjustWalletPhotoScreen(): React.JSX.Element {
       <View
         testID="adjust-stage"
         style={[styles.stage, { height: stageHeight }]}
+        onLayout={(event: LayoutChangeEvent) => setGiven(event.nativeEvent.layout.width)}
         onStartShouldSetResponder={() => true}
         onMoveShouldSetResponder={() => true}
         onResponderTerminationRequest={() => false}

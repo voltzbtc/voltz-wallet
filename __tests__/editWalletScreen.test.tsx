@@ -25,6 +25,7 @@ import { Toggle } from '../src/components/Toggle'
 import { ConfirmBody } from '../src/components/ConfirmSheet'
 import { SaveFooter } from '../src/components/SaveFooter'
 import { pastSaveGuard } from './support/saveGuard'
+import { restoreWindow, setWindow } from './support/window'
 
 const mockNavigate = jest.fn()
 const mockGoBack = jest.fn()
@@ -159,6 +160,7 @@ beforeEach(() => {
 
 afterEach(() => {
   jest.restoreAllMocks()
+  restoreWindow()
 })
 
 describe('save', () => {
@@ -493,6 +495,7 @@ describe('the colour section', () => {
   // A lone swatch on a short row drew larger than the rest while the swatch itself held the share
   // of the width, so every place in every row is one cell style, and the swatch only fills it.
   test('draws every swatch, the automatic one alone on a short row included, in one size', async () => {
+    setWindow(320, 640)
     await render()
     const columns = swatchColumns(320)
     const swatchCount = walletColors.length + 1
@@ -593,6 +596,23 @@ describe('the swatches', () => {
     jest.mocked(loadWalletMeta).mockResolvedValue({ name: 'Daily', imagePath: '/photo.jpg' })
     await render()
     expect(chosen()).toEqual([])
+  })
+
+  // On a wide window the fields stop at a width, and the swatches share that width and not the window's.
+  test('share the width of the form, six to a row', async () => {
+    for (const [width, height, columns] of [[320, 640, 5], [834, 1210, 6], [1280, 800, 6]] as const) {
+      setWindow(width, height)
+      await render()
+      const row = tree.root.findAll(
+        n => typeof n.type === 'string' && n.props.accessibilityRole === 'button' && n.props.accessibilityState?.selected !== undefined,
+      )[0]!
+      let holder = row.parent!
+      while (flat(holder.props.style).flexDirection === undefined) {
+        holder = holder.parent!
+      }
+      const cells = holder.findAll(n => typeof n.type === 'string' && flat(n.props.style).flex === 1)
+      expect([width, cells.length]).toEqual([width, columns])
+    }
   })
 
   // Six columns on a narrow phone would draw each swatch under the touch floor.
