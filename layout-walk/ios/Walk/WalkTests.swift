@@ -329,8 +329,10 @@ final class WalkTests: XCTestCase {
             if next.elementType == .window, first == nil || next.frame.width * next.frame.height > first!.width * first!.height {
                 first = next.frame.size
             }
-            if !next.label.isEmpty {
-                found.append(Seen(label: next.label, frame: next.frame))
+            // A field with no label of its own is known by its hint.
+            let label = next.label.isEmpty ? (next.placeholderValue ?? "") : next.label
+            if !label.isEmpty {
+                found.append(Seen(label: label, frame: next.frame))
             }
             queue += next.children
         }

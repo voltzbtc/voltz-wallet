@@ -52,6 +52,10 @@ function drawn(tree) {
     if (node.props?.accessibilityLabel) {
       found.push(String(node.props.accessibilityLabel))
     }
+    // An empty field shows its hint, and both drivers read it as the field's text.
+    if (node.props?.placeholder && !node.props.value) {
+      found.push(String(node.props.placeholder))
+    }
     const text = (node.children ?? []).filter(c => typeof c === 'string').join('')
     if (text) {
       found.push(text)
