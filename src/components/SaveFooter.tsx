@@ -2,13 +2,9 @@ import React, { useLayoutEffect, useRef } from 'react'
 import { View } from 'react-native'
 import { FooterAnswer } from './Screen'
 import { GradientButton } from './GradientButton'
+import { useSwapGuard } from '../hooks/useSwapGuard'
 import { space } from '../theme'
 import { makeStyles } from '../hooks/useTheme'
-
-// A touch landing this soon after Save appears was aimed at what sat there before it. Timed on the steady
-// clock of this process, as ConfirmBody's guard is, so a change of the phone's time cannot move it.
-export const SAVE_APPEAR_GUARD_MS = 500
-const steadyNow = (): number => performance.now()
 
 // Save for an edit screen, passed as Screen's `footer`, which stays fixed under the body. It is there only
 // while the screen differs from what was saved, and it comes and goes in room under the body, so nothing
@@ -16,8 +12,8 @@ const steadyNow = (): number => performance.now()
 // the footer's height more, so Remove can still be reached above it.
 //
 // Where the phone is short, the footer comes up over the last of the body, Remove included. A tap that
-// was on its way to Remove then lands on Save, so Save ignores touches for its first half second. The
-// guard runs on every phone: it costs nothing where the footer lands in empty room, and whether it does
+// was on its way to Remove then lands on Save, so Save ignores touches for its first half second
+// (useSwapGuard). The guard runs on every phone: it costs nothing where the footer lands in empty room, and whether it does
 // depends on the body's height, which differs by screen, language and text size.
 //
 // The footer is always an element, never undefined, since Screen lays a footer out in a different tree
@@ -40,13 +36,17 @@ export function SaveFooter({
   answer?: React.ReactNode
 }): React.JSX.Element {
   const styles = useStyles()
-  const shownAt = useRef<number | null>(null)
+  const guard = useSwapGuard()
+  const up = useRef(false)
   useLayoutEffect(() => {
-    shownAt.current = shown ? steadyNow() : null
-  }, [shown])
+    up.current = shown
+    if (shown) {
+      guard.arm()
+    }
+  }, [shown, guard])
 
   function press() {
-    if (disabled || shownAt.current === null || steadyNow() - shownAt.current < SAVE_APPEAR_GUARD_MS) {
+    if (disabled || !up.current || guard.early()) {
       return
     }
     onPress()
@@ -59,7 +59,11 @@ export function SaveFooter({
   return (
     <View style={styles.footer}>
       {answer ? <FooterAnswer>{answer}</FooterAnswer> : null}
-      {shown ? <GradientButton label={label} onPress={press} loading={loading} disabled={disabled} /> : null}
+      {shown ? (
+        <View onStartShouldSetResponderCapture={guard.early}>
+          <GradientButton label={label} onPress={press} loading={loading} disabled={disabled} />
+        </View>
+      ) : null}
     </View>
   )
 }

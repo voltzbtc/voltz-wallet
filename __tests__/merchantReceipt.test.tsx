@@ -30,6 +30,7 @@ import { startChargeMode } from '../src/wallet/merchantMode'
 import type { ChargeRecord, LockState } from '../src/wallet/merchant'
 import * as receiptOut from '../src/wallet/receiptOut'
 import * as settings from '../src/wallet/settings'
+import { pastSwapGuard } from './support/swapGuard'
 
 // The receipt at the counter of charge mode. It is offered only while the phone's own screens may open,
 // it speaks of the charge that was paid, and nothing it does or fails to do reaches Paid. Print goes to the
@@ -125,9 +126,11 @@ async function press(key: string): Promise<void> {
   if (!found) {
     throw new Error(`not found: ${key}`)
   }
-  await ReactTestRenderer.act(async () => {
-    found.props.onPress()
-  })
+  const now = () =>
+    ReactTestRenderer.act(async () => {
+      found.props.onPress()
+    })
+  await (key === 'merchant.newCharge' ? pastSwapGuard(now) : now())
   await settle()
 }
 
@@ -620,6 +623,18 @@ describe('the receipt', () => {
     await toReceipt()
     const ground = tree!.root.findAllByType(PaperReceipt)[0]!.findAll(node => node.props.x === 0 && node.props.y === 0)
     expect(ground[0]!.props.fill).toBe(palettes.light.qrSurface)
+  })
+
+  test('a second press on Back, over New charge by then, leaves Paid on screen', async () => {
+    await allow()
+    await mount()
+    await toPaid()
+    await toReceipt()
+    await pastSwapGuard(async () => {
+      await press('common.back')
+      await ReactTestRenderer.act(async () => button('merchant.newCharge')!.props.onPress())
+      expectPaid()
+    })
   })
 
   test('Back and Android’s back return to its Paid', async () => {
@@ -1485,10 +1500,12 @@ describe('the printer the owner chose', () => {
     await choose()
     await mount()
     await toPaid()
-    await printPaper(done => {
-      done(PNG)
-      button('merchant.newCharge')!.props.onPress()
-    })
+    await pastSwapGuard(() =>
+      printPaper(done => {
+        done(PNG)
+        button('merchant.newCharge')!.props.onPress()
+      }),
+    )
     expect(button('merchant.charge')).toBeDefined()
     expect(sentTo()).toEqual([COUNTER.url])
   })

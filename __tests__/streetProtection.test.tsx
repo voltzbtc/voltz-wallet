@@ -25,7 +25,7 @@ import {
 import { getBiometryKind, isBiometricUnlockEnabled } from '../src/wallet/biometrics'
 import { sparkGetFiatRates, sparkStreetSent } from '../src/wallet/spark'
 import { LOOSEN_WAIT_MS } from '../src/wallet/streetLimit'
-import { pastSaveGuard } from './support/saveGuard'
+import { pastSwapGuard } from './support/swapGuard'
 
 jest.mock('../src/wallet/streetGuard', () => {
   const actual = jest.requireActual('../src/wallet/streetGuard')
@@ -357,7 +357,7 @@ describe('editing the limit', () => {
     await ReactTestRenderer.act(async () => {
       root.root.findByType(Field).props.onChangeText(text)
     })
-    await pastSaveGuard(() => press(root, i18n.t('street.save')))
+    await pastSwapGuard(() => press(root, i18n.t('street.save')))
     return root
   }
 

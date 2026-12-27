@@ -91,10 +91,11 @@ type Props = {
 // and its content clears it. The grabber centres with the content.
 //
 // The scrim fills the window behind the panel, so what shows past its round corners, beside a panel
-// narrower than the window and under one being dragged is dimmed too. It closes the sheet wherever the
-// panel's own rectangle does not take the touch. What a screen reader or a keyboard finds is the strip
-// above the panel alone: iOS activates an element by touching its middle, which for the whole window can
-// fall on the panel. Android takes whichever of `accessible` and `focusable` arrives last, so both say no.
+// narrower than the window and under one being dragged is dimmed too. It closes the sheet wherever
+// neither the panel nor its fill under the keyboard takes the touch. What a screen reader or a keyboard
+// finds is the strip above the panel alone: iOS activates an element by touching its middle, which for the
+// whole window can fall on the panel. Android takes whichever of `accessible` and `focusable` arrives last,
+// so both say no.
 //
 // `style` wins over everything here except padding. `styles.sheet` writes `paddingHorizontal`, the
 // handle carries the top padding and the array writes `paddingBottom`, and Yoga resolves those over a
