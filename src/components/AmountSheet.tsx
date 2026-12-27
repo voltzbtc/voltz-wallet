@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { I18nManager, Keyboard, Platform, ScrollView, View, useWindowDimensions } from 'react-native'
+import { I18nManager, Keyboard, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { Text, useFontScale } from './Text'
+import { useFontScale } from './Text'
 import { useTranslation } from 'react-i18next'
-import { pressAmountKey, type KeypadKey } from '../wallet/amountEntry'
+import { entryText, pressAmountKey, stripZeros, type KeypadKey } from '../wallet/amountEntry'
 import { withUnit, formatSats, formatBtcTrim, groupDigits, parseConvertAmount } from '../wallet/amount'
 import { formatSmallFiat } from '../wallet/assets'
 import { formatBaseUnitsExact, roundBaseUnits, toBaseUnitsExact } from '../wallet/sparkConvert'
@@ -20,6 +20,7 @@ import {
 } from '../wallet/fiat'
 import { TabIcon } from './TabIcon'
 import { AMOUNT_KEYPAD, AmountKeypad } from './AmountKeypad'
+import { EntryFigure } from './EntryFigure'
 import { GradientButton } from './GradientButton'
 import { SegmentedControl } from './SegmentedControl'
 import { font, space, textScale, touch } from '../theme'
@@ -32,7 +33,7 @@ import { Row } from './Row'
 import { Touch } from './Touch'
 import { useAnnounced } from '../hooks/useAnnounced'
 import { useSideBySide } from '../hooks/useSideBySide'
-import { makeStyles, useColors } from '../hooks/useTheme'
+import { useColors } from '../hooks/useTheme'
 
 export type Denom = 'sats' | 'btc' | 'fiat'
 
@@ -172,7 +173,6 @@ function useOverflowFlash(up: boolean) {
 // An error in Confirm's place. It fills the place and scrolls inside it, so however long it runs the
 // place keeps its height.
 function ErrorOverConfirm({ text, up }: { text: string; up: boolean }): React.JSX.Element {
-  const styles = useStyles()
   const { scroll, measured } = useOverflowFlash(up)
   return (
     <ScrollView
@@ -189,22 +189,6 @@ function ErrorOverConfirm({ text, up }: { text: string; up: boolean }): React.JS
       </Txt>
     </ScrollView>
   )
-}
-
-// The entry keeps a dot as it is typed, and reads in the app language's separators, except sats, which
-// keep their own grouping in every language.
-function formatEntry(entry: string, sats: boolean): string {
-  if (entry.length === 0) {
-    return '0'
-  }
-  if (sats) {
-    return formatSats(Number(entry))
-  }
-  return localizeAmount(entry.startsWith('.') ? `0${entry}` : entry)
-}
-
-function stripZeros(value: string): string {
-  return value.includes('.') ? value.replace(/0+$/, '').replace(/\.$/, '') : value
 }
 
 function cutToEightPlaces(value: number): string {
@@ -234,7 +218,6 @@ function parseBtc(raw: string): number | null {
 // scroll. While the OS keyboard is up for the note the keypad steps aside, since the keyboard covers
 // its place and the note would otherwise have no room above it.
 export function AmountSheet(props: Props): React.JSX.Element {
-  const styles = useStyles()
   const colors = useColors()
   const {
     visible,
@@ -596,33 +579,22 @@ export function AmountSheet(props: Props): React.JSX.Element {
     </View>
   )
 
-  // The entry and its unit are one paragraph, as in Amount, so they shrink together and never part. A
-  // unit drawn beside the figure keeps its width and takes the figure's room. At large text the box
-  // keeps the line's height when a long entry shrinks, or what is under it would move with each digit.
+  // At large text the box keeps the line's height when a long entry shrinks, or what is under it would
+  // move with each digit.
   const figure = (
-    <View
+    <EntryFigure
+      figure={entryText(entry, satsEntry)}
+      money={money}
+      unit={effUnit}
+      empty={entry.length === 0}
+      maxFontSizeMultiplier={large ? textScale.aboveKeypadMax : undefined}
       style={[
         styles.display,
         large && styles.displayLarge,
         large && { height: shares.figure },
         pinned && !titlePinned && styles.displayFirst,
-      ]}>
-      <Figure
-        role="display"
-        tone={entry.length === 0 ? 'muted' : 'default'}
-        maxFontSizeMultiplier={large ? textScale.aboveKeypadMax : undefined}>
-        {money?.before ? <Text style={styles.unit}>{money.before}</Text> : null}
-        {formatEntry(entry, satsEntry)}
-        {money ? (
-          money.after ? <Text style={styles.unit}>{money.after}</Text> : null
-        ) : (
-          <Text style={styles.unit}>
-            {'\u00A0'}
-            {effUnit}
-          </Text>
-        )}
-      </Figure>
-    </View>
+      ]}
+    />
   )
 
   const confirmButton = (
@@ -773,7 +745,7 @@ export function AmountSheet(props: Props): React.JSX.Element {
   )
 }
 
-const useStyles = makeStyles(colors => ({
+const styles = StyleSheet.create({
   scroll: {
     flexShrink: SCROLL_SHRINK,
   },
@@ -795,8 +767,6 @@ const useStyles = makeStyles(colors => ({
     marginTop: space.lg,
   },
   display: {
-    flexDirection: 'row',
-    justifyContent: 'center',
     marginTop: space.lg,
   },
   displayLarge: {
@@ -804,12 +774,6 @@ const useStyles = makeStyles(colors => ({
   },
   displayFirst: {
     marginTop: 0,
-  },
-  // A run inside the entry's paragraph, on its baseline, so it takes no margin of its own.
-  unit: {
-    ...font.family.semibold,
-    color: colors.textSecondary,
-    fontSize: font.size.lg,
   },
   // A readout, not a CTA, so muted: orange is reserved for actions.
   conversion: {
@@ -851,4 +815,4 @@ const useStyles = makeStyles(colors => ({
   comment: {
     marginTop: space.sm,
   },
-}))
+})

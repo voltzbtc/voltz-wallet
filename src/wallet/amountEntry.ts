@@ -1,3 +1,6 @@
+import { formatSats } from './amount'
+import { localizeAmount } from './fiat'
+
 /**
  * An amount as it is typed on the app's amount keypad, one key at a time. It knows neither the unit nor
  * a limit: each caller says how many digits its unit takes, and refuses a figure by its own rules.
@@ -37,4 +40,23 @@ export function pressAmountKey(entry: string, key: KeypadKey, { places, wholeDig
     return key
   }
   return entry.length < wholeDigits ? entry + key : entry
+}
+
+/**
+ * The entry as it reads, in the app language's separators, except sats, which keep their own grouping in
+ * every language. Nothing typed reads 0.
+ */
+export function entryText(entry: string, sats: boolean): string {
+  if (entry.length === 0) {
+    return '0'
+  }
+  if (sats) {
+    return formatSats(Number(entry))
+  }
+  return localizeAmount(entry.startsWith('.') ? `0${entry}` : entry)
+}
+
+/** A figure with the places it does not need taken off, as an entry a conversion wrote is left. */
+export function stripZeros(value: string): string {
+  return value.includes('.') ? value.replace(/0+$/, '').replace(/\.$/, '') : value
 }

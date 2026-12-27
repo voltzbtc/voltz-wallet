@@ -271,7 +271,9 @@ and 2 times on Android, and every screen is checked at both.
   width is laid out at its full width past the row's edge and cut, with nothing left to shrink. Every
   box between a figure and its row gives way too, or is capped at a share of the row, which
   `FigureRow` does for every row that pairs a label with a figure (below). `Amount` draws the value
-  and its unit as one paragraph so the two shrink together and never part. The floor is the platform's 4pt; the
+  and its unit as one paragraph so the two shrink together and never part. The amount typed on the
+  keypad is `EntryFigure`, the same paragraph at 40 with its currency or its unit muted at 18, and
+  muted whole while nothing is typed. The floor is the platform's 4pt; the
   New Architecture parses `minimumFontScale` but its text layout on both platforms reads only an
   absolute minimum, so the prop does nothing. On iOS the fit compares the text with its frame in height too and a fixed line height never shrinks, so a frame a rounding error short would fall to that floor; `Figure` keeps the line half a point under the box it holds. `rules.figureOutsidePrimitive` in the design ratchet
   counts a formatter's output written into any other text and holds it at zero; an amount inside a

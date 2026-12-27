@@ -1,4 +1,5 @@
-import { pressAmountKey, type EntryRules, type KeypadKey } from '../src/wallet/amountEntry'
+import { entryText, pressAmountKey, stripZeros, type EntryRules, type KeypadKey } from '../src/wallet/amountEntry'
+import { setNumberLanguage } from '../src/wallet/fiat'
 
 const DIGITS: KeypadKey[] = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9']
 const FREE: EntryRules = { places: Infinity }
@@ -83,4 +84,31 @@ test('no order of keys makes an entry that does not read as a number', () => {
     entry = pressAmountKey(entry, keys[Math.floor((seed / 2147483648) * keys.length)]!, { places: 8, wholeDigits: 9 })
     expect(entry).toMatch(/^$|^(?:0|[1-9]\d{0,8})(?:\.\d{0,8})?$/)
   }
+})
+
+describe('the entry as it reads', () => {
+  afterEach(() => setNumberLanguage('en'))
+
+  test('takes the separators of the language, with the mark as it is typed', () => {
+    setNumberLanguage('pt-BR')
+    expect(entryText('1234567.8', false)).toBe('1.234.567,8')
+    expect(entryText('21.', false)).toBe('21,')
+    expect(entryText('0.000042', false)).toBe('0,000042')
+  })
+
+  test('groups sats their own way in every language', () => {
+    setNumberLanguage('pt-BR')
+    expect(entryText('7852', true)).toBe('7\u00a0852')
+  })
+
+  test('reads 0 with nothing typed', () => {
+    expect(entryText('', false)).toBe('0')
+    expect(entryText('', true)).toBe('0')
+  })
+})
+
+test('a converted figure keeps no place it does not need, and a whole one keeps its zeros', () => {
+  expect(stripZeros('21.00')).toBe('21')
+  expect(stripZeros('21.50')).toBe('21.5')
+  expect(stripZeros('2100')).toBe('2100')
 })
