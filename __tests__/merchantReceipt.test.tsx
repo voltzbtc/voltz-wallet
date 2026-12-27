@@ -30,7 +30,7 @@ import { startChargeMode } from '../src/wallet/merchantMode'
 import type { ChargeRecord, LockState } from '../src/wallet/merchant'
 import * as receiptOut from '../src/wallet/receiptOut'
 import * as settings from '../src/wallet/settings'
-import { steadyLater } from './support/steadyLater'
+import { pastSwapGuard } from './support/swapGuard'
 
 // The receipt at the counter of charge mode. It is offered only while the phone's own screens may open,
 // it speaks of the charge that was paid, and nothing it does or fails to do reaches Paid. Print goes to the
@@ -130,7 +130,7 @@ async function press(key: string): Promise<void> {
     ReactTestRenderer.act(async () => {
       found.props.onPress()
     })
-  await (key === 'merchant.newCharge' ? steadyLater(now) : now())
+  await (key === 'merchant.newCharge' ? pastSwapGuard(now) : now())
   await settle()
 }
 
@@ -630,7 +630,7 @@ describe('the receipt', () => {
     await mount()
     await toPaid()
     await toReceipt()
-    await steadyLater(async () => {
+    await pastSwapGuard(async () => {
       await press('common.back')
       await ReactTestRenderer.act(async () => button('merchant.newCharge')!.props.onPress())
       expectPaid()
@@ -1500,7 +1500,7 @@ describe('the printer the owner chose', () => {
     await choose()
     await mount()
     await toPaid()
-    await steadyLater(() =>
+    await pastSwapGuard(() =>
       printPaper(done => {
         done(PNG)
         button('merchant.newCharge')!.props.onPress()

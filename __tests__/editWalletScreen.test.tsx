@@ -24,7 +24,7 @@ import { getBreezLnurlDomain } from '../src/config'
 import { Toggle } from '../src/components/Toggle'
 import { ConfirmBody } from '../src/components/ConfirmSheet'
 import { SaveFooter } from '../src/components/SaveFooter'
-import { pastSaveGuard } from './support/saveGuard'
+import { pastSwapGuard } from './support/swapGuard'
 import { restoreWindow, setWindow } from './support/window'
 
 const mockNavigate = jest.fn()
@@ -128,7 +128,7 @@ async function press(label: string): Promise<void> {
     throw new Error(`no control labelled ${label}`)
   }
   // Save ignores a press as it appears, and a person sees it before pressing.
-  await pastSaveGuard(() =>
+  await pastSwapGuard(() =>
     ReactTestRenderer.act(async () => {
       target.props.onPress()
     }),

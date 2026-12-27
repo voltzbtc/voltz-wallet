@@ -18,7 +18,7 @@ import { CHARGE_EXPIRY_SECS, newCharge, type ChargeRecord } from '../src/wallet/
 import { noteCharge, setAsideCharge, startChargeMode } from '../src/wallet/merchantMode'
 import { connectSpark, sparkCreateCharge } from '../src/wallet/spark'
 import { answerQuestion, question } from './support/question'
-import { steadyLater } from './support/steadyLater'
+import { pastSwapGuard } from './support/swapGuard'
 
 // A Lightning card tapped on the real charge screen. The card reader, the first answer of a card's server and
 // the request that carries the invoice are held by the test, so each can land after the code it was for has
@@ -145,7 +145,7 @@ async function press(label: string): Promise<void> {
     throw new Error(`not found: ${label}`)
   }
   const now = () => act(() => node.props.onPress())
-  await (label === t('merchant.newCharge') ? steadyLater(now) : now())
+  await (label === t('merchant.newCharge') ? pastSwapGuard(now) : now())
 }
 async function answer(label: string): Promise<void> {
   await act(() => answerQuestion(tree!, label))

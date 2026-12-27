@@ -1,11 +1,13 @@
 import React, { useState } from 'react'
 import ReactTestRenderer from 'react-test-renderer'
 import { TextInput, View } from 'react-native'
-import { SAVE_APPEAR_GUARD_MS, SaveFooter } from '../src/components/SaveFooter'
+import { SaveFooter } from '../src/components/SaveFooter'
 import { Screen } from '../src/components/Screen'
 import { GradientButton } from '../src/components/GradientButton'
 import { ErrorBox } from '../src/components/ErrorBox'
+import { SWAP_GUARD_MS } from '../src/hooks/useSwapGuard'
 import { space } from '../src/theme'
+import { touchReaches } from './support/swapGuard'
 
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 34, left: 0, right: 0 }),
@@ -69,7 +71,7 @@ test('ignores a press for its first half second, then saves once a press comes a
   const onSave = jest.fn()
   const tree = await render(onSave)
   await type(tree, 'Anna')
-  clock += SAVE_APPEAR_GUARD_MS - 1
+  clock += SWAP_GUARD_MS - 1
   await pressSave(tree)
   expect(onSave).not.toHaveBeenCalled()
   clock += 1
@@ -77,11 +79,21 @@ test('ignores a press for its first half second, then saves once a press comes a
   expect(onSave).toHaveBeenCalledTimes(1)
 })
 
+// A press fires as the finger lifts, so a finger that came down too soon must not reach Save at all.
+test('a touch that starts in its first half second never reaches it', async () => {
+  const tree = await render(jest.fn())
+  await type(tree, 'Anna')
+  clock += SWAP_GUARD_MS - 1
+  expect(touchReaches(saveButton(tree)!)).toBe(false)
+  clock += 1
+  expect(touchReaches(saveButton(tree)!)).toBe(true)
+})
+
 test('arms the guard again each time it appears', async () => {
   const onSave = jest.fn()
   const tree = await render(onSave)
   await type(tree, 'Anna')
-  clock += SAVE_APPEAR_GUARD_MS
+  clock += SWAP_GUARD_MS
   await type(tree, 'Ana')
   await type(tree, 'Annie')
   await pressSave(tree)

@@ -853,7 +853,8 @@ so a sheet that has to ask does it in its own panel with `ConfirmBody`, as Voltz
 contact and the wallet picker do. Such a question stands where the button that raised it was, with
 nothing sliding in, so it ignores its confirm for 500 ms from when it appears, as any question does
 after it changes. The second tap of a double tap never answers it, and its way out is never held. A
-question closes before it acts, so a refusal that comes back afterwards lands in an `ErrorBox`, never
+button that comes up where another stood waits the same way, through `useSwapGuard`, which goes by when the
+touch starts, since a press fires as the finger lifts. Save and the charge screen's steps do. A question closes before it acts, so a refusal that comes back afterwards lands in an `ErrorBox`, never
 in another sheet. A sheet's choice that opens a system picker or the camera waits for `Sheet`'s
 `onDismiss`, since iOS refuses the present while the sheet is still leaving, as Edit wallet's photo
 sheet does.

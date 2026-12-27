@@ -17,7 +17,7 @@ import { GradientButton } from '../src/components/GradientButton'
 import { AmountKeypad } from '../src/components/AmountKeypad'
 import { PadKey } from '../src/components/PadKey'
 import { Skeleton } from '../src/components/Skeleton'
-import { steadyLater } from './support/steadyLater'
+import { pastSwapGuard, touchReaches } from './support/swapGuard'
 
 // The phone is held by nothing here, so what keeps a receipt button off is the screen alone.
 jest.mock('../specs/NativeVoltzReceipt')
@@ -144,6 +144,8 @@ function allText(t: Tree): string[] {
 
 const text = (): string[] => allText(tree!)
 const has = (line: string): boolean => text().includes(line)
+const labelled = (key: string): ReactTestRenderer.ReactTestInstance =>
+  tree!.root.findAllByType(GradientButton).find(node => node.props.label === t(key))!
 const qr = (): string[] => tree!.root.findAll(node => (node.type as unknown) === 'QRCode').map(node => node.props.value)
 
 async function settle(): Promise<void> {
@@ -183,7 +185,7 @@ async function press(label: string): Promise<void> {
     ReactTestRenderer.act(async () => {
       node.props.onPress()
     })
-  await (label === t('merchant.newCharge') ? steadyLater(now) : now())
+  await (label === t('merchant.newCharge') ? pastSwapGuard(now) : now())
   await settle()
 }
 
@@ -648,15 +650,41 @@ describe('Paid (I3)', () => {
     await mount()
     await chargeTwentyOne()
     await hear(completed('lnbc78520n1shown'))
-    const pressNow = () =>
-      ReactTestRenderer.act(async () =>
-        tree!.root.findAllByType(GradientButton).find(n => n.props.label === t('merchant.newCharge'))!.props.onPress(),
-      )
+    const pressNow = () => ReactTestRenderer.act(async () => labelled('merchant.newCharge').props.onPress())
     await pressNow()
     expect(has(t('merchant.paid'))).toBe(true)
-    await steadyLater(pressNow)
+    await pastSwapGuard(pressNow)
     expect(has(t('merchant.paid'))).toBe(false)
     expect(has('R$ 0')).toBe(true)
+  })
+
+  // A press fires as the finger lifts, so timing the press alone lets a slow one through.
+  test('a touch meant for one step never reaches the button the next one put there', async () => {
+    await mount()
+    await pastSwapGuard(() => expect(touchReaches(labelled('merchant.charge'))).toBe(true))
+    await chargeTwentyOne()
+    expect(touchReaches(labelled('common.cancel'))).toBe(false)
+    await pastSwapGuard(() => expect(touchReaches(labelled('common.cancel'))).toBe(true))
+    // A second tap on Cancel would make another code for the same amount.
+    await press(t('common.cancel'))
+    expect(touchReaches(labelled('merchant.charge'))).toBe(false)
+    mockSdk.invoices = ['lnbc78520n1again']
+    await press(t('merchant.charge'))
+    await hear(completed('lnbc78520n1again'))
+    expect(touchReaches(labelled('merchant.newCharge'))).toBe(false)
+    await pastSwapGuard(() => expect(touchReaches(labelled('merchant.newCharge'))).toBe(true))
+  })
+
+  test('a Cancel that runs after the payment is heard and before Paid is drawn leaves Paid', async () => {
+    await mount()
+    await chargeTwentyOne()
+    const cancel = labelled('common.cancel').props.onPress
+    await ReactTestRenderer.act(async () => {
+      mockSdk.onRecord!(completed('lnbc78520n1shown'))
+      cancel()
+    })
+    await settle()
+    expect(has(t('merchant.paid'))).toBe(true)
   })
 })
 
