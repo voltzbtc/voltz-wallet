@@ -23,8 +23,8 @@ let unread = null
 
 /** The nodes on screen with words, or null when the tree could not be read, with the reason kept. */
 function tree() {
-  // The dump goes to a file, since a command under `exec-out` has no terminal to hold /dev/tty. The old
-  // file is removed first, or a dump that fails would be read as the screen before.
+  // The dump goes to a file, which keeps what uiautomator says apart from the tree. The old file is removed
+  // first, or a dump that fails would be read as the screen before.
   const said = shell(`rm -f ${DUMP}; uiautomator dump ${DUMP} 2>&1`)
   const nodes = nodesIn(adb('exec-out', 'cat', DUMP))
   unread = nodes ? null : said.trim().slice(0, 300) || 'uiautomator said nothing'
@@ -153,7 +153,9 @@ async function walk(config) {
     report.metrics = metricsIn(tree()?.flatMap(node => node.texts).find(t => t.includes('WALK-METRICS')))
   }
   if (!report.metrics) {
-    report.notes.push(`the metrics page never came up${unread ? `, the screen could not be read: ${unread}` : ''}`)
+    const nodes = tree()
+    const worded = nodes?.filter(node => node.texts.some(t => t.trim())).length
+    report.notes.push(`the metrics page was never read: ${nodes ? `${nodes.length} nodes on screen, ${worded} with words` : unread}`)
   }
   try {
     photograph(join(dir, 'metrics.png'))
