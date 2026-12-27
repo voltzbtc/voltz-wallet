@@ -116,8 +116,7 @@ export function GradientButton({
       accessibilityLabel={accessibilityLabel ?? label}
       {...(concealed ? concealedProps : null)}
       style={({ pressed }) => [
-        styles.body,
-        fills && styles.fills,
+        fills ? [styles.body, styles.fills] : styles.body,
         isSecondary && styles.secondary,
         isDanger && styles.danger,
         // The shrink is movement and goes with reduced motion; the dim stays as the press feedback.

@@ -18,11 +18,12 @@ const STEP = [
   // Charge mode.
   'MerchantIntroScreen',
   'MerchantScreen',
-  // Forms, a contact, a wallet and the photo of either, a domain, the street limit, a passphrase, an import.
+  // Forms, a contact, a wallet, a domain, the street limit, a passphrase, an import. The photo of either takes
+  // the step by its own padding, since it takes the whole window with its actions beside it
+  // (adjustWalletPhoto.test.tsx).
   'ContactEditScreen',
   'AddWalletScreen',
   'EditWalletScreen',
-  'AdjustWalletPhotoScreen',
   'UseMyDomainScreen',
   'AuthorizeWalletScreen',
   'DomainAccessRequestScreen',
@@ -41,9 +42,9 @@ const STEP = [
 // screens is on the step.
 const MIXED: Record<string, number> = { StreetProtectionScreen: 1 }
 
-// The screens of a body that does not scroll. Four host a list of their own, one draws nothing, and the rest
-// hold a fixed drawing or two or three rows. Any other body can pass a short window or a large text size,
-// and what passes it is then out of reach.
+// The screens of a body that does not scroll. Four host a list of their own, one draws nothing, and the
+// other two fit their drawing to the window. Any other body can pass a short window or a large text size, and
+// what passes it is then out of reach.
 const STILL: Record<string, number> = {
   ContactsScreen: 1,
   CurrencyScreen: 1,
@@ -52,8 +53,6 @@ const STILL: Record<string, number> = {
   SendSpark: 1,
   AdjustWalletPhotoScreen: 1,
   MerchantScreen: 1,
-  AppearanceScreen: 1,
-  LegalScreen: 1,
 }
 
 // Each `<Screen` with its props, up to the `>` that closes the tag and not one inside a prop.
