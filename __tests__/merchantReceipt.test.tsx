@@ -30,6 +30,7 @@ import { startChargeMode } from '../src/wallet/merchantMode'
 import type { ChargeRecord, LockState } from '../src/wallet/merchant'
 import * as receiptOut from '../src/wallet/receiptOut'
 import * as settings from '../src/wallet/settings'
+import { entryFigures } from './support/entryFigure'
 
 // The receipt at the counter of charge mode. It is offered only while the phone's own screens may open,
 // it speaks of the charge that was paid, and nothing it does or fails to do reaches Paid. Print goes to the
@@ -277,7 +278,7 @@ async function pressExit(): Promise<void> {
 
 const expectPaid = (): void => {
   expect(has(t('merchant.paid'))).toBe(true)
-  expect(has(FIGURE())).toBe(true)
+  expect(entryFigures(tree!.root)).toEqual([FIGURE()])
   expect(button('merchant.newCharge')!.props.disabled).toBeFalsy()
 }
 
@@ -535,7 +536,7 @@ describe('the receipt', () => {
     await settings.saveReceiptPrefs(WALLET, { phoneScreens: true, shopName: 'Padaria 21' })
     await mount()
     await toPaid({ amountSat: 7860 })
-    expect(has(FIGURE())).toBe(true)
+    expect(entryFigures(tree!.root)).toEqual([FIGURE()])
     await toReceipt()
     expect(view().amount).toBe(FIGURE())
     expect(view().shop).toBe('Padaria 21')

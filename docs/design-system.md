@@ -369,11 +369,11 @@ and 2 times on Android, and every screen is checked at both.
   `FooterAnswer` grows with what it holds up to a third of the window and scrolls inside past it.
   Where the summary's rows stack it takes that height alone, so the answer stands before it there
   (the batch list). What a person presses, such as Import's word suggestions, is an action and stays
-  outside. A footer under a keypad is an exception, below `useSideBySide`'s width: an answer there
-  would take its height out of the keys, so the charge screen puts a failure in the scrolling area
-  above them, scrolls to it and says it to a screen reader. What became of a card on the charge screen
-  is another. It takes the place of the line that waits for the payment, under the code the customer is
-  looking at, and `useRevealAnswer` scrolls it above the footer through `Screen`'s `scroller`.
+  outside. A footer under a keypad is an exception: an answer there would take its height out of the
+  keys, so the charge screen says a failure in the line under the figure, where the conversion
+  stands, and its footer holds Charge alone. What became of a card on the charge screen is another. It
+  takes the place of the line that waits for the payment, under the code the customer is looking at,
+  and `useRevealAnswer` scrolls it above the footer through `Screen`'s `scroller`.
   `footerAnswerSource.test.ts` reads every `footer=` and fails on anything but an action left
   outside it, and on a second one drawn at the same time. An answer drawn in the body is held by the
   screen's own test, since a source scan cannot tell it from a state of the screen.
@@ -935,9 +935,13 @@ with what is being paid. It has three keys to a row across the width it is given
 44pt floor, and `atFloor` starts them there. It takes no style, so no screen gives it a width or a look of its
 own. Disabled, it takes no touch and dims to `alpha.inert`.
 
-On the charge screen, below `useSideBySide`'s width, the area above the keys takes its height from the window
-and the text size and never from what it holds, so a longer amount, a late rate or a failure notice moves no
-key.
+On the charge screen the unit switch, the keys and the button stand together at the bottom, the switch 16 over
+the keys as in the sheet, and the figure is centred in the height they leave. No key moves while an amount is
+typed, whatever the screen has to say. The line under the figure keeps its height when it is empty, and says
+one sentence on one line, which shrinks as a figure does. The sentences written for it fit 312 at the default
+size, the content width of a 360 window, in every language, so they are read at their own size. Below
+`useSideBySide`'s width the keys are at their floor and a sentence wraps. The figure, its line and the switch
+then scroll over the keys where they do not fit together, the figure first, so it is whole on every window.
 
 On the PIN screen the error line and the rows under the keypad are held whether they show or not, and over
 the keys an error longer than its two lines scrolls inside them, so a reject never moves a key from under

@@ -6,6 +6,7 @@ import RNFS from 'react-native-fs'
 import { connect } from '@breeztech/breez-sdk-spark-react-native'
 import i18n from '../src/i18n'
 import { GradientButton } from '../src/components/GradientButton'
+import { EntryFigure } from '../src/components/EntryFigure'
 import { Notice } from '../src/components/Notice'
 import { SuccessMark } from '../src/components/SuccessMark'
 import { FontScaleProvider } from '../src/components/Text'
@@ -18,6 +19,7 @@ import { CHARGE_EXPIRY_SECS, newCharge, type ChargeRecord } from '../src/wallet/
 import { noteCharge, setAsideCharge, startChargeMode } from '../src/wallet/merchantMode'
 import { connectSpark, sparkCreateCharge } from '../src/wallet/spark'
 import { answerQuestion, question } from './support/question'
+import { entryFigures } from './support/entryFigure'
 
 // A Lightning card tapped on the real charge screen. The card reader, the first answer of a card's server and
 // the request that carries the invoice are held by the test, so each can land after the code it was for has
@@ -808,11 +810,11 @@ describe('how the line is drawn', () => {
     await mount(FontScaleProvider)
     await charge(ONE)
     expect(flat(place()).minHeight).toBe(space.lg * 2 + font.leading.sm * 2 * 3)
-    const figure = formatFiat(21, 'BRL')
+    expect(entryFigures(tree!.root)).toEqual([formatFiat(21, 'BRL')])
     const order = words()
     const countdown = order.find(word => word.startsWith(t('merchant.expiresIn', { time: '' }).trim()))!
     const drawn = [
-      figure,
+      '21,00',
       t('merchant.waiting'),
       t('merchant.cardHint'),
       countdown,
@@ -820,8 +822,7 @@ describe('how the line is drawn', () => {
     ].map(line => order.indexOf(line))
     expect(drawn).not.toContain(-1)
     expect(drawn).toEqual([...drawn].sort((a, b) => a - b))
-    const text = tree!.root.findAllByType(Text).find(node => node.props.children === figure)!
-    expect(text.props.maxFontSizeMultiplier).toBe(textScale.aboveKeypadMax)
+    expect(tree!.root.findByType(EntryFigure).props.maxFontSizeMultiplier).toBe(textScale.aboveKeypadMax)
   })
 
   test('offline is said above the line, which stays last', async () => {

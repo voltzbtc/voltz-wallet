@@ -1709,7 +1709,7 @@
     "title": "收款模式",
     "exit": "退出",
     "charge": "收款",
-    "noRate": "目前没有 {{currency}} 价格，因此按 sats 收款。",
+    "noRate": "目前没有 {{currency}} 价格。",
     "createFailed": "未能创建收款。请重试。",
     "waiting": "等待付款",
     "expiresIn": "{{time}} 后过期",

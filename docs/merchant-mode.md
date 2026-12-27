@@ -30,24 +30,39 @@ start and never writes them. A build with no native side for the receipt draws n
 
 ## What a charge is
 
-- The keypad types in the display currency, or in sats when no rate for that currency is known. The
-  decimal mark follows the language, and a currency takes no more places than it has.
-- A rate that did not answer is asked again every 30 seconds, so a start on a slow connection does not
-  keep the counter in sats. A connection that did not open is tried again on the same tick, on a return
-  to the foreground and before a charge, one attempt at a time. Digits count only in the unit they were
-  typed in, since digits typed in sats are another amount in the currency, so a change of unit shows and
-  charges nothing typed before it, from the frame that draws the new unit.
-- Charge reads the rate again and makes a BOLT11 invoice for exactly `fiatToSats(typed, rate)` sats, or
-  the typed sats, with no margin. An amount that comes to zero sats cannot be charged.
-- A charge asks for at most 999 999 999 sats, the largest amount the keypad types in sats
-  (`MAX_CHARGE_SATS`), because neither the SDK nor its server refuses an invoice above any amount the
-  keypad can reach. At a known rate the keypad refuses the digit that would pass it. An amount typed
-  before the rate, or moved past the limit by the rate read at the press, keeps its digits and its real
-  conversion, makes no invoice and leaves Charge off until a digit goes.
-- A charge that could not be made says so and keeps the digits. The line stands in the footer over the
-  button, and where the text is too large for a label and its figure side by side (`useSideBySide`), in
-  the scrolling area under the figures, scrolled to its top, so the keys stay where they are. The next
-  key takes it away and brings the amount back into view.
+- An amount is typed in the display currency, in sats or in bitcoin, picked on the switch over the keys, the
+  one the amount sheet has. The screen opens in the currency. The decimal mark follows the language, and a
+  unit takes no more places than it has.
+- A pick converts what is typed through sats, as the amount sheet does, and stays for the next charge until
+  the mode ends. Nothing is kept of it on disk, so a start and a restart both pick nothing.
+- With no price for the currency the switch has sats and bitcoin only and the line under the figure says the
+  price is missing. Sats and bitcoin still convert between them, and a pick from or to a currency with no
+  price has nothing to convert by, so it clears the digits.
+- A rate that did not answer is asked again every 30 seconds. A connection that did not open is tried again
+  on the same tick, on a return to the foreground and before a charge, one attempt at a time. The rate that
+  lands late turns the screen to the currency only when nothing is typed and no unit was picked. Otherwise
+  the currency joins the switch and nothing else moves.
+- Digits count only in the unit they are in, since the same digits are another amount in the next one. The
+  digits, their unit and the unit picked are one object with one setter, and each change to it is a function
+  of `src/wallet/merchant.ts`: a key (`typeKey`), a pick (`pickUnit`), an amount that comes back uncharged
+  (`putBack`) and the next sale (`nextSale`). The unit on screen is worked out in the render
+  (`unitOnScreen`), so no frame draws or charges digits of another unit.
+- Charge makes a BOLT11 invoice for exactly the typed sats, the typed bitcoin times 1e8, or
+  `fiatToSats(typed, rate)` at a rate read again at the press, with no margin. When that rate is not there
+  nothing is charged and the screen turns to sats with nothing typed.
+- A charge asks for at most 999 999 999 sats in any unit (`MAX_CHARGE_SATS`), because neither the SDK nor its
+  server refuses an invoice above any amount the keypad can reach. The keypad refuses the digit that would
+  pass it. An amount that a pick, or a rate that came after the digits, puts over it stays on screen with
+  Charge off, and the line under it gives the limit in the unit on screen. An amount under one sat is told
+  the same way.
+- The line under the figure is the one place that speaks of the amount: its conversion, the price that is
+  missing, the limit and a charge that could not be made, the last two in the colour of danger and said to a
+  screen reader. Its height is held when it is empty, and the keys never move for it
+  ([design-system.md](design-system.md)).
+- While the code is made the screen is already the code's, with the card to come where the code will stand,
+  so the figure moves once. A charge typed in bitcoin reads in sats from there on, since that is all a
+  charge keeps. One that could not be made goes back to the amount with its digits and its unit. At the
+  largest text sizes the line that says so is scrolled to its top, and the next key brings the amount back.
 - The invoice expires in 600 seconds and carries the description `Voltz`, the same for every shop.
 - The charges are kept in `merchant.json`, at most ten, each watched until an hour past its expiry, so
   a payment that left before the expiry is still recognised.
