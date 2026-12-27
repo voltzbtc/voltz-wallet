@@ -906,6 +906,7 @@ room takes a line from the field or a button that would otherwise fit. Content p
 inside the sheet (see Large text). **The scrim fills the window
 behind the panel**, so what shows past its round corners, at its sides or under a panel being dragged is
 dimmed. A tap above the panel or at its sides closes it, and a screen reader finds only the strip above.
+In a sheet with a field the panel's colour goes on under the keyboard, whose top corners are round on iOS.
 **It stops at 600 wide**, centred over the bottom edge, with what it holds 500 wide. In a
 narrower window with a side inset its fill runs under the inset and only its content clears it. On
 Android, back with the keyboard
