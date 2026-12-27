@@ -168,6 +168,7 @@ export function HistoryScreen({ assetId }: { assetId?: string }): React.JSX.Elem
   const prefs = useMemo(() => deviceDateTimePrefs(), [])
   const [state, setState] = useState<State>({ status: 'loading' })
   const [held, select, follow, standing] = useSelectedItem(state.status === 'ready' ? state.items : null)
+  const [touches, setTouches] = useState(0)
   // The choice as it is drawn, which ends in the render that brings the lock, or that takes its row out of
   // the list beside it, where a last copy could go on saying Pending with no row to correct it. A sheet
   // keeps that copy, since it is read and closed.
@@ -625,7 +626,10 @@ export function HistoryScreen({ assetId }: { assetId?: string }): React.JSX.Elem
         {/* The fills stay, so a card's corners never leave with its row and the mark never blinks. */}
         <Reenter beat={feedback.beat} order={index}>
           <Touch
-            onPress={() => select(item)}
+            onPress={() => {
+              select(item)
+              setTouches(n => n + 1)
+            }}
             feedback="row"
             state={split ? { selected: chosen } : undefined}
             style={[styles.row, !row.lastInGroup && styles.rowDivided]}>
@@ -725,6 +729,7 @@ export function HistoryScreen({ assetId }: { assetId?: string }): React.JSX.Elem
             pane={split?.detail}
             paneBottom={bottom.paddingBottom}
             listed={standing !== 'elsewhere'}
+            touches={touches}
             onNoteSaved={(id, note) =>
               setState(prev => (prev.status === 'ready' ? { ...prev, items: withSavedNote(prev.items, id, note) } : prev))
             }

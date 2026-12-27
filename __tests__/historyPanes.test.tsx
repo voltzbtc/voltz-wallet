@@ -327,6 +327,26 @@ describe('what the detail says', () => {
     expect(textsOf(destination())).not.toContain('Copied')
     expect(String(destination().props.label)).toContain('ationofb')
   })
+
+  // There is no closing and opening it again beside the list, which is what reads it again in the sheet.
+  test('a note that could not be read is read again by a touch on its row, and only then', async () => {
+    await setNote('w_a', 'a', 'Rent')
+    jest.mocked(sparkNotesWalletId).mockRejectedValueOnce(new Error('no wallet'))
+    const tree = await render()
+    await touch(tree, 'a')
+    const said = () => textsOf(pane(tree)!)
+    expect(said()).toContain('Could not be read')
+
+    await act(() => firePayment())
+    expect(said()).toContain('Could not be read')
+    expect(sparkNotesWalletId).toHaveBeenCalledTimes(1)
+
+    await touch(tree, 'a')
+    expect(said()).toContain('Rent')
+    await touch(tree, 'a')
+    expect(sparkNotesWalletId).toHaveBeenCalledTimes(2)
+    expect(choice(tree)).toEqual(beside('a'))
+  })
 })
 
 describe('the list moving under the choice', () => {

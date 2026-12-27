@@ -41,6 +41,9 @@ type Props = {
   // Whether the list holds the payment. One it does not hold is never drawn beside it, where it would
   // read as a row that is not there, so it opens in the sheet in every window.
   listed?: boolean
+  // Moves with every touch on a row. A touch on the payment already shown reads again a note that could not
+  // be read, which closing the sheet and opening it does everywhere else.
+  touches?: number
 }
 
 // How long Share receipt waits for the payment's own read before saying it could not check it.
@@ -158,6 +161,7 @@ export function TransactionDetailSheet({
   pane = null,
   paneBottom = 0,
   listed = true,
+  touches = 0,
 }: Props): React.JSX.Element {
   const { t } = useTranslation()
   const prefs = useMemo(() => deviceDateTimePrefs(), [])
@@ -174,21 +178,38 @@ export function TransactionDetailSheet({
   // The same for the receipt, which one payment can ask for more than once.
   const receiptTurn = useRef(0)
 
+  const readInto = useCallback(
+    (id: string) => {
+      const mine = turn.current
+      readShownNote(id).then(read => {
+        if (mine === turn.current) {
+          hold(id, { note: read })
+        }
+      })
+    },
+    [hold],
+  )
+
   // Another payment, or none, starts with its detail, its own note, no editor, no receipt and nothing copied.
   useEffect(() => {
-    const mine = ++turn.current
+    turn.current += 1
     receiptTurn.current += 1
     setHeld(startOf(shownId))
     reset()
-    if (shownId === undefined) {
-      return
+    if (shownId !== undefined) {
+      readInto(shownId)
     }
-    readShownNote(shownId).then(read => {
-      if (mine === turn.current) {
-        hold(shownId, { note: read })
-      }
-    })
-  }, [shownId, hold, reset])
+  }, [shownId, readInto, reset])
+
+  const unread = useRef<string | undefined>(undefined)
+  unread.current = note.phase === 'refused' ? shownId : undefined
+  useEffect(() => {
+    const id = unread.current
+    if (id !== undefined) {
+      hold(id, { note: { phase: 'loading' } })
+      readInto(id)
+    }
+  }, [touches, hold, readInto])
 
   function editNote(paymentId: string) {
     if (note.phase === 'ready') {
