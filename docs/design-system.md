@@ -60,8 +60,9 @@ screen, a sheet and a list ask it for a measure and never read a side inset or a
   `configChanges`: with React Native 0.86 a density handled in place leaves text measured for the old one
   and drawn cut short, amounts included, and an open sheet keeps the old width. The activity is made again
   instead, which loses what was typed and draws every figure whole. A foldable whose two displays differ in
-  density, and a change of Display size in the settings, both take that path. `androidActivity.test.ts` holds
-  the list.
+  density, and a change of Display size in the settings, both take that path. React Native 0.87 measures text
+  by density (react-native#57084), so an upgrade is when to measure this again. `androidActivity.test.ts`
+  holds the list.
 
 ### Vertical rhythm
 
