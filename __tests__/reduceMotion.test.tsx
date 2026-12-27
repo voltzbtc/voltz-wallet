@@ -87,7 +87,7 @@ it('no style gains or loses its keys with the setting', () => {
     .filter(file => /\.tsx?$/.test(file))
   expect(files.length).toBeGreaterThan(200)
   const conditional = files.filter(file =>
-    /\breduced\s*(&&|\?)\s*\{/.test(fs.readFileSync(path.join(__dirname, '../src', file), 'utf8')),
+    /\breduced\s*(?:&&\s*\{|\?\s*(?:\{|undefined\s*:\s*\{|null\s*:\s*\{))/.test(fs.readFileSync(path.join(__dirname, '../src', file), 'utf8')),
   )
   expect(conditional.map(file => path.basename(file))).toEqual([])
 })

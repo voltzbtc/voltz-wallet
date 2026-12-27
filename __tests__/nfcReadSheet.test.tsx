@@ -35,12 +35,14 @@ const ringStyles = (root: ReactTestRenderer.ReactTestRenderer) =>
     .filter(node => typeof node.type === 'string')
     .map(node => StyleSheet.flatten(node.props.style))
 
-test('while waiting the rings pulse out from the icon', async () => {
+test('while waiting the rings pulse out from the icon and fade on the way', async () => {
+  const ranges = jest.spyOn(Animated.Value.prototype, 'interpolate')
   const root = await render('waiting')
 
   expect(timing).toHaveBeenCalled()
   expect(ringStyles(root).length).toBeGreaterThan(0)
   expect(ringStyles(root).some(style => atRest(style.transform))).toBe(false)
+  expect(ranges.mock.calls.map(([config]) => config.outputRange)).toContainEqual([1, 0])
 })
 
 test('under reduced motion the rings stand still', async () => {

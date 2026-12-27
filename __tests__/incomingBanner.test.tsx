@@ -162,9 +162,12 @@ describe('with reduced motion', () => {
   }
 
   it('slides in and pulses its dot with full motion', async () => {
-    const { wrap, dot, running } = await renderWith(false)
+    const ranges = jest.spyOn(Animated.Value.prototype, 'interpolate')
+    const { wrap, running } = await renderWith(false)
     expect(atRest(wrap.transform)).toBe(false)
-    expect(typeof dot.opacity).not.toBe('number')
+    const [, dot] = ranges.mock.calls.slice(-2).map(([config]) => config.outputRange as number[])
+    expect(dot![0]).toBe(1)
+    expect(dot![1]).toBeLessThan(1)
     expect(running).toBe(1)
   })
 

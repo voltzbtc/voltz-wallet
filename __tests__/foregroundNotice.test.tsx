@@ -9,7 +9,7 @@ import { DollarModeProvider } from '../src/wallet/dollarMode'
 import { layer, palettes, space } from '../src/theme'
 import { clearance, COLUMN_CONTENT, edgesOf, expectHeld, PHONES, setSideInsets, WIDE } from './support/clearance'
 import { restoreWindow, setWindow } from './support/window'
-import { atRest } from './support/atRest'
+import { atRest, drawn } from './support/atRest'
 
 // The suite reads the dark palette, which every install opens in.
 const colors = palettes.dark
@@ -186,6 +186,19 @@ describe('with reduced motion', () => {
     expect(wrapStyle().opacity).toBeDefined()
   })
 
+  test('follows the finger with full motion', async () => {
+    const { handlers } = await renderWith(false)
+    const stands = () => drawn((wrapStyle().transform as unknown as { translateY: unknown }[])[0]!.translateY)
+    const before = Number(stands())
+    ReactTestRenderer.act(() => {
+      handlers.onStartShouldSetResponderCapture!(event(200, 200, 1, 1))
+      handlers.onMoveShouldSetResponderCapture!(event(200, 190, 1, 400))
+      handlers.onResponderGrant!(event(190, 190, 400, 400))
+      handlers.onResponderMove!(event(190, 180, 400, 800))
+    })
+    expect(Number(stands())).toBeLessThan(before)
+  })
+
   test('only fades, with no slide and no drag follow', async () => {
     const { handlers } = await renderWith(true)
     expect(atRest(wrapStyle().transform)).toBe(true)
@@ -250,8 +263,8 @@ describe('in every window', () => {
   })
 
   const wrap = () => {
-    const drawn = current!.toJSON() as ReactTestRenderer.ReactTestRendererJSON
-    return StyleSheet.flatten(drawn.props.style)
+    const host = current!.toJSON() as ReactTestRenderer.ReactTestRendererJSON
+    return StyleSheet.flatten(host.props.style)
   }
 
   test.each(PHONES)('$name keeps the place it had', ({ width, height }) => {
