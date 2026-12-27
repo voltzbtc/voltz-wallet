@@ -334,6 +334,7 @@ export function StreetProtectionScreen(): React.JSX.Element {
         scroll
         keyboard
         layout="padded"
+        measure="step"
         footer={
           <View style={styles.footer}>
             {failed}

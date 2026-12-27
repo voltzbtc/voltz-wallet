@@ -836,6 +836,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
         <Screen
           key="receipt"
           layout="center"
+          measure="step"
           contentStyle={styles.paidBody}
           footer={
             large ? undefined : (
@@ -904,6 +905,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
         <Screen
           key="paid"
           layout="center"
+          measure="step"
           contentStyle={styles.paidBody}
           footer={
             <View style={styles.footer}>
@@ -970,6 +972,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
         <Screen
           scroll
           layout="padded"
+          measure="step"
           contentStyle={styles.codeBody}
           scroller={reveal.scroller}
           footer={
@@ -1068,6 +1071,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
       {header}
       <Screen
         layout="padded"
+        measure="step"
         contentStyle={large ? styles.keypadBodyLarge : styles.keypadBody}
         footer={
           <View style={styles.footer}>

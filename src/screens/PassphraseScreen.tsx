@@ -51,6 +51,7 @@ export function PassphraseScreen({ onDone, onBack, headerTitled = false }: Props
         scroll
         keyboard
         layout="padded"
+        measure="step"
         footer={
           <View style={styles.footer}>
             <GradientButton

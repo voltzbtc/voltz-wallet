@@ -86,7 +86,7 @@ export function PasskeyWordsScreen({
 
   if (failed) {
     return (
-      <Screen layout="center">
+      <Screen layout="center" measure="step">
         {/* Stretched, since a centred screen would otherwise shrink the button to its label. */}
         <View style={styles.failed}>
           <ErrorBox message={t('recovery.readFailed')} />

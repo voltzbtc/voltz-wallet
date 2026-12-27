@@ -865,7 +865,7 @@ export function ReceiveSpark({
   )
 
   return (
-    <Screen scroll layout="padded" contentStyle={styles.container}>
+    <Screen scroll layout="padded" measure="step" contentStyle={styles.container}>
       {/* What arrives and how much, one group above the code. */}
       <View style={styles.group}>
         <SegmentedControl<ReceiveAsset>

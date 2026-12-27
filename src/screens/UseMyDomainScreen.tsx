@@ -1488,7 +1488,7 @@ export function UseMyDomainScreen(): React.JSX.Element {
     // a claim, a quote or an order, and the one press reaches the person who can look it up by the
     // wallet's key.
     return (
-      <Screen scroll layout="padded" contentStyle={styles.content}>
+      <Screen scroll layout="padded" measure="step" contentStyle={styles.content}>
         <Txt role="body" tone="default">
           {t('recover.recordUnread')}
         </Txt>
@@ -1512,7 +1512,7 @@ export function UseMyDomainScreen(): React.JSX.Element {
     ) : null
 
   return (
-    <Screen scroll keyboard layout="padded" contentStyle={styles.content}>
+    <Screen scroll keyboard layout="padded" measure="step" contentStyle={styles.content}>
       {awaiting !== null && isFinal(awaiting.line) && (
         <>
           {otherLine}

@@ -242,6 +242,7 @@ export function ImportScreen({ onImported, onBack, initial, above, headerTitled 
         scroll
         keyboard
         layout="padded"
+        measure="step"
         contentStyle={styles.container}
         footer={
           <>
