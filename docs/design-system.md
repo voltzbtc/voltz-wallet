@@ -147,7 +147,8 @@ One rule, in `rhythm` in `theme.ts`, for every screen.
 A title the screen draws itself is `ScreenTitle` (`title`, `subtitle`, `onBack`, `centered`, `identifier`),
 which owns the space inside and below it and takes no style, so a screen cannot choose its own. A
 centred screen passes `centered`, and its group ends at `groupToAction`, since what follows is the
-action. A pushed screen's title stays the native header's (`HeaderTitle`). `searchToList` is 8 because
+action. A pushed screen's title stays the native header's (`HeaderTitle`), and charge mode, which stands
+outside the navigator, draws the same piece beside Exit. `searchToList` is 8 because
 a row's own 16 of padding makes up the 24 under a title; a list that opens on a section label, which
 has no padding, adds that 16 itself, as Currency does.
 A step inside a navigator whose header carries its title takes `headerTitled` and passes no `title`,

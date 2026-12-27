@@ -4,6 +4,7 @@ import type Svg from 'react-native-svg'
 import { useTranslation } from 'react-i18next'
 import QRCode from 'react-native-qrcode-svg'
 import { FooterAnswer, Screen } from '../components/Screen'
+import { HeaderTitle } from '../components/HeaderTitle'
 import { ScreenTitle } from '../components/ScreenTitle'
 import { Txt } from '../components/Txt'
 import { Figure, Amount } from '../components/Amount'
@@ -742,28 +743,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
 
   const header = (
     <Regroup style={[styles.header, large && styles.headerStacked, headerSides]}>
-      {/* A title that wraps at the largest text sizes leaves the figures under it no height on a short
-          window, so there it keeps to one line and shrinks to fit it. */}
-      {large ? (
-        <Txt
-          role="titleStrong"
-          accessibilityRole="header"
-          lines={1}
-          adjustsFontSizeToFit
-          maxFontSizeMultiplier={textScale.aboveKeypadMax}>
-          {t('merchant.title')}
-        </Txt>
-      ) : (
-        <Txt
-          role="titleStrong"
-          accessibilityRole="header"
-          wholeWords
-          leastScale={textScale.wordLeast}
-          unspacedWraps
-          style={styles.headerTitle}>
-          {t('merchant.title')}
-        </Txt>
-      )}
+      <HeaderTitle maxFontSizeMultiplier={figureCap}>{t('merchant.title')}</HeaderTitle>
       <Touch
         onPress={() => leave('exit')}
         feedback="link"
@@ -1193,25 +1173,22 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
   },
-  // Wraps, so at the larger text sizes Exit drops under the title, which keeps the whole width.
+  // One row, since the title shrinks to the room Exit leaves it.
   header: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: space.md,
     minHeight: touch.min,
     paddingHorizontal: space.xl,
   },
+  // Under the title Exit keeps its whole size at the largest text sizes, with no space of its own between them.
   headerStacked: {
     flexDirection: 'column',
-    flexWrap: 'nowrap',
     alignItems: 'flex-start',
-  },
-  headerTitle: {
-    flexShrink: 1,
+    gap: 0,
   },
   // The word is narrower than its target, so it is held at the target's end, and the target at the header's,
-  // beside the title, wrapped under it and stacked under it.
+  // beside the title and stacked under it.
   exit: {
     minHeight: touch.min,
     justifyContent: 'center',

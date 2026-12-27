@@ -13,6 +13,7 @@ import { saveReceiptPrefs } from '../src/wallet/settings'
 import { font, radius, space, textScale, touch } from '../src/theme'
 import { FontScaleProvider } from '../src/components/Text'
 import { FooterAnswer } from '../src/components/Screen'
+import { HeaderTitle } from '../src/components/HeaderTitle'
 import { GradientButton } from '../src/components/GradientButton'
 import { AmountKeypad } from '../src/components/AmountKeypad'
 import { Skeleton } from '../src/components/Skeleton'
@@ -796,27 +797,35 @@ describe('a restart in the middle of a sale', () => {
   })
 })
 
-// A word that fits at no size above the default goes under it, as the title of any other screen does.
-// Thai is written without spaces and wraps where the system finds its words, so a break there is not
-// one inside a word.
-test('its heading never breaks inside a word', async () => {
-  await mount()
-  const heading = tree!.root.findByProps({ role: 'titleStrong', accessibilityRole: 'header' })
-  expect(heading.props.wholeWords).toBe(true)
-  expect(heading.props.leastScale).toBe(textScale.wordLeast)
-  expect(heading.props.unspacedWraps).toBe(true)
-})
+// The header's piece, so the title takes the size every header's title does and no screen draws its own.
+const titlePiece = (): ReactTestRenderer.ReactTestInstance => {
+  const title = tree!.root.findByType(HeaderTitle)
+  expect(title.props.children).toBe(t('merchant.title'))
+  return title
+}
+// The row or the column that holds the title and Exit.
+const headerStyle = (): Record<string, unknown> => {
+  let node = titlePiece().parent!
+  while (!(node.type === View && StyleSheet.flatten(node.props.style)?.minHeight === touch.min)) {
+    node = node.parent!
+  }
+  expect(node.findAllByType(Text).some(n => n.props.children === t('merchant.exit'))).toBe(true)
+  return StyleSheet.flatten(node.props.style) as Record<string, unknown>
+}
 
-test('its header wraps, so Exit drops under a title that needs the whole width', async () => {
+test('its title is the header’s piece, on one row with Exit, at the keypad, the code and Paid', async () => {
   await mount()
-  const row = tree!.root
-    .findAllByType(View)
-    .filter(n => n.findAllByProps({ role: 'titleStrong', accessibilityRole: 'header' }).length > 0)
-    .map(n => ({ node: n, style: StyleSheet.flatten(n.props.style) }))
-    .filter(({ style }) => style?.flexDirection === 'row')
-    .pop()!
-  expect(row.node.findAllByType(Text).some(n => n.props.children === t('merchant.exit'))).toBe(true)
-  expect(row.style.flexWrap).toBe('wrap')
+  const same = (): void => {
+    expect(titlePiece().props.maxFontSizeMultiplier).toBeUndefined()
+    expect(headerStyle()).toMatchObject({ flexDirection: 'row', alignItems: 'center', gap: space.md })
+    expect(headerStyle().flexWrap).toBeUndefined()
+  }
+  same()
+  await chargeTwentyOne()
+  same()
+  await hear(completed('lnbc78520n1shown'))
+  expect(has(t('merchant.paid'))).toBe(true)
+  same()
 })
 
 // Its target is wider than a short word, and at the start of it the word would end short of the margin.
@@ -1155,22 +1164,15 @@ describe('the keypad, the amount and the button at any text size', () => {
 
   // The stage's header, so its two ends keep to the window's usable edges, whatever the content is held to.
   test('the title and Exit clear each side inset by its own value, and stay at the edges of a wide window', async () => {
-    const header = (): Record<string, unknown> =>
-      tree!.root
-        .findAllByType(View)
-        .filter(n => n.findAllByProps({ role: 'titleStrong', accessibilityRole: 'header' }).length > 0)
-        .map(flat)
-        .filter(style => style?.paddingHorizontal === space.xl && style?.minHeight === touch.min)
-        .pop()!
     await mountAt({ ...TALL, width: 390, fontScale: 1 })
-    expect(header().paddingStart).toBeUndefined()
+    expect(headerStyle().paddingStart).toBeUndefined()
     await ReactTestRenderer.act(async () => tree?.unmount())
 
     const insets = jest.spyOn(SafeArea, 'useSafeAreaInsets').mockReturnValue({ top: 0, bottom: 0, left: 10, right: 62 })
     try {
       for (const width of [466, 1024]) {
         await mountAt({ ...TALL, width, fontScale: 1 })
-        expect(header()).toMatchObject({ paddingStart: 10 + space.xl, paddingEnd: 62 + space.xl })
+        expect(headerStyle()).toMatchObject({ paddingStart: 10 + space.xl, paddingEnd: 62 + space.xl })
         await ReactTestRenderer.act(async () => tree?.unmount())
       }
     } finally {
@@ -1180,16 +1182,8 @@ describe('the keypad, the amount and the button at any text size', () => {
 
   test('at the largest size the title keeps one capped line and Exit drops under it at its whole size', async () => {
     await mountAt(TALL)
-    const title = tree!.root.findByProps({ role: 'titleStrong', accessibilityRole: 'header' })
-    expect(title.props).toMatchObject({ lines: 1, adjustsFontSizeToFit: true, maxFontSizeMultiplier: textScale.aboveKeypadMax })
-    expect(title.props.wholeWords).toBeUndefined()
-    const row = tree!.root
-      .findAllByType(View)
-      .filter(n => n.findAllByProps({ role: 'titleStrong', accessibilityRole: 'header' }).length > 0)
-      .map(flat)
-      .filter(style => style?.paddingHorizontal === space.xl)
-      .pop()!
-    expect(row).toMatchObject({ flexDirection: 'column', flexWrap: 'nowrap', alignItems: 'flex-start' })
+    expect(titlePiece().props.maxFontSizeMultiplier).toBe(textScale.aboveKeypadMax)
+    expect(headerStyle()).toMatchObject({ flexDirection: 'column', alignItems: 'flex-start', gap: 0 })
     const exit = tree!.root.findAllByType(Text).find(n => n.props.children === t('merchant.exit'))!
     expect(exit.props.maxFontSizeMultiplier).toBeUndefined()
     expect(exit.props.numberOfLines).toBeUndefined()

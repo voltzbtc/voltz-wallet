@@ -74,9 +74,8 @@ const atMost = {
   // pending files reach. Both reach zero with them, and the type and the tokens go in that commit.
   'rules.borderedCard': 0,
   'rules.outlineToken': 6,
-  // Titles drawn by hand on a screen, which then choose their own size and space. The two left are the
-  // charge screen's, one for each side of its header, and they end with a HeaderTitle there.
-  'rules.titleOutsidePiece': 2,
+  // Titles drawn by hand on a screen, which then choose their own size and space.
+  'rules.titleOutsidePiece': 0,
   // A margin, padding or gap written as a number. ESLint cannot tell one from a value that is meant, so
   // this holds the count at zero and a padding that answers to a touch floor takes `touch.actionPad`.
   'rules.spaceOffScale': 0,
