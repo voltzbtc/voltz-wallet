@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Image, StyleSheet, useWindowDimensions, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native'
 import Svg, { Path } from 'react-native-svg'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -71,6 +71,12 @@ export function AdjustWalletPhotoScreen(): React.JSX.Element {
   const centre = useRef<Point>({ x: 0, y: 0 })
   const settled = useRef(false)
 
+  // A gesture is measured in the circle it began in, so one held through a fold or a resize begins again in the
+  // new box, from where the photo is.
+  useLayoutEffect(() => {
+    gesture.current = null
+  }, [stageWidth, stageHeight])
+
   useEffect(
     () => () => {
       if (!settled.current) {
@@ -131,7 +137,11 @@ export function AdjustWalletPhotoScreen(): React.JSX.Element {
   function move(event: GestureResponderEvent) {
     const touches = touchesOf(event)
     const began = gesture.current
-    if (!began || touches.length !== began.fingers) {
+    if (!began) {
+      grant(event)
+      return
+    }
+    if (touches.length !== began.fingers) {
       begin(touches)
       return
     }
