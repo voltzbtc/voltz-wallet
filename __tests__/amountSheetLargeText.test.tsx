@@ -432,6 +432,8 @@ test('a fold that changes the layout keeps the note, its field and what scrolls'
     const scrolled = area(tree).instance
     ReactTestRenderer.act(() => area(tree).findByType(TextInput).props.onChangeText('Lunch'))
     expect(pinned(tree)).toBeDefined()
+    // Only the large layout gives the keypad a basis, which Yoga would keep, so each side mounts its own.
+    let pad = keypad(tree)
 
     for (const [turn, stacks] of [[open, false], [folded, true]] as const) {
       turn()
@@ -441,6 +443,8 @@ test('a fold that changes the layout keeps the note, its field and what scrolls'
       expect(area(tree).findByType(TextInput).instance === field).toBe(true)
       expect(area(tree).findByType(TextInput).props.value).toBe('Lunch')
       expect(styleOf(keypad(tree)).flexShrink).toBe(stacks ? 0 : 1)
+      expect(keypad(tree) === pad).toBe(false)
+      pad = keypad(tree)
     }
   } finally {
     mockInsets.right = 0

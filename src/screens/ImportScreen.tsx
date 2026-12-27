@@ -437,17 +437,16 @@ const useStyles = makeStyles(colors => ({
     gap: space.sm,
   },
   // Two to a row that grow into what the gap leaves, so the grid reaches both gutters, as the
-  // segmented control above it does. A percentage width plus the gap fell short of the right edge.
+  // segmented control above it does. A width and not a flex basis: the fields stay mounted when the window
+  // or the text size changes, and Yoga keeps the points a percentage basis came to at the first layout.
   cell: {
     flexGrow: 1,
-    flexBasis: '40%',
+    width: '40%',
   },
-  // One to a row. The minimum takes the row and the basis stays the other side's, because the fields
-  // stay mounted when the text size changes and Yoga keeps the basis a view was first laid out with.
+  // One to a row.
   cellAlone: {
     flexGrow: 1,
-    flexBasis: '40%',
-    minWidth: '100%',
+    width: '100%',
   },
   // A full-width target with no flexible child. Touch centres what it holds, so without this the
   // checkbox and its label would leave the left edge and float into the middle of the row.

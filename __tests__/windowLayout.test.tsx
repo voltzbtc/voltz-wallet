@@ -175,6 +175,9 @@ describe('the source', () => {
     // Handed over whole, to the hook's own arithmetic by the recovery screen, which stands outside the
     // provider the hook needs, and to one that takes the height and the text size.
     expect(saying(/\(useWindowDimensions\(\)/)).toEqual(['AmountSheet.tsx', 'ErrorBoundary.tsx'])
+    // Yoga works a percentage basis out once and keeps the points, so a view that outlives a fold is laid
+    // out by the window it left. A width is worked out at every layout.
+    expect(saying(/flexBasis: ['"`]/)).toEqual([])
     expect(saying(/\bDimensions\.get\b|\buseSafeAreaFrame\b/)).toEqual([])
   })
 })

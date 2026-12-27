@@ -347,6 +347,34 @@ describe('a label that keeps its words whole', () => {
       expect(found).toBeLessThan(16)
     })
 
+    // A text mounted again takes a screen reader's focus with it.
+    it('is not mounted again, whether it came down or not', () => {
+      const whole = mountCounter()
+      const broken = mountCounter()
+      ReactTestRenderer.act(() => {
+        tree.update(
+          <FontScaleProvider>
+            <Text ref={whole.ref} wholeWords style={{ fontSize: 16 }}>
+              Carteira
+            </Text>
+            <Text ref={broken.ref} wholeWords style={{ fontSize: 16 }}>
+              recuperação
+            </Text>
+          </FontScaleProvider>,
+        )
+      })
+      const [, second] = tree.root.findAllByType(NativeText)
+      ReactTestRenderer.act(() =>
+        second!.props.onTextLayout({ nativeEvent: { lines: [{ text: 'recuperaç' }, { text: 'ão' }] } }),
+      )
+      expect(StyleSheet.flatten(second!.props.style).fontSize).toBeLessThan(16)
+      const before = [whole.mounts(), broken.mounts()]
+      setWindow({ width: 800 })
+      pass(500)
+      expect([whole.mounts(), broken.mounts()]).toEqual(before)
+      expect(StyleSheet.flatten(second!.props.style).fontSize).toBe(16)
+    })
+
     it('is left alone by a window that changes height, and by one that never changed', () => {
       laidOut(tree, ['recuperaç', 'ão'])
       const found = size(tree)

@@ -518,7 +518,7 @@ describe('the word grid across the stacking width', () => {
     typed.forEach((word, index) => type(tree, index, word))
     for (const fontScale of [1.353, 3.571, 1]) {
       setScale(fontScale)
-      expect(cellStyle(cells(tree)[0]!).minWidth).toBe(fontScale === 1 ? undefined : '100%')
+      expect(cellStyle(cells(tree)[0]!).width).toBe(fontScale === 1 ? '40%' : '100%')
       expect(values(tree)).toEqual(typed)
     }
   })
@@ -532,19 +532,19 @@ describe('the word grid across the stacking width', () => {
     const fill = () => flat(box(cells(tree)[3]!).props.style).backgroundColor
     expect(fill()).toBe(colors.surfaceRaised)
     setScale(3.571)
-    expect(cellStyle(cells(tree)[3]!).minWidth).toBe('100%')
+    expect(cellStyle(cells(tree)[3]!).width).toBe('100%')
     expect(fill()).toBe(colors.surfaceRaised)
   })
 
-  // Yoga keeps the basis a mounted view was first laid out with, so a basis of the single column's own
-  // would leave two to a row after a live change, and the column behind on the way back.
-  it.each([1, 1.235, 1.353, 3.571])('gives a word its row by a minimum, with one basis on both sides, at %s', fontScale => {
+  // Yoga keeps the points a basis came to at the first layout, so a cell with one would stand by the
+  // window it was opened in: three to a row once a phone is unfolded, one once it is folded.
+  it.each([1, 1.235, 1.353, 3.571])('gives a word its share by a width, with no basis on either side, at %s', fontScale => {
     setScale(fontScale)
     for (const cell of cells(renderScaled())) {
       const style = cellStyle(cell)
       expect(style.flexGrow).toBe(1)
-      expect(style.flexBasis).toBe('40%')
-      expect(style.minWidth).toBe(fontScale > 1.34 ? '100%' : undefined)
+      expect(style.flexBasis).toBeUndefined()
+      expect(style.width).toBe(fontScale > 1.34 ? '100%' : '40%')
     }
   })
 
@@ -580,7 +580,8 @@ it('lays the word cells two to a row that grow to both gutters, as the control a
   for (const cell of cells(render())) {
     // The group around the field's box, which is what sits in the grid.
     const style = flat(box(box(cell)).props.style)
-    expect(style.width).toBeUndefined()
+    // Two and the gap fit a row, three never do, and growing takes the last of the row to the gutter.
+    expect(['40%', '100%']).toContain(style.width)
     expect(style.flexGrow).toBe(1)
   }
 })
