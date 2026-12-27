@@ -114,7 +114,8 @@ another payment or closed is dropped.
 
 Where the detail stands beside History's list, the preview opens in the same sheet over both, and closing it
 goes back to the detail. The button leaves the screen free there, so an answer that arrives with any sheet
-up, the note's editor included, is dropped too and the button can be pressed again.
+up, the note's editor included, is dropped too and the button can be pressed again. In a window that shows
+one at a time the note's editor alone can be open by then, and the answer is dropped the same.
 
 The PNG goes through the address card's path (`shareCardImage` in `src/wallet/addressCard.ts`, with
 the `voltz-receipt-` prefix): a file of its own in `Caches/share`, the system share sheet on iOS and

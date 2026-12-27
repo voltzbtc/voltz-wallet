@@ -95,7 +95,8 @@ chosen one's detail on the other (`historyPanes.test.tsx`). Every other window k
   receipt waits for that sheet to close, so a read of the list never takes the text being typed.
 - **The detail is drawn once**, beside the list or in the sheet. The note's editor and the receipt stay in
   the sheet in both forms, and closing one beside the list keeps the payment. A payment a link finds that the
-  list does not hold opens in the sheet and marks no row.
+  list does not hold opens in the sheet and marks no row. One found with a sheet already over the detail is
+  dropped, and the detail stays.
 - **A window that changes form keeps the list, the sheet and what they hold.** Going to one side, the detail
   opens in its sheet only with no other Modal up, or the choice ends. Going to two, a chosen row that fell
   outside the list is brought back once, with no movement.
