@@ -155,6 +155,14 @@ describe('the height cap', () => {
       expect(panel(tree).maxHeight).toBe('90%')
     })
 
+    it('stands as tall as a sheet that works its own height out asks, until the keyboard is up', () => {
+      const fire = keyboardEvents()
+      const tree = render(base({ keyboard: true, riseTo: 797 }))
+      expect(panel(tree).maxHeight).toBe(797)
+      fire(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', raised)
+      expect(panel(tree).maxHeight).toBe(508 - 47)
+    })
+
     it('keeps a lower cap the sheet asked for', () => {
       const fire = keyboardEvents()
       const tree = render(base({ keyboard: true, maxHeight: '80%' }))
@@ -511,6 +519,15 @@ describe('dragging the grabber', () => {
     expect((strip.paddingTop as number) + GRABBER.height + (strip.paddingBottom as number)).toBe(44)
     expect(strip.marginBottom).toBe(-(strip.paddingBottom as number))
     expect(strip.paddingTop).toBe(space.xl)
+  })
+
+  // Under a strip of 44 the first line of a panel that starts at 24 would give its touches to the drag.
+  it('closes the strip to 24pt with the space under what it holds, and moves the first child up by the rest', async () => {
+    const { tree, handle } = await sheet(base({ snug: space.sm }))
+    const strip = flat(handle.props.style)
+    expect((strip.paddingTop as number) + GRABBER.height + (strip.paddingBottom as number)).toBe(24)
+    expect(strip.marginBottom).toBe(-space.lg)
+    expect(panel(tree).paddingBottom).toBe(space.sm + 34)
   })
 })
 

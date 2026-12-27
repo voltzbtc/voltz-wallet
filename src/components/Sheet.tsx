@@ -35,6 +35,12 @@ type Props = {
   // out on iOS, where there is no back gesture. A caller passes its own cap only to stop lower. The
   // default gives way while the keyboard is up, as the note on the keyboard below says.
   maxHeight?: `${number}%`
+  // For a sheet that works its own height out on a short window (AmountSheet): how tall it may stand, in
+  // points, in place of the 90%. It gives way to the keyboard as the default does.
+  riseTo?: number
+  // For the same sheet, the space under what it holds where every point counts. The handle closes with
+  // it, from 44pt to 24pt, so what starts right under it keeps its touches.
+  snug?: number
   // A sheet with a text field. See the note on the keyboard below.
   keyboard?: boolean
   // For a sheet that brings its own list or scroll, or whose bodies take turns, each in a SheetBody.
@@ -109,11 +115,20 @@ const CLOSE_SPEED = 1
 export const GRABBER = { width: 36, height: 4 } as const
 // Share of the window a sheet stops at.
 const CAP_SHARE = 0.9
+// The handle's height, over which nothing a sheet holds stands.
+export const SHEET_HANDLE = {
+  open: space.xl + GRABBER.height + space.lg,
+  snug: space.md + GRABBER.height + space.sm,
+} as const
 
 // What a sheet at its cap leaves its children, the gaps between them included, with the keyboard down.
-export function sheetRoom(windowHeight: number, bottomInset: number): number {
-  const handleStrip = space.xl + GRABBER.height + space.lg
-  return windowHeight * CAP_SHARE - handleStrip - space.xl - bottomInset
+export function sheetRoom(windowHeight: number, bottomInset: number, snug?: number): number {
+  return windowHeight * CAP_SHARE - sheetFrame(bottomInset, snug)
+}
+
+// What a sheet takes around its children: the handle and the space under them.
+export function sheetFrame(bottomInset: number, snug?: number): number {
+  return (snug === undefined ? SHEET_HANDLE.open + space.xl : SHEET_HANDLE.snug + snug) + bottomInset
 }
 
 export function Sheet({
@@ -122,6 +137,8 @@ export function Sheet({
   closeLabel,
   children,
   maxHeight,
+  riseTo,
+  snug,
   keyboard = false,
   ownScroll = false,
   onShow,
@@ -226,7 +243,11 @@ export function Sheet({
   const keyboardUp = keyboardTop !== null
   const cap =
     maxHeight ??
-    (keyboardTop === null ? `${CAP_SHARE * 100}%` : keyboardTop > insets.top ? keyboardTop - insets.top : '100%')
+    (keyboardTop === null
+      ? riseTo ?? `${CAP_SHARE * 100}%`
+      : keyboardTop > insets.top
+      ? keyboardTop - insets.top
+      : '100%')
   // The keyboard covers the home indicator, so its inset would only be empty room above the keyboard.
   const bottomInset = keyboardUp ? 0 : insets.bottom
 
@@ -246,7 +267,7 @@ export function Sheet({
       style={[
         styles.sheet,
         {
-          paddingBottom: space.xl + bottomInset,
+          paddingBottom: (snug ?? space.xl) + bottomInset,
           maxHeight: cap,
           transform: [{ translateY: drag }],
           ...(sides && { paddingStart: sides.padding.start, paddingEnd: sides.padding.end }),
@@ -259,7 +280,9 @@ export function Sheet({
           Yoga measures the 100% without the padding: the fill starts inside the panel, where what it holds
           can reach in a short window. It takes the touch, or a tap on it would close the sheet. */}
       {keyboard && <View style={[styles.underKeyboard, { height: page.height }]} />}
-      <View style={[styles.handle, sides && { marginHorizontal: -sides.gutter }]} {...handle.panHandlers}>
+      <View
+        style={[styles.handle, snug !== undefined && styles.handleSnug, sides && { marginHorizontal: -sides.gutter }]}
+        {...handle.panHandlers}>
         <View style={styles.grabber} />
       </View>
       {ownScroll ? children : <SheetBody>{children}</SheetBody>}
@@ -366,6 +389,10 @@ const useStyles = makeStyles(colors => ({
     paddingTop: space.xl,
     paddingBottom: space.lg,
     marginBottom: -space.lg,
+  },
+  handleSnug: {
+    paddingTop: space.md,
+    paddingBottom: space.sm,
   },
   body: { marginHorizontal: -space.xl },
   bodyContent: { paddingHorizontal: space.xl, gap: space.lg },
