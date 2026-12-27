@@ -15,7 +15,7 @@ import { SuccessMark } from '../components/SuccessMark'
 import { GradientButton } from '../components/GradientButton'
 import { AMOUNT_KEYPAD, AmountKeypad } from '../components/AmountKeypad'
 import { cardWords, ChargeCardLine } from '../components/ChargeCardLine'
-import { ConfirmSheet, type ConfirmRequest } from '../components/ConfirmSheet'
+import { ConfirmSheet, steadyNow, SWAP_GUARD_MS, type ConfirmRequest } from '../components/ConfirmSheet'
 import { drawnPng } from '../components/drawnPng'
 import { ExportCopy } from '../components/ExportCopy'
 import { FigureRow } from '../components/FigureRow'
@@ -192,7 +192,12 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
   // Written with the state, so a step that runs before the next render (the restore after a sweep
   // that found the charge paid) reads the phase just set, not the one drawn.
   const phaseNow = useRef(phase)
+  // When Paid came on screen, from the payment or back from its receipt.
+  const paidAt = useRef(0)
   const show = useCallback((next: Phase) => {
+    if (next.kind === 'paid') {
+      paidAt.current = steadyNow()
+    }
     phaseNow.current = next
     setPhase(next)
   }, [])
@@ -682,6 +687,14 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
     )
   }
 
+  // New charge stands where Cancel stood under the code, and where Back stands under the receipt. A press
+  // meant for either as Paid comes up would take Paid off the screen before it was read.
+  function newChargePressed(): void {
+    if (steadyNow() - paidAt.current >= SWAP_GUARD_MS) {
+      toKeypad(true)
+    }
+  }
+
   function go(way: LeaveAsked['press']): void {
     if (way === 'cancel') {
       toKeypad(false)
@@ -911,7 +924,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
             <View style={styles.footer}>
               {!large && answerInFooter}
               {!large && actions}
-              <GradientButton label={t('merchant.newCharge')} onPress={() => toKeypad(true)} />
+              <GradientButton label={t('merchant.newCharge')} onPress={newChargePressed} />
             </View>
           }>
           <SuccessMark />

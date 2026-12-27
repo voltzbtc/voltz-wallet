@@ -114,6 +114,9 @@ No Lightning card has paid a charge on a device yet.
 
 ## The receipt
 
+New charge stands where Cancel stood under the code, and where Back stands under a receipt. It takes no
+press in the half second after Paid comes up, so one meant for either never takes Paid off the screen.
+
 Paid can offer Print receipt and Send receipt over New charge. Print hands the receipt to the phone's
 print screen, or to the printer the owner chose. Send draws it in Paid's place, on paper white (`PaperReceipt`, [receipt.md](receipt.md)),
 with Send as photo, Send as PDF and Back. What the receipt states comes from the charge that was paid and

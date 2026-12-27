@@ -35,8 +35,8 @@ export type ConfirmRequest = {
 // Timed on the steady clock of this process, which a change of the phone's time cannot move. A wall
 // clock set back inside the window would hold the confirm until the question changed again, and one
 // set forward would let the second tap through.
-const SWAP_GUARD_MS = 500
-const steadyNow = (): number => performance.now()
+export const SWAP_GUARD_MS = 500
+export const steadyNow = (): number => performance.now()
 
 // The question, for a sheet that asks inside its own panel. A second Modal cannot open from a sheet,
 // since over it one window sits on another, and just after it iOS is still dismissing the first and
