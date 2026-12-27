@@ -306,6 +306,61 @@ test.each([
   expect(Number(top) + svg.props.height).toBeGreaterThanOrEqual(height + 1)
 })
 
+// A phone lying down leaves the camera about 200 of height, less than the square and its line take.
+describe('in a short camera area', () => {
+  const drawn = async (height: number, line: number) => {
+    const tree = await render()
+    const [host, words] = tree.root.findAll(
+      node => node.type === View && typeof node.props.onLayout === 'function',
+    )
+    await ReactTestRenderer.act(async () => {
+      host!.props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 400, height } } })
+      words!.props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 400, height: line } } })
+    })
+    const path = tree.root.findAll(node => node.props.fillRule === 'evenodd')[0]!.props.d as string
+    const hole = /Z\s*M([\d.]+) ([\d.]+)h([\d.]+)/.exec(path)!
+    const corners = tree.root.findAll(node => node.type === Svg)[1]!
+    // The four stay apart, and stand from the top given rather than in the middle of what is under it.
+    const [, , arm] = /M([\d.]+) ([\d.]+)V/.exec(corners.findAll(node => node.props.strokeWidth === 3)[0]!.props.d)!
+    expect(Number(arm)).toBeLessThan((corners.props.width as number) / 2)
+    expect(flat(corners.parent!.parent!.parent!.props.style).justifyContent).toBe('flex-start')
+    const boxOf = (node: ReactTestRenderer.ReactTestInstance) => flat(node.props.style).top as number
+    return {
+      // The path starts a point outside the area.
+      top: Number(hole[2]) - 1,
+      side: Number(hole[3]) + 2 * radius.xl,
+      corners: { top: boxOf(corners.parent!.parent!.parent!), side: corners.props.width as number },
+      words: boxOf(tree.root.findAll(node => node.type === View && typeof node.props.onLayout === 'function')[1]!),
+    }
+  }
+
+  test.each([
+    { height: 640, line: 24, top: 200, side: 240, words: 464 },
+    { height: 640, line: 48, top: 200, side: 240, words: 464 },
+    // The gap under the square closes first, then the square goes up, then it shrinks.
+    { height: 350, line: 24, top: 55, side: 240, words: 55 + 240 + 19 },
+    { height: 320, line: 24, top: 32, side: 240, words: 32 + 240 + 12 },
+    { height: 300, line: 24, top: 12, side: 240, words: 264 },
+    { height: 247, line: 24, top: 12, side: 187, words: 211 },
+    { height: 196, line: 24, top: 12, side: 136, words: 160 },
+    { height: 196, line: 48, top: 12, side: 112, words: 136 },
+    // The square is still one to aim at when nothing fits.
+    { height: 120, line: 48, top: 12, side: 88, words: 112 },
+  ])('$height high with a line of $line', async ({ height, line, top, side, words }) => {
+    const seen = await drawn(height, line)
+    expect(seen).toEqual({ top, side, corners: { top, side }, words })
+  })
+
+  test('the square and its line stay inside the camera down to the least square', async () => {
+    for (let height = 88 + 24 + 36; height <= 700; height += 7) {
+      const { top, side, words } = await drawn(height, 24)
+      expect(top).toBeGreaterThanOrEqual(12)
+      expect(words).toBeGreaterThanOrEqual(top + side + 12)
+      expect(words + 24).toBeLessThanOrEqual(height - 12)
+    }
+  })
+})
+
 // On Android the code reader downloads on first use, and until it lands every frame fails with this,
 // which VisionCamera passes to onError as an unknown error carrying ML Kit's message.
 describe('while the code reader is still downloading', () => {
@@ -441,8 +496,8 @@ describe('in every window', () => {
     const path = tree.root.findAll(node => node.props.fillRule === 'evenodd')[0]!.props.d as string
     return Number(/Z\s*M([\d.]+) /.exec(path)![1]) - radius.xl - 1
   }
-  const square = (tree: ReactTestRenderer.ReactTestRenderer) =>
-    tree.root.findAll(node => node.type === Svg && node.props.width === 240)[0]!
+  // The four corners, drawn after the black. Lying down the area is short and the square smaller.
+  const square = (tree: ReactTestRenderer.ReactTestRenderer) => tree.root.findAll(node => node.type === Svg)[1]!
 
   afterEach(() => {
     Object.assign(mockInsets, { left: 0, right: 0 })
@@ -451,6 +506,7 @@ describe('in every window', () => {
 
   test.each(PHONES)('$name keeps the square in the middle and the bar at its sides', async ({ width, height }) => {
     const tree = await open(width, height)
+    expect(square(tree).props.width).toBe(240)
     expect(holeX(tree)).toBe((width - 240) / 2)
     expect(clearance(square(tree))).toEqual({ start: 0, end: 0 })
     const bar = tree.root.findAll(node => node.type === View && flat(node.props.style).paddingBottom === space.xl + 34)[0]!
@@ -468,10 +524,12 @@ describe('in every window', () => {
     Object.assign(mockInsets, { left: window.left, right: window.right })
     const tree = await open(window.width, window.height)
     const middle = window.left + (window.width - window.left - window.right) / 2
-    expect(holeX(tree) + 120).toBe(middle)
+    const { width: side } = square(tree).props
+    expect(side).toBe(window.name === 'Duo on its side' ? 226 : 240)
+    expect(holeX(tree) + side / 2).toBe(middle)
     expect(clearance(square(tree))).toEqual({ start: window.left, end: window.right })
     expect(holeX(tree)).toBeGreaterThanOrEqual(window.left)
-    expect(holeX(tree) + 240).toBeLessThanOrEqual(window.width - window.right)
+    expect(holeX(tree) + side).toBeLessThanOrEqual(window.width - window.right)
     expectHeld(tree.root, window, COLUMN_CONTENT)
   })
 
@@ -480,7 +538,7 @@ describe('in every window', () => {
     try {
       Object.assign(mockInsets, { left: 84 })
       const tree = await open(678, 466)
-      expect(holeX(tree) + 120).toBe(84 + (678 - 84) / 2)
+      expect(holeX(tree) + square(tree).props.width / 2).toBe(84 + (678 - 84) / 2)
       expect(clearance(square(tree))).toEqual({ start: 0, end: 84 })
     } finally {
       Object.defineProperty(I18nManager, 'isRTL', { configurable: true, value: false })
