@@ -45,6 +45,7 @@ beforeEach(() => {
   jest.restoreAllMocks()
   jest.mocked(sparkNotesWalletId).mockReset()
   jest.mocked(sparkNotesWalletId).mockResolvedValue('w_a')
+  jest.mocked(sparkConnectedWalletId).mockReset()
 })
 
 async function render(
@@ -329,6 +330,17 @@ describe('what belongs to one payment', () => {
       expect(saved.mock.calls).toEqual(told)
     })
 
+    // The payment can be another wallet's of the same id, whose note only its own read can say.
+    test.each([['lands', 'kept'], ['fails', 'refused']] as const)('and %s with it open again, says nothing of a note still being read', async (_name, end) => {
+      const { tree, settle, open } = await closeWhileSaving(jest.fn())
+      jest.mocked(sparkNotesWalletId).mockReturnValue(new Promise(() => undefined))
+      await open()
+      expect(noteRow(tree)).toBeUndefined()
+      await ReactTestRenderer.act(async () => settle[end](new Error('ENOSPC')))
+      expect(noteRow(tree)).toBeUndefined()
+      expect(tree.root.findAllByType(Field)).toHaveLength(0)
+    })
+
     test('and fails with it open again, opens no editor by itself', async () => {
       const { tree, settle, open } = await closeWhileSaving(jest.fn())
       await open()
@@ -336,6 +348,19 @@ describe('what belongs to one payment', () => {
       expect(tree.root.findAllByType(Field)).toHaveLength(0)
       expect(noteRow(tree)?.props.label).toBe('Your note, Add')
     })
+  })
+
+  // What the field of a payment that left still sends, as a keyboard's last change can.
+  test('a change typed in the note of a payment no longer shown reaches no other', async () => {
+    const tree = await render(A)
+    await press(noteRow(tree)!.props.onPress)
+    const late = tree.root.findByType(Field).props.onChangeText
+    await ReactTestRenderer.act(async () => {
+      tree.update(<TransactionDetailSheet item={B} onClose={() => undefined} />)
+    })
+    await ReactTestRenderer.act(async () => late('Rent'))
+    expect(tree.root.findAllByType(Field)).toHaveLength(0)
+    expect(noteRow(tree)?.props.label).toBe('Your note, Add')
   })
 
   test('a receipt still being checked when the payment is closed never opens on it again', async () => {

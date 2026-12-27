@@ -263,6 +263,18 @@ describe('a window with room for both', () => {
     expect(clearance(scroll)).toEqual({ start: 0, end: 0 })
   })
 
+  test('another payment starts at its top, and the same one touched again stays where it was read to', async () => {
+    const tree = await render()
+    const scroll = () => pane(tree)!.findByType(ScrollView).instance
+    await touch(tree, 'a')
+    const first = scroll()
+    expect(Boolean(first)).toBe(true)
+    await touch(tree, 'a')
+    expect(scroll() === first).toBe(true)
+    await touch(tree, 'b')
+    expect(scroll() === first).toBe(false)
+  })
+
   test('a screen reader reaches the detail by its heading, which the sheet does not take', async () => {
     const heading = (tree: Tree) => tree.root.findByType(TransactionDetail).findAllByType(Text)[0]!.props.accessibilityRole
     const wide = await render()
@@ -445,10 +457,11 @@ describe('what ends the choice', () => {
   })
 
   // Read at every commit, since a choice cleared by an effect is still drawn in the commit before it.
-  test('the lock takes it in the commit that brings it, and the unlock finds nothing chosen', async () => {
+  test('the lock takes it and its mark in the commit that brings it, and the unlock finds nothing chosen', async () => {
     const drawn: number[] = []
     let tree!: Tree
-    const read = () => drawn.push(tree.root.findAllByType(TransactionDetail).length)
+    const read = () =>
+      drawn.push(tree.root.findAllByType(TransactionDetail).length + rows(tree).filter(row => row.props.state?.selected).length)
     tree = await render(app(false))
     await touch(tree, 'a')
     await lock(tree, true, read)
