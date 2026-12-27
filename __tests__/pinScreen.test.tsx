@@ -292,9 +292,10 @@ describe('drawn with no outline', () => {
 })
 
 describe('the keypad holds still', () => {
+  // The column is known by its gutters. What fills the screen holds the scroll alone, whatever is in it.
   const boxesAround = (tree: ReactTestRenderer.ReactTestRenderer) => {
     let column = key(tree, '1').parent
-    while (column && flat(column.props.style).flex !== 1) {
+    while (column && (typeof column.type !== 'string' || flat(column.props.style).padding !== space.xl)) {
       column = column.parent
     }
     return column!.children.filter(child => typeof child !== 'string').length

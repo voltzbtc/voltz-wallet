@@ -12,6 +12,9 @@ export const PAD_KEY = 72
 const HELD_SCALE = 0.9
 // Three keys and the two gaps between them.
 export const PAD_WIDTH = PAD_KEY * 3 + space.md * 2
+// The rows of the keypad, and the gaps between them.
+export const PAD_ROWS = 4
+export const PAD_GAPS = (PAD_ROWS - 1) * space.md
 
 export const padStyles = StyleSheet.create({
   // A phone keypad reads 1 2 3 from the left in every language, so the grid never mirrors in RTL.
@@ -31,6 +34,7 @@ export function PadKey({
   icon,
   accessibilityLabel,
   inert,
+  height = PAD_KEY,
   fillsRow = false,
   onPress,
 }: {
@@ -40,6 +44,8 @@ export function PadKey({
   // For a key whose glyph a screen reader would read as a symbol rather than as what it does.
   accessibilityLabel?: string
   inert: boolean
+  // For a keypad that works out what each row of a short window gets. The width and the full radius stay.
+  height?: number
   // Takes the height of the row it stands in, for a keypad whose rows give way on a short window. The
   // width and the full radius stay.
   fillsRow?: boolean
@@ -49,6 +55,7 @@ export function PadKey({
   const reduced = useReduceMotion()
   const styles = useStyles()
   const held = useRef(new Animated.Value(0)).current
+  const size = fillsRow ? styles.rowFill : { height }
   // Kept between renders, since a digit typed draws every key again with its spring still running.
   const scale = useMemo(
     () => held.interpolate({ inputRange: [0, 1], outputRange: [1, reduced ? 1 : HELD_SCALE] }),
@@ -84,14 +91,14 @@ export function PadKey({
       accessible={!inert}
       importantForAccessibility={inert ? 'no-hide-descendants' : 'auto'}
       accessibilityElementsHidden={inert}
-      style={[styles.keyHit, fillsRow && styles.rowHit]}>
+      style={[styles.keyHit, fillsRow ? styles.rowHit : size]}>
       {({ pressed }) => (
         <Animated.View
-          style={[styles.keyWrap, fillsRow && styles.rowFill, { transform: [{ scale }] }]}>
+          style={[styles.keyWrap, size, { transform: [{ scale }] }]}>
           <View
             style={[
               styles.key,
-              fillsRow && styles.rowFill,
+              size,
               inert ? styles.keyEmpty : styles.keyFill,
               pressed && !inert && styles.keyPressed,
             ]}>
