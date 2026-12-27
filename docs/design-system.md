@@ -55,6 +55,10 @@ screen, a sheet and a list ask it for a measure and never read a side inset or a
   sort, the letters) takes the same sides.
 - **A size worked out from a width takes the width it is drawn in**, from `boxWidth` or from `onLayout`,
   never the window's: the swatches, the word grid, the photo to adjust.
+- **The scanner's square fits the height it gets.** It is 240 in the middle of the camera where that and its
+  line fit. In a short area, a phone lying down or half a window, the gap to the line closes to 12, the
+  square goes up to 12 from the edge, and only then it shrinks, to no less than 88. `finderIn` in
+  `ScanScreen` answers all three, and the hole in the black and the four corners take the same numbers.
 
 ### Vertical rhythm
 
