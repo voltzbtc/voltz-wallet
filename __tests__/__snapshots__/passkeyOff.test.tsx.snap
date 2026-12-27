@@ -457,8 +457,8 @@ exports[`what the screens draw Add wallet, restoring 1`] = `
                     "gap": 8,
                   },
                   {
-                    "flexBasis": "40%",
                     "flexGrow": 1,
+                    "width": "40%",
                   },
                 ]
               }
@@ -555,8 +555,8 @@ exports[`what the screens draw Add wallet, restoring 1`] = `
                     "gap": 8,
                   },
                   {
-                    "flexBasis": "40%",
                     "flexGrow": 1,
+                    "width": "40%",
                   },
                 ]
               }
@@ -653,8 +653,8 @@ exports[`what the screens draw Add wallet, restoring 1`] = `
                     "gap": 8,
                   },
                   {
-                    "flexBasis": "40%",
                     "flexGrow": 1,
+                    "width": "40%",
                   },
                 ]
               }
@@ -751,8 +751,8 @@ exports[`what the screens draw Add wallet, restoring 1`] = `
                     "gap": 8,
                   },
                   {
-                    "flexBasis": "40%",
                     "flexGrow": 1,
+                    "width": "40%",
                   },
                 ]
               }
@@ -849,8 +849,8 @@ exports[`what the screens draw Add wallet, restoring 1`] = `
                     "gap": 8,
                   },
                   {
-                    "flexBasis": "40%",
                     "flexGrow": 1,
+                    "width": "40%",
                   },
                 ]
               }
@@ -947,8 +947,8 @@ exports[`what the screens draw Add wallet, restoring 1`] = `
                     "gap": 8,
                   },
                   {
-                    "flexBasis": "40%",
                     "flexGrow": 1,
+                    "width": "40%",
                   },
                 ]
               }
@@ -1045,8 +1045,8 @@ exports[`what the screens draw Add wallet, restoring 1`] = `
                     "gap": 8,
                   },
                   {
-                    "flexBasis": "40%",
                     "flexGrow": 1,
+                    "width": "40%",
                   },
                 ]
               }
@@ -1143,8 +1143,8 @@ exports[`what the screens draw Add wallet, restoring 1`] = `
                     "gap": 8,
                   },
                   {
-                    "flexBasis": "40%",
                     "flexGrow": 1,
+                    "width": "40%",
                   },
                 ]
               }
@@ -1241,8 +1241,8 @@ exports[`what the screens draw Add wallet, restoring 1`] = `
                     "gap": 8,
                   },
                   {
-                    "flexBasis": "40%",
                     "flexGrow": 1,
+                    "width": "40%",
                   },
                 ]
               }
@@ -1339,8 +1339,8 @@ exports[`what the screens draw Add wallet, restoring 1`] = `
                     "gap": 8,
                   },
                   {
-                    "flexBasis": "40%",
                     "flexGrow": 1,
+                    "width": "40%",
                   },
                 ]
               }
@@ -1437,8 +1437,8 @@ exports[`what the screens draw Add wallet, restoring 1`] = `
                     "gap": 8,
                   },
                   {
-                    "flexBasis": "40%",
                     "flexGrow": 1,
+                    "width": "40%",
                   },
                 ]
               }
@@ -1535,8 +1535,8 @@ exports[`what the screens draw Add wallet, restoring 1`] = `
                     "gap": 8,
                   },
                   {
-                    "flexBasis": "40%",
                     "flexGrow": 1,
+                    "width": "40%",
                   },
                 ]
               }
@@ -4172,8 +4172,8 @@ exports[`what the screens draw first run, restoring 1`] = `
                           "gap": 8,
                         },
                         {
-                          "flexBasis": "40%",
                           "flexGrow": 1,
+                          "width": "40%",
                         },
                       ]
                     }
@@ -4270,8 +4270,8 @@ exports[`what the screens draw first run, restoring 1`] = `
                           "gap": 8,
                         },
                         {
-                          "flexBasis": "40%",
                           "flexGrow": 1,
+                          "width": "40%",
                         },
                       ]
                     }
@@ -4368,8 +4368,8 @@ exports[`what the screens draw first run, restoring 1`] = `
                           "gap": 8,
                         },
                         {
-                          "flexBasis": "40%",
                           "flexGrow": 1,
+                          "width": "40%",
                         },
                       ]
                     }
@@ -4466,8 +4466,8 @@ exports[`what the screens draw first run, restoring 1`] = `
                           "gap": 8,
                         },
                         {
-                          "flexBasis": "40%",
                           "flexGrow": 1,
+                          "width": "40%",
                         },
                       ]
                     }
@@ -4564,8 +4564,8 @@ exports[`what the screens draw first run, restoring 1`] = `
                           "gap": 8,
                         },
                         {
-                          "flexBasis": "40%",
                           "flexGrow": 1,
+                          "width": "40%",
                         },
                       ]
                     }
@@ -4662,8 +4662,8 @@ exports[`what the screens draw first run, restoring 1`] = `
                           "gap": 8,
                         },
                         {
-                          "flexBasis": "40%",
                           "flexGrow": 1,
+                          "width": "40%",
                         },
                       ]
                     }
@@ -4760,8 +4760,8 @@ exports[`what the screens draw first run, restoring 1`] = `
                           "gap": 8,
                         },
                         {
-                          "flexBasis": "40%",
                           "flexGrow": 1,
+                          "width": "40%",
                         },
                       ]
                     }
@@ -4858,8 +4858,8 @@ exports[`what the screens draw first run, restoring 1`] = `
                           "gap": 8,
                         },
                         {
-                          "flexBasis": "40%",
                           "flexGrow": 1,
+                          "width": "40%",
                         },
                       ]
                     }
@@ -4956,8 +4956,8 @@ exports[`what the screens draw first run, restoring 1`] = `
                           "gap": 8,
                         },
                         {
-                          "flexBasis": "40%",
                           "flexGrow": 1,
+                          "width": "40%",
                         },
                       ]
                     }
@@ -5054,8 +5054,8 @@ exports[`what the screens draw first run, restoring 1`] = `
                           "gap": 8,
                         },
                         {
-                          "flexBasis": "40%",
                           "flexGrow": 1,
+                          "width": "40%",
                         },
                       ]
                     }
@@ -5152,8 +5152,8 @@ exports[`what the screens draw first run, restoring 1`] = `
                           "gap": 8,
                         },
                         {
-                          "flexBasis": "40%",
                           "flexGrow": 1,
+                          "width": "40%",
                         },
                       ]
                     }
@@ -5250,8 +5250,8 @@ exports[`what the screens draw first run, restoring 1`] = `
                           "gap": 8,
                         },
                         {
-                          "flexBasis": "40%",
                           "flexGrow": 1,
+                          "width": "40%",
                         },
                       ]
                     }
@@ -6361,8 +6361,8 @@ exports[`what the screens draw the import step on its own 1`] = `
                     "gap": 8,
                   },
                   {
-                    "flexBasis": "40%",
                     "flexGrow": 1,
+                    "width": "40%",
                   },
                 ]
               }
@@ -6459,8 +6459,8 @@ exports[`what the screens draw the import step on its own 1`] = `
                     "gap": 8,
                   },
                   {
-                    "flexBasis": "40%",
                     "flexGrow": 1,
+                    "width": "40%",
                   },
                 ]
               }
@@ -6557,8 +6557,8 @@ exports[`what the screens draw the import step on its own 1`] = `
                     "gap": 8,
                   },
                   {
-                    "flexBasis": "40%",
                     "flexGrow": 1,
+                    "width": "40%",
                   },
                 ]
               }
@@ -6655,8 +6655,8 @@ exports[`what the screens draw the import step on its own 1`] = `
                     "gap": 8,
                   },
                   {
-                    "flexBasis": "40%",
                     "flexGrow": 1,
+                    "width": "40%",
                   },
                 ]
               }
@@ -6753,8 +6753,8 @@ exports[`what the screens draw the import step on its own 1`] = `
                     "gap": 8,
                   },
                   {
-                    "flexBasis": "40%",
                     "flexGrow": 1,
+                    "width": "40%",
                   },
                 ]
               }
@@ -6851,8 +6851,8 @@ exports[`what the screens draw the import step on its own 1`] = `
                     "gap": 8,
                   },
                   {
-                    "flexBasis": "40%",
                     "flexGrow": 1,
+                    "width": "40%",
                   },
                 ]
               }
@@ -6949,8 +6949,8 @@ exports[`what the screens draw the import step on its own 1`] = `
                     "gap": 8,
                   },
                   {
-                    "flexBasis": "40%",
                     "flexGrow": 1,
+                    "width": "40%",
                   },
                 ]
               }
@@ -7047,8 +7047,8 @@ exports[`what the screens draw the import step on its own 1`] = `
                     "gap": 8,
                   },
                   {
-                    "flexBasis": "40%",
                     "flexGrow": 1,
+                    "width": "40%",
                   },
                 ]
               }
@@ -7145,8 +7145,8 @@ exports[`what the screens draw the import step on its own 1`] = `
                     "gap": 8,
                   },
                   {
-                    "flexBasis": "40%",
                     "flexGrow": 1,
+                    "width": "40%",
                   },
                 ]
               }
@@ -7243,8 +7243,8 @@ exports[`what the screens draw the import step on its own 1`] = `
                     "gap": 8,
                   },
                   {
-                    "flexBasis": "40%",
                     "flexGrow": 1,
+                    "width": "40%",
                   },
                 ]
               }
@@ -7341,8 +7341,8 @@ exports[`what the screens draw the import step on its own 1`] = `
                     "gap": 8,
                   },
                   {
-                    "flexBasis": "40%",
                     "flexGrow": 1,
+                    "width": "40%",
                   },
                 ]
               }
@@ -7439,8 +7439,8 @@ exports[`what the screens draw the import step on its own 1`] = `
                     "gap": 8,
                   },
                   {
-                    "flexBasis": "40%",
                     "flexGrow": 1,
+                    "width": "40%",
                   },
                 ]
               }
