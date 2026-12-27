@@ -430,7 +430,8 @@ const between = (value: number, low: number, high: number): number => Math.min(h
 // the middle. As the room goes, the gap to the words closes, then the square goes up, and then it shrinks,
 // each from where the last ended, so a longer line or a resize moves them by no more than it takes.
 function finderIn(height: number, words: number): Finder {
-  const side = between(height - words - 3 * space.md, FINDER_LEAST, FINDER)
+  // Whole, since react-native-svg drops the fraction of its own width and height and would cut the corners.
+  const side = between(Math.floor(height - words - 3 * space.md), FINDER_LEAST, FINDER)
   const middle = (height - side) / 2
   const gap = between(middle - words - space.md, space.md, space.xl)
   const top = Math.max(space.md, Math.min(middle, height - space.md - words - gap - side))
