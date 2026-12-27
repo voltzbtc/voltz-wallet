@@ -39,7 +39,7 @@ import { font, qrFrame, radius, rhythm, space, textScale, touch } from '../theme
 import { RECEIPT_PREFIX, shareCardImage, sharePdfFile } from '../wallet/addressCard'
 import { formatClock } from '../wallet/clock'
 import { formatSats } from '../wallet/amount'
-import type { KeypadKey } from '../wallet/amountEntry'
+import { entryText, type KeypadKey } from '../wallet/amountEntry'
 import { fiatAffixes, localizeAmount, type FiatCurrency } from '../wallet/fiat'
 import { resolveDisplayCurrency } from '../wallet/fiatDisplay'
 import { deviceDateTimePrefs, resolveDefaultFiat } from '../wallet/deviceLocale'
@@ -151,8 +151,8 @@ async function readRate(currency: FiatCurrency): Promise<number | null> {
 // The amount as typed, before it is charged: sats grouped as every sats figure is, a currency in its own
 // affixes and the language's separators.
 function typedText(typed: string, unit: ChargeUnit): string {
-  if (unit.kind === 'sats') {
-    return formatSats(typedValue(typed))
+  if (unit.kind !== 'fiat') {
+    return entryText(typed, unit.kind === 'sats')
   }
   const { before, after } = fiatAffixes(unit.currency)
   return `${before}${localizeAmount(typed === '' ? '0' : typed)}${after}`
