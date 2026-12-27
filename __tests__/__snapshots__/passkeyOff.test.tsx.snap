@@ -3538,6 +3538,12 @@ exports[`what the screens draw first run, restoring 1`] = `
   }
 >
   <View
+    edges={
+      [
+        "top",
+        "bottom",
+      ]
+    }
     style={
       {
         "backgroundColor": "#000000",
@@ -5452,6 +5458,12 @@ exports[`what the screens draw first run, the welcome 1`] = `
   }
 >
   <View
+    edges={
+      [
+        "top",
+        "bottom",
+      ]
+    }
     style={
       {
         "backgroundColor": "#000000",

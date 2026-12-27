@@ -1,13 +1,15 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
-import { AccessibilityInfo, Animated, Text, View } from 'react-native'
+import { AccessibilityInfo, Animated, StyleSheet, Text, View } from 'react-native'
+import * as SafeArea from 'react-native-safe-area-context'
 import i18n from '../src/i18n'
 import { PinScreen } from '../src/screens/PinScreen'
 import { DollarModeProvider } from '../src/wallet/dollarMode'
 import { TabIcon } from '../src/components/TabIcon'
 import { isBiometricUnlockEnabled, lockBiometricsAllowed, unlockWithBiometrics } from '../src/wallet/biometrics'
 import { clearPinFailures, enterPin, pinWaitLeft, verifyPin } from '../src/wallet/pin'
-import { palettes, textScale } from '../src/theme'
+import { layout, palettes, space, textScale } from '../src/theme'
+import { restoreWindow, setWindow } from './support/window'
 
 // The suite reads the dark palette, which every install opens in.
 const colors = palettes.dark
@@ -695,5 +697,38 @@ describe('the wait after too many wrong PINs', () => {
     expect(allText(tree)).toContain(i18n.t('pin.wait', { time: '1:00' }))
     await typeSix(tree)
     expect(enterPin).not.toHaveBeenCalled()
+  })
+})
+
+// The keypad and the lines round it, in the stages and in the navigator alike.
+describe('the sides of the PIN', () => {
+  const sidesAt = async (width: number, insets: { left: number; right: number }) => {
+    const spy = jest.spyOn(SafeArea, 'useSafeAreaInsets').mockReturnValue({ top: 0, bottom: 0, ...insets })
+    setWindow(width, 900)
+    try {
+      const tree = await render(lock())
+      return tree.root
+        .findAllByType(View)
+        .map(node => StyleSheet.flatten(node.props.style))
+        .find(style => style?.padding === space.xl)!
+    } finally {
+      spy.mockRestore()
+      restoreWindow()
+    }
+  }
+
+  it('are the gutters alone on a phone', async () => {
+    const style = await sidesAt(390, { left: 0, right: 0 })
+    expect(style.paddingStart).toBeUndefined()
+    expect(style.paddingEnd).toBeUndefined()
+  })
+
+  it('clear an inset by its own value, and leave the step in a wide window', async () => {
+    expect(await sidesAt(466, { left: 0, right: 62 })).toMatchObject({
+      paddingStart: space.xl,
+      paddingEnd: 62 + space.xl,
+    })
+    const wide = await sidesAt(1024, { left: 0, right: 0 })
+    expect(1024 - Number(wide.paddingStart) - Number(wide.paddingEnd)).toBe(layout.step)
   })
 })

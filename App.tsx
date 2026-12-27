@@ -12,7 +12,7 @@ import {
 } from 'react-native'
 import { FontScaleProvider } from './src/components/Text'
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler'
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
+import { SafeAreaProvider, SafeAreaView, type Edge } from 'react-native-safe-area-context'
 import { useTranslation } from 'react-i18next'
 import {
   getInitialNotification,
@@ -95,6 +95,7 @@ import { dropPendingDeeplink } from './src/wallet/deeplink'
 import { dropPendingPush } from './src/wallet/pushRoute'
 import { MerchantScreen } from './src/screens/MerchantScreen'
 import { BackButton } from './src/components/BackHeader'
+import { sidePadding, useWindowLayout } from './src/hooks/useWindowLayout'
 
 type Stage =
   | 'loading'
@@ -119,6 +120,9 @@ const EDGE_DISTANCE = 2 * space.xxl
 const EDGE_FLING = 500
 // How often a session switch asks again whether the call it waits on has ended.
 const IDLE_POLL_MS = 250
+// The sides are left to what each stage draws. SafeAreaView pads the whole stage, the scroll area and the
+// fill with it, and a Screen inside would clear the same inset again.
+const STAGE_EDGES: Edge[] = ['top', 'bottom']
 // One object for the app's whole life: the card starts at Copy again whenever its note is a new
 // object, so a fresh literal on each render would undo Copied at every re-render.
 const NO_NOTE: SupportNote = { mail: null, text: null }
@@ -840,7 +844,7 @@ function App(): React.JSX.Element {
   function lock(onDone: (gen: number, pin: string, opens?: Session) => void | Promise<void>) {
     const gen = lockSeq
     return (
-      <SafeAreaView testID="lock" style={styles.safeArea} onLayout={lockDrawn}>
+      <SafeAreaView testID="lock" edges={STAGE_EDGES} style={styles.safeArea} onLayout={lockDrawn}>
         {!erasing && (
           <PinScreen
             key={gen}
@@ -863,10 +867,8 @@ function App(): React.JSX.Element {
   function merchantExitLock() {
     const gen = lockSeq
     return (
-      <SafeAreaView style={styles.safeArea}>
-        <View style={styles.exitBack}>
-          <BackButton onBack={() => setMerchantExit(false)} />
-        </View>
+      <SafeAreaView edges={STAGE_EDGES} style={styles.safeArea}>
+        <ExitBack onBack={() => setMerchantExit(false)} />
         {!erasing && (
           <PinScreen
             key={gen}
@@ -918,11 +920,11 @@ function App(): React.JSX.Element {
             ) : stage === 'locked' ? (
               lock(unlocked)
             ) : stage === 'setPin' ? (
-              <SafeAreaView style={styles.safeArea}>
+              <SafeAreaView edges={STAGE_EDGES} style={styles.safeArea}>
                 <PinScreen mode="set" onDone={persistPin} />
               </SafeAreaView>
             ) : (stage === 'passkeyWords' || stage === 'passkeyVerify') && owed ? (
-              <SafeAreaView style={styles.safeArea}>
+              <SafeAreaView edges={STAGE_EDGES} style={styles.safeArea}>
                 <PasskeyWordsScreen
                   walletId={owed.id}
                   pass={owed.pass}
@@ -935,7 +937,7 @@ function App(): React.JSX.Element {
                 />
               </SafeAreaView>
             ) : stage === 'biometrics' && offer ? (
-              <SafeAreaView style={styles.safeArea}>
+              <SafeAreaView edges={STAGE_EDGES} style={styles.safeArea}>
                 <BiometricOfferScreen
                   kind={offer.kind}
                   onEnable={enableOffered}
@@ -943,14 +945,14 @@ function App(): React.JSX.Element {
                 />
               </SafeAreaView>
             ) : (
-              <SafeAreaView style={styles.safeArea}>
+              <SafeAreaView edges={STAGE_EDGES} style={styles.safeArea}>
                 <GestureDetector gesture={edgeBack}>
                   <View style={styles.stage}>
                     {/* Scrolls because at the largest text sizes the logo, the message, both
                         actions and the support address are taller than the screen, and a centred
                         overflow is cut at both ends. */}
                     {stage === 'bootFailed' && (
-                      <ScrollView contentContainerStyle={styles.centredStage}>
+                      <CentredStage>
                         <Image source={require('./src/assets/logo.png')} style={styles.logo} />
                         <ScreenTitle
                           centered
@@ -989,7 +991,7 @@ function App(): React.JSX.Element {
                         {/* The address is on screen whether or not a mail opens, since a boot
                             that cannot open the wallets leaves no other page that names it. */}
                         <SupportMailCard note={mail.note ?? NO_NOTE} />
-                      </ScrollView>
+                      </CentredStage>
                     )}
 
                     {/* The ways to a new wallet give way when the store's age signal says the person
@@ -997,17 +999,17 @@ function App(): React.JSX.Element {
                         a backup that carried the list, the words of a wallet this device held bring it
                         back, and the write refuses any other (wallet.ts). */}
                     {minor && (stage === 'welcome' || stage === 'backup') && (
-                      <ScrollView contentContainerStyle={styles.centredStage}>
+                      <CentredStage>
                         <Image source={require('./src/assets/logo.png')} style={styles.logo} />
                         <AdultsOnly restore={{ label: t('welcome.import'), onPress: () => setStage('import') }} />
                         <TermsAcceptance style={styles.welcomeTerms} />
-                      </ScrollView>
+                      </CentredStage>
                     )}
 
                     {/* Scrolls as the boot failure does, since at the largest text sizes the
                         actions and the terms line under them can be taller than the screen. */}
                     {stage === 'welcome' && !minor && (
-                      <ScrollView contentContainerStyle={styles.centredStage}>
+                      <CentredStage>
                         <Image source={require('./src/assets/logo.png')} style={styles.logo} />
                         <ScreenTitle
                           centered
@@ -1043,7 +1045,7 @@ function App(): React.JSX.Element {
                           </Txt>
                         </Touch>
                         <TermsAcceptance style={styles.welcomeTerms} />
-                      </ScrollView>
+                      </CentredStage>
                     )}
 
                     {stage === 'backup' && !minor && (
@@ -1138,6 +1140,22 @@ function App(): React.JSX.Element {
 function Committed({ mark, onCommit }: { mark: number; onCommit: () => void }): null {
   useEffect(() => onCommit(), [mark, onCommit])
   return null
+}
+
+// A stage outside the navigator that draws no Screen. It takes the step's width.
+function CentredStage({ children }: { children: React.ReactNode }): React.JSX.Element {
+  const styles = useStyles()
+  const sides = sidePadding(useWindowLayout(), 'step', styles.centredStage)
+  return <ScrollView contentContainerStyle={sides ? [styles.centredStage, sides] : styles.centredStage}>{children}</ScrollView>
+}
+
+function ExitBack({ onBack }: { onBack: () => void }): React.JSX.Element {
+  const styles = useStyles()
+  return (
+    <View style={[styles.exitBack, sidePadding(useWindowLayout(), 'usable', styles.exitBack)]}>
+      <BackButton onBack={onBack} />
+    </View>
+  )
 }
 
 const useStyles = makeStyles(colors => ({

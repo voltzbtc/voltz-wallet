@@ -33,6 +33,7 @@ import { useChargeCard, type CodeNow, type LeaveAsked } from '../hooks/useCharge
 import { useRevealAnswer } from '../hooks/useRevealAnswer'
 import { printLine, useCanPrint, useReceiptJobs } from '../hooks/useReceiptJobs'
 import { useSideBySide } from '../hooks/useSideBySide'
+import { sidePadding, useWindowLayout } from '../hooks/useWindowLayout'
 import { useColors } from '../hooks/useTheme'
 import { font, qrFrame, radius, rhythm, space, textScale, touch } from '../theme'
 import { RECEIPT_PREFIX, shareCardImage, sharePdfFile } from '../wallet/addressCard'
@@ -171,6 +172,8 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
   const { t, i18n } = useTranslation()
   const colors = useColors()
   const large = !useSideBySide()
+  // The title and Exit are the stage's header, so they keep to the window's usable edges.
+  const headerSides = sidePadding(useWindowLayout(), 'usable', styles.header)
   const fontScale = useFontScale()
   const figureCap = large ? textScale.aboveKeypadMax : undefined
   const figures = useRef<ScrollView>(null)
@@ -738,7 +741,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
   )
 
   const header = (
-    <Regroup style={[styles.header, large && styles.headerStacked]}>
+    <Regroup style={[styles.header, large && styles.headerStacked, headerSides]}>
       {/* A title that wraps at the largest text sizes leaves the figures under it no height on a short
           window, so there it keeps to one line and shrinks to fit it. */}
       {large ? (

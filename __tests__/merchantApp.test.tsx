@@ -1,11 +1,14 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
-import { AppState, BackHandler, DeviceEventEmitter, Text } from 'react-native'
+import { AppState, BackHandler, DeviceEventEmitter, StyleSheet, Text } from 'react-native'
 import RNFS from 'react-native-fs'
+import * as SafeArea from 'react-native-safe-area-context'
 import * as Keychain from 'react-native-keychain'
 import App from '../App'
 import i18n from '../src/i18n'
+import { BackButton } from '../src/components/BackHeader'
 import { PinScreen } from '../src/screens/PinScreen'
+import { space } from '../src/theme'
 import { RELOCK_AFTER_MS } from '../src/wallet/relock'
 import { activeWalletOwingWords } from '../src/wallet/passkey'
 import { startChargeMode } from '../src/wallet/merchantMode'
@@ -267,6 +270,18 @@ describe('the exit (I2)', () => {
     expect(gate.props).toMatchObject({ mode: 'enter', accept: 'either', biometrics: false })
     expect(allText(tree)).toContain(i18n.t('merchant.exitPin'))
     expect(allText(tree)).toContain(i18n.t('pin.forgot'))
+  })
+
+  test('the way back clears the inset of its own side', async () => {
+    const insets = jest.spyOn(SafeArea, 'useSafeAreaInsets').mockReturnValue({ top: 0, bottom: 0, left: 62, right: 0 })
+    try {
+      const tree = await bootIntoMode()
+      await pressId(tree, 'charge-exit')
+      const row = tree.root.findByType(BackButton).parent!
+      expect(StyleSheet.flatten(row.props.style)).toMatchObject({ paddingStart: 62 + space.lg, paddingEnd: space.lg })
+    } finally {
+      insets.mockRestore()
+    }
   })
 
   test('a wrong PIN leaves the mode on; the right one opens the wallet and ends the mode', async () => {
