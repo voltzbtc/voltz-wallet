@@ -30,6 +30,7 @@
     { "name": "contact-new", "boot": "app", "open": { "route": "ContactEdit" }, "expect": [{ "key": "contacts.addressHint" }] },
     { "name": "contact-edit", "boot": "app", "open": { "route": "ContactEdit", "params": { "contact": { "id": "walk-contact-1", "name": "Alice Moreau", "address": "alice@example.com" } } }, "expect": [{ "key": "contacts.remove" }] },
     { "name": "wallets", "boot": "app", "open": { "route": "Wallets" }, "expect": [{ "text": "Corner shop" }] },
+    {"name": "adjust-photo", "boot": "app", "open": {"route": "AdjustWalletPhoto", "params": {"uri": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAKAAAAB4CAIAAAD6wG44AAABUElEQVR42u3SMRGAQBAEwReGACQQELwC4hdBjBIkoABD4OGSK46uGgXb255pUuGaCX4BfI050DJ6uHndwx19hLvPLVxspaytAAMGDBgwYMCAAQMGDBgwYMCAAQMGDBgwYMCAAQMGDBgwYMBfBzZ0vVMCBgwYMGDAgAEDBgwYMGDAgAEDBgwYMGDAgAEDBgwYMGDAgAEDBgw4D9jQ9U4JGDBgwIABAwYMGDBgwIABAwYMGDBgwIABAwYMGDBgwIABAwYMGDDgPGBD1zslYMCAAQMGDBgwYMCAAQMGDBgwYMCAAQMGDBgwYMCAAQMGDBgwYMCA84ANXe+UgAEDBgwYMGDAgAEDBgwYMGDAgAEDBgwYMGDAgAEDBgwYMGDAgAEDzgM2dL1TAgYMGDBgwIABAwYMGDBgwIABAwYMGDBgwIABAwYMGDBgwIC/DqyqAS7eC4uCmqX2+jHIAAAAAElFTkSuQmCC", "width": 160, "height": 120}}, "expect": [{"key": "adjustPhoto.use"}]},
     { "name": "wallet-edit", "boot": "app", "open": { "route": "EditWallet" }, "expect": [{ "key": "editWallet.color" }] },
     { "name": "address", "boot": "app", "open": { "route": "LnAddress" }, "expect": [{ "key": "receive.lnPayLink" }] },
     { "name": "domain", "boot": "app", "open": { "route": "Domain" }, "expect": [{ "key": "useDomain.entry" }] },
