@@ -4,6 +4,8 @@ import { join } from 'path'
 import ReactTestRenderer from 'react-test-renderer'
 import { I18nManager, Modal, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import { Sheet } from '../src/components/Sheet'
+import { useSideBySide } from '../src/hooks/useSideBySide'
+import { HeldWidth } from '../src/hooks/useWindowLayout'
 import { layout, palettes, radius, space } from '../src/theme'
 import { restoreWindow, setWindow } from './support/window'
 
@@ -122,6 +124,27 @@ describe('in a narrow window with a side inset', () => {
     // The strip a finger drags stops at the inset, which also centres the grabber over the content.
     expect(handle().marginHorizontal).toBe(-space.xl)
   })
+})
+
+// The menu is a third of a tablet's window, and a sheet opened from it is not.
+it('regroups what it holds by itself, whatever opened it', () => {
+  const beside: boolean[] = []
+  function Probe(): null {
+    beside.push(useSideBySide())
+    return null
+  }
+  setWindow(1024, 1366, 1.353)
+  ReactTestRenderer.act(() => {
+    tree = ReactTestRenderer.create(
+      <HeldWidth.Provider value={376}>
+        <Probe />
+        <Sheet visible onClose={() => undefined} closeLabel="close">
+          <Probe />
+        </Sheet>
+      </HeldWidth.Provider>,
+    )
+  })
+  expect(beside).toEqual([false, true])
 })
 
 it('keeps what was typed when the window changes size', () => {

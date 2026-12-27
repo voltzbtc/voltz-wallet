@@ -16,7 +16,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useReduceMotion } from '../hooks/useReduceMotion'
 import { useRevealFocused } from '../hooks/useRevealFocused'
-import { sheetSides, useWindowLayout } from '../hooks/useWindowLayout'
+import { HeldWidth, sheetSides, useWindowLayout } from '../hooks/useWindowLayout'
 import { useCloseOnLock } from './UnderLock'
 import { MODAL_ORIENTATIONS } from './modalOrientations'
 import { radius, space } from '../theme'
@@ -274,25 +274,28 @@ export function Sheet({
       onRequestClose={requestClose}
       onShow={onShow}
       onDismiss={Platform.OS === 'ios' ? onDismiss : undefined}>
-      {keyboard ? (
-        // Inside the Modal, because the Modal is its own native window and a provider outside it does
-        // not reach in. No offset, because that window starts at the top of the screen. Padding on
-        // Android too: on Android 15 and later React Native draws every Modal window edge to edge
-        // (ReactModalHostView.kt), and the system does not resize an edge-to-edge window for the
-        // keyboard. See the note in Screen.tsx.
-        //
-        // It fills the window with the backdrop inside, because an auto-height avoider gives the panel's
-        // maxHeight nothing to resolve against, and iOS then leaves a searchable list's last row unpainted.
-        <KeyboardAvoidingView style={styles.fill} behavior="padding">
-          {backdrop}
-          {panel}
-        </KeyboardAvoidingView>
-      ) : (
-        <>
-          {backdrop}
-          {panel}
-        </>
-      )}
+      {/* A sheet opened from a narrower container, such as the menu, is not held by it. */}
+      <HeldWidth.Provider value={Infinity}>
+        {keyboard ? (
+          // Inside the Modal, because the Modal is its own native window and a provider outside it does
+          // not reach in. No offset, because that window starts at the top of the screen. Padding on
+          // Android too: on Android 15 and later React Native draws every Modal window edge to edge
+          // (ReactModalHostView.kt), and the system does not resize an edge-to-edge window for the
+          // keyboard. See the note in Screen.tsx.
+          //
+          // It fills the window with the backdrop inside, because an auto-height avoider gives the panel's
+          // maxHeight nothing to resolve against, and iOS then leaves a searchable list's last row unpainted.
+          <KeyboardAvoidingView style={styles.fill} behavior="padding">
+            {backdrop}
+            {panel}
+          </KeyboardAvoidingView>
+        ) : (
+          <>
+            {backdrop}
+            {panel}
+          </>
+        )}
+      </HeldWidth.Provider>
     </Modal>
   )
 }
