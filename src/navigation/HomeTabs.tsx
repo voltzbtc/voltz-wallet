@@ -15,6 +15,7 @@ import VoltzWordmark from '../assets/voltz-text.svg'
 import { useAccent } from '../wallet/dollarMode'
 import { font, noTopEdge, space } from '../theme'
 import { makeStyles, useColors } from '../hooks/useTheme'
+import { useWindowLayout } from '../hooks/useWindowLayout'
 
 export type HomeTabsParamList = { History: undefined; Home: undefined; Buy: undefined }
 
@@ -100,6 +101,7 @@ export function HomeTabs(): React.JSX.Element {
   const insets = useSafeAreaInsets()
   const { fontScale } = useWindowDimensions()
   const height = tabBarHeight(insets.bottom, fontScale, Platform.OS)
+  const page = useWindowLayout()
 
   return (
     <Tab.Navigator
@@ -114,6 +116,10 @@ export function HomeTabs(): React.JSX.Element {
         headerTitle: renderLogo,
         headerLeft: renderMenuButton,
         headerRight: renderBellButton,
+        // The library puts the physical left inset at the start of the line in both directions, so right to
+        // left the two marks, and the logo centred between them, would take each other's side.
+        headerLeftContainerStyle: page.capped && { marginStart: page.inset.start },
+        headerRightContainerStyle: page.capped && { marginEnd: page.inset.end },
         tabBarStyle: [styles.tabBar, { height }],
         tabBarActiveTintColor: accent,
         tabBarInactiveTintColor: colors.textSecondary,

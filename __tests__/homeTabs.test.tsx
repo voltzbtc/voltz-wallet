@@ -1,5 +1,6 @@
 import React from 'react'
-import { Platform, StyleSheet, Text } from 'react-native'
+import { I18nManager, Platform, StyleSheet, Text } from 'react-native'
+import * as SafeArea from 'react-native-safe-area-context'
 import ReactTestRenderer from 'react-test-renderer'
 import { DefaultTheme, NavigationContainer, createNavigationContainerRef } from '@react-navigation/native'
 import i18n from '../src/i18n'
@@ -158,6 +159,38 @@ test('the menu and the bell stand on the page gutter and answer a finger as ever
     const target = tree.root.findAllByType(Touch).find(node => node.props.label === label)
     expect(StyleSheet.flatten(target?.props.style).paddingHorizontal).toBe(space.xl)
     expect(target?.props.feedback).toBe('link')
+  }
+})
+
+// A physical inset lands on one end of the header, and right to left the ends trade places.
+test.each([
+  [false, 0, 62],
+  [true, 62, 0],
+])('the menu and the bell clear an inset on the right on its own side (right to left %s)', async (rtl, start, end) => {
+  const insets = jest.spyOn(SafeArea, 'useSafeAreaInsets').mockReturnValue({ top: 0, bottom: 0, left: 0, right: 62 })
+  Object.defineProperty(I18nManager, 'isRTL', { configurable: true, value: rtl })
+  try {
+    const tree = await render()
+    const sidesOf = (label: string, key: 'marginStart' | 'marginEnd'): number[] => {
+      const found: number[] = []
+      for (
+        let node = tree.root.findAllByType(Touch).find(touch => touch.props.label === label)!.parent;
+        node !== null;
+        node = node.parent
+      ) {
+        const value = StyleSheet.flatten(node.props.style)?.[key]
+        if (value !== undefined) {
+          found.push(value)
+        }
+      }
+      return found
+    }
+    expect(new Set(sidesOf(i18n.t('nav.menu'), 'marginStart'))).toEqual(new Set([start]))
+    expect(new Set(sidesOf(i18n.t('notifications.title'), 'marginEnd'))).toEqual(new Set([end]))
+    ReactTestRenderer.act(() => tree.unmount())
+  } finally {
+    Object.defineProperty(I18nManager, 'isRTL', { configurable: true, value: false })
+    insets.mockRestore()
   }
 })
 

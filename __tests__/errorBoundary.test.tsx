@@ -1,9 +1,12 @@
 import React from 'react';
 import ReactTestRenderer from 'react-test-renderer';
-import { Text } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { initialWindowMetrics } from 'react-native-safe-area-context';
 import i18n from 'i18next';
 import '../src/i18n';
 import { ErrorBoundary } from '../src/components/ErrorBoundary';
+import { layout, space } from '../src/theme';
+import { restoreWindow, setWindow } from './support/window';
 
 // A throw inside render is the whole point of this component, and React logs it to console.error on
 // the way past. Silenced per test so a passing run does not print a stack that reads like a failure.
@@ -139,4 +142,35 @@ it('follows the language, so the fallback is a floor and not the copy', async ()
   } finally {
     await i18n.changeLanguage('en-US');
   }
+});
+
+// It stands outside the provider the other screens read their insets from.
+describe('the sides of the recovery screen', () => {
+  const launch = initialWindowMetrics!.insets;
+  const sides = (width: number): Record<string, unknown> => {
+    setWindow(width, 800);
+    const tree = render(
+      <ErrorBoundary>
+        <Bomb live />
+      </ErrorBoundary>,
+    );
+    return StyleSheet.flatten(tree.root.findAllByType(View)[0]!.props.style) as Record<string, unknown>;
+  };
+
+  afterEach(() => {
+    Object.assign(launch, { right: 0 });
+    restoreWindow();
+  });
+
+  it('are the padding alone on a phone', () => {
+    expect(sides(390)).toMatchObject({ padding: space.xl });
+    expect(sides(390).paddingStart).toBeUndefined();
+  });
+
+  it('clear the inset the window opened with, and leave the step in a wide window', () => {
+    const wide = sides(1024);
+    expect(1024 - Number(wide.paddingStart) - Number(wide.paddingEnd)).toBe(layout.step);
+    Object.assign(launch, { right: 62 });
+    expect(sides(466)).toMatchObject({ paddingStart: space.xl, paddingEnd: 62 + space.xl });
+  });
 });
