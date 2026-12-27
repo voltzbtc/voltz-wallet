@@ -932,8 +932,8 @@ shows against any gateway. The rest depends on fields of the gateway's answers:
 - **StoreKit's test environment does not report every change.** At utility priority too, 4 of 18
   purchases approved or resolved right after another change were not relayed in 20 s. In three the app
   asked the store again and was answered with nothing, and in one it did not ask again. So a case about
-  an update makes its purchase again, under a new reference, until one is relayed or 35 s pass. A core
-  that relays nothing fails there.
+  an update makes its purchase again, under a new reference, until one is relayed or 25 s pass. A core
+  that relays nothing fails there. The run's summary says how many purchases each case made.
 - **The test store itself can stand still.** In one of 24 rounds of the approved, declined, interrupted
   and lost update cases it settled none of 9 purchases in a row for 45 s, so there was no update and
   nothing to list, and two cases failed. The other 94 passed. `ios-check.yml` runs a failing case again,
