@@ -139,9 +139,7 @@ describe('how far a sideways row reaches', () => {
 
 // Right to left, React Native writes `paddingLeft` over `paddingStart` and `left` over `start`, so a
 // style with both would draw a physical inset on one side and lose it on the other.
-// These two pad a glyph inside a row and never reach the helper.
-it('no style that could meet a side inset pads by left or right', () => {
-  const inside = ['PassphraseField.tsx', 'ImportScreen.tsx']
+describe('the source', () => {
   const files: string[] = [path.join(__dirname, '../App.tsx')]
   const read = (folder: string): void => {
     for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
@@ -154,9 +152,29 @@ it('no style that could meet a side inset pads by left or right', () => {
     }
   }
   read(path.join(__dirname, '../src'))
-  expect(files.length).toBeGreaterThan(200)
-  const asking = files.filter(file => /\bpadding(Left|Right):/.test(fs.readFileSync(file, 'utf8')))
-  expect(asking.map(file => path.basename(file)).sort()).toEqual(inside.sort())
+  const saying = (pattern: RegExp): string[] =>
+    files.filter(file => pattern.test(fs.readFileSync(file, 'utf8'))).map(file => path.basename(file)).sort()
+
+  it('is read whole', () => {
+    expect(files.length).toBeGreaterThan(200)
+  })
+
+  // These two pad a glyph inside a row and never reach the helper.
+  it('no style that could meet a side inset pads by left or right', () => {
+    expect(saying(/\bpadding(Left|Right):/)).toEqual(['ImportScreen.tsx', 'PassphraseField.tsx'])
+  })
+
+  // Every other reader takes the height, the text size, or an inset at the top or the bottom.
+  it('reads a side inset in one place, and a window width in one place but for two previews', () => {
+    expect(saying(/\binsets(\(\))?\??\.(left|right)\b/)).toEqual(['useWindowLayout.ts'])
+    // The preview of a card is at most 280 wide, less than any window with a side inset has left.
+    expect(saying(/\bwindow\.width\b/)).toEqual(['AddressShareSheet.tsx', 'ReceiptShare.tsx', 'useWindowLayout.ts'])
+    expect(saying(/\{[^{}=]*\bwidth\b[^{}=]*\} = useWindowDimensions\(/)).toEqual(['useWindowLayout.ts'])
+    // Handed over whole, to the hook's own arithmetic by the recovery screen, which stands outside the
+    // provider the hook needs, and to one that takes the height and the text size.
+    expect(saying(/\(useWindowDimensions\(\)/)).toEqual(['AmountSheet.tsx', 'ErrorBoundary.tsx'])
+    expect(saying(/\bDimensions\.get\b|\buseSafeAreaFrame\b/)).toEqual([])
+  })
 })
 
 describe('the sheet', () => {

@@ -93,6 +93,8 @@ src/
     browserTab.ts       the Custom Tab bridge's one reader, for a partner's page on Android
     gifts.ts            Bitrefill's address, with nothing that attributes the visit, and the platform that offers it
   hooks/  navigation/  components/  screens/
+    hooks/useWindowLayout.ts   the one reader of a side inset, and what turns a window into the widths
+                        and side padding a screen, a sheet, a list and the menu are drawn at
   assets/               bundled flags, asset and network marks, logos
 native/dnssec/          the Rust crate that proves a BIP-353 record on the device, behind a C interface and JNI
 __tests__/              the suite

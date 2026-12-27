@@ -276,6 +276,9 @@ before changing the code a trap names, and change both files together.
     writer chose.** Once a card's server is sent a code's invoice, that code takes no other card. Only
     `cardTap.ts` sends it, and every answer goes through `cardStep`, which drops one whose tap or code is
     no longer there. [trust-model](docs/trust-model.md)
+47. **A side inset is a physical side and a style's start is not.** Only `useWindowLayout.ts` turns one
+    into the other. An inset is written as a start or an end, never in a style that also has the left or
+    right spelling, which right to left replaces it. [design-system](docs/design-system.md)
 
 ## Tests
 
