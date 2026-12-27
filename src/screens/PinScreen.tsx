@@ -350,7 +350,7 @@ export function PinScreen(props: Props): React.JSX.Element {
           accessible
           accessibilityLabel={title}
           accessibilityValue={{ text: t('pin.dotsValue', { count: entered.length, total: PIN_LENGTH }) }}
-          style={[styles.dots, !reduced && { transform: [{ translateX: shake }] }]}>
+          style={[styles.dots, { transform: [{ translateX: shake }] }]}>
           {Array.from({ length: PIN_LENGTH }).map((_, i) => (
             <View key={i} style={[styles.dot, i < filled && { backgroundColor: accent }]} />
           ))}

@@ -9,6 +9,7 @@ import { DollarModeProvider } from '../src/wallet/dollarMode'
 import { layer, palettes, space } from '../src/theme'
 import { clearance, COLUMN_CONTENT, edgesOf, expectHeld, PHONES, setSideInsets, WIDE } from './support/clearance'
 import { restoreWindow, setWindow } from './support/window'
+import { atRest } from './support/atRest'
 
 // The suite reads the dark palette, which every install opens in.
 const colors = palettes.dark
@@ -181,14 +182,23 @@ describe('with reduced motion', () => {
 
   test('slides in from above with full motion', async () => {
     await renderWith(false)
-    expect(wrapStyle().transform).toBeDefined()
+    expect(atRest(wrapStyle().transform)).toBe(false)
     expect(wrapStyle().opacity).toBeDefined()
   })
 
   test('only fades, with no slide and no drag follow', async () => {
-    await renderWith(true)
-    expect(wrapStyle().transform).toBeUndefined()
+    const { handlers } = await renderWith(true)
+    expect(atRest(wrapStyle().transform)).toBe(true)
     expect(wrapStyle().opacity).toBeDefined()
+    // A finger still down, short of a dismissal.
+    ReactTestRenderer.act(() => {
+      handlers.onStartShouldSetResponderCapture!(event(200, 200, 1, 1))
+      handlers.onMoveShouldSetResponderCapture!(event(200, 190, 1, 400))
+      handlers.onResponderGrant!(event(190, 190, 400, 400))
+      handlers.onResponderMove!(event(190, 180, 400, 800))
+      jest.advanceTimersByTime(50)
+    })
+    expect(atRest(wrapStyle().transform)).toBe(true)
   })
 
   test('a swipe up still dismisses it by the same distance', async () => {

@@ -141,7 +141,7 @@ export function VerifyBackupScreen({
           <>
             <Animated.View
               testID="quiz-options"
-              style={[styles.options, !reduced && { transform: [{ translateX: shake }] }]}>
+              style={[styles.options, { transform: [{ translateX: shake }] }]}>
               {question.options.map(word => (
                 <Touch
                   key={`${question.position}-${word}`}

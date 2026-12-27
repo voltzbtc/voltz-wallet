@@ -44,15 +44,13 @@ function Ring({ delay, moving }: { delay: number; moving: boolean }): React.JSX.
   }, [delay, moving, progress])
 
   // At rest a ring is drawn faintly at its full size, so reduced motion keeps the sign and drops the
-  // movement.
-  const style = moving
-    ? {
-        opacity: progress.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
-        transform: [
-          { scale: progress.interpolate({ inputRange: [0, 1], outputRange: [REST_SCALE, 1] }) },
-        ],
-      }
-    : undefined
+  // movement. The ranges close rather than the values leaving the style (useReduceMotion.ts).
+  const style = {
+    opacity: progress.interpolate({ inputRange: [0, 1], outputRange: [1, moving ? 0 : 1] }),
+    transform: [
+      { scale: progress.interpolate({ inputRange: [0, 1], outputRange: [moving ? REST_SCALE : 1, 1] }) },
+    ],
+  }
   return (
     <Animated.View testID="nfc-ring" style={[styles.ring, style]}>
       <RingShape size={RING} width={RING_WIDTH} color={moving ? colors.textSecondary : colors.surfaceRaised} />

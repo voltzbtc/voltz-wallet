@@ -1137,24 +1137,24 @@ export function ReceiveSpark({
             <Animated.View
               style={[
                 styles.zoomCard,
-                !reduced && {
+                {
                   transform: [
                     {
                       translateX: zoom.interpolate({
                         inputRange: [0, 1],
-                        outputRange: [source.cx - page.centre, 0],
+                        outputRange: [reduced ? 0 : source.cx - page.centre, 0],
                       }),
                     },
                     {
                       translateY: zoom.interpolate({
                         inputRange: [0, 1],
-                        outputRange: [source.cy - page.height / 2, 0],
+                        outputRange: [reduced ? 0 : source.cy - page.height / 2, 0],
                       }),
                     },
                     {
                       scale: zoom.interpolate({
                         inputRange: [0, 1],
-                        outputRange: [source.size / zoomCard, 1],
+                        outputRange: [reduced ? 1 : source.size / zoomCard, 1],
                       }),
                     },
                   ],

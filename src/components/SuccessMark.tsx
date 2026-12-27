@@ -24,8 +24,15 @@ export function SuccessMark(): React.JSX.Element {
 
   useEffect(() => {
     animateTo(opacity, 1).start()
+  }, [opacity])
+
+  useEffect(() => {
+    if (reduced) {
+      scale.setValue(1)
+      return
+    }
     animateTo(scale, 1, motion.slow).start()
-  }, [opacity, scale])
+  }, [scale, reduced])
 
   return (
     <Animated.View
@@ -34,8 +41,7 @@ export function SuccessMark(): React.JSX.Element {
       accessibilityElementsHidden
       style={[
         styles.disc,
-        { backgroundColor: fill, opacity },
-        !reduced && { transform: [{ scale }] },
+        { backgroundColor: fill, opacity, transform: [{ scale }] },
       ]}>
       <TabIcon name="check" color={colors.onPrimary} size={MARK} strokeWidth={MARK_STROKE} />
     </Animated.View>
