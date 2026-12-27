@@ -240,7 +240,7 @@ export function GuardUnreadable({
 }): React.JSX.Element {
   const { t } = useTranslation()
   return (
-    <Screen layout="padded">
+    <Screen scroll layout="padded">
       <ErrorBox message={message} style={styles.error} />
       <View style={styles.retry}>
         <GradientButton label={t('common.retry')} onPress={onRetry} />

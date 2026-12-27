@@ -1,5 +1,5 @@
 import React from 'react'
-import { AccessibilityInfo, Text } from 'react-native'
+import { AccessibilityInfo, ScrollView, StyleSheet, Text } from 'react-native'
 import ReactTestRenderer from 'react-test-renderer'
 import RNFS from 'react-native-fs'
 import QRCode from 'react-native-qrcode-svg'
@@ -1375,6 +1375,20 @@ describe('T9 holds the charge for an exit or a pair already in doubt', () => {
 })
 
 describe('T9 says how a charge settled and offers no other (D-m)', () => {
+  // The mark and the amount are the whole screen, so a short window or a large text size has to be able to
+  // bring them back into view, and any other keeps them in the middle over Done.
+  test('received stands in the middle of a body that scrolls, with Done outside it', async () => {
+    const tree = await chargeWith({ kind: 'received' })
+    const said = say('allowance.charge.received', { amount: usdbFigure(USDB(2.1)) })
+    const body = tree.root.findAllByType(ScrollView).find(list => texts({ root: list } as never).includes(said))!
+    expect(StyleSheet.flatten(body.props.contentContainerStyle)).toMatchObject({
+      flexGrow: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+    })
+    expect(texts({ root: body } as never)).not.toContain(DONE)
+  })
+
   test('received says Received with its amount, and Done goes back', async () => {
     const tree = await chargeWith({ kind: 'received' })
     expect(runCharge).toHaveBeenCalledWith('wallet-a', preparedOf(MARINA, USDB(2.1)))

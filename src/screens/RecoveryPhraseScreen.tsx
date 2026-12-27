@@ -204,7 +204,7 @@ export function RecoveryPhraseScreen(): React.JSX.Element {
 
   if (state === 'failed') {
     return (
-      <Screen layout="padded">
+      <Screen key="failed" scroll layout="padded">
         <ErrorBox message={t('recovery.readFailed')} style={styles.error} />
         <View style={styles.retry}>
           <GradientButton label={t('common.retry')} onPress={check} />

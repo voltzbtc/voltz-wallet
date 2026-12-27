@@ -41,6 +41,21 @@ const STEP = [
 // screens is on the step.
 const MIXED: Record<string, number> = { StreetProtectionScreen: 1 }
 
+// The screens of a body that does not scroll. Four host a list of their own, one draws nothing, and the rest
+// hold a fixed drawing or two or three rows. Any other body can pass a short window or a large text size,
+// and what passes it is then out of reach.
+const STILL: Record<string, number> = {
+  ContactsScreen: 1,
+  CurrencyScreen: 1,
+  HistoryScreen: 1,
+  LanguageScreen: 1,
+  SendSpark: 1,
+  AdjustWalletPhotoScreen: 1,
+  MerchantScreen: 1,
+  AppearanceScreen: 1,
+  LegalScreen: 1,
+}
+
 // Each `<Screen` with its props, up to the `>` that closes the tag and not one inside a prop.
 function screensIn(source: string): string[] {
   return [...source.matchAll(/<Screen(?=[\s>])/g)].flatMap(({ index }) => {
@@ -62,6 +77,7 @@ const found = files.map(file => {
     name: file.replace('.tsx', ''),
     screens: tags.length,
     step: tags.filter(tag => tag.includes('measure="step"')).length,
+    still: tags.filter(tag => !/\sscroll[\s>]/.test(tag) && !tag.includes('layout="center"')).length,
   }
 })
 
@@ -81,4 +97,8 @@ test('a payment, a form and the first run take the step, whole', () => {
 test('every other screen takes the column', () => {
   const others = found.filter(({ name, step }) => !STEP.includes(name) && step !== (MIXED[name] ?? 0))
   expect(others).toEqual([])
+})
+
+test('every other body scrolls', () => {
+  expect(Object.fromEntries(found.filter(({ still }) => still > 0).map(({ name, still }) => [name, still]))).toEqual(STILL)
 })
