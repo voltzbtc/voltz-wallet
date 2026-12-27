@@ -17,9 +17,12 @@ import QRCode from 'react-native-qrcode-svg'
 import Svg from 'react-native-svg'
 import RNFS from 'react-native-fs'
 import i18n from '../src/i18n'
+import { BackButton } from '../src/components/BackHeader'
+import { Card } from '../src/components/Card'
 import { EntryFigure } from '../src/components/EntryFigure'
 import { FigureRow } from '../src/components/FigureRow'
 import { GradientButton } from '../src/components/GradientButton'
+import { HeaderTitle } from '../src/components/HeaderTitle'
 import { Notice } from '../src/components/Notice'
 import { PaperReceipt, paperReceiptLayout } from '../src/components/PaperReceipt'
 import { ReceiptAnswer } from '../src/components/ReceiptAnswer'
@@ -133,6 +136,14 @@ async function press(key: string): Promise<void> {
   await ReactTestRenderer.act(async () => {
     found.props.onPress()
   })
+  await settle()
+}
+
+// The header's way back, on the receipt alone.
+const back = (): ReactTestRenderer.ReactTestInstance | undefined =>
+  tree!.root.findAll(node => typeof node.props.onPress === 'function' && node.props.accessibilityLabel === t('common.back'))[0]
+async function pressBack(): Promise<void> {
+  await ReactTestRenderer.act(async () => back()!.props.onPress())
   await settle()
 }
 
@@ -329,7 +340,7 @@ describe('what Paid offers', () => {
     expectPaid()
     expect(labels()).toEqual([t('merchant.printReceipt'), t('merchant.sendReceipt'), t('merchant.newCharge')])
     await toReceipt()
-    expect(labels()).toEqual([t('merchant.sendPhoto'), t('merchant.sendPdf'), t('common.back')])
+    expect(labels()).toEqual([t('merchant.sendPdf'), t('merchant.sendPhoto')])
   })
 
   test('nothing with the switch off, whatever the lock', async () => {
@@ -470,7 +481,7 @@ describe('what Paid offers', () => {
     await mount()
     await toPaid()
     await toReceipt()
-    expect(labels()).toEqual([t('merchant.sendPhoto'), t('common.back')])
+    expect(labels()).toEqual([t('merchant.sendPhoto')])
   })
 
   // A footer has no cap, so there three buttons and an answer would push New charge off a short window.
@@ -498,7 +509,7 @@ describe('what Paid offers', () => {
       // Each button once, New charge in the footer alone.
       expect(labels()).toEqual([t('receipt.printAgain'), t('merchant.sendReceipt'), t('merchant.newCharge')])
       await toReceipt()
-      expect(scrolled()).toEqual([t('merchant.sendPhoto'), t('merchant.sendPdf'), t('common.back')])
+      expect(scrolled()).toEqual([t('merchant.sendPdf'), t('merchant.sendPhoto')])
       expect(labels()).toEqual(scrolled())
     } finally {
       await ReactTestRenderer.act(async () => Dimensions.set({ window: start, screen: start }))
@@ -738,13 +749,49 @@ describe('the receipt', () => {
     expect(ground[0]!.props.fill).toBe(palettes.light.qrSurface)
   })
 
+  test('the way back is the header’s, before the title, and only here', async () => {
+    await allow()
+    await mount()
+    expect(back()).toBeUndefined()
+    await toPaid()
+    expect(back()).toBeUndefined()
+    await toReceipt()
+    const row = tree!.root.findByType(HeaderTitle).parent!
+    expect(row.findByType(BackButton)).toBeDefined()
+    const parts = row.findAll(node => node.type === BackButton || node.type === HeaderTitle)
+    expect(parts.map(node => node.type)).toEqual([BackButton, HeaderTitle])
+    // The title gives way, since the row holds the way back and Exit too.
+    expect(StyleSheet.flatten(row.props.style)).toMatchObject({ flexDirection: 'row', flexShrink: 1 })
+  })
+
+  test('the card takes the width of the content with the paper in its middle, and the photo is the last button', async () => {
+    await allow()
+    await mount()
+    await toPaid()
+    await toReceipt()
+    let card = tree!.root.findAllByType(PaperReceipt).at(-1)!.parent!
+    while (card.type !== Card) {
+      card = card.parent!
+    }
+    expect(StyleSheet.flatten(card.findAllByType(View)[0]!.props.style)).toMatchObject({
+      alignSelf: 'stretch',
+      alignItems: 'center',
+    })
+    const [asPdf, asPhoto] = tree!.root.findAllByType(GradientButton)
+    expect(asPdf!.props).toMatchObject({ label: t('merchant.sendPdf'), variant: 'secondary' })
+    expect(asPhoto!.props).toMatchObject({ label: t('merchant.sendPhoto') })
+    expect(asPhoto!.props.variant).toBeUndefined()
+    expect(asPhoto!.props.icon.props.name).toBe('share')
+    expect(asPhoto!.props.icon.props.size).toBeLessThanOrEqual(font.size.base * font.naturalLine)
+  })
+
   test('Back and Android’s back return to its Paid', async () => {
     await allow()
     await mount()
     await toPaid()
     await toReceipt()
     expect(has(t('merchant.paid'))).toBe(false)
-    await press('common.back')
+    await pressBack()
     expectPaid()
     expect(backListeners).toEqual([])
 
@@ -806,7 +853,7 @@ describe('the phone’s lock over the receipt', () => {
 
   // Back reads the lock again, which replaces the read under way. Exit does not.
   test.each([
-    ['Back', () => press('common.back')],
+    ['Back', () => pressBack()],
     ['Exit', pressExit],
   ])('%s while the press reads the lock shares nothing', async (_name, leave) => {
     await allow()
@@ -822,7 +869,7 @@ describe('the phone’s lock over the receipt', () => {
   })
 
   test.each([
-    ['Back', () => press('common.back')],
+    ['Back', () => pressBack()],
     ['Exit', pressExit],
   ])('a photo drawn after %s writes no file', async (_name, leave) => {
     await allow()
@@ -839,7 +886,7 @@ describe('the phone’s lock over the receipt', () => {
   })
 
   test.each([
-    ['Back', () => press('common.back')],
+    ['Back', () => pressBack()],
     ['a phone pinned', async () => phone.lock('pinned')],
   ])('a photo written after %s is not shared, and is removed', async (_name, leave) => {
     await allow()
@@ -893,7 +940,7 @@ describe('Paid stands whatever the receipt does', () => {
     await press('merchant.sendPhoto')
     expect(has(t('merchant.receiptFailed'))).toBe(false)
     expect(shares()).toBe(1)
-    await press('common.back')
+    await pressBack()
     expectPaid()
   })
 
@@ -907,7 +954,7 @@ describe('Paid stands whatever the receipt does', () => {
     try {
       await press('merchant.sendPhoto')
       expect(button('merchant.sendPhoto')!.props.loading).toBe(true)
-      expect(button('common.back')!.props.disabled).toBeFalsy()
+      expect(back()!.props.disabled).toBeFalsy()
       await ReactTestRenderer.act(async () => {
         await jest.advanceTimersByTimeAsync(5_000)
       })
@@ -916,7 +963,7 @@ describe('Paid stands whatever the receipt does', () => {
     }
     await settle()
     expect(has(t('merchant.receiptFailed'))).toBe(true)
-    await press('common.back')
+    await pressBack()
     expectPaid()
     expect(has(t('merchant.receiptFailed'))).toBe(false)
   })
@@ -931,7 +978,7 @@ describe('Paid stands whatever the receipt does', () => {
     await press('merchant.sendPhoto')
     expect(has(t('merchant.receiptFailed'))).toBe(true)
     expect(JSON.stringify(warn.mock.calls)).not.toContain('/var/')
-    await press('common.back')
+    await pressBack()
     expectPaid()
     await press('merchant.newCharge')
     expect(button('merchant.charge')).toBeDefined()
@@ -964,7 +1011,7 @@ describe('Paid stands whatever the receipt does', () => {
   })
 
   test.each([
-    ['Back', () => press('common.back')],
+    ['Back', () => pressBack()],
     ['Exit', pressExit],
   ])('a drawing that answers after %s opens no share sheet', async (_name, leave) => {
     await allow()
@@ -1020,7 +1067,7 @@ test('opens no setting, asks no permission and writes no setting through every r
   iosShares.mockRejectedValue(new Error('no'))
   await press('merchant.sendPhoto')
   await press('merchant.sendPdf')
-  await press('common.back')
+  await pressBack()
   phone.lock('pinned')
   await foreground()
   await press('merchant.newCharge')
@@ -1230,7 +1277,7 @@ describe('the print', () => {
     await printPaper()
     await toReceipt()
     expect(tree!.root.findAllByType(PaperReceipt).length).toBeGreaterThan(0)
-    await press('common.back')
+    await pressBack()
     expect(spins('merchant.printReceipt')).toBe(true)
     await ReactTestRenderer.act(async () => button('merchant.printReceipt')!.props.onPress())
     await settle()
@@ -1668,7 +1715,7 @@ describe('the PDF', () => {
   })
 
   test.each([
-    ['Back', () => press('common.back')],
+    ['Back', () => pressBack()],
     ['Exit', pressExit],
   ])('one written after %s is not shared', async (_name, leave) => {
     await allow()
@@ -1698,7 +1745,7 @@ describe('the PDF', () => {
     await press('merchant.sendPdf')
     expect(said()).toEqual([])
     expect(shares()).toBe(1)
-    await press('common.back')
+    await pressBack()
     expectPaid()
   })
 

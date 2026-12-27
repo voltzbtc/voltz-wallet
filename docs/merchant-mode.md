@@ -140,10 +140,12 @@ No Lightning card has paid a charge on a device yet.
 ## The receipt
 
 Paid can offer Print receipt and Send receipt over New charge. Print hands the receipt to the phone's
-print screen, or to the printer the owner chose. Send draws it in Paid's place, on paper white (`PaperReceipt`, [receipt.md](receipt.md)),
-with Send as photo, Send as PDF and Back. What the receipt states comes from the charge that was paid and
-the record that paid it, both kept with Paid, so neither the code of a later charge nor the payment of an
-earlier one reaches it. The photo and the PDF carry the orange wordmark and the print the black one.
+print screen, or to the printer the owner chose. Send draws it in Paid's place, on paper white (`PaperReceipt`,
+[receipt.md](receipt.md)), with Send as PDF and Send as photo under it. The way back to Paid is the arrow in the
+header, or Android's back, so nothing that leaves the receipt stands where New charge was. What the receipt
+states comes from the charge that was paid and the record that paid it, both kept with Paid, so neither the
+code of a later charge nor the payment of an earlier one reaches it. The photo and the PDF carry the orange
+wordmark and the print the black one.
 
 The print screen and the share sheet show the owner's apps, files, printers and contacts to whoever holds
 the phone, so either opens only while both of these hold (`counterOffers` in `src/wallet/merchant.ts`):

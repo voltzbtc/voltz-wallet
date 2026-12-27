@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AppState, BackHandler, Platform, ScrollView, StyleSheet, View } from 'react-native'
 import type Svg from 'react-native-svg'
 import { useTranslation } from 'react-i18next'
+import { BackButton } from '../components/BackHeader'
 import { FooterAnswer, Screen } from '../components/Screen'
 import { HeaderTitle } from '../components/HeaderTitle'
 import { ScreenTitle } from '../components/ScreenTitle'
@@ -26,6 +27,7 @@ import { PAPER_WIDTH, paperExportSize, PaperReceipt } from '../components/PaperR
 import { printsAgain, ReceiptAnswer } from '../components/ReceiptAnswer'
 import { receiptCardView } from '../components/ReceiptCard'
 import { Regroup } from '../components/Regroup'
+import { Row } from '../components/Row'
 import { TabIcon } from '../components/TabIcon'
 import { useFontScale } from '../components/Text'
 import { useUnderLock } from '../components/UnderLock'
@@ -772,7 +774,10 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
 
   const header = (
     <Regroup style={[styles.header, large && styles.headerStacked, headerSides]}>
-      <HeaderTitle maxFontSizeMultiplier={figureCap}>{t('merchant.title')}</HeaderTitle>
+      <Row style={styles.titled}>
+        {phase.kind === 'receipt' && <BackButton onBack={closeReceipt} />}
+        <HeaderTitle maxFontSizeMultiplier={figureCap}>{t('merchant.title')}</HeaderTitle>
+      </Row>
       <Touch
         onPress={() => leave('exit')}
         feedback="link"
@@ -831,12 +836,6 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
     const label = t('receipt.cardLabel', { title: view.title, amount: view.amount })
     const actions = (
       <>
-        <GradientButton
-          label={t('merchant.sendPhoto')}
-          loading={sharing === 'photo'}
-          disabled={sharing === 'photo' || !offers.send}
-          onPress={() => sendReceipt('photo', open)}
-        />
         {canMakePdf() && (
           <GradientButton
             label={t('merchant.sendPdf')}
@@ -846,7 +845,13 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
             onPress={() => sendReceipt('pdf', open)}
           />
         )}
-        <GradientButton label={t('common.back')} variant="secondary" onPress={closeReceipt} />
+        <GradientButton
+          label={t('merchant.sendPhoto')}
+          loading={sharing === 'photo'}
+          disabled={sharing === 'photo' || !offers.send}
+          icon={<TabIcon name="share" color={colors.onPrimary} size={18} />}
+          onPress={() => sendReceipt('photo', open)}
+        />
       </>
     )
     return (
@@ -856,7 +861,6 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
           key="receipt"
           layout="center"
           measure="step"
-          contentStyle={styles.paidBody}
           footer={
             large ? undefined : (
               <View style={styles.footer}>
@@ -865,7 +869,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
               </View>
             )
           }>
-          <Card>
+          <Card centered style={styles.stretched}>
             {fromCopy && (
               <ExportCopy testID="counter-receipt-export">
                 <PaperReceipt
@@ -959,7 +963,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
             <SuccessMark />
             <View
               testID="paid-word"
-              style={styles.paidWord}
+              style={styles.stretched}
               onLayout={event => restPaid({ word: event.nativeEvent.layout.y })}>
               <ScreenTitle
                 centered
@@ -1286,7 +1290,7 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
   },
-  // One row, since the title shrinks to the room Exit leaves it.
+  // One row, since the title shrinks to the room Exit and the receipt's way back leave it.
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1299,6 +1303,9 @@ const styles = StyleSheet.create({
     flexDirection: 'column',
     alignItems: 'flex-start',
     gap: 0,
+  },
+  titled: {
+    flexShrink: 1,
   },
   // The word is narrower than its target, so it is held at the target's end, and the target at the header's,
   // beside the title and stacked under it.
@@ -1364,7 +1371,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space.sm,
   },
-  paidWord: {
+  stretched: {
     alignSelf: 'stretch',
   },
   receiptActions: {
