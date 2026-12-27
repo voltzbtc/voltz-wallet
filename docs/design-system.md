@@ -400,6 +400,10 @@ contextual.
   box would set the row's height. A `Touch` laid across (`flexDirection: 'row'`) sets
   `alignItems: 'center'` itself, because the floor's own centring then runs along the row and the
   content rides at the top of the box.
+- **A second mark in a tab's header stands beside the bell and never moves it.** The bell keeps the content's
+  gutter in every tab, and the marks are `space.lg` apart, half of it inside each target. Each target is 44 by
+  its own padding, with no `hitSlop`, which would reach over the one beside it. The two are 100 wide, and a 320
+  wide window leaves 102 at each side of the logo.
 
 See [Apple HIG, Icons](https://developer.apple.com/design/human-interface-guidelines/sf-symbols).
 

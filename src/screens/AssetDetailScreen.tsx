@@ -435,14 +435,13 @@ export function AssetDetailScreen(): React.JSX.Element {
         />
       )}
 
-      {/* Side by side the halves hold their labels on one line; at the larger text sizes they stack, each
-          across the screen, with the scan below them, as Home does, so no label is drawn smaller than
-          the other. */}
+      {/* Side by side the halves hold their labels on one line, as Home's do, since the narrowest would break
+          the word; at the larger text sizes they stack, each across the screen, with the scan below them. */}
       <Regroup style={[styles.actions, !sideBySide && styles.actionsStacked]}>
         <View style={sideBySide && styles.pill}>
           <GradientButton
             label={t('home.send')}
-            singleLine={!sideBySide}
+            singleLine
             icon={<TabIcon name="send" color={colors.onPrimary} size={22} strokeWidth={3} />}
             onPress={() => navigation.navigate('Send', { assetId })}
           />
@@ -451,7 +450,7 @@ export function AssetDetailScreen(): React.JSX.Element {
         <View style={sideBySide && styles.pill}>
           <GradientButton
             label={t('home.receive')}
-            singleLine={!sideBySide}
+            singleLine
             icon={<TabIcon name="receive" color={colors.onPrimary} size={22} strokeWidth={3} />}
             onPress={() => navigation.navigate('Receive', { assetId })}
           />

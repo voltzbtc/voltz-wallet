@@ -666,7 +666,9 @@ describe('the activity rows at large text', () => {
     const tree = await render()
     const figures = movementFigures(tree)
     expect(figures.length).toBeGreaterThan(0)
-    expect(figuresHeldOut(tree.root)).toEqual([])
+    // The two actions shrink on one line as a figure does and are none.
+    const actions = [i18n.t('home.send'), i18n.t('home.receive')]
+    expect(figuresHeldOut(tree.root).filter(text => !actions.includes(text))).toEqual([])
     // Each row is a FigureRow, whose figure side keeps its width up to a share of the row.
     const inRows = new Set(tree.root.findAllByType(FigureRow).flatMap(row => figuresIn(row)))
     for (const figure of figures) {
@@ -1082,10 +1084,13 @@ describe('the actions at each text size', () => {
     expect(send(tree).props.singleLine).toBe(true)
   })
 
-  it('keeps them in a row, with the labels as they were, at the default size', async () => {
+  // One line in the row too, as Home's: a half 102 wide broke "Receive" inside the word.
+  it('keeps them in a row, each label on one line, at the default size', async () => {
     setScale(1)
     const tree = await render()
     expect(group(tree).flexDirection).toBe('row')
-    expect(send(tree).props.singleLine).toBe(false)
+    const labels = [i18n.t('home.send'), i18n.t('home.receive')]
+    const pair = tree.root.findAllByType(GradientButton).filter(n => labels.includes(n.props.label as string))
+    expect(pair.map(n => n.props.singleLine)).toEqual([true, true])
   })
 })

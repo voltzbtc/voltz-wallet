@@ -131,7 +131,11 @@ function HistoryHeaderActions(): React.JSX.Element {
   const [open, setOpen] = useState(false)
   return (
     <View style={styles.headerActions}>
-      <Touch onPress={() => setOpen(true)} feedback="link" hitSlop={space.md} label={t('history.export.title')}>
+      <Touch
+        onPress={() => setOpen(true)}
+        feedback="link"
+        label={t('history.export.title')}
+        style={styles.headerShare}>
         <TabIcon name="share" color={colors.text} />
       </Touch>
       <BellButton grouped />
@@ -681,8 +685,12 @@ const useStyles = makeStyles(colors => ({
   headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space.lg,
-    paddingHorizontal: space.xl,
+  },
+  // The two marks stand `space.lg` apart, half of it inside each target, so both keep the touch floor in the
+  // room a 320 wide window leaves beside the logo.
+  headerShare: {
+    paddingStart: space.md,
+    paddingEnd: space.sm,
   },
   // Nothing at all, because the FlatList below is the scrolling surface and pads its own content, so
   // any padding here would stop the list short of the screen edge and leave background under it.
