@@ -10,7 +10,7 @@ import { EntryFigure } from '../src/components/EntryFigure'
 import { Notice } from '../src/components/Notice'
 import { SuccessMark } from '../src/components/SuccessMark'
 import { FontScaleProvider } from '../src/components/Text'
-import { UnderLock } from '../src/components/UnderLock'
+import { openModalCount, UnderLock } from '../src/components/UnderLock'
 import { MerchantScreen } from '../src/screens/MerchantScreen'
 import { font, rhythm, space, textScale } from '../src/theme'
 import { formatSats } from '../src/wallet/amount'
@@ -730,6 +730,12 @@ describe('a card on iPhone', () => {
     expect(offered()).toBe(false)
   })
 
+  test('the button’s icon is no taller than its label, so the button is as tall as Cancel under it', async () => {
+    await mountWithCode()
+    expect(tapButton().props.icon.props).toMatchObject({ name: 'nfc' })
+    expect(tapButton().props.icon.props.size).toBeLessThanOrEqual(font.size.base * font.naturalLine)
+  })
+
   test('a refusal that came before the invoice left draws its line with the button back', async () => {
     await mountWithCode()
     await press(t('merchant.cardTap'))
@@ -763,6 +769,123 @@ describe('a card on iPhone', () => {
     expect(tree!.root.findAllByProps({ testID: 'card-line' })).toHaveLength(0)
     expect(tapButton()).toBeUndefined()
     expect(button(t('merchant.again'))).toBeDefined()
+  })
+})
+
+// The enlarged code is a window over the charge screen, so whatever ends the code or speaks of it has to
+// close it, or the counter waits in front of a code that is already paid.
+describe('the enlarged code', () => {
+  onAndroid()
+  const LABEL = (): string => t('merchant.codeLabel', { amount: formatFiat(21, 'BRL') })
+  const codes = (): Node[] =>
+    tree!.root.findAll(node => typeof node.props.onPress === 'function' && node.props.accessibilityLabel === LABEL())
+  // A view under Jest measures nothing, so the code's own answers here.
+  async function enlarge(): Promise<void> {
+    for (const node of tree!.root.findAll(n => n.props.accessibilityLabel === LABEL())) {
+      const host = node.instance as { measureInWindow?: unknown } | null
+      if (host && typeof host.measureInWindow === 'function') {
+        host.measureInWindow = (cb: (x: number, y: number, width: number) => void) => cb(100, 200, 204)
+      }
+    }
+    await act(() => codes()[0]!.props.onPress())
+  }
+  // Drawn once more, in a window that counts itself as open.
+  async function enlarged(): Promise<void> {
+    await mountWithCode()
+    await enlarge()
+    expect(qr()).toEqual([ONE, ONE])
+    expect(openModalCount()).toBe(1)
+  }
+  const closed = (): void => expect(openModalCount()).toBe(0)
+
+  test('a tap opens it, told as the code it is and what a tap does, and a tap around it closes it', async () => {
+    await enlarged()
+    expect(codes()[0]!.props).toMatchObject({
+      accessibilityRole: 'button',
+      accessibilityHint: t('receive.enlargeQr'),
+    })
+    const around = tree!.root.find(
+      node => typeof node.props.onPress === 'function' && node.props.accessibilityLabel === t('common.close'),
+    )
+    await act(() => around.props.onPress())
+    await pass(1_000)
+    expect(qr()).toEqual([ONE])
+    closed()
+  })
+
+  test('Paid closes it', async () => {
+    await enlarged()
+    await receives(ONE)
+    expect(has(t('merchant.paid'))).toBe(true)
+    expect(qr()).toEqual([])
+    closed()
+  })
+
+  test('the payment of another code leaves it up', async () => {
+    await mountWithCode()
+    await press(t('common.cancel'))
+    await charge(TWO, false)
+    await enlarge()
+    await receives(ONE)
+    expect(qr()).toEqual([TWO, TWO])
+  })
+
+  test('the exit’s PIN closes it, and going back finds the code at its own size', async () => {
+    await enlarged()
+    await press(t('merchant.exit'))
+    expect(onExit).toHaveBeenCalledTimes(1)
+    await act(() => lock(true))
+    closed()
+    await act(() => lock(false))
+    expect(qr()).toEqual([ONE])
+  })
+
+  test('a lock that nobody here asked for closes it', async () => {
+    await enlarged()
+    await act(() => lock(true))
+    expect(qr()).toEqual([ONE])
+    closed()
+  })
+
+  test('a code taken off the screen takes it along, and the next one opens at its own size', async () => {
+    await enlarged()
+    await press(t('common.cancel'))
+    expect(qr()).toEqual([])
+    closed()
+    await charge(TWO, false)
+    expect(qr()).toEqual([TWO])
+    closed()
+  })
+
+  test('the expiry closes it', async () => {
+    await enlarged()
+    await leaves(1_000)
+    expect(qr()).toEqual([ONE, ONE])
+    await pass(1_000)
+    expect(has(t('merchant.expired'))).toBe(true)
+    expect(qr()).toEqual([])
+    closed()
+  })
+
+  // The line about a card is under it.
+  test('a card closes it, and so does each thing its server says', async () => {
+    await enlarged()
+    await tag()
+    expect(has(t('merchant.cardSending'))).toBe(true)
+    expect(qr()).toEqual([ONE])
+    closed()
+
+    await enlarge()
+    expect(qr()).toEqual([ONE, ONE])
+    await firstRefuses(0, 'Limite')
+    expect(has(t('merchant.cardDeclinedSays', { reason: 'Limite' }))).toBe(true)
+    expect(qr()).toEqual([ONE])
+    closed()
+
+    // A line that stays says nothing new, so the code opens over it.
+    await enlarge()
+    await pass(RESTED)
+    expect(qr()).toEqual([ONE, ONE])
   })
 })
 

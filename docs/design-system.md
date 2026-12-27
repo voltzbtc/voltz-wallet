@@ -476,7 +476,8 @@ printed paper, whose head has one ink.
 with black content on it (a checked box, a success badge, the received payment's check) and for the
 wordmark, which is the brand orange everywhere and never white. In the light theme a flag sits inset
 on a light grey well (`imageWell`, `imageWellInset`), and a code keeps its white frame (`qrFrame`) in
-both themes, on a card that is light grey in light, so the frame never melts into the page.
+both themes, on a card that is light grey in light, so the frame never melts into the page. A code that a
+tap enlarges is `EnlargeableCode`, on Receive and on the charge screen.
 
 `__tests__/themePalettes.test.tsx` measures every ink on every ground in both palettes at 4.5:1. The
 dark palette keeps three pairs it had before the light one, each pinned at its figure: the green ink
@@ -636,7 +637,7 @@ the native driver last put it. In React Native's `Animated` that is an output ra
 ends, or a `setValue`; a number in the value's place is ignored there, and holds only in a Reanimated style. A sheet fades in instead of sliding, a button press only dims, the banners and the received
 overlay only fade, a dragged asset row keeps its size while the rows it passes jump to their slots,
 the splash stands at rest, and a wrong PIN or recovery phrase order clears without a shake, its
-error line being the feedback. A spinner keeps turning, since it says work is under way. Receive's
+error line being the feedback. A spinner keeps turning, since it says work is under way. An
 enlarged code fades in where it is drawn rather than flying out of the small one, Convert's arrow
 stays put when the sides swap, the edit controls of the wallets list and Explorers appear in
 place rather than sliding the rows over, the rings on the Android tag sheet stand still, and the

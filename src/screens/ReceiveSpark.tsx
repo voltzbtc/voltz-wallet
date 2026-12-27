@@ -1,17 +1,8 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import {
-  AccessibilityInfo,
-  Animated,
-  Modal,
-  Pressable,
-  Share,
-  StyleSheet,
-  View,
-} from 'react-native'
+import { AccessibilityInfo, Pressable, Share, View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
-import QRCode from 'react-native-qrcode-svg'
 import Clipboard from '@react-native-clipboard/clipboard'
 import {
   sparkReceive,
@@ -48,14 +39,14 @@ import { AmountSheet, type Denom } from '../components/AmountSheet'
 import { AssetIcon } from '../components/AssetIcon'
 import { AssetPickerSheet, type PickerItem } from '../components/AssetPickerSheet'
 import { ChunkedAddress } from '../components/ChunkedAddress'
+import { EnlargeableCode } from '../components/EnlargeableCode'
 import { TabIcon } from '../components/TabIcon'
 import { Skeleton } from '../components/Skeleton'
 import { ensurePushRegistered, pushPromptDue, requestNotificationPermission } from '../wallet/pushToken'
 import { noteSparkNoticeCardShown, sparkNoticeCardDue } from '../wallet/sparkWatch'
 import { walletSigner } from '../wallet/identitySigner'
-import { useReduceMotion } from '../hooks/useReduceMotion'
 import { useSideBySide } from '../hooks/useSideBySide'
-import { dividerBottom, font, motion, qrFrame, qrFrameLarge, radius, rhythm, space, touch } from '../theme'
+import { dividerBottom, font, radius, rhythm, space, touch } from '../theme'
 import { useAccent, useDollarMode } from '../wallet/dollarMode'
 import { Screen } from '../components/Screen'
 import { Sheet } from '../components/Sheet'
@@ -74,14 +65,9 @@ import { coinDisplayName } from '../wallet/crossChain'
 import { BITCOIN_ASSET_ID } from '../wallet/assets'
 import { byAssetOrder, USDB } from '../wallet/tokens'
 import { joinLabels, joinSentences } from '../i18n/join'
-import { useCloseOnLock } from '../components/UnderLock'
-import { MODAL_ORIENTATIONS } from '../components/modalOrientations'
-import { sidePadding, useWindowLayout } from '../hooks/useWindowLayout'
 import { makeStyles, useColors } from '../hooks/useTheme'
 
 const QR_SIZE = RECEIVE_QR_SIZE
-const ZOOM_QR = 300
-const ZOOM_CARD = ZOOM_QR + space.xl * 2
 
 type UiRail = 'spark' | 'bitcoin' | 'lightning'
 // What is being received comes first, bitcoin or a stablecoin. Bitcoin opens on Lightning, the rail a
@@ -196,11 +182,6 @@ export function ReceiveSpark({
   const colors = useColors()
   const { t, i18n } = useTranslation()
   const { accent } = useAccent()
-  // Read on every render, so the zoomed code still flies from its place after a rotation or a split
-  // screen resize.
-  const page = useWindowLayout()
-  // As wide as the usable width at most, with the code giving way and the frame round it kept.
-  const zoomCard = Math.min(ZOOM_CARD, page.usable)
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList, 'Receive'>>()
   const route = useRoute<RouteProp<RootStackParamList, 'Receive'>>()
   const [receiveAsset, setReceiveAsset] = useState<ReceiveAsset>('bitcoin')
@@ -238,10 +219,6 @@ export function ReceiveSpark({
   // never drawn in another currency.
   const [amountRate, setAmountRate] = useState<{ rate: number; currency: FiatCurrency } | null>(null)
   const [sheetOpen, setSheetOpen] = useState(false)
-  const [zoomOpen, setZoomOpen] = useState(false)
-  // The zoomed code is a window over the app, so the PIN asked again closes it at once, with no flight
-  // back that would play over the lock.
-  const underLock = useCloseOnLock(zoomOpen, () => setZoomOpen(false))
   const [fiatRate, setFiatRate] = useState<number | null>(null)
   const [onchainFeeSat, setOnchainFeeSat] = useState(0)
   const [dollarMinSat, setDollarMinSat] = useState<number | null>(null)
@@ -259,12 +236,6 @@ export function ReceiveSpark({
   // The request whose on-chain code is on screen, null under any other code or none.
   const drawn = useRef<string | null>(null)
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-
-  const qrRef = useRef<View>(null)
-  const [source, setSource] = useState<{ cx: number; cy: number; size: number } | null>(null)
-  const zoom = useRef(new Animated.Value(0)).current
-  // Under reduced motion the enlarged code fades in and out where it is drawn, without the flight.
-  const reduced = useReduceMotion()
 
   const crossChainCoin = receiveAsset === 'stable' && isCrossChainCoin(stableKey) ? stableKey : null
   // A pegged token is a stablecoin, so it is chosen on the stable side and the Bitcoin side's Spark
@@ -756,24 +727,6 @@ export function ReceiveSpark({
     }
   }
 
-  function openZoom() {
-    qrRef.current?.measureInWindow((x, y, width) => {
-      setSource({ cx: x + width / 2, cy: y + width / 2, size: width })
-      setZoomOpen(true)
-    })
-  }
-  function closeZoom() {
-    Animated.timing(zoom, { toValue: 0, duration: motion.fast, useNativeDriver: true }).start(() =>
-      setZoomOpen(false),
-    )
-  }
-  useEffect(() => {
-    if (zoomOpen) {
-      zoom.setValue(0)
-      Animated.timing(zoom, { toValue: 1, duration: motion.base, useNativeDriver: true }).start()
-    }
-  }, [zoomOpen, zoom])
-
   // "Receive anytime" is said only of the fixed address on screen, and nothing is said while the read
   // that decides it is in flight. An amount, or no address at all, makes the code an invoice good for
   // one payment.
@@ -952,9 +905,7 @@ export function ReceiveSpark({
             </Card>
           ) : qrValue !== null && displayValue !== null ? (
             <Card centered style={receiveStyles.card}>
-              <Touch ref={qrRef} onPress={openZoom} feedback="surface" label={t('receive.enlargeQr')} style={styles.qrWrap}>
-                <QRCode value={qrValue} size={QR_SIZE} />
-              </Touch>
+              <EnlargeableCode value={qrValue} />
               <View style={receiveStyles.addressBlock}>
                 <ChunkedAddress value={displayValue} chunked={chunked} />
               </View>
@@ -1119,52 +1070,6 @@ export function ReceiveSpark({
         onSelect={selectRail}
         onClose={() => setOptionsOpen(false)}
       />
-
-      <Modal
-        visible={zoomOpen && !underLock}
-        transparent
-        supportedOrientations={MODAL_ORIENTATIONS}
-        animationType="none"
-        onRequestClose={closeZoom}>
-        <Animated.View style={[styles.zoomBackdrop, sidePadding(page, 'usable'), { opacity: zoom }]}>
-          <Pressable
-            style={StyleSheet.absoluteFill}
-            accessibilityRole="button"
-            accessibilityLabel={t('common.close')}
-            onPress={closeZoom}
-          />
-          {qrValue && source && (
-            <Animated.View
-              style={[
-                styles.zoomCard,
-                {
-                  transform: [
-                    {
-                      translateX: zoom.interpolate({
-                        inputRange: [0, 1],
-                        outputRange: [reduced ? 0 : source.cx - page.centre, 0],
-                      }),
-                    },
-                    {
-                      translateY: zoom.interpolate({
-                        inputRange: [0, 1],
-                        outputRange: [reduced ? 0 : source.cy - page.height / 2, 0],
-                      }),
-                    },
-                    {
-                      scale: zoom.interpolate({
-                        inputRange: [0, 1],
-                        outputRange: [reduced ? 1 : source.size / zoomCard, 1],
-                      }),
-                    },
-                  ],
-                },
-              ]}>
-              <QRCode value={qrValue} size={zoomCard - 2 * space.xl} />
-            </Animated.View>
-          )}
-        </Animated.View>
-      </Modal>
     </Screen>
   )
 }
@@ -1186,7 +1091,6 @@ const useStyles = makeStyles(colors => ({
     marginTop: rhythm.hintToContent - space.sm,
     alignSelf: 'center',
   },
-  qrWrap: qrFrame,
   optionRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1220,11 +1124,4 @@ const useStyles = makeStyles(colors => ({
     marginTop: space.sm,
     textAlign: 'center',
   },
-  zoomBackdrop: {
-    flex: 1,
-    backgroundColor: colors.scrimStrong,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  zoomCard: qrFrameLarge,
 }))

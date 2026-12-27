@@ -87,6 +87,12 @@ The screen hears the SDK's success event and reads the payment again with `getPa
 charge less a minute, in pages of 100), so a charge paid while the app was closed or offline shows
 Paid when it comes back.
 
+A tap enlarges the code, with the piece Receive draws (`src/components/EnlargeableCode.tsx`). The enlarged code
+is a window over the whole screen, and a Paid under it would leave the counter waiting in front of a code
+that is paid. So it closes at once with Paid, with the expiry, with a code that leaves the screen in any
+other way, with the exit's PIN, and with each thing the line about a card says. It is mounted with the
+code and goes with it, so what draws in the code's place has nothing to close.
+
 ## A card at the counter
 
 A customer can pay the code with a Lightning card, an NFC card that carries an `lnurlw://` link (LUD-03,
@@ -186,7 +192,8 @@ stays in the footer, which has no cap and would otherwise lose it past a short w
 
 The screen never says a code is unpaid. With the connection stale, the code shows a line saying a
 payment will show when the connection is back. An expired code stays on screen, says it expired and
-offers a new one, and its late payment still shows Paid until another code replaces it.
+offers a new one, in a card of the code's own height, and its late payment still shows Paid until another
+code replaces it.
 
 The mode's file names the code on screen, so a restart draws that code again, or Paid when the history
 shows it paid meanwhile. A code cancelled before the restart, or one that expired while the app was

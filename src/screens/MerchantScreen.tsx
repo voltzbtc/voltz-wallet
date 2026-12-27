@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AppState, BackHandler, Platform, ScrollView, StyleSheet, View } from 'react-native'
 import type Svg from 'react-native-svg'
 import { useTranslation } from 'react-i18next'
-import QRCode from 'react-native-qrcode-svg'
 import { FooterAnswer, Screen } from '../components/Screen'
 import { HeaderTitle } from '../components/HeaderTitle'
 import { ScreenTitle } from '../components/ScreenTitle'
@@ -18,6 +17,7 @@ import { GradientButton } from '../components/GradientButton'
 import { AmountKeypad } from '../components/AmountKeypad'
 import { cardWords, ChargeCardLine } from '../components/ChargeCardLine'
 import { ConfirmSheet, type ConfirmRequest } from '../components/ConfirmSheet'
+import { EnlargeableCode } from '../components/EnlargeableCode'
 import { drawnPng } from '../components/drawnPng'
 import { ExportCopy } from '../components/ExportCopy'
 import { FigureRow } from '../components/FigureRow'
@@ -807,7 +807,8 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
     phase.kind === 'code' ? { invoice: phase.charge.invoice, expired: hasExpired(phase.charge, now) } : null
   const card = useChargeCard(codeNow, codeDrawn, t('merchant.cardPrompt'))
   const said = cardWords(card.line, t)
-  useAnnounced(said?.words, card.line?.kind === 'tap' ? card.line.tap.id : undefined)
+  const tap = card.line?.kind === 'tap' ? card.line.tap : null
+  useAnnounced(said?.words, tap?.id)
   const reveal = useRevealAnswer(said !== null)
   const { line, sharing, printing } = jobs
   const offers = counterOffers(prefs, lock, printerFor(prefs))
@@ -1010,7 +1011,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
                   variant="secondary"
                   singleLine={large}
                   concealed={!card.canTap}
-                  icon={<TabIcon name="nfc" color={colors.text} size={22} />}
+                  icon={<TabIcon name="nfc" color={colors.text} size={18} />}
                   onPress={card.tapCard}
                 />
               )}
@@ -1042,13 +1043,11 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
                 {made === null ? (
                   <Skeleton width={CODE_FRAME} height={CODE_FRAME} borderRadius={qrFrame.borderRadius} />
                 ) : (
-                  <View
-                    accessible
-                    accessibilityRole="image"
-                    accessibilityLabel={t('merchant.codeLabel', { amount: chargedFigure(made, t) })}
-                    style={qrFrame}>
-                    <QRCode value={made.invoice} size={RECEIVE_QR_SIZE} />
-                  </View>
+                  <EnlargeableCode
+                    value={made.invoice}
+                    label={t('merchant.codeLabel', { amount: chargedFigure(made, t) })}
+                    news={said === null ? null : tap}
+                  />
                 )}
               </Card>
             )}
@@ -1311,8 +1310,9 @@ const styles = StyleSheet.create({
   centredBox: {
     alignSelf: 'center',
   },
+  // The height the code gives it, for the code to come and for one that expired.
   codeCard: {
-    minHeight: RECEIVE_QR_SIZE + space.lg * 2,
+    minHeight: CODE_FRAME + 2 * space.lg,
   },
   // Screen's footer spans the screen's width, so the footer pads its own action.
   footer: {

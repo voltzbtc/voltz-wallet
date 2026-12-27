@@ -11,12 +11,13 @@ import { CHARGE_EXPIRY_SECS, MAX_CHARGE_SATS, newCharge, type ChargeRecord } fro
 import { fiatToSats } from '../src/wallet/fiat'
 import { saveReceiptPrefs } from '../src/wallet/settings'
 import { entryFigures } from './support/entryFigure'
-import { font, palettes, radius, space, textScale, touch } from '../src/theme'
+import { font, palettes, qrFrame, radius, space, textScale, touch } from '../src/theme'
 import { FontScaleProvider } from '../src/components/Text'
 import { FooterAnswer } from '../src/components/Screen'
 import { HeaderTitle } from '../src/components/HeaderTitle'
 import { GradientButton } from '../src/components/GradientButton'
 import { AmountKeypad } from '../src/components/AmountKeypad'
+import { Card } from '../src/components/Card'
 import { EntryFigure } from '../src/components/EntryFigure'
 import { RECEIVE_QR_SIZE } from '../src/components/receiveStyles'
 import { SegmentedControl } from '../src/components/SegmentedControl'
@@ -1079,6 +1080,29 @@ describe('time and the connection (I7)', () => {
 
     await hear(completed('lnbc78520n1shown'))
     expect(has(t('merchant.paid'))).toBe(true)
+  })
+
+  test('the card to come, the code’s and the expired one’s are one height', async () => {
+    const card = (): Record<string, number> =>
+      StyleSheet.flatten(tree!.root.findByType(Card).findAllByType(View)[0]!.props.style)
+    // What the code and its white frame take inside the card.
+    const whole = RECEIVE_QR_SIZE + 2 * qrFrame.padding + 2 * space.lg
+    let release = (): void => undefined
+    await mount()
+    await keys('2', '1')
+    spark.sparkCreateCharge.mockImplementationOnce(
+      () => new Promise(resolve => (release = () => resolve('lnbc78520n1shown'))),
+    )
+    await press(t('merchant.charge'))
+    expect(qr()).toEqual([])
+    expect(card()).toMatchObject({ minHeight: whole, padding: space.lg })
+    await ReactTestRenderer.act(async () => release())
+    expect(qr()).toEqual(['lnbc78520n1shown'])
+    expect(card()).toMatchObject({ minHeight: whole, padding: space.lg })
+    wall = NOW + CHARGE_EXPIRY_SECS * 1000
+    await tick()
+    expect(has(t('merchant.expired'))).toBe(true)
+    expect(card().minHeight).toBe(whole)
   })
 
   test('New code charges the same amount again at a fresh rate', async () => {
