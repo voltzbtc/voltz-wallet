@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { Pressable, View } from 'react-native'
-import { Text, useFontScale } from './Text'
+import { Text, useFitRound, useFontScale } from './Text'
 import { font, radius, space, textScale, touch } from '../theme'
 import { leadingText } from '../i18n/direction'
 import { makeStyles } from '../hooks/useTheme'
@@ -27,9 +27,9 @@ export function SegmentedControl<T extends string | number>({
   // Two or three labels have room to wrap and follow the text size without limit.
   const cap = options.length > 3 ? textScale.crowdedMax : undefined
   // One size for every label, the smallest any of them came down to, since a word that shrinks alone
-  // reads as a lesser choice. It only goes down, so the labels settle, and starts over when the words
-  // or the text size change.
-  const set = [useFontScale(), ...options.map(option => option.label)].join('\n')
+  // reads as a lesser choice. It only goes down, so the labels settle, and starts over when the words,
+  // the text size or the window change.
+  const set = [useFontScale(), useFitRound(), ...options.map(option => option.label)].join('\n')
   const [fit, setFit] = useState<{ set: string; at: number | undefined }>({ set, at: undefined })
   if (fit.set !== set) {
     setFit({ set, at: undefined })
