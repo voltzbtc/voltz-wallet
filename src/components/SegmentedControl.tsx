@@ -27,14 +27,19 @@ export function SegmentedControl<T extends string | number>({
   // Two or three labels have room to wrap and follow the text size without limit.
   const cap = options.length > 3 ? textScale.crowdedMax : undefined
   // One size for every label, the smallest any of them came down to, since a word that shrinks alone
-  // reads as a lesser choice. It only goes down, so the labels settle, and starts over when the words,
-  // the text size or the window change.
-  const set = [useFontScale(), useFitRound(), ...options.map(option => option.label)].join('\n')
-  const [fit, setFit] = useState<{ set: string; at: number | undefined }>({ set, at: undefined })
-  if (fit.set !== set) {
-    setFit({ set, at: undefined })
+  // reads as a lesser choice. It only goes down, so the labels settle, and starts over when the words or
+  // the text size change, and at a fit round once it has come down.
+  const set = [useFontScale(), ...options.map(option => option.label)].join('\n')
+  const round = useFitRound()
+  const [fit, setFit] = useState<{ set: string; round: number; at: number | undefined }>({
+    set,
+    round,
+    at: undefined,
+  })
+  if (fit.set !== set || (fit.at !== undefined && fit.round !== round)) {
+    setFit({ set, round, at: undefined })
   }
-  const lower = (to: number) => setFit(now => (to < (now.at ?? Infinity) ? { set, at: to } : now))
+  const lower = (to: number) => setFit(now => (to < (now.at ?? Infinity) ? { set, round, at: to } : now))
   return (
     <View style={styles.track}>
       {options.map(option => {

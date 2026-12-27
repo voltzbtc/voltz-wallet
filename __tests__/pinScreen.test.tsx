@@ -228,20 +228,44 @@ describe('with reduced motion', () => {
     expect(tree.root.findAllByType(Text).map(n => n.props.children)).toContain(i18n.t('pin.wrong'))
   })
 
+  // What stands out of place, over every view on screen.
+  const moved = (tree: ReactTestRenderer.ReactTestRenderer) =>
+    tree.root
+      .findAll(n => typeof n.type === 'string')
+      .map(n => flat(n.props.style).transform)
+      .filter(transform => transform !== undefined && !atRest(transform))
+
   it('draws the keys at their full size, also under the finger', async () => {
     const tree = await lockWith(true)
-    const moved = () =>
-      tree.root
-        .findAll(n => typeof n.type === 'string')
-        .map(n => flat(n.props.style).transform)
-        .filter(transform => transform !== undefined && !atRest(transform))
-    expect(moved()).toEqual([])
+    expect(moved(tree)).toEqual([])
     ReactTestRenderer.act(() => key(tree, '5').props.onPressIn())
-    expect(moved()).toEqual([])
-    // A key that shrank before the setting answered goes back at once.
-    const set = jest.spyOn(Animated.Value.prototype, 'setValue')
-    ReactTestRenderer.act(() => key(tree, '5').props.onPressOut())
-    expect(set).toHaveBeenCalledWith(1)
+    expect(moved(tree)).toEqual([])
+  })
+
+  it('draws a key held down when the setting answers at its full size, and leaves it there', async () => {
+    let say!: (reduced: boolean) => void
+    jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockReturnValue(new Promise(resolve => (say = resolve)))
+    // Under the finger the key is where its press ends, with no frames in between.
+    jest.spyOn(Animated, 'spring').mockImplementation((value, config) => {
+      const start = () => (value as Animated.Value).setValue(config.toValue as number)
+      return { start, stop: () => undefined, reset: () => undefined } as unknown as Animated.CompositeAnimation
+    })
+    const listeners = jest.spyOn(AccessibilityInfo, 'addEventListener')
+    const tree = await render(lock())
+    await ReactTestRenderer.act(async () => key(tree, '5').props.onPressIn())
+    await ReactTestRenderer.act(async () => tree.update(lock()))
+    expect(moved(tree)).toHaveLength(1)
+
+    await ReactTestRenderer.act(async () => say(true))
+    expect(moved(tree)).toEqual([])
+    await ReactTestRenderer.act(async () => key(tree, '5').props.onPressOut())
+    // Turned off again, nothing of the press is left behind.
+    const heard = (listeners.mock.calls as unknown as [string, (reduced: boolean) => void][])
+      .filter(([name]) => name === 'reduceMotionChanged')
+      .map(([, fn]) => fn)
+    expect(heard.length).toBeGreaterThan(0)
+    await ReactTestRenderer.act(async () => heard.forEach(fn => fn(false)))
+    expect(moved(tree)).toEqual([])
   })
 })
 

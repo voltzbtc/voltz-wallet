@@ -81,10 +81,9 @@ export function Text({
   ...props
 }: TextProps): React.JSX.Element {
   const fontScale = useFontScale()
-  const round = useFitRound()
   return wholeWords ? (
     <WholeWordsText
-      key={`${fontScale}/${round}`}
+      key={fontScale}
       fontScale={fontScale}
       leastScale={leastScale}
       unspacedWraps={unspacedWraps}
@@ -202,14 +201,20 @@ function WholeWordsText({
   // measured for. Words that still hold that word keep it, since it is as wide as before. Without it,
   // or at another size, the label starts over from the full size. Set during render, so React draws
   // again before the commit and no frame shows the new words at the old size.
-  const [fit, setFit] = useState<{ word: string | null; size: number; own: number; drawn: number }>({
-    word: null,
-    size,
-    own,
-    drawn: own,
-  })
-  if ((fit.word !== null && !text?.includes(fit.word)) || fit.size !== size || fit.own !== own) {
-    setFit({ word: null, size, own, drawn: own })
+  //
+  // A fit round starts over a label that came down and leaves every other as it is, since a text mounted
+  // again takes a screen reader's focus with it.
+  const round = useFitRound()
+  const [fit, setFit] = useState<{
+    word: string | null
+    size: number
+    own: number
+    drawn: number
+    round: number
+  }>({ word: null, size, own, drawn: own, round })
+  const outgrown = fit.word !== null && (fit.round !== round || !text?.includes(fit.word))
+  if (outgrown || fit.size !== size || fit.own !== own) {
+    setFit({ word: null, size, own, drawn: own, round })
   }
   const drawn = Math.min(fit.drawn, fitAt ?? fit.drawn)
   function measured(event: NativeSyntheticEvent<TextLayoutEventData>) {
@@ -230,7 +235,7 @@ function WholeWordsText({
     const least = drawn > 1 ? 1 : leastScale
     if (broken !== null && drawn > least) {
       const next = Math.max(least, drawn * broken.share * SHRINK_MARGIN)
-      setFit({ word: broken.word, size, own, drawn: next })
+      setFit({ word: broken.word, size, own, drawn: next, round })
       onFit?.(next)
     }
   }

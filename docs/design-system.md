@@ -240,7 +240,7 @@ and 2 times on Android, and every screen is checked at both.
   text does, and when a line break lands inside a word it lowers its own font size by the share of
   the word that fit, until the word fits whole, never below the default size. When the word it came
   down for leaves the screen it starts over from the full size, so a short title never keeps the size
-  a long one needed. It starts over too when the window changes width, and once more half a second after
+  a long one needed. A label that came down starts over too when the window changes width, and once more half a second after
   the last change (`useFitRound`), since a fold reaches the window, a sheet's own window and the padding in
   separate passes, and a word broken in the strip between two of them would keep its label small. A label in capitals (`SectionLabel`) is read in capitals, as its lines come back.
   It shrinks by size and not by `maxFontSizeMultiplier`: React Native's text measure cache tells
@@ -309,8 +309,9 @@ and 2 times on Android, and every screen is checked at both.
   A group that regroups is drawn with `Regroup` (`components/Regroup.tsx`), which mounts it again on
   each side, since a view kept across a live size change carries its height in the column as its
   width in the row and pushes the control off the screen. What must stay mounted, as Import's fields
-  with a phrase half typed, turns without it, and then no flex basis may differ between the sides: a
-  cell of the single column takes its row by a `minWidth` of 100% over the basis it has in the pair.
+  with a phrase half typed, turns without it, and then takes its share by a `width` and never by a flex
+  basis: Yoga works a percentage basis out once and keeps the points, so a phone unfolded with the
+  screen open drew three words to a row.
 - **Everything a footer draws above its actions goes inside one `FooterAnswer`**, summary and answer
   together, so the actions stay on screen and in the accessibility tree at every size, and the answer
   to an action is drawn where the person is looking when they tap it, never in the body.

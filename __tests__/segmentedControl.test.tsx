@@ -219,6 +219,14 @@ describe('one size for every label', () => {
     }
   })
 
+  test('another window width leaves labels that fit as they are', () => {
+    show(['Spark', 'Lightning'])
+    const before = tree.root.findAllByType(Text)
+    const window = { ...Dimensions.get('window'), width: 320 }
+    ReactTestRenderer.act(() => Dimensions.set({ window, screen: window }))
+    expect(tree.root.findAllByType(Text).every((label, i) => label === before[i])).toBe(true)
+  })
+
   test('another text size starts over', () => {
     show(['Spark', 'Lightning'])
     const full = sizes()[0]!
