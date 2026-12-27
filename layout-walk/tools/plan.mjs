@@ -1,12 +1,13 @@
 // Turns screens.json and configs.json into what a driver needs: the screens of one configuration with every
-// string resolved to the words the app draws, read from the app's own English locale.
+// string resolved to the words the app draws, read from the app's own locale, English unless the screen says.
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 export const WALK = join(dirname(fileURLToPath(import.meta.url)), '..')
 const read = path => JSON.parse(readFileSync(path, 'utf8'))
-const locale = read(join(WALK, '../src/i18n/locales/en-US.json'))
+const locales = {}
+const localeOf = lang => (locales[lang] ??= read(join(WALK, `../src/i18n/locales/${lang}.json`)))
 export const { screens, leftOut } = read(join(WALK, 'screens.json'))
 export const configs = read(join(WALK, 'configs.json'))
 
@@ -14,13 +15,13 @@ export const configs = read(join(WALK, 'configs.json'))
 const LONGEST = 90
 
 // A string with a value in it is looked for by its longest fixed part.
-export function words(marker) {
+export function words(marker, lang = 'en-US') {
   if (marker.text !== undefined) {
     return marker.text
   }
-  const text = marker.key.split('.').reduce((at, part) => at?.[part], locale)
+  const text = marker.key.split('.').reduce((at, part) => at?.[part], localeOf(lang))
   if (typeof text !== 'string') {
-    throw new Error(`no string ${marker.key} in the English locale`)
+    throw new Error(`no string ${marker.key} in ${lang}`)
   }
   return text.split(/\{\{[^}]*\}\}/).map(part => part.trim()).sort((a, b) => b.length - a.length)[0].slice(0, LONGEST)
 }
@@ -45,12 +46,12 @@ export function screensFor(platform, config) {
     .map(screen => ({
       name: screen.name,
       steps: (screen.steps ?? []).map(step => ({
-        tap: step.tap && words(step.tap),
-        waitFor: step.await && words(step.await),
+        tap: step.tap && words(step.tap, screen.lang),
+        waitFor: step.await && words(step.await, screen.lang),
         scroll: step.scroll,
         times: step.times,
       })),
-      expect: screen.expect.map(words),
+      expect: screen.expect.map(marker => words(marker, screen.lang)),
       // uiautomator reads a screen only once it rests, and a running countdown never does.
       moving: platform === 'android' && screen.moving === true,
     }))

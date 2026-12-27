@@ -34,9 +34,8 @@ const DRAWS =
 // What says that a module holds one even when it draws it some other way: the hook that withholds
 // words on iOS, and the rolls a phrase is made from.
 const HOLDS = /\buseScreenCapture\(|\bmnemonicFromDiceRolls\(/
-// The amount keypad draws the same keys and types an amount, and the notice of a payment calls its own
-// sentence `words`.
-const NOT_SECRET = ['src/components/AmountKeypad', 'src/components/ReceivedOverlay']
+// The notice of a payment calls its own sentence `words`.
+const NOT_SECRET = ['src/components/ReceivedOverlay']
 
 type Sources = ReadonlyMap<string, string>
 const strip = (text: string): string => text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')

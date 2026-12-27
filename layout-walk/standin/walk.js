@@ -26,5 +26,7 @@ export async function readScreen() {
     throw new Error(`no screen named "${name}"`)
   }
   walk.screen = screen
+  // The two places the typed amount can stand, photographed side by side. The walk's copy of the screen reads it.
+  globalThis.walkFigure = screen.figure
   return screen
 }

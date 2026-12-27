@@ -1,6 +1,7 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
 import {
+  Dimensions,
   AccessibilityInfo,
   FlatList,
   Keyboard,
@@ -13,7 +14,8 @@ import {
   View,
 } from 'react-native'
 import { GRABBER, Sheet } from '../src/components/Sheet'
-import { palettes, space } from '../src/theme'
+import { palettes, radius, space } from '../src/theme'
+import { hostParent } from './support/figureFit'
 
 // The suite reads the dark palette, which every install opens in.
 const colors = palettes.dark
@@ -206,6 +208,28 @@ describe('the keyboard', () => {
     const kinds = layers.map(n => (n.props.accessibilityLabel === 'close' ? 'backdrop' : 'panel'))
     expect(kinds).toContain('backdrop')
     expect(kinds.indexOf('backdrop')).toBeLessThan(kinds.indexOf('panel'))
+  })
+
+  // The keyboard's top corners are round on iOS, and what shows past them reads as part of the sheet.
+  it('has the panel go on under it, in the same colour and behind all it holds', () => {
+    const under = (tree: ReactTestRenderer.ReactTestRenderer) =>
+      tree.root
+        .findAllByType(View)
+        .filter(n => flat(n.props.style).top === '100%' && flat(n.props.style).backgroundColor === colors.sheet)
+    const [fill, ...rest] = under(render(base({ keyboard: true })))
+    expect(rest).toHaveLength(0)
+    expect(flat(fill!.props.style)).toMatchObject({ position: 'absolute', left: 0, right: 0 })
+    expect(flat(fill!.props.style).height).toBe(Dimensions.get('window').height)
+    // It hangs from the panel, so a drag takes it along.
+    const held = hostParent(fill!)!
+    expect(flat(held.props.style)).toMatchObject({ borderTopLeftRadius: radius.xl, maxHeight: '90%' })
+    // Drawn before the grabber and the body, since it starts inside the panel's bottom padding.
+    const drawn = held.findAll(n => typeof n.type === 'string' && hostParent(n) === held)
+    expect(drawn.map(n => flat(n.props.style).top === '100%')).toEqual([true, ...drawn.slice(1).map(() => false)])
+    expect(drawn.length).toBeGreaterThan(2)
+    // A touch let through would reach the scrim and close the sheet.
+    expect(fill!.props.pointerEvents).toBeUndefined()
+    expect(under(render(base()))).toHaveLength(0)
   })
 
   it('avoids it inside the Modal, since the Modal is its own native window', () => {
@@ -590,8 +614,11 @@ describe('the basics every other case takes for granted', () => {
     const order = children
       .filter(c => typeof c === 'object' && c !== null)
       .map(c => (c as { props: { style?: unknown } }).props.style)
-      .map(style => (flat(style).backgroundColor === colors.scrim ? 'backdrop' : 'panel'))
-    expect(order.indexOf('backdrop')).toBeLessThan(order.indexOf('panel'))
+      .map(style => flat(style).backgroundColor)
+    expect(order).toContain(colors.scrim)
+    expect(order.indexOf(colors.scrim)).toBeLessThan(order.indexOf(colors.sheet))
+    // Neither the scrim nor the strip above the panel stands after it.
+    expect(order.indexOf(colors.sheet)).toBe(order.length - 1)
   })
 
   // `visible` hardcoded to true passes every case that renders an open sheet, so this renders a

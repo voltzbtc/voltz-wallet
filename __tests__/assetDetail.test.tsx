@@ -24,13 +24,16 @@ import { loadDisplayCurrency } from '../src/wallet/settings'
 import { Skeleton } from '../src/components/Skeleton'
 import { GradientButton } from '../src/components/GradientButton'
 import { DirectionBadge } from '../src/components/DirectionBadge'
+import { Field } from '../src/components/Field'
 import { SectionLabel } from '../src/components/SectionLabel'
 import { MenuRow } from '../src/components/MenuRow'
+import { Touch } from '../src/components/Touch'
 import { TransactionDetailSheet } from '../src/components/TransactionDetailSheet'
 import { palettes } from '../src/theme'
 import {
   connectActiveSpark,
   sparkGetFiatRates,
+  sparkGetLinkedPayment,
   sparkGetWalletInfo,
   sparkListHistory,
   type SparkToken,
@@ -43,6 +46,7 @@ const colors = palettes.dark
 
 jest.mock('../src/wallet/spark', () => ({
   sparkConnectedWalletId: () => 'primary',
+  sparkNotesWalletId: async () => 'primary',
   sparkLeafIsCooperative: jest.requireActual('../src/wallet/spark').sparkLeafIsCooperative,
   onSparkSynced: () => () => undefined,
   sparkSyncWaitLeftMs: () => 0,
@@ -53,6 +57,7 @@ jest.mock('../src/wallet/spark', () => ({
   },
   sparkGetWalletInfo: jest.fn(),
   sparkGetFiatRates: jest.fn(),
+  sparkGetLinkedPayment: jest.fn(),
   sparkListHistory: jest.fn(),
   sparkSubscribeToPayments: jest.fn(async (cb: () => void) => {
     mockPayment.fire = cb
@@ -666,7 +671,9 @@ describe('the activity rows at large text', () => {
     const tree = await render()
     const figures = movementFigures(tree)
     expect(figures.length).toBeGreaterThan(0)
-    expect(figuresHeldOut(tree.root)).toEqual([])
+    // The two actions shrink on one line as a figure does and are none.
+    const actions = [i18n.t('home.send'), i18n.t('home.receive')]
+    expect(figuresHeldOut(tree.root).filter(text => !actions.includes(text))).toEqual([])
     // Each row is a FigureRow, whose figure side keeps its width up to a share of the row.
     const inRows = new Set(tree.root.findAllByType(FigureRow).flatMap(row => figuresIn(row)))
     for (const figure of figures) {
@@ -817,6 +824,21 @@ describe('a movement', () => {
     expect(texts(tree)).not.toContain('Salary')
   })
 
+  it('a link inside the detail makes its payment the one shown', async () => {
+    const send: HistoryItem = { ...btcReceive, id: 'send-1', direction: 'sent' }
+    const link = { paymentId: 'send-1', walletId: 'primary' }
+    jest.mocked(sparkGetLinkedPayment).mockResolvedValue(send)
+    jest.mocked(sparkListHistory).mockResolvedValue([{ ...btcReceive, refundOf: { send: link, chain: 'ethereum' } }])
+    const tree = await render()
+    await open(tree)
+
+    const view = tree.root.findAllByType(Touch).find(n => String(n.props.label).endsWith('View'))!
+    await ReactTestRenderer.act(async () => view.props.onPress())
+
+    expect(sparkGetLinkedPayment).toHaveBeenCalledWith(link)
+    expect(sheet(tree).props.item).toBe(send)
+  })
+
   it('opens the same detail as History on one tap', async () => {
     const tree = await render()
     expect(sheet(tree).props.item).toBeNull()
@@ -836,6 +858,30 @@ describe('a movement', () => {
     await refresh()
 
     expect(sheet(tree).props.item.status).toBe('complete')
+  })
+
+  // A connection replaced under figures marked stale puts the skeleton back until its first sync.
+  it('keeps the note being typed through the skeleton of a new connection', async () => {
+    const answer = (sync: 'stale' | 'waiting' | 'synced') =>
+      jest.mocked(sparkGetWalletInfo).mockResolvedValue({ sync, recoverableSat: 0, balanceSat: 1_243_500, tokens: [usdbToken] })
+    answer('stale')
+    const tree = await render()
+    await open(tree)
+    const row = tree.root.findAllByType(Touch).find(n => n.props.label === 'Your note, Add')!
+    await ReactTestRenderer.act(async () => row.props.onPress())
+    await ReactTestRenderer.act(async () => tree.root.findByType(Field).props.onChangeText('Saturday market'))
+
+    answer('waiting')
+    await refresh()
+    expect(tree.root.findAllByType(Skeleton).length).toBeGreaterThan(0)
+    expect(movementTouches(tree)).toHaveLength(0)
+    expect(tree.root.findByType(Field).props.value).toBe('Saturday market')
+
+    answer('synced')
+    await refresh()
+    expect(tree.root.findAllByType(Skeleton)).toHaveLength(0)
+    expect(tree.root.findByType(Field).props.value).toBe('Saturday market')
+    expect(sheet(tree).props.item.id).toBe('btc-1')
   })
 
   it('that leaves the window keeps the detail open on its last copy', async () => {
@@ -1082,10 +1128,13 @@ describe('the actions at each text size', () => {
     expect(send(tree).props.singleLine).toBe(true)
   })
 
-  it('keeps them in a row, with the labels as they were, at the default size', async () => {
+  // One line in the row too, as Home's: a half 102 wide broke "Receive" inside the word.
+  it('keeps them in a row, each label on one line, at the default size', async () => {
     setScale(1)
     const tree = await render()
     expect(group(tree).flexDirection).toBe('row')
-    expect(send(tree).props.singleLine).toBe(false)
+    const labels = [i18n.t('home.send'), i18n.t('home.receive')]
+    const pair = tree.root.findAllByType(GradientButton).filter(n => labels.includes(n.props.label as string))
+    expect(pair.map(n => n.props.singleLine)).toEqual([true, true])
   })
 })

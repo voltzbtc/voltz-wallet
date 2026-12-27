@@ -1,5 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react'
-import { Image, StyleSheet, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native'
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Image, StyleSheet, useWindowDimensions, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native'
 import Svg, { Path } from 'react-native-svg'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native'
@@ -13,7 +13,6 @@ import { Screen } from '../components/Screen'
 import { Txt } from '../components/Txt'
 import { space } from '../theme'
 import { useColors } from '../hooks/useTheme'
-import { useSideBySide } from '../hooks/useSideBySide'
 import { boxWidth, sidePadding, useWindowLayout } from '../hooks/useWindowLayout'
 
 // The largest the circle grows on a wide window, so the photo stays one glance on a tablet.
@@ -24,8 +23,12 @@ const MAX_CIRCLE = 360
 const BESIDE = { from: 512, under: 600 }
 const ACTIONS = 240
 // Under this height the spaces around the circle close and the two actions share a row at any text size,
-// their labels shrinking on one line, since stacked they would leave it nothing.
+// their labels shrinking on one line, since stacked they would take most of what it has.
 const SHORT = 480
+// The height of the window the words over the actions need, which grows with the text size. With less of it
+// they go and the labels keep one line, or the largest sizes would leave no circle at all. Measured over the
+// 24 languages, for a circle of about 60 in a low window and 120 in a taller one.
+const WORDS = { low: { base: 180, scaled: 170 }, tall: { base: 260, scaled: 220 } }
 
 type Touchpoint = { pageX: number; pageY: number }
 
@@ -43,12 +46,13 @@ export function AdjustWalletPhotoScreen(): React.JSX.Element {
   const { uri, width, height, returnTo } = useRoute<RouteProp<RootStackParamList, 'AdjustWalletPhoto'>>().params
   const page = useWindowLayout()
   const insets = useSafeAreaInsets()
-  const sideBySide = useSideBySide()
+  const { fontScale } = useWindowDimensions()
   const beside = page.usable >= BESIDE.from && page.height < BESIDE.under
   const short = page.height < SHORT
   const inRow = short && !beside
-  // At a text size that stacks a pair elsewhere, the words are what the circle can do without.
-  const hinted = beside || !short || sideBySide
+  const words = beside || short ? WORDS.low : WORDS.tall
+  const hinted = page.height >= words.base + words.scaled * fontScale
+  const oneLine = inRow || !hinted
   const above = beside || short ? space.md : space.xl
 
   // The box the stage is given, since its photo, its mask and the touches on it are all placed from the
@@ -63,9 +67,16 @@ export function AdjustWalletPhotoScreen(): React.JSX.Element {
   const [view, setView] = useState<CropView>(CENTRED)
   const current = useRef(view)
   const gesture = useRef<Gesture | null>(null)
-  // The circle's centre on the page, read where the first finger lands.
+  const stage = useRef<View>(null)
+  // The circle's centre on the page, read as a gesture begins.
   const centre = useRef<Point>({ x: 0, y: 0 })
   const settled = useRef(false)
+
+  // A gesture is measured in the circle it began in, so one held through a fold or a resize begins again in the
+  // new one, from where the photo is. The circle can change alone, since the space around it follows the window.
+  useLayoutEffect(() => {
+    gesture.current = null
+  }, [stageWidth, stageHeight, diameter])
 
   useEffect(
     () => () => {
@@ -127,7 +138,17 @@ export function AdjustWalletPhotoScreen(): React.JSX.Element {
   function move(event: GestureResponderEvent) {
     const touches = touchesOf(event)
     const began = gesture.current
-    if (!began || touches.length !== began.fingers) {
+    if (!began) {
+      // The circle changed under the finger, so where it stands is asked of the stage and not of the touch: on
+      // Android a move's location is on whatever view the finger is over by now. `measure` answers at once and
+      // counts from the root, as a touch's page does; `measureInWindow` adds where the root is in the window.
+      stage.current?.measure((_x, _y, across, tall, left, top) => {
+        centre.current = { x: left + across / 2, y: top + tall / 2 }
+        begin(touches)
+      })
+      return
+    }
+    if (touches.length !== began.fingers) {
       begin(touches)
       return
     }
@@ -160,6 +181,7 @@ export function AdjustWalletPhotoScreen(): React.JSX.Element {
         sidePadding(page, beside ? 'usable' : 'step'),
       ]}>
       <View
+        ref={stage}
         testID="adjust-stage"
         style={[styles.stage, beside ? { width: askedWidth } : [styles.above, { marginTop: above, height: askedHeight }]]}
         onLayout={(event: LayoutChangeEvent) => {
@@ -202,10 +224,10 @@ export function AdjustWalletPhotoScreen(): React.JSX.Element {
         )}
         <View style={[styles.actions, !beside && styles.actionsUnder, inRow && styles.actionsInRow]}>
           <View style={inRow && styles.half}>
-            <GradientButton singleLine={inRow} fills={inRow} label={t('adjustPhoto.use')} onPress={use} />
+            <GradientButton singleLine={oneLine} fills={inRow} label={t('adjustPhoto.use')} onPress={use} />
           </View>
           <View style={inRow && styles.half}>
-            <GradientButton singleLine={inRow} fills={inRow} label={t('editWallet.cancel')} variant="secondary" onPress={cancel} />
+            <GradientButton singleLine={oneLine} fills={inRow} label={t('editWallet.cancel')} variant="secondary" onPress={cancel} />
           </View>
         </View>
       </View>

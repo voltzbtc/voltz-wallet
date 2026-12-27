@@ -1,5 +1,4 @@
 import React from 'react'
-import { StyleSheet } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { MenuRow } from '../components/MenuRow'
 import { Screen } from '../components/Screen'
@@ -7,7 +6,6 @@ import { TabIcon } from '../components/TabIcon'
 import { useAppearancePref } from '../hooks/useTheme'
 import { APPEARANCES, chooseAppearance, type AppearancePref } from '../wallet/appearance'
 import { useAccent } from '../wallet/dollarMode'
-import { space } from '../theme'
 
 export const APPEARANCE_LABEL: Record<AppearancePref, string> = {
   dark: 'settings.appearanceDark',
@@ -21,7 +19,7 @@ export function AppearanceScreen(): React.JSX.Element {
   const current = useAppearancePref()
   const { accent } = useAccent()
   return (
-    <Screen scroll layout="padded" contentStyle={styles.list}>
+    <Screen scroll layout="padded">
       {APPEARANCES.map((pref, index) => (
         <MenuRow
           key={pref}
@@ -38,7 +36,3 @@ export function AppearanceScreen(): React.JSX.Element {
     </Screen>
   )
 }
-
-const styles = StyleSheet.create({
-  list: { paddingBottom: space.xl },
-})

@@ -10,6 +10,9 @@ type Props = {
   // keeps its place.
   title?: string
   subtitle?: string
+  // The amount a word such as Paid speaks of. It is read with the title, so it stands in the title's
+  // group and what follows the group keeps its distance from both.
+  figure?: React.ReactNode
   // Absent, the title stands alone: inside a navigator its header already goes back, and a step
   // with nowhere safe to go back to shows no chevron rather than one that does nothing.
   onBack?: () => void
@@ -26,6 +29,7 @@ type Props = {
 export function ScreenTitle({
   title,
   subtitle,
+  figure,
   onBack,
   centered = false,
   identifier = false,
@@ -52,6 +56,7 @@ export function ScreenTitle({
           {subtitle}
         </Txt>
       )}
+      {figure}
     </View>
   )
 }

@@ -226,6 +226,7 @@
   "history": {
     "title": "Verlauf",
     "empty": "Noch keine Transaktionen.",
+    "choose": "Wähle eine Zahlung aus, um ihre Details zu sehen",
     "received": "Empfangen",
     "sent": "Gesendet",
     "zap": "Zap",
@@ -1728,8 +1729,8 @@
     "title": "Kassenmodus",
     "exit": "Beenden",
     "charge": "Kassieren",
-    "noRate": "Gerade kein {{currency}}-Kurs, deshalb wird in sats kassiert.",
-    "createFailed": "Die Zahlungsanforderung wurde nicht erstellt. Versuche es erneut.",
+    "noRate": "Gerade kein {{currency}}-Kurs.",
+    "createFailed": "Anforderung nicht erstellt. Versuche es erneut.",
     "waiting": "Warte auf Zahlung",
     "expiresIn": "Läuft ab in {{time}}",
     "offline": "Gerade keine Verbindung. Falls bezahlt wurde, erscheint es hier, sobald die Verbindung wieder steht.",

@@ -4,7 +4,7 @@
 import * as real from '@breeztech/breez-sdk-spark-react-native'
 import { walk } from './walk'
 import {
-  BALANCE_SATS, BITCOIN_ADDRESS, CHARGE, CONTACTS, DEPIX, DOMAIN, HASH, INVOICE, LN_NAME, PUBKEY, RATES, SPARK_ADDRESS,
+  BALANCE_SATS, BITCOIN_ADDRESS, chargeOf, CONTACTS, DEPIX, DOMAIN, HASH, INVOICE, LN_NAME, PUBKEY, RATES, SPARK_ADDRESS,
   TOKENS, USDB, metadataOf,
 } from './figures'
 
@@ -76,7 +76,7 @@ function ledger() {
       id: 'walk-charge',
       paymentType: PaymentType.Receive,
       status: PaymentStatus.Completed,
-      amount: BigInt(CHARGE.sats),
+      amount: BigInt(chargeOf(walk.screen).sats),
       fees: 0n,
       timestamp: BigInt(nowSec() - 5),
       method: PaymentMethod.Lightning,
@@ -210,6 +210,12 @@ async function receivePayment({ paymentMethod }) {
     case 'SparkInvoice':
       return { paymentRequest: SPARK_ADDRESS, fee: 0n, crossChainInfo: undefined }
     case 'Bolt11Invoice':
+      if (walk.screen?.invoice === 'waits') {
+        return new Promise(() => undefined)
+      }
+      if (walk.screen?.invoice === 'fails') {
+        throw new Error('walk stand-in: no invoice')
+      }
       return { paymentRequest: INVOICE, fee: 0n, crossChainInfo: undefined }
     default:
       throw new Error('walk stand-in: receivePayment')

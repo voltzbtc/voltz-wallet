@@ -228,6 +228,7 @@
   "history": {
     "title": "Historia",
     "empty": "Brak transakcji.",
+    "choose": "Wybierz płatność, aby zobaczyć jej szczegóły",
     "received": "Otrzymano",
     "sent": "Wysłano",
     "zap": "Zap",
@@ -1768,8 +1769,8 @@
     "title": "Tryb kasy",
     "exit": "Wyjdź",
     "charge": "Pobierz opłatę",
-    "noRate": "Brak teraz kursu {{currency}}, więc kwota jest w sats.",
-    "createFailed": "Nie utworzono żądania zapłaty. Spróbuj ponownie.",
+    "noRate": "Brak teraz kursu {{currency}}.",
+    "createFailed": "Nie utworzono żądania. Spróbuj ponownie.",
     "waiting": "Czekam na płatność",
     "expiresIn": "Wygasa za {{time}}",
     "offline": "Brak połączenia. Jeśli zapłacono, pojawi się tu po powrocie połączenia.",

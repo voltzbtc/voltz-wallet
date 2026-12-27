@@ -1,5 +1,16 @@
-import { formatSats } from './amount'
-import { fiatFractionSize, fiatToSats, formatFiat, type FiatCurrency } from './fiat'
+import { formatBtcTrim, formatSats, withUnit } from './amount'
+import { pressAmountKey, stripZeros, type KeypadKey } from './amountEntry'
+import { formatSmallFiat } from './assets'
+import {
+  fiatAffixes,
+  fiatFractionSize,
+  fiatToSats,
+  formatFiat,
+  localizeAmount,
+  satsToFiat,
+  type FiatCurrency,
+} from './fiat'
+import { priceIsOld } from './priceLine'
 
 /**
  * The charge mode's rules, apart from React and the SDK: the amount typed on its keypad, what it
@@ -32,48 +43,31 @@ export const WATCH_AFTER_EXPIRY_MS = 60 * 60 * 1000
 /** The most charges watched at once; the oldest goes first. */
 export const MAX_WATCHED = 10
 
-/** What the keypad types in: the display currency, or sats when no rate is known for it. */
-export type ChargeUnit = { kind: 'fiat'; currency: FiatCurrency } | { kind: 'sats' }
+/** What the keypad types in: the display currency, sats or bitcoin. */
+export type ChargeUnit = { kind: 'fiat'; currency: FiatCurrency } | { kind: 'sats' } | { kind: 'btc' }
 
-export type KeypadKey = '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9' | 'decimal' | 'del'
+const BTC_PLACES = 8
 
-/** Decimal places the unit takes on the keypad: the currency's own, none for sats. */
+/** Decimal places the unit takes on the keypad: the currency's own, bitcoin's eight, none for sats. */
 export function unitFraction(unit: ChargeUnit): number {
+  if (unit.kind === 'btc') {
+    return BTC_PLACES
+  }
   return unit.kind === 'sats' ? 0 : fiatFractionSize(unit.currency)
 }
 
 /**
- * The typed amount after one key, kept as digits with at most one '.', never localized, so it parses
- * as it reads. '' is nothing typed. A key that would break the unit's rules leaves it as it was: no
- * second mark, no mark where the unit takes no decimals, no decimal past the unit's places, no integer
- * past MAX_INTEGER_DIGITS, no leading zero, and at a known rate nothing past MAX_CHARGE_SATS. A rate
- * that moved can leave an amount past that limit, so delete is never refused.
+ * The typed amount after one key, by pressAmountKey's rules with the unit's own places, no integer past
+ * MAX_INTEGER_DIGITS, and at a known rate nothing past MAX_CHARGE_SATS. A rate that moved can leave an
+ * amount past that limit, so delete is never refused.
  */
 export function pressKey(typed: string, key: KeypadKey, unit: ChargeUnit, rate: number | null): string {
+  const next = pressAmountKey(typed, key, { places: unitFraction(unit), wholeDigits: MAX_INTEGER_DIGITS })
   if (key === 'del') {
-    return typed.slice(0, -1)
+    return next
   }
-  const next = keyed(typed, key, unit)
   const sats = typedSats(next, unit, rate)
   return sats !== null && sats > MAX_CHARGE_SATS ? typed : next
-}
-
-function keyed(typed: string, key: Exclude<KeypadKey, 'del'>, unit: ChargeUnit): string {
-  const fraction = unitFraction(unit)
-  const mark = typed.indexOf('.')
-  if (key === 'decimal') {
-    if (fraction === 0 || mark >= 0) {
-      return typed
-    }
-    return typed === '' ? '0.' : `${typed}.`
-  }
-  if (mark >= 0) {
-    return typed.length - mark - 1 < fraction ? typed + key : typed
-  }
-  if (typed === '0') {
-    return key
-  }
-  return typed.length < MAX_INTEGER_DIGITS ? typed + key : typed
 }
 
 /** The typed amount as a number, 0 for nothing typed. */
@@ -89,12 +83,15 @@ export function typedValue(typed: string): number {
  * The typed amount in sats, or null when nothing converts it: a currency amount without a rate, or
  * digits that are no whole count of sats. It has no limit, since it is what the screen states beside
  * the typed amount; chargeSats is what may become an invoice. A currency amount is converted at the rate
- * as it stands, with no margin, by the same rounding the rest of the app uses.
+ * as it stands, with no margin, by the same rounding the rest of the app uses. Bitcoin needs no rate.
  */
 export function typedSats(typed: string, unit: ChargeUnit, rate: number | null): number | null {
   const value = typedValue(typed)
   if (unit.kind === 'sats') {
     return Number.isSafeInteger(value) ? value : null
+  }
+  if (unit.kind === 'btc') {
+    return Math.round(value * 10 ** BTC_PLACES)
   }
   return rate !== null && rate > 0 ? fiatToSats(value, rate) : null
 }
@@ -106,6 +103,131 @@ export function typedSats(typed: string, unit: ChargeUnit, rate: number | null):
 export function chargeSats(typed: string, unit: ChargeUnit, rate: number | null): number | null {
   const sats = typedSats(typed, unit, rate)
   return sats !== null && sats > 0 && sats <= MAX_CHARGE_SATS ? sats : null
+}
+
+/**
+ * Why an amount on screen cannot be charged, for the line under it. A key that passes the limit is refused,
+ * so an amount is over it by a switch of unit or by a rate that came after the digits. Nothing typed, a
+ * zero and an amount nothing converts have no reason to give.
+ */
+export function chargeRefusal(typed: string, unit: ChargeUnit, rate: number | null): 'over' | 'under' | null {
+  const sats = typedSats(typed, unit, rate)
+  if (sats === null || typedValue(typed) === 0) {
+    return null
+  }
+  return sats > MAX_CHARGE_SATS ? 'over' : sats === 0 ? 'under' : null
+}
+
+/** MAX_CHARGE_SATS in the unit on screen, cut and never rounded up, so the figure typed as drawn is taken. */
+export function mostCharged(unit: ChargeUnit, rate: number | null, t: Translate): string {
+  if (unit.kind === 'fiat' && rate !== null) {
+    return formatSmallFiat(satsToFiat(MAX_CHARGE_SATS, rate), unit.currency)
+  }
+  return unit.kind === 'btc'
+    ? withUnit(localizeAmount(formatBtcTrim(MAX_CHARGE_SATS)), 'BTC')
+    : t('receive.limitSats', { count: MAX_CHARGE_SATS, amount: formatSats(MAX_CHARGE_SATS) })
+}
+
+/**
+ * The amount being typed, one object since its digits mean nothing without their unit. `unit` is the one
+ * they are in and `picked` the one the person chose on the switch, null for none.
+ */
+export type TypedCharge = {
+  digits: string
+  unit: ChargeUnit | null
+  picked: ChargeUnit['kind'] | null
+}
+
+export const NOTHING_TYPED: TypedCharge = { digits: '', unit: null, picked: null }
+
+/** The display currency and what is known of its price. `rate` is null both while it is read and when it is missing. */
+export type ChargePrice = { currency: FiatCurrency; rate: number | null; missing: boolean }
+
+/** What is known of the currency's price. `readAt` is when the read that brought it left. */
+export type HeldRate = { kind: 'reading' } | { kind: 'none' } | { kind: 'known'; value: number; readAt: number }
+
+/**
+ * The price once a read answers, null for none. The newest read wins whatever the order of the answers, and
+ * one that brought nothing leaves a price that still counts.
+ */
+export function rateAfter(held: HeldRate, read: { value: number; readAt: number } | null, now: number): HeldRate {
+  const kept = held.kind === 'known' && !priceIsOld(held.readAt, now) ? held : null
+  if (read === null || (kept !== null && kept.readAt > read.readAt)) {
+    return kept ?? { kind: 'none' }
+  }
+  return { kind: 'known', ...read }
+}
+
+function sameUnit(a: ChargeUnit, b: ChargeUnit): boolean {
+  return a.kind === b.kind && (a.kind !== 'fiat' || b.kind !== 'fiat' || a.currency === b.currency)
+}
+
+/**
+ * The unit on screen: the one picked, else the one of the digits typed, else the currency. A currency whose
+ * price is missing gives way to sats. So a price that lands late turns the screen to the currency only
+ * from nothing typed and nothing picked, and it does so in the frame that draws it.
+ */
+export function unitOnScreen({ unit, picked }: TypedCharge, { currency, missing }: ChargePrice): ChargeUnit {
+  const kind = picked ?? unit?.kind ?? 'fiat'
+  if (kind !== 'fiat') {
+    return { kind }
+  }
+  return missing ? { kind: 'sats' } : { kind: 'fiat', currency }
+}
+
+/** The digits that count in the unit on screen, none for those of another unit, which are another amount there. */
+export function digitsOnScreen(entry: TypedCharge, price: ChargePrice): string {
+  return entry.unit !== null && sameUnit(entry.unit, unitOnScreen(entry, price)) ? entry.digits : ''
+}
+
+/**
+ * The entry after one key. Digits typed over a picked currency that lost its price are sats, and drop the
+ * pick, or the price coming back would take them away. The unit outlives its last digit, so a delete never
+ * turns the screen to another one, except where the price is missing and the currency is still to come.
+ */
+export function typeKey(entry: TypedCharge, key: KeypadKey, price: ChargePrice): TypedCharge {
+  const unit = unitOnScreen(entry, price)
+  const digits = pressKey(digitsOnScreen(entry, price), key, unit, price.rate)
+  return {
+    digits,
+    unit: digits === '' && price.missing ? null : unit,
+    picked: entry.picked === unit.kind ? entry.picked : null,
+  }
+}
+
+/**
+ * The entry once a unit is picked, with the digits converted through sats. Nothing converts a currency with
+ * no rate, so there they go. A conversion is never refused: it can pass the limit or the digits the keys
+ * take, which chargeRefusal says and delete undoes.
+ */
+export function pickUnit(entry: TypedCharge, kind: ChargeUnit['kind'], price: ChargePrice): TypedCharge {
+  const from = unitOnScreen(entry, price)
+  const unit: ChargeUnit = kind === 'fiat' ? { kind, currency: price.currency } : { kind }
+  return { digits: convertDigits(digitsOnScreen(entry, price), from, unit, price.rate), unit, picked: kind }
+}
+
+function convertDigits(digits: string, from: ChargeUnit, to: ChargeUnit, rate: number | null): string {
+  if (digits === '' || sameUnit(from, to)) {
+    return digits
+  }
+  const sats = typedSats(digits, from, rate)
+  if (sats === null) {
+    return ''
+  }
+  if (to.kind === 'fiat') {
+    return rate !== null && rate > 0 ? stripZeros(satsToFiat(sats, rate).toFixed(unitFraction(to))) : ''
+  }
+  return to.kind === 'btc' ? formatBtcTrim(sats) : String(sats)
+}
+
+/** The entry with an amount put back as it was charged, in its own unit whatever was picked. */
+export function putBack({ picked }: TypedCharge, digits: string, unit: ChargeUnit): TypedCharge {
+  return { digits, unit, picked: picked && unit.kind }
+}
+
+/** The entry of the next sale: nothing typed, in the unit picked for this one. */
+export function nextSale({ picked }: TypedCharge): TypedCharge {
+  return { ...NOTHING_TYPED, picked }
 }
 
 export type Charge = {
@@ -138,6 +260,20 @@ export function chargedFigure(charge: Charge, t: Translate): string {
   return charge.fiat !== null
     ? formatFiat(Number(charge.fiat.typed), charge.fiat.currency)
     : t('merchant.sats', { amount: formatSats(charge.sats) })
+}
+
+/** The same figure with its currency or unit apart, for a screen that draws it muted beside the digits. */
+export function chargedParts(
+  { sats, fiat }: { sats: number; fiat: Pick<NonNullable<Charge['fiat']>, 'typed' | 'currency'> | null },
+  t: Translate,
+): { figure: string; money: { before: string; after: string } | null; unit: string } {
+  const unit = t('common.sats')
+  if (fiat === null) {
+    return { figure: formatSats(sats), money: null, unit }
+  }
+  const money = fiatAffixes(fiat.currency)
+  const whole = formatFiat(Number(fiat.typed), fiat.currency)
+  return { figure: whole.slice(money.before.length, whole.length - money.after.length), money, unit }
 }
 
 /** Milliseconds until the charge's invoice expires, never below 0. */

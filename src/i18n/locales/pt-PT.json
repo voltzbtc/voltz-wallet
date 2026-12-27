@@ -227,6 +227,7 @@
   "history": {
     "title": "Histórico",
     "empty": "Nenhuma transação ainda.",
+    "choose": "Escolha um pagamento para ver os detalhes",
     "received": "Recebido",
     "sent": "Enviado",
     "zap": "Zap",
@@ -1748,7 +1749,7 @@
     "title": "Modo cobrança",
     "exit": "Sair",
     "charge": "Cobrar",
-    "noRate": "Sem cotação de {{currency}} agora, por isso a cobrança sai em sats.",
+    "noRate": "Sem cotação de {{currency}} agora.",
     "createFailed": "A cobrança não foi criada. Tente de novo.",
     "waiting": "A aguardar pagamento",
     "expiresIn": "Expira dentro de {{time}}",

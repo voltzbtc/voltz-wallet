@@ -227,6 +227,7 @@
   "history": {
     "title": "Historique",
     "empty": "Aucune transaction pour le moment.",
+    "choose": "Choisissez un paiement pour voir ses détails",
     "received": "Reçu",
     "sent": "Envoyé",
     "zap": "Zap",
@@ -1748,7 +1749,7 @@
     "title": "Mode encaissement",
     "exit": "Quitter",
     "charge": "Encaisser",
-    "noRate": "Pas de cours du {{currency}} pour le moment, l'encaissement se fait donc en sats.",
+    "noRate": "Pas de cours du {{currency}} pour le moment.",
     "createFailed": "L'encaissement n'a pas été créé. Réessayez.",
     "waiting": "En attente du paiement",
     "expiresIn": "Expire dans {{time}}",

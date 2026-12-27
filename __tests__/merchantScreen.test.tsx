@@ -10,13 +10,19 @@ import { readChargeMode, startChargeMode, noteCharge } from '../src/wallet/merch
 import { CHARGE_EXPIRY_SECS, MAX_CHARGE_SATS, newCharge, type ChargeRecord } from '../src/wallet/merchant'
 import { fiatToSats } from '../src/wallet/fiat'
 import { saveReceiptPrefs } from '../src/wallet/settings'
-import { font, radius, space, textScale, touch } from '../src/theme'
+import { entryFigures } from './support/entryFigure'
+import { font, palettes, qrFrame, radius, space, textScale, touch } from '../src/theme'
 import { FontScaleProvider } from '../src/components/Text'
 import { FooterAnswer } from '../src/components/Screen'
+import { HeaderTitle } from '../src/components/HeaderTitle'
 import { GradientButton } from '../src/components/GradientButton'
 import { AmountKeypad } from '../src/components/AmountKeypad'
-import { PadKey } from '../src/components/PadKey'
+import { Card } from '../src/components/Card'
+import { EntryFigure } from '../src/components/EntryFigure'
+import { RECEIVE_QR_SIZE } from '../src/components/receiveStyles'
+import { SegmentedControl } from '../src/components/SegmentedControl'
 import { Skeleton } from '../src/components/Skeleton'
+import { pastSwapGuard, touchReaches } from './support/swapGuard'
 
 // The phone is held by nothing here, so what keeps a receipt button off is the screen alone.
 jest.mock('../specs/NativeVoltzReceipt')
@@ -143,7 +149,24 @@ function allText(t: Tree): string[] {
 
 const text = (): string[] => allText(tree!)
 const has = (line: string): boolean => text().includes(line)
-const qr = (): string[] => tree!.root.findAll(node => (node.type as unknown) === 'QRCode').map(node => node.props.value)
+// The amount on screen as it reads, with its currency or its unit.
+const figure = (): string => {
+  const [drawn, ...more] = entryFigures(tree!.root)
+  expect(more).toEqual([])
+  return drawn!
+}
+const drew = (amount: string): boolean => figure() === amount.replace(' ', '\u00a0')
+const segments = (): string[] => {
+  const control = tree!.root.findAllByType(SegmentedControl)[0]
+  return control ? control.props.options.map((option: { label: string }) => option.label) : []
+}
+const picked = (): string => tree!.root.findByType(SegmentedControl).props.value
+const MISSING = (): string => t('merchant.noRate', { currency: 'BRL' })
+const labelled = (key: string): ReactTestRenderer.ReactTestInstance =>
+  tree!.root.findAllByType(GradientButton).find(node => node.props.label === t(key))!
+// The invoice each code on screen carries, read as a scanner does, since the code itself is in capitals.
+const qr = (): string[] =>
+  tree!.root.findAll(node => (node.type as unknown) === 'QRCode').map(node => node.props.value.toLowerCase())
 
 async function settle(): Promise<void> {
   for (let i = 0; i < 8; i++) {
@@ -178,9 +201,11 @@ async function press(label: string): Promise<void> {
   if (!node) {
     throw new Error(`not found: ${label}`)
   }
-  await ReactTestRenderer.act(async () => {
-    node.props.onPress()
-  })
+  const now = () =>
+    ReactTestRenderer.act(async () => {
+      node.props.onPress()
+    })
+  await (label === t('merchant.newCharge') ? pastSwapGuard(now) : now())
   await settle()
 }
 
@@ -237,6 +262,19 @@ afterEach(async () => {
   jest.restoreAllMocks()
 })
 
+// Charges what is typed, with the invoice it gets.
+async function chargeWith(invoice: string): Promise<void> {
+  mockSdk.invoices = [invoice]
+  await press(t('merchant.charge'))
+}
+
+// The wall was moved, and the screen reads it once a second.
+async function secondPasses(): Promise<void> {
+  await ReactTestRenderer.act(async () => {
+    await new Promise(resolve => setTimeout(resolve, 1100))
+  })
+}
+
 async function chargeTwentyOne(invoice = 'lnbc78520n1shown'): Promise<void> {
   mockSdk.invoices = [invoice]
   await keys('2', '1')
@@ -247,13 +285,14 @@ describe('typing and charging (I4)', () => {
   test('types in the display currency, shows the sats at the rate, and charges exactly that', async () => {
     await mount()
     await keys('2', '1', ',', '0', '0')
-    expect(has('R$ 21,00')).toBe(true)
+    expect(drew('R$ 21,00')).toBe(true)
     expect(has(SATS_7852())).toBe(true)
 
     mockSdk.invoices = ['lnbc78520n1shown']
     await press(t('merchant.charge'))
     expect(spark.sparkCreateCharge).toHaveBeenCalledWith(7852)
     expect(qr()).toEqual(['lnbc78520n1shown'])
+    expect(tree!.root.findAll(node => (node.type as unknown) === 'QRCode')[0]!.props.value).toBe('LNBC78520N1SHOWN')
     expect(has(t('merchant.waiting'))).toBe(true)
     expect(has(t('merchant.expiresIn', { time: '10:00' }))).toBe(true)
   })
@@ -283,19 +322,130 @@ describe('typing and charging (I4)', () => {
     try {
       mockSdk.rates = [null, 300_000]
       await mount()
-      expect(has(t('merchant.noRate', { currency: 'BRL' }))).toBe(true)
-      await keys('7', '8')
-      await ReactTestRenderer.act(async () => {
-        jest.advanceTimersByTime(30_000)
-      })
-      await settle()
-      expect(has(t('merchant.noRate', { currency: 'BRL' }))).toBe(false)
-      // Seventy-eight sats are not seventy-eight reais.
-      expect(has('R$ 78')).toBe(false)
-      expect(has('R$ 0')).toBe(true)
+      expect(has(MISSING())).toBe(true)
+      expect([segments(), picked(), figure()]).toEqual([['sats', 'BTC'], 'sats', '0\u00a0sats'])
+      await retryTick()
+      expect(has(MISSING())).toBe(false)
+      expect([segments(), picked(), figure()]).toEqual([['sats', 'BTC', 'R$'], 'fiat', 'R$\u00a00'])
     } finally {
       jest.useRealTimers()
     }
+  })
+
+  // The mode stays open for a day, and a pick converts by the price the screen holds.
+  describe('the age of a price', () => {
+    const later = async (ms: number, tick: () => Promise<void>): Promise<void> => {
+      wall += ms
+      await tick()
+    }
+    const APPROX = (amount: string): string => t('receive.approxFiat', { amount })
+
+    test('a known price is read again each minute, and the line under sats follows it', async () => {
+      fakeInterval()
+      try {
+        mockSdk.rates = [600_000, 570_000]
+        await mount()
+        await press(t('common.sats'))
+        await keys('1', '0', '0', '0', '0', '0')
+        expect(has(APPROX('R$\u00a0600,00'))).toBe(true)
+        await later(30_000, retryTick)
+        expect(spark.sparkGetFiatRates).toHaveBeenCalledTimes(1)
+        await later(30_000, retryTick)
+        expect(spark.sparkGetFiatRates).toHaveBeenCalledTimes(2)
+        expect(has(APPROX('R$\u00a0570,00'))).toBe(true)
+        expect(figure()).toBe('100\u00a0000\u00a0sats')
+      } finally {
+        jest.useRealTimers()
+      }
+    })
+
+    test('back after a day, a pick converts by the price of now and the charge is worth what was typed', async () => {
+      mockSdk.rates = [600_000, 570_000]
+      await mount()
+      wall += 36_000_000
+      await foreground()
+      await keys('1', '0', '0')
+      await press(t('common.sats'))
+      const sats = fiatToSats(100, 570_000)
+      expect(figure()).toBe(`${formatSats(sats)}\u00a0sats`)
+      await press(t('merchant.charge'))
+      expect(spark.sparkCreateCharge).toHaveBeenLastCalledWith(sats)
+    })
+
+    test('while the read after a day is out nothing is converted or stated, and the currency stays selected', async () => {
+      mockSdk.rates = [600_000]
+      await mount()
+      await keys('1', '0', '0')
+      expect(has(t('merchant.approxSats', { amount: formatSats(fiatToSats(100, 600_000)) }))).toBe(true)
+      let answer: (rates: Record<string, number>) => void = () => undefined
+      spark.sparkGetFiatRates.mockImplementationOnce(() => new Promise(resolve => { answer = resolve }))
+      wall += 36_000_000
+      await foreground()
+      expect([segments(), picked(), figure()]).toEqual([['sats', 'BTC', 'R$'], 'fiat', 'R$\u00a0100'])
+      expect(text().filter(line => line.includes('≈'))).toEqual([])
+      expect(has(MISSING())).toBe(false)
+      await ReactTestRenderer.act(async () => answer({ BRL: 570_000 }))
+      expect(has(t('merchant.approxSats', { amount: formatSats(fiatToSats(100, 570_000)) }))).toBe(true)
+    })
+
+    test('reads that fail keep a price for its three minutes and no longer', async () => {
+      jest.useFakeTimers({ doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate', 'Date'] })
+      const pass = (ms: number) =>
+        ReactTestRenderer.act(async () => {
+          wall += ms
+          await jest.advanceTimersByTimeAsync(ms)
+        })
+      try {
+        mockSdk.rates = [600_000, new Error('offline')]
+        await ReactTestRenderer.act(async () => {
+          tree = ReactTestRenderer.create(<MerchantScreen walletId="b1bd" onExit={() => undefined} />)
+          await jest.advanceTimersByTimeAsync(0)
+        })
+        await pass(1)
+        await ReactTestRenderer.act(async () => tree!.root.findByType(SegmentedControl).props.onChange('sats'))
+        for (const digit of ['1', '0', '0', '0', '0', '0']) {
+          await keys(digit)
+        }
+        for (let at = 0; at < 170_000; at += 10_000) {
+          await pass(10_000)
+          expect(has(APPROX('R$\u00a0600,00'))).toBe(true)
+        }
+        await pass(10_000)
+        expect(has(APPROX('R$\u00a0600,00'))).toBe(false)
+        expect([has(MISSING()), segments(), figure()]).toEqual([true, ['sats', 'BTC'], '100\u00a0000\u00a0sats'])
+      } finally {
+        jest.useRealTimers()
+      }
+    })
+
+    test('an answer that comes after the phone slept through the read of a press charges nothing', async () => {
+      mockSdk.rates = [600_000]
+      await mount()
+      await keys('1', '0', '0')
+      let answer: (rates: Record<string, number>) => void = () => undefined
+      spark.sparkGetFiatRates.mockImplementationOnce(() => new Promise(resolve => { answer = resolve }))
+      await press(t('merchant.charge'))
+      wall += 36_000_000
+      await ReactTestRenderer.act(async () => answer({ BRL: 600_000 }))
+      await settle()
+      expect(spark.sparkCreateCharge).not.toHaveBeenCalled()
+      expect(has(MISSING())).toBe(true)
+    })
+
+    test('a read that fails while a later one is out does not say the price is missing', async () => {
+      let fail: (err: Error) => void = () => undefined
+      spark.sparkGetFiatRates.mockImplementationOnce(() => new Promise((_, reject) => { fail = reject }))
+      await mount()
+      let answer: (rates: Record<string, number>) => void = () => undefined
+      spark.sparkGetFiatRates.mockImplementationOnce(() => new Promise(resolve => { answer = resolve }))
+      await foreground()
+      await ReactTestRenderer.act(async () => fail(new Error('offline')))
+      await settle()
+      expect([has(MISSING()), segments(), picked()]).toEqual([false, ['sats', 'BTC', 'R$'], 'fiat'])
+      await keys('1', '0', '0')
+      await ReactTestRenderer.act(async () => answer({ BRL: 570_000 }))
+      expect(has(t('merchant.approxSats', { amount: formatSats(fiatToSats(100, 570_000)) }))).toBe(true)
+    })
   })
 
   test('a price lost at the press turns the keypad to sats and charges nothing', async () => {
@@ -304,8 +454,24 @@ describe('typing and charging (I4)', () => {
     await keys('2', '1')
     await press(t('merchant.charge'))
     expect(spark.sparkCreateCharge).not.toHaveBeenCalled()
-    expect(has(t('merchant.noRate', { currency: 'BRL' }))).toBe(true)
+    expect(has(MISSING())).toBe(true)
+    expect([segments(), picked(), figure()]).toEqual([['sats', 'BTC'], 'sats', '0\u00a0sats'])
     expect(qr()).toEqual([])
+  })
+
+  test('the digits of a price lost at the press are gone, also once it is back', async () => {
+    fakeInterval()
+    try {
+      mockSdk.rates = [267_445.65339, new Error('offline'), 300_000]
+      await mount()
+      await keys('2', '1')
+      await press(t('merchant.charge'))
+      expect(figure()).toBe('0\u00a0sats')
+      await retryTick()
+      expect([segments(), picked(), figure()]).toEqual([['sats', 'BTC', 'R$'], 'fiat', 'R$\u00a00'])
+    } finally {
+      jest.useRealTimers()
+    }
   })
 
   test('a charge that fails says so and keeps the value', async () => {
@@ -315,13 +481,13 @@ describe('typing and charging (I4)', () => {
     await keys('2', '1')
     await press(t('merchant.charge'))
     expect(has(t('merchant.createFailed'))).toBe(true)
-    expect(has('R$ 21')).toBe(true)
+    expect(drew('R$ 21')).toBe(true)
     expect(qr()).toEqual([])
   })
 
   // A press is dispatched to the handler of the frame on screen, so no frame may pair the digits typed in
   // one unit with the other.
-  test('digits typed in sats never show or charge in the currency, not even in the frame the unit changes in', async () => {
+  test('digits typed in sats stay sats when a price lands, in every frame and in what each would charge', async () => {
     fakeInterval()
     try {
       mockSdk.rates = [null, 300_000]
@@ -329,17 +495,18 @@ describe('typing and charging (I4)', () => {
       await keys('7', '8')
       const before = mockFrames.length
       await retryTick()
-      expect(has(t('merchant.noRate', { currency: 'BRL' }))).toBe(false)
+      expect(has(MISSING())).toBe(false)
+      expect([segments(), picked(), figure()]).toEqual([['sats', 'BTC', 'R$'], 'sats', '78\u00a0sats'])
       const frames = mockFrames.slice(before).filter(frame => frame.label === t('merchant.charge'))
       expect(frames.length).toBeGreaterThan(0)
-      expect(frames.map(frame => frame.disabled)).toEqual(frames.map(() => true))
       for (const frame of frames) {
+        spark.sparkCreateCharge.mockClear()
         await ReactTestRenderer.act(async () => {
           await frame.onPress()
         })
+        await settle()
+        expect(spark.sparkCreateCharge.mock.calls).toEqual([[78]])
       }
-      await settle()
-      expect(spark.sparkCreateCharge).not.toHaveBeenCalled()
     } finally {
       jest.useRealTimers()
     }
@@ -349,19 +516,20 @@ describe('typing and charging (I4)', () => {
     mockSdk.rates = [3_000_000_000]
     await mount()
     await keys('0', ',', '0', '1')
-    expect(has('R$ 0,01')).toBe(true)
+    expect(drew('R$ 0,01')).toBe(true)
     expect(fiatToSats(0.01, 3_000_000_000)).toBe(0)
     const charge = (): { disabled: boolean } => mockFrames.filter(frame => frame.label === t('merchant.charge')).at(-1)!
     expect(charge().disabled).toBe(true)
+    expect(has(t('receive.belowMin', { min: '1\u00a0sat' }))).toBe(true)
   })
 
   test('the sats typed are grouped as every sats figure on the screen is', async () => {
     mockSdk.rates = [null]
     await mount()
     await keys('7', '8', '5', '2')
-    expect(has(formatSats(7852))).toBe(true)
-    expect(has('7.852')).toBe(false)
+    expect(figure()).toBe(`${formatSats(7852)}\u00a0sats`)
   })
+
   test('a code that answers after the limit is dropped: never shown, kept or Paid', async () => {
     jest.spyOn(console, 'warn').mockImplementation(() => undefined)
     await mount()
@@ -412,25 +580,336 @@ describe('typing and charging (I4)', () => {
   })
 })
 
+// What the switch over the keys does to what is typed, and every other writer of it.
+describe('the unit picked (I5)', () => {
+  const screen = (): [string, string] => [picked(), figure()]
+
+  test('converts what is typed, stays for the next charge, and starts over with the mode', async () => {
+    await mount()
+    expect(segments()).toEqual(['sats', 'BTC', 'R$'])
+    expect(screen()).toEqual(['fiat', 'R$\u00a00'])
+    await keys('2', '1')
+    await press('BTC')
+    expect(screen()).toEqual(['btc', '0,00007852\u00a0BTC'])
+    await press('sats')
+    expect(screen()).toEqual(['sats', '7\u00a0852\u00a0sats'])
+    expect(has('≈ R$\u00a021,00')).toBe(true)
+    await chargeWith('lnbc1picked')
+    expect(spark.sparkCreateCharge).toHaveBeenCalledWith(7852)
+    await hear(completed('lnbc1picked'))
+    await press(t('merchant.newCharge'))
+    expect(screen()).toEqual(['sats', '0\u00a0sats'])
+
+    await ReactTestRenderer.act(async () => tree?.unmount())
+    await mount()
+    expect(screen()).toEqual(['fiat', 'R$\u00a00'])
+  })
+
+  test('bitcoin typed is charged to the sat, with no price asked for', async () => {
+    await mount()
+    await press('BTC')
+    await keys('0', ',', '0', '0', '0', '0', '7', '8', '5', '2')
+    expect(figure()).toBe('0,00007852\u00a0BTC')
+    expect(has('≈ R$\u00a021,00')).toBe(true)
+    spark.sparkGetFiatRates.mockClear()
+    await chargeWith('lnbc1btc')
+    expect(spark.sparkCreateCharge).toHaveBeenCalledWith(7852)
+    expect(spark.sparkGetFiatRates).not.toHaveBeenCalled()
+  })
+
+  test('with no price, sats and bitcoin convert between them, and the pick outlives the price that lands', async () => {
+    fakeInterval()
+    try {
+      mockSdk.rates = [null, 300_000]
+      await mount()
+      expect(segments()).toEqual(['sats', 'BTC'])
+      await keys('7', '8', '5', '2')
+      await press('BTC')
+      expect(screen()).toEqual(['btc', '0,00007852\u00a0BTC'])
+      expect(has(MISSING())).toBe(true)
+      await retryTick()
+      expect(segments()).toEqual(['sats', 'BTC', 'R$'])
+      expect(screen()).toEqual(['btc', '0,00007852\u00a0BTC'])
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
+  test('a unit picked with nothing typed keeps the screen when the price lands', async () => {
+    fakeInterval()
+    try {
+      mockSdk.rates = [null, 300_000]
+      await mount()
+      await press('sats')
+      await retryTick()
+      expect(segments()).toEqual(['sats', 'BTC', 'R$'])
+      expect(screen()).toEqual(['sats', '0\u00a0sats'])
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
+  test('before the price is known, a currency’s digits have nothing to convert them, and clear', async () => {
+    spark.sparkGetFiatRates.mockImplementationOnce(() => new Promise(() => undefined))
+    await mount()
+    await keys('2', '1')
+    expect(screen()).toEqual(['fiat', 'R$\u00a021'])
+    await press('sats')
+    expect(screen()).toEqual(['sats', '0\u00a0sats'])
+    await keys('5')
+    await press('R$')
+    expect(screen()).toEqual(['fiat', 'R$\u00a00'])
+  })
+
+  test('an amount over the limit by the switch says the limit in the unit on screen, and charges nothing', async () => {
+    spark.sparkGetFiatRates.mockImplementationOnce(() => new Promise(resolve => (answer = resolve)))
+    let answer!: (rates: Record<string, number>) => void
+    await mount()
+    await keys('9', '9', '9', '9', '9', '9', '9')
+    await ReactTestRenderer.act(async () => answer({ BRL: 100_000 }))
+    await settle()
+    await press('sats')
+    expect(has(t('receive.aboveMax', { max: '999\u00a0999\u00a0999\u00a0sats' }))).toBe(true)
+    await press('BTC')
+    expect(has(t('receive.aboveMax', { max: '9,99999999\u00a0BTC' }))).toBe(true)
+    expect(mockFrames.filter(frame => frame.label === t('merchant.charge')).at(-1)!.disabled).toBe(true)
+  })
+
+  test('a charge that fails gives back the digits and the unit they were typed in', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    await mount()
+    await press('BTC')
+    await keys('0', ',', '0', '0', '0', '0', '7', '8', '5', '2')
+    mockSdk.invoices = [new Error('operators down')]
+    await press(t('merchant.charge'))
+    expect(has(t('merchant.createFailed'))).toBe(true)
+    expect(screen()).toEqual(['btc', '0,00007852\u00a0BTC'])
+    // The switch answers a failure as a key does.
+    await press('sats')
+    expect(has(t('merchant.createFailed'))).toBe(false)
+    expect(screen()).toEqual(['sats', '7\u00a0852\u00a0sats'])
+  })
+
+  test('a code made again keeps the unit picked, also when it fails', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    await mount()
+    await press('BTC')
+    await keys('0', ',', '0', '0', '0', '0', '7', '8', '5', '2')
+    await chargeWith('lnbc1btc')
+    wall = NOW + CHARGE_EXPIRY_SECS * 1000
+    await secondPasses()
+    mockSdk.invoices = [new Error('operators down')]
+    await press(t('merchant.again'))
+    expect(spark.sparkCreateCharge.mock.calls).toEqual([[7852], [7852]])
+    expect(screen()).toEqual(['btc', '0,00007852\u00a0BTC'])
+  })
+
+  test('a code from before a restart that cannot be made again leaves its amount on the keypad', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    for (const [kept, left] of [
+      [newCharge('lnbc1kept', 7852, { typed: '21', currency: 'BRL', rate: 267_445.65339 }, NOW), ['fiat', 'R$\u00a021']],
+      [newCharge('lnbc1kept', 7852, null, NOW), ['sats', '7\u00a0852\u00a0sats']],
+    ] as const) {
+      wall = NOW
+      await startChargeMode('b1bd', NOW)
+      await noteCharge('b1bd', kept, NOW)
+      await mount()
+      expect(qr()).toEqual(['lnbc1kept'])
+      wall = NOW + CHARGE_EXPIRY_SECS * 1000
+      await secondPasses()
+      mockSdk.invoices = [new Error('operators down')]
+      await press(t('merchant.again'))
+      expect(has(t('merchant.createFailed'))).toBe(true)
+      expect(screen()).toEqual(left)
+      await ReactTestRenderer.act(async () => tree?.unmount())
+    }
+  })
+
+  test('Cancel keeps the amount and the unit', async () => {
+    await mount()
+    await keys('2', '1')
+    await press('sats')
+    await chargeWith('lnbc1cancelled')
+    await press(t('common.cancel'))
+    expect(screen()).toEqual(['sats', '7\u00a0852\u00a0sats'])
+  })
+})
+
+// What each read leaves on screen while it is in flight, and when it fails or never answers.
+describe('what the amount shows for each read', () => {
+  const currencyOf = jest.requireMock('../src/wallet/fiatDisplay') as { resolveDisplayCurrency: jest.Mock }
+  const skeletons = (testID: string): number => tree!.root.findByProps({ testID }).findAllByType(Skeleton).length
+  const inert = (): boolean => tree!.root.findByType(AmountKeypad).props.disabled
+
+  test('with the currency still read, the figure, the line and the switch are held and no key types', async () => {
+    let answer!: (currency: string) => void
+    currencyOf.resolveDisplayCurrency.mockImplementationOnce(() => new Promise(resolve => (answer = resolve)))
+    await mount()
+    expect([skeletons('charge-figure'), skeletons('charge-line'), skeletons('charge-switch')]).toEqual([2, 1, 1])
+    expect([entryFigures(tree!.root), segments(), inert()]).toEqual([[], [], true])
+    await ReactTestRenderer.act(async () => tree!.root.findByType(AmountKeypad).props.onKey('5'))
+    await ReactTestRenderer.act(async () => answer('BRL'))
+    await settle()
+    expect([skeletons('charge-figure'), skeletons('charge-switch'), inert()]).toEqual([0, 0, false])
+    expect(figure()).toBe('R$\u00a00')
+  })
+
+  test('a currency that cannot be read is the phone’s own', async () => {
+    currencyOf.resolveDisplayCurrency.mockImplementationOnce(async () => {
+      throw new Error('unreadable')
+    })
+    await mount()
+    expect(figure()).toBe('US$\u00a00')
+  })
+
+  test('with the mode’s file still being checked against the history, the amount is held too', async () => {
+    await noteCharge('b1bd', newCharge('lnbc1kept', 7852, null, NOW), NOW)
+    spark.sparkFindChargeRecords.mockImplementationOnce(() => new Promise(() => undefined))
+    await mount()
+    expect([skeletons('charge-figure'), skeletons('charge-switch'), inert()]).toEqual([2, 1, true])
+  })
+
+  test('with the price still read, the currency is picked and typed in, over a line to come', async () => {
+    spark.sparkGetFiatRates.mockImplementationOnce(() => new Promise(() => undefined))
+    await mount()
+    expect([segments(), picked(), skeletons('charge-line'), inert()]).toEqual([['sats', 'BTC', 'R$'], 'fiat', 1, false])
+    await keys('2', '1')
+    expect(figure()).toBe('R$\u00a021')
+    expect(skeletons('charge-line')).toBe(1)
+    expect(mockFrames.at(-1)!.disabled).toBe(false)
+  })
+
+  test('a price that never answers is missing after the limit, and no digit of the currency reads as sats', async () => {
+    spark.sparkGetFiatRates.mockImplementationOnce(() => new Promise(() => undefined))
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate', 'Date'] })
+    try {
+      await ReactTestRenderer.act(async () => {
+        tree = ReactTestRenderer.create(<MerchantScreen walletId="b1bd" onExit={() => undefined} />)
+        await jest.advanceTimersByTimeAsync(0)
+      })
+      await keys('2', '1')
+      expect(figure()).toBe('R$\u00a021')
+      await ReactTestRenderer.act(async () => {
+        await jest.advanceTimersByTimeAsync(12_000)
+      })
+    } finally {
+      jest.useRealTimers()
+    }
+    await settle()
+    expect(has(MISSING())).toBe(true)
+    expect([segments(), picked(), figure()]).toEqual([['sats', 'BTC'], 'sats', '0\u00a0sats'])
+  })
+
+  test('nothing typed has no conversion, and its place is held', async () => {
+    await mount()
+    const line = (): ReactTestRenderer.ReactTestInstance => tree!.root.findByProps({ testID: 'charge-line' })
+    expect(line().findAllByType(Text)).toHaveLength(0)
+    expect(line().props.style.minHeight).toBe(font.leading.sm)
+    await keys('0')
+    expect(line().findAllByType(Text)).toHaveLength(0)
+    await keys('2', '1')
+    expect(line().findAllByType(Text)).toHaveLength(1)
+    expect(has(SATS_7852())).toBe(true)
+  })
+})
+
+// The figure, the card and what is under it stand where the code puts them, so the code lands with no move.
+describe('while a code is made', () => {
+  function held(): (invoice: string | Error) => Promise<void> {
+    let resolve!: (invoice: string) => void
+    let reject!: (err: Error) => void
+    spark.sparkCreateCharge.mockImplementationOnce(
+      () =>
+        new Promise<string>((done, failed) => {
+          resolve = done
+          reject = failed
+        }),
+    )
+    return async answer => {
+      await ReactTestRenderer.act(async () => (answer instanceof Error ? reject(answer) : resolve(answer)))
+      await settle()
+    }
+  }
+  const body = (): unknown => StyleSheet.flatten(tree!.root.findByType(ScrollView).props.contentContainerStyle)
+
+  test('the code’s own layout is up, with a card to come in the code’s size and the button waiting', async () => {
+    await mount()
+    const answer = held()
+    await keys('2', '1')
+    await press(t('merchant.charge'))
+    expect(tree!.root.findAllByType(AmountKeypad)).toHaveLength(0)
+    expect(tree!.root.findAllByType(SegmentedControl)).toHaveLength(0)
+    expect(drew('R$ 21,00')).toBe(true)
+    expect(has(SATS_7852())).toBe(true)
+    const [card, ...more] = tree!.root.findAllByType(Skeleton)
+    expect(more).toEqual([])
+    const side = RECEIVE_QR_SIZE + 2 * space.md
+    expect(card!.props).toMatchObject({ width: side, height: side, borderRadius: radius.md })
+    const buttons = tree!.root.findAllByType(GradientButton).map(n => [n.props.label, n.props.loading])
+    expect(buttons).toEqual([[t('merchant.charge'), true]])
+    const before = body()
+
+    await answer('lnbc78520n1made')
+    expect(qr()).toEqual(['lnbc78520n1made'])
+    expect(drew('R$ 21,00')).toBe(true)
+    expect(body()).toEqual(before)
+    expect(tree!.root.findAllByType(Skeleton)).toHaveLength(0)
+  })
+
+  test('bitcoin reads in sats, as its code does', async () => {
+    await mount()
+    await press('BTC')
+    await keys('0', ',', '0', '0', '0', '0', '7', '8', '5', '2')
+    const answer = held()
+    await press(t('merchant.charge'))
+    expect(figure()).toBe('7\u00a0852\u00a0sats')
+    await answer('lnbc1btc')
+    expect(figure()).toBe('7\u00a0852\u00a0sats')
+  })
+
+  test('with no rate yet, the sats are still to come', async () => {
+    mockSdk.live = false
+    mockSdk.gate = new Promise(() => undefined)
+    await mount()
+    await keys('2', '1')
+    await press(t('merchant.charge'))
+    expect(drew('R$ 21,00')).toBe(true)
+    expect(tree!.root.findAllByType(Skeleton)).toHaveLength(2)
+  })
+
+  test('one that fails goes back to the amount as it was typed', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    await mount()
+    const answer = held()
+    await keys('2', '1')
+    await press(t('merchant.charge'))
+    await answer(new Error('operators down'))
+    expect(drew('R$ 21')).toBe(true)
+    expect(has(t('merchant.createFailed'))).toBe(true)
+    expect(tree!.root.findAllByType(AmountKeypad)).toHaveLength(1)
+  })
+})
+
 // Neither the SDK nor its server refuses an invoice above any amount, so the screen does.
 describe('the most a charge takes', () => {
   const CHEAP = 100_000
   const lastCharge = (): { disabled: boolean } =>
     mockFrames.filter(frame => frame.label === t('merchant.charge')).at(-1)!
   const approx = (sats: number): string => t('merchant.approxSats', { amount: formatSats(sats) })
+  const MOST = (): string => t('receive.aboveMax', { max: 'R$\u00a0999.999,99' })
 
   test('a digit past it is refused at a known rate, and what is left is charged', async () => {
     mockSdk.rates = [CHEAP]
     await mount()
     await keys('9', '9', '9', '9', '9', '9', '9')
-    expect(has('R$ 999.999')).toBe(true)
+    expect(drew('R$ 999.999')).toBe(true)
     expect(has(approx(999_999_000))).toBe(true)
     expect(lastCharge().disabled).toBe(false)
     await press(t('merchant.charge'))
     expect(spark.sparkCreateCharge).toHaveBeenCalledWith(999_999_000)
   })
 
-  test('an amount typed before the rate keeps its real conversion, and no charge until a digit goes', async () => {
+  test('an amount typed before the rate says the limit once the rate lands, and no charge until a digit goes', async () => {
     mockSdk.live = false
     let open!: () => void
     mockSdk.gate = new Promise<void>(resolve => {
@@ -443,14 +922,17 @@ describe('the most a charge takes', () => {
     await settle()
     const sats = fiatToSats(9_999_999, CHEAP)
     expect(sats).toBeGreaterThan(MAX_CHARGE_SATS)
-    expect(has('R$ 9.999.999')).toBe(true)
-    expect(has(approx(sats))).toBe(true)
+    expect(drew('R$ 9.999.999')).toBe(true)
+    // The line that would give its conversion says the limit, in the unit on screen.
+    expect(has(approx(sats))).toBe(false)
+    expect(has(MOST())).toBe(true)
     expect(lastCharge().disabled).toBe(true)
 
     await ReactTestRenderer.act(async () => {
       tree!.root.findByProps({ accessibilityLabel: t('common.backspace'), accessibilityRole: 'button' }).props.onPress()
     })
-    expect(has('R$ 999.999')).toBe(true)
+    expect(drew('R$ 999.999')).toBe(true)
+    expect(has(MOST())).toBe(false)
     expect(lastCharge().disabled).toBe(false)
   })
 
@@ -462,8 +944,8 @@ describe('the most a charge takes', () => {
     await press(t('merchant.charge'))
     expect(spark.sparkCreateCharge).not.toHaveBeenCalled()
     expect(qr()).toEqual([])
-    expect(has('R$ 2.100.000')).toBe(true)
-    expect(has(approx(fiatToSats(2_100_000, CHEAP)))).toBe(true)
+    expect(drew('R$ 2.100.000')).toBe(true)
+    expect(has(MOST())).toBe(true)
     expect(has(t('merchant.createFailed'))).toBe(false)
     expect(lastCharge().disabled).toBe(true)
   })
@@ -499,7 +981,7 @@ describe('a connection that failed at the start', () => {
     await press(t('merchant.charge'))
     expect(spark.sparkCreateCharge).not.toHaveBeenCalled()
     expect(has(t('merchant.createFailed'))).toBe(true)
-    expect(has('R$ 21')).toBe(true)
+    expect(drew('R$ 21')).toBe(true)
   })
 
   test('a return to the foreground connects again, and never while a connect is under way', async () => {
@@ -538,7 +1020,7 @@ describe('a connection that failed at the start', () => {
 })
 
 describe('the retry tick', () => {
-  test('reads a known rate no more', async () => {
+  test('reads a rate known this minute no more', async () => {
     fakeInterval()
     try {
       await mount()
@@ -586,7 +1068,7 @@ describe('Paid (I3)', () => {
     await hear(completed('LNBC78520N1SHOWN'))
     expect(has(t('merchant.paid'))).toBe(true)
     expect(has(t('merchant.received'))).toBe(true)
-    expect(has('R$ 21,00')).toBe(true)
+    expect(drew('R$ 21,00')).toBe(true)
     expect(qr()).toEqual([])
     // A restart never shows it again.
     const read = await readChargeMode()
@@ -636,7 +1118,50 @@ describe('Paid (I3)', () => {
     await chargeTwentyOne()
     await hear(completed('lnbc78520n1shown'))
     await press(t('merchant.newCharge'))
-    expect(has('R$ 0')).toBe(true)
+    expect(drew('R$ 0')).toBe(true)
+  })
+
+  // New charge stands where Cancel stood, so a payment that lands under a finger on its way to Cancel
+  // puts New charge there.
+  test('a press as Paid comes up leaves Paid on screen, and one past the half second starts a charge', async () => {
+    await mount()
+    await chargeTwentyOne()
+    await hear(completed('lnbc78520n1shown'))
+    const pressNow = () => ReactTestRenderer.act(async () => labelled('merchant.newCharge').props.onPress())
+    await pressNow()
+    expect(has(t('merchant.paid'))).toBe(true)
+    await pastSwapGuard(pressNow)
+    expect(has(t('merchant.paid'))).toBe(false)
+    expect(drew('R$ 0')).toBe(true)
+  })
+
+  // A press fires as the finger lifts, so timing the press alone lets a slow one through.
+  test('a touch meant for one step never reaches the button the next one put there', async () => {
+    await mount()
+    await pastSwapGuard(() => expect(touchReaches(labelled('merchant.charge'))).toBe(true))
+    await chargeTwentyOne()
+    expect(touchReaches(labelled('common.cancel'))).toBe(false)
+    await pastSwapGuard(() => expect(touchReaches(labelled('common.cancel'))).toBe(true))
+    // A second tap on Cancel would make another code for the same amount.
+    await press(t('common.cancel'))
+    expect(touchReaches(labelled('merchant.charge'))).toBe(false)
+    mockSdk.invoices = ['lnbc78520n1again']
+    await press(t('merchant.charge'))
+    await hear(completed('lnbc78520n1again'))
+    expect(touchReaches(labelled('merchant.newCharge'))).toBe(false)
+    await pastSwapGuard(() => expect(touchReaches(labelled('merchant.newCharge'))).toBe(true))
+  })
+
+  test('a Cancel that runs after the payment is heard and before Paid is drawn leaves Paid', async () => {
+    await mount()
+    await chargeTwentyOne()
+    const cancel = labelled('common.cancel').props.onPress
+    await ReactTestRenderer.act(async () => {
+      mockSdk.onRecord!(completed('lnbc78520n1shown'))
+      cancel()
+    })
+    await settle()
+    expect(has(t('merchant.paid'))).toBe(true)
   })
 })
 
@@ -724,6 +1249,29 @@ describe('time and the connection (I7)', () => {
     expect(has(t('merchant.paid'))).toBe(true)
   })
 
+  test('the card to come, the code’s and the expired one’s are one height', async () => {
+    const card = (): Record<string, number> =>
+      StyleSheet.flatten(tree!.root.findByType(Card).findAllByType(View)[0]!.props.style)
+    // What the code and its white frame take inside the card.
+    const whole = RECEIVE_QR_SIZE + 2 * qrFrame.padding + 2 * space.lg
+    let release = (): void => undefined
+    await mount()
+    await keys('2', '1')
+    spark.sparkCreateCharge.mockImplementationOnce(
+      () => new Promise(resolve => (release = () => resolve('lnbc78520n1shown'))),
+    )
+    await press(t('merchant.charge'))
+    expect(qr()).toEqual([])
+    expect(card()).toMatchObject({ minHeight: whole, padding: space.lg })
+    await ReactTestRenderer.act(async () => release())
+    expect(qr()).toEqual(['lnbc78520n1shown'])
+    expect(card()).toMatchObject({ minHeight: whole, padding: space.lg })
+    wall = NOW + CHARGE_EXPIRY_SECS * 1000
+    await tick()
+    expect(has(t('merchant.expired'))).toBe(true)
+    expect(card().minHeight).toBe(whole)
+  })
+
   test('New code charges the same amount again at a fresh rate', async () => {
     await mount()
     await chargeTwentyOne()
@@ -753,7 +1301,7 @@ describe('time and the connection (I7)', () => {
     await press(t('merchant.again'))
     expect(spark.sparkCreateCharge).not.toHaveBeenCalled()
     expect(qr()).toEqual([])
-    expect(has('R$\u00a02.100.000')).toBe(true)
+    expect(drew('R$\u00a02.100.000')).toBe(true)
     expect(has(t('merchant.createFailed'))).toBe(false)
   })
 }, )
@@ -797,27 +1345,35 @@ describe('a restart in the middle of a sale', () => {
   })
 })
 
-// A word that fits at no size above the default goes under it, as the title of any other screen does.
-// Thai is written without spaces and wraps where the system finds its words, so a break there is not
-// one inside a word.
-test('its heading never breaks inside a word', async () => {
-  await mount()
-  const heading = tree!.root.findByProps({ role: 'titleStrong', accessibilityRole: 'header' })
-  expect(heading.props.wholeWords).toBe(true)
-  expect(heading.props.leastScale).toBe(textScale.wordLeast)
-  expect(heading.props.unspacedWraps).toBe(true)
-})
+// The header's piece, so the title takes the size every header's title does and no screen draws its own.
+const titlePiece = (): ReactTestRenderer.ReactTestInstance => {
+  const title = tree!.root.findByType(HeaderTitle)
+  expect(title.props.children).toBe(t('merchant.title'))
+  return title
+}
+// The row or the column that holds the title and Exit.
+const headerStyle = (): Record<string, unknown> => {
+  let node = titlePiece().parent!
+  while (!(node.type === View && StyleSheet.flatten(node.props.style)?.minHeight === touch.min)) {
+    node = node.parent!
+  }
+  expect(node.findAllByType(Text).some(n => n.props.children === t('merchant.exit'))).toBe(true)
+  return StyleSheet.flatten(node.props.style) as Record<string, unknown>
+}
 
-test('its header wraps, so Exit drops under a title that needs the whole width', async () => {
+test('its title is the header’s piece, on one row with Exit, at the keypad, the code and Paid', async () => {
   await mount()
-  const row = tree!.root
-    .findAllByType(View)
-    .filter(n => n.findAllByProps({ role: 'titleStrong', accessibilityRole: 'header' }).length > 0)
-    .map(n => ({ node: n, style: StyleSheet.flatten(n.props.style) }))
-    .filter(({ style }) => style?.flexDirection === 'row')
-    .pop()!
-  expect(row.node.findAllByType(Text).some(n => n.props.children === t('merchant.exit'))).toBe(true)
-  expect(row.style.flexWrap).toBe('wrap')
+  const same = (): void => {
+    expect(titlePiece().props.maxFontSizeMultiplier).toBeUndefined()
+    expect(headerStyle()).toMatchObject({ flexDirection: 'row', alignItems: 'center', gap: space.md })
+    expect(headerStyle().flexWrap).toBeUndefined()
+  }
+  same()
+  await chargeTwentyOne()
+  same()
+  await hear(completed('lnbc78520n1shown'))
+  expect(has(t('merchant.paid'))).toBe(true)
+  same()
 })
 
 // Its target is wider than a short word, and at the start of it the word would end short of the margin.
@@ -836,10 +1392,16 @@ test('Exit ends at the margin, beside its title and under it', async () => {
 // layout engine does with them.
 describe('the keypad, the amount and the button at any text size', () => {
   type Node = ReactTestRenderer.ReactTestInstance
-  type Window = { width: number; height: number; fontScale: number; top: number; bottom: number }
+  type Window = { width: number; height: number; fontScale: number; top: number; bottom: number; right?: number }
   const LARGEST = 3.571
   const TALL: Window = { width: 402, height: 874, fontScale: LARGEST, top: 62, bottom: 34 }
   const SHORT: Window = { width: 375, height: 667, fontScale: LARGEST, top: 20, bottom: 0 }
+  // Three navigation buttons are 48 at the bottom of an Android window.
+  const PIXEL: Window = { width: 411, height: 914, fontScale: 1, top: 52, bottom: 24 }
+  const TERMINAL: Window = { width: 360, height: 720, fontScale: 1, top: 24, bottom: 48 }
+  const LOW: Window = { width: 360, height: 640, fontScale: 1, top: 24, bottom: 48 }
+  // A phone that folds, closed, with its camera on a side.
+  const CLOSED: Window = { width: 466, height: 678, fontScale: 1, top: 0, bottom: 34, right: 84 }
   const start = Dimensions.get('window')
 
   const flat = (node: Node): Record<string, number> => StyleSheet.flatten(node.props.style) as Record<string, number>
@@ -862,11 +1424,12 @@ describe('the keypad, the amount and the button at any text size', () => {
   })
 
   const area = (): Node => tree!.root.find(n => n.type === ScrollView && n.props.testID === 'charge-figures')
+  const held = (testID: string): Node => tree!.root.find(n => n.type === View && n.props.testID === testID)
   const pad = (): Node =>
     tree!.root
       .findByType(AmountKeypad)
       .findAllByType(View)
-      .find(n => n.props.accessibilityState !== undefined)!
+      .find(n => flat(n)?.direction === ('ltr' as never))!
   const rows = (): Node[] => pad().findAllByType(View).filter(n => flat(n)?.flexDirection === ('row' as never))
   const body = (): Node => {
     let node = area().parent!
@@ -874,16 +1437,6 @@ describe('the keypad, the amount and the button at any text size', () => {
       node = node.parent!
     }
     return node
-  }
-
-  // A charge still being made, and the call that answers it.
-  function holdCharge(): () => Promise<void> {
-    let resolve!: (invoice: string) => void
-    spark.sparkCreateCharge.mockImplementationOnce(() => new Promise<string>(done => (resolve = done)))
-    return async () => {
-      resolve('lnbc78520n1held')
-      await settle()
-    }
   }
 
   async function fail(): Promise<void> {
@@ -894,135 +1447,224 @@ describe('the keypad, the amount and the button at any text size', () => {
     expect(has(t('merchant.createFailed'))).toBe(true)
   }
 
-  // The area above the keypad and the keypad, out of the height between the header and the footer. The
-  // keypad gives first, down to its floor, and the area the rest.
-  const shares = (space_: number) => {
-    const gap = flat(body()).gap
-    const full = rows().reduce((sum, row) => sum + flat(row).flexBasis, 0) + 3 * flat(pad()).gap
-    const basis = flat(area()).flexBasis
-    const short = Math.max(0, basis + gap + full - space_)
-    const keypad = Math.max(flat(pad()).minHeight, full - short)
-    return { area: space_ - gap - keypad, gap, key: (keypad - 3 * flat(pad()).gap) / 4, keypad }
-  }
-
   // A line of type with no line height of its own takes 1.193 of its size on iOS.
   const line = (size: number, scale: number): number => size * 1.193 * scale
   const between = (window: Window): number => {
-    const header = line(font.size.xxl, textScale.aboveKeypadMax) + font.leading.sm * window.fontScale
-    const footer = 2 * space.xl + 28 + line(font.size.base, window.fontScale)
-    return window.height - window.top - window.bottom - header - footer
+    const { fontScale } = window
+    const stacked = headerStyle().flexDirection === 'column'
+    const exit = Math.max(touch.min, font.leading.sm * fontScale)
+    const header = stacked ? line(font.size.lg, Math.min(fontScale, textScale.aboveKeypadMax)) + exit : exit
+    const button = Math.max(touch.action, 2 * touch.actionPad + line(font.size.base, fontScale))
+    return window.height - window.top - window.bottom - header - 2 * space.xl - button
   }
 
-  test('the keys give up height together and never under the touch floor, keeping their width and shape', async () => {
+  // Where each part stands, out of the height between the header and the footer. The keypad gives first,
+  // down to its floor, and the area the rest. What the area holds past its own height scrolls.
+  const stand = (window: Window) => {
+    const { fontScale } = window
+    const { gap } = flat(body())
+    const figurePlace = flat(held('charge-figure'))
+    const inside = StyleSheet.flatten(area().props.contentContainerStyle) as { gap: number; flexGrow: number }
+    const cap = tree!.root.findAllByType(EntryFigure)[0]?.props.maxFontSizeMultiplier ?? fontScale
+    const digits = font.leading.display * Math.min(fontScale, cap)
+    const holds =
+      figurePlace.paddingTop + digits + figurePlace.gap + flat(held('charge-line')).minHeight + inside.gap +
+      flat(held('charge-switch')).minHeight
+    const full = flat(pad()).flexBasis ?? rows().reduce((sum, row) => sum + flat(row).flexBasis, 0) + 3 * flat(pad()).gap
+    const room = between(window)
+    const keypad = Math.max(flat(pad()).minHeight, full - Math.max(0, holds + gap + full - room))
+    const above = room - gap - keypad
+    return { above, holds, key: (keypad - 3 * flat(pad()).gap) / 4, digitsEnd: figurePlace.paddingTop + digits }
+  }
+
+  async function at<T>(window: Window, read: () => T): Promise<T> {
+    const insets = jest
+      .spyOn(SafeArea, 'useSafeAreaInsets')
+      .mockReturnValue({ top: window.top, bottom: window.bottom, left: 0, right: window.right ?? 0 })
+    try {
+      await mountAt(window)
+      return read()
+    } finally {
+      await ReactTestRenderer.act(async () => tree?.unmount())
+      insets.mockRestore()
+    }
+  }
+
+  test('the keys give up height together and never under the touch floor, three to a row across the width', async () => {
     for (const window of [{ ...TALL, fontScale: 1 }, TALL]) {
       await mountAt(window)
       expect(rows()).toHaveLength(4)
       for (const row of rows()) {
-        expect(flat(row)).toMatchObject({ flexBasis: 72, flexShrink: 1, minHeight: touch.min, gap: space.md })
-        expect(row.findAllByType(PadKey)).toHaveLength(3)
+        expect(flat(row)).toMatchObject({ flexBasis: 56, flexShrink: 1, minHeight: touch.min, gap: space.sm })
+        const keysOfRow = row.findAll(n => typeof n.props.onPress === 'function')
+        expect(keysOfRow).toHaveLength(3)
+        for (const key of keysOfRow) {
+          const drawn = StyleSheet.flatten(key.props.style({ pressed: false }))
+          expect(drawn).toMatchObject({ flex: 1, borderRadius: radius.md })
+          expect(drawn.width).toBeUndefined()
+          expect(drawn.height).toBeUndefined()
+        }
       }
-      expect(flat(pad())).toMatchObject({
-        flexShrink: 1,
-        minHeight: 4 * touch.min + 3 * space.md,
-        width: 3 * 72 + 2 * space.md,
-        direction: 'ltr',
-      })
-      for (const key of tree!.root.findAllByType(PadKey)) {
-        const face = key.findAllByType(View).find(n => flat(n)?.overflow === ('hidden' as never))!
-        expect(flat(face)).toMatchObject({ width: 72, flex: 1, borderRadius: radius.full })
-        expect(flat(face).height).toBeUndefined()
-      }
+      expect(flat(pad())).toMatchObject({ minHeight: 4 * touch.min + 3 * space.sm })
+      expect(flat(pad()).width).toBeUndefined()
       await ReactTestRenderer.act(async () => tree?.unmount())
     }
   })
 
-  test('on 402 by 874 at the largest size the twelve keys end at the button, with the figures whole above them', async () => {
-    await mountAt(TALL)
-    const room = between(TALL)
-    const { area: above, gap, key, keypad } = shares(room)
-    expect(room).toBeCloseTo(505.2, 0)
-    expect(key).toBeCloseTo(59.5, 0)
-    expect(above + gap + keypad).toBeCloseTo(room)
-    expect(above).toBeCloseTo(flat(area()).flexBasis)
+  // The keys have their full 56 wherever the window lets them, the amount and the switch are whole, and what
+  // is left over is the figure's.
+  test.each([
+    ['411 by 914', PIXEL, 56, 266],
+    ['402 by 874', { ...TALL, fontScale: 1 }, 56, 206],
+    ['375 by 667', { ...SHORT, fontScale: 1 }, 56, 75],
+    ['360 by 720 with navigation buttons', TERMINAL, 56, 76],
+    ['360 by 640 with navigation buttons', LOW, 55, 0],
+    ['466 by 678, closed, with the camera at a side', CLOSED, 56, 72],
+  ])('at the default size on %s nothing is cut', async (_, window, key, spare) => {
+    const { above, holds, key: drawn } = await at(window, () => stand(window))
+    expect(drawn).toBeCloseTo(key)
+    expect(above - holds).toBeCloseTo(spare)
   })
 
-  test('on 375 by 667 at the largest size the keys keep 44 and the amount is whole above them', async () => {
-    await mountAt(SHORT)
-    const room = between(SHORT)
-    const { area: above, gap, key, keypad } = shares(room)
-    expect(room).toBeCloseTo(374.1, 0)
+  // Larger text puts the keys at their floor. The amount is whole above them, and what the area cannot hold,
+  // the switch last, scrolls.
+  test.each([
+    ['402 by 874, whole', TALL, true],
+    ['375 by 667', SHORT, false],
+    ['466 by 678, closed', { ...CLOSED, fontScale: LARGEST }, false],
+    ['411 by 914 at twice the size, whole', { ...PIXEL, fontScale: 2 }, true],
+    ['360 by 720 at twice the size', { ...TERMINAL, fontScale: 2 }, false],
+    ['360 by 640 at twice the size', { ...LOW, fontScale: 2 }, false],
+    ['360 by 640 at 1.3', { ...LOW, fontScale: 1.3 }, false],
+  ])('at large text on %s the keys keep 44 with the amount whole above them', async (_, window, whole) => {
+    const { above, holds, key, digitsEnd } = await at(window, () => stand(window))
     expect(key).toBe(touch.min)
-    expect(above + gap + keypad).toBeCloseTo(room)
-    const box = flat(area().findAllByType(View).find(n => flat(n)?.height === 96)!)
-    const top = StyleSheet.flatten(area().props.contentContainerStyle).paddingTop as number
-    expect(top + box.height).toBeLessThan(above)
+    expect(digitsEnd).toBeLessThanOrEqual(above)
+    expect(holds <= above).toBe(whole)
   })
 
-  test('at the default size a short window takes from the keys, then from the figures, never from the button', async () => {
-    await mountAt({ ...SHORT, fontScale: 1 })
-    expect(flat(area()).flexGrow).toBe(0)
-    expect(flat(area()).flexBasis).toBeUndefined()
-    expect(flat(area()).flexShrink).toBeGreaterThan(0)
-    expect(flat(area()).flexShrink).toBeLessThan(0.001)
-    expect(flat(body())).toMatchObject({ paddingTop: space.xl, justifyContent: 'space-around', gap: space.xxl })
-    expect(StyleSheet.flatten(area().props.contentContainerStyle)).toMatchObject({
-      paddingTop: space.xl,
-      paddingBottom: space.xxl,
-      gap: space.sm,
-    })
-  })
-
-  test('at the largest size nothing above the keypad decides how tall a key is', async () => {
-    await mountAt(TALL)
-    const height = flat(area()).flexBasis
-    expect(height).toBeCloseTo(space.xl + 96 + space.sm + font.leading.sm * LARGEST)
-    const same = (): void => {
-      expect(flat(area())).toMatchObject({ flexBasis: height, flexGrow: 1 })
+  test('the switch, the keys and the button stand together at the bottom, and the figure in what is left', async () => {
+    for (const fontScale of [1, LARGEST]) {
+      await mountAt({ ...TALL, fontScale })
+      expect(flat(body())).toMatchObject({ flex: 1, paddingTop: 0, gap: space.lg })
+      expect(flat(area())).toMatchObject({ flexGrow: 1 })
+      // The keys give all they can before what is above them gives a pixel, and what is above still gives.
+      expect(flat(area()).flexShrink).toBeGreaterThan(0)
       expect(flat(area()).flexShrink).toBeLessThan(0.001)
-      expect(flat(body())).toMatchObject({ paddingTop: 0, gap: space.xxl })
+      expect(StyleSheet.flatten(area().props.contentContainerStyle)).toEqual({ flexGrow: 1, gap: space.lg })
+      expect(flat(held('charge-figure'))).toEqual({
+        flexGrow: 1,
+        justifyContent: 'center',
+        gap: space.sm,
+        paddingTop: space.xl,
+      })
+      expect(flat(held('charge-switch')).flexGrow).toBeUndefined()
+      await ReactTestRenderer.act(async () => tree?.unmount())
     }
-    same()
-    await keys('1', '2', '3', '4', '5', '6', '7')
-    same()
-    await fail()
-    same()
-    await ReactTestRenderer.act(async () => tree?.unmount())
-    mockSdk.rates = [null]
-    await mountAt(TALL)
-    expect(has(t('merchant.noRate', { currency: 'BRL' }))).toBe(true)
-    same()
   })
 
-  test('the figure stops growing at twice its size and keeps one box, in a currency and in sats', async () => {
-    await mountAt(TALL)
-    const box = (): Node => area().findAllByType(View).find(n => flat(n)?.height === font.leading.display * 2)!
-    const capped = (): boolean =>
-      box()
-        .findAllByType(Text)
-        .some(n => n.props.numberOfLines === 1 && n.props.adjustsFontSizeToFit && n.props.maxFontSizeMultiplier === 2)
-    expect(textScale.aboveKeypadMax).toBe(2)
-    expect(capped()).toBe(true)
-    await keys('1', '2', '3', '4', '5', '6', '7')
-    expect(capped()).toBe(true)
-    await ReactTestRenderer.act(async () => tree?.unmount())
-    mockSdk.rates = [null]
-    await mountAt(TALL)
-    expect(capped()).toBe(true)
+  // Everything whose height a key stands on, at whatever the screen says. No basis is named, since Yoga keeps
+  // one from the first layout.
+  const heights = () => ({
+    body: flat(body()),
+    area: flat(area()),
+    inside: StyleSheet.flatten(area().props.contentContainerStyle),
+    place: flat(held('charge-figure')),
+    line: flat(held('charge-line')),
+    switch: flat(held('charge-switch')),
+    pad: { ...flat(pad()), opacity: 1 } as Record<string, number>,
   })
 
-  test('while a code is made, its placeholder stands where the keypad was', async () => {
-    await mountAt(TALL)
-    const answer = holdCharge()
-    await keys('2', '1')
-    await press(t('merchant.charge'))
-    expect(tree!.root.findAllByType(AmountKeypad)).toHaveLength(0)
-    const placeholder = tree!.root.findAllByType(Skeleton).pop()!
-    expect(StyleSheet.flatten(placeholder.props.style)).toMatchObject({
-      flexBasis: 4 * 72 + 3 * space.md,
-      flexShrink: 1,
-      minHeight: 4 * touch.min + 3 * space.md,
+  test.each([1, LARGEST])('at a text size of %s no key moves, whatever the line says', async fontScale => {
+    const window = { ...TALL, fontScale }
+    const seen: { what: string; heights: ReturnType<typeof heights>; oneLine: boolean }[] = []
+    const see = (what: string): void => {
+      const said = held('charge-line').findAllByType(Text)
+      const skeleton = held('charge-line').findAllByType(Skeleton)[0]
+      // One line that shrinks is as tall as the place that waits for it, and so is what stands in for it.
+      const oneLine = said.every(n => n.props.numberOfLines === 1 && n.props.adjustsFontSizeToFit === true)
+      if (skeleton) {
+        expect(skeleton.props.height).toBe(font.leading.sm * fontScale)
+      }
+      seen.push({ what, heights: heights(), oneLine })
+    }
+    const over = async (rates: (number | null)[], act: () => Promise<void>): Promise<void> => {
+      mockSdk.rates = rates
+      await mountAt(window)
+      await act()
+      await ReactTestRenderer.act(async () => tree?.unmount())
+    }
+    const never = (): Promise<never> => new Promise(() => undefined)
+    spark.sparkFindChargeRecords.mockImplementationOnce(never)
+    await noteCharge('b1bd', newCharge('lnbc1kept', 7852, null, NOW), NOW)
+    await over([300_000], async () => see('restoring'))
+    await startChargeMode('b1bd', NOW)
+    spark.sparkGetFiatRates.mockImplementationOnce(never)
+    await over([300_000], async () => see('the price still read'))
+    await over([267_445.65339], async () => {
+      see('nothing typed')
+      await keys('1', '2', '3', '4', '5', '6', '7')
+      see('a conversion')
+      await press('sats')
+      see('sats')
+      await press('BTC')
+      see('bitcoin')
     })
-    await answer()
+    await over([267_445.65339, 100_000], async () => {
+      await keys('2', '1', '0', '0', '0', '0', '0')
+      await press(t('merchant.charge'))
+      expect(has(t('receive.aboveMax', { max: 'R$\u00a0999.999,99' }))).toBe(true)
+      see('over the limit')
+    })
+    await over([null], async () => {
+      expect(has(MISSING())).toBe(true)
+      see('no price')
+    })
+    await over([267_445.65339], async () => {
+      await fail()
+      see('a failure')
+    })
+    expect(seen).toHaveLength(9)
+    for (const { heights: drawn } of seen) {
+      expect(drawn).toEqual(seen[0]!.heights)
+    }
+    for (const style of Object.values(seen[0]!.heights)) {
+      expect((style as { height?: number }).height).toBeUndefined()
+    }
+    if (fontScale === 1) {
+      expect(seen.filter(({ oneLine }) => !oneLine)).toEqual([])
+      expect(seen[0]!.heights.pad.flexBasis).toBeUndefined()
+    } else {
+      // A sentence wraps here, and the keys are at a floor that nothing above them takes from.
+      expect(seen[0]!.heights.pad).toMatchObject({ flexBasis: 4 * touch.min + 3 * space.sm, flexShrink: 0 })
+    }
+    expect(seen[0]!.heights.area.flexBasis).toBeUndefined()
+  })
+
+  test('the switch to come is as tall as the switch', async () => {
+    for (const fontScale of [1, 1.3, LARGEST]) {
+      await mountAt({ ...TALL, fontScale })
+      // The track's padding and a segment's, around one line of the label.
+      const control = 2 * (space.xs + space.sm) + line(font.size.sm, fontScale)
+      expect(flat(held('charge-switch')).minHeight).toBeGreaterThanOrEqual(Math.max(touch.selector, control))
+      expect(flat(held('charge-switch')).minHeight - Math.max(touch.selector, control)).toBeLessThan(1)
+      await ReactTestRenderer.act(async () => tree?.unmount())
+    }
+  })
+
+  // The figure sits on a named line, which is what its place is counted by. Left to itself, a 40pt paragraph is
+  // taller on Android, where the line carries the font's padding, and shrank to fit a place of 48.
+  test('the figure holds its own line and stops growing at twice its size, in a currency and in sats', async () => {
+    expect(textScale.aboveKeypadMax).toBe(2)
+    for (const [fontScale, cap] of [[1, undefined], [LARGEST, 2]] as const) {
+      await mountAt({ ...TALL, fontScale })
+      for (const unit of ['R$', 'sats', 'BTC']) {
+        await press(unit)
+        expect(tree!.root.findByType(EntryFigure).props).toMatchObject({ heldLine: true })
+        expect(tree!.root.findByType(EntryFigure).props.maxFontSizeMultiplier).toBe(cap)
+      }
+      await ReactTestRenderer.act(async () => tree?.unmount())
+    }
   })
 
   describe('a sentence that runs past the figures area', () => {
@@ -1038,7 +1680,7 @@ describe('the keypad, the amount and the button at any text size', () => {
       await mountAt(TALL)
       scroller().flashScrollIndicators.mockClear()
       await grow(340)
-      expect(has(t('merchant.noRate', { currency: 'BRL' }))).toBe(true)
+      expect(has(MISSING())).toBe(true)
       expect(scroller().flashScrollIndicators).toHaveBeenCalledTimes(1)
       await grow(340)
       expect(scroller().flashScrollIndicators).toHaveBeenCalledTimes(1)
@@ -1057,38 +1699,68 @@ describe('the keypad, the amount and the button at any text size', () => {
     })
   })
 
-  describe('a charge that failed', () => {
-    const noticeBox = (): Node | undefined =>
-      area().findAllByType(View).find(n => n.props.onLayout !== undefined && n.findAllByType(Text).length > 0)
+  describe('a line that says what is wrong', () => {
+    const lineAt = (y: number, height: number): Promise<void> => layout(held('charge-line'), y, height)
     const layout = (node: Node, y: number, height: number): Promise<void> =>
       ReactTestRenderer.act(async () => node.props.onLayout({ nativeEvent: { layout: { x: 0, y, width: 354, height } } }))
     const scroller = () => area().instance as { scrollTo: jest.Mock; flashScrollIndicators: jest.Mock }
+    const said = (): Node => held('charge-line').findAllByType(Text)[0]!
 
-    test('at the largest size it is told under the figures, scrolled to its top, and the next key brings the amount back', async () => {
+    test('stands under the figure in the colour of danger, and nothing but Charge is in the footer', async () => {
+      for (const fontScale of [1, LARGEST]) {
+        await mountAt({ ...TALL, fontScale })
+        await fail()
+        expect(said().props.children).toBe(t('merchant.createFailed'))
+        expect(StyleSheet.flatten(said().props.style)).toMatchObject({ color: palettes.dark.danger, textAlign: 'center' })
+        expect(said().props.accessibilityRole).toBe('alert')
+        expect(tree!.root.findAllByType(FooterAnswer)).toHaveLength(0)
+        expect(tree!.root.findAllByType(GradientButton).map(n => n.props.label)).toEqual([t('merchant.charge')])
+        await ReactTestRenderer.act(async () => tree?.unmount())
+      }
+    })
+
+    test('at the largest size a failure is scrolled to its top, and the next key brings the amount back', async () => {
       await mountAt(TALL)
       await layout(area(), 0, 199)
       await fail()
-      expect(tree!.root.findAllByType(FooterAnswer)).toHaveLength(0)
       const { scrollTo, flashScrollIndicators } = scroller()
       scrollTo.mockClear()
       flashScrollIndicators.mockClear()
-      await layout(noticeBox()!, 215, 246)
+      await lineAt(128, 246)
       expect(scrollTo).toHaveBeenCalledTimes(1)
-      expect(scrollTo).toHaveBeenCalledWith({ y: 215, animated: false })
+      expect(scrollTo).toHaveBeenCalledWith({ y: 128, animated: false })
       expect(flashScrollIndicators).toHaveBeenCalledTimes(1)
       scrollTo.mockClear()
       await keys('5')
       expect(has(t('merchant.createFailed'))).toBe(false)
       expect(scrollTo).toHaveBeenLastCalledWith({ y: 0, animated: false })
+      // The area is laid out again with no failure left to go to.
+      scrollTo.mockClear()
+      await layout(area(), 0, 199)
+      expect(scrollTo).not.toHaveBeenCalled()
     })
 
-    test('a notice shorter than the area stops at the end of it, never past', async () => {
+    test('one shorter than the area stops at the end of it, never past, in whichever order the two are laid out', async () => {
+      await mountAt(TALL)
+      await fail()
+      scroller().scrollTo.mockClear()
+      await lineAt(215, 100)
+      expect(scroller().scrollTo).not.toHaveBeenCalled()
+      await layout(area(), 0, 199)
+      expect(scroller().scrollTo.mock.calls).toEqual([[{ y: 116, animated: false }]])
+    })
+
+    test('a failure is not gone back to once another charge was made', async () => {
       await mountAt(TALL)
       await layout(area(), 0, 199)
       await fail()
+      await lineAt(128, 246)
+      await press(t('merchant.charge'))
+      expect(qr()).toHaveLength(1)
+      await press(t('common.cancel'))
       scroller().scrollTo.mockClear()
-      await layout(noticeBox()!, 215, 100)
-      expect(scroller().scrollTo).toHaveBeenCalledWith({ y: 116, animated: false })
+      await layout(area(), 0, 199)
+      expect(scroller().scrollTo).not.toHaveBeenCalled()
     })
 
     test('on Android the bar stays drawn, so nothing flashes', async () => {
@@ -1096,9 +1768,12 @@ describe('the keypad, the amount and the button at any text size', () => {
       Object.defineProperty(Platform, 'OS', { configurable: true, value: 'android' })
       try {
         await mountAt(TALL)
+        await layout(area(), 0, 199)
         await fail()
         scroller().flashScrollIndicators.mockClear()
-        await layout(noticeBox()!, 215, 246)
+        scroller().scrollTo.mockClear()
+        await lineAt(128, 246)
+        expect(scroller().scrollTo).toHaveBeenCalledTimes(1)
         expect(area().props.persistentScrollbar).toBe(true)
         expect(scroller().flashScrollIndicators).not.toHaveBeenCalled()
       } finally {
@@ -1106,42 +1781,39 @@ describe('the keypad, the amount and the button at any text size', () => {
       }
     })
 
-    test('pressing the button again takes the notice and brings the amount back too', async () => {
-      await mountAt(TALL)
-      await fail()
-      scroller().scrollTo.mockClear()
-      const answer = holdCharge()
-      await press(t('merchant.charge'))
-      expect(noticeBox()).toBeUndefined()
-      expect(scroller().scrollTo).toHaveBeenLastCalledWith({ y: 0, animated: false })
-      await answer()
-    })
-
-    test('any key brings the amount back into view', async () => {
+    test('any key and the switch bring the amount back into view', async () => {
       await mountAt(SHORT)
       scroller().scrollTo.mockClear()
       for (const label of ['2', '1', '0']) {
         await keys(label)
         expect(scroller().scrollTo).toHaveBeenLastCalledWith({ y: 0, animated: false })
       }
-      expect(scroller().scrollTo).toHaveBeenCalledTimes(3)
+      await press('sats')
+      expect(scroller().scrollTo).toHaveBeenCalledTimes(4)
+      expect(scroller().scrollTo).toHaveBeenLastCalledWith({ y: 0, animated: false })
     })
 
-    test('at the default size it stays in the footer, over the button', async () => {
-      await mountAt({ ...TALL, fontScale: 1 })
-      await fail()
-      const answer = tree!.root.findByType(FooterAnswer)
-      expect(answer.findAllByType(Text).some(n => n.props.children === t('merchant.createFailed'))).toBe(true)
-      expect(noticeBox()).toBeUndefined()
-    })
-
-    test('a screen reader hears it once at either size', async () => {
+    test('a screen reader hears each once at either size, and none of the lines that only inform', async () => {
       for (const fontScale of [1, LARGEST]) {
+        mockSdk.rates = [267_445.65339]
         await mountAt({ ...TALL, fontScale })
-        const said = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined)
+        const spoken = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined)
         await fail()
-        expect(said.mock.calls).toEqual([[t('merchant.createFailed')]])
-        said.mockRestore()
+        expect(spoken.mock.calls).toEqual([[t('merchant.createFailed')]])
+        spoken.mockClear()
+        // The digits it kept are 21, so this is 2 100 000.
+        mockSdk.rates = [100_000]
+        await keys('0', '0', '0', '0', '0')
+        expect(spoken).not.toHaveBeenCalled()
+        await press(t('merchant.charge'))
+        expect(spoken.mock.calls).toEqual([[t('receive.aboveMax', { max: 'R$\u00a0999.999,99' })]])
+        await ReactTestRenderer.act(async () => tree?.unmount())
+        spoken.mockClear()
+        mockSdk.rates = [null]
+        await mountAt({ ...TALL, fontScale })
+        expect(has(MISSING())).toBe(true)
+        expect(spoken).not.toHaveBeenCalled()
+        spoken.mockRestore()
         await ReactTestRenderer.act(async () => tree?.unmount())
       }
     })
@@ -1158,22 +1830,15 @@ describe('the keypad, the amount and the button at any text size', () => {
 
   // The stage's header, so its two ends keep to the window's usable edges, whatever the content is held to.
   test('the title and Exit clear each side inset by its own value, and stay at the edges of a wide window', async () => {
-    const header = (): Record<string, unknown> =>
-      tree!.root
-        .findAllByType(View)
-        .filter(n => n.findAllByProps({ role: 'titleStrong', accessibilityRole: 'header' }).length > 0)
-        .map(flat)
-        .filter(style => style?.paddingHorizontal === space.xl && style?.minHeight === touch.min)
-        .pop()!
     await mountAt({ ...TALL, width: 390, fontScale: 1 })
-    expect(header().paddingStart).toBeUndefined()
+    expect(headerStyle().paddingStart).toBeUndefined()
     await ReactTestRenderer.act(async () => tree?.unmount())
 
     const insets = jest.spyOn(SafeArea, 'useSafeAreaInsets').mockReturnValue({ top: 0, bottom: 0, left: 10, right: 62 })
     try {
       for (const width of [466, 1024]) {
         await mountAt({ ...TALL, width, fontScale: 1 })
-        expect(header()).toMatchObject({ paddingStart: 10 + space.xl, paddingEnd: 62 + space.xl })
+        expect(headerStyle()).toMatchObject({ paddingStart: 10 + space.xl, paddingEnd: 62 + space.xl })
         await ReactTestRenderer.act(async () => tree?.unmount())
       }
     } finally {
@@ -1183,16 +1848,8 @@ describe('the keypad, the amount and the button at any text size', () => {
 
   test('at the largest size the title keeps one capped line and Exit drops under it at its whole size', async () => {
     await mountAt(TALL)
-    const title = tree!.root.findByProps({ role: 'titleStrong', accessibilityRole: 'header' })
-    expect(title.props).toMatchObject({ lines: 1, adjustsFontSizeToFit: true, maxFontSizeMultiplier: textScale.aboveKeypadMax })
-    expect(title.props.wholeWords).toBeUndefined()
-    const row = tree!.root
-      .findAllByType(View)
-      .filter(n => n.findAllByProps({ role: 'titleStrong', accessibilityRole: 'header' }).length > 0)
-      .map(flat)
-      .filter(style => style?.paddingHorizontal === space.xl)
-      .pop()!
-    expect(row).toMatchObject({ flexDirection: 'column', flexWrap: 'nowrap', alignItems: 'flex-start' })
+    expect(titlePiece().props.maxFontSizeMultiplier).toBe(textScale.aboveKeypadMax)
+    expect(headerStyle()).toMatchObject({ flexDirection: 'column', alignItems: 'flex-start', gap: 0 })
     const exit = tree!.root.findAllByType(Text).find(n => n.props.children === t('merchant.exit'))!
     expect(exit.props.maxFontSizeMultiplier).toBeUndefined()
     expect(exit.props.numberOfLines).toBeUndefined()
@@ -1205,12 +1862,13 @@ test('draws nothing of the wallet in any state (I5)', async () => {
     Object.values(i18n.getResourceBundle('pt-BR', 'translation').merchant as Record<string, string>).concat([
       t('common.cancel'),
       t('common.sats'),
+      'BTC',
     ]),
   )
-  const figure = /^[R$ \d.,≈ sats:]+$/
+  const amount = /^[R$ \d.,≈ sats:]+$/
   const check = (): void => {
     const stray = text().filter(
-      line => !own.has(line) && !figure.test(line) && ![...own].some(o => o.includes('{{') && sameShape(o, line)),
+      line => !own.has(line) && !amount.test(line) && ![...own].some(o => o.includes('{{') && sameShape(o, line)),
     )
     expect(stray).toEqual([])
   }

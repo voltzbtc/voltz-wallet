@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { Linking, StatusBar, StyleSheet, View } from 'react-native'
 import Svg, { Path } from 'react-native-svg'
-import { type TextInputRef } from '../components/Text'
 import { parseWalletKey } from '../wallet/domainAccess'
 import { useTranslation } from 'react-i18next'
 import {
@@ -38,6 +37,7 @@ import { Touch } from '../components/Touch'
 import { Sheet } from '../components/Sheet'
 import { ErrorBox } from '../components/ErrorBox'
 import { useUnderLock } from '../components/UnderLock'
+import { useFocusOnShow } from '../hooks/useFocusOnShow'
 import { ThemeScope, makeStyles, useColors } from '../hooks/useTheme'
 import { sidePadding, useWindowLayout } from '../hooks/useWindowLayout'
 
@@ -94,7 +94,7 @@ function ScanView(): React.JSX.Element {
   const [invalid, setInvalid] = useState<'unrecognized' | 'wrongNetwork' | 'notSpark' | null>(null)
   const [manualOpen, setManualOpen] = useState(false)
   const [manualText, setManualText] = useState('')
-  const manualRef = useRef<TextInputRef>(null)
+  const { field: manualField, onShow: onManualShown } = useFocusOnShow(manualOpen)
   const manualLabel = tokenMode ? t('addAsset.placeholder') : t('send.destinationPlaceholder')
   // The download failure arrives on every frame, so the line is set once and not per frame.
   const [readerDownloading, setReaderDownloading] = useState(false)
@@ -385,12 +385,10 @@ function ScanView(): React.JSX.Element {
         onClose={() => setManualOpen(false)}
         closeLabel={t('common.close')}
         keyboard
-        // The field asks for focus, and on iOS a Modal's autoFocus fires before the sheet is on
-        // screen, so the keyboard comes up against nothing. Sheet forwards onShow for exactly this.
-        onShow={() => manualRef.current?.focus()}>
+        onShow={onManualShown}>
         <Txt role="subheading" wholeWords unspacedWraps>{t('scan.manualTitle')}</Txt>
         <Field
-          ref={manualRef}
+          ref={manualField}
           value={manualText}
           onChangeText={setManualText}
           autoCapitalize="none"

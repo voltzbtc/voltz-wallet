@@ -134,7 +134,7 @@ export function AssetDetailScreen(): React.JSX.Element {
   const prefs = useMemo<DateTimePrefs>(() => deviceDateTimePrefs(), [])
 
   const [state, setState] = useState<State>({ status: 'loading' })
-  const [selected, select] = useSelectedItem(state.status === 'ready' ? state.movements : null)
+  const [selected, select, follow] = useSelectedItem(state.status === 'ready' ? state.movements : null)
   const [period, setPeriod] = useState<PricePeriod>('1D')
   const [series, setSeries] = useState<PricePoint[]>([])
   const [seriesLoading, setSeriesLoading] = useState(isBitcoin)
@@ -310,8 +310,29 @@ export function AssetDetailScreen(): React.JSX.Element {
     }
   }, [isBitcoin, period, spot])
 
+  // Beside the skeleton and the figures, never inside either, so the skeleton of a new connection's first
+  // sync takes neither the open detail nor the note being typed in it.
+  const withDetail = (screen: React.JSX.Element) => (
+    <>
+      {screen}
+      <TransactionDetailSheet
+        item={selected}
+        names={names}
+        onClose={() => select(null)}
+        onFollow={follow}
+        onNoteSaved={(id, note) =>
+          setState(prev =>
+            prev.status === 'ready' && prev.movements
+              ? { ...prev, movements: withSavedNote(prev.movements, id, note) }
+              : prev,
+          )
+        }
+      />
+    </>
+  )
+
   if (state.status === 'loading') {
-    return (
+    return withDetail(
       <Screen scroll layout="padded">
         <View style={styles.hero}>
           <Skeleton width={HERO_ICON} height={HERO_ICON} borderRadius={radius.full} />
@@ -352,7 +373,7 @@ export function AssetDetailScreen(): React.JSX.Element {
             ))}
           </View>
         </View>
-      </Screen>
+      </Screen>,
     )
   }
 
@@ -398,7 +419,7 @@ export function AssetDetailScreen(): React.JSX.Element {
     </Touch>
   )
 
-  return (
+  return withDetail(
     <Screen scroll contentStyle={styles.content}>
       <View style={styles.hero}>
         <AssetIcon assetId={row.assetId} ticker={row.ticker} size={HERO_ICON} />
@@ -435,14 +456,13 @@ export function AssetDetailScreen(): React.JSX.Element {
         />
       )}
 
-      {/* Side by side the halves hold their labels on one line; at the larger text sizes they stack, each
-          across the screen, with the scan below them, as Home does, so no label is drawn smaller than
-          the other. */}
+      {/* Side by side the halves hold their labels on one line, as Home's do, since the narrowest would break
+          the word; at the larger text sizes they stack, each across the screen, with the scan below them. */}
       <Regroup style={[styles.actions, !sideBySide && styles.actionsStacked]}>
         <View style={sideBySide && styles.pill}>
           <GradientButton
             label={t('home.send')}
-            singleLine={!sideBySide}
+            singleLine
             icon={<TabIcon name="send" color={colors.onPrimary} size={22} strokeWidth={3} />}
             onPress={() => navigation.navigate('Send', { assetId })}
           />
@@ -451,7 +471,7 @@ export function AssetDetailScreen(): React.JSX.Element {
         <View style={sideBySide && styles.pill}>
           <GradientButton
             label={t('home.receive')}
-            singleLine={!sideBySide}
+            singleLine
             icon={<TabIcon name="receive" color={colors.onPrimary} size={22} strokeWidth={3} />}
             onPress={() => navigation.navigate('Receive', { assetId })}
           />
@@ -549,20 +569,7 @@ export function AssetDetailScreen(): React.JSX.Element {
           ) : null}
         </GlassCard>
       </View>
-
-      <TransactionDetailSheet
-        item={selected}
-        names={names}
-        onClose={() => select(null)}
-        onNoteSaved={(id, note) =>
-          setState(prev =>
-            prev.status === 'ready' && prev.movements
-              ? { ...prev, movements: withSavedNote(prev.movements, id, note) }
-              : prev,
-          )
-        }
-      />
-    </Screen>
+    </Screen>,
   )
 }
 

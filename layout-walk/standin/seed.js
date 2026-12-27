@@ -9,10 +9,10 @@ import { newCharge } from '../../src/wallet/merchant'
 import { noteCharge, startChargeMode } from '../../src/wallet/merchantMode'
 import { savePin } from '../../src/wallet/pin'
 import { PRIMARY_ID, saveSeedFor } from '../../src/wallet/seed'
-import { saveReceiptPrefs } from '../../src/wallet/settings'
+import { saveAppearance, saveDisplayCurrency, saveDisplayLanguage, saveReceiptPrefs } from '../../src/wallet/settings'
 import { saveWalletMeta } from '../../src/wallet/walletMeta'
 import { ensureRegistered, setActiveWallet } from '../../src/wallet/walletRegistry'
-import { CHARGE, CONTACTS, INVOICE } from './figures'
+import { chargeOf, CONTACTS, INVOICE } from './figures'
 
 const WALLETS = [
   { id: PRIMARY_ID, entropy: '00', fingerprint: '73c5da0a', name: 'Everyday' },
@@ -38,6 +38,15 @@ export async function seedState(screen) {
     await saveWalletMeta(wallet.fingerprint, { name: wallet.name })
   }
   await setActiveWallet(PRIMARY_ID)
+  if (screen.theme) {
+    await saveAppearance(screen.theme)
+  }
+  if (screen.lang) {
+    await saveDisplayLanguage(screen.lang)
+  }
+  if (screen.currency) {
+    await saveDisplayCurrency(screen.currency)
+  }
   await savePin(TEST_PIN)
   await markBiometricOffered()
   await setFavourites(PRIMARY_ID, CONTACTS.slice(0, 5).map(c => c.id))
@@ -49,7 +58,7 @@ export async function seedState(screen) {
   if (screen.boot === 'charge') {
     await startChargeMode(PRIMARY_ID)
     if (screen.charge === 'code' || screen.charge === 'paid') {
-      const { typed, currency, rate, sats } = CHARGE
+      const { typed, currency, rate, sats } = chargeOf(screen)
       await noteCharge(PRIMARY_ID, newCharge(INVOICE, sats, { typed, currency, rate }, Date.now() - 21_000))
     }
   }

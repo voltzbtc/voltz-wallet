@@ -41,9 +41,8 @@ type Props = {
   // Everything else scrolls without asking. See the note on the body below.
   ownScroll?: boolean
   // Forwarded because of `autoFocus`. Inside a Modal it fires before the native window is presented,
-  // so the keyboard either never rises or rises and drops, and the standard way out is to focus from
-  // `onShow` instead, as ScanScreen's manual entry does. A primitive that dropped it would close the
-  // only exit for a sheet that opens on a field.
+  // so the keyboard either never rises or rises and drops. A sheet that opens on a field takes this and the
+  // field's ref from useFocusOnShow. A primitive that dropped it would close the only exit for one.
   onShow?: () => void
   // Once the sheet has left the screen. iOS refuses to present anything, a system picker included,
   // while a Modal is still dismissing, so what a sheet's choice opens waits for this. Android's Modal
@@ -88,9 +87,15 @@ type Props = {
 // keep the sheet from closing or close it with the press that only hid the keyboard.
 //
 // A window with width to spare stops the panel at the column, centred over the bottom edge, and gives what
-// it holds the step's width. The backdrop then leaves the flow and fills the window behind it, or the two
-// strips beside the panel would be neither dimmed nor a way out. In a narrower window with a side inset
-// the panel's fill runs under the inset and its content clears it. The grabber centres with the content.
+// it holds the step's width. In a narrower window with a side inset the panel's fill runs under the inset
+// and its content clears it. The grabber centres with the content.
+//
+// The scrim fills the window behind the panel, so what shows past its round corners, beside a panel
+// narrower than the window and under one being dragged is dimmed too. It closes the sheet wherever
+// neither the panel nor its fill under the keyboard takes the touch. What a screen reader or a keyboard
+// finds is the strip above the panel alone: iOS activates an element by touching its middle, which for the
+// whole window can fall on the panel. Android takes whichever of `accessible` and `focusable` arrives last,
+// so both say no.
 //
 // `style` wins over everything here except padding. `styles.sheet` writes `paddingHorizontal`, the
 // handle carries the top padding and the array writes `paddingBottom`, and Yoga resolves those over a
@@ -125,7 +130,8 @@ export function Sheet({
 }: Props): React.JSX.Element {
   const styles = useStyles()
   const insets = useSafeAreaInsets()
-  const sides = sheetSides(useWindowLayout())
+  const page = useWindowLayout()
+  const sides = sheetSides(page)
   const keyboardHidAt = useRef<number | null>(null)
   // The keyboard's top edge while it is up in a sheet with a field, and null while it is down.
   const [keyboardTop, setKeyboardTop] = useState<number | null>(null)
@@ -244,10 +250,15 @@ export function Sheet({
           maxHeight: cap,
           transform: [{ translateY: drag }],
           ...(sides && { paddingStart: sides.padding.start, paddingEnd: sides.padding.end }),
-          ...(sides?.margin && { marginStart: sides.margin.start, marginEnd: sides.margin.end, marginTop: 'auto' }),
+          ...(sides?.margin && { marginStart: sides.margin.start, marginEnd: sides.margin.end }),
         },
         style,
       ]}>
+      {/* The avoider lifts the panel to the keyboard's top edge, and since iOS 26 that edge has round
+          corners. The panel's colour goes on under the keyboard, so no scrim shows past them. First, since
+          Yoga measures the 100% without the padding: the fill starts inside the panel, where what it holds
+          can reach in a short window. It takes the touch, or a tap on it would close the sheet. */}
+      {keyboard && <View style={[styles.underKeyboard, { height: page.height }]} />}
       <View style={[styles.handle, sides && { marginHorizontal: -sides.gutter }]} {...handle.panHandlers}>
         <View style={styles.grabber} />
       </View>
@@ -256,12 +267,18 @@ export function Sheet({
   )
 
   const backdrop = (
-    <Pressable
-      style={[styles.backdrop, sides?.margin && StyleSheet.absoluteFill]}
-      onPress={onClose}
-      accessibilityRole="button"
-      accessibilityLabel={closeLabel}
-    />
+    <>
+      <Pressable
+        style={styles.scrim}
+        onPress={onClose}
+        accessible={false}
+        focusable={false}
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        accessibilityRole="button"
+      />
+      <Pressable style={styles.fill} onPress={onClose} accessibilityRole="button" accessibilityLabel={closeLabel} />
+    </>
   )
 
   return (
@@ -331,7 +348,7 @@ export function SheetBody({
 
 const useStyles = makeStyles(colors => ({
   fill: { flex: 1 },
-  backdrop: { flex: 1, backgroundColor: colors.scrim },
+  scrim: { ...StyleSheet.absoluteFill, backgroundColor: colors.scrim },
   sheet: {
     backgroundColor: colors.sheet,
     borderTopLeftRadius: radius.xl,
@@ -340,6 +357,7 @@ const useStyles = makeStyles(colors => ({
     paddingHorizontal: space.xl,
     gap: space.lg,
   },
+  underKeyboard: { position: 'absolute', top: '100%', left: 0, right: 0, backgroundColor: colors.sheet },
   // The panel's top padding above the grabber and the gap below it, so the strip is 44pt tall and
   // the first child still starts where it did. The negative bottom margin gives the gap back.
   handle: {

@@ -74,7 +74,7 @@ const atMost = {
   // pending files reach. Both reach zero with them, and the type and the tokens go in that commit.
   'rules.borderedCard': 0,
   'rules.outlineToken': 6,
-  // Titles drawn by hand on a screen, which then choose their own space.
+  // Titles drawn by hand on a screen, which then choose their own size and space.
   'rules.titleOutsidePiece': 0,
   // A margin, padding or gap written as a number. ESLint cannot tell one from a value that is meant, so
   // this holds the count at zero and a padding that answers to a touch floor takes `touch.actionPad`.
@@ -83,6 +83,8 @@ const atMost = {
   'rules.inputOutsideField': 0,
   'rules.switchOutsideToggle': 0,
   'rules.searchOutsidePiece': 0,
+  'rules.padKeyOutsidePin': 0,
+  'rules.keypadOutsidePiece': 0,
   'rules.activityIndicator': 0,
   'rules.rawFontSize': 0,
   'rules.rawRadius': 0,
@@ -366,9 +368,29 @@ const styles = StyleSheet.create({ a: {
     expect(shared('searchClean', clean).searchOutsidePiece).toBe(0)
   })
 
-  it('counts a title drawn by hand', () => {
+  it("counts the PIN's round key drawn for anything else", () => {
+    expect(shared('padKey', `<PadKey label="1" inert={false} onPress={press} />\n`).padKeyOutsidePin).toBe(1)
+    const clean = `<View style={padStyles.grid}><AmountKeypad onKey={press} decimals /></View>\n`
+    expect(shared('padKeyClean', clean).padKeyOutsidePin).toBe(0)
+  })
+
+  it('counts a keypad drawn by hand, by its delete key', () => {
+    const planted = `<Pressable onPress={del}><TabIcon name="backspace" color={c} size={24} /></Pressable>\n`
+    expect(shared('keypad', planted).keypadOutsidePiece).toBe(1)
+    expect(shared('keypadBranch', `<TabIcon name={del ? 'backspace' : 'close'} />\n`).keypadOutsidePiece).toBe(1)
+    const clean = `<AmountKeypad onKey={press} decimals /><Text>{t('common.backspace')}</Text>\n`
+    expect(shared('keypadClean', clean).keypadOutsidePiece).toBe(0)
+  })
+
+  it('counts a title drawn by hand, also one that is a header by its role for a screen reader alone', () => {
     expect(shared('title', `<Txt role="title">{name}</Txt>\n`).titleOutsidePiece).toBe(1)
-    expect(shared('titleClean', `<ScreenTitle title={name} />\n`).titleOutsidePiece).toBe(0)
+    const header = `<Txt\n  role="titleStrong"\n  accessibilityRole="header"\n  lines={1}>\n  {name}\n</Txt>\n`
+    expect(shared('titleHeader', header).titleOutsidePiece).toBe(1)
+    // One title, however many ways it says so.
+    const both = `<Txt role="title" accessibilityRole="header">{name}</Txt>\n`
+    expect(shared('titleBoth', both).titleOutsidePiece).toBe(1)
+    const clean = `<><ScreenTitle title={name} /><HeaderTitle>{name}</HeaderTitle><Txt role="titleStrong">{code}</Txt></>\n`
+    expect(shared('titleClean', clean).titleOutsidePiece).toBe(0)
   })
 
   it('counts the bordered word and the outline tokens', () => {

@@ -225,6 +225,7 @@
   "history": {
     "title": "Lịch sử",
     "empty": "Chưa có giao dịch nào.",
+    "choose": "Chọn một thanh toán để xem chi tiết",
     "received": "Đã nhận",
     "sent": "Đã gửi",
     "zap": "Zap",
@@ -1708,7 +1709,7 @@
     "title": "Chế độ thu tiền",
     "exit": "Thoát",
     "charge": "Thu tiền",
-    "noRate": "Hiện chưa có giá {{currency}}, nên khoản thu tính bằng sats.",
+    "noRate": "Hiện chưa có giá {{currency}}.",
     "createFailed": "Chưa tạo được khoản thu. Hãy thử lại.",
     "waiting": "Đang chờ thanh toán",
     "expiresIn": "Hết hạn sau {{time}}",

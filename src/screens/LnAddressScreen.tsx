@@ -26,6 +26,7 @@ import {
 } from '../wallet/deletion'
 import { transferLnAddress } from '../wallet/lnTransfer'
 import { payLinkFor, shownLink } from '../wallet/lnaddress'
+import { qrText } from '../wallet/qrText'
 import { gatewayRefusal, moveRefusalKey } from '../wallet/lnRefusal'
 import { ReceiveHeldByExit, errorKind } from '../wallet/errors'
 import { phaseOf, readDomainState, type DomainState } from '../wallet/domainTier'
@@ -659,7 +660,7 @@ export function LnAddressScreen(): React.JSX.Element {
           <View style={styles.codeGroup}>
             <Card centered style={receiveStyles.card}>
               <View style={styles.qrWrap}>
-                <QRCode value={lnAddr.lnurl} size={QR_SIZE} />
+                <QRCode value={qrText(lnAddr.lnurl)} size={QR_SIZE} />
               </View>
               <Touch
                 onPress={copy}

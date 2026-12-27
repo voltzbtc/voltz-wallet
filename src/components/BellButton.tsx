@@ -9,8 +9,9 @@ import type { RootStackParamList } from '../navigation/RootNavigator'
 import { space } from '../theme'
 import { useColors } from '../hooks/useTheme'
 
-// The header's way to the notifications. On its own it sits on the content's gutter; inside a group of
-// header actions (`grouped`) the group carries the gutter.
+// The header's way to the notifications, on the content's gutter. Beside another action (`grouped`) it holds
+// that place and gives the other its own side, with no reach past its box, which would take presses meant for
+// the mark next to it.
 export function BellButton({ grouped = false }: { grouped?: boolean }): React.JSX.Element {
   const colors = useColors()
   const { t } = useTranslation()
@@ -19,9 +20,9 @@ export function BellButton({ grouped = false }: { grouped?: boolean }): React.JS
     <Touch
       onPress={() => navigation.navigate('Notifications')}
       feedback="link"
-      hitSlop={space.md}
+      hitSlop={grouped ? undefined : space.md}
       label={t('notifications.title')}
-      style={grouped ? undefined : styles.alone}>
+      style={grouped ? styles.grouped : styles.alone}>
       <TabIcon name="bell" color={colors.text} />
     </Touch>
   )
@@ -30,5 +31,9 @@ export function BellButton({ grouped = false }: { grouped?: boolean }): React.JS
 const styles = StyleSheet.create({
   alone: {
     paddingHorizontal: space.xl,
+  },
+  grouped: {
+    paddingStart: space.sm,
+    paddingEnd: space.xl,
   },
 })

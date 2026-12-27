@@ -92,7 +92,7 @@ const TURNS_NO_VIEW = [
   // The height of the band and what it draws inside a FigureRow.
   'src/components/PriceStrip.tsx',
   // The lines of a value inside a FigureRow.
-  'src/components/TransactionDetailSheet.tsx',
+  'src/components/TransactionDetail.tsx',
   // Whether a card draws its avatar while the list is edited. The card stays a row.
   'src/components/WalletList.tsx',
   // Whether the pinned button's label keeps to one line.

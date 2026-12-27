@@ -65,3 +65,10 @@ export const CONTACTS = [
 
 /** The charge the counter shows, 21 dollars at the frozen rate. */
 export const CHARGE = { typed: '21.00', currency: 'USD', rate: RATES.USD, sats: Math.round((21 / RATES.USD) * 1e8) }
+
+/** The same charge in the currency a screen asks for. */
+export function chargeOf(screen) {
+  const currency = screen.currency ?? CHARGE.currency
+  const rate = RATES[currency]
+  return { typed: CHARGE.typed, currency, rate, sats: Math.round((Number(CHARGE.typed) / rate) * 1e8) }
+}

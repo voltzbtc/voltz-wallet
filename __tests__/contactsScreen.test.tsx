@@ -39,7 +39,7 @@ import { ConfirmBody, ConfirmSheet } from '../src/components/ConfirmSheet'
 import { ContactBookRow } from '../src/components/ContactBookRow'
 import { Screen } from '../src/components/Screen'
 import { answerAfterReading, answerQuestion, question } from './support/question'
-import { pastSaveGuard } from './support/saveGuard'
+import { pastSwapGuard } from './support/swapGuard'
 import { Card } from '../src/components/Card'
 import { Skeleton } from '../src/components/Skeleton'
 import { font, palettes, radius, space } from '../src/theme'
@@ -216,7 +216,7 @@ async function pressSave(tree: ReactTestRenderer.ReactTestRenderer): Promise<voi
   if (!save) {
     throw new Error('Save is not drawn')
   }
-  await pastSaveGuard(async () => {
+  await pastSwapGuard(async () => {
     await ReactTestRenderer.act(async () => {
       save.props.onPress()
     })

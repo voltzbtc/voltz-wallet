@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useEffect } from 'react'
 import ReactTestRenderer from 'react-test-renderer'
 import { Text } from 'react-native'
 import i18n from '../src/i18n'
@@ -6,6 +6,7 @@ import { TransactionDetailSheet } from '../src/components/TransactionDetailSheet
 import { Touch } from '../src/components/Touch'
 import { Skeleton } from '../src/components/Skeleton'
 import { FigureRow } from '../src/components/FigureRow'
+import { useSelectedItem } from '../src/hooks/useSelectedItem'
 import type { HistoryItem, HistoryLink } from '../src/wallet/payment'
 import { hasReceipt } from '../src/wallet/receipt'
 import { USDB as USDB_TOKEN } from '../src/wallet/tokens'
@@ -39,15 +40,25 @@ const REFUND: HistoryItem = {
 }
 const FOUND = { paymentId: 'refund:1', walletId: 'primary' }
 
+type ReadLink = (link: HistoryLink) => Promise<HistoryItem | null>
+
+// The caller of the sheet holds the payment shown, so a link is followed through the holder both screens
+// that open this sheet use.
+function Held({ item, readLink }: { item: HistoryItem; readLink: ReadLink }): React.JSX.Element {
+  const [shownItem, choose, follow] = useSelectedItem(null)
+  useEffect(() => choose(item), [item, choose])
+  return (
+    <TransactionDetailSheet item={shownItem} onClose={() => choose(null)} readLink={readLink} onFollow={follow} />
+  )
+}
+
 async function render(
   item: HistoryItem,
-  readLink: (link: HistoryLink) => Promise<HistoryItem | null> = async () => null,
+  readLink: ReadLink = async () => null,
 ): Promise<ReactTestRenderer.ReactTestRenderer> {
   let tree!: ReactTestRenderer.ReactTestRenderer
   await ReactTestRenderer.act(async () => {
-    tree = ReactTestRenderer.create(
-      <TransactionDetailSheet item={item} onClose={() => undefined} readLink={readLink} />,
-    )
+    tree = ReactTestRenderer.create(<Held item={item} readLink={readLink} />)
   })
   return tree
 }
@@ -145,12 +156,12 @@ describe('the detail of a refund', () => {
     const readLink = jest.fn(() => new Promise<HistoryItem | null>(resolve => (answer = resolve)))
     let tree!: ReactTestRenderer.ReactTestRenderer
     await ReactTestRenderer.act(async () => {
-      tree = ReactTestRenderer.create(<TransactionDetailSheet item={REFUND} onClose={() => undefined} readLink={readLink} />)
+      tree = ReactTestRenderer.create(<Held item={REFUND} readLink={readLink} />)
     })
     await ReactTestRenderer.act(async () => rowNamed(tree, 'Returned send')!.props.onPress())
     const other = send({ txHash: HASH, absent: true })
     await ReactTestRenderer.act(async () => {
-      tree.update(<TransactionDetailSheet item={other} onClose={() => undefined} readLink={readLink} />)
+      tree.update(<Held item={other} readLink={readLink} />)
     })
 
     await ReactTestRenderer.act(async () => answer(send({ txHash: HASH, found: FOUND })))

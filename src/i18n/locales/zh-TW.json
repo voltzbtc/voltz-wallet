@@ -225,6 +225,7 @@
   "history": {
     "title": "歷史",
     "empty": "暫無交易。",
+    "choose": "選擇一筆付款以查看詳情",
     "received": "已接收",
     "sent": "已傳送",
     "zap": "Zap",
@@ -1708,7 +1709,7 @@
     "title": "收款模式",
     "exit": "退出",
     "charge": "收款",
-    "noRate": "目前沒有 {{currency}} 價格，因此按 sats 收款。",
+    "noRate": "目前沒有 {{currency}} 價格。",
     "createFailed": "未能建立收款。請再試一次。",
     "waiting": "等待付款",
     "expiresIn": "{{time}} 後到期",

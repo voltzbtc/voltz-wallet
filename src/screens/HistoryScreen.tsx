@@ -1,5 +1,5 @@
 import React, { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { FlatList, View } from 'react-native'
+import { FlatList, ScrollView, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs'
 import { useTranslation } from 'react-i18next'
@@ -37,6 +37,7 @@ import {
   formatDate,
   conversionLeft,
   rowTitle,
+  withNextPage,
   withSavedNote,
   rowStatusText,
   rowAmountText,
@@ -57,6 +58,7 @@ import { CenterStack, Screen } from '../components/Screen'
 import { Txt } from '../components/Txt'
 import { Touch } from '../components/Touch'
 import { EmptyState } from '../components/EmptyState'
+import { useUnderLock } from '../components/UnderLock'
 import { FadeInLine } from '../components/FadeInLine'
 import { ErrorBox } from '../components/ErrorBox'
 import { GradientButton } from '../components/GradientButton'
@@ -66,7 +68,7 @@ import { movementLook } from '../components/movementLook'
 import { FigureRow } from '../components/FigureRow'
 import { classifyWalletError, type WalletErrorCode } from '../wallet/errors'
 import { makeStyles, useColors } from '../hooks/useTheme'
-import { useColumnSides } from '../hooks/useWindowLayout'
+import { HeldWidth, paneWindow, useColumnSides, usePanes } from '../hooks/useWindowLayout'
 
 type State =
   | { status: 'loading' }
@@ -131,7 +133,11 @@ function HistoryHeaderActions(): React.JSX.Element {
   const [open, setOpen] = useState(false)
   return (
     <View style={styles.headerActions}>
-      <Touch onPress={() => setOpen(true)} feedback="link" hitSlop={space.md} label={t('history.export.title')}>
+      <Touch
+        onPress={() => setOpen(true)}
+        feedback="link"
+        label={t('history.export.title')}
+        style={styles.headerShare}>
         <TabIcon name="share" color={colors.text} />
       </Touch>
       <BellButton grouped />
@@ -154,12 +160,24 @@ export function HistoryScreen({ assetId }: { assetId?: string }): React.JSX.Elem
   // pushed on the stack, adds it.
   const insets = useSafeAreaInsets()
   const sides = useColumnSides(styles.container)
+  // The list with the chosen payment's detail beside it, or null where the detail opens in its sheet.
+  const split = usePanes()
   const inTab = useContext(BottomTabBarHeightContext) !== undefined
   const bottom = { paddingBottom: space.xl + (inTab ? 0 : insets.bottom) }
   // No time zone handling is needed, since Intl and the day grouping both work in the device zone.
   const prefs = useMemo(() => deviceDateTimePrefs(), [])
   const [state, setState] = useState<State>({ status: 'loading' })
-  const [selected, select] = useSelectedItem(state.status === 'ready' ? state.items : null)
+  const [held, select, follow, standing] = useSelectedItem(state.status === 'ready' ? state.items : null)
+  const [touches, setTouches] = useState(0)
+  // The choice as it is drawn, which ends in the render that brings the lock. What a row leaving the list
+  // does to it is the detail's to say, which knows whether a note is being written over it.
+  const underLock = useUnderLock()
+  const selected = underLock ? null : held
+  useEffect(() => {
+    if (held !== null && selected === null) {
+      select(null)
+    }
+  }, [held, selected, select])
   const { deposits, standing: depositsStanding, read: readDeposits } = usePendingDeposits()
   // By its outpoint, so the detail follows each read. A read that no longer lists it forgets it, as
   // a wallet switch does by emptying the list, so a later read listing it again never reopens it.
@@ -246,7 +264,7 @@ export function HistoryScreen({ assetId }: { assetId?: string }): React.JSX.Elem
         prev.status === 'ready'
           ? {
               ...prev,
-              items: [...prev.items, ...keep(next)],
+              items: withNextPage(prev.items, keep(next)),
               fetched: prev.fetched + next.length,
               exhausted: next.length < PAGE,
             }
@@ -362,19 +380,65 @@ export function HistoryScreen({ assetId }: { assetId?: string }): React.JSX.Elem
     return newestRead.current
   }, [assetId, filter, keep, readDeposits, readLanded])
 
+  // Beside the list a choice ends as History is left, since five screens send the person here after a
+  // payment, and "See in History" must not land beside the detail of an older one. A window that shows
+  // one at a time keeps its sheet. Read through a ref, or a window changing form would count as leaving.
+  const splits = split !== null
+  const splitNow = useRef(splits)
+  splitNow.current = splits
+
   useFocusEffect(
     useCallback(() => {
       focused.current = true
       loadFirstPage()
       return () => {
         focused.current = false
+        if (splitNow.current) {
+          select(null)
+        }
         readAgain.current = false
         const sub = unsubscribe.current
         unsubscribe.current = null
         sub?.then(fn => fn()).catch(() => undefined)
       }
-    }, [loadFirstPage]),
+    }, [loadFirstPage, select]),
   )
+
+  // The same as at the blur, for a window that comes to hold both while another screen is in front.
+  useEffect(() => {
+    if (splits && !focused.current) {
+      select(null)
+    }
+  }, [splits, select])
+
+  // A window that holds both is often the shorter one, so a row touched near the bottom of the other can
+  // fall under its edge. The list goes to that row as it takes its new size, and at no other time. The
+  // offset is bounded here, since iOS scrolls past the end when asked to.
+  const listRef = useRef<FlatList<HistoryRow>>(null)
+  const frameRef = useRef<View>(null)
+  const contentRef = useRef<View>(null)
+  const chosenRef = useRef<View>(null)
+  const cameBeside = useRef(false)
+  useLayoutEffect(() => {
+    cameBeside.current = splits
+  }, [splits])
+
+  function bringChosenBack() {
+    if (!cameBeside.current) {
+      return
+    }
+    cameBeside.current = false
+    frameRef.current?.measureInWindow((_fx, top, _fw, tall) =>
+      contentRef.current?.measureInWindow((_cx, start, _cw, length) =>
+        chosenRef.current?.measureInWindow((_rx, y, _rw, height) => {
+          if (y < top || y + height > top + tall) {
+            const middle = y - start - (tall - height) / 2
+            listRef.current?.scrollToOffset({ offset: Math.max(0, Math.min(middle, length - tall)), animated: false })
+          }
+        }),
+      ),
+    )
+  }
 
   // The first sync, or the end of the wait for it, is what turns a skeleton into the list, and an empty
   // list into the line that says so. A blurred tab reads when it comes back.
@@ -454,12 +518,14 @@ export function HistoryScreen({ assetId }: { assetId?: string }): React.JSX.Elem
   // about the wallet list only once its deposits answered, since bitcoin on its way draws rows there.
   // That read is bounded, and only the first one holds the screen, so a pull never brings this back.
   const depositsUnread = assetId === undefined && depositsStanding === 'unread'
-  const nothingYet =
-    state.status === 'ready' && state.items.length === 0 && (awaitingSync(state) || depositsUnread)
+  // A list that empties under an open detail keeps its form until that detail is closed, since the sheet and
+  // the note typed in it are mounted there.
+  const empty = state.status === 'ready' && state.items.length === 0 && selected === null
+  const nothingYet = empty && (awaitingSync(state) || depositsUnread)
 
   if (state.status === 'loading' || nothingYet) {
-    return (
-      <Screen scroll layout="padded" contentStyle={bottom}>
+    const lines = (
+      <>
         {/* The day's label too, since the ready list opens with one and would otherwise drop 32pt. */}
         <Skeleton width={90} height={font.leading.sm} style={styles.skeletonLabel} />
         <View style={styles.card}>
@@ -469,6 +535,20 @@ export function HistoryScreen({ assetId }: { assetId?: string }): React.JSX.Elem
             </View>
           ))}
         </View>
+      </>
+    )
+    // At the width the rows arrive at, with the other side blank, since nothing can be chosen yet.
+    return split ? (
+      <Screen contentStyle={styles.listHost}>
+        <ScrollView
+          style={{ width: split.list.width }}
+          contentContainerStyle={[styles.container, bottom, split.list.content]}>
+          {lines}
+        </ScrollView>
+      </Screen>
+    ) : (
+      <Screen scroll layout="padded" contentStyle={bottom}>
+        {lines}
       </Screen>
     )
   }
@@ -493,7 +573,7 @@ export function HistoryScreen({ assetId }: { assetId?: string }): React.JSX.Elem
   // Only a read that resolved with nothing on a synced connection says there is nothing. Past the wait
   // for a sync the screen says the same as a balance: not updated, and nothing about the wallet.
   // Scrolling, or there would be nothing to pull.
-  if (state.items.length === 0) {
+  if (empty) {
     return (
       <>
         <View style={styles.list} {...feedback.touch}>
@@ -560,6 +640,8 @@ export function HistoryScreen({ assetId }: { assetId?: string }): React.JSX.Elem
       )
     }
     const { item } = row
+    // The payment drawn beside the list, by the one answer that draws it there.
+    const chosen = split !== null && item.id === selected?.id
     const left = conversionLeft(item, t)
     const title = rowTitle(item, t, names)
     return (
@@ -569,14 +651,20 @@ export function HistoryScreen({ assetId }: { assetId?: string }): React.JSX.Elem
           styles.cardRow,
           row.firstInGroup && styles.cardFirst,
           row.lastInGroup && styles.cardLast,
+          chosen && styles.rowChosen,
         ]}>
-        {/* The fill stays, so a card's corners never leave with its row. */}
+        {/* The fills stay, so a card's corners never leave with its row and the mark never blinks. */}
         <Reenter beat={feedback.beat} order={index}>
           <Touch
-            onPress={() => select(item)}
+            ref={chosen ? chosenRef : undefined}
+            onPress={() => {
+              select(item)
+              setTouches(n => n + 1)
+            }}
             feedback="row"
+            state={split ? { selected: chosen } : undefined}
             style={[styles.row, !row.lastInGroup && styles.rowDivided]}>
-            <DirectionBadge direction={item.direction} size={40} />
+            <DirectionBadge direction={item.direction} size={40} chosen={chosen} />
             {/* The figure goes under the labels at a large text size, by the rule every label and
                 figure share, since beside them it would leave the labels no width at all. */}
             <FigureRow
@@ -621,50 +709,68 @@ export function HistoryScreen({ assetId }: { assetId?: string }): React.JSX.Elem
     // FlatList, and padding the wrapper instead stops the list short of the screen edge.
     <>
       <Screen contentStyle={styles.listHost}>
-        <FlatList
-          {...feedback.touch}
-          {...feedback.scroll}
-          data={rows}
-          extraData={feedback.beat}
-          keyExtractor={row => row.key}
-          renderItem={renderRow}
-          style={styles.list}
-          contentContainerStyle={[styles.container, bottom, sides]}
-          onEndReached={loadMore}
-          onEndReachedThreshold={0.6}
-          refreshControl={refreshControl}
-          ListHeaderComponent={
-            <>
-              {state.sync === 'stale' ? (
-                <Txt role="caption" tone="muted" style={styles.staleMark}>
-                  {t('home.notUpdated')}
-                </Txt>
-              ) : null}
-              <PendingDepositRows
-                deposits={deposits}
-                onRefund={refundDeposit}
-                onOpen={showDeposit}
-                style={styles.deposits}
+        {/* The same views in every window, so one that changes size keeps the list, its place and the
+            sheet. */}
+        <View style={[styles.list, split && styles.panes]}>
+          <View
+            ref={frameRef}
+            onLayout={bringChosenBack}
+            style={split ? { width: split.list.width } : styles.list}>
+            <HeldWidth.Provider value={split ? paneWindow(split.list) : Infinity}>
+              <FlatList
+                ref={listRef}
+                innerViewRef={contentRef as React.RefObject<View>}
+                {...feedback.touch}
+                {...feedback.scroll}
+                data={rows}
+                extraData={feedback.beat}
+                keyExtractor={row => row.key}
+                renderItem={renderRow}
+                style={styles.list}
+                contentContainerStyle={[styles.container, bottom, split ? split.list.content : sides]}
+                onEndReached={loadMore}
+                onEndReachedThreshold={0.6}
+                refreshControl={refreshControl}
+                ListHeaderComponent={
+                  <>
+                    {state.sync === 'stale' ? (
+                      <Txt role="caption" tone="muted" style={styles.staleMark}>
+                        {t('home.notUpdated')}
+                      </Txt>
+                    ) : null}
+                    <PendingDepositRows
+                      deposits={deposits}
+                      onRefund={refundDeposit}
+                      onOpen={showDeposit}
+                      style={styles.deposits}
+                    />
+                  </>
+                }
+                ListFooterComponent={
+                  state.exhausted || pageFailed ? null : (
+                    <View style={[styles.cardRow, styles.cardFirst, styles.cardLast, styles.row]}>
+                      <RowSkeleton />
+                    </View>
+                  )
+                }
               />
-            </>
-          }
-          ListFooterComponent={
-            state.exhausted || pageFailed ? null : (
-              <View style={[styles.cardRow, styles.cardFirst, styles.cardLast, styles.row]}>
-                <RowSkeleton />
-              </View>
-            )
-          }
-        />
+            </HeldWidth.Provider>
+          </View>
 
-        <TransactionDetailSheet
-          item={selected}
-          names={names}
-          onClose={() => select(null)}
-          onNoteSaved={(id, note) =>
-            setState(prev => (prev.status === 'ready' ? { ...prev, items: withSavedNote(prev.items, id, note) } : prev))
-          }
-        />
+          <TransactionDetailSheet
+            item={selected}
+            names={names}
+            onClose={() => select(null)}
+            onFollow={follow}
+            pane={split?.detail}
+            paneBottom={bottom.paddingBottom}
+            standing={standing}
+            touches={touches}
+            onNoteSaved={(id, note) =>
+              setState(prev => (prev.status === 'ready' ? { ...prev, items: withSavedNote(prev.items, id, note) } : prev))
+            }
+          />
+        </View>
       </Screen>
       {depositSheet}
     </>
@@ -681,8 +787,12 @@ const useStyles = makeStyles(colors => ({
   headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space.lg,
-    paddingHorizontal: space.xl,
+  },
+  // The two marks stand `space.lg` apart, half of it inside each target, so both keep the touch floor in the
+  // room a 320 wide window leaves beside the logo.
+  headerShare: {
+    paddingStart: space.md,
+    paddingEnd: space.sm,
   },
   // Nothing at all, because the FlatList below is the scrolling surface and pads its own content, so
   // any padding here would stop the list short of the screen edge and leave background under it.
@@ -691,6 +801,9 @@ const useStyles = makeStyles(colors => ({
   },
   list: {
     flex: 1,
+  },
+  panes: {
+    flexDirection: 'row',
   },
   // The same air under a section label as the asset screen's, so the label reads as the card's title
   // rather than as part of its first row.
@@ -716,6 +829,11 @@ const useStyles = makeStyles(colors => ({
     borderBottomRightRadius: radius.lg,
     borderCurve: 'continuous',
     marginBottom: rhythm.section,
+  },
+  // The fill of a pressed row, so a touch turns into the mark with no flash, and not the soft orange of a
+  // chosen option, on which a failed amount's red is under 4.5:1.
+  rowChosen: {
+    backgroundColor: colors.surfaceVariant,
   },
   card: {
     backgroundColor: colors.surface,

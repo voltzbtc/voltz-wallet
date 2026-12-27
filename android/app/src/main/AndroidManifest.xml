@@ -48,7 +48,9 @@
       <!-- An empty taskAffinity leaves the app's task with no affinity for another app's activity to
            match, so none is placed in it by affinity (OWASP MASTG, task hijacking). singleTask
            still finds the running instance by its component, so a lightning: link or a tapped
-           notice reaches it through onNewIntent. -->
+           notice reaches it through onNewIntent.
+           density is left out of configChanges, so a new display density draws the activity again:
+           handled in place, React Native keeps text measured for the old one and cuts it short. -->
       <activity
         android:name=".MainActivity"
         android:label="@string/app_name"
