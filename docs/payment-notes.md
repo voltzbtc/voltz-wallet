@@ -9,7 +9,13 @@ writer.
 - The detail has a "Your note" row before the technical details. It shows Add, the note, a skeleton
   while the note is read, or a line saying it could not be read. Tapping Add or the note swaps the
   sheet's body for the editor, as the receipt preview does: iOS refuses to present a Modal over
-  another one, so the editor is never a Modal of its own.
+  another one, so the editor is never a Modal of its own. Where the detail stands beside the list
+  (see [design-system](design-system.md)), the sheet opens on the editor, over both, and closing it goes
+  back to the detail.
+- A save under way when the editor is closed beside the list still lands. Until it does the row reads as
+  loading, so no editor opens on the text being replaced; one that fails puts the note back as it was.
+- Touching the chosen payment's row again reads a note that could not be read, since there is no sheet to
+  close and open.
 - Save trims the text and keeps it. An empty text removes the note. A note holds at most 280
   characters, counted in code points (`Array.from`), so an emoji counts once; the editor cuts what is
   typed past the limit, never inside a joined emoji, a base with its marks or a flag (`capNote`).

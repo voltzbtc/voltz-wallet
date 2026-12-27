@@ -112,6 +112,10 @@ iOS refuses while one is still dismissing. Share receipt reads the payment again
 answer within 10 s, draws nothing and says so, and an answer that arrives after the sheet moved to
 another payment or closed is dropped.
 
+Where the detail stands beside History's list, the preview opens in the same sheet over both, and closing it
+goes back to the detail. The button leaves the screen free there, so an answer that arrives with any sheet
+up, the note's editor included, is dropped too and the button can be pressed again.
+
 The PNG goes through the address card's path (`shareCardImage` in `src/wallet/addressCard.ts`, with
 the `voltz-receipt-` prefix): a file of its own in `Caches/share`, the system share sheet on iOS and
 `NativeVoltzShare` on Android, the iOS copy at the export size, a 5 s limit on the drawing. Each share
