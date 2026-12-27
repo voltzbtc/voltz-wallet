@@ -129,7 +129,8 @@ export function Sheet({
 }: Props): React.JSX.Element {
   const styles = useStyles()
   const insets = useSafeAreaInsets()
-  const sides = sheetSides(useWindowLayout())
+  const page = useWindowLayout()
+  const sides = sheetSides(page)
   const keyboardHidAt = useRef<number | null>(null)
   // The keyboard's top edge while it is up in a sheet with a field, and null while it is down.
   const [keyboardTop, setKeyboardTop] = useState<number | null>(null)
@@ -256,6 +257,9 @@ export function Sheet({
         <View style={styles.grabber} />
       </View>
       {ownScroll ? children : <SheetBody>{children}</SheetBody>}
+      {/* The avoider lifts the panel to the keyboard's top edge, and since iOS 26 that edge has round
+          corners. The panel's colour goes on under the keyboard, so no scrim shows past them. */}
+      {keyboard && <View style={[styles.underKeyboard, { height: page.height }]} pointerEvents="none" />}
     </Animated.View>
   )
 
@@ -350,6 +354,7 @@ const useStyles = makeStyles(colors => ({
     paddingHorizontal: space.xl,
     gap: space.lg,
   },
+  underKeyboard: { position: 'absolute', top: '100%', left: 0, right: 0, backgroundColor: colors.sheet },
   // The panel's top padding above the grabber and the gap below it, so the strip is 44pt tall and
   // the first child still starts where it did. The negative bottom margin gives the gap back.
   handle: {
