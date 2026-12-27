@@ -68,14 +68,16 @@ export function PadKey({
         }
       }}
       onPressOut={() => {
-        if (!reduced) {
-          Animated.spring(scale, {
-            toValue: 1,
-            speed: 20,
-            bounciness: 8,
-            useNativeDriver: true,
-          }).start()
+        if (reduced) {
+          scale.setValue(1)
+          return
         }
+        Animated.spring(scale, {
+          toValue: 1,
+          speed: 20,
+          bounciness: 8,
+          useNativeDriver: true,
+        }).start()
       }}
       disabled={inert}
       accessibilityRole="button"
@@ -88,7 +90,7 @@ export function PadKey({
       style={[styles.keyHit, fillsRow && styles.rowHit]}>
       {({ pressed }) => (
         <Animated.View
-          style={[styles.keyWrap, fillsRow && styles.rowFill, !reduced && { transform: [{ scale }] }]}>
+          style={[styles.keyWrap, fillsRow && styles.rowFill, { transform: [{ scale }] }]}>
           <View
             style={[
               styles.key,

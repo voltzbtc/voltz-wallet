@@ -10,6 +10,7 @@ import { isBiometricUnlockEnabled, lockBiometricsAllowed, unlockWithBiometrics }
 import { clearPinFailures, enterPin, pinWaitLeft, verifyPin } from '../src/wallet/pin'
 import { layout, palettes, space, textScale } from '../src/theme'
 import { restoreWindow, setWindow } from './support/window'
+import { atRest } from './support/atRest'
 
 // The suite reads the dark palette, which every install opens in.
 const colors = palettes.dark
@@ -210,13 +211,14 @@ describe('with reduced motion', () => {
     const sequence = jest.spyOn(Animated, 'sequence')
     const spring = jest.spyOn(Animated, 'spring')
     const tree = await lockWith(true)
-    expect(flat(dotsRow(tree).props.style).transform).toBeUndefined()
+    expect(atRest(flat(dotsRow(tree).props.style).transform)).toBe(true)
     ReactTestRenderer.act(() => key(tree, '5').props.onPressIn())
     ReactTestRenderer.act(() => key(tree, '5').props.onPressOut())
     expect(spring).not.toHaveBeenCalled()
 
     await typeWrongPin(tree)
     expect(sequence).not.toHaveBeenCalled()
+    expect(atRest(flat(dotsRow(tree).props.style).transform)).toBe(true)
     expect(filledColours(tree)).toHaveLength(0)
     const shown = tree.root.findAllByType(Text).map(n => n.props.children)
     expect(shown).toContain(i18n.t('pin.wrong'))
@@ -226,12 +228,20 @@ describe('with reduced motion', () => {
     expect(tree.root.findAllByType(Text).map(n => n.props.children)).toContain(i18n.t('pin.wrong'))
   })
 
-  it('draws the keys with no scale to animate', async () => {
+  it('draws the keys at their full size, also under the finger', async () => {
     const tree = await lockWith(true)
-    const scaled = tree.root
-      .findAll(n => typeof n.type === 'string')
-      .filter(n => flat(n.props.style).transform !== undefined)
-    expect(scaled).toHaveLength(0)
+    const moved = () =>
+      tree.root
+        .findAll(n => typeof n.type === 'string')
+        .map(n => flat(n.props.style).transform)
+        .filter(transform => transform !== undefined && !atRest(transform))
+    expect(moved()).toEqual([])
+    ReactTestRenderer.act(() => key(tree, '5').props.onPressIn())
+    expect(moved()).toEqual([])
+    // A key that shrank before the setting answered goes back at once.
+    const set = jest.spyOn(Animated.Value.prototype, 'setValue')
+    ReactTestRenderer.act(() => key(tree, '5').props.onPressOut())
+    expect(set).toHaveBeenCalledWith(1)
   })
 })
 

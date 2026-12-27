@@ -564,7 +564,9 @@ rotate, spring, slide or animated width becomes a fade or does not happen, and a
 keep its timing. Each component that moves something reads `useReduceMotion` once
 (`hooks/useReduceMotion.ts`) and gates its movement with it, or passes a duration through
 `motionFor`; one that only fades, such as the skeleton or the copy hint on Voltz address, needs
-neither. A sheet fades in instead of sliding, a button press only dims, the banners and the received
+neither. The setting gates the values and never the keys: an animated style keeps its transform and its
+opacity and closes them (`scale: reduced ? 1 : ...`, an output range that starts where it ends), because the
+answer arrives after the first render and Android keeps a view where the native driver last put it. A sheet fades in instead of sliding, a button press only dims, the banners and the received
 overlay only fade, a dragged asset row keeps its size while the rows it passes jump to their slots,
 the splash stands at rest, and a wrong PIN or recovery phrase order clears without a shake, its
 error line being the feedback. A spinner keeps turning, since it says work is under way. Receive's

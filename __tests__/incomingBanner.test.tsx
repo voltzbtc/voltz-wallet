@@ -9,6 +9,7 @@ import { layer, space } from '../src/theme'
 import { figuresHeldOut, figuresIn, hostParent, textOf } from './support/figureFit'
 import { COLUMN_CONTENT, expectHeld, PHONES, WIDE } from './support/clearance'
 import { restoreWindow, setWindow } from './support/window'
+import { atRest, drawn } from './support/atRest'
 
 const mockInsets = { top: 47, bottom: 34, left: 0, right: 0 }
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => mockInsets }))
@@ -162,16 +163,22 @@ describe('with reduced motion', () => {
 
   it('slides in and pulses its dot with full motion', async () => {
     const { wrap, dot, running } = await renderWith(false)
-    expect(wrap.transform).toBeDefined()
+    expect(atRest(wrap.transform)).toBe(false)
     expect(typeof dot.opacity).not.toBe('number')
     expect(running).toBe(1)
   })
 
   it('only fades in, with a still dot', async () => {
+    const ranges = jest.spyOn(Animated.Value.prototype, 'interpolate')
     const { wrap, dot, running } = await renderWith(true)
-    expect(wrap.transform).toBeUndefined()
+    expect(atRest(wrap.transform)).toBe(true)
     expect(wrap.opacity).toBeDefined()
-    expect(dot.opacity).toBe(1)
+    expect(drawn(dot.opacity)).toBe(1)
+    // Closed at both ends, since a pulse stopped midway keeps the value it had.
+    expect(ranges.mock.calls.slice(-2).map(([config]) => config.outputRange)).toEqual([
+      [0, 0],
+      [1, 1],
+    ])
     // A loop started before the setting answered is put away once it does.
     expect(running).toBe(0)
   })
