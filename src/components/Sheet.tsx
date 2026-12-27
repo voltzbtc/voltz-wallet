@@ -253,13 +253,15 @@ export function Sheet({
         },
         style,
       ]}>
+      {/* The avoider lifts the panel to the keyboard's top edge, and since iOS 26 that edge has round
+          corners. The panel's colour goes on under the keyboard, so no scrim shows past them. First, since
+          Yoga measures the 100% without the padding: the fill starts inside the panel, where what it holds
+          can reach in a short window. It takes the touch, or a tap on it would close the sheet. */}
+      {keyboard && <View style={[styles.underKeyboard, { height: page.height }]} />}
       <View style={[styles.handle, sides && { marginHorizontal: -sides.gutter }]} {...handle.panHandlers}>
         <View style={styles.grabber} />
       </View>
       {ownScroll ? children : <SheetBody>{children}</SheetBody>}
-      {/* The avoider lifts the panel to the keyboard's top edge, and since iOS 26 that edge has round
-          corners. The panel's colour goes on under the keyboard, so no scrim shows past them. */}
-      {keyboard && <View style={[styles.underKeyboard, { height: page.height }]} pointerEvents="none" />}
     </Animated.View>
   )
 

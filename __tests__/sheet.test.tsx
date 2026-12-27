@@ -211,7 +211,7 @@ describe('the keyboard', () => {
   })
 
   // The keyboard's top corners are round on iOS, and what shows past them reads as part of the sheet.
-  it('has the panel go on under it, in the same colour and with no touch of its own', () => {
+  it('has the panel go on under it, in the same colour and behind all it holds', () => {
     const under = (tree: ReactTestRenderer.ReactTestRenderer) =>
       tree.root
         .findAllByType(View)
@@ -220,9 +220,15 @@ describe('the keyboard', () => {
     expect(rest).toHaveLength(0)
     expect(flat(fill!.props.style)).toMatchObject({ position: 'absolute', left: 0, right: 0 })
     expect(flat(fill!.props.style).height).toBe(Dimensions.get('window').height)
-    expect(fill!.props.pointerEvents).toBe('none')
     // It hangs from the panel, so a drag takes it along.
-    expect(flat(hostParent(fill!)!.props.style)).toMatchObject({ borderTopLeftRadius: radius.xl, maxHeight: '90%' })
+    const held = hostParent(fill!)!
+    expect(flat(held.props.style)).toMatchObject({ borderTopLeftRadius: radius.xl, maxHeight: '90%' })
+    // Drawn before the grabber and the body, since it starts inside the panel's bottom padding.
+    const drawn = held.findAll(n => typeof n.type === 'string' && hostParent(n) === held)
+    expect(drawn.map(n => flat(n.props.style).top === '100%')).toEqual([true, ...drawn.slice(1).map(() => false)])
+    expect(drawn.length).toBeGreaterThan(2)
+    // A touch let through would reach the scrim and close the sheet.
+    expect(fill!.props.pointerEvents).toBeUndefined()
     expect(under(render(base()))).toHaveLength(0)
   })
 
