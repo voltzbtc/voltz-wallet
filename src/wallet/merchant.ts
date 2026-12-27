@@ -1,4 +1,5 @@
 import { formatSats } from './amount'
+import { pressAmountKey, type KeypadKey } from './amountEntry'
 import { fiatFractionSize, fiatToSats, formatFiat, type FiatCurrency } from './fiat'
 
 /**
@@ -35,45 +36,23 @@ export const MAX_WATCHED = 10
 /** What the keypad types in: the display currency, or sats when no rate is known for it. */
 export type ChargeUnit = { kind: 'fiat'; currency: FiatCurrency } | { kind: 'sats' }
 
-export type KeypadKey = '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9' | 'decimal' | 'del'
-
 /** Decimal places the unit takes on the keypad: the currency's own, none for sats. */
 export function unitFraction(unit: ChargeUnit): number {
   return unit.kind === 'sats' ? 0 : fiatFractionSize(unit.currency)
 }
 
 /**
- * The typed amount after one key, kept as digits with at most one '.', never localized, so it parses
- * as it reads. '' is nothing typed. A key that would break the unit's rules leaves it as it was: no
- * second mark, no mark where the unit takes no decimals, no decimal past the unit's places, no integer
- * past MAX_INTEGER_DIGITS, no leading zero, and at a known rate nothing past MAX_CHARGE_SATS. A rate
- * that moved can leave an amount past that limit, so delete is never refused.
+ * The typed amount after one key, by pressAmountKey's rules with the unit's own places, no integer past
+ * MAX_INTEGER_DIGITS, and at a known rate nothing past MAX_CHARGE_SATS. A rate that moved can leave an
+ * amount past that limit, so delete is never refused.
  */
 export function pressKey(typed: string, key: KeypadKey, unit: ChargeUnit, rate: number | null): string {
+  const next = pressAmountKey(typed, key, { places: unitFraction(unit), wholeDigits: MAX_INTEGER_DIGITS })
   if (key === 'del') {
-    return typed.slice(0, -1)
+    return next
   }
-  const next = keyed(typed, key, unit)
   const sats = typedSats(next, unit, rate)
   return sats !== null && sats > MAX_CHARGE_SATS ? typed : next
-}
-
-function keyed(typed: string, key: Exclude<KeypadKey, 'del'>, unit: ChargeUnit): string {
-  const fraction = unitFraction(unit)
-  const mark = typed.indexOf('.')
-  if (key === 'decimal') {
-    if (fraction === 0 || mark >= 0) {
-      return typed
-    }
-    return typed === '' ? '0.' : `${typed}.`
-  }
-  if (mark >= 0) {
-    return typed.length - mark - 1 < fraction ? typed + key : typed
-  }
-  if (typed === '0') {
-    return key
-  }
-  return typed.length < MAX_INTEGER_DIGITS ? typed + key : typed
 }
 
 /** The typed amount as a number, 0 for nothing typed. */

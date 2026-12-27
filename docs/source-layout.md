@@ -35,6 +35,7 @@ src/
     sparkInvoice.ts     whether a Spark invoice names an amount, read from the invoice's own bytes
     batch.ts            a token batch's list: the parse, each line's check, the match of the prepare, the Pay gate
     batchInDoubt.ts     the record of a batch whose outcome is unknown, one file per wallet, its only writer
+    amountEntry.ts      the amount typed on the amount keypad, key by key, for the amount sheet and charge mode
     merchant.ts merchantMode.ts   charge mode: the keypad's amount, the charge, which receive pays it and what
                         the counter is offered for its receipt, and the mode's one file, its only writer, with the
                         boot's rule for opening into it

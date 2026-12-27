@@ -39,6 +39,7 @@ import { font, qrFrame, radius, rhythm, space, textScale, touch } from '../theme
 import { RECEIPT_PREFIX, shareCardImage, sharePdfFile } from '../wallet/addressCard'
 import { formatClock } from '../wallet/clock'
 import { formatSats } from '../wallet/amount'
+import type { KeypadKey } from '../wallet/amountEntry'
 import { fiatAffixes, localizeAmount, type FiatCurrency } from '../wallet/fiat'
 import { resolveDisplayCurrency } from '../wallet/fiatDisplay'
 import { deviceDateTimePrefs, resolveDefaultFiat } from '../wallet/deviceLocale'
@@ -61,7 +62,6 @@ import {
   type ChargeUnit,
   type ClosedPrinter,
   type CounterOffers,
-  type KeypadKey,
   type LockState,
 } from '../wallet/merchant'
 import { dropCharge, noteCharge, readChargeMode, setAsideCharge } from '../wallet/merchantMode'

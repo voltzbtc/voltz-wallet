@@ -22,9 +22,9 @@ import {
   type ChargeUnit,
   type ClosedPrinter,
   type CounterOffers,
-  type KeypadKey,
   type LockState,
 } from '../src/wallet/merchant'
+import type { KeypadKey } from '../src/wallet/amountEntry'
 
 const BRL: ChargeUnit = { kind: 'fiat', currency: 'BRL' }
 const JPY: ChargeUnit = { kind: 'fiat', currency: 'JPY' }

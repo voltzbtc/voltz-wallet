@@ -6,7 +6,7 @@ import { TabIcon } from './TabIcon'
 import { useColors } from '../hooks/useTheme'
 import { space, touch } from '../theme'
 import { decimalMark } from '../wallet/fiat'
-import type { KeypadKey } from '../wallet/merchant'
+import type { KeypadKey } from '../wallet/amountEntry'
 
 const ROWS: readonly (readonly KeypadKey[])[] = [
   ['1', '2', '3'],

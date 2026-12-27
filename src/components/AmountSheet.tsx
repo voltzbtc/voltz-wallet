@@ -3,6 +3,7 @@ import { I18nManager, Keyboard, Platform, Pressable, ScrollView, View, useWindow
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Text, useFontScale } from './Text'
 import { useTranslation } from 'react-i18next'
+import { pressAmountKey, type KeypadKey } from '../wallet/amountEntry'
 import { withUnit, formatSats, formatBtcTrim, groupDigits, parseConvertAmount } from '../wallet/amount'
 import { formatSmallFiat } from '../wallet/assets'
 import { formatBaseUnitsExact, roundBaseUnits, toBaseUnitsExact } from '../wallet/sparkConvert'
@@ -107,7 +108,7 @@ type Confirm =
       onConfirm: (base: bigint | undefined) => void | Promise<void>
     }
 
-const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9']
+const KEYS: KeypadKey[] = ['1', '2', '3', '4', '5', '6', '7', '8', '9']
 const SATS_PER_BTC = 100_000_000
 // A key row's height when there is room, shrinking towards the touch floor when there is not.
 const KEY_HEIGHT = 56
@@ -493,32 +494,9 @@ export function AmountSheet(props: Props): React.JSX.Element {
           })
   }
 
-  function append(key: string) {
+  function pressKey(key: KeypadKey) {
     setError(null)
-    setEntry(current => {
-      if (key === '.') {
-        // An asset with no places takes whole units only.
-        if (maxDecimals === 0) {
-          return current
-        }
-        return current.includes('.') ? current : current.length === 0 ? '0.' : `${current}.`
-      }
-      // Only digits after the point count against the places, so a whole figure always takes one.
-      const places = current.includes('.') ? current.length - current.indexOf('.') - 1 : 0
-      if (maxDecimals !== undefined && current.includes('.') && places >= maxDecimals) {
-        return current
-      }
-      // Drop a lone leading zero so "0" + "5" reads "5", not "05".
-      if (current === '0') {
-        return key
-      }
-      return current + key
-    })
-  }
-
-  function backspace() {
-    setError(null)
-    setEntry(current => current.slice(0, -1))
+    setEntry(current => pressAmountKey(current, key, { places: maxDecimals ?? Infinity }))
   }
 
   function switchDenom(next: Denom) {
@@ -596,11 +574,11 @@ export function AmountSheet(props: Props): React.JSX.Element {
     denomOptions.push({ label: fiatSymbol(fiatCurrency as FiatCurrency), value: 'fiat' })
   }
 
-  const rows = [
+  const rows: (KeypadKey | '')[][] = [
     KEYS.slice(0, 3),
     KEYS.slice(3, 6),
     KEYS.slice(6, 9),
-    [effDecimal ? '.' : '', '0', 'back'],
+    [effDecimal ? 'decimal' : '', '0', 'del'],
   ]
 
   // At large text the title and the figure stand over the scroll, so the amount is in view whatever is
@@ -781,11 +759,11 @@ export function AmountSheet(props: Props): React.JSX.Element {
                 if (key === '') {
                   return <View key={c} style={[styles.key, styles.keyEmpty]} />
                 }
-                if (key === 'back') {
+                if (key === 'del') {
                   return (
                     <Pressable
                       key={c}
-                      onPress={backspace}
+                      onPress={() => pressKey(key)}
                       accessibilityRole="button"
                       accessibilityLabel={t('common.backspace')}
                       style={({ pressed }) => [styles.key, pressed && styles.keyPressed]}>
@@ -796,11 +774,11 @@ export function AmountSheet(props: Props): React.JSX.Element {
                 return (
                   <Pressable
                     key={c}
-                    onPress={() => append(key)}
+                    onPress={() => pressKey(key)}
                     accessibilityRole="button"
                     style={({ pressed }) => [styles.key, pressed && styles.keyPressed]}>
                     <Text maxFontSizeMultiplier={textScale.keypadMax} style={[leadingText(), styles.keyLabel]}>
-                      {key === '.' ? decimalMark() : key}
+                      {key === 'decimal' ? decimalMark() : key}
                     </Text>
                   </Pressable>
                 )
