@@ -56,7 +56,11 @@ function expectWholeWindowDimmed(): void {
   expect(flat(scrim().props.style)).toEqual({
     position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: colors.scrim,
   })
-  expect(scrim().props).toMatchObject({ accessible: false, importantForAccessibility: 'no' })
+  expect(scrim().props).toMatchObject({
+    accessible: false,
+    accessibilityElementsHidden: true,
+    importantForAccessibility: 'no-hide-descendants',
+  })
   expect(flat(above().props.style)).toEqual({ flex: 1 })
   ReactTestRenderer.act(() => scrim().props.onPress())
   expect(onClose).toHaveBeenCalledTimes(1)

@@ -260,7 +260,14 @@ export function Sheet({
 
   const backdrop = (
     <>
-      <Pressable style={styles.scrim} onPress={onClose} accessible={false} importantForAccessibility="no" />
+      <Pressable
+        style={styles.scrim}
+        onPress={onClose}
+        accessible={false}
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        accessibilityRole="button"
+      />
       <Pressable style={styles.fill} onPress={onClose} accessibilityRole="button" accessibilityLabel={closeLabel} />
     </>
   )
