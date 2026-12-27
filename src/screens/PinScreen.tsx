@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Animated, View } from 'react-native'
+import { Animated, ScrollView, View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import { clearPinFailures, enterPin, pinWaitLeft, type PinAccept, type PinEntry } from '../wallet/pin'
 import type { Session } from '../wallet/session'
@@ -19,21 +19,17 @@ import { GradientButton } from '../components/GradientButton'
 import { Touch } from '../components/Touch'
 import { Txt } from '../components/Txt'
 import { useAccent } from '../wallet/dollarMode'
-import { font, motion, radius, space, touch } from '../theme'
+import { motion, radius, space, touch } from '../theme'
 import { useAnnounced } from '../hooks/useAnnounced'
+import { ASKED_MOST, BIOMETRIC_ICON, BIOMETRIC_ROW, PIN_DOT, usePinLayout, type PinRoomReader } from '../hooks/usePinLayout'
 import { useReduceMotion } from '../hooks/useReduceMotion'
-import { sidePadding, useWindowLayout } from '../hooks/useWindowLayout'
+import { sidePadding, useWindowLayout, type SidePadding } from '../hooks/useWindowLayout'
 import { makeStyles, useColors } from '../hooks/useTheme'
 
 const PIN_LENGTH = 6
 // One dot's turn after a biometric success, so the six and the step after them take motion.fast.
 const FILL_STEP_MS = motion.fast / PIN_LENGTH
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del']
-const DOT = 16
-const BIOMETRIC_ICON = 34
-const BIOMETRIC_ROW = BIOMETRIC_ICON + 2 * space.sm
-// Two lines hold the longest error in every locale, so a reject never moves the keypad under the finger.
-const ERROR_SLOT = font.leading.sm * 2
 
 // wallet/pin.ts's PinWaitRunning, read by name, which survives any transpilation of the class.
 const isPinWait = (err: unknown): err is { waitMs: number } => (err as Error | null)?.name === 'PinWaitRunning'
@@ -339,114 +335,257 @@ export function PinScreen(props: Props): React.JSX.Element {
 
   const filled = Math.max(entered.length, unlocked)
 
+  const pin = usePinLayout(title)
+  const split = pin.arrangement === 'split'
+  const folded = pin.arrangement === 'folded'
+  const tight = folded || pin.arrangement === 'tight'
+  const forgot = props.mode === 'enter' ? props.onForgot : undefined
+
   return (
     <SecretScreen>
-      <View style={[styles.container, sides]}>
-        <Txt role="heading" style={styles.title}>
-          {title}
-        </Txt>
-
-        <Animated.View
-          accessible
-          accessibilityLabel={title}
-          accessibilityValue={{ text: t('pin.dotsValue', { count: entered.length, total: PIN_LENGTH }) }}
-          style={[styles.dots, { transform: [{ translateX: shake }] }]}>
-          {Array.from({ length: PIN_LENGTH }).map((_, i) => (
-            <View key={i} style={[styles.dot, i < filled && { backgroundColor: accent }]} />
-          ))}
-        </Animated.View>
-
-        <View style={styles.errorSlot}>
-          {error && (
-            <Txt role="caption" tone="danger" accessibilityRole="alert" style={styles.error}>
-              {waitUntil !== null
-                ? t('pin.wait', { time: formatClock(Math.max(0, waitUntil - performance.now()), i18n.language) })
-                : error}
+      <PinStage
+        pin={pin}
+        sides={sides}
+        asked={
+          <>
+            <Txt
+              key={pin.titleKey}
+              role="heading"
+              onLayout={split ? undefined : pin.onTitle}
+              style={[styles.title, tight && styles.titleTight]}>
+              {title}
             </Txt>
-          )}
-        </View>
 
-        {unsaved !== null && (
-          <View style={styles.unsaved}>
-            <ErrorBox message={t('pin.saveFailed')} />
-            <GradientButton label={t('common.retry')} onPress={() => save(unsaved)} loading={saving} />
+            <Animated.View
+              accessible
+              accessibilityLabel={title}
+              accessibilityValue={{ text: t('pin.dotsValue', { count: entered.length, total: PIN_LENGTH }) }}
+              style={[styles.dots, tight && styles.dotsTight, { transform: [{ translateX: shake }] }]}>
+              {Array.from({ length: PIN_LENGTH }).map((_, i) => (
+                <View key={i} style={[styles.dot, i < filled && { backgroundColor: accent }]} />
+              ))}
+            </Animated.View>
+
+            {/* Beside the keys it may grow, since nothing under it is a key. */}
+            <View
+              style={[
+                styles.errorSlot,
+                split ? { minHeight: pin.error } : { height: pin.error },
+                tight && styles.errorTight,
+                split && styles.errorSplit,
+              ]}>
+              {error && (
+                <ErrorLine slot={pin.error}>
+                  {waitUntil !== null
+                    ? t('pin.wait', { time: formatClock(Math.max(0, waitUntil - performance.now()), i18n.language) })
+                    : error}
+                </ErrorLine>
+              )}
+            </View>
+
+            {unsaved !== null && (
+              <View style={styles.unsaved}>
+                <ErrorBox message={t('pin.saveFailed')} />
+                <GradientButton label={t('common.retry')} onPress={() => save(unsaved)} loading={saving} />
+              </View>
+            )}
+          </>
+        }
+        keypad={
+          <View style={[padStyles.grid, pin.arrangement === 'column' && styles.keypad]}>
+            {KEYS.map((key, i) => {
+              // The hidden backspace keeps its grid slot so the keypad never shifts.
+              const hiddenDel = key === 'del' && entered.length === 0
+              const inert = key === '' || hiddenDel
+              return (
+                <PadKey
+                  key={i}
+                  label={inert || key === 'del' ? '' : key}
+                  icon={key === 'del' && !inert ? <TabIcon name="backspace" color={colors.text} /> : undefined}
+                  accessibilityLabel={key === 'del' && !inert ? t('common.backspace') : undefined}
+                  inert={inert}
+                  height={pin.keyHeight}
+                  onPress={() => press(key)}
+                />
+              )
+            })}
           </View>
-        )}
+        }
+        // Both held whether they show or not, so no gate draws its keypad somewhere else. Under the fold
+        // there is nothing to hold in place, and a blank would only be more to scroll.
+        under={
+          <>
+            {(biometryKind || !folded) && (
+              <View style={styles.biometric}>
+                {biometryKind && (
+                  <Touch
+                    onPress={tryBiometric}
+                    feedback="surface"
+                    hitSlop={space.sm}
+                    label={t('pin.biometricPrompt')}>
+                    <TabIcon name={biometryKind === 'face' ? 'faceid' : 'fingerprint'} color={accent} size={BIOMETRIC_ICON} />
+                  </Touch>
+                )}
+              </View>
+            )}
 
-        <View style={[padStyles.grid, styles.keypad]}>
-          {KEYS.map((key, i) => {
-            // The hidden backspace keeps its grid slot so the keypad never shifts.
-            const hiddenDel = key === 'del' && entered.length === 0
-            const inert = key === '' || hiddenDel
-            return (
-              <PadKey
-                key={i}
-                label={inert || key === 'del' ? '' : key}
-                icon={key === 'del' && !inert ? <TabIcon name="backspace" color={colors.text} /> : undefined}
-                accessibilityLabel={key === 'del' && !inert ? t('common.backspace') : undefined}
-                inert={inert}
-                onPress={() => press(key)}
-              />
-            )
-          })}
-        </View>
-
-        {/* Both held whether they show or not, so no gate draws its keypad somewhere else. */}
-        <View style={styles.biometric}>
-          {biometryKind && (
-            <Touch
-              onPress={tryBiometric}
-              feedback="surface"
-              hitSlop={space.sm}
-              label={t('pin.biometricPrompt')}>
-              <TabIcon name={biometryKind === 'face' ? 'faceid' : 'fingerprint'} color={accent} size={BIOMETRIC_ICON} />
-            </Touch>
-          )}
-        </View>
-
-        <View style={styles.forgot}>
-          {props.mode === 'enter' && props.onForgot && (
-            <Touch onPress={props.onForgot} feedback="link">
-              <Txt role="label" tone="muted">
-                {t('pin.forgot')}
-              </Txt>
-            </Touch>
-          )}
-        </View>
-      </View>
+            {(forgot || !folded) && (
+              <View style={styles.forgot}>
+                {forgot && (
+                  <Touch onPress={forgot} feedback="link">
+                    <Txt role="label" tone="muted">
+                      {t('pin.forgot')}
+                    </Txt>
+                  </Touch>
+                )}
+              </View>
+            )}
+          </>
+        }
+      />
     </SecretScreen>
   )
 }
 
+// Where the parts stand: down one column, or the keys beside the rest on a short window. Everything the
+// screen knows is above this, so a turn that mounts the parts again loses nothing.
+function PinStage({
+  pin,
+  sides,
+  asked,
+  keypad,
+  under,
+}: {
+  pin: PinRoomReader
+  sides: SidePadding | undefined
+  asked: React.ReactNode
+  keypad: React.ReactNode
+  under: React.ReactNode
+}): React.JSX.Element {
+  const styles = useStyles()
+  const container = [styles.container, sides, { paddingTop: pin.top, paddingBottom: pin.bottom }]
+  return (
+    <View ref={pin.frame} style={styles.screen} onLayout={pin.onFrame}>
+      {/* Still while everything fits, since Android takes the press from a key once a scroll starts and a
+          thumb slides a little. A tap is the key's own with a keyboard still up from the screen before. */}
+      <ScrollView
+        contentContainerStyle={styles.content}
+        scrollEnabled={pin.scrolls}
+        bounces={false}
+        overScrollMode="never"
+        keyboardShouldPersistTaps="always"
+        onContentSizeChange={pin.onContent}>
+        {pin.arrangement === 'split' ? (
+          <View key="split" style={[container, styles.split]}>
+            <View style={[styles.asked, { minHeight: pin.room }]}>
+              {asked}
+              {under}
+            </View>
+            {/* As tall as the room and no taller, so a longer asked column leaves the keys in place. */}
+            <View style={[styles.keys, { minHeight: pin.room }]}>{keypad}</View>
+          </View>
+        ) : (
+          <View key="column" style={[container, pin.arrangement === 'folded' && styles.folded]}>
+            {asked}
+            {keypad}
+            {under}
+          </View>
+        )}
+      </ScrollView>
+    </View>
+  )
+}
+
+// The error in the lines held for it. Longer than they are, which a large text size or a refused save
+// makes it, it scrolls inside them rather than push the keys.
+function ErrorLine({ slot, children }: { slot: number; children: string }): React.JSX.Element {
+  const styles = useStyles()
+  const list = useRef<ScrollView>(null)
+  return (
+    <ScrollView
+      ref={list}
+      testID="pin-error"
+      nestedScrollEnabled
+      persistentScrollbar
+      alwaysBounceVertical={false}
+      keyboardShouldPersistTaps="always"
+      onContentSizeChange={(_width, height) => {
+        // iOS shows the bar only while scrolling, so a cut text would look whole.
+        if (height > slot + 1) {
+          list.current?.flashScrollIndicators()
+        }
+      }}>
+      <Txt role="caption" tone="danger" accessibilityRole="alert" style={styles.error}>
+        {children}
+      </Txt>
+    </ScrollView>
+  )
+}
+
 const useStyles = makeStyles(colors => ({
-  container: {
+  screen: {
     flex: 1,
     backgroundColor: colors.background,
+  },
+  content: {
+    flexGrow: 1,
+  },
+  container: {
+    flexGrow: 1,
     alignItems: 'center',
     justifyContent: 'center',
     padding: space.xl,
+  },
+  // From the top, so a row arriving under the keys has nothing to centre again.
+  folded: {
+    justifyContent: 'flex-start',
+  },
+  split: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: space.xl,
+  },
+  asked: {
+    flex: 1,
+    maxWidth: ASKED_MOST,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  keys: {
+    justifyContent: 'center',
   },
   // Centred like the dots and keys under it, for a title long enough to wrap.
   title: {
     marginBottom: space.xl,
     textAlign: 'center',
   },
+  titleTight: {
+    marginBottom: space.md,
+  },
   dots: {
     flexDirection: 'row',
     gap: space.md,
     marginBottom: space.lg,
   },
+  dotsTight: {
+    marginBottom: space.sm,
+  },
   // Empty and filled are told apart by the fill alone.
   dot: {
-    width: DOT,
-    height: DOT,
+    width: PIN_DOT,
+    height: PIN_DOT,
     borderRadius: radius.full,
     backgroundColor: colors.surfaceVariant,
   },
   errorSlot: {
     alignSelf: 'stretch',
-    minHeight: ERROR_SLOT,
     marginBottom: space.md,
+  },
+  errorTight: {
+    marginBottom: space.sm,
+  },
+  errorSplit: {
+    marginBottom: 0,
   },
   error: {
     textAlign: 'center',

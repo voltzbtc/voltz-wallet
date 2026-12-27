@@ -4,6 +4,7 @@ import React from 'react'
 import { Platform } from 'react-native'
 import { act, create, type ReactTestRenderer, type ReactTestRendererJSON } from 'react-test-renderer'
 import '../src/i18n'
+import { restoreWindow, setWindow } from './support/window'
 
 // The component asks for its native views once, at import, so the platform is set before it loads.
 const onPlatform = (os: typeof Platform.OS) => Object.defineProperty(Platform, 'OS', { value: os, configurable: true })
@@ -215,6 +216,18 @@ describe('on the tree', () => {
     const drawn = await draw(element)
     expect(drawn.type).toBe('VoltzSecretView')
     expect(drawn.children).toHaveLength(1)
+  })
+
+  test('the guard holds the whole PIN with the keys beside what is asked', async () => {
+    setWindow(891, 411)
+    try {
+      const drawn = await draw(<PinScreen mode="enter" biometrics={false} onDone={noop} onForgot={noop} />)
+      expect(JSON.stringify(drawn.children)).toContain('"flexDirection":"row","alignItems":"flex-start"')
+      expect(drawn.type).toBe('VoltzSecretView')
+      expect(drawn.children).toHaveLength(1)
+    } finally {
+      restoreWindow()
+    }
   })
 
   test('the marker draws nothing and takes no touch', async () => {
