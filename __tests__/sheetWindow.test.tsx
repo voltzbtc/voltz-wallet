@@ -19,11 +19,12 @@ const setRTL = (rtl: boolean): void => {
 }
 
 let tree: ReactTestRenderer.ReactTestRenderer | null = null
+const onClose = jest.fn()
 
 function render(children: React.ReactNode = <Text>body</Text>): void {
   ReactTestRenderer.act(() => {
     tree = ReactTestRenderer.create(
-      <Sheet visible onClose={() => undefined} closeLabel="close">
+      <Sheet visible onClose={onClose} closeLabel="close">
         {children}
       </Sheet>,
     )
@@ -33,6 +34,7 @@ function render(children: React.ReactNode = <Text>body</Text>): void {
 afterEach(() => {
   ReactTestRenderer.act(() => tree?.unmount())
   tree = null
+  onClose.mockClear()
   setRTL(false)
   Object.assign(mockInsets, { left: 0, right: 0 })
   restoreWindow()
@@ -45,7 +47,20 @@ const panel = (): Styled =>
     .findAllByType(View)
     .map(node => flat(node.props.style))
     .find(style => style?.backgroundColor === colors.sheet)!
-const backdrop = (): Styled => flat(tree!.root.findAll(node => node.props.accessibilityLabel === 'close')[0]!.props.style)
+const above = () => tree!.root.findAll(node => node.props.accessibilityLabel === 'close')[0]!
+const scrim = () =>
+  tree!.root.findAll(node => flat(node.props.style)?.backgroundColor === colors.scrim && node.props.onPress)[0]!
+// Over the whole window, corners and side strips included, and closing it wherever it shows. The strip
+// above the panel is the one a screen reader finds, since iOS touches the middle of what it activates.
+function expectWholeWindowDimmed(): void {
+  expect(flat(scrim().props.style)).toEqual({
+    position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: colors.scrim,
+  })
+  expect(scrim().props).toMatchObject({ accessible: false, importantForAccessibility: 'no' })
+  expect(flat(above().props.style)).toEqual({ flex: 1 })
+  ReactTestRenderer.act(() => scrim().props.onPress())
+  expect(onClose).toHaveBeenCalledTimes(1)
+}
 const handle = (): Styled =>
   flat(tree!.root.findAll(node => node.type === View && node.props.onMoveShouldSetResponder)[0]!.props.style)
 const body = () => tree!.root.findByType(ScrollView).props
@@ -64,7 +79,7 @@ it('keeps every style of a phone with no side inset', () => {
     maxHeight: '90%',
     transform: [{ translateY: expect.anything() }],
   })
-  expect(backdrop()).toEqual({ flex: 1, backgroundColor: colors.scrim })
+  expectWholeWindowDimmed()
   expect(handle().marginHorizontal).toBe(-space.xl)
   expect(flat(body().style)).toEqual({ marginHorizontal: -space.xl })
   expect(flat(body().contentContainerStyle)).toEqual({ paddingHorizontal: space.xl, gap: space.lg })
@@ -84,15 +99,14 @@ describe('in a window with width to spare', () => {
     expect(width - start - end).toBe(layout.column)
     expect(start - 24).toBe(end - 80)
     expect(layout.column - (style.paddingStart as number) - (style.paddingEnd as number)).toBe(layout.step)
-    expect(style.marginTop).toBe('auto')
+    expect(flat(above().props.style)).toEqual({ flex: 1 })
     expect(style.maxHeight).toBe('90%')
     expect(style.paddingBottom).toBe(space.xl + 34)
   })
 
-  // In the flow it would end where the panel starts and leave the strips beside it bare.
   it('dims the whole window behind it, the strips at its sides included', () => {
     render()
-    expect(backdrop()).toMatchObject({ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 })
+    expectWholeWindowDimmed()
   })
 
   it('runs the grabber strip and the scroll from edge to edge of the panel', () => {
@@ -118,7 +132,7 @@ describe('in a narrow window with a side inset', () => {
     render()
     expect(panel()).toMatchObject({ paddingStart: start, paddingEnd: end })
     expect(panel().marginStart).toBeUndefined()
-    expect(backdrop().position).toBeUndefined()
+    expectWholeWindowDimmed()
     expect(flat(body().style)).toMatchObject({ marginStart: -start, marginEnd: -end })
     expect(flat(body().contentContainerStyle)).toMatchObject({ paddingStart: start, paddingEnd: end })
     // The strip a finger drags stops at the inset, which also centres the grabber over the content.

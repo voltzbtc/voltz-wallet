@@ -903,8 +903,10 @@ sheet stops at 90% of the window.** `Sheet` caps every panel there unless the ca
 lower cap, so the backdrop above it always shows and always closes it. While the keyboard is up in a
 sheet with a field, the default cap is the whole room above the keyboard instead, since 90% of that
 room takes a line from the field or a button that would otherwise fit. Content past the cap scrolls
-inside the sheet (see Large text). **It stops at 600 wide**, centred over the bottom edge, with what it
-holds 500 wide, and the backdrop fills the window behind it so the strips at its sides close it too. In a
+inside the sheet (see Large text). **The scrim fills the
+window behind the panel**, so what shows past its round corners, at its sides or under a panel being
+dragged is dimmed and closes it. A screen reader finds only the strip above the panel. **It stops at 600
+wide**, centred over the bottom edge, with what it holds 500 wide. In a
 narrower window with a side inset its fill runs under the inset and only its content clears it. On
 Android, back with the keyboard
 up hides the keyboard and keeps the sheet with what was typed in it; the next back closes it. The
