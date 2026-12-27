@@ -1,12 +1,13 @@
 import React from 'react'
-import { StyleSheet, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import { useTranslation } from 'react-i18next'
-import { PAD_KEY, PAD_WIDTH, PadKey } from './PadKey'
 import { TabIcon } from './TabIcon'
-import { useColors } from '../hooks/useTheme'
-import { space, touch } from '../theme'
-import { decimalMark } from '../wallet/fiat'
+import { Text } from './Text'
+import { leadingText } from '../i18n/direction'
+import { makeStyles, useColors } from '../hooks/useTheme'
+import { alpha, font, press, radius, space, textScale, touch } from '../theme'
 import type { KeypadKey } from '../wallet/amountEntry'
+import { decimalMark } from '../wallet/fiat'
 
 const ROWS: readonly (readonly KeypadKey[])[] = [
   ['1', '2', '3'],
@@ -15,10 +16,12 @@ const ROWS: readonly (readonly KeypadKey[])[] = [
   ['decimal', '0', 'del'],
 ]
 
-const GAPS = (ROWS.length - 1) * space.md
-// The keypad's height with the keys at their full size, and with every key at the touch floor.
+// A row's height when there is room, shrinking towards the touch floor when there is not.
+const ROW_HEIGHT = 56
+const GAPS = (ROWS.length - 1) * space.sm
+// The keypad's height with the rows at their full size, and with every row at the touch floor.
 export const AMOUNT_KEYPAD = {
-  full: ROWS.length * PAD_KEY + GAPS,
+  full: ROWS.length * ROW_HEIGHT + GAPS,
   floor: ROWS.length * touch.min + GAPS,
 } as const
 
@@ -26,62 +29,114 @@ type Props = {
   onKey: (key: KeypadKey) => void
   // A unit with no decimals keeps the mark's slot empty, so the grid never shifts.
   decimals: boolean
+  // Takes no touch, and says so to the eye and to a screen reader.
   disabled?: boolean
+  // Stays at its floor, for a screen whose text is too large to share its height with full rows.
+  atFloor?: boolean
+  // The one space asked of it, since a view around it would have to give way on a short window as it does.
+  marginBottom?: number
 }
 
-// The keypad of an amount, the PIN keypad's keys in the same arrangement: digits, the language's decimal
-// mark and backspace. What a key does to the amount is merchant.ts's pressKey.
-//
-// On a window too short for it the rows give up height together, down to the touch floor, and the keys
-// keep their width. The box holds the same floor, since without it the box shrinks past its rows and the
-// last one runs under what follows.
-export function AmountKeypad({ onKey, decimals, disabled = false }: Props): React.JSX.Element {
+// The keypad of an amount, three keys to a row across the width it is given: digits, the language's
+// decimal mark and backspace. What a key does to the amount is amountEntry.ts's pressAmountKey. It takes
+// no style, so an amount is typed on the same keys everywhere. The PIN has its own, PadKey.
+export function AmountKeypad({
+  onKey,
+  decimals,
+  disabled = false,
+  atFloor = false,
+  marginBottom,
+}: Props): React.JSX.Element {
   const { t } = useTranslation()
   const colors = useColors()
+  const styles = useStyles()
   return (
+    // Keyed by its side, since only one of them names a flex basis (see Regroup).
     <View
-      style={styles.pad}
-      pointerEvents={disabled ? 'none' : 'auto'}
-      accessibilityState={{ disabled }}>
+      key={atFloor ? 'floor' : 'full'}
+      style={[styles.pad, atFloor && styles.padAtFloor, disabled && styles.padInert, { marginBottom }]}
+      pointerEvents={disabled ? 'none' : 'auto'}>
       {ROWS.map(row => (
         <View key={row[0]} style={styles.row}>
-          {row.map(key => {
-            const inert = key === 'decimal' && !decimals
-            return (
-              <PadKey
+          {row.map(key =>
+            key === 'decimal' && !decimals ? (
+              <View
                 key={key}
-                label={key === 'decimal' ? (inert ? '' : decimalMark()) : key === 'del' ? '' : key}
-                icon={key === 'del' ? <TabIcon name="backspace" color={colors.text} /> : undefined}
+                style={styles.slot}
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+              />
+            ) : (
+              <Pressable
+                key={key}
+                onPress={() => onKey(key)}
+                // A screen reader's tap goes past `pointerEvents`.
+                disabled={disabled}
+                accessibilityRole="button"
                 accessibilityLabel={
                   key === 'del' ? t('common.backspace') : key === 'decimal' ? t('merchant.decimal') : undefined
                 }
-                inert={inert}
-                fillsRow
-                onPress={() => onKey(key)}
-              />
-            )
-          })}
+                style={({ pressed }) => [styles.key, pressed && styles.keyPressed]}>
+                {key === 'del' ? (
+                  <TabIcon name="backspace" color={colors.text} size={24} />
+                ) : (
+                  <Text maxFontSizeMultiplier={textScale.keypadMax} style={[leadingText(), styles.keyLabel]}>
+                    {key === 'decimal' ? decimalMark() : key}
+                  </Text>
+                )}
+              </Pressable>
+            ),
+          )}
         </View>
       ))}
     </View>
   )
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles(colors => ({
   // A phone keypad reads 1 2 3 from the left in every language, so it never mirrors in RTL.
+  //
+  // On a window too short for it the rows give up height together, down to the touch floor. The box holds
+  // the same floor, since without it the box shrinks past its rows and the last one runs under what follows.
   pad: {
     direction: 'ltr',
-    width: PAD_WIDTH,
-    alignSelf: 'center',
-    gap: space.md,
     flexShrink: 1,
     minHeight: AMOUNT_KEYPAD.floor,
+    gap: space.sm,
+  },
+  // At its floor from the start, so what is above it can change height and no key does.
+  padAtFloor: {
+    flexBasis: AMOUNT_KEYPAD.floor,
+    flexShrink: 0,
+  },
+  padInert: {
+    opacity: alpha.inert,
   },
   row: {
     flexDirection: 'row',
-    gap: space.md,
-    flexBasis: PAD_KEY,
+    gap: space.sm,
+    flexBasis: ROW_HEIGHT,
     flexShrink: 1,
     minHeight: touch.min,
   },
-})
+  // A key is a button, so it takes the button radius rather than a card's.
+  key: {
+    flex: 1,
+    borderRadius: radius.md,
+    borderCurve: 'continuous',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surfaceVariant,
+  },
+  slot: {
+    flex: 1,
+  },
+  keyPressed: {
+    opacity: press.dim,
+  },
+  keyLabel: {
+    color: colors.text,
+    fontSize: font.size.xxl,
+    ...font.family.medium,
+  },
+}))

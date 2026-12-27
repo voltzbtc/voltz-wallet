@@ -15,7 +15,6 @@ import { FontScaleProvider } from '../src/components/Text'
 import { FooterAnswer } from '../src/components/Screen'
 import { GradientButton } from '../src/components/GradientButton'
 import { AmountKeypad } from '../src/components/AmountKeypad'
-import { PadKey } from '../src/components/PadKey'
 import { Skeleton } from '../src/components/Skeleton'
 
 // The phone is held by nothing here, so what keeps a receipt button off is the screen alone.
@@ -866,7 +865,7 @@ describe('the keypad, the amount and the button at any text size', () => {
     tree!.root
       .findByType(AmountKeypad)
       .findAllByType(View)
-      .find(n => n.props.accessibilityState !== undefined)!
+      .find(n => flat(n)?.direction === ('ltr' as never))!
   const rows = (): Node[] => pad().findAllByType(View).filter(n => flat(n)?.flexDirection === ('row' as never))
   const body = (): Node => {
     let node = area().parent!
@@ -913,25 +912,23 @@ describe('the keypad, the amount and the button at any text size', () => {
     return window.height - window.top - window.bottom - header - footer
   }
 
-  test('the keys give up height together and never under the touch floor, keeping their width and shape', async () => {
+  test('the keys give up height together and never under the touch floor, three to a row across the width', async () => {
     for (const window of [{ ...TALL, fontScale: 1 }, TALL]) {
       await mountAt(window)
       expect(rows()).toHaveLength(4)
       for (const row of rows()) {
-        expect(flat(row)).toMatchObject({ flexBasis: 72, flexShrink: 1, minHeight: touch.min, gap: space.md })
-        expect(row.findAllByType(PadKey)).toHaveLength(3)
+        expect(flat(row)).toMatchObject({ flexBasis: 56, flexShrink: 1, minHeight: touch.min, gap: space.sm })
+        const keysOfRow = row.findAll(n => typeof n.props.onPress === 'function')
+        expect(keysOfRow).toHaveLength(3)
+        for (const key of keysOfRow) {
+          const drawn = StyleSheet.flatten(key.props.style({ pressed: false }))
+          expect(drawn).toMatchObject({ flex: 1, borderRadius: radius.md })
+          expect(drawn.width).toBeUndefined()
+          expect(drawn.height).toBeUndefined()
+        }
       }
-      expect(flat(pad())).toMatchObject({
-        flexShrink: 1,
-        minHeight: 4 * touch.min + 3 * space.md,
-        width: 3 * 72 + 2 * space.md,
-        direction: 'ltr',
-      })
-      for (const key of tree!.root.findAllByType(PadKey)) {
-        const face = key.findAllByType(View).find(n => flat(n)?.overflow === ('hidden' as never))!
-        expect(flat(face)).toMatchObject({ width: 72, flex: 1, borderRadius: radius.full })
-        expect(flat(face).height).toBeUndefined()
-      }
+      expect(flat(pad())).toMatchObject({ flexShrink: 1, minHeight: 4 * touch.min + 3 * space.sm })
+      expect(flat(pad()).width).toBeUndefined()
       await ReactTestRenderer.act(async () => tree?.unmount())
     }
   })
@@ -941,9 +938,9 @@ describe('the keypad, the amount and the button at any text size', () => {
     const room = between(TALL)
     const { area: above, gap, key, keypad } = shares(room)
     expect(room).toBeCloseTo(505.2, 0)
-    expect(key).toBeCloseTo(59.5, 0)
+    expect(key).toBe(56)
     expect(above + gap + keypad).toBeCloseTo(room)
-    expect(above).toBeCloseTo(flat(area()).flexBasis)
+    expect(above).toBeGreaterThanOrEqual(flat(area()).flexBasis)
   })
 
   test('on 375 by 667 at the largest size the keys keep 44 and the amount is whole above them', async () => {
@@ -1018,9 +1015,9 @@ describe('the keypad, the amount and the button at any text size', () => {
     expect(tree!.root.findAllByType(AmountKeypad)).toHaveLength(0)
     const placeholder = tree!.root.findAllByType(Skeleton).pop()!
     expect(StyleSheet.flatten(placeholder.props.style)).toMatchObject({
-      flexBasis: 4 * 72 + 3 * space.md,
+      flexBasis: 4 * 56 + 3 * space.sm,
       flexShrink: 1,
-      minHeight: 4 * touch.min + 3 * space.md,
+      minHeight: 4 * touch.min + 3 * space.sm,
     })
     await answer()
   })
