@@ -944,7 +944,7 @@ and the footer stays on screen. Everywhere else it is at the bottom, under the t
 **The menu is 85% of the window up to 320.** The inset of the side it opens from is added to that, so its
 fill covers the strip and its rows start after it. Its rows regroup as on the phone
 whose window it would be 85% of, and not by the tablet around it. It slides in every window: it lists settings,
-and each opens a screen that covers the menu too, so one that stayed open would only take room.
+and each opens a screen or a sheet that covers the menu, so one that stayed open would only take room.
 
 **A name the person must compare is drawn whole and large.** A site's sign-in (Figma: Components,
 "Sign in v2") opens on `SignInBadge`, a key on the soft accent at SuccessMark's size, then the site's

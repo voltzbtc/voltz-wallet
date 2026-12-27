@@ -92,14 +92,15 @@ async function readShownNote(paymentId: string): Promise<NoteState> {
   }
 }
 
-// The copy and the explorer both detail sheets offer. The chosen explorer is read each time the
-// sheet opens rather than when its screen mounts, so a screen that never opens one, such as Home,
-// never reads the settings for it.
+// The copy and the explorer both details offer. The chosen explorer is read as a detail comes up, in its
+// sheet or beside the list, rather than when its screen mounts, so a screen that never opens one, such as
+// Home, never reads the settings for it. A payment chosen after another, with the detail up all along,
+// keeps that reading.
 function useDetailActions(t: (key: string) => string, open: boolean) {
   const [copied, setCopied] = useState<string | null>(null)
   // Null until the stored preference answers, and the link uses the default preset meanwhile.
   const [explorerBase, setExplorerBase] = useState<string | null>(null)
-  // The read this opening started, null when it failed. A press waits for it, so one made before it
+  // The read started as this detail came up, null when it failed. A press waits for it, so one made before it
   // answers still opens the explorer the person chose rather than the one drawn meanwhile.
   const explorerRead = useRef<Promise<string | null>>(Promise.resolve(null))
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
