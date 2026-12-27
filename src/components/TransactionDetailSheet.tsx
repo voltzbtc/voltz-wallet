@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState, type Ref } from 'react'
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react'
 import { AccessibilityInfo, Linking, ScrollView, StyleSheet, View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import Clipboard from '@react-native-clipboard/clipboard'
@@ -18,6 +18,7 @@ import { GradientButton } from './GradientButton'
 import { Field } from './Field'
 import { Sheet, SheetBody } from './Sheet'
 import { Txt } from './Txt'
+import { openModalCount } from './UnderLock'
 import type { TextInputRef } from './Text'
 import { space } from '../theme'
 import { useFocusOnShow } from '../hooks/useFocusOnShow'
@@ -253,7 +254,8 @@ export function TransactionDetailSheet({
 
   // The receipt states the payment as the SDK has it now, not as the list read it, so a press reads it
   // again and draws only a payment that is still completed. A read that fails or does not answer draws
-  // nothing and says so.
+  // nothing and says so. Beside the list the button leaves the screen free, so by the time the read answers
+  // another sheet can be up, the note's editor included, and the receipt then gives way.
   function shareReceipt(payment: HistoryItem) {
     if (receipt.phase === 'checking') {
       return
@@ -265,12 +267,28 @@ export function TransactionDetailSheet({
         return
       }
       const made = fresh && fresh.id === payment.id ? receiptFor(fresh, t, prefs) : null
-      hold(payment.id, { receipt: made ? { phase: 'ready', receipt: made } : { phase: 'failed' } })
+      const late = made !== null && besideNow.current && openModalCount() > 0
+      hold(payment.id, { receipt: late ? { phase: 'idle' } : made ? { phase: 'ready', receipt: made } : { phase: 'failed' } })
     })
   }
 
   const beside = pane !== null && listed
-  const inSheet = shown != null && (!beside || editing !== null || receipt.phase === 'ready')
+  const besideNow = useRef(beside)
+  besideNow.current = beside
+
+  // The detail that stood beside the list moves into the sheet when the window no longer holds both. With
+  // another Modal up it cannot, since iOS refuses a second one and drops it with no error, so the choice
+  // ends there. Whether one is up is asked only then, and of the last frame: this sheet counts too.
+  const drawn = useRef({ beside, up: false })
+  const wanted = shown != null && (!beside || editing !== null || receipt.phase === 'ready')
+  const refused = wanted && !beside && drawn.current.beside && !drawn.current.up && openModalCount() > 0
+  const inSheet = wanted && !refused
+  useLayoutEffect(() => {
+    drawn.current = { beside, up: inSheet }
+    if (refused) {
+      onClose()
+    }
+  })
   const { field, onShow } = useFocusOnShow(inSheet && editing !== null)
 
   // Beside the list a close ends what the sheet holds and keeps the payment. A save under way still

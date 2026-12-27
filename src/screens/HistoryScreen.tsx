@@ -412,6 +412,35 @@ export function HistoryScreen({ assetId }: { assetId?: string }): React.JSX.Elem
     }
   }, [splits, select])
 
+  // A window that holds both is often the shorter one, so a row touched near the bottom of the other can
+  // fall under its edge. The list goes to that row as it takes its new size, and at no other time. The
+  // offset is bounded here, since iOS scrolls past the end when asked to.
+  const listRef = useRef<FlatList<HistoryRow>>(null)
+  const frameRef = useRef<View>(null)
+  const contentRef = useRef<View>(null)
+  const chosenRef = useRef<View>(null)
+  const cameBeside = useRef(false)
+  useLayoutEffect(() => {
+    cameBeside.current = splits
+  }, [splits])
+
+  function bringChosenBack() {
+    if (!cameBeside.current) {
+      return
+    }
+    cameBeside.current = false
+    frameRef.current?.measureInWindow((_fx, top, _fw, tall) =>
+      contentRef.current?.measureInWindow((_cx, start, _cw, length) =>
+        chosenRef.current?.measureInWindow((_rx, y, _rw, height) => {
+          if (y < top || y + height > top + tall) {
+            const middle = y - start - (tall - height) / 2
+            listRef.current?.scrollToOffset({ offset: Math.max(0, Math.min(middle, length - tall)), animated: false })
+          }
+        }),
+      ),
+    )
+  }
+
   // The first sync, or the end of the wait for it, is what turns a skeleton into the list, and an empty
   // list into the line that says so. A blurred tab reads when it comes back.
   useSyncRefresh(() => {
@@ -626,6 +655,7 @@ export function HistoryScreen({ assetId }: { assetId?: string }): React.JSX.Elem
         {/* The fills stay, so a card's corners never leave with its row and the mark never blinks. */}
         <Reenter beat={feedback.beat} order={index}>
           <Touch
+            ref={chosen ? chosenRef : undefined}
             onPress={() => {
               select(item)
               setTouches(n => n + 1)
@@ -681,9 +711,14 @@ export function HistoryScreen({ assetId }: { assetId?: string }): React.JSX.Elem
         {/* The same views in every window, so one that changes size keeps the list, its place and the
             sheet. */}
         <View style={[styles.list, split && styles.panes]}>
-          <View style={split ? { width: split.list.width } : styles.list}>
+          <View
+            ref={frameRef}
+            onLayout={bringChosenBack}
+            style={split ? { width: split.list.width } : styles.list}>
             <HeldWidth.Provider value={split ? paneWindow(split.list) : Infinity}>
               <FlatList
+                ref={listRef}
+                innerViewRef={contentRef as React.RefObject<View>}
                 {...feedback.touch}
                 {...feedback.scroll}
                 data={rows}

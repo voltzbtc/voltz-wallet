@@ -1,6 +1,6 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
-import { FlatList, Modal, ScrollView, StyleSheet, Text, TextInput } from 'react-native'
+import { Dimensions, FlatList, Modal, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import RNFS from 'react-native-fs'
 import Clipboard from '@react-native-clipboard/clipboard'
 import i18n from '../src/i18n'
@@ -13,6 +13,7 @@ import { TransactionDetail } from '../src/components/TransactionDetail'
 import { DirectionBadge } from '../src/components/DirectionBadge'
 import { EmptyState } from '../src/components/EmptyState'
 import { Field } from '../src/components/Field'
+import { HistoryExportSheet } from '../src/components/HistoryExportSheet'
 import { GradientButton } from '../src/components/GradientButton'
 import { PendingDepositRows } from '../src/components/PendingDepositRows'
 import { Regroup } from '../src/components/Regroup'
@@ -54,6 +55,8 @@ jest.mock('../src/wallet/spark', () => ({
   sparkListHistory: jest.fn(),
   sparkListUnclaimedDeposits: jest.fn(),
   sparkNotesWalletId: jest.fn(),
+  // The export sheet is here as another Modal and nothing more, so its read never answers.
+  sparkReadHistoryForExport: jest.fn(() => new Promise(() => undefined)),
   sparkRefreshWallet: jest.fn(async () => undefined),
   sparkSubscribeToPayments: jest.fn(),
   sparkSyncState: jest.fn(),
@@ -650,6 +653,205 @@ describe('the sheet over both panes', () => {
       await act(() => settle.refused(new Error('ENOSPC')))
       expect(noteRow(tree)!.props.label).toBe('Your note, Rent')
       expect(up(tree)).toBe(false)
+    })
+  })
+})
+
+describe('a window that changes form', () => {
+  const wide = () => act(() => setWindow(1280, 800))
+  const narrow = () => act(() => setWindow(600, 960))
+  const inSheet = (id: string) => ({ marked: [], pane: null, sheet: id })
+  const kept = (tree: Tree) => [tree.root.findByType(FlatList).instance, detailSheet(tree).findByType(Modal).instance]
+
+  test('keeps the choice both ways, in the same list and the same sheet', async () => {
+    const tree = await render()
+    const before = kept(tree)
+    expect(before.every(Boolean)).toBe(true)
+    await touch(tree, 'a')
+    await narrow()
+    expect(choice(tree)).toEqual(inSheet('a'))
+    expect(up(tree)).toBe(true)
+    await wide()
+    expect(choice(tree)).toEqual(beside('a'))
+    expect(up(tree)).toBe(false)
+    expect(kept(tree).map((one, n) => one === before[n])).toEqual([true, true])
+  })
+
+  test('with nothing chosen opens nothing', async () => {
+    const tree = await render()
+    await narrow()
+    expect(choice(tree)).toEqual(NOTHING)
+    expect(up(tree)).toBe(false)
+    await wide()
+    expect(choice(tree)).toEqual(NOTHING)
+  })
+
+  test('keeps a note half written, its sheet up the whole way', async () => {
+    const tree = await render()
+    await touch(tree, 'a')
+    await act(() => noteRow(tree)!.props.onPress())
+    await act(() => tree.root.findByType(Field).props.onChangeText('Rent for'))
+    const field = tree.root.findByType(TextInput).instance
+    for (const cross of [narrow, wide, narrow, wide]) {
+      await cross()
+      expect(up(tree)).toBe(true)
+      expect(tree.root.findByType(Field).props.value).toBe('Rent for')
+      // A field mounted again would drop the keyboard and the caret.
+      expect(tree.root.findByType(TextInput).instance === field).toBe(true)
+    }
+    expect(choice(tree)).toEqual(beside('a'))
+  })
+
+  test('keeps an open receipt', async () => {
+    jest.mocked(sparkGetPayment).mockResolvedValue(A)
+    const tree = await render()
+    await touch(tree, 'a')
+    await press(tree, 'Share receipt')
+    for (const cross of [narrow, wide]) {
+      await cross()
+      expect(up(tree)).toBe(true)
+      expect(detailSheet(tree).findAllByType(ReceiptShare)).toHaveLength(1)
+    }
+    expect(choice(tree)).toEqual(beside('a'))
+    expect(sparkGetPayment).toHaveBeenCalledTimes(1)
+  })
+
+  test('several times in a row ends where the last one leaves it', async () => {
+    const tree = await render()
+    await touch(tree, 'b')
+    await act(() => [600, 1280, 700, 1200, 600].forEach(width => Dimensions.set({ window: { ...Dimensions.get('window'), width } })))
+    expect(choice(tree)).toEqual(inSheet('b'))
+    expect(up(tree)).toBe(true)
+  })
+
+  // iOS refuses a second Modal and drops it with no error, and the detail would then be nowhere while the
+  // screen says it is open. Read at every commit, since one frame of it is one Modal asked for.
+  describe('with another sheet up', () => {
+    const screen = (over: boolean, onRender: () => void = () => undefined) => (
+      <React.Profiler id="history" onRender={onRender}>
+        <View>
+          <HistoryScreen />
+          <HistoryExportSheet visible={over} onClose={() => undefined} />
+        </View>
+      </React.Profiler>
+    )
+    const ups: boolean[] = []
+    beforeEach(() => {
+      ups.length = 0
+    })
+
+    test('ends the choice and never asks for the sheet of the detail', async () => {
+      const tree = await render(screen(true))
+      await touch(tree, 'a')
+      await act(() => tree.update(screen(true, () => ups.push(up(tree)))))
+      await narrow()
+      expect(choice(tree)).toEqual(NOTHING)
+      await act(() => tree.update(screen(false, () => ups.push(up(tree)))))
+      await wide()
+      expect(choice(tree)).toEqual(NOTHING)
+      expect(ups.length).toBeGreaterThan(2)
+      expect(ups).not.toContain(true)
+    })
+
+    test("the same with a deposit's sheet, which stays", async () => {
+      jest.mocked(sparkListUnclaimedDeposits).mockResolvedValue([deposit])
+      const tree = await render(screen(false))
+      await touch(tree, 'a')
+      await act(() => tree.root.findByType(PendingDepositRows).props.onOpen(deposit))
+      await narrow()
+      expect(choice(tree)).toEqual(NOTHING)
+      expect(up(tree)).toBe(false)
+      expect(tree.root.findByType(DepositDetailSheet).findByType(Modal).props.visible).toBe(true)
+    })
+
+    test('one closed before the change is not in the way', async () => {
+      const tree = await render(screen(true))
+      await touch(tree, 'a')
+      await act(() => tree.update(screen(false)))
+      await narrow()
+      expect(choice(tree)).toEqual(inSheet('a'))
+      expect(up(tree)).toBe(true)
+    })
+
+    test('a linked payment that would open in the sheet does not', async () => {
+      let answer!: (item: HistoryItem) => void
+      jest.mocked(sparkGetLinkedPayment).mockReturnValue(new Promise(resolve => (answer = resolve)))
+      list(A, pay('b', 2_100, { direction: 'received', refundOf: { send: { paymentId: 'x', walletId: 'primary' }, chain: 'ethereum' } }), C)
+      const tree = await render(screen(false))
+      await touch(tree, 'b')
+      await act(() => pane(tree)!.findAllByType(Touch).find(n => textsOf(n).includes(i18n.t('history.detail.view')))!.props.onPress())
+      await act(() => tree.update(screen(true, () => ups.push(up(tree)))))
+      await act(() => answer(pay('older', 77)))
+      expect(ups).not.toContain(true)
+      expect(choice(tree)).toEqual(NOTHING)
+    })
+
+    test.each<[string, (tree: Tree) => Promise<unknown>]>([
+      ['another sheet', tree => act(() => tree.update(screen(true)))],
+      ["the note's editor", tree => act(() => noteRow(tree)!.props.onPress())],
+    ])('a receipt that answers under %s is dropped, and the button asks again', async (_name, open) => {
+      let answer!: (item: HistoryItem) => void
+      jest.mocked(sparkGetPayment).mockReturnValue(new Promise(resolve => (answer = resolve)))
+      const tree = await render(screen(false))
+      await touch(tree, 'a')
+      await press(tree, 'Share receipt')
+      await open(tree)
+      await act(() => answer(A))
+      expect(tree.root.findAllByType(ReceiptShare)).toHaveLength(0)
+      expect(choice(tree)).toEqual(beside('a'))
+      const button = pane(tree)!.findByType(GradientButton)
+      expect([button.props.label, button.props.loading]).toEqual(['Share receipt', false])
+      expect(textsOf(pane(tree)!)).not.toContain(i18n.t('receipt.failed'))
+    })
+  })
+
+  describe('brings the chosen row back in view', () => {
+    const measured = (y: number, height: number) => ({ measureInWindow: (cb: (x: number, y: number, w: number, h: number) => void) => cb(0, y, 0, height) })
+    const frameOf = (tree: Tree) =>
+      tree.root.findAllByType(View).filter(n => typeof n.props.onLayout === 'function' && n.findAllByType(FlatList).length === 1).at(-1)!
+
+    // A list 600 tall under a header of 100, over 3000 of content of which `scrolled` is above it.
+    async function laidOut(rowAt: number, scrolled: number, before: (tree: Tree) => Promise<unknown> = async tree => { await touch(tree, 'a'); await wide() }) {
+      setWindow(600, 960)
+      const tree = await render()
+      const to = jest.spyOn(tree.root.findByType(FlatList).instance as FlatList, 'scrollToOffset').mockImplementation(() => undefined)
+      await before(tree)
+      const layOut = () => {
+        Object.assign(frameOf(tree).instance, measured(100, 600))
+        tree.root.findByType(FlatList).props.innerViewRef.current = measured(100 - scrolled, 3_000)
+        const row = rowOf(tree, 'a').props.ref
+        if (row) {
+          row.current = measured(rowAt, 80)
+        }
+        return act(() => frameOf(tree).props.onLayout())
+      }
+      await layOut()
+      return { to, layOut }
+    }
+
+    test.each([
+      ['below the edge', 750, 1_000, 1_390],
+      ['cut by the edge', 650, 1_000, 1_290],
+      ['above the top', 40, 1_000, 680],
+      ['past where the content ends', 690, 2_390, 2_400],
+      ['before where it starts', 60, 60, 0],
+    ])('from %s', async (_name, rowAt, scrolled, offset) => {
+      const { to, layOut } = await laidOut(rowAt, scrolled)
+      expect(to.mock.calls).toEqual([[{ offset, animated: false }]])
+      // Once, or a list the person has moved since would be pulled back at its next change of size.
+      await layOut()
+      expect(to).toHaveBeenCalledTimes(1)
+    })
+
+    test('and leaves alone one in view, one touched in a window that already held both, and an empty choice', async () => {
+      expect((await laidOut(300, 1_000)).to).not.toHaveBeenCalled()
+      expect((await laidOut(750, 1_000, wide)).to).not.toHaveBeenCalled()
+      const { to } = await laidOut(750, 1_000, async tree => {
+        await wide()
+        await act(() => frameOf(tree).props.onLayout())
+        await touch(tree, 'a')
+      })
+      expect(to).not.toHaveBeenCalled()
     })
   })
 })
