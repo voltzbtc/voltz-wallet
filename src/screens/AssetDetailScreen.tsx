@@ -310,8 +310,29 @@ export function AssetDetailScreen(): React.JSX.Element {
     }
   }, [isBitcoin, period, spot])
 
+  // Beside what the screen draws and never inside it, so the skeleton of a new connection's first sync
+  // takes neither the open detail nor the note being typed in it.
+  const withDetail = (screen: React.JSX.Element) => (
+    <>
+      {screen}
+      <TransactionDetailSheet
+        item={selected}
+        names={names}
+        onClose={() => select(null)}
+        onFollow={follow}
+        onNoteSaved={(id, note) =>
+          setState(prev =>
+            prev.status === 'ready' && prev.movements
+              ? { ...prev, movements: withSavedNote(prev.movements, id, note) }
+              : prev,
+          )
+        }
+      />
+    </>
+  )
+
   if (state.status === 'loading') {
-    return (
+    return withDetail(
       <Screen scroll layout="padded">
         <View style={styles.hero}>
           <Skeleton width={HERO_ICON} height={HERO_ICON} borderRadius={radius.full} />
@@ -352,7 +373,7 @@ export function AssetDetailScreen(): React.JSX.Element {
             ))}
           </View>
         </View>
-      </Screen>
+      </Screen>,
     )
   }
 
@@ -398,7 +419,7 @@ export function AssetDetailScreen(): React.JSX.Element {
     </Touch>
   )
 
-  return (
+  return withDetail(
     <Screen scroll contentStyle={styles.content}>
       <View style={styles.hero}>
         <AssetIcon assetId={row.assetId} ticker={row.ticker} size={HERO_ICON} />
@@ -548,21 +569,7 @@ export function AssetDetailScreen(): React.JSX.Element {
           ) : null}
         </GlassCard>
       </View>
-
-      <TransactionDetailSheet
-        item={selected}
-        names={names}
-        onClose={() => select(null)}
-        onFollow={follow}
-        onNoteSaved={(id, note) =>
-          setState(prev =>
-            prev.status === 'ready' && prev.movements
-              ? { ...prev, movements: withSavedNote(prev.movements, id, note) }
-              : prev,
-          )
-        }
-      />
-    </Screen>
+    </Screen>,
   )
 }
 
