@@ -81,10 +81,9 @@ export function Text({
   ...props
 }: TextProps): React.JSX.Element {
   const fontScale = useFontScale()
-  const round = useFitRound()
   return wholeWords ? (
     <WholeWordsText
-      key={`${fontScale}/${round}`}
+      key={fontScale}
       fontScale={fontScale}
       leastScale={leastScale}
       unspacedWraps={unspacedWraps}
@@ -202,14 +201,23 @@ function WholeWordsText({
   // measured for. Words that still hold that word keep it, since it is as wide as before. Without it,
   // or at another size, the label starts over from the full size. Set during render, so React draws
   // again before the commit and no frame shows the new words at the old size.
-  const [fit, setFit] = useState<{ word: string | null; size: number; own: number; drawn: number }>({
-    word: null,
-    size,
-    own,
-    drawn: own,
-  })
-  if ((fit.word !== null && !text?.includes(fit.word)) || fit.size !== size || fit.own !== own) {
-    setFit({ word: null, size, own, drawn: own })
+  //
+  // A fit round starts over a label that came down, on a new mount, so that a layout still on its way for the
+  // old width never counts for the new one. Every other label stays as it is, since a text mounted again
+  // takes a screen reader's focus with it.
+  const round = useFitRound()
+  const [fit, setFit] = useState<{
+    word: string | null
+    size: number
+    own: number
+    drawn: number
+    // The round it came down in.
+    round: number
+    mount: number
+  }>({ word: null, size, own, drawn: own, round, mount: 0 })
+  const resized = fit.word !== null && fit.round !== round
+  if (resized || (fit.word !== null && !text?.includes(fit.word)) || fit.size !== size || fit.own !== own) {
+    setFit({ word: null, size, own, drawn: own, round, mount: resized ? fit.mount + 1 : fit.mount })
   }
   const drawn = Math.min(fit.drawn, fitAt ?? fit.drawn)
   function measured(event: NativeSyntheticEvent<TextLayoutEventData>) {
@@ -230,7 +238,7 @@ function WholeWordsText({
     const least = drawn > 1 ? 1 : leastScale
     if (broken !== null && drawn > least) {
       const next = Math.max(least, drawn * broken.share * SHRINK_MARGIN)
-      setFit({ word: broken.word, size, own, drawn: next })
+      setFit({ word: broken.word, size, own, drawn: next, round, mount: fit.mount })
       onFit?.(next)
     }
   }
@@ -246,7 +254,7 @@ function WholeWordsText({
     <NativeText
       // Another label can lower fitAt while the layout of this one is still on its way. Mounted afresh
       // at each, a layout never reaches a handler that takes it for one of a different size.
-      key={fitAt}
+      key={`${fit.mount}/${fitAt}`}
       // iOS breaks Korean between any two syllables unless told to keep its words.
       lineBreakStrategyIOS="hangul-word"
       {...props}

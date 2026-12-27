@@ -1,4 +1,4 @@
-import React, { useRef } from 'react'
+import React, { useMemo, useRef } from 'react'
 import { Animated, Pressable, StyleSheet, View } from 'react-native'
 import { Text } from './Text'
 import { font, radius, space, textScale } from '../theme'
@@ -8,6 +8,8 @@ import { makeStyles } from '../hooks/useTheme'
 
 // The round key of the app's keypads, the PIN's and an amount's, with its press and its size.
 export const PAD_KEY = 72
+// How small a key is drawn under the finger.
+const HELD_SCALE = 0.9
 // Three keys and the two gaps between them.
 export const PAD_WIDTH = PAD_KEY * 3 + space.md * 2
 
@@ -46,7 +48,12 @@ export function PadKey({
   // With reduced motion the key does not shrink under the finger; its pressed surface stays.
   const reduced = useReduceMotion()
   const styles = useStyles()
-  const scale = useRef(new Animated.Value(1)).current
+  const held = useRef(new Animated.Value(0)).current
+  // Kept between renders, since a digit typed draws every key again with its spring still running.
+  const scale = useMemo(
+    () => held.interpolate({ inputRange: [0, 1], outputRange: [1, reduced ? 1 : HELD_SCALE] }),
+    [held, reduced],
+  )
   const face =
     icon ??
     (label !== '' && (
@@ -59,23 +66,15 @@ export function PadKey({
       onPress={onPress}
       onPressIn={() => {
         if (!reduced) {
-          Animated.spring(scale, {
-            toValue: 0.9,
-            speed: 50,
-            bounciness: 0,
-            useNativeDriver: true,
-          }).start()
+          Animated.spring(held, { toValue: 1, speed: 50, bounciness: 0, useNativeDriver: true }).start()
         }
       }}
       onPressOut={() => {
-        if (!reduced) {
-          Animated.spring(scale, {
-            toValue: 1,
-            speed: 20,
-            bounciness: 8,
-            useNativeDriver: true,
-          }).start()
+        if (reduced) {
+          held.setValue(0)
+          return
         }
+        Animated.spring(held, { toValue: 0, speed: 20, bounciness: 8, useNativeDriver: true }).start()
       }}
       disabled={inert}
       accessibilityRole="button"
@@ -88,7 +87,7 @@ export function PadKey({
       style={[styles.keyHit, fillsRow && styles.rowHit]}>
       {({ pressed }) => (
         <Animated.View
-          style={[styles.keyWrap, fillsRow && styles.rowFill, !reduced && { transform: [{ scale }] }]}>
+          style={[styles.keyWrap, fillsRow && styles.rowFill, { transform: [{ scale }] }]}>
           <View
             style={[
               styles.key,

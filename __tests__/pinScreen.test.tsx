@@ -10,6 +10,7 @@ import { isBiometricUnlockEnabled, lockBiometricsAllowed, unlockWithBiometrics }
 import { clearPinFailures, enterPin, pinWaitLeft, verifyPin } from '../src/wallet/pin'
 import { layout, palettes, space, textScale } from '../src/theme'
 import { restoreWindow, setWindow } from './support/window'
+import { atRest, drawn } from './support/atRest'
 
 // The suite reads the dark palette, which every install opens in.
 const colors = palettes.dark
@@ -210,13 +211,14 @@ describe('with reduced motion', () => {
     const sequence = jest.spyOn(Animated, 'sequence')
     const spring = jest.spyOn(Animated, 'spring')
     const tree = await lockWith(true)
-    expect(flat(dotsRow(tree).props.style).transform).toBeUndefined()
+    expect(atRest(flat(dotsRow(tree).props.style).transform)).toBe(true)
     ReactTestRenderer.act(() => key(tree, '5').props.onPressIn())
     ReactTestRenderer.act(() => key(tree, '5').props.onPressOut())
     expect(spring).not.toHaveBeenCalled()
 
     await typeWrongPin(tree)
     expect(sequence).not.toHaveBeenCalled()
+    expect(atRest(flat(dotsRow(tree).props.style).transform)).toBe(true)
     expect(filledColours(tree)).toHaveLength(0)
     const shown = tree.root.findAllByType(Text).map(n => n.props.children)
     expect(shown).toContain(i18n.t('pin.wrong'))
@@ -226,12 +228,44 @@ describe('with reduced motion', () => {
     expect(tree.root.findAllByType(Text).map(n => n.props.children)).toContain(i18n.t('pin.wrong'))
   })
 
-  it('draws the keys with no scale to animate', async () => {
-    const tree = await lockWith(true)
-    const scaled = tree.root
+  // What stands out of place, over every view on screen.
+  const moved = (tree: ReactTestRenderer.ReactTestRenderer) =>
+    tree.root
       .findAll(n => typeof n.type === 'string')
-      .filter(n => flat(n.props.style).transform !== undefined)
-    expect(scaled).toHaveLength(0)
+      .map(n => flat(n.props.style).transform)
+      .filter(transform => transform !== undefined && !atRest(transform))
+
+  it('draws the keys at their full size, also under the finger', async () => {
+    const tree = await lockWith(true)
+    expect(moved(tree)).toEqual([])
+    ReactTestRenderer.act(() => key(tree, '5').props.onPressIn())
+    expect(moved(tree)).toEqual([])
+  })
+
+  it('draws a key held down when the setting answers at its full size, and leaves it there', async () => {
+    let say!: (reduced: boolean) => void
+    jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockReturnValue(new Promise(resolve => (say = resolve)))
+    // Under the finger the key is where its press ends, with no frames in between.
+    jest.spyOn(Animated, 'spring').mockImplementation((value, config) => {
+      const start = () => (value as Animated.Value).setValue(config.toValue as number)
+      return { start, stop: () => undefined, reset: () => undefined } as unknown as Animated.CompositeAnimation
+    })
+    const listeners = jest.spyOn(AccessibilityInfo, 'addEventListener')
+    const tree = await render(lock())
+    await ReactTestRenderer.act(async () => key(tree, '5').props.onPressIn())
+    await ReactTestRenderer.act(async () => tree.update(lock()))
+    expect((moved(tree) as { scale: unknown }[][]).map(([step]) => drawn(step!.scale))).toEqual([0.9])
+
+    await ReactTestRenderer.act(async () => say(true))
+    expect(moved(tree)).toEqual([])
+    await ReactTestRenderer.act(async () => key(tree, '5').props.onPressOut())
+    // Turned off again, nothing of the press is left behind.
+    const heard = (listeners.mock.calls as unknown as [string, (reduced: boolean) => void][])
+      .filter(([name]) => name === 'reduceMotionChanged')
+      .map(([, fn]) => fn)
+    expect(heard.length).toBeGreaterThan(0)
+    await ReactTestRenderer.act(async () => heard.forEach(fn => fn(false)))
+    expect(moved(tree)).toEqual([])
   })
 })
 

@@ -83,17 +83,17 @@ export function IncomingBanner({ visible, amountSat, asset, rail, dollars }: Pro
     return null
   }
 
-  const translateY = enter.interpolate({ inputRange: [0, 1], outputRange: [-space.xl, 0] })
-  // Fixed rather than read from the pulse, which a loop stopped midway leaves part faded.
-  const dotOpacity = reduced ? 1 : pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 0.3] })
+  // The ranges close with reduced motion rather than the values leaving the style (useReduceMotion.ts). A
+  // loop stopped midway would otherwise leave the dot part faded.
+  const translateY = enter.interpolate({ inputRange: [0, 1], outputRange: [reduced ? 0 : -space.xl, 0] })
+  const dotOpacity = pulse.interpolate({ inputRange: [0, 1], outputRange: [1, reduced ? 1 : 0.3] })
 
   return (
     <Animated.View
       pointerEvents="none"
       style={[
         styles.wrap,
-        { top: insets.top + space.sm, opacity: enter },
-        !reduced && { transform: [{ translateY }] },
+        { top: insets.top + space.sm, opacity: enter, transform: [{ translateY }] },
         sides,
       ]}>
       <View style={styles.pill}>

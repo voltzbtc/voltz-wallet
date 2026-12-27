@@ -6,6 +6,7 @@ import { VerifyBackupScreen } from '../src/screens/VerifyBackupScreen'
 import { BackSlot } from '../src/components/BackHeader'
 import * as backup from '../src/wallet/backup'
 import { askedPosition, missQuiz, offered, pickWord } from './support/backupQuiz'
+import { atRest } from './support/atRest'
 
 const PHRASE =
   'abandon ability able about above absent absorb abstract absurd abuse access accident'
@@ -167,7 +168,7 @@ describe('a wrong pick', () => {
   test('with reduced motion it does not shake, and the error line still says so', async () => {
     const { sequence, options, tree } = await missWith(true)
     expect(sequence).not.toHaveBeenCalled()
-    expect(options.transform).toBeUndefined()
+    expect(atRest(options.transform)).toBe(true)
     expect(
       texts(tree).some(text => typeof text === 'string' && text.startsWith("That wasn't word")),
     ).toBe(true)

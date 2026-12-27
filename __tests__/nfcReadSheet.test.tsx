@@ -5,6 +5,7 @@ import i18n from '../src/i18n'
 import { NfcReadSheet } from '../src/components/NfcReadSheet'
 import { Sheet } from '../src/components/Sheet'
 import type { NfcSheetPhase } from '../src/hooks/useNfcRead'
+import { atRest } from './support/atRest'
 
 let tree: ReactTestRenderer.ReactTestRenderer | null = null
 
@@ -34,12 +35,14 @@ const ringStyles = (root: ReactTestRenderer.ReactTestRenderer) =>
     .filter(node => typeof node.type === 'string')
     .map(node => StyleSheet.flatten(node.props.style))
 
-test('while waiting the rings pulse out from the icon', async () => {
+test('while waiting the rings pulse out from the icon and fade on the way', async () => {
+  const ranges = jest.spyOn(Animated.Value.prototype, 'interpolate')
   const root = await render('waiting')
 
   expect(timing).toHaveBeenCalled()
   expect(ringStyles(root).length).toBeGreaterThan(0)
-  expect(ringStyles(root).every(style => style.transform !== undefined)).toBe(true)
+  expect(ringStyles(root).some(style => atRest(style.transform))).toBe(false)
+  expect(ranges.mock.calls.map(([config]) => config.outputRange)).toContainEqual([1, 0])
 })
 
 test('under reduced motion the rings stand still', async () => {
@@ -48,7 +51,7 @@ test('under reduced motion the rings stand still', async () => {
   const root = await render('waiting')
 
   expect(ringStyles(root).length).toBeGreaterThan(0)
-  expect(ringStyles(root).every(style => style.transform === undefined)).toBe(true)
+  expect(ringStyles(root).every(style => atRest(style.transform) && style.opacity === 1)).toBe(true)
 })
 
 test('a ring takes the same time on every turn, or the head start would close up', async () => {
@@ -101,5 +104,5 @@ test('a tag with no address ends the wait, so the rings stop', async () => {
   const root = await render('noAddress')
 
   expect(timing).not.toHaveBeenCalled()
-  expect(ringStyles(root).every(style => style.transform === undefined)).toBe(true)
+  expect(ringStyles(root).every(style => atRest(style.transform) && style.opacity === 1)).toBe(true)
 })

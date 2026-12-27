@@ -354,8 +354,12 @@ describe('the word grid', () => {
     try {
       setWindow(1280, 800)
       expect(new Set(wordCells(render()).map(c => c.width))).toEqual(new Set(['33.33%']))
-      setWindow(1280, 800, 1.6)
+      // The least of what the step's column no longer holds and the wider column of a list still would.
+      setWindow(1280, 800, 1.5)
       expect(new Set(wordCells(render()).map(c => c.width))).toEqual(new Set(['50%']))
+      // No column holds a window this narrow, so the step is as wide as the window.
+      setWindow(590, 1000, 1.5)
+      expect(new Set(wordCells(render()).map(c => c.width))).toEqual(new Set(['33.33%']))
     } finally {
       restoreWindow()
     }

@@ -81,9 +81,9 @@ function own(...spellings: unknown[]): number {
 }
 
 // The width a block of this measure has, gutters included, for what is worked out from a width, such as
-// how many swatches fit a row.
+// how many swatches fit a row. Where no cap acts the block is as wide as the window, a step's too.
 export function boxWidth(page: WindowLayout, measure: Measure): number {
-  return Math.min(page.usable, BOX[measure])
+  return page.capped ? Math.min(page.usable, BOX[measure]) : page.usable
 }
 
 // Added to the side padding the style already asks for, since the two keys written here would otherwise

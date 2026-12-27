@@ -125,7 +125,7 @@ export function BackupScreen({
         </Notice>
 
         {capture.phase !== 'captured' && (
-          <SeedWordGrid words={ready && drawn ? words : null} length={length} style={styles.grid} />
+          <SeedWordGrid words={ready && drawn ? words : null} length={length} measure="step" style={styles.grid} />
         )}
         <CaptureNotice capture={capture} style={styles.captureNotice} />
 

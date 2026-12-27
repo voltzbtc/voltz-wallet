@@ -120,6 +120,8 @@ describe('the width a block is worked out from', () => {
   it('is the measure in a wide window and the usable width in any other', () => {
     expect(boxWidth(page(375), 'column')).toBe(375)
     expect(boxWidth(page(1024), 'column')).toBe(layout.column)
+    // No cap acts in a phone's window, however near the column, so a step is the window too.
+    expect(boxWidth(page(599), 'step')).toBe(599)
     expect(boxWidth(page(1024), 'step')).toBe(layout.step + 2 * space.xl)
     expect(boxWidth(page(466, { left: 0, right: 84 }), 'step')).toBe(382)
     expect(boxWidth(page(1024, { left: 20, right: 0 }), 'usable')).toBe(1004)
@@ -175,6 +177,9 @@ describe('the source', () => {
     // Handed over whole, to the hook's own arithmetic by the recovery screen, which stands outside the
     // provider the hook needs, and to one that takes the height and the text size.
     expect(saying(/\(useWindowDimensions\(\)/)).toEqual(['AmountSheet.tsx', 'ErrorBoundary.tsx'])
+    // Yoga works a percentage basis out once and keeps the points, so a view that outlives a fold is laid
+    // out by the window it left. A width is worked out at every layout.
+    expect(saying(/flexBasis:[^\n]*%/)).toEqual([])
     expect(saying(/\bDimensions\.get\b|\buseSafeAreaFrame\b/)).toEqual([])
   })
 })

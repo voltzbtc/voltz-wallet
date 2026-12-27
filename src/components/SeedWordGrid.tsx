@@ -12,12 +12,14 @@ import { Txt } from './Txt'
 import { Skeleton } from './Skeleton'
 import { font, radius, space } from '../theme'
 import { makeStyles } from '../hooks/useTheme'
-import { boxWidth, useWindowLayout } from '../hooks/useWindowLayout'
+import { boxWidth, useWindowLayout, type Measure } from '../hooks/useWindowLayout'
 
 type Props = {
   // Null while the parent draws the phrase, which shows `length` placeholders instead.
   words: readonly string[] | null
   length?: number
+  // The measure of the screen the grid is on.
+  measure?: Measure
   style?: StyleProp<ViewStyle>
 }
 
@@ -86,13 +88,13 @@ export const WORD_CELL = 2 * space.md + font.leading.base
 // The recovery phrase as numbered cells, drawn the same on the backup and the recovery phrase
 // screens, since a person checks one sheet of paper against both. iOS cannot block a recording, so
 // every caller withholds the words through useScreenCapture; a test reads the source to hold that.
-export function SeedWordGrid({ words, length = 12, style }: Props): React.JSX.Element {
+export function SeedWordGrid({ words, length = 12, measure = 'column', style }: Props): React.JSX.Element {
   const styles = useStyles()
   const { i18n } = useTranslation()
   // Read on every render, so a text size changed in the system settings, or a window that changes size,
   // regroups the grid without leaving the screen.
   const { fontScale } = useWindowDimensions()
-  const width = boxWidth(useWindowLayout(), 'column')
+  const width = boxWidth(useWindowLayout(), measure)
   // The padded screen's content width, widened by the grid's outset, until the grid has a layout of
   // its own, which then decides, so a caller that insets the grid further still gets columns its
   // words fit.

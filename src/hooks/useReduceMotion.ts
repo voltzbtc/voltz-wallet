@@ -12,6 +12,15 @@ import { AccessibilityInfo } from 'react-native'
 // It follows the setting rather than reading it once at launch, because the setting is toggled in
 // Settings while the app is in the background and returning to a still-spinning screen is precisely
 // the case it exists for.
+//
+// The first answer arrives after the first render, so a component starts with full motion and may turn to
+// reduced with its animation running. An animated style therefore keeps its keys and closes its values. In
+// React Native's Animated that is an output range that starts where it ends, or a setValue, and never a
+// plain number in the value's place: on Android, React Native 0.86 holds the last value the native driver
+// wrote to a view's transform and opacity over any later commit (tagToSynchronousMountProps in
+// SurfaceMountingManager.kt), so the view stays where the animation had it, and with the key gone a debug
+// build stops on an assertion there. A Reanimated style writes its own values, so `reduced ? 1 : scale`
+// holds in one.
 export function useReduceMotion(): boolean {
   const [reduced, setReduced] = useState(false)
 

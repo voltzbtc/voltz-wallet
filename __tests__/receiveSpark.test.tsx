@@ -35,6 +35,7 @@ import { StableReceivePanel } from '../src/components/StableReceivePanel'
 import { formatSats } from '../src/wallet/amount'
 import { BITCOIN_ASSET_ID } from '../src/wallet/assets'
 import { markedInOpenPicker } from './support/pickerMark'
+import { atRest } from './support/atRest'
 
 // The stock mock's region answer, made settable so a test can place the device outside the US.
 const STOCK_DEVICE_CURRENCIES = ['USD', 'EUR']
@@ -1830,13 +1831,14 @@ describe('the enlarged code', () => {
       await flush()
       const card = zoomCard(tree)
       if (reduced) {
-        expect(card.transform).toBeUndefined()
+        expect(atRest(card.transform)).toBe(true)
       } else {
         expect((card.transform as object[]).map(step => Object.keys(step)[0])).toEqual([
           'translateX',
           'translateY',
           'scale',
         ])
+        expect(atRest(card.transform)).toBe(false)
       }
       // The fade stays either way: the backdrop that holds the card follows the same value.
       const backdrop = tree.root.find(
