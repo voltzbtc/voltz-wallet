@@ -21,7 +21,7 @@ export function AppearanceScreen(): React.JSX.Element {
   const current = useAppearancePref()
   const { accent } = useAccent()
   return (
-    <Screen layout="padded" contentStyle={styles.list}>
+    <Screen scroll layout="padded" contentStyle={styles.list}>
       {APPEARANCES.map((pref, index) => (
         <MenuRow
           key={pref}

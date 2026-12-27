@@ -13,7 +13,7 @@ export function LegalScreen(): React.JSX.Element {
   const language = i18n.resolvedLanguage ?? i18n.language
 
   return (
-    <Screen layout="padded" contentStyle={styles.container}>
+    <Screen scroll layout="padded" contentStyle={styles.container}>
       <MenuRow
         bleed
         icon="document"
