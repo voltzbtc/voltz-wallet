@@ -31,6 +31,9 @@ jobs:
   bundle:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      ios: ${{ steps.jobs.outputs.ios }}
+      android: ${{ steps.jobs.outputs.android }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -43,6 +46,13 @@ jobs:
       - run: npm ci --ignore-scripts
       - name: every string the walk looks for exists
         run: node layout-walk/tools/plan.mjs
+      - name: the jobs this run needs
+        id: jobs
+        run: node layout-walk/tools/plan.mjs --jobs >> "$GITHUB_OUTPUT"
+      # Before any device is taken: the stand-in answers every screen and the words looked for are the ones
+      # it draws.
+      - name: every screen draws its words over the stand-in wallet
+        run: npx jest --config layout-walk/check/jest.config.js --ci --forceExit
       - name: bundle the walk for both systems
         run: |
           set -euo pipefail
@@ -68,12 +78,15 @@ jobs:
 
   ios:
     needs: bundle
+    if: ${{ needs.bundle.outputs.ios != '[]' }}
     runs-on: xcode-27
-    timeout-minutes: 110
+    timeout-minutes: 130
+    # Two machines at most, since every pull request waits for the same few.
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
-        job: [duo, ipads, iphones]
+        job: ${{ fromJSON(needs.bundle.outputs.ios) }}
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
     steps:
@@ -93,6 +106,24 @@ jobs:
           cd "$RUNNER_TEMP/app"
           find . -name '*.zip' -exec ditto -x -k {} . \;
           test -d VoltzWallet.app
+      # The hinge moves only on a runtime whose test daemon takes it, which starts at iOS 27.3, and the image
+      # stops at 27.2. Without it the closed posture is still photographed and the others are listed as not.
+      - name: the iOS runtime that moves the hinge
+        if: ${{ matrix.job == 'duo' }}
+        continue-on-error: true
+        timeout-minutes: 30
+        run: |
+          set -uo pipefail
+          need=$(node -p "require('./layout-walk/configs.json').hingeNeeds")
+          here() { xcrun simctl list runtimes -j | jq -e --arg v "$need" 'any(.runtimes[]; .isAvailable and .platform == "iOS" and .version == $v)'; }
+          df -h /System/Volumes/Data | tail -1
+          if ! here; then
+            xcodebuild -downloadPlatform iOS -buildVersion "$need" -architectureVariant arm64 > "$RUNNER_TEMP/runtime.log" 2>&1
+            tr '\r' '\n' < "$RUNNER_TEMP/runtime.log" | tail -5
+          fi
+          xcrun simctl list runtimes
+          df -h /System/Volumes/Data | tail -1
+          here
       # The limit is on the step, below the job's, so what was photographed by then is still uploaded.
       - name: walk
         timeout-minutes: 95
@@ -111,6 +142,7 @@ jobs:
 
   android-app:
     needs: bundle
+    if: ${{ needs.bundle.outputs.android != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 80
     steps:
@@ -155,13 +187,13 @@ jobs:
           if-no-files-found: error
 
   android:
-    needs: android-app
+    needs: [bundle, android-app]
     runs-on: ubuntu-latest
     timeout-minutes: 110
     strategy:
       fail-fast: false
       matrix:
-        job: [phones, tablets, text]
+        job: ${{ fromJSON(needs.bundle.outputs.android) }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:

@@ -5,7 +5,7 @@
 import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { configsFor, metricsIn, screensFor } from '../tools/plan.mjs'
+import { configsFor, holds, metricsIn, nodesIn, screensFor, shortfall } from '../tools/plan.mjs'
 
 const [job, folder] = process.argv.slice(2)
 const out = resolve(folder)
@@ -18,24 +18,19 @@ const adb = (...args) => {
 const shell = (...args) => adb('shell', ...args)
 const sleep = ms => new Promise(done => setTimeout(done, ms))
 
-const NAMED = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&apos;': "'" }
-const plain = text =>
-  text.replace(/&(?:amp|lt|gt|quot|apos);/g, e => NAMED[e]).replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
+const DUMP = '/data/local/tmp/walk.xml'
+let unread = null
 
-/** The nodes on screen with words, or null when the tree could not be read. */
+/** The nodes on screen with words, or null when the tree could not be read, with the reason kept. */
 function tree() {
-  const xml = adb('exec-out', 'uiautomator', 'dump', '/dev/tty')
-  if (!xml.includes('<hierarchy')) {
-    return null
-  }
-  return [...xml.matchAll(/<node [^>]*>/g)].map(([node]) => {
-    const attr = name => plain(new RegExp(` ${name}="([^"]*)"`).exec(node)?.[1] ?? '')
-    const [x1, y1, x2, y2] = (/\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]/.exec(attr('bounds')) ?? []).slice(1).map(Number)
-    return { pkg: attr('package'), texts: [attr('text'), attr('content-desc')], box: [x1, y1, x2, y2] }
-  })
+  // Through a file: a command under `exec-out` has no terminal, so a dump to /dev/tty goes nowhere. The old
+  // file is removed first, or a dump that fails would be read as the screen before.
+  const said = shell(`rm -f ${DUMP}; uiautomator dump ${DUMP} 2>&1`)
+  const nodes = nodesIn(adb('exec-out', 'cat', DUMP))
+  unread = nodes ? null : said.trim().slice(0, 300) || 'uiautomator said nothing'
+  return nodes
 }
-const holds = text => node => node.texts.some(t => t.includes(text))
-const isExactly = text => node => node.texts.includes(text)
+const isExactly = text => node => node.texts.some(t => t.toLowerCase() === text.toLowerCase())
 
 async function waitFor(text, seconds) {
   const until = Date.now() + seconds * 1000
@@ -113,6 +108,9 @@ async function shoot(screen, dir, size) {
   }
   await sleep(700)
   const nodes = tree() ?? []
+  if (!nodes.length) {
+    problems.push(`the screen could not be read: ${unread}`)
+  }
   const failed = nodes.find(holds('WALK FAILED'))
   if (failed) {
     problems.push(failed.texts.join(' ').trim().slice(0, 300))
@@ -149,7 +147,7 @@ async function walk(config) {
     report.metrics = metricsIn(tree()?.flatMap(node => node.texts).find(t => t.includes('WALK-METRICS')))
   }
   if (!report.metrics) {
-    report.notes.push('the metrics page never came up')
+    report.notes.push(`the metrics page never came up${unread ? `, the screen could not be read: ${unread}` : ''}`)
   }
   try {
     photograph(join(dir, 'metrics.png'))
@@ -172,9 +170,13 @@ async function walk(config) {
     )
     writeFileSync(join(dir, 'report.json'), JSON.stringify(report, null, 1))
   }
+  // Written here too, for a configuration with no screen to walk.
+  writeFileSync(join(dir, 'report.json'), JSON.stringify(report, null, 1))
   const count = status => report.shots.filter(s => s.status === status).length
   const { window, insets } = report.metrics ?? {}
   console.log(`${config.name}: ${count('ok')} ok, ${count('failed')} failed, ${count('missing')} missing; window ${JSON.stringify(window)} insets ${JSON.stringify(insets)}`)
+  report.notes.forEach(note => console.log(`  ${note}`))
+  return report
 }
 
 shell('settings', 'put', 'global', 'hidden_api_policy', 1)
@@ -183,12 +185,15 @@ shell('settings', 'put', 'system', 'user_rotation', 0)
 for (const permission of ['CAMERA', 'POST_NOTIFICATIONS']) {
   shell('pm', 'grant', PACKAGE, `android.permission.${permission}`)
 }
-for (const config of configsFor('android', job)) {
+const wanted = configsFor('android', job)
+const reports = []
+for (const config of wanted) {
   try {
-    await walk(config)
+    reports.push(await walk(config))
   } catch (err) {
     console.log(`${config.name}: ${err.message}`)
   }
 }
 shell('wm', 'size', 'reset')
 shell('wm', 'density', 'reset')
+process.exitCode = shortfall('android', wanted, reports) ? 1 : 0

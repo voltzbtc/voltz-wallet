@@ -5,7 +5,7 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { configsFor, leftOut, screensFor } from './plan.mjs'
+import { configsFor, leftOut, metricsIn, screensFor } from './plan.mjs'
 
 const [from, to] = process.argv.slice(2).map(p => resolve(p))
 const SHEET_WIDTH = 2000
@@ -39,12 +39,26 @@ function sheet(config, shots, target) {
   ])
 }
 
+// A run cut by its time limit leaves the report as the driver last wrote it, with the metrics still the
+// text the page printed, or cut in the middle of a write.
+function read(file) {
+  try {
+    const report = JSON.parse(readFileSync(file, 'utf8'))
+    const metrics = typeof report.metrics === 'string' ? metricsIn(report.metrics) : report.metrics
+    return { ...report, notes: report.notes ?? [], shots: report.shots ?? [], metrics: metrics?.window && metrics.insets ? metrics : null }
+  } catch (err) {
+    return { notes: [`its report could not be read: ${err.message}`], shots: [], metrics: null }
+  }
+}
+
 const found = {}
-for (const part of existsSync(from) ? readdirSync(from) : []) {
-  for (const name of readdirSync(join(from, part))) {
+const folders = dir => (existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).filter(e => e.isDirectory()).map(e => e.name) : [])
+for (const part of folders(from)) {
+  for (const name of folders(join(from, part))) {
     const file = join(from, part, name, 'report.json')
-    if (existsSync(file)) {
-      found[name] = { dir: join(from, part, name), report: JSON.parse(readFileSync(file, 'utf8')) }
+    const report = existsSync(file) && read(file)
+    if (report) {
+      found[name] = { dir: join(from, part, name), report }
     }
   }
 }
@@ -62,11 +76,17 @@ for (const platform of ['ios', 'android']) {
       if (source && existsSync(source)) {
         mkdirSync(join(to, 'photos', config.name), { recursive: true })
         shot.path = join('photos', config.name, `${name}.jpg`)
-        const { spread, ...size } = photo(source, join(to, shot.path), 80)
-        shot.size = size
-        if (spread < FLAT) {
-          shot.status = 'failed'
-          shot.notes = [...shot.notes, 'the photo is one flat colour']
+        try {
+          const { spread, ...size } = photo(source, join(to, shot.path), 80)
+          shot.size = size
+          if (spread < FLAT) {
+            shot.status = 'failed'
+            shot.notes = [...shot.notes, 'the photo is one flat colour']
+          }
+        } catch (err) {
+          delete shot.path
+          shot.status = 'missing'
+          shot.notes = [...shot.notes, `the photo could not be opened: ${String(err.message).slice(0, 200)}`]
         }
       } else {
         shot.status = 'missing'
@@ -78,7 +98,12 @@ for (const platform of ['ios', 'android']) {
     const drawn = entry.shots.filter(s => s.path)
     if (drawn.length) {
       entry.sheet = join('sheets', `${config.name}.jpg`)
-      sheet(entry, drawn, join(to, entry.sheet))
+      try {
+        sheet(entry, drawn, join(to, entry.sheet))
+      } catch (err) {
+        delete entry.sheet
+        entry.notes = [...entry.notes, `no contact sheet: ${String(err.message).slice(0, 200)}`]
+      }
     }
     manifest.configurations.push(entry)
   }

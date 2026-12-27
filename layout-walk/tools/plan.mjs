@@ -35,8 +35,10 @@ for (const screen of screens) {
   }
 }
 
+// A configuration takes the core list unless it says `all` or names its own.
 export function screensFor(platform, config) {
-  const wanted = [config.screens, configs.only.screens].filter(list => list?.length)
+  const own = config.screens === 'all' ? null : config.screens ?? configs.core
+  const wanted = [own, configs.only.screens].filter(list => list?.length)
   return screens
     .filter(screen => (screen.platforms ?? [platform]).includes(platform))
     .filter(screen => wanted.every(list => list.includes(screen.name)))
@@ -70,8 +72,54 @@ export function metricsIn(text) {
   }
 }
 
+for (const name of [...configs.core, ...configs.only.screens, ...[...configs.ios, ...configs.android].flatMap(c => (Array.isArray(c.screens) ? c.screens : []))]) {
+  if (!screens.some(screen => screen.name === name)) {
+    throw new Error(`no screen named ${name} in screens.json`)
+  }
+}
+
+const NAMED = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&apos;': "'" }
+const plain = text =>
+  text.replace(/&(?:amp|lt|gt|quot|apos);/g, e => NAMED[e]).replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
+
+/** The nodes of a uiautomator dump, or null when what came back is no dump. */
+export function nodesIn(xml) {
+  if (!xml.includes('<hierarchy')) {
+    return null
+  }
+  return [...xml.matchAll(/<node [^>]*>/g)].map(([node]) => {
+    const attr = name => plain(new RegExp(` ${name}="([^"]*)"`).exec(node)?.[1] ?? '')
+    const [x1, y1, x2, y2] = (/\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]/.exec(attr('bounds')) ?? []).slice(1).map(Number)
+    return { pkg: attr('package'), texts: [attr('text'), attr('content-desc')], box: [x1, y1, x2, y2] }
+  })
+}
+
+// Section headings are drawn in capitals over the same words, so case never tells two screens apart.
+export const holds = text => node => node.texts.some(t => t.toLowerCase().includes(text.toLowerCase()))
+
+/** How many planned photos are missing or show the wrong screen, printed per configuration. */
+export function shortfall(platform, wanted, reports) {
+  let short = 0
+  for (const config of wanted) {
+    const planned = screensFor(platform, config).length
+    const good = reports.find(r => r.name === config.name)?.shots.filter(s => s.status === 'ok').length ?? 0
+    if (good < planned) {
+      console.log(`::error::${config.name}: ${good} good photos of ${planned} planned`)
+      short += planned - good
+    }
+  }
+  return short
+}
+
 // Run on its own, it checks that every string resolves and lists what a run would take.
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  // With --jobs it prints the jobs a run needs, so one narrowed by `only` holds no machine for nothing.
+  if (process.argv.includes('--jobs')) {
+    for (const platform of ['ios', 'android']) {
+      console.log(`${platform}=${JSON.stringify([...new Set(configsFor(platform).map(c => c.job))])}`)
+    }
+    process.exit()
+  }
   for (const platform of ['ios', 'android']) {
     for (const config of configsFor(platform)) {
       console.log(`${platform}\t${config.job}\t${config.name}\t${screensFor(platform, config).length} screens`)

@@ -6,6 +6,7 @@ import { Text, View } from 'react-native'
 import { DrawerActions } from '@react-navigation/native'
 import App from '../../App'
 import { OrdinaryScreen } from '../../src/components/SecretScreen'
+import { sparkSyncState } from '../../src/wallet/spark'
 import { Metrics } from './Metrics'
 import { seedState } from './seed'
 import { readScreen, walk } from './walk'
@@ -13,17 +14,24 @@ import { readScreen, walk } from './walk'
 const OPEN_LIMIT_MS = 20000
 const POLL_MS = 50
 
+async function until(ready, what) {
+  const limit = Date.now() + OPEN_LIMIT_MS
+  while (!ready()) {
+    if (Date.now() > limit) {
+      throw new Error(what)
+    }
+    await new Promise(resolve => setTimeout(resolve, POLL_MS))
+  }
+}
+
 async function open(screen) {
   if (!screen.open) {
     return
   }
-  const until = Date.now() + OPEN_LIMIT_MS
-  while (!walk.nav?.isReady()) {
-    if (Date.now() > until) {
-      throw new Error('the navigator never came up')
-    }
-    await new Promise(resolve => setTimeout(resolve, POLL_MS))
-  }
+  await until(() => walk.nav?.isReady(), 'the navigator never came up')
+  // Home starts the connection when it mounts. A route opened before that connection has synced draws its
+  // refusal ("Still connecting", "Could not generate"), and a tap cannot come that early.
+  await until(() => sparkSyncState() === 'synced', 'the stand-in wallet never synced')
   if (screen.open.drawer) {
     walk.nav.dispatch(DrawerActions.openDrawer())
     return

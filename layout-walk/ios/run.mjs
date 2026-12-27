@@ -6,7 +6,7 @@
 import { execFileSync, spawnSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { WALK, configs, configsFor, metricsIn, screensFor } from '../tools/plan.mjs'
+import { WALK, configs, configsFor, metricsIn, screensFor, shortfall } from '../tools/plan.mjs'
 
 const [job, ...paths] = process.argv.slice(2)
 const [app, bundle, work, out] = paths.map(p => resolve(p))
@@ -52,7 +52,7 @@ function simulatorFor(names) {
       const type = runtime.supportedDeviceTypes.find(t => t.name === name)
       if (type) {
         const udid = run('xcrun', ['simctl', 'create', `walk ${name}`, type.identifier, runtime.identifier]).trim()
-        return { udid, name, runtime: runtime.name }
+        return { udid, name, runtime: runtime.name, version: runtime.version, holds: null }
       }
     }
   }
@@ -83,17 +83,42 @@ function buildTest() {
   return join(products, readdirSync(products).find(f => f.endsWith('.xctestrun')))
 }
 
+const isBefore = (version, least) => version.localeCompare(least, 'en', { numeric: true }) < 0
+
+/** Writes a configuration down as not photographed, with the reason. */
+function refuse(config, device, why) {
+  const folder = join(out, config.name)
+  mkdirSync(folder, { recursive: true })
+  const report = {
+    name: config.name, platform: 'ios', device: device?.name, runtime: device?.runtime, app: config.app, orientation: config.orientation,
+    hinge: config.hinge, metrics: null, notes: [why],
+    shots: screensFor('ios', config).map(({ name }) => ({ name, status: 'missing', notes: [why], remarks: [], seconds: 0 })),
+  }
+  writeFileSync(join(folder, 'report.json'), JSON.stringify(report, null, 1))
+  console.log(`${config.name}: not photographed, ${why}`)
+  return report
+}
+
 function walk(config, device, testrun) {
+  if (config.hinge > 0 && isBefore(device.version, configs.hingeNeeds)) {
+    return refuse(config, device, `the hinge moves from iOS ${configs.hingeNeeds} on and this runner has ${device.runtime}`)
+  }
   const folder = join(out, config.name)
   mkdirSync(folder, { recursive: true })
   const screens = screensFor('ios', config)
+  // The same build stays installed between two postures, and with it the answer to the camera's question.
+  const freshInstall = device.holds !== config.app
   const plan = join(work, `${config.name}.json`)
   writeFileSync(plan, JSON.stringify({
-    name: config.name, hinge: config.hinge, orientation: config.orientation, minutes: Math.max(5, screens.length * 0.4), screens,
+    name: config.name, hinge: config.hinge, orientation: config.orientation, freshInstall, screens,
+    turns: config.app !== 'shipped' || config.orientation === 'portrait', minutes: Math.max(5, screens.length * 0.4),
   }))
-  attempt('xcrun', ['simctl', 'uninstall', device.udid, BUNDLE_ID])
-  run('xcrun', ['simctl', 'install', device.udid, patched(config.app)])
-  attempt('xcrun', ['simctl', 'privacy', device.udid, 'grant', 'all', BUNDLE_ID])
+  if (freshInstall) {
+    attempt('xcrun', ['simctl', 'uninstall', device.udid, BUNDLE_ID])
+    run('xcrun', ['simctl', 'install', device.udid, patched(config.app)])
+    attempt('xcrun', ['simctl', 'privacy', device.udid, 'grant', 'all', BUNDLE_ID])
+    device.holds = config.app
+  }
   const results = join(work, `${config.name}.xcresult`)
   const done = spawnSync('xcodebuild', [
     'test-without-building', '-xctestrun', testrun, '-destination', `platform=iOS Simulator,id=${device.udid}`,
@@ -105,6 +130,10 @@ function walk(config, device, testrun) {
   rmSync(results, { recursive: true, force: true })
   const file = join(folder, 'report.json')
   const report = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { name: config.name, notes: [], shots: [] }
+  // Where a run's time goes, from Xcode's own timed log of the first screens.
+  if (process.env.WALK_TRACE) {
+    console.log(`${done.stdout}`.split('\n').filter(line => /^\s*t =/.test(line)).slice(0, 160).join('\n'))
+  }
   if (!existsSync(file) || done.status !== 0) {
     const tail = `${done.stdout}${done.stderr}`.slice(-4000)
     console.log(tail)
@@ -118,30 +147,34 @@ function walk(config, device, testrun) {
   const count = status => report.shots.filter(s => s.status === status).length
   const { window, insets } = report.metrics ?? {}
   console.log(`${config.name}: ${count('ok')} ok, ${count('failed')} failed, ${count('missing')} missing; window ${JSON.stringify(window)} insets ${JSON.stringify(insets)}`)
+  report.notes.forEach(note => console.log(`  ${note}`))
+  return report
 }
 
 mkdirSync(work, { recursive: true })
 mkdirSync(out, { recursive: true })
 attempt('defaults', ['write', 'com.apple.iphonesimulator', 'ConnectHardwareKeyboard', '-bool', 'false'])
-const testrun = buildTest()
 const wanted = configsFor('ios', job)
+const testrun = wanted.length ? buildTest() : null
+const reports = []
 for (const key of new Set(wanted.map(c => c.device))) {
   let device
+  const mine = wanted.filter(c => c.device === key)
   try {
     device = simulatorFor(configs.devices[key])
     console.log(`${key}: ${device.name} on ${device.runtime}`)
     boot(device)
   } catch (err) {
-    // The configurations of a device that never started are listed as missing by the sheets.
-    console.log(`${key}: ${err.message}`)
+    reports.push(...mine.map(config => refuse(config, device, `the simulator never started: ${err.message}`.slice(0, 400))))
     continue
   }
-  for (const config of wanted.filter(c => c.device === key)) {
+  for (const config of mine) {
     try {
-      walk(config, device, testrun)
+      reports.push(walk(config, device, testrun))
     } catch (err) {
-      console.log(`${config.name}: ${err.message}`)
+      reports.push(refuse(config, device, `the walk stopped: ${err.message}`.slice(0, 400)))
     }
   }
   attempt('xcrun', ['simctl', 'delete', device.udid])
 }
+process.exitCode = shortfall('ios', wanted, reports) ? 1 : 0

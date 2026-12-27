@@ -1,5 +1,7 @@
 {
-  "note": "One entry per configuration. `job` groups the ones that share a runner. `device` names a list under `devices`, and the first the runner offers is used and named in the manifest. `app` is how the prebuilt iOS app is patched before it is signed again: shipped (as built), rotates (every orientation declared for iPhone) or ipad (device family 1,2 and the four iPad orientations). `hinge` is in degrees, 0 closed and 180 open. `screens` limits an entry to a few screens. `only` limits a whole run, and an empty list means everything.",
+  "note": "One entry per configuration. `job` groups the ones that share a runner. `device` names a list under `devices`, and the first the runner offers is used and named in the manifest. `app` is how the prebuilt iOS app is patched before it is signed again: shipped (as built), rotates (every orientation declared for iPhone) or ipad (device family 1,2 and the four iPad orientations). `hinge` is in degrees, 0 closed and 180 open, and `hingeNeeds` is the first iOS whose test daemon moves it (Xcode 27.3 release notes, 187479559). `core` is the list an entry takes unless its own `screens` says `all` or names a few. `only` limits a whole run, and an empty list means everything.",
+  "hingeNeeds": "27.3",
+  "core": ["home", "drawer", "receive-lightning", "receive-amount-sheet", "send", "send-amount", "send-review", "history", "history-detail", "contacts", "contact-edit", "address", "pin", "charge-intro", "charge-amount", "charge-code", "charge-paid-no-answer", "charge-receipt"],
   "only": { "configs": [], "screens": [] },
   "devices": {
     "duo": ["iPhone Duo"],
@@ -10,7 +12,7 @@
     "iphone-large": ["iPhone 18 Pro Max", "iPhone 17 Pro Max", "iPhone 16 Pro Max"]
   },
   "ios": [
-    {"name": "iphone-duo-closed-portrait", "job": "duo", "device": "duo", "app": "shipped", "hinge": 0, "orientation": "portrait"},
+    {"name": "iphone-duo-closed-portrait", "job": "duo", "device": "duo", "app": "shipped", "hinge": 0, "orientation": "portrait", "screens": "all"},
     {"name": "iphone-duo-closed-landscape-as-shipped", "job": "duo", "device": "duo", "app": "shipped", "hinge": 0, "orientation": "landscape", "screens": ["home"]},
     {"name": "iphone-duo-closed-landscape", "job": "duo", "device": "duo", "app": "rotates", "hinge": 0, "orientation": "landscape"},
     {"name": "iphone-duo-half-portrait", "job": "duo", "device": "duo", "app": "shipped", "hinge": 100, "orientation": "portrait"},
@@ -19,21 +21,21 @@
     {"name": "iphone-duo-open-portrait", "job": "duo", "device": "duo", "app": "shipped", "hinge": 180, "orientation": "portrait"},
     {"name": "iphone-duo-open-landscape-as-shipped", "job": "duo", "device": "duo", "app": "shipped", "hinge": 180, "orientation": "landscape", "screens": ["home"]},
     {"name": "iphone-duo-open-landscape", "job": "duo", "device": "duo", "app": "rotates", "hinge": 180, "orientation": "landscape"},
-    {"name": "ipad-mini-portrait", "job": "ipads", "device": "ipad-mini", "app": "ipad", "orientation": "portrait"},
-    {"name": "ipad-mini-landscape", "job": "ipads", "device": "ipad-mini", "app": "ipad", "orientation": "landscape"},
-    {"name": "ipad-11-portrait", "job": "ipads", "device": "ipad-11", "app": "ipad", "orientation": "portrait"},
-    {"name": "ipad-11-landscape", "job": "ipads", "device": "ipad-11", "app": "ipad", "orientation": "landscape"},
-    {"name": "ipad-13-portrait", "job": "ipads", "device": "ipad-13", "app": "ipad", "orientation": "portrait"},
-    {"name": "ipad-13-landscape", "job": "ipads", "device": "ipad-13", "app": "ipad", "orientation": "landscape"},
-    {"name": "iphone-small-portrait", "job": "iphones", "device": "iphone-small", "app": "shipped", "orientation": "portrait"},
-    {"name": "iphone-large-portrait", "job": "iphones", "device": "iphone-large", "app": "shipped", "orientation": "portrait"}
+    {"name": "ipad-mini-portrait", "job": "sizes", "device": "ipad-mini", "app": "ipad", "orientation": "portrait"},
+    {"name": "ipad-mini-landscape", "job": "sizes", "device": "ipad-mini", "app": "ipad", "orientation": "landscape"},
+    {"name": "ipad-11-portrait", "job": "sizes", "device": "ipad-11", "app": "ipad", "orientation": "portrait", "screens": "all"},
+    {"name": "ipad-11-landscape", "job": "sizes", "device": "ipad-11", "app": "ipad", "orientation": "landscape"},
+    {"name": "ipad-13-portrait", "job": "sizes", "device": "ipad-13", "app": "ipad", "orientation": "portrait"},
+    {"name": "ipad-13-landscape", "job": "sizes", "device": "ipad-13", "app": "ipad", "orientation": "landscape"},
+    {"name": "iphone-small-portrait", "job": "sizes", "device": "iphone-small", "app": "shipped", "orientation": "portrait"},
+    {"name": "iphone-large-portrait", "job": "sizes", "device": "iphone-large", "app": "shipped", "orientation": "portrait"}
   ],
   "android": [
-    {"name": "android-small-portrait", "job": "phones", "dp": [360, 640], "density": 320},
+    {"name": "android-small-portrait", "job": "phones", "dp": [360, 640], "density": 320, "screens": "all"},
     {"name": "android-phone-landscape", "job": "phones", "dp": [891, 411], "density": 320},
     {"name": "android-foldable-open", "job": "phones", "dp": [673, 841], "density": 320},
     {"name": "android-tablet-portrait", "job": "tablets", "dp": [800, 1280], "density": 240},
-    {"name": "android-tablet-landscape", "job": "tablets", "dp": [1280, 800], "density": 240},
+    {"name": "android-tablet-landscape", "job": "tablets", "dp": [1280, 800], "density": 240, "screens": "all"},
     {"name": "android-tablet-large-landscape", "job": "tablets", "dp": [1366, 1024], "density": 240},
     {"name": "android-phone-font-1.3", "job": "text", "dp": [411, 891], "density": 320, "fontScale": 1.3},
     {"name": "android-phone-font-2.0", "job": "text", "dp": [411, 891], "density": 320, "fontScale": 2.0}
