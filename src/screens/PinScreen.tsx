@@ -340,6 +340,13 @@ export function PinScreen(props: Props): React.JSX.Element {
   const folded = pin.arrangement === 'folded'
   const tight = folded || pin.arrangement === 'tight'
   const forgot = props.mode === 'enter' ? props.onForgot : undefined
+  // Under the keys both rows are held whether they show or not, so no gate draws its keypad somewhere
+  // else. Beside them a row this gate never shows would only add height to scroll, and under the fold so
+  // would one that is not showing yet.
+  const holdsBiometric = folded ? biometryKind !== null : !split || biometricsAllowed
+  const holdsForgot = forgot !== undefined || !(folded || split)
+  // A refused save says why at length and starts the keypad over, so it is shown whole.
+  const errorGrows = split || props.mode === 'set'
 
   return (
     <SecretScreen>
@@ -366,11 +373,11 @@ export function PinScreen(props: Props): React.JSX.Element {
               ))}
             </Animated.View>
 
-            {/* Beside the keys it may grow, since nothing under it is a key. */}
+            {/* Beside the keys it may grow too, since nothing under it is a key. */}
             <View
               style={[
                 styles.errorSlot,
-                split ? { minHeight: pin.error } : { height: pin.error },
+                errorGrows ? { minHeight: pin.error } : { height: pin.error },
                 tight && styles.errorTight,
                 split && styles.errorSplit,
               ]}>
@@ -411,11 +418,9 @@ export function PinScreen(props: Props): React.JSX.Element {
             })}
           </View>
         }
-        // Both held whether they show or not, so no gate draws its keypad somewhere else. Under the fold
-        // there is nothing to hold in place, and a blank would only be more to scroll.
         under={
           <>
-            {(biometryKind || !folded) && (
+            {holdsBiometric && (
               <View style={styles.biometric}>
                 {biometryKind && (
                   <Touch
@@ -429,7 +434,7 @@ export function PinScreen(props: Props): React.JSX.Element {
               </View>
             )}
 
-            {(forgot || !folded) && (
+            {holdsForgot && (
               <View style={styles.forgot}>
                 {forgot && (
                   <Touch onPress={forgot} feedback="link">
@@ -477,12 +482,15 @@ function PinStage({
         onContentSizeChange={pin.onContent}>
         {pin.arrangement === 'split' ? (
           <View key="split" style={[container, styles.split]}>
-            <View style={[styles.asked, { minHeight: pin.room }]}>
+            {/* Both columns are kept as native views, or Android reads their parts by height, across the two. */}
+            <View collapsable={false} style={[styles.asked, { minHeight: pin.room }]}>
               {asked}
               {under}
             </View>
             {/* As tall as the room and no taller, so a longer asked column leaves the keys in place. */}
-            <View style={[styles.keys, { minHeight: pin.room }]}>{keypad}</View>
+            <View collapsable={false} style={[styles.keys, { minHeight: pin.room }]}>
+              {keypad}
+            </View>
           </View>
         ) : (
           <View key="column" style={[container, pin.arrangement === 'folded' && styles.folded]}>

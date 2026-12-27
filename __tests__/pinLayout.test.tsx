@@ -459,6 +459,26 @@ describe('the measure of the screen', () => {
   })
 })
 
+describe('beside the keys', () => {
+  const under = () => hosts(hosts(container())[0]!).slice(3)
+
+  test('a gate holds only the rows it can show', async () => {
+    await mount(SMALL_LYING, <PinScreen mode="enter" biometrics={false} onDone={() => undefined} />)
+    expect(under()).toHaveLength(0)
+    await mount(SMALL_LYING, SET)
+    expect(under()).toHaveLength(0)
+    await mount(SMALL_LYING)
+    expect(under()).toHaveLength(2)
+  })
+
+  // Android orders what a reader says by where each native view stands, and a view with a layout only is
+  // flattened away.
+  test('each column is a native view of its own', async () => {
+    await mount(SMALL_LYING)
+    expect(hosts(container()).map(part => part.props.collapsable)).toEqual([false, false])
+  })
+})
+
 describe('no key moves', () => {
   const KINDS: [string, Case, number][] = [
     ['one column', SMALL, 1],
@@ -522,6 +542,17 @@ describe('no key moves', () => {
     expect(flat(container().props.style).alignItems).toBe('flex-start')
     expect(flat(askedColumn!.props.style).height).toBeUndefined()
     expect(flat(keysColumn!.props.style)).toMatchObject({ minHeight: 264, justifyContent: 'center' })
+  })
+
+  // The keypad starts over on it, and its reasons run past the two lines held for a wrong PIN.
+  test('a refused save is shown whole, over the keys too', async () => {
+    const refused = <PinScreen mode="set" refusal={() => 'Why it was refused.'} onDone={() => Promise.reject(new Error('no'))} />
+    await mount(SMALL, refused)
+    await type('123456')
+    await type('123456')
+    expect(shown()).toContain('Why it was refused.')
+    expect(slotOf()).toMatchObject({ minHeight: 40 })
+    expect(slotOf().height).toBeUndefined()
   })
 
   test('a save that failed changes no key and no arrangement', async () => {

@@ -862,14 +862,14 @@ and the keyboard for the note takes both into the scroll until it goes or an err
 The app has two keypads on purpose. The PIN's keys are round and keep one size and place for as long as
 the window does, since it is a gate with nothing else on it and the keys stay under the thumb from one
 digit to the next; the amount sheet's take the sheet's width and shrink with it, since the sheet shares
-the screen with what it pays. The charge screen draws the PIN's keys in rows that give up height together on a short window,
-from 72 down to the 44pt floor, with the width and the full radius kept (`AmountKeypad`). Below
+the screen with what it pays. The charge screen draws the PIN's keys in rows that give up height together
+on a short window, from 72 down to the 44pt floor, with the width and the full radius kept (`AmountKeypad`). Below
 `useSideBySide`'s width the area above them takes its height from the window and the text size and
 never from what it holds, so a longer amount, a late rate or a failure notice moves no key.
 
 On the PIN screen the error line and the rows under the keypad are held whether they show or not, and over
 the keys an error longer than its two lines scrolls inside them, so a reject never moves a key from under
-the finger.
+the finger. A save that was refused starts the keypad over and gives its reasons whole.
 The window, its insets, the text size and the title alone decide how it stands (`usePinLayout`). Where 72pt
 keys do not fit in one column, a window at least 512 wide between its insets puts them beside what is asked,
 centred in the height, and any other keeps the column. The keys then go down to 44pt high, 72 wide and round,
