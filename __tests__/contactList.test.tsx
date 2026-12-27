@@ -1,7 +1,7 @@
 import React from 'react'
 import RNFS from 'react-native-fs'
 import ReactTestRenderer from 'react-test-renderer'
-import { FlatList, Text } from 'react-native'
+import { FlatList, StyleSheet, Text } from 'react-native'
 import i18n from '../src/i18n'
 import { ContactsScreen } from '../src/screens/ContactsScreen'
 import {
@@ -20,7 +20,10 @@ import { LetterBar } from '../src/components/LetterBar'
 import { SearchField } from '../src/components/SearchField'
 import { SortControl } from '../src/components/SortControl'
 import { Sheet } from '../src/components/Sheet'
+import { space } from '../src/theme'
 import { answerAfterReading, question } from './support/question'
+import { clearance, COLUMN_CONTENT, expectHeld, PHONES, setSideInsets, WIDE } from './support/clearance'
+import { restoreWindow, setWindow } from './support/window'
 
 jest.mock('../src/wallet/spark', () => ({
   sparkInspectDestination: jest.fn(),
@@ -368,5 +371,32 @@ describe('holding a contact', () => {
     await settle()
     expect(sparkDeleteContact).toHaveBeenCalledWith('b')
     expect((await readContactRecords('w1')).favourites).toEqual([])
+  })
+})
+
+// The list fills the window, so its rows scroll with its indicator at the edge, and its content is the
+// column that the search above it keeps.
+describe('in every window', () => {
+  afterEach(() => {
+    setSideInsets(0, 0)
+    restoreWindow()
+  })
+
+  test.each(PHONES)('$name keeps the content the list had', async ({ width, height }) => {
+    setWindow(width, height)
+    const tree = await render()
+    expect(StyleSheet.flatten(tree.root.findByType(FlatList).props.contentContainerStyle)).toEqual({
+      padding: space.xl,
+      paddingTop: space.sm,
+      paddingBottom: space.xl,
+    })
+  })
+
+  test.each(WIDE)('$name holds the rows to the column and clears both sides', async window => {
+    setWindow(window.width, window.height)
+    setSideInsets(window.left, window.right)
+    const tree = await render()
+    expectHeld(tree.root, window, COLUMN_CONTENT)
+    expect(clearance(tree.root.findByType(FlatList))).toEqual({ start: 0, end: 0 })
   })
 })

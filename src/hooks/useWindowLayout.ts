@@ -45,9 +45,9 @@ const DRAWER_SHARE = 0.85
 // The least window whose footer follows its content instead of standing at the bottom.
 const FOLLOW = { wide: 600, tall: 900 }
 
-// An inset is a physical side, and a style is not: right to left, React Native moves `paddingLeft` to
-// the right along with the rest of the layout. `paddingStart` and `paddingEnd` win over the other
-// spellings of a side in both directions, so the inset is turned into those two here and nowhere else.
+// An inset is a physical side, and a style is not: right to left, React Native writes `paddingLeft` over
+// `paddingStart` and `left` over `start`, on the right of the page. So an inset is turned into a reading
+// side here and nowhere else, and is only ever written as a start or an end.
 export function readingSides(insets: { left: number; right: number }, rtl: boolean): Sides {
   return rtl ? { start: insets.right, end: insets.left } : { start: insets.left, end: insets.right }
 }
@@ -80,8 +80,15 @@ function own(...spellings: unknown[]): number {
   return typeof winner === 'number' ? winner : 0
 }
 
-// Added to the side padding the style already asks for, whichever way it spells it, since the two
-// keys written here would otherwise replace it. The answer goes last in the style.
+// The width a block of this measure has, gutters included, for what is worked out from a width, such as
+// how many swatches fit a row.
+export function boxWidth(page: WindowLayout, measure: Measure): number {
+  return Math.min(page.usable, BOX[measure])
+}
+
+// Added to the side padding the style already asks for, since the two keys written here would otherwise
+// replace it. The answer goes last in the style, and no style it is given may ask in `paddingLeft` or
+// `paddingRight`, which right to left would take the place of the answer.
 export function sidePadding(
   page: WindowLayout,
   measure: Measure,
@@ -93,8 +100,8 @@ export function sidePadding(
   const asked = StyleSheet.flatten(style) ?? {}
   const sides = around(page, BOX[measure])
   return {
-    paddingStart: sides.start + own(asked.paddingStart, asked.paddingLeft, asked.paddingHorizontal, asked.padding),
-    paddingEnd: sides.end + own(asked.paddingEnd, asked.paddingRight, asked.paddingHorizontal, asked.padding),
+    paddingStart: sides.start + own(asked.paddingStart, asked.paddingHorizontal, asked.padding),
+    paddingEnd: sides.end + own(asked.paddingEnd, asked.paddingHorizontal, asked.padding),
   }
 }
 
@@ -152,4 +159,11 @@ export const HeldWidth = createContext(Infinity)
 export function useWindowLayout(): WindowLayout {
   const { width, height } = useWindowDimensions()
   return windowLayout({ width, height }, useSafeAreaInsets(), I18nManager.isRTL)
+}
+
+// What a block that reaches the window's edges adds inside itself to line up with a screen's column: a
+// list's content, the search over it, the price band. On the content of a list and never on the list,
+// which would then scroll in a strip with its indicator beside the text.
+export function useColumnSides(style?: StyleProp<ViewStyle>): SidePadding | undefined {
+  return sidePadding(useWindowLayout(), 'column', style)
 }

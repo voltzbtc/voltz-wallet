@@ -1,7 +1,10 @@
+import fs from 'fs'
+import path from 'path'
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
 import { I18nManager } from 'react-native'
 import {
+  boxWidth,
   drawerWidth,
   drawerWindow,
   footerFollows,
@@ -103,14 +106,45 @@ describe('the side padding', () => {
   it.each([
     [{ padding: 10 }, 10, 10],
     [{ padding: 10, paddingHorizontal: 12 }, 12, 12],
-    [{ paddingHorizontal: 12, paddingLeft: 3, paddingRight: 4 }, 3, 4],
-    [{ paddingLeft: 3, paddingStart: 5, paddingEnd: 6 }, 5, 6],
+    [{ paddingHorizontal: 12, paddingStart: 5, paddingEnd: 6 }, 5, 6],
     [{ paddingStart: 0, paddingHorizontal: 12 }, 0, 12],
     [{}, 0, 0],
     [{ paddingHorizontal: '10%' as const }, 0, 0],
   ])('adds to the padding of %j', (style, start, end) => {
     expect(sidePadding(page(600), 'column', [{ gap: 1 }, style])).toEqual({ paddingStart: start, paddingEnd: end })
   })
+})
+
+describe('the width a block is worked out from', () => {
+  it('is the measure in a wide window and the usable width in any other', () => {
+    expect(boxWidth(page(375), 'column')).toBe(375)
+    expect(boxWidth(page(1024), 'column')).toBe(layout.column)
+    expect(boxWidth(page(1024), 'step')).toBe(layout.step + 2 * space.xl)
+    expect(boxWidth(page(466, { left: 0, right: 84 }), 'step')).toBe(382)
+    expect(boxWidth(page(1024, { left: 20, right: 0 }), 'usable')).toBe(1004)
+  })
+})
+
+// Right to left, React Native writes `paddingLeft` over `paddingStart` and `left` over `start`, so a
+// style with both would draw a physical inset on one side and lose it on the other.
+// These two pad a glyph inside a row and never reach the helper.
+it('no style that could meet a side inset pads by left or right', () => {
+  const inside = ['PassphraseField.tsx', 'ImportScreen.tsx']
+  const files: string[] = [path.join(__dirname, '../App.tsx')]
+  const read = (folder: string): void => {
+    for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
+      const full = path.join(folder, entry.name)
+      if (entry.isDirectory()) {
+        read(full)
+      } else if (/\.tsx?$/.test(entry.name)) {
+        files.push(full)
+      }
+    }
+  }
+  read(path.join(__dirname, '../src'))
+  expect(files.length).toBeGreaterThan(200)
+  const asking = files.filter(file => /\bpadding(Left|Right):/.test(fs.readFileSync(file, 'utf8')))
+  expect(asking.map(file => path.basename(file)).sort()).toEqual(inside.sort())
 })
 
 describe('the sheet', () => {

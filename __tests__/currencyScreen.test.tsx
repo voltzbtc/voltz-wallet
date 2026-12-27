@@ -6,12 +6,15 @@ import i18n from '../src/i18n'
 import { CurrencyScreen } from '../src/screens/CurrencyScreen'
 import { MenuRow } from '../src/components/MenuRow'
 import { PickerSkeleton } from '../src/components/PickerSkeleton'
+import { Skeleton } from '../src/components/Skeleton'
 import { Field } from '../src/components/Field'
 import { Screen } from '../src/components/Screen'
 import { space } from '../src/theme'
 import { sparkListFiatCurrencies } from '../src/wallet/spark'
 import { loadDisplayCurrency, saveDisplayCurrency } from '../src/wallet/settings'
 import { handledRefusal } from './support/handledRefusal'
+import { clearance, COLUMN_CONTENT, edgesOf, expectHeld, PHONES, setSideInsets, WIDE } from './support/clearance'
+import { restoreWindow, setWindow } from './support/window'
 
 jest.mock('../src/wallet/spark', () => ({ sparkListFiatCurrencies: jest.fn() }))
 jest.mock('../src/wallet/settings', () => ({
@@ -275,5 +278,44 @@ describe('during the push that opens the screen', () => {
 
     expect(listShown(tree)).toBe(false)
     expect(tree.root.findAllByType(PickerSkeleton)).toHaveLength(1)
+  })
+})
+
+// The list fills the window, so its rows scroll with its indicator at the edge, and its content is the
+// column that the search above it keeps.
+describe('in every window', () => {
+  afterEach(() => {
+    setSideInsets(0, 0)
+    restoreWindow()
+  })
+
+  test.each(PHONES)('$name keeps the content the list had', async ({ width, height }) => {
+    setWindow(width, height)
+    const tree = await render()
+    expect(StyleSheet.flatten(tree.root.findByType(SectionList).props.contentContainerStyle)).toEqual({
+      paddingTop: space.lg,
+      paddingHorizontal: space.xl,
+      paddingBottom: space.xl,
+    })
+  })
+
+  test.each(WIDE)('$name holds the rows to the column and clears both sides', async window => {
+    setWindow(window.width, window.height)
+    setSideInsets(window.left, window.right)
+    const tree = await render()
+    expectHeld(tree.root, window, COLUMN_CONTENT)
+    expect(clearance(tree.root.findByType(SectionList))).toEqual({ start: 0, end: 0 })
+  })
+
+  test.each(WIDE)('$name holds the waiting label and rows where the list will put them', async window => {
+    setWindow(window.width, window.height)
+    setSideInsets(window.left, window.right)
+    mockTransitionDone = false
+    const tree = await render()
+    const bars = tree.root.findAllByType(Skeleton).map(clearance)
+    const edges = edgesOf(window, COLUMN_CONTENT)
+    expect(bars.length).toBeGreaterThan(5)
+    expect(Math.min(...bars.map(bar => bar.start))).toBe(edges.start)
+    expect(Math.min(...bars.map(bar => bar.end))).toBe(edges.end)
   })
 })

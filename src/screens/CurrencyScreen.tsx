@@ -16,6 +16,7 @@ import { resolveDefaultFiat } from '../wallet/deviceLocale'
 import { sparkListFiatCurrencies, type FiatCurrencyOption } from '../wallet/spark'
 import { useAccent } from '../wallet/dollarMode'
 import { useTransitionDone } from '../hooks/useTransitionDone'
+import { useColumnSides } from '../hooks/useWindowLayout'
 import { font, rhythm, space } from '../theme'
 import { Screen } from '../components/Screen'
 import { SearchField } from '../components/SearchField'
@@ -36,6 +37,8 @@ export function CurrencyScreen(): React.JSX.Element {
   const { t } = useTranslation()
   const { accent } = useAccent()
   const insets = useSafeAreaInsets()
+  const listSides = useColumnSides(styles.list)
+  const labelSides = useColumnSides(styles.skeletonLabel)
   const localeDefault: FiatCurrency = resolveDefaultFiat(i18n.language)
   const [current, setCurrent] = useState<FiatCurrency>(localeDefault)
   const [currencies, setCurrencies] = useState<FiatCurrencyOption[] | null>(null)
@@ -119,7 +122,7 @@ export function CurrencyScreen(): React.JSX.Element {
 
       {currencies === null || !transitionDone ? (
         <>
-          <View style={styles.skeletonLabel}>
+          <View style={[styles.skeletonLabel, labelSides]}>
             <Skeleton width={110} height={font.leading.sm} />
           </View>
           <PickerSkeleton />
@@ -137,12 +140,7 @@ export function CurrencyScreen(): React.JSX.Element {
           windowSize={5}
           removeClippedSubviews
           ListEmptyComponent={<EmptyState message={t('currency.noResult')} />}
-          contentContainerStyle={{
-            // A section label has no padding of its own, as the first row of a plain list has.
-            paddingTop: space.lg,
-            paddingHorizontal: space.xl,
-            paddingBottom: space.xl + insets.bottom,
-          }}
+          contentContainerStyle={{ ...styles.list, paddingBottom: space.xl + insets.bottom, ...listSides }}
           // Air above every header but the first, so All reads as a new group rather than as the last
           // row of the top currencies.
           renderSectionHeader={({ section }) =>
@@ -176,6 +174,11 @@ const styles = StyleSheet.create({
   container: {
     paddingTop: space.xl,
     paddingBottom: 0,
+  },
+  list: {
+    // A section label has no padding of its own, as the first row of a plain list has.
+    paddingTop: space.lg,
+    paddingHorizontal: space.xl,
   },
   // The list's own opening, so the rows stay put when it lands.
   skeletonLabel: {
