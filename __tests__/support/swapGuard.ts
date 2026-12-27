@@ -1,12 +1,16 @@
 import type ReactTestRenderer from 'react-test-renderer'
 import { SWAP_GUARD_MS } from '../../src/hooks/useSwapGuard'
 
+let ahead = 0
+
 // Runs a press as one made after the guard on a button that just took another's place has passed
-// (useSwapGuard), with that clock moved for the press alone and no timer fired. Swapped by hand and put
+// (useSwapGuard), with that clock moved for the press alone and no timer fired. Each press runs further
+// ahead than the last, since a step that one brings is armed on the moved clock. Swapped by hand and put
 // back, never through jest.spyOn, since the React Native preset's `performance.now` is already a jest.fn.
 export async function pastSwapGuard(press: () => unknown): Promise<void> {
+  ahead += SWAP_GUARD_MS
   const now = performance.now
-  performance.now = () => (now.call(performance) ?? 0) + SWAP_GUARD_MS
+  performance.now = () => (now.call(performance) ?? 0) + ahead
   try {
     await press()
   } finally {

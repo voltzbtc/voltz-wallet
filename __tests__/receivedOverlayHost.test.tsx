@@ -338,6 +338,16 @@ describe('the age of the rate', () => {
     expect(joined(tree)).toContain(' $300.00 ')
   })
 
+  test('with the clock set back the line still comes from a new read', async () => {
+    const { tree, answer } = await receivedAfter(-3_600_000)
+    expect(joined(tree)).not.toContain('$')
+
+    await ReactTestRenderer.act(async () => {
+      answer({ USD: 600000 })
+    })
+    expect(joined(tree)).toContain(' $300.00 ')
+  })
+
   test('a new read that fails leaves no fiat line, never the old figure', async () => {
     const { tree, fail } = await receivedAfter(PRICE_MAX_AGE_MS * 10)
     await ReactTestRenderer.act(async () => {

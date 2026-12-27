@@ -148,7 +148,7 @@ async function press(label: string): Promise<void> {
     throw new Error(`not found: ${label}`)
   }
   const now = () => act(() => node.props.onPress())
-  await (label === t('merchant.newCharge') ? pastSwapGuard(now) : now())
+  await ([t('merchant.newCharge'), t('merchant.charge')].includes(label) ? pastSwapGuard(now) : now())
 }
 async function answer(label: string): Promise<void> {
   await act(() => answerQuestion(tree!, label))
@@ -867,6 +867,28 @@ describe('the enlarged code', () => {
     await pass(1_000)
     expect(has(t('merchant.expired'))).toBe(true)
     expect(qr()).toEqual([])
+    closed()
+  })
+
+  // The place of the small code is told a moment after the tap, and by then the screen can be another's.
+  test.each([
+    ['a lock', () => act(() => lock(true))],
+    ['a card', () => tag()],
+  ])('%s between the tap and the measure keeps it from opening', async (_, meanwhile) => {
+    await mountWithCode()
+    let told: () => void = () => undefined
+    for (const node of tree!.root.findAll(n => n.props.accessibilityLabel === LABEL())) {
+      const host = node.instance as { measureInWindow?: unknown } | null
+      if (host && typeof host.measureInWindow === 'function') {
+        host.measureInWindow = (cb: (x: number, y: number, width: number) => void) => {
+          told = () => cb(100, 200, 204)
+        }
+      }
+    }
+    await act(() => codes()[0]!.props.onPress())
+    await meanwhile()
+    await act(() => told())
+    expect(qr()).toEqual([ONE])
     closed()
   })
 

@@ -78,14 +78,16 @@ export function ReceivedOverlayHost({ onAnnounced, onDismiss }: Props): React.JS
   }, [])
 
   // Best effort, since a missing rate only hides a figure. An answer older than the one held is
-  // dropped, so a slow read never takes the place of a newer one.
+  // dropped, so a slow read never takes the place of a newer one, while the one held still counts: after
+  // the clock is set back every new read is dated before it.
   const readRates = useCallback((): Promise<Rates | null> => {
     const begun = basis.current
     const run = (async () => {
       const currency = await resolveDisplayCurrency(language.current)
       const readAt = Date.now()
       const answer = await sparkGetFiatRates(Array.from(new Set([currency, 'USD'])))
-      if (mounted.current && begun === basis.current && !(rates.current && rates.current.readAt > readAt)) {
+      const held = freshRates()
+      if (mounted.current && begun === basis.current && !(held && held.readAt > readAt)) {
         const value = rateFor(answer, currency)
         rates.current = { fiat: value === null ? null : { value, currency }, usd: rateFor(answer, 'USD'), readAt }
       }

@@ -205,7 +205,7 @@ async function press(label: string): Promise<void> {
     ReactTestRenderer.act(async () => {
       node.props.onPress()
     })
-  await (label === t('merchant.newCharge') ? pastSwapGuard(now) : now())
+  await ([t('merchant.newCharge'), t('merchant.charge')].includes(label) ? pastSwapGuard(now) : now())
   await settle()
 }
 
@@ -453,6 +453,27 @@ describe('typing and charging (I4)', () => {
       expect(has(t('merchant.approxSats', { amount: formatSats(fiatToSats(100, 570_000)) }))).toBe(true)
     })
 
+    test('a price that lands as the old one lapses still counts when the next read fails', async () => {
+      mockSdk.rates = [600_000]
+      await mount()
+      await keys('1', '0', '0')
+      let answer: (rates: Record<string, number>) => void = () => undefined
+      spark.sparkGetFiatRates.mockImplementationOnce(() => new Promise(resolve => { answer = resolve }))
+      wall += 61_000
+      await foreground()
+      wall += 124_000
+      mockSdk.rates = [new Error('offline')]
+      // Both in one batch, so the return is told before a render has seen the answer.
+      await ReactTestRenderer.act(async () => {
+        answer({ BRL: 570_000 })
+        await new Promise(resolve => setImmediate(resolve))
+        await foreground()
+      })
+      await settle()
+      expect(has(MISSING())).toBe(false)
+      expect(has(t('merchant.approxSats', { amount: formatSats(fiatToSats(100, 570_000)) }))).toBe(true)
+    })
+
     test('with the clock set back the price is read again, and a pick and a press go by the new one', async () => {
       mockSdk.rates = [600_000, 570_000, 560_000, 550_000]
       await mount()
@@ -588,12 +609,15 @@ describe('typing and charging (I4)', () => {
     const [button] = tree!.root.findAll(
       node => node.props.label === t('merchant.charge') && typeof node.props.onPress === 'function',
     )
-    jest.useFakeTimers({ doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate', 'Date'] })
+    // The guard on Charge is timed on `performance`, which stays the one the mount was timed on.
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate', 'Date', 'performance'] })
     try {
-      await ReactTestRenderer.act(async () => {
-        button.props.onPress()
-        await jest.advanceTimersByTimeAsync(0)
-      })
+      await pastSwapGuard(() =>
+        ReactTestRenderer.act(async () => {
+          button.props.onPress()
+          await jest.advanceTimersByTimeAsync(0)
+        }),
+      )
       expect(spark.sparkCreateCharge).toHaveBeenCalledWith(7852)
       await ReactTestRenderer.act(async () => {
         await jest.advanceTimersByTimeAsync(20_000)
@@ -1182,6 +1206,21 @@ describe('Paid (I3)', () => {
     await pastSwapGuard(pressNow)
     expect(has(t('merchant.paid'))).toBe(false)
     expect(drew('R$ 0')).toBe(true)
+  })
+
+  // A press from a screen reader or a keyboard comes with no touch, so no view can take it.
+  test('a press with no touch right after Cancel makes no second code', async () => {
+    await mount()
+    await chargeTwentyOne()
+    await press(t('common.cancel'))
+    mockSdk.invoices = ['lnbc78520n1again']
+    const pressNow = () => ReactTestRenderer.act(async () => labelled('merchant.charge').props.onPress())
+    await pressNow()
+    await settle()
+    expect(spark.sparkCreateCharge).toHaveBeenCalledTimes(1)
+    await pastSwapGuard(pressNow)
+    await settle()
+    expect(spark.sparkCreateCharge).toHaveBeenCalledTimes(2)
   })
 
   // A press fires as the finger lifts, so timing the press alone lets a slow one through.

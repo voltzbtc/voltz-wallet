@@ -147,9 +147,10 @@ No Lightning card has paid a charge on a device yet.
 
 ## The receipt
 
-Charge, Cancel, New charge and Back stand in one place, each on its own step. A touch that starts in the half
-second after a step comes up reaches none of its buttons (`useSwapGuard`), so one meant for Cancel as the
-payment lands never takes Paid off the screen, and a double tap on Cancel never makes a second code.
+Charge, Cancel, New charge and Send as photo stand in one place, each on its own step. A touch that starts in
+the half second after a step comes up reaches none of its buttons (`useSwapGuard`), so one meant for Cancel as
+the payment lands never takes Paid off the screen, and a double tap on Cancel never makes a second code. Charge
+and New charge ask the same of a press that comes with no touch, from a screen reader or a keyboard.
 
 Paid can offer Print receipt and Send receipt over New charge. Print hands the receipt to the phone's
 print screen, or to the printer the owner chose. Send draws it in Paid's place, on paper white (`PaperReceipt`,

@@ -388,7 +388,8 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
     const at = Date.now()
     if (held.kind === 'known') {
       if (priceIsOld(held.readAt, at)) {
-        setRate({ kind: 'again' })
+        // Judged again on what the update finds, since an answer can have come since the last render.
+        setRate(kept => (kept.kind === 'known' && priceIsOld(kept.readAt, at) ? { kind: 'again' } : kept))
       } else if (at - held.readAt < PRICE_READ_EVERY_MS) {
         return
       }
@@ -847,12 +848,13 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
   const codeDrawn =
     phase.kind === 'code' ? { invoice: phase.charge.invoice, expired: hasExpired(phase.charge, now) } : null
   const card = useChargeCard(codeNow, codeDrawn, t('merchant.cardPrompt'))
-  // One button under a finger becomes another with each step: Charge, Cancel, New charge and Back stand in
-  // one place, and New code where a card's button was. A touch meant for the last step answers nothing in the
-  // next, so a payment landing under a finger on its way to Cancel never costs Paid, and a double tap on
+  // One button under a finger becomes another with each step: Charge, Cancel, New charge and Send as photo
+  // stand in one place, and New code where a card's button was. A touch meant for the last step answers nothing
+  // in the next, so a payment landing under a finger on its way to Cancel never costs Paid, and a double tap on
   // Cancel never makes a second code for the same amount.
   const guard = useSwapGuard()
-  const step = codeDrawn?.expired ? 'expired' : phase.kind === 'creating' || phase.kind === 'restoring' ? 'keypad' : phase.kind
+  const typing = phase.kind === 'keypad' || phase.kind === 'creating' || phase.kind === 'restoring'
+  const step = typing ? 'keypad' : codeDrawn?.expired ? 'expired' : phase.kind
   useLayoutEffect(() => guard.arm(), [step, guard])
   const said = cardWords(card.line, t)
   const tap = card.line?.kind === 'tap' ? card.line.tap : null
@@ -1226,7 +1228,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
               // A label on two lines takes from a short window the height the amount is read in.
               singleLine={large}
               disabled={!chargeable || waiting}
-              onPress={() => unit !== null && charge(typed, unit)}
+              onPress={() => !guard.early() && unit !== null && charge(typed, unit)}
             />
           </View>
         }>
