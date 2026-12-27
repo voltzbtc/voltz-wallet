@@ -503,10 +503,21 @@ describe('rateAfter', () => {
     expect(rateAfter({ kind: 'none' }, { value: 1, readAt: 1_000 }, 3_000)).toEqual(known(1, 1_000))
   })
 
+  test('a price held from before the clock was set back gives way to the next one', () => {
+    expect(rateAfter(known(1, 9_000), { value: 2, readAt: 1_000 }, 2_000)).toEqual(known(2, 1_000))
+  })
+
   test('a read that brought nothing leaves a price only while it counts', () => {
     expect(rateAfter(known(1, 0), null, AGE - 1)).toEqual(known(1, 0))
-    expect(rateAfter(known(1, 0), null, AGE)).toEqual({ kind: 'none' })
+    expect(rateAfter(known(1, 0), null, AGE)).toEqual({ kind: 'lapsed' })
+    expect(rateAfter(known(1, 9_000), null, 2_000)).toEqual({ kind: 'lapsed' })
+  })
+
+  test('only a start with no price says there is none, and a price that was known has lapsed', () => {
     expect(rateAfter({ kind: 'reading' }, null, 0)).toEqual({ kind: 'none' })
     expect(rateAfter({ kind: 'none' }, null, 0)).toEqual({ kind: 'none' })
+    expect(rateAfter({ kind: 'again' }, null, 0)).toEqual({ kind: 'lapsed' })
+    expect(rateAfter({ kind: 'lapsed' }, null, 0)).toEqual({ kind: 'lapsed' })
+    expect(rateAfter({ kind: 'lapsed' }, { value: 1, readAt: 1_000 }, 3_000)).toEqual(known(1, 1_000))
   })
 })

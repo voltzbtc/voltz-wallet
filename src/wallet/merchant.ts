@@ -143,8 +143,15 @@ export const NOTHING_TYPED: TypedCharge = { digits: '', unit: null, picked: null
 /** The display currency and what is known of its price. `rate` is null both while it is read and when it is missing. */
 export type ChargePrice = { currency: FiatCurrency; rate: number | null; missing: boolean }
 
-/** What is known of the currency's price. `readAt` is when the read that brought it left. */
-export type HeldRate = { kind: 'reading' } | { kind: 'none' } | { kind: 'known'; value: number; readAt: number }
+/**
+ * What is known of the currency's price. `reading` is before the first answer and `none` is a start with no
+ * price, or a press that found none. `known` holds one, with the moment its read left. Once that is too old
+ * it is `again` while the next read is out and `lapsed` after one that brought nothing. Those two keep
+ * the unit on screen, so the digits typed in the currency stay and the next ones count in it.
+ */
+export type HeldRate =
+  | { kind: 'reading' | 'none' | 'again' | 'lapsed' }
+  | { kind: 'known'; value: number; readAt: number }
 
 /**
  * The price once a read answers, null for none. The newest read wins whatever the order of the answers, and
@@ -152,10 +159,13 @@ export type HeldRate = { kind: 'reading' } | { kind: 'none' } | { kind: 'known';
  */
 export function rateAfter(held: HeldRate, read: { value: number; readAt: number } | null, now: number): HeldRate {
   const kept = held.kind === 'known' && !priceIsOld(held.readAt, now) ? held : null
-  if (read === null || (kept !== null && kept.readAt > read.readAt)) {
-    return kept ?? { kind: 'none' }
+  if (kept !== null && (read === null || kept.readAt > read.readAt)) {
+    return kept
   }
-  return { kind: 'known', ...read }
+  if (read !== null) {
+    return { kind: 'known', ...read }
+  }
+  return { kind: held.kind === 'reading' || held.kind === 'none' ? 'none' : 'lapsed' }
 }
 
 function sameUnit(a: ChargeUnit, b: ChargeUnit): boolean {

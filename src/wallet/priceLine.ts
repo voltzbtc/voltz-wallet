@@ -14,9 +14,10 @@ export type PriceLine =
   | { status: 'price'; rate: number; currency: FiatCurrency; current: boolean; readAt: number }
 
 // A figure a read went out for at `readAt` no longer counts as current. The age counts from the moment the read
-// left, not from its answer, so a slow answer spends its own time from the three minutes.
+// left, not from its answer, so a slow answer spends its own time from the three minutes. A clock set back since
+// the read leaves no age to count, and a figure of unknown age is not current.
 export function priceIsOld(readAt: number, now: number): boolean {
-  return now - readAt >= PRICE_MAX_AGE_MS
+  return now < readAt || now - readAt >= PRICE_MAX_AGE_MS
 }
 
 // What a feed says for a currency. A rate that is absent or that no price can be is nothing to show.

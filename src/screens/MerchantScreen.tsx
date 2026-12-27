@@ -382,14 +382,13 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
   }, [])
 
   // The mode stays open for a whole day, so a price is read again while it holds and counts only for the
-  // app's own age of one (priceLine.ts). Past it nothing is converted by it or stated from it, and the
-  // currency stays selected while the next read is out, as at the start.
+  // app's own age of one (priceLine.ts). Past it nothing is converted by it or stated from it.
   const keepRate = useCallback((): void => {
     const held = rateNow.current
     const at = Date.now()
     if (held.kind === 'known') {
       if (priceIsOld(held.readAt, at)) {
-        setRate({ kind: 'reading' })
+        setRate({ kind: 'again' })
       } else if (at - held.readAt < PRICE_READ_EVERY_MS) {
         return
       }
@@ -628,7 +627,8 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
         show({ kind: 'keypad', failed: false })
         return
       }
-      setRate(held => rateAfter(held, fresh, fresh.readAt))
+      const at = Date.now()
+      setRate(held => rateAfter(held, fresh, at))
       sats = chargeSats(amount, as, fresh.value)
       fiat = { typed: amount, currency: as.currency, rate: fresh.value }
     } else {
@@ -1169,10 +1169,11 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
   // to it, or a longer sentence would move them. At the largest text sizes the keys are at their floor and a
   // sentence wraps in the scrolling area.
   const underFigure = (): React.ReactNode => {
-    if (wrong === null && (waiting || rate.kind === 'reading')) {
+    if (wrong === null && (waiting || rate.kind === 'reading' || rate.kind === 'again')) {
       return <Skeleton width={LINE_SKELETON} height={lineHeight} style={styles.centredBox} />
     }
-    const missing = price?.missing ? t('merchant.noRate', { currency: price.currency }) : null
+    const missing =
+      price !== null && (noRate || rate.kind === 'lapsed') ? t('merchant.noRate', { currency: price.currency }) : null
     const sentence = wrong ?? missing
     if (sentence !== null) {
       const told = {
