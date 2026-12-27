@@ -4,6 +4,8 @@
     { "name": "welcome", "boot": "welcome", "expect": [{ "key": "welcome.import" }] },
     { "name": "restore-empty", "boot": "welcome", "steps": [{ "tap": { "key": "welcome.import" } }], "expect": [{ "key": "import.subtitle" }] },
     { "name": "pin", "boot": "pin", "expect": [{ "key": "pin.enter" }] },
+    { "name": "pin-wrong", "boot": "pin", "steps": [{ "tap": { "text": "1" } }, { "tap": { "text": "1" } }, { "tap": { "text": "1" } }, { "tap": { "text": "1" } }, { "tap": { "text": "1" } }, { "tap": { "text": "1" } }], "expect": [{ "key": "pin.wrong" }] },
+    { "name": "pin-change", "boot": "app", "open": { "route": "ChangePin" }, "expect": [{ "key": "settings.changePin" }, { "key": "pin.enter" }] },
     { "name": "home", "boot": "app", "expect": [{ "key": "home.bitcoinBalance" }] },
     { "name": "home-scrolled", "boot": "app", "steps": [{ "await": { "text": "USDB" } }, { "scroll": "down", "times": 3 }], "expect": [{ "key": "home.addAsset" }] },
     { "name": "drawer", "boot": "app", "open": { "drawer": true }, "expect": [{ "key": "settings.appearance" }] },

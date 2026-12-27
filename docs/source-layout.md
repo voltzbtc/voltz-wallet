@@ -95,6 +95,7 @@ src/
   hooks/  navigation/  components/  screens/
     hooks/useWindowLayout.ts   the one reader of a side inset, and what turns a window into the widths
                         and side padding a screen, a sheet, a list and the menu are drawn at
+    hooks/usePinLayout.ts   how the PIN screen stands in the height it gets, and how tall its keys are
   assets/               bundled flags, asset and network marks, logos
 native/dnssec/          the Rust crate that proves a BIP-353 record on the device, behind a C interface and JNI
 __tests__/              the suite

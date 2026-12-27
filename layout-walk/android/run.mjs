@@ -163,6 +163,9 @@ async function walk(config) {
   mkdirSync(dir, { recursive: true })
   const size = config.dp.map(dp => Math.round((dp * config.density) / 160))
   shell('wm', 'size', size.join('x'))
+  shell('settings', 'put', 'system', 'user_rotation', config.rotate ?? 0)
+  // What a photo and a tap are measured in, which the turned screen has the other way round.
+  const seen = config.rotate ? [size[1], size[0]] : size
   shell('wm', 'density', config.density)
   shell('settings', 'put', 'system', 'font_scale', config.fontScale ?? 1)
   await sleep(4000)
@@ -197,7 +200,7 @@ async function walk(config) {
   for (const screen of screensFor('android', config)) {
     const why = reasonToStop()
     report.shots.push(
-      why ? { name: screen.name, status: 'missing', notes: [why], remarks: [], seconds: 0 } : await shoot(screen, dir, size),
+      why ? { name: screen.name, status: 'missing', notes: [why], remarks: [], seconds: 0 } : await shoot(screen, dir, seen),
     )
     writeFileSync(join(dir, 'report.json'), JSON.stringify(report, null, 1))
   }
