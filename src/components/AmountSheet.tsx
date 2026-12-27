@@ -32,7 +32,7 @@ import { Figure } from './Amount'
 import { Row } from './Row'
 import { Touch } from './Touch'
 import { useAnnounced } from '../hooks/useAnnounced'
-import { UNDER_KEYPAD, availablePads, largeShares, useAmountLayout } from '../hooks/useAmountLayout'
+import { type AmountLines, UNDER_KEYPAD, availablePads, largeShares, useAmountLayout } from '../hooks/useAmountLayout'
 import { useSideBySide } from '../hooks/useSideBySide'
 import { useColors } from '../hooks/useTheme'
 import { sheetSides, useWindowLayout } from '../hooks/useWindowLayout'
@@ -200,6 +200,27 @@ function parseBtc(raw: string): number | null {
   return sats > 0 ? sats : null
 }
 
+// The lines the form is worked out from while the sheet is open. One that goes keeps its count until the next
+// opening, so a balance spent meanwhile moves no key, and neither do the lines a closing sheet loses on its
+// way out.
+function useCountedLines(visible: boolean, said: AmountLines): AmountLines {
+  const counted = useRef(said)
+  const open = useRef(false)
+  if (visible) {
+    const before = open.current ? counted.current : said
+    counted.current = {
+      units: said.units || before.units,
+      kinds: said.kinds || before.kinds,
+      limits: said.limits || before.limits,
+      available: said.available || before.available,
+      useAll: said.useAll || before.useAll,
+      note: said.note || before.note,
+    }
+  }
+  open.current = visible
+  return counted.current
+}
+
 // A private keypad, so the OS keyboard never covers the value being typed.
 //
 // It is drawn on Sheet, which brings the safe-area bottom padding and, when the note field shows, the
@@ -256,7 +277,7 @@ export function AmountSheet(props: Props): React.JSX.Element {
   const bottomInset = useSafeAreaInsets().bottom
   const shares = largeShares(useWindowDimensions(), bottomInset)
   const showComment = commentMax !== undefined && commentMax > 0
-  const lines = {
+  const said = {
     units: Boolean(satsBtcToggle),
     kinds: Boolean(chargeReceiveToggle),
     limits: [min, max, tokenBounds?.min, tokenBounds?.max].some(end => end !== undefined) || Boolean(mayCome?.limits),
@@ -266,6 +287,7 @@ export function AmountSheet(props: Props): React.JSX.Element {
     useAll: onUseAll !== undefined || Boolean(mayCome?.useAll),
     note: showComment,
   }
+  const lines = useCountedLines(visible, said)
   const held = useAmountLayout(large, lines)
   const halves = held?.halves ?? null
   const endSide = sheetSides(useWindowLayout())?.padding.end ?? space.xl
@@ -580,7 +602,7 @@ export function AmountSheet(props: Props): React.JSX.Element {
   // A form whose title is in the scroll is read by its title first, and the figure held over the scroll
   // comes before it, so the figure's box says both and the title in the scroll keeps quiet.
   const saysTitle = held !== null && pinned && !titlePinned
-  const said = money ? `${money.before ?? ''}${digits}${money.after ?? ''}` : `${digits}\u00A0${effUnit}`
+  const figureSaid = money ? `${money.before ?? ''}${digits}${money.after ?? ''}` : `${digits}\u00A0${effUnit}`
 
   const header = (
     <View style={styles.header}>
@@ -666,7 +688,7 @@ export function AmountSheet(props: Props): React.JSX.Element {
         <View
           testID="amount-pinned"
           accessible={saysTitle ? true : undefined}
-          accessibilityLabel={saysTitle ? `${heading}, ${said}` : undefined}
+          accessibilityLabel={saysTitle ? `${heading}, ${figureSaid}` : undefined}
           // Each half's parts stay native views, or Android reads them by height, across the two.
           collapsable={halves ? false : undefined}
           style={[styles.pinned, halves && styles.pinnedHalf, beside]}>

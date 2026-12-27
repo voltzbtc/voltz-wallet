@@ -171,6 +171,18 @@ describe.each(FORMS)('%s', (name, window) => {
     same()
   })
 
+  test('a line that goes while the sheet is open moves none of them either, and the next opening counts anew', () => {
+    const tree = mount(window)
+    const whole = still(tree, window)
+    const gone = { available: undefined, onUseAll: undefined, min: undefined, max: undefined }
+    update(tree, gone)
+    expect(still(tree, window)).toEqual(whole)
+    update(tree, { ...gone, visible: false })
+    update(tree, gone)
+    // A window can fit these lines in the sheet's own form, whose keys the frames above do not name.
+    expect(at(tree, window).map(span)).toEqual(at(mount(window, gone), window).map(span))
+  })
+
   test("the reason Confirm is off is whole in Confirm's place, or scrolls in it", async () => {
     const tree = mount(window)
     const before = confirmFrame(at(tree, window))

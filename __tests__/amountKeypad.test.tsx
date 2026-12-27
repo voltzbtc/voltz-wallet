@@ -99,7 +99,6 @@ test('at the floor it holds one height, and a change of side draws it anew', () 
   expect(pad().instance === floor).toBe(false)
 })
 
-// Neither screen that draws it can give it a width or a look of its own.
 test('at a height of its rows it holds one height, and a change of it draws nothing anew', () => {
   const { pad, redraw } = draw({ rowHeight: 49 })
   const before = pad().instance
@@ -116,6 +115,7 @@ test('a row takes its share of the room, from 44 to its full height', () => {
   expect(keypadHeight(keypadRowIn(212))).toBe(212)
 })
 
+// Neither screen that draws it can give it a width or a look of its own.
 test('takes no style', () => {
   // @ts-expect-error the keypad has no `style`
   const { pad } = draw({ style: { width: 240 } })
