@@ -10,6 +10,7 @@ import app.usevoltz.browser.NativeVoltzBrowserPackage
 import app.usevoltz.dnssec.NativeVoltzDnssecPackage
 import app.usevoltz.durable.NativeVoltzDurablePackage
 import app.usevoltz.privacy.NativeVoltzPrivacyPackage
+import app.usevoltz.receipt.NativeVoltzReceiptPackage
 import app.usevoltz.review.NativeVoltzReviewPackage
 import app.usevoltz.qrimage.NativeVoltzQrImagePackage
 import app.usevoltz.restart.VoltzRestartPackage
@@ -38,6 +39,7 @@ class MainApplication : Application(), ReactApplication {
           add(NativeVoltzAgePackage())
           add(NativeVoltzReviewPackage())
           add(NativeVoltzSharePackage())
+          add(NativeVoltzReceiptPackage())
           add(NativeVoltzDnssecPackage())
           add(NativeVoltzBrowserPackage())
         },

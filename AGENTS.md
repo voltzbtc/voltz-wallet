@@ -115,8 +115,9 @@ reader of words for a screen.
 - **The theme is chosen at runtime, so a colour is read, never imported.** The person picks Dark,
   Light or the phone's under Appearance, kept per device, Dark until they pick. Styles come from
   `makeStyles` and colours from `useColors()` in `hooks/useTheme.tsx`; importing `palettes` or
-  `themes` is a lint error outside the files that pin the dark one (the camera, the address card and
-  the receipt); the splash is pinned by a `ThemeScope` in `App.tsx`. Text and icons take the
+  `themes` is a lint error outside the files that pin one (the camera, the address card and
+  the receipt pin the dark, and the receipt on paper the light); the splash is pinned by a
+  `ThemeScope` in `App.tsx`. Text and icons take the
   accent's ink, and a shape under black content takes its fill (`useAccent()`), since the brand
   orange is too light to read as text on the light ground. The native cover and the Android
   navigation bar follow the night mode the app sets; the launch screens stay black. An Android
@@ -271,6 +272,10 @@ before changing the code a trap names, and change both files together.
     clears the cover's away flag, since nothing orders it against `sceneDidBecomeActive`. RNFB's
     `observe()` runs in `didFinishLaunching` because the tap that launched the app may miss a delegate
     set later. [app-lock](docs/app-lock.md), [push-notifications](docs/push-notifications.md)
+46. **A card's OK is not a payment, its ERROR is not a refusal, and its server is a host the card's
+    writer chose.** Once a card's server is sent a code's invoice, that code takes no other card. Only
+    `cardTap.ts` sends it, and every answer goes through `cardStep`, which drops one whose tap or code is
+    no longer there. [trust-model](docs/trust-model.md)
 
 ## Tests
 

@@ -106,6 +106,27 @@ export class ReaderHeldByExit extends Error {
   }
 }
 
+// The server of a Lightning card tapped in charge mode answered its first request with its own refusal
+// (LUD-03, status ERROR). No invoice had been named to it yet. `reason` is that server's text as it came,
+// so it stays out of the message, which can reach a log.
+export class CardRefused extends Error {
+  readonly reason: string
+
+  constructor(reason: string) {
+    super('the card server refused')
+    this.name = 'CardRefused'
+    this.reason = reason
+  }
+}
+
+// A card whose text or first answer is not an LNURL-withdraw request, so there is nothing to pay with.
+export class CardNotPayable extends Error {
+  constructor() {
+    super('not a card that pays')
+    this.name = 'CardNotPayable'
+  }
+}
+
 // A batch of the wallet was sent and its outcome is not known, so no other batch is prepared or paid
 // from it until the person resolves that one (batchInDoubt.ts). Nothing reached the SDK.
 export class BatchInDoubt extends Error {
@@ -347,8 +368,12 @@ function isDeleted(cause: unknown): boolean {
 // A binding error's message is only `SdkError.<Variant>`, so String(cause) never holds what the SDK
 // said. Its words ride in inner[0] for the variants that carry a sentence.
 export function sdkWords(cause: unknown): string {
+  return sdkSentence(cause).toLowerCase()
+}
+
+function sdkSentence(cause: unknown): string {
   const inner = typeof cause === 'object' && cause !== null ? (cause as { inner?: unknown }).inner : undefined
-  return Array.isArray(inner) && typeof inner[0] === 'string' ? inner[0].toLowerCase() : ''
+  return Array.isArray(inner) && typeof inner[0] === 'string' ? inner[0] : ''
 }
 
 // The SDK's refusal of a lapsed bolt11 at send, made before anything moves, a conversion included
@@ -361,6 +386,25 @@ export function isExpiredInvoiceRefusal(cause: unknown): boolean {
 // Whether a binding error is the given SdkError variant. The tag is the variant's name.
 function isVariant(cause: unknown, tag: string): boolean {
   return typeof cause === 'object' && cause !== null && (cause as { tag?: unknown }).tag === tag
+}
+
+// `parse` hands every failure of its own over as an InvalidInput, a server's refusal included
+// (From<ParseError>, core/src/error.rs), so only the words tell them apart. The rest of a refusal's
+// words are the server's.
+const PARSE_REFUSED = /^(?:lnurl error: )?endpoint error: ?/i
+
+// What a failed `parse` of a card's link says of the card. A server that refused, or a link the SDK
+// turned away before it asked any server, is a fact about the card. Anything else, a body that does not
+// read included, may be the connection's doing and comes back as it is.
+export function cardReadFailure(cause: unknown): unknown {
+  const sentence = sdkSentence(cause)
+  if (PARSE_REFUSED.test(sentence)) {
+    return new CardRefused(sentence.replace(PARSE_REFUSED, ''))
+  }
+  if (isVariant(cause, 'InvalidInput') && !sdkWords(cause).includes('error calling lnurl endpoint')) {
+    return new CardNotPayable()
+  }
+  return cause
 }
 
 // The SDK's refusal of a sale under the conversion minimum, with that minimum in the base units of the

@@ -6,6 +6,7 @@ import { FooterAnswer, Screen } from '../components/Screen'
 import { ScreenTitle } from '../components/ScreenTitle'
 import { Card } from '../components/Card'
 import { Row } from '../components/Row'
+import { MenuRow } from '../components/MenuRow'
 import { Notice } from '../components/Notice'
 import { TabIcon, type TabIconName } from '../components/TabIcon'
 import { Txt } from '../components/Txt'
@@ -24,8 +25,14 @@ import { getActiveWalletId } from '../wallet/walletRegistry'
 import { PRIMARY_ID } from '../wallet/seed'
 import { ChargeModeHeldByExit, startChargeMode } from '../wallet/merchantMode'
 import { exitHoldOnSigner, type SendHold } from '../wallet/exitHold'
-import { counterHasReceipts } from '../wallet/receiptOut'
-import { loadReceiptPrefs, saveReceiptPrefs, SHOP_NAME_MAX, type ReceiptPrefs } from '../wallet/settings'
+import { canPickPrinter, counterHasReceipts, pickPrinter } from '../wallet/receiptOut'
+import {
+  loadReceiptPrefs,
+  saveReceiptPrefs,
+  SHOP_NAME_MAX,
+  type PickedPrinter,
+  type ReceiptPrefs,
+} from '../wallet/settings'
 
 // The platform switch's own size, so the row keeps its shape when the setting is read.
 const SWITCH_WIDTH = 51
@@ -40,14 +47,18 @@ const readHold = (): Promise<SendHold> =>
 
 const LANDED = Promise.resolve(true)
 
+const AT_START = { start: 0, end: 0 }
+
 // The owner's receipt settings of the active wallet, as the file holds them and as the card draws them.
-// Null until they are read, since a switch drawn off before that would say the phone's screens are
-// closed when the file has them open.
+// Null until they are read, a read the platform refused included, since a switch drawn off before that
+// would say the phone's screens are closed when the file has them open.
 function useReceiptSettings() {
   const [stored, setStored] = useState<(ReceiptPrefs & { walletId: string }) | null>(null)
   const [shopName, setShopName] = useState('')
   const [phoneScreens, setPhoneScreens] = useState(false)
   const [switching, setSwitching] = useState(false)
+  const [printer, setPrinter] = useState<PickedPrinter | null>(null)
+  const [savingPrinter, setSavingPrinter] = useState(false)
   const [notSaved, setNotSaved] = useState(false)
   const alive = useRef(true)
   // Whether every write so far landed, for Start to wait on. A failure is answered once, to whoever
@@ -59,11 +70,12 @@ function useReceiptSettings() {
     getActiveWalletId()
       .then(async id => {
         const walletId = id ?? PRIMARY_ID
-        const read = await loadReceiptPrefs(walletId)
+        const read = await loadReceiptPrefs(walletId, 'rejects')
         if (alive.current) {
           setStored({ ...read, walletId })
           setShopName(read.shopName ?? '')
           setPhoneScreens(read.phoneScreens)
+          setPrinter(read.printer)
         }
       })
       .catch((err: unknown) => console.warn(`receipt settings not read: ${(err as Error)?.name ?? 'unknown'}`))
@@ -108,6 +120,16 @@ function useReceiptSettings() {
   leave.current = saveName
   useEffect(() => () => leave.current(), [])
 
+  // As the switch below, a printer the file refused goes back to the one the counter would print on.
+  async function keepPrinter(next: PickedPrinter | null): Promise<void> {
+    setPrinter(next)
+    setSavingPrinter(true)
+    if (!(await save({ printer: next }))) {
+      setPrinter(printer)
+    }
+    setSavingPrinter(false)
+  }
+
   return {
     loaded: stored !== null,
     shopName,
@@ -124,6 +146,21 @@ function useReceiptSettings() {
       }
       setSwitching(false)
     },
+    printer,
+    savingPrinter,
+    // A list closed without a choice leaves the printer as it was, and so does one that answers after the
+    // screen is gone, since the mode may have started on the settings of before.
+    async choosePrinter(): Promise<void> {
+      try {
+        const picked = await pickPrinter(printer)
+        if (picked !== null && alive.current) {
+          await keepPrinter(picked)
+        }
+      } catch (err) {
+        console.warn(`printers not listed: ${(err as Error | null)?.name ?? 'unknown'}`)
+      }
+    },
+    removePrinter: (): Promise<void> => keepPrinter(null),
     notSaved,
     // Everything on the card, written. False when some of it was not, so the mode never starts on
     // settings other than the ones the owner sees.
@@ -147,6 +184,7 @@ export function MerchantIntroScreen(): React.JSX.Element {
   const [starting, setStarting] = useState(false)
   const [failed, setFailed] = useState(false)
   const receipts = useReceiptSettings()
+  const [nameAtRest, setNameAtRest] = useState(true)
 
   useEffect(() => {
     let live = true
@@ -195,28 +233,31 @@ export function MerchantIntroScreen(): React.JSX.Element {
     { icon: 'lock', text: t('merchant.introExit') },
   ]
 
+  const held = hold === 'exit' || hold === 'unread'
+
   return (
     <Screen
       scroll
-      keyboard
+      keyboard={counterHasReceipts()}
       layout="padded"
       footer={
         <View style={styles.footer}>
-          {hold === 'exit' || hold === 'unread' ? (
+          {(held || receipts.notSaved || failed) && (
             <FooterAnswer>
-              <Notice>
-                <Txt role="caption">{t(hold === 'exit' ? 'merchant.exitHeld' : 'merchant.exitUnknown')}</Txt>
-              </Notice>
+              <View style={styles.answers}>
+                {/* A setting that was not written holds Start as a start that failed does, so both answer over it. */}
+                {receipts.notSaved && <ErrorBox message={t('street.writeFailed')} />}
+                {failed && <ErrorBox message={t('merchant.startFailed')} />}
+                {held && (
+                  <Notice>
+                    <Txt role="caption">{t(hold === 'exit' ? 'merchant.exitHeld' : 'merchant.exitUnknown')}</Txt>
+                  </Notice>
+                )}
+              </View>
             </FooterAnswer>
-          ) : (
-            <>
-              {failed && (
-                <FooterAnswer>
-                  <ErrorBox message={t('merchant.startFailed')} />
-                </FooterAnswer>
-              )}
-              <GradientButton label={t('merchant.start')} disabled={hold !== 'none'} loading={starting} onPress={start} />
-            </>
+          )}
+          {!held && (
+            <GradientButton label={t('merchant.start')} disabled={hold !== 'none'} loading={starting} onPress={start} />
           )}
         </View>
       }>
@@ -243,10 +284,20 @@ export function MerchantIntroScreen(): React.JSX.Element {
                 label={t('merchant.shopName')}
                 value={receipts.shopName}
                 onChangeText={receipts.setShopName}
-                onBlur={receipts.saveName}
+                // Android scrolls a name longer than its line to the caret, which stays where typing left it,
+                // and iOS goes back to the start by itself. So the caret is held at the start at rest. A touch
+                // reports where it put the caret before the focus, and a hold still on by then moves it back.
+                selection={Platform.OS === 'android' && nameAtRest ? AT_START : undefined}
+                onSelectionChange={() => setNameAtRest(false)}
+                onFocus={() => setNameAtRest(false)}
+                onBlur={() => {
+                  setNameAtRest(true)
+                  receipts.saveName()
+                }}
                 placeholder={t('merchant.shopNameOptional')}
                 maxLength={SHOP_NAME_MAX}
                 autoCapitalize="words"
+                autoCorrect={false}
                 returnKeyType="done"
               />
             ) : (
@@ -257,7 +308,7 @@ export function MerchantIntroScreen(): React.JSX.Element {
             )}
             <View style={styles.phoneScreens}>
               <Row gap="md">
-                <Txt role="body" style={styles.factText}>
+                <Txt role="body" wholeWords unspacedWraps style={styles.factText}>
                   {t('merchant.phoneScreens')}
                 </Txt>
                 {receipts.loaded ? (
@@ -275,7 +326,35 @@ export function MerchantIntroScreen(): React.JSX.Element {
                 {t(Platform.OS === 'ios' ? 'merchant.phoneScreensIos' : 'merchant.phoneScreensAndroid')}
               </Txt>
             </View>
-            <ErrorBox message={receipts.notSaved ? t('street.writeFailed') : null} />
+            {canPickPrinter() && (
+              <View style={styles.printer}>
+                {receipts.loaded ? (
+                  <MenuRow
+                    label={t('merchant.printer')}
+                    value={receipts.printer?.name ?? t('merchant.choosePrinter')}
+                    onPress={receipts.choosePrinter}
+                    disabled={receipts.savingPrinter}
+                    divider={receipts.printer !== null}
+                  />
+                ) : (
+                  <MenuRow
+                    label={t('merchant.printer')}
+                    right={<Skeleton width="40%" height={font.leading.base} />}
+                    divider={false}
+                  />
+                )}
+                {receipts.printer !== null && (
+                  <MenuRow
+                    danger
+                    label={t('merchant.removePrinter')}
+                    onPress={receipts.removePrinter}
+                    disabled={receipts.savingPrinter}
+                    right={null}
+                    divider={false}
+                  />
+                )}
+              </View>
+            )}
           </Card>
         </>
       )}
@@ -301,5 +380,12 @@ const useStyles = makeStyles(colors => ({
   phoneScreens: {
     gap: space.sm,
   },
+  // The rows bring their own space above and below, in place of the card's.
+  printer: {
+    marginVertical: -space.lg,
+  },
   footer: stackedFooter,
+  answers: {
+    gap: space.md,
+  },
 }))

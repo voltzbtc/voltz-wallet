@@ -641,7 +641,14 @@ describe('Paid (I3)', () => {
 
 // A receipt speaks of a payment, so only Paid offers one, with the owner's switch on all along.
 test('no receipt button stands in any state but Paid', async () => {
-  const send = (): boolean => has(t('merchant.sendReceipt')) || has(t('merchant.sendPhoto'))
+  const RECEIPT_BUTTONS = [
+    'merchant.printReceipt',
+    'receipt.printAgain',
+    'merchant.sendReceipt',
+    'merchant.sendPhoto',
+    'merchant.sendPdf',
+  ]
+  const send = (): boolean => RECEIPT_BUTTONS.some(key => has(t(key)))
   await saveReceiptPrefs('b1bd', { phoneScreens: true })
   const shown = newCharge('lnbc78520n1shown', 7852, null, NOW)
   await noteCharge('b1bd', shown, NOW)
@@ -810,6 +817,18 @@ test('its header wraps, so Exit drops under a title that needs the whole width',
     .pop()!
   expect(row.node.findAllByType(Text).some(n => n.props.children === t('merchant.exit'))).toBe(true)
   expect(row.style.flexWrap).toBe('wrap')
+})
+
+// Its target is wider than a short word, and at the start of it the word would end short of the margin.
+test('Exit ends at the margin, beside its title and under it', async () => {
+  await mount()
+  const [exit] = tree!.root.findAll(
+    n =>
+      typeof n.type === 'string' &&
+      n.props.accessibilityRole === 'button' &&
+      n.findAllByType(Text).some(child => child.props.children === t('merchant.exit')),
+  )
+  expect(StyleSheet.flatten(exit.props.style)).toMatchObject({ alignItems: 'flex-end', marginStart: 'auto' })
 })
 
 // Jest measures nothing, so what follows reads the styles that decide each height and does the sum the

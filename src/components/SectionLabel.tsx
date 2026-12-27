@@ -13,7 +13,7 @@ type Props = {
 // belongs to the caller, as layout does for every primitive.
 export function SectionLabel({ children, style }: Props): React.JSX.Element {
   return (
-    <Txt role="section" tone="muted" style={style}>
+    <Txt role="section" tone="muted" wholeWords unspacedWraps style={style}>
       {children}
     </Txt>
   )
