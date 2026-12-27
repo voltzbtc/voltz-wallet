@@ -54,6 +54,14 @@ it('spaces a title from its subtitle and from what follows, and takes no style t
   expect(refused.marginBottom).toBe(rhythm.titleToContent)
 })
 
+it('keeps an amount the title speaks of in its group, over the space that follows', () => {
+  const tree = render(<ScreenTitle centered title="Paid" figure={<Text>R$ 21,00</Text>} />)
+  const [outer] = tree.root.findAllByType(View)
+  expect(texts(tree)).toEqual(['Paid', 'R$ 21,00'])
+  expect(outer!.findAllByType(Text)).toHaveLength(2)
+  expect(group(tree)).toMatchObject({ gap: rhythm.titleToSubtitle, marginBottom: rhythm.groupToAction })
+})
+
 it('draws the title, then the subtitle when there is one', () => {
   expect(texts(render(<ScreenTitle title="Title" subtitle="Under it" />))).toEqual(['Title', 'Under it'])
   expect(texts(render(<ScreenTitle title="Title" />))).toEqual(['Title'])

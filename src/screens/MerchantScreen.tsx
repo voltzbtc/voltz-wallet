@@ -196,6 +196,10 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
   const flashedAt = useRef(0)
   // Where the line that tells a failure was laid out, while it is up at the largest text sizes.
   const failedLine = useRef<{ y: number; height: number } | null>(null)
+  const paidList = useRef<ScrollView | null>(null)
+  // The height Paid is given, the height of what it holds, and where its word starts in that. None of them
+  // moves with the centring, so each can be laid out in any order.
+  const paidAt = useRef({ room: 0, holds: 0, word: 0 })
   const [currency, setCurrency] = useState<FiatCurrency | null>(null)
   const [rate, setRate] = useState<Rate>({ kind: 'reading' })
   // The digits typed, the unit they are in and the unit picked, in one object since none of them says how
@@ -886,6 +890,19 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
     )
   }
 
+  // Where a short window cuts Paid, it rests as low as shows the sats received whole, and never so low that
+  // the word leaves. At the largest text sizes it stays at its top, since the word and the figure fill it.
+  const restPaid = (part: Partial<typeof paidAt.current>): void => {
+    Object.assign(paidAt.current, part)
+    const { room, holds, word } = paidAt.current
+    if (large || room === 0) {
+      return
+    }
+    const past = rhythm.headerToContent + holds - room
+    const y = Math.max(0, Math.min(past, rhythm.headerToContent + word - space.sm))
+    paidList.current?.scrollTo({ y, animated: false })
+  }
+
   if (phase.kind === 'paid') {
     const paid = phase
     // A print or a send under way keeps its button, whatever the lock says meanwhile.
@@ -922,6 +939,12 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
           layout="center"
           measure="step"
           contentStyle={styles.paidBody}
+          scroller={{
+            ref: list => {
+              paidList.current = list
+            },
+            onLayout: event => restPaid({ room: event.nativeEvent.layout.height }),
+          }}
           footer={
             <View style={styles.footer}>
               {!large && answerInFooter}
@@ -929,22 +952,35 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
               <GradientButton label={t('merchant.newCharge')} onPress={() => toKeypad(true)} />
             </View>
           }>
-          <SuccessMark />
-          <View style={styles.paidFigures}>
-            <ScreenTitle centered title={t('merchant.paid')} />
-            <EntryFigure {...chargedParts(paid.charge, t)} heldLine />
-          </View>
-          <Card style={styles.receivedCard}>
-            <FigureRow label={t('merchant.received')} labelRole="label">
-              <Figure role="labelStrong">{t('merchant.sats', { amount: formatSats(paid.record.amountSat) })}</Figure>
-            </FigureRow>
-          </Card>
-          {large && (line !== null || showPrint || showSend) && (
-            <View style={styles.receiptActions}>
-              {answerInBody}
-              {actions}
+          <View
+            testID="paid"
+            style={styles.paid}
+            onLayout={event => restPaid({ holds: event.nativeEvent.layout.height })}>
+            <SuccessMark />
+            <View
+              testID="paid-word"
+              style={styles.paidWord}
+              onLayout={event => restPaid({ word: event.nativeEvent.layout.y })}>
+              <ScreenTitle
+                centered
+                title={t('merchant.paid')}
+                figure={<EntryFigure {...chargedParts(paid.charge, t)} heldLine />}
+              />
+              <Card>
+                <FigureRow label={t('merchant.received')} labelRole="label">
+                  <Figure role="labelStrong">
+                    {t('merchant.sats', { amount: formatSats(paid.record.amountSat) })}
+                  </Figure>
+                </FigureRow>
+              </Card>
+              {large && (line !== null || showPrint || showSend) && (
+                <View style={styles.receiptActions}>
+                  {answerInBody}
+                  {actions}
+                </View>
+              )}
             </View>
-          )}
+          </View>
         </Screen>
       </View>
     )
@@ -1320,16 +1356,20 @@ const styles = StyleSheet.create({
     padding: space.xl,
   },
   paidBody: {
-    gap: space.xl,
+    paddingTop: rhythm.headerToContent,
   },
-  paidFigures: {
+  // The mark, the word and the figure are one group, which the title closes.
+  paid: {
+    alignSelf: 'stretch',
+    alignItems: 'center',
     gap: space.sm,
   },
-  receivedCard: {
+  paidWord: {
     alignSelf: 'stretch',
   },
   receiptActions: {
     alignSelf: 'stretch',
+    marginTop: rhythm.groupToAction,
     gap: space.md,
   },
 })

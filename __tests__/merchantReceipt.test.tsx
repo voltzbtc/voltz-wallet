@@ -11,18 +11,22 @@ import {
   Share,
   StyleSheet,
   Text,
+  View,
 } from 'react-native'
 import QRCode from 'react-native-qrcode-svg'
 import Svg from 'react-native-svg'
 import RNFS from 'react-native-fs'
 import i18n from '../src/i18n'
+import { EntryFigure } from '../src/components/EntryFigure'
 import { FigureRow } from '../src/components/FigureRow'
 import { GradientButton } from '../src/components/GradientButton'
 import { Notice } from '../src/components/Notice'
 import { PaperReceipt, paperReceiptLayout } from '../src/components/PaperReceipt'
 import { ReceiptAnswer } from '../src/components/ReceiptAnswer'
+import { ScreenTitle } from '../src/components/ScreenTitle'
+import { SuccessMark } from '../src/components/SuccessMark'
 import { MerchantScreen } from '../src/screens/MerchantScreen'
-import { palettes } from '../src/theme'
+import { font, palettes, rhythm, space, touch } from '../src/theme'
 import { formatSats } from '../src/wallet/amount'
 import { formatFiat } from '../src/wallet/fiat'
 import { CARD_DIR, RECEIPT_PREFIX } from '../src/wallet/addressCard'
@@ -499,6 +503,117 @@ describe('what Paid offers', () => {
     } finally {
       await ReactTestRenderer.act(async () => Dimensions.set({ window: start, screen: start }))
     }
+  })
+})
+
+describe('how Paid stands', () => {
+  type Style = Record<string, number>
+  const flat = (node: ReactTestRenderer.ReactTestInstance): Style => StyleSheet.flatten(node.props.style) as Style
+  const part = (testID: string) => tree!.root.find(node => node.type === View && node.props.testID === testID)
+  const list = () => tree!.root.findAllByType(ScrollView)[0]!
+  const start = Dimensions.get('window')
+
+  async function paidAt(width: number, height: number, fontScale = 1): Promise<void> {
+    const size = { ...start, width, height, fontScale }
+    await ReactTestRenderer.act(async () => Dimensions.set({ window: size, screen: size }))
+    await allow()
+    await mount()
+    await toPaid()
+  }
+  afterEach(async () => {
+    await ReactTestRenderer.act(async () => Dimensions.set({ window: start, screen: start }))
+  })
+
+  // Added up from the styles drawn. A line of type with no height of its own takes 1.193 of its size on iOS.
+  const heights = () => {
+    const group = part('paid')
+    const mark = 2 * flat(group.findByType(SuccessMark).findAll(node => typeof node.type === 'string')[0]!).padding + 48
+    const title = tree!.root.findByType(ScreenTitle)
+    const { gap, marginBottom } = flat(title.findAllByType(View)[0]!)
+    const word = mark + flat(group).gap
+    const figure = font.leading.display
+    const received = 2 * space.lg + font.leading.sm
+    return {
+      word,
+      gaps: [flat(group).gap, gap, marginBottom],
+      holds: word + font.size.xxl * font.naturalLine + gap + figure + marginBottom + received,
+    }
+  }
+  const lay = (node: ReactTestRenderer.ReactTestInstance, y: number, height: number): Promise<void> =>
+    ReactTestRenderer.act(async () => node.props.onLayout({ nativeEvent: { layout: { x: 0, y, width: 312, height } } }))
+  const scrolls = () => (list().instance as { scrollTo: jest.Mock }).scrollTo
+  // What a window leaves Paid, under its header and over its buttons and their answer.
+  const room = (window: number, insets: number, answer: number): number => {
+    const buttons = labels().length
+    return window - insets - touch.min - (2 * space.xl + buttons * touch.action + (buttons - 1) * space.md) - answer
+  }
+  const ONE_LINE = font.leading.sm + space.md
+  const NOTICE_OF_TWO = 2 * font.leading.sm + 2 * space.lg + space.md
+
+  test('the mark, the word and the figure are one group, and the sats received stand a section under it', async () => {
+    await paidAt(411, 914)
+    expect(heights().gaps).toEqual([space.sm, space.sm, rhythm.section])
+    expect(labels().at(-1)).toBe(t('merchant.newCharge'))
+  })
+
+  test('the figure is drawn as the code draws it', async () => {
+    // The code caps its figure at the largest text and Paid does not.
+    const drawn = () => ({ ...tree!.root.findByType(EntryFigure).props, maxFontSizeMultiplier: undefined })
+    await mount()
+    mockSdk.invoices = ['lnbc78520n1shown']
+    await typeDigits('2', '1')
+    await press('merchant.charge')
+    const code = drawn()
+    await hear(paidRecord('lnbc78520n1shown'))
+    expectPaid()
+    expect(drawn()).toEqual(code)
+  })
+
+  // With both receipt buttons up, and no answer, a line of one or a notice of two.
+  test.each([
+    ['411 by 914, a notice', 411, 914, 76, NOTICE_OF_TWO, 0],
+    ['375 by 667, one line', 375, 667, 20, ONE_LINE, 0],
+    ['375 by 667, a notice', 375, 667, 20, NOTICE_OF_TWO, 6],
+    ['360 by 720, one line', 360, 720, 72, ONE_LINE, 0],
+    ['360 by 720, a notice', 360, 720, 72, NOTICE_OF_TWO, 5],
+    ['360 by 640, no answer', 360, 640, 72, 0, 1],
+    ['360 by 640, one line', 360, 640, 72, ONE_LINE, 33],
+    ['360 by 640, a notice', 360, 640, 72, NOTICE_OF_TWO, 85],
+  ])('%s: the sats received are whole, and the word too', async (_, width, height, insets, answer, past) => {
+    await paidAt(width, height)
+    expect(labels()).toHaveLength(3)
+    const { word, holds } = heights()
+    const given = room(height, insets, answer)
+    // The body is laid out before the buttons land and after, in whichever order with what it holds.
+    await lay(list(), 0, given + 2 * (touch.action + space.md))
+    await lay(part('paid-word'), word, holds - word)
+    await lay(part('paid'), 24, holds)
+    await lay(list(), 0, given)
+    const { y, animated } = scrolls().mock.calls.at(-1)![0]
+    expect(Math.round(y)).toBe(past)
+    expect(animated).toBe(false)
+    expect(y + given).toBeGreaterThanOrEqual(rhythm.headerToContent + holds)
+    expect(y).toBeLessThanOrEqual(rhythm.headerToContent + word)
+  })
+
+  test('on a window too short for both the word stays, and an answer that goes brings Paid back up', async () => {
+    await paidAt(360, 640)
+    const { word, holds } = heights()
+    await lay(part('paid'), 24, holds)
+    await lay(part('paid-word'), word, holds - word)
+    await lay(list(), 0, 100)
+    expect(scrolls()).toHaveBeenLastCalledWith({ y: rhythm.headerToContent + word - space.sm, animated: false })
+    await lay(list(), 0, 400)
+    expect(scrolls()).toHaveBeenLastCalledWith({ y: 0, animated: false })
+  })
+
+  test('at the largest text it stays at its top, where the word and the figure are', async () => {
+    await paidAt(375, 667, 3)
+    scrolls().mockClear()
+    await lay(part('paid'), 24, 700)
+    await lay(part('paid-word'), 104, 596)
+    await lay(list(), 0, 400)
+    expect(scrolls()).not.toHaveBeenCalled()
   })
 })
 

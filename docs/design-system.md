@@ -144,10 +144,11 @@ One rule, in `rhythm` in `theme.ts`, for every screen.
 | One section | the next | `section` | 32 |
 | A search field | its list | `searchToList` | 8 |
 
-A title the screen draws itself is `ScreenTitle` (`title`, `subtitle`, `onBack`, `centered`, `identifier`),
+A title the screen draws itself is `ScreenTitle` (`title`, `subtitle`, `figure`, `onBack`, `centered`, `identifier`),
 which owns the space inside and below it and takes no style, so a screen cannot choose its own. A
 centred screen passes `centered`, and its group ends at `groupToAction`, since what follows is the
-action. A pushed screen's title stays the native header's (`HeaderTitle`), and charge mode, which stands
+action. `figure` is the amount a word such as charge mode's Paid speaks of, which stands in the title's
+group. A pushed screen's title stays the native header's (`HeaderTitle`), and charge mode, which stands
 outside the navigator, draws the same piece beside Exit. `searchToList` is 8 because
 a row's own 16 of padding makes up the 24 under a title; a list that opens on a section label, which
 has no padding, adds that 16 itself, as Currency does.
@@ -274,7 +275,7 @@ and 2 times on Android, and every screen is checked at both.
   `FigureRow` does for every row that pairs a label with a figure (below). `Amount` draws the value
   and its unit as one paragraph so the two shrink together and never part. The amount typed on the
   keypad is `EntryFigure`, the same paragraph at 40 with its currency or its unit muted at 18, and
-  muted whole while nothing is typed. The floor is the platform's 4pt; the
+  muted whole while nothing is typed. A charge's code and its Paid draw their amount with it too. The floor is the platform's 4pt; the
   New Architecture parses `minimumFontScale` but its text layout on both platforms reads only an
   absolute minimum, so the prop does nothing. On iOS the fit compares the text with its frame in height too and a fixed line height never shrinks, so a frame a rounding error short would fall to that floor; `Figure` keeps the line half a point under the box it holds. `rules.figureOutsidePrimitive` in the design ratchet
   counts a formatter's output written into any other text and holds it at zero; an amount inside a

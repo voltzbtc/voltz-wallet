@@ -87,6 +87,10 @@ The screen hears the SDK's success event and reads the payment again with `getPa
 charge less a minute, in pages of 100), so a charge paid while the app was closed or offline shows
 Paid when it comes back.
 
+Paid holds the word, the figure of the code and the sats received. On a window too short for them and the
+buttons under them it rests as low as shows the sats received whole, and never so low that the word leaves.
+At the largest text sizes it opens at its top.
+
 A tap enlarges the code, with the piece Receive draws (`src/components/EnlargeableCode.tsx`). The enlarged code
 is a window over the whole screen, and a Paid under it would leave the counter waiting in front of a code
 that is paid. So it closes at once with Paid, with the expiry, with a code that leaves the screen in any
