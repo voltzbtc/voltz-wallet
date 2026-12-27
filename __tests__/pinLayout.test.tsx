@@ -109,8 +109,9 @@ function drawnBy(l: PinLayout, height: number, title: number, text: number): Dra
   return { title: t, dots: d, error: e, keys: k, biometric: b, forgot: f, total: l.top + sum(parts) + l.bottom }
 }
 
-// The box a screen gets under a title of so many lines, 20pt type at 1.2 to a line.
+// A title of so many lines, 20pt type at 1.2 to a line.
 const titleOf = (lines: number, text: number) => 24 * text * lines
+// The asked column at its least, the keypad, the gap between them and the two gutters.
 const PAIR = 200 + 24 + 240 + 48
 function check(height: number, covered: number, usable: number, text: number, title: number): Drawn {
   const l = pinLayout({ height, covered, usable, fontScale: text, title })
@@ -143,7 +144,7 @@ function check(height: number, covered: number, usable: number, text: number, ti
     expect(drawn.total).toBeLessThanOrEqual(height + 1e-6)
   }
 
-  // As it was before there was a layout: everything at its full size, centred in the height it gets.
+  // What holds everything at its full size draws it so, centred in the height the screen gets.
   const full = title + 24 + 16 + 16 + error + 28 + 324 + 24 + 50 + 12 + Math.max(44, 20 * text)
   if (full + 24 <= height) {
     expect(l.keyHeight).toBe(72)
@@ -279,9 +280,6 @@ function slotOf(): Record<string, unknown> {
   return flat(holder!.props.style)
 }
 
-const holds = (node: ReactTestInstance, style: Record<string, unknown>) =>
-  node.findAllByType(View).some(n => Object.entries(style).every(([key, value]) => flat(n.props.style)[key] === value))
-
 // Reads the drawn tree the way the engine lays it out: each block by its height, floor and margins, down
 // a column centred in what its holder has left.
 function blockHeight(node: ReactTestInstance, title: number): number {
@@ -406,7 +404,7 @@ describe('the parts drawn', () => {
   })
 })
 
-// The styles a phone standing up had before there was a layout, part by part.
+// A window that holds everything at its full size, by the figures of the drawing and part by part.
 describe('an ordinary window', () => {
   test.each([PHONE_720, SE, PHONE, DUO, DUO_OPEN, DUO_OPEN_LYING, TABLET])('$name keeps every part where it was', async w => {
     const height = w.height - w.top - w.bottom
@@ -592,7 +590,7 @@ describe('the two columns', () => {
     const [askedColumn, keysColumn] = hosts(row)
     expect(askedColumn!.findAllByType(Text).map(n => n.props.children)).toEqual([i18n.t('pin.enter'), i18n.t('pin.forgot')])
     expect(flat(askedColumn!.props.style).maxWidth).toBe(500 - 24 - 240)
-    expect(holds(keysColumn!, { flexWrap: 'wrap', direction: 'ltr', width: 240 })).toBe(true)
+    expect(flat(hosts(keysColumn!)[0]!.props.style)).toMatchObject({ flexWrap: 'wrap', direction: 'ltr', width: 240 })
     // The step's sides, as in one column, on the reading side each inset is on.
     const { paddingStart, paddingEnd } = flat(row.props.style)
     expect(Number(paddingStart) + Number(paddingEnd)).toBe(891 - 500)
