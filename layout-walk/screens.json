@@ -29,7 +29,6 @@
     { "name": "wallets", "boot": "app", "open": { "route": "Wallets" }, "expect": [{ "text": "Corner shop" }] },
     { "name": "wallet-edit", "boot": "app", "open": { "route": "EditWallet" }, "expect": [{ "key": "editWallet.color" }] },
     { "name": "address", "boot": "app", "open": { "route": "LnAddress" }, "expect": [{ "key": "receive.lnPayLink" }] },
-    { "name": "address-share", "boot": "app", "open": { "route": "LnAddress" }, "steps": [{ "await": { "key": "receive.lnPayLink" } }, { "tap": { "key": "receive.share" } }], "expect": [{ "key": "receive.lnShareCard" }] },
     { "name": "domain", "boot": "app", "open": { "route": "Domain" }, "expect": [{ "key": "useDomain.entry" }] },
     { "name": "domain-use", "boot": "app", "open": { "route": "UseMyDomain" }, "expect": [{ "key": "useDomain.domainLabel" }] },
     { "name": "appearance", "boot": "app", "open": { "route": "Appearance" }, "expect": [{ "key": "settings.appearanceSystem" }] },
@@ -57,6 +56,7 @@
     { "name": "Passphrase, Dice, AddWallet", "why": "they take or lead to recovery words" },
     { "name": "Splash", "why": "two seconds of motion, a photo would land on any frame" },
     { "name": "Allowances and its screens", "why": "they open a second SDK account natively, which the stand-in does not replace" },
-    { "name": "Buy on iOS", "why": "the iOS build has no Buy tab" }
+    { "name": "Buy on iOS", "why": "the iOS build has no Buy tab" },
+    { "name": "AddressShareSheet", "why": "Share stays disabled over the stand-in on a device, and receipt-share draws the same sheet" }
   ]
 }

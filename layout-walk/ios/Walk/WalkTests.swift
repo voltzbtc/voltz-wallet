@@ -216,7 +216,10 @@ final class WalkTests: XCTestCase {
                 heard.append("this device has no hinge")
             }
         }
-        XCUIDevice.shared.orientation = plan.orientation == "landscape" ? .landscapeLeft : .portrait
+        // The inner display is wide when the device is upright, so there the two orientations trade places. A
+        // configuration is named by the shape of its window.
+        let inner = (plan.hinge ?? 0) > 0
+        XCUIDevice.shared.orientation = (plan.orientation == "landscape") != inner ? .landscapeLeft : .portrait
         pause(1.5)
     }
 
@@ -286,8 +289,14 @@ final class WalkTests: XCTestCase {
         guard allow.exists else {
             return ["the system alert has no Allow button: \(alert.label)"]
         }
-        allow.tap()
-        pause(1)
+        // The system ignores a tap that lands right after its alert came up.
+        for _ in 0 ..< 5 where alert.exists {
+            pause(1.5)
+            if allow.exists {
+                allow.tap()
+            }
+            pause(1)
+        }
         return alert.exists ? ["the camera question stayed up"] : []
     }
 
@@ -328,7 +337,10 @@ final class WalkTests: XCTestCase {
     private func wait(for text: String, seconds: TimeInterval) -> Bool {
         let limit = Date().addingTimeInterval(seconds)
         repeat {
-            if look().contains(where: { $0.label.range(of: text, options: .caseInsensitive) != nil }) {
+            // A closed drawer is in the tree with its words, to one side of the window.
+            if look().contains(where: {
+                $0.label.range(of: text, options: .caseInsensitive) != nil && (0 ... window.width).contains($0.frame.midX)
+            }) {
                 return true
             }
             pause(0.15)

@@ -217,9 +217,8 @@ jobs:
       - uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
         timeout-minutes: 95
         with:
-          # The dump of the walk's first page held no words on API 36, and the cause is not known. On API 34
-          # device-smoke reads this app's words through the same tool, so the walk is taken there.
-          api-level: 34
+          # The first versions that draw every app edge to edge are 35 and 36, and only there are the insets real.
+          api-level: 36
           arch: x86_64
           ram-size: 4096M
           disable-animations: true

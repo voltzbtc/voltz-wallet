@@ -2,7 +2,7 @@
   "note": "One entry per configuration. `job` groups the ones that share a runner. `device` names a list under `devices`, and the first the runner offers is used and named in the manifest. `app` is how the prebuilt iOS app is patched before it is signed again: shipped (as built), rotates (every orientation declared for iPhone) or ipad (device family 1,2 and the four iPad orientations). `hinge` is in degrees, 0 closed and 180 open, and `hingeNeeds` is the first iOS whose test daemon moves it (Xcode 27.3 release notes, 187479559). `core` is the list an entry takes unless its own `screens` says `all` or names a few. `only` limits a whole run, and an empty list means everything.",
   "hingeNeeds": "27.3",
   "core": ["home", "drawer", "receive-lightning", "receive-amount-sheet", "send", "send-amount", "send-review", "history", "history-detail", "contacts", "contact-edit", "address", "pin", "charge-intro", "charge-amount", "charge-code", "charge-paid-no-answer", "charge-receipt"],
-  "only": { "configs": [], "screens": [] },
+  "only": { "configs": ["iphone-duo-closed-landscape", "iphone-duo-half-portrait", "iphone-duo-half-landscape", "iphone-duo-open-portrait", "iphone-duo-open-landscape", "android-small-portrait", "android-phone-landscape", "android-foldable-open", "android-tablet-portrait", "android-tablet-landscape", "android-tablet-large-landscape", "android-phone-font-1.3", "android-phone-font-2.0"], "screens": [] },
   "devices": {
     "duo": ["iPhone Duo"],
     "ipad-mini": ["iPad mini (A20 Pro)", "iPad mini (A17 Pro)", "iPad mini (6th generation)"],

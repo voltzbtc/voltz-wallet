@@ -88,7 +88,11 @@ export function nodesIn(xml) {
     return null
   }
   return [...xml.matchAll(/<node [^>]*>/g)].map(([node]) => {
-    const attr = name => plain(new RegExp(` ${name}="([^"]*)"`).exec(node)?.[1] ?? '')
+    // A value that holds double quotes, as the metrics page's JSON does, is written between single ones.
+    const attr = name => {
+      const found = new RegExp(` ${name}=(?:"([^"]*)"|'([^']*)')`).exec(node)
+      return plain(found?.[1] ?? found?.[2] ?? '')
+    }
     const [x1, y1, x2, y2] = (/\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]/.exec(attr('bounds')) ?? []).slice(1).map(Number)
     return { pkg: attr('package'), enabled: attr('enabled') !== 'false', texts: [attr('text'), attr('content-desc')], box: [x1, y1, x2, y2] }
   })
