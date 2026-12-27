@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Keyboard, Linking, View } from 'react-native'
-import { useSafeAreaFrame } from 'react-native-safe-area-context'
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import { useTranslation } from 'react-i18next'
@@ -44,6 +43,7 @@ import { SaveFooter } from '../components/SaveFooter'
 import { decoyRemovalNote } from '../wallet/decoyRemoval'
 import { makeStyles, useColors } from '../hooks/useTheme'
 import { useAllowanceRemovalWarning } from '../hooks/useAllowanceRemovalWarning'
+import { boxWidth, useWindowLayout } from '../hooks/useWindowLayout'
 
 // What a photo that did not arrive says, in the words each one needs.
 type PhotoIssue = Extract<WalletPhoto['kind'], 'denied' | 'unavailable' | 'failed'>
@@ -98,9 +98,7 @@ export function EditWalletScreen(): React.JSX.Element {
   const [busy, setBusy] = useState(false)
   const saving = useRef(false)
   const [error, setError] = useState<string | null>(null)
-  // The app's own window, which follows a split screen or a resize as the device's screen would not.
-  const { width } = useSafeAreaFrame()
-  const columns = swatchColumns(width)
+  const columns = swatchColumns(boxWidth(useWindowLayout(), 'step'))
   const defaultName = t('drawer.walletName')
   // The palette, then the colour the wallet has from its fingerprint. That one is on no palette, so
   // without its own swatch a wallet with no colour chosen has nothing to show as chosen, and no way
@@ -375,6 +373,7 @@ export function EditWalletScreen(): React.JSX.Element {
     <Screen
       scroll
       keyboard
+      measure="step"
       contentStyle={styles.container}
       footer={
         <SaveFooter
@@ -535,11 +534,11 @@ function swatchName(chosen: WalletColor | null): (typeof SWATCH_NAMES)[number] |
   return chosen === null ? 'automatic' : SWATCH_NAMES[walletColors.indexOf(chosen)]
 }
 
-// Up to six to a row, each sharing the row's width, so the grid runs gutter to gutter on any screen.
-// A narrower screen takes one fewer column rather than drawing a swatch under the 44pt target, which
-// six columns would below about 352pt of window.
-export function swatchColumns(windowWidth: number): number {
-  const room = windowWidth - space.xl * 2
+// Up to six to a row, each sharing the row's width, so the grid runs gutter to gutter at any width, given
+// here with its gutters. A narrower one takes one fewer column rather than drawing a swatch under the 44pt
+// target, which six columns would below about 352pt.
+export function swatchColumns(boxed: number): number {
+  const room = boxed - space.xl * 2
   const fit = Math.floor((room + space.sm) / (touch.min + space.sm))
   return Math.max(1, Math.min(MAX_SWATCH_COLUMNS, fit))
 }

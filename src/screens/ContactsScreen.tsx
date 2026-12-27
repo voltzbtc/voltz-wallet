@@ -57,6 +57,7 @@ import { Sheet, SheetBody } from '../components/Sheet'
 import { EmptyState } from '../components/EmptyState'
 import { ErrorBox } from '../components/ErrorBox'
 import { makeStyles } from '../hooks/useTheme'
+import { useColumnSides } from '../hooks/useWindowLayout'
 
 type Nav = NativeStackNavigationProp<RootStackParamList, 'Contacts'>
 
@@ -92,6 +93,7 @@ export function ContactsScreen(): React.JSX.Element {
   const picking = useRoute<RouteProp<RootStackParamList, 'Contacts'>>().params?.pick === true
 
   const insets = useSafeAreaInsets()
+  const sides = useColumnSides(styles.list)
   const [list, setList] = useState<ListState>({ status: 'loading' })
   const [records, setRecords] = useState<RecordsState>({ status: 'loading' })
   const [recent, setRecent] = useState<RecentState>({ status: 'idle' })
@@ -419,6 +421,7 @@ export function ContactsScreen(): React.JSX.Element {
           hasBook && styles.listUnderSearch,
           { paddingBottom: space.xl + insets.bottom },
           noContacts && styles.listEmpty,
+          sides,
         ]}
         ListFooterComponent={noContacts || searching ? null : addRow}
         ListEmptyComponent={

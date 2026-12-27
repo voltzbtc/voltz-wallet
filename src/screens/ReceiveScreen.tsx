@@ -53,7 +53,7 @@ export function ReceiveScreen(): React.JSX.Element {
 
   if (hold === null) {
     return (
-      <Screen layout="padded" contentStyle={styles.body}>
+      <Screen scroll layout="padded" measure="step" contentStyle={styles.body}>
         <Skeleton width="100%" height={font.leading.sm} />
       </Screen>
     )
@@ -61,7 +61,9 @@ export function ReceiveScreen(): React.JSX.Element {
   if (hold !== 'none') {
     return (
       <Screen
+        scroll
         layout="padded"
+        measure="step"
         contentStyle={styles.body}
         footer={
           <View style={styles.footer}>

@@ -72,7 +72,7 @@ import { SegmentedControl } from '../src/components/SegmentedControl'
 import { AssetIcon } from '../src/components/AssetIcon'
 import { useReceiveStyles } from '../src/components/receiveStyles'
 import { readInTheme } from './support/themeHook'
-import { font, palettes, radius, space, touch } from '../src/theme'
+import { font, palettes, radius, rhythm, space, touch } from '../src/theme'
 import RNFS from 'react-native-fs'
 import { getCurrencies } from 'react-native-localize'
 import { __setEmergencyExitLiveForTests } from '../src/wallet/emergencyExit'
@@ -80,6 +80,8 @@ import { forgetExitPlan, saveExitPlan } from '../src/wallet/exitPlan'
 import { SpendHeldByExit } from '../src/wallet/errors'
 import { planOf } from './support/exitFixtures'
 import { SDK_ERROR_TAGS, sdkError } from './support/sdkErrors'
+import { clearance, edgesOf, expectHeld, PHONES, setSideInsets, STEP_CONTENT, WIDE } from './support/clearance'
+import { restoreWindow, setWindow } from './support/window'
 
 // The suite reads the dark palette, which every install opens in.
 const colors = palettes.dark
@@ -6367,6 +6369,35 @@ describe('favourites on Send (398)', () => {
     expect(label(tree)).toBe(true)
     expect(row(tree)!.props.tiles.map((tile: { id: string }) => tile.id)).toEqual(['c2', 'c1'])
     expect(row(tree)!.props.organising).toBe(false)
+  })
+
+  // The row scrolls sideways past the screen's own padding, so a tile cut at the edge reads as more to come.
+  describe('the row in every window', () => {
+    afterEach(() => {
+      setSideInsets(0, 0)
+      restoreWindow()
+    })
+    const scroller = (tree: ReactTestRenderer.ReactTestRenderer) =>
+      tree.root.findAllByType(ScrollView).find(node => node.props.horizontal === true)!
+
+    test.each(PHONES)('$name keeps the reach it had', async ({ width, height }) => {
+      setWindow(width, height)
+      const tree = await render()
+      expect(StyleSheet.flatten(scroller(tree).props.style)).toEqual({
+        marginTop: rhythm.sectionLabelToList,
+        marginHorizontal: -space.xl,
+      })
+      expect(StyleSheet.flatten(scroller(tree).props.contentContainerStyle)).toEqual({ paddingHorizontal: space.xl })
+    })
+
+    test.each(WIDE)('$name reaches both insets and opens on the first tile in the step', async window => {
+      setWindow(window.width, window.height)
+      setSideInsets(window.left, window.right)
+      const tree = await render()
+      expect(clearance(scroller(tree))).toEqual({ start: window.left, end: window.right })
+      expect(clearance(row(tree)!)).toEqual(edgesOf(window, STEP_CONTENT))
+      expectHeld(tree.root, window, STEP_CONTENT)
+    })
   })
 
   test('a tap picks the contact by the same path as Contatos', async () => {

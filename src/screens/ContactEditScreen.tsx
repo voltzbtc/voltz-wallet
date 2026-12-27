@@ -424,6 +424,7 @@ export function ContactEditScreen(): React.JSX.Element {
     <Screen
       scroll
       keyboard
+      measure="step"
       contentStyle={styles.body}
       footer={
         <SaveFooter

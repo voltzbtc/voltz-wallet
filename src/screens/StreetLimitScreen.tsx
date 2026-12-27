@@ -64,7 +64,7 @@ export function StreetLimitScreen(): React.JSX.Element {
 
   if (read.step !== 'read') {
     return (
-      <Screen layout="padded">
+      <Screen scroll layout="padded" measure="step">
         <View testID="street-limit-skeleton">
           <Skeleton height={touch.selector} borderRadius={radius.lg} />
         </View>
@@ -113,6 +113,7 @@ export function StreetLimitScreen(): React.JSX.Element {
       scroll
       keyboard
       layout="padded"
+      measure="step"
       footer={
         <SaveFooter
           shown={changed}

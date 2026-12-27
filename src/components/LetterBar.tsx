@@ -5,6 +5,7 @@ import { Txt } from './Txt'
 import { LETTER_BUBBLE, LetterBubble } from './LetterBubble'
 import { space, touch } from '../theme'
 import { makeStyles } from '../hooks/useTheme'
+import { useColumnSides } from '../hooks/useWindowLayout'
 
 // The touch strip is wider than the letters, which sit in the screen's 24 margin and are too small to
 // be aimed at one by one; the finger slides along the strip instead.
@@ -18,11 +19,12 @@ type Props = {
   style?: StyleProp<ViewStyle>
 }
 
-// The index down the trailing edge. The parent places it with `end`, so a right-to-left layout puts it on
-// the left. For a screen reader it is one adjustable control, each swipe one letter.
+// The index down the trailing edge of the list's column, in the column's own gutter. Placed with `end`, so a
+// right-to-left layout puts it on the left. For a screen reader it is one adjustable control, each swipe one letter.
 export function LetterBar({ letters, onLetter, style }: Props): React.JSX.Element {
   const styles = useStyles()
   const { t } = useTranslation()
+  const edge = useColumnSides()
   const [height, setHeight] = useState(0)
   const [stripY, setStripY] = useState(0)
   const [at, setAt] = useState<number | null>(null)
@@ -75,7 +77,7 @@ export function LetterBar({ letters, onLetter, style }: Props): React.JSX.Elemen
   }
 
   return (
-    <View style={[styles.host, style]} pointerEvents="box-none">
+    <View style={[styles.host, edge && { end: edge.paddingEnd }, style]} pointerEvents="box-none">
       <View
         {...responder.panHandlers}
         testID="letter-bar"

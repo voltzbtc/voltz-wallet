@@ -236,6 +236,7 @@ function DecoyTurnOn(): React.JSX.Element {
     case 'done':
       return (
         <Screen
+          scroll
           layout="padded"
           footer={
             <View style={styles.footer}>
@@ -359,7 +360,7 @@ function DecoySettings(): React.JSX.Element | null {
 
   if (decoy.state === 'loading') {
     return (
-      <Screen layout="padded" contentStyle={styles.rows}>
+      <Screen scroll layout="padded" contentStyle={styles.rows}>
         {[0, 1, 2].map(i => (
           <View key={i} style={styles.skelRow}>
             <Skeleton width={ROW_ICON} height={ROW_ICON} borderRadius={radius.full} />
@@ -372,7 +373,7 @@ function DecoySettings(): React.JSX.Element | null {
 
   if (decoy.state === 'unreadable') {
     return (
-      <Screen layout="padded">
+      <Screen key="unreadable" scroll layout="padded">
         <ErrorBox message={t('decoy.readFailed')} style={styles.errorAbove} />
         <GradientButton
           label={t('common.retry')}

@@ -1,10 +1,14 @@
 import React from 'react'
-import { Pressable, View } from 'react-native'
+import { I18nManager, Pressable, useWindowDimensions, View } from 'react-native'
+import { initialWindowMetrics } from 'react-native-safe-area-context'
 import { Text } from './Text'
 import i18n from 'i18next'
 import { font, radius, space, touch } from '../theme'
 import { leadingText } from '../i18n/direction'
 import { makeStyles } from '../hooks/useTheme'
+import { sidePadding, windowLayout } from '../hooks/useWindowLayout'
+
+const NO_SIDES = { left: 0, right: 0 }
 
 type Props = { children: React.ReactNode }
 type State = { failed: boolean }
@@ -14,8 +18,9 @@ type State = { failed: boolean }
 // reads as the money being gone. It is not, and saying so is most of this component's job.
 //
 // Placed around SafeAreaProvider rather than inside it, so a throw in the provider tree is caught
-// too. The recovery screen therefore has no insets, which costs nothing: it is centred inside
-// space.xl of padding, well clear of any notch or home indicator.
+// too. The recovery screen therefore reads its side insets as they were at launch, from a constant the
+// native side hands over, and goes without the other two: it is centred, well clear of a notch above
+// or a home indicator below.
 //
 // Retrying is offered because a great many render errors are transient, coming from a value that
 // arrived late or a subscription that fired against a torn-down screen. When the cause is in
@@ -48,8 +53,9 @@ export class ErrorBoundary extends React.Component<Props, State> {
 // A function component, so the recovery screen reads the theme in front like every other screen.
 function CrashScreen({ onRetry }: { onRetry: () => void }): React.JSX.Element {
   const styles = useStyles()
+  const page = windowLayout(useWindowDimensions(), initialWindowMetrics?.insets ?? NO_SIDES, I18nManager.isRTL)
   return (
-    <View style={styles.screen} accessibilityRole="alert">
+    <View style={[styles.screen, sidePadding(page, 'step', styles.screen)]} accessibilityRole="alert">
       <Text style={[leadingText(), styles.title]}>
         {say('errors.crashTitle', 'Something broke')}
       </Text>

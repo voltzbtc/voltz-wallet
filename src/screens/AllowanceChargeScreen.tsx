@@ -422,7 +422,8 @@ export function AllowanceChargeScreen(): React.JSX.Element {
   if (step.kind === 'settled' && step.verdict.key === RECEIVED_KEY) {
     return (
       <Screen
-        layout="padded"
+        key="received"
+        layout="center"
         footer={
           <View style={styles.footer}>
             <GradientButton label={t('allowance.charge.done')} onPress={() => navigation.goBack()} />
@@ -593,5 +594,5 @@ const useStyles = makeStyles(() => ({
   body: { gap: space.lg },
   // Screen's footer spans the screen's width, so every footer pads its own actions.
   footer: stackedFooter,
-  received: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.lg },
+  received: { alignSelf: 'stretch', alignItems: 'center', gap: space.lg },
 }))

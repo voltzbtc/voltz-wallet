@@ -2,6 +2,7 @@ import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
 import { AccessibilityInfo, AppState, Dimensions, Platform, ScrollView, StyleSheet, Text, View } from 'react-native'
 import RNFS from 'react-native-fs'
+import * as SafeArea from 'react-native-safe-area-context'
 import i18n from '../src/i18n'
 import { MerchantScreen } from '../src/screens/MerchantScreen'
 import { formatSats } from '../src/wallet/amount'
@@ -1153,6 +1154,31 @@ describe('the keypad, the amount and the button at any text size', () => {
     await ReactTestRenderer.act(async () => tree?.unmount())
     await mountAt({ ...SHORT, fontScale: 1 })
     expect(chargeButton().props.singleLine).toBe(false)
+  })
+
+  // The stage's header, so its two ends keep to the window's usable edges, whatever the content is held to.
+  test('the title and Exit clear each side inset by its own value, and stay at the edges of a wide window', async () => {
+    const header = (): Record<string, unknown> =>
+      tree!.root
+        .findAllByType(View)
+        .filter(n => n.findAllByProps({ role: 'titleStrong', accessibilityRole: 'header' }).length > 0)
+        .map(flat)
+        .filter(style => style?.paddingHorizontal === space.xl && style?.minHeight === touch.min)
+        .pop()!
+    await mountAt({ ...TALL, width: 390, fontScale: 1 })
+    expect(header().paddingStart).toBeUndefined()
+    await ReactTestRenderer.act(async () => tree?.unmount())
+
+    const insets = jest.spyOn(SafeArea, 'useSafeAreaInsets').mockReturnValue({ top: 0, bottom: 0, left: 10, right: 62 })
+    try {
+      for (const width of [466, 1024]) {
+        await mountAt({ ...TALL, width, fontScale: 1 })
+        expect(header()).toMatchObject({ paddingStart: 10 + space.xl, paddingEnd: 62 + space.xl })
+        await ReactTestRenderer.act(async () => tree?.unmount())
+      }
+    } finally {
+      insets.mockRestore()
+    }
   })
 
   test('at the largest size the title keeps one capped line and Exit drops under it at its whole size', async () => {

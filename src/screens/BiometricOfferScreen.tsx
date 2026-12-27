@@ -40,7 +40,7 @@ export function BiometricOfferScreen({ kind, onEnable, onSkip }: Props): React.J
   }
 
   return (
-    <Screen layout="center">
+    <Screen layout="center" measure="step">
       <View style={styles.icon}>
         <TabIcon name={face ? 'faceid' : 'fingerprint'} color={accent} size={34} />
       </View>

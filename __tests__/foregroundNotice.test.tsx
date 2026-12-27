@@ -6,7 +6,9 @@ import { ForegroundNotice } from '../src/components/ForegroundNotice'
 import { TabIcon } from '../src/components/TabIcon'
 import { Txt } from '../src/components/Txt'
 import { DollarModeProvider } from '../src/wallet/dollarMode'
-import { palettes } from '../src/theme'
+import { layer, palettes, space } from '../src/theme'
+import { clearance, COLUMN_CONTENT, edgesOf, expectHeld, PHONES, setSideInsets, WIDE } from './support/clearance'
+import { restoreWindow, setWindow } from './support/window'
 
 // The suite reads the dark palette, which every install opens in.
 const colors = palettes.dark
@@ -228,5 +230,33 @@ describe('the wallet line', () => {
     })
     expect(lines(tree)).toEqual(['Payment received', '21 sats'])
     ReactTestRenderer.act(() => tree.unmount())
+  })
+})
+
+describe('in every window', () => {
+  afterEach(() => {
+    setSideInsets(0, 0)
+    restoreWindow()
+  })
+
+  const wrap = () => {
+    const drawn = current!.toJSON() as ReactTestRenderer.ReactTestRendererJSON
+    return StyleSheet.flatten(drawn.props.style)
+  }
+
+  test.each(PHONES)('$name keeps the place it had', ({ width, height }) => {
+    setWindow(width, height)
+    render()
+    expect({ ...wrap(), opacity: 0, transform: 0 }).toEqual({ opacity: 0, transform: 0, position: 'absolute', left: space.xl, right: space.xl, zIndex: layer.banner, top: space.sm })
+  })
+
+  // The card itself, not only its words, since it is what a finger lands on.
+  test.each(WIDE)('$name holds the card to the column and clear of both sides', window => {
+    setWindow(window.width, window.height)
+    setSideInsets(window.left, window.right)
+    render()
+    expectHeld(current!.root, window, COLUMN_CONTENT)
+    const card = current!.root.find(node => typeof node.type === 'string' && node.props.accessibilityRole === 'button')
+    expect(clearance(card)).toEqual(edgesOf(window, COLUMN_CONTENT))
   })
 })

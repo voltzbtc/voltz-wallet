@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react'
+import React, { useState } from 'react'
 import {
-  Dimensions,
+  useWindowDimensions,
   View,
   type LayoutChangeEvent,
   type StyleProp,
@@ -12,6 +12,7 @@ import { Txt } from './Txt'
 import { Skeleton } from './Skeleton'
 import { font, radius, space } from '../theme'
 import { makeStyles } from '../hooks/useTheme'
+import { boxWidth, useWindowLayout } from '../hooks/useWindowLayout'
 
 type Props = {
   // Null while the parent draws the phrase, which shows `length` placeholders instead.
@@ -20,8 +21,9 @@ type Props = {
   style?: StyleProp<ViewStyle>
 }
 
-// Three columns need about 380pt of window per unit of font scale. Below that an eight-letter word
-// has less room than its own width, so the grid draws two columns rather than squeezing the word.
+// Three columns need about 380pt of the screen's column, its gutters included, per unit of font scale.
+// Below that an eight-letter word has less room than its own width, so the grid draws two columns rather
+// than squeezing the word.
 const THREE_COLUMNS_FROM = 380
 
 // The least a word shrinks to fit its cell, short of the last column. Below its floor the platform
@@ -57,7 +59,7 @@ const SHARE: Record<Columns, { width: CellWidth; fraction: number }> = {
 // sizes) the floor drops to what the column holds instead.
 function layoutFor(
   gridWidth: number,
-  windowWidth: number,
+  columnWidth: number,
   fontScale: number,
 ): { columns: Columns; floor: number } {
   const widest = WIDEST_WORD_EM * font.size.base * fontScale
@@ -68,7 +70,7 @@ function layoutFor(
     indexFloor(fontScale) -
     space[INDEX_GAP]
   const holds = (columns: Columns): boolean => room(columns) >= widest * WORD_FLOOR
-  if (windowWidth / fontScale >= THREE_COLUMNS_FROM && holds(3)) {
+  if (columnWidth / fontScale >= THREE_COLUMNS_FROM && holds(3)) {
     return { columns: 3, floor: WORD_FLOOR }
   }
   if (holds(2)) {
@@ -81,24 +83,16 @@ function layoutFor(
 // grid has to match it exactly, or every word moves when the phrase arrives.
 export const WORD_CELL = 2 * space.md + font.leading.base
 
-// Read from Dimensions and kept current, so a font size change in the system settings regroups the
-// grid without leaving the screen.
-export function useWindow(): { width: number; fontScale: number } {
-  const [win, setWin] = useState(() => Dimensions.get('window'))
-  useEffect(() => {
-    const sub = Dimensions.addEventListener('change', ({ window }) => setWin(window))
-    return () => sub.remove()
-  }, [])
-  return win
-}
-
 // The recovery phrase as numbered cells, drawn the same on the backup and the recovery phrase
 // screens, since a person checks one sheet of paper against both. iOS cannot block a recording, so
 // every caller withholds the words through useScreenCapture; a test reads the source to hold that.
 export function SeedWordGrid({ words, length = 12, style }: Props): React.JSX.Element {
   const styles = useStyles()
   const { i18n } = useTranslation()
-  const { width, fontScale } = useWindow()
+  // Read on every render, so a text size changed in the system settings, or a window that changes size,
+  // regroups the grid without leaving the screen.
+  const { fontScale } = useWindowDimensions()
+  const width = boxWidth(useWindowLayout(), 'column')
   // The padded screen's content width, widened by the grid's outset, until the grid has a layout of
   // its own, which then decides, so a caller that insets the grid further still gets columns its
   // words fit.

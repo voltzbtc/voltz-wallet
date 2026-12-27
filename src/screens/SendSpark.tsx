@@ -157,6 +157,7 @@ import { Field } from '../components/Field'
 import { Touch } from '../components/Touch'
 import { noticeTitle, tokenUnit, type NoticeRail } from '../wallet/paymentNotice'
 import { makeStyles, useColors } from '../hooks/useTheme'
+import { sideReach, useWindowLayout } from '../hooks/useWindowLayout'
 
 type Nav = NativeStackNavigationProp<RootStackParamList, 'Send'>
 
@@ -307,6 +308,7 @@ export function SendSpark(): React.JSX.Element {
   const pickTurn = useRef(0)
   const { contacts, answered: contactsAnswered } = useContacts()
   const favourites = useFavourites()
+  const reach = sideReach(useWindowLayout(), 'step')
   // Hold on a favourite enters this mode, and Pronto leaves it.
   const [organising, setOrganising] = useState(false)
   // Only from a contact read that answered and records that were read, so a failure of either draws no
@@ -2034,7 +2036,7 @@ export function SendSpark(): React.JSX.Element {
 
   if (contactOffer !== null) {
     return (
-      <Screen>
+      <Screen measure="step">
         <SaveContactSheet address={contactOffer} onDone={() => navigation.goBack()} />
       </Screen>
     )
@@ -2237,7 +2239,7 @@ export function SendSpark(): React.JSX.Element {
   return (
     // `keyboard` so that a tap on the field's clear button acts with the keyboard up, rather than only
     // closing the keyboard and leaving the text to be added to.
-    <Screen scroll keyboard layout="padded" footer={reviewAction}>
+    <Screen scroll keyboard layout="padded" measure="step" footer={reviewAction}>
       {fieldShown && (
         <>
           <Txt role="label" tone="muted" style={styles.label}>
@@ -2345,13 +2347,13 @@ export function SendSpark(): React.JSX.Element {
                   </Touch>
                 )}
               </View>
-              {/* Bleeds past the screen's side padding, so the tile cut at the edge reads as more to
-                  scroll to. */}
+              {/* Bleeds past the screen's side padding, to the sides of the window, so the tile cut at the edge
+                  reads as more to scroll to. */}
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
-                style={styles.favouritesScroll}
-                contentContainerStyle={styles.favouritesContent}>
+                style={[styles.favouritesScroll, reach !== undefined && { marginHorizontal: -reach }]}
+                contentContainerStyle={[styles.favouritesContent, reach !== undefined && { paddingHorizontal: reach }]}>
                 <FavoriteTiles
                   tiles={tiles}
                   organising={organising}

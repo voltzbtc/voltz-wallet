@@ -783,7 +783,7 @@ export function ConvertSpark(): React.JSX.Element {
     )
 
   return (
-    <Screen scroll keyboard layout="padded">
+    <Screen scroll keyboard layout="padded" measure="step">
       <SectionLabel style={styles.label}>
         {t('convert.send')}
       </SectionLabel>

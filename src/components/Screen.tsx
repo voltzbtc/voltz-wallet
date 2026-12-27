@@ -14,10 +14,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { ScrollGesture } from '../hooks/usePullFeedback'
 import type { Scroller } from '../hooks/useRevealAnswer'
 import { useRevealFocused } from '../hooks/useRevealFocused'
-import { space, textScale } from '../theme'
+import { footerFollows, sidePadding, useWindowLayout, type Measure } from '../hooks/useWindowLayout'
+import { rhythm, space, textScale } from '../theme'
 import { makeStyles } from '../hooks/useTheme'
 
 type Layout = 'plain' | 'padded' | 'center'
+
+// What every footer pads above its action, which is part of the gap when it stands under the content.
+const FOOTER_TOP = space.xl
 
 type Props = {
   children: React.ReactNode
@@ -43,6 +47,9 @@ type Props = {
   // Only a scrolling Screen has anything to pull. A FlatList root takes the same element itself.
   refreshControl?: React.ReactElement<RefreshControlProps>
   layout?: Layout
+  // What the content and the footer are held to in a window with width to spare. `step` is for a screen
+  // that asks for one thing, a payment or a form, and `column` for everything else.
+  measure?: Exclude<Measure, 'usable'>
   style?: StyleProp<ViewStyle>
   contentStyle?: StyleProp<ViewStyle>
   // Any finger landing on the body, scrolling included, for a screen that holds back a change of
@@ -61,6 +68,11 @@ type Props = {
 // It also owns the bottom inset, `space.xl + insets.bottom`, because a screen that forgets it puts its
 // last row under the home indicator.
 //
+// And the side insets and the width of the content. Both are padding on the content, so the background,
+// the scroll area and its indicator fill the window at any size, and a window that changes size changes
+// a style and mounts nothing. A `plain` screen that does not scroll is left alone: it hosts a list, and
+// the list pads its own content by the same measure, or it would scroll in a strip.
+//
 // A screen whose root is not a plain background, such as SplashScreen's Animated.View, stays out on
 // purpose. Giving this a background prop or an `as` prop to fit one would reopen the door it exists to
 // close.
@@ -71,6 +83,7 @@ export function Screen({
   keyboard = false,
   refreshControl,
   layout = 'plain',
+  measure = 'column',
   style,
   contentStyle,
   onTouchStart,
@@ -79,6 +92,8 @@ export function Screen({
 }: Props): React.JSX.Element {
   const styles = useStyles()
   const insets = useSafeAreaInsets()
+  const page = useWindowLayout()
+  const scrolls = scroll || layout === 'center'
   // Applied in all four combinations of scroll and layout, and zeroed only by a footer, so `plain`
   // without `scroll` gets the inset like every other combination.
   // With a footer the whole bottom of the screen belongs to the footer: its own top padding is the
@@ -86,7 +101,9 @@ export function Screen({
   // content contributes nothing, or the two stack into a double gap and 34pt of empty list sits
   // behind the footer where no screenshot shows it.
   const bottom = { paddingBottom: footer ? 0 : space.xl + insets.bottom }
-  const content = [styles[layout], bottom, contentStyle]
+  const asked = [styles[layout], bottom, contentStyle]
+  const sides = scrolls || layout !== 'plain' ? sidePadding(page, measure, asked) : undefined
+  const content = sides ? [...asked, sides] : asked
 
   // `style` lands on the outermost element in every case, footer or not, so one prop never means two
   // things depending on another prop.
@@ -94,10 +111,15 @@ export function Screen({
 
   const reveal = useRevealFocused(scroll && keyboard)
 
-  const body = scroll || layout === 'center' ? (
+  // The body then takes its content's height and gives way once that passes the window, which puts the
+  // footer back at the bottom. Only a body that scrolls can give way. The basis Yoga keeps from this
+  // style (Regroup.tsx) is harmless on the way back to `screen`, since a ScrollView shrinks by default.
+  const follows = scrolls && footerFollows(page)
+
+  const body = scrolls ? (
     <ScrollView
       ref={reveal.list}
-      style={[styles.screen, outer]}
+      style={[footer && follows ? styles.follows : styles.screen, outer]}
       contentContainerStyle={content}
       refreshControl={refreshControl}
       onTouchStart={onTouchStart}
@@ -116,9 +138,17 @@ export function Screen({
   )
 
   const stacked = footer ? (
-    <View style={[styles.screen, style]}>
+    // A centred message and its footer stay in the middle as one block.
+    <View style={follows && layout === 'center' ? [styles.screen, styles.middle, style] : [styles.screen, style]}>
       {body}
-      <View style={{ paddingBottom: insets.bottom }}>{footer}</View>
+      <View
+        style={{
+          paddingBottom: insets.bottom,
+          ...(follows && { marginTop: rhythm.groupToAction - FOOTER_TOP }),
+          ...sidePadding(page, measure),
+        }}>
+        {footer}
+      </View>
     </View>
   ) : (
     body
@@ -233,6 +263,8 @@ function KeyboardScreen({ children }: { children: React.ReactNode }): React.JSX.
 // cannot: every key not named stays free to appear.
 export const useStyles = makeStyles(colors => ({
   screen: { flex: 1, backgroundColor: colors.background },
+  follows: { flexGrow: 0, flexShrink: 1, backgroundColor: colors.background },
+  middle: { justifyContent: 'center' },
   // The three content layouts. They are exclusive, which is why this is one string prop rather than
   // three booleans that could be combined into nonsense.
   plain: {},

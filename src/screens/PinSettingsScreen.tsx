@@ -134,7 +134,7 @@ export function PinSettingsScreen(): React.JSX.Element {
   }
 
   return (
-    <Screen layout="padded" contentStyle={styles.container}>
+    <Screen scroll layout="padded" contentStyle={styles.container}>
       <MenuRow
         bleed
         divider={full && (!loaded || biometryKind != null)}

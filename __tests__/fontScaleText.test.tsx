@@ -290,6 +290,73 @@ describe('a label that keeps its words whole', () => {
     expect(size(tree)).toBe(16)
   })
 
+  // A fold reaches the window, a Modal's own window and the padding worked out from the width in separate
+  // passes, so a word can break in a strip that is gone an instant later.
+  describe('in a window that changes width', () => {
+    let tree!: ReactTestRenderer.ReactTestRenderer
+
+    beforeEach(() => {
+      jest.useFakeTimers()
+      setWindow({ width: 411, fontScale: 1.4 })
+      ReactTestRenderer.act(() => {
+        tree = ReactTestRenderer.create(
+          <FontScaleProvider>
+            <Text wholeWords style={{ fontSize: 16 }}>
+              recuperação
+            </Text>
+          </FontScaleProvider>,
+        )
+      })
+    })
+
+    afterEach(() => {
+      ReactTestRenderer.act(() => tree.unmount())
+      jest.useRealTimers()
+    })
+
+    const pass = (ms: number) => ReactTestRenderer.act(() => jest.advanceTimersByTime(ms))
+
+    it('starts over once for the new width and once more when it has settled', () => {
+      laidOut(tree, ['recuperaç', 'ão'])
+      expect(size(tree)).toBeLessThan(16)
+      setWindow({ width: 800 })
+      expect(size(tree)).toBe(16)
+
+      laidOut(tree, ['recuperaç', 'ão'])
+      expect(size(tree)).toBeLessThan(16)
+      pass(499)
+      expect(size(tree)).toBeLessThan(16)
+      pass(1)
+      expect(size(tree)).toBe(16)
+    })
+
+    it('waits for the last of several widths, then keeps what it finds', () => {
+      setWindow({ width: 600 })
+      pass(300)
+      setWindow({ width: 800 })
+      laidOut(tree, ['recuperaç', 'ão'])
+      pass(300)
+      expect(size(tree)).toBeLessThan(16)
+      pass(200)
+      expect(size(tree)).toBe(16)
+
+      laidOut(tree, ['recuperaç', 'ão'])
+      const found = size(tree)
+      pass(10_000)
+      expect(size(tree)).toBe(found)
+      expect(found).toBeLessThan(16)
+    })
+
+    it('is left alone by a window that changes height, and by one that never changed', () => {
+      laidOut(tree, ['recuperaç', 'ão'])
+      const found = size(tree)
+      pass(10_000)
+      setWindow({ height: 500 })
+      pass(10_000)
+      expect(size(tree)).toBe(found)
+    })
+  })
+
   describe('drawn again while it is on screen', () => {
     // The sizes the label was drawn at, one per commit, so a size shown for a single frame is seen.
     let commits: number[] = []

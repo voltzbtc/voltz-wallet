@@ -591,3 +591,22 @@ card's own host. The link and its `k1` let whoever holds them ask that server fo
 ever logged. `__tests__/cardTap.test.ts`, `__tests__/cardTapSource.test.ts` and
 `__tests__/sparkCard.test.ts` hold it, and `__tests__/merchantCard.test.tsx` lands each answer late on the
 real screen. See [docs/trust-model.md](trust-model.md).
+
+## 47. A side inset is a physical side and a style's start is not
+
+`useSafeAreaInsets()` answers in left and right, which are the sides of the glass. A style in `start` and
+`end` follows the language. An inset passed straight to a start is right in English and lands on the
+other side in Arabic and Hebrew, over a strip that needed nothing, while the content stays under the one
+that did. `readingSides` in `src/hooks/useWindowLayout.ts` turns the pair over, and nothing else reads
+`insets.left` or `insets.right`.
+
+The two spellings do not live in one style either. Right to left, React Native writes `paddingLeft` over
+`paddingStart`, `marginLeft` over `marginStart` and `left` over `start`, and clears the physical one
+(`swapLeftAndRightInYogaStyleProps`), so a style with `paddingLeft: 24` and an inset in `paddingStart`
+keeps the inset in English and loses it in Arabic. The helper reads the padding a style already asks for
+and adds the inset to it, and it reads the start, end, horizontal and plain spellings alone.
+
+The suite draws left to right unless a case asks otherwise, and a phone held upright has no side inset, so
+neither half shows by itself.
+`__tests__/windowLayout.test.tsx` holds the closed list of the files that pad by left or right, and of
+those that read a window's width or a side inset by themselves.

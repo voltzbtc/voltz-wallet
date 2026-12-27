@@ -1,6 +1,6 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
-import { Linking, Platform, StyleSheet } from 'react-native'
+import { I18nManager, Linking, Platform, StyleSheet, Text } from 'react-native'
 import '../src/i18n'
 import i18n from '../src/i18n'
 import { GiftsSheet } from '../src/components/GiftsSheet'
@@ -15,6 +15,7 @@ import { formatFingerprint } from '../src/wallet/walletIdentity'
 import { loadDisplayCurrency } from '../src/wallet/settings'
 import { getWalletIdentity } from '../src/wallet/wallet'
 import { getCurrencies } from 'react-native-localize'
+import { restoreWindow, setWindow } from './support/window'
 
 const mockNavigate = jest.fn()
 const mockScrollStyle: { current: unknown } = { current: null }
@@ -139,6 +140,50 @@ test('the rows hold the app gutter through the two sides the scroll sets itself'
   const style = StyleSheet.flatten(mockScrollStyle.current as object[]) as Record<string, number>
   expect(style.paddingStart).toBe(space.xl)
   expect(style.paddingEnd).toBe(space.xl)
+})
+
+// The menu opens from the start of a line, the right one right to left, and ends well before the far side.
+test.each([
+  [{ left: 62, right: 0 }, false, 62],
+  [{ left: 0, right: 62 }, false, 0],
+  [{ left: 62, right: 0 }, true, 0],
+  [{ left: 0, right: 62 }, true, 62],
+])('with an inset of %j, right to left %s, the rows start %i further in', async (sides, rtl, further) => {
+  Object.assign(mockInsets, sides)
+  Object.defineProperty(I18nManager, 'isRTL', { configurable: true, value: rtl })
+  try {
+    await renderDrawer()
+    const style = StyleSheet.flatten(mockScrollStyle.current as object[]) as Record<string, number>
+    expect(style.paddingStart).toBe(space.xl + further)
+    expect(style.paddingEnd).toBe(space.xl)
+  } finally {
+    Object.assign(mockInsets, { left: 0, right: 0 })
+    Object.defineProperty(I18nManager, 'isRTL', { configurable: true, value: false })
+  }
+})
+
+// At iOS's largest standard text a phone stacks a value under its label, and the menu is no wider on a
+// tablet, whatever the window around it could hold.
+test('the rows regroup by the menu, not by the window behind it', async () => {
+  const stacked = async (width: number, fontScale: number): Promise<boolean> => {
+    setWindow(width, 1000, fontScale)
+    const tree = await renderDrawer()
+    const row = tree.root.findAllByType(MenuRow).find(r => r.props.icon === 'globe')!
+    // Beside each other the two share the row, and stacked neither takes a share.
+    const [label] = row.findAllByType(Text)
+    const answer = StyleSheet.flatten(label!.props.style)?.flex === undefined
+    await ReactTestRenderer.act(async () => tree.unmount())
+    current = null
+    return answer
+  }
+  try {
+    expect(await stacked(375, 1)).toBe(false)
+    expect(await stacked(375, 1.353)).toBe(true)
+    expect(await stacked(1024, 1)).toBe(false)
+    expect(await stacked(1024, 1.353)).toBe(true)
+  } finally {
+    restoreWindow()
+  }
 })
 
 // An inset inside the scrolled content goes up with it, and the rows then pass under the clock.
@@ -304,11 +349,14 @@ test('the menu labels keep their words whole', async () => {
 
 // At the largest text size "Português" took the language row and left "Idioma" no width at all.
 test('a menu value gives way to its label, which keeps a share of the row', async () => {
+  // A window whose menu keeps the two beside each other.
+  setWindow(375, 812)
   const tree = await renderDrawer()
   const row = tree.root.findAllByType(MenuRow).find(node => node.props.value !== undefined && node.props.value !== null)
   expect(row).toBeDefined()
   const value = row!.findAll(n => n.props.wholeWords !== undefined && n.props.children === row!.props.value)[0]
   expect(StyleSheet.flatten(value.props.style).maxWidth).toBe('50%')
+  restoreWindow()
 })
 
 describe('the emergency exit row', () => {

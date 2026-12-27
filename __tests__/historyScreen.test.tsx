@@ -3,6 +3,8 @@ import ReactTestRenderer from 'react-test-renderer'
 import { AccessibilityInfo, Dimensions, Linking, ScrollView, StyleSheet, Text } from 'react-native'
 import { Txt } from '../src/components/Txt'
 import { figuresHeldOut, figuresIn, flat, hostParent } from './support/figureFit'
+import { clearance, COLUMN_CONTENT, expectHeld, PHONES, setSideInsets, WIDE } from './support/clearance'
+import { restoreWindow, setWindow } from './support/window'
 import { FigureRow } from '../src/components/FigureRow'
 import Clipboard from '@react-native-clipboard/clipboard'
 import i18n from '../src/i18n'
@@ -2598,4 +2600,27 @@ test('a cross-chain refund reads returned, from the send it came back from', asy
   expect(shown).toContain(i18n.t('history.returned'))
   expect(shown).toContain(i18n.t('history.refundFromSend', { chain: 'Ethereum' }))
   expect(shown).not.toContain(i18n.t('history.received'))
+})
+
+// The list fills the window, so its rows scroll with its indicator at the edge, and its content is the
+// column that the search above it keeps.
+describe('in every window', () => {
+  afterEach(() => {
+    setSideInsets(0, 0)
+    restoreWindow()
+  })
+
+  test.each(PHONES)('$name keeps the content the list had', async ({ width, height }) => {
+    setWindow(width, height)
+    const tree = await render()
+    expect(StyleSheet.flatten(listOf(tree).props.contentContainerStyle)).toEqual({ padding: space.xl, paddingBottom: space.xl })
+  })
+
+  test.each(WIDE)('$name holds the rows to the column and clears both sides', async window => {
+    setWindow(window.width, window.height)
+    setSideInsets(window.left, window.right)
+    const tree = await render()
+    expectHeld(tree.root, window, COLUMN_CONTENT)
+    expect(clearance(listOf(tree))).toEqual({ start: 0, end: 0 })
+  })
 })

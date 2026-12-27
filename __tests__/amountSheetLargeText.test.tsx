@@ -414,6 +414,39 @@ describe('the amount sheet at the largest text size', () => {
   })
 })
 
+// 1.3 stacks in the 382 a folded window leaves beside its inset and not in the unfolded one, so the fold
+// moves the sheet from one layout to the other under the note.
+test('a fold that changes the layout keeps the note, its field and what scrolls', async () => {
+  const folded = () => {
+    mockInsets.right = 84
+    setWindow(466, 678, 1.3, 34)
+  }
+  const open = () => {
+    mockInsets.right = 0
+    setWindow(669, 951, 1.3, 34)
+  }
+  try {
+    folded()
+    const tree = mount({ commentMax: 120 })
+    const field = area(tree).findByType(TextInput).instance
+    const scrolled = area(tree).instance
+    ReactTestRenderer.act(() => area(tree).findByType(TextInput).props.onChangeText('Lunch'))
+    expect(pinned(tree)).toBeDefined()
+
+    for (const [turn, stacks] of [[open, false], [folded, true]] as const) {
+      turn()
+      expect(pinned(tree) !== undefined).toBe(stacks)
+      // Compared here, since printing two mounted views in a failure runs Jest out of memory.
+      expect(area(tree).instance === scrolled).toBe(true)
+      expect(area(tree).findByType(TextInput).instance === field).toBe(true)
+      expect(area(tree).findByType(TextInput).props.value).toBe('Lunch')
+      expect(styleOf(keypad(tree)).flexShrink).toBe(stacks ? 0 : 1)
+    }
+  } finally {
+    mockInsets.right = 0
+  }
+})
+
 test('a size that leaves a label and its figure side by side keeps the sheet as it is', async () => {
   setWindow(402, 874, 1.235, 34)
   const tree = mount({ available: 5000 })

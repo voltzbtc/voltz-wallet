@@ -9,6 +9,7 @@ import { AddWalletScreen } from '../src/screens/AddWalletScreen'
 import { ImportScreen } from '../src/screens/ImportScreen'
 import { RecoveryPhraseScreen } from '../src/screens/RecoveryPhraseScreen'
 import { addFirstWallet } from '../src/wallet/wallet'
+import { restoreWindow, setWindow } from './support/window'
 import { PASSKEY_LIVE, __setPasskeyLiveForTests, passkeyAvailable, passkeyLive, passkeyOffered } from '../src/wallet/passkey'
 
 // The snapshots were recorded from the screens before any passkey code existed, so a difference here is
@@ -28,6 +29,9 @@ jest.mock('@breeztech/breez-sdk-spark-react-native/passkey-prf-provider', () => 
 // The preset's asset transform writes the path from its own package to the file, which changes with
 // where the checkout sits, so the one asset on these screens is named from the repository root.
 jest.mock('../src/assets/logo.png', () => ({ testUri: 'src/assets/logo.png' }))
+// Recorded with pairs side by side, at the text size below, where the window of this suite is half a
+// point short of the threshold.
+jest.mock('../src/hooks/useSideBySide', () => ({ useSideBySide: () => true }))
 jest.mock('../src/navigation/RootNavigator', () => ({ RootNavigator: () => null }))
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
@@ -74,9 +78,12 @@ async function press(tree: Tree, label: string): Promise<void> {
 
 beforeAll(async () => {
   await i18n.changeLanguage('en-US')
+  // Just under the width where the caps act, so what was recorded is also what a phone keeps drawing.
+  setWindow(599, 1334, 2)
 })
 
 afterAll(async () => {
+  restoreWindow()
   await i18n.changeLanguage('pt-BR')
 })
 

@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState } from 'react'
+import React, { createContext, useContext, useEffect, useState } from 'react'
 // The one module that draws React Native's Text and TextInput directly; every other text and field
 // goes through this one.
 // eslint-disable-next-line no-restricted-imports
@@ -6,16 +6,45 @@ import { Platform, StyleSheet, Text as NativeText, TextInput as NativeTextInput,
 import type { NativeSyntheticEvent, TextLayoutEventData } from 'react-native'
 
 const FontScaleContext = createContext(1)
+const FitRoundContext = createContext(0)
+
+// How long after a window changes width every view has its new one. The window, a Modal's own window and
+// the styles worked out from the width arrive in separate passes, and in between a text can be laid out
+// in a strip narrower than the one it left or the one it is going to.
+const RESIZE_SETTLES_MS = 500
 
 // The system text size, read once at the root and handed down, so a size chosen in the settings
 // while the app is open reaches every text without one listener per text.
 export function FontScaleProvider({ children }: { children: React.ReactNode }): React.JSX.Element {
-  const { fontScale } = useWindowDimensions()
-  return <FontScaleContext.Provider value={fontScale}>{children}</FontScaleContext.Provider>
+  const { fontScale, width } = useWindowDimensions()
+  const [round, setRound] = useState({ width, count: 0 })
+  if (round.width !== width) {
+    setRound({ width, count: round.count + 1 })
+  }
+  const resized = round.count > 0
+  useEffect(() => {
+    if (!resized) {
+      return
+    }
+    const settled = setTimeout(() => setRound(now => ({ ...now, count: now.count + 1 })), RESIZE_SETTLES_MS)
+    return () => clearTimeout(settled)
+  }, [width, resized])
+  return (
+    <FontScaleContext.Provider value={fontScale}>
+      <FitRoundContext.Provider value={round.count}>{children}</FitRoundContext.Provider>
+    </FontScaleContext.Provider>
+  )
 }
 
 export function useFontScale(): number {
   return useContext(FontScaleContext)
+}
+
+// Counts the times a text that came down in size to fit has to start over: when the window changes width,
+// and once more when that has settled. What such a text finds only goes down, so without this a word broken
+// for an instant during a fold would keep its label small until the screen is opened again.
+export function useFitRound(): number {
+  return useContext(FitRoundContext)
 }
 
 type TextProps = React.ComponentPropsWithRef<typeof NativeText> & {
@@ -52,9 +81,10 @@ export function Text({
   ...props
 }: TextProps): React.JSX.Element {
   const fontScale = useFontScale()
+  const round = useFitRound()
   return wholeWords ? (
     <WholeWordsText
-      key={fontScale}
+      key={`${fontScale}/${round}`}
       fontScale={fontScale}
       leastScale={leastScale}
       unspacedWraps={unspacedWraps}

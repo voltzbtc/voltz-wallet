@@ -5,12 +5,13 @@ import i18n from '../src/i18n'
 import { IncomingBanner } from '../src/components/IncomingBanner'
 import { FigureRow } from '../src/components/FigureRow'
 import { formatSats } from '../src/wallet/amount'
-import { layer } from '../src/theme'
+import { layer, space } from '../src/theme'
 import { figuresHeldOut, figuresIn, hostParent, textOf } from './support/figureFit'
+import { COLUMN_CONTENT, expectHeld, PHONES, WIDE } from './support/clearance'
+import { restoreWindow, setWindow } from './support/window'
 
-jest.mock('react-native-safe-area-context', () => ({
-  useSafeAreaInsets: () => ({ top: 47, bottom: 34, left: 0, right: 0 }),
-}))
+const mockInsets = { top: 47, bottom: 34, left: 0, right: 0 }
+jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => mockInsets }))
 
 let tree: ReactTestRenderer.ReactTestRenderer | null = null
 let announce: jest.SpyInstance
@@ -173,5 +174,38 @@ describe('with reduced motion', () => {
     expect(dot.opacity).toBe(1)
     // A loop started before the setting answered is put away once it does.
     expect(running).toBe(0)
+  })
+})
+
+describe('in every window', () => {
+  afterEach(() => {
+    Object.assign(mockInsets, { left: 0, right: 0 })
+    restoreWindow()
+  })
+
+  const wrap = () => StyleSheet.flatten(tree!.root.findAllByType(Animated.View)[0]!.props.style)
+
+  it.each(PHONES)('$name keeps the place it had', ({ width, height }) => {
+    setWindow(width, height)
+    render(true)
+    expect({ ...wrap(), opacity: 0, transform: 0 }).toEqual({
+      opacity: 0,
+      transform: 0,
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      paddingHorizontal: space.xl,
+      alignItems: 'center',
+      zIndex: layer.banner,
+      top: 47 + space.sm,
+    })
+  })
+
+  it.each(WIDE)('$name centres the pill in what the insets leave', window => {
+    setWindow(window.width, window.height)
+    Object.assign(mockInsets, { left: window.left, right: window.right })
+    render(true)
+    expectHeld(tree!.root, window, COLUMN_CONTENT)
+    expect(wrap().paddingStart - window.left).toBe(wrap().paddingEnd - window.right)
   })
 })

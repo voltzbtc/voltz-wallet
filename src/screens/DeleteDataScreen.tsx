@@ -296,7 +296,7 @@ export function DeleteDataScreen(): React.JSX.Element {
 
   if (view === null || removing) {
     return (
-      <Screen layout="padded" contentStyle={styles.container}>
+      <Screen scroll layout="padded" contentStyle={styles.container}>
         <TextCardSkeleton />
       </Screen>
     )

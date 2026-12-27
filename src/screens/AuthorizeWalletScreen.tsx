@@ -88,7 +88,7 @@ export function AuthorizeWalletScreen(): React.JSX.Element {
   }
 
   return (
-    <Screen scroll keyboard layout="padded" contentStyle={styles.content}>
+    <Screen scroll keyboard layout="padded" measure="step" contentStyle={styles.content}>
       {key === null ? (
         <>
           <Txt role="caption" tone="muted">

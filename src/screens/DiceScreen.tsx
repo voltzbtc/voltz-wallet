@@ -127,6 +127,7 @@ export function DiceScreen({ onGenerated, onBack, initial, headerTitled = false 
       <Screen
         scroll
         layout="padded"
+        measure="step"
         footer={
           <View style={styles.footer}>
             {error && (
