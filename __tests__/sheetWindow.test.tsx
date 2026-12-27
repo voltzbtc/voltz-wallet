@@ -50,14 +50,15 @@ const panel = (): Styled =>
 const above = () => tree!.root.findAll(node => node.props.accessibilityLabel === 'close')[0]!
 const scrim = () =>
   tree!.root.findAll(node => flat(node.props.style)?.backgroundColor === colors.scrim && node.props.onPress)[0]!
-// Over the whole window, corners and side strips included, and closing it wherever it shows. The strip
-// above the panel is the one a screen reader finds, since iOS touches the middle of what it activates.
+// Over the whole window, corners and side strips included, and closing it. The strip above the panel is
+// the one a screen reader or a keyboard finds, since iOS touches the middle of what it activates.
 function expectWholeWindowDimmed(): void {
   expect(flat(scrim().props.style)).toEqual({
     position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: colors.scrim,
   })
   expect(scrim().props).toMatchObject({
     accessible: false,
+    focusable: false,
     accessibilityElementsHidden: true,
     importantForAccessibility: 'no-hide-descendants',
   })
