@@ -1,0 +1,217 @@
+import React from 'react'
+import ReactTestRenderer from 'react-test-renderer'
+import { I18nManager } from 'react-native'
+import {
+  drawerWidth,
+  drawerWindow,
+  footerFollows,
+  HeldWidth,
+  readingSides,
+  sheetSides,
+  sidePadding,
+  useWindowLayout,
+  windowLayout,
+  type WindowLayout,
+} from '../src/hooks/useWindowLayout'
+import { useSideBySide } from '../src/hooks/useSideBySide'
+import { layout, space } from '../src/theme'
+import { restoreWindow, setWindow } from './support/window'
+
+const mockInsets = { top: 0, bottom: 0, left: 0, right: 0 }
+jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => mockInsets }))
+
+const none = { left: 0, right: 0 }
+const page = (width: number, insets = none, rtl = false, height = 800): WindowLayout =>
+  windowLayout({ width, height }, insets, rtl)
+
+const setRTL = (rtl: boolean): void => {
+  Object.defineProperty(I18nManager, 'isRTL', { configurable: true, value: rtl })
+}
+
+afterEach(() => {
+  setRTL(false)
+  Object.assign(mockInsets, none)
+  restoreWindow()
+})
+
+describe('the usable width and where the caps act', () => {
+  it('is the window less each side inset', () => {
+    expect(page(800, { left: 10, right: 70 }).usable).toBe(720)
+  })
+
+  it.each([
+    [320, none, false],
+    [599, none, false],
+    [600, none, true],
+    [1366, none, true],
+    // Under 600 a side inset is reason enough, on either side.
+    [466, { left: 0, right: 62 }, true],
+    [466, { left: 62, right: 0 }, true],
+  ])('a window of %i with %j caps: %s', (width, insets, capped) => {
+    expect(page(width, insets).capped).toBe(capped)
+  })
+
+  // React Native lays `start` out on the right in a right to left layout.
+  it('puts a physical inset on the style side that lands on it, in both directions', () => {
+    expect(readingSides({ left: 7, right: 62 }, false)).toEqual({ start: 7, end: 62 })
+    expect(readingSides({ left: 7, right: 62 }, true)).toEqual({ start: 62, end: 7 })
+  })
+})
+
+describe('the side padding', () => {
+  it('is no key at all in a window where nothing acts', () => {
+    for (const measure of ['column', 'step', 'usable'] as const) {
+      expect(sidePadding(page(599), measure, { paddingHorizontal: space.xl })).toBeUndefined()
+    }
+  })
+
+  it('leaves the column 600 with its gutters inside', () => {
+    const sides = sidePadding(page(1024), 'column', { paddingHorizontal: space.xl })!
+    expect(sides).toEqual({ paddingStart: 236, paddingEnd: 236 })
+    expect(1024 - sides.paddingStart - sides.paddingEnd).toBe(layout.column - 2 * space.xl)
+  })
+
+  it('leaves the step 500 with its gutters outside', () => {
+    const sides = sidePadding(page(1024), 'step', { paddingHorizontal: space.xl })!
+    expect(1024 - sides.paddingStart - sides.paddingEnd).toBe(layout.step)
+  })
+
+  it('centres in the usable width, not in the window', () => {
+    const sides = sidePadding(page(900, { left: 20, right: 80 }), 'column')!
+    expect(sides).toEqual({ paddingStart: 20 + 100, paddingEnd: 80 + 100 })
+    expect(sidePadding(page(900, { left: 20, right: 80 }, true), 'column')).toEqual({
+      paddingStart: 80 + 100,
+      paddingEnd: 20 + 100,
+    })
+  })
+
+  it('clears each inset by its own value in a window narrower than the column', () => {
+    expect(sidePadding(page(466, { left: 0, right: 62 }), 'step', { paddingHorizontal: space.xl })).toEqual({
+      paddingStart: space.xl,
+      paddingEnd: 62 + space.xl,
+    })
+  })
+
+  it('stops at the insets alone when asked for the usable width', () => {
+    expect(sidePadding(page(1024, { left: 0, right: 62 }), 'usable', { paddingHorizontal: space.lg })).toEqual({
+      paddingStart: space.lg,
+      paddingEnd: 62 + space.lg,
+    })
+  })
+
+  // The two keys it writes win over every other spelling, so a padding it failed to read would be lost.
+  it.each([
+    [{ padding: 10 }, 10, 10],
+    [{ padding: 10, paddingHorizontal: 12 }, 12, 12],
+    [{ paddingHorizontal: 12, paddingLeft: 3, paddingRight: 4 }, 3, 4],
+    [{ paddingLeft: 3, paddingStart: 5, paddingEnd: 6 }, 5, 6],
+    [{ paddingStart: 0, paddingHorizontal: 12 }, 0, 12],
+    [{}, 0, 0],
+    [{ paddingHorizontal: '10%' as const }, 0, 0],
+  ])('adds to the padding of %j', (style, start, end) => {
+    expect(sidePadding(page(600), 'column', [{ gap: 1 }, style])).toEqual({ paddingStart: start, paddingEnd: end })
+  })
+})
+
+describe('the sheet', () => {
+  it('has no sides of its own in a window where nothing acts', () => {
+    expect(sheetSides(page(599))).toBeUndefined()
+  })
+
+  it('is 600 with 500 inside, centred in the usable width', () => {
+    const { margin, padding } = sheetSides(page(900, { left: 20, right: 80 }))!
+    expect(margin).toEqual({ start: 120, end: 180 })
+    expect(900 - margin!.start - margin!.end).toBe(layout.column)
+    expect(layout.column - padding.start - padding.end).toBe(layout.step)
+  })
+
+  it('reaches the window with its fill under 600 usable, and clears the insets with its content', () => {
+    expect(sheetSides(page(466, { left: 0, right: 62 }))).toEqual({
+      margin: undefined,
+      padding: { start: space.xl, end: 62 + space.xl },
+    })
+  })
+})
+
+describe('the menu', () => {
+  it('keeps its share of a phone', () => {
+    expect(drawerWidth(page(390))).toBe('85%')
+    expect(drawerWindow(page(390))).toBe(390)
+  })
+
+  it('stops at 320, over the inset of the side it opens from', () => {
+    expect(drawerWidth(page(1024))).toBe(layout.drawer)
+    expect(drawerWidth(page(1024, { left: 50, right: 62 }))).toBe(layout.drawer + 50)
+    expect(drawerWidth(page(1024, { left: 50, right: 62 }, true))).toBe(layout.drawer + 62)
+  })
+
+  it('takes its share of the usable width where that is less', () => {
+    expect(drawerWidth(page(362, { left: 0, right: 62 }))).toBeCloseTo(255)
+    expect(drawerWindow(page(362, { left: 0, right: 62 }))).toBe(300)
+  })
+})
+
+it.each([
+  [600, 900, true],
+  [599, 900, false],
+  [600, 899, false],
+  [1366, 1024, true],
+])('a footer in a window of %i by %i follows its content: %s', (width, height, follows) => {
+  expect(footerFollows(page(width, none, false, height))).toBe(follows)
+})
+
+describe('read by a component', () => {
+  let seen: WindowLayout | null = null
+  let beside: boolean | null = null
+  function Probe(): null {
+    seen = useWindowLayout()
+    beside = useSideBySide()
+    return null
+  }
+  let mounted: ReactTestRenderer.ReactTestRenderer | null = null
+  const render = (held?: number): void => {
+    ReactTestRenderer.act(() => {
+      mounted?.unmount()
+      mounted = ReactTestRenderer.create(
+        held === undefined ? <Probe /> : <HeldWidth.Provider value={held}><Probe /></HeldWidth.Provider>,
+      )
+    })
+  }
+
+  it('follows the window, the insets and the direction', () => {
+    setRTL(true)
+    Object.assign(mockInsets, { left: 10, right: 60 })
+    setWindow(700, 900)
+    render()
+    expect(seen).toEqual({ width: 700, height: 900, usable: 630, capped: true, inset: { start: 60, end: 10 } })
+  })
+
+  it('puts a pair side by side by the smaller of the window and the column', () => {
+    render()
+    for (const [width, fontScale, expected] of [
+      [375, 1.235, true],
+      [375, 1.353, false],
+      // The column, however wide the window.
+      [1366, 2, true],
+      [1366, 2.143, false],
+    ] as const) {
+      setWindow(width, 900, fontScale)
+      expect(beside).toBe(expected)
+    }
+  })
+
+  it('counts a side inset out of the window', () => {
+    setWindow(360, 800)
+    Object.assign(mockInsets, { left: 0, right: 62 })
+    render()
+    expect(beside).toBe(false)
+  })
+
+  it('reads the menu by the window it stands for, not by the tablet around it', () => {
+    setWindow(1024, 1366, 1.353)
+    render(drawerWindow(page(1024)))
+    expect(beside).toBe(false)
+    render()
+    expect(beside).toBe(true)
+  })
+})

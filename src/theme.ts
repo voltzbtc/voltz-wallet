@@ -354,6 +354,19 @@ export const rhythm = {
   searchToList: space.sm,
 } as const
 
+// How wide the app draws in a window that has room to spare. Only useWindowLayout.ts reads these, so
+// where they act and what they are centred in is decided once.
+export const layout = {
+  // The content of a screen, its two gutters of `space.xl` included. A sheet stops here too, and a
+  // window with this much usable width is where the caps start to act.
+  column: 600,
+  // What a screen that asks for one thing gives its field and its action, with the gutters outside it.
+  // A sheet's content takes the same.
+  step: 500,
+  // The menu, over the inset of the side it opens from.
+  drawer: 320,
+} as const
+
 // Radii follow the Apple HIG component scale, 8 small controls, 12 buttons, 16 cards, 20 sheets.
 export const radius = {
   sm: 8,
