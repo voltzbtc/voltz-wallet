@@ -5,7 +5,7 @@ import { layout, space, textScale } from '../src/theme'
 
 // Which form the amount sheet takes in a window. amountSheetSmall.test.tsx adds up what each one draws.
 
-type Window = { width: number; height: number; top: number; bottom: number; side?: number; text?: number }
+type Window = Record<'width' | 'height' | 'top' | 'bottom', number> & Partial<Record<'side' | 'text', number>>
 
 // Send to a lightning address that takes a note, the most a sheet ever says.
 const FULL: AmountLines = { units: true, kinds: false, limits: true, available: true, useAll: true, note: true }

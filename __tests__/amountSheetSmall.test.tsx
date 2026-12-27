@@ -16,7 +16,7 @@ import { restoreWindow, setWindow } from './support/window'
 const mockInsets = { top: 0, bottom: 0, left: 0, right: 0 }
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => mockInsets }))
 
-type Window = { width: number; height: number; top?: number; bottom?: number; left?: number; right?: number; text?: number }
+type Window = Record<'width' | 'height', number> & Partial<Record<keyof typeof mockInsets | 'text', number>>
 const CLOSE: Window = { width: 360, height: 720, top: 24, bottom: 48 }
 const LEAST: Window = { width: 360, height: 640, top: 24, bottom: 48 }
 const SHORTEST: Window = { width: 320, height: 480, top: 24, bottom: 48 }
