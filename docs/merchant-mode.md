@@ -38,6 +38,14 @@ start and never writes them. A build with no native side for the receipt draws n
 - With no price for the currency the switch has sats and bitcoin only and the line under the figure says the
   price is missing. Sats and bitcoin still convert between them, and a pick from or to a currency with no
   price has nothing to convert by, so it clears the digits.
+- The mode stays open for a day, so a known price is read again every minute and counts for three minutes from
+  the read that brought it, the age `src/wallet/priceLine.ts` gives a price anywhere in the app. Past that
+  nothing is converted by it or stated from it. The currency stays selected with no conversion while the next
+  read is out, as at the start, and a read that brings nothing leaves the price missing. Its age is judged
+  every 30 seconds and on the return to the foreground, since no timer runs while the phone sleeps, and an
+  answer that comes after the phone slept through its read is no price. Without this a pick of sats would
+  convert by the price of the morning, and the line under the figure would state a worth that is no longer
+  true.
 - A rate that did not answer is asked again every 30 seconds. A connection that did not open is tried again
   on the same tick, on a return to the foreground and before a charge, one attempt at a time. The rate that
   lands late turns the screen to the currency only when nothing is typed and no unit was picked. Otherwise

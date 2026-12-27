@@ -22,6 +22,7 @@ import {
   pickUnit,
   pressKey,
   putBack,
+  rateAfter,
   typeKey,
   typedSats,
   typedValue,
@@ -38,6 +39,7 @@ import {
   type TypedCharge,
 } from '../src/wallet/merchant'
 import { fiatToSats, setNumberLanguage } from '../src/wallet/fiat'
+import { PRICE_MAX_AGE_MS } from '../src/wallet/priceLine'
 import type { KeypadKey } from '../src/wallet/amountEntry'
 
 const BRL: ChargeUnit = { kind: 'fiat', currency: 'BRL' }
@@ -488,4 +490,23 @@ describe('what the counter is offered', () => {
       )
     },
   )
+})
+
+describe('rateAfter', () => {
+  const known = (value: number, readAt: number) => ({ kind: 'known' as const, value, readAt })
+  const AGE = PRICE_MAX_AGE_MS
+
+  test('the newest read wins whatever the order of the answers', () => {
+    expect(rateAfter(known(1, 1_000), { value: 2, readAt: 2_000 }, 3_000)).toEqual(known(2, 2_000))
+    expect(rateAfter(known(2, 2_000), { value: 1, readAt: 1_000 }, 3_000)).toEqual(known(2, 2_000))
+    expect(rateAfter({ kind: 'reading' }, { value: 1, readAt: 1_000 }, 3_000)).toEqual(known(1, 1_000))
+    expect(rateAfter({ kind: 'none' }, { value: 1, readAt: 1_000 }, 3_000)).toEqual(known(1, 1_000))
+  })
+
+  test('a read that brought nothing leaves a price only while it counts', () => {
+    expect(rateAfter(known(1, 0), null, AGE - 1)).toEqual(known(1, 0))
+    expect(rateAfter(known(1, 0), null, AGE)).toEqual({ kind: 'none' })
+    expect(rateAfter({ kind: 'reading' }, null, 0)).toEqual({ kind: 'none' })
+    expect(rateAfter({ kind: 'none' }, null, 0)).toEqual({ kind: 'none' })
+  })
 })

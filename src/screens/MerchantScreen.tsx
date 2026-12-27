@@ -65,6 +65,7 @@ import {
   NOTHING_TYPED,
   pickUnit,
   putBack,
+  rateAfter,
   typedSats,
   typedValue,
   typeKey,
@@ -77,10 +78,12 @@ import {
   type ChargeUnit,
   type ClosedPrinter,
   type CounterOffers,
+  type HeldRate,
   type LockState,
   type TypedCharge,
 } from '../wallet/merchant'
 import { dropCharge, noteCharge, readChargeMode, setAsideCharge } from '../wallet/merchantMode'
+import { PRICE_READ_EVERY_MS, priceIsOld, rateFor } from '../wallet/priceLine'
 import { chargeReceiptFor, receiptText, receiptTitle, type Receipt } from '../wallet/receipt'
 import {
   canMakePdf,
@@ -109,8 +112,7 @@ import {
 const READ_LIMIT_MS = SYNC_WAIT_MS
 const CREATE_LIMIT_MS = 20_000
 const TICK_MS = 1000
-// How often a rate that did not answer is asked again, so a start with no price does not keep the
-// keypad in sats until the mode is left.
+// How often a connection or a price that did not answer is asked again, and the age of a known one judged.
 const RATE_RETRY_MS = 30_000
 // What the area above the keypad gives up on a short window, only once the keys are at their floor.
 // Yoga takes a shortage out of every child in proportion to its size times its shrink.
@@ -120,8 +122,6 @@ const PREVIEW_WIDTH = PAPER_WIDTH * 0.6
 // owner's switch and the lock as the share sheet does.
 const printerFor = ({ printer }: ReceiptPrefs): ClosedPrinter => (printer === null ? 'none' : 'ready')
 const NO_OFFERS: CounterOffers = { print: null, send: false }
-
-type Rate = { kind: 'reading' } | { kind: 'known'; value: number } | { kind: 'none' }
 
 // `restoring` is a restart with charges in the mode's file, read against the history before anything
 // is drawn, so a charge paid while the app was closed shows as paid and not as a code.
@@ -160,10 +160,12 @@ function within<T>(work: Promise<T>, ms: number): Promise<T> {
   })
 }
 
-async function readRate(currency: FiatCurrency): Promise<number | null> {
+// An answer that comes after the phone slept through its read is as old as the read, and no price.
+async function readRate(currency: FiatCurrency): Promise<{ value: number; readAt: number } | null> {
+  const readAt = Date.now()
   const rates = await within(sparkGetFiatRates([currency]), READ_LIMIT_MS).catch(() => ({}) as Record<string, number>)
-  const value = rates[currency]
-  return value !== undefined && value > 0 ? value : null
+  const value = rateFor(rates, currency)
+  return value !== null && !priceIsOld(readAt, Date.now()) ? { value, readAt } : null
 }
 
 // The amount as typed, before it is charged.
@@ -204,7 +206,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
   // moves with the centring, so each can be laid out in any order.
   const paidAt = useRef({ room: 0, holds: 0, word: 0 })
   const [currency, setCurrency] = useState<FiatCurrency | null>(null)
-  const [rate, setRate] = useState<Rate>({ kind: 'reading' })
+  const [rate, setRate] = useState<HeldRate>({ kind: 'reading' })
   // The digits typed, the unit they are in and the unit picked, in one object since none of them says how
   // much is typed without the others.
   const [entry, setEntry] = useState<TypedCharge>(NOTHING_TYPED)
@@ -362,27 +364,45 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
     settleRestore()
   }, [heard, settleRestore])
 
+  // A read that brought nothing speaks only while no later one is out.
+  const lastRead = useRef(0)
+  const askRate = useCallback((): void => {
+    const cur = currencyNow.current
+    if (cur === null || !connectedNow.current) {
+      return
+    }
+    const mine = ++lastRead.current
+    readRate(cur).then(read => {
+      if (!alive.current || currencyNow.current !== cur || (read === null && mine !== lastRead.current)) {
+        return
+      }
+      const at = Date.now()
+      setRate(held => rateAfter(held, read, at))
+    })
+  }, [])
+
+  // The mode stays open for a whole day, so a price is read again while it holds and counts only for the
+  // app's own age of one (priceLine.ts). Past it nothing is converted by it or stated from it, and the
+  // currency stays selected while the next read is out, as at the start.
+  const keepRate = useCallback((): void => {
+    const held = rateNow.current
+    const at = Date.now()
+    if (held.kind === 'known') {
+      if (priceIsOld(held.readAt, at)) {
+        setRate({ kind: 'reading' })
+      } else if (at - held.readAt < PRICE_READ_EVERY_MS) {
+        return
+      }
+    }
+    askRate()
+  }, [askRate])
+
   // The file, the currency and the connection, once. Every connect, the first included, watches again
   // and sweeps, since a watch belongs to the connection it was made on.
   useEffect(() => {
     alive.current = true
     let stopWatch: (() => void) | null = null
     connectedNow.current = false
-
-    const rateOnce = (): void => {
-      const cur = currencyNow.current
-      if (cur === null || !connectedNow.current) {
-        return
-      }
-      readRate(cur).then(value => {
-        if (!alive.current || currencyNow.current !== cur) {
-          return
-        }
-        setRate(current =>
-          value !== null ? { kind: 'known', value } : current.kind === 'known' ? current : { kind: 'none' },
-        )
-      })
-    }
 
     readChargeMode()
       .then(read => {
@@ -407,7 +427,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
         if (alive.current) {
           currencyNow.current = cur
           setCurrency(cur)
-          rateOnce()
+          askRate()
         }
       })
 
@@ -427,7 +447,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
       if (fileRead.current) {
         sweep().catch(() => undefined)
       }
-      rateOnce()
+      askRate()
     })
     const stopSynced = onSparkSynced(() => {
       setSync(sparkSyncState())
@@ -441,16 +461,17 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
     connect()
     // A restart whose sweep never answers still draws, from the file alone.
     const restoreLimit = setTimeout(settleRestore, READ_LIMIT_MS)
-    const retry = setInterval(() => {
+    const refresh = (): void => {
+      keepRate()
       if (!connectedNow.current) {
         connect()
-      } else if (rateNow.current.kind === 'none') {
-        rateOnce()
       }
-    }, RATE_RETRY_MS)
+    }
+    const retry = setInterval(refresh, RATE_RETRY_MS)
+    // No timer runs while the phone sleeps, so the price is judged by its age on the way back too.
     const foreground = AppState.addEventListener('change', state => {
-      if (state === 'active' && !connectedNow.current) {
-        connect()
+      if (state === 'active') {
+        refresh()
       }
     })
 
@@ -463,7 +484,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
       stopSynced()
       stopWatch?.()
     }
-  }, [walletId, i18n.language, heard, sweep, settleRestore, connectAgain])
+  }, [walletId, i18n.language, heard, sweep, settleRestore, connectAgain, askRate, keepRate])
 
   useEffect(() => {
     let current = true
@@ -607,9 +628,9 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
         show({ kind: 'keypad', failed: false })
         return
       }
-      setRate({ kind: 'known', value: fresh })
-      sats = chargeSats(amount, as, fresh)
-      fiat = { typed: amount, currency: as.currency, rate: fresh }
+      setRate(held => rateAfter(held, fresh, fresh.readAt))
+      sats = chargeSats(amount, as, fresh.value)
+      fiat = { typed: amount, currency: as.currency, rate: fresh.value }
     } else {
       sats = chargeSats(amount, as, null)
     }

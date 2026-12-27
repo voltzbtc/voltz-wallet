@@ -10,6 +10,7 @@ import {
   satsToFiat,
   type FiatCurrency,
 } from './fiat'
+import { priceIsOld } from './priceLine'
 
 /**
  * The charge mode's rules, apart from React and the SDK: the amount typed on its keypad, what it
@@ -141,6 +142,21 @@ export const NOTHING_TYPED: TypedCharge = { digits: '', unit: null, picked: null
 
 /** The display currency and what is known of its price. `rate` is null both while it is read and when it is missing. */
 export type ChargePrice = { currency: FiatCurrency; rate: number | null; missing: boolean }
+
+/** What is known of the currency's price. `readAt` is when the read that brought it left. */
+export type HeldRate = { kind: 'reading' } | { kind: 'none' } | { kind: 'known'; value: number; readAt: number }
+
+/**
+ * The price once a read answers, null for none. The newest read wins whatever the order of the answers, and
+ * one that brought nothing leaves a price that still counts.
+ */
+export function rateAfter(held: HeldRate, read: { value: number; readAt: number } | null, now: number): HeldRate {
+  const kept = held.kind === 'known' && !priceIsOld(held.readAt, now) ? held : null
+  if (read === null || (kept !== null && kept.readAt > read.readAt)) {
+    return kept ?? { kind: 'none' }
+  }
+  return { kind: 'known', ...read }
+}
 
 function sameUnit(a: ChargeUnit, b: ChargeUnit): boolean {
   return a.kind === b.kind && (a.kind !== 'fiat' || b.kind !== 'fiat' || a.currency === b.currency)
