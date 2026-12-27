@@ -9,6 +9,7 @@ import {
   drawerWindow,
   footerFollows,
   HeldWidth,
+  panes,
   readingSides,
   sheetSides,
   sidePadding,
@@ -230,6 +231,94 @@ it.each([
   [1366, 1024, true],
 ])('a footer in a window of %i by %i follows its content: %s', (width, height, follows) => {
   expect(footerFollows(page(width, none, false, height))).toBe(follows)
+})
+
+describe('a list and its detail side by side', () => {
+  const at = (width: number, height: number, insets = none, fontScale = 1, rtl = false) =>
+    panes(page(width, insets, rtl, height), fontScale)
+  const drawn = (pane: { width: number; content: { paddingStart: number; paddingEnd: number } }): number =>
+    pane.width - pane.content.paddingStart - pane.content.paddingEnd
+  const DUO = { left: 0, right: 84 }
+
+  // [window, its insets, what the detail gets, what is spare on each side]
+  it.each([
+    ['a tablet lying down', 1280, 800, none, 500, 174],
+    ['a smaller tablet', 1024, 768, none, 500, 46],
+    ['a window on a desktop', 1024, 640, none, 500, 46],
+    ['an open foldable lying down', 841, 673, none, 409, 0],
+    ['an open foldable with the bars out of its height', 841, 589, none, 409, 0],
+    ['an open foldable almost square', 852, 883, none, 420, 0],
+    ['a phone that opens, with an inset on one side', 951, 669, DUO, 435, 0],
+    ['the least window, with that inset', 840, 560, DUO, 324, 0],
+  ])('%s, %i by %i, takes two', (_, width, height, insets, detail, spare) => {
+    const both = at(width, height, insets)!
+    expect(drawn(both.list)).toBe(layout.list)
+    expect(drawn(both.detail)).toBe(detail)
+    expect(both.list.content).toEqual({ paddingStart: insets.left + spare + space.xl, paddingEnd: space.xl / 2 })
+    expect(both.detail.content).toEqual({ paddingStart: space.xl / 2, paddingEnd: insets.right + spare + space.xl })
+    // The two scrolls meet in the middle of the gap and leave no strip of the window out.
+    expect(both.list.width + both.detail.width).toBe(width)
+  })
+
+  it.each([
+    ['a tablet upright', 800, 1280, none],
+    ['an open foldable upright', 673, 841, none],
+    ['a phone that opens, upright', 669, 951, none],
+    ['the same phone closed', 466, 678, DUO],
+    ['a phone', 402, 874, none],
+    ['a phone lying down', 914, 411, none],
+    ['a large phone lying down at the smallest display size', 1173, 527, none],
+    ['half a tablet, side by side', 640, 800, none],
+    ['half a tablet, one over the other', 1280, 400, none],
+  ])('%s, %i by %i, takes one', (_, width, height, insets) => {
+    expect(at(width, height, insets)).toBeNull()
+  })
+
+  it('turns at 840 wide, at 560 high and past a text size of 1.36, each on its own', () => {
+    expect(at(840, 560, none, 1.36)).not.toBeNull()
+    expect(at(839.9, 560, none, 1.36)).toBeNull()
+    expect(at(840, 559.9, none, 1.36)).toBeNull()
+    expect(at(840, 560, none, 1.361)).toBeNull()
+    // Room to spare in the other two gives back none of the one that is short.
+    expect(at(839.9, 2000)).toBeNull()
+    expect(at(2000, 559.9)).toBeNull()
+    expect(at(2000, 2000, none, 1.361)).toBeNull()
+  })
+
+  // Android's steps and iOS's largest standard size, then the first of its accessibility sizes.
+  it.each([
+    [0.85, true],
+    [1.15, true],
+    [1.3, true],
+    [1.353, true],
+    [1.5, false],
+    [1.786, false],
+    [2, false],
+  ])('at a text size of %f: %s', (fontScale, both) => {
+    expect(at(1280, 800, none, fontScale) !== null).toBe(both)
+  })
+
+  it('has one form whatever the insets, which only move the widths', () => {
+    for (const [width, height] of [[840, 560], [839, 560], [840, 559], [923, 669], [1280, 800]] as const) {
+      for (const fontScale of [1, 1.36, 1.361]) {
+        const forms = [none, DUO, { left: 84, right: 0 }, { left: 44, right: 44 }].map(
+          insets => at(width, height, insets, fontScale) !== null,
+        )
+        expect(new Set(forms).size).toBe(1)
+      }
+    }
+    expect(drawn(at(951, 669)!.detail)).toBe(500)
+    expect(drawn(at(951, 669, DUO)!.detail)).toBe(435)
+  })
+
+  it('puts the list first in reading order, with a physical inset on the pane it touches', () => {
+    const ltr = at(951, 669, DUO)!
+    const rtl = at(951, 669, DUO, 1, true)!
+    expect([ltr.list.content.paddingStart, ltr.detail.content.paddingEnd]).toEqual([space.xl, space.xl + 84])
+    expect([rtl.list.content.paddingStart, rtl.detail.content.paddingEnd]).toEqual([space.xl + 84, space.xl])
+    expect(drawn(rtl.list)).toBe(layout.list)
+    expect(rtl.list.width + rtl.detail.width).toBe(951)
+  })
 })
 
 describe('read by a component', () => {
