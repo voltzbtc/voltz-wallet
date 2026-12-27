@@ -235,7 +235,9 @@ and 2 times on Android, and every screen is checked at both.
   text does, and when a line break lands inside a word it lowers its own font size by the share of
   the word that fit, until the word fits whole, never below the default size. When the word it came
   down for leaves the screen it starts over from the full size, so a short title never keeps the size
-  a long one needed. A label in capitals (`SectionLabel`) is read in capitals, as its lines come back.
+  a long one needed. It starts over too when the window changes width, and once more half a second after
+  the last change (`useFitRound`), since a fold reaches the window, a sheet's own window and the padding in
+  separate passes, and a word broken in the strip between two of them would keep its label small. A label in capitals (`SectionLabel`) is read in capitals, as its lines come back.
   It shrinks by size and not by `maxFontSizeMultiplier`: React Native's text measure cache tells
   layouts apart by size and multiplier but not by that cap (`TextMeasureCache.h`), so a cap alone
   draws the smaller glyphs in the box measured for the larger ones, measured on the simulator as a

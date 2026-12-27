@@ -200,6 +200,25 @@ describe('one size for every label', () => {
     expect(sizes()).toEqual([shared, shared])
   })
 
+  test('another window width starts over, and once more when it has settled', () => {
+    jest.useFakeTimers()
+    try {
+      show(['Spark', 'Lightning'])
+      const full = sizes()[0]!
+      laidOut('Lightning', ['Lightn', 'ing'])
+      const window = { ...Dimensions.get('window'), width: 320 }
+      ReactTestRenderer.act(() => Dimensions.set({ window, screen: window }))
+      expect(sizes()).toEqual([full, full])
+      laidOut('Lightning', ['Lightn', 'ing'])
+      expect(sizes()[0]).toBeLessThan(full)
+      ReactTestRenderer.act(() => jest.advanceTimersByTime(500))
+      expect(sizes()).toEqual([full, full])
+    } finally {
+      ReactTestRenderer.act(() => tree.unmount())
+      jest.useRealTimers()
+    }
+  })
+
   test('another text size starts over', () => {
     show(['Spark', 'Lightning'])
     const full = sizes()[0]!
