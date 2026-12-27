@@ -907,7 +907,8 @@ is drawn centred and covering the disc. Removing or replacing the photo drops it
 finger unless the phone asks to reduce motion; a sheet its screen keeps open, as Convert's review is
 kept while a conversion runs, goes back in place. The amount sheet alone also has a close button. **A
 sheet stops at 90% of the window.** `Sheet` caps every panel there unless the caller passes a
-lower cap, so the backdrop above it always shows and always closes it. While the keyboard is up in a
+lower cap, so the backdrop above it always shows and always closes it. The amount sheet alone rises to
+the top inset, where a short window needs it, since it has a close button. While the keyboard is up in a
 sheet with a field, the default cap is the whole room above the keyboard instead, since 90% of that
 room takes a line from the field or a button that would otherwise fit. Content past the cap scrolls
 inside the sheet (see Large text). **The scrim fills the window
@@ -930,13 +931,24 @@ error takes Confirm's place until the amount changes, scrolling inside it when i
 moves while an amount is typed. A window too short for both lets the title scroll and keeps the figure,
 and the keyboard for the note takes both into the scroll until it goes or an error comes.
 
+A window that cannot hold all the amount sheet says gives it another form, the first of these that fits
+(`useAmountLayout`). **Close** keeps the column and closes its gaps. **Two halves** stands the keys and
+Confirm at the end and the rest at the start, from 432 wide between the insets. **Least** leaves everything
+but the figure to the scroll, the title too where the scroll would go under 44. Where none fits the sheet
+keeps its own form. In each of them the figure stands over the scroll, the keys keep one height of 44 or more,
+and a refusal takes Confirm's place, as at large text. The window, its insets, the text size and the lines
+the sheet may ever say decide, never what is typed or has landed. A caller names in `mayCome` the ones it is
+still reading, and their places are held empty. The views are the same in every form, so a window that turns
+keeps the note, its focus and its keyboard.
+
 The app has two keypads on purpose, one for the PIN and one for an amount. The PIN's keys are round
 (`PadKey`, drawn by `PinScreen` alone) and keep one size and place for as long as the window does, since it
 is a gate with nothing else on it and the keys stay under the thumb from one digit to the next. An amount is
 typed on `AmountKeypad` everywhere, in the amount sheet and on the charge screen, since it shares the screen
 with what is being paid. It has three keys to a row across the width it is given, with the button radius on
 `surfaceVariant`, 8 apart. Its rows are 56 high and give up height together on a short window, down to the
-44pt floor, and `atFloor` starts them there. It takes no style, so no screen gives it a width or a look of its
+44pt floor, and `atFloor` starts them there. `rowHeight` gives them one height that nothing takes from, for a
+screen that works its own heights out. It takes no style, so no screen gives it a width or a look of its
 own. Disabled, it takes no touch and dims to `alpha.inert`.
 
 On the charge screen the unit switch, the keys and the button stand together at the bottom, the switch 16 over
