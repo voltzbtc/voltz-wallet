@@ -146,7 +146,9 @@ const text = (): string[] => allText(tree!)
 const has = (line: string): boolean => text().includes(line)
 const labelled = (key: string): ReactTestRenderer.ReactTestInstance =>
   tree!.root.findAllByType(GradientButton).find(node => node.props.label === t(key))!
-const qr = (): string[] => tree!.root.findAll(node => (node.type as unknown) === 'QRCode').map(node => node.props.value)
+// The invoice each code on screen carries, read as a scanner does, since the code itself is in capitals.
+const qr = (): string[] =>
+  tree!.root.findAll(node => (node.type as unknown) === 'QRCode').map(node => node.props.value.toLowerCase())
 
 async function settle(): Promise<void> {
   for (let i = 0; i < 8; i++) {
@@ -259,6 +261,7 @@ describe('typing and charging (I4)', () => {
     await press(t('merchant.charge'))
     expect(spark.sparkCreateCharge).toHaveBeenCalledWith(7852)
     expect(qr()).toEqual(['lnbc78520n1shown'])
+    expect(tree!.root.findAll(node => (node.type as unknown) === 'QRCode')[0]!.props.value).toBe('LNBC78520N1SHOWN')
     expect(has(t('merchant.waiting'))).toBe(true)
     expect(has(t('merchant.expiresIn', { time: '10:00' }))).toBe(true)
   })

@@ -39,6 +39,7 @@ import {
 import { loadCatalog } from '../wallet/tokenPrefs'
 import { withUnit, formatSats, formatBtcTrim, parseAmountSat, parseConvertAmount } from '../wallet/amount'
 import { bip21Address, buildBip21 } from '../wallet/bip21'
+import { qrText } from '../wallet/qrText'
 import { satsToFiat, formatFiat, localizeAmount, type FiatCurrency } from '../wallet/fiat'
 import { resolveDefaultFiat } from '../wallet/deviceLocale'
 import { resolveDisplayCurrency } from '../wallet/fiatDisplay'
@@ -953,7 +954,7 @@ export function ReceiveSpark({
           ) : qrValue !== null && displayValue !== null ? (
             <Card centered style={receiveStyles.card}>
               <Touch ref={qrRef} onPress={openZoom} feedback="surface" label={t('receive.enlargeQr')} style={styles.qrWrap}>
-                <QRCode value={qrValue} size={QR_SIZE} />
+                <QRCode value={qrText(qrValue)} size={QR_SIZE} />
               </Touch>
               <View style={receiveStyles.addressBlock}>
                 <ChunkedAddress value={displayValue} chunked={chunked} />
@@ -1160,7 +1161,7 @@ export function ReceiveSpark({
                   ],
                 },
               ]}>
-              <QRCode value={qrValue} size={zoomCard - 2 * space.xl} />
+              <QRCode value={qrText(qrValue)} size={zoomCard - 2 * space.xl} />
             </Animated.View>
           )}
         </Animated.View>

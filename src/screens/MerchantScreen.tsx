@@ -66,6 +66,7 @@ import {
   type LockState,
 } from '../wallet/merchant'
 import { dropCharge, noteCharge, readChargeMode, setAsideCharge } from '../wallet/merchantMode'
+import { qrText } from '../wallet/qrText'
 import { chargeReceiptFor, receiptText, receiptTitle, type Receipt } from '../wallet/receipt'
 import {
   canMakePdf,
@@ -1044,7 +1045,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
                   accessibilityRole="image"
                   accessibilityLabel={t('merchant.codeLabel', { amount: chargedFigure(c, t) })}
                   style={qrFrame}>
-                  <QRCode value={c.invoice} size={RECEIVE_QR_SIZE} />
+                  <QRCode value={qrText(c.invoice)} size={RECEIVE_QR_SIZE} />
                 </View>
               </Card>
             )}
