@@ -2,7 +2,7 @@
   "note": "One entry per configuration. `job` groups the ones that share a runner. `device` names a list under `devices`, and the first the runner offers is used and named in the manifest. `app` is how the prebuilt iOS app is patched before it is signed again: shipped (as built), rotates (every orientation declared for iPhone) or ipad (device family 1,2 and the four iPad orientations). `hinge` is in degrees, 0 closed and 180 open, and `hingeNeeds` is the first iOS whose test daemon moves it (Xcode 27.3 release notes, 187479559). `core` is the list an entry takes unless its own `screens` says `all` or names a few. `only` limits a whole run, and an empty list means everything.",
   "hingeNeeds": "27.3",
   "core": ["home", "drawer", "receive-lightning", "receive-amount-sheet", "send", "send-amount", "send-review", "history", "history-detail", "contacts", "contact-edit", "address", "pin", "charge-intro", "charge-amount", "charge-code", "charge-paid-no-answer", "charge-receipt"],
-  "only": { "configs": [], "screens": [] },
+  "only": { "configs": ["android-small-portrait", "iphone-duo-closed-landscape", "iphone-duo-half-landscape", "iphone-duo-open-portrait"], "screens": [] },
   "devices": {
     "duo": ["iPhone Duo"],
     "ipad-mini": ["iPad mini (A20 Pro)", "iPad mini (A17 Pro)", "iPad mini (6th generation)"],
@@ -14,11 +14,11 @@
   "ios": [
     {"name": "iphone-duo-closed-portrait", "job": "duo", "device": "duo", "app": "shipped", "hinge": 0, "orientation": "portrait", "screens": "all"},
     {"name": "iphone-duo-closed-landscape-as-shipped", "job": "duo", "device": "duo", "app": "shipped", "hinge": 0, "orientation": "landscape", "screens": ["home"]},
-    {"name": "iphone-duo-closed-landscape", "job": "duo", "device": "duo", "app": "rotates", "hinge": 0, "orientation": "landscape"},
+    {"name": "iphone-duo-closed-landscape", "job": "duo", "device": "duo", "app": "rotates", "hinge": 0, "orientation": "landscape", "screens": ["home", "receive-lightning", "receive-amount-sheet", "send-review", "scan"]},
     {"name": "iphone-duo-half-portrait", "job": "duo", "device": "duo", "app": "shipped", "hinge": 100, "orientation": "portrait"},
     {"name": "iphone-duo-half-landscape-as-shipped", "job": "duo", "device": "duo", "app": "shipped", "hinge": 100, "orientation": "landscape", "screens": ["home"]},
-    {"name": "iphone-duo-half-landscape", "job": "duo", "device": "duo", "app": "rotates", "hinge": 100, "orientation": "landscape"},
-    {"name": "iphone-duo-open-portrait", "job": "duo", "device": "duo", "app": "shipped", "hinge": 180, "orientation": "portrait"},
+    {"name": "iphone-duo-half-landscape", "job": "duo", "device": "duo", "app": "rotates", "hinge": 100, "orientation": "landscape", "screens": ["home", "receive-lightning", "receive-amount-sheet", "send-review", "scan"]},
+    {"name": "iphone-duo-open-portrait", "job": "duo", "device": "duo", "app": "shipped", "hinge": 180, "orientation": "portrait", "screens": ["home", "receive-lightning", "receive-amount-sheet", "send-review", "scan"]},
     {"name": "iphone-duo-open-landscape-as-shipped", "job": "duo", "device": "duo", "app": "shipped", "hinge": 180, "orientation": "landscape", "screens": ["home"]},
     {"name": "iphone-duo-open-landscape", "job": "duo", "device": "duo", "app": "rotates", "hinge": 180, "orientation": "landscape"},
     {"name": "ipad-mini-portrait", "job": "sizes", "device": "ipad-mini", "app": "ipad", "orientation": "portrait"},

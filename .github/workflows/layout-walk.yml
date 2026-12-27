@@ -26,6 +26,7 @@ env:
   APP_ARTIFACT: VoltzWallet-xcode-27.3-simulator
   # The domain the stand-in's lightning address is on. It is reserved and serves nothing.
   BREEZ_LNURL_DOMAIN: example.com
+  WALK_TRACE: '1'
 
 jobs:
   bundle:
@@ -222,6 +223,8 @@ jobs:
           disable-animations: true
           script: |
             adb install -r "$RUNNER_TEMP/apk/app-debug.apk"
+            adb shell am start -W -n app.usevoltz/.MainActivity -d walk://metrics && sleep 12
+            timeout 40 adb exec-out uiautomator dump /dev/tty | head -c 400; echo "[through /dev/tty ended]"
             node layout-walk/android/run.mjs "${{ matrix.job }}" "$RUNNER_TEMP/photos"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}

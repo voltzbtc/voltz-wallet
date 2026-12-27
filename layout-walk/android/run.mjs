@@ -23,7 +23,7 @@ let unread = null
 
 /** The nodes on screen with words, or null when the tree could not be read, with the reason kept. */
 function tree() {
-  // Through a file: a command under `exec-out` has no terminal, so a dump to /dev/tty goes nowhere. The old
+  // The dump goes to a file, since a command under `exec-out` has no terminal to hold /dev/tty. The old
   // file is removed first, or a dump that fails would be read as the screen before.
   const said = shell(`rm -f ${DUMP}; uiautomator dump ${DUMP} 2>&1`)
   const nodes = nodesIn(adb('exec-out', 'cat', DUMP))
