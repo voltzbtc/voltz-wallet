@@ -43,7 +43,7 @@ type Props = {
   // The read behind a link to another payment of the same wallet. Null opens nothing.
   readLink?: (link: HistoryLink) => Promise<HistoryItem | null>
   // Given that read when a link is pressed. What it finds becomes `item`, so the payment shown has one
-  // holder, the caller.
+  // holder, the caller. It finds nothing when the detail is under another sheet by the time it answers.
   onFollow?: (read: Promise<HistoryItem | null>) => void
   // Where the detail stands beside the list, in a window with room for both. The note's editor and the
   // receipt stay in the sheet there too, over both panes. Null is a window that shows one at a time.
@@ -274,8 +274,7 @@ export function TransactionDetailSheet({
 
   // The receipt states the payment as the SDK has it now, not as the list read it, so a press reads it
   // again and draws only a payment that is still completed. A read that fails or does not answer draws
-  // nothing and says so. Beside the list the button leaves the screen free, so by the time the read answers
-  // another sheet can be up, the note's editor included, and the receipt then gives way.
+  // nothing and says so.
   function shareReceipt(payment: HistoryItem) {
     if (receipt.phase === 'checking') {
       return
@@ -287,14 +286,25 @@ export function TransactionDetailSheet({
         return
       }
       const made = fresh && fresh.id === payment.id ? receiptFor(fresh, t, prefs) : null
-      const late = made !== null && besideNow.current && openModalCount() > 0
+      const late = made !== null && covered()
       hold(payment.id, { receipt: late ? { phase: 'idle' } : made ? { phase: 'ready', receipt: made } : { phase: 'failed' } })
     })
   }
 
   const beside = pane !== null && standing !== 'elsewhere'
-  const besideNow = useRef(beside)
-  besideNow.current = beside
+  const now = useRef({ beside, over })
+  now.current = { beside, over }
+
+  // Whether the detail has something over it, asked as a read behind one of its buttons answers. The button
+  // leaves the screen free, so the note's editor can be open by then, or beside the list any other sheet,
+  // and what the read brings gives way: it would take the text being typed, or need a second Modal.
+  function covered(): boolean {
+    return now.current.over || (now.current.beside && openModalCount() > 0)
+  }
+
+  function openLink(link: HistoryLink) {
+    onFollow?.(readLink(link).then(found => (covered() ? null : found)))
+  }
 
   // The detail that stood beside the list moves into the sheet when the window no longer holds both. With
   // another Modal up it cannot, since iOS refuses a second one and drops it with no error, so the choice
@@ -337,7 +347,7 @@ export function TransactionDetailSheet({
       onShareReceipt={() => shareReceipt(shown)}
       note={note}
       onEditNote={() => editNote(shown.id)}
-      onOpenLink={link => onFollow?.(readLink(link))}
+      onOpenLink={openLink}
       heading={beside}
     />
   )

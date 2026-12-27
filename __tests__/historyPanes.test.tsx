@@ -531,6 +531,53 @@ describe('what ends the choice', () => {
   })
 })
 
+// A detail whose link was pressed, with the read behind it still out.
+async function linkOf(screen: React.JSX.Element = <HistoryScreen />) {
+  let settle!: (item: HistoryItem) => void
+  jest.mocked(sparkGetLinkedPayment).mockImplementation(() => new Promise(resolve => (settle = resolve)))
+  list(A, pay('b', 2_100, { direction: 'received', refundOf: { send: { paymentId: 'x', walletId: 'primary' }, chain: 'ethereum' } }), C)
+  const tree = await render(screen)
+  await touch(tree, 'b')
+  const row = () => tree.root.findByType(TransactionDetail).findAllByType(Touch).find(n => textsOf(n).includes(i18n.t('history.detail.view')))!
+  return { tree, press: () => act(() => row().props.onPress()), answer: (item: HistoryItem) => act(() => settle(item)) }
+}
+
+// Both reads leave the note's row free to touch while they are out.
+describe.each([['beside the list', 1280, 800], ['in its sheet', 402, 874]])('a note being written %s', (_name, width, height) => {
+  const write = async (tree: Tree) => {
+    await act(() => noteRow(tree)!.props.onPress())
+    await act(() => tree.root.findByType(Field).props.onChangeText('Rent for'))
+  }
+  const kept = (tree: Tree) => {
+    expect(up(tree)).toBe(true)
+    expect(tree.root.findByType(Field).props.value).toBe('Rent for')
+  }
+
+  test.each([['the list holds', A], ['it does not hold', pay('older', 77)]])('stays when a link answers with a payment %s', async (_which, linked) => {
+    setWindow(width, height)
+    const { tree, press: link, answer } = await linkOf()
+    await link()
+    await write(tree)
+    await answer(linked)
+    kept(tree)
+    await press(tree, i18n.t('history.note.cancel'))
+    expect(tree.root.findByType(TransactionDetail).props.item.id).toBe('b')
+  })
+
+  test('stays when a receipt is ready', async () => {
+    let answer!: (item: HistoryItem) => void
+    jest.mocked(sparkGetPayment).mockReturnValue(new Promise(resolve => (answer = resolve)))
+    setWindow(width, height)
+    const tree = await render()
+    await touch(tree, 'a')
+    await press(tree, 'Share receipt')
+    await write(tree)
+    await act(() => answer(A))
+    kept(tree)
+    expect(tree.root.findAllByType(ReceiptShare)).toHaveLength(0)
+  })
+})
+
 describe('a link in the detail beside the list', () => {
   const refund = pay('b', 2_100, { direction: 'received', refundOf: { send: { paymentId: 'x', walletId: 'primary' }, chain: 'ethereum' } })
   async function follow(found: HistoryItem | null) {
@@ -933,18 +980,23 @@ describe('a window that changes form', () => {
       expect(up(tree)).toBe(true)
     })
 
-    test('a linked payment that would open in the sheet does not', async () => {
-      let answer!: (item: HistoryItem) => void
-      jest.mocked(sparkGetLinkedPayment).mockReturnValue(new Promise(resolve => (answer = resolve)))
-      list(A, pay('b', 2_100, { direction: 'received', refundOf: { send: { paymentId: 'x', walletId: 'primary' }, chain: 'ethereum' } }), C)
-      const tree = await render(screen(false))
-      await touch(tree, 'b')
-      await act(() => pane(tree)!.findAllByType(Touch).find(n => textsOf(n).includes(i18n.t('history.detail.view')))!.props.onPress())
-      await act(() => tree.update(screen(true, () => ups.push(up(tree)))))
-      await act(() => answer(pay('older', 77)))
-      expect(ups).not.toContain(true)
-      expect(choice(tree)).toEqual(NOTHING)
-    })
+    // The detail that was there stays, for a payment the list holds as for one that would open in the sheet.
+    test.each([['the list does not hold', pay('older', 77)], ['the list holds', A]])(
+      'a linked payment %s gives way, and the link opens it once the sheet is gone',
+      async (_name, linked) => {
+        const { tree, press: link, answer } = await linkOf(screen(false))
+        await link()
+        await act(() => tree.update(screen(true, () => ups.push(up(tree)))))
+        await answer(linked)
+        expect(ups).not.toContain(true)
+        expect(choice(tree)).toEqual(beside('b'))
+        await act(() => tree.update(screen(false)))
+        expect(choice(tree)).toEqual(beside('b'))
+        await link()
+        await answer(linked)
+        expect(choice(tree)).toEqual(linked === A ? beside('a') : inSheet('older'))
+      },
+    )
 
     test.each<[string, (tree: Tree) => Promise<unknown>]>([
       ['another sheet', tree => act(() => tree.update(screen(true)))],
