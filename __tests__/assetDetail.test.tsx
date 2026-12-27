@@ -24,6 +24,7 @@ import { loadDisplayCurrency } from '../src/wallet/settings'
 import { Skeleton } from '../src/components/Skeleton'
 import { GradientButton } from '../src/components/GradientButton'
 import { DirectionBadge } from '../src/components/DirectionBadge'
+import { Field } from '../src/components/Field'
 import { SectionLabel } from '../src/components/SectionLabel'
 import { MenuRow } from '../src/components/MenuRow'
 import { Touch } from '../src/components/Touch'
@@ -45,6 +46,7 @@ const colors = palettes.dark
 
 jest.mock('../src/wallet/spark', () => ({
   sparkConnectedWalletId: () => 'primary',
+  sparkNotesWalletId: async () => 'primary',
   sparkLeafIsCooperative: jest.requireActual('../src/wallet/spark').sparkLeafIsCooperative,
   onSparkSynced: () => () => undefined,
   sparkSyncWaitLeftMs: () => 0,
@@ -856,6 +858,30 @@ describe('a movement', () => {
     await refresh()
 
     expect(sheet(tree).props.item.status).toBe('complete')
+  })
+
+  // A connection replaced under figures marked stale puts the skeleton back until its first sync.
+  it('keeps the note being typed through the skeleton of a new connection', async () => {
+    const answer = (sync: 'stale' | 'waiting' | 'synced') =>
+      jest.mocked(sparkGetWalletInfo).mockResolvedValue({ sync, recoverableSat: 0, balanceSat: 1_243_500, tokens: [usdbToken] })
+    answer('stale')
+    const tree = await render()
+    await open(tree)
+    const row = tree.root.findAllByType(Touch).find(n => n.props.label === 'Your note, Add')!
+    await ReactTestRenderer.act(async () => row.props.onPress())
+    await ReactTestRenderer.act(async () => tree.root.findByType(Field).props.onChangeText('Saturday market'))
+
+    answer('waiting')
+    await refresh()
+    expect(tree.root.findAllByType(Skeleton).length).toBeGreaterThan(0)
+    expect(movementTouches(tree)).toHaveLength(0)
+    expect(tree.root.findByType(Field).props.value).toBe('Saturday market')
+
+    answer('synced')
+    await refresh()
+    expect(tree.root.findAllByType(Skeleton)).toHaveLength(0)
+    expect(tree.root.findByType(Field).props.value).toBe('Saturday market')
+    expect(sheet(tree).props.item.id).toBe('btc-1')
   })
 
   it('that leaves the window keeps the detail open on its last copy', async () => {

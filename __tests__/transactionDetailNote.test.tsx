@@ -14,12 +14,13 @@ import { Touch } from '../src/components/Touch'
 import { formatSats } from '../src/wallet/amount'
 import type { HistoryItem } from '../src/wallet/payment'
 import { readNote, setNote } from '../src/wallet/paymentNotes'
-import { sparkNotesWalletId } from '../src/wallet/spark'
+import { sparkConnectedWalletId, sparkNotesWalletId } from '../src/wallet/spark'
 
 // The wallet whose notes the sheet may reach. Null is no such wallet, as in the decoy session with the
 // SDK still on the wallet before it.
 jest.mock('../src/wallet/spark', () => ({
   ...jest.requireActual('../src/wallet/spark'),
+  sparkConnectedWalletId: jest.fn(),
   sparkNotesWalletId: jest.fn(),
 }))
 
@@ -44,6 +45,7 @@ beforeEach(() => {
   jest.restoreAllMocks()
   jest.mocked(sparkNotesWalletId).mockReset()
   jest.mocked(sparkNotesWalletId).mockResolvedValue('w_a')
+  jest.mocked(sparkConnectedWalletId).mockReset()
 })
 
 async function render(
@@ -315,12 +317,28 @@ describe('what belongs to one payment', () => {
     }
 
     // The list can be another wallet's by then, and two wallets can hold one id.
-    test('tells the list nothing', async () => {
+    test.each([
+      ['tells the list', 'w_a', [[A.id, 'Rent']]],
+      ['tells the list of another wallet nothing', 'w_b', []],
+      ['tells it nothing with no connection to say whose it is', null, []],
+    ])('%s', async (_name, connected, told) => {
       const saved = jest.fn()
       const { settle } = await closeWhileSaving(saved)
+      jest.mocked(sparkConnectedWalletId).mockReturnValue(connected)
       await ReactTestRenderer.act(async () => settle.kept())
       expect(await readNote('w_a', A.id)).toBe('Rent')
-      expect(saved).not.toHaveBeenCalled()
+      expect(saved.mock.calls).toEqual(told)
+    })
+
+    // The payment can be another wallet's of the same id, whose note only its own read can say.
+    test.each([['lands', 'kept'], ['fails', 'refused']] as const)('and %s with it open again, says nothing of a note still being read', async (_name, end) => {
+      const { tree, settle, open } = await closeWhileSaving(jest.fn())
+      jest.mocked(sparkNotesWalletId).mockReturnValue(new Promise(() => undefined))
+      await open()
+      expect(noteRow(tree)).toBeUndefined()
+      await ReactTestRenderer.act(async () => settle[end](new Error('ENOSPC')))
+      expect(noteRow(tree)).toBeUndefined()
+      expect(tree.root.findAllByType(Field)).toHaveLength(0)
     })
 
     test('and fails with it open again, opens no editor by itself', async () => {
@@ -330,6 +348,19 @@ describe('what belongs to one payment', () => {
       expect(tree.root.findAllByType(Field)).toHaveLength(0)
       expect(noteRow(tree)?.props.label).toBe('Your note, Add')
     })
+  })
+
+  // What the field of a payment that left still sends, as a keyboard's last change can.
+  test('a change typed in the note of a payment no longer shown reaches no other', async () => {
+    const tree = await render(A)
+    await press(noteRow(tree)!.props.onPress)
+    const late = tree.root.findByType(Field).props.onChangeText
+    await ReactTestRenderer.act(async () => {
+      tree.update(<TransactionDetailSheet item={B} onClose={() => undefined} />)
+    })
+    await ReactTestRenderer.act(async () => late('Rent'))
+    expect(tree.root.findAllByType(Field)).toHaveLength(0)
+    expect(noteRow(tree)?.props.label).toBe('Your note, Add')
   })
 
   test('a receipt still being checked when the payment is closed never opens on it again', async () => {

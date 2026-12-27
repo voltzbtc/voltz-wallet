@@ -590,8 +590,11 @@ describe('the basics every other case takes for granted', () => {
     const order = children
       .filter(c => typeof c === 'object' && c !== null)
       .map(c => (c as { props: { style?: unknown } }).props.style)
-      .map(style => (flat(style).backgroundColor === colors.scrim ? 'backdrop' : 'panel'))
-    expect(order.indexOf('backdrop')).toBeLessThan(order.indexOf('panel'))
+      .map(style => flat(style).backgroundColor)
+    expect(order).toContain(colors.scrim)
+    expect(order.indexOf(colors.scrim)).toBeLessThan(order.indexOf(colors.sheet))
+    // Neither the scrim nor the strip above the panel stands after it.
+    expect(order.indexOf(colors.sheet)).toBe(order.length - 1)
   })
 
   // `visible` hardcoded to true passes every case that renders an open sheet, so this renders a

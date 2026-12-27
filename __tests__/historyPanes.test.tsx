@@ -30,6 +30,7 @@ import { formatSats } from '../src/wallet/amount'
 import type { HistoryItem } from '../src/wallet/payment'
 import { readNote, setNote } from '../src/wallet/paymentNotes'
 import {
+  sparkConnectedWalletId,
   sparkGetLinkedPayment,
   sparkGetPayment,
   sparkListHistory,
@@ -48,6 +49,7 @@ jest.mock('../src/wallet/spark', () => ({
   SYNC_WAIT_MS: 12_000,
   connectActiveSpark: jest.fn(async () => undefined),
   onSparkConnected: jest.fn(() => () => undefined),
+  sparkConnectedWalletId: jest.fn(),
   onSparkSynced: jest.fn(() => () => undefined),
   sparkGetLinkedPayment: jest.fn(),
   sparkGetPayment: jest.fn(),
@@ -123,6 +125,7 @@ beforeEach(() => {
   jest.mocked(sparkListUnclaimedDeposits).mockResolvedValue([])
   jest.mocked(sparkNotesWalletId).mockReset()
   jest.mocked(sparkNotesWalletId).mockResolvedValue('w_a')
+  jest.mocked(sparkConnectedWalletId).mockReturnValue('w_a')
   jest.mocked(sparkGetPayment).mockReset()
   jest.mocked(sparkGetLinkedPayment).mockReset()
   jest.mocked(sparkSyncState).mockReturnValue('synced')
@@ -258,6 +261,18 @@ describe('a window with room for both', () => {
       paddingEnd: 84 + space.xl,
     })
     expect(clearance(scroll)).toEqual({ start: 0, end: 0 })
+  })
+
+  test('another payment starts at its top, and the same one touched again stays where it was read to', async () => {
+    const tree = await render()
+    const scroll = () => pane(tree)!.findByType(ScrollView).instance
+    await touch(tree, 'a')
+    const first = scroll()
+    expect(Boolean(first)).toBe(true)
+    await touch(tree, 'a')
+    expect(scroll() === first).toBe(true)
+    await touch(tree, 'b')
+    expect(scroll() === first).toBe(false)
   })
 
   test('a screen reader reaches the detail by its heading, which the sheet does not take', async () => {
@@ -442,10 +457,11 @@ describe('what ends the choice', () => {
   })
 
   // Read at every commit, since a choice cleared by an effect is still drawn in the commit before it.
-  test('the lock takes it in the commit that brings it, and the unlock finds nothing chosen', async () => {
+  test('the lock takes it and its mark in the commit that brings it, and the unlock finds nothing chosen', async () => {
     const drawn: number[] = []
     let tree!: Tree
-    const read = () => drawn.push(tree.root.findAllByType(TransactionDetail).length)
+    const read = () =>
+      drawn.push(tree.root.findAllByType(TransactionDetail).length + rows(tree).filter(row => row.props.state?.selected).length)
     tree = await render(app(false))
     await touch(tree, 'a')
     await lock(tree, true, read)
@@ -525,6 +541,53 @@ describe('what ends the choice', () => {
       expect(up(tree)).toBe(false)
       expect(tree.root.findAllByType(ReceiptShare)).toHaveLength(0)
     })
+  })
+})
+
+// A detail whose link was pressed, with the read behind it still out.
+async function linkOf(screen: React.JSX.Element = <HistoryScreen />) {
+  let settle!: (item: HistoryItem) => void
+  jest.mocked(sparkGetLinkedPayment).mockImplementation(() => new Promise(resolve => (settle = resolve)))
+  list(A, pay('b', 2_100, { direction: 'received', refundOf: { send: { paymentId: 'x', walletId: 'primary' }, chain: 'ethereum' } }), C)
+  const tree = await render(screen)
+  await touch(tree, 'b')
+  const row = () => tree.root.findByType(TransactionDetail).findAllByType(Touch).find(n => textsOf(n).includes(i18n.t('history.detail.view')))!
+  return { tree, press: () => act(() => row().props.onPress()), answer: (item: HistoryItem) => act(() => settle(item)) }
+}
+
+// Both reads leave the note's row free to touch while they are out.
+describe.each([['beside the list', 1280, 800], ['in its sheet', 402, 874]])('a note being written %s', (_name, width, height) => {
+  const write = async (tree: Tree) => {
+    await act(() => noteRow(tree)!.props.onPress())
+    await act(() => tree.root.findByType(Field).props.onChangeText('Rent for'))
+  }
+  const kept = (tree: Tree) => {
+    expect(up(tree)).toBe(true)
+    expect(tree.root.findByType(Field).props.value).toBe('Rent for')
+  }
+
+  test.each([['the list holds', A], ['it does not hold', pay('older', 77)]])('stays when a link answers with a payment %s', async (_which, linked) => {
+    setWindow(width, height)
+    const { tree, press: link, answer } = await linkOf()
+    await link()
+    await write(tree)
+    await answer(linked)
+    kept(tree)
+    await press(tree, i18n.t('history.note.cancel'))
+    expect(tree.root.findByType(TransactionDetail).props.item.id).toBe('b')
+  })
+
+  test('stays when a receipt is ready', async () => {
+    let answer!: (item: HistoryItem) => void
+    jest.mocked(sparkGetPayment).mockReturnValue(new Promise(resolve => (answer = resolve)))
+    setWindow(width, height)
+    const tree = await render()
+    await touch(tree, 'a')
+    await press(tree, 'Share receipt')
+    await write(tree)
+    await act(() => answer(A))
+    kept(tree)
+    expect(tree.root.findAllByType(ReceiptShare)).toHaveLength(0)
   })
 })
 
@@ -648,12 +711,169 @@ describe('the sheet over both panes', () => {
       expect(up(tree)).toBe(false)
     })
 
+    test('and another payment chosen, the note lands on its own row and nowhere else', async () => {
+      const { tree, settle } = await closeWhileSaving()
+      await touch(tree, 'b')
+      await act(() => settle.kept())
+      expect(textsOf(rowOf(tree, 'a'))).toContain('Rent for December')
+      expect(noteRow(tree)!.props.label).toBe('Your note, Add')
+      expect(textsOf(rowOf(tree, 'b'))).not.toContain('Rent for December')
+      expect(choice(tree)).toEqual(beside('b'))
+    })
+
+    // A payment between two wallets of the app is one id in both.
+    test('and the wallet switched, the row of the same id in the next wallet keeps its title', async () => {
+      const { tree, settle } = await closeWhileSaving()
+      await act(() => [...mockSwitch].forEach(fire => fire()))
+      jest.mocked(sparkConnectedWalletId).mockReturnValue('w_b')
+      await act(() => settle.kept())
+      expect(await readNote('w_a', 'a')).toBe('Rent for December')
+      expect(textsOf(rowOf(tree, 'a'))).not.toContain('Rent for December')
+    })
+
     test('a save that fails leaves the note as it was and opens nothing', async () => {
       const { tree, settle } = await closeWhileSaving()
       await act(() => settle.refused(new Error('ENOSPC')))
       expect(noteRow(tree)!.props.label).toBe('Your note, Rent')
       expect(up(tree)).toBe(false)
     })
+  })
+})
+
+// A new payment pushes the oldest row out of the page read again, and a list can come back with none at all.
+describe.each<[string, HistoryItem[]]>([
+  ['leaves the list', [B, C]],
+  ['was the only one', []],
+])('a chosen payment whose row %s', (_name, left) => {
+  // Whether each commit drew the detail with no sheet over it, from the first touch on.
+  const bare: boolean[] = []
+  let mounted = false
+  const app = (locked = false) => (
+    <UnderLock locked={locked}>
+      <React.Profiler id="history" onRender={() => mounted && bare.push(alone())}>
+        <HistoryScreen />
+      </React.Profiler>
+    </UnderLock>
+  )
+  let tree: Tree
+  const alone = () => tree.root.findAllByType(TransactionDetail).length > 0 && !up(tree)
+  const gone = async () => {
+    bare.length = 0
+    list(...left)
+    await act(() => firePayment())
+  }
+  const field = () => tree.root.findAllByType(Field).map(one => one.props.value)
+  const nothing = () => {
+    expect(tree.root.findAllByType(TransactionDetail)).toHaveLength(0)
+    expect(field()).toEqual([])
+    expect(tree.root.findAllByType(ReceiptShare)).toHaveLength(0)
+    expect(tree.root.findAllByType(Modal).filter(one => one.props.visible)).toHaveLength(0)
+  }
+  // The row that comes back is one like any other.
+  const back = async () => {
+    list(A, B, C)
+    await act(() => firePayment())
+  }
+
+  async function open(): Promise<void> {
+    if (left.length === 0) {
+      list(A)
+    }
+    mounted = false
+    tree = await render(app())
+    mounted = true
+    await touch(tree, 'a')
+  }
+  async function write(): Promise<void> {
+    await open()
+    await act(() => noteRow(tree)!.props.onPress())
+    await act(() => tree.root.findByType(Field).props.onChangeText('Rent for'))
+  }
+
+  test('goes with it in the same commit when nothing is open over it', async () => {
+    await open()
+    await gone()
+    nothing()
+    expect(bare.length).toBeGreaterThan(0)
+    expect(bare).not.toContain(true)
+    await back()
+    expect(choice(tree)).toEqual(NOTHING)
+  })
+
+  test.each<[string, () => Promise<unknown>]>([
+    ['Cancel', () => press(tree, i18n.t('history.note.cancel'))],
+    ['the backdrop', () => act(() => detailSheet(tree).props.onClose())],
+  ])('keeps the note being written until %s, and goes in that commit', async (_way, close) => {
+    await write()
+    const input = tree.root.findByType(TextInput).instance
+    await gone()
+    expect(up(tree)).toBe(true)
+    expect(field()).toEqual(['Rent for'])
+    // A field mounted again would drop the keyboard and the caret.
+    expect(tree.root.findByType(TextInput).instance === input).toBe(true)
+    bare.length = 0
+    await close()
+    nothing()
+    expect(bare.length).toBeGreaterThan(0)
+    expect(bare).not.toContain(true)
+    await back()
+    expect(choice(tree)).toEqual(NOTHING)
+  })
+
+  test('keeps the note through a save that fails, and goes once one lands', async () => {
+    await write()
+    await gone()
+    jest.spyOn(RNFS, 'writeFile').mockRejectedValueOnce(new Error('ENOSPC'))
+    await press(tree, i18n.t('history.note.save'))
+    expect(up(tree)).toBe(true)
+    expect(field()).toEqual(['Rent for'])
+    bare.length = 0
+    await press(tree, i18n.t('history.note.save'))
+    expect(await readNote('w_a', 'a')).toBe('Rent for')
+    nothing()
+    expect(bare).not.toContain(true)
+  })
+
+  test('keeps its receipt until it is closed', async () => {
+    jest.mocked(sparkGetPayment).mockResolvedValue(A)
+    await open()
+    await press(tree, 'Share receipt')
+    await gone()
+    expect(up(tree)).toBe(true)
+    expect(detailSheet(tree).findAllByType(ReceiptShare)).toHaveLength(1)
+    await act(() => detailSheet(tree).props.onClose())
+    nothing()
+  })
+
+  test('is chosen still when its row is back before the note is closed', async () => {
+    await write()
+    await gone()
+    await back()
+    expect(field()).toEqual(['Rent for'])
+    await press(tree, i18n.t('history.note.cancel'))
+    expect(choice(tree)).toEqual(beside('a'))
+  })
+
+  test.each<[string, () => Promise<unknown>]>([
+    ['the lock', () => act(() => tree.update(app(true)))],
+    ['leaving History', () => act(() => mockFocus.set!(false))],
+  ])('ends at once with %s, the note with it', async (_way, end) => {
+    await write()
+    await gone()
+    await end()
+    nothing()
+  })
+
+  test('stays in its sheet in a window that shows one at a time, with the note being written', async () => {
+    setWindow(402, 874)
+    await write()
+    await gone()
+    expect(up(tree)).toBe(true)
+    expect(field()).toEqual(['Rent for'])
+    await press(tree, i18n.t('history.note.cancel'))
+    expect(detailSheet(tree).findByType(TransactionDetail).props.item.id).toBe('a')
+    await act(() => detailSheet(tree).props.onClose())
+    nothing()
   })
 })
 
@@ -773,18 +993,23 @@ describe('a window that changes form', () => {
       expect(up(tree)).toBe(true)
     })
 
-    test('a linked payment that would open in the sheet does not', async () => {
-      let answer!: (item: HistoryItem) => void
-      jest.mocked(sparkGetLinkedPayment).mockReturnValue(new Promise(resolve => (answer = resolve)))
-      list(A, pay('b', 2_100, { direction: 'received', refundOf: { send: { paymentId: 'x', walletId: 'primary' }, chain: 'ethereum' } }), C)
-      const tree = await render(screen(false))
-      await touch(tree, 'b')
-      await act(() => pane(tree)!.findAllByType(Touch).find(n => textsOf(n).includes(i18n.t('history.detail.view')))!.props.onPress())
-      await act(() => tree.update(screen(true, () => ups.push(up(tree)))))
-      await act(() => answer(pay('older', 77)))
-      expect(ups).not.toContain(true)
-      expect(choice(tree)).toEqual(NOTHING)
-    })
+    // The detail that was there stays, for a payment the list holds as for one that would open in the sheet.
+    test.each([['the list does not hold', pay('older', 77)], ['the list holds', A]])(
+      'a linked payment %s gives way, and the link opens it once the sheet is gone',
+      async (_name, linked) => {
+        const { tree, press: link, answer } = await linkOf(screen(false))
+        await link()
+        await act(() => tree.update(screen(true, () => ups.push(up(tree)))))
+        await answer(linked)
+        expect(ups).not.toContain(true)
+        expect(choice(tree)).toEqual(beside('b'))
+        await act(() => tree.update(screen(false)))
+        expect(choice(tree)).toEqual(beside('b'))
+        await link()
+        await answer(linked)
+        expect(choice(tree)).toEqual(linked === A ? beside('a') : inSheet('older'))
+      },
+    )
 
     test.each<[string, (tree: Tree) => Promise<unknown>]>([
       ['another sheet', tree => act(() => tree.update(screen(true)))],

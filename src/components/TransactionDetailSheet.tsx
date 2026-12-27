@@ -6,7 +6,13 @@ import type { HistoryItem, HistoryLink } from '../wallet/payment'
 import type { ContactNames } from '../wallet/history'
 import { deviceDateTimePrefs } from '../wallet/deviceLocale'
 import { loadTxExplorers, resolveTxExplorerUrl, TX_EXPLORER_PRESETS } from '../wallet/settings'
-import { sparkGetLinkedPayment, sparkGetPayment, sparkNotesWalletId, type SparkDeposit } from '../wallet/spark'
+import {
+  sparkConnectedWalletId,
+  sparkGetLinkedPayment,
+  sparkGetPayment,
+  sparkNotesWalletId,
+  type SparkDeposit,
+} from '../wallet/spark'
 import { capNote, NOTE_MAX, noteLength, noteText, paymentNotesEra, readNote, setNote } from '../wallet/paymentNotes'
 import { answerWithin } from '../wallet/answerWithin'
 import { hasReceipt, receiptFor, type Receipt } from '../wallet/receipt'
@@ -23,6 +29,7 @@ import type { TextInputRef } from './Text'
 import { space } from '../theme'
 import { useFocusOnShow } from '../hooks/useFocusOnShow'
 import { HeldWidth, paneWindow, type Pane } from '../hooks/useWindowLayout'
+import type { Standing } from '../hooks/useSelectedItem'
 
 type Props = {
   item: HistoryItem | null
@@ -30,20 +37,22 @@ type Props = {
   names?: ContactNames
   // The read of one payment that Share receipt asks before it draws anything. The SDK's by default.
   readPayment?: (id: string) => Promise<HistoryItem>
-  // Once a note is kept or removed, so the list's row takes the new title without another read.
+  // Once a note is kept or removed, so the list's row takes the new title without another read. The payment
+  // can be another than the one shown by then, and one the list no longer holds.
   onNoteSaved?: (id: string, note: string | null) => void
   // The read behind a link to another payment of the same wallet. Null opens nothing.
   readLink?: (link: HistoryLink) => Promise<HistoryItem | null>
   // Given that read when a link is pressed. What it finds becomes `item`, so the payment shown has one
-  // holder, the caller.
+  // holder, the caller. It finds nothing when the detail is under another sheet by the time it answers.
   onFollow?: (read: Promise<HistoryItem | null>) => void
   // Where the detail stands beside the list, in a window with room for both. The note's editor and the
   // receipt stay in the sheet there too, over both panes. Null is a window that shows one at a time.
   pane?: Pane | null
   paneBottom?: number
-  // Whether the list holds the payment. One it does not hold is never drawn beside it, where it would
-  // read as a row that is not there, so it opens in the sheet in every window.
-  listed?: boolean
+  // Where the payment stands in the list. One the list never held is not drawn beside it, where it would
+  // read as a row that is not there, so it opens in the sheet in every window. One whose row left is
+  // dropped from beside it, once the note's editor or the receipt over it is closed.
+  standing?: Standing | null
   // Moves with every touch on a row. A touch on the payment already shown reads again a note that could not
   // be read, which closing the sheet and opening it does everywhere else.
   touches?: number
@@ -83,14 +92,15 @@ async function readShownNote(paymentId: string): Promise<NoteState> {
   }
 }
 
-// The copy and the explorer both detail sheets offer. The chosen explorer is read each time the
-// sheet opens rather than when its screen mounts, so a screen that never opens one, such as Home,
-// never reads the settings for it.
+// The copy and the explorer both details offer. The chosen explorer is read as a detail comes up, in its
+// sheet or beside the list, rather than when its screen mounts, so a screen that never opens one, such as
+// Home, never reads the settings for it. A payment chosen after another, with the detail up all along,
+// keeps that reading.
 function useDetailActions(t: (key: string) => string, open: boolean) {
   const [copied, setCopied] = useState<string | null>(null)
   // Null until the stored preference answers, and the link uses the default preset meanwhile.
   const [explorerBase, setExplorerBase] = useState<string | null>(null)
-  // The read this opening started, null when it failed. A press waits for it, so one made before it
+  // The read started as this detail came up, null when it failed. A press waits for it, so one made before it
   // answers still opens the explorer the person chose rather than the one drawn meanwhile.
   const explorerRead = useRef<Promise<string | null>>(Promise.resolve(null))
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -154,7 +164,7 @@ function useDetailActions(t: (key: string) => string, open: boolean) {
 }
 
 export function TransactionDetailSheet({
-  item: shown,
+  item,
   onClose,
   names,
   readPayment = sparkGetPayment,
@@ -163,15 +173,21 @@ export function TransactionDetailSheet({
   onFollow,
   pane = null,
   paneBottom = 0,
-  listed = true,
+  standing = 'listed',
   touches = 0,
 }: Props): React.JSX.Element {
   const { t } = useTranslation()
   const prefs = useMemo(() => deviceDateTimePrefs(), [])
-  const shownId = shown?.id
-  const { copied, copy, reset, explorerBase, explore } = useDetailActions(t, shown != null)
+  const shownId = item?.id
   const [held, setHeld] = useState(() => startOf(shownId))
   const { note, editing, receipt } = held.id === shownId ? held : startOf(shownId)
+  const over = editing !== null || receipt.phase === 'ready'
+  // Beside the list a last copy could go on saying Pending with no row to correct it, so the choice ends in
+  // the render that takes the row away, or in the one that closes what is open over it, since a read of the
+  // list must not take the text being typed. A sheet keeps that copy, since it is read and closed.
+  const ended = pane !== null && standing === 'left' && !over
+  const shown = ended ? null : item
+  const { copied, copy, reset, explorerBase, explore } = useDetailActions(t, shown != null)
   const hold = useCallback((id: string, part: Partial<Omit<Held, 'id'>>) => {
     setHeld(prev => (prev.id === id ? { ...prev, ...part } : prev))
   }, [])
@@ -220,6 +236,9 @@ export function TransactionDetailSheet({
     }
   }
 
+  // A save that lands after the detail moved on still tells the list, or its row would keep the old title
+  // until the next read. It does not once the connection is on another wallet, since a payment between two
+  // wallets has one id in both and the note is of one.
   // A failed save keeps the editor and its text, so nothing typed is lost to a retry. One whose editor
   // was closed meanwhile puts the note back as it was and opens nothing.
   function saveNote(paymentId: string) {
@@ -231,12 +250,14 @@ export function TransactionDetailSheet({
     hold(paymentId, { editing: { text, saving: true, failed: false } })
     setNote(note.walletId, paymentId, text, note.era).then(
       () => {
-        if (mine !== turn.current) {
-          return
-        }
         const kept = noteText(text) || null
-        hold(paymentId, { note: { ...note, text: kept }, editing: null })
-        onNoteSaved?.(paymentId, kept)
+        const here = mine === turn.current
+        if (here) {
+          hold(paymentId, { note: { ...note, text: kept }, editing: null })
+        }
+        if (here || sparkConnectedWalletId() === note.walletId) {
+          onNoteSaved?.(paymentId, kept)
+        }
       },
       () => {
         if (mine === turn.current) {
@@ -254,8 +275,7 @@ export function TransactionDetailSheet({
 
   // The receipt states the payment as the SDK has it now, not as the list read it, so a press reads it
   // again and draws only a payment that is still completed. A read that fails or does not answer draws
-  // nothing and says so. Beside the list the button leaves the screen free, so by the time the read answers
-  // another sheet can be up, the note's editor included, and the receipt then gives way.
+  // nothing and says so.
   function shareReceipt(payment: HistoryItem) {
     if (receipt.phase === 'checking') {
       return
@@ -267,25 +287,36 @@ export function TransactionDetailSheet({
         return
       }
       const made = fresh && fresh.id === payment.id ? receiptFor(fresh, t, prefs) : null
-      const late = made !== null && besideNow.current && openModalCount() > 0
+      const late = made !== null && covered()
       hold(payment.id, { receipt: late ? { phase: 'idle' } : made ? { phase: 'ready', receipt: made } : { phase: 'failed' } })
     })
   }
 
-  const beside = pane !== null && listed
-  const besideNow = useRef(beside)
-  besideNow.current = beside
+  const beside = pane !== null && standing !== 'elsewhere'
+  const now = useRef({ beside, over })
+  now.current = { beside, over }
+
+  // Whether the detail has something over it, asked as a read behind one of its buttons answers. The button
+  // leaves the screen free, so the note's editor can be open by then, or beside the list any other sheet,
+  // and what the read brings gives way: it would take the text being typed, or need a second Modal.
+  function covered(): boolean {
+    return now.current.over || (now.current.beside && openModalCount() > 0)
+  }
+
+  function openLink(link: HistoryLink) {
+    onFollow?.(readLink(link).then(found => (covered() ? null : found)))
+  }
 
   // The detail that stood beside the list moves into the sheet when the window no longer holds both. With
   // another Modal up it cannot, since iOS refuses a second one and drops it with no error, so the choice
   // ends there. Whether one is up is asked only then, and of the last frame: this sheet counts too.
   const drawn = useRef({ beside, up: false })
-  const wanted = shown != null && (!beside || editing !== null || receipt.phase === 'ready')
+  const wanted = shown != null && (!beside || over)
   const refused = wanted && !beside && drawn.current.beside && !drawn.current.up && openModalCount() > 0
   const inSheet = wanted && !refused
   useLayoutEffect(() => {
     drawn.current = { beside, up: inSheet }
-    if (refused) {
+    if (refused || (ended && item != null)) {
       onClose()
     }
   })
@@ -317,7 +348,7 @@ export function TransactionDetailSheet({
       onShareReceipt={() => shareReceipt(shown)}
       note={note}
       onEditNote={() => editNote(shown.id)}
-      onOpenLink={link => onFollow?.(readLink(link))}
+      onOpenLink={openLink}
       heading={beside}
     />
   )

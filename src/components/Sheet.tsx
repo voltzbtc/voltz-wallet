@@ -87,9 +87,14 @@ type Props = {
 // keep the sheet from closing or close it with the press that only hid the keyboard.
 //
 // A window with width to spare stops the panel at the column, centred over the bottom edge, and gives what
-// it holds the step's width. The backdrop then leaves the flow and fills the window behind it, or the two
-// strips beside the panel would be neither dimmed nor a way out. In a narrower window with a side inset
-// the panel's fill runs under the inset and its content clears it. The grabber centres with the content.
+// it holds the step's width. In a narrower window with a side inset the panel's fill runs under the inset
+// and its content clears it. The grabber centres with the content.
+//
+// The scrim fills the window behind the panel, so what shows past its round corners, beside a panel
+// narrower than the window and under one being dragged is dimmed too. It closes the sheet wherever the
+// panel's own rectangle does not take the touch. What a screen reader or a keyboard finds is the strip
+// above the panel alone: iOS activates an element by touching its middle, which for the whole window can
+// fall on the panel. Android takes whichever of `accessible` and `focusable` arrives last, so both say no.
 //
 // `style` wins over everything here except padding. `styles.sheet` writes `paddingHorizontal`, the
 // handle carries the top padding and the array writes `paddingBottom`, and Yoga resolves those over a
@@ -243,7 +248,7 @@ export function Sheet({
           maxHeight: cap,
           transform: [{ translateY: drag }],
           ...(sides && { paddingStart: sides.padding.start, paddingEnd: sides.padding.end }),
-          ...(sides?.margin && { marginStart: sides.margin.start, marginEnd: sides.margin.end, marginTop: 'auto' }),
+          ...(sides?.margin && { marginStart: sides.margin.start, marginEnd: sides.margin.end }),
         },
         style,
       ]}>
@@ -255,12 +260,18 @@ export function Sheet({
   )
 
   const backdrop = (
-    <Pressable
-      style={[styles.backdrop, sides?.margin && StyleSheet.absoluteFill]}
-      onPress={onClose}
-      accessibilityRole="button"
-      accessibilityLabel={closeLabel}
-    />
+    <>
+      <Pressable
+        style={styles.scrim}
+        onPress={onClose}
+        accessible={false}
+        focusable={false}
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        accessibilityRole="button"
+      />
+      <Pressable style={styles.fill} onPress={onClose} accessibilityRole="button" accessibilityLabel={closeLabel} />
+    </>
   )
 
   return (
@@ -330,7 +341,7 @@ export function SheetBody({
 
 const useStyles = makeStyles(colors => ({
   fill: { flex: 1 },
-  backdrop: { flex: 1, backgroundColor: colors.scrim },
+  scrim: { ...StyleSheet.absoluteFill, backgroundColor: colors.scrim },
   sheet: {
     backgroundColor: colors.sheet,
     borderTopLeftRadius: radius.xl,

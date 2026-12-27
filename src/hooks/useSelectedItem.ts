@@ -3,7 +3,7 @@ import type { HistoryItem } from '../wallet/payment'
 
 // Where the chosen payment stands in the list. `left` had its row and lost it, past a page or out of a
 // window, and `elsewhere` came from a link and has had none.
-type Standing = 'listed' | 'left' | 'elsewhere'
+export type Standing = 'listed' | 'left' | 'elsewhere'
 
 type Choice = [
   chosen: HistoryItem | null,

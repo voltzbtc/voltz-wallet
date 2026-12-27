@@ -14,6 +14,8 @@ writer.
   back to the detail.
 - A save under way when the editor is closed beside the list still lands. Until it does the row reads as
   loading, so no editor opens on the text being replaced; one that fails puts the note back as it was.
+- Three things under the open editor leave the typed text alone: the skeleton of a new connection's first
+  sync, a list read again and a row that leaves the list. A lock, a wallet switch or leaving the screen ends it.
 - Touching the chosen payment's row again reads a note that could not be read, since there is no sheet to
   close and open.
 - Save trims the text and keeps it. An empty text removes the note. A note holds at most 280

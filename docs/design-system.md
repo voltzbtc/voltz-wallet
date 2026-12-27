@@ -91,10 +91,12 @@ chosen one's detail on the other (`historyPanes.test.tsx`). Every other window k
   (`history.choose`). A new payment, a refresh, a next page and a fold keep the choice, by the payment's id.
 - **The choice ends** when History is left, the app locks, the wallet changes or the payment's row leaves the
   list, and nothing takes its place. It is gone in the frame that brings the lock, since the detail is no
-  Modal and nothing else would close it under the PIN.
+  Modal and nothing else would close it under the PIN. A row that leaves under the note's editor or the
+  receipt waits for that sheet to close, so a read of the list never takes the text being typed.
 - **The detail is drawn once**, beside the list or in the sheet. The note's editor and the receipt stay in
   the sheet in both forms, and closing one beside the list keeps the payment. A payment a link finds that the
-  list does not hold opens in the sheet and marks no row.
+  list does not hold opens in the sheet and marks no row. One found with a sheet already over the detail is
+  dropped, and the detail stays.
 - **A window that changes form keeps the list, the sheet and what they hold.** Going to one side, the detail
   opens in its sheet only with no other Modal up, or the choice ends. Going to two, a chosen row that fell
   outside the list is brought back once, with no movement.
@@ -901,8 +903,10 @@ sheet stops at 90% of the window.** `Sheet` caps every panel there unless the ca
 lower cap, so the backdrop above it always shows and always closes it. While the keyboard is up in a
 sheet with a field, the default cap is the whole room above the keyboard instead, since 90% of that
 room takes a line from the field or a button that would otherwise fit. Content past the cap scrolls
-inside the sheet (see Large text). **It stops at 600 wide**, centred over the bottom edge, with what it
-holds 500 wide, and the backdrop fills the window behind it so the strips at its sides close it too. In a
+inside the sheet (see Large text). **The scrim fills the window
+behind the panel**, so what shows past its round corners, at its sides or under a panel being dragged is
+dimmed. A tap above the panel or at its sides closes it, and a screen reader finds only the strip above.
+**It stops at 600 wide**, centred over the bottom edge, with what it holds 500 wide. In a
 narrower window with a side inset its fill runs under the inset and only its content clears it. On
 Android, back with the keyboard
 up hides the keyboard and keeps the sheet with what was typed in it; the next back closes it. The
@@ -943,7 +947,7 @@ and the footer stays on screen. Everywhere else it is at the bottom, under the t
 **The menu is 85% of the window up to 320.** The inset of the side it opens from is added to that, so its
 fill covers the strip and its rows start after it. Its rows regroup as on the phone
 whose window it would be 85% of, and not by the tablet around it. It slides in every window: it lists settings,
-and each opens a screen that covers the menu too, so one that stayed open would only take room.
+and each opens a screen or a sheet that covers the menu, so one that stayed open would only take room.
 
 **A name the person must compare is drawn whole and large.** A site's sign-in (Figma: Components,
 "Sign in v2") opens on `SignInBadge`, a key on the soft accent at SuccessMark's size, then the site's

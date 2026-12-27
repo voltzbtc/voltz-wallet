@@ -128,7 +128,7 @@ export function TransactionDetail({
 
   return (
     <View style={styles.body}>
-      <Txt role="section" tone="muted" accessibilityRole={heading ? 'header' : undefined}>
+      <Txt role="section" tone="muted" style={styles.centred} accessibilityRole={heading ? 'header' : undefined}>
         {directionLabel(item, t, names)}
       </Txt>
       <Figure role="title" tabular style={{ color: amountColor }}>
@@ -254,11 +254,13 @@ export function TransactionDetail({
         </View>
       ) : null}
       {txUrl ? (
-        <GradientButton
-          label={t('history.detail.viewExplorer')}
-          variant="secondary"
-          onPress={() => onExplore(base => explorerTxUrl(item.method, item.txId, base))}
-        />
+        <View style={styles.actions}>
+          <GradientButton
+            label={t('history.detail.viewExplorer')}
+            variant="secondary"
+            onPress={() => onExplore(base => explorerTxUrl(item.method, item.txId, base))}
+          />
+        </View>
       ) : null}
     </View>
   )
@@ -286,7 +288,7 @@ export function DepositDetails({
   const styles = useStyles()
   return (
     <View style={styles.body}>
-      <Txt role="section" tone="muted">
+      <Txt role="section" tone="muted" style={styles.centred}>
         {t('deposits.title')}
       </Txt>
       {deposits.map(deposit => (
@@ -347,7 +349,7 @@ function DepositDetail({
         {t('deposits.approx', { amount: hidden ? '••••' : formatSats(deposit.amountSat) })}
       </Figure>
       {refused ? (
-        <Txt role="body" tone="muted" style={styles.statusLine}>
+        <Txt role="body" tone="muted" style={styles.centred}>
           {t(depositStatusKey(deposit))}
         </Txt>
       ) : (
@@ -367,11 +369,13 @@ function DepositDetail({
         </View>
       </View>
       {txUrl ? (
-        <GradientButton
-          label={t('history.detail.viewExplorer')}
-          variant="secondary"
-          onPress={() => onExplore(base => explorerTxUrl('bitcoin', followed, base))}
-        />
+        <View style={styles.actions}>
+          <GradientButton
+            label={t('history.detail.viewExplorer')}
+            variant="secondary"
+            onPress={() => onExplore(base => explorerTxUrl('bitcoin', followed, base))}
+          />
+        </View>
       ) : null}
     </View>
   )
@@ -678,7 +682,8 @@ const useStyles = makeStyles(colors => ({
     alignSelf: 'stretch',
     gap: space.lg,
   },
-  statusLine: {
+  // The body centres the box of a text, which is its full width once the words take two lines.
+  centred: {
     textAlign: 'center',
   },
   // One deposit's figure, status, rows and link, laid out as the payment detail lays out its own.
