@@ -1,4 +1,4 @@
-import React, { useRef } from 'react'
+import React, { useMemo, useRef } from 'react'
 import { Animated, Pressable, StyleSheet, View } from 'react-native'
 import { Text } from './Text'
 import { font, radius, space, textScale } from '../theme'
@@ -49,7 +49,11 @@ export function PadKey({
   const reduced = useReduceMotion()
   const styles = useStyles()
   const held = useRef(new Animated.Value(0)).current
-  const scale = held.interpolate({ inputRange: [0, 1], outputRange: [1, reduced ? 1 : HELD_SCALE] })
+  // Kept between renders, since a digit typed draws every key again with its spring still running.
+  const scale = useMemo(
+    () => held.interpolate({ inputRange: [0, 1], outputRange: [1, reduced ? 1 : HELD_SCALE] }),
+    [held, reduced],
+  )
   const face =
     icon ??
     (label !== '' && (
