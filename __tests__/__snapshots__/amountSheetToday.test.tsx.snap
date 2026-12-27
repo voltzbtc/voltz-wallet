@@ -1,0 +1,608 @@
+// Jest Snapshot v1, https://goo.gl/fbAQLP
+
+exports[`Convert is the tree it was right to left: 390 by 844 1`] = `""`;
+
+exports[`Convert is the tree it was right to left: 402 by 874 1`] = `""`;
+
+exports[`Convert is the tree it was right to left: 411 by 914 1`] = `""`;
+
+exports[`Convert is the tree it was right to left: 834 by 1194 1`] = `""`;
+
+exports[`Convert is the tree it was, and another window moves only the figures of its own size: 390 by 844 1`] = `
+"Modal animationType="slide" supportedOrientations=["portrait","portrait-upside-down","landscape","landscape-left","landscape-right"] transparent=true visible=true
+  View accessibilityElementsHidden=true accessibilityRole="button" accessibilityState={} accessibilityValue={} backgroundColor="rgba(0, 0, 0, 0.6)" bottom=0 importantForAccessibility="no-hide-descendants" left=0 position="absolute" right=0 top=0
+  View accessibilityLabel="Close" accessibilityRole="button" accessibilityState={} accessibilityValue={} accessible=true flex=1 focusable=true
+  View backgroundColor="#0e0e10" borderCurve="continuous" borderTopLeftRadius=20 borderTopRightRadius=20 gap=16 maxHeight="90%" paddingBottom=58 paddingHorizontal=24 transform=[{"translateY":0}]
+    View alignItems="center" marginBottom=-16 marginHorizontal=-24 paddingBottom=16 paddingTop=24
+      View alignSelf="center" backgroundColor="#333333" borderRadius=9999 height=4 width=36
+    RCTScrollView flexShrink=0.0001 keyboardShouldPersistTaps="handled"
+      View
+        View alignItems="center" flexDirection="row" gap=12 justifyContent="space-between"
+          Text color="#ffffff" flexShrink=1 fontSize=18 fontWeight="600" textAlign="left"
+            "Enter an amount"
+          View accessibilityLabel="Close" accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true focusable=true hitSlop=12 justifyContent="center" minHeight=22 minWidth=22
+            RNSVGSvgView align="xMidYMid" backgroundColor="transparent" bbHeight=22 bbWidth=22 borderWidth=0 flex=0 height=22 meetOrSlice=0 minX=0 minY=0 vbHeight=24 vbWidth=24 width=22
+              RNSVGGroup fill={"type":0,"payload":4278190080}
+                RNSVGPath d="M6 6l12 12M18 6L6 18" propList=["fill","stroke","strokeWidth","strokeLinecap","strokeLinejoin"] stroke={"type":0,"payload":4288716960} strokeLinecap=1 strokeLinejoin=1 strokeWidth=2
+        View flexDirection="row" justifyContent="center" marginTop=16
+          Text adjustsFontSizeToFit=true color="#a0a0a0" flexShrink=1 fontSize=40 fontWeight="700" minWidth=0 numberOfLines=1 textAlign="left"
+            "0"
+            Text color="#a0a0a0" fontSize=18 fontWeight="600"
+              " "
+              "USDB"
+        View height=28
+        View height=32
+        View alignItems="center" flexDirection="row" flexWrap="wrap" gap=12 justifyContent="center" marginTop=8
+          Text color="#a0a0a0" flexShrink=1 fontSize=14 fontWeight="400" lineHeight=20 textAlign="left"
+            "Available: 21 USDB"
+    View direction="ltr" flexShrink=1 gap=8 marginBottom=8 minHeight=200 pointerEvents="auto"
+      View flexBasis=56 flexDirection="row" flexShrink=1 gap=8 minHeight=44
+        View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+          Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+            "1"
+        View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+          Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+            "2"
+        View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+          Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+            "3"
+      View flexBasis=56 flexDirection="row" flexShrink=1 gap=8 minHeight=44
+        View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+          Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+            "4"
+        View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+          Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+            "5"
+        View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+          Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+            "6"
+      View flexBasis=56 flexDirection="row" flexShrink=1 gap=8 minHeight=44
+        View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+          Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+            "7"
+        View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+          Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+            "8"
+        View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+          Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+            "9"
+      View flexBasis=56 flexDirection="row" flexShrink=1 gap=8 minHeight=44
+        View accessibilityLabel="Decimal separator" accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+          Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+            "."
+        View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+          Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+            "0"
+        View accessibilityLabel="Delete" accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+          RNSVGSvgView align="xMidYMid" backgroundColor="transparent" bbHeight=24 bbWidth=24 borderWidth=0 flex=0 height=24 meetOrSlice=0 minX=0 minY=0 vbHeight=24 vbWidth=24 width=24
+            RNSVGGroup fill={"type":0,"payload":4278190080}
+              RNSVGPath d="M20 6H9.4a1 1 0 0 0-.75.34L4 12l4.65 5.66a1 1 0 0 0 .75.34H20a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1zM13 10l4 4M17 10l-4 4" propList=["fill","stroke","strokeWidth","strokeLinecap","strokeLinejoin"] stroke={"type":0,"payload":4294967295} strokeLinecap=1 strokeLinejoin=1 strokeWidth=2
+    View minHeight=20
+    View accessibilityLabel="Confirm" accessibilityRole="button" accessibilityState={"busy":false,"disabled":false} accessibilityValue={} accessible=true alignItems="center" borderCurve="continuous" borderRadius=12 focusable=true justifyContent="center" minHeight=52 overflow="hidden" paddingHorizontal=16 paddingVertical=14
+      BVLinearGradient bottom=0 colors=[4294937114,4293286912] endPoint={"x":1,"y":1} left=0 position="absolute" right=0 startPoint={"x":0,"y":0} top=0
+      View alignItems="center" flexDirection="row" gap=4 maxWidth="100%"
+        Text color="#000000" flexShrink=1 fontSize=16 fontWeight="600" lineBreakStrategyIOS="hangul-word" textAlign="center"
+          "Confirm""
+`;
+
+exports[`Convert is the tree it was, and another window moves only the figures of its own size: 402 by 874 1`] = `""`;
+
+exports[`Convert is the tree it was, and another window moves only the figures of its own size: 411 by 914 1`] = `"3: View backgroundColor="#0e0e10" borderCurve="continuous" borderTopLeftRadius=20 borderTopRightRadius=20 gap=16 maxHeight="90%" paddingBottom=72 paddingHorizontal=24 transform=[{"translateY":0}]"`;
+
+exports[`Convert is the tree it was, and another window moves only the figures of its own size: 834 by 1194 1`] = `
+"3: View backgroundColor="#0e0e10" borderCurve="continuous" borderTopLeftRadius=20 borderTopRightRadius=20 gap=16 marginEnd=117 marginStart=117 maxHeight="90%" paddingBottom=44 paddingEnd=50 paddingHorizontal=24 paddingStart=50 transform=[{"translateY":0}]
+4: View alignItems="center" marginBottom=-16 marginHorizontal=-50 paddingBottom=16 paddingTop=24"
+`;
+
+exports[`Receive is the tree it was right to left: 390 by 844 1`] = `""`;
+
+exports[`Receive is the tree it was right to left: 402 by 874 1`] = `""`;
+
+exports[`Receive is the tree it was right to left: 411 by 914 1`] = `""`;
+
+exports[`Receive is the tree it was right to left: 834 by 1194 1`] = `""`;
+
+exports[`Receive is the tree it was, and another window moves only the figures of its own size: 390 by 844 1`] = `
+"Modal animationType="slide" supportedOrientations=["portrait","portrait-upside-down","landscape","landscape-left","landscape-right"] transparent=true visible=true
+  View accessibilityElementsHidden=true accessibilityRole="button" accessibilityState={} accessibilityValue={} backgroundColor="rgba(0, 0, 0, 0.6)" bottom=0 importantForAccessibility="no-hide-descendants" left=0 position="absolute" right=0 top=0
+  View accessibilityLabel="Close" accessibilityRole="button" accessibilityState={} accessibilityValue={} accessible=true flex=1 focusable=true
+  View backgroundColor="#0e0e10" borderCurve="continuous" borderTopLeftRadius=20 borderTopRightRadius=20 gap=16 maxHeight="90%" paddingBottom=58 paddingHorizontal=24 transform=[{"translateY":0}]
+    View alignItems="center" marginBottom=-16 marginHorizontal=-24 paddingBottom=16 paddingTop=24
+      View alignSelf="center" backgroundColor="#333333" borderRadius=9999 height=4 width=36
+    RCTScrollView flexShrink=0.0001 keyboardShouldPersistTaps="handled"
+      View
+        View alignItems="center" flexDirection="row" gap=12 justifyContent="space-between"
+          Text color="#ffffff" flexShrink=1 fontSize=18 fontWeight="600" textAlign="left"
+            "Enter an amount"
+          View accessibilityLabel="Close" accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true focusable=true hitSlop=12 justifyContent="center" minHeight=22 minWidth=22
+            RNSVGSvgView align="xMidYMid" backgroundColor="transparent" bbHeight=22 bbWidth=22 borderWidth=0 flex=0 height=22 meetOrSlice=0 minX=0 minY=0 vbHeight=24 vbWidth=24 width=22
+              RNSVGGroup fill={"type":0,"payload":4278190080}
+                RNSVGPath d="M6 6l12 12M18 6L6 18" propList=["fill","stroke","strokeWidth","strokeLinecap","strokeLinejoin"] stroke={"type":0,"payload":4288716960} strokeLinecap=1 strokeLinejoin=1 strokeWidth=2
+        View flexDirection="row" justifyContent="center" marginTop=16
+          Text adjustsFontSizeToFit=true color="#a0a0a0" flexShrink=1 fontSize=40 fontWeight="700" minWidth=0 numberOfLines=1 textAlign="left"
+            "0"
+            Text color="#a0a0a0" fontSize=18 fontWeight="600"
+              " "
+              "sats"
+        View height=28
+        View marginTop=16
+          View backgroundColor="#262626" borderCurve="continuous" borderRadius=16 flexDirection="row" gap=4 minHeight=48 padding=4
+            View accessibilityRole="button" accessibilityState={"selected":true} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#1a1a1a" borderCurve="continuous" borderRadius=12 flex=1 flexDirection="row" focusable=true gap=4 hitSlop={"top":4,"bottom":4} justifyContent="center" paddingVertical=8
+              Text color="#ffffff" flexShrink=1 fontSize=14 fontWeight="500" lineBreakStrategyIOS="hangul-word" textAlign="center"
+                "sats"
+            View accessibilityRole="button" accessibilityState={"selected":false} accessibilityValue={} accessible=true alignItems="center" borderCurve="continuous" borderRadius=12 flex=1 flexDirection="row" focusable=true gap=4 hitSlop={"top":4,"bottom":4} justifyContent="center" paddingVertical=8
+              Text color="#a0a0a0" flexShrink=1 fontSize=14 fontWeight="500" lineBreakStrategyIOS="hangul-word" textAlign="center"
+                "BTC"
+            View accessibilityRole="button" accessibilityState={"selected":false} accessibilityValue={} accessible=true alignItems="center" borderCurve="continuous" borderRadius=12 flex=1 flexDirection="row" focusable=true gap=4 hitSlop={"top":4,"bottom":4} justifyContent="center" paddingVertical=8
+              Text color="#a0a0a0" flexShrink=1 fontSize=14 fontWeight="500" lineBreakStrategyIOS="hangul-word" textAlign="center"
+                "R$"
+        View height=32
+    View direction="ltr" flexShrink=1 gap=8 marginBottom=8 minHeight=200 pointerEvents="auto"
+      View flexBasis=56 flexDirection="row" flexShrink=1 gap=8 minHeight=44
+        View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+          Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+            "1"
+        View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+          Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+            "2"
+        View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+          Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+            "3"
+      View flexBasis=56 flexDirection="row" flexShrink=1 gap=8 minHeight=44
+        View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+          Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+            "4"
+        View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+          Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+            "5"
+        View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+          Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+            "6"
+      View flexBasis=56 flexDirection="row" flexShrink=1 gap=8 minHeight=44
+        View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+          Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+            "7"
+        View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+          Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+            "8"
+        View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+          Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+            "9"
+      View flexBasis=56 flexDirection="row" flexShrink=1 gap=8 minHeight=44
+        View accessibilityElementsHidden=true flex=1 importantForAccessibility="no-hide-descendants"
+        View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+          Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+            "0"
+        View accessibilityLabel="Delete" accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+          RNSVGSvgView align="xMidYMid" backgroundColor="transparent" bbHeight=24 bbWidth=24 borderWidth=0 flex=0 height=24 meetOrSlice=0 minX=0 minY=0 vbHeight=24 vbWidth=24 width=24
+            RNSVGGroup fill={"type":0,"payload":4278190080}
+              RNSVGPath d="M20 6H9.4a1 1 0 0 0-.75.34L4 12l4.65 5.66a1 1 0 0 0 .75.34H20a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1zM13 10l4 4M17 10l-4 4" propList=["fill","stroke","strokeWidth","strokeLinecap","strokeLinejoin"] stroke={"type":0,"payload":4294967295} strokeLinecap=1 strokeLinejoin=1 strokeWidth=2
+    View minHeight=20
+    View accessibilityLabel="Confirm" accessibilityRole="button" accessibilityState={"busy":false,"disabled":false} accessibilityValue={} accessible=true alignItems="center" borderCurve="continuous" borderRadius=12 focusable=true justifyContent="center" minHeight=52 overflow="hidden" paddingHorizontal=16 paddingVertical=14
+      BVLinearGradient bottom=0 colors=[4294937114,4293286912] endPoint={"x":1,"y":1} left=0 position="absolute" right=0 startPoint={"x":0,"y":0} top=0
+      View alignItems="center" flexDirection="row" gap=4 maxWidth="100%"
+        Text color="#000000" flexShrink=1 fontSize=16 fontWeight="600" lineBreakStrategyIOS="hangul-word" textAlign="center"
+          "Confirm""
+`;
+
+exports[`Receive is the tree it was, and another window moves only the figures of its own size: 402 by 874 1`] = `""`;
+
+exports[`Receive is the tree it was, and another window moves only the figures of its own size: 411 by 914 1`] = `"3: View backgroundColor="#0e0e10" borderCurve="continuous" borderTopLeftRadius=20 borderTopRightRadius=20 gap=16 maxHeight="90%" paddingBottom=72 paddingHorizontal=24 transform=[{"translateY":0}]"`;
+
+exports[`Receive is the tree it was, and another window moves only the figures of its own size: 834 by 1194 1`] = `
+"3: View backgroundColor="#0e0e10" borderCurve="continuous" borderTopLeftRadius=20 borderTopRightRadius=20 gap=16 marginEnd=117 marginStart=117 maxHeight="90%" paddingBottom=44 paddingEnd=50 paddingHorizontal=24 paddingStart=50 transform=[{"translateY":0}]
+4: View alignItems="center" marginBottom=-16 marginHorizontal=-50 paddingBottom=16 paddingTop=24"
+`;
+
+exports[`Redeem is the tree it was right to left: 390 by 844 1`] = `""`;
+
+exports[`Redeem is the tree it was right to left: 402 by 874 1`] = `""`;
+
+exports[`Redeem is the tree it was right to left: 411 by 914 1`] = `""`;
+
+exports[`Redeem is the tree it was right to left: 834 by 1194 1`] = `""`;
+
+exports[`Redeem is the tree it was, and another window moves only the figures of its own size: 390 by 844 1`] = `
+"Modal animationType="slide" supportedOrientations=["portrait","portrait-upside-down","landscape","landscape-left","landscape-right"] transparent=true visible=true
+  View accessibilityElementsHidden=true accessibilityRole="button" accessibilityState={} accessibilityValue={} backgroundColor="rgba(0, 0, 0, 0.6)" bottom=0 importantForAccessibility="no-hide-descendants" left=0 position="absolute" right=0 top=0
+  View accessibilityLabel="Close" accessibilityRole="button" accessibilityState={} accessibilityValue={} accessible=true flex=1 focusable=true
+  View backgroundColor="#0e0e10" borderCurve="continuous" borderTopLeftRadius=20 borderTopRightRadius=20 gap=16 maxHeight="90%" paddingBottom=58 paddingHorizontal=24 transform=[{"translateY":0}]
+    View alignItems="center" marginBottom=-16 marginHorizontal=-24 paddingBottom=16 paddingTop=24
+      View alignSelf="center" backgroundColor="#333333" borderRadius=9999 height=4 width=36
+    RCTScrollView flexShrink=0.0001 keyboardShouldPersistTaps="handled"
+      View
+        View alignItems="center" flexDirection="row" gap=12 justifyContent="space-between"
+          Text color="#ffffff" flexShrink=1 fontSize=18 fontWeight="600" textAlign="left"
+            "Enter an amount"
+          View accessibilityLabel="Close" accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true focusable=true hitSlop=12 justifyContent="center" minHeight=22 minWidth=22
+            RNSVGSvgView align="xMidYMid" backgroundColor="transparent" bbHeight=22 bbWidth=22 borderWidth=0 flex=0 height=22 meetOrSlice=0 minX=0 minY=0 vbHeight=24 vbWidth=24 width=22
+              RNSVGGroup fill={"type":0,"payload":4278190080}
+                RNSVGPath d="M6 6l12 12M18 6L6 18" propList=["fill","stroke","strokeWidth","strokeLinecap","strokeLinejoin"] stroke={"type":0,"payload":4288716960} strokeLinecap=1 strokeLinejoin=1 strokeWidth=2
+        View flexDirection="row" justifyContent="center" marginTop=16
+          Text adjustsFontSizeToFit=true color="#a0a0a0" flexShrink=1 fontSize=40 fontWeight="700" minWidth=0 numberOfLines=1 textAlign="left"
+            "0"
+            Text color="#a0a0a0" fontSize=18 fontWeight="600"
+              " "
+              "sats"
+        View height=28
+        View marginTop=16
+          View backgroundColor="#262626" borderCurve="continuous" borderRadius=16 flexDirection="row" gap=4 minHeight=48 padding=4
+            View accessibilityRole="button" accessibilityState={"selected":true} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#1a1a1a" borderCurve="continuous" borderRadius=12 flex=1 flexDirection="row" focusable=true gap=4 hitSlop={"top":4,"bottom":4} justifyContent="center" paddingVertical=8
+              Text color="#ffffff" flexShrink=1 fontSize=14 fontWeight="500" lineBreakStrategyIOS="hangul-word" textAlign="center"
+                "sats"
+            View accessibilityRole="button" accessibilityState={"selected":false} accessibilityValue={} accessible=true alignItems="center" borderCurve="continuous" borderRadius=12 flex=1 flexDirection="row" focusable=true gap=4 hitSlop={"top":4,"bottom":4} justifyContent="center" paddingVertical=8
+              Text color="#a0a0a0" flexShrink=1 fontSize=14 fontWeight="500" lineBreakStrategyIOS="hangul-word" textAlign="center"
+                "BTC"
+            View accessibilityRole="button" accessibilityState={"selected":false} accessibilityValue={} accessible=true alignItems="center" borderCurve="continuous" borderRadius=12 flex=1 flexDirection="row" focusable=true gap=4 hitSlop={"top":4,"bottom":4} justifyContent="center" paddingVertical=8
+              Text color="#a0a0a0" flexShrink=1 fontSize=14 fontWeight="500" lineBreakStrategyIOS="hangul-word" textAlign="center"
+                "R$"
+        Text color="#a0a0a0" fontSize=14 fontWeight="400" lineHeight=20 marginTop=12 textAlign="center"
+          "Between 1 000 sats and 100 000 sats"
+    View direction="ltr" flexShrink=1 gap=8 marginBottom=8 minHeight=200 pointerEvents="auto"
+      View flexBasis=56 flexDirection="row" flexShrink=1 gap=8 minHeight=44
+        View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+          Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+            "1"
+        View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+          Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+            "2"
+        View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+          Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+            "3"
+      View flexBasis=56 flexDirection="row" flexShrink=1 gap=8 minHeight=44
+        View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+          Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+            "4"
+        View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+          Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+            "5"
+        View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+          Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+            "6"
+      View flexBasis=56 flexDirection="row" flexShrink=1 gap=8 minHeight=44
+        View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+          Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+            "7"
+        View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+          Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+            "8"
+        View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+          Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+            "9"
+      View flexBasis=56 flexDirection="row" flexShrink=1 gap=8 minHeight=44
+        View accessibilityElementsHidden=true flex=1 importantForAccessibility="no-hide-descendants"
+        View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+          Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+            "0"
+        View accessibilityLabel="Delete" accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+          RNSVGSvgView align="xMidYMid" backgroundColor="transparent" bbHeight=24 bbWidth=24 borderWidth=0 flex=0 height=24 meetOrSlice=0 minX=0 minY=0 vbHeight=24 vbWidth=24 width=24
+            RNSVGGroup fill={"type":0,"payload":4278190080}
+              RNSVGPath d="M20 6H9.4a1 1 0 0 0-.75.34L4 12l4.65 5.66a1 1 0 0 0 .75.34H20a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1zM13 10l4 4M17 10l-4 4" propList=["fill","stroke","strokeWidth","strokeLinecap","strokeLinejoin"] stroke={"type":0,"payload":4294967295} strokeLinecap=1 strokeLinejoin=1 strokeWidth=2
+    View minHeight=20
+    View accessibilityLabel="Confirm" accessibilityRole="button" accessibilityState={"busy":false,"disabled":false} accessibilityValue={} accessible=true alignItems="center" borderCurve="continuous" borderRadius=12 focusable=true justifyContent="center" minHeight=52 overflow="hidden" paddingHorizontal=16 paddingVertical=14
+      BVLinearGradient bottom=0 colors=[4294937114,4293286912] endPoint={"x":1,"y":1} left=0 position="absolute" right=0 startPoint={"x":0,"y":0} top=0
+      View alignItems="center" flexDirection="row" gap=4 maxWidth="100%"
+        Text color="#000000" flexShrink=1 fontSize=16 fontWeight="600" lineBreakStrategyIOS="hangul-word" textAlign="center"
+          "Confirm""
+`;
+
+exports[`Redeem is the tree it was, and another window moves only the figures of its own size: 402 by 874 1`] = `""`;
+
+exports[`Redeem is the tree it was, and another window moves only the figures of its own size: 411 by 914 1`] = `"3: View backgroundColor="#0e0e10" borderCurve="continuous" borderTopLeftRadius=20 borderTopRightRadius=20 gap=16 maxHeight="90%" paddingBottom=72 paddingHorizontal=24 transform=[{"translateY":0}]"`;
+
+exports[`Redeem is the tree it was, and another window moves only the figures of its own size: 834 by 1194 1`] = `
+"3: View backgroundColor="#0e0e10" borderCurve="continuous" borderTopLeftRadius=20 borderTopRightRadius=20 gap=16 marginEnd=117 marginStart=117 maxHeight="90%" paddingBottom=44 paddingEnd=50 paddingHorizontal=24 paddingStart=50 transform=[{"translateY":0}]
+4: View alignItems="center" marginBottom=-16 marginHorizontal=-50 paddingBottom=16 paddingTop=24"
+`;
+
+exports[`Send is the tree it was right to left: 390 by 844 1`] = `"45: TextInput color="#ffffff" cursorColor="#ff7a00" flex=1 fontSize=16 keyboardAppearance="dark" maxLength=120 minWidth=64 paddingVertical=0 placeholder="Note for the recipient (optional)" placeholderTextColor="#a0a0a0" returnKeyType="done" selectionColor="#ff7a00" textAlign="right" value="""`;
+
+exports[`Send is the tree it was right to left: 402 by 874 1`] = `"45: TextInput color="#ffffff" cursorColor="#ff7a00" flex=1 fontSize=16 keyboardAppearance="dark" maxLength=120 minWidth=64 paddingVertical=0 placeholder="Note for the recipient (optional)" placeholderTextColor="#a0a0a0" returnKeyType="done" selectionColor="#ff7a00" textAlign="right" value="""`;
+
+exports[`Send is the tree it was right to left: 411 by 914 1`] = `"45: TextInput color="#ffffff" cursorColor="#ff7a00" flex=1 fontSize=16 keyboardAppearance="dark" maxLength=120 minWidth=64 paddingVertical=0 placeholder="Note for the recipient (optional)" placeholderTextColor="#a0a0a0" returnKeyType="done" selectionColor="#ff7a00" textAlign="right" value="""`;
+
+exports[`Send is the tree it was right to left: 834 by 1194 1`] = `"45: TextInput color="#ffffff" cursorColor="#ff7a00" flex=1 fontSize=16 keyboardAppearance="dark" maxLength=120 minWidth=64 paddingVertical=0 placeholder="Note for the recipient (optional)" placeholderTextColor="#a0a0a0" returnKeyType="done" selectionColor="#ff7a00" textAlign="right" value="""`;
+
+exports[`Send is the tree it was, and another window moves only the figures of its own size: 390 by 844 1`] = `
+"Modal animationType="slide" supportedOrientations=["portrait","portrait-upside-down","landscape","landscape-left","landscape-right"] transparent=true visible=true
+  View flex=1 paddingBottom=0
+    View accessibilityElementsHidden=true accessibilityRole="button" accessibilityState={} accessibilityValue={} backgroundColor="rgba(0, 0, 0, 0.6)" bottom=0 importantForAccessibility="no-hide-descendants" left=0 position="absolute" right=0 top=0
+    View accessibilityLabel="Close" accessibilityRole="button" accessibilityState={} accessibilityValue={} accessible=true flex=1 focusable=true
+    View backgroundColor="#0e0e10" borderCurve="continuous" borderTopLeftRadius=20 borderTopRightRadius=20 gap=16 maxHeight="90%" paddingBottom=58 paddingHorizontal=24 transform=[{"translateY":0}]
+      View backgroundColor="#0e0e10" height=844 left=0 position="absolute" right=0 top="100%"
+      View alignItems="center" marginBottom=-16 marginHorizontal=-24 paddingBottom=16 paddingTop=24
+        View alignSelf="center" backgroundColor="#333333" borderRadius=9999 height=4 width=36
+      RCTScrollView flexShrink=0.0001 keyboardShouldPersistTaps="handled"
+        View
+          View alignItems="center" flexDirection="row" gap=12 justifyContent="space-between"
+            Text color="#ffffff" flexShrink=1 fontSize=18 fontWeight="600" textAlign="left"
+              "Pay Alice Moreau"
+            View accessibilityLabel="Close" accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true focusable=true hitSlop=12 justifyContent="center" minHeight=22 minWidth=22
+              RNSVGSvgView align="xMidYMid" backgroundColor="transparent" bbHeight=22 bbWidth=22 borderWidth=0 flex=0 height=22 meetOrSlice=0 minX=0 minY=0 vbHeight=24 vbWidth=24 width=22
+                RNSVGGroup fill={"type":0,"payload":4278190080}
+                  RNSVGPath d="M6 6l12 12M18 6L6 18" propList=["fill","stroke","strokeWidth","strokeLinecap","strokeLinejoin"] stroke={"type":0,"payload":4288716960} strokeLinecap=1 strokeLinejoin=1 strokeWidth=2
+          View flexDirection="row" justifyContent="center" marginTop=16
+            Text adjustsFontSizeToFit=true color="#a0a0a0" flexShrink=1 fontSize=40 fontWeight="700" minWidth=0 numberOfLines=1 textAlign="left"
+              "0"
+              Text color="#a0a0a0" fontSize=18 fontWeight="600"
+                " "
+                "sats"
+          View height=28
+          View marginTop=16
+            View backgroundColor="#262626" borderCurve="continuous" borderRadius=16 flexDirection="row" gap=4 minHeight=48 padding=4
+              View accessibilityRole="button" accessibilityState={"selected":true} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#1a1a1a" borderCurve="continuous" borderRadius=12 flex=1 flexDirection="row" focusable=true gap=4 hitSlop={"top":4,"bottom":4} justifyContent="center" paddingVertical=8
+                Text color="#ffffff" flexShrink=1 fontSize=14 fontWeight="500" lineBreakStrategyIOS="hangul-word" textAlign="center"
+                  "sats"
+              View accessibilityRole="button" accessibilityState={"selected":false} accessibilityValue={} accessible=true alignItems="center" borderCurve="continuous" borderRadius=12 flex=1 flexDirection="row" focusable=true gap=4 hitSlop={"top":4,"bottom":4} justifyContent="center" paddingVertical=8
+                Text color="#a0a0a0" flexShrink=1 fontSize=14 fontWeight="500" lineBreakStrategyIOS="hangul-word" textAlign="center"
+                  "BTC"
+              View accessibilityRole="button" accessibilityState={"selected":false} accessibilityValue={} accessible=true alignItems="center" borderCurve="continuous" borderRadius=12 flex=1 flexDirection="row" focusable=true gap=4 hitSlop={"top":4,"bottom":4} justifyContent="center" paddingVertical=8
+                Text color="#a0a0a0" flexShrink=1 fontSize=14 fontWeight="500" lineBreakStrategyIOS="hangul-word" textAlign="center"
+                  "R$"
+          Text color="#a0a0a0" fontSize=14 fontWeight="400" lineHeight=20 marginTop=12 textAlign="center"
+            "Between 1 sat and 1 000 000 sats"
+          View alignItems="center" flexDirection="row" flexWrap="wrap" gap=12 justifyContent="center" marginTop=8
+            Text color="#a0a0a0" flexShrink=1 fontSize=14 fontWeight="400" lineHeight=20 textAlign="left"
+              "Available: 100 000 sats"
+            View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true focusable=true hitSlop=8 justifyContent="center" minHeight=44 minWidth=44
+              Text color="#ff7a00" fontSize=14 fontWeight="500" lineHeight=20 textAlign="left"
+                "Use all"
+          View gap=8 marginTop=8
+            View alignContent="center" alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=16 columnGap=8 flexDirection="row" flexWrap="wrap" minHeight=48 paddingHorizontal=16
+              TextInput color="#ffffff" cursorColor="#ff7a00" flex=1 fontSize=16 keyboardAppearance="dark" maxLength=120 minWidth=64 paddingVertical=0 placeholder="Note for the recipient (optional)" placeholderTextColor="#a0a0a0" returnKeyType="done" selectionColor="#ff7a00" textAlign="left" value=""
+      View direction="ltr" flexShrink=1 gap=8 marginBottom=8 minHeight=200 pointerEvents="auto"
+        View flexBasis=56 flexDirection="row" flexShrink=1 gap=8 minHeight=44
+          View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+            Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+              "1"
+          View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+            Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+              "2"
+          View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+            Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+              "3"
+        View flexBasis=56 flexDirection="row" flexShrink=1 gap=8 minHeight=44
+          View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+            Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+              "4"
+          View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+            Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+              "5"
+          View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+            Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+              "6"
+        View flexBasis=56 flexDirection="row" flexShrink=1 gap=8 minHeight=44
+          View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+            Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+              "7"
+          View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+            Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+              "8"
+          View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+            Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+              "9"
+        View flexBasis=56 flexDirection="row" flexShrink=1 gap=8 minHeight=44
+          View accessibilityElementsHidden=true flex=1 importantForAccessibility="no-hide-descendants"
+          View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+            Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+              "0"
+          View accessibilityLabel="Delete" accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+            RNSVGSvgView align="xMidYMid" backgroundColor="transparent" bbHeight=24 bbWidth=24 borderWidth=0 flex=0 height=24 meetOrSlice=0 minX=0 minY=0 vbHeight=24 vbWidth=24 width=24
+              RNSVGGroup fill={"type":0,"payload":4278190080}
+                RNSVGPath d="M20 6H9.4a1 1 0 0 0-.75.34L4 12l4.65 5.66a1 1 0 0 0 .75.34H20a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1zM13 10l4 4M17 10l-4 4" propList=["fill","stroke","strokeWidth","strokeLinecap","strokeLinejoin"] stroke={"type":0,"payload":4294967295} strokeLinecap=1 strokeLinejoin=1 strokeWidth=2
+      View minHeight=20
+      View accessibilityLabel="Confirm" accessibilityRole="button" accessibilityState={"busy":false,"disabled":false} accessibilityValue={} accessible=true alignItems="center" borderCurve="continuous" borderRadius=12 focusable=true justifyContent="center" minHeight=52 overflow="hidden" paddingHorizontal=16 paddingVertical=14
+        BVLinearGradient bottom=0 colors=[4294937114,4293286912] endPoint={"x":1,"y":1} left=0 position="absolute" right=0 startPoint={"x":0,"y":0} top=0
+        View alignItems="center" flexDirection="row" gap=4 maxWidth="100%"
+          Text color="#000000" flexShrink=1 fontSize=16 fontWeight="600" lineBreakStrategyIOS="hangul-word" textAlign="center"
+            "Confirm""
+`;
+
+exports[`Send is the tree it was, and another window moves only the figures of its own size: 402 by 874 1`] = `"5: View backgroundColor="#0e0e10" height=874 left=0 position="absolute" right=0 top="100%""`;
+
+exports[`Send is the tree it was, and another window moves only the figures of its own size: 411 by 914 1`] = `
+"4: View backgroundColor="#0e0e10" borderCurve="continuous" borderTopLeftRadius=20 borderTopRightRadius=20 gap=16 maxHeight="90%" paddingBottom=72 paddingHorizontal=24 transform=[{"translateY":0}]
+5: View backgroundColor="#0e0e10" height=914 left=0 position="absolute" right=0 top="100%""
+`;
+
+exports[`Send is the tree it was, and another window moves only the figures of its own size: 834 by 1194 1`] = `
+"4: View backgroundColor="#0e0e10" borderCurve="continuous" borderTopLeftRadius=20 borderTopRightRadius=20 gap=16 marginEnd=117 marginStart=117 maxHeight="90%" paddingBottom=44 paddingEnd=50 paddingHorizontal=24 paddingStart=50 transform=[{"translateY":0}]
+5: View backgroundColor="#0e0e10" height=1194 left=0 position="absolute" right=0 top="100%"
+6: View alignItems="center" marginBottom=-16 marginHorizontal=-50 paddingBottom=16 paddingTop=24"
+`;
+
+exports[`typed and refused, it is the tree it was, left to right 1`] = `
+"Modal animationType="slide" supportedOrientations=["portrait","portrait-upside-down","landscape","landscape-left","landscape-right"] transparent=true visible=true
+  View flex=1 paddingBottom=0
+    View accessibilityElementsHidden=true accessibilityRole="button" accessibilityState={} accessibilityValue={} backgroundColor="rgba(0, 0, 0, 0.6)" bottom=0 importantForAccessibility="no-hide-descendants" left=0 position="absolute" right=0 top=0
+    View accessibilityLabel="Close" accessibilityRole="button" accessibilityState={} accessibilityValue={} accessible=true flex=1 focusable=true
+    View backgroundColor="#0e0e10" borderCurve="continuous" borderTopLeftRadius=20 borderTopRightRadius=20 gap=16 maxHeight="90%" paddingBottom=58 paddingHorizontal=24 transform=[{"translateY":0}]
+      View backgroundColor="#0e0e10" height=844 left=0 position="absolute" right=0 top="100%"
+      View alignItems="center" marginBottom=-16 marginHorizontal=-24 paddingBottom=16 paddingTop=24
+        View alignSelf="center" backgroundColor="#333333" borderRadius=9999 height=4 width=36
+      RCTScrollView flexShrink=0.0001 keyboardShouldPersistTaps="handled"
+        View
+          View alignItems="center" flexDirection="row" gap=12 justifyContent="space-between"
+            Text color="#ffffff" flexShrink=1 fontSize=18 fontWeight="600" textAlign="left"
+              "Pay Alice Moreau"
+            View accessibilityLabel="Close" accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true focusable=true hitSlop=12 justifyContent="center" minHeight=22 minWidth=22
+              RNSVGSvgView align="xMidYMid" backgroundColor="transparent" bbHeight=22 bbWidth=22 borderWidth=0 flex=0 height=22 meetOrSlice=0 minX=0 minY=0 vbHeight=24 vbWidth=24 width=22
+                RNSVGGroup fill={"type":0,"payload":4278190080}
+                  RNSVGPath d="M6 6l12 12M18 6L6 18" propList=["fill","stroke","strokeWidth","strokeLinecap","strokeLinejoin"] stroke={"type":0,"payload":4288716960} strokeLinecap=1 strokeLinejoin=1 strokeWidth=2
+          View flexDirection="row" justifyContent="center" marginTop=16
+            Text adjustsFontSizeToFit=true color="#ffffff" flexShrink=1 fontSize=40 fontWeight="700" minWidth=0 numberOfLines=1 textAlign="left"
+              "210 000"
+              Text color="#a0a0a0" fontSize=18 fontWeight="600"
+                " "
+                "sats"
+          Text adjustsFontSizeToFit=true color="#a0a0a0" flexShrink=1 fontSize=14 fontWeight="500" lineHeight=19.5 marginTop=8 minHeight=20 minWidth=0 numberOfLines=1 textAlign="center"
+            "≈ R$1,050.00"
+          View marginTop=16
+            View backgroundColor="#262626" borderCurve="continuous" borderRadius=16 flexDirection="row" gap=4 minHeight=48 padding=4
+              View accessibilityRole="button" accessibilityState={"selected":true} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#1a1a1a" borderCurve="continuous" borderRadius=12 flex=1 flexDirection="row" focusable=true gap=4 hitSlop={"top":4,"bottom":4} justifyContent="center" paddingVertical=8
+                Text color="#ffffff" flexShrink=1 fontSize=14 fontWeight="500" lineBreakStrategyIOS="hangul-word" textAlign="center"
+                  "sats"
+              View accessibilityRole="button" accessibilityState={"selected":false} accessibilityValue={} accessible=true alignItems="center" borderCurve="continuous" borderRadius=12 flex=1 flexDirection="row" focusable=true gap=4 hitSlop={"top":4,"bottom":4} justifyContent="center" paddingVertical=8
+                Text color="#a0a0a0" flexShrink=1 fontSize=14 fontWeight="500" lineBreakStrategyIOS="hangul-word" textAlign="center"
+                  "BTC"
+              View accessibilityRole="button" accessibilityState={"selected":false} accessibilityValue={} accessible=true alignItems="center" borderCurve="continuous" borderRadius=12 flex=1 flexDirection="row" focusable=true gap=4 hitSlop={"top":4,"bottom":4} justifyContent="center" paddingVertical=8
+                Text color="#a0a0a0" flexShrink=1 fontSize=14 fontWeight="500" lineBreakStrategyIOS="hangul-word" textAlign="center"
+                  "R$"
+          Text color="#a0a0a0" fontSize=14 fontWeight="400" lineHeight=20 marginTop=12 textAlign="center"
+            "Between 1 sat and 1 000 000 sats"
+          View alignItems="center" flexDirection="row" flexWrap="wrap" gap=12 justifyContent="center" marginTop=8
+            Text color="#a0a0a0" flexShrink=1 fontSize=14 fontWeight="400" lineHeight=20 textAlign="left"
+              "Available: 100 000 sats"
+            View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true focusable=true hitSlop=8 justifyContent="center" minHeight=44 minWidth=44
+              Text color="#ff7a00" fontSize=14 fontWeight="500" lineHeight=20 textAlign="left"
+                "Use all"
+          View gap=8 marginTop=8
+            View alignContent="center" alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=16 columnGap=8 flexDirection="row" flexWrap="wrap" minHeight=48 paddingHorizontal=16
+              TextInput color="#ffffff" cursorColor="#ff7a00" flex=1 fontSize=16 keyboardAppearance="dark" maxLength=120 minWidth=64 paddingVertical=0 placeholder="Note for the recipient (optional)" placeholderTextColor="#a0a0a0" returnKeyType="done" selectionColor="#ff7a00" textAlign="left" value=""
+      View direction="ltr" flexShrink=1 gap=8 marginBottom=8 minHeight=200 pointerEvents="auto"
+        View flexBasis=56 flexDirection="row" flexShrink=1 gap=8 minHeight=44
+          View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+            Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+              "1"
+          View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+            Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+              "2"
+          View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+            Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+              "3"
+        View flexBasis=56 flexDirection="row" flexShrink=1 gap=8 minHeight=44
+          View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+            Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+              "4"
+          View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+            Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+              "5"
+          View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+            Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+              "6"
+        View flexBasis=56 flexDirection="row" flexShrink=1 gap=8 minHeight=44
+          View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+            Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+              "7"
+          View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+            Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+              "8"
+          View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+            Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+              "9"
+        View flexBasis=56 flexDirection="row" flexShrink=1 gap=8 minHeight=44
+          View accessibilityElementsHidden=true flex=1 importantForAccessibility="no-hide-descendants"
+          View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+            Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+              "0"
+          View accessibilityLabel="Delete" accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+            RNSVGSvgView align="xMidYMid" backgroundColor="transparent" bbHeight=24 bbWidth=24 borderWidth=0 flex=0 height=24 meetOrSlice=0 minX=0 minY=0 vbHeight=24 vbWidth=24 width=24
+              RNSVGGroup fill={"type":0,"payload":4278190080}
+                RNSVGPath d="M20 6H9.4a1 1 0 0 0-.75.34L4 12l4.65 5.66a1 1 0 0 0 .75.34H20a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1zM13 10l4 4M17 10l-4 4" propList=["fill","stroke","strokeWidth","strokeLinecap","strokeLinejoin"] stroke={"type":0,"payload":4294967295} strokeLinecap=1 strokeLinejoin=1 strokeWidth=2
+      View minHeight=20
+        Text accessibilityRole="alert" color="#ff5a5a" fontSize=14 fontWeight="400" lineHeight=20 textAlign="center"
+          "Not enough balance to complete."
+      View accessibilityElementsHidden=true accessibilityLabel="Confirm" accessibilityRole="button" accessibilityState={"busy":false,"disabled":true} accessibilityValue={} accessible=true alignItems="center" borderCurve="continuous" borderRadius=12 importantForAccessibility="no-hide-descendants" justifyContent="center" minHeight=52 opacity=0 overflow="hidden" paddingHorizontal=16 paddingVertical=14 pointerEvents="none"
+        BVLinearGradient bottom=0 colors=[4294937114,4293286912] endPoint={"x":1,"y":1} left=0 position="absolute" right=0 startPoint={"x":0,"y":0} top=0
+        View alignItems="center" flexDirection="row" gap=4 maxWidth="100%"
+          Text color="#000000" flexShrink=1 fontSize=16 fontWeight="600" lineBreakStrategyIOS="hangul-word" textAlign="center"
+            "Confirm""
+`;
+
+exports[`typed and refused, it is the tree it was, right to left 1`] = `
+"Modal animationType="slide" supportedOrientations=["portrait","portrait-upside-down","landscape","landscape-left","landscape-right"] transparent=true visible=true
+  View flex=1 paddingBottom=0
+    View accessibilityElementsHidden=true accessibilityRole="button" accessibilityState={} accessibilityValue={} backgroundColor="rgba(0, 0, 0, 0.6)" bottom=0 importantForAccessibility="no-hide-descendants" left=0 position="absolute" right=0 top=0
+    View accessibilityLabel="Close" accessibilityRole="button" accessibilityState={} accessibilityValue={} accessible=true flex=1 focusable=true
+    View backgroundColor="#0e0e10" borderCurve="continuous" borderTopLeftRadius=20 borderTopRightRadius=20 gap=16 maxHeight="90%" paddingBottom=58 paddingHorizontal=24 transform=[{"translateY":0}]
+      View backgroundColor="#0e0e10" height=844 left=0 position="absolute" right=0 top="100%"
+      View alignItems="center" marginBottom=-16 marginHorizontal=-24 paddingBottom=16 paddingTop=24
+        View alignSelf="center" backgroundColor="#333333" borderRadius=9999 height=4 width=36
+      RCTScrollView flexShrink=0.0001 keyboardShouldPersistTaps="handled"
+        View
+          View alignItems="center" flexDirection="row" gap=12 justifyContent="space-between"
+            Text color="#ffffff" flexShrink=1 fontSize=18 fontWeight="600" textAlign="left"
+              "Pay Alice Moreau"
+            View accessibilityLabel="Close" accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true focusable=true hitSlop=12 justifyContent="center" minHeight=22 minWidth=22
+              RNSVGSvgView align="xMidYMid" backgroundColor="transparent" bbHeight=22 bbWidth=22 borderWidth=0 flex=0 height=22 meetOrSlice=0 minX=0 minY=0 vbHeight=24 vbWidth=24 width=22
+                RNSVGGroup fill={"type":0,"payload":4278190080}
+                  RNSVGPath d="M6 6l12 12M18 6L6 18" propList=["fill","stroke","strokeWidth","strokeLinecap","strokeLinejoin"] stroke={"type":0,"payload":4288716960} strokeLinecap=1 strokeLinejoin=1 strokeWidth=2
+          View flexDirection="row" justifyContent="center" marginTop=16
+            Text adjustsFontSizeToFit=true color="#ffffff" flexShrink=1 fontSize=40 fontWeight="700" minWidth=0 numberOfLines=1 textAlign="left"
+              "210 000"
+              Text color="#a0a0a0" fontSize=18 fontWeight="600"
+                " "
+                "sats"
+          Text adjustsFontSizeToFit=true color="#a0a0a0" flexShrink=1 fontSize=14 fontWeight="500" lineHeight=19.5 marginTop=8 minHeight=20 minWidth=0 numberOfLines=1 textAlign="center"
+            "≈ ⁦R$1,050.00⁩"
+          View marginTop=16
+            View backgroundColor="#262626" borderCurve="continuous" borderRadius=16 flexDirection="row" gap=4 minHeight=48 padding=4
+              View accessibilityRole="button" accessibilityState={"selected":true} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#1a1a1a" borderCurve="continuous" borderRadius=12 flex=1 flexDirection="row" focusable=true gap=4 hitSlop={"top":4,"bottom":4} justifyContent="center" paddingVertical=8
+                Text color="#ffffff" flexShrink=1 fontSize=14 fontWeight="500" lineBreakStrategyIOS="hangul-word" textAlign="center"
+                  "sats"
+              View accessibilityRole="button" accessibilityState={"selected":false} accessibilityValue={} accessible=true alignItems="center" borderCurve="continuous" borderRadius=12 flex=1 flexDirection="row" focusable=true gap=4 hitSlop={"top":4,"bottom":4} justifyContent="center" paddingVertical=8
+                Text color="#a0a0a0" flexShrink=1 fontSize=14 fontWeight="500" lineBreakStrategyIOS="hangul-word" textAlign="center"
+                  "BTC"
+              View accessibilityRole="button" accessibilityState={"selected":false} accessibilityValue={} accessible=true alignItems="center" borderCurve="continuous" borderRadius=12 flex=1 flexDirection="row" focusable=true gap=4 hitSlop={"top":4,"bottom":4} justifyContent="center" paddingVertical=8
+                Text color="#a0a0a0" flexShrink=1 fontSize=14 fontWeight="500" lineBreakStrategyIOS="hangul-word" textAlign="center"
+                  "R$"
+          Text color="#a0a0a0" fontSize=14 fontWeight="400" lineHeight=20 marginTop=12 textAlign="center"
+            "Between 1 sat and 1 000 000 sats"
+          View alignItems="center" flexDirection="row" flexWrap="wrap" gap=12 justifyContent="center" marginTop=8
+            Text color="#a0a0a0" flexShrink=1 fontSize=14 fontWeight="400" lineHeight=20 textAlign="left"
+              "Available: 100 000 sats"
+            View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true focusable=true hitSlop=8 justifyContent="center" minHeight=44 minWidth=44
+              Text color="#ff7a00" fontSize=14 fontWeight="500" lineHeight=20 textAlign="left"
+                "Use all"
+          View gap=8 marginTop=8
+            View alignContent="center" alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=16 columnGap=8 flexDirection="row" flexWrap="wrap" minHeight=48 paddingHorizontal=16
+              TextInput color="#ffffff" cursorColor="#ff7a00" flex=1 fontSize=16 keyboardAppearance="dark" maxLength=120 minWidth=64 paddingVertical=0 placeholder="Note for the recipient (optional)" placeholderTextColor="#a0a0a0" returnKeyType="done" selectionColor="#ff7a00" textAlign="right" value=""
+      View direction="ltr" flexShrink=1 gap=8 marginBottom=8 minHeight=200 pointerEvents="auto"
+        View flexBasis=56 flexDirection="row" flexShrink=1 gap=8 minHeight=44
+          View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+            Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+              "1"
+          View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+            Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+              "2"
+          View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+            Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+              "3"
+        View flexBasis=56 flexDirection="row" flexShrink=1 gap=8 minHeight=44
+          View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+            Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+              "4"
+          View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+            Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+              "5"
+          View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+            Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+              "6"
+        View flexBasis=56 flexDirection="row" flexShrink=1 gap=8 minHeight=44
+          View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+            Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+              "7"
+          View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+            Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+              "8"
+          View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+            Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+              "9"
+        View flexBasis=56 flexDirection="row" flexShrink=1 gap=8 minHeight=44
+          View accessibilityElementsHidden=true flex=1 importantForAccessibility="no-hide-descendants"
+          View accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+            Text color="#ffffff" fontSize=24 fontWeight="500" maxFontSizeMultiplier=1.4 textAlign="left"
+              "0"
+          View accessibilityLabel="Delete" accessibilityRole="button" accessibilityState={"disabled":false} accessibilityValue={} accessible=true alignItems="center" backgroundColor="#262626" borderCurve="continuous" borderRadius=12 flex=1 focusable=true justifyContent="center"
+            RNSVGSvgView align="xMidYMid" backgroundColor="transparent" bbHeight=24 bbWidth=24 borderWidth=0 flex=0 height=24 meetOrSlice=0 minX=0 minY=0 vbHeight=24 vbWidth=24 width=24
+              RNSVGGroup fill={"type":0,"payload":4278190080}
+                RNSVGPath d="M20 6H9.4a1 1 0 0 0-.75.34L4 12l4.65 5.66a1 1 0 0 0 .75.34H20a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1zM13 10l4 4M17 10l-4 4" propList=["fill","stroke","strokeWidth","strokeLinecap","strokeLinejoin"] stroke={"type":0,"payload":4294967295} strokeLinecap=1 strokeLinejoin=1 strokeWidth=2
+      View minHeight=20
+        Text accessibilityRole="alert" color="#ff5a5a" fontSize=14 fontWeight="400" lineHeight=20 textAlign="center"
+          "Not enough balance to complete."
+      View accessibilityElementsHidden=true accessibilityLabel="Confirm" accessibilityRole="button" accessibilityState={"busy":false,"disabled":true} accessibilityValue={} accessible=true alignItems="center" borderCurve="continuous" borderRadius=12 importantForAccessibility="no-hide-descendants" justifyContent="center" minHeight=52 opacity=0 overflow="hidden" paddingHorizontal=16 paddingVertical=14 pointerEvents="none"
+        BVLinearGradient bottom=0 colors=[4294937114,4293286912] endPoint={"x":1,"y":1} left=0 position="absolute" right=0 startPoint={"x":0,"y":0} top=0
+        View alignItems="center" flexDirection="row" gap=4 maxWidth="100%"
+          Text color="#000000" flexShrink=1 fontSize=16 fontWeight="600" lineBreakStrategyIOS="hangul-word" textAlign="center"
+            "Confirm""
+`;
