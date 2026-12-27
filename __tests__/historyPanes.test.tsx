@@ -1,6 +1,6 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
-import { FlatList, Modal, ScrollView, StyleSheet, Text } from 'react-native'
+import { FlatList, Modal, ScrollView, StyleSheet, Text, TextInput } from 'react-native'
 import RNFS from 'react-native-fs'
 import Clipboard from '@react-native-clipboard/clipboard'
 import i18n from '../src/i18n'
@@ -23,6 +23,7 @@ import { Skeleton } from '../src/components/Skeleton'
 import { TabIcon } from '../src/components/TabIcon'
 import { Touch } from '../src/components/Touch'
 import { UnderLock } from '../src/components/UnderLock'
+import { FOCUS_AFTER_MS } from '../src/hooks/useFocusOnShow'
 import * as dollarMode from '../src/wallet/dollarMode'
 import { formatSats } from '../src/wallet/amount'
 import type { HistoryItem } from '../src/wallet/payment'
@@ -581,6 +582,26 @@ describe('the sheet over both panes', () => {
       expect(choice(tree)).toEqual(beside('a'))
     },
   )
+
+  // Beside the list the sheet opens on the editor, before its window can take a keyboard.
+  test('the editor asks for the keyboard once the sheet is on screen, and as it mounts in a sheet already up', async () => {
+    const tree = await editing()
+    expect(tree.root.findByType(Field).props.autoFocus).toBe(false)
+    const { focus } = tree.root.findByType(TextInput).instance as { focus: jest.Mock }
+    focus.mockClear()
+    jest.useFakeTimers()
+    try {
+      await ReactTestRenderer.act(async () => detailSheet(tree).findByType(Modal).props.onShow())
+      await ReactTestRenderer.act(async () => jest.advanceTimersByTime(FOCUS_AFTER_MS))
+    } finally {
+      jest.useRealTimers()
+    }
+    expect(focus).toHaveBeenCalledTimes(1)
+
+    setWindow(402, 874)
+    const phone = await editing()
+    expect(phone.root.findByType(Field).props.autoFocus).toBe(true)
+  })
 
   test.each([['the backdrop', backdrop], ['Back', back]])('%s closes the receipt and keeps the choice', async (_name, close) => {
     jest.mocked(sparkGetPayment).mockResolvedValue(A)

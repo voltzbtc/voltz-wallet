@@ -41,9 +41,8 @@ type Props = {
   // Everything else scrolls without asking. See the note on the body below.
   ownScroll?: boolean
   // Forwarded because of `autoFocus`. Inside a Modal it fires before the native window is presented,
-  // so the keyboard either never rises or rises and drops, and the standard way out is to focus from
-  // `onShow` instead, as ScanScreen's manual entry does. A primitive that dropped it would close the
-  // only exit for a sheet that opens on a field.
+  // so the keyboard either never rises or rises and drops. A sheet that opens on a field takes this and the
+  // field's ref from useFocusOnShow. A primitive that dropped it would close the only exit for one.
   onShow?: () => void
   // Once the sheet has left the screen. iOS refuses to present anything, a system picker included,
   // while a Modal is still dismissing, so what a sheet's choice opens waits for this. Android's Modal

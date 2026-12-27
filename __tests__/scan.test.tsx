@@ -1,11 +1,12 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
 import Svg from 'react-native-svg'
-import { I18nManager, Linking, Text, TextInput, View } from 'react-native'
+import { I18nManager, Linking, Modal, Text, TextInput, View } from 'react-native'
 import i18n from '../src/i18n'
 import Clipboard from '@react-native-clipboard/clipboard'
 import { ScanScreen } from '../src/screens/ScanScreen'
 import { sparkClassify } from '../src/wallet/spark'
+import { FOCUS_AFTER_MS } from '../src/hooks/useFocusOnShow'
 import { palettes, radius, space, touch } from '../src/theme'
 import { Field } from '../src/components/Field'
 import { Touch } from '../src/components/Touch'
@@ -214,6 +215,17 @@ describe('the manual-entry sheet', () => {
     const tree = await open()
     const withShow = tree.root.findAll(n => typeof n.props.onShow === 'function')
     expect(withShow.length).toBeGreaterThan(0)
+    const { focus } = tree.root.findByType(TextInput).instance as { focus: jest.Mock }
+    focus.mockClear()
+    jest.useFakeTimers()
+    try {
+      await ReactTestRenderer.act(async () => tree.root.findByType(Modal).props.onShow())
+      expect(focus).not.toHaveBeenCalled()
+      await ReactTestRenderer.act(async () => jest.advanceTimersByTime(FOCUS_AFTER_MS))
+      expect(focus).toHaveBeenCalledTimes(1)
+    } finally {
+      jest.useRealTimers()
+    }
   })
 
   it('will not confirm an empty entry', async () => {

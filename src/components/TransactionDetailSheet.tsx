@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState, type Ref } from 'react'
 import { AccessibilityInfo, Linking, ScrollView, StyleSheet, View } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import Clipboard from '@react-native-clipboard/clipboard'
@@ -18,7 +18,9 @@ import { GradientButton } from './GradientButton'
 import { Field } from './Field'
 import { Sheet, SheetBody } from './Sheet'
 import { Txt } from './Txt'
+import type { TextInputRef } from './Text'
 import { space } from '../theme'
+import { useFocusOnShow } from '../hooks/useFocusOnShow'
 import { HeldWidth, paneWindow, type Pane } from '../hooks/useWindowLayout'
 
 type Props = {
@@ -269,6 +271,7 @@ export function TransactionDetailSheet({
 
   const beside = pane !== null && listed
   const inSheet = shown != null && (!beside || editing !== null || receipt.phase === 'ready')
+  const { field, onShow } = useFocusOnShow(inSheet && editing !== null)
 
   // Beside the list a close ends what the sheet holds and keeps the payment. A save under way still
   // lands, so until it does the note reads as loading and no editor can open on the text it replaces.
@@ -324,7 +327,13 @@ export function TransactionDetailSheet({
           </HeldWidth.Provider>
         </View>
       )}
-      <Sheet visible={inSheet} onClose={close} closeLabel={t('history.detail.close')} keyboard ownScroll>
+      <Sheet
+        visible={inSheet}
+        onClose={close}
+        onShow={onShow}
+        closeLabel={t('history.detail.close')}
+        keyboard
+        ownScroll>
         {shown && receipt.phase === 'ready' ? <ReceiptShare receipt={receipt.receipt} madeAt={shown.timestamp} /> : null}
         {/* The editor takes the sheet's body, as the receipt does, since iOS refuses a Modal over one. */}
         {shown && receipt.phase !== 'ready' && editing ? (
@@ -334,6 +343,9 @@ export function TransactionDetailSheet({
             onChange={text => hold(shown.id, { editing: { ...editing, text: capNote(text) } })}
             onSave={() => saveNote(shown.id)}
             onCancel={() => hold(shown.id, { editing: null })}
+            field={field}
+            // The sheet is already up under it, except beside the list, where the sheet opens on it.
+            autoFocus={!beside}
             t={t}
           />
         ) : null}
@@ -397,6 +409,8 @@ function NoteEditor({
   onChange,
   onSave,
   onCancel,
+  field,
+  autoFocus,
   t,
 }: {
   editing: Editing
@@ -404,16 +418,19 @@ function NoteEditor({
   onChange: (text: string) => void
   onSave: () => void
   onCancel: () => void
+  field: Ref<TextInputRef>
+  autoFocus: boolean
   t: (key: string, opts?: Record<string, unknown>) => string
 }): React.JSX.Element {
   return (
     <SheetBody>
       <Txt role="bodyStrong">{t('history.detail.userNote')}</Txt>
       <Field
+        ref={field}
         value={editing.text}
         onChangeText={onChange}
         multiline
-        autoFocus
+        autoFocus={autoFocus}
         editable={!editing.saving}
         accessibilityLabel={t('history.detail.userNote')}
         hint={t('history.note.count', { used: noteLength(editing.text), max: NOTE_MAX })}
