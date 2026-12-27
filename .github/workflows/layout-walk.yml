@@ -233,6 +233,7 @@ jobs:
             ${{ runner.temp }}/photos/*/*.png
             ${{ runner.temp }}/photos/*/report.json
             ${{ runner.temp }}/photos/*/*.xml
+            ${{ runner.temp }}/photos/*/*.log
           retention-days: 1
 
   sheets:

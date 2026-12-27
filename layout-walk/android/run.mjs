@@ -81,7 +81,9 @@ async function tap(text, size) {
 // the launch.
 function whyGone(path) {
   const exits = shell('dumpsys', 'activity', 'exit-info', PACKAGE).split('ApplicationExitInfo #')
-  writeFileSync(path, [exits[1] ?? 'no exit recorded', adb('logcat', '-d', '-b', 'crash'), adb('logcat', '-d', '-t', '400')].join('\n----\n'))
+  const crash = adb('logcat', '-d', '-b', 'crash')
+  writeFileSync(path, [exits[1] ?? 'no exit recorded', crash, adb('logcat', '-d', '-t', '2000')].join('\n----\n'))
+  console.log(crash.split('\n').slice(0, 60).join('\n'))
   const of = field => exits[1]?.match(new RegExp(`${field}=(.*?)(?= [a-zA-Z]+=|$)`, 'm'))?.[1]?.trim()
   return `its last process ended by ${of('reason') ?? 'nothing recorded'}, ${of('description') ?? 'no description'}`
 }

@@ -151,6 +151,18 @@ async function parse(input) {
       inner: [{ address: SPARK_ADDRESS, identityPublicKey: PUBKEY, network: real.BitcoinNetwork.Bitcoin, source }],
     }
   }
+  if (text.endsWith(`@${DOMAIN}`)) {
+    return {
+      tag: 'LightningAddress',
+      inner: [{
+        address: text,
+        payRequest: {
+          callback: `https://${DOMAIN}/pay`, minSendable: 1_000n, maxSendable: 210_000_000n, metadataStr: '[["text/plain","Pay"]]',
+          commentAllowed: 120, domain: DOMAIN, url: `https://${DOMAIN}/pay`, address: text, allowsNostr: false, nostrPubkey: undefined,
+        },
+      }],
+    }
+  }
   if (text.includes('tag=login')) {
     return { tag: 'LnurlAuth', inner: [{ k1: HASH, action: 'login', domain: `shop.${DOMAIN}`, url: String(input) }] }
   }

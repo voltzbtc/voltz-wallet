@@ -13,6 +13,7 @@
     { "name": "receive-amount-sheet", "boot": "app", "open": { "route": "Receive" }, "steps": [{ "await": { "text": "twentyone@example.com" } }, { "tap": { "key": "receive.addAmount" } }], "expect": [{ "key": "receive.amountTitle" }] },
     { "name": "send", "boot": "app", "open": { "route": "Send" }, "expect": [{ "key": "send.destination" }] },
     { "name": "send-amount", "boot": "app", "open": { "route": "Send", "params": { "destination": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4" } }, "expect": [{ "key": "receive.confirmAmount" }] },
+    { "name": "send-amount-note", "boot": "app", "open": { "route": "Send", "params": { "destination": "alice@example.com" } }, "expect": [{ "key": "send.commentPlaceholder" }] },
     { "name": "send-review", "boot": "app", "open": { "route": "Send", "params": { "destination": "lnbc2500u1pvjluezsp5zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zygspp5qqqsyqcyq5rqwzqfqqqsyqcyq5rqwzqfqqqsyqcyq5rqwzqfqypqdq5xysxxatsyp3k7enxv4jsxqzpu9qrsgquk0rl77nj30yxdy8j9vdx85fkpmdla2087ne0xh8nhedh8w27kyke0lp53ut353s06fv3qfegext0eh0ymjpf39tuven09sam30g4vg" } }, "expect": [{ "key": "send.confirm" }] },
     { "name": "send-review-onchain", "boot": "app", "open": { "route": "Send", "params": { "destination": "bitcoin:bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4?amount=0.0021" } }, "expect": [{ "key": "send.confirm" }, { "key": "send.speed" }] },
     { "name": "scan", "boot": "app", "open": { "route": "Scan" }, "expect": [{ "key": "scan.gallery" }] },
