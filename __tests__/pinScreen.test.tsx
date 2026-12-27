@@ -10,7 +10,7 @@ import { isBiometricUnlockEnabled, lockBiometricsAllowed, unlockWithBiometrics }
 import { clearPinFailures, enterPin, pinWaitLeft, verifyPin } from '../src/wallet/pin'
 import { layout, palettes, space, textScale } from '../src/theme'
 import { restoreWindow, setWindow } from './support/window'
-import { atRest } from './support/atRest'
+import { atRest, drawn } from './support/atRest'
 
 // The suite reads the dark palette, which every install opens in.
 const colors = palettes.dark
@@ -254,7 +254,7 @@ describe('with reduced motion', () => {
     const tree = await render(lock())
     await ReactTestRenderer.act(async () => key(tree, '5').props.onPressIn())
     await ReactTestRenderer.act(async () => tree.update(lock()))
-    expect(moved(tree)).toHaveLength(1)
+    expect((moved(tree) as { scale: unknown }[][]).map(([step]) => drawn(step!.scale))).toEqual([0.9])
 
     await ReactTestRenderer.act(async () => say(true))
     expect(moved(tree)).toEqual([])

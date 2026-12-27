@@ -347,8 +347,9 @@ describe('a label that keeps its words whole', () => {
       expect(found).toBeLessThan(16)
     })
 
-    // A text mounted again takes a screen reader's focus with it.
-    it('is not mounted again, whether it came down or not', () => {
+    // A text mounted again takes a screen reader's focus with it. One that came down is, since a layout of
+    // the old width still on its way would otherwise be read as one of the new.
+    it('is mounted again only if it had come down', () => {
       const whole = mountCounter()
       const broken = mountCounter()
       ReactTestRenderer.act(() => {
@@ -363,16 +364,26 @@ describe('a label that keeps its words whole', () => {
           </FontScaleProvider>,
         )
       })
-      const [, second] = tree.root.findAllByType(NativeText)
-      ReactTestRenderer.act(() =>
-        second!.props.onTextLayout({ nativeEvent: { lines: [{ text: 'recuperaç' }, { text: 'ão' }] } }),
-      )
-      expect(StyleSheet.flatten(second!.props.style).fontSize).toBeLessThan(16)
-      const before = [whole.mounts(), broken.mounts()]
+      const second = () => tree.root.findAllByType(NativeText)[1]!
+      const comesDown = () =>
+        second().props.onTextLayout({ nativeEvent: { lines: [{ text: 'recuperaç' }, { text: 'ão' }] } })
+      const drawnAt = () => StyleSheet.flatten(second().props.style).fontSize
+      ReactTestRenderer.act(comesDown)
+      expect(drawnAt()).toBeLessThan(16)
+      const before = [whole.mounts(), broken.mounts()] as const
       setWindow({ width: 800 })
-      pass(500)
-      expect([whole.mounts(), broken.mounts()]).toEqual(before)
-      expect(StyleSheet.flatten(second!.props.style).fontSize).toBe(16)
+      expect([whole.mounts(), broken.mounts()]).toEqual([before[0], before[1] + 1])
+      expect(drawnAt()).toBe(16)
+
+      // Broken in the same turn as the settled round: drawn as it was, and only a new mount is laid out again.
+      ReactTestRenderer.act(() => {
+        comesDown()
+        jest.advanceTimersByTime(500)
+      })
+      expect([whole.mounts(), broken.mounts()]).toEqual([before[0], before[1] + 2])
+      expect(drawnAt()).toBe(16)
+      pass(10_000)
+      expect(broken.mounts()).toBe(before[1] + 2)
     })
 
     it('is left alone by a window that changes height, and by one that never changed', () => {
