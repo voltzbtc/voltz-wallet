@@ -2,7 +2,7 @@
   "note": "One entry per configuration. `job` groups the ones that share a runner. `device` names a list under `devices`, and the first the runner offers is used and named in the manifest. `app` is how the prebuilt iOS app is patched before it is signed again: shipped (as built), rotates (every orientation declared for iPhone) or ipad (device family 1,2 and the four iPad orientations). `hinge` is in degrees, 0 closed and 180 open, and `hingeNeeds` is the first iOS whose test daemon moves it (Xcode 27.3 release notes, 187479559). `core` is the list an entry takes unless its own `screens` says `all` or names a few. `rotate` turns an Android screen by that many quarters after it takes its size, which puts a phone's bar at the side. `only` limits a whole run, and an empty list means everything.",
   "hingeNeeds": "27.3",
   "core": ["home", "drawer", "receive-lightning", "receive-amount-sheet", "send", "send-amount", "send-review", "history", "history-detail", "contacts", "contact-edit", "address", "pin", "pin-wrong", "pin-change", "charge-intro", "charge-amount", "charge-code", "charge-paid-no-answer", "charge-receipt"],
-  "only": { "configs": ["android-foldable-open"], "screens": ["pin"] },
+  "only": {"configs": ["android-phone-landscape", "android-least"], "screens": ["welcome", "restore-empty", "home-scrolled", "receive-options", "receive-bitcoin", "send-amount-note", "send-review-onchain", "scan", "convert", "receipt-share", "asset-bitcoin", "asset-usdb", "add-asset", "contact-new", "wallets", "wallet-edit", "domain", "domain-use", "appearance", "currency", "dollar-wallet", "notifications", "notification-settings", "pin-settings", "street-protection", "support", "legal", "emergency-exit", "login", "buy", "charge-paid", "charge-paid-printed"]},
   "devices": {
     "duo": ["iPhone Duo"],
     "ipad-mini": ["iPad mini (A20 Pro)", "iPad mini (A17 Pro)", "iPad mini (6th generation)"],
@@ -32,10 +32,10 @@
   ],
   "android": [
     {"name": "android-small-portrait", "job": "phones", "dp": [360, 640], "density": 320, "screens": "all"},
-    {"name": "android-phone-landscape", "job": "phones", "dp": [891, 411], "density": 320},
+    {"name": "android-phone-landscape", "job": "phones", "dp": [891, 411], "density": 320, "screens": "all"},
     {"name": "android-phone-landscape-side-bar", "job": "phones", "dp": [411, 891], "density": 320, "rotate": 1},
     {"name": "android-small-landscape", "job": "phones", "dp": [640, 360], "density": 320},
-    {"name": "android-least", "job": "phones", "dp": [320, 360], "density": 320},
+    {"name": "android-least", "job": "phones", "dp": [320, 360], "density": 320, "screens": "all"},
     {"name": "android-foldable-open", "job": "phones", "dp": [673, 841], "density": 320},
     {"name": "android-tablet-portrait", "job": "tablets", "dp": [800, 1280], "density": 240},
     {"name": "android-tablet-landscape", "job": "tablets", "dp": [1280, 800], "density": 240, "screens": "all"},
