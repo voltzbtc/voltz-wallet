@@ -198,8 +198,9 @@ do not need it, since curvature does not change on a perfect circle.)
    - importing `Switch`, `Text`, `TextInput`, `ActivityIndicator` or `Alert` from React Native.
 4. **The ratchet, `__tests__/designRatchet.test.ts`.** It counts what a line of lint cannot see,
    through `scripts/design-metrics.mjs`: an input outside `Field`, a switch outside `Toggle`, a search
-   outside `SearchField`, a title outside `ScreenTitle`, a margin, padding or gap written as a number.
-   A number that falls lowers its line in the same commit.
+   outside `SearchField`, a title outside `ScreenTitle` and `HeaderTitle`, the PIN's round key outside
+   `PinScreen`, a keypad outside the app's two (found by its delete key), a margin, padding or gap written
+   as a number. A number that falls lowers its line in the same commit.
 
 `__tests__/designGates.test.ts` plants each mistake and sees it refused through the config CI runs,
 beside a control that passes. A file that cannot meet the outline rule yet goes in
