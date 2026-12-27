@@ -345,6 +345,11 @@ final class WalkTests: XCTestCase {
         pause(0.6)
         let exact = NSPredicate(format: "label ==[c] %@", text)
         let loose = NSPredicate(format: "label CONTAINS[c] %@", text)
+        // Drawn disabled until the reads behind it answer, and a tap by then is lost.
+        let button = app.buttons.matching(exact).firstMatch
+        for _ in 0 ..< 10 where button.exists && !button.isEnabled {
+            pause(0.4)
+        }
         for attempt in 0 ..< 6 {
             let any = app.descendants(matching: .any)
             for query in [app.buttons.matching(exact), any.matching(exact), any.matching(loose)] {

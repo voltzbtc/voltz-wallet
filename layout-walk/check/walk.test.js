@@ -83,7 +83,8 @@ function pressable(tree, text, same) {
     visit(node)
     return [String(node.props.accessibilityLabel ?? ''), own.join('')]
   }
-  return tree.root.findAll(n => typeof n.props.onPress === 'function' && spoken(n).some(s => same(s, text))).at(-1)
+  const live = n => typeof n.props.onPress === 'function' && !n.props.disabled && !n.props.accessibilityState?.disabled
+  return tree.root.findAll(n => live(n) && spoken(n).some(s => same(s, text))).at(-1)
 }
 
 // The plan is an ES module, which this Jest does not load, so node prints it.
@@ -115,7 +116,12 @@ for (const { name } of screens) {
       }
       if (step.tap) {
         await until(step.tap)
-        const target = pressable(tree, step.tap, exactly) ?? pressable(tree, step.tap, within)
+        // A control can be drawn disabled until the reads behind it answer, so the tap waits for it.
+        const find = () => pressable(tree, step.tap, exactly) ?? pressable(tree, step.tap, within)
+        for (let i = 0; i < 50 && !find(); i++) {
+          await wait(100)
+        }
+        const target = find()
         if (target) {
           await act(async () => { target.props.onPress({ nativeEvent: {} }) })
           await wait(400)

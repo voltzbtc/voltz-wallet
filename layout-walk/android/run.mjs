@@ -52,8 +52,14 @@ async function tap(text, size) {
   if (!(await waitFor(text, 20))) {
     return false
   }
-  for (let turn = 0; turn < 6; turn++) {
+  for (let turn = 0, waits = 0; turn < 6; turn++) {
     const nodes = tree() ?? []
+    // Drawn disabled until the reads behind it answer, and a tap by then is lost.
+    if (nodes.filter(isExactly(text)).some(node => !node.enabled) && waits++ < 10) {
+      turn -= 1
+      await sleep(300)
+      continue
+    }
     const reachable = node => {
       const [x1, y1, x2, y2] = node.box
       return x2 - x1 > 4 && y2 - y1 > 4 && (x1 + x2) / 2 < size[0] && (y1 + y2) / 2 < size[1] - 8
