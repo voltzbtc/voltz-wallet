@@ -8,6 +8,7 @@ import { motion, space } from '../src/theme'
 import { WalletAvatar } from '../src/components/WalletAvatar'
 import { WalletRowsSkeleton } from '../src/components/WalletRowsSkeleton'
 import { loadRegistry } from '../src/wallet/walletRegistry'
+import { atRest } from './support/atRest'
 
 // jest.setup stubs the list for every other suite. Here reanimated is replaced by a stand-in that
 // evaluates each animated style on every render, returns a spring as a record and logs each timing,
@@ -278,7 +279,8 @@ describe('reduced motion on the wallet list', () => {
     const h = handlers()
     const tree = await mount(THREE, h, true, true)
     await lift(tree, h)
-    expect(scaled(tree)).toHaveLength(0)
+    expect(scaled(tree)).toHaveLength(THREE.length)
+    expect(scaled(tree).every(style => atRest(style.transform))).toBe(true)
     expect(springing(tree)).toHaveLength(0)
   })
 

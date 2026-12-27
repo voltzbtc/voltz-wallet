@@ -5,6 +5,7 @@ import i18n from '../src/i18n'
 import { NfcReadSheet } from '../src/components/NfcReadSheet'
 import { Sheet } from '../src/components/Sheet'
 import type { NfcSheetPhase } from '../src/hooks/useNfcRead'
+import { atRest } from './support/atRest'
 
 let tree: ReactTestRenderer.ReactTestRenderer | null = null
 
@@ -39,7 +40,7 @@ test('while waiting the rings pulse out from the icon', async () => {
 
   expect(timing).toHaveBeenCalled()
   expect(ringStyles(root).length).toBeGreaterThan(0)
-  expect(ringStyles(root).every(style => style.transform !== undefined)).toBe(true)
+  expect(ringStyles(root).some(style => atRest(style.transform))).toBe(false)
 })
 
 test('under reduced motion the rings stand still', async () => {
@@ -48,7 +49,7 @@ test('under reduced motion the rings stand still', async () => {
   const root = await render('waiting')
 
   expect(ringStyles(root).length).toBeGreaterThan(0)
-  expect(ringStyles(root).every(style => style.transform === undefined)).toBe(true)
+  expect(ringStyles(root).every(style => atRest(style.transform) && style.opacity === 1)).toBe(true)
 })
 
 test('a ring takes the same time on every turn, or the head start would close up', async () => {
@@ -101,5 +102,5 @@ test('a tag with no address ends the wait, so the rings stop', async () => {
   const root = await render('noAddress')
 
   expect(timing).not.toHaveBeenCalled()
-  expect(ringStyles(root).every(style => style.transform === undefined)).toBe(true)
+  expect(ringStyles(root).every(style => atRest(style.transform) && style.opacity === 1)).toBe(true)
 })

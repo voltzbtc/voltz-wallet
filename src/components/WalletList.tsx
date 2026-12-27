@@ -200,9 +200,9 @@ function RowItem({
   }))
 
   // The lift grows the card under the finger; under reduced motion it keeps its size.
-  const contentStyle = useAnimatedStyle(() =>
-    reduced ? {} : { transform: [{ scale: withSpring(activeId.value === id ? 1.04 : 1, SPRING) }] },
-  )
+  const contentStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: reduced ? 1 : withSpring(activeId.value === id ? 1.04 : 1, SPRING) }],
+  }))
 
   // What a screen reader offers on a card outside edit mode: activate, which a tap does, the moves a
   // drag makes, never past either end, and edit, which the long press opens. None removes a wallet,

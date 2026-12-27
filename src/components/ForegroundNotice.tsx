@@ -121,19 +121,17 @@ export function ForegroundNotice({ title, body, walletLine, onPress, onDismiss }
         styles.wrap,
         { top: insets.top + space.sm },
         sides,
-        reduced
-          ? { opacity: enter }
-          : {
-              opacity: enter,
-              transform: [
-                {
-                  translateY: Animated.add(
-                    enter.interpolate({ inputRange: [0, 1], outputRange: [-space.xl, 0] }),
-                    drag,
-                  ),
-                },
-              ],
+        {
+          opacity: enter,
+          transform: [
+            {
+              translateY: Animated.add(
+                enter.interpolate({ inputRange: [0, 1], outputRange: [reduced ? 0 : -space.xl, 0] }),
+                Animated.multiply(drag, reduced ? 0 : 1),
+              ),
             },
+          ],
+        },
       ]}>
       <Pressable onPress={onPress} accessibilityRole="button" style={styles.card}>
         <TabIcon name="globe" color={accent} size={20} strokeWidth={2.5} />

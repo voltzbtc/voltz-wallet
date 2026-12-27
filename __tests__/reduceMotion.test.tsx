@@ -1,3 +1,5 @@
+import fs from 'fs'
+import path from 'path'
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
 import { AccessibilityInfo, Text } from 'react-native'
@@ -75,6 +77,19 @@ it('drops its listener when the screen goes, since the handler sets state on a d
     tree.unmount()
   })
   expect(listeners).toHaveLength(0)
+})
+
+// The answer comes after the first render, so an animated style that drops its transform with the setting
+// drops it with the animation running, and Android keeps the view where it was.
+it('no style gains or loses its keys with the setting', () => {
+  const files = fs
+    .readdirSync(path.join(__dirname, '../src'), { recursive: true, encoding: 'utf8' })
+    .filter(file => /\.tsx?$/.test(file))
+  expect(files.length).toBeGreaterThan(200)
+  const conditional = files.filter(file =>
+    /\breduced\s*(&&|\?)\s*\{/.test(fs.readFileSync(path.join(__dirname, '../src', file), 'utf8')),
+  )
+  expect(conditional.map(file => path.basename(file))).toEqual([])
 })
 
 describe('motionFor', () => {
