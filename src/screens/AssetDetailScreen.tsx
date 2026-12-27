@@ -310,8 +310,8 @@ export function AssetDetailScreen(): React.JSX.Element {
     }
   }, [isBitcoin, period, spot])
 
-  // Beside what the screen draws and never inside it, so the skeleton of a new connection's first sync
-  // takes neither the open detail nor the note being typed in it.
+  // Beside the skeleton and the figures, never inside either, so the skeleton of a new connection's first
+  // sync takes neither the open detail nor the note being typed in it.
   const withDetail = (screen: React.JSX.Element) => (
     <>
       {screen}
