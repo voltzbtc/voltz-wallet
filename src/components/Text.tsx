@@ -6,7 +6,6 @@ import { Platform, StyleSheet, Text as NativeText, TextInput as NativeTextInput,
 import type { NativeSyntheticEvent, TextLayoutEventData } from 'react-native'
 
 const FontScaleContext = createContext(1)
-const TextKeyContext = createContext('1/1')
 const FitRoundContext = createContext(0)
 
 // How long after a window changes width every view has its new one. The window, a Modal's own window and
@@ -14,10 +13,10 @@ const FitRoundContext = createContext(0)
 // in a strip narrower than the one it left or the one it is going to.
 const RESIZE_SETTLES_MS = 500
 
-// The system text size and the display's density, read once at the root and handed down, so a size
-// chosen in the settings or a foldable's other display reaches every text without one listener per text.
+// The system text size, read once at the root and handed down, so a size chosen in the settings
+// while the app is open reaches every text without one listener per text.
 export function FontScaleProvider({ children }: { children: React.ReactNode }): React.JSX.Element {
-  const { fontScale, scale, width } = useWindowDimensions()
+  const { fontScale, width } = useWindowDimensions()
   const [round, setRound] = useState({ width, count: 0 })
   if (round.width !== width) {
     setRound({ width, count: round.count + 1 })
@@ -32,20 +31,13 @@ export function FontScaleProvider({ children }: { children: React.ReactNode }): 
   }, [width, resized])
   return (
     <FontScaleContext.Provider value={fontScale}>
-      <TextKeyContext.Provider value={`${fontScale}/${scale}`}>
-        <FitRoundContext.Provider value={round.count}>{children}</FitRoundContext.Provider>
-      </TextKeyContext.Provider>
+      <FitRoundContext.Provider value={round.count}>{children}</FitRoundContext.Provider>
     </FontScaleContext.Provider>
   )
 }
 
 export function useFontScale(): number {
   return useContext(FontScaleContext)
-}
-
-// The key a text mounts by, for an animated text, which is not the app's Text. Text says why.
-export function useTextKey(): string {
-  return useContext(TextKeyContext)
 }
 
 // Counts the times a text that came down in size to fit has to start over: when the window changes width,
@@ -75,12 +67,11 @@ type TextProps = React.ComponentPropsWithRef<typeof NativeText> & {
   fitAt?: number
 }
 
-// React Native's Text, mounted afresh at each system text size and at each display density. The native
-// side measures every text again when the size changes, but the next commit React makes carries the
-// measurements it holds for every text it did not render again, so the old boxes come back around
-// glyphs drawn at the new size and the text is cut until the app is reopened. On a density change
-// Android moves the boxes and keeps the glyphs at the pixels of the display before. Keyed by both, a
-// text is a new one at each and is measured and drawn at the size it has there.
+// React Native's Text, mounted afresh at each system text size. The native side measures every text
+// again when the size changes, but the next commit React makes carries the measurements it holds for
+// every text it did not render again, so the old boxes come back around glyphs drawn at the new size
+// and the text is cut until the app is reopened. Keyed by the font scale, a text is a new one at each
+// size and is measured at the size it draws.
 export function Text({
   wholeWords = false,
   leastScale = 1,
@@ -90,10 +81,9 @@ export function Text({
   ...props
 }: TextProps): React.JSX.Element {
   const fontScale = useFontScale()
-  const key = useTextKey()
   return wholeWords ? (
     <WholeWordsText
-      key={key}
+      key={fontScale}
       fontScale={fontScale}
       leastScale={leastScale}
       unspacedWraps={unspacedWraps}
@@ -102,17 +92,15 @@ export function Text({
       {...props}
     />
   ) : (
-    <NativeText key={key} {...props} />
+    <NativeText key={fontScale} {...props} />
   )
 }
 
 // What a ref to a field holds.
 export type TextInputRef = React.ComponentRef<typeof NativeTextInput>
 
-// The same for a field at each system text size. Remounting a field drops its focus, so a size change
-// made while typing closes the keyboard; the value is the caller's state and stays. A density change
-// leaves the field as it is, since the native field sets its glyphs again by itself
-// (ReactEditText.onConfigurationChanged) and a phone unfolded while typing keeps its keyboard.
+// The same for a field, which measures its text as a Text does. Remounting a field drops its focus,
+// so a size change made while typing closes the keyboard; the value is the caller's state and stays.
 export function TextInput(
   props: React.ComponentPropsWithRef<typeof NativeTextInput>,
 ): React.JSX.Element {

@@ -63,32 +63,6 @@ test('a text size change mounts every text again, and nothing else does', () => 
   expect([plain.mounts(), role.mounts()]).toEqual([3, 3])
 })
 
-// Android lays a text out for the density it is given and keeps the glyphs it drew for the one before, so
-// a foldable's other display shows it cut or at the wrong size. The field sets its own glyphs again, and
-// mounting it would close the keyboard of a phone unfolded while typing.
-test('a display of another density mounts every text again, and leaves a field with its focus', () => {
-  const plain = mountCounter()
-  const whole = mountCounter()
-  const field = mountCounter()
-  ReactTestRenderer.act(() => {
-    ReactTestRenderer.create(
-      <FontScaleProvider>
-        <Text ref={plain.ref}>plain</Text>
-        <Text ref={whole.ref} wholeWords>
-          whole
-        </Text>
-        <TextInput ref={field.ref} value="bc1qtyped" onChangeText={() => undefined} />
-      </FontScaleProvider>,
-    )
-  })
-  // Unfolding moves the width with the density, or the density alone.
-  setWindow({ scale: start.scale + 0.5, width: start.width + 300 })
-  expect([plain.mounts(), whole.mounts(), field.mounts()]).toEqual([2, 2, 1])
-
-  setWindow({ scale: start.scale, width: start.width + 300 })
-  expect([plain.mounts(), whole.mounts(), field.mounts()]).toEqual([3, 3, 1])
-})
-
 // A field measures its text as a text does, so it is mounted again at a new size too. The value is
 // the caller's state and comes back with it; the focus does not, which closes the keyboard.
 test('a text size change mounts a field again with the value it held', () => {
