@@ -67,15 +67,16 @@ export function AdjustWalletPhotoScreen(): React.JSX.Element {
   const [view, setView] = useState<CropView>(CENTRED)
   const current = useRef(view)
   const gesture = useRef<Gesture | null>(null)
-  // The circle's centre on the page, read where the first finger lands.
+  const stage = useRef<View>(null)
+  // The circle's centre on the page, read as a gesture begins.
   const centre = useRef<Point>({ x: 0, y: 0 })
   const settled = useRef(false)
 
   // A gesture is measured in the circle it began in, so one held through a fold or a resize begins again in the
-  // new box, from where the photo is.
+  // new one, from where the photo is. The circle can change alone, since the space around it follows the window.
   useLayoutEffect(() => {
     gesture.current = null
-  }, [stageWidth, stageHeight])
+  }, [stageWidth, stageHeight, diameter])
 
   useEffect(
     () => () => {
@@ -138,7 +139,13 @@ export function AdjustWalletPhotoScreen(): React.JSX.Element {
     const touches = touchesOf(event)
     const began = gesture.current
     if (!began) {
-      grant(event)
+      // The circle changed under the finger, so where it stands is asked of the stage and not of the touch: on
+      // Android a move's location is on whatever view the finger is over by now. `measure` answers at once and
+      // counts from the root, as a touch's page does; `measureInWindow` adds where the root is in the window.
+      stage.current?.measure((_x, _y, across, tall, left, top) => {
+        centre.current = { x: left + across / 2, y: top + tall / 2 }
+        begin(touches)
+      })
       return
     }
     if (touches.length !== began.fingers) {
@@ -174,6 +181,7 @@ export function AdjustWalletPhotoScreen(): React.JSX.Element {
         sidePadding(page, beside ? 'usable' : 'step'),
       ]}>
       <View
+        ref={stage}
         testID="adjust-stage"
         style={[styles.stage, beside ? { width: askedWidth } : [styles.above, { marginTop: above, height: askedHeight }]]}
         onLayout={(event: LayoutChangeEvent) => {

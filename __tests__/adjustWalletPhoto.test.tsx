@@ -1,6 +1,6 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
-import { I18nManager, Image, StyleSheet } from 'react-native'
+import { I18nManager, Image, StyleSheet, View } from 'react-native'
 import i18n from '../src/i18n'
 import { AdjustWalletPhotoScreen } from '../src/screens/AdjustWalletPhotoScreen'
 import { GradientButton } from '../src/components/GradientButton'
@@ -406,25 +406,6 @@ describe('the stage in a low window', () => {
     near(used().crop, { x: 0.25, y: 0.25, w: 0.5, h: 0.5 })
   })
 
-  // A fold, or the divider of a split window dragged with the other hand.
-  test('a finger held while the box changes moves nothing until it moves', async () => {
-    setWindow(411, 891)
-    await render()
-    await give(411, 408)
-    const middle = { x: 411 / 2, y: STAGE_TOP + 204 }
-    await gesture([{ x: middle.x - 40, y: middle.y }, { x: middle.x + 40, y: middle.y }], [{ x: middle.x - 80, y: middle.y }, { x: middle.x + 80, y: middle.y }])
-    const finger = { x: middle.x + 90, y: middle.y + 60 }
-    await ReactTestRenderer.act(async () => stage().props.onResponderGrant(event([finger])))
-    await give(411, 228)
-    await ReactTestRenderer.act(async () => stage().props.onResponderMove(event([finger])))
-    // From there it follows the finger in the new circle: a quarter of it to the start.
-    const across = 228 - 2 * space.xl
-    await ReactTestRenderer.act(async () => stage().props.onResponderMove(event([{ x: finger.x - across / 4, y: finger.y }])))
-    await ReactTestRenderer.act(async () => stage().props.onResponderRelease(event([finger])))
-    await press(i18n.t('adjustPhoto.use'))
-    near(used().crop, { x: 0.375, y: 0.25, w: 0.5, h: 0.5 })
-  })
-
   // The platform lays a row out from the start and swaps the padding, so what the screen owes right to left is
   // the photo first and each inset, which is physical, on the side it is.
   test('right to left the photo stands first and each inset keeps its side', async () => {
@@ -444,5 +425,93 @@ describe('the stage in a low window', () => {
     await give(554.67, 330.29)
     const cover = tree.root.findAll(node => node.props.width === 555 && node.props.height === 331)
     expect(cover.length).toBeGreaterThan(0)
+  })
+})
+
+// A fold, or the divider of a split window dragged with the other hand. Each changes one thing the circle is
+// placed by and leaves the others, or all of them.
+describe.each([
+  {
+    name: 'the box is lower and its circle smaller',
+    from: { window: [411, 891], box: [411, 408] },
+    to: { window: [411, 891], box: [411, 228], at: [0, STAGE_TOP], across: 180 },
+  },
+  {
+    name: 'the box is lower and its circle as large',
+    from: { window: [411, 891], box: [300, 400] },
+    to: { window: [411, 891], box: [300, 340], at: [0, STAGE_TOP], across: 252 },
+  },
+  {
+    name: 'the box is narrower and its circle as large',
+    from: { window: [891, 411], box: [555, 331] },
+    to: { window: [760, 411], box: [424, 331], at: [0, STAGE_TOP], across: 307 },
+  },
+  {
+    name: 'the circle is larger in the same box',
+    from: { window: [411, 480], box: [411, 250] },
+    to: { window: [411, 479], box: [411, 250], at: [0, STAGE_TOP], across: 226 },
+  },
+  {
+    name: 'the box is another one elsewhere on the page',
+    from: { window: [411, 891], box: [411, 408] },
+    to: { window: [1000, 700], box: [508, 300], at: [246, 64], across: 252 },
+  },
+] as const)('a gesture held while $name', ({ from, to }) => {
+  const middle = { x: to.at[0] + to.box[0] / 2, y: to.at[1] + to.box[1] / 2 }
+
+  async function hold(touches: { x: number; y: number }[]): Promise<void> {
+    setWindow(from.window[0], from.window[1])
+    await render()
+    await give(from.box[0], from.box[1])
+    await ReactTestRenderer.act(async () => stage().props.onResponderGrant(event(touches)))
+    await ReactTestRenderer.act(async () => {
+      setWindow(to.window[0], to.window[1])
+      tree.update(<AdjustWalletPhotoScreen />)
+    })
+    await give(to.box[0], to.box[1])
+    expect(drawn().across).toBe(to.across)
+    tree.root.find(n => n.type === View && n.props.testID === 'adjust-stage').instance.measure = (
+      done: (...place: number[]) => void,
+    ) => done(0, 0, to.box[0], to.box[1], to.at[0], to.at[1])
+  }
+
+  // Each in a render of its own, as moves come. On Android a move's location is on whatever view the finger is
+  // over, which the stage may no longer be.
+  async function moveTo(touches: { x: number; y: number }[]): Promise<void> {
+    const { nativeEvent } = event(touches)
+    await ReactTestRenderer.act(async () =>
+      stage().props.onResponderMove({ nativeEvent: { ...nativeEvent, locationX: 7, locationY: 11 } }),
+    )
+  }
+
+  async function crop(): Promise<Record<string, number>> {
+    await press(i18n.t('adjustPhoto.use'))
+    const photo = used()
+    mockPopTo.mockClear()
+    return photo.crop
+  }
+
+  test('a drag moves nothing until the finger does, and then follows it in the new circle', async () => {
+    mockParams = { ...mockParams, width: 2000, height: 1000 }
+    const finger = { x: middle.x + 40, y: middle.y + 30 }
+    await hold([finger])
+    await moveTo([finger])
+    near(await crop(), { x: 0.25, y: 0, w: 0.5, h: 1 })
+    // An eighth of the circle to the start, twice.
+    await moveTo([{ x: finger.x - to.across / 8, y: finger.y }])
+    await moveTo([{ x: finger.x - to.across / 4, y: finger.y }])
+    near(await crop(), { x: 0.375, y: 0, w: 0.5, h: 1 })
+  })
+
+  test('a pinch moves nothing until the fingers do, and then zooms around them', async () => {
+    // Off the middle, or a centre read wrong would not show.
+    const around = { x: middle.x + to.across / 4, y: middle.y - to.across / 8 }
+    const apart = (half: number) => [{ x: around.x - half, y: around.y }, { x: around.x + half, y: around.y }]
+    await hold(apart(20))
+    await moveTo(apart(20))
+    near(await crop(), { x: 0, y: 0, w: 1, h: 1 })
+    await moveTo(apart(30))
+    await moveTo(apart(40))
+    near(await crop(), { x: 0.375, y: 0.1875, w: 0.5, h: 0.5 })
   })
 })
