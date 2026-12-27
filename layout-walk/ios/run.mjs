@@ -11,6 +11,8 @@ import { WALK, configs, configsFor, metricsIn, screensFor, shortfall } from '../
 const [job, ...paths] = process.argv.slice(2)
 const [app, bundle, work, out] = paths.map(p => resolve(p))
 const BUNDLE_ID = 'app.usevoltz'
+// Minutes on top of the screens' own. The first launch after an install and a stalled one take two to three each.
+const LAUNCH_SLACK = 4
 const FOUR = ['Portrait', 'PortraitUpsideDown', 'LandscapeLeft', 'LandscapeRight'].map(o => `UIInterfaceOrientation${o}`)
 
 const run = (cmd, args) => execFileSync(cmd, args, { encoding: 'utf8', maxBuffer: 1 << 28 })
@@ -111,7 +113,7 @@ function walk(config, device, testrun) {
   const plan = join(work, `${config.name}.json`)
   writeFileSync(plan, JSON.stringify({
     name: config.name, hinge: config.hinge, orientation: config.orientation, freshInstall, screens,
-    turns: config.app !== 'shipped' || config.orientation === 'portrait', minutes: Math.max(5, screens.length * 0.4),
+    turns: config.app !== 'shipped' || config.orientation === 'portrait', minutes: Math.max(5, screens.length * 0.4) + LAUNCH_SLACK,
   }))
   if (freshInstall) {
     attempt('xcrun', ['simctl', 'uninstall', device.udid, BUNDLE_ID])
@@ -124,7 +126,7 @@ function walk(config, device, testrun) {
     'test-without-building', '-xctestrun', testrun, '-destination', `platform=iOS Simulator,id=${device.udid}`,
     '-resultBundlePath', results, '-parallel-testing-enabled', 'NO', '-collect-test-diagnostics', 'never',
   ], {
-    encoding: 'utf8', maxBuffer: 1 << 28, timeout: (screens.length * 0.4 + 12) * 60_000,
+    encoding: 'utf8', maxBuffer: 1 << 28, timeout: (screens.length * 0.4 + 12 + LAUNCH_SLACK) * 60_000,
     env: { ...process.env, TEST_RUNNER_WALK_PLAN: plan, TEST_RUNNER_WALK_OUT: folder },
   })
   rmSync(results, { recursive: true, force: true })
