@@ -37,6 +37,7 @@ import {
   formatDate,
   conversionLeft,
   rowTitle,
+  withNextPage,
   withSavedNote,
   rowStatusText,
   rowAmountText,
@@ -163,7 +164,7 @@ export function HistoryScreen({ assetId }: { assetId?: string }): React.JSX.Elem
   // No time zone handling is needed, since Intl and the day grouping both work in the device zone.
   const prefs = useMemo(() => deviceDateTimePrefs(), [])
   const [state, setState] = useState<State>({ status: 'loading' })
-  const [selected, select] = useSelectedItem(state.status === 'ready' ? state.items : null)
+  const [selected, select, follow] = useSelectedItem(state.status === 'ready' ? state.items : null)
   const { deposits, standing: depositsStanding, read: readDeposits } = usePendingDeposits()
   // By its outpoint, so the detail follows each read. A read that no longer lists it forgets it, as
   // a wallet switch does by emptying the list, so a later read listing it again never reopens it.
@@ -250,7 +251,7 @@ export function HistoryScreen({ assetId }: { assetId?: string }): React.JSX.Elem
         prev.status === 'ready'
           ? {
               ...prev,
-              items: [...prev.items, ...keep(next)],
+              items: withNextPage(prev.items, keep(next)),
               fetched: prev.fetched + next.length,
               exhausted: next.length < PAGE,
             }
@@ -665,6 +666,7 @@ export function HistoryScreen({ assetId }: { assetId?: string }): React.JSX.Elem
           item={selected}
           names={names}
           onClose={() => select(null)}
+          onFollow={follow}
           onNoteSaved={(id, note) =>
             setState(prev => (prev.status === 'ready' ? { ...prev, items: withSavedNote(prev.items, id, note) } : prev))
           }

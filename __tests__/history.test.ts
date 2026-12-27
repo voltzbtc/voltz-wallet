@@ -15,6 +15,7 @@ import {
   matchContacts,
   parseZap,
   rowAmountText,
+  withNextPage,
   type ContactNames,
 } from '../src/wallet/history'
 import { DEPIX, USDB as USDB_TOKEN } from '../src/wallet/tokens'
@@ -724,5 +725,34 @@ describe('matchContacts', () => {
   test('stops at five lines', () => {
     const many = Array.from({ length: 7 }, (_, index) => ({ name: `Ana ${index}`, address: `a${index}@b.co` }))
     expect(matchContacts(many, 'ana')).toEqual(many.slice(0, 5))
+  })
+})
+
+describe('withNextPage', () => {
+  const row = (id: string, status: HistoryItem['status'] = 'complete'): HistoryItem => ({
+    id,
+    direction: 'received',
+    status,
+    amountSat: 21,
+    feesSat: 0,
+    timestamp: 1_700_000_300,
+    method: 'spark',
+    asset: null,
+  })
+
+  it('puts the page under the rows, in the order it came', () => {
+    expect(withNextPage([row('a'), row('b')], [row('c'), row('d')]).map(one => one.id)).toEqual(['a', 'b', 'c', 'd'])
+  })
+
+  it('drops what the rows already have, wherever it is in the page, and keeps the row listed', () => {
+    const listed = [row('a'), row('b')]
+    const next = withNextPage(listed, [row('b', 'pending'), row('c'), row('a')])
+    expect(next.map(one => one.id)).toEqual(['a', 'b', 'c'])
+    expect(next[1]).toBe(listed[1])
+  })
+
+  it('takes an empty page and an empty list', () => {
+    expect(withNextPage([row('a')], []).map(one => one.id)).toEqual(['a'])
+    expect(withNextPage([], [row('a')]).map(one => one.id)).toEqual(['a'])
   })
 })

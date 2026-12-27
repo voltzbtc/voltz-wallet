@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AccessibilityInfo, Linking } from 'react-native'
 import { useTranslation } from 'react-i18next'
 import Clipboard from '@react-native-clipboard/clipboard'
@@ -28,6 +28,9 @@ type Props = {
   onNoteSaved?: (id: string, note: string | null) => void
   // The read behind a link to another payment of the same wallet. Null opens nothing.
   readLink?: (link: HistoryLink) => Promise<HistoryItem | null>
+  // Given that read when a link is pressed. What it finds becomes `item`, so the payment shown has one
+  // holder, the caller.
+  onFollow?: (read: Promise<HistoryItem | null>) => void
 }
 
 // How long Share receipt waits for the payment's own read before saying it could not check it.
@@ -36,6 +39,18 @@ const RECEIPT_READ_MS = 10_000
 type ReceiptState = { phase: 'idle' } | { phase: 'checking' } | { phase: 'failed' } | { phase: 'ready'; receipt: Receipt }
 
 type Editing = { text: string; saving: boolean; failed: boolean }
+
+// What the detail keeps about one payment, under that payment's id. It is read and written only while
+// that payment is the one shown, so nothing of one is drawn under another, not even in the render that
+// changes them.
+type Held = { id: string | undefined; note: NoteState; editing: Editing | null; receipt: ReceiptState }
+
+const startOf = (id: string | undefined): Held => ({
+  id,
+  note: { phase: 'loading' },
+  editing: null,
+  receipt: { phase: 'idle' },
+})
 
 // The notes of the wallet the session is on, read as that wallet stands now. The era is taken before
 // the read, so a save for a wallet removed meanwhile writes nothing.
@@ -112,79 +127,59 @@ function useDetailActions(t: (key: string) => string, open: boolean) {
     copyTimer.current = setTimeout(() => setCopied(null), 2000)
   }
 
-  function reset() {
+  const reset = useCallback(() => {
     if (copyTimer.current) {
       clearTimeout(copyTimer.current)
     }
     setCopied(null)
-  }
+  }, [])
 
   return { copied, copy, reset, explorerBase, explore }
 }
 
 export function TransactionDetailSheet({
-  item,
+  item: shown,
   onClose,
   names,
   readPayment = sparkGetPayment,
   onNoteSaved,
   readLink = sparkGetLinkedPayment,
+  onFollow,
 }: Props): React.JSX.Element {
   const { t } = useTranslation()
   const prefs = useMemo(() => deviceDateTimePrefs(), [])
-  // The payment a link opened in place of the one the caller gave, until the caller gives another.
-  const [linked, setLinked] = useState<HistoryItem | null>(null)
-  const linkTurn = useRef(0)
-  const givenId = item?.id
-  useEffect(() => {
-    linkTurn.current += 1
-    setLinked(null)
-  }, [givenId])
-  const shown = item ? linked ?? item : null
+  const shownId = shown?.id
   const { copied, copy, reset, explorerBase, explore } = useDetailActions(t, shown != null)
-  const [receipt, setReceipt] = useState<ReceiptState>({ phase: 'idle' })
-  // Counts openings and closings, so a read that answers after the sheet moved on is dropped.
+  const [held, setHeld] = useState(() => startOf(shownId))
+  const { note, editing, receipt } = held.id === shownId ? held : startOf(shownId)
+  const hold = useCallback((id: string, part: Partial<Omit<Held, 'id'>>) => {
+    setHeld(prev => (prev.id === id ? { ...prev, ...part } : prev))
+  }, [])
+  // Counts the payments shown, none included, so a note read or save that answers after the detail moved
+  // on is dropped, even when it moved on and came back to the same payment.
+  const turn = useRef(0)
+  // The same for the receipt, which one payment can ask for more than once.
   const receiptTurn = useRef(0)
 
-  const [note, setNoteState] = useState<NoteState>({ phase: 'loading' })
-  const [editing, setEditing] = useState<Editing | null>(null)
-  // As the receipt's turn: a note read or save that answers after the sheet moved on is dropped.
-  const noteTurn = useRef(0)
-  const shownId = shown?.id
-
-  // Another payment, or none, starts with its detail and no receipt.
+  // Another payment, or none, starts with its detail, its own note, no editor, no receipt and nothing copied.
   useEffect(() => {
+    const mine = ++turn.current
     receiptTurn.current += 1
-    setReceipt({ phase: 'idle' })
-  }, [shownId])
-
-  useEffect(() => {
-    const turn = ++noteTurn.current
-    setEditing(null)
-    setNoteState({ phase: 'loading' })
+    setHeld(startOf(shownId))
+    reset()
     if (shownId === undefined) {
       return
     }
     readShownNote(shownId).then(read => {
-      if (turn === noteTurn.current) {
-        setNoteState(read)
+      if (mine === turn.current) {
+        hold(shownId, { note: read })
       }
     })
-  }, [shownId])
+  }, [shownId, hold, reset])
 
-  function close() {
-    receiptTurn.current += 1
-    noteTurn.current += 1
-    linkTurn.current += 1
-    setLinked(null)
-    setEditing(null)
-    reset()
-    onClose()
-  }
-
-  function editNote() {
+  function editNote(paymentId: string) {
     if (note.phase === 'ready') {
-      setEditing({ text: note.text ?? '', saving: false, failed: false })
+      hold(paymentId, { editing: { text: note.text ?? '', saving: false, failed: false } })
     }
   }
 
@@ -193,22 +188,21 @@ export function TransactionDetailSheet({
     if (!editing || editing.saving || note.phase !== 'ready' || !noteChanged(note.text, editing.text)) {
       return
     }
-    const turn = noteTurn.current
+    const mine = turn.current
     const text = editing.text
-    setEditing({ text, saving: true, failed: false })
+    hold(paymentId, { editing: { text, saving: true, failed: false } })
     setNote(note.walletId, paymentId, text, note.era).then(
       () => {
-        if (turn !== noteTurn.current) {
+        if (mine !== turn.current) {
           return
         }
         const kept = noteText(text) || null
-        setNoteState({ ...note, text: kept })
-        setEditing(null)
+        hold(paymentId, { note: { ...note, text: kept }, editing: null })
         onNoteSaved?.(paymentId, kept)
       },
       () => {
-        if (turn === noteTurn.current) {
-          setEditing({ text, saving: false, failed: true })
+        if (mine === turn.current) {
+          hold(paymentId, { editing: { text, saving: false, failed: true } })
         }
       },
     )
@@ -221,42 +215,28 @@ export function TransactionDetailSheet({
     if (receipt.phase === 'checking') {
       return
     }
-    const turn = ++receiptTurn.current
-    setReceipt({ phase: 'checking' })
+    const mine = ++receiptTurn.current
+    hold(payment.id, { receipt: { phase: 'checking' } })
     answerWithin(readPayment(payment.id).catch(() => null), RECEIPT_READ_MS).then(fresh => {
-      if (turn !== receiptTurn.current) {
+      if (mine !== receiptTurn.current) {
         return
       }
       const made = fresh && fresh.id === payment.id ? receiptFor(fresh, t, prefs) : null
-      setReceipt(made ? { phase: 'ready', receipt: made } : { phase: 'failed' })
+      hold(payment.id, { receipt: made ? { phase: 'ready', receipt: made } : { phase: 'failed' } })
     })
   }
 
-  // A link opens only what its read answers, and only while the sheet still shows what it was tapped on.
-  function openLink(link: HistoryLink) {
-    const turn = ++linkTurn.current
-    readLink(link).then(
-      found => {
-        if (turn === linkTurn.current && found) {
-          reset()
-          setLinked(found)
-        }
-      },
-      () => undefined,
-    )
-  }
-
   return (
-    <Sheet visible={shown != null} onClose={close} closeLabel={t('history.detail.close')} keyboard ownScroll>
+    <Sheet visible={shown != null} onClose={onClose} closeLabel={t('history.detail.close')} keyboard ownScroll>
         {shown && receipt.phase === 'ready' ? <ReceiptShare receipt={receipt.receipt} madeAt={shown.timestamp} /> : null}
         {/* The editor takes the sheet's body, as the receipt does, since iOS refuses a Modal over one. */}
         {shown && receipt.phase !== 'ready' && editing ? (
           <NoteEditor
             editing={editing}
             changed={note.phase === 'ready' && noteChanged(note.text, editing.text)}
-            onChange={text => setEditing({ ...editing, text: capNote(text) })}
+            onChange={text => hold(shown.id, { editing: { ...editing, text: capNote(text) } })}
             onSave={() => saveNote(shown.id)}
-            onCancel={() => setEditing(null)}
+            onCancel={() => hold(shown.id, { editing: null })}
             t={t}
           />
         ) : null}
@@ -275,8 +255,8 @@ export function TransactionDetailSheet({
               receipt={hasReceipt(shown) ? receipt.phase : null}
               onShareReceipt={() => shareReceipt(shown)}
               note={note}
-              onEditNote={editNote}
-              onOpenLink={openLink}
+              onEditNote={() => editNote(shown.id)}
+              onOpenLink={link => onFollow?.(readLink(link))}
             />
           </SheetBody>
         )}

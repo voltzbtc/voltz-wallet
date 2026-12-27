@@ -112,12 +112,13 @@ export function TransactionDetail({
   const txUrl = explorerTxUrl(item.method, item.txId, explorerBase ?? TX_EXPLORER_PRESETS[0].url)
   const comment = item.zap?.comment ?? item.comment
 
+  // Named with the payment, so no render reads the copy made from another one as its own.
   const copyRow = (field: string, label: string, value: string) => (
     <CopyRow
       label={label}
       value={truncateMiddle(value)}
-      copied={copied === field}
-      onPress={() => onCopy(field, value)}
+      copied={copied === `${field}:${item.id}`}
+      onPress={() => onCopy(`${field}:${item.id}`, value)}
       copiedLabel={t('history.detail.copied')}
     />
   )
