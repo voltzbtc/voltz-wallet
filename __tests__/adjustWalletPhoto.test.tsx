@@ -332,27 +332,40 @@ describe('the stage in a low window', () => {
     expect(flat(host().parent!.parent!).paddingBottom).toBe(0)
   })
 
-  test('two actions in a row keep one line at any text size, and at a large one the words go', async () => {
+  // Without the words' own room they go and each label keeps one line, or the largest text sizes would leave
+  // the circle nothing and push Cancel out of the window.
+  test.each([
+    // The largest iPhone text on the phones it leaves short, and on one tall enough.
+    ['column', 375, 667, 3.571, false],
+    ['column', 402, 874, 3.571, false],
+    ['column', 440, 1046, 3.571, true],
+    ['column', 402, 874, 2, true],
+    ['column', 411, 480, 1, true],
+    ['column', 411, 545, 1.3, false],
+    ['column', 411, 546, 1.3, true],
+    // Beside the photo and in the row the window is low, and the words need less of it.
+    ['beside', 640, 360, 1, true],
+    ['beside', 640, 519, 2, false],
+    ['beside', 640, 520, 2, true],
+    ['row', 320, 360, 1, true],
+    ['row', 320, 360, 2, false],
+    ['row', 411, 434, 1.5, false],
+    ['row', 411, 435, 1.5, true],
+  ])('in a %s of %d x %d at text %d the words are drawn: %s', async (stands, width, height, scale, words) => {
     const hints = () => tree.root.findAll(n => (n.type as unknown) === 'Text' && n.props.children === i18n.t('adjustPhoto.hint'))
-    setWindow(320, 360)
+    setWindow(width, height, scale)
     await render()
-    expect(hints()).toHaveLength(1)
-    expect(buttons().map(button => button.props.singleLine)).toEqual([true, true])
+    expect(arrangement()).toBe(stands)
+    expect(hints()).toHaveLength(words ? 1 : 0)
+    expect(buttons().map(button => button.props.singleLine)).toEqual(Array(2).fill(stands === 'row' || !words))
+  })
+
+  test('two actions in a row are as tall as each other whatever each label shrank to', async () => {
     setWindow(320, 360, 2)
     await render()
-    expect(arrangement()).toBe('row')
-    expect(buttons().map(button => button.props.singleLine)).toEqual([true, true])
-    // As tall as each other whatever each label shrank to.
     for (const button of buttons()) {
       const { style } = button.find(n => n.props.accessibilityRole === 'button' && typeof n.type === 'string').props
       expect(StyleSheet.flatten(style)).toMatchObject({ flexGrow: 1 })
-    }
-    expect(hints()).toHaveLength(0)
-    // With the room of a phone, or with the actions beside, they stay at any size.
-    for (const [width, height] of [[360, 640], [891, 411]] as const) {
-      setWindow(width, height, 2)
-      await render()
-      expect(hints()).toHaveLength(1)
     }
   })
 

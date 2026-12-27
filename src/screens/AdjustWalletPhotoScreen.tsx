@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Image, StyleSheet, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native'
+import { Image, StyleSheet, useWindowDimensions, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native'
 import Svg, { Path } from 'react-native-svg'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native'
@@ -13,7 +13,6 @@ import { Screen } from '../components/Screen'
 import { Txt } from '../components/Txt'
 import { space } from '../theme'
 import { useColors } from '../hooks/useTheme'
-import { useSideBySide } from '../hooks/useSideBySide'
 import { boxWidth, sidePadding, useWindowLayout } from '../hooks/useWindowLayout'
 
 // The largest the circle grows on a wide window, so the photo stays one glance on a tablet.
@@ -24,8 +23,12 @@ const MAX_CIRCLE = 360
 const BESIDE = { from: 512, under: 600 }
 const ACTIONS = 240
 // Under this height the spaces around the circle close and the two actions share a row at any text size,
-// their labels shrinking on one line, since stacked they would leave it nothing.
+// their labels shrinking on one line, since stacked they would take most of what it has.
 const SHORT = 480
+// The height of the window the words over the actions need, which grows with the text size. With less of it
+// they go and the labels keep one line, or the largest sizes would leave no circle at all. Measured over the
+// 24 languages, for a circle of about 60 in a low window and 120 in a taller one.
+const WORDS = { low: { base: 180, scaled: 170 }, tall: { base: 260, scaled: 220 } }
 
 type Touchpoint = { pageX: number; pageY: number }
 
@@ -43,12 +46,13 @@ export function AdjustWalletPhotoScreen(): React.JSX.Element {
   const { uri, width, height, returnTo } = useRoute<RouteProp<RootStackParamList, 'AdjustWalletPhoto'>>().params
   const page = useWindowLayout()
   const insets = useSafeAreaInsets()
-  const sideBySide = useSideBySide()
+  const { fontScale } = useWindowDimensions()
   const beside = page.usable >= BESIDE.from && page.height < BESIDE.under
   const short = page.height < SHORT
   const inRow = short && !beside
-  // At a text size that stacks a pair elsewhere, the words are what the circle can do without.
-  const hinted = beside || !short || sideBySide
+  const words = beside || short ? WORDS.low : WORDS.tall
+  const hinted = page.height >= words.base + words.scaled * fontScale
+  const oneLine = inRow || !hinted
   const above = beside || short ? space.md : space.xl
 
   // The box the stage is given, since its photo, its mask and the touches on it are all placed from the
@@ -202,10 +206,10 @@ export function AdjustWalletPhotoScreen(): React.JSX.Element {
         )}
         <View style={[styles.actions, !beside && styles.actionsUnder, inRow && styles.actionsInRow]}>
           <View style={inRow && styles.half}>
-            <GradientButton singleLine={inRow} fills={inRow} label={t('adjustPhoto.use')} onPress={use} />
+            <GradientButton singleLine={oneLine} fills={inRow} label={t('adjustPhoto.use')} onPress={use} />
           </View>
           <View style={inRow && styles.half}>
-            <GradientButton singleLine={inRow} fills={inRow} label={t('editWallet.cancel')} variant="secondary" onPress={cancel} />
+            <GradientButton singleLine={oneLine} fills={inRow} label={t('editWallet.cancel')} variant="secondary" onPress={cancel} />
           </View>
         </View>
       </View>
