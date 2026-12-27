@@ -318,13 +318,23 @@ describe('in a short camera area', () => {
       words!.props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 400, height: line } } })
     })
     const path = tree.root.findAll(node => node.props.fillRule === 'evenodd')[0]!.props.d as string
-    const hole = /Z\s*M([\d.]+) ([\d.]+)h([\d.]+)/.exec(path)!
+    const hole = /Z\s*M([\d.]+) ([\d.]+)h([\d.]+)A[^A]*v([\d.]+)/.exec(path)!
     const corners = tree.root.findAll(node => node.type === Svg)[1]!
     // The four stay apart, and stand from the top given rather than in the middle of what is under it.
-    const [, , arm] = /M([\d.]+) ([\d.]+)V/.exec(corners.findAll(node => node.props.strokeWidth === 3)[0]!.props.d)!
+    const drawing = corners.findAll(node => node.props.strokeWidth === 3)[0]!.props.d as string
+    const [, , arm] = /M([\d.]+) ([\d.]+)V/.exec(drawing)!
+    // Half its stroke inside the box on every side, in a square box, and the box whole.
+    const reach = Math.max(...drawing.match(/[\d.]+/g)!.map(Number))
+    expect(reach).toBe((corners.props.width as number) - 1.5)
+    expect(corners.props.height).toBe(corners.props.width)
+    expect(Number.isInteger(corners.props.width)).toBe(true)
+    expect(hole[4]).toBe(hole[3])
     expect(Number(arm)).toBeLessThan((corners.props.width as number) / 2)
     expect(flat(corners.parent!.parent!.parent!.props.style).justifyContent).toBe('flex-start')
-    const boxOf = (node: ReactTestRenderer.ReactTestInstance) => flat(node.props.style).top as number
+    const boxOf = (node: ReactTestRenderer.ReactTestInstance) => {
+      const { top, marginTop } = flat(node.props.style)
+      return (top as number) + ((marginTop as number | undefined) ?? 0)
+    }
     return {
       // The path starts a point outside the area.
       top: Number(hole[2]) - 1,
@@ -344,11 +354,30 @@ describe('in a short camera area', () => {
     { height: 247, line: 24, top: 12, side: 187, words: 211 },
     { height: 196, line: 24, top: 12, side: 136, words: 160 },
     { height: 196, line: 48, top: 12, side: 112, words: 136 },
+    // An area of a fraction, as most densities give.
+    { height: 220.5, line: 48, top: 12.5, side: 136, words: 160.5 },
     // The square is still one to aim at when nothing fits.
     { height: 120, line: 48, top: 12, side: 88, words: 112 },
   ])('$height high with a line of $line', async ({ height, line, top, side, words }) => {
     const seen = await drawn(height, line)
     expect(seen).toEqual({ top, side, corners: { top, side }, words })
+  })
+
+  test('a line that grows and comes back takes the square with it, both ways', async () => {
+    const tree = await render()
+    const boxes = () => tree.root.findAll(node => node.type === View && typeof node.props.onLayout === 'function')
+    const lay = (at: number, height: number) =>
+      ReactTestRenderer.act(async () => {
+        boxes()[at]!.props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 400, height } } })
+      })
+    const side = () => tree.root.findAll(node => node.type === Svg)[1]!.props.width
+    await lay(0, 196)
+    const seen: number[] = []
+    for (const line of [24, 48, 24]) {
+      await lay(1, line)
+      seen.push(side())
+    }
+    expect(seen).toEqual([136, 112, 136])
   })
 
   test('the square and its line stay inside the camera down to the least square', async () => {
