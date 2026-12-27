@@ -263,6 +263,13 @@ jobs:
             jq -r '(.errors // [])[:20][] | "- build error: \(.message | gsub("\\s+"; " "))"' \
               "$RUNNER_TEMP/build-results.json" >> "$GITHUB_STEP_SUMMARY"
           fi
+          # A case about a store update makes its purchase again until one is relayed, so a pass alone does
+          # not show StoreKit's test environment getting slower.
+          MADE=$(grep -oE 'VOLTZ-STORE-RECORD [a-z_]+ relayed, purchase [0-9]+' "$RUNNER_TEMP/logs/test.log" 2>/dev/null \
+            | sed -E 's/VOLTZ-STORE-RECORD ([a-z_]+) relayed, purchase ([0-9]+)/- `\1`: \2/' || true)
+          if [ -n "$MADE" ]; then
+            printf '\nPurchases made until one was relayed:\n\n%s\n' "$MADE" >> "$GITHUB_STEP_SUMMARY"
+          fi
           # A run that executed no test passes xcodebuild and proves nothing.
           if [ "$EXECUTED" -lt 1 ]; then
             echo "No test was executed." >> "$GITHUB_STEP_SUMMARY"

@@ -135,11 +135,12 @@ final class VoltzStoreCoreTests: XCTestCase {
   // StoreKit's test environment does not report every change. One made right after another can go
   // unreported for longer than a case may wait (docs/store-bridge.md), so the purchase is then cleared
   // and made again. Each has a reference of its own, so what is answered is the purchase its own `make`
-  // left. A core that relays nothing, or relays another reference, fails here.
+  // left. A core that relays nothing, or relays another reference, fails here. The wait ends early
+  // enough for what a case does after it to fit in the minute a case is allowed.
   private func relayed(_ productId: String, make: (_ reference: String) async throws -> Void) async throws -> [String: Any] {
     core.start()
     let seen = UpdateLog()
-    let deadline = Date().addingTimeInterval(35)
+    let deadline = Date().addingTimeInterval(25)
     var made = 0
     repeat {
       session.clearTransactions()
@@ -167,8 +168,9 @@ final class VoltzStoreCoreTests: XCTestCase {
     session.askToBuyEnabled = true
     let result = await buy(productId, reference)
     XCTAssertEqual(result["status"] as? String, "pending")
-    let beforeApproval = try await open { $0.isEmpty }
-    XCTAssertTrue(beforeApproval.isEmpty)
+    // Read once. A list read until it is empty would pass a pending purchase that was listed and left.
+    let beforeApproval = await open()
+    XCTAssertFalse(beforeApproval.contains { $0["reference"] as? String == reference })
     let asked = try XCTUnwrap(session.allTransactions().first { $0.pendingAskToBuyConfirmation })
     try session.approveAskToBuyTransaction(identifier: asked.identifier)
   }
@@ -411,8 +413,9 @@ final class VoltzStoreCoreTests: XCTestCase {
     XCTAssertEqual(result["status"] as? String, "pending")
     let asked = try XCTUnwrap(session.allTransactions().first { $0.pendingAskToBuyConfirmation })
     try session.declineAskToBuyTransaction(identifier: asked.identifier)
+    // An update of the purchase above can still be queued, so only one of the declined product ends it.
     let seen = UpdateLog()
-    _ = await waitForUpdate(timeout: 8, seen: seen) { _ in true }
+    _ = await waitForUpdate(timeout: 8, seen: seen) { $0["productIds"] as? [String] == ["name_standard"] }
     print("VOLTZ-STORE-RECORD declined Ask to Buy relayed \(seen.all.count) update(s): \(seen.all)")
     let stillOpen = await open()
     XCTAssertTrue(stillOpen.isEmpty)
