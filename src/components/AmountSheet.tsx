@@ -19,21 +19,23 @@ import {
   type FiatCurrency,
 } from '../wallet/fiat'
 import { TabIcon } from './TabIcon'
-import { AMOUNT_KEYPAD, AmountKeypad } from './AmountKeypad'
+import { AmountKeypad } from './AmountKeypad'
 import { EntryFigure } from './EntryFigure'
 import { GradientButton } from './GradientButton'
 import { SegmentedControl } from './SegmentedControl'
-import { font, space, textScale, touch } from '../theme'
+import { font, space, textScale } from '../theme'
 import { Field } from './Field'
-import { Sheet, sheetRoom } from './Sheet'
+import { SHEET_HANDLE, Sheet, sheetFrame } from './Sheet'
 import { holdDirection } from '../i18n/direction'
 import { Txt } from './Txt'
 import { Figure } from './Amount'
 import { Row } from './Row'
 import { Touch } from './Touch'
 import { useAnnounced } from '../hooks/useAnnounced'
+import { type AmountLines, UNDER_KEYPAD, availablePads, largeShares, useAmountLayout } from '../hooks/useAmountLayout'
 import { useSideBySide } from '../hooks/useSideBySide'
 import { useColors } from '../hooks/useTheme'
+import { sheetSides, useWindowLayout } from '../hooks/useWindowLayout'
 
 export type Denom = 'sats' | 'btc' | 'fiat'
 
@@ -64,6 +66,10 @@ type Props = {
   availableNote?: string
   // Offers spending all of it, which the caller prepares itself so a token skips the sheet's unit.
   onUseAll?: (comment?: string) => void
+  // The lines that may still come while the sheet is open, such as a balance being read. A short window
+  // stands the sheet by every line it may ever say, so one the caller leaves out moves the keys when it
+  // lands. A line that is already there needs no word here.
+  mayCome?: { limits?: boolean; available?: boolean; useAll?: boolean }
   initial: string
   /** Parses the entry to the base unit, or null when invalid. */
   parse: (raw: string) => number | null
@@ -113,9 +119,8 @@ type Confirm =
 const SATS_PER_BTC = 100_000_000
 // The close mark, drawn beside the subheading title.
 const CLOSE_ICON = 22
-// Sheet's gap stands above the keypad and below it, and this brings the space above Confirm back to
-// space.xl.
-const UNDER_KEYPAD = space.sm
+// iOS reads the first and Android the second.
+const UNSAID = { accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' } as const
 // The scroll's weight when the sheet is short, against the keypad's 1. Yoga takes a shortfall from
 // each child in proportion to flexShrink times basis, and the scroll's basis is all of its content,
 // so at an equal weight it gives up more than the keypad and cuts the note at its end while the key
@@ -123,29 +128,6 @@ const UNDER_KEYPAD = space.sm
 // floor, where Yoga holds the keypad and hands the rest to the scroll. It is never 0, since past the
 // floor only the scroll can give way, and without it Confirm leaves a short screen.
 const SCROLL_SHRINK = 1e-4
-
-// How the sheet shares its height where the text is too large for a label and its figure side by side.
-// The figure and the keypad keep one height, so the share depends on the window and the text size and
-// on nothing typed, refused or loaded, and no key moves. What the estimates miss falls on the scroll.
-function largeShares(window: { height: number; fontScale: number }, bottomInset: number) {
-  const { height, fontScale } = window
-  const figure = font.leading.display * Math.min(fontScale, textScale.aboveKeypadMax)
-  const title = font.size.lg * font.naturalLine * Math.min(fontScale, textScale.sheetTitleMax) + space.lg
-  const confirm = Math.max(touch.action, 2 * touch.actionPad + font.size.base * font.naturalLine * fontScale)
-  const keypad = space.lg + AMOUNT_KEYPAD.floor + UNDER_KEYPAD + space.lg
-  const left = sheetRoom(height, bottomInset) - figure - keypad - confirm
-  // On a window too short for both, the title scrolls, since a scroll of no height hides the unit
-  // toggle for good.
-  const pinsTitle = left - title >= space.xl
-  const spare = left - (pinsTitle ? title : 0) - touch.min
-  return {
-    figure,
-    pinsTitle,
-    // The room over Confirm that an error stands in, the empty line and the gap the sheet keeps at
-    // other sizes, given up before the scroll goes under a touch target.
-    overConfirm: Math.min(Math.max(spare, 0), font.leading.sm * fontScale + space.lg),
-  }
-}
 
 // iOS draws a scroll's indicator only while it moves, so content cut at the box's edge looks whole. This
 // flashes it once each time the content starts to pass the box, and once the sheet is up, since a
@@ -171,15 +153,24 @@ function useOverflowFlash(up: boolean) {
 }
 
 // An error in Confirm's place. It fills the place and scrolls inside it, so however long it runs the
-// place keeps its height.
-function ErrorOverConfirm({ text, up }: { text: string; up: boolean }): React.JSX.Element {
+// place keeps its height. `centred` is for a place that is Confirm's box alone, where the line stands on
+// the label it takes the place of.
+function ErrorOverConfirm({
+  text,
+  up,
+  centred,
+}: {
+  text: string
+  up: boolean
+  centred: boolean
+}): React.JSX.Element {
   const { scroll, measured } = useOverflowFlash(up)
   return (
     <ScrollView
       ref={scroll}
       testID="amount-error"
-      style={styles.overConfirm}
-      contentContainerStyle={styles.errorContent}
+      style={[styles.overConfirm, centred && styles.overConfirmCentred]}
+      contentContainerStyle={[styles.errorContent, centred && styles.errorContentCentred]}
       alwaysBounceVertical={false}
       persistentScrollbar
       onLayout={event => measured({ box: event.nativeEvent.layout.height })}
@@ -209,6 +200,27 @@ function parseBtc(raw: string): number | null {
   return sats > 0 ? sats : null
 }
 
+// The lines the form is worked out from while the sheet is open. One that goes keeps its count until the next
+// opening, so a balance spent meanwhile moves no key, and neither do the lines a closing sheet loses on its
+// way out.
+function useCountedLines(visible: boolean, said: AmountLines): AmountLines {
+  const counted = useRef(said)
+  const open = useRef(false)
+  if (visible) {
+    const before = open.current ? counted.current : said
+    counted.current = {
+      units: said.units || before.units,
+      kinds: said.kinds || before.kinds,
+      limits: said.limits || before.limits,
+      available: said.available || before.available,
+      useAll: said.useAll || before.useAll,
+      note: said.note || before.note,
+    }
+  }
+  open.current = visible
+  return counted.current
+}
+
 // A private keypad, so the OS keyboard never covers the value being typed.
 //
 // It is drawn on Sheet, which brings the safe-area bottom padding and, when the note field shows, the
@@ -217,6 +229,12 @@ function parseBtc(raw: string): number | null {
 // sheet's cap even with the note and the unit toggle. An error stands beside Confirm, outside the
 // scroll. While the OS keyboard is up for the note the keypad steps aside, since the keyboard covers
 // its place and the note would otherwise have no room above it.
+//
+// Where the window cannot hold all of that, useAmountLayout gives it another form, in which the typed
+// figure stands over what scrolls and a refusal takes Confirm's place. The views are the same ones in the
+// same order in every form, the two halves included, whose keys are placed over the room the rest leaves
+// them. A view around either half would mount the note's field again when the window turns, and drop its
+// focus and its keyboard.
 export function AmountSheet(props: Props): React.JSX.Element {
   const colors = useColors()
   const {
@@ -229,6 +247,7 @@ export function AmountSheet(props: Props): React.JSX.Element {
     available,
     availableNote,
     onUseAll,
+    mayCome,
     initial,
     parse,
     dollars,
@@ -255,8 +274,26 @@ export function AmountSheet(props: Props): React.JSX.Element {
   // held at the unscaled 20 would grow the sheet when its line comes, by 2pt at 110%.
   const captionLine = font.leading.sm * useFontScale()
   const large = !useSideBySide()
-  const shares = largeShares(useWindowDimensions(), useSafeAreaInsets().bottom)
-  const { scroll, measured } = useOverflowFlash(large && visible && shown)
+  const bottomInset = useSafeAreaInsets().bottom
+  const shares = largeShares(useWindowDimensions(), bottomInset)
+  const showComment = commentMax !== undefined && commentMax > 0
+  const said = {
+    units: Boolean(satsBtcToggle),
+    kinds: Boolean(chargeReceiveToggle),
+    limits: [min, max, tokenBounds?.min, tokenBounds?.max].some(end => end !== undefined) || Boolean(mayCome?.limits),
+    available:
+      [available, availableNote, tokenBounds?.available].some(figure => figure !== undefined) ||
+      Boolean(mayCome?.available),
+    useAll: onUseAll !== undefined || Boolean(mayCome?.useAll),
+    note: showComment,
+  }
+  const lines = useCountedLines(visible, said)
+  const held = useAmountLayout(large, lines)
+  const halves = held?.halves ?? null
+  const endSide = sheetSides(useWindowLayout())?.padding.end ?? space.xl
+  // The figure stands over the scroll, and a refusal takes Confirm's place.
+  const pins = large || held !== null
+  const { scroll, measured } = useOverflowFlash(pins && visible && shown)
 
   // A ref, so a rate that lands with the sheet open changes neither the unit nor what was typed.
   const opening = useRef({ initialDenom, fiatRate, fiatCurrency, parse })
@@ -291,8 +328,6 @@ export function AmountSheet(props: Props): React.JSX.Element {
       setShown(false)
     }
   }, [visible])
-
-  const showComment = commentMax !== undefined && commentMax > 0
 
   // iOS announces the keyboard before it moves, Android only once it is up.
   useEffect(() => {
@@ -555,22 +590,30 @@ export function AmountSheet(props: Props): React.JSX.Element {
     denomOptions.push({ label: fiatSymbol(fiatCurrency as FiatCurrency), value: 'fiat' })
   }
 
-  // At large text the title and the figure stand over the scroll, so the amount is in view whatever is
-  // scrolled. The keyboard leaves the note no room under them, so they scroll with it until it goes,
-  // except under an error, which is about the figure.
-  const pinned = large && (!typingNote || shownError !== null)
-  const titlePinned = pinned && shares.pinsTitle
-  const overConfirm = typingNote ? 0 : shares.overConfirm
+  // Held, the title and the figure stand over the scroll, so the amount is in view whatever is scrolled.
+  // The keyboard leaves the note no room under them, so they scroll with it until it goes, except under an
+  // error, which is about the figure.
+  const pinned = pins && (!typingNote || shownError !== null)
+  const titlePinned = pinned && (held ? held.titleHeld : shares.pinsTitle)
+  const overConfirm = held || typingNote ? 0 : shares.overConfirm
+
+  const heading = title ?? t('receive.amountTitle')
+  const digits = entryText(entry, satsEntry)
+  // A form whose title is in the scroll is read by its title first, and the figure held over the scroll
+  // comes before it, so the figure's box says both and the title in the scroll keeps quiet.
+  const saysTitle = held !== null && pinned && !titlePinned
+  const figureSaid = money ? `${money.before ?? ''}${digits}${money.after ?? ''}` : `${digits}\u00A0${effUnit}`
 
   const header = (
     <View style={styles.header}>
       <Txt
         role="subheading"
-        lines={large ? 1 : undefined}
-        adjustsFontSizeToFit={large}
+        lines={pins ? 1 : undefined}
+        adjustsFontSizeToFit={pins}
         maxFontSizeMultiplier={large ? textScale.sheetTitleMax : undefined}
+        {...(saysTitle && UNSAID)}
         style={styles.title}>
-        {title ?? t('receive.amountTitle')}
+        {heading}
       </Txt>
       {/* Drawn at the icon's size so the header keeps the title's height, and reaching 44 by slop. */}
       <Touch onPress={onClose} feedback="link" label={t('common.close')} size={CLOSE_ICON} hitSlop={space.md}>
@@ -579,19 +622,21 @@ export function AmountSheet(props: Props): React.JSX.Element {
     </View>
   )
 
-  // At large text the box keeps the line's height when a long entry shrinks, or what is under it would
-  // move with each digit.
+  // Held, the box keeps the line's height when a long entry shrinks, or what is under it would move with
+  // each digit.
   const figure = (
     <EntryFigure
-      figure={entryText(entry, satsEntry)}
+      figure={digits}
       money={money}
       unit={effUnit}
       empty={entry.length === 0}
-      maxFontSizeMultiplier={large ? textScale.aboveKeypadMax : undefined}
+      heldLine={held !== null}
+      maxFontSizeMultiplier={held ? held.figure / font.leading.display : large ? textScale.aboveKeypadMax : undefined}
       style={[
         styles.display,
-        large && styles.displayLarge,
-        large && { height: shares.figure },
+        pins && styles.displayHeld,
+        pins && { height: held ? held.figure : shares.figure },
+        held && { marginTop: held.gaps.figure },
         pinned && !titlePinned && styles.displayFirst,
       ]}
     />
@@ -601,8 +646,30 @@ export function AmountSheet(props: Props): React.JSX.Element {
     <GradientButton
       label={t('receive.confirmAmount')}
       onPress={confirm}
-      disabled={overAvailable || (large && shownError !== null)}
-      singleLine={large}
+      disabled={overAvailable || (pins && shownError !== null)}
+      singleLine={pins}
+    />
+  )
+
+  const availableShown =
+    tokenBounds && tokenAvailable !== undefined
+      ? tokenAvailableText(tokenAvailable, tokenBounds.decimals)
+      : available !== undefined
+      ? availableText(available)
+      : availableNote
+  const pads = availablePads(lines)
+  const padded = held && { paddingTop: pads.over, paddingBottom: pads.under }
+
+  // The half with the keys stands at the end of the panel, over the room the other half leaves it.
+  const beside = halves && { marginEnd: halves.keys + space.xl }
+  const endHalf = halves && [styles.endHalf, { end: endSide, width: halves.keys }]
+  const keypad = (
+    <AmountKeypad
+      onKey={pressKey}
+      decimals={effDecimal}
+      atFloor={large && held === null}
+      rowHeight={held?.keyHeight}
+      marginBottom={held ? undefined : UNDER_KEYPAD}
     />
   )
 
@@ -613,9 +680,18 @@ export function AmountSheet(props: Props): React.JSX.Element {
       closeLabel={t('common.close')}
       keyboard={showComment}
       ownScroll
+      riseTo={held?.riseTo}
+      snug={held && held.form !== 'close' ? held.gaps.under : undefined}
+      style={halves && !typingNote && { height: halves.height + sheetFrame(bottomInset, held?.gaps.under) }}
       onShow={() => setShown(true)}>
       {pinned && (
-        <View testID="amount-pinned" style={styles.pinned}>
+        <View
+          testID="amount-pinned"
+          accessible={saysTitle ? true : undefined}
+          accessibilityLabel={saysTitle ? `${heading}, ${figureSaid}` : undefined}
+          // Each half's parts stay native views, or Android reads them by height, across the two.
+          collapsable={halves ? false : undefined}
+          style={[styles.pinned, halves && styles.pinnedHalf, beside]}>
           {titlePinned && header}
           {figure}
         </View>
@@ -625,9 +701,11 @@ export function AmountSheet(props: Props): React.JSX.Element {
           The scroll names no flex basis, and Yoga works that one out again on every pass. */}
       <ScrollView
         ref={scroll}
-        style={styles.scroll}
+        style={[styles.scroll, held && !halves && { marginBottom: held.gaps.keys - space.lg }, beside]}
+        contentContainerStyle={halves ? styles.spread : undefined}
+        alwaysBounceVertical={held ? false : undefined}
         keyboardShouldPersistTaps="handled"
-        persistentScrollbar={large}
+        persistentScrollbar={pins}
         onContentSizeChange={(_width, content) => {
           measured({ content })
           keepNoteInView()
@@ -639,7 +717,7 @@ export function AmountSheet(props: Props): React.JSX.Element {
         {!titlePinned && header}
 
         {chargeReceiveToggle && (
-          <View style={styles.modeToggle}>
+          <View style={[styles.modeToggle, held && { marginTop: held.gaps.units }]}>
             <SegmentedControl<AmountKind>
               options={[
                 { label: t('receive.modeCharge'), value: 'charge' },
@@ -655,44 +733,51 @@ export function AmountSheet(props: Props): React.JSX.Element {
 
         {/* An absent line holds its own height and margin, so what is below stays put when it comes. */}
         {conversion ? (
-          <Figure role="label" tone="muted" style={styles.conversion}>
+          <Figure role="label" tone="muted" style={[styles.conversion, held && !saysTitle && styles.conversionHeld]}>
             {conversion}
           </Figure>
         ) : (
-          <View style={{ height: captionLine + space.sm }} />
+          <View style={{ height: captionLine + (held && !saysTitle ? space.xs : space.sm) }} />
         )}
 
+        {/* What the end half leaves over stands around the figure, half over it and half under its line. */}
+        {halves && <View style={styles.spare} />}
+
         {satsBtcToggle && (
-          <View style={[styles.toggle, large && styles.toggleLarge]}>
+          <View style={[styles.toggle, large && styles.toggleLarge, held && { marginTop: held.gaps.units }]}>
             <SegmentedControl<Denom> options={denomOptions} value={denom} onChange={switchDenom} />
           </View>
         )}
 
         {boundsHint !== null ? (
-          <Txt role="caption" tone="muted" style={styles.hint}>
+          <Txt role="caption" tone="muted" style={[styles.hint, held && styles.hintHeld]}>
             {boundsHint}
           </Txt>
-        ) : (
-          <View style={{ height: captionLine + space.md }} />
+        ) : held && !lines.limits ? null : (
+          <View style={{ height: captionLine + (held ? space.sm : space.md) }} />
         )}
 
-        {(available !== undefined || tokenAvailable !== undefined || availableNote !== undefined) && (
-          <Row gap="md" style={styles.available}>
-            <Txt role="caption" tone="muted" style={styles.availableText}>
-              {t('send.available', {
-                amount:
-                  tokenBounds && tokenAvailable !== undefined
-                    ? tokenAvailableText(tokenAvailable, tokenBounds.decimals)
-                    : available !== undefined
-                    ? availableText(available)
-                    : availableNote,
-              })}
-            </Txt>
-            {onUseAll && (
+        {(held ? lines.available : availableShown !== undefined) && (
+          <Row
+            gap="md"
+            style={[
+              styles.available,
+              held && [
+                styles.availableHeld,
+                { marginTop: pads.margin, minHeight: pads.over + captionLine + pads.under },
+              ],
+            ]}>
+            {availableShown !== undefined && (
+              <Txt role="caption" tone="muted" style={[styles.availableText, padded]}>
+                {t('send.available', { amount: availableShown })}
+              </Txt>
+            )}
+            {availableShown !== undefined && onUseAll && (
               <Touch
                 onPress={() => onUseAll(showComment ? comment.trim() || undefined : undefined)}
                 feedback="link"
-                hitSlop={space.sm}>
+                hitSlop={held ? undefined : space.sm}
+                style={held && [styles.useAllHeld, padded]}>
                 <Txt role="label" tone="accent">
                   {t('send.useAll')}
                 </Txt>
@@ -708,24 +793,37 @@ export function AmountSheet(props: Props): React.JSX.Element {
             maxLength={commentMax}
             placeholder={t('send.commentPlaceholder')}
             returnKeyType="done"
-            style={styles.comment}
+            style={[styles.comment, held && lines.available && lines.useAll && styles.commentUnderLink]}
           />
         )}
       </ScrollView>
 
-      {!typingNote && (
-        <AmountKeypad onKey={pressKey} decimals={effDecimal} atFloor={large} marginBottom={UNDER_KEYPAD} />
-      )}
+      {!typingNote &&
+        (held ? (
+          <View
+            testID="amount-keys"
+            collapsable={halves ? false : undefined}
+            style={endHalf ? [endHalf, styles.endKeys] : { marginBottom: held.gaps.confirm - space.lg }}>
+            {keypad}
+          </View>
+        ) : (
+          keypad
+        ))}
 
       {/* Beside Confirm, which raises it, and outside the scroll, which a short screen shows only in
-          part. The note ends the scroll, so an error there is the first thing cut off. At large text
-          it takes Confirm's place until the amount changes, as Confirm would only raise it again. */}
-      {large ? (
-        <View testID="confirm-place">
-          <View style={{ height: overConfirm }} />
+          part. The note ends the scroll, so an error there is the first thing cut off. Where the figure
+          is held it takes Confirm's place until the amount changes, as Confirm would only raise it again. */}
+      {pins ? (
+        <View
+          testID="confirm-place"
+          collapsable={halves ? false : undefined}
+          style={endHalf && held && [endHalf, { bottom: held.gaps.under + (typingNote ? 0 : bottomInset) }]}>
+          {!held && <View style={{ height: overConfirm }} />}
           {confirmButton}
           {/* Keyed by the text, so a refusal that replaces another starts at its top and shows its bar. */}
-          {shownError && <ErrorOverConfirm key={shownError} text={shownError} up={visible && shown} />}
+          {shownError && (
+            <ErrorOverConfirm key={shownError} text={shownError} up={visible && shown} centred={held !== null} />
+          )}
         </View>
       ) : (
         <>
@@ -753,6 +851,24 @@ const styles = StyleSheet.create({
   pinned: {
     marginBottom: -space.lg,
   },
+  // Takes half of what is left over, the scroll under it the other half, with the title at its top and the
+  // figure at its foot.
+  pinnedHalf: {
+    flexGrow: 1,
+    justifyContent: 'space-between',
+  },
+  spread: {
+    flexGrow: 1,
+  },
+  spare: {
+    flexGrow: 1,
+  },
+  endHalf: {
+    position: 'absolute',
+  },
+  endKeys: {
+    top: SHEET_HANDLE.snug,
+  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -769,7 +885,7 @@ const styles = StyleSheet.create({
   display: {
     marginTop: space.lg,
   },
-  displayLarge: {
+  displayHeld: {
     alignItems: 'center',
   },
   displayFirst: {
@@ -779,6 +895,9 @@ const styles = StyleSheet.create({
   conversion: {
     marginTop: space.sm,
     textAlign: 'center',
+  },
+  conversionHeld: {
+    marginTop: space.xs,
   },
   toggle: {
     marginTop: space.lg,
@@ -790,13 +909,25 @@ const styles = StyleSheet.create({
     marginTop: space.md,
     textAlign: 'center',
   },
+  hintHeld: {
+    marginTop: space.sm,
+  },
   available: {
     flexWrap: 'wrap',
     justifyContent: 'center',
     marginTop: space.sm,
   },
+  // Its padding is the room of the link's target, so the two texts line up from their top, and a link that
+  // wraps under the figure adds no gap to it.
+  availableHeld: {
+    alignItems: 'flex-start',
+    rowGap: 0,
+  },
   availableText: {
     flexShrink: 1,
+  },
+  useAllHeld: {
+    justifyContent: 'flex-start',
   },
   error: {
     textAlign: 'center',
@@ -805,6 +936,11 @@ const styles = StyleSheet.create({
   errorContent: {
     paddingEnd: space.md,
   },
+  errorContentCentred: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    paddingStart: space.md,
+  },
   overConfirm: {
     position: 'absolute',
     top: 0,
@@ -812,7 +948,15 @@ const styles = StyleSheet.create({
     start: 0,
     end: 0,
   },
+  // Into the gaps around Confirm, so three lines show whole.
+  overConfirmCentred: {
+    top: -space.xs,
+    bottom: -space.xs,
+  },
   comment: {
     marginTop: space.sm,
+  },
+  commentUnderLink: {
+    marginTop: 0,
   },
 })

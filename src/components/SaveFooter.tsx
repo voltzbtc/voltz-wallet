@@ -13,8 +13,8 @@ import { makeStyles } from '../hooks/useTheme'
 //
 // Where the phone is short, the footer comes up over the last of the body, Remove included. A tap that
 // was on its way to Remove then lands on Save, so Save ignores touches for its first half second
-// (useSwapGuard). The guard runs on every phone: it costs nothing where the footer lands in empty room, and whether it does
-// depends on the body's height, which differs by screen, language and text size.
+// (useSwapGuard). The guard runs on every phone: it costs nothing where the footer lands in empty room, and
+// whether it does depends on the body's height, which differs by screen, language and text size.
 //
 // The footer is always an element, never undefined, since Screen lays a footer out in a different tree
 // and switching trees would remount the body and drop the focused field and its keyboard.

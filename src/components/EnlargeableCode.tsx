@@ -40,6 +40,8 @@ export function EnlargeableCode({ value, label, news = null }: Props): React.JSX
   const [open, setOpen] = useState(false)
   // The PIN asked again closes it at once too, with no flight back that would play over the lock.
   const underLock = useCloseOnLock(open, () => setOpen(false))
+  const latest = useRef({ news, underLock })
+  latest.current = { news, underLock }
   const zoom = useRef(new Animated.Value(0)).current
   // Under reduced motion the enlarged code fades in and out where it is drawn, without the flight.
   const reduced = useReduceMotion()
@@ -57,8 +59,13 @@ export function EnlargeableCode({ value, label, news = null }: Props): React.JSX
     }
   }, [news])
 
+  // The place is told a moment after the tap. A lock or a piece of news in between has the screen, and closed
+  // nothing, since nothing was open yet.
   function enlarge(): void {
     code.current?.measureInWindow((x, y, width) => {
+      if (latest.current.underLock || latest.current.news !== news) {
+        return
+      }
       setSource({ cx: x + width / 2, cy: y + width / 2, size: width })
       setOpen(true)
     })

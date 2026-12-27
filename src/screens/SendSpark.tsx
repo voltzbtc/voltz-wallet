@@ -1871,6 +1871,17 @@ export function SendSpark(): React.JSX.Element {
       })
     : undefined
 
+  // What the keypad may still say once a read lands, from the destination and the wallet's mode alone. The
+  // balance is read again on every opening, and a route's bounds in dollars wait for the dollar's rate.
+  const sheetMayCome = {
+    limits:
+      kind === 'crossChainAddress' &&
+      !sheetUsdb.current &&
+      (selectedRoute?.minUsdCents !== undefined || selectedRoute?.maxUsdCents !== undefined),
+    available: !(dollarMode && tokenAmountEntry),
+    useAll: dollarMode ? isLightningKind(kind) : !payingFromDollars && kind !== 'crossChainAddress',
+  }
+
   function spendDollarBalance(comment?: string) {
     if (spendingAll.current) {
       return
@@ -2620,6 +2631,7 @@ export function SendSpark(): React.JSX.Element {
         maxDecimals={sheetUsdb.current ? DOLLAR_PLACES : undefined}
         availableNote={dollarAvailable}
         onUseAll={canUseAll ? spendEverything : canUseAllDollars ? spendDollarBalance : undefined}
+        mayCome={sheetMayCome}
         commentMax={lnurlPay?.commentAllowed}
         title={sheetTitle}
         satsBtcToggle={!tokenAmountEntry && !sheetUsdb.current}

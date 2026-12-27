@@ -4,8 +4,9 @@ import { Txt } from './Txt'
 import { useWindowLayout } from '../hooks/useWindowLayout'
 import { space, touch } from '../theme'
 
-// A pushed screen's title, and charge mode's over a header of its own, drawn by the app's own text so it follows the system text size: the native
-// title kept the box it was laid out in, and at Android's 1.3 its glyphs grew inside it and were cut.
+// A pushed screen's title, and charge mode's over a header of its own, drawn by the app's own text so it
+// follows the system text size: the native title kept the box it was laid out in, and at Android's 1.3 its
+// glyphs grew inside it and were cut.
 // One line that shrinks to the room between the back control and an action on the other side,
 // rather than wrapping under the header or cutting a word. The bar holds its controls inside the side
 // insets, so the room is what the insets leave.

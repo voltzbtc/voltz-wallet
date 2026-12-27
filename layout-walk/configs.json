@@ -1,48 +1,367 @@
 {
   "note": "One entry per configuration. `job` groups the ones that share a runner. `device` names a list under `devices`, and the first the runner offers is used and named in the manifest. `app` is how the prebuilt iOS app is patched before it is signed again: shipped (as built), rotates (every orientation declared for iPhone) or ipad (device family 1,2 and the four iPad orientations). `hinge` is in degrees, 0 closed and 180 open, and `hingeNeeds` is the first iOS whose test daemon moves it (Xcode 27.3 release notes, 187479559). `core` is the list an entry takes unless its own `screens` says `all` or names a few. `rotate` turns an Android screen by that many quarters after it takes its size, which puts a phone's bar at the side. `only` limits a whole run, and an empty list means everything.",
   "hingeNeeds": "27.3",
-  "core": ["home", "drawer", "receive-lightning", "receive-amount-sheet", "send", "send-amount", "send-review", "history", "history-detail", "contacts", "contact-edit", "address", "pin", "pin-wrong", "pin-change", "charge-intro", "charge-amount", "charge-code", "charge-paid-no-answer", "charge-receipt"],
-  "only": {"configs": ["android-small-portrait", "android-terminal", "android-phone", "android-phone-landscape", "android-phone-font-1.3", "android-phone-font-2.0", "iphone-large-portrait", "iphone-small-portrait", "iphone-duo-closed-portrait"], "screens": ["charge-pt-empty", "charge-pt-empty-b", "charge-pt-amount", "charge-pt-amount-b", "charge-pt-amount-light", "charge-pt-sats", "charge-pt-creating", "charge-pt-failed", "charge-pt-code", "charge-pt-code-large", "charge-pt-paid", "charge-pt-paid-no-answer", "charge-pt-receipt", "charge-pt-intro", "send-pt-amount", "send-pt-amount-note"]},
+  "core": [
+    "home",
+    "drawer",
+    "receive-lightning",
+    "receive-amount-sheet",
+    "send",
+    "send-amount",
+    "send-review",
+    "history",
+    "history-detail",
+    "contacts",
+    "contact-edit",
+    "address",
+    "pin",
+    "pin-wrong",
+    "pin-change",
+    "charge-intro",
+    "charge-amount",
+    "charge-code",
+    "charge-paid-no-answer",
+    "charge-receipt"
+  ],
+  "only": {
+    "configs": [
+      "android-small-portrait",
+      "android-terminal",
+      "android-phone",
+      "android-phone-landscape",
+      "android-phone-landscape-side-bar",
+      "android-phone-font-1.3",
+      "android-phone-font-2.0",
+      "android-phone-landscape-font-2.0",
+      "iphone-large-portrait",
+      "iphone-small-portrait",
+      "iphone-duo-closed-portrait",
+      "iphone-duo-closed-landscape"
+    ],
+    "screens": [
+      "send-pt-amount-note",
+      "send-pt-typed",
+      "send-pt-note-typed",
+      "send-pt-note-refused",
+      "receive-pt-typed"
+    ]
+  },
   "devices": {
-    "duo": ["iPhone Duo"],
-    "ipad-mini": ["iPad mini (A20 Pro)", "iPad mini (A17 Pro)", "iPad mini (6th generation)"],
-    "ipad-11": ["iPad Pro 11-inch (M5)", "iPad Pro 11-inch (M4)", "iPad Air 11-inch (M3)"],
-    "ipad-13": ["iPad Pro 13-inch (M5)", "iPad Pro 13-inch (M4)", "iPad Air 13-inch (M3)"],
-    "iphone-small": ["iPhone SE (3rd generation)", "iPhone SE (2nd generation)", "iPhone 13 mini", "iPhone 12 mini", "iPhone 17e", "iPhone 16e", "iPhone 17"],
-    "iphone-large": ["iPhone 18 Pro Max", "iPhone 17 Pro Max", "iPhone 16 Pro Max"]
+    "duo": [
+      "iPhone Duo"
+    ],
+    "ipad-mini": [
+      "iPad mini (A20 Pro)",
+      "iPad mini (A17 Pro)",
+      "iPad mini (6th generation)"
+    ],
+    "ipad-11": [
+      "iPad Pro 11-inch (M5)",
+      "iPad Pro 11-inch (M4)",
+      "iPad Air 11-inch (M3)"
+    ],
+    "ipad-13": [
+      "iPad Pro 13-inch (M5)",
+      "iPad Pro 13-inch (M4)",
+      "iPad Air 13-inch (M3)"
+    ],
+    "iphone-small": [
+      "iPhone SE (3rd generation)",
+      "iPhone SE (2nd generation)",
+      "iPhone 13 mini",
+      "iPhone 12 mini",
+      "iPhone 17e",
+      "iPhone 16e",
+      "iPhone 17"
+    ],
+    "iphone-large": [
+      "iPhone 18 Pro Max",
+      "iPhone 17 Pro Max",
+      "iPhone 16 Pro Max"
+    ]
   },
   "ios": [
-    {"name": "iphone-duo-closed-portrait", "job": "duo", "device": "duo", "app": "shipped", "hinge": 0, "orientation": "portrait", "screens": "all"},
-    {"name": "iphone-duo-closed-landscape-as-shipped", "job": "duo", "device": "duo", "app": "shipped", "hinge": 0, "orientation": "landscape", "screens": ["home"]},
-    {"name": "iphone-duo-closed-landscape", "job": "duo", "device": "duo", "app": "rotates", "hinge": 0, "orientation": "landscape"},
-    {"name": "iphone-duo-half-portrait", "job": "duo", "device": "duo", "app": "shipped", "hinge": 100, "orientation": "portrait"},
-    {"name": "iphone-duo-half-landscape-as-shipped", "job": "duo", "device": "duo", "app": "shipped", "hinge": 100, "orientation": "landscape", "screens": ["home"]},
-    {"name": "iphone-duo-half-landscape", "job": "duo", "device": "duo", "app": "rotates", "hinge": 100, "orientation": "landscape"},
-    {"name": "iphone-duo-open-portrait", "job": "duo", "device": "duo", "app": "shipped", "hinge": 180, "orientation": "portrait"},
-    {"name": "iphone-duo-open-landscape-as-shipped", "job": "duo", "device": "duo", "app": "shipped", "hinge": 180, "orientation": "landscape", "screens": ["home"]},
-    {"name": "iphone-duo-open-landscape", "job": "duo", "device": "duo", "app": "rotates", "hinge": 180, "orientation": "landscape"},
-    {"name": "ipad-mini-portrait", "job": "sizes", "device": "ipad-mini", "app": "ipad", "orientation": "portrait"},
-    {"name": "ipad-mini-landscape", "job": "sizes", "device": "ipad-mini", "app": "ipad", "orientation": "landscape"},
-    {"name": "ipad-11-portrait", "job": "sizes", "device": "ipad-11", "app": "ipad", "orientation": "portrait", "screens": "all"},
-    {"name": "ipad-11-landscape", "job": "sizes", "device": "ipad-11", "app": "ipad", "orientation": "landscape"},
-    {"name": "ipad-13-portrait", "job": "sizes", "device": "ipad-13", "app": "ipad", "orientation": "portrait"},
-    {"name": "ipad-13-landscape", "job": "sizes", "device": "ipad-13", "app": "ipad", "orientation": "landscape"},
-    {"name": "iphone-small-portrait", "job": "sizes", "device": "iphone-small", "app": "shipped", "orientation": "portrait", "screens": "all"},
-    {"name": "iphone-large-portrait", "job": "sizes", "device": "iphone-large", "app": "shipped", "orientation": "portrait", "screens": "all"}
+    {
+      "name": "iphone-duo-closed-portrait",
+      "job": "duo",
+      "device": "duo",
+      "app": "shipped",
+      "hinge": 0,
+      "orientation": "portrait",
+      "screens": "all"
+    },
+    {
+      "name": "iphone-duo-closed-landscape-as-shipped",
+      "job": "duo",
+      "device": "duo",
+      "app": "shipped",
+      "hinge": 0,
+      "orientation": "landscape",
+      "screens": [
+        "home"
+      ]
+    },
+    {
+      "name": "iphone-duo-closed-landscape",
+      "job": "duo",
+      "device": "duo",
+      "app": "rotates",
+      "hinge": 0,
+      "orientation": "landscape"
+    },
+    {
+      "name": "iphone-duo-half-portrait",
+      "job": "duo",
+      "device": "duo",
+      "app": "shipped",
+      "hinge": 100,
+      "orientation": "portrait"
+    },
+    {
+      "name": "iphone-duo-half-landscape-as-shipped",
+      "job": "duo",
+      "device": "duo",
+      "app": "shipped",
+      "hinge": 100,
+      "orientation": "landscape",
+      "screens": [
+        "home"
+      ]
+    },
+    {
+      "name": "iphone-duo-half-landscape",
+      "job": "duo",
+      "device": "duo",
+      "app": "rotates",
+      "hinge": 100,
+      "orientation": "landscape"
+    },
+    {
+      "name": "iphone-duo-open-portrait",
+      "job": "duo",
+      "device": "duo",
+      "app": "shipped",
+      "hinge": 180,
+      "orientation": "portrait"
+    },
+    {
+      "name": "iphone-duo-open-landscape-as-shipped",
+      "job": "duo",
+      "device": "duo",
+      "app": "shipped",
+      "hinge": 180,
+      "orientation": "landscape",
+      "screens": [
+        "home"
+      ]
+    },
+    {
+      "name": "iphone-duo-open-landscape",
+      "job": "duo",
+      "device": "duo",
+      "app": "rotates",
+      "hinge": 180,
+      "orientation": "landscape"
+    },
+    {
+      "name": "ipad-mini-portrait",
+      "job": "sizes",
+      "device": "ipad-mini",
+      "app": "ipad",
+      "orientation": "portrait"
+    },
+    {
+      "name": "ipad-mini-landscape",
+      "job": "sizes",
+      "device": "ipad-mini",
+      "app": "ipad",
+      "orientation": "landscape"
+    },
+    {
+      "name": "ipad-11-portrait",
+      "job": "sizes",
+      "device": "ipad-11",
+      "app": "ipad",
+      "orientation": "portrait",
+      "screens": "all"
+    },
+    {
+      "name": "ipad-11-landscape",
+      "job": "sizes",
+      "device": "ipad-11",
+      "app": "ipad",
+      "orientation": "landscape"
+    },
+    {
+      "name": "ipad-13-portrait",
+      "job": "sizes",
+      "device": "ipad-13",
+      "app": "ipad",
+      "orientation": "portrait"
+    },
+    {
+      "name": "ipad-13-landscape",
+      "job": "sizes",
+      "device": "ipad-13",
+      "app": "ipad",
+      "orientation": "landscape"
+    },
+    {
+      "name": "iphone-small-portrait",
+      "job": "sizes",
+      "device": "iphone-small",
+      "app": "shipped",
+      "orientation": "portrait",
+      "screens": "all"
+    },
+    {
+      "name": "iphone-large-portrait",
+      "job": "sizes",
+      "device": "iphone-large",
+      "app": "shipped",
+      "orientation": "portrait",
+      "screens": "all"
+    }
   ],
   "android": [
-    {"name": "android-small-portrait", "job": "phones", "dp": [360, 640], "density": 320, "screens": "all"},
-    {"name": "android-terminal", "job": "phones", "dp": [360, 720], "density": 320, "screens": "all"},
-    {"name": "android-phone", "job": "phones", "dp": [411, 914], "density": 320, "screens": "all"},
-    {"name": "android-phone-landscape", "job": "phones", "dp": [891, 411], "density": 320, "screens": "all"},
-    {"name": "android-phone-landscape-side-bar", "job": "phones", "dp": [411, 891], "density": 320, "rotate": 1},
-    {"name": "android-small-landscape", "job": "phones", "dp": [640, 360], "density": 320},
-    {"name": "android-least", "job": "phones", "dp": [320, 360], "density": 320, "screens": "all"},
-    {"name": "android-foldable-open", "job": "phones", "dp": [673, 841], "density": 320},
-    {"name": "android-tablet-portrait", "job": "tablets", "dp": [800, 1280], "density": 240},
-    {"name": "android-tablet-landscape", "job": "tablets", "dp": [1280, 800], "density": 240, "screens": "all"},
-    {"name": "android-tablet-large-landscape", "job": "tablets", "dp": [1366, 1024], "density": 240},
-    {"name": "android-phone-font-1.3", "job": "text", "dp": [411, 891], "density": 320, "fontScale": 1.3, "screens": "all"},
-    {"name": "android-phone-font-2.0", "job": "text", "dp": [411, 891], "density": 320, "fontScale": 2.0, "screens": "all"}
+    {
+      "name": "android-small-portrait",
+      "job": "phones",
+      "dp": [
+        360,
+        640
+      ],
+      "density": 320,
+      "screens": "all"
+    },
+    {
+      "name": "android-terminal",
+      "job": "phones",
+      "dp": [
+        360,
+        720
+      ],
+      "density": 320,
+      "screens": "all"
+    },
+    {
+      "name": "android-phone",
+      "job": "phones",
+      "dp": [
+        411,
+        914
+      ],
+      "density": 320,
+      "screens": "all"
+    },
+    {
+      "name": "android-phone-landscape",
+      "job": "phones",
+      "dp": [
+        891,
+        411
+      ],
+      "density": 320,
+      "screens": "all"
+    },
+    {
+      "name": "android-phone-landscape-side-bar",
+      "job": "phones",
+      "dp": [
+        411,
+        891
+      ],
+      "density": 320,
+      "rotate": 1
+    },
+    {
+      "name": "android-phone-landscape-font-2.0",
+      "job": "text",
+      "dp": [
+        891,
+        411
+      ],
+      "density": 320,
+      "fontScale": 2.0,
+      "screens": "all"
+    },
+    {
+      "name": "android-small-landscape",
+      "job": "phones",
+      "dp": [
+        640,
+        360
+      ],
+      "density": 320
+    },
+    {
+      "name": "android-least",
+      "job": "phones",
+      "dp": [
+        320,
+        360
+      ],
+      "density": 320,
+      "screens": "all"
+    },
+    {
+      "name": "android-foldable-open",
+      "job": "phones",
+      "dp": [
+        673,
+        841
+      ],
+      "density": 320
+    },
+    {
+      "name": "android-tablet-portrait",
+      "job": "tablets",
+      "dp": [
+        800,
+        1280
+      ],
+      "density": 240
+    },
+    {
+      "name": "android-tablet-landscape",
+      "job": "tablets",
+      "dp": [
+        1280,
+        800
+      ],
+      "density": 240,
+      "screens": "all"
+    },
+    {
+      "name": "android-tablet-large-landscape",
+      "job": "tablets",
+      "dp": [
+        1366,
+        1024
+      ],
+      "density": 240
+    },
+    {
+      "name": "android-phone-font-1.3",
+      "job": "text",
+      "dp": [
+        411,
+        891
+      ],
+      "density": 320,
+      "fontScale": 1.3,
+      "screens": "all"
+    },
+    {
+      "name": "android-phone-font-2.0",
+      "job": "text",
+      "dp": [
+        411,
+        891
+      ],
+      "density": 320,
+      "fontScale": 2.0,
+      "screens": "all"
+    }
   ]
 }

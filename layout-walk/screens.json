@@ -1,75 +1,1378 @@
 {
   "note": "One entry per photo. `boot` is what the app starts as, `open` the route opened after it, `steps` what the driver does then, `expect` the words that prove the right screen is up. {key} is a string of src/i18n/locales/en-US.json, {text} is literal. `platforms` limits an entry to one system.",
   "screens": [
-    {"name": "welcome", "boot": "welcome", "expect": [{"key": "welcome.import"}]},
-    {"name": "restore-empty", "boot": "welcome", "steps": [{"tap": {"key": "welcome.import"}}], "expect": [{"key": "import.subtitle"}]},
-    {"name": "pin", "boot": "pin", "expect": [{"key": "pin.enter"}]},
-    {"name": "pin-wrong", "boot": "pin", "steps": [{"tap": {"text": "1"}}, {"tap": {"text": "1"}}, {"tap": {"text": "1"}}, {"tap": {"text": "1"}}, {"tap": {"text": "1"}}, {"tap": {"text": "1"}}], "expect": [{"key": "pin.wrong"}]},
-    {"name": "pin-change", "boot": "app", "open": {"route": "ChangePin"}, "expect": [{"key": "settings.changePin"}, {"key": "pin.enter"}]},
-    {"name": "home", "boot": "app", "expect": [{"key": "home.bitcoinBalance"}]},
-    {"name": "home-scrolled", "boot": "app", "steps": [{"await": {"text": "USDB"}}, {"scroll": "down", "times": 3}], "expect": [{"key": "home.addAsset"}]},
-    {"name": "drawer", "boot": "app", "open": {"drawer": true}, "expect": [{"key": "settings.appearance"}]},
-    {"name": "receive-lightning", "boot": "app", "open": {"route": "Receive"}, "expect": [{"text": "twentyone@example.com"}]},
-    {"name": "receive-options", "boot": "app", "open": {"route": "Receive"}, "steps": [{"await": {"text": "twentyone@example.com"}}, {"tap": {"key": "receive.moreOptions"}}], "expect": [{"key": "receive.optionSpark"}]},
-    {"name": "receive-bitcoin", "boot": "app", "open": {"route": "Receive"}, "steps": [{"await": {"text": "twentyone@example.com"}}, {"tap": {"key": "receive.moreOptions"}}, {"tap": {"key": "receive.optionBitcoin"}}], "expect": [{"key": "receive.hintBitcoin"}]},
-    {"name": "receive-amount-sheet", "boot": "app", "open": {"route": "Receive"}, "steps": [{"await": {"text": "twentyone@example.com"}}, {"tap": {"key": "receive.addAmount"}}], "expect": [{"key": "receive.amountTitle"}]},
-    {"name": "send", "boot": "app", "open": {"route": "Send"}, "expect": [{"key": "send.destination"}]},
-    {"name": "send-amount", "boot": "app", "open": {"route": "Send", "params": {"destination": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4"}}, "expect": [{"key": "receive.confirmAmount"}]},
-    {"name": "send-amount-note", "boot": "app", "open": {"route": "Send", "params": {"destination": "alice@example.com"}}, "expect": [{"key": "send.commentPlaceholder"}]},
-    {"name": "send-review", "boot": "app", "open": {"route": "Send", "params": {"destination": "lnbc2500u1pvjluezsp5zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zygspp5qqqsyqcyq5rqwzqfqqqsyqcyq5rqwzqfqqqsyqcyq5rqwzqfqypqdq5xysxxatsyp3k7enxv4jsxqzpu9qrsgquk0rl77nj30yxdy8j9vdx85fkpmdla2087ne0xh8nhedh8w27kyke0lp53ut353s06fv3qfegext0eh0ymjpf39tuven09sam30g4vg"}}, "expect": [{"key": "send.confirm"}]},
-    {"name": "send-review-onchain", "boot": "app", "open": {"route": "Send", "params": {"destination": "bitcoin:bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4?amount=0.0021"}}, "expect": [{"key": "send.confirm"}, {"key": "send.speed"}]},
-    {"name": "scan", "boot": "app", "open": {"route": "Scan"}, "expect": [{"key": "scan.gallery"}]},
-    {"name": "convert", "boot": "app", "open": {"route": "Convert"}, "steps": [{"tap": {"key": "convert.max"}}], "expect": [{"key": "convert.action"}]},
-    {"name": "history", "boot": "app", "open": {"route": "Main", "params": {"screen": "Tabs", "params": {"screen": "History"}}}, "expect": [{"key": "history.yesterday"}]},
-    {"name": "history-detail", "boot": "app", "open": {"route": "Main", "params": {"screen": "Tabs", "params": {"screen": "History"}}}, "steps": [{"await": {"key": "history.yesterday"}}, {"tap": {"key": "history.sent"}}], "expect": [{"key": "history.detail.date"}]},
-    {"name": "receipt-share", "boot": "app", "open": {"route": "Main", "params": {"screen": "Tabs", "params": {"screen": "History"}}}, "steps": [{"await": {"key": "history.yesterday"}}, {"tap": {"key": "history.sent"}}, {"tap": {"key": "receipt.share"}}], "expect": [{"key": "receipt.shareImage"}]},
-    {"name": "asset-bitcoin", "boot": "app", "open": {"route": "AssetDetail", "params": {"assetId": "6f0279e9ed041c3d710a9f57d0c02928416460c4b722ae3457a11eec381c526d", "name": "Bitcoin"}}, "expect": [{"key": "asset.activity"}]},
-    {"name": "asset-usdb", "boot": "app", "open": {"route": "AssetDetail", "params": {"assetId": "btkn1xgrvjwey5ngcagvap2dzzvsy4uk8ua9x69k82dwvt5e7ef9drm9qztux87", "name": "USDB"}}, "expect": [{"key": "asset.activity"}]},
-    {"name": "add-asset", "boot": "app", "open": {"route": "AddAsset"}, "expect": [{"key": "addAsset.suggested"}]},
-    {"name": "contacts", "boot": "app", "open": {"route": "Contacts"}, "expect": [{"text": "Alice Moreau"}]},
-    {"name": "contact-new", "boot": "app", "open": {"route": "ContactEdit"}, "expect": [{"key": "contacts.addressHint"}]},
-    {"name": "contact-edit", "boot": "app", "open": {"route": "ContactEdit", "params": {"contact": {"id": "walk-contact-1", "name": "Alice Moreau", "address": "alice@example.com"}}}, "expect": [{"key": "contacts.remove"}]},
-    {"name": "wallets", "boot": "app", "open": {"route": "Wallets"}, "expect": [{"text": "Corner shop"}]},
-    {"name": "adjust-photo", "boot": "app", "open": {"route": "AdjustWalletPhoto", "params": {"uri": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAKAAAAB4CAIAAAD6wG44AAABUElEQVR42u3SMRGAQBAEwReGACQQELwC4hdBjBIkoABD4OGSK46uGgXb255pUuGaCX4BfI050DJ6uHndwx19hLvPLVxspaytAAMGDBgwYMCAAQMGDBgwYMCAAQMGDBgwYMCAAQMGDBgwYMBfBzZ0vVMCBgwYMGDAgAEDBgwYMGDAgAEDBgwYMGDAgAEDBgwYMGDAgAEDBgw4D9jQ9U4JGDBgwIABAwYMGDBgwIABAwYMGDBgwIABAwYMGDBgwIABAwYMGDDgPGBD1zslYMCAAQMGDBgwYMCAAQMGDBgwYMCAAQMGDBgwYMCAAQMGDBgwYMCA84ANXe+UgAEDBgwYMGDAgAEDBgwYMGDAgAEDBgwYMGDAgAEDBgwYMGDAgAEDzgM2dL1TAgYMGDBgwIABAwYMGDBgwIABAwYMGDBgwIABAwYMGDBgwIC/DqyqAS7eC4uCmqX2+jHIAAAAAElFTkSuQmCC", "width": 160, "height": 120}}, "expect": [{"key": "adjustPhoto.use"}]},
-    {"name": "wallet-edit", "boot": "app", "open": {"route": "EditWallet"}, "expect": [{"key": "editWallet.color"}]},
-    {"name": "address", "boot": "app", "open": {"route": "LnAddress"}, "expect": [{"key": "receive.lnPayLink"}]},
-    {"name": "domain", "boot": "app", "open": {"route": "Domain"}, "expect": [{"key": "useDomain.entry"}]},
-    {"name": "domain-use", "boot": "app", "open": {"route": "UseMyDomain"}, "expect": [{"key": "useDomain.domainLabel"}]},
-    {"name": "appearance", "boot": "app", "open": {"route": "Appearance"}, "expect": [{"key": "settings.appearanceSystem"}]},
-    {"name": "currency", "boot": "app", "open": {"route": "Currency"}, "expect": [{"key": "currency.sectionTop"}]},
-    {"name": "dollar-wallet", "boot": "app", "open": {"route": "StableBalance"}, "expect": [{"key": "stable.toggle"}]},
-    {"name": "notifications", "boot": "app", "open": {"route": "Notifications"}, "expect": [{"key": "notifications.empty"}]},
-    {"name": "notification-settings", "boot": "app", "open": {"route": "NotificationSettings"}, "expect": [{"key": "notifications.openSystem"}]},
-    {"name": "pin-settings", "boot": "app", "open": {"route": "PinSettings"}, "expect": [{"key": "settings.changePin"}]},
-    {"name": "street-protection", "boot": "app", "open": {"route": "StreetProtection"}, "expect": [{"key": "street.title"}]},
-    {"name": "support", "boot": "app", "open": {"route": "Support"}, "expect": [{"key": "support.contact"}]},
-    {"name": "legal", "boot": "app", "open": {"route": "Legal"}, "expect": [{"key": "legal.privacy"}]},
-    {"name": "emergency-exit", "boot": "app", "open": {"route": "EmergencyExit", "params": {"selection": "all"}}, "steps": [{"tap": {"key": "emergencyExit.networkUpContinue"}}], "expect": [{"key": "emergencyExit.introAll"}]},
-    {"name": "login", "boot": "app", "open": {"route": "Login", "params": {"destination": "keyauth://shop.example.com/login?tag=login&k1=0001020304050607080900010203040506070809000102030405060708090102&action=login"}}, "expect": [{"text": "shop.example.com"}]},
-    {"name": "buy", "boot": "app", "platforms": ["android"], "open": {"route": "Main", "params": {"screen": "Tabs", "params": {"screen": "Buy"}}}, "expect": [{"key": "buy.subtitle"}]},
-    {"name": "charge-intro", "boot": "app", "open": {"route": "MerchantIntro"}, "expect": [{"key": "merchant.start"}]},
-    {"name": "charge-amount", "boot": "charge", "charge": "keypad", "steps": [{"tap": {"text": "2"}}, {"tap": {"text": "1"}}], "expect": [{"key": "merchant.charge"}]},
-    {"name": "charge-code", "boot": "charge", "charge": "code", "moving": true, "expect": [{"key": "merchant.expiresIn"}]},
-    {"name": "charge-paid", "boot": "charge", "charge": "paid", "expect": [{"key": "merchant.received"}, {"key": "merchant.sendReceipt"}]},
-    {"name": "charge-paid-printed", "boot": "charge", "charge": "paid", "print": "completed", "steps": [{"tap": {"key": "merchant.printReceipt"}}], "expect": [{"key": "receipt.sentToPrinter"}]},
-    {"name": "charge-paid-no-answer", "boot": "charge", "charge": "paid", "print": "noAnswer", "steps": [{"tap": {"key": "merchant.printReceipt"}}], "expect": [{"key": "receipt.printNoAnswer"}]},
-    {"name": "charge-receipt", "boot": "charge", "charge": "paid", "steps": [{"tap": {"key": "merchant.sendReceipt"}}], "expect": [{"key": "merchant.sendPhoto"}]},
-    {"name": "charge-pt-empty", "boot": "charge", "charge": "keypad", "lang": "pt-BR", "currency": "BRL", "expect": [{"text": "BTC"}]},
-    {"name": "charge-pt-empty-b", "boot": "charge", "charge": "keypad", "figure": "b", "lang": "pt-BR", "currency": "BRL", "expect": [{"text": "BTC"}]},
-    {"name": "charge-pt-amount", "boot": "charge", "charge": "keypad", "lang": "pt-BR", "currency": "BRL", "steps": [{"tap": {"text": "2"}}, {"tap": {"text": "1"}}], "expect": [{"key": "merchant.charge"}]},
-    {"name": "charge-pt-amount-b", "boot": "charge", "charge": "keypad", "figure": "b", "lang": "pt-BR", "currency": "BRL", "steps": [{"tap": {"text": "2"}}, {"tap": {"text": "1"}}], "expect": [{"key": "merchant.charge"}]},
-    {"name": "charge-pt-amount-light", "boot": "charge", "charge": "keypad", "theme": "light", "lang": "pt-BR", "currency": "BRL", "steps": [{"tap": {"text": "2"}}, {"tap": {"text": "1"}}], "expect": [{"key": "merchant.charge"}]},
-    {"name": "charge-pt-sats", "boot": "charge", "charge": "keypad", "lang": "pt-BR", "currency": "BRL", "steps": [{"tap": {"text": "sats"}}, {"tap": {"text": "2"}}, {"tap": {"text": "1"}}, {"tap": {"text": "0"}}, {"tap": {"text": "0"}}], "expect": [{"key": "merchant.charge"}]},
-    {"name": "charge-pt-creating", "boot": "charge", "charge": "keypad", "invoice": "waits", "lang": "pt-BR", "currency": "BRL", "steps": [{"tap": {"text": "2"}}, {"tap": {"text": "1"}}, {"tap": {"key": "merchant.charge"}}], "moving": true, "expect": [{"key": "merchant.charge"}]},
-    {"name": "charge-pt-failed", "boot": "charge", "charge": "keypad", "invoice": "fails", "lang": "pt-BR", "currency": "BRL", "steps": [{"tap": {"text": "2"}}, {"tap": {"text": "1"}}, {"tap": {"key": "merchant.charge"}}], "expect": [{"key": "merchant.createFailed"}]},
-    {"name": "charge-pt-code", "boot": "charge", "charge": "code", "moving": true, "expect": [{"key": "merchant.expiresIn"}], "lang": "pt-BR", "currency": "BRL"},
-    {"name": "charge-pt-code-large", "boot": "charge", "charge": "code", "steps": [{"tap": {"key": "merchant.codeLabel"}}], "moving": true, "expect": [{"key": "merchant.expiresIn"}], "lang": "pt-BR", "currency": "BRL"},
-    {"name": "charge-pt-paid", "boot": "charge", "charge": "paid", "expect": [{"key": "merchant.received"}, {"key": "merchant.sendReceipt"}], "lang": "pt-BR", "currency": "BRL"},
-    {"name": "charge-pt-paid-no-answer", "boot": "charge", "charge": "paid", "print": "noAnswer", "steps": [{"tap": {"key": "merchant.printReceipt"}}], "expect": [{"key": "receipt.printNoAnswer"}], "lang": "pt-BR", "currency": "BRL"},
-    {"name": "charge-pt-receipt", "boot": "charge", "charge": "paid", "steps": [{"tap": {"key": "merchant.sendReceipt"}}], "expect": [{"key": "merchant.sendPhoto"}], "lang": "pt-BR", "currency": "BRL"},
-    {"name": "charge-pt-intro", "boot": "app", "open": {"route": "MerchantIntro"}, "expect": [{"key": "merchant.start"}], "lang": "pt-BR", "currency": "BRL"},
-    {"name": "send-pt-amount", "boot": "app", "open": {"route": "Send", "params": {"destination": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4"}}, "expect": [{"key": "receive.confirmAmount"}], "lang": "pt-BR", "currency": "BRL"},
-    {"name": "send-pt-amount-note", "boot": "app", "open": {"route": "Send", "params": {"destination": "alice@example.com"}}, "expect": [{"key": "send.commentPlaceholder"}], "lang": "pt-BR", "currency": "BRL"}
+    {
+      "name": "welcome",
+      "boot": "welcome",
+      "expect": [
+        {
+          "key": "welcome.import"
+        }
+      ]
+    },
+    {
+      "name": "restore-empty",
+      "boot": "welcome",
+      "steps": [
+        {
+          "tap": {
+            "key": "welcome.import"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "key": "import.subtitle"
+        }
+      ]
+    },
+    {
+      "name": "pin",
+      "boot": "pin",
+      "expect": [
+        {
+          "key": "pin.enter"
+        }
+      ]
+    },
+    {
+      "name": "pin-wrong",
+      "boot": "pin",
+      "steps": [
+        {
+          "tap": {
+            "text": "1"
+          }
+        },
+        {
+          "tap": {
+            "text": "1"
+          }
+        },
+        {
+          "tap": {
+            "text": "1"
+          }
+        },
+        {
+          "tap": {
+            "text": "1"
+          }
+        },
+        {
+          "tap": {
+            "text": "1"
+          }
+        },
+        {
+          "tap": {
+            "text": "1"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "key": "pin.wrong"
+        }
+      ]
+    },
+    {
+      "name": "pin-change",
+      "boot": "app",
+      "open": {
+        "route": "ChangePin"
+      },
+      "expect": [
+        {
+          "key": "settings.changePin"
+        },
+        {
+          "key": "pin.enter"
+        }
+      ]
+    },
+    {
+      "name": "home",
+      "boot": "app",
+      "expect": [
+        {
+          "key": "home.bitcoinBalance"
+        }
+      ]
+    },
+    {
+      "name": "home-scrolled",
+      "boot": "app",
+      "steps": [
+        {
+          "await": {
+            "text": "USDB"
+          }
+        },
+        {
+          "scroll": "down",
+          "times": 3
+        }
+      ],
+      "expect": [
+        {
+          "key": "home.addAsset"
+        }
+      ]
+    },
+    {
+      "name": "drawer",
+      "boot": "app",
+      "open": {
+        "drawer": true
+      },
+      "expect": [
+        {
+          "key": "settings.appearance"
+        }
+      ]
+    },
+    {
+      "name": "receive-lightning",
+      "boot": "app",
+      "open": {
+        "route": "Receive"
+      },
+      "expect": [
+        {
+          "text": "twentyone@example.com"
+        }
+      ]
+    },
+    {
+      "name": "receive-options",
+      "boot": "app",
+      "open": {
+        "route": "Receive"
+      },
+      "steps": [
+        {
+          "await": {
+            "text": "twentyone@example.com"
+          }
+        },
+        {
+          "tap": {
+            "key": "receive.moreOptions"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "key": "receive.optionSpark"
+        }
+      ]
+    },
+    {
+      "name": "receive-bitcoin",
+      "boot": "app",
+      "open": {
+        "route": "Receive"
+      },
+      "steps": [
+        {
+          "await": {
+            "text": "twentyone@example.com"
+          }
+        },
+        {
+          "tap": {
+            "key": "receive.moreOptions"
+          }
+        },
+        {
+          "tap": {
+            "key": "receive.optionBitcoin"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "key": "receive.hintBitcoin"
+        }
+      ]
+    },
+    {
+      "name": "receive-amount-sheet",
+      "boot": "app",
+      "open": {
+        "route": "Receive"
+      },
+      "steps": [
+        {
+          "await": {
+            "text": "twentyone@example.com"
+          }
+        },
+        {
+          "tap": {
+            "key": "receive.addAmount"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "key": "receive.amountTitle"
+        }
+      ]
+    },
+    {
+      "name": "send",
+      "boot": "app",
+      "open": {
+        "route": "Send"
+      },
+      "expect": [
+        {
+          "key": "send.destination"
+        }
+      ]
+    },
+    {
+      "name": "send-amount",
+      "boot": "app",
+      "open": {
+        "route": "Send",
+        "params": {
+          "destination": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4"
+        }
+      },
+      "expect": [
+        {
+          "key": "receive.confirmAmount"
+        }
+      ]
+    },
+    {
+      "name": "send-amount-note",
+      "boot": "app",
+      "open": {
+        "route": "Send",
+        "params": {
+          "destination": "alice@example.com"
+        }
+      },
+      "expect": [
+        {
+          "key": "send.commentPlaceholder"
+        }
+      ]
+    },
+    {
+      "name": "send-review",
+      "boot": "app",
+      "open": {
+        "route": "Send",
+        "params": {
+          "destination": "lnbc2500u1pvjluezsp5zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zygspp5qqqsyqcyq5rqwzqfqqqsyqcyq5rqwzqfqqqsyqcyq5rqwzqfqypqdq5xysxxatsyp3k7enxv4jsxqzpu9qrsgquk0rl77nj30yxdy8j9vdx85fkpmdla2087ne0xh8nhedh8w27kyke0lp53ut353s06fv3qfegext0eh0ymjpf39tuven09sam30g4vg"
+        }
+      },
+      "expect": [
+        {
+          "key": "send.confirm"
+        }
+      ]
+    },
+    {
+      "name": "send-review-onchain",
+      "boot": "app",
+      "open": {
+        "route": "Send",
+        "params": {
+          "destination": "bitcoin:bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4?amount=0.0021"
+        }
+      },
+      "expect": [
+        {
+          "key": "send.confirm"
+        },
+        {
+          "key": "send.speed"
+        }
+      ]
+    },
+    {
+      "name": "scan",
+      "boot": "app",
+      "open": {
+        "route": "Scan"
+      },
+      "expect": [
+        {
+          "key": "scan.gallery"
+        }
+      ]
+    },
+    {
+      "name": "convert",
+      "boot": "app",
+      "open": {
+        "route": "Convert"
+      },
+      "steps": [
+        {
+          "tap": {
+            "key": "convert.max"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "key": "convert.action"
+        }
+      ]
+    },
+    {
+      "name": "history",
+      "boot": "app",
+      "open": {
+        "route": "Main",
+        "params": {
+          "screen": "Tabs",
+          "params": {
+            "screen": "History"
+          }
+        }
+      },
+      "expect": [
+        {
+          "key": "history.yesterday"
+        }
+      ]
+    },
+    {
+      "name": "history-detail",
+      "boot": "app",
+      "open": {
+        "route": "Main",
+        "params": {
+          "screen": "Tabs",
+          "params": {
+            "screen": "History"
+          }
+        }
+      },
+      "steps": [
+        {
+          "await": {
+            "key": "history.yesterday"
+          }
+        },
+        {
+          "tap": {
+            "key": "history.sent"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "key": "history.detail.date"
+        }
+      ]
+    },
+    {
+      "name": "receipt-share",
+      "boot": "app",
+      "open": {
+        "route": "Main",
+        "params": {
+          "screen": "Tabs",
+          "params": {
+            "screen": "History"
+          }
+        }
+      },
+      "steps": [
+        {
+          "await": {
+            "key": "history.yesterday"
+          }
+        },
+        {
+          "tap": {
+            "key": "history.sent"
+          }
+        },
+        {
+          "tap": {
+            "key": "receipt.share"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "key": "receipt.shareImage"
+        }
+      ]
+    },
+    {
+      "name": "asset-bitcoin",
+      "boot": "app",
+      "open": {
+        "route": "AssetDetail",
+        "params": {
+          "assetId": "6f0279e9ed041c3d710a9f57d0c02928416460c4b722ae3457a11eec381c526d",
+          "name": "Bitcoin"
+        }
+      },
+      "expect": [
+        {
+          "key": "asset.activity"
+        }
+      ]
+    },
+    {
+      "name": "asset-usdb",
+      "boot": "app",
+      "open": {
+        "route": "AssetDetail",
+        "params": {
+          "assetId": "btkn1xgrvjwey5ngcagvap2dzzvsy4uk8ua9x69k82dwvt5e7ef9drm9qztux87",
+          "name": "USDB"
+        }
+      },
+      "expect": [
+        {
+          "key": "asset.activity"
+        }
+      ]
+    },
+    {
+      "name": "add-asset",
+      "boot": "app",
+      "open": {
+        "route": "AddAsset"
+      },
+      "expect": [
+        {
+          "key": "addAsset.suggested"
+        }
+      ]
+    },
+    {
+      "name": "contacts",
+      "boot": "app",
+      "open": {
+        "route": "Contacts"
+      },
+      "expect": [
+        {
+          "text": "Alice Moreau"
+        }
+      ]
+    },
+    {
+      "name": "contact-new",
+      "boot": "app",
+      "open": {
+        "route": "ContactEdit"
+      },
+      "expect": [
+        {
+          "key": "contacts.addressHint"
+        }
+      ]
+    },
+    {
+      "name": "contact-edit",
+      "boot": "app",
+      "open": {
+        "route": "ContactEdit",
+        "params": {
+          "contact": {
+            "id": "walk-contact-1",
+            "name": "Alice Moreau",
+            "address": "alice@example.com"
+          }
+        }
+      },
+      "expect": [
+        {
+          "key": "contacts.remove"
+        }
+      ]
+    },
+    {
+      "name": "wallets",
+      "boot": "app",
+      "open": {
+        "route": "Wallets"
+      },
+      "expect": [
+        {
+          "text": "Corner shop"
+        }
+      ]
+    },
+    {
+      "name": "adjust-photo",
+      "boot": "app",
+      "open": {
+        "route": "AdjustWalletPhoto",
+        "params": {
+          "uri": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAKAAAAB4CAIAAAD6wG44AAABUElEQVR42u3SMRGAQBAEwReGACQQELwC4hdBjBIkoABD4OGSK46uGgXb255pUuGaCX4BfI050DJ6uHndwx19hLvPLVxspaytAAMGDBgwYMCAAQMGDBgwYMCAAQMGDBgwYMCAAQMGDBgwYMBfBzZ0vVMCBgwYMGDAgAEDBgwYMGDAgAEDBgwYMGDAgAEDBgwYMGDAgAEDBgw4D9jQ9U4JGDBgwIABAwYMGDBgwIABAwYMGDBgwIABAwYMGDBgwIABAwYMGDDgPGBD1zslYMCAAQMGDBgwYMCAAQMGDBgwYMCAAQMGDBgwYMCAAQMGDBgwYMCA84ANXe+UgAEDBgwYMGDAgAEDBgwYMGDAgAEDBgwYMGDAgAEDBgwYMGDAgAEDzgM2dL1TAgYMGDBgwIABAwYMGDBgwIABAwYMGDBgwIABAwYMGDBgwIC/DqyqAS7eC4uCmqX2+jHIAAAAAElFTkSuQmCC",
+          "width": 160,
+          "height": 120
+        }
+      },
+      "expect": [
+        {
+          "key": "adjustPhoto.use"
+        }
+      ]
+    },
+    {
+      "name": "wallet-edit",
+      "boot": "app",
+      "open": {
+        "route": "EditWallet"
+      },
+      "expect": [
+        {
+          "key": "editWallet.color"
+        }
+      ]
+    },
+    {
+      "name": "address",
+      "boot": "app",
+      "open": {
+        "route": "LnAddress"
+      },
+      "expect": [
+        {
+          "key": "receive.lnPayLink"
+        }
+      ]
+    },
+    {
+      "name": "domain",
+      "boot": "app",
+      "open": {
+        "route": "Domain"
+      },
+      "expect": [
+        {
+          "key": "useDomain.entry"
+        }
+      ]
+    },
+    {
+      "name": "domain-use",
+      "boot": "app",
+      "open": {
+        "route": "UseMyDomain"
+      },
+      "expect": [
+        {
+          "key": "useDomain.domainLabel"
+        }
+      ]
+    },
+    {
+      "name": "appearance",
+      "boot": "app",
+      "open": {
+        "route": "Appearance"
+      },
+      "expect": [
+        {
+          "key": "settings.appearanceSystem"
+        }
+      ]
+    },
+    {
+      "name": "currency",
+      "boot": "app",
+      "open": {
+        "route": "Currency"
+      },
+      "expect": [
+        {
+          "key": "currency.sectionTop"
+        }
+      ]
+    },
+    {
+      "name": "dollar-wallet",
+      "boot": "app",
+      "open": {
+        "route": "StableBalance"
+      },
+      "expect": [
+        {
+          "key": "stable.toggle"
+        }
+      ]
+    },
+    {
+      "name": "notifications",
+      "boot": "app",
+      "open": {
+        "route": "Notifications"
+      },
+      "expect": [
+        {
+          "key": "notifications.empty"
+        }
+      ]
+    },
+    {
+      "name": "notification-settings",
+      "boot": "app",
+      "open": {
+        "route": "NotificationSettings"
+      },
+      "expect": [
+        {
+          "key": "notifications.openSystem"
+        }
+      ]
+    },
+    {
+      "name": "pin-settings",
+      "boot": "app",
+      "open": {
+        "route": "PinSettings"
+      },
+      "expect": [
+        {
+          "key": "settings.changePin"
+        }
+      ]
+    },
+    {
+      "name": "street-protection",
+      "boot": "app",
+      "open": {
+        "route": "StreetProtection"
+      },
+      "expect": [
+        {
+          "key": "street.title"
+        }
+      ]
+    },
+    {
+      "name": "support",
+      "boot": "app",
+      "open": {
+        "route": "Support"
+      },
+      "expect": [
+        {
+          "key": "support.contact"
+        }
+      ]
+    },
+    {
+      "name": "legal",
+      "boot": "app",
+      "open": {
+        "route": "Legal"
+      },
+      "expect": [
+        {
+          "key": "legal.privacy"
+        }
+      ]
+    },
+    {
+      "name": "emergency-exit",
+      "boot": "app",
+      "open": {
+        "route": "EmergencyExit",
+        "params": {
+          "selection": "all"
+        }
+      },
+      "steps": [
+        {
+          "tap": {
+            "key": "emergencyExit.networkUpContinue"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "key": "emergencyExit.introAll"
+        }
+      ]
+    },
+    {
+      "name": "login",
+      "boot": "app",
+      "open": {
+        "route": "Login",
+        "params": {
+          "destination": "keyauth://shop.example.com/login?tag=login&k1=0001020304050607080900010203040506070809000102030405060708090102&action=login"
+        }
+      },
+      "expect": [
+        {
+          "text": "shop.example.com"
+        }
+      ]
+    },
+    {
+      "name": "buy",
+      "boot": "app",
+      "platforms": [
+        "android"
+      ],
+      "open": {
+        "route": "Main",
+        "params": {
+          "screen": "Tabs",
+          "params": {
+            "screen": "Buy"
+          }
+        }
+      },
+      "expect": [
+        {
+          "key": "buy.subtitle"
+        }
+      ]
+    },
+    {
+      "name": "charge-intro",
+      "boot": "app",
+      "open": {
+        "route": "MerchantIntro"
+      },
+      "expect": [
+        {
+          "key": "merchant.start"
+        }
+      ]
+    },
+    {
+      "name": "charge-amount",
+      "boot": "charge",
+      "charge": "keypad",
+      "steps": [
+        {
+          "tap": {
+            "text": "2"
+          }
+        },
+        {
+          "tap": {
+            "text": "1"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "key": "merchant.charge"
+        }
+      ]
+    },
+    {
+      "name": "charge-code",
+      "boot": "charge",
+      "charge": "code",
+      "moving": true,
+      "expect": [
+        {
+          "key": "merchant.expiresIn"
+        }
+      ]
+    },
+    {
+      "name": "charge-paid",
+      "boot": "charge",
+      "charge": "paid",
+      "expect": [
+        {
+          "key": "merchant.received"
+        },
+        {
+          "key": "merchant.sendReceipt"
+        }
+      ]
+    },
+    {
+      "name": "charge-paid-printed",
+      "boot": "charge",
+      "charge": "paid",
+      "print": "completed",
+      "steps": [
+        {
+          "tap": {
+            "key": "merchant.printReceipt"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "key": "receipt.sentToPrinter"
+        }
+      ]
+    },
+    {
+      "name": "charge-paid-no-answer",
+      "boot": "charge",
+      "charge": "paid",
+      "print": "noAnswer",
+      "steps": [
+        {
+          "tap": {
+            "key": "merchant.printReceipt"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "key": "receipt.printNoAnswer"
+        }
+      ]
+    },
+    {
+      "name": "charge-receipt",
+      "boot": "charge",
+      "charge": "paid",
+      "steps": [
+        {
+          "tap": {
+            "key": "merchant.sendReceipt"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "key": "merchant.sendPhoto"
+        }
+      ]
+    },
+    {
+      "name": "charge-pt-empty",
+      "boot": "charge",
+      "charge": "keypad",
+      "lang": "pt-BR",
+      "currency": "BRL",
+      "expect": [
+        {
+          "text": "BTC"
+        }
+      ]
+    },
+    {
+      "name": "charge-pt-empty-b",
+      "boot": "charge",
+      "charge": "keypad",
+      "figure": "b",
+      "lang": "pt-BR",
+      "currency": "BRL",
+      "expect": [
+        {
+          "text": "BTC"
+        }
+      ]
+    },
+    {
+      "name": "charge-pt-amount",
+      "boot": "charge",
+      "charge": "keypad",
+      "lang": "pt-BR",
+      "currency": "BRL",
+      "steps": [
+        {
+          "tap": {
+            "text": "2"
+          }
+        },
+        {
+          "tap": {
+            "text": "1"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "key": "merchant.charge"
+        }
+      ]
+    },
+    {
+      "name": "charge-pt-amount-b",
+      "boot": "charge",
+      "charge": "keypad",
+      "figure": "b",
+      "lang": "pt-BR",
+      "currency": "BRL",
+      "steps": [
+        {
+          "tap": {
+            "text": "2"
+          }
+        },
+        {
+          "tap": {
+            "text": "1"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "key": "merchant.charge"
+        }
+      ]
+    },
+    {
+      "name": "charge-pt-amount-light",
+      "boot": "charge",
+      "charge": "keypad",
+      "theme": "light",
+      "lang": "pt-BR",
+      "currency": "BRL",
+      "steps": [
+        {
+          "tap": {
+            "text": "2"
+          }
+        },
+        {
+          "tap": {
+            "text": "1"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "key": "merchant.charge"
+        }
+      ]
+    },
+    {
+      "name": "charge-pt-sats",
+      "boot": "charge",
+      "charge": "keypad",
+      "lang": "pt-BR",
+      "currency": "BRL",
+      "steps": [
+        {
+          "tap": {
+            "text": "sats"
+          }
+        },
+        {
+          "tap": {
+            "text": "2"
+          }
+        },
+        {
+          "tap": {
+            "text": "1"
+          }
+        },
+        {
+          "tap": {
+            "text": "0"
+          }
+        },
+        {
+          "tap": {
+            "text": "0"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "key": "merchant.charge"
+        }
+      ]
+    },
+    {
+      "name": "charge-pt-creating",
+      "boot": "charge",
+      "charge": "keypad",
+      "invoice": "waits",
+      "lang": "pt-BR",
+      "currency": "BRL",
+      "steps": [
+        {
+          "tap": {
+            "text": "2"
+          }
+        },
+        {
+          "tap": {
+            "text": "1"
+          }
+        },
+        {
+          "tap": {
+            "key": "merchant.charge"
+          }
+        }
+      ],
+      "moving": true,
+      "expect": [
+        {
+          "key": "merchant.charge"
+        }
+      ]
+    },
+    {
+      "name": "charge-pt-failed",
+      "boot": "charge",
+      "charge": "keypad",
+      "invoice": "fails",
+      "lang": "pt-BR",
+      "currency": "BRL",
+      "steps": [
+        {
+          "tap": {
+            "text": "2"
+          }
+        },
+        {
+          "tap": {
+            "text": "1"
+          }
+        },
+        {
+          "tap": {
+            "key": "merchant.charge"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "key": "merchant.createFailed"
+        }
+      ]
+    },
+    {
+      "name": "charge-pt-code",
+      "boot": "charge",
+      "charge": "code",
+      "moving": true,
+      "expect": [
+        {
+          "key": "merchant.expiresIn"
+        }
+      ],
+      "lang": "pt-BR",
+      "currency": "BRL"
+    },
+    {
+      "name": "charge-pt-code-large",
+      "boot": "charge",
+      "charge": "code",
+      "steps": [
+        {
+          "tap": {
+            "key": "merchant.codeLabel"
+          }
+        }
+      ],
+      "moving": true,
+      "expect": [
+        {
+          "key": "merchant.expiresIn"
+        }
+      ],
+      "lang": "pt-BR",
+      "currency": "BRL"
+    },
+    {
+      "name": "charge-pt-paid",
+      "boot": "charge",
+      "charge": "paid",
+      "expect": [
+        {
+          "key": "merchant.received"
+        },
+        {
+          "key": "merchant.sendReceipt"
+        }
+      ],
+      "lang": "pt-BR",
+      "currency": "BRL"
+    },
+    {
+      "name": "charge-pt-paid-no-answer",
+      "boot": "charge",
+      "charge": "paid",
+      "print": "noAnswer",
+      "steps": [
+        {
+          "tap": {
+            "key": "merchant.printReceipt"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "key": "receipt.printNoAnswer"
+        }
+      ],
+      "lang": "pt-BR",
+      "currency": "BRL"
+    },
+    {
+      "name": "charge-pt-receipt",
+      "boot": "charge",
+      "charge": "paid",
+      "steps": [
+        {
+          "tap": {
+            "key": "merchant.sendReceipt"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "key": "merchant.sendPhoto"
+        }
+      ],
+      "lang": "pt-BR",
+      "currency": "BRL"
+    },
+    {
+      "name": "charge-pt-intro",
+      "boot": "app",
+      "open": {
+        "route": "MerchantIntro"
+      },
+      "expect": [
+        {
+          "key": "merchant.start"
+        }
+      ],
+      "lang": "pt-BR",
+      "currency": "BRL"
+    },
+    {
+      "name": "send-pt-amount",
+      "boot": "app",
+      "open": {
+        "route": "Send",
+        "params": {
+          "destination": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4"
+        }
+      },
+      "expect": [
+        {
+          "key": "receive.confirmAmount"
+        }
+      ],
+      "lang": "pt-BR",
+      "currency": "BRL"
+    },
+    {
+      "name": "send-pt-amount-note",
+      "boot": "app",
+      "open": {
+        "route": "Send",
+        "params": {
+          "destination": "alice@example.com"
+        }
+      },
+      "expect": [
+        {
+          "key": "send.commentPlaceholder"
+        }
+      ],
+      "lang": "pt-BR",
+      "currency": "BRL"
+    },
+    {
+      "name": "send-pt-typed",
+      "boot": "app",
+      "open": {
+        "route": "Send",
+        "params": {
+          "destination": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4"
+        }
+      },
+      "steps": [
+        {
+          "tap": {
+            "text": "R$"
+          }
+        },
+        {
+          "tap": {
+            "text": "2"
+          }
+        },
+        {
+          "tap": {
+            "text": "1"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "key": "receive.confirmAmount"
+        }
+      ],
+      "lang": "pt-BR",
+      "currency": "BRL"
+    },
+    {
+      "name": "send-pt-note-typed",
+      "boot": "app",
+      "open": {
+        "route": "Send",
+        "params": {
+          "destination": "alice@example.com"
+        }
+      },
+      "steps": [
+        {
+          "tap": {
+            "text": "R$"
+          }
+        },
+        {
+          "tap": {
+            "text": "2"
+          }
+        },
+        {
+          "tap": {
+            "text": "1"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "key": "receive.confirmAmount"
+        }
+      ],
+      "lang": "pt-BR",
+      "currency": "BRL"
+    },
+    {
+      "name": "send-pt-note-refused",
+      "boot": "app",
+      "open": {
+        "route": "Send",
+        "params": {
+          "destination": "alice@example.com"
+        }
+      },
+      "steps": [
+        {
+          "tap": {
+            "text": "9"
+          }
+        },
+        {
+          "tap": {
+            "text": "9"
+          }
+        },
+        {
+          "tap": {
+            "text": "9"
+          }
+        },
+        {
+          "tap": {
+            "text": "9"
+          }
+        },
+        {
+          "tap": {
+            "text": "9"
+          }
+        },
+        {
+          "tap": {
+            "text": "9"
+          }
+        },
+        {
+          "tap": {
+            "text": "9"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "key": "errors.insufficientFunds"
+        }
+      ],
+      "lang": "pt-BR",
+      "currency": "BRL"
+    },
+    {
+      "name": "receive-pt-typed",
+      "boot": "app",
+      "open": {
+        "route": "Receive"
+      },
+      "steps": [
+        {
+          "await": {
+            "text": "twentyone@example.com"
+          }
+        },
+        {
+          "tap": {
+            "key": "receive.addAmount"
+          }
+        },
+        {
+          "tap": {
+            "text": "R$"
+          }
+        },
+        {
+          "tap": {
+            "text": "2"
+          }
+        },
+        {
+          "tap": {
+            "text": "1"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "key": "receive.confirmAmount"
+        }
+      ],
+      "lang": "pt-BR",
+      "currency": "BRL"
+    }
   ],
-  "leftOut": [{"name": "RecoveryPhrase, BackupScreen, VerifyBackup, PasskeyWords", "why": "they draw recovery words"}, {"name": "Passphrase, Dice, AddWallet", "why": "they take or lead to recovery words"}, {"name": "Splash", "why": "two seconds of motion, a photo would land on any frame"}, {"name": "Allowances and its screens", "why": "they open a second SDK account natively, which the stand-in does not replace"}, {"name": "Buy on iOS", "why": "the iOS build has no Buy tab"}, {"name": "AddressShareSheet", "why": "Share stays disabled over the stand-in on a device, and receipt-share draws the same sheet"}]
+  "leftOut": [
+    {
+      "name": "RecoveryPhrase, BackupScreen, VerifyBackup, PasskeyWords",
+      "why": "they draw recovery words"
+    },
+    {
+      "name": "Passphrase, Dice, AddWallet",
+      "why": "they take or lead to recovery words"
+    },
+    {
+      "name": "Splash",
+      "why": "two seconds of motion, a photo would land on any frame"
+    },
+    {
+      "name": "Allowances and its screens",
+      "why": "they open a second SDK account natively, which the stand-in does not replace"
+    },
+    {
+      "name": "Buy on iOS",
+      "why": "the iOS build has no Buy tab"
+    },
+    {
+      "name": "AddressShareSheet",
+      "why": "Share stays disabled over the stand-in on a device, and receipt-share draws the same sheet"
+    }
+  ]
 }
