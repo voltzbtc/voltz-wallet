@@ -45,7 +45,7 @@
     { "name": "buy", "boot": "app", "platforms": ["android"], "open": { "route": "Main", "params": { "screen": "Tabs", "params": { "screen": "Buy" } } }, "expect": [{ "key": "buy.subtitle" }] },
     { "name": "charge-intro", "boot": "app", "open": { "route": "MerchantIntro" }, "expect": [{ "key": "merchant.start" }] },
     { "name": "charge-amount", "boot": "charge", "charge": "keypad", "steps": [{ "tap": { "text": "2" } }, { "tap": { "text": "1" } }], "expect": [{ "key": "merchant.charge" }] },
-    { "name": "charge-code", "boot": "charge", "charge": "code", "expect": [{ "key": "merchant.expiresIn" }] },
+    { "name": "charge-code", "boot": "charge", "charge": "code", "moving": true, "expect": [{ "key": "merchant.expiresIn" }] },
     { "name": "charge-paid", "boot": "charge", "charge": "paid", "expect": [{ "key": "merchant.received" }, { "key": "merchant.sendReceipt" }] },
     { "name": "charge-paid-printed", "boot": "charge", "charge": "paid", "print": "completed", "steps": [{ "tap": { "key": "merchant.printReceipt" } }], "expect": [{ "key": "receipt.sentToPrinter" }] },
     { "name": "charge-paid-no-answer", "boot": "charge", "charge": "paid", "print": "noAnswer", "steps": [{ "tap": { "key": "merchant.printReceipt" } }], "expect": [{ "key": "receipt.printNoAnswer" }] },

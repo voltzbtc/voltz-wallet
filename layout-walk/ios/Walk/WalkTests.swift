@@ -297,6 +297,11 @@ final class WalkTests: XCTestCase {
             }
             pause(1)
         }
+        // A tap inside the app makes XCTest answer an alert in the way by itself.
+        if alert.exists {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            pause(1.5)
+        }
         return alert.exists ? ["the camera question stayed up"] : []
     }
 

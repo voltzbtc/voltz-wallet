@@ -51,6 +51,8 @@ export function screensFor(platform, config) {
         times: step.times,
       })),
       expect: screen.expect.map(words),
+      // uiautomator reads a screen only once it rests, and a running countdown never does.
+      moving: platform === 'android' && screen.moving === true,
     }))
 }
 

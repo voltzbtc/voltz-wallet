@@ -77,8 +77,18 @@ async function tap(text, size) {
   return false
 }
 
+// What Android says of an app that is no longer in front: how its last process ended, and the crash log since
+// the launch.
+function whyGone(path) {
+  const exits = shell('dumpsys', 'activity', 'exit-info', PACKAGE).split('ApplicationExitInfo #')
+  writeFileSync(path, [exits[1] ?? 'no exit recorded', adb('logcat', '-d', '-b', 'crash'), adb('logcat', '-d', '-t', '400')].join('\n----\n'))
+  const of = field => exits[1]?.match(new RegExp(`${field}=(.*?)(?= [a-zA-Z]+=|$)`, 'm'))?.[1]?.trim()
+  return `its last process ended by ${of('reason') ?? 'nothing recorded'}, ${of('description') ?? 'no description'}`
+}
+
 function launch(name) {
   shell('am', 'force-stop', PACKAGE)
+  adb('logcat', '-c', '-b', 'all')
   shell('am', 'start', '-W', '-a', 'android.intent.action.VIEW', '-n', `${PACKAGE}/.MainActivity`, '-d', `walk://${name}`)
 }
 
@@ -107,14 +117,24 @@ async function shoot(screen, dir, size) {
       await sleep(500)
     }
   }
-  for (const text of screen.expect) {
+  if (screen.moving) {
+    await sleep(8000)
+  }
+  for (const text of screen.moving ? [] : screen.expect) {
     if (!(await waitFor(text, problems.length ? 3 : 25))) {
       problems.push(`no "${text}" on screen`)
     }
   }
   await sleep(700)
-  const nodes = tree() ?? []
-  if (!nodes.length) {
+  const nodes = (screen.moving ? null : tree()) ?? []
+  const remarks = []
+  if (screen.moving) {
+    const front = shell('dumpsys', 'activity', 'activities').match(/topResumedActivity=.*? ([\w.]+)\//)?.[1]
+    remarks.push('a screen that never rests, photographed without reading its words')
+    if (front !== PACKAGE) {
+      problems.push(`the app is not in front (${front} is), ${whyGone(join(dir, `${screen.name}.log`))}`)
+    }
+  } else if (!nodes.length) {
     problems.push(`the screen could not be read: ${unread}`)
   }
   const failed = nodes.find(holds('WALK FAILED'))
@@ -122,9 +142,9 @@ async function shoot(screen, dir, size) {
     problems.push(failed.texts.join(' ').trim().slice(0, 300))
   }
   if (nodes.length && !nodes.some(node => node.pkg === PACKAGE)) {
-    problems.push(`the app is not in front (${nodes[0].pkg} is)`)
+    problems.push(`the app is not in front (${nodes[0].pkg} is), ${whyGone(join(dir, `${screen.name}.log`))}`)
   }
-  const shot = { name: screen.name, status: 'missing', notes: problems, remarks: [] }
+  const shot = { name: screen.name, status: 'missing', notes: problems, remarks }
   try {
     shot.image = photograph(join(dir, `${screen.name}.png`))
     shot.file = `${screen.name}.png`

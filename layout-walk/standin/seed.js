@@ -1,5 +1,6 @@
 // The state each launch starts from, written through the app's own modules before the app renders. The two
 // wallets are entropies of the public BIP-39 vectors, and nothing here writes or prints the words.
+import { Platform } from 'react-native'
 import RNFS from 'react-native-fs'
 import * as bip39 from 'bip39'
 import { markBiometricOffered } from '../../src/wallet/biometrics'
@@ -41,7 +42,9 @@ export async function seedState(screen) {
   await markBiometricOffered()
   await setFavourites(PRIMARY_ID, CONTACTS.slice(0, 5).map(c => c.id))
   await saveReceiptPrefs(PRIMARY_ID, {
-    shopName: 'Corner Bakery', phoneScreens: true, printer: { url: 'ipp://printer.example/ipp/print', name: 'Counter printer' },
+    shopName: 'Corner Bakery', phoneScreens: true,
+    // Only iOS lets a printer be picked ahead. Android opens its print screen each time.
+    printer: Platform.OS === 'ios' ? { url: 'ipp://printer.example/ipp/print', name: 'Counter printer' } : null,
   })
   if (screen.boot === 'charge') {
     await startChargeMode(PRIMARY_ID)
