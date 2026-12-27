@@ -58,6 +58,7 @@ import { CenterStack, Screen } from '../components/Screen'
 import { Txt } from '../components/Txt'
 import { Touch } from '../components/Touch'
 import { EmptyState } from '../components/EmptyState'
+import { useUnderLock } from '../components/UnderLock'
 import { FadeInLine } from '../components/FadeInLine'
 import { ErrorBox } from '../components/ErrorBox'
 import { GradientButton } from '../components/GradientButton'
@@ -166,7 +167,17 @@ export function HistoryScreen({ assetId }: { assetId?: string }): React.JSX.Elem
   // No time zone handling is needed, since Intl and the day grouping both work in the device zone.
   const prefs = useMemo(() => deviceDateTimePrefs(), [])
   const [state, setState] = useState<State>({ status: 'loading' })
-  const [selected, select, follow, standing] = useSelectedItem(state.status === 'ready' ? state.items : null)
+  const [held, select, follow, standing] = useSelectedItem(state.status === 'ready' ? state.items : null)
+  // The choice as it is drawn, which ends in the render that brings the lock, or that takes its row out of
+  // the list beside it, where a last copy could go on saying Pending with no row to correct it. A sheet
+  // keeps that copy, since it is read and closed.
+  const underLock = useUnderLock()
+  const selected = underLock || (split !== null && standing === 'left') ? null : held
+  useEffect(() => {
+    if (held !== null && selected === null) {
+      select(null)
+    }
+  }, [held, selected, select])
   const { deposits, standing: depositsStanding, read: readDeposits } = usePendingDeposits()
   // By its outpoint, so the detail follows each read. A read that no longer lists it forgets it, as
   // a wallet switch does by emptying the list, so a later read listing it again never reopens it.
@@ -369,19 +380,36 @@ export function HistoryScreen({ assetId }: { assetId?: string }): React.JSX.Elem
     return newestRead.current
   }, [assetId, filter, keep, readDeposits, readLanded])
 
+  // Beside the list a choice ends as History is left, since five screens send the person here after a
+  // payment, and "See in History" must not land beside the detail of an older one. A window that shows
+  // one at a time keeps its sheet. Read through a ref, or a window changing form would count as leaving.
+  const splits = split !== null
+  const splitNow = useRef(splits)
+  splitNow.current = splits
+
   useFocusEffect(
     useCallback(() => {
       focused.current = true
       loadFirstPage()
       return () => {
         focused.current = false
+        if (splitNow.current) {
+          select(null)
+        }
         readAgain.current = false
         const sub = unsubscribe.current
         unsubscribe.current = null
         sub?.then(fn => fn()).catch(() => undefined)
       }
-    }, [loadFirstPage]),
+    }, [loadFirstPage, select]),
   )
+
+  // The same as at the blur, for a window that comes to hold both while another screen is in front.
+  useEffect(() => {
+    if (splits && !focused.current) {
+      select(null)
+    }
+  }, [splits, select])
 
   // The first sync, or the end of the wait for it, is what turns a skeleton into the list, and an empty
   // list into the line that says so. A blurred tab reads when it comes back.

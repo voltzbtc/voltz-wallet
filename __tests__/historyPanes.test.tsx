@@ -22,6 +22,7 @@ import { Sheet } from '../src/components/Sheet'
 import { Skeleton } from '../src/components/Skeleton'
 import { TabIcon } from '../src/components/TabIcon'
 import { Touch } from '../src/components/Touch'
+import { UnderLock } from '../src/components/UnderLock'
 import * as dollarMode from '../src/wallet/dollarMode'
 import { formatSats } from '../src/wallet/amount'
 import type { HistoryItem } from '../src/wallet/payment'
@@ -77,13 +78,7 @@ jest.mock('@react-navigation/native', () => {
     ...jest.requireActual('@react-navigation/native'),
     useFocusEffect: (cb: () => void | (() => void)) => {
       const [on, setOn] = react.useState(true)
-      react.useEffect(() => {
-        const before = mockFocus.set
-        mockFocus.set = value => {
-          before?.(value)
-          setOn(value)
-        }
-      }, [])
+      mockFocus.set = setOn
       react.useEffect(() => (on ? cb() : undefined), [cb, on])
     },
     useNavigation: () => navigation,
@@ -380,6 +375,132 @@ describe('the list moving under the choice', () => {
     list(A, B, C)
     await act(() => firePayment())
     expect(new Set(seen)).toEqual(new Set(['pending pending', 'done done']))
+  })
+})
+
+describe('what ends the choice', () => {
+  const app = (locked: boolean, onRender: () => void = () => undefined) => (
+    <UnderLock locked={locked}>
+      <React.Profiler id="history" onRender={onRender}>
+        <HistoryScreen />
+      </React.Profiler>
+    </UnderLock>
+  )
+  const lock = (tree: Tree, locked: boolean, onRender?: () => void) => act(() => tree.update(app(locked, onRender)))
+  const focus = (on: boolean) => act(() => mockFocus.set!(on))
+  const switchWallet = () => act(() => [...mockSwitch].forEach(fire => fire()))
+
+  test('leaving History, in a window with both, and coming back finds nothing chosen', async () => {
+    const tree = await render(app(false))
+    await touch(tree, 'a')
+    await focus(false)
+    expect(choice(tree)).toEqual(NOTHING)
+    await focus(true)
+    expect(choice(tree)).toEqual(NOTHING)
+  })
+
+  test('leaving History in any other window keeps its sheet', async () => {
+    setWindow(402, 874)
+    const tree = await render(app(false))
+    await touch(tree, 'a')
+    await focus(false)
+    await focus(true)
+    expect(choice(tree)).toEqual({ marked: [], pane: null, sheet: 'a' })
+  })
+
+  test('a window that comes to hold both under another screen brings no detail with it', async () => {
+    setWindow(402, 874)
+    const tree = await render(app(false))
+    await touch(tree, 'a')
+    await focus(false)
+    await act(() => setWindow(1280, 800))
+    expect(choice(tree)).toEqual(NOTHING)
+  })
+
+  // Read at every commit, since a choice cleared by an effect is still drawn in the commit before it.
+  test('the lock takes it in the commit that brings it, and the unlock finds nothing chosen', async () => {
+    const drawn: number[] = []
+    let tree!: Tree
+    const read = () => drawn.push(tree.root.findAllByType(TransactionDetail).length)
+    tree = await render(app(false))
+    await touch(tree, 'a')
+    await lock(tree, true, read)
+    expect(drawn.length).toBeGreaterThan(0)
+    expect(new Set(drawn)).toEqual(new Set([0]))
+    await lock(tree, false)
+    expect(choice(tree)).toEqual(NOTHING)
+  })
+
+  test('the lock takes the note being written, and the sheet with it', async () => {
+    const tree = await render(app(false))
+    await touch(tree, 'a')
+    await act(() => noteRow(tree)!.props.onPress())
+    await lock(tree, true)
+    await lock(tree, false)
+    expect(choice(tree)).toEqual(NOTHING)
+    expect(tree.root.findAllByType(Field)).toHaveLength(0)
+    expect(up(tree)).toBe(false)
+  })
+
+  test('a wallet switch takes it, and the next wallet opens with nothing chosen', async () => {
+    const tree = await render(app(false))
+    await touch(tree, 'a')
+    await switchWallet()
+    expect(choice(tree)).toEqual(NOTHING)
+  })
+
+  test('a chosen payment that leaves the list empties the pane, and its return brings nothing back', async () => {
+    const tree = await render(app(false))
+    await touch(tree, 'a')
+    list(B, C)
+    await act(() => firePayment())
+    expect(choice(tree)).toEqual(NOTHING)
+    list(A, B, C)
+    await act(() => firePayment())
+    expect(choice(tree)).toEqual(NOTHING)
+  })
+
+  test('a sheet that lost its row empties as the window comes to hold both', async () => {
+    setWindow(402, 874)
+    const tree = await render(app(false))
+    await touch(tree, 'a')
+    list(B, C)
+    await act(() => firePayment())
+    expect(choice(tree)).toEqual({ marked: [], pane: null, sheet: 'a' })
+    await act(() => setWindow(1280, 800))
+    expect(choice(tree)).toEqual(NOTHING)
+  })
+
+  // Each read is still out as the choice ends, and answers once it has.
+  describe.each<[string, (tree: Tree) => Promise<unknown>]>([
+    ['leaving History', async () => { await focus(false); await focus(true) }],
+    ['the lock', async tree => { await lock(tree, true); await lock(tree, false) }],
+    ['a wallet switch', switchWallet],
+  ])('a read that answers after %s', (_name, end) => {
+    test('of a linked payment, draws nothing', async () => {
+      let answer!: (item: HistoryItem) => void
+      jest.mocked(sparkGetLinkedPayment).mockReturnValue(new Promise(resolve => (answer = resolve)))
+      list(A, pay('b', 2_100, { direction: 'received', refundOf: { send: { paymentId: 'a', walletId: 'primary' }, chain: 'ethereum' } }), C)
+      const tree = await render(app(false))
+      await touch(tree, 'b')
+      await act(() => pane(tree)!.findAllByType(Touch).find(n => textsOf(n).includes(i18n.t('history.detail.view')))!.props.onPress())
+      await end(tree)
+      await act(() => answer(A))
+      expect(choice(tree)).toEqual(NOTHING)
+    })
+
+    test('of a receipt, opens none', async () => {
+      let answer!: (item: HistoryItem) => void
+      jest.mocked(sparkGetPayment).mockReturnValue(new Promise(resolve => (answer = resolve)))
+      const tree = await render(app(false))
+      await touch(tree, 'a')
+      await press(tree, 'Share receipt')
+      await end(tree)
+      await act(() => answer(A))
+      expect(choice(tree)).toEqual(NOTHING)
+      expect(up(tree)).toBe(false)
+      expect(tree.root.findAllByType(ReceiptShare)).toHaveLength(0)
+    })
   })
 })
 
