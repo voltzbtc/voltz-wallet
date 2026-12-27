@@ -43,6 +43,18 @@ test('the activity never hands its saved state to the fragments', () => {
   expect(onCreate).not.toMatch(/super\.onCreate\(savedInstanceState\)/)
 })
 
+// The sizes a fold, a turn and a split window change are handled in place, so what was typed stays.
+// density is absent on purpose: React Native 0.86 keeps text measured for the old one and cuts it short.
+test('the activity stays through a new size and is made again for a new density', () => {
+  const manifest = readFileSync(join(ROOT, 'android/app/src/main/AndroidManifest.xml'), 'utf8')
+  const main = /<activity\s+android:name="\.MainActivity"[\s\S]*?>/.exec(manifest)?.[0]
+  const handled = /android:configChanges="([^"]*)"/.exec(main ?? '')?.[1]?.split('|')
+  expect(handled).toEqual(
+    expect.arrayContaining(['orientation', 'screenLayout', 'screenSize', 'smallestScreenSize']),
+  )
+  expect(handled).not.toContain('density')
+})
+
 // The window is added with the flag already on it, so the boot and the launch screen are covered
 // before any JavaScript runs.
 test('the activity window starts secure, before it is created', () => {

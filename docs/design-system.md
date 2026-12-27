@@ -59,6 +59,14 @@ screen, a sheet and a list ask it for a measure and never read a side inset or a
   line fit. In a short area, a phone lying down or half a window, the gap to the line closes to 12, the
   square goes up to 12 from the edge, and only then it shrinks, to no less than 88. `finderIn` in
   `ScanScreen` answers all three, and the hole in the black and the four corners take the same numbers.
+- **A fold or a turn keeps the screen, a new display density does not.** On Android the activity handles a
+  new size itself, so what was typed, the focus and the keyboard stay. `density` is left out of
+  `configChanges`: with React Native 0.86 a density handled in place leaves text measured for the old one
+  and drawn cut short, amounts included, and an open sheet keeps the old width. The activity is made again
+  instead, which loses what was typed and draws every figure whole. A foldable whose two displays differ in
+  density, and a change of Display size in the settings, both take that path. React Native 0.87 measures text
+  by density (react-native#57084), so an upgrade is when to measure this again. `androidActivity.test.ts`
+  holds the list.
 
 ### Vertical rhythm
 
