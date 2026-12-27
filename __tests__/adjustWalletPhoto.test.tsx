@@ -415,7 +415,9 @@ describe('the stage in a low window', () => {
     await render()
     const body = host().parent!.parent!
     expect(flat(body)).toMatchObject({ flexDirection: 'row', paddingStart: 48, paddingEnd: 40 })
-    expect(tree.root.findAll(n => n === host() || n === row())).toEqual([host(), row()])
+    // By name, since comparing two mounted views walks the whole tree of each.
+    const order = tree.root.findAll(n => n === host() || n === row()).map(n => (n === host() ? 'photo' : 'actions'))
+    expect(order).toEqual(['photo', 'actions'])
     expect(flat(host()).width).toBe(891 - 40 - 48 - (240 + 2 * space.xl))
   })
 
