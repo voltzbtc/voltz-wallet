@@ -1,5 +1,5 @@
 import React from 'react'
-import { Appearance } from 'react-native'
+import { Appearance, ScrollView, StyleSheet } from 'react-native'
 import ReactTestRenderer from 'react-test-renderer'
 import RNFS from 'react-native-fs'
 import '../src/i18n'
@@ -7,9 +7,10 @@ import { AppearanceScreen } from '../src/screens/AppearanceScreen'
 import { MenuRow } from '../src/components/MenuRow'
 import { AppThemeProvider, useTheme } from '../src/hooks/useTheme'
 import { loadAppearancePref } from '../src/wallet/appearance'
+import { space } from '../src/theme'
 
 jest.mock('react-native-safe-area-context', () => ({
-  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+  useSafeAreaInsets: () => ({ top: 0, bottom: 34, left: 0, right: 0 }),
 }))
 
 const FILE = `${RNFS.DocumentDirectoryPath}/settings.json`
@@ -54,6 +55,12 @@ async function tap(label: string): Promise<void> {
     await row!.props.onPress()
   })
 }
+
+// In a low window at a large text size the rows scroll, and the last one has to clear the system's bar.
+it('ends its scroll over the bottom inset', () => {
+  const content = StyleSheet.flatten(tree!.root.findByType(ScrollView).props.contentContainerStyle)
+  expect(content.paddingBottom).toBe(space.xl + 34)
+})
 
 it('offers dark, light and the phone, with dark chosen on a new install', () => {
   expect(rows().map(row => row.props.label)).toEqual(['Dark', 'Light', 'Same as system'])

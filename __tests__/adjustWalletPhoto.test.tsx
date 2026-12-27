@@ -1,6 +1,6 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
-import { Image, StyleSheet } from 'react-native'
+import { I18nManager, Image, StyleSheet } from 'react-native'
 import i18n from '../src/i18n'
 import { AdjustWalletPhotoScreen } from '../src/screens/AdjustWalletPhotoScreen'
 import { GradientButton } from '../src/components/GradientButton'
@@ -91,7 +91,12 @@ beforeEach(() => {
   mockParams = { uri: 'file:///cache/picked.jpg', width: 1000, height: 1000 }
 })
 
+const setRTL = (rtl: boolean): void => {
+  Object.defineProperty(I18nManager, 'isRTL', { configurable: true, value: rtl })
+}
+
 afterEach(() => {
+  setRTL(false)
   setSideInsets(0, 0)
   restoreWindow()
 })
@@ -399,6 +404,38 @@ describe('the stage in a low window', () => {
     await give(603, 331)
     await press(i18n.t('adjustPhoto.use'))
     near(used().crop, { x: 0.25, y: 0.25, w: 0.5, h: 0.5 })
+  })
+
+  // A fold, or the divider of a split window dragged with the other hand.
+  test('a finger held while the box changes moves nothing until it moves', async () => {
+    setWindow(411, 891)
+    await render()
+    await give(411, 408)
+    const middle = { x: 411 / 2, y: STAGE_TOP + 204 }
+    await gesture([{ x: middle.x - 40, y: middle.y }, { x: middle.x + 40, y: middle.y }], [{ x: middle.x - 80, y: middle.y }, { x: middle.x + 80, y: middle.y }])
+    const finger = { x: middle.x + 90, y: middle.y + 60 }
+    await ReactTestRenderer.act(async () => stage().props.onResponderGrant(event([finger])))
+    await give(411, 228)
+    await ReactTestRenderer.act(async () => stage().props.onResponderMove(event([finger])))
+    // From there it follows the finger in the new circle: a quarter of it to the start.
+    const across = 228 - 2 * space.xl
+    await ReactTestRenderer.act(async () => stage().props.onResponderMove(event([{ x: finger.x - across / 4, y: finger.y }])))
+    await ReactTestRenderer.act(async () => stage().props.onResponderRelease(event([finger])))
+    await press(i18n.t('adjustPhoto.use'))
+    near(used().crop, { x: 0.375, y: 0.25, w: 0.5, h: 0.5 })
+  })
+
+  // The platform lays a row out from the start and swaps the padding, so what the screen owes right to left is
+  // the photo first and each inset, which is physical, on the side it is.
+  test('right to left the photo stands first and each inset keeps its side', async () => {
+    setRTL(true)
+    setWindow(891, 411)
+    setSideInsets(40, 48)
+    await render()
+    const body = host().parent!.parent!
+    expect(flat(body)).toMatchObject({ flexDirection: 'row', paddingStart: 48, paddingEnd: 40 })
+    expect(tree.root.findAll(n => n === host() || n === row())).toEqual([host(), row()])
+    expect(flat(host()).width).toBe(891 - 40 - 48 - (240 + 2 * space.xl))
   })
 
   test('the drawing over the photo is whole and covers a stage of a fraction', async () => {
