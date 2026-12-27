@@ -226,7 +226,7 @@ test('opens on the Lightning address with no tap, and mints nothing', async () =
   const tree = await render()
 
   expect(texts(tree).join('')).toContain('alice@breez.tips')
-  expect(tree.root.findAllByType(QRCode)[0].props.value).toBe('lnurl1abc')
+  expect(tree.root.findAllByType(QRCode)[0].props.value).toBe('LNURL1ABC')
   expect(sparkReceive).not.toHaveBeenCalled()
 })
 
@@ -234,7 +234,9 @@ test('with no address, Lightning asks for an amountless invoice on mount', async
   const tree = await render()
 
   expect(sparkReceive).toHaveBeenCalledWith('lightning', undefined, undefined, undefined)
+  // The text to read and copy stays as it came, and only the drawing is in capitals.
   expect(texts(tree).join('')).toContain('lnbc1default')
+  expect(tree.root.findAllByType(QRCode)[0].props.value).toBe('LNBC1DEFAULT')
 })
 
 test('the Spark address comes from More options', async () => {
@@ -1356,7 +1358,7 @@ test('going back to Bitcoin lands on Lightning with the Bitcoin asset', async ()
 
   expect(texts(tree).join('').replace(/\s/g, '')).not.toContain('sparkinvoice1usdb')
   expect(texts(tree).join('')).toContain('alice@breez.tips')
-  expect(tree.root.findAllByType(QRCode)[0].props.value).toBe('lnurl1abc')
+  expect(tree.root.findAllByType(QRCode)[0].props.value).toBe('LNURL1ABC')
 
   // The amount sheet speaks sats again, so the asset came back as well as the rail.
   expect(tree.root.findByType(AmountSheet).props.unit).toBe('sats')
@@ -1830,6 +1832,9 @@ describe('the enlarged code', () => {
       await ReactTestRenderer.act(async () => qrButton(tree).props.onPress())
       await flush()
       const card = zoomCard(tree)
+      const codes = tree.root.findAllByType(QRCode).map(code => code.props.value as string)
+      expect(codes).toEqual([codes[0], codes[0]])
+      expect(codes[0]).toBe(codes[0].toUpperCase())
       if (reduced) {
         expect(atRest(card.transform)).toBe(true)
       } else {

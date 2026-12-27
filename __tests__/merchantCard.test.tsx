@@ -131,8 +131,9 @@ const words = (): string[] =>
     .flatMap(node => node.props.children)
     .filter((child): child is string => typeof child === 'string')
 const has = (line: string): boolean => words().includes(line)
+// The invoice each code on screen carries, read as a scanner does, since the code itself is in capitals.
 const qr = (): string[] =>
-  tree!.root.findAll(node => (node.type as unknown) === 'QRCode').map(node => node.props.value)
+  tree!.root.findAll(node => (node.type as unknown) === 'QRCode').map(node => node.props.value.toLowerCase())
 const button = (label: string): Node | undefined =>
   tree!.root.findAllByType(GradientButton).find(node => node.props.label === label)
 

@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { answerWithin } from '../wallet/answerWithin'
 import { cardExportSize, shareAddressText, shareCardImage } from '../wallet/addressCard'
 import { payLinkFor } from '../wallet/lnaddress'
+import { qrText } from '../wallet/qrText'
 import { space } from '../theme'
 import { AddressCard } from './AddressCard'
 import { ErrorBox } from './ErrorBox'
@@ -107,7 +108,7 @@ export function AddressShareSheet({ card, onClose, mayShare }: Props): React.JSX
               <AddressCard
                 ref={exportCopy}
                 address={card.address}
-                qrValue={card.lnurl}
+                qrValue={qrText(card.lnurl)}
                 invite={t('receive.lnShareInvite')}
                 size={exportSize.width}
                 label={t('receive.lnShareCardLabel', { address: card.address })}
@@ -117,7 +118,7 @@ export function AddressShareSheet({ card, onClose, mayShare }: Props): React.JSX
           <AddressCard
             ref={preview}
             address={card.address}
-            qrValue={card.lnurl}
+            qrValue={qrText(card.lnurl)}
             invite={t('receive.lnShareInvite')}
             size={size}
             label={t('receive.lnShareCardLabel', { address: card.address })}
