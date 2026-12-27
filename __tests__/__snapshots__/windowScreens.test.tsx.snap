@@ -1,0 +1,454 @@
+// Jest Snapshot v1, https://goo.gl/fbAQLP
+
+exports[`on a phone, Android phone Contacts keeps every container it had 1`] = `
+[
+  "View flex 1, paddingBottom 0",
+  "View gap 8, marginBottom 8, paddingHorizontal 24",
+  "View alignContent center, alignItems center, columnGap 8, flexDirection row, flexWrap wrap, paddingHorizontal 16",
+  "View alignItems center, flexDirection row, gap 4, marginBottom 8, paddingHorizontal 24",
+  "View justifyContent center, minWidth 44, paddingHorizontal 12",
+  "View justifyContent center, minWidth 44, paddingHorizontal 12",
+  "View flex 1",
+  "RCTScrollView  (content padding 24, paddingBottom 24, paddingTop 8)",
+  "View ",
+  "View ",
+  "View alignItems center, flexDirection row, gap 12, justifyContent center, minWidth 44, padding 16",
+  "View alignItems center, justifyContent center, width 40",
+  "View flex 1, gap 4",
+  "View alignItems center, flexDirection row, gap 4",
+  "View ",
+  "View alignItems center, flexDirection row, gap 12, justifyContent center, minWidth 44, padding 16",
+  "View alignItems center, justifyContent center, width 40",
+  "View flex 1, gap 4",
+  "View alignItems center, flexDirection row, gap 4",
+  "View ",
+  "View alignItems center, flexDirection row, gap 12, justifyContent center, minWidth 44, padding 16",
+  "View alignItems center, justifyContent center, width 40",
+  "View flex 1, gap 4",
+  "View alignItems center, flexDirection row, gap 4",
+  "View ",
+  "View alignItems center, flexDirection row, gap 8, justifyContent flex-start, marginTop 4, minWidth 44, paddingHorizontal 4, paddingVertical 12",
+]
+`;
+
+exports[`on a phone, Android phone Home keeps every container it had 1`] = `
+[
+  "View flex 1",
+  "RCTScrollView flex 1 (content paddingBottom 24, paddingHorizontal 24, paddingTop 24)",
+  "View ",
+  "View alignItems center, gap 8, marginBottom 0",
+  "View alignItems center, flexDirection row, gap 8, justifyContent center, maxWidth 100%",
+  "View alignItems center, alignSelf stretch, gap 8",
+  "View alignItems center, alignSelf stretch, gap 8",
+  "View alignItems center, justifyContent center, minWidth 44",
+  "View alignItems center, flexShrink 1, gap 8, minWidth 0",
+  "View alignItems center",
+  "View justifyContent center, maxWidth 100%, minWidth 20",
+  "View alignItems center, flexDirection row, gap 4",
+  "View alignItems center, flexDirection row, gap 8, marginTop 32",
+  "View flex 1",
+  "View alignItems center, justifyContent center, paddingHorizontal 16, paddingVertical 14",
+  "View alignItems center, flexDirection row, gap 4, maxWidth 100%",
+  "View flex 1",
+  "View alignItems center, justifyContent center, paddingHorizontal 16, paddingVertical 14",
+  "View alignItems center, flexDirection row, gap 4, maxWidth 100%",
+  "View marginTop 32",
+  "View alignContent center, alignItems center, flexDirection row, flexWrap wrap, justifyContent space-between, marginBottom 12",
+  "View alignItems center, flexDirection row, gap 4, justifyContent flex-end, minWidth 44",
+  "View alignItems center, flexDirection row, gap 8, justifyContent flex-start, marginTop 4, minWidth 44, paddingHorizontal 0, paddingVertical 12",
+  "View justifyContent center, minWidth 44, paddingHorizontal 24",
+  "View alignItems flex-start, flexDirection row, flexGrow 1, flexShrink 1, gap 12, minWidth 0",
+  "View flexGrow 1, flexShrink 1, minWidth 0",
+]
+`;
+
+exports[`on a phone, Android phone Receive keeps every container it had 1`] = `
+[
+  "RCTScrollView flex 1 (content gap 32, paddingBottom 24, paddingHorizontal 24, paddingTop 24)",
+  "View ",
+  "View gap 8",
+  "View flexDirection row, gap 4, padding 4",
+  "View alignItems center, flex 1, flexDirection row, gap 4, justifyContent center, paddingVertical 8",
+  "View alignItems center, flex 1, flexDirection row, gap 4, justifyContent center, paddingVertical 8",
+  "View alignItems center, flexDirection row, gap 8, justifyContent center, minWidth 44, paddingVertical 12",
+  "View gap 8",
+  "View alignItems center, justifyContent center, padding 16",
+  "View alignItems center, gap 8, marginTop 12, paddingHorizontal 8",
+  "View justifyContent center, minWidth 44",
+  "View alignItems center, flexDirection row, gap 8",
+  "View flex 1",
+  "View alignItems center, justifyContent center, paddingHorizontal 16, paddingVertical 14",
+  "View alignItems center, flexDirection row, gap 4, maxWidth 100%",
+  "View flex 1",
+  "View alignItems center, justifyContent center, paddingHorizontal 16, paddingVertical 14",
+  "View alignItems center, flexDirection row, gap 4, maxWidth 100%",
+  "View alignItems center, flexDirection row, gap 8, justifyContent center, minWidth 44, paddingVertical 12",
+]
+`;
+
+exports[`on a phone, Android phone Send keeps every container it had 1`] = `
+[
+  "View flex 1",
+  "View flex 1, paddingBottom 0",
+  "RCTScrollView flex 1 (content paddingBottom 24, paddingHorizontal 24, paddingTop 24)",
+  "View ",
+  "View gap 8",
+  "View alignContent center, alignItems flex-start, columnGap 8, flexDirection row, flexWrap nowrap, paddingHorizontal 16",
+  "View alignItems center, flexDirection row, gap 8, marginTop 12",
+  "View alignItems center, flex 1, flexDirection row, gap 8, justifyContent center, minWidth 44, paddingVertical 12",
+  "View alignItems center, flex 1, flexDirection row, gap 8, justifyContent center, minWidth 44, paddingVertical 12",
+  "View alignItems center, flex 1, flexDirection row, gap 8, justifyContent center, minWidth 44, paddingVertical 12",
+]
+`;
+
+exports[`on a phone, Android phone a sheet with a list keeps every container it had 1`] = `
+[
+  "Modal ",
+  "View flex 1, paddingBottom 0",
+  "View gap 16, paddingBottom 24, paddingHorizontal 24",
+  "View gap 8",
+  "View alignContent center, alignItems center, columnGap 8, flexDirection row, flexWrap wrap, paddingHorizontal 16",
+  "RCTScrollView alignSelf stretch",
+  "View ",
+  "View ",
+  "View alignItems center, flexDirection row, gap 12, justifyContent center, marginHorizontal -24, minWidth 44, paddingHorizontal 24, paddingVertical 12",
+  "View alignItems center, justifyContent center, width 36",
+  "View alignItems center, flexDirection row, flexGrow 1, flexShrink 1, gap 12, minWidth 0",
+  "View flexGrow 1, flexShrink 1, minWidth 0",
+  "View gap 4",
+  "View alignItems flex-end, flexShrink 0, maxWidth 60%, minWidth 0",
+  "View ",
+  "View alignItems center, flexDirection row, gap 12, justifyContent center, marginHorizontal -24, minWidth 44, paddingHorizontal 24, paddingVertical 12",
+  "View alignItems center, justifyContent center, width 36",
+  "View alignItems center, flexDirection row, flexGrow 1, flexShrink 1, gap 12, minWidth 0",
+  "View flexGrow 1, flexShrink 1, minWidth 0",
+  "View gap 4",
+  "View alignItems flex-end, flexShrink 0, maxWidth 60%, minWidth 0",
+]
+`;
+
+exports[`on a phone, Android phone the menu keeps every container it had 1`] = `
+[
+  "View width 85%",
+  "RCTScrollView marginTop 0 (content flexGrow 1, paddingBottom 16, paddingEnd 24, paddingStart 24, paddingTop 16)",
+  "View ",
+  "View flex 1, gap 16",
+  "View ",
+  "View alignItems center, flexDirection row, gap 16, justifyContent center, marginHorizontal -24, minWidth 44, paddingHorizontal 24, paddingVertical 16",
+  "View alignItems center, flexDirection row, gap 16, justifyContent center, marginHorizontal -24, minWidth 44, paddingHorizontal 24, paddingVertical 16",
+  "View alignItems center, flexDirection row, gap 16, justifyContent center, marginHorizontal -24, minWidth 44, paddingHorizontal 24, paddingVertical 16",
+  "View alignItems center, flexDirection row, gap 16, justifyContent center, marginHorizontal -24, minWidth 44, paddingHorizontal 24, paddingVertical 16",
+  "View alignItems center, flexDirection row, gap 16, justifyContent center, marginHorizontal -24, minWidth 44, paddingHorizontal 24, paddingVertical 16",
+  "View alignItems center, flexDirection row, gap 16, justifyContent center, marginHorizontal -24, minWidth 44, paddingHorizontal 24, paddingVertical 16",
+  "View alignItems center, flexDirection row, gap 16, justifyContent center, marginHorizontal -24, minWidth 44, paddingHorizontal 24, paddingVertical 16",
+  "View alignItems center, flexDirection row, gap 16, justifyContent center, marginHorizontal -24, minWidth 44, paddingHorizontal 24, paddingVertical 16",
+  "View alignItems center, flexDirection row, gap 16, justifyContent center, marginHorizontal -24, minWidth 44, paddingHorizontal 24, paddingVertical 16",
+  "View alignItems center, flexDirection row, gap 16, justifyContent center, marginHorizontal -24, minWidth 44, paddingHorizontal 24, paddingVertical 16",
+  "View alignItems center, flexDirection row, gap 16, justifyContent center, marginHorizontal -24, minWidth 44, paddingHorizontal 24, paddingVertical 16",
+  "View alignItems center, flexDirection row, gap 16, justifyContent center, marginHorizontal -24, minWidth 44, paddingHorizontal 24, paddingVertical 16",
+  "View alignItems center, flexDirection row, gap 16, justifyContent center, marginHorizontal -24, minWidth 44, paddingHorizontal 24, paddingVertical 16",
+  "View alignItems center, flexDirection row, gap 16, justifyContent center, marginHorizontal -24, minWidth 44, paddingHorizontal 24, paddingVertical 16",
+]
+`;
+
+exports[`on a phone, iPhone Contacts keeps every container it had 1`] = `
+[
+  "View flex 1, paddingBottom 0",
+  "View gap 8, marginBottom 8, paddingHorizontal 24",
+  "View alignContent center, alignItems center, columnGap 8, flexDirection row, flexWrap wrap, paddingHorizontal 16",
+  "View alignItems center, flexDirection row, gap 4, marginBottom 8, paddingHorizontal 24",
+  "View justifyContent center, minWidth 44, paddingHorizontal 12",
+  "View justifyContent center, minWidth 44, paddingHorizontal 12",
+  "View flex 1",
+  "RCTScrollView  (content padding 24, paddingBottom 24, paddingTop 8)",
+  "View ",
+  "View ",
+  "View alignItems center, flexDirection row, gap 12, justifyContent center, minWidth 44, padding 16",
+  "View alignItems center, justifyContent center, width 40",
+  "View flex 1, gap 4",
+  "View alignItems center, flexDirection row, gap 4",
+  "View ",
+  "View alignItems center, flexDirection row, gap 12, justifyContent center, minWidth 44, padding 16",
+  "View alignItems center, justifyContent center, width 40",
+  "View flex 1, gap 4",
+  "View alignItems center, flexDirection row, gap 4",
+  "View ",
+  "View alignItems center, flexDirection row, gap 12, justifyContent center, minWidth 44, padding 16",
+  "View alignItems center, justifyContent center, width 40",
+  "View flex 1, gap 4",
+  "View alignItems center, flexDirection row, gap 4",
+  "View ",
+  "View alignItems center, flexDirection row, gap 8, justifyContent flex-start, marginTop 4, minWidth 44, paddingHorizontal 4, paddingVertical 12",
+]
+`;
+
+exports[`on a phone, iPhone Home keeps every container it had 1`] = `
+[
+  "View flex 1",
+  "RCTScrollView flex 1 (content paddingBottom 24, paddingHorizontal 24, paddingTop 24)",
+  "View ",
+  "View alignItems center, gap 8, marginBottom 0",
+  "View alignItems center, flexDirection row, gap 8, justifyContent center, maxWidth 100%",
+  "View alignItems center, alignSelf stretch, gap 8",
+  "View alignItems center, alignSelf stretch, gap 8",
+  "View alignItems center, justifyContent center, minWidth 44",
+  "View alignItems center, flexShrink 1, gap 8, minWidth 0",
+  "View alignItems center",
+  "View justifyContent center, maxWidth 100%, minWidth 20",
+  "View alignItems center, flexDirection row, gap 4",
+  "View alignItems center, flexDirection row, gap 8, marginTop 32",
+  "View flex 1",
+  "View alignItems center, justifyContent center, paddingHorizontal 16, paddingVertical 14",
+  "View alignItems center, flexDirection row, gap 4, maxWidth 100%",
+  "View flex 1",
+  "View alignItems center, justifyContent center, paddingHorizontal 16, paddingVertical 14",
+  "View alignItems center, flexDirection row, gap 4, maxWidth 100%",
+  "View marginTop 32",
+  "View alignContent center, alignItems center, flexDirection row, flexWrap wrap, justifyContent space-between, marginBottom 12",
+  "View alignItems center, flexDirection row, gap 4, justifyContent flex-end, minWidth 44",
+  "View alignItems center, flexDirection row, gap 8, justifyContent flex-start, marginTop 4, minWidth 44, paddingHorizontal 0, paddingVertical 12",
+  "View justifyContent center, minWidth 44, paddingHorizontal 24",
+  "View alignItems flex-start, flexDirection row, flexGrow 1, flexShrink 1, gap 12, minWidth 0",
+  "View flexGrow 1, flexShrink 1, minWidth 0",
+]
+`;
+
+exports[`on a phone, iPhone Receive keeps every container it had 1`] = `
+[
+  "RCTScrollView flex 1 (content gap 32, paddingBottom 24, paddingHorizontal 24, paddingTop 24)",
+  "View ",
+  "View gap 8",
+  "View flexDirection row, gap 4, padding 4",
+  "View alignItems center, flex 1, flexDirection row, gap 4, justifyContent center, paddingVertical 8",
+  "View alignItems center, flex 1, flexDirection row, gap 4, justifyContent center, paddingVertical 8",
+  "View alignItems center, flexDirection row, gap 8, justifyContent center, minWidth 44, paddingVertical 12",
+  "View gap 8",
+  "View alignItems center, justifyContent center, padding 16",
+  "View alignItems center, gap 8, marginTop 12, paddingHorizontal 8",
+  "View justifyContent center, minWidth 44",
+  "View alignItems center, flexDirection row, gap 8",
+  "View flex 1",
+  "View alignItems center, justifyContent center, paddingHorizontal 16, paddingVertical 14",
+  "View alignItems center, flexDirection row, gap 4, maxWidth 100%",
+  "View flex 1",
+  "View alignItems center, justifyContent center, paddingHorizontal 16, paddingVertical 14",
+  "View alignItems center, flexDirection row, gap 4, maxWidth 100%",
+  "View alignItems center, flexDirection row, gap 8, justifyContent center, minWidth 44, paddingVertical 12",
+]
+`;
+
+exports[`on a phone, iPhone SE Contacts keeps every container it had 1`] = `
+[
+  "View flex 1, paddingBottom 0",
+  "View gap 8, marginBottom 8, paddingHorizontal 24",
+  "View alignContent center, alignItems center, columnGap 8, flexDirection row, flexWrap wrap, paddingHorizontal 16",
+  "View alignItems center, flexDirection row, gap 4, marginBottom 8, paddingHorizontal 24",
+  "View justifyContent center, minWidth 44, paddingHorizontal 12",
+  "View justifyContent center, minWidth 44, paddingHorizontal 12",
+  "View flex 1",
+  "RCTScrollView  (content padding 24, paddingBottom 24, paddingTop 8)",
+  "View ",
+  "View ",
+  "View alignItems center, flexDirection row, gap 12, justifyContent center, minWidth 44, padding 16",
+  "View alignItems center, justifyContent center, width 40",
+  "View flex 1, gap 4",
+  "View alignItems center, flexDirection row, gap 4",
+  "View ",
+  "View alignItems center, flexDirection row, gap 12, justifyContent center, minWidth 44, padding 16",
+  "View alignItems center, justifyContent center, width 40",
+  "View flex 1, gap 4",
+  "View alignItems center, flexDirection row, gap 4",
+  "View ",
+  "View alignItems center, flexDirection row, gap 12, justifyContent center, minWidth 44, padding 16",
+  "View alignItems center, justifyContent center, width 40",
+  "View flex 1, gap 4",
+  "View alignItems center, flexDirection row, gap 4",
+  "View ",
+  "View alignItems center, flexDirection row, gap 8, justifyContent flex-start, marginTop 4, minWidth 44, paddingHorizontal 4, paddingVertical 12",
+]
+`;
+
+exports[`on a phone, iPhone SE Home keeps every container it had 1`] = `
+[
+  "View flex 1",
+  "RCTScrollView flex 1 (content paddingBottom 24, paddingHorizontal 24, paddingTop 24)",
+  "View ",
+  "View alignItems center, gap 8, marginBottom 0",
+  "View alignItems center, flexDirection row, gap 8, justifyContent center, maxWidth 100%",
+  "View alignItems center, alignSelf stretch, gap 8",
+  "View alignItems center, alignSelf stretch, gap 8",
+  "View alignItems center, justifyContent center, minWidth 44",
+  "View alignItems center, flexShrink 1, gap 8, minWidth 0",
+  "View alignItems center",
+  "View justifyContent center, maxWidth 100%, minWidth 20",
+  "View alignItems center, flexDirection row, gap 4",
+  "View alignItems center, flexDirection row, gap 8, marginTop 32",
+  "View flex 1",
+  "View alignItems center, justifyContent center, paddingHorizontal 16, paddingVertical 14",
+  "View alignItems center, flexDirection row, gap 4, maxWidth 100%",
+  "View flex 1",
+  "View alignItems center, justifyContent center, paddingHorizontal 16, paddingVertical 14",
+  "View alignItems center, flexDirection row, gap 4, maxWidth 100%",
+  "View marginTop 32",
+  "View alignContent center, alignItems center, flexDirection row, flexWrap wrap, justifyContent space-between, marginBottom 12",
+  "View alignItems center, flexDirection row, gap 4, justifyContent flex-end, minWidth 44",
+  "View alignItems center, flexDirection row, gap 8, justifyContent flex-start, marginTop 4, minWidth 44, paddingHorizontal 0, paddingVertical 12",
+  "View justifyContent center, minWidth 44, paddingHorizontal 24",
+  "View alignItems flex-start, flexDirection row, flexGrow 1, flexShrink 1, gap 12, minWidth 0",
+  "View flexGrow 1, flexShrink 1, minWidth 0",
+]
+`;
+
+exports[`on a phone, iPhone SE Receive keeps every container it had 1`] = `
+[
+  "RCTScrollView flex 1 (content gap 32, paddingBottom 24, paddingHorizontal 24, paddingTop 24)",
+  "View ",
+  "View gap 8",
+  "View flexDirection row, gap 4, padding 4",
+  "View alignItems center, flex 1, flexDirection row, gap 4, justifyContent center, paddingVertical 8",
+  "View alignItems center, flex 1, flexDirection row, gap 4, justifyContent center, paddingVertical 8",
+  "View alignItems center, flexDirection row, gap 8, justifyContent center, minWidth 44, paddingVertical 12",
+  "View gap 8",
+  "View alignItems center, justifyContent center, padding 16",
+  "View alignItems center, gap 8, marginTop 12, paddingHorizontal 8",
+  "View justifyContent center, minWidth 44",
+  "View alignItems center, flexDirection row, gap 8",
+  "View flex 1",
+  "View alignItems center, justifyContent center, paddingHorizontal 16, paddingVertical 14",
+  "View alignItems center, flexDirection row, gap 4, maxWidth 100%",
+  "View flex 1",
+  "View alignItems center, justifyContent center, paddingHorizontal 16, paddingVertical 14",
+  "View alignItems center, flexDirection row, gap 4, maxWidth 100%",
+  "View alignItems center, flexDirection row, gap 8, justifyContent center, minWidth 44, paddingVertical 12",
+]
+`;
+
+exports[`on a phone, iPhone SE Send keeps every container it had 1`] = `
+[
+  "View flex 1",
+  "View flex 1, paddingBottom 0",
+  "RCTScrollView flex 1 (content paddingBottom 24, paddingHorizontal 24, paddingTop 24)",
+  "View ",
+  "View gap 8",
+  "View alignContent center, alignItems flex-start, columnGap 8, flexDirection row, flexWrap nowrap, paddingHorizontal 16",
+  "View alignItems center, flexDirection row, gap 8, marginTop 12",
+  "View alignItems center, flex 1, flexDirection row, gap 8, justifyContent center, minWidth 44, paddingVertical 12",
+  "View alignItems center, flex 1, flexDirection row, gap 8, justifyContent center, minWidth 44, paddingVertical 12",
+  "View alignItems center, flex 1, flexDirection row, gap 8, justifyContent center, minWidth 44, paddingVertical 12",
+]
+`;
+
+exports[`on a phone, iPhone SE a sheet with a list keeps every container it had 1`] = `
+[
+  "Modal ",
+  "View flex 1, paddingBottom 0",
+  "View gap 16, paddingBottom 24, paddingHorizontal 24",
+  "View gap 8",
+  "View alignContent center, alignItems center, columnGap 8, flexDirection row, flexWrap wrap, paddingHorizontal 16",
+  "RCTScrollView alignSelf stretch",
+  "View ",
+  "View ",
+  "View alignItems center, flexDirection row, gap 12, justifyContent center, marginHorizontal -24, minWidth 44, paddingHorizontal 24, paddingVertical 12",
+  "View alignItems center, justifyContent center, width 36",
+  "View alignItems center, flexDirection row, flexGrow 1, flexShrink 1, gap 12, minWidth 0",
+  "View flexGrow 1, flexShrink 1, minWidth 0",
+  "View gap 4",
+  "View alignItems flex-end, flexShrink 0, maxWidth 60%, minWidth 0",
+  "View ",
+  "View alignItems center, flexDirection row, gap 12, justifyContent center, marginHorizontal -24, minWidth 44, paddingHorizontal 24, paddingVertical 12",
+  "View alignItems center, justifyContent center, width 36",
+  "View alignItems center, flexDirection row, flexGrow 1, flexShrink 1, gap 12, minWidth 0",
+  "View flexGrow 1, flexShrink 1, minWidth 0",
+  "View gap 4",
+  "View alignItems flex-end, flexShrink 0, maxWidth 60%, minWidth 0",
+]
+`;
+
+exports[`on a phone, iPhone SE the menu keeps every container it had 1`] = `
+[
+  "View width 85%",
+  "RCTScrollView marginTop 0 (content flexGrow 1, paddingBottom 16, paddingEnd 24, paddingStart 24, paddingTop 16)",
+  "View ",
+  "View flex 1, gap 16",
+  "View ",
+  "View alignItems center, flexDirection row, gap 16, justifyContent center, marginHorizontal -24, minWidth 44, paddingHorizontal 24, paddingVertical 16",
+  "View alignItems center, flexDirection row, gap 16, justifyContent center, marginHorizontal -24, minWidth 44, paddingHorizontal 24, paddingVertical 16",
+  "View alignItems center, flexDirection row, gap 16, justifyContent center, marginHorizontal -24, minWidth 44, paddingHorizontal 24, paddingVertical 16",
+  "View alignItems center, flexDirection row, gap 16, justifyContent center, marginHorizontal -24, minWidth 44, paddingHorizontal 24, paddingVertical 16",
+  "View alignItems center, flexDirection row, gap 16, justifyContent center, marginHorizontal -24, minWidth 44, paddingHorizontal 24, paddingVertical 16",
+  "View alignItems center, flexDirection row, gap 16, justifyContent center, marginHorizontal -24, minWidth 44, paddingHorizontal 24, paddingVertical 16",
+  "View alignItems center, flexDirection row, gap 16, justifyContent center, marginHorizontal -24, minWidth 44, paddingHorizontal 24, paddingVertical 16",
+  "View alignItems center, flexDirection row, gap 16, justifyContent center, marginHorizontal -24, minWidth 44, paddingHorizontal 24, paddingVertical 16",
+  "View alignItems center, flexDirection row, gap 16, justifyContent center, marginHorizontal -24, minWidth 44, paddingHorizontal 24, paddingVertical 16",
+  "View alignItems center, flexDirection row, gap 16, justifyContent center, marginHorizontal -24, minWidth 44, paddingHorizontal 24, paddingVertical 16",
+  "View alignItems center, flexDirection row, gap 16, justifyContent center, marginHorizontal -24, minWidth 44, paddingHorizontal 24, paddingVertical 16",
+  "View alignItems center, flexDirection row, gap 16, justifyContent center, marginHorizontal -24, minWidth 44, paddingHorizontal 24, paddingVertical 16",
+  "View alignItems center, flexDirection row, gap 16, justifyContent center, marginHorizontal -24, minWidth 44, paddingHorizontal 24, paddingVertical 16",
+  "View alignItems center, flexDirection row, gap 16, justifyContent center, marginHorizontal -24, minWidth 44, paddingHorizontal 24, paddingVertical 16",
+]
+`;
+
+exports[`on a phone, iPhone Send keeps every container it had 1`] = `
+[
+  "View flex 1",
+  "View flex 1, paddingBottom 0",
+  "RCTScrollView flex 1 (content paddingBottom 24, paddingHorizontal 24, paddingTop 24)",
+  "View ",
+  "View gap 8",
+  "View alignContent center, alignItems flex-start, columnGap 8, flexDirection row, flexWrap nowrap, paddingHorizontal 16",
+  "View alignItems center, flexDirection row, gap 8, marginTop 12",
+  "View alignItems center, flex 1, flexDirection row, gap 8, justifyContent center, minWidth 44, paddingVertical 12",
+  "View alignItems center, flex 1, flexDirection row, gap 8, justifyContent center, minWidth 44, paddingVertical 12",
+  "View alignItems center, flex 1, flexDirection row, gap 8, justifyContent center, minWidth 44, paddingVertical 12",
+]
+`;
+
+exports[`on a phone, iPhone a sheet with a list keeps every container it had 1`] = `
+[
+  "Modal ",
+  "View flex 1, paddingBottom 0",
+  "View gap 16, paddingBottom 24, paddingHorizontal 24",
+  "View gap 8",
+  "View alignContent center, alignItems center, columnGap 8, flexDirection row, flexWrap wrap, paddingHorizontal 16",
+  "RCTScrollView alignSelf stretch",
+  "View ",
+  "View ",
+  "View alignItems center, flexDirection row, gap 12, justifyContent center, marginHorizontal -24, minWidth 44, paddingHorizontal 24, paddingVertical 12",
+  "View alignItems center, justifyContent center, width 36",
+  "View alignItems center, flexDirection row, flexGrow 1, flexShrink 1, gap 12, minWidth 0",
+  "View flexGrow 1, flexShrink 1, minWidth 0",
+  "View gap 4",
+  "View alignItems flex-end, flexShrink 0, maxWidth 60%, minWidth 0",
+  "View ",
+  "View alignItems center, flexDirection row, gap 12, justifyContent center, marginHorizontal -24, minWidth 44, paddingHorizontal 24, paddingVertical 12",
+  "View alignItems center, justifyContent center, width 36",
+  "View alignItems center, flexDirection row, flexGrow 1, flexShrink 1, gap 12, minWidth 0",
+  "View flexGrow 1, flexShrink 1, minWidth 0",
+  "View gap 4",
+  "View alignItems flex-end, flexShrink 0, maxWidth 60%, minWidth 0",
+]
+`;
+
+exports[`on a phone, iPhone the menu keeps every container it had 1`] = `
+[
+  "View width 85%",
+  "RCTScrollView marginTop 0 (content flexGrow 1, paddingBottom 16, paddingEnd 24, paddingStart 24, paddingTop 16)",
+  "View ",
+  "View flex 1, gap 16",
+  "View ",
+  "View alignItems center, flexDirection row, gap 16, justifyContent center, marginHorizontal -24, minWidth 44, paddingHorizontal 24, paddingVertical 16",
+  "View alignItems center, flexDirection row, gap 16, justifyContent center, marginHorizontal -24, minWidth 44, paddingHorizontal 24, paddingVertical 16",
+  "View alignItems center, flexDirection row, gap 16, justifyContent center, marginHorizontal -24, minWidth 44, paddingHorizontal 24, paddingVertical 16",
+  "View alignItems center, flexDirection row, gap 16, justifyContent center, marginHorizontal -24, minWidth 44, paddingHorizontal 24, paddingVertical 16",
+  "View alignItems center, flexDirection row, gap 16, justifyContent center, marginHorizontal -24, minWidth 44, paddingHorizontal 24, paddingVertical 16",
+  "View alignItems center, flexDirection row, gap 16, justifyContent center, marginHorizontal -24, minWidth 44, paddingHorizontal 24, paddingVertical 16",
+  "View alignItems center, flexDirection row, gap 16, justifyContent center, marginHorizontal -24, minWidth 44, paddingHorizontal 24, paddingVertical 16",
+  "View alignItems center, flexDirection row, gap 16, justifyContent center, marginHorizontal -24, minWidth 44, paddingHorizontal 24, paddingVertical 16",
+  "View alignItems center, flexDirection row, gap 16, justifyContent center, marginHorizontal -24, minWidth 44, paddingHorizontal 24, paddingVertical 16",
+  "View alignItems center, flexDirection row, gap 16, justifyContent center, marginHorizontal -24, minWidth 44, paddingHorizontal 24, paddingVertical 16",
+  "View alignItems center, flexDirection row, gap 16, justifyContent center, marginHorizontal -24, minWidth 44, paddingHorizontal 24, paddingVertical 16",
+  "View alignItems center, flexDirection row, gap 16, justifyContent center, marginHorizontal -24, minWidth 44, paddingHorizontal 24, paddingVertical 16",
+  "View alignItems center, flexDirection row, gap 16, justifyContent center, marginHorizontal -24, minWidth 44, paddingHorizontal 24, paddingVertical 16",
+  "View alignItems center, flexDirection row, gap 16, justifyContent center, marginHorizontal -24, minWidth 44, paddingHorizontal 24, paddingVertical 16",
+]
+`;
