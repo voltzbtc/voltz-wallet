@@ -96,6 +96,24 @@ afterEach(() => {
   restoreWindow()
 })
 
+const host = () => tree.root.find(n => n.props.testID === 'adjust-stage' && typeof n.type === 'string')
+const flat = (node: ReactTestRenderer.ReactTestInstance) => StyleSheet.flatten(node.props.style) ?? {}
+
+async function give(width: number, height: number): Promise<void> {
+  await ReactTestRenderer.act(async () => {
+    host().props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width, height } } })
+  })
+}
+
+// The dimmed page and the circle left clear in it, as drawn.
+function drawn() {
+  const [, width, height, left, middle, radius, across] =
+    /^M0 0H([\d.]+)V([\d.]+)H0Z M([\d.]+) ([\d.]+)a([\d.]+) [\d.]+ 0 1 0 ([\d.]+) 0a/
+      .exec(tree.root.findAll(node => node.props.fillRule === 'evenodd')[0]!.props.d)!
+      .map(Number)
+  return { width, height, left, middle, radius, across }
+}
+
 describe('leaving', () => {
   test('Cancel discards the picker copy and hands nothing back', async () => {
     await render()
@@ -211,15 +229,10 @@ describe('the gestures', () => {
 // The photo, its mask and the touch centre all come from one width, which is the one the stage is given.
 describe('the stage in a wide window', () => {
   const drawnPath = () => tree.root.findAll(node => node.props.fillRule === 'evenodd')[0]!.props.d as string
-  const giveWidth = async (width: number): Promise<void> => {
-    await ReactTestRenderer.act(async () => {
-      tree.root
-        .find(n => n.props.testID === 'adjust-stage' && typeof n.type === 'string')
-        .props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width, height: 400 } } })
-    })
-  }
+  // As tall as the stage asks to be at that width, which these windows have the room for.
+  const giveWidth = (width: number) => give(width, Math.min(width - 2 * space.xl, 360) + 2 * space.xl)
 
-  test.each(WIDE)('$name keeps it to the width of the form it opens from, and clear of both sides', async window => {
+  test.each(WIDE.filter(window => window.height >= 600))('$name keeps it to the width of the form it opens from, and clear of both sides', async window => {
     setWindow(window.width, window.height)
     setSideInsets(window.left, window.right)
     await render()
@@ -253,5 +266,146 @@ describe('the stage in a wide window', () => {
     await giveWidth(390)
     await press(i18n.t('adjustPhoto.use'))
     near(used().crop, { x: 0.25, y: 0.25, w: 0.5, h: 0.5 })
+  })
+})
+
+describe('the stage in a low window', () => {
+  const buttons = () => tree.root.findAllByType(GradientButton)
+  const row = () => {
+    let at = buttons()[0]!.parent!
+    while (at.findAllByType(GradientButton).length < 2) {
+      at = at.parent!
+    }
+    return at
+  }
+  const arrangement = () =>
+    flat(host()).width !== undefined ? 'beside' : flat(row()).flexDirection === 'row' ? 'row' : 'column'
+
+  // The window, how the actions stand, and what is kept around the circle.
+  test.each([
+    { width: 360, height: 640, stands: 'column', around: 24 },
+    { width: 411, height: 480, stands: 'column', around: 24 },
+    { width: 411, height: 479, stands: 'row', around: 12 },
+    { width: 320, height: 360, stands: 'row', around: 12 },
+    { width: 511, height: 479, stands: 'row', around: 12 },
+    { width: 512, height: 479, stands: 'beside', around: 12 },
+    { width: 640, height: 599, stands: 'beside', around: 12 },
+    { width: 640, height: 600, stands: 'column', around: 24 },
+    { width: 891, height: 411, stands: 'beside', around: 12 },
+  ])('$width x $height stands its actions in a $stands', async ({ width, height, stands, around }) => {
+    setWindow(width, height)
+    await render()
+    expect(arrangement()).toBe(stands)
+    await give(300, 200)
+    const at = drawn()
+    expect(at).toMatchObject({ width: 300, height: 200, across: 200 - 2 * around, middle: 100 })
+    expect(at.radius).toBe(at.across! / 2)
+    expect(at.left).toBe(150 - at.radius!)
+    // The photo stands on the same centre, or the crop would not be what the circle shows.
+    const photo = flat(tree.root.findByType(Image)) as { left: number; top: number; width: number; height: number }
+    expect([photo.left + photo.width / 2, photo.top + photo.height / 2]).toEqual([150, 100])
+    expect(buttons().map(button => button.props.singleLine)).toEqual(Array(2).fill(stands === 'row'))
+    expect(flat(row()).flexDirection).toBe(stands === 'row' ? 'row' : undefined)
+    // At the bottom of the page under the photo, and in the middle of the height beside it.
+    expect(flat(row()).marginTop).toBe(stands === 'beside' ? undefined : 'auto')
+  })
+
+  test('in one column the stage gives way to the words and the actions, and never the other way', async () => {
+    setWindow(360, 640)
+    await render()
+    expect(flat(host())).toMatchObject({ height: 360, flexShrink: 1, marginTop: space.xl })
+    // What is asked for does not follow what is given, or the stage could only ever get smaller.
+    await give(360, 296)
+    expect(flat(host()).height).toBe(360)
+    expect(drawn().across).toBe(248)
+    await give(360, 360)
+    expect(drawn().across).toBe(312)
+  })
+
+  test('beside its actions the stage takes the rest of the width between the insets', async () => {
+    setWindow(891, 411)
+    setSideInsets(40, 48)
+    await render()
+    expect(flat(host()).width).toBe(891 - 40 - 48 - (240 + 2 * space.xl))
+    expect(clearance(host())).toEqual({ start: 40, end: 48 })
+    // The page's own 24 under its content goes, and what is left clears the bottom inset alone.
+    expect(flat(host().parent!.parent!).paddingBottom).toBe(0)
+  })
+
+  // Without the words' own room they go and each label keeps one line, or the largest text sizes would leave
+  // the circle nothing and push Cancel out of the window.
+  test.each([
+    // The largest iPhone text on the phones it leaves short, and on one tall enough.
+    ['column', 375, 667, 3.571, false],
+    ['column', 402, 874, 3.571, false],
+    ['column', 440, 1046, 3.571, true],
+    ['column', 402, 874, 2, true],
+    ['column', 411, 480, 1, true],
+    ['column', 411, 545, 1.3, false],
+    ['column', 411, 546, 1.3, true],
+    // Beside the photo and in the row the window is low, and the words need less of it.
+    ['beside', 640, 360, 1, true],
+    ['beside', 640, 519, 2, false],
+    ['beside', 640, 520, 2, true],
+    ['row', 320, 360, 1, true],
+    ['row', 320, 360, 2, false],
+    ['row', 411, 434, 1.5, false],
+    ['row', 411, 435, 1.5, true],
+  ])('in a %s of %d x %d at text %d the words are drawn: %s', async (stands, width, height, scale, words) => {
+    const hints = () => tree.root.findAll(n => (n.type as unknown) === 'Text' && n.props.children === i18n.t('adjustPhoto.hint'))
+    setWindow(width, height, scale)
+    await render()
+    expect(arrangement()).toBe(stands)
+    expect(hints()).toHaveLength(words ? 1 : 0)
+    expect(buttons().map(button => button.props.singleLine)).toEqual(Array(2).fill(stands === 'row' || !words))
+  })
+
+  test('two actions in a row are as tall as each other whatever each label shrank to', async () => {
+    setWindow(320, 360, 2)
+    await render()
+    for (const button of buttons()) {
+      const { style } = button.find(n => n.props.accessibilityRole === 'button' && typeof n.type === 'string').props
+      expect(StyleSheet.flatten(style)).toMatchObject({ flexGrow: 1 })
+    }
+  })
+
+  test('the crop is the circle as drawn, in a stage lower than it is wide', async () => {
+    setWindow(891, 411)
+    await render()
+    await give(555, 331)
+    const middle = { x: 555 / 2, y: STAGE_TOP + 331 / 2 }
+    const across = 331 - 2 * space.md
+    // Twice as large around the middle, then a quarter of the circle to the start.
+    await gesture([{ x: middle.x - 40, y: middle.y }, { x: middle.x + 40, y: middle.y }], [{ x: middle.x - 80, y: middle.y }, { x: middle.x + 80, y: middle.y }])
+    await gesture([middle], [{ x: middle.x - across / 4, y: middle.y }])
+    await press(i18n.t('adjustPhoto.use'))
+    near(used().crop, { x: 0.375, y: 0.25, w: 0.5, h: 0.5 })
+  })
+
+  test('a turn keeps the stage mounted and the photo where it was put', async () => {
+    setWindow(411, 891)
+    await render()
+    await give(411, 408)
+    const middle = { x: 411 / 2, y: STAGE_TOP + 204 }
+    await gesture([{ x: middle.x - 40, y: middle.y }, { x: middle.x + 40, y: middle.y }], [{ x: middle.x - 80, y: middle.y }, { x: middle.x + 80, y: middle.y }])
+    const photo = tree.root.findByType(Image).instance
+    expect(photo).toBeTruthy()
+    await ReactTestRenderer.act(async () => {
+      setWindow(891, 411)
+      tree.update(<AdjustWalletPhotoScreen />)
+    })
+    expect(arrangement()).toBe('beside')
+    expect(tree.root.findByType(Image).instance === photo).toBe(true)
+    await give(603, 331)
+    await press(i18n.t('adjustPhoto.use'))
+    near(used().crop, { x: 0.25, y: 0.25, w: 0.5, h: 0.5 })
+  })
+
+  test('the drawing over the photo is whole and covers a stage of a fraction', async () => {
+    setWindow(891, 411)
+    await render()
+    await give(554.67, 330.29)
+    const cover = tree.root.findAll(node => node.props.width === 555 && node.props.height === 331)
+    expect(cover.length).toBeGreaterThan(0)
   })
 })

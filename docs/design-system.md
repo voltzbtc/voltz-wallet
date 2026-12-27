@@ -59,6 +59,13 @@ screen, a sheet and a list ask it for a measure and never read a side inset or a
   line fit. In a short area, a phone lying down or half a window, the gap to the line closes to 12, the
   square goes up to 12 from the edge, and only then it shrinks, to no less than 88. `finderIn` in
   `ScanScreen` answers all three, and the hole in the black and the four corners take the same numbers.
+- **The photo to adjust gives way to its actions.** The circle takes the smaller of the width and the
+  height left over the words and the two buttons, up to 360. From 512 wide and under 600 high the buttons
+  stand beside the photo, in a column of 240. In a narrower window under 480 high they share a row at any
+  text size. The words go, and each label keeps one line, in a window lower than they need at the text size,
+  180 and 170 for each unit of it in those two arrangements and 260 and 220 in the tall one, or the largest
+  sizes would leave no circle. The stage reads its box from `onLayout` and asks for a height of its own,
+  never the one it was given, so it can grow back.
 - **A fold or a turn keeps the screen, a new display density does not.** On Android the activity handles a
   new size itself, so what was typed, the focus and the keyboard stay. `density` is left out of
   `configChanges`: with React Native 0.86 a density handled in place leaves text measured for the old one
@@ -393,6 +400,10 @@ contextual.
   box would set the row's height. A `Touch` laid across (`flexDirection: 'row'`) sets
   `alignItems: 'center'` itself, because the floor's own centring then runs along the row and the
   content rides at the top of the box.
+- **A second mark in a tab's header stands beside the bell and never moves it.** The bell keeps the content's
+  gutter in every tab, and the marks are `space.lg` apart, half of it inside each target. Each target is 44 by
+  its own padding, with no `hitSlop`, which would reach over the one beside it. The two are 100 wide, and a 320
+  wide window leaves 102 at each side of the logo.
 
 See [Apple HIG, Icons](https://developer.apple.com/design/human-interface-guidelines/sf-symbols).
 

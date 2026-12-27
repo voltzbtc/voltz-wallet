@@ -37,7 +37,7 @@ import {
   type SparkDeposit,
 } from '../src/wallet/spark'
 import type { HistoryConversionSide, HistoryItem } from '../src/wallet/payment'
-import { font, palettes, space } from '../src/theme'
+import { font, palettes, space, touch } from '../src/theme'
 import { formatSats } from '../src/wallet/amount'
 
 // The suite reads the dark palette, which every install opens in.
@@ -2516,6 +2516,39 @@ describe('the header', () => {
     expect(header.root.findByType(HistoryExportSheet).props.visible).toBe(false)
     await ReactTestRenderer.act(async () => share.props.onPress())
     expect(header.root.findByType(HistoryExportSheet).props.visible).toBe(true)
+  })
+
+  // The tabs share one header, so the bell stands at the same place in all of them, and what is beside it has to
+  // fit the room a 320 wide window leaves at each side of the logo (84 wide, 16 at each side of it).
+  test('the export beside it moves the bell nowhere and leaves the logo clear', async () => {
+    mockSetOptions.mockClear()
+    await render()
+    const options = mockSetOptions.mock.calls.at(-1)?.[0] as { headerRight: () => React.JSX.Element }
+    let header!: ReactTestRenderer.ReactTestRenderer
+    let alone!: ReactTestRenderer.ReactTestRenderer
+    await ReactTestRenderer.act(async () => {
+      header = ReactTestRenderer.create(options.headerRight())
+      alone = ReactTestRenderer.create(<BellButton />)
+    })
+    const target = (tree: ReactTestRenderer.ReactTestRenderer, label: string) => {
+      const node = tree.root.find(n => n.props.accessibilityLabel === label && typeof n.type === 'string')
+      const style = StyleSheet.flatten(node.props.style)
+      const start: number = style.paddingStart ?? style.paddingHorizontal
+      const end: number = style.paddingEnd ?? style.paddingHorizontal
+      return { start, end, width: Math.max(style.minWidth, start + 24 + end), slop: node.props.hitSlop }
+    }
+    const bell = target(header, i18n.t('notifications.title'))
+    const share = target(header, 'Export history')
+    expect(bell.end).toBe(target(alone, i18n.t('notifications.title')).end)
+    const group = StyleSheet.flatten(header.root.findByType(BellButton).parent!.props.style)
+    expect(group).toEqual({ flexDirection: 'row', alignItems: 'center' })
+    expect(share.end + bell.start).toBe(space.lg)
+    // Each at the floor by its own box, so neither reaches over the other.
+    for (const { start, end, slop } of [bell, share]) {
+      expect(start + 24 + end).toBeGreaterThanOrEqual(touch.min)
+      expect(slop).toBeUndefined()
+    }
+    expect(share.width + bell.width).toBeLessThanOrEqual((320 - 84 - 2 * 16) / 2)
   })
 
   test("the asset's own list leaves its screen's header alone", async () => {
