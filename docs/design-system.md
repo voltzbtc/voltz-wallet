@@ -229,6 +229,11 @@ and 2 times on Android, and every screen is checked at both.
   counts a formatter's output written into any other text and holds it at zero; an amount inside a
   sentence ("2 000 sats ready to claim") is prose and wraps between words, and its digits cannot part
   since the formatters group them with a no-break space.
+- **Android breaks a drawn line where React Native measured it.** From Android 15 a `TextView` in an app
+  that targets it breaks on the ink of the glyphs, while React Native up to 0.88 measures by their
+  advances. A label a pixel wider in ink wrapped when it was drawn, and "Add amount" read "Add", with no
+  ellipsis. `AppText` in `styles.xml` turns the ink rule off for every text, as React Native does itself
+  from 0.89.
 - **A label never breaks inside a word.** Text breaks a word that is wider than the line on its own,
   so at the largest sizes a menu label read "recuperaç / ão". A label that holds words people read
   takes `wholeWords` (a prop of the app's `Text`, passed through `Txt`): it wraps between words as any
