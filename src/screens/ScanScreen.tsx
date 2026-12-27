@@ -31,7 +31,7 @@ import type { RootStackParamList } from '../navigation/RootNavigator'
 import { useAccent } from '../wallet/dollarMode'
 import { isLightningAddress } from '../wallet/lnaddress'
 import { asOwnActivity } from '../wallet/relock'
-import { radius, space, themes, touch } from '../theme'
+import { font, radius, space, themes, touch } from '../theme'
 import { Txt } from '../components/Txt'
 import { Field } from '../components/Field'
 import { Touch } from '../components/Touch'
@@ -105,6 +105,8 @@ function ScanView(): React.JSX.Element {
   const [galleryIssue, setGalleryIssue] = useState<GalleryIssue | null>(null)
   // The camera's area, which the cut-out in the mask around the square is drawn in.
   const [area, setArea] = useState<{ width: number; height: number } | null>(null)
+  // The height of the words under the square, one line of them until they are measured.
+  const [words, setWords] = useState<number>(font.leading.base)
   // Read when the gallery answers, which can be after the person has left this screen.
   const onScreen = useRef(true)
   onScreen.current = isFocused
@@ -291,6 +293,7 @@ function ScanView(): React.JSX.Element {
         </View>
       )
     }
+    const finder = area === null ? null : finderIn(area.height, words)
     return (
       <>
         <Camera
@@ -308,12 +311,23 @@ function ScanView(): React.JSX.Element {
           onLayout={({ nativeEvent }) => setArea(nativeEvent.layout)}>
           {/* The camera and the black over it fill the window. The square and the words under it stand in the
               middle of what the side insets leave, so nothing covers them. */}
-          <CameraMask area={area} shift={page.centre - page.width / 2} />
-          <View style={[styles.finder, sidePadding(page, 'usable')]}>
-            <Viewfinder color={accent} />
+          <CameraMask area={area} finder={finder} shift={page.centre - page.width / 2} />
+          <View
+            style={[
+              styles.finder,
+              sidePadding(page, 'usable'),
+              finder !== null && [styles.placed, { top: finder.top }],
+            ]}>
+            <Viewfinder color={accent} side={finder?.side ?? FINDER} />
           </View>
           {/* On the mask, under the square, where the camera shows only darkened behind the words. */}
-          <View style={[styles.instruction, sidePadding(page, 'column', styles.instruction)]}>
+          <View
+            onLayout={({ nativeEvent }) => setWords(nativeEvent.layout.height)}
+            style={[
+              styles.instruction,
+              sidePadding(page, 'column', styles.instruction),
+              finder !== null && [styles.placed, { top: finder.words }],
+            ]}>
             <Txt role="bodyStrong" style={styles.centered}>
               {checking
                 ? t('scan.checking')
@@ -398,6 +412,8 @@ function ScanView(): React.JSX.Element {
 }
 
 const FINDER = 240
+// The least square a person can still aim with.
+const FINDER_LEAST = 88
 // How far the mask runs past the area on every side. A layout's size is fractional at most
 // densities and the native view rounds it, which left a line of camera along an edge, so the cover
 // is wider than any rounding rather than rounded to the pixel. What it overruns is off screen or
@@ -406,32 +422,51 @@ const MASK_BLEED = 1
 const FINDER_WIDTH = 3
 const FINDER_ARM = 48
 
+type Finder = { side: number; top: number; words: number }
+
+const between = (value: number, low: number, high: number): number => Math.min(high, Math.max(low, value))
+
+// Where the square and the words under it stand in a camera area this high. With room the square is in
+// the middle. As the room goes, the gap to the words closes, then the square goes up, and then it shrinks,
+// each from where the last ended, so a longer line or a resize moves them by no more than it takes.
+function finderIn(height: number, words: number): Finder {
+  // Whole, since react-native-svg drops the fraction of its own width and height and would cut the corners.
+  const side = between(Math.floor(height - words - 3 * space.md), FINDER_LEAST, FINDER)
+  const middle = (height - side) / 2
+  const gap = between(middle - words - space.md, space.md, space.xl)
+  const top = Math.max(space.md, Math.min(middle, height - space.md - words - gap - side))
+  return { side, top, words: top + side + gap }
+}
+
 // Darkened everywhere but the square, so the one thing to look at is where the code goes while the
 // person still sees what the camera points at. The hole is the viewfinder's shape, and until the area
 // is measured the whole of it is darkened the same way. `shift` moves the hole from the middle of the area
 // to where the viewfinder stands, to the right in both reading directions, as a path's x is.
 function CameraMask({
   area,
+  finder,
   shift,
 }: {
   area: { width: number; height: number } | null
+  finder: Finder | null
   shift: number
 }): React.JSX.Element {
   const styles = useStyles()
   const colors = useColors()
-  if (area === null) {
+  if (area === null || finder === null) {
     return <View style={styles.mask} />
   }
   const width = area.width + 2 * MASK_BLEED
   const height = area.height + 2 * MASK_BLEED
-  const left = (width - FINDER) / 2 + shift
-  const top = (height - FINDER) / 2
+  const { side } = finder
+  const left = (width - side) / 2 + shift
+  const top = finder.top + MASK_BLEED
   const r = radius.xl
-  const inner = FINDER - r * 2
+  const inner = side - r * 2
   const corner = `A${r} ${r} 0 0 1`
   const hole =
-    `M${left + r} ${top}h${inner}${corner} ${left + FINDER} ${top + r}v${inner}` +
-    `${corner} ${left + FINDER - r} ${top + FINDER}h${-inner}${corner} ${left} ${top + FINDER - r}v${-inner}` +
+    `M${left + r} ${top}h${inner}${corner} ${left + side} ${top + r}v${inner}` +
+    `${corner} ${left + side - r} ${top + side}h${-inner}${corner} ${left} ${top + side - r}v${-inner}` +
     `${corner} ${left + r} ${top}Z`
   return (
     <Svg width={width} height={height} style={styles.maskCover}>
@@ -442,18 +477,19 @@ function CameraMask({
 
 // The four corners of the square a code goes in, a shape drawn over the camera rather than an outline
 // around anything. Its weight is chosen to stay visible against arbitrary footage.
-function Viewfinder({ color }: { color: string }): React.JSX.Element {
+function Viewfinder({ color, side }: { color: string; side: number }): React.JSX.Element {
   const near = FINDER_WIDTH / 2
-  const far = FINDER - near
+  const far = side - near
   const r = radius.xl
+  const arm = Math.min(FINDER_ARM, side / 3)
   const corners = [
-    `M${near} ${FINDER_ARM}V${r}Q${near} ${near} ${r} ${near}H${FINDER_ARM}`,
-    `M${FINDER - FINDER_ARM} ${near}H${FINDER - r}Q${far} ${near} ${far} ${r}V${FINDER_ARM}`,
-    `M${far} ${FINDER - FINDER_ARM}V${FINDER - r}Q${far} ${far} ${FINDER - r} ${far}H${FINDER - FINDER_ARM}`,
-    `M${FINDER_ARM} ${far}H${r}Q${near} ${far} ${near} ${FINDER - r}V${FINDER - FINDER_ARM}`,
+    `M${near} ${arm}V${r}Q${near} ${near} ${r} ${near}H${arm}`,
+    `M${side - arm} ${near}H${side - r}Q${far} ${near} ${far} ${r}V${arm}`,
+    `M${far} ${side - arm}V${side - r}Q${far} ${far} ${side - r} ${far}H${side - arm}`,
+    `M${arm} ${far}H${r}Q${near} ${far} ${near} ${side - r}V${side - arm}`,
   ]
   return (
-    <Svg width={FINDER} height={FINDER}>
+    <Svg width={side} height={side}>
       <Path
         d={corners.join('')}
         stroke={color}
@@ -518,6 +554,11 @@ const useStyles = makeStyles(colors => ({
     right: 0,
     marginTop: FINDER / 2 + space.xl,
     paddingHorizontal: space.xl,
+  },
+  // Over the two above once the area is measured and each has its own top.
+  placed: {
+    justifyContent: 'flex-start',
+    marginTop: 0,
   },
   bar: {
     backgroundColor: colors.background,
