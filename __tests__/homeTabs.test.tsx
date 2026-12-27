@@ -8,7 +8,9 @@ import { HomeTabs, type HomeTabsParamList } from '../src/navigation/HomeTabs'
 import { PriceStrip } from '../src/components/PriceStrip'
 import { TabIcon } from '../src/components/TabIcon'
 import { Touch } from '../src/components/Touch'
-import { palettes, space } from '../src/theme'
+import { layout, palettes, space, touch as touchSize } from '../src/theme'
+import { clearance, COLUMN_CONTENT, edgesOf, expectHeld, PHONES, setSideInsets, WIDE } from './support/clearance'
+import { restoreWindow, setWindow } from './support/window'
 import type { PriceLine } from '../src/wallet/priceLine'
 
 // The suite reads the dark palette, which every install opens in.
@@ -461,4 +463,62 @@ test("Home's price band takes the tab bar's fill and joins it with no corner, ga
     expect(style.paddingHorizontal).toBe(space.xl)
     ReactTestRenderer.act(() => band.unmount())
   }
+})
+
+// The bar and the band over it fill the window, and what they hold stands in the content's column.
+describe('the bar and the band in every window', () => {
+  afterEach(() => {
+    setSideInsets(0, 0)
+    restoreWindow()
+  })
+
+  const band = async (): Promise<ReactTestRenderer.ReactTestRenderer> => {
+    mockPriceLine = { status: 'price', rate: 600_000, currency: 'BRL', current: true, readAt: 0 }
+    let drawn!: ReactTestRenderer.ReactTestRenderer
+    await ReactTestRenderer.act(async () => {
+      drawn = ReactTestRenderer.create(<PriceStrip onOpen={jest.fn()} focused beat={0} stale={false} />)
+    })
+    return drawn
+  }
+
+  test.each(PHONES)('$name keeps the sides both had', async ({ width, height }) => {
+    setWindow(width, height)
+    const bar = barStyle(await render())
+    expect([bar?.paddingHorizontal, bar?.paddingStart, bar?.paddingEnd]).toEqual([0, undefined, undefined])
+    const strip = StyleSheet.flatten(((await band()).toJSON() as ReactTestRenderer.ReactTestRendererJSON).props.style)
+    expect(strip).toEqual({
+      backgroundColor: colors.surface,
+      paddingHorizontal: space.xl,
+      justifyContent: 'center',
+      height: strip.height,
+      minHeight: touchSize.min,
+      minWidth: touchSize.min,
+    })
+  })
+
+  test.each(WIDE)('$name holds the tabs and the price to the column, each side by its own inset', async window => {
+    setWindow(window.width, window.height)
+    setSideInsets(window.left, window.right)
+    const { start, end } = edgesOf(window, layout.column, 0)
+    expect(barStyle(await render())).toMatchObject({ paddingStart: start, paddingEnd: end })
+    const strip = await band()
+    expectHeld(strip.root, window, COLUMN_CONTENT)
+    // The fill is the window's own, so nothing outside the band holds it in.
+    expect(clearance(strip.root.findByType(PriceStrip))).toEqual({ start: 0, end: 0 })
+  })
+
+  test.each(WIDE)('$name keeps the column while the price is on its way', async window => {
+    setWindow(window.width, window.height)
+    setSideInsets(window.left, window.right)
+    for (const status of ['first', 'none'] as const) {
+      mockPriceLine = { status }
+      let drawn!: ReactTestRenderer.ReactTestRenderer
+      await ReactTestRenderer.act(async () => {
+        drawn = ReactTestRenderer.create(<PriceStrip onOpen={jest.fn()} focused beat={0} stale={false} />)
+      })
+      const style = StyleSheet.flatten((drawn.toJSON() as ReactTestRenderer.ReactTestRendererJSON).props.style)
+      const { start, end } = edgesOf(window, COLUMN_CONTENT)
+      expect(style).toMatchObject({ paddingStart: start, paddingEnd: end })
+    }
+  })
 })

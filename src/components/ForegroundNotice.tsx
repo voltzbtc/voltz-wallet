@@ -9,6 +9,7 @@ import { useAccent } from '../wallet/dollarMode'
 import { useReduceMotion } from '../hooks/useReduceMotion'
 import { useUnderLock } from './UnderLock'
 import { makeStyles } from '../hooks/useTheme'
+import { useColumnSides } from '../hooks/useWindowLayout'
 
 type Props = {
   title: string
@@ -45,6 +46,8 @@ export function ForegroundNotice({ title, body, walletLine, onPress, onDismiss }
   const styles = useStyles()
   const where = walletLine ?? null
   const insets = useSafeAreaInsets()
+  // Added inside the wrapper's own offset, which is the column's gutter.
+  const sides = useColumnSides()
   // The card is a tap target, so its mark follows the wallet's accent as every action does.
   const { accent } = useAccent()
   // With reduced motion the card only fades in and does not follow the finger; a swipe still
@@ -117,6 +120,7 @@ export function ForegroundNotice({ title, body, walletLine, onPress, onDismiss }
       style={[
         styles.wrap,
         { top: insets.top + space.sm },
+        sides,
         reduced
           ? { opacity: enter }
           : {

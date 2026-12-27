@@ -15,7 +15,7 @@ import VoltzWordmark from '../assets/voltz-text.svg'
 import { useAccent } from '../wallet/dollarMode'
 import { font, noTopEdge, space } from '../theme'
 import { makeStyles, useColors } from '../hooks/useTheme'
-import { useWindowLayout } from '../hooks/useWindowLayout'
+import { sidePadding, useWindowLayout } from '../hooks/useWindowLayout'
 
 export type HomeTabsParamList = { History: undefined; Home: undefined; Buy: undefined }
 
@@ -120,7 +120,9 @@ export function HomeTabs(): React.JSX.Element {
         // left the two marks, and the logo centred between them, would take each other's side.
         headerLeftContainerStyle: page.capped && { marginStart: page.inset.start },
         headerRightContainerStyle: page.capped && { marginEnd: page.inset.end },
-        tabBarStyle: [styles.tabBar, { height }],
+        // The bar fills the window and its tabs share the column. The library pads both sides by the larger
+        // inset, which these two take the place of.
+        tabBarStyle: [styles.tabBar, { height }, sidePadding(page, 'column')],
         tabBarActiveTintColor: accent,
         tabBarInactiveTintColor: colors.textSecondary,
         tabBarLabelStyle: styles.tabLabel,

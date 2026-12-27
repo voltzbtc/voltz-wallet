@@ -51,8 +51,7 @@ export function drawnTexts(root: ReactTestInstance): ReactTestInstance[] {
   return root.findAll(node => node.type === ('Text' as never) || node.type === ('TextInput' as never), { deep: false })
 }
 
-// What the drawing asks of each window. `left` and `right` are its side insets and `least` is where a
-// text of a screen's column, or of a focused step, begins on each side.
+// `left` and `right` are the window's side insets, which are physical and need not match.
 export type Window = { name: string; width: number; height: number; left: number; right: number }
 
 export const PHONES: Window[] = [
@@ -68,9 +67,9 @@ export const WIDE: Window[] = [
   { name: 'tablet on its side', width: 1280, height: 800, left: 0, right: 0 },
 ]
 
-// Where a block of `content` points, its gutters outside it, starts from each edge of the window.
-export function edgesOf(window: Window, content: number): { start: number; end: number } {
-  const spare = Math.max(space.xl, (window.width - window.left - window.right - content) / 2)
+// Where a block of `content` points, with `gutter` kept outside it, starts from each edge of the window.
+export function edgesOf(window: Window, content: number, gutter: number = space.xl): { start: number; end: number } {
+  const spare = Math.max(gutter, (window.width - window.left - window.right - content) / 2)
   return { start: window.left + spare, end: window.right + spare }
 }
 
@@ -86,5 +85,9 @@ export function expectHeld(root: ReactTestInstance, window: Window, content: num
     const sides = clearance(text)
     return sides.start < edges.start || sides.end < edges.end
   })
-  expect(past.map(text => [text.props.children, clearance(text)])).toEqual([])
+  // By its strings alone, since an element among them would print the whole tree behind it. A field may
+  // hold a secret, so it is named by its kind.
+  const said = (text: ReactTestInstance): string =>
+    text.type === ('TextInput' as never) ? 'a field' : [text.props.children].flat().filter(part => typeof part === 'string').join('')
+  expect(past.map(text => [said(text), clearance(text)])).toEqual([])
 }
