@@ -509,6 +509,19 @@ describe('technical details', () => {
     expect(shown(tree)).not.toContain('Transaction ID')
   })
 
+  // The body centres what it holds, which shrinks a button to its label.
+  test('both buttons run across the sheet, and a title of two lines is centred', async () => {
+    const tree = await render({ ...PAID, method: 'bitcoin', txId: 'c'.repeat(64) })
+
+    const boxes = tree.root.findAllByType(GradientButton).map(button => {
+      const box = StyleSheet.flatten(button.parent?.props.style)
+      return [box?.alignSelf, box?.alignItems]
+    })
+    expect(boxes).toEqual([['stretch', undefined], ['stretch', undefined]])
+    const title = tree.root.findAllByType(Txt).find(line => line.props.role === 'section')
+    expect(StyleSheet.flatten(title?.props.style)?.textAlign).toBe('center')
+  })
+
   // The explorer is read as the sheet opens, and a press can come before that read answers.
   test('a press before the chosen explorer is read opens that explorer', async () => {
     let answer: ((config: settings.TxExplorerConfig) => void) | undefined

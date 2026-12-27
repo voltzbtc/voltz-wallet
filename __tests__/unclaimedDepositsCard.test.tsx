@@ -1,6 +1,6 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
-import { AccessibilityInfo, Linking, Text } from 'react-native'
+import { AccessibilityInfo, Linking, StyleSheet, Text } from 'react-native'
 import { SdkError } from '@breeztech/breez-sdk-spark-react-native'
 import { UnclaimedDepositsCard, depositsRereadLimitMs } from '../src/components/UnclaimedDepositsCard'
 import {
@@ -389,6 +389,17 @@ describe('money on its way', () => {
       await settle()
       expect(texts(tree).join(' ')).toContain(`≈ ${formatSats(42_000)} sats arriving`)
       expect(detail(tree).props.deposits).toEqual([])
+    })
+
+    test('the explorer button runs across the sheet, as in a payment', async () => {
+      jest.mocked(sparkListUnclaimedDeposits).mockResolvedValue([onChain])
+      const tree = await render()
+      await openDetail(tree)
+
+      const view = detail(tree).findAllByType(GradientButton)
+      expect(view.map(b => b.props.label)).toEqual(['View in explorer'])
+      const box = StyleSheet.flatten(view[0]?.parent?.props.style)
+      expect([box?.alignSelf, box?.alignItems]).toEqual(['stretch', undefined])
     })
 
     test('each opening reads the chosen explorer again', async () => {
