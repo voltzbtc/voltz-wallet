@@ -301,6 +301,13 @@ describe('the stage in a low window', () => {
     expect(at).toMatchObject({ width: 300, height: 200, across: 200 - 2 * around, middle: 100 })
     expect(at.radius).toBe(at.across! / 2)
     expect(at.left).toBe(150 - at.radius!)
+    // The photo stands on the same centre, or the crop would not be what the circle shows.
+    const photo = flat(tree.root.findByType(Image)) as { left: number; top: number; width: number; height: number }
+    expect([photo.left + photo.width / 2, photo.top + photo.height / 2]).toEqual([150, 100])
+    expect(buttons().map(button => button.props.singleLine)).toEqual(Array(2).fill(stands === 'row'))
+    expect(flat(row()).flexDirection).toBe(stands === 'row' ? 'row' : undefined)
+    // At the bottom of the page under the photo, and in the middle of the height beside it.
+    expect(flat(row()).marginTop).toBe(stands === 'beside' ? undefined : 'auto')
   })
 
   test('in one column the stage gives way to the words and the actions, and never the other way', async () => {
@@ -321,6 +328,8 @@ describe('the stage in a low window', () => {
     await render()
     expect(flat(host()).width).toBe(891 - 40 - 48 - (240 + 2 * space.xl))
     expect(clearance(host())).toEqual({ start: 40, end: 48 })
+    // The page's own 24 under its content goes, and what is left clears the bottom inset alone.
+    expect(flat(host().parent!.parent!).paddingBottom).toBe(0)
   })
 
   test('two actions in a row keep one line at any text size, and at a large one the words go', async () => {
