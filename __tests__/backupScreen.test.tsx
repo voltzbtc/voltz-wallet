@@ -330,10 +330,11 @@ describe('the word grid', () => {
 
   it('regroups when the window or the text size changes while it is on screen', () => {
     windowOf(402, 1)
-    let changed: Parameters<typeof Dimensions.addEventListener>[1] | undefined
+    // The grid listens for itself and the Screen around it through the hook, as every reader would hear it.
+    const changed: Parameters<typeof Dimensions.addEventListener>[1][] = []
     const listen = jest.spyOn(Dimensions, 'addEventListener').mockImplementation((type, handler) => {
       if (type === 'change') {
-        changed = handler
+        changed.push(handler)
       }
       return { remove: () => undefined } as never
     })
@@ -343,7 +344,7 @@ describe('the word grid', () => {
       const fire = (width: number, fontScale: number) =>
         ReactTestRenderer.act(() => {
           const window = { width, height: 800, scale: 3, fontScale }
-          changed!({ window, screen: window })
+          changed.forEach(hear => hear({ window, screen: window }))
         })
       // A larger text size in the system settings.
       fire(402, 1.3)
