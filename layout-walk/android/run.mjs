@@ -154,6 +154,7 @@ async function walk(config) {
   }
   if (!report.metrics) {
     const nodes = tree()
+    writeFileSync(join(dir, 'metrics.xml'), adb('exec-out', 'cat', DUMP))
     const worded = nodes?.filter(node => node.texts.some(t => t.trim())).length
     report.notes.push(`the metrics page was never read: ${nodes ? `${nodes.length} nodes on screen, ${worded} with words` : unread}`)
   }

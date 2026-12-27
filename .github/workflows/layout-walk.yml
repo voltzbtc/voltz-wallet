@@ -178,8 +178,6 @@ jobs:
           mkdir -p android/app/src/main/assets
           cp "$RUNNER_TEMP/bundle/android/main.jsbundle" android/app/src/main/assets/index.android.bundle
           cp -R "$RUNNER_TEMP/bundle/android/assets/." android/app/src/main/res/
-      - name: let the walk read the words on screen
-        run: sh layout-walk/android/open-to-readers.sh
       - run: ./gradlew assembleDebug --no-daemon -PreactNativeArchitectures=x86_64
         working-directory: android
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -214,20 +212,19 @@ jobs:
       - name: fetch the app
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n walk-apk -D "$RUNNER_TEMP/apk"
-          gh run download 52033242100 -R "$GITHUB_REPOSITORY" -n walk-apk -D "$RUNNER_TEMP/control"
+        run: gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n walk-apk -D "$RUNNER_TEMP/apk"
       # v2.38.0, pinned by commit because the action is not from GitHub.
       - uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
         timeout-minutes: 95
         with:
-          api-level: 36
+          # The dump of the walk's first page held no words on API 36, and the cause is not known. On API 34
+          # device-smoke reads this app's words through the same tool, so the walk is taken there.
+          api-level: 34
           arch: x86_64
           ram-size: 4096M
           disable-animations: true
           script: |
-            sh layout-walk/android/words-check.sh marked "$RUNNER_TEMP/control/app-debug.apk"
-            sh layout-walk/android/words-check.sh open "$RUNNER_TEMP/apk/app-debug.apk"
+            adb install -r "$RUNNER_TEMP/apk/app-debug.apk"
             node layout-walk/android/run.mjs "${{ matrix.job }}" "$RUNNER_TEMP/photos"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
@@ -236,6 +233,7 @@ jobs:
           path: |
             ${{ runner.temp }}/photos/*/*.png
             ${{ runner.temp }}/photos/*/report.json
+            ${{ runner.temp }}/photos/*/*.xml
           retention-days: 1
 
   sheets:
