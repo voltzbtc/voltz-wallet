@@ -169,7 +169,9 @@ describe('the source', () => {
     expect(saying(/\binsets(\(\))?\??\.(left|right)\b/)).toEqual(['useWindowLayout.ts'])
     // The preview of a card is at most 280 wide, less than any window with a side inset has left.
     expect(saying(/\bwindow\.width\b/)).toEqual(['AddressShareSheet.tsx', 'ReceiptShare.tsx', 'useWindowLayout.ts'])
-    expect(saying(/\{[^{}=]*\bwidth\b[^{}=]*\} = useWindowDimensions\(/)).toEqual(['useWindowLayout.ts'])
+    // The text provider reads it as a sign that the window changed, and sizes nothing from it. It stands
+    // outside the provider the hook needs.
+    expect(saying(/\{[^{}=]*\bwidth\b[^{}=]*\} = useWindowDimensions\(/)).toEqual(['Text.tsx', 'useWindowLayout.ts'])
     // Handed over whole, to the hook's own arithmetic by the recovery screen, which stands outside the
     // provider the hook needs, and to one that takes the height and the text size.
     expect(saying(/\(useWindowDimensions\(\)/)).toEqual(['AmountSheet.tsx', 'ErrorBoundary.tsx'])
