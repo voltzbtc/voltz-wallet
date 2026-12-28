@@ -6,7 +6,7 @@ import { FontScaleProvider } from '../src/components/Text'
 import { MerchantScreen } from '../src/screens/MerchantScreen'
 import { sparkFindChargeRecords } from '../src/wallet/spark'
 import { act, closeCounter, openCounter, pass, resetReceipt, WALLET, walkTo } from './support/counter'
-import { nativeTree } from './support/nativeTree'
+import { nativeTree as wholeTree } from './support/nativeTree'
 import { restoreWindow, setWindow } from './support/window'
 
 // The charge screen in a window where its one column holds: a counter's terminal, a phone standing up and a
@@ -32,6 +32,10 @@ type Window = { width: number; height: number; top: number; bottom: number; text
 
 const isRTL = Object.getOwnPropertyDescriptor(I18nManager, 'isRTL')
 const setRTL = (value: boolean) => Object.defineProperty(I18nManager, 'isRTL', { value, configurable: true })
+
+// The receipt tells the time where the phone is, which is not the same on every machine that runs this.
+const nativeTree = (tree: ReactTestRenderer.ReactTestRenderer): string =>
+  wholeTree(tree).replace(/\d\d\/\d\d\/\d{4} · \d\d:\d\d/g, 'when it was paid')
 
 jest.setTimeout(60_000)
 beforeAll(async () => {
