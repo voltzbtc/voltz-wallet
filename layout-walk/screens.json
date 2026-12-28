@@ -1347,6 +1347,47 @@
       ],
       "lang": "pt-BR",
       "currency": "BRL"
+    },
+    {
+      "name": "convert-pt-typed",
+      "boot": "app",
+      "open": {
+        "route": "Convert"
+      },
+      "steps": [
+        {
+          "tap": {
+            "key": "convert.tapToEnter"
+          }
+        },
+        {
+          "tap": {
+            "text": "2"
+          }
+        },
+        {
+          "tap": {
+            "text": "1"
+          }
+        },
+        {
+          "tap": {
+            "text": "0"
+          }
+        },
+        {
+          "tap": {
+            "text": "0"
+          }
+        }
+      ],
+      "expect": [
+        {
+          "key": "receive.confirmAmount"
+        }
+      ],
+      "lang": "pt-BR",
+      "currency": "BRL"
     }
   ],
   "leftOut": [
