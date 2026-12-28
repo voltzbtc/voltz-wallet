@@ -282,7 +282,8 @@ export function chargeReceiptFor(
     return null
   }
   const sats = (amount: number): string => t('merchant.sats', { amount: formatSats(amount) })
-  const rows: ReceiptRow[] = [{ key: 'amountInSats', value: sats(charge.sats) }]
+  // Of a charge made in sats the figure is that amount already.
+  const rows: ReceiptRow[] = charge.fiat === null ? [] : [{ key: 'amountInSats', value: sats(charge.sats) }]
   if (paid.amountSat !== charge.sats) {
     rows.push({ key: 'received', value: sats(paid.amountSat) })
   }

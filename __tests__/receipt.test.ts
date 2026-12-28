@@ -399,7 +399,8 @@ describe('the receipt of a charge', () => {
   it('states a sats charge in sats, with no currency and no price', () => {
     const r = receiptOf(inSats)
     expect(r?.amount).toBe(`21${NB}021${NB}sats`)
-    expect(rowKeys(r)).toEqual(['amountInSats', 'madeOn', 'network'])
+    // The figure is the amount in sats, so no row says it again.
+    expect(rowKeys(r)).toEqual(['madeOn', 'network'])
     expect(text(r)).not.toMatch(/\$|BTC/)
   })
 
@@ -409,6 +410,10 @@ describe('the receipt of a charge', () => {
     expect(valueOf(r, 'amountInSats')).toBe(`3${NB}449${NB}sats`)
     expect(valueOf(r, 'received')).toBe(`3${NB}450${NB}sats`)
     expect(r?.amount).toBe('R$21.50')
+    const more = receiptOf(inSats, { amountSat: 21_022 })
+    expect(more?.amount).toBe(`21${NB}021${NB}sats`)
+    expect(rowKeys(more)).toEqual(['received', 'madeOn', 'network'])
+    expect(valueOf(more, 'received')).toBe(`21${NB}022${NB}sats`)
   })
 
   it('has none unless the record is the completed receive of that charge’s own invoice', () => {

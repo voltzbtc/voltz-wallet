@@ -56,7 +56,8 @@ The receipt a shop gives a customer from [charge mode](merchant-mode.md) is the 
 `chargeReceiptFor` from the charge and the record that paid it, or null when that record is not the
 completed receive of the charge's own invoice. It is titled Payment receipt and states:
 
-- the figure Paid shows, from the same function (`chargedFigure`), and the amount in sats asked for;
+- the figure Paid shows, from the same function (`chargedFigure`), and the amount in sats asked for, unless
+  the figure is that amount already;
 - what was received, only when it differs from what was asked;
 - the bitcoin price used, only for a charge typed in a currency, which kept the rate it was made at.
   This is why it can state a currency and the history's receipt cannot;
