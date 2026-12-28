@@ -149,7 +149,7 @@ async function press(label: string): Promise<void> {
     throw new Error(`not found: ${label}`)
   }
   const now = () => act(() => node.props.onPress())
-  await ([t('merchant.newCharge'), t('merchant.charge')].includes(label) ? pastSwapGuard(now) : now())
+  await ([t('merchant.newCharge'), t('merchant.charge'), t('merchant.again')].includes(label) ? pastSwapGuard(now) : now())
 }
 async function answer(label: string): Promise<void> {
   await act(() => answerQuestion(tree!, label))

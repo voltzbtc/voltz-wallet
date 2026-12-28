@@ -909,11 +909,11 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
   const modules = useMemo(() => (invoice === null ? 0 : qrModuleCount(qrText(invoice))), [invoice])
   const card = useChargeCard(codeNow, codeDrawn, t('merchant.cardPrompt'))
   // One button under a finger becomes another with each step: Charge, Cancel, New charge and Send as photo
-  // stand in one place, and New code where a card's button was. A touch meant for the last step answers nothing
-  // in the next, so a payment landing under a finger on its way to Cancel never costs Paid, and a double tap on
-  // Cancel never makes a second code for the same amount. In two halves the unit switch stands under the last
-  // button of a step, and a code where the keys were. In two columns the keys stand where the buttons over it
-  // do. A window that turns moves them all.
+  // stand in one place, and New code where a card's button was, or where Cancel was when one of the two has to
+  // scroll. A touch meant for the last step answers nothing in the next, so a payment landing under a finger on
+  // its way to Cancel never costs Paid, and a double tap on Cancel never makes a second code for the same amount.
+  // In two halves the unit switch stands under the last button of a step, and a code where the keys were. In two
+  // columns the keys stand where the buttons over it do. A window that turns moves them all.
   const guard = useSwapGuard()
   const typing = phase.kind === 'keypad' || phase.kind === 'creating' || phase.kind === 'restoring'
   const step = typing ? 'keypad' : codeDrawn?.expired ? 'expired' : phase.kind
@@ -947,7 +947,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
     at: Halves | Wide,
     parts: Omit<
       React.ComponentProps<typeof ChargeStart>,
-      'header' | 'headerHeight' | 'between' | 'early' | 'step'
+      'header' | 'headerHeight' | 'between' | 'guard' | 'step'
     > & {
       end: React.ComponentProps<typeof ChargeHalves>['end']
       width?: number
@@ -965,7 +965,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
         early={guard.early}
         start={{
           width,
-          children: <ChargeStart {...start} {...placed} step={step} early={guard.early} />,
+          children: <ChargeStart {...start} {...placed} step={step} guard={guard} />,
         }}
         end={end}
       />
@@ -988,6 +988,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
     const label = t('receipt.cardLabel', { title: view.title, amount: view.amount })
     const sendPdf = canMakePdf() && (
       <GradientButton
+        key="pdf"
         label={t('merchant.sendPdf')}
         variant="secondary"
         singleLine={sides !== null}
@@ -998,6 +999,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
     )
     const sendPhoto = (
       <GradientButton
+        key="photo"
         label={t('merchant.sendPhoto')}
         singleLine={sides !== null}
         loading={sharing === 'photo'}
@@ -1098,6 +1100,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
     const showSend = sharing === 'open' || offers.send
     const print = showPrint && (
       <GradientButton
+        key="print"
         label={t(printsAgain(line) ? 'receipt.printAgain' : 'merchant.printReceipt')}
         variant="secondary"
         singleLine={sides !== null}
@@ -1108,6 +1111,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
     )
     const send = showSend && (
       <GradientButton
+        key="send"
         label={t('merchant.sendReceipt')}
         variant="secondary"
         singleLine={sides !== null}
@@ -1117,7 +1121,12 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
       />
     )
     const nextCharge = (
-      <GradientButton label={t('merchant.newCharge')} singleLine={sides !== null} onPress={newChargePressed} />
+      <GradientButton
+        key="next"
+        label={t('merchant.newCharge')}
+        singleLine={sides !== null}
+        onPress={newChargePressed}
+      />
     )
     const actions = (
       <>
@@ -1270,12 +1279,18 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
       />
     )
     const again = expired && (
-      <GradientButton label={t('merchant.again')} singleLine={held} onPress={() => leave('again')} />
+      <GradientButton
+        key="again"
+        label={t('merchant.again')}
+        singleLine={held}
+        onPress={() => !guard.early() && leave('again')}
+      />
     )
     // An iPhone reads a card only under a press. While a card holds the code the button keeps its box, so
     // Cancel stays under the same finger.
     const tapCard = made !== null && !expired && card.tapReads && (
       <GradientButton
+        key="tapCard"
         label={t('merchant.cardTap')}
         variant="secondary"
         singleLine={large || held}
@@ -1286,6 +1301,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
     )
     const cancel = made !== null && (
       <GradientButton
+        key="cancel"
         label={t('common.cancel')}
         variant="secondary"
         singleLine={held}
@@ -1392,7 +1408,13 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
       )
     }
     const makes = made === null && (
-      <GradientButton label={t('merchant.charge')} singleLine={large || held} loading onPress={() => undefined} />
+      <GradientButton
+        key="makes"
+        label={t('merchant.charge')}
+        singleLine={large || held}
+        loading
+        onPress={() => undefined}
+      />
     )
     const margin = form?.form === 'least' ? LEAST_CODE_MARGIN : undefined
     const codeFrame = RECEIVE_QR_SIZE + 2 * (margin ?? qrFrame.padding)
@@ -1437,7 +1459,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
               }
               controls={[makes, ...buttonsIn(shares)]}
               over={space.md}
-              early={guard.early}
+              guard={guard}
               scroller={reveal.scroller}
             />
           </View>
@@ -1579,9 +1601,10 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
   const coin = drawn?.unit.kind === 'fiat' ? drawn.unit.currency : price === null || price.missing ? null : price.currency
   const unitSwitch =
     drawn === null ? (
-      <Skeleton height={switchHeight} borderRadius={radius.lg} />
+      <Skeleton key="unit" height={switchHeight} borderRadius={radius.lg} />
     ) : (
       <SegmentedControl<ChargeUnit['kind']>
+        key="unit"
         options={[
           { label: t('common.sats'), value: 'sats' },
           { label: 'BTC', value: 'btc' },

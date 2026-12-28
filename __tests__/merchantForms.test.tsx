@@ -864,3 +864,117 @@ describe.each([
     expect(unit()).toBe('sats')
   })
 })
+
+// A button that another takes the place of goes with its own finger and its own focus.
+describe('a button whose place another takes', () => {
+  type Held = { lift: () => Promise<void>; stands: () => boolean }
+  const event = {
+    persist: () => undefined,
+    stopPropagation: () => undefined,
+    currentTarget: 1,
+    target: 1,
+    nativeEvent: { pageX: 5, pageY: 5, touches: [], changedTouches: [], timestamp: 0 },
+  }
+  const native = (label: string): Node | undefined =>
+    tree.root
+      .findAllByType(GradientButton)
+      .find(button => button.props.label === label)
+      ?.findAll(node => node.type === View && typeof node.props.onClick === 'function')[0]
+  // The finger lifts from the view it came down on, whatever that view has become.
+  async function hold(label: string): Promise<Held> {
+    const down = native(label)!
+    expect(touchReaches(down)).toBe(true)
+    const { instance } = down
+    const under = (): Node | undefined => tree.root.findAll(node => node.type === View && node.instance === instance)[0]
+    await act(() => down.props.onResponderGrant(event))
+    return {
+      stands: () => under() !== undefined,
+      lift: async () => {
+        await pass(SWAP_GUARD_MS)
+        await act(() => under()?.props.onResponderRelease(event))
+        await pass(10)
+      },
+    }
+  }
+  const made = (): number => jest.mocked(sparkCreateCharge).mock.calls.length
+  const FORMS: [string, Window][] = [
+    ['one column', STANDING],
+    ['two columns', WIDE],
+    ['two halves', LYING],
+    ['two halves at the largest text', { ...LYING, text: 2 }],
+    ['the least', SMALL],
+  ]
+
+  test.each(FORMS)('in %s a finger down on Cancel as the code expires makes no code', async (_, window) => {
+    await open(window)
+    await walkTo(tree, 'code')
+    await pass(SWAP_GUARD_MS)
+    const before = made()
+    const finger = await hold(say('common.cancel'))
+    await STEPS.expired!(tree)
+    const stands = finger.stands()
+    await finger.lift()
+    expect(made()).toBe(before)
+    // Where Cancel stays under the finger it does what it says.
+    expect(offers(tree, '5')).toBe(stands)
+    expect(stands).toBe(window !== SMALL && window.text !== 2)
+  })
+
+  test.each(FORMS)('in %s a finger down on Cancel as the payment lands leaves Paid', async (_, window) => {
+    await open(window)
+    await walkTo(tree, 'code')
+    await pass(SWAP_GUARD_MS)
+    const finger = await hold(say('common.cancel'))
+    await STEPS.paid!(tree)
+    await finger.lift()
+    expect(offers(tree, say('merchant.newCharge'))).toBe(true)
+  })
+
+  test.each(FORMS)('in %s a finger down on the card’s button as the code expires makes no code', async (_, window) => {
+    jest.replaceProperty(Platform, 'OS', 'ios')
+    await open(window)
+    await walkTo(tree, 'code')
+    await pass(SWAP_GUARD_MS)
+    const before = made()
+    const finger = await hold(say('merchant.cardTap'))
+    await STEPS.expired!(tree)
+    await finger.lift()
+    expect(made()).toBe(before)
+    expect(offers(tree, say('merchant.again'))).toBe(true)
+  })
+
+  // A press from a screen reader or a keyboard comes with no touch.
+  test.each(FORMS)('in %s New code answers no press for half a second', async (_, window) => {
+    await open(window)
+    await walkTo(tree, 'code')
+    await pass(SWAP_GUARD_MS)
+    const before = made()
+    await STEPS.expired!(tree)
+    const again = (): Promise<void> => act(() => native(say('merchant.again'))!.props.onClick(event))
+    await again()
+    expect(made()).toBe(before)
+    await pass(SWAP_GUARD_MS)
+    await again()
+    expect(made()).toBe(before + 1)
+  })
+
+  test.each([
+    ['where the two stop fitting', LYING, { ...LYING, text: 2 }],
+    ['where the two fit again', { ...LYING, text: 2 }, LYING],
+    ['at one text size', { ...LYING, text: 1.3 }, { ...LYING, height: 360, text: 1.3 }],
+  ])('a window that turns %s takes a late touch', async (_, from, to) => {
+    await open(from)
+    await walkTo(tree, 'expired')
+    await pass(SWAP_GUARD_MS)
+    const inSight = buttonsIn(the('charge-controls'))
+    await turn(to)
+    expect(inHalves()).toBe(true)
+    expect(buttonsIn(the('charge-controls'))).not.toEqual(inSight)
+    const last = (): Node => native(buttonsIn(the('charge-controls')).at(-1)!)!
+    expect(touchReaches(last())).toBe(false)
+    await pass(SWAP_GUARD_MS - 1)
+    expect(touchReaches(last())).toBe(false)
+    await pass(1)
+    expect(touchReaches(last())).toBe(true)
+  })
+})
