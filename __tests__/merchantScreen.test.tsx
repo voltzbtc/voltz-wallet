@@ -205,7 +205,7 @@ async function press(label: string): Promise<void> {
     ReactTestRenderer.act(async () => {
       node.props.onPress()
     })
-  await ([t('merchant.newCharge'), t('merchant.charge')].includes(label) ? pastSwapGuard(now) : now())
+  await ([t('merchant.newCharge'), t('merchant.charge'), t('merchant.again')].includes(label) ? pastSwapGuard(now) : now())
   await settle()
 }
 

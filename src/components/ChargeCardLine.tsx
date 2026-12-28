@@ -63,6 +63,8 @@ type Props = {
   line: CardLine | null
   /** An expired code waits for nothing, and only a card that already has its invoice has a line there. */
   expired: boolean
+  /** Keeps no empty place, where nothing but air stands under it. */
+  loose?: boolean
   onPlace: (event: LayoutChangeEvent) => void
   onAnswer: (event: LayoutChangeEvent) => void
 }
@@ -70,9 +72,15 @@ type Props = {
 /**
  * The line under the code on the charge screen. It waits for the payment, says a card can be tapped where
  * the phone listens, and gives way to what became of a card. Its place is never shorter than a notice of two
- * lines, so an answer that comes and goes moves nothing around it.
+ * lines, so an answer that comes and goes moves nothing around it, unless it is `loose`.
  */
-export function ChargeCardLine({ line, expired, onPlace, onAnswer }: Props): React.JSX.Element | null {
+export function ChargeCardLine({
+  line,
+  expired,
+  loose = false,
+  onPlace,
+  onAnswer,
+}: Props): React.JSX.Element | null {
   const { t } = useTranslation()
   const fontScale = useFontScale()
   const answer = cardWords(line, t)
@@ -81,7 +89,7 @@ export function ChargeCardLine({ line, expired, onPlace, onAnswer }: Props): Rea
   }
   const minHeight = space.lg * 2 + font.leading.sm * fontScale * 2
   return (
-    <View testID="card-line" style={[styles.line, { minHeight }]} onLayout={onPlace}>
+    <View testID="card-line" style={loose ? styles.line : [styles.line, { minHeight }]} onLayout={onPlace}>
       <View key={answer?.words ?? 'waiting'} style={styles.said} onLayout={onAnswer}>
         {answer === null ? (
           <>

@@ -20,8 +20,8 @@ export const UNDER_KEYPAD = space.sm
 // taller than the 48 of `font.leading.display`.
 const UNHELD_LINE = 54
 // The least the asked half takes, the PIN's own, and the three keys of a row at the width of a selector.
-const ASKED_LEAST = 200
-const PAIR_LEAST = ASKED_LEAST + space.xl + 3 * touch.selector + 2 * space.sm
+export const ASKED_LEAST = 200
+export const PAIR_LEAST = ASKED_LEAST + space.xl + 3 * touch.selector + 2 * space.sm
 
 // The lines the sheet may say while it is open, counted from the start so that a late one moves nothing.
 export type AmountLines = {
@@ -100,11 +100,12 @@ export type AmountRoom = {
 }
 
 const title = (text: number) => Math.max(font.leading.lg, font.size.lg * font.naturalLine * text)
-const line = (text: number) => font.leading.sm * text
-const selector = (text: number) =>
+// Shared with the charge screen (useChargeLayout.ts), which stands the same pieces in the same windows.
+export const line = (text: number) => font.leading.sm * text
+export const selector = (text: number) =>
   Math.max(touch.selector, 2 * (space.xs + space.sm) + font.size.sm * font.naturalLine * text)
 const field = (text: number) => Math.max(touch.selector, font.size.base * font.naturalLine * text)
-const confirm = (text: number) =>
+export const confirm = (text: number) =>
   Math.max(touch.action, 2 * touch.actionPad + font.size.base * font.naturalLine * text)
 
 // The line of what is available in a held form. Its link is a target of 44 drawn as one line of text, and

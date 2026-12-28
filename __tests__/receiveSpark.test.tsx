@@ -1908,17 +1908,20 @@ describe('the enlarged code', () => {
     }
   })
 
-  // The card is 348 with its frame. It keeps that wherever it fits, and narrower the code gives way.
+  // The card is 348 with its frame. It keeps that wherever it fits, and in a narrower or a lower window the
+  // code gives way.
   it.each([
-    [390, 300],
-    [348, 300],
-    [320, 320 - 2 * space.xl],
-  ])('fits the window at %i wide', async (width, code) => {
+    [390, 700, 300],
+    [348, 700, 300],
+    [320, 700, 320 - 2 * space.xl],
+    [800, 360, 300],
+    [720, 320, 320 - 2 * space.xl],
+  ])('fits the window at %i by %i', async (width, height, code) => {
     const before = Dimensions.get('window')
     const tree = await renderMeasured()
     try {
       await ReactTestRenderer.act(async () => {
-        Dimensions.set({ window: { ...before, width, height: 700 } })
+        Dimensions.set({ window: { ...before, width, height } })
       })
       await ReactTestRenderer.act(async () => qrButton(tree).props.onPress())
       await flush()

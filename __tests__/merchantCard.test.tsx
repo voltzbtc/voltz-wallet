@@ -6,6 +6,7 @@ import RNFS from 'react-native-fs'
 import { connect } from '@breeztech/breez-sdk-spark-react-native'
 import i18n from '../src/i18n'
 import { GradientButton } from '../src/components/GradientButton'
+import { ConfirmSheet } from '../src/components/ConfirmSheet'
 import { EntryFigure } from '../src/components/EntryFigure'
 import { Notice } from '../src/components/Notice'
 import { SuccessMark } from '../src/components/SuccessMark'
@@ -148,7 +149,7 @@ async function press(label: string): Promise<void> {
     throw new Error(`not found: ${label}`)
   }
   const now = () => act(() => node.props.onPress())
-  await ([t('merchant.newCharge'), t('merchant.charge')].includes(label) ? pastSwapGuard(now) : now())
+  await ([t('merchant.newCharge'), t('merchant.charge'), t('merchant.again')].includes(label) ? pastSwapGuard(now) : now())
 }
 async function answer(label: string): Promise<void> {
   await act(() => answerQuestion(tree!, label))
@@ -772,6 +773,70 @@ describe('a card on iPhone', () => {
     expect(tree!.root.findAllByProps({ testID: 'card-line' })).toHaveLength(0)
     expect(tapButton()).toBeUndefined()
     expect(button(t('merchant.again'))).toBeDefined()
+  })
+})
+
+// A phone lying down stands the code beside the rest (useChargeLayout), and a turn finds the card where it was.
+describe('a window that turns while a card holds the code', () => {
+  const start = Dimensions.get('window')
+  const turn = (width: number, height: number): Promise<void> => {
+    const window = { ...start, width, height, fontScale: 1 }
+    return act(() => Dimensions.set({ window, screen: window }))
+  }
+  const beside = (): boolean => tree!.root.findAllByProps({ testID: 'charge-halves' }).length > 0
+  onAndroid()
+  beforeEach(() => turn(411, 914))
+  afterEach(() => act(() => Dimensions.set({ window: start, screen: start })))
+
+  test('the card is asked nothing twice, and its question stays open', async () => {
+    await mountWithCode()
+    await handOver()
+    const registered = jest.mocked(NfcManager.registerTagEvent).mock.calls.length
+    await press(t('common.cancel'))
+    const asked = tree!.root.findByType(ConfirmSheet)
+    for (const [width, height] of [
+      [891, 411],
+      [411, 914],
+      [951, 669],
+      [411, 914],
+      [951, 669],
+      [891, 411],
+    ] as const) {
+      await turn(width, height)
+      expect(beside()).toBe(width > height)
+      expect(tree!.root.findByType(ConfirmSheet)).toBe(asked)
+      expect(question(tree!)).toMatchObject({ title: t('merchant.cardLeaveTitle') })
+      expect(has(t('merchant.cardSending'))).toBe(true)
+    }
+    await answer(t('merchant.cardLeaveKeep'))
+    expect(qr()).toEqual([ONE])
+    await serverSays(0, OK)
+    expect(has(t('merchant.cardAccepted'))).toBe(true)
+    await turn(411, 914)
+    expect(has(t('merchant.cardAccepted'))).toBe(true)
+    // The same card held again: what was sent once is not sent twice.
+    await tag()
+    expect(sent()).toEqual([{ k1: 'k-1', pr: ONE }])
+    expect(jest.mocked(NfcManager.registerTagEvent).mock.calls).toHaveLength(registered)
+    expect(sparkCreateCharge).toHaveBeenCalledTimes(1)
+  })
+
+  test.each(ENDINGS)('the answer %s that lands lying down is said there', async (_, ends, line) => {
+    await mountWithCode()
+    await handOver()
+    await turn(891, 411)
+    await ends()
+    expect(beside()).toBe(true)
+    expect(has(line())).toBe(true)
+  })
+
+  test.each(ENDINGS)('the answer %s that lands in a wide window is said there', async (_, ends, line) => {
+    await mountWithCode()
+    await handOver()
+    await turn(951, 669)
+    await ends()
+    expect(tree!.root.findAllByProps({ testID: 'charge-columns' }).length).toBeGreaterThan(0)
+    expect(has(line())).toBe(true)
   })
 })
 

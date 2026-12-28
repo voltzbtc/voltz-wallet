@@ -18,6 +18,8 @@ type Props = {
   onBack?: () => void
   // For a screen laid out in the centre, whose title opens a group that ends in its action.
   centered?: boolean
+  // Nothing follows it, as a word that is all a box says, so it keeps no space under it.
+  alone?: boolean
   // The title is an address, a hash or another string with no words in it, which fits only by
   // breaking. Every other title keeps its words whole.
   identifier?: boolean
@@ -32,11 +34,12 @@ export function ScreenTitle({
   figure,
   onBack,
   centered = false,
+  alone = false,
   identifier = false,
 }: Props): React.JSX.Element {
   const align = centered ? styles.centeredText : undefined
   return (
-    <View style={[styles.group, centered && styles.centered]}>
+    <View style={alone ? [styles.group, centered && styles.centered, styles.alone] : [styles.group, centered && styles.centered]}>
       {title !== undefined && (
         <Row gap="sm">
           <BackSlot onBack={onBack} />
@@ -69,6 +72,9 @@ const styles = StyleSheet.create({
   centered: {
     alignItems: 'center',
     marginBottom: rhythm.groupToAction,
+  },
+  alone: {
+    marginBottom: 0,
   },
   centeredText: { textAlign: 'center' },
   // Wraps beside the chevron instead of pushing past the screen edge in the longer languages.

@@ -22,19 +22,29 @@ type Props = {
   // The last thing that happened to the code, by identity, null for nothing. Each new one closes the enlarged
   // code, which covers the place where the screen tells it.
   news?: object | null
+  // The side of the small code and the white round it, for a caller that knows the room it has.
+  size?: number
+  margin?: number
 }
 
 // A code on its white frame, which a tap enlarges over the screen. The enlarged one is a window over
 // everything the app draws, so it is mounted with the small one and never apart from it: a code that leaves
 // the screen for any reason takes its window along at once, and what came in its place is in sight. Both
 // platforms close a Modal that unmounts open.
-export function EnlargeableCode({ value, label, news = null }: Props): React.JSX.Element {
+export function EnlargeableCode({
+  value,
+  label,
+  news = null,
+  size = RECEIVE_QR_SIZE,
+  margin,
+}: Props): React.JSX.Element {
   const styles = useStyles()
   const { t } = useTranslation()
   // Read on every render, so the code still flies from its place after a rotation or a split screen resize.
   const page = useWindowLayout()
-  // As wide as the usable width at most, with the code giving way and the frame round it kept.
-  const frame = Math.min(LARGE_FRAME, page.usable)
+  // No wider than the usable width and no taller than the window, with the code giving way and the frame round
+  // it kept. Lying down, a phone is not as tall as the frame.
+  const frame = Math.min(LARGE_FRAME, page.usable, page.height)
   const code = useRef<View>(null)
   const [source, setSource] = useState<{ cx: number; cy: number; size: number } | null>(null)
   const [open, setOpen] = useState(false)
@@ -87,8 +97,8 @@ export function EnlargeableCode({ value, label, news = null }: Props): React.JSX
         feedback="surface"
         label={label ?? t('receive.enlargeQr')}
         hint={label === undefined ? undefined : t('receive.enlargeQr')}
-        style={styles.small}>
-        <QRCode value={qrText(value)} size={RECEIVE_QR_SIZE} />
+        style={margin === undefined ? styles.small : [styles.small, { padding: margin }]}>
+        <QRCode value={qrText(value)} size={size} />
       </Touch>
       <Modal
         visible={open && !underLock}

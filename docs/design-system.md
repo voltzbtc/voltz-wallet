@@ -144,11 +144,11 @@ One rule, in `rhythm` in `theme.ts`, for every screen.
 | One section | the next | `section` | 32 |
 | A search field | its list | `searchToList` | 8 |
 
-A title the screen draws itself is `ScreenTitle` (`title`, `subtitle`, `figure`, `onBack`, `centered`, `identifier`),
-which owns the space inside and below it and takes no style, so a screen cannot choose its own. A
+A title the screen draws itself is `ScreenTitle` (`title`, `subtitle`, `figure`, `onBack`, `centered`, `alone`,
+`identifier`), which owns the space inside and below it and takes no style, so a screen cannot choose its own. A
 centred screen passes `centered`, and its group ends at `groupToAction`, since what follows is the
 action. `figure` is the amount a word such as charge mode's Paid speaks of, which stands in the title's
-group. A pushed screen's title stays the native header's (`HeaderTitle`), and charge mode, which stands
+group. `alone` is a word that is all a box says, with no space kept under it. A pushed screen's title stays the native header's (`HeaderTitle`), and charge mode, which stands
 outside the navigator, draws the same piece beside Exit, after `BackButton` on the receipt. `searchToList` is 8 because
 a row's own 16 of padding makes up the 24 under a title; a list that opens on a section label, which
 has no padding, adds that 16 itself, as Currency does.
@@ -481,7 +481,7 @@ with black content on it (a checked box, a success badge, the received payment's
 wordmark, which is the brand orange everywhere and never white. In the light theme a flag sits inset
 on a light grey well (`imageWell`, `imageWellInset`), and a code keeps its white frame (`qrFrame`) in
 both themes, on a card that is light grey in light, so the frame never melts into the page. A code that a
-tap enlarges is `EnlargeableCode`, on Receive and on the charge screen.
+tap enlarges is `EnlargeableCode`, on Receive and on the charge screen, but for its two columns.
 
 `__tests__/themePalettes.test.tsx` measures every ink on every ground in both palettes at 4.5:1. The
 dark palette keeps three pairs it had before the light one, each pinned at its figure: the green ink
@@ -961,6 +961,40 @@ one sentence on one line, which shrinks as a figure does. The sentences written 
 size, the content width of a 360 window, in every language, so they are read at their own size. Below
 `useSideBySide`'s width the keys are at their floor and a sentence wraps. The figure, its line and the switch
 then scroll over the keys where they do not fit together, the figure first, so it is whole on every window.
+
+A wide window, and one that column does not fit, give charge mode another form, from the amount to the receipt
+(`useChargeLayout`). **Two columns** stand in the window that takes a list beside its detail, by the same
+`panes()`: what the merchant reads and presses in 360 at the start, and one card for the counter in up to 500 at
+the end. **Two halves**, from 432 wide between the insets, splits the same two roles in a window lying down that
+is too low for the column: the keys and Charge at the end, then the code, the word Paid, the
+receipt. **Least**, narrower than that, holds the figure over a scroll with the keys at 44, and the code whole
+at the top of that scroll. Paid and the receipt keep the column there. Where neither fits, every step does.
+As in the amount sheet, the window, its insets and the text size decide and nothing typed or read does. The
+sale itself is drawn and never kept by a form, so a window that turns finds it where it was.
+
+- The figure is out of the scroll in all three. In two columns it stands at one point in every step, the
+  amount's included, and in two halves in every step after the amount.
+- Two columns are as tall as the window leaves, 24 under the header and over the bottom inset, up to 600 and
+  centred past that. What a later step says starts where the unit switch was and its last button ends where Charge
+  did. The keys give up height first, then the switch joins what scrolls, then the figure shrinks to 48 at the
+  least. A window where that is not enough stands in halves.
+- The counter's card is one box in every step, with one thing in it: the wordmark, the code's place while it is
+  made, the code, that it expired, Paid, the receipt. The wordmark is the brand orange in dollar mode too, and a
+  screen reader is not told of it.
+- The last button of a step is always in sight. The ones over it join what scrolls where they would leave the
+  words under 44, and the header follows them, last. An expired code has its main action over Cancel, so where
+  one of the two has to scroll they trade places and it is Cancel.
+- A filled half ends 12 over the bottom inset and never under 12 from the top of the glass, and a word in it
+  stands in its middle.
+- What is told of the paper is over the buttons in two columns and in Paid's box in two halves, whose buttons
+  leave it no room. What scrolls there rests at its end so the telling is whole, or at the first line of it where
+  that alone is taller.
+- The code is as large as its side allows, with four of its own modules of white from the spacing scale
+  (`codeIn`, and 32 in two columns), and nothing covers it. In two columns it is 320 or more on the windows
+  drawn, larger than an enlarged one, so a tap on it does nothing.
+- The start side comes first in the tree, so a screen reader is through with the merchant's first.
+- The same side holds the switch or the keys and then a step's buttons, so each side takes for itself a touch in
+  the half second after a step or a form changes (`useSwapGuard`), and a turn arms no more than that.
 
 On the PIN screen the error line and the rows under the keypad are held whether they show or not, and over
 the keys an error longer than its two lines scrolls inside them, so a reject never moves a key from under
