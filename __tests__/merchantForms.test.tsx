@@ -11,6 +11,7 @@ import { GradientButton } from '../src/components/GradientButton'
 import { drawnPng } from '../src/components/drawnPng'
 import { PaperCopy } from '../src/components/PaperCopy'
 import { PaperReceipt } from '../src/components/PaperReceipt'
+import { RECEIVE_QR_SIZE } from '../src/components/receiveStyles'
 import { SegmentedControl } from '../src/components/SegmentedControl'
 import { Skeleton } from '../src/components/Skeleton'
 import VoltzWordmark from '../src/assets/voltz-text.svg'
@@ -347,8 +348,7 @@ describe('two halves', () => {
   test.each([LYING, LOW, { ...LYING, text: 2 }, { ...LYING, width: 432 }])('in %j the code is whole, with four modules of white', async window => {
     await open(window)
     await walkTo(tree, 'creating')
-    // As many modules as the invoice of a real charge draws.
-    await comesUp(`lnbc78520n1${'q'.repeat(210)}`)
+    await comesUp(`lnbc78520n1${'q'.repeat(300)}`)
     const code = tree.root.find(node => (node.type as unknown) === 'QRCode')
     const { size, value } = code.props as { size: number; value: string }
     let frame = code.parent!
@@ -362,6 +362,8 @@ describe('two halves', () => {
     expect(size + 2 * padding).toBeLessThanOrEqual(Math.min(end.width!, end.height!))
     expect(size + 2 * padding).toBeGreaterThan(Math.min(end.width!, end.height!) - 1)
     expect(padding).toBeGreaterThanOrEqual((4 * size) / qrModuleCount(value))
+    // The invoice of a real charge draws 53 to 57.
+    expect(qrModuleCount(value)).toBe(57)
     expect(buttonsIn(the('charge-end'))).toEqual([])
   })
 
@@ -758,6 +760,16 @@ describe('the least', () => {
     expect(buttonsIn(list('charge-words'))).toEqual([say('common.cancel')])
   })
 
+  test('the code’s place is as large while it is made as the code that takes it', async () => {
+    await open(SMALL)
+    await walkTo(tree, 'creating')
+    const place = tree.root.findByType(Skeleton).props as Record<'width' | 'height', number>
+    await comesUp(INVOICE)
+    const { size, margin } = tree.root.findByType(EnlargeableCode).props as { size?: number; margin: number }
+    const side = (size ?? RECEIVE_QR_SIZE) + 2 * margin
+    expect(place).toMatchObject({ width: side, height: side })
+  })
+
   test('the code opens whole under the figure, first in what scrolls', async () => {
     for (const text of [1, 2]) {
       await open({ ...SMALL, text })
@@ -819,10 +831,14 @@ describe('the money of a sale', () => {
 
 // A finger still on its way to what was there answers nothing for half a second, and is heard after it.
 describe.each([
+  ['one column', STANDING],
+  ['one column at the largest text', { ...STANDING, text: 2 }],
   ['two columns', WIDE],
   ['two halves', LYING],
   ['the least', SMALL],
 ])('a late touch in %s', (_, window) => {
+  // One column has the buttons of every step in one place, and over it nothing that a button gives way to.
+  const column = window.width === STANDING.width
   const pressable = (label: string): Node =>
     tree.root
       .findAll(node => typeof node.props.onPress === 'function')
@@ -839,7 +855,7 @@ describe.each([
     await open(window)
     await walkTo(tree, 'code')
     // The code of two columns takes no touch at all.
-    await late(...(window === WIDE ? [] : [code()]), say('common.cancel'))
+    await late(...(window === WIDE || column ? [] : [code()]), say('common.cancel'))
     await STEPS.expired!(tree)
     await late(say('merchant.again'), say('common.cancel'))
     await STEPS.paid!(tree)
@@ -848,21 +864,25 @@ describe.each([
     await late(say('merchant.sendPhoto'), say('merchant.sendPdf'))
     await press(tree, say('common.back'))
     await press(tree, say('merchant.newCharge'))
-    await late('sats', 'BTC', '5', say('common.backspace'))
+    if (!column) {
+      await late('sats', 'BTC', '5', say('common.backspace'))
+    }
   })
 
-  // A press from a screen reader comes with no touch.
-  test('a second press on New charge does not change the unit', async () => {
-    await open(window)
-    await walkTo(tree, 'paid')
-    await press(tree, say('merchant.newCharge'))
-    const unit = (): string => tree.root.findByType(SegmentedControl).props.value
-    expect(unit()).toBe('fiat')
-    await act(() => pressable('sats').props.onPress())
-    expect(unit()).toBe('fiat')
-    await press(tree, 'sats')
-    expect(unit()).toBe('sats')
-  })
+  // A press from a screen reader comes with no touch. One column has its switch where no button stood.
+  if (!column) {
+    test('a second press on New charge does not change the unit', async () => {
+      await open(window)
+      await walkTo(tree, 'paid')
+      await press(tree, say('merchant.newCharge'))
+      const unit = (): string => tree.root.findByType(SegmentedControl).props.value
+      expect(unit()).toBe('fiat')
+      await act(() => pressable('sats').props.onPress())
+      expect(unit()).toBe('fiat')
+      await press(tree, 'sats')
+      expect(unit()).toBe('sats')
+    })
+  }
 })
 
 // A button that another takes the place of goes with its own finger and its own focus.
@@ -956,6 +976,22 @@ describe('a button whose place another takes', () => {
     await pass(SWAP_GUARD_MS)
     await again()
     expect(made()).toBe(before + 1)
+  })
+
+  test.each(FORMS)('in %s a charge that fails at once leaves the keys ready', async (_, window) => {
+    jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    await open(window)
+    await walkTo(tree, 'typed')
+    await pass(SWAP_GUARD_MS)
+    // The step of a charge being made is drawn before the failure ends it.
+    let fails: (error: Error) => void = () => undefined
+    jest.mocked(sparkCreateCharge).mockImplementationOnce(() => new Promise((_resolve, reject) => (fails = reject)))
+    await act(() => native(say('merchant.charge'))!.props.onClick(event))
+    await act(() => fails(new Error('operators down')))
+    expect(said()).toContain(say('merchant.createFailed'))
+    const [five] = tree.root.findAll(node => node.props.accessibilityLabel === '5' && typeof node.props.onPress === 'function')
+    expect(touchReaches(five ?? tree.root.findByType(AmountKeypad))).toBe(true)
+    expect(touchReaches(native(say('merchant.charge'))!)).toBe(true)
   })
 
   // The least form draws the charge being made in another tree.
