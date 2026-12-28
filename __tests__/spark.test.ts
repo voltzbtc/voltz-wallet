@@ -4892,6 +4892,14 @@ describe('payment detail enrichment (mapper walks the details union)', () => {
     expect(item.invoice).toBe('lnbc210n1pjlung0pp5')
   })
 
+  test('an empty invoice from the SDK is no invoice', async () => {
+    const item = await sent({
+      tag: 'Lightning',
+      inner: { invoice: '', destinationPubkey: '02deadbeef', lnurlPayInfo: undefined },
+    })
+    expect(item.invoice).toBeUndefined()
+  })
+
   // destinationPubkey on a receive is the wallet's own side, which no one reads as a counterparty.
   test('a Lightning receive names no destination and keeps its invoice', async () => {
     const item = await only({
