@@ -990,8 +990,9 @@ sale itself is drawn and never kept by a form, so a window that turns finds it w
   leave it no room. What scrolls there rests at its end so the telling is whole, or at the first line of it where
   that alone is taller.
 - The code is as large as its side allows, with four of its own modules of white from the spacing scale
-  (`codeIn`, and 32 in two columns), and nothing covers it. In two columns it is 320 or more on the windows
-  drawn, larger than an enlarged one, so a tap on it does nothing.
+  (`codeIn`, 32 in two columns, and 16 over the scroll of a small window, where it is 180), and nothing covers
+  it. In two columns it is 320 or more on the windows drawn, larger than an enlarged one, so a tap on it does
+  nothing.
 - The start side comes first in the tree, so a screen reader is through with the merchant's first.
 - The same side holds the switch or the keys and then a step's buttons, so each side takes for itself a touch in
   the half second after a step or a form changes (`useSwapGuard`), and a turn arms no more than that.

@@ -167,7 +167,15 @@ export function ChargeStart({
   scroller,
 }: StartProps): React.JSX.Element {
   const drawn = controls.filter(Boolean)
-  useLayoutEffect(() => guard.arm(), [shares.joined, guard])
+  // Only as it changes: the step or the form that brings the half up starts the guard itself, and a charge being
+  // made is no step, so one that fails leaves the keys as ready as they were.
+  const joined = useRef(shares.joined)
+  useLayoutEffect(() => {
+    if (joined.current !== shares.joined) {
+      joined.current = shares.joined
+      guard.arm()
+    }
+  }, [shares.joined, guard])
   return (
     <>
       {shares.headerHeld && <View style={[styles.header, { height: headerHeight }]}>{header}</View>}
