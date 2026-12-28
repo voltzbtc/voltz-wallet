@@ -232,13 +232,13 @@ describe('the preview and what leaves', () => {
       { label: 'Proof of payment', value: PREIMAGE },
       { label: 'Payment hash', value: HASH },
     ])
-    // The invoice is too long to print: it rides in the QR alone.
-    expect(card.props.view.qr.payload).toContain('lnbc210u1ptheirinvoice')
+    // The invoice is too long to print: it rides in the QR alone, in capitals.
+    expect(card.props.view.qr.payload).toContain('LNBC210U1PTHEIRINVOICE')
     expect(card.props.view.qr.level).toBe('L')
     const { title, amount, rows, ids, qr } = card.props.view
     const printed = JSON.stringify({ title, amount, rows, ids, note: qr.note, label: card.props.label })
     for (const absent of ['private note', 'lnbc210u1ptheirinvoice', '$']) {
-      expect(printed).not.toContain(absent)
+      expect(printed.toLowerCase()).not.toContain(absent)
     }
   })
 
