@@ -194,9 +194,14 @@ export function panes(page: WindowLayout, fontScale: number): Panes | null {
 // useSideBySide, whose rule is written for a window.
 export const HeldWidth = createContext(Infinity)
 
+// What a pane's content is as wide as.
+export function paneContent(pane: Pane): number {
+  return pane.width - pane.content.paddingStart - pane.content.paddingEnd
+}
+
 // The window a pane's content would fill, with a phone's gutters, for the rows in it.
 export function paneWindow(pane: Pane): number {
-  return pane.width - pane.content.paddingStart - pane.content.paddingEnd + 2 * space.xl
+  return paneContent(pane) + 2 * space.xl
 }
 
 // Read on every render, so a fold, a rotation or a dragged window redraws at once with nothing mounted

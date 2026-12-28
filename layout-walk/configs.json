@@ -26,18 +26,32 @@
   "only": {
     "configs": [
       "android-phone-landscape",
-      "android-phone-font-1.3",
+      "android-phone-landscape-font-2.0",
+      "android-small-landscape",
+      "android-least",
+      "android-foldable-open",
+      "android-tablet-landscape",
+      "android-tablet-large-landscape",
       "android-terminal",
-      "iphone-duo-closed-portrait"
+      "iphone-duo-open-landscape",
+      "iphone-duo-open-portrait",
+      "iphone-duo-closed-landscape",
+      "iphone-duo-closed-portrait",
+      "ipad-11-landscape",
+      "ipad-mini-landscape",
+      "iphone-small-portrait"
     ],
     "screens": [
-      "send-pt-amount-note",
-      "send-pt-typed",
-      "send-pt-note-typed",
-      "send-pt-note-refused",
-      "receive-pt-typed",
-      "convert-pt-typed",
-      "contact-edit"
+      "charge-pt-empty",
+      "charge-pt-amount",
+      "charge-pt-creating",
+      "charge-pt-failed",
+      "charge-pt-code",
+      "charge-pt-expired",
+      "charge-pt-paid",
+      "charge-pt-paid-no-answer",
+      "charge-pt-receipt",
+      "send-pt-amount"
     ]
   },
   "devices": {
@@ -101,7 +115,8 @@
       "device": "duo",
       "app": "rotates",
       "hinge": 0,
-      "orientation": "landscape"
+      "orientation": "landscape",
+      "screens": "all"
     },
     {
       "name": "iphone-duo-half-portrait",
@@ -136,7 +151,8 @@
       "device": "duo",
       "app": "shipped",
       "hinge": 180,
-      "orientation": "portrait"
+      "orientation": "portrait",
+      "screens": "all"
     },
     {
       "name": "iphone-duo-open-landscape-as-shipped",
@@ -155,7 +171,8 @@
       "device": "duo",
       "app": "rotates",
       "hinge": 180,
-      "orientation": "landscape"
+      "orientation": "landscape",
+      "screens": "all"
     },
     {
       "name": "ipad-mini-portrait",
@@ -169,7 +186,8 @@
       "job": "sizes",
       "device": "ipad-mini",
       "app": "ipad",
-      "orientation": "landscape"
+      "orientation": "landscape",
+      "screens": "all"
     },
     {
       "name": "ipad-11-portrait",
@@ -184,7 +202,8 @@
       "job": "sizes",
       "device": "ipad-11",
       "app": "ipad",
-      "orientation": "landscape"
+      "orientation": "landscape",
+      "screens": "all"
     },
     {
       "name": "ipad-13-portrait",
@@ -287,7 +306,8 @@
         640,
         360
       ],
-      "density": 320
+      "density": 320,
+      "screens": "all"
     },
     {
       "name": "android-least",
@@ -306,7 +326,8 @@
         673,
         841
       ],
-      "density": 320
+      "density": 320,
+      "screens": "all"
     },
     {
       "name": "android-tablet-portrait",
@@ -334,7 +355,8 @@
         1366,
         1024
       ],
-      "density": 240
+      "density": 240,
+      "screens": "all"
     },
     {
       "name": "android-phone-font-1.3",

@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { Text, useFitRound, useFontScale } from './Text'
-import { font, radius, space, textScale, touch } from '../theme'
+import { alpha, font, radius, space, textScale, touch } from '../theme'
 import { leadingText } from '../i18n/direction'
 import { makeStyles } from '../hooks/useTheme'
 
@@ -16,12 +16,15 @@ type Props<T extends string | number> = {
   options: Option<T>[]
   value: T
   onChange: (value: T) => void
+  // Takes no press, and says so to the eye and to a screen reader.
+  disabled?: boolean
 }
 
 export function SegmentedControl<T extends string | number>({
   options,
   value,
   onChange,
+  disabled,
 }: Props<T>): React.JSX.Element {
   const styles = useStyles()
   // Two or three labels have room to wrap and follow the text size without limit.
@@ -41,13 +44,14 @@ export function SegmentedControl<T extends string | number>({
   }
   const lower = (to: number) => setFit(now => (to < (now.at ?? Infinity) ? { set, round, at: to } : now))
   return (
-    <View style={styles.track}>
+    <View style={disabled ? [styles.track, styles.inert] : styles.track}>
       {options.map(option => {
         const active = option.value === value
         return (
           <Pressable
             key={String(option.value)}
             onPress={() => onChange(option.value)}
+            disabled={disabled}
             accessibilityRole="button"
             accessibilityState={{ selected: active }}
             // The segment is 40 inside a 48 track; the slop reaches the track's edge for a 48pt target.
@@ -89,6 +93,9 @@ const useStyles = makeStyles(colors => ({
     borderCurve: 'continuous',
     padding: space.xs,
     gap: space.xs,
+  },
+  inert: {
+    opacity: alpha.inert,
   },
   // A row, so an optional mark sits before the label; a label alone lays out the same either way.
   segment: {

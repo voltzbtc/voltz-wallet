@@ -59,7 +59,7 @@ export async function seedState(screen) {
     await startChargeMode(PRIMARY_ID)
     if (screen.charge === 'code' || screen.charge === 'paid') {
       const { typed, currency, rate, sats } = chargeOf(screen)
-      await noteCharge(PRIMARY_ID, newCharge(INVOICE, sats, { typed, currency, rate }, Date.now() - 21_000))
+      await noteCharge(PRIMARY_ID, newCharge(INVOICE, sats, { typed, currency, rate }, Date.now() - (screen.age ?? 21) * 1_000))
     }
   }
 }

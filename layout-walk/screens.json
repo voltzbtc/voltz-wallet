@@ -1388,6 +1388,19 @@
       ],
       "lang": "pt-BR",
       "currency": "BRL"
+    },
+    {
+      "name": "charge-pt-expired",
+      "charge": "code",
+      "age": 588,
+      "expect": [
+        {
+          "key": "merchant.again"
+        }
+      ],
+      "boot": "charge",
+      "lang": "pt-BR",
+      "currency": "BRL"
     }
   ],
   "leftOut": [
