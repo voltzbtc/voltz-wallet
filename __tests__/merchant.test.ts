@@ -262,8 +262,15 @@ describe('what is typed, and the unit it is in (I5)', () => {
     expect(onScreen(type('78<<', MISSING), KNOWN)).toEqual(['fiat', ''])
   })
 
-  test('a price that turns out missing leaves no digit of the currency on the sats screen', () => {
-    expect(onScreen(type('21', READING), MISSING)).toEqual(['sats', ''])
+  test('a price that turns out missing leaves the digits typed in the currency, and in the currency', () => {
+    const typed = type('21', READING)
+    expect(onScreen(typed, MISSING)).toEqual(['fiat', '21'])
+    expect(onScreen(type('<5', MISSING, typed), MISSING)).toEqual(['fiat', '25'])
+    expect(onScreen(typed, KNOWN)).toEqual(['fiat', '21'])
+    // With the last digit goes the reason to stay in a currency nothing converts.
+    expect(onScreen(type('<<', MISSING, typed), MISSING)).toEqual(['sats', ''])
+    expect(onScreen(pickUnit(typed, 'sats', MISSING), MISSING)).toEqual(['sats', ''])
+    expect(onScreen(nextSale(typed), MISSING)).toEqual(['sats', ''])
     expect(onScreen(pickUnit(NOTHING_TYPED, 'fiat', READING), MISSING)).toEqual(['sats', ''])
   })
 

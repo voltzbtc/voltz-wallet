@@ -197,15 +197,18 @@ function sameUnit(a: ChargeUnit, b: ChargeUnit): boolean {
 
 /**
  * The unit on screen: the one picked, else the one of the digits typed, else the currency. A currency whose
- * price is missing gives way to sats. So a price that lands late turns the screen to the currency only
- * from nothing typed and nothing picked, and it does so in the frame that draws it.
+ * price is missing gives way to sats, but never while digits typed in it stand, since they are the sale being
+ * rung up. So a price that lands late turns the screen to the currency only from nothing typed and nothing
+ * picked, and it does so in the frame that draws it.
  */
-export function unitOnScreen({ unit, picked }: TypedCharge, { currency, missing }: ChargePrice): ChargeUnit {
+export function unitOnScreen({ digits, unit, picked }: TypedCharge, { currency, missing }: ChargePrice): ChargeUnit {
   const kind = picked ?? unit?.kind ?? 'fiat'
   if (kind !== 'fiat') {
     return { kind }
   }
-  return missing ? { kind: 'sats' } : { kind: 'fiat', currency }
+  const fiat: ChargeUnit = { kind, currency }
+  const typedIn = digits !== '' && unit !== null && sameUnit(unit, fiat)
+  return missing && !typedIn ? { kind: 'sats' } : fiat
 }
 
 /** The digits that count in the unit on screen, none for those of another unit, which are another amount there. */
