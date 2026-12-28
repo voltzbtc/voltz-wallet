@@ -12,7 +12,7 @@ import { ErrorBox } from './ErrorBox'
 import { ExportCopy } from './ExportCopy'
 import { GradientButton } from './GradientButton'
 import { PaperCopy, type PaperCopyHandle } from './PaperCopy'
-import { printsAgain, ReceiptAnswer } from './ReceiptAnswer'
+import { printsAgain, ReceiptAnswer, useAnswerSaid } from './ReceiptAnswer'
 import { ReceiptCard, receiptCardLayout, receiptCardView } from './ReceiptCard'
 import { SheetBody, sheetRoom } from './Sheet'
 import { TabIcon } from './TabIcon'
@@ -55,6 +55,8 @@ export function ReceiptShare({ receipt, madeAt }: Props): React.JSX.Element {
   const exportCopy = useRef<Svg>(null)
   const paper = useRef<PaperCopyHandle>(null)
   const { sharing, printing, line, share, print } = useReceiptJobs<'image' | 'pdf' | 'text'>()
+  // The box of a receipt that was not made says its own.
+  useAnswerSaid(line === 'notMade' ? null : line)
   const phonePrints = useCanPrint(true)
   // On iOS the PNG comes from a copy laid out at the export size; Android maps the viewBox onto the
   // bitmap it is asked for, so the preview serves there (docs/address-card.md).

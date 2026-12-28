@@ -1,6 +1,6 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
-import { Dimensions, I18nManager, Modal, Platform, ScrollView, StyleSheet, View } from 'react-native'
+import { AccessibilityInfo, Dimensions, I18nManager, Modal, Platform, ScrollView, StyleSheet, View } from 'react-native'
 import LinearGradient from 'react-native-linear-gradient'
 import NfcManager from 'react-native-nfc-manager'
 import i18n from '../src/i18n'
@@ -262,6 +262,7 @@ describe('a window that turns in the middle of a sale', () => {
     await open(from)
     await walkTo(tree, 'paid')
     printer.answers('failed')
+    const spoken = jest.mocked(AccessibilityInfo.announceForAccessibility).mockClear()
     await press(tree, say('merchant.printReceipt'))
     const copy = tree.root.findByType(PaperCopy)
     await turn(to)
@@ -272,6 +273,8 @@ describe('a window that turns in the middle of a sale', () => {
     expect(words(tree)).toContain(say('receipt.notPrinted'))
     await turn(from)
     expect(words(tree)).toContain(say('receipt.notPrinted'))
+    // Drawn again in each window, and said once.
+    expect(spoken.mock.calls).toEqual([[say('receipt.notPrinted')]])
   })
 
   test.each(crossings)('%s a receipt being shared is drawn again, and shared once', async (_, from, to) => {

@@ -1,6 +1,6 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
-import { Dimensions, Platform, ScrollView, Share, Text } from 'react-native'
+import { AccessibilityInfo, Dimensions, Platform, ScrollView, Share, Text } from 'react-native'
 import Svg from 'react-native-svg'
 import RNFS from 'react-native-fs'
 import i18n from '../src/i18n'
@@ -163,7 +163,7 @@ test.each([
   expect(paper!.props.mark).toBe(mark)
   expect(paper!.props.view).toEqual(image)
   // The proof goes to paper with it.
-  expect(paper!.props.view.qr.payload).toContain('lnbc210u1ptheirinvoice')
+  expect(paper!.props.view.qr.payload).toContain('LNBC210U1PTHEIRINVOICE')
   expect(JSON.stringify(paper!.props.view)).not.toContain('private note')
   const sizes: unknown[] = []
   await drawsPaper((done, size) => {
@@ -212,8 +212,10 @@ test.each<[string, string[], string, 'warning' | 'danger' | null]>([
 ])('a print answered %s says %j over %s', async (word, lines, label, tone) => {
   await openReceipt()
   printer.answers(word)
+  const spoken = jest.mocked(AccessibilityInfo.announceForAccessibility).mockClear()
   await printPaper()
   expect(said()).toEqual(lines)
+  expect(spoken.mock.calls).toEqual(lines.map(key => [i18n.t(key)]))
   expect(labels()[2]).toBe(i18n.t(label))
   expect(tree.root.findAllByType(Notice).map(node => node.props.tone)).toEqual(tone ? [tone] : [])
   expect(printer.jobs()).toHaveLength(1)

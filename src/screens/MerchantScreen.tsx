@@ -27,7 +27,7 @@ import { ExportCopy } from '../components/ExportCopy'
 import { FigureRow } from '../components/FigureRow'
 import { PaperCopy, type PaperCopyHandle } from '../components/PaperCopy'
 import { PAPER_WIDTH, paperExportSize, PaperReceipt } from '../components/PaperReceipt'
-import { printsAgain, ReceiptAnswer } from '../components/ReceiptAnswer'
+import { printsAgain, ReceiptAnswer, useAnswerSaid } from '../components/ReceiptAnswer'
 import { receiptCardView } from '../components/ReceiptCard'
 import { Regroup } from '../components/Regroup'
 import { Row } from '../components/Row'
@@ -934,6 +934,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
   useAnnounced(said?.words, tap?.id)
   const reveal = useRevealAnswer(said !== null)
   const { line, sharing, printing } = jobs
+  useAnswerSaid(line)
   // Beside the paper a receipt that was not made is told over the buttons, some of which can scroll with it.
   const beside = half !== null && phase.kind === 'receipt'
   useEffect(() => {

@@ -16,10 +16,12 @@ const TEXT: Record<ReceiptLine, string> = {
 
 // What became of the last thing asked of a receipt, over its buttons. A printer that has not answered is a
 // warning and not a failure, since the paper may be out.
+//
+// It says nothing to a screen reader by itself, since a window that changes form draws it again: whoever
+// holds the jobs does, once for each answer (useAnswerSaid).
 export function ReceiptAnswer({ line }: { line: ReceiptLine }): React.JSX.Element {
   const { t } = useTranslation()
   const text = t(TEXT[line])
-  useAnnounced(text)
   if (line === 'sent') {
     return (
       <Txt role="caption" tone="muted" style={styles.sent}>
@@ -32,6 +34,12 @@ export function ReceiptAnswer({ line }: { line: ReceiptLine }): React.JSX.Elemen
       <Txt role="caption">{text}</Txt>
     </Notice>
   )
+}
+
+// Says the answer from a component that stays while the line is drawn and drawn again.
+export function useAnswerSaid(line: ReceiptLine | null): void {
+  const { t } = useTranslation()
+  useAnnounced(line === null ? null : t(TEXT[line]))
 }
 
 // Whether the next press on Print is another go at the same paper, which its label says.
