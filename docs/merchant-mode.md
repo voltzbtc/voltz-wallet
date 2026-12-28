@@ -69,8 +69,8 @@ start and never writes them. A build with no native side for the receipt draws n
   ([design-system.md](design-system.md)).
 - While the code is made the screen is already the code's, with the card to come where the code will stand,
   so the figure moves once. A charge typed in bitcoin reads in sats from there on, since that is all a
-  charge keeps. With the phone lying down the keys are where the code will be, so the amount and the keys
-  stay, taking nothing, until there is a code. One that could not be made goes back to the amount with its digits and its unit. At the
+  charge keeps. Where the window is split in two sides, on a phone lying down and on a tablet, the amount and the
+  keys stay, taking nothing, until there is a code. One that could not be made goes back to the amount with its digits and its unit. At the
   largest text sizes the line that says so is scrolled to its top, and the next key brings the amount back.
 - The invoice expires in 600 seconds and carries the description `Voltz`, the same for every shop.
 - The charges are kept in `merchant.json`, at most ten, each watched until an hour past its expiry, so
@@ -98,8 +98,9 @@ Paid when it comes back.
 
 Paid holds the word, the figure of the code and the sats received. On a window too short for them and the
 buttons under them it rests as low as shows the sats received whole, and never so low that the word leaves.
-At the largest text sizes it opens at its top. With the phone lying down Paid is the counter's half and the
-figure, the sats received and the buttons are the merchant's ([design-system.md](design-system.md)).
+At the largest text sizes it opens at its top. With the phone lying down, and in a wide window, Paid is on the
+counter's side and the figure, the sats received and the buttons are on the merchant's
+([design-system.md](design-system.md)).
 
 A window that turns or is resized in the middle of a sale loses nothing of it: the digits, the unit, the
 invoice and its countdown, a card being charged, a print and a share stay, and none is asked for again
@@ -111,7 +112,8 @@ is a window over the whole screen, and a Paid under it would leave the counter w
 that is paid. So it closes at once with Paid, with the expiry, with a code that leaves the screen in any
 other way, with the exit's PIN, and with each thing the line about a card says. It is mounted with the
 code and goes with it, so what draws in the code's place has nothing to close. It is no larger than the window
-either way, a phone lying down included.
+either way, a phone lying down included. A wide window draws the code larger than that from the start and has none
+to enlarge, so one that is open closes when the window becomes wide.
 
 ## A card at the counter
 
@@ -159,7 +161,7 @@ Charge, Cancel, New charge and Send as photo stand in one place, each on its own
 the half second after a step comes up reaches none of its buttons (`useSwapGuard`), so one meant for Cancel as
 the payment lands never takes Paid off the screen, and a double tap on Cancel never makes a second code. With
 the phone lying down the unit switch stands there too, and the same half second keeps a second tap on New charge
-from reading the next amount in another unit. Charge
+from reading the next amount in another unit. In a wide window the keys stand under the buttons over it. Charge
 and New charge ask the same of a press that comes with no touch, from a screen reader or a keyboard.
 
 Paid can offer Print receipt and Send receipt over New charge. Print hands the receipt to the phone's

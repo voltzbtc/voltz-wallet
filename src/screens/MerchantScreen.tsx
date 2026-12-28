@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { AppState, BackHandler, Platform, ScrollView, StyleSheet, View } from 'react-native'
+import QRCode from 'react-native-qrcode-svg'
 import type Svg from 'react-native-svg'
 import { useTranslation } from 'react-i18next'
+import VoltzWordmark from '../assets/voltz-text.svg'
 import { BackButton } from '../components/BackHeader'
 import { FooterAnswer, Screen } from '../components/Screen'
 import { HeaderTitle } from '../components/HeaderTitle'
@@ -11,7 +13,7 @@ import { Figure } from '../components/Amount'
 import { EntryFigure, type EntryParts } from '../components/EntryFigure'
 import { Touch } from '../components/Touch'
 import { Card } from '../components/Card'
-import { ChargeHalves, ChargeStart, ChargeWords, HalfBox } from '../components/ChargeHalves'
+import { ChargeHalves, ChargeStart, ChargeWords, HalfBox, StillBox } from '../components/ChargeHalves'
 import { SegmentedControl } from '../components/SegmentedControl'
 import { Skeleton } from '../components/Skeleton'
 import { SuccessMark } from '../components/SuccessMark'
@@ -42,7 +44,9 @@ import {
   saidHeight,
   stepStart,
   useChargeLayout,
+  WIDE_MARGIN,
   type ChargeHalves as Halves,
+  type ChargeWide as Wide,
 } from '../hooks/useChargeLayout'
 import { useRevealAnswer } from '../hooks/useRevealAnswer'
 import { printLine, useCanPrint, useReceiptJobs } from '../hooks/useReceiptJobs'
@@ -208,6 +212,9 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
   // Drawn, and never kept, so a window that turns finds the same sale in another form.
   const form = useChargeLayout()
   const half = form?.form === 'halves' ? form : null
+  const wide = form?.form === 'wide' ? form : null
+  // The merchant's side and the counter's, in either of the two forms that split the window.
+  const sides = half ?? wide
   const fontScale = useFontScale()
   const figureCap = large ? textScale.aboveKeypadMax : undefined
   const figures = useRef<ScrollView>(null)
@@ -904,7 +911,8 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
   // stand in one place, and New code where a card's button was. A touch meant for the last step answers nothing
   // in the next, so a payment landing under a finger on its way to Cancel never costs Paid, and a double tap on
   // Cancel never makes a second code for the same amount. In two halves the unit switch stands under the last
-  // button of a step, and a code where the keys were, and a window that turns moves them all.
+  // button of a step, and a code where the keys were. In two columns the keys stand where the buttons over it
+  // do. A window that turns moves them all.
   const guard = useSwapGuard()
   const typing = phase.kind === 'keypad' || phase.kind === 'creating' || phase.kind === 'restoring'
   const step = typing ? 'keypad' : codeDrawn?.expired ? 'expired' : phase.kind
@@ -931,35 +939,45 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
     </FooterAnswer>
   )
 
-  // A step in two halves: what the merchant reads and presses at the start, what is shown to the counter at
-  // the end.
-  const inHalves = (
-    at: Halves,
-    parts: Omit<React.ComponentProps<typeof ChargeStart>, 'header' | 'headerHeight' | 'early' | 'step'> & {
+  // A step in two sides: what the merchant reads and presses at the start, what is shown to the counter at the
+  // end. The halves have the header in the first of them, and the columns stand in the middle of what the
+  // screen's own leaves. The two are other trees, so an enlarged code goes with the half that drew it.
+  const inSides = (
+    at: Halves | Wide,
+    parts: Omit<
+      React.ComponentProps<typeof ChargeStart>,
+      'header' | 'headerHeight' | 'between' | 'early' | 'step'
+    > & {
       end: React.ComponentProps<typeof ChargeHalves>['end']
       width?: number
     },
   ) => {
     const { end, width = at.start, ...start } = parts
-    return (
+    const placed =
+      at.form === 'halves'
+        ? { header: headerInside(at.stacked), headerHeight: at.header }
+        : { between: space.md }
+    const drawn = (
       <ChargeHalves
         height={at.height}
         before={at.before}
         early={guard.early}
         start={{
           width,
-          children: (
-            <ChargeStart
-              {...start}
-              step={step}
-              header={headerInside(at.stacked)}
-              headerHeight={at.header}
-              early={guard.early}
-            />
-          ),
+          children: <ChargeStart {...start} {...placed} step={step} early={guard.early} />,
         }}
         end={end}
       />
+    )
+    return at.form === 'halves' ? (
+      drawn
+    ) : (
+      <>
+        {header}
+        <View testID="charge-columns" style={[styles.columns, { paddingBottom: at.under }]}>
+          {drawn}
+        </View>
+      </>
     )
   }
 
@@ -971,7 +989,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
       <GradientButton
         label={t('merchant.sendPdf')}
         variant="secondary"
-        singleLine={half !== null}
+        singleLine={sides !== null}
         loading={sharing === 'pdf'}
         disabled={sharing !== null || !offers.send}
         onPress={() => sendReceipt('pdf', open)}
@@ -980,7 +998,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
     const sendPhoto = (
       <GradientButton
         label={t('merchant.sendPhoto')}
-        singleLine={half !== null}
+        singleLine={sides !== null}
         loading={sharing === 'photo'}
         disabled={sharing === 'photo' || !offers.send}
         icon={<TabIcon name="share" color={colors.onPrimary} size={18} />}
@@ -1009,25 +1027,22 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
         <PaperReceipt ref={preview} view={view} width={width} mark="brand" label={label} />
       </>
     )
-    if (half !== null) {
-      const shares = stepStart(half, saidHeight(half, { money: false, notice: line !== null }), sendPdf ? 2 : 1)
+    if (sides !== null) {
+      const shares = stepStart(sides, saidHeight(sides, { money: false, notice: line !== null }), sendPdf ? 2 : 1)
       return (
         <View style={styles.root}>
-          {inHalves(half, {
+          {inSides(sides, {
             shares,
             figure: <EntryFigure {...chargedParts(open.charge, t)} heldLine maxFontSizeMultiplier={growth(shares)} />,
-            words: line !== null && (
-              <View style={styles.underFigure}>
-                <ReceiptAnswer line={line} />
-              </View>
-            ),
+            words: beside && answerInBody && <View style={styles.underFigure}>{answerInBody}</View>,
+            answer: wide !== null && answerInBody,
             controls: [sendPdf, sendPhoto],
             over: space.md,
             list: figures,
             end: {
-              width: half.paper,
-              height: half.end.height,
-              children: <HalfBox>{receiptAt(Math.min(PREVIEW_WIDTH, half.paper - 2 * space.md))}</HalfBox>,
+              width: sides.paper,
+              height: sides.end.height,
+              children: <HalfBox>{receiptAt(Math.min(PREVIEW_WIDTH, sides.paper - 2 * space.md))}</HalfBox>,
             },
           })}
         </View>
@@ -1084,7 +1099,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
       <GradientButton
         label={t(printsAgain(line) ? 'receipt.printAgain' : 'merchant.printReceipt')}
         variant="secondary"
-        singleLine={half !== null}
+        singleLine={sides !== null}
         loading={printing}
         disabled={printing}
         onPress={() => printPaid(paid)}
@@ -1094,14 +1109,14 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
       <GradientButton
         label={t('merchant.sendReceipt')}
         variant="secondary"
-        singleLine={half !== null}
+        singleLine={sides !== null}
         loading={sharing === 'open'}
         disabled={sharing === 'open'}
         onPress={() => openReceipt(paid)}
       />
     )
     const nextCharge = (
-      <GradientButton label={t('merchant.newCharge')} singleLine={half !== null} onPress={newChargePressed} />
+      <GradientButton label={t('merchant.newCharge')} singleLine={sides !== null} onPress={newChargePressed} />
     )
     const actions = (
       <>
@@ -1116,25 +1131,34 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
     )
     // A print under way draws in the copy, so it keeps its place under the root in either form.
     const copy = <PaperCopy key="paper" ref={paper} />
-    if (half !== null) {
+    if (sides !== null) {
       const buttons = 1 + Number(showPrint) + Number(showSend)
-      const shares = stepStart(half, saidHeight(half, { money: true }), buttons)
+      const shares = stepStart(sides, saidHeight(sides, { money: true }), buttons)
       return (
         <View style={styles.root}>
           {copy}
-          {inHalves(half, {
-            width: half.end.start,
+          {inSides(sides, {
+            width: sides.end.start,
             shares,
             figure: <EntryFigure {...chargedParts(paid.charge, t)} heldLine maxFontSizeMultiplier={growth(shares)} />,
-            words: <View style={styles.underFigure}>{received}</View>,
+            words:
+              wide === null ? (
+                <View style={styles.underFigure}>{received}</View>
+              ) : (
+                <View style={{ marginTop: wide.said }}>
+                  <Card>{received}</Card>
+                </View>
+              ),
+            answer: wide !== null && answerInBody,
             controls: [print, send, nextCharge],
             over: space.md,
             list: figures,
             end: {
-              ...half.end,
+              ...sides.end,
               children: (
-                // What the paper did is told here and not over the buttons, which leave it no room to be whole.
-                <HalfBox answer={answerInBody}>
+                // In halves what the paper did is told here and not over the buttons, which leave it no room to
+                // be whole.
+                <HalfBox answer={half !== null && answerInBody}>
                   <View testID="paid" style={styles.paid}>
                     <SuccessMark />
                     <View style={styles.stretched}>
@@ -1202,9 +1226,9 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
 
   // The press goes straight to the code's own layout, with a card that is still to come, so the figure moves
   // once and the code lands under a figure that stays.
-  // In two halves a charge being made keeps the amount's own drawing instead, and the code takes the place of
-  // the keys once there is one.
-  if (phase.kind === 'code' || (phase.kind === 'creating' && half === null)) {
+  // In two sides a charge being made keeps the amount's own drawing instead, since the code takes the counter's
+  // once there is one and the figure is where it will be.
+  if (phase.kind === 'code' || (phase.kind === 'creating' && sides === null)) {
     const made = phase.kind === 'code' ? phase.charge : null
     const expired = made !== null && hasExpired(made, now)
     const charged = phase.kind === 'code' ? phase.charge : asksFor(phase, knownRate)
@@ -1239,7 +1263,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
       <ChargeCardLine
         line={card.line}
         expired={expired}
-        loose={held}
+        loose={held && wide === null}
         onPlace={reveal.onPlace}
         onAnswer={reveal.onAnswer}
       />
@@ -1280,17 +1304,26 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
     // Keyed, so the question stands through a change of form.
     const question = <ConfirmSheet key="question" request={leaveRequest} onClose={() => setLeaving(null)} />
     // What is said of the charge under a held figure. Large, the card's line is read before the rest of it
-    // scrolls, as in one column.
+    // scrolls, as in one column. In two columns the money keeps its place under the figure, and the rest starts
+    // where the unit switch did.
     const saidUnder = (stacked: boolean) => {
+      const timed = made !== null && (!expired || stale)
       const answer = (
-        <View style={stacked ? styles.apart : styles.close} onLayout={reveal.onBlock}>
+        <View
+          style={stacked ? styles.apart : (timed || wide === null) && styles.close}
+          onLayout={reveal.onBlock}>
           {cardLine}
         </View>
       )
-      const clock = made !== null && (!expired || stale) && (
-        <View style={stacked ? styles.close : styles.apart}>{about}</View>
+      const clock = timed && (
+        <View style={stacked ? styles.close : wide === null ? styles.apart : styles.told}>{about}</View>
       )
-      const money = inSats && <View style={stacked ? styles.close : styles.underFigure}>{inSats}</View>
+      const money =
+        wide === null ? (
+          inSats && <View style={stacked ? styles.close : styles.underFigure}>{inSats}</View>
+        ) : (
+          <View style={[styles.close, { minHeight: wide.said - space.sm }]}>{inSats}</View>
+        )
       return stacked ? (
         <>
           {answer}
@@ -1305,34 +1338,42 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
         </>
       )
     }
-    if (half !== null && made !== null) {
-      const plate = codeIn(Math.min(half.end.width, half.end.height), modules)
+    if (sides !== null && made !== null) {
+      const plate = codeIn(Math.min(sides.end.width, sides.end.height), modules)
+      const label = t('merchant.codeLabel', { amount: chargedFigure(made, t) })
       const shares = stepStart(
-        half,
-        saidHeight(half, { money: charged.fiat !== null, waiting: !expired, notice: expired && said !== null }),
+        sides,
+        saidHeight(sides, { money: charged.fiat !== null, waiting: !expired, notice: expired && said !== null }),
         expired || card.tapReads ? 2 : 1,
       )
       return (
         <View style={styles.root}>
-          {inHalves(half, {
-            width: half.end.start,
+          {inSides(sides, {
+            width: sides.end.start,
             shares,
             figure: <EntryFigure {...chargedParts(made, t)} heldLine maxFontSizeMultiplier={growth(shares)} />,
-            words: saidUnder(half.stacked),
+            words: saidUnder(half !== null && half.stacked),
             controls: [again, tapCard, cancel],
             over: space.md,
             scroller: reveal.scroller,
             end: {
-              ...half.end,
+              ...sides.end,
               children: expired ? (
                 <HalfBox>
                   <View style={styles.code}>{expiredWords}</View>
                 </HalfBox>
+              ) : wide !== null ? (
+                // Larger than an enlarged one, so a tap on it does nothing.
+                <StillBox>
+                  <View accessible accessibilityRole="image" accessibilityLabel={label} style={styles.codeWide}>
+                    <QRCode value={qrText(made.invoice)} size={wide.plate - 2 * WIDE_MARGIN} />
+                  </View>
+                </StillBox>
               ) : (
                 <View style={styles.plate}>
                   <EnlargeableCode
                     value={made.invoice}
-                    label={t('merchant.codeLabel', { amount: chargedFigure(made, t) })}
+                    label={label}
                     news={said === null ? null : tap}
                     size={plate.size}
                     margin={plate.margin}
@@ -1561,11 +1602,56 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
     />
   )
 
+  if (wide !== null) {
+    return (
+      <View style={styles.root}>
+        {inSides(wide, {
+          shares: stepStart(wide, 0, 1),
+          figure: figureTyped(growth(wide), wide.figure),
+          words: (
+            <>
+              <View style={[styles.close, { minHeight: lineHeight }]}>{underFigure()}</View>
+              {wide.switchScrolls && <View style={styles.switchUnder}>{unitSwitch}</View>}
+            </>
+          ),
+          controls: [
+            <View key="keys" style={styles.wideKeys}>
+              {!wide.switchScrolls && unitSwitch}
+              {/* With the gap, space.xl over Charge. */}
+              <AmountKeypad {...pad} rowHeight={wide.keyHeight} marginBottom={space.sm} />
+              {chargeButton}
+            </View>,
+          ],
+          over: space.lg,
+          list: figures,
+          end: {
+            ...wide.end,
+            children: (
+              // The mark says nothing of the wallet, and that the counter's side has something to come.
+              <StillBox>
+                {making ? (
+                  <Skeleton width={wide.plate} height={wide.plate} borderRadius={qrFrame.borderRadius} />
+                ) : (
+                  <View
+                    testID="counter-mark"
+                    accessibilityElementsHidden
+                    importantForAccessibility="no-hide-descendants">
+                    <VoltzWordmark {...MARK} color={colors.primary} />
+                  </View>
+                )}
+              </StillBox>
+            ),
+          },
+        })}
+      </View>
+    )
+  }
+
   if (half !== null) {
     const shares = amountStart(half)
     return (
       <View style={styles.root}>
-        {inHalves(half, {
+        {inSides(half, {
           shares,
           figure: figureTyped(growth(shares), shares.figure),
           words: <View style={styles.underFigure}>{underFigure()}</View>,
@@ -1693,6 +1779,8 @@ const LEAVE_LABEL = {
 
 const FIGURE_SKELETON = 160
 const LINE_SKELETON = 96
+// Twice the one in Home's header.
+const MARK = { width: 168, height: 56 }
 // The white square the code is drawn on.
 const CODE_FRAME = RECEIVE_QR_SIZE + 2 * qrFrame.padding
 
@@ -1774,6 +1862,9 @@ const styles = StyleSheet.create({
     marginTop: space.sm,
     gap: space.sm,
   },
+  told: {
+    gap: space.sm,
+  },
   codeLeast: {
     marginTop: space.sm,
     alignSelf: 'center',
@@ -1782,6 +1873,21 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  // The columns in the middle of what the header leaves.
+  columns: {
+    flex: 1,
+    justifyContent: 'center',
+  },
+  switchUnder: {
+    marginTop: space.lg,
+  },
+  wideKeys: {
+    gap: space.lg,
+  },
+  codeWide: {
+    ...qrFrame,
+    padding: WIDE_MARGIN,
   },
   least: {
     flex: 1,

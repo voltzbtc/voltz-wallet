@@ -1,6 +1,7 @@
 import React from 'react'
 import ReactTestRenderer from 'react-test-renderer'
-import { Dimensions, I18nManager, Platform, ScrollView, StyleSheet, View } from 'react-native'
+import { Dimensions, I18nManager, Modal, Platform, ScrollView, StyleSheet, View } from 'react-native'
+import LinearGradient from 'react-native-linear-gradient'
 import NfcManager from 'react-native-nfc-manager'
 import i18n from '../src/i18n'
 import { AmountKeypad } from '../src/components/AmountKeypad'
@@ -11,10 +12,14 @@ import { drawnPng } from '../src/components/drawnPng'
 import { PaperCopy } from '../src/components/PaperCopy'
 import { PaperReceipt } from '../src/components/PaperReceipt'
 import { SegmentedControl } from '../src/components/SegmentedControl'
+import { Skeleton } from '../src/components/Skeleton'
+import VoltzWordmark from '../src/assets/voltz-text.svg'
 import { SWAP_GUARD_MS } from '../src/hooks/useSwapGuard'
 import { MerchantScreen } from '../src/screens/MerchantScreen'
-import { font, space, touch } from '../src/theme'
+import { font, gradients, palettes, space, touch } from '../src/theme'
+import { DollarModeProvider } from '../src/wallet/dollarMode'
 import { qrModuleCount } from '../src/wallet/addressCard'
+import { qrText } from '../src/wallet/qrText'
 import { formatSats } from '../src/wallet/amount'
 import { newCharge } from '../src/wallet/merchant'
 import { noteCharge, readChargeMode, type MerchantRecord } from '../src/wallet/merchantMode'
@@ -46,8 +51,8 @@ import Svg from 'react-native-svg'
 import type * as Share from '../specs/__mocks__/NativeVoltzShare'
 import type * as Receipt from '../specs/__mocks__/NativeVoltzReceipt'
 
-// Charge mode where its one column does not fit: two halves in a window lying down, and the figure held over
-// a scroll in a small one. What each is worked out to be is chargeLayout.test.ts's. Jest measures nothing, so
+// Charge mode where its one column does not stand: two columns in a wide window, two halves in one lying down
+// that is too low for its column, and the figure held over a scroll in a small one. What each is worked out to be is chargeLayout.test.ts's. Jest measures nothing, so
 // the heights read here are the ones the screen sets.
 
 const mockInsets = { top: 0, bottom: 0, left: 0, right: 0 }
@@ -60,7 +65,13 @@ jest.mock('../src/components/drawnPng', () => {
 })
 jest.mock('../src/wallet/exitHold', () => ({ exitHoldOnSigner: jest.fn(async () => 'none') }))
 jest.mock('../src/wallet/fiatDisplay', () => ({ resolveDisplayCurrency: jest.fn(async () => 'BRL') }))
-jest.mock('../src/wallet/spark', () => require('./support/counter').sdkDouble())
+jest.mock('../src/wallet/spark', () => ({
+  ...require('./support/counter').sdkDouble(),
+  // Read by the dollar mode alone, whose state a case gives.
+  sparkConnectedWalletId: jest.fn(() => null),
+  sparkSubscribeToPayments: jest.fn(async () => () => undefined),
+  onStableBalanceChanged: jest.fn(() => () => undefined),
+}))
 
 type Node = ReactTestRenderer.ReactTestInstance
 type Window = Record<'width' | 'height' | 'top' | 'bottom', number> & Partial<Record<'left' | 'right' | 'text', number>>
@@ -68,6 +79,9 @@ const STANDING: Window = { width: 411, height: 914, top: 24, bottom: 48 }
 const LYING: Window = { width: 891, height: 411, top: 24, bottom: 48 }
 // The least height of the terminal lying down, where Print and Send leave the words no room.
 const LOW: Window = { width: 720, height: 360, top: 24, bottom: 48 }
+// An iPhone that opens, lying down, and the least window of two columns, with the bars a tablet draws.
+const WIDE: Window = { width: 951, height: 669, top: 0, bottom: 34, right: 84 }
+const LOW_WIDE: Window = { width: 840, height: 560, top: 24, bottom: 48 }
 const SMALL: Window = { width: 320, height: 480, top: 24, bottom: 48 }
 
 const { shareSheet } = jest.requireMock('../specs/NativeVoltzShare') as typeof Share
@@ -112,7 +126,8 @@ const the = (testID: string): Node => {
   return found!
 }
 const flat = (node: Node): Record<string, number> => StyleSheet.flatten(node.props.style) as Record<string, number>
-const inHalves = (): boolean => held('charge-halves').length === 1
+const inColumns = (): boolean => held('charge-columns').length === 1
+const inHalves = (): boolean => held('charge-halves').length === 1 && !inColumns()
 const scrolls = (node: Node): boolean => {
   for (let at = node.parent; at !== null; at = at.parent) {
     if (at.type === ScrollView) {
@@ -124,8 +139,18 @@ const scrolls = (node: Node): boolean => {
 const list = (testID: string): Node => tree.root.find(node => node.type === ScrollView && node.props.testID === testID)
 const scrollTo = (testID: string): jest.Mock => (list(testID).instance as { scrollTo: jest.Mock }).scrollTo
 const buttonsIn = (node: Node): string[] => node.findAllByType(GradientButton).map(button => button.props.label)
+const textsIn = (node: Node): unknown[] => node.findAllByType(Text).map(text => text.props.children)
 // What the screen says and offers, whatever the order.
 const said = (): string[] => [...new Set([...words(tree), ...tree.root.findAllByType(GradientButton).map(b => b.props.label)])].sort()
+
+// The boxes that hold a place in a form of two sides, with what each draws in them left out.
+const places = () =>
+  ['charge-halves', 'charge-start', 'charge-figure', 'charge-controls', 'charge-end'].map(id => flat(the(id)))
+const keypad = () => tree.root.findByType(AmountKeypad).props.rowHeight as number
+
+// What the code on screen holds, whichever piece draws it.
+const drawnCode = (): Node => tree.root.find(node => (node.type as unknown) === 'QRCode')
+const codeUp = (): string => drawnCode().props.value
 
 jest.setTimeout(30_000)
 beforeAll(async () => {
@@ -149,13 +174,13 @@ describe('a window that turns in the middle of a sale', () => {
   test.each(Object.keys(STEPS).filter(step => step !== 'creating'))(
     'says and offers the same at %s, with nothing asked again',
     async step => {
-      for (const other of [LYING, SMALL]) {
+      for (const other of [LYING, SMALL, WIDE]) {
         await open(STANDING)
         await walkTo(tree, step as Step)
         const [before, calls] = [said(), started()]
         await turn(other)
-        // The half beside the paper keeps the figure of the charge, which the column has no room for.
-        const beside = other === LYING && ['receipt', 'notMade'].includes(step) ? ['21,00', 'R$\u00A0'] : []
+        // The side beside the paper keeps the figure of the charge, which the column has no room for.
+        const beside = other !== SMALL && ['receipt', 'notMade'].includes(step) ? ['21,00', 'R$\u00A0'] : []
         expect(said()).toEqual([...before, ...beside].sort())
         await turn(STANDING)
         expect(said()).toEqual(before)
@@ -166,100 +191,132 @@ describe('a window that turns in the middle of a sale', () => {
     },
   )
 
-  test('while the invoice is asked for, one is made, and its code comes up in the window it finds', async () => {
-    await open(STANDING)
+  // Each form that splits the window, from one column and from the other of the two, as a fold crosses them.
+  const crossings: [string, Window, Window][] = [
+    ['into two halves', STANDING, LYING],
+    ['into two columns', STANDING, WIDE],
+    ['from two columns into two halves', WIDE, LYING],
+    ['from two halves into two columns', LYING, WIDE],
+  ]
+
+  test.each(crossings)('%s while the invoice is asked for, one is made, and its code comes up there', async (_, from, to) => {
+    await open(from)
     await walkTo(tree, 'creating')
-    await turn(LYING)
+    await turn(to)
     // The keys and the switch take nothing while it is out.
     expect(entryFigures(tree.root)[0]).toMatch(/^R\$\s21$/)
     expect(tree.root.findByType(AmountKeypad).props.disabled).toBe(true)
     expect(tree.root.findByType(SegmentedControl).props.disabled).toBe(true)
     const [made] = started()
     await comesUp(INVOICE)
-    expect(inHalves()).toBe(true)
-    expect(tree.root.findByType(EnlargeableCode).props.value).toBe(INVOICE)
+    expect([inHalves(), inColumns()]).toEqual([to === LYING, to === WIDE])
+    expect(codeUp()).toBe(qrText(INVOICE))
     expect(started()[0]).toBe(made)
     await receives()
     expect(offers(tree, say('merchant.newCharge'))).toBe(true)
   })
 
-  test('the digits and the unit stay, and the next one adds to them', async () => {
-    await open(STANDING)
+  test.each(crossings)('%s the digits and the unit stay, and the next one adds to them', async (_, from, to) => {
+    await open(from)
     await press(tree, 'BTC')
     await type(tree, '021')
     const figure = entryFigures(tree.root)
-    await turn(LYING)
+    await turn(to)
     expect(entryFigures(tree.root)).toEqual(figure)
     expect(tree.root.findByType(SegmentedControl).props.value).toBe('btc')
     await type(tree, '4')
-    await turn(STANDING)
+    await turn(from)
     expect(entryFigures(tree.root)).toEqual([figure[0]!.replace('21', '214')])
   })
 
-  test('a price still being read is read once, and lands in the other form', async () => {
+  test.each(crossings)('%s a price still being read is read once, and lands there', async (_, from, to) => {
     let lands!: (rates: Record<string, number>) => void
     jest.mocked(sparkGetFiatRates).mockClear().mockImplementationOnce(() => new Promise(resolve => (lands = resolve)))
-    await open(STANDING)
+    await open(from)
     await type(tree, '21')
-    await turn(LYING)
+    await turn(to)
     expect(words(tree).filter(word => word.startsWith('≈'))).toEqual([])
     await act(() => lands({ BRL: 100_000 }))
     expect(words(tree)).toContain(say('merchant.approxSats', { amount: formatSats(21_000) }))
     expect(sparkGetFiatRates).toHaveBeenCalledTimes(1)
   })
 
-  test('a code from before a restart is read back once, and comes up in the other form', async () => {
+  test.each(crossings)('%s a code from before a restart is read back once, and comes up there', async (_, from, to) => {
     let history!: (records: []) => void
     await openCounter()
     await noteCharge(WALLET, newCharge(INVOICE, 7852, null, NOW), NOW)
     jest.mocked(sparkFindChargeRecords).mockClear().mockImplementationOnce(() => new Promise(resolve => (history = resolve)))
-    await turn(STANDING)
+    await turn(from)
     await mount()
     expect(tree.root.findByType(AmountKeypad).props.disabled).toBe(true)
-    await turn(LYING)
+    await turn(to)
     expect(tree.root.findByType(AmountKeypad).props.disabled).toBe(true)
     await act(() => history([]))
-    expect(tree.root.findByType(EnlargeableCode).props.value).toBe(INVOICE)
-    expect(inHalves()).toBe(true)
+    expect(codeUp()).toBe(qrText(INVOICE))
+    expect([inHalves(), inColumns()]).toEqual([to === LYING, to === WIDE])
     expect(sparkFindChargeRecords).toHaveBeenCalledTimes(1)
   })
 
-  test('a print under way is still drawn, handed over once and answered in the other form', async () => {
-    await open(STANDING)
+  test.each(crossings)('%s a print under way is still drawn, handed over once and answered there', async (_, from, to) => {
+    await open(from)
     await walkTo(tree, 'paid')
     printer.answers('failed')
     await press(tree, say('merchant.printReceipt'))
     const copy = tree.root.findByType(PaperCopy)
-    await turn(LYING)
+    await turn(to)
     expect(tree.root.findByType(PaperCopy)).toBe(copy)
     drawEachSvg(tree)
     await act(() => the('paper-copy').props.onLayout())
     expect(printer.jobs()).toHaveLength(1)
     expect(words(tree)).toContain(say('receipt.notPrinted'))
-    await turn(STANDING)
+    await turn(from)
     expect(words(tree)).toContain(say('receipt.notPrinted'))
   })
 
-  test('a receipt being shared is drawn again in the other form, and shared once', async () => {
-    await open(STANDING)
+  test.each(crossings)('%s a receipt being shared is drawn again, and shared once', async (_, from, to) => {
+    await open(from)
     await walkTo(tree, 'receipt')
     // The drawing first asked never answers, as one that left the screen, and the next one does.
     const asked = jest.mocked(drawnPng).mockClear().mockReturnValueOnce(new Promise(() => undefined)).mockResolvedValueOnce('iVBORw0KGgo=')
     await press(tree, say('merchant.sendPhoto'))
     expect([asked.mock.calls.length, shareSheet.shared().length]).toEqual([1, 0])
-    await turn(LYING)
+    await turn(to)
     expect([asked.mock.calls.length, shareSheet.shared().length]).toEqual([2, 1])
     expect(asked.mock.calls[1]![0]).toBe(tree.root.findAllByType(PaperReceipt)[0]!.findByType(Svg).instance)
-    await turn(STANDING)
+    await turn(from)
     expect([asked.mock.calls.length, shareSheet.shared().length]).toEqual([2, 1])
     expect(words(tree)).not.toContain(say('merchant.receiptFailed'))
   })
 
-  test('takes a late touch for half a second and no longer', async () => {
-    await open(STANDING)
+  // An enlarged code is larger than what a column gives it and smaller than the one of two columns.
+  test.each([
+    ['one column', STANDING],
+    ['two halves', LYING],
+  ])('an enlarged code of %s closes when two columns take over, and is not open on the way back', async (_, from) => {
+    await open(from)
+    await walkTo(tree, 'code')
+    const enlarged = () => tree.root.findAllByType(Modal).filter(modal => modal.props.visible === true).length
+    const enlarge = async (): Promise<void> => {
+      const code = tree.root.findByType(EnlargeableCode).findAll(node => typeof node.props.onPress === 'function')[0]!
+      const view = code.findAll(node => typeof (node.instance as { measureInWindow?: unknown } | null)?.measureInWindow === 'function')[0]!
+      view.instance.measureInWindow = (told: (...at: number[]) => void) => told(100, 200, 204, 204)
+      await pass(SWAP_GUARD_MS)
+      await act(() => code.props.onPress())
+    }
+    await enlarge()
+    expect(enlarged()).toBe(1)
+    await turn(WIDE)
+    expect(enlarged()).toBe(0)
+    expect(codeUp()).toBe(qrText(INVOICE))
+    await turn(from)
+    expect(enlarged()).toBe(0)
+  })
+
+  test.each(crossings)('%s takes a late touch for half a second and no longer', async (_, from, to) => {
+    await open(from)
     await type(tree, '21')
     await pass(SWAP_GUARD_MS)
-    await turn(LYING)
+    await turn(to)
     const charge = (): Node => tree.root.findByType(GradientButton)
     expect(touchReaches(charge())).toBe(false)
     await pass(SWAP_GUARD_MS - 1)
@@ -328,13 +385,8 @@ describe('two halves', () => {
     expect(buttonsIn(list('charge-words'))).toEqual([say('merchant.printReceipt'), say('merchant.sendReceipt')])
   })
 
-  // The boxes that hold a place, with what each draws in them left out.
-  const places = () =>
-    ['charge-halves', 'charge-start', 'charge-figure', 'charge-controls', 'charge-end'].map(id => flat(the(id)))
-  const keypad = () => tree.root.findByType(AmountKeypad).props.rowHeight as number
-
   test('nothing moves for a digit, a price, a refusal, a failure or a charge being made, and a key is 44 at the least', async () => {
-    for (const window of [LYING, LOW]) {
+    for (const window of [LYING, LOW, WIDE, LOW_WIDE]) {
       let lands!: (rates: Record<string, number>) => void
       jest.mocked(sparkGetFiatRates).mockImplementationOnce(() => new Promise(resolve => (lands = resolve)))
       await open(window)
@@ -450,11 +502,11 @@ describe('two halves', () => {
     }
   })
 
-  test('stands the same on both platforms, but for the card’s button', async () => {
+  test.each([LYING, WIDE])('in %j stands the same on both platforms, but for the card’s button', async window => {
     const drawn: Record<string, Record<string, unknown>[]> = {}
     for (const os of ['android', 'ios'] as const) {
       jest.replaceProperty(Platform, 'OS', os)
-      await open(LYING)
+      await open(window)
       drawn[os] = []
       await walkTo(tree, 'receipt', step => {
         const buttons = buttonsIn(the('charge-controls')).filter(label => label !== say('merchant.cardTap'))
@@ -466,8 +518,8 @@ describe('two halves', () => {
     await open(LYING)
   })
 
-  test('Exit asks its owner, which asks the PIN, at every step', async () => {
-    await open(LYING)
+  test.each([LYING, WIDE])('in %j Exit asks its owner, which asks the PIN, at every step', async window => {
+    await open(window)
     let asked = 0
     for (const step of Object.keys(STEPS)) {
       await STEPS[step]!(tree)
@@ -476,6 +528,201 @@ describe('two halves', () => {
         asked += 1
         expect(onExit).toHaveBeenCalledTimes(asked)
       }
+    }
+  })
+})
+
+describe('two columns', () => {
+  const TYPING = ['amount', 'typed', 'failed', 'creating']
+  const LARGE: Window = { ...WIDE, text: 1.36 }
+
+  test.each([WIDE, LOW_WIDE, LARGE, { ...LOW_WIDE, text: 1.36 }])(
+    'in %j the figure stands out of the scroll at one point in every step, the amount’s included',
+    async window => {
+      await open(window)
+      const points: unknown[] = []
+      await walkTo(tree, 'notMade', step => {
+        expect([step, inColumns()]).toEqual([step, true])
+        const figure = the('charge-figure')
+        expect(scrolls(figure)).toBe(false)
+        expect(flat(figure).height).toBeGreaterThanOrEqual(font.leading.display)
+        // Nothing stands over it in its side, and both sides keep their box.
+        expect(textsIn(the('charge-start'))).not.toContain(say('merchant.title'))
+        const boxes = ['charge-columns', 'charge-halves', 'charge-start', 'charge-end'].map(id => flat(the(id)))
+        points.push([flat(figure), ...boxes])
+      })
+      expect(points).toHaveLength(12)
+      points.forEach(point => expect(point).toEqual(points[0]))
+    },
+  )
+
+  test('what a step says starts where the unit switch was, and its last button ends where Charge did', async () => {
+    await open(WIDE)
+    const tall = flat(the('charge-start')).height!
+    const { height: figure, marginTop: air } = flat(the('charge-figure'))
+    await walkTo(tree, 'code')
+    // The switch, 16, the keys, 24 and Charge.
+    const switchAt = tall - air! - figure! - 388
+    const line = list('charge-words').findAll(node => node.type === View && flat(node)?.minHeight !== undefined)[0]!
+    expect(flat(line).marginTop! + flat(line).minHeight!).toBe(switchAt)
+    expect(flat(the('charge-controls')).marginTop).toBe(space.md)
+    await STEPS.expired!(tree)
+    await STEPS.paid!(tree)
+    const received = list('charge-words').findAll(node => node.type === View && flat(node)?.marginTop === switchAt)
+    expect(textsIn(received[0]!)).toContain(say('merchant.received'))
+  })
+
+  test.each([
+    [WIDE, 347],
+    [{ width: 1194, height: 834, top: 24, bottom: 20 }, 412],
+    [LOW_WIDE, 308],
+  ])('in %j the code is %i, whole on white, and takes no touch', async (window, side) => {
+    await open(window)
+    await walkTo(tree, 'creating')
+    // Its place is held at the size it comes in.
+    const place = the('charge-end').findByType(Skeleton)
+    expect([place.props.width, place.props.height]).toEqual([side + 64, side + 64])
+    // As long as the invoice of a charge.
+    await comesUp(`lnbc78520n1${'q'.repeat(274)}`)
+    const code = drawnCode()
+    expect(code.props.size).toBe(side)
+    const plate = code.parent!.parent!
+    expect(flat(plate)).toMatchObject({ padding: space.xxl, backgroundColor: palettes.dark.qrSurface })
+    expect(space.xxl).toBeGreaterThanOrEqual((4 * side) / qrModuleCount(codeUp()))
+    const end = flat(the('charge-end'))
+    expect(side + 2 * space.xxl).toBeLessThanOrEqual(Math.min(end.width!, end.height!) - 2 * space.md)
+    expect(scrolls(code)).toBe(false)
+    expect(the('charge-end').findAll(node => typeof node.props.onPress === 'function')).toHaveLength(0)
+    expect(plate.props.accessibilityLabel).toBe(say('merchant.codeLabel', { amount: entryFigures(tree.root)[0] }))
+  })
+
+  test('the counter’s side holds one thing at a time, and nothing to press', async () => {
+    await open(WIDE)
+    const end: Record<string, unknown[]> = {}
+    await walkTo(tree, 'notMade', step => {
+      const side = the('charge-end')
+      expect(side.findAll(node => typeof node.props.onPress === 'function')).toHaveLength(0)
+      end[step] = [
+        ...side.findAll(node => node.type === View && node.props.testID === 'counter-mark').map(() => 'mark'),
+        ...side.findAllByType(Skeleton).map(() => 'to come'),
+        ...side.findAll(node => (node.type as unknown) === 'QRCode').map(() => 'code'),
+        ...side.findAllByType(PaperReceipt).map(() => 'paper'),
+        ...textsIn(side),
+      ]
+    })
+    const [mark, code, paid, paper] = [['mark'], ['code'], [say('merchant.paid')], ['paper']]
+    expect(end).toEqual({
+      ...{ amount: mark, typed: mark, failed: mark, creating: ['to come'] },
+      ...{ code, offline: code, card: code, expired: [say('merchant.expired'), say('merchant.expiredBody')] },
+      ...{ paid, notice: paid, receipt: paper, notMade: paper },
+    })
+  })
+
+  test('the mark is the brand’s orange in dollar mode too, and a screen reader is not told of it', async () => {
+    await openCounter()
+    await turn(WIDE)
+    await act(() => {
+      tree = ReactTestRenderer.create(
+        <DollarModeProvider initial>
+          <FontScaleProvider>
+            <MerchantScreen walletId={WALLET} onExit={onExit} />
+          </FontScaleProvider>
+        </DollarModeProvider>,
+      )
+    })
+    expect(tree.root.findByType(LinearGradient).props.colors).not.toEqual(gradients.primary)
+    const mark = the('counter-mark')
+    expect(mark.props).toMatchObject({ accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' })
+    expect(mark.findByType(VoltzWordmark).props).toMatchObject({ width: 168, height: 56, color: palettes.dark.primary })
+  })
+
+  test('every button is the merchant’s, 12 apart, and the last is out of the scroll', async () => {
+    for (const window of [WIDE, LOW_WIDE]) {
+      await open(window)
+      await walkTo(tree, 'notMade', step => {
+        const standing = the('charge-controls')
+        expect(scrolls(standing)).toBe(false)
+        expect(buttonsIn(list('charge-words'))).toEqual([])
+        expect(buttonsIn(standing)).toEqual(buttonsIn(the('charge-start')))
+        if (TYPING.includes(step)) {
+          expect(buttonsIn(standing)).toEqual([say('merchant.charge')])
+          expect(standing.findAllByType(AmountKeypad)).toHaveLength(1)
+          // Only a window with no room for it at the least keys has the switch scroll with the line.
+          expect(scrolls(tree.root.findByType(SegmentedControl))).toBe(window === LOW_WIDE)
+        } else {
+          expect(flat(standing)).toEqual({ marginTop: space.md, gap: space.md })
+        }
+      })
+      await close()
+    }
+    await open(WIDE)
+  })
+
+  test('the notice about paper is over the buttons, whole, whatever that hides over it', async () => {
+    await open(LOW_WIDE)
+    await walkTo(tree, 'notice')
+    expect(textsIn(list('charge-words'))).toContain(say('receipt.notPrinted'))
+    expect(textsIn(the('charge-end'))).not.toContain(say('receipt.notPrinted'))
+    const lay = (body: number, content: number, notice: number): Promise<void> =>
+      act(() => {
+        scrollTo('charge-words').mockClear()
+        list('charge-words').props.onLayout({ nativeEvent: { layout: { height: body } } })
+        list('charge-words').props.onContentSizeChange(360, content)
+        the('charge-words-answer').props.onLayout({ nativeEvent: { layout: { y: notice } } })
+      })
+    await lay(156, 192, 120)
+    expect(scrollTo('charge-words')).toHaveBeenLastCalledWith({ y: 36, animated: false })
+    await lay(156, 320, 120)
+    expect(scrollTo('charge-words')).toHaveBeenLastCalledWith({ y: 120 - space.lg, animated: false })
+    await lay(271, 271, 199)
+    await lay(271, 271, 199)
+    expect(scrollTo('charge-words')).not.toHaveBeenCalled()
+  })
+
+  test('a receipt that was not made is told there too', async () => {
+    await open(WIDE)
+    await walkTo(tree, 'notMade')
+    expect(textsIn(the('charge-words-answer'))).toContain(say('merchant.receiptFailed'))
+  })
+
+  test('a card’s answer has the place of two lines, and the waiting line has it before', async () => {
+    await open(WIDE)
+    await walkTo(tree, 'card', step => {
+      if (step === 'code' || step === 'card') {
+        expect(flat(the('card-line')).minHeight).toBe(72)
+      }
+    })
+  })
+
+  test('a screen reader meets the title and Exit, then the merchant’s side, then the counter’s', async () => {
+    await open(WIDE)
+    await walkTo(tree, 'notMade', () => {
+      const met = tree.root.findAll(
+        node =>
+          (node.type === View && ['charge-start', 'charge-end'].includes(node.props.testID)) ||
+          (node.type === Text && [say('merchant.title'), say('merchant.exit')].includes(node.props.children)),
+      )
+      expect(met.map(node => node.props.testID ?? node.props.children)).toEqual([
+        say('merchant.title'),
+        say('merchant.exit'),
+        'charge-start',
+        'charge-end',
+      ])
+      met.slice(2).forEach(side => expect(side.props.collapsable).toBe(false))
+    })
+  })
+
+  test.each([
+    [false, { left: 0, right: 84 }, 0],
+    [true, { left: 0, right: 84 }, 84],
+  ])('right to left %s with bars of %j the first column starts past the bar', async (rtl, sides, bar) => {
+    const isRTL = Object.getOwnPropertyDescriptor(I18nManager, 'isRTL')!
+    Object.defineProperty(I18nManager, 'isRTL', { value: rtl, configurable: true })
+    try {
+      await open({ ...WIDE, ...sides })
+      expect(flat(the('charge-halves')).paddingStart).toBe(bar + space.xl)
+    } finally {
+      Object.defineProperty(I18nManager, 'isRTL', isRTL)
     }
   })
 })
@@ -543,7 +790,7 @@ describe('the money of a sale', () => {
     expect(column.other).toBe(false)
     expect(column.paid).toContain(say('merchant.paid'))
     expect(column.record.charges).toHaveLength(1)
-    for (const window of [LYING, LOW, SMALL, { ...SMALL, text: 2 }]) {
+    for (const window of [WIDE, LOW_WIDE, LYING, LOW, SMALL, { ...SMALL, text: 2 }]) {
       const sale = await charged(window)
       expect({ ...sale, paid: [...sale.paid].sort() }).toEqual({ ...column, paid: [...column.paid].sort() })
     }
@@ -553,6 +800,7 @@ describe('the money of a sale', () => {
 
 // A finger still on its way to what was there answers nothing for half a second, and is heard after it.
 describe.each([
+  ['two columns', WIDE],
   ['two halves', LYING],
   ['the least', SMALL],
 ])('a late touch in %s', (_, window) => {
@@ -571,7 +819,8 @@ describe.each([
   test('answers nothing for half a second after each step', async () => {
     await open(window)
     await walkTo(tree, 'code')
-    await late(code(), say('common.cancel'))
+    // The code of two columns takes no touch at all.
+    await late(...(window === WIDE ? [] : [code()]), say('common.cancel'))
     await STEPS.expired!(tree)
     await late(say('merchant.again'), say('common.cancel'))
     await STEPS.paid!(tree)

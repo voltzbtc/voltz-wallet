@@ -797,6 +797,9 @@ describe('a window that turns while a card holds the code', () => {
     for (const [width, height] of [
       [891, 411],
       [411, 914],
+      [951, 669],
+      [411, 914],
+      [951, 669],
       [891, 411],
     ] as const) {
       await turn(width, height)
@@ -824,6 +827,15 @@ describe('a window that turns while a card holds the code', () => {
     await turn(891, 411)
     await ends()
     expect(beside()).toBe(true)
+    expect(has(line())).toBe(true)
+  })
+
+  test.each(ENDINGS)('the answer %s that lands in a wide window is said there', async (_, ends, line) => {
+    await mountWithCode()
+    await handOver()
+    await turn(951, 669)
+    await ends()
+    expect(tree!.root.findAllByProps({ testID: 'charge-columns' }).length).toBeGreaterThan(0)
     expect(has(line())).toBe(true)
   })
 })

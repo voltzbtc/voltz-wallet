@@ -1,11 +1,11 @@
 import { useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { AMOUNT_KEYPAD, keypadRowIn } from '../components/AmountKeypad'
+import { AMOUNT_KEYPAD, keypadHeight, keypadRowIn } from '../components/AmountKeypad'
 import { RECEIVE_QR_SIZE } from '../components/receiveStyles'
 import { font, layout, qrFrame, rhythm, space, textScale, touch } from '../theme'
 import { ASKED_LEAST, PAIR_LEAST, confirm, line, selector } from './useAmountLayout'
 import { useSideBySide } from './useSideBySide'
-import { useWindowLayout } from './useWindowLayout'
+import { paneContent, panes, useWindowLayout, type Panes, type WindowLayout } from './useWindowLayout'
 
 // How charge mode stands in the window it gets. Only the window, its insets and the text size decide, so
 // nothing typed, read, refused or paid changes the form, and one that turns finds the same sale in another.
@@ -21,25 +21,50 @@ const MOST_BUTTONS = 3
 // The white round a code, in its own modules, that a reader needs to find it (ISO/IEC 18004).
 const QUIET = 4
 const MARGINS = [space.md, space.lg, space.xl, space.xxl]
+// The tallest two columns stand. Past it the figure would go up from its keys with the window, and the hand's
+// way between them is one on every tablet.
+const COLUMNS_TALLEST = layout.column
 
-export type ChargeHalves = {
-  form: 'halves'
-  // The text size every height below was worked out for.
+// The two sides of a step, the merchant's at the start and the counter's at the end.
+type Sides = {
+  // The text size every height was worked out for.
   text: number
-  // Of both halves, and what is left of the window's start before them.
+  // Of both sides, and what is left of the window's start before them.
   height: number
   before: number
+  // The start side on the amount.
   start: number
+  // The end side after the amount, and the start side beside it.
+  end: { width: number; height: number; start: number }
+  // The width a receipt has there.
+  paper: number
+}
+
+export type ChargeWide = Sides & {
+  form: 'wide'
+  // Under both columns, the window's inset there.
+  under: number
+  // The box of the figure and the air over it, the same in every step.
+  figure: number
+  air: number
+  // From the foot of the figure to the top of the unit switch, where a later step starts to speak.
+  said: number
+  keyHeight: number
+  // Whether the unit switch scrolls with the line under the figure.
+  switchScrolls: boolean
+  // The side of the white square the code stands on, its margin included.
+  plate: number
+}
+
+// Its end half grows from the edge the keys have, and a receipt takes nothing from the start half.
+export type ChargeHalves = Sides & {
+  form: 'halves'
   // The header of the start half, its title and Exit in one row or in two.
   header: number
   stacked: boolean
   // The end half on the amount: its width, and the height of a row of keys.
   keys: number
   keyHeight: number
-  // The end half after the amount, which grows from the same edge, and the start half beside it.
-  end: { width: number; height: number; start: number }
-  // The room a receipt has there, which takes nothing from the start half.
-  paper: number
 }
 
 export type ChargeLeast = {
@@ -60,15 +85,13 @@ export type ChargeLeast = {
 
 // `null` is the screen's own form: one column whose keys give up height first, with the figure in what the
 // switch, the keys and Charge leave. A window where no form holds keeps it too.
-export type ChargeLayout = ChargeHalves | ChargeLeast | null
+export type ChargeLayout = ChargeWide | ChargeHalves | ChargeLeast | null
 
 export type ChargeRoom = {
-  height: number
+  page: WindowLayout
   // The insets of the window over and under the screen.
   top: number
   bottom: number
-  // The window less its side insets.
-  usable: number
   fontScale: number
   // Too large for a label and its figure side by side (useSideBySide).
   large: boolean
@@ -101,11 +124,19 @@ function columnHolds(area: number, text: number, large: boolean): boolean {
 }
 
 export function chargeLayout(room: ChargeRoom): ChargeLayout {
-  const { height, top, bottom, usable, large } = room
+  const { page, top, bottom, large } = room
+  const { height, usable } = page
   // A text size under the default draws less than this holds for it.
   const text = Math.max(1, room.fontScale)
   const button = confirm(text)
   const between = height - top - bottom
+
+  // The window History stands its list and its detail in, by the same answer.
+  const split = panes(page, room.fontScale)
+  const columns = split && wide(room, split, between - ownHeader(text, large), text)
+  if (columns) {
+    return columns
+  }
 
   const footer = 2 * space.xl + button
   if (columnHolds(between - ownHeader(text, large) - space.lg - AMOUNT_KEYPAD.floor - footer, text, large)) {
@@ -139,7 +170,43 @@ export function chargeLayout(room: ChargeRoom): ChargeLayout {
   }
 }
 
-function halves({ top, usable }: ChargeRoom, content: number, height: number, text: number): ChargeHalves {
+// The figure's line is one space under it, the switch and the keys follow it as in one column, and the figure
+// and its line stand in the middle of what those and Charge leave. The keys give up height first. Past their
+// floor the switch joins the line in what scrolls, and last the figure shrinks to leave that a touch target.
+function wide({ page, bottom }: ChargeRoom, split: Panes, stage: number, text: number): ChargeWide | null {
+  const height = Math.min(COLUMNS_TALLEST, stage - 2 * rhythm.headerToContent)
+  const box = figureBox(text)
+  const told = space.sm + line(text)
+  const charge = space.xl + confirm(text)
+  const keys = height - box - told - space.lg - selector(text) - space.lg - charge
+  const keyHeight = keypadRowIn(keys)
+  const switchScrolls = keys < AMOUNT_KEYPAD.floor
+  const left = height - space.lg - AMOUNT_KEYPAD.floor - charge
+  if (switchScrolls && left < font.leading.display + touch.min) {
+    return null
+  }
+  const air = Math.max(0, keys - keypadHeight(keyHeight)) / 2
+  const end = paneContent(split.detail)
+  return {
+    form: 'wide',
+    text,
+    height,
+    before: split.list.content.paddingStart - page.inset.start,
+    start: layout.list,
+    end: { width: end, height, start: layout.list },
+    paper: end,
+    under: bottom,
+    figure: switchScrolls ? Math.min(box, left - touch.min) : box,
+    air,
+    said: told + air + space.lg,
+    keyHeight,
+    switchScrolls,
+    plate: Math.min(end, height) - 2 * space.md,
+  }
+}
+
+function halves({ page, top }: ChargeRoom, content: number, height: number, text: number): ChargeHalves {
+  const { usable } = page
   const stacked = text > STACKED_FROM
   const start = Math.max(ASKED_LEAST, (content - space.xl) / 2)
   const before = (usable - content) / 2
@@ -162,6 +229,10 @@ function halves({ top, usable }: ChargeRoom, content: number, height: number, te
     paper: Math.min(filled, room),
   }
 }
+
+// The white of a code in two columns, whose side is what its plate leaves. A code read from across a counter
+// has 53 modules or more, and keeps four of them in this to a side of 424.
+export const WIDE_MARGIN = space.xxl
 
 // The largest code a half holds, with the least of the spacing tokens that leaves its quiet zone. The count
 // of its modules is the code's own, since a longer invoice draws more of them, each smaller.
@@ -225,6 +296,9 @@ function shares(
   }
 }
 
+// In two columns nothing under the figure takes from it, and the header stands over both.
+const heldIn = ({ air, figure }: ChargeWide): StartHalf => ({ air, figure, headerHeld: false, joined: false })
+
 // On the amount the figure and its line stand in the middle of what the header and the switch leave.
 export function amountStart(half: ChargeHalves): StartHalf {
   const words = space.xs + line(half.text)
@@ -235,7 +309,10 @@ export function amountStart(half: ChargeHalves): StartHalf {
 
 // After it the figure stands at one point in every step, the middle of what the tallest leaves: Paid with its
 // receipt's two buttons.
-export function stepStart(half: ChargeHalves, words: number, buttons: number): StartHalf {
+export function stepStart(half: ChargeHalves | ChargeWide, words: number, buttons: number): StartHalf {
+  if (half.form === 'wide') {
+    return heldIn(half)
+  }
   const button = confirm(half.text)
   const under =
     space.xs + line(half.text) + space.md + MOST_BUTTONS * button + (MOST_BUTTONS - 1) * space.sm
@@ -254,7 +331,7 @@ export function codeLeast(form: ChargeLeast, buttons: number): StartHalf {
 // What a step says under its figure, for `stepStart`. What is told in a notice or while a code waits is counted
 // at its least, since that alone is more than the touch target a place for words is held to.
 export function saidHeight(
-  half: ChargeHalves,
+  half: Pick<Sides, 'text'>,
   { money, waiting = false, notice = false }: { money: boolean; waiting?: boolean; notice?: boolean },
 ): number {
   const said = line(half.text)
@@ -266,8 +343,8 @@ export function saidHeight(
 }
 
 export function useChargeLayout(): ChargeLayout {
-  const { height, usable } = useWindowLayout()
+  const page = useWindowLayout()
   const { fontScale } = useWindowDimensions()
   const { top, bottom } = useSafeAreaInsets()
-  return chargeLayout({ height, top, bottom, usable, fontScale, large: !useSideBySide() })
+  return chargeLayout({ page, top, bottom, fontScale, large: !useSideBySide() })
 }

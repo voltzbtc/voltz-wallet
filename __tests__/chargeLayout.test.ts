@@ -7,16 +7,18 @@ import {
   type ChargeHalves,
   type ChargeLeast,
   type ChargeRoom,
+  type ChargeWide,
+  WIDE_MARGIN,
 } from '../src/hooks/useChargeLayout'
 import { confirm, line, selector } from '../src/hooks/useAmountLayout'
+import { windowLayout } from '../src/hooks/useWindowLayout'
 import { font, space, textScale, touch } from '../src/theme'
 
 type Given = Record<'width' | 'height', number> & Partial<Record<'top' | 'bottom' | 'side' | 'text', number>>
 const roomOf = ({ width, height, top = 24, bottom = 48, side = 0, text = 1 }: Given): ChargeRoom => ({
-  height,
+  page: windowLayout({ width, height }, { left: 0, right: side }, false),
   top,
   bottom,
-  usable: width - side,
   fontScale: text,
   // What useSideBySide answers for a column.
   large: Math.min(width - side, 600) / text < textScale.sideBySideFrom,
@@ -26,6 +28,11 @@ const halvesAt = (given: Given): ChargeHalves => {
   const found = at(given)
   expect(found?.form).toBe('halves')
   return found as ChargeHalves
+}
+const wideAt = (given: Given): ChargeWide => {
+  const found = at(given)
+  expect(found?.form).toBe('wide')
+  return found as ChargeWide
 }
 
 // The least an invoice draws with, in capitals, so the hardest case for the white round it.
@@ -38,7 +45,9 @@ describe('which form stands', () => {
     ['a phone standing up on Android', { width: 411, height: 914 }],
     ['the tallest iPhone here', { width: 402, height: 874, top: 59, bottom: 34 }],
     ['a tablet', { width: 834, height: 1194, bottom: 20 }],
-    ['a tablet lying down', { width: 1194, height: 834, bottom: 20 }],
+    ['one point narrower than two columns', { width: 839, height: 560, top: 0, bottom: 0 }],
+    ['one point lower than them', { width: 840, height: 559, top: 0, bottom: 0 }],
+    ['a tablet lying down at the least text size past them', { width: 1194, height: 834, bottom: 20, text: 1.37 }],
     ['the shortest column that holds', { width: 360, height: 524 + 72 }],
     ['a phone at twice the text size', { width: 411, height: 914, text: 2 }],
     ['a terminal at twice the text size', { width: 360, height: 720, text: 2 }],
@@ -73,6 +82,76 @@ describe('which form stands', () => {
     ['a strip', { width: 320, height: 300 }],
   ] satisfies [string, Given][])('%s has room for no other, and keeps the screen’s own', (_, given) => {
     expect(at(given)).toBeNull()
+  })
+})
+
+describe('two columns', () => {
+  // The windows and the measures they were drawn with. The air is over the figure and its line, which take 76
+  // of the height the keys leave.
+  test.each([
+    ['an open iPhone lying down', { width: 951, height: 669, top: 0, bottom: 34, side: 84 }, 435, 543, 139, 347],
+    ['a tablet of 1024', { width: 1024, height: 768, bottom: 20 }, 500, 600, 196, 412],
+    ['one of 1194', { width: 1194, height: 834, bottom: 20 }, 500, 600, 196, 412],
+    ['one of 1280', { width: 1280, height: 800, bottom: 24 }, 500, 600, 196, 412],
+    ['one of 1366', { width: 1366, height: 1024, bottom: 20 }, 500, 600, 196, 412],
+    ['an open foldable', { width: 841, height: 673, bottom: 24 }, 409, 533, 129, 321],
+    ['the same with its bars out of the window', { width: 841, height: 589, top: 0, bottom: 0 }, 409, 497, 93, 321],
+  ] satisfies [string, Given, number, number, number, number][])(
+    '%s has the columns and the code it was drawn with',
+    (_, given, end, height, figureArea, code) => {
+      const wide = wideAt(given)
+      expect(wide).toMatchObject({
+        height,
+        start: 360,
+        end: { width: end, height, start: 360 },
+        paper: end,
+        under: given.bottom,
+        figure: 48,
+        keyHeight: 56,
+        switchScrolls: false,
+      })
+      expect(2 * wide.air + 76).toBe(figureArea)
+      // Under the figure's area, 16, the switch, 16, the keys, 24 and Charge.
+      expect(wide.height - wide.air - wide.figure - wide.said).toBe(388)
+      expect(wide.plate - 2 * WIDE_MARGIN).toBe(code)
+      expect(WIDE_MARGIN).toBeGreaterThanOrEqual((4 * code) / MODULES)
+      const { usable } = roomOf(given).page
+      expect(wide.before).toBe((usable - 360 - 24 - end) / 2)
+    },
+  )
+
+  test('an inset at a side moves the widths and never the form', () => {
+    const least = { width: 840, height: 560, top: 0, bottom: 0 }
+    expect(wideAt(least).end.width).toBe(408)
+    expect(wideAt({ ...least, side: 84 }).end.width).toBe(324)
+  })
+
+  // Between the bars.
+  test.each([
+    [572, 56, false, 48],
+    [571, 55.75, false, 48],
+    [524, 44, false, 48],
+    [523, 44, true, 48],
+  ])('at %i the keys are %d, and the switch scrolls: %s', (between, keyHeight, switchScrolls, figure) => {
+    const wide = wideAt({ width: 1024, height: between + 72 })
+    expect(wide).toMatchObject({ keyHeight, switchScrolls, figure, air: 0, said: 44 })
+  })
+
+  test('the figure gives what a scroll of 44 needs, and past its 48 the window stands in halves', () => {
+    const low = { width: 840, height: 560, text: 1.36 }
+    const { height, figure, switchScrolls } = wideAt(low)
+    expect(switchScrolls).toBe(true)
+    expect(figure).toBeGreaterThanOrEqual(font.leading.display)
+    expect(figure).toBeLessThan(font.leading.display * 1.36)
+    expect(height - figure - space.lg - 200 - space.xl - confirm(1.36)).toBeCloseTo(touch.min)
+    expect(at({ width: 840, height: 560, top: 60, bottom: 48 })?.form).toBe('halves')
+  })
+
+  test('the figure has one place in every step, whatever is said and pressed there', () => {
+    const wide = wideAt({ width: 951, height: 669, top: 0, bottom: 34, side: 84 })
+    for (const [words, buttons] of [[0, 1], [24, 3], [400, 2]] as const) {
+      expect(stepStart(wide, words, buttons)).toEqual({ air: 31.5, figure: 48, headerHeld: false, joined: false })
+    }
   })
 })
 
@@ -187,7 +266,7 @@ test('in every window a form keeps its keys, its figure, its code and its last b
     { top: 59, bottom: 34 },
     { top: 0, bottom: 0 },
   ]
-  const counts = { own: 0, halves: 0, least: 0 }
+  const counts = { own: 0, wide: 0, halves: 0, least: 0 }
   for (const bar of bars) {
     for (const text of [1, 1.15, 1.3, 1.6, 2, 3.5]) {
       for (let width = 320; width <= 1000; width += 17) {
@@ -198,9 +277,31 @@ test('in every window a form keeps its keys, its figure, its code and its last b
           if (found === null) {
             continue
           }
-          const { usable } = roomOf(given)
+          const { usable } = roomOf(given).page
           const between = height - bar.top - bar.bottom
           const button = confirm(text)
+          if (found.form === 'wide') {
+            const { height: tall, air, figure, said, keyHeight, switchScrolls, plate, end } = found
+            const block = (switchScrolls ? 0 : selector(text) + space.lg) + 4 * keyHeight + 3 * space.sm + space.xl + button
+            const typing = tall - air - figure - space.lg - block
+            const paid = tall - air - figure - space.md - 3 * button - 2 * space.md
+            const code = plate - 2 * WIDE_MARGIN
+            const broken = {
+              under: width < 840 || height < 560,
+              wide: found.before + 360 + space.xl + end.width > usable - space.xl + 1e-6 || found.before < space.xl,
+              tall: tall > between - touch.min - 2 * space.xl + 1e-6 || tall > 600,
+              keys: keyHeight < touch.min,
+              figure: figure < font.leading.display,
+              line: typing < Math.min(touch.min, space.sm + line(text)) - 1e-6 || (switchScrolls && typing < touch.min - 1e-6),
+              said: said < space.sm + line(text) + space.lg,
+              paid: paid < touch.min,
+              code: code < 180 || plate > Math.min(end.width, tall) - 2 * space.md || WIDE_MARGIN < (4 * code) / MODULES,
+            }
+            if (Object.values(broken).some(Boolean)) {
+              throw new Error(`wide ${JSON.stringify({ given, found, broken })}`)
+            }
+            continue
+          }
           if (found.form === 'least') {
             const held = (found.headerHeld ? touch.min : 0) + found.air + found.figure
             const scroll = between - held - space.xs - 200 - space.sm - button - space.sm
@@ -252,6 +353,6 @@ test('in every window a form keeps its keys, its figure, its code and its last b
       }
     }
   }
-  expect(counts.own + counts.halves + counts.least).toBe(6 * 6 * 41 * 58)
+  expect(Object.values(counts).reduce((sum, count) => sum + count)).toBe(6 * 6 * 41 * 58)
   expect(Math.min(...Object.values(counts))).toBeGreaterThan(1000)
 })
