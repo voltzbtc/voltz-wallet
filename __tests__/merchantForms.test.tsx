@@ -750,8 +750,10 @@ describe('the least', () => {
       const header = scrolls(exit) ? 0 : text === 1 ? touch.min : 2 * touch.min
       const button = Math.max(touch.action, 2 * touch.actionPad + font.size.base * font.naturalLine * text)
       const area = 480 - 72 - header - marginTop! - figure! - space.md - button - space.sm
-      expect(area).toBeGreaterThanOrEqual(space.sm + 180 + 2 * space.md)
-      expect(list('charge-words').findAllByType(EnlargeableCode)).toHaveLength(1)
+      expect(area).toBeGreaterThanOrEqual(space.sm + 180 + 2 * space.lg)
+      const [code] = list('charge-words').findAllByType(EnlargeableCode)
+      // Four modules of white for the invoice that draws the fewest.
+      expect(code!.props.margin).toBeGreaterThanOrEqual((4 * 180) / 49)
       const inside = list('charge-words').findAll(node => [EnlargeableCode, Text].includes(node.type as never))
       expect(inside[0]!.type).toBe(EnlargeableCode)
       await close()

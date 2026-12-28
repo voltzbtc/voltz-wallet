@@ -4,7 +4,8 @@ import { I18nManager, Platform } from 'react-native'
 import i18n from '../src/i18n'
 import { FontScaleProvider } from '../src/components/Text'
 import { MerchantScreen } from '../src/screens/MerchantScreen'
-import { act, closeCounter, openCounter, resetReceipt, WALLET, walkTo } from './support/counter'
+import { sparkFindChargeRecords } from '../src/wallet/spark'
+import { act, closeCounter, openCounter, pass, resetReceipt, WALLET, walkTo } from './support/counter'
 import { nativeTree } from './support/nativeTree'
 import { restoreWindow, setWindow } from './support/window'
 
@@ -44,12 +45,7 @@ afterEach(() => {
   restoreWindow()
 })
 
-/** The views of each step of one sale. */
-async function sale({ width, height, top, bottom, text }: Window): Promise<Record<string, string>> {
-  await openCounter()
-  resetReceipt()
-  Object.assign(mockInsets, { top, bottom })
-  setWindow(width, height, text)
+async function counter(): Promise<ReactTestRenderer.ReactTestRenderer> {
   let tree!: ReactTestRenderer.ReactTestRenderer
   await act(() => {
     tree = ReactTestRenderer.create(
@@ -58,6 +54,33 @@ async function sale({ width, height, top, bottom, text }: Window): Promise<Recor
       </FontScaleProvider>,
     )
   })
+  return tree
+}
+
+/** The views of a counter opened again on a charge that the history has not answered about yet. */
+async function restoring({ width, height, top, bottom }: Window): Promise<string> {
+  await openCounter()
+  Object.assign(mockInsets, { top, bottom })
+  setWindow(width, height)
+  const before = await counter()
+  await walkTo(before, 'code')
+  await act(() => before.unmount())
+  jest.mocked(sparkFindChargeRecords).mockImplementationOnce(() => new Promise(() => undefined))
+  const tree = await counter()
+  await pass(3_000)
+  const drawn = nativeTree(tree)
+  await act(() => tree.unmount())
+  closeCounter()
+  return drawn
+}
+
+/** The views of each step of one sale. */
+async function sale({ width, height, top, bottom, text }: Window): Promise<Record<string, string>> {
+  await openCounter()
+  resetReceipt()
+  Object.assign(mockInsets, { top, bottom })
+  setWindow(width, height, text)
+  const tree = await counter()
   const drawn: Record<string, string> = {}
   await walkTo(tree, 'notMade', step => {
     drawn[step] = nativeTree(tree)
@@ -106,6 +129,19 @@ describe.each(['ios', 'android'] as const)('on %s', os => {
         expect(changed(before[step]!, after[step]!)).toMatchSnapshot(`${step}, ${window}`),
       )
     }
+  })
+
+  test('and so is the counter while a charge left open is looked up', async () => {
+    const [phone, ...others] = Object.keys(WINDOWS) as (keyof typeof WINDOWS)[]
+    const first = await restoring(WINDOWS[phone!])
+    expect(first).toMatchSnapshot('restoring')
+    for (const window of others) {
+      jest.replaceProperty(Platform, 'OS', os)
+      expect(changed(first, await restoring(WINDOWS[window]))).toMatchSnapshot(`restoring, ${window}`)
+    }
+    jest.replaceProperty(Platform, 'OS', os)
+    setRTL(true)
+    expect(changed(first, await restoring(WINDOWS[phone!]))).toMatchSnapshot('restoring, right to left')
   })
 
   test('and at twice the text size, where all of it still fits', async () => {

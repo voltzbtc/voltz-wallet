@@ -3,6 +3,7 @@ import {
   chargeLayout,
   codeIn,
   codeLeast,
+  LEAST_CODE_MARGIN,
   stepStart,
   type ChargeHalves,
   type ChargeLeast,
@@ -314,7 +315,11 @@ test('in every window a form keeps its keys, its figure, its code and its last b
               const others = half.joined ? 0 : (buttons - 1) * (button + space.sm)
               const place =
                 between - space.sm - (half.headerHeld ? found.header : 0) - half.figure - space.md - others - button
-              if (place < space.sm + 180 + 2 * space.md - 1e-6 || half.figure < font.leading.display) {
+              if (
+                place < space.sm + 180 + 2 * LEAST_CODE_MARGIN - 1e-6 ||
+                LEAST_CODE_MARGIN < (4 * 180) / MODULES ||
+                half.figure < font.leading.display
+              ) {
                 throw new Error(`least code ${JSON.stringify({ given, found, buttons, half, place })}`)
               }
             }

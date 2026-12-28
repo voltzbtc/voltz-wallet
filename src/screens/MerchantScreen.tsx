@@ -41,6 +41,7 @@ import {
   amountStart,
   codeIn,
   codeLeast,
+  LEAST_CODE_MARGIN,
   saidHeight,
   stepStart,
   useChargeLayout,
@@ -1389,13 +1390,16 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
     const makes = made === null && (
       <GradientButton label={t('merchant.charge')} singleLine={large || held} loading onPress={() => undefined} />
     )
+    const margin = form?.form === 'least' ? LEAST_CODE_MARGIN : undefined
+    const codeFrame = RECEIVE_QR_SIZE + 2 * (margin ?? qrFrame.padding)
     const codePlace = made === null ? (
-      <Skeleton width={CODE_FRAME} height={CODE_FRAME} borderRadius={qrFrame.borderRadius} />
+      <Skeleton width={codeFrame} height={codeFrame} borderRadius={qrFrame.borderRadius} />
     ) : (
       <EnlargeableCode
         value={made.invoice}
         label={t('merchant.codeLabel', { amount: chargedFigure(made, t) })}
         news={said === null ? null : tap}
+        margin={margin}
       />
     )
     if (form?.form === 'least') {
@@ -1586,9 +1590,11 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
         onChange={kind => !(held && guard.early()) && change((current, at) => pickUnit(current, kind, at))}
       />
     )
+  // The unit is known before what was on screen is, and the comma stands from then, so it never comes late.
+  const keyed = drawn?.unit ?? unit
   const pad = {
     onKey: (key: KeypadKey) => change((current, at) => typeKey(current, key, at)),
-    decimals: drawn !== null && unitFraction(drawn.unit) > 0,
+    decimals: keyed !== null && unitFraction(keyed) > 0,
     disabled: drawn === null || making,
   }
   const chargeButton = (

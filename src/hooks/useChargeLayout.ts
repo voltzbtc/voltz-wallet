@@ -2,7 +2,7 @@ import { useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { AMOUNT_KEYPAD, keypadHeight, keypadRowIn } from '../components/AmountKeypad'
 import { RECEIVE_QR_SIZE } from '../components/receiveStyles'
-import { font, layout, qrFrame, rhythm, space, textScale, touch } from '../theme'
+import { font, layout, rhythm, space, textScale, touch } from '../theme'
 import { ASKED_LEAST, PAIR_LEAST, confirm, line, selector } from './useAmountLayout'
 import { useSideBySide } from './useSideBySide'
 import { paneContent, panes, useWindowLayout, type Panes, type WindowLayout } from './useWindowLayout'
@@ -320,10 +320,14 @@ export function stepStart(half: ChargeHalves | ChargeWide, words: number, button
   return shares(half, Math.max(0, spare / 2), space.md, { words, controls: Array(buttons).fill(button) })
 }
 
+// The white round the least form's code. No card stands behind it there, and at the side it has in one column
+// this is four modules of any invoice.
+export const LEAST_CODE_MARGIN = space.lg
+
 // The code under the least form's figure, at the size it has in one column and with no card behind it. It opens
 // what scrolls and is whole there, so the rest gives way to it.
 export function codeLeast(form: ChargeLeast, buttons: number): StartHalf {
-  const code = space.sm + RECEIVE_QR_SIZE + 2 * qrFrame.padding
+  const code = space.sm + RECEIVE_QR_SIZE + 2 * LEAST_CODE_MARGIN
   const controls = Array(buttons).fill(confirm(form.text))
   return shares(form, 0, space.md, { words: code, least: code, controls })
 }
