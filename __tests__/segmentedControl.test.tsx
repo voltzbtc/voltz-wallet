@@ -48,6 +48,34 @@ test('the chosen segment keeps its own fill while pressed', () => {
   expect(fill(chosen, true)).toBe(colors.segmentActive)
 })
 
+// For a choice that is being acted on: it says what was chosen and takes no other.
+test('disabled, it takes no press and says so to a screen reader', () => {
+  let tree!: ReactTestRenderer.ReactTestRenderer
+  ReactTestRenderer.act(() => {
+    tree = ReactTestRenderer.create(
+      <SegmentedControl
+        disabled
+        options={[
+          { label: 'sats', value: 'sats' },
+          { label: 'BTC', value: 'btc' },
+        ]}
+        value="sats"
+        onChange={() => undefined}
+      />,
+    )
+  })
+  for (const label of ['sats', 'BTC']) {
+    const pressable = tree.root.findAll(
+      node => node.props.disabled === true && node.findAllByType(Text).some(text => text.props.children === label),
+    )
+    expect(pressable.length).toBeGreaterThan(0)
+    const host = tree.root
+      .findAll(node => typeof node.type === 'string' && node.props.accessibilityState !== undefined)
+      .find(node => node.findAllByType(Text).some(text => text.props.children === label))!
+    expect(host.props.accessibilityState).toMatchObject({ disabled: true, selected: label === 'sats' })
+  }
+})
+
 function labels(options: string[]) {
   let tree!: ReactTestRenderer.ReactTestRenderer
   ReactTestRenderer.act(() => {
