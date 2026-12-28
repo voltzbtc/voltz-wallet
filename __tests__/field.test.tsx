@@ -378,61 +378,132 @@ it('hands the caller the input, for a sheet that focuses it on show', () => {
 
 describe('a placeholder wider than its field', () => {
   const NOTE = 'Recado para quem recebe (opcional)'
+  const TWO = [{ text: 'Recado para quem recebe ', width: 176 }, { text: '(opcional)', width: 70 }]
   const os = Platform.OS
+  let reader = false
+  let readerChanged: (on: boolean) => void = () => undefined
+  beforeEach(() => {
+    Platform.OS = 'android'
+    reader = false
+    jest
+      .spyOn(AccessibilityInfo, 'isScreenReaderEnabled')
+      .mockClear()
+      .mockImplementation(() => Promise.resolve(reader))
+    jest.spyOn(AccessibilityInfo, 'addEventListener').mockImplementation(((event: string, run: typeof readerChanged) => {
+      if (event === 'screenReaderChanged') readerChanged = run
+      return { remove: () => undefined }
+    }) as never)
+  })
   afterEach(() => {
     Platform.OS = os
+    jest.restoreAllMocks()
   })
-  const measure = (tree: ReactTestRenderer.ReactTestRenderer) =>
-    tree.root.findAll(n => n.type === Text && n.props.testID === 'placeholder-measure')
-  const layout = (tree: ReactTestRenderer.ReactTestRenderer, width: number) =>
+  type Tree = ReactTestRenderer.ReactTestRenderer
+  const measure = (tree: Tree) => tree.root.findAll(n => n.type === View && n.props.testID === 'placeholder-measure')
+  const measured = (tree: Tree) => measure(tree)[0]!.findByType(Text)
+  const layout = (tree: Tree, width: number) =>
     ReactTestRenderer.act(() => input(tree).props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width, height: 20 } } }))
-  const lines = (tree: ReactTestRenderer.ReactTestRenderer, answer: { text: string; width: number }[]) =>
-    ReactTestRenderer.act(() => measure(tree)[0]!.props.onTextLayout({ nativeEvent: { lines: answer } }))
+  const answer = (tree: Tree, lines: { text: string; width: number }[]) =>
+    ReactTestRenderer.act(() => measured(tree).props.onTextLayout({ nativeEvent: { lines } }))
+  const shown = (tree: Tree) => input(tree).props.placeholder
 
   it('ends with an ellipsis on Android, which would break it, and is whole again where it fits', () => {
-    Platform.OS = 'android'
     const tree = field({ placeholder: NOTE })
-    expect(input(tree).props.placeholder).toBe(NOTE)
+    expect(shown(tree)).toBe(NOTE)
+    expect(measure(tree)).toHaveLength(0)
     layout(tree, 208)
     // What is measured is what the input leaves for its text.
     expect(flat(measure(tree)[0]!.props.style).width).toBe(200)
-    lines(tree, [{ text: 'Recado para quem recebe ', width: 176 }, { text: '(opcional)', width: 70 }])
-    expect(input(tree).props.placeholder).toBe('Recado para quem recebe…')
+    expect(flat(input(tree).props.style).paddingHorizontal).toBe(4)
+    answer(tree, TWO)
+    expect(shown(tree)).toBe('Recado para quem recebe…')
     layout(tree, 308)
-    lines(tree, [{ text: NOTE, width: 250 }])
-    expect(input(tree).props.placeholder).toBe(NOTE)
+    answer(tree, [{ text: NOTE, width: 250 }])
+    expect(shown(tree)).toBe(NOTE)
   })
 
-  it('never shows the words of the placeholder before it', () => {
-    Platform.OS = 'android'
+  it('follows a new width that breaks the lines alike, which is not answered again', () => {
     const tree = field({ placeholder: NOTE })
     layout(tree, 208)
-    lines(tree, [{ text: 'Recado para quem recebe ', width: 176 }, { text: '(opcional)', width: 70 }])
-    ReactTestRenderer.act(() => tree.update(<Field value="" onChangeText={() => undefined} placeholder="Nome" />))
-    expect(input(tree).props.placeholder).toBe('Nome')
+    answer(tree, TWO)
+    layout(tree, 190)
+    expect(shown(tree)).toBe('Recado para quem…')
   })
 
-  it('is read by nothing twice, and measured at the size the input draws', () => {
-    Platform.OS = 'android'
+  it('never shows the words of the placeholder before it, not even from a late answer', () => {
+    const tree = field({ placeholder: NOTE })
+    layout(tree, 208)
+    answer(tree, TWO)
+    ReactTestRenderer.act(() => tree.update(<Field value="" onChangeText={() => undefined} placeholder="Nome" />))
+    expect(shown(tree)).toBe('Nome')
+    answer(tree, TWO)
+    expect(shown(tree)).toBe('Nome')
+  })
+
+  it('stays whole for a screen reader, which reads it, from the moment one is on', async () => {
+    const tree = field({ placeholder: NOTE })
+    layout(tree, 208)
+    answer(tree, TWO)
+    ReactTestRenderer.act(() => readerChanged(true))
+    expect(shown(tree)).toBe(NOTE)
+    expect(measure(tree)).toHaveLength(0)
+    ReactTestRenderer.act(() => readerChanged(false))
+    expect(shown(tree)).toBe('Recado para quem recebe…')
+    reader = true
+    const opened = field({ placeholder: NOTE })
+    await ReactTestRenderer.act(async () => undefined)
+    layout(opened, 208)
+    expect(measure(opened)).toHaveLength(0)
+  })
+
+  it('is measured where no touch and no screen reader meets it, at the size the input draws', () => {
     const tree = field({ placeholder: NOTE, maxFontSizeMultiplier: 1.3 })
     layout(tree, 208)
-    const { importantForAccessibility, maxFontSizeMultiplier, style } = measure(tree)[0]!.props
-    expect({ importantForAccessibility, maxFontSizeMultiplier }).toEqual({
+    const { importantForAccessibility, pointerEvents, style } = measure(tree)[0]!.props
+    expect({ importantForAccessibility, pointerEvents }).toEqual({
       importantForAccessibility: 'no-hide-descendants',
-      maxFontSizeMultiplier: 1.3,
+      pointerEvents: 'none',
     })
-    expect(flat(style)).toMatchObject({ position: 'absolute', opacity: alpha.concealed, fontSize: font.size.base })
+    expect(flat(style)).toMatchObject({ position: 'absolute', opacity: alpha.concealed })
+    expect(measured(tree).props.maxFontSizeMultiplier).toBe(1.3)
+    expect(flat(measured(tree).props.style).fontSize).toBe(font.size.base)
+  })
+
+  it('leaves room for the ellipsis at the size the text is drawn', () => {
+    const { width, height, scale } = Dimensions.get('window')
+    jest.spyOn(Dimensions, 'get').mockReturnValue({ width, height, scale, fontScale: 2 })
+    let tree!: Tree
+    ReactTestRenderer.act(() => {
+      tree = ReactTestRenderer.create(
+        <FontScaleProvider>
+          <Field value="" onChangeText={() => undefined} placeholder={NOTE} />
+        </FontScaleProvider>,
+      )
+    })
+    layout(tree, 208)
+    // 24 are left after the first line, enough for an ellipsis at 100% and short of one at 200%.
+    answer(tree, TWO)
+    expect(shown(tree)).toBe('Recado para quem…')
+  })
+
+  it('keeps the input it had', () => {
+    const ref = jest.fn()
+    const tree = field({ placeholder: NOTE, ref })
+    layout(tree, 208)
+    answer(tree, TWO)
+    ReactTestRenderer.act(() => readerChanged(true))
+    expect(ref).toHaveBeenCalledTimes(1)
   })
 
   it('is left to iOS, and to a field of three lines', () => {
-    Platform.OS = 'ios'
-    const ios = field({ placeholder: NOTE })
-    layout(ios, 208)
-    expect(measure(ios)).toHaveLength(0)
-    Platform.OS = 'android'
     const three = field({ placeholder: NOTE, multiline: true })
-    layout(three, 208)
-    expect(measure(three)).toHaveLength(0)
+    Platform.OS = 'ios'
+    for (const tree of [three, field({ placeholder: NOTE })]) {
+      expect(input(tree).props.onLayout).toBeUndefined()
+      expect(flat(input(tree).props.style).paddingHorizontal).toBeUndefined()
+      expect(measure(tree)).toHaveLength(0)
+    }
+    expect(AccessibilityInfo.isScreenReaderEnabled).not.toHaveBeenCalled()
   })
 
   it('still tells the caller its layout', () => {
@@ -441,13 +512,19 @@ describe('a placeholder wider than its field', () => {
     expect(onLayout).toHaveBeenCalledTimes(1)
   })
 
-  it.each<[string, { text: string; width: number }[], string]>([
-    ['no answer', [], NOTE],
-    ['one line', [{ text: NOTE, width: 200 }], NOTE],
-    ['room for the ellipsis', [{ text: 'Recado para ', width: 184 }, { text: 'quem', width: 40 }], 'Recado para…'],
-    ['none left, so a word goes', [{ text: 'Recado para ', width: 185 }, { text: 'quem', width: 40 }], 'Recado…'],
-    ['no spaces, so a character goes', [{ text: '受取人へのメモ', width: 198 }, { text: '（任意）', width: 60 }], '受取人へのメ…'],
-  ])('%s', (_name, answer, said) => {
-    expect(placeholderIn(NOTE, answer, 200, 16)).toBe(said)
+  it.each<[string, string, { text: string; width: number }[], string]>([
+    ['no answer', NOTE, [], NOTE],
+    ['one line', NOTE, [{ text: NOTE, width: 200 }], NOTE],
+    ['lines of other words', 'Nome', TWO, 'Nome'],
+    ['room for the ellipsis', 'Recado para quem', [{ text: 'Recado para ', width: 184 }, { text: 'quem', width: 40 }], 'Recado para…'],
+    ['none left, so a word goes', 'Recado para quem', [{ text: 'Recado para ', width: 185 }, { text: 'quem', width: 40 }], 'Recado…'],
+    [
+      'no spaces, so a character goes',
+      '受取人へのメモ（任意）',
+      [{ text: '受取人へのメモ', width: 198 }, { text: '（任意）', width: 60 }],
+      '受取人へのメ…',
+    ],
+  ])('%s', (_name, whole, lines, said) => {
+    expect(placeholderIn(whole, lines, 200, 16)).toBe(said)
   })
 })
