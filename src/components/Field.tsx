@@ -222,8 +222,12 @@ const INPUT_MIN_EMS = 4
 // The side padding Android's own theme gives an input, named so that what is measured is what is left.
 const INPUT_PADDING = space.xs
 
+// What an ellipsis does not follow: dots, another ellipsis, spaces, and the marks that lead into words no longer
+// there. A straight, curly or angle quote counts only after a space, since after a letter it can close one.
+const DANGLING = /(?:[.…\s,:;([{„‚「『（【，、：；。،؛]|(?:^|\s)["'“‘«])+$/
+
 // The whole of a placeholder that fits on one line, or the words that do with an ellipsis after them. `em`
-// is the ellipsis's own room, and a script with no spaces gives up a character for it instead of a word.
+// is the ellipsis's own room. A cut goes back to a space, and a script with none is cut at a character.
 export function placeholderIn(
   whole: string,
   lines: Pick<TextLayoutLine, 'text' | 'width'>[],
@@ -234,12 +238,17 @@ export function placeholderIn(
   if (first === undefined || lines.length === 1) {
     return whole
   }
-  const words = first.text.trimEnd()
-  if (first.width + em <= room) {
-    return `${words}…`
+  let kept = first.text.trimEnd()
+  if (first.width + em > room) {
+    // Code points, so a surrogate pair is never cut in half.
+    const points = Array.from(kept)
+    // The line's average width per character says how many leave room for the ellipsis.
+    const fits = Math.max(0, Math.floor(((room - em) * points.length) / first.width))
+    const gap = points.lastIndexOf(' ', fits)
+    kept = points.slice(0, gap > 0 ? gap : fits).join('')
   }
-  const fewer = words.replace(/\s+\S+$/, '')
-  return `${fewer === words ? words.slice(0, -1) : fewer}…`
+  // Marks alone stay, so a character that fits is never traded for a bare ellipsis.
+  return `${kept.replace(DANGLING, '') || kept}…`
 }
 
 const useStyles = makeStyles(colors => ({

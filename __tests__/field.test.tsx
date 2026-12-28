@@ -579,4 +579,34 @@ describe('a placeholder wider than its field', () => {
   ])('%s', (_name, whole, lines, said) => {
     expect(placeholderIn(whole, lines, 200, 16)).toBe(said)
   })
+
+  // Against a line broken at 200, with an ellipsis whose room is the last number.
+  const cut = (line: string, width: number, em: number) =>
+    placeholderIn(`${line} and the rest`, [{ text: line, width }, { text: 'and the rest', width: 90 }], 200, em)
+
+  it.each<[string, string, number, number, string]>([
+    ['a short last word frees less than the ellipsis takes', 'Recado para a', 199, 48, 'Recado…'],
+    ['one character is less than the ellipsis takes', '受取人へのメモ', 200, 40, '受取人への…'],
+    ['the cut falls where a word ends', 'Recado para quem', 200, 62, 'Recado para…'],
+    ['a pair of code units is one character', '𠮷𠮷𠮷𠮷𠮷', 200, 100, '𠮷𠮷…'],
+    ['one character fits', 'Recado', 200, 165, 'R…'],
+    ['only a bracket fits', '(opcional)', 200, 180, '(…'],
+    ['not even one does', 'Recado', 200, 190, '…'],
+    ['the ellipsis is wider than the field', 'Recado', 200, 260, '…'],
+    ['the line ends in dots', 'Paste the spark1...', 150, 16, 'Paste the spark1…'],
+    ['it ends in an ellipsis and a space', 'Search… ', 150, 16, 'Search…'],
+    ['it ends in an opening bracket', 'Name (', 150, 16, 'Name…'],
+    ['it ends in a comma and a quote', 'Say, "', 150, 16, 'Say…'],
+    ['it ends in an opening curly quote', 'Say “', 150, 16, 'Say…'],
+    ['it ends in wide punctuation', 'メモ：（', 150, 16, 'メモ…'],
+    ['a quote after a word closes one', 'Type "pix"', 150, 16, 'Type "pix"…'],
+    ['the cut leaves a comma', 'Recado, para quem', 200, 100, 'Recado…'],
+  ])('%s', (_name, line, width, em, said) => {
+    expect(cut(line, width, em)).toBe(said)
+  })
+
+  it('leaves a placeholder that fits as it is, its own dots included', () => {
+    const whole = 'Paste the spark1...'
+    expect(placeholderIn(whole, [{ text: whole, width: 150 }], 200, 16)).toBe(whole)
+  })
 })
