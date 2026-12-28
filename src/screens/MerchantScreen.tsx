@@ -1409,7 +1409,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
     }
     const makes = made === null && (
       <GradientButton
-        key="makes"
+        key="charge"
         label={t('merchant.charge')}
         singleLine={large || held}
         loading
@@ -1626,6 +1626,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
   }
   const chargeButton = (
     <GradientButton
+      key="charge"
       label={t('merchant.charge')}
       // A label on two lines takes from a short window the height the amount is read in.
       singleLine={large || held}

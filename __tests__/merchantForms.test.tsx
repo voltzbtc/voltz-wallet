@@ -958,6 +958,27 @@ describe('a button whose place another takes', () => {
     expect(made()).toBe(before + 1)
   })
 
+  // The least form draws the charge being made in another tree.
+  test.each([...FORMS.filter(([, window]) => window !== SMALL), ['one column at the largest text', { ...STANDING, text: 2 }] as const])(
+    'in %s Charge is one button from the press to the failure',
+    async (_, window) => {
+      jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+      await open(window)
+      await walkTo(tree, 'typed')
+      await pass(SWAP_GUARD_MS)
+      let fails: (error: Error) => void = () => undefined
+      jest.mocked(sparkCreateCharge).mockImplementationOnce(() => new Promise((_resolve, reject) => (fails = reject)))
+      const charge = (): Node => native(say('merchant.charge'))!
+      const { instance } = charge()
+      await act(() => charge().props.onClick(event))
+      expect(tree.root.findByType(GradientButton).props.loading).toBe(true)
+      expect(charge().instance === instance).toBe(true)
+      await act(() => fails(new Error('operators down')))
+      expect(offers(tree, '5')).toBe(true)
+      expect(charge().instance === instance).toBe(true)
+    },
+  )
+
   test.each([
     ['where the two stop fitting', LYING, { ...LYING, text: 2 }],
     ['where the two fit again', { ...LYING, text: 2 }, LYING],
