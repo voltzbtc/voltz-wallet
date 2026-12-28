@@ -2,7 +2,7 @@ import { useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { AMOUNT_KEYPAD, keypadRowIn } from '../components/AmountKeypad'
 import { RECEIVE_QR_SIZE } from '../components/receiveStyles'
-import { font, layout, rhythm, space, textScale, touch } from '../theme'
+import { font, layout, qrFrame, rhythm, space, textScale, touch } from '../theme'
 import { ASKED_LEAST, PAIR_LEAST, confirm, line, selector } from './useAmountLayout'
 import { useSideBySide } from './useSideBySide'
 import { useWindowLayout } from './useWindowLayout'
@@ -44,11 +44,18 @@ export type ChargeHalves = {
 
 export type ChargeLeast = {
   form: 'least'
+  // The text size every height was worked out for, the room between the bars less the space under Charge, and
+  // the header at the top of it.
+  text: number
+  height: number
+  header: number
   // The box of the figure, which sets how far its type grows, and the air over it.
   figure: number
   air: number
   // Whether the header stands over the figure or ends what scrolls.
   headerHeld: boolean
+  // Under Charge, the window's inset in it.
+  under: number
 }
 
 // `null` is the screen's own form: one column whose keys give up height first, with the figure in what the
@@ -122,9 +129,13 @@ export function chargeLayout(room: ChargeRoom): ChargeLayout {
   const words = space.xs + line(text) + space.sm + selector(text)
   return {
     form: 'least',
+    text,
+    height: between - space.sm,
+    header,
     figure: headerHeld ? figure : Math.min(figure, Math.max(font.leading.display, left - touch.min)),
     air: headerHeld ? Math.max(0, (left - header - figure - words) / 2) : 0,
     headerHeld,
+    under: space.sm + bottom,
   }
 }
 
@@ -165,7 +176,7 @@ export function codeIn(plate: number, modules: number): { size: number; margin: 
   return { size: Math.floor(plate - 2 * margin), margin }
 }
 
-// How the start half shares its height in one step, from the height of the words under its figure and of
+// How a held figure shares its height with the rest in one step, from the height of the words under its figure and of
 // the controls at its bottom, the last of them always in sight there.
 export type StartHalf = {
   air: number
@@ -177,18 +188,25 @@ export type StartHalf = {
 
 type StartOf = {
   words: number
+  // The least of them that has to be in sight.
+  least?: number
   // The height of each control at the bottom.
   controls: number[]
 }
 
-function shares(half: ChargeHalves, air: number, gap: number, { words, controls }: StartOf): StartHalf {
+function shares(
+  half: Pick<ChargeHalves, 'text' | 'height' | 'header'>,
+  air: number,
+  gap: number,
+  { words, least = touch.min, controls }: StartOf,
+): StartHalf {
   const figure = figureBox(half.text)
   const last = controls[controls.length - 1] ?? 0
   const others = controls.slice(0, -1).reduce((sum, control) => sum + control + space.sm, 0)
   const all = half.height - half.header - air - figure - gap - last
   let place = all - others
   let needs = words
-  const short = () => place < needs && place < touch.min
+  const short = () => place < needs && place < least
   const joined = others > 0 && short()
   if (joined) {
     place = all
@@ -201,7 +219,7 @@ function shares(half: ChargeHalves, air: number, gap: number, { words, controls 
   }
   return {
     air,
-    figure: short() ? Math.max(font.leading.display, figure - (touch.min - place)) : figure,
+    figure: short() ? Math.max(font.leading.display, figure - (least - place)) : figure,
     headerHeld,
     joined,
   }
@@ -223,6 +241,28 @@ export function stepStart(half: ChargeHalves, words: number, buttons: number): S
     space.xs + line(half.text) + space.md + MOST_BUTTONS * button + (MOST_BUTTONS - 1) * space.sm
   const spare = half.height - half.header - figureBox(half.text) - under
   return shares(half, Math.max(0, spare / 2), space.md, { words, controls: Array(buttons).fill(button) })
+}
+
+// The code under the least form's figure, at the size it has in one column and with no card behind it. It opens
+// what scrolls and is whole there, so the rest gives way to it.
+export function codeLeast(form: ChargeLeast, buttons: number): StartHalf {
+  const code = space.sm + RECEIVE_QR_SIZE + 2 * qrFrame.padding
+  const controls = Array(buttons).fill(confirm(form.text))
+  return shares(form, 0, space.md, { words: code, least: code, controls })
+}
+
+// What a step says under its figure, for `stepStart`. What is told in a notice or while a code waits is counted
+// at its least, since that alone is more than the touch target a place for words is held to.
+export function saidHeight(
+  half: ChargeHalves,
+  { money, waiting = false, notice = false }: { money: boolean; waiting?: boolean; notice?: boolean },
+): number {
+  const said = line(half.text)
+  return (
+    (money ? space.xs + said : 0) +
+    (waiting ? space.md + said + space.sm + said : 0) +
+    (notice ? space.xs + 2 * space.lg + said : 0)
+  )
 }
 
 export function useChargeLayout(): ChargeLayout {

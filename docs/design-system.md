@@ -144,11 +144,11 @@ One rule, in `rhythm` in `theme.ts`, for every screen.
 | One section | the next | `section` | 32 |
 | A search field | its list | `searchToList` | 8 |
 
-A title the screen draws itself is `ScreenTitle` (`title`, `subtitle`, `figure`, `onBack`, `centered`, `identifier`),
-which owns the space inside and below it and takes no style, so a screen cannot choose its own. A
+A title the screen draws itself is `ScreenTitle` (`title`, `subtitle`, `figure`, `onBack`, `centered`, `alone`,
+`identifier`), which owns the space inside and below it and takes no style, so a screen cannot choose its own. A
 centred screen passes `centered`, and its group ends at `groupToAction`, since what follows is the
 action. `figure` is the amount a word such as charge mode's Paid speaks of, which stands in the title's
-group. A pushed screen's title stays the native header's (`HeaderTitle`), and charge mode, which stands
+group. `alone` is a word that is all a box says, with no space kept under it. A pushed screen's title stays the native header's (`HeaderTitle`), and charge mode, which stands
 outside the navigator, draws the same piece beside Exit, after `BackButton` on the receipt. `searchToList` is 8 because
 a row's own 16 of padding makes up the 24 under a title; a list that opens on a section label, which
 has no padding, adds that 16 itself, as Currency does.
@@ -958,6 +958,26 @@ one sentence on one line, which shrinks as a figure does. The sentences written 
 size, the content width of a 360 window, in every language, so they are read at their own size. Below
 `useSideBySide`'s width the keys are at their floor and a sentence wraps. The figure, its line and the switch
 then scroll over the keys where they do not fit together, the figure first, so it is whole on every window.
+
+A window that column does not fit gives charge mode another form, from the amount to the receipt
+(`useChargeLayout`). **Two halves**, from 432 wide between the insets, puts what the merchant reads and presses
+at the start and what the counter is shown at the end: the keys and Charge, then the code, the word Paid, the
+receipt. **Least**, narrower than that, holds the figure over a scroll with the keys at 44, and the code whole
+at the top of that scroll. Paid and the receipt keep the column there. Where neither fits, every step does.
+As in the amount sheet, the window, its insets and the text size decide and nothing typed or read does. The
+sale itself is drawn and never kept by a form, so a window that turns finds it where it was.
+
+- The figure is out of the scroll in both. After the amount it stands at one point in every step of two halves.
+- The last button of a step is always in sight. The ones over it join what scrolls where they would leave the
+  words under 44, and the header follows them, last.
+- A filled half ends 12 over the bottom inset and never under 12 from the top of the glass, and a word in it
+  stands in its middle. What is told of the paper is in Paid's box, which rests at its end so the telling is whole, or at the first line of it where
+  that alone is taller.
+- The code is as large as its half allows, with four of its own modules of white from the spacing scale
+  (`codeIn`), and nothing covers it.
+- The start half comes first in the tree, so a screen reader is through with the merchant's side first.
+- The same half holds the unit switch and then a step's buttons, so each half takes for itself a touch in the
+  half second after a step or a form changes (`useSwapGuard`), and a turn arms no more than that.
 
 On the PIN screen the error line and the rows under the keypad are held whether they show or not, and over
 the keys an error longer than its two lines scrolls inside them, so a reject never moves a key from under

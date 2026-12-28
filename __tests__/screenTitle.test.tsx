@@ -40,6 +40,10 @@ it('draws no title under a header that carries it, and keeps the subtitle', () =
   expect(group(tree).marginBottom).toBe(rhythm.titleToContent)
 })
 
+it('keeps no space under a word that is all a box says', () => {
+  expect(group(render(<ScreenTitle centered alone title="Paid" />)).marginBottom).toBe(0)
+})
+
 it('draws no empty row for a subtitle alone', () => {
   const tree = render(<ScreenTitle subtitle="Under it" />)
   expect(tree.root.findAllByType(Row)).toHaveLength(0)

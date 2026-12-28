@@ -145,7 +145,7 @@ export const STEPS: Record<string, (tree: Tree) => Promise<void>> = {
     sdk.create = () => new Promise(resolve => (answerCreate = resolve))
     await press(tree, say('merchant.charge'))
   },
-  code: async () => act(() => answerCreate(INVOICE)),
+  code: () => comesUp(INVOICE),
   offline: async () => {
     sdk.sync = 'stale'
     await pass(1000)
@@ -177,6 +177,8 @@ export const STEPS: Record<string, (tree: Tree) => Promise<void>> = {
 }
 export type Step = keyof typeof STEPS
 let answerCreate: (invoice: string) => void = () => undefined
+/** The invoice asked for at `creating` comes back. */
+export const comesUp = (invoice: string): Promise<void> => act(() => answerCreate(invoice))
 
 /** Has every drawing on screen answer `png`, since react-native-svg draws in its native view. */
 export function drawEachSvg(tree: Tree, png = 'iVBORw0KGgo='): void {

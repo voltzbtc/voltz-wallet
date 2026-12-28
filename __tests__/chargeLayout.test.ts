@@ -2,6 +2,7 @@ import {
   amountStart,
   chargeLayout,
   codeIn,
+  codeLeast,
   stepStart,
   type ChargeHalves,
   type ChargeLeast,
@@ -153,7 +154,16 @@ describe('two halves', () => {
 
 describe('the least', () => {
   test('at 320 by 480 the figure is whole over a scroll of 44', () => {
-    expect(at({ width: 320, height: 480 })).toEqual({ form: 'least', figure: 48, air: 0, headerHeld: true })
+    expect(at({ width: 320, height: 480 })).toEqual({
+      form: 'least',
+      text: 1,
+      height: 400,
+      header: 44,
+      figure: 48,
+      air: 0,
+      headerHeld: true,
+      under: 56,
+    })
   })
 
   test('at twice the text size its header scrolls and its figure gives what a scroll of 44 needs', () => {
@@ -196,6 +206,16 @@ test('in every window a form keeps its keys, its figure, its code and its last b
             const scroll = between - held - space.xs - 200 - space.sm - button - space.sm
             if (scroll < touch.min - 1e-6 || found.figure < font.leading.display) {
               throw new Error(`least ${JSON.stringify({ given, found, scroll })}`)
+            }
+            // The code is whole over its last button, whatever else gives way to it.
+            for (const buttons of [1, 2]) {
+              const half = codeLeast(found, buttons)
+              const others = half.joined ? 0 : (buttons - 1) * (button + space.sm)
+              const place =
+                between - space.sm - (half.headerHeld ? found.header : 0) - half.figure - space.md - others - button
+              if (place < space.sm + 180 + 2 * space.md - 1e-6 || half.figure < font.leading.display) {
+                throw new Error(`least code ${JSON.stringify({ given, found, buttons, half, place })}`)
+              }
             }
             continue
           }

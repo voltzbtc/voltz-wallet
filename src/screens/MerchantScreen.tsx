@@ -11,6 +11,7 @@ import { Figure } from '../components/Amount'
 import { EntryFigure, type EntryParts } from '../components/EntryFigure'
 import { Touch } from '../components/Touch'
 import { Card } from '../components/Card'
+import { ChargeHalves, ChargeStart, ChargeWords, HalfBox } from '../components/ChargeHalves'
 import { SegmentedControl } from '../components/SegmentedControl'
 import { Skeleton } from '../components/Skeleton'
 import { SuccessMark } from '../components/SuccessMark'
@@ -34,6 +35,15 @@ import { useUnderLock } from '../components/UnderLock'
 import { RECEIVE_QR_SIZE } from '../components/receiveStyles'
 import { useAnnounced } from '../hooks/useAnnounced'
 import { useChargeCard, type CodeNow, type LeaveAsked } from '../hooks/useChargeCard'
+import {
+  amountStart,
+  codeIn,
+  codeLeast,
+  saidHeight,
+  stepStart,
+  useChargeLayout,
+  type ChargeHalves as Halves,
+} from '../hooks/useChargeLayout'
 import { useRevealAnswer } from '../hooks/useRevealAnswer'
 import { printLine, useCanPrint, useReceiptJobs } from '../hooks/useReceiptJobs'
 import { useSideBySide } from '../hooks/useSideBySide'
@@ -41,10 +51,10 @@ import { useSwapGuard } from '../hooks/useSwapGuard'
 import { sidePadding, useWindowLayout } from '../hooks/useWindowLayout'
 import { useColors } from '../hooks/useTheme'
 import { font, qrFrame, radius, rhythm, space, textScale, touch } from '../theme'
-import { RECEIPT_PREFIX, shareCardImage, sharePdfFile } from '../wallet/addressCard'
+import { qrModuleCount, RECEIPT_PREFIX, shareCardImage, sharePdfFile } from '../wallet/addressCard'
 import { formatClock } from '../wallet/clock'
 import { formatBtcTrim, formatSats } from '../wallet/amount'
-import { entryText } from '../wallet/amountEntry'
+import { entryText, type KeypadKey } from '../wallet/amountEntry'
 import { fiatAffixes, fiatSymbol, formatFiat, satsToFiat, type FiatCurrency } from '../wallet/fiat'
 import { resolveDisplayCurrency } from '../wallet/fiatDisplay'
 import { deviceDateTimePrefs, resolveDefaultFiat } from '../wallet/deviceLocale'
@@ -84,6 +94,7 @@ import {
 } from '../wallet/merchant'
 import { dropCharge, noteCharge, readChargeMode, setAsideCharge } from '../wallet/merchantMode'
 import { PRICE_READ_EVERY_MS, priceIsOld, rateFor } from '../wallet/priceLine'
+import { qrText } from '../wallet/qrText'
 import { chargeReceiptFor, receiptText, receiptTitle, type Receipt } from '../wallet/receipt'
 import {
   canMakePdf,
@@ -192,7 +203,11 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
   const colors = useColors()
   const large = !useSideBySide()
   // The title and Exit are the stage's header, so they keep to the window's usable edges.
-  const headerSides = sidePadding(useWindowLayout(), 'usable', styles.header)
+  const page = useWindowLayout()
+  const headerSides = sidePadding(page, 'usable', styles.header)
+  // Drawn, and never kept, so a window that turns finds the same sale in another form.
+  const form = useChargeLayout()
+  const half = form?.form === 'halves' ? form : null
   const fontScale = useFontScale()
   const figureCap = large ? textScale.aboveKeypadMax : undefined
   const figures = useRef<ScrollView>(null)
@@ -805,22 +820,37 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
     [leaving, t],
   )
 
+  const titled = (
+    <Row style={styles.titled}>
+      {phase.kind === 'receipt' && <BackButton onBack={closeReceipt} />}
+      <HeaderTitle maxFontSizeMultiplier={half?.stacked ? textScale.aboveKeypadMax : figureCap}>
+        {t('merchant.title')}
+      </HeaderTitle>
+    </Row>
+  )
+  const exit = (
+    <Touch
+      onPress={() => leave('exit')}
+      feedback="link"
+      hitSlop={space.sm}
+      style={styles.exit}>
+      <Txt role="labelStrong" tone="accent">
+        {t('merchant.exit')}
+      </Txt>
+    </Touch>
+  )
   const header = (
     <Regroup style={[styles.header, large && styles.headerStacked, headerSides]}>
-      <Row style={styles.titled}>
-        {phase.kind === 'receipt' && <BackButton onBack={closeReceipt} />}
-        <HeaderTitle maxFontSizeMultiplier={figureCap}>{t('merchant.title')}</HeaderTitle>
-      </Row>
-      <Touch
-        onPress={() => leave('exit')}
-        feedback="link"
-        hitSlop={space.sm}
-        style={styles.exit}>
-        <Txt role="labelStrong" tone="accent">
-          {t('merchant.exit')}
-        </Txt>
-      </Touch>
+      {titled}
+      {exit}
     </Regroup>
+  )
+  // The same inside a block that has its own gutters, in the rows its own width asks for.
+  const headerInside = (stacked: boolean) => (
+    <View style={[styles.header, stacked && styles.headerStacked, styles.headerInside]}>
+      {titled}
+      {exit}
+    </View>
   )
 
   const stale = sync === 'stale'
@@ -845,17 +875,27 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
     }
   })()
   useAnnounced(wrong)
+  // Where the figure is held, what is told under it opens the scroll, so a failure brings the scroll to its top.
+  const held = form !== null
+  useEffect(() => {
+    if (held && wrong !== null) {
+      figures.current?.scrollTo({ y: 0, animated: false })
+    }
+  }, [held, wrong])
   const codeDrawn =
     phase.kind === 'code' ? { invoice: phase.charge.invoice, expired: hasExpired(phase.charge, now) } : null
+  const invoice = codeDrawn?.invoice ?? null
+  const modules = useMemo(() => (invoice === null ? 0 : qrModuleCount(qrText(invoice))), [invoice])
   const card = useChargeCard(codeNow, codeDrawn, t('merchant.cardPrompt'))
   // One button under a finger becomes another with each step: Charge, Cancel, New charge and Send as photo
   // stand in one place, and New code where a card's button was. A touch meant for the last step answers nothing
   // in the next, so a payment landing under a finger on its way to Cancel never costs Paid, and a double tap on
-  // Cancel never makes a second code for the same amount.
+  // Cancel never makes a second code for the same amount. In two halves the unit switch stands under the last
+  // button of a step, and a code where the keys were, and a window that turns moves them all.
   const guard = useSwapGuard()
   const typing = phase.kind === 'keypad' || phase.kind === 'creating' || phase.kind === 'restoring'
   const step = typing ? 'keypad' : codeDrawn?.expired ? 'expired' : phase.kind
-  useLayoutEffect(() => guard.arm(), [step, guard])
+  useLayoutEffect(() => guard.arm(), [step, form?.form, guard])
   const said = cardWords(card.line, t)
   const tap = card.line?.kind === 'tap' ? card.line.tap : null
   useAnnounced(said?.words, tap?.id)
@@ -871,30 +911,108 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
     </FooterAnswer>
   )
 
+  // A step in two halves: what the merchant reads and presses at the start, what is shown to the counter at
+  // the end.
+  const inHalves = (
+    at: Halves,
+    parts: Omit<React.ComponentProps<typeof ChargeStart>, 'header' | 'headerHeight' | 'early' | 'step'> & {
+      end: React.ComponentProps<typeof ChargeHalves>['end']
+      width?: number
+    },
+  ) => {
+    const { end, width = at.start, ...start } = parts
+    return (
+      <ChargeHalves
+        height={at.height}
+        before={at.before}
+        early={guard.early}
+        start={{
+          width,
+          children: (
+            <ChargeStart
+              {...start}
+              step={step}
+              header={headerInside(at.stacked)}
+              headerHeight={at.header}
+              early={guard.early}
+            />
+          ),
+        }}
+        end={end}
+      />
+    )
+  }
+
   if (phase.kind === 'receipt') {
     const open = phase
     const view = receiptCardView(open.receipt, t)
     const label = t('receipt.cardLabel', { title: view.title, amount: view.amount })
+    const sendPdf = canMakePdf() && (
+      <GradientButton
+        label={t('merchant.sendPdf')}
+        variant="secondary"
+        singleLine={half !== null}
+        loading={sharing === 'pdf'}
+        disabled={sharing !== null || !offers.send}
+        onPress={() => sendReceipt('pdf', open)}
+      />
+    )
+    const sendPhoto = (
+      <GradientButton
+        label={t('merchant.sendPhoto')}
+        singleLine={half !== null}
+        loading={sharing === 'photo'}
+        disabled={sharing === 'photo' || !offers.send}
+        icon={<TabIcon name="share" color={colors.onPrimary} size={18} />}
+        onPress={() => sendReceipt('photo', open)}
+      />
+    )
     const actions = (
       <>
-        {canMakePdf() && (
-          <GradientButton
-            label={t('merchant.sendPdf')}
-            variant="secondary"
-            loading={sharing === 'pdf'}
-            disabled={sharing !== null || !offers.send}
-            onPress={() => sendReceipt('pdf', open)}
-          />
-        )}
-        <GradientButton
-          label={t('merchant.sendPhoto')}
-          loading={sharing === 'photo'}
-          disabled={sharing === 'photo' || !offers.send}
-          icon={<TabIcon name="share" color={colors.onPrimary} size={18} />}
-          onPress={() => sendReceipt('photo', open)}
-        />
+        {sendPdf}
+        {sendPhoto}
       </>
     )
+    const receiptAt = (width: number) => (
+      <>
+        {fromCopy && (
+          <ExportCopy testID="counter-receipt-export">
+            <PaperReceipt
+              ref={exportCopy}
+              view={view}
+              width={paperExportSize(view).width}
+              mark="brand"
+              label={label}
+            />
+          </ExportCopy>
+        )}
+        <PaperReceipt ref={preview} view={view} width={width} mark="brand" label={label} />
+      </>
+    )
+    if (half !== null) {
+      const shares = stepStart(half, saidHeight(half, { money: false, notice: line !== null }), sendPdf ? 2 : 1)
+      return (
+        <View style={styles.root}>
+          {inHalves(half, {
+            shares,
+            figure: <EntryFigure {...chargedParts(open.charge, t)} heldLine maxFontSizeMultiplier={growth(shares)} />,
+            words: line !== null && (
+              <View style={styles.underFigure}>
+                <ReceiptAnswer line={line} />
+              </View>
+            ),
+            controls: [sendPdf, sendPhoto],
+            over: space.md,
+            list: figures,
+            end: {
+              width: half.paper,
+              height: half.end.height,
+              children: <HalfBox>{receiptAt(Math.min(PREVIEW_WIDTH, half.paper - 2 * space.md))}</HalfBox>,
+            },
+          })}
+        </View>
+      )
+    }
     return (
       <View style={styles.root}>
         {header}
@@ -911,18 +1029,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
             )
           }>
           <Card centered style={styles.stretched}>
-            {fromCopy && (
-              <ExportCopy testID="counter-receipt-export">
-                <PaperReceipt
-                  ref={exportCopy}
-                  view={view}
-                  width={paperExportSize(view).width}
-                  mark="brand"
-                  label={label}
-                />
-              </ExportCopy>
-            )}
-            <PaperReceipt ref={preview} view={view} width={PREVIEW_WIDTH} mark="brand" label={label} />
+            {receiptAt(PREVIEW_WIDTH)}
           </Card>
           {large && (
             <View style={styles.receiptActions} onStartShouldSetResponderCapture={guard.early}>
@@ -953,31 +1060,77 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
     // A print or a send under way keeps its button, whatever the lock says meanwhile.
     const showPrint = printing || (phonePrints && offers.print !== null)
     const showSend = sharing === 'open' || offers.send
+    const print = showPrint && (
+      <GradientButton
+        label={t(printsAgain(line) ? 'receipt.printAgain' : 'merchant.printReceipt')}
+        variant="secondary"
+        singleLine={half !== null}
+        loading={printing}
+        disabled={printing}
+        onPress={() => printPaid(paid)}
+      />
+    )
+    const send = showSend && (
+      <GradientButton
+        label={t('merchant.sendReceipt')}
+        variant="secondary"
+        singleLine={half !== null}
+        loading={sharing === 'open'}
+        disabled={sharing === 'open'}
+        onPress={() => openReceipt(paid)}
+      />
+    )
+    const nextCharge = (
+      <GradientButton label={t('merchant.newCharge')} singleLine={half !== null} onPress={newChargePressed} />
+    )
     const actions = (
       <>
-        {showPrint && (
-          <GradientButton
-            label={t(printsAgain(line) ? 'receipt.printAgain' : 'merchant.printReceipt')}
-            variant="secondary"
-            loading={printing}
-            disabled={printing}
-            onPress={() => printPaid(paid)}
-          />
-        )}
-        {showSend && (
-          <GradientButton
-            label={t('merchant.sendReceipt')}
-            variant="secondary"
-            loading={sharing === 'open'}
-            disabled={sharing === 'open'}
-            onPress={() => openReceipt(paid)}
-          />
-        )}
+        {print}
+        {send}
       </>
     )
+    const received = (
+      <FigureRow label={t('merchant.received')} labelRole="label">
+        <Figure role="labelStrong">{t('merchant.sats', { amount: formatSats(paid.record.amountSat) })}</Figure>
+      </FigureRow>
+    )
+    // A print under way draws in the copy, so it keeps its place under the root in either form.
+    const copy = <PaperCopy key="paper" ref={paper} />
+    if (half !== null) {
+      const buttons = 1 + Number(showPrint) + Number(showSend)
+      const shares = stepStart(half, saidHeight(half, { money: true }), buttons)
+      return (
+        <View style={styles.root}>
+          {copy}
+          {inHalves(half, {
+            width: half.end.start,
+            shares,
+            figure: <EntryFigure {...chargedParts(paid.charge, t)} heldLine maxFontSizeMultiplier={growth(shares)} />,
+            words: <View style={styles.underFigure}>{received}</View>,
+            controls: [print, send, nextCharge],
+            over: space.md,
+            list: figures,
+            end: {
+              ...half.end,
+              children: (
+                // What the paper did is told here and not over the buttons, which leave it no room to be whole.
+                <HalfBox answer={answerInBody}>
+                  <View testID="paid" style={styles.paid}>
+                    <SuccessMark />
+                    <View style={styles.stretched}>
+                      <ScreenTitle centered alone title={t('merchant.paid')} />
+                    </View>
+                  </View>
+                </HalfBox>
+              ),
+            },
+          })}
+        </View>
+      )
+    }
     return (
       <View style={styles.root}>
-        <PaperCopy ref={paper} />
+        {copy}
         {header}
         <Screen
           key="paid"
@@ -994,7 +1147,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
             <View style={styles.footer} onStartShouldSetResponderCapture={guard.early}>
               {!large && answerInFooter}
               {!large && actions}
-              <GradientButton label={t('merchant.newCharge')} onPress={newChargePressed} />
+              {nextCharge}
             </View>
           }>
           <View
@@ -1011,13 +1164,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
                 title={t('merchant.paid')}
                 figure={<EntryFigure {...chargedParts(paid.charge, t)} heldLine />}
               />
-              <Card>
-                <FigureRow label={t('merchant.received')} labelRole="label">
-                  <Figure role="labelStrong">
-                    {t('merchant.sats', { amount: formatSats(paid.record.amountSat) })}
-                  </Figure>
-                </FigureRow>
-              </Card>
+              <Card>{received}</Card>
               {large && (line !== null || showPrint || showSend) && (
                 <View style={styles.receiptActions} onStartShouldSetResponderCapture={guard.early}>
                   {answerInBody}
@@ -1035,7 +1182,9 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
 
   // The press goes straight to the code's own layout, with a card that is still to come, so the figure moves
   // once and the code lands under a figure that stays.
-  if (phase.kind === 'code' || phase.kind === 'creating') {
+  // In two halves a charge being made keeps the amount's own drawing instead, and the code takes the place of
+  // the keys once there is one.
+  if (phase.kind === 'code' || (phase.kind === 'creating' && half === null)) {
     const made = phase.kind === 'code' ? phase.charge : null
     const expired = made !== null && hasExpired(made, now)
     const charged = phase.kind === 'code' ? phase.charge : asksFor(phase, knownRate)
@@ -1067,8 +1216,166 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
       </>
     )
     const cardLine = made !== null && (
-      <ChargeCardLine line={card.line} expired={expired} onPlace={reveal.onPlace} onAnswer={reveal.onAnswer} />
+      <ChargeCardLine
+        line={card.line}
+        expired={expired}
+        loose={held}
+        onPlace={reveal.onPlace}
+        onAnswer={reveal.onAnswer}
+      />
     )
+    const again = expired && (
+      <GradientButton label={t('merchant.again')} singleLine={held} onPress={() => leave('again')} />
+    )
+    // An iPhone reads a card only under a press. While a card holds the code the button keeps its box, so
+    // Cancel stays under the same finger.
+    const tapCard = made !== null && !expired && card.tapReads && (
+      <GradientButton
+        label={t('merchant.cardTap')}
+        variant="secondary"
+        singleLine={large || held}
+        concealed={!card.canTap}
+        icon={<TabIcon name="nfc" color={colors.text} size={18} />}
+        onPress={card.tapCard}
+      />
+    )
+    const cancel = made !== null && (
+      <GradientButton
+        label={t('common.cancel')}
+        variant="secondary"
+        singleLine={held}
+        onPress={() => leave('cancel')}
+      />
+    )
+    const expiredWords = (
+      <>
+        <Txt role="labelStrong" style={styles.centred}>
+          {t('merchant.expired')}
+        </Txt>
+        <Txt role="caption" tone="muted" style={styles.centred}>
+          {t('merchant.expiredBody')}
+        </Txt>
+      </>
+    )
+    // Keyed, so the question stands through a change of form.
+    const question = <ConfirmSheet key="question" request={leaveRequest} onClose={() => setLeaving(null)} />
+    // What is said of the charge under a held figure. Large, the card's line is read before the rest of it
+    // scrolls, as in one column.
+    const saidUnder = (stacked: boolean) => {
+      const answer = (
+        <View style={stacked ? styles.apart : styles.close} onLayout={reveal.onBlock}>
+          {cardLine}
+        </View>
+      )
+      const clock = made !== null && (!expired || stale) && (
+        <View style={stacked ? styles.close : styles.apart}>{about}</View>
+      )
+      const money = inSats && <View style={stacked ? styles.close : styles.underFigure}>{inSats}</View>
+      return stacked ? (
+        <>
+          {answer}
+          {clock}
+          {money}
+        </>
+      ) : (
+        <>
+          {money}
+          {clock}
+          {answer}
+        </>
+      )
+    }
+    if (half !== null && made !== null) {
+      const plate = codeIn(Math.min(half.end.width, half.end.height), modules)
+      const shares = stepStart(
+        half,
+        saidHeight(half, { money: charged.fiat !== null, waiting: !expired, notice: expired && said !== null }),
+        expired || card.tapReads ? 2 : 1,
+      )
+      return (
+        <View style={styles.root}>
+          {inHalves(half, {
+            width: half.end.start,
+            shares,
+            figure: <EntryFigure {...chargedParts(made, t)} heldLine maxFontSizeMultiplier={growth(shares)} />,
+            words: saidUnder(half.stacked),
+            controls: [again, tapCard, cancel],
+            over: space.md,
+            scroller: reveal.scroller,
+            end: {
+              ...half.end,
+              children: expired ? (
+                <HalfBox>
+                  <View style={styles.code}>{expiredWords}</View>
+                </HalfBox>
+              ) : (
+                <View style={styles.plate}>
+                  <EnlargeableCode
+                    value={made.invoice}
+                    label={t('merchant.codeLabel', { amount: chargedFigure(made, t) })}
+                    news={said === null ? null : tap}
+                    size={plate.size}
+                    margin={plate.margin}
+                  />
+                </View>
+              ),
+            },
+          })}
+          {question}
+        </View>
+      )
+    }
+    const makes = made === null && (
+      <GradientButton label={t('merchant.charge')} singleLine={large || held} loading onPress={() => undefined} />
+    )
+    const codePlace = made === null ? (
+      <Skeleton width={CODE_FRAME} height={CODE_FRAME} borderRadius={qrFrame.borderRadius} />
+    ) : (
+      <EnlargeableCode
+        value={made.invoice}
+        label={t('merchant.codeLabel', { amount: chargedFigure(made, t) })}
+        news={said === null ? null : tap}
+      />
+    )
+    if (form?.form === 'least') {
+      const shares = codeLeast(form, expired || (made !== null && card.tapReads) ? 2 : 1)
+      return (
+        <View style={styles.root}>
+          <View style={[styles.least, { paddingBottom: form.under }, sidePadding(page, 'step', styles.least)]}>
+            <ChargeStart
+              shares={shares}
+              step={step}
+              header={headerInside(large)}
+              headerHeight={form.header}
+              figure={
+                <EntryFigure
+                  {...chargedParts({ sats: charged.sats ?? 0, fiat: charged.fiat }, t)}
+                  heldLine
+                  maxFontSizeMultiplier={growth(shares)}
+                />
+              }
+              words={
+                <>
+                  {expired ? (
+                    <Card centered gap="sm" style={styles.codeLeast}>
+                      {expiredWords}
+                    </Card>
+                  ) : (
+                    <View style={styles.codeLeast}>{codePlace}</View>
+                  )}
+                  {saidUnder(large)}
+                </>
+              }
+              controls={[makes, again, tapCard, cancel]}
+              over={space.md}
+              early={guard.early}
+              scroller={reveal.scroller}
+            />
+          </View>
+          {question}
+        </View>
+      )
+    }
     return (
       <View style={styles.root}>
         {header}
@@ -1080,25 +1387,10 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
           scroller={reveal.scroller}
           footer={
             <View style={styles.footer} onStartShouldSetResponderCapture={guard.early}>
-              {made === null && (
-                <GradientButton label={t('merchant.charge')} singleLine={large} loading onPress={() => undefined} />
-              )}
-              {expired && <GradientButton label={t('merchant.again')} onPress={() => leave('again')} />}
-              {/* An iPhone reads a card only under a press. While a card holds the code the button keeps its
-                  box, so Cancel stays under the same finger. */}
-              {made !== null && !expired && card.tapReads && (
-                <GradientButton
-                  label={t('merchant.cardTap')}
-                  variant="secondary"
-                  singleLine={large}
-                  concealed={!card.canTap}
-                  icon={<TabIcon name="nfc" color={colors.text} size={18} />}
-                  onPress={card.tapCard}
-                />
-              )}
-              {made !== null && (
-                <GradientButton label={t('common.cancel')} variant="secondary" onPress={() => leave('cancel')} />
-              )}
+              {makes}
+              {again}
+              {tapCard}
+              {cancel}
             </View>
           }>
           <View style={styles.figures}>
@@ -1112,24 +1404,11 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
           <View style={styles.code} onLayout={reveal.onBlock}>
             {expired ? (
               <Card centered gap="sm" style={styles.codeCard} padding="roomy">
-                <Txt role="labelStrong" style={styles.centred}>
-                  {t('merchant.expired')}
-                </Txt>
-                <Txt role="caption" tone="muted" style={styles.centred}>
-                  {t('merchant.expiredBody')}
-                </Txt>
+                {expiredWords}
               </Card>
             ) : (
               <Card centered style={styles.codeCard}>
-                {made === null ? (
-                  <Skeleton width={CODE_FRAME} height={CODE_FRAME} borderRadius={qrFrame.borderRadius} />
-                ) : (
-                  <EnlargeableCode
-                    value={made.invoice}
-                    label={t('merchant.codeLabel', { amount: chargedFigure(made, t) })}
-                    news={said === null ? null : tap}
-                  />
-                )}
+                {codePlace}
               </Card>
             )}
             {large ? (
@@ -1146,13 +1425,16 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
             )}
           </View>
         </Screen>
-        <ConfirmSheet request={leaveRequest} onClose={() => setLeaving(null)} />
+        {question}
       </View>
     )
   }
 
   // Nothing is typed before the currency is known and the mode's file has said what was on screen.
   const waiting = phase.kind === 'restoring' || price === null || unit === null
+  // What is drawn as typed. A charge being made says it itself, since New code makes one with nothing typed.
+  const making = phase.kind === 'creating'
+  const drawn = phase.kind === 'creating' ? { typed: phase.amount, unit: phase.as } : waiting ? null : { typed, unit }
   // With a rate known, what the press would charge is known too, and an amount that comes to no sat or
   // passes the most a charge takes is not chargeable. Without one yet, the press reads the rate and then
   // decides.
@@ -1169,9 +1451,9 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
 
   // The one line under the figure. Where the keys share their height with it, it stays on one line and shrinks
   // to it, or a longer sentence would move them. At the largest text sizes the keys are at their floor and a
-  // sentence wraps in the scrolling area.
+  // sentence wraps in the scrolling area, and in two halves nothing stands under it but air.
   const underFigure = (): React.ReactNode => {
-    if (wrong === null && (waiting || rate.kind === 'reading' || rate.kind === 'again')) {
+    if (wrong === null && (drawn === null || rate.kind === 'reading' || rate.kind === 'again')) {
       return <Skeleton width={LINE_SKELETON} height={lineHeight} style={styles.centredBox} />
     }
     const missing =
@@ -1184,15 +1466,15 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
         accessibilityRole: wrong === null ? undefined : 'alert',
         style: styles.centred,
       } as const
-      return large ? <Txt {...told}>{sentence}</Txt> : <Figure {...told}>{sentence}</Figure>
+      return large || half !== null ? <Txt {...told}>{sentence}</Txt> : <Figure {...told}>{sentence}</Figure>
     }
-    const sats = unit === null ? null : typedSats(typed, unit, knownRate)
+    const sats = drawn === null ? null : typedSats(drawn.typed, drawn.unit, knownRate)
     if (sats === null || sats === 0 || knownRate === null || price === null) {
       return null
     }
     return (
       <Figure role="label" tone="muted" style={styles.centred}>
-        {unit?.kind === 'fiat'
+        {drawn?.unit.kind === 'fiat'
           ? t('merchant.approxSats', { amount: formatSats(sats) })
           : t('receive.approxFiat', { amount: formatFiat(satsToFiat(sats, knownRate), price.currency) })}
       </Figure>
@@ -1214,6 +1496,102 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
     }
   }
 
+  const figureTyped = (cap: number | undefined, height: number): React.ReactNode =>
+    drawn === null ? (
+      <Skeleton width={FIGURE_SKELETON} height={height} style={styles.centredBox} />
+    ) : (
+      <EntryFigure
+        {...typedParts(drawn.typed, drawn.unit, t('common.sats'))}
+        empty={drawn.typed === ''}
+        heldLine
+        maxFontSizeMultiplier={cap}
+      />
+    )
+  const coin = drawn?.unit.kind === 'fiat' ? drawn.unit.currency : price === null || price.missing ? null : price.currency
+  const unitSwitch =
+    drawn === null ? (
+      <Skeleton height={switchHeight} borderRadius={radius.lg} />
+    ) : (
+      <SegmentedControl<ChargeUnit['kind']>
+        options={[
+          { label: t('common.sats'), value: 'sats' },
+          { label: 'BTC', value: 'btc' },
+          ...(coin === null ? [] : [{ label: fiatSymbol(coin), value: 'fiat' as const }]),
+        ]}
+        value={drawn.unit.kind}
+        disabled={making || undefined}
+        // Held, the switch stands where the last button of a step did, and a press from a screen reader comes
+        // with no touch for the half to take.
+        onChange={kind => !(held && guard.early()) && change((current, at) => pickUnit(current, kind, at))}
+      />
+    )
+  const pad = {
+    onKey: (key: KeypadKey) => change((current, at) => typeKey(current, key, at)),
+    decimals: drawn !== null && unitFraction(drawn.unit) > 0,
+    disabled: drawn === null || making,
+  }
+  const chargeButton = (
+    <GradientButton
+      label={t('merchant.charge')}
+      // A label on two lines takes from a short window the height the amount is read in.
+      singleLine={large || held}
+      loading={making}
+      disabled={!making && (!chargeable || waiting)}
+      onPress={() => !guard.early() && unit !== null && charge(typed, unit)}
+    />
+  )
+
+  if (half !== null) {
+    const shares = amountStart(half)
+    return (
+      <View style={styles.root}>
+        {inHalves(half, {
+          shares,
+          figure: figureTyped(growth(shares), shares.figure),
+          words: <View style={styles.underFigure}>{underFigure()}</View>,
+          controls: [unitSwitch],
+          over: space.sm,
+          list: figures,
+          end: {
+            width: half.keys,
+            height: half.height,
+            children: (
+              <>
+                <AmountKeypad {...pad} rowHeight={half.keyHeight} marginBottom={space.md} />
+                {chargeButton}
+              </>
+            ),
+          },
+        })}
+      </View>
+    )
+  }
+
+  if (form?.form === 'least') {
+    return (
+      <View style={styles.root}>
+        {form.headerHeld && header}
+        {/* The keys and Charge are higher than the footer of the step before, so all of it takes a late touch. */}
+        <View
+          style={[styles.least, { paddingBottom: form.under }, sidePadding(page, 'step', styles.least)]}
+          onStartShouldSetResponderCapture={guard.early}>
+          <View testID="charge-figure" style={{ height: form.figure, marginTop: form.air }}>
+            {figureTyped(growth(form), form.figure)}
+          </View>
+          <ChargeWords list={figures} spread>
+            <View style={[styles.underFigure, { minHeight: lineHeight }]}>{underFigure()}</View>
+            <View style={styles.close}>{unitSwitch}</View>
+            {!form.headerHeld && headerInside(large)}
+          </ChargeWords>
+          <View style={styles.leastKeys}>
+            <AmountKeypad {...pad} rowHeight={touch.min} />
+            {chargeButton}
+          </View>
+        </View>
+      </View>
+    )
+  }
+
   return (
     <View style={styles.root}>
       {header}
@@ -1223,13 +1601,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
         contentStyle={styles.amountBody}
         footer={
           <View style={styles.footer} onStartShouldSetResponderCapture={guard.early}>
-            <GradientButton
-              label={t('merchant.charge')}
-              // A label on two lines takes from a short window the height the amount is read in.
-              singleLine={large}
-              disabled={!chargeable || waiting}
-              onPress={() => !guard.early() && unit !== null && charge(typed, unit)}
-            />
+            {chargeButton}
           </View>
         }>
         {/* The switch, the keys and Charge stand together at the bottom, and this area takes the rest. What it
@@ -1256,16 +1628,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
           alwaysBounceVertical={false}
           persistentScrollbar>
           <View testID="charge-figure" style={styles.figurePlace}>
-            {waiting ? (
-              <Skeleton width={FIGURE_SKELETON} height={figureHeight} style={styles.centredBox} />
-            ) : (
-              <EntryFigure
-                {...typedParts(typed, unit, t('common.sats'))}
-                empty={typed === ''}
-                heldLine
-                maxFontSizeMultiplier={figureCap}
-              />
-            )}
+            {figureTyped(figureCap, figureHeight)}
             <View
               testID="charge-line"
               style={{ minHeight: lineHeight }}
@@ -1277,27 +1640,10 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
             </View>
           </View>
           <View testID="charge-switch" style={{ minHeight: switchHeight }}>
-            {waiting ? (
-              <Skeleton height={switchHeight} borderRadius={radius.lg} />
-            ) : (
-              <SegmentedControl<ChargeUnit['kind']>
-                options={[
-                  { label: t('common.sats'), value: 'sats' },
-                  { label: 'BTC', value: 'btc' },
-                  ...(price.missing ? [] : [{ label: fiatSymbol(price.currency), value: 'fiat' as const }]),
-                ]}
-                value={unit.kind}
-                onChange={kind => change((current, at) => pickUnit(current, kind, at))}
-              />
-            )}
+            {unitSwitch}
           </View>
         </ScrollView>
-        <AmountKeypad
-          onKey={key => change((current, at) => typeKey(current, key, at))}
-          decimals={unit !== null && unitFraction(unit) > 0}
-          disabled={waiting}
-          atFloor={large}
-        />
+        <AmountKeypad {...pad} atFloor={large} />
       </Screen>
     </View>
   )
@@ -1314,6 +1660,9 @@ function asksFor(
     fiat: as.kind === 'fiat' ? { typed: amount, currency: as.currency } : null,
   }
 }
+
+// How far a figure grows with the text size in the box that is held for it.
+const growth = ({ figure }: { figure: number }): number => figure / font.leading.display
 
 // The sheet's confirm says what the press that opened it does.
 const LEAVE_LABEL = {
@@ -1345,6 +1694,9 @@ const styles = StyleSheet.create({
     flexDirection: 'column',
     alignItems: 'flex-start',
     gap: 0,
+  },
+  headerInside: {
+    paddingHorizontal: 0,
   },
   titled: {
     flexShrink: 1,
@@ -1388,6 +1740,36 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: space.sm,
     paddingTop: rhythm.headerToContent,
+  },
+  // Under a figure that is held: the line that is the same money, what is told of the charge, and one of those
+  // under another.
+  underFigure: {
+    marginTop: space.xs,
+  },
+  apart: {
+    marginTop: space.md,
+    gap: space.sm,
+  },
+  close: {
+    marginTop: space.sm,
+    gap: space.sm,
+  },
+  codeLeast: {
+    marginTop: space.sm,
+    alignSelf: 'center',
+  },
+  plate: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  least: {
+    flex: 1,
+    paddingHorizontal: space.xl,
+  },
+  leastKeys: {
+    marginTop: space.xs,
+    gap: space.sm,
   },
   centred: {
     textAlign: 'center',
