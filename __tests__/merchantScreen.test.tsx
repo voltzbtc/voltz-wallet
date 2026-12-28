@@ -593,6 +593,24 @@ describe('typing and charging (I4)', () => {
     expect(has(t('receive.belowMin', { min: '1\u00a0sat' }))).toBe(true)
   })
 
+  test('sats under the smallest step of the currency say its least, and come back whole', async () => {
+    await mount()
+    await press('sats')
+    await keys('1')
+    expect(has(t('receive.approxFiat', { amount: 'R$\u00a00,00' }))).toBe(true)
+    await press('R$')
+    expect(figure()).toBe('R$\u00a00')
+    expect(has(t('receive.belowMin', { min: 'R$\u00a00,01' }))).toBe(true)
+    expect(mockFrames.filter(frame => frame.label === t('merchant.charge')).at(-1)!.disabled).toBe(true)
+    await press('sats')
+    expect(figure()).toBe('1\u00a0sats')
+    expect(has(t('receive.belowMin', { min: 'R$\u00a00,01' }))).toBe(false)
+    await press('R$')
+    await keys('2', '1')
+    expect(figure()).toBe('R$\u00a021')
+    expect(has(t('receive.belowMin', { min: 'R$\u00a00,01' }))).toBe(false)
+  })
+
   test('the sats typed are grouped as every sats figure on the screen is', async () => {
     mockSdk.rates = [null]
     await mount()

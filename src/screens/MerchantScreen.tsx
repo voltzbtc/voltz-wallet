@@ -73,6 +73,7 @@ import {
   counterOffers,
   digitsOnScreen,
   hasExpired,
+  leastCharged,
   mostCharged,
   msLeft,
   newCharge,
@@ -886,11 +887,11 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
     if (failed) {
       return t('merchant.createFailed')
     }
-    switch (chargeRefusal(typed, unit, knownRate)) {
+    switch (chargeRefusal(typed, unit, knownRate, entry.tooSmall)) {
       case 'over':
         return t('receive.aboveMax', { max: mostCharged(unit, knownRate, t) })
       case 'under':
-        return t('receive.belowMin', { min: t('receive.limitSats', { count: 1, amount: formatSats(1) }) })
+        return t('receive.belowMin', { min: leastCharged(unit, knownRate, t) })
       default:
         return null
     }
