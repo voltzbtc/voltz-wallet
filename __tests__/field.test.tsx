@@ -409,7 +409,8 @@ describe('a placeholder wider than its field', () => {
 
   it('ends with an ellipsis on Android, which would break it, and is whole again where it fits', () => {
     const tree = field({ placeholder: NOTE })
-    expect(shown(tree)).toBe(NOTE)
+    // Nothing until it is measured, since a broken one leaves the input scrolled for the next.
+    expect(shown(tree)).toBeUndefined()
     expect(measure(tree)).toHaveLength(0)
     layout(tree, 208)
     // What is measured is what the input leaves for its text.
@@ -422,11 +423,16 @@ describe('a placeholder wider than its field', () => {
     expect(shown(tree)).toBe(NOTE)
   })
 
-  it('follows a new width that breaks the lines alike, which is not answered again', () => {
+  it('measures afresh at a new width, since a text that breaks alike is not answered again', () => {
     const tree = field({ placeholder: NOTE })
-    layout(tree, 208)
-    answer(tree, TWO)
+    layout(tree, 308)
+    answer(tree, [{ text: NOTE, width: 250 }])
+    const before = measured(tree)
     layout(tree, 190)
+    // What fitted would be broken here.
+    expect(shown(tree)).toBeUndefined()
+    expect(measured(tree) === before).toBe(false)
+    answer(tree, TWO)
     expect(shown(tree)).toBe('Recado para quem…')
   })
 
@@ -434,9 +440,12 @@ describe('a placeholder wider than its field', () => {
     const tree = field({ placeholder: NOTE })
     layout(tree, 208)
     answer(tree, TWO)
+    const late = measured(tree).props.onTextLayout
     ReactTestRenderer.act(() => tree.update(<Field value="" onChangeText={() => undefined} placeholder="Nome" />))
-    expect(shown(tree)).toBe('Nome')
-    answer(tree, TWO)
+    expect(shown(tree)).toBeUndefined()
+    ReactTestRenderer.act(() => late({ nativeEvent: { lines: TWO } }))
+    expect(shown(tree)).toBeUndefined()
+    answer(tree, [{ text: 'Nome', width: 44 }])
     expect(shown(tree)).toBe('Nome')
   })
 
@@ -515,7 +524,6 @@ describe('a placeholder wider than its field', () => {
   it.each<[string, string, { text: string; width: number }[], string]>([
     ['no answer', NOTE, [], NOTE],
     ['one line', NOTE, [{ text: NOTE, width: 200 }], NOTE],
-    ['lines of other words', 'Nome', TWO, 'Nome'],
     ['room for the ellipsis', 'Recado para quem', [{ text: 'Recado para ', width: 184 }, { text: 'quem', width: 40 }], 'Recado para…'],
     ['none left, so a word goes', 'Recado para quem', [{ text: 'Recado para ', width: 185 }, { text: 'quem', width: 40 }], 'Recado…'],
     [

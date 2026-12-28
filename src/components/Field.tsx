@@ -106,9 +106,12 @@ export function Field({
   const oneLine = Platform.OS === 'android' && !multiline && Boolean(placeholder)
   const readAloud = useScreenReader(oneLine)
   const shortens = oneLine && !readAloud
-  // The lines and not the words made of them, since a new width that breaks them alike is not answered again.
   const [room, setRoom] = useState(0)
-  const [lines, setLines] = useState<TextLayoutLine[]>([])
+  // Each width, size and wording is measured by a text of its own, since one that breaks alike at a new width
+  // is not answered again. Until then the placeholder is withheld. Android scrolls an input to the first line
+  // of one it had to break and leaves it there, so a shorter one after it would stand too high in the box.
+  const asked = `${room} ${typeScale} ${placeholder}`
+  const [fitted, setFitted] = useState({ asked: '', text: '' })
 
   return (
     <View ref={group} style={[styles.group, style]}>
@@ -129,6 +132,7 @@ export function Field({
         {/* Lines past the first stand over what is round the box, so it takes no touch. */}
         {shortens && room > 0 && (
           <View
+            key={asked}
             testID="placeholder-measure"
             pointerEvents="none"
             importantForAccessibility="no-hide-descendants"
@@ -136,7 +140,12 @@ export function Field({
             <Text
               maxFontSizeMultiplier={cap}
               style={[styles.measured, leadingText()]}
-              onTextLayout={({ nativeEvent }) => setLines(nativeEvent.lines)}>
+              onTextLayout={({ nativeEvent }) =>
+                setFitted({
+                  asked,
+                  text: placeholderIn(placeholder!, nativeEvent.lines, room, font.size.base * typeScale),
+                })
+              }>
               {placeholder}
             </Text>
           </View>
@@ -168,7 +177,7 @@ export function Field({
           cursorColor={accent}
           // The app is dark in every system appearance, and iOS follows the system.
           keyboardAppearance={keyboard}
-          placeholder={shortens ? placeholderIn(placeholder!, lines, room, font.size.base * typeScale) : placeholder}
+          placeholder={!shortens ? placeholder : fitted.asked === asked ? fitted.text : undefined}
           onLayout={
             oneLine
               ? event => {
@@ -214,8 +223,7 @@ const INPUT_MIN_EMS = 4
 const INPUT_PADDING = space.xs
 
 // The whole of a placeholder that fits on one line, or the words that do with an ellipsis after them. `em`
-// is the ellipsis's own room, and a script with no spaces gives up a character for it instead of a word. Lines
-// that spell other words are the answer about the placeholder before this one.
+// is the ellipsis's own room, and a script with no spaces gives up a character for it instead of a word.
 export function placeholderIn(
   whole: string,
   lines: Pick<TextLayoutLine, 'text' | 'width'>[],
@@ -223,7 +231,7 @@ export function placeholderIn(
   em: number,
 ): string {
   const [first] = lines
-  if (first === undefined || lines.length === 1 || lines.map(line => line.text).join('') !== whole) {
+  if (first === undefined || lines.length === 1) {
     return whole
   }
   const words = first.text.trimEnd()
