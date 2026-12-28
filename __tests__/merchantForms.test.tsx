@@ -379,6 +379,16 @@ describe('two halves', () => {
       })
       await close()
     }
+    // An expired code goes on charging from the button in sight, whatever room there is.
+    await open(LYING)
+    await walkTo(tree, 'expired')
+    expect(buttonsIn(the('charge-controls'))).toEqual([say('merchant.again'), say('common.cancel')])
+    await close()
+    await open({ ...LYING, text: 2 })
+    await walkTo(tree, 'expired')
+    expect(buttonsIn(the('charge-controls'))).toEqual([say('merchant.again')])
+    expect(buttonsIn(list('charge-words'))).toEqual([say('common.cancel')])
+    await close()
     await open(LOW)
     await walkTo(tree, 'paid')
     expect(buttonsIn(the('charge-controls'))).toEqual([say('merchant.newCharge')])
@@ -739,6 +749,13 @@ describe('the least', () => {
     expect(scrolls(tree.root.findByType(GradientButton))).toBe(false)
     // The switch scrolls under the line, so what is told of the amount is the first thing in sight.
     expect(scrolls(tree.root.findByType(SegmentedControl))).toBe(true)
+  })
+
+  test('an expired code goes on charging from the one button in sight', async () => {
+    await open(SMALL)
+    await walkTo(tree, 'expired')
+    expect(buttonsIn(the('charge-controls'))).toEqual([say('merchant.again')])
+    expect(buttonsIn(list('charge-words'))).toEqual([say('common.cancel')])
   })
 
   test('the code opens whole under the figure, first in what scrolls', async () => {

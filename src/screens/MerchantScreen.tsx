@@ -1292,6 +1292,10 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
         onPress={() => leave('cancel')}
       />
     )
+    // Of an expired code's two buttons the one that goes on charging is over Cancel, which stands where it did
+    // under the code. Where only one of them is out of the scroll it is that one.
+    const buttonsIn = ({ joined }: { joined: boolean }): React.ReactNode[] =>
+      expired && joined ? [cancel, again] : [again, tapCard, cancel]
     const expiredWords = (
       <>
         <Txt role="labelStrong" style={styles.centred}>
@@ -1354,7 +1358,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
             shares,
             figure: <EntryFigure {...chargedParts(made, t)} heldLine maxFontSizeMultiplier={growth(shares)} />,
             words: saidUnder(half !== null && half.stacked),
-            controls: [again, tapCard, cancel],
+            controls: buttonsIn(shares),
             over: space.md,
             scroller: reveal.scroller,
             end: {
@@ -1431,7 +1435,7 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
                   {saidUnder(large)}
                 </>
               }
-              controls={[makes, again, tapCard, cancel]}
+              controls={[makes, ...buttonsIn(shares)]}
               over={space.md}
               early={guard.early}
               scroller={reveal.scroller}

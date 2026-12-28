@@ -982,7 +982,8 @@ sale itself is drawn and never kept by a form, so a window that turns finds it w
   made, the code, that it expired, Paid, the receipt. The wordmark is the brand orange in dollar mode too, and a
   screen reader is not told of it.
 - The last button of a step is always in sight. The ones over it join what scrolls where they would leave the
-  words under 44, and the header follows them, last.
+  words under 44, and the header follows them, last. An expired code has its main action over Cancel, so where
+  one of the two has to scroll they trade places and it is Cancel.
 - A filled half ends 12 over the bottom inset and never under 12 from the top of the glass, and a word in it
   stands in its middle.
 - What is told of the paper is over the buttons in two columns and in Paid's box in two halves, whose buttons
