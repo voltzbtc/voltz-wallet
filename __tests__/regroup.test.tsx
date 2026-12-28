@@ -95,6 +95,8 @@ const TURNS_NO_VIEW = [
   'src/components/TransactionDetail.tsx',
   // Whether a card draws its avatar while the list is edited. The card stays a row.
   'src/components/WalletList.tsx',
+  // The heights charge mode's column is worked out from. A form it chooses draws a header keyed by its rows.
+  'src/hooks/useChargeLayout.ts',
   // Whether the pinned button's label keeps to one line.
   'src/screens/AllowancesScreen.tsx',
   // Which of the footer's answer and summary comes first. Both stay in one column and neither takes a

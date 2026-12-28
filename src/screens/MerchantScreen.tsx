@@ -855,9 +855,12 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
       {exit}
     </Regroup>
   )
-  // The same inside a block that has its own gutters, in the rows its own width asks for.
+  // The same inside a block that has its own gutters, in the rows its own width asks for. Keyed by them, as
+  // Regroup is by the side it is on.
   const headerInside = (stacked: boolean) => (
-    <View style={[styles.header, stacked && styles.headerStacked, styles.headerInside]}>
+    <View
+      key={stacked ? 'stacked' : 'beside'}
+      style={[styles.header, stacked && styles.headerStacked, styles.headerInside]}>
       {titled}
       {exit}
     </View>
