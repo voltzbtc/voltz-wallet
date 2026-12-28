@@ -40,6 +40,7 @@ import {
   type SparkCrossChainQuote,
   type SparkSendQuote,
   type SparkCrossChainRoute,
+  type SparkDestinationInfo,
   type SparkWalletInfo,
   sparkNotesWalletId,
   sparkReadSparkAddress,
@@ -6875,5 +6876,67 @@ describe('paying a Lightning destination from the dollar balance (399-A)', () =>
 
     expect(sparkPrepareSend).toHaveBeenCalledTimes(1)
     expect(sparkPrepareSend).toHaveBeenLastCalledWith('lnbc210u1fixed', undefined, undefined, false, false, true)
+  })
+})
+
+// A short window stands the keypad's sheet by the lines it may ever say (useAmountLayout), so one that
+// lands unannounced moves the keys under a finger, and one announced for nothing holds an empty place.
+describe('what the keypad says may still come is what comes', () => {
+  const LNURL = { handle: 'lnurl_1', minSat: 1, maxSat: 1_000_000, commentAllowed: 0, payee: 'ana@usevoltz.app' }
+  const CENTS_ROUTE = { ...SOLANA_ROUTE, minUsdCents: 100, maxUsdCents: 1_000_000 }
+  const USDB_ROUTE = { ...SOLANA_ROUTE, accepts: { btc: false, usdb: true }, usdbMin: 1, usdbMax: 1_000 }
+  type Lines = { limits: boolean; available: boolean; useAll: boolean }
+  const shown = (tree: ReactTestRenderer.ReactTestRenderer): Lines => {
+    const { min, max, available, availableNote, tokenBounds, onUseAll } = tree.root.findByType(AmountSheet).props
+    return {
+      limits: min !== undefined || max !== undefined,
+      available: available !== undefined || availableNote !== undefined || tokenBounds?.available !== undefined,
+      useAll: onUseAll !== undefined,
+    }
+  }
+
+  afterEach(() => {
+    jest.mocked(sparkGetFiatRates).mockResolvedValue({})
+    jest.mocked(sparkGetStableBalance).mockResolvedValue(false)
+  })
+
+  test.each<[string, SparkDestinationInfo, { dollars?: boolean }, Lines]>([
+    ['on-chain', { kind: 'bitcoinAddress' }, {}, { limits: true, available: true, useAll: true }],
+    ['a lightning address', { kind: 'lightningAddress' }, {}, { limits: true, available: true, useAll: true }],
+    ['Spark', { kind: 'sparkAddress' }, {}, { limits: false, available: true, useAll: true }],
+    ['a Spark token', { kind: 'sparkAddress', tokenIdentifier: USDB.identifier }, {}, { limits: false, available: true, useAll: true }],
+    ['across chains', { kind: 'crossChainAddress', routes: [CENTS_ROUTE] }, {}, { limits: true, available: true, useAll: false }],
+    ['across chains, no bounds', { kind: 'crossChainAddress', routes: [SOLANA_ROUTE] }, {}, { limits: false, available: true, useAll: false }],
+    ['across chains from USDB', { kind: 'crossChainAddress', routes: [USDB_ROUTE] }, { dollars: true }, { limits: true, available: true, useAll: false }],
+    ['a lightning address, dollar wallet', { kind: 'lightningAddress' }, { dollars: true }, { limits: true, available: true, useAll: true }],
+    ['Spark, dollar wallet', { kind: 'sparkAddress' }, { dollars: true }, { limits: false, available: true, useAll: false }],
+    ['a Spark token, dollar wallet', { kind: 'sparkAddress', tokenIdentifier: USDB.identifier }, { dollars: true }, { limits: false, available: false, useAll: false }],
+  ])('%s', async (_name, destination, { dollars = false }, lines) => {
+    mockDollarMode = dollars
+    const waiting: (() => void)[] = []
+    const held = <T,>(answer: T) => () => new Promise<T>(resolve => waiting.push(() => resolve(answer)))
+    jest.mocked(sparkGetWalletInfo).mockImplementation(held(WITH_USDB as SparkWalletInfo))
+    jest.mocked(sparkGetFiatRates).mockImplementation(held({ USD: 100_000 } as Record<string, number>))
+    jest.mocked(sparkGetStableBalance).mockImplementation(held(dollars))
+    jest.mocked(sparkInspectDestination).mockResolvedValue(destination)
+    jest.mocked(sparkParseLnurlPay).mockResolvedValue(LNURL)
+    const tree = await render()
+    await pasteDestination(tree, 'bc1qaddr')
+    const sheet = () => tree.root.findByType(AmountSheet).props
+    expect(sheet().visible).toBe(true)
+    const early = shown(tree)
+    const { mayCome } = sheet()
+    expect({
+      limits: early.limits || mayCome.limits,
+      available: early.available || mayCome.available,
+      useAll: early.useAll || mayCome.useAll,
+    }).toEqual(lines)
+    // Nothing of the balance is in yet.
+    expect(early.available).toBe(false)
+    for (let i = 0; i < 4; i += 1) {
+      await ReactTestRenderer.act(async () => waiting.splice(0).forEach(answer => answer()))
+      await settle()
+    }
+    expect(shown(tree)).toEqual(lines)
   })
 })

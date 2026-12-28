@@ -104,6 +104,8 @@ src/
     hooks/useFocusOnShow.ts   the keyboard for a sheet that opens on a field
     hooks/useScreenReader.ts   whether a screen reader is on, for a drawing that says less than its words
     hooks/usePinLayout.ts   how the PIN screen stands in the height it gets, and how tall its keys are
+    hooks/useAmountLayout.ts   how the amount sheet stands in the window it gets, how tall its keys are, and what
+                        it shares at large text
   assets/               bundled flags, asset and network marks, logos
 native/dnssec/          the Rust crate that proves a BIP-353 record on the device, behind a C interface and JNI
 __tests__/              the suite

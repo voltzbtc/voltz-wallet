@@ -25,6 +25,11 @@ export const AMOUNT_KEYPAD = {
   floor: ROWS.length * touch.min + GAPS,
 } as const
 
+// The keypad's height at a height of its rows, and the height of a row in the room a keypad gets.
+export const keypadHeight = (row: number): number => ROWS.length * row + GAPS
+export const keypadRowIn = (room: number): number =>
+  Math.min(ROW_HEIGHT, Math.max(touch.min, (room - GAPS) / ROWS.length))
+
 type Props = {
   onKey: (key: KeypadKey) => void
   // A unit with no decimals keeps the mark's slot empty, so the grid never shifts.
@@ -33,6 +38,8 @@ type Props = {
   disabled?: boolean
   // Stays at its floor, for a screen whose text is too large to share its height with full rows.
   atFloor?: boolean
+  // The height of every row, for a screen that works its own heights out. The rows keep it whatever gives way.
+  rowHeight?: number
   // The one space asked of it, since a view around it would have to give way on a short window as it does.
   marginBottom?: number
 }
@@ -45,6 +52,7 @@ export function AmountKeypad({
   decimals,
   disabled = false,
   atFloor = false,
+  rowHeight,
   marginBottom,
 }: Props): React.JSX.Element {
   const { t } = useTranslation()
@@ -54,7 +62,14 @@ export function AmountKeypad({
     // Keyed by its side, since only one of them names a flex basis (see Regroup).
     <View
       key={atFloor ? 'floor' : 'full'}
-      style={[styles.pad, atFloor && styles.padAtFloor, disabled && styles.padInert, { marginBottom }]}
+      style={[
+        styles.pad,
+        atFloor && styles.padAtFloor,
+        rowHeight !== undefined && styles.padHeld,
+        rowHeight !== undefined && { height: keypadHeight(rowHeight) },
+        disabled && styles.padInert,
+        { marginBottom },
+      ]}
       pointerEvents={disabled ? 'none' : 'auto'}>
       {ROWS.map(row => (
         <View key={row[0]} style={styles.row}>
@@ -103,6 +118,9 @@ const useStyles = makeStyles(colors => ({
     flexShrink: 1,
     minHeight: AMOUNT_KEYPAD.floor,
     gap: space.sm,
+  },
+  padHeld: {
+    flexShrink: 0,
   },
   // At its floor from the start, so what is above it can change height and no key does.
   padAtFloor: {

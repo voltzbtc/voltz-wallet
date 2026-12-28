@@ -863,6 +863,7 @@ export function ConvertSpark(): React.JSX.Element {
         allowDecimal={editAsset.decimals > 0}
         initial={editStr}
         parse={parseConvertAmount}
+        mayCome={{ available: editing === 'send' }}
         // A token is weighed and handed on in its base units, its balance included.
         {...(isBtc(editAsset)
           ? { available: sheetAvailable, onConfirm: onSheetConfirm }
