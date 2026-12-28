@@ -1,12 +1,13 @@
 import React, { useRef, useState } from 'react'
-import { View, type StyleProp, type ViewStyle } from 'react-native'
-import { TextInput, useFontScale, type TextInputRef } from './Text'
+import { Platform, View, type StyleProp, type TextLayoutLine, type ViewStyle } from 'react-native'
+import { Text, TextInput, useFontScale, type TextInputRef } from './Text'
 import { useAccent } from '../wallet/dollarMode'
 import { Skeleton } from './Skeleton'
 import { Txt } from './Txt'
-import { dangerSoftSurface, font, radius, space, touch } from '../theme'
-import { leadingInput } from '../i18n/direction'
+import { alpha, dangerSoftSurface, font, radius, space, touch } from '../theme'
+import { leadingInput, leadingText } from '../i18n/direction'
 import { useAnnounced } from '../hooks/useAnnounced'
+import { useScreenReader } from '../hooks/useScreenReader'
 import { useSideBySide } from '../hooks/useSideBySide'
 import { revealFocusedWith } from '../hooks/useRevealFocused'
 import { makeStyles, useColors, useTheme } from '../hooks/useTheme'
@@ -59,6 +60,10 @@ type Props = {
 // leave it less wraps onto a line of its own inside the box. A trailing text grows with the type as
 // the input does, so at the largest sizes a domain suffix alone is as wide as the box, and an input
 // that only takes what is left is drawn with no width while the line under it reports on the name.
+//
+// A placeholder is one line. iOS ends one that does not fit with an ellipsis and Android breaks it, with
+// half of its second line over the box's edge, so there it is shortened here (`placeholderIn`). TalkBack
+// reads an empty input by its placeholder and not by its label, so with it on the words stay whole.
 export function Field({
   value,
   onChangeText,
@@ -97,6 +102,16 @@ export function Field({
   // at that height at the largest sizes it shows a placeholder as its first word and no more.
   const sideBySide = useSideBySide()
   const multilineHeight = 2 * space.md + 3 * font.leading.base * typeScale
+  const { placeholder } = rest
+  const oneLine = Platform.OS === 'android' && !multiline && Boolean(placeholder)
+  const readAloud = useScreenReader(oneLine)
+  const shortens = oneLine && !readAloud
+  const [room, setRoom] = useState(0)
+  // Each width, size and wording is measured by a text of its own, since one that breaks alike at a new width
+  // is not answered again. Until then the placeholder is withheld. Android scrolls an input to the first line
+  // of one it had to break and leaves it there, so a shorter one after it would stand too high in the box.
+  const asked = `${room} ${typeScale} ${placeholder}`
+  const [fitted, setFitted] = useState({ asked: '', text: '' })
 
   return (
     <View ref={group} style={[styles.group, style]}>
@@ -114,6 +129,27 @@ export function Field({
           wrong && dangerSoftSurface(colors),
         ]}>
         {leading}
+        {/* Lines past the first stand over what is round the box, so it takes no touch. */}
+        {shortens && room > 0 && (
+          <View
+            key={asked}
+            testID="placeholder-measure"
+            pointerEvents="none"
+            importantForAccessibility="no-hide-descendants"
+            style={[styles.measure, { width: room }]}>
+            <Text
+              maxFontSizeMultiplier={cap}
+              style={[styles.measured, leadingText()]}
+              onTextLayout={({ nativeEvent }) =>
+                setFitted({
+                  asked,
+                  text: placeholderIn(placeholder!, nativeEvent.lines, room, font.size.base * typeScale),
+                })
+              }>
+              {placeholder}
+            </Text>
+          </View>
+        )}
         <TextInput
           ref={ref}
           value={value}
@@ -122,7 +158,10 @@ export function Field({
           style={[
             styles.input,
             multiline && (sideBySide ? styles.inputMultiline : [styles.inputMultiline, { height: multilineHeight }]),
-            { minWidth: font.size.base * typeScale * INPUT_MIN_EMS },
+            {
+              minWidth: font.size.base * typeScale * INPUT_MIN_EMS,
+              ...(oneLine && { paddingHorizontal: INPUT_PADDING }),
+            },
             leadingInput(),
             ltr && styles.inputLtr,
           ]}
@@ -138,6 +177,15 @@ export function Field({
           cursorColor={accent}
           // The app is dark in every system appearance, and iOS follows the system.
           keyboardAppearance={keyboard}
+          placeholder={!shortens ? placeholder : fitted.asked === asked ? fitted.text : undefined}
+          onLayout={
+            oneLine
+              ? event => {
+                  setRoom(event.nativeEvent.layout.width - 2 * INPUT_PADDING)
+                  rest.onLayout?.(event)
+                }
+              : rest.onLayout
+          }
           // After the spread, so a caller adding its own handlers cannot silently take the focus step
           // with them.
           onFocus={event => {
@@ -171,6 +219,28 @@ export function Field({
 
 // The input's floor in ems of its own type, room for a short name before a trailing piece wraps.
 const INPUT_MIN_EMS = 4
+// The side padding Android's own theme gives an input, named so that what is measured is what is left.
+const INPUT_PADDING = space.xs
+
+// The whole of a placeholder that fits on one line, or the words that do with an ellipsis after them. `em`
+// is the ellipsis's own room, and a script with no spaces gives up a character for it instead of a word.
+export function placeholderIn(
+  whole: string,
+  lines: Pick<TextLayoutLine, 'text' | 'width'>[],
+  room: number,
+  em: number,
+): string {
+  const [first] = lines
+  if (first === undefined || lines.length === 1) {
+    return whole
+  }
+  const words = first.text.trimEnd()
+  if (first.width + em <= room) {
+    return `${words}…`
+  }
+  const fewer = words.replace(/\s+\S+$/, '')
+  return `${fewer === words ? words.slice(0, -1) : fewer}…`
+}
 
 const useStyles = makeStyles(colors => ({
   group: { gap: space.sm },
@@ -206,6 +276,8 @@ const useStyles = makeStyles(colors => ({
     // same field taller there than on iOS.
     paddingVertical: 0,
   },
+  measure: { position: 'absolute', opacity: alpha.concealed },
+  measured: { fontSize: font.size.base },
   // Fixed rather than a minimum, because iOS caches the native contentSize of a multiline input.
   inputMultiline: {
     height: touch.multiline,
