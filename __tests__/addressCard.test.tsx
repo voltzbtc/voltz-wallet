@@ -501,6 +501,14 @@ describe('the PNG the share sheet draws', () => {
     ReactTestRenderer.act(() => tree.unmount())
   })
 
+  test('the copy iOS exports carries the code of the preview, in capitals', async () => {
+    jest.spyOn(PixelRatio, 'get').mockReturnValue(3)
+    const { tree } = await sendCard()
+    const codes = tree.root.findAllByType(AddressCard).map(card => card.props.qrValue)
+    expect(codes).toEqual([LNURL.toUpperCase(), LNURL.toUpperCase()])
+    ReactTestRenderer.act(() => tree.unmount())
+  })
+
   test('the copy iOS exports is out of sight, out of reach and out of the accessibility tree', async () => {
     jest.spyOn(PixelRatio, 'get').mockReturnValue(3)
     const { tree } = await sendCard()
