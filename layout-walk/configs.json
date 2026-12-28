@@ -25,21 +25,9 @@
   ],
   "only": {
     "configs": [
-      "android-phone-landscape",
-      "android-phone-landscape-font-2.0",
-      "android-small-landscape",
-      "android-least",
-      "android-foldable-open",
-      "android-tablet-landscape",
-      "android-tablet-large-landscape",
-      "android-terminal",
-      "iphone-duo-open-landscape",
-      "iphone-duo-open-portrait",
-      "iphone-duo-closed-landscape",
-      "iphone-duo-closed-portrait",
-      "ipad-11-landscape",
-      "ipad-mini-landscape",
-      "iphone-small-portrait"
+      "android-charge-least",
+      "android-charge-least-font-2.0",
+      "android-phone-landscape-font-2.0"
     ],
     "screens": [
       "charge-pt-empty",
@@ -49,9 +37,7 @@
       "charge-pt-code",
       "charge-pt-expired",
       "charge-pt-paid",
-      "charge-pt-paid-no-answer",
-      "charge-pt-receipt",
-      "send-pt-amount"
+      "charge-pt-receipt"
     ]
   },
   "devices": {
@@ -375,6 +361,27 @@
       "dp": [
         411,
         891
+      ],
+      "density": 320,
+      "fontScale": 2.0,
+      "screens": "all"
+    },
+    {
+      "name": "android-charge-least",
+      "job": "phones",
+      "dp": [
+        320,
+        480
+      ],
+      "density": 320,
+      "screens": "all"
+    },
+    {
+      "name": "android-charge-least-font-2.0",
+      "job": "text",
+      "dp": [
+        320,
+        480
       ],
       "density": 320,
       "fontScale": 2.0,
