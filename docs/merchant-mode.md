@@ -115,8 +115,9 @@ is a window over the whole screen, and a Paid under it would leave the counter w
 that is paid. So it closes at once with Paid, with the expiry, with a code that leaves the screen in any
 other way, with the exit's PIN, and with each thing the line about a card says. It is mounted with the
 code and goes with it, so what draws in the code's place has nothing to close. It is no larger than the window
-either way, a phone lying down included. A wide window draws the code larger than that from the start and has none
-to enlarge, so one that is open closes when the window becomes wide.
+either way, a phone lying down included. It closes when a window that turns or is resized puts the charge in
+another form, and a tap opens it again there. A wide window draws the code larger than that from the start and
+has none to enlarge.
 
 ## A card at the counter
 

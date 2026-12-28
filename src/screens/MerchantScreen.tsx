@@ -1610,7 +1610,8 @@ export function MerchantScreen({ walletId, onExit }: Props): React.JSX.Element {
         maxFontSizeMultiplier={cap}
       />
     )
-  const coin = drawn?.unit.kind === 'fiat' ? drawn.unit.currency : price === null || price.missing ? null : price.currency
+  const priced = price === null || price.missing ? null : price.currency
+  const coin = drawn?.unit.kind === 'fiat' ? drawn.unit.currency : priced
   const unitSwitch =
     drawn === null ? (
       <Skeleton key="unit" height={switchHeight} borderRadius={radius.lg} />

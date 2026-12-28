@@ -56,7 +56,8 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
     alignItems: 'center',
   },
-  // The way to contest sits a group away from what the app is for, and its parts a block apart.
+  // The way to contest stands twice a group away from what the app is for, since the title keeps a group's space
+  // under it and this adds its own. Its parts are a block apart.
   contest: {
     alignSelf: 'stretch',
     alignItems: 'center',

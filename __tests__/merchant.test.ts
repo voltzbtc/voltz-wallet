@@ -272,6 +272,8 @@ describe('what is typed, and the unit it is in (I5)', () => {
     expect(onScreen(pickUnit(typed, 'sats', MISSING), MISSING)).toEqual(['sats', ''])
     expect(onScreen(nextSale(typed), MISSING)).toEqual(['sats', ''])
     expect(onScreen(pickUnit(NOTHING_TYPED, 'fiat', READING), MISSING)).toEqual(['sats', ''])
+    // Digits of another currency are another amount, and hold nothing here.
+    expect(onScreen({ ...typed, unit: JPY }, MISSING)).toEqual(['sats', ''])
   })
 
   test('sats typed where a picked currency has no price stay sats when it comes', () => {

@@ -22,7 +22,7 @@ import { DollarModeProvider } from '../src/wallet/dollarMode'
 import { qrModuleCount } from '../src/wallet/addressCard'
 import { qrText } from '../src/wallet/qrText'
 import { formatSats } from '../src/wallet/amount'
-import { newCharge } from '../src/wallet/merchant'
+import { CHARGE_EXPIRY_SECS, newCharge } from '../src/wallet/merchant'
 import { noteCharge, readChargeMode, type MerchantRecord } from '../src/wallet/merchantMode'
 import { sparkCreateCharge, sparkFindChargeRecords, sparkGetFiatRates, sparkWatchCharges } from '../src/wallet/spark'
 import {
@@ -53,8 +53,8 @@ import type * as Share from '../specs/__mocks__/NativeVoltzShare'
 import type * as Receipt from '../specs/__mocks__/NativeVoltzReceipt'
 
 // Charge mode where its one column does not stand: two columns in a wide window, two halves in one lying down
-// that is too low for its column, and the figure held over a scroll in a small one. What each is worked out to be is chargeLayout.test.ts's. Jest measures nothing, so
-// the heights read here are the ones the screen sets.
+// that is too low for its column, and the figure held over a scroll in a small one. What each is worked out to
+// be is chargeLayout.test.ts's. Jest measures nothing, so the heights read here are the ones the screen sets.
 
 const mockInsets = { top: 0, bottom: 0, left: 0, right: 0 }
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => mockInsets }))
@@ -872,6 +872,21 @@ describe.each([
     }
   })
 
+  // Only what the step before had there is guarded, so a restart costs the keys no wait of their own.
+  test('the keys answer at once when what was on screen before a restart is known to be nothing', async () => {
+    let history!: (records: []) => void
+    await openCounter()
+    await noteCharge(WALLET, newCharge(INVOICE, 7852, null, NOW - 2 * CHARGE_EXPIRY_SECS * 1000), NOW)
+    jest.mocked(sparkFindChargeRecords).mockImplementationOnce(() => new Promise(resolve => (history = resolve)))
+    await turn(window)
+    await mount()
+    expect(tree.root.findByType(AmountKeypad).props.disabled).toBe(true)
+    await pass(SWAP_GUARD_MS)
+    await act(() => history([]))
+    expect(tree.root.findByType(AmountKeypad).props.disabled).toBe(false)
+    expect(touchReaches(pressable('5'))).toBe(true)
+  })
+
   // A press from a screen reader comes with no touch. One column has its switch where no button stood.
   if (!column) {
     test('a second press on New charge does not change the unit', async () => {
@@ -886,6 +901,39 @@ describe.each([
       expect(unit()).toBe('sats')
     })
   }
+})
+
+// The least form is another tree, so what a window that turns brings up there is new under the finger.
+describe.each([
+  ['into the least', STANDING, SMALL],
+  ['out of the least', SMALL, STANDING],
+  ['from two halves into the least', LYING, SMALL],
+  ['out of the least into two halves', SMALL, LYING],
+])('a window that turns %s', (_, from, to) => {
+  const reaches = (label: string): boolean =>
+    touchReaches(
+      tree.root
+        .findAllByType(GradientButton)
+        .find(button => button.props.label === label)!
+        .findAll(node => typeof node.props.onPress === 'function')[0]!,
+    )
+
+  test.each<[Step, string]>([
+    ['typed', 'merchant.charge'],
+    ['code', 'common.cancel'],
+    ['expired', 'merchant.again'],
+    ['paid', 'merchant.newCharge'],
+    ['receipt', 'merchant.sendPhoto'],
+  ])('answers nothing for half a second at %s', async (step, label) => {
+    await open(from)
+    await walkTo(tree, step)
+    await pass(SWAP_GUARD_MS)
+    expect(reaches(say(label))).toBe(true)
+    await turn(to)
+    expect(reaches(say(label))).toBe(false)
+    await pass(SWAP_GUARD_MS)
+    expect(reaches(say(label))).toBe(true)
+  })
 })
 
 // A button that another takes the place of goes with its own finger and its own focus.
@@ -920,6 +968,7 @@ describe('a button whose place another takes', () => {
     }
   }
   const made = (): number => jest.mocked(sparkCreateCharge).mock.calls.length
+  const exit = (): Node => tree.root.findAllByType(Text).find(node => node.props.children === say('merchant.exit'))!
   const FORMS: [string, Window][] = [
     ['one column', STANDING],
     ['two columns', WIDE],
@@ -990,6 +1039,8 @@ describe('a button whose place another takes', () => {
     let fails: (error: Error) => void = () => undefined
     jest.mocked(sparkCreateCharge).mockImplementationOnce(() => new Promise((_resolve, reject) => (fails = reject)))
     await act(() => native(say('merchant.charge'))!.props.onClick(event))
+    // Only in the least does the header come up with the code's place, so only there does Exit wait.
+    expect(touchReaches(exit())).toBe(window !== SMALL)
     await act(() => fails(new Error('operators down')))
     expect(said()).toContain(say('merchant.createFailed'))
     const [five] = tree.root.findAll(node => node.props.accessibilityLabel === '5' && typeof node.props.onPress === 'function')
@@ -1005,7 +1056,6 @@ describe('a button whose place another takes', () => {
     await open(window)
     await walkTo(tree, 'typed')
     await pass(SWAP_GUARD_MS)
-    const exit = (): Node => tree.root.findAllByType(Text).find(node => node.props.children === say('merchant.exit'))!
     expect(scrolls(exit())).toBe(!headerHeld)
     expect(touchReaches(exit())).toBe(true)
     jest.mocked(sparkCreateCharge).mockImplementationOnce(() => new Promise(() => undefined))
