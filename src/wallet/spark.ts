@@ -6922,7 +6922,9 @@ function detailEnrichment(p: Payment): Pick<
       // The lightning address takes priority over the raw node pubkey as the counterparty.
       destination: sent ? pay?.lnAddress ?? inner.destinationPubkey : undefined,
       lnAddress: pay?.lnAddress,
-      invoice: inner.invoice || undefined,
+      // A QR code carries it in capitals, which BOLT 11 reads the same, so one paid from a scan is put back in
+      // small letters, as every other place writes it.
+      invoice: inner.invoice?.toLowerCase() || undefined,
       paymentHash: inner.htlcDetails?.paymentHash || undefined,
       preimage: inner.htlcDetails?.preimage || undefined,
       comment: pay?.comment?.trim() ? pay.comment : undefined,
